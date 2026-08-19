@@ -102,42 +102,42 @@
         </div>
       </section>
 
-      <section v-if="loading && !cards.length" class="grid gap-4 md:grid-cols-2">
-        <div v-for="index in 4" :key="index" class="h-[300px] animate-pulse rounded-3xl bg-gray-100 dark:bg-dark-800/70" />
+      <section v-if="loading && !cards.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div v-for="index in 4" :key="index" class="h-[300px] animate-pulse rounded-xl bg-gray-100 dark:bg-dark-800/70" />
       </section>
 
-      <section v-else-if="cards.length" class="grid gap-4 md:grid-cols-2">
+      <section v-else-if="cards.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <article
           v-for="card in cards"
           :key="card.key"
-          class="monitor-card overflow-hidden rounded-3xl border bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-dark-800"
+          class="monitor-card overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-dark-800"
           :class="borderClass(card.row.health, card.row.metrics.request_count)"
         >
-          <div class="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
+          <div class="flex items-start justify-between gap-2 px-4 pb-3 pt-4">
             <div class="min-w-0">
               <div class="flex min-w-0 items-center gap-2">
                 <span class="status-dot" :class="healthClass(card.row.health, card.row.metrics.request_count)" aria-hidden="true"></span>
-                <h2 class="truncate text-base font-bold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
+                <h2 class="truncate text-sm font-bold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
               </div>
-              <p class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400" :title="card.subtitle">{{ card.subtitle }}</p>
+              <p class="mt-0.5 truncate text-[11px] text-gray-500 dark:text-gray-400" :title="card.subtitle">{{ card.subtitle }}</p>
             </div>
-            <span class="shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold" :class="statusBadgeClass(card.row.health, card.row.metrics.request_count)">
+            <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold" :class="statusBadgeClass(card.row.health, card.row.metrics.request_count)">
               {{ statusLabel(card.row.health, card.row.metrics.request_count) }}
             </span>
           </div>
 
-          <div class="grid grid-cols-2 gap-4 border-t border-gray-100 px-5 py-4 dark:border-dark-700">
+          <div class="grid grid-cols-2 gap-3 border-t border-gray-100 px-4 py-3 dark:border-dark-700">
             <div>
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('channelMonitorV2.successRate') }}</p>
-              <p class="mt-1 text-3xl font-black tracking-tight" :class="valueClass(card.row.health, card.row.metrics.request_count)">{{ successRate(card.row.metrics) }}</p>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ t('channelMonitorV2.successRate') }}</p>
+              <p class="mt-0.5 text-2xl font-black tracking-tight" :class="valueClass(card.row.health, card.row.metrics.request_count)">{{ successRate(card.row.metrics) }}</p>
             </div>
             <div>
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('channelMonitorV2.healthScore') }}</p>
-              <p class="mt-1 text-3xl font-black tracking-tight text-gray-900 dark:text-white">{{ score(card.row.health) }}</p>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ t('channelMonitorV2.healthScore') }}</p>
+              <p class="mt-0.5 text-2xl font-black tracking-tight text-gray-900 dark:text-white">{{ score(card.row.health) }}</p>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-gray-100 px-5 py-4 dark:border-dark-700 sm:grid-cols-4">
+          <div class="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-gray-100 px-4 py-3 dark:border-dark-700 2xl:grid-cols-4">
             <div>
               <p class="metric-label">{{ t('channelMonitorV2.avgTtft') }}</p>
               <p class="metric-value">{{ formatMs(card.row.metrics.ttft.avg_ms) }}</p>
@@ -156,8 +156,8 @@
             </div>
           </div>
 
-          <div class="border-t border-gray-100 px-5 pb-5 pt-4 dark:border-dark-700">
-            <div class="mb-2 flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+          <div class="border-t border-gray-100 px-4 pb-4 pt-3 dark:border-dark-700">
+            <div class="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
               <span>{{ t('channelMonitorV2.timeline') }}</span>
               <span class="tabular-nums">{{ bucketLabel }}</span>
             </div>
@@ -171,7 +171,7 @@
                 tabindex="0"
               ></span>
             </div>
-            <div class="mt-2 flex items-center justify-between gap-2 text-[11px] text-gray-400 dark:text-gray-500">
+            <div class="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-gray-400 dark:text-gray-500">
               <span>{{ card.startLabel }}</span>
               <span>{{ card.endLabel }}</span>
             </div>
@@ -420,12 +420,12 @@ onBeforeUnmount(() => { controller?.abort(); if (autoRefreshTimer) window.clearI
 .health-warning { background: #f59e0b; }
 .health-critical { background: #ef4444; }
 .health-unknown { background: #9ca3af; }
-.metric-label { color: rgb(107 114 128); font-size: 0.7rem; line-height: 1rem; }
+.metric-label { color: rgb(107 114 128); font-size: 0.65rem; line-height: 0.875rem; }
 .dark .metric-label { color: rgb(156 163 175); }
-.metric-value { margin-top: 0.2rem; color: rgb(55 65 81); font-size: 0.85rem; font-weight: 650; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
+.metric-value { margin-top: 0.1rem; color: rgb(55 65 81); font-size: 0.8rem; font-weight: 650; line-height: 1.125rem; font-variant-numeric: tabular-nums; }
 .dark .metric-value { color: rgb(229 231 235); }
-.timeline-grid { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 0.22rem; min-height: 1rem; }
-.timeline-cell { min-width: 0; min-height: 1rem; border-radius: 0.25rem; outline-offset: 2px; }
+.timeline-grid { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 0.16rem; min-height: 0.75rem; }
+.timeline-cell { min-width: 0; min-height: 0.75rem; border-radius: 0.2rem; outline-offset: 2px; }
 .timeline-cell.health-score10 { background: #16a34a; }
 .timeline-cell.health-score9 { background: #22c55e; }
 .timeline-cell.health-score8 { background: #4ade80; }
