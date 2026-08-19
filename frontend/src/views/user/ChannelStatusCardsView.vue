@@ -163,11 +163,11 @@
             </div>
             <div class="timeline-grid" :aria-label="t('channelMonitorV2.timelineAria', { name: card.title })">
               <span
-                v-for="bucket in timelineBuckets(card.row.buckets)"
-                :key="bucket.bucket_start"
+                v-for="segment in timelineSegments(card.row.buckets)"
+                :key="segment.key"
                 class="timeline-cell"
-                :class="healthClass(bucket.health, bucket.metrics.request_count)"
-                :title="bucketTooltip(bucket)"
+                :class="segment.bucket ? healthClass(segment.bucket.health, segment.bucket.metrics.request_count) : 'health-unknown'"
+                :title="timelineTooltip(segment)"
                 tabindex="0"
               ></span>
             </div>
@@ -223,6 +223,7 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { isChannelMonitorThroughputHidden } from '@/utils/featureFlags'
 
+type TimelineSegment = { key: string; start: string; bucket: MonitorMatrixBucket | null }
 type CardView = { key: string; title: string; subtitle: string; startLabel: string; endLabel: string; row: MonitorMatrixRow }
 
 const { t, locale } = useI18n()
@@ -285,8 +286,8 @@ const cards = computed<CardView[]>(() => {
       key: `${row.platform}:${row.group_id || ''}:${row.model || ''}`,
       title,
       subtitle: subtitleParts.filter(Boolean).join(' / '),
-      startLabel: formatTime(timelineBuckets(row.buckets)[0]?.bucket_start || coverage.value?.requested_start || ''),
-      endLabel: formatTime(timelineBuckets(row.buckets)[timelineBuckets(row.buckets).length - 1]?.bucket_start || coverage.value?.data_through || ''),
+      startLabel: formatTime(timelineSegments(row.buckets)[0]?.start || coverage.value?.requested_start || ''),
+      endLabel: formatTime(timelineSegments(row.buckets).slice(-1)[0]?.start || coverage.value?.data_through || ''),
       row,
     }
   })
@@ -356,7 +357,33 @@ function successRate(metrics: MonitorMatrixRow['metrics']) { return formatMonito
 function formatPercent(value: number) { return formatMonitorPercent(value) }
 function formatMs(value: number | null | undefined) { return formatMonitorMs(value) }
 function formatTps(value: number | null | undefined) { return formatMonitorTokensPerSecond(value) }
-function timelineBuckets(buckets: MonitorMatrixBucket[]) { return buckets.slice(-18) }
+function timelineSegments(buckets: MonitorMatrixBucket[]): TimelineSegment[] {
+  const bucketSeconds = Math.max(60, coverage.value?.bucket_seconds || 300)
+  const bucketMs = bucketSeconds * 1000
+  const sorted = [...buckets].sort((left, right) => Date.parse(left.bucket_start) - Date.parse(right.bucket_start))
+  const rangeStart = Date.parse(coverage.value?.requested_start || '')
+  const rangeEnd = Date.parse(coverage.value?.requested_end || coverage.value?.data_through || '')
+  const rangeCount = Number.isFinite(rangeStart) && Number.isFinite(rangeEnd)
+    ? Math.ceil(Math.max(bucketMs, rangeEnd - rangeStart) / bucketMs)
+    : 18
+  const count = Math.max(1, Math.min(24, rangeCount))
+  const latest = sorted[sorted.length - 1]
+  const latestMs = Number.isFinite(Date.parse(latest?.bucket_start || ''))
+    ? Math.floor(Date.parse(latest!.bucket_start) / bucketMs) * bucketMs
+    : Number.isFinite(rangeEnd)
+      ? Math.floor(rangeEnd / bucketMs) * bucketMs
+      : Date.now()
+  const firstMs = Number.isFinite(rangeStart) && rangeCount <= 24
+    ? Math.floor(rangeStart / bucketMs) * bucketMs
+    : latestMs - (count - 1) * bucketMs
+  const byStart = new Map(sorted.map((bucket) => [Math.floor(Date.parse(bucket.bucket_start) / bucketMs) * bucketMs, bucket]))
+
+  return Array.from({ length: count }, (_, index) => {
+    const startMs = firstMs + index * bucketMs
+    const bucket = byStart.get(startMs) || null
+    return { key: `${startMs}`, start: new Date(startMs).toISOString(), bucket }
+  })
+}
 function formatTime(value: string) {
   if (!value) return '-'
   return new Intl.DateTimeFormat(locale.value || undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
@@ -396,6 +423,9 @@ function borderClass(health: MonitorHealth, requestCount: number) {
 function bucketTooltip(bucket: MonitorMatrixBucket) {
   return [formatTime(bucket.bucket_start), t('channelMonitorV2.metrics.successRateValue', { value: successRate(bucket.metrics) }), t('channelMonitorV2.metrics.ttftValue', { value: formatLatencyPrivacy(bucket.metrics.ttft.p50_ms, bucket.metrics.ttft.p90_ms, bucket.metrics.ttft.avg_ms, bucket.metrics.ttft.p95_ms) }), t('channelMonitorV2.metrics.cacheRateValue', { value: formatPercent(bucket.metrics.cache_rate) })].join(' · ')
 }
+function timelineTooltip(segment: TimelineSegment) {
+  return segment.bucket ? bucketTooltip(segment.bucket) : t('channelMonitorV2.matrix.noTrafficAt', { time: formatTime(segment.start) })
+}
 
 watch(filter, () => { syncQuery(); void loadData(true) }, { deep: true })
 watch(groupBy, () => { syncQuery(); void loadData(true) })
@@ -424,8 +454,8 @@ onBeforeUnmount(() => { controller?.abort(); if (autoRefreshTimer) window.clearI
 .dark .metric-label { color: rgb(156 163 175); }
 .metric-value { margin-top: 0.1rem; color: rgb(55 65 81); font-size: 0.8rem; font-weight: 650; line-height: 1.125rem; font-variant-numeric: tabular-nums; }
 .dark .metric-value { color: rgb(229 231 235); }
-.timeline-grid { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 0.16rem; min-height: 0.75rem; }
-.timeline-cell { min-width: 0; min-height: 0.75rem; border-radius: 0.2rem; outline-offset: 2px; }
+.timeline-grid { display: flex; width: 100%; min-height: 0.7rem; height: 0.7rem; gap: 0.14rem; }
+.timeline-cell { min-width: 2px; min-height: 0.7rem; flex: 1 1 0; border-radius: 0.16rem; outline-offset: 2px; }
 .timeline-cell.health-score10 { background: #16a34a; }
 .timeline-cell.health-score9 { background: #22c55e; }
 .timeline-cell.health-score8 { background: #4ade80; }
@@ -441,6 +471,4 @@ onBeforeUnmount(() => { controller?.abort(); if (autoRefreshTimer) window.clearI
 .timeline-cell.health-warning { background: #f59e0b; }
 .timeline-cell.health-critical { background: #ef4444; }
 .timeline-cell.health-unknown { background: #9ca3af; opacity: 0.55; }
-@media (max-width: 640px) { .timeline-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
 </style>
-
