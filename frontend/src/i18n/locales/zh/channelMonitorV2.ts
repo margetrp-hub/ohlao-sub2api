@@ -2,6 +2,15 @@
 export default {
   channelMonitorV2: {
     title: '渠道监控',
+    cardView: '卡片视图',
+    matrixView: '矩阵视图',
+    successRate: '成功率',
+    healthScore: '健康分',
+    avgTtft: '平均首 Token',
+    avgDuration: '平均总延迟',
+    timeline: '时间片状态',
+    timelineAria: '{name} 的时间片状态',
+    status: { healthy: '健康', warning: '性能下降', critical: '告警', unknown: '无流量 / 样本不足' },
     updating: '正在更新数据',
     updatedTo: '更新至 {time}',
     partialCoverage: '部分历史覆盖',

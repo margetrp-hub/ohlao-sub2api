@@ -2,6 +2,15 @@
 export default {
   channelMonitorV2: {
     title: 'Channel Monitor',
+    cardView: 'Card view',
+    matrixView: 'Matrix view',
+    successRate: 'Success rate',
+    healthScore: 'Health score',
+    avgTtft: 'Average first token',
+    avgDuration: 'Average duration',
+    timeline: 'Interval status',
+    timelineAria: '{name} interval status',
+    status: { healthy: 'Healthy', warning: 'Performance watch', critical: 'Alert', unknown: 'No traffic / insufficient samples' },
     updating: 'Updating data',
     updatedTo: 'Updated to {time}',
     partialCoverage: 'Partial historical coverage',

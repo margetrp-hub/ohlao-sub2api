@@ -490,6 +490,17 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/monitor/cards',
+    name: 'ChannelStatusCards',
+    component: () => import('@/views/user/ChannelStatusCardsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Channel Monitor Cards',
+      titleKey: 'nav.channelMonitorCards'
+    }
+  },
+  {
     path: '/monitor',
     name: 'ChannelStatus',
     component: () => import('@/views/user/ChannelStatusView.vue'),
