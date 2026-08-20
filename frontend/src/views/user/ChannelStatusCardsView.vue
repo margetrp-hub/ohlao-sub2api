@@ -353,7 +353,11 @@ function scheduleAutoRefresh() {
 function reload(silent = true) { return loadData(silent) }
 function setRange(value: MonitorRange) { filter.value.range = value }
 function clearDimensions() { filter.value = { ...filter.value, platforms: [], groupIds: [], models: [] } }
-function successRate(metrics: MonitorMatrixRow['metrics']) { return formatMonitorPercent(1 - metrics.error_rate) }
+function successRate(metrics: MonitorMatrixRow['metrics']) {
+  return metrics.request_count > 0
+    ? formatMonitorPercent(metrics.success_requests / metrics.request_count)
+    : formatMonitorPercent(1 - metrics.error_rate)
+}
 function formatPercent(value: number) { return formatMonitorPercent(value) }
 function formatMs(value: number | null | undefined) { return formatMonitorMs(value) }
 function formatTps(value: number | null | undefined) { return formatMonitorTokensPerSecond(value) }
