@@ -943,6 +943,17 @@ func ChannelMonitorV2HealthForWithThresholds(metrics ChannelMonitorV2Metric, thr
 		Overall: "unknown", ErrorRate: "unknown", TTFT: "unknown", Cache: "unknown",
 		MinimumSample: thresholds.MinimumSample, Thresholds: thresholds,
 	}
+	// A bucket with traffic but no successful requests is unavailable even when
+	// every failure belongs to an ignored client/upstream error category. Do not
+	// let the ignored-error rate of zero turn an all-failure bucket green.
+	if metrics.RequestCount > 0 && metrics.SuccessRequests <= 0 && metrics.ErrorRequests > 0 {
+		criticalScore := 0.0
+		result.Overall = "critical"
+		result.ErrorRate = "critical"
+		result.Score = &criticalScore
+		result.ErrorRateScore = &criticalScore
+		return result
+	}
 
 	type scored struct {
 		score  float64

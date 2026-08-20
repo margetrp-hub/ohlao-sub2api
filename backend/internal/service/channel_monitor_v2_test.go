@@ -250,6 +250,19 @@ func TestChannelMonitorV2HealthBlendsErrorTTFTAndCache(t *testing.T) {
 	health = ChannelMonitorV2HealthFor(ChannelMonitorV2Metric{RequestCount: 2})
 	require.Equal(t, "unknown", health.Overall)
 	require.Nil(t, health.Score)
+
+	// An all-failure bucket is unavailable even when ignored categories make the
+	// scored error rate appear to be zero.
+	health = ChannelMonitorV2HealthFor(ChannelMonitorV2Metric{
+		RequestCount:    50,
+		ErrorRequests:   50,
+		SuccessRequests: 0,
+		ErrorRate:       0,
+	})
+	require.Equal(t, "critical", health.Overall)
+	require.Equal(t, "critical", health.ErrorRate)
+	require.NotNil(t, health.Score)
+	require.InDelta(t, 0.0, *health.Score, 0.01)
 }
 
 func TestChannelMonitorV2DefaultHealthThresholdsAreTolerant(t *testing.T) {
