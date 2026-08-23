@@ -387,6 +387,9 @@ function scheduleAutoRefresh() {
   const seconds = Math.max(60, snapshot.value?.config?.refresh_interval_seconds || 300)
   autoRefreshTimer = window.setInterval(() => { if (!loading.value && !refreshing.value) void loadData(true) }, seconds * 1000)
 }
+function refreshWhenActive() {
+  if (document.visibilityState === 'visible' && !loading.value && !refreshing.value) void loadData(true)
+}
 function reload(silent = true) { return loadData(silent) }
 function setRange(value: MonitorRange) { filter.value.range = value }
 function clearDimensions() { filter.value = { ...filter.value, platforms: [], groupIds: [], models: [] } }
@@ -400,7 +403,8 @@ function formatMs(value: number | null | undefined) { return formatMonitorMs(val
 function formatTps(value: number | null | undefined) { return formatMonitorTokensPerSecond(value) }
 function formatMultiplier(value: number | null | undefined) {
   const parsed = Number(value)
-  return Number.isFinite(parsed) && parsed > 0 ? `${parsed.toFixed(2)}x` : ''
+  if (!Number.isFinite(parsed) || parsed <= 0) return ''
+  return `${parsed.toFixed(4).replace(/\.?0+$/, '')}x`
 }
 function timelineBuckets(buckets: MonitorMatrixBucket[]) { return buckets.slice(-18) }
 type TimelineSlot = { key: string; bucket?: MonitorMatrixBucket }
@@ -512,8 +516,17 @@ function bucketTooltip(bucket: MonitorMatrixBucket) {
 
 watch(filter, () => { syncQuery(); void loadData(true) }, { deep: true })
 watch(groupBy, () => { syncQuery(); void loadData(true) })
-onMounted(() => void loadData(false))
-onBeforeUnmount(() => { controller?.abort(); if (autoRefreshTimer) window.clearInterval(autoRefreshTimer) })
+onMounted(() => {
+  void loadData(false)
+  window.addEventListener('focus', refreshWhenActive)
+  document.addEventListener('visibilitychange', refreshWhenActive)
+})
+onBeforeUnmount(() => {
+  controller?.abort()
+  if (autoRefreshTimer) window.clearInterval(autoRefreshTimer)
+  window.removeEventListener('focus', refreshWhenActive)
+  document.removeEventListener('visibilitychange', refreshWhenActive)
+})
 </script>
 
 <style scoped>
