@@ -102,7 +102,7 @@ export interface MonitorConfig {
   version: number
   enabled: boolean
   refresh_interval_seconds: 60 | 300
-  platforms: Array<{ platform: string; enabled: boolean; models: string[] }>
+  platforms: Array<{ platform: string; enabled: boolean; models: string[]; sort_order?: number }>
   group_ids: number[]
   health_thresholds: {
     minimum_sample: number
@@ -163,6 +163,8 @@ export interface MonitorMatrixRow {
   group_id?: number
   group_name?: string
   model?: string
+  rate_multiplier?: number
+  available_accounts?: number
   metrics: MonitorMetric
   health: MonitorHealth
   buckets: MonitorMatrixBucket[]

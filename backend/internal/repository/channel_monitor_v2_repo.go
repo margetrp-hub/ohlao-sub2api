@@ -352,6 +352,61 @@ type channelMonitorV2MatrixAccumulator struct {
 	buckets   map[string]*metricAccumulator
 }
 
+type channelMonitorV2AvailabilityKey struct {
+	groupID  int64
+	platform string
+}
+
+func (r *channelMonitorV2Repository) loadSchedulableAccountCounts(ctx context.Context, groupIDs []int64) (map[channelMonitorV2AvailabilityKey]int64, error) {
+	counts := make(map[channelMonitorV2AvailabilityKey]int64)
+	ids := make([]int64, 0, len(groupIDs))
+	seen := make(map[int64]struct{}, len(groupIDs))
+	for _, id := range groupIDs {
+		if id <= 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return counts, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT ag.group_id,
+		       lower(COALESCE(NULLIF(TRIM(a.platform), ''), 'unknown')) AS platform,
+		       COUNT(*)
+		FROM account_groups ag
+		JOIN accounts a ON a.id = ag.account_id
+		WHERE ag.group_id = ANY($1)
+		  AND a.deleted_at IS NULL
+		  AND a.status = 'active'
+		  AND a.schedulable = TRUE
+		  AND (a.temp_unschedulable_until IS NULL OR a.temp_unschedulable_until <= NOW())
+		  AND (a.expires_at IS NULL OR a.expires_at > NOW() OR a.auto_pause_on_expired = FALSE)
+		  AND (a.overload_until IS NULL OR a.overload_until <= NOW())
+		  AND (a.rate_limit_reset_at IS NULL OR a.rate_limit_reset_at <= NOW())
+		GROUP BY ag.group_id, lower(COALESCE(NULLIF(TRIM(a.platform), ''), 'unknown'))`, pq.Array(ids))
+	if err != nil {
+		return nil, fmt.Errorf("query schedulable account counts: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var groupID, count int64
+		var platform string
+		if err := rows.Scan(&groupID, &platform, &count); err != nil {
+			return nil, fmt.Errorf("scan schedulable account count: %w", err)
+		}
+		counts[channelMonitorV2AvailabilityKey{groupID: groupID, platform: platform}] = count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate schedulable account counts: %w", err)
+	}
+	return counts, nil
+}
+
 func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter service.ChannelMonitorV2Filter, cfg service.ChannelMonitorV2Config, groupBy service.ChannelMonitorV2GroupBy, admin bool) (*service.ChannelMonitorV2Matrix, error) {
 	coverage, err := r.loadCoverage(ctx, filter)
 	if err != nil {
@@ -379,6 +434,10 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 		seedGroupIDs = allIDs
 	}
 	groupInfo, err := r.loadChannelMonitorV2GroupInfo(ctx, seedGroupIDs)
+	if err != nil {
+		return nil, err
+	}
+	availableAccounts, err := r.loadSchedulableAccountCounts(ctx, seedGroupIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -442,7 +501,11 @@ func (r *channelMonitorV2Repository) GetMatrix(ctx context.Context, filter servi
 		}
 		metrics := acc.total.metric(minutes, admin)
 		applyIgnoredErrors(&metrics, ignoredByDim[key])
-		row := service.ChannelMonitorV2MatrixRow{Platform: key.platform, GroupName: acc.groupName, Model: key.model, Metrics: metrics, Health: service.ChannelMonitorV2HealthForWithThresholds(metrics, cfg.HealthThresholds), Buckets: []service.ChannelMonitorV2TrendPoint{}}
+		groupRateMultiplier := 0.0
+		if info, ok := groupInfo[key.groupID]; ok {
+			groupRateMultiplier = info.rateMultiplier
+		}
+		row := service.ChannelMonitorV2MatrixRow{Platform: key.platform, GroupName: acc.groupName, Model: key.model, RateMultiplier: groupRateMultiplier, AvailableAccounts: availableAccounts[channelMonitorV2AvailabilityKey{groupID: key.groupID, platform: key.platform}], Metrics: metrics, Health: service.ChannelMonitorV2HealthForWithThresholds(metrics, cfg.HealthThresholds), Buckets: []service.ChannelMonitorV2TrendPoint{}}
 		if key.groupID > 0 {
 			groupID := key.groupID
 			row.GroupID = &groupID
@@ -593,8 +656,9 @@ func configuredChannelMonitorV2GroupIDs(filter service.ChannelMonitorV2Filter, c
 }
 
 type channelMonitorV2GroupInfo struct {
-	name     string
-	platform string
+	name           string
+	platform       string
+	rateMultiplier float64
 }
 
 func (r *channelMonitorV2Repository) listActiveGroupIDs(ctx context.Context) ([]int64, error) {
@@ -619,7 +683,7 @@ func (r *channelMonitorV2Repository) loadChannelMonitorV2GroupInfo(ctx context.C
 	if len(groupIDs) == 0 {
 		return out, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT id, COALESCE(name, ''), lower(COALESCE(NULLIF(TRIM(platform), ''), 'unknown')) FROM groups WHERE id = ANY($1) AND deleted_at IS NULL AND status = 'active'`, pq.Array(groupIDs))
+	rows, err := r.db.QueryContext(ctx, `SELECT id, COALESCE(name, ''), lower(COALESCE(NULLIF(TRIM(platform), ''), 'unknown')), COALESCE(rate_multiplier, 1)::double precision FROM groups WHERE id = ANY($1) AND deleted_at IS NULL AND status = 'active'`, pq.Array(groupIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -627,10 +691,11 @@ func (r *channelMonitorV2Repository) loadChannelMonitorV2GroupInfo(ctx context.C
 	for rows.Next() {
 		var id int64
 		var name, platform string
-		if err := rows.Scan(&id, &name, &platform); err != nil {
+		var rateMultiplier float64
+		if err := rows.Scan(&id, &name, &platform, &rateMultiplier); err != nil {
 			return nil, err
 		}
-		out[id] = channelMonitorV2GroupInfo{name: name, platform: platform}
+		out[id] = channelMonitorV2GroupInfo{name: name, platform: platform, rateMultiplier: rateMultiplier}
 	}
 	return out, rows.Err()
 }
@@ -1126,6 +1191,9 @@ func channelMonitorV2WhereWithRollup(filter service.ChannelMonitorV2Filter, cfg 
 func channelMonitorV2Where(filter service.ChannelMonitorV2Filter, cfg service.ChannelMonitorV2Config, alias string) (string, []any) {
 	conditions := []string{alias + ".bucket_start >= $1", alias + ".bucket_start < $2"}
 	args := []any{filter.Start, filter.End}
+	// Soft-deleted groups remain in rollup tables for audit/history, but must
+	// not reappear as live monitor dimensions after a group merge.
+	conditions = append(conditions, fmt.Sprintf("(%s.group_id IS NULL OR %s.group_id = 0 OR EXISTS (SELECT 1 FROM groups monitor_group WHERE monitor_group.id = %s.group_id AND monitor_group.deleted_at IS NULL AND monitor_group.status = 'active'))", alias, alias, alias))
 	platforms := channelMonitorV2EnabledPlatforms(cfg)
 	if len(filter.Platforms) > 0 {
 		platforms = intersectStrings(platforms, filter.Platforms)

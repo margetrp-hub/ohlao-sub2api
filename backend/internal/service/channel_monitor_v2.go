@@ -31,9 +31,10 @@ const (
 )
 
 type ChannelMonitorV2PlatformConfig struct {
-	Platform string   `json:"platform"`
-	Enabled  bool     `json:"enabled"`
-	Models   []string `json:"models"`
+	Platform  string   `json:"platform"`
+	Enabled   bool     `json:"enabled"`
+	Models    []string `json:"models"`
+	SortOrder int      `json:"sort_order,omitempty"`
 }
 
 type ChannelMonitorV2Config struct {
@@ -239,13 +240,15 @@ type ChannelMonitorV2ModelRow struct {
 }
 
 type ChannelMonitorV2MatrixRow struct {
-	Platform  string                       `json:"platform"`
-	GroupID   *int64                       `json:"group_id,omitempty"`
-	GroupName string                       `json:"group_name,omitempty"`
-	Model     string                       `json:"model,omitempty"`
-	Metrics   ChannelMonitorV2Metric       `json:"metrics"`
-	Health    ChannelMonitorV2Health       `json:"health"`
-	Buckets   []ChannelMonitorV2TrendPoint `json:"buckets"`
+	Platform          string                       `json:"platform"`
+	GroupID           *int64                       `json:"group_id,omitempty"`
+	GroupName         string                       `json:"group_name,omitempty"`
+	Model             string                       `json:"model,omitempty"`
+	RateMultiplier    float64                      `json:"rate_multiplier,omitempty"`
+	AvailableAccounts int64                        `json:"available_accounts"`
+	Metrics           ChannelMonitorV2Metric       `json:"metrics"`
+	Health            ChannelMonitorV2Health       `json:"health"`
+	Buckets           []ChannelMonitorV2TrendPoint `json:"buckets"`
 }
 
 type ChannelMonitorV2Matrix struct {
@@ -754,7 +757,30 @@ func normalizeChannelMonitorV2Config(cfg *ChannelMonitorV2Config) error {
 		seen[p.Platform] = struct{}{}
 		p.Models = normalizeStringSet(p.Models)
 	}
-	sort.Slice(cfg.Platforms, func(i, j int) bool { return cfg.Platforms[i].Platform < cfg.Platforms[j].Platform })
+	hasExplicitOrder := false
+	for _, platform := range cfg.Platforms {
+		if platform.SortOrder > 0 {
+			hasExplicitOrder = true
+			break
+		}
+	}
+	if hasExplicitOrder {
+		sort.SliceStable(cfg.Platforms, func(i, j int) bool {
+			left, right := cfg.Platforms[i], cfg.Platforms[j]
+			if left.SortOrder != right.SortOrder {
+				if left.SortOrder <= 0 {
+					return false
+				}
+				if right.SortOrder <= 0 {
+					return true
+				}
+				return left.SortOrder < right.SortOrder
+			}
+			return left.Platform < right.Platform
+		})
+	} else {
+		sort.Slice(cfg.Platforms, func(i, j int) bool { return cfg.Platforms[i].Platform < cfg.Platforms[j].Platform })
+	}
 	return nil
 }
 

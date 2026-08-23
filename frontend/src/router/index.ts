@@ -993,6 +993,10 @@ router.onError((error) => {
   // Check if this is a dynamic import failure (chunk loading error)
   const isChunkLoadError =
     error.message?.includes('Failed to fetch dynamically imported module') ||
+    error.message?.includes('Importing a module script failed') ||
+    error.message?.includes('Unexpected token') ||
+    error.message?.includes('Unexpected identifier') ||
+    error.message?.includes('MIME type') ||
     error.message?.includes('Loading chunk') ||
     error.message?.includes('Loading CSS chunk') ||
     error.name === 'ChunkLoadError'

@@ -87,16 +87,38 @@
         <div class="card-header !py-3">
           <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('channelMonitorV2.settings.platformsTitle') }}</h3>
           <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
-            {{ t('channelMonitorV2.settings.platformsHint') }}
+            {{ t('channelMonitorV2.settings.platformsHint') }} · {{ t('channelMonitorV2.settings.platformOrderHint') }}
           </p>
         </div>
         <div class="divide-y divide-gray-100 dark:divide-dark-700">
           <div
-            v-for="platform in draft.platforms"
+            v-for="(platform, index) in draft.platforms"
             :key="platform.platform"
-            class="grid grid-cols-1 items-center gap-3 px-5 py-3 sm:grid-cols-[auto_7rem_minmax(0,1fr)_auto]"
+            class="grid grid-cols-1 items-center gap-3 px-5 py-3 sm:grid-cols-[auto_auto_7rem_minmax(0,1fr)_auto]"
           >
             <Toggle v-model="platform.enabled" />
+            <div class="flex items-center gap-1" role="group" :aria-label="platformLabel(platform.platform)">
+              <button
+                type="button"
+                class="btn btn-icon h-8 w-8 rounded-lg"
+                :title="t('channelMonitorV2.settings.moveUp')"
+                :aria-label="t('channelMonitorV2.settings.moveUp')"
+                :disabled="index === 0"
+                @click="movePlatform(index, -1)"
+              >
+                <Icon name="arrowUp" size="xs" />
+              </button>
+              <button
+                type="button"
+                class="btn btn-icon h-8 w-8 rounded-lg"
+                :title="t('channelMonitorV2.settings.moveDown')"
+                :aria-label="t('channelMonitorV2.settings.moveDown')"
+                :disabled="index === draft.platforms.length - 1"
+                @click="movePlatform(index, 1)"
+              >
+                <Icon name="arrowDown" size="xs" />
+              </button>
+            </div>
             <strong class="text-sm font-medium text-gray-900 dark:text-white">{{ platformLabel(platform.platform) }}</strong>
             <input
               class="input"
@@ -354,6 +376,18 @@ function setModels(platform: MonitorConfig['platforms'][number], event: Event) {
   ].sort()
 }
 
+function movePlatform(index: number, direction: -1 | 1) {
+  if (!draft.value) return
+  const target = index + direction
+  if (target < 0 || target >= draft.value.platforms.length) return
+  const platforms = [...draft.value.platforms]
+  ;[platforms[index], platforms[target]] = [platforms[target], platforms[index]]
+  draft.value.platforms = platforms.map((platform, position) => ({
+    ...platform,
+    sort_order: (position + 1) * 10,
+  }))
+}
+
 function toggleGroup(id: number) {
   if (!draft.value) return
   draft.value.group_ids = draft.value.group_ids.includes(id)
@@ -394,8 +428,24 @@ function platformLabel(value: string) {
 
 function normalizeConfig(value: MonitorConfig): MonitorConfig {
   const ignored = value.ignored_error_categories
+  const defaultPlatformOrder = ['openai', 'anthropic', 'grok', 'gemini']
+  const hasExplicitOrder = value.platforms.some((platform) => Number(platform.sort_order) > 0)
+  const platforms = [...value.platforms]
+    .sort((left, right) => {
+      if (hasExplicitOrder) {
+        const leftOrder = Number(left.sort_order) > 0 ? Number(left.sort_order) : Number.MAX_SAFE_INTEGER
+        const rightOrder = Number(right.sort_order) > 0 ? Number(right.sort_order) : Number.MAX_SAFE_INTEGER
+        return leftOrder - rightOrder || left.platform.localeCompare(right.platform)
+      }
+      const leftIndex = defaultPlatformOrder.indexOf(left.platform.toLowerCase())
+      const rightIndex = defaultPlatformOrder.indexOf(right.platform.toLowerCase())
+      return (leftIndex < 0 ? defaultPlatformOrder.length : leftIndex) - (rightIndex < 0 ? defaultPlatformOrder.length : rightIndex)
+        || left.platform.localeCompare(right.platform)
+    })
+    .map((platform, index) => ({ ...platform, sort_order: (index + 1) * 10 }))
   return {
     ...value,
+    platforms,
     health_thresholds: { ...defaultThresholds, ...(value.health_thresholds || {}) },
     // Preserve explicit empty arrays from the server (operator cleared all).
     ignored_error_categories: [

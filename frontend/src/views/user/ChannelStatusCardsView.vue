@@ -102,42 +102,62 @@
         </div>
       </section>
 
-      <section v-if="loading && !cards.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div v-for="index in 4" :key="index" class="h-[300px] animate-pulse rounded-xl bg-gray-100 dark:bg-dark-800/70" />
+      <section v-if="loading && !cards.length" class="space-y-5">
+        <div v-for="section in 2" :key="section" class="space-y-2">
+          <div class="h-5 w-28 animate-pulse rounded bg-gray-200 dark:bg-dark-700" />
+          <div class="platform-card-grid grid gap-3">
+            <div v-for="index in 6" :key="index" class="h-[270px] animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-800/70" />
+          </div>
+        </div>
       </section>
 
-      <section v-else-if="cards.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <article
-          v-for="card in cards"
-          :key="card.key"
-          class="monitor-card overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-dark-800"
-          :class="borderClass(card.row.health, card.row.metrics.request_count)"
-        >
-          <div class="flex items-start justify-between gap-2 px-4 pb-3 pt-4">
+      <section v-else-if="cardSections.length" class="space-y-5">
+        <section v-for="section in cardSections" :key="section.platform" class="space-y-2">
+          <header class="flex items-center gap-2 px-1">
+            <span class="h-2 w-2 rounded-full bg-blue-500" aria-hidden="true"></span>
+            <h2 class="text-sm font-bold text-gray-700 dark:text-gray-200">{{ section.label }}</h2>
+            <span class="text-xs tabular-nums text-gray-400 dark:text-gray-500">{{ section.cards.length }}</span>
+          </header>
+          <div class="platform-card-grid grid gap-3">
+            <article
+              v-for="card in section.cards"
+              :key="card.key"
+              class="monitor-card overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-dark-800"
+              :class="borderClass(card.row.health, card.row.metrics.request_count, cardUnavailable(card.row))"
+            >
+          <div class="flex items-start justify-between gap-2 px-3 pb-3 pt-3">
             <div class="min-w-0">
               <div class="flex min-w-0 items-center gap-2">
-                <span class="status-dot" :class="healthClass(card.row.health, card.row.metrics.request_count)" aria-hidden="true"></span>
-                <h2 class="truncate text-sm font-bold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
+                <span class="status-dot" :class="healthClass(card.row.health, card.row.metrics.request_count, cardUnavailable(card.row))" aria-hidden="true"></span>
+                <h2 class="truncate text-base font-bold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
               </div>
-              <p class="mt-0.5 truncate text-[11px] text-gray-500 dark:text-gray-400" :title="card.subtitle">{{ card.subtitle }}</p>
+              <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                <span class="min-w-0 truncate" :title="card.subtitle">{{ card.subtitle }}</span>
+                <span
+                  v-if="card.row.group_id && formatMultiplier(card.row.rate_multiplier)"
+                  class="inline-flex shrink-0 items-center rounded-md border border-sky-200/80 bg-sky-50/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-sky-700 dark:border-sky-900/70 dark:bg-sky-900/20 dark:text-sky-300"
+                >
+                  {{ t('channelMonitorV2.rateMultiplier', { value: formatMultiplier(card.row.rate_multiplier) }) }}
+                </span>
+              </div>
             </div>
-            <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold" :class="statusBadgeClass(card.row.health, card.row.metrics.request_count)">
-              {{ statusLabel(card.row.health, card.row.metrics.request_count) }}
+            <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold" :class="statusBadgeClass(card.row.health, card.row.metrics.request_count, cardUnavailable(card.row))">
+              {{ statusLabel(card.row.health, card.row.metrics.request_count, cardUnavailable(card.row)) }}
             </span>
           </div>
 
-          <div class="grid grid-cols-2 gap-3 border-t border-gray-100 px-4 py-3 dark:border-dark-700">
+          <div class="grid grid-cols-2 gap-2 border-t border-gray-100 px-3 py-3 dark:border-dark-700">
             <div>
-              <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ t('channelMonitorV2.successRate') }}</p>
-              <p class="mt-0.5 text-2xl font-black tracking-tight" :class="valueClass(card.row.health, card.row.metrics.request_count)">{{ successRate(card.row.metrics) }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('channelMonitorV2.successRate') }}</p>
+              <p class="mt-1 text-2xl font-black tracking-tight" :class="valueClass(card.row.health, card.row.metrics.request_count, cardUnavailable(card.row))">{{ successRate(card.row.metrics) }}</p>
             </div>
             <div>
-              <p class="text-[11px] text-gray-500 dark:text-gray-400">{{ t('channelMonitorV2.healthScore') }}</p>
-              <p class="mt-0.5 text-2xl font-black tracking-tight text-gray-900 dark:text-white">{{ score(card.row.health) }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('channelMonitorV2.healthScore') }}</p>
+              <p class="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">{{ score(card.row.health) }}</p>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-gray-100 px-4 py-3 dark:border-dark-700 2xl:grid-cols-4">
+          <div class="grid grid-cols-2 gap-x-2 gap-y-2 border-t border-gray-100 px-3 py-3 dark:border-dark-700 sm:grid-cols-4">
             <div>
               <p class="metric-label">{{ t('channelMonitorV2.avgTtft') }}</p>
               <p class="metric-value">{{ formatMs(card.row.metrics.ttft.avg_ms) }}</p>
@@ -156,27 +176,29 @@
             </div>
           </div>
 
-          <div class="border-t border-gray-100 px-4 pb-4 pt-3 dark:border-dark-700">
-            <div class="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+          <div class="border-t border-gray-100 px-3 pb-3 pt-3 dark:border-dark-700">
+            <div class="mb-2 flex items-center justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
               <span>{{ t('channelMonitorV2.timeline') }}</span>
               <span class="tabular-nums">{{ bucketLabel }}</span>
             </div>
             <div class="timeline-grid" :aria-label="t('channelMonitorV2.timelineAria', { name: card.title })">
               <span
-                v-for="segment in timelineSegments(card.row.buckets)"
-                :key="segment.key"
+                v-for="slot in timelineSlots(card.row.buckets)"
+                :key="slot.key"
                 class="timeline-cell"
-                :class="segment.bucket ? healthClass(segment.bucket.health, segment.bucket.metrics.request_count) : 'health-unknown'"
-                :title="timelineTooltip(segment)"
-                tabindex="0"
+                :class="slot.bucket ? healthClass(slot.bucket.health, slot.bucket.metrics.request_count, cardUnavailable(card.row)) : 'health-unknown'"
+                :title="timelineSlotTooltip(slot)"
+                :tabindex="slot.bucket ? 0 : undefined"
               ></span>
             </div>
-            <div class="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-gray-400 dark:text-gray-500">
+            <div class="mt-2 flex items-center justify-between gap-2 text-[11px] text-gray-400 dark:text-gray-500">
               <span>{{ card.startLabel }}</span>
               <span>{{ card.endLabel }}</span>
             </div>
           </div>
-        </article>
+            </article>
+          </div>
+        </section>
       </section>
 
       <section v-else class="card flex min-h-[320px] items-center justify-center !rounded-3xl !border-0 text-center shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700">
@@ -223,8 +245,9 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { isChannelMonitorThroughputHidden } from '@/utils/featureFlags'
 
-type TimelineSegment = { key: string; start: string; bucket: MonitorMatrixBucket | null }
 type CardView = { key: string; title: string; subtitle: string; startLabel: string; endLabel: string; row: MonitorMatrixRow }
+type CardSection = { platform: string; label: string; cards: CardView[] }
+const DEFAULT_PLATFORM_ORDER = ['openai', 'anthropic', 'grok', 'gemini']
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -286,11 +309,25 @@ const cards = computed<CardView[]>(() => {
       key: `${row.platform}:${row.group_id || ''}:${row.model || ''}`,
       title,
       subtitle: subtitleParts.filter(Boolean).join(' / '),
-      startLabel: formatTime(timelineSegments(row.buckets)[0]?.start || coverage.value?.requested_start || ''),
-      endLabel: formatTime(timelineSegments(row.buckets).slice(-1)[0]?.start || coverage.value?.data_through || ''),
+      startLabel: formatTime(timelineSlotStart(row.buckets)),
+      endLabel: formatTime(timelineSlotEnd(row.buckets)),
       row,
     }
-  })
+  }).sort((left, right) => cardStatusSortKey(left.row) - cardStatusSortKey(right.row) || left.title.localeCompare(right.title))
+})
+const cardSections = computed<CardSection[]>(() => {
+  const sections = new Map<string, CardView[]>()
+  for (const card of cards.value) {
+    const platform = card.row.platform || 'unknown'
+    const section = sections.get(platform)
+    if (section) section.push(card)
+    else sections.set(platform, [card])
+  }
+  return Array.from(sections, ([platform, sectionCards]) => ({
+    platform,
+    label: platformLabel(platform),
+    cards: sectionCards,
+  })).sort((a, b) => platformSortKey(a.platform) - platformSortKey(b.platform) || a.label.localeCompare(b.label))
 })
 const bucketLabel = computed(() => {
   const seconds = coverage.value?.bucket_seconds || 0
@@ -361,64 +398,109 @@ function successRate(metrics: MonitorMatrixRow['metrics']) {
 function formatPercent(value: number) { return formatMonitorPercent(value) }
 function formatMs(value: number | null | undefined) { return formatMonitorMs(value) }
 function formatTps(value: number | null | undefined) { return formatMonitorTokensPerSecond(value) }
-function timelineSegments(buckets: MonitorMatrixBucket[]): TimelineSegment[] {
-  const bucketSeconds = Math.max(60, coverage.value?.bucket_seconds || 300)
-  const bucketMs = bucketSeconds * 1000
-  const sorted = [...buckets].sort((left, right) => Date.parse(left.bucket_start) - Date.parse(right.bucket_start))
-  const rangeStart = Date.parse(coverage.value?.requested_start || '')
-  const rangeEnd = Date.parse(coverage.value?.requested_end || coverage.value?.data_through || '')
-  const rangeCount = Number.isFinite(rangeStart) && Number.isFinite(rangeEnd)
-    ? Math.ceil(Math.max(bucketMs, rangeEnd - rangeStart) / bucketMs)
-    : 18
-  const count = Math.max(1, Math.min(24, rangeCount))
-  const latest = sorted[sorted.length - 1]
-  const latestMs = Number.isFinite(Date.parse(latest?.bucket_start || ''))
-    ? Math.floor(Date.parse(latest!.bucket_start) / bucketMs) * bucketMs
-    : Number.isFinite(rangeEnd)
-      ? Math.floor(rangeEnd / bucketMs) * bucketMs
-      : Date.now()
-  const firstMs = Number.isFinite(rangeStart) && rangeCount <= 24
-    ? Math.floor(rangeStart / bucketMs) * bucketMs
-    : latestMs - (count - 1) * bucketMs
-  const byStart = new Map(sorted.map((bucket) => [Math.floor(Date.parse(bucket.bucket_start) / bucketMs) * bucketMs, bucket]))
-
-  return Array.from({ length: count }, (_, index) => {
-    const startMs = firstMs + index * bucketMs
-    const bucket = byStart.get(startMs) || null
-    return { key: `${startMs}`, start: new Date(startMs).toISOString(), bucket }
-  })
+function formatMultiplier(value: number | null | undefined) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed > 0 ? `${parsed.toFixed(2)}x` : ''
+}
+function timelineBuckets(buckets: MonitorMatrixBucket[]) { return buckets.slice(-18) }
+type TimelineSlot = { key: string; bucket?: MonitorMatrixBucket }
+function timelineSlots(buckets: MonitorMatrixBucket[]): TimelineSlot[] {
+  const visible = timelineBuckets(buckets)
+  if (!visible.length) return Array.from({ length: 18 }, (_, index) => ({ key: `empty-${index}` }))
+  const slots: TimelineSlot[] = []
+  const byStart = new Map(visible.map((bucket) => [new Date(bucket.bucket_start).getTime(), bucket]))
+  const bucketMs = Math.max(60_000, (coverage.value?.bucket_seconds || 300) * 1000)
+  const requestedEnd = coverage.value?.requested_end ? new Date(coverage.value.requested_end).getTime() : NaN
+  const latest = Number.isFinite(requestedEnd)
+    ? Math.floor(requestedEnd / bucketMs) * bucketMs
+    : new Date(visible[visible.length - 1].bucket_start).getTime() + bucketMs
+  const start = latest - 18 * bucketMs
+  for (let index = 0; index < 18; index += 1) {
+    const timestamp = start + index * bucketMs
+    slots.push({ key: new Date(timestamp).toISOString(), bucket: byStart.get(timestamp) })
+  }
+  return slots
+}
+function timelineSlotStart(buckets: MonitorMatrixBucket[]) {
+  const key = timelineSlots(buckets)[0]?.key
+  return key && !key.startsWith('empty-') ? key : coverage.value?.requested_start || ''
+}
+function timelineSlotEnd(buckets: MonitorMatrixBucket[]) {
+  const slots = timelineSlots(buckets)
+  const key = slots[slots.length - 1]?.key
+  return key && !key.startsWith('empty-') ? key : coverage.value?.data_through || ''
+}
+function timelineSlotTooltip(slot: TimelineSlot) {
+  return slot.bucket ? bucketTooltip(slot.bucket) : t('channelMonitorV2.timelineMissing')
+}
+function platformSortKey(platform: string) {
+  const configured = snapshot.value?.config?.platforms
+    ?.filter((item) => Number(item.sort_order) > 0)
+    .sort((left, right) => Number(left.sort_order) - Number(right.sort_order))
+    .map((item) => item.platform.toLowerCase())
+  const order = configured?.length ? configured : DEFAULT_PLATFORM_ORDER
+  const index = order.indexOf(platform.toLowerCase())
+  return index >= 0 ? index : order.length + 1
+}
+function cardUnavailable(row: MonitorMatrixRow) {
+  return row.group_id != null && Number(row.available_accounts ?? 0) <= 0
+}
+function cardHasNoData(row: MonitorMatrixRow) {
+  return Number(row.metrics.request_count || 0) <= 0 && Number(row.metrics.token_count || 0) <= 0
+}
+function cardStatusSortKey(row: MonitorMatrixRow) {
+  if (cardUnavailable(row)) return 3
+  const state = healthClass(row.health, row.metrics.request_count).replace('health-', '')
+  if (state === 'healthy' || /^score(?:[7-9]|10)$/.test(state)) return 0
+  if (state === 'warning' || /^score[4-6]$/.test(state)) return 1
+  if (state === 'critical' || /^score[0-3]$/.test(state)) return 2
+  if (cardHasNoData(row)) return 3
+  return 3
+}
+function platformLabel(platform: string) {
+  const labels: Record<string, string> = {
+    anthropic: 'Anthropic',
+    deepseek: 'DeepSeek',
+    gemini: 'Gemini',
+    grok: 'Grok',
+    kimi: 'Kimi',
+    openai: 'OpenAI',
+    zhipu: '智谱',
+  }
+  return labels[platform.toLowerCase()] || platform
 }
 function formatTime(value: string) {
   if (!value) return '-'
   return new Intl.DateTimeFormat(locale.value || undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
 }
 function score(health: MonitorHealth) { return health.score == null ? '-' : Math.round(health.score).toString() }
-function healthClass(health: MonitorHealth | HealthState, requestCount: number) {
+function healthClass(health: MonitorHealth | HealthState, requestCount: number, unavailable = false) {
+  if (unavailable) return 'health-critical'
   return typeof health === 'string' ? `health-${health}` : health.score != null ? healthScoreClass(health, 'overall', requestCount) : `health-${health.overall || 'unknown'}`
 }
-function statusLabel(health: MonitorHealth, requestCount: number) {
-  const state = healthClass(health, requestCount).replace('health-', '')
+function statusLabel(health: MonitorHealth, requestCount: number, unavailable = false) {
+  const state = healthClass(health, requestCount, unavailable).replace('health-', '')
   if (state === 'healthy' || /^score(?:[7-9]|10)$/.test(state)) return t('channelMonitorV2.status.healthy')
   if (state === 'warning' || /^score[4-6]$/.test(state)) return t('channelMonitorV2.status.warning')
   if (state === 'critical' || /^score[0-3]$/.test(state)) return t('channelMonitorV2.status.critical')
   return t('channelMonitorV2.status.unknown')
 }
-function statusBadgeClass(health: MonitorHealth, requestCount: number) {
-  const state = healthClass(health, requestCount).replace('health-', '')
+function statusBadgeClass(health: MonitorHealth, requestCount: number, unavailable = false) {
+  const state = healthClass(health, requestCount, unavailable).replace('health-', '')
   if (state === 'healthy' || /^score(?:[7-9]|10)$/.test(state)) return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-900/20 dark:text-emerald-300'
   if (state === 'warning' || /^score[4-6]$/.test(state)) return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-300'
   if (state === 'critical' || /^score[0-3]$/.test(state)) return 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/50 dark:bg-rose-900/20 dark:text-rose-300'
   return 'border-gray-200 bg-gray-50 text-gray-500 dark:border-dark-700 dark:bg-dark-900/40 dark:text-gray-400'
 }
-function valueClass(health: MonitorHealth, requestCount: number) {
-  const state = healthClass(health, requestCount).replace('health-', '')
+function valueClass(health: MonitorHealth, requestCount: number, unavailable = false) {
+  const state = healthClass(health, requestCount, unavailable).replace('health-', '')
   if (state === 'critical' || /^score[0-3]$/.test(state)) return 'text-rose-600 dark:text-rose-400'
   if (state === 'warning' || /^score[4-6]$/.test(state)) return 'text-amber-600 dark:text-amber-400'
   if (state === 'healthy' || /^score(?:[7-9]|10)$/.test(state)) return 'text-emerald-600 dark:text-emerald-400'
   return 'text-gray-500 dark:text-gray-400'
 }
-function borderClass(health: MonitorHealth, requestCount: number) {
-  const state = healthClass(health, requestCount).replace('health-', '')
+function borderClass(health: MonitorHealth, requestCount: number, unavailable = false) {
+  const state = healthClass(health, requestCount, unavailable).replace('health-', '')
   if (state === 'critical' || /^score[0-3]$/.test(state)) return 'border-rose-200 dark:border-rose-900/50'
   if (state === 'warning' || /^score[4-6]$/.test(state)) return 'border-amber-200 dark:border-amber-900/50'
   if (state === 'healthy' || /^score(?:[7-9]|10)$/.test(state)) return 'border-emerald-200 dark:border-emerald-900/50'
@@ -426,9 +508,6 @@ function borderClass(health: MonitorHealth, requestCount: number) {
 }
 function bucketTooltip(bucket: MonitorMatrixBucket) {
   return [formatTime(bucket.bucket_start), t('channelMonitorV2.metrics.successRateValue', { value: successRate(bucket.metrics) }), t('channelMonitorV2.metrics.ttftValue', { value: formatLatencyPrivacy(bucket.metrics.ttft.p50_ms, bucket.metrics.ttft.p90_ms, bucket.metrics.ttft.avg_ms, bucket.metrics.ttft.p95_ms) }), t('channelMonitorV2.metrics.cacheRateValue', { value: formatPercent(bucket.metrics.cache_rate) })].join(' · ')
-}
-function timelineTooltip(segment: TimelineSegment) {
-  return segment.bucket ? bucketTooltip(segment.bucket) : t('channelMonitorV2.matrix.noTrafficAt', { time: formatTime(segment.start) })
 }
 
 watch(filter, () => { syncQuery(); void loadData(true) }, { deep: true })
@@ -438,6 +517,10 @@ onBeforeUnmount(() => { controller?.abort(); if (autoRefreshTimer) window.clearI
 </script>
 
 <style scoped>
+.platform-card-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+@media (min-width: 640px) { .platform-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .platform-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .platform-card-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .status-dot { display: inline-block; width: 0.55rem; height: 0.55rem; flex: none; border-radius: 9999px; }
 .health-score10 { background: #16a34a; }
 .health-score9 { background: #22c55e; }
@@ -454,12 +537,12 @@ onBeforeUnmount(() => { controller?.abort(); if (autoRefreshTimer) window.clearI
 .health-warning { background: #f59e0b; }
 .health-critical { background: #ef4444; }
 .health-unknown { background: #9ca3af; }
-.metric-label { color: rgb(107 114 128); font-size: 0.65rem; line-height: 0.875rem; }
+.metric-label { color: rgb(107 114 128); font-size: 0.7rem; line-height: 1rem; }
 .dark .metric-label { color: rgb(156 163 175); }
-.metric-value { margin-top: 0.1rem; color: rgb(55 65 81); font-size: 0.8rem; font-weight: 650; line-height: 1.125rem; font-variant-numeric: tabular-nums; }
+.metric-value { margin-top: 0.2rem; color: rgb(55 65 81); font-size: 0.85rem; font-weight: 650; line-height: 1.25rem; font-variant-numeric: tabular-nums; }
 .dark .metric-value { color: rgb(229 231 235); }
-.timeline-grid { display: flex; width: 100%; min-height: 0.7rem; height: 0.7rem; gap: 0.14rem; }
-.timeline-cell { min-width: 2px; min-height: 0.7rem; flex: 1 1 0; border-radius: 0.16rem; outline-offset: 2px; }
+.timeline-grid { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 0.22rem; min-height: 1rem; }
+.timeline-cell { min-width: 0; min-height: 1rem; border-radius: 0.25rem; outline-offset: 2px; }
 .timeline-cell.health-score10 { background: #16a34a; }
 .timeline-cell.health-score9 { background: #22c55e; }
 .timeline-cell.health-score8 { background: #4ade80; }
@@ -475,4 +558,5 @@ onBeforeUnmount(() => { controller?.abort(); if (autoRefreshTimer) window.clearI
 .timeline-cell.health-warning { background: #f59e0b; }
 .timeline-cell.health-critical { background: #ef4444; }
 .timeline-cell.health-unknown { background: #9ca3af; opacity: 0.55; }
+@media (max-width: 640px) { .timeline-grid { grid-template-columns: repeat(18, minmax(0, 1fr)); } }
 </style>

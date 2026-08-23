@@ -9,10 +9,12 @@ export default {
     avgTtft: 'Average first token',
     avgDuration: 'Average duration',
     timeline: 'Interval status',
+    timelineMissing: 'No data in this interval',
     timelineAria: '{name} interval status',
     status: { healthy: 'Healthy', warning: 'Performance watch', critical: 'Alert', unknown: 'No traffic / insufficient samples' },
     updating: 'Updating data',
     updatedTo: 'Updated to {time}',
+    rateMultiplier: 'Multiplier {value}',
     partialCoverage: 'Partial historical coverage',
     bootstrap: {
       title: 'Building historical monitor data',
@@ -108,6 +110,9 @@ export default {
       platformsTitle: 'Platforms and models',
       platformsHint:
         'Leave empty = show all real model names; when filled, only listed models get their own rows and the rest roll into “Other”',
+      platformOrderHint: 'Use the arrows to set platform card order',
+      moveUp: 'Move platform up',
+      moveDown: 'Move platform down',
       modelsPlaceholder: 'Empty = all real models; or list popular models (rest → Other)',
       badgeAllModels: 'All models',
       badgeOther: '+ Other',
