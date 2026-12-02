@@ -388,10 +388,48 @@ func (s *SettingService) GetAllSettings(ctx context.Context) (*SystemSettings, e
 	return s.parseSettings(settings), nil
 }
 
+// WorkspaceSettings is the small settings projection needed by the admin shell.
+// Editing settings still uses GetAllSettings; this read never loads provider or
+// agreement configuration that the shell does not consume.
+type WorkspaceSettings struct {
+	OpsMonitoringEnabled         bool
+	OpsRealtimeMonitoringEnabled bool
+	OpsQueryModeDefault          string
+	CustomMenuItems              string
+	PaymentEnabled               bool
+	AccountQuotaNotifyEnabled    bool
+}
+
+func (s *SettingService) GetWorkspaceSettings(ctx context.Context) (*WorkspaceSettings, error) {
+	values, err := s.settingRepo.GetMultiple(ctx, []string{
+		SettingKeyOpsMonitoringEnabled, SettingKeyOpsRealtimeMonitoringEnabled,
+		SettingKeyOpsQueryModeDefault, SettingKeyCustomMenuItems, SettingPaymentEnabled,
+		SettingKeyAccountQuotaNotifyEnabled,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("get workspace settings: %w", err)
+	}
+	return &WorkspaceSettings{
+		OpsMonitoringEnabled:         !isFalseSettingValue(values[SettingKeyOpsMonitoringEnabled]),
+		OpsRealtimeMonitoringEnabled: !isFalseSettingValue(values[SettingKeyOpsRealtimeMonitoringEnabled]),
+		OpsQueryModeDefault:          string(ParseOpsQueryMode(values[SettingKeyOpsQueryModeDefault])),
+		CustomMenuItems:              values[SettingKeyCustomMenuItems],
+		PaymentEnabled:               values[SettingPaymentEnabled] == "true",
+		AccountQuotaNotifyEnabled:    values[SettingKeyAccountQuotaNotifyEnabled] == "true",
+	}, nil
+}
+
 // SetOnUpdateCallback sets a callback function to be called when settings are updated
 // This is used for cache invalidation (e.g., HTML cache in frontend server)
 func (s *SettingService) SetOnUpdateCallback(callback func()) {
 	s.onUpdate = callback
+}
+
+// NotifySettingsUpdated triggers the registered settings update callback if set.
+func (s *SettingService) NotifySettingsUpdated() {
+	if s != nil && s.onUpdate != nil {
+		s.onUpdate()
+	}
 }
 
 // SubscribeChannelMonitorRuntime registers a listener that is invoked after

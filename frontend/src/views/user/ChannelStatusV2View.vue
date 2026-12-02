@@ -1,23 +1,27 @@
 <template>
   <AppLayout>
-    <div class="space-y-6 pb-12">
+    <PearlSupportSurface>
+    <div class="pearl-status-matrix space-y-6 pb-6">
       <!-- Ops-style elevated shell: title toolbar + filters (mirrors OpsDashboardHeader) -->
       <section
-        class="card sticky top-0 z-20 !rounded-3xl !border-0 p-0 shadow-sm ring-1 ring-gray-900/5 backdrop-blur-sm dark:!bg-dark-800 dark:ring-dark-700 supports-[backdrop-filter]:bg-white/95 dark:supports-[backdrop-filter]:bg-dark-800/95"
+        class="pearl-service-shell"
       >
-        <header class="page-header mb-0 flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 px-5 py-4 dark:border-dark-700 sm:px-6">
+        <header class="pearl-service-header">
           <div class="min-w-0">
-            <h1 class="page-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-              <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-500 dark:bg-blue-900/30 dark:text-blue-400">
-                <Icon name="chart" size="sm" />
-              </span>
-              {{ t('channelMonitorV2.title') }}
+            <p class="pearl-service-eyebrow">CHANNEL HEALTH</p>
+            <h1 class="pearl-service-title inline-flex flex-wrap items-center gap-2.5">
+              <span>{{ t('nav.channelStatus') }}</span>
+              <PearlLiveBars
+                :bars="5"
+                speed="normal"
+                :tone="loadError ? 'warning' : 'accent'"
+              />
             </h1>
             <div class="page-description mt-1.5 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
               <span class="relative flex h-2 w-2 shrink-0">
                 <span
                   class="relative inline-flex h-2 w-2 rounded-full"
-                  :class="loading || refreshing ? 'bg-gray-400' : 'bg-green-500'"
+                  :class="loadError ? 'health-warning' : loading || refreshing ? 'health-unknown' : statusDot(snapshot?.health, snapshot?.metrics)"
                 ></span>
               </span>
               <span v-if="refreshing" class="inline-flex items-center gap-1 text-primary-600 dark:text-primary-300">
@@ -43,15 +47,19 @@
               </span>
             </div>
           </div>
-          <button
-            class="btn btn-secondary btn-icon flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
-            type="button"
-            :title="t('common.refresh')"
-            :disabled="loading"
-            @click="reload(false)"
-          >
-            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
-          </button>
+          <!-- OHLAO_CHANNEL_MONITOR_VIEW_BUTTON -->
+          <div class="pearl-service-actions">
+            <ChannelMonitorViewSwitch current="matrix" />
+            <button
+              class="btn btn-secondary btn-icon flex h-9 w-9 items-center justify-center rounded-lg"
+              type="button"
+              :title="t('common.refresh')"
+              :disabled="loading"
+              @click="reload(false)"
+            >
+              <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
+            </button>
+          </div>
         </header>
 
         <!-- First-upgrade silent backfill: show until 30d product window is covered -->
@@ -196,13 +204,13 @@
       <!-- Overview KPI: success · TTFT · tokens/s(optional) · cache · (+ RPM when throughput visible) -->
       <section
         v-if="snapshot"
-        class="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        class="pearl-status-metrics grid grid-cols-2 gap-3 sm:grid-cols-3"
         :class="showThroughput ? 'xl:grid-cols-5' : 'xl:grid-cols-4'"
         :aria-label="t('channelMonitorV2.summaryAria')"
       >
         <MetricCell
           :label="t('channelMonitorV2.metrics.successRate')"
-          :value="formatPercent(1 - snapshot.metrics.error_rate)"
+          :value="successRate(snapshot.metrics, snapshot.health)"
           :detail="t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(snapshot.metrics.error_rate) })"
           :state="snapshot.health.error_rate"
         />
@@ -236,18 +244,21 @@
       </section>
       <section
         v-else-if="loading"
-        class="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        class="pearl-status-metrics grid grid-cols-2 gap-3 sm:grid-cols-3"
         :class="showThroughput ? 'xl:grid-cols-5' : 'xl:grid-cols-4'"
         aria-hidden="true"
       >
         <div
           v-for="i in (showThroughput ? 5 : 4)"
           :key="i"
-          class="h-24 animate-pulse rounded-2xl bg-gray-50 dark:bg-dark-900/30"
-        />
+          class="pearl-shell-card h-24"
+        >
+          <span class="pearl-num-shimmer" :class="{ 'is-visible': showBreathLoader }" style="width: 48%; height: 14px;" />
+          <span class="pearl-num-shimmer" :class="{ 'is-visible': showBreathLoader }" style="width: 72%; height: 24px;" />
+        </div>
       </section>
 
-      <div class="relative min-h-[320px]">
+      <div class="composition-section relative min-h-[320px]">
         <MonitorTrendChart
           v-if="trendView === 'line'"
           :trend="snapshot?.trend || []"
@@ -263,14 +274,23 @@
         />
         <div
           v-else-if="loading"
-          class="card flex min-h-[320px] items-center justify-center !rounded-3xl !border-0 text-sm text-gray-400 shadow-sm ring-1 ring-gray-900/5 dark:ring-dark-700"
+          class="card pearl-breath-loader flex min-h-[320px] items-center justify-center !rounded-3xl !border-0 text-sm shadow-sm ring-1 ring-gray-900/5 dark:ring-dark-700"
+          :class="{ 'is-visible': showBreathLoader }"
+          role="status"
+          :aria-label="t('common.loading')"
         >
-          <span class="animate-pulse">{{ t('common.loading') }}</span>
+          <div class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></div>
+          <span>{{ t('common.loading') }}</span>
         </div>
       </div>
 
-      <section class="card flex min-h-0 flex-col overflow-hidden !rounded-3xl !border-0 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700">
-        <div class="border-b border-gray-100 px-5 pt-4 dark:border-dark-700 sm:px-6">
+      <section v-if="loadError" class="composition-section composition-wide card flex flex-wrap items-center justify-between gap-3 border-amber-300 p-4" role="alert">
+        <p class="text-sm">{{ t(snapshot ? 'channelMonitorV2.refreshFailed' : 'channelMonitorV2.refreshFailedEmpty') }}</p>
+        <button type="button" class="btn btn-secondary" :disabled="loading || refreshing" @click="reload(false)">{{ t('common.tryAgain') }}</button>
+      </section>
+
+      <section class="composition-section card pearl-detail-panel flex min-h-0 flex-col overflow-hidden">
+        <div class="pearl-detail-tabs-bar px-5 py-3.5 sm:px-6">
           <nav class="tabs w-full max-w-md sm:w-auto" role="tablist" :aria-label="t('channelMonitorV2.tabs.aria')">
             <button
               v-for="item in tabs"
@@ -307,18 +327,18 @@
                   @click="drillModel(row)"
                 >
                   <td>
-                    <div class="flex items-center gap-2">
-                      <span :class="statusDot(row.health)" aria-hidden="true"></span>
-                      <div>
-                        <span class="block text-xs text-gray-500 dark:text-dark-400">{{ row.platform }}</span>
-                        <strong class="font-semibold text-gray-900 dark:text-white">
+                    <div class="flex items-center gap-2.5">
+                      <span :class="statusDot(row.health, row.metrics)" aria-hidden="true"></span>
+                      <div class="min-w-0">
+                        <span class="pearl-platform-pill">{{ row.platform }}</span>
+                        <strong class="mt-0.5 block truncate font-semibold text-gray-900 dark:text-white">
                           {{ row.model === '__other__' ? t('channelMonitorV2.otherModels') : row.model }}
                         </strong>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <span class="block">{{ formatPercent(1 - row.metrics.error_rate) }}</span>
+                    <span class="block">{{ successRate(row.metrics, row.health) }}</span>
                     <small class="text-xs text-gray-400">{{ t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(row.metrics.error_rate) }) }}</small>
                   </td>
                   <td>
@@ -337,12 +357,12 @@
             <div
               v-for="row in errorRows"
               :key="row.category"
-              class="rounded-2xl bg-gray-50 p-4 text-sm dark:bg-dark-900/30"
+              class="pearl-error-row rounded-xl p-4 text-sm"
               :class="row.ignored ? 'opacity-60' : ''"
             >
               <button
                 type="button"
-                class="grid w-full grid-cols-[minmax(100px,200px)_1fr_auto_auto] items-center gap-3 text-left"
+                class="pearl-error-summary grid w-full grid-cols-[minmax(100px,200px)_1fr_auto_auto] items-center gap-3 text-left"
                 @click="toggleError(row.category)"
               >
                 <span class="flex min-w-0 items-center gap-1.5 truncate text-gray-700 dark:text-gray-200">
@@ -419,7 +439,7 @@
                     </strong>
                   </td>
                   <td>
-                    <span class="block">{{ formatPercent(1 - row.metrics.error_rate) }}</span>
+                    <span class="block">{{ successRate(row.metrics) }}</span>
                     <small class="text-xs text-gray-400">{{ t('channelMonitorV2.metrics.errorRateValue', { value: formatPercent(row.metrics.error_rate) }) }}</small>
                   </td>
                   <td>
@@ -454,14 +474,19 @@
         </div>
       </section>
     </div>
+      </PearlSupportSurface>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
+import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
+import ChannelMonitorViewSwitch from '@/components/user/monitor/ChannelMonitorViewSwitch.vue'
+import { monitorSuccessRate } from '@/features/channel-monitor-v2/monitorPresentation'
 import Icon from '@/components/icons/Icon.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Select from '@/components/common/Select.vue'
@@ -472,17 +497,17 @@ import MonitorTrendChart from '@/features/channel-monitor-v2/MonitorTrendChart.v
 import RelayPulseMatrix from '@/features/channel-monitor-v2/RelayPulseMatrix.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
+import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { isChannelMonitorThroughputHidden, isChannelMonitorUserRankingHidden } from '@/utils/featureFlags'
 import * as api from '@/api/channelMonitorV2'
+import { monitorDataKey } from '@/features/channel-monitor-v2/useMonitorData'
 import type {
   HealthState,
-  MonitorDimensions,
   MonitorErrorRow,
-  MonitorFilter,
   MonitorHealth,
+  MonitorMetric,
   MonitorMatrixGroupBy,
-  MonitorMatrixResponse,
   MonitorModelRow,
   MonitorRange,
   MonitorSnapshot,
@@ -545,99 +570,22 @@ const healthModeOptions = computed(() => [
   { value: 'cache' as HealthMode, label: t('channelMonitorV2.healthMode.cache') },
 ])
 
-const filter = ref<MonitorFilter>({
-  range: parseRange(route.query.range),
-  platforms: csv(route.query.platform),
-  groupIds: csv(route.query.group).map(Number).filter(Boolean),
-  models: csv(route.query.model),
-})
+const {
+  filter, groupBy: matrixGroupBy, snapshot, matrix, loading, refreshing, loadError,
+  hasDimensionFilter, platformOptions, groupOptions, modelOptions, selectedGroupIds, bootstrapActive, reload,
+} = inject(monitorDataKey)!
+const showBreathLoader = useDelayedLoading(loading, 220)
 const activeTab = ref<Tab>(parseTab(route.query.tab, showUserRanking.value))
-const matrixGroupBy = ref<MonitorMatrixGroupBy>(parseMatrixGroupBy(route.query.group_by))
 const healthMode = ref<HealthMode>(parseHealthMode(route.query.health_mode))
 const trendView = ref<TrendView>(parseTrendView(route.query.trend_view))
-const dimensions = ref<MonitorDimensions>({ platforms: [], groups: [], models: [] })
-const snapshot = ref<MonitorSnapshot | null>(null)
-const matrix = ref<MonitorMatrixResponse | null>(null)
 const modelRows = ref<MonitorModelRow[]>([])
 const errorRows = ref<MonitorErrorRow[]>([])
 const userRows = ref<MonitorUserRow[]>([])
-const loading = ref(false)
 const tabLoading = ref(false)
-const refreshing = ref(false)
 const expandedErrors = ref(new Set<string>())
-let controller: AbortController | null = null
-let sequence = 0
-let autoRefreshTimer: number | null = null
+let tabController: AbortController | null = null
+let tabSequence = 0
 
-const hasDimensionFilter = computed(
-  () => filter.value.platforms.length + filter.value.groupIds.length + filter.value.models.length > 0
-)
-// Full platform catalog (never pruned). Groups/models cascade by selected platforms
-// so choosing a platform narrows the other pickers without collapsing platforms.
-const platformOptions = computed(() =>
-  (dimensions.value.platforms || []).map((item) => ({
-    value: item.value,
-    label: item.label,
-  }))
-)
-const selectedPlatforms = computed(() => new Set(filter.value.platforms))
-const groupOptions = computed(() =>
-  (dimensions.value.groups || [])
-    .filter(
-      (item) =>
-        selectedPlatforms.value.size === 0 ||
-        !item.platform ||
-        selectedPlatforms.value.has(item.platform),
-    )
-    .map((item) => ({
-      value: String(item.id),
-      label: item.platform ? `${item.platform} / ${item.name || `#${item.id}`}` : item.name || `#${item.id}`,
-    }))
-)
-const modelOptions = computed(() =>
-  (dimensions.value.models || [])
-    .filter(
-      (item) =>
-        selectedPlatforms.value.size === 0 ||
-        !item.platform ||
-        selectedPlatforms.value.has(item.platform),
-    )
-    .map((item) => ({
-      value: item.value,
-      label:
-        item.platform && !item.label.includes(item.platform)
-          ? `${item.platform} / ${item.label}`
-          : item.label,
-    }))
-)
-const selectedGroupIds = computed({
-  get: () => filter.value.groupIds.map(String),
-  set: (value: string[]) => {
-    filter.value.groupIds = value.map(Number).filter((id) => Number.isInteger(id) && id > 0)
-  },
-})
-// Soft-prune group/model selections that fall outside the platform cascade.
-// Do NOT wipe when options are temporarily empty (loading); only drop invalid ids.
-watch(
-  [groupOptions, modelOptions],
-  () => {
-    if (groupOptions.value.length > 0) {
-      const allowed = new Set(groupOptions.value.map((item) => item.value))
-      const next = filter.value.groupIds.filter((id) => allowed.has(String(id)))
-      if (next.length !== filter.value.groupIds.length) {
-        filter.value.groupIds = next
-      }
-    }
-    if (modelOptions.value.length > 0) {
-      const allowed = new Set(modelOptions.value.map((item) => item.value))
-      const next = filter.value.models.filter((model) => allowed.has(model))
-      if (next.length !== filter.value.models.length) {
-        filter.value.models = next
-      }
-    }
-  },
-  { flush: 'post' },
-)
 const activeRowsEmpty = computed(() =>
   activeTab.value === 'models'
     ? modelRows.value.length === 0
@@ -646,7 +594,6 @@ const activeRowsEmpty = computed(() =>
       : userRows.value.length === 0
 )
 /** First-upgrade backfill toward 90m/24h/7d/30d; banner hides when backend omits bootstrap. */
-const bootstrapActive = computed(() => Boolean(snapshot.value?.coverage?.bootstrap?.active))
 const bootstrapPercent = computed(() => {
   const raw = snapshot.value?.coverage?.bootstrap?.progress_percent
   if (typeof raw !== 'number' || Number.isNaN(raw)) return 0
@@ -661,23 +608,6 @@ const matrixRows = computed(() => {
   return items
 })
 
-function csv(value: unknown) {
-  return typeof value === 'string' ? value.split(',').filter(Boolean) : []
-}
-function parseRange(value: unknown): MonitorRange {
-  return ['90m', '24h', '7d', '30d'].includes(String(value)) ? (value as MonitorRange) : '90m'
-}
-function parseMatrixGroupBy(value: unknown): MonitorMatrixGroupBy {
-  const allowed: MonitorMatrixGroupBy[] = [
-    'platform',
-    'platform_group',
-    'platform_model',
-    'platform_group_model',
-  ]
-  return allowed.includes(value as MonitorMatrixGroupBy)
-    ? (value as MonitorMatrixGroupBy)
-    : 'platform_group'
-}
 function parseTab(value: unknown, allowUsers: boolean): Tab {
   const allowed: Tab[] = allowUsers ? ['models', 'errors', 'users'] : ['models', 'errors']
   return allowed.includes(value as Tab) ? (value as Tab) : 'models'
@@ -692,6 +622,8 @@ function parseTrendView(value: unknown): TrendView {
 function syncQuery() {
   void router.replace({
     query: {
+      ...route.query,
+      view: 'matrix',
       range: filter.value.range,
       platform: filter.value.platforms.join(',') || undefined,
       group: filter.value.groupIds.join(',') || undefined,
@@ -703,97 +635,29 @@ function syncQuery() {
     },
   })
 }
-/** Dimensions catalog: range only — never re-filtered by platform/group/model selection. */
-async function loadDimensions(signal?: AbortSignal, id = sequence) {
-  const rangeOnly: MonitorFilter = {
-    range: filter.value.range,
-    platforms: [],
-    groupIds: [],
-    models: [],
-  }
-  const next = await api.getDimensions(rangeOnly, isAdmin.value, signal)
-  if (id !== sequence) return
-  dimensions.value = next
-}
-
-async function loadMetrics(signal?: AbortSignal, id = sequence) {
-  const [nextSnapshot, nextMatrix] = await Promise.all([
-    api.getSnapshot(filter.value, isAdmin.value, signal),
-    api.getMatrix(filter.value, matrixGroupBy.value, isAdmin.value, signal),
-  ])
-  if (id !== sequence) return
-  snapshot.value = nextSnapshot
-  matrix.value = nextMatrix
-  scheduleAutoRefresh()
-  await loadTab(signal, id)
-}
-
-async function reload(silent = true) {
-  controller?.abort()
+async function loadTab() {
+  tabController?.abort()
   const request = new AbortController()
-  controller = request
-  const id = ++sequence
-  refreshing.value = true
-  if (!silent) loading.value = true
-  try {
-    // Catalog + metrics in parallel; catalog ignores dimension filters so options never shrink.
-    await Promise.all([
-      loadDimensions(request.signal, id),
-      loadMetrics(request.signal, id),
-    ])
-  } catch (error) {
-    if ((error as { name?: string }).name !== 'CanceledError') {
-      appStore.showError(extractApiErrorMessage(error, t('channelMonitorV2.loadFailed')))
-    }
-  } finally {
-    if (id === sequence) {
-      loading.value = false
-      tabLoading.value = false
-      refreshing.value = false
-    }
-  }
-}
-
-/** When only range changes, still refresh dimensions; dimension filters only re-load metrics. */
-async function reloadMetricsOnly(silent = true) {
-  controller?.abort()
-  const request = new AbortController()
-  controller = request
-  const id = ++sequence
-  refreshing.value = true
-  if (!silent) loading.value = true
-  try {
-    await loadMetrics(request.signal, id)
-  } catch (error) {
-    if ((error as { name?: string }).name !== 'CanceledError') {
-      appStore.showError(extractApiErrorMessage(error, t('channelMonitorV2.loadFailed')))
-    }
-  } finally {
-    if (id === sequence) {
-      loading.value = false
-      tabLoading.value = false
-      refreshing.value = false
-    }
-  }
-}
-async function loadTab(signal?: AbortSignal, id = sequence) {
+  tabController = request
+  const id = ++tabSequence
+  const tab = activeTab.value
+  const requested = { ...filter.value, platforms: [...filter.value.platforms], groupIds: [...filter.value.groupIds], models: [...filter.value.models] }
   tabLoading.value = true
   try {
-    if (activeTab.value === 'models') {
-      modelRows.value = (await api.getModels(filter.value, isAdmin.value, signal)).items || []
-    } else if (activeTab.value === 'errors') {
-      errorRows.value = (await api.getErrors(filter.value, isAdmin.value, signal)).items || []
-    } else if (showUserRanking.value) {
-      userRows.value = (await api.getUsers(filter.value, isAdmin.value, signal)).items || []
-    } else {
-      userRows.value = []
-    }
+    const result = tab === 'models'
+      ? await api.getModels(requested, isAdmin.value, request.signal)
+      : tab === 'errors'
+        ? await api.getErrors(requested, isAdmin.value, request.signal)
+        : showUserRanking.value ? await api.getUsers(requested, isAdmin.value, request.signal) : { items: [] }
+    if (id !== tabSequence) return
+    if (tab === 'models') modelRows.value = result.items as MonitorModelRow[] || []
+    else if (tab === 'errors') errorRows.value = result.items as MonitorErrorRow[] || []
+    else userRows.value = result.items as MonitorUserRow[] || []
   } catch (error) {
-    const e = error as { name?: string; code?: string }
-    if (e?.name === 'AbortError' || e?.name === 'CanceledError' || e?.code === 'ERR_CANCELED') return
+    if (id !== tabSequence || request.signal.aborted) return
     appStore.showError(extractApiErrorMessage(error, t('channelMonitorV2.detailLoadFailed')))
   } finally {
-    if (id === sequence) tabLoading.value = false
+    if (id === tabSequence) tabLoading.value = false
   }
 }
 function setRange(value: MonitorRange) {
@@ -807,21 +671,6 @@ function clearDimensions() {
     groupIds: [],
     models: [],
   }
-}
-function scheduleAutoRefresh() {
-  if (autoRefreshTimer) {
-    window.clearInterval(autoRefreshTimer)
-    autoRefreshTimer = null
-  }
-  // Poll faster while first-upgrade bootstrap is filling 90m→30d so the progress bar moves.
-  const seconds = bootstrapActive.value
-    ? 10
-    : snapshot.value?.config?.refresh_interval_seconds || 300
-  autoRefreshTimer = window.setInterval(() => {
-    if (!loading.value && !refreshing.value) {
-      void reload(true)
-    }
-  }, Math.max(bootstrapActive.value ? 10 : 60, seconds) * 1000)
 }
 function drillModel(row: MonitorModelRow) {
   filter.value.platforms = [row.platform]
@@ -843,6 +692,10 @@ function exactTps(tpm: number | null | undefined) {
 }
 function formatPercent(value: number) {
   return formatMonitorPercent(value)
+}
+function successRate(metrics: MonitorSnapshot['metrics'], health?: MonitorHealth) {
+  const rate = monitorSuccessRate(metrics, health)
+  return rate == null ? '-' : formatMonitorPercent(rate)
 }
 function formatMs(value: number | null) {
   return formatMonitorMs(value)
@@ -874,16 +727,11 @@ function formatTime(value: string) {
     minute: '2-digit',
   }).format(new Date(value))
 }
-function statusDot(health?: MonitorHealth | HealthState) {
+function statusDot(health?: MonitorHealth | HealthState, metrics?: MonitorMetric) {
   if (!health || typeof health === 'string') {
     return `status-dot health-${health || 'unknown'}`
   }
-  // Prefer multi-band score when available; otherwise fall back to the coarse
-  // overall state for mixed-version/older payloads.
-  const klass =
-    health.score != null
-      ? healthScoreClass(health, 'overall', 0)
-      : `health-${health.overall || 'unknown'}`
+  const klass = healthScoreClass(health, 'overall', metrics?.request_count || 0, metrics)
   return `status-dot ${klass}`
 }
 function errorLabel(value: string) {
@@ -897,22 +745,12 @@ function toggleError(category: string) {
   expandedErrors.value = next
 }
 
-let lastRange: MonitorRange = filter.value.range
-watch(
-  filter,
-  () => {
-    syncQuery()
-    const rangeChanged = filter.value.range !== lastRange
-    lastRange = filter.value.range
-    if (rangeChanged) void reload(true)
-    else void reloadMetricsOnly(true)
-  },
-  { deep: true }
-)
-watch(matrixGroupBy, () => {
-  syncQuery()
-  void reloadMetricsOnly(true)
-})
+watch([filter, matrixGroupBy], () => {
+  tabController?.abort()
+  tabSequence++
+  tabLoading.value = false
+}, { deep: true })
+watch(snapshot, value => { if (value) void loadTab() }, { immediate: true })
 watch(healthMode, syncQuery)
 watch(trendView, syncQuery)
 watch(activeTab, () => {
@@ -924,14 +762,21 @@ watch(showUserRanking, (allowed) => {
     activeTab.value = 'models'
   }
 })
-onMounted(() => void reload(false))
 onBeforeUnmount(() => {
-  controller?.abort()
-  if (autoRefreshTimer) window.clearInterval(autoRefreshTimer)
+  tabSequence++
+  tabController?.abort()
 })
 </script>
 
 <style scoped>
+.pearl-status-matrix{min-width:0}
+.pearl-status-metrics{padding:2px 0}
+.pearl-status-matrix :deep(.text-2xl){font-family:var(--font-display);font-weight:600;letter-spacing:-.035em}
+.pearl-detail-panel{border:1px solid var(--border);border-radius:var(--radius-panel,16px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow)}
+.pearl-detail-tabs-bar{border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface-soft) 65%,var(--surface))}
+.pearl-platform-pill{display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;border:1px solid var(--border);background:var(--surface-soft);font-family:var(--font-mono);font-size:10px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.pearl-error-row{border:1px solid var(--border);background:var(--surface-soft);transition:border-color .16s ease}
+.pearl-error-row:hover{border-color:color-mix(in srgb,var(--accent) 30%,var(--border))}
 .status-dot {
   display: inline-block;
   height: 0.5rem;
@@ -961,4 +806,5 @@ onBeforeUnmount(() => {
 details > summary::-webkit-details-marker {
   display: none;
 }
+@media(max-width:560px){.pearl-error-summary{grid-template-columns:minmax(0,1fr) auto auto;gap:10px}.pearl-error-summary>span:nth-child(2){grid-column:1/-1;grid-row:2}.pearl-status-metrics{grid-template-columns:1fr}}
 </style>

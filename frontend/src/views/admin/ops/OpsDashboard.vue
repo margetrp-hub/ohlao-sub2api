@@ -1,16 +1,16 @@
 <template>
   <component :is="isFullscreen ? 'div' : AppLayout" :class="isFullscreen ? 'flex min-h-screen flex-col justify-center bg-gray-50 dark:bg-dark-950' : ''">
-    <div :class="[isFullscreen ? 'p-4 md:p-6' : '', 'space-y-6 pb-12']">
+    <div class="composition-page pearl-ops pb-12" :class="isFullscreen ? 'p-4 md:p-6' : ''">
       <div
         v-if="errorMessage"
-        class="rounded-2xl bg-red-50 p-4 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400"
+        class="composition-section composition-wide rounded-2xl bg-red-50 p-4 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400"
       >
         {{ errorMessage }}
       </div>
 
-      <OpsDashboardSkeleton v-if="loading && !hasLoadedOnce" :fullscreen="isFullscreen" />
+      <OpsDashboardSkeleton class="composition-section composition-wide" v-if="loading && !hasLoadedOnce" :fullscreen="isFullscreen" />
 
-      <OpsDashboardHeader
+      <PearlOpsOverview class="composition-section composition-wide"
         v-else-if="opsEnabled"
         :overview="overview"
         :platform="platform"
@@ -40,11 +40,11 @@
       />
 
       <!-- Row: Concurrency + Throughput -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6 lg:grid-cols-4">
-        <div class="lg:col-span-1 min-h-[360px]">
+      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="composition-section composition-wide pearl-ops-signals">
+        <div class="pearl-ops-signal">
           <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
         </div>
-        <div class="lg:col-span-1 h-[360px]">
+        <div class="pearl-ops-signal">
           <OpsSwitchRateTrendChart
             :points="switchTrend?.points ?? []"
             :loading="loadingSwitchTrend"
@@ -52,7 +52,7 @@
             :fullscreen="isFullscreen"
           />
         </div>
-        <div class="lg:col-span-2 h-[360px]">
+        <div class="pearl-ops-signal">
           <OpsThroughputTrendChart
             :points="throughputTrend?.points ?? []"
             :by-platform="throughputTrend?.by_platform ?? []"
@@ -68,14 +68,16 @@
       </div>
 
       <!-- Row: Visual Analysis (baseline 3-up grid) -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <OpsLatencyChart :latency-data="latencyHistogram" :loading="loadingLatency" />
+      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="composition-section composition-wide pearl-ops-analysis">
+        <OpsLatencyChart class="pearl-ops-analysis-card" :latency-data="latencyHistogram" :loading="loadingLatency" />
         <OpsErrorDistributionChart
+          class="pearl-ops-analysis-card"
           :data="errorDistribution"
           :loading="loadingErrorDistribution"
           @open-details="openErrorDetails('request')"
         />
         <OpsErrorTrendChart
+          class="pearl-ops-analysis-card"
           :points="errorTrend?.points ?? []"
           :loading="loadingErrorTrend"
           :time-range="timeRange"
@@ -85,7 +87,7 @@
       </div>
 
       <!-- Row: Token Stats -->
-      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6">
+      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce)" class="composition-section composition-wide grid grid-cols-1 gap-6">
         <OpsOpenAITokenStatsCard
           :platform-filter="platform"
           :group-id-filter="groupId"
@@ -94,10 +96,10 @@
       </div>
 
       <!-- Alert Events -->
-      <OpsAlertEventsCard v-if="opsEnabled && showAlertEvents && !(loading && !hasLoadedOnce)" />
+      <OpsAlertEventsCard class="composition-section composition-wide" v-if="opsEnabled && showAlertEvents && !(loading && !hasLoadedOnce)" />
 
       <!-- System Logs -->
-      <OpsSystemLogTable
+      <OpsSystemLogTable class="composition-section composition-wide"
         v-if="opsEnabled && !(loading && !hasLoadedOnce)"
         :platform-filter="platform"
         :refresh-token="dashboardRefreshToken"
@@ -111,7 +113,7 @@
           <OpsAlertRulesCard />
         </BaseDialog>
 
-        <OpsErrorDetailsModal
+        <OpsErrorDetailsModal class="composition-section"
           :show="showErrorDetails"
           :time-range="timeRange"
           :custom-start-time="customStartTime"
@@ -126,10 +128,12 @@
 
         <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="errorDetailsType" :back-to-list="detailReturnTarget !== null" @back="handleBackToList" />
 
-        <OpsRequestDetailsModal
+        <OpsRequestDetailsModal class="composition-section"
           v-model="showRequestDetails"
           :time-range="timeRange"
           :preset="requestDetailsPreset"
+          :custom-start-time="customStartTime"
+          :custom-end-time="customEndTime"
           :platform="platform"
           :group-id="groupId"
           :resume-state="resumeListState"
@@ -157,7 +161,7 @@ import {
   type OpsMetricThresholds
 } from '@/api/admin/ops'
 import { useAdminSettingsStore, useAppStore } from '@/stores'
-import OpsDashboardHeader from './components/OpsDashboardHeader.vue'
+import PearlOpsOverview from '@/ui/pearl/components/ops/PearlOpsOverview.vue'
 import OpsDashboardSkeleton from './components/OpsDashboardSkeleton.vue'
 import OpsConcurrencyCard from './components/OpsConcurrencyCard.vue'
 import OpsErrorDetailModal from './components/OpsErrorDetailModal.vue'
@@ -245,6 +249,7 @@ function handleKeydown(e: KeyboardEvent) {
 
 let dashboardFetchController: AbortController | null = null
 let dashboardFetchSeq = 0
+let disposed = false
 
 function isCanceledRequest(err: unknown): boolean {
   return (
@@ -330,7 +335,7 @@ const buildQueryFromState = () => {
 }
 
 const syncQueryToRoute = useDebounceFn(async () => {
-  if (isApplyingRouteQuery.value) return
+  if (disposed || isApplyingRouteQuery.value) return
   const nextQuery = buildQueryFromState()
 
   const curr = route.query as Record<string, any>
@@ -425,12 +430,14 @@ const { pause: pauseCountdown, resume: resumeCountdown } = useIntervalFn(
 async function loadDashboardAdvancedSettings() {
   try {
     const settings = await opsAPI.getAdvancedSettings()
+    if (disposed) return
     showAlertEvents.value = settings.display_alert_events
     showOpenAITokenStats.value = settings.display_openai_token_stats
     autoRefreshEnabled.value = settings.auto_refresh_enabled
     autoRefreshIntervalMs.value = settings.auto_refresh_interval_seconds * 1000
     autoRefreshCountdown.value = settings.auto_refresh_interval_seconds
   } catch (err) {
+    if (disposed) return
     console.error('[OpsDashboard] Failed to load dashboard advanced settings', err)
     showAlertEvents.value = true
     showOpenAITokenStats.value = false
@@ -728,19 +735,20 @@ function isOpsDisabledError(err: unknown): boolean {
 }
 
 async function fetchData() {
-  if (!opsEnabled.value) return
+  if (disposed || !opsEnabled.value) return
 
   abortDashboardFetch()
   dashboardFetchSeq += 1
   const fetchSeq = dashboardFetchSeq
-  dashboardFetchController = new AbortController()
+  const controller = new AbortController()
+  dashboardFetchController = controller
 
   loading.value = true
   errorMessage.value = ''
   try {
     await Promise.all([
-      refreshCoreSnapshotWithCancel(fetchSeq, dashboardFetchController.signal),
-      refreshSwitchTrendWithCancel(fetchSeq, dashboardFetchController.signal),
+      refreshCoreSnapshotWithCancel(fetchSeq, controller.signal),
+      refreshSwitchTrendWithCancel(fetchSeq, controller.signal),
     ])
     if (fetchSeq !== dashboardFetchSeq) return
 
@@ -755,8 +763,9 @@ async function fetchData() {
     }
 
     // Defer non-core visual panels to reduce initial blocking.
-    void refreshDeferredPanels(fetchSeq, dashboardFetchController.signal)
+    void refreshDeferredPanels(fetchSeq, controller.signal)
   } catch (err) {
+    if (disposed || fetchSeq !== dashboardFetchSeq || isCanceledRequest(err)) return
     if (!isOpsDisabledError(err)) {
       console.error('[ops] failed to fetch dashboard data', err)
       errorMessage.value = t('admin.ops.failedToLoadData')
@@ -770,7 +779,7 @@ async function fetchData() {
 }
 
 watch(
-  () => [timeRange.value, platform.value, groupId.value, queryMode.value] as const,
+  () => [timeRange.value, customStartTime.value, customEndTime.value, platform.value, groupId.value, queryMode.value] as const,
   () => {
     if (isApplyingRouteQuery.value) return
     if (opsEnabled.value) {
@@ -808,6 +817,7 @@ onMounted(async () => {
   window.addEventListener('keydown', handleKeydown)
 
   await adminSettingsStore.fetch()
+  if (disposed) return
   if (!adminSettingsStore.opsMonitoringEnabled) {
     await router.replace('/admin/settings')
     return
@@ -818,13 +828,14 @@ onMounted(async () => {
 
   // Load auto refresh settings
   await loadDashboardAdvancedSettings()
+  if (disposed) return
 
   if (opsEnabled.value) {
     await fetchData()
   }
 
   // Start auto refresh if enabled
-  if (autoRefreshEnabled.value) {
+  if (!disposed && autoRefreshEnabled.value) {
     resumeCountdown()
   }
 })
@@ -832,14 +843,18 @@ onMounted(async () => {
 async function loadThresholds() {
   try {
     const thresholds = await opsAPI.getMetricThresholds()
+    if (disposed) return
     metricThresholds.value = thresholds || null
   } catch (err) {
+    if (disposed) return
     console.warn('[OpsDashboard] Failed to load thresholds', err)
     metricThresholds.value = null
   }
 }
 
 onUnmounted(() => {
+  disposed = true
+  dashboardFetchSeq++
   window.removeEventListener('keydown', handleKeydown)
   abortDashboardFetch()
   pauseCountdown()
@@ -863,3 +878,22 @@ watch(showSettingsDialog, async (show) => {
   }
 })
 </script>
+
+<style scoped>
+.composition-page.pearl-ops{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.composition-page.pearl-ops>.composition-section{margin-block:0;min-width:0}
+.pearl-ops-signals,.pearl-ops-analysis{gap:20px;min-width:0}
+/* Use the existing chart viewport for all three cards; long concurrency lists scroll inside it. */
+.pearl-ops-signal{display:flex;min-width:0;min-height:0;height:360px}
+.pearl-ops-signal>:deep(div){flex:1;min-width:0;min-height:0;height:100%;padding:20px}
+.pearl-ops-analysis :deep(.pearl-ops-analysis-card){box-sizing:border-box;height:300px;min-height:0;min-width:0;padding:16px}
+.pearl-ops-analysis :deep(.pearl-ops-analysis-card>div:first-child){flex:none;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pearl-ops-analysis :deep(.pearl-ops-analysis-card>div:first-child h3){min-width:0;font-size:12px;font-weight:550;line-height:1.5}
+.pearl-ops-analysis :deep(.pearl-ops-analysis-card>div:last-child){position:relative;min-height:0;min-width:0;flex:1}
+.pearl-ops-analysis :deep(.empty-state){padding:12px;min-width:0}
+.pearl-ops-analysis :deep(.empty-state>div:first-child){width:42px;height:42px;margin-bottom:10px}
+.pearl-ops-analysis :deep(.empty-state-icon){width:24px;height:24px}
+.pearl-ops-analysis :deep(.empty-state-title){font-size:12px}
+.pearl-ops-analysis :deep(.empty-state-description){font-size:11px;line-height:1.5}
+@container pearl-ops (max-width:360px){.pearl-ops-analysis :deep(.pearl-ops-analysis-card){padding:14px}.pearl-ops-analysis :deep(.pearl-ops-analysis-card>div:first-child){gap:7px}}
+</style>

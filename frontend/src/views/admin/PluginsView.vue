@@ -1,68 +1,19 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <section
-        class="flex flex-col gap-4 border-b border-gray-200 pb-5 dark:border-dark-700 sm:flex-row sm:items-end sm:justify-between"
-      >
-        <div class="min-w-0">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t("admin.plugins.title") }}
-          </h2>
-          <p class="mt-1 max-w-3xl text-sm text-gray-500 dark:text-gray-400">
-            {{ t("admin.plugins.description") }}
-          </p>
-          <div
-            class="mt-3 flex flex-wrap gap-2 text-xs text-gray-600 dark:text-gray-300"
-          >
-            <span class="rounded bg-gray-100 px-2 py-1 dark:bg-dark-700">{{
-              t("admin.plugins.onlyOpenAI")
-            }}</span>
-            <span class="rounded bg-gray-100 px-2 py-1 dark:bg-dark-700">{{
-              t("admin.plugins.noAccountCoupling")
-            }}</span>
+    <div class="pearl-plugins-workspace">
+      <ResourceWorkspace :title="t('admin.plugins.title')" :total="plugins.length" :page-count="plugins.length" :loading="loading" :metrics="resourceMetrics" kind="plugins">
+        <template #actions>
+          <input ref="fileInput" class="hidden" type="file" accept=".s2plugin,application/zip" @change="handleFileSelected" />
+          <button type="button" class="btn btn-secondary" :disabled="loading" :title="t('common.refresh')" @click="loadPlugins"><Icon name="refresh" size="sm" /><span class="sr-only">{{ t('common.refresh') }}</span></button>
+          <button type="button" class="btn btn-primary" :disabled="uploading" @click="fileInput?.click()"><Icon name="upload" size="sm" />{{ uploading ? t('common.processing') : t('admin.plugins.upload') }}</button>
+        </template>
+        <template #filters>
+          <div class="pearl-plugin-guidance">
+            <span><Puzzle :size="14" />{{ t('admin.plugins.onlyOpenAI') }}</span>
+            <details><summary>安装须知</summary><p>{{ t('admin.plugins.uploadHint') }}</p><p>{{ t('admin.plugins.menuNotice') }}</p></details>
           </div>
-        </div>
-
-        <div class="flex flex-shrink-0 items-center gap-2">
-          <input
-            ref="fileInput"
-            class="hidden"
-            type="file"
-            accept=".s2plugin,application/zip"
-            @change="handleFileSelected"
-          />
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="uploading"
-            @click="fileInput?.click()"
-          >
-            <Icon name="upload" size="sm" />
-            {{ uploading ? t("common.processing") : t("admin.plugins.upload") }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            :disabled="loading"
-            :title="t('common.refresh')"
-            @click="loadPlugins"
-          >
-            <Icon name="refresh" size="sm" />
-            <span class="sr-only">{{ t("common.refresh") }}</span>
-          </button>
-        </div>
-      </section>
-
-      <p class="text-xs text-gray-500 dark:text-gray-400">
-        {{ t("admin.plugins.uploadHint") }}
-      </p>
-
-      <div
-        class="border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200"
-      >
-        <p>{{ t("admin.plugins.runtimeNotice") }}</p>
-        <p class="mt-1">{{ t("admin.plugins.menuNotice") }}</p>
-      </div>
+        </template>
+        <template #table>
 
       <div
         v-if="loading"
@@ -73,7 +24,7 @@
 
       <div
         v-else-if="plugins.length === 0"
-        class="flex min-h-56 flex-col items-center justify-center border border-dashed border-gray-300 px-6 text-center dark:border-dark-600"
+        class="flex min-h-56 flex-col items-center justify-center px-6 text-center"
       >
         <Icon name="cube" size="xl" class="text-gray-400" />
         <p class="mt-3 font-medium text-gray-800 dark:text-gray-200">
@@ -84,17 +35,17 @@
         </p>
       </div>
 
-      <div v-else class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div v-else class="pearl-plugin-list">
         <article
           v-for="plugin in plugins"
           :key="plugin.id"
-          class="card overflow-hidden border border-gray-200 dark:border-dark-700"
+          class="pearl-plugin-card"
         >
           <div
-            class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 p-5 dark:border-dark-700"
+            class="pearl-plugin-identity"
           >
             <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="pearl-plugin-name"><span class="pearl-plugin-mark"><Puzzle :size="19" /></span>
                 <h3
                   class="truncate text-base font-semibold text-gray-900 dark:text-white"
                 >
@@ -131,7 +82,7 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-1 gap-x-6 gap-y-4 p-5 md:grid-cols-2">
+          <div class="pearl-plugin-evidence">
             <div>
               <p class="text-xs font-medium uppercase text-gray-500">
                 {{ t("admin.plugins.compatibility") }}
@@ -236,7 +187,7 @@
           </div>
 
           <div
-            class="flex flex-wrap justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-dark-700"
+            class="pearl-plugin-actions"
           >
             <button
               type="button"
@@ -283,6 +234,9 @@
           </div>
         </article>
       </div>
+
+        </template>
+      </ResourceWorkspace>
 
       <BaseDialog
         :show="configPlugin !== null"
@@ -333,7 +287,9 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import ResourceWorkspace, { type ResourceMetric } from "@/ui/pearl/components/resources/ResourceWorkspace.vue";
+import { Puzzle } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import {
   adminAPI,
@@ -367,6 +323,11 @@ const { t } = useI18n();
 const appStore = useAppStore();
 const pluginStepUp = useStepUp();
 const plugins = ref<PluginInstallation[]>([]);
+const resourceMetrics = computed<ResourceMetric[]>(() => [
+  { label: '已启用', value: plugins.value.filter(hasEnabledBinding).length, icon: 'active', tone: 'success' },
+  { label: '运行正常', value: plugins.value.filter(plugin => plugin.runtime_healthy).length, icon: 'shield' },
+  { label: '不兼容', value: plugins.value.filter(plugin => !plugin.compatibility.compatible).length, icon: 'error', tone: 'warning' }
+]);
 const loading = ref(false);
 const uploading = ref(false);
 const busyID = ref<number | null>(null);
@@ -732,3 +693,10 @@ onBeforeUnmount(() => {
   closeConfiguration();
 });
 </script>
+
+<style scoped>
+.pearl-plugins-workspace{min-width:0;color:var(--text)}.pearl-plugin-guidance{display:flex;align-items:center;gap:18px;font-size:10px;color:var(--muted)}.pearl-plugin-guidance>span{display:inline-flex;align-items:center;gap:7px}.pearl-plugin-guidance details{margin-left:auto}.pearl-plugin-guidance summary{cursor:pointer;white-space:nowrap}.pearl-plugin-guidance p{margin-top:7px;line-height:1.7}.pearl-plugin-card{display:grid;grid-template-columns:minmax(190px,.8fr) minmax(0,1.7fr) 115px;gap:24px;padding:22px;border-bottom:1px solid var(--border);min-width:0}.pearl-plugin-card:last-child{border-bottom:0}.pearl-plugin-identity{display:flex;flex-direction:column;align-items:flex-start;gap:15px;min-width:0}.pearl-plugin-name{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.pearl-plugin-mark{display:grid;place-items:center;flex:none;width:35px;height:35px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft);color:var(--accent)}.pearl-plugin-name h3{font-size:13px;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-weight:550}.pearl-plugin-name>span:not(.pearl-plugin-mark){font-size:9px}.pearl-plugin-identity p{font-size:10px;line-height:1.7;overflow-wrap:anywhere;color:var(--muted)}.pearl-plugin-evidence{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px;min-width:0}.pearl-plugin-evidence :is(.text-xs,.text-sm){font-size:10px}.pearl-plugin-evidence .uppercase{text-transform:none;letter-spacing:0}.pearl-plugin-evidence dl{grid-template-columns:auto minmax(0,1fr)}.pearl-plugin-evidence dd{overflow-wrap:anywhere}.pearl-plugin-actions{display:flex;flex-direction:column;justify-content:center;gap:8px}.pearl-plugin-actions .btn{justify-content:center;min-height:34px}.pearl-plugin-evidence input[type=range]{accent-color:var(--accent)}
+@container resources (max-width:1050px){.pearl-plugin-card{grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:20px}.pearl-plugin-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-top:13px;border-top:1px solid var(--border)}}
+@container resources (max-width:640px){.pearl-plugin-card{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px}.pearl-plugin-identity{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px}.pearl-plugin-evidence{grid-template-columns:minmax(0,1fr);gap:16px}.pearl-plugin-guidance{flex-wrap:wrap;gap:10px}.pearl-plugin-guidance details{width:100%;margin-left:0}}
+.pearl-plugin-evidence>div:last-child{grid-column:1/-1}
+</style>

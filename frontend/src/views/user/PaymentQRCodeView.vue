@@ -1,38 +1,37 @@
 <template>
   <AppLayout>
-    <div class="mx-auto flex max-w-md flex-col items-center space-y-6 py-8">
-      <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
-        {{ qrUrl ? scanTitle : t('payment.qr.payInNewWindow') }}
-      </h2>
-      <div v-if="qrUrl" class="rounded-2xl bg-white p-6 shadow-lg dark:bg-dark-800">
-        <canvas ref="qrCanvas" class="mx-auto"></canvas>
-      </div>
-      <!-- Scan prompt for QR code -->
-      <p v-if="qrUrl && !expired && scanHint" class="text-center text-sm text-gray-500 dark:text-gray-400">
-        {{ scanHint }}
-      </p>
-      <div v-if="expired" class="text-center">
-        <p class="text-lg font-medium text-red-500">{{ t('payment.qr.expired') }}</p>
-        <button class="btn btn-primary mt-4" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-      </div>
-      <div v-else class="text-center">
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ qrUrl ? t('payment.qr.expiresIn') : t('payment.qr.payInNewWindowHint') }}</p>
-        <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</p>
-        <p class="mt-2 text-sm text-gray-400 dark:text-gray-500">{{ t('payment.qr.waitingPayment') }}</p>
-      </div>
-      <a v-if="payUrl && !qrUrl && !expired" :href="payUrl" target="_blank" rel="noopener noreferrer"
-        class="btn btn-primary w-full py-3">
-        {{ t('payment.qr.openPayWindow') }}
-      </a>
-      <!-- Cancel button -->
-      <button v-if="!expired && orderId" class="btn btn-secondary w-full" :disabled="cancelling" @click="handleCancel">
-        {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-      </button>
-    </div>
+    <PearlPaymentPage :title="qrUrl ? scanTitle : t('payment.qr.payInNewWindow')">
+      <template v-if="orderId" #meta>{{ t('payment.orders.orderId') }} #{{ orderId }}</template>
+      <PearlPaymentState v-if="expired" state="error" :title="t('payment.qr.expired')" />
+      <template v-else>
+        <div v-if="qrUrl" class="pearl-payment-document-qr">
+          <div class="pearl-payment-qr"><canvas ref="qrCanvas"></canvas></div>
+          <p v-if="scanHint">{{ scanHint }}</p>
+        </div>
+        <PearlPaymentState v-else state="pending" :title="t('payment.qr.payInNewWindow')" :description="t('payment.qr.payInNewWindowHint')" />
+        <div class="pearl-payment-document-timer">
+          <span>{{ t('payment.qr.expiresIn') }}</span><strong>{{ countdownDisplay }}</strong>
+        </div>
+        <p class="pearl-payment-document-note">{{ t('payment.qr.waitingPayment') }}</p>
+      </template>
+      <template #actions>
+        <button v-if="expired" type="button" class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+        <a v-if="payUrl && !qrUrl && !expired" :href="payUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+          {{ t('payment.qr.openPayWindow') }}<ArrowUpRight :size="15" aria-hidden="true" />
+        </a>
+        <button v-if="!expired && orderId" type="button" class="btn btn-secondary" :disabled="cancelling" @click="handleCancel">
+          <LoaderCircle v-if="cancelling" :size="15" class="pearl-payment-spinner" aria-hidden="true" />
+          {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
+        </button>
+      </template>
+    </PearlPaymentPage>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import { ArrowUpRight, LoaderCircle } from '@lucide/vue'
+import PearlPaymentPage from '@/ui/pearl/components/payment/PearlPaymentPage.vue'
+import PearlPaymentState from '@/ui/pearl/components/payment/PearlPaymentState.vue'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'

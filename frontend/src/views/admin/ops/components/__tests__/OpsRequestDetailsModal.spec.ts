@@ -37,6 +37,16 @@ async function openDetails(sort: 'duration_desc' | 'ttft_desc') {
 }
 
 describe('Ops request latency details', () => {
+  it('queries the exact custom interval and re-queries when it changes', async () => {
+    const wrapper = await openDetails('duration_desc')
+    await wrapper.setProps({ timeRange: 'custom', customStartTime: '2026-11-09T01:00:00Z', customEndTime: '2026-11-09T02:00:00Z' })
+    await flushPromises()
+    expect(listRequestDetails).toHaveBeenLastCalledWith(expect.objectContaining({ start_time: '2026-11-09T01:00:00Z', end_time: '2026-11-09T02:00:00Z' }))
+    await wrapper.setProps({ customEndTime: '2026-11-09T03:00:00Z' })
+    await flushPromises()
+    expect(listRequestDetails).toHaveBeenLastCalledWith(expect.objectContaining({ start_time: '2026-11-09T01:00:00Z', end_time: '2026-11-09T03:00:00Z' }))
+    wrapper.unmount()
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     resetAccountNameCacheForTests()

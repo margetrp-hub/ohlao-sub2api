@@ -4,7 +4,7 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, onScopeDispose } from 'vue'
 import type { Toast, ToastType, PublicSettings } from '@/types'
 import { i18n } from '@/i18n'
 import {
@@ -43,14 +43,41 @@ export const useAppStore = defineStore('app', () => {
   const hasUpdate = ref<boolean>(false)
   const buildType = ref<string>('source')
   const releaseInfo = ref<ReleaseInfo | null>(null)
+  // OHLAO_VERSION_WARNING_STATE
+  const versionWarning = ref<string>('')
+  // OHLAO_VERSION_WARNING_LOCALIZATION
+  function localizeVersionWarning(warning?: string): string {
+    if (!warning) return ''
+    if (warning.includes('UPDATE_GITHUB_TOKEN')) return i18n.global.t('version.releaseTokenRequired')
+    return i18n.global.t('version.updateCheckFailed')
+  }
 
   // Auto-incrementing ID for toasts
   let toastIdCounter = 0
+  const pausedToastIds = ref(new Set<string>())
+  const toastTimers = new Map<string, {
+    timeout?: ReturnType<typeof setTimeout>
+    remaining: number
+    startedAt: number
+    reasons: Set<'hover' | 'focus'>
+  }>()
 
   // ==================== Computed ====================
 
   const hasActiveToasts = computed(() => toasts.value.length > 0)
   const backendModeEnabled = computed(() => cachedPublicSettings.value?.backend_mode_enabled ?? false)
+  const isSubsite = computed(() => cachedPublicSettings.value?.is_subsite ?? false)
+  const subsiteId = computed(() => cachedPublicSettings.value?.subsite_id ?? 0)
+  const subsiteDomain = computed(() => cachedPublicSettings.value?.subsite_domain ?? '')
+  const subsiteFooterText = computed(() => cachedPublicSettings.value?.subsite_footer_text ?? '')
+  const subsiteShowMainAnnouncements = computed(() => cachedPublicSettings.value?.subsite_show_main_announcements ?? true)
+  const subsiteEnabled = computed(() => cachedPublicSettings.value?.subsite_enabled ?? false)
+  const subsiteSelfApplyEnabled = computed(() => cachedPublicSettings.value?.subsite_self_apply_enabled ?? false)
+  const subsiteHomeTheme = computed(() => cachedPublicSettings.value?.subsite_home_theme || 'flagship')
+  const subsiteHomeCustomURL = computed(() => cachedPublicSettings.value?.subsite_home_custom_url || '')
+  const ticketEnabled = computed(() => cachedPublicSettings.value?.ticket_enabled !== false)
+  const teamEnabled = computed(() => cachedPublicSettings.value?.team_enabled !== false)
+  const teamSelfApplyEnabled = computed(() => cachedPublicSettings.value?.team_self_apply_enabled ?? true)
 
   const loadingCount = ref<number>(0)
 
@@ -120,12 +147,39 @@ export const useAppStore = defineStore('app', () => {
 
     // Auto-dismiss if duration is specified
     if (duration !== undefined) {
-      setTimeout(() => {
-        hideToast(id)
-      }, duration)
+      toastTimers.set(id, {
+        timeout: setTimeout(() => hideToast(id), duration),
+        remaining: duration,
+        startedAt: Date.now(),
+        reasons: new Set()
+      })
     }
 
     return id
+  }
+
+  function pauseToast(id: string, reason: 'hover' | 'focus'): void {
+    const timer = toastTimers.get(id)
+    if (!timer || timer.reasons.has(reason)) return
+    if (timer.reasons.size === 0) {
+      clearTimeout(timer.timeout)
+      timer.timeout = undefined
+      timer.remaining = Math.max(0, timer.remaining - (Date.now() - timer.startedAt))
+    }
+    timer.reasons.add(reason)
+    pausedToastIds.value.add(id)
+  }
+
+  function resumeToast(id: string, reason: 'hover' | 'focus'): void {
+    const timer = toastTimers.get(id)
+    if (!timer || !timer.reasons.delete(reason) || timer.reasons.size > 0) return
+    pausedToastIds.value.delete(id)
+    timer.startedAt = Date.now()
+    timer.timeout = setTimeout(() => hideToast(id), timer.remaining)
+  }
+
+  function isToastPaused(id: string): boolean {
+    return pausedToastIds.value.has(id)
   }
 
   /**
@@ -169,6 +223,9 @@ export const useAppStore = defineStore('app', () => {
    * @param id - Toast ID to hide
    */
   function hideToast(id: string): void {
+    clearTimeout(toastTimers.get(id)?.timeout)
+    toastTimers.delete(id)
+    pausedToastIds.value.delete(id)
     const index = toasts.value.findIndex((t) => t.id === id)
     if (index !== -1) {
       toasts.value.splice(index, 1)
@@ -179,8 +236,13 @@ export const useAppStore = defineStore('app', () => {
    * Clear all toasts
    */
   function clearAllToasts(): void {
+    toastTimers.forEach((timer) => clearTimeout(timer.timeout))
+    toastTimers.clear()
+    pausedToastIds.value.clear()
     toasts.value = []
   }
+
+  onScopeDispose(clearAllToasts)
 
   /**
    * Execute an async operation with loading state
@@ -231,7 +293,7 @@ export const useAppStore = defineStore('app', () => {
     sidebarCollapsed.value = false
     loading.value = false
     loadingCount.value = 0
-    toasts.value = []
+    clearAllToasts()
   }
 
   // ==================== Version Management ====================
@@ -249,6 +311,7 @@ export const useAppStore = defineStore('app', () => {
         has_update: hasUpdate.value,
         build_type: buildType.value,
         release_info: releaseInfo.value || undefined,
+        warning: versionWarning.value || undefined,
         cached: true
       }
     }
@@ -266,10 +329,15 @@ export const useAppStore = defineStore('app', () => {
       hasUpdate.value = data.has_update
       buildType.value = data.build_type || 'source'
       releaseInfo.value = data.release_info || null
+      versionWarning.value = localizeVersionWarning(data.warning)
       versionLoaded.value = true
       return data
     } catch (error) {
       console.error('Failed to fetch version:', error)
+      versionWarning.value = i18n.global.t('version.updateCheckFailed')
+      hasUpdate.value = false
+      latestVersion.value = ''
+      releaseInfo.value = null
       return null
     } finally {
       versionLoading.value = false
@@ -282,6 +350,7 @@ export const useAppStore = defineStore('app', () => {
   function clearVersionCache(): void {
     versionLoaded.value = false
     hasUpdate.value = false
+    versionWarning.value = ''
   }
 
   // ==================== Public Settings Management ====================
@@ -380,7 +449,12 @@ export const useAppStore = defineStore('app', () => {
         service_quota_enabled: false,
         affiliate_enabled: false,
         allow_user_view_error_requests: false,
-        mcp_enabled: false,
+        is_subsite: false,
+        subsite_id: 0,
+        subsite_domain: '',
+        subsite_footer_text: '',
+        subsite_show_main_announcements: true,
+        subsite_self_apply_enabled: false,
       })
     }
 
@@ -463,10 +537,23 @@ export const useAppStore = defineStore('app', () => {
     hasUpdate,
     buildType,
     releaseInfo,
+    versionWarning,
 
     // Computed
     hasActiveToasts,
     backendModeEnabled,
+    isSubsite,
+    subsiteId,
+    subsiteDomain,
+    subsiteFooterText,
+    subsiteShowMainAnnouncements,
+    subsiteEnabled,
+    subsiteSelfApplyEnabled,
+    subsiteHomeTheme,
+    subsiteHomeCustomURL,
+    ticketEnabled,
+    teamEnabled,
+    teamSelfApplyEnabled,
 
     // Actions
     toggleSidebar,
@@ -480,6 +567,9 @@ export const useAppStore = defineStore('app', () => {
     showInfo,
     showWarning,
     hideToast,
+    pauseToast,
+    resumeToast,
+    isToastPaused,
     clearAllToasts,
     withLoading,
     withLoadingAndError,

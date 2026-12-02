@@ -1,17 +1,9 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
-      <template #filters>
-        <div class="flex flex-wrap-reverse items-start justify-between gap-3">
-          <AccountTableFilters
-            v-model:searchQuery="params.search"
-            :filters="params"
-            :groups="groups"
-            @update:filters="(newFilters) => Object.assign(params, newFilters)"
-            @change="debouncedReload"
-            @update:searchQuery="debouncedReload"
-          />
+    <ResourceWorkspace kind="accounts" :title="t('admin.accounts.title')" :total="pagination.total" :page-count="accounts.length" :loading="loading" :metrics="resourceMetrics">
+      <template #actions>
           <AccountTableActions
+            class="resource-account-actions"
             :loading="loading"
             @refresh="handleManualRefresh"
             @create="showCreate = true"
@@ -160,7 +152,17 @@
               </div>
             </template>
           </AccountTableActions>
-        </div>
+      </template>
+      <template #filters>
+        <AccountTableFilters
+          class="resource-account-filters"
+          v-model:searchQuery="params.search"
+          :filters="params"
+          :groups="groups"
+          @update:filters="(newFilters) => Object.assign(params, newFilters)"
+          @change="debouncedReload"
+          @update:searchQuery="debouncedReload"
+        />
         <div
           v-if="hasPendingListSync"
           class="mt-2 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700/40 dark:bg-amber-900/20 dark:text-amber-200"
@@ -194,18 +196,22 @@
         <div ref="accountTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden" :aria-busy="loading" :inert="loading && accounts.length > 0">
         <DataTable
           ref="dataTableRef"
+          class="resource-accounts-table"
           :columns="cols"
           :data="accounts"
-          :loading="loading && accounts.length === 0"
+          :loading="loading && !accountsReady"
+          :refreshing="loading && accountsReady"
+          :error="accountsFailed"
+          @retry="handleManualRefresh"
           row-key="id"
           :server-side-sort="true"
           @sort="handleSort"
           default-sort-key="name"
           default-sort-order="asc"
           :sort-storage-key="ACCOUNT_SORT_STORAGE_KEY"
-          :estimate-row-height="156"
+          :estimate-row-height="96"
           :overscan="5"
-          :virtualize-threshold="50"
+            :virtualize-threshold="20"
         >
           <template #header-select>
             <input
@@ -223,45 +229,36 @@
             <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
           </template>
           <template #cell-name="{ row, value }">
-            <div class="flex flex-col">
-              <div class="flex items-center gap-1">
-                <HelpTooltip
-                  v-if="accountHomepageUrl(row)"
-                  :content="accountHomepageUrl(row)"
-                  width-class="w-max max-w-sm break-all"
-                  class="-ml-1"
-                >
-                  <template #trigger>
-                    <a
-                      :href="accountHomepageUrl(row)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="border-b border-dotted border-gray-300 font-medium text-gray-900 dark:border-dark-600 dark:text-white"
-                    >
-                      {{ value }}
-                    </a>
-                  </template>
-                </HelpTooltip>
-                <span v-else class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
-                <button
-                  v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
-                  type="button"
-                  class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
-                  :title="t('admin.accounts.upstreamBilling.saveGroup')"
-                  :aria-label="t('admin.accounts.upstreamBilling.saveGroup')"
-                  :disabled="syncingUpstreamGroup.has(row.id)"
-                  @click.stop="syncUpstreamGroup(row)"
-                >
-                  <Icon name="refresh" size="xs" :class="{ 'animate-spin': syncingUpstreamGroup.has(row.id) }" />
-                </button>
-              </div>
+            <div class="resource-identity resource-account-identity">
+              <span class="resource-identity-mark" :style="{ color: platformMeta(row.platform).color }"><PlatformIcon :platform="row.platform" size="md" /></span>
+              <div class="resource-identity-copy">
+              <HelpTooltip
+                v-if="accountHomepageUrl(row)"
+                :content="accountHomepageUrl(row)"
+                width-class="w-max max-w-sm break-all"
+                class="resource-account-name-link -ml-1 self-start"
+              >
+                <template #trigger>
+                  <a
+                    :href="accountHomepageUrl(row)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :title="value"
+                    class="resource-identity-name border-b border-dotted border-gray-300 text-gray-900 dark:border-dark-600 dark:text-white"
+                  >
+                    {{ value }}
+                  </a>
+                </template>
+              </HelpTooltip>
+              <span v-else class="resource-identity-name" :title="value">{{ value }}</span>
               <span
                 v-if="accountDisplayEmail(row)"
-                class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[200px]"
+                class="resource-identity-subtitle"
                 :title="accountDisplayEmail(row) + (row.parent_chatgpt_account_id ? ' · ' + row.parent_chatgpt_account_id : '')"
               >
                 {{ accountDisplayEmail(row) }}
               </span>
+              </div>
             </div>
           </template>
           <template #cell-notes="{ value }">
@@ -300,9 +297,12 @@
             <AccountCapacityCell :account="row" />
           </template>
           <template #cell-status="{ row }">
-            <div class="flex items-center gap-1.5">
+            <div class="resource-account-status">
               <AccountStatusIndicator :account="row" @show-temp-unsched="handleShowTempUnsched" />
             </div>
+          </template>
+          <template #cell-recent_requests="{ row }">
+            <AccountRecentRequests :items="recentRequests.items.value[String(row.id)]" :loading="recentRequests.loading.value" :error="recentRequests.error.value" @retry="recentRequests.refresh" />
           </template>
           <template #cell-schedulable="{ row }">
             <button @click="handleToggleSchedulable(row)" :disabled="togglingSchedulable === row.id" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 hover:bg-gray-300 dark:bg-dark-600 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
@@ -317,7 +317,7 @@
             />
           </template>
           <template #cell-groups="{ row }">
-            <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="4" />
+            <div class="resource-account-groups" data-test="account-groups"><ResourceGroups :groups="accountGroupsForRow(row)" :max-display="2" stacked /></div>
           </template>
           <template #header-usage="{ column }">
             <div class="flex items-center">
@@ -353,7 +353,7 @@
                 <span :class="proxyExpiryBadge(row.proxy)">{{ proxyExpiryText(row.proxy) }}</span>
               </div>
               <div v-if="row.proxy_fallback_origin_id" class="flex items-center gap-1">
-                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200" :title="t('admin.accounts.fallbackActiveTip', { origin: row.proxy_fallback_origin_name })">
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300 dark:ring-1 dark:ring-inset dark:ring-yellow-400/25" :title="t('admin.accounts.fallbackActiveTip', { origin: row.proxy_fallback_origin_name })">
                   {{ t('admin.accounts.fallbackActive') }}
                 </span>
                 <button class="text-xs px-1.5 py-0.5 rounded border border-gray-300 dark:border-dark-600 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-700" @click="onRevertFallback(row)">{{ t('admin.accounts.revertProxy') }}</button>
@@ -466,7 +466,7 @@
         </div>
       </template>
       <template #pagination><Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" /></template>
-    </TablePageLayout>
+    </ResourceWorkspace>
     <CreateAccountModal :show="showCreate" :proxies="proxies" :groups="groups" @close="showCreate = false" @created="handleAccountsCreated" />
     <EditAccountModal :show="showEdit" :account="edAcc" :proxies="proxies" :groups="groups" @close="showEdit = false" @updated="handleAccountUpdated" />
     <ReAuthAccountModal :show="showReAuth" :account="reAuthAcc" @close="closeReAuthModal" @reauthorized="handleAccountUpdated" />
@@ -475,7 +475,7 @@
     <ScheduledTestsPanel :show="showSchedulePanel" :account-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
     <AccountActionMenu :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
     <SyncFromCrsModal :show="showSync" @close="showSync = false" @synced="reload" />
-    <ImportDataModal :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
+    <ImportDataModal :show="showImportData" :groups="groups" @close="showImportData = false" @imported="handleDataImported" />
     <BulkEditAccountModal
       :show="showBulkEdit"
       :account-ids="selIds"
@@ -503,48 +503,57 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch } from 'vue'
+import { ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted, toRaw, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { adminAPI } from '@/api/admin'
-import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
-import { useTableLoader } from '@/composables/useTableLoader'
+import { readSessionSnapshot, useTableLoader, writeSessionSnapshot } from '@/composables/useTableLoader'
 import { useSwipeSelect, type SwipeSelectVirtualContext } from '@/composables/useSwipeSelect'
 import { useTableSelection } from '@/composables/useTableSelection'
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import ResourceWorkspace, { type ResourceMetric } from '@/ui/pearl/components/resources/ResourceWorkspace.vue'
+import ResourceGroups from '@/ui/pearl/components/resources/ResourceGroups.vue'
+import { useAccountRecentRequests } from '@/composables/useAccountRecentRequests'
+import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import { platformMeta } from '@/ui/pearl/lib/platforms'
 import DataTable from '@/components/common/DataTable.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import { CreateAccountModal, EditAccountModal, BulkEditAccountModal, SyncFromCrsModal, TempUnschedStatusModal } from '@/components/account'
 import AccountTableActions from '@/components/admin/account/AccountTableActions.vue'
 import AccountTableFilters from '@/components/admin/account/AccountTableFilters.vue'
 import AccountBulkActionsBar from '@/components/admin/account/AccountBulkActionsBar.vue'
 import AccountActionMenu from '@/components/admin/account/AccountActionMenu.vue'
-import ImportDataModal from '@/components/admin/account/ImportDataModal.vue'
-import ReAuthAccountModal from '@/components/admin/account/ReAuthAccountModal.vue'
-import AccountTestModal from '@/components/admin/account/AccountTestModal.vue'
-import AccountStatsModal from '@/components/admin/account/AccountStatsModal.vue'
-import ScheduledTestsPanel from '@/components/admin/account/ScheduledTestsPanel.vue'
+
+// 低频重型弹窗与诊断面板按需异步拆包加载，降低管理端首屏主 chunk 体积
+const CreateAccountModal = defineAsyncComponent(() => import('@/components/account/CreateAccountModal.vue'))
+const EditAccountModal = defineAsyncComponent(() => import('@/components/account/EditAccountModal.vue'))
+const BulkEditAccountModal = defineAsyncComponent(() => import('@/components/account/BulkEditAccountModal.vue'))
+const SyncFromCrsModal = defineAsyncComponent(() => import('@/components/account/SyncFromCrsModal.vue'))
+const TempUnschedStatusModal = defineAsyncComponent(() => import('@/components/account/TempUnschedStatusModal.vue'))
+const ImportDataModal = defineAsyncComponent(() => import('@/components/admin/account/ImportDataModal.vue'))
+const ReAuthAccountModal = defineAsyncComponent(() => import('@/components/admin/account/ReAuthAccountModal.vue'))
+const AccountTestModal = defineAsyncComponent(() => import('@/components/admin/account/AccountTestModal.vue'))
+const AccountStatsModal = defineAsyncComponent(() => import('@/components/admin/account/AccountStatsModal.vue'))
+const ScheduledTestsPanel = defineAsyncComponent(() => import('@/components/admin/account/ScheduledTestsPanel.vue'))
+const AccountRecentRequests = defineAsyncComponent(() => import('@/ui/pearl/components/resources/AccountRecentRequests.vue'))
 import type { SelectOption } from '@/components/common/Select.vue'
 import AccountStatusIndicator from '@/components/account/AccountStatusIndicator.vue'
 import AccountUsageCell from '@/components/account/AccountUsageCell.vue'
 import AccountTodayStatsCell from '@/components/account/AccountTodayStatsCell.vue'
-import AccountGroupsCell from '@/components/account/AccountGroupsCell.vue'
 import AccountCapacityCell from '@/components/account/AccountCapacityCell.vue'
 import UpstreamBillingRateCell from '@/components/account/UpstreamBillingRateCell.vue'
 import AccountPriorityCell from '@/components/account/AccountPriorityCell.vue'
 import PlatformTypeBadge from '@/components/common/PlatformTypeBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
-import ErrorPassthroughRulesModal from '@/components/admin/ErrorPassthroughRulesModal.vue'
-import TLSFingerprintProfilesModal from '@/components/admin/TLSFingerprintProfilesModal.vue'
+const ErrorPassthroughRulesModal = defineAsyncComponent(() => import('@/components/admin/ErrorPassthroughRulesModal.vue'))
+const TLSFingerprintProfilesModal = defineAsyncComponent(() => import('@/components/admin/TLSFingerprintProfilesModal.vue'))
 import { fetchAllAccountIds } from '@/utils/accountSelection'
-import { buildGrokUsageRefreshKey, buildAccountUsageRefreshKey } from '@/utils/accountUsageRefresh'
+import { buildGrokUsageRefreshKey, buildOpenAIUsageRefreshKey } from '@/utils/accountUsageRefresh'
 import { formatDateTime, formatRelativeTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -557,8 +566,10 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 
-const proxies = ref<AccountProxy[]>([])
-const groups = ref<AdminGroup[]>([])
+const cachedProxiesSnapshot = readSessionSnapshot<AccountProxy[]>('admin:accounts:proxies', '', 60_000)
+const cachedGroupsSnapshot = readSessionSnapshot<AdminGroup[]>('admin:accounts:groups', '', 60_000)
+const proxies = ref<AccountProxy[]>(cachedProxiesSnapshot ?? [])
+const groups = ref<AdminGroup[]>(cachedGroupsSnapshot ?? [])
 const groupsByID = computed(() => new Map(groups.value.map(group => [group.id, group])))
 const accountGroupsForRow = (account: Pick<AccountListItem, 'group_ids'>): AdminGroup[] => {
   const groupIDs = account.group_ids ?? []
@@ -637,6 +648,7 @@ const loadProxies = async (): Promise<void> => {
     if (seq > proxiesAppliedSeq) {
       proxiesAppliedSeq = seq
       proxies.value = list
+      writeSessionSnapshot('admin:accounts:proxies', list, '', 60_000)
     }
   } catch (error: unknown) {
     console.error('Failed to load proxies:', error)
@@ -666,8 +678,8 @@ const togglingSchedulable = ref<number | null>(null)
 const menu = reactive<{show:boolean, acc:Account|null, anchorRect:DOMRect|null}>({ show: false, acc: null, anchorRect: null })
 const exportingData = ref(false)
 const probingUpstreamBilling = reactive(new Set<number>())
-const syncingUpstreamGroup = reactive(new Set<number>())
-const upstreamBillingProbeGloballyEnabled = ref<boolean | undefined>(undefined)
+const cachedProbeEnabledSnapshot = readSessionSnapshot<boolean>('admin:accounts:probeSettings', '', 60_000)
+const upstreamBillingProbeGloballyEnabled = ref<boolean | undefined>(cachedProbeEnabledSnapshot ?? undefined)
 const upstreamBillingNow = ref(Date.now())
 const upstreamBillingRateETag = ref<string | null>(null)
 const upstreamBillingRateRefreshing = ref(false)
@@ -697,31 +709,6 @@ const HIDDEN_COLUMNS_KEY = 'account-hidden-columns'
 // One-time migration: hide scheduler score for existing admins too, because showing it opt-ins to heavy backend scoring.
 const HIDDEN_COLUMNS_VERSION_KEY = 'account-hidden-columns-version'
 const HIDDEN_COLUMNS_CURRENT_VERSION = 'scheduler-score-hidden-by-default'
-
-// Account filter settings
-const ACCOUNT_FILTER_STORAGE_KEY = 'account-filter-values'
-type AccountFilterValues = {
-  platform: string
-  status: string
-}
-const loadInitialAccountFilterValues = (): AccountFilterValues => {
-  const fallback: AccountFilterValues = { platform: '', status: '' }
-  try {
-    const raw = localStorage.getItem(ACCOUNT_FILTER_STORAGE_KEY)
-    if (!raw) return fallback
-    const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return fallback
-    const values = parsed as Record<string, unknown>
-    return {
-      platform: typeof values.platform === 'string' && CONCRETE_PLATFORM_OPTIONS.some(option => option.value === values.platform)
-        ? values.platform : '',
-      status: typeof values.status === 'string' && ['active', 'inactive', 'error', 'rate_limited', 'temp_unschedulable', 'unschedulable'].includes(values.status)
-        ? values.status : ''
-    }
-  } catch {
-    return fallback
-  }
-}
 
 // Sorting settings
 const ACCOUNT_SORT_STORAGE_KEY = 'account-table-sort'
@@ -791,7 +778,7 @@ const usageBatchByAccountId = ref<Record<string, AccountUsageInfo | null>>({})
 const usageBatchErrorByAccountId = ref<Record<string, string | null>>({})
 const usageBatchLoadingByAccountId = ref<Record<string, boolean>>({})
 const usageBatchRequestTokenByAccountId = ref<Record<string, number>>({})
-const usageBatchCache = new Map<number, { data: AccountUsageInfo; ts: number; refreshKey: string }>()
+const usageBatchCache = new Map<number, { data: AccountUsageInfo; ts: number }>()
 const USAGE_BATCH_CACHE_TTL = 5 * 60 * 1000
 const pendingUsageBatchIds = new Set<number>()
 let usageBatchFlushTimer: ReturnType<typeof setTimeout> | null = null
@@ -845,7 +832,6 @@ const flushQueuedUsageBatch = async () => {
   usageBatchFlushTimer = null
   const accountIDs = Array.from(pendingUsageBatchIds)
   const force = queuedUsageBatchForce
-  const refreshKeys = new Map(accounts.value.map(account => [account.id, buildAccountUsageRefreshKey(account)]))
   pendingUsageBatchIds.clear()
   queuedUsageBatchForce = false
 
@@ -876,7 +862,7 @@ const flushQueuedUsageBatch = async () => {
       nextErrors[key] = errorMap[key] ?? null
       nextLoading[key] = false
       if (usage) {
-        usageBatchCache.set(accountID, { data: usage, ts: now, refreshKey: refreshKeys.get(accountID) ?? '' })
+        usageBatchCache.set(accountID, { data: usage, ts: now })
       } else {
         usageBatchCache.delete(accountID)
       }
@@ -914,7 +900,7 @@ const queueBatchedUsage = (account: Account, options?: { force?: boolean }) => {
     usageBatchCache.delete(cacheKey)
   } else {
     const cached = usageBatchCache.get(cacheKey)
-    if (cached && cached.refreshKey === buildAccountUsageRefreshKey(account) && Date.now() - cached.ts < USAGE_BATCH_CACHE_TTL) {
+    if (cached && Date.now() - cached.ts < USAGE_BATCH_CACHE_TTL) {
       setUsageBatchState(cacheKey, cached.data, null)
       setUsageBatchLoading(cacheKey, false)
       return
@@ -972,6 +958,12 @@ const refreshTodayStatsBatch = async () => {
       nextStats[key] = serverStats[key] ?? buildDefaultTodayStats()
     }
     todayStatsByAccountId.value = nextStats
+    writeSessionSnapshot(
+      'admin:accounts:todayStats',
+      nextStats,
+      JSON.stringify(accountIDs),
+      3 * 60_000
+    )
   } catch (error) {
     if (reqSeq !== todayStatsReqSeq.value) return
     todayStatsError.value = 'Failed'
@@ -1145,6 +1137,8 @@ const syncAccountListDerivedParams = () => {
 const {
   items: accounts,
   loading,
+  ready: accountsReady,
+  failed: accountsFailed,
   params,
   pagination,
   load: baseLoad,
@@ -1154,9 +1148,11 @@ const {
   handlePageSizeChange: baseHandlePageSizeChange
 } = useTableLoader<AccountListItem, any>({
   fetchFn: adminAPI.accounts.list,
+  clearOnScopeChange: true,
   initialParams: {
-    ...loadInitialAccountFilterValues(),
+    platform: '',
     type: '',
+    status: '',
     privacy_mode: '',
     group: '',
     search: '',
@@ -1164,8 +1160,30 @@ const {
     include_scheduler_score: shouldIncludeSchedulerScore() ? '1' : '0',
     sort_by: sortState.sort_by,
     sort_order: sortState.sort_order
-  }
+  },
+  cacheKey: 'admin:accounts'
 })
+
+if (
+  accountsReady.value &&
+  accounts.value.length > 0 &&
+  !(hiddenColumns.has('today_stats') && hiddenColumns.has('usage'))
+) {
+  const cachedTodayStats = readSessionSnapshot<Record<string, WindowStats>>(
+    'admin:accounts:todayStats',
+    JSON.stringify(accounts.value.map(account => account.id)),
+    3 * 60_000
+  )
+  if (cachedTodayStats) {
+    todayStatsByAccountId.value = cachedTodayStats
+  }
+}
+
+const resourceMetrics = computed<ResourceMetric[]>(() => [
+  { label: '调度开启', value: accounts.value.filter(account => account.schedulable).length, icon: 'active', tone: 'success' },
+  { label: '错误', value: accounts.value.filter(account => account.status === 'error').length, icon: 'error', tone: 'warning' },
+  { label: '平台', value: new Set(accounts.value.map(account => account.platform)).size, icon: 'platform' }
+])
 
 const {
   selectedSet,
@@ -1235,7 +1253,7 @@ const load = async (options: AccountLoadOptions = {}) => {
   resetAutoRefreshCache()
   pendingTodayStatsRefresh.value = false
   requestParams.lite = '1'
-  await baseLoad()
+  if (!(await baseLoad())) return
   if (options.refreshTodayStats !== false) await refreshTodayStatsBatch()
 }
 
@@ -1244,7 +1262,7 @@ const reload = async () => {
   hasPendingListSync.value = false
   resetAutoRefreshCache()
   pendingTodayStatsRefresh.value = false
-  await baseReload()
+  if (!(await baseReload())) return
   await refreshTodayStatsBatch()
 }
 
@@ -1362,19 +1380,7 @@ const refreshUpstreamBillingSortedList = async (force = false) => {
 
 useIntervalFn(() => { void refreshUpstreamBillingRates() }, 5 * 60_000, { immediate: false })
 
-const saveAccountFilterValues = () => {
-  try {
-    localStorage.setItem(ACCOUNT_FILTER_STORAGE_KEY, JSON.stringify({
-      platform: params.platform,
-      status: params.status
-    }))
-  } catch {
-    // Filtering must remain available when browser storage is unavailable.
-  }
-}
-
 const debouncedReload = () => {
-  saveAccountFilterValues()
   clearSelection()
   syncAccountListDerivedParams()
   hasPendingListSync.value = false
@@ -1419,9 +1425,11 @@ watch(loading, (isLoading, wasLoading) => {
   }
   if (wasLoading && !isLoading && pendingTodayStatsRefresh.value) {
     pendingTodayStatsRefresh.value = false
-    refreshTodayStatsBatch().catch((error) => {
-      console.error('Failed to refresh account today stats after table load:', error)
-    })
+    if (!accountsFailed.value) {
+      refreshTodayStatsBatch().catch((error) => {
+        console.error('Failed to refresh account today stats after table load:', error)
+      })
+    }
   }
 })
 
@@ -1480,7 +1488,7 @@ const shouldReplaceAutoRefreshRow = (current: Account, next: Account) => {
     current.rate_limit_reset_at !== next.rate_limit_reset_at ||
     current.overload_until !== next.overload_until ||
     current.temp_unschedulable_until !== next.temp_unschedulable_until ||
-    buildAccountUsageRefreshKey(current) !== buildAccountUsageRefreshKey(next) ||
+    buildOpenAIUsageRefreshKey(current) !== buildOpenAIUsageRefreshKey(next) ||
     buildGrokUsageRefreshKey(current) !== buildGrokUsageRefreshKey(next)
   )
 }
@@ -1574,6 +1582,7 @@ const loadUpstreamBillingProbeGlobalState = async () => {
   try {
     const settings = await adminAPI.accounts.getUpstreamBillingProbeSettings()
     upstreamBillingProbeGloballyEnabled.value = settings.enabled
+    writeSessionSnapshot('admin:accounts:probeSettings', settings.enabled, '', 60_000)
   } catch (error) {
     console.error('Failed to load upstream billing probe settings:', error)
   }
@@ -1874,6 +1883,7 @@ const allColumns = computed(() => {
     { key: 'platform_type', label: t('admin.accounts.columns.platformType'), sortable: false },
     { key: 'capacity', label: t('admin.accounts.columns.capacity'), sortable: false },
     { key: 'status', label: t('admin.accounts.columns.status'), sortable: true },
+    { key: 'recent_requests', label: '最近请求记录', sortable: false },
     { key: 'schedulable', label: t('admin.accounts.columns.schedulable'), sortable: true },
     { key: 'today_stats', label: t('admin.accounts.columns.todayStats'), sortable: false }
   ]
@@ -1907,6 +1917,8 @@ const cols = computed(() =>
     col.key === 'select' || col.key === 'name' || col.key === 'actions' || !hiddenColumns.has(col.key)
   )
 )
+
+const recentRequests = useAccountRecentRequests(computed(() => accounts.value.map(account => account.id)), computed(() => !hiddenColumns.has('recent_requests') && !loading.value))
 
 const accountDetailLoading = new Set<number>()
 const loadAccountDetails = async (account: Pick<AccountListItem, 'id'>): Promise<Account | null> => {
@@ -2339,27 +2351,6 @@ const handleAccountUpdated = (updatedAccount: Account) => {
   patchAccountInList(updatedAccount)
   enterAutoRefreshSilentWindow()
 }
-const syncUpstreamGroup = async (account: AccountListItem) => {
-  if (syncingUpstreamGroup.has(account.id)) return
-  syncingUpstreamGroup.add(account.id)
-  try {
-    const fields = await adminAPI.accounts.previewUpstreamGroup({ account_id: account.id })
-    if (!fields.name && !fields.notes) {
-      appStore.showInfo(t('admin.accounts.upstreamBilling.groupUnavailable'))
-      return
-    }
-    if (fields.name === account.name) delete fields.name
-    if (fields.notes === account.notes) delete fields.notes
-    if (fields.name || fields.notes) {
-      handleAccountUpdated(await adminAPI.accounts.update(account.id, fields))
-    }
-    appStore.showSuccess(t('admin.accounts.upstreamBilling.groupSynced'))
-  } catch (error) {
-    appStore.showError(extractApiErrorMessage(error, t('admin.accounts.upstreamBilling.groupFailed')))
-  } finally {
-    syncingUpstreamGroup.delete(account.id)
-  }
-}
 const formatExportTimestamp = () => {
   const now = new Date()
   const pad2 = (value: number) => String(value).padStart(2, '0')
@@ -2458,16 +2449,7 @@ const handleDuplicateAccount = async (a: Account) => {
     duplicatingAccountIDs.delete(a.id)
   }
 }
-const lastManualRefreshAt = new Map<number, number>()
-const MANUAL_REFRESH_WARN_INTERVAL_MS = 60_000
-
 const handleRefresh = async (a: Account) => {
-  // 只提醒不阻拦：短时间内反复手动刷新可能与后台自动刷新竞争同一份轮换令牌
-  const lastAt = lastManualRefreshAt.get(a.id) ?? 0
-  if (Date.now() - lastAt < MANUAL_REFRESH_WARN_INTERVAL_MS) {
-    appStore.showWarning(t('admin.accounts.refreshTokenFrequentWarning'))
-  }
-  lastManualRefreshAt.set(a.id, Date.now())
   try {
     const result = await adminAPI.accounts.refreshCredentials(a.id)
     patchAccountInList(result.account)
@@ -2650,15 +2632,25 @@ onMounted(async () => {
   }
 
   load()
-  loadUpstreamBillingProbeGlobalState()
-  const [, groupsResult] = await Promise.allSettled([
-    loadProxies(),
-    adminAPI.groups.getAll()
-  ])
-  if (groupsResult.status === 'fulfilled') {
-    groups.value = groupsResult.value
-  } else {
-    console.error('Failed to load groups:', groupsResult.reason)
+  if (cachedProbeEnabledSnapshot === null) {
+    void loadUpstreamBillingProbeGlobalState()
+  }
+  const metaTasks: Promise<unknown>[] = []
+  if (cachedProxiesSnapshot === null) {
+    metaTasks.push(loadProxies())
+  }
+  if (cachedGroupsSnapshot === null) {
+    metaTasks.push(
+      adminAPI.groups.getAll().then((list) => {
+        groups.value = list
+        writeSessionSnapshot('admin:accounts:groups', list, '', 60_000)
+      }).catch((err) => {
+        console.error('Failed to load groups:', err)
+      })
+    )
+  }
+  if (metaTasks.length > 0) {
+    await Promise.allSettled(metaTasks)
   }
   window.addEventListener('scroll', handleScroll, true)
   window.addEventListener('resize', handleViewportResize)
@@ -2695,6 +2687,25 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.resource-accounts-table{min-width:0;max-width:100%}
+.resource-accounts-table :deep(th[data-field='recent_requests']),.resource-accounts-table :deep(td[data-field='recent_requests']){width:182px;min-width:178px;max-width:190px}
+.resource-accounts-table :deep(th),.resource-accounts-table :deep(td){padding-inline:9px}
+.resource-accounts-table :deep(th[data-field='name']),.resource-accounts-table :deep(td[data-field='name']){width:230px;min-width:210px;max-width:240px}
+.resource-account-identity{width:210px;max-width:100%}
+.resource-accounts-table :deep(.data-table-mobile-value .resource-account-identity){width:100%;max-width:100%;min-width:0}
+.resource-account-identity .resource-identity-copy{flex:1;min-width:0;max-width:100%}
+.resource-account-identity .resource-account-name-link{min-width:0;max-width:100%;width:100%;margin-left:0}
+.resource-account-identity .resource-identity-name{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+.resource-account-identity .resource-identity-subtitle{max-width:100%}
+.resource-accounts-table :deep(th[data-field='groups']),.resource-accounts-table :deep(td[data-field='groups']){width:200px;min-width:190px;max-width:210px}
+.resource-account-groups{width:180px;max-width:100%;min-width:0}
+.resource-accounts-table :deep(th[data-field='status']),.resource-accounts-table :deep(td[data-field='status']){width:126px;min-width:118px;max-width:148px}
+.resource-account-status{width:106px;max-width:100%;min-width:0}
+.resource-account-status :deep(.account-status-summary){flex-wrap:wrap;gap:4px}
+.resource-account-status :deep(.account-status-models){column-count:1}
+.resource-accounts-table :deep(.data-table-mobile-value .resource-account-status){width:100%}
+.resource-account-actions{flex-wrap:nowrap;gap:8px;min-width:0}@container resources (max-width:800px){.resource-account-actions :deep(.btn>.hidden){display:none}}@container resources (max-width:680px){.resource-account-actions{width:100%}.resource-account-actions>:deep(.btn-primary){margin-left:auto}}
+.resource-account-filters{width:100%;min-width:0}
 .account-tools-menu-item {
   @apply flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700;
 }

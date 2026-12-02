@@ -1,6 +1,6 @@
 <template>
   <section
-    class="card flex min-h-[360px] flex-col overflow-visible !rounded-3xl !border-0 !p-6 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700"
+    class="card pearl-matrix-card flex min-h-[360px] flex-col overflow-visible !rounded-3xl !border-0 !p-6 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700"
   >
     <div class="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
       <div class="min-w-0">
@@ -53,31 +53,31 @@
           <div
             v-for="entry in alignedRows"
             :key="rowKey(entry.row)"
-            class="matrix-row border-b border-gray-100/80 dark:border-dark-700/60"
+            class="matrix-row matrix-data-row border-b border-gray-100/80 dark:border-dark-700/60"
             :class="showThroughput ? 'matrix-row--with-tps' : ''"
           >
-            <div class="dimension-cell flex min-w-0 items-center gap-2 bg-white dark:bg-dark-800" :title="rowLabel(entry.row)">
-              <span :class="['status-dot', cellClass(entry.row.health, entry.row.metrics.request_count)]"></span>
+            <div class="dimension-cell flex min-w-0 items-center gap-2" :title="rowLabel(entry.row)">
+              <span :class="['status-dot', cellClass(entry.row.health, entry.row.metrics)]"></span>
               <strong class="truncate text-xs font-semibold text-gray-800 dark:text-gray-100">{{ rowLabel(entry.row) }}</strong>
             </div>
-            <strong class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300">
-              {{ successRate(entry.row.metrics) }}
+            <strong class="summary-value text-xs font-medium tabular-nums">
+              {{ successRate(entry.row.metrics, entry.row.health) }}
             </strong>
             <strong
-              class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+              class="summary-value text-xs font-medium tabular-nums"
               :title="latencyPrivacy(entry.row.metrics.ttft)"
             >
               {{ formatMs(entry.row.metrics.ttft.p50_ms) }}
             </strong>
             <strong
               v-if="showThroughput"
-              class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+              class="summary-value text-xs font-medium tabular-nums"
               :title="exactTps(entry.row.metrics.tpm)"
             >
               {{ formatTps(entry.row.metrics.tpm) }}
             </strong>
             <strong
-              class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+              class="summary-value text-xs font-medium tabular-nums"
             >
               {{ formatPercent(entry.row.metrics.cache_rate) }}
             </strong>
@@ -87,7 +87,7 @@
                 :key="slot.start"
                 class="pulse-cell relative rounded-sm border-0 p-0 outline-offset-1"
                 :class="[
-                  slot.bucket ? cellClass(slot.bucket.health, slot.bucket.metrics.request_count) : 'health-unknown',
+                  slot.bucket ? cellClass(slot.bucket.health, slot.bucket.metrics) : 'health-unknown',
                   slot.bucket ? 'has-data' : 'is-empty',
                 ]"
                 tabindex="0"
@@ -104,7 +104,7 @@
                   <template v-if="slot.bucket">
                     <span class="pulse-tooltip-line pulse-tooltip-title">{{ formatBucketRange(slot.start) }}</span>
                     <span class="pulse-tooltip-line">{{ t('channelMonitorV2.matrix.scoreLine', { score: formatScore(slot.bucket.health) }) }}</span>
-                    <span class="pulse-tooltip-line">{{ t('channelMonitorV2.metrics.successRateValue', { value: successRate(slot.bucket.metrics) }) }}</span>
+                    <span class="pulse-tooltip-line">{{ t('channelMonitorV2.metrics.successRateValue', { value: successRate(slot.bucket.metrics, slot.bucket.health) }) }}</span>
                     <span class="pulse-tooltip-line">{{ t('channelMonitorV2.metrics.ttftValue', { value: latencyPrivacy(slot.bucket.metrics.ttft) }) }}</span>
                     <span v-if="showThroughput" class="pulse-tooltip-line">{{ t('channelMonitorV2.metrics.tpsValue', { value: formatTps(slot.bucket.metrics.tpm) }) }}</span>
                     <span class="pulse-tooltip-line">{{ t('channelMonitorV2.metrics.cacheRateValue', { value: formatPercent(slot.bucket.metrics.cache_rate) }) }}</span>
@@ -130,15 +130,15 @@
       </div>
 
       <div class="mt-4 flex flex-col gap-2" :aria-label="t('channelMonitorV2.matrix.legendAria')">
-        <div class="flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+        <div v-if="healthMode !== 'overall'" class="flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
           <span class="shrink-0">{{ t('channelMonitorV2.matrix.bad') }}</span>
           <div class="score-legend h-2.5 flex-1 overflow-hidden rounded-full"></div>
           <span class="shrink-0">{{ t('channelMonitorV2.matrix.good') }}</span>
         </div>
         <div class="flex flex-wrap gap-4 text-[11px] text-gray-500 dark:text-gray-400">
-          <span class="inline-flex items-center gap-1.5"><i class="status-dot health-score10"></i>{{ t('channelMonitorV2.matrix.healthyLegend') }}</span>
-          <span class="inline-flex items-center gap-1.5"><i class="status-dot health-score6"></i>{{ t('channelMonitorV2.matrix.warningLegend') }}</span>
-          <span class="inline-flex items-center gap-1.5"><i class="status-dot health-score2"></i>{{ t('channelMonitorV2.matrix.criticalLegend') }}</span>
+          <span class="inline-flex items-center gap-1.5"><i class="status-dot health-healthy"></i>{{ t(healthMode === 'overall' ? 'channelMonitorV2.status.healthy' : 'channelMonitorV2.matrix.healthyLegend') }}</span>
+          <span class="inline-flex items-center gap-1.5"><i class="status-dot health-warning"></i>{{ t(healthMode === 'overall' ? 'channelMonitorV2.status.warning' : 'channelMonitorV2.matrix.warningLegend') }}</span>
+          <span class="inline-flex items-center gap-1.5"><i class="status-dot health-critical"></i>{{ t(healthMode === 'overall' ? 'channelMonitorV2.status.critical' : 'channelMonitorV2.matrix.criticalLegend') }}</span>
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-unknown"></i>{{ t('channelMonitorV2.matrix.unknownLegend') }}</span>
         </div>
       </div>
@@ -177,11 +177,11 @@ import type {
 } from '@/api/channelMonitorV2'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
+import { monitorSuccessRate } from './monitorPresentation'
 import {
   formatLatencyPrivacy,
   formatMonitorMs,
   formatMonitorPercent,
-  formatMonitorSuccessRateFromError,
   formatMonitorThroughput,
   formatMonitorTokensPerSecond,
   tokensPerSecondFromTpm,
@@ -262,8 +262,8 @@ const pulseMinWidth = computed(() => {
 const pulseStyle = computed(() => {
   const count = Math.max(1, bucketStarts.value.length)
   const intensity = zoomed.value ? Math.min(12, Math.round((1 - zoom.value.span) / 0.08)) : 0
-  const gapPx = !zoomed.value ? (count > 24 ? 1 : 2) : intensity >= 4 ? 3 : 2
-  const heightPx = 16
+  const gapPx = !zoomed.value ? (count > 24 ? 1.5 : 2.5) : intensity >= 4 ? 3 : 2
+  const heightPx = 20
   // Unzoomed: equal flex fractions. Zoomed: enforce growing min width so blocks lengthen.
   const minCell = !zoomed.value ? '0' : `${6 + intensity * 4}px`
   return {
@@ -343,8 +343,8 @@ watch(
   },
 )
 
-function cellClass(health: MonitorHealth, requestCount: number): string {
-  return healthScoreClass(health, props.healthMode, requestCount)
+function cellClass(health: MonitorHealth, metrics: MonitorMetric): string {
+  return healthScoreClass(health, props.healthMode, metrics.request_count, metrics)
 }
 
 function rowLabel(row: MonitorMatrixRow): string {
@@ -358,13 +358,9 @@ function rowKey(row: MonitorMatrixRow): string {
   return [row.platform, row.group_id || 0, row.model || ''].join(':')
 }
 
-function successRate(metrics: MonitorMetric): string {
-  // Empty traffic: no request count and no throughput signal.
-  // When throughput is hidden for privacy, still show success from error_rate.
-  const noCount = metrics.request_count <= 0
-  const noTP = (metrics.rpm || 0) <= 0 && (metrics.tpm || 0) <= 0
-  if (noCount && noTP && props.showThroughput) return '-'
-  return formatMonitorSuccessRateFromError(metrics.error_rate)
+function successRate(metrics: MonitorMetric, health: MonitorHealth): string {
+  const rate = monitorSuccessRate(metrics, health)
+  return rate == null ? '-' : formatMonitorPercent(rate)
 }
 
 function formatScore(health: MonitorHealth): string {
@@ -382,7 +378,7 @@ function bucketTooltipLines(bucket: MonitorMatrixBucket): string[] {
   const lines = [
     formatBucketRange(bucket.bucket_start),
     t('channelMonitorV2.matrix.scoreLine', { score: formatScore(bucket.health) }),
-    t('channelMonitorV2.metrics.successRateValue', { value: successRate(metrics) }),
+    t('channelMonitorV2.metrics.successRateValue', { value: successRate(metrics, bucket.health) }),
     t('channelMonitorV2.metrics.ttftValue', { value: latencyPrivacy(metrics.ttft) }),
   ]
   if (props.showThroughput) {
@@ -539,20 +535,55 @@ function formatBucketRange(value: string) {
   );
 }
 
+.pearl-matrix-card {
+  border-radius: var(--radius-panel, 16px) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--panel-shadow) !important;
+}
+.matrix-scroll {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface));
+  padding: 6px 8px;
+}
+.matrix-header {
+  background: color-mix(in srgb, var(--surface-soft) 94%, transparent) !important;
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  padding-inline: 6px;
+}
+.matrix-data-row {
+  border-radius: 8px;
+  padding-inline: 6px;
+  transition: background-color 0.14s ease;
+}
+.matrix-data-row:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.summary-value {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
 .pulse-cell {
   position: relative;
   min-width: 0;
+  border-radius: 4px !important;
+  transition: transform 0.14s ease, filter 0.14s ease;
 }
 .pulse-cell.has-data {
   cursor: help;
 }
 .pulse-cell.is-empty {
-  opacity: 0.55;
+  background: color-mix(in srgb, var(--border) 62%, transparent);
+  opacity: 0.7;
   cursor: default;
 }
 .pulse-cell.has-data:hover,
 .pulse-cell.has-data:focus-visible {
-  outline: 2px solid rgb(var(--color-primary-500, 99 102 241) / 0.55);
+  transform: scaleY(1.16);
+  filter: brightness(1.06);
+  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
   outline-offset: 1px;
   z-index: 5;
 }
@@ -579,7 +610,7 @@ function formatBucketRange(value: string) {
   transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
   white-space: nowrap;
 }
-:global(.dark) .pulse-tooltip {
+.dark .pulse-tooltip {
   border-color: rgb(55 65 81);
   background: rgb(17 24 39);
   color: rgb(229 231 235);
@@ -590,7 +621,7 @@ function formatBucketRange(value: string) {
   line-height: 1.45;
   color: rgb(75 85 99);
 }
-:global(.dark) .pulse-tooltip-line {
+.dark .pulse-tooltip-line {
   color: rgb(209 213 219);
 }
 .pulse-tooltip-title {
@@ -598,7 +629,7 @@ function formatBucketRange(value: string) {
   font-weight: 600;
   color: rgb(17 24 39);
 }
-:global(.dark) .pulse-tooltip-title {
+.dark .pulse-tooltip-title {
   color: rgb(243 244 246);
 }
 .pulse-cell:hover .pulse-tooltip,
@@ -619,34 +650,25 @@ function formatBucketRange(value: string) {
   min-width: 11.5rem;
   max-width: min(18rem, calc(100vw - 1.5rem));
   transform: translate(-50%, -100%);
-  border-radius: 0.75rem;
-  border: 1px solid rgb(229 231 235);
-  background: rgb(255 255 255);
-  padding: 0.5rem 0.625rem;
-  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.28);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(14px);
+  color: var(--text);
+  padding: 8px 11px;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.24);
   white-space: nowrap;
-}
-:global(.dark) .matrix-floating-tooltip {
-  border-color: rgb(55 65 81);
-  background: rgb(17 24 39);
-  color: rgb(229 231 235);
 }
 .matrix-floating-tooltip-line {
   display: block;
   font-size: 11px;
-  line-height: 1.45;
-  color: rgb(75 85 99);
-}
-:global(.dark) .matrix-floating-tooltip-line {
-  color: rgb(209 213 219);
+  line-height: 1.48;
+  color: var(--muted);
 }
 .matrix-floating-tooltip-title {
-  margin-bottom: 0.2rem;
+  margin-bottom: 0.22rem;
   font-weight: 600;
-  color: rgb(17 24 39);
-}
-:global(.dark) .matrix-floating-tooltip-title {
-  color: rgb(243 244 246);
+  color: var(--text);
 }
 
 @media (max-width: 640px) {

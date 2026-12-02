@@ -273,7 +273,7 @@ export function clearPaymentRecoverySnapshot(
 
 export function readPaymentRecoverySnapshot(
   raw: string | null | undefined,
-  options: { now?: number; resumeToken?: string } = {},
+  options: { now?: number; resumeToken?: string; allowExpiredForStatusCheck?: boolean } = {},
 ): PaymentRecoverySnapshot | null {
   if (!raw) return null
 
@@ -303,7 +303,9 @@ export function readPaymentRecoverySnapshot(
 
     const now = options.now ?? Date.now()
     const expiresAt = Date.parse(parsed.expiresAt)
-    if (Number.isFinite(expiresAt) && expiresAt <= now) {
+    // An expired payment window can still have an unsettled payment receipt.
+    // Callers opting in must show status lookup only, never relaunch expired payment credentials.
+    if (!options.allowExpiredForStatusCheck && Number.isFinite(expiresAt) && expiresAt <= now) {
       return null
     }
     if (options.resumeToken && parsed.resumeToken !== options.resumeToken) {

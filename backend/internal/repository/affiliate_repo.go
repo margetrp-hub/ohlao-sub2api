@@ -626,100 +626,86 @@ LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 }
 
 func (r *affiliateRepository) ListAffiliateRebateRecords(ctx context.Context, filter service.AffiliateRecordFilter) ([]service.AffiliateRebateRecord, int64, error) {
+	page, err := r.ListAffiliateRebatePage(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	return page.Items, page.Total, nil
+}
+
+func (r *affiliateRepository) ListAffiliateRebatePage(ctx context.Context, filter service.AffiliateRecordFilter) (*service.AffiliateRebatePage, error) {
 	client := clientFromContext(ctx, r.client)
 	where, args := buildAffiliateRecordWhere(filter, "ual.created_at", []string{
-		"inviter.email", "inviter.username", "invitee.email", "invitee.username",
+		"inviter.email", "inviter.username", "inviter.id::text", "invitee.email", "invitee.username", "invitee.id::text",
 		"po.id::text", "po.out_trade_no", "po.payment_type", "po.status",
 	})
-	// 返利记录列出全部 accrue 流水：非订单来源的流水没有订单，被邀请人账号
-	// 删除后 source_user_id 为 NULL，这两类行都保留。
-	baseJoin := `
-FROM user_affiliate_ledger ual
-JOIN users inviter ON inviter.id = ual.user_id
-LEFT JOIN users invitee ON invitee.id = ual.source_user_id
-LEFT JOIN payment_orders po ON po.id = ual.source_order_id
-WHERE ual.action = 'accrue'`
 	if where != "" {
 		where = strings.Replace(where, "WHERE ", " AND ", 1)
 	}
-
-	total, err := queryAffiliateRecordCount(ctx, client, "SELECT COUNT(*) "+baseJoin+where, args...)
-	if err != nil {
-		return nil, 0, err
+	if filter.InviterID != nil {
+		args = append(args, *filter.InviterID)
+		where += fmt.Sprintf(" AND ual.user_id = $%d", len(args))
 	}
-
 	orderBy := buildAffiliateRecordOrderBy(filter, map[string]string{
-		"order":         "po.id",
-		"inviter":       "inviter.email",
-		"invitee":       "invitee.email",
-		"order_amount":  "po.amount",
-		"pay_amount":    "po.pay_amount",
-		"rebate_amount": "ual.amount",
-		"payment_type":  "po.payment_type",
-		"order_status":  "po.status",
-		"created_at":    "ual.created_at",
-	}, "ual.created_at")
+		"order": "order_id", "inviter": "inviter_email", "invitee": "invitee_email", "order_amount": "order_amount",
+		"pay_amount": "pay_amount", "rebate_amount": "rebate_amount", "payment_type": "payment_type", "order_status": "order_status", "created_at": "created_at",
+	}, "created_at") + ", ledger_id DESC"
 	args = append(args, filter.PageSize, (filter.Page-1)*filter.PageSize)
+	// A single statement includes the summary even when the requested page is empty.
 	rows, err := client.QueryContext(ctx, `
-SELECT po.id,
-       COALESCE(po.out_trade_no, ''),
-       ual.user_id,
-       COALESCE(inviter.email, ''),
-       COALESCE(inviter.username, ''),
-       ual.source_user_id,
-       COALESCE(invitee.email, ''),
-       COALESCE(invitee.username, ''),
-       po.amount::double precision,
-       po.pay_amount::double precision,
-       ual.amount::double precision,
-       COALESCE(po.payment_type, ''),
-       COALESCE(po.status, ''),
-       ual.created_at
-`+baseJoin+where+`
-`+orderBy+`
-LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
+WITH matching AS MATERIALIZED (
+ SELECT ual.id AS ledger_id, po.id AS order_id, COALESCE(po.out_trade_no,'') AS out_trade_no,
+ ual.user_id AS inviter_id, COALESCE(inviter.email,'') AS inviter_email, COALESCE(inviter.username,'') AS inviter_username,
+ ual.source_user_id AS invitee_id, COALESCE(invitee.email,'') AS invitee_email, COALESCE(invitee.username,'') AS invitee_username,
+ po.amount::double precision AS order_amount, po.pay_amount::double precision AS pay_amount,
+ ual.amount AS rebate_amount, COALESCE(po.payment_type,'') AS payment_type, COALESCE(po.status,'') AS order_status,
+ ual.frozen_until, ual.created_at
+ FROM user_affiliate_ledger ual
+ JOIN users inviter ON inviter.id = ual.user_id
+ LEFT JOIN users invitee ON invitee.id = ual.source_user_id
+ LEFT JOIN payment_orders po ON po.id = ual.source_order_id
+ WHERE ual.action = 'accrue'`+where+`
+), totals AS (SELECT COUNT(*) AS total, COALESCE(SUM(rebate_amount),0)::double precision AS total_rebate FROM matching)
+SELECT totals.total,totals.total_rebate,COALESCE(page.ledger_id,0),page.order_id,COALESCE(page.out_trade_no,''),
+ COALESCE(page.inviter_id,0),COALESCE(page.inviter_email,''),COALESCE(page.inviter_username,''),
+ page.invitee_id,COALESCE(page.invitee_email,''),COALESCE(page.invitee_username,''),
+ page.order_amount,page.pay_amount,COALESCE(page.rebate_amount,0)::double precision,
+ COALESCE(page.payment_type,''),COALESCE(page.order_status,''),page.frozen_until,page.created_at
+FROM totals LEFT JOIN LATERAL (
+ SELECT * FROM matching `+orderBy+` LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args))+`
+) page ON true
+`+orderBy, args...)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-
-	items := make([]service.AffiliateRebateRecord, 0)
+	result := &service.AffiliateRebatePage{Items: make([]service.AffiliateRebateRecord, 0)}
 	for rows.Next() {
 		var item service.AffiliateRebateRecord
-		var orderID sql.NullInt64
-		var inviteeID sql.NullInt64
-		var orderAmount sql.NullFloat64
-		var payAmount sql.NullFloat64
-		if err := rows.Scan(
-			&orderID,
-			&item.OutTradeNo,
-			&item.InviterID,
-			&item.InviterEmail,
-			&item.InviterUsername,
-			&inviteeID,
-			&item.InviteeEmail,
-			&item.InviteeUsername,
-			&orderAmount,
-			&payAmount,
-			&item.RebateAmount,
-			&item.PaymentType,
-			&item.OrderStatus,
-			&item.CreatedAt,
-		); err != nil {
-			return nil, 0, err
+		var orderID, inviteeID sql.NullInt64
+		var orderAmount, payAmount sql.NullFloat64
+		var frozenUntil, createdAt sql.NullTime
+		if err := rows.Scan(&result.Total, &result.TotalRebate, &item.LedgerID, &orderID, &item.OutTradeNo,
+			&item.InviterID, &item.InviterEmail, &item.InviterUsername, &inviteeID, &item.InviteeEmail, &item.InviteeUsername,
+			&orderAmount, &payAmount, &item.RebateAmount, &item.PaymentType, &item.OrderStatus, &frozenUntil, &createdAt); err != nil {
+			return nil, err
 		}
-		item.OrderID = nullableInt64Ptr(orderID)
-		item.InviteeID = nullableInt64Ptr(inviteeID)
-		item.OrderAmount = nullableFloat64Ptr(orderAmount)
-		item.PayAmount = nullableFloat64Ptr(payAmount)
-		items = append(items, item)
+		if item.LedgerID == 0 {
+			continue
+		}
+		item.OrderID, item.InviteeID = nullableInt64Ptr(orderID), nullableInt64Ptr(inviteeID)
+		item.OrderAmount, item.PayAmount = nullableFloat64Ptr(orderAmount), nullableFloat64Ptr(payAmount)
+		item.CreatedAt = createdAt.Time
+		if frozenUntil.Valid {
+			item.FrozenUntil = &frozenUntil.Time
+		}
+		result.Items = append(result.Items, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return items, total, nil
+	return result, nil
 }
-
 func (r *affiliateRepository) ListAffiliateTransferRecords(ctx context.Context, filter service.AffiliateRecordFilter) ([]service.AffiliateTransferRecord, int64, error) {
 	client := clientFromContext(ctx, r.client)
 	where, args := buildAffiliateRecordWhere(filter, "ual.created_at", []string{

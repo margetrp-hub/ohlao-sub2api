@@ -25,12 +25,38 @@ const rows = (first: number, count = 10) => Array.from({ length: count }, (_, i)
 }))
 type View = { events: ReturnType<typeof rows>; loading: boolean; loadingMore: boolean; hasMore: boolean; loadMore: () => Promise<void> }
 function mountCard() {
-  const wrapper = shallowMount(OpsAlertEventsCard)
+  const wrapper = shallowMount(OpsAlertEventsCard, { attachTo: document.body })
   return { wrapper, vm: wrapper.vm as unknown as View }
 }
 
 describe('alert events filtered pagination', () => {
   beforeEach(() => { vi.resetAllMocks() })
+
+  it('opens filters on demand and keeps an explicit false filter when collapsed', async () => {
+    listAlertEvents.mockResolvedValue([])
+    const { wrapper } = mountCard()
+    await flushPromises()
+    const toggle = wrapper.get('[data-testid="alert-filters-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('#pearl-alert-filters').isVisible()).toBe(false)
+    await toggle.trigger('click')
+    expect(wrapper.get('#pearl-alert-filters').isVisible()).toBe(true)
+    wrapper.findAllComponents({ name: 'Select' })[3].vm.$emit('change', 'false')
+    await flushPromises()
+    expect(listAlertEvents).toHaveBeenLastCalledWith(expect.objectContaining({ email_sent: false }))
+    expect(wrapper.get('.pearl-alert-filter-count').text()).toBe('1')
+    const calls = listAlertEvents.mock.calls.length
+    await toggle.trigger('click')
+    expect(wrapper.get('#pearl-alert-filters').isVisible()).toBe(false)
+    await toggle.trigger('click')
+    expect(wrapper.findAllComponents({ name: 'Select' })[3].props('modelValue')).toBe('false')
+    expect(listAlertEvents).toHaveBeenCalledTimes(calls)
+    await wrapper.get('.pearl-alert-reset').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.pearl-alert-filter-count').exists()).toBe(false)
+    expect(listAlertEvents).toHaveBeenLastCalledWith({ limit: 10, time_range: '24h' })
+  })
+
 
   it.each(['resolve', 'reject'] as const)('ignores a superseded first page that %ss', async outcome => {
     const old = deferred<ReturnType<typeof rows>>()

@@ -1,6 +1,124 @@
 package apicompat
 
-import "testing"
+import (
+	"encoding/json"
+	"slices"
+	"testing"
+)
+
+func TestFableSummaryWireLifecycle(t *testing.T) {
+	for _, tc := range []struct {
+		name, seed, stop string
+		eof, redacted    bool
+	}{
+		{name: "deltas"},
+		{name: "inline and deltas", seed: "start "},
+		{name: "length limited", stop: "max_tokens"},
+		{name: "no block stop or message stop", eof: true},
+		{name: "redacted block", redacted: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := NewAnthropicEventToResponsesState()
+			var events []ResponsesStreamEvent
+			feed := func(e AnthropicStreamEvent) {
+				events = append(events, AnthropicEventToResponsesEvents(&e, state)...)
+			}
+			feed(AnthropicStreamEvent{Type: "message_start", Message: &AnthropicResponse{ID: "fixture", Model: "claude-fable-5-2"}})
+			block := AnthropicContentBlock{Type: "thinking", Thinking: tc.seed}
+			if tc.redacted {
+				block = AnthropicContentBlock{Type: "redacted_thinking", Data: "opaque"}
+			}
+			feed(AnthropicStreamEvent{Type: "content_block_start", ContentBlock: &block})
+			if !tc.redacted {
+				for _, part := range []string{"A", "B"} {
+					feed(AnthropicStreamEvent{Type: "content_block_delta", Delta: &AnthropicDelta{Type: "thinking_delta", Thinking: part}})
+				}
+			}
+			if !tc.eof {
+				feed(AnthropicStreamEvent{Type: "content_block_stop"})
+				feed(AnthropicStreamEvent{Type: "message_delta", Delta: &AnthropicDelta{StopReason: tc.stop}})
+				feed(AnthropicStreamEvent{Type: "message_stop"})
+			}
+			events = append(events, FinalizeAnthropicResponsesStream(state)...)
+			if extra := FinalizeAnthropicResponsesStream(state); len(extra) != 0 {
+				t.Fatal("repeated terminal events", extra)
+			}
+			var steps []string
+			var deltas, itemID string
+			for i, event := range events {
+				b, err := json.Marshal(event)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var wire ResponsesStreamEvent
+				if err := json.Unmarshal(b, &wire); err != nil {
+					t.Fatal(err)
+				}
+				if wire.SequenceNumber != i {
+					t.Fatal("sequence", string(b))
+				}
+				switch wire.Type {
+				case "response.output_item.added":
+					itemID = wire.Item.ID
+				case "response.reasoning_summary_part.added", "response.reasoning_summary_text.delta", "response.reasoning_summary_text.done", "response.reasoning_summary_part.done":
+					if itemID == "" || wire.ItemID != itemID || wire.OutputIndex != 0 || wire.SummaryIndex != 0 {
+						t.Fatal("wrong summary identity", string(b))
+					}
+					switch wire.Type {
+					case "response.reasoning_summary_part.added":
+						if wire.Part.Text != "" {
+							t.Fatal(string(b))
+						}
+						steps = append(steps, "open")
+					case "response.reasoning_summary_text.delta":
+						deltas += wire.Delta
+					case "response.reasoning_summary_text.done":
+						if wire.Text != deltas {
+							t.Fatalf("deltas=%q done=%q", deltas, wire.Text)
+						}
+						steps = append(steps, "text done")
+					case "response.reasoning_summary_part.done":
+						if wire.Part.Text != deltas {
+							t.Fatal(string(b))
+						}
+						steps = append(steps, "part done")
+					}
+				case "response.output_item.done", "response.completed", "response.incomplete":
+					item := wire.Item
+					if item == nil {
+						if len(wire.Response.Output) != 1 {
+							t.Fatal(string(b))
+						}
+						item = &wire.Response.Output[0]
+					}
+					if item.ID != itemID {
+						t.Fatal(string(b))
+					}
+					if tc.redacted {
+						if len(item.Summary) != 0 || item.EncryptedContent == "" {
+							t.Fatal(string(b))
+						}
+					} else if len(item.Summary) != 1 || item.Summary[0].Text != deltas || deltas != tc.seed+"AB" {
+						t.Fatal(string(b))
+					}
+					steps = append(steps, wire.Type)
+				}
+			}
+			var want []string
+			if !tc.redacted {
+				want = []string{"open", "text done", "part done"}
+			}
+			terminal := "response.completed"
+			if tc.stop == "max_tokens" {
+				terminal = "response.incomplete"
+			}
+			want = append(want, "response.output_item.done", terminal)
+			if !slices.Equal(steps, want) {
+				t.Fatalf("wire steps %v want %v", steps, want)
+			}
+		})
+	}
+}
 
 // TestAnthropicEventToResponses_TextEmitsContentPart pins that a message text
 // stream emits response.content_part.added, and that it precedes the first

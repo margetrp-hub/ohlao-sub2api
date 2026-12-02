@@ -138,6 +138,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 	startTime time.Time,
 ) (*OpenAIForwardResult, error) {
 	requestedModel := reqModel
+	var streamErr error
 	upstreamPassthroughModel := ""
 	if isOpenAIResponsesCompactPath(c) {
 		compactMappedModel := s.resolveOpenAICompactFallbackModel(account, reqModel)
@@ -278,7 +279,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		policyModel,
 		body,
 		attemptImageIntentInvalidated,
-		IsImageGenerationIntent,
+		IsExplicitImageGenerationIntent,
 	)
 	if imageIntent && !GroupAllowsImageGeneration(apiKeyGroup(apiKey)) {
 		MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalFeatureGate)
@@ -424,9 +425,9 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 			// 5xx 应先触发多账号 failover，且此时尚未写入下游响应。
 			// probeBody 已在上方任务探测时读取过一次，直接复用避免重复读取。
 			if shouldFailoverOpenAIPassthroughResponse(account, resp.StatusCode, probeBody) {
-				return nil, s.handleFailoverErrorResponsePassthrough(ctx, resp, c, account, body, probeBody)
+				return nil, markUpstreamHTTPRejection(s.handleFailoverErrorResponsePassthrough(ctx, resp, c, account, body, probeBody))
 			}
-			return nil, s.handleErrorResponsePassthrough(ctx, resp, c, account, body, probeBody)
+			return nil, markUpstreamHTTPRejection(s.handleErrorResponsePassthrough(ctx, resp, c, account, body, probeBody))
 		}
 
 		if mapping, ok := openAIResponsesClientToolMapping(c); ok && isEventStreamResponse(resp.Header) {
@@ -463,8 +464,12 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 					}
 					return nil, s.handleErrorResponsePassthrough(ctx, compactResp, c, account, body, compactBody)
 				}
-				_ = resp.Body.Close()
-				return nil, handleErr
+				var failoverErr *UpstreamFailoverError
+				if result == nil || errors.As(handleErr, &failoverErr) {
+					_ = resp.Body.Close()
+					return nil, handleErr
+				}
+				streamErr = handleErr
 			}
 			usage = result.usage
 			firstTokenMs = result.firstTokenMs
@@ -541,7 +546,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		forwardResult.ImageOutputSizes = imageOutputSizes
 		forwardResult.BillingModel = imageBillingModel
 	}
-	return forwardResult, nil
+	return openAIResultWithPartialUsage(forwardResult, streamErr)
 }
 
 func (s *OpenAIGatewayService) buildUpstreamRequestOpenAIPassthrough(
@@ -1040,7 +1045,7 @@ func (s *OpenAIGatewayService) handleFailoverErrorResponsePassthrough(
 		AccountID:            account.ID,
 		AccountName:          account.Name,
 		UpstreamStatusCode:   resp.StatusCode,
-		UpstreamRequestID:    resp.Header.Get("x-request-id"),
+		UpstreamRequestID:    openAIUpstreamRequestID(account, resp.Header),
 		Passthrough:          true,
 		Kind:                 "failover",
 		Message:              upstreamMsg,
@@ -1108,7 +1113,7 @@ func (s *OpenAIGatewayService) handleErrorResponsePassthrough(
 		AccountID:            account.ID,
 		AccountName:          account.Name,
 		UpstreamStatusCode:   resp.StatusCode,
-		UpstreamRequestID:    resp.Header.Get("x-request-id"),
+		UpstreamRequestID:    openAIUpstreamRequestID(account, resp.Header),
 		Passthrough:          true,
 		Kind:                 "http_error",
 		Message:              upstreamMsg,
@@ -2105,7 +2110,7 @@ func (s *OpenAIGatewayService) nonStreamingTerminalFailureFailover(
 	upstreamRequestID := ""
 	if resp != nil {
 		headers = resp.Header
-		upstreamRequestID = strings.TrimSpace(resp.Header.Get("x-request-id"))
+		upstreamRequestID = openAIUpstreamRequestID(account, resp.Header)
 	}
 	return s.newOpenAIStreamFailoverErrorWithModel(c, account, passthrough, upstreamRequestID, payload, message, firstNonEmpty(canonicalModel...), headers)
 }
@@ -2165,7 +2170,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 	// Passthrough leaves upstream events untouched; the tracker only learns the
 	// upstream created_at so a synthesized response.failed matches the stream.
 	var createdAtTracker responsesCreatedAtStamper
-	upstreamRequestID := strings.TrimSpace(resp.Header.Get("x-request-id"))
+	upstreamRequestID := openAIUpstreamRequestID(account, resp.Header)
 	// pendingLines 在首个可见输出前保留前导事件，确保无输出失败仍可安全 failover。
 	pendingLines := make([]string, 0, 8)
 
@@ -2525,9 +2530,11 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 				s.newOpenAIStreamFailoverError(c, account, true, upstreamRequestID, nil, msg)
 		}
 		if clientDisconnected {
+			s.recordOpenAIStreamUpstreamError(c, account, true, upstreamRequestID, "stream_interrupted", nil, err.Error())
 			return resultWithUsage(), fmt.Errorf("stream usage incomplete after disconnect: %w", err)
 		}
 		s.recordOpenAIProxyStreamDisconnect(account, err, upstreamRequestID)
+		s.recordOpenAIStreamUpstreamError(c, account, true, upstreamRequestID, "stream_interrupted", nil, err.Error())
 		logger.LegacyPrintf("service.openai_gateway",
 			"[OpenAI passthrough] 流读取异常中断: account=%d request_id=%s err=%v",
 			account.ID,
@@ -2550,6 +2557,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 				s.newOpenAIStreamFailoverError(c, account, true, upstreamRequestID, nil, "OpenAI stream ended before a terminal event")
 		}
 		s.recordOpenAIProxyStreamDisconnect(account, errors.New("stream ended before terminal event"), upstreamRequestID)
+		s.recordOpenAIStreamUpstreamError(c, account, true, upstreamRequestID, "stream_interrupted", nil, "stream ended before terminal event")
 		return resultWithUsage(), errors.New("stream usage incomplete: missing terminal event")
 	}
 	if (sawDone || sawTerminalEvent) && !sawFailedEvent {

@@ -69,12 +69,12 @@ func TestEasyPayConfirmNotification(t *testing.T) {
 		},
 		{
 			name:        "missing notify trade_no is filled from upstream",
-			body:        `{"code":1,"trade_no":"2026101600001","money":"10.00","trade_status":"TRADE_SUCCESS"}`,
+			body:        `{"code":1,"trade_no":"2026101600001","money":"10.00","trade_status":"TRADE_SUCCESS","pid":1001,"out_trade_no":"sub2_ORDER1"}`,
 			wantTradeNo: "2026101600001",
 		},
 		{
 			name:        "upstream not paid",
-			body:        `{"code":1,"trade_no":"2026101600001","money":"10.00","status":0}`,
+			body:        `{"code":1,"trade_no":"2026101600001","money":"10.00","status":0,"pid":1001,"out_trade_no":"sub2_ORDER1"}`,
 			notifyTrade: "2026101600001",
 			wantErr:     "not paid",
 		},
@@ -82,23 +82,23 @@ func TestEasyPayConfirmNotification(t *testing.T) {
 			name:        "upstream failure code with paid status",
 			body:        `{"code":-1,"msg":"订单号不存在","status":1,"money":"10.00"}`,
 			notifyTrade: "2026101600001",
-			wantErr:     "订单号不存在",
+			wantErr:     "query unsuccessful",
 		},
 		{
 			name:        "amount mismatch",
-			body:        `{"code":1,"trade_no":"2026101600001","money":"0.01","status":1}`,
+			body:        `{"code":1,"trade_no":"2026101600001","money":"0.01","status":1,"pid":1001,"out_trade_no":"sub2_ORDER1"}`,
 			notifyTrade: "2026101600001",
 			wantErr:     "amount mismatch",
 		},
 		{
 			name:        "missing upstream amount",
-			body:        `{"code":1,"trade_no":"2026101600001","status":1}`,
+			body:        `{"code":1,"trade_no":"2026101600001","status":1,"pid":1001,"out_trade_no":"sub2_ORDER1"}`,
 			notifyTrade: "2026101600001",
-			wantErr:     "amount mismatch",
+			wantErr:     "invalid easypay amount",
 		},
 		{
 			name:        "trade_no conflict",
-			body:        `{"code":1,"trade_no":"2026101699999","money":"10.00","status":1}`,
+			body:        `{"code":1,"trade_no":"2026101699999","money":"10.00","status":1,"pid":1001,"out_trade_no":"sub2_ORDER1"}`,
 			notifyTrade: "2026101600001",
 			wantErr:     "trade_no mismatch",
 		},
@@ -110,7 +110,7 @@ func TestEasyPayConfirmNotification(t *testing.T) {
 		},
 		{
 			name:        "foreign order echo",
-			body:        `{"code":1,"out_trade_no":"sub2_OTHER","trade_no":"2026101600001","money":"10.00","status":1}`,
+			body:        `{"code":1,"out_trade_no":"sub2_OTHER","trade_no":"2026101600001","money":"10.00","status":1,"pid":1001}`,
 			notifyTrade: "2026101600001",
 			wantErr:     "out_trade_no mismatch",
 		},
@@ -119,7 +119,7 @@ func TestEasyPayConfirmNotification(t *testing.T) {
 			body:        `<html>502 Bad Gateway</html>`,
 			status:      http.StatusBadGateway,
 			notifyTrade: "2026101600001",
-			wantErr:     "parse query",
+			wantErr:     "query HTTP 502",
 		},
 	}
 	for _, tt := range tests {
@@ -222,6 +222,7 @@ func TestEasyPayNotifyAllowsFreeTextNameOnly(t *testing.T) {
 		"out_trade_no": "ORDER123",
 		"type":         "alipay",
 		"name":         "Plan A&B = Pro",
+		"sign_type":    signTypeMD5,
 		"money":        "650.00",
 		"trade_status": tradeStatusSuccess,
 	}

@@ -30,7 +30,6 @@ import type {
   OllamaCloudUsageState,
   GrokMediaEligibilityMode,
   GrokMediaEligibilityState,
-  GrokModelDiagnostics,
   OpenCodeGoUsageSettings,
   OpenCodeGoUsageState
 } from '@/types'
@@ -613,7 +612,7 @@ export interface SyncUpstreamModelsResult {
   metadata?: Record<string, UpstreamModelMetadata>
   warnings?: UpstreamModelSyncWarning[]
   discovery_source?: 'upstream' | 'configured_fallback'
-  grok_model_diagnostics?: GrokModelDiagnostics
+  grok_model_diagnostics?: import('@/types').GrokModelDiagnostics | null
 }
 
 export interface UpstreamModelSyncWarning {
@@ -759,10 +758,14 @@ export async function exportData(options?: {
 export async function importData(payload: {
   data: AdminDataPayload
   skip_default_group_bind?: boolean
+  group_ids?: number[]
+  assign_random_proxy?: boolean
 }): Promise<AdminDataImportResult> {
   const { data } = await apiClient.post<AdminDataImportResult>('/admin/accounts/data', {
     data: payload.data,
-    skip_default_group_bind: payload.skip_default_group_bind
+    skip_default_group_bind: payload.skip_default_group_bind,
+    group_ids: payload.group_ids,
+    assign_random_proxy: payload.assign_random_proxy
   })
   return data
 }

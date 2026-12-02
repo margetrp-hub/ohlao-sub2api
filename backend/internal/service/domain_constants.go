@@ -28,6 +28,10 @@ const (
 	AffiliateRebateRateMin              = 0.0
 	AffiliateRebateRateMax              = 100.0
 	AffiliateEnabledDefault             = false // 邀请返利总开关默认关闭
+	SubsiteEnabledDefault               = false // 分站系统总开关默认关闭
+	TicketEnabledDefault                = true  // 工单系统总开关默认开启
+	TicketEmailNotifyEnabledDefault     = true  // 工单邮件提醒默认开启
+	TeamEnabledDefault                  = true  // 企业团队系统总开关默认开启
 	AffiliateRebateFreezeHoursDefault   = 0     // 0 = 不冻结（向后兼容）
 	AffiliateRebateFreezeHoursMax       = 720   // 最大 30 天
 	AffiliateRebateDurationDaysDefault  = 0     // 0 = 永久有效
@@ -229,6 +233,14 @@ const (
 	SettingKeyFrontendURL                         = "frontend_url"                     // 前端基础URL，用于生成邮件中的重置密码链接
 	SettingKeyInvitationCodeEnabled               = "invitation_code_enabled"          // 是否启用邀请码注册
 	SettingKeyAffiliateEnabled                    = "affiliate_enabled"                // 邀请返利功能总开关
+	SettingKeySubsiteEnabled                      = "subsite_enabled"                  // 分站系统功能总开关
+	SettingKeyTicketEnabled                       = "ticket_enabled"                   // 工单系统功能总开关
+	SettingKeyTicketEmailNotifyEnabled            = "ticket_email_notify_enabled"      // 工单邮件提醒开关
+	SettingKeyTeamEnabled                         = "team_enabled"                     // 企业团队系统总开关
+	SettingKeyTeamSelfApplyEnabled                = "team_self_apply_enabled"          // 企业团队自助申请开关
+	SettingKeyTeamSelfApplyAutoApprove            = "team_self_apply_auto_approve"     // 企业团队自动审批开关
+	SettingKeyTeamSelfApplyMinRecharge            = "team_self_apply_min_recharge"     // 企业团队免开团费累充门槛
+	SettingKeyTeamSelfApplyBalanceFee             = "team_self_apply_balance_fee"      // 企业团队扣余额开团费
 	SettingKeyAffiliateRebateRate                 = "affiliate_rebate_rate"            // 邀请返利比例（百分比，0-100）
 	SettingKeyAffiliateRebateFreezeHours          = "affiliate_rebate_freeze_hours"    // 返利冻结期（小时，0=不冻结）
 	SettingKeyAffiliateRebateDurationDays         = "affiliate_rebate_duration_days"   // 返利有效期（天，0=永久）

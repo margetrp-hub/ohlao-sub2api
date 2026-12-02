@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -109,6 +110,11 @@ type EmailService struct {
 	settingRepo              SettingRepository
 	cache                    EmailCache
 	notificationEmailService *NotificationEmailService
+	rateGuard                *EmailRateGuard
+	rateGuardOnce            sync.Once
+	relayPool                *SMTPRelayPool
+	relayPoolOnce            sync.Once
+	sendWithConfigFunc       func(config *SMTPConfig, to, subject, body string) error
 }
 
 // NewEmailService 创建邮件服务实例
@@ -117,6 +123,50 @@ func NewEmailService(settingRepo SettingRepository, cache EmailCache) *EmailServ
 		settingRepo: settingRepo,
 		cache:       cache,
 	}
+}
+
+func (s *EmailService) getRateGuard() *EmailRateGuard {
+	if s == nil {
+		return nil
+	}
+	s.rateGuardOnce.Do(func() {
+		if s.rateGuard == nil {
+			s.rateGuard = NewEmailRateGuard()
+		}
+	})
+	return s.rateGuard
+}
+
+func (s *EmailService) getRelayPool() *SMTPRelayPool {
+	if s == nil {
+		return nil
+	}
+	s.relayPoolOnce.Do(func() {
+		if s.relayPool == nil {
+			s.relayPool = NewSMTPRelayPool()
+		}
+	})
+	return s.relayPool
+}
+
+func (s *EmailService) sendWithConfig(config *SMTPConfig, to, subject, body string) error {
+	if s != nil && s.sendWithConfigFunc != nil {
+		return s.sendWithConfigFunc(config, to, subject, body)
+	}
+	return s.SendEmailWithConfig(config, to, subject, body)
+}
+
+// SendGuardedEmail 用于发送非事务性告警/风控/余额提醒邮件，受 EmailRateGuard 冷却与上限保护；
+// 被降频抑制时记录告警日志并静默返回 nil，防止告警风暴打挂核心 SMTP 配额。
+func (s *EmailService) SendGuardedEmail(ctx context.Context, category, to, subject, body string) error {
+	if guard := s.getRateGuard(); guard != nil {
+		allowed, reason := guard.Allow(category, to)
+		if !allowed {
+			logEmailRateGuardSuppressed(category, to, reason)
+			return nil
+		}
+	}
+	return s.SendEmail(ctx, to, subject, body)
 }
 
 func (s *EmailService) SetNotificationEmailService(notificationEmailService *NotificationEmailService) {
@@ -183,13 +233,38 @@ func (s *EmailService) GetSMTPConfig(ctx context.Context) (*SMTPConfig, error) {
 	}, nil
 }
 
-// SendEmail 发送邮件（使用数据库中保存的配置）
+// SendEmail 发送邮件（使用数据库中保存的配置，支持多节点 smtp_relays 故障转移）
 func (s *EmailService) SendEmail(ctx context.Context, to, subject, body string) error {
-	config, err := s.GetSMTPConfig(ctx)
-	if err != nil {
-		return err
+	primaryCfg, primaryErr := s.GetSMTPConfig(ctx)
+	extraNodes := s.loadExtraSMTPRelays(ctx)
+	if len(extraNodes) == 0 {
+		if primaryErr != nil {
+			return primaryErr
+		}
+		return s.sendWithConfig(primaryCfg, to, subject, body)
 	}
-	return s.SendEmailWithConfig(config, to, subject, body)
+
+	pool := s.getRelayPool()
+	candidates := pool.SelectCandidates(primaryCfg, extraNodes)
+	if len(candidates) == 0 {
+		if primaryErr != nil {
+			return primaryErr
+		}
+		return ErrEmailNotConfigured
+	}
+
+	var lastErr error
+	for _, cand := range candidates {
+		if err := s.sendWithConfig(cand.cfg, to, subject, body); err != nil {
+			pool.MarkFailed(cand.id)
+			slog.Warn("smtp_relay_send_failed", "relay_id", cand.id, "host", cand.cfg.Host, "error", err)
+			lastErr = err
+			continue
+		}
+		pool.MarkSucceeded(cand.id)
+		return nil
+	}
+	return lastErr
 }
 
 const smtpDialTimeout = 10 * time.Second

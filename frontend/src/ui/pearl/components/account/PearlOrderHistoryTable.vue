@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ChevronDown, ReceiptText } from '@lucide/vue'
+import type { PaymentOrder } from '@/types/payment'
+import type { Column } from '@/components/common/types'
+import PearlDataTable from '@/ui/pearl/components/table/PearlDataTable.vue'
+import { formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
+
+defineProps<{ orders: PaymentOrder[]; loading: boolean }>()
+const { t } = useI18n()
+const expandedOrder = ref<number | null>(null)
+const columns = computed<Column[]>(() => [
+  { key: 'id', label: t('payment.orders.orderNo'), class: 'order-col-id' },
+  { key: 'pay_amount', label: t('payment.orders.payAmount'), class: 'order-col-amount' },
+  { key: 'payment_type', label: t('payment.orders.paymentMethod'), class: 'order-col-method' },
+  { key: 'status', label: t('payment.orders.status'), class: 'order-col-status' },
+  { key: 'created_at', label: t('payment.orders.createdAt'), class: 'order-col-created' },
+  { key: 'actions', label: t('common.actions'), class: 'order-col-actions' },
+])
+function date(value?: string) {
+  if (!value) return '—'
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString()
+}
+function money(value: number | undefined, currency = 'USD') {
+  return typeof value === 'number' && Number.isFinite(value) ? formatPaymentAmount(value, currency) : '—'
+}
+function toggleDetails(id: number) { expandedOrder.value = expandedOrder.value === id ? null : id }
+</script>
+
+<template>
+  <div class="order-history">
+    <PearlDataTable :columns="columns" :data="orders" :loading="loading" :expanded-row-key="expandedOrder">
+      <template #cell-id="{ row }"><div class="order-identity"><ReceiptText :size="17" /><div><strong>#{{ row.id }}</strong><span>{{ row.out_trade_no || '—' }}</span></div></div></template>
+      <template #cell-pay_amount="{ row }"><div class="order-amount"><strong>{{ money(row.pay_amount, normalizePaymentCurrency(row.currency)) }} <small>{{ normalizePaymentCurrency(row.currency) }}</small></strong><span>{{ t(row.order_type === 'balance' ? 'payment.orders.creditedAmount' : 'payment.orders.amount') }} {{ money(row.amount) }} USD</span><span v-if="(row.bonus_amount ?? 0) > 0" class="order-bonus">{{ t('payment.orders.bonusIncluded', { amount: `${money(row.bonus_amount)} USD` }) }}</span></div></template>
+      <template #cell-payment_type="{ value }"><span class="order-method">{{ t(`payment.methods.${value}`, value) }}</span></template>
+      <template #cell-status="{ value }"><span class="order-state" :data-status="value">{{ t(`payment.status.${value.toLowerCase()}`, value) }}</span></template>
+      <template #cell-created_at="{ value }"><time class="order-created" :datetime="value">{{ date(value) }}</time></template>
+      <template #cell-actions="{ row }"><div class="order-actions"><button type="button" class="order-details-trigger" :aria-expanded="expandedOrder === row.id" @click="toggleDetails(row.id)">{{ t('common.details', '详情') }}<ChevronDown :size="13" /></button><slot name="actions" :row="row" /></div></template>
+      <template #expanded-row="{ row }">
+        <div class="order-detail">
+          <dl>
+            <div><dt>{{ t('payment.orders.orderNo') }}</dt><dd class="order-trade-number">{{ row.out_trade_no || '—' }}</dd></div>
+            <div><dt>{{ t('payment.admin.feeRate') }}</dt><dd>{{ row.fee_rate }}%</dd></div>
+            <div><dt>{{ t('payment.admin.expiresAt') }}</dt><dd>{{ date(row.expires_at) }}</dd></div>
+            <div v-if="row.paid_at"><dt>{{ t('payment.admin.paidAt') }}</dt><dd>{{ date(row.paid_at) }}</dd></div>
+            <div v-if="row.completed_at"><dt>{{ t('payment.admin.completedAt', '完成时间') }}</dt><dd>{{ date(row.completed_at) }}</dd></div>
+            <div v-if="row.refund_amount > 0"><dt>{{ t('payment.admin.refundAmount') }}</dt><dd>{{ money(row.refund_amount) }} USD</dd></div>
+            <div v-if="row.refund_requested_at"><dt>{{ t('payment.admin.refundRequestInfo') }}</dt><dd>{{ date(row.refund_requested_at) }}</dd></div>
+            <div v-if="row.refund_request_reason || row.refund_reason" class="order-detail-reason"><dt>{{ t('payment.admin.refundReason') }}</dt><dd>{{ row.refund_request_reason || row.refund_reason }}</dd></div>
+          </dl>
+        </div>
+      </template>
+    </PearlDataTable>
+  </div>
+</template>
+
+<style scoped>
+.order-identity span,.order-amount>span{white-space:normal}
+.order-history{min-width:0;color:var(--text)}.order-history :deep(.pearl-table-heading){font-size:11px}.order-history :deep(.pearl-table-body td){padding-block:18px}.order-identity{display:flex;align-items:center;gap:11px;min-width:0}.order-identity>svg{flex:none;color:var(--muted)}.order-identity>div{display:grid;gap:5px;min-width:0}.order-identity strong{font-size:12px;font-weight:550;font-variant-numeric:tabular-nums}.order-identity span{max-width:210px;font-size:10px;color:var(--muted);overflow-wrap:anywhere}.order-amount{display:grid;gap:5px;min-width:0;font-variant-numeric:tabular-nums}.order-amount>strong{font-size:15px;font-weight:550;overflow-wrap:anywhere}.order-amount small{font-size:9px;font-weight:450;color:var(--muted)}.order-amount>span{font-size:10px;color:var(--muted)}.order-amount>.order-bonus{color:var(--accent)}.order-method{font-size:11px}.order-state{display:inline-flex;align-items:center;gap:6px;padding:5px 7px;border:1px solid var(--border);border-radius:6px;font-size:10px;line-height:1.4;color:var(--muted);background:var(--surface-soft);white-space:nowrap}.order-state:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}.order-state[data-status=COMPLETED]{color:#438371}.order-state[data-status=PENDING],.order-state[data-status^=REFUND_],.order-state[data-status=REFUNDING]{color:var(--warning,#a77018)}.order-state[data-status=PAID],.order-state[data-status=RECHARGING],.order-state[data-status=REFUNDED],.order-state[data-status=PARTIALLY_REFUNDED]{color:var(--accent)}.order-state[data-status=FAILED],.order-state[data-status=REFUND_FAILED]{color:var(--danger,#b42318)}.order-created{font-size:10px;color:var(--muted);white-space:nowrap}.order-actions{display:flex;align-items:center;gap:6px;min-width:0}.order-details-trigger{display:inline-flex;align-items:center;gap:5px;padding:7px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:10px;white-space:nowrap}.order-details-trigger:hover{background:var(--surface-soft)}.order-details-trigger:focus-visible{outline:2px solid var(--focus-ring,var(--accent));outline-offset:2px}.order-details-trigger>svg{transition:transform 160ms ease}.order-details-trigger[aria-expanded=true]>svg{transform:rotate(180deg)}.order-history :deep(.order-col-id){min-width:220px}.order-history :deep(.order-col-amount){min-width:155px}.order-history :deep(.order-col-method){min-width:104px}.order-history :deep(.order-col-status){min-width:108px}.order-history :deep(.order-col-created){min-width:168px}.order-history :deep(.order-col-actions){min-width:140px}
+.order-detail{padding:18px 22px;background:var(--surface-soft);border-block:1px solid var(--border)}.order-detail dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px}.order-detail dl>div{min-width:0}.order-detail dt{font-size:10px;color:var(--muted);margin-bottom:6px}.order-detail dd{font-size:11px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.order-detail-reason{grid-column:1/-1}.order-trade-number{font-family:var(--font-mono,monospace)}@media(max-width:767px){.order-identity span{max-width:none}.order-actions{flex-wrap:wrap}.order-detail{padding:16px}.order-detail dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.order-detail dl>div:first-child{grid-column:1/-1}.order-details-trigger{min-height:36px}}@media(prefers-reduced-motion:reduce){.order-details-trigger>svg{transition:none}}
+</style>

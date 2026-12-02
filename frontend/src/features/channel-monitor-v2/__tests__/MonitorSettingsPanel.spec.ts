@@ -1,9 +1,15 @@
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Select from '@/components/common/Select.vue'
 import MonitorSettingsPanel from '../MonitorSettingsPanel.vue'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import type { MonitorConfig } from '@/api/channelMonitorV2'
+
+enableAutoUnmount(afterEach)
+afterEach(async () => {
+  await flushPromises()
+  document.body.innerHTML = ''
+})
 
 const mocks = vi.hoisted(() => ({
   getConfig: vi.fn(),
@@ -53,7 +59,7 @@ function config(): MonitorConfig {
 
 async function panel(value = config()) {
   mocks.getConfig.mockResolvedValue(value)
-  const wrapper = mount(MonitorSettingsPanel, { global: { stubs: { RouterLink: true, teleport: true } } })
+  const wrapper = mount(MonitorSettingsPanel, { attachTo: document.body, global: { stubs: { RouterLink: true } } })
   await flushPromises()
   return wrapper
 }
@@ -82,8 +88,11 @@ describe('MonitorSettingsPanel platform configuration', () => {
     expect(wrapper.findComponent(Select).props('options')).not.toContainEqual(expect.objectContaining({ value: 'openai' }))
 
     await wrapper.findComponent(Select).find('button').trigger('click')
-    const option = wrapper.findAll('[role="option"]').find((item) => item.text() === 'DeepSeek')!
-    await option.trigger('click')
+    await flushPromises()
+    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((item) => item.textContent?.trim() === 'DeepSeek')
+    expect(option).toBeDefined()
+    option!.click()
+    await flushPromises()
     await button(wrapper, 'addPlatform').trigger('click')
     expect(button(wrapper, 'addPlatform').attributes('disabled')).toBeDefined()
     expect(wrapper.findComponent(Select).props('options')).not.toContainEqual(

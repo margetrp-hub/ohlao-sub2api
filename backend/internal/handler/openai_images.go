@@ -309,6 +309,7 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 				}
 				var failoverErr *service.UpstreamFailoverError
 				if errors.As(err, &failoverErr) {
+					observeGroupFallbackError(c.Request.Context(), failoverErr)
 					h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, requestModel, false, result), false, nil, err)
 					if service.OpenAIImagesJSONKeepaliveAdjustedWrittenSize(c) != writerSizeBeforeForward {
 						reqLog.Warn("openai.images.upstream_failover_skipped_after_flush",
@@ -325,11 +326,19 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 						)
 						return
 					}
+					if !failoverErr.ShouldRetryNextAccount() {
+						h.handleFailoverExhausted(c, failoverErr, streamStarted)
+						return
+					}
 					if failoverErr.RetryableOnSameAccount {
 						retryLimit := effectiveSameAccountRetryLimit(failoverErr, account)
-						if sameAccountRetryAllowed(failoverErr, sameAccountRetryCount[account.ID], retryLimit) {
+						retryDelay, retryAllowed := h.prepareOpenAISameAccountRetry(requestCtx, account, failoverErr, sameAccountRetryCount[account.ID], retryLimit)
+						if !failoverErr.ShouldRetryNextAccount() {
+							h.handleFailoverExhausted(c, failoverErr, streamStarted)
+							return
+						}
+						if retryAllowed {
 							sameAccountRetryCount[account.ID]++
-							retryDelay := sameAccountRetryDelayFor(failoverErr, sameAccountRetryCount[account.ID])
 							reqLog.Warn("openai.images.pool_mode_same_account_retry",
 								zap.Int64("account_id", account.ID),
 								zap.Int("upstream_status", failoverErr.StatusCode),
@@ -337,10 +346,11 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 								zap.Int("retry_count", sameAccountRetryCount[account.ID]),
 								zap.Duration("retry_delay", retryDelay),
 							)
-							select {
-							case <-requestCtx.Done():
+							if !h.waitOpenAISameAccountRetry(requestCtx, account, failoverErr, retryDelay) {
+								if requestCtx.Err() == nil {
+									h.handleFailoverExhausted(c, failoverErr, streamStarted)
+								}
 								return
-							case <-time.After(retryDelay):
 							}
 							continue
 						}

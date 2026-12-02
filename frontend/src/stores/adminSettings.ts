@@ -1,11 +1,13 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 import { adminAPI } from '@/api'
 import type { CustomMenuItem } from '@/types'
 
 export const useAdminSettingsStore = defineStore('adminSettings', () => {
   const loaded = ref(false)
   const loading = ref(false)
+  let generation = 0
+  let pending: Promise<void> | null = null
 
   const readCachedBool = (key: string, defaultValue: boolean): boolean => {
     try {
@@ -53,14 +55,14 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
 
   async function fetch(force = false): Promise<void> {
     if (loaded.value && !force) return
-    if (loading.value) return
+    if (pending) return pending
+    const current = generation
 
     loading.value = true
+    pending = (async () => {
     try {
-      const [settings, paymentConfigResp] = await Promise.all([
-        adminAPI.settings.getSettings(),
-        adminAPI.payment.getConfig()
-      ])
+      const settings = await adminAPI.settings.getWorkspaceSettings()
+      if (current !== generation) return
       opsMonitoringEnabled.value = settings.ops_monitoring_enabled ?? true
       writeCachedBool('ops_monitoring_enabled_cached', opsMonitoringEnabled.value)
 
@@ -72,7 +74,7 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
 
       customMenuItems.value = Array.isArray(settings.custom_menu_items) ? settings.custom_menu_items : []
 
-      paymentEnabled.value = paymentConfigResp.data?.enabled ?? false
+      paymentEnabled.value = settings.payment_enabled ?? false
       writeCachedBool('payment_enabled_cached', paymentEnabled.value)
 
       loaded.value = true
@@ -80,8 +82,18 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
       // Keep cached/default value: do not "flip" the UI based on a transient fetch failure.
       console.error('[adminSettings] Failed to fetch settings:', err)
     } finally {
-      loading.value = false
+      if (current === generation) { loading.value = false; pending = null }
     }
+    })()
+    return pending
+  }
+
+  function reset() {
+    generation++
+    pending = null
+    loading.value = false
+    loaded.value = false
+    customMenuItems.value = []
   }
 
   function setOpsMonitoringEnabledLocal(value: boolean) {
@@ -132,7 +144,10 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
     initializeEventListeners()
   }
 
+  onScopeDispose(() => { reset(); eventHandlerCleanup?.() })
+
   return {
+    reset,
     loaded,
     loading,
     opsMonitoringEnabled,

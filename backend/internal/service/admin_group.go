@@ -371,6 +371,7 @@ func sanitizeGroupOpenAIFast(group *Group) {
 			group.ForceOpenAIFast = false
 			group.ForceOpenAIUltrafast = false
 			group.FreeOpenAIFast = false
+			group.OpenAIUltrafast = GroupOpenAIUltrafastConfig{}
 		}
 	}
 }
@@ -414,6 +415,10 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		return nil, infraerrors.New(http.StatusBadRequest, "INVALID_CODEX_MODELS_MANIFEST_CONFIG", "codex models manifest config cannot be enabled at group creation; configure it after creation in the group editor")
 	}
 	modelPricing, err := normalizeGroupModelPricing(platform, input.ModelPricing)
+	if err != nil {
+		return nil, err
+	}
+	ultrafast, err := normalizeGroupOpenAIUltrafast(platform, input.OpenAIUltrafast)
 	if err != nil {
 		return nil, err
 	}
@@ -628,6 +633,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		AllowLive:                       input.AllowLive,
 		ForceOpenAIFast:                 input.ForceOpenAIFast,
 		ForceOpenAIUltrafast:            input.ForceOpenAIUltrafast,
+		OpenAIUltrafast:                 ultrafast,
 		FreeOpenAIFast:                  input.FreeOpenAIFast,
 		RequireOAuthOnly:                input.RequireOAuthOnly,
 		RequirePrivacySet:               input.RequirePrivacySet,
@@ -1027,6 +1033,13 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.FreeOpenAIFast != nil {
 		group.FreeOpenAIFast = *input.FreeOpenAIFast
 	}
+	if input.OpenAIUltrafast != nil {
+		ultrafast, err := normalizeGroupOpenAIUltrafast(group.Platform, *input.OpenAIUltrafast)
+		if err != nil {
+			return nil, err
+		}
+		group.OpenAIUltrafast = ultrafast
+	}
 	if input.RequireOAuthOnly != nil {
 		group.RequireOAuthOnly = *input.RequireOAuthOnly
 	}
@@ -1181,12 +1194,6 @@ func normalizeGroupModelPricing(platform string, pricing []ChannelModelPricing) 
 		out[i] = pricing[i].Clone()
 		out[i].ID = 0
 		out[i].ChannelID = 0
-		if out[i].TimePricing != nil && len(out[i].TimePricing.Periods) > 0 {
-			return nil, infraerrors.BadRequest(
-				"GROUP_MODEL_TIME_PRICING_UNSUPPORTED",
-				"group model pricing does not support time pricing",
-			)
-		}
 		if strings.TrimSpace(out[i].Platform) == "" {
 			out[i].Platform = platform
 		}

@@ -63,8 +63,9 @@ type AnnouncementCondition = domain.AnnouncementCondition
 type Announcement = domain.Announcement
 
 type AnnouncementListFilters struct {
-	Status string
-	Search string
+	Status       string
+	Search       string
+	OnlyMainSite bool
 }
 
 type AnnouncementRepository interface {

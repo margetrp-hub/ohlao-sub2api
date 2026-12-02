@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 )
@@ -22,14 +23,18 @@ type PlazaOfficialPricing struct {
 
 // PlazaModel 模型广场中单个模型条目：按实收口径合成的展示定价 + 官方参考价。
 type PlazaModel struct {
-	Name            string
-	Platform        string
-	Pricing         *ChannelModelPricing
-	OfficialPricing *PlazaOfficialPricing
+	IncludedUltrafastMultiplier float64
+	Name                        string
+	Platform                    string
+	Pricing                     *ChannelModelPricing
+	OfficialPricing             *PlazaOfficialPricing
 	// LongContextBasis 多档时的计价基准（整单 / 仅超出部分），单档为空。
 	LongContextBasis ContextPricingBasis
 	// TimePricing 计费会生效的分时倍率时段；无分时为 nil。
 	TimePricing *TimePricingSchedule
+	// Mixed legacy media overrides can give each size a different effort policy.
+	// Empty maps explicitly mean 1x; this field overrides the card-wide map by tier.
+	ReasoningEffortMultipliersByTier map[string]map[string]float64
 }
 
 // PlazaGroup 模型广场中以分组为顶层的条目。
@@ -72,6 +77,7 @@ type ModelPlazaService struct {
 	pricingService *PricingService
 	billingService *BillingService
 	resolver       *ModelPricingResolver
+	accountRepo    AccountRepository
 }
 
 // NewModelPlazaService 创建模型广场服务。
@@ -81,6 +87,7 @@ func NewModelPlazaService(
 	pricingService *PricingService,
 	billingService *BillingService,
 	resolver *ModelPricingResolver,
+	accountRepo AccountRepository,
 ) *ModelPlazaService {
 	return &ModelPlazaService{
 		channelRepo:    channelRepo,
@@ -88,6 +95,7 @@ func NewModelPlazaService(
 		pricingService: pricingService,
 		billingService: billingService,
 		resolver:       resolver,
+		accountRepo:    accountRepo,
 	}
 }
 
@@ -198,10 +206,78 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 		}
 	}
 
+	// A group may price models directly without belonging to a pricing channel.
+	// Exact configured names and account mappings supplement the channel catalog;
+	// wildcard rules are matching policies, not callable model identifiers.
+	addModel := func(gid int64, platform, name string, pricing *ChannelModelPricing) {
+		pg, ok := byGroup[gid]
+		name = strings.TrimSpace(name)
+		if !ok || name == "" || strings.Contains(name, "*") {
+			return
+		}
+		if platform == "" {
+			platform = pg.Platform
+		}
+		if (pg.Platform == PlatformComposite && !isConcreteRequestPlatform(platform)) ||
+			(pg.Platform != PlatformComposite && pg.Platform != platform) {
+			return
+		}
+		idx := modelIdx[gid]
+		if idx == nil {
+			idx = make(map[modelKey]int)
+			modelIdx[gid] = idx
+		}
+		key := modelKey{platform: platform, name: name}
+		if _, exists := idx[key]; exists {
+			return
+		}
+		idx[key] = len(pg.Models)
+		pg.Models = append(pg.Models, PlazaModel{Name: name, Platform: platform, Pricing: pricing})
+	}
+	for i := range groups {
+		g := &groups[i]
+		for _, pricing := range g.ModelPricing {
+			for _, model := range pricing.Models {
+				copy := pricing.Clone()
+				addModel(g.ID, pricing.Platform, model, &copy)
+			}
+		}
+		if g.ModelAllowlist.Enabled && g.Platform != PlatformComposite {
+			for _, model := range g.ModelAllowlist.Models {
+				addModel(g.ID, g.Platform, model, nil)
+			}
+		}
+	}
+	if s.accountRepo != nil {
+		accounts, err := s.accountRepo.ListActive(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list model accounts: %w", err)
+		}
+		for i := range accounts {
+			account := &accounts[i]
+			if !account.Schedulable {
+				continue
+			}
+			for _, gid := range account.GroupIDs {
+				for model := range account.GetModelMapping() {
+					addModel(gid, account.Platform, model, nil)
+				}
+			}
+		}
+	}
+
 	officialMemo := make(map[string]*PlazaOfficialPricing)
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
 		pg := byGroup[gid]
+		g := groupEnt[gid]
+		allowed := pg.Models[:0]
+		for _, model := range pg.Models {
+			if g.ModelAllowlist.Allows(model.Name) {
+				allowed = append(allowed, model)
+			}
+		}
+		pg.Models = allowed
 		if len(pg.Models) == 0 {
 			continue
 		}
@@ -211,7 +287,6 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			return pg.Models[i].Platform < pg.Models[j].Platform
 		})
-		g := groupEnt[gid]
 		for j := range pg.Models {
 			s.fillDisplayPricing(ctx, &pg.Models[j], g)
 			pg.Models[j].OfficialPricing = s.lookupOfficialPricing(ctx, pg.Models[j].Name, officialMemo)
@@ -240,6 +315,69 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 			return
 		}
 	}
+	if pricing := matchGroupModelPricing(g, m.Name); pricing != nil &&
+		(pricing.BillingMode == BillingModeImage || pricing.BillingMode == BillingModePerRequest || pricing.BillingMode == BillingModeVideo) {
+		// Explicit model cards win over both legacy group-wide and channel prices,
+		// matching the media settlement path.
+		m.Pricing = pricing
+		return
+	}
+	// Account-only OpenAI/Grok media models can have no channel card. Quote
+	// the same settlement path instead of showing their token catalog entry.
+	if s.billingService != nil && (m.Platform == PlatformOpenAI || m.Platform == PlatformGrok) {
+		isImage := isOpenAIImageGenerationModel(m.Name) || isGrokImageGenerationModel(m.Name)
+		isVideo := isGrokVideoGenerationModel(m.Name)
+		if isImage || isVideo {
+			gateway := &OpenAIGatewayService{billingService: s.billingService, resolver: s.resolver}
+			key := &APIKey{Group: g}
+			labels := []string{"1K", "2K", "4K"}
+			mode := BillingModeImage
+			if isVideo {
+				labels = []string{"480p", "720p", "1080p"}
+				mode = BillingModeVideo
+			}
+			pricing := &ChannelModelPricing{BillingMode: mode}
+			resolved := gateway.resolveOpenAIChannelPricing(ctx, m.Name, key)
+			tierEfforts := make(map[string]map[string]float64, len(labels))
+			for i, label := range labels {
+				efforts := map[string]float64{}
+				// Legacy group media prices bypass channel effort billing, independently
+				// for each size. Do not advertise the channel multiplier on those tiers.
+				overridden := apiKeyHasConfiguredImagePrice(key, label)
+				channelMode := resolved != nil && (resolved.Mode == BillingModeImage || resolved.Mode == BillingModePerRequest)
+				if isVideo {
+					overridden = apiKeyHasConfiguredVideoPrice(key, m.Name, label)
+					channelMode = channelMode || (resolved != nil && resolved.Mode == BillingModeVideo)
+				}
+				if !overridden && channelMode && resolved.Source == PricingSourceChannel && resolved.channelPricing != nil {
+					for effort, multiplier := range reasoningEffortMultipliersFromPricing(resolved.channelPricing) {
+						efforts[effort] = multiplier
+					}
+				}
+				tierEfforts[label] = efforts
+				var cost *CostBreakdown
+				if isVideo {
+					cost = gateway.calculateOpenAIVideoCost(ctx, m.Name, key, &OpenAIForwardResult{VideoCount: 1, VideoResolution: label, VideoDurationSeconds: 1}, 1)
+				} else {
+					cost = gateway.calculateOpenAIImageCost(ctx, m.Name, key, &OpenAIForwardResult{ImageCount: 1, ImageSize: label}, 1)
+				}
+				price := cost.ActualCost
+				pricing.Intervals = append(pricing.Intervals, PricingInterval{TierLabel: label, PerRequestPrice: &price, SortOrder: i})
+			}
+			uniformEfforts := true
+			for _, label := range labels[1:] {
+				uniformEfforts = uniformEfforts && maps.Equal(tierEfforts[labels[0]], tierEfforts[label])
+			}
+			if uniformEfforts {
+				pricing.ReasoningEffortMultipliers = maps.Clone(tierEfforts[labels[0]])
+			} else {
+				m.ReasoningEffortMultipliersByTier = tierEfforts
+			}
+			pricing.PerRequestPrice = pricing.Intervals[1].PerRequestPrice
+			m.Pricing = pricing
+			return
+		}
+	}
 	if s.billingService != nil && s.resolver != nil {
 		sched, err := s.billingService.ResolveContextPricingSchedule(ctx, s.resolver, ContextPricingScheduleInput{
 			Model:    m.Name,
@@ -248,6 +386,7 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 		})
 		if err == nil && sched != nil && len(sched.Tiers) > 0 {
 			m.Pricing = plazaPricingFromSchedule(m.Pricing, sched)
+			m.IncludedUltrafastMultiplier = sched.IncludedUltrafastMultiplier
 			if len(sched.Tiers) > 1 {
 				m.LongContextBasis = sched.Basis
 			}

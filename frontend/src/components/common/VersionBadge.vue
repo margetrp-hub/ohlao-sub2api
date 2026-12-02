@@ -1,24 +1,34 @@
 <template>
-  <div class="relative">
-    <!-- Admin: Full version badge with dropdown -->
-    <template v-if="isAdmin">
+  <div ref="badgeRef" class="relative" @keydown.esc.stop="closeAndFocusTrigger">
+    <!-- Custom workspaces open this same version panel from the brand. -->
+    <template v-if="isAdmin || brand">
       <button
+        ref="triggerRef"
+        type="button"
         @click="toggleDropdown"
-        class="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs transition-colors"
-        :class="[
+        :class="brand ? 'workspace-brand-trigger' : ['flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs transition-colors',
+          compact ? 'h-9 w-9 justify-center !p-0' : '',
           hasUpdate
             ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:hover:bg-amber-900/50'
             : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-800 dark:text-dark-400 dark:hover:bg-dark-700'
         ]"
-        :title="hasUpdate ? t('version.updateAvailable') : t('version.upToDate')"
+        :aria-label="brand ? `${brandTitle} · ${t(isAdmin ? 'version.viewUpdate' : 'version.currentVersion')}` : compact ? t('version.viewUpdate') : undefined"
+        :aria-expanded="dropdownOpen"
+        aria-haspopup="dialog"
+        :title="brand ? t(isAdmin ? 'version.viewUpdate' : 'version.currentVersion') : versionWarning ? t('version.updateCheckFailed') : hasUpdate ? t('version.updateAvailable') : t('version.upToDate')"
       >
-        <span v-if="currentVersion" class="font-medium">v{{ currentVersion }}</span>
+        <template v-if="brand">
+          <img class="workspace-brand-logo" :src="brandLogo" alt="" width="32" height="32" />
+          <span class="workspace-brand-name">{{ brandTitle }}</span>
+        </template>
+        <Icon v-else-if="compact" name="download" size="md" />
+        <span v-else-if="currentVersion" class="font-medium">v{{ displayVersion }}</span>
         <span
           v-else
           class="h-3 w-12 animate-pulse rounded bg-gray-200 font-medium dark:bg-dark-600"
         ></span>
         <!-- Update indicator -->
-        <span v-if="hasUpdate" class="relative flex h-2 w-2">
+        <span v-if="isAdmin && hasUpdate" class="flex h-2 w-2" :class="compact || brand ? 'absolute right-0.5 top-0.5' : 'relative'">
           <span
             class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"
           ></span>
@@ -27,13 +37,27 @@
       </button>
 
       <!-- Dropdown -->
+      <Teleport to="body">
       <transition name="dropdown">
         <div
           v-if="dropdownOpen"
-          ref="dropdownRef"
-          class="absolute left-0 z-50 mt-2 overflow-hidden whitespace-normal rounded-xl border border-gray-200 bg-white shadow-lg transition-all duration-200 dark:border-dark-700 dark:bg-dark-800"
-          :class="rollbackPanelOpen && isReleaseBuild ? 'w-80' : 'w-64'"
+          ref="panelRef"
+          role="dialog"
+          :aria-label="t('version.currentVersion')"
+          class="pearl-ui pearl-version-panel max-h-[calc(100dvh-5rem)] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain whitespace-normal"
+          :style="panelStyle"
+          @keydown.esc.stop.prevent="closeAndFocusTrigger"
         >
+          <RouterLink v-if="brand && homePath" :to="homePath" class="workspace-brand-home" @click="navigateHome">
+            <Icon name="grid" size="sm" />
+            {{ t('nav.dashboard') }}
+            <Icon name="arrowRight" size="sm" />
+          </RouterLink>
+          <div v-if="!isAdmin" class="p-4 text-sm">
+            <p class="text-gray-500 dark:text-dark-400">{{ t('version.currentVersion') }}</p>
+            <p class="mt-2 font-semibold text-gray-900 dark:text-white">{{ displayVersion ? `v${displayVersion}` : '--' }}</p>
+          </div>
+          <template v-else>
           <!-- Header with refresh button -->
           <div
             class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-dark-700"
@@ -84,12 +108,12 @@
                   <span
                     v-if="currentVersion"
                     class="text-2xl font-bold text-gray-900 dark:text-white"
-                    >v{{ currentVersion }}</span
+                    >v{{ displayVersion }}</span
                   >
                   <span v-else class="text-2xl font-bold text-gray-400 dark:text-dark-500">--</span>
                   <!-- Show check mark when up to date -->
                   <span
-                    v-if="!hasUpdate"
+                    v-if="!hasUpdate && !versionWarning"
                     class="flex h-5 w-5 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30"
                   >
                     <svg
@@ -107,11 +131,19 @@
                 </div>
                 <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
                   {{
-                    hasUpdate
-                      ? t('version.latestVersion') + ': v' + latestVersion
-                      : t('version.upToDate')
+                    versionWarning
+                      ? t('version.updateCheckFailed')
+                      : hasUpdate
+                        ? t('version.latestVersion') + ': v' + displayLatestVersion
+                        : t('version.upToDate')
                   }}
                 </p>
+              </div>
+
+              <!-- OHLAO_VERSION_WARNING_PANEL -->
+              <div v-if="versionWarning" class="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs leading-5 text-amber-700 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-300">
+                <Icon name="exclamationCircle" size="sm" :stroke-width="2" class="mt-0.5 flex-shrink-0" />
+                <p>{{ versionWarning }}</p>
               </div>
 
               <!-- Priority 1: Update error (must check before hasUpdate) -->
@@ -231,11 +263,11 @@
                 </button>
               </div>
 
-              <!-- Priority 3: Update available for source build - show git pull hint -->
+              <!-- Priority 3: Update available for source build - install the verified release asset -->
               <div v-else-if="hasUpdate && !isReleaseBuild" class="space-y-2">
                 <a
-                  v-if="releaseInfo?.html_url && releaseInfo.html_url !== '#'"
-                  :href="releaseInfo.html_url"
+                  v-if="releaseInfo"
+                  :href="releaseInfo?.html_url || RELEASE_REPO_URL"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="group flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 transition-colors hover:bg-amber-100 dark:border-amber-800/50 dark:bg-amber-900/20 dark:hover:bg-amber-900/30"
@@ -255,7 +287,7 @@
                       {{ t('version.updateAvailable') }}
                     </p>
                     <p class="text-xs text-amber-600/70 dark:text-amber-400/70">
-                      v{{ latestVersion }}
+                      v{{ displayLatestVersion }}
                     </p>
                   </div>
                   <svg
@@ -268,56 +300,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                   </svg>
                 </a>
-                <!-- Source build hint -->
-                <div
-                  class="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2 dark:border-blue-800/50 dark:bg-blue-900/20"
-                >
-                  <svg
-                    class="h-3.5 w-3.5 flex-shrink-0 text-blue-500 dark:text-blue-400"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <p class="text-xs text-blue-600 dark:text-blue-400">
-                    {{ t('version.sourceModeHint') }}
-                  </p>
-                </div>
-              </div>
-
-              <!-- Priority 4: Update available for release build - show update button -->
-              <div v-else-if="hasUpdate && isReleaseBuild" class="space-y-2">
-                <!-- Update info card -->
-                <div
-                  class="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-900/20"
-                >
-                <div
-                  class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50"
-                >
-                  <Icon
-                    name="download"
-                    size="sm"
-                    :stroke-width="2"
-                    class="text-amber-600 dark:text-amber-400"
-                  />
-                </div>
-                  <div class="min-w-0 flex-1">
-                    <p class="text-sm font-medium text-amber-700 dark:text-amber-300">
-                      {{ t('version.updateAvailable') }}
-                    </p>
-                    <p class="text-xs text-amber-600/70 dark:text-amber-400/70">
-                      v{{ latestVersion }}
-                    </p>
-                  </div>
-                </div>
-
-                <!-- Update button -->
+                <!-- Source builds can install the verified private-release asset in place. -->
                 <button
                   @click="handleUpdate"
                   :disabled="updating"
@@ -341,16 +324,90 @@
                   <Icon v-else name="download" size="sm" :stroke-width="2" />
                   {{ updating ? t('version.updating') : t('version.updateNow') }}
                 </button>
+                <!-- Source build hint -->
+                <div
+                  class="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2 dark:border-blue-800/50 dark:bg-blue-900/20"
+                >
+                  <svg
+                    class="h-3.5 w-3.5 flex-shrink-0 text-blue-500 dark:text-blue-400"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                  <p class="text-xs text-blue-600 dark:text-blue-400">
+                    {{ t('version.sourceUpdateHint') }}
+                  </p>
+                </div>
+              </div>
 
+              <!-- Priority 4: Update available for release build - install the verified release asset -->
+              <div v-else-if="hasUpdate && isReleaseBuild" class="space-y-2">
+                <!-- Update info card -->
+                <div
+                  class="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-900/20"
+                >
+                <div
+                  class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50"
+                >
+                  <Icon
+                    name="download"
+                    size="sm"
+                    :stroke-width="2"
+                    class="text-amber-600 dark:text-amber-400"
+                  />
+                </div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm font-medium text-amber-700 dark:text-amber-300">
+                      {{ t('version.updateAvailable') }}
+                    </p>
+                    <p class="text-xs text-amber-600/70 dark:text-amber-400/70">
+                      v{{ displayLatestVersion }}
+                    </p>
+                  </div>
+                </div>
+
+
+                <!-- Release builds can update the running binary in place when the deployment permits it. -->
+                <button
+                  @click="handleUpdate"
+                  :disabled="updating"
+                  class="flex w-full items-center justify-center gap-2 rounded-lg bg-primary-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <svg v-if="updating" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle
+                      class="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      stroke-width="4"
+                    ></circle>
+                    <path
+                      class="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                  </svg>
+                  <Icon v-else name="download" size="sm" :stroke-width="2" />
+                  {{ updating ? t('version.updating') : t('version.updateNow') }}
+                </button>
+                <p class="rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs text-gray-600 dark:border-dark-700 dark:bg-dark-900/40 dark:text-dark-300">{{ t('version.releaseDeployHint') }}</p>
                 <!-- View release link -->
                 <a
-                  v-if="releaseInfo?.html_url && releaseInfo.html_url !== '#'"
-                  :href="releaseInfo.html_url"
+                  v-if="releaseInfo"
+                  :href="releaseInfo?.html_url || RELEASE_REPO_URL"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="flex items-center justify-center gap-1 text-xs text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200"
                 >
-                  {{ t('version.viewChangelog') }}
+                  {{ t('version.releaseCenter') }}
                   <Icon name="externalLink" size="xs" :stroke-width="2" />
                 </a>
               </div>
@@ -358,8 +415,8 @@
               <!-- Priority 5: Up to date - GitHub link + version rollback -->
               <div v-else class="space-y-2">
                 <a
-                  v-if="releaseInfo?.html_url && releaseInfo.html_url !== '#'"
-                  :href="releaseInfo.html_url"
+                  v-if="releaseInfo"
+                  :href="releaseInfo?.html_url || RELEASE_REPO_URL"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="flex items-center justify-center gap-2 py-2 text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200"
@@ -375,7 +432,7 @@
                 </a>
 
                 <!-- Version rollback entry -->
-                <div class="border-t border-gray-100 pt-2 dark:border-dark-700">
+                <div v-if="!isReleaseBuild" class="border-t border-gray-100 pt-2 dark:border-dark-700">
                   <button
                     @click="toggleRollbackPanel"
                     class="group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs text-gray-400 transition-colors hover:bg-gray-50 hover:text-gray-600 dark:text-dark-500 dark:hover:bg-dark-700/50 dark:hover:text-dark-300"
@@ -626,19 +683,21 @@
               </div>
             </template>
           </div>
+          </template>
         </div>
       </transition>
+      </Teleport>
     </template>
 
     <!-- Non-admin: Simple static version text -->
-    <span v-else-if="version" class="text-xs text-gray-500 dark:text-dark-400">
-      v{{ version }}
+    <span v-else-if="displayVersion" class="text-xs text-gray-500 dark:text-dark-400">
+      v{{ displayVersion }}
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch, type CSSProperties } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
@@ -650,30 +709,51 @@ import {
 } from '@/api/admin/system'
 import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/components/icons/Icon.vue'
+import { useRoute } from 'vue-router'
 
-const GITHUB_REPO = 'Wei-Shaw/sub2api'
-// Docker Hub image published by CI (tags carry no "v" prefix, e.g. weishaw/sub2api:0.1.146)
-const DOCKER_IMAGE = 'weishaw/sub2api'
+const GITHUB_REPO = 'margetrp-hub/ohlao-sub2api'
+const RELEASE_REPO_URL = 'https://github.com/margetrp-hub/ohlao-sub2api'
+const DOCKER_IMAGE = 'ghcr.io/margetrp-hub/ohlao-sub2api'
 
 const { t } = useI18n()
 
 const props = defineProps<{
   version?: string
+  compact?: boolean
+  brand?: boolean
+  homePath?: string
 }>()
+const emit = defineEmits<{ navigate: [path: string] }>()
 
 const authStore = useAuthStore()
 const appStore = useAppStore()
+const brandTitle = computed(() => appStore.siteName || 'Sub2API')
+const brandLogo = computed(() => appStore.siteLogo || '/logo.svg')
 
 const isAdmin = computed(() => authStore.isAdmin)
 
 const dropdownOpen = ref(false)
-const dropdownRef = ref<HTMLElement | null>(null)
+const badgeRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
+const panelStyle = ref<CSSProperties>({})
+const route = useRoute()
 
 // Use store's cached version state
 const loading = computed(() => appStore.versionLoading)
 const currentVersion = computed(() => appStore.currentVersion || props.version || '')
+// OHLAO_COMPACT_VERSION_BADGE
+function formatReleaseVersion(value: string): string {
+  const normalized = value.trim().replace(/^v/i, '')
+  const olBuild = normalized.match(/^(\d+\.\d+\.\d+)\+(?:OL|ohlao)(?:\.[0-9.]+)?\.r(\d+)$/i)
+  return olBuild ? `${olBuild[1]}-OL-r${olBuild[2]}` : normalized
+}
+const displayVersion = computed(() => formatReleaseVersion(currentVersion.value))
+// OHLAO_VERSION_BADGE_RELEASE_CONTRACT
 const latestVersion = computed(() => appStore.latestVersion)
+const displayLatestVersion = computed(() => formatReleaseVersion(latestVersion.value))
 const hasUpdate = computed(() => appStore.hasUpdate)
+const versionWarning = computed(() => appStore.versionWarning)
 const releaseInfo = computed(() => appStore.releaseInfo)
 const buildType = computed(() => appStore.buildType)
 
@@ -731,12 +811,43 @@ const activeManualCommand = computed(() =>
 // Only show update check for release builds (binary/docker deployment)
 const isReleaseBuild = computed(() => buildType.value === 'release')
 
-function toggleDropdown() {
+async function toggleDropdown() {
   dropdownOpen.value = !dropdownOpen.value
+  if (dropdownOpen.value) {
+    positionBrandPanel()
+    await nextTick()
+    if (dropdownOpen.value) panelRef.value?.querySelector<HTMLElement>('a,button')?.focus({ preventScroll: true })
+  }
 }
+
+function positionBrandPanel() {
+  if (!dropdownOpen.value || !triggerRef.value) return
+  const bounds = triggerRef.value.getBoundingClientRect()
+  const width = Math.min(rollbackPanelOpen.value && isReleaseBuild.value ? 320 : 288, window.innerWidth - 16)
+  const top = Math.max(8, Math.min(bounds.bottom + 8, window.innerHeight - 80))
+  panelStyle.value = {
+    left: `${Math.max(8, Math.min(bounds.left, window.innerWidth - width - 8))}px`,
+    top: `${top}px`,
+    width: `${width}px`,
+    maxHeight: `calc(100dvh - ${top + 8}px)`
+  }
+}
+
+function navigateHome() {
+  closeDropdown()
+  if (props.homePath) emit('navigate', props.homePath)
+}
+
+watch([() => route.fullPath, isAdmin], () => closeDropdown())
+watch(rollbackPanelOpen, positionBrandPanel)
 
 function closeDropdown() {
   dropdownOpen.value = false
+}
+
+function closeAndFocusTrigger() {
+  closeDropdown()
+  triggerRef.value?.focus({ preventScroll: true })
 }
 
 async function refreshVersion(force = true) {
@@ -901,12 +1012,15 @@ async function checkServiceAndReload() {
   window.location.reload()
 }
 
-function handleClickOutside(event: MouseEvent) {
+function handleClickOutside(event: Event) {
   const target = event.target as Node
-  const button = (event.target as Element).closest('button')
-  if (dropdownRef.value && !dropdownRef.value.contains(target) && !button?.contains(target)) {
+  if (badgeRef.value && !badgeRef.value.contains(target) && !panelRef.value?.contains(target)) {
     closeDropdown()
   }
+}
+
+function handleFocusOutside(event: FocusEvent) {
+  if (dropdownOpen.value) handleClickOutside(event)
 }
 
 onMounted(() => {
@@ -915,14 +1029,25 @@ onMounted(() => {
     appStore.fetchVersion(false)
   }
   document.addEventListener('click', handleClickOutside)
+  document.addEventListener('focusin', handleFocusOutside)
+  window.addEventListener('resize', positionBrandPanel)
+  window.addEventListener('scroll', positionBrandPanel, true)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', handleClickOutside)
+  document.removeEventListener('focusin', handleFocusOutside)
+  window.removeEventListener('resize', positionBrandPanel)
+  window.removeEventListener('scroll', positionBrandPanel, true)
 })
 </script>
 
 <style scoped>
+.pearl-version-panel{position:fixed;z-index:100000015;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:var(--panel-shadow),0 16px 40px #0002}
+.pearl-version-panel .text-2xl{font-size:16px;line-height:1.5;font-weight:550;overflow-wrap:anywhere}
+.pearl-version-panel :is(.text-gray-900,.text-gray-700){color:var(--text)}
+.pearl-version-panel :is(.text-gray-500,.text-gray-400){color:var(--muted)}
+.pearl-version-panel :is(.border-gray-100,.border-gray-200){border-color:var(--border)}
 .dropdown-enter-active,
 .dropdown-leave-active {
   transition: all 0.2s ease;

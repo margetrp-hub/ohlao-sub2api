@@ -91,9 +91,10 @@ var errAntigravityProjectIDRequired = errors.New("该 standard-tier Antigravity 
 // AntigravityAccountSwitchError 账号切换信号
 // 当账号限流时间超过阈值时，通知上层切换账号
 type AntigravityAccountSwitchError struct {
-	OriginalAccountID int64
-	RateLimitedModel  string
-	IsStickySession   bool // 是否为粘性会话切换（决定是否缓存计费）
+	RejectedBeforeProcessing bool
+	OriginalAccountID        int64
+	RateLimitedModel         string
+	IsStickySession          bool // 是否为粘性会话切换（决定是否缓存计费）
 }
 
 func (e *AntigravityAccountSwitchError) Error() string {
@@ -251,7 +252,7 @@ func (s *AntigravityGatewayService) applyErrorPolicy(p antigravityRetryLoopParam
 	case ErrorPolicyTempUnscheduled:
 		slog.Info("temp_unschedulable_matched",
 			"prefix", p.prefix, "status_code", statusCode, "account_id", p.account.ID)
-		return true, statusCode, &AntigravityAccountSwitchError{OriginalAccountID: p.account.ID, RateLimitedModel: p.requestedModel, IsStickySession: p.isStickySession}
+		return true, statusCode, &AntigravityAccountSwitchError{RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(statusCode, respBody), OriginalAccountID: p.account.ID, RateLimitedModel: p.requestedModel, IsStickySession: p.isStickySession}
 	}
 	return false, statusCode, nil
 }

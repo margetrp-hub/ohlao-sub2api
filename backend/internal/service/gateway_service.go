@@ -788,6 +788,9 @@ type GatewayFailureReason string
 // trigger account failover. Additive metadata keeps existing composite literals
 // source-compatible and preserves their legacy retry-next-account behavior.
 type UpstreamFailoverError struct {
+	// RejectedBeforeProcessing is set only by a known upstream rejection or a
+	// credential failure before inference. A timeout/partial stream is not proof.
+	RejectedBeforeProcessing bool
 	StatusCode               int
 	ResponseBody             []byte        // 上游响应体，用于错误透传规则匹配
 	ResponseHeaders          http.Header   // 上游响应头，用于透传 cf-ray/cf-mitigated/content-type 等诊断信息
@@ -853,6 +856,15 @@ func (s *GatewayService) TempUnscheduleRetryableError(ctx context.Context, accou
 	if failoverErr == nil || !failoverErr.RetryableOnSameAccount {
 		return
 	}
+	if failoverErr.Reason == OpenAIOAuthTransient5xxReason {
+		if s.accountRepo != nil {
+			until := time.Now().Add(openAIOAuth5xxFallbackCooldown)
+			if err := s.accountRepo.SetTempUnschedulable(ctx, accountID, until, "OAuth upstream transient 5xx cooldown"); err != nil {
+				slog.Warn("oauth_5xx_set_temp_unschedulable_failed", "account_id", accountID, "error", err)
+			}
+		}
+		return
+	}
 	// 请求级瞬时故障与账号健康无关：封禁只会把与故障无关的账号一并摘掉，
 	// 而故障因素（客户端身份、模型容量）在下一个账号上完全相同。
 	if failoverErr.RequestScopedTransient {
@@ -865,6 +877,24 @@ func (s *GatewayService) TempUnscheduleRetryableError(ctx context.Context, accou
 	case http.StatusBadGateway:
 		tempUnscheduleEmptyResponse(ctx, s.accountRepo, accountID, "[handler]")
 	}
+}
+
+// ObserveAccountCircuitSuccess records a successful forward sample for the
+// platform-wide account error-rate circuit breaker.
+func (s *GatewayService) ObserveAccountCircuitSuccess(account *Account) {
+	if s == nil || s.rateLimitService == nil || account == nil {
+		return
+	}
+	s.rateLimitService.ObserveAccountCircuitSuccess(account)
+}
+
+// ObserveAccountCircuitFailure records a failed forward sample (when leaving an
+// account without same-account retry) for the platform-wide circuit breaker.
+func (s *GatewayService) ObserveAccountCircuitFailure(ctx context.Context, account *Account, upstreamErr error) bool {
+	if s == nil || s.rateLimitService == nil || account == nil || upstreamErr == nil {
+		return false
+	}
+	return s.rateLimitService.ObserveAccountCircuitFailure(ctx, account, upstreamErr)
 }
 
 // GatewayService handles API gateway operations
@@ -906,6 +936,13 @@ type GatewayService struct {
 	tlsFPProfileService   *TLSFingerprintProfileService
 	balanceNotifyService  *BalanceNotifyService
 	userPlatformQuotaRepo UserPlatformQuotaRepository
+	subsiteService        *SubsiteService
+}
+
+func (s *GatewayService) SetSubsiteService(subsiteService *SubsiteService) {
+	if s != nil {
+		s.subsiteService = subsiteService
+	}
 }
 
 // NewGatewayService creates a new GatewayService
@@ -1447,8 +1484,9 @@ func (s *GatewayService) DoGrokNativeResponsesJSON(ctx context.Context, account 
 	if err != nil {
 		// Credential/token failures should try the next Grok account in the pool.
 		return nil, &UpstreamFailoverError{
-			StatusCode: http.StatusUnauthorized,
-			Reason:     GatewayFailureReason("grok_search_token"),
+			RejectedBeforeProcessing: true,
+			StatusCode:               http.StatusUnauthorized,
+			Reason:                   GatewayFailureReason("grok_search_token"),
 		}
 	}
 	targetURL, err := buildGrokResponsesURL(account, nil, s.settingService)
@@ -1494,7 +1532,7 @@ func (s *GatewayService) DoGrokNativeResponsesJSON(ctx context.Context, account 
 			msg = msg[:200]
 		}
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusPaymentRequired || resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			return nil, &UpstreamFailoverError{StatusCode: resp.StatusCode, ResponseBody: respBytes}
+			return nil, &UpstreamFailoverError{RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, respBytes), StatusCode: resp.StatusCode, ResponseBody: respBytes}
 		}
 		return nil, fmt.Errorf("grok upstream %d: %s", resp.StatusCode, msg)
 	}

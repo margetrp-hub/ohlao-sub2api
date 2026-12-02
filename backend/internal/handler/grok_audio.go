@@ -274,6 +274,10 @@ func (h *OpenAIGatewayHandler) GrokVoice(c *gin.Context, endpoint string) {
 			if last != nil {
 				h.handleFailoverExhausted(c, last, false)
 			} else {
+				markOpsRoutingCapacityLimitedIfNoAvailable(c, selectErr)
+				if selectErr == nil {
+					markGroupFallbackNoAccount(c)
+				}
 				h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "No available Grok accounts")
 			}
 			return
@@ -304,6 +308,7 @@ func (h *OpenAIGatewayHandler) GrokVoice(c *gin.Context, endpoint string) {
 		}
 		var failoverErr *service.UpstreamFailoverError
 		if errors.As(forwardErr, &failoverErr) && failoverErr.ShouldRetryNextAccount() {
+			observeGroupFallbackError(c.Request.Context(), failoverErr)
 			failed[account.ID] = struct{}{}
 			last = failoverErr
 			continue

@@ -1,9 +1,11 @@
 package repository
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/oauth"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/proxyurl"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/Wei-Shaw/sub2api/internal/util/logredact"
 
@@ -30,6 +33,14 @@ type claudeOAuthService struct {
 	baseURL       string
 	tokenURL      string
 	clientFactory func(proxyURL string) (*req.Client, error)
+	httpUpstream  service.HTTPUpstream
+}
+
+// SetHTTPUpstream 注入支持 TLS 指纹伪装的上游请求客户端。
+func (s *claudeOAuthService) SetHTTPUpstream(u service.HTTPUpstream) {
+	if s != nil {
+		s.httpUpstream = u
+	}
 }
 
 func (s *claudeOAuthService) GetOrganizationUUID(ctx context.Context, sessionKey, proxyURL string) (string, error) {
@@ -261,11 +272,61 @@ func (s *claudeOAuthService) RefreshToken(ctx context.Context, refreshToken, pro
 	return &tokenResp, nil
 }
 
+func (s *claudeOAuthService) RefreshTokenWithTLS(
+	ctx context.Context,
+	refreshToken string,
+	proxyURL string,
+	accountID int64,
+	tlsProfile *tlsfingerprint.Profile,
+) (*oauth.TokenResponse, error) {
+	if tlsProfile == nil || s.httpUpstream == nil {
+		return s.RefreshToken(ctx, refreshToken, proxyURL)
+	}
+
+	reqBody := map[string]any{
+		"grant_type":    "refresh_token",
+		"refresh_token": refreshToken,
+		"client_id":     oauth.ClientID,
+	}
+	payload, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, fmt.Errorf("marshal refresh request: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.tokenURL, bytes.NewReader(payload))
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+	req.Header.Set("Accept", "application/json, text/plain, */*")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "axios/1.13.6")
+
+	resp, err := s.httpUpstream.DoWithTLS(req, proxyURL, accountID, 0, tlsProfile)
+	if err != nil {
+		return nil, fmt.Errorf("request with TLS fingerprint failed: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read response failed: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("token refresh failed: status %d, body: %s", resp.StatusCode, string(body))
+	}
+
+	var tokenResp oauth.TokenResponse
+	if err := json.Unmarshal(body, &tokenResp); err != nil {
+		return nil, fmt.Errorf("decode token response failed: %w", err)
+	}
+	return &tokenResp, nil
+}
+
 func createReqClient(proxyURL string) (*req.Client, error) {
-	// 禁用 CookieJar，确保每次授权都是干净的会话
+	// 禁用 CookieJar，确保每次授权都是干净的会话；使用 Firefox 指纹避免旧版 Chrome 120 触发 Cloudflare 403
 	client := req.C().
 		SetTimeout(60 * time.Second).
-		ImpersonateChrome().
+		ImpersonateFirefox().
 		SetCookieJar(nil) // 禁用 CookieJar
 
 	trimmed, _, err := proxyurl.Parse(proxyURL)

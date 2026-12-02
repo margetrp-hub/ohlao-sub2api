@@ -45,6 +45,8 @@ export interface PlazaTimePricing {
 }
 
 export interface PlazaModel {
+  /** Display only. The quoted token unit prices already include this tier factor. */
+  included_ultrafast_multiplier?: number
   name: string
   platform: string
   /** 实收口径的展示定价：档位可提供绝对单价或相对基础价倍率；均为标准时段价。 */
@@ -54,6 +56,8 @@ export interface PlazaModel {
   long_context_basis?: PlazaLongContextBasis
   /** 仅配置了分时倍率的模型返回。 */
   time_pricing?: PlazaTimePricing
+  /** Mixed media pricing sources: exact interval tier labels; empty maps and missing efforts mean 1x. */
+  reasoning_effort_multipliers_by_tier?: Record<string, Record<string, number>>
 }
 
 export interface ModelPlazaGroup {

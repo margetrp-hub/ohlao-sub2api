@@ -1014,6 +1014,7 @@ func (s *OpenAIGatewayService) handleOpenAIImagesErrorResponse(
 		false,
 	)
 	shouldFailover := shouldDisable || (account.IsOpenAIOAuthLike() && resp.StatusCode == http.StatusTooManyRequests && failoverErr.RetryableOnSameAccount)
+	failoverErr.RejectedBeforeProcessing = upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, body)
 	kind := "http_error"
 	if shouldFailover {
 		kind = "failover"
@@ -1958,7 +1959,7 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesOAuth(
 				Message:            upstreamMsg,
 			})
 			shouldDisable := s.handleFailoverSideEffects(upstreamCtx, resp, account, respBody, upstreamModel)
-			return nil, s.newOpenAIAccountFailoverError(
+			return nil, markUpstreamHTTPRejection(s.newOpenAIAccountFailoverError(
 				account,
 				resp.StatusCode,
 				resp.Header,
@@ -1966,7 +1967,7 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesOAuth(
 				upstreamMsg,
 				shouldDisable,
 				!shouldDisable && account.IsPoolMode() && account.IsPoolModeRetryableStatus(resp.StatusCode),
-			)
+			))
 		}
 		return s.handleOpenAIImagesErrorResponse(upstreamCtx, resp, c, account, upstreamModel)
 	}

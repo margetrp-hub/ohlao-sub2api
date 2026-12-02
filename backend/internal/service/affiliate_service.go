@@ -118,6 +118,7 @@ type AffiliateRepository interface {
 	ListUsersWithCustomSettings(ctx context.Context, filter AffiliateAdminFilter) ([]AffiliateAdminEntry, int64, error)
 	ListAffiliateInviteRecords(ctx context.Context, filter AffiliateRecordFilter) ([]AffiliateInviteRecord, int64, error)
 	ListAffiliateRebateRecords(ctx context.Context, filter AffiliateRecordFilter) ([]AffiliateRebateRecord, int64, error)
+	ListAffiliateRebatePage(ctx context.Context, filter AffiliateRecordFilter) (*AffiliateRebatePage, error)
 	ListAffiliateTransferRecords(ctx context.Context, filter AffiliateRecordFilter) ([]AffiliateTransferRecord, int64, error)
 	GetAffiliateUserOverview(ctx context.Context, userID int64) (*AffiliateUserOverview, error)
 }
@@ -141,13 +142,14 @@ type AffiliateAdminEntry struct {
 }
 
 type AffiliateRecordFilter struct {
-	Search   string
-	Page     int
-	PageSize int
-	StartAt  *time.Time
-	EndAt    *time.Time
-	SortBy   string
-	SortDesc bool
+	InviterID *int64
+	Search    string
+	Page      int
+	PageSize  int
+	StartAt   *time.Time
+	EndAt     *time.Time
+	SortBy    string
+	SortDesc  bool
 }
 
 type AffiliateInviteRecord struct {
@@ -166,20 +168,22 @@ type AffiliateInviteRecord struct {
 // 的流水没有订单信息，OrderID/OrderAmount/PayAmount 为 nil；被邀请人账号被删除时
 // InviteeID 为 nil。
 type AffiliateRebateRecord struct {
-	OrderID         *int64    `json:"order_id"`
-	OutTradeNo      string    `json:"out_trade_no"`
-	InviterID       int64     `json:"inviter_id"`
-	InviterEmail    string    `json:"inviter_email"`
-	InviterUsername string    `json:"inviter_username"`
-	InviteeID       *int64    `json:"invitee_id"`
-	InviteeEmail    string    `json:"invitee_email"`
-	InviteeUsername string    `json:"invitee_username"`
-	OrderAmount     *float64  `json:"order_amount"`
-	PayAmount       *float64  `json:"pay_amount"`
-	RebateAmount    float64   `json:"rebate_amount"`
-	PaymentType     string    `json:"payment_type"`
-	OrderStatus     string    `json:"order_status"`
-	CreatedAt       time.Time `json:"created_at"`
+	LedgerID        int64      `json:"ledger_id"`
+	FrozenUntil     *time.Time `json:"frozen_until"`
+	OrderID         *int64     `json:"order_id"`
+	OutTradeNo      string     `json:"out_trade_no"`
+	InviterID       int64      `json:"inviter_id"`
+	InviterEmail    string     `json:"inviter_email"`
+	InviterUsername string     `json:"inviter_username"`
+	InviteeID       *int64     `json:"invitee_id"`
+	InviteeEmail    string     `json:"invitee_email"`
+	InviteeUsername string     `json:"invitee_username"`
+	OrderAmount     *float64   `json:"order_amount"`
+	PayAmount       *float64   `json:"pay_amount"`
+	RebateAmount    float64    `json:"rebate_amount"`
+	PaymentType     string     `json:"payment_type"`
+	OrderStatus     string     `json:"order_status"`
+	CreatedAt       time.Time  `json:"created_at"`
 }
 
 // AffiliateTransferRecord 是一笔返利额度流出：Action 为 transfer（用户转入余额）

@@ -150,7 +150,7 @@ describe('UsageProgressBar', () => {
     })
 
     expect(wrapper.text()).toContain('100%')
-    expect(wrapper.get('.h-1\\.5 > div').attributes('style')).toContain('width: 100%')
+    expect(wrapper.get('.h-1\\.5 > div').attributes('style')).toContain('transform: scaleX(1)')
     expect(wrapper.get('.h-1\\.5 > div').classes()).toContain('bg-green-500')
   })
 
@@ -165,13 +165,13 @@ describe('UsageProgressBar', () => {
     })
 
     expect(wrapper.text()).toContain('15%')
-    expect(wrapper.get('.h-1\\.5 > div').attributes('style')).toContain('width: 15%')
+    expect(wrapper.get('.h-1\\.5 > div').attributes('style')).toContain('transform: scaleX(0.15)')
     expect(wrapper.get('.h-1\\.5 > div').classes()).toContain('bg-red-500')
 
     await wrapper.setProps({ utilization: 0 })
 
     expect(wrapper.text()).toContain('0%')
-    expect(wrapper.get('.h-1\\.5 > div').attributes('style')).toContain('width: 0%')
+    expect(wrapper.get('.h-1\\.5 > div').attributes('style')).toContain('transform: scaleX(0)')
     expect(wrapper.get('.h-1\\.5 > div').classes()).toContain('bg-red-500')
   })
 
@@ -185,7 +185,7 @@ describe('UsageProgressBar', () => {
     })
 
     expect(wrapper.text()).toContain('120%')
-    expect(wrapper.get('.h-1\\.5 > div').attributes('style')).toContain('width: 100%')
+    expect(wrapper.get('.h-1\\.5 > div').attributes('style')).toContain('transform: scaleX(1)')
     expect(wrapper.get('.h-1\\.5 > div').classes()).toContain('bg-red-500')
   })
 

@@ -1,34 +1,11 @@
 <template>
-  <div class="space-y-4">
-    <button type="button" :disabled="buttonDisabled" class="btn btn-secondary w-full" @click="startLogin">
-      <span
-        class="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-xs font-semibold text-green-700 dark:bg-green-900/30 dark:text-green-300"
-      >
-        W
-      </span>
-      {{ t('auth.oidc.signIn', { providerName }) }}
-    </button>
-
-    <p
-      v-if="disabledHint"
-      data-testid="wechat-oauth-hint"
-      class="text-sm text-amber-600 dark:text-amber-400"
-    >
-      {{ disabledHint }}
-    </p>
-
-    <div v-if="showDivider" class="flex items-center gap-3">
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-      <span class="text-xs text-gray-500 dark:text-dark-400">
-        {{ t('auth.oauthOrContinue') }}
-      </span>
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-    </div>
-  </div>
+  <div class="pearl-auth-provider-item"><PearlAuthButton variant="secondary" :disabled="buttonDisabled" data-provider="wechat" :aria-describedby="disabledHint ? 'pearl-wechat-hint' : undefined" :aria-label="t('auth.oidc.signIn', { providerName })" @click="startLogin"><template #icon><MessageCircle :size="18" aria-hidden="true" /></template>{{ providerName }}</PearlAuthButton><p v-if="disabledHint" id="pearl-wechat-hint" data-testid="wechat-oauth-hint" class="pearl-auth-provider-hint">{{ disabledHint }}</p><div v-if="showDivider" class="pearl-auth-divider">{{ t('auth.oauthOrContinue') }}</div></div>
 </template>
 
 <script setup lang="ts">
+import PearlAuthButton from '@/ui/pearl/components/auth/PearlAuthButton.vue'
 import { computed, onMounted } from 'vue'
+import { MessageCircle } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { resolveWeChatOAuthStart, type OAuthLoginStart } from '@/api/auth'

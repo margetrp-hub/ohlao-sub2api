@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,6 +28,7 @@ func archiveRecord(id, started string) *BackupRecord {
 func TestBackupRetention_ValidationAndRoundTrip(t *testing.T) {
 	for _, cfg := range []BackupScheduleConfig{
 		{RetainDays: -1}, {RetainCount: -1},
+		{FailedRetainDays: -1}, {FailedRetainCount: -1},
 		{MonthlyArchive: &BackupMonthlyArchiveConfig{Enabled: true}},
 		{MonthlyArchive: &BackupMonthlyArchiveConfig{Days: []int{0}}},
 		{MonthlyArchive: &BackupMonthlyArchiveConfig{Days: []int{32}}},
@@ -48,6 +50,88 @@ func TestBackupRetention_ValidationAndRoundTrip(t *testing.T) {
 	require.Equal(t, saved, loaded)
 	require.Zero(t, loaded.RetainDays)
 	require.Zero(t, loaded.RetainCount)
+}
+
+func TestBackupRetention_LegacyScheduleGetsFailedDefaults(t *testing.T) {
+	repo := newMockSettingRepo()
+	// Keep this fixture genuinely legacy: marshaling the current struct would
+	// include the new failed_* fields as explicit zero values, which correctly
+	// opts out of the limits rather than exercising the missing-field defaults.
+	legacy := `{"retain_days":7,"retain_count":5}`
+	require.NoError(t, repo.Set(context.Background(), settingKeyBackupSchedule, string(legacy)))
+	svc := newTestBackupService(repo, &mockDumper{}, newMockObjectStore())
+	cfg, err := svc.GetSchedule(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 7, cfg.RetainDays)
+	require.Equal(t, 5, cfg.RetainCount)
+	require.Equal(t, defaultFailedBackupRetainDays, cfg.FailedRetainDays)
+	require.Equal(t, defaultFailedBackupRetainCount, cfg.FailedRetainCount)
+}
+
+func TestBackupRetention_FailedRecordsUseBoundedPoolAndAge(t *testing.T) {
+	repo := newMockSettingRepo()
+	seedS3Config(t, repo)
+	store := newMockObjectStore()
+	svc := newTestBackupService(repo, &mockDumper{}, store)
+	now := time.Now().UTC()
+	for _, record := range []*BackupRecord{
+		{ID: "failed-new", Status: "failed", StartedAt: now.Add(-time.Hour).Format(time.RFC3339), S3Key: "failed-new"},
+		{ID: "failed-old", Status: "failed", StartedAt: now.Add(-8 * 24 * time.Hour).Format(time.RFC3339), S3Key: "failed-old"},
+	} {
+		store.objects[record.S3Key] = []byte(record.ID)
+		require.NoError(t, svc.saveRecord(context.Background(), record))
+	}
+	schedule := &BackupScheduleConfig{FailedRetainDays: 7, FailedRetainCount: 1}
+	require.NoError(t, svc.cleanupOldBackups(context.Background(), schedule))
+	_, err := svc.GetBackupRecord(context.Background(), "failed-new")
+	require.NoError(t, err)
+	_, err = svc.GetBackupRecord(context.Background(), "failed-old")
+	require.ErrorIs(t, err, ErrBackupNotFound)
+	store.mu.Lock()
+	_, exists := store.objects["failed-old"]
+	store.mu.Unlock()
+	require.False(t, exists)
+}
+
+func TestBackupRetention_FailedDeleteErrorKeepsRecordAndKey(t *testing.T) {
+	repo := newMockSettingRepo()
+	seedS3Config(t, repo)
+	store := newMockObjectStore()
+	store.failDeleteKeys["failed-old"] = errors.New("access denied")
+	svc := newTestBackupService(repo, &mockDumper{}, store)
+	record := &BackupRecord{ID: "failed-old", Status: "failed", StartedAt: time.Now().UTC().Add(-8 * 24 * time.Hour).Format(time.RFC3339), S3Key: "failed-old"}
+	store.objects[record.S3Key] = []byte("payload")
+	require.NoError(t, svc.saveRecord(context.Background(), record))
+	err := svc.cleanupOldBackups(context.Background(), &BackupScheduleConfig{FailedRetainDays: 7, FailedRetainCount: 1})
+	require.Error(t, err)
+	require.Equal(t, "BACKUP_OBJECT_DELETE_FAILED", infraerrors.Reason(err))
+	_, err = svc.GetBackupRecord(context.Background(), record.ID)
+	require.NoError(t, err)
+	store.mu.Lock()
+	_, exists := store.objects[record.S3Key]
+	store.mu.Unlock()
+	require.True(t, exists)
+}
+
+func TestBackupRetention_ScheduledFailureStillRunsCleanup(t *testing.T) {
+	repo := newMockSettingRepo()
+	seedS3Config(t, repo)
+	store := newMockObjectStore()
+	store.objects["failed-old"] = []byte("payload")
+	svc := newTestBackupService(repo, &mockDumper{dumpErr: errors.New("dump failed")}, store)
+	old := &BackupRecord{ID: "failed-old", Status: "failed", StartedAt: time.Now().UTC().Add(-8 * 24 * time.Hour).Format(time.RFC3339), S3Key: "failed-old"}
+	require.NoError(t, svc.saveRecord(context.Background(), old))
+	schedule := &BackupScheduleConfig{CronExpr: "0 2 * * *", FailedRetainDays: 7, FailedRetainCount: 1}
+	raw, err := json.Marshal(schedule)
+	require.NoError(t, err)
+	require.NoError(t, repo.Set(context.Background(), settingKeyBackupSchedule, string(raw)))
+	svc.runScheduledBackup()
+	_, err = svc.GetBackupRecord(context.Background(), old.ID)
+	require.ErrorIs(t, err, ErrBackupNotFound)
+	store.mu.Lock()
+	_, exists := store.objects[old.S3Key]
+	store.mu.Unlock()
+	require.False(t, exists)
 }
 
 func TestBackupRetention_MonthEndAndLeapYears(t *testing.T) {

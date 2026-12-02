@@ -1,13 +1,10 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <ResourceWorkspace kind="groups" :title="t('admin.groups.title')" :total="pagination.total" :page-count="groups.length" :loading="loading" :metrics="resourceMetrics">
       <template #filters>
-        <div
-          class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start"
-        >
           <!-- Left: fuzzy search + filters (can wrap to multiple lines) -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
-            <div class="relative w-full sm:w-64">
+          <div class="admin-groups-filters resource-group-filters">
+            <div class="admin-groups-search relative w-full sm:w-64">
               <Icon
                 name="search"
                 size="md"
@@ -45,9 +42,10 @@
             />
           </div>
 
-          <!-- Right: actions -->
+      </template>
+      <template #actions>
           <div
-            class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto"
+            class="admin-groups-actions flex items-center gap-2"
           >
             <button
               @click="loadGroups"
@@ -61,7 +59,7 @@
                 :class="loading ? 'animate-spin' : ''"
               />
             </button>
-            <div class="relative" ref="columnDropdownRef">
+            <div class="admin-groups-column-settings relative" ref="columnDropdownRef">
               <button
                 @click="showColumnDropdown = !showColumnDropdown"
                 class="btn btn-secondary"
@@ -74,7 +72,7 @@
               </button>
               <div
                 v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                class="admin-groups-column-menu absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
               >
                 <button
                   v-for="col in toggleableColumns"
@@ -111,23 +109,28 @@
               {{ t("admin.groups.createGroup") }}
             </button>
           </div>
-        </div>
       </template>
 
       <template #table>
+        <div v-if="hasVisibleUsageSummaryConsumer && (usageLoading || usageFailed || (usageUpdatedAt && usageMissing))" class="group-usage-notice" role="status">
+          <span>{{ t(usageLoading ? "admin.groups.usageUpdating" : usageFailed ? "admin.groups.usageUnavailable" : "admin.groups.usageIncomplete") }}</span>
+          <span v-if="usageUpdatedAt">{{ t("admin.groups.usageLastRead", { time: usageUpdatedAt.toLocaleString(locale) }) }}</span>
+          <button v-if="!usageLoading" class="btn btn-secondary btn-sm" type="button" @click="loadUsageSummary">{{ t("common.retry") }}</button>
+        </div>
         <DataTable
           :columns="columns"
           :data="groups"
-          :loading="loading"
+          :loading="loading && !groupsReady"
+          :refreshing="loading && groupsReady"
+          :error="groupsError"
+          @retry="loadGroups"
           :server-side-sort="true"
           default-sort-key="sort_order"
           default-sort-order="asc"
           @sort="handleSort"
         >
-          <template #cell-name="{ value }">
-            <span class="font-medium text-gray-900 dark:text-white">{{
-              value
-            }}</span>
+          <template #cell-name="{ value, row }">
+            <div class="resource-group-name"><PearlGroupBadge :group-id="row.id" :name="value" :platform="row.platform" /><span v-if="row.description" :title="row.description">{{ row.description }}</span></div>
           </template>
 
           <template #cell-id="{ value }">
@@ -137,132 +140,15 @@
           </template>
 
           <template #cell-platform="{ value }">
-            <span
-              :class="[
-                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
-                value === 'anthropic'
-                  ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
-                  : value === 'openai'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                    : value === 'antigravity'
-                      ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                      : value === 'grok'
-                        ? 'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100'
-                        : value === 'kimi'
-                          ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400'
-                          : value === 'zhipu'
-                            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400'
-                            : value === 'deepseek'
-                              ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400'
-                              : value === 'minimax'
-                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'
-                              : value === 'opencode_go'
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
-                                : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-              ]"
-            >
-              <PlatformIcon :platform="value" size="xs" />
-              {{ t("admin.groups.platforms." + value, platformLabel(value)) }}
-            </span>
+            <ResourcePlatformBadge :platform="value" :label="t('admin.groups.platforms.' + value, platformLabel(value))" />
           </template>
 
           <template #cell-billing_type="{ row }">
-            <div class="space-y-1">
-              <!-- Type Badge -->
-              <span
-                :class="[
-                  'inline-block rounded-full px-2 py-0.5 text-xs font-medium',
-                  row.subscription_type === 'subscription'
-                    ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400'
-                    : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
-                ]"
-              >
-                {{
-                  row.subscription_type === "subscription"
-                    ? t("admin.groups.subscription.subscription")
-                    : t("admin.groups.subscription.standard")
-                }}
-              </span>
-              <!-- Subscription Limits - compact single line -->
-              <div
-                v-if="row.subscription_type === 'subscription'"
-                class="space-y-0.5 text-xs text-gray-500 dark:text-gray-400"
-              >
-                <div
-                  v-if="
-                    row.daily_limit_usd ||
-                    row.weekly_limit_usd ||
-                    row.monthly_limit_usd
-                  "
-                  class="flex flex-wrap items-center gap-x-1 gap-y-0.5"
-                >
-                  <span v-if="row.daily_limit_usd" class="whitespace-nowrap">
-                    <span
-                      v-if="usageLoading"
-                      class="font-medium text-gray-400 dark:text-gray-500"
-                      >—</span
-                    >
-                    <span
-                      v-else
-                      :class="
-                        getQuotaUsageClass(
-                          usageMap.get(row.id)?.today_cost ?? 0,
-                          row.daily_limit_usd
-                        )
-                      "
-                      >{{
-                        formatUsd(usageMap.get(row.id)?.today_cost ?? 0)
-                      }}</span
-                    >
-                    <span class="text-gray-400 dark:text-gray-500">
-                      / {{ formatUsd(row.daily_limit_usd) }}/{{
-                        t("admin.groups.limitDay")
-                      }}</span
-                    >
-                  </span>
-                  <span
-                    v-if="
-                      row.daily_limit_usd &&
-                      (row.weekly_limit_usd || row.monthly_limit_usd)
-                    "
-                    class="mx-1 text-gray-300 dark:text-gray-600"
-                    >·</span
-                  >
-                  <span v-if="row.weekly_limit_usd" class="whitespace-nowrap"
-                    >{{ formatUsd(row.weekly_limit_usd) }}/{{
-                      t("admin.groups.limitWeek")
-                    }}</span
-                  >
-                  <span
-                    v-if="row.weekly_limit_usd && row.monthly_limit_usd"
-                    class="mx-1 text-gray-300 dark:text-gray-600"
-                    >·</span
-                  >
-                  <span v-if="row.monthly_limit_usd" class="whitespace-nowrap"
-                    >{{ formatUsd(row.monthly_limit_usd) }}/{{
-                      t("admin.groups.limitMonth")
-                    }}</span
-                  >
-                </div>
-                <span v-else class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.subscription.noLimit")
-                }}</span>
-                <div class="text-gray-400 dark:text-gray-500">
-                  {{ t("admin.groups.usageTotal") }}
-                  <span class="ml-1 font-medium text-gray-600 dark:text-gray-300"
-                    >{{
-                      usageLoading
-                        ? "—"
-                        : formatUsd(usageMap.get(row.id)?.total_cost ?? 0)
-                    }}</span
-                  >
-                </div>
-              </div>
-            </div>
+            <GroupUsageCell :group="row" :usage="usageMap.get(row.id)" billing />
           </template>
 
           <template #cell-rate_multiplier="{ value }">
-            <span class="text-sm text-gray-700 dark:text-gray-300"
+            <span class="resource-number"
               >{{ value }}x</span
             >
           </template>
@@ -276,47 +162,7 @@
           </template>
 
           <template #cell-account_count="{ row }">
-            <div class="space-y-0.5 text-xs">
-              <div>
-                <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.accountsAvailable")
-                }}</span>
-                <span
-                  class="ml-1 font-medium text-emerald-600 dark:text-emerald-400"
-                  >{{ row.active_account_count || 0 }}</span
-                >
-                <span
-                  class="ml-1 inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
-                  >{{ t("admin.groups.accountsUnit") }}</span
-                >
-              </div>
-              <div v-if="row.rate_limited_account_count">
-                <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.accountsRateLimited")
-                }}</span>
-                <span
-                  class="ml-1 font-medium text-amber-600 dark:text-amber-400"
-                  >{{ row.rate_limited_account_count }}</span
-                >
-                <span
-                  class="ml-1 inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
-                  >{{ t("admin.groups.accountsUnit") }}</span
-                >
-              </div>
-              <div>
-                <span class="text-gray-500 dark:text-gray-400">{{
-                  t("admin.groups.accountsTotal")
-                }}</span>
-                <span
-                  class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >{{ row.account_count || 0 }}</span
-                >
-                <span
-                  class="ml-1 inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
-                  >{{ t("admin.groups.accountsUnit") }}</span
-                >
-              </div>
-            </div>
+            <div class="resource-account-count"><div><strong>{{ row.active_account_count || 0 }}</strong><span>/ {{ row.account_count || 0 }}</span></div><span>{{ t('admin.groups.accountsAvailable') }} / {{ t('admin.groups.accountsTotal') }}</span><small v-if="row.rate_limited_account_count">{{ t('admin.groups.accountsRateLimited') }} {{ row.rate_limited_account_count }}</small></div>
           </template>
 
           <template #cell-capacity="{ row }">
@@ -333,39 +179,7 @@
           </template>
 
           <template #cell-usage="{ row }">
-            <div v-if="usageLoading" class="text-xs text-gray-400">—</div>
-            <div v-else class="space-y-0.5 text-xs">
-              <div class="text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageToday")
-                }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >${{
-                    formatCost(usageMap.get(row.id)?.today_cost ?? 0)
-                  }}</span
-                >
-              </div>
-              <div class="text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageYesterday")
-                }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >${{
-                    formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0)
-                  }}</span
-                >
-              </div>
-              <div class="text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageTotal")
-                }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >${{
-                    formatCost(usageMap.get(row.id)?.total_cost ?? 0)
-                  }}</span
-                >
-              </div>
-            </div>
+            <GroupUsageCell :group="row" :usage="usageMap.get(row.id)" />
           </template>
 
           <template #cell-status="{ value }">
@@ -380,13 +194,15 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
+            <div class="flex items-center gap-1 whitespace-nowrap">
               <button
                 @click="handleEdit(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                :title="t('common.edit')"
+                :aria-label="t('common.edit')"
+                class="inline-flex h-[30px] items-center gap-1 rounded-lg px-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:text-gray-300 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
                 <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t("common.edit") }}</span>
+                <span>{{ t("common.edit") }}</span>
               </button>
               <button
                 v-if="!authStore.isSimpleMode"
@@ -396,58 +212,54 @@
                     ? t('admin.groups.duplicating')
                     : t('admin.groups.duplicate')
                 "
+                :aria-label="
+                  duplicatingGroupIds.has(row.id)
+                    ? t('admin.groups.duplicating')
+                    : t('admin.groups.duplicate')
+                "
                 :disabled="duplicatingGroupIds.has(row.id)"
                 @click="handleDuplicate(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
                 <Icon name="copy" size="sm" />
-                <span class="text-xs">
-                  {{
-                    duplicatingGroupIds.has(row.id)
-                      ? t("admin.groups.duplicating")
-                      : t("admin.groups.duplicate")
-                  }}
-                </span>
               </button>
               <button
                 v-if="!authStore.isSimpleMode && row.platform === 'composite'"
                 data-testid="group-composite-routes"
+                :title="t('admin.groups.compositeRoutes.action')"
+                :aria-label="t('admin.groups.compositeRoutes.action')"
                 @click="handleCompositeRoutes(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-cyan-600 dark:hover:bg-dark-700 dark:hover:text-cyan-400"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-cyan-600 dark:hover:bg-dark-700 dark:hover:text-cyan-400"
               >
                 <Icon name="swap" size="sm" />
-                <span class="text-xs">{{
-                  t("admin.groups.compositeRoutes.action")
-                }}</span>
               </button>
               <button
                 v-if="!authStore.isSimpleMode"
                 data-testid="group-rate-multipliers"
+                :title="t('admin.groups.rateMultipliers')"
+                :aria-label="t('admin.groups.rateMultipliers')"
                 @click="handleRateMultipliers(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-purple-600 dark:hover:bg-dark-700 dark:hover:text-purple-400"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-purple-600 dark:hover:bg-dark-700 dark:hover:text-purple-400"
               >
                 <Icon name="dollar" size="sm" />
-                <span class="text-xs">{{
-                  t("admin.groups.rateMultipliers")
-                }}</span>
               </button>
               <button
                 v-if="!authStore.isSimpleMode"
                 data-testid="group-rpm-overrides"
+                :title="t('admin.groups.rpmOverrides')"
+                :aria-label="t('admin.groups.rpmOverrides')"
                 @click="handleRPMOverrides(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-orange-600 dark:hover:bg-dark-700 dark:hover:text-orange-400"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-orange-600 dark:hover:bg-dark-700 dark:hover:text-orange-400"
               >
                 <Icon name="bolt" size="sm" />
-                <span class="text-xs">{{
-                  t("admin.groups.rpmOverrides")
-                }}</span>
               </button>
               <button
                 @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                :title="t('common.delete')"
+                :aria-label="t('common.delete')"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
               >
                 <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t("common.delete") }}</span>
               </button>
             </div>
           </template>
@@ -455,7 +267,6 @@
           <template #empty>
             <EmptyState
               :title="t('admin.groups.noGroupsYet')"
-              :description="t('admin.groups.createFirstGroup')"
               :action-text="t('admin.groups.createGroup')"
               @action="openCreateModal"
             />
@@ -473,14 +284,16 @@
           @update:pageSize="handlePageSizeChange"
         />
       </template>
-    </TablePageLayout>
+    </ResourceWorkspace>
 
     <!-- Create Group Modal -->
     <BaseDialog
       :show="showCreateModal"
       :title="t('admin.groups.createGroup')"
       width="wide"
-      @close="closeCreateModal"
+      :close-on-escape="!submitting"
+      :show-close-button="!submitting"
+      @close="requestCloseGroup('create')"
     >
       <form
         id="create-group-form"
@@ -895,20 +708,6 @@
                 class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               {{ t(imagePricingI18nKey(createForm.platform, "independentMultiplier")) }}
-            </label>
-            <label
-              v-if="
-                createForm.allow_image_generation &&
-                (createForm.platform === 'composite' || createForm.platform === 'openai')
-              "
-              class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
-            >
-              <input
-                v-model="createForm.image_count_billing"
-                type="checkbox"
-                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              {{ t("admin.groups.imagePricing.perImageBilling") }}
             </label>
           </div>
           <div
@@ -1446,7 +1245,7 @@
             <span><span class="block text-sm text-gray-700 dark:text-gray-300">{{ t("admin.groups.modelPricing.longContext") }}</span><span class="block text-xs text-gray-500">{{ t("admin.groups.modelPricing.longContextHint") }}</span></span>
           </label>
           <div class="mt-3 space-y-2">
-            <PricingEntryCard v-for="(entry, index) in createForm.model_pricing" :key="index" :entry="entry" :platform="createForm.platform" hide-token-intervals @update="createForm.model_pricing[index] = $event" @remove="createForm.model_pricing.splice(index, 1)" />
+            <PricingEntryCard v-for="(entry, index) in createForm.model_pricing" :key="index" :entry="entry" :platform="createForm.platform" hide-token-intervals enable-time-pricing @update="createForm.model_pricing[index] = $event" @remove="createForm.model_pricing.splice(index, 1)" />
           </div>
         </div>
 
@@ -1535,19 +1334,6 @@
           </p>
           <div class="flex items-center justify-between gap-4 mt-4">
             <label class="text-sm text-gray-600 dark:text-gray-400">
-              {{ t("admin.groups.openaiFast.forceUltrafast") }}
-            </label>
-            <Toggle
-              data-testid="create-force-openai-ultrafast"
-              :aria-label="t('admin.groups.openaiFast.forceUltrafast')"
-              v-model="createForm.force_openai_ultrafast"
-            />
-          </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            {{ t("admin.groups.openaiFast.ultrafastHint") }}
-          </p>
-          <div class="flex items-center justify-between gap-4 mt-4">
-            <label class="text-sm text-gray-600 dark:text-gray-400">
               {{ t("admin.groups.openaiFast.free") }}
             </label>
             <Toggle
@@ -1560,6 +1346,12 @@
             {{ t("admin.groups.openaiFast.freeHint") }}
           </p>
         </div>
+
+        <GroupUltrafastFields
+          v-if="supportsGroupOpenAIFast(createForm.platform)"
+          v-model="createForm.openai_ultrafast"
+        />
+        <GroupBillingSummary v-if="isProfitControlPlatform(createForm.platform)" :group="createForm" />
 
         <!-- Codex Live 开关（OpenAI 与 Composite 平台） -->
         <div
@@ -2028,9 +1820,12 @@
       </form>
 
       <template #footer>
-        <div class="flex justify-end gap-3 pt-4">
+        <p v-if="groupSaveError" class="group-save-error" role="alert">{{ groupSaveError }}</p>
+        <div class="group-form-actions">
+          <span v-if="createDirty" class="group-draft-status">{{ t('common.unsavedChanges') }}</span>
           <button
-            @click="closeCreateModal"
+            @click="requestCloseGroup('create')"
+            :disabled="submitting"
             type="button"
             class="btn btn-secondary"
           >
@@ -2074,7 +1869,9 @@
       :show="showEditModal"
       :title="t('admin.groups.editGroup')"
       width="wide"
-      @close="closeEditModal"
+      :close-on-escape="!submitting"
+      :show-close-button="!submitting"
+      @close="requestCloseGroup('edit')"
     >
       <form
         v-if="editingGroup"
@@ -2491,20 +2288,6 @@
                 class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               {{ t(imagePricingI18nKey(editForm.platform, "independentMultiplier")) }}
-            </label>
-            <label
-              v-if="
-                editForm.allow_image_generation &&
-                (editForm.platform === 'composite' || editForm.platform === 'openai')
-              "
-              class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
-            >
-              <input
-                v-model="editForm.image_count_billing"
-                type="checkbox"
-                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              {{ t("admin.groups.imagePricing.perImageBilling") }}
             </label>
           </div>
           <div
@@ -3052,7 +2835,7 @@
             <span><span class="block text-sm text-gray-700 dark:text-gray-300">{{ t("admin.groups.modelPricing.longContext") }}</span><span class="block text-xs text-gray-500">{{ t("admin.groups.modelPricing.longContextHint") }}</span></span>
           </label>
           <div class="mt-3 space-y-2">
-            <PricingEntryCard v-for="(entry, index) in editForm.model_pricing" :key="index" :entry="entry" :platform="editForm.platform" hide-token-intervals @update="editForm.model_pricing[index] = $event" @remove="editForm.model_pricing.splice(index, 1)" />
+            <PricingEntryCard v-for="(entry, index) in editForm.model_pricing" :key="index" :entry="entry" :platform="editForm.platform" hide-token-intervals enable-time-pricing @update="editForm.model_pricing[index] = $event" @remove="editForm.model_pricing.splice(index, 1)" />
           </div>
         </div>
 
@@ -3141,19 +2924,6 @@
           </p>
           <div class="flex items-center justify-between gap-4 mt-4">
             <label class="text-sm text-gray-600 dark:text-gray-400">
-              {{ t("admin.groups.openaiFast.forceUltrafast") }}
-            </label>
-            <Toggle
-              data-testid="edit-force-openai-ultrafast"
-              :aria-label="t('admin.groups.openaiFast.forceUltrafast')"
-              v-model="editForm.force_openai_ultrafast"
-            />
-          </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            {{ t("admin.groups.openaiFast.ultrafastHint") }}
-          </p>
-          <div class="flex items-center justify-between gap-4 mt-4">
-            <label class="text-sm text-gray-600 dark:text-gray-400">
               {{ t("admin.groups.openaiFast.free") }}
             </label>
             <Toggle
@@ -3166,6 +2936,12 @@
             {{ t("admin.groups.openaiFast.freeHint") }}
           </p>
         </div>
+
+        <GroupUltrafastFields
+          v-if="supportsGroupOpenAIFast(editForm.platform)"
+          v-model="editForm.openai_ultrafast"
+        />
+        <GroupBillingSummary v-if="isProfitControlPlatform(editForm.platform)" :group="editForm" />
 
         <!-- Codex Live 开关（OpenAI 与 Composite 平台） -->
         <div
@@ -3633,9 +3409,12 @@
       </form>
 
       <template #footer>
-        <div class="flex justify-end gap-3 pt-4">
+        <p v-if="groupSaveError" class="group-save-error" role="alert">{{ groupSaveError }}</p>
+        <div class="group-form-actions">
+          <span v-if="editDirty" class="group-draft-status">{{ t('common.unsavedChanges') }}</span>
           <button
-            @click="closeEditModal"
+            @click="requestCloseGroup('edit')"
+            :disabled="submitting"
             type="button"
             class="btn btn-secondary"
           >
@@ -3675,6 +3454,16 @@
     </BaseDialog>
 
     <!-- Delete Confirmation Dialog -->
+    <ConfirmDialog
+      :show="discardTarget !== null"
+      :title="t('common.unsavedChanges')"
+      :message="t('common.discardChangesMessage')"
+      :confirm-text="t('common.discardChanges')"
+      :cancel-text="t('common.continueEditing')"
+      @confirm="settleDiscard(true)"
+      @cancel="settleDiscard(false)"
+    />
+
     <ConfirmDialog
       :show="showDeleteDialog"
       :title="t('admin.groups.deleteGroup')"
@@ -4177,12 +3966,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
+import { ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted, nextTick, watch } from "vue";
+import { onBeforeRouteLeave } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";
 import { useAuthStore } from "@/stores/auth";
 import { useOnboardingStore } from "@/stores/onboarding";
 import { adminAPI } from "@/api/admin";
+import { readSessionSnapshot, writeSessionSnapshot } from "@/composables/useTableLoader";
 import type {
   AdminGroup,
   CodexModelsManifestConfig,
@@ -4201,11 +3992,18 @@ import {
 } from "@/constants/platforms";
 import type { Column } from "@/components/common/types";
 import AppLayout from "@/components/layout/AppLayout.vue";
-import TablePageLayout from "@/components/layout/TablePageLayout.vue";
+import ResourceWorkspace, { type ResourceMetric } from "@/ui/pearl/components/resources/ResourceWorkspace.vue";
+import ResourcePlatformBadge from "@/ui/pearl/components/resources/ResourcePlatformBadge.vue";
+import PearlGroupBadge from "@/ui/pearl/components/keys/PearlGroupBadge.vue";
 import DataTable from "@/components/common/DataTable.vue";
 import Pagination from "@/components/common/Pagination.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import HelpTooltip from "@/components/common/HelpTooltip.vue";
+import GroupUltrafastFields from "@/components/admin/group/GroupUltrafastFields.vue";
+import GroupBillingSummary from "@/components/admin/group/GroupBillingSummary.vue";
+import GroupUsageCell from "@/components/admin/group/GroupUsageCell.vue";
+import { useGroupUsageSummary } from "@/components/admin/group/useGroupUsageSummary";
+import { createUltrafastForm } from "./groupsUltrafast";
 import BaseDialog from "@/components/common/BaseDialog.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import EmptyState from "@/components/common/EmptyState.vue";
@@ -4214,8 +4012,8 @@ import PlatformIcon from "@/components/common/PlatformIcon.vue";
 import { platformLabel } from "@/utils/platformColors";
 import Icon from "@/components/icons/Icon.vue";
 import GroupI18nField from "@/components/admin/group/GroupI18nField.vue";
-import GroupRateMultipliersModal from "@/components/admin/group/GroupRateMultipliersModal.vue";
-import GroupRPMOverridesModal from "@/components/admin/group/GroupRPMOverridesModal.vue";
+const GroupRateMultipliersModal = defineAsyncComponent(() => import("@/components/admin/group/GroupRateMultipliersModal.vue"));
+const GroupRPMOverridesModal = defineAsyncComponent(() => import("@/components/admin/group/GroupRPMOverridesModal.vue"));
 import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
 import ReasoningEffortPolicyFields from "@/components/admin/group/ReasoningEffortPolicyFields.vue";
 import CodexManifestAccountsField from "@/components/admin/group/CodexManifestAccountsField.vue";
@@ -4223,8 +4021,11 @@ import PricingEntryCard from "@/components/admin/channel/PricingEntryCard.vue";
 import type { PricingFormEntry } from "@/components/admin/channel/types";
 import {
   apiIntervalsToForm,
+  apiTimePricingToForm,
   createDefaultTimePricingForm,
   formIntervalsToAPI,
+  formTimePricingToAPI,
+  validateTimePricing,
   formReasoningEffortMultipliersToAPI,
   mTokToPerToken,
   perTokenToMTok,
@@ -4277,7 +4078,6 @@ import {
   type ReasoningEffortMappingRow,
 } from "./groupsReasoningEffort";
 import {
-  defaultAllowImageGenerationForPlatform,
   getDefaultImagePreviewPrice,
   getDefaultVideoPreviewPrice,
   getImagePricePlaceholder,
@@ -4336,7 +4136,7 @@ const groupPricingFromAPI = (
     image_output_price: perTokenToMTok(entry.image_output_price),
     per_request_price: entry.per_request_price,
     intervals: apiIntervalsToForm(entry.intervals || []),
-    time_pricing: createDefaultTimePricingForm(),
+    time_pricing: apiTimePricingToForm(entry.time_pricing),
   }));
 
 const groupPricingToAPI = (
@@ -4365,10 +4165,10 @@ const groupPricingToAPI = (
         entry.billing_mode === "token"
           ? []
           : formIntervalsToAPI(entry.intervals || []),
-      time_pricing: null,
+      time_pricing: formTimePricingToAPI(entry.time_pricing),
     }));
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const appStore = useAppStore();
 const authStore = useAuthStore();
 const onboardingStore = useOnboardingStore();
@@ -4699,15 +4499,17 @@ const copyAccountsGroupOptionsForEdit = computed(() => {
 });
 
 const groups = ref<AdminGroup[]>([]);
+const resourceMetrics = computed<ResourceMetric[]>(() => [
+  { label: "启用", value: groups.value.filter(group => group.status === "active").length, icon: "active", tone: "success" },
+  { label: "专属", value: groups.value.filter(group => group.is_exclusive).length, icon: "shield" },
+  { label: "平台", value: new Set(groups.value.map(group => group.platform)).size, icon: "platform" },
+]);
 const loading = ref(false);
-type GroupUsageSummary = {
-  today_cost: number;
-  yesterday_cost: number;
-  total_cost: number;
-};
-
-const usageMap = ref<Map<number, GroupUsageSummary>>(new Map());
-const usageLoading = ref(false);
+const groupsReady = ref(false);
+const groupsError = ref(false);
+let groupsScope = "";
+const { rows: usageMap, loading: usageLoading, failed: usageFailed, updatedAt: usageUpdatedAt, load: loadUsageSummary } = useGroupUsageSummary();
+const usageMissing = computed(() => groups.value.some(g => (isColumnVisible("usage") || g.subscription_type === "subscription") && !usageMap.value.has(g.id)));
 const capacityMap = ref<
   Map<
     number,
@@ -4754,6 +4556,7 @@ let liveCapabilityRequest: Promise<{
 }> | null = null;
 const showSortModal = ref(false);
 const submitting = ref(false);
+const groupSaveError = ref("");
 const sortSubmitting = ref(false);
 const editingGroup = ref<AdminGroup | null>(null);
 const deletingGroup = ref<AdminGroup | null>(null);
@@ -4870,13 +4673,12 @@ const createForm = reactive({
   monthly_limit_usd: null as number | null,
   long_context_pricing_enabled: true,
   force_openai_fast: false,
-  force_openai_ultrafast: false,
+  openai_ultrafast: createUltrafastForm(),
   free_openai_fast: false,
   model_pricing: [] as PricingFormEntry[],
   // 图片生成计费配置
   allow_image_generation: false,
   allow_batch_image_generation: false,
-  image_count_billing: false,
   image_rate_independent: false,
   image_rate_multiplier: 1,
   batch_image_discount_multiplier: 0.5,
@@ -5238,13 +5040,12 @@ const editForm = reactive({
   monthly_limit_usd: null as number | null,
   long_context_pricing_enabled: true,
   force_openai_fast: false,
-  force_openai_ultrafast: false,
+  openai_ultrafast: createUltrafastForm(),
   free_openai_fast: false,
   model_pricing: [] as PricingFormEntry[],
   // 图片生成计费配置
   allow_image_generation: false,
   allow_batch_image_generation: false,
-  image_count_billing: false,
   image_rate_independent: false,
   image_rate_multiplier: 1,
   batch_image_discount_multiplier: 0.5,
@@ -5304,11 +5105,66 @@ const editForm = reactive({
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
 });
 
+type GroupDraftKind = "create" | "edit";
+const draftBaseline = reactive({ create: "", edit: "" });
+const discardTarget = ref<GroupDraftKind | null>(null);
+let discardDecision: Promise<boolean> | null = null;
+let resolveDiscard: ((discard: boolean) => void) | null = null;
+
+function groupDraftSnapshot(kind: GroupDraftKind) {
+  const creating = kind === "create";
+  const allowlist = creating ? createModelAllowlistState : editModelAllowlistState;
+  const routing = creating ? createModelRoutingRules.value : editModelRoutingRules.value;
+  return JSON.stringify({
+    form: creating ? createForm : editForm,
+    routing: routing.map(rule => [rule.pattern, rule.accounts.map(account => account.id)]),
+    allowlistEnabled: allowlist.enabled,
+    allowlist: allowlist.enabled ? buildModelAllowlistConfig(allowlist) : null,
+    manifest: creating ? null : editCodexManifestConfig.value,
+  });
+}
+
+const createDirty = computed(() => showCreateModal.value && draftBaseline.create !== groupDraftSnapshot("create"));
+const editDirty = computed(() => showEditModal.value && draftBaseline.edit !== groupDraftSnapshot("edit"));
+
+function confirmDiscard(kind: GroupDraftKind): Promise<boolean> {
+  if (!(kind === "create" ? createDirty.value : editDirty.value)) return Promise.resolve(true);
+  if (discardDecision) return discardDecision;
+  discardTarget.value = kind;
+  discardDecision = new Promise(resolve => { resolveDiscard = resolve; });
+  return discardDecision;
+}
+
+function settleDiscard(discard: boolean) {
+  resolveDiscard?.(discard);
+  resolveDiscard = null;
+  discardDecision = null;
+  discardTarget.value = null;
+}
+
+async function requestCloseGroup(kind: GroupDraftKind) {
+  if (submitting.value || !(await confirmDiscard(kind))) return;
+  if (kind === "create") closeCreateModal();
+  else closeEditModal();
+}
+
+onBeforeRouteLeave(async () => {
+  if (submitting.value) return false;
+  if (showCreateModal.value) return confirmDiscard("create");
+  if (showEditModal.value) return confirmDiscard("edit");
+  return true;
+});
+
+const protectGroupDraft = (event: BeforeUnloadEvent) => {
+  if (!createDirty.value && !editDirty.value) return;
+  event.preventDefault();
+  event.returnValue = "";
+};
+
 type ImagePricingFormState = {
   platform: GroupPlatform;
   allow_image_generation: boolean;
   allow_batch_image_generation: boolean;
-  image_count_billing: boolean;
   rate_multiplier: number;
   image_rate_independent: boolean;
   image_rate_multiplier: number;
@@ -5455,12 +5311,7 @@ const editWebSearchFinalPricePreview = computed(() =>
 const resetDisabledBatchImagePricing = (
   form: Pick<
     ImagePricingFormState,
-    | "platform"
-    | "allow_image_generation"
-    | "allow_batch_image_generation"
-    | "image_count_billing"
-    | "batch_image_discount_multiplier"
-    | "batch_image_hold_multiplier"
+    "platform" | "allow_image_generation" | "allow_batch_image_generation" | "batch_image_discount_multiplier" | "batch_image_hold_multiplier"
   >,
 ) => {
   if (form.platform !== "gemini" || !form.allow_image_generation) {
@@ -5469,12 +5320,6 @@ const resetDisabledBatchImagePricing = (
   if (!form.allow_batch_image_generation) {
     form.batch_image_discount_multiplier = 0.5;
     form.batch_image_hold_multiplier = 0.6;
-  }
-  if (
-    !form.allow_image_generation ||
-    (form.platform !== "composite" && form.platform !== "openai")
-  ) {
-    form.image_count_billing = false;
   }
 };
 
@@ -5529,6 +5374,30 @@ const cancelUnsupportedLive = () => {
   pendingLiveForm.value = null;
 };
 
+const buildGroupsListParams = () => ({
+  platform: (filters.platform as GroupPlatform) || undefined,
+  status: filters.status as any,
+  is_exclusive: !authStore.isSimpleMode && filters.is_exclusive
+    ? filters.is_exclusive === "true"
+    : undefined,
+  search: searchQuery.value.trim() || undefined,
+  sort_by: sortState.sort_by,
+  sort_order: sortState.sort_order,
+});
+
+const hydrateGroupsFromSnapshot = (scope: string): boolean => {
+  const cached = readSessionSnapshot<{ items: AdminGroup[]; total: number; pages: number }>("admin:groups:list", scope);
+  if (!cached) return false;
+  groups.value = cached.items;
+  pagination.total = cached.total;
+  pagination.pages = cached.pages;
+  groupsReady.value = true;
+  groupsScope = scope;
+  return true;
+};
+
+hydrateGroupsFromSnapshot(JSON.stringify([pagination.page, pagination.page_size, buildGroupsListParams()]));
+
 const loadGroups = async () => {
   if (abortController) {
     abortController.abort();
@@ -5536,31 +5405,36 @@ const loadGroups = async () => {
   const currentController = new AbortController();
   abortController = currentController;
   const { signal } = currentController;
+  const params = buildGroupsListParams();
+  const scope = JSON.stringify([pagination.page, pagination.page_size, params]);
+  if (groupsScope !== scope && !hydrateGroupsFromSnapshot(scope)) {
+    groups.value = [];
+    pagination.total = 0;
+    pagination.pages = 0;
+    groupsReady.value = false;
+    groupsScope = scope;
+  }
   loading.value = true;
+  groupsError.value = false;
   try {
     const response = await adminAPI.groups.list(
       pagination.page,
       pagination.page_size,
-      {
-        platform: (filters.platform as GroupPlatform) || undefined,
-        status: filters.status as any,
-        is_exclusive: !authStore.isSimpleMode && filters.is_exclusive
-          ? filters.is_exclusive === "true"
-          : undefined,
-        search: searchQuery.value.trim() || undefined,
-        sort_by: sortState.sort_by,
-        sort_order: sortState.sort_order,
-      },
+      params,
       { signal },
     );
     if (signal.aborted) return;
     groups.value = response.items;
     pagination.total = response.total;
     pagination.pages = response.pages;
+    groupsReady.value = true;
+    writeSessionSnapshot("admin:groups:list", {
+      items: response.items,
+      total: response.total,
+      pages: response.pages,
+    }, scope);
     if (hasVisibleUsageSummaryConsumer.value) {
-      loadUsageSummary();
-    } else {
-      usageLoading.value = false;
+      void loadUsageSummary();
     }
     if (hasVisibleCapacityColumn.value) {
       loadCapacitySummary();
@@ -5573,8 +5447,7 @@ const loadGroups = async () => {
     ) {
       return;
     }
-    appStore.showError(t("admin.groups.failedToLoad"));
-    console.error("Error loading groups:", error);
+    groupsError.value = true;
   } finally {
     if (abortController === currentController && !signal.aborted) {
       loading.value = false;
@@ -5582,55 +5455,6 @@ const loadGroups = async () => {
   }
 };
 
-const formatCost = (cost: number): string => {
-  if (cost >= 1000) return cost.toFixed(0);
-  if (cost >= 100) return cost.toFixed(1);
-  return cost.toFixed(2);
-};
-
-const formatUsd = (cost: number | null | undefined): string =>
-  `$${formatCost(cost ?? 0)}`;
-
-const getQuotaUsageClass = (
-  used: number,
-  limit: number | null | undefined,
-): string => {
-  if (!limit || limit <= 0) {
-    return "font-medium text-gray-700 dark:text-gray-300";
-  }
-  const ratio = used / limit;
-  if (ratio >= 1) {
-    return "font-semibold text-red-600 dark:text-red-400";
-  }
-  if (ratio >= 0.8) {
-    return "font-semibold text-amber-600 dark:text-amber-400";
-  }
-  return "font-medium text-gray-700 dark:text-gray-300";
-};
-
-const loadUsageSummary = async () => {
-  if (!hasVisibleUsageSummaryConsumer.value) {
-    usageLoading.value = false;
-    return;
-  }
-  usageLoading.value = true;
-  try {
-    const data = await adminAPI.groups.getUsageSummary();
-    const map = new Map<number, GroupUsageSummary>();
-    for (const item of data) {
-      map.set(item.group_id, {
-        today_cost: item.today_cost,
-        yesterday_cost: item.yesterday_cost,
-        total_cost: item.total_cost,
-      });
-    }
-    usageMap.value = map;
-  } catch (error) {
-    console.error("Error loading group usage summary:", error);
-  } finally {
-    usageLoading.value = false;
-  }
-};
 
 const loadCapacitySummary = async () => {
   if (!hasVisibleCapacityColumn.value) {
@@ -5692,9 +5516,12 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
   loadGroups();
 };
 
-const openCreateModal = () => {
+const openCreateModal = async () => {
+  groupSaveError.value = "";
   showCreateModal.value = true;
   loadModelAllowlistCandidates("create", 0, createForm.platform);
+  await nextTick();
+  draftBaseline.create = groupDraftSnapshot("create");
 };
 
 const closeCreateModal = () => {
@@ -5715,7 +5542,6 @@ const closeCreateModal = () => {
   createForm.monthly_limit_usd = null;
   createForm.allow_image_generation = false;
   createForm.allow_batch_image_generation = false;
-  createForm.image_count_billing = false;
   createForm.image_rate_independent = false;
   createForm.image_rate_multiplier = 1;
   createForm.batch_image_discount_multiplier = 0.5;
@@ -5731,7 +5557,7 @@ const closeCreateModal = () => {
   createForm.video_model_prices = createVideoModelPricesForm();
   createForm.long_context_pricing_enabled = true;
   createForm.force_openai_fast = false;
-  createForm.force_openai_ultrafast = false;
+  createForm.openai_ultrafast = createUltrafastForm();
   createForm.free_openai_fast = false;
   createForm.model_pricing = [];
   createForm.web_search_price_per_call = null;
@@ -5819,6 +5645,7 @@ const validateGroupReasoningMultipliers = (pricing: PricingFormEntry[]): boolean
 };
 
 const handleCreateGroup = async () => {
+  groupSaveError.value = "";
   if (!createForm.name.trim()) {
     appStore.showError(t("admin.groups.nameRequired"));
     return;
@@ -5829,6 +5656,11 @@ const handleCreateGroup = async () => {
     !createReasoningEffortPolicyRef.value.validate()
   ) {
     return;
+  }
+  for (const entry of createForm.model_pricing) {
+    if (entry.billing_mode !== "token") continue;
+    const error = validateTimePricing(entry.time_pricing, t);
+    if (error) { appStore.showError(error); return; }
   }
   if (!validateProfitControlForm(createForm)) {
     return;
@@ -5858,10 +5690,7 @@ const handleCreateGroup = async () => {
         createForm.platform,
         createForm.force_openai_fast,
       ),
-      force_openai_ultrafast: normalizeGroupOpenAIFast(
-        createForm.platform,
-        createForm.force_openai_ultrafast,
-      ),
+      openai_ultrafast: createForm.openai_ultrafast,
       free_openai_fast: normalizeGroupOpenAIFast(
         createForm.platform,
         createForm.free_openai_fast,
@@ -5980,9 +5809,8 @@ const handleCreateGroup = async () => {
       onboardingStore.nextStep(500);
     }
   } catch (error: any) {
-    appStore.showError(
-      extractApiErrorMessage(error, t("admin.groups.failedToCreate")),
-    );
+    groupSaveError.value = extractApiErrorMessage(error, t("admin.groups.failedToCreate"));
+    appStore.showError(groupSaveError.value);
     console.error("Error creating group:", error);
     // Don't advance tour on error
   } finally {
@@ -5991,6 +5819,7 @@ const handleCreateGroup = async () => {
 };
 
 const handleEdit = async (group: AdminGroup) => {
+  groupSaveError.value = "";
   editingGroup.value = group;
   editForm.name = group.name;
   editForm.description = group.description || "";
@@ -6011,13 +5840,12 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.long_context_pricing_enabled =
     group.long_context_pricing_enabled ?? true;
   editForm.force_openai_fast = group.force_openai_fast ?? false;
-  editForm.force_openai_ultrafast = group.force_openai_ultrafast ?? false;
+  editForm.openai_ultrafast = createUltrafastForm(group.openai_ultrafast);
   editForm.free_openai_fast = group.free_openai_fast ?? false;
   editForm.model_pricing = groupPricingFromAPI(group.model_pricing);
   editForm.allow_image_generation = group.allow_image_generation ?? false;
   editForm.allow_batch_image_generation =
     group.allow_batch_image_generation ?? false;
-  editForm.image_count_billing = group.image_count_billing ?? false;
   editForm.image_rate_independent = group.image_rate_independent ?? false;
   editForm.image_rate_multiplier = group.image_rate_multiplier ?? 1;
   editForm.batch_image_discount_multiplier =
@@ -6117,6 +5945,8 @@ const handleEdit = async (group: AdminGroup) => {
   );
   loadModelAllowlistCandidates("edit", group.id, group.platform);
   showEditModal.value = true;
+  await nextTick();
+  draftBaseline.edit = groupDraftSnapshot("edit");
 };
 
 const closeEditModal = () => {
@@ -6147,7 +5977,7 @@ const closeEditModal = () => {
   editForm.video_model_prices = createVideoModelPricesForm();
   editForm.long_context_pricing_enabled = true;
   editForm.force_openai_fast = false;
-  editForm.force_openai_ultrafast = false;
+  editForm.openai_ultrafast = createUltrafastForm();
   editForm.free_openai_fast = false;
   editForm.model_pricing = [];
   editForm.web_search_price_per_call = null;
@@ -6164,6 +5994,7 @@ const closeEditModal = () => {
 };
 
 const handleUpdateGroup = async () => {
+  groupSaveError.value = "";
   if (!editingGroup.value) return;
   if (!editForm.name.trim()) {
     appStore.showError(t("admin.groups.nameRequired"));
@@ -6175,6 +6006,11 @@ const handleUpdateGroup = async () => {
     !editReasoningEffortPolicyRef.value.validate()
   ) {
     return;
+  }
+  for (const entry of editForm.model_pricing) {
+    if (entry.billing_mode !== "token") continue;
+    const error = validateTimePricing(entry.time_pricing, t);
+    if (error) { appStore.showError(error); return; }
   }
   if (!validateProfitControlForm(editForm)) {
     return;
@@ -6208,10 +6044,7 @@ const handleUpdateGroup = async () => {
         editForm.platform,
         editForm.force_openai_fast,
       ),
-      force_openai_ultrafast: normalizeGroupOpenAIFast(
-        editForm.platform,
-        editForm.force_openai_ultrafast,
-      ),
+      openai_ultrafast: editForm.openai_ultrafast,
       free_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.free_openai_fast,
@@ -6340,9 +6173,8 @@ const handleUpdateGroup = async () => {
     closeEditModal();
     loadGroups();
   } catch (error: any) {
-    appStore.showError(
-      extractApiErrorMessage(error, t("admin.groups.failedToUpdate")),
-    );
+    groupSaveError.value = extractApiErrorMessage(error, t("admin.groups.failedToUpdate"));
+    appStore.showError(groupSaveError.value);
     console.error("Error updating group:", error);
   } finally {
     submitting.value = false;
@@ -6672,7 +6504,6 @@ watch(
       createForm.require_oauth_only = false;
       createForm.require_privacy_set = false;
     }
-    createForm.allow_image_generation = defaultAllowImageGenerationForPlatform(newVal);
     resetDisabledBatchImagePricing(createForm);
     resetModelAllowlistState(createModelAllowlistState);
     loadModelAllowlistCandidates("create", 0, newVal);
@@ -6827,6 +6658,7 @@ const saveSortOrder = async () => {
 };
 
 onMounted(() => {
+  window.addEventListener("beforeunload", protectGroupDraft);
   loadGroups();
   if (!authStore.isSimpleMode) {
     void loadLiveCapability();
@@ -6836,8 +6668,22 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  abortController?.abort();
+  clearTimeout(searchTimeout);
+  window.removeEventListener("beforeunload", protectGroupDraft);
+  settleDiscard(false);
   document.removeEventListener("click", handleClickOutside);
   accountSearchRunner.clearAll();
   clearAllAccountSearchState();
 });
 </script>
+
+<style scoped>
+.group-usage-notice{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .8rem;padding:.5rem 1rem;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}
+#create-group-form p,#edit-group-form p{line-height:1.5}
+.group-form-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;width:100%;flex-wrap:wrap}
+.group-draft-status{margin-right:auto;font-size:.8125rem;color:var(--muted)}
+.group-save-error{width:100%;margin:0;font-size:.875rem;color:var(--danger,#c34747);overflow-wrap:anywhere}
+.resource-group-filters{display:grid;grid-template-columns:minmax(170px,240px) repeat(3,minmax(115px,165px));gap:9px;align-items:center;min-width:0}.resource-group-filters>*{width:100%;min-width:0}.resource-group-name{display:grid;gap:6px;max-width:240px}.resource-group-name>.pearl-group-badge{justify-self:start}.resource-group-name>span{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.resource-account-count{display:grid;gap:4px;font-variant-numeric:tabular-nums}.resource-account-count>div{display:flex;align-items:baseline;gap:5px}.resource-account-count strong{font-size:15px;font-weight:550;color:var(--text)}.resource-account-count>div>span,.resource-account-count>span{font-size:10px;color:var(--muted)}.resource-account-count small{font-size:9px;color:#b38a4d}.admin-groups-actions{flex-wrap:nowrap}
+@container resources (max-width:740px){.resource-group-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@container resources (max-width:420px){.admin-groups-actions{width:100%;gap:6px}.admin-groups-actions>.btn:last-child{margin-left:auto}}
+</style>

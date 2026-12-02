@@ -1,27 +1,8 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
-      <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="flex-1 sm:max-w-64">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.promo.searchCodes')"
-              class="input"
-              @input="handleSearch"
-            />
-          </div>
-          <Select
-            v-model="filters.status"
-            :options="filterStatusOptions"
-            class="w-36"
-            @change="loadCodes"
-          />
-
-          <!-- Right: Action buttons -->
-          <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
+    <TablePageLayout class="pearl-admin-page" surface-kind="promocodes">
+      <template #actions>
+        <div class="pearl-admin-command-group">
             <button
               @click="loadCodes"
               :disabled="loading"
@@ -34,7 +15,27 @@
               <Icon name="plus" size="md" class="mr-1" />
               {{ t('admin.promo.createCode') }}
             </button>
+
+        </div>
+      </template>
+
+      <template #filters>
+        <div class="pearl-admin-filters pearl-admin-filters-two">
+<div class="pearl-admin-search">
+            <input
+              v-model="searchQuery"
+              type="text"
+              :placeholder="t('admin.promo.searchCodes')"
+              class="input"
+              @input="handleSearch"
+            />
           </div>
+          <Select
+            v-model="filters.status"
+            :options="filterStatusOptions"
+            class="pearl-admin-select"
+            @change="loadCodes"
+          />
         </div>
       </template>
 
@@ -397,6 +398,7 @@ import type { PromoCode, PromoCodeUsage } from '@/types'
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import '@/ui/pearl/components/account/admin-pages.css'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'

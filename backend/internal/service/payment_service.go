@@ -201,6 +201,7 @@ type PaymentService struct {
 	resumeService            *PaymentResumeService
 	affiliateService         *AffiliateService
 	notificationEmailService *NotificationEmailService
+	subsiteService           *SubsiteService
 }
 
 func NewPaymentService(entClient *dbent.Client, registry *payment.Registry, loadBalancer payment.LoadBalancer, redeemService *RedeemService, subscriptionSvc *SubscriptionService, configService *PaymentConfigService, userRepo UserRepository, groupRepo GroupRepository, affiliateService *AffiliateService) *PaymentService {
@@ -211,6 +212,39 @@ func NewPaymentService(entClient *dbent.Client, registry *payment.Registry, load
 
 func (s *PaymentService) SetNotificationEmailService(notificationEmailService *NotificationEmailService) {
 	s.notificationEmailService = notificationEmailService
+}
+
+func (s *PaymentService) SetSubsiteService(subsiteService *SubsiteService) {
+	s.subsiteService = subsiteService
+}
+
+// IsUserEligibleForC2CRechargeBonus checks strict 3-track separation:
+// subsite users, subsite owners, and enterprise team owners do not receive C-end recharge bonuses.
+func (s *PaymentService) IsUserEligibleForC2CRechargeBonus(ctx context.Context, userID int64) bool {
+	if s == nil || s.entClient == nil || userID <= 0 {
+		return true
+	}
+	rows, err := s.entClient.QueryContext(ctx, `
+		SELECT (
+			u.subsite_id IS NULL
+			AND NOT EXISTS (SELECT 1 FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed')
+			AND NOT EXISTS (SELECT 1 FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status = 'active')
+		)
+		FROM users u
+		WHERE u.id = $1 AND u.deleted_at IS NULL
+	`, userID)
+	if err != nil {
+		return true
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		return true
+	}
+	var eligible bool
+	if err := rows.Scan(&eligible); err != nil {
+		return true
+	}
+	return eligible
 }
 
 // --- Provider Registry ---

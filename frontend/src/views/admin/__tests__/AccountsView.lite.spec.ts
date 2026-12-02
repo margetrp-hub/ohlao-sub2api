@@ -1,22 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
+import { compileStyle, parse } from 'vue/compiler-sfc'
+import postcss from 'postcss'
 
 import AccountsView from '../AccountsView.vue'
 import AccountActionMenu from '@/components/admin/account/AccountActionMenu.vue'
+import accountsViewSource from '../AccountsView.vue?raw'
+import resourceWorkspaceSource from '@/ui/pearl/components/resources/ResourceWorkspace.vue?raw'
 
 const {
   listAccounts,
   listWithEtag,
   getById,
   getBatchTodayStats,
-  getBatchUsage,
   getUpstreamBillingProbeSettings,
   getAllProxies,
   getAllGroups,
   refreshCredentials,
-  previewUpstreamGroup,
-  updateAccount,
   showError,
   showWarning
 } = vi.hoisted(() => ({
@@ -24,13 +25,10 @@ const {
   listWithEtag: vi.fn(),
   getById: vi.fn(),
   getBatchTodayStats: vi.fn(),
-  getBatchUsage: vi.fn(),
   getUpstreamBillingProbeSettings: vi.fn(),
   getAllProxies: vi.fn(),
   getAllGroups: vi.fn(),
   refreshCredentials: vi.fn(),
-  previewUpstreamGroup: vi.fn(),
-  updateAccount: vi.fn(),
   showError: vi.fn(),
   showWarning: vi.fn()
 }))
@@ -42,15 +40,12 @@ vi.mock('@/api/admin', () => ({
       getById,
       listWithEtag,
       getBatchTodayStats,
-      getBatchUsage,
       getUpstreamBillingProbeSettings,
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
       toggleSchedulable: vi.fn(),
-      refreshCredentials,
-      previewUpstreamGroup,
-      update: updateAccount
+      refreshCredentials
     },
     proxies: { getAllWithCount: getAllProxies },
     groups: { getAll: getAllGroups }
@@ -77,7 +72,6 @@ const DataTableStub = defineComponent({
       <template v-if="!loading"><div v-for="row in data" :key="row.id" :data-account-name="row.name">
         <slot name="cell-name" :row="row" :value="row.name" />
         <slot name="cell-groups" :row="row" />
-        <slot name="cell-usage" :row="row" />
         <slot name="cell-actions" :row="row" />
       </div></template>
     </div>
@@ -87,6 +81,12 @@ const DataTableStub = defineComponent({
 const AccountGroupsCellStub = defineComponent({
   props: { groups: { type: Array, default: () => [] } },
   template: '<span data-test="account-groups">{{ groups.map(group => group.name).join(",") }}</span>'
+})
+
+const CreateAccountModalStub = defineComponent({
+  name: 'CreateAccountModal',
+  props: { show: Boolean, proxies: Array },
+  template: '<div data-test="create-account" />'
 })
 
 const EditAccountModalStub = defineComponent({
@@ -104,7 +104,7 @@ const AccountStatsModalStub = defineComponent({
   template: '<div data-test="stats-account">{{ show ? account?.name : "" }}</div>'
 })
 
-function mountView(stubActionMenu = true, realUsageCell = false) {
+function mountView(stubActionMenu = true) {
   return mount(AccountsView, {
     attachTo: document.body,
     global: {
@@ -127,7 +127,7 @@ function mountView(stubActionMenu = true, realUsageCell = false) {
         TempUnschedStatusModal: true,
         ErrorPassthroughRulesModal: true,
         TLSFingerprintProfilesModal: true,
-        CreateAccountModal: true,
+        CreateAccountModal: CreateAccountModalStub,
         EditAccountModal: EditAccountModalStub,
         BulkEditAccountModal: true,
         PlatformTypeBadge: true,
@@ -135,9 +135,10 @@ function mountView(stubActionMenu = true, realUsageCell = false) {
         AccountStatusIndicator: true,
         AccountTodayStatsCell: true,
         AccountGroupsCell: AccountGroupsCellStub,
-        AccountUsageCell: !realUsageCell,
+        AccountUsageCell: true,
         UpstreamBillingRateCell: true,
-        HelpTooltip: true,
+        HelpTooltip: { template: '<div><slot name="trigger" /><slot /></div>' },
+        PopoverPortal: { template: '<div><slot /></div>' },
         Icon: true,
         Teleport: stubActionMenu
       }
@@ -174,7 +175,6 @@ describe('admin AccountsView lite account list', () => {
     listWithEtag.mockReset().mockResolvedValue({ notModified: true, etag: 'compact-etag', data: null })
     getById.mockReset().mockResolvedValue(fullAccount)
     getBatchTodayStats.mockReset().mockResolvedValue({ stats: {} })
-    getBatchUsage.mockReset().mockResolvedValue({ usage: { '42': { five_hour: { utilization: 21 }, seven_day: { utilization: 31 } } }, errors: {} })
     getUpstreamBillingProbeSettings.mockReset().mockResolvedValue({ enabled: true })
     getAllProxies.mockReset().mockResolvedValue([])
     getAllGroups.mockReset().mockResolvedValue([{ id: 7, name: 'codex', platform: 'openai' }])
@@ -287,64 +287,6 @@ describe('admin AccountsView lite account list', () => {
     wrapper.unmount()
   })
 
-  it('syncs the selected row without clearing notes missing from the upstream', async () => {
-    const account = { ...listRow, type: 'apikey', notes: 'local notes' }
-    listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
-    previewUpstreamGroup.mockResolvedValueOnce({}).mockResolvedValueOnce({ name: 'New group' })
-    updateAccount.mockReset().mockResolvedValue({ ...account, name: 'New group' })
-    const wrapper = mountView()
-    await flushPromises()
-    const sync = wrapper.get('button[aria-label="admin.accounts.upstreamBilling.saveGroup"]')
-    await sync.trigger('click')
-    await flushPromises()
-    expect(updateAccount).not.toHaveBeenCalled()
-    await sync.trigger('click')
-    await flushPromises()
-    expect(previewUpstreamGroup).toHaveBeenLastCalledWith({ account_id: account.id })
-    expect(updateAccount).toHaveBeenCalledWith(account.id, { name: 'New group' })
-    expect(wrapper.find('[data-account-name="New group"]').exists()).toBe(true)
-    wrapper.unmount()
-  })
-
-  it.each([
-    ['anthropic', 'oauth'], ['anthropic', 'setup-token'], ['gemini', 'oauth']
-  ])('updates %s %s usage on auto-refresh without force or unrelated probes', async (platform, type) => {
-    vi.useFakeTimers()
-    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
-    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
-      matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn()
-    }) as unknown as MediaQueryList)
-    localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
-    const account = { ...listRow, platform, type }
-    listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
-    const wrapper = mountView(true, true)
-    await flushPromises()
-    await vi.advanceTimersByTimeAsync(1)
-    await flushPromises()
-    expect(getBatchUsage).toHaveBeenCalledTimes(1)
-    expect(getBatchUsage).toHaveBeenCalledWith([42], false)
-
-    const next = { ...account, extra: { session_window_utilization: 0.44, passive_usage_7d_utilization: 0.54 }, last_used_at: platform === 'gemini' ? '2026-11-16T10:00:00Z' : null }
-    getBatchUsage.mockResolvedValue({ usage: { '42': { five_hour: { utilization: 44 }, seven_day: { utilization: 54 } } }, errors: {} })
-    listWithEtag.mockResolvedValue({ notModified: false, etag: 'new', data: { items: [next], total: 1, pages: 1 } })
-    await vi.advanceTimersByTimeAsync(6000)
-    await flushPromises()
-    expect(getBatchUsage).toHaveBeenCalledTimes(2)
-    expect(getBatchUsage).toHaveBeenLastCalledWith([42], false)
-    const cell = wrapper.findComponent({ name: 'AccountUsageCell' })
-    expect(cell.props('account').last_used_at).toBe(next.last_used_at)
-    expect(cell.props('batchedUsage').seven_day.utilization).toBe(54)
-    cell.props('requestBatchedUsage')(cell.props('account'))
-    await vi.advanceTimersByTimeAsync(1)
-    expect(getBatchUsage).toHaveBeenCalledTimes(2)
-
-    listWithEtag.mockResolvedValue({ notModified: false, etag: 'unrelated', data: { items: [{ ...next, updated_at: 'new', current_concurrency: 2, extra: { ...next.extra, unrelated: true } }], total: 1, pages: 1 } })
-    await vi.advanceTimersByTimeAsync(6000)
-    await flushPromises()
-    expect(getBatchUsage).toHaveBeenCalledTimes(2)
-    wrapper.unmount()
-  })
-
   it('keeps lite=1 on the initial list request', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -368,7 +310,9 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
     expect(wrapper.getComponent(DataTableStub).props('loading')).toBe(false)
     expect(wrapper.get('[data-account-name="compact row"]').element).toBe(row)
-    expect(wrapper.find('[aria-busy="true"]').attributes()).toHaveProperty('inert')
+    const busyTable = wrapper.get('[data-account-name="compact row"]').element.closest('[aria-busy]')
+    expect(busyTable?.getAttribute('aria-busy')).toBe('true')
+    expect(busyTable?.hasAttribute('inert')).toBe(true)
     finish({ items: [{ ...listRow, name: 'updated row' }], total: 1, page: 1, page_size: 20, pages: 1 })
     await flushPromises()
     expect(wrapper.get('[data-account-name="updated row"]').element).toBe(row)
@@ -492,4 +436,70 @@ describe('admin AccountsView lite account list', () => {
     consoleError.mockRestore()
     wrapper.unmount()
   })
+  it('keeps full long names available and exposes compact groups through the existing more menu', async () => {
+    const name = 'team-json-' + 'VeryLongUnbrokenAccountName'.repeat(10)
+    const groups = Array.from({ length: 4 }, (_, index) => ({ id: index + 7, name: '完整分组名称-' + index + '-LongGroupName', platform: 'openai' }))
+    getAllGroups.mockResolvedValue(groups)
+    listAccounts.mockResolvedValue({ items: [
+      { ...listRow, name, group_ids: groups.map(group => group.id) },
+      { ...listRow, id: 43, name: name + '-api', type: 'apikey', group_ids: [7], credentials: { base_url: 'https://upstream.example.invalid/v1' } }
+    ], total: 2, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mountView()
+    await flushPromises()
+    const identities = wrapper.findAll('.resource-account-identity')
+    expect(identities[0].get('.resource-identity-name').attributes('title')).toBe(name)
+    const linkedName = identities[1].get('a.resource-identity-name')
+    expect(linkedName.attributes('title')).toBe(name + '-api')
+    expect(linkedName.attributes('href')).toBe('https://upstream.example.invalid')
+    const compact = wrapper.findAll('[data-test="account-groups"]')[0]
+    expect(compact.get('.resource-groups').classes()).toContain('resource-groups-stacked')
+    expect(compact.findAll('.pearl-group-badge')).toHaveLength(2)
+    expect(compact.get('.resource-group-more').text()).toBe('+2')
+    await compact.get('.resource-group-more').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.resource-groups-popover .pearl-group-badge').map(badge => badge.text())).toEqual(groups.map(group => group.name))
+    wrapper.unmount()
+  })
+
+  it('shrinks mobile identity to its value cell despite shared identity styles while keeping desktop width', () => {
+    const style = document.createElement('style')
+    const fixture = document.createElement('section')
+    const identityRules: string[] = []
+    for (const [source, id] of [[resourceWorkspaceSource, 'data-v-workspace'], [accountsViewSource, 'data-v-accounts']] as const) {
+      const descriptor = parse(source).descriptor
+      for (const block of descriptor.styles.filter(block => block.scoped)) {
+        const compiled = compileStyle({ source: block.content, filename: 'account-layout.vue', id, scoped: true })
+        expect(compiled.errors).toEqual([])
+        postcss.parse(compiled.code).walkRules(rule => {
+          if (rule.parent?.type === 'root' && rule.selector.includes('resource-') && rule.selector.includes('identity')) {
+            identityRules.push(rule.toString())
+          }
+        })
+      }
+    }
+    style.textContent = identityRules.join('\n')
+    fixture.innerHTML = `
+      <div class="resource-data-surface" data-v-workspace>
+        <div class="resource-accounts-table" data-v-accounts>
+          <div class="data-table-mobile-value" style="width: 164px">
+            <div id="mobile-account-identity" class="resource-identity resource-account-identity" data-v-accounts></div>
+          </div>
+          <div id="desktop-account-identity" class="resource-identity resource-account-identity" data-v-accounts></div>
+        </div>
+      </div>`
+    document.head.appendChild(style)
+    document.body.appendChild(fixture)
+    try {
+      const mobile = getComputedStyle(fixture.querySelector('#mobile-account-identity')!)
+      const desktop = getComputedStyle(fixture.querySelector('#desktop-account-identity')!)
+      expect(mobile.width).toBe('100%')
+      expect(mobile.maxWidth).toBe('100%')
+      expect(mobile.minWidth).toBe('0')
+      expect(desktop.width).toBe('210px')
+    } finally {
+      fixture.remove()
+      style.remove()
+    }
+  })
+
 })

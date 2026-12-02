@@ -169,9 +169,6 @@ describe('PendingOAuthCreateAccountForm', () => {
     expect(wrapper.text()).toContain('auth.alreadyHaveAccount')
   })
 
-  // 后端 createPendingOAuthAccount → RegisterOAuthEmailAccount 无条件校验本地邮箱验证码，
-  // 与全局 email_verify_enabled 无关（#9103）。关闭全局邮箱验证时，表单仍须提供发码入口并提交验证码，
-  // 否则用户只能拿到 EMAIL_VERIFY_REQUIRED 且无从补救。
   it('keeps email verification controls when public settings disable email verification', async () => {
     getPublicSettings.mockResolvedValue({
       email_verify_enabled: false,
@@ -274,7 +271,7 @@ describe('PendingOAuthCreateAccountForm', () => {
     })
   })
 
-  it('shows send-code failures via toast without rendering inline error text', async () => {
+  it('shows send-code failures in the form as well as the toast', async () => {
     sendPendingOAuthVerifyCode.mockRejectedValue(new Error('send failed'))
 
     const wrapper = mount(PendingOAuthCreateAccountForm, {
@@ -290,7 +287,7 @@ describe('PendingOAuthCreateAccountForm', () => {
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith('send failed')
-    expect(wrapper.text()).not.toContain('send failed')
+    expect(wrapper.get('[role="alert"]').text()).toContain('send failed')
   })
 
   it('consumes the captcha proof when sending a verify code fails', async () => {

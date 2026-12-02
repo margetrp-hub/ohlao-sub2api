@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { ChevronDown, RefreshCw, SlidersHorizontal } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -46,6 +47,7 @@ const silenceDurationOptions = computed(() => [
 ])
 
 // Filters
+const filtersOpen = ref(false)
 const timeRange = ref('24h')
 const timeRangeOptions = computed(() => [
   { value: '5m', label: t('admin.ops.timeRange.5m') },
@@ -80,6 +82,15 @@ const emailSentOptions = computed(() => [
   { value: 'true', label: t('admin.ops.alertEvents.table.emailSent') },
   { value: 'false', label: t('admin.ops.alertEvents.table.emailIgnored') }
 ])
+
+const activeFilterCount = computed(() => Number(timeRange.value !== '24h') + Number(Boolean(severity.value)) + Number(Boolean(status.value)) + Number(emailSent.value !== ''))
+
+function resetFilters() {
+  timeRange.value = '24h'
+  severity.value = ''
+  status.value = ''
+  emailSent.value = ''
+}
 
 function buildQuery(overrides: Partial<AlertEventsQuery> = {}): AlertEventsQuery {
   const q: AlertEventsQuery = {
@@ -368,29 +379,22 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
 </script>
 
 <template>
-  <div class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-      <div>
-        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.alertEvents.title') }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertEvents.description') }}</p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <Select :model-value="timeRange" :options="timeRangeOptions" class="w-[120px]" @change="timeRange = String($event || '24h')" />
-        <Select :model-value="severity" :options="severityOptions" class="w-[88px]" @change="severity = String($event || '')" />
-        <Select :model-value="status" :options="statusOptions" class="w-[110px]" @change="status = String($event || '')" />
-        <Select :model-value="emailSent" :options="emailSentOptions" class="w-[110px]" @change="emailSent = String($event || '')" />
-        <button
-          class="flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-dark-700 dark:text-gray-300 dark:hover:bg-dark-600"
-          :disabled="loading"
-          @click="loadFirstPage"
-        >
-          <svg class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          {{ t('common.refresh') }}
+  <div class="pearl-alert-events">
+    <header class="pearl-alert-heading">
+      <h3>{{ t('admin.ops.alertEvents.title') }}</h3>
+      <div class="pearl-alert-actions">
+        <button type="button" data-testid="alert-filters-toggle" :aria-expanded="filtersOpen" aria-controls="pearl-alert-filters" @click="filtersOpen = !filtersOpen">
+          <SlidersHorizontal :size="14" aria-hidden="true" />{{ t('common.filter') }}<span v-if="activeFilterCount" class="pearl-alert-filter-count">{{ activeFilterCount }}</span><ChevronDown :size="13" aria-hidden="true" :class="{ 'pearl-alert-chevron-open': filtersOpen }" />
         </button>
+        <button type="button" :disabled="loading" @click="loadFirstPage"><RefreshCw :size="14" aria-hidden="true" :class="{ 'animate-spin': loading }" />{{ t('common.refresh') }}</button>
       </div>
+    </header>
+    <div v-show="filtersOpen" id="pearl-alert-filters" class="pearl-alert-filters">
+      <label>{{ t('admin.ops.systemLogs.timeRange') }}<Select :model-value="timeRange" :options="timeRangeOptions" @change="timeRange = String($event || '24h')" /></label>
+      <label>{{ t('admin.ops.alertEvents.table.severity') }}<Select :model-value="severity" :options="severityOptions" @change="severity = String($event || '')" /></label>
+      <label>{{ t('admin.ops.alertEvents.table.status') }}<Select :model-value="status" :options="statusOptions" @change="status = String($event || '')" /></label>
+      <label>{{ t('admin.ops.alertEvents.table.email') }}<Select :model-value="emailSent" :options="emailSentOptions" @change="emailSent = String($event || '')" /></label>
+      <button v-if="activeFilterCount" type="button" class="pearl-alert-reset" @click="resetFilters">{{ t('common.reset') }}</button>
     </div>
 
     <div v-if="loading" class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
@@ -401,7 +405,7 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
       {{ t('admin.ops.alertEvents.loading') }}
     </div>
 
-    <div v-else-if="empty" class="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400">
+    <div v-else-if="empty" class="pearl-alert-empty">
       {{ t('admin.ops.alertEvents.empty') }}
     </div>
 
@@ -702,3 +706,13 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
   </div>
 </template>
 
+
+
+<style scoped>
+.pearl-alert-events{container:pearl-alert-events/inline-size;min-width:0;border:1px solid var(--border);border-radius:14px;padding:18px;background:var(--surface);color:var(--text)}
+.pearl-alert-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;min-width:0}.pearl-alert-heading h3{margin:0;font-size:13px;font-weight:500}.pearl-alert-actions{display:flex;align-items:center;gap:6px;flex:none}.pearl-alert-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 9px;border:1px solid var(--border);border-radius:7px;font-size:11px;color:var(--muted);background:var(--surface)}.pearl-alert-actions button:hover,.pearl-alert-actions button[aria-expanded=true]{background:var(--surface-soft);color:var(--text)}.pearl-alert-actions button:disabled{opacity:.5}.pearl-alert-filter-count{display:grid;place-items:center;min-width:17px;height:17px;border-radius:5px;background:var(--accent-soft);color:var(--accent);font-variant-numeric:tabular-nums}.pearl-alert-chevron-open{transform:rotate(180deg)}
+.pearl-alert-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px;padding:14px;background:var(--surface-soft);border:1px solid var(--border);border-radius:10px}.pearl-alert-filters label{display:grid;gap:7px;min-width:0;font-size:11px;color:var(--muted)}.pearl-alert-reset{grid-column:1/-1;justify-self:start;font-size:11px;color:var(--accent)}.pearl-alert-empty{padding:18px;text-align:center;font-size:12px;color:var(--muted);border:1px dashed var(--border);border-radius:9px}
+.pearl-alert-events button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@container pearl-alert-events (max-width:580px){.pearl-alert-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container pearl-alert-events (max-width:340px){.pearl-alert-heading{align-items:flex-start;flex-direction:column;gap:10px}.pearl-alert-filters{padding:12px;gap:10px}}
+</style>

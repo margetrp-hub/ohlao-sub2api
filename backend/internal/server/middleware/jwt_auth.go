@@ -37,6 +37,11 @@ func jwtAuth(
 	auditService *service.AuditLogService,
 ) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if personalToken, ok := extractPersonalAPIKeyToken(c); ok {
+			handlePersonalAPIKeyAuth(c, personalToken)
+			return
+		}
+
 		// 从Authorization header中提取token
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
@@ -89,6 +94,10 @@ func jwtAuth(
 		// This check ensures tokens issued before a password change are rejected
 		if claims.TokenVersion != user.TokenVersion {
 			AbortWithError(c, 401, "TOKEN_REVOKED", "Token has been revoked (password changed)")
+			return
+		}
+		if authService.IsTokenRevokedForUser(c.Request.Context(), claims) {
+			AbortWithError(c, 401, "TOKEN_REVOKED", "Token has been revoked")
 			return
 		}
 

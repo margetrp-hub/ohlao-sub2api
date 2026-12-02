@@ -61,6 +61,7 @@ func NewGitHubReleaseClient(proxyURL string, allowDirectOnProxyError bool) servi
 		downloadClient = &http.Client{Timeout: 10 * time.Minute}
 	}
 	downloadClient = cloneHTTPClient(downloadClient)
+	downloadClient.CheckRedirect = githubDownloadCheckRedirect(downloadClient.CheckRedirect)
 
 	return &githubReleaseClient{
 		httpClient:         apiClient,
@@ -79,9 +80,49 @@ func isGitHubAPIURL(url *url.URL) bool {
 		strings.EqualFold(url.Host, "api.github.com")
 }
 
+func isGitHubAssetAPIURL(rawURL *url.URL) bool {
+	if !isGitHubAPIURL(rawURL) {
+		return false
+	}
+	parts := strings.Split(strings.Trim(rawURL.Path, "/"), "/")
+	return len(parts) == 6 &&
+		parts[0] == "repos" && parts[1] != "" && parts[2] != "" &&
+		parts[3] == "releases" && parts[4] == "assets" && parts[5] != "" &&
+		rawURL.RawQuery == "" && rawURL.Fragment == ""
+}
+
+func isGitHubDownloadURL(rawURL *url.URL) bool {
+	if rawURL == nil || !strings.EqualFold(rawURL.Scheme, "https") || rawURL.User != nil {
+		return false
+	}
+	if port := rawURL.Port(); port != "" && port != "443" {
+		return false
+	}
+	switch strings.ToLower(rawURL.Hostname()) {
+	case "api.github.com":
+		return isGitHubAssetAPIURL(rawURL)
+	case "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com":
+		return true
+	default:
+		return false
+	}
+}
+
 func githubAPICheckRedirect(previous func(*http.Request, []*http.Request) error) func(*http.Request, []*http.Request) error {
 	return func(req *http.Request, via []*http.Request) error {
 		if !isGitHubAPIURL(req.URL) {
+			req.Header.Del("Authorization")
+		}
+		if previous != nil {
+			return previous(req, via)
+		}
+		return nil
+	}
+}
+
+func githubDownloadCheckRedirect(previous func(*http.Request, []*http.Request) error) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if !isGitHubDownloadURL(req.URL) {
 			req.Header.Del("Authorization")
 		}
 		if previous != nil {
@@ -102,6 +143,28 @@ func (c *githubReleaseClient) newAPIRequest(ctx context.Context, url string) (*h
 		req.Header.Set("Authorization", "Bearer "+c.updateGitHubToken)
 	}
 	return req, nil
+}
+
+func (c *githubReleaseClient) newDownloadRequest(ctx context.Context, rawURL string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Sub2API-Updater")
+	if isGitHubAssetAPIURL(req.URL) {
+		req.Header.Set("Accept", "application/octet-stream")
+	}
+	if c.updateGitHubToken != "" && isGitHubDownloadURL(req.URL) {
+		req.Header.Set("Authorization", "Bearer "+c.updateGitHubToken)
+	}
+	return req, nil
+}
+
+func (c *githubReleaseClient) apiStatusError(statusCode int) error {
+	if statusCode == http.StatusNotFound && strings.TrimSpace(c.updateGitHubToken) == "" {
+		return fmt.Errorf("private OH LAO release repository requires server-side UPDATE_GITHUB_TOKEN (GitHub API returned %d)", statusCode)
+	}
+	return fmt.Errorf("GitHub API returned %d", statusCode)
 }
 
 func (c *githubReleaseClientError) FetchLatestRelease(ctx context.Context, repo string) (*service.GitHubRelease, error) {
@@ -135,7 +198,7 @@ func (c *githubReleaseClient) FetchLatestRelease(ctx context.Context, repo strin
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub API returned %d", resp.StatusCode)
+		return nil, c.apiStatusError(resp.StatusCode)
 	}
 
 	var release service.GitHubRelease
@@ -167,7 +230,7 @@ func (c *githubReleaseClient) FetchRecentReleases(ctx context.Context, repo stri
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub API returned %d", resp.StatusCode)
+		return nil, c.apiStatusError(resp.StatusCode)
 	}
 
 	var releases []*service.GitHubRelease
@@ -179,7 +242,7 @@ func (c *githubReleaseClient) FetchRecentReleases(ctx context.Context, repo stri
 }
 
 func (c *githubReleaseClient) DownloadFile(ctx context.Context, url, dest string, maxSize int64) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := c.newDownloadRequest(ctx, url)
 	if err != nil {
 		return err
 	}
@@ -227,12 +290,12 @@ func (c *githubReleaseClient) DownloadFile(ctx context.Context, url, dest string
 }
 
 func (c *githubReleaseClient) FetchChecksumFile(ctx context.Context, url string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := c.newDownloadRequest(ctx, url)
 	if err != nil {
 		return nil, err
 	}
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.downloadHTTPClient.Do(req)
 	if err != nil {
 		return nil, err
 	}

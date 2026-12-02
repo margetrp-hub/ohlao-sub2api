@@ -6,13 +6,13 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
-import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useAdminComplianceStore } from '@/stores/adminCompliance'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
-import { resolveRouteDocumentTitle } from './title'
+import { installPearlNavigationFeedback } from '@/ui/pearl/motion/pageMotion'
+import { initI18n } from '@/i18n'
 
 /**
  * Route definitions with lazy loading
@@ -31,7 +31,8 @@ const routes: RouteRecordRaw[] = [
 
   // ==================== Public Routes ====================
   {
-    path: '/home',
+    path: '/',
+    alias: '/home',
     name: 'Home',
     component: () => import('@/views/HomeView.vue'),
     meta: {
@@ -40,13 +41,22 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/docs',
+    name: 'PublicDocs',
+    component: () => import('@/ui/public/PublicDocs.vue'),
+    meta: { requiresAuth: false, title: '开发文档' }
+  },
+  { path: '/image', redirect: '/docs?page=image-generation' },
+  { path: '/video', redirect: '/docs?page=video-generation' },
+  {
     path: '/login',
     name: 'Login',
     component: () => import('@/views/auth/LoginView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'Login',
-      titleKey: 'home.login'
+      titleKey: 'auth.signIn'
     }
   },
   {
@@ -54,6 +64,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Register',
     component: () => import('@/views/auth/RegisterView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'Register',
       titleKey: 'auth.createAccount'
@@ -64,6 +75,7 @@ const routes: RouteRecordRaw[] = [
     name: 'EmailVerify',
     component: () => import('@/views/auth/EmailVerifyView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'Verify Email'
     }
@@ -84,6 +96,7 @@ const routes: RouteRecordRaw[] = [
     name: 'LinuxDoOAuthCallback',
     component: () => import('@/views/auth/LinuxDoCallbackView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'LinuxDo OAuth Callback',
       titleKey: 'auth.linuxdoCallbackPageTitle'
@@ -94,6 +107,7 @@ const routes: RouteRecordRaw[] = [
     name: 'WeChatOAuthCallback',
     component: () => import('@/views/auth/WechatCallbackView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'WeChat OAuth Callback',
       titleKey: 'auth.wechatCallbackPageTitle'
@@ -114,6 +128,7 @@ const routes: RouteRecordRaw[] = [
     name: 'DingTalkOAuthCallback',
     component: () => import('@/views/auth/DingTalkCallbackView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'DingTalk OAuth Callback',
       titleKey: 'auth.dingtalkCallbackPageTitle'
@@ -124,6 +139,7 @@ const routes: RouteRecordRaw[] = [
     name: 'dingtalk-email-completion',
     component: () => import('@/views/auth/DingTalkEmailCompletionView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'DingTalk Email Completion'
     }
@@ -133,6 +149,7 @@ const routes: RouteRecordRaw[] = [
     name: 'OIDCOAuthCallback',
     component: () => import('@/views/auth/OidcCallbackView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'OIDC OAuth Callback',
       titleKey: 'auth.oidcCallbackPageTitle'
@@ -143,6 +160,7 @@ const routes: RouteRecordRaw[] = [
     name: 'ForgotPassword',
     component: () => import('@/views/auth/ForgotPasswordView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'Forgot Password',
       titleKey: 'auth.forgotPasswordTitle'
@@ -153,6 +171,7 @@ const routes: RouteRecordRaw[] = [
     name: 'ResetPassword',
     component: () => import('@/views/auth/ResetPasswordView.vue'),
     meta: {
+      authLayout: true,
       requiresAuth: false,
       title: 'Reset Password'
     }
@@ -177,6 +196,8 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/model-plaza',
+    // /models belongs to the API gateway; the public browser catalog needs its own URL.
+    alias: '/catalog',
     name: 'ModelPlaza',
     component: () => import('@/views/ModelPlazaView.vue'),
     meta: {
@@ -185,12 +206,12 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'modelPlaza.title'
     }
   },
+  {
+    path: '/models',
+    redirect: '/catalog'
+  },
 
   // ==================== User Routes ====================
-  {
-    path: '/',
-    redirect: '/home'
-  },
   {
     path: '/dashboard',
     name: 'Dashboard',
@@ -201,6 +222,17 @@ const routes: RouteRecordRaw[] = [
       title: 'Dashboard',
       titleKey: 'dashboard.title',
       descriptionKey: 'dashboard.welcomeMessage'
+    }
+  },
+  {
+    path: '/keys/connect',
+    name: 'Connection',
+    component: () => import('@/views/user/ConnectionView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Connection guide',
+      titleKey: 'connection.title'
     }
   },
   {
@@ -262,6 +294,61 @@ const routes: RouteRecordRaw[] = [
       title: 'Affiliate',
       titleKey: 'affiliate.title',
       descriptionKey: 'affiliate.description'
+    }
+  },
+  {
+    path: '/affiliate/rebates',
+    name: 'AffiliateRebates',
+    component: () => import('@/views/user/AffiliateRebatesView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Cashback History',
+      titleKey: 'nav.cashbackHistory'
+    }
+  },
+  {
+    path: '/subsite-admin',
+    name: 'SubsiteAdmin',
+    component: () => import('@/views/user/SubsiteAdminView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Subsite Console',
+      titleKey: 'nav.subsiteWorkspace'
+    }
+  },
+  {
+    path: '/subsite-apply',
+    name: 'SubsiteApply',
+    component: () => import('@/views/user/SubsiteApplyView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Apply for Subsite',
+      titleKey: 'nav.subsiteApply'
+    }
+  },
+  {
+    path: '/tickets',
+    name: 'UserTickets',
+    component: () => import('@/views/user/TicketsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Tickets',
+      titleKey: 'nav.tickets'
+    }
+  },
+  {
+    path: '/team',
+    name: 'UserTeam',
+    component: () => import('@/views/user/TeamWorkspaceView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Enterprise Team',
+      titleKey: 'nav.team'
     }
   },
   {
@@ -411,7 +498,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/custom/:id',
     name: 'CustomPage',
-    component: () => import('@/views/user/CustomPageView.vue'),
+    component: () => import('@/ui/pearl/components/applications/PearlApplicationView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
@@ -513,6 +600,11 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'admin.channelMonitor.description'
     }
   },
+  // OHLAO_CHANNEL_MONITOR_CARDS_ROUTE
+  {
+    path: '/monitor/cards',
+    redirect: (to) => ({ path: '/monitor', query: { ...to.query, view: 'cards' } })
+  },
   {
     path: '/monitor',
     name: 'ChannelStatus',
@@ -546,6 +638,18 @@ const routes: RouteRecordRaw[] = [
       title: 'Account Management',
       titleKey: 'admin.accounts.title',
       descriptionKey: 'admin.accounts.description'
+    }
+  },
+  {
+    path: '/admin/account-health',
+    name: 'AdminAccountHealth',
+    component: () => import('@/views/admin/AccountHealthView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Account Health',
+      titleKey: 'admin.accountHealth.title',
+      descriptionKey: 'admin.accountHealth.description'
     }
   },
   {
@@ -698,6 +802,39 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'admin.affiliates.transfersDescription'
     }
   },
+  {
+    path: '/admin/subsites',
+    name: 'AdminSubsites',
+    component: () => import('@/views/admin/SubsitesView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Subsites',
+      titleKey: 'nav.subsites'
+    }
+  },
+  {
+    path: '/admin/tickets',
+    name: 'AdminTickets',
+    component: () => import('@/views/admin/TicketsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Ticket Management',
+      titleKey: 'nav.ticketManagement'
+    }
+  },
+  {
+    path: '/admin/teams',
+    name: 'AdminTeams',
+    component: () => import('@/views/admin/TeamsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+      title: 'Enterprise Teams',
+      titleKey: 'nav.teamManagement'
+    }
+  },
 
 
   // ==================== Payment Admin Routes ====================
@@ -772,6 +909,7 @@ let authInitialized = false
 
 // 初始化导航加载状态和预加载
 const navigationLoading = useNavigationLoadingState()
+installPearlNavigationFeedback(router, navigationLoading)
 // 延迟初始化预加载，传入 router 实例
 let routePrefetch: ReturnType<typeof useRoutePrefetch> | null = null
 const BACKEND_MODE_ALLOWED_PATHS = ['/login', '/key-usage', '/setup', '/payment/result', '/payment/airwallex', '/legal']
@@ -803,25 +941,14 @@ function isBackendModePublicRouteAllowed(path: string, hasPendingAuthSession: bo
 }
 
 router.beforeEach(async (to, _from, next) => {
-  // 开始导航加载状态
-  navigationLoading.startNavigation()
-
   const authStore = useAuthStore()
+  const appStore = useAppStore()
 
   // Restore auth state from localStorage on first navigation (page refresh)
   if (!authInitialized) {
     authStore.checkAuth()
     authInitialized = true
   }
-
-  // Set page title
-  const appStore = useAppStore()
-  const adminSettingsStore = useAdminSettingsStore()
-  const customMenuItems = [
-    ...(appStore.cachedPublicSettings?.custom_menu_items ?? []),
-    ...(authStore.isAdmin ? adminSettingsStore.customMenuItems : []),
-  ]
-  document.title = resolveRouteDocumentTitle(to, appStore.siteName, customMenuItems)
 
   // Check if route requires authentication
   const requiresAuth = to.meta.requiresAuth !== false // Default to true
@@ -854,7 +981,7 @@ router.beforeEach(async (to, _from, next) => {
       return
     }
     // Model Plaza:公开路由但受「启用开关 + 可选强制登录」双重控制(后端同口径 fail-closed)
-    if (to.path === '/model-plaza') {
+    if (to.path === '/model-plaza' || to.path === '/catalog') {
       if (!appStore.publicSettingsLoaded) {
         try {
           await appStore.fetchPublicSettings()
@@ -931,7 +1058,7 @@ router.beforeEach(async (to, _from, next) => {
   // 公共设置可能尚未加载（App.vue 的 onMounted 异步拉取晚于首次导航，且纯静态部署
   // 无 __APP_CONFIG__ 注入）。此时 cachedPublicSettings 为空会把 payment/risk_control
   // 误判为“未启用”而错误拦截，故这里先确保设置加载完成。
-  if ((to.meta.requiresPayment || to.meta.requiresRiskControl || to.meta.requiresSubscription) && !appStore.publicSettingsLoaded) {
+  if ((to.path === '/keys/connect' || to.meta.requiresPayment || to.meta.requiresRiskControl || to.meta.requiresSubscription) && !appStore.publicSettingsLoaded) {
     try {
       await appStore.fetchPublicSettings()
     } catch (error) {
@@ -941,6 +1068,10 @@ router.beforeEach(async (to, _from, next) => {
 
   // Only an explicit value from successfully loaded settings can disable a route.
   // A transient settings failure is unknown state, not a confirmed feature toggle.
+  if (to.path === '/keys/connect' && appStore.publicSettingsLoaded && appStore.cachedPublicSettings?.model_plaza_enabled === false) {
+    next('/keys')
+    return
+  }
   if (
     to.meta.requiresPayment &&
     appStore.publicSettingsLoaded &&
@@ -1005,9 +1136,18 @@ router.beforeEach(async (to, _from, next) => {
 /**
  * Navigation guard: End loading and trigger prefetch
  */
-router.afterEach((to) => {
-  // 结束导航加载状态
-  navigationLoading.endNavigation()
+router.beforeResolve(to => {
+  const scope = to.meta.authLayout
+    ? 'auth'
+    : (to.meta.requiresAdmin || to.path.startsWith('/admin') ? 'full' : 'user')
+  return Promise.all([
+    initI18n(scope),
+    !to.meta.authLayout && import('@/style.css'),
+  ]).then(() => undefined)
+})
+
+router.afterEach((to, _from, failure) => {
+  if (failure) return
 
   // 懒初始化预加载（首次导航时创建，传入 router 实例）
   if (!routePrefetch) {
@@ -1016,6 +1156,59 @@ router.afterEach((to) => {
   // 触发路由预加载（在浏览器空闲时执行）
   routePrefetch.triggerPrefetch(to)
 })
+
+const CHUNK_RELOAD_KEY = 'chunk_reload_attempted'
+
+function showChunkRecoveryBanner() {
+  if (typeof document === 'undefined' || document.getElementById('pearl-chunk-recovery-banner')) return
+  const bar = document.createElement('div')
+  bar.id = 'pearl-chunk-recovery-banner'
+  bar.setAttribute('role', 'alert')
+  bar.style.cssText =
+    'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100000400;display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:12px;border:1px solid var(--border,#4b4233);background:var(--surface,#24211b);color:var(--text,#f3ecdd);font:13px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.35);backdrop-filter:blur(10px);max-width:calc(100vw - 24px)'
+  const text = document.createElement('span')
+  text.textContent = '站点已发布新版本，请刷新页面以加载最新界面。'
+  const btn = document.createElement('button')
+  btn.type = 'button'
+  btn.textContent = '立即刷新'
+  btn.style.cssText =
+    'padding:6px 12px;border:0;border-radius:8px;background:var(--accent,#d6b879);color:var(--canvas,#151412);font-weight:600;cursor:pointer;white-space:nowrap'
+  btn.onclick = () => {
+    try { sessionStorage.removeItem(CHUNK_RELOAD_KEY) } catch { /* ignore */ }
+    window.location.reload()
+  }
+  bar.append(text, btn)
+  document.body.appendChild(bar)
+}
+
+function recoverFromChunkLoadError(): void {
+  const now = Date.now()
+  let lastReload: string | null = null
+  try {
+    lastReload = sessionStorage.getItem(CHUNK_RELOAD_KEY)
+  } catch {
+    lastReload = null
+  }
+  if (!lastReload || now - parseInt(lastReload, 10) > 10000) {
+    try {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, now.toString())
+    } catch {
+      // ignore storage failures
+    }
+    console.warn('Chunk load error detected, reloading page to fetch latest version...')
+    window.location.reload()
+  } else {
+    console.error('Chunk load error persists after reload. Showing recovery banner.')
+    showChunkRecoveryBanner()
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault()
+    recoverFromChunkLoadError()
+  })
+}
 
 /**
  * Navigation guard: Error handling
@@ -1029,22 +1222,11 @@ router.onError((error) => {
     error.message?.includes('Failed to fetch dynamically imported module') ||
     error.message?.includes('Loading chunk') ||
     error.message?.includes('Loading CSS chunk') ||
+    error.message?.includes('Importing a module script failed') ||
     error.name === 'ChunkLoadError'
 
   if (isChunkLoadError) {
-    // Avoid infinite reload loop by checking sessionStorage
-    const reloadKey = 'chunk_reload_attempted'
-    const lastReload = sessionStorage.getItem(reloadKey)
-    const now = Date.now()
-
-    // Allow reload if never attempted or more than 10 seconds ago
-    if (!lastReload || now - parseInt(lastReload) > 10000) {
-      sessionStorage.setItem(reloadKey, now.toString())
-      console.warn('Chunk load error detected, reloading page to fetch latest version...')
-      window.location.reload()
-    } else {
-      console.error('Chunk load error persists after reload. Please clear browser cache.')
-    }
+    recoverFromChunkLoadError()
   }
 })
 

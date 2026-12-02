@@ -1,18 +1,30 @@
 <script setup lang="ts">
-import { RouterView, useRouter, useRoute } from 'vue-router'
-import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ConfigProvider } from 'reka-ui'
 import Toast from '@/components/common/Toast.vue'
-import NavigationProgress from '@/components/common/NavigationProgress.vue'
-import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
+import NavigationProgress from '@/ui/pearl/motion/PearlNavigationProgress.vue'
+import PearlRouteOutlet from '@/components/layout/PearlRouteOutlet.vue'
+import { useUserDashboardStore } from '@/stores/userDashboard'
+import { installPearlPageMotion } from '@/ui/pearl/motion/pageMotion'
+import { installPearlScrollbarActivity } from '@/ui/pearl/motion/scrollbarActivity'
+import { resolveRekaScrollBody } from '@/ui/pearl/rekaConfig'
 import { resolveRouteDocumentTitle } from '@/router/title'
-import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
+import { resolveUiThemeBrandName, useUiTheme } from '@/theme/ui-theme-registry'
+import { pageFamilyFor } from '@/theme/page-composition'
 import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 
+const AdminComplianceDialog = defineAsyncComponent(() => import('@/components/admin/AdminComplianceDialog.vue'))
+const AnnouncementPopup = defineAsyncComponent(() => import('@/components/common/AnnouncementPopup.vue'))
+
 const router = useRouter()
+const pageMotion = installPearlPageMotion(router)
+const rekaScrollBody = resolveRekaScrollBody()
 const route = useRoute()
 const appStore = useAppStore()
 const authStore = useAuthStore()
@@ -20,13 +32,20 @@ const subscriptionStore = useSubscriptionStore()
 const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
 const adminSettingsStore = useAdminSettingsStore()
+const userDashboardStore = useUserDashboardStore()
+const { locale } = useI18n()
+const { activeThemeId } = useUiTheme()
+watch(() => route.name, name => {
+  document.documentElement.dataset.pageFamily = pageFamilyFor(String(name || ''))
+}, { immediate: true })
 
 function updateDocumentTitle() {
   const customMenuItems = [
     ...(appStore.cachedPublicSettings?.custom_menu_items ?? []),
     ...(authStore.isAdmin ? adminSettingsStore.customMenuItems : []),
   ]
-  document.title = resolveRouteDocumentTitle(route, appStore.siteName, customMenuItems, {
+  const documentBrandName = resolveUiThemeBrandName(activeThemeId.value, appStore.siteName)
+  document.title = resolveRouteDocumentTitle(route, documentBrandName, customMenuItems, {
     billingMode: resolveSiteBillingMode(appStore.cachedPublicSettings),
   })
 }
@@ -49,13 +68,17 @@ watch(
     () => route.meta.titleKey,
     () => appStore.siteName,
     () => appStore.cachedPublicSettings?.custom_menu_items,
+    () => appStore.cachedPublicSettings?.custom_menu_items?.length,
     () => appStore.cachedPublicSettings?.subscription_enabled,
     () => appStore.cachedPublicSettings?.payment_balance_disabled,
     () => authStore.isAdmin,
     () => adminSettingsStore.customMenuItems,
+    () => adminSettingsStore.customMenuItems.length,
+    () => locale.value,
+    () => activeThemeId.value,
   ],
   updateDocumentTitle,
-  { deep: true }
+  { immediate: true }
 )
 
 // Watch for authentication state and manage subscription data + announcements
@@ -89,10 +112,23 @@ watch(subscriptionFeatureEnabled, (enabled) => {
   }
 })
 
+const sessionIdentity = computed(() => authStore.isAuthenticated ? `${authStore.user?.id}:${authStore.user?.role}` : null)
+let announcementLoginTimer: ReturnType<typeof setTimeout> | undefined
+let stopScrollbarActivity: (() => void) | undefined
 watch(
-  () => authStore.isAuthenticated,
-  (isAuthenticated, oldValue) => {
-    if (isAuthenticated) {
+  sessionIdentity,
+  (session, previous) => {
+    clearTimeout(announcementLoginTimer)
+    if (previous || !session) {
+      userDashboardStore.reset()
+      subscriptionStore.clear()
+      announcementStore.reset()
+      adminComplianceStore.reset()
+      adminSettingsStore.reset()
+      appStore.sidebarScrollTop = 0
+      appStore.setMobileOpen(false)
+    }
+    if (session) {
       if (authStore.isAdmin) {
         adminComplianceStore.fetchStatus().catch((error) => {
           console.error('Failed to fetch admin compliance status:', error)
@@ -106,9 +142,11 @@ watch(
       }
 
       // Announcements: new login vs page refresh restore
-      if (oldValue === false) {
+      if (previous === null) {
         // New login: delay 3s then force fetch
-        setTimeout(() => announcementStore.fetchAnnouncements(true), 3000)
+        announcementLoginTimer = setTimeout(() => {
+          if (sessionIdentity.value === session) void announcementStore.fetchAnnouncements(true)
+        }, 3000)
       } else {
         // Page refresh restore (oldValue was undefined)
         announcementStore.fetchAnnouncements()
@@ -117,10 +155,6 @@ watch(
       // Register visibility change listener
       document.addEventListener('visibilitychange', onVisibilityChange)
     } else {
-      // User logged out: clear data and stop polling
-      subscriptionStore.clear()
-      announcementStore.reset()
-      adminComplianceStore.reset()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   },
@@ -128,18 +162,26 @@ watch(
 )
 
 // Route change trigger (throttled by store)
-router.afterEach(() => {
-  if (authStore.isAuthenticated) {
+const removeAnnouncementRouteHook = router.afterEach((_to, _from, failure) => {
+  if (!failure && authStore.isAuthenticated) {
     announcementStore.fetchAnnouncements()
   }
 })
 
 onBeforeUnmount(() => {
+  subscriptionStore.stopPolling()
+  pageMotion.dispose()
+  stopScrollbarActivity?.()
+  stopScrollbarActivity = undefined
+  clearTimeout(announcementLoginTimer)
+  removeAnnouncementRouteHook()
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('admin-compliance-required', onAdminComplianceRequired)
 })
 
 onMounted(async () => {
+  void pageMotion.reveal()
+  stopScrollbarActivity = installPearlScrollbarActivity()
   window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
 
   // Check if setup is needed
@@ -162,9 +204,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <NavigationProgress />
-  <RouterView />
-  <Toast />
-  <AnnouncementPopup />
-  <AdminComplianceDialog />
+  <ConfigProvider :scroll-body="rekaScrollBody">
+    <NavigationProgress />
+    <PearlRouteOutlet />
+    <Toast />
+    <AnnouncementPopup v-if="announcementStore.currentPopup" />
+    <AdminComplianceDialog v-if="adminComplianceStore.shouldShow" />
+  </ConfigProvider>
 </template>

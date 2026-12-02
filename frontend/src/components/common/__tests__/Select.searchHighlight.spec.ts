@@ -1,4 +1,4 @@
-import { DOMWrapper, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import Select from '../Select.vue'
@@ -30,6 +30,7 @@ async function search(query: string) {
 }
 
 async function enter() {
+  await flushPromises()
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   await nextTick()
 }

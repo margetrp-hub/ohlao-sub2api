@@ -120,6 +120,32 @@ func (_u *APIKeyUpdate) ClearGroupID() *APIKeyUpdate {
 	return _u
 }
 
+// SetGroupFallbackEnabled sets the "group_fallback_enabled" field.
+func (_u *APIKeyUpdate) SetGroupFallbackEnabled(v bool) *APIKeyUpdate {
+	_u.mutation.SetGroupFallbackEnabled(v)
+	return _u
+}
+
+// SetNillableGroupFallbackEnabled sets the "group_fallback_enabled" field if the given value is not nil.
+func (_u *APIKeyUpdate) SetNillableGroupFallbackEnabled(v *bool) *APIKeyUpdate {
+	if v != nil {
+		_u.SetGroupFallbackEnabled(*v)
+	}
+	return _u
+}
+
+// SetFallbackGroupIds sets the "fallback_group_ids" field.
+func (_u *APIKeyUpdate) SetFallbackGroupIds(v []int64) *APIKeyUpdate {
+	_u.mutation.SetFallbackGroupIds(v)
+	return _u
+}
+
+// AppendFallbackGroupIds appends value to the "fallback_group_ids" field.
+func (_u *APIKeyUpdate) AppendFallbackGroupIds(v []int64) *APIKeyUpdate {
+	_u.mutation.AppendFallbackGroupIds(v)
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *APIKeyUpdate) SetStatus(v string) *APIKeyUpdate {
 	_u.mutation.SetStatus(v)
@@ -593,6 +619,17 @@ func (_u *APIKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(apikey.FieldName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.GroupFallbackEnabled(); ok {
+		_spec.SetField(apikey.FieldGroupFallbackEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.FallbackGroupIds(); ok {
+		_spec.SetField(apikey.FieldFallbackGroupIds, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedFallbackGroupIds(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, apikey.FieldFallbackGroupIds, value)
+		})
+	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(apikey.FieldStatus, field.TypeString, value)
 	}
@@ -904,6 +941,32 @@ func (_u *APIKeyUpdateOne) SetNillableGroupID(v *int64) *APIKeyUpdateOne {
 // ClearGroupID clears the value of the "group_id" field.
 func (_u *APIKeyUpdateOne) ClearGroupID() *APIKeyUpdateOne {
 	_u.mutation.ClearGroupID()
+	return _u
+}
+
+// SetGroupFallbackEnabled sets the "group_fallback_enabled" field.
+func (_u *APIKeyUpdateOne) SetGroupFallbackEnabled(v bool) *APIKeyUpdateOne {
+	_u.mutation.SetGroupFallbackEnabled(v)
+	return _u
+}
+
+// SetNillableGroupFallbackEnabled sets the "group_fallback_enabled" field if the given value is not nil.
+func (_u *APIKeyUpdateOne) SetNillableGroupFallbackEnabled(v *bool) *APIKeyUpdateOne {
+	if v != nil {
+		_u.SetGroupFallbackEnabled(*v)
+	}
+	return _u
+}
+
+// SetFallbackGroupIds sets the "fallback_group_ids" field.
+func (_u *APIKeyUpdateOne) SetFallbackGroupIds(v []int64) *APIKeyUpdateOne {
+	_u.mutation.SetFallbackGroupIds(v)
+	return _u
+}
+
+// AppendFallbackGroupIds appends value to the "fallback_group_ids" field.
+func (_u *APIKeyUpdateOne) AppendFallbackGroupIds(v []int64) *APIKeyUpdateOne {
+	_u.mutation.AppendFallbackGroupIds(v)
 	return _u
 }
 
@@ -1409,6 +1472,17 @@ func (_u *APIKeyUpdateOne) sqlSave(ctx context.Context) (_node *APIKey, err erro
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(apikey.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.GroupFallbackEnabled(); ok {
+		_spec.SetField(apikey.FieldGroupFallbackEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.FallbackGroupIds(); ok {
+		_spec.SetField(apikey.FieldFallbackGroupIds, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedFallbackGroupIds(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, apikey.FieldFallbackGroupIds, value)
+		})
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(apikey.FieldStatus, field.TypeString, value)

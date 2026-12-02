@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -26,8 +27,11 @@ type PaymentWebhookHandler struct {
 // maxWebhookBodySize is the maximum allowed webhook request body size (1 MB).
 const maxWebhookBodySize = 1 << 20
 
-// webhookLogTruncateLen is the maximum length of raw body logged on verify failure.
-const webhookLogTruncateLen = 200
+// unknownOrderWebhookTotal counts webhook notifications for orders that are
+// no longer present locally. These callbacks are intentionally acknowledged
+// with 2xx, so the count keeps otherwise silent probe/misrouting traffic
+// observable in the structured warning logs.
+var unknownOrderWebhookTotal atomic.Uint64
 
 // NewPaymentWebhookHandler creates a new PaymentWebhookHandler.
 func NewPaymentWebhookHandler(paymentService *service.PaymentService, registry *payment.Registry) *PaymentWebhookHandler {
@@ -105,12 +109,7 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 
 	verifiedProvider, notification, err := verifyNotificationWithProviders(c.Request.Context(), providers, rawBody, headers)
 	if err != nil {
-		truncatedBody := rawBody
-		if len(truncatedBody) > webhookLogTruncateLen {
-			truncatedBody = truncatedBody[:webhookLogTruncateLen] + "...(truncated)"
-		}
 		slog.Error("[Payment Webhook] verify failed", "provider", providerKey, "error", err, "method", c.Request.Method, "bodyLen", len(rawBody))
-		slog.Debug("[Payment Webhook] verify failed body", "provider", providerKey, "rawBody", truncatedBody)
 		c.String(http.StatusBadRequest, "verify failed")
 		return
 	}
@@ -123,10 +122,15 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 		return
 	}
 
-	if err := h.paymentService.ConfirmNotificationUpstream(c.Request.Context(), verifiedProvider, notification); err != nil {
-		slog.Error("[Payment Webhook] upstream confirmation failed", "provider", resolvedProviderKey, "outTradeNo", notification.OrderID, "tradeNo", notification.TradeNo, "error", err)
-		c.String(http.StatusBadGateway, "confirm failed")
-		return
+	// EasyPay is verified once inside confirmPayment against the order's stored
+	// provider instance. That gate also keeps finalized-order acknowledgments
+	// independent of upstream availability and protects non-webhook callers.
+	if resolvedProviderKey != payment.TypeEasyPay {
+		if err := h.paymentService.ConfirmNotificationUpstream(c.Request.Context(), verifiedProvider, notification); err != nil {
+			slog.Error("[Payment Webhook] upstream confirmation failed", "provider", resolvedProviderKey, "outTradeNo", notification.OrderID, "tradeNo", notification.TradeNo, "error", err)
+			c.String(http.StatusBadGateway, "confirm failed")
+			return
+		}
 	}
 
 	if err := h.paymentService.HandlePaymentNotification(c.Request.Context(), notification, resolvedProviderKey); err != nil {
@@ -136,10 +140,12 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 		// retry for days and spam our error logs. We still emit a WARN so the
 		// event is discoverable in logs.
 		if errors.Is(err, service.ErrOrderNotFound) {
+			unknownOrderCount := unknownOrderWebhookTotal.Add(1)
 			slog.Warn("[Payment Webhook] unknown order, acking to stop retries",
 				"provider", resolvedProviderKey,
 				"outTradeNo", notification.OrderID,
 				"tradeNo", notification.TradeNo,
+				"count", unknownOrderCount,
 			)
 			writeSuccessResponse(c, resolvedProviderKey)
 			return

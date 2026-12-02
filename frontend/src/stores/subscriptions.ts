@@ -4,17 +4,16 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, onScopeDispose } from 'vue'
+import { createVisiblePolling } from '@/utils/visiblePolling'
 import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 
 // Cache TTL: 60 seconds
 const CACHE_TTL_MS = 60_000
 
-// Request generation counter to invalidate stale in-flight responses
-let requestGeneration = 0
-
 export const useSubscriptionStore = defineStore('subscriptions', () => {
+  let requestGeneration = 0
   // State
   const activeSubscriptions = ref<UserSubscription[]>([])
   const loading = ref(false)
@@ -24,8 +23,12 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
   // In-flight request deduplication
   let activePromise: Promise<UserSubscription[]> | null = null
 
-  // Auto-refresh interval
-  let pollerInterval: ReturnType<typeof setInterval> | null = null
+  const polling = createVisiblePolling({
+    intervalMs: 5 * 60 * 1000,
+    resumeDelayMs: 900,
+    isStale: () => !lastFetchedAt.value || Date.now() - lastFetchedAt.value >= CACHE_TTL_MS,
+    refresh: () => fetchActiveSubscriptions().catch(error => { console.error('Subscription polling failed:', error) }),
+  })
 
   // Computed
   const hasActiveSubscriptions = computed(() => activeSubscriptions.value.length > 0)
@@ -48,7 +51,7 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
     }
 
     // Return in-flight request if exists (deduplication)
-    if (activePromise && !force) {
+    if (activePromise) {
       return activePromise
     }
 
@@ -60,7 +63,7 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
       .getActiveSubscriptions()
       .then((data) => {
         if (currentGeneration === requestGeneration) {
-          activeSubscriptions.value = data
+          if (JSON.stringify(activeSubscriptions.value) !== JSON.stringify(data)) activeSubscriptions.value = data
           loaded.value = true
           lastFetchedAt.value = Date.now()
         }
@@ -83,26 +86,17 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
   }
 
   /**
-   * Start auto-refresh polling 
+   * Start auto-refresh polling
    */
   function startPolling() {
-    if (pollerInterval) return
-
-    pollerInterval = setInterval(() => {
-      fetchActiveSubscriptions(true).catch((error) => {
-        console.error('Subscription polling failed:', error)
-      })
-    }, 5 * 60 * 1000)
+    polling.start()
   }
 
   /**
    * Stop auto-refresh polling
    */
   function stopPolling() {
-    if (pollerInterval) {
-      clearInterval(pollerInterval)
-      pollerInterval = null
-    }
+    polling.stop()
   }
 
   /**
@@ -122,13 +116,19 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
    * Invalidate cache (force next fetch to reload)
    */
   function invalidateCache() {
+    requestGeneration++
+    activePromise = null
+    loading.value = false
     lastFetchedAt.value = null
   }
+
+  onScopeDispose(stopPolling)
 
   return {
     // State
     activeSubscriptions,
     loading,
+    loaded,
     hasActiveSubscriptions,
 
     // Actions

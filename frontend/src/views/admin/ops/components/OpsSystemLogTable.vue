@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { ChevronDown, SlidersHorizontal } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import LogRetentionSelect from './LogRetentionSelect.vue'
+import PearlLogSettings from '@/ui/pearl/components/ops/PearlLogSettings.vue'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
@@ -41,6 +42,8 @@ const health = ref<OpsSystemLogSinkHealth>({
 const runtimeLoading = ref(false)
 const runtimeConfigLoaded = ref(false)
 const runtimeSaving = ref(false)
+const runtimeSettingsOpen = ref(false)
+const runtimeSavedSnapshot = ref('')
 const runtimeConfig = reactive<OpsRuntimeLogConfig>({
   level: 'info',
   persist_access_logs: false,
@@ -52,6 +55,8 @@ const runtimeConfig = reactive<OpsRuntimeLogConfig>({
   retention_days: 30,
   request_retention_days: 90
 })
+const runtimeConfigDirty = computed(() => runtimeConfigLoaded.value && runtimeSavedSnapshot.value !== JSON.stringify(runtimeConfig))
+const runtimeSettingsVisible = computed(() => runtimeSettingsOpen.value || runtimeConfigDirty.value || runtimeSaving.value)
 
 const filters = reactive({
   time_range: '1h' as '5m' | '30m' | '1h' | '6h' | '24h' | '7d' | '30d',
@@ -69,19 +74,6 @@ const filters = reactive({
   model: '',
   q: ''
 })
-
-const runtimeLevelOptions = [
-  { value: 'debug', label: 'debug' },
-  { value: 'info', label: 'info' },
-  { value: 'warn', label: 'warn' },
-  { value: 'error', label: 'error' }
-]
-
-const stacktraceLevelOptions = [
-  { value: 'none', label: 'none' },
-  { value: 'error', label: 'error' },
-  { value: 'fatal', label: 'fatal' }
-]
 
 const timeRangeOptions = [
   { value: '5m', label: '5m' },
@@ -244,6 +236,7 @@ const loadRuntimeConfig = async () => {
     runtimeConfig.stacktrace_level = cfg.stacktrace_level
     runtimeConfig.retention_days = cfg.retention_days
     runtimeConfig.request_retention_days = cfg.request_retention_days ?? 90
+    runtimeSavedSnapshot.value = JSON.stringify(runtimeConfig)
     runtimeConfigLoaded.value = true
   } catch (err: any) {
     console.error('[OpsSystemLogTable] Failed to load runtime log config', err)
@@ -272,6 +265,7 @@ const saveRuntimeConfig = async () => {
     runtimeConfig.stacktrace_level = saved.stacktrace_level
     runtimeConfig.retention_days = saved.retention_days
     runtimeConfig.request_retention_days = saved.request_retention_days ?? 90
+    runtimeSavedSnapshot.value = JSON.stringify(runtimeConfig)
     appStore.showSuccess(t('admin.ops.systemLogs.runtimeConfigActive'))
   } catch (err: any) {
     console.error('[OpsSystemLogTable] Failed to save runtime log config', err)
@@ -297,7 +291,9 @@ const resetRuntimeConfig = async () => {
     runtimeConfig.stacktrace_level = saved.stacktrace_level
     runtimeConfig.retention_days = saved.retention_days
     runtimeConfig.request_retention_days = saved.request_retention_days ?? 90
+    runtimeSavedSnapshot.value = JSON.stringify(runtimeConfig)
     appStore.showSuccess(t('admin.ops.systemLogs.runtimeConfigReset'))
+    runtimeConfigLoaded.value = true
     await fetchHealth()
   } catch (err: any) {
     console.error('[OpsSystemLogTable] Failed to reset runtime log config', err)
@@ -413,67 +409,15 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-dark-700 dark:bg-dark-800/70">
-      <div class="mb-2 flex items-center justify-between">
-        <div class="text-xs font-semibold text-gray-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.runtimeConfig') }}</div>
-        <span v-if="runtimeLoading" class="text-xs text-gray-500">{{ t('common.loading') }}</span>
-      </div>
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.level') }}
-          <Select v-model="runtimeConfig.level" class="mt-1" :options="runtimeLevelOptions" />
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.stacktraceThreshold') }}
-          <Select v-model="runtimeConfig.stacktrace_level" class="mt-1" :options="stacktraceLevelOptions" />
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.samplingInitial') }}
-          <input v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input mt-1" />
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.samplingThereafter') }}
-          <input v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input mt-1" />
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.retentionDays') }}
-          <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" class="mt-1" />
-          <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.retentionDaysHint') }}</span>
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.requestRetentionDays') }}
-          <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever class="mt-1" />
-          <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</span>
-        </label>
-        <div class="md:col-span-2 xl:col-span-6">
-          <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <input v-model="runtimeConfig.caller" type="checkbox" />
-                {{ t('admin.ops.systemLogs.caller') }}
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <input v-model="runtimeConfig.enable_sampling" type="checkbox" />
-                {{ t('admin.ops.systemLogs.sampling') }}
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <input v-model="runtimeConfig.persist_access_logs" type="checkbox" />
-                {{ t('admin.ops.systemLogs.persistAccessLogs') }}
-              </label>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-              <button type="button" class="btn btn-primary btn-sm" :disabled="runtimeSaving || runtimeLoading || !runtimeConfigLoaded" @click="saveRuntimeConfig">
-                {{ runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply') }}
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" :disabled="runtimeSaving" @click="resetRuntimeConfig">
-                {{ t('admin.ops.systemLogs.resetDefaults') }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.persistAccessLogsHint') }}</p>
-      <p v-if="health.last_error" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}</p>
+    <div class="pearl-log-settings-toolbar">
+      <button type="button" class="pearl-log-settings-toggle" data-testid="log-settings-toggle" :aria-expanded="runtimeSettingsVisible" aria-controls="pearl-log-settings-panel" :disabled="runtimeSaving || runtimeConfigDirty" @click="runtimeSettingsOpen = !runtimeSettingsOpen">
+        <SlidersHorizontal :size="14" aria-hidden="true" />{{ t('opsControls.retentionSettings') }}<ChevronDown :size="13" aria-hidden="true" :class="{ 'pearl-log-settings-chevron-open': runtimeSettingsVisible }" />
+      </button>
+      <span v-if="runtimeConfigDirty" class="pearl-log-settings-unsaved" role="status">{{ t('opsControls.unsavedChanges') }}</span>
+      <span v-else-if="!runtimeLoading && !runtimeConfigLoaded" class="pearl-log-settings-load-error">{{ t('common.loadFailed') }}</span>
+    </div>
+    <div v-show="runtimeSettingsVisible" id="pearl-log-settings-panel">
+      <PearlLogSettings :config="runtimeConfig" :loading="runtimeLoading" :saving="runtimeSaving" :loaded="runtimeConfigLoaded" :last-error="health.last_error" @update:config="value => Object.assign(runtimeConfig, value)" @save="saveRuntimeConfig" @reset="resetRuntimeConfig" @retry="loadRuntimeConfig" />
     </div>
 
     <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-5">
@@ -599,3 +543,7 @@ onMounted(async () => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.pearl-log-settings-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:14px}.pearl-log-settings-toggle{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:7px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--muted);font-size:12px;line-height:1.5}.pearl-log-settings-toggle:hover,.pearl-log-settings-toggle[aria-expanded=true]{background:var(--surface-soft);color:var(--text)}.pearl-log-settings-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pearl-log-settings-toggle:disabled{cursor:default}.pearl-log-settings-chevron-open{transform:rotate(180deg)}.pearl-log-settings-unsaved,.pearl-log-settings-load-error{font-size:11px;color:var(--warning,#9a701c)}.pearl-log-settings-load-error{color:var(--danger,#b14848)}
+</style>

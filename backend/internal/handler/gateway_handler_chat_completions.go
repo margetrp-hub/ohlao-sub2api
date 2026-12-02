@@ -372,10 +372,16 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 			var failoverErr *service.UpstreamFailoverError
 			if errors.As(err, &failoverErr) {
 				if c.Writer.Size() != writerSizeBeforeForward {
+					h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
 					h.handleCCFailoverExhausted(c, failoverErr, true)
 					return
 				}
 				action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+				if action != FailoverCanceled {
+					if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || action == FailoverExhausted {
+						h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
+					}
+				}
 				switch action {
 				case FailoverContinue:
 					continue
@@ -387,6 +393,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 					return
 				}
 			}
+			h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, err)
 			upstreamErrorAlreadyCommunicated := gatewayForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
 			wroteFallback := false
 			if !upstreamErrorAlreadyCommunicated {
@@ -406,6 +413,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 		}
 
 		// 6. Record usage
+		h.gatewayService.ObserveAccountCircuitSuccess(account)
 		submitForwardUsage(result)
 		return
 	}
@@ -423,6 +431,7 @@ func (h *GatewayHandler) chatCompletionsErrorResponse(c *gin.Context, status int
 
 // handleCCFailoverExhausted writes a failover-exhausted error in CC format.
 func (h *GatewayHandler) handleCCFailoverExhausted(c *gin.Context, lastErr *service.UpstreamFailoverError, streamStarted bool) {
+	markGroupFallbackExhausted(c, lastErr)
 	if streamStarted {
 		return
 	}
@@ -445,6 +454,9 @@ func (h *GatewayHandler) handleCCFailoverExhausted(c *gin.Context, lastErr *serv
 	statusCode := http.StatusBadGateway
 	if lastErr != nil && lastErr.StatusCode > 0 {
 		statusCode = lastErr.StatusCode
+	}
+	if lastErr != nil && service.IsSensitiveUpstreamFinancialOrCredentialError(lastErr.StatusCode, lastErr.ResponseBody, service.ExtractUpstreamErrorMessage(lastErr.ResponseBody)) {
+		statusCode = http.StatusBadGateway
 	}
 	if lastErr != nil && service.IsOpenAISilentRefusalErrorBody(lastErr.ResponseBody) {
 		service.SetOpsUpstreamError(c, statusCode, service.OpenAISilentRefusalClientMessage(), "")

@@ -1,24 +1,44 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <PearlKeysLayout class="keys-page-layout" :title="t('keys.title')" :count="pagination.total">
+      <template #summary>
+        <div class="keys-summary-strip">
+          <span class="keys-summary-pill">
+            <span class="pearl-live-dot" aria-hidden="true" />
+            <span>{{ isZh ? `活跃 ${activeKeyCount} / ${apiKeys.length}` : `${activeKeyCount} / ${apiKeys.length} active` }}</span>
+          </span>
+          <a href="/keys/connect" class="keys-summary-pill keys-summary-link">
+            {{ isZh ? '接入配置' : 'Connect' }} →
+          </a>
+        </div>
+      </template>
       <template #filters>
-        <div class="flex flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-3">
+        <div class="keys-filter-stack flex flex-col gap-3">
+          <div class="keys-filter-row">
             <SearchInput
               v-model="filterSearch"
               :placeholder="t('keys.searchPlaceholder')"
-              class="w-full sm:w-64"
+              class="keys-search"
               @search="onFilterChange"
             />
             <Select
               :model-value="filterGroupId"
-              class="w-40"
+              class="keys-group-filter"
               :options="groupFilterOptions"
               @update:model-value="onGroupFilterChange"
-            />
+            >
+              <template #selected="{ option }">
+                <PearlGroupBadge v-if="option && typeof option.value === 'number' && option.value > 0" :group-id="option.value" :name="String(option.label || '')" :platform="String(option.platform || '')" />
+                <span v-else>{{ option?.label || t('keys.allGroups') }}</span>
+              </template>
+              <template #option="{ option }">
+                <PearlGroupBadge v-if="typeof option.value === 'number' && option.value > 0" :group-id="option.value" :name="String(option.label || '')" :platform="String(option.platform || '')" />
+                <span v-else>{{ option.label }}</span>
+              </template>
+            </Select>
             <Select
               :model-value="filterStatus"
-              class="w-40"
+              class="keys-status-filter"
               :options="statusFilterOptions"
               @update:model-value="onStatusFilterChange"
             />
@@ -48,7 +68,7 @@
       </template>
 
       <template #actions>
-        <div class="flex justify-end gap-3">
+        <div class="keys-page-actions flex justify-end gap-3">
           <button
             @click="loadApiKeys"
             :disabled="loading"
@@ -70,7 +90,7 @@
             </button>
             <div
               v-if="showColumnDropdown"
-              class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+              class="pearl-popover-menu absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto py-1"
             >
               <button
                 v-for="col in toggleableColumns"
@@ -91,16 +111,25 @@
           </div>
           <button @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
             <Icon name="plus" size="md" class="mr-2" />
-            {{ t('keys.createKey') }}
+            <span class="keys-create-label">{{ t('keys.createKey') }}</span>
           </button>
         </div>
       </template>
 
       <template #table>
+        <div v-if="usageFailed && !loadError" class="pearl-table-error" role="status">
+          {{ t('keys.usageUnavailable') }}
+          <button type="button" class="btn btn-secondary" :disabled="loading || usageLoading" @click="retryUsage">{{ t('common.retry') }}</button>
+        </div>
+        <div class="keys-workspace">
         <DataTable
+          class="keys-data-table"
           :columns="columns"
           :data="apiKeys"
-          :loading="loading"
+          :loading="loading && !listReady"
+          :refreshing="loading && listReady"
+          :error="loadError"
+          @retry="loadApiKeys"
           selectable
           row-key="id"
           :selected-keys="selectedIds"
@@ -109,6 +138,8 @@
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"
+          :inspected-key="inspectedKeyId"
+          :expanded-row-key="inlineDetails ? inspectedKeyId : null"
           @sort="handleSort"
         >
           <template #cell-id="{ value }">
@@ -116,13 +147,13 @@
           </template>
 
           <template #cell-key="{ value, row }">
-            <div class="flex items-center gap-2">
-              <code class="code text-xs">
+            <div class="key-readout-group flex items-center gap-2">
+              <code class="key-api-readout code text-xs">
                 {{ maskApiKey(value) }}
               </code>
               <button
                 @click="copyToClipboard(value, row.id)"
-                class="rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
+                class="key-copy-control rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
                 :class="
                   copiedKeyId === row.id
                     ? 'text-green-500'
@@ -142,8 +173,14 @@
           </template>
 
           <template #cell-name="{ value, row }">
-            <div class="flex items-center gap-1.5">
-              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+            <div class="key-identity">
+              <span class="key-identity-mark"><Icon name="key" size="sm" /></span>
+              <div class="key-identity-copy">
+              <div class="flex items-center gap-1.5">
+              <button type="button" class="key-name-button"
+                :aria-expanded="inspectedKeyId === row.id" @click="inspectKey(row.id)">
+                <Icon name="chevronRight" size="xs" />{{ value }}
+              </button>
               <Icon
                 v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
                 name="shield"
@@ -151,35 +188,44 @@
                 class="text-blue-500"
                 :title="t('keys.ipRestrictionEnabled')"
               />
+              </div>
+              <button v-if="!isColumnVisible('key')" type="button" class="key-inline-secret" :title="t('keys.copyToClipboard')" @click="copyToClipboard(row.key, row.id)"><code>{{ maskApiKey(row.key) }}</code><Icon :name="copiedKeyId === row.id ? 'check' : 'clipboard'" size="xs" /></button>
+              </div>
             </div>
           </template>
 
           <template #cell-group="{ row }">
-            <div class="group/dropdown relative">
+            <KeyGroupMenu
+              :open="groupSelectorKeyId === row.id"
+              :groups="groupOptions"
+              :current-id="row.group_id"
+              :automatic="row.group_fallback_enabled"
+              :loading="groupsLoading"
+              :busy="updatingGroupKeyId !== null"
+              :error="groupMenuError || groupsError"
+              @update:open="setGroupMenuOpen(row.id, $event)"
+              @select="(groupId, platform) => changeGroup(row, groupId, platform)"
+              @retry="loadGroups"
+              @automatic="openAutomaticGroups(row)"
+            >
               <button
-                :ref="(el) => setGroupButtonRef(row.id, el)"
-                @click="openGroupSelector(row)"
-                class="-mx-2 -my-1 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-dark-700"
+                type="button"
+                class="key-group-control"
                 :title="t('keys.clickToChangeGroup')"
               >
-                <GroupBadge
+                <PearlGroupBadge
                   v-if="row.group"
+                  :group-id="row.group.id"
                   :name="row.group.name"
                   :platform="row.group.platform"
-                  :subscription-type="row.group.subscription_type"
-                  :rate-multiplier="row.group.rate_multiplier"
-                  :user-rate-multiplier="userGroupRates[row.group.id]"
-                  :peak-rate-enabled="row.group.peak_rate_enabled"
-                  :peak-start="row.group.peak_start"
-                  :peak-end="row.group.peak_end"
-                  :peak-rate-multiplier="row.group.peak_rate_multiplier"
+                  :rate="row.group.rate_multiplier"
+                  :user-rate="userGroupRates[row.group.id]"
                 />
                 <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
                   t('keys.noGroup')
                 }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
                 <svg
-                  class="h-3.5 w-3.5 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
+                  class="key-group-sort h-3.5 w-3.5 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -192,70 +238,28 @@
                   />
                 </svg>
               </button>
-            </div>
+            </KeyGroupMenu>
+            <button v-if="row.group_fallback_enabled" type="button" class="key-fallback-summary" data-testid="key-fallback-summary" @click="editKey(row)">{{ t('keys.autoGroup.summary', { count: row.fallback_group_ids?.length || 0 }) }}</button>
           </template>
 
-          <template #cell-current_concurrency="{ value }">
+          <template #cell-current_concurrency="{ value, row }">
             <span
               :class="[
-                'inline-flex min-w-8 items-center justify-center rounded px-2 py-1 text-sm font-semibold tabular-nums',
+                'key-concurrency-readout inline-flex min-w-8 items-center justify-center rounded px-2 py-1 text-sm font-semibold tabular-nums',
                 (value ?? 0) > 0
                   ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
                   : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
               ]"
             >
-              {{ value ?? 0 }}
+              {{ row.max_concurrency && row.max_concurrency > 0 ? `${value ?? 0}/${row.max_concurrency}` : (value ?? 0) }}
             </span>
           </template>
 
           <template #cell-usage="{ row }">
-            <div class="text-sm">
-              <div class="flex items-center gap-1.5">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.today') }}:</span>
-                <span
-                  v-if="usageLoading && !usageStats[row.id]"
-                  data-test="usage-pending"
-                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
-                />
-                <span v-else class="font-medium text-gray-900 dark:text-white">
-                  ${{ (usageStats[row.id]?.today_actual_cost ?? 0).toFixed(4) }}
-                </span>
-              </div>
-              <div class="mt-0.5 flex items-center gap-1.5">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}:</span>
-                <span
-                  v-if="usageLoading && !usageStats[row.id]"
-                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
-                />
-                <span v-else class="font-medium text-gray-900 dark:text-white">
-                  ${{ (usageStats[row.id]?.total_actual_cost ?? 0).toFixed(4) }}
-                </span>
-              </div>
-              <!-- Quota progress (if quota is set) -->
-              <div v-if="row.quota > 0" class="mt-1.5">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('keys.quota') }}:</span>
-                  <span :class="[
-                    'font-medium',
-                    row.quota_used >= row.quota ? 'text-red-500' :
-                    row.quota_used >= row.quota * 0.8 ? 'text-yellow-500' :
-                    'text-gray-900 dark:text-white'
-                  ]">
-                    ${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}
-                  </span>
-                </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.quota_used >= row.quota ? 'bg-red-500' :
-                      row.quota_used >= row.quota * 0.8 ? 'bg-yellow-500' :
-                      'bg-primary-500'
-                    ]"
-                    :style="{ width: Math.min((row.quota_used / row.quota) * 100, 100) + '%' }"
-                  />
-                </div>
-              </div>
+            <div class="workspace-key-usage">
+              <span>{{ t('keys.today') }} <Skeleton v-if="usageLoading && !usageStats[row.id]" data-test="usage-pending" width="3.5rem" height=".75rem" /><strong v-else>{{ usageStats[row.id] ? `$${usageStats[row.id].today_actual_cost.toFixed(4)}` : '—' }}</strong></span>
+              <span>{{ t('keys.total') }} {{ usageStats[row.id] ? `$${usageStats[row.id].total_actual_cost.toFixed(4)}` : '—' }}</span>
+              <span v-if="row.quota > 0" class="key-quota-caption">{{ t('keys.quota') }} ${{ (row.quota_used ?? 0).toFixed(2) }} / ${{ row.quota.toFixed(2) }}</span>
             </div>
           </template>
 
@@ -370,8 +374,8 @@
           </template>
 
           <template #cell-status="{ value }">
-            <span :class="[
-              'badge',
+            <span :data-status="value" :class="[
+              'key-status-indicator badge',
               value === 'active' ? 'badge-success' :
               value === 'quota_exhausted' ? 'badge-warning' :
               value === 'expired' ? 'badge-danger' :
@@ -400,66 +404,91 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
+            <div class="key-actions flex items-center gap-1" data-actions-layout="responsive">
               <!-- Use Key Button -->
               <button
                 @click="openUseKeyModal(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
+                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
+                data-action="use"
+                :title="t('keys.useKey')"
               >
                 <Icon name="terminal" size="sm" />
-                <span class="text-xs">{{ t('keys.useKey') }}</span>
+                <span class="key-action-label text-xs lg:sr-only">{{ t('keys.useKey') }}</span>
               </button>
               <!-- Import to CC Switch Button -->
               <button
                 v-if="!publicSettings?.hide_ccs_import_button"
                 @click="importToCcswitch(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+                data-action="import"
+                :title="t('keys.importToCcSwitch')"
               >
                 <Icon name="upload" size="sm" />
-                <span class="text-xs">{{ t('keys.importToCcSwitch') }}</span>
+                <span class="key-action-label text-xs lg:sr-only">{{ t('keys.importToCcSwitch') }}</span>
               </button>
               <!-- Toggle Status Button -->
               <button
                 @click="toggleKeyStatus(row)"
                 :class="[
-                  'flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors',
+                  'key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors',
                   row.status === 'active'
                     ? 'text-gray-500 hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
                     : 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
                 ]"
+                :data-action="row.status === 'active' ? 'disable' : 'enable'"
+                :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
               >
                 <Icon v-if="row.status === 'active'" name="ban" size="sm" />
                 <Icon v-else name="checkCircle" size="sm" />
-                <span class="text-xs">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
+                <span class="key-action-label text-xs lg:sr-only">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
               </button>
               <!-- Edit Button -->
               <button
                 @click="editKey(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                data-action="edit"
+                :title="t('common.edit')"
               >
                 <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit') }}</span>
+                <span class="key-action-label text-xs lg:sr-only">{{ t('common.edit') }}</span>
               </button>
               <!-- Delete Button -->
               <button
                 @click="confirmDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                class="key-action-button key-action-button--danger flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                data-action="delete"
+                :title="t('common.delete')"
               >
                 <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete') }}</span>
+                <span class="key-action-label text-xs lg:sr-only">{{ t('common.delete') }}</span>
               </button>
             </div>
           </template>
 
           <template #empty>
             <EmptyState
-              :title="t('keys.noKeysYet')"
-              :description="t('keys.createFirstKey')"
-              :action-text="t('keys.createKey')"
-              @action="showCreateModal = true"
-            />
+              :title="loadError ? t('keys.failedToLoad') : hasFilters ? t('workspace.noResults') : t('keys.noKeysYet')"
+              :description="loadError || hasFilters ? '' : t('keys.createFirstKey')"
+              :action-text="loadError ? t('workspace.retry') : hasFilters ? t('common.reset') : t('keys.createKey')"
+              :action-icon="!loadError && !hasFilters"
+              @action="handleEmptyAction"
+            >
+              <template #icon>
+                <Icon :name="loadError ? 'xCircle' : hasFilters ? 'search' : 'key'" size="lg" />
+              </template>
+            </EmptyState>
+          </template>
+          <template #expanded-row="{ row }">
+            <KeyInspector :api-key="row" inline :copied="copiedKeyId === row.id"
+              @close="inspectedKeyId = null" @copy="copyToClipboard($event.key, $event.id)" @edit="editKey" />
           </template>
         </DataTable>
+        <Transition name="workspace-detail">
+          <KeyInspector v-if="!inlineDetails && inspectedKey" :api-key="inspectedKey"
+            :copied="copiedKeyId === inspectedKey.id" @close="inspectedKeyId = null"
+            @copy="copyToClipboard($event.key, $event.id)" @edit="editKey" />
+        </Transition>
+        </div>
       </template>
 
       <template #pagination>
@@ -472,18 +501,19 @@
           @update:pageSize="handlePageSizeChange"
         />
       </template>
-    </TablePageLayout>
+    </PearlKeysLayout>
 
     <!-- Create/Edit Modal -->
     <BaseDialog
       :show="showCreateModal || showEditModal"
       :title="showEditModal ? t('keys.editKey') : t('keys.createKey')"
       width="normal"
+      presentation="modal"
       @close="closeModals"
     >
       <form id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
         <div>
-          <label class="input-label">{{ t('keys.nameLabel') }}</label>
+          <label for="key-form-name" class="input-label">{{ t('keys.nameLabel') }}</label>
           <input
             v-model="formData.name"
             type="text"
@@ -491,45 +521,37 @@
             class="input"
             :placeholder="t('keys.namePlaceholder')"
             data-tour="key-form-name"
+            id="key-form-name"
           />
         </div>
 
-        <fieldset v-if="!showEditModal" data-tour="key-form-provider">
+        <fieldset data-tour="key-form-provider">
           <legend class="input-label">{{ t('keys.providerLabel') }}</legend>
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div class="key-platform-grid">
             <label
               v-for="provider in createProviderOptions"
-              :key="provider.value"
+              :key="provider.key"
               class="relative min-w-0"
               :class="provider.count === 0 ? 'cursor-not-allowed' : 'cursor-pointer'"
             >
               <input
                 type="radio"
                 name="key-provider"
-                :value="provider.value"
-                :checked="createProvider === provider.value"
+                :value="provider.key"
+                :checked="createProvider === provider.key"
                 :disabled="provider.count === 0"
                 class="peer sr-only"
-                @change="selectCreateProvider(provider.value)"
+                @change="selectCreateProvider(provider.key)"
               />
               <span
                 class="flex h-full flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-3 text-center transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-50/60 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40 dark:border-dark-600 dark:bg-dark-800 dark:peer-checked:border-primary-500 dark:peer-checked:bg-primary-500/10"
                 :class="provider.count > 0 && 'hover:border-primary-300 dark:hover:border-primary-700'"
               >
-                <span class="flex h-8 items-center justify-center gap-1.5" aria-hidden="true">
-                  <span
-                    v-for="platform in KEY_GROUP_PROVIDER_ICONS[provider.value]"
-                    :key="platform"
-                    class="flex h-8 w-8 items-center justify-center rounded-lg"
-                    :class="platformBadgeLightClass(platform)"
-                  >
-                    <PlatformIcon :platform="platform" size="lg" />
-                  </span>
-                </span>
+                <span class="key-platform-mark" :style="{ color: provider.color }" aria-hidden="true"><PlatformIcon :platform="provider.iconPlatform" size="lg" /></span>
                 <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ provider.label }}</span>
               </span>
               <span
-                v-if="createProvider === provider.value"
+                v-if="createProvider === provider.key"
                 class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-500 text-white"
                 aria-hidden="true"
               >
@@ -537,18 +559,19 @@
               </span>
             </label>
           </div>
-          <p class="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400" aria-live="polite">
-            {{ groups.length === 0 ? t('common.noGroupsAvailable') : t(`keys.providerHints.${createProvider}`) }}
-          </p>
+          <p v-if="groupsLoading" class="input-hint" role="status">正在加载可用平台…</p>
+          <p v-else-if="groupsError" class="input-hint text-red-600" role="alert">{{ groupsError }} <button type="button" class="underline" @click="loadGroups">重新加载</button></p>
+          <p v-else-if="!groups.length" class="input-hint">{{ t('common.noGroupsAvailable') }}</p>
         </fieldset>
 
         <div>
           <label class="input-label" for="key-form-group">{{ t('keys.groupLabel') }}</label>
           <Select
-            :key="showEditModal ? 'edit' : createProvider"
+            :key="createProvider || 'unselected'"
             id="key-form-group"
             :aria-label="t('keys.groupLabel')"
-            v-model="formData.group_id"
+            :model-value="formData.group_id"
+            @update:model-value="setPrimaryGroup"
             :options="formGroupOptions"
             :placeholder="t('keys.selectGroup')"
             :empty-text="t('common.noGroupsAvailable')"
@@ -557,21 +580,17 @@
             data-tour="key-form-group"
           >
             <template #selected="{ option }">
-              <GroupBadge
+              <PearlGroupBadge
                 v-if="option"
+                :group-id="(option as unknown as GroupOption).value"
                 :name="(option as unknown as GroupOption).label"
                 :platform="(option as unknown as GroupOption).platform"
-                :subscription-type="(option as unknown as GroupOption).subscriptionType"
-                :rate-multiplier="(option as unknown as GroupOption).rate"
-                :user-rate-multiplier="(option as unknown as GroupOption).userRate"
-                :peak-rate-enabled="(option as unknown as GroupOption).peakRateEnabled"
-                :peak-start="(option as unknown as GroupOption).peakStart"
-                :peak-end="(option as unknown as GroupOption).peakEnd"
-                :peak-rate-multiplier="(option as unknown as GroupOption).peakRateMultiplier"
               />
               <span v-else class="text-gray-400">{{ t('keys.selectGroup') }}</span>
             </template>
             <template #option="{ option, selected }">
+              <div class="key-form-group-option">
+              <PearlGroupBadge :group-id="(option as unknown as GroupOption).value" :name="(option as unknown as GroupOption).label" :platform="(option as unknown as GroupOption).platform" />
               <GroupOptionItem
                 :name="(option as unknown as GroupOption).label"
                 :platform="(option as unknown as GroupOption).platform"
@@ -585,9 +604,14 @@
                 :description="(option as unknown as GroupOption).description"
                 :selected="selected"
               />
+              </div>
             </template>
           </Select>
         </div>
+
+        <KeyGroupFallback :enabled="formData.group_fallback_enabled" :selected-ids="formData.fallback_group_ids" :groups="groupOptions" :primary-id="formData.group_id"
+          :disabled="submitting" :loading="groupsLoading" :error="fallbackError || formSaveError" :notice="fallbackChangeNotice"
+          @update:enabled="setFallbackEnabled" @update:selected-ids="setFallbackIds" />
 
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal" class="space-y-3">
@@ -741,6 +765,25 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Max Concurrency Section -->
+        <div>
+          <label class="input-label">
+            {{ isZh ? '单 Key 并发上限（0 = 不限制）' : 'Per-Key Max Concurrency (0 = unlimited)' }}
+          </label>
+          <input
+            v-model.number="formData.max_concurrency"
+            type="number"
+            min="0"
+            max="10000"
+            step="1"
+            class="input"
+            :placeholder="isZh ? '0（不限制，推荐单机脚本设 3~10）' : '0 (unlimited)'"
+          />
+          <p class="input-hint">
+            {{ isZh ? '限制同一时间该 Key 最多并行发起的请求数，防止单一脚本跑死把整个账号并发槽位占满。' : 'Caps concurrent in-flight requests for this key (0–10000, 0 means unlimited).' }}
+          </p>
         </div>
 
         <!-- Rate Limit Section -->
@@ -1136,89 +1179,28 @@
       </template>
     </BaseDialog>
 
-    <!-- Group Selector Dropdown (Teleported to body to avoid overflow clipping) -->
-    <Teleport to="body">
-      <div
-        v-if="groupSelectorKeyId !== null && dropdownPosition"
-        ref="dropdownRef"
-        class="animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
-        style="pointer-events: auto !important;"
-        :style="{
-          top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
-          bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
-          left: dropdownPosition.left + 'px'
-        }"
-      >
-        <!-- Search box -->
-        <div class="border-b border-gray-100 p-2 dark:border-dark-700">
-          <div class="relative">
-            <svg class="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              v-model="groupSearchQuery"
-              type="text"
-              class="w-full rounded-lg border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none focus:border-primary-300 focus:ring-1 focus:ring-primary-300 dark:border-dark-600 dark:bg-dark-700 dark:text-white dark:placeholder-gray-500 dark:focus:border-primary-600 dark:focus:ring-primary-600"
-              :placeholder="t('keys.searchGroup')"
-              @click.stop
-            />
-          </div>
-        </div>
-        <!-- Group list -->
-        <div class="max-h-80 overflow-y-auto p-1.5">
-          <button
-            v-for="option in filteredGroupOptions"
-            :key="option.value ?? 'null'"
-            @click="changeGroup(selectedKeyForGroup!, option.value)"
-            :class="[
-              'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors',
-              'border-b border-gray-100 last:border-0 dark:border-dark-700',
-              selectedKeyForGroup?.group_id === option.value ||
-              (!selectedKeyForGroup?.group_id && option.value === null)
-                ? 'bg-primary-50 dark:bg-primary-900/20'
-                : 'hover:bg-gray-100 dark:hover:bg-dark-700'
-            ]"
-            :title="option.description || undefined"
-          >
-            <GroupOptionItem
-              :name="option.label"
-              :platform="option.platform"
-              :subscription-type="option.subscriptionType"
-              :rate-multiplier="option.rate"
-              :user-rate-multiplier="option.userRate"
-              :peak-rate-enabled="option.peakRateEnabled"
-              :peak-start="option.peakStart"
-              :peak-end="option.peakEnd"
-              :peak-rate-multiplier="option.peakRateMultiplier"
-              :description="option.description"
-              :selected="
-                selectedKeyForGroup?.group_id === option.value ||
-                (!selectedKeyForGroup?.group_id && option.value === null)
-              "
-            />
-          </button>
-          <!-- Empty state when search has no results -->
-          <div v-if="filteredGroupOptions.length === 0" class="py-4 text-center text-sm text-gray-400 dark:text-gray-500">
-            {{ t('keys.noGroupFound') }}
-          </div>
-        </div>
-      </div>
-    </Teleport>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
+	import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
-import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { useKeyList } from '@/components/keys/useKeyList'
 
-const { t } = useI18n()
-import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+import { keysAPI, authAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import Skeleton from '@/components/common/Skeleton.vue'
+import PearlKeysLayout from '@/ui/pearl/components/keys/PearlKeysLayout.vue'
+import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
+import KeyGroupMenu from '@/ui/pearl/components/keys/KeyGroupMenu.vue'
+import KeyGroupFallback from '@/ui/pearl/components/keys/KeyGroupFallback.vue'
+import { availablePlatforms, canSelectGroup, groupsForPlatform, type KeyGroupOption as GroupOption } from '@/ui/pearl/components/keys/groupOptions'
+import { platformMeta } from '@/ui/pearl/lib/platforms'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'
 	import Pagination from '@/components/common/Pagination.vue'
@@ -1230,16 +1212,14 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import Icon from '@/components/icons/Icon.vue'
 	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
-	import GroupBadge from '@/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
-	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
+	import type { ApiKey, CreateApiKeyRequest, Group, PublicSettings, UpdateApiKeyRequest } from '@/types'
 import type { Column } from '@/components/common/types'
-import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
 import { maskApiKey } from '@/utils/maskApiKey'
+import { useMediaQuery } from '@vueuse/core'
+import KeyInspector from '@/components/user/KeyInspector.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
-import { platformBadgeLightClass } from '@/utils/platformColors'
-import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 import {
   CC_SWITCH_USAGE_SCRIPT,
   buildCcSwitchImportDeeplink,
@@ -1253,21 +1233,26 @@ const formatDateTimeLocal = (isoDate: string): string => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-interface GroupOption {
-  value: number
-  label: string
-  description: string | null
-  rate: number
-  userRate: number | null
-  peakRateEnabled: boolean
-  peakStart: string
-  peakEnd: string
-  peakRateMultiplier: number
-  subscriptionType: SubscriptionType
-  platform: GroupPlatform
-}
-
 const appStore = useAppStore()
+const desktopWorkspace = useMediaQuery('(min-width: 1024px)')
+const inlineDetails = computed(() => !desktopWorkspace.value)
+const { apiKeys, selectedIds, inspectedKeyId, handleSelectionChange, filterSearch, filterGroupId,
+  filterStatus, hasFilters, onFilterChange, onGroupFilterChange, onStatusFilterChange, handlePageChange,
+  handlePageSizeChange, handleSort, loadApiKeys, loading, listReady, loadError, pagination,
+  usageStats, usageLoading, usageFailed, retryUsage } = useKeyList()
+const inspectedKey = computed(() => apiKeys.value.find(key => key.id === inspectedKeyId.value))
+const activeKeyCount = computed(() => apiKeys.value.filter(key => key.status === 'active').length)
+
+function inspectKey(id: number) { inspectedKeyId.value = inspectedKeyId.value === id ? null : id }
+function handleEmptyAction() {
+  if (loadError.value) { void loadApiKeys(); return }
+  if (hasFilters.value) {
+    filterSearch.value = ''; filterStatus.value = ''; filterGroupId.value = ''
+    onFilterChange()
+    return
+  }
+  showCreateModal.value = true
+}
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
@@ -1275,7 +1260,7 @@ const allColumns = computed<Column[]>(() => [
   { key: 'name', label: t('common.name'), sortable: true },
   { key: 'id', label: t('keys.id'), sortable: true },
   { key: 'key', label: t('keys.apiKey'), sortable: false },
-  { key: 'group', label: t('keys.group'), sortable: true },
+  { key: 'group', label: t('keys.group'), sortable: false },
   { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true },
   { key: 'usage', label: t('keys.usage'), sortable: false },
   { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
@@ -1289,6 +1274,7 @@ const allColumns = computed<Column[]>(() => [
 
 const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
 const DEFAULT_HIDDEN_COLUMNS = ['id', 'rate_limit', 'last_used_at', 'last_used_ip']
+const WORKSPACE_HIDDEN_COLUMNS = new Set([...DEFAULT_HIDDEN_COLUMNS, 'key', 'current_concurrency', 'expires_at', 'created_at'])
 const HIDDEN_COLUMNS_KEY = 'api-key-hidden-columns'
 const COLUMN_SETTINGS_VERSION_KEY = 'api-key-column-settings-version'
 const COLUMN_SETTINGS_VERSION = 3
@@ -1302,6 +1288,9 @@ const toggleableColumns = computed(() =>
 )
 
 const hiddenColumns = reactive<Set<string>>(new Set())
+const hasColumnPreferences = ref(false)
+const effectiveHiddenColumns = computed(() => !hasColumnPreferences.value
+  ? WORKSPACE_HIDDEN_COLUMNS : hiddenColumns)
 
 const saveColumnsToStorage = () => {
   try {
@@ -1318,6 +1307,7 @@ const loadSavedColumns = () => {
     const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
     if (saved) {
       const parsed = JSON.parse(saved) as string[]
+      hasColumnPreferences.value = true
       const validColumnKeys = new Set(allColumns.value.map((col) => col.key))
       parsed
         .filter((key) =>
@@ -1351,6 +1341,12 @@ const loadSavedColumns = () => {
 
 const toggleColumn = (key: string) => {
   if (ALWAYS_VISIBLE_COLUMNS.has(key)) return
+  if (!hasColumnPreferences.value) {
+    const defaults = [...effectiveHiddenColumns.value]
+    hiddenColumns.clear()
+    defaults.forEach(column => hiddenColumns.add(column))
+    hasColumnPreferences.value = true
+  }
   if (hiddenColumns.has(key)) {
     hiddenColumns.delete(key)
   } else {
@@ -1359,21 +1355,14 @@ const toggleColumn = (key: string) => {
   saveColumnsToStorage()
 }
 
-const isColumnVisible = (key: string) => !hiddenColumns.has(key)
+const isColumnVisible = (key: string) => !effectiveHiddenColumns.value.has(key)
 
 const columns = computed<Column[]>(() =>
-  allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
+  allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !effectiveHiddenColumns.value.has(col.key))
 )
 
-const apiKeys = ref<ApiKey[]>([])
-const selectedIds = ref<number[]>([])
 const showBulkEditModal = ref(false)
 const selectedApiKeys = computed(() => apiKeys.value.filter((key) => selectedIds.value.includes(key.id)))
-
-const handleSelectionChange = (ids: Array<string | number>) => {
-  const visibleIds = new Set(apiKeys.value.map((key) => key.id))
-  selectedIds.value = [...new Set(ids.map(Number))].filter((id) => visibleIds.has(id))
-}
 
 const handleBulkUpdated = (succeededIds: number[]) => {
   const succeeded = new Set(succeededIds)
@@ -1382,29 +1371,12 @@ const handleBulkUpdated = (succeededIds: number[]) => {
 }
 
 const groups = ref<Group[]>([])
-const loading = ref(false)
+const groupsLoading = ref(false)
+const groupsError = ref('')
 const submitting = ref(false)
 const now = ref(new Date())
 let resetTimer: ReturnType<typeof setInterval> | null = null
-const usageStats = ref<Record<string, BatchApiKeyUsageStats>>({})
-const usageLoading = ref(false)
 const userGroupRates = ref<Record<number, number>>({})
-
-const pagination = ref({
-  page: 1,
-  page_size: getPersistedPageSize(),
-  total: 0,
-  pages: 0
-})
-const sortState = ref({
-  sort_by: 'created_at',
-  sort_order: 'desc' as 'asc' | 'desc'
-})
-
-// Filter state
-const filterSearch = ref('')
-const filterStatus = ref('')
-const filterGroupId = ref<string | number>('')
 
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
@@ -1418,30 +1390,19 @@ const pendingCcsRow = ref<ApiKey | null>(null)
 const selectedKey = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
+const updatingGroupKeyId = ref<number | null>(null)
+const groupMenuError = ref('')
+const fallbackError = ref('')
+const formSaveError = ref('')
+const fallbackChangeNotice = ref('')
 const publicSettings = ref<PublicSettings | null>(null)
-const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
-const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
-const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
-let abortController: AbortController | null = null
-
-// Get the currently selected key for group change
-const selectedKeyForGroup = computed(() => {
-  if (groupSelectorKeyId.value === null) return null
-  return apiKeys.value.find((k) => k.id === groupSelectorKeyId.value) || null
-})
-
-const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance | null) => {
-  if (el instanceof HTMLElement) {
-    groupButtonRefs.value.set(keyId, el)
-  } else {
-    groupButtonRefs.value.delete(keyId)
-  }
-}
 
 const formData = ref({
   name: '',
   group_id: null as number | null,
+  group_fallback_enabled: false,
+  fallback_group_ids: [] as number[],
   status: 'active' as 'active' | 'inactive',
   use_custom_key: false,
   custom_key: '',
@@ -1451,6 +1412,7 @@ const formData = ref({
   // Quota settings (empty = unlimited)
   enable_quota: false,
   quota: null as number | null,
+  max_concurrency: null as number | null,
   // Rate limit settings
   enable_rate_limit: false,
   rate_limit_5h: null as number | null,
@@ -1493,7 +1455,7 @@ const shouldSubmitEditStatus = (key: ApiKey, status: 'active' | 'inactive') => {
 const groupFilterOptions = computed(() => [
   { value: '', label: t('keys.allGroups') },
   { value: 0, label: t('keys.noGroup') },
-  ...groups.value.map((g) => ({ value: g.id, label: g.name }))
+  ...groups.value.map((g) => ({ value: g.id, label: g.name, platform: g.platform }))
 ])
 
 const statusFilterOptions = computed(() => [
@@ -1503,22 +1465,6 @@ const statusFilterOptions = computed(() => [
   { value: 'quota_exhausted', label: t('keys.status.quota_exhausted') },
   { value: 'expired', label: t('keys.status.expired') }
 ])
-
-const onFilterChange = () => {
-  selectedIds.value = []
-  pagination.value.page = 1
-  loadApiKeys()
-}
-
-const onGroupFilterChange = (value: string | number | boolean | null) => {
-  filterGroupId.value = value as string | number
-  onFilterChange()
-}
-
-const onStatusFilterChange = (value: string | number | boolean | null) => {
-  filterStatus.value = value as string
-  onFilterChange()
-}
 
 // Convert groups to Select options format with rate multiplier and subscription type
 const groupOptions = computed(() =>
@@ -1537,44 +1483,59 @@ const groupOptions = computed(() =>
   }))
 )
 
-const createProvider = ref<KeyGroupProvider>('anthropic')
-const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS.map((value) => ({
-  value,
-  label: t(`keys.providers.${value}`),
-  count: groups.value.filter((group) => getKeyGroupProvider(group.platform) === value).length
-})))
+const createProvider = ref<string | null>(null)
+const createProviderOptions = computed(() => availablePlatforms(groupOptions.value))
+const formGroupOptions = computed(() => groupsForPlatform(groupOptions.value, createProvider.value))
 
-const formGroupOptions = computed(() => showEditModal.value
-  ? groupOptions.value
-  : groupOptions.value.filter((group) => getKeyGroupProvider(group.platform) === createProvider.value)
-)
+const sameFallbackIds = (a: number[], b: number[]) => JSON.stringify([...a].sort((x, y) => x - y)) === JSON.stringify([...b].sort((x, y) => x - y))
 
-const selectCreateProvider = (provider: KeyGroupProvider) => {
+const clearIncompatibleFallbacks = (primaryId: number | null, platform: string | null) => {
+  const kept = formData.value.fallback_group_ids.filter(id => id !== primaryId && canSelectGroup(groupOptions.value, platform, id))
+  const removed = formData.value.fallback_group_ids.filter(id => !kept.includes(id))
+  if (removed.length) {
+    fallbackChangeNotice.value = t('keys.autoGroup.removed', { groups: removed.map(id => groups.value.find(group => group.id === id)?.name || `#${id}`).join('、') })
+    formData.value.fallback_group_ids = kept
+  }
+  fallbackError.value = ''
+  formSaveError.value = ''
+}
+
+const setPrimaryGroup = (value: string | number | boolean | null) => {
+  const next = typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
+  if (formData.value.group_id === next) return
+  formData.value.group_id = next
+  clearIncompatibleFallbacks(next, createProvider.value)
+}
+
+const setFallbackEnabled = (value: boolean) => {
+  formData.value.group_fallback_enabled = value
+  fallbackError.value = ''
+  formSaveError.value = ''
+}
+
+const setFallbackIds = (ids: number[]) => {
+  formData.value.fallback_group_ids = [...new Set(ids)]
+  fallbackError.value = ''
+  formSaveError.value = ''
+}
+
+const selectCreateProvider = (provider: string) => {
+  if (!createProviderOptions.value.some(option => option.key === provider)) return
   if (createProvider.value === provider) return
   createProvider.value = provider
   formData.value.group_id = null
+  clearIncompatibleFallbacks(null, provider)
 }
 
 // Also handles groups arriving after the create dialog has already opened.
 watch([showCreateModal, createProviderOptions], ([isOpen, providers], [wasOpen]) => {
   if (!isOpen) return
-  if (!wasOpen || !providers.some((provider) => provider.value === createProvider.value && provider.count > 0)) {
-    selectCreateProvider(providers.find((provider) => provider.count > 0)?.value ?? 'anthropic')
+  if (!wasOpen || !providers.some((provider) => provider.key === createProvider.value)) {
+    createProvider.value = providers[0]?.key ?? null
   }
   if (!formGroupOptions.value.some((group) => group.value === formData.value.group_id)) {
     formData.value.group_id = null
   }
-})
-
-// Group dropdown search
-const groupSearchQuery = ref('')
-const filteredGroupOptions = computed(() => {
-  const query = groupSearchQuery.value.trim().toLowerCase()
-  if (!query) return groupOptions.value
-  return groupOptions.value.filter((opt) => {
-    return opt.label.toLowerCase().includes(query) ||
-      (opt.description && opt.description.toLowerCase().includes(query))
-  })
 })
 
 const copyToClipboard = async (text: string, keyId: number) => {
@@ -1587,81 +1548,17 @@ const copyToClipboard = async (text: string, keyId: number) => {
   }
 }
 
-const isAbortError = (error: unknown) => {
-  if (!error || typeof error !== 'object') return false
-  const { name, code } = error as { name?: string; code?: string }
-  return name === 'AbortError' || code === 'ERR_CANCELED'
-}
-
-const loadApiKeys = async () => {
-  abortController?.abort()
-  const controller = new AbortController()
-  abortController = controller
-  const { signal } = controller
-  loading.value = true
-  usageLoading.value = false
-  try {
-    // Build filters
-    const filters: {
-      search?: string
-      status?: string
-      group_id?: number | string
-      sort_by?: string
-      sort_order?: 'asc' | 'desc'
-    } = {}
-    if (filterSearch.value) filters.search = filterSearch.value
-    if (filterStatus.value) filters.status = filterStatus.value
-    if (filterGroupId.value !== '') filters.group_id = filterGroupId.value
-    filters.sort_by = sortState.value.sort_by
-    filters.sort_order = sortState.value.sort_order
-
-    const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, filters, {
-      signal
-    })
-    if (signal.aborted) return
-    apiKeys.value = response.items
-    handleSelectionChange(selectedIds.value)
-    pagination.value.total = response.total
-    pagination.value.pages = response.pages
-
-    // 用量统计要聚合 30 天的 usage_logs，可能比列表慢很多：不阻塞表格渲染，单独加载
-    usageLoading.value = response.items.length > 0
-    if (response.items.length > 0) {
-      void loadUsageStats(response.items.map((k) => k.id), signal)
-    }
-  } catch (error) {
-    if (isAbortError(error)) {
-      return
-    }
-    appStore.showError(t('keys.failedToLoad'))
-  } finally {
-    if (abortController === controller) {
-      loading.value = false
-    }
-  }
-}
-
-const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
-  try {
-    const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, { signal })
-    if (signal.aborted) return
-    usageStats.value = usageResponse.stats
-  } catch (e) {
-    if (!isAbortError(e)) {
-      console.error('Failed to load usage stats:', e)
-    }
-  } finally {
-    if (!signal.aborted) {
-      usageLoading.value = false
-    }
-  }
-}
-
 const loadGroups = async () => {
+  if (groupsLoading.value) return
+  groupsLoading.value = true
+  groupsError.value = ''
   try {
     groups.value = await userGroupsAPI.getAvailable()
   } catch (error) {
+    groupsError.value = '可用分组加载失败，请重试。'
     console.error('Failed to load groups:', error)
+  } finally {
+    groupsLoading.value = false
   }
 }
 
@@ -1691,34 +1588,19 @@ const closeUseKeyModal = () => {
   selectedKey.value = null
 }
 
-const handlePageChange = (page: number) => {
-  selectedIds.value = []
-  pagination.value.page = page
-  loadApiKeys()
-}
-
-const handlePageSizeChange = (pageSize: number) => {
-  selectedIds.value = []
-  pagination.value.page_size = pageSize
-  pagination.value.page = 1
-  loadApiKeys()
-}
-
-const handleSort = (key: string, order: 'asc' | 'desc') => {
-  selectedIds.value = []
-  sortState.value.sort_by = key
-  sortState.value.sort_order = order
-  pagination.value.page = 1
-  loadApiKeys()
-}
-
 const editKey = (key: ApiKey) => {
+  fallbackError.value = ''
+  formSaveError.value = ''
+  fallbackChangeNotice.value = ''
   selectedKey.value = key
+  createProvider.value = platformMeta(key.group?.platform || groups.value.find(group => group.id === key.group_id)?.platform).key
   const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
   const hasExpiration = !!key.expires_at
   formData.value = {
     name: key.name,
     group_id: key.group_id,
+    group_fallback_enabled: key.group_fallback_enabled ?? false,
+    fallback_group_ids: [...(key.fallback_group_ids || [])],
     status: key.status === 'quota_exhausted' || key.status === 'expired' ? 'inactive' : key.status,
     use_custom_key: false,
     custom_key: '',
@@ -1727,6 +1609,7 @@ const editKey = (key: ApiKey) => {
     ip_blacklist: (key.ip_blacklist || []).join('\n'),
     enable_quota: key.quota > 0,
     quota: key.quota > 0 ? key.quota : null,
+    max_concurrency: key.max_concurrency && key.max_concurrency > 0 ? key.max_concurrency : null,
     enable_rate_limit: (key.rate_limit_5h > 0) || (key.rate_limit_1d > 0) || (key.rate_limit_7d > 0),
     rate_limit_5h: key.rate_limit_5h || null,
     rate_limit_1d: key.rate_limit_1d || null,
@@ -1736,6 +1619,16 @@ const editKey = (key: ApiKey) => {
     expiration_date: key.expires_at ? formatDateTimeLocal(key.expires_at) : ''
   }
   showEditModal.value = true
+}
+
+const openAutomaticGroups = async (key: ApiKey) => {
+  editKey(key)
+  await nextTick()
+  await nextTick()
+  if (!showEditModal.value || selectedKey.value?.id !== key.id) return
+  const control = document.getElementById('key-group-fallback')
+  control?.focus({ preventScroll: true })
+  control?.scrollIntoView({ block: 'center', behavior: 'auto' })
 }
 
 const toggleKeyStatus = async (key: ApiKey) => {
@@ -1751,61 +1644,46 @@ const toggleKeyStatus = async (key: ApiKey) => {
   }
 }
 
-const openGroupSelector = (key: ApiKey) => {
-  if (groupSelectorKeyId.value === key.id) {
-    groupSelectorKeyId.value = null
-    dropdownPosition.value = null
-  } else {
-    const buttonEl = groupButtonRefs.value.get(key.id)
-    if (buttonEl) {
-      const rect = buttonEl.getBoundingClientRect()
-      const dropdownEstHeight = 400 // estimated max dropdown height
-      const dropdownEstWidth = Math.min(380, window.innerWidth - 16)
-      const spaceBelow = window.innerHeight - rect.bottom
-      const spaceAbove = rect.top
-      // 夹取 left，避免窄屏下浮层超出视口右缘
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - dropdownEstWidth - 8))
-
-      if (spaceBelow < dropdownEstHeight && spaceAbove > spaceBelow) {
-        // Not enough space below, pop upward
-        dropdownPosition.value = {
-          bottom: window.innerHeight - rect.top + 4,
-          left
-        }
-      } else {
-        // Default: pop downward
-        dropdownPosition.value = {
-          top: rect.bottom + 4,
-          left
-        }
-      }
-    }
-    groupSelectorKeyId.value = key.id
-    groupSearchQuery.value = ''
-  }
+const setGroupMenuOpen = (keyId: number, open: boolean) => {
+  if (updatingGroupKeyId.value !== null) return
+  groupSelectorKeyId.value = open ? keyId : null
+  groupMenuError.value = ''
 }
 
-const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
-  groupSelectorKeyId.value = null
-  dropdownPosition.value = null
-  if (key.group_id === newGroupId) return
-
+const changeGroup = async (key: ApiKey, newGroupId: number, platform: string) => {
+  if (updatingGroupKeyId.value !== null) return
+  if (!canSelectGroup(groupOptions.value, platform, newGroupId)) {
+    groupMenuError.value = '此分组不属于所选平台，或已经不可用。请重新选择。'
+    return
+  }
+  if (key.group_id === newGroupId) { groupSelectorKeyId.value = null; return }
+  const savedFallbacks = key.fallback_group_ids || []
+  const originalPlatform = platformMeta(key.group?.platform || groups.value.find(group => group.id === key.group_id)?.platform).key
+  if ((key.group_fallback_enabled || savedFallbacks.length) && (originalPlatform !== platform || savedFallbacks.some(id => id === newGroupId || !canSelectGroup(groupOptions.value, platform, id)))) {
+    editKey(key)
+    createProvider.value = platform
+    setPrimaryGroup(newGroupId)
+    groupSelectorKeyId.value = null
+    return
+  }
+  updatingGroupKeyId.value = key.id
+  groupMenuError.value = ''
   try {
-    await keysAPI.update(key.id, { group_id: newGroupId })
+    const updated = await keysAPI.update(key.id, { group_id: newGroupId })
+    const index = apiKeys.value.findIndex(item => item.id === key.id)
+    if (index >= 0) apiKeys.value[index] = updated
+    groupSelectorKeyId.value = null
     appStore.showSuccess(t('keys.groupChangedSuccess'))
-    loadApiKeys()
+    await loadApiKeys()
   } catch (error) {
-    appStore.showError(t('keys.failedToChangeGroup'))
+    groupMenuError.value = `${t('keys.failedToChangeGroup')}。原选择已保留，可重试或刷新核对。`
+  } finally {
+    updatingGroupKeyId.value = null
   }
 }
 
-const closeGroupSelector = (event: MouseEvent) => {
+const closeColumnDropdown = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  // Check if click is inside the dropdown or the trigger button
-  if (!target.closest('.group\\/dropdown') && !dropdownRef.value?.contains(target)) {
-    groupSelectorKeyId.value = null
-    dropdownPosition.value = null
-  }
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
     showColumnDropdown.value = false
   }
@@ -1817,10 +1695,34 @@ const confirmDelete = (key: ApiKey) => {
 }
 
 const handleSubmit = async () => {
+  fallbackError.value = ''
+  formSaveError.value = ''
   // Validate group_id is required
   if (formData.value.group_id === null) {
     appStore.showError(t('keys.groupRequired'))
     return
+  }
+
+  const unchangedEditGroup = showEditModal.value && selectedKey.value?.group_id === formData.value.group_id
+  if (!unchangedEditGroup && !canSelectGroup(groupOptions.value, createProvider.value, formData.value.group_id)) {
+    appStore.showError('请选择当前平台下的可用分组。')
+    return
+  }
+
+  const oldFallbackIds = selectedKey.value?.fallback_group_ids || []
+  const fallbackIdsChanged = !showEditModal.value || !sameFallbackIds(formData.value.fallback_group_ids, oldFallbackIds)
+  const fallbackEnabledChanged = !showEditModal.value || formData.value.group_fallback_enabled !== (selectedKey.value?.group_fallback_enabled ?? false)
+  const primaryChanged = showEditModal.value && selectedKey.value?.group_id !== formData.value.group_id
+  const validateFallbacks = fallbackIdsChanged || (fallbackEnabledChanged && formData.value.group_fallback_enabled) || (primaryChanged && formData.value.fallback_group_ids.length > 0)
+  if (validateFallbacks) {
+    if (formData.value.group_fallback_enabled && formData.value.fallback_group_ids.length === 0) {
+      fallbackError.value = t('keys.autoGroup.required')
+      return
+    }
+    if (formData.value.fallback_group_ids.some(id => id === formData.value.group_id || !canSelectGroup(groupOptions.value, createProvider.value, id))) {
+      fallbackError.value = t('keys.autoGroup.invalid')
+      return
+    }
   }
 
   // Validate custom key if enabled
@@ -1870,6 +1772,11 @@ const handleSubmit = async () => {
     rate_limit_7d: formData.value.rate_limit_7d && formData.value.rate_limit_7d > 0 ? formData.value.rate_limit_7d : 0,
   } : { rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 }
 
+  const maxConcurrency =
+    formData.value.max_concurrency && Number.isFinite(formData.value.max_concurrency) && formData.value.max_concurrency > 0
+      ? Math.min(10000, Math.floor(formData.value.max_concurrency))
+      : 0
+
   submitting.value = true
   try {
     if (showEditModal.value && selectedKey.value) {
@@ -1884,6 +1791,11 @@ const handleSubmit = async () => {
         rate_limit_1d: rateLimitData.rate_limit_1d,
         rate_limit_7d: rateLimitData.rate_limit_7d,
       }
+      if (maxConcurrency !== (selectedKey.value.max_concurrency ?? 0)) {
+        updates.max_concurrency = maxConcurrency
+      }
+      if (fallbackEnabledChanged) updates.group_fallback_enabled = formData.value.group_fallback_enabled
+      if (fallbackIdsChanged) updates.fallback_group_ids = [...formData.value.fallback_group_ids]
       if (shouldSubmitEditStatus(selectedKey.value, formData.value.status)) {
         updates.status = formData.value.status
       }
@@ -1891,6 +1803,13 @@ const handleSubmit = async () => {
       appStore.showSuccess(t('keys.keyUpdatedSuccess'))
     } else {
       const customKey = formData.value.use_custom_key ? formData.value.custom_key : undefined
+      const createExtra: Pick<CreateApiKeyRequest, 'group_fallback_enabled' | 'fallback_group_ids' | 'max_concurrency'> = {
+        group_fallback_enabled: formData.value.group_fallback_enabled,
+        fallback_group_ids: [...formData.value.fallback_group_ids]
+      }
+      if (maxConcurrency > 0) {
+        createExtra.max_concurrency = maxConcurrency
+      }
       await keysAPI.create(
         formData.value.name,
         formData.value.group_id,
@@ -1899,7 +1818,8 @@ const handleSubmit = async () => {
         ipBlacklist,
         quota,
         expiresInDays,
-        rateLimitData
+        rateLimitData,
+        createExtra
       )
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
       // Only advance tour if active, on submit step, and creation succeeded
@@ -1910,7 +1830,8 @@ const handleSubmit = async () => {
     closeModals()
     loadApiKeys()
   } catch (error: any) {
-    const errorMsg = error.response?.data?.detail || t('keys.failedToSave')
+    const errorMsg = error.response?.data?.detail || error.response?.data?.message || t('keys.failedToSave')
+    formSaveError.value = errorMsg
     appStore.showError(errorMsg)
     // Don't advance tour on error
   } finally {
@@ -1942,9 +1863,14 @@ const closeModals = () => {
   showCreateModal.value = false
   showEditModal.value = false
   selectedKey.value = null
+  fallbackError.value = ''
+  formSaveError.value = ''
+  fallbackChangeNotice.value = ''
   formData.value = {
     name: '',
     group_id: null,
+    group_fallback_enabled: false,
+    fallback_group_ids: [],
     status: 'active',
     use_custom_key: false,
     custom_key: '',
@@ -1953,6 +1879,7 @@ const closeModals = () => {
     ip_blacklist: '',
     enable_quota: false,
     quota: null,
+    max_concurrency: null,
     enable_rate_limit: false,
     rate_limit_5h: null,
     rate_limit_1d: null,
@@ -2103,12 +2030,23 @@ onMounted(() => {
   loadGroups()
   loadUserGroupRates()
   loadPublicSettings()
-  document.addEventListener('click', closeGroupSelector)
+  document.addEventListener('click', closeColumnDropdown)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', closeGroupSelector)
+  document.removeEventListener('click', closeColumnDropdown)
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>
+
+<style scoped>
+.key-fallback-summary{display:block;max-width:100%;margin-top:5px;padding:3px 6px;border:1px solid var(--border);border-radius:5px;color:var(--accent);background:var(--accent-soft);font-size:10px;line-height:1.5;white-space:normal;text-align:left}.key-fallback-summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.keys-data-table.data-table-mobile{padding:12px;gap:0}.keys-data-table :deep(.data-table-mobile-card){margin-top:0;border:0;border-radius:0;border-bottom:1px solid var(--border,#e3eaec);padding:14px 2px;background:transparent}.keys-data-table :deep(.data-table-mobile-card:last-child){border-bottom:0}.keys-data-table :deep(.data-table-mobile-label){font-size:10px;white-space:nowrap;text-transform:none;letter-spacing:0}.keys-data-table :deep(.data-table-mobile-actions .key-actions){justify-content:flex-end}.keys-data-table :deep(.data-table-mobile-actions .key-action-button){width:40px;height:40px;min-height:40px}.keys-data-table :deep(.data-table-mobile-value .key-group-control){max-width:100%}.keys-data-table :deep(.data-table-mobile-value .key-identity){min-width:0;max-width:100%}
+.key-group-rate{flex:none;font-size:10px;font-variant-numeric:tabular-nums;color:var(--muted,#8a979d)}
+.key-form-group-option{display:grid;width:100%;min-width:0;gap:6px}.key-form-group-option>.pearl-group-badge{justify-self:start}.key-form-group-option :deep(.groupOptionItemBadge){display:none}
+.keys-summary-strip{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}.keys-summary-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border,#dfe6e8);border-radius:999px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:11px;font-variant-numeric:tabular-nums}.keys-summary-link{color:var(--accent,#3c7a96);text-decoration:none;transition:border-color 240ms ease,background-color 240ms ease}.keys-summary-link:hover{border-color:var(--accent,#3c7a96);background:var(--accent-soft,#eef6f8)}
+.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(table){width:100%;min-width:690px}.keys-data-table :deep(th){padding:11px 14px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:14px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:32%}.keys-data-table :deep([data-field='group']){width:24%}.keys-data-table :deep([data-field='usage']){width:18%}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:140px;max-width:400px}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:300px;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:grid;gap:4px;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;font-size:11px;border-radius:5px}.key-status-indicator:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
+.keys-workspace :deep(.key-inspector){flex:0 0 280px;min-width:0;padding:18px;border-left:1px solid var(--border,#e3eaec);background:var(--surface-soft,#f8fafb)}.keys-workspace :deep(.key-inline-detail){padding:16px;background:var(--surface-soft,#f8fafb);max-width:100%}.keys-workspace :deep(.key-detail-head){display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.keys-workspace :deep(.key-detail-head h2){font-size:13px;font-weight:600;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-fields){display:grid;gap:12px}.keys-workspace :deep(.key-detail-fields>div){display:grid;gap:4px}.keys-workspace :deep(.key-detail-fields dt){font-size:10px;color:var(--muted,#8c999f)}.keys-workspace :deep(.key-detail-fields dd){font-size:11px;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-actions){display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}.keys-workspace :deep(.key-detail-actions .btn){font-size:11px;padding:7px 9px;min-height:32px}.workspace-detail-enter-active,.workspace-detail-leave-active{transition:opacity 140ms ease}.workspace-detail-enter-from,.workspace-detail-leave-to{opacity:0}
+@container pearl-keys (max-width:700px){.keys-filter-row{grid-template-columns:1fr 1fr}.keys-search{grid-column:1/-1}.keys-data-table :deep(th),.keys-data-table :deep(td){padding-inline:11px}.keys-workspace{display:block}.keys-workspace :deep(.key-inspector){border-left:0;border-top:1px solid var(--border,#e3eaec)}}@media(prefers-reduced-motion:reduce){.workspace-detail-enter-active,.workspace-detail-leave-active{transition:none}}
+</style>

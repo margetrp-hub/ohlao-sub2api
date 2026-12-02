@@ -1,6 +1,5 @@
 import { onMounted, onUnmounted, nextTick } from 'vue'
-import { driver, type Driver, type DriveStep } from 'driver.js'
-import 'driver.js/dist/driver.css'
+import type { Driver, DriveStep } from 'driver.js'
 import { useAuthStore as useUserStore } from '@/stores/auth'
 import { useOnboardingStore } from '@/stores/onboarding'
 import { useI18n } from 'vue-i18n'
@@ -56,6 +55,18 @@ export function useOnboardingTour(options: OnboardingOptions) {
   } | null = null
   let autoStartTimer: ReturnType<typeof setTimeout> | null = null
   let globalKeyboardHandler: ((e: KeyboardEvent) => void) | null = null
+  let disposed = false
+  let tourVersion = 0
+  const waits = new Map<ReturnType<typeof setTimeout>, (completed: boolean) => void>()
+  const isCurrent = (version: number) => !disposed && version === tourVersion
+  const wait = (delay: number) => new Promise<boolean>(resolve => {
+    const timer = setTimeout(() => { waits.delete(timer); resolve(true) }, delay)
+    waits.set(timer, resolve)
+  })
+  const cancelWaits = () => {
+    for (const [timer, resolve] of waits) { clearTimeout(timer); resolve(false) }
+    waits.clear()
+  }
 
   const getStorageKey = () => {
     const baseKey = options.storageKey ?? 'onboarding_tour'
@@ -79,19 +90,24 @@ export function useOnboardingTour(options: OnboardingOptions) {
   /**
    * 检查元素是否存在，如果不存在则重试
    */
-  const ensureElement = async (selector: string, timeout = 5000): Promise<boolean> => {
+  const ensureElement = async (selector: string, timeout = 5000, version = tourVersion): Promise<boolean> => {
     const startTime = Date.now()
-    while (Date.now() - startTime < timeout) {
+    while (isCurrent(version) && Date.now() - startTime < timeout) {
       const element = document.querySelector(selector)
       if (element && element.getBoundingClientRect().height > 0) {
         return true
       }
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      if (!await wait(150)) return false
     }
     return false
   }
 
   const startTour = async (startIndex = 0) => {
+    if (disposed) return
+    const version = ++tourVersion
+    cancelWaits()
+    driverInstance?.destroy()
+    driverInstance = null
     // 动态获取当前用户角色和步骤
     const isAdmin = userStore.user?.role === 'admin'
     const isSimpleMode = userStore.isSimpleMode
@@ -99,16 +115,20 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
     // 确保 DOM 就绪
     await nextTick()
+    if (!isCurrent(version)) return
 
     // 如果指定了起始步骤，确保元素可见
     const currentStep = steps[startIndex]
     if (currentStep?.element && typeof currentStep.element === 'string') {
-      await ensureElement(currentStep.element, TIMING.ELEMENT_TIMEOUT_MS)
+      await ensureElement(currentStep.element, TIMING.ELEMENT_TIMEOUT_MS, version)
     }
+    if (!isCurrent(version)) return
 
-    if (driverInstance) {
-      driverInstance.destroy()
-    }
+    const [{ driver }] = await Promise.all([
+      import('driver.js'),
+      import('driver.js/dist/driver.css')
+    ])
+    if (!isCurrent(version)) return
 
     // 创建新的 driver 实例并存储到 store
     driverInstance = driver({
@@ -271,12 +291,14 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
       // 步骤高亮时触发
       onHighlightStarted: async (element, step) => {
+        if (!isCurrent(version)) return
         // 清理之前的监听器
         cleanupClickListener()
 
         // 尝试等待元素
         if (!element && step.element && typeof step.element === 'string') {
-           const exists = await ensureElement(step.element, 8000)
+           const exists = await ensureElement(step.element, 8000, version)
+           if (!isCurrent(version)) return
            if (!exists) {
              console.warn(`Tour element not found after 8s: ${step.element}`)
              return
@@ -326,7 +348,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
             hasExecuted = true
 
             // Wait before advancing to allow user to see the result of their action
-            await new Promise(resolve => setTimeout(resolve, TIMING.INTERACTIVE_WAIT_MS))
+            if (!await wait(TIMING.INTERACTIVE_WAIT_MS) || !isCurrent(version)) return
 
             // Verify driver is still active and not destroyed
             if (!driverInstance || !driverInstance.isActive()) {
@@ -342,7 +364,8 @@ export function useOnboardingTour(options: OnboardingOptions) {
             const nextStep = steps[currentIndex + 1]
 
             if (nextStep?.element && typeof nextStep.element === 'string') {
-              const exists = await ensureElement(nextStep.element, TIMING.ELEMENT_TIMEOUT_MS)
+              const exists = await ensureElement(nextStep.element, TIMING.ELEMENT_TIMEOUT_MS, version)
+              if (!isCurrent(version)) return
               if (!exists) {
                 console.warn(`Onboarding: Next step element not found: ${nextStep.element}`)
                 return
@@ -350,7 +373,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
             }
 
             // Final check before moving
-            if (driverInstance && driverInstance.isActive()) {
+            if (isCurrent(version) && driverInstance && driverInstance.isActive()) {
               driverInstance.moveNext()
             }
           }
@@ -398,6 +421,11 @@ export function useOnboardingTour(options: OnboardingOptions) {
       },
 
       onDestroyed: () => {
+        if (version === tourVersion) {
+          tourVersion++
+          cancelWaits()
+          driverInstance = null
+        }
         cleanupClickListener()
         // 清理全局监听器 (由此处唯一管理)
         if (globalKeyboardHandler) {
@@ -502,11 +530,11 @@ export function useOnboardingTour(options: OnboardingOptions) {
   }
 
   const nextStep = async (delay = 300) => {
-    if (!driverInstance?.isActive()) return
-    if (delay > 0) {
-      await new Promise(resolve => setTimeout(resolve, delay))
-    }
-    driverInstance.moveNext()
+    const version = tourVersion
+    const currentDriver = driverInstance
+    if (disposed || !currentDriver?.isActive()) return
+    if (delay > 0 && !await wait(delay)) return
+    if (isCurrent(version) && currentDriver === driverInstance && currentDriver.isActive()) currentDriver.moveNext()
   }
 
   const isCurrentStep = (elementSelector: string): boolean => {
@@ -549,11 +577,19 @@ export function useOnboardingTour(options: OnboardingOptions) {
   })
 
   onUnmounted(() => {
+    disposed = true
+    tourVersion++
+    cancelWaits()
     if (autoStartTimer) {
       clearTimeout(autoStartTimer)
       autoStartTimer = null
     }
-    // 关键修复：不再此处清理 globalKeyboardHandler，交由 driver.onDestroyed 管理
+    driverInstance?.destroy()
+    driverInstance = null
+    cleanupClickListener()
+    if (globalKeyboardHandler) document.removeEventListener('keydown', globalKeyboardHandler, { capture: true })
+    globalKeyboardHandler = null
+    onboardingStore.setDriverInstance(null)
     onboardingStore.clearControlMethods()
   })
 

@@ -128,6 +128,11 @@ export default {
         retainCountHint: '最多保留的普通备份数量，0 = 不按份数清理',
         ordinaryRetention: '普通备份保留',
         ordinaryHint: '达到任一清理条件时，清理最旧的普通备份；月度归档独立保留。',
+        failedRetention: '失败备份保留',
+        failedRetainDays: '失败记录过期天数',
+        failedRetainDaysHint: '失败备份超过此天数后自动删除，0 = 不按天数清理',
+        failedRetainCount: '失败记录最大份数',
+        failedRetainCountHint: '最多保留的失败记录数量，0 = 不按份数清理',
         preview: '保留效果',
         previewBoth: '最近 {days} 天内最多保留 {count} 份普通备份。',
         previewDays: '保留最近 {days} 天的普通备份，份数不限。',
@@ -887,6 +892,10 @@ export default {
         userStatus: '状态'
       },
       usageToday: '今日',
+      usageUpdating: '正在读取分组用量',
+      usageUnavailable: '未取得最新分组用量',
+      usageIncomplete: '部分分组未返回用量',
+      usageLastRead: '上次读取：{time}',
       usageYesterday: '昨日',
       usageTotal: '累计',
       accountsAvailable: '可用:',
@@ -1266,6 +1275,23 @@ export default {
         unsupportedTitle: '当前服务端不支持 Live',
         unsupportedMessage: '当前 Sub2API 服务端无法生成 Live 所需的设备证明，即使开启也不能使用。是否仍然开启？',
         enableAnyway: '仍然开启'
+      },
+      openaiUltrafast: {
+        title: '分组 UltraFast',
+        models: '使用 UltraFast 的模型',
+        multiplier: 'UltraFast 基础价倍数',
+        noLongContext: '免长上下文附加费',
+        hint: '指定模型在本组统一请求 UltraFast，适用于 OAuth 和 API Key。实际费用按上游返回档位结算，再乘分组倍率；上游仍须支持该模式。'
+      },
+      billingSummary: {
+        title: '计费预览',
+        sampleBasis: '$1 基础费示例',
+        help: '计费口径',
+        regular: '普通档',
+        peak: '峰时',
+        ultraPeak: '峰时 UltraFast',
+        exclusions: '示例未含专属倍率、会员优惠及普通 Fast／长上下文附加；按模型实际价卡结算。',
+        ultraCondition: 'UltraFast 倍数仅用于指定模型；明确降档按返回档位，未返回则按请求档位结算。',
       },
       openaiFast: {
         title: 'OpenAI Fast 模式',

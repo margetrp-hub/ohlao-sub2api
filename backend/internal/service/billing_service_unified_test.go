@@ -251,7 +251,7 @@ func TestCalculateCostUnified_ChannelTimePricingScalesBaseOnUnmatchedInterval(t 
 	require.InDelta(t, 2.0, cost.TotalCost, 1e-12)
 }
 
-func TestCalculateCostUnified_ChannelTimePricingDoesNotApplyToGroupPricing(t *testing.T) {
+func TestCalculateCostUnified_GroupTimePricingScalesResolvedCard(t *testing.T) {
 	resolved := channelTimeResolvedForTest(&ModelPricing{InputPricePerToken: 0.001}, nil)
 	resolved.Source = PricingSourceGroup
 	billing := NewBillingService(&config.Config{}, nil)
@@ -265,7 +265,7 @@ func TestCalculateCostUnified_ChannelTimePricingDoesNotApplyToGroupPricing(t *te
 		PricingAt: time.Date(2026, 8, 17, 1, 0, 0, 0, time.UTC),
 	})
 	require.NoError(t, err)
-	require.InDelta(t, 1.0, cost.TotalCost, 1e-12)
+	require.InDelta(t, 2.0, cost.TotalCost, 1e-12)
 }
 
 func TestCalculateCostUnified_ChannelTimePricingDoesNotApplyOutsideMatchingTime(t *testing.T) {

@@ -1,50 +1,16 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
-      <template #filters>
-        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-          <div class="flex flex-1 flex-wrap items-center gap-3">
-            <div class="relative w-full sm:w-80">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('availableChannels.searchPlaceholder')"
-                class="input pl-10"
-              />
-            </div>
+    <PearlSupportSurface>
+      <TablePageLayout class="available-channels-page">
+        <template #filters>
+          <div class="pearl-service-toolbar">
+            <div class="relative pearl-service-search"><Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input v-model="searchQuery" type="search" :placeholder="t('availableChannels.searchPlaceholder')" :aria-label="t('availableChannels.searchPlaceholder')" class="input pl-10" /></div>
+            <div class="pearl-service-toolbar-actions"><button type="button" @click="loadChannels" :disabled="loading" class="btn btn-secondary" :aria-label="t('common.refresh')"><Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" /></button></div>
           </div>
-
-          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
-            <button
-              @click="loadChannels"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh', 'Refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-          </div>
-        </div>
-      </template>
-
-      <template #table>
-        <AvailableChannelsTable
-          :columns="columnLabels"
-          :rows="filteredChannels"
-          :loading="loading"
-          :user-group-rates="userGroupRates"
-          pricing-key-prefix="availableChannels.pricing"
-          :no-pricing-label="t('availableChannels.noPricing')"
-          :no-models-label="t('availableChannels.noModels')"
-          :empty-label="t('availableChannels.empty')"
-        />
-      </template>
-    </TablePageLayout>
+        </template>
+        <template #table><PearlAvailableChannels :columns="columnLabels" :rows="filteredChannels" :rates="userGroupRates" :loading="loading" :error="loadError" :filtered="!!searchQuery.trim()" @recover="recover" /></template>
+      </TablePageLayout>
+    </PearlSupportSurface>
   </AppLayout>
 </template>
 
@@ -54,7 +20,8 @@ import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
-import AvailableChannelsTable from '@/components/channels/AvailableChannelsTable.vue'
+import PearlAvailableChannels from '@/ui/pearl/components/overview/PearlAvailableChannels.vue'
+import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
 import userChannelsAPI, { type UserAvailableChannel } from '@/api/channels'
 import userGroupsAPI from '@/api/groups'
 import { useAppStore } from '@/stores/app'
@@ -67,6 +34,11 @@ const channels = ref<UserAvailableChannel[]>([])
 const userGroupRates = ref<Record<number, number>>({})
 const loading = ref(false)
 const searchQuery = ref('')
+const loadError = ref(false)
+function recover() {
+  if (loadError.value) { void loadChannels(); return }
+  searchQuery.value = ''
+}
 
 const columnLabels = computed(() => ({
   name: t('availableChannels.columns.name'),
@@ -104,6 +76,7 @@ const filteredChannels = computed(() => {
 
 async function loadChannels() {
   loading.value = true
+  loadError.value = false
   try {
     // 渠道列表和用户专属倍率并发拉取。专属倍率失败不阻塞渠道展示——
     // 失败时只是无法渲染专属倍率角标，降级为仅显示默认倍率。
@@ -117,6 +90,7 @@ async function loadChannels() {
     channels.value = list
     userGroupRates.value = rates
   } catch (err: unknown) {
+    loadError.value = true
     appStore.showError(extractApiErrorMessage(err, t('common.error')))
   } finally {
     loading.value = false

@@ -76,9 +76,10 @@ type BatchImageReferenceInput struct {
 }
 
 type BatchImageOwner struct {
-	UserID   int64
-	APIKeyID int64
-	GroupID  *int64
+	Membership *MembershipTier
+	UserID     int64
+	APIKeyID   int64
+	GroupID    *int64
 }
 
 type BatchImagePublicService struct {
@@ -272,6 +273,8 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		HoldAmount:              &holdAmount,
 		BaseUnitPrice:           pricingSnapshot.BaseUnitPrice,
 		GroupRateMultiplier:     pricingSnapshot.GroupRateMultiplier,
+		MembershipDiscount:      batchMembershipDiscount(owner),
+		MembershipLevel:         batchMembershipLevel(owner),
 		AccountRateMultiplier:   pricingSnapshot.AccountRateMultiplier,
 		BatchDiscountMultiplier: pricingSnapshot.BatchDiscountMultiplier,
 		HoldMultiplier:          pricingSnapshot.HoldMultiplier,
@@ -1072,6 +1075,9 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 	if accountMultiplier < 0 {
 		accountMultiplier = 0
 	}
+	if owner.Membership != nil {
+		groupMultiplier *= owner.Membership.Discount
+	}
 	standardUnitPrice := unit * groupMultiplier * accountMultiplier
 	billableUnitPrice := standardUnitPrice * discountMultiplier
 	holdUnitPrice := standardUnitPrice * holdMultiplier
@@ -1090,6 +1096,21 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 
 func (s *BatchImagePublicService) enabled() bool {
 	return s != nil && s.Repo != nil && s.AccountRepo != nil && s.Config != nil && s.Config.BatchImage.Enabled
+}
+
+func batchMembershipDiscount(owner BatchImageOwner) *float64 {
+	if owner.Membership == nil {
+		return nil
+	}
+	d := owner.Membership.Discount
+	return &d
+}
+func batchMembershipLevel(owner BatchImageOwner) *int {
+	if owner.Membership == nil {
+		return nil
+	}
+	l := owner.Membership.Level
+	return &l
 }
 
 func (s *BatchImagePublicService) invalidateAuthCache(ctx context.Context, userID int64) {

@@ -590,6 +590,34 @@ func ExtractGrokVideoBillingFromStatusBody(statusBody []byte, pending *GrokVideo
 	if !IsGrokVideoStatusBillable(statusBody) {
 		return nil
 	}
+	return extractGrokVideoCompletionBilling(statusBody, pending, requestID)
+}
+
+// Relay "completed" is only billing evidence after a non-empty video download.
+// Status polling alone is insufficient: relays can report completed while their
+// content endpoint returns an error. Both observations use the handler's task claim.
+func extractGrokVideoContentBilling(statusBody []byte, resp *http.Response, bytesWritten int64, requestID string) *OpenAIForwardResult {
+	if resp == nil || (resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent) || bytesWritten <= 0 {
+		return nil
+	}
+	mediaType, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil || !strings.HasPrefix(strings.ToLower(mediaType), "video/") {
+		return nil
+	}
+	if !gjson.ValidBytes(statusBody) || strings.TrimSpace(gjson.GetBytes(statusBody, "video.url").String()) == "" {
+		return nil
+	}
+	status := strings.TrimSpace(gjson.GetBytes(statusBody, "status").String())
+	if !strings.EqualFold(status, "done") && !strings.EqualFold(status, "completed") {
+		return nil
+	}
+	if responseID := extractGrokMediaVideoRequestID(statusBody); responseID != "" && responseID != strings.TrimSpace(requestID) {
+		return nil
+	}
+	return extractGrokVideoCompletionBilling(statusBody, nil, requestID)
+}
+
+func extractGrokVideoCompletionBilling(statusBody []byte, pending *GrokVideoPendingBilling, requestID string) *OpenAIForwardResult {
 	model := ""
 	billingModel := ""
 	upstreamModel := ""
@@ -916,19 +944,19 @@ func (s *OpenAIGatewayService) forwardGrokMediaVideoContent(
 	}
 
 	s.updateGrokUsageFromResponse(withGrokTeamRateLimitModel(ctx, ""), account, contentResp.Header, contentResp.StatusCode)
-	if err := writeGrokMediaContentResponse(c, contentResp); err != nil {
+	bytesWritten, err := writeGrokMediaContentResponse(c, contentResp)
+	if err != nil {
 		return nil, err
 	}
-	// Content download is an alternate completion observation: when status body is
-	// official done+video.url, attach billable units so the handler can claim once
-	// (same path as status polling). Pending snapshot is merged in the handler.
+	// Only a successful video transfer can complete relay billing. The handler
+	// merges create-time pricing and shares the status/content idempotency claim.
 	result := &OpenAIForwardResult{
 		RequestID:       contentRequestID,
 		UpstreamHeaders: contentResp.Header,
 		ResponseHeaders: contentResp.Header.Clone(),
 		Duration:        time.Since(startTime),
 	}
-	if billed := ExtractGrokVideoBillingFromStatusBody(statusBody, nil, requestID); billed != nil {
+	if billed := extractGrokVideoContentBilling(statusBody, contentResp, bytesWritten, requestID); billed != nil {
 		result.ResponseID = firstNonEmpty(billed.ResponseID, strings.TrimSpace(requestID))
 		result.Model = billed.Model
 		result.BillingModel = billed.BillingModel
@@ -1359,6 +1387,7 @@ func (s *OpenAIGatewayService) handleGrokMediaErrorResponse(
 	if kind == "failover" {
 		retryable, retryDelay, retryDeadline, retryMax := grokSameAccountRetryMetadata(account, resp.StatusCode, body)
 		return nil, &UpstreamFailoverError{
+			RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, body),
 			StatusCode:               resp.StatusCode,
 			ResponseBody:             body,
 			ResponseHeaders:          resp.Header.Clone(),
@@ -1414,9 +1443,9 @@ func writeGrokMediaResponse(c *gin.Context, resp *http.Response, body []byte, fi
 	c.Data(resp.StatusCode, contentType, body)
 }
 
-func writeGrokMediaContentResponse(c *gin.Context, resp *http.Response) error {
+func writeGrokMediaContentResponse(c *gin.Context, resp *http.Response) (int64, error) {
 	if c == nil || resp == nil || resp.Body == nil {
-		return fmt.Errorf("grok media content response is incomplete")
+		return 0, fmt.Errorf("grok media content response is incomplete")
 	}
 
 	for _, name := range []string{
@@ -1438,8 +1467,7 @@ func writeGrokMediaContentResponse(c *gin.Context, resp *http.Response) error {
 	}
 	c.Status(resp.StatusCode)
 	MarkResponseCommitted(c)
-	_, err := io.Copy(c.Writer, resp.Body)
-	return err
+	return io.Copy(c.Writer, resp.Body)
 }
 
 func rewriteGrokMediaVideoContentURLs(body []byte, requestID, proxyURL string) []byte {

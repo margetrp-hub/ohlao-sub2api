@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 28 // v28: group force_openai_ultrafast (OpenAI gateway reads it from ctx)
+const apiKeyAuthSnapshotVersion = 31 // v31: include per-API-key max_concurrency in auth snapshot
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -336,20 +336,23 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 		return nil
 	}
 	snapshot := &APIKeyAuthSnapshot{
-		Version:     apiKeyAuthSnapshotVersion,
-		APIKeyID:    apiKey.ID,
-		UserID:      apiKey.UserID,
-		GroupID:     apiKey.GroupID,
-		Name:        apiKey.Name,
-		Status:      apiKey.Status,
-		IPWhitelist: apiKey.IPWhitelist,
-		IPBlacklist: apiKey.IPBlacklist,
-		Quota:       apiKey.Quota,
-		QuotaUsed:   apiKey.QuotaUsed,
-		ExpiresAt:   apiKey.ExpiresAt,
-		RateLimit5h: apiKey.RateLimit5h,
-		RateLimit1d: apiKey.RateLimit1d,
-		RateLimit7d: apiKey.RateLimit7d,
+		GroupFallbackEnabled: apiKey.GroupFallbackEnabled,
+		FallbackGroupIDs:     append([]int64{}, apiKey.FallbackGroupIDs...),
+		Version:              apiKeyAuthSnapshotVersion,
+		APIKeyID:             apiKey.ID,
+		UserID:               apiKey.UserID,
+		GroupID:              apiKey.GroupID,
+		Name:                 apiKey.Name,
+		Status:               apiKey.Status,
+		IPWhitelist:          apiKey.IPWhitelist,
+		IPBlacklist:          apiKey.IPBlacklist,
+		Quota:                apiKey.Quota,
+		QuotaUsed:            apiKey.QuotaUsed,
+		ExpiresAt:            apiKey.ExpiresAt,
+		RateLimit5h:          apiKey.RateLimit5h,
+		RateLimit1d:          apiKey.RateLimit1d,
+		RateLimit7d:          apiKey.RateLimit7d,
+		MaxConcurrency:       apiKey.MaxConcurrency,
 		User: APIKeyAuthUserSnapshot{
 			ID:                         apiKey.User.ID,
 			Status:                     apiKey.User.Status,
@@ -422,6 +425,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			AllowLive:                       apiKey.Group.AllowLive,
 			ForceOpenAIFast:                 apiKey.Group.ForceOpenAIFast,
 			ForceOpenAIUltrafast:            apiKey.Group.ForceOpenAIUltrafast,
+			OpenAIUltrafast:                 apiKey.Group.OpenAIUltrafast,
 			FreeOpenAIFast:                  apiKey.Group.FreeOpenAIFast,
 			DefaultMappedModel:              apiKey.Group.DefaultMappedModel,
 			MessagesDispatchModelConfig:     apiKey.Group.MessagesDispatchModelConfig,
@@ -449,20 +453,23 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 		return nil
 	}
 	apiKey := &APIKey{
-		ID:          snapshot.APIKeyID,
-		UserID:      snapshot.UserID,
-		GroupID:     snapshot.GroupID,
-		Key:         key,
-		Name:        snapshot.Name,
-		Status:      snapshot.Status,
-		IPWhitelist: snapshot.IPWhitelist,
-		IPBlacklist: snapshot.IPBlacklist,
-		Quota:       snapshot.Quota,
-		QuotaUsed:   snapshot.QuotaUsed,
-		ExpiresAt:   snapshot.ExpiresAt,
-		RateLimit5h: snapshot.RateLimit5h,
-		RateLimit1d: snapshot.RateLimit1d,
-		RateLimit7d: snapshot.RateLimit7d,
+		GroupFallbackEnabled: snapshot.GroupFallbackEnabled,
+		FallbackGroupIDs:     append([]int64{}, snapshot.FallbackGroupIDs...),
+		ID:                   snapshot.APIKeyID,
+		UserID:               snapshot.UserID,
+		GroupID:              snapshot.GroupID,
+		Key:                  key,
+		Name:                 snapshot.Name,
+		Status:               snapshot.Status,
+		IPWhitelist:          snapshot.IPWhitelist,
+		IPBlacklist:          snapshot.IPBlacklist,
+		Quota:                snapshot.Quota,
+		QuotaUsed:            snapshot.QuotaUsed,
+		ExpiresAt:            snapshot.ExpiresAt,
+		RateLimit5h:          snapshot.RateLimit5h,
+		RateLimit1d:          snapshot.RateLimit1d,
+		RateLimit7d:          snapshot.RateLimit7d,
+		MaxConcurrency:       snapshot.MaxConcurrency,
 		User: &User{
 			ID:                          snapshot.User.ID,
 			Status:                      snapshot.User.Status,
@@ -528,6 +535,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			AllowLive:                       snapshot.Group.AllowLive,
 			ForceOpenAIFast:                 snapshot.Group.ForceOpenAIFast,
 			ForceOpenAIUltrafast:            snapshot.Group.ForceOpenAIUltrafast,
+			OpenAIUltrafast:                 snapshot.Group.OpenAIUltrafast,
 			FreeOpenAIFast:                  snapshot.Group.FreeOpenAIFast,
 			DefaultMappedModel:              snapshot.Group.DefaultMappedModel,
 			MessagesDispatchModelConfig:     snapshot.Group.MessagesDispatchModelConfig,

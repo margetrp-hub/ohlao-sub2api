@@ -141,6 +141,17 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		s.writeAuditLog(ctx, o.ID, "PAYMENT_AMOUNT_MISMATCH", pk, map[string]any{"expected": o.PayAmount, "paid": paid, "tradeNo": tradeNo})
 		return fmt.Errorf("amount mismatch: expected %s, got %s", strconv.FormatFloat(o.PayAmount, 'f', -1, 64), strconv.FormatFloat(paid, 'f', -1, 64))
 	}
+	if strings.EqualFold(expectedProviderKey, payment.TypeEasyPay) || strings.EqualFold(strings.TrimSpace(pk), payment.TypeEasyPay) {
+		// Finalized orders cannot credit again. Keep their acknowledgment
+		// independent of a provider outage, including after a refund.
+		if o.Status == OrderStatusCompleted || o.Status == OrderStatusRefunded {
+			return nil
+		}
+		if err := s.verifyEasyPayNotificationUpstream(ctx, o, tradeNo, paid, metadata); err != nil {
+			s.writeAuditLog(ctx, o.ID, "PAYMENT_UPSTREAM_VERIFICATION_FAILED", pk, map[string]any{"reason": err.Error()})
+			return err
+		}
+	}
 	return s.toPaid(ctx, o, tradeNo, paid, pk)
 }
 
@@ -483,6 +494,11 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 			"creditedAmount": o.Amount,
 			"payAmount":      o.PayAmount,
 		})
+		if s.subsiteService != nil {
+			if statsErr := s.subsiteService.RecordSubsiteRechargeStats(ctx, o.ID, o.UserID, affiliateRebateBaseAmount(o)); statsErr != nil {
+				slog.Warn("record subsite recharge stats failed", "orderID", o.ID, "error", statsErr)
+			}
+		}
 		s.dispatchPaymentFulfillmentNotification(o, auditAction)
 	}
 	return nil
@@ -722,6 +738,31 @@ func (s *PaymentService) applyAffiliateRebateForOrder(ctx context.Context, o *db
 	baseAmount := affiliateRebateBaseAmount(o)
 	if o == nil || baseAmount <= 0 {
 		return nil
+	}
+	if s.subsiteService != nil {
+		handled, rebateAmount, subErr := s.subsiteService.RecordOrderRebateIfApplicable(ctx, o.ID, o.UserID, baseAmount)
+		if subErr != nil {
+			s.writeAuditLog(ctx, o.ID, "SUBSITE_REBATE_FAILED", "system", map[string]any{
+				"error": subErr.Error(),
+			})
+			return fmt.Errorf("record subsite order rebate: %w", subErr)
+		}
+		if handled {
+			if rebateAmount > 0 {
+				if !s.hasAuditLog(ctx, o.ID, "SUBSITE_REBATE_APPLIED") {
+					s.writeAuditLog(ctx, o.ID, "SUBSITE_REBATE_APPLIED", "system", map[string]any{
+						"baseAmount":   baseAmount,
+						"rebateAmount": rebateAmount,
+					})
+				}
+			} else if !s.hasAuditLog(ctx, o.ID, "SUBSITE_REBATE_SKIPPED") {
+				s.writeAuditLog(ctx, o.ID, "SUBSITE_REBATE_SKIPPED", "system", map[string]any{
+					"baseAmount": baseAmount,
+					"reason":     "subsite spread_only or invite rebate disabled",
+				})
+			}
+			return nil
+		}
 	}
 	if s.affiliateService == nil {
 		return nil

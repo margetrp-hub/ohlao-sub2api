@@ -733,6 +733,7 @@ func (r *usageLogRepository) GetGlobalStats(ctx context.Context, startTime, endT
 func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters UsageLogFilters) (*UsageStats, error) {
 	conditions := make([]string, 0, 9)
 	args := make([]any, 0, 9)
+	var startArg, endArg int
 
 	if filters.UserID > 0 {
 		conditions = append(conditions, fmt.Sprintf("user_id = $%d", len(args)+1))
@@ -764,10 +765,12 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 	if filters.StartTime != nil {
 		conditions = append(conditions, fmt.Sprintf("created_at >= $%d", len(args)+1))
 		args = append(args, *filters.StartTime)
+		startArg = len(args)
 	}
 	if filters.EndTime != nil {
 		conditions = append(conditions, fmt.Sprintf("created_at < $%d", len(args)+1))
 		args = append(args, *filters.EndTime)
+		endArg = len(args)
 	}
 
 	query := fmt.Sprintf(`
@@ -781,17 +784,32 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 				cache_read_tokens,
 				total_cost,
 				actual_cost,
-				COALESCE(account_stats_cost, total_cost) * COALESCE(account_rate_multiplier, 1) AS account_cost,
-				duration_ms
-			FROM usage_logs
+				account_cost, request_count, duration_sum, duration_count
+			FROM %s AS usage_logs
 			%s
+		), endpoint_pairs AS (
+			-- Reduce raw rows once so PostgreSQL can use partial parallel aggregation.
+			-- The four presentation groupings below then operate on endpoint pairs.
+			SELECT inbound_endpoint, upstream_endpoint,
+				SUM(request_count) AS requests,
+				SUM(input_tokens) AS input_tokens,
+				SUM(output_tokens) AS output_tokens,
+				SUM(cache_creation_tokens) AS cache_creation_tokens,
+				SUM(cache_read_tokens) AS cache_read_tokens,
+				SUM(total_cost) AS total_cost,
+				SUM(actual_cost) AS actual_cost,
+				SUM(account_cost) AS account_cost,
+				SUM(duration_sum) AS duration_sum,
+				SUM(duration_count) AS duration_count
+			FROM scoped
+			GROUP BY inbound_endpoint, upstream_endpoint
 		)
 		SELECT
 			GROUPING(inbound_endpoint) AS inbound_grouped,
 			GROUPING(upstream_endpoint) AS upstream_grouped,
 			inbound_endpoint,
 			upstream_endpoint,
-			COUNT(*) AS requests,
+			COALESCE(SUM(requests), 0) AS requests,
 			COALESCE(SUM(input_tokens), 0) AS input_tokens,
 			COALESCE(SUM(output_tokens), 0) AS output_tokens,
 			COALESCE(SUM(cache_creation_tokens), 0) AS cache_creation_tokens,
@@ -799,15 +817,15 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 			COALESCE(SUM(total_cost), 0) AS cost,
 			COALESCE(SUM(actual_cost), 0) AS actual_cost,
 			COALESCE(SUM(account_cost), 0) AS account_cost,
-			COALESCE(AVG(duration_ms), 0) AS avg_duration_ms
-		FROM scoped
+			COALESCE(SUM(duration_sum)::numeric / NULLIF(SUM(duration_count), 0), 0) AS avg_duration_ms
+		FROM endpoint_pairs
 		GROUP BY GROUPING SETS (
 			(),
 			(inbound_endpoint),
 			(upstream_endpoint),
 			(inbound_endpoint, upstream_endpoint)
 		)
-	`, buildWhere(conditions))
+	`, usageAnalyticsSource(startArg, endArg), buildWhere(conditions))
 
 	stats := &UsageStats{}
 	var totalAccountCost float64

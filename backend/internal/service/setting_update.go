@@ -444,6 +444,16 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	// Affiliate (邀请返利) feature switch
 	updates[SettingKeyAffiliateEnabled] = strconv.FormatBool(settings.AffiliateEnabled)
 
+	// 分站系统总开关
+	updates[SettingKeySubsiteEnabled] = strconv.FormatBool(settings.SubsiteEnabled)
+
+	// 工单系统与邮件提醒开关
+	updates[SettingKeyTicketEnabled] = strconv.FormatBool(settings.TicketEnabled)
+	updates[SettingKeyTicketEmailNotifyEnabled] = strconv.FormatBool(settings.TicketEmailNotifyEnabled)
+
+	// 企业团队系统总开关
+	updates[SettingKeyTeamEnabled] = strconv.FormatBool(settings.TeamEnabled)
+
 	// 风控中心功能开关
 	updates[SettingKeyRiskControlEnabled] = strconv.FormatBool(settings.RiskControlEnabled)
 

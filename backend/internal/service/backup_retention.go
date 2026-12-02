@@ -83,7 +83,7 @@ type BackupMonthlyArchive struct {
 }
 
 func validateBackupRetention(cfg *BackupScheduleConfig) error {
-	if cfg.RetainDays < 0 || cfg.RetainCount < 0 {
+	if cfg.RetainDays < 0 || cfg.RetainCount < 0 || cfg.FailedRetainDays < 0 || cfg.FailedRetainCount < 0 {
 		return infraerrors.BadRequest("INVALID_BACKUP_RETENTION", "backup retention must not be negative")
 	}
 	archive := cfg.MonthlyArchive

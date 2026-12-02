@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import AccountUsageCell from '../AccountUsageCell.vue'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import type { Account, AccountUsageInfo } from '@/types'
 
 const { getUsage } = vi.hoisted(() => ({
@@ -2286,6 +2287,7 @@ describe('AccountUsageCell', () => {
   })
 
   it('Gemini 官方 API Key 保留 AI Studio 等级与模拟配额', async () => {
+    const existingTooltips = new Set(document.body.querySelectorAll('[role="tooltip"]'))
     getUsage.mockResolvedValue({
       gemini_pro_daily: {
         utilization: 20,
@@ -2320,9 +2322,15 @@ describe('AccountUsageCell', () => {
 
     const text = wrapper.text()
     expect(text).toContain('ai studio paid')
-    expect(text).toContain('admin.accounts.gemini.quotaPolicy.title')
     expect(text).toContain('admin.accounts.gemini.quotaPolicy.simulatedNote')
     expect(getUsage).toHaveBeenCalledWith(4003)
+    await wrapper.getComponent(HelpTooltip).trigger('mouseenter')
+    const tooltip = [...document.body.querySelectorAll<HTMLElement>('[role="tooltip"]')]
+      .find((element) => !existingTooltips.has(element))
+    expect(tooltip).toBeDefined()
+    expect(tooltip!.style.display).not.toBe('none')
+    expect(tooltip!.textContent).toContain('admin.accounts.gemini.quotaPolicy.title')
+    wrapper.unmount()
   })
 
   it('Anthropic OAuth 会渲染 7d F (Fable) 进度条，且 7d S 逻辑保留', async () => {

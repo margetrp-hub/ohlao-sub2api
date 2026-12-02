@@ -524,6 +524,9 @@ func (s *PaymentService) finalizePendingRefundSuccess(ctx context.Context, p *Re
 	if !p.deductionHeld && p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
 		s.invalidateRefundBalanceCache(ctx, p.Order.UserID)
 	}
+	if s.subsiteService != nil {
+		_ = s.subsiteService.HandleOrderRefunded(ctx, p.OrderID, p.Order.UserID, p.Order.Amount, p.RefundAmount, p.Reason)
+	}
 	return result, nil
 }
 
@@ -773,6 +776,9 @@ func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*Refu
 		return nil, fmt.Errorf("mark refund: %w", err)
 	}
 	s.writeAuditLog(ctx, p.OrderID, "REFUND_SUCCESS", "admin", map[string]any{"refundAmount": p.RefundAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
+	if s.subsiteService != nil {
+		_ = s.subsiteService.HandleOrderRefunded(ctx, p.OrderID, p.Order.UserID, p.Order.Amount, p.RefundAmount, p.Reason)
+	}
 	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
 }
 

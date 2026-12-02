@@ -1,0 +1,54 @@
+/* The grid owns sibling height, independent of loaded/empty/error content.
+   Only composed content surfaces stretch; mobile stacks return to natural size. */
+:root[data-ui-theme='pearl'] :is(.workspace-overview, .pearl-profile-layout, .pearl-payment-layout, .pearl-checkout-grid, .pearl-mcp-grid, .connection-layout, .connection-work, .plaza-workspace, .pearl-ops-signals, .pearl-ops-analysis, .po-secondary) {
+  align-items: stretch;
+}
+:root[data-ui-theme='pearl'] :is(.workspace-overview, .pearl-profile-layout, .pearl-payment-layout, .pearl-checkout-grid, .pearl-mcp-grid, .connection-layout, .connection-work, .plaza-workspace, .pearl-ops-signals, .pearl-ops-analysis, .po-secondary) > * {
+  min-width: 0;
+}
+:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account, .pearl-profile-main-identity, .pearl-profile-settings, .pearl-payment-main, .pearl-payment-checkout) {
+  display: flex;
+  flex-direction: column;
+  position: static;
+  align-self: stretch;
+  /* These are content columns. Legacy navigation styles center .workspace-primary
+     children, collapsing inline-size chart containers to their padding width. */
+  align-items: stretch;
+}
+:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account, .pearl-profile-main-identity, .pearl-profile-settings, .pearl-payment-main, .pearl-payment-checkout) > :last-child {
+  flex: 1 0 auto;
+}
+:root[data-ui-theme='pearl'] :is(.workspace-recent, .pearl-recent-usage, .pearl-redeem-history, .pearl-redeem-history-body, .pearl-mcp-grants) {
+  display: flex;
+  flex-direction: column;
+}
+:root[data-ui-theme='pearl'] :is(.workspace-recent > *, .pearl-recent-usage > .recent-state, .pearl-redeem-history-body, .pearl-redeem-history-body > .empty-state, .pearl-mcp-grants > :last-child) {
+  flex: 1 0 auto;
+}
+:root[data-ui-theme='pearl'] .pearl-redeem-history-body > .empty-state { justify-content: center; }
+:root[data-ui-theme='pearl'] .pearl-redeem-pagination { margin-top: auto; padding-top: 18px; }
+:root[data-ui-theme='pearl'] :is(.pearl-checkout-cashier, .connection-route, .pearl-model-comparison) {
+  position: static;
+  align-self: stretch;
+}
+:root[data-ui-theme='pearl'] .connection-work { align-content: stretch; }
+:root[data-ui-theme='pearl'] .connection-work > .connection-finish { align-self: end; }
+/* Same row and footer baseline even if one chart has data and the other does not. */
+:root[data-ui-theme='pearl'] .pearl-usage-charts > .analytics-carousel { display: flex; flex-direction: column; }
+:root[data-ui-theme='pearl'] .pearl-usage-charts .carousel-viewport { flex: 1 0 auto; }
+:root[data-ui-theme='pearl'] .pearl-usage-charts .carousel-footer { margin-top: auto; }
+:root[data-ui-theme='pearl'] :is(.pearl-ops-signals, .pearl-ops-analysis) > .card { align-self: stretch; height: auto; }
+@media (max-width: 960px) {
+  :root[data-ui-theme='pearl'] .workspace-account { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account) > :last-child { flex: none; }
+}
+@media (max-width: 560px) {
+  :root[data-ui-theme='pearl'] .workspace-account { grid-template-columns: minmax(0,1fr); }
+}
+@container pearl-account-page (max-width: 900px) {
+  :root[data-ui-theme='pearl'] :is(.pearl-payment-main, .pearl-payment-checkout) > :last-child { flex: none; }
+}
+@container pearl-account-page (max-width: 660px) {
+  :root[data-ui-theme='pearl'] :is(.pearl-profile-main-identity, .pearl-profile-settings) > :last-child { flex: none; }
+  :root[data-ui-theme='pearl'] .pearl-redeem-history-body > .empty-state { flex: none; }
+}

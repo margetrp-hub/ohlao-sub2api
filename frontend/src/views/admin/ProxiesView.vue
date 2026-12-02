@@ -1,93 +1,28 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <ResourceWorkspace title="代理网络" :total="pagination.total" :page-count="proxies.length" :loading="loading" :metrics="resourceMetrics" kind="proxies">
+      <template #actions>
+        <button @click="loadProxies" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')" :aria-label="t('common.refresh')"><Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" /></button>
+        <button @click="showCreateModal = true" class="btn btn-primary"><Icon name="plus" size="md" class="mr-2" />{{ t('admin.proxies.createProxy') }}</button>
+      </template>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="relative w-full sm:w-64">
-            <Icon
-              name="search"
-              size="md"
-              class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-            />
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.proxies.searchProxies')"
-              class="input pl-10"
-              @input="handleSearch"
-            />
-          </div>
-
-          <div class="w-full sm:w-40">
-            <Select
-              v-model="filters.protocol"
-              :options="protocolOptions"
-              :placeholder="t('admin.proxies.allProtocols')"
-              @change="handleFilterChange"
-            />
-          </div>
-          <div class="w-full sm:w-36">
-            <Select
-              v-model="filters.status"
-              :options="statusOptions"
-              :placeholder="t('admin.proxies.allStatus')"
-              @change="handleFilterChange"
-            />
-          </div>
-
-          <!-- Right: All action buttons -->
-          <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
-            <button
-              @click="loadProxies"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button
-              @click="handleBatchTest"
-              :disabled="batchTesting || loading"
-              class="btn btn-secondary"
-              :title="t('admin.proxies.testConnection')"
-            >
-              <Icon name="play" size="md" class="mr-2" />
-              {{ t('admin.proxies.testConnection') }}
-            </button>
-            <button
-              @click="handleBatchQualityCheck"
-              :disabled="batchQualityChecking || loading"
-              class="btn btn-secondary"
-              :title="t('admin.proxies.batchQualityCheck')"
-            >
-              <Icon name="shield" size="md" class="mr-2" :class="batchQualityChecking ? 'animate-pulse' : ''" />
-              {{ t('admin.proxies.batchQualityCheck') }}
-            </button>
-            <button
-              @click="openBatchDelete"
-              :disabled="selectedCount === 0"
-              class="btn btn-danger"
-              :title="t('admin.proxies.batchDeleteAction')"
-            >
-              <Icon name="trash" size="md" class="mr-2" />
-              {{ t('admin.proxies.batchDeleteAction') }}
-            </button>
-            <button @click="showImportData = true" class="btn btn-secondary">
-              {{ t('admin.proxies.dataImport') }}
-            </button>
-            <button @click="showExportDataDialog = true" class="btn btn-secondary">
-              {{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
-            </button>
-            <button @click="showCreateModal = true" class="btn btn-primary">
-              <Icon name="plus" size="md" class="mr-2" />
-              {{ t('admin.proxies.createProxy') }}
-            </button>
-          </div>
+        <div class="resource-proxy-filters">
+          <div class="relative min-w-0"><Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" /><input v-model="searchQuery" type="text" :placeholder="t('admin.proxies.searchProxies')" class="input pl-10" @input="handleSearch" /></div>
+          <Select v-model="filters.protocol" :options="protocolOptions" :placeholder="t('admin.proxies.allProtocols')" @change="handleFilterChange" />
+          <Select v-model="filters.status" :options="statusOptions" :placeholder="t('admin.proxies.allStatus')" @change="handleFilterChange" />
         </div>
       </template>
-
       <template #table>
+        <div class="resource-proxy-tools">
+          <span class="resource-proxy-selection">{{ selectedCount ? `已选 ${selectedCount} 项` : '代理工具' }}</span>
+          <div class="resource-proxy-tool-buttons">
+            <button @click="handleBatchTest" :disabled="batchTesting || loading" class="btn btn-secondary" :title="t('admin.proxies.testConnection')"><Icon name="play" size="md" class="mr-2" />{{ t('admin.proxies.testConnection') }}</button>
+            <button @click="handleBatchQualityCheck" :disabled="batchQualityChecking || loading" class="btn btn-secondary" :title="t('admin.proxies.batchQualityCheck')"><Icon name="shield" size="md" class="mr-2" :class="batchQualityChecking ? 'animate-pulse' : ''" />{{ t('admin.proxies.batchQualityCheck') }}</button>
+            <button @click="showImportData = true" class="btn btn-secondary">{{ t('admin.proxies.dataImport') }}</button>
+            <button @click="showExportDataDialog = true" class="btn btn-secondary">{{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}</button>
+            <button v-if="selectedCount" @click="openBatchDelete" class="btn btn-danger" :title="t('admin.proxies.batchDeleteAction')"><Icon name="trash" size="md" class="mr-2" />{{ t('admin.proxies.batchDeleteAction') }}</button>
+          </div>
+        </div>
         <div ref="proxyTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <DataTable
           :columns="columns"
@@ -118,8 +53,8 @@
             />
           </template>
 
-          <template #cell-name="{ value }">
-            <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+          <template #cell-name="{ row, value }">
+            <div class="resource-identity"><span class="resource-identity-mark"><Globe2 :size="16" /></span><div class="resource-identity-copy"><span class="resource-identity-name">{{ value }}</span><span class="resource-identity-subtitle">#{{ row.id }}</span></div></div>
           </template>
 
           <template #cell-protocol="{ value }">
@@ -355,7 +290,6 @@
           <template #empty>
             <EmptyState
               :title="t('admin.proxies.noProxiesYet')"
-              :description="t('admin.proxies.createFirstProxy')"
               :action-text="t('admin.proxies.createProxy')"
               @action="showCreateModal = true"
             />
@@ -374,7 +308,7 @@
           @update:pageSize="handlePageSizeChange"
         />
       </template>
-    </TablePageLayout>
+    </ResourceWorkspace>
 
     <!-- Create Proxy Modal -->
     <BaseDialog
@@ -981,7 +915,8 @@ import { adminAPI } from '@/api/admin'
 import type { Proxy, ProxyAccountSummary, ProxyProtocol, ProxyQualityCheckResult } from '@/types'
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import ResourceWorkspace, { type ResourceMetric } from '@/ui/pearl/components/resources/ResourceWorkspace.vue'
+import { Globe2 } from '@lucide/vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -1051,6 +986,11 @@ const proxies = ref<Proxy[]>([])
 const visiblePasswordIds = reactive(new Set<number>())
 const copyMenuProxyId = ref<number | null>(null)
 const loading = ref(false)
+const resourceMetrics = computed<ResourceMetric[]>(() => [
+  { label: '启用代理', value: proxies.value.filter(proxy => proxy.status === 'active').length, icon: 'active', tone: 'success' },
+  { label: '关联账号', value: proxies.value.reduce((total, proxy) => total + (proxy.account_count || 0), 0), icon: 'users' },
+  { label: '协议类型', value: new Set(proxies.value.map(proxy => proxy.protocol).filter(Boolean)).size, icon: 'platform' }
+])
 const searchQuery = ref('')
 const filters = reactive({
   protocol: '',
@@ -2091,3 +2031,10 @@ onUnmounted(() => {
   document.removeEventListener('click', closeCopyMenu)
 })
 </script>
+
+<style scoped>
+.resource-proxy-filters{display:grid;grid-template-columns:minmax(180px,280px) minmax(130px,180px) minmax(130px,180px);gap:10px}.resource-proxy-tools{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)}.resource-proxy-selection{flex:none;font-size:11px;color:var(--muted)}.resource-proxy-tool-buttons{display:flex;gap:7px;min-width:0}.resource-proxy-tool-buttons>.btn{white-space:nowrap}
+@container resources (max-width:1000px){.resource-proxy-tools{align-items:flex-start;flex-direction:column}.resource-proxy-tool-buttons{width:100%}}
+@container resources (max-width:640px){.resource-proxy-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-proxy-filters>div:first-child{grid-column:1/-1}.resource-proxy-tool-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.resource-proxy-tool-buttons>.btn{justify-content:center;min-width:0}}
+@container resources (max-width:400px){.resource-proxy-tool-buttons>.btn :deep(svg){display:none}.resource-proxy-tool-buttons>.btn{padding-inline:6px}}
+</style>

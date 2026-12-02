@@ -51,9 +51,11 @@ type TimePricingSchedule struct {
 // 单价由真实计费函数探针得出，与扣费同源；单档表示无阶梯。
 // Tiers 为标准时段单价；TimePricing 非 nil 时，落在时段内的请求整单再乘对应倍率。
 type ContextPricingSchedule struct {
-	Basis       ContextPricingBasis
-	Tiers       []ContextPricingTier
-	TimePricing *TimePricingSchedule
+	// IncludedUltrafastMultiplier describes the quoted tier; its prices already include this factor.
+	IncludedUltrafastMultiplier float64
+	Basis                       ContextPricingBasis
+	Tiers                       []ContextPricingTier
+	TimePricing                 *TimePricingSchedule
 }
 
 // ContextPricingScheduleInput 阶梯表查询输入。
@@ -112,6 +114,12 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 		Resolver:       resolver,
 		Resolved:       resolved,
 	}
+	var includedUltrafastMultiplier float64
+	if policy := in.Group.openAIUltrafastForModel(in.Model); policy != nil {
+		includedUltrafastMultiplier = policy.Multiplier
+		req.ServiceTier = OpenAIFastTierUltrafast
+		req.Ctx = context.WithValue(ctx, openAIUltrafastContractContextKey{}, openAIUltrafastContract{policy.Multiplier, policy.NoLongContext})
+	}
 	probe := func(tokens UsageTokens) (*CostBreakdown, error) {
 		r := req
 		r.Tokens = tokens
@@ -132,13 +140,13 @@ func (s *BillingService) ResolveContextPricingSchedule(ctx context.Context, reso
 	tiers = mergeEqualContextTiers(tiers)
 	applyContextTierLabels(tiers, plan)
 
-	return &ContextPricingSchedule{Basis: ContextPricingBasisWholeRequest, Tiers: tiers, TimePricing: resolvedTimePricingSchedule(resolved)}, nil
+	return &ContextPricingSchedule{Basis: ContextPricingBasisWholeRequest, Tiers: tiers, TimePricing: resolvedTimePricingSchedule(resolved), IncludedUltrafastMultiplier: includedUltrafastMultiplier}, nil
 }
 
 // resolvedTimePricingSchedule 列出计费会生效的分时倍率时段。
-// 时段来自解析到的渠道定价配置，每个时段的倍率用计费自己的 resolvedChannelTimeMultiplier
-// 在时段内取值：定价来源不是渠道（分组价卡覆盖）、配置非法等情况下计费按 1 计，
-// 这里也就自然得到"无分时"。倍率为 1 的时段不列出。
+// 时段来自解析到的分组或渠道价卡，用计费自己的 resolvedChannelTimeMultiplier
+// 在时段内取值。分组价卡完整覆盖渠道配置；无配置或非法配置按 1 计，
+// 倍率为 1 的时段不列出。
 func resolvedTimePricingSchedule(resolved *ResolvedPricing) *TimePricingSchedule {
 	if resolved == nil || resolved.channelPricing == nil || resolved.channelPricing.TimePricing == nil {
 		return nil

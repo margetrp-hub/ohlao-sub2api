@@ -68,11 +68,13 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		orderAmount = plan.Price
 		limitAmount = plan.Price
 	} else if req.OrderType == payment.OrderTypeBalance {
-		// 阈值按支付金额命中。赠金模式：到账 = 基数 + 赠送；折扣模式：到账 = 基数，实付基数按折扣减少。
-		quote := quoteRechargeBonus(cfg, req.Amount, methodCurrency)
-		limitAmount = quote.PayBase
-		bonusAmount = quote.Bonus
-		orderAmount = quote.Credited
+		// 严格三轨互斥：分站用户/站长/企业团队主不参与 C 端充值赠金与折扣
+		if s.IsUserEligibleForC2CRechargeBonus(ctx, req.UserID) {
+			quote := quoteRechargeBonus(cfg, req.Amount, methodCurrency)
+			limitAmount = quote.PayBase
+			bonusAmount = quote.Bonus
+			orderAmount = quote.Credited
+		}
 	}
 	payAmountStr, payAmount, err := calculateCreateOrderPayAmountForOrderType(limitAmount, feeRate, methodCurrency, req.OrderType, cfg.SubscriptionUSDToCNYRate)
 	if err != nil {
@@ -108,6 +110,11 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	order, err := s.createOrderInTx(ctx, req, user, plan, cfg, orderAmount, limitAmount, feeRate, payAmount, bonusAmount, sel)
 	if err != nil {
 		return nil, err
+	}
+	if s.subsiteService != nil {
+		if _, bindErr := s.subsiteService.BindPaymentOrderSubsite(ctx, order.ID, req.UserID); bindErr != nil {
+			slog.Warn("bind payment order subsite failed", "orderID", order.ID, "userID", req.UserID, "error", bindErr)
+		}
 	}
 	resp, err := s.invokeProvider(ctx, order, req, cfg, limitAmount, payAmountStr, payAmount, plan, sel)
 	if err != nil {

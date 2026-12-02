@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	httppool "github.com/Wei-Shaw/sub2api/internal/pkg/httpclient"
 	openaipkg "github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
@@ -1817,19 +1818,26 @@ func (s *AccountUsageService) fetchOAuthUsageRaw(ctx context.Context, account *A
 		proxyURL = account.Proxy.URL()
 	}
 
-	// 构建完整的选项
+	// 构建完整的选项（OAuth/SetupToken 未显式开启时也兜底内置 Node.js TLS 指纹，避免裸 Go TLS 访问额度端点）
+	tlsProfile := s.tlsFPProfileService.ResolveTLSProfile(account)
+	if tlsProfile == nil && account.IsAnthropicOAuthOrSetupToken() {
+		tlsProfile = &tlsfingerprint.Profile{Name: "Built-in Default (Node.js 24.x)"}
+	}
 	opts := &ClaudeUsageFetchOptions{
 		AccessToken: accessToken,
 		ProxyURL:    proxyURL,
 		AccountID:   account.ID,
-		TLSProfile:  s.tlsFPProfileService.ResolveTLSProfile(account),
+		TLSProfile:  tlsProfile,
 	}
 
-	// 尝试获取缓存的 Fingerprint（包含 User-Agent 等信息）
+	// 尝试获取缓存的 Fingerprint（未命中时使用运行期动态同步的 Claude CLI User-Agent）
 	if s.identityCache != nil {
 		if fp, err := s.identityCache.GetFingerprint(ctx, account.ID); err == nil && fp != nil {
 			opts.Fingerprint = fp
 		}
+	}
+	if opts.Fingerprint == nil || strings.TrimSpace(opts.Fingerprint.UserAgent) == "" {
+		opts.Fingerprint = &Fingerprint{UserAgent: claude.DefaultUserAgent()}
 	}
 
 	return s.usageFetcher.FetchUsageWithOptions(ctx, opts)

@@ -7,6 +7,12 @@ import channelMonitorV2 from './channelMonitorV2'
 import batchImage from './batchImage'
 import admin from './admin'
 import misc from './misc'
+import workbench from './workbench'
+import modelJourney from './modelJourney'
+import connection from './connection'
+import subsite from './subsite'
+import tickets from './tickets'
+import team from './team'
 
 export default {
   adminAccessKeys,
@@ -18,4 +24,10 @@ export default {
   ...batchImage,
   admin,
   ...misc,
+  workbench,
+  ...modelJourney,
+  connection,
+  subsite,
+  ...tickets,
+  ...team,
 }

@@ -1,0 +1,178 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import PearlAppearance from '../components/PearlAppearance.vue'
+import { initializePearlAppearance, pearlDark, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize } from '../appearance'
+
+const root = document.documentElement
+const click = () => new MouseEvent('click', { detail: 1, clientX: 145, clientY: 32 })
+let wrapper: ReturnType<typeof mount> | undefined
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false }))
+  setPearlDark(false)
+  setPearlPalette('liquid-glass')
+  setPearlFontSize(100)
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  setPearlDark(false)
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('Pearl interactive appearance transitions', () => {
+  it('offers four distinct style families and preserves the active form during style changes', async () => {
+    initializePearlAppearance()
+    wrapper = mount({
+      components: { PearlAppearance },
+      template: '<section><input aria-label="Filter" /><PearlAppearance /></section>',
+    }, { attachTo: document.body })
+    const input = wrapper.get('input')
+    await input.setValue('preserved group filter')
+    const originalInput = input.element
+    await wrapper.get('[aria-label="切换配色"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.pearl-materials')).toBeNull()
+    const palettes = [...document.querySelectorAll<HTMLButtonElement>('.pearl-palette-option')]
+    expect(palettes.map(option => option.querySelector('strong')?.textContent)).toEqual(['黑金奢曜', '液态琉璃', '废土工业', '瑞士极简'])
+    await new DOMWrapper(palettes[1]).trigger('click')
+    expect(root.dataset.palette).toBe('liquid-glass')
+    expect(wrapper.get('input').element).toBe(originalInput)
+    expect((originalInput as HTMLInputElement).value).toBe('preserved group filter')
+    expect(pearlFontPixels.value).toBe(15)
+    initializePearlAppearance()
+    expect(root.dataset.palette).toBe('liquid-glass')
+    await new DOMWrapper(palettes[3]).trigger('click')
+    expect(root.dataset.palette).toBe('neutral-black')
+    expect(localStorage.getItem('ohlao:pearl:palette')).toBe('neutral-black')
+  })
+
+  it.each([
+    ['powder-blue', 'liquid-glass'],
+    ['dream-pink', 'liquid-glass'],
+    ['yellow-violet', 'black-gold'],
+    ['jade', 'wasteland-industrial']
+  ])('migrates legacy palette %s smoothly to %s', (legacy, next) => {
+    localStorage.setItem('ohlao:pearl:palette', legacy)
+    initializePearlAppearance()
+    expect(root.dataset.palette).toBe(next)
+    expect(pearlPalette.value).toBe(next)
+    expect(localStorage.getItem('ohlao:pearl:palette')).toBe(next)
+  })
+
+  it.each(['classic', 'luster'])('ignores the retired %s preview preference and preserves color and type', (legacy) => {
+    localStorage.setItem('ohlao:pearl:material', legacy)
+    root.dataset.pearlMaterial = legacy
+    localStorage.setItem('ohlao:pearl:palette', 'neutral-black')
+    localStorage.setItem('ohlao:pearl:font-size', '120')
+    initializePearlAppearance()
+    expect(root.dataset.pearlMaterial).toBeUndefined()
+    expect(root.dataset.uiTheme).toBe('pearl')
+    expect(root.dataset.palette).toBe('neutral-black')
+    expect(pearlFontPixels.value).toBe(18)
+  })
+
+  it('restores the chosen palette, dark mode and font scale without animating startup', () => {
+    localStorage.setItem('ohlao:pearl:palette', 'wasteland-industrial')
+    localStorage.setItem('ohlao:pearl:font-size', '120')
+    root.classList.add('dark')
+    localStorage.setItem('theme', 'dark')
+    initializePearlAppearance()
+    expect(root.dataset.palette).toBe('wasteland-industrial')
+    expect(root.dataset.theme).toBe('dark')
+    expect(Number(root.style.getPropertyValue('--font-scale')) * 13).toBeCloseTo(18)
+    expect(pearlFontSize.value).toBe(120)
+    expect(pearlDark.value).toBe(true)
+    expect(root.dataset.pearlAppearanceMotion).toBeUndefined()
+  })
+
+  it('starts in liquid-glass and dark mode even when the OS is light', () => {
+    localStorage.clear()
+    root.classList.remove('dark')
+    initializePearlAppearance()
+    expect(root.dataset.palette).toBe('liquid-glass')
+    expect(root.dataset.theme).toBe('dark')
+    expect(pearlFontPixels.value).toBe(15)
+    expect(root.dataset.pearlAppearanceMotion).toBeUndefined()
+  })
+
+  it('keeps explicit light and color preferences and pauses hidden decoration', () => {
+    localStorage.setItem('theme', 'light')
+    localStorage.setItem('ohlao:pearl:palette', 'liquid-glass')
+    initializePearlAppearance()
+    expect(root.dataset.theme).toBe('light')
+    expect(root.dataset.palette).toBe('liquid-glass')
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(root.dataset.pearlMotionPaused).toBe('true')
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(root.dataset.pearlMotionPaused).toBe('false')
+  })
+
+  it('starts at 15px, scales type without changing root layout size, and resets to 15px', () => {
+    localStorage.clear()
+    initializePearlAppearance()
+    expect(pearlFontSize.value).toBe(100)
+    expect(pearlFontPixels.value).toBe(15)
+    expect(Number(root.style.getPropertyValue('--font-scale')) * 13).toBeCloseTo(15)
+    expect(root.style.fontSize).toBe('')
+    setPearlFontSize(120)
+    expect(pearlFontPixels.value).toBe(18)
+    setPearlFontSize(100)
+    expect(pearlFontPixels.value).toBe(15)
+    expect(localStorage.getItem('ohlao:pearl:font-size')).toBe('100')
+  })
+
+  it('keeps the real theme control active during consecutive opposite clicks', async () => {
+    vi.useFakeTimers()
+    wrapper = mount(PearlAppearance, { attachTo: document.body })
+    const button = wrapper.get('.pearl-theme-toggle')
+    ;(button.element as HTMLButtonElement).focus()
+    await button.trigger('click')
+    expect(button.attributes('aria-label')).toBe('切换浅色')
+    expect(root.dataset.theme).toBe('dark')
+    await button.trigger('click')
+    expect(button.attributes('aria-label')).toBe('切换深色')
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(document.activeElement).toBe(button.element)
+    expect(root.dataset.theme).toBe('light')
+    expect(localStorage.getItem('theme')).toBe('light')
+    vi.advanceTimersByTime(900)
+    expect(root.dataset.pearlAppearanceMotion).toBeUndefined()
+  })
+
+  it('commits consecutive preferences when animation support is unavailable', () => {
+    setPearlDark(true, click())
+    setPearlPalette('liquid-glass', click())
+    setPearlDark(false, click())
+    setPearlPalette('wasteland-industrial', click())
+    expect(root.dataset.theme).toBe('light')
+    expect(root.dataset.palette).toBe('wasteland-industrial')
+    expect(pearlPalette.value).toBe('wasteland-industrial')
+    expect(document.querySelector('.pearl-appearance-veil')).toBeNull()
+  })
+
+  it('does not animate hidden tabs', () => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    setPearlDark(true, click())
+    expect(root.dataset.theme).toBe('dark')
+    expect(root.dataset.pearlAppearanceMotion).toBeUndefined()
+  })
+
+  it('retains safe defaults and session changes if saved preferences cannot be written', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    setPearlPalette('unknown')
+    setPearlFontSize(Number.NaN)
+    setPearlDark(true)
+    expect(root.dataset.palette).toBe('liquid-glass')
+    expect(Number(root.style.getPropertyValue('--font-scale')) * 13).toBeCloseTo(15)
+    expect(root.dataset.theme).toBe('dark')
+  })
+})

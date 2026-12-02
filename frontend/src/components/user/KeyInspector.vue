@@ -1,0 +1,35 @@
+<template>
+  <section :class="inline ? 'key-inline-detail' : 'key-inspector'" :aria-label="`${t('keys.apiKey')} ${apiKey.name}`">
+    <div class="key-detail-head">
+      <h2>{{ apiKey.name }}</h2>
+      <button type="button" class="btn-ghost btn-icon" :aria-label="t('common.close')" :title="t('common.close')" @click="$emit('close')"><Icon name="x" size="sm" /></button>
+    </div>
+    <dl class="key-detail-fields">
+      <div><dt>{{ t('keys.apiKey') }}</dt><dd><code>{{ maskApiKey(apiKey.key) }}</code></dd></div>
+      <div><dt>{{ t('common.status') }}</dt><dd>{{ t('keys.status.' + apiKey.status) }}</dd></div>
+      <div><dt>{{ t('keys.group') }}</dt><dd>{{ apiKey.group?.name || t('keys.noGroup') }}</dd></div>
+      <div><dt>{{ t('keys.quotaLimit') }}</dt><dd>{{ apiKey.quota > 0 ? `$${apiKey.quota.toFixed(2)}` : t('workspace.unlimited') }}</dd></div>
+      <div><dt>{{ t('keys.quotaUsed') }}</dt><dd>${{ (apiKey.quota_used || 0).toFixed(4) }}</dd></div>
+      <div><dt>{{ t('keys.created') }}</dt><dd>{{ formatDateTime(apiKey.created_at) }}</dd></div>
+      <div><dt>{{ t('keys.lastUsedAt') }}</dt><dd>{{ apiKey.last_used_at ? formatDateTime(apiKey.last_used_at) : '-' }}</dd></div>
+      <div><dt>{{ t('keys.expiresAt') }}</dt><dd>{{ apiKey.expires_at ? formatDateTime(apiKey.expires_at) : t('keys.noExpiration') }}</dd></div>
+      <div><dt>{{ t('keys.ipWhitelist') }}</dt><dd>{{ apiKey.ip_whitelist?.join(', ') || '-' }}</dd></div>
+    </dl>
+    <div class="key-detail-actions">
+      <button type="button" class="btn btn-secondary" @click="$emit('copy', apiKey)"><Icon :name="copied ? 'check' : 'clipboard'" size="sm" class="mr-2" />{{ t(copied ? 'keys.copied' : 'keys.copyToClipboard') }}</button>
+      <button type="button" class="btn btn-primary" @click="$emit('edit', apiKey)"><Icon name="edit" size="sm" class="mr-2" />{{ t('common.edit') }}</button>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
+import { formatDateTime } from '@/utils/format'
+import { maskApiKey } from '@/utils/maskApiKey'
+import type { ApiKey } from '@/types'
+
+defineProps<{ apiKey: ApiKey; inline?: boolean; copied?: boolean }>()
+defineEmits<{ close: []; copy: [key: ApiKey]; edit: [key: ApiKey] }>()
+const { t } = useI18n()
+</script>

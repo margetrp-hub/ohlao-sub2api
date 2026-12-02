@@ -213,6 +213,10 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 
 		// Affiliate (邀请返利) feature (default disabled; opt-in)
 		SettingKeyAffiliateEnabled:              "false",
+		SettingKeySubsiteEnabled:                "false",
+		SettingKeyTicketEnabled:                 "true",
+		SettingKeyTicketEmailNotifyEnabled:      "true",
+		SettingKeyTeamEnabled:                   "true",
 		SettingKeyAffiliateAdminRechargeEnabled: strconv.FormatBool(AdminRechargeRebateEnabledDefault),
 
 		// 风控中心功能（默认关闭，显式启用）
@@ -838,6 +842,16 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 
 	// Affiliate (邀请返利) feature (default: disabled; strict true)
 	result.AffiliateEnabled = settings[SettingKeyAffiliateEnabled] == "true"
+
+	// 分站系统总开关（默认关闭，严格 true 才启用）
+	result.SubsiteEnabled = settings[SettingKeySubsiteEnabled] == "true"
+
+	// 工单系统与邮件提醒开关（默认开启；显式 false 才关闭）
+	result.TicketEnabled = !isFalseSettingValue(settings[SettingKeyTicketEnabled])
+	result.TicketEmailNotifyEnabled = !isFalseSettingValue(settings[SettingKeyTicketEmailNotifyEnabled])
+
+	// 企业团队系统总开关（默认开启；显式 false 才关闭）
+	result.TeamEnabled = !isFalseSettingValue(settings[SettingKeyTeamEnabled])
 
 	// 风控中心功能（默认关闭，严格 true 才启用）
 	result.RiskControlEnabled = settings[SettingKeyRiskControlEnabled] == "true"

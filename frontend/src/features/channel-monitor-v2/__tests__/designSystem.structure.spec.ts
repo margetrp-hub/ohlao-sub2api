@@ -13,12 +13,16 @@ function read(rel: string) {
 }
 
 describe('channel-monitor-v2 design system structure', () => {
-  it('user ChannelStatus V2 shell uses page-header, card, btn, tabs utilities', () => {
+  it('user ChannelStatus V2 shell uses Pearl surfaces with shared buttons and tabs', () => {
     // Route wrapper may switch V1/V2; design chrome lives on the V2 implementation.
     const src = read('views/user/ChannelStatusV2View.vue')
-    expect(src).toContain('page-header')
-    expect(src).toContain('page-title')
-    expect(src).toContain('class="card')
+    const surface = read('ui/pearl/components/overview/PearlSupportSurface.vue')
+    expect(src).toContain('PearlSupportSurface')
+    expect(src).toContain('pearl-service-shell')
+    expect(src).toContain('pearl-service-header')
+    expect(src).toContain('pearl-service-title')
+    expect(surface).toContain('var(--surface)')
+    expect(surface).toContain('var(--border)')
     expect(src).toContain('btn btn-secondary')
     expect(src).toContain('class="tab')
     expect(src).toContain('tab-active')
@@ -28,9 +32,8 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain('clearFilters')
     expect(src).toContain('healthModeOptions')
     expect(src).toContain("'cache'")
-    // Ops elevation: rounded-3xl + ring surfaces
-    expect(src).toContain('rounded-3xl')
-    expect(src).toContain('ring-1 ring-gray-900/5')
+    // Pearl surface elevation stays on shared tokens.
+    expect(surface).toContain('var(--glass-highlight)')
     // Overview-first KPI strip before primary viz
     expect(src.indexOf('summaryAria')).toBeLessThan(src.indexOf('MonitorTrendChart'))
     // No page-level fixed min-width that forces viewport horizontal scroll

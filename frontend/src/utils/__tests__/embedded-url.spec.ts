@@ -25,24 +25,34 @@ describe('embedded-url', () => {
     vi.restoreAllMocks()
   })
 
-  it('adds embedded query parameters including locale and source context', () => {
-    const result = buildEmbeddedUrl(
-      'https://pay.example.com/checkout?plan=pro',
+  it('adds embedded query parameters on trusted origins while withholding tokens from third-party origins', () => {
+    const trusted = buildEmbeddedUrl(
+      'https://app.example.com/checkout?plan=pro',
       42,
       'token-123',
       'dark',
       'zh-CN',
     )
+    const trustedUrl = new URL(trusted)
+    expect(trustedUrl.searchParams.get('plan')).toBe('pro')
+    expect(trustedUrl.searchParams.get('user_id')).toBe('42')
+    expect(trustedUrl.searchParams.get('token')).toBe('token-123')
+    expect(trustedUrl.searchParams.get('theme')).toBe('dark')
+    expect(trustedUrl.searchParams.get('lang')).toBe('zh-CN')
+    expect(trustedUrl.searchParams.get('ui_mode')).toBe('embedded')
+    expect(trustedUrl.searchParams.get('src_host')).toBe('https://app.example.com')
+    expect(trustedUrl.searchParams.get('src_url')).toBe('https://app.example.com/user/purchase')
 
-    const url = new URL(result)
-    expect(url.searchParams.get('plan')).toBe('pro')
-    expect(url.searchParams.get('user_id')).toBe('42')
-    expect(url.searchParams.get('token')).toBe('token-123')
-    expect(url.searchParams.get('theme')).toBe('dark')
-    expect(url.searchParams.get('lang')).toBe('zh-CN')
-    expect(url.searchParams.get('ui_mode')).toBe('embedded')
-    expect(url.searchParams.get('src_host')).toBe('https://app.example.com')
-    expect(url.searchParams.get('src_url')).toBe('https://app.example.com/user/purchase')
+    const thirdParty = buildEmbeddedUrl(
+      'https://external.example.net/embed?plan=pro',
+      42,
+      'token-123',
+      'dark',
+      'zh-CN',
+    )
+    const thirdPartyUrl = new URL(thirdParty)
+    expect(thirdPartyUrl.searchParams.has('token')).toBe(false)
+    expect(thirdPartyUrl.searchParams.get('theme')).toBe('dark')
   })
 
   it('omits optional params when they are empty', () => {

@@ -322,7 +322,7 @@ func (s *BalanceNotifyService) sendEmails(parent context.Context, recipients []s
 			return
 		}
 		ctx, cancel := context.WithTimeout(parent, emailSendTimeout)
-		if err := s.emailService.SendEmail(ctx, to, subject, body); err != nil {
+		if err := s.emailService.SendGuardedEmail(ctx, EmailAlertCategoryBalanceNotify, to, subject, body); err != nil {
 			attrs := append([]any{"to", to, "error", err}, logAttrs...)
 			slog.Error("failed to send notification", attrs...)
 		} else {

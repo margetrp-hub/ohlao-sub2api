@@ -282,6 +282,24 @@ func TestSettingService_GetPublicSettingsForInjection_MirrorsSubscriptionEnabled
 	}
 }
 
+func TestSettingService_GetPublicSettingsForInjection_DefersOnlyAgreementBodies(t *testing.T) {
+	repo := &settingPublicRepoStub{values: map[string]string{
+		SettingKeyLoginAgreementEnabled:   "true",
+		SettingKeyLoginAgreementDocuments: `[{"id":"terms","title":"Terms","content_md":"# Complete terms\n\nKeep every paragraph."}]`,
+	}}
+	svc := NewSettingService(repo, &config.Config{})
+	raw, err := svc.GetPublicSettingsForInjection(context.Background())
+	require.NoError(t, err)
+	payload := raw.(*PublicSettingsInjectionPayload)
+	require.True(t, payload.LoginAgreementEnabled)
+	require.True(t, payload.LoginAgreementContentDeferred)
+	require.Equal(t, []LoginAgreementDocument{{ID: "terms", Title: "Terms"}}, payload.LoginAgreementDocuments)
+	full, err := svc.GetPublicSettings(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, "# Complete terms\n\nKeep every paragraph.", full.LoginAgreementDocuments[0].ContentMD)
+	require.Equal(t, full.LoginAgreementRevision, payload.LoginAgreementRevision)
+}
+
 // payment_balance_disabled is exposed publicly so the user shell can derive the site
 // billing mode (recharge & subscription / recharge only / subscription only) before any
 // authenticated checkout call. Strict true, mirroring the payment-config parser.

@@ -231,6 +231,9 @@ func (s *GatewayService) executeBedrockUpstream(
 				}
 
 				respBody, _ := s.readUpstreamErrorBody(resp)
+				if !upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, respBody) {
+					MarkGroupFallbackAcceptanceUnknown(ctx)
+				}
 				_ = resp.Body.Close()
 				appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 					ProxyID:            opsUpstreamProxyID(account),
@@ -308,9 +311,10 @@ func (s *GatewayService) handleBedrockUpstreamErrors(
 				Message:            extractUpstreamErrorMessage(respBody),
 			})
 			return nil, &UpstreamFailoverError{
-				StatusCode:             resp.StatusCode,
-				ResponseBody:           respBody,
-				RetryableOnSameAccount: account.IsPoolMode() && account.IsPoolModeRetryableStatus(resp.StatusCode),
+				RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, respBody),
+				StatusCode:               resp.StatusCode,
+				ResponseBody:             respBody,
+				RetryableOnSameAccount:   account.IsPoolMode() && account.IsPoolModeRetryableStatus(resp.StatusCode),
 			}
 		}
 		return s.handleRetryExhaustedError(ctx, resp, c, account, modelKey)
@@ -334,9 +338,10 @@ func (s *GatewayService) handleBedrockUpstreamErrors(
 			Message:            extractUpstreamErrorMessage(respBody),
 		})
 		return nil, &UpstreamFailoverError{
-			StatusCode:             resp.StatusCode,
-			ResponseBody:           respBody,
-			RetryableOnSameAccount: account.IsPoolMode() && account.IsPoolModeRetryableStatus(resp.StatusCode),
+			RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, respBody),
+			StatusCode:               resp.StatusCode,
+			ResponseBody:             respBody,
+			RetryableOnSameAccount:   account.IsPoolMode() && account.IsPoolModeRetryableStatus(resp.StatusCode),
 		}
 	}
 

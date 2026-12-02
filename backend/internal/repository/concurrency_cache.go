@@ -202,6 +202,35 @@ var (
 		return 1
 	`)
 
+	// acquireAPIKeySlotScript 原子获取单个 API Key 的并发槽位（带过期清理与重入刷新）。
+	// KEYS[1] = concurrency:api_key:<id>
+	// ARGV[1] = maxConcurrency, ARGV[2] = TTL(sec), ARGV[3] = requestID
+	acquireAPIKeySlotScript = redis.NewScript(`
+		redis.replicate_commands()
+		local key = KEYS[1]
+		local maxConcurrency = tonumber(ARGV[1])
+		local ttl = tonumber(ARGV[2])
+		local requestID = ARGV[3]
+
+		local now = tonumber(redis.call('TIME')[1])
+		local expireBefore = now - ttl
+		redis.call('ZREMRANGEBYSCORE', key, '-inf', expireBefore)
+
+		if redis.call('ZSCORE', key, requestID) ~= false then
+			redis.call('ZADD', key, now, requestID)
+			redis.call('EXPIRE', key, ttl)
+			return 1
+		end
+
+		local count = redis.call('ZCARD', key)
+		if count < maxConcurrency then
+			redis.call('ZADD', key, now, requestID)
+			redis.call('EXPIRE', key, ttl)
+			return 1
+		end
+		return 0
+	`)
+
 	// acquireOpenAIWSIngressLeaseScript atomically reaps crashed members and
 	// acquires or refreshes one API-key-scoped ingress lease using Redis TIME.
 	acquireOpenAIWSIngressLeaseScript = redis.NewScript(`
@@ -743,6 +772,18 @@ func (c *concurrencyCache) TrackAPIKeySlot(ctx context.Context, apiKeyID int64, 
 	key := apiKeySlotKey(apiKeyID)
 	_, err := trackSlotScript.Run(ctx, c.rdb, []string{key}, c.slotTTLSeconds, requestID).Result()
 	return err
+}
+
+func (c *concurrencyCache) AcquireAPIKeySlot(ctx context.Context, apiKeyID int64, maxConcurrency int, requestID string) (bool, error) {
+	if c == nil || c.rdb == nil || apiKeyID <= 0 || maxConcurrency <= 0 || requestID == "" {
+		return true, nil
+	}
+	key := apiKeySlotKey(apiKeyID)
+	res, err := acquireAPIKeySlotScript.Run(ctx, c.rdb, []string{key}, maxConcurrency, c.slotTTLSeconds, requestID).Int()
+	if err != nil {
+		return false, err
+	}
+	return res == 1, nil
 }
 
 func (c *concurrencyCache) ReleaseAPIKeySlot(ctx context.Context, apiKeyID int64, requestID string) error {

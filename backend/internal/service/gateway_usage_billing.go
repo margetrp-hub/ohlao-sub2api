@@ -15,6 +15,14 @@ import (
 )
 
 func (s *GatewayService) getUserGroupRateMultiplier(ctx context.Context, userID, groupID int64, groupDefaultMultiplier float64) float64 {
+	if s != nil && s.subsiteService != nil {
+		if rate, _, isSub := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, userID, groupID, groupDefaultMultiplier); isSub {
+			return rate
+		}
+	}
+	if rate, ok := requestGroupRate(ctx, userID, groupID); ok {
+		return rate
+	}
 	if s == nil {
 		return groupDefaultMultiplier
 	}
@@ -84,6 +92,8 @@ type postUsageBillingParams struct {
 	AccountRateMultiplier float64
 	APIKeyService         APIKeyQuotaUpdater
 	Platform              string // 来自 APIKey 关联 Group 的平台标识
+	RequestID             string
+	TotalTokens           int64
 	// SimpleModeKeyRateLimitOnly opts the request into the simple-mode billing
 	// path that records only API-key 5h/1d/7d window usage. It must not trigger
 	// balance, subscription, account, platform, or lifetime-key-quota effects.
@@ -358,6 +368,12 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 	if p == nil || deps == nil {
 		return false, nil
 	}
+	if p.RequestID == "" {
+		p.RequestID = requestID
+	}
+	if p.TotalTokens == 0 && usageLog != nil {
+		p.TotalTokens = int64(usageLog.TotalTokens())
+	}
 
 	cmd := buildUsageBillingCommand(requestID, usageLog, p)
 	if cmd == nil || cmd.RequestID == "" || repo == nil {
@@ -444,6 +460,19 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 
 	if deps.balanceNotifyService != nil {
 		deps.balanceNotifyService.submitUsageNotifications(p, deps, result)
+	}
+
+	if !p.IsSubscriptionBill && p.Cost.ActualCost > 0 && p.User != nil && p.APIKey != nil && p.APIKey.GroupID != nil && deps.subsiteService != nil {
+		if reqID := strings.TrimSpace(p.RequestID); reqID != "" {
+			deps.subsiteService.RecordUsageCommission(ctx, SubsiteUsageCommissionInput{
+				RequestID:    reqID,
+				UserID:       p.User.ID,
+				GroupID:      *p.APIKey.GroupID,
+				BilledAmount: p.Cost.ActualCost,
+				TotalTokens:  p.TotalTokens,
+				OccurredAt:   timezone.Now(),
+			})
+		}
 	}
 }
 
@@ -608,6 +637,7 @@ type billingDeps struct {
 	deferredService       *DeferredService
 	balanceNotifyService  *BalanceNotifyService
 	userPlatformQuotaRepo UserPlatformQuotaRepository
+	subsiteService        *SubsiteService
 	cfg                   *config.Config
 }
 
@@ -620,6 +650,7 @@ func (s *GatewayService) billingDeps() *billingDeps {
 		deferredService:       s.deferredService,
 		balanceNotifyService:  s.balanceNotifyService,
 		userPlatformQuotaRepo: s.userPlatformQuotaRepo,
+		subsiteService:        s.subsiteService,
 		cfg:                   s.cfg,
 	}
 }
@@ -917,7 +948,7 @@ func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *API
 	}
 	// 高峰因子按请求时刻现算，不并入 getUserGroupRateMultiplier，以免污染 user:group 倍率缓存。
 	if pricingAt.IsZero() {
-		pricingAt = timezone.Now()
+		pricingAt = requestGroupPricingAt(ctx, timezone.Now())
 	}
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, multiplier, pricingAt)
 	return multiplier, imageMultiplier, pricingAt
@@ -1351,7 +1382,10 @@ func (s *GatewayService) buildRecordUsageLog(
 			"selected_response_model", strings.TrimSpace(result.UpstreamResponseModel),
 		)
 	}
+	membershipRate, membershipLevel := usageMembershipSnapshot(apiKey)
 	usageLog := &UsageLog{
+		MembershipDiscount:       membershipRate,
+		MembershipLevel:          membershipLevel,
 		UserID:                   user.ID,
 		APIKeyID:                 apiKey.ID,
 		AccountID:                account.ID,

@@ -6,6 +6,7 @@
 
 import { apiClient } from '../client'
 import type { PaginatedResponse } from '@/types'
+import type { AffiliateRebateSummary } from '../affiliateRecords'
 
 export interface AffiliateAdminEntry {
   user_id: number
@@ -218,8 +219,8 @@ export async function listInviteRecords(
 
 export async function listRebateRecords(
   params: ListAffiliateRecordsParams = {},
-): Promise<PaginatedResponse<AffiliateRebateRecord>> {
-  const { data } = await apiClient.get<PaginatedResponse<AffiliateRebateRecord>>(
+): Promise<PaginatedResponse<AffiliateRebateRecord> & AffiliateRebateSummary> {
+  const { data } = await apiClient.get<PaginatedResponse<AffiliateRebateRecord> & AffiliateRebateSummary>(
     '/admin/affiliates/rebates',
     { params: recordParams(params) },
   )

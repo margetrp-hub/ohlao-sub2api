@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "template": "editorial",
+  "brand": { "name": "", "logo": "" },
+  "hero": {
+    "eyebrow": "ONE CONNECTION / MORE POSSIBILITIES",
+    "title": "让想法，",
+    "emphasis": "从这里接通。",
+    "description": "文本、图像与视频，从一个 API 入口开始。选择适合你的模型与分组，把时间留给创造。"
+  },
+  "navigation": [
+    { "label": "首页", "href": "/" },
+    { "label": "模型", "href": "/catalog" },
+    { "label": "文档", "href": "/docs" }
+  ],
+  "sections": ["capabilities", "workflow", "faq"],
+  "media": { "enabled": true, "video": "", "poster": "" },
+  "background": { "interactive": true },
+  "footer": "BUILD SOMETHING THAT MATTERS."
+}

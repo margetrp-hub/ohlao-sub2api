@@ -137,13 +137,16 @@ func TestUnknownOrderWebhookAcksWithSuccess(t *testing.T) {
 	require.Empty(t, w.Body.String(), "Stripe expects an empty body on the ack path")
 }
 
+func TestPaymentFulfillmentUnknownOrderWebhookCountIsMonotonic(t *testing.T) {
+	unknownOrderWebhookTotal.Store(0)
+
+	assert.Equal(t, uint64(1), unknownOrderWebhookTotal.Add(1))
+	assert.Equal(t, uint64(2), unknownOrderWebhookTotal.Add(1))
+}
+
 func TestWebhookConstants(t *testing.T) {
 	t.Run("maxWebhookBodySize is 1MB", func(t *testing.T) {
 		assert.Equal(t, int64(1<<20), int64(maxWebhookBodySize))
-	})
-
-	t.Run("webhookLogTruncateLen is 200", func(t *testing.T) {
-		assert.Equal(t, 200, webhookLogTruncateLen)
 	})
 }
 

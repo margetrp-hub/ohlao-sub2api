@@ -1,0 +1,259 @@
+/* OH LAO commands share generous rounded corners and a shallow press in every page/portal. */
+html[data-ui-theme='pearl'] {
+  --pearl-action-radius: var(--radius-control, 11px);
+  --pearl-action-shadow: color-mix(in srgb, var(--text) 18%, transparent);
+  --pearl-action-primary-shadow: color-mix(in srgb, var(--accent) 58%, var(--text));
+  --pearl-action-primary-edge: color-mix(in srgb, var(--accent) 72%, var(--text));
+  --pearl-action-ease: cubic-bezier(.2, .75, .25, 1);
+}
+
+html[data-ui-theme='pearl'][data-theme='dark'] {
+  --pearl-action-shadow: #00000060;
+  --pearl-action-primary-shadow: color-mix(in srgb, var(--accent) 32%, var(--surface));
+  --pearl-action-primary-edge: color-mix(in srgb, var(--accent) 55%, var(--surface));
+}
+
+/* Root scoping also reaches dialog/selector portals without changing legacy themes. */
+html[data-ui-theme='pearl'] :is(
+  .btn, .ohl-action, .po-button, .pearl-auth-button, [data-pearl-action='primary'],
+  .pearl-icon-button, .po-icon-button, .pearl-dialog-close, .pearl-auth-visibility,
+  .back-button, .comparison-clear, .comparison-remove,
+  .pearl-select-trigger, .pearl-range-trigger,
+  .pearl-pagination button, .key-action-button
+) {
+  /* Some page adapters declare their old rounded corners with !important. */
+  border-radius: var(--pearl-action-radius) !important;
+  transition: transform 220ms var(--pearl-action-ease),
+    box-shadow 220ms var(--pearl-action-ease),
+    background-color 180ms ease, border-color 180ms ease,
+    color 180ms ease, opacity 180ms ease;
+}
+
+/* Broad commands share one shallow, vertical press; filters stay anchored. */
+html[data-ui-theme='pearl'] :is(
+  .btn:not(:where(.btn-ghost, td *, .data-table-mobile-actions *)),
+  .ohl-action, .po-button, .pearl-auth-button:not([data-variant='quiet']),
+  [data-pearl-action='primary'], .po-primary
+) {
+  --pearl-press-offset: 0px;
+  --pearl-press-depth: 2px;
+  --pearl-press-ring: 0px;
+  --pearl-press-color: var(--pearl-action-shadow);
+  --pearl-press-edge: var(--border);
+  transform: translateY(var(--pearl-press-offset));
+  --pearl-press-shadow: inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 var(--pearl-press-ring) var(--pearl-press-edge),
+    0 var(--pearl-press-depth) 3px -1px var(--pearl-press-color), 0 4px 8px -6px var(--pearl-press-color);
+  box-shadow: var(--pearl-press-shadow);
+}
+
+html[data-ui-theme='pearl'] :is(
+  .btn-primary, .ohl-action-primary, .pearl-auth-button[data-variant='primary'],
+  [data-pearl-action='primary'], .po-primary
+) {
+  --pearl-press-ring: 1px;
+  --pearl-press-color: var(--pearl-action-primary-shadow);
+  --pearl-press-edge: var(--pearl-action-primary-edge);
+}
+
+/* Portaled forms use the same palette as page actions, including dark text on pale dark-mode accents. */
+html[data-ui-theme='pearl'] :is(.btn-primary, .ohl-action-primary, .po-primary) {
+  background: linear-gradient(180deg, #ffffff18, #ffffff00), var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, var(--surface));
+}
+
+html[data-ui-theme='pearl'] .btn-danger {
+  --pearl-press-ring: 1px;
+  --pearl-press-color: color-mix(in srgb, var(--danger) 48%, var(--text));
+  --pearl-press-edge: color-mix(in srgb, var(--danger) 68%, var(--text));
+  background: linear-gradient(180deg, #ffffff16, #ffffff00), var(--danger);
+  border-color: var(--danger);
+  color: var(--on-accent, #ffffff);
+}
+
+html[data-ui-theme='pearl'] .btn-success {
+  --pearl-press-ring: 1px;
+  --pearl-press-color: color-mix(in srgb, var(--success) 48%, var(--text));
+  --pearl-press-edge: color-mix(in srgb, var(--success) 68%, var(--text));
+  background: linear-gradient(180deg, #ffffff16, #ffffff00), var(--success);
+  border-color: var(--success);
+  color: var(--on-accent, #ffffff);
+}
+
+html[data-ui-theme='pearl'] .btn-warning {
+  --pearl-press-ring: 1px;
+  --pearl-press-color: color-mix(in srgb, var(--warning) 48%, var(--text));
+  --pearl-press-edge: color-mix(in srgb, var(--warning) 68%, var(--text));
+  background: linear-gradient(180deg, #ffffff16, #ffffff00), var(--warning);
+  border-color: var(--warning);
+  color: var(--on-accent, #ffffff);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-ui-theme='pearl'] :is(
+    .btn:not(:where(.btn-ghost, td *, .data-table-mobile-actions *)),
+    .ohl-action, .po-button, .pearl-auth-button:not([data-variant='quiet']),
+    [data-pearl-action='primary'], .po-primary
+  ):not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
+    --pearl-press-offset: 0px;
+    --pearl-press-depth: 1px;
+    transform: translateY(var(--pearl-press-offset));
+    box-shadow: var(--pearl-press-shadow);
+  }
+
+  html[data-ui-theme='pearl'] :is(.btn-primary, .ohl-action-primary, .po-primary):not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
+    background: color-mix(in srgb, var(--accent) 88%, var(--text));
+  }
+
+  html[data-ui-theme='pearl'] .btn-danger:not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
+    background: color-mix(in srgb, var(--danger) 88%, var(--text));
+  }
+
+  html[data-ui-theme='pearl'] .btn-success:not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
+    background: color-mix(in srgb, var(--success) 88%, var(--text));
+  }
+
+  html[data-ui-theme='pearl'] .btn-warning:not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
+    background: color-mix(in srgb, var(--warning) 88%, var(--text));
+  }
+
+  html[data-ui-theme='pearl'] [data-pearl-action='card']:not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--platform-color, var(--accent)) 42%, var(--border));
+    box-shadow: inset 0 1px 0 var(--glass-highlight),
+      0 3px 0 color-mix(in srgb, var(--platform-color, var(--accent)) 12%, var(--border));
+  }
+}
+
+html[data-ui-theme='pearl'] :is(
+  .btn:not(:where(.btn-ghost, td *, .data-table-mobile-actions *)),
+  .ohl-action, .po-button, .pearl-auth-button:not([data-variant='quiet']),
+  [data-pearl-action='primary'], .po-primary
+):not(:disabled, [aria-disabled='true'], [aria-busy='true']):active {
+  --pearl-press-offset: 1px;
+  --pearl-press-depth: 0px;
+  transform: translateY(var(--pearl-press-offset)) scale(.985);
+  box-shadow: var(--pearl-press-shadow);
+  transition-duration: 90ms;
+}
+html[data-ui-theme='pearl'] [data-pearl-action='card']:not(:disabled, [aria-disabled='true'], [aria-busy='true']):active {
+  transform: translateY(0) scale(.992);
+  transition-duration: 90ms;
+}
+
+/* Dense controls use an inset press so rows and filter anchors stay in place. */
+html[data-ui-theme='pearl'] :is(
+  .btn-ghost, .pearl-auth-button[data-variant='quiet'],
+  .pearl-icon-button, .po-icon-button, .pearl-dialog-close, .pearl-auth-visibility,
+  .back-button, .comparison-clear, .comparison-remove,
+  .pearl-select-trigger, .pearl-range-trigger,
+  .pearl-pagination button, .key-action-button, td .btn, .data-table-mobile-actions .btn
+):is(:hover, :active) {
+  transform: none;
+}
+
+html[data-ui-theme='pearl'] :is(td, .data-table-mobile-actions) .btn {
+  transform: none;
+  box-shadow: none;
+}
+
+html[data-ui-theme='pearl'] :is(
+  .btn-ghost, .pearl-auth-button[data-variant='quiet'],
+  .pearl-icon-button, .po-icon-button, .pearl-dialog-close, .pearl-auth-visibility,
+  .back-button, .comparison-clear, .comparison-remove,
+  .pearl-select-trigger, .pearl-range-trigger,
+  .pearl-pagination button, .key-action-button, td .btn, .data-table-mobile-actions .btn
+):not(:disabled, [aria-disabled='true'], [aria-busy='true']):active {
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--text) 13%, transparent);
+  transition-duration: 90ms;
+}
+
+html[data-ui-theme='pearl'] [data-pearl-action='card'] {
+  transition: transform 220ms var(--pearl-action-ease), box-shadow 220ms var(--pearl-action-ease), border-color 180ms ease;
+}
+
+/* Opt-in, one-pass light on small accents; never animate the card or its contents. */
+html[data-ui-theme='pearl'] [data-pearl-glint] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+html[data-ui-theme='pearl'] [data-pearl-glint]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(110deg,
+    transparent 30%,
+    color-mix(in srgb, var(--accent) 28%, transparent) 44%,
+    #ffffff80 50%,
+    color-mix(in srgb, var(--accent) 20%, transparent) 56%,
+    transparent 70%);
+  opacity: 0;
+  transform: translateX(-110%);
+}
+
+@keyframes pearl-accent-glint {
+  0% { transform: translateX(-110%); opacity: 0; }
+  20% { opacity: .7; }
+  70% { opacity: .7; }
+  100% { transform: translateX(110%); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ui-theme='pearl'] [data-pearl-glint]:not(:disabled, [aria-disabled='true'], [aria-busy='true']):focus-visible::after,
+  html[data-ui-theme='pearl'] .wallet-card:has(:focus-visible) [data-pearl-glint='icon']::after {
+    animation: pearl-accent-glint 900ms cubic-bezier(.2, .65, .35, 1) 1 both;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  html[data-ui-theme='pearl'] [data-pearl-glint]:not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover::after {
+    animation: pearl-accent-glint 900ms cubic-bezier(.2, .65, .35, 1) 1 both;
+  }
+}
+
+html[data-ui-theme='pearl'] [data-pearl-action='card']:not(:disabled, [aria-disabled='true'], [aria-busy='true']):active {
+  transform: none;
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--text) 9%, transparent);
+  transition-duration: 90ms;
+}
+
+html[data-ui-theme='pearl'] :is(.btn, .ohl-action, .po-button, .pearl-auth-button, [data-pearl-action]):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 88%, transparent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+html[data-ui-theme='pearl'] :is(.btn, .ohl-action, .po-button, .po-icon-button, .pearl-auth-button, [data-pearl-action]):is(
+  :disabled, [aria-disabled='true'], [aria-busy='true']
+) {
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+html[data-ui-theme='pearl'] :is(.btn, .ohl-action, .pearl-auth-button, [data-pearl-action])[aria-busy='true'] {
+  cursor: progress;
+}
+
+@media (hover: none), (pointer: coarse) {
+  html[data-ui-theme='pearl'] [data-pearl-action='card']:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui-theme='pearl'] :is(
+    .btn, .ohl-action, .po-button, .pearl-auth-button, [data-pearl-action],
+    .pearl-icon-button, .po-icon-button, .pearl-dialog-close, .pearl-auth-visibility,
+    .back-button, .comparison-clear, .comparison-remove,
+    .pearl-select-trigger, .pearl-range-trigger,
+    .pearl-pagination button, .key-action-button
+  ) {
+    transform: none !important;
+    transition: none !important;
+  }
+}

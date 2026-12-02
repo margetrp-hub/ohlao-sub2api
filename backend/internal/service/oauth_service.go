@@ -8,6 +8,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/oauth"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 )
 
@@ -42,11 +43,25 @@ type ClaudeOAuthClient interface {
 	RefreshToken(ctx context.Context, refreshToken, proxyURL string) (*oauth.TokenResponse, error)
 }
 
+// ClaudeOAuthTLSClient 扩展 ClaudeOAuthClient 以在刷新 Token 时复用账号 TLS 指纹模板。
+type ClaudeOAuthTLSClient interface {
+	ClaudeOAuthClient
+	RefreshTokenWithTLS(ctx context.Context, refreshToken, proxyURL string, accountID int64, tlsProfile *tlsfingerprint.Profile) (*oauth.TokenResponse, error)
+}
+
 // OAuthService handles OAuth authentication flows
 type OAuthService struct {
-	sessionStore *oauth.SessionStore
-	proxyRepo    ProxyRepository
-	oauthClient  ClaudeOAuthClient
+	sessionStore        *oauth.SessionStore
+	proxyRepo           ProxyRepository
+	oauthClient         ClaudeOAuthClient
+	tlsFPProfileService *TLSFingerprintProfileService
+}
+
+// SetTLSFingerprintProfileService 注入 TLS 指纹模板服务，用于与推理链路共用指纹策略。
+func (s *OAuthService) SetTLSFingerprintProfileService(svc *TLSFingerprintProfileService) {
+	if s != nil {
+		s.tlsFPProfileService = svc
+	}
 }
 
 // NewOAuthService creates a new OAuth service
@@ -315,6 +330,28 @@ func (s *OAuthService) RefreshAccountToken(ctx context.Context, account *Account
 		if err == nil && proxy != nil {
 			proxyURL = proxy.URL()
 		}
+	}
+
+	if tlsClient, ok := s.oauthClient.(ClaudeOAuthTLSClient); ok {
+		var tlsProfile *tlsfingerprint.Profile
+		if s.tlsFPProfileService != nil {
+			tlsProfile = s.tlsFPProfileService.ResolveTLSProfile(account)
+		}
+		if tlsProfile == nil && account != nil && account.IsAnthropicOAuthOrSetupToken() {
+			tlsProfile = &tlsfingerprint.Profile{Name: "Built-in Default (Node.js 24.x)"}
+		}
+		tokenResp, err := tlsClient.RefreshTokenWithTLS(ctx, refreshToken, proxyURL, account.ID, tlsProfile)
+		if err != nil {
+			return nil, err
+		}
+		return &TokenInfo{
+			AccessToken:  tokenResp.AccessToken,
+			TokenType:    tokenResp.TokenType,
+			ExpiresIn:    tokenResp.ExpiresIn,
+			ExpiresAt:    time.Now().Unix() + tokenResp.ExpiresIn,
+			RefreshToken: tokenResp.RefreshToken,
+			Scope:        tokenResp.Scope,
+		}, nil
 	}
 
 	return s.RefreshToken(ctx, refreshToken, proxyURL)

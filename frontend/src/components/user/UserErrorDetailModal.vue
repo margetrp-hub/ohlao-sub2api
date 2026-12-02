@@ -55,6 +55,19 @@
         </div>
       </div>
 
+      <!-- 人话智能诊断与下一步建议 -->
+      <div v-if="diagnosis" class="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 dark:border-amber-800/70 dark:bg-amber-900/20">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p class="text-xs font-semibold text-amber-900 dark:text-amber-200">{{ diagnosis.title }}</p>
+            <p class="mt-0.5 text-xs text-amber-800/90 dark:text-amber-300/90">{{ diagnosis.advice }}</p>
+          </div>
+          <button v-if="diagnosis.route" type="button" class="btn btn-secondary btn-xs shrink-0" @click="navigateTo(diagnosis.route)">
+            {{ diagnosis.actionLabel }}
+          </button>
+        </div>
+      </div>
+
       <!-- Message -->
       <div v-if="detail.message">
         <span class="font-medium text-gray-500 dark:text-dark-400">{{ t('usage.errors.message') }}</span>
@@ -71,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, getCurrentInstance, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { getMyErrorDetail } from '@/api/usage'
@@ -87,7 +100,69 @@ const emit = defineEmits<{
   (e: 'update:show', v: boolean): void
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const appInstance = getCurrentInstance()
+
+function navigateTo(path: string) {
+  const proxyRouter = (appInstance?.proxy as { $router?: { push?: (p: string) => void } } | null | undefined)?.$router
+  const globalRouter = appInstance?.appContext.config.globalProperties.$router as { push?: (p: string) => void } | undefined
+  const router = proxyRouter || globalRouter
+  emit('update:show', false)
+  if (router?.push) {
+    router.push(path)
+  } else if (typeof window !== 'undefined') {
+    window.location.assign(path)
+  }
+}
+
+const diagnosis = computed(() => {
+  if (!detail.value) return null
+  const code = detail.value.status_code || 0
+  const msg = (detail.value.message || '').toLowerCase()
+  const zh = isZh.value
+  if (code === 429 && msg.includes('api_key')) {
+    return {
+      title: zh ? '触发单把 API Key 并发上限' : 'Per-Key concurrency limit reached',
+      advice: zh ? '请降低客户端并发数，或在「API 密钥」页调高该 Key 的并发上限。' : 'Reduce client concurrency or raise max_concurrency on this key.',
+      actionLabel: zh ? '去调整 Key 上限' : 'Manage Keys',
+      route: '/keys'
+    }
+  }
+  if (code === 429) {
+    return {
+      title: zh ? '账号并发满载或上游触发限流' : 'Rate limited or concurrency full',
+      advice: zh ? '建议稍等重试，或在 Key 编辑页开启「自动备用分组回退」实现主路拥挤自动切换。' : 'Wait briefly or enable fallback groups in Key settings.',
+      actionLabel: zh ? '开启分组自动回退' : 'Configure Fallback',
+      route: '/keys'
+    }
+  }
+  if (code === 401 || code === 403) {
+    return {
+      title: zh ? '密钥权限、IP 限制或账户额度受限' : 'Auth, IP whitelist, or quota denied',
+      advice: zh ? '请检查 Key 是否处于启用状态、IP 是否命中白名单以及账户/卡密余额是否充足。' : 'Verify key status, IP allowlist, and account balance.',
+      actionLabel: zh ? '检查 API Key' : 'Inspect Keys',
+      route: '/keys'
+    }
+  }
+  if (code === 400 && (msg.includes('model') || msg.includes('unsupported'))) {
+    return {
+      title: zh ? '模型名称不匹配当前分组支持范围' : 'Model unsupported by selected group',
+      advice: zh ? '建议到「快速接入向导」确认该分组支持的模型名和客户端配置。' : 'Verify supported model names in Connection Studio.',
+      actionLabel: zh ? '去核对接入配置' : 'Open Connection Studio',
+      route: '/connection'
+    }
+  }
+  if (code >= 500) {
+    return {
+      title: zh ? '上游节点瞬时拥挤或响应超时' : 'Upstream transient failure or timeout',
+      advice: zh ? '网关已自动屏蔽高故障节点。如果多次遇到，可在 Key 上绑定备用分组提高稳定性。' : 'Gateway automatically circuit-breaks unhealthy nodes; consider adding fallback groups.',
+      actionLabel: zh ? '配置备用分组' : 'Add Fallback Group',
+      route: '/keys'
+    }
+  }
+  return null
+})
 
 const loading = ref(false)
 const loadError = ref(false)

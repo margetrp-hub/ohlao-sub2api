@@ -1,5 +1,19 @@
 <template>
-  <div class="relative" ref="dropdownRef">
+  <div v-if="props.inline" class="pearl-locale-segment" role="group" :aria-label="currentLocale?.name || 'Language'">
+    <button
+      v-for="item in availableLocales"
+      :key="item.code"
+      type="button"
+      :disabled="switching"
+      :aria-pressed="item.code === currentLocaleCode"
+      class="pearl-locale-chip"
+      :class="{ 'is-active': item.code === currentLocaleCode }"
+      @click="selectLocale(item.code)"
+    >
+      {{ item.code.startsWith('zh') ? '中文' : 'EN' }}
+    </button>
+  </div>
+  <div v-else class="relative" ref="dropdownRef">
     <button
       @click="toggleDropdown"
       :disabled="switching"
@@ -44,10 +58,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import { useAppStore } from '@/stores/app'
 import Icon from '@/components/icons/Icon.vue'
 import { setLocale, availableLocales } from '@/i18n'
 
-const { locale } = useI18n()
+const props = withDefaults(defineProps<{ inline?: boolean }>(), { inline: false })
+const { locale, t } = useI18n()
+const route = useRoute()
+const appStore = useAppStore()
 
 const isOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
@@ -67,10 +86,12 @@ async function selectLocale(code: string) {
   }
   switching.value = true
   try {
-    await setLocale(code)
+    await setLocale(code, route.meta.authLayout ? 'auth' : 'full')
     isOpen.value = false
     // 分组名称等内容由后端按请求语言返回，整页刷新让已加载的数据换成新语言
-    window.location.reload()
+    if (!route.meta.authLayout) window.location.reload()
+  } catch {
+    appStore.showError(t('common.loadFailed'))
   } finally {
     switching.value = false
   }
@@ -101,5 +122,38 @@ onBeforeUnmount(() => {
 .dropdown-leave-to {
   opacity: 0;
   transform: scale(0.95) translateY(-4px);
+}
+
+.pearl-locale-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+}
+
+.pearl-locale-chip {
+  min-width: 38px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--muted);
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.pearl-locale-chip:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.pearl-locale-chip.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  font-weight: 600;
 }
 </style>

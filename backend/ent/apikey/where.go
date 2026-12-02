@@ -90,6 +90,11 @@ func GroupID(v int64) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldGroupID, v))
 }
 
+// GroupFallbackEnabled applies equality check predicate on the "group_fallback_enabled" field. It's identical to GroupFallbackEnabledEQ.
+func GroupFallbackEnabled(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldGroupFallbackEnabled, v))
+}
+
 // Status applies equality check predicate on the "status" field. It's identical to StatusEQ.
 func Status(v string) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldStatus, v))
@@ -468,6 +473,16 @@ func GroupIDIsNil() predicate.APIKey {
 // GroupIDNotNil applies the NotNil predicate on the "group_id" field.
 func GroupIDNotNil() predicate.APIKey {
 	return predicate.APIKey(sql.FieldNotNull(FieldGroupID))
+}
+
+// GroupFallbackEnabledEQ applies the EQ predicate on the "group_fallback_enabled" field.
+func GroupFallbackEnabledEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldGroupFallbackEnabled, v))
+}
+
+// GroupFallbackEnabledNEQ applies the NEQ predicate on the "group_fallback_enabled" field.
+func GroupFallbackEnabledNEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldGroupFallbackEnabled, v))
 }
 
 // StatusEQ applies the EQ predicate on the "status" field.

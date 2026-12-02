@@ -222,6 +222,7 @@ export interface PublicSettings {
   login_agreement_updated_at?: string
   login_agreement_revision?: string
   login_agreement_documents?: LoginAgreementDocument[]
+  login_agreement_content_deferred?: boolean
   turnstile_enabled: boolean
   tencent_captcha_enabled?: boolean
   tencent_captcha_app_id?: string
@@ -286,9 +287,21 @@ export interface PublicSettings {
   plugin_management_enabled: boolean
   service_quota_enabled: boolean
   affiliate_enabled: boolean
+  subsite_enabled?: boolean
+  ticket_enabled?: boolean
+  team_enabled?: boolean
+  team_self_apply_enabled?: boolean
   allow_user_view_error_requests?: boolean
   /** True when the deployment configures MCP_PUBLIC_URL; MCP is disabled otherwise. */
   mcp_enabled?: boolean
+  is_subsite?: boolean
+  subsite_id?: number
+  subsite_domain?: string
+  subsite_footer_text?: string
+  subsite_show_main_announcements?: boolean
+  subsite_self_apply_enabled?: boolean
+  subsite_home_theme?: 'flagship' | 'classic' | 'custom'
+  subsite_home_custom_url?: string
 }
 
 export interface AuthResponse {
@@ -596,7 +609,6 @@ export interface Group {
   // 图片生成计费配置
   allow_image_generation: boolean
   allow_batch_image_generation: boolean
-  image_count_billing: boolean
   image_rate_independent: boolean
   image_rate_multiplier: number
   batch_image_discount_multiplier: number
@@ -639,11 +651,19 @@ export interface Group {
   updated_at: string
 }
 
+export interface GroupOpenAIUltrafastConfig {
+  enabled: boolean
+  models: string[]
+  multiplier: number
+  no_long_context: boolean
+}
+
 export interface AdminGroup extends Group {
   // 管理端的 name / description 始终是原字段，各语言译文另放在 i18n 里
   i18n?: GroupI18n
   force_openai_fast: boolean
-  force_openai_ultrafast: boolean
+  force_openai_ultrafast?: boolean
+  openai_ultrafast?: GroupOpenAIUltrafastConfig
   free_openai_fast: boolean
   model_pricing: import('@/api/admin/channels').ChannelModelPricing[]
   // 分组利润控制（openai/anthropic/gemini/grok/antigravity 分组可启用；margin/buffer 为小数存储）。
@@ -752,6 +772,8 @@ export interface ApiKey {
   key: string
   name: string
   group_id: number | null
+  group_fallback_enabled?: boolean
+  fallback_group_ids?: number[]
   status: 'active' | 'inactive' | 'quota_exhausted' | 'expired'
   ip_whitelist: string[]
   ip_blacklist: string[]
@@ -763,6 +785,7 @@ export interface ApiKey {
   created_at: string
   updated_at: string
   current_concurrency: number
+  max_concurrency?: number
   group?: Group
   rate_limit_5h: number
   rate_limit_1d: number
@@ -781,11 +804,14 @@ export interface ApiKey {
 export interface CreateApiKeyRequest {
   name: string
   group_id?: number | null
+  group_fallback_enabled?: boolean
+  fallback_group_ids?: number[]
   custom_key?: string // Optional custom API Key
   ip_whitelist?: string[]
   ip_blacklist?: string[]
   quota?: number // Quota limit in USD (0 = unlimited)
   expires_in_days?: number // Days until expiry (null = never expires)
+  max_concurrency?: number // 0 = unlimited
   rate_limit_5h?: number
   rate_limit_1d?: number
   rate_limit_7d?: number
@@ -794,11 +820,14 @@ export interface CreateApiKeyRequest {
 export interface UpdateApiKeyRequest {
   name?: string
   group_id?: number | null
+  group_fallback_enabled?: boolean
+  fallback_group_ids?: number[]
   status?: 'active' | 'inactive'
   ip_whitelist?: string[]
   ip_blacklist?: string[]
   quota?: number // Quota limit in USD (null = no change, 0 = unlimited)
   expires_at?: string | null // Expiration time (null = no change)
+  max_concurrency?: number // 0 = unlimited
   reset_quota?: boolean // Reset quota_used to 0
   rate_limit_5h?: number
   rate_limit_1d?: number
@@ -820,11 +849,11 @@ export interface CreateGroupRequest {
   long_context_pricing_enabled?: boolean
   force_openai_fast?: boolean
   force_openai_ultrafast?: boolean
+  openai_ultrafast?: GroupOpenAIUltrafastConfig
   free_openai_fast?: boolean
   model_pricing?: import('@/api/admin/channels').ChannelModelPricing[]
   allow_image_generation?: boolean
   allow_batch_image_generation?: boolean
-  image_count_billing?: boolean
   image_rate_independent?: boolean
   image_rate_multiplier?: number
   batch_image_discount_multiplier?: number
@@ -889,11 +918,11 @@ export interface UpdateGroupRequest {
   long_context_pricing_enabled?: boolean
   force_openai_fast?: boolean
   force_openai_ultrafast?: boolean
+  openai_ultrafast?: GroupOpenAIUltrafastConfig
   free_openai_fast?: boolean
   model_pricing?: import('@/api/admin/channels').ChannelModelPricing[]
   allow_image_generation?: boolean
   allow_batch_image_generation?: boolean
-  image_count_billing?: boolean
   image_rate_independent?: boolean
   image_rate_multiplier?: number
   batch_image_discount_multiplier?: number
@@ -1090,6 +1119,37 @@ export interface TempUnschedulableStatus {
   state?: TempUnschedulableState
 }
 
+export interface AccountHealthSnapshot {
+  account_id: number
+  name: string
+  platform: string
+  score: number | null
+  err_rate: number | null
+  avg_latency_ms?: number | null
+  total: number
+  errors: number
+  state: string
+  observation_state: string
+  observation_reason?: 'telemetry_disabled' | 'telemetry_warming' | 'ws_outcome_unlinked'
+  blocked_reasons: string[]
+  isolated: boolean
+  isolate_reason?: string
+  isolated_until?: string
+  evaluated_at: string
+  stale: boolean
+}
+
+export interface AccountHealthSettings {
+  enabled: boolean
+  auto_isolate: boolean
+  window_minutes: number
+  min_samples: number
+  isolate_err_rate: number
+  recover_err_rate: number
+  cooldown_minutes: number
+  interval_seconds: number
+}
+
 export interface UpstreamBillingData {
   object: 'sub2api.key_billing'
   schema_version: 1
@@ -1237,37 +1297,6 @@ export interface OpenCodeGoUsageSettings {
   debounce_minutes: number
 }
 
-export interface GrokCatalogScope {
-  account_id: number
-  account_type: string
-  endpoint: string
-  fingerprint: string
-}
-
-export interface GrokCatalogAttempt {
-  started_at: string
-  finished_at: string
-  status: string
-  error_code?: string
-  scope?: GrokCatalogScope
-}
-
-export interface GrokModelDiagnosticItem {
-  requested: string
-  upstream?: string
-  status: string
-}
-
-export interface GrokModelDiagnostics {
-  state: string
-  endpoint?: string
-  fetched_at?: string
-  expires_at?: string
-  models: string[]
-  last_attempt?: GrokCatalogAttempt
-  mappings: GrokModelDiagnosticItem[]
-}
-
 export interface Account {
   id: number
   name: string
@@ -1280,7 +1309,7 @@ export interface Account {
   // 改为通过 credentials_status.has_<key> 暴露存在性。
   credentials?: Record<string, unknown>
   credentials_status?: Record<string, boolean>
-  ollama_cloud_usage?: OllamaCloudUsageState
+	ollama_cloud_usage?: OllamaCloudUsageState
   opencode_go_usage?: OpenCodeGoUsageState
   // Extra fields including Codex usage, OpenAI compact capability, and model-level rate limits.
   extra?: (CodexUsageSnapshot & OpenAICompactState & {
@@ -1412,8 +1441,38 @@ export interface Account {
   parent_privacy_mode?: string
   parent_subscription_expires_at?: string
   parent_chatgpt_account_id?: string
+  grok_model_diagnostics?: GrokModelDiagnostics | null
+}
 
-  grok_model_diagnostics?: GrokModelDiagnostics
+export interface GrokCatalogScope {
+  account_id: number
+  account_type: string
+  endpoint: string
+  fingerprint: string
+}
+
+export interface GrokCatalogAttempt {
+  started_at: string
+  finished_at: string
+  status: string
+  error_code?: string
+  scope?: GrokCatalogScope | null
+}
+
+export interface GrokModelDiagnosticItem {
+  requested: string
+  upstream?: string
+  status: string
+}
+
+export interface GrokModelDiagnostics {
+  state: string
+  endpoint?: string
+  fetched_at?: string
+  expires_at?: string
+  models: string[]
+  last_attempt?: GrokCatalogAttempt | null
+  mappings: GrokModelDiagnosticItem[]
 }
 
 // The admin account list may return this compact shape when lite=1. Detail
@@ -1451,6 +1510,11 @@ export interface UsageProgress {
 }
 
 // Antigravity 单个模型的配额信息
+export interface AntigravityModelQuota {
+  utilization: number // 使用率 0-100
+  reset_time: string  // 重置时间 ISO8601
+}
+
 export interface AntigravityQuotaWindow {
   window: string // '5h' or 'weekly'
   utilization: number // 0-100
@@ -1458,15 +1522,10 @@ export interface AntigravityQuotaWindow {
 }
 
 export interface AntigravityQuotaGroup {
-  key: string // bucket prefix: 'gemini' or '3p' (Claude and GPT)
+  key: string // bucket prefix 'gemini' or '3p'; includes Argon groups
   name: string
   description?: string
   windows: AntigravityQuotaWindow[]
-}
-
-export interface AntigravityModelQuota {
-  utilization: number // 使用率 0-100
-  reset_time: string  // 重置时间 ISO8601
 }
 
 export interface GrokQuotaWindow {
@@ -1527,7 +1586,6 @@ export interface AccountUsageInfo {
   gemini_pro_minute?: UsageProgress | null
   gemini_flash_minute?: UsageProgress | null
   antigravity_quota?: Record<string, AntigravityModelQuota> | null
-  // Per-group 5-hour and weekly windows (retrieveUserQuotaSummary); every model of a group shares them.
   antigravity_quota_groups?: AntigravityQuotaGroup[] | null
   grok_request_quota?: GrokQuotaWindow | null
   grok_token_quota?: GrokQuotaWindow | null
@@ -1862,6 +1920,8 @@ export interface UsageLog {
   total_cost: number
   actual_cost: number
   rate_multiplier: number
+  membership_discount?: number | null
+  membership_level?: number | null
   long_context_billing_applied: boolean
   billing_type: number
 

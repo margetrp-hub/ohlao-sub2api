@@ -1,15 +1,17 @@
 <template>
-  <div class="relative flex min-h-screen flex-col bg-gray-50 dark:bg-dark-950">
+  <div class="public-composition pearl-key-lookup relative flex min-h-screen flex-col bg-gray-50 dark:bg-dark-950">
     <!-- Header (same pattern as HomeView) -->
     <header class="relative z-20 px-6 py-4">
       <nav class="mx-auto flex max-w-6xl items-center justify-between">
-        <router-link to="/home" class="flex items-center gap-3">
+        <a :href="PUBLIC_WEBSITE_URL" class="flex items-center gap-3">
           <div class="h-10 w-10 overflow-hidden rounded-xl shadow-md">
             <img :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
           </div>
           <span class="text-lg font-semibold tracking-tight text-gray-900 dark:text-white">{{ siteName }}</span>
-        </router-link>
+        </a>
         <div class="flex items-center gap-3">
+          <!-- OHLAO_KEY_USAGE_UI_THEME_SWITCHER -->
+          <UiThemeSwitcher />
           <LocaleSwitcher />
           <a
             v-if="docUrl"
@@ -34,9 +36,9 @@
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-12">
+    <main class="public-main flex-1 w-full max-w-5xl mx-auto px-6 py-6">
       <!-- Hero -->
-      <div class="text-center mb-12">
+      <div class="pearl-lookup-heading mb-6">
         <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-gray-900 dark:text-white">
           {{ t('keyUsage.title') }}
         </h1>
@@ -46,7 +48,7 @@
       </div>
 
       <!-- Input Section -->
-      <div class="max-w-xl mx-auto mb-14">
+      <div class="pearl-lookup-input mb-6">
         <div class="flex gap-3">
           <div class="flex-1 relative">
             <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
@@ -77,7 +79,7 @@
           <button
             @click="queryKey"
             :disabled="isQuerying"
-            class="h-12 px-7 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-medium text-sm transition-all active:scale-[0.97] flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
+            class="btn btn-primary h-12 px-7 flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
           >
             <svg v-if="isQuerying" class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity="0.25"/>
@@ -97,15 +99,16 @@
         <div v-if="showDatePicker" class="mt-4">
           <div class="flex flex-wrap items-center gap-2 justify-center">
             <span class="text-xs text-gray-500 dark:text-dark-400">{{ t('keyUsage.dateRange') }}</span>
-            <button
-              v-for="range in dateRanges"
-              :key="range.key"
-              @click="setDateRange(range.key)"
-              class="text-xs px-3 py-1.5 rounded-lg border transition-all"
-              :class="currentRange === range.key
-                ? 'bg-primary-500 text-white border-primary-500'
-                : 'border-gray-200 bg-white text-gray-700 dark:border-dark-700 dark:bg-dark-900 dark:text-dark-200 hover:border-primary-300 dark:hover:border-dark-600'"
-            >{{ range.label }}</button>
+            <div class="instrument-segmented-control">
+              <button
+                v-for="range in dateRanges"
+                :key="range.key"
+                type="button"
+                :aria-pressed="currentRange === range.key"
+                :data-active="currentRange === range.key || undefined"
+                @click="setDateRange(range.key)"
+              >{{ range.label }}</button>
+            </div>
             <div v-if="currentRange === 'custom'" class="flex items-center gap-2 ml-1">
               <input
                 v-model="customStartDate"
@@ -120,7 +123,7 @@
               />
               <button
                 @click="queryKey"
-                class="text-xs px-3 py-1.5 rounded-lg bg-primary-500 text-white hover:bg-primary-600"
+                class="btn btn-primary btn-sm"
               >{{ t('keyUsage.apply') }}</button>
             </div>
           </div>
@@ -159,7 +162,7 @@
             <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 bg-white/90 shadow-sm backdrop-blur-sm dark:border-dark-700 dark:bg-dark-900/90">
               <span
                 class="w-2.5 h-2.5 rounded-full pulse-dot"
-                :class="statusInfo.isActive ? 'bg-emerald-500' : 'bg-rose-500'"
+                :class="statusInfo.isActive ? 'bg-[var(--success)]' : 'bg-[var(--danger)]'"
               ></span>
               <span class="text-sm font-medium text-gray-900 dark:text-white">{{ statusInfo.label }}</span>
               <span class="text-xs text-gray-400 dark:text-dark-500">|</span>
@@ -296,15 +299,15 @@
           >
             <div class="flex flex-col gap-3 px-8 py-5 border-b border-gray-200 dark:border-dark-700 sm:flex-row sm:items-center sm:justify-between">
               <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-400">{{ t('keyUsage.dailyDetail') }}</h3>
-              <div class="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 dark:border-dark-700 dark:bg-dark-950">
+              <div class="instrument-segmented-control">
                 <button
                   v-for="option in dailyUsageOptions"
                   :key="option.value"
+                  type="button"
+                  :aria-pressed="dailyUsageDays === option.value"
+                  :data-active="dailyUsageDays === option.value || undefined"
                   @click="setDailyUsageDays(option.value)"
-                  class="min-w-12 rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
-                  :class="dailyUsageDays === option.value
-                    ? 'bg-primary-500 text-white'
-                    : 'text-gray-600 hover:bg-gray-100 dark:text-dark-300 dark:hover:bg-dark-800'"
+                  class="min-w-12"
                 >
                   {{ option.label }}
                 </button>
@@ -404,12 +407,6 @@
             rel="noopener noreferrer"
             class="text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-white"
           >{{ t('home.docs') }}</a>
-          <a
-            :href="githubUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-white"
-          >GitHub</a>
         </div>
       </div>
     </footer>
@@ -417,11 +414,14 @@
 </template>
 
 <script setup lang="ts">
+import { PUBLIC_WEBSITE_URL } from '@/ui/pearl/brand'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
+// OHLAO_KEY_USAGE_UI_THEME_SWITCHER
+import UiThemeSwitcher from '@/components/common/UiThemeSwitcher.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildGatewayUrl } from '@/api/client'
 import { formatDateLocalInput } from '@/utils/format'
@@ -436,8 +436,6 @@ const subscriptionFeatureEnabled = computed(() => resolveFeatureFlag(appStore.ca
 const siteName = computed(() => appStore.cachedPublicSettings?.site_name || appStore.siteName || 'Sub2API')
 const siteLogo = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
-const githubUrl = 'https://github.com/Wei-Shaw/sub2api'
-
 // ==================== Theme (same as HomeView) ====================
 
 const isDark = ref(document.documentElement.classList.contains('dark'))
@@ -529,16 +527,16 @@ function setDailyUsageDays(days: 7 | 30 | 90) {
 
 const CIRCUMFERENCE = 2 * Math.PI * 68
 const RING_GRADIENTS = [
-  { from: '#14b8a6', to: '#5eead4' },
-  { from: '#6366F1', to: '#A5B4FC' },
-  { from: '#10B981', to: '#6EE7B7' },
-  { from: '#F59E0B', to: '#FCD34D' },
+  { from: 'var(--accent)', to: 'var(--glow-primary, var(--accent))' },
+  { from: 'var(--success)', to: 'var(--glow-secondary, var(--success))' },
+  { from: 'var(--info)', to: 'var(--accent)' },
+  { from: 'var(--warning)', to: 'var(--glow-secondary, var(--warning))' },
 ]
 
 const ringAnimated = ref(false)
 const displayPcts = ref<number[]>([])
 
-const ringTrackColor = computed(() => isDark.value ? '#222222' : '#F0F0EE')
+const ringTrackColor = computed(() => 'var(--surface-soft)')
 
 interface RingItem {
   title: string
@@ -946,12 +944,20 @@ onUnmounted(() => {
 <style scoped>
 /* Input focus ring */
 .input-ring {
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: box-shadow 0.28s ease, border-color 0.28s ease;
 }
 .input-ring:focus {
-  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.2);
-  border-color: #14b8a6;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: var(--accent);
   outline: none;
+}
+
+.pearl-key-lookup :is(.bg-primary-500, .bg-primary-600) {
+  background-color: var(--accent);
+  color: var(--on-accent, var(--surface));
+}
+.pearl-key-lookup :is(.bg-primary-500, .bg-primary-600):hover {
+  background-color: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
 /* Ring animation */
@@ -963,18 +969,29 @@ onUnmounted(() => {
 
 /* Skeleton loading */
 @keyframes shimmer-kv {
-  0%   { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0%   { background-position: 200% 0; opacity: 0.62; }
+  50%  { opacity: 0.92; }
+  100% { background-position: -200% 0; opacity: 0.62; }
 }
 .skeleton {
-  background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
-  background-size: 200% 100%;
-  animation: shimmer-kv 1.8s ease-in-out infinite;
+  background: linear-gradient(
+    108deg,
+    color-mix(in srgb, var(--surface-soft) 76%, transparent) 22%,
+    color-mix(in srgb, var(--glow-primary, var(--accent)) 20%, var(--surface)) 50%,
+    color-mix(in srgb, var(--surface-soft) 76%, transparent) 78%
+  );
+  background-size: 240% 100%;
+  animation: shimmer-kv 2.8s ease-in-out infinite;
   border-radius: 8px;
 }
-:global(.dark) .skeleton {
-  background: linear-gradient(90deg, #334155 25%, #1e293b 50%, #334155 75%);
-  background-size: 200% 100%;
+.dark .skeleton {
+  background: linear-gradient(
+    108deg,
+    color-mix(in srgb, var(--surface-soft) 76%, transparent) 22%,
+    color-mix(in srgb, var(--glow-primary, var(--accent)) 22%, var(--surface)) 50%,
+    color-mix(in srgb, var(--surface-soft) 76%, transparent) 78%
+  );
+  background-size: 240% 100%;
 }
 
 /* Fade up animation */

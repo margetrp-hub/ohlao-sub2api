@@ -22,7 +22,7 @@ func APIKeyAuthGoogle(apiKeyService *service.APIKeyService, cfg *config.Config) 
 // {"error":{"code":401,"message":"...","status":"UNAUTHENTICATED"}}
 //
 // It is intended for Gemini native endpoints (/v1beta) to match Gemini SDK expectations.
-func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config) gin.HandlerFunc {
+func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config, membership ...*service.UsageService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if rejectInvalidAuthAbuse(c, apiKeyService) {
 			abortWithGoogleError(c, 429, "Too many invalid authentication attempts; retry later")
@@ -147,10 +147,19 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			c.Set(string(ContextKeyUserRole), apiKey.User.Role)
 			setGroupContext(c, apiKey.Group)
 			_ = apiKeyService.TouchLastUsed(c.Request.Context(), apiKey.ID)
+			observeDefaultGatewayIPSharing(c)
 			c.Next()
 			return
 		}
 
+		if len(membership) > 0 && membership[0] != nil && c.Request.Method == "POST" {
+			member, err := membership[0].GetUserMembership(c.Request.Context(), apiKey.UserID)
+			if err != nil { abortWithGoogleError(c, 503, "Unable to confirm membership pricing; retry shortly"); return }
+			requestKey := *apiKey
+			requestKey.Membership = &member.Tier
+			apiKey = &requestKey
+			c.Request = c.Request.WithContext(service.WithMembershipPricing(c.Request.Context(), member.Tier))
+		}
 		// Key 状态检查（状态字段可能因后台异步刷新而滞后，故显式拦截）。
 		switch apiKey.Status {
 		case service.StatusAPIKeyQuotaExhausted:
@@ -220,6 +229,7 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 		c.Set(string(ContextKeyUserRole), apiKey.User.Role)
 		setGroupContext(c, apiKey.Group)
 		_ = apiKeyService.TouchLastUsed(c.Request.Context(), apiKey.ID)
+		observeDefaultGatewayIPSharing(c)
 		c.Next()
 	}
 }

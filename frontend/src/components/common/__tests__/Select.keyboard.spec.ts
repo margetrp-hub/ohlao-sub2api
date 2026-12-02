@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import Select from '../Select.vue'
@@ -10,6 +10,7 @@ afterEach(() => { wrapper?.unmount(); document.body.innerHTML = '' })
 async function press(key: string) {
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
   await nextTick()
+  await flushPromises()
 }
 
 async function open(searchable: boolean | 'auto' = 'auto') {
@@ -29,7 +30,7 @@ async function open(searchable: boolean | 'auto' = 'auto') {
 describe('Select keyboard focus', () => {
   it.each([false, 'auto'] as const)('selects an enabled option without a search input (%s)', async (searchable) => {
     await open(searchable)
-    expect(document.activeElement).toBe(document.querySelector('[role="listbox"]'))
+    expect(document.activeElement).toBe(document.querySelector('[role="option"][aria-selected="true"]'))
     await press('ArrowDown')
     await press('Enter')
     expect(wrapper.emitted('update:modelValue')).toEqual([['beta']])

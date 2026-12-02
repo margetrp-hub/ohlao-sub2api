@@ -7,49 +7,50 @@ export default {
       colors: {
         // 主色调 - Teal/Cyan 青色系
         primary: {
-          50: '#f0fdfa',
-          100: '#ccfbf1',
-          200: '#99f6e4',
-          300: '#5eead4',
-          400: '#2dd4bf',
-          500: '#14b8a6',
-          600: '#0d9488',
-          700: '#0f766e',
-          800: '#115e59',
-          900: '#134e4a',
-          950: '#042f2e'
+          50: 'rgb(var(--pearl-primary-50, 240 253 250) / <alpha-value>)',
+          100: 'rgb(var(--pearl-primary-100, 204 251 241) / <alpha-value>)',
+          200: 'rgb(var(--pearl-primary-200, 153 246 228) / <alpha-value>)',
+          300: 'rgb(var(--pearl-primary-300, 94 234 212) / <alpha-value>)',
+          400: 'rgb(var(--pearl-primary-400, 45 212 191) / <alpha-value>)',
+          500: 'rgb(var(--pearl-primary-500, 20 184 166) / <alpha-value>)',
+          600: 'rgb(var(--pearl-primary-600, 13 148 136) / <alpha-value>)',
+          700: 'rgb(var(--pearl-primary-700, 15 118 110) / <alpha-value>)',
+          800: 'rgb(var(--pearl-primary-800, 17 94 89) / <alpha-value>)',
+          900: 'rgb(var(--pearl-primary-900, 19 78 74) / <alpha-value>)',
+          950: 'rgb(var(--pearl-primary-950, 4 47 46) / <alpha-value>)'
         },
-        // 辅助色 - 深蓝灰
+        // Neutral utilities share Pearl's material palette, including opacity variants.
         accent: {
-          50: '#f8fafc',
-          100: '#f1f5f9',
-          200: '#e2e8f0',
-          300: '#cbd5e1',
-          400: '#94a3b8',
-          500: '#64748b',
-          600: '#475569',
-          700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617'
+          50: 'color-mix(in srgb, var(--pearl-neutral-50, #f8fafc) calc(<alpha-value> * 100%), transparent)',
+          100: 'color-mix(in srgb, var(--pearl-neutral-100, #f1f5f9) calc(<alpha-value> * 100%), transparent)',
+          200: 'color-mix(in srgb, var(--pearl-neutral-200, #e2e8f0) calc(<alpha-value> * 100%), transparent)',
+          300: 'color-mix(in srgb, var(--pearl-neutral-300, #cbd5e1) calc(<alpha-value> * 100%), transparent)',
+          400: 'color-mix(in srgb, var(--pearl-neutral-400, #94a3b8) calc(<alpha-value> * 100%), transparent)',
+          500: 'color-mix(in srgb, var(--pearl-neutral-500, #64748b) calc(<alpha-value> * 100%), transparent)',
+          600: 'color-mix(in srgb, var(--pearl-neutral-600, #475569) calc(<alpha-value> * 100%), transparent)',
+          700: 'color-mix(in srgb, var(--pearl-neutral-700, #334155) calc(<alpha-value> * 100%), transparent)',
+          800: 'color-mix(in srgb, var(--pearl-neutral-800, #1e293b) calc(<alpha-value> * 100%), transparent)',
+          900: 'color-mix(in srgb, var(--pearl-neutral-900, #0f172a) calc(<alpha-value> * 100%), transparent)',
+          950: 'color-mix(in srgb, var(--pearl-neutral-950, #020617) calc(<alpha-value> * 100%), transparent)'
         },
-        // 深色模式背景
+        // Compatibility names point to the same neutral ramp; no separate dark-blue skin.
         dark: {
-          50: '#f8fafc',
-          100: '#f1f5f9',
-          200: '#e2e8f0',
-          300: '#cbd5e1',
-          400: '#94a3b8',
-          500: '#64748b',
-          600: '#475569',
-          700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617'
+          50: 'color-mix(in srgb, var(--pearl-neutral-50, #f8fafc) calc(<alpha-value> * 100%), transparent)',
+          100: 'color-mix(in srgb, var(--pearl-neutral-100, #f1f5f9) calc(<alpha-value> * 100%), transparent)',
+          200: 'color-mix(in srgb, var(--pearl-neutral-200, #e2e8f0) calc(<alpha-value> * 100%), transparent)',
+          300: 'color-mix(in srgb, var(--pearl-neutral-300, #cbd5e1) calc(<alpha-value> * 100%), transparent)',
+          400: 'color-mix(in srgb, var(--pearl-neutral-400, #94a3b8) calc(<alpha-value> * 100%), transparent)',
+          500: 'color-mix(in srgb, var(--pearl-neutral-500, #64748b) calc(<alpha-value> * 100%), transparent)',
+          600: 'color-mix(in srgb, var(--pearl-neutral-600, #475569) calc(<alpha-value> * 100%), transparent)',
+          700: 'color-mix(in srgb, var(--pearl-neutral-700, #334155) calc(<alpha-value> * 100%), transparent)',
+          800: 'color-mix(in srgb, var(--pearl-neutral-800, #1e293b) calc(<alpha-value> * 100%), transparent)',
+          900: 'color-mix(in srgb, var(--pearl-neutral-900, #0f172a) calc(<alpha-value> * 100%), transparent)',
+          950: 'color-mix(in srgb, var(--pearl-neutral-950, #020617) calc(<alpha-value> * 100%), transparent)'
         }
       },
       fontFamily: {
         sans: [
+          'Geist Variable',
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',

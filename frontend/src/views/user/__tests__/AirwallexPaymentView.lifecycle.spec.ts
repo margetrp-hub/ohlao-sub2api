@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import AirwallexPaymentView from '../AirwallexPaymentView.vue'
 import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 
@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 function mountView() {
-  return shallowMount(AirwallexPaymentView, {
+  return mount(AirwallexPaymentView, {
     global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } }
   })
 }

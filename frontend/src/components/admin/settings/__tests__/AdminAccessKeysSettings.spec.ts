@@ -1,10 +1,24 @@
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminAccessKeysSettings from '../AdminAccessKeysSettings.vue'
 import zh from '@/i18n/locales/zh/adminAccessKeys'
 import en from '@/i18n/locales/en/adminAccessKeys'
 import { createI18n } from 'vue-i18n'
-const mountSettings = () => mount(AdminAccessKeysSettings, { global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh: { adminAccessKeys: zh }, en: { adminAccessKeys: en } } })], stubs: { teleport: true } } })
+const mounted: ReturnType<typeof mount>[] = []
+const mountSettings = () => {
+  const wrapper = mount(AdminAccessKeysSettings, { attachTo: document.body, global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh: { adminAccessKeys: zh }, en: { adminAccessKeys: en } } })] } })
+  mounted.push(wrapper)
+  return wrapper
+}
+function portalControl<T extends Element = Element>(selector: string) {
+  const element = document.body.querySelector<T>(selector)
+  expect(element, `Expected real dialog control ${selector}`).not.toBeNull()
+  return new DOMWrapper(element!)
+}
+afterEach(() => {
+  mounted.splice(0).forEach(wrapper => { if (wrapper.exists()) wrapper.unmount() })
+  document.body.innerHTML = ''
+})
 import { getAllIncludingInactive } from '@/api/admin/groups'
 const mocks = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), rotate: vi.fn(), revoke: vi.fn(), deleteRecord: vi.fn(), stepUp: vi.fn((fn: () => unknown) => fn()) }))
 vi.mock('@/api/admin/adminAccessKeys', () => mocks)
@@ -250,12 +264,14 @@ describe('全权兼容模式', () => {
     const toggle = wrapper.get<HTMLInputElement>('[data-test="full-access"]')
     expect(toggle.element.checked).toBe(false)
     await toggle.setValue(true)
-    expect(wrapper.get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
-    await wrapper.get('[data-test="full-access-cancel"]').trigger('click')
+    await flushPromises()
+    expect(portalControl('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
+    await portalControl('[data-test="full-access-cancel"]').trigger('click')
     expect(toggle.element.checked).toBe(false)
     await toggle.setValue(true)
-    await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
-    await wrapper.get('[data-test="full-access-confirm"]').trigger('click')
+    await flushPromises()
+    await portalControl('[data-test="full-access-phrase"]').setValue('开启全权访问')
+    await portalControl('[data-test="full-access-confirm"]').trigger('click')
     expect(wrapper.text()).toContain('资源规则已暂停')
     await wrapper.get('[data-test="save"]').trigger('click')
     await flushPromises()
@@ -290,10 +306,11 @@ describe('全权确认失败与重复开启', () => {
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="name"]').setValue('受限工具')
     await wrapper.get('[data-test="full-access"]').setValue(true)
+    await flushPromises()
     expect(wrapper.get('[data-test="save"]').attributes('disabled')).toBeDefined()
     await wrapper.get('[data-test="save"]').trigger('click')
     expect(mocks.create).not.toHaveBeenCalled()
-    await wrapper.get('[data-test="full-access-cancel"]').trigger('click')
+    await portalControl('[data-test="full-access-cancel"]').trigger('click')
     await wrapper.get('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(mocks.create.mock.calls[0]![0].policy.full_access).not.toBe(true)
@@ -305,12 +322,14 @@ describe('全权确认失败与重复开启', () => {
     await flushPromises()
     await wrapper.get('[data-test="create"]').trigger('click')
     await wrapper.get('[data-test="full-access"]').setValue(true)
-    await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
-    await wrapper.get('[data-test="full-access-confirm"]').trigger('click')
+    await flushPromises()
+    await portalControl('[data-test="full-access-phrase"]').setValue('开启全权访问')
+    await portalControl('[data-test="full-access-confirm"]').trigger('click')
     expect(wrapper.get('input[value="accounts.read"]').element.closest('fieldset[disabled]')).not.toBeNull()
     await wrapper.get('[data-test="full-access"]').setValue(false)
     await wrapper.get('[data-test="full-access"]').setValue(true)
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access-phrase"]').element.value).toBe('')
-    expect(wrapper.get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
+    await flushPromises()
+    expect(portalControl<HTMLInputElement>('[data-test="full-access-phrase"]').element.value).toBe('')
+    expect(portalControl('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
   })
 })

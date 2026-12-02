@@ -1818,7 +1818,8 @@ func (s *defaultOpenAIAccountScheduler) isAccountRequestCompatibleReason(ctx con
 		s.service.isUpstreamModelRestrictedByChannel(ctx, *req.GroupID, account, req.RequestedModel, req.RequireCompact) {
 		return false, "channel_upstream_restricted"
 	}
-	if !accountSupportsOpenAICapabilities(account, req.RequiredCapability, req.RequiredImageCapability) {
+	if !openAIAccountSupportsResponsesTools(ctx, account, req.RequestedModel, req.RequireCompact) ||
+		!accountSupportsOpenAICapabilities(account, req.RequiredCapability, req.RequiredImageCapability) {
 		return false, "capability_mismatch"
 	}
 	if vetoed, reason := openAIImageSizeVetoReason(ctx, account); vetoed {
@@ -2587,6 +2588,24 @@ func (s *OpenAIGatewayService) ObserveOpenAIAccountHealthFailure(ctx context.Con
 		return false
 	}
 	return s.rateLimitService.ObserveOpenAIAPIKeyHealthFailure(ctx, account, observedErr)
+}
+
+// ObserveOpenAIAccountCircuitSuccess records a successful forward sample for
+// the platform-wide account error-rate circuit breaker.
+func (s *OpenAIGatewayService) ObserveOpenAIAccountCircuitSuccess(account *Account) {
+	if s == nil || s.rateLimitService == nil || account == nil {
+		return
+	}
+	s.rateLimitService.ObserveAccountCircuitSuccess(account)
+}
+
+// ObserveOpenAIAccountCircuitFailure records a failed forward sample for the
+// platform-wide account error-rate circuit breaker.
+func (s *OpenAIGatewayService) ObserveOpenAIAccountCircuitFailure(ctx context.Context, account *Account, observedErr error) bool {
+	if s == nil || s.rateLimitService == nil || account == nil || observedErr == nil {
+		return false
+	}
+	return s.rateLimitService.ObserveAccountCircuitFailure(ctx, account, observedErr)
 }
 
 func (s *OpenAIGatewayService) RecordOpenAIAccountSwitch() {

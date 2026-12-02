@@ -1,0 +1,1267 @@
+/* Bold layout topologies across the 4 Pearl style families.
+   Desktop grid columns are strictly scoped to desktop media queries so mobile drawer & responsive breakpoints stay intact. */
+
+/* ============================================================================
+   1. OBSIDIAN GOLD (black-gold) — Warm champagne diffused atelier + satin obsidian gold
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='black-gold'] {
+  --radius-panel: 18px;
+  --radius-well: 13px;
+  --radius-control: 10px;
+  --radius-overlay: 18px;
+  --bg-backdrop:
+    radial-gradient(ellipse 62% 50% at 14% 10%, rgba(201, 170, 105, .20), transparent 62%),
+    radial-gradient(ellipse 52% 46% at 88% 16%, rgba(255, 253, 248, .85), transparent 60%),
+    radial-gradient(ellipse 58% 48% at 78% 88%, rgba(216, 198, 160, .20), transparent 62%),
+    linear-gradient(145deg, #f8f5ee 0%, #f3ede0 56%, #eee5d4 100%);
+  --bg-card-sheen: linear-gradient(158deg, rgba(255, 253, 249, .96), rgba(249, 243, 231, .92));
+  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 14px 36px -20px rgba(48, 36, 16, .16), 0 1px 4px rgba(48, 36, 16, .04);
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'][data-theme='dark'] {
+  --bg-backdrop:
+    radial-gradient(ellipse 64% 52% at 14% 10%, rgba(220, 192, 128, .16), transparent 60%),
+    radial-gradient(ellipse 52% 46% at 86% 14%, rgba(168, 130, 58, .12), transparent 58%),
+    radial-gradient(ellipse 58% 48% at 76% 88%, rgba(128, 102, 54, .12), transparent 62%),
+    linear-gradient(145deg, #090806 0%, #070604 54%, #100d09 100%);
+  --bg-card-sheen: linear-gradient(155deg, rgba(24, 20, 15, .92), rgba(16, 13, 10, .88));
+  --panel-shadow: inset 0 1px 0 rgba(246, 224, 174, .12), 0 20px 46px -18px rgba(0, 0, 0, .68);
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--canvas);
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--canvas);
+  background-image: var(--bg-backdrop);
+  transform: translateZ(0);
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-content {
+  background: transparent;
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-sidebar {
+  background: linear-gradient(175deg, color-mix(in srgb, var(--surface) 88%, transparent), color-mix(in srgb, var(--surface-soft) 72%, transparent));
+  border-right: 1px solid color-mix(in srgb, var(--glow-primary) 28%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-nav-item[aria-current='page'] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), color-mix(in srgb, var(--surface) 90%, transparent));
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-nav-item[aria-current='page']::before {
+  background: linear-gradient(180deg, #e5c988, var(--accent));
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main :is(
+  .card, .account-card, .pearl-account-surface, .session-card, .overview-grid > section, .inventory-strip,
+  .workspace-metrics, .workspace-quickbar, .pearl-spending-ranking, .instrument-filter-panel,
+  .po-surface, .pearl-usage-analytics
+) {
+  background: var(--bg-card-sheen);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--glow-primary) 24%, var(--border));
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main .ops-pill:not(.is-alert) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--glow-primary) 28%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main .ops-pill.is-alert {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 48%, var(--border));
+  color: var(--danger);
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .overview-grid > .billing-summary {
+  background: var(--featured-surface);
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .overview-grid > .traffic-summary {
+  background: radial-gradient(ellipse at 88% 90%, color-mix(in srgb, var(--glow-primary) 12%, transparent), transparent 70%), var(--bg-card-sheen);
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main :is(.workspace-metrics dd, .wallet-value, .billing-value, .pearl-account-number) {
+  font-weight: 480;
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .eyebrow {
+  letter-spacing: .18em;
+}
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main :is(.account-card, .session-card, .wallet-card, .inventory-item, .pearl-monitor-card, .pearl-subscription-card) {
+  transition: transform 320ms cubic-bezier(.22, 1, .36, 1), border-color 260ms ease, box-shadow 280ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main :is(.account-card, .session-card, .wallet-card, .pearl-monitor-card, .pearl-subscription-card):hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+}
+
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 224px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+}
+
+/* ============================================================================
+   2. LIQUID GLASS (liquid-glass) — Glacier Liquid Glass 2.2 (Apple Tahoe / VisionOS)
+      Light: Soft eye-care glacier diffusion + airy translucent crystal rail + royal cobalt glass hero
+      Dark: Deep midnight obsidian aurora + smoked obsidian glass rail + electric ice active pills
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Geist Variable', 'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei UI', sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Geist Variable', 'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei UI', sans-serif;
+  --radius-panel: 24px;
+  --radius-well: 18px;
+  --radius-control: 9999px;
+  --radius-overlay: 24px;
+  --lg-backdrop:
+    radial-gradient(ellipse 68% 58% at 14% 12%, rgba(125, 211, 252, .36), transparent 62%),
+    radial-gradient(ellipse 56% 50% at 88% 14%, rgba(255, 255, 255, .82), transparent 60%),
+    radial-gradient(ellipse 62% 54% at 76% 88%, rgba(147, 197, 253, .30), transparent 62%),
+    radial-gradient(ellipse 46% 42% at 22% 86%, rgba(165, 180, 252, .22), transparent 58%),
+    linear-gradient(140deg, #f5f8fd 0%, #ecf2fa 50%, #e7eff9 100%);
+  --lg-glass-bg:
+    linear-gradient(130deg, rgba(255, 255, 255, .60) 0%, rgba(255, 255, 255, .16) 38%, transparent 64%),
+    linear-gradient(155deg, rgba(255, 255, 255, .66), rgba(247, 251, 255, .50));
+  --lg-surface-bg:
+    linear-gradient(130deg, rgba(255, 255, 255, .50) 0%, rgba(255, 255, 255, .10) 36%, transparent 60%),
+    linear-gradient(155deg, rgba(255, 255, 255, .60), rgba(248, 251, 255, .46));
+  --lg-table-bg: linear-gradient(160deg, rgba(255, 255, 255, .82), rgba(249, 252, 255, .74));
+  --lg-surface-sub: rgba(246, 250, 255, .58);
+  --lg-rim-border: rgba(255, 255, 255, .90);
+  --lg-hairline: rgba(15, 28, 52, .08);
+  --lg-pill-bg: rgba(15, 28, 52, .055);
+  --lg-pill-hover: rgba(255, 255, 255, .90);
+  --lg-secondary-bg: rgba(255, 255, 255, .68);
+  --lg-secondary-shadow: inset 0 1px 0 #ffffff, 0 2px 8px -4px rgba(15, 34, 66, .10);
+  --lg-glass-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .94),
+    inset 1px 0 0 rgba(255, 255, 255, .72),
+    inset 0 -1px 0 rgba(15, 28, 52, .06),
+    0 16px 38px -18px rgba(15, 34, 66, .14),
+    0 2px 8px rgba(15, 34, 66, .04);
+  --lg-pill-active-bg: linear-gradient(180deg, #ffffff 0%, #f6faff 100%);
+  --lg-pill-active-text: #0b66e4;
+  --lg-pill-active-border: rgba(255, 255, 255, .94);
+  --lg-pill-active-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 20px -8px rgba(11, 102, 228, .26),
+    0 1px 3px rgba(15, 28, 52, .06);
+  --lg-rail-bg:
+    linear-gradient(135deg, rgba(255, 255, 255, .56) 0%, rgba(255, 255, 255, .14) 36%, transparent 62%),
+    linear-gradient(170deg, rgba(255, 255, 255, .62) 0%, rgba(247, 250, 255, .48) 100%);
+  --lg-rail-border: rgba(255, 255, 255, .88);
+  --lg-rail-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .94),
+    inset 1px 0 0 rgba(255, 255, 255, .72),
+    0 18px 42px -18px rgba(15, 34, 66, .16),
+    0 2px 8px rgba(15, 34, 66, .04);
+  --lg-rail-text: #131b26;
+  --lg-rail-item: #435266;
+  --lg-rail-muted: #5c6b7e;
+  --lg-rail-caption: #75869b;
+  --lg-rail-hover: rgba(11, 102, 228, .08);
+  --lg-rail-badge-bg: rgba(15, 28, 52, .06);
+  --lg-rail-badge-border: rgba(15, 28, 52, .09);
+  --lg-rail-badge-hover: rgba(245, 249, 255, .82);
+  --lg-cta-bg: linear-gradient(180deg, #2b86ff 0%, #0b66e4 100%);
+  --lg-cta-text: #ffffff;
+  --lg-cta-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .42),
+    0 10px 24px -8px rgba(11, 102, 228, .44);
+  --lg-hero-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .56),
+    inset 1px 0 0 rgba(255, 255, 255, .32),
+    0 22px 46px -16px rgba(16, 92, 224, .38),
+    0 4px 12px rgba(15, 34, 66, .12);
+  --panel-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'][data-theme='dark'] {
+  --lg-backdrop:
+    radial-gradient(ellipse 64% 52% at 14% 12%, rgba(56, 189, 248, .28), transparent 62%),
+    radial-gradient(ellipse 56% 48% at 86% 16%, rgba(59, 130, 246, .26), transparent 60%),
+    radial-gradient(ellipse 58% 52% at 76% 88%, rgba(129, 140, 248, .20), transparent 62%),
+    linear-gradient(145deg, #090e18 0%, #070b13 52%, #0d1322 100%);
+  --lg-glass-bg:
+    linear-gradient(130deg, rgba(255, 255, 255, .11) 0%, rgba(255, 255, 255, .02) 34%, transparent 60%),
+    linear-gradient(155deg, rgba(24, 34, 54, .48), rgba(14, 20, 34, .36));
+  --lg-surface-bg:
+    linear-gradient(130deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, .02) 32%, transparent 56%),
+    linear-gradient(155deg, rgba(22, 30, 48, .42), rgba(13, 18, 30, .30));
+  --lg-table-bg: linear-gradient(160deg, rgba(19, 26, 42, .78), rgba(13, 18, 30, .68));
+  --lg-surface-sub: rgba(255, 255, 255, .04);
+  --lg-rim-border: rgba(255, 255, 255, .18);
+  --lg-hairline: rgba(255, 255, 255, .10);
+  --lg-pill-bg: rgba(255, 255, 255, .08);
+  --lg-pill-hover: rgba(255, 255, 255, .16);
+  --lg-secondary-bg: rgba(255, 255, 255, .06);
+  --lg-secondary-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 2px 8px -4px rgba(0, 0, 0, .34);
+  --lg-glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .28),
+    inset 1px 0 0 rgba(255, 255, 255, .12),
+    inset 0 -1px 0 rgba(0, 0, 0, .48),
+    0 24px 54px -18px rgba(0, 0, 0, .74),
+    0 2px 10px rgba(0, 0, 0, .34);
+  --lg-pill-active-bg: linear-gradient(180deg, rgba(56, 163, 255, .28), rgba(37, 132, 255, .15));
+  --lg-pill-active-text: #f8fbff;
+  --lg-pill-active-border: rgba(125, 211, 252, .36);
+  --lg-pill-active-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .28),
+    0 10px 24px -8px rgba(11, 102, 228, .44);
+  --lg-rail-bg:
+    linear-gradient(135deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, .02) 32%, transparent 58%),
+    linear-gradient(170deg, rgba(18, 25, 40, .48) 0%, rgba(11, 16, 28, .60) 100%);
+  --lg-rail-border: rgba(255, 255, 255, .16);
+  --lg-rail-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    inset 1px 0 0 rgba(255, 255, 255, .08),
+    0 26px 56px -18px rgba(0, 0, 0, .82);
+  --lg-rail-text: #f2f6fc;
+  --lg-rail-item: rgba(226, 236, 248, .82);
+  --lg-rail-muted: #97a6bc;
+  --lg-rail-caption: rgba(151, 166, 188, .72);
+  --lg-rail-hover: rgba(255, 255, 255, .09);
+  --lg-rail-badge-bg: rgba(255, 255, 255, .10);
+  --lg-rail-badge-border: rgba(255, 255, 255, .16);
+  --lg-rail-badge-hover: rgba(255, 255, 255, .18);
+  --lg-cta-bg: linear-gradient(180deg, #4cb0ff 0%, #1677f2 100%);
+  --lg-cta-text: #ffffff;
+  --lg-cta-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .36),
+    0 12px 26px -8px rgba(56, 163, 255, .44);
+  --lg-hero-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .32),
+    inset 1px 0 0 rgba(255, 255, 255, .14),
+    0 24px 52px -16px rgba(16, 92, 224, .36),
+    0 6px 16px rgba(0, 0, 0, .50);
+  --panel-shadow: var(--lg-glass-shadow);
+}
+
+/* L0: Ambient diffused optical backdrop (dedicated composited layer avoids background-attachment:fixed scroll repaints) */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--canvas);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--canvas);
+  background-image: var(--lg-backdrop);
+  transform: translateZ(0);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-content {
+  background-color: transparent;
+  background-image: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main h1 {
+  font-weight: 620;
+  letter-spacing: -.03em;
+}
+
+/* L3: Sculpted translucent glass surfaces with specular top-left bevel & diagonal sheen */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
+  .card,
+  .account-card,
+  .session-card,
+  .overview-grid > section,
+  .po-surface,
+  .pearl-usage-analytics,
+  .pearl-user-charts,
+  .pearl-recent-usage,
+  .pearl-spending-ranking,
+  .pearl-log-settings,
+  .pearl-points,
+  .pearl-ann-card,
+  .resource-control-surface,
+  .workspace-quickbar,
+  .pearl-service-shell,
+  .pearl-monitor-card,
+  .monitor-overview-ribbon,
+  .pearl-subscription-card,
+  .pearl-detail-panel,
+  .pearl-account-surface,
+  .pearl-backup-panel,
+  .pearl-backup-tabs,
+  .pearl-doctor-card,
+  .pearl-profile-cards > section,
+  .pearl-profile-quicknav
+) {
+  background: var(--lg-surface-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  backdrop-filter: blur(8px) saturate(140%);
+  box-shadow: var(--lg-glass-shadow);
+  contain: layout style;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .pearl-usage-charts > .analytics-carousel {
+  background: var(--lg-surface-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: 20px;
+  backdrop-filter: blur(8px) saturate(140%);
+  box-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .pearl-usage-analytics .pearl-usage-charts:not(.separate-panels) > .analytics-carousel {
+  background: var(--lg-surface-sub);
+  border-color: var(--lg-rim-border);
+  backdrop-filter: none;
+  box-shadow: inset 0 1px 0 var(--lg-rim-border);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
+  .resource-data-surface,
+  .pearl-table-surface
+) {
+  background: var(--lg-table-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  backdrop-filter: none;
+  contain: layout style;
+  box-shadow: var(--lg-glass-shadow);
+  overflow: hidden;
+}
+
+/* L4: 80/20 Royal Cobalt Liquid Glass Hero Anchor Cards (Admin Billing Summary, User Wallet, Highlight Metric) */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .wallet-card,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics:not(.simple-mode) > div:nth-child(3) {
+  background: var(--wallet-surface);
+  border-color: var(--wallet-border);
+  border-radius: var(--radius-panel);
+  backdrop-filter: blur(14px) saturate(160%);
+  color: var(--wallet-text);
+  box-shadow: var(--lg-hero-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.overview-grid > .billing-summary, .workspace-metrics:not(.simple-mode) > div:nth-child(3)) :is(h2, dt, .billing-label, small) {
+  color: var(--wallet-muted);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.overview-grid > .billing-summary, .workspace-metrics:not(.simple-mode) > div:nth-child(3)) :is(.billing-value, .billing-detail dd, dd, .summary-icon) {
+  color: var(--wallet-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .pearl-card-topo {
+  color: var(--wallet-text);
+  opacity: .12;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary > header {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .period-switch {
+  flex: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, .18);
+  border-color: rgba(255, 255, 255, .34);
+  border-radius: 9999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .period-switch button {
+  color: #fffaf6;
+  white-space: nowrap;
+  border-radius: 9999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .period-switch button[aria-pressed='true'] {
+  background: var(--wallet-button-bg);
+  color: var(--wallet-button-text);
+  font-weight: 600;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .billing-link {
+  width: fit-content;
+  margin-top: 4px;
+  padding: 9px 16px;
+  border-top: 0;
+  border-radius: 9999px;
+  background: var(--wallet-button-bg);
+  color: var(--wallet-button-text);
+  font-weight: 560;
+  box-shadow: 0 8px 20px -6px rgba(42, 12, 6, .28);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .wallet-card .wallet-action {
+  border-radius: 9999px;
+  background: var(--wallet-button-bg);
+  border-color: transparent;
+  color: var(--wallet-button-text);
+  box-shadow: 0 8px 20px -6px rgba(42, 12, 6, .28);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-table-filters {
+  background: var(--lg-surface-sub);
+  border-bottom-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-scroll,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-body td {
+  background: transparent;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-heading {
+  background: color-mix(in srgb, var(--surface) 88%, var(--canvas));
+  backdrop-filter: none;
+  border-bottom-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-body td.pearl-sticky-cell {
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-body tr[data-index]:hover > td {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-body tr[data-index]:hover > td.pearl-sticky-cell {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+
+/* L1: Frosted / Smoked glass navigation capsules */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item {
+  border-radius: 9999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item:hover {
+  background: var(--lg-pill-bg);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item[aria-current='page'] {
+  border-radius: 9999px;
+  background: var(--lg-pill-active-bg);
+  border-color: var(--lg-pill-active-border);
+  color: var(--lg-pill-active-text);
+  font-weight: 600;
+  box-shadow: var(--lg-pill-active-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item[aria-current='page'] .pearl-nav-icon {
+  color: var(--accent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item[aria-current='page']::before {
+  display: none;
+}
+
+/* Concentric capsule buttons, high-contrast primary CTAs, inputs & segmented controls */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(
+  .btn,
+  .input:not(textarea),
+  .pearl-select-trigger,
+  .pearl-range-trigger,
+  .badge,
+  .pearl-chip,
+  .ops-pill,
+  .quickbar-chip,
+  .quickbar-copy,
+  .connect-action,
+  .pearl-segment-switch,
+  .instrument-segmented-control,
+  .pearl-governance .tabs,
+  .pearl-finance-periods,
+  .pearl-payment-tabs
+) {
+  border-radius: 9999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] textarea.input {
+  border-radius: var(--radius-well, 12px);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(
+  .pearl-segment-switch,
+  .instrument-segmented-control,
+  .pearl-governance .tabs,
+  .pearl-finance-periods,
+  .pearl-payment-tabs
+) > :is(button, .tab) {
+  border-radius: 9999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(
+  .pearl-segment-switch,
+  .instrument-segmented-control,
+  .pearl-governance .tabs,
+  .pearl-finance-periods,
+  .pearl-payment-tabs
+) > :is(button[aria-pressed='true'], button[data-active='true'], .tab-active) {
+  background: var(--lg-cta-bg);
+  color: var(--lg-cta-text);
+  border-color: transparent;
+  box-shadow: var(--lg-cta-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.input, .pearl-select-trigger, .pearl-range-trigger) {
+  background: var(--lg-surface-sub);
+  border-color: var(--lg-hairline);
+  box-shadow: inset 0 1px 0 var(--lg-rim-border);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-primary, .connect-action) {
+  background: var(--lg-cta-bg);
+  border-color: transparent;
+  color: var(--lg-cta-text);
+  box-shadow: var(--lg-cta-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .ohl-action-secondary, .po-button, .po-icon-button, .ops-pill, .refresh-button):not(.is-alert) {
+  background: var(--lg-secondary-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: 9999px;
+  color: var(--text);
+  box-shadow: var(--lg-secondary-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .ohl-action-secondary, .po-button, .po-icon-button, .ops-pill, .refresh-button):not(.is-alert):hover:not(:disabled) {
+  background: var(--lg-pill-hover);
+  border-color: var(--lg-rim-border);
+}
+
+/* Concentric capsule tabs & segmented switches across usage detail, charts, and ops views */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs {
+  padding: 10px 14px;
+  gap: 6px;
+  border-bottom-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button {
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button:hover {
+  background: var(--lg-pill-bg);
+  color: var(--text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button[aria-pressed='true'] {
+  background: var(--lg-pill-active-bg);
+  border-color: var(--lg-pill-active-border);
+  border-bottom-color: var(--lg-pill-active-border);
+  color: var(--lg-pill-active-text);
+  font-weight: 600;
+  box-shadow: var(--lg-pill-active-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.chart-modes, .po-window-switch) {
+  border-radius: 9999px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-hairline);
+  padding: 3px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.chart-modes, .po-window-switch, .distribution-source, .platform-tabs) button {
+  border-radius: 9999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.chart-modes, .po-window-switch, .distribution-source, .platform-tabs) button[aria-pressed='true'] {
+  background: var(--lg-pill-active-bg);
+  border-color: var(--lg-pill-active-border);
+  color: var(--lg-pill-active-text);
+  box-shadow: var(--lg-pill-active-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .po-updated {
+  background: var(--lg-surface-sub);
+  border-color: var(--lg-rim-border);
+  backdrop-filter: blur(12px) saturate(155%);
+  box-shadow: inset 0 1px 0 var(--lg-rim-border);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .po-updated .po-status-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, #0d8a64) 24%, transparent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel, .pearl-dialog, .pearl-analytics-dialog, .pearl-ann-popover, .pearl-account-popover) {
+  background: var(--lg-glass-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: 24px;
+  backdrop-filter: blur(20px) saturate(175%);
+  box-shadow: var(--lg-glass-shadow);
+}
+
+/* Strip nested inner boxes inside the floating top header capsule */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-cmd-trigger, .pearl-ann-ticker, .pearl-account-trigger, .pearl-icon-button) {
+  border-radius: 9999px;
+  background: var(--lg-pill-bg);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-cmd-trigger, .pearl-account-trigger, .pearl-icon-button):hover {
+  background: var(--lg-pill-hover);
+  box-shadow: inset 0 1px 0 var(--lg-rim-border), 0 4px 12px -4px rgba(34, 20, 14, .18);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header .pearl-account-subscription-count,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header .pearl-header-appearance {
+  border-left-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-mobile-navigation {
+  background: var(--lg-rail-bg);
+  border-right: 1px solid var(--lg-rail-border);
+  backdrop-filter: blur(20px) saturate(175%);
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-brand,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile strong {
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-nav-caption {
+  color: var(--lg-rail-caption);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile small {
+  color: var(--lg-rail-muted);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-brand-version button {
+  background: var(--lg-rail-badge-bg);
+  border: 1px solid var(--lg-rail-badge-border);
+  border-radius: 9999px;
+  color: var(--lg-rail-muted);
+  padding: 3px 9px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-brand-version button:hover {
+  background: var(--lg-rail-badge-hover);
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-nav-children {
+  border-left-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-nav-item:not([aria-current='page']) {
+  color: var(--lg-rail-item);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-nav-item:not([aria-current='page']):hover {
+  background: var(--lg-rail-hover);
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile {
+  border-top-color: var(--lg-rail-border);
+  border-radius: 16px;
+  padding: 10px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile:hover,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile[data-state='open'] {
+  background: var(--lg-rail-hover);
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-avatar {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-sidebar {
+    background: transparent;
+    border-right: 0;
+    box-shadow: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-sidebar-sticky {
+    top: 14px;
+    height: calc(100dvh - 28px);
+    margin: 14px 0 14px 14px;
+    padding: 18px 12px 14px;
+    border-radius: 28px;
+    border: 1px solid var(--lg-rail-border);
+    background: var(--lg-rail-bg);
+    backdrop-filter: blur(20px) saturate(175%);
+    box-shadow: var(--lg-rail-shadow);
+    color: var(--lg-rail-text);
+    overflow: hidden;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header {
+    position: sticky;
+    top: 10px;
+    z-index: 35;
+    margin: 10px var(--content-inset) 4px;
+    padding: 6px 12px 6px 14px;
+    border-radius: 9999px;
+    border: 1px solid var(--lg-rim-border);
+    background: var(--lg-glass-bg);
+    backdrop-filter: blur(20px) saturate(175%);
+    box-shadow: var(--lg-glass-shadow);
+  }
+}
+
+@container pearl-content (max-width: 740px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header {
+    border-radius: 22px;
+  }
+}
+
+/* All breakpoints keep KPI metrics and inventory items as separated glass islands */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics {
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics > div {
+  border: 1px solid var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  background: var(--lg-surface-bg);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics > div + div,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics.simple-mode > div + div {
+  border-left: 1px solid var(--lg-rim-border);
+  border-top: 1px solid var(--lg-rim-border);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-strip {
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-item {
+  border: 1px solid var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  background: var(--lg-surface-bg);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-item + .inventory-item {
+  border-left: 1px solid var(--lg-rim-border);
+  border-top: 1px solid var(--lg-rim-border);
+}
+
+@media (min-width: 961px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics {
+    gap: 16px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .workspace-overview {
+    grid-template-columns: 306px minmax(0, 1fr);
+    gap: 22px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .workspace-account {
+    order: -1;
+  }
+}
+
+@media (min-width: 1121px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr);
+    column-gap: 28px;
+    align-items: center;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > header {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > .billing-label {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: end;
+    margin-top: 12px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > .billing-value {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > .billing-detail {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 12px 0 8px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > .billing-link {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: center;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-strip {
+    gap: 16px;
+  }
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .instrument-filter-panel {
+  background: var(--lg-surface-bg);
+  border: 1px solid var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--lg-glass-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .traffic-summary {
+  background:
+    radial-gradient(ellipse at 86% 88%, color-mix(in srgb, var(--glow-primary) 16%, transparent), transparent 68%),
+    var(--lg-surface-bg);
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .performance-summary {
+  background:
+    radial-gradient(ellipse at 16% 10%, color-mix(in srgb, var(--glow-secondary) 12%, transparent), transparent 68%),
+    var(--lg-surface-bg);
+}
+
+@media (min-width: 861px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-auth-form-region {
+    background-color: var(--canvas);
+    background-image: var(--lg-backdrop);
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-auth-switch {
+    max-width: 448px;
+    padding: 34px 30px;
+    border-radius: 28px;
+    border: 1px solid var(--lg-rim-border);
+    background: var(--lg-glass-bg);
+    backdrop-filter: blur(20px) saturate(175%);
+    box-shadow: var(--lg-glass-shadow);
+  }
+}
+
+/* L5: Spring hover physics (avoid lifting large .card wrappers that contain forms/tables) */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
+  .account-card,
+  .session-card,
+  .wallet-card,
+  .workspace-metrics > div,
+  .inventory-item,
+  .pearl-monitor-card,
+  .pearl-subscription-card,
+  .btn-primary,
+  .connect-action,
+  .ops-pill,
+  .quickbar-chip,
+  .billing-link,
+  .wallet-action
+) {
+  transition: transform 360ms cubic-bezier(.22, 1, .36, 1), opacity 240ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
+    .account-card,
+    .session-card,
+    .wallet-card,
+    .workspace-metrics > div,
+    .inventory-item,
+    .pearl-monitor-card,
+    .pearl-subscription-card
+  ):hover {
+    transform: translateY(-4px);
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
+    .btn-primary,
+    .connect-action,
+    .ops-pill,
+    .quickbar-chip,
+    .billing-link,
+    .wallet-action
+  ):not(:disabled):hover {
+    transform: translateY(-2px);
+  }
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
+  .btn-primary,
+  .connect-action,
+  .ops-pill,
+  .quickbar-chip,
+  .billing-link,
+  .wallet-action
+):not(:disabled):active {
+  transform: scale(.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
+    .account-card,
+    .session-card,
+    .wallet-card,
+    .workspace-metrics > div,
+    .inventory-item,
+    .pearl-monitor-card,
+    .pearl-subscription-card
+  ):hover,
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
+    .btn-primary,
+    .connect-action,
+    .ops-pill,
+    .quickbar-chip,
+    .billing-link,
+    .wallet-action
+  ):active {
+    transform: none;
+  }
+}
+
+/* ============================================================================
+   3. INDUSTRIAL COMMAND (wasteland-industrial) — Right command rail + 24px engineering grid
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] {
+  --radius-panel: 4px;
+  --radius-well: 3px;
+  --radius-control: 4px;
+  --radius-overlay: 4px;
+  --panel-shadow: 2px 2px 0 color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 46% 36% at 88% 8%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 72%),
+    linear-gradient(to right, color-mix(in srgb, var(--border) 20%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 20%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main :is(.card, .stat-card, .account-card, .pearl-account-surface, .session-card, .workspace-metrics, .overview-grid > section, .inventory-strip, .wallet-card, .po-surface, .pearl-usage-analytics, .resource-control-surface, .resource-data-surface, .pearl-table-surface, .pearl-spending-ranking, .instrument-filter-panel) {
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main .instrument-filter-panel {
+  background: var(--surface);
+  color: var(--text);
+  border-left: 3px solid var(--accent);
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main .ops-pill:not(.is-alert) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .overview-grid > .billing-summary {
+  background: var(--featured-surface);
+  border-top: 3px solid var(--accent);
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .overview-grid > .performance-summary {
+  background: radial-gradient(ellipse at 92% 10%, color-mix(in srgb, var(--glow-secondary) 11%, transparent), transparent 68%), var(--surface);
+  border-top: 2px solid color-mix(in srgb, var(--glow-secondary) 55%, var(--border));
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-table-heading + .pearl-table-heading {
+  border-left: 1px solid var(--pearl-divider, var(--border));
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .wallet-card {
+  border-top: 3px solid var(--accent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] :is(.badge, .pearl-chip, .ops-pill, .btn, .input, .pearl-select-trigger, .pearl-range-trigger, .pearl-dialog, .pearl-popover, .pearl-segment-switch, .instrument-segmented-control) {
+  border-radius: 4px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-item {
+  border-radius: 3px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-item[aria-current='page'] {
+  border-radius: 3px;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] :is(.eyebrow, .pearl-nav-caption, .pearl-table-heading, .resource-data-surface th, .resource-title > span) {
+  font-family: var(--font-mono);
+  letter-spacing: .04em;
+}
+
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: minmax(0, 1fr) 232px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-content {
+    order: 1;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-sidebar {
+    order: 2;
+    border-right: 0;
+    border-left: 2px solid var(--border);
+    background: var(--surface-soft);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-item[aria-current='page']::before {
+    left: auto;
+    right: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-collapsed .pearl-nav-item[aria-current='page']::before {
+    left: auto;
+    right: 2px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-header {
+    border-top: 2px solid var(--accent);
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-breadcrumb {
+    font-family: var(--font-mono);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+}
+
+@media (min-width: 961px) {
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-quickbar {
+    border-radius: 4px;
+    border-left: 3px solid var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-metrics:not(.simple-mode) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-metrics:not(.simple-mode) > div:nth-child(3) {
+    border-left: 0;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-metrics:not(.simple-mode) > div:nth-child(n+3) {
+    border-top: 1px solid var(--border);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-overview {
+    grid-template-columns: minmax(0, 1fr) 316px;
+  }
+}
+
+@media (min-width: 1121px) {
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-admin-overview > .overview-heading {
+    order: -3;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-admin-overview > .inventory-strip {
+    order: -1;
+    border-top: 2px solid var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-admin-overview > .overview-grid {
+    order: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 861px) {
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-auth-frame {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-auth-identity {
+    order: 2;
+    border-left: 2px solid var(--border);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-auth-form-region {
+    order: 1;
+    border-top: 3px solid var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-auth-wordmark {
+    color: var(--text);
+  }
+}
+
+/* ============================================================================
+   4. SWISS MINIMAL (neutral-black) — Centered editorial gallery & full-width wide tables
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] {
+  --radius-panel: 8px;
+  --radius-well: 6px;
+  --radius-control: 6px;
+  --radius-overlay: 10px;
+  --panel-shadow: none;
+  --content-inset: 32px;
+  --section-gap: 24px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'].pearl-shell,
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-shell,
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-ui {
+  line-height: 1.6;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main h1 {
+  font-weight: 500;
+  letter-spacing: -.045em;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main :is(.workspace-metrics dd, .wallet-value, .billing-value) {
+  font-weight: 460;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-content {
+  background-color: var(--canvas);
+  background-image: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-item {
+  border-radius: 4px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-item[aria-current='page'] {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 0;
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-item[aria-current='page']::before {
+  width: 2px;
+  border-radius: 0;
+  background: var(--text);
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary {
+  background: var(--wallet-surface);
+  color: var(--wallet-text);
+  border-color: var(--wallet-border);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary :is(.billing-label, .billing-detail dt, .period-switch button) {
+  color: rgba(255, 255, 255, .74);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .billing-detail dd {
+  color: #ffffff;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary :is(.summary-icon, .billing-link, h2, .billing-value) {
+  color: #ffffff;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .period-switch {
+  background: rgba(255, 255, 255, .10);
+  border-color: rgba(255, 255, 255, .18);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .period-switch button[aria-pressed='true'] {
+  background: #ffffff;
+  color: #0e0e11;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .billing-link {
+  border-top-color: rgba(255, 255, 255, .16);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .session-card, .overview-grid > section:not(.billing-summary), .workspace-metrics, .pearl-spending-ranking, .instrument-filter-panel) {
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main .instrument-filter-panel {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 212px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-sidebar {
+    background: var(--canvas);
+    border-right: 1px solid var(--border);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-header {
+    background: var(--canvas);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  /* Keep unified 1680px full workspace width across Swiss Minimal so wide screens never have empty side gutters. */
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main {
+    max-width: 1680px;
+    padding-inline: 28px;
+  }
+}
+
+@media (min-width: 961px) {
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main .workspace-metrics {
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--text);
+    background: var(--surface);
+    box-shadow: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .workspace-overview {
+    grid-template-columns: minmax(0, 1fr) 316px;
+    gap: 28px;
+  }
+}
+
+@media (min-width: 1121px) {
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .inventory-strip {
+    border-radius: 0;
+    border-inline: 0;
+    border-top: 1px solid var(--text);
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+  }
+}
+
+@media (min-width: 861px) {
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-auth-frame {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-auth-switch {
+    max-width: 390px;
+    padding-top: 28px;
+    border-top: 2px solid var(--text);
+  }
+}
+
+/* Preserve full-screen pages across all style topologies. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-shell.pearl-shell-fullscreen {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Style-tuned card edge & tactile refinements across topologies */
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main :is(.platform-card, .session-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card):hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--accent) 26%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main :is(.platform-card, .session-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card):hover {
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--text) 48%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card)::after {
+  background: radial-gradient(200px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--text) 48%, transparent), transparent 65%);
+}

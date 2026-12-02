@@ -1,81 +1,50 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <UsageStatsCards :stats="usageStats" />
-      <!-- Charts Section -->
-      <div class="space-y-4">
-        <div class="card p-4">
-          <div class="flex flex-wrap items-center gap-4">
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.timeRange') }}:</span>
-              <DateRangePicker
-                v-model:start-date="startDate"
-                v-model:end-date="endDate"
-                @change="onDateRangeChange"
-              />
-            </div>
-            <div class="ml-auto flex items-center gap-2">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.granularity') }}:</span>
-              <div class="w-28">
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <ModelDistributionChart
-            v-model:source="modelDistributionSource"
-            v-model:metric="modelDistributionMetric"
-            :model-stats="requestedModelStats"
-            :upstream-model-stats="upstreamModelStats"
-            :mapping-model-stats="mappingModelStats"
-            :loading="modelStatsLoading"
-            :show-source-toggle="true"
-            :show-metric-toggle="true"
-            :start-date="startDate"
-            :end-date="endDate"
-            :filters="breakdownFilters"
-          />
-          <GroupDistributionChart
-            v-model:metric="groupDistributionMetric"
-            :group-stats="groupStats"
-            :loading="chartsLoading"
-            :show-metric-toggle="true"
-            :start-date="startDate"
-            :end-date="endDate"
-            :filters="breakdownFilters"
-          />
-        </div>
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <EndpointDistributionChart
-            v-model:source="endpointDistributionSource"
-            v-model:metric="endpointDistributionMetric"
-            :endpoint-stats="inboundEndpointStats"
-            :upstream-endpoint-stats="upstreamEndpointStats"
-            :endpoint-path-stats="endpointPathStats"
-            :loading="endpointStatsLoading"
-            :show-source-toggle="true"
-            :show-metric-toggle="true"
-            :title="t('usage.endpointDistribution')"
-            :start-date="startDate"
-            :end-date="endDate"
-            :filters="breakdownFilters"
-          />
-          <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
-        </div>
-      </div>
+    <PearlUsageSurface class="composition-page space-y-4">
+      <header class="composition-section composition-wide usage-command-header">
+        <div class="usage-command-copy"><span class="pearl-usage-eyebrow">OPERATIONS / USAGE</span><h1>{{ t('usage.title') }}</h1></div>
+        <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
+      </header>
+      <section class="pearl-usage-analytics composition-section" aria-label="使用记录分析">
+        <PearlUsageMetrics :stats="usageStats" :loading="endpointStatsLoading" :error="statsError" admin @retry="loadStats(true)" />
+        <PearlUsageCharts
+          v-model:model-metric="modelDistributionMetric"
+          v-model:group-metric="groupDistributionMetric"
+          v-model:endpoint-metric="endpointDistributionMetric"
+          v-model:endpoint-source="endpointDistributionSource"
+          v-model:model-source="modelDistributionSource"
+          admin
+          :upstream-model-stats="upstreamModelStats"
+          :mapping-model-stats="mappingModelStats"
+          :filters="breakdownFilters"
+          @user-click="handleUserClick"
+          :trend-data="trendData"
+          :model-stats="requestedModelStats"
+          :group-stats="groupStats"
+          :endpoint-stats="inboundEndpointStats"
+          :upstream-endpoint-stats="upstreamEndpointStats"
+          :endpoint-path-stats="endpointPathStats"
+          :loading="chartsLoading"
+          :model-loading="modelStatsLoading"
+          :endpoint-loading="endpointStatsLoading"
+          :error="chartsError"
+          :model-error="modelStatsError"
+          :endpoint-error="statsError"
+          :start-date="startDate"
+          :end-date="endDate"
+          @retry="retryAnalytics"
+        />
+      </section>
+
       <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
-      <div class="card">
-        <div class="flex flex-wrap items-center border-b border-gray-200 px-2 dark:border-dark-700 sm:px-4">
+      <div class="composition-section card">
+        <div class="usage-detail-tabs">
           <button
             v-for="tab in detailTabs"
             :key="tab.key"
             type="button"
             data-testid="usage-detail-tab"
-            class="-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:px-4"
-            :class="activeTab === tab.key
-              ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:border-dark-500 dark:hover:text-gray-200'"
+            :aria-pressed="activeTab === tab.key"
             @click="switchTab(tab.key)"
           >
             <Icon :name="tab.icon" size="sm" />
@@ -126,7 +95,10 @@
           <UsageTable
             flat
             :data="usageLogs"
-            :loading="loading"
+            :loading="loading && !logsReady"
+            :refreshing="loading && logsReady"
+            :error="logsError"
+            @retry="loadLogs"
             :columns="visibleColumns"
             :server-side-sort="true"
             :default-sort-key="'created_at'"
@@ -164,7 +136,7 @@
         </div>
       </div>
       <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="'request'" />
-    </div>
+    </PearlUsageSurface>
   </AppLayout>
   <UsageExportProgress :show="exportProgress.show" :progress="exportProgress.progress" :current="exportProgress.current" :total="exportProgress.total" :estimated-time="exportProgress.estimatedTime" @cancel="cancelExport" />
   <UsageCleanupDialog
@@ -190,11 +162,15 @@ import { saveAs } from 'file-saver'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'; import { adminAPI } from '@/api/admin'; import { adminUsageAPI } from '@/api/admin/usage'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { readSessionSnapshot, writeSessionSnapshot } from '@/composables/useTableLoader'
 import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
-import UsageTable from '@/components/admin/usage/UsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
+import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
+import UsageTable from '@/ui/pearl/components/usage/PearlUsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
+import PearlUsageSurface from '@/ui/pearl/components/usage/PearlUsageSurface.vue'
+import PearlUsageMetrics from '@/ui/pearl/components/usage/PearlUsageMetrics.vue'
+import PearlUsageCharts from '@/ui/pearl/components/usage/PearlUsageCharts.vue'
 import UserTokenRanking from '@/components/admin/usage/UserTokenRanking.vue'
 import UsageCleanupDialog from '@/components/admin/usage/UsageCleanupDialog.vue'
 import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal.vue'
@@ -202,36 +178,41 @@ import OpsErrorLogTable from '@/views/admin/ops/components/OpsErrorLogTable.vue'
 import OpsErrorDetailModal from '@/views/admin/ops/components/OpsErrorDetailModal.vue'
 import { listErrorLogs } from '@/api/admin/ops'
 import type { OpsErrorLog } from '@/api/admin/ops'
-import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'; import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'; import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
-import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { AdminUsageLog, TrendDataPoint, ModelStat, GroupStat, EndpointStat, AdminUser } from '@/types'; import type { AdminUsageStatsResponse, AdminUsageQueryParams } from '@/api/admin/usage'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const statsError = ref(false)
+const modelStatsError = ref(false)
+const chartsError = ref(false)
 type DistributionMetric = 'tokens' | 'actual_cost'
 type EndpointSource = 'inbound' | 'upstream' | 'path'
 type ModelDistributionSource = 'requested' | 'upstream' | 'mapping'
 const route = useRoute()
 const usageStats = ref<AdminUsageStatsResponse | null>(null); const usageLogs = ref<AdminUsageLog[]>([]); const loading = ref(false); const exporting = ref(false)
 const trendData = ref<TrendDataPoint[]>([]); const requestedModelStats = ref<ModelStat[]>([]); const upstreamModelStats = ref<ModelStat[]>([]); const mappingModelStats = ref<ModelStat[]>([]); const groupStats = ref<GroupStat[]>([]); const chartsLoading = ref(false); const modelStatsLoading = ref(false); const granularity = ref<'day' | 'hour'>('hour')
-const modelDistributionMetric = ref<DistributionMetric>('tokens')
+const modelDistributionMetric = ref<DistributionMetric>('actual_cost')
 const modelDistributionSource = ref<ModelDistributionSource>('requested')
 const loadedModelSources = reactive<Record<ModelDistributionSource, boolean>>({
   requested: false,
   upstream: false,
   mapping: false,
 })
-const groupDistributionMetric = ref<DistributionMetric>('tokens')
-const endpointDistributionMetric = ref<DistributionMetric>('tokens')
+const groupDistributionMetric = ref<DistributionMetric>('actual_cost')
+const endpointDistributionMetric = ref<DistributionMetric>('actual_cost')
 const endpointDistributionSource = ref<EndpointSource>('inbound')
 const inboundEndpointStats = ref<EndpointStat[]>([])
 const upstreamEndpointStats = ref<EndpointStat[]>([])
 const endpointPathStats = ref<EndpointStat[]>([])
 const endpointStatsLoading = ref(false)
 let abortController: AbortController | null = null; let exportAbortController: AbortController | null = null
+const logsReady = ref(false)
+const logsError = ref(false)
+let logsScope = ''
 let chartReqSeq = 0
 let statsReqSeq = 0
+let statsDataKey = ''
 let modelStatsReqSeq = 0
 const exportProgress = reactive({ show: false, progress: 0, current: 0, total: 0, estimatedTime: '' })
 const cleanupDialogVisible = ref(false)
@@ -388,34 +369,69 @@ const buildUsageListParams = (
   }
 }
 
+const hydrateLogsFromSnapshot = (scope: string): boolean => {
+  const cached = readSessionSnapshot<{ items: AdminUsageLog[]; total: number }>('admin:usage:logs', scope)
+  if (!cached) return false
+  usageLogs.value = cached.items
+  pagination.total = cached.total
+  logsReady.value = true
+  logsScope = scope
+  return true
+}
+
 const loadLogs = async () => {
-  abortController?.abort(); const c = new AbortController(); abortController = c; loading.value = true
+  abortController?.abort()
+  const c = new AbortController()
+  abortController = c
+  const params = buildUsageListParams(pagination.page, pagination.page_size, false)
+  const scope = JSON.stringify(params)
+  if (logsScope !== scope && !hydrateLogsFromSnapshot(scope)) {
+    usageLogs.value = []
+    pagination.total = 0
+    logsReady.value = false
+    logsScope = scope
+  }
+  loading.value = true
+  logsError.value = false
   try {
-    const res = await adminAPI.usage.list(
-      buildUsageListParams(pagination.page, pagination.page_size, false),
-      { signal: c.signal }
-    )
-    if(!c.signal.aborted) { usageLogs.value = res.items; pagination.total = res.total }
-  } catch (error: any) { if(error?.name !== 'AbortError') console.error('Failed to load usage logs:', error) } finally { if(abortController === c) loading.value = false }
+    const res = await adminAPI.usage.list(params, { signal: c.signal })
+    if (c.signal.aborted) return
+    usageLogs.value = res.items
+    pagination.total = res.total
+    logsReady.value = true
+    writeSessionSnapshot('admin:usage:logs', { items: res.items, total: res.total }, scope)
+  } catch (error: any) {
+    if (c.signal.aborted || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') return
+    logsError.value = true
+  } finally {
+    if (abortController === c) loading.value = false
+  }
 }
 const loadStats = async (force = false) => {
   const seq = ++statsReqSeq
   endpointStatsLoading.value = true
+  statsError.value = false
+  const requestType = filters.value.request_type
+  const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.value.stream
+  const params = { ...filters.value, stream: legacyStream === null ? undefined : legacyStream }
+  const dataKey = JSON.stringify(params)
+  // Keep a successful snapshot while refreshing the same scope. A different
+  // date/filter must never display that previous scope as its current total.
+  if (statsDataKey !== dataKey) usageStats.value = null
   try {
-    const requestType = filters.value.request_type
-    const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.value.stream
     const s = await adminAPI.usage.getStats({
-      ...filters.value,
-      stream: legacyStream === null ? undefined : legacyStream,
+      ...params,
       ...(force ? { nocache: 1 } : {}),
     })
     if (seq !== statsReqSeq) return
     usageStats.value = s
+    statsDataKey = dataKey
     inboundEndpointStats.value = s.endpoints || []
     upstreamEndpointStats.value = s.upstream_endpoints || []
     endpointPathStats.value = s.endpoint_paths || []
   } catch (error) {
     if (seq !== statsReqSeq) return
+    statsError.value = true
     console.error('Failed to load usage stats:', error)
     inboundEndpointStats.value = []
     upstreamEndpointStats.value = []
@@ -434,11 +450,13 @@ const invalidateModelStatsCache = () => {
 
 const loadModelStats = async (source: ModelDistributionSource, force = false) => {
   if (!force && loadedModelSources[source]) {
+    modelStatsError.value = false
     return
   }
 
   const seq = ++modelStatsReqSeq
   modelStatsLoading.value = true
+  modelStatsError.value = false
   try {
     const requestType = filters.value.request_type
     const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.value.stream
@@ -472,6 +490,7 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
     loadedModelSources[source] = true
   } catch (error) {
     if (seq !== modelStatsReqSeq) return
+    modelStatsError.value = true
     console.error('Failed to load model stats:', error)
     if (source === 'requested') {
       requestedModelStats.value = []
@@ -489,6 +508,7 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
 const loadChartData = async () => {
   const seq = ++chartReqSeq
   chartsLoading.value = true
+  chartsError.value = false
   try {
     const requestType = filters.value.request_type
     const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.value.stream
@@ -515,8 +535,20 @@ const loadChartData = async () => {
     if (seq !== chartReqSeq) return
     trendData.value = snapshot.trend || []
     groupStats.value = snapshot.groups || []
-  } catch (error) { console.error('Failed to load chart data:', error) } finally { if (seq === chartReqSeq) chartsLoading.value = false }
+  } catch (error) {
+    if (seq !== chartReqSeq) return
+    chartsError.value = true
+    trendData.value = []
+    groupStats.value = []
+    console.error('Failed to load chart data:', error)
+  } finally { if (seq === chartReqSeq) chartsLoading.value = false }
 }
+const retryAnalytics = (kind: 'trend' | 'model' | 'endpoint') => {
+  if (kind === 'trend') void loadChartData()
+  else if (kind === 'model') void loadModelStats(modelDistributionSource.value, true)
+  else void loadStats(true)
+}
+
 const applyFilters = () => {
   pagination.page = 1
   invalidateModelStatsCache()

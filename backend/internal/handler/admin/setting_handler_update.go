@@ -364,6 +364,14 @@ type UpdateSettingsRequest struct {
 	// Affiliate (邀请返利) feature switch
 	AffiliateEnabled *bool `json:"affiliate_enabled"`
 
+	// 分站系统功能总开关
+	SubsiteEnabled *bool `json:"subsite_enabled"`
+
+	// 工单系统与邮件提醒开关
+	TicketEnabled            *bool `json:"ticket_enabled"`
+	TicketEmailNotifyEnabled *bool `json:"ticket_email_notify_enabled"`
+	TeamEnabled              *bool `json:"team_enabled"`
+
 	// 风控中心功能开关
 	RiskControlEnabled *bool `json:"risk_control_enabled"`
 
@@ -2014,6 +2022,30 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.AffiliateEnabled
 		}(),
+		SubsiteEnabled: func() bool {
+			if req.SubsiteEnabled != nil {
+				return *req.SubsiteEnabled
+			}
+			return previousSettings.SubsiteEnabled
+		}(),
+		TicketEnabled: func() bool {
+			if req.TicketEnabled != nil {
+				return *req.TicketEnabled
+			}
+			return previousSettings.TicketEnabled
+		}(),
+		TicketEmailNotifyEnabled: func() bool {
+			if req.TicketEmailNotifyEnabled != nil {
+				return *req.TicketEmailNotifyEnabled
+			}
+			return previousSettings.TicketEmailNotifyEnabled
+		}(),
+		TeamEnabled: func() bool {
+			if req.TeamEnabled != nil {
+				return *req.TeamEnabled
+			}
+			return previousSettings.TeamEnabled
+		}(),
 		RiskControlEnabled: func() bool {
 			if req.RiskControlEnabled != nil {
 				return *req.RiskControlEnabled
@@ -2450,6 +2482,11 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		PluginManagementEnabled: updatedSettings.PluginManagementEnabled,
 
 		AffiliateEnabled: updatedSettings.AffiliateEnabled,
+		SubsiteEnabled:   updatedSettings.SubsiteEnabled,
+
+		TicketEnabled:            updatedSettings.TicketEnabled,
+		TicketEmailNotifyEnabled: updatedSettings.TicketEmailNotifyEnabled,
+		TeamEnabled:              updatedSettings.TeamEnabled,
 
 		RiskControlEnabled:          updatedSettings.RiskControlEnabled,
 		CyberSessionBlockEnabled:    updatedSettings.CyberSessionBlockEnabled,

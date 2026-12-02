@@ -48,6 +48,9 @@ type RelayResult struct {
 	ClientToUpstreamFrames  int64
 	UpstreamToClientFrames  int64
 	DroppedDownstreamFrames int64
+	// PartialTurn contains only an unfinished turn's observed usage. Completed
+	// turns have already been settled by OnTurnComplete and are never repeated.
+	PartialTurn *RelayTurnResult
 }
 
 type RelayTurnResult struct {
@@ -384,6 +387,7 @@ func Relay(
 
 	emitTurnComplete(options.OnTurnComplete, state, finalizePendingBareError(state, nowFn()))
 	enrichResult(&result, state, nowFn().Sub(startAt))
+	result.PartialTurn = snapshotPartialRelayTurn(state, nowFn())
 	result.ClientToUpstreamFrames = clientToUpstreamFrames.Load()
 	result.UpstreamToClientFrames = upstreamToClientFrames.Load()
 	result.DroppedDownstreamFrames = droppedDownstreamFrames.Load()
@@ -1271,6 +1275,24 @@ func enrichResult(result *RelayResult, state *relayState, duration time.Duration
 	result.RequestID = state.lastResponseID
 	result.TerminalEventType = state.terminalEventType
 	result.FirstTokenMs = state.firstTokenMs
+}
+
+func snapshotPartialRelayTurn(state *relayState, now time.Time) *RelayTurnResult {
+	if state == nil || state.activeTurn == nil || !relayUsageHasTokens(state.turnUsage) {
+		return nil
+	}
+	turn := state.activeTurn
+	return &RelayTurnResult{
+		RequestModel:          state.currentRequestModel(),
+		ResponseModel:         relayTurnResponseModel(turn),
+		ResponseModelConflict: turn.responseModelConflict,
+		ResponseServiceTier:   turn.terminalResponseServiceTier,
+		Usage:                 state.turnUsage,
+		RequestID:             openAIWSRelayActiveTurnID(state),
+		StartedAt:             turn.startAt,
+		Duration:              max(now.Sub(turn.startAt), 0),
+		FirstTokenMs:          openAIWSRelayCloneIntPtr(turn.firstTokenMs),
+	}
 }
 
 func (s *relayState) setRequestModel(model string) {

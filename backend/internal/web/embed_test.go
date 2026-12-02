@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -331,7 +332,7 @@ func TestFrontendServer_ServeIndexHTML(t *testing.T) {
 		assert.Contains(t, w2.Body.String(), `nonce="nonce2"`)
 	})
 
-	t.Run("sets_etag_header", func(t *testing.T) {
+	t.Run("sets_etag_header_without_nonce", func(t *testing.T) {
 		provider := &mockSettingsProvider{
 			settings: map[string]string{"test": "value"},
 		}
@@ -342,8 +343,6 @@ func TestFrontendServer_ServeIndexHTML(t *testing.T) {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-		c.Set(middleware.CSPNonceKey, "nonce123")
-
 		server.serveIndexHTML(c)
 
 		etag := w.Header().Get("ETag")
@@ -401,16 +400,15 @@ func TestFrontendServer_ServeIndexHTML(t *testing.T) {
 		req1 := httptest.NewRequest(http.MethodGet, "/", nil)
 		req1.Header.Set("X-Test-Nonce", "first-nonce")
 		router.ServeHTTP(w1, req1)
-		etag := w1.Header().Get("ETag")
-		require.NotEmpty(t, etag)
+		assert.Empty(t, w1.Header().Get("ETag"))
 		assert.Contains(t, w1.Body.String(), `nonce="first-nonce"`)
 
-		// The document embeds the request nonce, so a matching ETag must not
-		// turn this into a 304 that reuses the previous nonce.
+		// The document embeds the request nonce, so it omits ETag and any
+		// conditional If-None-Match header must not turn this into a 304.
 		w2 := httptest.NewRecorder()
 		req2 := httptest.NewRequest(http.MethodGet, "/", nil)
 		req2.Header.Set("X-Test-Nonce", "second-nonce")
-		req2.Header.Set("If-None-Match", etag)
+		req2.Header.Set("If-None-Match", `"stale-etag"`)
 		router.ServeHTTP(w2, req2)
 
 		assert.Equal(t, http.StatusOK, w2.Code)
@@ -430,8 +428,6 @@ func TestFrontendServer_ServeIndexHTML(t *testing.T) {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-		c.Set(middleware.CSPNonceKey, "nonce123")
-
 		server.serveIndexHTML(c)
 
 		assertNoStoreHTMLHeaders(t, w.Header())
@@ -458,6 +454,8 @@ func TestFrontendServer_ServeIndexHTML(t *testing.T) {
 		// Should still return 200 with base HTML
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+		assertNoStoreHTMLHeaders(t, w.Header())
+		assert.Empty(t, w.Header().Get("ETag"))
 	})
 }
 
@@ -531,6 +529,50 @@ func TestFrontendServer_NoStoreHeadersOnEveryHTMLPath(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code)
 		assertNoStoreHTMLHeaders(t, w.Header())
 	})
+}
+
+func TestFrontendServerNonceConditionalRequests(t *testing.T) {
+	provider := &mockSettingsProvider{settings: map[string]string{"site_name": "OH LAO"}}
+	server, err := NewFrontendServer(provider)
+	require.NoError(t, err)
+
+	router := gin.New()
+	router.Use(middleware.SecurityHeaders(config.CSPConfig{Enabled: true}, nil))
+	router.Use(server.Middleware())
+
+	previousNonce := ""
+	for _, condition := range []string{"initial", "legacy-etag", "wildcard", "modified-since"} {
+		t.Run(condition, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/login", nil)
+			switch condition {
+			case "legacy-etag":
+				// Existing browsers may still send the template ETag issued before this fix.
+				req.Header.Set("If-None-Match", server.cache.Get().ETag)
+			case "wildcard":
+				req.Header.Set("If-None-Match", "*")
+			case "modified-since":
+				req.Header.Set("If-Modified-Since", "Wed, 01 Jan 2031 00:00:00 GMT")
+			}
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			assertNoStoreHTMLHeaders(t, w.Header())
+			assert.Empty(t, w.Header().Get("ETag"))
+			body := w.Body.String()
+			_, after, found := strings.Cut(body, `<script nonce="`)
+			require.True(t, found)
+			nonce, _, found := strings.Cut(after, `"`)
+			require.True(t, found)
+			require.NotEmpty(t, nonce)
+			assert.NotEqual(t, previousNonce, nonce)
+			assert.Contains(t, w.Header().Get("Content-Security-Policy"), "'nonce-"+nonce+"'")
+			assert.Contains(t, body, "window.__APP_CONFIG__=")
+			assert.NotContains(t, body, NonceHTMLPlaceholder)
+			assert.Equal(t, 1, provider.called, "server-side settings cache must remain effective")
+			previousNonce = nonce
+		})
+	}
 }
 
 func TestFrontendServer_InvalidateCache(t *testing.T) {

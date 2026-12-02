@@ -38,11 +38,15 @@ type AdminHandlers struct {
 	ChannelMonitor         *admin.ChannelMonitorHandler
 	ChannelMonitorTemplate *admin.ChannelMonitorRequestTemplateHandler
 	ContentModeration      *admin.ContentModerationHandler
+	AccountHealth          *admin.AccountHealthHandler
 	PromptAudit            *securityaudit.PromptAdminHandler
 	Payment                *admin.PaymentHandler
 	Affiliate              *admin.AffiliateHandler
 	Compliance             *admin.ComplianceHandler
 	AuditLog               *admin.AuditLogHandler
+	Subsite                *admin.SubsiteHandler
+	Ticket                 *admin.TicketHandler
+	Team                   *admin.TeamHandler
 }
 
 // Handlers contains all HTTP handlers
@@ -52,6 +56,7 @@ type Handlers struct {
 	MCPOAuth         *MCPOAuthHandler
 	APIKey           *APIKeyHandler
 	Usage            *UsageHandler
+	Game             *GameHandler
 	Redeem           *RedeemHandler
 	Subscription     *SubscriptionHandler
 	Announcement     *AnnouncementHandler
@@ -69,6 +74,11 @@ type Handlers struct {
 	ModelPlaza       *ModelPlazaHandler
 	AsyncImage       *AsyncImageHandler
 	BatchImage       *BatchImageHandler
+	PersonalAPIKey   *UserPersonalAPIKeyHandler
+	Subsite          *SubsiteHandler
+	SubsiteAdmin     *SubsiteAdminHandler
+	Ticket           *TicketHandler
+	Team             *TeamHandler
 }
 
 // BuildInfo contains build-time information

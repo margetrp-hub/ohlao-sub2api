@@ -261,6 +261,7 @@ func CanonicalizeReturnURL(raw string, srcHost string, srcURL string) (string, e
 	// unescaped), letting an order-creation signature be replayed as a forged
 	// payment-success callback. See issue #7881.
 	parsed.RawQuery = ""
+	parsed.ForceQuery = false
 	if parsed.Path == "" {
 		parsed.Path = "/"
 	}
@@ -323,7 +324,9 @@ func buildPaymentReturnURL(base string, orderID int64, outTradeNo string, resume
 	}
 	parsed.Fragment = ""
 
-	query := parsed.Query()
+	// Only server-generated parameters may enter the provider's signed return URL.
+	parsed.ForceQuery = false
+	query := url.Values{}
 	if orderID > 0 {
 		query.Set("order_id", strconv.FormatInt(orderID, 10))
 	}

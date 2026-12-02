@@ -1,11 +1,10 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <ResourceWorkspace kind="users" :title="t('admin.users.title')" :total="pagination.total" :page-count="users.length" :loading="loading" :metrics="resourceMetrics">
       <!-- Single Row: Search, Filters, and Actions -->
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
           <!-- Left: Search + Active Filters -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
+          <div class="resource-user-filters">
             <!-- Search Box -->
             <div class="relative w-full md:w-64">
               <Icon
@@ -123,8 +122,9 @@
             </template>
           </div>
 
-          <!-- Right: Actions and Settings -->
-          <div class="flex flex-wrap items-center justify-end gap-2">
+      </template>
+      <template #actions>
+          <div class="resource-user-actions flex items-center gap-2">
             <!-- Mobile: Secondary buttons (icon only) -->
             <div class="flex items-center gap-2 md:contents">
               <!-- Refresh Button -->
@@ -242,47 +242,30 @@
               </button>
             </div>
 
-            <button
-              v-if="selectedCount > 0"
-              class="btn btn-secondary flex-1 md:flex-initial"
-              data-test="bulk-edit-limits"
-              @click="showBulkEditModal = true"
-            >
-              <Icon name="users" size="md" class="mr-2" />
-              {{ t('admin.users.bulkLimits.action', { count: selectedCount }) }}
-            </button>
-
-            <button
-              v-if="selectedCount > 0"
-              class="btn btn-danger flex-1 md:flex-initial"
-              data-test="bulk-delete-users"
-              :disabled="bulkDeleting"
-              @click="bulkDeleteIds = [...selectedIds]"
-            >
-              <Icon name="trash" size="md" class="mr-2" />
-              {{ t('admin.users.bulkDelete.action', { count: selectedCount }) }}
-            </button>
-
             <!-- Create User Button (full width on mobile, auto width on desktop) -->
             <button @click="showCreateModal = true" class="btn btn-primary flex-1 md:flex-initial">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.users.createUser') }}
             </button>
           </div>
-        </div>
       </template>
 
       <!-- Users Table -->
       <template #table>
+        <div v-if="selectedCount > 0" class="resource-user-batch">
+          <span>已选择 {{ selectedCount }}</span>
+          <button class="btn btn-secondary" data-test="bulk-edit-limits" @click="showBulkEditModal = true"><Icon name="users" size="sm" class="mr-2" />{{ t('admin.users.bulkLimits.action', { count: selectedCount }) }}</button>
+          <button class="btn btn-danger" data-test="bulk-delete-users" :disabled="bulkDeleting" @click="bulkDeleteIds = [...selectedIds]"><Icon name="trash" size="sm" class="mr-2" />{{ t('admin.users.bulkDelete.action', { count: selectedCount }) }}</button>
+        </div>
         <DataTable
           :columns="columns"
           :data="sortedUsers"
-          :loading="loading"
+          :loading="loading && !usersReady"
+          :refreshing="loading && usersReady"
           row-key="id"
           selectable
           :selected-keys="selectedIds"
           :selection-label="getUserSelectionLabel"
-          :actions-count="7"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"
@@ -290,16 +273,10 @@
           @sort="handleSort"
           @update:selected-keys="handleSelectedKeysUpdate"
         >
-          <template #cell-email="{ value }">
-            <div class="flex items-center gap-2">
-              <div
-                class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
-              >
-                <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
-                  {{ value.charAt(0).toUpperCase() }}
-                </span>
-              </div>
-              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+          <template #cell-email="{ value, row }">
+            <div class="resource-identity">
+              <span class="resource-identity-mark user-avatar">{{ (value || '?').charAt(0).toUpperCase() }}</span>
+              <div class="resource-identity-copy"><span class="resource-identity-name">{{ value }}</span><span class="resource-identity-subtitle">#{{ row.id }}<template v-if="row.username"> · {{ row.username }}</template></span></div>
             </div>
           </template>
 
@@ -343,68 +320,12 @@
           </template>
 
           <template #cell-groups="{ row }">
-            <div v-if="allGroups.length > 0" class="flex flex-col gap-1">
-              <!-- 专属分组行 -->
-              <span
-                v-if="getUserGroups(row).exclusive.length > 0"
-                class="group/ex relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs"
-                @click.stop="toggleExpandedGroup(row.id)"
-              >
-                <Icon name="shield" size="xs" class="h-3.5 w-3.5 text-purple-500 dark:text-purple-400" />
-                <span class="font-medium text-purple-600 dark:text-purple-400">{{ getUserGroups(row).exclusive.length }}</span>
-                <span class="text-gray-500 dark:text-dark-400">{{ t('admin.users.exclusiveLabel') }}</span>
-                <!-- Hover tooltip（操作菜单未打开时显示） -->
-                <div
-                  v-if="expandedGroupUserId !== row.id"
-                  class="pointer-events-none absolute left-0 top-full z-50 mt-1.5 rounded bg-gray-900 px-2.5 py-1.5 text-xs text-white opacity-0 shadow-lg transition-opacity duration-75 group-hover/ex:opacity-100 dark:bg-dark-600"
-                >
-                  <div class="absolute left-4 bottom-full border-4 border-transparent border-b-gray-900 dark:border-b-dark-600"></div>
-                  <div class="flex flex-col gap-0.5 whitespace-nowrap">
-                    <span v-for="g in getUserGroups(row).exclusive" :key="g.id">{{ g.name }}</span>
-                  </div>
-                </div>
-                <!-- 点击展开分组操作菜单 -->
-                <div
-                  v-if="expandedGroupUserId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1.5 min-w-[160px] overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-xs shadow-xl dark:border-dark-600 dark:bg-dark-700"
-                >
-                  <div class="border-b border-gray-100 px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-gray-400 dark:border-dark-600 dark:text-dark-400">
-                    {{ t('admin.users.clickToReplace') }}
-                  </div>
-                  <div
-                    v-for="g in getUserGroups(row).exclusive"
-                    :key="g.id"
-                    class="flex cursor-pointer items-center gap-2 px-3 py-2 text-gray-700 transition-colors hover:bg-primary-50 hover:text-primary-600 dark:text-dark-200 dark:hover:bg-primary-900/30 dark:hover:text-primary-400"
-                    @click.stop="openGroupReplace(row, g)"
-                  >
-                    <Icon name="swap" size="xs" class="h-3.5 w-3.5 flex-shrink-0 opacity-50" />
-                    <span class="flex-1">{{ g.name }}</span>
-                  </div>
-                </div>
-              </span>
-              <!-- 公开分组行 -->
-              <span
-                v-if="getUserGroups(row).publicGroups.length > 0"
-                class="group/pub relative inline-flex cursor-default items-center gap-1 whitespace-nowrap text-xs"
-              >
-                <Icon name="globe" size="xs" class="h-3.5 w-3.5 text-gray-400 dark:text-dark-500" />
-                <span class="font-medium text-gray-600 dark:text-dark-300">{{ getUserGroups(row).publicGroups.length }}</span>
-                <span class="text-gray-400 dark:text-dark-500">{{ t('admin.users.publicLabel') }}</span>
-                <!-- Tooltip: 向下弹出 -->
-                <div class="pointer-events-none absolute left-0 top-full z-50 mt-1.5 rounded bg-gray-900 px-2.5 py-1.5 text-xs text-white opacity-0 shadow-lg transition-opacity duration-75 group-hover/pub:opacity-100 dark:bg-dark-600">
-                  <div class="absolute left-4 bottom-full border-4 border-transparent border-b-gray-900 dark:border-b-dark-600"></div>
-                  <div class="flex flex-col gap-0.5 whitespace-nowrap">
-                    <span v-for="g in getUserGroups(row).publicGroups" :key="g.id">{{ g.name }}</span>
-                  </div>
-                </div>
-              </span>
-              <!-- 都没有 -->
-              <span
-                v-if="getUserGroups(row).exclusive.length === 0 && getUserGroups(row).publicGroups.length === 0"
-                class="text-xs text-gray-400 dark:text-dark-500"
-              >-</span>
+            <div v-if="row.role !== 'admin'" class="resource-user-groups">
+              <ResourceGroups v-if="getUserGroups(row).exclusive.length" :groups="getUserGroups(row).exclusive" :label="t('admin.users.exclusiveLabel')" :max-display="1" actionable @select="openGroupReplace(row, $event)" />
+              <ResourceGroups v-if="getUserGroups(row).publicGroups.length" :groups="getUserGroups(row).publicGroups" :label="t('admin.users.publicLabel')" :max-display="1" />
+              <span v-if="!getUserGroups(row).exclusive.length && !getUserGroups(row).publicGroups.length" class="text-xs text-gray-400">—</span>
             </div>
-            <span v-else class="text-xs text-gray-400 dark:text-dark-500">-</span>
+            <span v-else class="text-xs text-gray-400">—</span>
           </template>
 
           <template #cell-subscriptions="{ row }">
@@ -412,16 +333,15 @@
               v-if="row.subscriptions && row.subscriptions.length > 0"
               class="flex flex-wrap gap-1.5"
             >
-              <GroupBadge
-                v-for="sub in row.subscriptions"
-                :key="sub.id"
+              <div class="resource-subscription" v-for="sub in row.subscriptions" :key="sub.id">
+              <PearlGroupBadge
+                :group-id="sub.group?.id"
                 :name="sub.group?.name || ''"
                 :platform="sub.group?.platform"
-                :subscription-type="sub.group?.subscription_type"
-                :rate-multiplier="sub.group?.rate_multiplier"
-                :days-remaining="sub.expires_at ? getDaysRemaining(sub.expires_at) : null"
                 :title="sub.expires_at ? formatDateTime(sub.expires_at) : ''"
               />
+              <span class="resource-subscription-meta"><template v-if="sub.group?.rate_multiplier != null">{{ sub.group.rate_multiplier }}×</template><template v-if="sub.expires_at"> · {{ getDaysRemaining(sub.expires_at) }} 天</template></span>
+              </div>
             </div>
             <span
               v-else
@@ -652,7 +572,6 @@
           <template #empty>
             <EmptyState
               :title="t('admin.users.noUsersYet')"
-              :description="t('admin.users.createFirstUser')"
               :action-text="t('admin.users.createUser')"
               @action="showCreateModal = true"
             />
@@ -671,7 +590,7 @@
         @update:pageSize="handlePageSizeChange"
       />
       </template>
-    </TablePageLayout>
+    </ResourceWorkspace>
 
     <!-- Action Menu (Teleported) -->
     <Teleport to="body">
@@ -784,8 +703,8 @@
     />
     <UserApiKeysModal :show="showApiKeysModal" :user="viewingUser" @close="closeApiKeysModal" />
     <UserAllowedGroupsModal :show="showAllowedGroupsModal" :user="allowedGroupsUser" @close="closeAllowedGroupsModal" @success="loadUsers" />
-    <UserBalanceModal :show="showBalanceModal" :user="balanceUser" :operation="balanceOperation" @close="closeBalanceModal" @success="loadUsers" />
-    <UserBalanceHistoryModal :show="showBalanceHistoryModal" :user="balanceHistoryUser" @close="closeBalanceHistoryModal" @deposit="handleDepositFromHistory" @withdraw="handleWithdrawFromHistory" />
+    <UserBalanceModal :show="showBalanceModal && !showBalanceHistoryModal" :user="balanceUser" :operation="balanceOperation" :back-to-history="balanceReturnToHistory" @close="closeBalanceModal" @success="handleBalanceUpdated" @history="openHistoryFromBalance" />
+    <UserBalanceHistoryModal :show="showBalanceHistoryModal" :user="balanceHistoryUser" :return-to-balance="historyReturnToBalance" @close="closeBalanceHistoryModal" @deposit="handleDepositFromHistory" @withdraw="handleWithdrawFromHistory" />
     <GroupReplaceModal :show="showGroupReplaceModal" :user="groupReplaceUser" :old-group="groupReplaceOldGroup" :all-groups="allGroups" @close="closeGroupReplaceModal" @success="loadUsers" />
     <UserAttributesConfigModal :show="showAttributesModal" @close="handleAttributesModalClose" />
   </AppLayout>
@@ -796,6 +715,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { readSessionSnapshot, writeSessionSnapshot } from '@/composables/useTableLoader'
 import { useTableSelection } from '@/composables/useTableSelection'
 import { formatDateTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
@@ -808,12 +728,13 @@ import type { PlatformQuotaItem } from '@/api/admin/users'
 import type { Column } from '@/components/common/types'
 import type { SelectOption } from '@/components/common/Select.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import ResourceWorkspace, { type ResourceMetric } from '@/ui/pearl/components/resources/ResourceWorkspace.vue'
+import ResourceGroups from '@/ui/pearl/components/resources/ResourceGroups.vue'
+import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import GroupBadge from '@/components/common/GroupBadge.vue'
 import Select from '@/components/common/Select.vue'
 import { buildApiKeyGroupFilterOptions } from './apiKeyGroupFilterOptions'
 import UserAttributesConfigModal from '@/components/user/UserAttributesConfigModal.vue'
@@ -1040,7 +961,14 @@ const columns = computed<Column[]>(() =>
 )
 
 const users = ref<AdminUser[]>([])
+const resourceMetrics = computed<ResourceMetric[]>(() => [
+  { label: '启用', value: users.value.filter(user => user.status === 'active').length, icon: 'active', tone: 'success' },
+  { label: '管理员', value: users.value.filter(user => user.role === 'admin').length, icon: 'shield' },
+  { label: '余额 USD', value: users.value.reduce((sum, user) => sum + (user.balance || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), icon: 'wallet' }
+])
 const loading = ref(false)
+const usersReady = ref(false)
+let usersScope = ''
 const searchQuery = ref('')
 const USER_SORT_STORAGE_KEY = 'admin-users-table-sort'
 const loadInitialSortState = (): { sort_by: string; sort_order: 'asc' | 'desc' } => {
@@ -1067,7 +995,8 @@ const allGroups = ref<AdminGroup[]>([])
 const loadAllGroups = async () => {
   if (allGroups.value.length > 0) return
   try {
-    allGroups.value = await adminAPI.groups.getAll()
+    const res = await adminAPI.groups.getAll()
+    allGroups.value = Array.isArray(res) ? res : []
   } catch (e) {
     console.error('Failed to load groups:', e)
   }
@@ -1079,7 +1008,8 @@ const allGroupsForApiKeyFilter = ref<AdminGroup[]>([])
 const loadAllGroupsForApiKeyFilter = async () => {
   if (allGroupsForApiKeyFilter.value.length > 0) return
   try {
-    allGroupsForApiKeyFilter.value = await adminAPI.groups.getAllIncludingInactive()
+    const res = await adminAPI.groups.getAllIncludingInactive()
+    allGroupsForApiKeyFilter.value = Array.isArray(res) ? res : []
   } catch (e) {
     console.error('Failed to load groups for API key filter:', e)
   }
@@ -1530,9 +1460,6 @@ const handleClickOutside = (event: MouseEvent) => {
     openUsageSortMenu.value = null
   }
   // Close expanded group dropdown when clicking outside
-  if (expandedGroupUserId.value !== null) {
-    expandedGroupUserId.value = null
-  }
 }
 
 // Allowed groups modal state
@@ -1540,10 +1467,6 @@ const showAllowedGroupsModal = ref(false)
 const allowedGroupsUser = ref<AdminUser | null>(null)
 
 // Expanded group dropdown state (click to show exclusive groups list)
-const expandedGroupUserId = ref<number | null>(null)
-const toggleExpandedGroup = (userId: number) => {
-  expandedGroupUserId.value = expandedGroupUserId.value === userId ? null : userId
-}
 
 // Group replace modal state
 const showGroupReplaceModal = ref(false)
@@ -1558,6 +1481,8 @@ const balanceOperation = ref<'add' | 'subtract'>('add')
 // Balance History modal state
 const showBalanceHistoryModal = ref(false)
 const balanceHistoryUser = ref<AdminUser | null>(null)
+const balanceReturnToHistory = ref(false)
+const historyReturnToBalance = ref(false)
 
 // 计算剩余天数
 const getDaysRemaining = (expiresAt: string): number => {
@@ -1569,7 +1494,8 @@ const getDaysRemaining = (expiresAt: string): number => {
 
 const loadAttributeDefinitions = async () => {
   try {
-    attributeDefinitions.value = await adminAPI.userAttributes.listEnabledDefinitions()
+    const res = await adminAPI.userAttributes.listEnabledDefinitions()
+    attributeDefinitions.value = Array.isArray(res) ? res : []
   } catch (e) {
     console.error('Failed to load attribute definitions:', e)
   }
@@ -1582,51 +1508,80 @@ const handleAttributesModalClose = async () => {
   loadUsers()
 }
 
+const buildUsersQueryParams = () => {
+  const attrFilters: Record<number, string> = {}
+  for (const [attrId, value] of Object.entries(activeAttributeFilters)) {
+    if (value) {
+      attrFilters[Number(attrId)] = value
+    }
+  }
+  return {
+    role: filters.role as any,
+    status: filters.status as any,
+    search: searchQuery.value || undefined,
+    group_name: filters.group || undefined,
+    api_key_group_id: filters.apiKeyGroup ?? undefined,
+    attributes: Object.keys(attrFilters).length > 0 ? attrFilters : undefined,
+    // 始终请求 subscriptions：列隐藏时仍需用于 UserPlatformQuotaModal 的 active-subscription 警示 banner
+    include_subscriptions: true,
+    sort_by: sortState.sort_by,
+    sort_order: sortState.sort_order
+  }
+}
+
+const hydrateUsersFromSnapshot = (scope: string): boolean => {
+  const cached = readSessionSnapshot<{ items: AdminUser[]; total: number; pages: number }>('admin:users:list', scope)
+  if (!cached) return false
+  users.value = cached.items
+  pagination.total = cached.total
+  pagination.pages = cached.pages
+  usersReady.value = true
+  usersScope = scope
+  return true
+}
+
 const loadUsers = async () => {
   abortController?.abort()
   const currentAbortController = new AbortController()
   abortController = currentAbortController
   const { signal } = currentAbortController
+  const queryParams = buildUsersQueryParams()
+  const scope = JSON.stringify([pagination.page, pagination.page_size, queryParams])
+  if (usersScope !== scope && !hydrateUsersFromSnapshot(scope)) {
+    users.value = []
+    pagination.total = 0
+    pagination.pages = 0
+    usersReady.value = false
+    usersScope = scope
+  }
   loading.value = true
   try {
-    // Build attribute filters from active filters
-    const attrFilters: Record<number, string> = {}
-    for (const [attrId, value] of Object.entries(activeAttributeFilters)) {
-      if (value) {
-        attrFilters[Number(attrId)] = value
-      }
-    }
-
     const response = await adminAPI.users.list(
       pagination.page,
       pagination.page_size,
-      {
-        role: filters.role as any,
-        status: filters.status as any,
-        search: searchQuery.value || undefined,
-        group_name: filters.group || undefined,
-        api_key_group_id: filters.apiKeyGroup ?? undefined,
-        attributes: Object.keys(attrFilters).length > 0 ? attrFilters : undefined,
-        // 始终请求 subscriptions：列隐藏时仍需用于 UserPlatformQuotaModal 的 active-subscription 警示 banner
-        include_subscriptions: true,
-        sort_by: sortState.sort_by,
-        sort_order: sortState.sort_order
-      },
+      queryParams,
       { signal }
     )
     if (signal.aborted) {
       return
     }
-    users.value = response.items
-    pagination.total = response.total
-    pagination.pages = response.pages
+    const safeItems = Array.isArray(response?.items) ? response.items : []
+    users.value = safeItems
+    pagination.total = Number(response?.total ?? safeItems.length)
+    pagination.pages = Number(response?.pages ?? 1)
+    usersReady.value = true
+    writeSessionSnapshot('admin:users:list', {
+      items: safeItems,
+      total: pagination.total,
+      pages: pagination.pages
+    }, scope)
     usageStats.value = {}
     userAttributeValues.value = {}
     platformQuotaStats.value = {}
 
     // Defer heavy secondary data so table can render first.
-    if (response.items.length > 0) {
-      const userIds = response.items.map((u) => u.id)
+    if (safeItems.length > 0) {
+      const userIds = safeItems.map((u) => u.id)
       const seq = ++secondaryDataSeq
       window.setTimeout(() => {
         if (signal.aborted || seq !== secondaryDataSeq) return
@@ -1787,7 +1742,6 @@ const closeAllowedGroupsModal = () => {
 }
 
 const openGroupReplace = (user: AdminUser, group: { id: number; name: string }) => {
-  expandedGroupUserId.value = null
   groupReplaceUser.value = user
   groupReplaceOldGroup.value = group
   showGroupReplaceModal.value = true
@@ -1843,12 +1797,20 @@ const confirmBulkDelete = async () => {
 }
 
 const handleDeposit = (user: AdminUser) => {
+  showBalanceHistoryModal.value = false
+  balanceHistoryUser.value = null
+  balanceReturnToHistory.value = false
+  historyReturnToBalance.value = false
   balanceUser.value = user
   balanceOperation.value = 'add'
   showBalanceModal.value = true
 }
 
 const handleWithdraw = (user: AdminUser) => {
+  showBalanceHistoryModal.value = false
+  balanceHistoryUser.value = null
+  balanceReturnToHistory.value = false
+  historyReturnToBalance.value = false
   balanceUser.value = user
   balanceOperation.value = 'subtract'
   showBalanceModal.value = true
@@ -1857,29 +1819,52 @@ const handleWithdraw = (user: AdminUser) => {
 const closeBalanceModal = () => {
   showBalanceModal.value = false
   balanceUser.value = null
+  if (balanceReturnToHistory.value && balanceHistoryUser.value) showBalanceHistoryModal.value = true
+  balanceReturnToHistory.value = false
+  historyReturnToBalance.value = false
 }
 
 const handleBalanceHistory = (user: AdminUser) => {
+  historyReturnToBalance.value = showBalanceModal.value && balanceUser.value?.id === user.id
+  showBalanceModal.value = false
   balanceHistoryUser.value = user
   showBalanceHistoryModal.value = true
 }
 
 const closeBalanceHistoryModal = () => {
   showBalanceHistoryModal.value = false
-  balanceHistoryUser.value = null
+  if (historyReturnToBalance.value && balanceUser.value) showBalanceModal.value = true
+  if (!balanceReturnToHistory.value) balanceHistoryUser.value = null
+  historyReturnToBalance.value = false
+}
+
+const openHistoryFromBalance = () => {
+  if (balanceUser.value) handleBalanceHistory(balanceUser.value)
+}
+
+const handleBalanceUpdated = (updatedUser: AdminUser) => {
+  if (updatedUser?.id === balanceUser.value?.id) balanceUser.value = updatedUser
+  if (updatedUser?.id === balanceHistoryUser.value?.id) balanceHistoryUser.value = updatedUser
+  loadUsers()
 }
 
 // Handle deposit from balance history modal
 const handleDepositFromHistory = () => {
   if (balanceHistoryUser.value) {
-    handleDeposit(balanceHistoryUser.value)
+    const user = balanceHistoryUser.value
+    handleDeposit(user)
+    balanceHistoryUser.value = user
+    balanceReturnToHistory.value = true
   }
 }
 
 // Handle withdraw from balance history modal
 const handleWithdrawFromHistory = () => {
   if (balanceHistoryUser.value) {
-    handleWithdraw(balanceHistoryUser.value)
+    const user = balanceHistoryUser.value
+    handleWithdraw(user)
+    balanceHistoryUser.value = user
+    balanceReturnToHistory.value = true
   }
 }
 
@@ -1889,9 +1874,9 @@ const handleScroll = () => {
 }
 
 onMounted(async () => {
-  await loadAttributeDefinitions()
   loadSavedFilters()
   loadSavedColumns()
+  void loadAttributeDefinitions()
   loadUsers()
   if (hasVisibleGroupsColumn.value || visibleFilters.has('group')) {
     loadAllGroups()
@@ -1910,3 +1895,9 @@ onUnmounted(() => {
   abortController?.abort()
 })
 </script>
+
+<style scoped>
+.resource-user-batch{display:flex;align-items:center;gap:8px;padding:10px 13px;border-bottom:1px solid var(--border);background:var(--accent-soft);border-radius:11px 11px 0 0}.resource-user-batch>span{margin-right:auto;font-size:11px;color:var(--muted)}@container resources (max-width:500px){.resource-user-batch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.resource-user-batch>span{grid-column:1/-1}}
+.resource-user-filters{display:grid;grid-template-columns:minmax(160px,220px) repeat(auto-fit,minmax(125px,170px));gap:9px;align-items:center;min-width:0}.resource-user-filters>div{width:100%;min-width:0}.resource-user-actions{flex-wrap:nowrap}.resource-user-groups{display:grid;gap:8px}.resource-subscription{display:grid;gap:4px}.resource-subscription-meta{font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}.user-avatar{border-radius:50%!important;background:var(--accent-soft)!important;font-size:12px;font-weight:550}
+@container resources (max-width:900px){.resource-user-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.resource-user-actions{gap:6px}.resource-user-actions>div{gap:6px}}@container resources (max-width:600px){.resource-user-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-user-filters>div:first-child{grid-column:1/-1}.resource-user-actions{width:100%;justify-content:space-between}}
+</style>

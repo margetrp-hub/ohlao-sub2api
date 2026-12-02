@@ -29,7 +29,12 @@ export default {
       dataExportFailed: '数据导出失败',
       dataImportTitle: '导入数据',
       dataImportHint: '上传导出的 JSON 文件以批量导入账号与代理。',
-      dataImportWarning: '导入将创建新账号与代理，分组需手工绑定；请确认已有数据不会冲突。',
+      dataImportWarning: '导入将创建新账号与代理；请确认已有数据不会冲突。',
+      dataImportGroup: '导入分组（可多选）',
+      dataImportNoGroups: '暂无可用分组',
+      dataImportGroupHint: '导入后的账号将绑定到所选分组；不选择则不绑定分组。',
+      dataImportAssignRandomProxy: '随机分配 IP 代理',
+      dataImportAssignRandomProxyHint: '默认关闭。启用后仅为未指定代理的账号随机选择可用代理；请先确认代理区域符合账号要求。',
       dataImportFile: '数据文件',
       dataImportButton: '开始导入',
       dataImporting: '导入中...',
@@ -317,6 +322,8 @@ export default {
       deleteConfirm: "确定要删除账号 '{name}' 吗？此操作无法撤销。",
       failedToClearRateLimit: '清除速率限制失败',
       platforms: {
+  typesafe: 'TypeSafe / Jev',
+
         claude: 'Claude',
         openai: 'OpenAI',
         anthropic: 'Anthropic',
@@ -328,7 +335,6 @@ export default {
         deepseek: 'DeepSeek',
         minimax: 'MiniMax',
         opencode_go: 'OpenCode',
-        typesafe: 'TypeSafe / Jev',
       },
       cnProviders: {
         accountMode: {
@@ -522,6 +528,13 @@ export default {
         }
       },
       usageWindow: {
+  antigravityGemini5h: 'G·5h',
+  antigravityGeminiWeekly: 'G·周',
+  antigravityArgon5h: 'A·5h',
+  antigravityArgonWeekly: 'A·周',
+  antigravityOther5h: 'C·5h',
+  antigravityOtherWeekly: 'C·周',
+
         statsTitle: '5小时窗口用量统计',
         statsTitleDaily: '每日用量统计',
         geminiProDaily: 'Pro',
@@ -529,12 +542,6 @@ export default {
         gemini3Pro: 'G3P',
         gemini3Flash: 'G3F',
         gemini3Image: 'G31FI',
-        antigravityGemini5h: 'G·5h',
-        antigravityGeminiWeekly: 'G·周',
-        antigravityArgon5h: 'A·5h',
-        antigravityArgonWeekly: 'A·周',
-        antigravityOther5h: 'C·5h',
-        antigravityOtherWeekly: 'C·周',
         claude: 'Claude',
         grokRequests: '请求',
         grokTokens: 'Token',
@@ -777,6 +784,11 @@ export default {
       },
       // OpenAI specific hints
       openai: {
+  imageSizeTiers: '生图尺寸档位',
+  imageSizeTiersDesc:
+          '限制本账号承接的生图尺寸档位，档位与计费一致：最长边 ≤1024 为 1K，≤2048 为 2K，更大为 4K（2560x1440 属于 4K）。指定了尺寸的请求只会调度到允许该档位的账号；未传尺寸或 auto 的请求优先调度到不限档位的账号，没有时依次选允许 4K、2K、1K 的账号。全选即不限，对 Images 接口与 Responses 生图工具生效。',
+  imageSizeTiersAtLeastOne: '至少保留一个档位',
+
         baseUrlHint: '留空使用官方 OpenAI API',
         apiKeyHint: '您的 OpenAI API Key',
         oauthPassthrough: '自动透传（仅替换认证）',
@@ -822,10 +834,6 @@ export default {
         imagesUrlToB64Json: '生图结果 URL 转 base64',
         imagesUrlToB64JsonDesc:
           '仅对 OpenAI API Key 的 Images 非流式响应生效。上游返回的图片缺少 b64_json 但带 url 时，网关下载该 url 并以 base64 回填 b64_json（url 保留），兼容按官方接口实现的客户端；下载失败则原样返回。',
-        imageSizeTiers: '生图尺寸档位',
-        imageSizeTiersDesc:
-          '限制本账号承接的生图尺寸档位，档位与计费一致：最长边 ≤1024 为 1K，≤2048 为 2K，更大为 4K（2560x1440 属于 4K）。指定了尺寸的请求只会调度到允许该档位的账号；未传尺寸或 auto 的请求优先调度到不限档位的账号，没有时依次选允许 4K、2K、1K 的账号。全选即不限，对 Images 接口与 Responses 生图工具生效。',
-        imageSizeTiersAtLeastOne: '至少保留一个档位',
         endpointCapabilities: '端点能力',
         endpointCapabilitiesDesc:
           '用于调度筛选。文本端点会跟随上方 Responses API 支持显示为 Responses、Chat Completions 或自动模式；Embeddings 独立控制 /v1/embeddings。',
@@ -1004,8 +1012,7 @@ export default {
       explicitCacheUpstreamMaxTTLHint: '填写上游网关允许的最长有效期，超出的请求不会发往该账号；留空沿用本站上限。',
       customErrorCodes: '自定义错误码',
       customErrorCodesHint: '仅对选中的错误码停止调度',
-      customErrorCodesWarning:
-        '自定义错误码仅用于筛选常规的账号错误处理（如停止调度、限流标记），不决定请求是否重试或切换账号。未选中的错误仍可能触发重试或切换账号，最终返回给客户端的状态码取决于网关路径和错误透传规则，并非统一返回 500。列表为空时不做筛选。',
+      customErrorCodesWarning: '仅选中的错误码会停止调度，其他错误将返回 500。',
       customErrorCodes429Warning:
         '429 已有内置的限流处理机制。添加到自定义错误码后，将直接停止调度而非临时限流。确定要添加吗？',
       customErrorCodes529Warning:
@@ -1203,7 +1210,7 @@ export default {
 	      failed: '重置请求失败'
 	    }
 	  },
-      autoResetCredit: {
+	  autoResetCredit: {
 	    title: '自动使用重置卡',
 	    hint: '仅在实际用量达到阈值时使用最早到期的可用卡；默认关闭。无卡或失败时账号保持暂停。',
 	    threshold5h: '5h 自动用卡阈值(%)',

@@ -103,7 +103,7 @@ describe('EmailOAuthButtons', () => {
     })
   })
 
-  it('uses a full-width descriptive button when only GitHub is enabled', () => {
+  it('names the single-provider action explicitly while keeping the visible label concise', () => {
     const wrapper = mount(EmailOAuthButtons, {
       props: {
         githubEnabled: true,
@@ -117,11 +117,12 @@ describe('EmailOAuthButtons', () => {
       },
     })
 
-    expect(wrapper.find('.grid').classes()).not.toContain('sm:grid-cols-2')
-    expect(wrapper.get('button').text()).toContain('使用 GitHub 登录')
+    expect(wrapper.findAll('button')).toHaveLength(1)
+    expect(wrapper.get('button').attributes('aria-label')).toBe('使用 GitHub 登录')
+    expect(wrapper.get('button').text()).toBe('GitHub')
   })
 
-  it('uses compact labels and two columns when GitHub and Google are both enabled', () => {
+  it('keeps both provider actions independently named in the shared provider grid', () => {
     const wrapper = mount(EmailOAuthButtons, {
       props: {
         githubEnabled: true,
@@ -135,9 +136,11 @@ describe('EmailOAuthButtons', () => {
       },
     })
 
-    expect(wrapper.find('.grid').classes()).toContain('sm:grid-cols-2')
+    expect(wrapper.get('.pearl-auth-provider-item').exists()).toBe(true)
     const buttons = wrapper.findAll('button')
     expect(buttons).toHaveLength(2)
+    expect(buttons[0].attributes('aria-label')).toBe('使用 GitHub 登录')
+    expect(buttons[1].attributes('aria-label')).toBe('使用 Google 登录')
     expect(buttons[0].text()).toContain('GitHub')
     expect(buttons[0].text()).not.toContain('使用 GitHub 登录')
     expect(buttons[1].text()).toContain('Google')

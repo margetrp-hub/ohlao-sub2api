@@ -98,6 +98,23 @@ func (h *SettingHandler) SetStepUpDeps(totpService *service.TotpService, userSer
 	h.userService = userService
 }
 
+// GetWorkspaceSettings returns only the admin shell's navigation and feature flags.
+func (h *SettingHandler) GetWorkspaceSettings(c *gin.Context) {
+	settings, err := h.settingService.GetWorkspaceSettings(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{
+		"ops_monitoring_enabled":          settings.OpsMonitoringEnabled && h.opsService != nil && h.opsService.IsMonitoringEnabled(c.Request.Context()),
+		"ops_realtime_monitoring_enabled": settings.OpsRealtimeMonitoringEnabled,
+		"ops_query_mode_default":          settings.OpsQueryModeDefault,
+		"custom_menu_items":               dto.ParseCustomMenuItems(settings.CustomMenuItems),
+		"payment_enabled":                 settings.PaymentEnabled,
+		"account_quota_notify_enabled":    settings.AccountQuotaNotifyEnabled,
+	})
+}
+
 // GetSettings 获取所有系统设置
 // GET /api/v1/admin/settings
 func (h *SettingHandler) GetSettings(c *gin.Context) {
@@ -398,6 +415,11 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		ModelPlazaDescription:   settings.ModelPlazaDescription,
 
 		AffiliateEnabled: settings.AffiliateEnabled,
+		SubsiteEnabled:   settings.SubsiteEnabled,
+
+		TicketEnabled:            settings.TicketEnabled,
+		TicketEmailNotifyEnabled: settings.TicketEmailNotifyEnabled,
+		TeamEnabled:              settings.TeamEnabled,
 
 		AccountSchedulingThresholds: settings.AccountSchedulingThresholds,
 		AllowUserViewErrorRequests:  settings.AllowUserViewErrorRequests,

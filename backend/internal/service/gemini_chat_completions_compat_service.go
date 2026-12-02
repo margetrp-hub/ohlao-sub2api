@@ -240,9 +240,10 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 				Message:            upstreamMsg,
 			})
 			return nil, &UpstreamFailoverError{
-				StatusCode:             resp.StatusCode,
-				ResponseBody:           evBody,
-				RetryableOnSameAccount: account.IsPoolMode() && account.IsPoolModeRetryableStatus(resp.StatusCode),
+				RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, evBody),
+				StatusCode:               resp.StatusCode,
+				ResponseBody:             evBody,
+				RetryableOnSameAccount:   account.IsPoolMode() && account.IsPoolModeRetryableStatus(resp.StatusCode),
 			}
 		}
 

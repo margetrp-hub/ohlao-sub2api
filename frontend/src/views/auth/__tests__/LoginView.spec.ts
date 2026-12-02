@@ -44,7 +44,8 @@ vi.mock('vue-i18n', () => ({
     }
   }),
   useI18n: () => ({
-    t: (key: string) => key
+    t: (key: string) => key,
+    locale: { value: 'en' }
   })
 }))
 
@@ -55,6 +56,7 @@ vi.mock('@/stores', () => ({
     login2FA: vi.fn()
   }),
   useAppStore: () => ({
+    fetchPublicSettings: getPublicSettingsMock,
     showError: vi.fn(),
     showSuccess: vi.fn(),
     showWarning: vi.fn()

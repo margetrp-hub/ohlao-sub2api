@@ -27,9 +27,18 @@ type AuthHandler struct {
 	redeemService        *service.RedeemService
 	totpService          *service.TotpService
 	userAttributeService *service.UserAttributeService
+	twoFactorLimiter     *middleware2.TwoFactorAccountRateLimiter
 
 	dingTalkClientInstance *DingTalkClient
 	dingTalkClientMu       sync.Mutex
+}
+
+// SetTwoFactorRateLimiter injects the per-account 2FA brute-force rate limiter without changing Wire signatures.
+func (h *AuthHandler) SetTwoFactorRateLimiter(l *middleware2.TwoFactorAccountRateLimiter) {
+	if h == nil {
+		return
+	}
+	h.twoFactorLimiter = l
 }
 
 // NewAuthHandler creates a new AuthHandler
@@ -327,6 +336,11 @@ func (h *AuthHandler) Login2FA(c *gin.Context) {
 		"user_id", session.UserID,
 		"email", session.Email)
 
+	if allowed, retryAfter, limitErr := h.twoFactorLimiter.Check(c.Request.Context(), "login", session.UserID); limitErr != nil || !allowed {
+		middleware2.WriteTwoFactorRateLimitResponse(c, retryAfter, limitErr)
+		return
+	}
+
 	// Verify the TOTP code
 	if err := h.totpService.VerifyCode(c.Request.Context(), session.UserID, req.TotpCode); err != nil {
 		slog.Debug("login_2fa_verify_failed",
@@ -335,6 +349,7 @@ func (h *AuthHandler) Login2FA(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
+	h.twoFactorLimiter.Reset(c.Request.Context(), "login", session.UserID)
 
 	// Get the user (before session deletion so we can check backend mode)
 	user, err := h.userService.GetByID(c.Request.Context(), session.UserID)

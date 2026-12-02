@@ -477,6 +477,60 @@ func (_u *UsageLogUpdate) AddCacheCreation12hTokens(v int) *UsageLogUpdate {
 	return _u
 }
 
+// SetMembershipDiscount sets the "membership_discount" field.
+func (_u *UsageLogUpdate) SetMembershipDiscount(v float64) *UsageLogUpdate {
+	_u.mutation.ResetMembershipDiscount()
+	_u.mutation.SetMembershipDiscount(v)
+	return _u
+}
+
+// SetNillableMembershipDiscount sets the "membership_discount" field if the given value is not nil.
+func (_u *UsageLogUpdate) SetNillableMembershipDiscount(v *float64) *UsageLogUpdate {
+	if v != nil {
+		_u.SetMembershipDiscount(*v)
+	}
+	return _u
+}
+
+// AddMembershipDiscount adds value to the "membership_discount" field.
+func (_u *UsageLogUpdate) AddMembershipDiscount(v float64) *UsageLogUpdate {
+	_u.mutation.AddMembershipDiscount(v)
+	return _u
+}
+
+// ClearMembershipDiscount clears the value of the "membership_discount" field.
+func (_u *UsageLogUpdate) ClearMembershipDiscount() *UsageLogUpdate {
+	_u.mutation.ClearMembershipDiscount()
+	return _u
+}
+
+// SetMembershipLevel sets the "membership_level" field.
+func (_u *UsageLogUpdate) SetMembershipLevel(v int) *UsageLogUpdate {
+	_u.mutation.ResetMembershipLevel()
+	_u.mutation.SetMembershipLevel(v)
+	return _u
+}
+
+// SetNillableMembershipLevel sets the "membership_level" field if the given value is not nil.
+func (_u *UsageLogUpdate) SetNillableMembershipLevel(v *int) *UsageLogUpdate {
+	if v != nil {
+		_u.SetMembershipLevel(*v)
+	}
+	return _u
+}
+
+// AddMembershipLevel adds value to the "membership_level" field.
+func (_u *UsageLogUpdate) AddMembershipLevel(v int) *UsageLogUpdate {
+	_u.mutation.AddMembershipLevel(v)
+	return _u
+}
+
+// ClearMembershipLevel clears the value of the "membership_level" field.
+func (_u *UsageLogUpdate) ClearMembershipLevel() *UsageLogUpdate {
+	_u.mutation.ClearMembershipLevel()
+	return _u
+}
+
 // SetInputCost sets the "input_cost" field.
 func (_u *UsageLogUpdate) SetInputCost(v float64) *UsageLogUpdate {
 	_u.mutation.ResetInputCost()
@@ -1282,6 +1336,24 @@ func (_u *UsageLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedCacheCreation12hTokens(); ok {
 		_spec.AddField(usagelog.FieldCacheCreation12hTokens, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.MembershipDiscount(); ok {
+		_spec.SetField(usagelog.FieldMembershipDiscount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedMembershipDiscount(); ok {
+		_spec.AddField(usagelog.FieldMembershipDiscount, field.TypeFloat64, value)
+	}
+	if _u.mutation.MembershipDiscountCleared() {
+		_spec.ClearField(usagelog.FieldMembershipDiscount, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.MembershipLevel(); ok {
+		_spec.SetField(usagelog.FieldMembershipLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMembershipLevel(); ok {
+		_spec.AddField(usagelog.FieldMembershipLevel, field.TypeInt, value)
+	}
+	if _u.mutation.MembershipLevelCleared() {
+		_spec.ClearField(usagelog.FieldMembershipLevel, field.TypeInt)
+	}
 	if value, ok := _u.mutation.InputCost(); ok {
 		_spec.SetField(usagelog.FieldInputCost, field.TypeFloat64, value)
 	}
@@ -2042,6 +2114,60 @@ func (_u *UsageLogUpdateOne) SetNillableCacheCreation12hTokens(v *int) *UsageLog
 // AddCacheCreation12hTokens adds value to the "cache_creation_12h_tokens" field.
 func (_u *UsageLogUpdateOne) AddCacheCreation12hTokens(v int) *UsageLogUpdateOne {
 	_u.mutation.AddCacheCreation12hTokens(v)
+	return _u
+}
+
+// SetMembershipDiscount sets the "membership_discount" field.
+func (_u *UsageLogUpdateOne) SetMembershipDiscount(v float64) *UsageLogUpdateOne {
+	_u.mutation.ResetMembershipDiscount()
+	_u.mutation.SetMembershipDiscount(v)
+	return _u
+}
+
+// SetNillableMembershipDiscount sets the "membership_discount" field if the given value is not nil.
+func (_u *UsageLogUpdateOne) SetNillableMembershipDiscount(v *float64) *UsageLogUpdateOne {
+	if v != nil {
+		_u.SetMembershipDiscount(*v)
+	}
+	return _u
+}
+
+// AddMembershipDiscount adds value to the "membership_discount" field.
+func (_u *UsageLogUpdateOne) AddMembershipDiscount(v float64) *UsageLogUpdateOne {
+	_u.mutation.AddMembershipDiscount(v)
+	return _u
+}
+
+// ClearMembershipDiscount clears the value of the "membership_discount" field.
+func (_u *UsageLogUpdateOne) ClearMembershipDiscount() *UsageLogUpdateOne {
+	_u.mutation.ClearMembershipDiscount()
+	return _u
+}
+
+// SetMembershipLevel sets the "membership_level" field.
+func (_u *UsageLogUpdateOne) SetMembershipLevel(v int) *UsageLogUpdateOne {
+	_u.mutation.ResetMembershipLevel()
+	_u.mutation.SetMembershipLevel(v)
+	return _u
+}
+
+// SetNillableMembershipLevel sets the "membership_level" field if the given value is not nil.
+func (_u *UsageLogUpdateOne) SetNillableMembershipLevel(v *int) *UsageLogUpdateOne {
+	if v != nil {
+		_u.SetMembershipLevel(*v)
+	}
+	return _u
+}
+
+// AddMembershipLevel adds value to the "membership_level" field.
+func (_u *UsageLogUpdateOne) AddMembershipLevel(v int) *UsageLogUpdateOne {
+	_u.mutation.AddMembershipLevel(v)
+	return _u
+}
+
+// ClearMembershipLevel clears the value of the "membership_level" field.
+func (_u *UsageLogUpdateOne) ClearMembershipLevel() *UsageLogUpdateOne {
+	_u.mutation.ClearMembershipLevel()
 	return _u
 }
 
@@ -2879,6 +3005,24 @@ func (_u *UsageLogUpdateOne) sqlSave(ctx context.Context) (_node *UsageLog, err 
 	}
 	if value, ok := _u.mutation.AddedCacheCreation12hTokens(); ok {
 		_spec.AddField(usagelog.FieldCacheCreation12hTokens, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.MembershipDiscount(); ok {
+		_spec.SetField(usagelog.FieldMembershipDiscount, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedMembershipDiscount(); ok {
+		_spec.AddField(usagelog.FieldMembershipDiscount, field.TypeFloat64, value)
+	}
+	if _u.mutation.MembershipDiscountCleared() {
+		_spec.ClearField(usagelog.FieldMembershipDiscount, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.MembershipLevel(); ok {
+		_spec.SetField(usagelog.FieldMembershipLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMembershipLevel(); ok {
+		_spec.AddField(usagelog.FieldMembershipLevel, field.TypeInt, value)
+	}
+	if _u.mutation.MembershipLevelCleared() {
+		_spec.ClearField(usagelog.FieldMembershipLevel, field.TypeInt)
 	}
 	if value, ok := _u.mutation.InputCost(); ok {
 		_spec.SetField(usagelog.FieldInputCost, field.TypeFloat64, value)

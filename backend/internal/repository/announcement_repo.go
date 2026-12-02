@@ -114,6 +114,11 @@ func (r *announcementRepository) List(
 ) ([]service.Announcement, *pagination.PaginationResult, error) {
 	q := r.client.Announcement.Query()
 
+	if filters.OnlyMainSite {
+		q = q.Where(func(s *entsql.Selector) {
+			s.Where(entsql.IsNull("subsite_id"))
+		})
+	}
 	if filters.Status != "" {
 		q = q.Where(announcement.StatusEQ(filters.Status))
 	}

@@ -64,9 +64,10 @@ func serviceTierCostRank(tier string) (rank int, known bool) {
 // selected credential. Public OpenAI API responses declare the actual tier and
 // may lower billing. The private ChatGPT Codex endpoint does not: it commonly
 // reports default for effective Fast turns, so OAuth-like credentials retain
-// the final outbound tier while still exposing the observed value.
+// the final outbound tier while still exposing the observed value. UltraFast
+// does not use that exception: an explicit lower response tier lowers its bill.
 func ResolveOpenAIServiceTierBilling(account *Account, requested, observed string) ServiceTierBillingResolution {
-	if account != nil && account.IsOpenAIOAuthLike() && codexOAuthResponseTierIsNonAuthoritative(observed) {
+	if account != nil && account.IsOpenAIOAuthLike() && normalizeBillingServiceTier(requested) != OpenAIFastTierUltrafast && codexOAuthResponseTierIsNonAuthoritative(observed) {
 		return ServiceTierBillingResolution{
 			Requested: normalizeBillingServiceTier(requested),
 			Observed:  normalizeBillingServiceTier(observed),

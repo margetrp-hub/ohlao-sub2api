@@ -3,6 +3,7 @@
     v-if="turnstileEnabled && turnstileSiteKey"
     ref="turnstileRef"
     :site-key="turnstileSiteKey"
+    :size="turnstileSize"
     @verify="(token) => emit('verify', token, '')"
     @expire="emit('expire')"
     @error="emit('error')"
@@ -39,6 +40,7 @@ export interface ActionCaptchaResult {
 }
 
 const props = defineProps<{
+  turnstileSize?: 'normal' | 'compact' | 'flexible'
   siteKey?: string
   turnstileEnabled: boolean
   turnstileSiteKey: string

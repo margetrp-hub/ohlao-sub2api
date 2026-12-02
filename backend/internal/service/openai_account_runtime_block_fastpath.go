@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -14,11 +15,17 @@ const (
 	openAIOAuth429FallbackCooldown        = 5 * time.Second
 	openAIOAuth429RetryWindow             = 2 * time.Minute
 	openAIOAuth429RetryDelay              = 500 * time.Millisecond
-	openAIOAuth429MaxRetryDelay           = 8 * time.Second
+	openAIOAuth429MaxSameAccountRetries   = 3
 	openAIOAuth429MaxAccountAttempts      = 3
 	openAIStopSchedulingBridgeCooldown    = 2 * time.Minute
 	openAIOAuth429StormWindow             = 10 * time.Second
 	openAIOAuth429StormMaxAccountSwitches = 1
+	// OAuth/SetupToken transient 5xx responses get a bounded same-account
+	// retry before failover. The failing account is cooled down only after
+	// this request exhausts that retry window.
+	openAIOAuth5xxFallbackCooldown      = 30 * time.Second
+	openAIOAuth5xxRetryWindow           = 30 * time.Second
+	openAIOAuth5xxMaxSameAccountRetries = 3
 )
 
 // OpenAIOAuth429FailoverState tracks the request-local follow-up budget after
@@ -182,6 +189,14 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	if statusCode == http.StatusTooManyRequests {
 		s.markOpenAIOAuth429RateLimited(stateCtx, account, headers, responseBody)
 	}
+	// OAuth 5xx responses remain request-local while the bounded same-account
+	// retry window is available. Provider capacity-shed responses remain
+	// request-scoped and use their own retry path.
+	if isOpenAIOAuthAccount(account) &&
+		shouldCooldownOpenAITransientUpstreamError(statusCode, responseBody) &&
+		!isOpenAIRequestScopedCapacityShed("", responseBody) {
+		return false
+	}
 	if s.rateLimitService == nil {
 		return false
 	}
@@ -214,6 +229,47 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 		}
 	}
 	return shouldDisable
+}
+
+func (s *OpenAIGatewayService) cooldownOpenAIOAuthTransient5xx(ctx context.Context, account *Account, statusCode int) {
+	if s == nil || account == nil {
+		return
+	}
+	until := time.Now().Add(openAIOAuth5xxFallbackCooldown)
+	s.BlockAccountScheduling(account, until, "oauth_5xx")
+	if s.accountRepo == nil {
+		return
+	}
+	reason := "OAuth upstream transient 5xx cooldown"
+	if statusCode > 0 {
+		reason = fmt.Sprintf("OAuth upstream transient %d cooldown", statusCode)
+	}
+	if err := s.accountRepo.SetTempUnschedulable(ctx, account.ID, until, reason); err != nil {
+		slog.Warn("oauth_5xx_set_temp_unschedulable_failed", "account_id", account.ID, "status_code", statusCode, "error", err)
+	}
+}
+
+// PrepareOpenAIOAuth5xxRetry keeps transient OAuth/SetupToken 5xx request-local.
+// When the retry budget or deadline is spent, persist a short account cooldown
+// so subsequent requests fail over instead of selecting the same account.
+func (s *OpenAIGatewayService) PrepareOpenAIOAuth5xxRetry(ctx context.Context, account *Account, failoverErr *UpstreamFailoverError, delay time.Duration, retryAllowed bool) bool {
+	if s == nil || !isOpenAIOAuthAccount(account) || account.IsShadow() || failoverErr == nil || failoverErr.Reason != OpenAIOAuthTransient5xxReason {
+		return true
+	}
+	now := time.Now()
+	deadline := failoverErr.SameAccountRetryDeadline
+	if ctx != nil {
+		if requestDeadline, ok := ctx.Deadline(); ok && (deadline.IsZero() || requestDeadline.Before(deadline)) {
+			deadline = requestDeadline
+		}
+	}
+	if retryAllowed && (deadline.IsZero() || now.Add(delay).Before(deadline)) {
+		return true
+	}
+	stateCtx, cancel := openAIAccountStateContext(ctx)
+	defer cancel()
+	s.cooldownOpenAIOAuthTransient5xx(stateCtx, account, failoverErr.StatusCode)
+	return false
 }
 
 func shouldCooldownOpenAITransientUpstreamError(statusCode int, responseBody []byte) bool {
@@ -253,6 +309,11 @@ func (s *OpenAIGatewayService) markOpenAIOAuth429RateLimited(ctx context.Context
 			return
 		}
 		cooldownUntil = now.Add(cooldown)
+	}
+	if disposition == openAIOAuth429Transient {
+		if retryAt := parseRetryAfterResetTime(headers, time.Now()); retryAt != nil && retryAt.After(cooldownUntil) {
+			cooldownUntil = *retryAt
+		}
 	}
 	s.BlockAccountScheduling(account, cooldownUntil, "429")
 	s.openaiOAuth429RetryStartedAt.Delete(account.ID)
@@ -320,22 +381,97 @@ func (s *OpenAIGatewayService) openAIOAuth429RetryDeadline(account *Account) tim
 	return startedAt.Add(openAIOAuth429RetryWindow)
 }
 
-func openAIOAuth429SameAccountRetryDelay(headers http.Header, deadline time.Time) time.Duration {
+func openAIOAuth429SameAccountRetryDelay(headers http.Header, _ time.Time) time.Duration {
 	delay := openAIOAuth429RetryDelay
 	now := time.Now()
 	if resetAt := parseRetryAfterResetTime(headers, now); resetAt != nil && resetAt.After(now) {
-		delay = resetAt.Sub(now)
-	}
-	if delay > openAIOAuth429MaxRetryDelay {
-		delay = openAIOAuth429MaxRetryDelay
-	}
-	if remaining := time.Until(deadline); !deadline.IsZero() && delay > remaining {
-		delay = remaining
-	}
-	if delay < 0 {
-		return 0
+		if wait := resetAt.Sub(now); wait > delay {
+			delay = wait
+		}
 	}
 	return delay
+}
+
+// PrepareOpenAIOAuth429Retry keeps the provider's earliest retry time separate
+// from the request's waiting budget. A budget cannot shorten Retry-After.
+// Exhausting the same-account count still leaves the existing cross-account
+// budget available; an unserviceable wait ends this logical request instead.
+func (s *OpenAIGatewayService) PrepareOpenAIOAuth429Retry(ctx context.Context, account *Account, failoverErr *UpstreamFailoverError, delay time.Duration, retryAllowed bool) bool {
+	if s == nil || !isOpenAIOAuthAccount(account) || account.IsShadow() || failoverErr == nil || failoverErr.Reason != OpenAIOAuthTransient429Reason {
+		return true
+	}
+	now := time.Now()
+	deadline := failoverErr.SameAccountRetryDeadline
+	if ctx != nil {
+		if requestDeadline, ok := ctx.Deadline(); ok && (deadline.IsZero() || requestDeadline.Before(deadline)) {
+			deadline = requestDeadline
+		}
+	}
+	waitFits := deadline.IsZero() || now.Add(delay).Before(deadline)
+	if retryAllowed && waitFits {
+		return true
+	}
+
+	cooldownUntil := now.Add(openAIOAuth429FallbackCooldown)
+	if retryAt := now.Add(delay); retryAt.After(cooldownUntil) {
+		cooldownUntil = retryAt
+	}
+	if account.RateLimitResetAt != nil && account.RateLimitResetAt.After(cooldownUntil) {
+		cooldownUntil = *account.RateLimitResetAt
+	}
+	s.BlockAccountScheduling(account, cooldownUntil, "429_retry_budget")
+	s.openaiOAuth429RetryStartedAt.Delete(account.ID)
+	// Persist the observed cooldown for other schedulers as well as this process.
+	repo := s.accountRepo
+	if repo == nil && s.rateLimitService != nil {
+		repo = s.rateLimitService.accountRepo
+	}
+	if repo != nil {
+		stateCtx, cancel := openAIAccountStateContext(ctx)
+		defer cancel()
+		var err error
+		// Concurrent responses must not replace a longer quota cooldown with
+		// this short retry-budget cooldown. The production repository extends
+		// atomically; older repositories retain their existing setter contract.
+		if extendingRepo, ok := repo.(interface {
+			SetRateLimitedIfLater(context.Context, int64, time.Time) error
+		}); ok {
+			err = extendingRepo.SetRateLimitedIfLater(stateCtx, account.ID, cooldownUntil)
+		} else {
+			err = repo.SetRateLimited(stateCtx, account.ID, cooldownUntil)
+		}
+		if err != nil {
+			slog.Warn("openai_oauth429_cooldown_persist_failed", "account_id", account.ID, "error", err)
+		}
+	}
+	if !waitFits {
+		failoverErr.RetryableOnSameAccount = false
+		failoverErr.NextAccountAction = NextAccountStop
+		return false
+	}
+	return true
+}
+
+// CanStartOpenAIOAuth429Retry revalidates a previously approved wait after
+// acquiring slots. Another request may have exhausted this account's quota
+// during the wait; an old account selection must not bypass its runtime block.
+func (s *OpenAIGatewayService) CanStartOpenAIOAuth429Retry(ctx context.Context, account *Account, failoverErr *UpstreamFailoverError) bool {
+	if s == nil || !isOpenAIOAuthAccount(account) || account.IsShadow() || failoverErr == nil || failoverErr.Reason != OpenAIOAuthTransient429Reason {
+		return true
+	}
+	if ctx != nil && ctx.Err() != nil {
+		return false
+	}
+	if !s.PrepareOpenAIOAuth429Retry(ctx, account, failoverErr, 0, true) {
+		return false
+	}
+	if s.isOpenAIAccountRuntimeBlocked(account) || account.IsRateLimited() {
+		// Preserve the existing cross-account decision and the longer cooldown.
+		// Only the retry on this account is no longer eligible.
+		failoverErr.RetryableOnSameAccount = false
+		return false
+	}
+	return failoverErr.RetryableOnSameAccount && failoverErr.ShouldRetryNextAccount()
 }
 
 func (s *OpenAIGatewayService) BlockAccountScheduling(account *Account, until time.Time, reason string) {
@@ -620,8 +756,8 @@ func (s *OpenAIGatewayService) ShouldStopOpenAIOAuth429Failover(account *Account
 	if statusCode != http.StatusTooManyRequests || !isOpenAIOAuthAccount(account) {
 		return false
 	}
-	// Each OpenAI OAuth candidate has already consumed its full same-account
-	// retry window before reaching this switch point. A global storm is useful
-	// telemetry, but must not prevent trying the bounded next-account budget.
+	// The same-account retry count is separate from this account-switch budget.
+	// A global storm is useful telemetry, but must not prevent trying the bounded
+	// next-account budget after an individual account exhausts its retries.
 	return failedSwitches >= openAIOAuth429MaxAccountAttempts
 }

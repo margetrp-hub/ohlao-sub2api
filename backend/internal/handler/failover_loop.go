@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"math/rand/v2"
 	"net/http"
 	"time"
 
@@ -59,6 +60,22 @@ func sameAccountRetryDelayFor(failoverErr *service.UpstreamFailoverError, retryC
 	if failoverErr == nil {
 		return sameAccountRetryDelay
 	}
+	if failoverErr.Reason == service.OpenAIOAuthTransient429Reason {
+		// Positive jitter de-synchronizes callers without ever preceding the
+		// upstream Retry-After minimum, even when it exceeds our backoff cap.
+		backoff := sameAccountRetryDelay
+		for i := 1; i < retryCount && backoff < maxRequestScopedRetryDelay; i++ {
+			backoff *= 2
+		}
+		if backoff > maxRequestScopedRetryDelay {
+			backoff = maxRequestScopedRetryDelay
+		}
+		delay := backoff
+		if failoverErr.SameAccountRetryDelay > delay {
+			delay = failoverErr.SameAccountRetryDelay
+		}
+		return delay + time.Duration(rand.Int64N(int64(backoff/4)+1))
+	}
 	if failoverErr.SameAccountRetryDelay > 0 {
 		return failoverErr.SameAccountRetryDelay
 	}
@@ -94,10 +111,12 @@ func sameAccountRetryAllowed(failoverErr *service.UpstreamFailoverError, retryCo
 		}
 		return retryCount < retryLimit
 	}
-	// OAuth 429 explicitly opts into a deadline window. It is intentionally not
-	// bounded by the ordinary/default pool retry count.
+	// A deadline is an additional time limit, never permission to ignore an
+	// explicit zero or retry forever. Legacy deadline errors also get a hard cap.
 	if !failoverErr.SameAccountRetryDeadline.IsZero() {
-		return true
+		if retryLimit > maxSameAccountRetries {
+			retryLimit = maxSameAccountRetries
+		}
 	}
 	return retryLimit > 0 && retryCount < retryLimit
 }
@@ -198,6 +217,7 @@ func (s *FailoverState) HandleFailoverError(
 	retryLimit int,
 	failoverErr *service.UpstreamFailoverError,
 ) FailoverAction {
+	observeGroupFallbackError(ctx, failoverErr)
 	// 客户端已断开：failover 只会用已取消的 context 重新选号并必然失败，
 	// 不应再被当成账号耗尽处理（误报 502）。
 	if ctx != nil && ctx.Err() != nil {

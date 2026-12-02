@@ -594,6 +594,20 @@ func (_c *GroupCreate) SetNillableLongContextPricingEnabled(v *bool) *GroupCreat
 	return _c
 }
 
+// SetOpenaiUltrafast sets the "openai_ultrafast" field.
+func (_c *GroupCreate) SetOpenaiUltrafast(v domain.GroupOpenAIUltrafastConfig) *GroupCreate {
+	_c.mutation.SetOpenaiUltrafast(v)
+	return _c
+}
+
+// SetNillableOpenaiUltrafast sets the "openai_ultrafast" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableOpenaiUltrafast(v *domain.GroupOpenAIUltrafastConfig) *GroupCreate {
+	if v != nil {
+		_c.SetOpenaiUltrafast(*v)
+	}
+	return _c
+}
+
 // SetModelPricing sets the "model_pricing" field.
 func (_c *GroupCreate) SetModelPricing(v jsontext.Value) *GroupCreate {
 	_c.mutation.SetModelPricing(v)
@@ -1165,6 +1179,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultLongContextPricingEnabled
 		_c.mutation.SetLongContextPricingEnabled(v)
 	}
+	if _, ok := _c.mutation.OpenaiUltrafast(); !ok {
+		v := group.DefaultOpenaiUltrafast
+		_c.mutation.SetOpenaiUltrafast(v)
+	}
 	if _, ok := _c.mutation.ClaudeCodeOnly(); !ok {
 		v := group.DefaultClaudeCodeOnly
 		_c.mutation.SetClaudeCodeOnly(v)
@@ -1388,6 +1406,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.LongContextPricingEnabled(); !ok {
 		return &ValidationError{Name: "long_context_pricing_enabled", err: errors.New(`ent: missing required field "Group.long_context_pricing_enabled"`)}
+	}
+	if _, ok := _c.mutation.OpenaiUltrafast(); !ok {
+		return &ValidationError{Name: "openai_ultrafast", err: errors.New(`ent: missing required field "Group.openai_ultrafast"`)}
 	}
 	if _, ok := _c.mutation.ClaudeCodeOnly(); !ok {
 		return &ValidationError{Name: "claude_code_only", err: errors.New(`ent: missing required field "Group.claude_code_only"`)}
@@ -1667,6 +1688,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LongContextPricingEnabled(); ok {
 		_spec.SetField(group.FieldLongContextPricingEnabled, field.TypeBool, value)
 		_node.LongContextPricingEnabled = value
+	}
+	if value, ok := _c.mutation.OpenaiUltrafast(); ok {
+		_spec.SetField(group.FieldOpenaiUltrafast, field.TypeJSON, value)
+		_node.OpenaiUltrafast = value
 	}
 	if value, ok := _c.mutation.ModelPricing(); ok {
 		_spec.SetField(group.FieldModelPricing, field.TypeJSON, value)
@@ -2637,6 +2662,18 @@ func (u *GroupUpsert) SetLongContextPricingEnabled(v bool) *GroupUpsert {
 // UpdateLongContextPricingEnabled sets the "long_context_pricing_enabled" field to the value that was provided on create.
 func (u *GroupUpsert) UpdateLongContextPricingEnabled() *GroupUpsert {
 	u.SetExcluded(group.FieldLongContextPricingEnabled)
+	return u
+}
+
+// SetOpenaiUltrafast sets the "openai_ultrafast" field.
+func (u *GroupUpsert) SetOpenaiUltrafast(v domain.GroupOpenAIUltrafastConfig) *GroupUpsert {
+	u.Set(group.FieldOpenaiUltrafast, v)
+	return u
+}
+
+// UpdateOpenaiUltrafast sets the "openai_ultrafast" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateOpenaiUltrafast() *GroupUpsert {
+	u.SetExcluded(group.FieldOpenaiUltrafast)
 	return u
 }
 
@@ -3895,6 +3932,20 @@ func (u *GroupUpsertOne) SetLongContextPricingEnabled(v bool) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateLongContextPricingEnabled() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateLongContextPricingEnabled()
+	})
+}
+
+// SetOpenaiUltrafast sets the "openai_ultrafast" field.
+func (u *GroupUpsertOne) SetOpenaiUltrafast(v domain.GroupOpenAIUltrafastConfig) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetOpenaiUltrafast(v)
+	})
+}
+
+// UpdateOpenaiUltrafast sets the "openai_ultrafast" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateOpenaiUltrafast() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateOpenaiUltrafast()
 	})
 }
 
@@ -5383,6 +5434,20 @@ func (u *GroupUpsertBulk) SetLongContextPricingEnabled(v bool) *GroupUpsertBulk 
 func (u *GroupUpsertBulk) UpdateLongContextPricingEnabled() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateLongContextPricingEnabled()
+	})
+}
+
+// SetOpenaiUltrafast sets the "openai_ultrafast" field.
+func (u *GroupUpsertBulk) SetOpenaiUltrafast(v domain.GroupOpenAIUltrafastConfig) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetOpenaiUltrafast(v)
+	})
+}
+
+// UpdateOpenaiUltrafast sets the "openai_ultrafast" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateOpenaiUltrafast() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateOpenaiUltrafast()
 	})
 }
 

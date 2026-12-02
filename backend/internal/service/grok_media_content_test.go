@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -239,7 +240,7 @@ func TestForwardGrokMediaContentFollowsAuthenticatedSub2APIRelay(t *testing.T) {
 			svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
 			c, recorder := grokMediaContentTestContext(http.MethodGet, "https://api.example/v1/videos/task-1/content", nil)
 
-			_, err := svc.ForwardGrokMedia(
+			result, err := svc.ForwardGrokMedia(
 				context.Background(), c, grokMediaContentTestAccount(),
 				GrokMediaEndpointVideoContent, "task-1", nil, "",
 			)
@@ -247,11 +248,73 @@ func TestForwardGrokMediaContentFollowsAuthenticatedSub2APIRelay(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, http.StatusOK, recorder.Code)
 			require.Equal(t, "video-payload", recorder.Body.String())
+			require.Equal(t, 1, result.VideoCount)
+			require.Equal(t, "task-1", result.ResponseID)
 			require.Len(t, upstream.requests, 2)
 			require.Equal(t, "https://relay.example/v1/videos/task-1/content", upstream.requests[1].URL.String())
 			require.Equal(t, "Bearer upstream-key", upstream.requests[1].Header.Get("Authorization"))
 		})
 	}
+}
+
+func TestGrokMediaRelayCompletionRequiresSuccessfulVideoContent(t *testing.T) {
+	for _, tt := range []struct {
+		name, status, contentType, body, responseID string
+		code, wantCount                             int
+		wantError                                   bool
+	}{
+		{name: "completed video", status: "completed", contentType: "video/mp4", body: "video-data", code: 200, wantCount: 1},
+		{name: "completed range", status: "completed", contentType: "video/mp4", body: "video-data", code: 206, wantCount: 1},
+		{name: "official done", status: "done", contentType: "video/mp4", body: "video-data", code: 200, wantCount: 1},
+		{name: "false completion 529", status: "completed", contentType: "application/json", body: `{"error":{"message":"Upstream service temporarily unavailable","type":"overloaded_error"}}`, code: 529, wantError: true},
+		{name: "invalid range", status: "done", contentType: "video/mp4", body: "bad range", code: 416},
+		{name: "empty success", status: "completed", contentType: "video/mp4", code: 200},
+		{name: "json success", status: "completed", contentType: "application/json", body: `{"error":"not ready"}`, code: 200},
+		{name: "html success", status: "completed", contentType: "text/html", body: "error page", code: 200},
+		{name: "pending", status: "pending", contentType: "video/mp4", body: "video-data", code: 200},
+		{name: "different task", status: "completed", contentType: "video/mp4", body: "video-data", responseID: "other-task", code: 200},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			upstream := &grokMediaContentUpstreamStub{responses: []*http.Response{
+				grokMediaContentStatusResponse(`{"id":"` + tt.responseID + `","status":"` + tt.status + `","model":"grok-imagine-video-1.5","video":{"url":"/v1/videos/task-1/content","duration":8}}`),
+				{StatusCode: tt.code, Header: http.Header{"Content-Type": []string{tt.contentType}}, Body: io.NopCloser(strings.NewReader(tt.body))},
+			}}
+			svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+			c, _ := grokMediaContentTestContext(http.MethodGet, "https://api.example/v1/videos/task-1/content", nil)
+			result, err := svc.ForwardGrokMedia(context.Background(), c, grokMediaContentTestAccount(), GrokMediaEndpointVideoContent, "task-1", nil, "")
+			if tt.wantError {
+				require.Error(t, err)
+				require.Nil(t, result)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.wantCount, result.VideoCount)
+			if tt.wantCount > 0 {
+				require.Equal(t, "grok-imagine-video-1.5", result.Model)
+				require.Equal(t, "task-1", result.ResponseID)
+				require.Equal(t, 8, result.VideoDurationSeconds)
+			}
+		})
+	}
+}
+
+type grokMediaBrokenContentReader struct{}
+
+func (grokMediaBrokenContentReader) Read(p []byte) (int, error) {
+	return copy(p, "partial video"), errors.New("content transfer interrupted")
+}
+
+func TestGrokMediaRelayInterruptedContentDoesNotBill(t *testing.T) {
+	upstream := &grokMediaContentUpstreamStub{responses: []*http.Response{
+		grokMediaContentStatusResponse(`{"status":"completed","video":{"url":"/v1/videos/task-1/content"}}`),
+		{StatusCode: 200, Header: http.Header{"Content-Type": []string{"video/mp4"}}, Body: io.NopCloser(grokMediaBrokenContentReader{})},
+	}}
+	svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+	c, recorder := grokMediaContentTestContext(http.MethodGet, "https://api.example/v1/videos/task-1/content", nil)
+	result, err := svc.ForwardGrokMedia(context.Background(), c, grokMediaContentTestAccount(), GrokMediaEndpointVideoContent, "task-1", nil, "")
+	require.ErrorContains(t, err, "content transfer interrupted")
+	require.Nil(t, result)
+	require.NotEmpty(t, recorder.Body.String())
 }
 
 func TestForwardGrokMediaContentRejectsUntrustedSignedURL(t *testing.T) {

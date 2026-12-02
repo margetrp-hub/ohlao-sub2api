@@ -1,24 +1,39 @@
 <template>
   <div class="empty-state">
     <!-- Icon -->
-    <div
-      class="mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-gray-100 dark:bg-dark-800"
-    >
+    <div class="empty-state-symbol">
       <slot name="icon">
-        <component v-if="icon" :is="icon" class="empty-state-icon h-10 w-10" aria-hidden="true" />
+        <component v-if="icon" :is="icon" class="empty-state-icon" aria-hidden="true" />
         <svg
           v-else
-          class="empty-state-icon h-10 w-10"
+          class="empty-state-icon"
+          aria-hidden="true"
           fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          stroke-width="1.5"
+          viewBox="0 0 48 48"
         >
+          <circle
+            cx="24"
+            cy="24"
+            r="21"
+            stroke="currentColor"
+            stroke-opacity="0.22"
+            stroke-width="1.2"
+            stroke-dasharray="3 3"
+          />
           <path
+            d="M11 26.5c0-1.1.9-2 2-2h5.2a1.8 1.8 0 011.4.7l1.8 2.2c.4.5 1 .8 1.6.8h2c.6 0 1.2-.3 1.6-.8l1.8-2.2a1.8 1.8 0 011.4-.7H35c1.1 0 2 .9 2 2v5.5a3 3 0 01-3 3H14a3 3 0 01-3-3v-5.5z"
+            fill="currentColor"
+            fill-opacity="0.10"
+          />
+          <path
+            stroke="currentColor"
+            stroke-width="1.35"
             stroke-linecap="round"
             stroke-linejoin="round"
-            d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+            d="M37 26.5V16a3 3 0 00-3-3H14a3 3 0 00-3 3v10.5m26 0v5.5a3 3 0 01-3 3H14a3 3 0 01-3-3v-5.5m26 0h-6.2a1.8 1.8 0 00-1.4.7l-1.8 2.2a2 2 0 01-1.6.8h-2a2 2 0 01-1.6-.8l-1.8-2.2a1.8 1.8 0 00-1.4-.7H11"
           />
+          <circle cx="17.5" cy="18.5" r="1.2" fill="currentColor" fill-opacity="0.45" />
+          <circle cx="31.5" cy="17.5" r="1" fill="currentColor" fill-opacity="0.35" />
         </svg>
       </slot>
     </div>
@@ -29,7 +44,7 @@
     </h3>
 
     <!-- Description -->
-    <p class="empty-state-description">
+    <p v-if="description" class="empty-state-description">
       {{ description }}
     </p>
 
@@ -74,7 +89,7 @@ const props = withDefaults(defineProps<Props>(), {
   actionIcon: true
 })
 
-const displayTitle = computed(() => props.title || t('common.noData'))
+const displayTitle = computed(() => props.title || props.message || t('common.noData'))
 
 defineEmits(['action'])
 </script>

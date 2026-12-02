@@ -525,7 +525,7 @@ describe('OidcCallbackView', () => {
     )
   })
 
-  it('shows create-account failures through toast without inline error text', async () => {
+  it('keeps create-account failures readable in the form and preserves the toast', async () => {
     exchangePendingOAuthCompletion.mockResolvedValue({
       error: 'email_required',
       redirect: '/welcome'
@@ -550,7 +550,7 @@ describe('OidcCallbackView', () => {
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith('create failed')
-    expect(wrapper.text()).not.toContain('create failed')
+    expect(wrapper.get('[role="alert"]').text()).toContain('create failed')
   })
 
   it('sends a verify code for pending oauth account creation', async () => {

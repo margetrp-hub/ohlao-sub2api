@@ -1,12 +1,12 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <div v-if="loading" class="flex items-center justify-center py-16">
+    <div class="composition-page pearl-governance space-y-6">
+      <div v-if="loading" class="composition-section composition-wide flex items-center justify-center py-16">
         <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>
       </div>
 
       <template v-else>
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="composition-section flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.title') }}</h1>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.description') }}</p>
@@ -23,14 +23,14 @@
           </div>
         </div>
 
-        <p class="text-sm text-gray-600 dark:text-gray-300" data-test="active-audit-engine">
+        <p class="composition-section composition-wide text-sm text-gray-600 dark:text-gray-300" data-test="active-audit-engine">
           {{ t('admin.riskControl.activeEngine', { engine: engineLabel(status?.engine ?? savedEngine) }) }}
         </p>
-        <p v-if="status?.enabled && status.risk_control_enabled && status.mode !== 'off' && status.pre_block_api_key_available_count === 0" class="text-sm text-amber-700 dark:text-amber-300" role="status">
+        <p v-if="status?.enabled && status.risk_control_enabled && status.mode !== 'off' && status.pre_block_api_key_available_count === 0" class="composition-section composition-wide text-sm text-amber-700 dark:text-amber-300" role="status">
           {{ t('admin.riskControl.engineUnavailable') }}
         </p>
 
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div class="composition-section grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div
             v-for="item in overviewItems"
             :key="item.key"
@@ -63,7 +63,7 @@
         <div
           v-if="showPreBlockRuntimeCard"
           data-test="pre-block-runtime-cards"
-          class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]"
+          class="composition-section grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]"
         >
           <div data-test="pre-block-sync-card" class="card">
             <div class="flex flex-col gap-4 border-b border-gray-100 px-6 py-4 dark:border-dark-700 lg:flex-row lg:items-center lg:justify-between">
@@ -158,7 +158,7 @@
           </div>
         </div>
 
-        <div v-if="showWorkerRuntimeCard" class="card">
+        <div v-if="showWorkerRuntimeCard" class="composition-section card">
           <div class="flex flex-col gap-4 border-b border-gray-100 px-6 py-4 dark:border-dark-700 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.workerStatus') }}</h2>
@@ -237,7 +237,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="composition-section card">
           <div class="flex flex-col gap-4 border-b border-gray-100 px-6 py-4 dark:border-dark-700">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
@@ -2459,17 +2459,32 @@ function formatNumber(value: number): string {
   return new Intl.NumberFormat().format(value)
 }
 
+let riskVisibilityHandler: (() => void) | null = null
+
 onMounted(() => {
   void loadAll()
   statusTimer = window.setInterval(() => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     void loadStatus(true)
   }, 15000)
+  if (typeof document !== 'undefined') {
+    riskVisibilityHandler = () => {
+      if (document.visibilityState === 'visible') {
+        void loadStatus(true)
+      }
+    }
+    document.addEventListener('visibilitychange', riskVisibilityHandler)
+  }
 })
 
 onUnmounted(() => {
   if (statusTimer !== null) {
     window.clearInterval(statusTimer)
     statusTimer = null
+  }
+  if (riskVisibilityHandler && typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', riskVisibilityHandler)
+    riskVisibilityHandler = null
   }
 })
 </script>

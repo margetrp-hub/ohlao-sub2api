@@ -1,40 +1,125 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <div v-if="loading" class="flex items-center justify-center py-12"><LoadingSpinner /></div>
-      <template v-else-if="stats">
-        <UserDashboardStats :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" :platform-quotas="platformQuotas" />
-        <UserDashboardCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :trend="trendData" :models="modelStats" @dateRangeChange="loadCharts" @granularityChange="loadCharts" @refresh="refreshAll" />
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div class="lg:col-span-2"><UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" /></div>
-          <div class="lg:col-span-1"><UserDashboardQuickActions /></div>
+    <div class="pearl-dashboard-view space-y-6" :aria-busy="loading">
+      <div v-if="loadError || statsFailed" class="workspace-error" role="alert">
+        <Icon name="exclamationCircle" size="sm" />
+        <span>{{ t('workspace.loadFailed') }}</span>
+        <button class="btn btn-secondary" :disabled="loading" @click="refreshAll()">{{ t('workspace.retry') }}</button>
+      </div>
+      <div v-if="loading && !stats" class="dashboard-skeleton" role="status" :aria-label="t('common.loading')">
+        <div class="pearl-shell-card" style="padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+          <div style="display: grid; gap: 8px; flex: 1; max-width: 280px;">
+            <span class="pearl-shell-label">{{ t('workbench.title') }}</span>
+            <span class="pearl-num-shimmer" :class="{ 'is-visible': showSkeletonShimmer }" style="height: 24px; width: 68%;" aria-hidden="true" />
+          </div>
+          <span class="pearl-num-shimmer" :class="{ 'is-visible': showSkeletonShimmer }" style="height: 36px; width: 132px; border-radius: 10px;" aria-hidden="true" />
         </div>
+        <div class="pearl-shell-grid">
+          <div v-for="labelKey in ['dashboard.todayRequests', 'dashboard.todayTokens', 'dashboard.todayCost', 'dashboard.performance']" :key="labelKey" class="pearl-shell-card" aria-hidden="true">
+            <span class="pearl-shell-label">{{ t(labelKey) }}</span>
+            <span class="pearl-num-shimmer" :class="{ 'is-visible': showSkeletonShimmer }" style="height: 28px;" />
+          </div>
+        </div>
+        <div class="pearl-shell-chart" aria-hidden="true">
+          <div class="pearl-shell-chart-lines" :class="{ 'is-visible': showSkeletonShimmer }" />
+        </div>
+      </div>
+      <template v-else-if="stats">
+        <div v-if="loading" class="pearl-swr-ribbon" aria-hidden="true" />
+        <PearlUserDashboard :stats="stats" :platform-quotas="platformQuotas" :recent-usage="recentUsage" :history-loaded="historyLoaded" :history-loading="loadingUsage">
+          <template #charts>
+            <PearlUserCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :error="chartsError" :trend="trendData" :models="modelStats" @dateRangeChange="loadCharts" @granularityChange="loadCharts" @refresh="refreshAll" />
+          </template>
+          <template #recent><PearlRecentUsage :data="recentUsage.slice(0, 5)" :loading="loadingUsage" :loaded="historyLoaded" @retry="loadRecent" /></template>
+        </PearlUserDashboard>
       </template>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'; import { useAuthStore } from '@/stores/auth'; import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
-import AppLayout from '@/components/layout/AppLayout.vue'; import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.vue'; import UserDashboardCharts from '@/components/user/dashboard/UserDashboardCharts.vue'
-import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'; import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
+import { ref, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
+import { useAuthStore } from '@/stores/auth'
+import { usageAPI } from '@/api/usage'
+import { useUserDashboardStore } from '@/stores/userDashboard'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import PearlUserCharts from '@/ui/pearl/components/overview/PearlUserCharts.vue'
+import PearlRecentUsage from '@/ui/pearl/components/overview/PearlRecentUsage.vue'
+import PearlUserDashboard from '@/ui/pearl/components/overview/PearlUserDashboard.vue'
+import Icon from '@/components/icons/Icon.vue'
 import type { UsageLog, TrendDataPoint, ModelStat, PlatformQuotaItem } from '@/types'
 import { getMyPlatformQuotas } from '@/api/user'
 import { formatDateLocalInput } from '@/utils/format'
+import { useDelayedLoading } from '@/composables/useDelayedLoading'
 
-const authStore = useAuthStore(); const user = computed(() => authStore.user)
-const stats = ref<UserStatsType | null>(null); const loading = ref(false); const loadingUsage = ref(false); const loadingCharts = ref(false)
-const trendData = ref<TrendDataPoint[]>([]); const modelStats = ref<ModelStat[]>([]); const recentUsage = ref<UsageLog[]>([])
+const { t } = useI18n()
+const authStore = useAuthStore()
+const dashboard = useUserDashboardStore()
+const { stats, loading, failed: statsFailed } = storeToRefs(dashboard)
+const showSkeletonShimmer = useDelayedLoading(() => Boolean(loading.value && !stats.value), 220)
+const loadingUsage = ref(false)
+const historyLoaded = ref(false)
+const loadingCharts = ref(false)
+const chartsError = ref(false)
+const loadError = ref(false)
+const trendData = ref<TrendDataPoint[]>([])
+const modelStats = ref<ModelStat[]>([])
+const recentUsage = ref<UsageLog[]>([])
 const platformQuotas = ref<PlatformQuotaItem[] | null>(null)
+const startDate = ref(formatDateLocalInput(new Date(Date.now() - 6 * 86400000)))
+const endDate = ref(formatDateLocalInput(new Date()))
+const granularity = ref('day')
+let chartRequest = 0
 
-const startDate = ref(formatDateLocalInput(new Date(Date.now() - 6 * 86400000))); const endDate = ref(formatDateLocalInput(new Date())); const granularity = ref('day')
-
-const loadStats = async () => { loading.value = true; try { await authStore.refreshUser(); stats.value = await usageAPI.getDashboardStats() } catch (error) { console.error('Failed to load dashboard stats:', error) } finally { loading.value = false } }
-const loadCharts = async () => { loadingCharts.value = true; try { const res = await Promise.all([usageAPI.getDashboardTrend({ start_date: startDate.value, end_date: endDate.value, granularity: granularity.value as any }), usageAPI.getDashboardModels({ start_date: startDate.value, end_date: endDate.value })]); trendData.value = res[0].trend || []; modelStats.value = res[1].models || [] } catch (error) { console.error('Failed to load charts:', error) } finally { loadingCharts.value = false } }
-const loadRecent = async () => { loadingUsage.value = true; try { const res = await usageAPI.getByDateRange(startDate.value, endDate.value); recentUsage.value = res.items.slice(0, 5) } catch (error) { console.error('Failed to load recent usage:', error) } finally { loadingUsage.value = false } }
-const loadPlatformQuotas = async () => { try { const data = await getMyPlatformQuotas(); platformQuotas.value = data.platform_quotas ?? [] } catch (error) { console.warn('Failed to load platform quotas:', error); platformQuotas.value = [] } }
-const refreshAll = () => { loadStats(); loadCharts(); loadRecent(); loadPlatformQuotas() }
-
-onMounted(() => { refreshAll() })
+async function loadCharts() {
+  const request = ++chartRequest
+  loadingCharts.value = true
+  chartsError.value = false
+  try {
+    const range = { start_date: startDate.value, end_date: endDate.value }
+    const [trend, models] = await Promise.all([
+      usageAPI.getDashboardTrend({ ...range, granularity: granularity.value === 'hour' ? 'hour' : 'day' }),
+      usageAPI.getDashboardModels(range)
+    ])
+    if (request !== chartRequest) return
+    trendData.value = trend.trend || []
+    modelStats.value = models.models || []
+  } catch (error) {
+    if (request === chartRequest) {
+      loadError.value = true
+      chartsError.value = true
+      trendData.value = []
+      modelStats.value = []
+    }
+    console.error('Failed to load charts:', error)
+  } finally { if (request === chartRequest) loadingCharts.value = false }
+}
+async function loadRecent() {
+  loadingUsage.value = true
+  try {
+    const result = await usageAPI.query({ page: 1, page_size: 5, sort_by: 'created_at', sort_order: 'desc' })
+    recentUsage.value = result.items
+    historyLoaded.value = true
+  } catch (error) {
+    loadError.value = true
+    console.error('Failed to load recent usage:', error)
+  } finally { loadingUsage.value = false }
+}
+async function loadPlatformQuotas() {
+  try { platformQuotas.value = (await getMyPlatformQuotas()).platform_quotas ?? [] }
+  catch (error) { loadError.value = true; console.warn('Failed to load platform quotas:', error) }
+}
+function refreshAll(refreshIdentity = true) {
+  loadError.value = false
+  // checkAuth already refreshes the identity on startup. An explicit refresh
+  // updates it independently so a slow profile endpoint cannot hold the page.
+  const identity = refreshIdentity ? authStore.refreshUser().catch(error => {
+    loadError.value = true
+    console.warn('Failed to refresh dashboard identity:', error)
+  }) : Promise.resolve()
+  return Promise.all([dashboard.load(refreshIdentity), loadCharts(), loadRecent(), loadPlatformQuotas(), identity])
+}
+onMounted(() => refreshAll(false))
 </script>

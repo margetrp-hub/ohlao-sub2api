@@ -1674,6 +1674,8 @@ func TestOpenAIStreamingReadErrorBeforeOutputReturnsFailover(t *testing.T) {
 	var failoverErr *UpstreamFailoverError
 	require.ErrorAs(t, err, &failoverErr)
 	require.Equal(t, http.StatusBadGateway, failoverErr.StatusCode)
+	require.False(t, failoverErr.RejectedBeforeProcessing)
+	require.False(t, failoverErr.AllowsGroupFallback())
 	require.False(t, c.Writer.Written())
 	require.Empty(t, rec.Body.String())
 }
@@ -1866,6 +1868,8 @@ func TestOpenAIStreamingResponseFailedBeforeOutputReturnsFailover(t *testing.T) 
 	require.Equal(t, http.StatusBadGateway, failoverErr.StatusCode)
 	require.False(t, failoverErr.RetryableOnSameAccount)
 	require.Contains(t, string(failoverErr.ResponseBody), "An error occurred while processing your request")
+	require.False(t, failoverErr.RejectedBeforeProcessing)
+	require.False(t, failoverErr.AllowsGroupFallback())
 	require.False(t, c.Writer.Written())
 	require.Empty(t, rec.Body.String())
 }

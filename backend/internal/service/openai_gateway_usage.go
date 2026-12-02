@@ -114,6 +114,14 @@ func (s *OpenAIGatewayService) RecordCyberPolicyUsageLog(ctx context.Context, in
 
 // ResolveUserGroupRateMultiplier resolves the same cached multiplier used by OpenAI usage billing.
 func (s *OpenAIGatewayService) ResolveUserGroupRateMultiplier(ctx context.Context, userID, groupID int64, groupDefaultMultiplier float64) float64 {
+	if s != nil && s.subsiteService != nil {
+		if rate, _, isSub := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, userID, groupID, groupDefaultMultiplier); isSub {
+			return rate
+		}
+	}
+	if rate, ok := requestGroupRate(ctx, userID, groupID); ok {
+		return rate
+	}
 	if s == nil {
 		return groupDefaultMultiplier
 	}
@@ -216,9 +224,10 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	// 变价）；未装配 PricingAt 的路径回退记录时刻，保持既有行为。不并入上面的
 	// Resolve，以免污染 user:group 倍率缓存。
 	baseMultiplier := multiplier
-	pricingAt := openAIUsagePricingAt(input)
+	pricingAt := requestGroupPricingAt(ctx, openAIUsagePricingAt(input))
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
-	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier)
+	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier) * membershipDiscount(apiKey)
+	webSearchMultiplier := baseMultiplier * membershipDiscount(apiKey)
 
 	var cost *CostBreakdown
 	billingModel := forwardResultBillingModel(result.Model, result.UpstreamModel)
@@ -244,6 +253,11 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if result.ServiceTier != nil {
 		serviceTier = strings.TrimSpace(*result.ServiceTier)
 	}
+	if serviceTier == OpenAIFastTierUltrafast {
+		if policy := apiKey.Group.openAIUltrafastForModel(firstNonEmptyString(result.UpstreamModel, result.Model)); policy != nil {
+			ctx = context.WithValue(ctx, openAIUltrafastContractContextKey{}, openAIUltrafastContract{policy.Multiplier, policy.NoLongContext})
+		}
+	}
 	longContextBillingGate := openAILongContextBillingGate(billingAccount)
 	modelLongContextExempt := openAISubscriptionLongContextExempt(billingAccount, result)
 	cost, err = s.calculateOpenAIRecordUsageCost(
@@ -254,7 +268,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		multiplier,
 		imageMultiplier,
 		videoMultiplier,
-		baseMultiplier,
+		webSearchMultiplier,
 		tokens,
 		serviceTier,
 		longContextBillingGate,
@@ -292,7 +306,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 			responseModels := s.filterCNProviderBillingModelCandidates(ctx, account, apiKey, usageBillingModelCandidates(responseModel))
 			responseCost, responseErr := s.calculateOpenAIRecordUsageCost(
 				ctx, result, apiKey, responseModels, multiplier, imageMultiplier,
-				videoMultiplier, baseMultiplier, tokens, serviceTier, longContextBillingGate, modelLongContextExempt, pricingAt,
+				videoMultiplier, webSearchMultiplier, tokens, serviceTier, longContextBillingGate, modelLongContextExempt, pricingAt,
 			)
 			// 基线定价源以 baselineBillingModel 为准：它正是 calculateOpenAIRecordUsageCost
 			// 内部做渠道定价判断时使用的模型，且"首候选有渠道价"必然意味着首候选就是实际
@@ -319,7 +333,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 			multiplier,
 			imageMultiplier,
 			videoMultiplier,
-			baseMultiplier,
+			webSearchMultiplier,
 			tokens,
 			"",
 			longContextBillingGate,
@@ -389,7 +403,10 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		// Keep the image cache split in the existing usage_logs JSONB payload.
 		imageSizeBreakdown["image_cache_read_tokens"] = result.Usage.ImageCacheReadTokens
 	}
+	membershipRate, membershipLevel := usageMembershipSnapshot(apiKey)
 	usageLog := &UsageLog{
+		MembershipDiscount:       membershipRate,
+		MembershipLevel:          membershipLevel,
 		UserID:                   user.ID,
 		APIKeyID:                 apiKey.ID,
 		AccountID:                account.ID,
@@ -758,13 +775,12 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageTokenCost(
 ) (*CostBreakdown, error) {
 	input := CostInput{
 		Ctx: ctx, Model: billingModel, Tokens: tokens, RequestCount: 1, RateMultiplier: multiplier,
-		PricingAt: pricingAt, ServiceTier: serviceTier, LongContextBillingEnabled: longContextBillingGate,
-		DisableModelLongContextPricing: modelLongContextExempt,
+		PricingAt: pricingAt, ServiceTier: serviceTier, ReasoningEffort: reasoningEffort,
+		LongContextBillingEnabled: longContextBillingGate, DisableModelLongContextPricing: modelLongContextExempt,
 	}
 	if s.resolver != nil && apiKey.Group != nil {
 		input.GroupID = &apiKey.Group.ID
 		input.Group = apiKey.Group
-		input.ReasoningEffort = reasoningEffort
 		input.Resolver = s.resolver
 	}
 	return s.billingService.CalculateCostUnified(input)

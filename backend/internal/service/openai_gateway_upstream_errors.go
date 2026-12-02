@@ -448,25 +448,43 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 	retryableOnSameAccount bool,
 ) *UpstreamFailoverError {
 	oauth429Retry := s.shouldRetryOpenAIOAuth429OnSameAccountWithResponse(account, statusCode, shouldDisable, classificationHeaders, responseBody)
+	oauth5xxRetry := isOpenAIOAuthAccount(account) && !shouldDisable &&
+		statusCode >= http.StatusInternalServerError &&
+		shouldCooldownOpenAITransientUpstreamError(statusCode, responseBody) &&
+		!isOpenAIRequestScopedCapacityShed(upstreamMsg, responseBody)
 	failoverErr := newOpenAIUpstreamFailoverError(
 		statusCode,
 		responseHeaders,
 		responseBody,
 		upstreamMsg,
-		retryableOnSameAccount || oauth429Retry,
+		retryableOnSameAccount || oauth429Retry || oauth5xxRetry,
 	)
 	if shouldDisable && account != nil && account.Platform == PlatformOpenAI && failoverErr.RequestScopedTransient {
 		// A configured model cooldown takes precedence over capacity-shed replay.
 		failoverErr.RetryableOnSameAccount = false
 	}
-	if oauth429Retry {
+	if oauth429Retry && failoverErr.RetryableOnSameAccount && !failoverErr.RequestScopedTransient {
+		failoverErr.Reason = OpenAIOAuthTransient429Reason
+		failoverErr.SameAccountRetryMax = openAIOAuth429MaxSameAccountRetries
 		failoverErr.SameAccountRetryDeadline = s.openAIOAuth429RetryDeadline(account)
 		failoverErr.SameAccountRetryDelay = openAIOAuth429SameAccountRetryDelay(responseHeaders, failoverErr.SameAccountRetryDeadline)
+		s.PrepareOpenAIOAuth429Retry(nil, account, failoverErr, failoverErr.SameAccountRetryDelay, true)
+	}
+	if oauth5xxRetry && failoverErr.RetryableOnSameAccount && !failoverErr.RequestScopedTransient {
+		failoverErr.Reason = OpenAIOAuthTransient5xxReason
+		failoverErr.SameAccountRetryMax = openAIOAuth5xxMaxSameAccountRetries
+		failoverErr.SameAccountRetryDeadline = time.Now().Add(openAIOAuth5xxRetryWindow)
+		failoverErr.SameAccountRetryDelay = openAIOAuth5xxRetryDelay(responseHeaders)
 	}
 	return failoverErr
 }
 
 const (
+	// OpenAIOAuthTransient429Reason identifies the ordinary OAuth rate-limit
+	// retry budget without changing quota exhaustion or other provider policies.
+	OpenAIOAuthTransient429Reason                = GatewayFailureReason("openai_oauth_transient_429")
+	OpenAIOAuthTransient5xxReason                = GatewayFailureReason("openai_oauth_transient_5xx")
+	openAIOAuth5xxMaxRetryDelay                  = 8 * time.Second
 	openAIUpstreamAccessUnavailableClientMessage = "Upstream access is temporarily unavailable, please retry later"
 	// OpenAIUpstreamAccessStateReason marks a provider credential whose
 	// account, workspace, or organization is unavailable.
@@ -475,6 +493,19 @@ const (
 	// preserve an official Responses HTTP continuation without dropping state.
 	OpenAIHTTPContinuationUnsupportedReason = GatewayFailureReason("openai_http_continuation_unsupported")
 )
+
+func openAIOAuth5xxRetryDelay(headers http.Header) time.Duration {
+	delay := openAIOAuth429RetryDelay
+	if retryAt := parseRetryAfterResetTime(headers, time.Now()); retryAt != nil {
+		if wait := time.Until(*retryAt); wait > delay {
+			delay = wait
+		}
+	}
+	if delay > openAIOAuth5xxMaxRetryDelay {
+		return openAIOAuth5xxMaxRetryDelay
+	}
+	return delay
+}
 
 // isOpenAIUpstreamAccessStateError recognizes provider-side credential state
 // failures only from explicit structured codes. Free-form messages may contain

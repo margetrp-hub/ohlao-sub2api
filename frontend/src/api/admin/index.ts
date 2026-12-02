@@ -33,9 +33,13 @@ import channelMonitorTemplateAPI from './channelMonitorTemplate'
 import adminPaymentAPI from './payment'
 import affiliatesAPI from './affiliates'
 import riskControlAPI from './riskControl'
+import accountHealthAPI from './accountHealth'
 import adminComplianceAPI from './compliance'
 import auditAPI from './audit'
 import pluginsAPI from './plugins'
+import adminSubsitesAPI from './subsites'
+import adminTicketsAPI from './tickets'
+import adminTeamsAPI from './teams'
 
 /**
  * Unified admin API object for convenient access
@@ -71,9 +75,13 @@ export const adminAPI = {
   payment: adminPaymentAPI,
   affiliates: affiliatesAPI,
   riskControl: riskControlAPI,
+  accountHealth: accountHealthAPI,
   compliance: adminComplianceAPI,
   audit: auditAPI,
-  plugins: pluginsAPI
+  plugins: pluginsAPI,
+  subsites: adminSubsitesAPI,
+  tickets: adminTicketsAPI,
+  teams: adminTeamsAPI,
 }
 
 export {
@@ -107,9 +115,12 @@ export {
   adminPaymentAPI,
   affiliatesAPI,
   riskControlAPI,
+  accountHealthAPI,
   adminComplianceAPI,
   auditAPI,
-  pluginsAPI
+  pluginsAPI,
+  adminSubsitesAPI,
+  adminTeamsAPI,
 }
 
 export default adminAPI

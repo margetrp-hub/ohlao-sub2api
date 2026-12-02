@@ -61,12 +61,13 @@ describe('AffiliateView', () => {
     })
   })
 
-  it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {
+  it('keeps long invitation values accessible and copies their complete value', async () => {
     const wrapper = mount(AffiliateView, {
       global: {
         stubs: {
           AppLayout: { template: '<main><slot /></main>' },
           Icon: true,
+          PearlAffiliateRebates: true,
         },
       },
     })
@@ -75,32 +76,16 @@ describe('AffiliateView', () => {
 
     const values = wrapper.findAll('code')
     expect(values).toHaveLength(2)
-    for (const value of values) {
-      expect(value.classes()).toEqual(expect.arrayContaining([
-        'min-w-0',
-        'break-all',
-        'sm:flex-1',
-        'sm:truncate',
-      ]))
-      expect(Array.from(value.element.parentElement?.classList ?? [])).toEqual(expect.arrayContaining([
-        'flex-col',
-        'items-stretch',
-        'sm:flex-row',
-        'sm:items-center',
-      ]))
-    }
+    const inviteLink = `${window.location.origin}/register?aff=${encodeURIComponent(affiliateCode)}`
+    expect(values[0].text()).toBe(affiliateCode)
+    expect(values[0].attributes('title')).toBe(affiliateCode)
+    expect(values[1].text()).toBe(inviteLink)
+    expect(values[1].attributes('title')).toBe(inviteLink)
 
     const copyButtons = wrapper.findAll('button').filter((button) =>
       ['affiliate.copyCode', 'affiliate.copyLink'].includes(button.text()),
     )
     expect(copyButtons).toHaveLength(2)
-    for (const button of copyButtons) {
-      expect(button.classes()).toEqual(expect.arrayContaining([
-        'w-full',
-        'sm:w-auto',
-        'sm:shrink-0',
-      ]))
-    }
 
     await copyButtons[0].trigger('click')
     await copyButtons[1].trigger('click')

@@ -1,112 +1,38 @@
 <template>
-  <form class="space-y-3" @submit.prevent="handleSubmit">
-    <input
-      v-model="email"
-      :data-testid="`${testIdPrefix}-create-account-email`"
-      type="email"
-      class="input w-full"
-      :placeholder="t('auth.emailPlaceholder')"
-      :disabled="isSubmitting || isSendingCode"
-    />
-    <input
-      v-model="password"
-      :data-testid="`${testIdPrefix}-create-account-password`"
-      type="password"
-      class="input w-full"
-      :placeholder="t('auth.passwordPlaceholder')"
-      :disabled="isSubmitting"
-    />
-    <div v-if="captchaEnabled" class="space-y-2">
-      <TurnstileWidget
-        ref="turnstileRef"
-        :site-key="turnstileSiteKey"
-        :turnstile-enabled="turnstileEnabled"
-        :turnstile-site-key="turnstileSiteKey"
-        :tencent-enabled="tencentCaptchaEnabled"
-        :tencent-app-id="tencentCaptchaAppId"
-        :tencent-region="tencentCaptchaRegion"
-        :aliyun-enabled="aliyunCaptchaEnabled"
-        :aliyun-scene-id="aliyunCaptchaSceneId"
-        :aliyun-prefix="aliyunCaptchaPrefix"
-        :aliyun-region="aliyunCaptchaRegion"
-        @verify="onTurnstileVerify"
-        @expire="onTurnstileExpire"
-        @error="onTurnstileError"
-      />
+  <form class="pearl-auth-form" :aria-busy="isSubmitting" @submit.prevent="handleSubmit">
+    <PearlAuthNotice v-if="errorMessage || sendCodeError">{{ errorMessage || sendCodeError }}</PearlAuthNotice>
+    <PearlAuthField :id="`${testIdPrefix}-email`" v-model="email" :data-testid="`${testIdPrefix}-create-account-email`" type="email" autocomplete="email" :label="t('auth.emailLabel')" :placeholder="t('auth.emailPlaceholder')" :disabled="isSubmitting || isSendingCode"><template #icon><Mail :size="17" /></template></PearlAuthField>
+    <PearlAuthField :id="`${testIdPrefix}-password`" v-model="password" :data-testid="`${testIdPrefix}-create-account-password`" type="password" autocomplete="new-password" :label="t('auth.passwordLabel')" :placeholder="t('auth.passwordPlaceholder')" :hint="t('auth.passwordHint')" :disabled="isSubmitting"><template #icon><LockKeyhole :size="17" /></template></PearlAuthField>
+    <div v-if="captchaEnabled" class="pearl-auth-captcha">
+      <TurnstileWidget ref="turnstileRef" :site-key="turnstileSiteKey" :turnstile-enabled="turnstileEnabled" :turnstile-site-key="turnstileSiteKey" :tencent-enabled="tencentCaptchaEnabled" :tencent-app-id="tencentCaptchaAppId" :tencent-region="tencentCaptchaRegion" :aliyun-enabled="aliyunCaptchaEnabled" :aliyun-scene-id="aliyunCaptchaSceneId" :aliyun-prefix="aliyunCaptchaPrefix" :aliyun-region="aliyunCaptchaRegion" @verify="onTurnstileVerify" @expire="onTurnstileExpire" @error="onTurnstileError" />
     </div>
     <!--
-      第三方首登建号时后端无条件校验本地邮箱验证码（VerifyOAuthEmailCode 有意独立于
-      全局 email_verify_enabled 开关，防止把他人邮箱绑进新账号），发码端点同样不看该开关。
-      因此这里不能按全局开关隐藏发码入口，否则关闭邮箱验证后用户无法完成建号。
+      第三方首登建号时后端无条件校验本地邮箱验证码，不看全局 email_verify_enabled 开关，
+      因此必须始终显示发码与验证码输入框。
     -->
-    <div class="flex gap-3">
-      <input
-        v-model="verifyCode"
-        :data-testid="`${testIdPrefix}-create-account-verify-code`"
-        type="text"
-        inputmode="numeric"
-        maxlength="6"
-        class="input min-w-0 flex-1"
-        placeholder="123456"
-        :disabled="isSubmitting"
-      />
-      <button
-        :data-testid="`${testIdPrefix}-create-account-send-code`"
-        type="button"
-        class="btn btn-secondary shrink-0"
-        :disabled="isSubmitting || isSendingCode || countdown > 0 || !email.trim() || (turnstileEnabled && !turnstileToken)"
-        @click="handleSendCode"
-      >
-        {{
-          isSendingCode
-            ? t('auth.sendingCode')
-            : countdown > 0
-              ? t('auth.resendCountdown', { countdown })
-              : t('auth.sendCode')
-        }}
-      </button>
+    <div class="pearl-auth-field">
+      <PearlAuthField :id="`${testIdPrefix}-code`" v-model="verifyCode" :data-testid="`${testIdPrefix}-create-account-verify-code`" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" :label="t('auth.verificationCode')" :hint="t('auth.verificationCodeHint')" placeholder="000000" :disabled="isSubmitting" />
+      <PearlAuthButton :data-testid="`${testIdPrefix}-create-account-send-code`" variant="secondary" :loading="isSendingCode" :disabled="isSubmitting || isSendingCode || countdown > 0 || !email.trim() || (turnstileEnabled && !turnstileToken)" @click="handleSendCode">{{ isSendingCode ? t('auth.sendingCode') : countdown > 0 ? t('auth.resendCountdown', { countdown }) : t('auth.sendCode') }}</PearlAuthButton>
     </div>
-    <p v-if="sendCodeSuccess" class="text-sm text-green-600 dark:text-green-400">
-      {{ t('auth.codeSentSuccess') }}
-    </p>
-    <p v-else class="text-xs text-gray-500 dark:text-dark-400">
-      {{ t('auth.verificationCodeHint') }}
-    </p>
-    <input
-      v-if="invitationCodeEnabled"
-      v-model="invitationCode"
-      :data-testid="`${testIdPrefix}-create-account-invitation-code`"
-      type="text"
-      class="input w-full"
-      :placeholder="t('auth.invitationCodePlaceholder')"
-      :disabled="isSubmitting"
-    />
-    <button
-      :data-testid="`${testIdPrefix}-create-account-submit`"
-      type="button"
-      class="btn btn-primary w-full"
-      :disabled="isSubmitting || !email.trim() || password.length < 6 || (invitationCodeEnabled && !invitationCode.trim()) || (turnstileEnabled && !turnstileToken)"
-      @click="handleSubmit"
-    >
-      {{ isSubmitting ? t('common.processing') : t('auth.createAccount') }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-secondary w-full"
-      :disabled="isSubmitting"
-      @click="emitSwitchToBind"
-    >
-      {{ t('auth.alreadyHaveAccount') }}
-    </button>
+    <PearlAuthNotice v-if="sendCodeSuccess" tone="success">{{ t('auth.codeSentSuccess') }}</PearlAuthNotice>
+    <PearlAuthField v-if="invitationCodeEnabled" :id="`${testIdPrefix}-invitation`" v-model="invitationCode" :data-testid="`${testIdPrefix}-create-account-invitation-code`" :label="t('auth.invitationCodeLabel')" :placeholder="t('auth.invitationCodePlaceholder')" :disabled="isSubmitting"><template #icon><Ticket :size="17" /></template></PearlAuthField>
+    <PearlAuthButton :data-testid="`${testIdPrefix}-create-account-submit`" :loading="isSubmitting" :disabled="isSubmitting || !email.trim() || password.length < 6 || (invitationCodeEnabled && !invitationCode.trim()) || (turnstileEnabled && !turnstileToken)" @click="handleSubmit">
+      {{ isSubmitting ? t('common.processing') : t('auth.createAccount') }}<template #trailing><ArrowRight :size="16" aria-hidden="true" /></template>
+    </PearlAuthButton>
+    <PearlAuthButton variant="quiet" :disabled="isSubmitting" @click="emitSwitchToBind">{{ t('auth.alreadyHaveAccount') }}</PearlAuthButton>
   </form>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import TurnstileWidget from '@/components/CaptchaChallenge.vue'
+import TurnstileWidget from '@/ui/pearl/components/auth/PearlAuthCaptcha.vue'
 import { getPublicSettings, sendPendingOAuthVerifyCode } from '@/api/auth'
 import { useAppStore } from '@/stores'
+import PearlAuthField from '@/ui/pearl/components/auth/PearlAuthField.vue'
+import PearlAuthButton from '@/ui/pearl/components/auth/PearlAuthButton.vue'
+import PearlAuthNotice from '@/ui/pearl/components/auth/PearlAuthNotice.vue'
+import { Mail, LockKeyhole, Ticket, ArrowRight } from '@lucide/vue'
 
 export type PendingOAuthCreateAccountPayload = {
   email: string
@@ -381,16 +307,3 @@ onUnmounted(() => {
   clearCountdown()
 })
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

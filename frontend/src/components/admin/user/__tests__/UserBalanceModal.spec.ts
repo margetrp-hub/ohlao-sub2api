@@ -25,3 +25,29 @@ describe('balance operation error feedback', () => {
     expect(w.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 })
+
+
+describe('balance draft continuity', () => {
+  it('keeps amount and notes while viewing history, clears only for a different user, and submits unchanged API fields', async () => {
+    const user = { id: 1, email: 'a@example.com', balance: 5 } as AdminUser
+    const updated = { ...user, balance: 17.345678 }
+    mocks.updateBalance.mockResolvedValueOnce(updated)
+    const w = mount(UserBalanceModal, { props: { show: true, operation: 'add', user },
+      global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' } } } })
+    await w.get('input[type="number"]').setValue('12.345678')
+    await w.get('textarea').setValue('Offline receipt verified')
+    await w.get('.balance-form-history').trigger('click')
+    expect(w.emitted('history')).toHaveLength(1)
+    await w.setProps({ show: false })
+    await w.setProps({ show: true })
+    expect((w.get('input').element as HTMLInputElement).value).toBe('12.345678')
+    expect((w.get('textarea').element as HTMLTextAreaElement).value).toBe('Offline receipt verified')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(mocks.updateBalance).toHaveBeenCalledWith(1, 12.345678, 'add', 'Offline receipt verified')
+    expect(w.emitted('success')?.[0]).toEqual([updated])
+    await w.setProps({ user: { ...user, id: 2 } })
+    expect((w.get('input').element as HTMLInputElement).value).toBe('0')
+    expect((w.get('textarea').element as HTMLTextAreaElement).value).toBe('')
+  })
+})

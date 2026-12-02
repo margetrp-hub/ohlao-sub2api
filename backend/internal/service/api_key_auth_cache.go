@@ -4,16 +4,18 @@ import "time"
 
 // APIKeyAuthSnapshot API Key 认证缓存快照（仅包含认证所需字段）
 type APIKeyAuthSnapshot struct {
-	Version     int                      `json:"version"`
-	APIKeyID    int64                    `json:"api_key_id"`
-	UserID      int64                    `json:"user_id"`
-	GroupID     *int64                   `json:"group_id,omitempty"`
-	Name        string                   `json:"name"`
-	Status      string                   `json:"status"`
-	IPWhitelist []string                 `json:"ip_whitelist,omitempty"`
-	IPBlacklist []string                 `json:"ip_blacklist,omitempty"`
-	User        APIKeyAuthUserSnapshot   `json:"user"`
-	Group       *APIKeyAuthGroupSnapshot `json:"group,omitempty"`
+	GroupFallbackEnabled bool                     `json:"group_fallback_enabled"`
+	FallbackGroupIDs     []int64                  `json:"fallback_group_ids"`
+	Version              int                      `json:"version"`
+	APIKeyID             int64                    `json:"api_key_id"`
+	UserID               int64                    `json:"user_id"`
+	GroupID              *int64                   `json:"group_id,omitempty"`
+	Name                 string                   `json:"name"`
+	Status               string                   `json:"status"`
+	IPWhitelist          []string                 `json:"ip_whitelist,omitempty"`
+	IPBlacklist          []string                 `json:"ip_blacklist,omitempty"`
+	User                 APIKeyAuthUserSnapshot   `json:"user"`
+	Group                *APIKeyAuthGroupSnapshot `json:"group,omitempty"`
 
 	// Quota fields for API Key independent quota feature
 	Quota     float64 `json:"quota"`      // Quota limit in USD (0 = unlimited)
@@ -23,9 +25,10 @@ type APIKeyAuthSnapshot struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"` // Expiration time (nil = never expires)
 
 	// Rate limit configuration (only limits, not usage - usage read from Redis at check time)
-	RateLimit5h float64 `json:"rate_limit_5h"`
-	RateLimit1d float64 `json:"rate_limit_1d"`
-	RateLimit7d float64 `json:"rate_limit_7d"`
+	RateLimit5h    float64 `json:"rate_limit_5h"`
+	RateLimit1d    float64 `json:"rate_limit_1d"`
+	RateLimit7d    float64 `json:"rate_limit_7d"`
+	MaxConcurrency int     `json:"max_concurrency"`
 }
 
 // APIKeyAuthUserSnapshot 用户快照
@@ -109,6 +112,7 @@ type APIKeyAuthGroupSnapshot struct {
 	AllowLive                   bool                              `json:"allow_live"`
 	ForceOpenAIFast             bool                              `json:"force_openai_fast"`
 	ForceOpenAIUltrafast        bool                              `json:"force_openai_ultrafast"`
+	OpenAIUltrafast             GroupOpenAIUltrafastConfig        `json:"openai_ultrafast"`
 	FreeOpenAIFast              bool                              `json:"free_openai_fast"`
 	DefaultMappedModel          string                            `json:"default_mapped_model,omitempty"`
 	MessagesDispatchModelConfig OpenAIMessagesDispatchModelConfig `json:"messages_dispatch_model_config,omitempty"`

@@ -2189,7 +2189,7 @@ func (s *ContentModerationService) sendViolationEmail(ctx context.Context, cfg *
 	}
 	subject := fmt.Sprintf("[%s] 账户风控提醒 / Risk Control Notice", sanitizeEmailHeader(siteName))
 	body := buildContentModerationViolationEmailBody(siteName, log, cfg)
-	return s.emailService.SendEmail(ctx, log.UserEmail, subject, body)
+	return s.emailService.SendGuardedEmail(ctx, EmailAlertCategoryViolation, log.UserEmail, subject, body)
 }
 
 func (s *ContentModerationService) sendAccountDisabledEmail(ctx context.Context, cfg *ContentModerationConfig, log *ContentModerationLog) error {
@@ -2214,7 +2214,7 @@ func (s *ContentModerationService) sendAccountDisabledEmail(ctx context.Context,
 	}
 	subject := fmt.Sprintf("[%s] 账户已被禁用 / Account Disabled", sanitizeEmailHeader(siteName))
 	body := buildContentModerationAccountDisabledEmailBody(siteName, log, cfg)
-	return s.emailService.SendEmail(ctx, log.UserEmail, subject, body)
+	return s.emailService.SendGuardedEmail(ctx, EmailAlertCategoryAccountDisabled, log.UserEmail, subject, body)
 }
 
 func contentModerationEmailUserID(log *ContentModerationLog) int64 {
@@ -3307,5 +3307,5 @@ func (s *ContentModerationService) sendCyberPolicyEmail(ctx context.Context, log
 		slog.Warn("template cyber policy email failed; falling back", "err", err.Error())
 	}
 	subject := fmt.Sprintf("[%s] 网络安全策略拦截 / Cyber Policy Notice", sanitizeEmailHeader(siteName))
-	return s.emailService.SendEmail(ctx, log.UserEmail, subject, buildCyberPolicyNoticeEmailBody(siteName, log))
+	return s.emailService.SendGuardedEmail(ctx, EmailAlertCategoryCyberPolicy, log.UserEmail, subject, buildCyberPolicyNoticeEmailBody(siteName, log))
 }

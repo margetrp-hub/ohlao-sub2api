@@ -25,6 +25,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
     ...actual,
     useI18n: () => ({
       t: (key: string) => key,
+      locale: { value: 'zh-CN' },
     }),
   }
 })
@@ -176,4 +177,25 @@ describe('AdminAffiliateRecordsTable', () => {
     expect(listTransferRecords).toHaveBeenCalledTimes(2)
     expect(listTransferRecords.mock.calls[1][0]).toMatchObject({ page: 1 })
   })
+})
+describe('filtered rebate totals', () => {
+ beforeEach(() => { listRebateRecords.mockReset(); localStorage.clear() })
+ it('uses the server total across pages, resets during filtering and can retry errors', async () => {
+  listRebateRecords.mockResolvedValueOnce({items:[],total:45,total_rebate:123.4567,currency:'USD',page:1,page_size:20,pages:3})
+  const wrapper = mountTable('rebates')
+  await flushPromises()
+  expect(wrapper.get('[data-test="rebate-range-summary"]').text()).toContain('45')
+  expect(wrapper.get('[data-test="rebate-range-summary"]').text()).toContain('$123.4567')
+  listRebateRecords.mockRejectedValueOnce(new Error('offline'))
+  await wrapper.findAll('input[type="date"]')[0].setValue('2026-11-10')
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toContain('记录加载失败')
+  expect(wrapper.get('[data-test="rebate-range-summary"]').text()).not.toContain('123.4567')
+  listRebateRecords.mockResolvedValueOnce({items:[],total:0,total_rebate:0,currency:'USD',page:1,page_size:20,pages:1})
+  await wrapper.get('[role="alert"] button').trigger('click')
+  await flushPromises()
+  expect(listRebateRecords).toHaveBeenLastCalledWith(expect.objectContaining({start_at:'2026-11-10',page:1}))
+  expect(wrapper.get('[data-test="rebate-range-summary"]').text()).toContain('$0.00')
+  wrapper.unmount()
+ })
 })

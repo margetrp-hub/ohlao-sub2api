@@ -1,10 +1,11 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <PearlSupportSurface>
+    <TablePageLayout class="pearl-batch-page">
       <template #filters>
         <div class="flex flex-col gap-3">
-          <div class="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-            <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[260px_160px_144px_152px] 2xl:w-auto">
+          <div class="pearl-batch-toolbar">
+            <div class="pearl-batch-filters">
               <div class="min-w-0">
                 <SearchInput
                   v-model="filters.taskName"
@@ -17,7 +18,7 @@
               <Select v-model="filters.status" :options="statusFilterOptions" class="w-full" @change="applyFilters" />
               <Select v-model="filters.downloaded" :options="downloadFilterOptions" class="w-full" @change="applyFilters" />
             </div>
-            <div class="flex flex-wrap items-center justify-start gap-2 sm:justify-end 2xl:flex-shrink-0">
+            <div class="pearl-batch-actions">
               <button type="button" class="btn btn-secondary" :disabled="loadingJobs" @click="resetFilters">
                 {{ t('common.reset') }}
               </button>
@@ -79,7 +80,6 @@
           :columns="columns"
           :data="visibleBatchJobs"
           :loading="loadingKeys || loadingJobs"
-          :expandable-actions="false"
           row-key="id"
         >
           <template #header-select>
@@ -748,6 +748,7 @@
         </div>
       </template>
     </BaseDialog>
+      </PearlSupportSurface>
   </AppLayout>
 </template>
 
@@ -755,6 +756,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -2650,6 +2652,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.pearl-batch-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.pearl-batch-filters{display:grid;grid-template-columns:minmax(150px,1.35fr) repeat(3,minmax(100px,1fr));gap:9px}.pearl-batch-filters>*{min-width:0}.pearl-batch-actions{display:flex;gap:8px;align-items:center;white-space:nowrap}.pearl-batch-page :deep(.table-wrapper){border:1px solid var(--border);border-radius:13px;background:var(--surface)}.pearl-batch-page :deep(thead){background:var(--surface-soft)}.pearl-batch-page :deep(th){font-size:11px;font-weight:550;color:var(--muted)}@media(max-width:1400px){.pearl-batch-toolbar{grid-template-columns:1fr}.pearl-batch-actions{justify-content:flex-end}}@media(max-width:700px){.pearl-batch-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.pearl-batch-actions{justify-content:flex-start;flex-wrap:wrap}}@media(max-width:400px){.pearl-batch-filters{grid-template-columns:1fr}}
+
 .batch-row-action {
   display: flex !important;
   flex-direction: column !important;

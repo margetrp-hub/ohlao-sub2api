@@ -79,10 +79,13 @@ describe('ProfileView', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           StatCard: { template: '<div class="stat-card" />' },
-          ProfileInfoCard: { template: '<div data-testid="profile-info-card" />' },
+          ProfileInfoCard: { template: '<div data-testid="profile-info-card"><slot name="support" /><slot name="settings" /></div>' },
           ProfileBalanceNotifyCard: { template: '<div data-testid="profile-balance-notify-card" />' },
           ProfilePasswordForm: { template: '<div data-testid="profile-password-form" />' },
           ProfileTotpCard: { template: '<div data-testid="profile-totp-card" />' },
+          ProfilePasskeyCard: { template: '<div data-testid="profile-passkey-card" />' },
+          ProfilePersonalKeysCard: { template: '<div data-testid="profile-personal-keys-card" />' },
+          PearlPointsAccount: { template: '<div data-testid="profile-points-account" />' },
           Icon: true
         }
       }
@@ -95,5 +98,44 @@ describe('ProfileView', () => {
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-info-card')
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-password-form')
     expect(wrapper.get('[data-testid="profile-shell"]').html()).toContain('profile-totp-card')
+  })
+
+  it('switches visible profile panel when clicking section tabs', async () => {
+    const wrapper = mount(ProfileView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          StatCard: { template: '<div class="stat-card" />' },
+          ProfileInfoCard: { template: '<div data-testid="profile-info-card"><slot name="support" /><slot name="settings" /></div>' },
+          ProfileBalanceNotifyCard: { template: '<div data-testid="profile-balance-notify-card" />' },
+          ProfilePasswordForm: { template: '<div data-testid="profile-password-form" />' },
+          ProfileTotpCard: { template: '<div data-testid="profile-totp-card" />' },
+          ProfilePasskeyCard: { template: '<div data-testid="profile-passkey-card" />' },
+          ProfilePersonalKeysCard: { template: '<div data-testid="profile-personal-keys-card" />' },
+          PearlPointsAccount: { template: '<div data-testid="profile-points-account" />' },
+          Icon: true
+        }
+      }
+    })
+
+    await flushPromises()
+
+    const tablist = wrapper.get('[role="tablist"]')
+    const pointsTab = tablist.get('#profile-tab-points')
+    const passwordTab = tablist.get('#profile-tab-password')
+    const pointsPanel = wrapper.get('#profile-points')
+    const passwordPanel = wrapper.get('#profile-password')
+
+    expect(pointsTab.attributes('aria-selected')).toBe('true')
+    expect(passwordTab.attributes('aria-selected')).toBe('false')
+    expect(pointsPanel.attributes('style') || '').not.toContain('display: none')
+    expect(passwordPanel.attributes('style') || '').toContain('display: none')
+
+    await passwordTab.trigger('click')
+
+    expect(pointsTab.attributes('aria-selected')).toBe('false')
+    expect(passwordTab.attributes('aria-selected')).toBe('true')
+    expect(pointsPanel.attributes('style') || '').toContain('display: none')
+    expect(passwordPanel.attributes('style') || '').not.toContain('display: none')
   })
 })

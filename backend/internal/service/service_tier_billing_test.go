@@ -69,6 +69,14 @@ func TestApplyServiceTierBillingResolutionOnlyRewritesDowngrades(t *testing.T) {
 	})
 
 	for _, accountType := range []string{AccountTypeOAuth, AccountTypeSetupToken} {
+		t.Run("codex "+accountType+" ultrafast accepts default downgrade", func(t *testing.T) {
+			requested := "ultrafast"
+			result := &OpenAIForwardResult{ServiceTier: &requested, UpstreamResponseServiceTier: "default"}
+			resolution := ApplyOpenAIServiceTierBillingResolution(&Account{Platform: PlatformOpenAI, Type: accountType}, result)
+			require.True(t, resolution.Downgraded)
+			require.Equal(t, "default", *result.ServiceTier)
+		})
+
 		t.Run("codex "+accountType+" keeps outbound priority despite default echo", func(t *testing.T) {
 			requested := "priority"
 			result := &OpenAIForwardResult{ServiceTier: &requested, UpstreamResponseServiceTier: "default"}

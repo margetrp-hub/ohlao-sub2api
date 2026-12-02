@@ -2311,6 +2311,18 @@ func openAIGroupForcedServiceTier(ctx context.Context, account *Account, model s
 	return ""
 }
 
+// Group UltraFast model rules take precedence over the group's ordinary priority
+// tier. Global pass/filter/block policy still applies to the final tier.
+func forcedOpenAIServiceTier(ctx context.Context, account *Account, model string) string {
+	if ctx != nil && account != nil && account.Platform == PlatformOpenAI {
+		group, _ := ctx.Value(ctxkey.Group).(*Group)
+		if IsGroupContextValid(group) && group.openAIUltrafastForModel(model) != nil {
+			return OpenAIFastTierUltrafast
+		}
+	}
+	return openAIGroupForcedServiceTier(ctx, account, model)
+}
+
 // applyOpenAIFastPolicyToBody applies the OpenAI fast policy to a raw request
 // body. When action=filter it removes the service_tier field; when
 // action=block it returns (body, *OpenAIFastBlockedError). On pass it
@@ -2332,10 +2344,10 @@ func (s *OpenAIGatewayService) applyOpenAIFastPolicyToBody(ctx context.Context, 
 	if len(body) == 0 {
 		return body, nil
 	}
-	if forcedTier := openAIGroupForcedServiceTier(ctx, account, model); forcedTier != "" {
+	if forcedTier := forcedOpenAIServiceTier(ctx, account, model); forcedTier != "" {
 		updated, err := sjson.SetBytes(body, "service_tier", forcedTier)
 		if err != nil {
-			return body, fmt.Errorf("force group service_tier %s on body: %w", forcedTier, err)
+			return body, fmt.Errorf("force service_tier %s on body: %w", forcedTier, err)
 		}
 		body = updated
 	}
@@ -2460,10 +2472,10 @@ func (s *OpenAIGatewayService) applyOpenAIFastPolicyToWSResponseCreate(
 	if frameType != "response.create" {
 		return frame, nil, nil
 	}
-	if forcedTier := openAIGroupForcedServiceTier(ctx, account, model); forcedTier != "" {
+	if forcedTier := forcedOpenAIServiceTier(ctx, account, model); forcedTier != "" {
 		updated, err := sjson.SetBytes(frame, "service_tier", forcedTier)
 		if err != nil {
-			return frame, nil, fmt.Errorf("force group service_tier %s in ws frame: %w", forcedTier, err)
+			return frame, nil, fmt.Errorf("force service_tier %s in ws frame: %w", forcedTier, err)
 		}
 		frame = updated
 	}

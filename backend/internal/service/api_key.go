@@ -28,14 +28,17 @@ func IsWindowExpired(windowStart *time.Time, duration time.Duration) bool {
 }
 
 type APIKey struct {
-	ID          int64
-	UserID      int64
-	Key         string
-	Name        string
-	GroupID     *int64
-	Status      string
-	IPWhitelist []string
-	IPBlacklist []string
+	Membership           *MembershipTier `json:"-"` // immutable, request-only; never persisted/cached
+	ID                   int64
+	UserID               int64
+	Key                  string
+	Name                 string
+	GroupID              *int64
+	GroupFallbackEnabled bool
+	FallbackGroupIDs     []int64
+	Status               string
+	IPWhitelist          []string
+	IPBlacklist          []string
 	// 预编译的 IP 规则，用于认证热路径避免重复 ParseIP/ParseCIDR。
 	CompiledIPWhitelist *ip.CompiledIPRules `json:"-"`
 	CompiledIPBlacklist *ip.CompiledIPRules `json:"-"`
@@ -46,6 +49,7 @@ type APIKey struct {
 	User                *User
 	Group               *Group
 	CurrentConcurrency  int
+	MaxConcurrency      int // Concurrent request limit for this API key (0 = unlimited)
 
 	// Quota fields
 	Quota     float64    // Quota limit in USD (0 = unlimited)

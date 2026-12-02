@@ -479,19 +479,29 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 	//   2) usageLogSuccessFilterUL 会把 actual_cost = 0 的失败 placeholder 行排除，
 	//      而 totalStatsQuery/todayStatsQuery 没有这层过滤、会把这些行的 request 计数算进去。
 	platformQuery := `
+		WITH usage_pairs AS (
+			SELECT ul.group_id, ul.account_id,
+				COUNT(*) AS total_requests,
+				SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens) AS total_tokens,
+				SUM(ul.actual_cost) AS total_actual_cost,
+				COUNT(*) FILTER (WHERE ul.created_at >= $2) AS today_requests,
+				SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens) FILTER (WHERE ul.created_at >= $2) AS today_tokens,
+				SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2) AS today_actual_cost
+			FROM usage_logs ul
+			WHERE ul.user_id = $1 AND ` + usageLogSuccessFilterUL + `
+			GROUP BY ul.group_id, ul.account_id
+		)
 		SELECT
 			` + usageLogEffectivePlatformExpr + ` as platform,
-			COUNT(*) as total_requests,
-			COALESCE(SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens), 0) as total_tokens,
-			COALESCE(SUM(ul.actual_cost), 0) as total_actual_cost,
-			COUNT(*) FILTER (WHERE ul.created_at >= $2) as today_requests,
-			COALESCE(SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens) FILTER (WHERE ul.created_at >= $2), 0) as today_tokens,
-			COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2), 0) as today_actual_cost
-		FROM usage_logs ul
+			SUM(ul.total_requests) as total_requests,
+			COALESCE(SUM(ul.total_tokens), 0) as total_tokens,
+			COALESCE(SUM(ul.total_actual_cost), 0) as total_actual_cost,
+			SUM(ul.today_requests) as today_requests,
+			COALESCE(SUM(ul.today_tokens), 0) as today_tokens,
+			COALESCE(SUM(ul.today_actual_cost), 0) as today_actual_cost
+		FROM usage_pairs ul
 		LEFT JOIN groups g ON g.id = ul.group_id
 		LEFT JOIN accounts a ON a.id = ul.account_id
-		WHERE ul.user_id = $1
-		  AND ` + usageLogSuccessFilterUL + `
 		GROUP BY ` + usageLogEffectivePlatformExpr + `
 		HAVING ` + usageLogEffectivePlatformExpr + ` IS NOT NULL AND ` + usageLogEffectivePlatformExpr + ` <> ''
 		ORDER BY total_actual_cost DESC

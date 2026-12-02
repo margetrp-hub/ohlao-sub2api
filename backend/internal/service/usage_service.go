@@ -128,6 +128,19 @@ func (s *UsageService) Create(ctx context.Context, req CreateUsageLogRequest) (*
 			return nil, fmt.Errorf("update user balance: %w", err)
 		}
 		balanceUpdated = true
+		// Legacy explicit usage creation still owns an Ent transaction. Persist
+		// the same money fact before committing, independently of log retention.
+		client := s.entClient
+		if tx := dbent.TxFromContext(txCtx); tx != nil {
+			client = tx.Client()
+		}
+		requestID := usageLog.RequestID
+		if requestID == "" {
+			requestID = fmt.Sprintf("retained-log:%d", usageLog.ID)
+		}
+		if _, err := client.ExecContext(txCtx, `SELECT ohlao_record_consumption($1, $2, $3, $4, NOW(), 'billing')`, req.UserID, req.APIKeyID, requestID, req.ActualCost); err != nil {
+			return nil, fmt.Errorf("record user consumption: %w", err)
+		}
 	}
 
 	if tx != nil {

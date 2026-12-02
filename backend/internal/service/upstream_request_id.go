@@ -10,7 +10,7 @@ import (
 )
 
 // AccountExtraUpstreamRequestIDHeader 是账户 extra 中的键，值为直接上游声明请求标识的响应头名。
-// 未指定时不记录上游请求标识。
+// OpenAI API key 账户未指定时兼容读取 X-Request-ID / X-Client-Request-ID。
 const AccountExtraUpstreamRequestIDHeader = "upstream_request_id_header"
 
 const (
@@ -40,6 +40,24 @@ func UpstreamRequestIDFromHeaders(account *Account, h http.Header) string {
 	return strings.TrimSpace(h.Get(name))
 }
 
+// openAIUpstreamRequestID keeps the direct upstream's correlation ID on both
+// successful and interrupted OpenAI requests. Sub2API-compatible suppliers may
+// return only X-Client-Request-ID; it is a response ID, not the caller's input.
+// An explicitly configured header remains authoritative, even when absent.
+// Use only for correlation and diagnostics, never as a local billing dedup key.
+func openAIUpstreamRequestID(account *Account, h http.Header) string {
+	if UpstreamRequestIDHeaderName(account) != "" {
+		return UpstreamRequestIDFromHeaders(account, h)
+	}
+	if id := strings.TrimSpace(h.Get("X-Request-ID")); id != "" {
+		return id
+	}
+	if account != nil && account.Platform == PlatformOpenAI && account.Type == AccountTypeAPIKey {
+		return strings.TrimSpace(h.Get("X-Client-Request-ID"))
+	}
+	return ""
+}
+
 // usageUpstreamRequestIDPtr 生成落库到 usage_logs.upstream_request_id 的值。
 // WS 轮次没有 HTTP 响应头，保持 nil；超长时截断到列宽而不是让整条用量行失败。
 func usageUpstreamRequestIDPtr(account *Account, h http.Header, wsMode bool) *string {
@@ -47,6 +65,9 @@ func usageUpstreamRequestIDPtr(account *Account, h http.Header, wsMode bool) *st
 		return nil
 	}
 	id := UpstreamRequestIDFromHeaders(account, h)
+	if account != nil && account.Platform == PlatformOpenAI && account.Type == AccountTypeAPIKey {
+		id = openAIUpstreamRequestID(account, h)
+	}
 	if id == "" {
 		return nil
 	}

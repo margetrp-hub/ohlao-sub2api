@@ -358,10 +358,16 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 			if errors.As(err, &failoverErr) {
 				// Can't failover if streaming content already sent
 				if c.Writer.Size() != writerSizeBeforeForward {
+					h.gatewayService.ObserveAccountCircuitFailure(requestCtx, account, failoverErr)
 					h.handleResponsesFailoverExhausted(c, failoverErr, true)
 					return
 				}
 				action := fs.HandleFailoverError(requestCtx, h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+				if action != FailoverCanceled {
+					if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || action == FailoverExhausted {
+						h.gatewayService.ObserveAccountCircuitFailure(requestCtx, account, failoverErr)
+					}
+				}
 				switch action {
 				case FailoverContinue:
 					continue
@@ -373,6 +379,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 					return
 				}
 			}
+			h.gatewayService.ObserveAccountCircuitFailure(requestCtx, account, err)
 			upstreamErrorAlreadyCommunicated := gatewayForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
 			wroteFallback := false
 			if !upstreamErrorAlreadyCommunicated {
@@ -394,6 +401,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 		}
 
 		// 6. Record usage
+		h.gatewayService.ObserveAccountCircuitSuccess(account)
 		submitForwardUsage(result)
 		return
 	}
@@ -411,12 +419,16 @@ func (h *GatewayHandler) responsesErrorResponse(c *gin.Context, status int, code
 
 // handleResponsesFailoverExhausted writes a failover-exhausted error in Responses format.
 func (h *GatewayHandler) handleResponsesFailoverExhausted(c *gin.Context, lastErr *service.UpstreamFailoverError, streamStarted bool) {
+	markGroupFallbackExhausted(c, lastErr)
 	if lastErr != nil {
 		copyFailoverRetryAfter(c, lastErr.ResponseHeaders)
 	}
 	statusCode := http.StatusBadGateway
 	if lastErr != nil && lastErr.StatusCode > 0 {
 		statusCode = lastErr.StatusCode
+	}
+	if lastErr != nil && service.IsSensitiveUpstreamFinancialOrCredentialError(lastErr.StatusCode, lastErr.ResponseBody, service.ExtractUpstreamErrorMessage(lastErr.ResponseBody)) {
+		statusCode = http.StatusBadGateway
 	}
 	status, code, message := statusCode, "server_error", "All available accounts exhausted"
 	if lastErr != nil && lastErr.IsCredentialFailure() {

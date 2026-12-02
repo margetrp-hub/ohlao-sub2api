@@ -148,6 +148,11 @@ type RedeemService struct {
 	entClient            *dbent.Client
 	authCacheInvalidator APIKeyAuthCacheInvalidator
 	affiliateService     *AffiliateService
+	subsiteService       *SubsiteService
+}
+
+func (s *RedeemService) SetSubsiteService(subsiteService *SubsiteService) {
+	s.subsiteService = subsiteService
 }
 
 // NewRedeemService 创建兑换码服务实例
@@ -461,6 +466,16 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
 	}
 
+	var redeemCodeSubsiteID *int64
+	if s.subsiteService != nil && rateLimitPolicy == enforceRedeemRateLimit {
+		var subErr error
+		redeemCodeSubsiteID, subErr = s.subsiteService.ValidateRedeemCodeForUser(ctx, redeemCode.ID, userID)
+		if subErr != nil {
+			s.incrementRedeemErrorCount(ctx, userID)
+			return nil, subErr
+		}
+	}
+
 	// 获取用户信息
 	_, err = s.userRepo.GetByID(ctx, userID)
 	if err != nil {
@@ -550,7 +565,8 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	s.invalidateRedeemCaches(ctx, userID, redeemCode)
 
 	// 余额类正数兑换码触发邀请返利（best-effort，失败不影响兑换结果）
-	if redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 {
+	// 分站专属卡密已由分站站长出资发放，不再重复触发邀请返利。
+	if redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 && redeemCodeSubsiteID == nil {
 		s.tryAccrueAffiliateRebateForRedeem(ctx, userID, redeemCode.Value)
 	}
 

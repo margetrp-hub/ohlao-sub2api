@@ -1,0 +1,648 @@
+package service
+
+import (
+	"bytes"
+	"context"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
+	"github.com/stretchr/testify/require"
+)
+
+type stubTicketRepo struct {
+	mu          sync.Mutex
+	nextTicket     int64
+	nextMsg        int64
+	nextAtt        int64
+	nextProfile    int64
+	tickets        map[int64]*SupportTicket
+	attachments    map[int64]*TicketAttachment
+	orders         map[int64]*InvoiceableOrder
+	invoicedOrders map[int64]string
+	lastProfile    map[int64]*InvoiceProfile
+	savedProfiles  map[int64][]InvoiceProfile
+	ownerEmail     string
+	adminEmails    []string
+	userEmails     map[int64]string
+}
+
+func newStubTicketRepo() *stubTicketRepo {
+	return &stubTicketRepo{
+		nextTicket:     1,
+		nextMsg:        1,
+		nextAtt:        1,
+		nextProfile:    1,
+		tickets:        make(map[int64]*SupportTicket),
+		attachments:    make(map[int64]*TicketAttachment),
+		orders:         make(map[int64]*InvoiceableOrder),
+		invoicedOrders: make(map[int64]string),
+		lastProfile:    make(map[int64]*InvoiceProfile),
+		savedProfiles:  make(map[int64][]InvoiceProfile),
+		ownerEmail:     "owner@subsite.example.com",
+		adminEmails:    []string{"admin@main.example.com"},
+		userEmails: map[int64]string{
+			100: "mainuser@example.com",
+			200: "subuser@example.com",
+		},
+	}
+}
+
+func (r *stubTicketRepo) cloneTicket(t *SupportTicket, includeInternal bool) *SupportTicket {
+	if t == nil {
+		return nil
+	}
+	cp := *t
+	if t.Invoice != nil {
+		invCopy := *t.Invoice
+		invCopy.OrderIDs = append([]int64(nil), t.Invoice.OrderIDs...)
+		invCopy.Orders = append([]TicketInvoiceOrderItem(nil), t.Invoice.Orders...)
+		cp.Invoice = &invCopy
+	}
+	msgs := make([]TicketMessage, 0, len(t.Messages))
+	for _, m := range t.Messages {
+		if !includeInternal && m.IsInternalNote {
+			continue
+		}
+		mc := m
+		mc.Attachments = append([]TicketAttachment(nil), m.Attachments...)
+		msgs = append(msgs, mc)
+	}
+	cp.Messages = msgs
+	return &cp
+}
+
+func (r *stubTicketRepo) CreateTicketAtomic(_ context.Context, ticket *SupportTicket, initialMsg *TicketMessage, attachmentIDs []int64) (*SupportTicket, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id := r.nextTicket
+	r.nextTicket++
+	now := time.Now().UTC()
+	t := *ticket
+	t.ID = id
+	t.CreatedAt = now
+	t.UpdatedAt = now
+	if ticket.Invoice != nil {
+		invCopy := *ticket.Invoice
+		var totalCents int64
+		invCopy.Orders = make([]TicketInvoiceOrderItem, 0, len(ticket.Invoice.OrderIDs))
+		for _, oid := range ticket.Invoice.OrderIDs {
+			ord, ok := r.orders[oid]
+			if !ok || ord.InvoiceableAmt <= 0 {
+				return nil, ErrTicketInvoiceOrderInvalid
+			}
+			if _, exists := r.invoicedOrders[oid]; exists {
+				return nil, ErrTicketInvoiceAlreadyApplied
+			}
+			cents := int64(math.Round(ord.InvoiceableAmt * 100))
+			totalCents += cents
+			invCopy.Orders = append(invCopy.Orders, TicketInvoiceOrderItem{
+				PaymentOrderID: ord.OrderID,
+				OrderNo:        ord.OrderNo,
+				OrderType:      ord.OrderType,
+				PayAmount:      float64(cents) / 100,
+				PaidAt:         ord.PaidAt,
+				Status:         "active",
+			})
+		}
+		for _, oid := range ticket.Invoice.OrderIDs {
+			r.invoicedOrders[oid] = t.TicketNo
+		}
+		invCopy.TotalAmount = float64(totalCents) / 100
+		invCopy.OrderCount = len(invCopy.Orders)
+		invCopy.CreatedAt = now
+		t.Invoice = &invCopy
+		r.lastProfile[t.UserID] = &InvoiceProfile{
+			InvoiceType:    invCopy.InvoiceType,
+			Title:          invCopy.Title,
+			TaxID:          invCopy.TaxID,
+			ReceiveEmail:   invCopy.ReceiveEmail,
+			BankName:       invCopy.BankName,
+			BankAccount:    invCopy.BankAccount,
+			CompanyAddress: invCopy.CompanyAddress,
+			CompanyPhone:   invCopy.CompanyPhone,
+		}
+	}
+	msg := *initialMsg
+	msg.ID = r.nextMsg
+	r.nextMsg++
+	msg.TicketID = id
+	msg.CreatedAt = now
+	for _, aid := range attachmentIDs {
+		att, ok := r.attachments[aid]
+		if !ok || att.UploaderUserID != initialMsg.SenderUserID || att.TicketID != nil {
+			return nil, ErrTicketAttachmentInvalid
+		}
+		tid, mid := id, msg.ID
+		att.TicketID = &tid
+		att.MessageID = &mid
+		msg.Attachments = append(msg.Attachments, *att)
+	}
+	t.Messages = []TicketMessage{msg}
+	r.tickets[id] = &t
+	return r.cloneTicket(&t, true), nil
+}
+
+func (r *stubTicketRepo) GetTicketByID(_ context.Context, id int64, includeInternalNotes bool) (*SupportTicket, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.tickets[id]
+	if !ok {
+		return nil, ErrTicketNotFound
+	}
+	return r.cloneTicket(t, includeInternalNotes), nil
+}
+
+func (r *stubTicketRepo) ListTickets(_ context.Context, filter TicketListFilter) ([]SupportTicket, *TicketSummary, *pagination.PaginationResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]SupportTicket, 0)
+	for _, t := range r.tickets {
+		if filter.UserID > 0 && t.UserID != filter.UserID {
+			continue
+		}
+		if filter.SubsiteID > 0 && (t.SubsiteID == nil || *t.SubsiteID != filter.SubsiteID) {
+			continue
+		}
+		if filter.Scope != "" && filter.Scope != "all" && t.HandlerScope != filter.Scope {
+			continue
+		}
+		out = append(out, *r.cloneTicket(t, false))
+	}
+	return out, &TicketSummary{Total: int64(len(out))}, &pagination.PaginationResult{Total: int64(len(out)), Page: 1, PageSize: 20, Pages: 1}, nil
+}
+
+func (r *stubTicketRepo) CountUserUnread(_ context.Context, userID int64) (int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var n int64
+	for _, t := range r.tickets {
+		if t.UserID == userID && t.UserUnread {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (r *stubTicketRepo) MarkTicketRead(_ context.Context, id int64, markUserRead, markStaffRead bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.tickets[id]
+	if !ok {
+		return ErrTicketNotFound
+	}
+	if markUserRead {
+		t.UserUnread = false
+	}
+	if markStaffRead {
+		t.StaffUnread = false
+	}
+	return nil
+}
+
+func (r *stubTicketRepo) AddReplyAtomic(_ context.Context, input TicketReplyInput, setUserUnread, setStaffUnread *bool) (*TicketMessage, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.tickets[input.TicketID]
+	if !ok {
+		return nil, ErrTicketNotFound
+	}
+	now := time.Now().UTC()
+	msg := TicketMessage{
+		ID:             r.nextMsg,
+		TicketID:       input.TicketID,
+		SenderUserID:   input.SenderUserID,
+		SenderRole:     input.SenderRole,
+		Body:           input.Body,
+		IsInternalNote: input.IsInternalNote,
+		CreatedAt:      now,
+	}
+	r.nextMsg++
+	for _, aid := range input.AttachmentIDs {
+		att, ok := r.attachments[aid]
+		if !ok || att.UploaderUserID != input.SenderUserID || att.TicketID != nil {
+			return nil, ErrTicketAttachmentInvalid
+		}
+		tid, mid := input.TicketID, msg.ID
+		att.TicketID = &tid
+		att.MessageID = &mid
+		msg.Attachments = append(msg.Attachments, *att)
+	}
+	t.Messages = append(t.Messages, msg)
+	if input.NextStatus != "" {
+		t.Status = input.NextStatus
+	}
+	if setUserUnread != nil {
+		t.UserUnread = *setUserUnread
+	}
+	if setStaffUnread != nil {
+		t.StaffUnread = *setStaffUnread
+	}
+	cp := msg
+	return &cp, nil
+}
+
+func (r *stubTicketRepo) UpdateTicketStatusOrPriority(_ context.Context, id int64, status, priority *string) (*SupportTicket, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.tickets[id]
+	if !ok {
+		return nil, ErrTicketNotFound
+	}
+	if status != nil {
+		t.Status = *status
+	}
+	if priority != nil {
+		t.Priority = *priority
+	}
+	return r.cloneTicket(t, true), nil
+}
+
+func (r *stubTicketRepo) EscalateTicketAtomic(_ context.Context, id int64, actorUserID int64, note string) (*SupportTicket, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.tickets[id]
+	if !ok {
+		return nil, ErrTicketNotFound
+	}
+	if t.HandlerScope == TicketHandlerScopeAdmin {
+		return nil, ErrTicketAlreadyEscalated
+	}
+	now := time.Now().UTC()
+	t.HandlerScope = TicketHandlerScopeAdmin
+	t.EscalatedAt = &now
+	t.EscalatedBy = &actorUserID
+	t.EscalationNote = note
+	t.StaffUnread = true
+	t.Messages = append(t.Messages, TicketMessage{
+		ID:             r.nextMsg,
+		TicketID:       id,
+		SenderUserID:   actorUserID,
+		SenderRole:     TicketRoleSystem,
+		Body:           "escalated: " + note,
+		IsInternalNote: true,
+		CreatedAt:      now,
+	})
+	r.nextMsg++
+	return r.cloneTicket(t, true), nil
+}
+
+func (r *stubTicketRepo) CreateAttachment(_ context.Context, att *TicketAttachment) (*TicketAttachment, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id := r.nextAtt
+	r.nextAtt++
+	cp := *att
+	cp.ID = id
+	cp.CreatedAt = time.Now().UTC()
+	r.attachments[id] = &cp
+	out := cp
+	return &out, nil
+}
+
+func (r *stubTicketRepo) GetAttachmentByID(_ context.Context, id int64) (*TicketAttachment, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	att, ok := r.attachments[id]
+	if !ok {
+		return nil, ErrTicketAttachmentMissing
+	}
+	cp := *att
+	return &cp, nil
+}
+
+func (r *stubTicketRepo) ListInvoiceableOrders(_ context.Context, userID int64) ([]InvoiceableOrder, *InvoiceProfile, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]InvoiceableOrder, 0, len(r.orders))
+	for _, ord := range r.orders {
+		cp := *ord
+		if tNo, ok := r.invoicedOrders[ord.OrderID]; ok {
+			cp.AlreadyInvoiced = true
+			cp.InvoiceTicketNo = tNo
+		}
+		out = append(out, cp)
+	}
+	return out, r.lastProfile[userID], nil
+}
+
+func (r *stubTicketRepo) ListInvoiceProfiles(_ context.Context, userID int64) ([]InvoiceProfile, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]InvoiceProfile(nil), r.savedProfiles[userID]...), nil
+}
+
+func (r *stubTicketRepo) UpsertInvoiceProfile(_ context.Context, userID int64, profile InvoiceProfile) (*InvoiceProfile, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	list := r.savedProfiles[userID]
+	for i := range list {
+		if (profile.ID > 0 && list[i].ID == profile.ID) ||
+			(list[i].InvoiceType == profile.InvoiceType && list[i].Title == profile.Title && list[i].TaxID == profile.TaxID) {
+			profile.ID = list[i].ID
+			list[i] = profile
+			r.savedProfiles[userID] = list
+			cp := profile
+			return &cp, nil
+		}
+	}
+	profile.ID = r.nextProfile
+	r.nextProfile++
+	r.savedProfiles[userID] = append([]InvoiceProfile{profile}, list...)
+	cp := profile
+	return &cp, nil
+}
+
+func (r *stubTicketRepo) DeleteInvoiceProfile(_ context.Context, userID, profileID int64) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	list := r.savedProfiles[userID]
+	out := make([]InvoiceProfile, 0, len(list))
+	for _, p := range list {
+		if p.ID != profileID {
+			out = append(out, p)
+		}
+	}
+	r.savedProfiles[userID] = out
+	return nil
+}
+
+func (r *stubTicketRepo) GetNotificationTargets(_ context.Context, ticketID int64) (*TicketNotificationTarget, []string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.tickets[ticketID]
+	if !ok {
+		return nil, nil, ErrTicketNotFound
+	}
+	tgt := &TicketNotificationTarget{
+		UserEmail:        r.userEmails[t.UserID],
+		UserUsername:     "tester",
+		SubsiteID:        t.SubsiteID,
+		SubsiteName:      "Subsite Alpha",
+		SubsiteDomain:    "alpha.example.com",
+		SubsiteOwnerMail: r.ownerEmail,
+	}
+	return tgt, append([]string(nil), r.adminEmails...), nil
+}
+
+type stubTicketEmailSender struct {
+	mu    sync.Mutex
+	calls []struct{ category, to, subject, body string }
+}
+
+func (s *stubTicketEmailSender) SendGuardedEmail(_ context.Context, category, to, subject, body string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls = append(s.calls, struct{ category, to, subject, body string }{category, to, subject, body})
+	return nil
+}
+
+func TestTicketService_RoutingScreenshotsEscalationAndNotifications(t *testing.T) {
+	ctx := context.Background()
+	settingValues := map[string]string{
+		SettingKeyTicketEnabled:            "true",
+		SettingKeyTicketEmailNotifyEnabled: "true",
+		SettingKeySiteName:                 "Sub2API",
+		SettingKeyFrontendURL:              "https://api.example.com",
+	}
+	settingRepo := &stubSubsiteSettingRepo{values: settingValues}
+	settingSvc := NewSettingService(settingRepo, nil)
+
+	subRepo := newStubCommerceRepo()
+	subRepo.userSubsite[200] = 10
+	subSvc := NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+	ticketRepo := newStubTicketRepo()
+	mailer := &stubTicketEmailSender{}
+	svc := NewTicketService(ticketRepo, settingSvc, nil, subSvc, &config.Config{})
+	svc.SetEmailSender(mailer)
+	tmpDir := t.TempDir()
+	svc.SetStorageDir(tmpDir)
+
+	// 1. Screenshot upload validation: reject SVG & accept real PNG header
+	_, err := svc.UploadScreenshot(ctx, 200, "xss.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`))
+	require.ErrorIs(t, err, ErrTicketAttachmentInvalid)
+
+	pngBytes := append([]byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}, bytes.Repeat([]byte{0x00}, 32)...)
+	att, err := svc.UploadScreenshot(ctx, 200, "err<script>.png", pngBytes)
+	require.NoError(t, err)
+	require.Equal(t, "image/png", att.MimeType)
+	require.True(t, strings.HasSuffix(att.StorageKey, ".png"))
+	_, statErr := os.Stat(filepath.Join(tmpDir, filepath.FromSlash(att.StorageKey)))
+	require.NoError(t, statErr)
+
+	// 2. Subsite user creates ticket -> routed to subsite_owner + notifies subsite owner email
+	subTicket, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:        200,
+		Subject:       "额度异常 <script>alert(1)</script>",
+		Category:      TicketCategoryAPIError,
+		Priority:      TicketPriorityHigh,
+		Body:          "请求报错请协助核查",
+		AttachmentIDs: []int64{att.ID},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, subTicket.SubsiteID)
+	require.Equal(t, int64(10), *subTicket.SubsiteID)
+	require.Equal(t, TicketHandlerScopeSubsiteOwner, subTicket.HandlerScope)
+	require.Len(t, subTicket.Messages, 1)
+	require.Len(t, subTicket.Messages[0].Attachments, 1)
+	svc.WaitNotifications()
+
+	mailer.mu.Lock()
+	require.Len(t, mailer.calls, 1)
+	require.Equal(t, "owner@subsite.example.com", mailer.calls[0].to)
+	require.NotContains(t, mailer.calls[0].body, "<script>alert(1)</script>")
+	mailer.mu.Unlock()
+
+	// 3. Other subsite owner (20) cannot read or download attachments of subsite 10
+	_, err = svc.GetSubsiteTicket(ctx, 20, subTicket.ID)
+	require.ErrorIs(t, err, ErrTicketForbidden)
+	_, _, err = svc.OpenAttachment(ctx, 2000, false, 20, subTicket.ID, att.ID)
+	require.ErrorIs(t, err, ErrTicketForbidden)
+
+	// Owning subsite (10) & ticket author (200) & admin can read attachment
+	_, path, err := svc.OpenAttachment(ctx, 1000, false, 10, subTicket.ID, att.ID)
+	require.NoError(t, err)
+	require.NotEmpty(t, path)
+
+	// 4. Escalate to main admin -> hides internal note from end user & notifies admin
+	escalated, err := svc.EscalateToAdmin(ctx, 10, 1000, subTicket.ID, "需主站排查上游通道日志")
+	require.NoError(t, err)
+	require.Equal(t, TicketHandlerScopeAdmin, escalated.HandlerScope)
+	svc.WaitNotifications()
+
+	mailer.mu.Lock()
+	require.Len(t, mailer.calls, 2)
+	require.Equal(t, "admin@main.example.com", mailer.calls[1].to)
+	mailer.mu.Unlock()
+
+	userView, err := svc.GetUserTicket(ctx, 200, subTicket.ID)
+	require.NoError(t, err)
+	for _, m := range userView.Messages {
+		require.False(t, m.IsInternalNote)
+	}
+
+	// 5. Admin replies -> notifies user using subsite brand/domain, then notify switch off disables mail
+	_, err = svc.ReplyAsAdmin(ctx, 1, subTicket.ID, "已联系上游恢复，请重试", false, nil, TicketStatusResolved)
+	require.NoError(t, err)
+	svc.WaitNotifications()
+	mailer.mu.Lock()
+	require.Len(t, mailer.calls, 3)
+	require.Equal(t, "subuser@example.com", mailer.calls[2].to)
+	require.Contains(t, mailer.calls[2].subject, "Subsite Alpha")
+	require.Contains(t, mailer.calls[2].body, "https://alpha.example.com/tickets")
+	mailer.mu.Unlock()
+
+	// Main-site user ticket routes straight to admin; when email notify disabled, no email fires
+	settingValues[SettingKeyTicketEmailNotifyEnabled] = "false"
+	mainTicket, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:  100,
+		Subject: "主站充值核对",
+		Body:    "订单未到账",
+	})
+	require.NoError(t, err)
+	require.Nil(t, mainTicket.SubsiteID)
+	require.Equal(t, TicketHandlerScopeAdmin, mainTicket.HandlerScope)
+	svc.WaitNotifications()
+	mailer.mu.Lock()
+	require.Len(t, mailer.calls, 3)
+	mailer.mu.Unlock()
+
+	// 6. Disabling ticket master switch blocks new ticket creation
+	settingValues[SettingKeyTicketEnabled] = "false"
+	_, err = svc.CreateUserTicket(ctx, CreateTicketInput{UserID: 100, Subject: "x", Body: "y"})
+	require.ErrorIs(t, err, ErrTicketDisabled)
+}
+
+func TestTicketService_InvoiceMultiOrderAndDeduplication(t *testing.T) {
+	repo := newStubTicketRepo()
+	now := time.Now().UTC()
+	repo.orders[501] = &InvoiceableOrder{
+		OrderID:        501,
+		OrderNo:        "PAY20261201001",
+		OrderType:      "balance",
+		PaymentType:    "alipay",
+		PayAmount:      100.00,
+		InvoiceableAmt: 100.00,
+		PaidAt:         &now,
+		CreatedAt:      now,
+	}
+	repo.orders[502] = &InvoiceableOrder{
+		OrderID:        502,
+		OrderNo:        "PAY20261201002",
+		OrderType:      "subscription",
+		PaymentType:    "wxpay",
+		PayAmount:      49.50,
+		InvoiceableAmt: 49.50,
+		PaidAt:         &now,
+		CreatedAt:      now,
+	}
+
+	settingRepo := &stubSubsiteSettingRepo{values: map[string]string{
+		SettingKeyTicketEnabled:            "true",
+		SettingKeyTicketEmailNotifyEnabled: "true",
+		SettingKeySiteName:                 "Sub2API Demo",
+		SettingKeyFrontendURL:              "https://api.example.com",
+	}}
+	settingSvc := NewSettingService(settingRepo, nil)
+	subRepo := newStubCommerceRepo()
+	subRepo.userSubsite[200] = 10
+	subSvc := NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+	mailer := &stubTicketEmailSender{}
+	svc := NewTicketService(repo, settingSvc, nil, subSvc, &config.Config{})
+	svc.SetEmailSender(mailer)
+	ctx := context.Background()
+
+	// 1. Company invoice without tax_id must fail
+	_, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Category: TicketCategoryInvoice,
+		Invoice: &CreateTicketInvoiceInput{
+			InvoiceType:  TicketInvoiceTypeCompanyNormal,
+			Title:        "星河科技有限公司",
+			ReceiveEmail: "finance@xinghe.test",
+			OrderIDs:     []int64{501},
+		},
+	})
+	require.ErrorIs(t, err, ErrTicketInvalidInput)
+
+	// 2. Multi-order invoice creates ticket with fixed "信息技术服务费" and routes to admin even for subsite user
+	created, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Category: TicketCategoryInvoice,
+		Invoice: &CreateTicketInvoiceInput{
+			InvoiceType:  TicketInvoiceTypeCompanyNormal,
+			Title:        "星河科技有限公司",
+			TaxID:        "91310000MA1K12345X",
+			ReceiveEmail: "finance@xinghe.test",
+			OrderIDs:     []int64{501, 502, 501},
+		},
+	})
+	require.NoError(t, err)
+	require.Equal(t, TicketCategoryInvoice, created.Category)
+	require.Equal(t, TicketHandlerScopeAdmin, created.HandlerScope)
+	require.NotNil(t, created.Invoice)
+	require.Equal(t, TicketInvoiceItemDefault, created.Invoice.ItemName)
+	require.Equal(t, 2, created.Invoice.OrderCount)
+	require.InDelta(t, 149.50, created.Invoice.TotalAmount, 0.001)
+	svc.WaitNotifications()
+
+	mailer.mu.Lock()
+	require.Len(t, mailer.calls, 1)
+	require.Equal(t, "admin@main.example.com", mailer.calls[0].to)
+	require.Contains(t, mailer.calls[0].body, TicketInvoiceItemDefault)
+	mailer.mu.Unlock()
+
+	// 3. Reusing already-invoiced order fails with conflict
+	_, err = svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Category: TicketCategoryInvoice,
+		Invoice: &CreateTicketInvoiceInput{
+			InvoiceType:  TicketInvoiceTypeCompanyNormal,
+			Title:        "星河科技有限公司",
+			TaxID:        "91310000MA1K12345X",
+			ReceiveEmail: "finance@xinghe.test",
+			OrderIDs:     []int64{502},
+		},
+	})
+	require.ErrorIs(t, err, ErrTicketInvoiceAlreadyApplied)
+
+	// 4. ListUserInvoiceableOrders reports both orders invoiced + last_profile remembered
+	listRes, err := svc.ListUserInvoiceableOrders(ctx, 200)
+	require.NoError(t, err)
+	require.Equal(t, TicketInvoiceItemDefault, listRes.DefaultItemName)
+	require.NotNil(t, listRes.LastProfile)
+	require.Equal(t, "星河科技有限公司", listRes.LastProfile.Title)
+	for _, ord := range listRes.Items {
+		require.True(t, ord.AlreadyInvoiced)
+		require.Equal(t, created.TicketNo, ord.InvoiceTicketNo)
+	}
+
+	// 5. Save, update, list & delete reusable invoice profiles
+	saved1, err := svc.SaveUserInvoiceProfile(ctx, 200, InvoiceProfile{
+		InvoiceType:  TicketInvoiceTypeCompanySpecial,
+		Title:        "未来计算有限公司",
+		TaxID:        "91110000MA0012345Y",
+		ReceiveEmail: "ap@future.test",
+		BankName:     "招商银行北京分行",
+		IsDefault:    true,
+	})
+	require.NoError(t, err)
+	require.Greater(t, saved1.ID, int64(0))
+
+	listAfterSave, err := svc.ListUserInvoiceableOrders(ctx, 200)
+	require.NoError(t, err)
+	require.Len(t, listAfterSave.SavedProfiles, 1)
+	require.Equal(t, "未来计算有限公司", listAfterSave.SavedProfiles[0].Title)
+
+	require.NoError(t, svc.DeleteUserInvoiceProfile(ctx, 200, saved1.ID))
+	listAfterDel, err := svc.ListUserInvoiceableOrders(ctx, 200)
+	require.NoError(t, err)
+	require.Empty(t, listAfterDel.SavedProfiles)
+}

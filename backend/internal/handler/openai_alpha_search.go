@@ -207,6 +207,7 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 		}
 
 		var failoverErr *service.UpstreamFailoverError
+		observeGroupFallbackError(c.Request.Context(), err)
 		if !errors.As(err, &failoverErr) {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, requestedModel, false, result), false, nil, err)
 			if failoverClientGone(c) {
@@ -232,11 +233,19 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 			)
 			return
 		}
+		if !failoverErr.ShouldRetryNextAccount() {
+			h.handleFailoverExhausted(c, failoverErr, false)
+			return
+		}
 		if failoverErr.RetryableOnSameAccount {
-			retryLimit := account.GetPoolModeRetryCount()
-			if sameAccountRetryAllowed(failoverErr, sameAccountRetryCount[account.ID], retryLimit) {
+			retryLimit := effectiveSameAccountRetryLimit(failoverErr, account)
+			retryDelay, retryAllowed := h.prepareOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, sameAccountRetryCount[account.ID], retryLimit)
+			if !failoverErr.ShouldRetryNextAccount() {
+				h.handleFailoverExhausted(c, failoverErr, false)
+				return
+			}
+			if retryAllowed {
 				sameAccountRetryCount[account.ID]++
-				retryDelay := sameAccountRetryDelayFor(failoverErr, sameAccountRetryCount[account.ID])
 				reqLog.Warn("openai_alpha_search.same_account_retry",
 					zap.Int64("account_id", account.ID),
 					zap.Int("upstream_status", failoverErr.StatusCode),
@@ -244,10 +253,11 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 					zap.Int("retry_count", sameAccountRetryCount[account.ID]),
 					zap.Duration("retry_delay", retryDelay),
 				)
-				select {
-				case <-c.Request.Context().Done():
+				if !h.waitOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, retryDelay) {
+					if c.Request.Context().Err() == nil {
+						h.handleFailoverExhausted(c, failoverErr, false)
+					}
 					return
-				case <-time.After(retryDelay):
 				}
 				continue
 			}

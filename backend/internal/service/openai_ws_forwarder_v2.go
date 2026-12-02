@@ -387,8 +387,8 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 	clientDisconnected := false
 	clientDisconnectDrainStartedAt := time.Time{}
 	readTimeout := s.openAIWSReadTimeout()
-	upstreamReadCtx := ctx
-	upstreamReadDetached := false
+	upstreamReadCtx, cancelUpstreamRead := openAIWSDrainReadContext(ctx, readTimeout)
+	defer cancelUpstreamRead()
 	clientRequestCanceled := func() bool {
 		return ctx != nil && errors.Is(ctx.Err(), context.Canceled)
 	}
@@ -398,10 +398,6 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 		}
 		clientDisconnected = true
 		clientDisconnectDrainStartedAt = time.Now()
-		if !upstreamReadDetached {
-			upstreamReadCtx = context.WithoutCancel(ctx)
-			upstreamReadDetached = true
-		}
 		logOpenAIWSModeInfo(
 			"client_disconnected account_id=%d conn_id=%s cause=%s events=%d token_events=%d",
 			account.ID,
@@ -426,8 +422,11 @@ func (s *OpenAIGatewayService) forwardOpenAIWSV2(
 			UpstreamResponseModel:         responseModelObserver.Model(),
 			UpstreamResponseModelConflict: responseModelObserver.Conflict(),
 			UpstreamResponseServiceTier:   responseModelObserver.ServiceTier(),
+			ImageCount:                    imageCounter.Count(),
+			ImageOutputSizes:              imageCounter.Sizes(),
 			ServiceTier:                   resolvedOpenAIUpstreamServiceTierFromObserver(responseModelObserver, extractOpenAIServiceTier(reqBody)),
 			ReasoningEffort:               extractOpenAIReasoningEffort(reqBody, mappedModel, originalModel),
+			RequestedReasoningEffort:      CanonicalRequestedReasoningEffortFromReqBody(reqBody, originalModel, mappedModel),
 			Stream:                        reqStream,
 			OpenAIWSMode:                  true,
 			UpstreamTerminalEvent:         upstreamTerminalEvent,
@@ -523,7 +522,6 @@ readLoop:
 		markClientRequestCanceled()
 		var message []byte
 		var readErr error
-		readUsedDetachedContext := upstreamReadDetached
 		if len(pendingJSONDocuments) > 0 {
 			message = pendingJSONDocuments[0]
 			pendingJSONDocuments = pendingJSONDocuments[1:]
@@ -540,6 +538,11 @@ readLoop:
 				}
 			}
 			message, readErr = lease.ReadMessageWithContextTimeout(upstreamReadCtx, currentReadTimeout)
+			if readErr != nil && upstreamReadCtx.Err() != nil {
+				// Preserve deadline classification when its independent lifecycle
+				// context cancels an active read on the parent's behalf.
+				readErr = context.Cause(upstreamReadCtx)
+			}
 			if readErr == nil {
 				if documents, repaired := splitOpenAIConcatenatedJSONDocuments(message); repaired {
 					logOpenAIWSModeInfo(
@@ -572,7 +575,7 @@ readLoop:
 			if !wroteDownstream {
 				return nil, wrapOpenAIWSFallback("invalid_event_json", errors.New("upstream websocket returned malformed Responses event JSON"))
 			}
-			return nil, errors.New("upstream websocket returned malformed Responses event JSON after downstream output")
+			return openAIResultWithPartialUsage(resultWithUsage(), errors.New("upstream websocket returned malformed Responses event JSON after downstream output"))
 		}
 		if readErr != nil {
 			lease.MarkBroken()
@@ -594,16 +597,13 @@ readLoop:
 				truncateOpenAIWSLogValue(lastEventType, openAIWSLogValueMaxLen),
 			)
 			if clientDisconnected {
-				if !readUsedDetachedContext && errors.Is(readErr, context.Canceled) && clientRequestCanceled() {
-					continue
-				}
 				break
 			}
 			if !wroteDownstream {
 				return nil, wrapOpenAIWSFallback(classifyOpenAIWSReadFallbackReason(readErr), readErr)
 			}
 			setOpsUpstreamError(c, 0, sanitizeUpstreamErrorMessage(readErr.Error()), "")
-			return nil, fmt.Errorf("openai ws read event: %w", readErr)
+			return openAIResultWithPartialUsage(resultWithUsage(), fmt.Errorf("openai ws read event: %w", readErr))
 		}
 		if normalized, changed := normalizeCompletedImageGenerationStatus(message); changed {
 			message = normalized
@@ -736,7 +736,7 @@ readLoop:
 					},
 				})
 			}
-			return nil, fmt.Errorf("openai ws error event: %s", errMsg)
+			return openAIResultWithPartialUsage(resultWithUsage(), fmt.Errorf("openai ws error event: %s", errMsg))
 		}
 
 		if reqStream {
@@ -783,7 +783,7 @@ readLoop:
 	}
 
 	if clientDisconnected && terminalEventCount == 0 {
-		return resultWithUsage(), fmt.Errorf("openai ws stream incomplete after client disconnect: %w", context.Canceled)
+		return openAIResultWithPartialUsage(resultWithUsage(), fmt.Errorf("openai ws stream incomplete after client disconnect: %w", context.Canceled))
 	}
 	if !reqStream {
 		if clientDisconnected {
@@ -850,10 +850,7 @@ readLoop:
 		clientDisconnected,
 	)
 
-	result := resultWithUsage()
-	result.ImageCount = imageCounter.Count()
-	result.ImageOutputSizes = imageCounter.Sizes()
-	return result, nil
+	return resultWithUsage(), nil
 }
 
 // ProxyResponsesWebSocketFromClient 处理客户端入站 WebSocket（OpenAI Responses WS Mode）并转发到上游。

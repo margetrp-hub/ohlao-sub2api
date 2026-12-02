@@ -140,6 +140,18 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		})
 	}
 
+	bonusTiers := cfg.RechargeBonusTiers
+	bonusNotice := cfg.RechargeBonusNotice
+	if _, isSubsite := service.SubsiteTenantFromContext(ctx); isSubsite {
+		bonusTiers = []service.RechargeBonusTier{}
+		bonusNotice = ""
+	} else if subject, ok := middleware2.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 && h.paymentService != nil {
+		if !h.paymentService.IsUserEligibleForC2CRechargeBonus(ctx, subject.UserID) {
+			bonusTiers = []service.RechargeBonusTier{}
+			bonusNotice = ""
+		}
+	}
+
 	response.Success(c, checkoutInfoResponse{
 		Methods:                       limitsResp.Methods,
 		GlobalMin:                     limitsResp.GlobalMin,
@@ -149,9 +161,9 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		BalanceRechargeMultiplier:     cfg.BalanceRechargeMultiplier,
 		SubscriptionUSDToCNYRate:      cfg.SubscriptionUSDToCNYRate,
 		RechargeFeeRate:               cfg.RechargeFeeRate,
-		RechargeBonusTiers:            cfg.RechargeBonusTiers,
+		RechargeBonusTiers:            bonusTiers,
 		RechargeBonusMode:             cfg.RechargeBonusMode,
-		RechargeBonusNotice:           cfg.RechargeBonusNotice,
+		RechargeBonusNotice:           bonusNotice,
 		HelpText:                      cfg.HelpText,
 		HelpImageURL:                  cfg.HelpImageURL,
 		StripePublishableKey:          cfg.StripePublishableKey,

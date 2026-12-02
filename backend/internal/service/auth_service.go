@@ -56,6 +56,10 @@ const maxTokenLength = 8192
 // refreshTokenPrefix is the prefix for refresh tokens to distinguish them from access tokens.
 const refreshTokenPrefix = "rt_"
 
+// refreshTokenGraceWindow caps the short idempotency window for concurrent
+// same-device refresh calls across main app & embedded surfaces.
+const refreshTokenGraceWindow = 10 * time.Second
+
 // JWTClaims JWT载荷数据
 type JWTClaims struct {
 	UserID       int64  `json:"user_id"`
@@ -87,6 +91,7 @@ type AuthService struct {
 	defaultSubAssigner    DefaultSubscriptionAssigner
 	userPlatformQuotaRepo UserPlatformQuotaRepository
 	mcpGrantRevoker       MCPGrantRevoker
+	subsiteService        *SubsiteService
 }
 
 type CaptchaProof struct {
@@ -162,6 +167,10 @@ func (s *AuthService) SetAliyunCaptchaService(aliyunCaptchaService *AliyunCaptch
 
 func (s *AuthService) SetMCPGrantRevoker(revoker MCPGrantRevoker) {
 	s.mcpGrantRevoker = revoker
+}
+
+func (s *AuthService) SetSubsiteService(subsiteService *SubsiteService) {
+	s.subsiteService = subsiteService
 }
 
 // Register 用户注册，返回token和用户
@@ -563,6 +572,11 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 	if !user.IsActive() {
 		return "", nil, ErrUserNotActive
 	}
+	if s.subsiteService != nil {
+		if err := s.subsiteService.ValidateLoginTenant(ctx, user); err != nil {
+			return "", nil, err
+		}
+	}
 
 	// 生成JWT token
 	token, err := s.GenerateToken(ctx, user)
@@ -657,6 +671,11 @@ func (s *AuthService) LoginOrRegisterOAuth(ctx context.Context, email, username 
 
 	if !user.IsActive() {
 		return "", nil, ErrUserNotActive
+	}
+	if s.subsiteService != nil {
+		if err := s.subsiteService.ValidateLoginTenant(ctx, user); err != nil {
+			return "", nil, err
+		}
 	}
 
 	// 尽力补全：当用户名为空时，使用第三方返回的用户名回填。
@@ -851,6 +870,11 @@ func (s *AuthService) loginOrRegisterOAuthWithTokenPair(ctx context.Context, ema
 	if !user.IsActive() {
 		return nil, nil, ErrUserNotActive
 	}
+	if s.subsiteService != nil {
+		if err := s.subsiteService.ValidateLoginTenant(ctx, user); err != nil {
+			return nil, nil, err
+		}
+	}
 
 	if user.Username == "" && username != "" {
 		user.Username = username
@@ -1006,6 +1030,11 @@ func (s *AuthService) postAuthUserBootstrap(ctx context.Context, user *User, sig
 		signupSource = "email"
 	}
 	s.updateUserSignupSource(ctx, user.ID, signupSource)
+	if s.subsiteService != nil {
+		if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+			s.subsiteService.BindNewUserToSubsite(ctx, user.ID, tenant.ID)
+		}
+	}
 
 	if touchLogin {
 		s.touchUserLogin(ctx, user.ID)
@@ -1821,6 +1850,9 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 	data, err := s.refreshTokenCache.GetRefreshToken(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, ErrRefreshTokenNotFound) {
+			if graceResult := s.tryGetRefreshGracePair(ctx, tokenHash); graceResult != nil {
+				return graceResult, nil
+			}
 			// Token不存在，可能是已被使用（Token轮转）或已过期
 			logger.LegacyPrintf("service.auth", "[Auth] Refresh token not found, possible reuse attack")
 			return nil, ErrRefreshTokenInvalid
@@ -1873,9 +1905,12 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 	}
 
 	// Token轮转：原子消费旧Token。并发刷新时只有一个请求能成功，
-	// 其余请求拿到 ErrRefreshTokenNotFound，避免同一个 Refresh Token 被兑换两次。
+	// 其余请求先检查短期同族宽限缓存，未命中则拒绝，避免 double-spend。
 	if _, err := s.refreshTokenCache.ConsumeRefreshToken(ctx, tokenHash); err != nil {
 		if errors.Is(err, ErrRefreshTokenNotFound) {
+			if graceResult := s.tryGetRefreshGracePair(ctx, tokenHash); graceResult != nil {
+				return graceResult, nil
+			}
 			logger.LegacyPrintf("service.auth", "[Auth] Refresh token already consumed, possible reuse attack")
 			return nil, ErrRefreshTokenInvalid
 		}
@@ -1888,10 +1923,55 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 	if err != nil {
 		return nil, err
 	}
-	return &TokenPairWithUser{
+	result := &TokenPairWithUser{
 		TokenPair: *pair,
 		UserRole:  user.Role,
-	}, nil
+	}
+	if graceStore, ok := s.refreshTokenCache.(RefreshGraceAndRevocationStore); ok {
+		bindingHash := data.BindingHash
+		if bindingHash == "" {
+			bindingHash = sessionBindingHashFromContext(ctx)
+		}
+		_ = graceStore.StoreRefreshGrace(ctx, tokenHash, &RefreshGraceEntry{
+			UserID:        user.ID,
+			TokenVersion:  resolvedTokenVersion(user),
+			FamilyID:      data.FamilyID,
+			BindingHash:   bindingHash,
+			CreatedAtUnix: time.Now().Unix(),
+			Pair:          result,
+		}, refreshTokenGraceWindow)
+	}
+	return result, nil
+}
+
+func (s *AuthService) tryGetRefreshGracePair(ctx context.Context, tokenHash string) *TokenPairWithUser {
+	if s == nil || s.refreshTokenCache == nil {
+		return nil
+	}
+	graceStore, ok := s.refreshTokenCache.(RefreshGraceAndRevocationStore)
+	if !ok {
+		return nil
+	}
+	entry, err := graceStore.GetRefreshGrace(ctx, tokenHash)
+	if err != nil || entry == nil || entry.Pair == nil {
+		return nil
+	}
+	if revokedBefore, err := graceStore.GetUserRevokedBefore(ctx, entry.UserID); err == nil && revokedBefore > 0 && entry.CreatedAtUnix <= revokedBefore {
+		return nil
+	}
+	if s.settingService != nil && s.settingService.IsSessionBindingEnabled(ctx) && entry.BindingHash != "" {
+		if current := sessionBindingHashFromContext(ctx); current != "" && current != entry.BindingHash {
+			_ = s.refreshTokenCache.DeleteTokenFamily(ctx, entry.FamilyID)
+			return nil
+		}
+	}
+	if s.userRepo != nil {
+		user, err := s.userRepo.GetByID(ctx, entry.UserID)
+		if err != nil || user == nil || !user.IsActive() || entry.TokenVersion != resolvedTokenVersion(user) {
+			return nil
+		}
+	}
+	return entry.Pair
 }
 
 // RevokeRefreshToken 撤销单个Refresh Token
@@ -1937,6 +2017,16 @@ func (s *AuthService) RevokeAllUserTokens(ctx context.Context, userID int64) err
 		return fmt.Errorf("get user: %w", err)
 	}
 
+	if revStore, ok := s.refreshTokenCache.(RefreshGraceAndRevocationStore); ok {
+		ttl := 25 * time.Hour
+		if exp := time.Duration(s.GetAccessTokenExpiresIn())*time.Second + time.Hour; exp > ttl {
+			ttl = exp
+		}
+		if err := revStore.SetUserRevokedBefore(ctx, userID, time.Now().Unix(), ttl); err != nil {
+			logger.LegacyPrintf("service.auth", "[Auth] Failed to record JWT revocation timestamp for user %d: %v", userID, err)
+		}
+	}
+
 	if err := s.RevokeAllUserSessions(ctx, userID); err != nil {
 		logger.LegacyPrintf("service.auth", "[Auth] Failed to revoke refresh sessions after token invalidation for user %d: %v", userID, err)
 	}
@@ -1948,6 +2038,23 @@ func (s *AuthService) RevokeAllUserTokens(ctx context.Context, userID int64) err
 		}
 	}
 	return nil
+}
+
+// IsTokenRevokedForUser checks whether an access token was issued at or before
+// the user's latest session revocation cutoff timestamp.
+func (s *AuthService) IsTokenRevokedForUser(ctx context.Context, claims *JWTClaims) bool {
+	if s == nil || s.refreshTokenCache == nil || claims == nil || claims.IssuedAt == nil {
+		return false
+	}
+	revStore, ok := s.refreshTokenCache.(RefreshGraceAndRevocationStore)
+	if !ok {
+		return false
+	}
+	revokedBefore, err := revStore.GetUserRevokedBefore(ctx, claims.UserID)
+	if err != nil || revokedBefore <= 0 {
+		return false
+	}
+	return claims.IssuedAt.Unix() <= revokedBefore
 }
 
 // hashToken 计算Token的SHA256哈希

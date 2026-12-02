@@ -3,13 +3,16 @@ package repository
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -108,7 +111,27 @@ func (s *S3BackupStore) Delete(ctx context.Context, key string) error {
 		Key:    &key,
 	})
 	finish()
+	if isMissingS3Object(err) {
+		return service.ErrBackupObjectNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("S3 DeleteObject: %w", err)
+	}
 	return err
+}
+
+func isMissingS3Object(err error) bool {
+	if err == nil {
+		return false
+	}
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		code := strings.ToLower(apiErr.ErrorCode())
+		return code == "nosuchkey" || code == "notfound" || code == "nosuchobject"
+	}
+	// Some S3-compatible gateways only expose the status in their message.
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "status code: 404") || strings.Contains(message, "nosuchkey")
 }
 
 func (s *S3BackupStore) PresignURL(ctx context.Context, key string, expiry time.Duration) (string, error) {

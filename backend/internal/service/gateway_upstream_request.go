@@ -41,8 +41,9 @@ func checkAnthropicMessagesCredential(account *Account) error {
 		return nil
 	}
 	return &UpstreamFailoverError{
-		StatusCode: http.StatusBadGateway,
-		Reason:     anthropicMessagesForeignOAuthReason,
+		RejectedBeforeProcessing: true,
+		StatusCode:               http.StatusBadGateway,
+		Reason:                   anthropicMessagesForeignOAuthReason,
 	}
 }
 

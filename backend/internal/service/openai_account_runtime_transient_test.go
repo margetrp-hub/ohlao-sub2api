@@ -18,6 +18,20 @@ func (transientCooldownAccountRepo) SetOverloaded(context.Context, int64, time.T
 	return nil
 }
 
+type oauthTransientCooldownAccountRepo struct {
+	AccountRepository
+	calls  int
+	until  time.Time
+	reason string
+}
+
+func (r *oauthTransientCooldownAccountRepo) SetTempUnschedulable(_ context.Context, _ int64, until time.Time, reason string) error {
+	r.calls++
+	r.until = until
+	r.reason = reason
+	return nil
+}
+
 func TestHandleOpenAITransientError_BlocksOnlyRequestedModel(t *testing.T) {
 	svc := &OpenAIGatewayService{}
 	svc.rateLimitService = NewRateLimitService(transientCooldownAccountRepo{}, nil, &config.Config{}, nil, nil)
@@ -57,6 +71,50 @@ func TestHandleOpenAITransientError_TransientStatusesUseModelScope(t *testing.T)
 			require.True(t, svc.isOpenAIAccountModelRuntimeBlocked(account, "gpt-5.5"), "status %d should block the failing model", statusCode)
 		})
 	}
+}
+
+func TestHandleOpenAIOAuthTransient5xx_CoolsAccountAndFailsOver(t *testing.T) {
+	for _, accountType := range []string{AccountTypeOAuth, AccountTypeSetupToken} {
+		t.Run(string(accountType), func(t *testing.T) {
+			repo := &oauthTransientCooldownAccountRepo{}
+			svc := &OpenAIGatewayService{accountRepo: repo}
+			account := &Account{ID: 5201, Platform: PlatformOpenAI, Type: accountType}
+
+			shouldDisable := svc.handleOpenAIAccountUpstreamError(
+				context.Background(), account, http.StatusServiceUnavailable, http.Header{},
+				[]byte(`{"error":{"message":"temporary upstream failure"}}`), "gpt-6.1-sol",
+			)
+
+			require.False(t, shouldDisable, "a transient OAuth/SetupToken 5xx must enter bounded retry before account failover")
+			require.Zero(t, repo.calls, "the first 5xx must remain request-local so the scheduler can retry this account")
+			require.False(t, svc.isOpenAIAccountRuntimeBlocked(account))
+			failoverErr := svc.newOpenAIAccountFailoverError(account, http.StatusServiceUnavailable, http.Header{}, []byte(`{"error":{"message":"temporary upstream failure"}}`), "temporary upstream failure", shouldDisable, false)
+			require.True(t, failoverErr.RetryableOnSameAccount)
+			require.Equal(t, OpenAIOAuthTransient5xxReason, failoverErr.Reason)
+			require.Equal(t, openAIOAuth5xxMaxSameAccountRetries, failoverErr.SameAccountRetryMax)
+			require.WithinDuration(t, time.Now().Add(openAIOAuth5xxRetryWindow), failoverErr.SameAccountRetryDeadline, 2*time.Second)
+			require.False(t, svc.PrepareOpenAIOAuth5xxRetry(context.Background(), account, failoverErr, failoverErr.SameAccountRetryDelay, false))
+			require.Equal(t, 1, repo.calls)
+			require.Contains(t, repo.reason, "503")
+			require.WithinDuration(t, time.Now().Add(openAIOAuth5xxFallbackCooldown), repo.until, 2*time.Second)
+			require.True(t, svc.isOpenAIAccountRuntimeBlocked(account))
+		})
+	}
+}
+
+func TestHandleOpenAIOAuthCapacityShed_RemainsRequestScoped(t *testing.T) {
+	repo := &oauthTransientCooldownAccountRepo{}
+	svc := &OpenAIGatewayService{accountRepo: repo}
+	account := &Account{ID: 5202, Platform: PlatformOpenAI, Type: AccountTypeOAuth}
+
+	shouldDisable := svc.handleOpenAIAccountUpstreamError(
+		context.Background(), account, http.StatusServiceUnavailable, http.Header{},
+		[]byte(`{"error":{"message":"server is overloaded"}}`), "gpt-6.1-sol",
+	)
+
+	require.False(t, shouldDisable)
+	require.Zero(t, repo.calls)
+	require.False(t, svc.isOpenAIAccountRuntimeBlocked(account))
 }
 
 func TestHandleOpenAITransientError_529RemainsOverloadOnly(t *testing.T) {

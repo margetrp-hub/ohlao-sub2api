@@ -49,6 +49,8 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 		SetName(key.Name).
 		SetStatus(key.Status).
 		SetNillableGroupID(key.GroupID).
+		SetGroupFallbackEnabled(key.GroupFallbackEnabled).
+		SetFallbackGroupIds(append([]int64{}, key.FallbackGroupIDs...)).
 		SetNillableLastUsedAt(key.LastUsedAt).
 		SetQuota(key.Quota).
 		SetQuotaUsed(key.QuotaUsed).
@@ -70,6 +72,11 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 		key.LastUsedAt = created.LastUsedAt
 		key.CreatedAt = created.CreatedAt
 		key.UpdatedAt = created.UpdatedAt
+		if key.MaxConcurrency > 0 {
+			if updateErr := r.updateMaxConcurrency(ctx, key.ID, key.MaxConcurrency); updateErr != nil {
+				return updateErr
+			}
+		}
 	}
 	return translatePersistenceError(err, nil, service.ErrAPIKeyExists)
 }
@@ -86,7 +93,9 @@ func (r *apiKeyRepository) GetByID(ctx context.Context, id int64) (*service.APIK
 		}
 		return nil, err
 	}
-	return apiKeyEntityToService(m), nil
+	out := apiKeyEntityToService(m)
+	r.attachMaxConcurrency(ctx, out)
+	return out, nil
 }
 
 // GetKeyAndOwnerID 根据 API Key ID 获取其 key 与所有者（用户）ID。
@@ -124,7 +133,9 @@ func (r *apiKeyRepository) GetByKey(ctx context.Context, key string) (*service.A
 		}
 		return nil, err
 	}
-	return apiKeyEntityToService(m), nil
+	out := apiKeyEntityToService(m)
+	r.attachMaxConcurrency(ctx, out)
+	return out, nil
 }
 
 func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*service.APIKey, error) {
@@ -134,6 +145,8 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 			apikey.FieldID,
 			apikey.FieldUserID,
 			apikey.FieldGroupID,
+			apikey.FieldGroupFallbackEnabled,
+			apikey.FieldFallbackGroupIds,
 			apikey.FieldName,
 			apikey.FieldStatus,
 			apikey.FieldIPWhitelist,
@@ -213,6 +226,7 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 				group.FieldAllowLive,
 				group.FieldForceOpenaiFast,
 				group.FieldForceOpenaiUltrafast,
+				group.FieldOpenaiUltrafast,
 				group.FieldFreeOpenaiFast,
 				group.FieldDefaultMappedModel,
 				group.FieldMessagesDispatchModelConfig,
@@ -243,12 +257,25 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 		}
 		return nil, err
 	}
-	return apiKeyEntityToService(m), nil
+	out := apiKeyEntityToService(m)
+	r.attachMaxConcurrency(ctx, out)
+	return out, nil
 }
 
 func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fields service.APIKeyUpdateFields) error {
 	// 空掩码代表调用方不改任何列，直接返回，避免产生一次无意义的整行写。
 	if fields.IsEmpty() {
+		return nil
+	}
+
+	now := time.Now()
+	entFields := fields
+	entFields.MaxConcurrency = false
+	if entFields.IsEmpty() {
+		if err := r.updateMaxConcurrencyChecked(ctx, key.ID, key.MaxConcurrency, now); err != nil {
+			return err
+		}
+		key.UpdatedAt = now
 		return nil
 	}
 
@@ -258,7 +285,6 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 	// 这里选择 Update().Where()，确保只有未软删除记录能被更新。
 	// 同时显式设置 updated_at，避免二次查询带来的并发可见性问题。
 	client := clientFromContext(ctx, r.client)
-	now := time.Now()
 	builder := client.APIKey.Update().
 		Where(apikey.IDEQ(key.ID), apikey.DeletedAtIsNil()).
 		SetUpdatedAt(now)
@@ -270,6 +296,12 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 	}
 	if fields.Quota {
 		builder.SetQuota(key.Quota)
+	}
+	if fields.GroupFallbackEnabled {
+		builder.SetGroupFallbackEnabled(key.GroupFallbackEnabled)
+	}
+	if fields.FallbackGroupIDs {
+		builder.SetFallbackGroupIds(append([]int64{}, key.FallbackGroupIDs...))
 	}
 	if fields.QuotaUsed {
 		builder.SetQuotaUsed(key.QuotaUsed)
@@ -341,6 +373,11 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 	if affected == 0 {
 		// 更新影响行数为 0，说明记录不存在或已被软删除。
 		return service.ErrAPIKeyNotFound
+	}
+	if fields.MaxConcurrency {
+		if err := r.updateMaxConcurrency(ctx, key.ID, key.MaxConcurrency); err != nil {
+			return err
+		}
 	}
 
 	// 使用同一时间戳回填，避免并发删除导致二次查询失败。
@@ -487,6 +524,7 @@ func (r *apiKeyRepository) ListByUserID(ctx context.Context, userID int64, param
 	if err := r.attachLastUsedIPs(ctx, outKeys); err != nil {
 		return nil, nil, err
 	}
+	r.attachMaxConcurrencySlice(ctx, outKeys)
 
 	return outKeys, paginationResultFromTotal(int64(total), params), nil
 }
@@ -507,6 +545,7 @@ func (r *apiKeyRepository) ListAllByUserID(ctx context.Context, userID int64, fi
 	if err := r.attachLastUsedIPs(ctx, outKeys); err != nil {
 		return nil, err
 	}
+	r.attachMaxConcurrencySlice(ctx, outKeys)
 	return outKeys, nil
 }
 
@@ -648,6 +687,7 @@ func (r *apiKeyRepository) ListByGroupID(ctx context.Context, groupID int64, par
 	for i := range keys {
 		outKeys = append(outKeys, *apiKeyEntityToService(keys[i]))
 	}
+	r.attachMaxConcurrencySlice(ctx, outKeys)
 
 	return outKeys, paginationResultFromTotal(int64(total), params), nil
 }
@@ -719,7 +759,122 @@ func (r *apiKeyRepository) SearchAPIKeys(ctx context.Context, userID int64, keyw
 	for i := range keys {
 		outKeys = append(outKeys, *apiKeyEntityToService(keys[i]))
 	}
+	r.attachMaxConcurrencySlice(ctx, outKeys)
 	return outKeys, nil
+}
+
+func (r *apiKeyRepository) isSQLiteDialect() bool {
+	return r != nil && r.client != nil && r.client.Driver() != nil && r.client.Driver().Dialect() == dialect.SQLite
+}
+
+func (r *apiKeyRepository) updateMaxConcurrency(ctx context.Context, id int64, maxConcurrency int) error {
+	if r == nil || r.sql == nil || id <= 0 {
+		return nil
+	}
+	query := "UPDATE api_keys SET max_concurrency = $1 WHERE id = $2 AND deleted_at IS NULL"
+	if r.isSQLiteDialect() {
+		query = "UPDATE api_keys SET max_concurrency = ? WHERE id = ? AND deleted_at IS NULL"
+	}
+	_, err := r.sql.ExecContext(ctx, query, maxConcurrency, id)
+	if err != nil && isMissingMaxConcurrencyColErr(err) {
+		return nil
+	}
+	return err
+}
+
+func (r *apiKeyRepository) updateMaxConcurrencyChecked(ctx context.Context, id int64, maxConcurrency int, now time.Time) error {
+	if r == nil || r.sql == nil || id <= 0 {
+		return nil
+	}
+	query := "UPDATE api_keys SET max_concurrency = $1, updated_at = $2 WHERE id = $3 AND deleted_at IS NULL"
+	if r.isSQLiteDialect() {
+		query = "UPDATE api_keys SET max_concurrency = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL"
+	}
+	res, err := r.sql.ExecContext(ctx, query, maxConcurrency, now, id)
+	if err != nil {
+		if isMissingMaxConcurrencyColErr(err) {
+			return nil
+		}
+		return err
+	}
+	if affected, aerr := res.RowsAffected(); aerr == nil && affected == 0 {
+		return service.ErrAPIKeyNotFound
+	}
+	return nil
+}
+
+func (r *apiKeyRepository) attachMaxConcurrency(ctx context.Context, keys ...*service.APIKey) {
+	if r == nil || r.sql == nil || len(keys) == 0 {
+		return
+	}
+	for _, k := range keys {
+		if k == nil || k.ID <= 0 {
+			continue
+		}
+		query := "SELECT max_concurrency FROM api_keys WHERE id = $1"
+		if r.isSQLiteDialect() {
+			query = "SELECT max_concurrency FROM api_keys WHERE id = ?"
+		}
+		var maxConc int
+		if err := scanSingleRow(ctx, r.sql, query, []any{k.ID}, &maxConc); err == nil {
+			k.MaxConcurrency = maxConc
+		}
+	}
+}
+
+func (r *apiKeyRepository) attachMaxConcurrencySlice(ctx context.Context, keys []service.APIKey) {
+	if r == nil || r.sql == nil || len(keys) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(keys))
+	for i := range keys {
+		if keys[i].ID > 0 {
+			ids = append(ids, keys[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	var query string
+	var args []any
+	if r.isSQLiteDialect() {
+		placeholders := make([]string, len(ids))
+		args = make([]any, len(ids))
+		for i, id := range ids {
+			placeholders[i] = "?"
+			args[i] = id
+		}
+		query = fmt.Sprintf("SELECT id, max_concurrency FROM api_keys WHERE id IN (%s)", strings.Join(placeholders, ","))
+	} else {
+		query = "SELECT id, max_concurrency FROM api_keys WHERE id = ANY($1)"
+		args = []any{pq.Array(ids)}
+	}
+	rows, err := r.sql.QueryContext(ctx, query, args...)
+	if err != nil {
+		return
+	}
+	defer func() { _ = rows.Close() }()
+	byID := make(map[int64]int, len(ids))
+	for rows.Next() {
+		var id int64
+		var maxConc int
+		if err := rows.Scan(&id, &maxConc); err == nil {
+			byID[id] = maxConc
+		}
+	}
+	for i := range keys {
+		if v, ok := byID[keys[i].ID]; ok {
+			keys[i].MaxConcurrency = v
+		}
+	}
+}
+
+func isMissingMaxConcurrencyColErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "max_concurrency") && (strings.Contains(msg, "no such column") || strings.Contains(msg, "does not exist"))
 }
 
 // ClearGroupIDByGroupID 将指定分组的所有 API Key 的 group_id 设为 nil
@@ -888,29 +1043,31 @@ func apiKeyEntityToService(m *dbent.APIKey) *service.APIKey {
 		return nil
 	}
 	out := &service.APIKey{
-		ID:            m.ID,
-		UserID:        m.UserID,
-		Key:           m.Key,
-		Name:          m.Name,
-		Status:        m.Status,
-		IPWhitelist:   m.IPWhitelist,
-		IPBlacklist:   m.IPBlacklist,
-		LastUsedAt:    m.LastUsedAt,
-		CreatedAt:     m.CreatedAt,
-		UpdatedAt:     m.UpdatedAt,
-		GroupID:       m.GroupID,
-		Quota:         m.Quota,
-		QuotaUsed:     m.QuotaUsed,
-		ExpiresAt:     m.ExpiresAt,
-		RateLimit5h:   m.RateLimit5h,
-		RateLimit1d:   m.RateLimit1d,
-		RateLimit7d:   m.RateLimit7d,
-		Usage5h:       m.Usage5h,
-		Usage1d:       m.Usage1d,
-		Usage7d:       m.Usage7d,
-		Window5hStart: m.Window5hStart,
-		Window1dStart: m.Window1dStart,
-		Window7dStart: m.Window7dStart,
+		GroupFallbackEnabled: m.GroupFallbackEnabled,
+		FallbackGroupIDs:     append([]int64{}, m.FallbackGroupIds...),
+		ID:                   m.ID,
+		UserID:               m.UserID,
+		Key:                  m.Key,
+		Name:                 m.Name,
+		Status:               m.Status,
+		IPWhitelist:          m.IPWhitelist,
+		IPBlacklist:          m.IPBlacklist,
+		LastUsedAt:           m.LastUsedAt,
+		CreatedAt:            m.CreatedAt,
+		UpdatedAt:            m.UpdatedAt,
+		GroupID:              m.GroupID,
+		Quota:                m.Quota,
+		QuotaUsed:            m.QuotaUsed,
+		ExpiresAt:            m.ExpiresAt,
+		RateLimit5h:          m.RateLimit5h,
+		RateLimit1d:          m.RateLimit1d,
+		RateLimit7d:          m.RateLimit7d,
+		Usage5h:              m.Usage5h,
+		Usage1d:              m.Usage1d,
+		Usage7d:              m.Usage7d,
+		Window5hStart:        m.Window5hStart,
+		Window1dStart:        m.Window1dStart,
+		Window7dStart:        m.Window7dStart,
 	}
 	if m.Edges.User != nil {
 		out.User = userEntityToService(m.Edges.User)
@@ -1030,6 +1187,7 @@ func groupEntityToService(g *dbent.Group) *service.Group {
 		AllowLive:                       g.AllowLive,
 		ForceOpenAIFast:                 g.ForceOpenaiFast,
 		ForceOpenAIUltrafast:            g.ForceOpenaiUltrafast,
+		OpenAIUltrafast:                 g.OpenaiUltrafast,
 		FreeOpenAIFast:                  g.FreeOpenaiFast,
 		RequireOAuthOnly:                g.RequireOauthOnly,
 		RequirePrivacySet:               g.RequirePrivacySet,

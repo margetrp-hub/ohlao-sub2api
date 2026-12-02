@@ -243,6 +243,8 @@ async function mountSubscriptionConfirm(options: Parameters<typeof checkoutInfoW
   const wrapper = shallowMount(PaymentView, {
     global: {
       stubs: {
+        BaseDialog: { props: ['show'], template: '<section v-if="show"><slot /></section>' },
+        PearlAccountPage: { template: '<section><slot name="actions" /><slot /></section>' },
         AppLayout: {
           template: '<div><slot /></div>',
         },
@@ -283,6 +285,8 @@ async function mountSubscriptionPlanList(planCount: number) {
   const wrapper = shallowMount(PaymentView, {
     global: {
       stubs: {
+        BaseDialog: { props: ['show'], template: '<section v-if="show"><slot /></section>' },
+        PearlAccountPage: { template: '<section><slot name="actions" /><slot /></section>' },
         AppLayout: {
           template: '<div><slot /></div>',
         },
@@ -310,6 +314,8 @@ describe('PaymentView help text', () => {
     const wrapper = shallowMount(PaymentView, {
       global: {
         stubs: {
+          BaseDialog: { props: ['show'], template: '<section v-if="show"><slot /></section>' },
+          PearlAccountPage: { template: '<section><slot name="actions" /><slot /></section>' },
           AppLayout: { template: '<div><slot /></div>' },
           Teleport: true,
           Transition: false,
@@ -359,18 +365,72 @@ describe('PaymentView help text', () => {
   })
 })
 
+describe('PaymentView checkout recovery', () => {
+  beforeEach(() => {
+    vi.useRealTimers()
+    routeState.path = '/purchase'
+    routeState.query = {}
+    window.localStorage.clear()
+    createOrder.mockReset()
+    getCheckoutInfo.mockReset()
+    appStoreState.setPublicSettings({ subscription_enabled: false })
+    translate.mockImplementation((key: string) => key)
+  })
+
+  afterEach(() => { appStoreState.setPublicSettings(undefined) })
+
+  const mountCheckout = () => shallowMount(PaymentView, { global: { stubs: {
+    BaseDialog: { props: ['show'], template: '<section v-if="show"><slot /></section>' },
+    PearlAccountPage: { template: '<section><slot name="actions" /><slot /></section>' },
+    AppLayout: { template: '<div><slot /></div>' }, Teleport: true,
+  } } })
+
+  it('shows checkout loading failure and retries configuration without creating an order', async () => {
+    getCheckoutInfo.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(checkoutInfoFixture())
+    const wrapper = mountCheckout()
+    await flushPromises()
+    expect(wrapper.text()).toContain('common.loadFailed')
+    expect(wrapper.findComponent(AmountInput).exists()).toBe(false)
+    await wrapper.findAll('button').find(button => button.text() === 'common.retry')!.trigger('click')
+    await flushPromises()
+    expect(getCheckoutInfo).toHaveBeenCalledTimes(2)
+    expect(wrapper.findComponent(AmountInput).exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('common.loadFailed')
+    expect(createOrder).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('keeps the entered amount and an order-history action after creation is rejected', async () => {
+    getCheckoutInfo.mockResolvedValue(checkoutInfoFixture())
+    createOrder.mockRejectedValue({ reason: 'TOO_MANY_PENDING', metadata: { max: 3 } })
+    const wrapper = mountCheckout()
+    await flushPromises()
+    wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 50)
+    await wrapper.vm.$nextTick()
+    await wrapper.get('.pearl-checkout-submit').trigger('click')
+    await flushPromises()
+    expect(createOrder).toHaveBeenCalledOnce()
+    expect(wrapper.getComponent(AmountInput).props('modelValue')).toBe(50)
+    expect(wrapper.get('[data-testid="checkout-order-error"]').text()).toContain('payment.errors.tooManyPending')
+    expect(wrapper.get('[data-testid="checkout-order-error"] a').attributes('href')).toBe('/orders')
+    expect(wrapper.get('.pearl-checkout-submit').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+})
+
 describe('PaymentView subscription plan grid', () => {
-  it.each([3, 4, 6])('keeps %i plans on the existing mobile/tablet/desktop grid', async (planCount) => {
+  it.each([3, 4, 6])('keeps all %i plans selectable and enters confirmation for the selected offer', async (planCount) => {
     const wrapper = await mountSubscriptionPlanList(planCount)
     const cards = wrapper.findAllComponents(SubscriptionPlanCard)
 
     expect(cards).toHaveLength(planCount)
-    expect([...(cards[0].element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
-      'grid',
-      'grid-cols-1',
-      'sm:grid-cols-2',
-      'lg:grid-cols-3',
-    ]))
+    const selected = cards[planCount - 1].props('plan')
+    cards[planCount - 1].vm.$emit('select', selected)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain(selected.name)
+    expect(wrapper.text()).toContain('payment.confirmSubscription')
+    expect(wrapper.findAllComponents(SubscriptionPlanCard)).toHaveLength(0)
+    wrapper.unmount()
   })
 })
 
@@ -392,6 +452,8 @@ describe('PaymentView recharge rate preview', () => {
     const wrapper = shallowMount(PaymentView, {
       global: {
         stubs: {
+          BaseDialog: { props: ['show'], template: '<section v-if="show"><slot /></section>' },
+          PearlAccountPage: { template: '<section><slot name="actions" /><slot /></section>' },
           AppLayout: { template: '<div><slot /></div>' },
           Teleport: true,
           Transition: false,
@@ -520,6 +582,23 @@ describe('PaymentView payment recovery', () => {
     ;(window as Window & { WeixinJSBridge?: { invoke: typeof bridgeInvoke } }).WeixinJSBridge = undefined
   })
 
+  it('restores an expired receipt for status lookup without creating a replacement order', async () => {
+    getCheckoutInfo.mockResolvedValue(checkoutInfoFixture())
+    const snapshot = { orderId: 888, amount: 66, qrCode: 'original-qr', expiresAt: '2020-01-01T00:00:00Z', paymentType: 'wxpay', payUrl: 'https://pay.example.com/888', outTradeNo: 'original-888', clientSecret: '', intentId: '', currency: 'CNY', countryCode: '', paymentEnv: '', payAmount: 66, orderType: 'balance', paymentMode: 'popup', resumeToken: '', createdAt: Date.now() }
+    window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify(snapshot))
+    const wrapper = shallowMount(PaymentView, { global: { stubs: {
+      AppLayout: { template: '<div><slot /></div>' },
+      PearlAccountPage: { template: '<div><slot /></div>' },
+      PaymentStatusPanel: { props: ['orderId', 'expiresAt'], template: '<div data-testid="restored-order">{{ orderId }} {{ expiresAt }}</div>' },
+      BaseDialog: true,
+    } } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="restored-order"]').text()).toContain('888 2020-01-01T00:00:00Z')
+    expect(createOrder).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).not.toBeNull()
+    wrapper.unmount()
+  })
+
   it('restores a custom EasyPay method as the selected payment method', async () => {
     getCheckoutInfo.mockResolvedValue(checkoutInfoFixture({
       methods: {
@@ -559,6 +638,8 @@ describe('PaymentView payment recovery', () => {
     const wrapper = shallowMount(PaymentView, {
       global: {
         stubs: {
+          BaseDialog: { props: ['show'], template: '<section v-if="show"><slot /></section>' },
+          PearlAccountPage: { template: '<section><slot name="actions" /><slot /></section>' },
           AppLayout: {
             template: '<div><slot /></div>',
           },

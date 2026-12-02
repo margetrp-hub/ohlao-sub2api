@@ -90,6 +90,51 @@ func (s *SettingService) IsAffiliateEnabled(ctx context.Context) bool {
 	return value == "true"
 }
 
+// IsSubsiteEnabled 检查是否启用分站系统功能（总开关）
+func (s *SettingService) IsSubsiteEnabled(ctx context.Context) bool {
+	value, err := s.settingRepo.GetValue(ctx, SettingKeySubsiteEnabled)
+	if err != nil {
+		return false // 默认关闭
+	}
+	return value == "true"
+}
+
+// IsTicketEnabled 检查是否启用工单系统（默认开启，显式 false 时关闭）
+func (s *SettingService) IsTicketEnabled(ctx context.Context) bool {
+	if s == nil || s.settingRepo == nil {
+		return TicketEnabledDefault
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyTicketEnabled)
+	if err != nil {
+		return TicketEnabledDefault
+	}
+	return !isFalseSettingValue(value)
+}
+
+// IsTicketEmailNotifyEnabled 检查是否启用工单邮件提醒（默认开启，显式 false 时关闭）
+func (s *SettingService) IsTicketEmailNotifyEnabled(ctx context.Context) bool {
+	if s == nil || s.settingRepo == nil {
+		return TicketEmailNotifyEnabledDefault
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyTicketEmailNotifyEnabled)
+	if err != nil {
+		return TicketEmailNotifyEnabledDefault
+	}
+	return !isFalseSettingValue(value)
+}
+
+// IsTeamEnabled 检查是否启用企业团队系统（默认开启，显式 false 时关闭）
+func (s *SettingService) IsTeamEnabled(ctx context.Context) bool {
+	if s == nil || s.settingRepo == nil {
+		return TeamEnabledDefault
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyTeamEnabled)
+	if err != nil {
+		return TeamEnabledDefault
+	}
+	return !isFalseSettingValue(value)
+}
+
 // IsAffiliateAdminRechargeEnabled reports whether admin balance
 // deposits should participate in the affiliate rebate program.
 func (s *SettingService) IsAffiliateAdminRechargeEnabled(ctx context.Context) bool {

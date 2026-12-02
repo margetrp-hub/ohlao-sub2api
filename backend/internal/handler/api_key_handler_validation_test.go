@@ -3,11 +3,28 @@
 package handler
 
 import (
+	"encoding/json"
 	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestAPIKeyGroupFallbackUpdatePresence(t *testing.T) {
+	var omitted UpdateAPIKeyRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"name":"rename"}`), &omitted))
+	require.Nil(t, omitted.GroupFallbackEnabled)
+	require.Nil(t, omitted.FallbackGroupIDs)
+	var disabled UpdateAPIKeyRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"group_fallback_enabled":false}`), &disabled))
+	require.NotNil(t, disabled.GroupFallbackEnabled)
+	require.False(t, *disabled.GroupFallbackEnabled)
+	require.Nil(t, disabled.FallbackGroupIDs)
+	var cleared UpdateAPIKeyRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"fallback_group_ids":[]}`), &cleared))
+	require.NotNil(t, cleared.FallbackGroupIDs)
+	require.Empty(t, *cleared.FallbackGroupIDs)
+}
 
 func TestValidateAPIKeyCreateRequest(t *testing.T) {
 	zero, large, negative, nan, inf := 0.0, 1e100, -1.0, math.NaN(), math.Inf(1)

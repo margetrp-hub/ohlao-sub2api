@@ -41,6 +41,8 @@ export interface MonitorMetric {
   rpm: number
   tpm: number
   error_rate: number
+  /** Actual successful requests / all requests, before health-category exclusions. */
+  success_rate?: number
   cache_rate: number
   cache_rate_numerator: number
   cache_rate_denominator: number

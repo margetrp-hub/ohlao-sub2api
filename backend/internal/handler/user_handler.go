@@ -211,6 +211,27 @@ func (h *UserHandler) GetAffiliate(c *gin.Context) {
 	response.Success(c, detail)
 }
 
+// ListAffiliateRebates reads only the authenticated user's accrual ledger.
+func (h *UserHandler) ListAffiliateRebates(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	page, size := response.ParsePagination(c)
+	start, end, err := service.ParseAffiliateRecordDates(c.Query("start_at"), c.Query("end_at"), c.Query("timezone"))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	result, err := h.affiliateService.ListUserRebateRecords(c.Request.Context(), subject.UserID, service.AffiliateRecordFilter{Page: page, PageSize: size, StartAt: start, EndAt: end})
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
 // TransferAffiliateQuota transfers all available affiliate quota into current balance.
 // POST /api/v1/user/aff/transfer
 func (h *UserHandler) TransferAffiliateQuota(c *gin.Context) {

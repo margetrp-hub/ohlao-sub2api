@@ -1,0 +1,69 @@
+@import './shared-style.css';
+@config '../tailwind.auth.config.js';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Global defaults load once, before Pearl; workspace utilities must not reset them. */
+@layer base {
+  * {
+    @apply border-gray-200 dark:border-dark-700;
+  }
+
+  html {
+    @apply scroll-smooth antialiased;
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-gray-50 text-gray-900 dark:bg-dark-950 dark:text-gray-100;
+    @apply min-h-screen;
+  }
+
+  /* Non-Pearl fallback only: Pearl manages its own quiet scrollbars in surfaces.css. */
+  @supports (-moz-appearance:none) {
+    :root:not([data-ui-theme='pearl']) * {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+
+    :root:not([data-ui-theme='pearl']) *:hover,
+    :root:not([data-ui-theme='pearl']) *:focus-within {
+      scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
+    }
+
+    :root:not([data-ui-theme='pearl']).dark *:hover,
+    :root:not([data-ui-theme='pearl']).dark *:focus-within {
+      scrollbar-color: rgba(75, 85, 99, 0.5) transparent;
+    }
+  }
+
+  :root:not([data-ui-theme='pearl']) ::-webkit-scrollbar {
+    @apply h-2 w-2;
+  }
+
+  :root:not([data-ui-theme='pearl']) ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  :root:not([data-ui-theme='pearl']) ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-transparent;
+    transition: background-color 0.2s ease;
+  }
+
+  :root:not([data-ui-theme='pearl']) *:hover::-webkit-scrollbar-thumb {
+    @apply bg-gray-300/50 dark:bg-dark-600/50;
+  }
+
+  :root:not([data-ui-theme='pearl']) *:hover::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400 dark:bg-dark-500;
+  }
+
+  ::selection {
+    @apply bg-primary-500/20 text-primary-900 dark:text-primary-100;
+  }
+}

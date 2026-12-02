@@ -29,5 +29,11 @@ Environment=GIN_MODE=release
 Environment=SERVER_HOST=0.0.0.0
 Environment=SERVER_PORT=8080
 
+# Environment - Release updates
+# Keep any optional token in a root-managed file; do not commit it to this unit.
+Environment=UPDATE_GITHUB_REPO=margetrp-hub/ohlao-sub2api
+Environment=UPDATE_DISABLE_IN_PLACE=false
+EnvironmentFile=-/etc/sub2api/update.env
+
 [Install]
 WantedBy=multi-user.target

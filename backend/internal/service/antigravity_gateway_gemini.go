@@ -108,8 +108,9 @@ func (s *AntigravityGatewayService) ForwardGemini(ctx context.Context, c *gin.Co
 	accessToken, err := s.tokenProvider.GetAccessToken(ctx, account)
 	if err != nil {
 		return nil, &UpstreamFailoverError{
-			StatusCode:   http.StatusBadGateway,
-			ResponseBody: []byte(`{"error":{"message":"Failed to get upstream access token","status":"UNAVAILABLE"}}`),
+			RejectedBeforeProcessing: true,
+			StatusCode:               http.StatusBadGateway,
+			ResponseBody:             []byte(`{"error":{"message":"Failed to get upstream access token","status":"UNAVAILABLE"}}`),
 		}
 	}
 
@@ -179,8 +180,9 @@ func (s *AntigravityGatewayService) ForwardGemini(ctx context.Context, c *gin.Co
 		// 检查是否是账号切换信号，转换为 UpstreamFailoverError 让 Handler 切换账号
 		if switchErr, ok := IsAntigravityAccountSwitchError(err); ok {
 			return nil, &UpstreamFailoverError{
-				StatusCode:        http.StatusServiceUnavailable,
-				ForceCacheBilling: switchErr.IsStickySession,
+				RejectedBeforeProcessing: switchErr.RejectedBeforeProcessing,
+				StatusCode:               http.StatusServiceUnavailable,
+				ForceCacheBilling:        switchErr.IsStickySession,
 			}
 		}
 		// 区分客户端取消和真正的上游失败，返回更准确的错误消息
@@ -319,8 +321,9 @@ func (s *AntigravityGatewayService) ForwardGemini(ctx context.Context, c *gin.Co
 							Message:            sanitizeUpstreamErrorMessage(retryErr.Error()),
 						})
 						return nil, &UpstreamFailoverError{
-							StatusCode:        http.StatusServiceUnavailable,
-							ForceCacheBilling: switchErr.IsStickySession,
+							RejectedBeforeProcessing: switchErr.RejectedBeforeProcessing,
+							StatusCode:               http.StatusServiceUnavailable,
+							ForceCacheBilling:        switchErr.IsStickySession,
 						}
 					}
 					appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
@@ -378,7 +381,7 @@ func (s *AntigravityGatewayService) ForwardGemini(ctx context.Context, c *gin.Co
 				Message:            upstreamMsg,
 				Detail:             upstreamDetail,
 			})
-			return nil, &UpstreamFailoverError{StatusCode: resp.StatusCode, ResponseBody: unwrappedForOps, RetryableOnSameAccount: true}
+			return nil, &UpstreamFailoverError{RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, unwrappedForOps), StatusCode: resp.StatusCode, ResponseBody: unwrappedForOps, RetryableOnSameAccount: true}
 		}
 
 		if s.shouldFailoverUpstreamError(resp.StatusCode) {
@@ -394,7 +397,7 @@ func (s *AntigravityGatewayService) ForwardGemini(ctx context.Context, c *gin.Co
 				Message:            upstreamMsg,
 				Detail:             upstreamDetail,
 			})
-			return nil, &UpstreamFailoverError{StatusCode: resp.StatusCode, ResponseBody: unwrappedForOps}
+			return nil, &UpstreamFailoverError{RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, unwrappedForOps), StatusCode: resp.StatusCode, ResponseBody: unwrappedForOps}
 		}
 		appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 			ProxyID:            opsUpstreamProxyID(account),

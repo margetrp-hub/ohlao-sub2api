@@ -102,6 +102,26 @@ func TestModerationConfigWriteRejectsGroupDeletedAfterValidation(t *testing.T) {
 
 // --- Create / GetByID / Update / Delete ---
 
+func (s *GroupRepoSuite) TestUltrafastCreateUpdateDisable() {
+	policy := service.GroupOpenAIUltrafastConfig{Enabled: true, Models: []string{"gpt-6.1-sol"}, Multiplier: 6, NoLongContext: true}
+	group := &service.Group{Name: "ultrafast-persistence", Platform: service.PlatformOpenAI,
+		Status: service.StatusActive, SubscriptionType: service.SubscriptionTypeStandard, RateMultiplier: 0.12, OpenAIUltrafast: policy}
+	s.Require().NoError(s.repo.Create(s.ctx, group))
+	got, err := s.repo.GetByID(s.ctx, group.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(policy, got.OpenAIUltrafast)
+	got.OpenAIUltrafast.Multiplier = 5
+	s.Require().NoError(s.repo.Update(s.ctx, got))
+	got, err = s.repo.GetByID(s.ctx, group.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(5.0, got.OpenAIUltrafast.Multiplier)
+	got.OpenAIUltrafast = service.GroupOpenAIUltrafastConfig{}
+	s.Require().NoError(s.repo.Update(s.ctx, got))
+	got, err = s.repo.GetByID(s.ctx, group.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(service.GroupOpenAIUltrafastConfig{}, got.OpenAIUltrafast)
+}
+
 func (s *GroupRepoSuite) TestCreate() {
 	group := &service.Group{
 		Name:             "test-create",

@@ -54,6 +54,13 @@ func (r *usageBillingRepository) Apply(ctx context.Context, cmd *service.UsageBi
 	if err := r.applyUsageBillingEffects(ctx, tx, cmd, result); err != nil {
 		return nil, err
 	}
+	consumption := cmd.BalanceCost
+	if cmd.SubscriptionID != nil {
+		consumption += cmd.SubscriptionCost
+	}
+	if err := recordUserConsumption(ctx, tx, cmd.UserID, cmd.APIKeyID, cmd.RequestID, consumption); err != nil {
+		return nil, err
+	}
 
 	if err := tx.Commit(); err != nil {
 		return nil, err
@@ -114,7 +121,16 @@ func (r *usageBillingRepository) ReserveBatchImageBalance(ctx context.Context, c
 }
 
 func (r *usageBillingRepository) CaptureBatchImageBalance(ctx context.Context, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
-	return r.applyBatchImageBalanceHold(ctx, cmd, captureUsageBillingBatchImageBalance)
+	return r.applyBatchImageBalanceHold(ctx, cmd, func(ctx context.Context, tx *sql.Tx, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
+		result, err := captureUsageBillingBatchImageBalance(ctx, tx, cmd)
+		if err != nil {
+			return nil, err
+		}
+		if err := recordUserConsumption(ctx, tx, cmd.UserID, cmd.APIKeyID, cmd.RequestID, cmd.ActualAmount); err != nil {
+			return nil, err
+		}
+		return result, nil
+	})
 }
 
 func (r *usageBillingRepository) ReleaseBatchImageBalance(ctx context.Context, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {

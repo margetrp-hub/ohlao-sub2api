@@ -16,6 +16,47 @@
         {{ t('admin.accounts.dataImportWarning') }}
       </div>
 
+      <div class="space-y-3 rounded-lg border border-gray-200 p-3 dark:border-dark-700">
+        <div>
+          <label class="input-label">{{ t('admin.accounts.dataImportGroup') }}</label>
+          <div class="grid max-h-28 grid-cols-1 gap-1 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2 dark:border-dark-600 dark:bg-dark-800 sm:grid-cols-2">
+            <label
+              v-for="group in groups"
+              :key="group.id"
+              class="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-white dark:hover:bg-dark-700"
+            >
+              <input
+                v-model="selectedGroupIDs"
+                type="checkbox"
+                :value="group.id"
+                class="h-3.5 w-3.5 rounded border-gray-300 text-primary-500 focus:ring-primary-500 dark:border-dark-500"
+              />
+              <span class="truncate text-gray-700 dark:text-dark-200">{{ group.name }}</span>
+            </label>
+            <div v-if="groups.length === 0" class="col-span-full py-1 text-xs text-gray-500 dark:text-dark-400">
+              {{ t('admin.accounts.dataImportNoGroups') }}
+            </div>
+          </div>
+          <div class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+            {{ t('admin.accounts.dataImportGroupHint') }}
+          </div>
+        </div>
+
+
+
+        <label class="flex cursor-pointer items-start gap-2 text-sm text-gray-700 dark:text-dark-200">
+          <input
+            v-model="assignRandomProxy"
+            type="checkbox"
+            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500 dark:border-dark-500"
+          />
+          <span>
+            <span class="block">{{ t('admin.accounts.dataImportAssignRandomProxy') }}</span>
+            <span class="block text-xs text-gray-500 dark:text-dark-400">{{ t('admin.accounts.dataImportAssignRandomProxyHint') }}</span>
+          </span>
+        </label>
+      </div>
+
       <div>
         <label class="input-label">{{ t('admin.accounts.dataImportFile') }}</label>
         <div
@@ -101,10 +142,11 @@ import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
-import type { AdminDataImportResult, AdminDataPayload } from '@/types'
+import type { AdminDataImportResult, AdminDataPayload, AdminGroup } from '@/types'
 
 interface Props {
   show: boolean
+  groups?: AdminGroup[]
 }
 
 interface Emits {
@@ -112,7 +154,9 @@ interface Emits {
   (e: 'imported'): void
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  groups: () => []
+})
 const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
@@ -124,6 +168,8 @@ const dragDepth = ref(0)
 const dragActive = computed(() => dragDepth.value > 0)
 const hasCreatedData = ref(false)
 const result = ref<AdminDataImportResult | null>(null)
+const selectedGroupIDs = ref<number[]>([])
+const assignRandomProxy = ref(false)
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const selectedFilesLabel = computed(() => {
@@ -143,6 +189,8 @@ watch(
       dragDepth.value = 0
       hasCreatedData.value = false
       result.value = null
+      selectedGroupIDs.value = []
+      assignRandomProxy.value = false
       if (fileInput.value) {
         fileInput.value.value = ''
       }
@@ -295,7 +343,9 @@ const handleImport = async () => {
 
     const res = await adminAPI.accounts.importData({
       data: dataPayload,
-      skip_default_group_bind: true
+      skip_default_group_bind: true,
+      group_ids: selectedGroupIDs.value,
+      assign_random_proxy: assignRandomProxy.value
     })
 
     result.value = res

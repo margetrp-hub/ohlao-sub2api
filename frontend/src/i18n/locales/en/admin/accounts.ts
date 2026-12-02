@@ -29,7 +29,12 @@ export default {
       dataExportFailed: 'Failed to export data',
       dataImportTitle: 'Import Data',
       dataImportHint: 'Upload the exported JSON file to import accounts and proxies.',
-      dataImportWarning: 'Import will create new accounts/proxies; groups must be bound manually. Ensure existing data does not conflict.',
+      dataImportWarning: 'Import will create new accounts and proxies. Ensure existing data does not conflict.',
+      dataImportGroup: 'Import groups (multi-select)',
+      dataImportNoGroups: 'No groups available',
+      dataImportGroupHint: 'Imported accounts will be bound to the selected groups. Leave empty to bind no group.',
+      dataImportAssignRandomProxy: 'Randomly assign an IP proxy',
+      dataImportAssignRandomProxyHint: 'Off by default. When enabled, accounts without an explicit proxy use a random available proxy. Confirm its region matches the account requirements first.',
       dataImportFile: 'Data file',
       dataImportButton: 'Start Import',
       dataImporting: 'Importing...',
@@ -104,6 +109,8 @@ export default {
       },
       groupCountTotal: '{count} groups total',
       platforms: {
+  typesafe: 'TypeSafe / Jev',
+
         anthropic: 'Anthropic',
         claude: 'Claude',
         openai: 'OpenAI',
@@ -115,7 +122,6 @@ export default {
         deepseek: 'DeepSeek',
         minimax: 'MiniMax',
         opencode_go: 'OpenCode',
-        typesafe: 'TypeSafe / Jev',
       },
       cnProviders: {
         accountMode: {
@@ -649,6 +655,11 @@ export default {
       },
       // OpenAI specific hints
       openai: {
+  imageSizeTiers: 'Image size tiers',
+  imageSizeTiersDesc:
+          'Limits the image size tiers this account serves, using the billing tiers: longest edge ≤1024 is 1K, ≤2048 is 2K, larger is 4K (2560x1440 is 4K). Requests with an explicit size are only scheduled to accounts allowing that tier; requests without a size or with auto prefer accounts without a tier limit, then accounts allowing 4K, 2K and 1K in that order. Selecting all tiers means no limit. Applies to the Images API and the Responses image generation tool.',
+  imageSizeTiersAtLeastOne: 'Keep at least one tier',
+
         baseUrlHint: 'Leave default for official OpenAI API',
         apiKeyHint: 'Your OpenAI API Key',
         oauthPassthrough: 'Auto passthrough (auth only)',
@@ -700,10 +711,6 @@ export default {
         imagesUrlToB64Json: 'Image result URL to base64',
         imagesUrlToB64JsonDesc:
           'Only applies to non-streaming Images responses of OpenAI API Key accounts. When an upstream image item has a url but no b64_json, the gateway downloads the url and fills b64_json with its base64 content (url is kept) for clients built on the official API; the response is returned unchanged if the download fails.',
-        imageSizeTiers: 'Image size tiers',
-        imageSizeTiersDesc:
-          'Limits the image size tiers this account serves, using the billing tiers: longest edge ≤1024 is 1K, ≤2048 is 2K, larger is 4K (2560x1440 is 4K). Requests with an explicit size are only scheduled to accounts allowing that tier; requests without a size or with auto prefer accounts without a tier limit, then accounts allowing 4K, 2K and 1K in that order. Selecting all tiers means no limit. Applies to the Images API and the Responses image generation tool.',
-        imageSizeTiersAtLeastOne: 'Keep at least one tier',
         endpointCapabilities: 'Endpoint capabilities',
         endpointCapabilitiesDesc:
           'Used by account routing. The text endpoint follows the Responses API support setting above and is shown as Responses, Chat Completions, or auto mode; Embeddings independently controls /v1/embeddings.',
@@ -892,7 +899,7 @@ export default {
       customErrorCodes: 'Custom Error Codes',
       customErrorCodesHint: 'Only stop scheduling for selected error codes',
       customErrorCodesWarning:
-        'Custom error codes only filter normal account-error handling (such as stopping scheduling or marking rate limits). They do not decide whether a request is retried or switched to another account. Unselected errors may still trigger a retry or an account switch, and the status returned to the client depends on the gateway path and error-passthrough rules; it is not always 500. An empty list applies no filtering.',
+        'Only selected error codes will stop scheduling. Other errors will return 500.',
       customErrorCodes429Warning:
         '429 already has built-in rate limit handling. Adding it to custom error codes will disable the account instead of temporary rate limiting. Are you sure?',
       customErrorCodes529Warning:
@@ -1091,7 +1098,7 @@ export default {
 	      failed: 'Reset request failed'
 	    }
 	  },
-      autoResetCredit: {
+	  autoResetCredit: {
 	    title: 'Automatically use reset credits',
 	    hint: 'Uses the earliest-expiring available credit only when actual usage reaches a threshold. Off by default; the account remains paused if no credit is available or reset fails.',
 	    threshold5h: '5h auto-reset threshold (%)',
@@ -1745,6 +1752,13 @@ export default {
         noData: 'No usage data available for this account'
       },
       usageWindow: {
+  antigravityGemini5h: 'G·5h',
+  antigravityGeminiWeekly: 'G·wk',
+  antigravityArgon5h: 'A·5h',
+  antigravityArgonWeekly: 'A·wk',
+  antigravityOther5h: 'C·5h',
+  antigravityOtherWeekly: 'C·wk',
+
         statsTitle: '5-Hour Window Usage Statistics',
         statsTitleDaily: 'Daily Usage Statistics',
         geminiProDaily: 'Pro',
@@ -1752,12 +1766,6 @@ export default {
         gemini3Pro: 'G3P',
         gemini3Flash: 'G3F',
         gemini3Image: 'G31FI',
-        antigravityGemini5h: 'G·5h',
-        antigravityGeminiWeekly: 'G·wk',
-        antigravityArgon5h: 'A·5h',
-        antigravityArgonWeekly: 'A·wk',
-        antigravityOther5h: 'C·5h',
-        antigravityOtherWeekly: 'C·wk',
         claude: 'Claude',
         grokRequests: 'Req',
         grokTokens: 'Tok',

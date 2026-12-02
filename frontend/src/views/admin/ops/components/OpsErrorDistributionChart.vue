@@ -7,6 +7,7 @@ import type { OpsErrorDistributionResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import { createFineDoughnutDataset, createFineDoughnutOptions } from '@/ui/pearl/lib/chartCraft'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -85,38 +86,31 @@ const chartData = computed(() => {
   return {
     labels: categories.value.map((c) => c.label),
     datasets: [
-      {
-        data: categories.value.map((c) => c.count),
-        backgroundColor: categories.value.map((c) => c.color),
-        borderWidth: 0
-      }
+      createFineDoughnutDataset(
+        categories.value.map((c) => c.count),
+        categories.value.map((c) => c.color)
+      )
     ]
   }
 })
 
-const options = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
-      titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
-      bodyColor: isDarkMode.value ? '#d1d5db' : '#4b5563'
-    }
-  }
-}))
+const options = computed(() =>
+  createFineDoughnutOptions({
+    cutout: '76%',
+    formatTooltipLabel: (context: any) => `${context.label}: ${context.raw}`,
+  })
+)
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
+  <div class="card flex h-full flex-col p-6">
     <div class="mb-4 flex items-center justify-between">
       <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        <svg class="h-4 w-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg class="h-4 w-4 text-[var(--danger)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
-            stroke-width="2"
+            stroke-width="1.65"
             d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
           />
         </svg>
@@ -125,7 +119,7 @@ const options = computed(() => ({
       </h3>
       <button
         type="button"
-        class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
+        class="btn btn-secondary !min-h-0 px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
         :disabled="state !== 'ready'"
         :title="t('admin.ops.errorTrend')"
         @click="emit('openDetails')"
@@ -135,16 +129,26 @@ const options = computed(() => ({
     </div>
 
     <div class="relative min-h-0 flex-1">
-      <div v-if="state === 'ready' && chartData" class="flex h-full flex-col">
-        <div class="flex-1">
-          <Doughnut :data="chartData" :options="{ ...options, cutout: '65%' }" />
+      <div v-if="state === 'ready' && chartData" class="ops-error-distribution-layout">
+        <div class="ops-error-distribution-plot">
+          <div class="pearl-fine-ring-wrap ops-error-distribution-canvas">
+            <svg class="pearl-ring-orbit" viewBox="0 0 180 180" aria-hidden="true">
+              <circle cx="90" cy="90" r="85" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="2 6" />
+              <circle cx="90" cy="5" r="2" fill="var(--danger, #e11d48)" opacity="0.65" />
+            </svg>
+            <Doughnut :data="chartData" :options="{ ...options, cutout: '76%' }" />
+            <div class="pearl-ring-center" aria-hidden="true">
+              <span>{{ topReason ? topReason.label : 'SLA' }}</span>
+              <strong>{{ totalSlaErrors }}</strong>
+            </div>
+          </div>
         </div>
-        <div class="mt-4 flex flex-col items-center gap-2">
-          <div v-if="topReason" class="text-xs font-bold text-gray-900 dark:text-white">
+        <div class="ops-error-distribution-legend">
+          <div v-if="topReason" class="ops-error-distribution-top">
             {{ t('admin.ops.top') }}: <span :style="{ color: topReason.color }">{{ topReason.label }}</span>
           </div>
-          <div class="flex flex-wrap justify-center gap-3">
-            <div v-for="item in categories" :key="item.label" class="flex items-center gap-1.5 text-xs">
+          <div class="ops-error-distribution-categories">
+            <div v-for="item in categories" :key="item.label" class="ops-error-distribution-category">
               <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: item.color }"></span>
               <span class="text-gray-500 dark:text-gray-400">{{ item.label }} {{ item.count }}</span>
             </div>
@@ -159,3 +163,15 @@ const options = computed(() => ({
     </div>
   </div>
 </template>
+
+<style scoped>
+.ops-error-distribution-layout{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;height:100%;min-height:0;min-width:0}
+.ops-error-distribution-plot{display:grid;place-items:center;min-height:0;min-width:0}
+.ops-error-distribution-canvas{position:relative;width:min(168px,100%);height:100%;max-height:168px;min-height:0}
+.ops-error-distribution-legend{display:grid;justify-items:center;gap:5px;min-width:0;color:var(--text,#374151);font-size:11px;line-height:1.5}
+.ops-error-distribution-top{font-weight:550;text-align:center;overflow-wrap:anywhere}
+.ops-error-distribution-categories{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;min-width:0;max-width:100%}
+.ops-error-distribution-category{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px;font-variant-numeric:tabular-nums}
+.ops-error-distribution-category>span:first-child{flex:none}
+.ops-error-distribution-category>span:last-child{color:var(--muted,#6b7280);overflow-wrap:anywhere}
+</style>

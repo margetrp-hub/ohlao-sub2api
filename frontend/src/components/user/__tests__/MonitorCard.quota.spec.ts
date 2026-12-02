@@ -56,6 +56,17 @@ function mountCard(item: UserMonitorView) {
 }
 
 describe('MonitorCard quota snapshot visibility', () => {
+  it('exposes provider and status semantics on the interactive card', () => {
+    const wrapper = mountCard(makeItem({ provider: 'kimi', primary_status: 'degraded' }))
+    const card = wrapper.get('button.monitor-card')
+
+    expect(card.attributes('data-provider')).toBe('kimi')
+    expect(card.attributes('data-status')).toBe('degraded')
+    expect(card.get('.monitor-card-status').attributes('data-status')).toBe('degraded')
+    expect(card.find('.monitor-card-header').exists()).toBe(true)
+    expect(card.find('.monitor-card-provider').exists()).toBe(true)
+  })
+
   it('hides the quota block when the system switch is off even if data exists', () => {
     isQuotaVisible.mockReturnValue(false)
     const wrapper = mountCard(

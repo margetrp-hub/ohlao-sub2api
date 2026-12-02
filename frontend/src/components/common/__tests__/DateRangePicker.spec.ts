@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DOMWrapper, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
 import DateRangePicker from '../DateRangePicker.vue'
@@ -33,6 +33,8 @@ const formatLocalDate = (date: Date): string => {
   return `${year}-${month}-${day}`
 }
 
+afterEach(() => { document.body.replaceChildren() })
+
 describe('DateRangePicker', () => {
   it('uses last 24 hours as the default recognized preset', () => {
     const now = new Date()
@@ -51,6 +53,7 @@ describe('DateRangePicker', () => {
     })
 
     expect(wrapper.text()).toContain('Last 24 Hours')
+    wrapper.unmount()
   })
 
   it('emits range updates with last24Hours preset when applied', async () => {
@@ -70,13 +73,13 @@ describe('DateRangePicker', () => {
     })
 
     await wrapper.find('.date-picker-trigger').trigger('click')
-    const presetButton = wrapper.findAll('.date-picker-preset').find((node) =>
+    const presetButton = new DOMWrapper(document.body).findAll('.date-picker-preset').find((node) =>
       node.text().includes('Last 24 Hours')
     )
     expect(presetButton).toBeDefined()
 
     await presetButton!.trigger('click')
-    await wrapper.find('.date-picker-apply').trigger('click')
+    await new DOMWrapper(document.body).find('.date-picker-apply').trigger('click')
 
     const nowAfterClick = new Date()
     const yesterdayAfterClick = new Date(nowAfterClick.getTime() - 24 * 60 * 60 * 1000)
@@ -92,5 +95,6 @@ describe('DateRangePicker', () => {
         preset: 'last24Hours'
       }
     ])
+    wrapper.unmount()
   })
 })

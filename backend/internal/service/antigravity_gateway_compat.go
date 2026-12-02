@@ -279,8 +279,9 @@ func (s *AntigravityGatewayService) prepareAntigravityCompatCall(
 	accessToken, err := s.tokenProvider.GetAccessToken(ctx, account)
 	if err != nil {
 		return nil, &UpstreamFailoverError{
-			StatusCode:   http.StatusBadGateway,
-			ResponseBody: []byte(`{"error":{"type":"authentication_error","message":"Failed to get upstream access token"},"type":"error"}`),
+			RejectedBeforeProcessing: true,
+			StatusCode:               http.StatusBadGateway,
+			ResponseBody:             []byte(`{"error":{"type":"authentication_error","message":"Failed to get upstream access token"},"type":"error"}`),
 		}
 	}
 
@@ -421,8 +422,9 @@ func antigravityCompatProxyURL(account *Account) string {
 func (s *AntigravityGatewayService) handleAntigravityCompatTransportError(c *gin.Context, err error) error {
 	if switchErr, ok := IsAntigravityAccountSwitchError(err); ok {
 		return &UpstreamFailoverError{
-			StatusCode:        http.StatusServiceUnavailable,
-			ForceCacheBilling: switchErr.IsStickySession,
+			RejectedBeforeProcessing: switchErr.RejectedBeforeProcessing,
+			StatusCode:               http.StatusServiceUnavailable,
+			ForceCacheBilling:        switchErr.IsStickySession,
 		}
 	}
 	if c.Request.Context().Err() != nil {
@@ -539,9 +541,10 @@ func (s *AntigravityGatewayService) handleAntigravityCompatHTTPError(
 		}
 		appendOpsUpstreamError(c, event)
 		return &UpstreamFailoverError{
-			StatusCode:      resp.StatusCode,
-			ResponseBody:    body,
-			ResponseHeaders: resp.Header.Clone(),
+			RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, body),
+			StatusCode:               resp.StatusCode,
+			ResponseBody:             body,
+			ResponseHeaders:          resp.Header.Clone(),
 		}
 	}
 	return s.writeMappedAntigravityCompatError(c, account, resp.StatusCode, resp.Header.Get("x-request-id"), body)
@@ -549,15 +552,16 @@ func (s *AntigravityGatewayService) handleAntigravityCompatHTTPError(
 
 func antigravityCredentialRejectedError(resp *http.Response, body []byte) *UpstreamFailoverError {
 	return &UpstreamFailoverError{
-		StatusCode:        resp.StatusCode,
-		ResponseBody:      body,
-		ResponseHeaders:   resp.Header.Clone(),
-		Stage:             GatewayFailureStageAccountAuth,
-		Scope:             GatewayFailureScopeAccount,
-		Reason:            AntigravityCredentialRejectedReason,
-		NextAccountAction: NextAccountRetry,
-		ClientStatusCode:  http.StatusBadGateway,
-		ClientMessage:     AntigravityCredentialRejectedClientMessage,
+		RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, body),
+		StatusCode:               resp.StatusCode,
+		ResponseBody:             body,
+		ResponseHeaders:          resp.Header.Clone(),
+		Stage:                    GatewayFailureStageAccountAuth,
+		Scope:                    GatewayFailureScopeAccount,
+		Reason:                   AntigravityCredentialRejectedReason,
+		NextAccountAction:        NextAccountRetry,
+		ClientStatusCode:         http.StatusBadGateway,
+		ClientMessage:            AntigravityCredentialRejectedClientMessage,
 	}
 }
 

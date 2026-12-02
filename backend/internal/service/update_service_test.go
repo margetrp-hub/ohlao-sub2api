@@ -31,9 +31,61 @@ type updateServiceGitHubClientStub struct {
 	release        *GitHubRelease
 	recentReleases []*GitHubRelease
 	recentErr      error
+	latestRepos    []string
 }
 
-func (s *updateServiceGitHubClientStub) FetchLatestRelease(context.Context, string) (*GitHubRelease, error) {
+func TestConfiguredUpdateGitHubRepoUsesPrivateReleaseRepository(t *testing.T) {
+	t.Setenv("UPDATE_GITHUB_REPO", "")
+	require.Equal(t, defaultUpdateGitHubRepo, configuredUpdateGitHubRepo())
+}
+
+func TestConfiguredUpdateGitHubRepoAcceptsExplicitRepository(t *testing.T) {
+	t.Setenv("UPDATE_GITHUB_REPO", "margetrp-hub/ohlao-sub2api-canary")
+	require.Equal(t, "margetrp-hub/ohlao-sub2api-canary", configuredUpdateGitHubRepo())
+}
+
+func TestConfiguredUpdateGitHubRepoRejectsUnsafeValue(t *testing.T) {
+	t.Setenv("UPDATE_GITHUB_REPO", "https://attacker.example/releases")
+	require.Equal(t, defaultUpdateGitHubRepo, configuredUpdateGitHubRepo())
+}
+
+func TestUpdateServiceReleaseAssetDownloadURLPrefersAPIURL(t *testing.T) {
+	asset := GitHubAsset{
+		URL:                "https://api.github.com/repos/test/repo/releases/assets/42",
+		BrowserDownloadURL: "https://github.com/test/repo/releases/download/v1/asset",
+	}
+	require.Equal(t, "https://api.github.com/repos/test/repo/releases/assets/42", releaseAssetDownloadURL(asset))
+}
+
+func TestUpdateServiceReleaseAssetDownloadURLFallsBackToBrowserURL(t *testing.T) {
+	asset := GitHubAsset{BrowserDownloadURL: "https://github.com/test/repo/releases/download/v1/asset"}
+	require.Equal(t, "https://github.com/test/repo/releases/download/v1/asset", releaseAssetDownloadURL(asset))
+}
+
+func TestUpdateServiceReleaseAssetFileNamePreservesChecksumName(t *testing.T) {
+	require.Equal(t, "sub2api_linux_amd64.tar.gz", releaseAssetFileName("sub2api_linux_amd64.tar.gz"))
+	require.Equal(t, "sub2api_linux_amd64.tar.gz", releaseAssetFileName("  /tmp/sub2api_linux_amd64.tar.gz  "))
+}
+
+func TestUpdateServiceValidateDownloadURLAcceptsGitHubAssetAPIURL(t *testing.T) {
+	require.NoError(t, validateDownloadURL("https://api.github.com/repos/test/repo/releases/assets/42"))
+	for _, rawURL := range []string{
+		"https://api.github.com/repos/test/repo/releases/latest",
+		"https://api.github.com/repos/test/repo/releases/assets/42?download=1",
+		"https://api.github.com:443/repos/test/repo/releases/assets/42",
+		"https://user@api.github.com/repos/test/repo/releases/assets/42",
+	} {
+		require.Error(t, validateDownloadURL(rawURL), rawURL)
+	}
+}
+
+func TestNewUpdateServiceForRepoFallsBackToPrivateReleaseRepository(t *testing.T) {
+	svc := NewUpdateServiceForRepo(&updateServiceCacheStub{}, &updateServiceGitHubClientStub{}, "0.1.185", "release", "bad repo")
+	require.Equal(t, defaultUpdateGitHubRepo, svc.githubRepo)
+}
+
+func (s *updateServiceGitHubClientStub) FetchLatestRelease(_ context.Context, repo string) (*GitHubRelease, error) {
+	s.latestRepos = append(s.latestRepos, repo)
 	return s.release, nil
 }
 
@@ -59,7 +111,7 @@ func TestUpdateServicePerformUpdateNoUpdateReturnsSentinel(t *testing.T) {
 			},
 		},
 		"0.1.132",
-		"release",
+		"source",
 	)
 
 	err := svc.PerformUpdate(context.Background())
@@ -69,12 +121,30 @@ func TestUpdateServicePerformUpdateNoUpdateReturnsSentinel(t *testing.T) {
 	require.ErrorIs(t, err, ErrNoUpdateAvailable)
 }
 
+func TestUpdateServiceCacheIsScopedToReleaseRepository(t *testing.T) {
+	cache := &updateServiceCacheStub{}
+	firstClient := &updateServiceGitHubClientStub{release: &GitHubRelease{TagName: "v0.1.185"}}
+	first := NewUpdateServiceForRepo(cache, firstClient, "0.1.184", "source", "margetrp-hub/ohlao-sub2api")
+
+	_, err := first.CheckUpdate(context.Background(), true)
+	require.NoError(t, err)
+	require.Equal(t, []string{"margetrp-hub/ohlao-sub2api"}, firstClient.latestRepos)
+
+	secondClient := &updateServiceGitHubClientStub{release: &GitHubRelease{TagName: "v0.1.186"}}
+	second := NewUpdateServiceForRepo(cache, secondClient, "0.1.184", "source", "margetrp-hub/ohlao-sub2api-canary")
+	info, err := second.CheckUpdate(context.Background(), false)
+
+	require.NoError(t, err)
+	require.Equal(t, "0.1.186", info.LatestVersion)
+	require.Equal(t, []string{"margetrp-hub/ohlao-sub2api-canary"}, secondClient.latestRepos)
+}
+
 func newRollbackTestService(current string, releases []*GitHubRelease) *UpdateService {
 	return NewUpdateService(
 		&updateServiceCacheStub{},
 		&updateServiceGitHubClientStub{recentReleases: releases},
 		current,
-		"release",
+		"source",
 	)
 }
 
@@ -136,13 +206,58 @@ func TestUpdateServiceListRollbackVersionsPropagatesFetchError(t *testing.T) {
 		&updateServiceCacheStub{},
 		&updateServiceGitHubClientStub{recentErr: errors.New("github unavailable")},
 		"0.1.147",
-		"release",
+		"source",
 	)
 
 	_, err := svc.ListRollbackVersions(context.Background())
 
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "github unavailable")
+}
+
+func TestUpdateServiceAllowsInPlaceOperationsForReleaseBuilds(t *testing.T) {
+	t.Setenv("UPDATE_DISABLE_IN_PLACE", "")
+	svc := NewUpdateService(
+		&updateServiceCacheStub{},
+		&updateServiceGitHubClientStub{release: &GitHubRelease{TagName: "v0.1.185"}},
+		"0.1.185",
+		"release",
+	)
+
+	require.ErrorIs(t, svc.PerformUpdate(context.Background()), ErrNoUpdateAvailable)
+	require.Error(t, svc.Rollback())
+	_, err := svc.ListRollbackVersions(context.Background())
+	require.NoError(t, err)
+	require.ErrorIs(t, svc.RollbackToVersion(context.Background(), "0.1.184"), ErrRollbackVersionNotAllowed)
+}
+
+func TestUpdateServiceCanDisableInPlaceOperationsExplicitly(t *testing.T) {
+	t.Setenv("UPDATE_DISABLE_IN_PLACE", "true")
+	svc := NewUpdateService(
+		&updateServiceCacheStub{},
+		&updateServiceGitHubClientStub{},
+		"0.1.185",
+		"release",
+	)
+
+	require.ErrorIs(t, svc.PerformUpdate(context.Background()), ErrInPlaceUpdateDisabled)
+}
+
+func TestCompareVersionsIncludesReleaseIdentitySuffix(t *testing.T) {
+	require.Less(t, compareVersions("0.1.185+ohlao.theme.2026.09.02.r1", "0.1.185-ohlao-theme-2026.09.02-r2"), 0)
+	require.Greater(t, compareVersions("0.1.185-ohlao-theme-2026.09.02-r10", "0.1.185-ohlao-theme-2026.09.02-r9"), 0)
+	require.Greater(t, compareVersions("0.1.185", "0.1.184-ohlao-theme-2026.09.02-r1"), 0)
+}
+
+func TestCompareVersionsNormalizesOHLAOBinaryAndReleaseTagIdentities(t *testing.T) {
+	require.Equal(t, 0, compareVersions(
+		"0.1.183+ohlao.2026.08.29.12.r4",
+		"v0.1.183-ohlao-theme-2026.08.29.12-r4",
+	))
+	require.Less(t, compareVersions(
+		"0.1.183+ohlao.2026.08.29.12.r3",
+		"v0.1.183-ohlao-theme-2026.08.29.12-r4",
+	), 0)
 }
 
 func TestUpdateServiceRollbackToVersionRejectsDisallowedTargets(t *testing.T) {

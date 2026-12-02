@@ -312,25 +312,22 @@ func (e *EasyPay) QueryOrder(ctx context.Context, tradeNo string) (*payment.Quer
 	if err != nil {
 		return nil, err
 	}
-	responseTradeNo := tradeNo
-	if result.tradeNo != "" {
-		responseTradeNo = result.tradeNo
-	}
 	amount, _ := strconv.ParseFloat(result.money, 64)
 	return &payment.QueryOrderResponse{
-		TradeNo:  responseTradeNo,
+		TradeNo:  result.tradeNo,
 		Status:   result.status,
 		Amount:   amount,
-		Metadata: e.MerchantIdentityMetadata(),
+		Metadata: map[string]string{"pid": result.pid, "out_trade_no": result.outTradeNo},
 	}, nil
 }
 
-// easyPayQueryResult is the normalized api.php?act=order answer. tradeNo is
-// the upstream trade number exactly as returned (empty when absent).
+// easyPayQueryResult contains evidence from one verified upstream order object.
 type easyPayQueryResult struct {
-	status  string
-	money   string
-	tradeNo string
+	status     string
+	money      string
+	tradeNo    string
+	pid        string
+	outTradeNo string
 }
 
 func (e *EasyPay) queryOrder(ctx context.Context, outTradeNo string) (*easyPayQueryResult, error) {
@@ -338,26 +335,26 @@ func (e *EasyPay) queryOrder(ctx context.Context, outTradeNo string) (*easyPayQu
 		"act": "order", "pid": e.config["pid"],
 		"key": e.config["pkey"], "out_trade_no": outTradeNo,
 	}
-	// 彩虹易支付 and ZPay read act=order parameters from $_GET only (a
-	// body-only request is answered with "No Act!"), while other forks read
-	// the form body; send them in both places.
+	// 彩虹易支付 and ZPay read $_GET; other forks read the form body.
 	query := url.Values{}
 	for k, v := range params {
 		query.Set(k, v)
 	}
-	body, err := e.post(ctx, e.apiBase()+"/api.php?"+query.Encode(), params)
+	body, httpStatus, err := e.postRaw(ctx, e.apiBase()+"/api.php?"+query.Encode(), params)
 	if err != nil {
-		// The request URL carries the merchant key; never let it reach logs
-		// or audit records through *url.Error.
+		// The request URL carries the merchant key; keep it out of audit logs.
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) {
 			err = urlErr.Err
 		}
 		return nil, fmt.Errorf("easypay query: %w", err)
 	}
-	// Scalars are decoded leniently: PHP deployments commonly serialize
-	// integer columns as strings ("status":"1").
+	if httpStatus < 200 || httpStatus >= 300 {
+		return nil, fmt.Errorf("easypay query HTTP %d", httpStatus)
+	}
+	// PHP deployments serialize numeric columns either as numbers or strings.
 	type easyPayQueryData struct {
+		PID         json.RawMessage `json:"pid"`
 		TradeStatus *string         `json:"trade_status"`
 		Status      json.RawMessage `json:"status"`
 		Money       json.RawMessage `json:"money"`
@@ -366,48 +363,53 @@ func (e *EasyPay) queryOrder(ctx context.Context, outTradeNo string) (*easyPayQu
 	}
 	var resp struct {
 		easyPayQueryData
-		Code any              `json:"code"`
-		Msg  string           `json:"msg"`
-		Data easyPayQueryData `json:"data"`
+		Code any               `json:"code"`
+		Data *easyPayQueryData `json:"data"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, fmt.Errorf("easypay parse query: %w", err)
 	}
-	// An explicit failure code wins over any paid-looking status field that
-	// may accompany it.
-	if resp.Code != nil && !easyPayResponseCodeIsSuccess(resp.Code, easypayCodeSuccess) {
-		msg := strings.TrimSpace(resp.Msg)
-		if msg == "" {
-			msg = summarizeEasyPayResponse(body)
+	if !easyPayResponseCodeIsSuccess(resp.Code, easypayCodeSuccess) {
+		return nil, fmt.Errorf("easypay query unsuccessful")
+	}
+	// Never combine identity, amount or status from different order objects.
+	data := resp.easyPayQueryData
+	if resp.Data != nil {
+		if pickEasyPayJSON(data.PID, nil) != nil || pickEasyPayJSON(data.OutTradeNo, nil) != nil || pickEasyPayJSON(data.TradeNo, nil) != nil || pickEasyPayJSON(data.Money, nil) != nil || data.TradeStatus != nil || pickEasyPayJSON(data.Status, nil) != nil {
+			return nil, fmt.Errorf("easypay query ambiguous order evidence")
 		}
-		return nil, fmt.Errorf("easypay query failed: %s", msg)
+		data = *resp.Data
 	}
-	// When the upstream echoes the order identity it must be this order; some
-	// implementations silently ignore unknown lookup parameters.
-	if echoed := easyPayJSONScalar(pickEasyPayJSON(resp.OutTradeNo, resp.Data.OutTradeNo)); echoed != "" && echoed != strings.TrimSpace(outTradeNo) {
-		return nil, fmt.Errorf("easypay query out_trade_no mismatch: expected %s, got %s", strings.TrimSpace(outTradeNo), echoed)
+	pid := easyPayJSONScalar(data.PID)
+	if pid == "" || pid != strings.TrimSpace(e.config["pid"]) {
+		return nil, fmt.Errorf("easypay query merchant identity mismatch")
 	}
-
+	echoed := easyPayJSONScalar(data.OutTradeNo)
+	if echoed == "" || echoed != strings.TrimSpace(outTradeNo) {
+		return nil, fmt.Errorf("easypay query out_trade_no mismatch")
+	}
+	tradeNo := easyPayJSONScalar(data.TradeNo)
+	if tradeNo == "" {
+		return nil, fmt.Errorf("easypay query missing trade number")
+	}
+	money := easyPayJSONScalar(data.Money)
+	if _, err := parseEasyPayAmount(money); err != nil {
+		return nil, err
+	}
+	statusRaw := pickEasyPayJSON(data.Status, nil)
+	paidStatus := easyPayJSONScalar(statusRaw) == strconv.Itoa(easypayStatusPaid)
+	if data.TradeStatus != nil && statusRaw != nil && (*data.TradeStatus == tradeStatusSuccess) != paidStatus {
+		return nil, fmt.Errorf("easypay query conflicting payment status")
+	}
 	status := payment.ProviderStatusPending
-	if resp.TradeStatus != nil {
-		if *resp.TradeStatus == tradeStatusSuccess {
+	if data.TradeStatus != nil {
+		if *data.TradeStatus == tradeStatusSuccess {
 			status = payment.ProviderStatusPaid
 		}
-	} else if resp.Data.TradeStatus != nil {
-		if *resp.Data.TradeStatus == tradeStatusSuccess {
-			status = payment.ProviderStatusPaid
-		}
-	} else if raw := pickEasyPayJSON(resp.Status, resp.Data.Status); raw != nil {
-		if easyPayJSONScalar(raw) == strconv.Itoa(easypayStatusPaid) {
-			status = payment.ProviderStatusPaid
-		}
+	} else if paidStatus {
+		status = payment.ProviderStatusPaid
 	}
-
-	return &easyPayQueryResult{
-		status:  status,
-		money:   easyPayJSONScalar(pickEasyPayJSON(resp.Money, resp.Data.Money)),
-		tradeNo: easyPayJSONScalar(pickEasyPayJSON(resp.TradeNo, resp.Data.TradeNo)),
-	}, nil
+	return &easyPayQueryResult{status: status, money: money, tradeNo: tradeNo, pid: pid, outTradeNo: echoed}, nil
 }
 
 // ConfirmNotification checks a verified success notification against the
@@ -470,20 +472,32 @@ func (e *EasyPay) VerifyNotification(_ context.Context, rawBody string, _ map[st
 	if err != nil {
 		return nil, fmt.Errorf("parse notify: %w", err)
 	}
-	// url.ParseQuery already decodes values — no additional decode needed.
-	params := make(map[string]string)
-	for k := range values {
+	// The protocol signs unescaped values; constrain the message schema before
+	// verification so checkout signatures cannot be reinterpreted as callbacks.
+	params := make(map[string]string, len(values))
+	for k, entries := range values {
 		if !easyPayNotifyAllowedParams[k] {
-			return nil, fmt.Errorf("unexpected notify param: %s", k)
+			return nil, fmt.Errorf("unexpected notify field")
 		}
-		v := values.Get(k)
-		// Notify values are plain tokens; only the merchant-defined product
-		// name is free text. Delimiter characters elsewhere are rejected so
-		// each value maps to exactly one field of the signed string.
-		if k != "name" && strings.ContainsAny(v, "&=") {
+		if len(entries) != 1 {
+			return nil, fmt.Errorf("duplicate notify field")
+		}
+		if k != "name" && strings.ContainsAny(entries[0], "&=") {
 			return nil, fmt.Errorf("invalid notify param value: %s", k)
 		}
-		params[k] = v
+		params[k] = entries[0]
+	}
+	for _, k := range []string{"pid", "trade_no", "out_trade_no", "type", "name", "money", "trade_status", "sign", "sign_type"} {
+		if strings.TrimSpace(params[k]) == "" {
+			return nil, fmt.Errorf("missing notify field: %s", k)
+		}
+	}
+	if params["sign_type"] != signTypeMD5 || params["pid"] != e.config["pid"] {
+		return nil, fmt.Errorf("invalid notify signature type or merchant")
+	}
+	amount, err := parseEasyPayAmount(params["money"])
+	if err != nil {
+		return nil, err
 	}
 	sign := params["sign"]
 	if sign == "" {
@@ -501,12 +515,31 @@ func (e *EasyPay) VerifyNotification(_ context.Context, rawBody string, _ map[st
 	if params["trade_status"] == tradeStatusSuccess {
 		status = payment.ProviderStatusSuccess
 	}
-	amount, _ := strconv.ParseFloat(params["money"], 64)
 
 	return &payment.PaymentNotification{
 		TradeNo: params["trade_no"], OrderID: params["out_trade_no"],
 		Amount: amount, Status: status, RawData: rawBody, Metadata: e.MerchantIdentityMetadata(),
 	}, nil
+}
+
+// parseEasyPayAmount accepts positive decimal currency values, not float syntax.
+func parseEasyPayAmount(raw string) (float64, error) {
+	parts := strings.Split(raw, ".")
+	if len(parts) > 2 || len(parts[0]) == 0 || (len(parts) == 2 && (len(parts[1]) == 0 || len(parts[1]) > 2)) {
+		return 0, fmt.Errorf("invalid easypay amount")
+	}
+	for _, part := range parts {
+		for _, c := range part {
+			if c < '0' || c > '9' {
+				return 0, fmt.Errorf("invalid easypay amount")
+			}
+		}
+	}
+	amount, err := strconv.ParseFloat(raw, 64)
+	if err != nil || math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 {
+		return 0, fmt.Errorf("invalid easypay amount")
+	}
+	return amount, nil
 }
 
 func (e *EasyPay) Refund(ctx context.Context, req payment.RefundRequest) (*payment.RefundResponse, error) {

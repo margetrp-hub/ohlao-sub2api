@@ -37,12 +37,15 @@ func ProvideRouter(
 	apiKeyAuth middleware2.APIKeyAuthMiddleware,
 	auditLog middleware2.AuditLogMiddleware,
 	stepUpAuth middleware2.StepUpAuthMiddleware,
+	subsiteOwnerAuth middleware2.SubsiteOwnerAuthMiddleware,
 	apiKeyService *service.APIKeyService,
 	subscriptionService *service.SubscriptionService,
 	opsService *service.OpsService,
 	settingService *service.SettingService,
+	subsiteService *service.SubsiteService,
 	compositeResolver *service.CompositeRouteResolver,
 	redisClient *redis.Client,
+	usageService *service.UsageService,
 ) *gin.Engine {
 	if cfg.Server.Mode == "release" {
 		gin.SetMode(gin.ReleaseMode)
@@ -88,7 +91,7 @@ func ProvideRouter(
 		service.SetWebSearchManager(websearch.NewManager(configs, redisClient))
 	})
 
-	return SetupRouter(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient)
+	return SetupRouter(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, subsiteOwnerAuth, apiKeyService, subscriptionService, opsService, settingService, subsiteService, compositeResolver, cfg, redisClient, usageService)
 }
 
 func configureTrustedProxies(r *gin.Engine, cfg config.ServerConfig) {

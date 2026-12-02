@@ -106,7 +106,7 @@ func TestGitHubReleaseClientRedirectAuthorization(t *testing.T) {
 	}
 }
 
-func TestGitHubReleaseClientDoesNotAuthorizeDownloads(t *testing.T) {
+func TestGitHubReleaseClientAuthorizesTrustedDownloads(t *testing.T) {
 	client := newTestGitHubReleaseClient()
 	client.updateGitHubToken = "update-secret"
 
@@ -124,13 +124,60 @@ func TestGitHubReleaseClientDoesNotAuthorizeDownloads(t *testing.T) {
 	client.downloadHTTPClient.Transport = transport
 
 	dest := filepath.Join(t.TempDir(), "asset")
+	require.NoError(t, client.DownloadFile(context.Background(), "https://api.github.com/repos/test/repo/releases/assets/42", dest, 100))
 	require.NoError(t, client.DownloadFile(context.Background(), "https://objects.githubusercontent.com/asset", dest, 100))
 	_, err := client.FetchChecksumFile(context.Background(), "https://github.com/test/repo/releases/download/v1/checksums.txt")
 	require.NoError(t, err)
-	require.Len(t, headers, 2)
+	require.Len(t, headers, 3)
+	require.Equal(t, "application/octet-stream", headers[0].Get("Accept"))
+	require.Empty(t, headers[1].Get("Accept"))
 	for _, header := range headers {
-		require.Empty(t, header.Get("Authorization"))
+		require.Equal(t, "Bearer update-secret", header.Get("Authorization"))
 	}
+}
+
+func TestGitHubReleaseClientDownloadRequestDoesNotLeakAuthorization(t *testing.T) {
+	client := newTestGitHubReleaseClient()
+	client.updateGitHubToken = "update-secret"
+
+	trustedURLs := []struct {
+		rawURL     string
+		wantAccept string
+	}{
+		{rawURL: "https://github.com/test/repo/releases/download/v1/asset"},
+		{rawURL: "https://objects.githubusercontent.com/asset"},
+		{rawURL: "https://release-assets.githubusercontent.com/asset"},
+		{rawURL: "https://api.github.com/repos/test/repo/releases/assets/42", wantAccept: "application/octet-stream"},
+	}
+	for _, tt := range trustedURLs {
+		trusted, err := client.newDownloadRequest(context.Background(), tt.rawURL)
+		require.NoError(t, err)
+		require.Equal(t, "Bearer update-secret", trusted.Header.Get("Authorization"), tt.rawURL)
+		require.Equal(t, tt.wantAccept, trusted.Header.Get("Accept"), tt.rawURL)
+	}
+
+	for _, rawURL := range []string{
+		"https://example.com/asset",
+		"https://evil.github.com/asset",
+		"https://evil.objects.githubusercontent.com/asset",
+		"https://github.com:8443/asset",
+		"https://api.github.com/repos/test/repo/releases/latest",
+	} {
+		untrusted, err := client.newDownloadRequest(context.Background(), rawURL)
+		require.NoError(t, err)
+		require.Empty(t, untrusted.Header.Get("Authorization"), rawURL)
+	}
+
+	redirect := githubDownloadCheckRedirect(nil)
+	trusted, err := client.newDownloadRequest(context.Background(), "https://release-assets.githubusercontent.com/asset")
+	require.NoError(t, err)
+	require.NoError(t, redirect(trusted, nil))
+	require.Equal(t, "Bearer update-secret", trusted.Header.Get("Authorization"))
+	untrusted, err := client.newDownloadRequest(context.Background(), "https://example.com/asset")
+	require.NoError(t, err)
+	untrusted.Header.Set("Authorization", "Bearer update-secret")
+	require.NoError(t, redirect(untrusted, nil))
+	require.Empty(t, untrusted.Header.Get("Authorization"))
 }
 
 type githubReleaseRoundTripFunc func(*http.Request) (*http.Response, error)
@@ -310,6 +357,7 @@ func (s *GitHubReleaseServiceSuite) TestFetchLatestRelease_Success() {
 		"assets": [
 			{
 				"name": "app-linux-amd64.tar.gz",
+				"url": "https://api.github.com/repos/test/repo/releases/assets/42",
 				"browser_download_url": "https://github.com/test/repo/releases/download/v1.0.0/app-linux-amd64.tar.gz"
 			}
 		]
@@ -338,6 +386,7 @@ func (s *GitHubReleaseServiceSuite) TestFetchLatestRelease_Success() {
 	require.Equal(s.T(), "Release 1.0.0", release.Name)
 	require.Len(s.T(), release.Assets, 1)
 	require.Equal(s.T(), "app-linux-amd64.tar.gz", release.Assets[0].Name)
+	require.Equal(s.T(), "https://api.github.com/repos/test/repo/releases/assets/42", release.Assets[0].URL)
 }
 
 func (s *GitHubReleaseServiceSuite) TestFetchRecentReleases_Success() {
@@ -425,6 +474,7 @@ func (s *GitHubReleaseServiceSuite) TestFetchLatestRelease_Non200() {
 	_, err := s.client.FetchLatestRelease(context.Background(), "test/repo")
 	require.Error(s.T(), err)
 	require.Contains(s.T(), err.Error(), "404")
+	require.Contains(s.T(), err.Error(), "UPDATE_GITHUB_TOKEN")
 }
 
 func (s *GitHubReleaseServiceSuite) TestFetchLatestRelease_InvalidJSON() {

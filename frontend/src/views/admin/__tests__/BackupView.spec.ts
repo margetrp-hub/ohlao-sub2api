@@ -80,6 +80,7 @@ const wrappers: ReturnType<typeof mount>[] = []
 
 function mountBackupView() {
   const wrapper = mount(BackupView, {
+    attachTo: document.body,
     global: {
       stubs: {
         TotpStepUpDialog: true,
@@ -108,6 +109,31 @@ describe('admin BackupView', () => {
     document.body.innerHTML = ''
   })
 
+  it('keeps storage edits while switching between backup panels', async () => {
+    const wrapper = mountBackupView()
+    await flushPromises()
+    const tabs = wrapper.findAll('[role="tab"]')
+    const storageTab = tabs.find(tab => tab.text() === '备份存储')!
+    const historyTab = tabs.find(tab => tab.text() === '备份记录')!
+    const storagePanel = () => wrapper.findAll('[role="tabpanel"]').find(panel =>
+      panel.attributes('aria-labelledby') === storageTab.attributes('id'),
+    )!
+
+    expect(storagePanel().isVisible()).toBe(false)
+    await storageTab.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(storageTab.attributes('aria-selected')).toBe('true')
+    expect(storagePanel().isVisible()).toBe(true)
+    const endpoint = storagePanel().get('input[placeholder="https://<account_id>.r2.cloudflarestorage.com"]')
+    await endpoint.setValue('https://storage.example.test')
+    await historyTab.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(storagePanel().isVisible()).toBe(false)
+    await storageTab.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect((storagePanel().get('input[placeholder="https://<account_id>.r2.cloudflarestorage.com"]').element as HTMLInputElement).value).toBe('https://storage.example.test')
+  })
+
   it.each(['backup', 'restore'])('does not resume %s polling after navigation during initial loading', async (operation) => {
     vi.useFakeTimers()
     let finish!: (value: object) => void
@@ -115,6 +141,8 @@ describe('admin BackupView', () => {
     const wrapper = mountBackupView()
     try {
       await flushPromises()
+      // Settle the tabs' mount animation frame before checking business polling cleanup.
+      await vi.advanceTimersByTimeAsync(20)
       wrapper.unmount()
       finish({ items: [{ ...baseRecord('pending'),
         status: operation === 'backup' ? 'running' : 'completed',

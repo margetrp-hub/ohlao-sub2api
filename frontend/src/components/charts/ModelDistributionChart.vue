@@ -9,34 +9,28 @@
       <div class="flex flex-wrap items-center justify-end gap-2">
         <div
           v-if="showSourceToggle"
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
+          class="instrument-segmented-control"
         >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="source === 'requested'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+            :aria-pressed="source === 'requested'"
+            :data-active="source === 'requested' || undefined"
             @click="emit('update:source', 'requested')"
           >
             {{ t('usage.requestedModel') }}
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="source === 'upstream'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+            :aria-pressed="source === 'upstream'"
+            :data-active="source === 'upstream' || undefined"
             @click="emit('update:source', 'upstream')"
           >
             {{ t('usage.upstreamModel') }}
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="source === 'mapping'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+            :aria-pressed="source === 'mapping'"
+            :data-active="source === 'mapping' || undefined"
             @click="emit('update:source', 'mapping')"
           >
             {{ t('usage.mapping') }}
@@ -44,50 +38,38 @@
         </div>
         <div
           v-if="showMetricToggle"
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
+          class="instrument-segmented-control"
         >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="metric === 'tokens'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+            :aria-pressed="metric === 'tokens'"
+            :data-active="metric === 'tokens' || undefined"
             @click="emit('update:metric', 'tokens')"
           >
             {{ t('admin.dashboard.metricTokens') }}
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="metric === 'actual_cost'
-              ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+            :aria-pressed="metric === 'actual_cost'"
+            :data-active="metric === 'actual_cost' || undefined"
             @click="emit('update:metric', 'actual_cost')"
           >
             {{ t('admin.dashboard.metricActualCost') }}
           </button>
         </div>
-        <div v-if="enableRankingView" class="inline-flex rounded-lg bg-gray-100 p-1 dark:bg-dark-800">
+        <div v-if="enableRankingView" class="instrument-segmented-control">
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="
-              activeView === 'model_distribution'
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
-            "
+            :aria-pressed="activeView === 'model_distribution'"
+            :data-active="activeView === 'model_distribution' || undefined"
             @click="activeView = 'model_distribution'"
           >
             {{ t('admin.dashboard.viewModelDistribution') }}
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="
-              activeView === 'spending_ranking'
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
-            "
+            :aria-pressed="activeView === 'spending_ranking'"
+            :data-active="activeView === 'spending_ranking' || undefined"
             @click="activeView = 'spending_ranking'"
           >
             {{ t('admin.dashboard.viewSpendingRanking') }}
@@ -97,14 +79,26 @@
     </div>
 
     <div v-if="activeView === 'model_distribution' && loading" class="flex h-48 items-center justify-center">
-      <LoadingSpinner />
+      <div v-if="showChartLoading" class="pearl-breath-loader is-visible min-h-0" role="status" :aria-label="t('common.loading')">
+        <span class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></span>
+      </div>
     </div>
     <div
       v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
       class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6"
     >
-      <div class="h-48 w-48 shrink-0">
+      <div class="pearl-fine-ring-wrap mx-auto h-48 w-48 shrink-0">
+        <svg class="pearl-ring-orbit" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="95" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="2 7" />
+          <circle cx="100" cy="5" r="2.2" fill="var(--accent)" opacity="0.7" />
+          <circle cx="100" cy="100" r="64" fill="none" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" stroke-dasharray="3 4" />
+        </svg>
         <Doughnut :data="chartData" :options="doughnutOptions" />
+        <div class="pearl-ring-center" aria-hidden="true">
+          <span>{{ hoveredModelStat ? hoveredModelStat.model : t('admin.dashboard.model') }}</span>
+          <strong>{{ hoveredModelStat ? (metric === 'actual_cost' ? `$${formatCost(hoveredModelStat.actual_cost)}` : formatTokens(hoveredModelStat.total_tokens)) : formatTokens(displayModelStats.reduce((s, m) => s + toFiniteNumber(m.total_tokens), 0)) }}</strong>
+          <small>{{ hoveredModelStat && modelTotalMetric > 0 ? `${((toFiniteNumber(metric === 'actual_cost' ? hoveredModelStat.actual_cost : hoveredModelStat.total_tokens) / modelTotalMetric) * 100).toFixed(1)}%` : `${displayModelStats.length}` }}</small>
+        </div>
       </div>
       <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
         <table class="w-full text-xs">
@@ -119,36 +113,39 @@
             </tr>
           </thead>
           <tbody>
-            <template v-for="model in displayModelStats" :key="model.model">
+            <template v-for="(model, idx) in displayModelStats" :key="model.model">
               <tr
                 class="border-t border-gray-100 transition-colors dark:border-dark-700"
                 :class="enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
+                @mouseenter="hoveredModelIdx = idx"
+                @mouseleave="hoveredModelIdx = null"
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
                 <td
                   class="max-w-[100px] truncate py-1.5 font-medium"
-                  :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
+                  :class="enableBreakdown ? 'text-primary-600 hover:opacity-80 dark:text-primary-400' : 'text-gray-900 dark:text-white'"
                   :title="model.model"
                 >
-                  <span class="inline-flex items-center gap-1">
-                    <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ backgroundColor: chartColors[idx % chartColors.length] }" aria-hidden="true" />
+                    <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" d="M19 9l-7 7-7-7"/></svg>
+                    <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" d="M9 5l7 7-7 7"/></svg>
                     {{ model.model }}
                   </span>
                 </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
+                <td class="py-1.5 text-right tabular-nums text-gray-600 dark:text-gray-400">
                   {{ formatNumber(model.requests) }}
                 </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
+                <td class="py-1.5 text-right tabular-nums text-gray-600 dark:text-gray-400">
                   {{ formatTokens(model.total_tokens) }}
                 </td>
-                <td class="py-1.5 text-right text-green-600 dark:text-green-400">
+                <td class="py-1.5 text-right tabular-nums text-[var(--success)]">
                   ${{ formatCost(model.actual_cost) }}
                 </td>
-                <td v-if="showAccountCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400">
+                <td v-if="showAccountCost" class="py-1.5 text-right tabular-nums text-[var(--warning)]">
                   ${{ formatCost(model.account_cost) }}
                 </td>
-                <td class="py-1.5 text-right text-gray-400 dark:text-gray-500">
+                <td class="py-1.5 text-right tabular-nums text-gray-400 dark:text-gray-500">
                   ${{ formatCost(model.cost) }}
                 </td>
               </tr>
@@ -174,7 +171,9 @@
     </div>
 
     <div v-else-if="rankingLoading" class="flex h-48 items-center justify-center">
-      <LoadingSpinner />
+      <div v-if="showRankingLoading" class="pearl-breath-loader is-visible min-h-0" role="status" :aria-label="t('common.loading')">
+        <span class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></span>
+      </div>
     </div>
     <div
       v-else-if="rankingError"
@@ -247,10 +246,12 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
+
+import { createFineDoughnutDataset, createFineDoughnutOptions, getPearlChartPalette } from '@/ui/pearl/lib/chartCraft'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -299,6 +300,9 @@ const props = withDefaults(defineProps<{
   rankingError: false
 })
 
+const showChartLoading = useDelayedLoading(() => props.loading)
+const showRankingLoading = useDelayedLoading(() => props.rankingLoading)
+
 const expandedKey = ref<string | null>(null)
 const breakdownItems = ref<UserBreakdownItem[]>([])
 const breakdownLoading = ref(false)
@@ -339,20 +343,8 @@ const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
-const chartColors = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#ec4899',
-  '#14b8a6',
-  '#f97316',
-  '#6366f1',
-  '#84cc16',
-  '#06b6d4',
-  '#a855f7'
-]
+const chartColors = computed(() => getPearlChartPalette())
+const hoveredModelIdx = ref<number | null>(null)
 
 const displayModelStats = computed(() => {
   const sourceStats = props.source === 'upstream'
@@ -366,17 +358,24 @@ const displayModelStats = computed(() => {
   return [...sourceStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
 
+const modelTotalMetric = computed(() =>
+  displayModelStats.value.reduce((sum, m) => sum + toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens), 0)
+)
+
+const hoveredModelStat = computed(() =>
+  hoveredModelIdx.value !== null ? displayModelStats.value[hoveredModelIdx.value] ?? null : null
+)
+
 const chartData = computed(() => {
   if (!displayModelStats.value.length) return null
 
   return {
     labels: displayModelStats.value.map((m) => m.model),
     datasets: [
-      {
-        data: displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
-        backgroundColor: chartColors.slice(0, displayModelStats.value.length),
-        borderWidth: 0
-      }
+      createFineDoughnutDataset(
+        displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
+        displayModelStats.value.map((_, i) => chartColors.value[i % chartColors.value.length])
+      )
     ]
   }
 })
@@ -386,7 +385,7 @@ const rankingChartData = computed(() => {
 
   const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
   const data = props.rankingItems.map((item) => toFiniteNumber(item.actual_cost))
-  const backgroundColor = chartColors.slice(0, props.rankingItems.length)
+  const backgroundColor = props.rankingItems.map((_, i) => chartColors.value[i % chartColors.value.length])
 
   if (otherRankingItem.value) {
     labels.push(t('admin.dashboard.spendingRankingOther'))
@@ -396,13 +395,7 @@ const rankingChartData = computed(() => {
 
   return {
     labels,
-    datasets: [
-      {
-        data,
-        backgroundColor,
-        borderWidth: 0
-      }
-    ]
+    datasets: [createFineDoughnutDataset(data, backgroundColor)]
   }
 })
 
@@ -437,48 +430,31 @@ const rankingDisplayItems = computed<RankingDisplayItem[]>(() => {
     : [...props.rankingItems]
 })
 
-const doughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
-    tooltip: {
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          const formattedValue = props.metric === 'actual_cost'
-            ? `$${formatCost(value)}`
-            : formatTokens(value)
-          return `${context.label}: ${formattedValue} (${percentage}%)`
-        }
-      }
+const doughnutOptions = computed(() =>
+  createFineDoughnutOptions({
+    onHoverIndex: (idx) => { hoveredModelIdx.value = idx },
+    formatTooltipLabel: (context: any) => {
+      const value = context.raw as number
+      const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
+      const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
+      const formattedValue = props.metric === 'actual_cost'
+        ? `$${formatCost(value)}`
+        : formatTokens(value)
+      return `${context.label}: ${formattedValue} (${percentage}%)`
     }
-  }
-}))
+  })
+)
 
-const rankingDoughnutOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      display: false
-    },
-    tooltip: {
-      callbacks: {
-        label: (context: any) => {
-          const value = context.raw as number
-          const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-          const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-          return `${context.label}: $${formatCost(value)} (${percentage}%)`
-        }
-      }
+const rankingDoughnutOptions = computed(() =>
+  createFineDoughnutOptions({
+    formatTooltipLabel: (context: any) => {
+      const value = context.raw as number
+      const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
+      const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
+      return `${context.label}: $${formatCost(value)} (${percentage}%)`
     }
-  }
-}))
+  })
+)
 
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {

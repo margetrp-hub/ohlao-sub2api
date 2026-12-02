@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 
 import UsageView from '../UsageView.vue'
+import UsageTable from '@/ui/pearl/components/usage/PearlUsageTable.vue'
 
 const { list, exportList, getStats, getSnapshotV2, getById, getModelStats, listErrorLogs, routeQuery, aoaToSheet, sheetAddAoa, saveAs, xlsxWrite } = vi.hoisted(() => {
   vi.stubGlobal('localStorage', {
@@ -145,34 +146,19 @@ const UserTokenRankingStub = {
   emits: ['select-user'],
   template: '<div data-test="ranking"><button class="pick-user" @click="$emit(\'select-user\', 5, \'rank@test.com\')">pick</button></div>',
 }
-const ModelDistributionChartStub = {
-  props: ['metric'],
-  emits: ['update:metric'],
-  template: `
-    <div data-test="model-chart">
-      <span class="metric">{{ metric }}</span>
-      <button class="switch-metric" @click="$emit('update:metric', 'actual_cost')">switch</button>
-    </div>
-  `,
-}
-const GroupDistributionChartStub = {
-  props: ['metric'],
-  emits: ['update:metric'],
-  template: `
-    <div data-test="group-chart">
-      <span class="metric">{{ metric }}</span>
-      <button class="switch-metric" @click="$emit('update:metric', 'actual_cost')">switch</button>
-    </div>
-  `,
+const PearlUsageChartsStub = {
+  props: ['modelMetric', 'groupMetric'],
+  emits: ['update:modelMetric', 'update:groupMetric'],
+  template: `<div><div data-test="model-chart"><span class="metric">{{ modelMetric }}</span><button class="switch-metric" @click="$emit('update:modelMetric', 'tokens')">switch</button></div><div data-test="group-chart"><span class="metric">{{ groupMetric }}</span><button class="switch-metric" @click="$emit('update:groupMetric', 'tokens')">switch</button></div></div>`
 }
 
 const mountRouteFilteredUsageView = () => mount(UsageView, {
   global: { stubs: {
-    AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
+    AppLayout: AppLayoutStub, PearlUsageMetrics: true, UsageFilters: UsageFiltersStub,
     UsageTable: true, UsageExportProgress: true, UsageCleanupDialog: true,
     UserBalanceHistoryModal: true, Pagination: true, Select: true,
     DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-    ModelDistributionChart: true, GroupDistributionChart: true,
+    PearlUsageCharts: true, GroupDistributionChart: true,
     EndpointDistributionChart: true, UserTokenRanking: true,
   } },
 })
@@ -200,6 +186,80 @@ describe('admin UsageView route filters', () => {
   afterEach(() => {
     Object.keys(routeQuery).forEach((key) => delete routeQuery[key])
     vi.useRealTimers()
+  })
+
+  it('recovers list failures and never commits a previous range after a newer request', async () => {
+    list.mockRejectedValueOnce(new Error('Synthetic unavailable'))
+    const wrapper = mountRouteFilteredUsageView()
+    await flushPromises()
+    const table = wrapper.findComponent(UsageTable)
+    expect(table.props('error')).toBe(true)
+    expect(table.props('data')).toEqual([])
+
+    const first = { items: [{ id: 1 }], total: 1 }
+    list.mockResolvedValueOnce(first)
+    table.vm.$emit('retry')
+    await flushPromises()
+    expect(table.props('error')).toBe(false)
+    expect(table.props('data')).toEqual(first.items)
+
+    list.mockRejectedValueOnce(new Error('Refresh unavailable'))
+    await (wrapper.vm as any).loadLogs()
+    expect(table.props('error')).toBe(true)
+    expect(table.props('data')).toEqual(first.items)
+
+    let resolveOld!: (value: unknown) => void
+    list.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    ;(wrapper.vm as any).onDateRangeChange({ startDate: '2026-10-01', endDate: '2026-10-02', preset: null })
+    await flushPromises()
+    expect(table.props('data')).toEqual([])
+    expect(table.props('loading')).toBe(true)
+    expect(table.props('error')).toBe(false)
+    list.mockResolvedValueOnce({ items: [{ id: 2 }], total: 1 })
+    ;(wrapper.vm as any).onDateRangeChange({ startDate: '2026-11-01', endDate: '2026-11-02', preset: null })
+    await flushPromises()
+    resolveOld(first)
+    await flushPromises()
+    expect(table.props('data')).toEqual([{ id: 2 }])
+    wrapper.unmount()
+  })
+
+  it('keeps same-scope totals during refresh and retry, but rejects stale range responses', async () => {
+    const first = { total_actual_cost: 25, total_requests: 10 }
+    getStats.mockResolvedValueOnce(first)
+    const wrapper = mountRouteFilteredUsageView()
+    await flushPromises()
+    expect(getStats).toHaveBeenCalledTimes(1)
+    expect((wrapper.vm as any).usageStats).toEqual(first)
+
+    let failRefresh!: (error: Error) => void
+    getStats.mockReturnValueOnce(new Promise((_resolve, reject) => { failRefresh = reject }))
+    ;(wrapper.vm as any).refreshData()
+    await flushPromises()
+    expect((wrapper.vm as any).usageStats).toEqual(first)
+    failRefresh(new Error('Synthetic unavailable'))
+    await flushPromises()
+    expect((wrapper.vm as any).statsError).toBe(true)
+    expect((wrapper.vm as any).usageStats).toEqual(first)
+
+    getStats.mockResolvedValueOnce(first)
+    ;(wrapper.vm as any).refreshData()
+    await flushPromises()
+    expect((wrapper.vm as any).statsError).toBe(false)
+    expect((wrapper.vm as any).usageStats).toEqual(first)
+
+    let resolveOld!: (value: unknown) => void
+    getStats.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    ;(wrapper.vm as any).onDateRangeChange({ startDate: '2026-10-01', endDate: '2026-10-02', preset: null })
+    await flushPromises()
+    expect((wrapper.vm as any).usageStats).toBeNull()
+    getStats.mockResolvedValueOnce({ total_actual_cost: 9, total_requests: 3 })
+    ;(wrapper.vm as any).onDateRangeChange({ startDate: '2026-11-01', endDate: '2026-11-02', preset: null })
+    await flushPromises()
+    resolveOld({ total_actual_cost: 999, total_requests: 99 })
+    await flushPromises()
+    expect((wrapper.vm as any).usageStats).toEqual({ total_actual_cost: 9, total_requests: 3 })
+    wrapper.unmount()
   })
 
   it('shows the routed user while applying user_id to usage requests', async () => {
@@ -381,11 +441,11 @@ describe('admin UsageView distribution metric toggles', () => {
 
     const wrapper = mount(UsageView, {
       global: { stubs: {
-        AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
+        AppLayout: AppLayoutStub, PearlUsageMetrics: true, UsageFilters: UsageFiltersStub,
         UsageTable: true, UsageExportProgress: true, UsageCleanupDialog: true,
         UserBalanceHistoryModal: true, AuditLogModal: true, Pagination: true, Select: true,
         DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-        ModelDistributionChart: ModelDistributionChartStub, GroupDistributionChart: GroupDistributionChartStub,
+        PearlUsageCharts: PearlUsageChartsStub,
         EndpointDistributionChart: true, UserTokenRanking: true,
       } },
     })
@@ -411,7 +471,7 @@ describe('admin UsageView distribution metric toggles', () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
-          UsageStatsCards: true,
+          PearlUsageMetrics: true,
           UsageFilters: UsageFiltersStub,
           UsageTable: true,
           UsageExportProgress: true,
@@ -422,8 +482,7 @@ describe('admin UsageView distribution metric toggles', () => {
           DateRangePicker: true,
           Icon: true,
           TokenUsageTrend: true,
-          ModelDistributionChart: ModelDistributionChartStub,
-          GroupDistributionChart: GroupDistributionChartStub,
+          PearlUsageCharts: PearlUsageChartsStub,
           UserTokenRanking: true,
         },
       },
@@ -444,21 +503,21 @@ describe('admin UsageView distribution metric toggles', () => {
     const modelChart = wrapper.find('[data-test="model-chart"]')
     const groupChart = wrapper.find('[data-test="group-chart"]')
 
-    expect(modelChart.find('.metric').text()).toBe('tokens')
-    expect(groupChart.find('.metric').text()).toBe('tokens')
+    expect(modelChart.find('.metric').text()).toBe('actual_cost')
+    expect(groupChart.find('.metric').text()).toBe('actual_cost')
 
     await modelChart.find('.switch-metric').trigger('click')
     await flushPromises()
 
-    expect(modelChart.find('.metric').text()).toBe('actual_cost')
-    expect(groupChart.find('.metric').text()).toBe('tokens')
+    expect(modelChart.find('.metric').text()).toBe('tokens')
+    expect(groupChart.find('.metric').text()).toBe('actual_cost')
     expect(getSnapshotV2).toHaveBeenCalledTimes(1)
 
     await groupChart.find('.switch-metric').trigger('click')
     await flushPromises()
 
-    expect(modelChart.find('.metric').text()).toBe('actual_cost')
-    expect(groupChart.find('.metric').text()).toBe('actual_cost')
+    expect(modelChart.find('.metric').text()).toBe('tokens')
+    expect(groupChart.find('.metric').text()).toBe('tokens')
     expect(getSnapshotV2).toHaveBeenCalledTimes(1)
   })
 })
@@ -486,7 +545,7 @@ describe('admin UsageView request ID column visibility', () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
-          UsageStatsCards: true,
+          PearlUsageMetrics: true,
           UsageFilters: UsageFiltersStub,
           UsageTable: UsageTableStub,
           UsageExportProgress: true,
@@ -498,7 +557,7 @@ describe('admin UsageView request ID column visibility', () => {
           DateRangePicker: true,
           Icon: true,
           TokenUsageTrend: true,
-          ModelDistributionChart: true,
+          PearlUsageCharts: true,
           GroupDistributionChart: true,
           EndpointDistributionChart: true,
           UserTokenRanking: true,
@@ -531,7 +590,7 @@ describe('admin UsageView request ID column visibility', () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
-          UsageStatsCards: true,
+          PearlUsageMetrics: true,
           UsageFilters: UsageFiltersStub,
           UsageTable: UsageTableStub,
           UsageExportProgress: true,
@@ -543,7 +602,7 @@ describe('admin UsageView request ID column visibility', () => {
           DateRangePicker: true,
           Icon: true,
           TokenUsageTrend: true,
-          ModelDistributionChart: true,
+          PearlUsageCharts: true,
           GroupDistributionChart: true,
           EndpointDistributionChart: true,
           UserTokenRanking: true,
@@ -572,7 +631,7 @@ describe('admin UsageView request ID column visibility', () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
-          UsageStatsCards: true,
+          PearlUsageMetrics: true,
           UsageFilters: UsageFiltersStub,
           UsageTable: UsageTableStub,
           UsageExportProgress: true,
@@ -584,7 +643,7 @@ describe('admin UsageView request ID column visibility', () => {
           DateRangePicker: true,
           Icon: true,
           TokenUsageTrend: true,
-          ModelDistributionChart: true,
+          PearlUsageCharts: true,
           GroupDistributionChart: true,
           EndpointDistributionChart: true,
           UserTokenRanking: true,
@@ -635,7 +694,7 @@ describe('admin UsageView handleUserClick', () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
-          UsageStatsCards: true,
+          PearlUsageMetrics: true,
           UsageFilters: UsageFiltersStub,
           UsageTable: UsageTableStub,
           UsageExportProgress: true,
@@ -647,7 +706,7 @@ describe('admin UsageView handleUserClick', () => {
           DateRangePicker: true,
           Icon: true,
           TokenUsageTrend: true,
-          ModelDistributionChart: true,
+          PearlUsageCharts: true,
           GroupDistributionChart: true,
           EndpointDistributionChart: true,
           UserTokenRanking: true,
@@ -691,11 +750,11 @@ describe('admin UsageView errors tab filter forwarding', () => {
   it('forwards model/account_id/group_id to listErrorLogs on the errors tab', async () => {
     const wrapper = mount(UsageView, {
       global: { stubs: {
-        AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
+        AppLayout: AppLayoutStub, PearlUsageMetrics: true, UsageFilters: UsageFiltersStub,
         UsageTable: true, UsageExportProgress: true, UsageCleanupDialog: true,
         UserBalanceHistoryModal: true, AuditLogModal: true, Pagination: true, Select: true,
         DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-        ModelDistributionChart: true, GroupDistributionChart: true, EndpointDistributionChart: true,
+        PearlUsageCharts: true, GroupDistributionChart: true, EndpointDistributionChart: true,
         UserTokenRanking: true, OpsErrorLogTable: true, OpsErrorDetailModal: true,
       } },
     })
@@ -747,11 +806,11 @@ describe('admin UsageView ranking tab', () => {
   it('mounts ranking lazily and drill-down sets user filter then jumps back to usage tab', async () => {
     const wrapper = mount(UsageView, {
       global: { stubs: {
-        AppLayout: AppLayoutStub, UsageStatsCards: true, UsageFilters: UsageFiltersStub,
+        AppLayout: AppLayoutStub, PearlUsageMetrics: true, UsageFilters: UsageFiltersStub,
         UsageTable: true, UsageExportProgress: true, UsageCleanupDialog: true,
         UserBalanceHistoryModal: true, Pagination: true, Select: true,
         DateRangePicker: true, Icon: true, TokenUsageTrend: true,
-        ModelDistributionChart: true, GroupDistributionChart: true, EndpointDistributionChart: true,
+        PearlUsageCharts: true, GroupDistributionChart: true, EndpointDistributionChart: true,
         UserTokenRanking: UserTokenRankingStub, OpsErrorLogTable: true, OpsErrorDetailModal: true,
       } },
     })

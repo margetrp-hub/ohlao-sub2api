@@ -346,6 +346,14 @@ type SystemSettings struct {
 	// Affiliate (邀请返利) feature switch
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 
+	// 分站系统功能总开关
+	SubsiteEnabled bool `json:"subsite_enabled"`
+
+	// 工单系统与邮件提醒开关
+	TicketEnabled            bool `json:"ticket_enabled"`
+	TicketEmailNotifyEnabled bool `json:"ticket_email_notify_enabled"`
+	TeamEnabled              bool `json:"team_enabled"`
+
 	// OpenAI fast/flex policy
 	OpenAIFastPolicySettings *OpenAIFastPolicySettings `json:"openai_fast_policy_settings,omitempty"`
 
@@ -446,11 +454,24 @@ type PublicSettings struct {
 	ModelPlazaRequireAuth   bool `json:"model_plaza_require_auth"`
 	PluginManagementEnabled bool `json:"plugin_management_enabled"`
 
-	AffiliateEnabled bool `json:"affiliate_enabled"`
+	AffiliateEnabled     bool `json:"affiliate_enabled"`
+	SubsiteEnabled       bool `json:"subsite_enabled"`
+	TicketEnabled        bool `json:"ticket_enabled"`
+	TeamEnabled          bool `json:"team_enabled"`
+	TeamSelfApplyEnabled bool `json:"team_self_apply_enabled"`
 
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	IsSubsite                    bool   `json:"is_subsite"`
+	SubsiteID                    int64  `json:"subsite_id"`
+	SubsiteDomain                string `json:"subsite_domain"`
+	SubsiteFooterText            string `json:"subsite_footer_text"`
+	SubsiteHomeTheme             string `json:"subsite_home_theme,omitempty"`
+	SubsiteHomeCustomURL         string `json:"subsite_home_custom_url,omitempty"`
+	SubsiteShowMainAnnouncements bool   `json:"subsite_show_main_announcements"`
+	SubsiteSelfApplyEnabled      bool   `json:"subsite_self_apply_enabled"`
 }
 
 type LoginAgreementDocument struct {

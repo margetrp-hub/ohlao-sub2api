@@ -1,103 +1,20 @@
 <template>
-  <div class="space-y-6">
-    <section
-      data-testid="profile-overview-hero"
-      class="card overflow-hidden border border-primary-100/80 bg-gradient-to-br from-primary-50 via-white to-amber-50/70 dark:border-primary-900/40 dark:from-primary-950/40 dark:via-dark-900 dark:to-dark-950"
-    >
-      <div class="px-6 py-6 md:px-8">
-        <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
-          <div
-            class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-primary-500 to-primary-600 text-2xl font-bold text-white shadow-lg shadow-primary-500/20"
-          >
-            <img
-              v-if="avatarUrl"
-              :src="avatarUrl"
-              :alt="displayName"
-              class="h-full w-full object-cover"
-            >
-            <span v-else>{{ avatarInitial }}</span>
-          </div>
-
-          <div class="min-w-0 flex-1 space-y-5">
-            <div class="space-y-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="truncate text-2xl font-semibold text-gray-900 dark:text-white">
-                  {{ displayName }}
-                </h2>
-                <span :class="['badge', user?.role === 'admin' ? 'badge-primary' : 'badge-gray']">
-                  {{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}
-                </span>
-                <span
-                  :class="['badge', user?.status === 'active' ? 'badge-success' : 'badge-danger']"
-                >
-                  {{
-                    user?.status === 'active'
-                      ? t('common.active')
-                      : t('common.disabled')
-                  }}
-                </span>
-              </div>
-
-              <div class="space-y-1">
-                <p class="truncate text-sm text-gray-600 dark:text-gray-300">
-                  {{ primaryEmailDisplay }}
-                </p>
-                <div
-                  v-if="sourceHints.length"
-                  class="flex flex-wrap gap-2 text-xs text-gray-500 dark:text-gray-400"
-                >
-                  <span
-                    v-for="hint in sourceHints"
-                    :key="hint.key"
-                    class="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1 ring-1 ring-primary-100 dark:bg-dark-900/70 dark:ring-primary-900/40"
-                  >
-                    <Icon name="link" size="sm" />
-                    {{ hint.text }}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid gap-3 sm:grid-cols-3">
-              <div
-                data-testid="profile-overview-metric-balance"
-                class="rounded-2xl bg-white/85 px-4 py-3 shadow-sm ring-1 ring-white/70 dark:bg-dark-900/60 dark:ring-dark-700"
-              >
-                <p class="text-xs font-medium uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
-                  {{ t('profile.accountBalance') }}
-                </p>
-                <p class="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
-                  {{ formatCurrency(user?.balance || 0) }}
-                </p>
-              </div>
-              <div
-                data-testid="profile-overview-metric-concurrency"
-                class="rounded-2xl bg-white/85 px-4 py-3 shadow-sm ring-1 ring-white/70 dark:bg-dark-900/60 dark:ring-dark-700"
-              >
-                <p class="text-xs font-medium uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
-                  {{ t('profile.concurrencyLimit') }}
-                </p>
-                <p class="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
-                  {{ user?.concurrency || 0 }}
-                </p>
-              </div>
-              <div
-                data-testid="profile-overview-metric-member-since"
-                class="rounded-2xl bg-white/85 px-4 py-3 shadow-sm ring-1 ring-white/70 dark:bg-dark-900/60 dark:ring-dark-700"
-              >
-                <p class="text-xs font-medium uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500">
-                  {{ t('profile.memberSince') }}
-                </p>
-                <p class="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
-                  {{ memberSinceLabel }}
-                </p>
-              </div>
-            </div>
-          </div>
+  <div class="pearl-profile-composition">
+    <PearlMembershipSummary :user-id="user?.id">
+      <template #identity>
+        <div class="pearl-member-identity">
+          <div class="pearl-profile-avatar"><img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" /><span v-else>{{ avatarInitial }}</span></div>
+          <div><div class="pearl-profile-name"><h2>{{ displayName }}</h2><span>{{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}</span><span :data-active="user?.status === 'active'">{{ user?.status === 'active' ? t('common.active') : t('common.disabled') }}</span></div><p v-if="primaryEmailDisplay">{{ primaryEmailDisplay }}</p><div v-if="sourceHints.length" class="pearl-profile-sources"><span v-for="hint in sourceHints" :key="hint.key"><Icon name="link" size="sm" />{{ hint.text }}</span></div></div>
         </div>
-      </div>
-    </section>
-
+      </template>
+      <template #account-facts>
+        <div data-testid="profile-overview-metric-balance"><span>{{ t('profile.accountBalance') }}</span><strong>{{ formatCurrency(user?.balance || 0) }}</strong></div>
+        <div data-testid="profile-overview-metric-concurrency"><span>{{ t('profile.concurrencyLimit') }}</span><strong>{{ user?.concurrency || 0 }}</strong></div>
+        <div data-testid="profile-overview-metric-member-since"><span>{{ t('profile.memberSince') }}</span><strong>{{ memberSinceLabel }}</strong></div>
+      </template>
+    </PearlMembershipSummary>
+    <div class="pearl-profile-layout">
+      <aside class="pearl-profile-main-identity">
     <div class="space-y-6">
       <div data-testid="profile-main-column" class="space-y-6">
         <section
@@ -176,6 +93,10 @@
         </section>
       </div>
     </div>
+        <slot name="support" />
+      </aside>
+      <div v-if="$slots.settings" class="pearl-profile-settings"><slot name="settings" /></div>
+    </div>
   </div>
 </template>
 
@@ -183,6 +104,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import PearlMembershipSummary from '@/ui/pearl/components/account/PearlMembershipSummary.vue'
 import ProfileAvatarCard from '@/components/user/profile/ProfileAvatarCard.vue'
 import ProfileEditForm from '@/components/user/profile/ProfileEditForm.vue'
 import ProfileIdentityBindingsSection from '@/components/user/profile/ProfileIdentityBindingsSection.vue'
@@ -380,3 +302,12 @@ const sourceHints = computed(() => {
   return hints
 })
 </script>
+
+
+<style scoped>
+.pearl-profile-composition{display:grid;gap:22px;min-width:0}
+.pearl-member-identity{display:flex;align-items:center;gap:16px;min-width:0}.pearl-member-identity>div:last-child{min-width:0}.pearl-profile-avatar{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:18px;background:var(--wallet-button-bg);color:var(--wallet-button-text);font-size:24px;font-weight:500;overflow:hidden}.pearl-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.pearl-profile-name{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pearl-profile-name h2{font-size:1.12rem;font-weight:550;overflow-wrap:anywhere;color:var(--wallet-text);margin:0}.pearl-profile-name>span{font-size:.7rem;color:var(--wallet-muted)}.pearl-profile-name [data-active=true]::before{content:'';display:inline-block;width:5px;height:5px;background:var(--success,#82bfa5);border-radius:50%;margin-right:5px}.pearl-member-identity p{font-size:.78rem;color:var(--wallet-muted);overflow-wrap:anywhere;margin:6px 0 0}.pearl-profile-sources{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px;font-size:.7rem;color:var(--wallet-muted)}.pearl-profile-sources>span{display:flex;align-items:center;gap:4px}
+[data-testid^=profile-overview-metric-]{min-width:0}[data-testid^=profile-overview-metric-]>span{display:block;font-size:.72rem;color:var(--wallet-muted);margin-bottom:10px}[data-testid^=profile-overview-metric-]>strong{font-size:.95rem;font-weight:500;color:var(--wallet-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:600px){.pearl-profile-avatar{width:46px;height:46px;border-radius:15px}.pearl-member-identity{gap:12px}[data-testid^=profile-overview-metric-]>strong{font-size:.8rem}}
+</style>

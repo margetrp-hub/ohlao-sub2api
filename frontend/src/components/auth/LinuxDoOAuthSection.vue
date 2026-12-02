@@ -1,8 +1,6 @@
 <template>
-  <div class="space-y-4">
-    <button type="button" :disabled="disabled" class="btn btn-secondary w-full" @click="startLogin">
-      <svg
-        class="icon mr-2"
+  <div class="pearl-auth-provider-item"><PearlAuthButton variant="secondary" :disabled="disabled" data-provider="linuxdo" :aria-label="t('auth.linuxdo.signIn')" @click="startLogin"><template #icon><svg
+        class="pearl-auth-provider-icon"
         viewBox="0 0 16 16"
         version="1.1"
         xmlns="http://www.w3.org/2000/svg"
@@ -25,21 +23,11 @@
             fill="#1D1D1F"
           ></path>
         </g>
-      </svg>
-      {{ t('auth.linuxdo.signIn') }}
-    </button>
-
-    <div v-if="showDivider" class="flex items-center gap-3">
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-      <span class="text-xs text-gray-500 dark:text-dark-400">
-        {{ t('auth.oauthOrContinue') }}
-      </span>
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-    </div>
-  </div>
+      </svg></template>LINUX DO</PearlAuthButton><div v-if="showDivider" class="pearl-auth-divider">{{ t('auth.oauthOrContinue') }}</div></div>
 </template>
 
 <script setup lang="ts">
+import PearlAuthButton from '@/ui/pearl/components/auth/PearlAuthButton.vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { OAuthLoginStart } from '@/api/auth'

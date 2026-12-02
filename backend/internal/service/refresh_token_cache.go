@@ -77,3 +77,23 @@ type RefreshTokenCache interface {
 	// 用于验证Token家族关系
 	IsTokenInFamily(ctx context.Context, familyID string, tokenHash string) (bool, error)
 }
+
+// RefreshGraceEntry stores the bounded idempotent rotation result for concurrent
+// same-device refresh requests before cross-tab localStorage sync completes.
+type RefreshGraceEntry struct {
+	UserID        int64              `json:"user_id"`
+	TokenVersion  int64              `json:"token_version"`
+	FamilyID      string             `json:"family_id"`
+	BindingHash   string             `json:"binding_hash,omitempty"`
+	CreatedAtUnix int64              `json:"created_at_unix"`
+	Pair          *TokenPairWithUser `json:"pair"`
+}
+
+// RefreshGraceAndRevocationStore is an optional extension on RefreshTokenCache
+// providing short-TTL rotation grace caching and instant JWT revocation timestamps.
+type RefreshGraceAndRevocationStore interface {
+	StoreRefreshGrace(ctx context.Context, tokenHash string, entry *RefreshGraceEntry, ttl time.Duration) error
+	GetRefreshGrace(ctx context.Context, tokenHash string) (*RefreshGraceEntry, error)
+	SetUserRevokedBefore(ctx context.Context, userID int64, unixSec int64, ttl time.Duration) error
+	GetUserRevokedBefore(ctx context.Context, userID int64) (int64, error)
+}

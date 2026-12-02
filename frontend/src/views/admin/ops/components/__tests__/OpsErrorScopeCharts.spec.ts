@@ -144,4 +144,27 @@ describe('Ops SLA-scoped error charts', () => {
     const requestErrorsButton = wrapper.findAll('button')[0]
     expect(requestErrorsButton.attributes('disabled')).toBeDefined()
   })
+  it('retains all category totals and the details action beside the compact doughnut viewport', async () => {
+    const wrapper = mount(OpsErrorDistributionChart, {
+      props: {
+        loading: false,
+        data: { total: 22, items: [
+          { status_code: 503, total: 8, sla: 8, business_limited: 0 },
+          { status_code: 400, total: 6, sla: 6, business_limited: 0 },
+          { status_code: 500, total: 5, sla: 5, business_limited: 0 },
+          { status_code: 599, total: 3, sla: 3, business_limited: 0 },
+        ] }
+      },
+      global: globalStubs,
+    })
+    expect(wrapper.get('.ops-error-distribution-canvas').find('.ops-error-distribution-legend').exists()).toBe(false)
+    expect(wrapper.findAll('.ops-error-distribution-category').map(category => category.text())).toEqual([
+      'admin.ops.upstream 8', 'admin.ops.client 6', 'admin.ops.system 5', 'admin.ops.other 3'
+    ])
+    expect(wrapper.findComponent({ name: 'Doughnut' }).props('data').datasets[0].data).toEqual([8, 6, 5, 3])
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('openDetails')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
 })

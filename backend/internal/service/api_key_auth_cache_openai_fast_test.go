@@ -16,6 +16,7 @@ func TestAPIKeyAuthSnapshotGroupForceOpenAIFastRoundtrip(t *testing.T) {
 		Group: &Group{
 			ID: groupID, Name: "fast-roundtrip", Platform: PlatformOpenAI, Status: StatusActive,
 			Hydrated: true, ForceOpenAIFast: true, FreeOpenAIFast: true,
+			OpenAIUltrafast: GroupOpenAIUltrafastConfig{Enabled: true, Models: []string{"gpt-6.1-sol"}, Multiplier: 6, NoLongContext: true},
 		},
 	}
 	svc := &APIKeyService{}
@@ -32,7 +33,14 @@ func TestAPIKeyAuthSnapshotGroupForceOpenAIFastRoundtrip(t *testing.T) {
 	require.True(t, materialized.Group.Hydrated)
 	require.True(t, materialized.Group.ForceOpenAIFast)
 	require.True(t, materialized.Group.FreeOpenAIFast)
+	require.Equal(t, apiKey.Group.OpenAIUltrafast, materialized.Group.OpenAIUltrafast)
 	require.Equal(t, apiKeyAuthSnapshotVersion, cached.Snapshot.Version)
+	// During rolling upgrades old instances can still publish a snapshot without
+	// the group policy; it must be rehydrated instead of bypassing UltraFast.
+	cached.Snapshot.Version--
+	_, used, err = svc.applyAuthCacheEntry(apiKey.Key, &cached)
+	require.NoError(t, err)
+	require.False(t, used)
 }
 
 func TestAPIKeyAuthSnapshotGroupForceOpenAIUltrafastRoundtrip(t *testing.T) {

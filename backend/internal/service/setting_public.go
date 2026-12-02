@@ -146,9 +146,17 @@ func buildLoginAgreementRevision(updatedAt string, docs []LoginAgreementDocument
 
 // GetFrontendURL 获取前端基础URL（数据库优先，fallback 到配置文件）
 func (s *SettingService) GetFrontendURL(ctx context.Context) string {
-	val, err := s.settingRepo.GetValue(ctx, SettingKeyFrontendURL)
-	if err == nil && strings.TrimSpace(val) != "" {
-		return strings.TrimSpace(val)
+	if s == nil {
+		return ""
+	}
+	if s.settingRepo != nil {
+		val, err := s.settingRepo.GetValue(ctx, SettingKeyFrontendURL)
+		if err == nil && strings.TrimSpace(val) != "" {
+			return strings.TrimSpace(val)
+		}
+	}
+	if s.cfg == nil {
+		return ""
 	}
 	return s.cfg.Server.FrontendURL
 }
@@ -240,8 +248,13 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyModelPlazaRequireAuth,
 		SettingKeyPluginManagementEnabled,
 		SettingKeyAffiliateEnabled,
+		SettingKeySubsiteEnabled,
+		SettingKeyTicketEnabled,
+		SettingKeyTeamEnabled,
+		SettingKeyTeamSelfApplyEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
+		SubsiteSettingKeySelfApplyEnabled,
 	}
 
 	settings, err := s.settingRepo.GetMultiple(ctx, keys)
@@ -299,7 +312,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		balanceLowNotifyThreshold = v
 	}
 
-	return &PublicSettings{
+	res := &PublicSettings{
 		RegistrationEnabled:                 settings[SettingKeyRegistrationEnabled] == "true",
 		EmailVerifyEnabled:                  emailVerifyEnabled,
 		ForceEmailOnThirdPartySignup:        settings[SettingKeyForceEmailOnThirdPartySignup] == "true",
@@ -373,12 +386,46 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		ModelPlazaRequireAuth:   settings[SettingKeyModelPlazaRequireAuth] == "true",
 		PluginManagementEnabled: settings[SettingKeyPluginManagementEnabled] == "true",
 
-		AffiliateEnabled: settings[SettingKeyAffiliateEnabled] == "true",
+		AffiliateEnabled:     settings[SettingKeyAffiliateEnabled] == "true",
+		SubsiteEnabled:       settings[SettingKeySubsiteEnabled] == "true",
+		TicketEnabled:        !isFalseSettingValue(settings[SettingKeyTicketEnabled]),
+		TeamEnabled:          !isFalseSettingValue(settings[SettingKeyTeamEnabled]),
+		TeamSelfApplyEnabled: !isFalseSettingValue(settings[SettingKeyTeamEnabled]) && !isFalseSettingValue(settings[SettingKeyTeamSelfApplyEnabled]),
 
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
-	}, nil
+
+		SubsiteShowMainAnnouncements: true,
+		SubsiteSelfApplyEnabled:      settings[SettingKeySubsiteEnabled] == "true" && settings[SubsiteSettingKeySelfApplyEnabled] == "true",
+	}
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		res.IsSubsite = true
+		res.SubsiteID = tenant.ID
+		res.SubsiteDomain = strings.TrimSpace(tenant.Domain)
+		res.SubsiteShowMainAnnouncements = tenant.ShouldShowMainAnnouncements()
+		res.SubsiteSelfApplyEnabled = false
+		if v := strings.TrimSpace(tenant.SiteName); v != "" {
+			res.SiteName = v
+		}
+		if v := strings.TrimSpace(tenant.SiteSubtitle); v != "" {
+			res.SiteSubtitle = v
+		}
+		if v := strings.TrimSpace(tenant.LogoURL); v != "" {
+			res.SiteLogo = v
+		}
+		if v := strings.TrimSpace(tenant.ContactURL); v != "" {
+			res.ContactInfo = v
+		}
+		if v := strings.TrimSpace(tenant.FooterText); v != "" {
+			res.SubsiteFooterText = v
+		}
+		res.SubsiteHomeTheme = NormalizeSubsiteHomeTheme(tenant.HomeTheme)
+		if res.SubsiteHomeTheme == SubsiteHomeThemeCustom {
+			res.SubsiteHomeCustomURL = strings.TrimSpace(tenant.HomeCustomURL)
+		}
+	}
+	return res, nil
 }
 
 // channelMonitorIntervalMin / channelMonitorIntervalMax bound the default interval
@@ -575,6 +622,7 @@ type PublicSettingsInjectionPayload struct {
 	LoginAgreementUpdatedAt             string                   `json:"login_agreement_updated_at"`
 	LoginAgreementRevision              string                   `json:"login_agreement_revision"`
 	LoginAgreementDocuments             []LoginAgreementDocument `json:"login_agreement_documents"`
+	LoginAgreementContentDeferred       bool                     `json:"login_agreement_content_deferred,omitempty"`
 	TurnstileEnabled                    bool                     `json:"turnstile_enabled"`
 	TurnstileSiteKey                    string                   `json:"turnstile_site_key"`
 	TencentCaptchaEnabled               bool                     `json:"tencent_captcha_enabled"`
@@ -643,8 +691,20 @@ type PublicSettingsInjectionPayload struct {
 	ModelPlazaRequireAuth         bool `json:"model_plaza_require_auth"`
 	PluginManagementEnabled       bool `json:"plugin_management_enabled"`
 	AffiliateEnabled              bool `json:"affiliate_enabled"`
-	RiskControlEnabled            bool `json:"risk_control_enabled"`
-	AllowUserViewErrorRequests    bool `json:"allow_user_view_error_requests"`
+	SubsiteEnabled                bool `json:"subsite_enabled"`
+	TicketEnabled                 bool `json:"ticket_enabled"`
+	TeamEnabled                   bool `json:"team_enabled"`
+	TeamSelfApplyEnabled          bool `json:"team_self_apply_enabled"`
+	RiskControlEnabled            bool   `json:"risk_control_enabled"`
+	AllowUserViewErrorRequests    bool   `json:"allow_user_view_error_requests"`
+	IsSubsite                     bool   `json:"is_subsite"`
+	SubsiteID                     int64  `json:"subsite_id"`
+	SubsiteDomain                 string `json:"subsite_domain"`
+	SubsiteFooterText             string `json:"subsite_footer_text"`
+	SubsiteHomeTheme              string `json:"subsite_home_theme,omitempty"`
+	SubsiteHomeCustomURL          string `json:"subsite_home_custom_url,omitempty"`
+	SubsiteShowMainAnnouncements  bool   `json:"subsite_show_main_announcements"`
+	SubsiteSelfApplyEnabled       bool   `json:"subsite_self_apply_enabled"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
@@ -653,6 +713,12 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 	settings, err := s.GetPublicSettings(ctx)
 	if err != nil {
 		return nil, err
+	}
+	// The sign-in prompt needs titles and consent revision, not every document's
+	// Markdown. The document page fetches the unchanged public settings endpoint.
+	documents := make([]LoginAgreementDocument, len(settings.LoginAgreementDocuments))
+	for i, document := range settings.LoginAgreementDocuments {
+		documents[i] = LoginAgreementDocument{ID: document.ID, Title: document.Title}
 	}
 
 	return &PublicSettingsInjectionPayload{
@@ -669,7 +735,8 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		LoginAgreementMode:                  settings.LoginAgreementMode,
 		LoginAgreementUpdatedAt:             settings.LoginAgreementUpdatedAt,
 		LoginAgreementRevision:              settings.LoginAgreementRevision,
-		LoginAgreementDocuments:             settings.LoginAgreementDocuments,
+		LoginAgreementDocuments:             documents,
+		LoginAgreementContentDeferred:       len(documents) > 0,
 		TurnstileEnabled:                    settings.TurnstileEnabled,
 		TurnstileSiteKey:                    settings.TurnstileSiteKey,
 		TencentCaptchaEnabled:               settings.TencentCaptchaEnabled,
@@ -728,8 +795,20 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		ModelPlazaRequireAuth:                settings.ModelPlazaRequireAuth,
 		PluginManagementEnabled:              settings.PluginManagementEnabled,
 		AffiliateEnabled:                     settings.AffiliateEnabled,
+		SubsiteEnabled:                       settings.SubsiteEnabled,
+		TicketEnabled:                        settings.TicketEnabled,
+		TeamEnabled:                          settings.TeamEnabled,
+		TeamSelfApplyEnabled:                 settings.TeamSelfApplyEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
+		IsSubsite:                            settings.IsSubsite,
+		SubsiteID:                            settings.SubsiteID,
+		SubsiteDomain:                        settings.SubsiteDomain,
+		SubsiteFooterText:                    settings.SubsiteFooterText,
+		SubsiteHomeTheme:                     settings.SubsiteHomeTheme,
+		SubsiteHomeCustomURL:                 settings.SubsiteHomeCustomURL,
+		SubsiteShowMainAnnouncements:         settings.SubsiteShowMainAnnouncements,
+		SubsiteSelfApplyEnabled:              settings.SubsiteSelfApplyEnabled,
 	}, nil
 }
 

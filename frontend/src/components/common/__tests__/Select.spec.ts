@@ -1,123 +1,126 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-
 import Select from '../Select.vue'
 
-vi.mock('vue-i18n', async () => {
-  const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
-  return {
-    ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
-  }
-})
-
-const originalInnerWidth = window.innerWidth
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 let unmountWrapper: (() => void) | undefined
-
-const setViewportWidth = (width: number) => {
-  Object.defineProperty(window, 'innerWidth', {
-    configurable: true,
-    value: width,
-  })
-}
-
-const mockTriggerRect = (left: number, width: number) => {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-    x: left,
-    y: 20,
-    top: 20,
-    right: left + width,
-    bottom: 60,
-    left,
-    width,
-    height: 40,
-    toJSON: () => ({}),
-  })
-}
-
-const openSelect = async () => {
-  const wrapper = mount(Select, {
-    props: {
-      modelValue: null,
-      options: [
-        {
-          value: 'example',
-          label: 'very-long-unbroken-option-value-that-must-not-overflow',
-        },
-      ],
-    },
-  })
-  unmountWrapper = () => wrapper.unmount()
-
-  await wrapper.get('button').trigger('click')
-  await nextTick()
-
-  return document.body.querySelector<HTMLElement>('.select-dropdown-portal')
-}
-
-afterEach(() => {
+afterEach(async () => {
   unmountWrapper?.()
   unmountWrapper = undefined
+  await flushPromises()
   document.body.innerHTML = ''
-  setViewportWidth(originalInnerWidth)
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
+const mountSelect = (props: Record<string, unknown> = {}, slots = {}) => {
+  const wrapper = mount(Select, {
+    attachTo: document.body,
+    props: { modelValue: null, options: [], ...props },
+    slots,
+  })
+  unmountWrapper = () => wrapper.unmount()
+  return wrapper
+}
+const open = async (wrapper: ReturnType<typeof mount>) => {
+  await wrapper.get('.select-trigger').trigger('click')
+  await flushPromises()
+}
+const choose = async (label: string) => {
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(el => el.textContent?.trim() === label)!
+  option.click()
+  await flushPromises()
+}
 
-describe('Select dropdown viewport constraints', () => {
-  it('preserves the existing 200px minimum width when space is available', async () => {
-    setViewportWidth(1024)
-    mockTriggerRect(20, 80)
-
-    const dropdown = await openSelect()
-
-    expect(dropdown).not.toBeNull()
-    expect(dropdown?.style.left).toBe('20px')
-    expect(dropdown?.style.minWidth).toBe('200px')
-    expect(dropdown?.style.maxWidth).toBe('996px')
+describe('Pearl Select value contract', () => {
+  it.each([
+    [0, 'Number zero'],
+    ['0', 'String zero'],
+    [false, 'False'],
+    [null, 'All'],
+  ])('returns the original value type for %j', async (value, label) => {
+    const options = [{ value: 0, label: 'Number zero' }, { value: '0', label: 'String zero' }, { value: false, label: 'False' }, { value: null, label: 'All' }]
+    const wrapper = mountSelect({ modelValue: undefined, options })
+    await open(wrapper)
+    await choose(label as string)
+    expect(wrapper.emitted('update:modelValue')).toEqual([[value]])
+    expect(wrapper.emitted('change')).toEqual([[value, options.find(option => option.value === value)]])
+    expect(wrapper.get('.select-trigger').attributes('aria-expanded')).toBe('false')
   })
 
-  it('shrinks the minimum width to fit near the right viewport edge', async () => {
-    setViewportWidth(320)
-    mockTriggerRect(220, 80)
-
-    const dropdown = await openSelect()
-
-    expect(dropdown).not.toBeNull()
-    expect(dropdown?.style.left).toBe('220px')
-    expect(dropdown?.style.minWidth).toBe('92px')
-    expect(dropdown?.style.maxWidth).toBe('92px')
+  it('preserves custom value keys and the full slot option', async () => {
+    const option = { id: 7, name: 'Grok', platform: 'xai' }
+    const wrapper = mountSelect({ modelValue: 7, valueKey: 'id', labelKey: 'name', options: [option] }, {
+      selected: '<template #selected="{ option }"><span>{{ option?.name }} · {{ option?.platform }}</span></template>',
+      option: '<template #option="{ option, selected }"><span>{{ option.name }} · {{ option.platform }} · {{ selected }}</span></template>',
+    })
+    expect(wrapper.text()).toContain('Grok · xai')
+    await open(wrapper)
+    await choose('Grok · xai · true')
+    expect(wrapper.emitted('change')).toEqual([[7, option]])
   })
 
-  it('clamps a trigger left of the viewport to the safe padding', async () => {
-    setViewportWidth(320)
-    mockTriggerRect(-20, 80)
-
-    const dropdown = await openSelect()
-
-    expect(dropdown).not.toBeNull()
-    expect(dropdown?.style.left).toBe('8px')
-    expect(dropdown?.style.minWidth).toBe('200px')
-    expect(dropdown?.style.maxWidth).toBe('304px')
+  it('keeps group headings and disabled options out of keyboard selection', async () => {
+    const wrapper = mountSelect({ options: [
+      { value: 'heading', label: 'Models', kind: 'group' },
+      { value: 'off', label: 'Unavailable', disabled: true },
+      { value: 'on', label: 'Available' },
+    ] })
+    await open(wrapper)
+    expect(document.activeElement?.textContent).toContain('Available')
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')).toEqual([['on']])
   })
 
-  it('clamps an offscreen-right trigger position to the viewport boundary', async () => {
-    setViewportWidth(320)
-    mockTriggerRect(400, 80)
+  it('clears false using a separate keyboard-accessible button', async () => {
+    const wrapper = mountSelect({ modelValue: false, clearable: true, options: [{ value: false, label: 'No' }] })
+    expect(wrapper.get('.select-trigger').find('button').exists()).toBe(false)
+    await wrapper.get('.select-clear').trigger('click')
+    expect(wrapper.emitted('change')).toEqual([[null, null]])
+    await wrapper.setProps({ disabled: true })
+    expect(wrapper.find('.select-clear').exists()).toBe(false)
+  })
 
-    const dropdown = await openSelect()
+  it('creates a trimmed value and can recover after an empty search', async () => {
+    const wrapper = mountSelect({ searchable: true, creatable: true, options: [] })
+    await open(wrapper)
+    const input = document.querySelector<HTMLInputElement>('.select-search-input')!
+    input.value = '  custom-model  '
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    await choose('common.search "custom-model"')
+    expect(wrapper.emitted('update:modelValue')).toEqual([['custom-model']])
+  })
 
-    expect(dropdown).not.toBeNull()
-    expect(dropdown?.style.left).toBe('312px')
-    expect(dropdown?.style.minWidth).toBe('0px')
-    expect(dropdown?.style.maxWidth).toBe('0px')
+  it('cancels pending remote search on disable and unmount', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountSelect({ remote: true })
+    await open(wrapper)
+    const input = document.querySelector<HTMLInputElement>('.select-search-input')!
+    input.value = 'cancel'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    await wrapper.setProps({ disabled: true })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.emitted('search')).toBeUndefined()
+    await wrapper.setProps({ disabled: false })
+    await open(wrapper)
+    const reopened = document.querySelector<HTMLInputElement>('.select-search-input')!
+    reopened.value = 'gone'
+    reopened.dispatchEvent(new Event('input'))
+    await nextTick()
+    wrapper.unmount()
+    unmountWrapper = undefined
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.emitted('search')).toBeUndefined()
   })
 })
 
 describe('Select remote search', () => {
   const mountRemoteSelect = (props: Record<string, unknown> = {}) => {
     const wrapper = mount(Select, {
+      attachTo: document.body,
       props: {
         modelValue: null,
         remote: true,
@@ -195,6 +198,7 @@ describe('Select remote search', () => {
   it('keeps local filtering and emits nothing when remote is not set', async () => {
     vi.useFakeTimers()
     const wrapper = mount(Select, {
+      attachTo: document.body,
       props: {
         modelValue: null,
         searchable: true,

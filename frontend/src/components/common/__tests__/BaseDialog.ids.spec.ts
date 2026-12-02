@@ -1,12 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import BaseDialog from '../BaseDialog.vue'
 
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 
 function openDialog(title: string) {
-  return mount(BaseDialog, { props: { show: true, title }, global: { stubs: { Icon: true } } })
+  return mount(BaseDialog, { attachTo: document.body, props: { show: true, title }, global: { stubs: { Icon: true } } })
 }
 
 describe('dialog accessible titles', () => {

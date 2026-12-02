@@ -124,11 +124,23 @@ func RegisterAdminRoutes(
 		// 风控中心
 		registerContentModerationRoutes(admin, h)
 
+		// 账号健康分
+		registerAccountHealthRoutes(admin, h)
+
 		// 独立提示词输入审计
 		registerPromptAuditRoutes(admin, h)
 
 		// 邀请返利（专属用户管理）
 		registerAffiliateRoutes(admin, h)
+
+		// 分站管理（平台）
+		registerSubsiteRoutes(admin, h)
+
+		// 工单管理（平台）
+		registerTicketRoutes(admin, h)
+
+		// 企业团队管理（平台）
+		registerTeamRoutes(admin, h)
 
 		// 操作审计日志
 		registerAuditLogRoutes(admin, h, stepUpAuth)
@@ -180,6 +192,19 @@ func registerContentModerationRoutes(admin *gin.RouterGroup, h *handler.Handlers
 		risk.POST("/users/:user_id/unban", h.Admin.ContentModeration.UnbanUser)
 		risk.DELETE("/hashes", h.Admin.ContentModeration.DeleteFlaggedHash)
 		risk.DELETE("/hashes/all", h.Admin.ContentModeration.ClearFlaggedHashes)
+	}
+}
+
+func registerAccountHealthRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	health := admin.Group("/account-health")
+	{
+		health.GET("", h.Admin.AccountHealth.Snapshot)
+		health.GET("/anti-ban-doctor", h.Admin.AccountHealth.AntiBanDoctor)
+		health.POST("/recent-requests", h.Admin.AccountHealth.RecentRequests)
+		health.GET("/settings", h.Admin.AccountHealth.GetSettings)
+		health.PUT("/settings", h.Admin.AccountHealth.UpdateSettings)
+		health.POST("/:id/isolate", h.Admin.AccountHealth.Isolate)
+		health.POST("/:id/resume", h.Admin.AccountHealth.Resume)
 	}
 }
 
@@ -575,7 +600,12 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 	registerScopedAdminKeyRoutes(adminSettings, h, stepUpAuth)
 	{
 		adminSettings.GET("", h.Admin.Setting.GetSettings)
+		adminSettings.GET("/workspace", h.Admin.Setting.GetWorkspaceSettings)
 		adminSettings.PUT("", h.Admin.Setting.UpdateSettings)
+		adminSettings.GET("/membership", h.Usage.GetMembershipSettings)
+		adminSettings.PUT("/membership", h.Usage.SaveMembershipSettings)
+		adminSettings.GET("/points", h.Usage.PointsPolicy)
+		adminSettings.PUT("/points", h.Usage.PointsPolicy)
 		adminSettings.POST("/test-smtp", h.Admin.Setting.TestSMTPConnection)
 		adminSettings.POST("/send-test-email", h.Admin.Setting.SendTestEmail)
 		adminSettings.GET("/email-templates", h.Admin.Setting.ListEmailTemplates)
@@ -845,6 +875,75 @@ func registerAffiliateRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 			users.PUT("/:user_id", h.Admin.Affiliate.UpdateUserSettings)
 			users.DELETE("/:user_id", h.Admin.Affiliate.ClearUserSettings)
 		}
+	}
+}
+
+// registerSubsiteRoutes 注册分站管理端路由
+func registerSubsiteRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	if h == nil || h.Admin == nil || h.Admin.Subsite == nil {
+		return
+	}
+	subsites := admin.Group("/subsites")
+	{
+		subsites.GET("/config", h.Admin.Subsite.GetConfig)
+		subsites.PUT("/config", h.Admin.Subsite.UpdateConfig)
+
+		subsites.GET("/applications", h.Admin.Subsite.ListApplications)
+		subsites.POST("/applications/:app_id/approve", h.Admin.Subsite.ApproveApplication)
+		subsites.POST("/applications/:app_id/reject", h.Admin.Subsite.RejectApplication)
+
+		subsites.GET("/audit-logs", h.Admin.Subsite.ListAuditLogs)
+
+		subsites.GET("/distributable-groups", h.Admin.Subsite.ListDistributableGroups)
+		subsites.PUT("/distributable-groups/:group_id", h.Admin.Subsite.UpdateGroupDistribution)
+
+		subsites.GET("", h.Admin.Subsite.List)
+		subsites.POST("", h.Admin.Subsite.Create)
+		subsites.POST("/:id/approve", h.Admin.Subsite.Approve)
+		subsites.POST("/:id/suspend", h.Admin.Subsite.Suspend)
+		subsites.POST("/:id/resume", h.Admin.Subsite.Resume)
+		subsites.POST("/:id/close", h.Admin.Subsite.Close)
+		subsites.PUT("/:id/policy", h.Admin.Subsite.UpdatePolicy)
+		subsites.GET("/:id/commission-ledger", h.Admin.Subsite.ListCommissionLedger)
+		subsites.POST("/:id/thaw", h.Admin.Subsite.ThawCommissions)
+		subsites.POST("/:id/wallet-adjust", h.Admin.Subsite.AdjustWallet)
+
+		subsites.GET("/:id/domains", h.Admin.Subsite.ListDomains)
+		subsites.POST("/:id/domains/:domain_id/activate", h.Admin.Subsite.ActivateDomain)
+		subsites.POST("/:id/domains/:domain_id/disable", h.Admin.Subsite.DisableDomain)
+		subsites.DELETE("/:id/domains/:domain_id", h.Admin.Subsite.DeleteDomain)
+	}
+}
+
+// registerTicketRoutes 注册平台管理员工单管理路由
+func registerTicketRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	if h == nil || h.Admin == nil || h.Admin.Ticket == nil {
+		return
+	}
+	tickets := admin.Group("/tickets")
+	{
+		tickets.GET("", h.Admin.Ticket.List)
+		tickets.GET("/:id", h.Admin.Ticket.Get)
+		tickets.POST("/:id/replies", h.Admin.Ticket.Reply)
+		tickets.PUT("/:id/status", h.Admin.Ticket.Update)
+	}
+}
+
+// registerTeamRoutes 注册平台管理员企业团队管理路由
+func registerTeamRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	if h == nil || h.Admin == nil || h.Admin.Team == nil {
+		return
+	}
+	teams := admin.Group("/teams")
+	{
+		teams.GET("/config", h.Admin.Team.GetConfig)
+		teams.PUT("/config", h.Admin.Team.UpdateConfig)
+		teams.GET("/applications", h.Admin.Team.ListApplications)
+		teams.POST("/applications/:id/approve", h.Admin.Team.ApproveApplication)
+		teams.POST("/applications/:id/reject", h.Admin.Team.RejectApplication)
+		teams.GET("", h.Admin.Team.ListTeams)
+		teams.POST("", h.Admin.Team.CreateTeam)
+		teams.PUT("/:id", h.Admin.Team.UpdateTeam)
 	}
 }
 

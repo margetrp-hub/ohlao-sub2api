@@ -1,0 +1,48 @@
+html[data-ui-theme='pearl'] {
+  --pearl-appearance-duration: 820ms;
+  --pearl-appearance-easing: cubic-bezier(.35,0,.25,1);
+  background-color: var(--canvas);
+  color-scheme: light;
+  --pearl-inner-light: color-mix(in srgb, var(--glow-primary) 13%, transparent);
+  --pearl-inner-warmth: color-mix(in srgb, var(--glow-secondary) 9%, transparent);
+}
+html[data-ui-theme='pearl'][data-theme='dark'] { color-scheme: dark; }
+html:root[data-ui-theme='pearl'][data-palette][data-theme] { --featured-surface: var(--pearl-featured); }
+html[data-ui-theme='pearl'] .pearl-content {
+  background-color: var(--canvas);
+  background-image: var(--page-wash);
+  background-repeat: no-repeat;
+  background-size: 100% 680px;
+}
+html[data-ui-theme='pearl'] :is(.workspace-metrics, .account-card, .session-card, .dashboard-analytics) {
+  background-image: none;
+  box-shadow: var(--panel-shadow);
+}
+html[data-ui-theme='pearl'] .pearl-sidebar { box-shadow: inset -1px 0 0 var(--glass-highlight); }
+
+/* A viewport-sized opacity layer never intercepts controls or owns focus. */
+.pearl-appearance-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0;
+  contain: strict;
+  will-change: opacity;
+}
+.pearl-theme-toggle { position: relative; overflow: hidden; }
+/* Color transitions on inherited palette values animate every cell. Keep the
+   policy stable: toggling a global suppression class causes a second full
+   style pass when the veil finishes. Local movement and sheen remain animated. */
+html[data-ui-theme='pearl'] *, html[data-ui-theme='pearl'] *::before, html[data-ui-theme='pearl'] *::after {
+  transition-property: transform, opacity !important;
+}
+.pearl-theme-toggle .pearl-mode-icon { display: grid; width: 18px; height: 18px; }
+.pearl-mode-icon > svg { grid-area: 1 / 1; transition: transform 240ms ease, opacity 240ms ease; }
+.pearl-mode-icon .pearl-mode-moon, .pearl-mode-dark .pearl-mode-sun { opacity: 0; transform: translateY(7px) rotate(-35deg) scale(.75); }
+.pearl-mode-dark .pearl-mode-moon { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pearl-theme-toggle .pearl-mode-icon > svg { transition: none; }
+  .pearl-appearance-veil { display: none; }
+}

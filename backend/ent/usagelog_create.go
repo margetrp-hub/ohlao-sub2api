@@ -309,6 +309,34 @@ func (_c *UsageLogCreate) SetNillableCacheCreation12hTokens(v *int) *UsageLogCre
 	return _c
 }
 
+// SetMembershipDiscount sets the "membership_discount" field.
+func (_c *UsageLogCreate) SetMembershipDiscount(v float64) *UsageLogCreate {
+	_c.mutation.SetMembershipDiscount(v)
+	return _c
+}
+
+// SetNillableMembershipDiscount sets the "membership_discount" field if the given value is not nil.
+func (_c *UsageLogCreate) SetNillableMembershipDiscount(v *float64) *UsageLogCreate {
+	if v != nil {
+		_c.SetMembershipDiscount(*v)
+	}
+	return _c
+}
+
+// SetMembershipLevel sets the "membership_level" field.
+func (_c *UsageLogCreate) SetMembershipLevel(v int) *UsageLogCreate {
+	_c.mutation.SetMembershipLevel(v)
+	return _c
+}
+
+// SetNillableMembershipLevel sets the "membership_level" field if the given value is not nil.
+func (_c *UsageLogCreate) SetNillableMembershipLevel(v *int) *UsageLogCreate {
+	if v != nil {
+		_c.SetMembershipLevel(*v)
+	}
+	return _c
+}
+
 // SetInputCost sets the "input_cost" field.
 func (_c *UsageLogCreate) SetInputCost(v float64) *UsageLogCreate {
 	_c.mutation.SetInputCost(v)
@@ -1081,6 +1109,14 @@ func (_c *UsageLogCreate) createSpec() (*UsageLog, *sqlgraph.CreateSpec) {
 		_spec.SetField(usagelog.FieldCacheCreation12hTokens, field.TypeInt, value)
 		_node.CacheCreation12hTokens = value
 	}
+	if value, ok := _c.mutation.MembershipDiscount(); ok {
+		_spec.SetField(usagelog.FieldMembershipDiscount, field.TypeFloat64, value)
+		_node.MembershipDiscount = &value
+	}
+	if value, ok := _c.mutation.MembershipLevel(); ok {
+		_spec.SetField(usagelog.FieldMembershipLevel, field.TypeInt, value)
+		_node.MembershipLevel = &value
+	}
 	if value, ok := _c.mutation.InputCost(); ok {
 		_spec.SetField(usagelog.FieldInputCost, field.TypeFloat64, value)
 		_node.InputCost = value
@@ -1709,6 +1745,54 @@ func (u *UsageLogUpsert) UpdateCacheCreation12hTokens() *UsageLogUpsert {
 // AddCacheCreation12hTokens adds v to the "cache_creation_12h_tokens" field.
 func (u *UsageLogUpsert) AddCacheCreation12hTokens(v int) *UsageLogUpsert {
 	u.Add(usagelog.FieldCacheCreation12hTokens, v)
+	return u
+}
+
+// SetMembershipDiscount sets the "membership_discount" field.
+func (u *UsageLogUpsert) SetMembershipDiscount(v float64) *UsageLogUpsert {
+	u.Set(usagelog.FieldMembershipDiscount, v)
+	return u
+}
+
+// UpdateMembershipDiscount sets the "membership_discount" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateMembershipDiscount() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldMembershipDiscount)
+	return u
+}
+
+// AddMembershipDiscount adds v to the "membership_discount" field.
+func (u *UsageLogUpsert) AddMembershipDiscount(v float64) *UsageLogUpsert {
+	u.Add(usagelog.FieldMembershipDiscount, v)
+	return u
+}
+
+// ClearMembershipDiscount clears the value of the "membership_discount" field.
+func (u *UsageLogUpsert) ClearMembershipDiscount() *UsageLogUpsert {
+	u.SetNull(usagelog.FieldMembershipDiscount)
+	return u
+}
+
+// SetMembershipLevel sets the "membership_level" field.
+func (u *UsageLogUpsert) SetMembershipLevel(v int) *UsageLogUpsert {
+	u.Set(usagelog.FieldMembershipLevel, v)
+	return u
+}
+
+// UpdateMembershipLevel sets the "membership_level" field to the value that was provided on create.
+func (u *UsageLogUpsert) UpdateMembershipLevel() *UsageLogUpsert {
+	u.SetExcluded(usagelog.FieldMembershipLevel)
+	return u
+}
+
+// AddMembershipLevel adds v to the "membership_level" field.
+func (u *UsageLogUpsert) AddMembershipLevel(v int) *UsageLogUpsert {
+	u.Add(usagelog.FieldMembershipLevel, v)
+	return u
+}
+
+// ClearMembershipLevel clears the value of the "membership_level" field.
+func (u *UsageLogUpsert) ClearMembershipLevel() *UsageLogUpsert {
+	u.SetNull(usagelog.FieldMembershipLevel)
 	return u
 }
 
@@ -2665,6 +2749,62 @@ func (u *UsageLogUpsertOne) AddCacheCreation12hTokens(v int) *UsageLogUpsertOne 
 func (u *UsageLogUpsertOne) UpdateCacheCreation12hTokens() *UsageLogUpsertOne {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.UpdateCacheCreation12hTokens()
+	})
+}
+
+// SetMembershipDiscount sets the "membership_discount" field.
+func (u *UsageLogUpsertOne) SetMembershipDiscount(v float64) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetMembershipDiscount(v)
+	})
+}
+
+// AddMembershipDiscount adds v to the "membership_discount" field.
+func (u *UsageLogUpsertOne) AddMembershipDiscount(v float64) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddMembershipDiscount(v)
+	})
+}
+
+// UpdateMembershipDiscount sets the "membership_discount" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateMembershipDiscount() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateMembershipDiscount()
+	})
+}
+
+// ClearMembershipDiscount clears the value of the "membership_discount" field.
+func (u *UsageLogUpsertOne) ClearMembershipDiscount() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearMembershipDiscount()
+	})
+}
+
+// SetMembershipLevel sets the "membership_level" field.
+func (u *UsageLogUpsertOne) SetMembershipLevel(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetMembershipLevel(v)
+	})
+}
+
+// AddMembershipLevel adds v to the "membership_level" field.
+func (u *UsageLogUpsertOne) AddMembershipLevel(v int) *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddMembershipLevel(v)
+	})
+}
+
+// UpdateMembershipLevel sets the "membership_level" field to the value that was provided on create.
+func (u *UsageLogUpsertOne) UpdateMembershipLevel() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateMembershipLevel()
+	})
+}
+
+// ClearMembershipLevel clears the value of the "membership_level" field.
+func (u *UsageLogUpsertOne) ClearMembershipLevel() *UsageLogUpsertOne {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearMembershipLevel()
 	})
 }
 
@@ -3863,6 +4003,62 @@ func (u *UsageLogUpsertBulk) AddCacheCreation12hTokens(v int) *UsageLogUpsertBul
 func (u *UsageLogUpsertBulk) UpdateCacheCreation12hTokens() *UsageLogUpsertBulk {
 	return u.Update(func(s *UsageLogUpsert) {
 		s.UpdateCacheCreation12hTokens()
+	})
+}
+
+// SetMembershipDiscount sets the "membership_discount" field.
+func (u *UsageLogUpsertBulk) SetMembershipDiscount(v float64) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetMembershipDiscount(v)
+	})
+}
+
+// AddMembershipDiscount adds v to the "membership_discount" field.
+func (u *UsageLogUpsertBulk) AddMembershipDiscount(v float64) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddMembershipDiscount(v)
+	})
+}
+
+// UpdateMembershipDiscount sets the "membership_discount" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateMembershipDiscount() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateMembershipDiscount()
+	})
+}
+
+// ClearMembershipDiscount clears the value of the "membership_discount" field.
+func (u *UsageLogUpsertBulk) ClearMembershipDiscount() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearMembershipDiscount()
+	})
+}
+
+// SetMembershipLevel sets the "membership_level" field.
+func (u *UsageLogUpsertBulk) SetMembershipLevel(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.SetMembershipLevel(v)
+	})
+}
+
+// AddMembershipLevel adds v to the "membership_level" field.
+func (u *UsageLogUpsertBulk) AddMembershipLevel(v int) *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.AddMembershipLevel(v)
+	})
+}
+
+// UpdateMembershipLevel sets the "membership_level" field to the value that was provided on create.
+func (u *UsageLogUpsertBulk) UpdateMembershipLevel() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.UpdateMembershipLevel()
+	})
+}
+
+// ClearMembershipLevel clears the value of the "membership_level" field.
+func (u *UsageLogUpsertBulk) ClearMembershipLevel() *UsageLogUpsertBulk {
+	return u.Update(func(s *UsageLogUpsert) {
+		s.ClearMembershipLevel()
 	})
 }
 

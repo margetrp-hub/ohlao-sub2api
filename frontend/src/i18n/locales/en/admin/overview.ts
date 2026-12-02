@@ -128,6 +128,11 @@ export default {
         retainCountHint: 'Maximum ordinary backups to keep; 0 = no count limit',
         ordinaryRetention: 'Ordinary backup retention',
         ordinaryHint: 'Clean up the oldest ordinary backups when either limit is reached. Monthly archives are retained separately.',
+        failedRetention: 'Failed backup retention',
+        failedRetainDays: 'Failed record age limit',
+        failedRetainDaysHint: 'Delete failed backups after this many days; 0 = no age limit',
+        failedRetainCount: 'Failed record count limit',
+        failedRetainCountHint: 'Maximum failed records to keep; 0 = no count limit',
         preview: 'Retention preview',
         previewBoth: 'Keep up to {count} ordinary backups from the last {days} days.',
         previewDays: 'Keep ordinary backups from the last {days} days, with no count limit.',
@@ -894,6 +899,10 @@ export default {
         userStatus: 'Status'
       },
       usageToday: 'Today',
+      usageUpdating: 'Reading group usage',
+      usageUnavailable: 'Latest group usage unavailable',
+      usageIncomplete: 'Some groups returned no usage data',
+      usageLastRead: 'Last read: {time}',
       usageYesterday: 'Yesterday',
       usageTotal: 'Total',
       accountsAvailable: 'Avail:',
@@ -1268,6 +1277,23 @@ export default {
         unsupportedTitle: 'Current server does not support Live',
         unsupportedMessage: 'This Sub2API server cannot generate the required Live attestation. Live will not work even if enabled. Continue anyway?',
         enableAnyway: 'Enable anyway'
+      },
+      openaiUltrafast: {
+        title: 'Group UltraFast',
+        models: 'Models using UltraFast',
+        multiplier: 'UltraFast base-price multiplier',
+        noLongContext: 'Waive long-context surcharge',
+        hint: 'Requests UltraFast for these models on both OAuth and API Key accounts. Billing follows the returned tier and then the group multiplier. The upstream must support this mode.'
+      },
+      billingSummary: {
+        title: 'Billing preview',
+        sampleBasis: '$1 base example',
+        help: 'Billing details',
+        regular: 'Standard',
+        peak: 'Peak',
+        ultraPeak: 'Peak UltraFast',
+        exclusions: 'Excludes user rates, membership discounts and ordinary Fast/long-context surcharges. Actual model pricing applies.',
+        ultraCondition: 'This multiplier applies to listed models billed as UltraFast. An explicit downgrade uses the returned tier; when no tier is returned, the requested tier applies.',
       },
       openaiFast: {
         title: 'OpenAI Fast mode',

@@ -1,244 +1,88 @@
 <template>
-  <AuthLayout>
-    <div class="space-y-6">
-      <!-- Title -->
-      <div class="text-center">
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('auth.welcomeBack') }}
-        </h2>
-        <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ t('auth.signInToAccount') }}
-        </p>
-      </div>
-      <!-- Login Form -->
-      <form @submit.prevent="handleLogin" class="space-y-5">
-        <!-- Email Input -->
-        <div>
-          <label for="email" class="input-label">
-            {{ t('auth.emailLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="mail" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="email"
-              v-model="formData.email"
-              type="email"
-              required
-              autofocus
-              autocomplete="email"
-              :disabled="authActionDisabled"
-              class="input pl-11"
-              :class="{ 'input-error': errors.email }"
-              :placeholder="t('auth.emailPlaceholder')"
-            />
-          </div>
-        </div>
-
-        <!-- Password Input -->
-        <div>
-          <label for="password" class="input-label">
-            {{ t('auth.passwordLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="password"
-              v-model="formData.password"
-              :type="showPassword ? 'text' : 'password'"
-              required
-              autocomplete="current-password"
-              :disabled="authActionDisabled"
-              class="input pl-11 pr-11"
-              :class="{ 'input-error': errors.password }"
-              :placeholder="t('auth.passwordPlaceholder')"
-            />
-            <button
-              type="button"
-              @click="showPassword = !showPassword"
-              :disabled="authActionDisabled"
-              class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-dark-300"
-            >
-              <Icon v-if="showPassword" name="eyeOff" size="md" />
-              <Icon v-else name="eye" size="md" />
-            </button>
-          </div>
-          <div class="mt-1 flex items-center justify-between">
-            <span></span>
-            <router-link
-              v-if="passwordResetEnabled && !backendModeEnabled"
-              to="/forgot-password"
-              class="text-sm font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-            >
-              {{ t('auth.forgotPassword') }}
-            </router-link>
-          </div>
-        </div>
-
-        <!-- Turnstile Widget -->
-        <div v-if="captchaEnabled">
+  <AuthLayout ref="authLayout">
+    <div class="pearl-auth-stack">
+      <div class="pearl-auth-heading" data-auth-entrance-step="0"><h2>{{ t('auth.signIn') }}</h2></div>
+      <PearlAuthNotice v-if="errorMessage">{{ errorMessage }}</PearlAuthNotice>
+      <PearlAuthNotice v-if="settingsLoadFailed" class="pearl-auth-settings-error">
+        <p>{{ t('auth.settingsLoadFailed') }}</p>
+        <button type="button" class="pearl-auth-retry" :disabled="settingsLoading" :aria-busy="settingsLoading" @click="loadPublicSettings">{{ t('common.retry') }}</button>
+      </PearlAuthNotice>
+      <form @submit.prevent="handleLogin" class="pearl-auth-form" :aria-busy="isLoading || settingsLoading">
+        <PearlAuthField id="email" v-model="formData.email" type="email" :label="t('auth.emailLabel')" :placeholder="t('auth.emailPlaceholder')" required autofocus autocomplete="email" :disabled="credentialInputDisabled" :error="errors.email">
+          <template #icon><Mail :size="17" /></template>
+        </PearlAuthField>
+        <PearlAuthField id="password" v-model="formData.password" v-model:visible="showPassword" password :label="t('auth.passwordLabel')" :placeholder="t('auth.passwordPlaceholder')" required autocomplete="current-password" :disabled="credentialInputDisabled" :error="errors.password">
+          <template #icon><LockKeyhole :size="17" /></template>
+          <template v-if="passwordResetEnabled && !backendModeEnabled" #action><router-link to="/forgot-password">{{ t('auth.forgotPassword') }}</router-link></template>
+        </PearlAuthField>
+        <div v-if="captchaEnabled" class="pearl-auth-captcha">
           <TurnstileWidget
             ref="turnstileRef"
-            :turnstile-enabled="turnstileEnabled"
-            :turnstile-site-key="turnstileSiteKey"
-            :tencent-enabled="tencentCaptchaEnabled"
-            :tencent-app-id="tencentCaptchaAppId"
-            :tencent-region="tencentCaptchaRegion"
-            :aliyun-enabled="aliyunCaptchaEnabled"
-            :aliyun-scene-id="aliyunCaptchaSceneId"
-            :aliyun-prefix="aliyunCaptchaPrefix"
-            :aliyun-region="aliyunCaptchaRegion"
-            @verify="onTurnstileVerify"
-            @expire="onTurnstileExpire"
-            @error="onTurnstileError"
+            :turnstile-enabled="turnstileEnabled" :turnstile-site-key="turnstileSiteKey"
+            :tencent-enabled="tencentCaptchaEnabled" :tencent-app-id="tencentCaptchaAppId" :tencent-region="tencentCaptchaRegion"
+            :aliyun-enabled="aliyunCaptchaEnabled" :aliyun-scene-id="aliyunCaptchaSceneId" :aliyun-prefix="aliyunCaptchaPrefix" :aliyun-region="aliyunCaptchaRegion"
+            @verify="onTurnstileVerify" @expire="onTurnstileExpire" @error="onTurnstileError"
+          />
+          <p v-if="errors.turnstile" class="pearl-auth-field-error" role="alert">{{ errors.turnstile }}</p>
+        </div>
+        <div v-if="loginAgreementEnabled" data-auth-entrance-step="3" :class="{ 'pearl-auth-agreement-gate': agreementGateActive, 'pearl-auth-shake': agreementAttention }">
+          <LoginAgreementPrompt
+            :accepted="agreementAccepted" :documents="loginAgreementDocuments" :mode="loginAgreementMode" :updated-at="loginAgreementUpdatedAt" :visible="showAgreementModal"
+            @accept="acceptLoginAgreement" @reject="rejectLoginAgreement" @open="showAgreementModal = true"
           />
         </div>
-
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)"
-          class="btn btn-primary w-full"
-        >
-          <svg
-            v-if="isLoading"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin text-white"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
-          <Icon v-else name="login" size="md" class="mr-2" />
-          {{ isLoading ? t('auth.signingIn') : t('auth.signIn') }}
-        </button>
-
-        <LoginAgreementPrompt
-          v-if="loginAgreementEnabled"
-          :accepted="agreementAccepted"
-          :documents="loginAgreementDocuments"
-          :mode="loginAgreementMode"
-          :updated-at="loginAgreementUpdatedAt"
-          :visible="showAgreementModal"
-          @accept="acceptLoginAgreement"
-          @reject="rejectLoginAgreement"
-          @open="showAgreementModal = true"
-        />
-
-        <div v-if="showPasskeyLogin || showOAuthLogin" class="space-y-3 pt-1">
-          <div class="flex items-center gap-3">
-            <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-            <span class="text-xs text-gray-500 dark:text-dark-400">
-              {{ t('auth.oauthOrContinue') }}
-            </span>
-            <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-          </div>
-
-          <button
-            v-if="showPasskeyLogin"
-            type="button"
-            class="btn btn-secondary w-full"
-            :disabled="authActionDisabled"
-            @click="handlePasskeyLogin"
-          >
-            <Icon name="key" size="md" class="mr-2" />
-            {{ passkeyLoading ? t('auth.passkeySigningIn') : t('auth.passkeySignIn') }}
-          </button>
-
-          <EmailOAuthButtons
-            :disabled="authActionDisabled"
-            :github-enabled="githubOAuthEnabled"
-            :google-enabled="googleOAuthEnabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-
-          <LinuxDoOAuthSection
-            v-if="linuxdoOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <DingTalkOAuthSection
-            v-if="dingtalkOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <WechatOAuthSection
-            v-if="wechatOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <OidcOAuthSection
-            v-if="oidcOAuthEnabled"
-            :disabled="authActionDisabled"
-            :provider-name="oidcOAuthProviderName"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
+        <div data-auth-entrance-step="4">
+          <PearlAuthButton type="submit" :aria-label="isLoading ? t('auth.signingIn') : t('auth.signIn')" :loading="isLoading" :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)">
+            {{ isLoading ? t('auth.signingIn') : signInButtonLabel }}
+          </PearlAuthButton>
         </div>
       </form>
+      <div v-if="showPasskeyLogin || showOAuthLogin" class="pearl-auth-alternatives">
+        <div class="pearl-auth-divider" data-auth-entrance-step="5">{{ t('auth.oauthOrContinue') }}</div>
+        <div v-if="showPasskeyLogin" data-auth-entrance-step="6">
+          <PearlAuthButton variant="secondary" data-testid="passkey-login" :disabled="authActionDisabled" :loading="passkeyLoading" @click="handlePasskeyLogin">
+            <template #icon><Fingerprint :size="19" aria-hidden="true" /></template>
+            {{ passkeyLoading ? t('auth.passkeySigningIn') : t('auth.passkeySignIn') }}
+          </PearlAuthButton>
+        </div>
+        <div v-if="showOAuthLogin" class="pearl-auth-providers" data-auth-entrance-step="7">
+          <EmailOAuthButtons :disabled="authActionDisabled" :github-enabled="githubOAuthEnabled" :google-enabled="googleOAuthEnabled" :show-divider="false" @start="handleOAuthStart" />
+          <LinuxDoOAuthSection v-if="linuxdoOAuthEnabled" :disabled="authActionDisabled" :show-divider="false" @start="handleOAuthStart" />
+          <DingTalkOAuthSection v-if="dingtalkOAuthEnabled" :disabled="authActionDisabled" :show-divider="false" @start="handleOAuthStart" />
+          <WechatOAuthSection v-if="wechatOAuthEnabled" :disabled="authActionDisabled" :show-divider="false" @start="handleOAuthStart" />
+          <OidcOAuthSection v-if="oidcOAuthEnabled" :disabled="authActionDisabled" :provider-name="oidcOAuthProviderName" :show-divider="false" @start="handleOAuthStart" />
+        </div>
+      </div>
     </div>
-
-    <!-- Footer -->
     <template v-if="!backendModeEnabled && publicSettingsLoaded && registrationEnabled" #footer>
-      <p class="text-gray-500 dark:text-dark-400">
-        {{ t('auth.dontHaveAccount') }}
-        <router-link
-          to="/register"
-          class="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-        >
-          {{ t('auth.signUp') }}
-        </router-link>
-      </p>
+      <p>{{ t('auth.dontHaveAccount') }}<router-link to="/register">{{ t('auth.signUp') }}</router-link></p>
     </template>
   </AuthLayout>
-
-  <!-- 2FA Modal -->
-  <TotpLoginModal
-    v-if="show2FAModal"
-    ref="totpModalRef"
-    :temp-token="totpTempToken"
-    :user-email-masked="totpUserEmailMasked"
-    @verify="handle2FAVerify"
-    @cancel="handle2FACancel"
-  />
+  <TotpLoginModal v-if="show2FAModal" ref="totpModalRef" :temp-token="totpTempToken" :user-email-masked="totpUserEmailMasked" @verify="handle2FAVerify" @cancel="handle2FACancel" />
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted, watch } from 'vue'
+import { computed, ref, reactive, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { AuthLayout } from '@/components/layout'
+import AuthLayout from '@/components/layout/AuthLayout.vue'
 import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'
 import DingTalkOAuthSection from '@/components/auth/DingTalkOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
 import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
 import EmailOAuthButtons from '@/components/auth/EmailOAuthButtons.vue'
-import LoginAgreementPrompt from '@/components/auth/LoginAgreementPrompt.vue'
-import TotpLoginModal from '@/components/auth/TotpLoginModal.vue'
-import Icon from '@/components/icons/Icon.vue'
-import TurnstileWidget from '@/components/CaptchaChallenge.vue'
+import LoginAgreementPrompt from '@/ui/pearl/components/auth/PearlAuthAgreement.vue'
+import { useLoginAgreement } from '@/composables/useLoginAgreement'
+import TotpLoginModal from '@/ui/pearl/components/auth/PearlTotpDialog.vue'
+import PearlAuthField from '@/ui/pearl/components/auth/PearlAuthField.vue'
+import PearlAuthButton from '@/ui/pearl/components/auth/PearlAuthButton.vue'
+import PearlAuthNotice from '@/ui/pearl/components/auth/PearlAuthNotice.vue'
+import { Mail, LockKeyhole, Fingerprint } from '@lucide/vue'
+import TurnstileWidget from '@/ui/pearl/components/auth/PearlAuthCaptcha.vue'
 import { useAuthStore, useAppStore } from '@/stores'
+import { prefetchWorkspaceRoute } from '@/theme/workspace-prefetch'
 import {
   buildOAuthLoginStartURL,
-  getPublicSettings,
   isTotp2FARequired,
   isWeChatWebOAuthEnabled,
   startOAuthLogin,
@@ -246,21 +90,19 @@ import {
 } from '@/api/auth'
 import type {
   ActionCaptchaRequestProof,
-  LoginAgreementDocument,
   TotpLoginResponse
 } from '@/types'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { clearAllAffiliateReferralCodes } from '@/utils/oauthAffiliate'
 
-const { t } = useI18n()
-const LOGIN_AGREEMENT_STORAGE_KEY = 'sub2api_login_agreement_consent'
+const { t, locale } = useI18n()
+const signInButtonLabel = computed(() => locale.value.startsWith('zh') ? [...t('auth.signIn')].join(' ') : t('auth.signIn'))
 
 // ==================== Router & Stores ====================
 
 const router = useRouter()
 const authStore = useAuthStore()
 const appStore = useAppStore()
-
 // ==================== State ====================
 
 const isLoading = ref<boolean>(false)
@@ -268,6 +110,9 @@ const passkeyLoading = ref<boolean>(false)
 const errorMessage = ref<string>('')
 const showPassword = ref<boolean>(false)
 const publicSettingsLoaded = ref<boolean>(false)
+const settingsLoading = ref(false)
+const settingsLoadFailed = ref(false)
+let pageActive = true
 
 // Public settings
 const registrationEnabled = ref<boolean>(false)
@@ -290,13 +135,17 @@ const githubOAuthEnabled = ref<boolean>(false)
 const googleOAuthEnabled = ref<boolean>(false)
 const passwordResetEnabled = ref<boolean>(false)
 const passkeyEnabled = ref<boolean>(false)
-const loginAgreementEnabled = ref<boolean>(false)
-const loginAgreementMode = ref<'modal' | 'checkbox' | string>('modal')
-const loginAgreementUpdatedAt = ref<string>('')
-const loginAgreementRevision = ref<string>('')
-const loginAgreementDocuments = ref<LoginAgreementDocument[]>([])
-const agreementAccepted = ref<boolean>(false)
-const showAgreementModal = ref<boolean>(false)
+const {
+  loginAgreementEnabled,
+  loginAgreementMode,
+  loginAgreementUpdatedAt,
+  loginAgreementDocuments,
+  agreementAccepted,
+  showAgreementModal,
+  applyLoginAgreementSettings,
+  acceptLoginAgreement,
+  rejectLoginAgreement,
+} = useLoginAgreement(() => appStore.showWarning(t('legal.loginAgreementPrompt.loginRejectedWarning')))
 
 // Turnstile
 const turnstileRef = ref<InstanceType<typeof TurnstileWidget> | null>(null)
@@ -343,9 +192,20 @@ const validationToastMessage = computed(
 const agreementGateActive = computed(
   () => loginAgreementEnabled.value && !agreementAccepted.value
 )
+const agreementAttention = ref(false)
+function pulseAgreementAttention() {
+  agreementAttention.value = false
+  requestAnimationFrame(() => { agreementAttention.value = true })
+  window.setTimeout(() => { agreementAttention.value = false }, 650)
+}
 
+// Allow users to fill credentials immediately even before checking the legal checkbox;
+// explicit acceptance remains enforced before submitting or starting Passkey/OAuth.
+const credentialInputDisabled = computed(
+  () => isLoading.value || passkeyLoading.value
+)
 const authActionDisabled = computed(
-  () => isLoading.value || passkeyLoading.value || !publicSettingsLoaded.value || agreementGateActive.value
+  () => isLoading.value || passkeyLoading.value || agreementGateActive.value || !publicSettingsLoaded.value
 )
 
 const showPasskeyLogin = computed(
@@ -371,7 +231,7 @@ watch(validationToastMessage, (value, previousValue) => {
 
 // ==================== Lifecycle ====================
 
-onMounted(async () => {
+onMounted(() => {
   const expiredFlag = sessionStorage.getItem('auth_expired')
   if (expiredFlag) {
     sessionStorage.removeItem('auth_expired')
@@ -380,8 +240,18 @@ onMounted(async () => {
     appStore.showWarning(message)
   }
 
+  void loadPublicSettings()
+})
+onBeforeUnmount(() => { pageActive = false })
+
+async function loadPublicSettings(): Promise<void> {
+  if (settingsLoading.value) return
+  settingsLoading.value = true
   try {
-    const settings = await getPublicSettings()
+    // Reuse server-injected settings and the shell's shared in-flight request.
+    const settings = await appStore.fetchPublicSettings()
+    if (!pageActive) return
+    if (!settings) throw new Error('Public settings unavailable')
     registrationEnabled.value = settings.registration_enabled === true
     turnstileEnabled.value = settings.turnstile_enabled
     turnstileSiteKey.value = settings.turnstile_site_key || ''
@@ -400,80 +270,22 @@ onMounted(async () => {
     oidcOAuthProviderName.value = settings.oidc_oauth_provider_name || 'OIDC'
     githubOAuthEnabled.value = settings.github_oauth_enabled
     googleOAuthEnabled.value = settings.google_oauth_enabled
-    backendModeEnabled.value = settings.backend_mode_enabled
     passwordResetEnabled.value = settings.password_reset_enabled
     passkeyEnabled.value = settings.passkey_enabled === true
     applyLoginAgreementSettings(settings)
-  } catch (error) {
-    console.error('Failed to load public settings:', error)
-    loginAgreementEnabled.value = false
-    agreementAccepted.value = true
-  } finally {
     publicSettingsLoaded.value = true
+    settingsLoadFailed.value = false
+  } catch (error) {
+    if (!pageActive) return
+    console.error('Failed to load public settings:', error)
+    settingsLoadFailed.value = true
+  } finally {
+    if (pageActive) settingsLoading.value = false
   }
-})
+}
 
 // ==================== Login Agreement ====================
 
-function applyLoginAgreementSettings(settings: {
-  login_agreement_enabled?: boolean
-  login_agreement_mode?: string
-  login_agreement_updated_at?: string
-  login_agreement_revision?: string
-  login_agreement_documents?: LoginAgreementDocument[]
-}): void {
-  const documents = Array.isArray(settings.login_agreement_documents)
-    ? settings.login_agreement_documents.filter((doc) => doc.title?.trim())
-    : []
-  loginAgreementDocuments.value = documents
-  loginAgreementEnabled.value = settings.login_agreement_enabled === true && documents.length > 0
-  loginAgreementMode.value = settings.login_agreement_mode === 'checkbox' ? 'checkbox' : 'modal'
-  loginAgreementUpdatedAt.value = settings.login_agreement_updated_at || ''
-  loginAgreementRevision.value =
-    settings.login_agreement_revision ||
-    `${loginAgreementUpdatedAt.value}:${documents.map((doc) => `${doc.id}:${doc.title}`).join('|')}`
-
-  agreementAccepted.value = !loginAgreementEnabled.value || hasAcceptedLoginAgreement(loginAgreementRevision.value)
-  showAgreementModal.value =
-    loginAgreementEnabled.value && !agreementAccepted.value && loginAgreementMode.value !== 'checkbox'
-}
-
-function hasAcceptedLoginAgreement(revision: string): boolean {
-  if (!revision) {
-    return false
-  }
-  try {
-    const raw = localStorage.getItem(LOGIN_AGREEMENT_STORAGE_KEY)
-    if (!raw) {
-      return false
-    }
-    const parsed = JSON.parse(raw) as { revision?: string }
-    return parsed.revision === revision
-  } catch {
-    return false
-  }
-}
-
-function acceptLoginAgreement(): void {
-  if (loginAgreementRevision.value) {
-    localStorage.setItem(
-      LOGIN_AGREEMENT_STORAGE_KEY,
-      JSON.stringify({
-        revision: loginAgreementRevision.value,
-        accepted_at: new Date().toISOString()
-      })
-    )
-  }
-  agreementAccepted.value = true
-  showAgreementModal.value = false
-}
-
-function rejectLoginAgreement(): void {
-  localStorage.removeItem(LOGIN_AGREEMENT_STORAGE_KEY)
-  agreementAccepted.value = false
-  showAgreementModal.value = false
-  appStore.showWarning(t('legal.loginAgreementPrompt.loginRejectedWarning'))
-}
 
 // ==================== Turnstile Handlers ====================
 
@@ -524,6 +336,7 @@ function validateForm(): boolean {
   let isValid = true
 
   if (agreementGateActive.value) {
+    pulseAgreementAttention()
     appStore.showWarning(t('legal.loginAgreementPrompt.loginRequiredWarning'))
     if (loginAgreementMode.value !== 'checkbox') {
       showAgreementModal.value = true
@@ -560,7 +373,21 @@ function validateForm(): boolean {
 
 // ==================== Form Handlers ====================
 
+const authLayout = ref<InstanceType<typeof AuthLayout>>()
+async function navigateAfterLogin(): Promise<void> {
+  const loginPath = router.currentRoute.value.fullPath
+  const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
+  // Download the destination while its door opens; navigation still owns guards.
+  void prefetchWorkspaceRoute(router, redirectTo)
+  try {
+    await authLayout.value?.enter?.()
+    if (router.currentRoute.value.fullPath !== loginPath) return
+    await router.push(redirectTo)
+  } finally { authLayout.value?.reset?.() }
+}
+
 async function handleLogin(): Promise<void> {
+  if (!publicSettingsLoaded.value || isLoading.value || passkeyLoading.value) return
   // Clear previous error
   errorMessage.value = ''
 
@@ -603,8 +430,7 @@ async function handleLogin(): Promise<void> {
     appStore.showSuccess(t('auth.loginSuccess'))
 
     // Redirect to dashboard or intended route
-    const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
-    await router.push(redirectTo)
+    await navigateAfterLogin()
   } catch (error: unknown) {
     errorMessage.value = extractI18nErrorMessage(error, t, 'auth.errors', t('auth.loginFailed'))
 
@@ -619,6 +445,7 @@ async function handleLogin(): Promise<void> {
 }
 
 async function handlePasskeyLogin(): Promise<void> {
+  if (!publicSettingsLoaded.value || isLoading.value || passkeyLoading.value) return
   if (agreementGateActive.value) {
     appStore.showWarning(t('legal.loginAgreementPrompt.loginRequiredWarning'))
     if (loginAgreementMode.value !== 'checkbox') {
@@ -644,8 +471,7 @@ async function handlePasskeyLogin(): Promise<void> {
     await authStore.loginWithPasskey(proof)
     clearAllAffiliateReferralCodes()
     appStore.showSuccess(t('auth.loginSuccess'))
-    const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
-    await router.push(redirectTo)
+    await navigateAfterLogin()
   } catch (error: unknown) {
     const fallback = error instanceof DOMException && error.name === 'NotAllowedError'
       ? t('auth.passkeyCancelled')
@@ -713,11 +539,10 @@ async function handle2FAVerify(code: string): Promise<void> {
     appStore.showSuccess(t('auth.loginSuccess'))
 
     // Redirect to dashboard or intended route
-    const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
-    await router.push(redirectTo)
+    await navigateAfterLogin()
   } catch (error: unknown) {
     const err = error as { message?: string; response?: { data?: { message?: string } } }
-    const message = err.response?.data?.message || err.message || t('profile.totp.loginFailed')
+    const message = err.response?.data?.message || err.message || t('auth.totp.loginFailed')
 
     if (totpModalRef.value) {
       totpModalRef.value.setError(message)
@@ -732,16 +557,3 @@ function handle2FACancel(): void {
   totpUserEmailMasked.value = ''
 }
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

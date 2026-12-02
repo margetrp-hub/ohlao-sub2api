@@ -1,27 +1,8 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
-      <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="flex-1 sm:max-w-64">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.announcements.searchAnnouncements')"
-              class="input"
-              @input="handleSearch"
-            />
-          </div>
-          <Select
-            v-model="filters.status"
-            :options="statusFilterOptions"
-            class="w-40"
-            @change="handleStatusChange"
-          />
-
-          <!-- Right: Action buttons -->
-          <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
+    <TablePageLayout class="pearl-admin-page" surface-kind="announcements">
+      <template #actions>
+        <div class="pearl-admin-command-group">
             <button
               @click="loadAnnouncements"
               :disabled="loading"
@@ -34,7 +15,27 @@
               <Icon name="plus" size="md" class="mr-1" />
               {{ t('admin.announcements.createAnnouncement') }}
             </button>
+
+        </div>
+      </template>
+
+      <template #filters>
+        <div class="pearl-admin-filters pearl-admin-filters-two">
+<div class="pearl-admin-search">
+            <input
+              v-model="searchQuery"
+              type="text"
+              :placeholder="t('admin.announcements.searchAnnouncements')"
+              class="input"
+              @input="handleSearch"
+            />
           </div>
+          <Select
+            v-model="filters.status"
+            :options="statusFilterOptions"
+            class="pearl-admin-select"
+            @change="handleStatusChange"
+          />
         </div>
       </template>
 
@@ -268,6 +269,7 @@ import type { Column } from '@/components/common/types'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import '@/ui/pearl/components/account/admin-pages.css'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'

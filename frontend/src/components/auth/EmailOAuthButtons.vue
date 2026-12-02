@@ -1,31 +1,15 @@
 <template>
-  <div v-if="hasProviders" class="space-y-4">
-    <div v-if="showDivider" class="flex items-center gap-3">
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-      <span class="text-xs text-gray-500 dark:text-dark-400">
-        {{ t('auth.oauthOrContinue') }}
-      </span>
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-    </div>
-
-    <div :class="providerGridClass">
-      <button
-        v-for="provider in visibleProviders"
-        :key="provider"
-        type="button"
-        :disabled="disabled"
-        class="btn btn-secondary h-12 w-full justify-center gap-2"
-        @click="startLogin(provider)"
-      >
-        <GitHubMark v-if="provider === 'github'" class="h-5 w-5 text-gray-800 dark:text-gray-100" />
-        <GoogleMark v-else class="h-5 w-5" />
-        <span class="font-medium">{{ providerLabel(provider) }}</span>
-      </button>
-    </div>
-  </div>
+  <div v-if="hasProviders" class="pearl-auth-provider-item">
+     <div v-if="showDivider" class="pearl-auth-divider">{{ t('auth.oauthOrContinue') }}</div>
+     <PearlAuthButton v-for="provider in visibleProviders" :key="provider" variant="secondary" :disabled="disabled" :data-provider="provider" :aria-label="t('auth.emailOAuth.signIn', { providerName: provider === 'github' ? 'GitHub' : 'Google' })" @click="startLogin(provider)">
+       <template #icon><GitHubMark v-if="provider === 'github'" class="pearl-auth-provider-icon" aria-hidden="true" /><GoogleMark v-else class="pearl-auth-provider-icon" aria-hidden="true" /></template>
+       {{ provider === 'github' ? 'GitHub' : 'Google' }}
+     </PearlAuthButton>
+   </div>
 </template>
 
 <script setup lang="ts">
+import PearlAuthButton from '@/ui/pearl/components/auth/PearlAuthButton.vue'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -62,19 +46,6 @@ const visibleProviders = computed<EmailOAuthProvider[]>(() => {
 })
 
 const hasProviders = computed(() => visibleProviders.value.length > 0)
-const hasMultipleProviders = computed(() => visibleProviders.value.length > 1)
-const providerGridClass = computed(() => [
-  'grid',
-  'grid-cols-1',
-  'gap-3',
-  hasMultipleProviders.value ? 'sm:grid-cols-2' : ''
-])
-
-function providerLabel(provider: EmailOAuthProvider): string {
-  const name = provider === 'github' ? 'GitHub' : 'Google'
-  return hasMultipleProviders.value ? name : t('auth.emailOAuth.signIn', { providerName: name })
-}
-
 function startLogin(provider: EmailOAuthProvider): void {
   const redirectTo = (route.query.redirect as string) || '/dashboard'
   const affiliateCode = resolveAffiliateReferralCode(props.affCode, route.query.aff, route.query.aff_code)

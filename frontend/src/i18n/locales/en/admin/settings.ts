@@ -88,6 +88,26 @@ export default {
           riskControlUserAllowlistHint: 'Enter any email keyword to search for matching users. Allowlisted users will not trigger account bans or local blocking, but upstream restrictions still apply. This feature is typically used for trusted downstream relays.',
           cyberSessionBlockTTL: 'Block TTL (seconds)',
         },
+        subsite: {
+          title: 'Subsite System',
+          description: 'Manage white-label subsites, distribution pricing, and owner workspaces. Hides all subsite entries and disables self-service applications when off. Disabled by default.',
+          enabled: 'Enable Subsite System',
+          enabledHint: 'Shows Subsites and Subsite Workspace in the navigation and allows self-service subsite applications when enabled in global subsite config.',
+        },
+        ticket: {
+          title: 'Support Tickets',
+          description: 'Enable multi-party support tickets across main site, subsite owners, and admins with screenshot uploads and email notifications. Enabled by default.',
+          enabled: 'Enable Support Tickets',
+          enabledHint: 'When off, hides Tickets navigation entries and rejects new ticket submissions.',
+          emailNotify: 'Ticket Email Notifications',
+          emailNotifyHint: 'Send asynchronous email notifications when tickets are created, replied to, or escalated to platform admins.',
+        },
+        team: {
+          title: 'Enterprise Team System',
+          description: 'Allow main-site users to apply for or join Enterprise Teams with a shared owner balance pool, member daily/monthly quotas, and scoped team API keys (mutually exclusive with subsites). Enabled by default.',
+          enabled: 'Enable Enterprise Teams',
+          enabledHint: 'When off, hides Enterprise Team navigation entries and blocks new team applications and joins.',
+        },
         affiliate: {
           title: 'Affiliate (Invite Rebate)',
           description: 'Existing users invite new ones; the inviter earns a percentage rebate on the invitee’s recharges. Disabled by default.',
@@ -149,21 +169,7 @@ export default {
       emailTabDisabledTitle: 'Email Verification Not Enabled',
       emailTabDisabledHint: 'Enable email verification in the Security tab to configure SMTP settings.',
       registration: {
-        title: 'Registration Settings',
-        description: 'Control user registration and verification',
-        enableRegistration: 'Enable Registration',
-        enableRegistrationHint: 'Allow new users to register',
-        emailVerification: 'Email Verification',
-        emailVerificationHint: 'Require email verification for new registrations',
-        emailSuffixWhitelist: 'Email Domain Whitelist',
-        emailSuffixWhitelistHint:
-          "Only email addresses from the specified domains can register; leave empty for no restriction (for example, {'@'}qq.com, {'@'}gmail.com, *.edu.cn)",
-        emailSuffixWhitelistPlaceholder: "{'@'}example.com, *.edu.cn",
-        emailSuffixWhitelistInputHint: 'Leave empty for no restriction. Use *.edu.cn to match edu.cn and its subdomains.',
-        emailDomainQuota: 'Non-allowlist Domain Quota',
-        emailDomainQuotaHint:
-          'When enabled and the allowlist is not empty, every other registrable domain can register one account. When disabled, non-allowlist domains are rejected. Has no effect while the allowlist is empty',
-        emailBlacklist: {
+  emailBlacklist: {
           title: 'Email Blacklist (Exact Match)',
           hint: 'Listed addresses cannot register or be bound as an account email. Matching is per inbox: dots in Gmail addresses, the googlemail.com domain and +suffixes are treated as the same address. Existing accounts are not affected; use Check Registered Users to find and disable them. The list is saved from its own dialog, independent of the Save button at the bottom of this page.',
           count: '{count} addresses',
@@ -200,6 +206,21 @@ export default {
           discardConfirm: 'Discard',
           discardCancel: 'Keep Editing',
         },
+
+        title: 'Registration Settings',
+        description: 'Control user registration and verification',
+        enableRegistration: 'Enable Registration',
+        enableRegistrationHint: 'Allow new users to register',
+        emailVerification: 'Email Verification',
+        emailVerificationHint: 'Require email verification for new registrations',
+        emailSuffixWhitelist: 'Email Domain Whitelist',
+        emailSuffixWhitelistHint:
+          "Only email addresses from the specified domains can register; leave empty for no restriction (for example, {'@'}qq.com, {'@'}gmail.com, *.edu.cn)",
+        emailSuffixWhitelistPlaceholder: "{'@'}example.com, *.edu.cn",
+        emailSuffixWhitelistInputHint: 'Leave empty for no restriction. Use *.edu.cn to match edu.cn and its subdomains.',
+        emailDomainQuota: 'Non-allowlist Domain Quota',
+        emailDomainQuotaHint:
+          'When enabled and the allowlist is not empty, every other registrable domain can register one account. When disabled, non-allowlist domains are rejected. Has no effect while the allowlist is empty',
         promoCode: 'Promo Code',
         promoCodeHint: 'Allow users to use promo codes during registration',
         invitationCode: 'Invitation Code Registration',
@@ -585,8 +606,8 @@ export default {
         antigravityUserAgentVersionPlaceholder: '1.23.2',
         antigravityUserAgentVersionHint: 'Leave empty to use ANTIGRAVITY_USER_AGENT_VERSION or the built-in default 1.23.2; when set, the admin setting takes precedence.',
         openaiCodexUserAgent: 'OpenAI Codex UA',
-        openaiCodexUserAgentPlaceholder: 'codex_cli_rs/0.146.1 (Ubuntu 22.4.0; x86_64) WindowsTerminal',
-        openaiCodexUserAgentHint: 'The full Codex User-Agent used for all outbound requests, for customizing the OS / arch / terminal fingerprint. Leave empty to build the standard codex_cli_rs identity from the version below (recommended). If set, both the leading and trailing version declarations are synchronized to the version below, so the UA never stays pinned to the release entered here — upstream identity and version risk controls may return server_is_overloaded for stale or non-official identities.',
+        openaiCodexUserAgentPlaceholder: 'codex-tui/0.146.1 (Ubuntu 22.4.0; x86_64) WindowsTerminal (codex-tui; 0.146.1)',
+        openaiCodexUserAgentHint: 'The full Codex User-Agent used for all outbound requests, for customizing the OS / arch / terminal fingerprint. Leave empty to build the standard codex-tui identity from the version below (recommended). If set, both the leading and trailing version declarations are synchronized to the version below, so the UA never stays pinned to the release entered here — under capacity pressure the upstream sheds load by client identity and drops stale or non-official identities first with server_is_overloaded.',
         openaiCodexClientVersion: 'Codex client version',
         openaiCodexClientVersionPlaceholder: 'Leave empty to follow auto-sync',
         openaiCodexClientVersionHint: 'The Codex client version this gateway declares upstream, shared by the User-Agent and the version header. Leave empty to use the auto-synced latest stable release; setting a value pins it and stops following auto-sync.',

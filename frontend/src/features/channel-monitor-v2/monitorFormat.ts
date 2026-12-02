@@ -6,8 +6,9 @@
  * request/error/token counts in user-facing surfaces.
  */
 
-import type { HealthScoreBand, HealthState, MonitorHealth } from '@/api/channelMonitorV2'
+import type { HealthScoreBand, HealthState, MonitorHealth, MonitorMetric } from '@/api/channelMonitorV2'
 import { formatCompactNumber } from '@/utils/format'
+import { monitorStatus } from './monitorPresentation'
 
 export function monitorIntlLocale(): string {
   if (typeof document !== 'undefined') {
@@ -112,10 +113,12 @@ export function healthScoreClass(
   health: MonitorHealth,
   mode: HealthDisplayMode,
   requestCount: number,
+  metrics?: Pick<MonitorMetric, 'ttft'>,
 ): string {
+  if (mode === 'overall') return `health-${monitorStatus(health, false, metrics)}`
   const score = healthModeScore(health, mode)
   // Sync-only traffic has no first-token samples. Never paint TTFT as red/empty-fail.
-  if (mode === 'ttft' && score == null) return 'health-unknown'
+  if (mode === 'ttft' && (score == null || (metrics !== undefined && isTtftUnavailable(metrics.ttft)))) return 'health-unknown'
   if (score == null) {
     if (requestCount <= 0) return 'health-unknown'
     // Fall back to coarse state when score is absent (older payloads).

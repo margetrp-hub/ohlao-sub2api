@@ -16,6 +16,7 @@ func TestEasyPayQueryOrderStatusMapping(t *testing.T) {
 	const orderID = "order-123"
 	tests := []struct {
 		name        string
+		pid         string
 		body        string
 		wantStatus  string
 		wantTradeNo string
@@ -24,44 +25,46 @@ func TestEasyPayQueryOrderStatusMapping(t *testing.T) {
 	}{
 		{
 			name:        "top level trade success is paid",
-			body:        `{"code":1,"trade_status":"TRADE_SUCCESS","status":0,"money":"12.34","trade_no":"gateway-123"}`,
+			body:        `{"code":1,"pid":"pid-1","out_trade_no":"order-123","trade_status":"TRADE_SUCCESS","status":1,"money":"12.34","trade_no":"gateway-123"}`,
 			wantStatus:  payment.ProviderStatusPaid,
 			wantTradeNo: "gateway-123",
 			wantAmount:  12.34,
 		},
 		{
-			name:        "waiting trade status with paid numeric status stays pending",
-			body:        `{"code":1,"trade_status":"WAITING","status":1,"money":"12.34","trade_no":"gateway-123"}`,
+			name:        "waiting trade status conflicts with paid numeric status",
+			wantErr:     true,
+			body:        `{"code":1,"pid":"pid-1","out_trade_no":"order-123","trade_status":"WAITING","status":1,"money":"12.34","trade_no":"gateway-123"}`,
 			wantStatus:  payment.ProviderStatusPending,
 			wantTradeNo: "gateway-123",
 			wantAmount:  12.34,
 		},
 		{
-			name:        "empty trade status with paid numeric status stays pending",
-			body:        `{"code":1,"trade_status":"","status":1,"money":"12.34"}`,
+			name:        "empty trade status conflicts with paid numeric status",
+			wantErr:     true,
+			body:        `{"code":1,"pid":"pid-1","out_trade_no":"order-123","trade_status":"","status":1,"money":"12.34","trade_no":"gateway-123"}`,
 			wantStatus:  payment.ProviderStatusPending,
-			wantTradeNo: orderID,
+			wantTradeNo: "gateway-123",
 			wantAmount:  12.34,
 		},
 		{
 			name:        "nested data trade success is paid",
-			body:        `{"code":1,"data":{"trade_status":"TRADE_SUCCESS","status":0,"money":"9.99","trade_no":"data-456"}}`,
+			body:        `{"code":1,"data":{"pid":"pid-1","out_trade_no":"order-123","trade_status":"TRADE_SUCCESS","status":1,"money":"9.99","trade_no":"data-456"}}`,
 			wantStatus:  payment.ProviderStatusPaid,
 			wantTradeNo: "data-456",
 			wantAmount:  9.99,
 		},
 		{
 			name:        "legacy numeric paid status remains compatible",
-			body:        `{"code":1,"status":1,"money":"3.21"}`,
+			body:        `{"code":1,"pid":"pid-1","out_trade_no":"order-123","status":1,"money":"3.21","trade_no":"gateway-123"}`,
 			wantStatus:  payment.ProviderStatusPaid,
-			wantTradeNo: orderID,
+			wantTradeNo: "gateway-123",
 			wantAmount:  3.21,
 		},
 		{
 			name:        "legacy numeric non paid status is pending",
-			body:        `{"code":1,"status":0,"money":"3.21"}`,
+			body:        `{"code":1,"pid":"pid-1","out_trade_no":"order-123","status":0,"money":"3.21","trade_no":"gateway-123"}`,
 			wantStatus:  payment.ProviderStatusPending,
-			wantTradeNo: orderID,
+			wantTradeNo: "gateway-123",
 			wantAmount:  3.21,
 		},
 		{
@@ -91,20 +94,21 @@ func TestEasyPayQueryOrderStatusMapping(t *testing.T) {
 		},
 		{
 			name:        "string numeric status from PHP deployments is paid",
-			body:        `{"code":"1","msg":"查询订单号成功！","trade_no":"2026101600001","out_trade_no":"order-123","pid":"1001","money":"12.34","status":"1"}`,
+			body:        `{"code":"1","msg":"查询订单号成功！","trade_no":"2026101600001","out_trade_no":"order-123","pid":"pid-1","money":"12.34","status":"1"}`,
 			wantStatus:  payment.ProviderStatusPaid,
 			wantTradeNo: "2026101600001",
 			wantAmount:  12.34,
 		},
 		{
 			name:        "string numeric unpaid status is pending",
-			body:        `{"code":1,"trade_no":"2026101600001","money":"12.34","status":"0"}`,
+			body:        `{"code":1,"pid":"pid-1","out_trade_no":"order-123","trade_no":"2026101600001","money":"12.34","status":"0"}`,
 			wantStatus:  payment.ProviderStatusPending,
 			wantTradeNo: "2026101600001",
 			wantAmount:  12.34,
 		},
 		{
 			name:        "documented caihong response with integer pid and status is paid",
+			pid:         "1001",
 			body:        `{"code":1,"msg":"查询订单号成功！","trade_no":"2016080622555342651","out_trade_no":"order-123","api_trade_no":"4200001","type":"alipay","pid":1001,"addtime":"2016-08-06 22:55:52","endtime":"2016-08-06 22:55:52","name":"VIP会员","money":"1.00","status":1,"param":"","buyer":""}`,
 			wantStatus:  payment.ProviderStatusPaid,
 			wantTradeNo: "2016080622555342651",
@@ -112,7 +116,7 @@ func TestEasyPayQueryOrderStatusMapping(t *testing.T) {
 		},
 		{
 			name:        "null top-level fields fall back to nested data",
-			body:        `{"code":1,"status":null,"money":null,"trade_no":null,"data":{"status":1,"money":"5.00","trade_no":"data-789"}}`,
+			body:        `{"code":1,"status":null,"money":null,"trade_no":null,"data":{"pid":"pid-1","out_trade_no":"order-123","status":1,"money":"5.00","trade_no":"data-789"}}`,
 			wantStatus:  payment.ProviderStatusPaid,
 			wantTradeNo: "data-789",
 			wantAmount:  5,
@@ -125,10 +129,11 @@ func TestEasyPayQueryOrderStatusMapping(t *testing.T) {
 			wantAmount:  12.34,
 		},
 		{
+			wantErr:     true,
 			name:        "missing fields are pending",
 			body:        `{}`,
 			wantStatus:  payment.ProviderStatusPending,
-			wantTradeNo: orderID,
+			wantTradeNo: "gateway-123",
 		},
 	}
 
@@ -165,6 +170,9 @@ func TestEasyPayQueryOrderStatusMapping(t *testing.T) {
 			defer server.Close()
 
 			provider := newTestEasyPay(t, server.URL)
+			if tt.pid != "" {
+				provider.config["pid"] = tt.pid
+			}
 			resp, err := provider.QueryOrder(context.Background(), orderID)
 			if tt.wantErr {
 				if err == nil {
@@ -186,7 +194,7 @@ func TestEasyPayQueryOrderStatusMapping(t *testing.T) {
 			}
 			for key, want := range map[string]string{
 				"act":          "order",
-				"pid":          "pid-1",
+				"pid":          provider.config["pid"],
 				"key":          "pkey-1",
 				"out_trade_no": orderID,
 			} {

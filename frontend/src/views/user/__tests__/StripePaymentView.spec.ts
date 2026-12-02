@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
 enableAutoUnmount(afterEach)
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers() })
@@ -118,7 +118,7 @@ function writeSnapshot(overrides: Partial<PaymentRecoverySnapshot> = {}) {
 }
 
 function mountView() {
-  return shallowMount(StripePaymentView, {
+  return mount(StripePaymentView, {
     global: {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
@@ -257,5 +257,8 @@ describe('StripePaymentView', () => {
     expect(getOrder).toHaveBeenCalledWith(42)
     expect(loadStripe).toHaveBeenCalledWith('pk_test')
     expect(wrapper.text()).toContain(formatPaymentAmount(103, 'HKD', 'zh-CN'))
+    expect(wrapper.find('#stripe-payment-element').exists()).toBe(true)
+    expect(stripePaymentElement.mount).toHaveBeenCalledWith('#stripe-payment-element')
+    expect(wrapper.findAll('button').find(button => button.text() === 'payment.stripePay')?.attributes('disabled')).toBeUndefined()
   })
 })

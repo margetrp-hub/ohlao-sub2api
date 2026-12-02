@@ -424,7 +424,7 @@ func (s *GatewayService) handleErrorResponse(ctx context.Context, resp *http.Res
 		}
 	}
 	if shouldDisable {
-		return nil, &UpstreamFailoverError{StatusCode: resp.StatusCode, ResponseBody: body}
+		return nil, &UpstreamFailoverError{RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, body), StatusCode: resp.StatusCode, ResponseBody: body}
 	}
 
 	MarkResponseCommitted(c)
@@ -932,7 +932,18 @@ func (s *GatewayService) handleStreamingResponse(ctx context.Context, resp *http
 			return nil, dataLine, nil, &sseStreamErrorEventError{RawData: dataLine}
 		}
 
+		if hasGlued, isError := detectGluedSSEEventInData(dataLine); hasGlued {
+			if isError {
+				return nil, defaultAnthropicSSEInterruptedPayload, nil, &sseStreamErrorEventError{RawData: defaultAnthropicSSEInterruptedPayload}
+			}
+			return nil, "", nil, nil
+		}
+
 		if dataLine == "" {
+			if eventName != "" {
+				// 裸 event: 行（无 data）不透出到下游，避免误标终态或发送半残事件
+				return nil, "", nil, nil
+			}
 			return []string{strings.Join(lines, "\n") + "\n\n"}, "", nil, nil
 		}
 
@@ -947,6 +958,9 @@ func (s *GatewayService) handleStreamingResponse(ctx context.Context, resp *http
 		}
 
 		dataLineBytes := []byte(dataLine)
+		if trimmed := bytes.TrimSpace(dataLineBytes); len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') && !json.Valid(trimmed) {
+			return nil, "", nil, nil
+		}
 		if !sseEventNeedsJSONParse(eventName, dataLineBytes, useNoopDeltaKeepalive, needModelReplace) {
 			// Fast path: the event is forwarded verbatim. Skip the map decode and
 			// only do the cheap observations that still need the raw payload.
@@ -968,7 +982,11 @@ func (s *GatewayService) handleStreamingResponse(ctx context.Context, resp *http
 
 		var event map[string]any
 		if err := json.Unmarshal(dataLineBytes, &event); err != nil {
-			// JSON 解析失败，直接透传原始数据
+			// 半帧截断或非法 JSON 对象直接丢弃，避免损坏客户端流解析
+			trimmedData := strings.TrimSpace(dataLine)
+			if strings.HasPrefix(trimmedData, "{") || strings.HasPrefix(trimmedData, "[") {
+				return nil, "", nil, nil
+			}
 			block := ""
 			if eventName != "" {
 				block = "event: " + eventName + "\n"

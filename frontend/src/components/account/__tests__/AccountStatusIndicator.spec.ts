@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import AccountStatusIndicator from '../AccountStatusIndicator.vue'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import type { Account } from '@/types'
 
 vi.mock('vue-i18n', async () => {
@@ -17,7 +18,8 @@ vi.mock('@/utils/format', async () => {
   const actual = await vi.importActual<typeof import('@/utils/format')>('@/utils/format')
   return {
     ...actual,
-    formatCountdown: () => '1h'
+    formatCountdown: () => '1h',
+    formatCountdownWithSuffix: () => '1h 后恢复'
   }
 })
 
@@ -251,4 +253,33 @@ describe('AccountStatusIndicator', () => {
     // AICredits 积分耗尽状态应显示
     expect(wrapper.text()).toContain('admin.accounts.status.creditsExhausted')
   })
+  it('keeps the rate-limit badge and 429 together above the unchanged recovery detail', async () => {
+    const wrapper = mount(AccountStatusIndicator, {
+      props: { account: makeAccount({ rate_limit_reset_at: '2099-07-11T13:00:00Z', status: 'error', error_message: 'Upstream rejected this request' }) },
+      global: { stubs: { Icon: true } }
+    })
+    const summary = wrapper.get('.account-status-summary')
+    expect(summary.get('.badge-warning').text()).toBe('admin.accounts.status.rateLimited')
+    expect(summary.text()).toContain('429')
+    expect(summary.text()).not.toContain('admin.accounts.status.rateLimitedAutoResume')
+    expect(wrapper.get('.account-status-recovery').text()).toBe('admin.accounts.status.rateLimitedAutoResume')
+    await summary.findComponent(HelpTooltip).trigger('mouseenter')
+    await flushPromises()
+    expect(Array.from(document.body.querySelectorAll('[role="tooltip"]')).some(tooltip => tooltip.textContent?.includes('Upstream rejected this request'))).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('keeps overload recovery on the second line and temporary-unavailable details reachable', async () => {
+    const account = makeAccount({ overload_until: '2099-07-11T13:00:00Z' })
+    const wrapper = mount(AccountStatusIndicator, { props: { account }, global: { stubs: { Icon: true } } })
+    expect(wrapper.get('.account-status-summary').text()).toContain('529')
+    expect(wrapper.get('.account-status-recovery').exists()).toBe(true)
+    const temporary = makeAccount({ temp_unschedulable_until: '2099-07-11T13:00:00Z', temp_unschedulable_reason: 'upstream unavailable' })
+    await wrapper.setProps({ account: temporary })
+    expect(wrapper.get('.account-status-recovery').text()).toBe('admin.accounts.status.tempUnschedulableUntil')
+    await wrapper.get('.account-status-summary button').trigger('click')
+    expect(wrapper.emitted('show-temp-unsched')).toEqual([[temporary]])
+    wrapper.unmount()
+  })
+
 })

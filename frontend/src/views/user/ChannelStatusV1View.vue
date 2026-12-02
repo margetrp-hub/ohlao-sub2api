@@ -1,5 +1,7 @@
 <template>
   <AppLayout>
+    <PearlSupportSurface>
+    <header class="pearl-service-heading"><div><p class="pearl-service-eyebrow">CHANNEL HEALTH</p><h1>{{ t('nav.channelStatus') }}</h1></div></header>
     <MonitorHero
       :overall-status="overallStatus"
       :interval-seconds="DEFAULT_INTERVAL_SECONDS"
@@ -25,6 +27,7 @@
       :title="detailTitle"
       @close="closeDetail"
     />
+      </PearlSupportSurface>
   </AppLayout>
 </template>
 
@@ -40,6 +43,7 @@ import {
   type UserMonitorDetail,
 } from '@/api/channelMonitor'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
 import MonitorHero, {
   type MonitorWindow,
   type OverallStatus,

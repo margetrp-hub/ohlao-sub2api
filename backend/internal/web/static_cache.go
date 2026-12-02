@@ -13,7 +13,8 @@ import (
 const staticAssetsCacheControl = "public, max-age=31536000, immutable"
 
 // isFingerprintedEmbeddedAssetPath reports whether a cleaned URL path refers to
-// a Vite asset whose filename contains the default eight-character build hash.
+// a fingerprinted Vite / bundle asset whose filename ends with "-<hash>"
+// (8-char URL-safe Vite hash or 10..16-char alphanumeric/hex bundle hash).
 func isFingerprintedEmbeddedAssetPath(cleanPath string) bool {
 	cleanPath = strings.TrimPrefix(cleanPath, "/")
 	if !strings.HasPrefix(cleanPath, "assets/") {
@@ -23,24 +24,42 @@ func isFingerprintedEmbeddedAssetPath(cleanPath string) bool {
 	filename := path.Base(cleanPath)
 	extension := path.Ext(filename)
 	stem := strings.TrimSuffix(filename, extension)
-	const fingerprintLength = 8
-	delimiterIndex := len(stem) - fingerprintLength - 1
-	if extension == "" || delimiterIndex < 1 || stem[delimiterIndex] != '-' {
+	if extension == "" {
 		return false
 	}
 
-	// Vite hashes use URL-safe characters and are stable for immutable caching.
-	fingerprint := stem[delimiterIndex+1:]
-	for _, char := range fingerprint {
-		if (char >= 'a' && char <= 'z') ||
-			(char >= 'A' && char <= 'Z') ||
-			(char >= '0' && char <= '9') ||
-			char == '_' || char == '-' {
-			continue
+	// Vite default 8-char URL-safe hash (allows '_' and '-').
+	if isMatchedFingerprintSuffix(stem, 8, true) {
+		return true
+	}
+	// Longer content hashes (e.g., 12-char homepage/theme sha256 prefixes) avoid '-'
+	// so hyphenated component names like "foo-bar-card.css" do not false-positive.
+	for _, length := range []int{16, 12, 10} {
+		if isMatchedFingerprintSuffix(stem, length, false) {
+			return true
 		}
+	}
+	return false
+}
+
+func isMatchedFingerprintSuffix(stem string, length int, allowHyphen bool) bool {
+	delimiterIndex := len(stem) - length - 1
+	if delimiterIndex < 1 || stem[delimiterIndex] != '-' {
 		return false
 	}
-	return true
+	fingerprint := stem[delimiterIndex+1:]
+	hasDigit := false
+	for _, char := range fingerprint {
+		switch {
+		case char >= '0' && char <= '9':
+			hasDigit = true
+		case (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') || char == '_':
+		case allowHyphen && char == '-':
+		default:
+			return false
+		}
+	}
+	return allowHyphen || hasDigit
 }
 
 // applyStaticAssetCacheHeaders sets Cache-Control for long-cacheable static paths.

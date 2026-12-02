@@ -673,7 +673,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	firstClientMessage []byte,
 	hooks *OpenAIWSIngressHooks,
 	wsDecision OpenAIWSProtocolDecision,
-) error {
+) (resultErr error) {
 	// The same request context survives scheduler failover attempts. Clear any
 	// reverse mapping installed by the prior account before processing frames.
 	setCodexToolNameReverse(c, nil)
@@ -1337,6 +1337,50 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			},
 		},
 	})
+	// Relay has joined its upstream reader. This snapshot excludes every turn
+	// already delivered to OnTurnComplete, including error + response.failed.
+	if partial := relayResult.PartialTurn; partial != nil && hooks != nil && hooks.AfterTurn != nil {
+		defer func() {
+			requestModel, upstreamModel := usageMeta.turnModels(partial.RequestModel)
+			partialResult := &OpenAIForwardResult{
+				RequestID: partial.RequestID,
+				Usage: OpenAIUsage{
+					InputTokens:              partial.Usage.InputTokens,
+					ImageInputTokens:         partial.Usage.ImageInputTokens,
+					OutputTokens:             partial.Usage.OutputTokens,
+					CacheCreationInputTokens: partial.Usage.CacheCreationInputTokens,
+					CacheReadInputTokens:     partial.Usage.CacheReadInputTokens,
+					ImageOutputTokens:        partial.Usage.ImageOutputTokens,
+				},
+				Model:                         requestModel,
+				UpstreamModel:                 openAIWSDifferentModel(requestModel, upstreamModel),
+				UpstreamResponseModel:         partial.ResponseModel,
+				UpstreamResponseModelConflict: partial.ResponseModelConflict,
+				UpstreamResponseServiceTier:   normalizeObservedOpenAIServiceTier(partial.ResponseServiceTier),
+				ServiceTier:                   usageMeta.serviceTier.Load(),
+				ReasoningEffort:               usageMeta.reasoningEffort.Load(),
+				RequestedReasoningEffort:      usageMeta.requestedReasoningEffort.Load(),
+				Stream:                        true,
+				OpenAIWSMode:                  true,
+				ResponseHeaders:               cloneHeader(handshakeHeaders),
+				Duration:                      partial.Duration,
+				FirstTokenMs:                  partial.FirstTokenMs,
+			}
+			if resultErr == nil {
+				// A graceful client close can still leave an unfinished turn.
+				partialResult.ClientDisconnect = true
+			}
+			turn := int(completedTurns.Load()) + 1
+			if hooks.TurnStarted != nil {
+				hooks.TurnStarted(turn, partial.StartedAt)
+			}
+			partialErr := resultErr
+			if partialErr == nil {
+				partialErr = errors.New("stream usage incomplete after client disconnect")
+			}
+			hooks.AfterTurn(turn, partialResult, partialErr)
+		}()
+	}
 	if cause := context.Cause(ctx); cause != nil {
 		if isOpenAIWSSessionPreempted(ctx) {
 			return errOpenAIWSSessionPreempted
@@ -1393,7 +1437,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			turnCount,
 		)
 		// 正常路径按 terminal 事件逐 turn 已回调；仅在零 turn 场景兜底回调一次。
-		if turnCount == 0 && hooks != nil && hooks.AfterTurn != nil {
+		if turnCount == 0 && relayResult.PartialTurn == nil && hooks != nil && hooks.AfterTurn != nil {
 			if hooks.TurnStarted != nil {
 				hooks.TurnStarted(1, time.Now().Add(-result.Duration))
 			}
@@ -1467,7 +1511,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 		relayErr,
 		relayExit.WroteDownstream,
 	)
-	if hooks != nil && hooks.AfterTurn != nil {
+	if relayResult.PartialTurn == nil && hooks != nil && hooks.AfterTurn != nil {
 		if hooks.TurnStarted != nil {
 			hooks.TurnStarted(turnCount+1, time.Now().Add(-result.Duration))
 		}

@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-6xl space-y-6">
+    <div class="pearl-settings min-w-0 w-full space-y-4">
+      <header class="pearl-section-heading"><h1>{{ t('admin.settings.title') }}</h1><span>{{ t(`admin.settings.tabs.${activeTab}`) }}</span></header>
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div
@@ -9,46 +10,49 @@
       </div>
 
       <!-- Settings Form -->
-      <form v-else @submit.prevent="saveSettings" class="space-y-6" novalidate>
+      <form v-else @submit.prevent="saveSettings" class="space-y-4" novalidate>
         <!-- Tab Navigation -->
         <div class="settings-tabs-shell">
-          <nav
-            class="settings-tabs-scroll"
-            role="tablist"
-            :aria-label="t('admin.settings.title')"
-          >
-            <div class="settings-tabs">
-              <button
-                v-for="tab in settingsTabs"
-                :key="tab.key"
-                :id="`settings-tab-${tab.key}`"
-                type="button"
-                role="tab"
-                :aria-selected="activeTab === tab.key"
-                :tabindex="activeTab === tab.key ? 0 : -1"
-                :class="[
-                  'settings-tab',
-                  activeTab === tab.key && 'settings-tab-active',
-                ]"
-                @click="selectSettingsTab(tab.key)"
-                @keydown="handleSettingsTabKeydown($event, tab.key)"
-              >
-                <span class="settings-tab-icon">
-                  <Icon :name="tab.icon" size="sm" />
-                </span>
-                <span class="settings-tab-label">{{
-                  t(`admin.settings.tabs.${tab.key}`)
-                }}</span>
-              </button>
-            </div>
-          </nav>
+          <div class="settings-tabs-toolbar">
+            <nav
+              class="settings-tabs-scroll"
+              role="tablist"
+              aria-orientation="horizontal"
+              :aria-label="t('admin.settings.title')"
+            >
+              <div class="settings-tabs">
+                <button
+                  v-for="tab in settingsTabs"
+                  :key="tab.key"
+                  :id="`settings-tab-${tab.key}`"
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeTab === tab.key"
+                  :tabindex="activeTab === tab.key ? 0 : -1"
+                  :class="[
+                    'settings-tab',
+                    activeTab === tab.key && 'settings-tab-active',
+                  ]"
+                  @click="selectSettingsTab(tab.key)"
+                  @keydown="handleSettingsTabKeydown($event, tab.key)"
+                >
+                  <span class="settings-tab-icon">
+                    <Icon :name="tab.icon" size="sm" />
+                  </span>
+                  <span class="settings-tab-label">{{
+                    t(`admin.settings.tabs.${tab.key}`)
+                  }}</span>
+                </button>
+              </div>
+            </nav>
+          </div>
         </div>
 
         <!-- Tab: Security — Admin API Key -->
         <div v-show="activeTab === 'security'" class="space-y-6">
           <AdminAccessKeysSettings />
-          <!-- 已有全权密钥只提供轮换和删除入口。 -->
-          <details v-if="adminApiKeyExists" class="card">
+          <!-- Existing legacy keys can be rotated or deleted, never created. -->
+          <details v-if="adminApiKeyExists" class="card" data-testid="legacy-admin-key">
             <summary class="cursor-pointer px-6 py-4 font-medium">{{ t("adminAccessKeys.legacy") }}</summary>
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
@@ -1512,7 +1516,6 @@
                 />
               </div>
 
-              <!-- Exact Email Blacklist -->
               <RegistrationEmailBlacklistEditor />
 
               <!-- Promo Code -->
@@ -3787,6 +3790,7 @@
 
         <!-- Tab: Users -->
         <div v-show="activeTab === 'users'" class="space-y-6">
+          <PearlMembershipSettings v-if="activeTab === 'users'" />
           <!-- Default Settings -->
           <div class="card">
             <div
@@ -5822,6 +5826,7 @@
                 <Toggle v-model="form.openai_codex_version_auto_sync_enabled" />
               </div>
 
+
               <!-- Claude Code 客户端版本号 -->
               <div>
                 <label
@@ -7707,6 +7712,95 @@
           </div>
         </div>
 
+        <!-- Subsite (分站系统) feature card -->
+        <div class="card">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+              {{ t('admin.settings.features.subsite.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              {{ t('admin.settings.features.subsite.description') }}
+            </p>
+          </div>
+          <div class="space-y-5 p-6">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.subsite.enabled') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.subsite.enabledHint') }}
+                </p>
+              </div>
+              <Toggle v-model="form.subsite_enabled" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Support Ticket (工单系统) feature card -->
+        <div class="card">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+              {{ t('admin.settings.features.ticket.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              {{ t('admin.settings.features.ticket.description') }}
+            </p>
+          </div>
+          <div class="space-y-5 p-6">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.ticket.enabled') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.ticket.enabledHint') }}
+                </p>
+              </div>
+              <Toggle v-model="form.ticket_enabled" />
+            </div>
+            <div
+              v-if="form.ticket_enabled"
+              class="flex items-center justify-between gap-4 border-t border-gray-100 pt-5 dark:border-dark-700"
+            >
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.ticket.emailNotify') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.ticket.emailNotifyHint') }}
+                </p>
+              </div>
+              <Toggle v-model="form.ticket_email_notify_enabled" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Enterprise Team (企业团队系统) feature card -->
+        <div class="card">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+              {{ t('admin.settings.features.team.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              {{ t('admin.settings.features.team.description') }}
+            </p>
+          </div>
+          <div class="space-y-5 p-6">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.team.enabled') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.team.enabledHint') }}
+                </p>
+              </div>
+              <Toggle v-model="form.team_enabled" />
+            </div>
+          </div>
+        </div>
+
         <!-- Affiliate add/edit modal -->
         <div
           v-if="affiliateModal.open"
@@ -8939,7 +9033,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from "vue";
+import { ref, reactive, computed, defineAsyncComponent, onMounted, watch } from "vue";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
@@ -8987,16 +9081,12 @@ import {
   type SiteBillingMode,
 } from "@/utils/siteBillingMode";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
-import PaymentProviderList from "@/components/payment/PaymentProviderList.vue";
 import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vue";
 import GroupBadge from "@/components/common/GroupBadge.vue";
 import GroupOptionItem from "@/components/common/GroupOptionItem.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import ProxySelector from "@/components/common/ProxySelector.vue";
 import ImageUpload from "@/components/common/ImageUpload.vue";
-import BackupSettings from "@/views/admin/BackupView.vue";
-import EmailTemplateEditor from "@/views/admin/settings/EmailTemplateEditor.vue";
-import RechargeBonusTierEditor from "@/components/admin/settings/RechargeBonusTierEditor.vue";
 import {
   normalizeRechargeBonusMode,
   normalizeRechargeBonusTiers,
@@ -9004,8 +9094,16 @@ import {
   type RechargeBonusMode,
   type RechargeBonusTierDraft,
 } from "@/utils/rechargeBonus";
-import RegistrationEmailBlacklistEditor from "@/components/admin/settings/RegistrationEmailBlacklistEditor.vue";
-import OpenAIFastPolicyUserSelector from "@/views/admin/settings/OpenAIFastPolicyUserSelector.vue";
+
+// 按标签页与低频子模块异步拆包，降低设置页主 chunk 体积（保留带 ref 的 PaymentProviderDialog 同步引入）
+const PearlMembershipSettings = defineAsyncComponent(() => import("@/ui/pearl/components/account/PearlMembershipSettings.vue"));
+const PaymentProviderList = defineAsyncComponent(() => import("@/components/payment/PaymentProviderList.vue"));
+const BackupSettings = defineAsyncComponent(() => import("@/views/admin/BackupView.vue"));
+const EmailTemplateEditor = defineAsyncComponent(() => import("@/views/admin/settings/EmailTemplateEditor.vue"));
+const RechargeBonusTierEditor = defineAsyncComponent(() => import("@/components/admin/settings/RechargeBonusTierEditor.vue"));
+const RegistrationEmailBlacklistEditor = defineAsyncComponent(() => import("@/components/admin/settings/RegistrationEmailBlacklistEditor.vue"));
+const AdminAccessKeysSettings = defineAsyncComponent(() => import("@/components/admin/settings/AdminAccessKeysSettings.vue"));
+const OpenAIFastPolicyUserSelector = defineAsyncComponent(() => import("@/views/admin/settings/OpenAIFastPolicyUserSelector.vue"));
 import { useClipboard } from "@/composables/useClipboard";
 import {
   useStepUp,
@@ -9013,7 +9111,6 @@ import {
   isStepUpBlocked,
   stepUpBlockReason,
 } from "@/composables/useStepUp";
-import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeysSettings.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";
@@ -9100,6 +9197,7 @@ function focusSettingsTab(tab: SettingsTab): void {
 }
 
 function handleSettingsTabKeydown(event: KeyboardEvent, tab: SettingsTab): void {
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") return;
   const action =
     settingsTabKeyboardActions[
       event.key as keyof typeof settingsTabKeyboardActions
@@ -10034,6 +10132,13 @@ const form = reactive<SettingsForm>({
   plugin_management_enabled: false,
   // Affiliate (邀请返利) feature switch
   affiliate_enabled: false,
+  // Subsite (分站系统) feature switch
+  subsite_enabled: false,
+  // Support Ticket (工单系统) feature switches
+  ticket_enabled: true,
+  ticket_email_notify_enabled: true,
+  // Enterprise Team (企业团队) feature switch
+  team_enabled: true,
   // Allow user view error requests
   allow_user_view_error_requests: false,
 });
@@ -11768,6 +11873,13 @@ async function saveSettings() {
       plugin_management_enabled: form.plugin_management_enabled,
       // Affiliate (邀请返利) feature switch
       affiliate_enabled: form.affiliate_enabled,
+      // Subsite (分站系统) feature switch
+      subsite_enabled: form.subsite_enabled,
+      // Support Ticket (工单系统) feature switches
+      ticket_enabled: form.ticket_enabled,
+      ticket_email_notify_enabled: form.ticket_email_notify_enabled,
+      // Enterprise Team (企业团队) feature switch
+      team_enabled: form.team_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,
     };
 
@@ -13282,15 +13394,21 @@ watch(
 
 /* ============ 系统设置 Tab 导航 ============ */
 .settings-tabs-shell {
-  @apply sticky z-20 -mx-1 rounded-2xl border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl;
-  top: 4.75rem;
+  @apply sticky z-20 rounded-2xl border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl;
+  top: 3.75rem;
   box-shadow:
     0 12px 28px rgb(15 23 42 / 0.07),
     0 1px 0 rgb(255 255 255 / 0.9) inset;
 }
 
+.settings-tabs-toolbar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .settings-tabs-scroll {
-  @apply overflow-x-auto;
+  @apply flex-1 min-w-0 overflow-x-auto;
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
@@ -13347,17 +13465,6 @@ watch(
   opacity: 0;
 }
 
-.settings-tab-active::after {
-  position: absolute;
-  right: 0.75rem;
-  bottom: 0.25rem;
-  left: 0.75rem;
-  height: 2px;
-  border-radius: 9999px;
-  content: "";
-  background: linear-gradient(90deg, #14b8a6, #0ea5e9);
-}
-
 .settings-tab-icon {
   @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors duration-200 dark:text-gray-400;
 }
@@ -13377,9 +13484,9 @@ watch(
 
 /* ============ 系统设置 保存浮标 ============ */
 .settings-save-dock {
-  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-full border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl;
+  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-full border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl transition-all duration-200;
   box-shadow:
-    0 10px 26px rgb(15 23 42 / 0.12),
+    0 12px 30px color-mix(in srgb, var(--accent, #0f172a) 16%, transparent),
     0 1px 0 rgb(255 255 255 / 0.9) inset;
 }
 </style>

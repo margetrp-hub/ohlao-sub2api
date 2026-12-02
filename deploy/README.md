@@ -260,7 +260,9 @@ docker compose down -v
 | `ADMIN_EMAIL` | No | *(auto-generated)* | Admin email (login username) |
 | `ADMIN_PASSWORD` | No | *(auto-generated)* | Admin password (8-72 bytes) |
 | `TZ` | No | `Asia/Shanghai` | Timezone |
-| `UPDATE_GITHUB_TOKEN` | No | *(empty)* | Token for `api.github.com` release checks only; asset downloads remain anonymous. |
+| `UPDATE_GITHUB_REPO` | No | `margetrp-hub/ohlao-sub2api` | GitHub repository used by the update checker. |
+| `UPDATE_GITHUB_TOKEN` | No | *(empty)* | Server-only token for private Release checks and trusted GitHub release assets. |
+| `UPDATE_DISABLE_IN_PLACE` | No | `false` | Set to `true` to disable server-side one-click binary replacement and require operator-managed deployment. |
 | `GEMINI_OAUTH_CLIENT_ID` | No | *(builtin)* | Google OAuth client ID (Gemini OAuth). Leave empty to use the built-in Gemini CLI client. |
 | `GEMINI_OAUTH_CLIENT_SECRET` | No | *(builtin)* | Google OAuth client secret (Gemini OAuth). Leave empty to use the built-in Gemini CLI client. |
 | `GEMINI_OAUTH_SCOPES` | No | *(default)* | OAuth scopes (Gemini OAuth) |
@@ -474,6 +476,28 @@ To change after installation:
    sudo systemctl daemon-reload
    sudo systemctl restart sub2api
    ```
+
+#### One-Click Updates (systemd)
+
+The version badge can check the configured GitHub release repository and the update action can replace the running binary in place. Keep an optional GitHub token in a root-managed environment file (recommended for higher API rate limits):
+
+```bash
+sudo install -d -m 0750 /etc/sub2api
+sudoedit /etc/sub2api/update.env
+```
+
+Add the following line to that file, replacing the placeholder with a token that can read the private Release repository:
+
+```ini
+UPDATE_GITHUB_TOKEN=ghp_replace_with_a_read_only_release_token
+```
+
+Leave `UPDATE_DISABLE_IN_PLACE=false` (the service template default) to keep the update action enabled. After changing the file, reload the unit and restart the service so the process receives the new environment:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart sub2api
+```
 
 #### Gemini OAuth Configuration
 

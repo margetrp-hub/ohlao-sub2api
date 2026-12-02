@@ -61,6 +61,12 @@ type APIKeyConcurrencyCache interface {
 	GetAPIKeyConcurrencyBatch(ctx context.Context, apiKeyIDs []int64) (map[int64]int, error)
 }
 
+// APIKeySlotAdmissionCache 为支持 API Key 级并发限流上限的可选缓存能力扩展。
+type APIKeySlotAdmissionCache interface {
+	APIKeyConcurrencyCache
+	AcquireAPIKeySlot(ctx context.Context, apiKeyID int64, maxConcurrency int, requestID string) (bool, error)
+}
+
 // OpenAIWSIngressLeaseCache owns the short-lived distributed lease used to
 // bound live client WebSocket sessions. It is deliberately independent of the
 // request-slot namespace: idle ingress connections do not occupy turn slots.
@@ -446,6 +452,48 @@ func (s *ConcurrencyService) TrackAPIKeySlot(ctx context.Context, apiKeyID int64
 			logger.LegacyPrintf("service.concurrency", "Warning: failed to release api key slot for %d (req=%s): %v", apiKeyID, requestID, err)
 		}
 	}
+}
+
+// AcquireAPIKeySlot 原子获取单个 API Key 的并发槽位。
+// 当 maxConcurrency <= 0 时退化为仅记录活跃计数（不限流）；
+// 若底层缓存未实现原子准入或 Redis 异常，则安全退化保证不影响正常付费流量。
+func (s *ConcurrencyService) AcquireAPIKeySlot(ctx context.Context, apiKeyID int64, maxConcurrency int) (*AcquireResult, error) {
+	if maxConcurrency <= 0 {
+		return &AcquireResult{Acquired: true, ReleaseFunc: s.TrackAPIKeySlot(ctx, apiKeyID)}, nil
+	}
+	if s == nil || s.cache == nil || apiKeyID <= 0 {
+		return &AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
+	}
+	admissionCache, ok := s.cache.(APIKeySlotAdmissionCache)
+	if !ok {
+		return &AcquireResult{Acquired: true, ReleaseFunc: s.TrackAPIKeySlot(ctx, apiKeyID)}, nil
+	}
+
+	requestID := generateRequestID()
+	baseCtx := context.Background()
+	if ctx != nil {
+		baseCtx = context.WithoutCancel(ctx)
+	}
+	acqCtx, cancel := context.WithTimeout(baseCtx, apiKeySlotTrackTimeout)
+	acquired, err := admissionCache.AcquireAPIKeySlot(acqCtx, apiKeyID, maxConcurrency, requestID)
+	cancel()
+	if err != nil {
+		logger.LegacyPrintf("service.concurrency", "Warning: failed to acquire api key slot for %d (req=%s): %v", apiKeyID, requestID, err)
+		return &AcquireResult{Acquired: true, ReleaseFunc: func() {}}, nil
+	}
+	if !acquired {
+		return &AcquireResult{Acquired: false}, nil
+	}
+	return &AcquireResult{
+		Acquired: true,
+		ReleaseFunc: func() {
+			bgCtx, relCancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer relCancel()
+			if relErr := admissionCache.ReleaseAPIKeySlot(bgCtx, apiKeyID, requestID); relErr != nil {
+				logger.LegacyPrintf("service.concurrency", "Warning: failed to release api key slot for %d (req=%s): %v", apiKeyID, requestID, relErr)
+			}
+		},
+	}, nil
 }
 
 // GetAPIKeyConcurrencyBatch gets real-time active request counts for API keys.

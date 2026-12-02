@@ -660,11 +660,12 @@ func (s *OpenAIGatewayService) newGrokCredentialFailover(c *gin.Context, account
 		Message:   class.message,
 	})
 	return &UpstreamFailoverError{
-		Stage:             GatewayFailureStageAccountAuth,
-		Scope:             class.scope,
-		Reason:            class.reason,
-		NextAccountAction: class.action,
-		ClientStatusCode:  http.StatusServiceUnavailable,
-		ClientMessage:     GrokCredentialUnavailableClientMessage,
+		RejectedBeforeProcessing: true,
+		Stage:                    GatewayFailureStageAccountAuth,
+		Scope:                    class.scope,
+		Reason:                   class.reason,
+		NextAccountAction:        class.action,
+		ClientStatusCode:         http.StatusServiceUnavailable,
+		ClientMessage:            GrokCredentialUnavailableClientMessage,
 	}
 }

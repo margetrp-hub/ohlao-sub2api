@@ -203,8 +203,8 @@ func TestBuildPaymentReturnURL(t *testing.T) {
 		t.Fatalf("buildPaymentReturnURL should strip fragments, got %q", parsed.Fragment)
 	}
 	query := parsed.Query()
-	if query.Get("from") != "checkout" {
-		t.Fatalf("expected original query to be preserved, got %q", query.Get("from"))
+	if query.Has("from") {
+		t.Fatalf("expected original query to be removed, got %q", query.Get("from"))
 	}
 	if query.Get("order_id") != strconv.FormatInt(42, 10) {
 		t.Fatalf("order_id = %q", query.Get("order_id"))
@@ -878,4 +878,19 @@ func mustCreateFallbackSignedToken(t *testing.T, claims any) string {
 	_, _ = mac.Write([]byte(encodedPayload))
 	signature := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 	return encodedPayload + "." + signature
+}
+
+func TestBuildPaymentReturnURLStripsInjectedCallbackFields(t *testing.T) {
+	got, err := buildPaymentReturnURL("https://example.com/payment/result?trade_no=forged&trade_status=TRADE_SUCCESS&order_id=999&resume_token=attacker&unknown=", 42, "order-42", "server-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := url.Parse(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := parsed.Query()
+	if len(q) != 4 || q.Get("order_id") != "42" || q.Get("out_trade_no") != "order-42" || q.Get("resume_token") != "server-token" || q.Get("status") != "success" {
+		t.Fatalf("unexpected return URL: %s", got)
+	}
 }

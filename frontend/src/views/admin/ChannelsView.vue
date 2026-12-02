@@ -1,11 +1,15 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <ResourceWorkspace title="渠道与价卡" :total="pagination.total" :page-count="channels.length" :loading="loading" :metrics="resourceMetrics" kind="channels">
+      <template #actions>
+        <button @click="loadChannels" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh', 'Refresh')" :aria-label="t('common.refresh', 'Refresh')"><Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" /></button>
+        <button @click="openCreateDialog" class="btn btn-primary"><Icon name="plus" size="md" class="mr-2" />{{ t('admin.channels.createChannel', 'Create Channel') }}</button>
+      </template>
       <template #filters>
-        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+        <div class="resource-channel-filters">
           <!-- Left: Search + Filters -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
-            <div class="relative w-full sm:w-64">
+          <div class="resource-channel-filter-fields">
+            <div class="relative min-w-0">
               <Icon
                 name="search"
                 size="md"
@@ -24,26 +28,11 @@
               v-model="filters.status"
               :options="statusFilterOptions"
               :placeholder="t('admin.channels.allStatus', 'All Status')"
-              class="w-40"
+              class="min-w-0"
               @change="loadChannels"
             />
           </div>
 
-          <!-- Right: Actions -->
-          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
-            <button
-              @click="loadChannels"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh', 'Refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button @click="openCreateDialog" class="btn btn-primary">
-              <Icon name="plus" size="md" class="mr-2" />
-              {{ t('admin.channels.createChannel', 'Create Channel') }}
-            </button>
-          </div>
         </div>
       </template>
 
@@ -57,8 +46,8 @@
           default-sort-order="desc"
           @sort="handleSort"
         >
-          <template #cell-name="{ value }">
-            <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+          <template #cell-name="{ row, value }">
+            <div class="resource-identity"><span class="resource-identity-mark"><Network :size="16" /></span><div class="resource-identity-copy"><span class="resource-identity-name">{{ value }}</span><span class="resource-identity-subtitle">#{{ row.id }}</span></div></div>
           </template>
 
           <template #cell-description="{ value }">
@@ -74,7 +63,7 @@
 
           <template #cell-group_count="{ row }">
             <span
-              class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
+              class="resource-channel-count"
             >
               {{ (row.group_ids || []).length }}
               {{ t('admin.channels.groupsUnit', 'groups') }}
@@ -83,7 +72,7 @@
 
           <template #cell-pricing_count="{ row }">
             <span
-              class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
+              class="resource-channel-count"
             >
               {{ (row.model_pricing || []).length }}
               {{ t('admin.channels.pricingUnit', 'pricing rules') }}
@@ -118,7 +107,6 @@
           <template #empty>
             <EmptyState
               :title="t('admin.channels.noChannelsYet', 'No Channels Yet')"
-              :description="t('admin.channels.createFirstChannel', 'Create your first channel to manage model pricing')"
               :action-text="t('admin.channels.createChannel', 'Create Channel')"
               @action="openCreateDialog"
             />
@@ -136,7 +124,7 @@
           @update:pageSize="handlePageSizeChange"
         />
       </template>
-    </TablePageLayout>
+    </ResourceWorkspace>
 
     <!-- Create/Edit Dialog -->
     <BaseDialog
@@ -657,7 +645,8 @@ import type { Column } from '@/components/common/types'
 import { platformTextClass, platformBadgeLightClass, platformLabel as catalogPlatformLabel } from '@/utils/platformColors'
 import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformCatalog'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import ResourceWorkspace, { type ResourceMetric } from '@/ui/pearl/components/resources/ResourceWorkspace.vue'
+import { Network } from '@lucide/vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -754,6 +743,11 @@ const billingModelSourceOptions = computed(() => [
 // ── State ──
 const channels = ref<Channel[]>([])
 const loading = ref(false)
+const resourceMetrics = computed<ResourceMetric[]>(() => [
+  { label: '启用渠道', value: channels.value.filter(channel => channel.status === 'active').length, icon: 'active', tone: 'success' },
+  { label: '关联分组', value: new Set(channels.value.flatMap(channel => channel.group_ids || [])).size, icon: 'users' },
+  { label: '定价规则', value: channels.value.reduce((total, channel) => total + (channel.model_pricing?.length || 0), 0), icon: 'wallet' }
+])
 const searchQuery = ref('')
 const filters = reactive({ status: '' })
 const pagination = reactive({
@@ -900,7 +894,6 @@ function addPricingEntry(sectionIdx: number) {
     cache_read_price: null,
     fast_multiplier: null,
     flex_multiplier: null,
-    ultrafast_multiplier: null,
     reasoning_effort_multipliers: null,
     image_input_price: null,
     image_output_price: null,
@@ -941,7 +934,6 @@ async function syncLatestModels(sectionIdx: number) {
       cache_read_price: null,
       fast_multiplier: null,
       flex_multiplier: null,
-      ultrafast_multiplier: null,
       reasoning_effort_multipliers: null,
       image_input_price: null,
       image_output_price: null,
@@ -1177,7 +1169,6 @@ function formToAPI(): { group_ids: number[], model_pricing: ChannelModelPricing[
         cache_read_price: mTokToPerToken(entry.cache_read_price),
         fast_multiplier: entry.fast_multiplier != null && entry.fast_multiplier !== '' ? Number(entry.fast_multiplier) : null,
         flex_multiplier: entry.flex_multiplier != null && entry.flex_multiplier !== '' ? Number(entry.flex_multiplier) : null,
-        ultrafast_multiplier: entry.ultrafast_multiplier != null && entry.ultrafast_multiplier !== '' ? Number(entry.ultrafast_multiplier) : null,
         reasoning_effort_multipliers: formReasoningEffortMultipliersToAPI(entry.reasoning_effort_multipliers),
         image_input_price: mTokToPerToken(entry.image_input_price),
         image_output_price: mTokToPerToken(entry.image_output_price),
@@ -1216,10 +1207,18 @@ function formToAPI(): { group_ids: number[], model_pricing: ChannelModelPricing[
     delete featuresConfig.codex_image_generation_bridge
   }
 
-  // The backend reads a channel-level boolean; send false explicitly to clear it on update.
-  featuresConfig.bedrock_cc_compat = form.platforms.some(
-    section => section.enabled && section.platform === 'anthropic' && section.bedrock_cc_compat
-  )
+  const bedrockCCCompat: Record<string, boolean> = {}
+  for (const section of form.platforms) {
+    if (!section.enabled) continue
+    if (section.platform === 'anthropic') {
+      bedrockCCCompat[section.platform] = !!section.bedrock_cc_compat
+    }
+  }
+  if (Object.keys(bedrockCCCompat).length > 0) {
+    featuresConfig.bedrock_cc_compat = bedrockCCCompat
+  } else {
+    delete featuresConfig.bedrock_cc_compat
+  }
   // Channel-level boolean: lets users see the actual response model in usage records.
   featuresConfig.expose_response_model = !!form.expose_response_model
 
@@ -1274,7 +1273,6 @@ function apiToForm(channel: Channel): PlatformSection[] {
         cache_read_price: perTokenToMTok(p.cache_read_price),
         fast_multiplier: p.fast_multiplier,
         flex_multiplier: p.flex_multiplier,
-        ultrafast_multiplier: p.ultrafast_multiplier,
         reasoning_effort_multipliers: p.reasoning_effort_multipliers ? { ...p.reasoning_effort_multipliers } : null,
         image_input_price: perTokenToMTok(p.image_input_price),
         image_output_price: perTokenToMTok(p.image_output_price),
@@ -1604,8 +1602,7 @@ async function handleSubmit() {
   for (const section of form.platforms.filter(s => s.enabled)) {
     for (const entry of section.model_pricing) {
       if (!isValidPositiveMultiplier(entry.fast_multiplier) ||
-          !isValidPositiveMultiplier(entry.flex_multiplier) ||
-          !isValidPositiveMultiplier(entry.ultrafast_multiplier)) {
+          !isValidPositiveMultiplier(entry.flex_multiplier)) {
         const platformLabel = t('admin.groups.platforms.' + section.platform, catalogPlatformLabel(section.platform))
         const modelLabel = entry.models.join(', ') || t('admin.channels.form.unnamed')
         appStore.showError(`${platformLabel} - ${modelLabel}: ${t('admin.channels.form.multiplierPositive')}`)
@@ -1740,6 +1737,8 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.resource-channel-filter-fields{display:grid;grid-template-columns:minmax(0,260px) minmax(130px,170px);gap:10px}.resource-channel-count{font-variant-numeric:tabular-nums;font-size:12px;color:var(--text)}
+@container resources (max-width:600px){.resource-channel-filter-fields{grid-template-columns:minmax(0,1fr) minmax(110px,.7fr)}}
 .channel-dialog-body {
   display: flex;
   flex-direction: column;

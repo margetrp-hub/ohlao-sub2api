@@ -193,9 +193,8 @@ type inflightReservationCtxKey struct{}
 
 // WithInflightReservation 把预留句柄挂到 context 上，供计费任务提交时交接。
 func WithInflightReservation(ctx context.Context, r *InflightReservation) context.Context {
-	if r == nil {
-		return ctx
-	}
+	// A typed nil shadows a previous attempt's handle. Keeping the inherited
+	// handle would let a subscription/unpriced fallback acquire an old hold.
 	return context.WithValue(ctx, inflightReservationCtxKey{}, r)
 }
 
@@ -499,7 +498,7 @@ func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey) (text, 
 			rate = d.userGroupRate(ctx, apiKey.User.ID, *apiKey.GroupID, rate)
 		}
 	}
-	return computePeakAwareMultipliers(apiKey, rate, timezone.Now())
+	return computePeakAwareMultipliers(apiKey, rate, requestGroupPricingAt(ctx, timezone.Now()))
 }
 
 func tokenCounts(cfg config.InflightReservationConfig, bodyBytes, maxTokens int) (int, int) {
@@ -567,7 +566,13 @@ func (d inflightEstimateDeps) estimateOne(ctx context.Context, apiKey *APIKey, m
 		if pricing == nil {
 			return 0
 		}
-		return (float64(inputTokens)*pricing.InputPricePerToken + float64(outputTokens)*pricing.OutputPricePerToken) * textRate
+		tierMultiplier := 1.0
+		if apiKey != nil {
+			if policy := apiKey.Group.openAIUltrafastForModel(model); policy != nil {
+				tierMultiplier = policy.Multiplier
+			}
+		}
+		return (float64(inputTokens)*pricing.InputPricePerToken + float64(outputTokens)*pricing.OutputPricePerToken) * textRate * tierMultiplier
 	}
 
 	var cost float64

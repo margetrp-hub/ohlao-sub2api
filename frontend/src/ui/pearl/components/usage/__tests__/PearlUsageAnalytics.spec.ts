@@ -1,0 +1,240 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import PearlUsageMetrics from '../PearlUsageMetrics.vue'
+import PearlUsageCharts from '../PearlUsageCharts.vue'
+import PearlAnalyticsCarousel from '../PearlAnalyticsCarousel.vue'
+import { cacheHitRate, cacheHitRateCalculation, formatCacheHitRate } from '../usageAnalytics'
+import type { ChartConfiguration } from 'chart.js'
+
+const { getUserBreakdown, chartConfig, destroyChart, chartCreated, chartUpdated } = vi.hoisted(() => ({ getUserBreakdown: vi.fn(), chartConfig: vi.fn(), destroyChart: vi.fn(), chartCreated: vi.fn(), chartUpdated: vi.fn() }))
+vi.mock('@/api/admin/dashboard', () => ({ getUserBreakdown }))
+vi.mock('chart.js/auto', () => ({ default: class {
+  data: ChartConfiguration['data']
+  options: ChartConfiguration['options']
+  constructor(public canvas: HTMLCanvasElement, public config: ChartConfiguration) { this.data = config.data; this.options = config.options; chartCreated(); chartConfig(config) }
+  update(mode: string) { chartUpdated(mode); chartConfig({ ...this.config, data: this.data, options: this.options }) }
+  draw() {} stop() {} destroy() { destroyChart() }
+} }))
+enableAutoUnmount(afterEach)
+beforeEach(() => { vi.clearAllMocks(); getUserBreakdown.mockResolvedValue({ users: [] }) })
+const stats = { total_requests: 6, total_actual_cost: 3, total_cost: 999, total_account_cost: 1.25, total_tokens: 1050, total_input_tokens: 100, total_output_tokens: 50, total_cache_tokens: 900, total_cache_creation_tokens: 50, total_cache_read_tokens: 850, average_duration_ms: 2500 }
+const model = { model: 'test-model', requests: 6, total_tokens: 1050, input_tokens: 100, output_tokens: 50, cache_creation_tokens: 50, cache_read_tokens: 850, cost: 999, actual_cost: 3, account_cost: 1.25 }
+const trend = { date: '2026-11-09 12:00', requests: 6, input_tokens: 100, output_tokens: 50, cache_creation_tokens: 50, cache_read_tokens: 850, total_tokens: 1050, cost: 999, actual_cost: 3 }
+const chartProps = { trendData: [trend], modelStats: [model], groupStats: [], endpointStats: [], startDate: '2026-11-09', endDate: '2026-11-09' }
+const slotStub = { template: '<div><slot /></div>' }
+const dialogStubs = { DialogRoot: { props: ['open'], template: '<div v-if="open"><slot /></div>' }, DialogPortal: slotStub, DialogContent: slotStub, DialogOverlay: true, DialogTitle: slotStub, DialogDescription: slotStub, DialogClose: slotStub }
+
+describe('Pearl usage analytics real accounting', () => {
+  it('reuses the chart across palette and data updates, and replaces it only for a chart-mode change', async () => {
+    const wrapper = mount(PearlUsageCharts, { props: chartProps })
+    await flushPromises()
+    const canvas = wrapper.get('canvas').element
+    expect(chartCreated).toHaveBeenCalledTimes(1)
+    const previousTheme = document.documentElement.dataset.theme
+    document.documentElement.dataset.theme = previousTheme === 'dark' ? 'light' : 'dark'
+    await vi.waitFor(() => expect(chartUpdated).toHaveBeenLastCalledWith('none'))
+    expect(wrapper.get('canvas').element).toBe(canvas)
+    expect(chartCreated).toHaveBeenCalledTimes(1)
+    expect(destroyChart).not.toHaveBeenCalled()
+    await wrapper.setProps({ trendData: [{ ...trend, actual_cost: 7 }] })
+    await flushPromises()
+    expect(chartCreated).toHaveBeenCalledTimes(1)
+    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets[0].data).toEqual([7])
+    await wrapper.get('[aria-label="柱状图"]').trigger('click')
+    await flushPromises()
+    expect(chartCreated).toHaveBeenCalledTimes(2)
+    expect(destroyChart).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    expect(destroyChart).toHaveBeenCalledTimes(2)
+    if (previousTheme === undefined) delete document.documentElement.dataset.theme
+    else document.documentElement.dataset.theme = previousTheme
+  })
+
+  it('defers theme color measurement until after paint and cancels it on unmount', async () => {
+    const wrapper = mount(PearlUsageCharts, { props: chartProps })
+    await flushPromises()
+    const frames = new Map<number, FrameRequestCallback>()
+    let nextFrame = 0
+    const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.set(++nextFrame, callback); return nextFrame })
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => { frames.delete(id) })
+    const style = vi.spyOn(window, 'getComputedStyle')
+    const before = document.documentElement.dataset.palette
+    try {
+      document.documentElement.dataset.palette = 'black-gold'
+      await flushPromises()
+      document.documentElement.dataset.palette = 'neutral-black'
+      await flushPromises()
+      expect(style).not.toHaveBeenCalled()
+      expect(frames.size).toBe(1)
+      const paint = () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback(0)) }
+      paint()
+      expect(style).not.toHaveBeenCalled()
+      paint()
+      await flushPromises()
+      expect(style).toHaveBeenCalledTimes(1)
+      expect(chartCreated).toHaveBeenCalledTimes(1)
+      document.documentElement.dataset.palette = 'black-gold'
+      await flushPromises()
+      wrapper.unmount()
+      expect(frames.size).toBe(0)
+    } finally {
+      wrapper.unmount()
+      request.mockRestore(); cancel.mockRestore(); style.mockRestore()
+      if (before === undefined) delete document.documentElement.dataset.palette
+      else document.documentElement.dataset.palette = before
+    }
+  })
+
+  it('shows actual customer deductions and keeps upstream cost admin-only', () => {
+    const user = mount(PearlUsageMetrics, { props: { stats } })
+    expect(user.get('.metric-primary .animated-number-accessible').text()).toBe('$3')
+    expect(user.find('.metric-cost').exists()).toBe(false)
+    expect(user.get('.metric-duration .animated-number-accessible').text()).toBe('2.5s')
+    expect(user.get('.cache-rate .animated-number-accessible').text()).toBe('85%')
+    const admin = mount(PearlUsageMetrics, { props: { stats, admin: true } })
+    expect(admin.get('.metric-cost .animated-number-accessible').text()).toBe('$1.25')
+  })
+
+  it('keeps missing stats unknown and exposes a working failed-load retry', async () => {
+    const wrapper = mount(PearlUsageMetrics, { props: { stats: null, error: true } })
+    expect(wrapper.get('.metric-primary .animated-number-accessible').text()).toBe('—')
+    await wrapper.get('.metrics-error button').trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+    await wrapper.setProps({ stats, error: false })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('.metric-primary .animated-number-accessible').text()).toBe('$3')
+  })
+
+  it('uses the API cache fields without treating cached input as uncached input', () => {
+    expect(cacheHitRate(100, 50, 850)).toBe(85)
+    expect(cacheHitRate(0, 0, 0)).toBeNull()
+    expect(cacheHitRate(100, undefined, 50)).toBeNull()
+    expect(cacheHitRate(-1, 0, 3)).toBeNull()
+    expect(formatCacheHitRate(100, 0, 0)).toBe('0%')
+    expect(formatCacheHitRate(0, 0, 0)).toBe('—')
+    expect(cacheHitRateCalculation(100, 50, 850)).toBe('850 ÷ (100 + 50 + 850) × 100%')
+  })
+
+  it('charts backend time buckets and actual cost without summing table pages', async () => {
+    const wrapper = mount(PearlUsageCharts, { props: chartProps })
+    await flushPromises()
+    const config = chartConfig.mock.calls.at(-1)?.[0]
+    expect(config.data.datasets[0].data).toEqual([3])
+    expect(config.data.datasets[0].label).toBe('费用')
+    expect(wrapper.text()).not.toContain('999')
+    expect(wrapper.find('.distribution-source').exists()).toBe(false)
+    expect(wrapper.find('.distribution-label').element.tagName).toBe('SPAN')
+    expect(wrapper.find('.trend-cache-rate').exists()).toBe(false)
+    expect(getUserBreakdown).not.toHaveBeenCalled()
+    await wrapper.get('[aria-label="下一张趋势分析"]').trigger('click')
+    await flushPromises()
+    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets.map((item: { data: number[] }) => item.data)).toEqual([[100], [50], [50], [850], [85]])
+    expect(destroyChart).toHaveBeenCalled()
+  })
+
+  it.each([false, true])('weights the range cache rate by total input for admin=%s, with exact detail and bucket rates', async admin => {
+    const wrapper = mount(PearlUsageCharts, {
+      attachTo: document.body,
+      props: { ...chartProps, admin, showCosts: false, trendData: [trend, { ...trend, date: '2026-11-09 13:00', input_tokens: 8900, cache_creation_tokens: 0, cache_read_tokens: 100 }] },
+    })
+    await flushPromises()
+    expect(wrapper.get('.trend-cache-rate b').text()).toBe('9.5%')
+    const tooltip = chartConfig.mock.calls.at(-1)?.[0].options.plugins.tooltip.callbacks
+    const config = chartConfig.mock.calls.at(-1)![0]
+    const rate = config.data.datasets.at(-1)
+    expect(rate).toMatchObject({ label: '缓存率', type: 'line', yAxisID: 'cacheRate', data: [85, 100 / 9000 * 100] })
+    expect(config.options.scales.cacheRate).toMatchObject({ min: 0, max: 100, position: 'right' })
+    expect(tooltip.label({ dataset: rate, parsed: { y: 85 } })).toBe('缓存率  85%')
+    await wrapper.get('[aria-label="柱状图"]').trigger('click')
+    await flushPromises()
+    expect(chartConfig.mock.calls.at(-1)![0].data.datasets.at(-1)).toMatchObject({ type: 'line', yAxisID: 'cacheRate', borderWidth: 2.5 })
+    await wrapper.get('[aria-label="当前范围缓存率"]').trigger('click')
+    await flushPromises()
+    await vi.waitFor(() => expect(document.querySelector('.pearl-usage-popover')).not.toBeNull())
+    const detail = document.querySelector('.pearl-usage-popover')
+    expect(detail?.textContent).toContain('缓存读取 ÷（未缓存输入 + 缓存创建 + 缓存读取）× 100%')
+    expect(detail?.textContent).toContain('950 ÷ (9,000 + 50 + 950) × 100%')
+  })
+
+  it('keeps incomplete or empty cache denominators unknown instead of reporting a zero rate', async () => {
+    const incomplete = { ...trend, cache_creation_tokens: undefined } as unknown as typeof trend
+    const wrapper = mount(PearlUsageCharts, { props: { ...chartProps, showCosts: false, trendData: [trend, incomplete] } })
+    await flushPromises()
+    expect(wrapper.get('.trend-cache-rate b').text()).toBe('—')
+    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets.at(-1).data).toEqual([85, null])
+    await wrapper.setProps({ trendData: [{ ...trend, input_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0 }] })
+    await flushPromises()
+    expect(wrapper.get('.trend-cache-rate b').text()).toBe('—')
+    await wrapper.setProps({ trendData: [{ ...trend, input_tokens: 100, cache_creation_tokens: 0, cache_read_tokens: 0 }] })
+    await flushPromises()
+    expect(wrapper.get('.trend-cache-rate b').text()).toBe('0%')
+  })
+
+  it('distinguishes loading, empty and failed charts and routes retries to the owning API', async () => {
+    const wrapper = mount(PearlUsageCharts, { props: { ...chartProps, trendData: [], modelStats: [], loading: true } })
+    expect(wrapper.find('[aria-label="正在加载趋势"]').exists()).toBe(true)
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.text()).toContain('暂无趋势数据')
+    await wrapper.setProps({ error: true, modelError: true })
+    const retry = wrapper.findAll('[role="alert"] button')
+    await retry[0].trigger('click')
+    await retry[1].trigger('click')
+    expect(wrapper.emitted('retry')).toEqual([['trend'], ['model']])
+    await wrapper.setProps({ error: false, modelError: false, trendData: [trend], modelStats: [model] })
+    await flushPromises()
+    expect(wrapper.find('canvas').exists()).toBe(true)
+    expect(wrapper.findAll('[role="alert"]')).toHaveLength(0)
+  })
+
+  it('keeps the simple-mode dashboard free of cost and unavailable distribution tabs', async () => {
+    const wrapper = mount(PearlUsageCharts, { props: { ...chartProps, showCosts: false, distributionKinds: ['model'] } })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('费用')
+    expect(wrapper.text()).not.toContain('$')
+    expect(wrapper.text()).not.toContain('端点分布')
+    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets.map((item: { data: number[] }) => item.data)).toEqual([[100], [50], [50], [850], [85]])
+  })
+
+  it('keeps admin breakdown filters and recovers a failed request', async () => {
+    getUserBreakdown.mockRejectedValueOnce(new Error('temporary'))
+    const wrapper = mount(PearlUsageCharts, { props: { ...chartProps, admin: true, filters: { user_id: 42, api_key_id: 7 } }, global: { stubs: dialogStubs } })
+    await wrapper.get('button.distribution-label').trigger('click')
+    await flushPromises()
+    expect(getUserBreakdown).toHaveBeenCalledWith({ user_id: 42, api_key_id: 7, start_date: '2026-11-09', end_date: '2026-11-09', model: 'test-model', model_source: 'requested' })
+    expect(wrapper.text()).toContain('用户明细加载失败')
+    getUserBreakdown.mockResolvedValueOnce({ users: [{ user_id: 42, email: 'test@example.test', requests: 6, total_tokens: 1050, actual_cost: 3, account_cost: 1.25 }] })
+    await wrapper.get('.pearl-breakdown-content [role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.pearl-breakdown-table').text()).toContain('$1.2500')
+    await wrapper.get('.pearl-breakdown-table button').trigger('click')
+    expect(wrapper.emitted('userClick')).toEqual([[42]])
+  })
+
+  it('closes a pending breakdown when the date scope changes and ignores its late result', async () => {
+    let resolve!: (value: unknown) => void
+    getUserBreakdown.mockImplementationOnce(() => new Promise(done => { resolve = done }))
+    const wrapper = mount(PearlUsageCharts, { props: { ...chartProps, admin: true }, global: { stubs: dialogStubs } })
+    await wrapper.get('button.distribution-label').trigger('click')
+    await wrapper.setProps({ startDate: '2026-11-08' })
+    resolve({ users: [{ user_id: 99, email: 'stale@example.test' }] })
+    await flushPromises()
+    expect(wrapper.find('.pearl-breakdown-content').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('stale@example.test')
+  })
+})
+
+describe('Pearl analytics carousel', () => {
+  it('supports keyboard navigation, bounded arrows and cancelled gestures', async () => {
+    const wrapper = mount(PearlAnalyticsCarousel, { props: { pages: [{ id: 'first', title: '第一张' }, { id: 'second', title: '第二张' }], label: '分析', modelValue: 0 } })
+    expect(wrapper.get('[aria-label="上一张分析"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('.carousel-viewport').trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.emitted('update:modelValue')).toEqual([[1]])
+    await wrapper.setProps({ modelValue: 1 })
+    expect(wrapper.get('[aria-label="下一张分析"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('.carousel-viewport').trigger('pointerdown', { isPrimary: true, pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 100 })
+    await wrapper.get('.carousel-viewport').trigger('pointermove', { pointerId: 1, clientX: 180, clientY: 100 })
+    await wrapper.get('.carousel-viewport').trigger('pointercancel')
+    expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
+    expect(wrapper.find('.is-dragging').exists()).toBe(false)
+  })
+})

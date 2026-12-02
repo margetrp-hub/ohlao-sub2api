@@ -89,10 +89,14 @@ export const STRIPE_SDK_API_VERSION = '2026-03-25.dahlia'
 const PAYMENT_POPUP_PREFERRED_WIDTH = 1250
 const PAYMENT_POPUP_PREFERRED_HEIGHT = 900
 
+export interface PaymentPopupFeatureOptions {
+  isolateOpener?: boolean
+}
+
 /** Build a window.open features string sized to fit within the current screen
  * while preferring the above dimensions. Centers the popup on the available
  * work area so nothing is clipped on smaller laptop displays. */
-export function getPaymentPopupFeatures(): string {
+export function getPaymentPopupFeatures(options: PaymentPopupFeatureOptions = {}): string {
   const screen = typeof window !== 'undefined' ? window.screen : null
   const availW = screen?.availWidth ?? PAYMENT_POPUP_PREFERRED_WIDTH
   const availH = screen?.availHeight ?? PAYMENT_POPUP_PREFERRED_HEIGHT
@@ -100,7 +104,57 @@ export function getPaymentPopupFeatures(): string {
   const height = Math.min(PAYMENT_POPUP_PREFERRED_HEIGHT, availH - 40)
   const left = Math.max(0, Math.floor((availW - width) / 2))
   const top = Math.max(0, Math.floor((availH - height) / 2))
-  return `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
+  const base = `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
+  return options.isolateOpener ? `${base},noopener,noreferrer` : base
+}
+
+/** Validate external payment checkout URLs before navigation/popup. */
+export function isSafePaymentUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false
+  try {
+    const parsed = new URL(rawUrl, typeof window !== 'undefined' ? window.location.origin : 'https://localhost')
+    if (parsed.protocol === 'https:') return true
+    if (parsed.protocol === 'http:') {
+      const host = parsed.hostname.toLowerCase()
+      return host === 'localhost' || host === '127.0.0.1'
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+function isSameOriginPaymentUrl(rawUrl: string): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const parsed = new URL(rawUrl, window.location.origin)
+    return parsed.origin === window.location.origin
+  } catch {
+    return false
+  }
+}
+
+export function openSafePaymentPopup(rawUrl: string, fallbackSameTab = false): Window | null {
+  if (!isSafePaymentUrl(rawUrl)) return null
+  const isCrossOrigin = !isSameOriginPaymentUrl(rawUrl)
+  if (!fallbackSameTab && isCrossOrigin) {
+    return window.open(rawUrl, 'paymentPopup', getPaymentPopupFeatures({ isolateOpener: true }))
+  }
+  const win = window.open(rawUrl, 'paymentPopup', getPaymentPopupFeatures({ isolateOpener: false }))
+  if (win && !win.closed) {
+    if (isCrossOrigin) {
+      try {
+        win.opener = null
+      } catch {
+        // Ignore cross-origin window.opener assignment errors.
+      }
+    }
+    return win
+  }
+  if (fallbackSameTab) {
+    window.location.href = rawUrl
+  }
+  return win
 }
 
 /** Webhook paths for each provider (relative to origin). */

@@ -1,179 +1,30 @@
 <template>
   <AuthLayout>
-    <div class="space-y-6">
-      <!-- Title -->
-      <div class="text-center">
-        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('auth.verifyYourEmail') }}
-        </h2>
-        <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ t('auth.sendCodeDesc') }}
-          <span class="font-medium text-gray-700 dark:text-gray-300">{{ email }}</span>
-        </p>
-      </div>
-
-      <!-- No Data Warning -->
-      <div
-        v-if="!hasRegisterData"
-        class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/50 dark:bg-amber-900/20"
-      >
-        <div class="flex items-start gap-3">
-          <div class="flex-shrink-0">
-            <Icon name="exclamationCircle" size="md" class="text-amber-500" />
-          </div>
-          <div class="text-sm text-amber-700 dark:text-amber-400">
-            <p class="font-medium">{{ t('auth.sessionExpired') }}</p>
-            <p class="mt-1">{{ t('auth.sessionExpiredDesc') }}</p>
-          </div>
+    <div class="pearl-auth-stack">
+      <div class="pearl-auth-heading"><h2>{{ t('auth.verifyYourEmail') }}</h2><p v-if="email">{{ t('auth.sendCodeDesc') }}<span class="pearl-auth-success-email">{{ email }}</span></p></div>
+      <PearlAuthNotice v-if="!hasRegisterData" tone="info" :title="t('auth.sessionExpired')">{{ t('auth.sessionExpiredDesc') }}</PearlAuthNotice>
+      <form v-else @submit.prevent="handleVerify" class="pearl-auth-form" :aria-busy="isLoading">
+        <PearlAuthNotice v-if="errorMessage">{{ errorMessage }}</PearlAuthNotice>
+        <PearlAuthField id="code" v-model="verifyCode" :label="t('auth.verificationCode')" :hint="t('auth.verificationCodeHint')" :error="errors.code" type="text" required autocomplete="one-time-code" inputmode="numeric" maxlength="6" :disabled="isLoading" placeholder="000000" class="pearl-auth-code-entry" />
+        <PearlAuthNotice v-if="codeSent" tone="success">{{ t('auth.codeSentSuccess') }}</PearlAuthNotice>
+        <div v-if="actionCaptchaEnabled || (turnstileEnabled && showResendTurnstile)" class="pearl-auth-captcha">
+          <TurnstileWidget ref="turnstileRef" :site-key="turnstileSiteKey" :turnstile-enabled="turnstileEnabled" :turnstile-site-key="turnstileSiteKey" :tencent-enabled="tencentCaptchaEnabled" :tencent-app-id="tencentCaptchaAppId" :tencent-region="tencentCaptchaRegion" :aliyun-enabled="aliyunCaptchaEnabled" :aliyun-scene-id="aliyunCaptchaSceneId" :aliyun-prefix="aliyunCaptchaPrefix" :aliyun-region="aliyunCaptchaRegion" @verify="onTurnstileVerify" @expire="onTurnstileExpire" @error="onTurnstileError" />
         </div>
-      </div>
-
-      <!-- Verification Form -->
-      <form v-else @submit.prevent="handleVerify" class="space-y-5">
-        <!-- Verification Code Input -->
-        <div>
-          <label for="code" class="input-label text-center">
-            {{ t('auth.verificationCode') }}
-          </label>
-          <input
-            id="code"
-            v-model="verifyCode"
-            type="text"
-            required
-            autocomplete="one-time-code"
-            inputmode="numeric"
-            maxlength="6"
-            :disabled="isLoading"
-            class="input py-3 text-center font-mono text-xl tracking-[0.5em]"
-            :class="{ 'input-error': errors.code }"
-            placeholder="000000"
-          />
-          <p class="input-hint text-center">{{ t('auth.verificationCodeHint') }}</p>
+        <div v-if="pendingOAuthCreateCaptchaEnabled" class="pearl-auth-captcha">
+          <TurnstileWidget ref="createAccountTurnstileRef" :site-key="turnstileSiteKey" :turnstile-enabled="turnstileEnabled" :turnstile-site-key="turnstileSiteKey" :tencent-enabled="tencentCaptchaEnabled" :tencent-app-id="tencentCaptchaAppId" :tencent-region="tencentCaptchaRegion" :aliyun-enabled="aliyunCaptchaEnabled" :aliyun-scene-id="aliyunCaptchaSceneId" :aliyun-prefix="aliyunCaptchaPrefix" :aliyun-region="aliyunCaptchaRegion" @verify="onCreateAccountTurnstileVerify" @expire="onCreateAccountTurnstileExpire" @error="onCreateAccountTurnstileError" />
         </div>
-
-        <!-- Code Status -->
-        <div
-          v-if="codeSent"
-          class="rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-800/50 dark:bg-green-900/20"
-        >
-          <div class="flex items-start gap-3">
-            <div class="flex-shrink-0">
-              <Icon name="checkCircle" size="md" class="text-green-500" />
-            </div>
-            <p class="text-sm text-green-700 dark:text-green-400">
-              {{ t('auth.codeSentSuccess') }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Turnstile Widget for Resend -->
-        <div v-if="actionCaptchaEnabled || (turnstileEnabled && showResendTurnstile)">
-          <TurnstileWidget
-            ref="turnstileRef"
-            :site-key="turnstileSiteKey"
-            :turnstile-enabled="turnstileEnabled"
-            :turnstile-site-key="turnstileSiteKey"
-            :tencent-enabled="tencentCaptchaEnabled"
-            :tencent-app-id="tencentCaptchaAppId"
-            :tencent-region="tencentCaptchaRegion"
-            :aliyun-enabled="aliyunCaptchaEnabled"
-            :aliyun-scene-id="aliyunCaptchaSceneId"
-            :aliyun-prefix="aliyunCaptchaPrefix"
-            :aliyun-region="aliyunCaptchaRegion"
-            @verify="onTurnstileVerify"
-            @expire="onTurnstileExpire"
-            @error="onTurnstileError"
-          />
-        </div>
-
-        <div v-if="pendingOAuthCreateCaptchaEnabled" class="space-y-2">
-          <TurnstileWidget
-            ref="createAccountTurnstileRef"
-            :site-key="turnstileSiteKey"
-            :turnstile-enabled="turnstileEnabled"
-            :turnstile-site-key="turnstileSiteKey"
-            :tencent-enabled="tencentCaptchaEnabled"
-            :tencent-app-id="tencentCaptchaAppId"
-            :tencent-region="tencentCaptchaRegion"
-            :aliyun-enabled="aliyunCaptchaEnabled"
-            :aliyun-scene-id="aliyunCaptchaSceneId"
-            :aliyun-prefix="aliyunCaptchaPrefix"
-            :aliyun-region="aliyunCaptchaRegion"
-            @verify="onCreateAccountTurnstileVerify"
-            @expire="onCreateAccountTurnstileExpire"
-            @error="onCreateAccountTurnstileError"
-          />
-        </div>
-
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="isLoading || !verifyCode || (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)"
-          class="btn btn-primary w-full"
-        >
-          <svg
-            v-if="isLoading"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin text-white"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
-          <Icon v-else name="checkCircle" size="md" class="mr-2" />
+        <p v-if="errors.turnstile" class="pearl-auth-field-error" role="alert">{{ errors.turnstile }}</p>
+        <PearlAuthButton type="submit" :loading="isLoading" :disabled="isLoading || !verifyCode || (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)">
           {{ isLoading ? t('auth.verifying') : t('auth.verifyAndCreate') }}
-        </button>
-
-        <!-- Resend Code -->
-        <div class="text-center">
-          <button
-            v-if="countdown > 0"
-            type="button"
-            disabled
-            class="cursor-not-allowed text-sm text-gray-400 dark:text-dark-500"
-          >
-            {{ t('auth.resendCountdown', { countdown }) }}
-          </button>
-          <button
-            v-else
-            type="button"
-            @click="handleResendCode"
-            :disabled="
-              isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)
-            "
-            class="text-sm text-primary-600 transition-colors hover:text-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-400 dark:hover:text-primary-300"
-          >
-            <span v-if="isSendingCode">{{ t('auth.sendingCode') }}</span>
-            <span v-else-if="captchaEnabled && !showResendTurnstile">
-              {{ t('auth.clickToResend') }}
-            </span>
-            <span v-else>{{ t('auth.resendCode') }}</span>
-          </button>
-        </div>
+          <template #trailing><ArrowRight :size="16" aria-hidden="true" /></template>
+        </PearlAuthButton>
+        <PearlAuthButton v-if="countdown > 0" variant="quiet" disabled>{{ t('auth.resendCountdown', { countdown }) }}</PearlAuthButton>
+        <PearlAuthButton v-else variant="quiet" :loading="isSendingCode" :disabled="isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)" @click="handleResendCode">
+          {{ isSendingCode ? t('auth.sendingCode') : captchaEnabled && !showResendTurnstile ? t('auth.clickToResend') : t('auth.resendCode') }}
+        </PearlAuthButton>
       </form>
     </div>
-
-    <!-- Footer -->
-    <template #footer>
-      <button
-        @click="handleBack"
-        class="flex items-center gap-2 text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-gray-300"
-      >
-        <Icon name="arrowLeft" size="sm" />
-        {{ t('auth.backToRegistration') }}
-      </button>
-    </template>
+    <template #footer><PearlAuthButton variant="quiet" @click="handleBack"><template #icon><ArrowLeft :size="16" aria-hidden="true" /></template>{{ t('auth.backToRegistration') }}</PearlAuthButton></template>
   </AuthLayout>
 </template>
 
@@ -181,9 +32,12 @@
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { AuthLayout } from '@/components/layout'
-import Icon from '@/components/icons/Icon.vue'
-import TurnstileWidget from '@/components/CaptchaChallenge.vue'
+import AuthLayout from '@/components/layout/AuthLayout.vue'
+import PearlAuthField from '@/ui/pearl/components/auth/PearlAuthField.vue'
+import PearlAuthButton from '@/ui/pearl/components/auth/PearlAuthButton.vue'
+import PearlAuthNotice from '@/ui/pearl/components/auth/PearlAuthNotice.vue'
+import { ArrowLeft, ArrowRight } from '@lucide/vue'
+import TurnstileWidget from '@/ui/pearl/components/auth/PearlAuthCaptcha.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
   persistOAuthTokenContext,
@@ -792,16 +646,3 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
   return buildAuthErrorMessage(error, { fallback })
 }
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

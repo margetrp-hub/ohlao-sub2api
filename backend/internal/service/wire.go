@@ -957,6 +957,7 @@ var ProviderSet = wire.NewSet(
 	ProvideTokenRefreshService,
 	wire.Bind(new(GrokOAuthReconciler), new(*TokenRefreshService)),
 	ProvideAccountExpiryService,
+	ProvideAccountHealthService,
 	ProvideOpenAICodexVersionSyncService,
 	ProvideClaudeCodeVersionSyncService,
 	ProvideProxyExpiryService,
@@ -999,6 +1000,9 @@ var ProviderSet = wire.NewSet(
 	ProvideUserPlatformQuotaUsageFlusher,
 	NewUsageBillingLaneCombiner,
 	ProvideUsageBillingRepository,
+	ProvideSubsiteService,
+	NewTicketService,
+	NewTeamService,
 )
 
 // ProvideUsageBillingRepository 以按用户合并结算的通道作为各服务使用的计费仓储。
@@ -1103,4 +1107,10 @@ func ProvideClaudeResetCreditService(accounts AccountRepository, tokens *ClaudeT
 	s := NewClaudeResetCreditService(accounts, tokens, proxies, settings)
 	s.ConfigureRedemption(idem, locks)
 	return s
+}
+
+func ProvideSubsiteService(repo SubsiteRepository, settingRepo SettingRepository, settingSvc *SettingService, cfg *config.Config, limiter SubsiteTLSRateLimiter) *SubsiteService {
+	svc := NewSubsiteService(repo, settingRepo, cfg, limiter)
+	svc.SetSettingService(settingSvc)
+	return svc
 }

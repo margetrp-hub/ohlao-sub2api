@@ -99,6 +99,26 @@ func (_c *APIKeyCreate) SetNillableGroupID(v *int64) *APIKeyCreate {
 	return _c
 }
 
+// SetGroupFallbackEnabled sets the "group_fallback_enabled" field.
+func (_c *APIKeyCreate) SetGroupFallbackEnabled(v bool) *APIKeyCreate {
+	_c.mutation.SetGroupFallbackEnabled(v)
+	return _c
+}
+
+// SetNillableGroupFallbackEnabled sets the "group_fallback_enabled" field if the given value is not nil.
+func (_c *APIKeyCreate) SetNillableGroupFallbackEnabled(v *bool) *APIKeyCreate {
+	if v != nil {
+		_c.SetGroupFallbackEnabled(*v)
+	}
+	return _c
+}
+
+// SetFallbackGroupIds sets the "fallback_group_ids" field.
+func (_c *APIKeyCreate) SetFallbackGroupIds(v []int64) *APIKeyCreate {
+	_c.mutation.SetFallbackGroupIds(v)
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *APIKeyCreate) SetStatus(v string) *APIKeyCreate {
 	_c.mutation.SetStatus(v)
@@ -383,6 +403,14 @@ func (_c *APIKeyCreate) defaults() error {
 		v := apikey.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.GroupFallbackEnabled(); !ok {
+		v := apikey.DefaultGroupFallbackEnabled
+		_c.mutation.SetGroupFallbackEnabled(v)
+	}
+	if _, ok := _c.mutation.FallbackGroupIds(); !ok {
+		v := apikey.DefaultFallbackGroupIds
+		_c.mutation.SetFallbackGroupIds(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := apikey.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -448,6 +476,12 @@ func (_c *APIKeyCreate) check() error {
 		if err := apikey.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "APIKey.name": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.GroupFallbackEnabled(); !ok {
+		return &ValidationError{Name: "group_fallback_enabled", err: errors.New(`ent: missing required field "APIKey.group_fallback_enabled"`)}
+	}
+	if _, ok := _c.mutation.FallbackGroupIds(); !ok {
+		return &ValidationError{Name: "fallback_group_ids", err: errors.New(`ent: missing required field "APIKey.fallback_group_ids"`)}
 	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "APIKey.status"`)}
@@ -530,6 +564,14 @@ func (_c *APIKeyCreate) createSpec() (*APIKey, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(apikey.FieldName, field.TypeString, value)
 		_node.Name = value
+	}
+	if value, ok := _c.mutation.GroupFallbackEnabled(); ok {
+		_spec.SetField(apikey.FieldGroupFallbackEnabled, field.TypeBool, value)
+		_node.GroupFallbackEnabled = value
+	}
+	if value, ok := _c.mutation.FallbackGroupIds(); ok {
+		_spec.SetField(apikey.FieldFallbackGroupIds, field.TypeJSON, value)
+		_node.FallbackGroupIds = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(apikey.FieldStatus, field.TypeString, value)
@@ -778,6 +820,30 @@ func (u *APIKeyUpsert) UpdateGroupID() *APIKeyUpsert {
 // ClearGroupID clears the value of the "group_id" field.
 func (u *APIKeyUpsert) ClearGroupID() *APIKeyUpsert {
 	u.SetNull(apikey.FieldGroupID)
+	return u
+}
+
+// SetGroupFallbackEnabled sets the "group_fallback_enabled" field.
+func (u *APIKeyUpsert) SetGroupFallbackEnabled(v bool) *APIKeyUpsert {
+	u.Set(apikey.FieldGroupFallbackEnabled, v)
+	return u
+}
+
+// UpdateGroupFallbackEnabled sets the "group_fallback_enabled" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateGroupFallbackEnabled() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldGroupFallbackEnabled)
+	return u
+}
+
+// SetFallbackGroupIds sets the "fallback_group_ids" field.
+func (u *APIKeyUpsert) SetFallbackGroupIds(v []int64) *APIKeyUpsert {
+	u.Set(apikey.FieldFallbackGroupIds, v)
+	return u
+}
+
+// UpdateFallbackGroupIds sets the "fallback_group_ids" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateFallbackGroupIds() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldFallbackGroupIds)
 	return u
 }
 
@@ -1203,6 +1269,34 @@ func (u *APIKeyUpsertOne) UpdateGroupID() *APIKeyUpsertOne {
 func (u *APIKeyUpsertOne) ClearGroupID() *APIKeyUpsertOne {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.ClearGroupID()
+	})
+}
+
+// SetGroupFallbackEnabled sets the "group_fallback_enabled" field.
+func (u *APIKeyUpsertOne) SetGroupFallbackEnabled(v bool) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetGroupFallbackEnabled(v)
+	})
+}
+
+// UpdateGroupFallbackEnabled sets the "group_fallback_enabled" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateGroupFallbackEnabled() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateGroupFallbackEnabled()
+	})
+}
+
+// SetFallbackGroupIds sets the "fallback_group_ids" field.
+func (u *APIKeyUpsertOne) SetFallbackGroupIds(v []int64) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetFallbackGroupIds(v)
+	})
+}
+
+// UpdateFallbackGroupIds sets the "fallback_group_ids" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateFallbackGroupIds() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateFallbackGroupIds()
 	})
 }
 
@@ -1841,6 +1935,34 @@ func (u *APIKeyUpsertBulk) UpdateGroupID() *APIKeyUpsertBulk {
 func (u *APIKeyUpsertBulk) ClearGroupID() *APIKeyUpsertBulk {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.ClearGroupID()
+	})
+}
+
+// SetGroupFallbackEnabled sets the "group_fallback_enabled" field.
+func (u *APIKeyUpsertBulk) SetGroupFallbackEnabled(v bool) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetGroupFallbackEnabled(v)
+	})
+}
+
+// UpdateGroupFallbackEnabled sets the "group_fallback_enabled" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateGroupFallbackEnabled() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateGroupFallbackEnabled()
+	})
+}
+
+// SetFallbackGroupIds sets the "fallback_group_ids" field.
+func (u *APIKeyUpsertBulk) SetFallbackGroupIds(v []int64) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetFallbackGroupIds(v)
+	})
+}
+
+// UpdateFallbackGroupIds sets the "fallback_group_ids" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateFallbackGroupIds() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateFallbackGroupIds()
 	})
 }
 

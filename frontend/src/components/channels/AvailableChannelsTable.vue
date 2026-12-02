@@ -4,7 +4,7 @@
   <div class="table-wrapper">
     <table
       data-testid="desktop-channels"
-      class="!hidden w-full table-fixed border-collapse text-sm lg:!table"
+      class="available-channels-console channel-console-table !hidden w-full table-fixed border-collapse text-sm lg:!table"
     >
       <thead>
         <tr class="border-b border-gray-100 bg-gray-50/50 text-xs font-medium uppercase tracking-wide text-gray-500 dark:border-dark-700 dark:bg-dark-800/50 dark:text-gray-400">
@@ -66,6 +66,8 @@
           <!-- 平台徽章 -->
           <td class="align-top px-4 py-3">
             <span
+              class="channel-platform-badge"
+              :data-platform="section.platform"
               :class="[
                 'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium uppercase',
                 platformBadgeClass(section.platform),
@@ -84,7 +86,8 @@
                 class="flex flex-wrap items-center gap-1.5"
               >
                 <span
-                  class="inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-purple-600 dark:text-purple-400"
+                  class="channel-access-label inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-purple-600 dark:text-purple-400"
+                  data-access="exclusive"
                   :title="t('availableChannels.exclusiveTooltip')"
                 >
                   <Icon name="shield" size="xs" class="h-3 w-3" />
@@ -118,7 +121,8 @@
                 class="flex flex-wrap items-center gap-1.5"
               >
                 <span
-                  class="inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-gray-500 dark:text-gray-400"
+                  class="channel-access-label inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-gray-500 dark:text-gray-400"
+                  data-access="public"
                   :title="t('availableChannels.publicTooltip')"
                 >
                   <Icon name="globe" size="xs" class="h-3 w-3" />
@@ -153,7 +157,7 @@
 
           <!-- 支持模型 -->
           <td class="align-top px-4 py-3">
-            <div class="flex flex-wrap gap-1">
+            <div class="channel-model-rack flex flex-wrap gap-1">
               <SupportedModelChip
                 v-for="m in section.supported_models"
                 :key="`${section.platform}-${m.name}`"
@@ -202,6 +206,8 @@
             class="min-w-0 py-3 first:pt-0 last:pb-0"
           >
             <span
+              class="channel-platform-badge"
+              :data-platform="section.platform"
               :class="[
                 'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium uppercase',
                 platformBadgeClass(section.platform),
@@ -222,7 +228,8 @@
                     class="flex min-w-0 flex-wrap items-center gap-1.5"
                   >
                     <span
-                      class="inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-purple-600 dark:text-purple-400"
+                      class="channel-access-label inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-purple-600 dark:text-purple-400"
+                      data-access="exclusive"
                       :title="t('availableChannels.exclusiveTooltip')"
                     >
                       <Icon name="shield" size="xs" class="h-3 w-3" />
@@ -257,7 +264,8 @@
                     class="flex min-w-0 flex-wrap items-center gap-1.5"
                   >
                     <span
-                      class="inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-gray-500 dark:text-gray-400"
+                      class="channel-access-label inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-gray-500 dark:text-gray-400"
+                      data-access="public"
                       :title="t('availableChannels.publicTooltip')"
                     >
                       <Icon name="globe" size="xs" class="h-3 w-3" />
@@ -295,7 +303,7 @@
                 <dt class="mb-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
                   {{ columns.supportedModels }}
                 </dt>
-                <dd class="flex min-w-0 flex-wrap gap-1">
+                <dd class="channel-model-rack flex min-w-0 flex-wrap gap-1">
                   <SupportedModelChip
                     v-for="m in section.supported_models"
                     :key="`mobile-${section.platform}-${m.name}`"

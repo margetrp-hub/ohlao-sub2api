@@ -1,4 +1,26 @@
+import common from './common'
+
 export default {
+  workspace: {
+    overview: '账户概览',
+    accessLimits: '访问额度',
+    activeKeys: '启用密钥 / 总数',
+    manageKeys: '管理密钥',
+    recentThroughput: '近 5 分钟平均吞吐',
+    allStats: '完整统计与平台配额',
+    currentSubscriptions: '当前订阅',
+    noSubscriptions: '暂无有效订阅',
+    concurrencyLimit: '并发上限',
+    rpmLimit: '每分钟请求上限',
+    unlimited: '不限制',
+    retry: '重试',
+    noResults: '没有匹配结果',
+    loadFailed: '数据加载失败',
+    allChannels: '全部渠道',
+    compare: '模型对比',
+    price: '价格（USD）',
+    companion: 'AI 网关工作台助手'
+  },
   dashboard: {
     title: '仪表盘',
     welcomeMessage: '欢迎回来！这是您账户的概览。',
@@ -66,6 +88,15 @@ export default {
 
   // API Keys
   keys: {
+    usageUnavailable: '密钥用量更新失败，仍可重试。',
+    autoGroup: {
+      title: '自动分组', hint: '同平台同步请求先试主分组，明确拒绝后按生效倍率从低到高尝试备用。已开始的流式输出、已有会话或任务不跨组；异步视频、批处理仍用主分组。',
+      primary: '主分组', selectPrimary: '先选择主分组', noCandidates: '此平台暂无其他可用分组',
+      retained: '已保留 {count} 个备用分组，重新启用后生效', unavailable: '以下已选分组不再可用，可移除：',
+      removeUnavailable: '移除不可用分组 #{id}', summary: '自动 · {count} 个备用',
+      required: '至少选择一个备用分组', invalid: '备用分组必须可用、属于同一平台，且不能包含主分组。',
+      removed: '已从草稿移除不适用的备用分组：{groups}。保存后生效。',
+    },
     title: 'API 密钥',
     description: '管理您的 API 密钥和访问令牌',
     searchPlaceholder: '搜索名称或Key...',
@@ -168,10 +199,10 @@ export default {
       openai: {
         description: '将以下配置文件添加到 Codex CLI 配置目录中。',
         authModeTitle: 'Codex 认证模式',
-        authModeDescription: '配置默认启用实时联网搜索；API Key 模式支持 Codex 原生生图，旧版客户端可选择兼容模式。',
+        authModeDescription: '兼容模式保留旧版 Codex 配置；API Key Mode 用于授权客户端图片执行器。',
         authModeLegacy: '兼容模式',
-        authModeApiKey: 'API Key 模式（推荐）',
-        authModeApiKeyRestartNotice: '此配置包含 API 密钥，请勿共享或提交到仓库。保存后新建会话验证；若配置未加载，再重启 Codex。生图仍需分组权限、可用余额和上游支持。',
+        authModeApiKey: 'API Key Mode',
+        authModeApiKeyRestartNotice: '保存此配置后，必须完全退出并重启 Codex Desktop 或 CLI，然后新建 task，让客户端重新构建工具注册表。',
         configTomlHint: '请确保以下内容位于 config.toml 文件的开头部分',
         note: '请确保配置目录存在。macOS/Linux 用户可运行 mkdir -p ~/.codex 创建目录。',
         noteWindows:
@@ -336,6 +367,10 @@ export default {
 
   // Usage
   usage: {
+    jumpToRecords: '跳到明细',
+    settledTier: '结算档位',
+    tierSubtotal: '档位计价小计',
+    tierUnrecorded: '未记录',
     title: '使用记录',
     description: '查看和分析您的 API 使用历史',
     costDetails: '费用明细',
@@ -460,7 +495,7 @@ export default {
     noDataToExport: '没有可导出的数据',
     exportSuccess: '使用数据导出成功',
     exportFailed: '使用数据导出失败',
-    exportRateLimited: '请求过于频繁，{seconds} 秒后自动继续导出',
+    exportRateLimited: '导出请求暂时受到限流，请稍后重试。',
     exportExcelSuccess: '使用数据导出成功（Excel格式）',
     exportExcelFailed: '使用数据导出失败',
     imageUnit: '张',
@@ -658,10 +693,31 @@ export default {
 
   // Model Plaza (public group/model pricing showcase)
   modelPlaza: {
+    includedUltra: '报价已含 UltraFast 档位 {tier}× 和当前分组倍率 {rate}×。如实际按较低档位结算，以费用明细为准。',
+    cards: {
+      groupCount: '{count} 个分组',
+      modelCount: '{count} 个模型 · {groups} 个分组',
+      comparisonHint: '选择模型，比较各分组的倍率与价格。基础单价和计价方式可能不同。',
+      standardPrice: '标准时段价格',
+      details: '价格详情',
+      baseTier: '基础档',
+      tokenBilling: '按 Token 计费',
+      imageRate: '图片独立倍率',
+      videoRate: '视频独立倍率',
+      customRate: '专属倍率',
+      moreGroups: '展开其余 {count} 个分组',
+      fewerGroups: '收起分组',
+      moreModels: '加载更多模型',
+      cacheWrite1h: '缓存写入 · 1 小时',
+      cacheWrite12h: '缓存写入 · 12 小时',
+      imageInput: '图片输入',
+      imageOutput: '图片输出',
+      channelPlatform: '渠道平台'
+    },
     title: '模型广场',
-    description: '按分组浏览可用模型与价格',
+    description: '按模型比较不同分组的倍率与价格',
     loading: '加载中...',
-    empty: '暂无可展示的分组',
+    empty: '暂无可展示的模型',
     loadFailed: '加载模型广场失败',
     noSearchResult: '没有匹配的模型',
     anonymousHint: '登录后可查看你的专属分组与专属倍率',
@@ -697,6 +753,7 @@ export default {
       tierHintMarginal: '仅超过阈值的部分按该档计价，输出不加价',
       reasoningMultiplierBadge: '{effort} ×{multiplier}',
       reasoningMultiplierHint: '最终转发的思考等级为 {effort} 时，整次请求的计费与额度消耗乘以 {multiplier}；未配置的等级按 1 倍计费',
+      reasoningMultiplierDefaultHint: '该档位的所有思考等级均按默认 1 倍计费',
       marginalBadge: '超出部分计价',
       timePricingRowHint: '按 {timezone} 时间，在该时段内发起的请求按本行价格计费',
       timePricingRowHintWeekdays:
@@ -710,6 +767,8 @@ export default {
       unitPerMillion: '$ / 1M token',
       perUnitRequest: '/ 次',
       perUnitImage: '/ 张',
+      perUnitSecond: '/ 秒',
+      perSecond: '按秒计费',
       perRequest: '按次计费',
       perImage: '按图片计费'
     },
@@ -854,6 +913,7 @@ export default {
     passwordChangeFailed: '密码修改失败',
     // TOTP 2FA
     totp: {
+      ...common.auth.totp,
       title: '双因素认证 (2FA)',
       description: '使用 Google Authenticator 等应用增强账户安全',
       enabled: '已启用',
@@ -879,9 +939,6 @@ export default {
       confirmDisable: '确认禁用',
       disableSuccess: '双因素认证已禁用',
       disableFailed: '禁用失败，请检查密码是否正确',
-      loginTitle: '双因素认证',
-      loginHint: '请输入您认证器应用显示的 6 位验证码',
-      loginFailed: '验证失败，请重试',
       // New translations for email verification
       verifyEmailFirst: '请先验证您的邮箱',
       verifyPasswordFirst: '请先验证您的身份',
@@ -967,7 +1024,7 @@ export default {
       title: '登录方式绑定',
       description: '查看当前绑定状态，并将更多第三方登录方式关联到这个账号。',
       bindAction: '绑定 {providerName}',
-      bindSuccess: '账号绑定成功',
+      bindSuccess: common.profile.authBindings.bindSuccess,
       emailPlaceholder: '输入邮箱地址',
       codePlaceholder: '输入验证码',
       passwordPlaceholder: '设置登录密码',

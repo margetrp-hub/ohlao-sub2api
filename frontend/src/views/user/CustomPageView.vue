@@ -117,6 +117,8 @@
           <iframe
             :src="embeddedUrl"
             class="custom-embed-frame"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+            referrerpolicy="no-referrer"
             allowfullscreen
           ></iframe>
         </div>
@@ -255,8 +257,14 @@ const embeddedUrl = computed(() => {
 
 const isValidUrl = computed(() => {
   if (isMarkdownMode.value) return false
-  const url = embeddedUrl.value
-  return url.startsWith('http://') || url.startsWith('https://')
+  const raw = embeddedUrl.value
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol === 'https:') return true
+    return parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+  } catch {
+    return false
+  }
 })
 
 function generateHeadingId(text: string, index: number): string {
@@ -313,10 +321,33 @@ async function fetchAndRenderMarkdown(slug: string) {
     )
 
     const html = marked.parse(raw) as string
-    const sanitized = DOMPurify.sanitize(html, {
-      ADD_TAGS: ['iframe'],
-      ADD_ATTR: ['allowfullscreen', 'frameborder', 'src'],
-    })
+    const iframeHook = (node: Element) => {
+      if (node.tagName !== 'IFRAME') return
+      const src = (node.getAttribute('src') || '').trim()
+      let safeSrc = false
+      try {
+        const parsed = new URL(src, window.location.origin)
+        safeSrc = parsed.protocol === 'https:'
+      } catch {
+        safeSrc = false
+      }
+      if (!safeSrc) {
+        node.remove()
+        return
+      }
+      node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups')
+      node.setAttribute('referrerpolicy', 'no-referrer')
+    }
+    DOMPurify.addHook('afterSanitizeAttributes', iframeHook)
+    let sanitized = ''
+    try {
+      sanitized = DOMPurify.sanitize(html, {
+        ADD_TAGS: ['iframe'],
+        ADD_ATTR: ['allowfullscreen', 'frameborder', 'src', 'sandbox', 'referrerpolicy'],
+      })
+    } finally {
+      DOMPurify.removeHook('afterSanitizeAttributes', iframeHook)
+    }
 
     // Inject IDs into headings and build TOC
     const toc: TocItem[] = []

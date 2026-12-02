@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import UsageView from '../UsageView.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import UsageTable from '@/components/admin/usage/UsageTable.vue'
+import UsageTable from '@/ui/pearl/components/usage/PearlUsageTable.vue'
 
 const {
   query,
@@ -159,9 +159,10 @@ function mountUsageView() {
         Select: true,
         DateRangePicker: true,
         Icon: true,
-        UsageStatsCards: chartStub,
-        UsageTable: { ...chartStub, props: ['columns'] },
+        PearlUsageMetrics: chartStub,
+        UsageTable: { ...chartStub, props: ['columns', 'data', 'loading', 'refreshing', 'error'], emits: ['retry'] },
         UserErrorRequestsTable: chartStub,
+        PearlUsageCharts: chartStub,
         ModelDistributionChart: chartStub,
         GroupDistributionChart: chartStub,
         EndpointDistributionChart: chartStub,
@@ -215,6 +216,77 @@ describe('user UsageView', () => {
     listMyErrorRequests.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
     list.mockResolvedValue({ items: [{ id: 1, name: 'demo-key' }], total: 1, page: 1, page_size: 100, pages: 1 })
     getAvailable.mockResolvedValue([{ id: 1, name: 'default' }])
+  })
+
+  it('recovers list failures and clears old records when the date range changes', async () => {
+    query.mockRejectedValueOnce(new Error('Synthetic unavailable'))
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const table = wrapper.findComponent(UsageTable)
+    expect(table.props('error')).toBe(true)
+    expect(table.props('data')).toEqual([])
+    table.vm.$emit('retry')
+    await flushPromises()
+    expect(table.props('error')).toBe(false)
+    expect(table.props('data')).toEqual([usageLog])
+
+    let failRefresh!: (error: Error) => void
+    query.mockReturnValueOnce(new Promise((_resolve, reject) => { failRefresh = reject }))
+    ;(wrapper.vm as any).loadLogs()
+    await flushPromises()
+    expect(table.props('refreshing')).toBe(true)
+    expect(table.props('loading')).toBe(false)
+    expect(table.props('data')).toEqual([usageLog])
+    failRefresh(new Error('Refresh unavailable'))
+    await flushPromises()
+    expect(table.props('error')).toBe(true)
+    expect(table.props('data')).toEqual([usageLog])
+
+    query.mockRejectedValueOnce(new Error('New range unavailable'))
+    wrapper.findComponent(DateRangePicker).vm.$emit('change', { startDate: '2026-10-01', endDate: '2026-10-02', preset: null })
+    await flushPromises()
+    expect(table.props('data')).toEqual([])
+    expect(table.props('error')).toBe(true)
+    table.vm.$emit('retry')
+    await flushPromises()
+    expect(table.props('data')).toEqual([usageLog])
+    expect(table.props('error')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('retains totals during same-scope refresh, recovers on retry and clears a different range', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const first = { ...(wrapper.vm as any).usageStats }
+    expect(getStats).toHaveBeenCalledTimes(1)
+    let failRefresh!: (error: Error) => void
+    getStats.mockReturnValueOnce(new Promise((_resolve, reject) => { failRefresh = reject }))
+    ;(wrapper.vm as any).refreshData()
+    await flushPromises()
+    expect((wrapper.vm as any).usageStats).toEqual(first)
+    failRefresh(new Error('Synthetic unavailable'))
+    await flushPromises()
+    expect((wrapper.vm as any).statsError).toBe(true)
+    expect((wrapper.vm as any).usageStats).toEqual(first)
+
+    getStats.mockResolvedValueOnce({ ...first, total_actual_cost: 2 })
+    ;(wrapper.vm as any).loadStats()
+    await flushPromises()
+    expect((wrapper.vm as any).statsError).toBe(false)
+    expect((wrapper.vm as any).usageStats.total_actual_cost).toBe(2)
+
+    let resolveOld!: (value: unknown) => void
+    getStats.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    wrapper.findComponent(DateRangePicker).vm.$emit('change', { startDate: '2026-10-01', endDate: '2026-10-02', preset: null })
+    await flushPromises()
+    expect((wrapper.vm as any).usageStats).toBeNull()
+    getStats.mockResolvedValueOnce({ ...first, total_actual_cost: 3 })
+    wrapper.findComponent(DateRangePicker).vm.$emit('change', { startDate: '2026-11-01', endDate: '2026-11-02', preset: null })
+    await flushPromises()
+    resolveOld({ ...first, total_actual_cost: 999 })
+    await flushPromises()
+    expect((wrapper.vm as any).usageStats.total_actual_cost).toBe(3)
+    wrapper.unmount()
   })
 
   it('loads logs, stats, model stats, and snapshot on first render', async () => {

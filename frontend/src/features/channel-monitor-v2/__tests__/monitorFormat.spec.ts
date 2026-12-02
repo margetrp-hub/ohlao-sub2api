@@ -16,7 +16,7 @@ import {
   tokensPerSecondFromTpm,
   ttftDisplayState,
 } from '../monitorFormat'
-import type { MonitorHealth } from '@/api/channelMonitorV2'
+import type { MonitorHealth, MonitorMetric } from '@/api/channelMonitorV2'
 
 describe('monitorFormat accuracy', () => {
   it('converts backend TPM (per minute) to tokens/sec for display', () => {
@@ -98,13 +98,13 @@ describe('monitorFormat accuracy', () => {
       cache_score: 50,
       minimum_sample: 20,
     }
-    expect(healthScoreClass(health, 'overall', 10)).toBe('health-score5')
+    expect(healthScoreClass(health, 'overall', 10)).toBe('health-warning')
     expect(healthScoreClass(health, 'success', 10)).toBe('health-score4')
     expect(healthScoreClass(health, 'ttft', 10)).toBe('health-score10')
     expect(healthScoreClass(health, 'cache', 10)).toBe('health-score5')
     // Redacted user payloads have request_count=0 but keep score fields.
-    expect(healthScoreClass(health, 'overall', 0)).toBe('health-score5')
-    expect(healthScoreClass({ ...health, score: null }, 'overall', 0)).toBe('health-unknown')
+    expect(healthScoreClass(health, 'overall', 0)).toBe('health-warning')
+    expect(healthScoreClass({ ...health, score: null }, 'overall', 0)).toBe('health-warning')
   })
 
   it('maps health states for status dots', () => {
@@ -125,6 +125,10 @@ describe('monitorFormat accuracy', () => {
       minimum_sample: 20,
     }
     expect(healthScoreClass(health, 'ttft', 200)).toBe('health-unknown')
+    const metrics: Pick<MonitorMetric, 'ttft'> = { ttft: { p50_ms: null, p95_ms: null, avg_ms: null, sample_count: 0 } }
+    expect(healthScoreClass(health, 'overall', 200, metrics)).toBe('health-healthy')
+    expect(healthScoreClass({ ...health, ttft_score: 0 }, 'ttft', 200, metrics)).toBe('health-unknown')
+    expect(healthScoreClass({ ...health, error_rate: 'critical' }, 'overall', 200, metrics)).toBe('health-critical')
     expect(ttftDisplayState('critical', { p50_ms: null, sample_count: 0 })).toBe('unknown')
     expect(ttftDisplayState('healthy', { p50_ms: 400, sample_count: 20 })).toBe('healthy')
   })

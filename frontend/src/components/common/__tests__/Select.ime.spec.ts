@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import Select from '../Select.vue'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-enableAutoUnmount(afterEach)
-afterEach(() => { document.body.innerHTML = '' })
+let wrapper: ReturnType<typeof mount>
+afterEach(async () => { wrapper?.unmount(); await flushPromises(); document.body.innerHTML = '' })
 
 describe('Select IME keyboard input', () => {
   it.each(['Enter', 'Escape', 'ArrowDown', 'ArrowUp'])('leaves composing %s to the input method', async (key) => {
-    const wrapper = mount(Select, {
+    wrapper = mount(Select, {
       attachTo: document.body,
       props: { modelValue: null, searchable: true, options: [
         { value: 'first', label: 'First' }, { value: 'second', label: 'Second' }

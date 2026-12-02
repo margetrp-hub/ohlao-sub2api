@@ -1,0 +1,77 @@
+//go:build embed
+
+package web
+
+import (
+	"bytes"
+	"io/fs"
+	"net/http"
+	"strings"
+
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/gin-gonic/gin"
+)
+
+// Application documents are embedded static entry points, not Vue SPA routes. Never
+// fall back to the application index or old data/public overrides for this path.
+func serveEmbeddedGame(c *gin.Context, files fs.FS) bool {
+	p := c.Request.URL.Path
+	prefix, entry := "game", "index.html"
+	if p == "/studio" || strings.HasPrefix(p, "/studio/") {
+		prefix, entry = "studio", "studio.html"
+	}
+	if p == "/"+prefix {
+		c.Redirect(http.StatusTemporaryRedirect, "/"+prefix+"/")
+		c.Abort()
+		return true
+	}
+	if !strings.HasPrefix(p, "/"+prefix+"/") {
+		return false
+	}
+	if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+		c.AbortWithStatus(405)
+		return true
+	}
+	name := strings.TrimPrefix(p, "/")
+	if name == prefix+"/" {
+		name += entry
+	}
+	info, err := fs.Stat(files, name)
+	if err != nil || info.IsDir() {
+		serveMissingEmbeddedAsset(c)
+		return true
+	}
+	if strings.HasSuffix(name, ".html") {
+		data, err := fs.ReadFile(files, name)
+		if err != nil {
+			serveMissingEmbeddedAsset(c)
+			return true
+		}
+		data = bytes.ReplaceAll(data, []byte("<script"), []byte(`<script nonce="`+middleware.GetNonceFromContext(c)+`"`))
+		// Only the embedded application documents may be framed by this application.
+		// Preserve every other CSP directive and the default DENY on other paths.
+		policy := make([]string, 0)
+		for _, directive := range strings.Split(c.Writer.Header().Get("Content-Security-Policy"), ";") {
+			fields := strings.Fields(directive)
+			if len(fields) > 0 && !strings.EqualFold(fields[0], "frame-ancestors") {
+				policy = append(policy, strings.TrimSpace(directive))
+			}
+		}
+		policy = append(policy, "frame-ancestors 'self'")
+		c.Header("Content-Security-Policy", strings.Join(policy, "; "))
+		c.Header("X-Frame-Options", "SAMEORIGIN")
+		c.Header("Cache-Control", "no-store")
+		if c.Request.Method == http.MethodHead {
+			c.Header("Content-Type", "text/html; charset=utf-8")
+			c.Status(200)
+		} else {
+			c.Data(200, "text/html; charset=utf-8", data)
+		}
+	} else {
+		c.Header("Cache-Control", "no-cache")
+		applyStaticAssetCacheHeaders(c.Writer.Header(), strings.TrimPrefix(name, prefix+"/"))
+		http.FileServer(http.FS(files)).ServeHTTP(c.Writer, c.Request)
+	}
+	c.Abort()
+	return true
+}

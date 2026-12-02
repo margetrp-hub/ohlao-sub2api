@@ -1,102 +1,47 @@
 <script setup lang="ts">
-interface Props {
-  fullscreen?: boolean
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  fullscreen: false
-})
+import { useI18n } from 'vue-i18n'
+import Skeleton from '@/components/common/Skeleton.vue'
+defineProps<{ fullscreen?: boolean }>()
+const { t } = useI18n()
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header (matches OpsDashboardHeader + overview blocks) -->
-    <div :class="['rounded-3xl bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700', props.fullscreen ? 'p-8' : 'p-6']">
-      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4 dark:border-dark-700">
-        <div class="space-y-2">
-          <div class="h-6 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-3 w-80 max-w-full animate-pulse rounded bg-gray-100 dark:bg-dark-700/70"></div>
-        </div>
-        <div v-if="!props.fullscreen" class="flex flex-wrap items-center gap-3">
-          <div class="h-9 w-[140px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-[160px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-[150px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-9 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-28 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-28 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-9 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-        </div>
-      </div>
-
-      <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-900/30 lg:col-span-5">
-          <div class="grid h-full grid-cols-1 gap-6 md:grid-cols-[200px_1fr] md:items-center">
-            <div class="h-28 animate-pulse rounded-xl bg-gray-100 dark:bg-dark-700/70"></div>
-            <div class="space-y-4">
-              <div class="h-4 w-32 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-              <div class="grid grid-cols-2 gap-3">
-                <div v-for="i in 4" :key="i" class="h-14 animate-pulse rounded-xl bg-gray-100 dark:bg-dark-700/70"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-7">
-          <div class="grid h-full grid-cols-1 content-center gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div v-for="i in 7" :key="i" class="h-20 animate-pulse rounded-2xl bg-gray-50 dark:bg-dark-900/30"></div>
-          </div>
-        </div>
-      </div>
+  <div class="ops-loading" role="status" :aria-label="t('common.loading')">
+    <div class="ops-loading-heading" aria-hidden="true">
+      <Skeleton width="150px" height="28px" />
+      <div class="ops-loading-filters"><Skeleton v-for="i in 3" :key="i" height="34px" /></div>
     </div>
-
-    <!-- Row: Concurrency + Throughput (matches OpsDashboard.vue) -->
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-4">
-      <div :class="['min-h-[360px] rounded-3xl bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700 lg:col-span-1', props.fullscreen ? 'p-8' : 'p-6']">
-        <div class="h-4 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div class="mt-6 h-72 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-700/70"></div>
-      </div>
-      <div :class="['min-h-[360px] rounded-3xl bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700 lg:col-span-1', props.fullscreen ? 'p-8' : 'p-6']">
-        <div class="h-4 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div class="mt-6 h-72 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-700/70"></div>
-      </div>
-      <div :class="['min-h-[360px] rounded-3xl bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700 lg:col-span-2', props.fullscreen ? 'p-8' : 'p-6']">
-        <div class="h-4 w-56 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div class="mt-6 h-72 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-700/70"></div>
-      </div>
+    <div class="ops-loading-health ops-loading-surface" aria-hidden="true">
+      <div class="space-y-3"><Skeleton width="100px" height="14px" /><Skeleton width="70px" height="10px" /></div>
+      <Skeleton width="85px" height="36px" />
+      <div class="ops-loading-checks"><Skeleton v-for="i in 3" :key="i" height="14px" /></div>
     </div>
-
-    <!-- Row: Visual Analysis (baseline 3-up grid) -->
-    <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-      <div
-        v-for="i in 3"
-        :key="i"
-        :class="['rounded-3xl bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700', props.fullscreen ? 'p-8' : 'p-6']"
-      >
-        <div class="h-4 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div class="mt-6 h-56 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-700/70"></div>
+    <div class="ops-loading-surface" aria-hidden="true">
+      <Skeleton width="120px" height="16px" />
+      <div class="ops-loading-metrics">
+        <div v-for="i in 4" :key="i" class="space-y-3"><Skeleton width="45%" height="10px" /><Skeleton width="65%" height="28px" /><Skeleton width="75%" height="10px" /></div>
       </div>
+      <div class="ops-loading-metrics ops-loading-latency"><Skeleton v-for="i in 4" :key="i" height="92px" /></div>
     </div>
-
-    <!-- Alert Events -->
-    <div :class="['rounded-3xl bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700', props.fullscreen ? 'p-8' : 'p-6']">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="h-4 w-48 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div v-if="!props.fullscreen" class="flex flex-wrap items-center gap-2">
-          <div class="h-9 w-[140px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-[120px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-[120px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-        </div>
-      </div>
-
-      <div class="mt-6 space-y-3">
-        <div v-for="i in 6" :key="i" class="flex items-center justify-between gap-4 rounded-2xl bg-gray-50 p-4 dark:bg-dark-900/30">
-          <div class="flex-1 space-y-2">
-            <div class="h-3 w-56 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-            <div class="h-3 w-80 max-w-full animate-pulse rounded bg-gray-100 dark:bg-dark-700/70"></div>
-          </div>
-          <div class="h-7 w-20 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-        </div>
-      </div>
+    <div class="ops-loading-secondary" aria-hidden="true">
+      <div v-for="i in 2" :key="i" class="ops-loading-surface space-y-5"><Skeleton width="110px" height="16px" /><Skeleton height="98px" /><Skeleton width="70%" height="12px" /></div>
+    </div>
+    <div class="pearl-ops-signals" aria-hidden="true">
+      <div v-for="i in 3" :key="i" class="ops-loading-surface space-y-5"><Skeleton width="110px" height="16px" /><Skeleton height="170px" /></div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.ops-loading{display:grid;gap:18px;min-width:0;animation:pearl-data-arrive 360ms cubic-bezier(.22,1,.36,1) both}
+.ops-loading-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;min-width:0}
+.ops-loading-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(54%,540px)}
+.ops-loading-surface{min-width:0;border:1px solid color-mix(in srgb,var(--border) 65%,transparent);border-radius:var(--radius-panel);background:var(--glass-surface,var(--surface));padding:20px 24px}
+.ops-loading-health{display:grid;grid-template-columns:minmax(0,1fr) minmax(85px,.65fr) minmax(0,1.6fr);align-items:center;gap:24px}
+.ops-loading-checks{display:grid;gap:12px;max-width:320px}
+.ops-loading-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:24px}
+.ops-loading-latency{padding-top:20px;border-top:1px solid var(--border)}
+.ops-loading-secondary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:18px}
+@media(max-width:900px){.ops-loading-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-loading-secondary{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.ops-loading-heading{flex-wrap:wrap;gap:14px}.ops-loading-filters{width:100%}.ops-loading-surface{padding:18px}.ops-loading-health{grid-template-columns:minmax(0,1fr) auto;gap:18px}.ops-loading-checks{grid-column:1/-1;max-width:none}.ops-loading-metrics{gap:18px}}
+</style>

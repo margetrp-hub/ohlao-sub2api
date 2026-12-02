@@ -27,6 +27,10 @@ func NewAPIKeyAuthMiddleware(apiKeyService *service.APIKeyService, subscriptionS
 	return APIKeyAuthMiddleware(apiKeyAuthWithSubscription(apiKeyService, subscriptionService, cfg))
 }
 
+func NewAPIKeyAuthMiddlewareWithMembership(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config, usage *service.UsageService) APIKeyAuthMiddleware {
+	return APIKeyAuthMiddleware(apiKeyAuthWithSubscription(apiKeyService, subscriptionService, cfg, usage))
+}
+
 // apiKeyAuthWithSubscription API Key认证中间件（支持订阅验证）
 //
 // 中间件职责分为两层：
@@ -36,7 +40,7 @@ func NewAPIKeyAuthMiddleware(apiKeyService *service.APIKeyService, subscriptionS
 // /v1/usage、/v1/sub2api/billing 端点与异步生图任务查询只需鉴权，不需要计费执行。
 // usage 允许过期/配额耗尽的 Key 查询自身用量，billing 用于读取当前 Key 的倍率配置，
 // 异步生图查询允许已耗尽额度的 Key 拉取自身任务结果。
-func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config) gin.HandlerFunc {
+func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscriptionService *service.SubscriptionService, cfg *config.Config, membership ...*service.UsageService) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// ── 1. 提取 API Key ──────────────────────────────────────────
 		if rejectInvalidAuthAbuse(c, apiKeyService) {
@@ -174,6 +178,21 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		ctx := context.WithValue(c.Request.Context(), ctxkey.UserID, apiKey.User.ID)
 		// 请求头覆写变量（{{user_id}} 等）的取值来源：只在此处由已认证的 Key 建立。
 		ctx = service.WithHeaderOverrideRequestScope(ctx, apiKey.User.ID, apiKey.ID, apiKey.GroupID)
+		// Reads and polling do not bill and must remain usable during pricing
+		// maintenance. Snapshot only a billable request (including WS upgrades).
+		if len(membership) > 0 && membership[0] != nil && cfg.RunMode != config.RunModeSimple &&
+			(c.Request.Method == "POST" || strings.EqualFold(c.GetHeader("Upgrade"), "websocket")) &&
+			!isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path) {
+			member, err := membership[0].GetUserMembership(ctx, apiKey.UserID)
+			if err != nil {
+				AbortWithError(c, 503, "MEMBERSHIP_PRICING_UNAVAILABLE", "Unable to confirm membership pricing; retry shortly")
+				return
+			}
+			requestKey := *apiKey
+			requestKey.Membership = &member.Tier
+			apiKey = &requestKey
+			ctx = service.WithMembershipPricing(ctx, member.Tier)
+		}
 		c.Request = c.Request.WithContext(ctx)
 		billingInfoRequest := c.Request.URL.Path == "/v1/sub2api/billing"
 		// Async image task polling only reads data that already belongs to the
@@ -194,6 +213,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 			if !billingInfoRequest {
 				_ = apiKeyService.TouchLastUsed(c.Request.Context(), apiKey.ID)
 			}
+			observeDefaultGatewayIPSharing(c)
 			c.Next()
 			return
 		}
@@ -292,6 +312,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		if !billingInfoRequest {
 			_ = apiKeyService.TouchLastUsed(c.Request.Context(), apiKey.ID)
 		}
+		observeDefaultGatewayIPSharing(c)
 
 		c.Next()
 	}

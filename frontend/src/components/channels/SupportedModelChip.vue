@@ -1,7 +1,8 @@
 <template>
-  <div class="relative inline-block">
+  <div class="supported-model-chip relative inline-block" :data-platform="effectivePlatform || 'default'">
     <span
       ref="triggerEl"
+      class="supported-model-chip-trigger"
       :class="[
         'inline-flex cursor-help items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium transition-colors',
         effectivePlatform
@@ -36,25 +37,25 @@
         v-show="show"
         ref="popoverEl"
         role="tooltip"
-        class="pointer-events-none fixed z-[99999] w-80 max-w-[min(22rem,calc(100vw-1rem))] rounded-lg border bg-white text-xs shadow-xl dark:bg-dark-800"
+        class="pearl-ui pearl-model-popover pointer-events-none fixed z-[99999] w-80 max-w-[min(22rem,calc(100vw-1rem))] text-xs"
         :class="[popoverBorderClass]"
         :style="popoverStyle"
       >
         <!-- Header：平台主题色背景，含模型名 + 平台徽章 -->
         <div
-          class="flex items-center justify-between gap-2 rounded-t-lg border-b px-3 py-2"
+          class="pearl-model-popover-header flex items-center justify-between gap-2 px-3.5 py-2.5"
           :class="[popoverHeaderClass, popoverBorderClass]"
         >
           <span class="truncate font-semibold">{{ model.name }}</span>
           <span
             v-if="model.platform"
-            class="flex-shrink-0 rounded bg-white/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide dark:bg-dark-900/60"
+            class="flex-shrink-0 rounded border border-current/15 bg-black/5 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide dark:bg-white/10"
           >
             {{ model.platform }}
           </span>
         </div>
 
-        <div class="p-3">
+        <div class="p-3.5">
           <div v-if="!model.pricing" class="text-gray-500 dark:text-gray-400">
             {{ noPricingLabel }}
           </div>
@@ -162,13 +163,13 @@
                 <div
                   v-for="(iv, idx) in model.pricing.intervals"
                   :key="idx"
-                  class="flex justify-between text-[11px]"
+                  class="pearl-model-popover-row flex justify-between gap-2 text-[11px]"
                 >
                   <span class="text-gray-500 dark:text-gray-400">
                     <template v-if="iv.tier_label">{{ iv.tier_label }}</template>
                     <template v-else>{{ formatRange(iv.min_tokens, iv.max_tokens) }}</template>
                   </span>
-                  <span>{{ formatInterval(iv, model.pricing) }}</span>
+                  <span class="tabular-nums text-right">{{ formatInterval(iv, model.pricing) }}</span>
                 </div>
               </div>
             </div>

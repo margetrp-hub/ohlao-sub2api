@@ -141,6 +141,7 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 	var nativeResp *websearch.SearchResponse
 	var providerName string
 	var err error
+	var lastGroupFailure *service.UpstreamFailoverError
 
 	// Acquire + release holder for the whole handler (including failover retries).
 	defer func() {
@@ -156,6 +157,7 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 		)
 		if selectErr != nil {
 			if attempt == 0 {
+				markOpsRoutingCapacityLimitedIfNoAvailable(c, selectErr)
 				c.JSON(http.StatusServiceUnavailable, gin.H{"error": gin.H{
 					"type":    "scheduling_error",
 					"message": selectErr.Error(),
@@ -166,6 +168,7 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 		}
 		if selected == nil || selected.Account == nil {
 			if attempt == 0 {
+				markGroupFallbackNoAccount(c)
 				c.JSON(http.StatusServiceUnavailable, gin.H{"error": gin.H{
 					"type":    "scheduling_error",
 					"message": "No available accounts",
@@ -197,9 +200,11 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 			break
 		}
 		var failoverErr *service.UpstreamFailoverError
+		observeGroupFallbackError(c.Request.Context(), err)
 		if !errors.As(err, &failoverErr) || !failoverErr.ShouldRetryNextAccount() {
 			break
 		}
+		lastGroupFailure = failoverErr
 		failedAccounts[account.ID] = struct{}{}
 		if accountReleaseFunc != nil {
 			accountReleaseFunc()
@@ -208,6 +213,7 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 		account = nil
 	}
 	if err != nil || nativeResp == nil {
+		markGroupFallbackExhausted(c, lastGroupFailure)
 		msg := "web search failed"
 		if err != nil {
 			msg = err.Error()
@@ -216,6 +222,7 @@ func (h *GatewayHandler) WebSearch(c *gin.Context) {
 		return
 	}
 	if account == nil {
+		markGroupFallbackNoAccount(c)
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": gin.H{
 			"type":    "scheduling_error",
 			"message": "No available accounts",

@@ -15,6 +15,8 @@ export interface BackupScheduleConfig {
   cron_expr: string
   retain_days: number
   retain_count: number
+  failed_retain_days?: number
+  failed_retain_count?: number
   monthly_archive?: BackupMonthlyArchiveConfig
 }
 

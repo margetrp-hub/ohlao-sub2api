@@ -155,6 +155,10 @@ func classifyNoAccountErrorFromGin(
 	classification := classifyNoAccountError(ctx, diag, apiKey, routingModel, displayModel, platform)
 	if classification.ModelNotFound {
 		service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalModelConfiguration)
+		// No upstream request was sent. The primary public-model allowlist has
+		// already admitted this request, so an explicitly selected backup may
+		// supply a model that this group's current accounts do not support.
+		markGroupFallbackNoAccount(c)
 	}
 	return classification
 }

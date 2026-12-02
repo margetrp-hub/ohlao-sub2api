@@ -1,0 +1,704 @@
+/* Shared Pearl materials. The six palettes supply color, not alternate layouts.
+   Root scoping also reaches Reka portals; business views share the same system. */
+:root[data-ui-theme='pearl'][data-palette] {
+  --canvas: color-mix(in srgb, var(--glow-primary) 5%, var(--material-canvas, #f1f4f5));
+  --surface: var(--material-surface, #fcfdfd);
+  --surface-soft: color-mix(in srgb, var(--glow-primary) 10%, var(--material-soft, #edf1f3));
+  --border: color-mix(in srgb, var(--glow-primary) 12%, var(--material-border, #d2dce1));
+  --text: var(--material-text, #283943);
+  --muted: var(--material-muted, #5c6e78);
+  --glass-highlight: #ffffffe6;
+  --glass-surface: color-mix(in srgb, var(--surface) 89%, transparent);
+  --pearl-reading: var(--surface);
+  --pearl-field: color-mix(in srgb, var(--glow-primary) 3%, var(--material-field, #f6f8f9));
+  --surface-inset: var(--pearl-field);
+  --pearl-divider: color-mix(in srgb, var(--border) 70%, var(--surface));
+  --pearl-canvas-dot: color-mix(in srgb, var(--muted) 13%, transparent);
+  --pearl-control-sheen: linear-gradient(180deg, #ffffff80, #ffffff00);
+  --pearl-edge: inset 0 1px 0 var(--glass-highlight), inset 0 0 0 1px color-mix(in srgb, #ffffff 52%, transparent);
+  --panel-shadow: var(--pearl-edge), 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 10px 26px -20px color-mix(in srgb, var(--text) 24%, transparent);
+  --pearl-featured: radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--glow-primary) 16%, transparent), transparent 58%), linear-gradient(165deg, #ffffff80, transparent 55%), var(--surface);
+  --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
+  --success-border: color-mix(in srgb, var(--success) 28%, var(--border));
+  --warning-soft: color-mix(in srgb, var(--warning) 13%, var(--surface));
+  --warning-border: color-mix(in srgb, var(--warning) 30%, var(--border));
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  --danger-border: color-mix(in srgb, var(--danger) 28%, var(--border));
+  --info-soft: color-mix(in srgb, var(--info) 12%, var(--surface));
+  --info-border: color-mix(in srgb, var(--info) 26%, var(--border));
+  --radius-panel: 16px;
+  --radius-well: 12px;
+  --radius-control: 11px;
+  --radius-overlay: 16px;
+  --content-inset: 24px;
+  --section-gap: 24px;
+  /* One neutral ramp for inherited Tailwind utilities and Pearl materials. */
+  --pearl-neutral-50: color-mix(in srgb, var(--glow-primary) 2%, #fafafa);
+  --pearl-neutral-100: color-mix(in srgb, var(--glow-primary) 4%, #f1f1f1);
+  --pearl-neutral-200: color-mix(in srgb, var(--glow-primary) 6%, #e3e3e3);
+  --pearl-neutral-300: color-mix(in srgb, var(--glow-primary) 8%, #cecece);
+  --pearl-neutral-400: color-mix(in srgb, var(--glow-primary) 10%, #a8a8a8);
+  --pearl-neutral-500: color-mix(in srgb, var(--glow-primary) 12%, #767676);
+  --pearl-neutral-600: color-mix(in srgb, var(--glow-primary) 14%, #505050);
+  --pearl-neutral-700: color-mix(in srgb, var(--glow-primary) 12%, #383838);
+  --pearl-neutral-800: color-mix(in srgb, var(--glow-primary) 10%, #262626);
+  --pearl-neutral-900: color-mix(in srgb, var(--glow-primary) 7%, #191919);
+  --pearl-neutral-950: color-mix(in srgb, var(--glow-primary) 4%, #101010);
+}
+
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] {
+  --canvas: color-mix(in srgb, var(--glow-primary) 5%, var(--material-canvas, #10191f));
+  --surface: color-mix(in srgb, var(--glow-primary) 6%, var(--material-surface, #1a2831));
+  --surface-soft: color-mix(in srgb, var(--glow-primary) 10%, var(--material-soft, #263640));
+  --border: color-mix(in srgb, var(--glow-primary) 16%, var(--material-border, #3b4d57));
+  --text: var(--material-text, #edf3f6);
+  --muted: var(--material-muted, #b0c0c9);
+  --glass-highlight: #ffffff16;
+  --pearl-field: color-mix(in srgb, var(--glow-primary) 5%, var(--material-field, #25343f));
+  --surface-inset: var(--pearl-field);
+  --pearl-canvas-dot: color-mix(in srgb, var(--muted) 10%, transparent);
+  --pearl-edge: inset 0 1px 0 rgba(255, 255, 255, .11), inset 0 -1px 0 rgba(0, 0, 0, .38);
+  --pearl-control-sheen: linear-gradient(180deg, #ffffff09, #ffffff00);
+  --panel-shadow: var(--pearl-edge), 0 2px 6px rgba(0, 0, 0, .24), 0 14px 32px -20px rgba(0, 0, 0, .64);
+  --pearl-featured: radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--glow-primary) 12%, transparent), transparent 58%), linear-gradient(165deg, #ffffff05, transparent 55%), var(--surface);
+  --pearl-neutral-100: var(--text);
+  --pearl-neutral-300: color-mix(in srgb, var(--text) 65%, var(--muted));
+  --pearl-neutral-400: var(--muted);
+  --pearl-neutral-600: color-mix(in srgb, var(--border) 75%, var(--muted));
+  --pearl-neutral-700: var(--surface-soft);
+  --pearl-neutral-800: var(--surface);
+  --pearl-neutral-900: var(--canvas);
+  --pearl-neutral-950: color-mix(in srgb, var(--canvas) 80%, #000);
+}
+
+/* Preserve neutral-black pure monochrome canvas/surface without tint contamination */
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] {
+  --canvas: var(--material-canvas, #ffffff);
+  --surface: var(--material-surface, #ffffff);
+  --surface-soft: var(--material-soft, #f5f5f7);
+  --border: var(--material-border, #e1e1e6);
+  --pearl-field: var(--material-field, #f7f7f9);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] {
+  --canvas: var(--material-canvas, #050506);
+  --surface: var(--material-surface, #0d0d10);
+  --surface-soft: var(--material-soft, #151519);
+  --border: var(--material-border, #26262c);
+  --pearl-field: var(--material-field, #121216);
+}
+
+/* Quiet canvas / glass shell / opaque reading surface. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 42%, transparent) 0%, transparent 220px),
+    radial-gradient(circle, var(--pearl-canvas-dot) .65px, transparent .85px);
+  background-size: 100% 100%, 24px 24px;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-sidebar {
+  background: color-mix(in srgb, var(--surface) 74%, var(--canvas));
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-header {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  box-shadow: var(--pearl-edge);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item { border-radius: 12px; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page'] {
+  background: linear-gradient(180deg, var(--glass-highlight), transparent), color-mix(in srgb, var(--glow-primary) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  box-shadow: var(--pearl-edge), 0 1px 3px #10253d0a;
+  font-weight: 550;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel, .pearl-dialog, .pearl-analytics-dialog) {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--pearl-edge), 0 4px 12px #091c2812, 0 24px 60px -18px #091c2840;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel) { border-radius: min(var(--radius-overlay, 16px), 20px); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog, .pearl-analytics-dialog) { border-radius: var(--radius-overlay, 18px); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-header { padding: 14px 22px; background: var(--surface); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-title { font-size: 17px; font-weight: 550; line-height: 1.5; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-close { width: 32px; height: 32px; border-color: transparent; background: transparent; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-close:hover { border-color: var(--border); background: var(--pearl-field); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-body { padding: 22px; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-dialog-footer { padding: 12px 22px; background: var(--pearl-field); }
+@media (pointer: coarse) {
+  :root[data-ui-theme='pearl'][data-palette] .pearl-dialog-close { width: 44px; height: 44px; }
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-select-trigger, .pearl-range-trigger, .input, .po-custom-range input) {
+  background: var(--pearl-field);
+  border-color: var(--border);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 2px #142d3b04, 0 1px 0 var(--glass-highlight);
+  transition: border-color 180ms ease, box-shadow 200ms ease, background-color 180ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-select-trigger, .pearl-range-trigger, .input, .po-custom-range input):is(:focus, :focus-within) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent), inset 0 1px 2px #142d3b06;
+  outline: none;
+}
+
+/* Command depth and interaction have a single owner in action-feedback.css. */
+:root[data-ui-theme='pearl'][data-palette] :is(.btn-secondary, .ohl-action-secondary) { background: var(--pearl-control-sheen), var(--pearl-field); color: var(--text); border-color: var(--border); }
+:root[data-ui-theme='pearl'][data-palette] :is(.btn-secondary, .ohl-action-secondary):hover { background: var(--surface-soft); }
+
+/* Shared reading planes inherit the same material across workspace page families & portaled dialogs. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .session-card, .workspace-metrics) {
+  border-color: var(--border);
+  border-radius: var(--radius-panel);
+  background-color: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.bg-white, .dark\:bg-dark-800):not(.btn, .badge, .pearl-chip, .pearl-segment-switch button, .instrument-segmented-control button) {
+  background-color: var(--surface);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.bg-gray-50, .bg-gray-100, .dark\:bg-dark-900, .dark\:bg-dark-800\/50):not(.btn, .badge, .pearl-chip) {
+  background-color: var(--surface-inset);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.border-gray-100, .border-gray-200, .dark\:border-dark-700, .dark\:border-dark-600) {
+  border-color: var(--border);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.divide-gray-100, .divide-gray-200, .dark\:divide-dark-700) > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--pearl-divider);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.text-gray-900, .dark\:text-white, .dark\:text-gray-100) {
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.text-gray-500, .text-gray-600, .dark\:text-dark-400, .dark\:text-gray-400) {
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.text-primary-500, .text-primary-600, .text-primary-700, .dark\:text-primary-400) {
+  color: var(--accent);
+}
+/* L3 inset wells: nested cards inside panels or dialogs drop outer shadows to avoid double elevation. */
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) :is(.card .card, .pearl-dialog-body .card, .pearl-inset-well) {
+  background: var(--surface-inset);
+  border-color: var(--border);
+  border-radius: var(--radius-well);
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) :is(.card-header, .card-footer) {
+  border-color: var(--pearl-divider);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.dashboard-analytics, .workspace-metrics) {
+  background: var(--pearl-featured);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui) :is(.input:not(textarea), .input-ring) {
+  background: var(--pearl-field);
+  border-radius: var(--radius-control);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui) textarea.input {
+  background: var(--pearl-field);
+  border-radius: min(var(--radius-control), 14px);
+}
+
+/* Unified semantic badges & compact status chips. */
+:root[data-ui-theme='pearl'][data-palette] :is(.badge, .pearl-chip) {
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-primary, .pearl-chip--accent) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-success, .pearl-chip--success) {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: var(--success-border);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-warning, .pearl-chip--warning) {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: var(--warning-border);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-danger, .pearl-chip--danger) {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+:root[data-ui-theme='pearl'][data-palette] .badge-gray {
+  background: var(--surface-soft);
+  color: var(--muted);
+  border-color: var(--border);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-purple, .pearl-chip--info) {
+  background: var(--info-soft);
+  color: var(--info);
+  border-color: var(--info-border);
+}
+
+/* Unified segmented controls across charts, workspace toggles, governance, and billing views. */
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods, .pearl-payment-tabs) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods, .pearl-payment-tabs) > :is(button, .tab) {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods, .pearl-payment-tabs) > :is(button, .tab):hover {
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods, .pearl-payment-tabs) > :is(button[aria-pressed='true'], button[data-active='true'], .tab-active) {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--border));
+  box-shadow: var(--pearl-edge), 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+/* Pearl KPI card hierarchy (top meta + restrained icon badge + tabular primary value). */
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-label {
+  font-size: 12.2px;
+  font-weight: 520;
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-inset);
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon--accent { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 26%, var(--border)); color: var(--accent); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon--success { background: var(--success-soft); border-color: var(--success-border); color: var(--success); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon--warning { background: var(--warning-soft); border-color: var(--warning-border); color: var(--warning); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon--info { background: var(--info-soft); border-color: var(--info-border); color: var(--info); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-value {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 560;
+  line-height: 1.24;
+  letter-spacing: -.036em;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-value--accent { color: var(--accent); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-value--success { color: var(--success); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-meta {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Restrained empty state halo & portaled model pricing popover. */
+:where(:root[data-ui-theme='pearl']) .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  padding: 40px 20px;
+}
+:root[data-ui-theme='pearl'][data-palette] .empty-state-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  box-shadow: var(--pearl-edge), 0 0 0 6px color-mix(in srgb, var(--glow-primary) 10%, transparent);
+}
+:root[data-ui-theme='pearl'][data-palette] .empty-state-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--accent);
+  opacity: .82;
+}
+:root[data-ui-theme='pearl'][data-palette] .empty-state-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.5;
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] .empty-state-description {
+  margin: 8px 0 0;
+  max-width: 24rem;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-model-popover {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
+  box-shadow: var(--pearl-edge), 0 12px 34px -10px color-mix(in srgb, var(--text) 24%, transparent);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-model-popover-header {
+  border-bottom: 1px solid var(--pearl-divider);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-model-popover-row {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin, zero-track unified scrollbars inside Pearl shells, tables, dialogs, and page root.
+   Completely invisible at rest; emerge cleanly only on scroll or edge proximity, and light
+   up with the active palette accent on thumb hover/drag. Preserve `.scrollbar-hide`. */
+@supports selector(::-webkit-scrollbar) {
+  :root[data-ui-theme='pearl'][data-palette],
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
+    scrollbar-width: auto !important;
+    scrollbar-color: auto !important;
+  }
+  :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar,
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-button,
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-corner,
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-corner,
+  :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-track,
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  /* State 0: completely invisible at rest (zero visual noise, zero track slot) */
+  :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb,
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
+    min-height: 40px;
+    min-width: 40px;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+    background-color: transparent;
+  }
+  /* State 1: emerge only during scroll or scrollbar-edge approach (never on plain inner hover) */
+  :root[data-ui-theme='pearl'][data-palette]:is([data-scrollbar-active='true'], [data-scrollbar-edge='true'])::-webkit-scrollbar-thumb,
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide):is([data-scrolling='true'], [data-scrollbar-near='true'])::-webkit-scrollbar-thumb {
+    background-color: rgba(71, 85, 105, 0.36);
+  }
+  :root[data-ui-theme='pearl'][data-palette][data-theme='dark']:is([data-scrollbar-active='true'], [data-scrollbar-edge='true'])::-webkit-scrollbar-thumb,
+  :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide):is([data-scrolling='true'], [data-scrollbar-near='true'])::-webkit-scrollbar-thumb {
+    background-color: rgba(196, 212, 236, 0.30);
+  }
+  /* State 2: thumb hover & drag highlight per palette */
+  :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb:hover,
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(11, 102, 228, 0.56);
+  }
+  :root[data-ui-theme='pearl'][data-palette='black-gold']::-webkit-scrollbar-thumb:hover,
+  :root[data-ui-theme='pearl'][data-palette='black-gold'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(176, 132, 54, 0.60);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial']::-webkit-scrollbar-thumb:hover,
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(186, 98, 42, 0.60);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black']::-webkit-scrollbar-thumb:hover,
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(24, 24, 27, 0.48);
+  }
+  :root[data-ui-theme='pearl'][data-palette][data-theme='dark']::-webkit-scrollbar-thumb:hover,
+  :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(56, 163, 255, 0.66);
+  }
+  :root[data-ui-theme='pearl'][data-palette='black-gold'][data-theme='dark']::-webkit-scrollbar-thumb:hover,
+  :root[data-ui-theme='pearl'][data-palette='black-gold'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(218, 178, 92, 0.68);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'][data-theme='dark']::-webkit-scrollbar-thumb:hover,
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(232, 134, 68, 0.68);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark']::-webkit-scrollbar-thumb:hover,
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(228, 228, 231, 0.52);
+  }
+  /* Active drag swell */
+  :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb:active,
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
+    border-width: 1.5px;
+    background-color: color-mix(in srgb, var(--accent) 82%, transparent);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black']::-webkit-scrollbar-thumb:active,
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
+    background-color: rgba(24, 24, 27, 0.66);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark']::-webkit-scrollbar-thumb:active,
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
+    background-color: rgba(244, 244, 245, 0.72);
+  }
+  @media (prefers-contrast: more) {
+    :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb,
+    :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
+      background-color: rgba(15, 23, 42, 0.68);
+    }
+    :root[data-ui-theme='pearl'][data-palette][data-theme='dark']::-webkit-scrollbar-thumb,
+    :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
+      background-color: rgba(241, 245, 249, 0.72);
+    }
+    :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb:hover,
+    :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+      background-color: var(--accent);
+    }
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  /* Never transition standard scrollbar-color (WebKit bug #311752). */
+  :root[data-ui-theme='pearl'][data-palette],
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  :root[data-ui-theme='pearl'][data-palette]:is([data-scrollbar-active='true'], [data-scrollbar-edge='true']),
+  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide):is([data-scrolling='true'], [data-scrollbar-near='true']) {
+    scrollbar-color: color-mix(in srgb, var(--muted) 44%, transparent) transparent;
+  }
+  @media (prefers-contrast: more) {
+    :root[data-ui-theme='pearl'][data-palette],
+    :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+  }
+}
+
+/* OPS: a compact service band, then the request and latency reading plane. */
+:root[data-ui-theme='pearl'][data-palette] .po-main { grid-template-columns: minmax(0, 1fr); }
+:root[data-ui-theme='pearl'][data-palette] .po-surface {
+  border-radius: 18px;
+  background: var(--pearl-featured);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] .po-health {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(110px, .65fr) minmax(230px, 1.6fr);
+  gap: 8px 24px;
+  align-items: center;
+  padding: 20px 24px;
+}
+:root[data-ui-theme='pearl'][data-palette] .po-health > .po-section-heading { grid-column: 1; grid-row: 1; }
+:root[data-ui-theme='pearl'][data-palette] .po-health-state { grid-column: 1; grid-row: 2; margin: 0; }
+:root[data-ui-theme='pearl'][data-palette] .po-health-reading { grid-column: 2; grid-row: 1 / 3; margin: 0; font-family: var(--font-display); font-size: 40px; font-weight: 520; font-variant-numeric: tabular-nums lining-nums; }
+:root[data-ui-theme='pearl'][data-palette] .po-service-checks {
+  grid-column: 3; grid-row: 1 / 3;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+  margin: 0; padding: 0 0 0 24px; border-left: 1px solid var(--border);
+}
+:root[data-ui-theme='pearl'][data-palette] .po-service-checks > div { display: grid; justify-content: start; gap: 8px; }
+:root[data-ui-theme='pearl'][data-palette] .po-service-checks dd { font-size: 12.5px; }
+:root[data-ui-theme='pearl'][data-palette] .po-diagnosis { grid-column: 1 / -1; margin-top: 4px; }
+:root[data-ui-theme='pearl'][data-palette] .po-metric-ledger { grid-template-columns: 1.15fr repeat(3, minmax(0, 1fr)); background: var(--pearl-reading); }
+:root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div { padding: 20px 24px; border-top: 0; }
+:root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div + div { border-left: 1px solid var(--border); }
+:root[data-ui-theme='pearl'][data-palette] .po-metric-ledger strong { font-family: var(--font-display); font-size: 30px; font-weight: 520; font-variant-numeric: tabular-nums lining-nums; }
+:root[data-ui-theme='pearl'][data-palette] :is(.po-performance, .po-resources) > .po-section-heading { padding-inline: 24px; }
+:root[data-ui-theme='pearl'][data-palette] .po-latency-ledger > section { padding-inline: 24px; }
+:root[data-ui-theme='pearl'][data-palette] .po-latency-ledger dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root[data-ui-theme='pearl'][data-palette] .po-runtime-footer { border-radius: 0 0 18px 18px; }
+:root[data-ui-theme='pearl'][data-palette] .po-window-switch { padding: 4px; border: 1px solid var(--border); border-radius: 10px; }
+:root[data-ui-theme='pearl'][data-palette] .po-window-switch button { border-radius: 6px; }
+:root[data-ui-theme='pearl'][data-palette] .po-heading h1 { font-family: var(--font-display); font-weight: 590; letter-spacing: -.036em; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-ops-overview .text-emerald-600 { color: var(--success); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-ops-overview .text-yellow-600 { color: var(--warning); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-ops-overview .text-rose-600 { color: var(--danger); }
+
+/* Usage: luminous totals, quieter charts, one continuous ceramic record surface. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-analytics {
+  border-radius: 18px;
+  background: var(--pearl-featured);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-metrics { padding-top: 24px; }
+:root[data-ui-theme='pearl'][data-palette] .usage-granularity { width: 108px; }
+:root[data-ui-theme='pearl'][data-palette] .analytics-totals { gap: 24px; }
+:root[data-ui-theme='pearl'][data-palette] .metric-primary .metric-value { color: var(--text); }
+:root[data-ui-theme='pearl'][data-palette] .metric-cost { padding-top: 6px; }
+:root[data-ui-theme='pearl'][data-palette] .token-cache { font-weight: 600; }
+:root[data-ui-theme='pearl'][data-palette] .cache-rate { display: inline-flex; align-items: baseline; gap: 5px; margin-top: 2px; }
+:root[data-ui-theme='pearl'][data-palette] .cache-rate b { color: var(--token-cache); font-weight: 550; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-charts .analytics-carousel {
+  border-radius: 14px;
+  background: var(--pearl-reading);
+  box-shadow: var(--pearl-edge);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-surface .card {
+  background: var(--pearl-reading);
+  border-radius: 18px;
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-table th { background: var(--pearl-field); color: var(--muted); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-table td { padding-block: 14px; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-table tbody tr:hover td { background: color-mix(in srgb, var(--glow-primary) 9%, var(--surface)); }
+
+/* Fine orbital doughnut ring, center telemetry readout & crisp image presentation. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-fine-ring-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-ring-orbit {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  color: var(--muted);
+  pointer-events: none;
+  animation: pearl-ring-orbit-spin 42s linear infinite;
+}
+:root[data-ui-theme='pearl'][data-palette][data-pearl-motion-paused='true'] .pearl-ring-orbit {
+  animation-play-state: paused;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-ring-center {
+  position: absolute;
+  inset: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  pointer-events: none;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-ring-center span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-ring-center strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 580;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-ring-center small {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-main img {
+  transition: opacity 260ms ease, filter 260ms ease;
+}
+@keyframes pearl-ring-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui-theme='pearl'][data-palette] .pearl-ring-orbit {
+    animation: none;
+  }
+}
+
+@container (max-width: 760px) {
+  :root[data-ui-theme='pearl'][data-palette] .po-health { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 18px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-service-checks { grid-column: 1 / -1; grid-row: 3; padding: 14px 0 0; margin-top: 4px; border-left: 0; border-top: 1px solid var(--border); }
+  :root[data-ui-theme='pearl'][data-palette] .po-service-checks > div { display: flex; justify-content: space-between; }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div { padding: 18px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div:nth-child(3) { border-left: 0; }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger > div:nth-child(n+3) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 550px) {
+  :root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog-header, .pearl-dialog-footer) { padding: 12px 16px; }
+  :root[data-ui-theme='pearl'][data-palette] .pearl-dialog-body { padding: 16px; }
+  :root[data-ui-theme='pearl'][data-palette] { --content-inset: 16px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-health-reading { font-size: 34px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-metric-ledger strong { font-size: 24px; }
+  :root[data-ui-theme='pearl'][data-palette] :is(.po-performance, .po-resources) > .po-section-heading { padding-inline: 18px; }
+  :root[data-ui-theme='pearl'][data-palette] .po-latency-ledger > section { padding-inline: 18px; }
+}
+
+/* Native Pearl wallet cards, semantic callouts, and workspace tables */
+:root[data-ui-theme='pearl'][data-palette] .pearl-wallet-card {
+  background: var(--wallet-surface);
+  color: var(--wallet-text);
+  border: 1px solid var(--wallet-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-wallet-card .pearl-wallet-muted {
+  color: var(--wallet-muted);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-well);
+  background: var(--surface-inset);
+  color: var(--text);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout--accent {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  color: var(--accent);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout--success {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout--warning {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-callout--danger {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) table thead {
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) table tbody tr {
+  border-color: var(--pearl-divider);
+  transition: background-color 160ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) table tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-soft) 55%, transparent);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) table td {
+  font-variant-numeric: tabular-nums;
+}

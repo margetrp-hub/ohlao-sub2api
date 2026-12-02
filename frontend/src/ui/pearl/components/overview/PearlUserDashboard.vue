@@ -1,0 +1,240 @@
+<template>
+  <div class="pearl-workspace">
+    <header class="workspace-heading">
+      <div><p class="eyebrow">{{ t('workbench.title') }}</p><h1>{{ headline }}</h1></div>
+      <RouterLink :to="plazaEnabled ? '/keys/connect' : '/keys'" class="connect-action" data-pearl-action="primary"><Code2 :size="15" />{{ t(plazaEnabled ? 'workbench.connect' : 'workbench.manageKeys') }}<ArrowUpRight :size="14" /></RouterLink>
+    </header>
+    <div class="workspace-quickbar" data-pearl-spotlight>
+      <div class="quickbar-endpoint">
+        <span class="pearl-live-dot" aria-hidden="true" />
+        <span class="quickbar-label">{{ isZh ? 'API 接入地址' : 'API Base URL' }}</span>
+        <code>{{ gatewayBaseUrl }}</code>
+        <button type="button" class="quickbar-copy" :aria-label="isZh ? '复制 API 接入地址' : 'Copy API Base URL'" @click="copyBaseUrl">
+          <Check v-if="copiedBase" :size="13" class="pearl-pop-check" />
+          <Copy v-else :size="13" />
+          <span>{{ copiedBase ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制' : 'Copy') }}</span>
+        </button>
+      </div>
+      <div class="quickbar-links">
+        <RouterLink to="/keys" class="quickbar-chip"><KeyRound :size="13" />{{ t('workbench.manageKeys') }}</RouterLink>
+        <RouterLink v-if="plazaEnabled" to="/model-plaza" class="quickbar-chip"><Sparkles :size="13" />{{ t('workbench.browse') }}</RouterLink>
+        <RouterLink to="/monitor" class="quickbar-chip"><Activity :size="13" />{{ isZh ? '渠道监控' : 'Channel Health' }}</RouterLink>
+      </div>
+    </div>
+    <dl class="workspace-metrics pearl-stagger" :class="{ 'simple-mode': authStore.isSimpleMode }">
+      <div class="metric-with-gauge"><dt><Activity :size="14" />{{ t('dashboard.todayRequests') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_requests ?? NaN" :duration="560" /></dd><small>{{ t('common.total') }} {{ stats?.total_requests.toLocaleString() ?? '—' }}</small><PearlMicroGauge class="metric-micro-gauge" mode="spectrum" :values="recentActivitySpark" /></div>
+      <div><dt><Layers3 :size="14" />{{ t('dashboard.todayTokens') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_tokens ?? NaN" compact :duration="560" /></dd><small :title="stats?.total_tokens.toLocaleString()">{{ t('dashboard.totalTokens') }} {{ compactNumber(stats?.total_tokens ?? NaN) }}</small></div>
+      <div v-if="!authStore.isSimpleMode"><dt><Wallet :size="14" />{{ t('dashboard.todayCost') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_actual_cost ?? NaN" prefix="$" :precision="4" :duration="560" /></dd><small>{{ t('dashboard.actual') }} · USD</small></div>
+      <div class="metric-with-gauge"><dt><Gauge :size="14" />{{ t('dashboard.performance') }}</dt><dd class="metric-dot-dd"><PearlDotNumber :value="userRpmText" size="md" tone="accent" :aria-label="`RPM ${userRpmText}`" /><span>RPM</span></dd><small :title="stats?.tpm.toLocaleString()">{{ compactNumber(stats?.tpm ?? NaN) }} TPM</small><PearlMicroGauge class="metric-micro-gauge" mode="ruler" :ratio="userRpmRatio" :ideal-ratio="0.7" /></div>
+    </dl>
+    <div class="workspace-overview">
+      <div class="workspace-primary">
+        <section class="workspace-activity"><slot name="charts" /></section>
+        <section class="workspace-models" :aria-busy="historyLoading">
+          <div class="section-heading"><h2>{{ t('workbench.recent') }}</h2><RouterLink v-if="plazaEnabled" to="/model-plaza" class="section-link">{{ t('workbench.browse') }}<ArrowUpRight :size="13" /></RouterLink><RouterLink v-else-if="availableChannelsEnabled" to="/available-channels" class="section-link">{{ t('nav.availableChannels') }}<ArrowUpRight :size="13" /></RouterLink></div>
+          <p v-if="historyLoading && !historyLoaded" class="workspace-empty" role="status">{{ t('common.loading') }}</p>
+          <p v-else-if="!historyLoaded" class="workspace-empty">{{ t('workbench.historyUnavailable') }}</p>
+          <div v-else-if="sessions.length" class="session-grid pearl-stagger">
+            <RouterLink v-for="session in sessions" :key="JSON.stringify([session.model, session.group_id])" :to="plazaEnabled ? continuationRoute(session) : '/keys'" class="session-card" data-pearl-action="card">
+              <div class="session-top"><span class="session-icon"><PlatformIcon :platform="(session.group?.platform || 'unknown') as GroupPlatform" size="md" /></span><ArrowUpRight :size="15" /></div>
+              <h3>{{ session.model }}</h3><PearlGroupBadge :group-id="session.group?.id ?? session.group_id" :name="session.group?.name" :platform="session.group?.platform" />
+              <p><Clock3 :size="12" /><time :datetime="session.created_at">{{ formatDate(session.created_at) }}</time></p>
+            </RouterLink>
+          </div>
+          <div v-else class="workspace-empty"><h3>{{ t(isNew ? 'workbench.welcome' : 'workbench.empty') }}</h3><RouterLink :to="plazaEnabled ? '/keys/connect' : '/keys'" class="section-link">{{ t(plazaEnabled ? 'workbench.connect' : 'workbench.manageKeys') }}<ArrowRight :size="14" /></RouterLink></div>
+        </section>
+        <section class="workspace-recent"><slot name="recent" /></section>
+      </div>
+      <aside class="workspace-account">
+        <section v-if="!authStore.isSimpleMode" class="wallet-card">
+          <svg class="pearl-card-topo" viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M-20 180 C 60 120, 140 210, 220 130 T 350 70" fill="none" stroke="currentColor" stroke-width="1" />
+            <path d="M-20 140 C 70 80, 150 175, 240 95 T 350 35" fill="none" stroke="currentColor" stroke-width="1" />
+            <path d="M-20 100 C 80 45, 160 140, 260 55 T 350 5" fill="none" stroke="currentColor" stroke-width="1" />
+            <circle cx="272" cy="44" r="28" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 4" />
+          </svg>
+          <div class="wallet-heading"><span class="wallet-icon" data-pearl-glint="icon" aria-hidden="true"><Wallet :size="18" :stroke-width="1.6" /></span><span>{{ t('dashboard.balance') }}</span><PearlLiveBars :bars="4" tone="wallet" speed="calm" /><small>USD</small></div>
+          <p class="wallet-value"><span>$</span><b class="wallet-number"><PearlAnimatedNumber :value="user?.balance ?? NaN" :precision="2" :duration="560" /></b></p>
+          <dl v-if="user?.frozen_balance != null" class="wallet-frozen"><dt><Clock3 :size="13" />{{ isZh ? '冻结金额' : 'Frozen' }}</dt><dd>${{ user.frozen_balance.toFixed(2) }}</dd></dl>
+          <RouterLink to="/purchase" class="wallet-action" data-pearl-action="primary" data-pearl-glint="action"><span class="wallet-action-label">{{ t('dashboard.redeemCode') }}</span><ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+        </section>
+        <section class="account-card" data-pearl-spotlight>
+          <div class="section-heading"><h2>{{ t('workbench.account') }}</h2><KeyRound :size="15" /></div>
+          <dl class="account-facts"><div><dt>{{ t('dashboard.apiKeys') }}</dt><dd>{{ stats?.active_api_keys ?? '—' }} / {{ stats?.total_api_keys ?? '—' }}</dd></div><div><dt>{{ t('workbench.concurrency') }}</dt><dd>{{ user?.concurrency ?? '—' }}</dd></div><div><dt>{{ t('workbench.rpm') }}</dt><dd>{{ user?.rpm_limit || t('workbench.unlimited') }}</dd></div></dl>
+          <RouterLink to="/keys" class="section-link">{{ t('workbench.manageKeys') }}<ArrowUpRight :size="13" /></RouterLink>
+        </section>
+        <section v-if="!authStore.isSimpleMode" class="account-card subscriptions-card" data-pearl-spotlight>
+          <div class="section-heading"><h2>{{ t('workbench.subscriptions') }}</h2><Layers3 :size="15" /></div>
+          <p v-if="!subscriptions.loaded" class="muted-note" :role="subscriptions.loading ? 'status' : undefined">{{ t(subscriptions.loading ? 'common.loading' : 'common.notAvailable') }}</p>
+          <p v-else-if="!subscriptions.activeSubscriptions.length" class="muted-note">{{ t('workbench.noSubscriptions') }}</p>
+          <article v-for="subscription in subscriptions.activeSubscriptions" :key="subscription.id" class="subscription-row">
+            <PearlGroupBadge :group-id="subscription.group_id" :name="subscription.group?.name" :platform="subscription.group?.platform" />
+            <dl class="account-facts"><div v-if="subscription.group?.daily_limit_usd != null"><dt>{{ t('dashboard.platformQuota.daily') }}</dt><dd>${{ subscription.daily_usage_usd.toFixed(2) }} / ${{ subscription.group.daily_limit_usd.toFixed(2) }}</dd></div><div v-if="subscription.group?.monthly_limit_usd != null"><dt>{{ t('dashboard.platformQuota.monthly') }}</dt><dd>${{ subscription.monthly_usage_usd.toFixed(2) }} / ${{ subscription.group.monthly_limit_usd.toFixed(2) }}</dd></div><div><dt>{{ t('keys.expiresAt') }}</dt><dd>{{ subscription.expires_at ? formatDate(subscription.expires_at) : t('keys.noExpiration') }}</dd></div></dl>
+          </article>
+          <RouterLink to="/subscriptions" class="section-link">{{ t('nav.mySubscriptions') }}<ArrowUpRight :size="13" /></RouterLink>
+        </section>
+        <section class="account-card quick-ecosystem-card" data-pearl-spotlight>
+          <div class="section-heading"><h2>{{ isZh ? '快捷入口' : 'Quick Links' }}</h2><Compass :size="15" /></div>
+          <nav class="ecosystem-links">
+            <RouterLink to="/profile" class="ecosystem-link"><span>{{ isZh ? '会员等级与积分签到' : 'Membership & Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink to="/redeem" class="ecosystem-link"><span>{{ isZh ? '兑换码 / 卡密激活' : 'Redeem Code' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink to="/docs" class="ecosystem-link"><span>{{ isZh ? '接入指南与 SDK 示例' : 'API Docs & SDKs' }}</span><ArrowUpRight :size="13" /></RouterLink>
+          </nav>
+        </section>
+      </aside>
+    </div>
+    <details v-if="stats" class="workspace-details"><summary>{{ t('workbench.details') }}</summary><div class="details-body"><PearlWorkspaceDetails :stats="stats" :platform-quotas="platformQuotas" :simple="authStore.isSimpleMode" /></div></details>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Activity, ArrowRight, ArrowUpRight, Check, Clock3, Code2, Compass, Copy, Gauge, KeyRound, Layers3, Sparkles, Wallet } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
+import { useSubscriptionStore } from '@/stores/subscriptions'
+import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
+import { formatDate } from '@/utils/format'
+import { compactNumber } from '../usage/usageAnalytics'
+import { recentModelSessions, isNewWorkbenchUser, continuationRoute } from '@/components/user/dashboard/workbench'
+import PearlWorkspaceDetails from './PearlWorkspaceDetails.vue'
+import PearlAnimatedNumber from '@/ui/pearl/components/primitives/PearlAnimatedNumber.vue'
+import PearlDotNumber from '@/ui/pearl/components/primitives/PearlDotNumber.vue'
+import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
+import PearlMicroGauge from '@/ui/pearl/components/primitives/PearlMicroGauge.vue'
+import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
+import type { UserDashboardStats } from '@/api/usage'
+import type { GroupPlatform, PlatformQuotaItem, UsageLog } from '@/types'
+
+const props = defineProps<{ stats: UserDashboardStats | null; platformQuotas: PlatformQuotaItem[] | null; recentUsage: UsageLog[]; historyLoaded: boolean; historyLoading: boolean }>()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const authStore = useAuthStore()
+const appStore = useAppStore()
+const subscriptions = useSubscriptionStore()
+const user = computed(() => authStore.user)
+const headline = computed(() => {
+  const name = user.value?.username?.trim()
+  if (isZh.value) return name ? `${name}，欢迎回到工作台` : '开发者工作台'
+  return name ? `Welcome back, ${name}` : 'Developer Workbench'
+})
+const gatewayBaseUrl = computed(() => {
+  const configured = String(appStore.cachedPublicSettings?.api_base_url || appStore.apiBaseUrl || '').trim()
+  if (configured) return `${configured.replace(/\/+$/, '').replace(/\/v1$/, '')}/v1`
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://api.example.com'
+  return `${origin.replace(/\/+$/, '')}/v1`
+})
+const copiedBase = ref(false)
+async function copyBaseUrl() {
+  try {
+    await navigator.clipboard?.writeText(gatewayBaseUrl.value)
+    copiedBase.value = true
+    window.setTimeout(() => { copiedBase.value = false }, 1800)
+  } catch { /* ignore clipboard errors in restricted frames */ }
+}
+const plazaEnabled = computed(() => appStore.cachedPublicSettings?.model_plaza_enabled !== false)
+const availableChannelsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.availableChannels))
+const sessions = computed(() => recentModelSessions(props.recentUsage))
+const isNew = computed(() => props.stats != null && isNewWorkbenchUser(props.stats, props.historyLoaded, props.recentUsage))
+const userRpmText = computed(() => {
+  const v = props.stats?.rpm
+  if (!Number.isFinite(v)) return '—'
+  if (Math.abs(Number(v)) >= 100) return String(Math.round(Number(v)))
+  return Number(v).toFixed(1)
+})
+const userRpmRatio = computed(() => {
+  const v = props.stats?.rpm
+  if (!Number.isFinite(v) || Number(v) <= 0) return 0.14
+  return Math.max(0.14, Math.min(1, Number(v) / 60))
+})
+const recentActivitySpark = computed(() =>
+  (props.recentUsage ?? []).slice(0, 16).reverse().map((row) =>
+    Number((row.input_tokens || 0) + (row.output_tokens || 0) + (row.cache_read_tokens || 0) + (row.cache_creation_tokens || 0) || row.actual_cost || 1),
+  ),
+)
+onMounted(() => { if (!authStore.isSimpleMode) subscriptions.fetchActiveSubscriptions().catch(() => {}) })
+</script>
+
+<style scoped>
+.pearl-workspace{display:grid;gap:14px;min-width:0;color:var(--text)}
+.workspace-heading,.section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.eyebrow{color:var(--muted);font-size:10px;font-weight:550;letter-spacing:.15em;margin-bottom:3px}
+.workspace-heading h1{font-family:var(--font-display);font-size:clamp(22px,2vw,27px);font-weight:560;letter-spacing:-.035em;line-height:1.2;overflow-wrap:anywhere}
+.workspace-heading>div{min-width:0}
+.connect-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;font-weight:500;background:var(--accent);color:var(--on-accent,#ffffff);padding:10px 15px;border-radius:var(--radius-control,12px);white-space:nowrap}
+.workspace-quickbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 16px;border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow)}
+.quickbar-endpoint{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.quickbar-label{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.quickbar-endpoint code{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;line-height:1.45;color:var(--text);padding:4px 9px;border-radius:8px;background:var(--pearl-field,var(--surface-soft));border:1px solid var(--border);overflow-wrap:anywhere}
+.quickbar-copy{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--border));border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:11.5px;font-weight:500;cursor:pointer;transition:background .3s ease,transform .32s cubic-bezier(.22,1,.36,1)}
+.quickbar-copy:hover{background:color-mix(in srgb,var(--accent) 20%,var(--surface));transform:translateY(-1px)}
+.quickbar-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.quickbar-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:9px;background:var(--pearl-field,var(--surface-soft));color:var(--text);font-size:12px;transition:border-color .3s ease,color .3s ease,transform .32s cubic-bezier(.22,1,.36,1)}
+.quickbar-chip:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));color:var(--accent);transform:translateY(-1px)}
+.workspace-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight);overflow:hidden}
+.workspace-metrics>div{display:flex;flex-direction:column;min-width:0;padding:18px 22px}
+.workspace-metrics>div+div{border-left:1px solid var(--border)}
+.workspace-metrics dt{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px}
+.workspace-metrics dd{font-family:var(--font-display);font-size:clamp(24px,2.3vw,33px);font-weight:520;letter-spacing:-.04em;line-height:1.35;margin:8px 0 4px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums lining-nums}
+.workspace-metrics dd.metric-dot-dd{display:flex;align-items:baseline;gap:6px;min-height:42px}
+.workspace-metrics dd>span:not(.animated-number):not(.pearl-dot-number){font-size:14px;color:var(--muted);letter-spacing:0;margin:0 5px}
+.workspace-metrics small{font-size:11.5px;color:var(--muted)}
+.metric-micro-gauge{margin-top:auto;padding-top:10px}
+.workspace-metrics.simple-mode{grid-template-columns:repeat(3,minmax(0,1fr))}
+.workspace-overview{display:grid;grid-template-columns:minmax(0,1fr) 292px;align-items:start;gap:20px}
+.workspace-primary{display:grid;align-content:start;gap:20px;min-width:0}
+.workspace-activity,.workspace-account,.workspace-models,.workspace-recent{min-width:0}
+.workspace-account{display:grid;gap:16px}
+.wallet-card{position:relative;overflow:hidden;padding:20px;border:1px solid var(--wallet-border);border-radius:var(--radius-panel,16px);background:var(--wallet-surface);color:var(--wallet-text);box-shadow:inset 0 1px 0 var(--glass-highlight)}
+.wallet-card>:not(.pearl-card-topo){position:relative;z-index:1}
+.pearl-card-topo{position:absolute;inset:0;width:100%;height:100%;color:var(--wallet-text,var(--accent));opacity:.08;pointer-events:none;z-index:0}
+.wallet-heading{display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:500}
+.wallet-icon{width:33px;height:33px;flex:none;display:grid;place-items:center;border:1px solid var(--wallet-border);border-radius:10px;background:color-mix(in srgb,var(--wallet-text) 8%,transparent);color:var(--wallet-text)}
+.wallet-heading small{margin-left:auto;font-family:var(--font-mono,monospace);font-size:11px;color:var(--wallet-muted)}
+.wallet-value{display:flex;gap:7px;align-items:baseline;margin:18px 0;font-family:var(--font-display);font-size:38px;font-weight:540;line-height:1.2;letter-spacing:-.05em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums lining-nums}
+.wallet-value>span{font-size:20px;color:var(--wallet-muted)}
+.wallet-number{min-width:0;font-weight:inherit;overflow-wrap:anywhere}
+.wallet-frozen{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--wallet-muted);margin-bottom:16px}
+.wallet-frozen dt{display:flex;gap:6px;align-items:center}
+.wallet-frozen dd{color:var(--wallet-text);font-variant-numeric:tabular-nums}
+.wallet-action{display:grid;grid-template-columns:15px minmax(0,1fr) 15px;align-items:center;gap:10px;min-height:42px;border:1px solid var(--wallet-border);padding:9px 12px;font-size:12px;line-height:1.5;color:var(--wallet-text);background:color-mix(in srgb,var(--wallet-text) 8%,transparent)}
+.wallet-action-label{grid-column:2;grid-row:1;min-width:0;text-align:center;overflow-wrap:anywhere;font-weight:500}
+.wallet-action>svg{grid-column:3;grid-row:1}
+.account-card{border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);padding:20px}
+.section-heading h2{font-size:13px;font-weight:600}
+.section-heading>svg{color:var(--muted)}
+.account-facts{display:grid;gap:12px;margin:18px 0}
+.account-facts>div{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.account-facts>div>*{min-width:0}
+.account-facts dt{color:var(--muted)}
+.account-facts dd{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.section-link{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--accent)}
+.muted-note{font-size:12px;color:var(--muted);margin:18px 0}
+.subscription-row{margin-top:16px;border-bottom:1px solid var(--border)}
+.subscriptions-card>.section-link{margin-top:14px}
+.ecosystem-links{display:grid;gap:4px;margin-top:14px}
+.ecosystem-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:9px;font-size:12px;color:var(--text);transition:background-color .3s ease,color .3s ease,transform .32s cubic-bezier(.22,1,.36,1)}
+.ecosystem-link:hover{background:var(--surface-soft);color:var(--accent);transform:translateX(2px)}
+.session-grid{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px}
+.session-card{display:flex;flex:1 1 190px;flex-direction:column;min-width:0;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface);transition:border-color 320ms cubic-bezier(.22,1,.36,1),transform 340ms cubic-bezier(.22,1,.36,1);box-shadow:inset 0 1px 0 var(--glass-highlight)}
+.session-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.session-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
+.session-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surface-soft);color:var(--accent)}
+.session-card h3{font-size:14px;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.02em;margin:16px 0 10px}
+.session-card p{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:auto;padding-top:18px}
+.workspace-empty{padding:28px;border:1px dashed var(--border);border-radius:12px;font-size:12px;color:var(--muted);margin-top:16px}
+.workspace-empty h3{font-size:15px;color:var(--text);margin-bottom:14px}
+.workspace-details{border-top:1px solid var(--border);padding-top:18px;font-size:12px;color:var(--muted)}
+.workspace-details summary{cursor:pointer;width:fit-content}
+.details-body{display:grid;gap:16px;padding-top:20px}
+.pearl-workspace a:focus-visible,.workspace-details summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:5px}
+:deep(.workspace-recent>.card){border-radius:var(--radius-panel,14px);border-color:var(--border);background:var(--surface);box-shadow:none}
+:deep(.details-body .dashboard-stat-card){border-radius:10px;box-shadow:none;border-color:var(--border);background:var(--surface)}
+@media(max-width:1200px){.workspace-overview{grid-template-columns:minmax(0,1fr) 260px}.workspace-metrics>div{padding:18px}}
+@media(max-width:960px){.workspace-overview{grid-template-columns:minmax(0,1fr)}.workspace-account{order:-1;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.subscriptions-card,.quick-ecosystem-card{grid-column:1/-1}.workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-metrics>div:nth-child(3){border-left:0}.workspace-metrics>div:nth-child(n+3){border-top:1px solid var(--border)}.workspace-metrics.simple-mode>div:nth-child(3){border-top:0;border-left:1px solid var(--border)}}
+@media(max-width:560px){.workspace-heading{align-items:flex-start;gap:12px}.workspace-heading h1{font-size:22px}.connect-action{font-size:11px;padding:9px 11px;gap:5px}.workspace-metrics>div{padding:16px}.workspace-metrics dd{font-size:25px}.workspace-account{grid-template-columns:1fr}.session-card{flex-basis:100%}.session-card p{margin-top:0}.workspace-metrics dt{font-size:11px}.wallet-value{font-size:34px}.workspace-metrics.simple-mode{grid-template-columns:1fr}.workspace-metrics.simple-mode>div+div{border-left:0;border-top:1px solid var(--border)}}
+@media(max-width:420px){.workspace-heading{flex-direction:column}.workspace-metrics:not(.simple-mode)>div{padding:14px 12px}.workspace-metrics dd{font-size:23px}.workspace-metrics dt{flex-wrap:wrap}.wallet-value{font-size:30px}}
+@media(prefers-reduced-motion:reduce){.session-card,.ecosystem-link,.quickbar-chip,.quickbar-copy{transition:none}.session-card:hover,.ecosystem-link:hover,.quickbar-chip:hover,.quickbar-copy:hover{transform:none}}
+</style>

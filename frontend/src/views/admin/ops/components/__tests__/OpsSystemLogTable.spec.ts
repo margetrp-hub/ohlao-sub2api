@@ -1,8 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpsSystemLogTable from '../OpsSystemLogTable.vue'
-import LogRetentionSelect from '../LogRetentionSelect.vue'
 import enLocale from '@/i18n/locales/en'
 import zhLocale from '@/i18n/locales/zh'
 
@@ -12,6 +11,8 @@ const mockGetSystemLogSinkHealth = vi.fn()
 const mockGetRuntimeLogConfig = vi.fn()
 const mockUpdateRuntimeLogConfig = vi.fn()
 const mockShowError = vi.fn()
+const mockResetRuntimeLogConfig = vi.fn()
+enableAutoUnmount(afterEach)
 
 vi.mock('@/api/admin/ops', () => ({
   opsAPI: {
@@ -20,6 +21,7 @@ vi.mock('@/api/admin/ops', () => ({
     getSystemLogSinkHealth: (...args: any[]) => mockGetSystemLogSinkHealth(...args),
     getRuntimeLogConfig: (...args: any[]) => mockGetRuntimeLogConfig(...args),
     updateRuntimeLogConfig: (...args: any[]) => mockUpdateRuntimeLogConfig(...args),
+    resetRuntimeLogConfig: (...args: any[]) => mockResetRuntimeLogConfig(...args),
   },
 }))
 
@@ -99,6 +101,7 @@ describe('OpsSystemLogTable host support', () => {
     mockGetSystemLogSinkHealth.mockResolvedValue(sinkHealth)
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
     mockUpdateRuntimeLogConfig.mockImplementation(async config => config)
+    mockResetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
   })
 
   it('renders the host and sends it with list and cleanup filters', async () => {
@@ -146,7 +149,7 @@ describe('OpsSystemLogTable host support', () => {
 
     const label = wrapper.findAll('label').find((item) => item.text().includes('admin.ops.systemLogs.persistAccessLogs'))
     expect(label).toBeDefined()
-    expect((label!.find('input').element as HTMLInputElement).checked).toBe(false)
+    expect(label!.find('[role="switch"]').attributes('aria-checked')).toBe('false')
   })
 
   it.each([
@@ -154,12 +157,15 @@ describe('OpsSystemLogTable host support', () => {
     ['en', enLocale],
   ])('defines the Host translation for %s', (_name, locale) => {
     expect(locale.admin.ops.systemLogs.host).toBe('Host')
+    expect(locale.common.loadFailed).toBeTruthy()
+    expect(locale.common.retry).toBeTruthy()
   })
 })
 
 
 describe('rolling log retention settings', () => {
   const mountTable = () => mount(OpsSystemLogTable, {
+    attachTo: document.body,
     global: { stubs: { Select: SelectStub, Pagination: PaginationStub } }
   })
   const saveButton = (wrapper: ReturnType<typeof mountTable>) => wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.saveAndApply')!
@@ -170,15 +176,46 @@ describe('rolling log retention settings', () => {
     mockGetSystemLogSinkHealth.mockResolvedValue(sinkHealth)
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
     mockUpdateRuntimeLogConfig.mockImplementation(async config => config)
+    mockResetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
+  })
+
+  it('opens settings on demand and keeps unsaved edits visible through a failed save', async () => {
+    mockUpdateRuntimeLogConfig.mockRejectedValueOnce(new Error('temporary')).mockImplementationOnce(async config => config)
+    const wrapper = mountTable()
+    await flushPromises()
+    const toggle = wrapper.get('[data-testid="log-settings-toggle"]')
+    const panel = wrapper.get('#pearl-log-settings-panel')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(panel.isVisible()).toBe(false)
+    await toggle.trigger('click')
+    expect(panel.isVisible()).toBe(true)
+    const requestDays = wrapper.findAll('.pearl-log-retention input')[1]!
+    await requestDays.setValue('180')
+    expect(toggle.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.pearl-log-settings-unsaved').text()).toBe('opsControls.unsavedChanges')
+    await toggle.trigger('click')
+    expect(panel.isVisible()).toBe(true)
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(panel.isVisible()).toBe(true)
+    expect((requestDays.element as HTMLInputElement).valueAsNumber).toBe(180)
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(toggle.attributes('disabled')).toBeUndefined()
+    await toggle.trigger('click')
+    expect(panel.isVisible()).toBe(false)
+    await toggle.trigger('click')
+    expect((requestDays.element as HTMLInputElement).valueAsNumber).toBe(180)
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenLastCalledWith(expect.objectContaining({ request_retention_days: 180 }))
   })
 
   it('loads and saves separate operations and request retention windows', async () => {
     const wrapper = mountTable()
     await flushPromises()
-    const fields = wrapper.findAllComponents(LogRetentionSelect)
-    expect(fields.map(field => field.props('modelValue'))).toEqual([30, 90])
-    fields[0]!.vm.$emit('update:modelValue', 7)
-    fields[1]!.vm.$emit('update:modelValue', 180)
+    const fields = wrapper.findAll('.pearl-log-retention input')
+    expect(fields.map(field => (field.element as HTMLInputElement).valueAsNumber)).toEqual([30, 90])
+    await fields[0]!.setValue('7')
+    await fields[1]!.setValue('180')
     await saveButton(wrapper).trigger('click')
     await flushPromises()
     expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ retention_days: 7, request_retention_days: 180 }))
@@ -188,14 +225,14 @@ describe('rolling log retention settings', () => {
   it('supports forever and rejects fractional or empty custom days', async () => {
     const wrapper = mountTable()
     await flushPromises()
-    const requestField = wrapper.findAllComponents(LogRetentionSelect)[1]!
-    requestField.vm.$emit('update:modelValue', 0)
+    const requestField = wrapper.findAll('.pearl-log-retention input')[1]!
+    await requestField.setValue('0')
     await saveButton(wrapper).trigger('click')
     await flushPromises()
     expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ request_retention_days: 0 }))
     mockUpdateRuntimeLogConfig.mockClear()
     for (const value of [1.5, Number.NaN, -1, 3651]) {
-      requestField.vm.$emit('update:modelValue', value)
+      await requestField.setValue(Number.isNaN(value) ? '' : String(value))
       await saveButton(wrapper).trigger('click')
     }
     expect(mockUpdateRuntimeLogConfig).not.toHaveBeenCalled()
@@ -212,4 +249,82 @@ describe('rolling log retention settings', () => {
     expect(mockUpdateRuntimeLogConfig).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('recovers from a failed load using the visible retry and enables saving only after success', async () => {
+    mockGetRuntimeLogConfig.mockRejectedValueOnce(new Error('temporary')).mockResolvedValueOnce({ ...runtimeConfig, retention_days: 14 })
+    const wrapper = mountTable()
+    await flushPromises()
+    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    await wrapper.get('.pearl-log-retry button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.pearl-log-retry').exists()).toBe(false)
+    expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ retention_days: 14 }))
+  })
+
+  it('preserves edits after a failed save and retries the same config', async () => {
+    mockUpdateRuntimeLogConfig.mockRejectedValueOnce(new Error('temporary')).mockImplementationOnce(async config => config)
+    const wrapper = mountTable()
+    await flushPromises()
+    await wrapper.findAll('.pearl-log-retention input')[1]!.setValue('180')
+    await wrapper.get('#pearl-log-persist_access_logs').trigger('click')
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(mockShowError).toHaveBeenCalledWith('admin.ops.systemLogs.runtimeConfigSaveFailed')
+    expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    expect((wrapper.findAll('.pearl-log-retention input')[1]!.element as HTMLInputElement).valueAsNumber).toBe(180)
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenLastCalledWith(expect.objectContaining({ request_retention_days: 180, persist_access_logs: true }))
+  })
+
+  it('rejects invalid operations-log retention without losing the request retention selection', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    const fields = wrapper.findAll('.pearl-log-retention input')
+    for (const value of ['0', '1.5', '', '-1', '3651']) {
+      await fields[0]!.setValue(value)
+      await saveButton(wrapper).trigger('click')
+    }
+    expect(mockUpdateRuntimeLogConfig).not.toHaveBeenCalled()
+    expect((fields[1]!.element as HTMLInputElement).valueAsNumber).toBe(90)
+  })
+
+  it('keeps reset cancellable and recovers from reset failure', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    mockResetRuntimeLogConfig.mockRejectedValueOnce(new Error('temporary')).mockResolvedValueOnce(runtimeConfig)
+    const wrapper = mountTable()
+    await flushPromises()
+    const reset = wrapper.get('.pearl-log-reset')
+    await wrapper.findAll('.pearl-log-retention input')[0]!.setValue('14')
+    await reset.trigger('click')
+    expect(mockResetRuntimeLogConfig).not.toHaveBeenCalled()
+    await reset.trigger('click')
+    await flushPromises()
+    expect(mockShowError).toHaveBeenCalledWith('admin.ops.systemLogs.runtimeConfigResetFailed')
+    expect((wrapper.findAll('.pearl-log-retention input')[0]!.element as HTMLInputElement).valueAsNumber).toBe(14)
+    await reset.trigger('click')
+    await flushPromises()
+    expect((wrapper.findAll('.pearl-log-retention input')[0]!.element as HTMLInputElement).valueAsNumber).toBe(30)
+    expect(confirm).toHaveBeenCalled()
+  })
+
+  it('makes a successful reset usable after the initial config load failed', async () => {
+    mockGetRuntimeLogConfig.mockRejectedValueOnce(new Error('temporary'))
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const wrapper = mountTable()
+    await flushPromises()
+    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    await wrapper.get('.pearl-log-reset').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.pearl-log-retry').exists()).toBe(false)
+    expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    await wrapper.findAll('.pearl-log-retention input')[1]!.setValue('180')
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenLastCalledWith(expect.objectContaining({ request_retention_days: 180 }))
+  })
+
 })

@@ -82,6 +82,23 @@ function metrics(requestCount: number): MonitorMetric {
 }
 
 describe('RelayPulseMatrix', () => {
+  it('renders no-sample TTFT as neutral while preserving other failing signals', async () => {
+    const absent = { ...metrics(0), ttft: { sample_count: 0, p50_ms: null, p95_ms: null, avg_ms: null } }
+    const noTtft = { ...health, overall: 'healthy' as const, error_rate: 'healthy' as const, ttft: 'critical' as const, ttft_score: 0 }
+    const wrapper = mount(RelayPulseMatrix, { props: {
+      rows: [{ platform: 'minimax', group_id: 1, metrics: absent, health: noTtft, buckets: [
+        { bucket_start: '2026-08-01T00:00:00Z', metrics: absent, health: noTtft },
+        { bucket_start: '2026-08-01T00:01:00Z', metrics: absent, health: { ...noTtft, error_rate: 'critical' } },
+      ] }],
+      coverage: { requested_start: '2026-08-01T00:00:00Z', requested_end: '2026-08-01T00:02:00Z', data_through: '2026-08-01T00:02:00Z', bucket_seconds: 60, coverage_complete: true, aggregation_lag_seconds: 0, computed_at: '2026-08-01T00:02:00Z' },
+      healthMode: 'overall',
+    } })
+    expect(wrapper.findAll('.pulse-cell').map(cell => cell.classes().find(name => name.startsWith('health-')))).toEqual(['health-healthy', 'health-critical'])
+    expect(wrapper.get('.matrix-row .status-dot').classes()).toContain('health-healthy')
+    await wrapper.setProps({ healthMode: 'ttft' })
+    expect(wrapper.findAll('.pulse-cell').every(cell => cell.classes().includes('health-unknown'))).toBe(true)
+    wrapper.unmount()
+  })
   it('shows privacy-safe hover tooltips and multi-band colors without click modal', async () => {
     const wrapper = mount(RelayPulseMatrix, {
       props: {
@@ -130,10 +147,10 @@ describe('RelayPulseMatrix', () => {
     expect(header).toContain('首 Token')
     expect(header).toContain('每秒 Token')
     expect(header).toContain('缓存率')
-    // Multi-band class from score 52 → score5
-    expect(cells[0].classes().some((c) => c.startsWith('health-score'))).toBe(true)
+    // Overall mode follows the API threshold status rather than rounded score bands.
+    expect(cells[0].classes()).toContain('health-warning')
     // Redacted user payloads may have request_count=0 but still include score.
-    expect(cells[1].classes().some((c) => c.startsWith('health-score'))).toBe(true)
+    expect(cells[1].classes()).toContain('health-warning')
     expect(cells[2].classes()).toContain('health-unknown')
 
     // No click-to-open modal

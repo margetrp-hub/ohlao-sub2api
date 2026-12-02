@@ -107,7 +107,7 @@ func TestExportDataIncludesSecrets(t *testing.T) {
 			Platform:    service.PlatformOpenAI,
 			Type:        service.AccountTypeOAuth,
 			Credentials: map[string]any{"token": "secret"},
-			Extra:       map[string]any{"note": "x"},
+			Extra:       map[string]any{"note": "x", "codex_turn_ticket:gpt-6-astra": map[string]any{"state": "private-state-material"}, "codex_harvest_proxy_url": "http://user:private-password@proxy.example"},
 			ProxyID:     &proxyID,
 			Concurrency: 3,
 			Priority:    50,
@@ -119,6 +119,8 @@ func TestExportDataIncludesSecrets(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts/data", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
+	require.NotContains(t, rec.Body.String(), "private-state-material")
+	require.NotContains(t, rec.Body.String(), "private-password")
 
 	var resp dataResponse
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
@@ -304,6 +306,7 @@ func TestImportDataReusesProxyAndSkipsDefaultGroup(t *testing.T) {
 			},
 		},
 		"skip_default_group_bind": true,
+		"group_ids":               []int64{42},
 	}
 
 	body, _ := json.Marshal(dataPayload)
@@ -316,4 +319,6 @@ func TestImportDataReusesProxyAndSkipsDefaultGroup(t *testing.T) {
 	require.Len(t, adminSvc.createdProxies, 0)
 	require.Len(t, adminSvc.createdAccounts, 1)
 	require.True(t, adminSvc.createdAccounts[0].SkipDefaultGroupBind)
+	require.Equal(t, []int64{42}, adminSvc.createdAccounts[0].GroupIDs)
+	require.NotContains(t, adminSvc.createdAccounts[0].Extra, "codex_ticket_config")
 }

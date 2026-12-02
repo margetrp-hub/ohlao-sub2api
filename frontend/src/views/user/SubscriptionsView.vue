@@ -1,264 +1,102 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <!-- Loading State -->
-      <div v-if="loading" class="flex justify-center py-12">
-        <div
-          class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
-        ></div>
+    <PearlAccountPage :title="t('nav.mySubscriptions')">
+      <template #actions><button class="btn btn-secondary" :disabled="loading" @click="loadSubscriptions"><Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />{{ t('common.refresh') }}</button></template>
+      <div v-if="loadError" class="pearl-account-error-state" role="alert"><span>{{ t('userSubscriptions.failedToLoad') }}</span><button class="btn btn-secondary" :disabled="loading" @click="loadSubscriptions">{{ t('common.tryAgain') }}</button></div>
+      <div v-if="loading && !subscriptions.length" class="flex justify-center py-12" role="status"><span class="h-7 w-7 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" /><span class="sr-only">{{ t('common.loading') }}</span></div>
+      <div v-else-if="!subscriptions.length && !loadError" class="pearl-account-surface p-12 text-center">
+        <Icon name="creditCard" size="xl" class="mx-auto mb-4 text-gray-400" />
+        <h2 class="text-base font-medium">{{ t('userSubscriptions.noActiveSubscriptions') }}</h2>
       </div>
-
-      <!-- Empty State -->
-      <div v-else-if="subscriptions.length === 0" class="card p-12 text-center">
-        <div
-          class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700"
-        >
-          <Icon name="creditCard" size="xl" class="text-gray-400" />
-        </div>
-        <h3 class="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
-          {{ t('userSubscriptions.noActiveSubscriptions') }}
-        </h3>
-        <p class="text-gray-500 dark:text-dark-400">
-          {{ t('userSubscriptions.noActiveSubscriptionsDesc') }}
-        </p>
-      </div>
-
-      <!-- Subscriptions Grid -->
-      <div v-else class="grid gap-6 lg:grid-cols-2">
-        <div
-          v-for="subscription in subscriptions"
-          :key="subscription.id"
-          class="overflow-hidden rounded-2xl border bg-white dark:bg-dark-800"
-          :class="platformBorderClass(subscription.group?.platform || '')"
-        >
-          <!-- Header -->
-          <div
-            class="flex items-center justify-between border-b border-gray-100 p-4 dark:border-dark-700"
+      <template v-else>
+        <section class="pearl-subscriptions-summary">
+          <div class="pearl-subscriptions-summary-stats">
+            <div class="pearl-subscriptions-stat">
+              <span>{{ isZh ? '全部订阅' : 'Total plans' }}</span>
+              <strong>{{ subscriptions.length }}</strong>
+            </div>
+            <div class="pearl-subscriptions-stat">
+              <span>{{ t('userSubscriptions.status.active') }}</span>
+              <strong class="is-active">{{ activeCount }}</strong>
+            </div>
+            <div class="pearl-subscriptions-stat">
+              <span>{{ t('userSubscriptions.unlimited') }}</span>
+              <strong>{{ unlimitedCount }}</strong>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            @click="router.push({ path: '/purchase', query: { tab: 'subscription' } })"
           >
-            <div class="flex items-center gap-3">
-              <div :class="['h-1.5 w-1.5 shrink-0 rounded-full', platformAccentDotClass(subscription.group?.platform || '')]" />
-              <div>
-                <div class="flex items-center gap-2">
-                  <h3 class="font-semibold text-gray-900 dark:text-white">
-                    {{ subscription.group?.name || `Group #${subscription.group_id}` }}
-                  </h3>
-                  <span :class="['rounded-md border px-2 py-0.5 text-[11px] font-medium', platformBadgeClass(subscription.group?.platform || '')]">
-                    {{ platformLabel(subscription.group?.platform || '') }}
-                  </span>
+            {{ isZh ? '选购更多订阅' : 'Browse Plans' }}
+            <Icon name="arrowRight" size="sm" />
+          </button>
+        </section>
+
+        <div class="pearl-subscriptions-list">
+          <article v-for="subscription in subscriptions" :key="subscription.id" class="pearl-subscription-card">
+            <header class="pearl-subscription-head">
+              <div class="pearl-subscription-identity">
+                <div class="pearl-subscription-title">
+                  <i :class="platformAccentDotClass(subscription.group?.platform || '')" />
+                  <h2>{{ subscription.group?.name || `Group #${subscription.group_id}` }}</h2>
                 </div>
-                <p v-if="subscription.group?.description" class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
-                  {{ subscription.group.description }}
-                </p>
-                <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-gray-400 dark:text-gray-500">
-                  <span>{{ t('payment.planCard.rate') }}: ×{{ subscription.group?.rate_multiplier ?? 1 }}</span>
-                  <span v-if="subscriptionHasPeakRate(subscription)" class="text-amber-700 dark:text-amber-300">
-                    {{ t('payment.planCard.peakRate') }}: {{ subscriptionPeakRateLabel(subscription) }}
-                  </span>
+                <div class="pearl-subscription-meta">
+                  <span :class="['rounded-md border px-2 py-0.5 text-[11px]', platformBadgeClass(subscription.group?.platform || '')]">{{ platformLabel(subscription.group?.platform || '') }}</span>
+                  <span class="pearl-subscription-rate">{{ t('payment.planCard.rate') }} ×{{ subscription.group?.rate_multiplier ?? 1 }}</span>
                 </div>
+                <p v-if="subscription.group?.description" class="pearl-subscription-description">{{ subscription.group.description }}</p>
+                <span v-if="subscriptionHasPeakRate(subscription)" class="text-xs text-amber-700 dark:text-amber-300">{{ t('payment.planCard.peakRate') }}: {{ subscriptionPeakRateLabel(subscription) }}</span>
               </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span
-                :class="[
-                  'rounded-full px-2 py-0.5 text-xs font-medium',
-                  subscription.status === 'active'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                    : subscription.status === 'expired'
-                      ? 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-400'
-                      : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
-                ]"
-              >
-                {{ t(`userSubscriptions.status.${subscription.status}`) }}
-              </span>
-              <button
-                v-if="subscription.status === 'active'"
-                :class="['rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors', platformButtonClass(subscription.group?.platform || '')]"
-                @click="router.push({ path: '/purchase', query: { tab: 'subscription', group: String(subscription.group_id) } })"
-              >
-                {{ t('payment.renewNow') }}
-              </button>
-            </div>
-          </div>
+              <span :class="['badge shrink-0', subscription.status === 'active' ? 'badge-success' : subscription.status === 'expired' ? 'badge-gray' : 'badge-danger']">{{ t(`userSubscriptions.status.${subscription.status}`) }}</span>
+            </header>
 
-          <!-- Usage Progress -->
-          <div class="space-y-4 p-4">
-            <!-- Expiration Info -->
-            <div v-if="subscription.expires_at" class="flex items-center justify-between text-sm">
-              <span class="text-gray-500 dark:text-dark-400">{{
-                t('userSubscriptions.expires')
-              }}</span>
-              <span :class="getExpirationClass(subscription.expires_at)">
-                {{ formatExpirationDate(subscription.expires_at) }}
-              </span>
-            </div>
-            <div v-else class="flex items-center justify-between text-sm">
-              <span class="text-gray-500 dark:text-dark-400">{{
-                t('userSubscriptions.expires')
-              }}</span>
-              <span class="text-gray-700 dark:text-gray-300">{{
-                t('userSubscriptions.noExpiration')
-              }}</span>
-            </div>
-
-            <!-- Daily Usage -->
-            <div v-if="subscription.group?.daily_limit_usd" class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('userSubscriptions.daily') }}
-                </span>
-                <span class="text-sm text-gray-500 dark:text-dark-400">
-                  ${{ (subscription.daily_usage_usd || 0).toFixed(2) }} / ${{
-                    subscription.group.daily_limit_usd.toFixed(2)
-                  }}
-                </span>
-              </div>
-              <div class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                <div
-                  class="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
-                  :class="
-                    getProgressBarClass(
-                      subscription.daily_usage_usd,
-                      subscription.group.daily_limit_usd
-                    )
-                  "
-                  :style="{
-                    width: getProgressWidth(
-                      subscription.daily_usage_usd,
-                      subscription.group.daily_limit_usd
-                    )
-                  }"
-                ></div>
-              </div>
-              <p
-                v-if="subscription.daily_window_start"
-                class="text-xs text-gray-500 dark:text-dark-400"
-              >
-                {{ formatDailyUsageWindow(subscription) }}
-              </p>
-            </div>
-
-            <!-- Weekly Usage -->
-            <div v-if="subscription.group?.weekly_limit_usd" class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('userSubscriptions.weekly') }}
-                </span>
-                <span class="text-sm text-gray-500 dark:text-dark-400">
-                  ${{ (subscription.weekly_usage_usd || 0).toFixed(2) }} / ${{
-                    subscription.group.weekly_limit_usd.toFixed(2)
-                  }}
-                </span>
-              </div>
-              <div class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                <div
-                  class="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
-                  :class="
-                    getProgressBarClass(
-                      subscription.weekly_usage_usd,
-                      subscription.group.weekly_limit_usd
-                    )
-                  "
-                  :style="{
-                    width: getProgressWidth(
-                      subscription.weekly_usage_usd,
-                      subscription.group.weekly_limit_usd
-                    )
-                  }"
-                ></div>
-              </div>
-              <p
-                v-if="subscription.weekly_window_start"
-                class="text-xs text-gray-500 dark:text-dark-400"
-              >
-                {{
-                  t('userSubscriptions.resetIn', {
-                    time: formatResetTime(subscription.weekly_window_start, 168)
-                  })
-                }}
-              </p>
-            </div>
-
-            <!-- Monthly Usage -->
-            <div v-if="subscription.group?.monthly_limit_usd" class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('userSubscriptions.monthly') }}
-                </span>
-                <span class="text-sm text-gray-500 dark:text-dark-400">
-                  ${{ (subscription.monthly_usage_usd || 0).toFixed(2) }} / ${{
-                    subscription.group.monthly_limit_usd.toFixed(2)
-                  }}
-                </span>
-              </div>
-              <div class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                <div
-                  class="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
-                  :class="
-                    getProgressBarClass(
-                      subscription.monthly_usage_usd,
-                      subscription.group.monthly_limit_usd
-                    )
-                  "
-                  :style="{
-                    width: getProgressWidth(
-                      subscription.monthly_usage_usd,
-                      subscription.group.monthly_limit_usd
-                    )
-                  }"
-                ></div>
-              </div>
-              <p
-                v-if="subscription.monthly_window_start"
-                class="text-xs text-gray-500 dark:text-dark-400"
-              >
-                {{
-                  t('userSubscriptions.resetIn', {
-                    time: formatResetTime(subscription.monthly_window_start, 720)
-                  })
-                }}
-              </p>
-            </div>
-
-            <!-- No limits configured - Unlimited badge -->
-            <div
-              v-if="
-                !subscription.group?.daily_limit_usd &&
-                !subscription.group?.weekly_limit_usd &&
-                !subscription.group?.monthly_limit_usd
-              "
-              class="flex items-center justify-center rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 py-6 dark:from-emerald-900/20 dark:to-teal-900/20"
-            >
-              <div class="flex items-center gap-3">
-                <span class="text-4xl text-emerald-600 dark:text-emerald-400">∞</span>
-                <div>
-                  <p class="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                    {{ t('userSubscriptions.unlimited') }}
-                  </p>
-                  <p class="text-xs text-emerald-600/70 dark:text-emerald-400/70">
-                    {{ t('userSubscriptions.unlimitedDesc') }}
-                  </p>
+            <div class="pearl-subscription-main">
+              <div class="pearl-subscription-quotas">
+                <PearlSubscriptionQuota v-if="subscription.group?.daily_limit_usd" :label="t('userSubscriptions.daily')" :used="subscription.daily_usage_usd" :limit="subscription.group.daily_limit_usd" :reset="subscription.daily_window_start ? formatDailyUsageWindow(subscription) : undefined" />
+                <PearlSubscriptionQuota v-if="subscription.group?.weekly_limit_usd" :label="t('userSubscriptions.weekly')" :used="subscription.weekly_usage_usd" :limit="subscription.group.weekly_limit_usd" :reset="subscription.weekly_window_start ? t('userSubscriptions.resetIn', { time: formatResetTime(subscription.weekly_window_start, 168) }) : undefined" />
+                <PearlSubscriptionQuota v-if="subscription.group?.monthly_limit_usd" :label="t('userSubscriptions.monthly')" :used="subscription.monthly_usage_usd" :limit="subscription.group.monthly_limit_usd" :reset="subscription.monthly_window_start ? t('userSubscriptions.resetIn', { time: formatResetTime(subscription.monthly_window_start, 720) }) : undefined" />
+                <div v-if="!subscription.group" class="pearl-subscription-unlimited"><span>{{ t('common.noData') }}</span></div>
+                <div v-else-if="!subscription.group.daily_limit_usd && !subscription.group.weekly_limit_usd && !subscription.group.monthly_limit_usd" class="pearl-subscription-unlimited">
+                  <strong>∞</strong>
+                  <div>
+                    <span>{{ t('userSubscriptions.unlimited') }}</span>
+                    <p>{{ isZh ? '不限日 / 周 / 月额度，按套餐有效期畅用' : 'No daily, weekly, or monthly cap during active term' }}</p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+
+            <footer class="pearl-subscription-footer">
+              <div class="pearl-subscription-expiry">
+                <span>{{ t('userSubscriptions.expires') }}</span>
+                <strong v-if="subscription.expires_at" :class="getExpirationClass(subscription.expires_at)">{{ formatExpirationDate(subscription.expires_at) }}</strong>
+                <strong v-else>{{ t('userSubscriptions.noExpiration') }}</strong>
+              </div>
+              <button v-if="subscription.status === 'active'" class="btn btn-secondary" @click="router.push({ path: '/purchase', query: { tab: 'subscription', group: String(subscription.group_id) } })">{{ t('payment.renewNow') }}<Icon name="arrowRight" size="sm" /></button>
+            </footer>
+          </article>
         </div>
-      </div>
-    </div>
+      </template>
+    </PearlAccountPage>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
+import PearlSubscriptionQuota from '@/ui/pearl/components/account/PearlSubscriptionQuota.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
-import { platformBorderClass, platformBadgeClass, platformButtonClass, platformLabel } from '@/utils/platformColors'
+import { platformBadgeClass, platformLabel } from '@/utils/platformColors'
 import {
   getExpirationDateRelation,
   getRemainingDurationParts,
@@ -276,12 +114,16 @@ function platformAccentDotClass(p: string): string {
   }
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const router = useRouter()
 const appStore = useAppStore()
 
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
+const loadError = ref(false)
+const activeCount = computed(() => subscriptions.value.filter(s => s.status === 'active').length)
+const unlimitedCount = computed(() => subscriptions.value.filter(s => s.group && !s.group.daily_limit_usd && !s.group.weekly_limit_usd && !s.group.monthly_limit_usd).length)
 
 function subscriptionHasPeakRate(subscription: UserSubscription): boolean {
   return hasPeakRate(subscription.group)
@@ -294,27 +136,15 @@ function subscriptionPeakRateLabel(subscription: UserSubscription): string {
 async function loadSubscriptions() {
   try {
     loading.value = true
+    loadError.value = false
     subscriptions.value = await subscriptionsAPI.getMySubscriptions()
   } catch (error) {
+    loadError.value = true
     console.error('Failed to load subscriptions:', error)
     appStore.showError(t('userSubscriptions.failedToLoad'))
   } finally {
     loading.value = false
   }
-}
-
-function getProgressWidth(used: number | undefined, limit: number | null | undefined): string {
-  if (!limit || limit === 0) return '0%'
-  const percentage = Math.min(((used || 0) / limit) * 100, 100)
-  return `${percentage}%`
-}
-
-function getProgressBarClass(used: number | undefined, limit: number | null | undefined): string {
-  if (!limit || limit === 0) return 'bg-gray-400'
-  const percentage = ((used || 0) / limit) * 100
-  if (percentage >= 90) return 'bg-red-500'
-  if (percentage >= 70) return 'bg-orange-500'
-  return 'bg-green-500'
 }
 
 function formatExpirationDate(expiresAt: string): string {

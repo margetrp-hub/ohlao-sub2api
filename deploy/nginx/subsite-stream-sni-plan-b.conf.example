@@ -1,0 +1,126 @@
+# =============================================================================
+# Sub2API Multi-Tenant Subsite SNI Router + Loopback Caddy Ingress (Plan B)
+# =============================================================================
+# Traffic model (single public IP):
+#   1) Public :443 -> Nginx stream (`ssl_preread on`):
+#        - known main domains (e.g. ai.example.com, api.example.com) -> main HTTPS chain / WAF
+#        - unknown custom subsite SNI -> local Caddy 127.0.0.1:10443 (PROXY protocol)
+#   2) Public :80 -> /.well-known/acme-challenge/ -> local Caddy 127.0.0.1:10080
+#   3) Caddy verifies custom domain via loopback proxy :8445 (/internal/subsites/tls-ask)
+#      and forwards verified traffic to :8447 with X-Subsite-Host + X-Subsite-Edge-Secret.
+# =============================================================================
+
+stream {
+    map $ssl_preread_server_name $subsite_sni_backend {
+        ai.example.com  main_https_backend;
+        api.example.com main_https_backend;
+        default         subsite_caddy_https;
+    }
+
+    upstream main_https_backend {
+        server 127.0.0.1:18443 max_fails=0;
+    }
+
+    upstream subsite_caddy_https {
+        server 127.0.0.1:10443 max_fails=0;
+    }
+
+    server {
+        listen 443 reuseport;
+        listen [::]:443 reuseport;
+
+        ssl_preread on;
+        proxy_connect_timeout 5s;
+        proxy_timeout 10m;
+        proxy_protocol on;
+        proxy_pass $subsite_sni_backend;
+    }
+}
+
+# HTTP :80 ACME HTTP-01 challenge + HTTPS redirect
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    location ^~ /.well-known/acme-challenge/ {
+        proxy_pass http://127.0.0.1:10080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Subsite-Edge-Secret "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 15s;
+    }
+
+    location / {
+        return 308 https://$host$request_uri;
+    }
+}
+
+# Loopback-only internal ingress: Caddy -> sub2api upstream
+server {
+    listen 127.0.0.1:8447;
+    server_name _;
+
+    if ($http_x_subsite_edge_secret != "REPLACE_WITH_SUBSITE_EDGE_SECRET") {
+        return 403;
+    }
+
+    client_max_body_size 256m;
+
+    location ^~ /internal/ {
+        return 403;
+    }
+
+    location / {
+        proxy_pass http://sub2api_backend;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+
+        proxy_set_header Host $http_x_subsite_host;
+        proxy_set_header X-Subsite-Host $http_x_subsite_host;
+        proxy_set_header X-Subsite-Edge-Secret $http_x_subsite_edge_secret;
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Real-IP $http_x_real_ip;
+        proxy_set_header X-Forwarded-For $http_x_real_ip;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+
+# Loopback-only TLS ask proxy for Caddy On-Demand TLS
+server {
+    listen 127.0.0.1:8445;
+    server_name _;
+
+    location = /internal/subsites/tls-ask {
+        proxy_pass http://sub2api_backend/internal/subsites/tls-ask$is_args$args;
+        proxy_http_version 1.1;
+        proxy_set_header Host 127.0.0.1;
+        proxy_set_header X-Subsite-Edge-Secret "REPLACE_WITH_SUBSITE_EDGE_SECRET";
+        proxy_set_header X-Subsite-Host "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 5s;
+    }
+
+    location / {
+        return 404;
+    }
+}
+
+# Mandatory main-site hardening:
+#   1) location ^~ /internal/subsites/ { return 403; }
+#   2) In every main-site proxy location:
+#      proxy_set_header X-Subsite-Edge-Secret "";
+#      proxy_set_header X-Subsite-Host "";
+#      proxy_set_header X-Forwarded-Host "";

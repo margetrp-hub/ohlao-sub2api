@@ -1,0 +1,1019 @@
+<template>
+  <AppLayout>
+    <TablePageLayout class="pearl-admin-page" surface-kind="subsites">
+      <template #actions>
+        <div class="pearl-admin-command-group pearl-admin-command-grid">
+          <button
+            class="btn btn-secondary"
+            :disabled="loading"
+            :title="t('subsite.common.refresh')"
+            @click="refreshCurrentTab"
+          >
+            <RefreshCw :size="15" :class="{ 'animate-spin': loading }" />
+            <span>{{ t('subsite.common.refresh') }}</span>
+          </button>
+          <button
+            v-if="activeTab === 'subsites'"
+            class="btn btn-primary"
+            @click="openCreateDialog"
+          >
+            <Plus :size="15" />
+            <span>{{ t('subsite.admin.actions.createSubsite') }}</span>
+          </button>
+        </div>
+      </template>
+
+      <template #filters>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="pearl-segment-switch" role="tablist">
+            <button
+              v-for="tab in tabs"
+              :key="tab.id"
+              type="button"
+              :aria-pressed="activeTab === tab.id"
+              @click="switchTab(tab.id)"
+            >
+              {{ tab.label }}
+              <span
+                v-if="tab.badge && tab.badge > 0"
+                class="badge badge-warning ml-1.5 px-1.5 py-0.5 text-[11px] font-semibold"
+              >
+                {{ tab.badge }}
+              </span>
+            </button>
+          </div>
+
+          <div v-if="activeTab === 'subsites'" class="flex flex-wrap items-center gap-2">
+            <input
+              v-model="searchQuery"
+              type="text"
+              class="input w-64"
+              :placeholder="t('subsite.common.searchPlaceholder')"
+              @keyup.enter="loadSubsites(1)"
+            />
+            <select v-model="statusFilter" class="input w-36" @change="loadSubsites(1)">
+              <option value="">{{ t('subsite.common.all') }}</option>
+              <option value="active">{{ t('subsite.common.active') }}</option>
+              <option value="pending">{{ t('subsite.common.pending') }}</option>
+              <option value="suspended">{{ t('subsite.common.suspended') }}</option>
+              <option value="closed">{{ t('subsite.common.closed') }}</option>
+            </select>
+            <div class="flex items-center gap-2 text-sm text-[var(--muted)]">
+              <Toggle v-model="awaitingOnly" @update:model-value="loadSubsites(1)" />
+              <span>{{ t('subsite.admin.filters.awaitingDomainsOnly') }}</span>
+            </div>
+          </div>
+
+          <div v-else-if="activeTab === 'applications'" class="flex flex-wrap items-center gap-2">
+            <input
+              v-model="appSearch"
+              type="text"
+              class="input w-56"
+              :placeholder="t('subsite.common.searchPlaceholder')"
+              @keyup.enter="loadApplications(1)"
+            />
+            <select v-model="appStatus" class="input w-36" @change="loadApplications(1)">
+              <option value="">{{ t('subsite.common.all') }}</option>
+              <option value="pending">{{ t('subsite.common.pending') }}</option>
+              <option value="approved">{{ t('subsite.common.approved') }}</option>
+              <option value="rejected">{{ t('subsite.common.rejected') }}</option>
+            </select>
+          </div>
+        </div>
+      </template>
+
+      <template #table>
+        <div class="space-y-4 p-4">
+        <!-- Summary Strip -->
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.totalSubsites') }}</p>
+            <p class="mt-1 text-xl font-semibold text-[var(--text)]">{{ subsitesTotal }}</p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.awaitingDomains') }}</p>
+            <p class="mt-1 text-xl font-semibold" style="color: var(--warning);">
+              {{ adminConfig?.awaiting_domain_count ?? 0 }}
+            </p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.edgeReady') }}</p>
+            <p
+              class="mt-1 text-sm font-medium"
+              :style="{ color: adminConfig?.edge_secret_ready ? 'var(--success)' : 'var(--danger)' }"
+            >
+              {{ adminConfig?.edge_secret_ready ? t('subsite.admin.stats.edgeConfigured') : t('subsite.admin.stats.edgeMissing') }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Tab 1: Subsites -->
+        <div v-if="activeTab === 'subsites'" class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.id') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.siteName') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.owner') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.status') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.rebateMode') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.maxMarkup') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.domains') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.users') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.wallet') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 text-right">{{ t('subsite.common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!subsites.length">
+                <td colspan="10" class="px-4 py-10 text-center text-[var(--muted)]">
+                  {{ loading ? t('subsite.common.loading') : t('subsite.common.empty') }}
+                </td>
+              </tr>
+              <tr v-for="item in subsites" :key="item.id" class="hover:bg-[var(--surface-soft)]/50">
+                <td class="px-4 py-3 font-mono text-xs">#{{ item.id }}</td>
+                <td class="px-4 py-3">
+                  <div class="font-medium text-[var(--text)]">{{ item.site_name }}</div>
+                  <div v-if="primaryDomain(item)" class="text-xs text-[var(--muted)]">{{ primaryDomain(item) }}</div>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="text-[var(--text)]">{{ item.owner_email || `User #${item.owner_user_id}` }}</div>
+                  <div v-if="item.owner_username" class="text-xs text-[var(--muted)]">@{{ item.owner_username }}</div>
+                </td>
+                <td class="whitespace-nowrap px-3 py-2.5">
+                  <span class="badge inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(item.status)">
+                    {{ statusLabel(item.status) }}
+                  </span>
+                </td>
+                <td class="whitespace-nowrap px-3 py-2.5 text-xs">
+                  {{ item.rebate_mode === 'spread_only' ? t('subsite.common.spreadOnly') : t('subsite.common.hybrid') }}
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">{{ item.max_markup_ratio }}x</td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  {{ activeDomainCount(item) }} / {{ item.domains?.length ?? 0 }}
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">{{ item.user_count ?? 0 }}</td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  {{ formatCurrency(item.wallet?.available_commission ?? 0) }} / {{ formatCurrency(item.wallet?.frozen_commission ?? 0) }}
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap justify-end gap-1.5">
+                    <button class="btn btn-secondary px-2 py-1 text-xs" @click="openDomainsDialog(item)">
+                      {{ t('subsite.admin.actions.manageDomains') }}
+                    </button>
+                    <button class="btn btn-secondary px-2 py-1 text-xs" @click="openPolicyDialog(item)">
+                      {{ t('subsite.admin.actions.editPolicy') }}
+                    </button>
+                    <button
+                      v-if="item.status === 'pending'"
+                      class="btn btn-primary px-2 py-1 text-xs"
+                      @click="approveSubsiteItem(item)"
+                    >
+                      {{ t('subsite.admin.actions.approve') }}
+                    </button>
+                    <button
+                      v-if="item.status === 'active'"
+                      class="btn btn-secondary px-2 py-1 text-xs"
+                      style="color: var(--warning);"
+                      @click="openReasonDialog('suspend', item.id)"
+                    >
+                      {{ t('subsite.admin.actions.suspend') }}
+                    </button>
+                    <button
+                      v-if="item.status === 'suspended'"
+                      class="btn btn-primary px-2 py-1 text-xs"
+                      @click="resumeSubsiteItem(item)"
+                    >
+                      {{ t('subsite.admin.actions.resume') }}
+                    </button>
+                    <button
+                      v-if="item.status !== 'closed'"
+                      class="btn btn-secondary px-2 py-1 text-xs"
+                      style="color: var(--danger);"
+                      @click="openReasonDialog('close', item.id)"
+                    >
+                      {{ t('subsite.admin.actions.close') }}
+                    </button>
+                    <button
+                      v-if="(item.wallet?.frozen_commission ?? 0) > 0"
+                      class="btn btn-secondary px-2 py-1 text-xs"
+                      @click="thawSubsiteItem(item)"
+                    >
+                      {{ t('subsite.admin.actions.thaw') }}
+                    </button>
+                    <button
+                      class="btn btn-secondary px-2 py-1 text-xs"
+                      @click="openAdjustWalletDialog(item)"
+                    >
+                      {{ t('subsite.admin.actions.adjustWallet') }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tab 2: Applications -->
+        <div v-else-if="activeTab === 'applications'" class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">ID</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.columns.owner') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.columns.siteName') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.apply.reasonLabel') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.columns.status') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.columns.rechargeAndFee') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.columns.createdAt') }}</th>
+                <th class="px-4 py-3 text-right">{{ t('subsite.common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!applications.length">
+                <td colspan="8" class="px-4 py-10 text-center text-[var(--muted)]">
+                  {{ loading ? t('subsite.common.loading') : t('subsite.common.empty') }}
+                </td>
+              </tr>
+              <tr v-for="appItem in applications" :key="appItem.id">
+                <td class="px-4 py-3 font-mono text-xs">#{{ appItem.id }}</td>
+                <td class="px-4 py-3">
+                  <div>{{ appItem.user_email || `User #${appItem.user_id}` }}</div>
+                  <div v-if="appItem.username" class="text-xs text-[var(--muted)]">@{{ appItem.username }}</div>
+                </td>
+                <td class="px-4 py-3 font-medium">{{ appItem.site_name }}</td>
+                <td class="max-w-xs truncate px-4 py-3 text-xs text-[var(--muted)]" :title="appItem.apply_reason">
+                  {{ appItem.apply_reason }}
+                </td>
+                <td class="px-4 py-3">
+                  <span class="badge rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(appItem.status)">
+                    {{ statusLabel(appItem.status) }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  {{ formatCurrency(appItem.total_recharged_snapshot) }} / {{ formatCurrency(appItem.fee_amount) }}
+                </td>
+                <td class="px-4 py-3 text-xs text-[var(--muted)]">{{ formatDateTime(appItem.created_at) }}</td>
+                <td class="px-4 py-3 text-right">
+                  <div v-if="appItem.status === 'pending'" class="flex justify-end gap-1.5">
+                    <button class="btn btn-primary px-2 py-1 text-xs" @click="approveApp(appItem)">
+                      {{ t('subsite.admin.actions.approveApp') }}
+                    </button>
+                    <button class="btn btn-secondary px-2 py-1 text-xs" style="color: var(--danger);" @click="openReasonDialog('reject_app', appItem.id)">
+                      {{ t('subsite.admin.actions.rejectApp') }}
+                    </button>
+                  </div>
+                  <span v-else class="text-xs text-[var(--muted)]">{{ appItem.review_note || '—' }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tab 3: Distributable Groups (L0) -->
+        <div v-else-if="activeTab === 'groups'" class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div class="border-b border-[var(--border)] px-4 py-3 text-sm font-medium text-[var(--text)]">
+            {{ t('subsite.admin.groups.title') }}
+          </div>
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">{{ t('subsite.admin.groups.groupCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.groups.platformCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.groups.groupRateCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.groups.distributableCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.groups.floorRateCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.groups.effectiveBaseCol') }}</th>
+                <th class="px-4 py-3 text-right">{{ t('subsite.common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!distributableGroups.length">
+                <td colspan="7" class="px-4 py-10 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              </tr>
+              <tr v-for="grp in distributableGroups" :key="grp.id">
+                <td class="px-4 py-3 font-medium">{{ grp.name }} <span class="text-xs text-[var(--muted)]">#{{ grp.id }}</span></td>
+                <td class="px-4 py-3 font-mono text-xs">{{ grp.platform }}</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ grp.rate_multiplier }}x</td>
+                <td class="px-4 py-3">
+                  <Toggle v-model="grp.editDistributable" />
+                </td>
+                <td class="px-4 py-3">
+                  <input
+                    v-model="grp.editMinRate"
+                    type="number"
+                    min="0.01"
+                    step="0.05"
+                    class="input w-28"
+                    :placeholder="String(grp.rate_multiplier)"
+                  />
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">{{ grp.effective_base_rate }}x</td>
+                <td class="px-4 py-3 text-right">
+                  <button class="btn btn-primary px-3 py-1 text-xs" :disabled="saving" @click="saveGroupDist(grp)">
+                    {{ t('subsite.admin.groups.saveGroup') }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tab 4: Global Config -->
+        <div v-else-if="activeTab === 'config'" class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
+          <div class="grid max-w-2xl gap-5">
+            <div>
+              <label class="mb-1.5 block text-sm font-medium text-[var(--text)]">{{ t('subsite.admin.config.cnameTarget') }}</label>
+              <input v-model="configForm.cname_target" type="text" class="input w-full" placeholder="edge.example.com" />
+              <p class="mt-1 text-xs text-[var(--muted)]">
+                {{ t('subsite.admin.config.cnameTargetHint') }}
+                <span v-if="adminConfig?.env_cname_target"> ({{ t('subsite.admin.config.envCnameTarget') }}: {{ adminConfig.env_cname_target }})</span>
+              </p>
+            </div>
+
+            <div class="border-t border-[var(--border)] pt-4">
+              <h3 class="mb-3 text-sm font-semibold text-[var(--text)]">{{ t('subsite.admin.config.selfApplyTitle') }}</h3>
+              <div class="space-y-3">
+                <div class="flex items-center gap-2.5 text-sm">
+                  <Toggle v-model="configForm.self_apply.enabled" />
+                  <span>{{ t('subsite.admin.config.selfApplyEnabled') }}</span>
+                </div>
+                <div class="flex items-center gap-2.5 text-sm">
+                  <Toggle v-model="configForm.self_apply.auto_approve" />
+                  <span>{{ t('subsite.admin.config.selfApplyAutoApprove') }}</span>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.config.selfApplyMinRecharge') }}</label>
+                    <input v-model.number="configForm.self_apply.min_total_recharged" type="number" min="0" step="1" class="input w-full" />
+                  </div>
+                  <div>
+                    <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.config.selfApplyBalanceFee') }}</label>
+                    <input v-model.number="configForm.self_apply.balance_fee" type="number" min="0" step="1" class="input w-full" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <button class="btn btn-primary" :disabled="saving" @click="saveConfig">
+                {{ t('subsite.common.save') }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Audit Logs -->
+        <div v-else class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">ID</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.columns.siteName') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.common.action') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.common.target') }}</th>
+                <th class="px-4 py-3">IP</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.columns.createdAt') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!auditLogs.length">
+                <td colspan="6" class="px-4 py-10 text-center text-[var(--muted)]">
+                  {{ loading ? t('subsite.common.loading') : t('subsite.common.empty') }}
+                </td>
+              </tr>
+              <tr v-for="log in auditLogs" :key="log.id">
+                <td class="px-4 py-3 font-mono text-xs">#{{ log.id }}</td>
+                <td class="px-4 py-3 text-xs">{{ log.subsite_name || `#${log.subsite_id}` }}</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ log.action }}</td>
+                <td class="px-4 py-3 text-xs">{{ log.target_type }}:{{ log.target_id }}</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ log.ip || '—' }}</td>
+                <td class="px-4 py-3 text-xs text-[var(--muted)]">{{ formatDateTime(log.created_at) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        </div>
+      </template>
+    </TablePageLayout>
+
+    <!-- Create Subsite Dialog -->
+    <BaseDialog :show="showCreateDialog" :title="t('subsite.admin.dialogs.createTitle')" @close="showCreateDialog = false">
+      <div class="grid gap-3">
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.ownerUserId') }}</label>
+          <input v-model.number="createForm.owner_user_id" type="number" min="1" class="input w-full" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.siteName') }}</label>
+          <input v-model="createForm.site_name" type="text" class="input w-full" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.initialDomain') }}</label>
+          <input v-model="createForm.initial_domain" type="text" class="input w-full" placeholder="ai.partner.com" />
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.rebateMode') }}</label>
+            <select v-model="createForm.rebate_mode" class="input w-full">
+              <option value="hybrid">{{ t('subsite.common.hybrid') }}</option>
+              <option value="spread_only">{{ t('subsite.common.spreadOnly') }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.maxMarkupRatio') }}</label>
+            <input v-model.number="createForm.max_markup_ratio" type="number" min="1" max="20" step="0.1" class="input w-full" />
+          </div>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.freezeDays') }}</label>
+            <input v-model.number="createForm.commission_freeze_days" type="number" min="0" max="365" class="input w-full" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.dailyTransferLimit') }}</label>
+            <input v-model.number="createForm.daily_transfer_limit" type="number" min="0" step="10" class="input w-full" />
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn btn-secondary" @click="showCreateDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button class="btn btn-primary" :disabled="saving" @click="submitCreate">{{ t('subsite.common.confirm') }}</button>
+      </template>
+    </BaseDialog>
+
+    <!-- Edit Policy Dialog -->
+    <BaseDialog :show="showPolicyDialog" :title="t('subsite.admin.dialogs.policyTitle')" @close="showPolicyDialog = false">
+      <div class="grid gap-3">
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.columns.siteName') }}</label>
+          <input v-model="policyForm.site_name" type="text" class="input w-full" />
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.rebateMode') }}</label>
+            <select v-model="policyForm.rebate_mode" class="input w-full">
+              <option value="hybrid">{{ t('subsite.common.hybrid') }}</option>
+              <option value="spread_only">{{ t('subsite.common.spreadOnly') }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.maxMarkupRatio') }}</label>
+            <input v-model.number="policyForm.max_markup_ratio" type="number" min="1" max="20" step="0.1" class="input w-full" />
+          </div>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.freezeDays') }}</label>
+            <input v-model.number="policyForm.commission_freeze_days" type="number" min="0" max="365" class="input w-full" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.dailyTransferLimit') }}</label>
+            <input v-model.number="policyForm.daily_transfer_limit" type="number" min="0" step="10" class="input w-full" />
+          </div>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adminNote') }}</label>
+          <input v-model="policyForm.admin_note" type="text" class="input w-full" />
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn btn-secondary" @click="showPolicyDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button class="btn btn-primary" :disabled="saving" @click="submitPolicy">{{ t('subsite.common.save') }}</button>
+      </template>
+    </BaseDialog>
+
+    <!-- Domains Dialog -->
+    <BaseDialog :show="showDomainsDialog" :title="`${t('subsite.admin.dialogs.domainsTitle')} · ${activeSubsite?.site_name || ''}`" width="wide" @close="showDomainsDialog = false">
+      <div v-if="!modalDomains.length" class="py-8 text-center text-sm text-[var(--muted)]">
+        {{ t('subsite.common.empty') }}
+      </div>
+      <div v-else class="space-y-2">
+        <div v-for="dom in modalDomains" :key="dom.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] p-3">
+          <div>
+            <div class="font-mono text-sm font-medium">{{ dom.domain }}</div>
+            <div class="mt-0.5 text-xs text-[var(--muted)]">
+              {{ statusLabel(dom.status) }} · DNS {{ dom.dns_verified_at ? '✓' : '—' }} · Cert: {{ dom.cert_status }}
+            </div>
+          </div>
+          <div class="flex gap-1.5">
+            <button v-if="dom.status !== 'active' && dom.dns_verified_at" class="btn btn-primary px-2.5 py-1 text-xs" @click="activateModalDomain(dom.id)">
+              {{ t('subsite.admin.actions.activateDomain') }}
+            </button>
+            <button v-if="dom.status === 'active'" class="btn btn-secondary px-2.5 py-1 text-xs" @click="disableModalDomain(dom.id)">
+              {{ t('subsite.admin.actions.disableDomain') }}
+            </button>
+            <button class="btn btn-secondary px-2.5 py-1 text-xs" style="color: var(--danger);" @click="deleteModalDomain(dom.id)">
+              {{ t('subsite.admin.actions.deleteDomain') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </BaseDialog>
+
+    <!-- Reason Confirmation Dialog -->
+    <BaseDialog :show="showReasonDialog" :title="reasonDialogTitle" @close="showReasonDialog = false">
+      <div class="space-y-3">
+        <p v-if="reasonAction === 'reject_app'" class="text-xs" style="color: var(--warning);">
+          {{ t('subsite.admin.dialogs.rejectTip') }}
+        </p>
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.reasonLabel') }}</label>
+          <input v-model="reasonText" type="text" class="input w-full" :placeholder="t('subsite.admin.dialogs.reasonPlaceholder')" />
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn btn-secondary" @click="showReasonDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button class="btn btn-primary" :disabled="saving || !reasonText.trim()" @click="submitReasonAction">{{ t('subsite.common.confirm') }}</button>
+      </template>
+    </BaseDialog>
+
+    <!-- Admin Wallet Adjust Dialog -->
+    <BaseDialog :show="showAdjustWalletDialog" :title="`${t('subsite.admin.dialogs.adjustTitle')} · #${adjustTargetId}`" @close="showAdjustWalletDialog = false">
+      <div class="space-y-3">
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adjustAction') }}</label>
+          <select v-model="adjustForm.action" class="input w-full">
+            <option value="credit_available">{{ t('subsite.admin.dialogs.adjustCredit') }}</option>
+            <option value="debit_available">{{ t('subsite.admin.dialogs.adjustDebit') }}</option>
+            <option value="clear_debt">{{ t('subsite.admin.dialogs.adjustClearDebt') }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adjustAmount') }}</label>
+          <input v-model.number="adjustForm.amount" type="number" min="0.01" step="1" class="input w-full" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adjustNote') }}</label>
+          <input v-model="adjustForm.note" type="text" class="input w-full" />
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn btn-secondary" @click="showAdjustWalletDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button class="btn btn-primary" :disabled="saving || adjustForm.amount <= 0 || !adjustForm.note.trim()" @click="submitAdjustWallet">
+          {{ t('subsite.common.confirm') }}
+        </button>
+      </template>
+    </BaseDialog>
+  </AppLayout>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Plus, RefreshCw } from '@lucide/vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import adminSubsitesAPI, {
+  type AdminSubsiteConfig,
+  type DistributableGroupItem,
+  type SubsiteApplicationItem,
+  type SubsiteAuditLogItem,
+  type SubsiteDomain,
+  type SubsiteItem,
+} from '@/api/admin/subsites'
+import { useAppStore } from '@/stores/app'
+import { extractApiErrorMessage } from '@/utils/apiError'
+import { formatCurrency, formatDateTime } from '@/utils/format'
+
+type TabId = 'subsites' | 'applications' | 'groups' | 'config' | 'audit'
+
+interface EditableDistributableGroup extends DistributableGroupItem {
+  editDistributable: boolean
+  editMinRate: string
+}
+
+const { t } = useI18n()
+const appStore = useAppStore()
+
+const activeTab = ref<TabId>('subsites')
+const loading = ref(false)
+const saving = ref(false)
+const adminConfig = ref<AdminSubsiteConfig | null>(null)
+
+const subsites = ref<SubsiteItem[]>([])
+const subsitesTotal = ref(0)
+const searchQuery = ref('')
+const statusFilter = ref('')
+const awaitingOnly = ref(false)
+
+const applications = ref<SubsiteApplicationItem[]>([])
+const appSearch = ref('')
+const appStatus = ref('pending')
+
+const showAdjustWalletDialog = ref(false)
+const adjustTargetId = ref(0)
+const adjustForm = reactive({
+  action: 'credit_available' as 'credit_available' | 'debit_available' | 'clear_debt',
+  amount: 10,
+  note: '',
+})
+
+const auditLogs = ref<SubsiteAuditLogItem[]>([])
+const distributableGroups = ref<EditableDistributableGroup[]>([])
+
+const configForm = reactive({
+  cname_target: '',
+  self_apply: {
+    enabled: false,
+    auto_approve: false,
+    min_total_recharged: 100,
+    balance_fee: 50,
+  },
+})
+
+const showCreateDialog = ref(false)
+const createForm = reactive({
+  owner_user_id: 0,
+  site_name: '',
+  initial_domain: '',
+  rebate_mode: 'hybrid',
+  max_markup_ratio: 3,
+  commission_freeze_days: 7,
+  daily_transfer_limit: 1000,
+})
+
+const showPolicyDialog = ref(false)
+const policyTargetId = ref(0)
+const policyForm = reactive({
+  site_name: '',
+  rebate_mode: 'hybrid',
+  max_markup_ratio: 3,
+  commission_freeze_days: 7,
+  daily_transfer_limit: 1000,
+  admin_note: '',
+})
+
+const showDomainsDialog = ref(false)
+const activeSubsite = ref<SubsiteItem | null>(null)
+const modalDomains = ref<SubsiteDomain[]>([])
+
+const showReasonDialog = ref(false)
+const reasonAction = ref<'suspend' | 'close' | 'reject_app'>('suspend')
+const reasonTargetId = ref(0)
+const reasonText = ref('')
+
+const tabs = computed(() => [
+  { id: 'subsites' as const, label: t('subsite.admin.tabs.subsites') },
+  {
+    id: 'applications' as const,
+    label: t('subsite.admin.tabs.applications'),
+    badge: applications.value.filter(a => a.status === 'pending').length,
+  },
+  { id: 'groups' as const, label: t('subsite.admin.tabs.groups') },
+  { id: 'config' as const, label: t('subsite.admin.tabs.config') },
+  { id: 'audit' as const, label: t('subsite.admin.tabs.audit') },
+])
+
+const reasonDialogTitle = computed(() => {
+  if (reasonAction.value === 'close') return t('subsite.admin.dialogs.closeTitle')
+  if (reasonAction.value === 'reject_app') return t('subsite.admin.dialogs.rejectTitle')
+  return t('subsite.admin.dialogs.suspendTitle')
+})
+
+function primaryDomain(item: SubsiteItem): string {
+  const doms = item.domains || []
+  return (doms.find(d => d.is_primary) || doms[0])?.domain || ''
+}
+
+function activeDomainCount(item: SubsiteItem): number {
+  return (item.domains || []).filter(d => d.status === 'active').length
+}
+
+function statusLabel(status: string): string {
+  switch (status) {
+    case 'active': return t('subsite.common.active')
+    case 'pending': return t('subsite.common.pending')
+    case 'suspended': return t('subsite.common.suspended')
+    case 'closed': return t('subsite.common.closed')
+    case 'pending_dns': return t('subsite.common.pendingDns')
+    case 'dns_verified': return t('subsite.common.dnsVerified')
+    case 'disabled': return t('subsite.common.disabled')
+    case 'revoked': return t('subsite.common.revoked')
+    case 'approved': return t('subsite.common.approved')
+    case 'rejected': return t('subsite.common.rejected')
+    default: return status
+  }
+}
+
+function statusBadgeClass(status: string): string {
+  if (status === 'active' || status === 'approved') return 'badge-success'
+  if (status === 'suspended' || status === 'pending' || status === 'pending_dns') return 'badge-warning'
+  return 'badge-danger'
+}
+
+async function loadAdminConfig(): Promise<void> {
+  try {
+    const cfg = await adminSubsitesAPI.getConfig()
+    adminConfig.value = cfg
+    configForm.cname_target = cfg.db_cname_target || ''
+    configForm.self_apply = { ...cfg.self_apply }
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to load subsite config'))
+  }
+}
+
+async function loadSubsites(page = 1): Promise<void> {
+  loading.value = true
+  try {
+    const res = await adminSubsitesAPI.list({
+      page,
+      page_size: 20,
+      status: statusFilter.value,
+      search: searchQuery.value.trim(),
+      awaiting_domains: awaitingOnly.value,
+    })
+    subsites.value = res.items || []
+    subsitesTotal.value = res.total || 0
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to load subsites'))
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadApplications(page = 1): Promise<void> {
+  loading.value = true
+  try {
+    const res = await adminSubsitesAPI.listApplications({
+      page,
+      page_size: 20,
+      status: appStatus.value,
+      search: appSearch.value.trim(),
+    })
+    applications.value = res.items || []
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to load applications'))
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadAuditLogs(page = 1): Promise<void> {
+  loading.value = true
+  try {
+    const res = await adminSubsitesAPI.listAuditLogs({ page, page_size: 30 })
+    auditLogs.value = res.items || []
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to load audit logs'))
+  } finally {
+    loading.value = false
+  }
+}
+
+function switchTab(tab: TabId): void {
+  activeTab.value = tab
+  void refreshCurrentTab()
+}
+
+async function loadDistributableGroups(): Promise<void> {
+  loading.value = true
+  try {
+    const items = await adminSubsitesAPI.listDistributableGroups()
+    distributableGroups.value = items.map(g => ({
+      ...g,
+      editDistributable: g.subsite_distributable,
+      editMinRate: g.subsite_min_rate_multiplier != null ? String(g.subsite_min_rate_multiplier) : '',
+    }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to load distributable groups'))
+  } finally {
+    loading.value = false
+  }
+}
+
+async function saveGroupDist(grp: EditableDistributableGroup): Promise<void> {
+  saving.value = true
+  try {
+    const parsed = grp.editMinRate.trim() !== '' ? Number(grp.editMinRate) : null
+    await adminSubsitesAPI.updateGroupDistribution(grp.id, {
+      subsite_distributable: grp.editDistributable,
+      subsite_min_rate_multiplier: parsed && parsed > 0 ? parsed : null,
+    })
+    appStore.showSuccess(t('subsite.admin.groups.saved'))
+    await loadDistributableGroups()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save group settings'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function thawSubsiteItem(item: SubsiteItem): Promise<void> {
+  try {
+    const res = await adminSubsitesAPI.thawCommissions(item.id)
+    appStore.showSuccess(t('subsite.admin.groups.thawDone', { count: res.thawed_count, amount: formatCurrency(res.thawed_amount) }))
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to thaw commissions'))
+  }
+}
+
+async function refreshCurrentTab(): Promise<void> {
+  await loadAdminConfig()
+  if (activeTab.value === 'subsites') await loadSubsites(1)
+  else if (activeTab.value === 'applications') await loadApplications(1)
+  else if (activeTab.value === 'groups') await loadDistributableGroups()
+  else if (activeTab.value === 'audit') await loadAuditLogs(1)
+}
+
+function openCreateDialog(): void {
+  createForm.owner_user_id = 0
+  createForm.site_name = ''
+  createForm.initial_domain = ''
+  showCreateDialog.value = true
+}
+
+async function submitCreate(): Promise<void> {
+  saving.value = true
+  try {
+    await adminSubsitesAPI.create({ ...createForm })
+    appStore.showSuccess(t('subsite.admin.messages.created'))
+    showCreateDialog.value = false
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to create subsite'))
+  } finally {
+    saving.value = false
+  }
+}
+
+function openAdjustWalletDialog(item: SubsiteItem): void {
+  adjustTargetId.value = item.id
+  adjustForm.action = (item.wallet?.debt_balance ?? 0) > 0 ? 'clear_debt' : 'credit_available'
+  adjustForm.amount = (item.wallet?.debt_balance ?? 0) > 0 ? Number(item.wallet?.debt_balance ?? 10) : 10
+  adjustForm.note = ''
+  showAdjustWalletDialog.value = true
+}
+
+async function submitAdjustWallet(): Promise<void> {
+  if (!adjustTargetId.value || adjustForm.amount <= 0 || !adjustForm.note.trim()) return
+  saving.value = true
+  try {
+    await adminSubsitesAPI.adjustSubsiteWallet(adjustTargetId.value, {
+      action: adjustForm.action,
+      amount: adjustForm.amount,
+      note: adjustForm.note.trim(),
+    })
+    appStore.showSuccess(t('subsite.admin.messages.walletAdjusted'))
+    showAdjustWalletDialog.value = false
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to adjust wallet'))
+  } finally {
+    saving.value = false
+  }
+}
+
+function openPolicyDialog(item: SubsiteItem): void {
+  policyTargetId.value = item.id
+  policyForm.site_name = item.site_name
+  policyForm.rebate_mode = item.rebate_mode
+  policyForm.max_markup_ratio = item.max_markup_ratio
+  policyForm.commission_freeze_days = item.commission_freeze_days
+  policyForm.daily_transfer_limit = item.daily_transfer_limit
+  policyForm.admin_note = item.admin_note || ''
+  showPolicyDialog.value = true
+}
+
+async function submitPolicy(): Promise<void> {
+  saving.value = true
+  try {
+    await adminSubsitesAPI.updatePolicy(policyTargetId.value, { ...policyForm })
+    appStore.showSuccess(t('subsite.admin.messages.policyUpdated'))
+    showPolicyDialog.value = false
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to update policy'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function approveSubsiteItem(item: SubsiteItem): Promise<void> {
+  try {
+    await adminSubsitesAPI.approve(item.id)
+    appStore.showSuccess(t('subsite.admin.messages.approved'))
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to approve subsite'))
+  }
+}
+
+async function resumeSubsiteItem(item: SubsiteItem): Promise<void> {
+  try {
+    await adminSubsitesAPI.resume(item.id)
+    appStore.showSuccess(t('subsite.admin.messages.resumed'))
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to resume subsite'))
+  }
+}
+
+function openReasonDialog(action: 'suspend' | 'close' | 'reject_app', targetId: number): void {
+  reasonAction.value = action
+  reasonTargetId.value = targetId
+  reasonText.value = ''
+  showReasonDialog.value = true
+}
+
+async function submitReasonAction(): Promise<void> {
+  saving.value = true
+  try {
+    const reason = reasonText.value.trim()
+    if (reasonAction.value === 'suspend') {
+      await adminSubsitesAPI.suspend(reasonTargetId.value, reason)
+      appStore.showSuccess(t('subsite.admin.messages.suspended'))
+      await loadSubsites(1)
+    } else if (reasonAction.value === 'close') {
+      await adminSubsitesAPI.close(reasonTargetId.value, reason)
+      appStore.showSuccess(t('subsite.admin.messages.closed'))
+      await loadSubsites(1)
+    } else {
+      await adminSubsitesAPI.rejectApplication(reasonTargetId.value, reason)
+      appStore.showSuccess(t('subsite.admin.messages.appRejected'))
+      await loadApplications(1)
+    }
+    showReasonDialog.value = false
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Operation failed'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function openDomainsDialog(item: SubsiteItem): Promise<void> {
+  activeSubsite.value = item
+  showDomainsDialog.value = true
+  modalDomains.value = await adminSubsitesAPI.listDomains(item.id)
+}
+
+async function activateModalDomain(domainId: number): Promise<void> {
+  if (!activeSubsite.value) return
+  try {
+    await adminSubsitesAPI.activateDomain(activeSubsite.value.id, domainId)
+    appStore.showSuccess(t('subsite.admin.messages.domainActivated'))
+    modalDomains.value = await adminSubsitesAPI.listDomains(activeSubsite.value.id)
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to activate domain'))
+  }
+}
+
+async function disableModalDomain(domainId: number): Promise<void> {
+  if (!activeSubsite.value) return
+  try {
+    await adminSubsitesAPI.disableDomain(activeSubsite.value.id, domainId)
+    appStore.showSuccess(t('subsite.admin.messages.domainDisabled'))
+    modalDomains.value = await adminSubsitesAPI.listDomains(activeSubsite.value.id)
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to disable domain'))
+  }
+}
+
+async function deleteModalDomain(domainId: number): Promise<void> {
+  if (!activeSubsite.value) return
+  try {
+    await adminSubsitesAPI.deleteDomain(activeSubsite.value.id, domainId)
+    appStore.showSuccess(t('subsite.admin.messages.domainDeleted'))
+    modalDomains.value = await adminSubsitesAPI.listDomains(activeSubsite.value.id)
+    await loadSubsites(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to delete domain'))
+  }
+}
+
+async function approveApp(appItem: SubsiteApplicationItem): Promise<void> {
+  try {
+    await adminSubsitesAPI.approveApplication(appItem.id)
+    appStore.showSuccess(t('subsite.admin.messages.appApproved'))
+    await Promise.all([loadApplications(1), loadSubsites(1)])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to approve application'))
+  }
+}
+
+async function saveConfig(): Promise<void> {
+  saving.value = true
+  try {
+    const cfg = await adminSubsitesAPI.updateConfig({
+      cname_target: configForm.cname_target.trim(),
+      self_apply: { ...configForm.self_apply },
+    })
+    adminConfig.value = cfg
+    await appStore.fetchPublicSettings(true)
+    appStore.showSuccess(t('subsite.admin.config.saveSuccess'))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save config'))
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(() => {
+  void refreshCurrentTab()
+})
+</script>

@@ -1,4 +1,4 @@
-import { defineComponent, h, type PropType } from "vue";
+import { defineComponent, h, ref, type PropType } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,13 +12,19 @@ const {
   getUsageSummary,
   getCapacitySummary,
   getLiveCapability,
+  updateGroup,
+  beforeLeave,
 } = vi.hoisted(() => ({
   listGroups: vi.fn(),
   getModelAllowlistCandidates: vi.fn(),
   getUsageSummary: vi.fn(),
   getCapacitySummary: vi.fn(),
   getLiveCapability: vi.fn(),
+  updateGroup: vi.fn(),
+  beforeLeave: vi.fn(),
 }));
+
+vi.mock('vue-router', () => ({ onBeforeRouteLeave: beforeLeave }));
 
 vi.mock("@/api/admin", () => ({
   adminAPI: {
@@ -30,7 +36,7 @@ vi.mock("@/api/admin", () => ({
       getCapacitySummary,
       getLiveCapability,
       create: vi.fn(),
-      update: vi.fn(),
+      update: updateGroup,
       delete: vi.fn(),
       duplicate: vi.fn(),
       updateSortOrder: vi.fn(),
@@ -56,11 +62,15 @@ vi.mock("@/stores/onboarding", () => ({
   }),
 }));
 
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({ isSimpleMode: false }),
+}));
+
 vi.mock("vue-i18n", async () => {
   const actual = await vi.importActual<typeof import("vue-i18n")>("vue-i18n");
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
+    useI18n: () => ({ t: (key: string) => key, locale: ref('zh-CN') }),
   };
 });
 
@@ -79,7 +89,6 @@ const sourceGroup = {
   monthly_limit_usd: null,
   long_context_pricing_enabled: true,
   force_openai_fast: false,
-  force_openai_ultrafast: false,
   free_openai_fast: false,
   model_pricing: [],
   profit_control_enabled: false,
@@ -124,7 +133,7 @@ const sourceGroup = {
   account_count: 1,
   active_account_count: 1,
   rate_limited_account_count: 0,
-  models_list_config: undefined,
+  model_allowlist: undefined,
   codex_models_manifest_config: {
     enabled: false,
     account_ids: [],
@@ -221,7 +230,12 @@ const mountView = () =>
         GroupCapacityBadge: true,
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
-        ReasoningEffortPolicyFields: true,
+        ReasoningEffortPolicyFields: defineComponent({
+          setup(_, { expose }) {
+            expose({ validate: () => true, resetValidation: () => undefined });
+            return () => h('div');
+          },
+        }),
         CodexManifestAccountsField: CodexManifestAccountsFieldStub,
         PricingEntryCard: true,
         VueDraggable: true,
@@ -237,6 +251,8 @@ describe("GroupsView Codex manifest binding", () => {
     getUsageSummary.mockReset();
     getCapacitySummary.mockReset();
     getLiveCapability.mockReset();
+    updateGroup.mockReset().mockResolvedValue(sourceGroup);
+    beforeLeave.mockClear();
 
     listGroups.mockResolvedValue({
       items: [sourceGroup],
@@ -285,5 +301,77 @@ describe("GroupsView Codex manifest binding", () => {
     );
 
     wrapper.unmount();
+  });
+
+  it('closes pristine drafts directly but keeps changed values until explicit discard', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const edit = () => wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click');
+    const activeDialog = () => wrapper.findAllComponents(BaseDialogStub).find(dialog => dialog.props('show'))!;
+    const confirm = () => wrapper.findAllComponents({ name: 'ConfirmDialog' }).find(dialog => dialog.props('title') === 'common.unsavedChanges')!;
+    await edit();
+    await flushPromises();
+    activeDialog().vm.$emit('close');
+    await flushPromises();
+    expect(wrapper.find('#edit-group-form').exists()).toBe(false);
+    expect(confirm().props('show')).toBe(false);
+
+    await edit();
+    await flushPromises();
+    await wrapper.get('#edit-group-form input').setValue('Edited group');
+    activeDialog().vm.$emit('close');
+    await flushPromises();
+    expect(confirm().props('show')).toBe(true);
+    confirm().vm.$emit('cancel');
+    await flushPromises();
+    expect((wrapper.get('#edit-group-form input').element as HTMLInputElement).value).toBe('Edited group');
+    activeDialog().vm.$emit('close');
+    await flushPromises();
+    confirm().vm.$emit('confirm');
+    await flushPromises();
+    expect(wrapper.find('#edit-group-form').exists()).toBe(false);
+    await edit();
+    await flushPromises();
+    expect((wrapper.get('#edit-group-form input').element as HTMLInputElement).value).toBe('OpenAI');
+    wrapper.unmount();
+  });
+
+  it('retains a failed edit for retry and closes after one successful save', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click');
+    await flushPromises();
+    await wrapper.get('#edit-group-form input').setValue('Retained name');
+    updateGroup.mockRejectedValueOnce(new Error('Unavailable'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await wrapper.get('#edit-group-form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('.group-save-error').exists()).toBe(true);
+    expect((wrapper.get('#edit-group-form input').element as HTMLInputElement).value).toBe('Retained name');
+    await wrapper.get('#edit-group-form').trigger('submit');
+    await flushPromises();
+    expect(updateGroup).toHaveBeenCalledTimes(2);
+    expect(updateGroup.mock.calls[1][1].name).toBe('Retained name');
+    expect(wrapper.find('#edit-group-form').exists()).toBe(false);
+    logged.mockRestore();
+    wrapper.unmount();
+  });
+
+  it('uses the same decision when leaving the route and cancels pending navigation on unmount', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get('[data-tour="groups-create-btn"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('#create-group-form input').setValue('New group');
+    const decision = beforeLeave.mock.calls[0][0]();
+    await flushPromises();
+    const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' }).find(item => item.props('title') === 'common.unsavedChanges')!;
+    expect(dialog.props('show')).toBe(true);
+    dialog.vm.$emit('cancel');
+    expect(await decision).toBe(false);
+    expect((wrapper.get('#create-group-form input').element as HTMLInputElement).value).toBe('New group');
+    const pending = beforeLeave.mock.calls[0][0]();
+    wrapper.unmount();
+    expect(await pending).toBe(false);
   });
 });

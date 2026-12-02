@@ -235,11 +235,19 @@ func (h *ConcurrencyHelper) TryAcquireUserSlot(ctx context.Context, userID int64
 }
 
 func (h *ConcurrencyHelper) TryAcquireUserSlotForAPIKey(ctx context.Context, userID int64, maxConcurrency int, apiKeyID int64) (func(), bool, error) {
+	return h.TryAcquireUserSlotForAPIKeyWithLimit(ctx, userID, maxConcurrency, apiKeyID, 0)
+}
+
+func (h *ConcurrencyHelper) TryAcquireUserSlotForAPIKeyWithLimit(ctx context.Context, userID int64, maxConcurrency int, apiKeyID int64, apiKeyMaxConcurrency int) (func(), bool, error) {
 	releaseFunc, acquired, err := h.TryAcquireUserSlot(ctx, userID, maxConcurrency)
 	if err != nil || !acquired {
 		return releaseFunc, acquired, err
 	}
-	return h.withAPIKeySlot(ctx, apiKeyID, releaseFunc), true, nil
+	combined, err := h.withAPIKeySlotEnforced(ctx, apiKeyID, apiKeyMaxConcurrency, releaseFunc)
+	if err != nil {
+		return nil, false, err
+	}
+	return combined, true, nil
 }
 
 // AcquireOpenAIWSIngressLease bounds the whole client WebSocket lifecycle,
@@ -281,7 +289,7 @@ func (h *ConcurrencyHelper) acquireUserSlotWithWaitTimeout(c *gin.Context, userI
 	}
 
 	if acquired {
-		return h.withAPIKeySlotFromGin(c, releaseFunc), nil
+		return h.withAPIKeySlotFromGin(c, releaseFunc)
 	}
 
 	queueLimit := service.CalculateMaxWait(maxConcurrency) - maxConcurrency
@@ -302,18 +310,46 @@ func (h *ConcurrencyHelper) acquireUserSlotWithWaitTimeout(c *gin.Context, userI
 	if err != nil {
 		return nil, err
 	}
-	return h.withAPIKeySlotFromGin(c, releaseFunc), nil
+	return h.withAPIKeySlotFromGin(c, releaseFunc)
 }
 
-func (h *ConcurrencyHelper) withAPIKeySlotFromGin(c *gin.Context, releaseFunc func()) func() {
+func (h *ConcurrencyHelper) withAPIKeySlotFromGin(c *gin.Context, releaseFunc func()) (func(), error) {
 	if c == nil {
-		return releaseFunc
+		return releaseFunc, nil
 	}
 	apiKey, ok := middleware2.GetAPIKeyFromContext(c)
 	if !ok || apiKey == nil {
-		return releaseFunc
+		return releaseFunc, nil
 	}
-	return h.withAPIKeySlot(c.Request.Context(), apiKey.ID, releaseFunc)
+	return h.withAPIKeySlotEnforced(c.Request.Context(), apiKey.ID, apiKey.MaxConcurrency, releaseFunc)
+}
+
+func (h *ConcurrencyHelper) withAPIKeySlotEnforced(ctx context.Context, apiKeyID int64, apiKeyMaxConcurrency int, releaseFunc func()) (func(), error) {
+	if h == nil || h.concurrencyService == nil || apiKeyID <= 0 {
+		return releaseFunc, nil
+	}
+	if apiKeyMaxConcurrency > 0 {
+		res, err := h.concurrencyService.AcquireAPIKeySlot(ctx, apiKeyID, apiKeyMaxConcurrency)
+		if err != nil || res == nil || !res.Acquired {
+			if releaseFunc != nil {
+				releaseFunc()
+			}
+			if err != nil {
+				return nil, err
+			}
+			return nil, &ConcurrencyError{SlotType: "api_key"}
+		}
+		apiKeyReleaseFunc := res.ReleaseFunc
+		return func() {
+			if releaseFunc != nil {
+				releaseFunc()
+			}
+			if apiKeyReleaseFunc != nil {
+				apiKeyReleaseFunc()
+			}
+		}, nil
+	}
+	return h.withAPIKeySlot(ctx, apiKeyID, releaseFunc), nil
 }
 
 func (h *ConcurrencyHelper) withAPIKeySlot(ctx context.Context, apiKeyID int64, releaseFunc func()) func() {

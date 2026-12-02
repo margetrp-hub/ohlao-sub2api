@@ -88,6 +88,26 @@ export default {
           riskControlUserAllowlistHint: '输入任意邮箱关键词进行模糊搜索。 白名单中的用户不会触发封号或本地屏蔽，但仍然无法突破上游拦截。该功能通常用于可信的下游中转站。',
           cyberSessionBlockTTL: '屏蔽时长(秒)',
         },
+        subsite: {
+          title: '分站系统',
+          description: '启用后可管理独立品牌分站、分销定价与站长工作台；关闭时隐藏所有分站入口并停止自助开站。默认关闭。',
+          enabled: '启用分站系统',
+          enabledHint: '开启后将在侧边栏显示「分站管理」与「分站工作台」，并允许在分站全局配置中开放自助开站申请。',
+        },
+        ticket: {
+          title: '工单系统',
+          description: '启用后支持主站与分站三方工单流转、截图粘贴上传与异步邮件回复提醒。默认开启。',
+          enabled: '启用工单系统',
+          enabledHint: '关闭后将隐藏用户「工单中心」与后台「工单管理」入口并拒绝新建工单。',
+          emailNotify: '工单邮件提醒',
+          emailNotifyHint: '开启后在新建工单、双方回复或分站转交主站管理员时发送异步邮件通知（受系统全局发信与防风控策略限制）。',
+        },
+        team: {
+          title: '企业团队系统',
+          description: '启用后主站用户可申请开通或通过邀请码加入企业团队，共享企业主余额池并管理成员日/月限额与专属 API Key（与分站体系严格互斥）。默认开启。',
+          enabled: '启用企业团队系统',
+          enabledHint: '关闭后隐藏用户侧「企业团队」与后台「企业团队管理」菜单入口，并停止新开团申请与加入。',
+        },
         affiliate: {
           title: '邀请返利',
           description: '老用户邀请新用户注册，新用户充值后老用户按比例获得返利额度。默认关闭。',
@@ -149,21 +169,7 @@ export default {
       emailTabDisabledTitle: '邮箱验证未启用',
       emailTabDisabledHint: '请在「安全与认证」选项卡中启用邮箱验证后，再配置 SMTP 设置。',
       registration: {
-        title: '注册设置',
-        description: '控制用户注册和验证',
-        enableRegistration: '开放注册',
-        enableRegistrationHint: '允许新用户注册',
-        emailVerification: '邮箱验证',
-        emailVerificationHint: '新用户注册时需要验证邮箱',
-        emailSuffixWhitelist: '邮箱域名白名单',
-        emailSuffixWhitelistHint:
-          "仅允许使用指定域名的邮箱注册账号；留空则不限制（例如 {'@'}qq.com, {'@'}gmail.com, *.edu.cn）",
-        emailSuffixWhitelistPlaceholder: "{'@'}example.com, *.edu.cn",
-        emailSuffixWhitelistInputHint: '留空则不限制。使用 *.edu.cn 可匹配 edu.cn 及其子域名。',
-        emailDomainQuota: '非白名单域名限量注册',
-        emailDomainQuotaHint:
-          '开启后，白名单非空时，其他可注册主域名各限注册一个账户；关闭时非白名单域名直接拒绝注册。白名单为空时本开关无效果',
-        emailBlacklist: {
+  emailBlacklist: {
           title: '邮箱黑名单（精确匹配）',
           hint: '禁止名单中的邮箱注册，或绑定为账号邮箱。按收件箱匹配：Gmail 地址里的点号、googlemail.com 域名，以及各邮箱的 + 后缀都视为同一邮箱。已注册的账号不受影响，可用「检查已注册用户」找出后禁用。名单在弹窗里单独保存，不受页面底部保存按钮影响。',
           count: '当前 {count} 个邮箱',
@@ -200,6 +206,21 @@ export default {
           discardConfirm: '放弃改动',
           discardCancel: '继续编辑',
         },
+
+        title: '注册设置',
+        description: '控制用户注册和验证',
+        enableRegistration: '开放注册',
+        enableRegistrationHint: '允许新用户注册',
+        emailVerification: '邮箱验证',
+        emailVerificationHint: '新用户注册时需要验证邮箱',
+        emailSuffixWhitelist: '邮箱域名白名单',
+        emailSuffixWhitelistHint:
+          "仅允许使用指定域名的邮箱注册账号；留空则不限制（例如 {'@'}qq.com, {'@'}gmail.com, *.edu.cn）",
+        emailSuffixWhitelistPlaceholder: "{'@'}example.com, *.edu.cn",
+        emailSuffixWhitelistInputHint: '留空则不限制。使用 *.edu.cn 可匹配 edu.cn 及其子域名。',
+        emailDomainQuota: '非白名单域名限量注册',
+        emailDomainQuotaHint:
+          '开启后，白名单非空时，其他可注册主域名各限注册一个账户；关闭时非白名单域名直接拒绝注册。白名单为空时本开关无效果',
         promoCode: '优惠码',
         promoCodeHint: '允许用户在注册时使用优惠码',
         invitationCode: '邀请码注册',
@@ -578,8 +599,8 @@ export default {
         antigravityUserAgentVersionPlaceholder: '1.23.2',
         antigravityUserAgentVersionHint: '留空时使用 ANTIGRAVITY_USER_AGENT_VERSION 或内置默认值 1.23.2；填写后后台设置优先。',
         openaiCodexUserAgent: 'OpenAI Codex UA',
-        openaiCodexUserAgentPlaceholder: 'codex_cli_rs/0.146.1 (Ubuntu 22.4.0; x86_64) WindowsTerminal',
-        openaiCodexUserAgentHint: '出站统一使用的完整 Codex User-Agent，用于自定义 OS / 架构 / 终端指纹。留空则按下方版本号拼出标准 codex_cli_rs 形态（推荐）。填写后首段和尾部的版本号仍会被下方版本号同步覆盖，避免这条 UA 停在填写时的旧版本——上游会根据客户端身份和版本进行风控分层，陈旧或非官方形态可能返回 server_is_overloaded。',
+        openaiCodexUserAgentPlaceholder: 'codex-tui/0.146.1 (Ubuntu 22.4.0; x86_64) WindowsTerminal (codex-tui; 0.146.1)',
+        openaiCodexUserAgentHint: '出站统一使用的完整 Codex User-Agent，用于自定义 OS / 架构 / 终端指纹。留空则按下方版本号拼出标准 codex-tui 形态（推荐）。填写后首段和尾部的版本号仍会被下方版本号同步覆盖，避免这条 UA 停在填写时的旧版本——上游在容量紧张时按客户端身份分优先级降载，陈旧或非官方形态的身份会被优先丢弃并回 server_is_overloaded。',
         openaiCodexClientVersion: 'Codex 客户端版本号',
         openaiCodexClientVersionPlaceholder: '留空则跟随自动同步',
         openaiCodexClientVersionHint: '网关对上游声明的 Codex 客户端版本号，User-Agent 与 version 头同源使用。留空表示使用自动同步到的官方最新稳定版；填写后固定为该版本，不再跟随同步。',

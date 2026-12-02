@@ -1,7 +1,30 @@
 <template>
-  <div class="space-y-3">
+  <div class="plaza-filter-bar space-y-3">
+    <div class="plaza-mobile-filters">
+      <label>
+        <span>{{ t('modelPlaza.filters.platformLabel') }}</span>
+        <select class="plaza-mobile-select" :aria-label="t('modelPlaza.filters.platformLabel')" :value="platform" @change="$emit('update:platform', ($event.target as HTMLSelectElement).value)">
+          <option value="all">{{ t('modelPlaza.filters.all') }}</option>
+          <option v-for="p in platforms" :key="p" :value="p" :disabled="!platformEnabled(p)">{{ p }}</option>
+        </select>
+      </label>
+      <label>
+        <span>{{ t('modelPlaza.filters.rateLabel') }}</span>
+        <select class="plaza-mobile-select" :aria-label="t('modelPlaza.filters.rateLabel')" :value="rate" @change="$emit('update:rate', numberSelection($event))">
+          <option value="all">{{ t('modelPlaza.filters.all') }}</option>
+          <option v-for="r in rates" :key="r" :value="r" :disabled="!rateEnabled(r)">{{ r }}x</option>
+        </select>
+      </label>
+      <label class="plaza-mobile-group">
+        <span>{{ t('modelPlaza.filters.groupLabel') }}</span>
+        <select class="plaza-mobile-select" :aria-label="t('modelPlaza.filters.groupLabel')" :value="groupId" @change="$emit('update:groupId', numberSelection($event))">
+          <option value="all">{{ t('modelPlaza.filters.all') }}</option>
+          <option v-for="g in groups" :key="g.id" :value="g.id" :disabled="!groupEnabled(g)">{{ g.name }}</option>
+        </select>
+      </label>
+    </div>
     <!-- 一级:平台 -->
-    <div class="flex items-start gap-2">
+    <div class="plaza-desktop-filter flex items-start gap-2">
       <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.filters.platformLabel') }}
       </span>
@@ -10,6 +33,7 @@
           v-for="p in ['all', ...platforms]"
           :key="`platform-${p}`"
           type="button"
+          :aria-pressed="platform === p"
           class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
           :class="p === 'all' ? chipClass(platform === 'all') : platform === p ? 'chip-tinted-active' : 'chip-tinted'"
           :style="p === 'all' ? undefined : { '--chip-accent': platformAccentColor(p) }"
@@ -23,7 +47,7 @@
     </div>
 
     <!-- 二级:分组(按所属平台着色,当前组合下无结果的置灰) -->
-    <div class="flex items-start gap-2">
+    <div class="plaza-desktop-filter flex items-start gap-2">
       <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.filters.groupLabel') }}
       </span>
@@ -32,6 +56,7 @@
           type="button"
           class="rounded-lg px-3 py-1.5 text-sm font-medium transition"
           :class="chipClass(groupId === 'all')"
+          :aria-pressed="groupId === 'all'"
           @click="$emit('update:groupId', 'all')"
         >
           {{ t('modelPlaza.filters.all') }}
@@ -40,6 +65,7 @@
           v-for="g in groups"
           :key="`group-${g.id}`"
           type="button"
+          :aria-pressed="groupId === g.id"
           class="rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
           :class="groupId === g.id ? 'chip-tinted-active' : 'chip-tinted'"
           :style="{ '--chip-accent': platformAccentColor(g.platform) }"
@@ -52,7 +78,7 @@
     </div>
 
     <!-- 三级:倍率(当前组合下不存在的置灰) -->
-    <div class="flex items-start gap-2">
+    <div class="plaza-desktop-filter flex items-start gap-2">
       <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.filters.rateLabel') }}
       </span>
@@ -61,6 +87,7 @@
           type="button"
           class="rounded-lg px-3 py-1.5 text-sm font-medium transition"
           :class="chipClass(rate === 'all')"
+          :aria-pressed="rate === 'all'"
           @click="$emit('update:rate', 'all')"
         >
           {{ t('modelPlaza.filters.all') }}
@@ -69,6 +96,7 @@
           v-for="r in rates"
           :key="`rate-${r}`"
           type="button"
+          :aria-pressed="rate === r"
           class="rounded-lg px-3 py-1.5 font-mono text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
           :class="chipClass(rate === r)"
           :disabled="!rateEnabled(r)"
@@ -121,7 +149,7 @@ const props = defineProps<{
   /** 数据中出现的平台(去重排序后)。 */
   platforms: string[]
   /** 全量分组(含平台与生效倍率),三个维度的置灰联动由此推导。 */
-  groups: Array<{ id: number; name: string; platform: string; rate: number }>
+  groups: Array<{ id: number; name: string; platform: string; rate: number; rates?: number[] }>
   /** 全量生效倍率去重升序。 */
   rates: number[]
   platform: string
@@ -140,6 +168,11 @@ defineEmits<{
 
 const { t } = useI18n()
 
+function numberSelection(event: Event): number | 'all' {
+  const value = (event.target as HTMLSelectElement).value
+  return value === 'all' ? 'all' : Number(value)
+}
+
 /**
  * 三个维度互为约束(faceted):某选项可点 ⟺ 在「其他两维」当前选择下仍有分组命中。
  * 「全部」永远可点,作为解除本维约束的出口;可点项组合恒有结果,无需选择修正。
@@ -149,21 +182,25 @@ function platformEnabled(p: string): boolean {
     (g) =>
       g.platform === p &&
       (props.groupId === 'all' || g.id === props.groupId) &&
-      (props.rate === 'all' || g.rate === props.rate)
+      (props.rate === 'all' || groupRates(g).includes(props.rate))
   )
 }
 
-function groupEnabled(g: { platform: string; rate: number }): boolean {
+function groupRates(g: { rate: number; rates?: number[] }): number[] {
+  return g.rates ?? [g.rate]
+}
+
+function groupEnabled(g: { platform: string; rate: number; rates?: number[] }): boolean {
   return (
     (props.platform === 'all' || g.platform === props.platform) &&
-    (props.rate === 'all' || g.rate === props.rate)
+    (props.rate === 'all' || groupRates(g).includes(props.rate))
   )
 }
 
 function rateEnabled(r: number): boolean {
   return props.groups.some(
     (g) =>
-      g.rate === r &&
+      groupRates(g).includes(r) &&
       (props.platform === 'all' || g.platform === props.platform) &&
       (props.groupId === 'all' || g.id === props.groupId)
   )
@@ -177,6 +214,17 @@ function chipClass(active: boolean): string {
 </script>
 
 <style scoped>
+.plaza-mobile-filters { display: none; }
+@media (max-width: 639px) {
+  .plaza-desktop-filter { display: none; }
+  .plaza-mobile-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  .plaza-mobile-filters label { display: grid; min-width: 0; gap: 5px; color: var(--theme-text-secondary, #475569); font-size: 13px; font-weight: 600; }
+  .plaza-mobile-group { grid-column: 1 / -1; }
+  .plaza-mobile-select { display: block; min-width: 0; width: 100%; min-height: 44px; padding: 9px 12px; appearance: auto; border: 1px solid var(--theme-border, #cbd5e1); border-radius: var(--theme-radius-control, 10px); background: var(--theme-surface, #fff); color: var(--theme-text, #111827); font-size: 16px !important; line-height: 1.4; font-weight: 400; text-overflow: ellipsis; }
+  .plaza-mobile-select:focus-visible { outline: 2px solid var(--theme-accent, #0f766e); outline-offset: 2px; }
+  .dark .plaza-mobile-filters label { color: var(--theme-text-secondary, #b6c2d3); }
+  .dark .plaza-mobile-select { background: var(--theme-surface, #1e293b); color: var(--theme-text, #f1f5f9); border-color: var(--theme-border, #475569); }
+}
 /* 平台/分组 chip 的配色统一从 --chip-accent(平台主色)派生,新增平台无需扩展样式。
    激活态与非激活态在模板上互斥挂载,避免选择器优先级互相覆盖。 */
 .chip-tinted {

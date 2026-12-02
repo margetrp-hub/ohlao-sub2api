@@ -1,7 +1,16 @@
 <template>
-    <div class="space-y-6">
+    <TabsRoot v-model="activeBackupPanel" :unmount-on-hide="false" class="pearl-backup-workspace">
+      <div class="pearl-backup-bar">
+        <TabsList class="pearl-backup-tabs" aria-label="备份与存储设置">
+          <TabsTrigger value="history"><History :size="14" />备份记录</TabsTrigger>
+          <TabsTrigger value="schedule"><CalendarClock :size="14" />自动计划</TabsTrigger>
+          <TabsTrigger value="storage"><Database :size="14" />备份存储</TabsTrigger>
+          <TabsTrigger value="images"><Image :size="14" />图片存储</TabsTrigger>
+        </TabsList>
+        <span class="pearl-backup-count"><DatabaseBackup :size="14" />{{ backups.length }} 条备份记录</span>
+      </div>
       <!-- S3 Storage Config -->
-      <div class="card p-6">
+      <TabsContent value="storage" as-child><section class="pearl-backup-panel pearl-backup-configuration">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -52,10 +61,10 @@
             {{ savingS3 ? t('common.loading') : t('common.save') }}
           </button>
         </div>
-      </div>
+      </section></TabsContent>
 
       <!-- Async image object storage -->
-      <div class="card p-6">
+      <TabsContent value="images" as-child><section class="pearl-backup-panel pearl-backup-configuration">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -127,10 +136,10 @@
             {{ savingImageStorage ? t('common.loading') : t('common.save') }}
           </button>
         </div>
-      </div>
+      </section></TabsContent>
 
       <!-- Schedule Config -->
-      <div class="card p-6" data-testid="backup-schedule">
+      <TabsContent value="schedule" as-child><section class="pearl-backup-panel pearl-backup-configuration" data-testid="backup-schedule">
         <div class="mb-4">
           <h3 class="text-base font-semibold text-gray-900 dark:text-white">
             {{ t('admin.backup.schedule.title') }}
@@ -160,6 +169,17 @@
             <input v-model.number="scheduleForm.retain_count" data-testid="backup-retain-count" type="number" min="0" step="1" class="input w-full" />
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.retainCountHint') }}</p>
           </div>
+          <h4 class="mt-2 text-sm font-medium text-gray-900 dark:text-white md:col-span-2">{{ t('admin.backup.schedule.failedRetention') }}</h4>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.schedule.failedRetainDays') }}</label>
+            <input v-model.number="scheduleForm.failed_retain_days" data-testid="backup-failed-retain-days" type="number" min="0" step="1" class="input w-full" />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.failedRetainDaysHint') }}</p>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.schedule.failedRetainCount') }}</label>
+            <input v-model.number="scheduleForm.failed_retain_count" data-testid="backup-failed-retain-count" type="number" min="0" step="1" class="input w-full" />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.failedRetainCountHint') }}</p>
+          </div>
         </div>
         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.ordinaryHint') }}</p>
         <BackupArchiveSettings v-model="archiveForm" />
@@ -173,11 +193,11 @@
             {{ savingSchedule ? t('common.loading') : t('common.save') }}
           </button>
         </div>
-      </div>
+      </section></TabsContent>
 
       <!-- Backup Operations -->
-      <div class="card p-6">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <TabsContent value="history" as-child><section class="pearl-backup-panel pearl-backup-history">
+        <div class="pearl-backup-ledger-heading">
           <div>
             <h3 class="text-base font-semibold text-gray-900 dark:text-white">
               {{ t('admin.backup.operations.title') }}
@@ -186,7 +206,7 @@
               {{ t('admin.backup.operations.description') }}
             </p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="pearl-backup-create-actions">
             <div class="flex items-center gap-1">
               <label class="text-xs text-gray-600 dark:text-gray-400">{{ t('admin.backup.operations.expireDays') }}</label>
               <input v-model.number="manualExpireDays" type="number" min="0" class="input w-20 text-xs" />
@@ -200,7 +220,8 @@
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="pearl-backup-summary"><span><CircleCheck :size="14" />已完成 <strong>{{ backups.filter(record => record.status === 'completed').length }}</strong></span><span><LoaderCircle :size="14" />进行中 <strong>{{ backups.filter(record => record.status === 'running').length }}</strong></span><span><TriangleAlert :size="14" />失败 <strong>{{ backups.filter(record => record.status === 'failed').length }}</strong></span></div>
+        <div class="pearl-backup-desktop-table overflow-x-auto">
           <table class="w-full min-w-[800px] text-sm">
             <thead>
               <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-dark-700 dark:text-gray-400">
@@ -282,8 +303,17 @@
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
+        <div class="pearl-backup-mobile-list">
+          <article v-for="record in backups" :key="record.id" class="pearl-backup-mobile-record">
+            <header><div><strong>{{ record.file_name || record.id }}</strong><small>{{ formatDate(record.started_at) }}</small></div><span :class="statusClass(record.status)">{{ record.status === 'running' && record.progress ? t(`admin.backup.progress.${record.progress}`) : t(`admin.backup.status.${record.status}`) }}</span></header>
+            <dl><div><dt>{{ t('admin.backup.columns.size') }}</dt><dd>{{ formatSize(record.size_bytes) }}</dd></div><div><dt>{{ t('admin.backup.columns.parts') }}</dt><dd>{{ record.parts?.length || (record.status === 'running' ? '—' : 1) }}</dd></div><div><dt>{{ t('admin.backup.columns.triggeredBy') }}</dt><dd>{{ record.triggered_by === 'scheduled' ? t('admin.backup.trigger.scheduled') : t('admin.backup.trigger.manual') }}</dd></div><div><dt>{{ t('admin.backup.columns.expiresAt') }}</dt><dd>{{ record.monthly_archive ? record.monthly_archive.retain_count === 0 ? t('admin.backup.archive.forever') : t('admin.backup.archive.retainLatest', { count: record.monthly_archive.retain_count }) : record.expires_at ? formatDate(record.expires_at) : t('admin.backup.neverExpire') }}</dd></div></dl>
+            <p v-if="record.monthly_archive" class="pearl-backup-archive">{{ t('admin.backup.archive.badge') }} · {{ record.monthly_archive.dates.join(' / ') }}</p>
+            <footer><button v-if="record.status === 'completed'" type="button" class="btn btn-secondary btn-xs" @click="downloadBackup(record.id)">{{ t('admin.backup.actions.download') }}</button><button v-if="record.status === 'completed'" type="button" class="btn btn-secondary btn-xs" :disabled="restoringId === record.id" @click="restoreBackup(record.id)">{{ restoringId === record.id ? t('common.loading') : t('admin.backup.actions.restore') }}</button><button v-if="record.status !== 'running'" type="button" class="btn btn-danger btn-xs" @click="removeBackup(record.id)">{{ t('common.delete') }}</button></footer>
+          </article>
+          <p v-if="!backups.length" class="pearl-backup-empty">{{ loadingBackups ? t('common.loading') : t('admin.backup.empty') }}</p>
+        </div>
+      </section></TabsContent>
+    </TabsRoot>
 
     <!-- Cloudflare R2 Setup Guide Modal -->
     <teleport to="body">
@@ -415,6 +445,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
+import { CalendarClock, CircleCheck, Database, DatabaseBackup, History, Image, LoaderCircle, TriangleAlert } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api'
 import { useAppStore } from '@/stores'
@@ -433,6 +465,7 @@ import BackupArchiveSettings from '@/components/admin/BackupArchiveSettings.vue'
 const { t } = useI18n()
 const appStore = useAppStore()
 const backupStepUp = useStepUp()
+const activeBackupPanel = ref('history')
 
 // 敏感操作被 2FA 门控拦截时的统一提示。
 function reportStepUpBlocked(error: unknown): boolean {
@@ -485,6 +518,8 @@ const scheduleForm = ref<BackupScheduleConfig>({
   cron_expr: '0 2 * * *',
   retain_days: 14,
   retain_count: 10,
+  failed_retain_days: 7,
+  failed_retain_count: 5,
 })
 const savingSchedule = ref(false)
 const archiveForm = ref<BackupMonthlyArchiveConfig>({ enabled: false, days: [1], include_month_end: false, retain_count: 0 })
@@ -498,7 +533,12 @@ function cloneArchive(config: BackupMonthlyArchiveConfig): BackupMonthlyArchiveC
   return { ...config, days: [...config.days] }
 }
 const scheduleValidationError = computed(() => {
-  const counts = [scheduleForm.value.retain_days, scheduleForm.value.retain_count]
+  const counts = [
+    scheduleForm.value.retain_days,
+    scheduleForm.value.retain_count,
+    scheduleForm.value.failed_retain_days ?? 7,
+    scheduleForm.value.failed_retain_count ?? 5,
+  ]
   if (archiveForm.value.enabled) counts.push(archiveForm.value.retain_count)
   if (!counts.every(value => Number.isSafeInteger(value) && value >= 0)) {
     return t('admin.backup.archive.invalidRetention')
@@ -760,6 +800,8 @@ async function loadSchedule() {
       cron_expr: cfg.cron_expr || '0 2 * * *',
       retain_days: cfg.retain_days ?? 14,
       retain_count: cfg.retain_count ?? 10,
+      failed_retain_days: cfg.failed_retain_days ?? 7,
+      failed_retain_count: cfg.failed_retain_count ?? 5,
     }
     archiveForm.value = {
       enabled: cfg.monthly_archive?.enabled ?? false,
@@ -941,6 +983,48 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.pearl-backup-workspace{container:backup / inline-size;min-width:0;color:var(--text)}
+.pearl-backup-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;margin-bottom:14px}
+.pearl-backup-count{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pearl-backup-count>svg{color:var(--accent)}
+.pearl-backup-tabs{display:inline-grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:560px;padding:4px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft)}
+.pearl-backup-tabs :deep([role=tab]){display:flex;justify-content:center;align-items:center;gap:6px;min-width:0;min-height:34px;padding:6px 11px;border:1px solid transparent;border-radius:7px;white-space:nowrap;font-size:12px;font-weight:450;color:var(--muted);transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease}
+.pearl-backup-tabs :deep([role=tab][data-state=active]){border-color:color-mix(in srgb,var(--accent) 22%,var(--border));background:var(--surface);color:var(--accent);font-weight:550;box-shadow:var(--pearl-edge),0 1px 3px color-mix(in srgb,var(--text) 8%,transparent)}
+.pearl-backup-tabs :deep([role=tab]:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.pearl-backup-panel{min-width:0;padding:22px;border:1px solid var(--border);border-radius:var(--radius-panel,16px);background:var(--surface);box-shadow:var(--panel-shadow);outline:none}
+.pearl-backup-configuration{max-width:1040px}
+.pearl-backup-panel :deep(h3){font-family:var(--font-display);font-size:15.5px;font-weight:580}
+.pearl-backup-panel :deep(.text-sm){font-size:12px;line-height:1.65}
+.pearl-backup-panel :deep(.text-xs){font-size:11.5px;line-height:1.6}
+.pearl-backup-panel :deep(.input){min-width:0;min-height:36px;border-radius:var(--radius-control,10px);font-size:12px}
+.pearl-backup-panel :deep(.btn){min-height:34px;padding:7px 12px;font-size:12px;border-radius:var(--radius-control,10px);white-space:nowrap}
+.pearl-backup-panel :deep(.grid>div){min-width:0}
+.pearl-backup-ledger-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+.pearl-backup-create-actions{display:flex;align-items:center;gap:8px;flex:none}
+.pearl-backup-create-actions>div{gap:7px}
+.pearl-backup-summary{display:flex;align-items:center;gap:24px;margin-inline:-22px;padding:12px 22px;border-block:1px solid var(--border);background:var(--surface-soft)}
+.pearl-backup-summary>span{display:flex;gap:7px;align-items:center;font-size:11.5px;color:var(--muted)}
+.pearl-backup-summary strong{font-size:13px;color:var(--text);font-weight:550;font-variant-numeric:tabular-nums}
+.pearl-backup-desktop-table{max-width:100%;margin-top:8px;overscroll-behavior-x:contain}
+.pearl-backup-desktop-table th{font-size:11.5px;text-transform:none;letter-spacing:.01em;font-weight:560}
+.pearl-backup-desktop-table td{font-size:12px;vertical-align:middle}
+.pearl-backup-mobile-list{display:none}
+.pearl-backup-mobile-record{padding:16px 0;border-bottom:1px solid var(--border)}
+.pearl-backup-mobile-record:last-child{border-bottom:0}
+.pearl-backup-mobile-record header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.pearl-backup-mobile-record header>div{min-width:0}
+.pearl-backup-mobile-record header strong{display:block;font-size:12.5px;font-weight:550;overflow-wrap:anywhere}
+.pearl-backup-mobile-record header small{display:block;margin-top:5px;font-size:11px;color:var(--muted)}
+.pearl-backup-mobile-record header>span{padding:3px 7px;border-radius:6px;font-size:11px;white-space:nowrap}
+.pearl-backup-mobile-record dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.pearl-backup-mobile-record dt{font-size:10.5px;color:var(--muted);margin-bottom:4px}
+.pearl-backup-mobile-record dd{font-size:11.5px;overflow-wrap:anywhere}
+.pearl-backup-mobile-record footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pearl-backup-mobile-record footer .btn{justify-content:center}
+.pearl-backup-archive{margin-bottom:12px;font-size:11px;color:var(--muted)}
+.pearl-backup-empty{padding:36px 10px;text-align:center;font-size:12.5px;color:var(--muted)}
+@container backup (max-width:850px){.pearl-backup-ledger-heading{flex-direction:column;align-items:flex-start;gap:12px}.pearl-backup-create-actions{width:100%;justify-content:flex-end}.pearl-backup-create-actions>div{margin-right:auto}}
+@container backup (max-width:600px){.pearl-backup-tabs{display:grid;width:100%;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}.pearl-backup-panel{padding:16px}.pearl-backup-summary{margin-inline:-16px;padding:12px 16px;gap:16px}.pearl-backup-summary>span{font-size:11px;gap:5px}.pearl-backup-desktop-table{display:none}.pearl-backup-mobile-list{display:block}.pearl-backup-create-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pearl-backup-create-actions>div{grid-column:1/-1;margin:0;justify-content:space-between}.pearl-backup-create-actions>.btn{justify-content:center}}
 .modal-enter-active,
 .modal-leave-active {
   transition: opacity 0.2s ease;

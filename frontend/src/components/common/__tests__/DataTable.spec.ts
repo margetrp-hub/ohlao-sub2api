@@ -47,6 +47,40 @@ describe('DataTable', () => {
     localStorage.clear()
   })
 
+  it.each([false, true])('keeps rows and inherited layout during refresh/failure (mobile: %s)', async (mobile) => {
+    if (mobile) stubMobileMatchMedia()
+    const wrapper = mount(DataTable, {
+      attrs: { class: 'page-owned-layout', 'data-page-owner': 'usage' },
+      props: { columns: [{ key: 'name', label: 'Name' }], data: [{ id: 1, name: 'Retained record' }] },
+    })
+    const row = wrapper.get('[data-row-id="1"]').element
+    await wrapper.setProps({ refreshing: true })
+    expect(wrapper.get('[data-row-id="1"]').element).toBe(row)
+    expect(wrapper.get('[data-page-owner="usage"]').classes()).toContain('page-owned-layout')
+    expect(wrapper.get('[data-page-owner="usage"]').attributes('aria-busy')).toBe('true')
+    await wrapper.setProps({ refreshing: false, error: true })
+    expect(wrapper.get('[role="alert"]').text()).toContain('common.refreshFailed')
+    expect(wrapper.get('[data-row-id="1"]').element).toBe(row)
+    await wrapper.get('[role="alert"] button').trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+    await wrapper.setProps({ error: false })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows initial failure and recovery separately from an empty result', async () => {
+    const wrapper = mount(DataTable, { props: { columns: [{ key: 'name', label: 'Name' }], data: [], error: true } })
+    expect(wrapper.text()).toContain('common.loadFailed')
+    expect(wrapper.text()).not.toContain('empty.noData')
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+    await wrapper.setProps({ error: false, loading: true })
+    expect(wrapper.find('.pearl-loading-row').exists()).toBe(true)
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.text()).toContain('empty.noData')
+    wrapper.unmount()
+  })
+
   it('renders paired sort arrows and highlights the active direction', async () => {
     const wrapper = mount(DataTable, {
       props: {
@@ -72,15 +106,15 @@ describe('DataTable', () => {
     expect(nameHeader.find('[data-test="custom-name-header"]').exists()).toBe(true)
     expect(nameHeader.attributes('aria-sort')).toBe('ascending')
     expect(nameHeader.findAll('svg')).toHaveLength(2)
-    expect(nameHeader.findAll('svg')[0].classes()).toContain('text-primary-600')
-    expect(nameHeader.findAll('svg')[1].classes()).toContain('text-gray-300')
+    expect(nameHeader.findAll('svg')[0].attributes('data-active')).toBe('true')
+    expect(nameHeader.findAll('svg')[1].attributes('data-active')).toBeUndefined()
 
     await nameHeader.trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(nameHeader.attributes('aria-sort')).toBe('descending')
-    expect(nameHeader.findAll('svg')[0].classes()).toContain('text-gray-300')
-    expect(nameHeader.findAll('svg')[1].classes()).toContain('text-primary-600')
+    expect(nameHeader.findAll('svg')[0].attributes('data-active')).toBeUndefined()
+    expect(nameHeader.findAll('svg')[1].attributes('data-active')).toBe('true')
   })
 
   it('renders every row with no virtual padding spacer for small datasets (virtualization off)', async () => {
@@ -102,6 +136,20 @@ describe('DataTable', () => {
     expect(wrapper.findAll('tbody tr[aria-hidden="true"]')).toHaveLength(0)
   })
 
+  it('supports keyboard server sorting without locally reordering server results', async () => {
+    const wrapper = mount(DataTable, {
+      props: { columns: [{ key: 'name', label: 'Name', sortable: true }], data: [{ id: 1, name: 'Zeta' }, { id: 2, name: 'Alpha' }], serverSideSort: true }
+    })
+    await wrapper.get('th').trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('sort')).toEqual([['name', 'asc']])
+    expect(wrapper.findAll('tbody tr[data-index]').map(row => row.text())).toEqual(['Zeta', 'Alpha'])
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.findAll('tbody tr[data-index]')).toHaveLength(0)
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.findAll('tbody tr[data-index]')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
   it('switches to windowed rendering once row count exceeds virtualizeThreshold', async () => {
     const data = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
     const wrapper = mount(DataTable, {
@@ -120,6 +168,50 @@ describe('DataTable', () => {
     const exposed = (wrapper.vm as any).virtualizer
     const instance = exposed?.value ?? exposed
     expect(instance.options.count).toBe(data.length)
+  })
+
+  it('does not start virtual measurements for loading or non-virtual tables', async () => {
+    const wrapper = mount(DataTable, { props: { columns: [{ key: 'id', label: 'ID' }], data: [] } })
+    const instance = () => (wrapper.vm as any).virtualizer
+    expect(instance().options.enabled).toBe(false)
+    await wrapper.setProps({ data: Array.from({ length: 50 }, (_, id) => ({ id })) })
+    expect(instance().options.enabled).toBe(true)
+    await wrapper.setProps({ loading: true })
+    expect(instance().options.enabled).toBe(false)
+    await wrapper.setProps({ loading: false, data: [{ id: 1 }] })
+    expect(instance().options.enabled).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('waits for observed row dimensions without forcing layout between DOM writes', async () => {
+    const wrapper = mount(DataTable, { props: { columns: [{ key: 'id', label: 'ID' }], data: [{ id: 41 }], estimateRowHeight: 56, virtualizeThreshold: 1 } })
+    const instance = (wrapper.vm as any).virtualizer
+    const element = document.createElement('tr')
+    document.body.appendChild(element)
+    element.dataset.index = '0'
+    let applySizes!: FrameRequestCallback
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { applySizes = callback; return 1 })
+    const resize = vi.spyOn(instance, 'resizeItem').mockImplementation((_index: number, size: number) => { instance.itemSizeCache.set(41, size) })
+    const height = vi.fn(() => 72)
+    Object.defineProperty(element, 'offsetHeight', { get: height })
+    const measure = instance.options.measureElement
+    expect(measure(element, undefined, instance)).toBe(56)
+    expect(height).not.toHaveBeenCalled()
+    const entry = { borderBoxSize: [{ blockSize: 72, inlineSize: 600 }] } as unknown as ResizeObserverEntry
+    expect(measure(element, entry, instance)).toBe(56)
+    expect(measure(element, entry, instance)).toBe(56)
+    expect(frame).toHaveBeenCalledTimes(1)
+    expect(resize).not.toHaveBeenCalled()
+    applySizes(0)
+    expect(resize).toHaveBeenCalledOnce()
+    expect(resize).toHaveBeenCalledWith(0, 72)
+    expect(measure(element, undefined, instance)).toBe(72)
+    expect(measure(element, { borderBoxSize: [{ blockSize: 0 }] }, instance)).toBe(72)
+    expect(height).not.toHaveBeenCalled()
+    wrapper.unmount()
+    element.remove()
+    frame.mockRestore()
+    resize.mockRestore()
   })
 
   it('keys the virtualizer size cache by row identity, not index (avoids stale heights on sort/filter)', async () => {
@@ -356,5 +448,73 @@ describe('DataTable', () => {
     await wrapper.get('[data-test="select-all-mobile"]').setValue(true)
 
     expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([99, 1, 2])
+  })
+
+  it('renders one full-width detail row and restores virtualization after collapse', async () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name' }],
+        data: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` })),
+        rowKey: 'id', selectable: true, virtualizeThreshold: 3, expandedRowKey: 2
+      },
+      slots: { 'expanded-row': '<template #expanded-row="{ row }"><span data-test="detail">{{ row.name }}</span></template>' }
+    })
+    await wrapper.vm.$nextTick()
+    expect((wrapper.vm as any).shouldVirtualize).toBe(false)
+    expect(wrapper.findAll('[data-test="detail"]')).toHaveLength(1)
+    expect(wrapper.get('[data-test="detail"]').text()).toBe('Row 2')
+    expect(wrapper.get('.data-table-expanded-cell').attributes('colspan')).toBe('2')
+    await wrapper.setProps({ expandedRowKey: null })
+    expect(wrapper.find('[data-test="detail"]').exists()).toBe(false)
+    expect((wrapper.vm as any).shouldVirtualize).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('locks rendered column widths with colgroup during desktop virtualization and recalculates when columns change', async () => {
+    const widths = [120, 200, 140, 160]
+    const rectSpy = vi.spyOn(HTMLTableCellElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLTableCellElement) {
+      const idx = Array.from(this.parentElement?.children ?? []).indexOf(this)
+      const w = widths[idx >= 0 ? idx : 0] ?? 100
+      return { width: w, height: 42, top: 0, left: 0, right: w, bottom: 42, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+    })
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0)
+      return 1
+    })
+
+    const data = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}`, note: `Note ${i + 1}`, extra: 'x' }))
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [
+          { key: 'id', label: 'ID' },
+          { key: 'name', label: 'Name' },
+          { key: 'note', label: 'Note' }
+        ],
+        data,
+        rowKey: 'id',
+        virtualizeThreshold: 3
+      }
+    })
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('table').classes()).toContain('is-columns-locked')
+    expect(wrapper.findAll('colgroup col').map(col => (col.element as HTMLElement).style.width)).toEqual(['120px', '200px', '140px'])
+
+    await wrapper.setProps({
+      columns: [
+        { key: 'id', label: 'ID' },
+        { key: 'name', label: 'Name' },
+        { key: 'note', label: 'Note' },
+        { key: 'extra', label: 'Extra' }
+      ]
+    })
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findAll('colgroup col').map(col => (col.element as HTMLElement).style.width)).toEqual(['120px', '200px', '140px', '160px'])
+    wrapper.unmount()
+    rafSpy.mockRestore()
+    rectSpy.mockRestore()
   })
 })

@@ -134,6 +134,21 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Affiliate',
   }),
+  subsite: defineFlag({
+    key: 'subsite_enabled',
+    mode: 'opt-in',
+    label: 'Subsite',
+  }),
+  ticket: defineFlag({
+    key: 'ticket_enabled',
+    mode: 'opt-out',
+    label: 'Tickets',
+  }),
+  team: defineFlag({
+    key: 'team_enabled',
+    mode: 'opt-out',
+    label: 'Enterprise Team',
+  }),
   // Read-only: enabled by the deployment's MCP_PUBLIC_URL, not an admin toggle.
   mcp: defineFlag({
     key: 'mcp_enabled',

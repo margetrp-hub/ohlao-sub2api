@@ -256,12 +256,18 @@ func (h *AffiliateHandler) ListInviteRecords(c *gin.Context) {
 func (h *AffiliateHandler) ListRebateRecords(c *gin.Context) {
 	page, pageSize := response.ParsePagination(c)
 	filter := parseAffiliateRecordFilter(c, page, pageSize)
-	items, total, err := h.affiliateService.AdminListRebateRecords(c.Request.Context(), filter)
+	start, end, err := service.ParseAffiliateRecordDates(c.Query("start_at"), c.Query("end_at"), c.Query("timezone"))
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Paginated(c, items, total, filter.Page, filter.PageSize)
+	filter.StartAt, filter.EndAt = start, end
+	result, err := h.affiliateService.AdminListRebatePage(c.Request.Context(), filter)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
 }
 
 // ListTransferRecords returns affiliate quota outflows: user transfers into

@@ -108,51 +108,54 @@ const (
 // APIKeyMutation represents an operation that mutates the APIKey nodes in the graph.
 type APIKeyMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *int64
-	created_at         *time.Time
-	updated_at         *time.Time
-	deleted_at         *time.Time
-	key                *string
-	name               *string
-	status             *string
-	last_used_at       *time.Time
-	ip_whitelist       *[]string
-	appendip_whitelist []string
-	ip_blacklist       *[]string
-	appendip_blacklist []string
-	quota              *float64
-	addquota           *float64
-	quota_used         *float64
-	addquota_used      *float64
-	expires_at         *time.Time
-	rate_limit_5h      *float64
-	addrate_limit_5h   *float64
-	rate_limit_1d      *float64
-	addrate_limit_1d   *float64
-	rate_limit_7d      *float64
-	addrate_limit_7d   *float64
-	usage_5h           *float64
-	addusage_5h        *float64
-	usage_1d           *float64
-	addusage_1d        *float64
-	usage_7d           *float64
-	addusage_7d        *float64
-	window_5h_start    *time.Time
-	window_1d_start    *time.Time
-	window_7d_start    *time.Time
-	clearedFields      map[string]struct{}
-	user               *int64
-	cleareduser        bool
-	group              *int64
-	clearedgroup       bool
-	usage_logs         map[int64]struct{}
-	removedusage_logs  map[int64]struct{}
-	clearedusage_logs  bool
-	done               bool
-	oldValue           func(context.Context) (*APIKey, error)
-	predicates         []predicate.APIKey
+	op                       Op
+	typ                      string
+	id                       *int64
+	created_at               *time.Time
+	updated_at               *time.Time
+	deleted_at               *time.Time
+	key                      *string
+	name                     *string
+	group_fallback_enabled   *bool
+	fallback_group_ids       *[]int64
+	appendfallback_group_ids []int64
+	status                   *string
+	last_used_at             *time.Time
+	ip_whitelist             *[]string
+	appendip_whitelist       []string
+	ip_blacklist             *[]string
+	appendip_blacklist       []string
+	quota                    *float64
+	addquota                 *float64
+	quota_used               *float64
+	addquota_used            *float64
+	expires_at               *time.Time
+	rate_limit_5h            *float64
+	addrate_limit_5h         *float64
+	rate_limit_1d            *float64
+	addrate_limit_1d         *float64
+	rate_limit_7d            *float64
+	addrate_limit_7d         *float64
+	usage_5h                 *float64
+	addusage_5h              *float64
+	usage_1d                 *float64
+	addusage_1d              *float64
+	usage_7d                 *float64
+	addusage_7d              *float64
+	window_5h_start          *time.Time
+	window_1d_start          *time.Time
+	window_7d_start          *time.Time
+	clearedFields            map[string]struct{}
+	user                     *int64
+	cleareduser              bool
+	group                    *int64
+	clearedgroup             bool
+	usage_logs               map[int64]struct{}
+	removedusage_logs        map[int64]struct{}
+	clearedusage_logs        bool
+	done                     bool
+	oldValue                 func(context.Context) (*APIKey, error)
+	predicates               []predicate.APIKey
 }
 
 var _ ent.Mutation = (*APIKeyMutation)(nil)
@@ -529,6 +532,93 @@ func (m *APIKeyMutation) GroupIDCleared() bool {
 func (m *APIKeyMutation) ResetGroupID() {
 	m.group = nil
 	delete(m.clearedFields, apikey.FieldGroupID)
+}
+
+// SetGroupFallbackEnabled sets the "group_fallback_enabled" field.
+func (m *APIKeyMutation) SetGroupFallbackEnabled(b bool) {
+	m.group_fallback_enabled = &b
+}
+
+// GroupFallbackEnabled returns the value of the "group_fallback_enabled" field in the mutation.
+func (m *APIKeyMutation) GroupFallbackEnabled() (r bool, exists bool) {
+	v := m.group_fallback_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGroupFallbackEnabled returns the old "group_fallback_enabled" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldGroupFallbackEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGroupFallbackEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGroupFallbackEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGroupFallbackEnabled: %w", err)
+	}
+	return oldValue.GroupFallbackEnabled, nil
+}
+
+// ResetGroupFallbackEnabled resets all changes to the "group_fallback_enabled" field.
+func (m *APIKeyMutation) ResetGroupFallbackEnabled() {
+	m.group_fallback_enabled = nil
+}
+
+// SetFallbackGroupIds sets the "fallback_group_ids" field.
+func (m *APIKeyMutation) SetFallbackGroupIds(i []int64) {
+	m.fallback_group_ids = &i
+	m.appendfallback_group_ids = nil
+}
+
+// FallbackGroupIds returns the value of the "fallback_group_ids" field in the mutation.
+func (m *APIKeyMutation) FallbackGroupIds() (r []int64, exists bool) {
+	v := m.fallback_group_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFallbackGroupIds returns the old "fallback_group_ids" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldFallbackGroupIds(ctx context.Context) (v []int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFallbackGroupIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFallbackGroupIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFallbackGroupIds: %w", err)
+	}
+	return oldValue.FallbackGroupIds, nil
+}
+
+// AppendFallbackGroupIds adds i to the "fallback_group_ids" field.
+func (m *APIKeyMutation) AppendFallbackGroupIds(i []int64) {
+	m.appendfallback_group_ids = append(m.appendfallback_group_ids, i...)
+}
+
+// AppendedFallbackGroupIds returns the list of values that were appended to the "fallback_group_ids" field in this mutation.
+func (m *APIKeyMutation) AppendedFallbackGroupIds() ([]int64, bool) {
+	if len(m.appendfallback_group_ids) == 0 {
+		return nil, false
+	}
+	return m.appendfallback_group_ids, true
+}
+
+// ResetFallbackGroupIds resets all changes to the "fallback_group_ids" field.
+func (m *APIKeyMutation) ResetFallbackGroupIds() {
+	m.fallback_group_ids = nil
+	m.appendfallback_group_ids = nil
 }
 
 // SetStatus sets the "status" field.
@@ -1532,7 +1622,7 @@ func (m *APIKeyMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APIKeyMutation) Fields() []string {
-	fields := make([]string, 0, 23)
+	fields := make([]string, 0, 25)
 	if m.created_at != nil {
 		fields = append(fields, apikey.FieldCreatedAt)
 	}
@@ -1553,6 +1643,12 @@ func (m *APIKeyMutation) Fields() []string {
 	}
 	if m.group != nil {
 		fields = append(fields, apikey.FieldGroupID)
+	}
+	if m.group_fallback_enabled != nil {
+		fields = append(fields, apikey.FieldGroupFallbackEnabled)
+	}
+	if m.fallback_group_ids != nil {
+		fields = append(fields, apikey.FieldFallbackGroupIds)
 	}
 	if m.status != nil {
 		fields = append(fields, apikey.FieldStatus)
@@ -1624,6 +1720,10 @@ func (m *APIKeyMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case apikey.FieldGroupID:
 		return m.GroupID()
+	case apikey.FieldGroupFallbackEnabled:
+		return m.GroupFallbackEnabled()
+	case apikey.FieldFallbackGroupIds:
+		return m.FallbackGroupIds()
 	case apikey.FieldStatus:
 		return m.Status()
 	case apikey.FieldLastUsedAt:
@@ -1679,6 +1779,10 @@ func (m *APIKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldName(ctx)
 	case apikey.FieldGroupID:
 		return m.OldGroupID(ctx)
+	case apikey.FieldGroupFallbackEnabled:
+		return m.OldGroupFallbackEnabled(ctx)
+	case apikey.FieldFallbackGroupIds:
+		return m.OldFallbackGroupIds(ctx)
 	case apikey.FieldStatus:
 		return m.OldStatus(ctx)
 	case apikey.FieldLastUsedAt:
@@ -1768,6 +1872,20 @@ func (m *APIKeyMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetGroupID(v)
+		return nil
+	case apikey.FieldGroupFallbackEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGroupFallbackEnabled(v)
+		return nil
+	case apikey.FieldFallbackGroupIds:
+		v, ok := value.([]int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFallbackGroupIds(v)
 		return nil
 	case apikey.FieldStatus:
 		v, ok := value.(string)
@@ -2106,6 +2224,12 @@ func (m *APIKeyMutation) ResetField(name string) error {
 		return nil
 	case apikey.FieldGroupID:
 		m.ResetGroupID()
+		return nil
+	case apikey.FieldGroupFallbackEnabled:
+		m.ResetGroupFallbackEnabled()
+		return nil
+	case apikey.FieldFallbackGroupIds:
+		m.ResetFallbackGroupIds()
 		return nil
 	case apikey.FieldStatus:
 		m.ResetStatus()
@@ -22144,6 +22268,7 @@ type GroupMutation struct {
 	audio_stt_price_per_hour                *float64
 	addaudio_stt_price_per_hour             *float64
 	long_context_pricing_enabled            *bool
+	openai_ultrafast                        *domain.GroupOpenAIUltrafastConfig
 	model_pricing                           *jsontext.Value
 	appendmodel_pricing                     jsontext.Value
 	claude_code_only                        *bool
@@ -24482,6 +24607,42 @@ func (m *GroupMutation) ResetLongContextPricingEnabled() {
 	m.long_context_pricing_enabled = nil
 }
 
+// SetOpenaiUltrafast sets the "openai_ultrafast" field.
+func (m *GroupMutation) SetOpenaiUltrafast(doauc domain.GroupOpenAIUltrafastConfig) {
+	m.openai_ultrafast = &doauc
+}
+
+// OpenaiUltrafast returns the value of the "openai_ultrafast" field in the mutation.
+func (m *GroupMutation) OpenaiUltrafast() (r domain.GroupOpenAIUltrafastConfig, exists bool) {
+	v := m.openai_ultrafast
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOpenaiUltrafast returns the old "openai_ultrafast" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldOpenaiUltrafast(ctx context.Context) (v domain.GroupOpenAIUltrafastConfig, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOpenaiUltrafast is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOpenaiUltrafast requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOpenaiUltrafast: %w", err)
+	}
+	return oldValue.OpenaiUltrafast, nil
+}
+
+// ResetOpenaiUltrafast resets all changes to the "openai_ultrafast" field.
+func (m *GroupMutation) ResetOpenaiUltrafast() {
+	m.openai_ultrafast = nil
+}
+
 // SetModelPricing sets the "model_pricing" field.
 func (m *GroupMutation) SetModelPricing(j jsontext.Value) {
 	m.model_pricing = &j
@@ -26032,7 +26193,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 69)
+	fields := make([]string, 0, 70)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26158,6 +26319,9 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.long_context_pricing_enabled != nil {
 		fields = append(fields, group.FieldLongContextPricingEnabled)
+	}
+	if m.openai_ultrafast != nil {
+		fields = append(fields, group.FieldOpenaiUltrafast)
 	}
 	if m.model_pricing != nil {
 		fields = append(fields, group.FieldModelPricing)
@@ -26332,6 +26496,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.AudioSttPricePerHour()
 	case group.FieldLongContextPricingEnabled:
 		return m.LongContextPricingEnabled()
+	case group.FieldOpenaiUltrafast:
+		return m.OpenaiUltrafast()
 	case group.FieldModelPricing:
 		return m.ModelPricing()
 	case group.FieldClaudeCodeOnly:
@@ -26479,6 +26645,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldAudioSttPricePerHour(ctx)
 	case group.FieldLongContextPricingEnabled:
 		return m.OldLongContextPricingEnabled(ctx)
+	case group.FieldOpenaiUltrafast:
+		return m.OldOpenaiUltrafast(ctx)
 	case group.FieldModelPricing:
 		return m.OldModelPricing(ctx)
 	case group.FieldClaudeCodeOnly:
@@ -26835,6 +27003,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLongContextPricingEnabled(v)
+		return nil
+	case group.FieldOpenaiUltrafast:
+		v, ok := value.(domain.GroupOpenAIUltrafastConfig)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOpenaiUltrafast(v)
 		return nil
 	case group.FieldModelPricing:
 		v, ok := value.(jsontext.Value)
@@ -27661,6 +27836,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldLongContextPricingEnabled:
 		m.ResetLongContextPricingEnabled()
+		return nil
+	case group.FieldOpenaiUltrafast:
+		m.ResetOpenaiUltrafast()
 		return nil
 	case group.FieldModelPricing:
 		m.ResetModelPricing()
@@ -44806,6 +44984,10 @@ type UsageLogMutation struct {
 	addcache_creation_30m_tokens *int
 	cache_creation_12h_tokens    *int
 	addcache_creation_12h_tokens *int
+	membership_discount          *float64
+	addmembership_discount       *float64
+	membership_level             *int
+	addmembership_level          *int
 	input_cost                   *float64
 	addinput_cost                *float64
 	output_cost                  *float64
@@ -46097,6 +46279,146 @@ func (m *UsageLogMutation) AddedCacheCreation12hTokens() (r int, exists bool) {
 func (m *UsageLogMutation) ResetCacheCreation12hTokens() {
 	m.cache_creation_12h_tokens = nil
 	m.addcache_creation_12h_tokens = nil
+}
+
+// SetMembershipDiscount sets the "membership_discount" field.
+func (m *UsageLogMutation) SetMembershipDiscount(f float64) {
+	m.membership_discount = &f
+	m.addmembership_discount = nil
+}
+
+// MembershipDiscount returns the value of the "membership_discount" field in the mutation.
+func (m *UsageLogMutation) MembershipDiscount() (r float64, exists bool) {
+	v := m.membership_discount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMembershipDiscount returns the old "membership_discount" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldMembershipDiscount(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMembershipDiscount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMembershipDiscount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMembershipDiscount: %w", err)
+	}
+	return oldValue.MembershipDiscount, nil
+}
+
+// AddMembershipDiscount adds f to the "membership_discount" field.
+func (m *UsageLogMutation) AddMembershipDiscount(f float64) {
+	if m.addmembership_discount != nil {
+		*m.addmembership_discount += f
+	} else {
+		m.addmembership_discount = &f
+	}
+}
+
+// AddedMembershipDiscount returns the value that was added to the "membership_discount" field in this mutation.
+func (m *UsageLogMutation) AddedMembershipDiscount() (r float64, exists bool) {
+	v := m.addmembership_discount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMembershipDiscount clears the value of the "membership_discount" field.
+func (m *UsageLogMutation) ClearMembershipDiscount() {
+	m.membership_discount = nil
+	m.addmembership_discount = nil
+	m.clearedFields[usagelog.FieldMembershipDiscount] = struct{}{}
+}
+
+// MembershipDiscountCleared returns if the "membership_discount" field was cleared in this mutation.
+func (m *UsageLogMutation) MembershipDiscountCleared() bool {
+	_, ok := m.clearedFields[usagelog.FieldMembershipDiscount]
+	return ok
+}
+
+// ResetMembershipDiscount resets all changes to the "membership_discount" field.
+func (m *UsageLogMutation) ResetMembershipDiscount() {
+	m.membership_discount = nil
+	m.addmembership_discount = nil
+	delete(m.clearedFields, usagelog.FieldMembershipDiscount)
+}
+
+// SetMembershipLevel sets the "membership_level" field.
+func (m *UsageLogMutation) SetMembershipLevel(i int) {
+	m.membership_level = &i
+	m.addmembership_level = nil
+}
+
+// MembershipLevel returns the value of the "membership_level" field in the mutation.
+func (m *UsageLogMutation) MembershipLevel() (r int, exists bool) {
+	v := m.membership_level
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMembershipLevel returns the old "membership_level" field's value of the UsageLog entity.
+// If the UsageLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsageLogMutation) OldMembershipLevel(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMembershipLevel is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMembershipLevel requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMembershipLevel: %w", err)
+	}
+	return oldValue.MembershipLevel, nil
+}
+
+// AddMembershipLevel adds i to the "membership_level" field.
+func (m *UsageLogMutation) AddMembershipLevel(i int) {
+	if m.addmembership_level != nil {
+		*m.addmembership_level += i
+	} else {
+		m.addmembership_level = &i
+	}
+}
+
+// AddedMembershipLevel returns the value that was added to the "membership_level" field in this mutation.
+func (m *UsageLogMutation) AddedMembershipLevel() (r int, exists bool) {
+	v := m.addmembership_level
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMembershipLevel clears the value of the "membership_level" field.
+func (m *UsageLogMutation) ClearMembershipLevel() {
+	m.membership_level = nil
+	m.addmembership_level = nil
+	m.clearedFields[usagelog.FieldMembershipLevel] = struct{}{}
+}
+
+// MembershipLevelCleared returns if the "membership_level" field was cleared in this mutation.
+func (m *UsageLogMutation) MembershipLevelCleared() bool {
+	_, ok := m.clearedFields[usagelog.FieldMembershipLevel]
+	return ok
+}
+
+// ResetMembershipLevel resets all changes to the "membership_level" field.
+func (m *UsageLogMutation) ResetMembershipLevel() {
+	m.membership_level = nil
+	m.addmembership_level = nil
+	delete(m.clearedFields, usagelog.FieldMembershipLevel)
 }
 
 // SetInputCost sets the "input_cost" field.
@@ -47644,7 +47966,7 @@ func (m *UsageLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UsageLogMutation) Fields() []string {
-	fields := make([]string, 0, 49)
+	fields := make([]string, 0, 51)
 	if m.user != nil {
 		fields = append(fields, usagelog.FieldUserID)
 	}
@@ -47713,6 +48035,12 @@ func (m *UsageLogMutation) Fields() []string {
 	}
 	if m.cache_creation_12h_tokens != nil {
 		fields = append(fields, usagelog.FieldCacheCreation12hTokens)
+	}
+	if m.membership_discount != nil {
+		fields = append(fields, usagelog.FieldMembershipDiscount)
+	}
+	if m.membership_level != nil {
+		fields = append(fields, usagelog.FieldMembershipLevel)
 	}
 	if m.input_cost != nil {
 		fields = append(fields, usagelog.FieldInputCost)
@@ -47846,6 +48174,10 @@ func (m *UsageLogMutation) Field(name string) (ent.Value, bool) {
 		return m.CacheCreation30mTokens()
 	case usagelog.FieldCacheCreation12hTokens:
 		return m.CacheCreation12hTokens()
+	case usagelog.FieldMembershipDiscount:
+		return m.MembershipDiscount()
+	case usagelog.FieldMembershipLevel:
+		return m.MembershipLevel()
 	case usagelog.FieldInputCost:
 		return m.InputCost()
 	case usagelog.FieldOutputCost:
@@ -47953,6 +48285,10 @@ func (m *UsageLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldCacheCreation30mTokens(ctx)
 	case usagelog.FieldCacheCreation12hTokens:
 		return m.OldCacheCreation12hTokens(ctx)
+	case usagelog.FieldMembershipDiscount:
+		return m.OldMembershipDiscount(ctx)
+	case usagelog.FieldMembershipLevel:
+		return m.OldMembershipLevel(ctx)
 	case usagelog.FieldInputCost:
 		return m.OldInputCost(ctx)
 	case usagelog.FieldOutputCost:
@@ -48175,6 +48511,20 @@ func (m *UsageLogMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCacheCreation12hTokens(v)
 		return nil
+	case usagelog.FieldMembershipDiscount:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMembershipDiscount(v)
+		return nil
+	case usagelog.FieldMembershipLevel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMembershipLevel(v)
+		return nil
 	case usagelog.FieldInputCost:
 		v, ok := value.(float64)
 		if !ok {
@@ -48392,6 +48742,12 @@ func (m *UsageLogMutation) AddedFields() []string {
 	if m.addcache_creation_12h_tokens != nil {
 		fields = append(fields, usagelog.FieldCacheCreation12hTokens)
 	}
+	if m.addmembership_discount != nil {
+		fields = append(fields, usagelog.FieldMembershipDiscount)
+	}
+	if m.addmembership_level != nil {
+		fields = append(fields, usagelog.FieldMembershipLevel)
+	}
 	if m.addinput_cost != nil {
 		fields = append(fields, usagelog.FieldInputCost)
 	}
@@ -48460,6 +48816,10 @@ func (m *UsageLogMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCacheCreation30mTokens()
 	case usagelog.FieldCacheCreation12hTokens:
 		return m.AddedCacheCreation12hTokens()
+	case usagelog.FieldMembershipDiscount:
+		return m.AddedMembershipDiscount()
+	case usagelog.FieldMembershipLevel:
+		return m.AddedMembershipLevel()
 	case usagelog.FieldInputCost:
 		return m.AddedInputCost()
 	case usagelog.FieldOutputCost:
@@ -48559,6 +48919,20 @@ func (m *UsageLogMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCacheCreation12hTokens(v)
+		return nil
+	case usagelog.FieldMembershipDiscount:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMembershipDiscount(v)
+		return nil
+	case usagelog.FieldMembershipLevel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMembershipLevel(v)
 		return nil
 	case usagelog.FieldInputCost:
 		v, ok := value.(float64)
@@ -48696,6 +49070,12 @@ func (m *UsageLogMutation) ClearedFields() []string {
 	if m.FieldCleared(usagelog.FieldSubscriptionID) {
 		fields = append(fields, usagelog.FieldSubscriptionID)
 	}
+	if m.FieldCleared(usagelog.FieldMembershipDiscount) {
+		fields = append(fields, usagelog.FieldMembershipDiscount)
+	}
+	if m.FieldCleared(usagelog.FieldMembershipLevel) {
+		fields = append(fields, usagelog.FieldMembershipLevel)
+	}
 	if m.FieldCleared(usagelog.FieldAccountRateMultiplier) {
 		fields = append(fields, usagelog.FieldAccountRateMultiplier)
 	}
@@ -48775,6 +49155,12 @@ func (m *UsageLogMutation) ClearField(name string) error {
 		return nil
 	case usagelog.FieldSubscriptionID:
 		m.ClearSubscriptionID()
+		return nil
+	case usagelog.FieldMembershipDiscount:
+		m.ClearMembershipDiscount()
+		return nil
+	case usagelog.FieldMembershipLevel:
+		m.ClearMembershipLevel()
 		return nil
 	case usagelog.FieldAccountRateMultiplier:
 		m.ClearAccountRateMultiplier()
@@ -48888,6 +49274,12 @@ func (m *UsageLogMutation) ResetField(name string) error {
 		return nil
 	case usagelog.FieldCacheCreation12hTokens:
 		m.ResetCacheCreation12hTokens()
+		return nil
+	case usagelog.FieldMembershipDiscount:
+		m.ResetMembershipDiscount()
+		return nil
+	case usagelog.FieldMembershipLevel:
+		m.ResetMembershipLevel()
 		return nil
 	case usagelog.FieldInputCost:
 		m.ResetInputCost()

@@ -361,10 +361,19 @@ func TestOpenAIHTTP429StillUsesQuotaResetHeaders(t *testing.T) {
 	require.Greater(t, time.Until(blockedUntil), 6*24*time.Hour, "real HTTP 429 must retain the upstream quota reset")
 }
 
-func TestOpenAI429RetryDelayHonorsBoundedRetryAfter(t *testing.T) {
+func TestOpenAI429RetryDelayHonorsRetryAfterWithoutShortening(t *testing.T) {
 	deadline := time.Now().Add(openAIOAuth429RetryWindow)
 	require.Equal(t, openAIOAuth429RetryDelay, openAIOAuth429SameAccountRetryDelay(nil, deadline))
-	require.Equal(t, openAIOAuth429MaxRetryDelay, openAIOAuth429SameAccountRetryDelay(http.Header{"Retry-After": []string{"90"}}, deadline))
+	require.Equal(t, 90*time.Second, openAIOAuth429SameAccountRetryDelay(http.Header{"Retry-After": []string{"90"}}, deadline))
+	require.Equal(t, 90*time.Second, openAIOAuth429SameAccountRetryDelay(http.Header{"Retry-After": []string{"90"}}, time.Now().Add(time.Second)), "the waiting budget must never shorten the upstream minimum")
+	resetAt := time.Now().Add(time.Minute).UTC().Truncate(time.Second)
+	before := time.Now()
+	delay := openAIOAuth429SameAccountRetryDelay(http.Header{"Retry-After": []string{resetAt.Format(http.TimeFormat)}}, deadline)
+	require.False(t, time.Now().Add(delay).Before(resetAt))
+	require.LessOrEqual(t, delay, resetAt.Sub(before))
+	for _, invalid := range []string{"invalid", "-1", "0", time.Now().Add(-time.Hour).UTC().Format(http.TimeFormat)} {
+		require.Equal(t, openAIOAuth429RetryDelay, openAIOAuth429SameAccountRetryDelay(http.Header{"Retry-After": []string{invalid}}, deadline))
+	}
 }
 
 func TestOpenAI429FastPath_OpenCodeGoUsageLimitUsesMessageResetDuration(t *testing.T) {

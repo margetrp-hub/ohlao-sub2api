@@ -1,27 +1,25 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-2xl space-y-6">
-      <!-- Current Balance Card -->
-      <div class="card overflow-hidden">
-        <div class="bg-gradient-to-br from-primary-500 to-primary-600 px-6 py-8 text-center">
-          <div
-            class="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm"
-          >
-            <Icon name="creditCard" size="xl" class="text-white" />
-          </div>
-          <p class="text-sm font-medium text-primary-100">{{ t('redeem.currentBalance') }}</p>
-          <p class="mt-2 text-4xl font-bold text-white">
-            ${{ user?.balance?.toFixed(2) || '0.00' }}
-          </p>
-          <p class="mt-2 text-sm text-primary-100">
-            {{ t('redeem.concurrency') }}: {{ user?.concurrency || 0 }} {{ t('redeem.requests') }}
-          </p>
-        </div>
-      </div>
-
+    <PearlAccountPage :title="t('nav.redeem')">
+      <aside class="pearl-redeem-guide" :aria-label="t('redeem.aboutCodes')">
+        <div class="pearl-redeem-guide-heading"><Icon name="infoCircle" size="sm" /><h2>{{ t('redeem.aboutCodes') }}</h2></div>
+        <ul>
+          <li>{{ t('redeem.codeRule1') }}</li>
+          <li>{{ t('redeem.codeRule2') }}</li>
+          <li>{{ t('redeem.codeRule3') }} <span v-if="contactInfo">{{ contactInfo }}</span></li>
+          <li>{{ t('redeem.codeRule4') }}</li>
+        </ul>
+      </aside>
+      <div class="pearl-redeem-layout">
+        <div class="pearl-redeem-entry">
+          <section class="pearl-redeem-balance">
+            <span>{{ t('redeem.currentBalance') }}</span>
+            <strong>{{ typeof user?.balance === 'number' ? '$' + user.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—' }}</strong>
+            <div class="pearl-redeem-balance-footer"><span>{{ t('redeem.concurrency') }}</span><span>{{ user?.concurrency ?? '—' }} {{ t('redeem.requests') }}</span></div>
+          </section>
       <!-- Redeem Form -->
-      <div class="card">
-        <div class="p-6">
+      <div class="pearl-account-surface">
+        <div class="pearl-redeem-form">
           <form @submit.prevent="handleRedeem" class="space-y-5">
             <div>
               <label for="code" class="input-label">
@@ -82,7 +80,7 @@
       <transition name="fade">
         <div
           v-if="redeemResult"
-          class="card border-emerald-200 bg-emerald-50 dark:border-emerald-800/50 dark:bg-emerald-900/20"
+          class="composition-section composition-wide card border-emerald-200 bg-emerald-50 dark:border-emerald-800/50 dark:bg-emerald-900/20"
         >
           <div class="p-6">
             <div class="flex items-start gap-4">
@@ -136,7 +134,7 @@
       <transition name="fade">
         <div
           v-if="errorMessage"
-          class="card border-red-200 bg-red-50 dark:border-red-800/50 dark:bg-red-900/20"
+          class="composition-section composition-wide composition-wide card border-red-200 bg-red-50 dark:border-red-800/50 dark:bg-red-900/20"
         >
           <div class="p-6">
             <div class="flex items-start gap-4">
@@ -162,50 +160,16 @@
         </div>
       </transition>
 
-      <!-- Information Card -->
-      <div
-        class="card border-primary-200 bg-primary-50 dark:border-primary-800/50 dark:bg-primary-900/20"
-      >
-        <div class="p-6">
-          <div class="flex items-start gap-4">
-            <div
-              class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-100 dark:bg-primary-900/30"
-            >
-              <Icon name="infoCircle" size="md" class="text-primary-600 dark:text-primary-400" />
-            </div>
-            <div class="flex-1">
-              <h3 class="text-sm font-semibold text-primary-800 dark:text-primary-300">
-                {{ t('redeem.aboutCodes') }}
-              </h3>
-              <ul
-                class="mt-2 list-inside list-disc space-y-1 text-sm text-primary-700 dark:text-primary-400"
-              >
-                <li>{{ t('redeem.codeRule1') }}</li>
-                <li>{{ t('redeem.codeRule2') }}</li>
-                <li>
-                  {{ t('redeem.codeRule3') }}
-                  <span
-                    v-if="contactInfo"
-                    class="ml-1.5 inline-flex items-center rounded-md bg-primary-200/50 px-2 py-0.5 text-xs font-medium text-primary-800 dark:bg-primary-800/40 dark:text-primary-200"
-                  >
-                    {{ contactInfo }}
-                  </span>
-                </li>
-                <li>{{ t('redeem.codeRule4') }}</li>
-              </ul>
-            </div>
-          </div>
         </div>
-      </div>
 
       <!-- Recent Activity -->
-      <div class="card">
-        <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+      <section class="pearl-account-surface pearl-redeem-history">
+        <div class="pearl-account-section-heading">
           <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
             {{ t('redeem.recentActivity') }}
           </h2>
         </div>
-        <div class="p-6">
+        <div class="pearl-redeem-history-body">
           <!-- Loading State -->
           <div v-if="loadingHistory" class="flex items-center justify-center py-8">
             <svg class="h-6 w-6 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
@@ -226,11 +190,11 @@
           </div>
 
           <!-- History List -->
-          <div v-else-if="history.length > 0" class="space-y-3">
+          <div v-else-if="history.length > 0" class="pearl-redeem-history-list">
             <div
               v-for="item in history"
               :key="item.id"
-              class="flex items-center justify-between rounded-xl bg-gray-50 p-4 dark:bg-dark-800"
+              class="pearl-redeem-history-row"
             >
               <div class="flex items-center gap-4">
                 <div
@@ -335,7 +299,7 @@
               {{ t('redeem.historyWillAppear') }}
             </p>
           </div>
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div class="pearl-redeem-pagination">
             <span>{{ t('common.total') }}: {{ historyTotal }} {{ t('pagination.results') }}</span>
             <label>
               {{ t('pagination.perPage') }}
@@ -345,9 +309,10 @@
                 :disabled="loadingHistory || submitting"
                 @change="fetchHistory(1)"
               >
-                <option v-for="size in [20, 50, 100]" :key="size" :value="size">{{ size }}</option>
+                <option v-for="size in [5, 10, 20, 50]" :key="size" :value="size">{{ size }}</option>
               </select>
             </label>
+            <div class="pearl-redeem-pagination-actions">
             <button
               class="btn btn-secondary"
               :disabled="loadingHistory || submitting || historyPage <= 1"
@@ -358,10 +323,12 @@
               :disabled="loadingHistory || submitting || historyPage * historyPageSize >= historyTotal"
               @click="fetchHistory(historyPage + 1)"
             >{{ t('pagination.next') }}</button>
+            </div>
           </div>
         </div>
+      </section>
       </div>
-    </div>
+    </PearlAccountPage>
   </AppLayout>
 </template>
 
@@ -373,6 +340,7 @@ import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
 
@@ -400,10 +368,10 @@ const errorMessage = ref('')
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
 const historyPage = ref(1)
-const historyPageSize = ref(20)
+const historyPageSize = ref(5)
 const historyTotal = ref(0)
 let historyRequest = 0
-let loadedHistoryPageSize = 20
+let loadedHistoryPageSize = 5
 const contactInfo = ref('')
 
 // Helper functions for history display
@@ -533,6 +501,14 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.pearl-redeem-guide{display:flex;align-items:flex-start;gap:14px 22px;padding:14px 17px;min-width:0;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft);color:var(--muted);font-size:12px;line-height:1.7}
+.pearl-redeem-guide-heading{display:flex;align-items:center;gap:7px;flex:none;color:var(--text)}
+.pearl-redeem-guide-heading h2{margin:0;font-size:12px;font-weight:500}
+.pearl-redeem-guide-heading svg{flex:none;color:var(--accent)}
+.pearl-redeem-guide ul{display:flex;flex:1;flex-wrap:wrap;gap:4px 22px;min-width:0;margin:0;padding:0;list-style:none}
+.pearl-redeem-guide li{position:relative;min-width:0;padding-left:11px;overflow-wrap:anywhere}
+.pearl-redeem-guide li:before{content:'';position:absolute;left:0;top:.7em;width:3px;height:3px;border-radius:50%;background:var(--muted)}
+@container pearl-account-page (max-width:660px){.pearl-redeem-guide{flex-direction:column;gap:7px;padding:13px 15px}.pearl-redeem-guide ul{display:grid;gap:3px}}
 .fade-enter-active,
 .fade-leave-active {
   transition: all 0.3s ease;

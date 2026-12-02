@@ -119,6 +119,11 @@ func TestForwardOpenAIWSV2_MarksCyberPolicyForFailureEventShapes(t *testing.T) {
 			wantInput:     9,
 			wantOutput:    2,
 		},
+		{
+			name:          "error_without_usage",
+			upstreamEvent: []byte(`{"type":"error","error":{"type":"rate_limit_error","code":"cyber_policy","message":"rate limit exceeded by cyber policy"}}`),
+			wantError:     true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -152,9 +157,18 @@ func TestForwardOpenAIWSV2_MarksCyberPolicyForFailureEventShapes(t *testing.T) {
 			result, err := svc.Forward(context.Background(), c, account, []byte(`{"model":"gpt-5.5","stream":false,"input":"hello"}`))
 			if tt.wantError {
 				require.Error(t, err)
-				require.Nil(t, result)
 				var failoverErr *UpstreamFailoverError
 				require.False(t, errors.As(err, &failoverErr))
+				if tt.wantInput > 0 || tt.wantOutput > 0 {
+					// Keep observed usage for settlement without turning the policy error into success.
+					require.NotNil(t, result)
+					require.Equal(t, tt.wantInput, result.Usage.InputTokens)
+					require.Equal(t, tt.wantOutput, result.Usage.OutputTokens)
+					require.True(t, result.OpenAIWSMode)
+					require.NotEqual(t, "response.completed", result.UpstreamTerminalEvent)
+				} else {
+					require.Nil(t, result, "no observed usage must not create a billable partial result")
+				}
 			} else {
 				require.NoError(t, err)
 				require.NotNil(t, result)

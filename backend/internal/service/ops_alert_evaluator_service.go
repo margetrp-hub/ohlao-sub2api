@@ -734,7 +734,7 @@ func (s *OpsAlertEvaluatorService) maybeSendAlertEmail(ctx context.Context, runt
 				continue
 			}
 		}
-		if err := s.emailService.SendEmail(ctx, addr, subject, body); err != nil {
+		if err := s.emailService.SendGuardedEmail(ctx, EmailAlertCategoryOpsAlert, addr, subject, body); err != nil {
 			// Ignore per-recipient failures; continue best-effort.
 			continue
 		}

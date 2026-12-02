@@ -42,6 +42,24 @@ type RateLimitService struct {
 	// OpenAI Team 联动熔断的进程内去重：teamID → 去重窗口截止时间
 	openaiTeamLinkedMu     sync.Mutex
 	openaiTeamLinkedRecent map[string]time.Time
+
+	accountCircuitBreaker     *AccountCircuitBreaker
+	accountCircuitBreakerOnce sync.Once
+
+	proxyBlastGuard     *ProxyBlastRadiusGuard
+	proxyBlastGuardOnce sync.Once
+}
+
+func (s *RateLimitService) getProxyBlastGuard() *ProxyBlastRadiusGuard {
+	if s == nil {
+		return nil
+	}
+	s.proxyBlastGuardOnce.Do(func() {
+		if s.proxyBlastGuard == nil {
+			s.proxyBlastGuard = NewProxyBlastRadiusGuard()
+		}
+	})
+	return s.proxyBlastGuard
 }
 
 type AccountRuntimeBlocker interface {
@@ -984,6 +1002,9 @@ func (s *RateLimitService) handleAuthError(ctx context.Context, account *Account
 		return
 	}
 	slog.Warn("account_disabled_auth_error", "account_id", account.ID, "error", errorMsg)
+	if guard := s.getProxyBlastGuard(); guard != nil {
+		guard.ObserveAuthError(ctx, s.accountRepo, s.runtimeBlocker, account)
+	}
 }
 
 func buildForbiddenErrorMessage(prefix string, upstreamMsg string, responseBody []byte, fallback string) string {

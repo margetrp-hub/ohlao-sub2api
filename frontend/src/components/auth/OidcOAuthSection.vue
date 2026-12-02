@@ -1,25 +1,9 @@
 <template>
-  <div class="space-y-4">
-    <button type="button" :disabled="disabled" class="btn btn-secondary w-full" @click="startLogin">
-      <span
-        class="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-100 text-xs font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-      >
-        {{ providerInitial }}
-      </span>
-      {{ t('auth.oidc.signIn', { providerName: normalizedProviderName }) }}
-    </button>
-
-    <div v-if="showDivider" class="flex items-center gap-3">
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-      <span class="text-xs text-gray-500 dark:text-dark-400">
-        {{ t('auth.oauthOrContinue') }}
-      </span>
-      <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-    </div>
-  </div>
+  <div class="pearl-auth-provider-item"><PearlAuthButton variant="secondary" :disabled="disabled" data-provider="oidc" :aria-label="t('auth.oidc.signIn', { providerName: normalizedProviderName })" @click="startLogin"><template #icon><span class="pearl-auth-provider-badge" aria-hidden="true">{{ providerInitial }}</span></template>{{ normalizedProviderName }}</PearlAuthButton><div v-if="showDivider" class="pearl-auth-divider">{{ t('auth.oauthOrContinue') }}</div></div>
 </template>
 
 <script setup lang="ts">
+import PearlAuthButton from '@/ui/pearl/components/auth/PearlAuthButton.vue'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'

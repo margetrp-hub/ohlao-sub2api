@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import AdminAccessKeysSettings from '../AdminAccessKeysSettings.vue'
@@ -17,7 +17,11 @@ vi.mock('@/api/admin/groups', () => ({ getAllIncludingInactive: vi.fn().mockReso
 vi.mock('@/components/auth/TotpStepUpDialog.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/composables/useStepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn() }), isStepUpCancelled: () => false }))
 const wrappers: ReturnType<typeof mount>[] = []
-afterEach(() => wrappers.splice(0).forEach(wrapper => wrapper.unmount()))
+const page = () => new DOMWrapper(document.body)
+afterEach(() => {
+  wrappers.splice(0).forEach(wrapper => wrapper.unmount())
+  document.body.innerHTML = ''
+})
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.list.mockResolvedValue({ items: [], permissions: [...catalog, { id: 'future.feature', label: '后端新增权限', category: '后端新增分类', scope: 'global' }, { id: 'payment.mark.paid', label: '不可误认成人工确认到账', category: '未知分类', scope: 'global' }] })
@@ -25,7 +29,7 @@ beforeEach(() => {
 })
 function setup(locale: 'en' | 'zh' = 'en') {
   const i18n = createI18n({ legacy: false, locale, fallbackLocale: 'en', messages: { en, zh } })
-  const wrapper = mount(AdminAccessKeysSettings, { global: { plugins: [i18n], stubs: { teleport: true } } })
+  const wrapper = mount(AdminAccessKeysSettings, { attachTo: document.body, global: { plugins: [i18n] } })
   wrappers.push(wrapper)
   return { wrapper, i18n }
 }
@@ -55,29 +59,29 @@ describe('管理员密钥英文体验', () => {
   it('切换语言清除待确认文字和本次扩权，必须使用当前语言重新确认', async () => {
     const { wrapper, i18n } = setup('zh')
     await flushPromises()
-    await wrapper.get('[data-test="create"]').trigger('click')
-    await wrapper.get('[data-test="name"]').setValue('Example key')
-    await wrapper.get('[data-test="full-access"]').setValue(true)
-    await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
+    await page().get('[data-test="create"]').trigger('click')
+    await page().get('[data-test="name"]').setValue('Example key')
+    await page().get('[data-test="full-access"]').setValue(true)
+    await page().get('[data-test="full-access-phrase"]').setValue('开启全权访问')
     i18n.global.locale.value = 'en'
     await flushPromises()
-    expect(wrapper.find('[data-test="full-access-phrase"]').exists()).toBe(false)
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(false)
-    expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
-    await wrapper.get('[data-test="full-access"]').setValue(true)
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access-phrase"]').element.value).toBe('')
-    await wrapper.get('[data-test="full-access-phrase"]').setValue('ENABLE FULL ACCESS')
-    await wrapper.get('[data-test="full-access-confirm"]').trigger('click')
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(true)
+    expect(page().find('[data-test="full-access-phrase"]').exists()).toBe(false)
+    expect(page().get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(false)
+    expect(page().text()).not.toMatch(/[\u3400-\u9fff]/u)
+    await page().get('[data-test="full-access"]').setValue(true)
+    expect(page().get<HTMLInputElement>('[data-test="full-access-phrase"]').element.value).toBe('')
+    await page().get('[data-test="full-access-phrase"]').setValue('ENABLE FULL ACCESS')
+    await page().get('[data-test="full-access-confirm"]').trigger('click')
+    expect(page().get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(true)
     i18n.global.locale.value = 'zh'
     await flushPromises()
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(false)
-    await wrapper.get('[data-test="full-access"]').setValue(true)
-    await wrapper.get('[data-test="full-access-phrase"]').setValue('ENABLE FULL ACCESS')
-    expect(wrapper.get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
-    await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
-    await wrapper.get('[data-test="full-access-confirm"]').trigger('click')
-    await wrapper.get('[data-test="save"]').trigger('click')
+    expect(page().get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(false)
+    await page().get('[data-test="full-access"]').setValue(true)
+    await page().get('[data-test="full-access-phrase"]').setValue('ENABLE FULL ACCESS')
+    expect(page().get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
+    await page().get('[data-test="full-access-phrase"]').setValue('开启全权访问')
+    await page().get('[data-test="full-access-confirm"]').trigger('click')
+    await page().get('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ policy: expect.objectContaining({ full_access: true }), confirm_full_access: true }))
   })
@@ -86,44 +90,44 @@ describe('管理员密钥英文体验', () => {
     mocks.list.mockResolvedValueOnce({ items: [{ id: 'existing', name: 'Existing key', enabled: true, allowed_ips: [], policy: { full_access: true, rules: [{ permissions: ['accounts.read'], group_ids: [7], account_types: ['oauth'], platforms: ['openai'] }], global_permissions: [] } }], permissions: catalog })
     const { wrapper, i18n } = setup('zh')
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === '编辑权限')!.trigger('click')
+    await page().findAll('button').find(button => button.text() === '编辑权限')!.trigger('click')
     i18n.global.locale.value = 'en'
     await flushPromises()
-    expect(wrapper.get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(true)
-    expect(wrapper.text()).toContain('Full access')
-    expect(wrapper.text()).toContain('Example group')
-    expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
+    expect(page().get<HTMLInputElement>('[data-test="full-access"]').element.checked).toBe(true)
+    expect(page().text()).toContain('Full access')
+    expect(page().text()).toContain('Example group')
+    expect(page().text()).not.toMatch(/[\u3400-\u9fff]/u)
   })
 
   it('英文环境翻译页面及后端权限目录，未知权限不泄漏中文标签或分类', async () => {
     const { wrapper } = setup()
     await flushPromises()
-    await wrapper.get('[data-test="create"]').trigger('click')
-    expect(wrapper.text()).toContain('Admin access keys')
-    expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
-    expect(wrapper.text()).toContain('Read accounts (redacted)')
-    expect(wrapper.text()).toContain('Finance')
-    expect(wrapper.text()).toContain('future.feature')
-    const unknown = wrapper.get('input[value="payment.mark.paid"]').element.closest('label')!
+    await page().get('[data-test="create"]').trigger('click')
+    expect(page().text()).toContain('Admin access keys')
+    expect(page().text()).not.toMatch(/[\u3400-\u9fff]/u)
+    expect(page().text()).toContain('Read accounts (redacted)')
+    expect(page().text()).toContain('Finance')
+    expect(page().text()).toContain('future.feature')
+    const unknown = page().get('input[value="payment.mark.paid"]').element.closest('label')!
     expect(unknown.textContent).toContain('Unknown permission (payment.mark.paid)')
     for (const permission of catalog) {
       const key = permission.id.replaceAll('_', '_u').replaceAll('.', '_d') as keyof typeof enKeys.permissions
-      expect(wrapper.get(`input[value="${permission.id}"]`).element.closest('label')!.textContent).toContain(enKeys.permissions[key].label)
+      expect(page().get(`input[value="${permission.id}"]`).element.closest('label')!.textContent).toContain(enKeys.permissions[key].label)
     }
-    const creation = wrapper.find('input[value="accounts.create"]')
+    const creation = page().find('input[value="accounts.create"]')
     await creation.setValue(true)
-    expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
-    await wrapper.get('[data-test="full-access"]').setValue(true)
-    expect(wrapper.text()).toContain('ENABLE FULL ACCESS')
-    expect(wrapper.text()).not.toMatch(/[\u3400-\u9fff]/u)
-    await wrapper.get('[data-test="full-access-phrase"]').setValue('开启全权访问')
-    expect(wrapper.get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
-    await wrapper.get('[data-test="full-access-phrase"]').setValue('ENABLE FULL ACCESS')
-    await wrapper.get('[data-test="full-access-confirm"]').trigger('click')
-    await wrapper.get('[data-test="name"]').setValue('Example key')
-    await wrapper.get('[data-test="save"]').trigger('click')
+    expect(page().text()).not.toMatch(/[\u3400-\u9fff]/u)
+    await page().get('[data-test="full-access"]').setValue(true)
+    expect(page().text()).toContain('ENABLE FULL ACCESS')
+    expect(page().text()).not.toMatch(/[\u3400-\u9fff]/u)
+    await page().get('[data-test="full-access-phrase"]').setValue('开启全权访问')
+    expect(page().get('[data-test="full-access-confirm"]').attributes('disabled')).toBeDefined()
+    await page().get('[data-test="full-access-phrase"]').setValue('ENABLE FULL ACCESS')
+    await page().get('[data-test="full-access-confirm"]').trigger('click')
+    await page().get('[data-test="name"]').setValue('Example key')
+    await page().get('[data-test="save"]').trigger('click')
     await flushPromises()
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ confirm_full_access: true, policy: expect.objectContaining({ full_access: true }) }))
-    expect(wrapper.get('[role="status"]').text()).toBe('Key saved')
+    expect(page().get('[role="status"]').text()).toBe('Key saved')
   })
 })

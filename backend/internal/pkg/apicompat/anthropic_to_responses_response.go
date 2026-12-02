@@ -407,6 +407,11 @@ func anthToResHandleContentBlockStart(evt *AnthropicStreamEvent, state *Anthropi
 				ID:   state.CurrentItemID,
 			},
 		}))
+		if state.CurrentSummary != "" {
+			events = append(events, anthToResSummaryPartAdded(state), makeResponsesEvent(state, "response.reasoning_summary_text.delta", &ResponsesStreamEvent{
+				OutputIndex: state.OutputIndex, ItemID: state.CurrentItemID, Delta: state.CurrentSummary,
+			}))
+		}
 
 	case "text":
 		// If we don't have an open message item, open one
@@ -500,13 +505,17 @@ func anthToResHandleContentBlockDelta(evt *AnthropicStreamEvent, state *Anthropi
 		if evt.Delta.Thinking == "" {
 			return nil
 		}
+		var events []ResponsesStreamEvent
+		if state.CurrentSummary == "" {
+			events = append(events, anthToResSummaryPartAdded(state))
+		}
 		state.CurrentSummary = appendStreamString(&state.currentSummaryBuffer, state.CurrentSummary, evt.Delta.Thinking)
-		return []ResponsesStreamEvent{makeResponsesEvent(state, "response.reasoning_summary_text.delta", &ResponsesStreamEvent{
+		return append(events, makeResponsesEvent(state, "response.reasoning_summary_text.delta", &ResponsesStreamEvent{
 			OutputIndex:  state.OutputIndex,
 			SummaryIndex: 0,
 			Delta:        evt.Delta.Thinking,
 			ItemID:       state.CurrentItemID,
-		})}
+		}))
 
 	case "input_json_delta":
 		if evt.Delta.PartialJSON == "" {
@@ -535,19 +544,17 @@ func anthToResHandleContentBlockDelta(evt *AnthropicStreamEvent, state *Anthropi
 	return nil
 }
 
+func anthToResSummaryPartAdded(state *AnthropicEventToResponsesState) ResponsesStreamEvent {
+	return makeResponsesEvent(state, "response.reasoning_summary_part.added", &ResponsesStreamEvent{
+		OutputIndex: state.OutputIndex, ItemID: state.CurrentItemID,
+		Part: &ResponsesContentPart{Type: "summary_text"},
+	})
+}
+
 func anthToResHandleContentBlockStop(evt *AnthropicStreamEvent, state *AnthropicEventToResponsesState) []ResponsesStreamEvent {
 	switch state.CurrentItemType {
 	case "reasoning":
-		// Emit reasoning summary done + output item done
-		events := []ResponsesStreamEvent{
-			makeResponsesEvent(state, "response.reasoning_summary_text.done", &ResponsesStreamEvent{
-				OutputIndex:  state.OutputIndex,
-				SummaryIndex: 0,
-				ItemID:       state.CurrentItemID,
-			}),
-		}
-		events = append(events, closeCurrentResponsesItem(state)...)
-		return events
+		return closeCurrentResponsesItem(state)
 
 	case "function_call":
 		var events []ResponsesStreamEvent
@@ -690,6 +697,7 @@ func closeCurrentResponsesItem(state *AnthropicEventToResponsesState) []Response
 		ID:     state.CurrentItemID,
 		Status: "completed",
 	}
+	var events []ResponsesStreamEvent
 	switch state.CurrentItemType {
 	case "message":
 		item.Role = "assistant"
@@ -709,6 +717,12 @@ func closeCurrentResponsesItem(state *AnthropicEventToResponsesState) []Response
 		}
 		if state.CurrentSummary != "" {
 			item.Summary = []ResponsesSummary{{Type: "summary_text", Text: state.CurrentSummary}}
+			events = append(events, makeResponsesEvent(state, "response.reasoning_summary_text.done", &ResponsesStreamEvent{
+				OutputIndex: state.OutputIndex, ItemID: state.CurrentItemID, Text: state.CurrentSummary,
+			}), makeResponsesEvent(state, "response.reasoning_summary_part.done", &ResponsesStreamEvent{
+				OutputIndex: state.OutputIndex, ItemID: state.CurrentItemID,
+				Part: &ResponsesContentPart{Type: "summary_text", Text: state.CurrentSummary},
+			}))
 		}
 	}
 	state.Outputs = append(state.Outputs, item)
@@ -731,10 +745,10 @@ func closeCurrentResponsesItem(state *AnthropicEventToResponsesState) []Response
 	state.OutputIndex++
 	state.ContentIndex = 0
 
-	return []ResponsesStreamEvent{makeResponsesEvent(state, "response.output_item.done", &ResponsesStreamEvent{
+	return append(events, makeResponsesEvent(state, "response.output_item.done", &ResponsesStreamEvent{
 		OutputIndex: state.OutputIndex - 1, // Use the index before increment
 		Item:        &item,
-	})}
+	}))
 }
 
 func makeResponsesCreatedEvent(state *AnthropicEventToResponsesState) ResponsesStreamEvent {

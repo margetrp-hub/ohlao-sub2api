@@ -54,7 +54,8 @@ func (s *GeminiMessagesCompatService) handleVertexServiceAccountNotFound(ctx con
 	appendOpsUpstreamError(c, event)
 
 	return &UpstreamFailoverError{
-		StatusCode:   http.StatusUnauthorized,
-		ResponseBody: geminiVertexCredentialFailoverBody,
+		RejectedBeforeProcessing: true,
+		StatusCode:               http.StatusUnauthorized,
+		ResponseBody:             geminiVertexCredentialFailoverBody,
 	}
 }

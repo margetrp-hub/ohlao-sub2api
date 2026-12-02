@@ -60,6 +60,10 @@ const (
 	FieldCacheCreation30mTokens = "cache_creation_30m_tokens"
 	// FieldCacheCreation12hTokens holds the string denoting the cache_creation_12h_tokens field in the database.
 	FieldCacheCreation12hTokens = "cache_creation_12h_tokens"
+	// FieldMembershipDiscount holds the string denoting the membership_discount field in the database.
+	FieldMembershipDiscount = "membership_discount"
+	// FieldMembershipLevel holds the string denoting the membership_level field in the database.
+	FieldMembershipLevel = "membership_level"
 	// FieldInputCost holds the string denoting the input_cost field in the database.
 	FieldInputCost = "input_cost"
 	// FieldOutputCost holds the string denoting the output_cost field in the database.
@@ -187,6 +191,8 @@ var Columns = []string{
 	FieldCacheCreation1hTokens,
 	FieldCacheCreation30mTokens,
 	FieldCacheCreation12hTokens,
+	FieldMembershipDiscount,
+	FieldMembershipLevel,
 	FieldInputCost,
 	FieldOutputCost,
 	FieldCacheCreationCost,
@@ -423,6 +429,16 @@ func ByCacheCreation30mTokens(opts ...sql.OrderTermOption) OrderOption {
 // ByCacheCreation12hTokens orders the results by the cache_creation_12h_tokens field.
 func ByCacheCreation12hTokens(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCacheCreation12hTokens, opts...).ToFunc()
+}
+
+// ByMembershipDiscount orders the results by the membership_discount field.
+func ByMembershipDiscount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMembershipDiscount, opts...).ToFunc()
+}
+
+// ByMembershipLevel orders the results by the membership_level field.
+func ByMembershipLevel(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMembershipLevel, opts...).ToFunc()
 }
 
 // ByInputCost orders the results by the input_cost field.

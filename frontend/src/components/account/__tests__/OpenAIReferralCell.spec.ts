@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenAIReferralCell from '../OpenAIReferralCell.vue'
 import type { Account } from '@/types'
 import type { OpenAIReferralEligibility, OpenAIReferralRefreshResult } from '@/types/openaiReferrals'
@@ -7,6 +7,10 @@ import { refreshOpenAIReferrals, sendOpenAIReferralInvite } from '@/api/admin/ac
 
 vi.mock('@/api/admin/accounts', () => ({ refreshOpenAIReferrals: vi.fn(), sendOpenAIReferralInvite: vi.fn() }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string, params?: Record<string, unknown>) => params ? `${key}:${Object.values(params).join(',')}` : key }) }))
+
+enableAutoUnmount(afterEach)
+const page = () => new DOMWrapper(document.body)
+const modal = () => page().get('[role="dialog"]')
 
 const eligibility: OpenAIReferralEligibility = {
   should_show: true, remaining_send_capacity: 3, remaining_reward_capacity: 2,
@@ -18,15 +22,15 @@ const account = (overrides: Partial<Account> = {}) => ({
   ...overrides,
 }) as Account
 const mountCell = (value = account()) => mount(OpenAIReferralCell, {
-  props: { account: value }, global: { stubs: { teleport: true } },
+  attachTo: document.body, props: { account: value },
 })
 const open = async (wrapper: ReturnType<typeof mountCell>) => {
   await wrapper.get('[data-testid="referral-open"]').trigger('click')
   await flushPromises()
 }
-const completeForm = async (wrapper: ReturnType<typeof mountCell>) => {
-  await wrapper.get('[data-testid="referral-email"]').setValue('friend@example.com')
-  await wrapper.get('[data-testid="referral-consent"]').setValue(true)
+const completeForm = async () => {
+  await modal().get('[data-testid="referral-email"]').setValue('friend@example.com')
+  await modal().get('[data-testid="referral-consent"]').setValue(true)
 }
 
 beforeEach(() => {
@@ -41,9 +45,9 @@ describe('OpenAIReferralCell', () => {
     expect(refreshOpenAIReferrals).not.toHaveBeenCalled()
     await open(wrapper)
     expect(refreshOpenAIReferrals).toHaveBeenCalledWith(1)
-    expect(wrapper.text()).toContain('Test account')
-    expect(wrapper.text()).toContain('Test eligibility rule')
-    expect(wrapper.get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
+    expect(page().text()).toContain('Test account')
+    expect(page().text()).toContain('Test eligibility rule')
+    expect(modal().get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
     expect(sendOpenAIReferralInvite).not.toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -51,15 +55,15 @@ describe('OpenAIReferralCell', () => {
   it('requires a valid email and consent, and clears consent when the recipient changes', async () => {
     const wrapper = mountCell()
     await open(wrapper)
-    await wrapper.get('[data-testid="referral-email"]').setValue('invalid')
-    await wrapper.get('[data-testid="referral-consent"]').setValue(true)
-    await wrapper.get('form').trigger('submit')
+    await modal().get('[data-testid="referral-email"]').setValue('invalid')
+    await modal().get('[data-testid="referral-consent"]').setValue(true)
+    await modal().get('form').trigger('submit')
     expect(sendOpenAIReferralInvite).not.toHaveBeenCalled()
-    await wrapper.get('[data-testid="referral-email"]').setValue('friend@example.com')
-    expect((wrapper.get('[data-testid="referral-consent"]').element as HTMLInputElement).checked).toBe(false)
-    expect(wrapper.get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
-    await wrapper.get('[data-testid="referral-consent"]').setValue(true)
-    expect(wrapper.get('[data-testid="referral-send"]').attributes('disabled')).toBeUndefined()
+    await modal().get('[data-testid="referral-email"]').setValue('friend@example.com')
+    expect((modal().get('[data-testid="referral-consent"]').element as HTMLInputElement).checked).toBe(false)
+    expect(modal().get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
+    await modal().get('[data-testid="referral-consent"]').setValue(true)
+    expect(modal().get('[data-testid="referral-send"]').attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })
 
@@ -67,10 +71,10 @@ describe('OpenAIReferralCell', () => {
     vi.mocked(refreshOpenAIReferrals).mockResolvedValue({ eligibility: { ...eligibility, available_invites: capacity }, cache_persisted: true })
     const wrapper = mountCell()
     await open(wrapper)
-    await completeForm(wrapper)
-    await wrapper.get('form').trigger('submit')
+    await completeForm()
+    await modal().get('form').trigger('submit')
     expect(sendOpenAIReferralInvite).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('admin.accounts.openaiReferral.unavailable')
+    expect(page().text()).toContain('admin.accounts.openaiReferral.unavailable')
     wrapper.unmount()
   })
 
@@ -80,15 +84,15 @@ describe('OpenAIReferralCell', () => {
     })
     const wrapper = mountCell()
     await open(wrapper)
-    await completeForm(wrapper)
-    await wrapper.get('form').trigger('submit')
-    await wrapper.get('form').trigger('submit')
+    await completeForm()
+    await modal().get('form').trigger('submit')
+    await modal().get('form').trigger('submit')
     await flushPromises()
     expect(sendOpenAIReferralInvite).toHaveBeenCalledTimes(1)
     expect(sendOpenAIReferralInvite).toHaveBeenCalledWith(1, { email: 'friend@example.com', program_id: 'codex_referral_consumer', confirmed: true })
-    expect(wrapper.text()).toContain('admin.accounts.openaiReferral.sent:friend@example.com')
+    expect(page().text()).toContain('admin.accounts.openaiReferral.sent:friend@example.com')
     expect(wrapper.get('[data-testid="referral-count"]').text()).toContain('1')
-    expect((wrapper.get('[data-testid="referral-email"]').element as HTMLInputElement).value).toBe('')
+    expect((modal().get('[data-testid="referral-email"]').element as HTMLInputElement).value).toBe('')
     wrapper.unmount()
   })
 
@@ -96,14 +100,14 @@ describe('OpenAIReferralCell', () => {
     vi.mocked(sendOpenAIReferralInvite).mockResolvedValue({ sent: true, email: 'friend@example.com', eligibility: null, cache_persisted: true, refresh_failed: true })
     const wrapper = mountCell()
     await open(wrapper)
-    await completeForm(wrapper)
-    await wrapper.get('form').trigger('submit')
+    await completeForm()
+    await modal().get('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.text()).toContain('admin.accounts.openaiReferral.sent:friend@example.com')
-    expect(wrapper.text()).toContain('admin.accounts.openaiReferral.refreshFailed')
+    expect(page().text()).toContain('admin.accounts.openaiReferral.sent:friend@example.com')
+    expect(page().text()).toContain('admin.accounts.openaiReferral.refreshFailed')
     expect(wrapper.get('[data-testid="referral-count"]').text()).toContain('—')
-    await completeForm(wrapper)
-    expect(wrapper.get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
+    await completeForm()
+    expect(modal().get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 
@@ -111,12 +115,12 @@ describe('OpenAIReferralCell', () => {
     vi.mocked(sendOpenAIReferralInvite).mockRejectedValue({ reason: 'OPENAI_REFERRAL_SEND_UNKNOWN' })
     const wrapper = mountCell()
     await open(wrapper)
-    await completeForm(wrapper)
-    await wrapper.get('form').trigger('submit')
+    await completeForm()
+    await modal().get('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.text()).toContain('admin.accounts.openaiReferral.sendUnknown')
+    expect(page().text()).toContain('admin.accounts.openaiReferral.sendUnknown')
     expect(sendOpenAIReferralInvite).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
+    expect(modal().get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 

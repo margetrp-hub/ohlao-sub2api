@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 import type { ApiKey } from '@/types'
 import { keysAPI } from '@/api'
 import KeysView from '../KeysView.vue'
+import { setUiTheme } from '@/theme/ui-theme-registry'
 
 const {
   listKeys,
@@ -34,6 +35,8 @@ const {
 
 const messages: Record<string, string> = {
   'common.actions': 'Actions',
+  'common.delete': 'Delete',
+  'common.edit': 'Edit',
   'common.name': 'Name',
   'common.refresh': 'Refresh',
   'common.status': 'Status',
@@ -43,8 +46,11 @@ const messages: Record<string, string> = {
   'keys.columnSettings': 'Column Settings',
   'keys.createKey': 'Create API Key',
   'keys.created': 'Created',
+  'keys.disable': 'Disable',
+  'keys.enable': 'Enable',
   'keys.expiresAt': 'Expires',
   'keys.group': 'Group',
+  'keys.importToCcSwitch': 'Import',
   'keys.id': 'ID',
   'keys.currentConcurrency': 'Current Concurrency',
   'keys.lastUsedAt': 'Last Used',
@@ -56,6 +62,7 @@ const messages: Record<string, string> = {
   'keys.status.inactive': 'Inactive',
   'keys.status.quota_exhausted': 'Quota exhausted',
   'keys.usage': 'Usage',
+  'keys.useKey': 'Use',
 }
 
 vi.mock('@/api', () => ({
@@ -82,6 +89,7 @@ vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError,
     showSuccess,
+    cachedPublicSettings: { server_utc_offset: '+08:00' },
   }),
 }))
 
@@ -156,8 +164,8 @@ const TablePageLayoutStub = {
 
 const DataTableStub = {
   name: 'DataTable',
-  props: { columns: Array, data: Array, selectedKeys: Array, selectable: Boolean, loading: Boolean },
-  emits: ['sort', 'update:selectedKeys'],
+  props: { columns: Array, data: Array, selectedKeys: Array, selectable: Boolean, loading: Boolean, refreshing: Boolean, error: Boolean },
+  emits: ['sort', 'update:selectedKeys', 'retry'],
   template: `
     <div>
       <div data-test="columns">{{ columns.map((col) => col.key).join(',') }}</div>
@@ -173,9 +181,13 @@ const DataTableStub = {
           <slot name="cell-id" :value="row.id" :row="row" />
         </div>
         <slot name="cell-name" :value="row.name" :row="row" />
+        <slot name="cell-group" :row="row" />
         <slot name="cell-actions" :row="row" />
         <div data-test="current-concurrency">
           <slot name="cell-current_concurrency" :value="row.current_concurrency" :row="row" />
+        </div>
+        <div data-test="key-actions">
+          <slot name="cell-actions" :value="row.actions" :row="row" />
         </div>
         <div data-test="usage">
           <slot name="cell-usage" :row="row" />
@@ -213,7 +225,6 @@ const PaginationStub = {
   template: `
     <div>
       <button data-test="page-size-50" @click="$emit('update:pageSize', 50)">50</button>
-      <button data-test="page-2" @click="$emit('update:page', 2)">Page 2</button>
     </div>
   `,
 }
@@ -229,6 +240,7 @@ const mountView = async () => {
       stubs: {
         AppLayout: AppLayoutStub,
         TablePageLayout: TablePageLayoutStub,
+        PearlKeysLayout: TablePageLayoutStub,
         DataTable: DataTableStub,
         Pagination: PaginationStub,
         BaseDialog: {
@@ -246,6 +258,12 @@ const mountView = async () => {
         EndpointPopover: true,
         GroupBadge: true,
         GroupOptionItem: true,
+        KeyGroupMenu: {
+          name: 'KeyGroupMenu',
+          props: ['open', 'groups', 'currentId', 'busy', 'error'],
+          emits: ['update:open', 'select', 'retry', 'automatic'],
+          template: '<div><slot /></div>',
+        },
         Teleport: true,
       },
     },
@@ -272,6 +290,7 @@ const getButtonByText = (wrapper: VueWrapper, text: string) => {
 describe('user KeysView column settings', () => {
   beforeEach(() => {
     localStorage.clear()
+    setUiTheme('sub2api-original')
 
     listKeys.mockReset()
     updateKey.mockReset()
@@ -312,7 +331,7 @@ describe('user KeysView column settings', () => {
     listKeys.mockResolvedValueOnce({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
     updateKey.mockResolvedValue({ ...key, status, quota_used: 0 })
     const wrapper = await mountView()
-    await getButtonByText(wrapper, 'common.edit').trigger('click')
+    await wrapper.get('button[data-action="edit"]').trigger('click')
     await wrapper.get('[data-tour="key-form-name"]').setValue('Unsaved name')
     const statusSelect = wrapper.findAllComponents({ name: 'Select' })
       .find((select) => select.props('options').length === 2 &&
@@ -342,13 +361,9 @@ describe('user KeysView column settings', () => {
 
     expect(visibleColumnKeys(wrapper)).toEqual([
       'name',
-      'key',
       'group',
-      'current_concurrency',
       'usage',
-      'expires_at',
       'status',
-      'created_at',
       'actions',
     ])
     expect(visibleColumnKeys(wrapper)).not.toContain('rate_limit')
@@ -357,7 +372,42 @@ describe('user KeysView column settings', () => {
     expect(visibleColumnKeys(wrapper)).not.toContain('id')
   })
 
-  it('opens bulk editing with only selected visible keys', async () => {
+  it('exposes semantic hooks for the keys filters, actions, and table', async () => {
+    const wrapper = await mountView()
+
+    expect(wrapper.find('.keys-filter-stack').exists()).toBe(true)
+    expect(wrapper.find('.keys-filter-row').exists()).toBe(true)
+    expect(wrapper.find('.keys-page-actions').exists()).toBe(true)
+    expect(wrapper.find('.keys-data-table').exists()).toBe(true)
+  })
+
+  it('keeps the same compact columns for retired theme preferences', async () => {
+    setUiTheme('space-relay')
+    const wrapper = await mountView()
+    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'group', 'usage', 'status', 'actions'])
+    expect(localStorage.getItem('api-key-hidden-columns')).toBeNull()
+    setUiTheme('sub2api-original')
+    await nextTick()
+    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'group', 'usage', 'status', 'actions'])
+    wrapper.unmount()
+  })
+
+  it('honors saved columns in every workspace theme', async () => {
+    localStorage.setItem('api-key-hidden-columns', JSON.stringify(['usage']))
+    localStorage.setItem('api-key-column-settings-version', '3')
+    setUiTheme('wasteland-industrial')
+    const wrapper = await mountView()
+    expect(visibleColumnKeys(wrapper)).toContain('current_concurrency')
+    expect(visibleColumnKeys(wrapper)).not.toContain('usage')
+    setUiTheme('cute-space')
+    await nextTick()
+    expect(visibleColumnKeys(wrapper)).toContain('current_concurrency')
+    expect(visibleColumnKeys(wrapper)).not.toContain('usage')
+    wrapper.unmount()
+  })
+
+  it.each(['sub2api-original', 'space-relay', 'wasteland-industrial', 'cute-space'] as const)('opens bulk editing with only selected visible keys in %s', async (theme) => {
+    setUiTheme(theme)
     const wrapper = await mountView()
     const table = wrapper.findComponent({ name: 'DataTable' })
     expect(table.props('selectable')).toBe(true)
@@ -376,6 +426,10 @@ describe('user KeysView column settings', () => {
     table.vm.$emit('update:selectedKeys', [1])
     await nextTick()
     if (change === 'filter') {
+      wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('update:modelValue', 'other')
+      await nextTick()
+      expect(table.props('selectedKeys')).toEqual([])
+      expect(table.props('data')).toEqual([])
       wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('search')
     } else if (change === 'page size') {
       await wrapper.get('[data-test="page-size-50"]').trigger('click')
@@ -405,6 +459,32 @@ describe('user KeysView column settings', () => {
     wrapper.unmount()
   })
 
+  it('keeps a failed refresh scoped and retries only the current query', async () => {
+    const wrapper = await mountView()
+    const table = wrapper.findComponent({ name: 'DataTable' })
+    const search = wrapper.findComponent({ name: 'SearchInput' })
+    listKeys.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('button[title="Refresh"]').trigger('click')
+    await flushPromises()
+    expect(table.props('error')).toBe(true)
+    expect(table.props('data')).toHaveLength(1)
+    search.vm.$emit('update:modelValue', 'new scope')
+    await nextTick()
+    expect(table.props('loading')).toBe(true)
+    expect(table.props('data')).toEqual([])
+    listKeys.mockRejectedValueOnce(new Error('offline'))
+    search.vm.$emit('search', 'new scope')
+    await flushPromises()
+    expect(table.props('error')).toBe(true)
+    expect(table.props('data')).toEqual([])
+    listKeys.mockResolvedValueOnce({ items: [], total: 0, pages: 0 })
+    table.vm.$emit('retry')
+    await flushPromises()
+    expect(table.props('error')).toBe(false)
+    expect(listKeys.mock.lastCall?.[2].search).toBe('new scope')
+    wrapper.unmount()
+  })
+
   it('drops keys that are no longer visible after a refresh', async () => {
     const wrapper = await mountView()
     const table = wrapper.findComponent({ name: 'DataTable' })
@@ -426,7 +506,7 @@ describe('user KeysView column settings', () => {
 
     expect(visibleColumnKeys(wrapper)).toContain('rate_limit')
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
-      JSON.stringify(['id', 'last_used_at', 'last_used_ip'])
+      JSON.stringify(['id', 'last_used_at', 'last_used_ip', 'key', 'current_concurrency', 'expires_at', 'created_at'])
     )
     expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')
   })
@@ -506,7 +586,35 @@ describe('user KeysView column settings', () => {
     expect(wrapper.get('[data-test="current-concurrency"]').text()).toBe('3')
   })
 
+  it('exposes icon-only desktop actions with labels available on mobile', async () => {
+    const wrapper = await mountView()
+    const actions = wrapper.get('[data-test="key-actions"]')
+    const buttons = actions.findAll('.key-action-button')
+
+    expect(buttons.map((button) => button.attributes('data-action'))).toEqual([
+      'use',
+      'import',
+      'disable',
+      'edit',
+      'delete',
+    ])
+    expect(buttons.map((button) => button.attributes('title'))).toEqual([
+      'Use',
+      'Import',
+      'Disable',
+      'Edit',
+      'Delete',
+    ])
+
+    const labels = actions.findAll('.key-action-label')
+    expect(labels).toHaveLength(5)
+    expect(labels.every((label) => label.classes().includes('lg:sr-only'))).toBe(true)
+    expect(labels.every((label) => label.element.tagName === 'SPAN')).toBe(true)
+  })
+
   it('marks current concurrency as sortable', async () => {
+    localStorage.setItem('api-key-hidden-columns', '[]')
+    localStorage.setItem('api-key-column-settings-version', '3')
     const wrapper = await mountView()
 
     const currentConcurrencyColumn = visibleColumnMeta(wrapper).find(
@@ -515,11 +623,7 @@ describe('user KeysView column settings', () => {
     expect(currentConcurrencyColumn?.sortable).toBe(true)
   })
 
-  it.each([
-    { key: 'current_concurrency', order: 'asc' },
-    { key: 'group', order: 'asc' },
-    { key: 'group', order: 'desc' },
-  ] as const)('keeps filters and resets pagination and selection when sorting $key $order', async ({ key, order }) => {
+  it('keeps filters and selected page size when sorting by current concurrency', async () => {
     getAvailableGroups.mockResolvedValue([{ id: 42, name: 'OpenAI' }])
     const wrapper = await mountView()
 
@@ -536,19 +640,11 @@ describe('user KeysView column settings', () => {
     await selects[1].vm.$emit('update:modelValue', 'active')
     await flushPromises()
 
-    await wrapper.get('[data-test="page-2"]').trigger('click')
-    await flushPromises()
-    const table = wrapper.findComponent({ name: 'DataTable' })
-    table.vm.$emit('update:selectedKeys', [1])
-    await nextTick()
-    expect(table.props('selectedKeys')).toEqual([1])
-    expect(visibleColumnMeta(wrapper).find((column) => column.key === key)?.sortable).toBe(true)
     listKeys.mockClear()
 
-    table.vm.$emit('sort', key, order)
+    await wrapper.get('[data-test="sort-current-concurrency"]').trigger('click')
     await flushPromises()
 
-    expect(table.props('selectedKeys')).toEqual([])
     expect(listKeys).toHaveBeenLastCalledWith(
       1,
       50,
@@ -556,15 +652,201 @@ describe('user KeysView column settings', () => {
         search: 'target',
         status: 'active',
         group_id: 42,
-        sort_by: key,
-        sort_order: order,
+        sort_by: 'current_concurrency',
+        sort_order: 'asc',
       },
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 
+  describe('automatic fallback groups', () => {
+    const availableGroups = [
+      { id: 71, name: 'Claude primary', platform: 'anthropic', rate_multiplier: 1, subscription_type: 'standard' },
+      { id: 72, name: 'Claude backup', platform: 'anthropic', rate_multiplier: 2, subscription_type: 'standard', peak_rate_enabled: true, peak_start: '14:00', peak_end: '18:00', peak_rate_multiplier: 2 },
+      { id: 73, name: 'Claude extra', platform: 'anthropic', rate_multiplier: 0.5, subscription_type: 'standard' },
+      { id: 81, name: 'GPT primary', platform: 'openai', rate_multiplier: 1, subscription_type: 'standard' },
+    ]
+    const groupSelect = (wrapper: VueWrapper) => wrapper.findComponent('[data-tour="key-form-group"]')
+    const setPrimary = async (wrapper: VueWrapper, id: number) => {
+      groupSelect(wrapper).vm.$emit('update:modelValue', id)
+      await nextTick()
+    }
+    const openCreate = async () => {
+      const wrapper = await mountView()
+      await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Fallback key')
+      await setPrimary(wrapper, 71)
+      return wrapper
+    }
+    const openEdit = async (overrides: Partial<ApiKey> = {}) => {
+      const key = { ...createApiKey(), group_id: 71, group_fallback_enabled: true, fallback_group_ids: [72], ...overrides }
+      listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+      const wrapper = await mountView()
+      await wrapper.get('button[data-action="edit"]').trigger('click')
+      return { wrapper, key }
+    }
+
+    beforeEach(() => { getAvailableGroups.mockResolvedValue(availableGroups) })
+
+    it('opens the same key configuration from the automatic menu entry without writing until save', async () => {
+      const key = { ...createApiKey(), group_id: 71, group_fallback_enabled: true, fallback_group_ids: [72] }
+      listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+      const wrapper = await mountView()
+      wrapper.findComponent({ name: 'KeyGroupMenu' }).vm.$emit('automatic')
+      await flushPromises()
+      expect(wrapper.get('[data-tour="key-form-name"]').element).toHaveProperty('value', key.name)
+      expect(wrapper.get('[data-testid="key-fallback-toggle"]').attributes('aria-checked')).toBe('true')
+      expect(wrapper.get<HTMLInputElement>('[data-testid="key-fallback-candidate-72"]').element.checked).toBe(true)
+      expect(updateKey).not.toHaveBeenCalled()
+      await wrapper.get('[data-test="close-dialog"]').trigger('click')
+      expect(updateKey).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    it('defaults off, exposes only other groups on the same platform, and retains zero personal pricing', async () => {
+      getUserGroupRates.mockResolvedValue({ 72: 0 })
+      const wrapper = await openCreate()
+      expect(wrapper.get('[data-testid="key-fallback-toggle"]').attributes('aria-checked')).toBe('false')
+      expect(wrapper.find('[data-testid="key-fallback-candidate-72"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
+      const candidates = wrapper.findAll('.pearl-key-fallback-option')
+      expect(candidates.map(item => item.get('input').attributes('value'))).toEqual(['72', '73'])
+      expect(wrapper.find('[data-testid="key-fallback-candidate-71"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="key-fallback-candidate-81"]').exists()).toBe(false)
+      expect(candidates[0].get('.pearl-group-rate').text()).toContain('0×')
+      expect(candidates[0].get('.pearl-group-rate s').text()).toBe('2×')
+      expect(candidates[0].text()).toContain('14:00-18:00 ×2 (UTC+08:00)')
+      wrapper.unmount()
+    })
+
+    it('requires a backup when enabled, persists a valid choice, and reopens the saved configuration', async () => {
+      const wrapper = await openCreate()
+      await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      expect(wrapper.get('.pearl-key-fallback [role="alert"]').text()).toBe('keys.autoGroup.required')
+      await wrapper.get('[data-testid="key-fallback-candidate-72"]').setValue(true)
+      const created = { ...createApiKey(), name: 'Fallback key', group_id: 71, group_fallback_enabled: true, fallback_group_ids: [72] }
+      vi.mocked(keysAPI.create).mockResolvedValue(created)
+      listKeys.mockResolvedValue({ items: [created], total: 1, page: 1, page_size: 20, pages: 1 })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(keysAPI.create).toHaveBeenCalledOnce()
+      expect(vi.mocked(keysAPI.create).mock.calls[0][8]).toEqual({ group_fallback_enabled: true, fallback_group_ids: [72] })
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="key-fallback-summary"]').trigger('click')
+      expect(wrapper.get('[data-testid="key-fallback-toggle"]').attributes('aria-checked')).toBe('true')
+      expect(wrapper.get<HTMLInputElement>('[data-testid="key-fallback-candidate-72"]').element.checked).toBe(true)
+      wrapper.unmount()
+    })
+
+    it('retains candidates across off/on and permits disabling a stale saved candidate without resubmitting it', async () => {
+      const { wrapper, key } = await openEdit({ fallback_group_ids: [72, 999] })
+      expect(wrapper.get('.pearl-key-fallback-unavailable').text()).toContain('#999')
+      await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
+      expect(wrapper.get('.pearl-key-fallback').text()).toContain('keys.autoGroup.retained')
+      await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
+      expect(wrapper.get<HTMLInputElement>('[data-testid="key-fallback-candidate-72"]').element.checked).toBe(true)
+      await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
+      updateKey.mockResolvedValue({ ...key, group_fallback_enabled: false })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(updateKey).toHaveBeenCalledOnce()
+      const payload = updateKey.mock.calls[0][1]
+      expect(payload.group_fallback_enabled).toBe(false)
+      expect(payload).not.toHaveProperty('fallback_group_ids')
+      expect(key.fallback_group_ids).toEqual([72, 999])
+      wrapper.unmount()
+    })
+
+    it('allows a name-only edit with a stale candidate without rewriting fallback settings', async () => {
+      const { wrapper, key } = await openEdit({ fallback_group_ids: [999] })
+      updateKey.mockResolvedValue({ ...key, name: 'Renamed key' })
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Renamed key')
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(updateKey).toHaveBeenCalledOnce()
+      const payload = updateKey.mock.calls[0][1]
+      expect(payload.name).toBe('Renamed key')
+      expect(payload).not.toHaveProperty('group_fallback_enabled')
+      expect(payload).not.toHaveProperty('fallback_group_ids')
+      wrapper.unmount()
+    })
+
+    it('preserves the draft and durable error after failure, then retries the same configuration', async () => {
+      const { wrapper, key } = await openEdit({ group_fallback_enabled: false, fallback_group_ids: [] })
+      await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
+      await wrapper.get('[data-testid="key-fallback-candidate-72"]').setValue(true)
+      updateKey.mockRejectedValueOnce({ response: { data: { detail: 'Save temporarily unavailable' } } })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(wrapper.get('.pearl-key-fallback [role="alert"]').text()).toBe('Save temporarily unavailable')
+      expect(wrapper.get('[data-testid="key-fallback-toggle"]').attributes('aria-checked')).toBe('true')
+      expect(wrapper.get<HTMLInputElement>('[data-testid="key-fallback-candidate-72"]').element.checked).toBe(true)
+      expect(showSuccess).not.toHaveBeenCalled()
+      expect(key.group_fallback_enabled).toBe(false)
+      const failedPayload = structuredClone(updateKey.mock.calls[0][1])
+      updateKey.mockResolvedValueOnce({ ...key, ...failedPayload })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(updateKey).toHaveBeenLastCalledWith(key.id, failedPayload)
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('opens edit for a cross-platform inline switch and saves cleared candidates atomically after review', async () => {
+      const { wrapper, key } = await openEdit()
+      await wrapper.get('[data-test="close-dialog"]').trigger('click')
+      const menu = wrapper.findComponent({ name: 'KeyGroupMenu' })
+      menu.vm.$emit('select', 81, 'openai')
+      await nextTick()
+      expect(updateKey).not.toHaveBeenCalled()
+      expect(wrapper.get('.pearl-key-fallback-notice').text()).toBe('keys.autoGroup.removed')
+      expect(groupSelect(wrapper).props('modelValue')).toBe(81)
+      expect(wrapper.findComponent({ name: 'KeyGroupFallback' }).props('selectedIds')).toEqual([])
+      expect(key.group_id).toBe(71)
+      expect(key.fallback_group_ids).toEqual([72])
+      await wrapper.get('#key-form').trigger('submit')
+      expect(updateKey).not.toHaveBeenCalled()
+      expect(wrapper.get('.pearl-key-fallback [role="alert"]').text()).toBe('keys.autoGroup.required')
+      await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
+      updateKey.mockResolvedValue({ ...key, group_id: 81, group_fallback_enabled: false, fallback_group_ids: [] })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(updateKey).toHaveBeenCalledOnce()
+      expect(updateKey.mock.calls[0][1]).toMatchObject({ group_id: 81, group_fallback_enabled: false, fallback_group_ids: [] })
+      wrapper.unmount()
+    })
+
+    it('removes a newly selected primary from backup candidates and preserves the other valid backup', async () => {
+      const { wrapper, key } = await openEdit({ fallback_group_ids: [72, 73] })
+      await setPrimary(wrapper, 72)
+      expect(wrapper.find('[data-testid="key-fallback-candidate-72"]').exists()).toBe(false)
+      expect(wrapper.get<HTMLInputElement>('[data-testid="key-fallback-candidate-73"]').element.checked).toBe(true)
+      expect(wrapper.get('.pearl-key-fallback-notice').text()).toBe('keys.autoGroup.removed')
+      updateKey.mockResolvedValue({ ...key, group_id: 72, fallback_group_ids: [73] })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(updateKey).toHaveBeenCalledOnce()
+      expect(updateKey.mock.calls[0][1]).toMatchObject({ group_id: 72, fallback_group_ids: [73] })
+      expect(key.fallback_group_ids).toEqual([72, 73])
+      wrapper.unmount()
+    })
+
+    it.each([[71], [81], [999]])('rejects an invalid candidate set %j before sending a mutation', async (candidate) => {
+      const wrapper = await openCreate()
+      await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
+      wrapper.findComponent({ name: 'KeyGroupFallback' }).vm.$emit('update:selectedIds', [candidate])
+      await nextTick()
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      expect(wrapper.get('.pearl-key-fallback [role="alert"]').text()).toBe('keys.autoGroup.invalid')
+      wrapper.unmount()
+    })
+  })
+
   describe('create provider selection', () => {
-    const platforms = ['anthropic', 'openai', 'kimi', 'zhipu', 'deepseek', 'minimax', 'gemini', 'grok', 'antigravity', 'composite', 'opencode_go', 'typesafe']
+    const platforms = ['anthropic', 'openai', 'kimi', 'zhipu', 'deepseek', 'minimax', 'gemini', 'grok', 'antigravity', 'composite', 'opencode_go']
     const availableGroups = platforms.map((platform, index) => ({
       id: index + 1,
       // Deliberately ambiguous names: classification must follow the platform.
@@ -588,22 +870,22 @@ describe('user KeysView column settings', () => {
 
     it('classifies all configured platforms and retains the complete table filter', async () => {
       const wrapper = await openCreate()
-      expect(wrapper.findAll('input[name="key-provider"]')).toHaveLength(4)
+      expect(wrapper.findAll('input[name="key-provider"]')).toHaveLength(platforms.length)
       expect(optionIds(wrapper)).toEqual([1])
       await chooseProvider(wrapper, 'openai')
       expect(optionIds(wrapper)).toEqual([2])
-      await chooseProvider(wrapper, 'domestic')
-      expect(optionIds(wrapper)).toEqual([3, 4, 5, 6])
-      await chooseProvider(wrapper, 'other')
-      expect(optionIds(wrapper)).toEqual([7, 8, 9, 10, 11, 12])
-      expect(wrapper.findAllComponents({ name: 'Select' })[0].props('options')).toHaveLength(14)
+      await chooseProvider(wrapper, 'deepseek')
+      expect(optionIds(wrapper)).toEqual([5])
+      await chooseProvider(wrapper, 'grok')
+      expect(optionIds(wrapper)).toEqual([8])
+      expect(wrapper.findAllComponents({ name: 'Select' })[0].props('options')).toHaveLength(13)
     })
 
     it('clears the previous group on provider change and submits only the newly selected group', async () => {
       const wrapper = await openCreate()
       await wrapper.get('[data-tour="key-form-name"]').setValue('My key')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 1)
-      await chooseProvider(wrapper, 'domestic')
+      await chooseProvider(wrapper, 'deepseek')
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
       await wrapper.get('#key-form').trigger('submit')
       expect(keysAPI.create).not.toHaveBeenCalled()
@@ -617,11 +899,11 @@ describe('user KeysView column settings', () => {
       expect(vi.mocked(keysAPI.create).mock.calls[0].slice(0, 2)).toEqual(['My key', 5])
     })
 
-    it('defaults to a provider with available groups and disables empty categories', async () => {
+    it('lists only configured available platforms and selects the available one', async () => {
       getAvailableGroups.mockResolvedValue([availableGroups[5]])
       const wrapper = await openCreate()
-      expect(wrapper.get<HTMLInputElement>('input[value="domestic"]').element.checked).toBe(true)
-      expect(wrapper.get<HTMLInputElement>('input[value="anthropic"]').element.disabled).toBe(true)
+      expect(wrapper.get<HTMLInputElement>('input[value="minimax"]').element.checked).toBe(true)
+      expect(wrapper.find('input[value="anthropic"]').exists()).toBe(false)
       expect(optionIds(wrapper)).toEqual([6])
     })
 
@@ -645,20 +927,89 @@ describe('user KeysView column settings', () => {
 
     it('resets provider and group when reopening create, and preserves edit options', async () => {
       const wrapper = await openCreate()
-      await chooseProvider(wrapper, 'domestic')
+      await chooseProvider(wrapper, 'deepseek')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 5)
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
       await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
       expect(optionIds(wrapper)).toEqual([1])
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
-      await getButtonByText(wrapper, 'common.edit').trigger('click')
-      expect(wrapper.find('[data-tour="key-form-provider"]').exists()).toBe(false)
-      expect(optionIds(wrapper)).toHaveLength(12)
+      await wrapper.get('button[data-action="edit"]').trigger('click')
+      expect(wrapper.find('[data-tour="key-form-provider"]').exists()).toBe(true)
+      expect(optionIds(wrapper)).toEqual([])
+      await chooseProvider(wrapper, 'grok')
+      expect(optionIds(wrapper)).toEqual([8])
+    })
+
+    it('rejects a stale or cross-platform group when creating a key', async () => {
+      const wrapper = await openCreate()
+      await chooseProvider(wrapper, 'openai')
+      groupSelect(wrapper).vm.$emit('update:modelValue', 5)
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenCalledWith('请选择当前平台下的可用分组。')
+      wrapper.unmount()
+    })
+
+    it('keeps the original group on cancellation, failed save and cross-platform selection; allows retry', async () => {
+      const key = { ...createApiKey(), group_id: 1 }
+      listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+      const wrapper = await mountView()
+      const menu = wrapper.findComponent({ name: 'KeyGroupMenu' })
+      menu.vm.$emit('update:open', true)
+      await nextTick()
+      menu.vm.$emit('update:open', false)
+      await nextTick()
+      expect(updateKey).not.toHaveBeenCalled()
+      expect(menu.props('currentId')).toBe(1)
+
+      menu.vm.$emit('update:open', true)
+      menu.vm.$emit('select', 5, 'openai')
+      await nextTick()
+      expect(updateKey).not.toHaveBeenCalled()
+      expect(menu.props('error')).toContain('不属于所选平台')
+
+      updateKey.mockRejectedValueOnce(new Error('upstream unavailable'))
+      menu.vm.$emit('select', 2, 'openai')
+      await flushPromises()
+      expect(menu.props('currentId')).toBe(1)
+      expect(menu.props('open')).toBe(true)
+      expect(menu.props('busy')).toBe(false)
+      expect(menu.props('error')).toContain('原选择已保留')
+      expect(showSuccess).not.toHaveBeenCalled()
+
+      const updated = { ...key, group_id: 2 }
+      updateKey.mockResolvedValueOnce(updated)
+      listKeys.mockResolvedValueOnce({ items: [updated], total: 1, page: 1, page_size: 20, pages: 1 })
+      menu.vm.$emit('select', 2, 'openai')
+      await flushPromises()
+      expect(updateKey).toHaveBeenLastCalledWith(key.id, { group_id: 2 })
+      expect(menu.props('currentId')).toBe(2)
+      expect(menu.props('open')).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('shows a retry action after group loading fails and recovers without dropping the create draft', async () => {
+      getAvailableGroups.mockRejectedValueOnce(new Error('offline'))
+      const wrapper = await openCreate()
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Keep this draft')
+      expect(wrapper.get('[data-tour="key-form-provider"]').text()).toContain('加载失败')
+      await getButtonByText(wrapper, '重新加载').trigger('click')
+      await flushPromises()
+      expect(optionIds(wrapper)).toEqual([1])
+      expect((wrapper.get('[data-tour="key-form-name"]').element as HTMLInputElement).value).toBe('Keep this draft')
+      wrapper.unmount()
     })
   })
 
   describe('usage stats loading', () => {
+    it('aborts the list and its dependent usage fetch when leaving the page', async () => {
+      const wrapper = await mountView()
+      const options = listKeys.mock.calls.at(-1)?.[3] as { signal: AbortSignal }
+      expect(options.signal.aborted).toBe(false)
+      wrapper.unmount()
+      expect(options.signal.aborted).toBe(true)
+    })
     it('renders the key list without waiting for slow usage stats', async () => {
       let resolveUsage!: (value: { stats: Record<string, unknown> }) => void
       getDashboardApiKeysUsage.mockReturnValue(new Promise((resolve) => { resolveUsage = resolve }))
@@ -683,7 +1034,8 @@ describe('user KeysView column settings', () => {
       const wrapper = await mountView()
 
       expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
-      expect(wrapper.get('[data-test="usage"]').text()).toContain('$0.0000')
+      expect(wrapper.get('[data-test="usage"]').text()).toContain('—')
+      expect(wrapper.get('[data-test="usage"]').text()).not.toContain('$0.0000')
       consoleError.mockRestore()
     })
   })

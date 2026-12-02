@@ -1,0 +1,426 @@
+package service
+
+import (
+	"context"
+	"net"
+	"net/netip"
+	"net/url"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
+	"golang.org/x/net/idna"
+)
+
+const (
+	SubsiteStatusPending   = "pending"
+	SubsiteStatusActive    = "active"
+	SubsiteStatusSuspended = "suspended"
+	SubsiteStatusClosed    = "closed"
+
+	SubsiteDomainStatusPendingDNS  = "pending_dns"
+	SubsiteDomainStatusDNSVerified = "dns_verified"
+	SubsiteDomainStatusActive      = "active"
+	SubsiteDomainStatusDisabled    = "disabled"
+	SubsiteDomainStatusRevoked     = "revoked"
+
+	SubsiteCertStatusPendingDNS  = "pending_dns"
+	SubsiteCertStatusPendingCert = "pending_cert"
+	SubsiteCertStatusActive      = "active"
+	SubsiteCertStatusError       = "error"
+
+	SubsiteRebateModeSpreadOnly = "spread_only"
+	SubsiteRebateModeHybrid     = "hybrid"
+
+	SubsiteDefaultRebateMode          = SubsiteRebateModeHybrid
+	SubsiteDefaultMaxMarkupRatio      = 3.0
+	SubsiteDefaultCommissionFreezeDay = 7
+	SubsiteDefaultDailyTransferLimit  = 1000.0
+
+	SubsiteMaxMonetaryAmount   = 1e9
+	SubsiteMaxRateMultiplier   = 1000.0
+	subsiteMaxDBRateMultiplier = 999999.0
+
+	SubsiteApplicationStatusPending  = "pending"
+	SubsiteApplicationStatusApproved = "approved"
+	SubsiteApplicationStatusRejected = "rejected"
+	SubsiteApplicationStatusClosed   = "closed"
+
+	SubsiteQualificationCumulativeRecharge = "cumulative_recharge"
+	SubsiteQualificationBalanceFee         = "balance_fee"
+
+	SubsiteSettingKeyCnameTarget          = "subsite_cname_target"
+	SubsiteSettingKeySelfApplyEnabled     = "subsite_self_apply_enabled"
+	SubsiteSettingKeySelfApplyAutoApprove = "subsite_self_apply_auto_approve"
+	SubsiteSettingKeySelfApplyMinRecharge = "subsite_self_apply_min_recharge"
+	SubsiteSettingKeySelfApplyBalanceFee  = "subsite_self_apply_balance_fee"
+
+	SubsiteRedeemFundingWallet = "wallet"
+	SubsiteRedeemFundingBalance = "balance"
+	SubsiteRedeemPrefixWallet  = "SW-"
+	SubsiteRedeemPrefixBalance = "SB-"
+
+	SubsiteWalletAdjustCreditAvailable = "credit_available"
+	SubsiteWalletAdjustDebitAvailable  = "debit_available"
+	SubsiteWalletAdjustClearDebt       = "clear_debt"
+)
+
+var (
+	ErrSubsiteNotFound                   = infraerrors.NotFound("SUBSITE_NOT_FOUND", "subsite not found")
+	ErrSubsiteAlreadyExists              = infraerrors.Conflict("SUBSITE_ALREADY_EXISTS", "user already owns a subsite")
+	ErrSubsiteInactive                   = infraerrors.Forbidden("SUBSITE_INACTIVE", "subsite is not active")
+	ErrSubsiteDomainInvalid              = infraerrors.BadRequest("SUBSITE_DOMAIN_INVALID", "invalid subsite domain")
+	ErrSubsiteDomainReserved             = infraerrors.BadRequest("SUBSITE_DOMAIN_RESERVED", "domain is reserved")
+	ErrSubsiteDomainExists               = infraerrors.Conflict("SUBSITE_DOMAIN_EXISTS", "domain is already registered")
+	ErrSubsiteDomainNotFound             = infraerrors.NotFound("SUBSITE_DOMAIN_NOT_FOUND", "subsite domain not found")
+	ErrSubsiteDomainNotVerified          = infraerrors.Forbidden("SUBSITE_DOMAIN_NOT_VERIFIED", "subsite domain dns ownership is not verified")
+	ErrSubsiteTLSAskDenied               = infraerrors.Forbidden("SUBSITE_TLS_ASK_DENIED", "tls certificate issuance denied")
+	ErrSubsiteBrandURLInvalid            = infraerrors.BadRequest("SUBSITE_BRAND_URL_INVALID", "invalid subsite brand url")
+	ErrSubsiteDomainDisabledCannotDelete = infraerrors.Forbidden("SUBSITE_DOMAIN_DISABLED_CANNOT_DELETE", "disabled domain cannot be deleted")
+	ErrSubsiteInsufficientBalance        = infraerrors.BadRequest("SUBSITE_INSUFFICIENT_BALANCE", "insufficient available balance")
+	ErrSubsiteSelfApplyDisabled          = infraerrors.Forbidden("SUBSITE_SELF_APPLY_DISABLED", "subsite self-service application is currently disabled")
+	ErrSubsiteDownstreamUserForbidden    = infraerrors.Forbidden("SUBSITE_DOWNSTREAM_USER_FORBIDDEN", "subsite users cannot apply for a subsite")
+	ErrSubsiteMainSiteOnly               = infraerrors.Forbidden("SUBSITE_MAIN_SITE_ONLY", "subsite self-service application is only available on the main site")
+	ErrSubsiteApplicationPending         = infraerrors.Conflict("SUBSITE_APPLICATION_PENDING", "user already has a pending subsite application")
+	ErrSubsiteApplicationNotFound        = infraerrors.NotFound("SUBSITE_APPLICATION_NOT_FOUND", "subsite application not found")
+	ErrSubsiteApplicationNotPending      = infraerrors.Conflict("SUBSITE_APPLICATION_NOT_PENDING", "subsite application is no longer pending")
+	ErrSubsiteApplyTermsChanged          = infraerrors.Conflict("SUBSITE_APPLY_TERMS_CHANGED", "subsite application fee terms changed; please review updated terms and submit again")
+	ErrSubsiteInvalidInput               = infraerrors.BadRequest("SUBSITE_INVALID_INPUT", "invalid subsite request parameters")
+	ErrSubsiteAccountMismatch            = infraerrors.Forbidden("SUBSITE_ACCOUNT_MISMATCH", "account does not belong to this site")
+	ErrSubsiteGroupNotDistributable      = infraerrors.BadRequest("SUBSITE_GROUP_NOT_DISTRIBUTABLE", "group is not enabled for subsite distribution")
+	ErrSubsiteRateOutOfRange             = infraerrors.BadRequest("SUBSITE_RATE_OUT_OF_RANGE", "group rate multiplier is outside allowed range")
+	ErrSubsiteDailyTransferLimit         = infraerrors.BadRequest("SUBSITE_DAILY_TRANSFER_LIMIT_EXCEEDED", "daily commission transfer limit exceeded")
+	ErrSubsiteWalletDebtExists           = infraerrors.BadRequest("SUBSITE_WALLET_DEBT_EXISTS", "outstanding wallet debt must be cleared before transfer")
+	ErrSubsiteTargetUserNotFound         = infraerrors.NotFound("SUBSITE_TARGET_USER_NOT_FOUND", "target subsite user not found")
+	ErrSubsiteAnnouncementNotFound       = infraerrors.NotFound("SUBSITE_ANNOUNCEMENT_NOT_FOUND", "subsite announcement not found")
+	ErrSubsiteRedeemCodeMismatch         = infraerrors.Forbidden("SUBSITE_REDEEM_CODE_MISMATCH", "redeem code does not belong to this subsite")
+	ErrSubsiteRedeemCodeNotFound         = infraerrors.NotFound("SUBSITE_REDEEM_CODE_NOT_FOUND", "subsite redeem code not found")
+	ErrSubsiteRedeemCodeNotRevocable     = infraerrors.Conflict("SUBSITE_REDEEM_CODE_NOT_REVOCABLE", "only unused subsite redeem codes can be revoked")
+)
+
+var subsiteHTMLTagRe = regexp.MustCompile(`<[^>]*>`)
+
+// SubsiteTenant represents the immutable resolved tenant context attached to a request.
+type SubsiteTenant struct {
+	ID                      int64    `json:"id"`
+	OwnerUserID             int64    `json:"owner_user_id"`
+	Status                  string   `json:"status"`
+	Domain                  string   `json:"domain"`
+	DomainStatus            string   `json:"domain_status"`
+	SiteName                string   `json:"site_name"`
+	SiteSubtitle            string   `json:"site_subtitle"`
+	LogoURL                 string   `json:"logo_url"`
+	ContactURL              string   `json:"contact_url"`
+	FooterText              string   `json:"footer_text"`
+	HomeTheme               string   `json:"home_theme"`
+	HomeCustomURL           string   `json:"home_custom_url"`
+	ModelPlazaDescription   string   `json:"model_plaza_description"`
+	ShowMainAnnouncements   *bool    `json:"show_main_announcements,omitempty"`
+	RebateMode              string   `json:"rebate_mode"`
+	InviteRebateEnabled     bool     `json:"invite_rebate_enabled"`
+	InviteRebateRatePercent *float64 `json:"invite_rebate_rate_percent,omitempty"`
+	MaxMarkupRatio          float64  `json:"max_markup_ratio"`
+	CommissionFreezeDays    int      `json:"commission_freeze_days"`
+	DailyTransferLimit      float64  `json:"daily_transfer_limit"`
+}
+
+func (t *SubsiteTenant) ShouldShowMainAnnouncements() bool {
+	if t == nil || t.ShowMainAnnouncements == nil {
+		return true
+	}
+	return *t.ShowMainAnnouncements
+}
+
+func (t *SubsiteTenant) IsActive() bool {
+	if t == nil || t.ID <= 0 {
+		return false
+	}
+	if t.Status != SubsiteStatusActive {
+		return false
+	}
+	return t.DomainStatus == "" || t.DomainStatus == SubsiteDomainStatusActive
+}
+
+func (t *SubsiteTenant) IsBlocked() bool {
+	if t == nil || t.ID <= 0 {
+		return false
+	}
+	return t.Status == SubsiteStatusSuspended || t.Status == SubsiteStatusClosed
+}
+
+func (t *SubsiteTenant) DisplayName() string {
+	if t == nil {
+		return ""
+	}
+	if name := strings.TrimSpace(t.SiteName); name != "" {
+		return name
+	}
+	return strings.TrimSpace(t.Domain)
+}
+
+type subsiteTenantContextKey struct{}
+
+// WithSubsiteTenant attaches a resolved SubsiteTenant to ctx.
+func WithSubsiteTenant(ctx context.Context, tenant *SubsiteTenant) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if tenant == nil {
+		return ctx
+	}
+	copyTenant := *tenant
+	return context.WithValue(ctx, subsiteTenantContextKey{}, &copyTenant)
+}
+
+// WithoutSubsiteTenant clears any SubsiteTenant from ctx.
+func WithoutSubsiteTenant(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, subsiteTenantContextKey{}, (*SubsiteTenant)(nil))
+}
+
+// SubsiteTenantFromContext extracts the resolved SubsiteTenant from ctx, if any.
+func SubsiteTenantFromContext(ctx context.Context) (*SubsiteTenant, bool) {
+	if ctx == nil {
+		return nil, false
+	}
+	tenant, ok := ctx.Value(subsiteTenantContextKey{}).(*SubsiteTenant)
+	if !ok || tenant == nil || tenant.ID <= 0 {
+		return nil, false
+	}
+	copyTenant := *tenant
+	return &copyTenant, true
+}
+
+// StripHostPort extracts the bare hostname from an HTTP Host header value.
+func StripHostPort(rawHost string) (string, bool) {
+	if hasUnsafeSubsiteChars(rawHost) {
+		return "", false
+	}
+	rawHost = strings.TrimSpace(rawHost)
+	if rawHost == "" || len(rawHost) > 300 || strings.ContainsAny(rawHost, " \t/@?#") || strings.HasPrefix(rawHost, "[") {
+		return "", false
+	}
+	if strings.Contains(rawHost, ":") {
+		host, portStr, err := net.SplitHostPort(rawHost)
+		if err != nil || host == "" {
+			return "", false
+		}
+		port, err := strconv.Atoi(portStr)
+		if err != nil || port <= 0 || port > 65535 {
+			return "", false
+		}
+		return host, true
+	}
+	return rawHost, true
+}
+
+// NormalizeSubsiteDomain validates and normalizes a domain into a lowercase ASCII/Punycode FQDN.
+func NormalizeSubsiteDomain(raw string) (string, error) {
+	if hasUnsafeSubsiteChars(raw) {
+		return "", ErrSubsiteDomainInvalid
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.ContainsAny(trimmed, " \t:/?#@*\\[]%") {
+		return "", ErrSubsiteDomainInvalid
+	}
+	trimmed = strings.TrimSuffix(trimmed, ".")
+	if trimmed == "" || strings.HasPrefix(trimmed, ".") || strings.HasSuffix(trimmed, ".") || strings.Contains(trimmed, "..") {
+		return "", ErrSubsiteDomainInvalid
+	}
+
+	ascii, err := idna.Lookup.ToASCII(trimmed)
+	if err != nil {
+		return "", ErrSubsiteDomainInvalid
+	}
+	ascii = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(ascii), "."))
+	if ascii == "" || len(ascii) > 253 {
+		return "", ErrSubsiteDomainInvalid
+	}
+
+	if _, err := netip.ParseAddr(ascii); err == nil {
+		return "", ErrSubsiteDomainInvalid
+	}
+	if net.ParseIP(ascii) != nil || looksLikeNonCanonicalIPv4(ascii) {
+		return "", ErrSubsiteDomainInvalid
+	}
+
+	if ascii == "localhost" ||
+		strings.HasSuffix(ascii, ".localhost") ||
+		strings.HasSuffix(ascii, ".local") ||
+		strings.HasSuffix(ascii, ".internal") ||
+		strings.HasSuffix(ascii, ".invalid") ||
+		strings.HasSuffix(ascii, ".arpa") {
+		return "", ErrSubsiteDomainInvalid
+	}
+
+	labels := strings.Split(ascii, ".")
+	if len(labels) < 2 {
+		return "", ErrSubsiteDomainInvalid
+	}
+	tld := labels[len(labels)-1]
+	if len(tld) < 2 || isAllASCIIHexOrDigits(tld, true) {
+		return "", ErrSubsiteDomainInvalid
+	}
+
+	for _, label := range labels {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return "", ErrSubsiteDomainInvalid
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+				return "", ErrSubsiteDomainInvalid
+			}
+		}
+	}
+
+	return ascii, nil
+}
+
+// SanitizeSubsiteBrandURL validates an external HTTPS brand URL (logo or contact link).
+func SanitizeSubsiteBrandURL(raw string, imageOnly bool) (string, error) {
+	if hasUnsafeSubsiteChars(raw) {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	if len(trimmed) > 512 || strings.ContainsAny(trimmed, " \t\\") {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+
+	parsed, err := url.Parse(trimmed)
+	if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil || parsed.Opaque != "" {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	if !strings.EqualFold(parsed.Scheme, "https") {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	if hasUnsafeSubsiteChars(parsed.Path) || hasUnsafeSubsiteChars(parsed.RawQuery) || hasUnsafeSubsiteChars(parsed.Fragment) {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(parsed.Hostname()), "."))
+	if host == "" || looksLikeNonCanonicalIPv4(host) {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	if _, err := urlvalidator.ValidateHTTPSURL(trimmed, urlvalidator.ValidationOptions{AllowPrivate: false}); err != nil {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+
+	lowerFull := strings.ToLower(trimmed)
+	if strings.Contains(lowerFull, "image/svg") || strings.Contains(strings.ToLower(parsed.Path), "image/svg") {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	for _, seg := range strings.Split(parsed.Path, "/") {
+		if semi := strings.IndexByte(seg, ';'); semi >= 0 {
+			seg = seg[:semi]
+		}
+		segLower := strings.ToLower(strings.TrimSpace(seg))
+		if strings.HasSuffix(segLower, ".svg") || strings.HasSuffix(segLower, ".svgz") {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+	}
+	ext := strings.ToLower(path.Ext(strings.TrimSpace(parsed.Path)))
+	if ext == ".svg" || ext == ".svgz" {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	for k, vals := range parsed.Query() {
+		if hasUnsafeSubsiteChars(k) {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		for _, v := range vals {
+			if hasUnsafeSubsiteChars(v) {
+				return "", ErrSubsiteBrandURLInvalid
+			}
+			if imageOnly {
+				lv := strings.ToLower(strings.TrimSpace(v))
+				if lv == "svg" || lv == "svgz" || strings.Contains(lv, "image/svg") || strings.HasSuffix(lv, ".svg") || strings.HasSuffix(lv, ".svgz") {
+					return "", ErrSubsiteBrandURLInvalid
+				}
+			}
+		}
+	}
+	return trimmed, nil
+}
+
+// SanitizeSubsitePlainText strips HTML tags, control/bidi chars, and limits rune length.
+func SanitizeSubsitePlainText(raw string, maxRunes int) string {
+	cleaned := subsiteHTMLTagRe.ReplaceAllString(raw, "")
+	var b strings.Builder
+	b.Grow(len(cleaned))
+	for _, r := range cleaned {
+		if r == '\u200B' || r == '\u200C' || r == '\u200D' || r == '\uFEFF' {
+			continue
+		}
+		if (r >= '\u202A' && r <= '\u202E') || (r >= '\u2066' && r <= '\u2069') {
+			continue
+		}
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	out := strings.TrimSpace(b.String())
+	if maxRunes > 0 && utf8.RuneCountInString(out) > maxRunes {
+		runes := []rune(out)
+		out = strings.TrimSpace(string(runes[:maxRunes]))
+	}
+	return out
+}
+
+func hasUnsafeSubsiteChars(value string) bool {
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if c < 0x20 || c == 0x7f || c == '\\' {
+			return true
+		}
+	}
+	return false
+}
+
+func looksLikeNonCanonicalIPv4(host string) bool {
+	parts := strings.Split(host, ".")
+	if len(parts) == 0 || len(parts) > 4 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return false
+		}
+		if strings.HasPrefix(p, "0x") || strings.HasPrefix(p, "0X") {
+			if len(p) <= 2 || !isAllASCIIHexOrDigits(p[2:], false) {
+				return false
+			}
+			continue
+		}
+		if !isAllASCIIHexOrDigits(p, true) {
+			return false
+		}
+	}
+	return true
+}
+
+func isAllASCIIHexOrDigits(s string, digitsOnly bool) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= '0' && c <= '9' {
+			continue
+		}
+		if !digitsOnly && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			continue
+		}
+		return false
+	}
+	return true
+}

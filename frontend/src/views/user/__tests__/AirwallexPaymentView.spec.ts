@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, shallowMount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import AirwallexPaymentView from '../AirwallexPaymentView.vue'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,
@@ -61,7 +61,7 @@ function airwallexSnapshot(overrides: Partial<PaymentRecoverySnapshot> = {}): Pa
 }
 
 function mountView() {
-  return shallowMount(AirwallexPaymentView, {
+  return mount(AirwallexPaymentView, {
     global: {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },

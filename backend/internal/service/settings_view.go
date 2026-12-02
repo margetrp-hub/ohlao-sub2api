@@ -172,6 +172,10 @@ type SystemSettings struct {
 	CyberPolicyUserAllowlist     string
 	CyberSessionBlockTTLSeconds  int
 	AffiliateEnabled             bool
+	SubsiteEnabled               bool
+	TicketEnabled                bool
+	TicketEmailNotifyEnabled     bool
+	TeamEnabled                  bool
 	AffiliateRebateRate          float64
 	AffiliateRebateFreezeHours   int
 	AffiliateRebateDurationDays  int
@@ -416,11 +420,31 @@ type PublicSettings struct {
 	// Affiliate (邀请返利) feature toggle
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 
+	// 分站系统总开关（默认关闭）
+	SubsiteEnabled bool `json:"subsite_enabled"`
+
+	// 工单系统总开关（默认开启，opt-out）
+	TicketEnabled bool `json:"ticket_enabled"`
+
+	// 企业团队系统总开关（默认开启，opt-out）与自助申请门槛可见性
+	TeamEnabled          bool `json:"team_enabled"`
+	TeamSelfApplyEnabled bool `json:"team_self_apply_enabled"`
+
 	// 风控中心功能开关
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 
 	// 允许终端用户在用量页查看自己的失败请求
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	// Subsite multi-tenant public branding & capability flags
+	IsSubsite                    bool   `json:"is_subsite"`
+	SubsiteID                    int64  `json:"subsite_id"`
+	SubsiteDomain                string `json:"subsite_domain"`
+	SubsiteFooterText            string `json:"subsite_footer_text"`
+	SubsiteHomeTheme             string `json:"subsite_home_theme,omitempty"`
+	SubsiteHomeCustomURL         string `json:"subsite_home_custom_url,omitempty"`
+	SubsiteShowMainAnnouncements bool   `json:"subsite_show_main_announcements"`
+	SubsiteSelfApplyEnabled      bool   `json:"subsite_self_apply_enabled"`
 }
 
 type LoginAgreementDocument struct {

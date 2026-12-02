@@ -9,7 +9,7 @@ vi.mock('vue-i18n', () => ({
 }))
 
 describe('PaymentMethodSelector', () => {
-  it('wraps large custom method collections without letting labels widen the selector', () => {
+  it('keeps every custom method name and selection reachable in a large collection', async () => {
     const methods = Array.from({ length: 12 }, (_, index) => ({
       type: `custom_${index}`,
       display_name: `CUSTOM_PAYMENT_METHOD_${index}`,
@@ -24,15 +24,13 @@ describe('PaymentMethodSelector', () => {
       },
     })
 
-    const grid = wrapper.get('[data-testid="payment-method-grid"]')
-    expect(grid.classes()).toEqual(expect.arrayContaining(['grid', 'sm:grid-cols-3', 'lg:grid-cols-4']))
-    expect(grid.classes()).not.toContain('sm:flex')
-
     const buttons = wrapper.findAll('button')
     expect(buttons).toHaveLength(methods.length)
-    expect(buttons.every(button => button.classes().includes('min-w-0'))).toBe(true)
     expect(buttons.every((button, index) => button.attributes('title') === methods[index].display_name)).toBe(true)
-    expect(wrapper.findAll('[data-testid="payment-method-label"]').every(label => label.classes().includes('truncate'))).toBe(true)
+    expect(wrapper.findAll('[data-testid="payment-method-label"]').map(label => label.text())).toEqual(methods.map(method => method.display_name))
+    expect(buttons[0].attributes('aria-pressed')).toBe('true')
+    await buttons[11].trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['custom_11']])
   })
 
   it('shows the configured display name for custom EasyPay methods', () => {
@@ -48,7 +46,7 @@ describe('PaymentMethodSelector', () => {
     expect(wrapper.text()).not.toContain('payment.methods.ldc')
   })
 
-  it('uses the generic selected style for custom methods that contain built-in names', () => {
+  it('preserves the exact custom method identity when its name contains a built-in name', async () => {
     const wrapper = mount(PaymentMethodSelector, {
       props: {
         selected: 'card_alipay',
@@ -57,7 +55,19 @@ describe('PaymentMethodSelector', () => {
     })
 
     const button = wrapper.get('button')
-    expect(button.classes()).toContain('border-primary-500')
-    expect(button.classes()).not.toContain('border-[#02A9F1]')
+    expect(button.attributes('aria-pressed')).toBe('true')
+    expect(button.text()).toBe('Card Pay')
+    await button.trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['card_alipay']])
+  })
+
+  it('keeps unavailable providers disabled while showing their fee', async () => {
+    const wrapper = mount(PaymentMethodSelector, { props: {
+      selected: '', methods: [{ type: 'bank', display_name: 'Bank', fee_rate: 2, available: false }],
+    } })
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('2%')
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('select')).toBeUndefined()
   })
 })

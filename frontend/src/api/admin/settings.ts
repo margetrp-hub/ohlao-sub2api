@@ -754,6 +754,16 @@ export interface SystemSettings {
   // Affiliate (邀请返利) feature switch
   affiliate_enabled: boolean;
 
+  // Subsite (分站系统) feature switch
+  subsite_enabled: boolean;
+
+  // Support Ticket (工单系统) feature switches
+  ticket_enabled: boolean;
+  ticket_email_notify_enabled: boolean;
+
+  // Enterprise Team (企业团队) feature switch
+  team_enabled: boolean;
+
   // OpenAI fast/flex policy
   openai_fast_policy_settings?: OpenAIFastPolicySettings;
 
@@ -1066,6 +1076,16 @@ export interface UpdateSettingsRequest {
   // Affiliate (邀请返利) feature switch
   affiliate_enabled?: boolean;
 
+  // Subsite (分站系统) feature switch
+  subsite_enabled?: boolean;
+
+  // Support Ticket (工单系统) feature switches
+  ticket_enabled?: boolean;
+  ticket_email_notify_enabled?: boolean;
+
+  // Enterprise Team (企业团队) feature switch
+  team_enabled?: boolean;
+
   // OpenAI fast/flex policy
   openai_fast_policy_settings?: OpenAIFastPolicySettings;
 
@@ -1076,9 +1096,39 @@ export interface UpdateSettingsRequest {
  * Get all system settings
  * @returns System settings
  */
-export async function getSettings(): Promise<SystemSettings> {
-  const { data } = await apiClient.get<SystemSettings>("/admin/settings");
-  return data;
+export type WorkspaceSettings = Pick<SystemSettings,
+  "ops_monitoring_enabled" | "ops_realtime_monitoring_enabled" |
+  "ops_query_mode_default" | "custom_menu_items" | "payment_enabled" | "account_quota_notify_enabled">;
+
+let pendingWorkspace: { token: string | null; request: Promise<WorkspaceSettings> } | undefined;
+
+export function getWorkspaceSettings(): Promise<WorkspaceSettings> {
+  const token = localStorage.getItem("auth_token");
+  if (pendingWorkspace?.token === token) return pendingWorkspace.request;
+  const request = apiClient.get<WorkspaceSettings>("/admin/settings/workspace")
+    .then(({ data }) => data)
+    .finally(() => {
+      if (pendingWorkspace?.request === request) pendingWorkspace = undefined;
+    });
+  pendingWorkspace = { token, request };
+  return request;
+}
+
+let pendingSettings: { token: string | null; request: Promise<SystemSettings> } | undefined;
+
+export function getSettings(): Promise<SystemSettings> {
+  const token = localStorage.getItem("auth_token");
+  if (pendingSettings?.token === token) return pendingSettings.request;
+
+  // Shell and account dialogs ask concurrently. Share only the active request;
+  // a later read stays fresh, and a different login never inherits its result.
+  const request = apiClient.get<SystemSettings>("/admin/settings")
+    .then(({ data }) => data)
+    .finally(() => {
+      if (pendingSettings?.request === request) pendingSettings = undefined;
+    });
+  pendingSettings = { token, request };
+  return request;
 }
 
 /**
@@ -1089,6 +1139,8 @@ export async function getSettings(): Promise<SystemSettings> {
 export async function updateSettings(
   settings: UpdateSettingsRequest,
 ): Promise<SystemSettings> {
+  pendingSettings = undefined;
+  pendingWorkspace = undefined;
   const { data } = await apiClient.put<SystemSettings>(
     "/admin/settings",
     settings,
@@ -1579,16 +1631,24 @@ export interface WebSearchTestResult {
   query: string;
 }
 
-export async function getWebSearchEmulationConfig(): Promise<WebSearchEmulationConfig> {
-  const { data } = await apiClient.get<WebSearchEmulationConfig>(
-    "/admin/settings/web-search-emulation",
-  );
-  return data;
+let pendingWebSearch: { token: string | null; request: Promise<WebSearchEmulationConfig> } | undefined;
+
+export function getWebSearchEmulationConfig(): Promise<WebSearchEmulationConfig> {
+  const token = localStorage.getItem("auth_token");
+  if (pendingWebSearch?.token === token) return pendingWebSearch.request;
+  const request = apiClient.get<WebSearchEmulationConfig>("/admin/settings/web-search-emulation")
+    .then(({ data }) => data)
+    .finally(() => {
+      if (pendingWebSearch?.request === request) pendingWebSearch = undefined;
+    });
+  pendingWebSearch = { token, request };
+  return request;
 }
 
 export async function updateWebSearchEmulationConfig(
   config: WebSearchEmulationConfig,
 ): Promise<WebSearchEmulationConfig> {
+  pendingWebSearch = undefined;
   const { data } = await apiClient.put<WebSearchEmulationConfig>(
     "/admin/settings/web-search-emulation",
     config,
@@ -1617,6 +1677,7 @@ export async function resetWebSearchUsage(payload: {
 
 export const settingsAPI = {
   getSettings,
+  getWorkspaceSettings,
   updateSettings,
   testSmtpConnection,
   sendTestEmail,

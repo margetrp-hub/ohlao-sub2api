@@ -10,7 +10,8 @@ import (
 
 // TotpHandler handles TOTP-related requests
 type TotpHandler struct {
-	totpService *service.TotpService
+	totpService      *service.TotpService
+	twoFactorLimiter *middleware2.TwoFactorAccountRateLimiter
 }
 
 // NewTotpHandler creates a new TotpHandler
@@ -18,6 +19,14 @@ func NewTotpHandler(totpService *service.TotpService) *TotpHandler {
 	return &TotpHandler{
 		totpService: totpService,
 	}
+}
+
+// SetTwoFactorRateLimiter injects the per-account 2FA brute-force rate limiter without changing Wire signatures.
+func (h *TotpHandler) SetTwoFactorRateLimiter(l *middleware2.TwoFactorAccountRateLimiter) {
+	if h == nil {
+		return
+	}
+	h.twoFactorLimiter = l
 }
 
 // TotpStatusResponse represents the TOTP status response
@@ -119,10 +128,16 @@ func (h *TotpHandler) Enable(c *gin.Context) {
 		return
 	}
 
+	if allowed, retryAfter, limitErr := h.twoFactorLimiter.Check(c.Request.Context(), "enable", subject.UserID); limitErr != nil || !allowed {
+		middleware2.WriteTwoFactorRateLimitResponse(c, retryAfter, limitErr)
+		return
+	}
+
 	if err := h.totpService.CompleteSetup(c.Request.Context(), subject.UserID, req.TotpCode, req.SetupToken); err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
+	h.twoFactorLimiter.Reset(c.Request.Context(), "enable", subject.UserID)
 
 	response.Success(c, gin.H{"success": true})
 }
@@ -148,10 +163,16 @@ func (h *TotpHandler) Disable(c *gin.Context) {
 		return
 	}
 
+	if allowed, retryAfter, limitErr := h.twoFactorLimiter.Check(c.Request.Context(), "disable", subject.UserID); limitErr != nil || !allowed {
+		middleware2.WriteTwoFactorRateLimitResponse(c, retryAfter, limitErr)
+		return
+	}
+
 	if err := h.totpService.Disable(c.Request.Context(), subject.UserID, req.EmailCode, req.Password); err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
+	h.twoFactorLimiter.Reset(c.Request.Context(), "disable", subject.UserID)
 
 	response.Success(c, gin.H{"success": true})
 }
@@ -216,12 +237,18 @@ func (h *TotpHandler) StepUp(c *gin.Context) {
 		return
 	}
 
+	if allowed, retryAfter, limitErr := h.twoFactorLimiter.Check(c.Request.Context(), "step_up", subject.UserID); limitErr != nil || !allowed {
+		middleware2.WriteTwoFactorRateLimitResponse(c, retryAfter, limitErr)
+		return
+	}
+
 	sessionKey := middleware2.StepUpSessionKey(c, subject.UserID)
 	ttl, err := h.totpService.VerifyStepUp(c.Request.Context(), subject.UserID, sessionKey, req.Code)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
+	h.twoFactorLimiter.Reset(c.Request.Context(), "step_up", subject.UserID)
 
 	response.Success(c, TotpStepUpResponse{
 		Verified:  true,

@@ -521,10 +521,16 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				if errors.As(err, &failoverErr) {
 					// 流式内容已写入客户端，无法撤销，禁止 failover 以防止流拼接腐化
 					if c.Writer.Size() != writerSizeBeforeForward {
+						h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
 						h.handleFailoverExhausted(c, failoverErr, service.PlatformGemini, true)
 						return
 					}
 					action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+					if action != FailoverCanceled {
+						if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || action == FailoverExhausted {
+							h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
+						}
+					}
 					switch action {
 					case FailoverContinue:
 						continue
@@ -536,6 +542,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						return
 					}
 				}
+				h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, err)
 				upstreamErrorAlreadyCommunicated := gatewayForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
 				wroteFallback := false
 				if !upstreamErrorAlreadyCommunicated {
@@ -562,6 +569,8 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				reqLog.Error("gateway.forward_failed", forwardFailedFields...)
 				return
 			}
+
+			h.gatewayService.ObserveAccountCircuitSuccess(account)
 
 			// RPM 计数递增（Forward 成功后）
 			// 注意：TOCTOU 竞态是已知且可接受的设计权衡，与 WindowCost 一致的 soft-limit 模式。
@@ -1071,10 +1080,16 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				if errors.As(err, &failoverErr) {
 					// 流式内容已写入客户端，无法撤销，禁止 failover 以防止流拼接腐化
 					if c.Writer.Size() != writerSizeBeforeForward {
+						h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
 						h.handleFailoverExhausted(c, failoverErr, account.Platform, true)
 						return
 					}
 					action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
+					if action != FailoverCanceled {
+						if _, leftAccount := fs.FailedAccountIDs[account.ID]; leftAccount || action == FailoverExhausted {
+							h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, failoverErr)
+						}
+					}
 					switch action {
 					case FailoverContinue:
 						// 本次尝试已确定性失败，立即释放该账号的会话注册
@@ -1089,6 +1104,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						return
 					}
 				}
+				h.gatewayService.ObserveAccountCircuitFailure(c.Request.Context(), account, err)
 				upstreamErrorAlreadyCommunicated := gatewayForwardErrorAlreadyCommunicated(c, writerSizeBeforeForward, err)
 				wroteFallback := false
 				if !upstreamErrorAlreadyCommunicated {
@@ -1123,6 +1139,8 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				}
 				return
 			}
+
+			h.gatewayService.ObserveAccountCircuitSuccess(account)
 
 			// RPM 计数递增（Forward 成功后）
 			// 注意：TOCTOU 竞态是已知且可接受的设计权衡，与 WindowCost 一致的 soft-limit 模式。
@@ -1959,6 +1977,12 @@ func (h *GatewayHandler) handleConcurrencyError(c *gin.Context, err error, slotT
 }
 
 func (h *GatewayHandler) handleFailoverExhausted(c *gin.Context, failoverErr *service.UpstreamFailoverError, platform string, streamStarted bool) {
+	markGroupFallbackExhausted(c, failoverErr)
+	if failoverErr == nil {
+		h.handleFailoverExhaustedSimple(c, http.StatusBadGateway, streamStarted)
+		return
+	}
+	copyFailoverRetryAfter(c, failoverErr.ResponseHeaders)
 	statusCode := failoverErr.StatusCode
 	responseBody := failoverErr.ResponseBody
 	if service.IsOpenAISilentRefusalErrorBody(responseBody) {
@@ -1978,7 +2002,15 @@ func (h *GatewayHandler) handleFailoverExhausted(c *gin.Context, failoverErr *se
 
 			// 确定响应消息
 			msg := service.ExtractUpstreamErrorMessage(responseBody)
-			if !rule.PassthroughBody && rule.CustomMessage != nil {
+			if rule.PassthroughBody {
+				if service.IsSensitiveUpstreamFinancialOrCredentialError(statusCode, responseBody, msg) {
+					service.SetOpsUpstreamError(c, statusCode, msg, "")
+					status, errType, errMsg := h.mapUpstreamError(statusCode)
+					h.handleStreamingAwareError(c, status, errType, errMsg, streamStarted)
+					return
+				}
+				msg = service.FormatSafeClientUpstreamMessage(msg)
+			} else if rule.CustomMessage != nil {
 				msg = *rule.CustomMessage
 			}
 
@@ -1994,6 +2026,15 @@ func (h *GatewayHandler) handleFailoverExhausted(c *gin.Context, failoverErr *se
 	// 记录原始上游状态码，以便 ops 错误日志捕获真实的上游错误
 	upstreamMsg := service.ExtractUpstreamErrorMessage(responseBody)
 	service.SetOpsUpstreamError(c, statusCode, upstreamMsg, "")
+
+	// 对于 400/404/422 非凭据非余额类请求侧上游拒绝，透传脱敏后的真实状态码与消息方便排障
+	if (statusCode == http.StatusBadRequest || statusCode == http.StatusNotFound || statusCode == http.StatusUnprocessableEntity) &&
+		!service.IsSensitiveUpstreamFinancialOrCredentialError(statusCode, responseBody, upstreamMsg) {
+		if safeMsg := service.FormatSafeClientUpstreamMessage(upstreamMsg); safeMsg != "" {
+			h.handleStreamingAwareError(c, statusCode, "invalid_request_error", safeMsg, streamStarted)
+			return
+		}
+	}
 
 	// 使用默认的错误映射
 	status, errType, errMsg := h.mapUpstreamError(statusCode)

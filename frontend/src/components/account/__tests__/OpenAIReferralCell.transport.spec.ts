@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { AxiosError } from 'axios'
 import apiClient from '@/api/client'
 import OpenAIReferralCell from '../OpenAIReferralCell.vue'
@@ -9,14 +9,18 @@ vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 
 // Exercise the actual accounts API and shared Axios interceptor together.
+const page = () => new DOMWrapper(document.body)
+const modal = () => page().get('[role="dialog"]')
 const originalAdapter = apiClient.defaults.adapter
 const mountCell = () => mount(OpenAIReferralCell, {
   props: { account: { id: 1, name: 'Test account', platform: 'openai', type: 'oauth' } as Account },
-  global: { stubs: { teleport: true } },
+  attachTo: document.body,
 })
 let wrapper: ReturnType<typeof mountCell> | undefined
-afterEach(() => {
+afterEach(async () => {
   wrapper?.unmount()
+  await flushPromises()
+  document.body.innerHTML = ''
   apiClient.defaults.adapter = originalAdapter
 })
 
@@ -37,15 +41,15 @@ describe('invitation transport failures', () => {
       wrapper = mountCell()
       await wrapper.get('[data-testid="referral-open"]').trigger('click')
       await flushPromises()
-      await wrapper.get('[data-testid="referral-email"]').setValue('friend@example.com')
-      await wrapper.get('[data-testid="referral-consent"]').setValue(true)
-      await wrapper.get('form').trigger('submit')
+      await modal().get('[data-testid="referral-email"]').setValue('friend@example.com')
+      await modal().get('[data-testid="referral-consent"]').setValue(true)
+      await modal().get('form').trigger('submit')
       await flushPromises()
-      expect(wrapper.get('[role="alert"]').text()).toBe('admin.accounts.openaiReferral.sendUnknown')
-      expect(wrapper.text()).not.toContain('Network error.')
-      expect(wrapper.text()).not.toContain('admin.accounts.openaiReferral.sent')
-      expect(wrapper.get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
-      await wrapper.get('form').trigger('submit')
+      expect(page().get('[role="alert"]').text()).toBe('admin.accounts.openaiReferral.sendUnknown')
+      expect(page().text()).not.toContain('Network error.')
+      expect(page().text()).not.toContain('admin.accounts.openaiReferral.sent')
+      expect(modal().get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
+      await modal().get('form').trigger('submit')
       await flushPromises()
       expect(adapter.mock.calls.filter(([config]) => config.url.endsWith('/invite'))).toHaveLength(1)
     }
@@ -58,8 +62,8 @@ describe('invitation transport failures', () => {
     wrapper = mountCell()
     await wrapper.get('[data-testid="referral-open"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe('Network error. Please check your connection.')
-    expect(wrapper.text()).not.toContain('admin.accounts.openaiReferral.sendUnknown')
-    expect(wrapper.get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
+    expect(page().get('[role="alert"]').text()).toBe('Network error. Please check your connection.')
+    expect(page().text()).not.toContain('admin.accounts.openaiReferral.sendUnknown')
+    expect(modal().get('[data-testid="referral-send"]').attributes('disabled')).toBeDefined()
   })
 })

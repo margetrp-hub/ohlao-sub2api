@@ -16,6 +16,11 @@ type AnnouncementService struct {
 	readRepo         AnnouncementReadRepository
 	userRepo         UserRepository
 	userSubRepo      UserSubscriptionRepository
+	subsiteService   *SubsiteService
+}
+
+func (s *AnnouncementService) SetSubsiteService(subsiteService *SubsiteService) {
+	s.subsiteService = subsiteService
 }
 
 func NewAnnouncementService(
@@ -221,6 +226,9 @@ func (s *AnnouncementService) GetByID(ctx context.Context, id int64) (*Announcem
 }
 
 func (s *AnnouncementService) List(ctx context.Context, params pagination.PaginationParams, filters AnnouncementListFilters) ([]Announcement, *pagination.PaginationResult, error) {
+	if s.subsiteService != nil {
+		filters.OnlyMainSite = true
+	}
 	return s.announcementRepo.List(ctx, params, filters)
 }
 
@@ -243,6 +251,12 @@ func (s *AnnouncementService) ListForUser(ctx context.Context, userID int64, unr
 	anns, err := s.announcementRepo.ListActive(ctx, now)
 	if err != nil {
 		return nil, fmt.Errorf("list active announcements: %w", err)
+	}
+	if s.subsiteService != nil {
+		anns, err = s.subsiteService.FilterAndMergeVisibleAnnouncements(ctx, userID, anns, now)
+		if err != nil {
+			return nil, fmt.Errorf("filter subsite announcements: %w", err)
+		}
 	}
 
 	visible := make([]Announcement, 0, len(anns))
@@ -326,6 +340,15 @@ func (s *AnnouncementService) MarkRead(ctx context.Context, userID, announcement
 
 	if !a.Targeting.Matches(user.Balance, activeGroupIDs) {
 		return ErrAnnouncementNotFound
+	}
+	if s.subsiteService != nil {
+		ok, err := s.subsiteService.CanUserViewAnnouncement(ctx, userID, announcementID)
+		if err != nil {
+			return fmt.Errorf("check announcement subsite scope: %w", err)
+		}
+		if !ok {
+			return ErrAnnouncementNotFound
+		}
 	}
 
 	if err := s.readRepo.MarkRead(ctx, announcementID, userID, now); err != nil {

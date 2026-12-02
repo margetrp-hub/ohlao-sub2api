@@ -110,6 +110,7 @@ type Config struct {
 	BatchImage              BatchImageConfig              `mapstructure:"batch_image"`
 	ImageStorage            ImageStorageConfig            `mapstructure:"image_storage"`
 	Plugins                 PluginConfig                  `mapstructure:"plugins"`
+	Subsite                 SubsiteConfig                 `mapstructure:"subsite"`
 
 	// Enforce only API-key spending windows in simple mode.
 	SimpleModeKeyRateLimitEnabled bool `mapstructure:"simple_mode_key_rate_limit_enabled" yaml:"simple_mode_key_rate_limit_enabled"`
@@ -350,6 +351,16 @@ func (c *ImageStorageConfig) MissingCredentialKeys() []string {
 		missing = append(missing, "image_storage.secret_access_key")
 	}
 	return missing
+}
+
+// SubsiteConfig configures multi-tenant custom subsite domains and edge TLS verification.
+type SubsiteConfig struct {
+	EdgeSecret                 string   `mapstructure:"edge_secret"`
+	CnameTarget                string   `mapstructure:"cname_target"`
+	MainBrokerBaseURL          string   `mapstructure:"main_broker_base_url"`
+	ReservedDomains            []string `mapstructure:"reserved_domains"`
+	TLSCertRatePerDomainPerDay int      `mapstructure:"tls_cert_rate_per_domain_per_day"`
+	TLSCertGlobalPerMinute     int      `mapstructure:"tls_cert_global_per_minute"`
 }
 
 type LinuxDoConnectConfig struct {
@@ -2400,6 +2411,14 @@ func setDefaults() {
 	viper.SetDefault("image_storage.access_key_id", "")
 	viper.SetDefault("image_storage.secret_access_key", "")
 	viper.SetDefault("image_storage.public_base_url", "")
+
+	// Subsite multi-tenant edge configuration (defaults allow env overrides via SUBSITE_*)
+	viper.SetDefault("subsite.edge_secret", "")
+	viper.SetDefault("subsite.cname_target", "")
+	viper.SetDefault("subsite.main_broker_base_url", "")
+	viper.SetDefault("subsite.reserved_domains", []string{})
+	viper.SetDefault("subsite.tls_cert_rate_per_domain_per_day", 10)
+	viper.SetDefault("subsite.tls_cert_global_per_minute", 120)
 
 	// Ops (vNext)
 	viper.SetDefault("ops.enabled", true)

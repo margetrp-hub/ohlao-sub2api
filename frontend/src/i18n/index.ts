@@ -1,6 +1,7 @@
 import { createI18n } from 'vue-i18n'
 
 type LocaleCode = 'en' | 'zh'
+type LocaleScope = 'auth' | 'user' | 'full'
 
 type LocaleMessages = Record<string, any>
 
@@ -10,6 +11,18 @@ const DEFAULT_LOCALE: LocaleCode = 'en'
 const localeLoaders: Record<LocaleCode, () => Promise<{ default: LocaleMessages }>> = {
   en: () => import('./locales/en'),
   zh: () => import('./locales/zh')
+}
+const userLocaleLoaders: Record<LocaleCode, () => Promise<{ default: LocaleMessages }>> = {
+  en: () => import('./locales/en/user'),
+  zh: () => import('./locales/zh/user')
+}
+const adminExtraLocaleLoaders: Record<LocaleCode, () => Promise<{ default: LocaleMessages }>> = {
+  en: () => import('./locales/en/admin-extra'),
+  zh: () => import('./locales/zh/admin-extra')
+}
+const authLocaleLoaders: typeof localeLoaders = {
+  en: () => import('./locales/en/common'),
+  zh: () => import('./locales/zh/common')
 }
 
 function isLocaleCode(value: string): value is LocaleCode {
@@ -40,50 +53,61 @@ export const i18n = createI18n({
   warnHtmlMessage: false
 })
 
-const loadedLocales = new Set<LocaleCode>()
+const loadedLocales = new Set<string>()
+const pendingLocales = new Map<string, Promise<void>>()
 
-export async function loadLocaleMessages(locale: LocaleCode): Promise<void> {
-  if (loadedLocales.has(locale)) {
+export async function loadLocaleMessages(locale: LocaleCode, scope: LocaleScope = 'full'): Promise<void> {
+  const key = `${locale}:${scope}`
+  if (loadedLocales.has(key) || loadedLocales.has(`${locale}:full`)) {
+    return
+  }
+  if (scope === 'auth' && loadedLocales.has(`${locale}:user`)) {
     return
   }
 
-  const loader = localeLoaders[locale]
-  const module = await loader()
-  i18n.global.setLocaleMessage(locale, module.default)
-  loadedLocales.add(locale)
+  let pending = pendingLocales.get(key)
+  if (!pending) {
+    const loader = (() => {
+      if (scope === 'auth') return authLocaleLoaders[locale]
+      if (scope === 'user') return userLocaleLoaders[locale]
+      // Avoid re-downloading user dictionaries if the user tier is already resident.
+      if (loadedLocales.has(`${locale}:user`)) {
+        return adminExtraLocaleLoaders[locale]
+      }
+      return localeLoaders[locale]
+    })()
+    pending = loader().then(module => {
+      // Auth, user, and admin downloads can overlap during navigation. Merging
+      // preserves already-loaded keys without clobbering sibling tiers.
+      i18n.global.mergeLocaleMessage(locale, module.default)
+      loadedLocales.add(key)
+      if (scope === 'full') {
+        loadedLocales.add(`${locale}:user`)
+        loadedLocales.add(`${locale}:auth`)
+      } else if (scope === 'user') {
+        loadedLocales.add(`${locale}:auth`)
+      }
+    }).finally(() => pendingLocales.delete(key))
+    pendingLocales.set(key, pending)
+  }
+  await pending
 }
 
-export async function initI18n(): Promise<void> {
+export async function initI18n(scope: LocaleScope = 'auth'): Promise<void> {
   const current = getLocale()
-  await loadLocaleMessages(current)
+  await loadLocaleMessages(current, scope)
   document.documentElement.setAttribute('lang', current)
 }
 
-export async function setLocale(locale: string): Promise<void> {
+export async function setLocale(locale: string, scope: LocaleScope = 'full'): Promise<void> {
   if (!isLocaleCode(locale)) {
     return
   }
 
-  await loadLocaleMessages(locale)
+  await loadLocaleMessages(locale, scope)
   i18n.global.locale.value = locale
   localStorage.setItem(LOCALE_KEY, locale)
   document.documentElement.setAttribute('lang', locale)
-
-  // 同步更新浏览器页签标题，使其跟随语言切换
-  const { resolveRouteDocumentTitle } = await import('@/router/title')
-  const { default: router } = await import('@/router')
-  const { useAppStore } = await import('@/stores/app')
-  const { useAuthStore } = await import('@/stores/auth')
-  const { useAdminSettingsStore } = await import('@/stores/adminSettings')
-  const route = router.currentRoute.value
-  const appStore = useAppStore()
-  const authStore = useAuthStore()
-  const adminSettingsStore = useAdminSettingsStore()
-  const customMenuItems = [
-    ...(appStore.cachedPublicSettings?.custom_menu_items ?? []),
-    ...(authStore.isAdmin ? adminSettingsStore.customMenuItems : []),
-  ]
-  document.title = resolveRouteDocumentTitle(route, appStore.siteName, customMenuItems)
 }
 
 export function getLocale(): LocaleCode {

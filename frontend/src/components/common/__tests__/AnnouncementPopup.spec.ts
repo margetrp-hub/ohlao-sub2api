@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -62,7 +62,7 @@ describe('AnnouncementPopup', () => {
     }
 
     const wrapper = mount(AnnouncementPopup)
-    await wrapper.vm.$nextTick()
+    await flushPromises()
 
     const content = document.body.querySelector('.markdown-body')
     expect(content?.querySelector('h2')?.textContent).toBe('Markdown heading')
@@ -91,6 +91,7 @@ describe('AnnouncementPopup', () => {
       },
     })
 
+    await flushPromises()
     expect(document.body.textContent).toContain('Preview announcement')
     expect(document.body.querySelector('.markdown-body h2')?.textContent).toBe('Preview heading')
     expect(document.body.querySelector('.markdown-body script')).toBeNull()
@@ -100,13 +101,13 @@ describe('AnnouncementPopup', () => {
       '[data-testid="announcement-popup-dismiss"]',
     )
     dismissButton?.click()
-    await wrapper.vm.$nextTick()
+    await flushPromises()
 
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(dismissPopup).not.toHaveBeenCalled()
 
     await wrapper.setProps({ announcement: null })
-    expect(document.body.style.overflow).toBe('')
+    await vi.waitFor(() => expect(document.body.style.overflow).toBe(''))
     wrapper.unmount()
   })
 
@@ -115,12 +116,13 @@ describe('AnnouncementPopup', () => {
     store.currentPopup = announcement
     const dismissPopup = vi.spyOn(store, 'dismissPopup').mockResolvedValue()
     const wrapper = mount(AnnouncementPopup)
+    await flushPromises()
 
     const dismissButton = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="announcement-popup-dismiss"]',
     )
     dismissButton?.click()
-    await wrapper.vm.$nextTick()
+    await flushPromises()
 
     expect(dismissPopup).toHaveBeenCalledTimes(1)
     expect(wrapper.emitted('close')).toBeUndefined()

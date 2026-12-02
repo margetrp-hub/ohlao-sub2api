@@ -190,9 +190,10 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 		return &smartRetryResult{
 			action: smartRetryActionBreakWithResp,
 			switchError: &AntigravityAccountSwitchError{
-				OriginalAccountID: p.account.ID,
-				RateLimitedModel:  modelName,
-				IsStickySession:   p.isStickySession,
+				RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, respBody),
+				OriginalAccountID:        p.account.ID,
+				RateLimitedModel:         modelName,
+				IsStickySession:          p.isStickySession,
 			},
 		}
 	}
@@ -257,6 +258,9 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 			}
 
 			retryResp, retryErr := p.httpUpstream.Do(retryReq, p.proxyURL, p.account.ID, p.account.Concurrency)
+			if retryResp != nil && retryResp.StatusCode < http.StatusBadRequest {
+				MarkGroupFallbackAcceptanceUnknown(p.ctx)
+			}
 			if retryErr == nil && retryResp != nil && retryResp.StatusCode != http.StatusTooManyRequests && retryResp.StatusCode != http.StatusServiceUnavailable {
 				log.Printf("%s status=%d smart_retry_success attempt=%d/%d", p.prefix, retryResp.StatusCode, attempt, maxAttempts)
 				// 重试成功，清除 MODEL_CAPACITY_EXHAUSTED cooldown
@@ -270,6 +274,7 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 
 			// 网络错误时，继续重试
 			if retryErr != nil || retryResp == nil {
+				MarkGroupFallbackAcceptanceUnknown(p.ctx)
 				log.Printf("%s status=smart_retry_network_error attempt=%d/%d error=%v", p.prefix, attempt, maxAttempts, retryErr)
 				continue
 			}
@@ -281,6 +286,9 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 			lastRetryResp = retryResp
 			if retryResp != nil {
 				lastRetryBody, _ = io.ReadAll(io.LimitReader(retryResp.Body, 8<<10))
+				if !upstreamHTTPRejectedBeforeProcessing(retryResp.StatusCode, lastRetryBody) {
+					MarkGroupFallbackAcceptanceUnknown(p.ctx)
+				}
 				_ = retryResp.Body.Close()
 			}
 
@@ -355,9 +363,10 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 		return &smartRetryResult{
 			action: smartRetryActionBreakWithResp,
 			switchError: &AntigravityAccountSwitchError{
-				OriginalAccountID: p.account.ID,
-				RateLimitedModel:  modelName,
-				IsStickySession:   p.isStickySession,
+				RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, retryBody),
+				OriginalAccountID:        p.account.ID,
+				RateLimitedModel:         modelName,
+				IsStickySession:          p.isStickySession,
 			},
 		}
 	}
@@ -435,6 +444,9 @@ func (s *AntigravityGatewayService) handleSingleAccountRetryInPlace(
 		}
 
 		retryResp, retryErr := p.httpUpstream.Do(retryReq, p.proxyURL, p.account.ID, p.account.Concurrency)
+		if retryResp != nil && retryResp.StatusCode < http.StatusBadRequest {
+			MarkGroupFallbackAcceptanceUnknown(p.ctx)
+		}
 		if retryErr == nil && retryResp != nil && retryResp.StatusCode != http.StatusTooManyRequests && retryResp.StatusCode != http.StatusServiceUnavailable {
 			logger.LegacyPrintf("service.antigravity_gateway", "%s status=%d single_account_503_retry_success attempt=%d/%d total_waited=%v",
 				p.prefix, retryResp.StatusCode, attempt, antigravitySingleAccountSmartRetryMaxAttempts, totalWaited)
@@ -447,6 +459,7 @@ func (s *AntigravityGatewayService) handleSingleAccountRetryInPlace(
 
 		// 网络错误时继续重试
 		if retryErr != nil || retryResp == nil {
+			MarkGroupFallbackAcceptanceUnknown(p.ctx)
 			logger.LegacyPrintf("service.antigravity_gateway", "%s single_account_503_retry: network_error attempt=%d/%d error=%v",
 				p.prefix, attempt, antigravitySingleAccountSmartRetryMaxAttempts, retryErr)
 			continue
@@ -458,6 +471,9 @@ func (s *AntigravityGatewayService) handleSingleAccountRetryInPlace(
 		}
 		lastRetryResp = retryResp
 		lastRetryBody, _ = io.ReadAll(io.LimitReader(retryResp.Body, 8<<10))
+		if !upstreamHTTPRejectedBeforeProcessing(retryResp.StatusCode, lastRetryBody) {
+			MarkGroupFallbackAcceptanceUnknown(p.ctx)
+		}
 		_ = retryResp.Body.Close()
 
 		// 解析新的重试信息，更新下次等待时间
@@ -527,9 +543,10 @@ func (s *AntigravityGatewayService) antigravityRetryLoop(p antigravityRetryLoopP
 				logger.LegacyPrintf("service.antigravity_gateway", "%s pre_check: rate_limit_switch remaining=%v model=%s account=%d",
 					p.prefix, remaining.Truncate(time.Millisecond), p.requestedModel, p.account.ID)
 				return nil, &AntigravityAccountSwitchError{
-					OriginalAccountID: p.account.ID,
-					RateLimitedModel:  p.requestedModel,
-					IsStickySession:   p.isStickySession,
+					RejectedBeforeProcessing: true,
+					OriginalAccountID:        p.account.ID,
+					RateLimitedModel:         p.requestedModel,
+					IsStickySession:          p.isStickySession,
 				}
 			}
 		}
@@ -577,6 +594,7 @@ urlFallbackLoop:
 				err = errors.New("upstream returned nil response")
 			}
 			if err != nil {
+				MarkGroupFallbackAcceptanceUnknown(p.ctx)
 				safeErr := sanitizeUpstreamErrorMessage(err.Error())
 				appendOpsUpstreamError(p.c, OpsUpstreamErrorEvent{
 					ProxyID:            opsUpstreamProxyID(p.account),
@@ -606,9 +624,15 @@ urlFallbackLoop:
 				return nil, fmt.Errorf("upstream request failed after retries: %w", err)
 			}
 
+			if resp.StatusCode < http.StatusBadRequest {
+				MarkGroupFallbackAcceptanceUnknown(p.ctx)
+			}
 			// 统一处理错误响应
 			if resp.StatusCode >= 400 {
 				respBody := s.readUpstreamErrorBody(resp)
+				if !upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, respBody) {
+					MarkGroupFallbackAcceptanceUnknown(p.ctx)
+				}
 				_ = resp.Body.Close()
 
 				if overagesInjected && shouldMarkCreditsExhausted(resp, respBody, nil) {
@@ -1192,9 +1216,10 @@ func (s *AntigravityGatewayService) handleModelRateLimit(p *handleModelRateLimit
 	return &handleModelRateLimitResult{
 		Handled: true,
 		SwitchError: &AntigravityAccountSwitchError{
-			OriginalAccountID: p.account.ID,
-			RateLimitedModel:  info.ModelName,
-			IsStickySession:   p.isStickySession,
+			RejectedBeforeProcessing: upstreamHTTPRejectedBeforeProcessing(p.statusCode, p.body),
+			OriginalAccountID:        p.account.ID,
+			RateLimitedModel:         info.ModelName,
+			IsStickySession:          p.isStickySession,
 		},
 	}
 }

@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard.vue'
 import type { User } from '@/types'
 
+vi.mock('@/api/membership', () => ({ getMembership: vi.fn().mockRejectedValue(new Error('offline')) }))
+
 vi.mock('vue-router', () => ({
   useRoute: () => ({
     fullPath: '/profile'
@@ -27,6 +29,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
   return {
     ...actual,
     useI18n: () => ({
+      locale: { value: 'en' },
       t: (key: string, params?: Record<string, string>) => {
         if (key === 'profile.accountBalance') return 'Account Balance'
         if (key === 'profile.concurrencyLimit') return 'Concurrency Limit'

@@ -1,4 +1,26 @@
+import common from './common'
+
 export default {
+  workspace: {
+    overview: 'Account overview',
+    accessLimits: 'Access limits',
+    activeKeys: 'Active keys / total',
+    manageKeys: 'Manage keys',
+    recentThroughput: 'Throughput, 5-minute average',
+    allStats: 'Full statistics and platform quotas',
+    currentSubscriptions: 'Current subscriptions',
+    noSubscriptions: 'No active subscriptions',
+    concurrencyLimit: 'Concurrency limit',
+    rpmLimit: 'Requests per minute limit',
+    unlimited: 'Unlimited',
+    retry: 'Retry',
+    noResults: 'No matching results',
+    loadFailed: 'Could not load data',
+    allChannels: 'All channels',
+    compare: 'Compare models',
+    price: 'Price (USD)',
+    companion: 'AI Gateway workbench companion'
+  },
   dashboard: {
     title: 'Dashboard',
     welcomeMessage: "Welcome back! Here's an overview of your account.",
@@ -66,6 +88,15 @@ export default {
 
   // API Keys
   keys: {
+    usageUnavailable: 'Key usage could not be refreshed.',
+    autoGroup: {
+      title: 'Automatic group fallback', hint: 'Synchronous requests try the primary group, then same-platform backups by effective multiplier after an explicit rejection. Started streams, existing sessions and tasks stay in their group; async video and batch requests use the primary group.',
+      primary: 'Primary', selectPrimary: 'Select a primary group first', noCandidates: 'No other available groups on this platform',
+      retained: '{count} backup groups retained for when fallback is enabled again', unavailable: 'These selected groups are no longer available and can be removed:',
+      removeUnavailable: 'Remove unavailable group #{id}', summary: 'Auto · {count} backups',
+      required: 'Select at least one backup group', invalid: 'Backup groups must be available, on the same platform, and exclude the primary group.',
+      removed: 'Removed incompatible backup groups from this draft: {groups}. Changes apply after saving.',
+    },
     title: 'API Keys',
     description: 'Manage your API keys and access tokens',
     searchPlaceholder: 'Search name or key...',
@@ -168,10 +199,10 @@ export default {
       openai: {
         description: 'Add the following configuration files to your Codex CLI config directory.',
         authModeTitle: 'Codex authentication mode',
-        authModeDescription: 'The configuration enables live web search. API Key mode supports native Codex image generation by default. Choose compatibility mode for older clients.',
+        authModeDescription: 'Compatibility mode keeps the existing setup for older Codex clients. API Key Mode authorizes the client-side image executor.',
         authModeLegacy: 'Compatibility mode',
-        authModeApiKey: 'API Key Mode (recommended)',
-        authModeApiKeyRestartNotice: 'This configuration contains your API key; do not share it or commit it. Save it and test in a new conversation; restart Codex if it has not loaded. Image generation still requires group permission, available balance, and upstream support.',
+        authModeApiKey: 'API Key Mode',
+        authModeApiKeyRestartNotice: 'After saving this configuration, completely quit and restart Codex Desktop or CLI, then create a new task so the client can rebuild its tool registry.',
         configTomlHint: 'Make sure the following content is at the beginning of the config.toml file',
         note: 'Make sure the config directory exists. macOS/Linux users can run mkdir -p ~/.codex to create it.',
         noteWindows: 'Press Win+R and enter %userprofile%\\.codex to open the config directory. Create it manually if it does not exist.',
@@ -331,6 +362,10 @@ export default {
 
   // Usage
   usage: {
+    jumpToRecords: 'Jump to records',
+    settledTier: 'Billed tier',
+    tierSubtotal: 'Tier-priced subtotal',
+    tierUnrecorded: 'Not recorded',
     title: 'Usage Records',
     description: 'View and analyze your API usage history',
     costDetails: 'Cost Breakdown',
@@ -455,7 +490,7 @@ export default {
     noDataToExport: 'No data to export',
     exportSuccess: 'Usage data exported successfully',
     exportFailed: 'Failed to export usage data',
-    exportRateLimited: 'Too many requests, export will resume in {seconds} seconds',
+    exportRateLimited: 'Export is temporarily rate limited. Please try again later.',
     exportExcelSuccess: 'Usage data exported successfully (Excel format)',
     exportExcelFailed: 'Failed to export usage data',
     imageUnit: ' images',
@@ -653,10 +688,31 @@ export default {
 
   // Model Plaza (public group/model pricing showcase)
   modelPlaza: {
+    includedUltra: 'The quote includes the {tier}× UltraFast tier and the current {rate}× group rate. See the billed tier in usage details if the request settles at a lower tier.',
+    cards: {
+      groupCount: '{count} groups',
+      modelCount: '{count} models · {groups} groups',
+      comparisonHint: 'Choose a model to compare group rates and prices. Base prices and billing modes may differ.',
+      standardPrice: 'Standard-period price',
+      details: 'Pricing details',
+      baseTier: 'Base tier',
+      tokenBilling: 'Token billing',
+      imageRate: 'Independent image rate',
+      videoRate: 'Independent video rate',
+      customRate: 'Personal rate',
+      moreGroups: 'Show {count} more groups',
+      fewerGroups: 'Show fewer groups',
+      moreModels: 'Load more models',
+      cacheWrite1h: 'Cache write · 1 hour',
+      cacheWrite12h: 'Cache write · 12 hours',
+      imageInput: 'Image input',
+      imageOutput: 'Image output',
+      channelPlatform: 'Channel platform'
+    },
     title: 'Model Plaza',
-    description: 'Browse available models and pricing by group',
+    description: 'Compare group rates and prices for each model',
     loading: 'Loading...',
-    empty: 'No groups to display',
+    empty: 'No models to display',
     loadFailed: 'Failed to load model plaza',
     noSearchResult: 'No matching models',
     anonymousHint: 'Sign in to see your exclusive groups and personal rates',
@@ -692,6 +748,7 @@ export default {
       tierHintMarginal: 'Only the portion above the threshold is billed at this tier; output is unaffected',
       reasoningMultiplierBadge: '{effort} ×{multiplier}',
       reasoningMultiplierHint: 'When the forwarded reasoning effort is {effort}, billing and quota usage for the request are multiplied by {multiplier}. Unconfigured levels use 1×',
+      reasoningMultiplierDefaultHint: 'All reasoning effort levels use the default 1× multiplier for this tier',
       marginalBadge: 'excess-only tiers',
       timePricingRowHint: 'Requests made within this period ({timezone} time) are billed at the prices in this row',
       timePricingRowHintWeekdays:
@@ -706,6 +763,8 @@ export default {
       unitPerMillion: '$ / 1M tokens',
       perUnitRequest: '/ request',
       perUnitImage: '/ image',
+      perUnitSecond: '/ second',
+      perSecond: 'Per second',
       perRequest: 'Per request',
       perImage: 'Per image'
     },
@@ -850,6 +909,7 @@ export default {
     passwordChangeFailed: 'Failed to change password',
     // TOTP 2FA
     totp: {
+      ...common.auth.totp,
       title: 'Two-Factor Authentication (2FA)',
       description: 'Enhance account security with Google Authenticator or similar apps',
       enabled: 'Enabled',
@@ -875,9 +935,6 @@ export default {
       confirmDisable: 'Confirm Disable',
       disableSuccess: 'Two-factor authentication disabled',
       disableFailed: 'Failed to disable, please check your password',
-      loginTitle: 'Two-Factor Authentication',
-      loginHint: 'Enter the 6-digit code from your authenticator app',
-      loginFailed: 'Verification failed, please try again',
       // New translations for email verification
       verifyEmailFirst: 'Please verify your email first',
       verifyPasswordFirst: 'Please verify your identity first',
@@ -963,7 +1020,7 @@ export default {
       title: 'Connected Sign-In Methods',
       description: 'View current bindings and connect another provider to this account.',
       bindAction: 'Bind {providerName}',
-      bindSuccess: 'Account linked successfully',
+      bindSuccess: common.profile.authBindings.bindSuccess,
       emailPlaceholder: 'Enter email address',
       codePlaceholder: 'Enter verification code',
       passwordPlaceholder: 'Set a login password',

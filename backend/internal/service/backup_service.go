@@ -30,7 +30,11 @@ const (
 	settingKeyBackupSchedule = "backup_schedule"
 	settingKeyBackupRecords  = "backup_records"
 
-	backupObjectCleanupTimeout = 2 * time.Minute
+	backupObjectCleanupTimeout     = 2 * time.Minute
+	defaultBackupRetainDays        = 14
+	defaultBackupRetainCount       = 10
+	defaultFailedBackupRetainDays  = 7
+	defaultFailedBackupRetainCount = 5
 
 	// backupScheduledLeaderLockKey gates the scheduled full-database backup so
 	// that only one instance in a clustered deployment performs the
@@ -49,13 +53,17 @@ const (
 )
 
 var (
-	ErrBackupS3NotConfigured  = infraerrors.BadRequest("BACKUP_S3_NOT_CONFIGURED", "backup S3 storage is not configured")
-	ErrBackupNotFound         = infraerrors.NotFound("BACKUP_NOT_FOUND", "backup record not found")
-	ErrBackupInProgress       = infraerrors.Conflict("BACKUP_IN_PROGRESS", "a backup is already in progress")
-	ErrRestoreInProgress      = infraerrors.Conflict("RESTORE_IN_PROGRESS", "a restore is already in progress")
-	ErrBackupRecordsCorrupt   = infraerrors.InternalServer("BACKUP_RECORDS_CORRUPT", "backup records data is corrupted")
-	ErrBackupS3ConfigCorrupt  = infraerrors.InternalServer("BACKUP_S3_CONFIG_CORRUPT", "backup S3 config data is corrupted")
-	ErrBackupArchiveProtected = infraerrors.Conflict("BACKUP_ARCHIVE_PROTECTED", "explicit confirmation is required to delete an archived backup")
+	ErrBackupS3NotConfigured = infraerrors.BadRequest("BACKUP_S3_NOT_CONFIGURED", "backup S3 storage is not configured")
+	ErrBackupNotFound        = infraerrors.NotFound("BACKUP_NOT_FOUND", "backup record not found")
+	ErrBackupInProgress      = infraerrors.Conflict("BACKUP_IN_PROGRESS", "a backup is already in progress")
+	ErrRestoreInProgress     = infraerrors.Conflict("RESTORE_IN_PROGRESS", "a restore is already in progress")
+	ErrBackupRecordsCorrupt  = infraerrors.InternalServer("BACKUP_RECORDS_CORRUPT", "backup records data is corrupted")
+	ErrBackupS3ConfigCorrupt = infraerrors.InternalServer("BACKUP_S3_CONFIG_CORRUPT", "backup S3 config data is corrupted")
+	// ErrBackupObjectNotFound is an idempotent delete result. Object stores may
+	// report a missing key when a previous cleanup already removed it.
+	ErrBackupObjectNotFound     = errors.New("backup object not found")
+	ErrBackupObjectDeleteFailed = infraerrors.InternalServer("BACKUP_OBJECT_DELETE_FAILED", "failed to delete backup object")
+	ErrBackupArchiveProtected   = infraerrors.Conflict("BACKUP_ARCHIVE_PROTECTED", "explicit confirmation is required to delete an archived backup")
 
 	// ErrSecretEncryptionKeyNotConfigured is returned when an S3 SecretAccessKey
 	// would be encrypted with an auto-generated (ephemeral) key. That key is
@@ -111,11 +119,17 @@ func (c *BackupS3Config) IsConfigured() bool {
 
 // BackupScheduleConfig 定时备份配置
 type BackupScheduleConfig struct {
-	Enabled        bool                        `json:"enabled"`
-	CronExpr       string                      `json:"cron_expr"`    // cron 表达式，如 "0 2 * * *" 每天凌晨2点
-	RetainDays     int                         `json:"retain_days"`  // 备份文件过期天数，默认14，0=不自动清理
-	RetainCount    int                         `json:"retain_count"` // 最多保留份数，0=不限制
-	MonthlyArchive *BackupMonthlyArchiveConfig `json:"monthly_archive,omitempty"`
+	Enabled     bool   `json:"enabled"`
+	CronExpr    string `json:"cron_expr"`    // cron 表达式，如 "0 2 * * *" 每天凌晨2点
+	RetainDays  int    `json:"retain_days"`  // 备份文件过期天数，默认14，0=不自动清理
+	RetainCount int    `json:"retain_count"` // 最多保留份数，0=不限制
+	// Failed backups are retained separately so a transient upload error does
+	// not leave an unbounded list of records (and any partially uploaded
+	// objects) forever.  Zero means "do not apply this limit" after the
+	// configuration has been explicitly saved.
+	FailedRetainDays  int                         `json:"failed_retain_days"`
+	FailedRetainCount int                         `json:"failed_retain_count"`
+	MonthlyArchive    *BackupMonthlyArchiveConfig `json:"monthly_archive,omitempty"`
 }
 
 // BackupRecord 备份记录
@@ -464,13 +478,34 @@ func (s *BackupService) GetSchedule(ctx context.Context) (*BackupScheduleConfig,
 		return nil, fmt.Errorf("load backup schedule: %w", err)
 	}
 	if raw == "" {
-		return &BackupScheduleConfig{RetainDays: 14, RetainCount: 10}, nil
+		return defaultBackupSchedule(), nil
 	}
 	var cfg BackupScheduleConfig
 	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 		return nil, infraerrors.InternalServer("BACKUP_SCHEDULE_CORRUPT", "backup schedule data is corrupted")
 	}
+	// Older schedules do not contain the failed-record limits. Apply bounded
+	// defaults only when those fields are absent; an explicit zero remains an
+	// intentional opt-out after the schedule has been saved once.
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &fields); err == nil {
+		if _, ok := fields["failed_retain_days"]; !ok {
+			cfg.FailedRetainDays = defaultFailedBackupRetainDays
+		}
+		if _, ok := fields["failed_retain_count"]; !ok {
+			cfg.FailedRetainCount = defaultFailedBackupRetainCount
+		}
+	}
 	return &cfg, nil
+}
+
+func defaultBackupSchedule() *BackupScheduleConfig {
+	return &BackupScheduleConfig{
+		RetainDays:        defaultBackupRetainDays,
+		RetainCount:       defaultBackupRetainCount,
+		FailedRetainDays:  defaultFailedBackupRetainDays,
+		FailedRetainCount: defaultFailedBackupRetainCount,
+	}
 }
 
 func (s *BackupService) UpdateSchedule(ctx context.Context, cfg BackupScheduleConfig) (*BackupScheduleConfig, error) {
@@ -579,11 +614,13 @@ func (s *BackupService) runScheduledBackup() {
 		} else {
 			logger.LegacyPrintf("service.backup", "[Backup] 定时备份失败: %v", err)
 		}
-		return
+	} else if record != nil {
+		logger.LegacyPrintf("service.backup", "[Backup] 定时备份完成: id=%s size=%d", record.ID, record.SizeBytes)
 	}
-	logger.LegacyPrintf("service.backup", "[Backup] 定时备份完成: id=%s size=%d", record.ID, record.SizeBytes)
 
-	// 清理过期备份（复用已加载的 schedule）
+	// 清理必须在成功和失败路径都执行。上传失败会留下 failed 记录和
+	// 可能的部分对象；cleanupOldBackups 会按独立的 failed 保留策略处理，
+	// 删除失败时保留 key 以便下次重试。
 	if schedule == nil {
 		return
 	}
@@ -1489,10 +1526,28 @@ func (s *BackupService) cleanupOldBackups(ctx context.Context, schedule *BackupS
 	var toDelete []BackupRecord
 	var toKeep []BackupRecord
 
-	ordinaryCount, archiveCount := 0, 0
+	ordinaryCount, failedCount, archiveCount := 0, 0, 0
 	metadataChanged := false
 	for _, r := range records {
 		shouldDelete := false
+		if r.Status == "failed" {
+			failedCount++
+			if schedule.FailedRetainCount > 0 && failedCount > schedule.FailedRetainCount {
+				shouldDelete = true
+			}
+			if schedule.FailedRetainDays > 0 && r.StartedAt != "" {
+				startedAt, parseErr := time.Parse(time.RFC3339, r.StartedAt)
+				if parseErr == nil && time.Now().After(startedAt.AddDate(0, 0, schedule.FailedRetainDays)) {
+					shouldDelete = true
+				}
+			}
+			if shouldDelete && r.RestoreStatus != "running" {
+				toDelete = append(toDelete, r)
+			} else {
+				toKeep = append(toKeep, r)
+			}
+			continue
+		}
 		if r.Status != "completed" {
 			toKeep = append(toKeep, r)
 			continue
@@ -1613,7 +1668,10 @@ func deleteBackupObjectKeys(ctx context.Context, objectStore BackupObjectStore, 
 	var errs []error
 	for _, key := range keys {
 		if deleteErr := objectStore.Delete(ctx, key); deleteErr != nil {
-			errs = append(errs, fmt.Errorf("delete backup object %q: %w", key, deleteErr))
+			if errors.Is(deleteErr, ErrBackupObjectNotFound) {
+				continue
+			}
+			errs = append(errs, ErrBackupObjectDeleteFailed.WithCause(fmt.Errorf("delete backup object %q: %w", key, deleteErr)))
 		}
 	}
 	return errors.Join(errs...)

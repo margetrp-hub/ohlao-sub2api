@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Account, GeminiCredentials } from '@/types'
 
@@ -171,25 +171,37 @@ const isUrgent = computed(() => {
   return diffMs > 0 && diffMs < 60000
 })
 
-// 监听限流状态，动态启动/停止定时器
-watch(
-  () => isRateLimited.value,
-  (limited) => {
-    if (limited && !timer) {
-      // 进入限流状态，启动定时器
+function syncQuotaTimer() {
+  if (isRateLimited.value && !document.hidden) {
+    if (!timer) {
+      now.value = new Date()
       timer = setInterval(() => {
         now.value = new Date()
       }, 1000)
-    } else if (!limited && timer) {
-      // 解除限流，停止定时器
-      clearInterval(timer)
-      timer = null
     }
-  },
-  { immediate: true } // 立即执行，确保挂载时已限流的情况也能启动定时器
+  } else if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+function onQuotaVisibilityChange() {
+  syncQuotaTimer()
+}
+
+// 监听限流状态，动态启动/停止定时器（后台标签页暂停）
+watch(
+  () => isRateLimited.value,
+  () => syncQuotaTimer(),
+  { immediate: true }
 )
 
+onMounted(() => {
+  document.addEventListener('visibilitychange', onQuotaVisibilityChange)
+})
+
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onQuotaVisibilityChange)
   if (timer !== null) {
     clearInterval(timer)
     timer = null

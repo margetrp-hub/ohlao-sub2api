@@ -119,11 +119,24 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		ModelPlazaRequireAuth:   settings.ModelPlazaRequireAuth,
 		PluginManagementEnabled: settings.PluginManagementEnabled,
 
-		AffiliateEnabled: settings.AffiliateEnabled,
+		AffiliateEnabled:     settings.AffiliateEnabled,
+		SubsiteEnabled:       settings.SubsiteEnabled,
+		TicketEnabled:        settings.TicketEnabled,
+		TeamEnabled:          settings.TeamEnabled,
+		TeamSelfApplyEnabled: settings.TeamSelfApplyEnabled,
 
 		RiskControlEnabled: settings.RiskControlEnabled,
 
 		AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+
+		IsSubsite:                    settings.IsSubsite,
+		SubsiteID:                    settings.SubsiteID,
+		SubsiteDomain:                settings.SubsiteDomain,
+		SubsiteFooterText:            settings.SubsiteFooterText,
+		SubsiteHomeTheme:             settings.SubsiteHomeTheme,
+		SubsiteHomeCustomURL:         settings.SubsiteHomeCustomURL,
+		SubsiteShowMainAnnouncements: settings.SubsiteShowMainAnnouncements,
+		SubsiteSelfApplyEnabled:      settings.SubsiteSelfApplyEnabled,
 	})
 }
 

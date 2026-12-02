@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   PAYMENT_CURRENCY_OPTIONS,
   PROVIDER_CONFIG_FIELDS,
+  getPaymentPopupFeatures,
   isBuiltInAlipayMethod,
   isBuiltInWxpayMethod,
+  openSafePaymentPopup,
   parseEasyPayCustomMethods,
   serializeEasyPayCustomMethods,
 } from '@/components/payment/providerConfig'
@@ -91,5 +93,97 @@ describe('built-in payment method helpers', () => {
     expect(isBuiltInWxpayMethod('wxpay')).toBe(true)
     expect(isBuiltInWxpayMethod('wxpay_direct')).toBe(true)
     expect(isBuiltInWxpayMethod('card_wxpay')).toBe(false)
+  })
+})
+
+describe('payment popup helpers', () => {
+  const originalLocation = window.location
+
+  function stubWindowLocation(initialHref = 'https://app.example.com/payment') {
+    const locationMock = {
+      origin: 'https://app.example.com',
+      href: initialHref,
+    }
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: locationMock,
+    })
+    return locationMock
+  }
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: originalLocation,
+    })
+    vi.restoreAllMocks()
+  })
+
+  it('omits noopener/noreferrer by default and includes them only when isolateOpener is requested', () => {
+    const defaultFeatures = getPaymentPopupFeatures()
+    const isolatedFeatures = getPaymentPopupFeatures({ isolateOpener: true })
+
+    expect(defaultFeatures).not.toContain('noopener')
+    expect(defaultFeatures).not.toContain('noreferrer')
+    expect(isolatedFeatures).toContain('noopener')
+    expect(isolatedFeatures).toContain('noreferrer')
+  })
+
+  it('keeps external popup isolated and never navigates the parent tab when fallbackSameTab is false', () => {
+    const locationMock = stubWindowLocation()
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+
+    const result = openSafePaymentPopup('https://pay.example.com/checkout', false)
+
+    expect(result).toBeNull()
+    expect(openSpy).toHaveBeenCalledOnce()
+    expect(openSpy.mock.calls[0]?.[2]).toContain('noopener,noreferrer')
+    expect(locationMock.href).toBe('https://app.example.com/payment')
+  })
+
+  it('preserves opener without noopener/noreferrer for same-origin stripe popups', () => {
+    stubWindowLocation()
+    const popupWindow = { closed: false, opener: window } as unknown as Window
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(popupWindow)
+
+    const result = openSafePaymentPopup('/payment/stripe?order_id=1', false)
+
+    expect(result).toBe(popupWindow)
+    expect(openSpy).toHaveBeenCalledOnce()
+    expect(openSpy.mock.calls[0]?.[2]).not.toContain('noopener')
+    expect(openSpy.mock.calls[0]?.[2]).not.toContain('noreferrer')
+    expect(popupWindow.opener).toBe(window)
+  })
+
+  it('clears cross-origin opener and keeps parent tab when fallbackSameTab is true and popup opens', () => {
+    const locationMock = stubWindowLocation()
+    const popupWindow = { closed: false, opener: window } as unknown as Window
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(popupWindow)
+
+    const result = openSafePaymentPopup('https://pay.example.com/checkout', true)
+
+    expect(result).toBe(popupWindow)
+    expect(openSpy.mock.calls[0]?.[2]).not.toContain('noopener')
+    expect(popupWindow.opener).toBeNull()
+    expect(locationMock.href).toBe('https://app.example.com/payment')
+  })
+
+  it('falls back to same-tab navigation only when fallbackSameTab is true and popup is actually blocked', () => {
+    const locationMock = stubWindowLocation()
+    vi.spyOn(window, 'open').mockReturnValue(null)
+
+    const result = openSafePaymentPopup('https://pay.example.com/checkout', true)
+
+    expect(result).toBeNull()
+    expect(locationMock.href).toBe('https://pay.example.com/checkout')
+  })
+
+  it('blocks unsafe URLs without calling window.open', () => {
+    const locationMock = stubWindowLocation()
+    const openSpy = vi.spyOn(window, 'open')
+
+    expect(openSafePaymentPopup('javascript:alert(1)', true)).toBeNull()
+    expect(openSpy).not.toHaveBeenCalled()
+    expect(locationMock.href).toBe('https://app.example.com/payment')
   })
 })

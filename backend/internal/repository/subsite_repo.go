@@ -1,0 +1,868 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
+	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/lib/pq"
+)
+
+type subsiteRepository struct {
+	db *sql.DB
+}
+
+func NewSubsiteRepository(db *sql.DB) service.SubsiteRepository {
+	return &subsiteRepository{db: db}
+}
+
+func isPGUniqueViolation(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr != nil && string(pqErr.Code) == "23505"
+}
+
+func paginationResult(total int64, params pagination.PaginationParams) *pagination.PaginationResult {
+	limit := params.Limit()
+	page := params.Page
+	if page < 1 {
+		page = 1
+	}
+	pages := int(math.Ceil(float64(total) / float64(limit)))
+	if pages < 1 {
+		pages = 1
+	}
+	return &pagination.PaginationResult{
+		Total:    total,
+		Page:     page,
+		PageSize: limit,
+		Pages:    pages,
+	}
+}
+
+func (r *subsiteRepository) CreateSubsiteWithWallet(ctx context.Context, sub *service.Subsite) error {
+	if r == nil || r.db == nil || sub == nil {
+		return errors.New("subsite repository unavailable")
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := insertSubsiteAndWalletTx(ctx, tx, sub); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertSubsiteAndWalletTx(ctx context.Context, tx *sql.Tx, sub *service.Subsite) error {
+	const q = `
+INSERT INTO subsites (
+	owner_user_id, status, site_name, site_subtitle, logo_url, contact_url,
+	footer_text, model_plaza_description, show_main_announcements, auto_approve_domains,
+	rebate_mode, invite_rebate_enabled, invite_rebate_rate_percent,
+	max_markup_ratio, commission_freeze_days, daily_transfer_limit,
+	admin_note, approved_at, approved_by, created_at, updated_at
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+RETURNING id`
+	inviteEnabled := sub.IsInviteRebateEnabled()
+	err := tx.QueryRowContext(
+		ctx, q,
+		sub.OwnerUserID, sub.Status, sub.SiteName, sub.SiteSubtitle, sub.LogoURL, sub.ContactURL,
+		sub.FooterText, sub.ModelPlazaDescription, sub.ShowMainAnnouncements, sub.AutoApproveDomains,
+		sub.RebateMode, inviteEnabled, nullableFloat64(sub.InviteRebateRatePercent),
+		sub.MaxMarkupRatio, sub.CommissionFreezeDays, sub.DailyTransferLimit,
+		sub.AdminNote, nullableTime(sub.ApprovedAt), nullableInt64(sub.ApprovedBy),
+		sub.CreatedAt.UTC(), sub.UpdatedAt.UTC(),
+	).Scan(&sub.ID)
+	if err != nil {
+		if isPGUniqueViolation(err) {
+			return service.ErrSubsiteAlreadyExists
+		}
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO subsite_wallets (subsite_id, updated_at) VALUES ($1, $2) ON CONFLICT (subsite_id) DO NOTHING`, sub.ID, sub.UpdatedAt.UTC())
+	return err
+}
+
+const selectSubsiteBase = `
+SELECT s.id, s.owner_user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
+       s.status, s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains,
+       s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
+       s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit,
+       s.admin_note, s.approved_at, s.approved_by, s.suspended_at, s.closed_at,
+       s.created_at, s.updated_at
+FROM subsites s
+LEFT JOIN users u ON u.id = s.owner_user_id`
+
+func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, error) {
+	var sub service.Subsite
+	var inviteEnabled sql.NullBool
+	var inviteRate sql.NullFloat64
+	var approvedAt, suspendedAt, closedAt sql.NullTime
+	var approvedBy sql.NullInt64
+	err := scanner.Scan(
+		&sub.ID, &sub.OwnerUserID, &sub.OwnerEmail, &sub.OwnerUsername,
+		&sub.Status, &sub.SiteName, &sub.SiteSubtitle, &sub.LogoURL, &sub.ContactURL,
+		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains,
+		&sub.RebateMode, &inviteEnabled, &inviteRate,
+		&sub.MaxMarkupRatio, &sub.CommissionFreezeDays, &sub.DailyTransferLimit,
+		&sub.AdminNote, &approvedAt, &approvedBy, &suspendedAt, &closedAt,
+		&sub.CreatedAt, &sub.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if inviteEnabled.Valid {
+		v := inviteEnabled.Bool
+		sub.InviteRebateEnabled = &v
+	}
+	if inviteRate.Valid {
+		v := inviteRate.Float64
+		sub.InviteRebateRatePercent = &v
+	}
+	if approvedAt.Valid {
+		t := approvedAt.Time
+		sub.ApprovedAt = &t
+	}
+	if approvedBy.Valid {
+		v := approvedBy.Int64
+		sub.ApprovedBy = &v
+	}
+	if suspendedAt.Valid {
+		t := suspendedAt.Time
+		sub.SuspendedAt = &t
+	}
+	if closedAt.Valid {
+		t := closedAt.Time
+		sub.ClosedAt = &t
+	}
+	return &sub, nil
+}
+
+func (r *subsiteRepository) GetSubsiteByID(ctx context.Context, id int64) (*service.Subsite, error) {
+	sub, err := scanSubsiteRow(r.db.QueryRowContext(ctx, selectSubsiteBase+" WHERE s.id = $1", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	sub.Wallet, _ = r.getWallet(ctx, sub.ID)
+	sub.Domains, _ = r.ListDomainsBySubsiteID(ctx, sub.ID)
+	sub.UserCount, _ = r.CountSubsiteUsers(ctx, sub.ID)
+	return sub, nil
+}
+
+func (r *subsiteRepository) GetSubsiteByOwnerUserID(ctx context.Context, ownerUserID int64) (*service.Subsite, error) {
+	sub, err := scanSubsiteRow(r.db.QueryRowContext(ctx, selectSubsiteBase+" WHERE s.owner_user_id = $1", ownerUserID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	sub.Wallet, _ = r.getWallet(ctx, sub.ID)
+	sub.Domains, _ = r.ListDomainsBySubsiteID(ctx, sub.ID)
+	sub.UserCount, _ = r.CountSubsiteUsers(ctx, sub.ID)
+	return sub, nil
+}
+
+func (r *subsiteRepository) getWallet(ctx context.Context, subsiteID int64) (*service.SubsiteWallet, error) {
+	const q = `SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at FROM subsite_wallets WHERE subsite_id = $1`
+	var w service.SubsiteWallet
+	err := r.db.QueryRowContext(ctx, q, subsiteID).Scan(
+		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission, &w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return &service.SubsiteWallet{SubsiteID: subsiteID}, nil
+	}
+	return &w, err
+}
+
+func (r *subsiteRepository) ListSubsites(ctx context.Context, filter service.SubsiteListFilter) ([]service.Subsite, *pagination.PaginationResult, error) {
+	where := []string{"1=1"}
+	args := []any{}
+	idx := 1
+
+	if st := strings.TrimSpace(filter.Status); st != "" {
+		where = append(where, fmt.Sprintf("s.status = $%d", idx))
+		args = append(args, st)
+		idx++
+	}
+	if filter.AwaitingDomains {
+		where = append(where, "EXISTS (SELECT 1 FROM subsite_domains d WHERE d.subsite_id = s.id AND d.status = 'dns_verified')")
+	}
+	if search := strings.TrimSpace(filter.Search); search != "" {
+		like := "%" + search + "%"
+		where = append(where, fmt.Sprintf(`(s.site_name ILIKE $%d OR COALESCE(u.email,'') ILIKE $%d OR COALESCE(u.username,'') ILIKE $%d OR CAST(s.id AS TEXT) = $%d OR EXISTS (SELECT 1 FROM subsite_domains d WHERE d.subsite_id = s.id AND d.domain ILIKE $%d))`, idx, idx, idx, idx+1, idx))
+		args = append(args, like, search)
+		idx += 2
+	}
+
+	whereSQL := strings.Join(where, " AND ")
+	var total int64
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM subsites s LEFT JOIN users u ON u.id = s.owner_user_id WHERE "+whereSQL, args...).Scan(&total); err != nil {
+		return nil, nil, err
+	}
+
+	limit := filter.Params.Limit()
+	offset := filter.Params.Offset()
+	query := selectSubsiteBase + " WHERE " + whereSQL + fmt.Sprintf(" ORDER BY s.id DESC LIMIT $%d OFFSET $%d", idx, idx+1)
+	args = append(args, limit, offset)
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var items []service.Subsite
+	for rows.Next() {
+		sub, err := scanSubsiteRow(rows)
+		if err != nil {
+			return nil, nil, err
+		}
+		sub.Wallet, _ = r.getWallet(ctx, sub.ID)
+		sub.Domains, _ = r.ListDomainsBySubsiteID(ctx, sub.ID)
+		sub.UserCount, _ = r.CountSubsiteUsers(ctx, sub.ID)
+		items = append(items, *sub)
+	}
+	if items == nil {
+		items = []service.Subsite{}
+	}
+	return items, paginationResult(total, filter.Params), rows.Err()
+}
+
+func (r *subsiteRepository) UpdateSubsiteStatus(ctx context.Context, id int64, status string, actorID *int64, note string) (*service.Subsite, error) {
+	now := time.Now().UTC()
+	var q string
+	switch status {
+	case service.SubsiteStatusActive:
+		q = `UPDATE subsites SET status = $2, approved_at = COALESCE(approved_at, $3), approved_by = COALESCE(approved_by, $4), admin_note = CASE WHEN $5 <> '' THEN $5 ELSE admin_note END, updated_at = $3 WHERE id = $1`
+		if _, err := r.db.ExecContext(ctx, q, id, status, now, nullableInt64(actorID), note); err != nil {
+			return nil, err
+		}
+	case service.SubsiteStatusSuspended:
+		q = `UPDATE subsites SET status = $2, suspended_at = $3, admin_note = $4, updated_at = $3 WHERE id = $1`
+		if _, err := r.db.ExecContext(ctx, q, id, status, now, note); err != nil {
+			return nil, err
+		}
+	case service.SubsiteStatusClosed:
+		q = `UPDATE subsites SET status = $2, closed_at = $3, admin_note = $4, updated_at = $3 WHERE id = $1`
+		if _, err := r.db.ExecContext(ctx, q, id, status, now, note); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, service.ErrSubsiteInvalidInput
+	}
+	return r.GetSubsiteByID(ctx, id)
+}
+
+func (r *subsiteRepository) UpdateSubsitePolicy(ctx context.Context, id int64, input service.SubsitePolicyUpdateInput) (*service.Subsite, error) {
+	sub, err := r.GetSubsiteByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	siteName := sub.SiteName
+	if input.SiteName != nil {
+		siteName = *input.SiteName
+	}
+	rebateMode := sub.RebateMode
+	if input.RebateMode != nil && (*input.RebateMode == service.SubsiteRebateModeSpreadOnly || *input.RebateMode == service.SubsiteRebateModeHybrid) {
+		rebateMode = *input.RebateMode
+	}
+	maxMarkup := sub.MaxMarkupRatio
+	if input.MaxMarkupRatio != nil {
+		maxMarkup = *input.MaxMarkupRatio
+	}
+	freezeDays := sub.CommissionFreezeDays
+	if input.CommissionFreezeDays != nil {
+		freezeDays = *input.CommissionFreezeDays
+	}
+	dailyLimit := sub.DailyTransferLimit
+	if input.DailyTransferLimit != nil {
+		dailyLimit = *input.DailyTransferLimit
+	}
+	note := sub.AdminNote
+	if input.AdminNote != nil {
+		note = *input.AdminNote
+	}
+	const q = `UPDATE subsites SET site_name = $2, rebate_mode = $3, max_markup_ratio = $4, commission_freeze_days = $5, daily_transfer_limit = $6, admin_note = $7, updated_at = $8 WHERE id = $1`
+	if _, err := r.db.ExecContext(ctx, q, id, siteName, rebateMode, maxMarkup, freezeDays, dailyLimit, note, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	return r.GetSubsiteByID(ctx, id)
+}
+
+func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64, input service.SubsiteBrandUpdateInput) (*service.Subsite, error) {
+	sub, err := r.GetSubsiteByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	siteName := sub.SiteName
+	if input.SiteName != nil {
+		siteName = *input.SiteName
+	}
+	siteSubtitle := sub.SiteSubtitle
+	if input.SiteSubtitle != nil {
+		siteSubtitle = *input.SiteSubtitle
+	}
+	logoURL := sub.LogoURL
+	if input.LogoURL != nil {
+		logoURL = *input.LogoURL
+	}
+	contactURL := sub.ContactURL
+	if input.ContactURL != nil {
+		contactURL = *input.ContactURL
+	}
+	footerText := sub.FooterText
+	if input.FooterText != nil {
+		footerText = *input.FooterText
+	}
+	homeTheme := service.NormalizeSubsiteHomeTheme(sub.HomeTheme)
+	if input.HomeTheme != nil {
+		homeTheme = service.NormalizeSubsiteHomeTheme(*input.HomeTheme)
+	}
+	homeCustomURL := sub.HomeCustomURL
+	if input.HomeCustomURL != nil {
+		homeCustomURL = *input.HomeCustomURL
+	}
+	modelPlazaDesc := sub.ModelPlazaDescription
+	if input.ModelPlazaDescription != nil {
+		modelPlazaDesc = *input.ModelPlazaDescription
+	}
+	showMain := sub.ShowMainAnnouncements
+	if input.ShowMainAnnouncements != nil {
+		showMain = *input.ShowMainAnnouncements
+	}
+	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, model_plaza_description = $9, show_main_announcements = $10, updated_at = $11 WHERE id = $1`
+	if _, err := r.db.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, modelPlazaDesc, showMain, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	return r.GetSubsiteByID(ctx, id)
+}
+
+func (r *subsiteRepository) CountSubsiteUsers(ctx context.Context, subsiteID int64) (int64, error) {
+	var cnt int64
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE subsite_id = $1 AND deleted_at IS NULL`, subsiteID).Scan(&cnt)
+	return cnt, err
+}
+
+func scanDomainRow(scanner interface{ Scan(...any) error }) (*service.SubsiteDomain, error) {
+	var d service.SubsiteDomain
+	var verifiedAt, checkedAt sql.NullTime
+	err := scanner.Scan(
+		&d.ID, &d.SubsiteID, &d.Domain, &d.VerifyToken,
+		&verifiedAt, &d.CertStatus, &d.CertLastError, &checkedAt,
+		&d.IsPrimary, &d.Status, &d.CreatedAt, &d.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if verifiedAt.Valid {
+		t := verifiedAt.Time
+		d.DNSVerifiedAt = &t
+	}
+	if checkedAt.Valid {
+		t := checkedAt.Time
+		d.CertCheckedAt = &t
+	}
+	return &d, nil
+}
+
+const selectDomainBase = `
+SELECT id, subsite_id, domain, verify_token, dns_verified_at, cert_status, cert_last_error, cert_checked_at, is_primary, status, created_at, updated_at
+FROM subsite_domains`
+
+func (r *subsiteRepository) CreateDomain(ctx context.Context, dom *service.SubsiteDomain) error {
+	const q = `
+INSERT INTO subsite_domains (subsite_id, domain, verify_token, cert_status, is_primary, status, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id`
+	err := r.db.QueryRowContext(ctx, q, dom.SubsiteID, dom.Domain, dom.VerifyToken, dom.CertStatus, dom.IsPrimary, dom.Status, dom.CreatedAt.UTC(), dom.UpdatedAt.UTC()).Scan(&dom.ID)
+	if isPGUniqueViolation(err) {
+		return service.ErrSubsiteDomainExists
+	}
+	return err
+}
+
+func (r *subsiteRepository) GetDomainByID(ctx context.Context, id int64) (*service.SubsiteDomain, error) {
+	d, err := scanDomainRow(r.db.QueryRowContext(ctx, selectDomainBase+" WHERE id = $1", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteDomainNotFound
+	}
+	return d, err
+}
+
+func (r *subsiteRepository) GetDomainByName(ctx context.Context, domain string) (*service.SubsiteDomain, error) {
+	d, err := scanDomainRow(r.db.QueryRowContext(ctx, selectDomainBase+" WHERE domain = $1", domain))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteDomainNotFound
+	}
+	return d, err
+}
+
+func (r *subsiteRepository) ListDomainsBySubsiteID(ctx context.Context, subsiteID int64) ([]service.SubsiteDomain, error) {
+	rows, err := r.db.QueryContext(ctx, selectDomainBase+" WHERE subsite_id = $1 ORDER BY is_primary DESC, id ASC", subsiteID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []service.SubsiteDomain{}
+	for rows.Next() {
+		d, err := scanDomainRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *d)
+	}
+	return out, rows.Err()
+}
+
+func (r *subsiteRepository) MarkDomainVerified(ctx context.Context, id int64, autoActivate bool) (*service.SubsiteDomain, error) {
+	now := time.Now().UTC()
+	nextStatus := service.SubsiteDomainStatusDNSVerified
+	certStatus := service.SubsiteCertStatusPendingCert
+	if autoActivate {
+		nextStatus = service.SubsiteDomainStatusActive
+	}
+	const q = `UPDATE subsite_domains SET dns_verified_at = COALESCE(dns_verified_at, $2), status = $3, cert_status = $4, updated_at = $2 WHERE id = $1`
+	if _, err := r.db.ExecContext(ctx, q, id, now, nextStatus, certStatus); err != nil {
+		return nil, err
+	}
+	return r.GetDomainByID(ctx, id)
+}
+
+func (r *subsiteRepository) UpdateDomainStatus(ctx context.Context, id int64, status string) (*service.SubsiteDomain, error) {
+	now := time.Now().UTC()
+	if _, err := r.db.ExecContext(ctx, `UPDATE subsite_domains SET status = $2, updated_at = $3 WHERE id = $1`, id, status, now); err != nil {
+		return nil, err
+	}
+	return r.GetDomainByID(ctx, id)
+}
+
+func (r *subsiteRepository) SetPrimaryDomain(ctx context.Context, subsiteID, domainID int64) (*service.SubsiteDomain, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var exists int64
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM subsite_domains WHERE id = $1 AND subsite_id = $2`, domainID, subsiteID).Scan(&exists); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrSubsiteDomainNotFound
+		}
+		return nil, err
+	}
+	now := time.Now().UTC()
+	if _, err := tx.ExecContext(ctx, `UPDATE subsite_domains SET is_primary = FALSE, updated_at = $2 WHERE subsite_id = $1 AND is_primary = TRUE`, subsiteID, now); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE subsite_domains SET is_primary = TRUE, updated_at = $2 WHERE id = $1 AND subsite_id = $3`, domainID, now, subsiteID); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return r.GetDomainByID(ctx, domainID)
+}
+
+func (r *subsiteRepository) DeleteDomain(ctx context.Context, subsiteID, domainID int64) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM subsite_domains WHERE id = $1 AND subsite_id = $2`, domainID, subsiteID)
+	if err != nil {
+		return err
+	}
+	affected, _ := res.RowsAffected()
+	if affected == 0 {
+		return service.ErrSubsiteDomainNotFound
+	}
+	return nil
+}
+
+func (r *subsiteRepository) CountAwaitingDomains(ctx context.Context) (int64, error) {
+	var cnt int64
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM subsite_domains WHERE status = 'dns_verified'`).Scan(&cnt)
+	return cnt, err
+}
+
+func (r *subsiteRepository) ResolveTenantByDomain(ctx context.Context, domain string) (*service.SubsiteTenant, bool, error) {
+	const q = `
+SELECT s.id, s.owner_user_id, s.status, d.domain, d.status,
+       s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), s.model_plaza_description, s.show_main_announcements,
+       s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
+       s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit
+FROM subsite_domains d
+JOIN subsites s ON s.id = d.subsite_id
+WHERE d.domain = $1
+LIMIT 1`
+	var t service.SubsiteTenant
+	var showMain bool
+	var inviteEnabled sql.NullBool
+	var inviteRate sql.NullFloat64
+	err := r.db.QueryRowContext(ctx, q, strings.ToLower(domain)).Scan(
+		&t.ID, &t.OwnerUserID, &t.Status, &t.Domain, &t.DomainStatus,
+		&t.SiteName, &t.SiteSubtitle, &t.LogoURL, &t.ContactURL,
+		&t.FooterText, &t.HomeTheme, &t.HomeCustomURL, &t.ModelPlazaDescription, &showMain,
+		&t.RebateMode, &inviteEnabled, &inviteRate,
+		&t.MaxMarkupRatio, &t.CommissionFreezeDays, &t.DailyTransferLimit,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	t.ShowMainAnnouncements = &showMain
+	if inviteEnabled.Valid {
+		t.InviteRebateEnabled = inviteEnabled.Bool
+	} else {
+		t.InviteRebateEnabled = t.RebateMode == service.SubsiteRebateModeHybrid
+	}
+	if inviteRate.Valid {
+		v := inviteRate.Float64
+		t.InviteRebateRatePercent = &v
+	}
+	return &t, true, nil
+}
+
+// --- Applications ---
+
+func (r *subsiteRepository) GetUserApplicationStats(ctx context.Context, userID int64) (float64, float64, *int64, error) {
+	var balance float64
+	var sid sql.NullInt64
+	if err := r.db.QueryRowContext(ctx, `SELECT balance, subsite_id FROM users WHERE id = $1 AND deleted_at IS NULL`, userID).Scan(&balance, &sid); err != nil {
+		return 0, 0, nil, err
+	}
+	var subsitePtr *int64
+	if sid.Valid && sid.Int64 > 0 {
+		v := sid.Int64
+		subsitePtr = &v
+	}
+	var totalRecharged float64
+	err := r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount), 0) FROM payment_orders WHERE user_id = $1 AND UPPER(status) IN ('COMPLETED', 'PAID')`, userID).Scan(&totalRecharged)
+	return totalRecharged, balance, subsitePtr, err
+}
+
+const selectAppBase = `
+SELECT a.id, a.user_id, COALESCE(u.email,''), COALESCE(u.username,''),
+       a.site_name, a.apply_reason, a.status, a.qualification_type,
+       a.threshold_snapshot, a.total_recharged_snapshot, a.fee_amount,
+       a.fee_paid_at, COALESCE(a.fee_ref_id,''), a.fee_refunded_at, COALESCE(a.refund_ref_id,''),
+       a.subsite_id, a.reviewed_by, a.reviewed_at, a.review_note, a.created_at, a.updated_at
+FROM subsite_applications a
+LEFT JOIN users u ON u.id = a.user_id`
+
+func scanApplicationRow(scanner interface{ Scan(...any) error }) (*service.SubsiteApplication, error) {
+	var a service.SubsiteApplication
+	var feePaidAt, feeRefundedAt, reviewedAt sql.NullTime
+	var subsiteID, reviewedBy sql.NullInt64
+	err := scanner.Scan(
+		&a.ID, &a.UserID, &a.UserEmail, &a.Username,
+		&a.SiteName, &a.ApplyReason, &a.Status, &a.QualificationType,
+		&a.ThresholdSnapshot, &a.TotalRechargedSnapshot, &a.FeeAmount,
+		&feePaidAt, &a.FeeRefID, &feeRefundedAt, &a.RefundRefID,
+		&subsiteID, &reviewedBy, &reviewedAt, &a.ReviewNote, &a.CreatedAt, &a.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if feePaidAt.Valid {
+		t := feePaidAt.Time
+		a.FeePaidAt = &t
+	}
+	if feeRefundedAt.Valid {
+		t := feeRefundedAt.Time
+		a.FeeRefundedAt = &t
+	}
+	if reviewedAt.Valid {
+		t := reviewedAt.Time
+		a.ReviewedAt = &t
+	}
+	if subsiteID.Valid {
+		v := subsiteID.Int64
+		a.SubsiteID = &v
+	}
+	if reviewedBy.Valid {
+		v := reviewedBy.Int64
+		a.ReviewedBy = &v
+	}
+	return &a, nil
+}
+
+func (r *subsiteRepository) GetLatestApplicationByUserID(ctx context.Context, userID int64) (*service.SubsiteApplication, error) {
+	a, err := scanApplicationRow(r.db.QueryRowContext(ctx, selectAppBase+" WHERE a.user_id = $1 ORDER BY a.id DESC LIMIT 1", userID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteApplicationNotFound
+	}
+	return a, err
+}
+
+func (r *subsiteRepository) SubmitApplicationAtomic(ctx context.Context, app *service.SubsiteApplication, deductBalance bool) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if deductBalance && app.FeeAmount > 0 {
+		res, err := tx.ExecContext(ctx, `UPDATE users SET balance = balance - $2 WHERE id = $1 AND balance >= $2 AND deleted_at IS NULL`, app.UserID, app.FeeAmount)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return service.ErrSubsiteInsufficientBalance
+		}
+	}
+
+	var feeRef sql.NullString
+	if app.FeeRefID != "" {
+		feeRef = sql.NullString{String: app.FeeRefID, Valid: true}
+	}
+	const q = `
+INSERT INTO subsite_applications (
+	user_id, site_name, apply_reason, status, qualification_type,
+	threshold_snapshot, total_recharged_snapshot, fee_amount,
+	fee_paid_at, fee_ref_id, created_at, updated_at
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+RETURNING id`
+	err = tx.QueryRowContext(
+		ctx, q,
+		app.UserID, app.SiteName, app.ApplyReason, app.Status, app.QualificationType,
+		app.ThresholdSnapshot, app.TotalRechargedSnapshot, app.FeeAmount,
+		nullableTime(app.FeePaidAt), feeRef, app.CreatedAt.UTC(), app.UpdatedAt.UTC(),
+	).Scan(&app.ID)
+	if err != nil {
+		if isPGUniqueViolation(err) {
+			return service.ErrSubsiteApplicationPending
+		}
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *subsiteRepository) ListApplications(ctx context.Context, filter service.SubsiteApplicationFilter) ([]service.SubsiteApplication, *pagination.PaginationResult, error) {
+	where := []string{"1=1"}
+	args := []any{}
+	idx := 1
+	if st := strings.TrimSpace(filter.Status); st != "" {
+		where = append(where, fmt.Sprintf("a.status = $%d", idx))
+		args = append(args, st)
+		idx++
+	}
+	if s := strings.TrimSpace(filter.Search); s != "" {
+		like := "%" + s + "%"
+		where = append(where, fmt.Sprintf("(a.site_name ILIKE $%d OR COALESCE(u.email,'') ILIKE $%d OR COALESCE(u.username,'') ILIKE $%d)", idx, idx, idx))
+		args = append(args, like)
+		idx++
+	}
+	whereSQL := strings.Join(where, " AND ")
+	var total int64
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM subsite_applications a LEFT JOIN users u ON u.id = a.user_id WHERE "+whereSQL, args...).Scan(&total); err != nil {
+		return nil, nil, err
+	}
+
+	query := selectAppBase + " WHERE " + whereSQL + fmt.Sprintf(" ORDER BY a.id DESC LIMIT $%d OFFSET $%d", idx, idx+1)
+	args = append(args, filter.Params.Limit(), filter.Params.Offset())
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	items := []service.SubsiteApplication{}
+	for rows.Next() {
+		a, err := scanApplicationRow(rows)
+		if err != nil {
+			return nil, nil, err
+		}
+		items = append(items, *a)
+	}
+	return items, paginationResult(total, filter.Params), rows.Err()
+}
+
+func (r *subsiteRepository) ApproveApplicationAtomic(ctx context.Context, appID, adminID int64, note string, autoActivateSubsite bool) (*service.SubsiteApplication, *service.Subsite, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	app, err := scanApplicationRow(tx.QueryRowContext(ctx, selectAppBase+" WHERE a.id = $1 FOR UPDATE OF a", appID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, service.ErrSubsiteApplicationNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if app.Status != service.SubsiteApplicationStatusPending {
+		return nil, nil, service.ErrSubsiteApplicationNotPending
+	}
+
+	now := time.Now().UTC()
+	inviteEnabled := true
+	status := service.SubsiteStatusPending
+	if autoActivateSubsite {
+		status = service.SubsiteStatusActive
+	}
+	sub := &service.Subsite{
+		OwnerUserID:           app.UserID,
+		Status:                status,
+		SiteName:              app.SiteName,
+		ShowMainAnnouncements: true,
+		AutoApproveDomains:    true,
+		RebateMode:            service.SubsiteDefaultRebateMode,
+		InviteRebateEnabled:   &inviteEnabled,
+		MaxMarkupRatio:        service.SubsiteDefaultMaxMarkupRatio,
+		CommissionFreezeDays:  service.SubsiteDefaultCommissionFreezeDay,
+		DailyTransferLimit:    service.SubsiteDefaultDailyTransferLimit,
+		ApprovedAt:            &now,
+		ApprovedBy:            &adminID,
+		CreatedAt:             now,
+		UpdatedAt:             now,
+	}
+	if err := insertSubsiteAndWalletTx(ctx, tx, sub); err != nil {
+		return nil, nil, err
+	}
+
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE subsite_applications SET status = $2, subsite_id = $3, reviewed_by = $4, reviewed_at = $5, review_note = $6, updated_at = $5 WHERE id = $1`,
+		appID, service.SubsiteApplicationStatusApproved, sub.ID, adminID, now, note,
+	); err != nil {
+		return nil, nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	app.Status = service.SubsiteApplicationStatusApproved
+	app.SubsiteID = &sub.ID
+	return app, sub, nil
+}
+
+func (r *subsiteRepository) RejectApplicationAtomic(ctx context.Context, appID, adminID int64, note string) (*service.SubsiteApplication, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	app, err := scanApplicationRow(tx.QueryRowContext(ctx, selectAppBase+" WHERE a.id = $1 FOR UPDATE OF a", appID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteApplicationNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if app.Status != service.SubsiteApplicationStatusPending {
+		return nil, service.ErrSubsiteApplicationNotPending
+	}
+
+	now := time.Now().UTC()
+	var refundAt sql.NullTime
+	var refundRef sql.NullString
+	if app.FeeAmount > 0 && app.FeePaidAt != nil && app.FeeRefundedAt == nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET balance = balance + $2 WHERE id = $1`, app.UserID, app.FeeAmount); err != nil {
+			return nil, err
+		}
+		refundAt = sql.NullTime{Time: now, Valid: true}
+		refundRef = sql.NullString{String: fmt.Sprintf("subsite_apply_refund:%d:%d", app.ID, now.UnixNano()), Valid: true}
+	}
+
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE subsite_applications SET status = $2, reviewed_by = $3, reviewed_at = $4, review_note = $5, fee_refunded_at = COALESCE(fee_refunded_at, $6), refund_ref_id = COALESCE(refund_ref_id, $7), updated_at = $4 WHERE id = $1`,
+		appID, service.SubsiteApplicationStatusRejected, adminID, now, note, refundAt, refundRef,
+	); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return scanApplicationRow(r.db.QueryRowContext(ctx, selectAppBase+" WHERE a.id = $1", appID))
+}
+
+// --- Audit Logs ---
+
+func (r *subsiteRepository) CreateAuditLog(ctx context.Context, entry *service.SubsiteAuditLog) error {
+	if entry == nil {
+		return nil
+	}
+	detail := string(entry.DetailJSON)
+	if strings.TrimSpace(detail) == "" {
+		detail = "{}"
+	}
+	const q = `INSERT INTO subsite_audit_logs (subsite_id, actor_user_id, action, target_type, target_id, detail_json, ip, created_at) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8) RETURNING id`
+	return r.db.QueryRowContext(ctx, q, entry.SubsiteID, entry.ActorUserID, entry.Action, entry.TargetType, entry.TargetID, detail, entry.IP, entry.CreatedAt.UTC()).Scan(&entry.ID)
+}
+
+func (r *subsiteRepository) ListAuditLogs(ctx context.Context, filter service.SubsiteAuditFilter) ([]service.SubsiteAuditLog, *pagination.PaginationResult, error) {
+	where := []string{"1=1"}
+	args := []any{}
+	idx := 1
+	if filter.SubsiteID > 0 {
+		where = append(where, fmt.Sprintf("l.subsite_id = $%d", idx))
+		args = append(args, filter.SubsiteID)
+		idx++
+	}
+	if a := strings.TrimSpace(filter.Action); a != "" {
+		where = append(where, fmt.Sprintf("l.action ILIKE $%d", idx))
+		args = append(args, "%"+a+"%")
+		idx++
+	}
+	whereSQL := strings.Join(where, " AND ")
+	var total int64
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM subsite_audit_logs l WHERE "+whereSQL, args...).Scan(&total); err != nil {
+		return nil, nil, err
+	}
+
+	const qPrefix = `
+SELECT l.id, l.subsite_id, COALESCE(s.site_name,''), l.actor_user_id, COALESCE(u.email,''),
+       l.action, l.target_type, l.target_id, l.detail_json, l.ip, l.created_at
+FROM subsite_audit_logs l
+LEFT JOIN subsites s ON s.id = l.subsite_id
+LEFT JOIN users u ON u.id = l.actor_user_id
+WHERE `
+	query := qPrefix + whereSQL + fmt.Sprintf(" ORDER BY l.id DESC LIMIT $%d OFFSET $%d", idx, idx+1)
+	args = append(args, filter.Params.Limit(), filter.Params.Offset())
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	items := []service.SubsiteAuditLog{}
+	for rows.Next() {
+		var item service.SubsiteAuditLog
+		var raw []byte
+		if err := rows.Scan(&item.ID, &item.SubsiteID, &item.SubsiteName, &item.ActorUserID, &item.ActorEmail, &item.Action, &item.TargetType, &item.TargetID, &raw, &item.IP, &item.CreatedAt); err != nil {
+			return nil, nil, err
+		}
+		item.DetailJSON = json.RawMessage(raw)
+		items = append(items, item)
+	}
+	return items, paginationResult(total, filter.Params), rows.Err()
+}
+
+func nullableInt64(v *int64) sql.NullInt64 {
+	if v == nil {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: *v, Valid: true}
+}
+
+func nullableFloat64(v *float64) sql.NullFloat64 {
+	if v == nil {
+		return sql.NullFloat64{}
+	}
+	return sql.NullFloat64{Float64: *v, Valid: true}
+}

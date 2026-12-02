@@ -25,10 +25,59 @@ func RegisterUserRoutes(
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
 	{
+		if h.Game != nil {
+			game := authenticated.Group("/game")
+			game.Use(panelRateLimiter.Heavy())
+			game.GET("/ranking", h.Game.Ranking)
+			game.GET("/points/:action", h.Game.Points)
+			game.POST("/points/:action", h.Game.Points)
+		}
+		if h.Ticket != nil {
+			tickets := authenticated.Group("/tickets")
+			{
+				tickets.GET("", h.Ticket.ListMyTickets)
+				tickets.GET("/unread-count", h.Ticket.GetMyUnreadCount)
+				tickets.GET("/invoiceable-orders", h.Ticket.ListInvoiceableOrders)
+				tickets.POST("/invoice-profiles", h.Ticket.SaveInvoiceProfile)
+				tickets.DELETE("/invoice-profiles/:profile_id", h.Ticket.DeleteInvoiceProfile)
+				tickets.POST("", h.Ticket.CreateMyTicket)
+				tickets.POST("/attachments", h.Ticket.UploadScreenshot)
+				tickets.GET("/attachments/:attachment_id", h.Ticket.DownloadAttachment)
+				tickets.GET("/:id", h.Ticket.GetMyTicket)
+				tickets.POST("/:id/replies", h.Ticket.ReplyMyTicket)
+				tickets.POST("/:id/close", h.Ticket.CloseMyTicket)
+				tickets.GET("/:id/attachments/:attachment_id", h.Ticket.DownloadAttachment)
+			}
+		}
+		if h.Team != nil {
+			teams := authenticated.Group("/teams")
+			{
+				teams.GET("/apply/qualification", h.Team.GetQualification)
+				teams.POST("/apply", h.Team.SubmitApplication)
+				teams.POST("/join", h.Team.JoinByInviteCode)
+				teams.GET("", h.Team.ListMyTeams)
+				teams.GET("/:id", h.Team.GetWorkspace)
+				teams.PUT("/:id", h.Team.UpdateTeamSettings)
+				teams.POST("/:id/invite-code", h.Team.RegenerateInviteCode)
+				teams.POST("/:id/members", h.Team.AddMember)
+				teams.PUT("/:id/members/:user_id", h.Team.UpdateMember)
+				teams.DELETE("/:id/members/:user_id", h.Team.RemoveMember)
+				teams.POST("/:id/keys", h.Team.CreateTeamKey)
+				teams.DELETE("/:id/keys/:key_id", h.Team.DeleteTeamKey)
+				teams.GET("/:id/usage/export", h.Team.ExportUsageCSV)
+			}
+		}
 		// 用户接口
 		user := authenticated.Group("/user")
 		{
 			user.GET("/profile", h.User.GetProfile)
+			user.GET("/membership", h.Usage.Membership)
+			user.GET("/points", h.Usage.PointsAccount)
+			user.POST("/points", h.Usage.PointsAccount)
+			user.POST("/points/:action", h.Usage.PointsAccount)
+			user.GET("/points-bindings", h.Usage.PointsBindings)
+			user.POST("/points-bindings/code", h.Usage.PointsBindings)
+			user.DELETE("/points-bindings", h.Usage.PointsBindings)
 			if h.MCPOAuth != nil {
 				user.GET("/mcp/config", h.MCPOAuth.ConnectionConfig)
 				user.GET("/mcp/grants", h.MCPOAuth.ListGrants)
@@ -39,6 +88,7 @@ func RegisterUserRoutes(
 			user.PUT("/password", h.User.ChangePassword)
 			user.PUT("", h.User.UpdateProfile)
 			user.GET("/aff", h.User.GetAffiliate)
+			user.GET("/aff/rebates", h.User.ListAffiliateRebates)
 			user.POST("/aff/transfer", h.User.TransferAffiliateQuota)
 			user.POST("/account-bindings/email/send-code", h.User.SendEmailBindingCode)
 			user.POST("/account-bindings/email", h.User.BindEmailIdentity)
@@ -46,6 +96,10 @@ func RegisterUserRoutes(
 			user.POST("/auth-identities/bind/start", h.User.StartIdentityBinding)
 			user.GET("/api-keys/:id/usage/daily", panelRateLimiter.Heavy(), h.Usage.GetMyAPIKeyDailyUsage)
 			user.GET("/platform-quotas", h.User.GetMyPlatformQuotas)
+			if h.Subsite != nil {
+				user.GET("/subsite-application/status", h.Subsite.GetMyApplicationStatus)
+				user.POST("/subsite-application", h.Subsite.SubmitApplication)
+			}
 
 			// 通知邮箱管理
 			notifyEmail := user.Group("/notify-email")
@@ -76,6 +130,16 @@ func RegisterUserRoutes(
 				passkeys.POST("/register/finish", h.Passkey.FinishRegistration)
 				passkeys.PATCH("/:id", h.Passkey.Rename)
 				passkeys.DELETE("/:id", h.Passkey.Delete)
+			}
+
+			if h.PersonalAPIKey != nil {
+				personalKeys := user.Group("/personal-keys")
+				{
+					personalKeys.GET("", h.PersonalAPIKey.List)
+					personalKeys.POST("", h.PersonalAPIKey.Create)
+					personalKeys.PATCH("/:id", h.PersonalAPIKey.Update)
+					personalKeys.DELETE("/:id", h.PersonalAPIKey.Revoke)
+				}
 			}
 		}
 

@@ -122,6 +122,21 @@ func groupModelAllowlistModelsFromBody(c *gin.Context) ([]string, bool) {
 	return requestmodel.FromBodyCandidates(c.FullPath(), c.GetHeader("Content-Type"), body), true
 }
 
+// GroupRequestModelCandidates returns the public request models before any
+// composite rewrite. Callers supply the already bounded/preread body.
+func GroupRequestModelCandidates(c *gin.Context, body []byte) []string {
+	if model := groupModelAllowlistModelFromParams(c); model != "" {
+		return []string{model}
+	}
+	models := requestmodel.FromBodyCandidates(c.FullPath(), c.GetHeader("Content-Type"), body)
+	if len(models) == 0 {
+		if model := strings.TrimSpace(c.Query("model")); model != "" {
+			return []string{model}
+		}
+	}
+	return models
+}
+
 // groupModelAllowlistModelFromParams 从路由参数提取模型名：Gemini 原生 URL 的
 // `model` / `modelAction`（去掉 `:action` 后缀）。提取不到返回空串，
 // 由调用方决定是否继续读请求体或查询参数。

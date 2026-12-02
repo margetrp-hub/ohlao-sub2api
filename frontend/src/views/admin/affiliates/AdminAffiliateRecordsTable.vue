@@ -12,6 +12,7 @@
           <button class="btn btn-secondary px-2 md:px-3" :disabled="loading" :title="t('common.refresh')" @click="loadRecords">
             <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
           </button>
+          <div v-if="props.type === 'rebates'" class="affiliate-range-summary" :aria-busy="loading" data-test="rebate-range-summary"><span>{{ rebateLabels.range }} <b>{{ loading || loadError ? '—' : pagination.total.toLocaleString() }}</b> {{ rebateLabels.count }}</span><span>{{ rebateLabels.total }} <strong>{{ totalRebate == null ? '—' : formatRebateUSD(totalRebate) }}</strong></span></div>
           <button
             v-if="props.type === 'transfers'"
             type="button"
@@ -25,6 +26,7 @@
       </template>
 
       <template #table>
+        <div v-if="loadError" class="affiliate-records-error" role="alert">{{ rebateLabels.failed }}<button type="button" class="btn btn-secondary" @click="loadRecords">{{ rebateLabels.retry }}</button></div>
         <DataTable
           :columns="columns"
           :data="records"
@@ -169,7 +171,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onMounted, reactive, ref, type PropType } from 'vue'
+import { computed, defineComponent, h, onBeforeUnmount, onMounted, reactive, ref, type PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
@@ -183,6 +185,7 @@ import type { Column } from '@/components/common/types'
 import { useAppStore } from '@/stores/app'
 import { affiliatesAPI, type AffiliateInviteRecord, type AffiliateRebateRecord, type AffiliateTransferRecord, type AffiliateUserOverview, type ListAffiliateRecordsParams } from '@/api/admin/affiliates'
 import type { PaginatedResponse } from '@/types'
+import { formatRebateUSD, type AffiliateRebateSummary } from '@/api/affiliateRecords'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { formatDateTime as formatDisplayDateTime } from '@/utils/format'
 
@@ -193,7 +196,11 @@ const props = defineProps<{
   type: RecordType
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const rebateLabels = computed(() => locale.value.startsWith('zh') ? {range:'筛选范围',count:'笔',total:'返现合计',failed:'记录加载失败',retry:'重试'} : {range:'Filtered results',count:'records',total:'Total cashback',failed:'Could not load records',retry:'Retry'})
+const totalRebate = ref<number | null>(null)
+const loadError = ref(false)
+let recordsGeneration = 0
 const appStore = useAppStore()
 const loading = ref(false)
 const records = ref<AffiliateRecord[]>([])
@@ -282,7 +289,7 @@ function buildParams(): ListAffiliateRecordsParams {
   }
 }
 
-async function fetchRecords(params: ListAffiliateRecordsParams): Promise<PaginatedResponse<AffiliateRecord>> {
+async function fetchRecords(params: ListAffiliateRecordsParams): Promise<PaginatedResponse<AffiliateRecord> & Partial<AffiliateRebateSummary>> {
   if (props.type === 'invites') {
     return affiliatesAPI.listInviteRecords(params)
   }
@@ -293,19 +300,31 @@ async function fetchRecords(params: ListAffiliateRecordsParams): Promise<Paginat
 }
 
 async function loadRecords() {
+  const current = ++recordsGeneration
   loading.value = true
+  loadError.value = false
+  totalRebate.value = null
   try {
     const res = await fetchRecords(buildParams())
+    if (current !== recordsGeneration) return
     records.value = res.items || []
     pagination.total = res.total || 0
+    totalRebate.value = typeof res.total_rebate === 'number' && res.currency === 'USD' ? res.total_rebate : null
   } catch (error) {
+    if (current !== recordsGeneration) return
+    records.value = []
+    pagination.total = 0
+    loadError.value = true
     appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
   } finally {
-    loading.value = false
+    if (current === recordsGeneration) loading.value = false
   }
 }
 
 function debounceLoad() {
+  recordsGeneration++
+  totalRebate.value = null
+  loading.value = true
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => reloadFromFirstPage(), 300)
 }
@@ -445,4 +464,9 @@ const OverviewStat = defineComponent({
 onMounted(() => {
   void loadRecords()
 })
+onBeforeUnmount(() => { recordsGeneration++; if (debounceTimer) clearTimeout(debounceTimer) })
 </script>
+
+<style scoped>
+.affiliate-range-summary{margin-left:auto;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px;color:var(--muted);font-size:12px}.affiliate-range-summary b,.affiliate-range-summary strong{margin-left:5px;color:var(--text);font-variant-numeric:tabular-nums;font-weight:550}.affiliate-range-summary strong{font-size:19px;color:var(--accent)}.affiliate-records-error{display:flex;align-items:center;justify-content:center;gap:12px;padding:16px;color:var(--danger);font-size:12px}@media(max-width:640px){.affiliate-range-summary{width:100%;margin-left:0;justify-content:space-between}}
+</style>

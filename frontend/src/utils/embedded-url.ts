@@ -13,6 +13,36 @@ const EMBEDDED_UI_MODE_VALUE = 'embedded'
 const EMBEDDED_SRC_HOST_QUERY_KEY = 'src_host'
 const EMBEDDED_SRC_QUERY_KEY = 'src_url'
 
+const TRUSTED_EMBEDDED_BASE_DOMAINS: string[] = String(
+  import.meta.env.VITE_TRUSTED_EMBEDDED_DOMAINS || '',
+)
+  .split(',')
+  .map((item) => item.trim().toLowerCase())
+  .filter(Boolean)
+
+/**
+ * Only forward main session JWT to trusted first-party or platform origins.
+ * Third-party origins never receive the user's bearer token in query strings.
+ */
+export function isTrustedEmbeddedOrigin(targetUrl: string): boolean {
+  try {
+    const target = new URL(targetUrl)
+    if (target.protocol !== 'https:' && target.protocol !== 'http:') return false
+    const host = target.hostname.toLowerCase()
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      const current = new URL(window.location.origin)
+      if (target.origin === current.origin) return true
+    }
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return target.protocol === 'http:' || target.protocol === 'https:'
+    }
+    if (target.protocol !== 'https:') return false
+    return TRUSTED_EMBEDDED_BASE_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`))
+  } catch {
+    return false
+  }
+}
+
 export function buildEmbeddedUrl(
   baseUrl: string,
   userId?: number,
@@ -26,7 +56,7 @@ export function buildEmbeddedUrl(
     if (userId) {
       url.searchParams.set(EMBEDDED_USER_ID_QUERY_KEY, String(userId))
     }
-    if (authToken) {
+    if (authToken && isTrustedEmbeddedOrigin(baseUrl)) {
       url.searchParams.set(EMBEDDED_AUTH_TOKEN_QUERY_KEY, authToken)
     }
     url.searchParams.set(EMBEDDED_THEME_QUERY_KEY, theme)

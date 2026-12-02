@@ -283,7 +283,7 @@ func (plazaVaryGroupRepo) ListActive(context.Context) ([]service.Group, error) {
 func TestModelPlazaHandler_VaryKeepsCORSOrigin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h := NewModelPlazaHandler(
-		service.NewModelPlazaService(plazaVaryChannelRepo{}, plazaVaryGroupRepo{}, nil, nil, nil),
+		service.NewModelPlazaService(plazaVaryChannelRepo{}, plazaVaryGroupRepo{}, nil, nil, nil, nil),
 		nil,
 		service.NewSettingService(plazaVarySettingRepo{}, &config.Config{}),
 	)
@@ -304,4 +304,30 @@ func TestModelPlazaHandler_VaryKeepsCORSOrigin(t *testing.T) {
 		// 共享缓存需同时按来源与语言区分，否则 A 来源的响应可能被复用给 B。
 		require.Equal(t, []string{"Origin", "Accept-Language"}, w.Header().Values("Vary"))
 	}
+}
+
+func TestToModelPlazaGroupDTO_IncludedUltrafast(t *testing.T) {
+	g := service.PlazaGroup{Models: []service.PlazaModel{{Name: "quoted", IncludedUltrafastMultiplier: 6}, {Name: "ordinary"}}}
+	raw, err := json.Marshal(toModelPlazaGroupDTO(&g, nil))
+	require.NoError(t, err)
+	var result struct{ Models []map[string]any }
+	require.NoError(t, json.Unmarshal(raw, &result))
+	require.Equal(t, 6.0, result.Models[0]["included_ultrafast_multiplier"])
+	require.NotContains(t, result.Models[1], "included_ultrafast_multiplier")
+}
+
+func TestToModelPlazaGroupDTO_MixedMediaReasoningTiers(t *testing.T) {
+	g := service.PlazaGroup{Models: []service.PlazaModel{{Name: "gpt-image-2", ReasoningEffortMultipliersByTier: map[string]map[string]float64{"1K": {}, "2K": {"high": 2}}}}}
+	raw, err := json.Marshal(toModelPlazaGroupDTO(&g, nil))
+	require.NoError(t, err)
+	var decoded map[string]any
+	require.NoError(t, json.Unmarshal(raw, &decoded))
+	model := decoded["models"].([]any)[0].(map[string]any)
+	tiers := model["reasoning_effort_multipliers_by_tier"].(map[string]any)
+	require.Equal(t, map[string]any{}, tiers["1K"])
+	require.Equal(t, map[string]any{"high": float64(2)}, tiers["2K"])
+	g.Models[0].ReasoningEffortMultipliersByTier = nil
+	raw, err = json.Marshal(toModelPlazaGroupDTO(&g, nil))
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "reasoning_effort_multipliers_by_tier")
 }

@@ -170,6 +170,16 @@ func CacheCreation12hTokens(v int) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldEQ(FieldCacheCreation12hTokens, v))
 }
 
+// MembershipDiscount applies equality check predicate on the "membership_discount" field. It's identical to MembershipDiscountEQ.
+func MembershipDiscount(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEQ(FieldMembershipDiscount, v))
+}
+
+// MembershipLevel applies equality check predicate on the "membership_level" field. It's identical to MembershipLevelEQ.
+func MembershipLevel(v int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEQ(FieldMembershipLevel, v))
+}
+
 // InputCost applies equality check predicate on the "input_cost" field. It's identical to InputCostEQ.
 func InputCost(v float64) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldEQ(FieldInputCost, v))
@@ -1383,6 +1393,106 @@ func CacheCreation12hTokensLT(v int) predicate.UsageLog {
 // CacheCreation12hTokensLTE applies the LTE predicate on the "cache_creation_12h_tokens" field.
 func CacheCreation12hTokensLTE(v int) predicate.UsageLog {
 	return predicate.UsageLog(sql.FieldLTE(FieldCacheCreation12hTokens, v))
+}
+
+// MembershipDiscountEQ applies the EQ predicate on the "membership_discount" field.
+func MembershipDiscountEQ(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEQ(FieldMembershipDiscount, v))
+}
+
+// MembershipDiscountNEQ applies the NEQ predicate on the "membership_discount" field.
+func MembershipDiscountNEQ(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNEQ(FieldMembershipDiscount, v))
+}
+
+// MembershipDiscountIn applies the In predicate on the "membership_discount" field.
+func MembershipDiscountIn(vs ...float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIn(FieldMembershipDiscount, vs...))
+}
+
+// MembershipDiscountNotIn applies the NotIn predicate on the "membership_discount" field.
+func MembershipDiscountNotIn(vs ...float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotIn(FieldMembershipDiscount, vs...))
+}
+
+// MembershipDiscountGT applies the GT predicate on the "membership_discount" field.
+func MembershipDiscountGT(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldGT(FieldMembershipDiscount, v))
+}
+
+// MembershipDiscountGTE applies the GTE predicate on the "membership_discount" field.
+func MembershipDiscountGTE(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldGTE(FieldMembershipDiscount, v))
+}
+
+// MembershipDiscountLT applies the LT predicate on the "membership_discount" field.
+func MembershipDiscountLT(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldLT(FieldMembershipDiscount, v))
+}
+
+// MembershipDiscountLTE applies the LTE predicate on the "membership_discount" field.
+func MembershipDiscountLTE(v float64) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldLTE(FieldMembershipDiscount, v))
+}
+
+// MembershipDiscountIsNil applies the IsNil predicate on the "membership_discount" field.
+func MembershipDiscountIsNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIsNull(FieldMembershipDiscount))
+}
+
+// MembershipDiscountNotNil applies the NotNil predicate on the "membership_discount" field.
+func MembershipDiscountNotNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotNull(FieldMembershipDiscount))
+}
+
+// MembershipLevelEQ applies the EQ predicate on the "membership_level" field.
+func MembershipLevelEQ(v int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldEQ(FieldMembershipLevel, v))
+}
+
+// MembershipLevelNEQ applies the NEQ predicate on the "membership_level" field.
+func MembershipLevelNEQ(v int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNEQ(FieldMembershipLevel, v))
+}
+
+// MembershipLevelIn applies the In predicate on the "membership_level" field.
+func MembershipLevelIn(vs ...int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIn(FieldMembershipLevel, vs...))
+}
+
+// MembershipLevelNotIn applies the NotIn predicate on the "membership_level" field.
+func MembershipLevelNotIn(vs ...int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotIn(FieldMembershipLevel, vs...))
+}
+
+// MembershipLevelGT applies the GT predicate on the "membership_level" field.
+func MembershipLevelGT(v int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldGT(FieldMembershipLevel, v))
+}
+
+// MembershipLevelGTE applies the GTE predicate on the "membership_level" field.
+func MembershipLevelGTE(v int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldGTE(FieldMembershipLevel, v))
+}
+
+// MembershipLevelLT applies the LT predicate on the "membership_level" field.
+func MembershipLevelLT(v int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldLT(FieldMembershipLevel, v))
+}
+
+// MembershipLevelLTE applies the LTE predicate on the "membership_level" field.
+func MembershipLevelLTE(v int) predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldLTE(FieldMembershipLevel, v))
+}
+
+// MembershipLevelIsNil applies the IsNil predicate on the "membership_level" field.
+func MembershipLevelIsNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldIsNull(FieldMembershipLevel))
+}
+
+// MembershipLevelNotNil applies the NotNil predicate on the "membership_level" field.
+func MembershipLevelNotNil() predicate.UsageLog {
+	return predicate.UsageLog(sql.FieldNotNull(FieldMembershipLevel))
 }
 
 // InputCostEQ applies the EQ predicate on the "input_cost" field.

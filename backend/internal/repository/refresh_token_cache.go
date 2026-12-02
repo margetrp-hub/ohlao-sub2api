@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -25,6 +26,8 @@ var consumeRefreshTokenScript = redis.NewScript(`
 
 const (
 	refreshTokenKeyPrefix   = "refresh_token:"
+	refreshGraceKeyPrefix   = "refresh_grace:"
+	userRevokedBeforePrefix = "user:revoked_before:"
 	userRefreshTokensPrefix = "user_refresh_tokens:"
 	tokenFamilyPrefix       = "token_family:"
 )
@@ -183,4 +186,58 @@ func (c *refreshTokenCache) GetFamilyTokenHashes(ctx context.Context, familyID s
 func (c *refreshTokenCache) IsTokenInFamily(ctx context.Context, familyID string, tokenHash string) (bool, error) {
 	key := tokenFamilyKey(familyID)
 	return c.rdb.SIsMember(ctx, key, tokenHash).Result()
+}
+
+func (c *refreshTokenCache) StoreRefreshGrace(ctx context.Context, tokenHash string, entry *service.RefreshGraceEntry, ttl time.Duration) error {
+	if c == nil || c.rdb == nil || entry == nil || ttl <= 0 {
+		return nil
+	}
+	val, err := json.Marshal(entry)
+	if err != nil {
+		return fmt.Errorf("marshal refresh grace entry: %w", err)
+	}
+	return c.rdb.Set(ctx, refreshGraceKeyPrefix+tokenHash, val, ttl).Err()
+}
+
+func (c *refreshTokenCache) GetRefreshGrace(ctx context.Context, tokenHash string) (*service.RefreshGraceEntry, error) {
+	if c == nil || c.rdb == nil {
+		return nil, service.ErrRefreshTokenNotFound
+	}
+	val, err := c.rdb.Get(ctx, refreshGraceKeyPrefix+tokenHash).Result()
+	if err != nil {
+		if err == redis.Nil {
+			return nil, service.ErrRefreshTokenNotFound
+		}
+		return nil, err
+	}
+	var entry service.RefreshGraceEntry
+	if err := json.Unmarshal([]byte(val), &entry); err != nil {
+		return nil, fmt.Errorf("unmarshal refresh grace entry: %w", err)
+	}
+	return &entry, nil
+}
+
+func (c *refreshTokenCache) SetUserRevokedBefore(ctx context.Context, userID int64, unixSec int64, ttl time.Duration) error {
+	if c == nil || c.rdb == nil || ttl <= 0 {
+		return nil
+	}
+	return c.rdb.Set(ctx, fmt.Sprintf("%s%d", userRevokedBeforePrefix, userID), unixSec, ttl).Err()
+}
+
+func (c *refreshTokenCache) GetUserRevokedBefore(ctx context.Context, userID int64) (int64, error) {
+	if c == nil || c.rdb == nil {
+		return 0, nil
+	}
+	val, err := c.rdb.Get(ctx, fmt.Sprintf("%s%d", userRevokedBeforePrefix, userID)).Result()
+	if err != nil {
+		if err == redis.Nil {
+			return 0, nil
+		}
+		return 0, err
+	}
+	ts, err := strconv.ParseInt(val, 10, 64)
+	if err != nil {
+		return 0, nil
+	}
+	return ts, nil
 }

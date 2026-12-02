@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand"
 	"strconv"
 	"strings"
 	"time"
@@ -75,6 +76,8 @@ type DataAccount struct {
 type DataImportRequest struct {
 	Data                 DataPayload `json:"data"`
 	SkipDefaultGroupBind *bool       `json:"skip_default_group_bind"`
+	GroupIDs             []int64     `json:"group_ids"`
+	AssignRandomProxy    *bool       `json:"assign_random_proxy"`
 }
 
 type DataImportResult struct {
@@ -205,7 +208,7 @@ func (h *AccountHandler) ExportData(c *gin.Context) {
 			Platform:           acc.Platform,
 			Type:               acc.Type,
 			Credentials:        acc.Credentials,
-			Extra:              acc.Extra,
+			Extra:              service.RedactLegacyCodexTicketExtra(acc.Extra),
 			ProxyKey:           proxyKey,
 			Concurrency:        acc.Concurrency,
 			Priority:           acc.Priority,
@@ -247,9 +250,10 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 	if req.SkipDefaultGroupBind != nil {
 		skipDefaultGroupBind = *req.SkipDefaultGroupBind
 	}
-
 	dataPayload := req.Data
 	result := DataImportResult{}
+	groupIDs := normalizeImportGroupIDs(req.GroupIDs)
+	assignRandomProxy := req.AssignRandomProxy != nil && *req.AssignRandomProxy
 
 	existingProxies, err := h.listAllProxies(ctx)
 	if err != nil {
@@ -259,6 +263,7 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 	proxyKeyToID := make(map[string]int64, len(existingProxies))
 	// proxyNameToID 用于 backup_proxy_name 反查：DB 已有 + 本批次新建均会写入
 	proxyNameToID := make(map[string]int64, len(existingProxies))
+	randomProxyIDs := make([]int64, 0, len(existingProxies)+len(dataPayload.Proxies))
 	for i := range existingProxies {
 		p := existingProxies[i]
 		key := buildProxyKey(p.Protocol, p.Host, p.Port, p.Username, p.Password)
@@ -266,6 +271,7 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 		if p.Name != "" {
 			proxyNameToID[p.Name] = p.ID
 		}
+		randomProxyIDs = append(randomProxyIDs, p.ID)
 	}
 
 	for i := range dataPayload.Proxies {
@@ -287,6 +293,7 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 		normalizedStatus := normalizeProxyStatus(item.Status)
 		if existingID, ok := proxyKeyToID[key]; ok {
 			proxyKeyToID[key] = existingID
+			randomProxyIDs = append(randomProxyIDs, existingID)
 			result.ProxyReused++
 			if normalizedStatus != "" {
 				if proxy, getErr := h.adminService.GetProxy(ctx, existingID); getErr == nil && proxy != nil && proxy.Status != normalizedStatus {
@@ -374,6 +381,7 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 			continue
 		}
 		proxyKeyToID[key] = created.ID
+		randomProxyIDs = append(randomProxyIDs, created.ID)
 		// 把新建代理的 name 也加入反查表，供后续批内代理引用
 		if created.Name != "" {
 			proxyNameToID[created.Name] = created.ID
@@ -403,6 +411,8 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 	// 收集需要异步设置隐私的 Antigravity OAuth 账号
 	var privacyAccounts []*service.Account
 
+	// Use a per-request generator so concurrent imports do not share mutable state.
+	randomSource := rand.New(rand.NewSource(time.Now().UnixNano()))
 	for i := range dataPayload.Accounts {
 		item := dataPayload.Accounts[i]
 		if err := validateDataAccount(item); err != nil {
@@ -429,6 +439,10 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 				})
 				continue
 			}
+		} else if assignRandomProxy {
+			if id, ok := h.randomImportProxyID(ctx, randomProxyIDs, randomSource); ok {
+				proxyID = &id
+			}
 		}
 
 		enrichCredentialsFromIDToken(&item)
@@ -444,7 +458,7 @@ func (h *AccountHandler) importData(ctx context.Context, req DataImportRequest) 
 			Concurrency:          item.Concurrency,
 			Priority:             item.Priority,
 			RateMultiplier:       item.RateMultiplier,
-			GroupIDs:             nil,
+			GroupIDs:             groupIDs,
 			ExpiresAt:            item.ExpiresAt,
 			AutoPauseOnExpired:   item.AutoPauseOnExpired,
 			SkipDefaultGroupBind: skipDefaultGroupBind,
@@ -504,6 +518,54 @@ func (h *AccountHandler) listAllProxies(ctx context.Context) ([]service.Proxy, e
 		page++
 	}
 	return out, nil
+}
+
+func normalizeImportGroupIDs(ids []int64) []int64 {
+	if len(ids) == 0 {
+		return nil
+	}
+	seen := make(map[int64]struct{}, len(ids))
+	result := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+	return result
+}
+
+func (h *AccountHandler) randomImportProxyID(ctx context.Context, ids []int64, source *rand.Rand) (int64, bool) {
+	if h == nil || h.adminService == nil || len(ids) == 0 || source == nil {
+		return 0, false
+	}
+	// Prefer usable proxies. If an import only contains inactive/expired proxies,
+	// leave the account unbound instead of creating a guaranteed failing route.
+	usable := make([]int64, 0, len(ids))
+	now := time.Now()
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		proxy, err := h.adminService.GetProxy(ctx, id)
+		if err != nil || proxy == nil || proxy.Status != service.StatusActive || proxy.IsExpired(now) {
+			continue
+		}
+		usable = append(usable, id)
+	}
+	if len(usable) == 0 {
+		return 0, false
+	}
+	return usable[source.Intn(len(usable))], true
 }
 
 func (h *AccountHandler) listAccountsFiltered(ctx context.Context, platform, accountType, status, search string, groupID int64, privacyMode, sortBy, sortOrder string) ([]service.Account, error) {

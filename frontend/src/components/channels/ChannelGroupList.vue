@@ -1,0 +1,58 @@
+<template>
+  <div class="workspace-channel-groups">
+    <div v-for="group in groups" :key="group.id">
+      <Icon :name="group.is_exclusive ? 'shield' : 'globe'" size="xs" :title="t(group.is_exclusive ? 'availableChannels.exclusiveTooltip' : 'availableChannels.publicTooltip')" />
+      <GroupBadge :name="group.name" :platform="group.platform as GroupPlatform" :subscription-type="group.subscription_type as SubscriptionType" :rate-multiplier="group.rate_multiplier" :user-rate-multiplier="rates[group.id] ?? null" always-show-rate />
+      <span v-if="hasPeakRate(group)" class="workspace-peak-rate" :title="t('common.peakRateTooltip', { window: peakWindow(group) }) + t('common.peakRateImageNote')"><Icon name="clock" size="xs" />{{ peakWindow(group) }}</span>
+    </div>
+    <span v-if="!groups.length">-</span>
+  </div>
+</template>
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
+import GroupBadge from '@/components/common/GroupBadge.vue'
+import type { UserAvailableGroup } from '@/api/channels'
+import type { GroupPlatform, SubscriptionType } from '@/types'
+import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
+import { useAppStore } from '@/stores/app'
+defineProps<{ groups: UserAvailableGroup[]; rates: Record<number, number> }>()
+const { t } = useI18n()
+const appStore = useAppStore()
+const peakWindow = (group: UserAvailableGroup) => formatPeakRateWindow(group, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
+</script>
+
+<style scoped>
+.workspace-channel-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.workspace-channel-groups > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px 4px 7px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+.workspace-channel-groups > div > svg {
+  flex: none;
+}
+.workspace-peak-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 10.5px;
+  font-family: var(--font-mono, monospace);
+  white-space: nowrap;
+}
+</style>

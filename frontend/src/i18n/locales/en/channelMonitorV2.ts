@@ -2,6 +2,44 @@
 export default {
   channelMonitorV2: {
     title: 'Channel Monitor',
+    // OHLAO_CHANNEL_MONITOR_CARDS_VIEW_LOCALE
+    cardView: 'Card view',
+    matrixView: 'Detailed view',
+    history: {
+      status: { healthy: 'High success', warning: 'Some failures', critical: 'Many failures', unknown: 'No computable samples' },
+      explanation: 'Cards and bars use filtered success: green > {warning}, amber > {critical} and ≤ {warning}, red ≤ {critical}. The monitor configuration defines excluded error categories; gray means the rate cannot be computed. Bars animate once on new data, then settle.',
+      availabilityUnverified: 'These are historical statistics, not a live availability check. Model access still depends on scheduling, permissions and upstream state.',
+      window: 'Historical outcomes · Last {range}',
+      timeline: 'Filtered historical outcomes',
+      filteredSuccessRate: 'Filtered success rate',
+      allRequestSuccessRate: 'All-request success rate',
+      filteredSuccessRateValue: 'Filtered success rate {value}',
+      allRequestSuccessRateValue: 'All-request success rate {value}',
+      filteredExplanation: 'Filtered success = successful requests / (successful requests + failures not excluded by the monitor configuration). Administrators choose the excluded categories; this is not a channel-failure classification or live availability.',
+      weightedScore: 'Filtered reference score',
+      scoreExplanation: 'This score excludes configured error categories and combines latency and cache metrics. It differs from actual success and does not establish current availability.',
+      outcomeExplanation: 'All-request success keeps every recorded outcome, including cancellations, authentication failures and model mismatches, without the monitor configuration exclusions.',
+      dimensionExplanation: 'These observations cover the selected dimensions and range; individual models or users may differ.',
+      smallSample: 'Few samples; observed outcomes only',
+      privateSamples: 'Sample volume is private; sufficiency is unknown',
+      observedSamples: 'Based on recorded requests',
+      noSamples: 'There are no retained success or failure samples, or the rates are missing or inconsistent. Filtered success cannot be computed.',
+      delayed: 'Historical data is delayed',
+    },
+    viewMode: 'View mode',
+    statusExplanation: 'Color follows the worse of error rate, first-token latency and overall health. Bars animate once when data changes, then settle.',
+    refreshFailed: 'Update failed. Showing the last successfully loaded data.',
+    refreshFailedEmpty: 'Channel status is unavailable. Try again.',
+    successRate: 'Success rate',
+    healthScore: 'Health score',
+    avgTtft: 'Average first token',
+    avgDuration: 'Average duration',
+    timeline: 'Interval status',
+    timelineMissing: 'No data in this interval',
+    timelineAria: '{name} interval status',
+    // OHLAO_CHANNEL_MONITOR_MULTIPLIER_LOCALE
+    multiplier: 'Multiplier {value}',
+    status: { healthy: 'Healthy', warning: 'Performance watch', critical: 'Alert', unknown: 'No traffic / insufficient samples' },
     updating: 'Updating data',
     updatedTo: 'Updated to {time}',
     partialCoverage: 'Partial historical coverage',
@@ -60,10 +98,10 @@ export default {
     empty: { title: 'No data to display', description: 'Try changing the time range or filters' },
     bucket: { minutes: '{count}-minute buckets', hours: '{count}-hour buckets', days: '{count}-day buckets' },
     matrix: {
-      title: 'Availability trend', description: 'Each row is a channel dimension and each block is an aggregate interval; hover for details', wheelZoom: 'Scroll over blocks to zoom in (narrower range, wider blocks)', wheelZoomX: 'Scroll over blocks to zoom in (narrower range, wider blocks)', dimension: 'Channel dimension', emptyTitle: 'No matrix data for the selected window', legendAria: 'Health score legend', bad: 'Bad', good: 'Good', healthyLegend: 'Healthy (≥80)', warningLegend: 'Watch (50–79)', criticalLegend: 'Critical (<50)', unknownLegend: 'No traffic / insufficient samples', noTraffic: 'No traffic in this interval', noTrafficAt: '{time} · no traffic', scoreLine: 'Health score {score}', resetZoom: 'Reset zoom'
+      title: 'Historical performance', description: 'Blocks show historical scores, which may exclude configured error categories. They do not test current availability. Hover for actual success rates', wheelZoom: 'Scroll over blocks to zoom in (narrower range, wider blocks)', wheelZoomX: 'Scroll over blocks to zoom in (narrower range, wider blocks)', dimension: 'Channel dimension', emptyTitle: 'No matrix data for the selected window', legendAria: 'Health score legend', bad: 'Bad', good: 'Good', healthyLegend: 'Healthy (≥80)', warningLegend: 'Watch (50–79)', criticalLegend: 'Critical (<50)', unknownLegend: 'No traffic / insufficient samples', noTraffic: 'No traffic in this interval', noTrafficAt: '{time} · no traffic', scoreLine: 'Health score {score}', resetZoom: 'Reset zoom'
     },
     chart: {
-      title: 'Availability trend', description: 'Smoothed trend: error rate · first token P50 · cache rate', emptyTitle: 'No trend data for the selected window', errorLegend: 'Error rate (left axis %)', cacheLegend: 'Cache rate (left axis %)', ttftLegend: 'First token P50 (right axis)', errorDataset: 'Error rate trend %', cacheDataset: 'Cache rate trend %', ttftDataset: 'First token trend P50 (ms)', percentAxis: 'Rate %', resetZoom: 'Reset zoom'
+      title: 'Historical performance', description: 'Smoothed trend: error rate · first token P50 · cache rate', emptyTitle: 'No trend data for the selected window', errorLegend: 'Error rate (left axis %)', cacheLegend: 'Cache rate (left axis %)', ttftLegend: 'First token P50 (right axis)', errorDataset: 'Error rate trend %', cacheDataset: 'Cache rate trend %', ttftDataset: 'First token trend P50 (ms)', percentAxis: 'Rate %', resetZoom: 'Reset zoom'
     },
     errorDetail: { http: 'HTTP {code}', upstream: 'Upstream {code}', noMessage: 'No error message', empty: 'Category rates only (sample messages are admin-only)' },
     errorCategories: {
@@ -101,6 +139,10 @@ export default {
       platformsTitle: 'Platforms and models',
       platformsHint:
         'Leave empty = show all real model names; when filled, only listed models get their own rows and the rest roll into “Other”',
+      // OHLAO_CHANNEL_MONITOR_PLATFORM_ORDER_LOCALE
+      platformOrderHint: 'Use the arrows to set platform card order',
+      moveUp: 'Move platform up',
+      moveDown: 'Move platform down',
       modelsPlaceholder: 'Empty = all real models; or list popular models (rest → Other)',
       badgeAllModels: 'All models',
       badgeOther: '+ Other',

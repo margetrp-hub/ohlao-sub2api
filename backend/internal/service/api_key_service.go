@@ -65,11 +65,13 @@ const (
 // 若编辑 Key 时无条件整行回写，并发累计的配额与限流计数就会被旧快照覆盖。
 // 因此调用方必须显式声明要改的列。
 type APIKeyUpdateFields struct {
-	Name      bool
-	Status    bool
-	Quota     bool
-	GroupID   bool
-	ExpiresAt bool
+	Name                 bool
+	Status               bool
+	Quota                bool
+	GroupID              bool
+	GroupFallbackEnabled bool
+	FallbackGroupIDs     bool
+	ExpiresAt            bool
 	// QuotaUsed 仅供"重置配额用量"路径声明；常规计费走 IncrementQuotaUsed。
 	QuotaUsed bool
 	// RateLimits 覆盖 rate_limit_5h / _1d / _7d 三个阈值。
@@ -79,6 +81,8 @@ type APIKeyUpdateFields struct {
 	RateLimitUsage bool
 	// IPRules 覆盖 ip_whitelist 与 ip_blacklist。
 	IPRules bool
+	// MaxConcurrency 覆盖 max_concurrency。
+	MaxConcurrency bool
 }
 
 // IsEmpty 报告该次 Update 是否不写任何列。
@@ -215,29 +219,34 @@ type APIKeyAuthCacheInvalidator interface {
 
 // CreateAPIKeyRequest 创建API Key请求
 type CreateAPIKeyRequest struct {
-	Name        string   `json:"name"`
-	GroupID     *int64   `json:"group_id"`
-	CustomKey   *string  `json:"custom_key"`   // 可选的自定义key
-	IPWhitelist []string `json:"ip_whitelist"` // IP 白名单
-	IPBlacklist []string `json:"ip_blacklist"` // IP 黑名单
+	Name                 string   `json:"name"`
+	GroupID              *int64   `json:"group_id"`
+	GroupFallbackEnabled bool     `json:"group_fallback_enabled"`
+	FallbackGroupIDs     []int64  `json:"fallback_group_ids"`
+	CustomKey            *string  `json:"custom_key"`   // 可选的自定义key
+	IPWhitelist          []string `json:"ip_whitelist"` // IP 白名单
+	IPBlacklist          []string `json:"ip_blacklist"` // IP 黑名单
 
 	// Quota fields
 	Quota         float64 `json:"quota"`           // Quota limit in USD (0 = unlimited)
 	ExpiresInDays *int    `json:"expires_in_days"` // Days until expiry (nil = never expires)
 
 	// Rate limit fields (0 = unlimited)
-	RateLimit5h float64 `json:"rate_limit_5h"`
-	RateLimit1d float64 `json:"rate_limit_1d"`
-	RateLimit7d float64 `json:"rate_limit_7d"`
+	RateLimit5h    float64 `json:"rate_limit_5h"`
+	RateLimit1d    float64 `json:"rate_limit_1d"`
+	RateLimit7d    float64 `json:"rate_limit_7d"`
+	MaxConcurrency int     `json:"max_concurrency"`
 }
 
 // UpdateAPIKeyRequest 更新API Key请求
 type UpdateAPIKeyRequest struct {
-	Name        *string   `json:"name"`
-	GroupID     *int64    `json:"group_id"`
-	Status      *string   `json:"status"`
-	IPWhitelist *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
-	IPBlacklist *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
+	Name                 *string   `json:"name"`
+	GroupID              *int64    `json:"group_id"`
+	GroupFallbackEnabled *bool     `json:"group_fallback_enabled"`
+	FallbackGroupIDs     *[]int64  `json:"fallback_group_ids"`
+	Status               *string   `json:"status"`
+	IPWhitelist          *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
+	IPBlacklist          *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
 
 	// Quota fields
 	Quota           *float64   `json:"quota"`       // Quota limit in USD (nil = no change, 0 = unlimited)
@@ -250,6 +259,14 @@ type UpdateAPIKeyRequest struct {
 	RateLimit1d         *float64 `json:"rate_limit_1d"`
 	RateLimit7d         *float64 `json:"rate_limit_7d"`
 	ResetRateLimitUsage *bool    `json:"reset_rate_limit_usage"` // Reset all usage counters to 0
+	MaxConcurrency      *int     `json:"max_concurrency"`        // 0 = unlimited
+}
+
+func validateAPIKeyConcurrencyLimit(v int) error {
+	if v < 0 || v > 10000 {
+		return infraerrors.BadRequest("API_KEY_CONCURRENCY_INVALID", "max_concurrency must be between 0 and 10000")
+	}
+	return nil
 }
 
 func validateAPIKeyLimit(v float64) error {
@@ -265,6 +282,9 @@ func validateCreateAPIKeyRequest(req CreateAPIKeyRequest) error {
 			return err
 		}
 	}
+	if err := validateAPIKeyConcurrencyLimit(req.MaxConcurrency); err != nil {
+		return err
+	}
 	if req.ExpiresInDays != nil && *req.ExpiresInDays <= 0 {
 		return infraerrors.BadRequest("API_KEY_EXPIRY_INVALID", "expires_in_days must be greater than zero")
 	}
@@ -277,6 +297,11 @@ func validateUpdateAPIKeyRequest(req UpdateAPIKeyRequest) error {
 			if err := validateAPIKeyLimit(*v); err != nil {
 				return err
 			}
+		}
+	}
+	if req.MaxConcurrency != nil {
+		if err := validateAPIKeyConcurrencyLimit(*req.MaxConcurrency); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -297,6 +322,7 @@ type APIKeyService struct {
 	cache                     APIKeyCache
 	rateLimitCacheInvalid     RateLimitCacheInvalidator // optional: invalidate Redis rate limit cache
 	concurrencyService        *ConcurrencyService
+	subsiteService            *SubsiteService
 	cfg                       *config.Config
 	authCacheL1               *ristretto.Cache
 	authNegativeCacheL1       *ristretto.Cache
@@ -373,6 +399,10 @@ func (s *APIKeyService) SetRateLimitCacheInvalidator(inv RateLimitCacheInvalidat
 
 func (s *APIKeyService) SetConcurrencyService(concurrencyService *ConcurrencyService) {
 	s.concurrencyService = concurrencyService
+}
+
+func (s *APIKeyService) SetSubsiteService(subsiteService *SubsiteService) {
+	s.subsiteService = subsiteService
 }
 
 func (s *APIKeyService) compileAPIKeyIPRules(apiKey *APIKey) {
@@ -529,6 +559,10 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 		}
 	}
 
+	if err := s.validateGroupFallbackConfig(ctx, user, req.GroupID, req.GroupFallbackEnabled, req.FallbackGroupIDs); err != nil {
+		return nil, err
+	}
+
 	var key string
 
 	// 判断是否使用自定义Key
@@ -570,18 +604,21 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 
 	// 创建API Key记录
 	apiKey := &APIKey{
-		UserID:      userID,
-		Key:         key,
-		Name:        html.EscapeString(req.Name),
-		GroupID:     req.GroupID,
-		Status:      StatusActive,
-		IPWhitelist: req.IPWhitelist,
-		IPBlacklist: req.IPBlacklist,
-		Quota:       req.Quota,
-		QuotaUsed:   0,
-		RateLimit5h: req.RateLimit5h,
-		RateLimit1d: req.RateLimit1d,
-		RateLimit7d: req.RateLimit7d,
+		UserID:               userID,
+		Key:                  key,
+		Name:                 html.EscapeString(req.Name),
+		GroupID:              req.GroupID,
+		GroupFallbackEnabled: req.GroupFallbackEnabled,
+		FallbackGroupIDs:     append([]int64{}, req.FallbackGroupIDs...),
+		Status:               StatusActive,
+		IPWhitelist:          req.IPWhitelist,
+		IPBlacklist:          req.IPBlacklist,
+		Quota:                req.Quota,
+		QuotaUsed:            0,
+		RateLimit5h:          req.RateLimit5h,
+		RateLimit1d:          req.RateLimit1d,
+		RateLimit7d:          req.RateLimit7d,
+		MaxConcurrency:       req.MaxConcurrency,
 	}
 
 	// Set expiration time if specified
@@ -820,6 +857,10 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 		}
 	}
 
+	if err := s.validateGroupFallbackUpdate(ctx, apiKey, userID, req); err != nil {
+		return nil, err
+	}
+
 	// fields 只登记本次请求真正要改的列。quota_used 与 usage_5h/1d/7d 由计费热路径
 	// 原子递增，除非用户显式点了"重置"，否则这里不用快照把它们写回去。
 	var fields APIKeyUpdateFields
@@ -833,8 +874,8 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 		fields.Name = true
 	}
 
-	if req.GroupID != nil {
-		// 验证分组权限
+	if req.GroupID != nil && (apiKey.GroupID == nil || *req.GroupID != *apiKey.GroupID) {
+		// 只在实际换组时验证，避免旧目标失效后连关闭备用配置都被阻止。
 		user, err := s.userRepo.GetByID(ctx, userID)
 		if err != nil {
 			return nil, fmt.Errorf("get user: %w", err)
@@ -850,7 +891,17 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 		}
 
 		apiKey.GroupID = req.GroupID
+		apiKey.Group = group
 		fields.GroupID = true
+	}
+
+	if req.GroupFallbackEnabled != nil {
+		apiKey.GroupFallbackEnabled = *req.GroupFallbackEnabled
+		fields.GroupFallbackEnabled = true
+	}
+	if req.FallbackGroupIDs != nil {
+		apiKey.FallbackGroupIDs = append([]int64{}, (*req.FallbackGroupIDs)...)
+		fields.FallbackGroupIDs = true
 	}
 
 	if req.Status != nil {
@@ -913,6 +964,10 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 	if req.RateLimit7d != nil {
 		apiKey.RateLimit7d = *req.RateLimit7d
 		fields.RateLimits = true
+	}
+	if req.MaxConcurrency != nil {
+		apiKey.MaxConcurrency = *req.MaxConcurrency
+		fields.MaxConcurrency = true
 	}
 	resetRateLimit := req.ResetRateLimitUsage != nil && *req.ResetRateLimitUsage
 	if resetRateLimit {
@@ -1095,6 +1150,11 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 			availableGroups = append(availableGroups, group)
 		}
 	}
+	if s.subsiteService != nil {
+		if enriched, isSub, subErr := s.subsiteService.FilterAndEnrichGroupsForUser(ctx, userID, availableGroups); subErr == nil && isSub {
+			return enriched, nil
+		}
+	}
 
 	return availableGroups, nil
 }
@@ -1144,6 +1204,11 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 // GetUserGroupRates 获取用户的专属分组倍率配置
 // 返回 map[groupID]rateMultiplier
 func (s *APIKeyService) GetUserGroupRates(ctx context.Context, userID int64) (map[int64]float64, error) {
+	if s.subsiteService != nil {
+		if rates, isSub, err := s.subsiteService.GetEffectiveGroupRatesForUser(ctx, userID); err == nil && isSub {
+			return rates, nil
+		}
+	}
 	if s.userGroupRateRepo == nil {
 		return nil, nil
 	}
