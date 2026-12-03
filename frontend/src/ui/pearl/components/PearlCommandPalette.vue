@@ -9,12 +9,14 @@ import {
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useSubsiteWorkspaceAccess } from '@/composables/useSubsiteWorkspaceAccess'
 import { pearlDark, pearlPalette, pearlPalettes, setPearlDark, setPearlPalette } from '../appearance'
 
 const open = defineModel<boolean>('open', { default: false })
 const router = useRouter()
 const app = useAppStore()
 const auth = useAuthStore()
+const { canUseSubsiteWorkspace } = useSubsiteWorkspaceAccess()
 const { locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 
@@ -132,10 +134,12 @@ const commands = computed<CommandItem[]>(() => {
     ...(app.teamEnabled
       ? [{ id: 'user-team', label: zh ? '企业团队' : 'Enterprise Team', hint: '/team', group: 'user' as const, keywords: 'team enterprise org quota 企业 团队 配额', icon: Users, run: go('/team') }]
       : []),
-    ...(app.subsiteEnabled
+    ...(app.subsiteEnabled && !app.isSubsite
       ? [
-          { id: 'user-subsite-admin', label: zh ? '分站工作台' : 'Subsite Console', hint: '/subsite-admin', group: 'user' as const, keywords: 'subsite domain brand console 分站 工作台 域名 白标', icon: Globe, run: go('/subsite-admin') },
-          ...(!app.isSubsite && app.subsiteSelfApplyEnabled
+          ...(canUseSubsiteWorkspace.value
+            ? [{ id: 'user-subsite-admin', label: zh ? '分站工作台' : 'Subsite Console', hint: '/subsite-admin', group: 'user' as const, keywords: 'subsite domain brand console 分站 工作台 域名 白标', icon: Globe, run: go('/subsite-admin') }]
+            : []),
+          ...(app.subsiteSelfApplyEnabled && !canUseSubsiteWorkspace.value
             ? [{ id: 'user-subsite-apply', label: zh ? '申请开通分站' : 'Apply for Subsite', hint: '/subsite-apply', group: 'user' as const, keywords: 'subsite apply 开通 分站 申请', icon: Server, run: go('/subsite-apply') }]
             : []),
         ]

@@ -54,6 +54,7 @@ describe('AnnouncementPopup', () => {
         '<div><h3>HTML heading</h3><ul><li>HTML list item</li></ul></div>',
         '',
         '<table><thead><tr><th>Status</th></tr></thead><tbody><tr><td>OK</td></tr></tbody></table>',
+        '<div class="ann-lead">导语</div><div class="ann-stack"><div class="ann-card is-blue"><span class="ann-pill">TAG</span><span class="ann-chip">Tier <strong>95折</strong></span></div><div class="ann-card is-emerald"></div><div class="ann-card is-violet"></div></div><div class="ann-callout">提醒</div>',
         '<script>window.__announcementXss = true</script>',
       ].join('\n'),
       notify_mode: 'popup',
@@ -69,6 +70,11 @@ describe('AnnouncementPopup', () => {
     expect(content?.querySelector('h3')?.textContent).toBe('HTML heading')
     expect(content?.querySelector('li')?.textContent).toBe('HTML list item')
     expect(content?.querySelector('table td')?.textContent).toBe('OK')
+    expect(content?.querySelector('.ann-card.is-blue .ann-pill')?.textContent).toBe('TAG')
+    expect(content?.querySelector('.ann-card.is-emerald')).not.toBeNull()
+    expect(content?.querySelector('.ann-card.is-violet')).not.toBeNull()
+    expect(content?.querySelector('.ann-callout')?.textContent).toBe('提醒')
+    expect(content?.querySelector('pre')).toBeNull()
     expect(content?.querySelector('script')).toBeNull()
 
     wrapper.unmount()

@@ -125,6 +125,7 @@ import { RefreshCw } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import subsiteApplicationAPI, { type SubsiteApplicationStatusView } from '@/api/subsiteApplication'
+import { setOwnedSubsiteAccess } from '@/composables/useSubsiteWorkspaceAccess'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -150,6 +151,7 @@ async function loadStatus(): Promise<void> {
   loading.value = true
   try {
     statusView.value = await subsiteApplicationAPI.getApplicationStatus()
+    setOwnedSubsiteAccess(Boolean(statusView.value?.owned_subsite && statusView.value.owned_subsite.status !== 'closed'))
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load subsite application status'))
   } finally {
@@ -166,6 +168,7 @@ async function handleSubmit(): Promise<void> {
       apply_reason: form.apply_reason.trim(),
       max_fee_amount: statusView.value.required_balance_fee,
     })
+    setOwnedSubsiteAccess(Boolean(statusView.value?.owned_subsite && statusView.value.owned_subsite.status !== 'closed'))
     appStore.showSuccess(t('subsite.apply.submitSuccess'))
     await authStore.refreshUser().catch(() => undefined)
   } catch (err) {

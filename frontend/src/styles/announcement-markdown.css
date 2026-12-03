@@ -1,113 +1,437 @@
-/* Shared rich-text styles for announcement popup and bell detail content. */
+/* Shared rich-text styles & colorful announcement card components for popup and bell center. */
 .markdown-body {
-  @apply text-[15px] leading-[1.75];
-  @apply text-gray-700 dark:text-gray-300;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--text, #334155);
 }
 
 .markdown-body h1 {
-  @apply mb-6 mt-8 border-b border-gray-200 pb-3 text-3xl font-bold text-gray-900 dark:border-dark-600 dark:text-white;
+  margin: 22px 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border, #e2e8f0) 80%, transparent);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text, #0f172a);
 }
 
 .markdown-body h2 {
-  @apply mb-4 mt-7 border-b border-gray-100 pb-2 text-2xl font-bold text-gray-900 dark:border-dark-700 dark:text-white;
+  margin: 18px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border, #e2e8f0) 68%, transparent);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text, #0f172a);
 }
 
 .markdown-body h3 {
-  @apply mb-3 mt-6 text-xl font-semibold text-gray-900 dark:text-white;
+  position: relative;
+  margin: 14px 0 8px;
+  padding-left: 11px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text, #0f172a);
+}
+
+.markdown-body h3::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.2em;
+  bottom: 0.2em;
+  width: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #2563eb, #06b6d4);
 }
 
 .markdown-body h4 {
-  @apply mb-2 mt-5 text-lg font-semibold text-gray-900 dark:text-white;
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #0f172a);
 }
 
 .markdown-body p {
-  @apply mb-4 leading-relaxed;
+  margin: 0 0 10px;
+  line-height: 1.7;
 }
 
 .markdown-body a {
-  @apply font-medium text-blue-600 underline decoration-blue-600/30 decoration-2 underline-offset-2 transition-all hover:decoration-blue-600 dark:text-blue-400 dark:decoration-blue-400/30 dark:hover:decoration-blue-400;
+  font-weight: 550;
+  color: var(--accent, #2563eb);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent, #2563eb) 36%, transparent);
+  text-underline-offset: 3px;
 }
 
 .markdown-body ul,
 .markdown-body ol {
-  @apply mb-4 ml-6 space-y-2;
+  margin: 0 0 12px 20px;
+  display: grid;
+  gap: 5px;
 }
 
 .markdown-body ul {
-  @apply list-disc;
+  list-style: disc;
 }
 
 .markdown-body ol {
-  @apply list-decimal;
+  list-style: decimal;
 }
 
 .markdown-body li {
-  @apply pl-2 leading-relaxed;
+  padding-left: 4px;
+  line-height: 1.68;
 }
 
 .markdown-body li::marker {
-  @apply text-blue-600 dark:text-blue-400;
+  color: #2563eb;
+  font-weight: 600;
 }
 
 .markdown-body blockquote {
-  @apply relative my-5 border-l-4 border-blue-500 bg-blue-50/50 py-3 pl-5 pr-4 italic text-gray-700 dark:border-blue-400 dark:bg-blue-900/10 dark:text-gray-300;
-}
-
-.markdown-body blockquote::before {
-  content: '"';
-  @apply absolute -left-1 top-0 font-serif text-5xl text-blue-500/20 dark:text-blue-400/20;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 3.5px solid #3b82f6;
+  border-radius: 0 12px 12px 0;
+  background: linear-gradient(135deg, rgba(59, 130, 246, .08), rgba(6, 182, 212, .05));
+  color: var(--text, #334155);
 }
 
 .markdown-body code {
-  @apply rounded-lg bg-gray-100 px-2 py-1 font-mono text-[13px] text-pink-600 dark:bg-dark-700 dark:text-pink-400;
+  display: inline-block;
+  border-radius: 9999px;
+  padding: 1px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 550;
+  color: #4338ca;
+  background: rgba(99, 102, 241, .11);
+  border: 1px solid rgba(99, 102, 241, .18);
 }
 
 .markdown-body pre {
-  @apply my-5 overflow-x-auto rounded-xl border border-gray-200 bg-gray-50 p-5 dark:border-dark-600 dark:bg-dark-900/50;
+  margin: 12px 0;
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--surface-soft, #f8fafc);
+  padding: 12px 14px;
 }
 
 .markdown-body pre code {
-  @apply bg-transparent p-0 text-[13px] text-gray-800 dark:text-gray-200;
+  display: inline;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--text, #1e293b);
 }
 
 .markdown-body hr {
-  @apply my-8 border-0 border-t-2 border-gray-200 dark:border-dark-700;
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--border, #e2e8f0);
 }
 
 .markdown-body table {
-  @apply mb-5 w-full overflow-hidden rounded-lg border border-gray-200 dark:border-dark-600;
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e2e8f0);
 }
 
 .markdown-body th,
 .markdown-body td {
-  @apply border-b border-r border-gray-200 px-4 py-3 text-left dark:border-dark-600;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  border-right: 1px solid var(--border, #e2e8f0);
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
 }
 
 .markdown-body th:last-child,
 .markdown-body td:last-child {
-  @apply border-r-0;
+  border-right: 0;
 }
 
 .markdown-body tr:last-child td {
-  @apply border-b-0;
+  border-bottom: 0;
 }
 
 .markdown-body th {
-  @apply bg-gradient-to-br from-blue-50 to-indigo-50 font-semibold text-gray-900 dark:from-blue-900/20 dark:to-indigo-900/10 dark:text-white;
+  background: linear-gradient(135deg, rgba(37, 99, 235, .09), rgba(99, 102, 241, .07));
+  font-weight: 600;
+  color: var(--text, #0f172a);
 }
 
-.markdown-body tbody tr {
-  @apply transition-colors hover:bg-gray-50 dark:hover:bg-dark-700/30;
+.markdown-body tbody tr:hover {
+  background: color-mix(in srgb, var(--surface-soft, #f8fafc) 75%, transparent);
 }
 
 .markdown-body img {
-  @apply my-5 max-w-full rounded-xl border border-gray-200 shadow-md dark:border-dark-600;
+  margin: 12px 0;
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e2e8f0);
 }
 
 .markdown-body strong {
-  @apply font-semibold text-gray-900 dark:text-white;
+  font-weight: 650;
+  color: var(--text, #0f172a);
 }
 
 .markdown-body em {
-  @apply italic text-gray-600 dark:text-gray-400;
+  font-style: italic;
+  color: var(--muted, #64748b);
+}
+
+/* ============================================================================
+   Colorful Announcement Structural Cards (shared by Popup & Pearl Bell Center)
+   ============================================================================ */
+:is(.markdown-body, .pearl-ann-markdown) .ann-lead {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #1e3a8a;
+  border: 1px solid rgba(37, 99, 235, .18);
+  background: linear-gradient(135deg, rgba(37, 99, 235, .08), rgba(6, 182, 212, .06));
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-stack {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border, #e2e8f0);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-card.is-blue {
+  border-color: rgba(37, 99, 235, .22);
+  background: linear-gradient(145deg, rgba(239, 246, 255, .94) 0%, rgba(224, 242, 254, .70) 100%);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-card.is-emerald {
+  border-color: rgba(5, 150, 105, .22);
+  background: linear-gradient(145deg, rgba(236, 253, 245, .94) 0%, rgba(209, 250, 229, .62) 100%);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-card.is-violet {
+  border-color: rgba(124, 58, 237, .22);
+  background: linear-gradient(145deg, rgba(245, 243, 255, .94) 0%, rgba(237, 233, 254, .66) 100%);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #0f172a;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  color: #fff;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-blue .ann-pill {
+  background: linear-gradient(135deg, #2563eb, #0284c7);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-emerald .ann-pill {
+  background: linear-gradient(135deg, #059669, #0d9488);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-violet .ann-pill {
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-blue .ann-kicker {
+  color: #1d4ed8;
+  background: rgba(37, 99, 235, .10);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-emerald .ann-kicker {
+  color: #047857;
+  background: rgba(5, 150, 105, .10);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-violet .ann-kicker {
+  color: #6d28d9;
+  background: rgba(124, 58, 237, .10);
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: #334155;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  background: rgba(255, 255, 255, .86);
+  border: 1px solid rgba(15, 23, 42, .08);
+  color: #0f172a;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-blue .ann-chip strong {
+  color: #1d4ed8;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-emerald .ann-chip strong {
+  color: #047857;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .is-violet .ann-chip strong {
+  color: #6d28d9;
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-callout {
+  margin-top: 10px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.62;
+  color: #78350f;
+  border: 1px solid rgba(217, 119, 6, .24);
+  background: linear-gradient(135deg, rgba(254, 243, 199, .75), rgba(255, 251, 235, .90));
+}
+
+:is(.markdown-body, .pearl-ann-markdown) .ann-callout strong {
+  color: #92400e;
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) h1,
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) h2,
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) h3,
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) h4,
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) strong {
+  color: #f1f5f9;
+}
+
+:root:is([data-theme='dark'], .dark) .markdown-body code {
+  color: #c7d2fe;
+  background: rgba(99, 102, 241, .22);
+  border-color: rgba(129, 140, 248, .32);
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-lead {
+  color: #bfdbfe;
+  border-color: rgba(59, 130, 246, .34);
+  background: linear-gradient(135deg, rgba(37, 99, 235, .22), rgba(6, 182, 212, .14));
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-card.is-blue {
+  border-color: rgba(96, 165, 250, .30);
+  background: linear-gradient(145deg, rgba(30, 58, 138, .36) 0%, rgba(14, 116, 144, .22) 100%);
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-card.is-emerald {
+  border-color: rgba(52, 211, 153, .28);
+  background: linear-gradient(145deg, rgba(6, 78, 59, .38) 0%, rgba(15, 118, 110, .22) 100%);
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-card.is-violet {
+  border-color: rgba(167, 139, 250, .30);
+  background: linear-gradient(145deg, rgba(76, 29, 149, .36) 0%, rgba(67, 56, 202, .22) 100%);
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-card-title {
+  color: #f8fafc;
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-desc {
+  color: #cbd5e1;
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .is-blue .ann-kicker {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, .22);
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .is-emerald .ann-kicker {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, .22);
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .is-violet .ann-kicker {
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, .22);
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-chip {
+  background: rgba(15, 23, 42, .62);
+  border-color: rgba(255, 255, 255, .14);
+  color: #e2e8f0;
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .is-blue .ann-chip strong {
+  color: #93c5fd;
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .is-emerald .ann-chip strong {
+  color: #6ee7b7;
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .is-violet .ann-chip strong {
+  color: #c4b5fd;
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-callout {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, .30);
+  background: linear-gradient(135deg, rgba(120, 53, 15, .36), rgba(146, 64, 14, .24));
+}
+
+:root:is([data-theme='dark'], .dark) :is(.markdown-body, .pearl-ann-markdown) .ann-callout strong {
+  color: #fcd34d;
 }

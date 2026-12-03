@@ -17,6 +17,7 @@ import Icon from '@/components/icons/Icon.vue'
 import { FeatureFlags, isFeatureFlagEnabled, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { useSubsiteWorkspaceAccess } from '@/composables/useSubsiteWorkspaceAccess'
 import PearlNavigation from '@/ui/pearl/components/PearlNavigation.vue'
 import { customWorkspace } from '@/theme/workspace-navigation'
 
@@ -64,6 +65,7 @@ const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 const { canUseBatchImage } = useBatchImageAccess()
+const { canUseSubsiteWorkspace } = useSubsiteWorkspaceAccess()
 const isAdmin = computed(() => authStore.isAdmin)
 const homePath = computed(() => isAdmin.value ? '/admin/dashboard' : '/dashboard')
 const MCPIcon = { render: () => h(Icon, { name: 'mcp' }) }
@@ -95,7 +97,8 @@ const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
 const flagSubsite = makeSidebarFlag(FeatureFlags.subsite)
-const flagSubsiteSelfApply = () => flagSubsite() && !appStore.isSubsite && appStore.subsiteSelfApplyEnabled
+const flagSubsiteWorkspace = () => flagSubsite() && !appStore.isSubsite && canUseSubsiteWorkspace.value
+const flagSubsiteSelfApply = () => flagSubsite() && !appStore.isSubsite && appStore.subsiteSelfApplyEnabled && !canUseSubsiteWorkspace.value
 const flagTicket = makeSidebarFlag(FeatureFlags.ticket)
 const flagTeam = makeSidebarFlag(FeatureFlags.team)
 
@@ -121,7 +124,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/affiliate/rebates', label: t('nav.cashbackHistory'), icon: OrderIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
-    { path: '/subsite-admin', label: t('nav.subsiteWorkspace'), icon: GlobeIcon, hideInSimpleMode: true, featureFlag: flagSubsite },
+    { path: '/subsite-admin', label: t('nav.subsiteWorkspace'), icon: GlobeIcon, hideInSimpleMode: true, featureFlag: flagSubsiteWorkspace },
     { path: '/subsite-apply', label: t('nav.subsiteApply'), icon: ServerIcon, hideInSimpleMode: true, featureFlag: flagSubsiteSelfApply },
     { path: '/tickets', label: t('nav.tickets'), icon: TicketIcon, hideInSimpleMode: true, featureFlag: flagTicket },
     { path: '/team', label: t('nav.team'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagTeam },

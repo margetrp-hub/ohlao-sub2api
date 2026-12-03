@@ -22,7 +22,7 @@ describe('dashboard announcement card',()=>{
   expect(wrapper.find('.pearl-ann-ticker').exists()).toBe(false)
   expect(wrapper.get('.pearl-ann-card').text()).toContain('Notice')
   await wrapper.get('.pearl-ann-card-list button').trigger('click');await flushPromises()
-  expect(wrapper.text()).toContain('Actual announcement')
+  await vi.waitFor(() => expect(wrapper!.text()).toContain('Actual announcement'))
   expect(wrapper.text()).toContain('已读状态未保存')
   await wrapper.get('[role="alert"] button').trigger('click');await flushPromises()
   expect(useAnnouncementStore().unreadCount).toBe(0)

@@ -7,6 +7,7 @@ import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigg
 import { useAnnouncementStore } from '@/stores/announcements'
 import { useAuthStore } from '@/stores/auth'
 import type { UserAnnouncement } from '@/types'
+import '@/styles/announcement-markdown.css'
 
 const props = withDefaults(defineProps<{ variant?: 'header' | 'card' }>(), { variant: 'header' })
 const { locale } = useI18n()
