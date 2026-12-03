@@ -34,6 +34,7 @@ type createSubsiteRequest struct {
 	MaxMarkupRatio       float64 `json:"max_markup_ratio"`
 	CommissionFreezeDays int     `json:"commission_freeze_days"`
 	DailyTransferLimit   float64 `json:"daily_transfer_limit"`
+	DiscountRate         float64 `json:"discount_rate"`
 	AdminNote            string  `json:"admin_note"`
 }
 
@@ -48,6 +49,7 @@ type updateSubsitePolicyRequest struct {
 	MaxMarkupRatio       *float64 `json:"max_markup_ratio"`
 	CommissionFreezeDays *int     `json:"commission_freeze_days"`
 	DailyTransferLimit   *float64 `json:"daily_transfer_limit"`
+	DiscountRate         *float64 `json:"discount_rate"`
 	AdminNote            *string  `json:"admin_note"`
 }
 
@@ -134,6 +136,7 @@ func (h *SubsiteHandler) Create(c *gin.Context) {
 		MaxMarkupRatio:       req.MaxMarkupRatio,
 		CommissionFreezeDays: req.CommissionFreezeDays,
 		DailyTransferLimit:   req.DailyTransferLimit,
+		DiscountRate:         req.DiscountRate,
 		AutoApprove:          true,
 		AdminID:              currentAdminActorID(c),
 		AdminNote:            req.AdminNote,
@@ -247,6 +250,7 @@ func (h *SubsiteHandler) UpdatePolicy(c *gin.Context) {
 		MaxMarkupRatio:       req.MaxMarkupRatio,
 		CommissionFreezeDays: req.CommissionFreezeDays,
 		DailyTransferLimit:   req.DailyTransferLimit,
+		DiscountRate:         req.DiscountRate,
 		AdminNote:            req.AdminNote,
 	}, ip.GetClientIP(c))
 	if err != nil {

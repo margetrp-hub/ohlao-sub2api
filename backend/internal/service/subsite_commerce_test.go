@@ -234,7 +234,7 @@ func (r *stubCommerceSubsiteRepo) GetPaymentOrderSubsiteID(_ context.Context, or
 	return nil, nil
 }
 
-func (r *stubCommerceSubsiteRepo) RecordSubsiteRechargeStatsAtomic(_ context.Context, _ int64, rechargeAmount float64) error {
+func (r *stubCommerceSubsiteRepo) RecordSubsiteRechargeStatsAtomic(_ context.Context, _ int64, _ int64, rechargeAmount float64) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.rechargeStats += rechargeAmount

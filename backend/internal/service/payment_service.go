@@ -221,28 +221,33 @@ func (s *PaymentService) SetSubsiteService(subsiteService *SubsiteService) {
 // IsUserEligibleForC2CRechargeBonus checks strict 3-track separation:
 // subsite users, subsite owners, and enterprise team owners do not receive C-end recharge bonuses.
 func (s *PaymentService) IsUserEligibleForC2CRechargeBonus(ctx context.Context, userID int64) bool {
-	if s == nil || s.entClient == nil || userID <= 0 {
+	if userID <= 0 {
+		return false
+	}
+	if s == nil || s.entClient == nil {
 		return true
 	}
 	rows, err := s.entClient.QueryContext(ctx, `
 		SELECT (
 			u.subsite_id IS NULL
 			AND NOT EXISTS (SELECT 1 FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed')
-			AND NOT EXISTS (SELECT 1 FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status = 'active')
+			AND NOT EXISTS (SELECT 1 FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status <> 'closed')
 		)
 		FROM users u
 		WHERE u.id = $1 AND u.deleted_at IS NULL
 	`, userID)
 	if err != nil {
-		return true
+		slog.Warn("[PaymentService] IsUserEligibleForC2CRechargeBonus query failed; fail-closed", "user_id", userID, "error", err)
+		return false
 	}
 	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
-		return true
+		return false
 	}
 	var eligible bool
 	if err := rows.Scan(&eligible); err != nil {
-		return true
+		slog.Warn("[PaymentService] IsUserEligibleForC2CRechargeBonus scan failed; fail-closed", "user_id", userID, "error", err)
+		return false
 	}
 	return eligible
 }

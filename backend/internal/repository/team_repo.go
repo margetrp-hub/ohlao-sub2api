@@ -102,12 +102,47 @@ func (r *teamRepository) GetLatestApplication(ctx context.Context, userID int64)
 	return &app, nil
 }
 
+func lockUserAndCheckSubsiteConflictTx(ctx context.Context, tx *sql.Tx, userID int64) error {
+	var userSubsiteID sql.NullInt64
+	if err := tx.QueryRowContext(ctx, `SELECT subsite_id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, userID).Scan(&userSubsiteID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return service.ErrTeamUserNotFound
+		}
+		return err
+	}
+	var hasSubsiteConflict bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT (
+			$2::bigint IS NOT NULL
+			OR EXISTS (SELECT 1 FROM subsites WHERE owner_user_id = $1 AND status <> 'closed')
+			OR EXISTS (SELECT 1 FROM subsite_applications WHERE user_id = $1 AND status = 'pending')
+		)
+	`, userID, userSubsiteID).Scan(&hasSubsiteConflict); err != nil {
+		return err
+	}
+	if hasSubsiteConflict {
+		return service.ErrTeamSubsiteConflict
+	}
+	return nil
+}
+
 func (r *teamRepository) CreateApplicationAtomic(ctx context.Context, userID int64, teamName, reason, qualType string, feeAmount float64, autoApprove bool, maxMembers int, inviteCode string) (*service.TeamApplication, *service.EnterpriseTeam, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	if err := lockUserAndCheckSubsiteConflictTx(ctx, tx, userID); err != nil {
+		return nil, nil, err
+	}
+	var hasTeam bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM enterprise_teams WHERE owner_user_id = $1 AND status <> 'closed')`, userID).Scan(&hasTeam); err != nil {
+		return nil, nil, err
+	}
+	if hasTeam {
+		return nil, nil, service.ErrTeamAlreadyOwner
+	}
 
 	var pendingCount int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM enterprise_team_applications WHERE user_id = $1 AND status = 'pending'`, userID).Scan(&pendingCount); err != nil {
@@ -175,6 +210,10 @@ func (r *teamRepository) CreateApplicationAtomic(ctx context.Context, userID int
 		&app.Status, &app.ReviewNote, &reviewedAt, &teamIDNull, &app.CreatedAt, &app.UpdatedAt,
 	)
 	if err != nil {
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+			return nil, nil, service.ErrTeamAppPending
+		}
 		return nil, nil, err
 	}
 	if reviewedAt.Valid {
@@ -762,6 +801,10 @@ func (r *teamRepository) AdminCreateTeam(ctx context.Context, ownerUserID int64,
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := lockUserAndCheckSubsiteConflictTx(ctx, tx, ownerUserID); err != nil {
+		return nil, err
+	}
+
 	var tid int64
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO enterprise_teams (
@@ -960,6 +1003,9 @@ func (r *teamRepository) AdminApproveApplicationAtomic(ctx context.Context, appI
 	}
 	if app.Status != service.TeamAppStatusPending {
 		return nil, nil, service.ErrTeamAppAlreadyHandled
+	}
+	if err := lockUserAndCheckSubsiteConflictTx(ctx, tx, app.UserID); err != nil {
+		return nil, nil, err
 	}
 
 	var tid int64

@@ -305,14 +305,21 @@ func (s *SubsiteService) AdminThawSubsiteCommissions(ctx context.Context, subsit
 // --- Owner L1/L2 Pricing & User Management ---
 
 func validateSubsiteMarkupRate(baseRate, maxMarkup, candidate float64) error {
-	if baseRate <= 0 || math.IsNaN(candidate) || math.IsInf(candidate, 0) {
+	return validateSubsiteMarkupRateWithCap(baseRate, baseRate, maxMarkup, candidate)
+}
+
+func validateSubsiteMarkupRateWithCap(minBaseRate, capBaseRate, maxMarkup, candidate float64) error {
+	if minBaseRate <= 0 || capBaseRate <= 0 || math.IsNaN(candidate) || math.IsInf(candidate, 0) {
 		return ErrSubsiteRateOutOfRange
 	}
 	if maxMarkup < 1 {
 		maxMarkup = 1
 	}
-	maxAllowed := QuantizeUsageBillingAmount(baseRate * maxMarkup)
-	if candidate+1e-9 < baseRate || candidate-1e-9 > maxAllowed {
+	if capBaseRate < minBaseRate {
+		capBaseRate = minBaseRate
+	}
+	maxAllowed := QuantizeUsageBillingAmount(capBaseRate * maxMarkup)
+	if candidate+1e-9 < minBaseRate || candidate-1e-9 > maxAllowed {
 		return ErrSubsiteRateOutOfRange
 	}
 	return nil
@@ -349,7 +356,8 @@ func (s *SubsiteService) UpsertOwnerGroupConfig(
 	if target == nil || !target.SubsiteDistributable {
 		return nil, ErrSubsiteGroupNotDistributable
 	}
-	if err := validateSubsiteMarkupRate(target.EffectiveBaseRate, subsite.MaxMarkupRatio, input.RateMultiplier); err != nil {
+	ownerFloor := EffectiveSubsiteBaseRate(target.EffectiveBaseRate, subsite.DiscountRate)
+	if err := validateSubsiteMarkupRateWithCap(ownerFloor, target.EffectiveBaseRate, subsite.MaxMarkupRatio, input.RateMultiplier); err != nil {
 		return nil, err
 	}
 	input.DisplayName = SanitizeSubsitePlainText(input.DisplayName, 120)
@@ -393,7 +401,8 @@ func (s *SubsiteService) BatchUpsertOwnerGroupConfigs(
 		if !ok || !target.SubsiteDistributable {
 			return nil, ErrSubsiteGroupNotDistributable
 		}
-		if err := validateSubsiteMarkupRate(target.EffectiveBaseRate, subsite.MaxMarkupRatio, items[i].RateMultiplier); err != nil {
+		ownerFloor := EffectiveSubsiteBaseRate(target.EffectiveBaseRate, subsite.DiscountRate)
+		if err := validateSubsiteMarkupRateWithCap(ownerFloor, target.EffectiveBaseRate, subsite.MaxMarkupRatio, items[i].RateMultiplier); err != nil {
 			return nil, err
 		}
 	}
@@ -478,7 +487,8 @@ func (s *SubsiteService) SetOwnerUserGroupRate(ctx context.Context, subsite *Sub
 	if target == nil || !target.SubsiteDistributable {
 		return ErrSubsiteGroupNotDistributable
 	}
-	if err := validateSubsiteMarkupRate(target.EffectiveBaseRate, subsite.MaxMarkupRatio, rate); err != nil {
+	ownerFloor := EffectiveSubsiteBaseRate(target.EffectiveBaseRate, subsite.DiscountRate)
+	if err := validateSubsiteMarkupRateWithCap(ownerFloor, target.EffectiveBaseRate, subsite.MaxMarkupRatio, rate); err != nil {
 		return err
 	}
 	if err := s.repo.UpsertSubsiteUserGroupRate(ctx, subsite.ID, targetUserID, groupID, rate); err != nil {

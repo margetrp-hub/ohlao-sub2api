@@ -117,6 +117,7 @@
                 <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.owner') }}</th>
                 <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.status') }}</th>
                 <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.rebateMode') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.discountRate') }}</th>
                 <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.maxMarkup') }}</th>
                 <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.domains') }}</th>
                 <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.users') }}</th>
@@ -126,7 +127,7 @@
             </thead>
             <tbody class="divide-y divide-[var(--border)]">
               <tr v-if="!subsites.length">
-                <td colspan="10" class="px-4 py-10 text-center text-[var(--muted)]">
+                <td colspan="11" class="px-4 py-10 text-center text-[var(--muted)]">
                   {{ loading ? t('subsite.common.loading') : t('subsite.common.empty') }}
                 </td>
               </tr>
@@ -147,6 +148,14 @@
                 </td>
                 <td class="whitespace-nowrap px-3 py-2.5 text-xs">
                   {{ item.rebate_mode === 'spread_only' ? t('subsite.common.spreadOnly') : t('subsite.common.hybrid') }}
+                </td>
+                <td class="whitespace-nowrap px-3 py-2.5 font-mono text-xs">
+                  <span
+                    class="inline-block rounded-full px-2 py-0.5 text-xs font-medium"
+                    :class="(item.discount_rate ?? 1) < 1 ? 'badge badge-primary' : 'text-[var(--muted)]'"
+                  >
+                    {{ (item.discount_rate ?? 1).toFixed(2) }}x
+                  </span>
                 </td>
                 <td class="px-4 py-3 font-mono text-xs">{{ item.max_markup_ratio }}x</td>
                 <td class="px-4 py-3 font-mono text-xs">
@@ -551,6 +560,18 @@
             <input v-model.number="createForm.daily_transfer_limit" type="number" min="0" step="10" class="input w-full" />
           </div>
         </div>
+        <div>
+          <div class="mb-1 flex items-center justify-between gap-2">
+            <label class="text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.discountRate') }}</label>
+            <div class="flex gap-1">
+              <button type="button" class="btn btn-secondary px-2 py-0.5 text-[11px]" @click="createForm.discount_rate = 1">1.00</button>
+              <button type="button" class="btn btn-secondary px-2 py-0.5 text-[11px]" @click="createForm.discount_rate = 0.97">0.97</button>
+              <button type="button" class="btn btn-secondary px-2 py-0.5 text-[11px]" @click="createForm.discount_rate = 0.94">0.94</button>
+            </div>
+          </div>
+          <input v-model.number="createForm.discount_rate" type="number" min="0.5" max="1" step="0.01" class="input w-full" />
+          <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.discountRateHint') }}</p>
+        </div>
       </div>
       <template #footer>
         <button class="btn btn-secondary" @click="showCreateDialog = false">{{ t('subsite.common.cancel') }}</button>
@@ -587,6 +608,18 @@
             <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.dailyTransferLimit') }}</label>
             <input v-model.number="policyForm.daily_transfer_limit" type="number" min="0" step="10" class="input w-full" />
           </div>
+        </div>
+        <div>
+          <div class="mb-1 flex items-center justify-between gap-2">
+            <label class="text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.discountRate') }}</label>
+            <div class="flex gap-1">
+              <button type="button" class="btn btn-secondary px-2 py-0.5 text-[11px]" @click="policyForm.discount_rate = 1">1.00</button>
+              <button type="button" class="btn btn-secondary px-2 py-0.5 text-[11px]" @click="policyForm.discount_rate = 0.97">0.97</button>
+              <button type="button" class="btn btn-secondary px-2 py-0.5 text-[11px]" @click="policyForm.discount_rate = 0.94">0.94</button>
+            </div>
+          </div>
+          <input v-model.number="policyForm.discount_rate" type="number" min="0.5" max="1" step="0.01" class="input w-full" />
+          <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.discountRateHint') }}</p>
         </div>
         <div>
           <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adminNote') }}</label>
@@ -868,6 +901,7 @@ const createForm = reactive({
   max_markup_ratio: 3,
   commission_freeze_days: 7,
   daily_transfer_limit: 1000,
+  discount_rate: 1,
 })
 
 const showPolicyDialog = ref(false)
@@ -878,6 +912,7 @@ const policyForm = reactive({
   max_markup_ratio: 3,
   commission_freeze_days: 7,
   daily_transfer_limit: 1000,
+  discount_rate: 1,
   admin_note: '',
 })
 
@@ -1104,6 +1139,7 @@ function openCreateDialog(): void {
   createForm.owner_user_id = 0
   createForm.site_name = ''
   createForm.initial_domain = ''
+  createForm.discount_rate = 1
   showCreateDialog.value = true
 }
 
@@ -1155,6 +1191,7 @@ function openPolicyDialog(item: SubsiteItem): void {
   policyForm.max_markup_ratio = item.max_markup_ratio
   policyForm.commission_freeze_days = item.commission_freeze_days
   policyForm.daily_transfer_limit = item.daily_transfer_limit
+  policyForm.discount_rate = item.discount_rate ?? 1
   policyForm.admin_note = item.admin_note || ''
   showPolicyDialog.value = true
 }

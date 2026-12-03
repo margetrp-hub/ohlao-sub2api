@@ -63,6 +63,7 @@ type Subsite struct {
 	MaxMarkupRatio          float64    `json:"max_markup_ratio"`
 	CommissionFreezeDays    int        `json:"commission_freeze_days"`
 	DailyTransferLimit      float64    `json:"daily_transfer_limit"`
+	DiscountRate            float64    `json:"discount_rate"`
 	AdminNote               string     `json:"admin_note"`
 	ApprovedAt              *time.Time `json:"approved_at,omitempty"`
 	ApprovedBy              *int64     `json:"approved_by,omitempty"`
@@ -113,6 +114,7 @@ func (s *Subsite) ToTenant(domain, domainStatus string) *SubsiteTenant {
 		MaxMarkupRatio:          s.MaxMarkupRatio,
 		CommissionFreezeDays:    s.CommissionFreezeDays,
 		DailyTransferLimit:      s.DailyTransferLimit,
+		DiscountRate:            NormalizeSubsiteDiscountRate(s.DiscountRate),
 	}
 }
 
@@ -240,6 +242,7 @@ type SubsiteCreateInput struct {
 	MaxMarkupRatio       float64
 	CommissionFreezeDays int
 	DailyTransferLimit   float64
+	DiscountRate         float64
 	AutoApprove          bool
 	AdminID              int64
 	AdminNote            string
@@ -251,6 +254,7 @@ type SubsitePolicyUpdateInput struct {
 	MaxMarkupRatio       *float64
 	CommissionFreezeDays *int
 	DailyTransferLimit   *float64
+	DiscountRate         *float64
 	AdminNote            *string
 }
 
@@ -385,7 +389,7 @@ type SubsiteRepository interface {
 
 	BindPaymentOrderSubsiteIfEmpty(ctx context.Context, orderID, subsiteID int64) (bool, error)
 	GetPaymentOrderSubsiteID(ctx context.Context, orderID int64) (*int64, error)
-	RecordSubsiteRechargeStatsAtomic(ctx context.Context, subsiteID int64, rechargeAmount float64) error
+	RecordSubsiteRechargeStatsAtomic(ctx context.Context, orderID, subsiteID int64, rechargeAmount float64) error
 	RecordOrderInviteRebateAtomic(ctx context.Context, subsiteID, orderID, userID int64, baseAmount, rebateAmount float64, freezeDays int, note string) (bool, error)
 	ReverseOrderRebateOnRefundAtomic(ctx context.Context, orderID int64, orderAmount, refundAmount float64, reason string) (int64, float64, error)
 	ListSubsiteOrders(ctx context.Context, subsiteID int64, status, search string, params pagination.PaginationParams) ([]SubsiteOrderItem, *pagination.PaginationResult, error)
@@ -862,6 +866,13 @@ func (s *SubsiteService) CreateSubsite(ctx context.Context, input SubsiteCreateI
 	if dailyLimit <= 0 {
 		dailyLimit = SubsiteDefaultDailyTransferLimit
 	}
+	discountRate := SubsiteDefaultDiscountRate
+	if input.DiscountRate != 0 {
+		if err := ValidateSubsiteDiscountRate(input.DiscountRate); err != nil {
+			return nil, err
+		}
+		discountRate = NormalizeSubsiteDiscountRate(input.DiscountRate)
+	}
 
 	now := time.Now().UTC()
 	status := SubsiteStatusActive
@@ -884,6 +895,7 @@ func (s *SubsiteService) CreateSubsite(ctx context.Context, input SubsiteCreateI
 		MaxMarkupRatio:        maxMarkup,
 		CommissionFreezeDays:  freezeDays,
 		DailyTransferLimit:    dailyLimit,
+		DiscountRate:          discountRate,
 		AdminNote:             SanitizeSubsitePlainText(input.AdminNote, 1000),
 		ApprovedAt:            approvedAt,
 		ApprovedBy:            approvedBy,
@@ -996,11 +1008,24 @@ func (s *SubsiteService) AdminUpdateSubsitePolicy(ctx context.Context, subsiteID
 	if input.DailyTransferLimit != nil && *input.DailyTransferLimit < 0 {
 		return nil, ErrSubsiteInvalidInput
 	}
+	if input.DiscountRate != nil {
+		if err := ValidateSubsiteDiscountRate(*input.DiscountRate); err != nil {
+			return nil, err
+		}
+		norm := NormalizeSubsiteDiscountRate(*input.DiscountRate)
+		input.DiscountRate = &norm
+	}
 	sub, err := s.repo.UpdateSubsitePolicy(ctx, subsiteID, input)
 	if err != nil {
 		return nil, err
 	}
-	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.policy_update", "subsite", fmt.Sprintf("%d", sub.ID), nil, ip)
+	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.policy_update", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{
+		"discount_rate":          sub.DiscountRate,
+		"max_markup_ratio":       sub.MaxMarkupRatio,
+		"commission_freeze_days": sub.CommissionFreezeDays,
+		"daily_transfer_limit":   sub.DailyTransferLimit,
+		"rebate_mode":            sub.RebateMode,
+	}, ip)
 	s.InvalidateLocalCaches()
 	return sub, nil
 }

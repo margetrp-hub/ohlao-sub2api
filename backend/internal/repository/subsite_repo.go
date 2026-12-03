@@ -63,22 +63,44 @@ func (r *subsiteRepository) CreateSubsiteWithWallet(ctx context.Context, sub *se
 }
 
 func insertSubsiteAndWalletTx(ctx context.Context, tx *sql.Tx, sub *service.Subsite) error {
+	var userSubsiteID sql.NullInt64
+	if err := tx.QueryRowContext(ctx, `SELECT subsite_id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, sub.OwnerUserID).Scan(&userSubsiteID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return service.ErrSubsiteInvalidInput
+		}
+		return err
+	}
+	if userSubsiteID.Valid && userSubsiteID.Int64 > 0 {
+		return service.ErrSubsiteDownstreamUserForbidden
+	}
+	var hasTeamConflict bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM enterprise_teams WHERE owner_user_id = $1 AND status <> 'closed')
+	`, sub.OwnerUserID).Scan(&hasTeamConflict); err != nil {
+		return err
+	}
+	if hasTeamConflict {
+		return service.ErrSubsiteTeamConflict
+	}
+
 	const q = `
 INSERT INTO subsites (
 	owner_user_id, status, site_name, site_subtitle, logo_url, contact_url,
 	footer_text, model_plaza_description, show_main_announcements, auto_approve_domains,
 	rebate_mode, invite_rebate_enabled, invite_rebate_rate_percent,
-	max_markup_ratio, commission_freeze_days, daily_transfer_limit,
+	max_markup_ratio, commission_freeze_days, daily_transfer_limit, discount_rate,
 	admin_note, approved_at, approved_by, created_at, updated_at
-) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
 RETURNING id`
 	inviteEnabled := sub.IsInviteRebateEnabled()
+	discountRate := service.NormalizeSubsiteDiscountRate(sub.DiscountRate)
+	sub.DiscountRate = discountRate
 	err := tx.QueryRowContext(
 		ctx, q,
 		sub.OwnerUserID, sub.Status, sub.SiteName, sub.SiteSubtitle, sub.LogoURL, sub.ContactURL,
 		sub.FooterText, sub.ModelPlazaDescription, sub.ShowMainAnnouncements, sub.AutoApproveDomains,
 		sub.RebateMode, inviteEnabled, nullableFloat64(sub.InviteRebateRatePercent),
-		sub.MaxMarkupRatio, sub.CommissionFreezeDays, sub.DailyTransferLimit,
+		sub.MaxMarkupRatio, sub.CommissionFreezeDays, sub.DailyTransferLimit, discountRate,
 		sub.AdminNote, nullableTime(sub.ApprovedAt), nullableInt64(sub.ApprovedBy),
 		sub.CreatedAt.UTC(), sub.UpdatedAt.UTC(),
 	).Scan(&sub.ID)
@@ -97,7 +119,7 @@ SELECT s.id, s.owner_user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
        s.status, s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
        s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains,
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
-       s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit,
+       s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
        s.admin_note, s.approved_at, s.approved_by, s.suspended_at, s.closed_at,
        s.created_at, s.updated_at
 FROM subsites s
@@ -114,7 +136,7 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 		&sub.Status, &sub.SiteName, &sub.SiteSubtitle, &sub.LogoURL, &sub.ContactURL,
 		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.TicketMinBalance, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains,
 		&sub.RebateMode, &inviteEnabled, &inviteRate,
-		&sub.MaxMarkupRatio, &sub.CommissionFreezeDays, &sub.DailyTransferLimit,
+		&sub.MaxMarkupRatio, &sub.CommissionFreezeDays, &sub.DailyTransferLimit, &sub.DiscountRate,
 		&sub.AdminNote, &approvedAt, &approvedBy, &suspendedAt, &closedAt,
 		&sub.CreatedAt, &sub.UpdatedAt,
 	)
@@ -292,12 +314,16 @@ func (r *subsiteRepository) UpdateSubsitePolicy(ctx context.Context, id int64, i
 	if input.DailyTransferLimit != nil {
 		dailyLimit = *input.DailyTransferLimit
 	}
+	discountRate := service.NormalizeSubsiteDiscountRate(sub.DiscountRate)
+	if input.DiscountRate != nil {
+		discountRate = service.NormalizeSubsiteDiscountRate(*input.DiscountRate)
+	}
 	note := sub.AdminNote
 	if input.AdminNote != nil {
 		note = *input.AdminNote
 	}
-	const q = `UPDATE subsites SET site_name = $2, rebate_mode = $3, max_markup_ratio = $4, commission_freeze_days = $5, daily_transfer_limit = $6, admin_note = $7, updated_at = $8 WHERE id = $1`
-	if _, err := r.db.ExecContext(ctx, q, id, siteName, rebateMode, maxMarkup, freezeDays, dailyLimit, note, time.Now().UTC()); err != nil {
+	const q = `UPDATE subsites SET site_name = $2, rebate_mode = $3, max_markup_ratio = $4, commission_freeze_days = $5, daily_transfer_limit = $6, discount_rate = $7, admin_note = $8, updated_at = $9 WHERE id = $1`
+	if _, err := r.db.ExecContext(ctx, q, id, siteName, rebateMode, maxMarkup, freezeDays, dailyLimit, discountRate, note, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	return r.GetSubsiteByID(ctx, id)
@@ -505,7 +531,7 @@ SELECT s.id, s.owner_user_id, s.status, d.domain, d.status,
        s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
        s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements,
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
-       s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit
+       s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8
 FROM subsite_domains d
 JOIN subsites s ON s.id = d.subsite_id
 WHERE d.domain = $1
@@ -519,7 +545,7 @@ LIMIT 1`
 		&t.SiteName, &t.SiteSubtitle, &t.LogoURL, &t.ContactURL,
 		&t.FooterText, &t.HomeTheme, &t.HomeCustomURL, &t.TicketMinBalance, &t.ModelPlazaDescription, &showMain,
 		&t.RebateMode, &inviteEnabled, &inviteRate,
-		&t.MaxMarkupRatio, &t.CommissionFreezeDays, &t.DailyTransferLimit,
+		&t.MaxMarkupRatio, &t.CommissionFreezeDays, &t.DailyTransferLimit, &t.DiscountRate,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
@@ -618,6 +644,34 @@ func (r *subsiteRepository) SubmitApplicationAtomic(ctx context.Context, app *se
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	var userSubsiteID sql.NullInt64
+	if err := tx.QueryRowContext(ctx, `SELECT subsite_id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, app.UserID).Scan(&userSubsiteID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return service.ErrSubsiteInvalidInput
+		}
+		return err
+	}
+	if userSubsiteID.Valid && userSubsiteID.Int64 > 0 {
+		return service.ErrSubsiteDownstreamUserForbidden
+	}
+	var alreadyOwner, hasTeamConflict bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT
+			EXISTS (SELECT 1 FROM subsites WHERE owner_user_id = $1 AND status <> 'closed'),
+			(
+				EXISTS (SELECT 1 FROM enterprise_teams WHERE owner_user_id = $1 AND status <> 'closed')
+				OR EXISTS (SELECT 1 FROM enterprise_team_applications WHERE user_id = $1 AND status = 'pending')
+			)
+	`, app.UserID).Scan(&alreadyOwner, &hasTeamConflict); err != nil {
+		return err
+	}
+	if alreadyOwner {
+		return service.ErrSubsiteAlreadyExists
+	}
+	if hasTeamConflict {
+		return service.ErrSubsiteTeamConflict
+	}
 
 	if deductBalance && app.FeeAmount > 0 {
 		res, err := tx.ExecContext(ctx, `UPDATE users SET balance = balance - $2 WHERE id = $1 AND balance >= $2 AND deleted_at IS NULL`, app.UserID, app.FeeAmount)
@@ -729,6 +783,7 @@ func (r *subsiteRepository) ApproveApplicationAtomic(ctx context.Context, appID,
 		MaxMarkupRatio:        service.SubsiteDefaultMaxMarkupRatio,
 		CommissionFreezeDays:  service.SubsiteDefaultCommissionFreezeDay,
 		DailyTransferLimit:    service.SubsiteDefaultDailyTransferLimit,
+		DiscountRate:          service.SubsiteDefaultDiscountRate,
 		ApprovedAt:            &now,
 		ApprovedBy:            &adminID,
 		CreatedAt:             now,

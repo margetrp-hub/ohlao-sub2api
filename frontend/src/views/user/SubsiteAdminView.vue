@@ -48,6 +48,9 @@
           <div class="pearl-account-surface p-5">
             <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.overview.status') }}</p>
             <p class="mt-1.5 text-base font-semibold text-[var(--text)]">{{ subsiteStatusLabel(overview.subsite.status) }}</p>
+            <p class="mt-1 font-mono text-xs text-[var(--muted)]">
+              {{ t('subsite.workspace.overview.discountRate') }}: {{ (overview.subsite.discount_rate ?? 1).toFixed(2) }}x
+            </p>
           </div>
           <div class="pearl-account-surface p-5">
             <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.overview.activeDomains') }}</p>

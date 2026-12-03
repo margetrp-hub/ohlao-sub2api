@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"net"
 	"net/netip"
 	"net/url"
@@ -41,6 +42,9 @@ const (
 	SubsiteDefaultMaxMarkupRatio      = 3.0
 	SubsiteDefaultCommissionFreezeDay = 7
 	SubsiteDefaultDailyTransferLimit  = 1000.0
+	SubsiteDefaultDiscountRate        = 1.0
+	SubsiteMinDiscountRate            = 0.50
+	SubsiteMaxDiscountRate            = 1.00
 
 	SubsiteMaxMonetaryAmount   = 1e9
 	SubsiteMaxRateMultiplier   = 1000.0
@@ -85,6 +89,7 @@ var (
 	ErrSubsiteInsufficientBalance        = infraerrors.BadRequest("SUBSITE_INSUFFICIENT_BALANCE", "insufficient available balance")
 	ErrSubsiteSelfApplyDisabled          = infraerrors.Forbidden("SUBSITE_SELF_APPLY_DISABLED", "subsite self-service application is currently disabled")
 	ErrSubsiteDownstreamUserForbidden    = infraerrors.Forbidden("SUBSITE_DOWNSTREAM_USER_FORBIDDEN", "subsite users cannot apply for a subsite")
+	ErrSubsiteTeamConflict               = infraerrors.Forbidden("SUBSITE_TEAM_CONFLICT", "enterprise team accounts cannot apply for a subsite")
 	ErrSubsiteMainSiteOnly               = infraerrors.Forbidden("SUBSITE_MAIN_SITE_ONLY", "subsite self-service application is only available on the main site")
 	ErrSubsiteApplicationPending         = infraerrors.Conflict("SUBSITE_APPLICATION_PENDING", "user already has a pending subsite application")
 	ErrSubsiteApplicationNotFound        = infraerrors.NotFound("SUBSITE_APPLICATION_NOT_FOUND", "subsite application not found")
@@ -128,6 +133,31 @@ type SubsiteTenant struct {
 	MaxMarkupRatio          float64  `json:"max_markup_ratio"`
 	CommissionFreezeDays    int      `json:"commission_freeze_days"`
 	DailyTransferLimit      float64  `json:"daily_transfer_limit"`
+	DiscountRate            float64  `json:"discount_rate"`
+}
+
+// NormalizeSubsiteDiscountRate 归一化分站拿货折扣率，非法或空值回退为 1.0（原底价）。
+func NormalizeSubsiteDiscountRate(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		return SubsiteDefaultDiscountRate
+	}
+	return math.Round(v*10000) / 10000
+}
+
+// ValidateSubsiteDiscountRate 校验分站拿货折扣率处于 [0.50, 1.00] 区间。
+func ValidateSubsiteDiscountRate(v float64) error {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < SubsiteMinDiscountRate-1e-9 || v > SubsiteMaxDiscountRate+1e-9 {
+		return ErrSubsiteInvalidInput
+	}
+	return nil
+}
+
+// EffectiveSubsiteBaseRate 计算指定分站叠加拿货折扣率后的实际平台底价倍率。
+func EffectiveSubsiteBaseRate(groupFloorRate, subsiteDiscountRate float64) float64 {
+	if groupFloorRate <= 0 {
+		return groupFloorRate
+	}
+	return QuantizeUsageBillingAmount(groupFloorRate * NormalizeSubsiteDiscountRate(subsiteDiscountRate))
 }
 
 func (t *SubsiteTenant) ShouldShowMainAnnouncements() bool {

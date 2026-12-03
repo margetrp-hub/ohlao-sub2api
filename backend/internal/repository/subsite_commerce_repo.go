@@ -406,12 +406,18 @@ func (r *subsiteRepository) IssueSubsiteRedeemCodesAtomic(
 	if fundingSource == service.SubsiteRedeemFundingWallet {
 		ledgerSpread = -totalCost
 	}
-	if _, err := tx.ExecContext(ctx, `
+	var ledgerID int64
+	if err := tx.QueryRowContext(ctx, `
 		INSERT INTO subsite_commission_ledger
 			(subsite_id, source_type, source_ref_id, user_id, funding_scope,
 			 billed_amount, platform_cost, spread_amount, status, note, created_at)
 		VALUES ($1, 'redeem_code_issue', $2, $3, $4, $5, 0, $6, 'settled', $7, NOW())
-	`, subsiteID, refID, ownerUserID, fundingSource, totalCost, ledgerSpread, note); err != nil {
+		ON CONFLICT (source_type, source_ref_id) DO NOTHING
+		RETURNING id
+	`, subsiteID, refID, ownerUserID, fundingSource, totalCost, ledgerSpread, note).Scan(&ledgerID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, service.ErrSubsiteInvalidInput
+		}
 		return nil, nil, err
 	}
 
@@ -577,7 +583,7 @@ func (r *subsiteRepository) GetPaymentOrderSubsiteID(ctx context.Context, orderI
 	return &v, nil
 }
 
-func (r *subsiteRepository) RecordSubsiteRechargeStatsAtomic(ctx context.Context, subsiteID int64, rechargeAmount float64) error {
+func (r *subsiteRepository) RecordSubsiteRechargeStatsAtomic(ctx context.Context, orderID, subsiteID int64, rechargeAmount float64) error {
 	now := time.Now().UTC()
 	bucketHour := now.Truncate(time.Hour)
 	bucketDate := now.Format("2006-01-02")
@@ -587,6 +593,22 @@ func (r *subsiteRepository) RecordSubsiteRechargeStatsAtomic(ctx context.Context
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	if orderID > 0 {
+		var claimedOrderID int64
+		claimErr := tx.QueryRowContext(ctx, `
+			INSERT INTO subsite_order_stats_claims (order_id, subsite_id, amount, created_at)
+			VALUES ($1, $2, $3, NOW())
+			ON CONFLICT (order_id) DO NOTHING
+			RETURNING order_id
+		`, orderID, subsiteID, rechargeAmount).Scan(&claimedOrderID)
+		if errors.Is(claimErr, sql.ErrNoRows) {
+			return nil
+		}
+		if claimErr != nil {
+			return claimErr
+		}
+	}
 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO subsite_usage_hourly (subsite_id, bucket_time, recharge_amount, updated_at)
@@ -983,12 +1005,18 @@ func (r *subsiteRepository) TransferCommissionToSubUserAtomic(
 		return nil, 0, err
 	}
 
-	if _, err := tx.ExecContext(ctx, `
+	var ledgerID int64
+	if err := tx.QueryRowContext(ctx, `
 		INSERT INTO subsite_commission_ledger
 			(subsite_id, source_type, source_ref_id, user_id, funding_scope,
 			 billed_amount, platform_cost, spread_amount, status, note, created_at)
 		VALUES ($1, 'sub_user_transfer', $2, $3, 'sub_user', $4, 0, $5, 'settled', $6, NOW())
-	`, subsiteID, refID, targetUserID, amount, -amount, note); err != nil {
+		ON CONFLICT (source_type, source_ref_id) DO NOTHING
+		RETURNING id
+	`, subsiteID, refID, targetUserID, amount, -amount, note).Scan(&ledgerID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, 0, service.ErrSubsiteInvalidInput
+		}
 		return nil, 0, err
 	}
 
@@ -1073,12 +1101,18 @@ func (r *subsiteRepository) AdminAdjustSubsiteWalletAtomic(
 		return nil, err
 	}
 
-	if _, err := tx.ExecContext(ctx, `
+	var ledgerID int64
+	if err := tx.QueryRowContext(ctx, `
 		INSERT INTO subsite_commission_ledger
 			(subsite_id, source_type, source_ref_id, funding_scope,
 			 billed_amount, platform_cost, spread_amount, status, note, created_at)
 		VALUES ($1, 'admin_adjust', $2, $3, $4, 0, $5, 'settled', $6, NOW())
-	`, subsiteID, refID, action, ledgerBilled, ledgerSpread, note); err != nil {
+		ON CONFLICT (source_type, source_ref_id) DO NOTHING
+		RETURNING id
+	`, subsiteID, refID, action, ledgerBilled, ledgerSpread, note).Scan(&ledgerID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrSubsiteInvalidInput
+		}
 		return nil, err
 	}
 

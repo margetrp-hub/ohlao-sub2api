@@ -470,3 +470,133 @@ func TestBatchUpsertOwnerGroupConfigs(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, views, 2)
 }
+
+func TestSubsiteOwnerDiscountPricingAndSpread(t *testing.T) {
+	ctx := context.Background()
+
+	require.InDelta(t, 0.97, EffectiveSubsiteBaseRate(1.0, 0.97), 1e-8)
+	require.InDelta(t, 0.94, EffectiveSubsiteBaseRate(1.0, 0.94), 1e-8)
+	require.InDelta(t, 1.0, EffectiveSubsiteBaseRate(1.0, 0), 1e-8)
+	require.ErrorIs(t, ValidateSubsiteDiscountRate(0.49), ErrSubsiteInvalidInput)
+	require.ErrorIs(t, ValidateSubsiteDiscountRate(1.01), ErrSubsiteInvalidInput)
+	require.NoError(t, ValidateSubsiteDiscountRate(0.94))
+
+	l3Subsite := &Subsite{
+		ID:             12,
+		OwnerUserID:    120,
+		Status:         SubsiteStatusActive,
+		MaxMarkupRatio: 3.0,
+		DiscountRate:   0.94,
+	}
+	repo := &stubM2SubsiteRepo{
+		userSubsite: map[int64]int64{1200: 12},
+		distGroups: []DistributableGroupItem{
+			{ID: 1, Name: "Claude", Platform: PlatformAnthropic, Status: StatusActive, RateMultiplier: 1.0, SubsiteDistributable: true, EffectiveBaseRate: 1.0},
+		},
+		pricing: map[string]*SubsiteBillingResolution{
+			subsiteRateKey(12, 1200, 1): {
+				SubsiteID:        12,
+				OwnerUserID:      120,
+				SubsiteStatus:    SubsiteStatusActive,
+				MaxMarkupRatio:   3.0,
+				Distributable:    true,
+				GroupEnabled:     true,
+				PlatformBaseRate: 0.94,
+				SubsiteRate:      1.0,
+				EffectiveRate:    1.0,
+				FreezeDays:       7,
+			},
+		},
+	}
+	svc := NewSubsiteService(repo, nil, &config.Config{}, nil)
+
+	// 低于 0.94 禁止
+	_, err := svc.UpsertOwnerGroupConfig(ctx, l3Subsite, 120, 1, SubsiteGroupConfigUpsertInput{Enabled: true, RateMultiplier: 0.93}, "127.0.0.1")
+	require.ErrorIs(t, err, ErrSubsiteRateOutOfRange)
+
+	// 可下调至 0.94，最高上限仍为 1.0 * 3.0 = 3.0
+	cfgLow, err := svc.UpsertOwnerGroupConfig(ctx, l3Subsite, 120, 1, SubsiteGroupConfigUpsertInput{Enabled: true, RateMultiplier: 0.94}, "127.0.0.1")
+	require.NoError(t, err)
+	require.InDelta(t, 0.94, cfgLow.RateMultiplier, 1e-8)
+
+	cfgHigh, err := svc.UpsertOwnerGroupConfig(ctx, l3Subsite, 120, 1, SubsiteGroupConfigUpsertInput{Enabled: true, RateMultiplier: 3.0}, "127.0.0.1")
+	require.NoError(t, err)
+	require.InDelta(t, 3.0, cfgHigh.RateMultiplier, 1e-8)
+
+	// 下游按 1.00 消费 $10.00 时，L3 站长(0.94) 自动获得 6% 批发差价分润 ($0.60)，平台结算成本 $9.40
+	svc.RecordUsageCommission(ctx, SubsiteUsageCommissionInput{
+		RequestID:    "req-l3-spread-1",
+		UserID:       1200,
+		GroupID:      1,
+		BilledAmount: 10.0,
+		TotalTokens:  5000,
+		OccurredAt:   time.Now().UTC(),
+	})
+	require.InDelta(t, 0.60, repo.wallet.FrozenCommission, 1e-8)
+	require.InDelta(t, 0.60, repo.wallet.TotalEarned, 1e-8)
+}
+
+func TestUserMembership_SubsiteOwnerDiscount9Cols(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+	usageSvc := NewUsageService(nil, nil, client, nil)
+
+	tiers := defaultMembershipTiers()
+	tiersJSON, err := json.Marshal(tiers)
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	cols := []string{"amount", "complete", "since", "now", "tiers", "subsite_id", "is_subsite_owner", "team_discount", "subsite_owner_discount"}
+
+	// L2 分站站长本人享 0.97 拿货折，名称为"分站站长"
+	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(901)).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(5000.0, true, now, now, string(tiersJSON), nil, true, nil, 0.97))
+	mL2, err := usageSvc.GetUserMembership(context.Background(), 901)
+	require.NoError(t, err)
+	require.Equal(t, "分站站长", mL2.Tier.Name)
+	require.InDelta(t, 0.97, mL2.Tier.Discount, 1e-10)
+
+	// L1 站长 (1.00) 返回 Discount=1.00
+	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(902)).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(5000.0, true, now, now, string(tiersJSON), nil, true, nil, 1.0))
+	mL1, err := usageSvc.GetUserMembership(context.Background(), 902)
+	require.NoError(t, err)
+	require.InDelta(t, 1.0, mL1.Tier.Discount, 1e-10)
+
+	// 分站下游用户保持 1.00 无 C 端会员折
+	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(903)).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(5000.0, true, now, now, string(tiersJSON), int64(12), false, nil, nil))
+	mDown, err := usageSvc.GetUserMembership(context.Background(), 903)
+	require.NoError(t, err)
+	require.InDelta(t, 1.0, mDown.Tier.Discount, 1e-10)
+
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestPaymentService_IsUserEligibleForC2CRechargeBonus_FailClosed(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+	ps := &PaymentService{entClient: client}
+
+	// 普通 C 端用户返回 true
+	mock.ExpectQuery("SELECT").WithArgs(int64(101)).
+		WillReturnRows(sqlmock.NewRows([]string{"eligible"}).AddRow(true))
+	require.True(t, ps.IsUserEligibleForC2CRechargeBonus(context.Background(), 101))
+
+	// 数据库查询失败必须 fail-closed 返回 false
+	mock.ExpectQuery("SELECT").WithArgs(int64(102)).
+		WillReturnError(context.DeadlineExceeded)
+	require.False(t, ps.IsUserEligibleForC2CRechargeBonus(context.Background(), 102))
+
+	// 未查到用户必须 fail-closed 返回 false
+	mock.ExpectQuery("SELECT").WithArgs(int64(103)).
+		WillReturnRows(sqlmock.NewRows([]string{"eligible"}))
+	require.False(t, ps.IsUserEligibleForC2CRechargeBonus(context.Background(), 103))
+
+	require.NoError(t, mock.ExpectationsWereMet())
+}

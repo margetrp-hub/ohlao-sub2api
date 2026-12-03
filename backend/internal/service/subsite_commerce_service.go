@@ -549,7 +549,7 @@ func (s *SubsiteService) RecordSubsiteRechargeStats(ctx context.Context, orderID
 	if cleanAmt <= 0 {
 		return nil
 	}
-	return s.repo.RecordSubsiteRechargeStatsAtomic(ctx, subsiteID, cleanAmt)
+	return s.repo.RecordSubsiteRechargeStatsAtomic(ctx, orderID, subsiteID, cleanAmt)
 }
 
 // RecordOrderRebateIfApplicable handles subsite recharge rebates and suppresses duplicate main-site affiliate rebates.

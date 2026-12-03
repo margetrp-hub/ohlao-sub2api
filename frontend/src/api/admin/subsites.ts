@@ -49,6 +49,7 @@ export interface SubsiteItem {
   max_markup_ratio: number
   commission_freeze_days: number
   daily_transfer_limit: number
+  discount_rate?: number
   admin_note: string
   approved_at?: string | null
   suspended_at?: string | null
@@ -183,6 +184,7 @@ export async function create(payload: {
   max_markup_ratio?: number
   commission_freeze_days?: number
   daily_transfer_limit?: number
+  discount_rate?: number
   admin_note?: string
 }): Promise<SubsiteItem> {
   const { data } = await apiClient.post<SubsiteItem>('/admin/subsites', payload)
@@ -217,6 +219,7 @@ export async function updatePolicy(
     max_markup_ratio?: number
     commission_freeze_days?: number
     daily_transfer_limit?: number
+    discount_rate?: number
     admin_note?: string
   },
 ): Promise<SubsiteItem> {
