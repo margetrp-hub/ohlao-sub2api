@@ -260,6 +260,29 @@ func TestCompareVersionsNormalizesOHLAOBinaryAndReleaseTagIdentities(t *testing.
 	), 0)
 }
 
+func TestCompareVersions_UpstreamScopedShortRevisions(t *testing.T) {
+	require.Equal(t, 0, compareVersions("0.2.26+OL.1", "v0.2.26-OL.1"))
+	require.Equal(t, 0, compareVersions("0.2.26+OL.1", "v0.2.26-OL.1.0"))
+	require.Less(t, compareVersions("0.2.26+OL.r107", "v0.2.26-OL.1"), 0)
+	require.Greater(t, compareVersions("0.2.26+OL.1", "v0.2.26-OL-r107"), 0)
+
+	ordered := []string{
+		"0.2.26+OL.r106",
+		"0.2.26+OL.r107",
+		"0.2.26+OL.1",
+		"0.2.26+OL.1.1",
+		"0.2.26+OL.1.2",
+		"0.2.26+OL.1.10",
+		"0.2.26+OL.2",
+		"0.2.26+OL.10",
+		"0.2.27+OL.1",
+	}
+	for i := 0; i < len(ordered)-1; i++ {
+		require.Less(t, compareVersions(ordered[i], ordered[i+1]), 0, "expected %s < %s", ordered[i], ordered[i+1])
+		require.Greater(t, compareVersions(ordered[i+1], ordered[i]), 0, "expected %s > %s", ordered[i+1], ordered[i])
+	}
+}
+
 func TestUpdateServiceRollbackToVersionRejectsDisallowedTargets(t *testing.T) {
 	releases := []*GitHubRelease{
 		{TagName: "v0.1.148"},

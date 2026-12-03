@@ -745,6 +745,10 @@ const currentVersion = computed(() => appStore.currentVersion || props.version |
 // OHLAO_COMPACT_VERSION_BADGE
 function formatReleaseVersion(value: string): string {
   const normalized = value.trim().replace(/^v/i, '')
+  const olShort = normalized.match(/^(\d+\.\d+\.\d+)\+(?:OL|ohlao)\.(\d+(?:\.\d+)*)$/i)
+  if (olShort) {
+    return `${olShort[1]}-OL.${olShort[2]}`
+  }
   const olBuild = normalized.match(/^(\d+\.\d+\.\d+)\+(?:OL|ohlao)(?:\.[0-9.]+)?\.r(\d+)$/i)
   return olBuild ? `${olBuild[1]}-OL-r${olBuild[2]}` : normalized
 }

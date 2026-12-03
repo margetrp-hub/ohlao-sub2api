@@ -813,22 +813,40 @@ func compareVersionSuffix(current, latest string) int {
 		return 1
 	}
 
-	currentTokens := strings.FieldsFunc(current, func(r rune) bool { return r == '.' || r == '-' || r == '_' })
-	latestTokens := strings.FieldsFunc(latest, func(r rune) bool { return r == '.' || r == '-' || r == '_' })
+	currentTokens := splitNormalizedVersionTokens(current)
+	latestTokens := splitNormalizedVersionTokens(latest)
 	for i := 0; i < len(currentTokens) && i < len(latestTokens); i++ {
 		left, right := currentTokens[i], latestTokens[i]
 		if left == right {
 			continue
 		}
-		if strings.HasPrefix(left, "r") && strings.HasPrefix(right, "r") {
-			leftNumber, leftErr := strconv.Atoi(strings.TrimPrefix(left, "r"))
-			rightNumber, rightErr := strconv.Atoi(strings.TrimPrefix(right, "r"))
-			if leftErr == nil && rightErr == nil && leftNumber != rightNumber {
-				if leftNumber < rightNumber {
+		leftNum, leftIsUint := parseUintToken(left)
+		rightNum, rightIsUint := parseUintToken(right)
+		leftLegacyNum, leftIsLegacyR := parseLegacyRToken(left)
+		rightLegacyNum, rightIsLegacyR := parseLegacyRToken(right)
+
+		switch {
+		case leftIsUint && rightIsUint:
+			if leftNum != rightNum {
+				if leftNum < rightNum {
 					return -1
 				}
 				return 1
 			}
+			continue
+		case leftIsLegacyR && rightIsLegacyR:
+			if leftLegacyNum != rightLegacyNum {
+				if leftLegacyNum < rightLegacyNum {
+					return -1
+				}
+				return 1
+			}
+			continue
+		case leftIsUint && rightIsLegacyR:
+			// 新制跟随上游短号（OL.1 / OL.1.1）严格大于历史旧制累加号（OL.r107）
+			return 1
+		case leftIsLegacyR && rightIsUint:
+			return -1
 		}
 		if left < right {
 			return -1
@@ -838,5 +856,50 @@ func compareVersionSuffix(current, latest string) int {
 	if len(currentTokens) < len(latestTokens) {
 		return -1
 	}
-	return 1
+	if len(currentTokens) > len(latestTokens) {
+		return 1
+	}
+	return 0
+}
+
+func splitNormalizedVersionTokens(s string) []string {
+	tokens := strings.FieldsFunc(s, func(r rune) bool { return r == '.' || r == '-' || r == '_' })
+	if len(tokens) > 2 && tokens[0] == "ol" {
+		allNumeric := true
+		for _, tok := range tokens[1:] {
+			if _, ok := parseUintToken(tok); !ok {
+				allNumeric = false
+				break
+			}
+		}
+		if allNumeric {
+			for len(tokens) > 2 && tokens[len(tokens)-1] == "0" {
+				tokens = tokens[:len(tokens)-1]
+			}
+		}
+	}
+	return tokens
+}
+
+func parseUintToken(tok string) (int, bool) {
+	if tok == "" {
+		return 0, false
+	}
+	for i := 0; i < len(tok); i++ {
+		if tok[i] < '0' || tok[i] > '9' {
+			return 0, false
+		}
+	}
+	v, err := strconv.Atoi(tok)
+	if err != nil {
+		return 0, false
+	}
+	return v, true
+}
+
+func parseLegacyRToken(tok string) (int, bool) {
+	if !strings.HasPrefix(tok, "r") {
+		return 0, false
+	}
+	return parseUintToken(strings.TrimPrefix(tok, "r"))
 }

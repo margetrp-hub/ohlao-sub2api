@@ -50,6 +50,8 @@ function render(compact = true, brand = false) {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.isAdmin = true
+  app.currentVersion = '0.2.1+OL.r2'
+  app.latestVersion = '0.2.1-OL-r3'
   app.hasUpdate = true
   route.fullPath = '/keys'
   useUiTheme().setUiTheme('pearl')
@@ -191,5 +193,20 @@ describe('VersionBadge Pearl update entry', () => {
     route.fullPath = '/subscriptions'
     await flushPromises()
     expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('formats upstream-scoped short OL.x revisions cleanly while preserving legacy -OL-rN support', async () => {
+    app.currentVersion = '0.2.26+OL.1'
+    app.latestVersion = '0.2.26-OL.1.1'
+    render(false)
+    expect(wrapper.get('button').text()).toContain('v0.2.26-OL.1')
+    await wrapper.get('button').trigger('click')
+    expect(panel().text()).toContain('v0.2.26-OL.1.1')
+
+    wrapper.unmount()
+    app.currentVersion = '0.2.26+OL.1.2'
+    app.hasUpdate = false
+    render(false)
+    expect(wrapper.get('button').text()).toContain('v0.2.26-OL.1.2')
   })
 })
