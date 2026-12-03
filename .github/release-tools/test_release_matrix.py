@@ -185,7 +185,25 @@ class ReleaseMatrixTest(unittest.TestCase):
                     self.assertIn('fixturehub/sub2api:9.8', log)
                     self.assertIn('ghcr.io/exampleowner/sub2api:9', log)
 
-
+    def test_custom_repository_name_is_preserved_in_ghcr_tag(self):
+        self.assertEqual(
+            release.archive_name('0.2.26-OL.1', {'goos': 'linux', 'goarch': 'amd64'}),
+            'sub2api_0.2.26-OL.1_linux_amd64.tar.gz',
+        )
+        fake_bin = Path('bin')
+        fake_bin.mkdir()
+        docker = fake_bin / 'docker'
+        docker.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOCKER_LOG"\n')
+        docker.chmod(0o755)
+        log_path = Path('docker-custom-repo.log').resolve()
+        env = {**os.environ, 'PATH': str(fake_bin.resolve()) + os.pathsep + os.environ['PATH'],
+               'DOCKER_LOG': str(log_path), 'RUNNER_TEMP': self.temp.name,
+               'RELEASE_VERSION': '0.2.26-OL.1', 'RELEASE_SHA': 'a' * 40, 'GITHUB_REPOSITORY': 'Margetrp-Hub/ohlao-sub2api',
+               'DRY_RUN': 'true', 'SIMPLE_RELEASE': 'false', 'DOCKERHUB_USERNAME': 'skip'}
+        subprocess.run(['bash', str(ROOT / '.github/release-tools/release-images.sh')], env=env, check=True)
+        log = log_path.read_text()
+        self.assertIn('ghcr.io/margetrp-hub/ohlao-sub2api:0.2.26-OL.1-amd64', log)
+        self.assertIn('ghcr.io/margetrp-hub/ohlao-sub2api:0.2.26-OL.1-arm64', log)
 
 if __name__ == '__main__':
     unittest.main()
