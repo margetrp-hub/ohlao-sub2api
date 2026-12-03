@@ -23,15 +23,16 @@ func NewSubsiteAdminHandler(subsiteService *service.SubsiteService) *SubsiteAdmi
 }
 
 type updateSubsiteBrandingRequest struct {
-	SiteName              *string `json:"site_name"`
-	SiteSubtitle          *string `json:"site_subtitle"`
-	LogoURL               *string `json:"logo_url"`
-	ContactURL            *string `json:"contact_url"`
-	FooterText            *string `json:"footer_text"`
-	HomeTheme             *string `json:"home_theme"`
-	HomeCustomURL         *string `json:"home_custom_url"`
-	ModelPlazaDescription *string `json:"model_plaza_description"`
-	ShowMainAnnouncements *bool   `json:"show_main_announcements"`
+	SiteName              *string  `json:"site_name"`
+	SiteSubtitle          *string  `json:"site_subtitle"`
+	LogoURL               *string  `json:"logo_url"`
+	ContactURL            *string  `json:"contact_url"`
+	FooterText            *string  `json:"footer_text"`
+	HomeTheme             *string  `json:"home_theme"`
+	HomeCustomURL         *string  `json:"home_custom_url"`
+	TicketMinBalance      *float64 `json:"ticket_min_balance"`
+	ModelPlazaDescription *string  `json:"model_plaza_description"`
+	ShowMainAnnouncements *bool    `json:"show_main_announcements"`
 }
 
 type addSubsiteDomainRequest struct {
@@ -95,6 +96,7 @@ func (h *SubsiteAdminHandler) UpdateBranding(c *gin.Context) {
 		FooterText:            req.FooterText,
 		HomeTheme:             req.HomeTheme,
 		HomeCustomURL:         req.HomeCustomURL,
+		TicketMinBalance:      req.TicketMinBalance,
 		ModelPlazaDescription: req.ModelPlazaDescription,
 		ShowMainAnnouncements: req.ShowMainAnnouncements,
 	}, ip.GetClientIP(c))

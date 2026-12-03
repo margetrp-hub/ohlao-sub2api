@@ -124,6 +124,22 @@
               <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.modelPlazaDesc') }}</label>
               <textarea v-model="brandForm.model_plaza_description" rows="3" class="input w-full" :disabled="isReadOnly" />
             </div>
+            <div>
+              <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.ticketMinBalance') }}</label>
+              <div class="relative max-w-xs">
+                <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[var(--muted)]">$</span>
+                <input
+                  v-model.number="brandForm.ticket_min_balance"
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step="0.01"
+                  class="input w-full pl-7"
+                  :disabled="isReadOnly"
+                />
+              </div>
+              <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.ticketMinBalanceHint') }}</p>
+            </div>
             <div class="flex items-center gap-2.5 text-sm">
               <Toggle
                 v-model="brandForm.show_main_announcements"
@@ -1367,6 +1383,7 @@ const brandForm = reactive({
   footer_text: '',
   home_theme: 'flagship' as 'flagship' | 'classic' | 'custom',
   home_custom_url: '',
+  ticket_min_balance: 0,
   model_plaza_description: '',
   show_main_announcements: true,
 })
@@ -1402,6 +1419,7 @@ async function loadOverview(): Promise<void> {
         ? data.subsite.home_theme
         : 'flagship'
     brandForm.home_custom_url = data.subsite.home_custom_url || ''
+    brandForm.ticket_min_balance = Math.max(0, Number(data.subsite.ticket_min_balance ?? 0) || 0)
     brandForm.model_plaza_description = data.subsite.model_plaza_description || ''
     brandForm.show_main_announcements = data.subsite.show_main_announcements
   } catch (err: unknown) {
@@ -1836,7 +1854,10 @@ async function submitTransfer(): Promise<void> {
 async function saveBranding(): Promise<void> {
   saving.value = true
   try {
-    await subsiteAdminAPI.updateBrand({ ...brandForm })
+    await subsiteAdminAPI.updateBrand({
+      ...brandForm,
+      ticket_min_balance: Math.max(0, Math.round((Number(brandForm.ticket_min_balance) || 0) * 100) / 100),
+    })
     appStore.showSuccess(t('subsite.workspace.brand.saveSuccess'))
     await loadOverview()
   } catch (err) {

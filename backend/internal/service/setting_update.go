@@ -450,6 +450,12 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	// 工单系统与邮件提醒开关
 	updates[SettingKeyTicketEnabled] = strconv.FormatBool(settings.TicketEnabled)
 	updates[SettingKeyTicketEmailNotifyEnabled] = strconv.FormatBool(settings.TicketEmailNotifyEnabled)
+	minTicketBalance := settings.TicketMinBalance
+	if math.IsNaN(minTicketBalance) || math.IsInf(minTicketBalance, 0) || minTicketBalance < 0 {
+		minTicketBalance = 0
+	}
+	minTicketBalance = math.Round(minTicketBalance*100) / 100
+	updates[SettingKeyTicketMinBalance] = strconv.FormatFloat(minTicketBalance, 'f', -1, 64)
 
 	// 企业团队系统总开关
 	updates[SettingKeyTeamEnabled] = strconv.FormatBool(settings.TeamEnabled)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -368,9 +369,10 @@ type UpdateSettingsRequest struct {
 	SubsiteEnabled *bool `json:"subsite_enabled"`
 
 	// 工单系统与邮件提醒开关
-	TicketEnabled            *bool `json:"ticket_enabled"`
-	TicketEmailNotifyEnabled *bool `json:"ticket_email_notify_enabled"`
-	TeamEnabled              *bool `json:"team_enabled"`
+	TicketEnabled            *bool    `json:"ticket_enabled"`
+	TicketEmailNotifyEnabled *bool    `json:"ticket_email_notify_enabled"`
+	TicketMinBalance         *float64 `json:"ticket_min_balance"`
+	TeamEnabled              *bool    `json:"team_enabled"`
 
 	// 风控中心功能开关
 	RiskControlEnabled *bool `json:"risk_control_enabled"`
@@ -804,6 +806,10 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			response.BadRequest(c, "Cannot enable TOTP: TOTP_ENCRYPTION_KEY environment variable must be configured first. Generate a key with 'openssl rand -hex 32' and set it in your environment.")
 			return
 		}
+	}
+	if req.TicketMinBalance != nil && (math.IsNaN(*req.TicketMinBalance) || math.IsInf(*req.TicketMinBalance, 0) || *req.TicketMinBalance < 0 || *req.TicketMinBalance > 1000000) {
+		response.BadRequest(c, "ticket_min_balance must be between 0 and 1000000")
+		return
 	}
 	loginAgreementMode := strings.ToLower(strings.TrimSpace(req.LoginAgreementMode))
 	if loginAgreementMode == "" {
@@ -2040,6 +2046,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.TicketEmailNotifyEnabled
 		}(),
+		TicketMinBalance: func() float64 {
+			if req.TicketMinBalance != nil {
+				return math.Round(*req.TicketMinBalance*100) / 100
+			}
+			return previousSettings.TicketMinBalance
+		}(),
 		TeamEnabled: func() bool {
 			if req.TeamEnabled != nil {
 				return *req.TeamEnabled
@@ -2486,6 +2498,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 
 		TicketEnabled:            updatedSettings.TicketEnabled,
 		TicketEmailNotifyEnabled: updatedSettings.TicketEmailNotifyEnabled,
+		TicketMinBalance:         updatedSettings.TicketMinBalance,
 		TeamEnabled:              updatedSettings.TeamEnabled,
 
 		RiskControlEnabled:          updatedSettings.RiskControlEnabled,

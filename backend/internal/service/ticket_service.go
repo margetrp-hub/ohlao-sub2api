@@ -276,6 +276,7 @@ type TicketRepository interface {
 	ListInvoiceProfiles(ctx context.Context, userID int64) ([]InvoiceProfile, error)
 	UpsertInvoiceProfile(ctx context.Context, userID int64, profile InvoiceProfile) (*InvoiceProfile, error)
 	DeleteInvoiceProfile(ctx context.Context, userID, profileID int64) error
+	GetUserBalance(ctx context.Context, userID int64) (float64, error)
 }
 
 type TicketService struct {
@@ -343,6 +344,28 @@ func (s *TicketService) IsEnabled(ctx context.Context) bool {
 		return TicketEnabledDefault
 	}
 	return s.settingSvc.IsTicketEnabled(ctx)
+}
+
+// ResolveEffectiveMinBalance 计算当前用户在主站或所属分站下的工单发起最低余额门槛（USD，0 = 不限制）。
+// 分站规则独立生效：分站设为 0 即分站不限制，不回退主站全局门槛。
+func (s *TicketService) ResolveEffectiveMinBalance(ctx context.Context, subsiteID *int64) float64 {
+	if s == nil {
+		return 0
+	}
+	if subsiteID != nil && *subsiteID > 0 && s.subsiteSvc != nil {
+		v, err := s.subsiteSvc.GetSubsiteTicketMinBalance(ctx, *subsiteID)
+		if err != nil {
+			return 0
+		}
+		if v > 0 {
+			return v
+		}
+		return 0
+	}
+	if s.settingSvc != nil {
+		return s.settingSvc.GetTicketMinBalance(ctx)
+	}
+	return 0
 }
 
 func (s *TicketService) isEmailNotifyEnabled(ctx context.Context) bool {
@@ -653,6 +676,20 @@ func (s *TicketService) CreateUserTicket(ctx context.Context, input CreateTicket
 			if !isInvoice {
 				handlerScope = TicketHandlerScopeSubsiteOwner
 			}
+		}
+	}
+
+	minBalance := s.ResolveEffectiveMinBalance(ctx, subsiteID)
+	if minBalance > 0 {
+		balance, err := s.repo.GetUserBalance(ctx, input.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if balance+1e-9 < minBalance {
+			return nil, infraerrors.Forbidden(
+				"TICKET_MIN_BALANCE_REQUIRED",
+				fmt.Sprintf("账户余额满 $%.2f 才可发起工单，请先充值后再提交 · 当前余额 $%.2f", minBalance, balance),
+			)
 		}
 	}
 

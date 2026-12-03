@@ -216,6 +216,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeySubsiteEnabled:                "false",
 		SettingKeyTicketEnabled:                 "true",
 		SettingKeyTicketEmailNotifyEnabled:      "true",
+		SettingKeyTicketMinBalance:              "0",
 		SettingKeyTeamEnabled:                   "true",
 		SettingKeyAffiliateAdminRechargeEnabled: strconv.FormatBool(AdminRechargeRebateEnabledDefault),
 
@@ -849,6 +850,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	// 工单系统与邮件提醒开关（默认开启；显式 false 才关闭）
 	result.TicketEnabled = !isFalseSettingValue(settings[SettingKeyTicketEnabled])
 	result.TicketEmailNotifyEnabled = !isFalseSettingValue(settings[SettingKeyTicketEmailNotifyEnabled])
+	result.TicketMinBalance = parseNonNegativeSettingAmount(settings[SettingKeyTicketMinBalance])
 
 	// 企业团队系统总开关（默认开启；显式 false 才关闭）
 	result.TeamEnabled = !isFalseSettingValue(settings[SettingKeyTeamEnabled])

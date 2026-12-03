@@ -289,6 +289,7 @@ export interface PublicSettings {
   affiliate_enabled: boolean
   subsite_enabled?: boolean
   ticket_enabled?: boolean
+  ticket_min_balance?: number
   team_enabled?: boolean
   team_self_apply_enabled?: boolean
   allow_user_view_error_requests?: boolean

@@ -760,6 +760,7 @@ export interface SystemSettings {
   // Support Ticket (工单系统) feature switches
   ticket_enabled: boolean;
   ticket_email_notify_enabled: boolean;
+  ticket_min_balance: number;
 
   // Enterprise Team (企业团队) feature switch
   team_enabled: boolean;
@@ -1082,6 +1083,7 @@ export interface UpdateSettingsRequest {
   // Support Ticket (工单系统) feature switches
   ticket_enabled?: boolean;
   ticket_email_notify_enabled?: boolean;
+  ticket_min_balance?: number;
 
   // Enterprise Team (企业团队) feature switch
   team_enabled?: boolean;

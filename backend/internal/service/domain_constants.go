@@ -31,6 +31,7 @@ const (
 	SubsiteEnabledDefault               = false // 分站系统总开关默认关闭
 	TicketEnabledDefault                = true  // 工单系统总开关默认开启
 	TicketEmailNotifyEnabledDefault     = true  // 工单邮件提醒默认开启
+	TicketMinBalanceDefault             = 0.0   // 发起工单最低余额门槛默认值（0 = 不限制）
 	TeamEnabledDefault                  = true  // 企业团队系统总开关默认开启
 	AffiliateRebateFreezeHoursDefault   = 0     // 0 = 不冻结（向后兼容）
 	AffiliateRebateFreezeHoursMax       = 720   // 最大 30 天
@@ -236,6 +237,7 @@ const (
 	SettingKeySubsiteEnabled                      = "subsite_enabled"                  // 分站系统功能总开关
 	SettingKeyTicketEnabled                       = "ticket_enabled"                   // 工单系统功能总开关
 	SettingKeyTicketEmailNotifyEnabled            = "ticket_email_notify_enabled"      // 工单邮件提醒开关
+	SettingKeyTicketMinBalance                    = "ticket_min_balance"               // 发起工单最低账户余额门槛（0 = 不限制）
 	SettingKeyTeamEnabled                         = "team_enabled"                     // 企业团队系统总开关
 	SettingKeyTeamSelfApplyEnabled                = "team_self_apply_enabled"          // 企业团队自助申请开关
 	SettingKeyTeamSelfApplyAutoApprove            = "team_self_apply_auto_approve"     // 企业团队自动审批开关

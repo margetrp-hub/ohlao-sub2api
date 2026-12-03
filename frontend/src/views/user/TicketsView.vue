@@ -10,6 +10,8 @@
           <button
             v-if="appStore.ticketEnabled"
             class="btn btn-secondary"
+            :disabled="isBelowMinBalance"
+            :class="{ 'cursor-not-allowed opacity-50': isBelowMinBalance }"
             @click="openCreateModal('invoice')"
           >
             <Receipt :size="15" />
@@ -18,6 +20,8 @@
           <button
             v-if="appStore.ticketEnabled"
             class="btn btn-primary"
+            :disabled="isBelowMinBalance"
+            :class="{ 'cursor-not-allowed opacity-50': isBelowMinBalance }"
             @click="openCreateModal('billing')"
           >
             <Plus :size="15" />
@@ -28,6 +32,31 @@
 
       <div class="space-y-4">
         <p class="text-sm text-[var(--muted)]">{{ t('tickets.user.subtitle') }}</p>
+
+        <div
+          v-if="appStore.ticketEnabled && isBelowMinBalance"
+          data-testid="ticket-min-balance-banner"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+        >
+          <div class="flex items-center gap-2.5">
+            <AlertCircle :size="17" class="shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              {{
+                t('tickets.user.minBalanceBanner', {
+                  min: formatUsdAmount(minTicketBalance),
+                  current: formatUsdAmount(currentUserBalance),
+                })
+              }}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm shrink-0"
+            @click="goToRecharge"
+          >
+            {{ t('tickets.user.goRecharge') }}
+          </button>
+        </div>
 
         <!-- Filter Bar -->
         <div class="pearl-account-surface flex flex-wrap items-center gap-2 p-3">
@@ -558,7 +587,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CheckCircle2, MessageSquare, Plus, Receipt, RefreshCw, Send } from '@lucide/vue'
+import { useRouter } from 'vue-router'
+import { AlertCircle, CheckCircle2, MessageSquare, Plus, Receipt, RefreshCw, Send } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -581,8 +611,24 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 
 const { t } = useI18n()
+const router = useRouter()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+
+const minTicketBalance = computed(() => appStore.ticketMinBalance)
+const currentUserBalance = computed(() => Number(authStore.user?.balance ?? 0))
+const isBelowMinBalance = computed(
+  () => minTicketBalance.value > 0 && currentUserBalance.value + 1e-9 < minTicketBalance.value,
+)
+
+function formatUsdAmount(value: number): string {
+  const num = Number(value) || 0
+  return num < 0 ? `-$${Math.abs(num).toFixed(2)}` : `$${num.toFixed(2)}`
+}
+
+function goToRecharge(): void {
+  void router.push('/purchase')
+}
 
 const loading = ref(false)
 const detailLoading = ref(false)
@@ -891,6 +937,15 @@ async function selectTicket(id: number): Promise<void> {
 }
 
 function openCreateModal(defaultCategory: TicketCategory = 'billing'): void {
+  if (isBelowMinBalance.value) {
+    appStore.showError(
+      t('tickets.user.minBalanceBanner', {
+        min: formatUsdAmount(minTicketBalance.value),
+        current: formatUsdAmount(currentUserBalance.value),
+      }),
+    )
+    return
+  }
   createForm.subject = ''
   createForm.category = defaultCategory
   createForm.priority = 'normal'
@@ -983,6 +1038,7 @@ async function confirmCloseTicket(): Promise<void> {
 }
 
 onMounted(() => {
+  void authStore.refreshUser?.().catch(() => undefined)
   void loadTickets(1)
 })
 </script>

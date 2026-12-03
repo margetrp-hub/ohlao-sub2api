@@ -419,6 +419,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 
 		TicketEnabled:            settings.TicketEnabled,
 		TicketEmailNotifyEnabled: settings.TicketEmailNotifyEnabled,
+		TicketMinBalance:         settings.TicketMinBalance,
 		TeamEnabled:              settings.TeamEnabled,
 
 		AccountSchedulingThresholds: settings.AccountSchedulingThresholds,

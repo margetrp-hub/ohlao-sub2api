@@ -609,6 +609,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.TicketEmailNotifyEnabled != after.TicketEmailNotifyEnabled {
 		changed = append(changed, "ticket_email_notify_enabled")
 	}
+	if before.TicketMinBalance != after.TicketMinBalance {
+		changed = append(changed, "ticket_min_balance")
+	}
 	if before.TeamEnabled != after.TeamEnabled {
 		changed = append(changed, "team_enabled")
 	}

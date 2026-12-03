@@ -4,6 +4,8 @@ export default {
       title: 'Support Tickets',
       subtitle: 'Submit billing, API, or account questions with screenshots and email notifications.',
       newTicket: 'New Ticket',
+      minBalanceBanner: 'A minimum account balance of {min} is required to submit a ticket. Please top up first · Current balance: {current}',
+      goRecharge: 'Top Up Now',
       empty: 'No tickets yet',
       emptyHint: 'Need help with billing, API errors, or account limits? Open a ticket and attach screenshots.',
       selectTicket: 'Select a ticket on the left to view messages',

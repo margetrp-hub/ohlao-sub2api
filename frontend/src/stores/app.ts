@@ -76,6 +76,7 @@ export const useAppStore = defineStore('app', () => {
   const subsiteHomeTheme = computed(() => cachedPublicSettings.value?.subsite_home_theme || 'flagship')
   const subsiteHomeCustomURL = computed(() => cachedPublicSettings.value?.subsite_home_custom_url || '')
   const ticketEnabled = computed(() => cachedPublicSettings.value?.ticket_enabled !== false)
+  const ticketMinBalance = computed(() => Math.max(0, Number(cachedPublicSettings.value?.ticket_min_balance ?? 0) || 0))
   const teamEnabled = computed(() => cachedPublicSettings.value?.team_enabled !== false)
   const teamSelfApplyEnabled = computed(() => cachedPublicSettings.value?.team_self_apply_enabled ?? true)
 
@@ -552,6 +553,7 @@ export const useAppStore = defineStore('app', () => {
     subsiteHomeTheme,
     subsiteHomeCustomURL,
     ticketEnabled,
+    ticketMinBalance,
     teamEnabled,
     teamSelfApplyEnabled,
 

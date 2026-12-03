@@ -31,6 +31,7 @@ type stubTicketRepo struct {
 	ownerEmail     string
 	adminEmails    []string
 	userEmails     map[int64]string
+	userBalances   map[int64]float64
 }
 
 func newStubTicketRepo() *stubTicketRepo {
@@ -51,6 +52,7 @@ func newStubTicketRepo() *stubTicketRepo {
 			100: "mainuser@example.com",
 			200: "subuser@example.com",
 		},
+		userBalances: make(map[int64]float64),
 	}
 }
 
@@ -391,6 +393,15 @@ func (r *stubTicketRepo) GetNotificationTargets(_ context.Context, ticketID int6
 	return tgt, append([]string(nil), r.adminEmails...), nil
 }
 
+func (r *stubTicketRepo) GetUserBalance(_ context.Context, userID int64) (float64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if bal, ok := r.userBalances[userID]; ok {
+		return bal, nil
+	}
+	return 100.0, nil
+}
+
 type stubTicketEmailSender struct {
 	mu    sync.Mutex
 	calls []struct{ category, to, subject, body string }
@@ -645,4 +656,78 @@ func TestTicketService_InvoiceMultiOrderAndDeduplication(t *testing.T) {
 	listAfterDel, err := svc.ListUserInvoiceableOrders(ctx, 200)
 	require.NoError(t, err)
 	require.Empty(t, listAfterDel.SavedProfiles)
+}
+
+func TestCreateUserTicket_MinBalanceThreshold(t *testing.T) {
+	ctx := context.Background()
+	settingValues := map[string]string{
+		SettingKeyTicketEnabled:            "true",
+		SettingKeyTicketEmailNotifyEnabled: "false",
+		SettingKeyTicketMinBalance:         "20",
+	}
+	settingSvc := NewSettingService(&stubSubsiteSettingRepo{values: settingValues}, nil)
+
+	subRepo := newStubCommerceRepo()
+	subRepo.userSubsite[200] = 10 // 分站 10 默认 TicketMinBalance = 0
+	subSvc := NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+	ticketRepo := newStubTicketRepo()
+	ticketRepo.userBalances[100] = -0.05 // 主站用户余额不足 20
+	ticketRepo.userBalances[200] = -0.05 // 分站用户余额不足 20
+
+	svc := NewTicketService(ticketRepo, settingSvc, nil, subSvc, &config.Config{})
+
+	// 1. 主站用户余额 -0.05 < 20 -> 拒绝
+	_, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   100,
+		Subject:  "主站余额不足拦截",
+		Category: TicketCategoryBilling,
+		Body:     "测试拦截",
+	})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "20.00")
+
+	// 主站用户余额满 20 -> 放行
+	ticketRepo.userBalances[100] = 20.0
+	mainOK, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   100,
+		Subject:  "主站余额达标",
+		Category: TicketCategoryBilling,
+		Body:     "测试放行",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, mainOK)
+
+	// 2. 主站设 50，但分站 10 设为 0 -> 分站用户独立生效，-0.05 仍放行
+	settingValues[SettingKeyTicketMinBalance] = "50"
+	subOK, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "分站关闭门槛",
+		Category: TicketCategoryAPIError,
+		Body:     "分站为0放行",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, subOK)
+
+	// 3. 分站 10 独立设为 20 -> 19.99 拦截，20.00 放行
+	subRepo.subsites[10].TicketMinBalance = 20
+	ticketRepo.userBalances[200] = 19.99
+	_, err = svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "分站余额不足",
+		Category: TicketCategoryAPIError,
+		Body:     "应被拦截",
+	})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "20.00")
+
+	ticketRepo.userBalances[200] = 20.0
+	subOK2, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "分站余额达标",
+		Category: TicketCategoryAPIError,
+		Body:     "应放行",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, subOK2)
 }

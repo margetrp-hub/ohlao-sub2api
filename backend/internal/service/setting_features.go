@@ -123,6 +123,26 @@ func (s *SettingService) IsTicketEmailNotifyEnabled(ctx context.Context) bool {
 	return !isFalseSettingValue(value)
 }
 
+func parseNonNegativeSettingAmount(raw string) float64 {
+	v, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		return 0
+	}
+	return math.Round(v*100) / 100
+}
+
+// GetTicketMinBalance 读取发起工单最低账户余额门槛（USD，0 = 不限制）
+func (s *SettingService) GetTicketMinBalance(ctx context.Context) float64 {
+	if s == nil || s.settingRepo == nil {
+		return TicketMinBalanceDefault
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyTicketMinBalance)
+	if err != nil {
+		return TicketMinBalanceDefault
+	}
+	return parseNonNegativeSettingAmount(value)
+}
+
 // IsTeamEnabled 检查是否启用企业团队系统（默认开启，显式 false 时关闭）
 func (s *SettingService) IsTeamEnabled(ctx context.Context) bool {
 	if s == nil || s.settingRepo == nil {

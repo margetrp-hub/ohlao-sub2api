@@ -341,6 +341,8 @@ export default {
       contactUrl: 'Support / Contact URL',
       footerText: 'Custom Footer Text',
       modelPlazaDesc: 'Model Plaza Description',
+      ticketMinBalance: 'Minimum Balance to Create Ticket (USD)',
+      ticketMinBalanceHint: 'Require subsite users to hold at least this account balance to submit a new ticket. Set 0 for no limit (independent from main site setting).',
       showMainAnnouncements: 'Show Main Site Announcements',
       homeThemeLabel: 'Subsite Homepage Theme',
       homeThemeFlagship: 'Flagship Dark Matrix (Premium Grid + Subsite Brand)',

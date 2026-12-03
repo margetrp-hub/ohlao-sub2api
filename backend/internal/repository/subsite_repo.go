@@ -95,7 +95,7 @@ RETURNING id`
 const selectSubsiteBase = `
 SELECT s.id, s.owner_user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
        s.status, s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
-       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains,
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains,
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit,
        s.admin_note, s.approved_at, s.approved_by, s.suspended_at, s.closed_at,
@@ -112,7 +112,7 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 	err := scanner.Scan(
 		&sub.ID, &sub.OwnerUserID, &sub.OwnerEmail, &sub.OwnerUsername,
 		&sub.Status, &sub.SiteName, &sub.SiteSubtitle, &sub.LogoURL, &sub.ContactURL,
-		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains,
+		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.TicketMinBalance, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains,
 		&sub.RebateMode, &inviteEnabled, &inviteRate,
 		&sub.MaxMarkupRatio, &sub.CommissionFreezeDays, &sub.DailyTransferLimit,
 		&sub.AdminNote, &approvedAt, &approvedBy, &suspendedAt, &closedAt,
@@ -336,6 +336,10 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if input.HomeCustomURL != nil {
 		homeCustomURL = *input.HomeCustomURL
 	}
+	ticketMinBalance := sub.TicketMinBalance
+	if input.TicketMinBalance != nil {
+		ticketMinBalance = *input.TicketMinBalance
+	}
 	modelPlazaDesc := sub.ModelPlazaDescription
 	if input.ModelPlazaDescription != nil {
 		modelPlazaDesc = *input.ModelPlazaDescription
@@ -344,8 +348,8 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if input.ShowMainAnnouncements != nil {
 		showMain = *input.ShowMainAnnouncements
 	}
-	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, model_plaza_description = $9, show_main_announcements = $10, updated_at = $11 WHERE id = $1`
-	if _, err := r.db.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, modelPlazaDesc, showMain, time.Now().UTC()); err != nil {
+	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, ticket_min_balance = $9, model_plaza_description = $10, show_main_announcements = $11, updated_at = $12 WHERE id = $1`
+	if _, err := r.db.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, ticketMinBalance, modelPlazaDesc, showMain, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	return r.GetSubsiteByID(ctx, id)
@@ -499,7 +503,7 @@ func (r *subsiteRepository) ResolveTenantByDomain(ctx context.Context, domain st
 	const q = `
 SELECT s.id, s.owner_user_id, s.status, d.domain, d.status,
        s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
-       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), s.model_plaza_description, s.show_main_announcements,
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements,
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit
 FROM subsite_domains d
@@ -513,7 +517,7 @@ LIMIT 1`
 	err := r.db.QueryRowContext(ctx, q, strings.ToLower(domain)).Scan(
 		&t.ID, &t.OwnerUserID, &t.Status, &t.Domain, &t.DomainStatus,
 		&t.SiteName, &t.SiteSubtitle, &t.LogoURL, &t.ContactURL,
-		&t.FooterText, &t.HomeTheme, &t.HomeCustomURL, &t.ModelPlazaDescription, &showMain,
+		&t.FooterText, &t.HomeTheme, &t.HomeCustomURL, &t.TicketMinBalance, &t.ModelPlazaDescription, &showMain,
 		&t.RebateMode, &inviteEnabled, &inviteRate,
 		&t.MaxMarkupRatio, &t.CommissionFreezeDays, &t.DailyTransferLimit,
 	)

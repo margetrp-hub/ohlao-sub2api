@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -52,6 +53,7 @@ type Subsite struct {
 	FooterText              string     `json:"footer_text"`
 	HomeTheme               string     `json:"home_theme"`
 	HomeCustomURL           string     `json:"home_custom_url"`
+	TicketMinBalance        float64    `json:"ticket_min_balance"`
 	ModelPlazaDescription   string     `json:"model_plaza_description"`
 	ShowMainAnnouncements   bool       `json:"show_main_announcements"`
 	AutoApproveDomains      bool       `json:"auto_approve_domains"`
@@ -102,6 +104,7 @@ func (s *Subsite) ToTenant(domain, domainStatus string) *SubsiteTenant {
 		FooterText:              s.FooterText,
 		HomeTheme:               NormalizeSubsiteHomeTheme(s.HomeTheme),
 		HomeCustomURL:           s.HomeCustomURL,
+		TicketMinBalance:        s.TicketMinBalance,
 		ModelPlazaDescription:   s.ModelPlazaDescription,
 		ShowMainAnnouncements:   &showMain,
 		RebateMode:              s.RebateMode,
@@ -259,6 +262,7 @@ type SubsiteBrandUpdateInput struct {
 	FooterText            *string
 	HomeTheme             *string
 	HomeCustomURL         *string
+	TicketMinBalance      *float64
 	ModelPlazaDescription *string
 	ShowMainAnnouncements *bool
 }
@@ -1121,6 +1125,14 @@ func (s *SubsiteService) UpdateOwnerBranding(ctx context.Context, subsite *Subsi
 		}
 		input.HomeCustomURL = &u
 	}
+	if input.TicketMinBalance != nil {
+		v := *input.TicketMinBalance
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 1000000 {
+			return nil, ErrSubsiteInvalidInput
+		}
+		rounded := math.Round(v*100) / 100
+		input.TicketMinBalance = &rounded
+	}
 	if input.ModelPlazaDescription != nil {
 		mp := SanitizeSubsitePlainText(*input.ModelPlazaDescription, SubsiteMaxModelPlazaDescriptionRunes)
 		input.ModelPlazaDescription = &mp
@@ -1147,6 +1159,21 @@ func (s *SubsiteService) UpdateOwnerBranding(ctx context.Context, subsite *Subsi
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.brand.update", "subsite", fmt.Sprintf("%d", subsite.ID), nil, ip)
 	s.InvalidateLocalCaches()
 	return updated, nil
+}
+
+// GetSubsiteTicketMinBalance 读取指定分站独立设置的发起工单最低余额门槛（USD，0 = 不限制）
+func (s *SubsiteService) GetSubsiteTicketMinBalance(ctx context.Context, subsiteID int64) (float64, error) {
+	if s == nil || s.repo == nil || subsiteID <= 0 {
+		return 0, nil
+	}
+	sub, err := s.repo.GetSubsiteByID(ctx, subsiteID)
+	if err != nil {
+		return 0, err
+	}
+	if sub == nil || sub.TicketMinBalance <= 0 {
+		return 0, nil
+	}
+	return sub.TicketMinBalance, nil
 }
 
 func (s *SubsiteService) AddOwnerDomain(ctx context.Context, subsite *Subsite, actorID int64, rawDomain, ip string) (*SubsiteDomain, error) {

@@ -122,6 +122,7 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		AffiliateEnabled:     settings.AffiliateEnabled,
 		SubsiteEnabled:       settings.SubsiteEnabled,
 		TicketEnabled:        settings.TicketEnabled,
+		TicketMinBalance:     settings.TicketMinBalance,
 		TeamEnabled:          settings.TeamEnabled,
 		TeamSelfApplyEnabled: settings.TeamSelfApplyEnabled,
 

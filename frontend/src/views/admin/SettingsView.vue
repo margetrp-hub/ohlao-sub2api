@@ -7773,6 +7773,30 @@
               </div>
               <Toggle v-model="form.ticket_email_notify_enabled" />
             </div>
+            <div
+              v-if="form.ticket_enabled"
+              class="flex flex-wrap items-center justify-between gap-4 border-t border-gray-100 pt-5 dark:border-dark-700"
+            >
+              <div class="max-w-xl">
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.ticket.minBalance') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.ticket.minBalanceHint') }}
+                </p>
+              </div>
+              <div class="relative w-40">
+                <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 dark:text-gray-400">$</span>
+                <input
+                  v-model.number="form.ticket_min_balance"
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step="0.01"
+                  class="input w-full pl-7 text-right"
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -10137,6 +10161,7 @@ const form = reactive<SettingsForm>({
   // Support Ticket (工单系统) feature switches
   ticket_enabled: true,
   ticket_email_notify_enabled: true,
+  ticket_min_balance: 0,
   // Enterprise Team (企业团队) feature switch
   team_enabled: true,
   // Allow user view error requests
@@ -11878,6 +11903,7 @@ async function saveSettings() {
       // Support Ticket (工单系统) feature switches
       ticket_enabled: form.ticket_enabled,
       ticket_email_notify_enabled: form.ticket_email_notify_enabled,
+      ticket_min_balance: Math.max(0, Math.round((Number(form.ticket_min_balance) || 0) * 100) / 100),
       // Enterprise Team (企业团队) feature switch
       team_enabled: form.team_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,

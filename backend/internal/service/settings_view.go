@@ -175,6 +175,7 @@ type SystemSettings struct {
 	SubsiteEnabled               bool
 	TicketEnabled                bool
 	TicketEmailNotifyEnabled     bool
+	TicketMinBalance             float64
 	TeamEnabled                  bool
 	AffiliateRebateRate          float64
 	AffiliateRebateFreezeHours   int
@@ -425,6 +426,9 @@ type PublicSettings struct {
 
 	// 工单系统总开关（默认开启，opt-out）
 	TicketEnabled bool `json:"ticket_enabled"`
+
+	// 发起工单最低账户余额门槛（USD，0 = 不限制）
+	TicketMinBalance float64 `json:"ticket_min_balance"`
 
 	// 企业团队系统总开关（默认开启，opt-out）与自助申请门槛可见性
 	TeamEnabled          bool `json:"team_enabled"`

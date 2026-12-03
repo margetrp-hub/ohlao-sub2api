@@ -341,6 +341,8 @@ export default {
       contactUrl: '客服 / 联系链接',
       footerText: '自定义页脚文案',
       modelPlazaDesc: '模型广场引导描述',
+      ticketMinBalance: '发起工单最低余额门槛 (USD)',
+      ticketMinBalanceHint: '限制本站用户发起新工单的最低账户余额（当前余额需 ≥ 此金额）；设为 0 表示不限制（独立生效，不受主站全局门槛影响）。',
       showMainAnnouncements: '前台展示主站公告',
       homeThemeLabel: '分站首页视觉模式',
       homeThemeFlagship: '高定旗舰暗黑版（主站同款高级网格设计 + 分站独立品牌）',

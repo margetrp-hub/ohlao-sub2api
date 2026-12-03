@@ -1018,3 +1018,12 @@ func (r *ticketRepository) DeleteInvoiceProfile(ctx context.Context, userID, pro
 	_, err := r.db.ExecContext(ctx, `DELETE FROM user_invoice_profiles WHERE id = $1 AND user_id = $2`, profileID, userID)
 	return err
 }
+
+func (r *ticketRepository) GetUserBalance(ctx context.Context, userID int64) (float64, error) {
+	var balance float64
+	err := r.db.QueryRowContext(ctx, `SELECT balance FROM users WHERE id = $1 AND deleted_at IS NULL`, userID).Scan(&balance)
+	if err != nil {
+		return 0, err
+	}
+	return balance, nil
+}

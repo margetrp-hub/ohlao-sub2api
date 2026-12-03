@@ -4,6 +4,8 @@ export default {
       title: '我的工单',
       subtitle: '提交账单、接口异常或账号问题，支持上传截图与邮件回复提醒。',
       newTicket: '提交工单',
+      minBalanceBanner: '账户余额满 {min} 才可发起工单，请先充值后再提交 · 当前余额 {current}',
+      goRecharge: '立即充值',
       empty: '暂无工单记录',
       emptyHint: '遇到充值未到账、接口报错或配置疑问，可随时提交工单并附上报错截图。',
       selectTicket: '选择左侧工单查看沟通详情',

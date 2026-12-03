@@ -101,6 +101,8 @@ export default {
           enabledHint: 'When off, hides Tickets navigation entries and rejects new ticket submissions.',
           emailNotify: 'Ticket Email Notifications',
           emailNotifyHint: 'Send asynchronous email notifications when tickets are created, replied to, or escalated to platform admins.',
+          minBalance: 'Minimum Balance to Create Ticket (USD)',
+          minBalanceHint: 'Applies to main-site users when opening new tickets (current balance must be ≥ this amount). Set 0 for no limit. Subsites configure their own threshold.',
         },
         team: {
           title: 'Enterprise Team System',

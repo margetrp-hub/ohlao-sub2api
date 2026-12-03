@@ -250,6 +250,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyAffiliateEnabled,
 		SettingKeySubsiteEnabled,
 		SettingKeyTicketEnabled,
+		SettingKeyTicketMinBalance,
 		SettingKeyTeamEnabled,
 		SettingKeyTeamSelfApplyEnabled,
 		SettingKeyRiskControlEnabled,
@@ -389,6 +390,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		AffiliateEnabled:     settings[SettingKeyAffiliateEnabled] == "true",
 		SubsiteEnabled:       settings[SettingKeySubsiteEnabled] == "true",
 		TicketEnabled:        !isFalseSettingValue(settings[SettingKeyTicketEnabled]),
+		TicketMinBalance:     parseNonNegativeSettingAmount(settings[SettingKeyTicketMinBalance]),
 		TeamEnabled:          !isFalseSettingValue(settings[SettingKeyTeamEnabled]),
 		TeamSelfApplyEnabled: !isFalseSettingValue(settings[SettingKeyTeamEnabled]) && !isFalseSettingValue(settings[SettingKeyTeamSelfApplyEnabled]),
 
@@ -423,6 +425,11 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		res.SubsiteHomeTheme = NormalizeSubsiteHomeTheme(tenant.HomeTheme)
 		if res.SubsiteHomeTheme == SubsiteHomeThemeCustom {
 			res.SubsiteHomeCustomURL = strings.TrimSpace(tenant.HomeCustomURL)
+		}
+		if tenant.TicketMinBalance > 0 {
+			res.TicketMinBalance = tenant.TicketMinBalance
+		} else {
+			res.TicketMinBalance = 0
 		}
 	}
 	return res, nil
@@ -683,28 +690,29 @@ type PublicSettingsInjectionPayload struct {
 	// monitors; fail-closed (absent/false = hidden). Admin UI always shows it.
 	// ChannelMonitorHideUserRanking hides the user ranking tab and /users payload
 	// from non-admin channel-monitor v2 viewers; default false (visible).
-	ChannelMonitorHideUserRanking bool   `json:"channel_monitor_hide_user_ranking"`
-	ChannelMonitorShowQuota       bool   `json:"channel_monitor_show_quota"`
-	AvailableChannelsEnabled      bool   `json:"available_channels_enabled"`
-	SubscriptionEnabled           bool   `json:"subscription_enabled"`
-	ModelPlazaEnabled             bool   `json:"model_plaza_enabled"`
-	ModelPlazaRequireAuth         bool   `json:"model_plaza_require_auth"`
-	PluginManagementEnabled       bool   `json:"plugin_management_enabled"`
-	AffiliateEnabled              bool   `json:"affiliate_enabled"`
-	SubsiteEnabled                bool   `json:"subsite_enabled"`
-	TicketEnabled                 bool   `json:"ticket_enabled"`
-	TeamEnabled                   bool   `json:"team_enabled"`
-	TeamSelfApplyEnabled          bool   `json:"team_self_apply_enabled"`
-	RiskControlEnabled            bool   `json:"risk_control_enabled"`
-	AllowUserViewErrorRequests    bool   `json:"allow_user_view_error_requests"`
-	IsSubsite                     bool   `json:"is_subsite"`
-	SubsiteID                     int64  `json:"subsite_id"`
-	SubsiteDomain                 string `json:"subsite_domain"`
-	SubsiteFooterText             string `json:"subsite_footer_text"`
-	SubsiteHomeTheme              string `json:"subsite_home_theme,omitempty"`
-	SubsiteHomeCustomURL          string `json:"subsite_home_custom_url,omitempty"`
-	SubsiteShowMainAnnouncements  bool   `json:"subsite_show_main_announcements"`
-	SubsiteSelfApplyEnabled       bool   `json:"subsite_self_apply_enabled"`
+	ChannelMonitorHideUserRanking bool    `json:"channel_monitor_hide_user_ranking"`
+	ChannelMonitorShowQuota       bool    `json:"channel_monitor_show_quota"`
+	AvailableChannelsEnabled      bool    `json:"available_channels_enabled"`
+	SubscriptionEnabled           bool    `json:"subscription_enabled"`
+	ModelPlazaEnabled             bool    `json:"model_plaza_enabled"`
+	ModelPlazaRequireAuth         bool    `json:"model_plaza_require_auth"`
+	PluginManagementEnabled       bool    `json:"plugin_management_enabled"`
+	AffiliateEnabled              bool    `json:"affiliate_enabled"`
+	SubsiteEnabled                bool    `json:"subsite_enabled"`
+	TicketEnabled                 bool    `json:"ticket_enabled"`
+	TicketMinBalance              float64 `json:"ticket_min_balance"`
+	TeamEnabled                   bool    `json:"team_enabled"`
+	TeamSelfApplyEnabled          bool    `json:"team_self_apply_enabled"`
+	RiskControlEnabled            bool    `json:"risk_control_enabled"`
+	AllowUserViewErrorRequests    bool    `json:"allow_user_view_error_requests"`
+	IsSubsite                     bool    `json:"is_subsite"`
+	SubsiteID                     int64   `json:"subsite_id"`
+	SubsiteDomain                 string  `json:"subsite_domain"`
+	SubsiteFooterText             string  `json:"subsite_footer_text"`
+	SubsiteHomeTheme              string  `json:"subsite_home_theme,omitempty"`
+	SubsiteHomeCustomURL          string  `json:"subsite_home_custom_url,omitempty"`
+	SubsiteShowMainAnnouncements  bool    `json:"subsite_show_main_announcements"`
+	SubsiteSelfApplyEnabled       bool    `json:"subsite_self_apply_enabled"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
@@ -797,6 +805,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		AffiliateEnabled:                     settings.AffiliateEnabled,
 		SubsiteEnabled:                       settings.SubsiteEnabled,
 		TicketEnabled:                        settings.TicketEnabled,
+		TicketMinBalance:                     settings.TicketMinBalance,
 		TeamEnabled:                          settings.TeamEnabled,
 		TeamSelfApplyEnabled:                 settings.TeamSelfApplyEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
