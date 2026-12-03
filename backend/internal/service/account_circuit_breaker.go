@@ -119,13 +119,18 @@ func NewAccountCircuitBreaker(cfg AccountCircuitBreakerConfig) *AccountCircuitBr
 
 func (b *AccountCircuitBreaker) getOrCreateState(accountID int64) *accountCircuitState {
 	if existing, ok := b.states.Load(accountID); ok {
-		return existing.(*accountCircuitState)
+		if st, ok := existing.(*accountCircuitState); ok {
+			return st
+		}
 	}
 	created := &accountCircuitState{
 		buckets: make([]accountCircuitBucket, b.cfg.Buckets),
 	}
 	actual, _ := b.states.LoadOrStore(accountID, created)
-	return actual.(*accountCircuitState)
+	if st, ok := actual.(*accountCircuitState); ok {
+		return st
+	}
+	return created
 }
 
 func (b *AccountCircuitBreaker) bucketStep() time.Duration {

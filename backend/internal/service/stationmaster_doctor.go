@@ -19,13 +19,13 @@ const (
 
 // AntiBanDoctorSummary 汇总全站号池与开站就绪度关键计数。
 type AntiBanDoctorSummary struct {
-	TotalActiveAccounts      int `json:"total_active_accounts"`
-	OAuthWithoutProxyCount   int `json:"oauth_without_proxy_count"`
-	HighDensityProxyCount    int `json:"high_density_proxy_count"`
-	OAuthWithoutTLSCount     int `json:"oauth_without_tls_count"`
-	IsolatedOrCooldownCount  int `json:"isolated_or_cooldown_count"`
-	ErrorAccountsCount       int `json:"error_accounts_count"`
-	ActiveGroupsCount        int `json:"active_groups_count"`
+	TotalActiveAccounts     int `json:"total_active_accounts"`
+	OAuthWithoutProxyCount  int `json:"oauth_without_proxy_count"`
+	HighDensityProxyCount   int `json:"high_density_proxy_count"`
+	OAuthWithoutTLSCount    int `json:"oauth_without_tls_count"`
+	IsolatedOrCooldownCount int `json:"isolated_or_cooldown_count"`
+	ErrorAccountsCount      int `json:"error_accounts_count"`
+	ActiveGroupsCount       int `json:"active_groups_count"`
 }
 
 // AntiBanDoctorCheck 描述一条面向非技术站长的防封或开站体检项。
@@ -138,12 +138,12 @@ func (s *AccountHealthService) RunAntiBanDoctor(ctx context.Context) (*AntiBanDo
 	defer func() { _ = rows.Close() }()
 
 	var (
-		summary               AntiBanDoctorSummary
-		noProxyItems          []string
-		noTLSItems            []string
-		errorAndBlastItems    []string
-		proxyCounts           = make(map[proxyBlastKey]int)
-		proxyLabels           = make(map[proxyBlastKey]doctorAccountRow)
+		summary            AntiBanDoctorSummary
+		noProxyItems       []string
+		noTLSItems         []string
+		errorAndBlastItems []string
+		proxyCounts        = make(map[proxyBlastKey]int)
+		proxyLabels        = make(map[proxyBlastKey]doctorAccountRow)
 	)
 
 	for rows.Next() {

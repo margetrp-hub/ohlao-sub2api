@@ -100,7 +100,7 @@ func (h *UsageHandler) PointsPolicy(c *gin.Context) {
 	response.Success(c, p)
 }
 
-// This credential belongs only to the trusted ErDai server. It cannot be used as
+// This credential belongs only to the trusted external points bridge. It cannot be used as
 // a user session or API key. Browser requests are never accepted on this bridge.
 func PointsBridgeAuth() gin.HandlerFunc {
 	expected := os.Getenv("OHLAO_POINTS_BRIDGE_TOKEN")

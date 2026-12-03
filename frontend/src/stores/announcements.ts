@@ -95,8 +95,7 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     const existing = readRequests.get(id)
     if (existing) return existing
     const session = sessionGeneration
-    let request: Promise<boolean>
-    request = announcementsAPI.markRead(id).then(() => {
+    const request: Promise<boolean> = announcementsAPI.markRead(id).then(() => {
       if (session !== sessionGeneration) return false
       const readAt = new Date().toISOString()
       confirmedReadAt.set(id, readAt)

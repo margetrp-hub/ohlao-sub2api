@@ -216,8 +216,7 @@ func (s *UpdateService) ensureInPlaceUpdateEnabled() error {
 	// A one-click update is supported for both source and release binaries when
 	// the running filesystem is writable. Operators that require immutable
 	// image-only deployments can explicitly disable the endpoint.
-	if value := strings.TrimSpace(os.Getenv("UPDATE_DISABLE_IN_PLACE"));
-		value == "1" || strings.EqualFold(value, "true") || strings.EqualFold(value, "yes") {
+	if value := strings.TrimSpace(os.Getenv("UPDATE_DISABLE_IN_PLACE")); value == "1" || strings.EqualFold(value, "true") || strings.EqualFold(value, "yes") {
 		return ErrInPlaceUpdateDisabled
 	}
 	return nil

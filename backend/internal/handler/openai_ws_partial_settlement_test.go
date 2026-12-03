@@ -71,7 +71,7 @@ func runOpenAIWSPartialSettlement(t *testing.T, upstreamFrames ...[]string) open
 				upstreamErrors <- err
 				return
 			}
-			defer conn.CloseNow()
+			defer func() { _ = conn.CloseNow() }()
 			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 			defer cancel()
 			_, _, err = conn.Read(ctx)
@@ -145,7 +145,7 @@ func runOpenAIWSPartialSettlement(t *testing.T, upstreamFrames ...[]string) open
 	defer cancel()
 	client, _, err := coderws.Dial(ctx, "ws"+strings.TrimPrefix(handlerServer.URL, "http")+"/openai/v1/responses", nil)
 	require.NoError(t, err)
-	defer client.CloseNow()
+	defer func() { _ = client.CloseNow() }()
 	require.NoError(t, client.Write(ctx, coderws.MessageText, []byte(`{"type":"response.create","model":"gpt-5.4","stream":true}`)))
 	var events [][]byte
 	for {

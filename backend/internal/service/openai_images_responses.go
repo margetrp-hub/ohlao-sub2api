@@ -2207,13 +2207,11 @@ func (s *OpenAIGatewayService) handleOpenAIImagesOAuthResponseError(
 		if responseWritten {
 			return err
 		}
-		return s.newOpenAIAccountFailoverError(
-			account,
+		return newOpenAIUpstreamFailoverError(
 			upstreamErr.StatusCode,
 			headers,
 			responseBody,
 			upstreamErr.clientMessage(),
-			false,
 			false,
 		)
 	}

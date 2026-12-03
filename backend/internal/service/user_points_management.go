@@ -133,12 +133,13 @@ func (s *UsageService) ResolvePointsOrder(ctx context.Context, id, status, note 
 	return &result, err
 }
 
-// Invitation ownership is verified by the authenticated ErDai integration. A
+// Invitation ownership is verified by the authenticated external points integration. A
 // global per-code high-water mark preserves historical duplicate protection.
 func (s *UsageService) CreditPointsInvite(ctx context.Context, identity PointsIdentity, code string, count, rate int64) error {
 	validCode := len(code) >= 4 && len(code) <= 32
 	for _, char := range code {
-		if !((char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || char == '_' || char == '-') {
+		allowed := (char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') || char == '_' || char == '-'
+		if !allowed {
 			validCode = false
 		}
 	}
@@ -182,7 +183,7 @@ func (s *UsageService) PointsManagement(ctx context.Context, path string, limit,
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		items := []map[string]any{}
 		for rows.Next() {
 			var id, user string
@@ -214,7 +215,7 @@ func (s *UsageService) PointsManagement(ctx context.Context, path string, limit,
 			if err != nil {
 				return err
 			}
-			defer rows.Close()
+			defer func() { _ = rows.Close() }()
 			identities := []map[string]string{}
 			for rows.Next() {
 				var t, i, u string
@@ -239,7 +240,7 @@ func (s *UsageService) PointsManagement(ctx context.Context, path string, limit,
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		items := []json.RawMessage{}
 		for rows.Next() {
 			var raw []byte

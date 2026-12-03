@@ -43,7 +43,8 @@ func (s *claudeOAuthUpstreamStub) DoWithTLS(req *http.Request, proxyURL string, 
 }
 
 func TestClaudeOAuth_RefreshTokenWithTLSUsesHTTPUpstream(t *testing.T) {
-	client := NewClaudeOAuthClient().(*claudeOAuthService)
+	client, ok := NewClaudeOAuthClient().(*claudeOAuthService)
+	require.True(t, ok)
 	client.tokenURL = "https://console.anthropic.com/v1/oauth/token"
 
 	upstream := &claudeOAuthUpstreamStub{

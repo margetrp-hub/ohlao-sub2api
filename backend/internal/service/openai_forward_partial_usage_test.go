@@ -78,7 +78,8 @@ func TestOpenAIForwardPreservesObservedStreamUsage(t *testing.T) {
 				if tc.name == "reset" || tc.name == "missing_terminal" {
 					v, ok := c.Get(OpsUpstreamErrorsKey)
 					require.True(t, ok)
-					events := v.([]*OpsUpstreamErrorEvent)
+					events, ok := v.([]*OpsUpstreamErrorEvent)
+					require.True(t, ok)
 					require.NotEmpty(t, events)
 					require.Equal(t, "web_search:supplier-attempt-1", events[len(events)-1].UpstreamRequestID)
 				}
@@ -225,7 +226,7 @@ func TestOpenAIWSIngressPartialUsageReachesAfterTurnOnce(t *testing.T) {
 					finished <- err
 					return
 				}
-				defer conn.CloseNow()
+				defer func() { _ = conn.CloseNow() }()
 				c, _ := gin.CreateTestContext(httptest.NewRecorder())
 				c.Request = r
 				ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -244,7 +245,7 @@ func TestOpenAIWSIngressPartialUsageReachesAfterTurnOnce(t *testing.T) {
 			defer cancel()
 			client, _, err := coderws.Dial(ctx, "ws"+strings.TrimPrefix(wsServer.URL, "http"), nil)
 			require.NoError(t, err)
-			defer client.CloseNow()
+			defer func() { _ = client.CloseNow() }()
 			require.NoError(t, client.Write(ctx, coderws.MessageText, []byte(`{"type":"response.create","model":"gpt-5.5","stream":true}`)))
 			if tc.graceful {
 				for range 2 {

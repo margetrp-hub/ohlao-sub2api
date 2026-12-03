@@ -146,8 +146,8 @@ func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 		SortOrder:                       source.SortOrder,
 		AllowMessagesDispatch:           source.AllowMessagesDispatch,
 		AllowLive:                       source.AllowLive,
-		ForceOpenAIFast:      source.ForceOpenAIFast,
-		ForceOpenAIUltrafast: source.ForceOpenAIUltrafast,
+		ForceOpenAIFast:                 source.ForceOpenAIFast,
+		ForceOpenAIUltrafast:            source.ForceOpenAIUltrafast,
 		OpenAIUltrafast: GroupOpenAIUltrafastConfig{
 			Enabled:       source.OpenAIUltrafast.Enabled,
 			Models:        append([]string(nil), source.OpenAIUltrafast.Models...),

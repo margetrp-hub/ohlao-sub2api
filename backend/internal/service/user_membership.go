@@ -121,7 +121,7 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
 			return nil, err
@@ -159,13 +159,13 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 		baseTier.Threshold = 0
 		baseTier.Discount = 1.0
 		return &UserMembership{
-			Currency:        "USD",
+			Currency:         "USD",
 			TotalConsumption: total,
-			Tier:            baseTier,
-			Tiers:           tiers,
-			HistoryComplete: complete,
-			HistoryFrom:     since,
-			AsOf:            asOf,
+			Tier:             baseTier,
+			Tiers:            tiers,
+			HistoryComplete:  complete,
+			HistoryFrom:      since,
+			AsOf:             asOf,
 		}, rows.Err()
 	}
 	if teamDiscount.Valid && teamDiscount.Float64 > 0 && teamDiscount.Float64 <= 1.0 {
@@ -195,7 +195,7 @@ func (s *UsageService) GetMembershipTiers(ctx context.Context) ([]MembershipTier
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var raw string
 	if !rows.Next() {
 		return nil, errors.New("membership settings unavailable")

@@ -80,7 +80,7 @@ func (s *AccountHealthService) queryWindowStats(ctx context.Context, windowMinut
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []accountHealthRow{}
 	for rows.Next() {
 		var r accountHealthRow

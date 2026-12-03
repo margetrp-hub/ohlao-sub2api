@@ -34,7 +34,7 @@ func TestOpenAIWSBlockedReadClientCancellation(t *testing.T) {
 					serverErrors <- err
 					return
 				}
-				defer conn.CloseNow()
+				defer func() { _ = conn.CloseNow() }()
 				if _, _, err = conn.Read(serverCtx); err != nil {
 					serverErrors <- err
 					return

@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS user_points_binding_events (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 -- Migrated/new write owner is controlled operationally. No runtime fallback to
--- ErDai is allowed once the native ledger serves traffic.
+-- an external service is allowed once the native ledger serves traffic.
 CREATE TABLE IF NOT EXISTS user_points_orders (
  id VARCHAR(80) PRIMARY KEY,
  account_id VARCHAR(80) NOT NULL REFERENCES user_points_accounts(id),

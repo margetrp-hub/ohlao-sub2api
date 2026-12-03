@@ -69,7 +69,9 @@ func (h *GameHandler) Points(c *gin.Context) {
 		return
 	}
 	action, method := c.Param("action"), c.Request.Method
-	if !(action == "account" && (method == "GET" || method == "POST")) && !(action == "checkin" && method == "POST") {
+	validAccount := action == "account" && (method == "GET" || method == "POST")
+	validCheckin := action == "checkin" && method == "POST"
+	if !validAccount && !validCheckin {
 		gameError(c, 404, "not_found", "积分接口不存在")
 		return
 	}

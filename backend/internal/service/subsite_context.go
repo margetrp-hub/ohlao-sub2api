@@ -60,10 +60,10 @@ const (
 	SubsiteSettingKeySelfApplyMinRecharge = "subsite_self_apply_min_recharge"
 	SubsiteSettingKeySelfApplyBalanceFee  = "subsite_self_apply_balance_fee"
 
-	SubsiteRedeemFundingWallet = "wallet"
+	SubsiteRedeemFundingWallet  = "wallet"
 	SubsiteRedeemFundingBalance = "balance"
-	SubsiteRedeemPrefixWallet  = "SW-"
-	SubsiteRedeemPrefixBalance = "SB-"
+	SubsiteRedeemPrefixWallet   = "SW-"
+	SubsiteRedeemPrefixBalance  = "SB-"
 
 	SubsiteWalletAdjustCreditAvailable = "credit_available"
 	SubsiteWalletAdjustDebitAvailable  = "debit_available"
@@ -366,7 +366,7 @@ func SanitizeSubsitePlainText(raw string, maxRunes int) string {
 		if unicode.IsControl(r) && r != '\n' && r != '\t' {
 			continue
 		}
-		b.WriteRune(r)
+		_, _ = b.WriteRune(r)
 	}
 	out := strings.TrimSpace(b.String())
 	if maxRunes > 0 && utf8.RuneCountInString(out) > maxRunes {

@@ -56,9 +56,9 @@ func TestProxyBlastRadiusGuard_ProtectsSiblingAccountsOnSameProxy(t *testing.T) 
 			{ID: 1, Platform: PlatformAnthropic, ProxyID: &p1, Status: StatusActive, Schedulable: true},
 			{ID: 2, Platform: PlatformAnthropic, ProxyID: &p1, Status: StatusActive, Schedulable: true},
 			{ID: 3, Platform: PlatformAnthropic, ProxyID: &p1, Status: StatusActive, Schedulable: true},
-			{ID: 4, Platform: PlatformAnthropic, ProxyID: &p2, Status: StatusActive, Schedulable: true},   // 不同代理不受影响
-			{ID: 5, Platform: PlatformOpenAI, ProxyID: &p1, Status: StatusActive, Schedulable: true},      // 不同平台不受影响
-			{ID: 6, Platform: PlatformAnthropic, ProxyID: &p1, Status: StatusError, Schedulable: false},   // 已错误号忽略
+			{ID: 4, Platform: PlatformAnthropic, ProxyID: &p2, Status: StatusActive, Schedulable: true}, // 不同代理不受影响
+			{ID: 5, Platform: PlatformOpenAI, ProxyID: &p1, Status: StatusActive, Schedulable: true},    // 不同平台不受影响
+			{ID: 6, Platform: PlatformAnthropic, ProxyID: &p1, Status: StatusError, Schedulable: false}, // 已错误号忽略
 		},
 	}
 	blocker := &proxyBlastBlockerStub{}

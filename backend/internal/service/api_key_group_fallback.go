@@ -93,7 +93,8 @@ func (s *APIKeyService) validateGroupFallbackUpdate(ctx context.Context, key *AP
 	if req.FallbackGroupIDs != nil {
 		ids = *req.FallbackGroupIDs
 	}
-	if req.FallbackGroupIDs == nil && !(req.GroupFallbackEnabled != nil && *req.GroupFallbackEnabled) && !groupChanged {
+	enabling := req.GroupFallbackEnabled != nil && *req.GroupFallbackEnabled
+	if req.FallbackGroupIDs == nil && !enabling && !groupChanged {
 		return nil
 	}
 	if !enabled && len(ids) == 0 {

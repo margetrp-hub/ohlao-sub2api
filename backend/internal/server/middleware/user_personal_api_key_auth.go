@@ -20,13 +20,13 @@ const (
 	// ContextKeyPersonalAPIKeyScopes 记录当前个人 API 密钥持有的权限范围切片。
 	ContextKeyPersonalAPIKeyScopes ContextKey = "personal_api_key_scopes"
 
-	personalKeyLockPrefix    = "security:personal_key:lock:"
-	personalKeyFailPrefix    = "security:personal_key:fail:"
-	personalKeyFailWindow    = 5 * time.Minute
-	personalKeyMaxFailures   = 15
-	personalKeyLockDuration  = 60 * time.Second
-	personalKeyRedisTimeout  = 800 * time.Millisecond
-	personalKeyHeaderName    = "X-User-API-Key"
+	personalKeyLockPrefix   = "security:personal_key:lock:"
+	personalKeyFailPrefix   = "security:personal_key:fail:"
+	personalKeyFailWindow   = 5 * time.Minute
+	personalKeyMaxFailures  = 15
+	personalKeyLockDuration = 60 * time.Second
+	personalKeyRedisTimeout = 800 * time.Millisecond
+	personalKeyHeaderName   = "X-User-API-Key"
 )
 
 // PersonalAPIKeyAuthenticator 抽象个人 API 密钥认证能力。
@@ -171,15 +171,15 @@ var personalAPIKeyRouteScopeMap = map[string]string{
 	"PUT /api/v1/keys/:id":    service.PersonalScopeKeysWrite,
 	"DELETE /api/v1/keys/:id": service.PersonalScopeKeysWrite,
 
-	"GET /api/v1/usage":                        service.PersonalScopeUsageRead,
-	"GET /api/v1/usage/errors":                 service.PersonalScopeUsageRead,
-	"GET /api/v1/usage/errors/:id":             service.PersonalScopeUsageRead,
-	"GET /api/v1/usage/:id":                    service.PersonalScopeUsageRead,
-	"GET /api/v1/usage/stats":                  service.PersonalScopeUsageRead,
-	"GET /api/v1/usage/dashboard/stats":        service.PersonalScopeUsageRead,
-	"GET /api/v1/usage/dashboard/trend":        service.PersonalScopeUsageRead,
-	"GET /api/v1/usage/dashboard/models":       service.PersonalScopeUsageRead,
-	"GET /api/v1/usage/dashboard/snapshot-v2":  service.PersonalScopeUsageRead,
+	"GET /api/v1/usage":                           service.PersonalScopeUsageRead,
+	"GET /api/v1/usage/errors":                    service.PersonalScopeUsageRead,
+	"GET /api/v1/usage/errors/:id":                service.PersonalScopeUsageRead,
+	"GET /api/v1/usage/:id":                       service.PersonalScopeUsageRead,
+	"GET /api/v1/usage/stats":                     service.PersonalScopeUsageRead,
+	"GET /api/v1/usage/dashboard/stats":           service.PersonalScopeUsageRead,
+	"GET /api/v1/usage/dashboard/trend":           service.PersonalScopeUsageRead,
+	"GET /api/v1/usage/dashboard/models":          service.PersonalScopeUsageRead,
+	"GET /api/v1/usage/dashboard/snapshot-v2":     service.PersonalScopeUsageRead,
 	"POST /api/v1/usage/dashboard/api-keys-usage": service.PersonalScopeUsageRead,
 	"GET /api/v1/user/api-keys/:id/usage/daily":   service.PersonalScopeUsageRead,
 
@@ -195,7 +195,7 @@ var personalAPIKeyRouteScopeMap = map[string]string{
 	"GET /api/v1/subscriptions/progress": service.PersonalScopeSubscriptionsRead,
 	"GET /api/v1/subscriptions/summary":  service.PersonalScopeSubscriptionsRead,
 
-	"GET /api/v1/announcements":          service.PersonalScopeAnnouncementsRead,
+	"GET /api/v1/announcements":           service.PersonalScopeAnnouncementsRead,
 	"POST /api/v1/announcements/:id/read": service.PersonalScopeAnnouncementsRead,
 }
 

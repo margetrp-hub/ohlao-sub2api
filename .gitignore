@@ -121,7 +121,7 @@ tests
 !deploy/tests/**
 CLAUDE.md
 .claude
-scripts
+scripts/*
 !scripts/check-sensitive.mjs
 !backend/scripts/
 !backend/scripts/resolve-version.sh

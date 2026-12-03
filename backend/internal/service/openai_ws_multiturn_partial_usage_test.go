@@ -31,7 +31,7 @@ func TestPassthroughPartialSecondTurnKeepsOwnUsageAndPricing(t *testing.T) {
 	})
 	defer server.Close()
 	client := dialPassthroughLifecycleClient(t, server)
-	defer client.CloseNow()
+	defer func() { _ = client.CloseNow() }()
 	firstRequest := requirePassthroughUpstreamWrite(t, upstream, time.Second)
 	firstModel := gjson.GetBytes(firstRequest, "model").String()
 	upstream.Send(`{"type":"response.completed","response":{"id":"resp_settled","model":"gpt-5.1","usage":{"input_tokens":100,"output_tokens":20}}}`)
@@ -58,7 +58,8 @@ func TestPassthroughPartialSecondTurnKeepsOwnUsageAndPricing(t *testing.T) {
 	_, err = readPassthroughLifecycleFrame(t, client, 3*time.Second)
 	require.Error(t, err)
 	select {
-	case <-finished:
+	case err := <-finished:
+		_ = err
 	case <-ctx.Done():
 		t.Fatal("gateway failed to finish")
 	}
@@ -102,7 +103,7 @@ func TestOpenAIWSPassthroughPartialTurnPreservesImageInputUsage(t *testing.T) {
 			})
 			defer server.Close()
 			client := dialPassthroughLifecycleClient(t, server)
-			defer client.CloseNow()
+			defer func() { _ = client.CloseNow() }()
 			requirePassthroughUpstreamWrite(t, upstream, time.Second)
 			upstream.Send(tc.event)
 			_, err := readPassthroughLifecycleFrame(t, client, time.Second)
@@ -112,7 +113,8 @@ func TestOpenAIWSPassthroughPartialTurnPreservesImageInputUsage(t *testing.T) {
 			_, err = readPassthroughLifecycleFrame(t, client, 3*time.Second)
 			require.Error(t, err)
 			select {
-			case <-finished:
+			case err := <-finished:
+				_ = err
 			case <-ctx.Done():
 				t.Fatal("gateway failed to finish")
 			}

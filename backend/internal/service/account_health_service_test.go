@@ -59,7 +59,7 @@ var healthColumns = []string{"id", "name", "platform", "ok", "avg", "errors", "u
 func TestAccountHealthObservationRefreshesWithoutMutation(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	store := &stubHealthAccountStore{changed: true}
 	svc := NewAccountHealthService(db, store, &stubHealthSettingRepo{})
 	svc.telemetrySince = time.Now().Add(-time.Hour)
@@ -83,7 +83,7 @@ func TestAccountHealthObservationRefreshesWithoutMutation(t *testing.T) {
 func TestAccountHealthManualMutationUsesFreshExpectedCooldown(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	until := time.Now().Add(time.Hour)
 	store := &stubHealthAccountStore{changed: false}
 	svc := NewAccountHealthService(db, store, nil)
@@ -126,7 +126,7 @@ func (s *blockingHealthStore) SetHealthIsolation(ctx context.Context, id int64, 
 func TestAccountHealthDisablingAutomaticPolicyWaitsForOldEvaluation(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	store := &blockingHealthStore{stubHealthAccountStore: stubHealthAccountStore{changed: true}, entered: make(chan struct{}), release: make(chan struct{})}
 	repo := &stubHealthSettingRepo{values: map[string]string{SettingKeyAccountHealthSettings: `{"enabled":true,"auto_isolate":true}`}}
 	svc := NewAccountHealthService(db, store, repo)
@@ -188,7 +188,7 @@ func TestAccountHealthIncompleteEvidenceCannotMutate(t *testing.T) {
 		t.Run(reason, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			store := &stubHealthAccountStore{changed: true}
 			repo := &stubHealthSettingRepo{values: map[string]string{SettingKeyAccountHealthSettings: `{"enabled":true,"auto_isolate":true}`}}
 			svc := NewAccountHealthService(db, store, repo)

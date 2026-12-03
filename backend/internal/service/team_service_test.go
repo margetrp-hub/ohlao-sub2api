@@ -66,7 +66,10 @@ func (s *teamBillingCacheStub) InvalidateUserBalance(_ context.Context, userID i
 
 type teamAPIKeyRepoStub struct {
 	APIKeyRepository
-	keysByID   map[int64]struct{ key string; owner int64 }
+	keysByID map[int64]struct {
+		key   string
+		owner int64
+	}
 	deletedIDs []int64
 }
 
@@ -358,7 +361,10 @@ func TestTeamService_JoinAndMemberKeyRevocation(t *testing.T) {
 	repo.snapshots[thirdUserID] = &TeamUserSnapshot{UserID: thirdUserID}
 
 	apiKeyRepo := &teamAPIKeyRepoStub{
-		keysByID: map[int64]struct{ key string; owner int64 }{
+		keysByID: map[int64]struct {
+			key   string
+			owner int64
+		}{
 			901: {key: "sk-team-member-key-901", owner: ownerID},
 		},
 	}

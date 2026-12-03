@@ -318,7 +318,7 @@ func (h *TeamHandler) ExportUsageCSV(c *gin.Context) {
 		return
 	}
 	var buf bytes.Buffer
-	buf.WriteString("\xEF\xBB\xBF")
+	_, _ = buf.WriteString("\xEF\xBB\xBF")
 	w := csv.NewWriter(&buf)
 	_ = w.Write([]string{"Team", "Member Email", "Username", "Role", "Requests", "Total Tokens", "Actual Cost (USD)", "Daily Quota", "Monthly Quota"})
 	for _, st := range stats {

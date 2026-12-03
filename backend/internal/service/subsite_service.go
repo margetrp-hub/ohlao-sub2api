@@ -298,12 +298,12 @@ type SubsiteDomainHTTPSCheckResult struct {
 }
 
 type SubsiteOwnerOverview struct {
-	Subsite       *Subsite       `json:"subsite"`
-	Wallet        *SubsiteWallet `json:"wallet"`
+	Subsite       *Subsite        `json:"subsite"`
+	Wallet        *SubsiteWallet  `json:"wallet"`
 	Domains       []SubsiteDomain `json:"domains"`
-	CnameTarget   string         `json:"cname_target"`
-	UserCount     int64          `json:"user_count"`
-	ActiveDomains int64          `json:"active_domains"`
+	CnameTarget   string          `json:"cname_target"`
+	UserCount     int64           `json:"user_count"`
+	ActiveDomains int64           `json:"active_domains"`
 }
 
 type SubsiteTLSRateLimiter interface {

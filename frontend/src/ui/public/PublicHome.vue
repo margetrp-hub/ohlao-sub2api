@@ -81,26 +81,16 @@ function toggleSiteTheme(): void {
   }
 }
 
-// Returning from the console starts the original homepage entry on the same origin.
+// Subsites configured with a custom external homepage redirect on mount.
 onMounted(() => {
-  if (isSubsite.value) {
-    if (homeTheme.value === 'custom' && safeCustomUrl.value) {
-      window.location.replace(safeCustomUrl.value)
-    }
-    return
-  }
-  const path = window.location.pathname.replace(/\/+$/, '') || '/'
-  if (path === '/' || path === '/home') {
-    window.location.reload()
-  } else {
-    window.location.replace('/')
+  if (isSubsite.value && homeTheme.value === 'custom' && safeCustomUrl.value) {
+    window.location.replace(safeCustomUrl.value)
   }
 })
 </script>
 <template>
-  <template v-if="isSubsite">
-    <!-- Mode 3: Custom External Homepage Redirect Fallback -->
-    <div v-if="homeTheme === 'custom'" class="oh-site pearl-ui" data-template="minimal">
+  <!-- Mode 3: Custom External Homepage Redirect Fallback -->
+  <div v-if="isSubsite && homeTheme === 'custom'" class="oh-site pearl-ui" data-template="minimal">
       <PaperGrid :interactive="false" :brand="brandName" />
       <div class="oh-site-shell">
         <header class="oh-site-header">
@@ -259,11 +249,6 @@ onMounted(() => {
         </footer>
       </div>
     </div>
-  </template>
-
-  <div v-else class="pearl-public-redirect">
-    <a class="pearl-public-redirect-link" href="/">返回首页</a>
-  </div>
 </template>
 <style scoped>
 .subsite-switchboard {
@@ -326,25 +311,5 @@ onMounted(() => {
   .oh-site[data-template='minimal'] .subsite-switchboard {
     border-top-width: 1px;
   }
-}
-.pearl-public-redirect {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-}
-.pearl-public-redirect-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1px solid var(--border, rgba(15, 23, 42, 0.14));
-  background: var(--surface, #ffffff);
-  color: var(--text, #0f172a);
-  font-size: 13px;
-  font-weight: 500;
-  text-decoration: none;
 }
 </style>

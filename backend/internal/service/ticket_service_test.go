@@ -17,7 +17,7 @@ import (
 )
 
 type stubTicketRepo struct {
-	mu          sync.Mutex
+	mu             sync.Mutex
 	nextTicket     int64
 	nextMsg        int64
 	nextAtt        int64

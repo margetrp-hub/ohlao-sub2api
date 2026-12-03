@@ -100,7 +100,7 @@ func (s *AccountHealthService) RecentRequests(ctx context.Context, ids []int64) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id int64
 		var raw []byte

@@ -29,11 +29,11 @@ const (
 	TicketCategoryInvoice  = "invoice"
 	TicketCategoryOther    = "other"
 
-	TicketInvoiceItemDefault         = "信息技术服务费"
-	TicketInvoiceTypePersonalNormal  = "personal_normal"
-	TicketInvoiceTypeCompanyNormal   = "company_normal"
-	TicketInvoiceTypeCompanySpecial  = "company_special"
-	TicketMaxInvoiceOrders           = 50
+	TicketInvoiceItemDefault        = "信息技术服务费"
+	TicketInvoiceTypePersonalNormal = "personal_normal"
+	TicketInvoiceTypeCompanyNormal  = "company_normal"
+	TicketInvoiceTypeCompanySpecial = "company_special"
+	TicketMaxInvoiceOrders          = 50
 
 	TicketPriorityLow    = "low"
 	TicketPriorityNormal = "normal"
@@ -59,16 +59,16 @@ const (
 )
 
 var (
-	ErrTicketDisabled          = infraerrors.Forbidden("TICKET_DISABLED", "support ticket system is currently disabled")
-	ErrTicketNotFound          = infraerrors.NotFound("TICKET_NOT_FOUND", "support ticket not found")
-	ErrTicketForbidden         = infraerrors.Forbidden("TICKET_FORBIDDEN", "no permission to access this ticket")
-	ErrTicketInvalidInput      = infraerrors.BadRequest("TICKET_INVALID_INPUT", "invalid support ticket input")
-	ErrTicketAttachmentInvalid = infraerrors.BadRequest("TICKET_ATTACHMENT_INVALID", "invalid screenshot attachment")
-	ErrTicketAttachmentMissing = infraerrors.NotFound("TICKET_ATTACHMENT_NOT_FOUND", "ticket attachment not found")
-	ErrTicketClosed                 = infraerrors.BadRequest("TICKET_CLOSED", "closed ticket cannot be modified")
-	ErrTicketAlreadyEscalated       = infraerrors.BadRequest("TICKET_ALREADY_ESCALATED", "ticket has already been escalated to platform admin")
-	ErrTicketInvoiceOrderInvalid    = infraerrors.BadRequest("TICKET_INVOICE_ORDER_INVALID", "invalid or non-invoiceable payment order")
-	ErrTicketInvoiceAlreadyApplied  = infraerrors.Conflict("TICKET_INVOICE_ALREADY_APPLIED", "selected order has already been applied for invoice")
+	ErrTicketDisabled              = infraerrors.Forbidden("TICKET_DISABLED", "support ticket system is currently disabled")
+	ErrTicketNotFound              = infraerrors.NotFound("TICKET_NOT_FOUND", "support ticket not found")
+	ErrTicketForbidden             = infraerrors.Forbidden("TICKET_FORBIDDEN", "no permission to access this ticket")
+	ErrTicketInvalidInput          = infraerrors.BadRequest("TICKET_INVALID_INPUT", "invalid support ticket input")
+	ErrTicketAttachmentInvalid     = infraerrors.BadRequest("TICKET_ATTACHMENT_INVALID", "invalid screenshot attachment")
+	ErrTicketAttachmentMissing     = infraerrors.NotFound("TICKET_ATTACHMENT_NOT_FOUND", "ticket attachment not found")
+	ErrTicketClosed                = infraerrors.BadRequest("TICKET_CLOSED", "closed ticket cannot be modified")
+	ErrTicketAlreadyEscalated      = infraerrors.BadRequest("TICKET_ALREADY_ESCALATED", "ticket has already been escalated to platform admin")
+	ErrTicketInvoiceOrderInvalid   = infraerrors.BadRequest("TICKET_INVOICE_ORDER_INVALID", "invalid or non-invoiceable payment order")
+	ErrTicketInvoiceAlreadyApplied = infraerrors.Conflict("TICKET_INVOICE_ALREADY_APPLIED", "selected order has already been applied for invoice")
 )
 
 type TicketAttachment struct {
@@ -97,31 +97,31 @@ type TicketMessage struct {
 }
 
 type SupportTicket struct {
-	ID               int64           `json:"id"`
-	TicketNo         string          `json:"ticket_no"`
-	UserID           int64           `json:"user_id"`
-	UserEmail        string          `json:"user_email,omitempty"`
-	UserUsername     string          `json:"user_username,omitempty"`
-	SubsiteID        *int64          `json:"subsite_id,omitempty"`
-	SubsiteName      string          `json:"subsite_name,omitempty"`
-	HandlerScope     string          `json:"handler_scope"`
-	EscalatedAt      *time.Time      `json:"escalated_at,omitempty"`
-	EscalatedBy      *int64          `json:"escalated_by,omitempty"`
-	EscalationNote   string          `json:"escalation_note,omitempty"`
-	Category         string          `json:"category"`
-	Priority         string          `json:"priority"`
-	Status           string          `json:"status"`
-	Subject          string          `json:"subject"`
-	RelatedOrderNo   string          `json:"related_order_no,omitempty"`
-	RelatedRequestID string          `json:"related_request_id,omitempty"`
-	LastReplyAt      *time.Time      `json:"last_reply_at,omitempty"`
-	LastReplyRole    string          `json:"last_reply_role"`
-	UserUnread       bool            `json:"user_unread"`
-	StaffUnread      bool            `json:"staff_unread"`
-	MessageCount     int64           `json:"message_count,omitempty"`
-	AttachmentCount  int64           `json:"attachment_count,omitempty"`
-	ResolvedAt       *time.Time      `json:"resolved_at,omitempty"`
-	ClosedAt         *time.Time      `json:"closed_at,omitempty"`
+	ID               int64              `json:"id"`
+	TicketNo         string             `json:"ticket_no"`
+	UserID           int64              `json:"user_id"`
+	UserEmail        string             `json:"user_email,omitempty"`
+	UserUsername     string             `json:"user_username,omitempty"`
+	SubsiteID        *int64             `json:"subsite_id,omitempty"`
+	SubsiteName      string             `json:"subsite_name,omitempty"`
+	HandlerScope     string             `json:"handler_scope"`
+	EscalatedAt      *time.Time         `json:"escalated_at,omitempty"`
+	EscalatedBy      *int64             `json:"escalated_by,omitempty"`
+	EscalationNote   string             `json:"escalation_note,omitempty"`
+	Category         string             `json:"category"`
+	Priority         string             `json:"priority"`
+	Status           string             `json:"status"`
+	Subject          string             `json:"subject"`
+	RelatedOrderNo   string             `json:"related_order_no,omitempty"`
+	RelatedRequestID string             `json:"related_request_id,omitempty"`
+	LastReplyAt      *time.Time         `json:"last_reply_at,omitempty"`
+	LastReplyRole    string             `json:"last_reply_role"`
+	UserUnread       bool               `json:"user_unread"`
+	StaffUnread      bool               `json:"staff_unread"`
+	MessageCount     int64              `json:"message_count,omitempty"`
+	AttachmentCount  int64              `json:"attachment_count,omitempty"`
+	ResolvedAt       *time.Time         `json:"resolved_at,omitempty"`
+	ClosedAt         *time.Time         `json:"closed_at,omitempty"`
 	CreatedAt        time.Time          `json:"created_at"`
 	UpdatedAt        time.Time          `json:"updated_at"`
 	Invoice          *TicketInvoiceInfo `json:"invoice,omitempty"`
@@ -129,16 +129,16 @@ type SupportTicket struct {
 }
 
 type InvoiceableOrder struct {
-	OrderID          int64      `json:"order_id"`
-	OrderNo          string     `json:"order_no"`
-	OrderType        string     `json:"order_type"`
-	PaymentType      string     `json:"payment_type"`
-	PayAmount        float64    `json:"pay_amount"`
-	InvoiceableAmt   float64    `json:"invoiceable_amount"`
-	PaidAt           *time.Time `json:"paid_at,omitempty"`
-	CreatedAt        time.Time  `json:"created_at"`
-	AlreadyInvoiced  bool       `json:"already_invoiced"`
-	InvoiceTicketNo  string     `json:"invoice_ticket_no,omitempty"`
+	OrderID         int64      `json:"order_id"`
+	OrderNo         string     `json:"order_no"`
+	OrderType       string     `json:"order_type"`
+	PaymentType     string     `json:"payment_type"`
+	PayAmount       float64    `json:"pay_amount"`
+	InvoiceableAmt  float64    `json:"invoiceable_amount"`
+	PaidAt          *time.Time `json:"paid_at,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	AlreadyInvoiced bool       `json:"already_invoiced"`
+	InvoiceTicketNo string     `json:"invoice_ticket_no,omitempty"`
 }
 
 type InvoiceProfile struct {
@@ -247,11 +247,11 @@ type TicketReplyInput struct {
 }
 
 type TicketNotificationTarget struct {
-	UserEmail       string
-	UserUsername    string
-	SubsiteID       *int64
-	SubsiteName     string
-	SubsiteDomain   string
+	UserEmail        string
+	UserUsername     string
+	SubsiteID        *int64
+	SubsiteName      string
+	SubsiteDomain    string
 	SubsiteOwnerMail string
 }
 

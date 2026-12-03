@@ -22,18 +22,18 @@ type SubsiteAnnouncementInput struct {
 }
 
 type SubsiteRedeemCodeItem struct {
-	ID         int64      `json:"id"`
-	Code       string     `json:"code"`
-	Type       string     `json:"type"`
-	Value      float64    `json:"value"`
-	Status     string     `json:"status"`
-	UsedBy     *int64     `json:"used_by,omitempty"`
-	UsedEmail  string     `json:"used_email,omitempty"`
-	UsedAt     *time.Time `json:"used_at,omitempty"`
-	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
-	Notes      string     `json:"notes"`
-	Funding    string     `json:"funding"`
-	CreatedAt  time.Time  `json:"created_at"`
+	ID        int64      `json:"id"`
+	Code      string     `json:"code"`
+	Type      string     `json:"type"`
+	Value     float64    `json:"value"`
+	Status    string     `json:"status"`
+	UsedBy    *int64     `json:"used_by,omitempty"`
+	UsedEmail string     `json:"used_email,omitempty"`
+	UsedAt    *time.Time `json:"used_at,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	Notes     string     `json:"notes"`
+	Funding   string     `json:"funding"`
+	CreatedAt time.Time  `json:"created_at"`
 }
 
 type SubsiteRedeemCodeSummary struct {

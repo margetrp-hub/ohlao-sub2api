@@ -316,7 +316,6 @@ func (s *AccountHealthService) runOnce() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	now := time.Now()
-	telemetryReason := s.telemetryObservationReason(ctx, cfg, now)
 	rows, err := s.queryWindowStats(ctx, cfg.WindowMinutes)
 	s.mu.Lock()
 	s.attempted = now
@@ -328,7 +327,7 @@ func (s *AccountHealthService) runOnce() {
 		slog.Warn("account_health.query_failed", "error", err)
 		return
 	}
-	telemetryReason = s.telemetryObservationReason(ctx, cfg, time.Now())
+	telemetryReason := s.telemetryObservationReason(ctx, cfg, time.Now())
 	next := make(map[int64]AccountHealthSnapshot, len(rows))
 	for _, r := range rows {
 		snap := decideAccountHealth(r, cfg, now)

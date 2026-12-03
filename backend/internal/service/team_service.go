@@ -120,14 +120,14 @@ type EnterpriseTeamKey struct {
 }
 
 type TeamMemberUsageStat struct {
-	UserID      int64   `json:"user_id"`
-	Email       string  `json:"email"`
-	Username    string  `json:"username"`
-	Role        string  `json:"role"`
-	Requests    int64   `json:"requests"`
-	TotalTokens int64   `json:"total_tokens"`
-	ActualCost  float64 `json:"actual_cost"`
-	DailyQuota  float64 `json:"daily_quota"`
+	UserID       int64   `json:"user_id"`
+	Email        string  `json:"email"`
+	Username     string  `json:"username"`
+	Role         string  `json:"role"`
+	Requests     int64   `json:"requests"`
+	TotalTokens  int64   `json:"total_tokens"`
+	ActualCost   float64 `json:"actual_cost"`
+	DailyQuota   float64 `json:"daily_quota"`
 	MonthlyQuota float64 `json:"monthly_quota"`
 }
 
@@ -158,18 +158,18 @@ type TeamSelfApplyConfig struct {
 }
 
 type TeamQualificationStatus struct {
-	SelfApplyEnabled   bool             `json:"self_apply_enabled"`
-	AutoApprove        bool             `json:"auto_approve"`
-	IsSubsiteAccount   bool             `json:"is_subsite_account"`
-	AlreadyTeamOwner   bool             `json:"already_team_owner"`
-	TotalRecharged     float64          `json:"total_recharged"`
-	MinTotalRecharged  float64          `json:"min_total_recharged"`
-	MeetsRecharge      bool             `json:"meets_recharge"`
-	CurrentBalance     float64          `json:"current_balance"`
-	RequiredFee        float64          `json:"required_fee"`
-	MeetsBalance       bool             `json:"meets_balance"`
-	CanSubmit          bool             `json:"can_submit"`
-	LatestApplication  *TeamApplication `json:"latest_application,omitempty"`
+	SelfApplyEnabled  bool             `json:"self_apply_enabled"`
+	AutoApprove       bool             `json:"auto_approve"`
+	IsSubsiteAccount  bool             `json:"is_subsite_account"`
+	AlreadyTeamOwner  bool             `json:"already_team_owner"`
+	TotalRecharged    float64          `json:"total_recharged"`
+	MinTotalRecharged float64          `json:"min_total_recharged"`
+	MeetsRecharge     bool             `json:"meets_recharge"`
+	CurrentBalance    float64          `json:"current_balance"`
+	RequiredFee       float64          `json:"required_fee"`
+	MeetsBalance      bool             `json:"meets_balance"`
+	CanSubmit         bool             `json:"can_submit"`
+	LatestApplication *TeamApplication `json:"latest_application,omitempty"`
 }
 
 type TeamWorkspaceView struct {

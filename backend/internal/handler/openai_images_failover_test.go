@@ -61,23 +61,26 @@ func (r openAIImagesFailoverAccountRepo) accountsForPlatform(platform string) []
 
 type openAIImagesFailoverHTTPUpstream struct {
 	service.HTTPUpstream
-	mu         sync.Mutex
-	accountIDs []int64
+	mu           sync.Mutex
+	accountIDs   []int64
+	textFallback bool
 }
 
 func (u *openAIImagesFailoverHTTPUpstream) Do(_ *http.Request, _ string, accountID int64, _ int) (*http.Response, error) {
 	u.mu.Lock()
 	u.accountIDs = append(u.accountIDs, accountID)
 	u.mu.Unlock()
+	body := "data: {\"type\":\"error\",\"error\":{\"type\":\"server_error\",\"code\":\"server_error\",\"message\":\"image backend unavailable\"}}\n\n"
+	if u.textFallback {
+		body = "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"status\":\"completed\",\"model\":\"gpt-5.4-mini\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"text fallback\"}]}]}}\n\n"
+	}
 	return &http.Response{
 		StatusCode: http.StatusOK,
 		Header: http.Header{
 			"Content-Type": []string{"text/event-stream"},
 			"X-Request-Id": []string{"req_img_failover"},
 		},
-		Body: io.NopCloser(bytes.NewBufferString(
-			"data: {\"type\":\"error\",\"error\":{\"type\":\"server_error\",\"code\":\"server_error\",\"message\":\"image backend unavailable\"}}\n\n",
-		)),
+		Body: io.NopCloser(bytes.NewBufferString(body)),
 	}, nil
 }
 

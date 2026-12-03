@@ -154,7 +154,10 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 
 		if len(membership) > 0 && membership[0] != nil && c.Request.Method == "POST" {
 			member, err := membership[0].GetUserMembership(c.Request.Context(), apiKey.UserID)
-			if err != nil { abortWithGoogleError(c, 503, "Unable to confirm membership pricing; retry shortly"); return }
+			if err != nil {
+				abortWithGoogleError(c, 503, "Unable to confirm membership pricing; retry shortly")
+				return
+			}
 			requestKey := *apiKey
 			requestKey.Membership = &member.Tier
 			apiKey = &requestKey

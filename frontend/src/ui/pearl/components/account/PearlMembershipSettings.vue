@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { getActivePinia } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { LoaderCircle, Save, RefreshCw, Award } from '@lucide/vue'
 import { getMembershipSettings, saveMembershipSettings, type MembershipTier } from '@/api/membership'
 import { getPointsPolicy, savePointsPolicy, type PointsPolicy } from '@/api/points'
 import { useAppStore } from '@/stores/app'
 const { locale } = useI18n()
-const appStore = useAppStore()
+const appStore = getActivePinia() ? useAppStore() : null
 const text = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const tiers = ref<MembershipTier[]>([]), policy = ref<PointsPolicy | null>(null)
 const loading = ref(false), saving = ref(false), error = ref(''), pointsError = ref('')
@@ -27,7 +28,7 @@ async function save(kind: 'tiers' | 'points') {
   try {
     if (kind === 'tiers') tiers.value = await saveMembershipSettings(tiers.value)
     else if (policy.value) policy.value = await savePointsPolicy(policy.value)
-    appStore.showSuccess(text('已保存', 'Saved'))
+    appStore?.showSuccess(text('已保存', 'Saved'))
   } catch (e) {
     const message = (e as {message?: string})?.message || text('保存失败，修改已保留，请重试', 'Save failed. Your changes are retained; retry.')
     if (kind === 'tiers') error.value = message; else pointsError.value = message

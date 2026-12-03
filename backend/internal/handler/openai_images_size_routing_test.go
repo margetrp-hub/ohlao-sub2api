@@ -105,7 +105,7 @@ func TestOpenAIGatewayHandlerImages_SizeTierMissingFromGroupReturns400(t *testin
 
 func TestOpenAIGatewayHandlerImages_SizeTierRoutesToAllowedAccounts(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	upstream := &openAIImagesFailoverHTTPUpstream{}
+	upstream := &openAIImagesFailoverHTTPUpstream{textFallback: true}
 	handler := newOpenAIImagesSizeRoutingTestHandler(t, []service.Account{
 		newOpenAIImagesSizeRoutingAccount(1, "1K", "2K"),
 		newOpenAIImagesSizeRoutingAccount(2, "4K"),

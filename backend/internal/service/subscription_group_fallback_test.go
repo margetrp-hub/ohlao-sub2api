@@ -102,7 +102,7 @@ func fallbackWindowFixture() (*SubscriptionService, APIKeyGroupFallbackCandidate
 		DailyWindowStart: &daily, WeeklyWindowStart: &weekly, MonthlyWindowStart: &monthly, DailyUsageUSD: 10, WeeklyUsageUSD: 10, MonthlyUsageUSD: 10}
 	repo := &fallbackWindowRepo{sub: sub}
 	cache := &fallbackSubscriptionCache{data: &SubscriptionCacheData{Status: SubscriptionStatusActive, ExpiresAt: sub.ExpiresAt, DailyUsage: 10, WeeklyUsage: 10, MonthlyUsage: 10}}
-	billing := &BillingCacheService{cache: cache, subRepo: repo}
+	billing := &BillingCacheService{cache: cache, subRepo: repo, now: func() time.Time { return now }}
 	svc := &SubscriptionService{userSubRepo: repo, billingCacheService: billing, now: func() time.Time { return now }}
 	candidate := APIKeyGroupFallbackCandidate{Group: group, APIKey: &APIKey{UserID: 7, GroupID: &group.ID}, Subscription: sub}
 	return svc, candidate, repo, cache, now

@@ -16,11 +16,11 @@ const (
 	// SettingKeySMTPRelays 存储 JSON 格式的备用 SMTP 节点数组。
 	SettingKeySMTPRelays = "smtp_relays"
 
-	smtpPrimaryRelayID     = "primary"
-	defaultSMTPRelayCD     = 60 * time.Second
-	defaultSMTPRelayPort   = 587
-	envSMTPRelaysJSON      = "OHLAO_SMTP_RELAYS_JSON"
-	defaultSMTPRelayPrior  = 10
+	smtpPrimaryRelayID    = "primary"
+	defaultSMTPRelayCD    = 60 * time.Second
+	defaultSMTPRelayPort  = 587
+	envSMTPRelaysJSON     = "OHLAO_SMTP_RELAYS_JSON"
+	defaultSMTPRelayPrior = 10
 )
 
 // SMTPRelayNode 描述一个备用 SMTP 节点（JSON 可配于 SettingKeySMTPRelays 或 OHLAO_SMTP_RELAYS_JSON）。

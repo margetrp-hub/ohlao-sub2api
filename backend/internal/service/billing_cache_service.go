@@ -114,6 +114,7 @@ type BillingCacheService struct {
 	cfg                   *config.Config
 	circuitBreaker        *billingCircuitBreaker
 	userPlatformQuotaRepo UserPlatformQuotaRepository
+	now                   func() time.Time
 
 	cacheWriteChan     chan cacheWriteTask
 	cacheWriteWg       sync.WaitGroup
@@ -1063,7 +1064,7 @@ func (s *BillingCacheService) checkSubscriptionEligibility(ctx context.Context, 
 	}
 
 	// 检查是否过期
-	if time.Now().After(subData.ExpiresAt) {
+	if s.currentTime().After(subData.ExpiresAt) {
 		return ErrSubscriptionInvalid
 	}
 
@@ -1084,6 +1085,13 @@ func (s *BillingCacheService) checkSubscriptionEligibility(ctx context.Context, 
 }
 
 type billingCircuitBreakerState int
+
+func (s *BillingCacheService) currentTime() time.Time {
+	if s != nil && s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
 
 const (
 	billingCircuitClosed billingCircuitBreakerState = iota

@@ -14,7 +14,7 @@ import (
 func TestAccountRecentRequestsCoverageFailureAndRecovery(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	svc := NewAccountHealthService(db, nil, nil)
 	svc.telemetrySince = time.Now().Add(-time.Hour)
 	now := time.Now()

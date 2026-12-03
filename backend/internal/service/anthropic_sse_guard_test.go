@@ -11,8 +11,8 @@ func renderSSEChunks(chunks []sseEmitChunk) string {
 	var sb strings.Builder
 	for _, ch := range chunks {
 		for _, line := range ch.lines {
-			sb.WriteString(line)
-			sb.WriteByte('\n')
+			_, _ = sb.WriteString(line)
+			_ = sb.WriteByte('\n')
 		}
 	}
 	return sb.String()

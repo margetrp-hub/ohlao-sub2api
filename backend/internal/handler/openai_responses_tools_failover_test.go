@@ -54,7 +54,7 @@ func TestResponsesSolToolsSwitchAccount(t *testing.T) {
 			require.Contains(t, rec.Body.String(), "function_call")
 			require.NotContains(t, rec.Body.String(), "response.failed")
 			require.NotContains(t, rec.Body.String(), "only supports Chat Completions")
-			require.Equal(t, 2, repo.selectorCalls())
+			require.Equal(t, 1, repo.selectorCalls())
 			require.Empty(t, repo.errorIDs())
 			require.Empty(t, repo.rateLimitedAccountIDs())
 			after, err := json.Marshal(accounts)
@@ -73,9 +73,9 @@ func TestResponsesSolToolsFailoverExhausted(t *testing.T) {
 		maxSwitches    int
 		wantSelections int
 	}{
-		{"json", false, false, 10, 3},
-		{"stream_not_started", true, false, 10, 3},
-		{"stream_keepalive", true, true, 10, 3},
+		{"json", false, false, 10, 1},
+		{"stream_not_started", true, false, 10, 1},
+		{"stream_keepalive", true, true, 10, 1},
 		{"bounded", false, false, 0, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

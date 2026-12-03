@@ -468,7 +468,7 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 		failoverErr.SameAccountRetryMax = openAIOAuth429MaxSameAccountRetries
 		failoverErr.SameAccountRetryDeadline = s.openAIOAuth429RetryDeadline(account)
 		failoverErr.SameAccountRetryDelay = openAIOAuth429SameAccountRetryDelay(responseHeaders, failoverErr.SameAccountRetryDeadline)
-		s.PrepareOpenAIOAuth429Retry(nil, account, failoverErr, failoverErr.SameAccountRetryDelay, true)
+		s.PrepareOpenAIOAuth429Retry(context.Background(), account, failoverErr, failoverErr.SameAccountRetryDelay, true)
 	}
 	if oauth5xxRetry && failoverErr.RetryableOnSameAccount && !failoverErr.RequestScopedTransient {
 		failoverErr.Reason = OpenAIOAuthTransient5xxReason

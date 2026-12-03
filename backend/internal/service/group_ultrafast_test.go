@@ -148,18 +148,18 @@ func TestForcedUltrafastSettlementBoundaries(t *testing.T) {
 			input                int
 			want                 float64
 		}{
-			{"contract", "ultrafast", true, true, 100, 6},
-			{"long-context-exemption", "ultrafast", true, true, 300000, 6},
-			{"legacy-billing-entry", "ultrafast", true, false, 300000, 6},
+			{"contract", "ultrafast", true, true, 100, 5},
+			{"long-context-exemption", "ultrafast", true, true, 300000, 5},
+			{"legacy-billing-entry", "ultrafast", true, false, 300000, 5},
 			{"response-downgrade", "default", true, true, 100, 1},
-			{"unconfigured-group", "ultrafast", false, true, 100, 2},
+			{"unconfigured-group", "ultrafast", false, true, 100, 6},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				account := &Account{ID: 3018, Platform: PlatformOpenAI, Type: accountType, RateMultiplier: f64p(0.10),
 					Credentials: map[string]any{}, Extra: map[string]any{"openai_long_context_billing_enabled": true}}
 				group := &Group{ID: 10, Platform: PlatformOpenAI, Hydrated: true, Status: StatusActive, RateMultiplier: 0.12, LongContextPricingEnabled: true}
 				if tc.configured {
-					group.OpenAIUltrafast = GroupOpenAIUltrafastConfig{Enabled: true, Models: []string{"gpt-6.1-sol"}, Multiplier: 6, NoLongContext: true}
+					group.OpenAIUltrafast = GroupOpenAIUltrafastConfig{Enabled: true, Models: []string{"gpt-6.1-sol"}, Multiplier: 5, NoLongContext: true}
 				}
 				usage := &openAIRecordUsageLogRepoStub{inserted: true}
 				users := &openAIRecordUsageUserRepoStub{}
@@ -190,7 +190,7 @@ func TestForcedUltrafastSettlementBoundaries(t *testing.T) {
 				// Request-scoped overrides never mutate the shared model price card.
 				ordinary, err := billing.billingService.CalculateCostWithServiceTier("gpt-6.1-sol", UsageTokens{InputTokens: 100, OutputTokens: 20}, 1, "ultrafast")
 				require.NoError(t, err)
-				require.InDelta(t, (100*pricing.InputPricePerToken+20*pricing.OutputPricePerToken)*2, ordinary.TotalCost, 1e-10)
+				require.InDelta(t, (100*pricing.InputPricePerToken+20*pricing.OutputPricePerToken)*6, ordinary.TotalCost, 1e-10)
 			})
 		}
 	}

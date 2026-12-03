@@ -26,7 +26,6 @@ type stubM2SubsiteRepo struct {
 	ledgerRefs      map[string]bool
 	wallet          SubsiteWallet
 	todayTransfer   float64
-	dailyLimit      float64
 	ownerBalance    float64
 	commissionCalls int
 	thawCalls       int

@@ -65,7 +65,7 @@ func pointsOne(ctx context.Context, db *dbent.Client, query string, args []any, 
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	if !rows.Next() {
 		if rows.Err() != nil {
 			return rows.Err()
@@ -117,7 +117,7 @@ func (s *UsageService) pointsTransaction(ctx context.Context, fn func(*dbent.Cli
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	// Serialize rare points writes and identity merges across all instances. Reads
 	// do not take this lock; usage billing never touches this ledger/lock.
 	if _, err = tx.Client().ExecContext(ctx, `SELECT pg_advisory_xact_lock(687435512065)`); err != nil {
@@ -134,7 +134,7 @@ func (s *UsageService) pointsReadTransaction(ctx context.Context, fn func(*dbent
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err = fn(tx.Client()); err != nil {
 		return err
 	}
@@ -186,7 +186,7 @@ func pointsRead(ctx context.Context, db *dbent.Client, id string, limit, offset 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var e PointsEntry
 		if err = rows.Scan(&e.ID, &e.Type, &e.Points, &e.CreatedAt, &e.ReferenceKey, &e.Note, &e.Transport, &e.TransportInstance, &e.SenderRef); err != nil {
@@ -409,7 +409,7 @@ func (s *UsageService) ListPointsBindings(ctx context.Context, userID int64) ([]
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	result := []PointsIdentity{}
 	for rows.Next() {
 		var identity PointsIdentity
