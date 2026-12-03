@@ -324,6 +324,22 @@ export async function updateGroupDistribution(
   return data
 }
 
+export interface BatchGroupDistributionItemPayload {
+  group_id: number
+  subsite_distributable: boolean
+  subsite_min_rate_multiplier?: number | null
+}
+
+export async function batchUpdateGroupDistribution(
+  items: BatchGroupDistributionItemPayload[],
+): Promise<DistributableGroupItem[]> {
+  const { data } = await apiClient.post<DistributableGroupItem[]>(
+    '/admin/subsites/distributable-groups/batch',
+    { items },
+  )
+  return data
+}
+
 export async function listCommissionLedger(
   subsiteId: number,
   params: { page?: number; page_size?: number; source_type?: string; status?: string } = {},
@@ -376,6 +392,7 @@ export const adminSubsitesAPI = {
   listAuditLogs,
   listDistributableGroups,
   updateGroupDistribution,
+  batchUpdateGroupDistribution,
   listCommissionLedger,
   thawCommissions,
   adjustSubsiteWallet,

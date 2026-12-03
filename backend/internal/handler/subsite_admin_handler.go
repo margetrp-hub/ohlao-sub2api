@@ -325,6 +325,30 @@ func (h *SubsiteAdminHandler) UpsertGroup(c *gin.Context) {
 	response.Success(c, item)
 }
 
+type batchUpsertOwnerGroupsRequest struct {
+	Items []service.BatchSubsiteGroupConfigInput `json:"items"`
+}
+
+// BatchUpsertGroups updates multiple distributable group configs for the owner's subsite.
+// POST /api/v1/subsite-admin/groups/batch
+func (h *SubsiteAdminHandler) BatchUpsertGroups(c *gin.Context) {
+	subsite, actorID, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	var req batchUpsertOwnerGroupsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid batch group config: "+err.Error())
+		return
+	}
+	items, err := h.subsiteService.BatchUpsertOwnerGroupConfigs(c.Request.Context(), subsite, actorID, req.Items, ip.GetClientIP(c))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+
 // ListUsers lists downstream users registered under the owner's subsite.
 // GET /api/v1/subsite-admin/users
 func (h *SubsiteAdminHandler) ListUsers(c *gin.Context) {

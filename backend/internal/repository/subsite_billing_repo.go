@@ -147,8 +147,8 @@ func (r *subsiteRepository) ListAdminDistributableGroups(ctx context.Context) ([
 		SELECT id, name, COALESCE(description,''), platform, status, rate_multiplier,
 		       subsite_distributable, subsite_min_rate_multiplier
 		FROM groups
-		WHERE deleted_at IS NULL AND subscription_type = 'standard'
-		ORDER BY id ASC
+		WHERE deleted_at IS NULL AND status = 'active' AND subscription_type = 'standard'
+		ORDER BY platform ASC, id ASC
 	`)
 	if err != nil {
 		return nil, err
@@ -185,7 +185,7 @@ func (r *subsiteRepository) UpdateGroupDistribution(ctx context.Context, groupID
 		SET subsite_distributable = $1,
 		    subsite_min_rate_multiplier = $2,
 		    updated_at = NOW()
-		WHERE id = $3 AND deleted_at IS NULL AND subscription_type = 'standard'
+		WHERE id = $3 AND deleted_at IS NULL AND status = 'active' AND subscription_type = 'standard'
 		RETURNING id, name, COALESCE(description,''), platform, status, rate_multiplier,
 		          subsite_distributable, subsite_min_rate_multiplier
 	`, distributable, nullableFloat64(minRate), groupID).Scan(

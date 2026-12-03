@@ -204,11 +204,8 @@ func TestUsageLog_GetStatsWithFilters_WeightedDurationAndEmptyRange(t *testing.T
 		require.Equal(t, int64(3), stats.Endpoints[0].Requests)
 		require.Equal(t, "unknown", stats.Endpoints[1].Endpoint)
 		require.Len(t, stats.EndpointPaths, 3)
-		if filter.AccountID > 0 {
-			require.Equal(t, 2.5, stats.Endpoints[0].ActualCost)
-		} else {
-			require.Equal(t, 1.25, stats.Endpoints[0].ActualCost)
-		}
+		require.Equal(t, 1.25, stats.Endpoints[0].ActualCost)
+		require.Equal(t, 2.5, stats.Endpoints[0].AccountCost)
 	}
 	emptyEnd := start
 	emptyStart := start.Add(-time.Hour)

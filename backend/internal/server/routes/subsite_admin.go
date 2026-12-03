@@ -41,6 +41,7 @@ func RegisterSubsiteAdminRoutes(
 
 		group.GET("/groups", h.SubsiteAdmin.ListGroups)
 		group.PUT("/groups/:group_id", h.SubsiteAdmin.UpsertGroup)
+		group.POST("/groups/batch", h.SubsiteAdmin.BatchUpsertGroups)
 
 		group.GET("/users", h.SubsiteAdmin.ListUsers)
 		group.PUT("/users/:id/status", h.SubsiteAdmin.UpdateUserStatus)

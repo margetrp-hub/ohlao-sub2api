@@ -896,6 +896,7 @@ func registerSubsiteRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 
 		subsites.GET("/distributable-groups", h.Admin.Subsite.ListDistributableGroups)
 		subsites.PUT("/distributable-groups/:group_id", h.Admin.Subsite.UpdateGroupDistribution)
+		subsites.POST("/distributable-groups/batch", h.Admin.Subsite.BatchUpdateGroupDistribution)
 
 		subsites.GET("", h.Admin.Subsite.List)
 		subsites.POST("", h.Admin.Subsite.Create)

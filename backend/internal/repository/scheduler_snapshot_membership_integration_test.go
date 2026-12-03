@@ -18,6 +18,8 @@ func TestSchedulerSnapshotConfiguredMembership(t *testing.T) {
 		t.Run(platform, func(t *testing.T) {
 			ctx := context.Background()
 			tx := testEntTx(t)
+			_, err := tx.ExecContext(ctx, "UPDATE accounts SET deleted_at = NOW() - INTERVAL '1 hour' WHERE deleted_at IS NULL")
+			require.NoError(t, err)
 			client := tx.Client()
 			repo := newAccountRepositoryWithSQL(client, tx, nil)
 			group := mustCreateGroup(t, client, &service.Group{Name: "snapshot-pool", Platform: platform})

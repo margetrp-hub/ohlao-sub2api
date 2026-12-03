@@ -256,6 +256,25 @@ export async function upsertGroup(
   return data
 }
 
+export interface BatchSubsiteGroupUpsertItemPayload {
+  group_id: number
+  enabled: boolean
+  display_name: string
+  description: string
+  rate_multiplier: number
+  sort_order: number
+}
+
+export async function batchUpsertGroups(
+  items: BatchSubsiteGroupUpsertItemPayload[],
+): Promise<SubsiteGroupConfigView[]> {
+  const { data } = await apiClient.post<SubsiteGroupConfigView[]>(
+    '/subsite-admin/groups/batch',
+    { items },
+  )
+  return data
+}
+
 export async function listUsers(params: {
   page?: number
   page_size?: number
@@ -516,6 +535,7 @@ export const subsiteAdminAPI = {
   listAuditLogs,
   listGroups,
   upsertGroup,
+  batchUpsertGroups,
   listUsers,
   updateUserStatus,
   listUserGroupRates,

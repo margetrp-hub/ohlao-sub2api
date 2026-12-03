@@ -36,6 +36,17 @@ type SubsiteGroupConfigView struct {
 	SortOrder        int     `json:"sort_order"`
 }
 
+type BatchGroupDistributionInput struct {
+	GroupID                  int64    `json:"group_id"`
+	SubsiteDistributable     bool     `json:"subsite_distributable"`
+	SubsiteMinRateMultiplier *float64 `json:"subsite_min_rate_multiplier"`
+}
+
+type BatchSubsiteGroupConfigInput struct {
+	GroupID int64 `json:"group_id"`
+	SubsiteGroupConfigUpsertInput
+}
+
 type SubsiteGroupConfigUpsertInput struct {
 	Enabled        bool    `json:"enabled"`
 	DisplayName    string  `json:"display_name"`
@@ -243,6 +254,37 @@ func (s *SubsiteService) AdminUpdateGroupDistribution(
 	return updated, nil
 }
 
+func (s *SubsiteService) AdminBatchUpdateGroupDistribution(
+	ctx context.Context,
+	adminID int64,
+	items []BatchGroupDistributionInput,
+	ip string,
+) ([]DistributableGroupItem, error) {
+	if s == nil || s.repo == nil || len(items) == 0 || len(items) > 500 {
+		return nil, ErrSubsiteInvalidInput
+	}
+	for i := range items {
+		if items[i].GroupID <= 0 {
+			return nil, ErrSubsiteInvalidInput
+		}
+		if items[i].SubsiteMinRateMultiplier != nil {
+			v := *items[i].SubsiteMinRateMultiplier
+			if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > subsiteMaxDBRateMultiplier {
+				return nil, ErrSubsiteRateOutOfRange
+			}
+		}
+	}
+	for i := range items {
+		if _, err := s.repo.UpdateGroupDistribution(ctx, items[i].GroupID, items[i].SubsiteDistributable, items[i].SubsiteMinRateMultiplier); err != nil {
+			return nil, err
+		}
+	}
+	s.InvalidateLocalCaches()
+	_ = adminID
+	_ = ip
+	return s.repo.ListAdminDistributableGroups(ctx)
+}
+
 func (s *SubsiteService) AdminThawSubsiteCommissions(ctx context.Context, subsiteID, adminID int64, ip string) (int64, float64, error) {
 	if s == nil || s.repo == nil || subsiteID <= 0 {
 		return 0, 0, ErrSubsiteInvalidInput
@@ -323,6 +365,51 @@ func (s *SubsiteService) UpsertOwnerGroupConfig(
 	}, ip)
 	s.InvalidateLocalCaches()
 	return updated, nil
+}
+
+func (s *SubsiteService) BatchUpsertOwnerGroupConfigs(
+	ctx context.Context,
+	subsite *Subsite,
+	actorID int64,
+	items []BatchSubsiteGroupConfigInput,
+	ip string,
+) ([]SubsiteGroupConfigView, error) {
+	if s == nil || s.repo == nil || subsite == nil || len(items) == 0 || len(items) > 500 {
+		return nil, ErrSubsiteInvalidInput
+	}
+	groups, err := s.repo.ListAdminDistributableGroups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]DistributableGroupItem, len(groups))
+	for i := range groups {
+		byID[groups[i].ID] = groups[i]
+	}
+	for i := range items {
+		if items[i].GroupID <= 0 {
+			return nil, ErrSubsiteInvalidInput
+		}
+		target, ok := byID[items[i].GroupID]
+		if !ok || !target.SubsiteDistributable {
+			return nil, ErrSubsiteGroupNotDistributable
+		}
+		if err := validateSubsiteMarkupRate(target.EffectiveBaseRate, subsite.MaxMarkupRatio, items[i].RateMultiplier); err != nil {
+			return nil, err
+		}
+	}
+	for i := range items {
+		clean := items[i].SubsiteGroupConfigUpsertInput
+		clean.DisplayName = SanitizeSubsitePlainText(clean.DisplayName, 120)
+		clean.Description = SanitizeSubsitePlainText(clean.Description, 2000)
+		if _, err := s.repo.UpsertSubsiteGroupConfig(ctx, subsite.ID, items[i].GroupID, clean); err != nil {
+			return nil, err
+		}
+	}
+	s.recordAudit(ctx, subsite.ID, actorID, "owner.group.batch_upsert", "group", "batch", map[string]any{
+		"count": len(items),
+	}, ip)
+	s.InvalidateLocalCaches()
+	return s.repo.ListSubsiteGroupConfigs(ctx, subsite.ID)
 }
 
 func (s *SubsiteService) ListOwnerUsers(ctx context.Context, subsite *Subsite, search, status string, params pagination.PaginationParams) ([]SubsiteDownstreamUserItem, *pagination.PaginationResult, error) {

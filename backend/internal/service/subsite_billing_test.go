@@ -47,6 +47,37 @@ func (s *stubM2SubsiteRepo) ListAdminDistributableGroups(_ context.Context) ([]D
 	return append([]DistributableGroupItem(nil), s.distGroups...), nil
 }
 
+func (s *stubM2SubsiteRepo) UpdateGroupDistribution(_ context.Context, groupID int64, distributable bool, minRate *float64) (*DistributableGroupItem, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.distGroups {
+		if s.distGroups[i].ID == groupID {
+			s.distGroups[i].SubsiteDistributable = distributable
+			if minRate != nil && *minRate > 0 {
+				v := *minRate
+				s.distGroups[i].SubsiteMinRateMultiplier = &v
+				s.distGroups[i].EffectiveBaseRate = v
+			} else {
+				s.distGroups[i].SubsiteMinRateMultiplier = nil
+				s.distGroups[i].EffectiveBaseRate = s.distGroups[i].RateMultiplier
+			}
+			cp := s.distGroups[i]
+			return &cp, nil
+		}
+	}
+	return nil, ErrGroupNotFound
+}
+
+func (s *stubM2SubsiteRepo) ListSubsiteGroupConfigs(_ context.Context, _ int64) ([]SubsiteGroupConfigView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]SubsiteGroupConfigView, 0, len(s.groupConfigs))
+	for _, view := range s.groupConfigs {
+		out = append(out, view)
+	}
+	return out, nil
+}
+
 func (s *stubM2SubsiteRepo) UpsertSubsiteGroupConfig(_ context.Context, _ int64, groupID int64, input SubsiteGroupConfigUpsertInput) (*SubsiteGroupConfigView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -380,4 +411,62 @@ func TestUserMembership_ThreeTrackIsolation(t *testing.T) {
 	require.InDelta(t, 0.80, mC2C.Tier.Discount, 1e-10)
 
 	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestAdminBatchUpdateGroupDistribution(t *testing.T) {
+	ctx := context.Background()
+	r1 := 0.5
+	repo := &stubM2SubsiteRepo{
+		distGroups: []DistributableGroupItem{
+			{ID: 1, Name: "OpenAI Pool", Platform: PlatformOpenAI, Status: StatusActive, RateMultiplier: 1.0, EffectiveBaseRate: 1.0},
+			{ID: 2, Name: "Anthropic Pool", Platform: PlatformAnthropic, Status: StatusActive, RateMultiplier: 1.2, EffectiveBaseRate: 1.2},
+		},
+	}
+	svc := &SubsiteService{repo: repo}
+
+	badRate := -1.0
+	_, err := svc.AdminBatchUpdateGroupDistribution(ctx, 1, []BatchGroupDistributionInput{
+		{GroupID: 1, SubsiteDistributable: true},
+		{GroupID: 2, SubsiteDistributable: true, SubsiteMinRateMultiplier: &badRate},
+	}, "127.0.0.1")
+	require.ErrorIs(t, err, ErrSubsiteRateOutOfRange)
+	require.False(t, repo.distGroups[0].SubsiteDistributable, "validation failure must abort batch before writes")
+
+	updated, err := svc.AdminBatchUpdateGroupDistribution(ctx, 1, []BatchGroupDistributionInput{
+		{GroupID: 1, SubsiteDistributable: true, SubsiteMinRateMultiplier: &r1},
+		{GroupID: 2, SubsiteDistributable: true},
+	}, "127.0.0.1")
+	require.NoError(t, err)
+	require.Len(t, updated, 2)
+	require.True(t, updated[0].SubsiteDistributable)
+	require.InDelta(t, 0.5, updated[0].EffectiveBaseRate, 1e-10)
+	require.True(t, updated[1].SubsiteDistributable)
+	require.InDelta(t, 1.2, updated[1].EffectiveBaseRate, 1e-10)
+}
+
+func TestBatchUpsertOwnerGroupConfigs(t *testing.T) {
+	ctx := context.Background()
+	subsite := &Subsite{ID: 9, OwnerUserID: 90, Status: SubsiteStatusActive, MaxMarkupRatio: 3.0}
+	repo := &stubM2SubsiteRepo{
+		distGroups: []DistributableGroupItem{
+			{ID: 10, Name: "OAI", Platform: PlatformOpenAI, Status: StatusActive, SubsiteDistributable: true, EffectiveBaseRate: 1.0},
+			{ID: 11, Name: "Claude", Platform: PlatformAnthropic, Status: StatusActive, SubsiteDistributable: true, EffectiveBaseRate: 1.0},
+			{ID: 12, Name: "Closed", Platform: PlatformGemini, Status: StatusActive, SubsiteDistributable: false, EffectiveBaseRate: 1.0},
+		},
+	}
+	svc := &SubsiteService{repo: repo}
+
+	_, err := svc.BatchUpsertOwnerGroupConfigs(ctx, subsite, 90, []BatchSubsiteGroupConfigInput{
+		{GroupID: 10, SubsiteGroupConfigUpsertInput: SubsiteGroupConfigUpsertInput{Enabled: true, RateMultiplier: 1.2}},
+		{GroupID: 12, SubsiteGroupConfigUpsertInput: SubsiteGroupConfigUpsertInput{Enabled: true, RateMultiplier: 1.2}},
+	}, "127.0.0.1")
+	require.ErrorIs(t, err, ErrSubsiteGroupNotDistributable)
+	require.Empty(t, repo.groupConfigs, "non-distributable group must reject the whole batch before writes")
+
+	views, err := svc.BatchUpsertOwnerGroupConfigs(ctx, subsite, 90, []BatchSubsiteGroupConfigInput{
+		{GroupID: 10, SubsiteGroupConfigUpsertInput: SubsiteGroupConfigUpsertInput{Enabled: true, DisplayName: "OpenAI Pro", RateMultiplier: 1.5}},
+		{GroupID: 11, SubsiteGroupConfigUpsertInput: SubsiteGroupConfigUpsertInput{Enabled: true, DisplayName: "Claude Pro", RateMultiplier: 2.0}},
+	}, "127.0.0.1")
+	require.NoError(t, err)
+	require.Len(t, views, 2)
 }

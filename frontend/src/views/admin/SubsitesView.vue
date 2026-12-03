@@ -272,9 +272,84 @@
 
         <!-- Tab 3: Distributable Groups (L0) -->
         <div v-else-if="activeTab === 'groups'" class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          <div class="border-b border-[var(--border)] px-4 py-3 text-sm font-medium text-[var(--text)]">
-            {{ t('subsite.admin.groups.title') }}
+          <div class="flex flex-col gap-3 border-b border-[var(--border)] px-4 py-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-medium text-[var(--text)]">{{ t('subsite.admin.groups.title') }}</span>
+                  <span class="rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 font-mono text-xs text-[var(--muted)]">
+                    {{
+                      t('subsite.admin.groups.enabledSummary', {
+                        enabled: activeDistributableGroups.filter(g => g.subsite_distributable).length,
+                        total: activeDistributableGroups.length,
+                      })
+                    }}
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-[var(--muted)]">{{ t('subsite.admin.groups.activeOnlyHint') }}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  v-model="groupSearchQuery"
+                  type="text"
+                  class="input w-48 text-xs"
+                  :placeholder="t('subsite.admin.groups.searchPlaceholder')"
+                />
+                <button
+                  class="btn btn-secondary px-3 py-1.5 text-xs"
+                  :disabled="saving || !filteredDistributableGroups.length"
+                  @click="batchToggleGroups(filteredDistributableGroups, true)"
+                >
+                  {{ t('subsite.admin.groups.enableFiltered') }}
+                </button>
+                <button
+                  class="btn btn-secondary px-3 py-1.5 text-xs"
+                  :disabled="saving || !filteredDistributableGroups.length"
+                  @click="batchToggleGroups(filteredDistributableGroups, false)"
+                >
+                  {{ t('subsite.admin.groups.disableFiltered') }}
+                </button>
+                <button
+                  v-if="dirtyDistributableGroups.length > 0"
+                  class="btn btn-primary px-3 py-1.5 text-xs"
+                  :disabled="saving"
+                  @click="saveAllDirtyGroups"
+                >
+                  {{ t('subsite.admin.groups.saveAllDirty', { count: dirtyDistributableGroups.length }) }}
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="rounded-full border px-3 py-1 text-xs transition"
+                :class="
+                  groupPlatformFilter === 'all'
+                    ? 'border-[var(--primary)] bg-[var(--surface-soft)] font-semibold text-[var(--text)]'
+                    : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'
+                "
+                @click="groupPlatformFilter = 'all'"
+              >
+                {{ t('subsite.admin.groups.allPlatforms') }} ({{ activeDistributableGroups.length }})
+              </button>
+              <button
+                v-for="stat in groupPlatformStats"
+                :key="stat.platform"
+                type="button"
+                class="rounded-full border px-3 py-1 text-xs transition"
+                :class="
+                  groupPlatformFilter === stat.platform
+                    ? 'border-[var(--primary)] bg-[var(--surface-soft)] font-semibold text-[var(--text)]'
+                    : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'
+                "
+                @click="groupPlatformFilter = stat.platform"
+              >
+                {{ stat.label }} · {{ stat.enabled }}/{{ stat.total }}
+              </button>
+            </div>
           </div>
+
           <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
             <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
               <tr>
@@ -288,33 +363,74 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border)]">
-              <tr v-if="!distributableGroups.length">
+              <tr v-if="!groupedDistributableSections.length">
                 <td colspan="7" class="px-4 py-10 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
               </tr>
-              <tr v-for="grp in distributableGroups" :key="grp.id">
-                <td class="px-4 py-3 font-medium">{{ grp.name }} <span class="text-xs text-[var(--muted)]">#{{ grp.id }}</span></td>
-                <td class="px-4 py-3 font-mono text-xs">{{ grp.platform }}</td>
-                <td class="px-4 py-3 font-mono text-xs">{{ grp.rate_multiplier }}x</td>
-                <td class="px-4 py-3">
-                  <Toggle v-model="grp.editDistributable" />
-                </td>
-                <td class="px-4 py-3">
-                  <input
-                    v-model="grp.editMinRate"
-                    type="number"
-                    min="0.01"
-                    step="0.05"
-                    class="input w-28"
-                    :placeholder="String(grp.rate_multiplier)"
-                  />
-                </td>
-                <td class="px-4 py-3 font-mono text-xs">{{ grp.effective_base_rate }}x</td>
-                <td class="px-4 py-3 text-right">
-                  <button class="btn btn-primary px-3 py-1 text-xs" :disabled="saving" @click="saveGroupDist(grp)">
-                    {{ t('subsite.admin.groups.saveGroup') }}
-                  </button>
-                </td>
-              </tr>
+              <template v-for="sec in groupedDistributableSections" :key="sec.platform">
+                <tr class="bg-[var(--surface-soft)]/70">
+                  <td colspan="7" class="px-4 py-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                        <span>{{ sec.label }}</span>
+                        <span class="font-mono font-normal text-[var(--muted)]">
+                          {{ t('subsite.admin.groups.enabledSummary', { enabled: sec.enabledCount, total: sec.items.length }) }}
+                        </span>
+                      </div>
+                      <div class="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          class="btn btn-secondary px-2.5 py-1 text-xs"
+                          :disabled="saving"
+                          @click="batchToggleGroups(sec.items, true)"
+                        >
+                          {{ t('subsite.admin.groups.enablePlatform') }}
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-secondary px-2.5 py-1 text-xs"
+                          :disabled="saving"
+                          @click="batchToggleGroups(sec.items, false)"
+                        >
+                          {{ t('subsite.admin.groups.disablePlatform') }}
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-for="grp in sec.items" :key="grp.id">
+                  <td class="px-4 py-3 font-medium">
+                    {{ grp.name }}
+                    <span class="text-xs text-[var(--muted)]">#{{ grp.id }}</span>
+                    <span
+                      v-if="isGroupDistDirty(grp)"
+                      class="ml-2 rounded bg-[var(--surface-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--primary)]"
+                    >
+                      {{ t('subsite.admin.groups.unsavedBadge') }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 font-mono text-xs">{{ formatPlatformLabel(grp.platform) }}</td>
+                  <td class="px-4 py-3 font-mono text-xs">{{ grp.rate_multiplier }}x</td>
+                  <td class="px-4 py-3">
+                    <Toggle v-model="grp.editDistributable" />
+                  </td>
+                  <td class="px-4 py-3">
+                    <input
+                      v-model="grp.editMinRate"
+                      type="number"
+                      min="0.01"
+                      step="0.05"
+                      class="input w-28"
+                      :placeholder="String(grp.rate_multiplier)"
+                    />
+                  </td>
+                  <td class="px-4 py-3 font-mono text-xs">{{ grp.effective_base_rate }}x</td>
+                  <td class="px-4 py-3 text-right">
+                    <button class="btn btn-primary px-3 py-1 text-xs" :disabled="saving" @click="saveGroupDist(grp)">
+                      {{ t('subsite.admin.groups.saveGroup') }}
+                    </button>
+                  </td>
+                </tr>
+              </template>
             </tbody>
           </table>
         </div>
@@ -613,6 +729,125 @@ const adjustForm = reactive({
 
 const auditLogs = ref<SubsiteAuditLogItem[]>([])
 const distributableGroups = ref<EditableDistributableGroup[]>([])
+const groupPlatformFilter = ref<string>('all')
+const groupSearchQuery = ref('')
+
+const PLATFORM_LABELS: Record<string, string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  gemini: 'Gemini',
+  grok: 'Grok',
+  deepseek: 'DeepSeek',
+  kimi: 'Kimi',
+  zhipu: 'Zhipu',
+  minimax: 'MiniMax',
+  antigravity: 'Antigravity',
+}
+const PLATFORM_ORDER = ['openai', 'anthropic', 'gemini', 'grok', 'deepseek', 'kimi', 'zhipu', 'minimax', 'antigravity']
+
+function normalizePlatform(raw: string): string {
+  return (raw || '').trim().toLowerCase() || 'other'
+}
+
+function formatPlatformLabel(raw: string): string {
+  const key = normalizePlatform(raw)
+  return PLATFORM_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1))
+}
+
+function platformRank(raw: string): number {
+  const idx = PLATFORM_ORDER.indexOf(normalizePlatform(raw))
+  return idx >= 0 ? idx : PLATFORM_ORDER.length
+}
+
+const activeDistributableGroups = computed(() =>
+  distributableGroups.value.filter(g => !g.status || g.status === 'active'),
+)
+
+const groupPlatformStats = computed(() => {
+  const map = new Map<string, { platform: string; label: string; total: number; enabled: number }>()
+  for (const grp of activeDistributableGroups.value) {
+    const key = normalizePlatform(grp.platform)
+    let entry = map.get(key)
+    if (!entry) {
+      entry = { platform: key, label: formatPlatformLabel(key), total: 0, enabled: 0 }
+      map.set(key, entry)
+    }
+    entry.total++
+    if (grp.subsite_distributable) entry.enabled++
+  }
+  return Array.from(map.values()).sort((a, b) => {
+    const ra = platformRank(a.platform)
+    const rb = platformRank(b.platform)
+    if (ra !== rb) return ra - rb
+    return a.platform.localeCompare(b.platform)
+  })
+})
+
+const filteredDistributableGroups = computed(() => {
+  const query = groupSearchQuery.value.trim().toLowerCase()
+  return activeDistributableGroups.value
+    .filter(grp => {
+      const p = normalizePlatform(grp.platform)
+      if (groupPlatformFilter.value !== 'all' && p !== groupPlatformFilter.value) return false
+      if (!query) return true
+      return (
+        grp.name.toLowerCase().includes(query) ||
+        `#${grp.id}`.includes(query) ||
+        String(grp.id) === query ||
+        p.includes(query)
+      )
+    })
+    .slice()
+    .sort((a, b) => {
+      const ra = platformRank(a.platform)
+      const rb = platformRank(b.platform)
+      if (ra !== rb) return ra - rb
+      const pa = normalizePlatform(a.platform)
+      const pb = normalizePlatform(b.platform)
+      if (pa !== pb) return pa.localeCompare(pb)
+      return a.id - b.id
+    })
+})
+
+const groupedDistributableSections = computed(() => {
+  const sections: Array<{ platform: string; label: string; items: EditableDistributableGroup[]; enabledCount: number }> = []
+  const byPlatform = new Map<string, EditableDistributableGroup[]>()
+  for (const grp of filteredDistributableGroups.value) {
+    const key = normalizePlatform(grp.platform)
+    let bucket = byPlatform.get(key)
+    if (!bucket) {
+      bucket = []
+      byPlatform.set(key, bucket)
+    }
+    bucket.push(grp)
+  }
+  for (const [platform, items] of byPlatform.entries()) {
+    sections.push({
+      platform,
+      label: formatPlatformLabel(platform),
+      items,
+      enabledCount: items.filter(i => i.subsite_distributable).length,
+    })
+  }
+  return sections
+})
+
+function parsedMinRateFor(grp: EditableDistributableGroup): number | null {
+  const trimmed = String(grp.editMinRate ?? '').trim()
+  if (!trimmed) return null
+  const num = Number(trimmed)
+  return Number.isFinite(num) && num > 0 ? num : null
+}
+
+function isGroupDistDirty(grp: EditableDistributableGroup): boolean {
+  if (grp.editDistributable !== grp.subsite_distributable) return true
+  const orig = grp.subsite_min_rate_multiplier != null && grp.subsite_min_rate_multiplier > 0 ? grp.subsite_min_rate_multiplier : null
+  return parsedMinRateFor(grp) !== orig
+}
+
+const dirtyDistributableGroups = computed(() =>
+  activeDistributableGroups.value.filter(isGroupDistDirty),
+)
 
 const configForm = reactive({
   cname_target: '',
@@ -768,15 +1003,21 @@ function switchTab(tab: TabId): void {
   void refreshCurrentTab()
 }
 
-async function loadDistributableGroups(): Promise<void> {
-  loading.value = true
-  try {
-    const items = await adminSubsitesAPI.listDistributableGroups()
-    distributableGroups.value = items.map(g => ({
+function applyDistributableGroupsList(items: DistributableGroupItem[]): void {
+  distributableGroups.value = items
+    .filter(g => !g.status || g.status === 'active')
+    .map(g => ({
       ...g,
       editDistributable: g.subsite_distributable,
       editMinRate: g.subsite_min_rate_multiplier != null ? String(g.subsite_min_rate_multiplier) : '',
     }))
+}
+
+async function loadDistributableGroups(): Promise<void> {
+  loading.value = true
+  try {
+    const items = await adminSubsitesAPI.listDistributableGroups()
+    applyDistributableGroupsList(items)
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load distributable groups'))
   } finally {
@@ -787,15 +1028,55 @@ async function loadDistributableGroups(): Promise<void> {
 async function saveGroupDist(grp: EditableDistributableGroup): Promise<void> {
   saving.value = true
   try {
-    const parsed = grp.editMinRate.trim() !== '' ? Number(grp.editMinRate) : null
     await adminSubsitesAPI.updateGroupDistribution(grp.id, {
       subsite_distributable: grp.editDistributable,
-      subsite_min_rate_multiplier: parsed && parsed > 0 ? parsed : null,
+      subsite_min_rate_multiplier: parsedMinRateFor(grp),
     })
     appStore.showSuccess(t('subsite.admin.groups.saved'))
     await loadDistributableGroups()
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to save group settings'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function batchToggleGroups(targets: EditableDistributableGroup[], distributable: boolean): Promise<void> {
+  if (!targets.length) return
+  saving.value = true
+  try {
+    const updated = await adminSubsitesAPI.batchUpdateGroupDistribution(
+      targets.map(grp => ({
+        group_id: grp.id,
+        subsite_distributable: distributable,
+        subsite_min_rate_multiplier: parsedMinRateFor(grp),
+      })),
+    )
+    applyDistributableGroupsList(updated)
+    appStore.showSuccess(t('subsite.admin.groups.batchSaved', { count: targets.length }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to batch update groups'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveAllDirtyGroups(): Promise<void> {
+  const targets = dirtyDistributableGroups.value
+  if (!targets.length) return
+  saving.value = true
+  try {
+    const updated = await adminSubsitesAPI.batchUpdateGroupDistribution(
+      targets.map(grp => ({
+        group_id: grp.id,
+        subsite_distributable: grp.editDistributable,
+        subsite_min_rate_multiplier: parsedMinRateFor(grp),
+      })),
+    )
+    applyDistributableGroupsList(updated)
+    appStore.showSuccess(t('subsite.admin.groups.batchSaved', { count: targets.length }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save modified groups'))
   } finally {
     saving.value = false
   }

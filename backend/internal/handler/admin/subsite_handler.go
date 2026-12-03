@@ -427,6 +427,10 @@ type updateGroupDistributionRequest struct {
 	SubsiteMinRateMultiplier *float64 `json:"subsite_min_rate_multiplier"`
 }
 
+type batchUpdateGroupDistributionRequest struct {
+	Items []service.BatchGroupDistributionInput `json:"items"`
+}
+
 // ListDistributableGroups lists standard platform groups and their subsite distribution base rates.
 // GET /api/v1/admin/subsites/distributable-groups
 func (h *SubsiteHandler) ListDistributableGroups(c *gin.Context) {
@@ -463,6 +467,27 @@ func (h *SubsiteHandler) UpdateGroupDistribution(c *gin.Context) {
 		return
 	}
 	response.Success(c, item)
+}
+
+// BatchUpdateGroupDistribution updates subsite distribution and floor multipliers for multiple groups.
+// POST /api/v1/admin/subsites/distributable-groups/batch
+func (h *SubsiteHandler) BatchUpdateGroupDistribution(c *gin.Context) {
+	var req batchUpdateGroupDistributionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	items, err := h.subsiteService.AdminBatchUpdateGroupDistribution(
+		c.Request.Context(),
+		currentAdminActorID(c),
+		req.Items,
+		ip.GetClientIP(c),
+	)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, items)
 }
 
 // ListCommissionLedger lists commission ledger rows for a specific subsite.

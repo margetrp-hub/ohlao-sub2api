@@ -228,10 +228,83 @@
 
         <!-- Tab 3: Groups Pricing (L1) -->
         <section v-else-if="activeTab === 'groups'" class="space-y-4">
-          <div v-if="!ownerGroups.length" class="pearl-account-surface p-8 text-center text-sm text-[var(--muted)]">
+          <div class="pearl-account-surface flex flex-col gap-3 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  v-model="ownerGroupSearch"
+                  type="text"
+                  class="input w-56 text-xs"
+                  :placeholder="t('subsite.workspace.groups.searchPlaceholder')"
+                />
+                <span class="rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 font-mono text-xs text-[var(--muted)]">
+                  {{
+                    t('subsite.workspace.groups.enabledSummary', {
+                      enabled: ownerGroups.filter(g => g.enabled).length,
+                      total: ownerGroups.length,
+                    })
+                  }}
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  class="btn btn-secondary px-3 py-1.5 text-xs"
+                  :disabled="saving || isReadOnly || !filteredOwnerGroups.length"
+                  @click="batchToggleOwnerGroups(filteredOwnerGroups, true)"
+                >
+                  {{ t('subsite.workspace.groups.enableFiltered') }}
+                </button>
+                <button
+                  class="btn btn-secondary px-3 py-1.5 text-xs"
+                  :disabled="saving || isReadOnly || !filteredOwnerGroups.length"
+                  @click="batchToggleOwnerGroups(filteredOwnerGroups, false)"
+                >
+                  {{ t('subsite.workspace.groups.disableFiltered') }}
+                </button>
+                <button
+                  v-if="dirtyOwnerGroups.length > 0"
+                  class="btn btn-primary px-3 py-1.5 text-xs"
+                  :disabled="saving || isReadOnly"
+                  @click="saveAllDirtyOwnerGroups"
+                >
+                  {{ t('subsite.workspace.groups.saveAllDirty', { count: dirtyOwnerGroups.length }) }}
+                </button>
+              </div>
+            </div>
+            <div v-if="ownerGroupPlatformStats.length" class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="rounded-full border px-3 py-1 text-xs transition"
+                :class="
+                  ownerGroupPlatformFilter === 'all'
+                    ? 'border-[var(--primary)] bg-[var(--surface-soft)] font-semibold text-[var(--text)]'
+                    : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'
+                "
+                @click="ownerGroupPlatformFilter = 'all'"
+              >
+                {{ t('subsite.workspace.groups.allPlatforms') }} ({{ ownerGroups.length }})
+              </button>
+              <button
+                v-for="stat in ownerGroupPlatformStats"
+                :key="stat.platform"
+                type="button"
+                class="rounded-full border px-3 py-1 text-xs transition"
+                :class="
+                  ownerGroupPlatformFilter === stat.platform
+                    ? 'border-[var(--primary)] bg-[var(--surface-soft)] font-semibold text-[var(--text)]'
+                    : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'
+                "
+                @click="ownerGroupPlatformFilter = stat.platform"
+              >
+                {{ stat.label }} · {{ stat.enabled }}/{{ stat.total }}
+              </button>
+            </div>
+          </div>
+
+          <div v-if="!filteredOwnerGroups.length" class="pearl-account-surface p-8 text-center text-sm text-[var(--muted)]">
             {{ t('subsite.common.empty') }}
           </div>
-          <div v-for="grp in ownerGroups" :key="grp.group_id" class="pearl-account-surface p-5">
+          <div v-for="grp in filteredOwnerGroups" :key="grp.group_id" class="pearl-account-surface p-5">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <div>
                 <h3 class="text-sm font-semibold text-[var(--text)]">{{ grp.group_name }}</h3>
@@ -1164,6 +1237,79 @@ const activeTab = ref<WorkspaceTab>('brand')
 const overview = ref<SubsiteOwnerOverview | null>(null)
 const auditLogs = ref<SubsiteAuditLogItem[]>([])
 const ownerGroups = ref<SubsiteGroupConfigView[]>([])
+const ownerGroupsSnapshot = ref<Record<number, { enabled: boolean; display_name: string; description: string; rate_multiplier: number; sort_order: number }>>({})
+const ownerGroupPlatformFilter = ref<string>('all')
+const ownerGroupSearch = ref('')
+
+function ownerPlatformLabel(raw: string): string {
+  const key = (raw || '').trim().toLowerCase()
+  const labels: Record<string, string> = {
+    openai: 'OpenAI',
+    anthropic: 'Anthropic',
+    gemini: 'Gemini',
+    grok: 'Grok',
+    deepseek: 'DeepSeek',
+    kimi: 'Kimi',
+    zhipu: 'Zhipu',
+    minimax: 'MiniMax',
+    antigravity: 'Antigravity',
+  }
+  return labels[key] || (key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Other')
+}
+
+function setOwnerGroupsList(list: SubsiteGroupConfigView[]): void {
+  ownerGroups.value = list
+  const snap: Record<number, { enabled: boolean; display_name: string; description: string; rate_multiplier: number; sort_order: number }> = {}
+  for (const g of list) {
+    snap[g.group_id] = {
+      enabled: g.enabled,
+      display_name: g.display_name,
+      description: g.description,
+      rate_multiplier: g.rate_multiplier,
+      sort_order: g.sort_order,
+    }
+  }
+  ownerGroupsSnapshot.value = snap
+}
+
+const ownerGroupPlatformStats = computed(() => {
+  const map = new Map<string, { platform: string; label: string; total: number; enabled: number }>()
+  for (const g of ownerGroups.value) {
+    const key = (g.platform || '').trim().toLowerCase() || 'other'
+    let entry = map.get(key)
+    if (!entry) {
+      entry = { platform: key, label: ownerPlatformLabel(key), total: 0, enabled: 0 }
+      map.set(key, entry)
+    }
+    entry.total++
+    if (g.enabled) entry.enabled++
+  }
+  return Array.from(map.values()).sort((a, b) => a.platform.localeCompare(b.platform))
+})
+
+const filteredOwnerGroups = computed(() => {
+  const q = ownerGroupSearch.value.trim().toLowerCase()
+  return ownerGroups.value.filter(g => {
+    const p = (g.platform || '').trim().toLowerCase() || 'other'
+    if (ownerGroupPlatformFilter.value !== 'all' && p !== ownerGroupPlatformFilter.value) return false
+    if (!q) return true
+    return g.group_name.toLowerCase().includes(q) || g.display_name.toLowerCase().includes(q) || p.includes(q)
+  })
+})
+
+const dirtyOwnerGroups = computed(() =>
+  ownerGroups.value.filter(g => {
+    const orig = ownerGroupsSnapshot.value[g.group_id]
+    if (!orig) return false
+    return (
+      g.enabled !== orig.enabled ||
+      g.display_name !== orig.display_name ||
+      g.description !== orig.description ||
+      g.rate_multiplier !== orig.rate_multiplier ||
+      g.sort_order !== orig.sort_order
+    )
+  }),
+)
 const ownerUsers = ref<SubsiteDownstreamUserItem[]>([])
 const userSearch = ref('')
 const ledgerItems = ref<SubsiteCommissionLedgerItem[]>([])
@@ -1273,9 +1419,9 @@ async function loadOverview(): Promise<void> {
 async function switchTab(tab: WorkspaceTab): Promise<void> {
   activeTab.value = tab
   if (tab === 'groups') {
-    ownerGroups.value = await subsiteAdminAPI.listGroups()
+    setOwnerGroupsList(await subsiteAdminAPI.listGroups())
   } else if (tab === 'users') {
-    await Promise.all([loadOwnerUsers(1), ownerGroups.value.length ? Promise.resolve() : subsiteAdminAPI.listGroups().then(g => { ownerGroups.value = g })])
+    await Promise.all([loadOwnerUsers(1), ownerGroups.value.length ? Promise.resolve() : subsiteAdminAPI.listGroups().then(g => setOwnerGroupsList(g))])
   } else if (tab === 'announcements') {
     await loadAnnouncements()
   } else if (tab === 'redeemCodes') {
@@ -1540,9 +1686,56 @@ async function saveOwnerGroup(grp: SubsiteGroupConfigView): Promise<void> {
       sort_order: grp.sort_order,
     })
     appStore.showSuccess(t('subsite.workspace.groups.saveSuccess'))
-    ownerGroups.value = await subsiteAdminAPI.listGroups()
+    setOwnerGroupsList(await subsiteAdminAPI.listGroups())
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to save group pricing'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function batchToggleOwnerGroups(targets: SubsiteGroupConfigView[], enabled: boolean): Promise<void> {
+  if (!targets.length || isReadOnly.value) return
+  saving.value = true
+  try {
+    const updated = await subsiteAdminAPI.batchUpsertGroups(
+      targets.map(grp => ({
+        group_id: grp.group_id,
+        enabled,
+        display_name: grp.display_name,
+        description: grp.description,
+        rate_multiplier: grp.rate_multiplier,
+        sort_order: grp.sort_order,
+      })),
+    )
+    setOwnerGroupsList(updated)
+    appStore.showSuccess(t('subsite.workspace.groups.batchSaved', { count: targets.length }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to batch update group pricing'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveAllDirtyOwnerGroups(): Promise<void> {
+  const targets = dirtyOwnerGroups.value
+  if (!targets.length || isReadOnly.value) return
+  saving.value = true
+  try {
+    const updated = await subsiteAdminAPI.batchUpsertGroups(
+      targets.map(grp => ({
+        group_id: grp.group_id,
+        enabled: grp.enabled,
+        display_name: grp.display_name,
+        description: grp.description,
+        rate_multiplier: grp.rate_multiplier,
+        sort_order: grp.sort_order,
+      })),
+    )
+    setOwnerGroupsList(updated)
+    appStore.showSuccess(t('subsite.workspace.groups.batchSaved', { count: targets.length }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save modified group pricing'))
   } finally {
     saving.value = false
   }
