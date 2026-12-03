@@ -327,6 +327,7 @@ export default {
       amountLabel: '赠送额度',
       amountLabelWithPercent: '赠送额度 (+{percent}%)',
       discountLabelWithPercent: '优惠 ({percent}% OFF)',
+      ineligibleB2bHint: '当前账号享有企业团队/分站专属费率轨道，余额充值按实付比例入账，不叠加个人阶梯赠金。',
     },
     quickAmounts: '快捷金额',
     customAmount: '自定义金额',

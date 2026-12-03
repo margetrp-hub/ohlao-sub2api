@@ -36,7 +36,10 @@
             <div v-else class="pearl-checkout-grid">
               <section class="pearl-checkout-entry">
                 <header class="pearl-checkout-section-heading"><Wallet :size="17" /><h2>{{ t('payment.tabTopUp') }}</h2></header>
-                <div v-if="renderedBonusNotice" class="pearl-checkout-promotion markdown-body" data-testid="recharge-bonus-notice" v-html="renderedBonusNotice" />
+                <div v-if="checkout.recharge_bonus_ineligible_b2b" class="pearl-checkout-promotion" data-testid="recharge-bonus-b2b-hint">
+                  <p class="text-xs text-[var(--muted)]">{{ t('payment.rechargeBonus.ineligibleB2bHint') }}</p>
+                </div>
+                <div v-else-if="renderedBonusNotice" class="pearl-checkout-promotion markdown-body" data-testid="recharge-bonus-notice" v-html="renderedBonusNotice" />
                 <AmountInput v-model="amount" :amounts="[10, 20, 50, 100, 200, 500, 1000, 2000, 5000]"
                   :min="globalMinAmount" :max="globalMaxAmount" :bonus-tiers="rechargeBonusTiers" :bonus-mode="rechargeBonusMode"
                   :multiplier="balanceRechargeMultiplier" :currency="selectedCurrency" />
@@ -386,7 +389,7 @@ function onPaymentSettled() {
 const checkout = ref<CheckoutInfoResponse>({
   methods: {}, global_min: 0, global_max: 0,
   plans: [], balance_disabled: false, balance_recharge_multiplier: 1, subscription_usd_to_cny_rate: 0, recharge_fee_rate: 0, help_text: '', help_image_url: '', stripe_publishable_key: '',
-  recharge_bonus_tiers: [], recharge_bonus_mode: 'bonus', recharge_bonus_notice: '',
+  recharge_bonus_tiers: [], recharge_bonus_mode: 'bonus', recharge_bonus_notice: '', recharge_bonus_ineligible_b2b: false,
 })
 
 const renderedHelpText = computed(() => DOMPurify.sanitize(

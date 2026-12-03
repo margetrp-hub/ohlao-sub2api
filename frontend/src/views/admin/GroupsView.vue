@@ -412,32 +412,34 @@
           <p class="input-hint">{{ t("admin.groups.copyAccounts.hint") }}</p>
         </div>
         <template v-if="!authStore.isSimpleMode">
-        <div>
-          <label class="input-label">{{
-            t("admin.groups.form.rateMultiplier")
-          }}</label>
-          <input
-            v-model.number="createForm.rate_multiplier"
-            type="number"
-            step="0.001"
-            min="0.001"
-            required
-            class="input"
-            data-tour="group-form-multiplier"
-          />
-          <p class="input-hint">{{ t("admin.groups.rateMultiplierHint") }}</p>
-        </div>
-        <div>
-          <label class="input-label">{{ t("admin.groups.form.rpmLimit") }}</label>
-          <input
-            v-model.number="createForm.rpm_limit"
-            type="number"
-            min="0"
-            step="1"
-            class="input"
-            :placeholder="t('admin.groups.form.rpmLimitPlaceholder')"
-          />
-          <p class="input-hint">{{ t("admin.groups.form.rpmLimitHint") }}</p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="input-label">{{
+              t("admin.groups.form.rateMultiplier")
+            }}</label>
+            <input
+              v-model.number="createForm.rate_multiplier"
+              type="number"
+              step="0.001"
+              min="0.001"
+              required
+              class="input"
+              data-tour="group-form-multiplier"
+            />
+            <p class="input-hint">{{ t("admin.groups.rateMultiplierHint") }}</p>
+          </div>
+          <div>
+            <label class="input-label">{{ t("admin.groups.form.rpmLimit") }}</label>
+            <input
+              v-model.number="createForm.rpm_limit"
+              type="number"
+              min="0"
+              step="1"
+              class="input"
+              :placeholder="t('admin.groups.form.rpmLimitPlaceholder')"
+            />
+            <p class="input-hint">{{ t("admin.groups.form.rpmLimitHint") }}</p>
+          </div>
         </div>
         <ReasoningEffortPolicyFields
           v-if="supportsReasoningEffortPolicyPlatform(createForm.platform)"
@@ -514,7 +516,7 @@
           <!-- Subscription limits (only show when subscription type is selected) -->
           <div
             v-if="createForm.subscription_type === 'subscription'"
-            class="space-y-4 border-l-2 border-primary-200 pl-4 dark:border-primary-800"
+            class="mt-4 grid grid-cols-1 gap-4 border-l-2 border-primary-200 pl-4 dark:border-primary-800 sm:grid-cols-3"
           >
             <div>
               <label class="input-label">{{
@@ -1991,31 +1993,33 @@
             {{ t("admin.groups.copyAccounts.hintEdit") }}
           </p>
         </div>
-        <div>
-          <label class="input-label">{{
-            t("admin.groups.form.rateMultiplier")
-          }}</label>
-          <input
-            v-model.number="editForm.rate_multiplier"
-            type="number"
-            step="0.001"
-            min="0.001"
-            required
-            class="input"
-            data-tour="group-form-multiplier"
-          />
-        </div>
-        <div>
-          <label class="input-label">{{ t("admin.groups.form.rpmLimit") }}</label>
-          <input
-            v-model.number="editForm.rpm_limit"
-            type="number"
-            min="0"
-            step="1"
-            class="input"
-            :placeholder="t('admin.groups.form.rpmLimitPlaceholder')"
-          />
-          <p class="input-hint">{{ t("admin.groups.form.rpmLimitHint") }}</p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="input-label">{{
+              t("admin.groups.form.rateMultiplier")
+            }}</label>
+            <input
+              v-model.number="editForm.rate_multiplier"
+              type="number"
+              step="0.001"
+              min="0.001"
+              required
+              class="input"
+              data-tour="group-form-multiplier"
+            />
+          </div>
+          <div>
+            <label class="input-label">{{ t("admin.groups.form.rpmLimit") }}</label>
+            <input
+              v-model.number="editForm.rpm_limit"
+              type="number"
+              min="0"
+              step="1"
+              class="input"
+              :placeholder="t('admin.groups.form.rpmLimitPlaceholder')"
+            />
+            <p class="input-hint">{{ t("admin.groups.form.rpmLimitHint") }}</p>
+          </div>
         </div>
         <ReasoningEffortPolicyFields
           v-if="supportsReasoningEffortPolicyPlatform(editForm.platform)"
@@ -2094,7 +2098,7 @@
           <!-- Subscription limits (only show when subscription type is selected) -->
           <div
             v-if="editForm.subscription_type === 'subscription'"
-            class="space-y-4 border-l-2 border-primary-200 pl-4 dark:border-primary-800"
+            class="mt-4 grid grid-cols-1 gap-4 border-l-2 border-primary-200 pl-4 dark:border-primary-800 sm:grid-cols-3"
           >
             <div>
               <label class="input-label">{{

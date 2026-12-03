@@ -114,7 +114,7 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 		       COALESCE((SELECT value FROM settings WHERE key = 'ohlao_membership_tiers'), ''),
 		       u.subsite_id,
 		       EXISTS (SELECT 1 FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed') AS is_subsite_owner,
-		       (SELECT et.discount_rate::float8 FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status = 'active' ORDER BY et.id ASC LIMIT 1) AS team_discount,
+		       (SELECT CASE WHEN et.status = 'active' THEN et.discount_rate::float8 ELSE 1.0::float8 END FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status <> 'closed' ORDER BY (et.status = 'active') DESC, et.id ASC LIMIT 1) AS team_discount,
 		       (SELECT CASE WHEN sub.status = 'active' THEN COALESCE(sub.discount_rate, 1.0000)::float8 ELSE 1.0::float8 END
 		        FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed'
 		        ORDER BY (sub.status = 'active') DESC, sub.id ASC LIMIT 1) AS subsite_owner_discount
@@ -162,22 +162,25 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 		return nil, err
 	}
 	if (subsiteID.Valid && subsiteID.Int64 > 0) || isSubsiteOwner {
-		baseTier := tiers[0]
-		baseTier.Level = 0
-		baseTier.Threshold = 0
-		baseTier.Discount = 1.0
-		if isSubsiteOwner && !(subsiteID.Valid && subsiteID.Int64 > 0) && subsiteOwnerDiscount.Valid && subsiteOwnerDiscount.Float64 > 0 && subsiteOwnerDiscount.Float64 <= 1.0 {
-			disc := NormalizeSubsiteDiscountRate(subsiteOwnerDiscount.Float64)
-			if disc < 1.0 {
-				baseTier.Name = "分站站长"
-				baseTier.Discount = disc
+		baseTier := MembershipTier{
+			Level:     0,
+			Name:      "分站账户",
+			Threshold: 0,
+			Discount:  1.0,
+		}
+		if isSubsiteOwner && !(subsiteID.Valid && subsiteID.Int64 > 0) {
+			disc := 1.0
+			if subsiteOwnerDiscount.Valid && subsiteOwnerDiscount.Float64 > 0 && subsiteOwnerDiscount.Float64 <= 1.0 {
+				disc = NormalizeSubsiteDiscountRate(subsiteOwnerDiscount.Float64)
 			}
+			baseTier.Name = "分站站长"
+			baseTier.Discount = disc
 		}
 		return &UserMembership{
 			Currency:         "USD",
 			TotalConsumption: total,
 			Tier:             baseTier,
-			Tiers:            tiers,
+			Tiers:            []MembershipTier{baseTier},
 			HistoryComplete:  complete,
 			HistoryFrom:      since,
 			AsOf:             asOf,
@@ -194,7 +197,7 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 			Currency:         "USD",
 			TotalConsumption: total,
 			Tier:             teamTier,
-			Tiers:            tiers,
+			Tiers:            []MembershipTier{teamTier},
 			HistoryComplete:  complete,
 			HistoryFrom:      since,
 			AsOf:             asOf,

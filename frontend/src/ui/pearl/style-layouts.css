@@ -778,11 +778,11 @@
 
 @media (min-width: 961px) {
   :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics {
-    gap: 16px;
+    gap: 12px;
   }
   :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .workspace-overview {
-    grid-template-columns: 306px minmax(0, 1fr);
-    gap: 22px;
+    grid-template-columns: 296px minmax(0, 1fr);
+    gap: 16px;
   }
   :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .workspace-account {
     order: -1;
@@ -791,43 +791,10 @@
 
 @media (min-width: 1121px) {
   :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-  }
-  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr);
-    column-gap: 28px;
-    align-items: center;
-  }
-  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > header {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > .billing-label {
-    grid-column: 1;
-    grid-row: 2;
-    align-self: end;
-    margin-top: 12px;
-  }
-  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > .billing-value {
-    grid-column: 1;
-    grid-row: 3;
-    align-self: start;
-  }
-  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > .billing-detail {
-    grid-column: 2;
-    grid-row: 2;
-    margin: 12px 0 8px;
-  }
-  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid > .billing-summary > .billing-link {
-    grid-column: 2;
-    grid-row: 3;
-    align-self: center;
+    gap: 14px;
   }
   :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-strip {
-    gap: 16px;
+    gap: 12px;
   }
 }
 

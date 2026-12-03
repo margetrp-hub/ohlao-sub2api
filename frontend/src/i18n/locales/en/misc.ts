@@ -303,6 +303,7 @@ export default {
       amountLabel: 'Bonus',
       amountLabelWithPercent: 'Bonus (+{percent}%)',
       discountLabelWithPercent: 'Discount ({percent}% OFF)',
+      ineligibleB2bHint: 'Your account uses a dedicated enterprise team or subsite billing track; balance top-ups credit at face rate without individual tier bonuses.',
     },
     quickAmounts: 'Quick Amounts',
     customAmount: 'Custom Amount',

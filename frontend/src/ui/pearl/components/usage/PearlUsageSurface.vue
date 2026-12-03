@@ -11,13 +11,13 @@
 .pearl-usage-surface :deep(.usage-command-signal){display:flex;align-items:center;gap:8px;margin-top:9px;font-size:11px;color:var(--muted,#75858a)}
 .pearl-usage-surface :deep(.usage-command-signal-value){font-weight:500;font-variant-numeric:tabular-nums}.pearl-usage-surface :deep(.usage-command-signal-dot){width:5px;height:5px;border-radius:50%;background:var(--accent,#3c7a96)}
 .pearl-usage-surface :deep(.usage-stats-grid){gap:0;border:1px solid var(--border,#dce6eb);border-radius:15px;background:var(--surface,#fff);overflow:hidden}
-.pearl-usage-surface :deep(.usage-stat-card){border:0;border-radius:0;box-shadow:none;background:transparent;padding:23px 24px;gap:12px;min-width:0}
+.pearl-usage-surface :deep(.usage-stat-card){border:0;border-radius:0;box-shadow:none;background:transparent;padding:16px 18px;gap:10px;min-width:0}
 .pearl-usage-surface :deep(.usage-stat-card+.usage-stat-card){border-left:1px solid var(--border,#dce6eb)}
 .pearl-usage-surface :deep(.usage-stat-card .text-xl){font-size:28px;font-weight:500;letter-spacing:-.7px;line-height:1.3;font-variant-numeric:tabular-nums}
 .pearl-usage-surface :deep(.usage-stat-icon){display:none}.pearl-usage-surface :deep(.usage-stat-card>div:last-child){min-width:0}
 .pearl-usage-surface :deep(.card){border-color:var(--border,#dce6eb);border-radius:15px;box-shadow:none}
 .pearl-usage-surface :deep(.usage-detail-tabs){display:flex;align-items:stretch;gap:4px;padding:0 16px;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:thin}
-.pearl-usage-surface :deep(.usage-detail-tabs button){display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:12px 14px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:13px;font-weight:450;white-space:nowrap}
+.pearl-usage-surface :deep(.usage-detail-tabs button){display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:9px 12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:13px;font-weight:450;white-space:nowrap}
 .pearl-usage-surface :deep(.usage-detail-tabs button:hover){color:var(--text);background:var(--surface-soft)}
 .pearl-usage-surface :deep(.usage-detail-tabs button[aria-pressed=true]){color:var(--accent);border-bottom-color:var(--accent);background:var(--accent-soft)}
 .pearl-usage-surface :deep(.usage-detail-tabs button:focus-visible){outline:2px solid var(--accent);outline-offset:-4px;border-radius:6px}
@@ -27,7 +27,7 @@
 .pearl-usage-surface :deep(.input-label){font-size:11px;font-weight:450;color:var(--muted,#75858a)}
 .pearl-usage-surface :deep(.pearl-usage-filters){gap:14px}.pearl-usage-surface :deep(.pearl-usage-filter-actions){flex-wrap:nowrap;flex-shrink:0}
 .pearl-usage-surface :deep(.pearl-usage-table){font-variant-numeric:tabular-nums}.pearl-usage-surface :deep(.pearl-usage-table .table-header){background:var(--surface-soft,#f5f8fa)}
-.pearl-usage-surface :deep(.pearl-usage-table td){padding-block:15px}.pearl-usage-surface :deep(.pearl-usage-table th){font-weight:500;font-size:11px}
+.pearl-usage-surface :deep(.pearl-usage-table td){padding-block:10px}.pearl-usage-surface :deep(.pearl-usage-table th){font-weight:500;font-size:11px}
 @container pearl-usage (max-width:1080px){.pearl-usage-surface :deep(.usage-stat-card){padding:20px 17px}.pearl-usage-surface :deep(.usage-stat-card .text-xl){font-size:25px}}
 @container pearl-usage (max-width:760px){.pearl-usage-surface :deep(.usage-stat-card){padding:18px 16px}.pearl-usage-surface :deep(.usage-stat-card:nth-child(3)){border-left:0}.pearl-usage-surface :deep(.usage-stat-card:nth-child(n+3)){border-top:1px solid var(--border,#dce6eb)}.pearl-usage-surface :deep(.usage-command-copy h1){font-size:23px}.pearl-usage-surface :deep(.pearl-usage-filter-actions){width:100%;justify-content:flex-start;gap:8px}}
 </style>

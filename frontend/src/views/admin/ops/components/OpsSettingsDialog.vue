@@ -253,7 +253,7 @@ async function saveAllSettings() {
       <!-- 数据采集频率 -->
       <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-700/50">
         <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.dataCollection') }}</h4>
-        <div>
+        <div class="max-w-xs">
           <label class="input-label">{{ t('admin.ops.settings.evaluationInterval') }}</label>
           <input
             v-model.number="runtimeSettings.evaluation_interval_seconds"
@@ -307,7 +307,7 @@ async function saveAllSettings() {
             </p>
           </div>
 
-          <div v-if="emailConfig.alert.enabled">
+          <div v-if="emailConfig.alert.enabled" class="max-w-xs">
             <label class="input-label">{{ t('admin.ops.settings.minSeverity') }}</label>
             <Select v-model="emailConfig.alert.min_severity" :options="severityOptions" />
           </div>
@@ -379,7 +379,7 @@ async function saveAllSettings() {
         <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.metricThresholds') }}</h4>
         <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.settings.metricThresholdsHint') }}</p>
 
-        <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label class="input-label">{{ t('admin.ops.settings.slaMinPercent') }}</label>
             <input
@@ -392,7 +392,6 @@ async function saveAllSettings() {
             />
             <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.slaMinPercentHint') }}</p>
           </div>
-
 
           <div>
             <label class="input-label">{{ t('admin.ops.settings.ttftP99MaxMs') }}</label>
@@ -449,7 +448,7 @@ async function saveAllSettings() {
               <Toggle v-model="advancedSettings.data_retention.cleanup_enabled" />
             </div>
 
-            <div v-if="advancedSettings.data_retention.cleanup_enabled">
+            <div v-if="advancedSettings.data_retention.cleanup_enabled" class="max-w-xs">
               <label class="input-label">{{ t('admin.ops.settings.cleanupSchedule') }}</label>
               <input
                 v-model="advancedSettings.data_retention.cleanup_schedule"
@@ -601,7 +600,7 @@ async function saveAllSettings() {
               <Toggle v-model="advancedSettings.auto_refresh_enabled" />
             </div>
 
-            <div v-if="advancedSettings.auto_refresh_enabled">
+            <div v-if="advancedSettings.auto_refresh_enabled" class="max-w-xs">
               <label class="input-label">{{ t('admin.ops.settings.refreshInterval') }}</label>
               <Select
                 v-model="advancedSettings.auto_refresh_interval_seconds"

@@ -386,6 +386,22 @@ const applyFilters = () => {
 
 const hasData = computed(() => logs.value.length > 0)
 
+const showAdvancedFilters = ref(false)
+const activeAdvancedFilterCount = computed(() =>
+  [
+    filters.start_time,
+    filters.end_time,
+    filters.host,
+    filters.request_id,
+    filters.client_request_id,
+    filters.user_id,
+    filters.api_key_id,
+    filters.account_id,
+    filters.platform,
+    filters.model
+  ].filter((value) => String(value ?? '').trim() !== '').length
+)
+
 onMounted(async () => {
   if (props.platformFilter) {
     filters.platform = props.platformFilter
@@ -395,36 +411,69 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-900/60">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <section class="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm dark:border-dark-700 dark:bg-dark-900/60">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
       <div>
         <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.systemLogs.title') }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.description') }}</p>
+        <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.description') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <span class="rounded-md bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.queue') }} {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
         <span class="rounded-md bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.written') }} {{ health.written_count }}</span>
         <span class="rounded-md bg-amber-100 px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{{ t('admin.ops.systemLogs.dropped') }} {{ health.dropped_count }}</span>
         <span class="rounded-md bg-red-100 px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ t('admin.ops.systemLogs.failed') }} {{ health.write_failed_count }}</span>
+        <button type="button" class="pearl-log-settings-toggle" data-testid="log-settings-toggle" :aria-expanded="runtimeSettingsVisible" aria-controls="pearl-log-settings-panel" :disabled="runtimeSaving || runtimeConfigDirty" @click="runtimeSettingsOpen = !runtimeSettingsOpen">
+          <SlidersHorizontal :size="13" aria-hidden="true" />{{ t('opsControls.retentionSettings') }}<ChevronDown :size="12" aria-hidden="true" :class="{ 'pearl-log-settings-chevron-open': runtimeSettingsVisible }" />
+        </button>
+        <span v-if="runtimeConfigDirty" class="pearl-log-settings-unsaved" role="status">{{ t('opsControls.unsavedChanges') }}</span>
+        <span v-else-if="!runtimeLoading && !runtimeConfigLoaded" class="pearl-log-settings-load-error">{{ t('common.loadFailed') }}</span>
       </div>
     </div>
 
-    <div class="pearl-log-settings-toolbar">
-      <button type="button" class="pearl-log-settings-toggle" data-testid="log-settings-toggle" :aria-expanded="runtimeSettingsVisible" aria-controls="pearl-log-settings-panel" :disabled="runtimeSaving || runtimeConfigDirty" @click="runtimeSettingsOpen = !runtimeSettingsOpen">
-        <SlidersHorizontal :size="14" aria-hidden="true" />{{ t('opsControls.retentionSettings') }}<ChevronDown :size="13" aria-hidden="true" :class="{ 'pearl-log-settings-chevron-open': runtimeSettingsVisible }" />
-      </button>
-      <span v-if="runtimeConfigDirty" class="pearl-log-settings-unsaved" role="status">{{ t('opsControls.unsavedChanges') }}</span>
-      <span v-else-if="!runtimeLoading && !runtimeConfigLoaded" class="pearl-log-settings-load-error">{{ t('common.loadFailed') }}</span>
-    </div>
-    <div v-show="runtimeSettingsVisible" id="pearl-log-settings-panel">
+    <div v-show="runtimeSettingsVisible" id="pearl-log-settings-panel" class="mb-3">
       <PearlLogSettings :config="runtimeConfig" :loading="runtimeLoading" :saving="runtimeSaving" :loaded="runtimeConfigLoaded" :last-error="health.last_error" @update:config="value => Object.assign(runtimeConfig, value)" @save="saveRuntimeConfig" @reset="resetRuntimeConfig" @retry="loadRuntimeConfig" />
     </div>
 
-    <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-5">
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+    <div class="mb-2.5 flex flex-wrap items-end gap-2.5">
+      <label class="w-full text-xs text-gray-600 dark:text-gray-300 sm:w-28">
         {{ t('admin.ops.systemLogs.timeRange') }}
         <Select v-model="filters.time_range" class="mt-1" :options="timeRangeOptions" />
       </label>
+      <label class="w-full text-xs text-gray-600 dark:text-gray-300 sm:w-32">
+        {{ t('admin.ops.systemLogs.level') }}
+        <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" />
+      </label>
+      <label class="min-w-[150px] flex-1 text-xs text-gray-600 dark:text-gray-300">
+        {{ t('admin.ops.systemLogs.component') }}
+        <input v-model="filters.component" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.componentPlaceholder')" @keyup.enter="applyFilters" />
+      </label>
+      <label class="min-w-[180px] flex-[1.3] text-xs text-gray-600 dark:text-gray-300">
+        {{ t('admin.ops.systemLogs.keyword') }}
+        <input v-model="filters.q" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" @keyup.enter="applyFilters" />
+      </label>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm inline-flex items-center gap-1"
+          data-testid="system-logs-more-filters"
+          :aria-expanded="showAdvancedFilters"
+          @click="showAdvancedFilters = !showAdvancedFilters"
+        >
+          <SlidersHorizontal :size="13" aria-hidden="true" />
+          <span>{{ t('common.more') }}{{ t('common.filter') }}</span>
+          <span v-if="activeAdvancedFilterCount > 0" class="inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[var(--accent-soft)] px-1 text-[10px] font-semibold text-[var(--accent)]">
+            {{ activeAdvancedFilterCount }}
+          </span>
+          <ChevronDown :size="12" aria-hidden="true" :class="{ 'rotate-180': showAdvancedFilters }" class="transition-transform" />
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" @click="applyFilters">{{ t('admin.ops.systemLogs.search') }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
+        <button type="button" class="btn btn-danger btn-sm" @click="cleanupCurrentFilter">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="fetchHealth">{{ t('admin.ops.systemLogs.refreshHealth') }}</button>
+      </div>
+    </div>
+
+    <div v-show="showAdvancedFilters" data-testid="system-logs-advanced-filters" class="mb-3 grid grid-cols-2 gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)]/50 p-3 sm:grid-cols-3 lg:grid-cols-5">
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.startTime') }}
         <input v-model="filters.start_time" type="datetime-local" class="input mt-1" />
@@ -434,56 +483,37 @@ onMounted(async () => {
         <input v-model="filters.end_time" type="datetime-local" class="input mt-1" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.level') }}
-        <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.component') }}
-        <input v-model="filters.component" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.componentPlaceholder')" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.host') }}
-        <input v-model="filters.host" type="text" class="input mt-1" />
+        <input v-model="filters.host" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         request_id
-        <input v-model="filters.request_id" type="text" class="input mt-1" />
+        <input v-model="filters.request_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         client_request_id
-        <input v-model="filters.client_request_id" type="text" class="input mt-1" />
+        <input v-model="filters.client_request_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         user_id
-        <input v-model="filters.user_id" type="text" class="input mt-1" />
+        <input v-model="filters.user_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.keyId') }}
-        <input v-model="filters.api_key_id" type="text" class="input mt-1" />
+        <input v-model="filters.api_key_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         account_id
-        <input v-model="filters.account_id" type="text" class="input mt-1" />
+        <input v-model="filters.account_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.platform') }}
-        <input v-model="filters.platform" type="text" class="input mt-1" />
+        <input v-model="filters.platform" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.model') }}
-        <input v-model="filters.model" type="text" class="input mt-1" />
+        <input v-model="filters.model" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.keyword') }}
-        <input v-model="filters.q" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" />
-      </label>
-    </div>
-
-    <div class="mb-3 flex flex-wrap gap-2">
-      <button type="button" class="btn btn-primary btn-sm" @click="applyFilters">{{ t('admin.ops.systemLogs.search') }}</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
-      <button type="button" class="btn btn-danger btn-sm" @click="cleanupCurrentFilter">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="fetchHealth">{{ t('admin.ops.systemLogs.refreshHealth') }}</button>
     </div>
 
     <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-700">
@@ -545,5 +575,5 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.pearl-log-settings-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:14px}.pearl-log-settings-toggle{display:inline-flex;align-items:center;gap:7px;min-height:33px;padding:7px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--muted);font-size:12px;line-height:1.5}.pearl-log-settings-toggle:hover,.pearl-log-settings-toggle[aria-expanded=true]{background:var(--surface-soft);color:var(--text)}.pearl-log-settings-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pearl-log-settings-toggle:disabled{cursor:default}.pearl-log-settings-chevron-open{transform:rotate(180deg)}.pearl-log-settings-unsaved,.pearl-log-settings-load-error{font-size:11px;color:var(--warning,#9a701c)}.pearl-log-settings-load-error{color:var(--danger,#b14848)}
+.pearl-log-settings-toggle{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:4px 9px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--muted);font-size:11.5px;line-height:1.4}.pearl-log-settings-toggle:hover,.pearl-log-settings-toggle[aria-expanded=true]{background:var(--surface-soft);color:var(--text)}.pearl-log-settings-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pearl-log-settings-toggle:disabled{cursor:default}.pearl-log-settings-chevron-open{transform:rotate(180deg)}.pearl-log-settings-unsaved,.pearl-log-settings-load-error{font-size:11px;color:var(--warning,#9a701c)}.pearl-log-settings-load-error{color:var(--danger,#b14848)}
 </style>

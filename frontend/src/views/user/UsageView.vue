@@ -40,9 +40,9 @@
           </button>
         </div>
 
-        <div class="border-b border-[var(--border)] p-5 sm:p-6">
-          <div class="flex flex-wrap items-end justify-between gap-4">
-            <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-4">
+        <div class="border-b border-[var(--border)] px-4 py-3">
+          <div class="flex flex-wrap items-end justify-between gap-2.5">
+            <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-2.5">
               <div class="w-full sm:w-auto sm:min-w-[220px]">
                 <label class="input-label">{{ t('usage.errors.keyName') }}</label>
                 <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
@@ -68,8 +68,8 @@
                 <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
               </div>
             </div>
-            <div v-else class="flex flex-1 flex-col gap-3">
-              <div class="flex flex-wrap items-end gap-4">
+            <div v-else class="flex flex-1 flex-col gap-2.5">
+              <div class="flex flex-wrap items-end gap-2.5">
                 <div class="w-full sm:w-auto sm:min-w-[220px]">
                   <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
                   <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
@@ -94,7 +94,7 @@
                   </span>
                 </button>
               </div>
-              <div v-show="showMoreFilters" class="flex flex-wrap items-end gap-4 border-t border-[var(--border)] pt-3">
+              <div v-show="showMoreFilters" class="flex flex-wrap items-end gap-2.5 border-t border-[var(--border)] pt-2.5">
                 <div class="w-full sm:w-auto sm:min-w-[180px]">
                   <label class="input-label">{{ t('usage.type') }}</label>
                   <Select v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />

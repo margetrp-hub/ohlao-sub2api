@@ -578,24 +578,24 @@ defineExpose({ getUserSearchRevision, setUserKeyword })
 </script>
 
 <style scoped>
-.pearl-usage-filters{container:pearl-usage-filters/inline-size;min-width:0;padding:18px 22px}
-.pearl-usage-filters-primary,.pearl-usage-filters-advanced{display:grid;gap:12px;align-items:end}
+.pearl-usage-filters{container:pearl-usage-filters/inline-size;min-width:0;padding:12px 16px}
+.pearl-usage-filters-primary,.pearl-usage-filters-advanced{display:grid;gap:10px;align-items:end}
 .pearl-usage-filters-primary{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pearl-usage-filters-primary>div,.pearl-usage-filters-advanced>div{width:auto;min-width:0;max-width:100%}
-.pearl-usage-filters .input-label{margin-bottom:6px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.pearl-usage-filters :deep(.input){min-width:0;max-width:100%;min-height:36px;padding:8px 32px 8px 10px;font-size:12px;line-height:18px}
-.usage-filter-clear{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:var(--muted)}
+.pearl-usage-filters .input-label{margin-bottom:4px;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.pearl-usage-filters :deep(.input){min-width:0;max-width:100%;min-height:34px;padding:6px 30px 6px 10px;font-size:12px;line-height:18px}
+.usage-filter-clear{position:absolute;right:4px;bottom:3px;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--muted)}
 .usage-filter-clear:hover{background:var(--surface-soft);color:var(--text)}
-.pearl-usage-filter-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 14px;margin-top:14px}
+.pearl-usage-filter-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 10px;margin-top:10px}
 .pearl-usage-filter-commands{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
-.pearl-usage-filter-toolbar :deep(.btn){min-height:36px;padding:7px 11px;font-size:12px;white-space:nowrap}
+.pearl-usage-filter-toolbar :deep(.btn){min-height:32px;padding:5px 10px;font-size:12px;white-space:nowrap}
 .pearl-usage-filter-commands:last-child{margin-inline-start:auto}
 .pearl-usage-cleanup svg{color:var(--danger)}
 .pearl-usage-more-filters{gap:7px}
 .pearl-usage-filter-count{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:5px;background:var(--surface-soft);color:var(--accent);font-size:11px;font-variant-numeric:tabular-nums}
 .pearl-usage-filter-chevron{transition:transform 160ms ease}
 .pearl-usage-more-filters[aria-expanded=true] .pearl-usage-filter-chevron{transform:rotate(180deg)}
-.pearl-usage-filters-advanced{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.pearl-usage-filters-advanced{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
 @container pearl-usage-filters (max-width:760px){.pearl-usage-filters-primary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container pearl-usage-filters (max-width:400px){.pearl-usage-filters-primary{grid-template-columns:minmax(0,1fr)}.pearl-usage-filter-toolbar{gap:9px}.pearl-usage-filter-toolbar :deep(.btn){padding-inline:9px}.pearl-usage-filter-commands:last-child{margin-inline-start:0}.pearl-usage-filters-advanced{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.pearl-usage-filter-chevron{transition:none}}

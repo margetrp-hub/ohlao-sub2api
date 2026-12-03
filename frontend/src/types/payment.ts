@@ -83,6 +83,8 @@ export interface CheckoutInfoResponse {
   recharge_bonus_mode?: string
   /** 充值页金额区顶部的 Markdown 活动文案；空 = 不展示 */
   recharge_bonus_notice?: string
+  /** 当前账号属企业团队/分站专属轨道，不享受个人充值阶梯赠金 */
+  recharge_bonus_ineligible_b2b?: boolean
   help_text: string
   help_image_url: string
   stripe_publishable_key: string

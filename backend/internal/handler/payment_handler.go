@@ -142,11 +142,13 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 
 	bonusTiers := cfg.RechargeBonusTiers
 	bonusNotice := cfg.RechargeBonusNotice
+	bonusIneligibleB2B := false
 	if _, isSubsite := service.SubsiteTenantFromContext(ctx); isSubsite {
 		bonusTiers = []service.RechargeBonusTier{}
 		bonusNotice = ""
 	} else if subject, ok := middleware2.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 && h.paymentService != nil {
 		if !h.paymentService.IsUserEligibleForC2CRechargeBonus(ctx, subject.UserID) {
+			bonusIneligibleB2B = len(bonusTiers) > 0 || strings.TrimSpace(bonusNotice) != ""
 			bonusTiers = []service.RechargeBonusTier{}
 			bonusNotice = ""
 		}
@@ -164,6 +166,7 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		RechargeBonusTiers:            bonusTiers,
 		RechargeBonusMode:             cfg.RechargeBonusMode,
 		RechargeBonusNotice:           bonusNotice,
+		RechargeBonusIneligibleB2B:    bonusIneligibleB2B,
 		HelpText:                      cfg.HelpText,
 		HelpImageURL:                  cfg.HelpImageURL,
 		StripePublishableKey:          cfg.StripePublishableKey,
@@ -184,6 +187,7 @@ type checkoutInfoResponse struct {
 	RechargeBonusTiers            []service.RechargeBonusTier     `json:"recharge_bonus_tiers"`
 	RechargeBonusMode             string                          `json:"recharge_bonus_mode"`
 	RechargeBonusNotice           string                          `json:"recharge_bonus_notice"`
+	RechargeBonusIneligibleB2B    bool                            `json:"recharge_bonus_ineligible_b2b,omitempty"`
 	HelpText                      string                          `json:"help_text"`
 	HelpImageURL                  string                          `json:"help_image_url"`
 	StripePublishableKey          string                          `json:"stripe_publishable_key"`

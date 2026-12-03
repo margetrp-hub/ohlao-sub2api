@@ -3,6 +3,18 @@
     <TablePageLayout class="pearl-admin-page" surface-kind="audit">
       <!-- Filters -->
       <template #actions><div class="pearl-admin-command-group">
+              <button
+                type="button"
+                class="btn btn-secondary inline-flex items-center gap-1"
+                data-testid="audit-more-filters"
+                :aria-expanded="showAdvancedFilters"
+                @click="showAdvancedFilters = !showAdvancedFilters"
+              >
+                <span>{{ t('common.more') }}{{ t('common.filter') }}</span>
+                <span v-if="activeAdvancedFilterCount > 0" class="inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[var(--accent-soft)] px-1 text-[10px] font-semibold text-[var(--accent)]">
+                  {{ activeAdvancedFilterCount }}
+                </span>
+              </button>
               <button type="button" class="btn btn-primary" :disabled="loading" @click="search">
                 {{ t('common.search') }}
               </button>
@@ -14,7 +26,8 @@
                 {{ t('admin.audit.clearAll') }}
               </button>
             </div></template>
-      <template #filters><div class="pearl-admin-filter-grid pearl-admin-audit-filters">
+      <template #filters>
+        <div class="pearl-admin-filter-grid pearl-admin-audit-filters">
               <div class="pearl-admin-filter-field">
                 <label class="input-label">{{ t('admin.audit.filters.q') }}</label>
                 <div class="relative">
@@ -39,6 +52,21 @@
               </div>
 
               <div class="pearl-admin-filter-field">
+                <label class="input-label">{{ t('admin.audit.filters.result') }}</label>
+                <Select v-model="filters.success" :options="resultOptions" @change="search" />
+              </div>
+
+              <div class="pearl-admin-filter-field">
+                <label class="input-label">{{ t('admin.dashboard.timeRange') }}</label>
+                <Select
+                  :model-value="timeRange"
+                  :options="timeRangeOptions"
+                  @update:model-value="handleTimeRangeChange"
+                />
+              </div>
+        </div>
+        <div v-show="showAdvancedFilters" class="pearl-admin-filter-grid mt-2.5 border-t border-[var(--border)] pt-2.5">
+              <div class="pearl-admin-filter-field">
                 <label class="input-label">{{ t('admin.audit.filters.action') }}</label>
                 <input v-model.trim="filters.action" type="text" class="input" @keyup.enter="search" />
               </div>
@@ -57,21 +85,8 @@
                 <label class="input-label">{{ t('admin.audit.filters.authMethod') }}</label>
                 <Select v-model="filters.auth_method" :options="authMethodOptions" @change="search" />
               </div>
-
-              <div class="pearl-admin-filter-field">
-                <label class="input-label">{{ t('admin.audit.filters.result') }}</label>
-                <Select v-model="filters.success" :options="resultOptions" @change="search" />
-              </div>
-
-              <div class="pearl-admin-filter-field">
-                <label class="input-label">{{ t('admin.dashboard.timeRange') }}</label>
-                <Select
-                  :model-value="timeRange"
-                  :options="timeRangeOptions"
-                  @update:model-value="handleTimeRangeChange"
-                />
-              </div>
-            </div></template>
+        </div>
+      </template>
 
       <!-- Table -->
       <template #table>
@@ -377,6 +392,12 @@ const filters = reactive({
   auth_method: '',
   success: ''
 })
+
+const showAdvancedFilters = ref(false)
+const activeAdvancedFilterCount = computed(() =>
+  [filters.action, filters.client_ip, filters.method, filters.auth_method]
+    .filter((value) => String(value ?? '').trim() !== '').length
+)
 
 // 时间范围：预设窗口（同 /admin/ops 时间下拉）+ 自定义起止（datetime-local，支持时分）
 const timeRange = ref('')

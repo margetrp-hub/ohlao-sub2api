@@ -82,7 +82,7 @@ describe('Pearl usage records keep production accounting boundaries', () => {
     const wrapper = renderTable()
     const detail = await openDetail(wrapper, 'usage.costDetails')
     expect(detail.textContent).toContain('$0.12345678')
-    expect(detail.textContent).toContain('USD')
+    expect(detail.querySelector('.pearl-usage-popover-description')).toBeNull()
     expect(detail.textContent).not.toContain('usage.accountMultiplier')
     expect(detail.textContent).not.toContain('usage.accountBilled')
     expect(detail.textContent).not.toContain('$8.64000000')
@@ -140,6 +140,26 @@ describe('Pearl usage records keep production accounting boundaries', () => {
     const detail = await openDetail(wrapper, '响应表现')
     expect(detail.textContent).not.toContain('0.000 s')
     expect(detail.textContent).toContain('—')
+  })
+
+  it('hides redundant first-token row for non-stream sync requests without TTFT', async () => {
+    const wrapper = mount(PearlUsageTable, {
+      attachTo: document.body,
+      props: {
+        data: [{ ...row, request_type: 'sync', stream: false, first_token_ms: null, duration_ms: 2520, output_tokens: 75 } as unknown as AdminUsageLog],
+        columns: [{ key: 'latency', label: 'Latency' }],
+        showAccountBilling: false,
+        showUpstreamEndpoint: false,
+      },
+      global: { stubs: { DataTable: DataTableStub, Icon: true, PlatformIcon: true, EmptyState: true, IpGeoCell: true } },
+    })
+    wrappers.push(wrapper)
+    expect(wrapper.text()).not.toContain('usage.latencyFirstToken')
+    expect(wrapper.text()).toContain('2.52s')
+    const detail = await openDetail(wrapper, '响应表现')
+    expect(detail.textContent).not.toContain('usage.latencyFirstToken')
+    expect(detail.textContent).toContain('2,520 ms')
+    expect(detail.textContent).toContain('29.8 tok/s')
   })
 
   it('forwards server sorting unchanged', () => {

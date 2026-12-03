@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="pearl-admin-dashboard space-y-6" :aria-busy="loading">
+    <div class="pearl-admin-dashboard space-y-3.5" :aria-busy="loading">
       <!-- Loading State -->
       <div v-if="loading && !stats" class="dashboard-skeleton" role="status" :aria-label="t('common.loading')">
         <div class="pearl-shell-grid">
@@ -21,10 +21,10 @@
         <StationmasterDoctorPanel class="composition-section" collapsible />
 
         <!-- Charts Section -->
-        <div class="composition-section space-y-6">
+        <div class="composition-section space-y-3.5">
           <!-- Date Range Filter -->
-          <div class="instrument-filter-panel card p-4">
-            <div class="flex flex-wrap items-center gap-4">
+          <div class="instrument-filter-panel card px-4 py-3">
+            <div class="flex flex-wrap items-center gap-3">
               <div class="flex items-center gap-2">
                 <span class="text-sm font-medium text-gray-700 dark:text-gray-300"
                   >{{ t('admin.dashboard.timeRange') }}:</span
@@ -57,8 +57,8 @@
           <div class="pearl-people-grid">
             <PearlSpendingRanking :items="rankingItems" :total-actual-cost="rankingTotalActualCost" :total-requests="rankingTotalRequests" :total-tokens="rankingTotalTokens" :loading="rankingLoading" :error="rankingError" @retry="loadUserSpendingRanking" @select="goToUserUsage" />
           <!-- User Usage Trend (Full Width) -->
-          <div class="card p-4">
-            <div class="pearl-user-trend-header mb-4 flex items-center justify-between gap-3">
+          <div class="card p-3.5">
+            <div class="pearl-user-trend-header mb-2.5 flex items-center justify-between gap-3">
               <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.dashboard.recentUsage') }} (Top 12)</h3>
               <div class="pearl-segment-switch" role="group" :aria-label="t('admin.dashboard.recentUsage')">
                 <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"

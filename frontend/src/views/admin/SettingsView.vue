@@ -2088,7 +2088,7 @@
                 <!-- Cloudflare Turnstile fields -->
                 <div
                   v-if="captchaProviderSelection === 'turnstile'"
-                  class="grid grid-cols-1 gap-6"
+                  class="grid grid-cols-1 gap-6 md:grid-cols-2"
                 >
                   <div>
                     <label
@@ -2343,60 +2343,62 @@
                       </p>
                     </div>
                   </div>
-                  <div>
-                    <label
-                      class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      {{ t("admin.settings.aliyunCaptcha.sceneId") }}
-                    </label>
-                    <input
-                      v-model="form.aliyun_captcha_scene_id"
-                      type="text"
-                      class="input font-mono text-sm"
-                      placeholder="1cxxxxxx"
-                    />
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                      {{ t("admin.settings.aliyunCaptcha.sceneIdHint") }}
-                    </p>
-                  </div>
-                  <div>
-                    <label
-                      class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      {{ t("admin.settings.aliyunCaptcha.accessKeyId") }}
-                    </label>
-                    <input
-                      v-model="form.aliyun_captcha_access_key_id"
-                      type="text"
-                      class="input font-mono text-sm"
-                      placeholder="LTAI..."
-                    />
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                      {{ t("admin.settings.aliyunCaptcha.accessKeyIdHint") }}
-                    </p>
-                  </div>
-                  <div>
-                    <label
-                      class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      {{ t("admin.settings.aliyunCaptcha.accessKeySecret") }}
-                    </label>
-                    <input
-                      v-model="form.aliyun_captcha_access_key_secret"
-                      type="password"
-                      autocomplete="new-password"
-                      class="input font-mono text-sm"
-                      placeholder="••••••••"
-                    />
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                      {{
-                        form.aliyun_captcha_access_key_secret_configured
-                          ? t(
-                              "admin.settings.aliyunCaptcha.accessKeySecretConfiguredHint",
-                            )
-                          : t("admin.settings.aliyunCaptcha.accessKeySecretHint")
-                      }}
-                    </p>
+                  <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+                    <div>
+                      <label
+                        class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        {{ t("admin.settings.aliyunCaptcha.sceneId") }}
+                      </label>
+                      <input
+                        v-model="form.aliyun_captcha_scene_id"
+                        type="text"
+                        class="input font-mono text-sm"
+                        placeholder="1cxxxxxx"
+                      />
+                      <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                        {{ t("admin.settings.aliyunCaptcha.sceneIdHint") }}
+                      </p>
+                    </div>
+                    <div>
+                      <label
+                        class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        {{ t("admin.settings.aliyunCaptcha.accessKeyId") }}
+                      </label>
+                      <input
+                        v-model="form.aliyun_captcha_access_key_id"
+                        type="text"
+                        class="input font-mono text-sm"
+                        placeholder="LTAI..."
+                      />
+                      <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                        {{ t("admin.settings.aliyunCaptcha.accessKeyIdHint") }}
+                      </p>
+                    </div>
+                    <div>
+                      <label
+                        class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        {{ t("admin.settings.aliyunCaptcha.accessKeySecret") }}
+                      </label>
+                      <input
+                        v-model="form.aliyun_captcha_access_key_secret"
+                        type="password"
+                        autocomplete="new-password"
+                        class="input font-mono text-sm"
+                        placeholder="••••••••"
+                      />
+                      <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                        {{
+                          form.aliyun_captcha_access_key_secret_configured
+                            ? t(
+                                "admin.settings.aliyunCaptcha.accessKeySecretConfiguredHint",
+                              )
+                            : t("admin.settings.aliyunCaptcha.accessKeySecretHint")
+                        }}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2432,7 +2434,7 @@
                 v-if="form.linuxdo_connect_enabled"
                 class="border-t border-gray-100 pt-4 dark:border-dark-700"
               >
-                <div class="grid grid-cols-1 gap-6">
+                <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                   <div>
                     <label
                       class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -2481,7 +2483,7 @@
                     </p>
                   </div>
 
-                  <div>
+                  <div class="md:col-span-2">
                     <label
                       class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
@@ -3066,24 +3068,24 @@
                       </code>
                     </div>
                   </div>
-                </div>
 
-                <div>
-                  <label
-                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >
-                    {{ t("admin.settings.wechatConnect.frontendRedirectUrlLabel") }}
-                  </label>
-                  <input
-                    data-testid="wechat-connect-frontend-redirect-url"
-                    v-model="form.wechat_connect_frontend_redirect_url"
-                    type="text"
-                    class="input font-mono text-sm"
-                    :placeholder="t('admin.settings.wechatConnect.frontendRedirectUrlPlaceholder')"
-                  />
-                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.wechatConnect.frontendRedirectUrlHint") }}
-                  </p>
+                  <div>
+                    <label
+                      class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      {{ t("admin.settings.wechatConnect.frontendRedirectUrlLabel") }}
+                    </label>
+                    <input
+                      data-testid="wechat-connect-frontend-redirect-url"
+                      v-model="form.wechat_connect_frontend_redirect_url"
+                      type="text"
+                      class="input font-mono text-sm"
+                      :placeholder="t('admin.settings.wechatConnect.frontendRedirectUrlPlaceholder')"
+                    />
+                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                      {{ t("admin.settings.wechatConnect.frontendRedirectUrlHint") }}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -3118,7 +3120,7 @@
                 v-if="form.dingtalk_connect_enabled"
                 class="border-t border-gray-100 pt-4 dark:border-dark-700"
               >
-                <div class="grid grid-cols-1 gap-6">
+                <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                   <div>
                     <label
                       class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -3167,7 +3169,7 @@
                     </p>
                   </div>
 
-                  <div>
+                  <div class="md:col-span-2">
                     <label
                       class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
@@ -3187,7 +3189,7 @@
                   </div>
 
                   <!-- Corp Restriction Policy -->
-                  <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
+                  <div class="border-t border-gray-100 pt-4 dark:border-dark-700 md:col-span-2">
                     <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                       {{ t("admin.settings.dingtalk.corpPolicy.label") }}
                     </label>
@@ -3804,7 +3806,7 @@
               </p>
             </div>
             <div class="space-y-6 p-6">
-              <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
                 <div>
                   <label
                     class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -4419,7 +4421,7 @@
                 {{ t("admin.settings.claudeCode.description") }}
               </p>
             </div>
-            <div class="p-6">
+            <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
               <div>
                 <label
                   class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -4429,7 +4431,7 @@
                 <input
                   v-model="form.min_claude_code_version"
                   type="text"
-                  class="input max-w-xs font-mono text-sm"
+                  class="input font-mono text-sm"
                   :placeholder="
                     t('admin.settings.claudeCode.minVersionPlaceholder')
                   "
@@ -4438,7 +4440,7 @@
                   {{ t("admin.settings.claudeCode.minVersionHint") }}
                 </p>
               </div>
-              <div class="mt-4">
+              <div>
                 <label
                   class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
@@ -4447,7 +4449,7 @@
                 <input
                   v-model="form.max_claude_code_version"
                   type="text"
-                  class="input max-w-xs font-mono text-sm"
+                  class="input font-mono text-sm"
                   :placeholder="
                     t('admin.settings.claudeCode.maxVersionPlaceholder')
                   "
@@ -4824,7 +4826,7 @@
                     data-testid="ollama-cloud-usage-global-enabled"
                   />
                 </div>
-                <div v-if="ollamaCloudUsageForm.enabled" class="space-y-4 border-t border-gray-100 pt-4 dark:border-dark-700">
+                <div v-if="ollamaCloudUsageForm.enabled" class="grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 dark:border-dark-700 sm:grid-cols-2">
                   <div>
                     <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300" for="ollama-cloud-usage-debounce">
                       {{ t("admin.settings.ollamaCloudUsage.debounceMinutes") }}
@@ -4835,7 +4837,7 @@
                       type="number"
                       min="1"
                       max="60"
-                      class="input w-32"
+                      class="input max-w-xs"
                       data-testid="ollama-cloud-usage-global-debounce"
                       @keydown.enter.prevent="saveOllamaCloudUsageSettings"
                     />
@@ -4853,7 +4855,7 @@
                       type="number"
                       min="15"
                       max="1440"
-                      class="input w-32"
+                      class="input max-w-xs"
                       data-testid="ollama-cloud-usage-global-interval"
                       @keydown.enter.prevent="saveOllamaCloudUsageSettings"
                     />
@@ -4908,7 +4910,7 @@
                     data-testid="opencode-go-usage-global-enabled"
                   />
                 </div>
-                <div v-if="opencodeGoUsageForm.enabled" class="space-y-4 border-t border-gray-100 pt-4 dark:border-dark-700">
+                <div v-if="opencodeGoUsageForm.enabled" class="grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 dark:border-dark-700 sm:grid-cols-2">
                   <div>
                     <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300" for="opencode-go-usage-debounce">
                       {{ t("admin.settings.opencodeGoUsage.debounceMinutes") }}
@@ -4919,7 +4921,7 @@
                       type="number"
                       min="1"
                       max="60"
-                      class="input w-32"
+                      class="input max-w-xs"
                       data-testid="opencode-go-usage-global-debounce"
                       @keydown.enter.prevent="saveOpenCodeGoUsageSettings"
                     />
@@ -4937,7 +4939,7 @@
                       type="number"
                       min="5"
                       max="1440"
-                      class="input w-32"
+                      class="input max-w-xs"
                       data-testid="opencode-go-usage-global-interval"
                       @keydown.enter.prevent="saveOpenCodeGoUsageSettings"
                     />
@@ -5294,7 +5296,8 @@
                   />
                 </div>
                 </div>
-                <div class="md:col-span-2">
+              <div class="grid grid-cols-1 gap-5 border-b border-gray-100 pb-5 dark:border-dark-700 md:grid-cols-2">
+                <div>
                   <label
                     for="grok-default-base-url-mode"
                     class="text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -5318,30 +5321,31 @@
                   </p>
                 </div>
 
-              <!-- OpenAI Responses 首 token 统计 -->
-              <div class="border-b border-gray-100 pb-5 dark:border-dark-700 md:col-span-2">
-                <label
-                  for="openai-ttft-mode"
-                  class="text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{ t("admin.settings.gatewayForwarding.openaiTTFTMode") }}
-                </label>
-                <select
-                  id="openai-ttft-mode"
-                  v-model="form.openai_ttft_mode"
-                  class="input mt-2 w-full"
-                  data-testid="openai-ttft-mode"
-                >
-                  <option value="semantic">
-                    {{ t("admin.settings.gatewayForwarding.openaiTTFTModeSemantic") }}
-                  </option>
-                  <option value="visible">
-                    {{ t("admin.settings.gatewayForwarding.openaiTTFTModeVisible") }}
-                  </option>
-                </select>
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.gatewayForwarding.openaiTTFTModeHint") }}
-                </p>
+                <!-- OpenAI Responses 首 token 统计 -->
+                <div>
+                  <label
+                    for="openai-ttft-mode"
+                    class="text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{ t("admin.settings.gatewayForwarding.openaiTTFTMode") }}
+                  </label>
+                  <select
+                    id="openai-ttft-mode"
+                    v-model="form.openai_ttft_mode"
+                    class="input mt-2 w-full"
+                    data-testid="openai-ttft-mode"
+                  >
+                    <option value="semantic">
+                      {{ t("admin.settings.gatewayForwarding.openaiTTFTModeSemantic") }}
+                    </option>
+                    <option value="visible">
+                      {{ t("admin.settings.gatewayForwarding.openaiTTFTModeVisible") }}
+                    </option>
+                  </select>
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.gatewayForwarding.openaiTTFTModeHint") }}
+                  </p>
+                </div>
               </div>
 
               <!-- Fingerprint Unification -->
@@ -5707,94 +5711,123 @@
                 />
               </div>
 
-              <!-- Antigravity UA 版本 -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{
-                    t(
-                      "admin.settings.gatewayForwarding.antigravityUserAgentVersion",
-                    )
-                  }}
-                </label>
-                <input
-                  v-model="form.antigravity_user_agent_version"
-                  type="text"
-                  class="input max-w-xs font-mono text-sm"
-                  :placeholder="
-                    t(
-                      'admin.settings.gatewayForwarding.antigravityUserAgentVersionPlaceholder',
-                    )
-                  "
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{
-                    t(
-                      "admin.settings.gatewayForwarding.antigravityUserAgentVersionHint",
-                    )
-                  }}
-                </p>
-              </div>
+              <!-- Client User-Agent & Version Overrides -->
+              <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <!-- Antigravity UA 版本 -->
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.antigravityUserAgentVersion",
+                      )
+                    }}
+                  </label>
+                  <input
+                    v-model="form.antigravity_user_agent_version"
+                    type="text"
+                    class="input font-mono text-sm"
+                    :placeholder="
+                      t(
+                        'admin.settings.gatewayForwarding.antigravityUserAgentVersionPlaceholder',
+                      )
+                    "
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.antigravityUserAgentVersionHint",
+                      )
+                    }}
+                  </p>
+                </div>
 
-              <!-- OpenAI Codex UA -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{
-                    t(
-                      "admin.settings.gatewayForwarding.openaiCodexUserAgent",
-                    )
-                  }}
-                </label>
-                <input
-                  v-model="form.openai_codex_user_agent"
-                  type="text"
-                  class="input w-full font-mono text-sm"
-                  :placeholder="
-                    t(
-                      'admin.settings.gatewayForwarding.openaiCodexUserAgentPlaceholder',
-                    )
-                  "
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{
-                    t(
-                      "admin.settings.gatewayForwarding.openaiCodexUserAgentHint",
-                    )
-                  }}
-                </p>
-              </div>
+                <!-- OpenAI Codex UA -->
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.openaiCodexUserAgent",
+                      )
+                    }}
+                  </label>
+                  <input
+                    v-model="form.openai_codex_user_agent"
+                    type="text"
+                    class="input w-full font-mono text-sm"
+                    :placeholder="
+                      t(
+                        'admin.settings.gatewayForwarding.openaiCodexUserAgentPlaceholder',
+                      )
+                    "
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.openaiCodexUserAgentHint",
+                      )
+                    }}
+                  </p>
+                </div>
 
-              <!-- Codex 客户端版本号 -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{
-                    t(
-                      "admin.settings.gatewayForwarding.openaiCodexClientVersion",
-                    )
-                  }}
-                </label>
-                <input
-                  v-model="form.openai_codex_client_version"
-                  type="text"
-                  class="input w-full font-mono text-sm"
-                  :placeholder="
-                    t(
-                      'admin.settings.gatewayForwarding.openaiCodexClientVersionPlaceholder',
-                    )
-                  "
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{
-                    t(
-                      "admin.settings.gatewayForwarding.openaiCodexClientVersionHint",
-                    )
-                  }}
-                </p>
+                <!-- Codex 客户端版本号 -->
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.openaiCodexClientVersion",
+                      )
+                    }}
+                  </label>
+                  <input
+                    v-model="form.openai_codex_client_version"
+                    type="text"
+                    class="input w-full font-mono text-sm"
+                    :placeholder="
+                      t(
+                        'admin.settings.gatewayForwarding.openaiCodexClientVersionPlaceholder',
+                      )
+                    "
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.openaiCodexClientVersionHint",
+                      )
+                    }}
+                  </p>
+                </div>
+
+                <!-- Claude Code 客户端版本号 -->
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.claudeCodeClientVersion",
+                      )
+                    }}
+                  </label>
+                  <input
+                    v-model="form.claude_code_client_version"
+                    type="text"
+                    class="input w-full font-mono text-sm"
+                    placeholder="2.1.280"
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{
+                      t(
+                        "admin.settings.gatewayForwarding.claudeCodeClientVersionHint",
+                      )
+                    }}
+                  </p>
+                </div>
               </div>
 
               <!-- Codex 版本号自动同步 -->
@@ -5824,33 +5857,6 @@
                   </p>
                 </div>
                 <Toggle v-model="form.openai_codex_version_auto_sync_enabled" />
-              </div>
-
-
-              <!-- Claude Code 客户端版本号 -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{
-                    t(
-                      "admin.settings.gatewayForwarding.claudeCodeClientVersion",
-                    )
-                  }}
-                </label>
-                <input
-                  v-model="form.claude_code_client_version"
-                  type="text"
-                  class="input w-full font-mono text-sm"
-                  placeholder="2.1.280"
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{
-                    t(
-                      "admin.settings.gatewayForwarding.claudeCodeClientVersionHint",
-                    )
-                  }}
-                </p>
               </div>
 
               <!-- Claude Code 版本号自动同步 -->
@@ -6421,7 +6427,7 @@
               </div>
 
               <!-- API Base URL -->
-              <div>
+              <div class="max-w-xl">
                 <label
                   class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
@@ -6617,40 +6623,41 @@
                 </button>
               </div>
 
-              <!-- Contact Info -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{ t("admin.settings.site.contactInfo") }}
-                </label>
-                <input
-                  v-model="form.contact_info"
-                  type="text"
-                  class="input"
-                  :placeholder="t('admin.settings.site.contactInfoPlaceholder')"
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.site.contactInfoHint") }}
-                </p>
-              </div>
+              <!-- Contact Info & Doc URL -->
+              <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{ t("admin.settings.site.contactInfo") }}
+                  </label>
+                  <input
+                    v-model="form.contact_info"
+                    type="text"
+                    class="input"
+                    :placeholder="t('admin.settings.site.contactInfoPlaceholder')"
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.site.contactInfoHint") }}
+                  </p>
+                </div>
 
-              <!-- Doc URL -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{ t("admin.settings.site.docUrl") }}
-                </label>
-                <input
-                  v-model="form.doc_url"
-                  type="url"
-                  class="input font-mono text-sm"
-                  :placeholder="t('admin.settings.site.docUrlPlaceholder')"
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.site.docUrlHint") }}
-                </p>
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {{ t("admin.settings.site.docUrl") }}
+                  </label>
+                  <input
+                    v-model="form.doc_url"
+                    type="url"
+                    class="input font-mono text-sm"
+                    :placeholder="t('admin.settings.site.docUrlPlaceholder')"
+                  />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.site.docUrlHint") }}
+                  </p>
+                </div>
               </div>
 
               <!-- Site Logo Upload -->
@@ -7205,7 +7212,7 @@
                 </p>
               </div>
 
-              <div v-if="form.channel_monitor_mode === 'v1'">
+              <div v-if="form.channel_monitor_mode === 'v1'" class="max-w-xs">
                 <label class="input-label">
                   {{ t('admin.settings.features.channelMonitor.defaultInterval') }}
                   <span class="text-red-500">*</span>
@@ -7454,7 +7461,7 @@
               <Toggle v-model="form.cyber_session_block_enabled" />
             </div>
 
-            <div v-if="form.cyber_session_block_enabled">
+            <div v-if="form.cyber_session_block_enabled" class="max-w-xs">
               <label class="input-label">
                 {{ t('admin.settings.features.riskControl.cyberSessionBlockTTL') }}
                 <span class="text-red-500">*</span>
@@ -7505,75 +7512,77 @@
                 <Toggle v-model="form.affiliate_admin_recharge_enabled" />
               </div>
 
-              <div>
-                <label class="input-label">
-                  {{ t('admin.settings.features.affiliate.rebateRate') }}
-                </label>
-                <div class="relative">
+              <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                  <label class="input-label">
+                    {{ t('admin.settings.features.affiliate.rebateRate') }}
+                  </label>
+                  <div class="relative">
+                    <input
+                      v-model.number="form.affiliate_rebate_rate"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      class="input pr-8"
+                      placeholder="20"
+                    />
+                    <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
+                  </div>
+                  <p class="mt-1 text-xs text-gray-400">
+                    {{ t('admin.settings.features.affiliate.rebateRateHint') }}
+                  </p>
+                </div>
+
+                <div>
+                  <label class="input-label">
+                    {{ t('admin.settings.features.affiliate.freezeHours') }}
+                  </label>
                   <input
-                    v-model.number="form.affiliate_rebate_rate"
+                    v-model.number="form.affiliate_rebate_freeze_hours"
+                    type="number"
+                    step="1"
+                    min="0"
+                    max="720"
+                    class="input"
+                  />
+                  <p class="mt-1 text-xs text-gray-400">
+                    {{ t('admin.settings.features.affiliate.freezeHoursDesc') }}
+                  </p>
+                </div>
+
+                <div>
+                  <label class="input-label">
+                    {{ t('admin.settings.features.affiliate.durationDays') }}
+                  </label>
+                  <input
+                    v-model.number="form.affiliate_rebate_duration_days"
+                    type="number"
+                    step="1"
+                    min="0"
+                    max="3650"
+                    class="input"
+                  />
+                  <p class="mt-1 text-xs text-gray-400">
+                    {{ t('admin.settings.features.affiliate.durationDaysDesc') }}
+                  </p>
+                </div>
+
+                <div>
+                  <label class="input-label">
+                    {{ t('admin.settings.features.affiliate.perInviteeCap') }}
+                  </label>
+                  <input
+                    v-model.number="form.affiliate_rebate_per_invitee_cap"
                     type="number"
                     step="0.01"
                     min="0"
-                    max="100"
-                    class="input pr-8"
-                    placeholder="20"
+                    class="input"
                   />
-                  <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
+                  <p class="mt-1 text-xs text-gray-400">
+                    {{ t('admin.settings.features.affiliate.perInviteeCapDesc') }}
+                  </p>
                 </div>
-                <p class="mt-1 text-xs text-gray-400">
-                  {{ t('admin.settings.features.affiliate.rebateRateHint') }}
-                </p>
-              </div>
-
-              <div>
-                <label class="input-label">
-                  {{ t('admin.settings.features.affiliate.freezeHours') }}
-                </label>
-                <input
-                  v-model.number="form.affiliate_rebate_freeze_hours"
-                  type="number"
-                  step="1"
-                  min="0"
-                  max="720"
-                  class="input"
-                />
-                <p class="mt-1 text-xs text-gray-400">
-                  {{ t('admin.settings.features.affiliate.freezeHoursDesc') }}
-                </p>
-              </div>
-
-              <div>
-                <label class="input-label">
-                  {{ t('admin.settings.features.affiliate.durationDays') }}
-                </label>
-                <input
-                  v-model.number="form.affiliate_rebate_duration_days"
-                  type="number"
-                  step="1"
-                  min="0"
-                  max="3650"
-                  class="input"
-                />
-                <p class="mt-1 text-xs text-gray-400">
-                  {{ t('admin.settings.features.affiliate.durationDaysDesc') }}
-                </p>
-              </div>
-
-              <div>
-                <label class="input-label">
-                  {{ t('admin.settings.features.affiliate.perInviteeCap') }}
-                </label>
-                <input
-                  v-model.number="form.affiliate_rebate_per_invitee_cap"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  class="input"
-                />
-                <p class="mt-1 text-xs text-gray-400">
-                  {{ t('admin.settings.features.affiliate.perInviteeCapDesc') }}
-                </p>
               </div>
 
               <!-- 专属用户管理 -->
@@ -8860,42 +8869,44 @@
                 >
                 <Toggle v-model="form.balance_low_notify_enabled" />
               </div>
-              <div v-if="form.balance_low_notify_enabled">
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >{{ t("admin.settings.balanceNotify.threshold") }}</label
-                >
-                <div class="relative">
-                  <span
-                    class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    >$</span
+              <div class="grid grid-cols-1 items-start gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
+                <div v-if="form.balance_low_notify_enabled">
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >{{ t("admin.settings.balanceNotify.threshold") }}</label
+                  >
+                  <div class="relative">
+                    <span
+                      class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                      >$</span
+                    >
+                    <input
+                      v-model.number="form.balance_low_notify_threshold"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      class="input pl-7"
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.balanceNotify.thresholdHint") }}
+                  </p>
+                </div>
+                <div :class="!form.balance_low_notify_enabled ? 'md:col-span-2 max-w-xl' : ''">
+                  <label
+                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >{{ t("admin.settings.balanceNotify.rechargeUrl") }}</label
                   >
                   <input
-                    v-model.number="form.balance_low_notify_threshold"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    class="input pl-7"
+                    v-model="form.balance_low_notify_recharge_url"
+                    type="url"
+                    class="input"
+                    :placeholder="currentOrigin"
                   />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.balanceNotify.rechargeUrlHint") }}
+                  </p>
                 </div>
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.balanceNotify.thresholdHint") }}
-                </p>
-              </div>
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >{{ t("admin.settings.balanceNotify.rechargeUrl") }}</label
-                >
-                <input
-                  v-model="form.balance_low_notify_recharge_url"
-                  type="url"
-                  class="input"
-                  :placeholder="currentOrigin"
-                />
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.balanceNotify.rechargeUrlHint") }}
-                </p>
               </div>
             </div>
           </div>

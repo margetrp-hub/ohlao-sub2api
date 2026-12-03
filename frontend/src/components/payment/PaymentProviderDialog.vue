@@ -152,8 +152,12 @@
         <p v-if="paymentGuide" class="mb-3 text-xs text-gray-500 dark:text-gray-400">
           {{ paymentGuide.summary }}
         </p>
-        <div class="space-y-3">
-          <div v-for="field in resolvedFields" :key="field.key">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div
+            v-for="field in resolvedFields"
+            :key="field.key"
+            :class="field.sensitive && field.key.toLowerCase().includes('key') && field.key !== 'pkey' ? 'sm:col-span-2' : ''"
+          >
             <label class="input-label">
               {{ field.label }}
               <span v-if="field.optional" class="text-xs text-gray-400">({{ t('common.optional') }})</span>

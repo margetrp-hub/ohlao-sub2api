@@ -327,4 +327,29 @@ describe('rolling log retention settings', () => {
     expect(mockUpdateRuntimeLogConfig).toHaveBeenLastCalledWith(expect.objectContaining({ request_retention_days: 180 }))
   })
 
+  it('collapses advanced system log filters by default and shows active count', async () => {
+    const wrapper = mount(OpsSystemLogTable, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          Select: SelectStub,
+          Pagination: PaginationStub,
+        },
+      },
+    })
+    await flushPromises()
+    const trigger = wrapper.get('[data-testid="system-logs-more-filters"]')
+    const panel = wrapper.get('[data-testid="system-logs-advanced-filters"]')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(panel.isVisible()).toBe(false)
+
+    await trigger.trigger('click')
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(panel.isVisible()).toBe(true)
+
+    const hostLabel = panel.findAll('label').find((label) => label.text().includes('admin.ops.systemLogs.host'))
+    await hostLabel!.find('input').setValue('node-a')
+    expect(trigger.text()).toContain('1')
+  })
+
 })

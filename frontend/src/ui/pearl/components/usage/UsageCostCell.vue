@@ -21,14 +21,14 @@ function accountBilled(row: { total_cost?: number | null; account_stats_cost?: n
 
 <template>
   <div class="text-sm">
-    <UsageMetricPopover :title="t('usage.costDetails')" :label="t('usage.costDetails') + ' · ' + row.model + ' · ' + money(row.actual_cost, 6)" description="USD">
+    <UsageMetricPopover :title="t('usage.costDetails')" :label="t('usage.costDetails') + ' · ' + row.model + ' · ' + money(row.actual_cost, 6)">
       <template #trigger>
         <span class="usage-charge-amount">{{ money(row.actual_cost, 6) }}</span>
         <span v-if="row.long_context_billing_applied" data-testid="long-context-billing-marker" :title="t('admin.usage.longContextPricingTooltip')" class="inline-flex items-center rounded px-1 py-px text-[10px] font-semibold leading-tight bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">{{ t('admin.usage.longContext') }}</span>
       </template>
-    <div class="space-y-1.5">
+    <div class="space-y-1">
     <!-- Cost Breakdown -->
-    <div class="mb-2 border-b border-gray-700 pb-1.5">
+    <div class="mb-1.5 border-b border-gray-700 pb-1.5">
       <div v-if="row.input_cost > 0" class="flex items-center justify-between gap-4">
         <span class="text-gray-400">{{ t('admin.usage.inputCost') }}</span>
         <span class="font-medium text-white">${{ row.input_cost.toFixed(8) }}</span>

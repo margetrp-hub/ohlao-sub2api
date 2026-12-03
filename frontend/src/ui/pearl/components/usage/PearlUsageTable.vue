@@ -2,7 +2,7 @@
   <div class="usage-console-table pearl-usage-table" :class="flat ? '' : 'card overflow-hidden'">
     <div
       v-if="showIpGeoToolbar"
-      class="flex items-center justify-end gap-2 border-b border-gray-200 px-4 py-2 dark:border-dark-700"
+      class="flex items-center justify-end gap-2 border-b border-gray-200 bg-[var(--surface-soft)]/40 px-4 py-1.5 text-xs dark:border-dark-700"
     >
       <span v-if="pendingIpCount > 0" class="text-xs text-gray-500 dark:text-gray-400">
         {{ t('usage.ipGeo.pending', { count: pendingIpCount }) }}
@@ -208,10 +208,9 @@
               </div>
             </div>
             <!-- Token Detail Tooltip -->
-            <UsageMetricPopover :title="t('usage.tokenDetails')" :label="t('usage.tokenDetails') + ' · ' + row.model" description="Token">
-<div class="space-y-1.5">
+            <UsageMetricPopover :title="t('usage.tokenDetails')" :label="t('usage.tokenDetails') + ' · ' + row.model">
+<div class="space-y-1">
           <div>
-            <div class="text-xs font-semibold text-gray-300 mb-1">{{ t('usage.tokenDetails') }}</div>
             <div v-if="row && row.input_tokens > 0 && !hasImageInputTokens(row)" class="flex items-center justify-between gap-4">
               <span class="text-gray-400">{{ t('admin.usage.inputTokens') }}</span>
               <span class="font-medium text-white">{{ row.input_tokens.toLocaleString() }}</span>
@@ -308,16 +307,18 @@
               aria-hidden="true"
             ></span>
             <div class="grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs">
-              <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstToken') }}</span>
-              <span v-if="row.first_token_ms != null" class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_token_ms)]">{{ formatDuration(row.first_token_ms) }}</span>
-              <span v-else class="text-gray-400 dark:text-gray-500">-</span>
+              <template v-if="hasFirstTokenMetric(row)">
+                <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstToken') }}</span>
+                <span v-if="row.first_token_ms != null" class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_token_ms)]">{{ formatDuration(row.first_token_ms) }}</span>
+                <span v-else class="text-gray-400 dark:text-gray-500">-</span>
+              </template>
               <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyDuration') }}</span>
               <span class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[durationSeverity(row.duration_ms ?? 0)]">{{ formatDuration(row.duration_ms) }}</span>
               <span class="text-gray-400 dark:text-gray-500">{{ t('usage.outputTps') }}</span>
               <span data-testid="output-tps" class="font-medium tabular-nums text-gray-700 dark:text-gray-300">{{ formatUsageOutputRate(row) }}</span>
             </div>
             <UsageMetricPopover :title="t('usage.latencyDuration') + ' / ' + t('usage.outputTps')" :label="'查看响应表现详情 · ' + row.model">
-              <dl><div><dt>{{ t('usage.latencyFirstToken') }}</dt><dd>{{ exactDuration(row.first_token_ms) }}</dd></div><div><dt>{{ t('usage.latencyDuration') }}</dt><dd>{{ exactDuration(row.duration_ms) }}</dd></div><div><dt>{{ t('admin.usage.outputTokens') }}</dt><dd>{{ row.output_tokens?.toLocaleString() ?? '—' }} Token</dd></div><div><dt>{{ t('usage.outputTps') }}</dt><dd>{{ formatUsageOutputRate(row) }}</dd></div></dl>
+              <dl><div v-if="hasFirstTokenMetric(row)"><dt>{{ t('usage.latencyFirstToken') }}</dt><dd>{{ exactDuration(row.first_token_ms) }}</dd></div><div><dt>{{ t('usage.latencyDuration') }}</dt><dd>{{ exactDuration(row.duration_ms) }}</dd></div><div><dt>{{ t('admin.usage.outputTokens') }}</dt><dd>{{ row.output_tokens?.toLocaleString() ?? '—' }} Token</dd></div><div><dt>{{ t('usage.outputTps') }}</dt><dd>{{ formatUsageOutputRate(row) }}</dd></div></dl>
             </UsageMetricPopover>
           </div>
         </template>
@@ -569,6 +570,9 @@ const formatDuration = (ms: number | null | undefined): string => {
 
 const exactDuration = (ms: number | null | undefined): string =>
   ms == null || !Number.isFinite(ms) ? '—' : ms.toLocaleString() + ' ms · ' + (ms / 1000).toFixed(3) + ' s'
+
+const hasFirstTokenMetric = (row: AdminUsageLog): boolean =>
+  row.first_token_ms != null || resolveUsageRequestType(row) !== 'sync'
 </script>
 
 <style scoped>

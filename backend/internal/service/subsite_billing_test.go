@@ -557,6 +557,7 @@ func TestUserMembership_SubsiteOwnerDiscount9Cols(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "分站站长", mL2.Tier.Name)
 	require.InDelta(t, 0.97, mL2.Tier.Discount, 1e-10)
+	require.Len(t, mL2.Tiers, 1)
 
 	// L1 站长 (1.00) 返回 Discount=1.00
 	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(902)).
@@ -564,6 +565,7 @@ func TestUserMembership_SubsiteOwnerDiscount9Cols(t *testing.T) {
 	mL1, err := usageSvc.GetUserMembership(context.Background(), 902)
 	require.NoError(t, err)
 	require.InDelta(t, 1.0, mL1.Tier.Discount, 1e-10)
+	require.Len(t, mL1.Tiers, 1)
 
 	// 分站下游用户保持 1.00 无 C 端会员折
 	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(903)).
@@ -571,6 +573,7 @@ func TestUserMembership_SubsiteOwnerDiscount9Cols(t *testing.T) {
 	mDown, err := usageSvc.GetUserMembership(context.Background(), 903)
 	require.NoError(t, err)
 	require.InDelta(t, 1.0, mDown.Tier.Discount, 1e-10)
+	require.Len(t, mDown.Tiers, 1)
 
 	require.NoError(t, mock.ExpectationsWereMet())
 }
