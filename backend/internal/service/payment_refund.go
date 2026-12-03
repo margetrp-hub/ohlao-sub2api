@@ -525,7 +525,7 @@ func (s *PaymentService) finalizePendingRefundSuccess(ctx context.Context, p *Re
 		s.invalidateRefundBalanceCache(ctx, p.Order.UserID)
 	}
 	if s.subsiteService != nil {
-		_ = s.subsiteService.HandleOrderRefunded(ctx, p.OrderID, p.Order.UserID, p.Order.Amount, p.RefundAmount, p.Reason)
+		s.reverseSubsiteRebateOnRefund(ctx, p)
 	}
 	return result, nil
 }
@@ -765,21 +765,28 @@ func (s *PaymentService) handleGwFail(ctx context.Context, p *RefundPlan, gErr e
 	return nil, infraerrors.InternalServer("REFUND_FAILED", psErrMsg(gErr))
 }
 
-func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (*RefundResult, error) {
-	fs := OrderStatusRefunded
-	if p.RefundAmount < p.Order.Amount {
-		fs = OrderStatusPartiallyRefunded
-	}
-	now := time.Now()
-	_, err := s.entClient.PaymentOrder.UpdateOneID(p.OrderID).SetStatus(fs).SetRefundAmount(p.RefundAmount).SetRefundReason(p.Reason).SetRefundAt(now).SetForceRefund(p.Force).Save(ctx)
+func (s *PaymentService) markRefundOk(ctx context.Context, p *RefundPlan) (_ *RefundResult, err error) {
+	// 订单状态、退款审计与累计充值冲减同事务提交。
+	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("mark refund: %w", err)
+		return nil, fmt.Errorf("begin mark refund: %w", err)
 	}
-	s.writeAuditLog(ctx, p.OrderID, "REFUND_SUCCESS", "admin", map[string]any{"refundAmount": p.RefundAmount, "reason": p.Reason, "balanceDeducted": p.BalanceToDeduct, "force": p.Force})
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	result, err := s.markRefundOkTx(dbent.NewTxContext(ctx, tx), tx.Client(), p)
+	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit mark refund: %w", err)
+	}
 	if s.subsiteService != nil {
-		_ = s.subsiteService.HandleOrderRefunded(ctx, p.OrderID, p.Order.UserID, p.Order.Amount, p.RefundAmount, p.Reason)
+		s.reverseSubsiteRebateOnRefund(ctx, p)
 	}
-	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
+	return result, nil
 }
 
 func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Client, p *RefundPlan) (*RefundResult, error) {
@@ -803,6 +810,11 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 		SetOperator("admin").
 		Save(ctx); err != nil {
 		return nil, fmt.Errorf("write refund audit: %w", err)
+	}
+	if debit := paymentOrderTotalRechargedRefundDebit(p.Order, p.RefundAmount); debit > 0 {
+		if err := subtractUserTotalRechargedTx(ctx, client, p.Order.UserID, debit); err != nil {
+			return nil, fmt.Errorf("mark refund: %w", err)
+		}
 	}
 	return &RefundResult{Success: true, BalanceDeducted: p.BalanceToDeduct, SubDaysDeducted: p.SubDaysToDeduct}, nil
 }

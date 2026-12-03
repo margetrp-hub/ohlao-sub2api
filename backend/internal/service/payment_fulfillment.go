@@ -473,13 +473,30 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 		return errors.New("missing payment fulfillment lease")
 	}
 	now := time.Now()
-	updated, err := s.entClient.PaymentOrder.Update().Where(
+	// 状态流转与累计充值累加同事务提交：条件更新保证每笔订单只累加一次。
+	tx, err := s.entClient.Tx(ctx)
+	if err != nil {
+		return fmt.Errorf("begin mark completed: %w", err)
+	}
+	updated, err := tx.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(o.ID),
 		paymentorder.StatusEQ(OrderStatusRecharging),
 		paymentorder.UpdatedAtEQ(lease.version),
 	).SetStatus(OrderStatusCompleted).SetCompletedAt(now).Save(ctx)
 	if err != nil {
+		_ = tx.Rollback()
 		return fmt.Errorf("mark completed: %w", err)
+	}
+	if updated > 0 {
+		if credit := paymentOrderTotalRechargedCredit(o); credit > 0 {
+			if err := addUserTotalRechargedTx(ctx, tx.Client(), o.UserID, credit); err != nil {
+				_ = tx.Rollback()
+				return fmt.Errorf("mark completed: %w", err)
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit mark completed: %w", err)
 	}
 	if updated == 0 {
 		current, getErr := s.entClient.PaymentOrder.Get(ctx, o.ID)

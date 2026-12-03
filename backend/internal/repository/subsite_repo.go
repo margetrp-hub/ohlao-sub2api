@@ -569,9 +569,10 @@ LIMIT 1`
 // --- Applications ---
 
 func (r *subsiteRepository) GetUserApplicationStats(ctx context.Context, userID int64) (float64, float64, *int64, error) {
-	var balance float64
+	var balance, totalRecharged float64
 	var sid sql.NullInt64
-	if err := r.db.QueryRowContext(ctx, `SELECT balance, subsite_id FROM users WHERE id = $1 AND deleted_at IS NULL`, userID).Scan(&balance, &sid); err != nil {
+	// 与企业团队口径一致：累计充值 = 真实在线支付（剔除满赠，按退款冲减）。
+	if err := r.db.QueryRowContext(ctx, `SELECT balance, COALESCE(total_recharged, 0), subsite_id FROM users WHERE id = $1 AND deleted_at IS NULL`, userID).Scan(&balance, &totalRecharged, &sid); err != nil {
 		return 0, 0, nil, err
 	}
 	var subsitePtr *int64
@@ -579,9 +580,7 @@ func (r *subsiteRepository) GetUserApplicationStats(ctx context.Context, userID 
 		v := sid.Int64
 		subsitePtr = &v
 	}
-	var totalRecharged float64
-	err := r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount), 0) FROM payment_orders WHERE user_id = $1 AND UPPER(status) IN ('COMPLETED', 'PAID')`, userID).Scan(&totalRecharged)
-	return totalRecharged, balance, subsitePtr, err
+	return totalRecharged, balance, subsitePtr, nil
 }
 
 const selectAppBase = `

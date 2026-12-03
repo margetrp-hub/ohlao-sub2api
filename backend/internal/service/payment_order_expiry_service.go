@@ -111,9 +111,16 @@ func (s *PaymentOrderExpiryService) runOnce() {
 	expired, err := s.paymentSvc.ExpireTimedOutOrders(expireCtx)
 	if err != nil {
 		slog.Error("[PaymentOrderExpiry] failed to expire orders", "error", err)
-		return
 	}
 	if expired > 0 {
 		slog.Info("[PaymentOrderExpiry] expired timed-out orders", "count", expired)
+	}
+
+	retryCtx, retryCancel := context.WithTimeout(context.Background(), expiryCheckTimeout)
+	defer retryCancel()
+	if recoveredReversals, err := s.paymentSvc.RetryFailedSubsiteRebateReversals(retryCtx); err != nil {
+		slog.Warn("[PaymentOrderExpiry] failed to retry subsite rebate reversals", "error", err)
+	} else if recoveredReversals > 0 {
+		slog.Info("[PaymentOrderExpiry] recovered subsite rebate reversals", "count", recoveredReversals)
 	}
 }
