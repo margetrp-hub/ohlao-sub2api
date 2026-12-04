@@ -629,6 +629,9 @@ func (s *RedeemService) tryAccrueAffiliateRebateForRedeem(ctx context.Context, u
 	if !s.affiliateService.IsEnabled(ctx) {
 		return
 	}
+	if !s.affiliateService.IsUserEligibleForMainAffiliate(ctx, userID) {
+		return
+	}
 	rebate, err := s.affiliateService.AccrueInviteRebate(ctx, userID, amount)
 	if err != nil {
 		logger.LegacyPrintf("service.redeem", "[Redeem] affiliate rebate failed for user %d amount %.2f: %v", userID, amount, err)
@@ -686,20 +689,52 @@ func (s *RedeemService) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
+// RedeemCodeStats holds aggregated redeem code statistics.
+type RedeemCodeStats struct {
+	TotalCodes            int64            `json:"total_codes"`
+	ActiveCodes           int64            `json:"active_codes"`
+	UsedCodes             int64            `json:"used_codes"`
+	ExpiredCodes          int64            `json:"expired_codes"`
+	TotalValueDistributed float64          `json:"total_value_distributed"`
+	ByType                map[string]int64 `json:"by_type"`
+}
+
+type redeemCodeStatsRepository interface {
+	GetStats(ctx context.Context) (*RedeemCodeStats, error)
+}
+
 // GetStats 获取兑换码统计信息
 func (s *RedeemService) GetStats(ctx context.Context) (map[string]any, error) {
-	// TODO: 实现统计逻辑
-	// 统计未使用、已使用的兑换码数量
-	// 统计总面值等
-
-	stats := map[string]any{
-		"total_codes":  0,
-		"unused_codes": 0,
-		"used_codes":   0,
-		"total_value":  0.0,
+	stats := &RedeemCodeStats{ByType: map[string]int64{}}
+	if s != nil && s.redeemRepo != nil {
+		if repo, ok := s.redeemRepo.(redeemCodeStatsRepository); ok {
+			var err error
+			stats, err = repo.GetStats(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("get redeem code stats: %w", err)
+			}
+		}
 	}
-
-	return stats, nil
+	byType := map[string]int64{
+		"balance":     stats.ByType[RedeemTypeBalance] + stats.ByType["admin_balance"],
+		"concurrency": stats.ByType[RedeemTypeConcurrency] + stats.ByType["admin_concurrency"],
+		"trial":       stats.ByType["trial"],
+	}
+	for k, v := range stats.ByType {
+		if _, exists := byType[k]; !exists {
+			byType[k] = v
+		}
+	}
+	return map[string]any{
+		"total_codes":             stats.TotalCodes,
+		"active_codes":            stats.ActiveCodes,
+		"unused_codes":            stats.ActiveCodes,
+		"used_codes":              stats.UsedCodes,
+		"expired_codes":           stats.ExpiredCodes,
+		"total_value":             stats.TotalValueDistributed,
+		"total_value_distributed": stats.TotalValueDistributed,
+		"by_type":                 byType,
+	}, nil
 }
 
 // GetUserHistory 获取用户的兑换历史

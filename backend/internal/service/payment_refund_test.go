@@ -258,10 +258,13 @@ func TestExecuteEasyPayRefundSuccessCode(t *testing.T) {
 			balance := 200.0
 			repo := &mockUserRepo{
 				getByIDUser: &User{Balance: balance},
-				deductAvailableBalanceFn: func(_ context.Context, id int64, amount float64) (float64, error) {
+				deductBalanceExactFn: func(_ context.Context, id int64, amount float64) error {
 					require.Equal(t, user.ID, id)
+					if balance < amount {
+						return ErrBalanceNegative
+					}
 					balance -= amount
-					return amount, nil
+					return nil
 				},
 				updateBalanceFn: func(_ context.Context, id int64, amount float64) error {
 					require.Equal(t, user.ID, id)
@@ -570,12 +573,15 @@ func TestQueryAndFinalizeRefundFinalizesProviderStatuses(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		status     string
+		force      bool
 		wantStatus string
 		wantDeduct float64
+		wantErr    bool
 		available  float64
 	}{
 		{name: "success", status: payment.ProviderStatusSuccess, wantStatus: OrderStatusRefunded, wantDeduct: 100, available: 100},
-		{name: "success clamps current balance", status: payment.ProviderStatusSuccess, wantStatus: OrderStatusRefunded, wantDeduct: 35, available: 35},
+		{name: "non_force_reject", status: payment.ProviderStatusSuccess, force: false, wantStatus: OrderStatusRefundPending, wantDeduct: 0, wantErr: true, available: 35},
+		{name: "force clamps current balance", status: payment.ProviderStatusSuccess, force: true, wantStatus: OrderStatusRefunded, wantDeduct: 35, available: 35},
 		{name: "failed", status: payment.ProviderStatusFailed, wantStatus: OrderStatusRefundFailed},
 		{name: "pending", status: payment.ProviderStatusPending, wantStatus: OrderStatusRefundPending},
 	} {
@@ -583,15 +589,29 @@ func TestQueryAndFinalizeRefundFinalizesProviderStatuses(t *testing.T) {
 			ctx := context.Background()
 			client := newPaymentConfigServiceTestClient(t)
 			order := createPendingRefundOrderForTest(t, ctx, client, "query-finalize-"+tc.name)
+			if tc.force {
+				order, err := client.PaymentOrder.UpdateOneID(order.ID).SetForceRefund(true).Save(ctx)
+				require.NoError(t, err)
+				_ = order
+			}
 
 			var deducted float64
 			svc := &PaymentService{
 				entClient:    client,
 				loadBalancer: &captureLoadBalancer{},
-				userRepo: &mockUserRepo{deductAvailableBalanceFn: func(ctx context.Context, id int64, amount float64) (float64, error) {
-					deducted += tc.available
-					return tc.available, nil
-				}},
+				userRepo: &mockUserRepo{
+					deductAvailableBalanceFn: func(ctx context.Context, id int64, amount float64) (float64, error) {
+						deducted += tc.available
+						return tc.available, nil
+					},
+					deductBalanceExactFn: func(ctx context.Context, id int64, amount float64) error {
+						if tc.available < amount {
+							return ErrBalanceNegative
+						}
+						deducted += amount
+						return nil
+					},
+				},
 			}
 			restore := replacePaymentProviderFactoryForTest(t, &refundQueryProviderTestDouble{
 				refundResponse: &payment.RefundResponse{RefundID: "rf_test", Status: tc.status},
@@ -599,11 +619,16 @@ func TestQueryAndFinalizeRefundFinalizesProviderStatuses(t *testing.T) {
 			defer restore()
 
 			result, err := svc.QueryAndFinalizeRefund(ctx, order.ID)
-			require.NoError(t, err)
-			require.NotNil(t, result)
-			require.Equal(t, tc.status == payment.ProviderStatusSuccess, result.Success)
+			if tc.wantErr {
+				require.Error(t, err)
+				require.Nil(t, result)
+			} else {
+				require.NoError(t, err)
+				require.NotNil(t, result)
+				require.Equal(t, tc.status == payment.ProviderStatusSuccess, result.Success)
+			}
 			require.Equal(t, tc.wantDeduct, deducted)
-			if tc.status == payment.ProviderStatusSuccess {
+			if tc.status == payment.ProviderStatusSuccess && !tc.wantErr {
 				require.Equal(t, tc.wantDeduct, result.BalanceDeducted)
 				audit, err := client.PaymentAuditLog.Query().
 					Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10)), paymentauditlog.ActionEQ("REFUND_SUCCESS")).
@@ -647,10 +672,10 @@ func TestFinalizePendingRefundSuccessRejectsStaleCallerBeforeSecondDeduction(t *
 	deductions := 0
 	svc := &PaymentService{
 		entClient: client,
-		userRepo: &mockUserRepo{deductAvailableBalanceFn: func(ctx context.Context, id int64, amount float64) (float64, error) {
+		userRepo: &mockUserRepo{deductBalanceExactFn: func(ctx context.Context, id int64, amount float64) error {
 			require.NotNil(t, dbent.TxFromContext(ctx))
 			deductions++
-			return amount, nil
+			return nil
 		}},
 	}
 
@@ -680,13 +705,13 @@ func TestFinalizePendingRefundSuccessRollsBackPostDeductionFailure(t *testing.T)
 
 	svc := &PaymentService{
 		entClient: client,
-		userRepo: &mockUserRepo{deductAvailableBalanceFn: func(ctx context.Context, id int64, amount float64) (float64, error) {
+		userRepo: &mockUserRepo{deductBalanceExactFn: func(ctx context.Context, id int64, amount float64) error {
 			tx := dbent.TxFromContext(ctx)
 			require.NotNil(t, tx)
 			if _, updateErr := tx.Client().User.UpdateOneID(id).AddBalance(-amount).Save(ctx); updateErr != nil {
-				return 0, updateErr
+				return updateErr
 			}
-			return 0, errors.New("injected failure after deduction")
+			return errors.New("injected failure after deduction")
 		}},
 	}
 

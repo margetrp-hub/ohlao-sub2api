@@ -27,6 +27,7 @@ type mockUserRepo struct {
 	updateBalanceFn          func(ctx context.Context, id int64, amount float64) error
 	deductBalanceFn          func(ctx context.Context, id int64, amount float64) error
 	deductAvailableBalanceFn func(ctx context.Context, id int64, amount float64) (float64, error)
+	deductBalanceExactFn     func(ctx context.Context, id int64, amount float64) error
 	getByIDUser              *User
 	getByIDErr               error
 	identities               []UserAuthIdentityRecord
@@ -210,6 +211,19 @@ func (m *mockUserRepo) DeductAvailableBalance(ctx context.Context, id int64, amo
 		return m.deductAvailableBalanceFn(ctx, id, amount)
 	}
 	return amount, nil
+}
+
+func (m *mockUserRepo) DeductBalanceExact(ctx context.Context, id int64, amount float64) error {
+	if m.deductBalanceExactFn != nil {
+		return m.deductBalanceExactFn(ctx, id, amount)
+	}
+	if m.getByIDUser != nil {
+		if m.getByIDUser.Balance < amount {
+			return ErrBalanceNegative
+		}
+		m.getByIDUser.Balance -= amount
+	}
+	return nil
 }
 
 func (m *mockUserRepo) AdjustBalance(ctx context.Context, id int64, delta float64) (BalanceChange, error) {

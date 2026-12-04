@@ -71,7 +71,7 @@ func (s *AffiliateService) ListUserRebateRecords(ctx context.Context, userID int
 		if item.OrderID != nil {
 			source = "order"
 		}
-		result.Items = append(result.Items, UserAffiliateRebateRecord{LedgerID: item.LedgerID, InviteeEmail: item.InviteeEmail, InviteeUsername: item.InviteeUsername, RebateAmount: item.RebateAmount, Source: source, FrozenUntil: item.FrozenUntil, CreatedAt: item.CreatedAt})
+		result.Items = append(result.Items, UserAffiliateRebateRecord{LedgerID: item.LedgerID, InviteeEmail: maskEmail(item.InviteeEmail), InviteeUsername: item.InviteeUsername, RebateAmount: item.RebateAmount, Source: source, FrozenUntil: item.FrozenUntil, CreatedAt: item.CreatedAt})
 	}
 	return result, nil
 }

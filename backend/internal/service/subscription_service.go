@@ -650,6 +650,93 @@ func (s *SubscriptionService) RestoreSubscription(ctx context.Context, subscript
 	return restored, nil
 }
 
+type userSubscriptionIncludeDeletedLocker interface {
+	GetByIDIncludeDeletedForUpdate(ctx context.Context, id int64) (*UserSubscription, error)
+}
+
+// RestoreAndExtendSubscription atomically restores a soft-deleted subscription
+// (clearing deleted_at and normalizing status) and optionally extends its expiry
+// by days (> 0). Used by refund rollback paths so a revoked subscription is
+// never permanently lost with ErrSubscriptionNotFound.
+func (s *SubscriptionService) RestoreAndExtendSubscription(ctx context.Context, subscriptionID int64, days int) (*UserSubscription, error) {
+	var result *UserSubscription
+	err := s.withSubscriptionUpdateTx(ctx, func(txCtx context.Context) error {
+		var (
+			sub *UserSubscription
+			err error
+		)
+		if locker, ok := s.userSubRepo.(userSubscriptionIncludeDeletedLocker); ok {
+			sub, err = locker.GetByIDIncludeDeletedForUpdate(txCtx, subscriptionID)
+		} else {
+			sub, err = s.userSubRepo.GetByIDIncludeDeleted(txCtx, subscriptionID)
+		}
+		if err != nil {
+			return err
+		}
+
+		now := time.Now()
+		if s.now != nil {
+			now = s.now()
+		}
+
+		if sub.DeletedAt != nil {
+			exists, err := s.userSubRepo.ExistsActiveByUserIDAndGroupID(txCtx, sub.UserID, sub.GroupID)
+			if err != nil {
+				return err
+			}
+			if exists {
+				return ErrSubscriptionRestoreConflict
+			}
+			restoredStatus := sub.Status
+			if restoredStatus == SubscriptionStatusActive && !sub.ExpiresAt.After(now) {
+				restoredStatus = SubscriptionStatusExpired
+			}
+			sub, err = s.userSubRepo.Restore(txCtx, subscriptionID, restoredStatus)
+			if err != nil {
+				return err
+			}
+		}
+
+		if days > 0 {
+			if days > MaxValidityDays {
+				days = MaxValidityDays
+			}
+			isExpired := !sub.ExpiresAt.After(now)
+			var newExpiresAt time.Time
+			if isExpired {
+				newExpiresAt = now.AddDate(0, 0, days)
+			} else {
+				newExpiresAt = sub.ExpiresAt.AddDate(0, 0, days)
+			}
+			if newExpiresAt.After(MaxExpiresAt) {
+				newExpiresAt = MaxExpiresAt
+			}
+			if err := s.userSubRepo.ExtendExpiry(txCtx, subscriptionID, newExpiresAt); err != nil {
+				return err
+			}
+			if sub.Status == SubscriptionStatusExpired {
+				if err := s.userSubRepo.UpdateStatus(txCtx, subscriptionID, SubscriptionStatusActive); err != nil {
+					return err
+				}
+				sub.Status = SubscriptionStatusActive
+			}
+			sub.ExpiresAt = newExpiresAt
+		}
+		result = sub
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if refreshed, getErr := s.userSubRepo.GetByID(ctx, subscriptionID); getErr == nil && refreshed != nil {
+		result = refreshed
+	}
+	if result != nil {
+		_ = s.invalidateSubscriptionCaches(result.UserID, result.GroupID)
+	}
+	return result, nil
+}
+
 // ExtendSubscription 调整订阅时长（正数延长，负数缩短）
 func (s *SubscriptionService) ExtendSubscription(ctx context.Context, subscriptionID int64, days int) (*UserSubscription, error) {
 	err := s.withSubscriptionUpdateTx(ctx, func(txCtx context.Context) error {

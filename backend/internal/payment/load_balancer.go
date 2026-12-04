@@ -3,6 +3,7 @@ package payment
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -76,6 +77,10 @@ type instanceCandidate struct {
 	dailyUsed float64 // includes PENDING orders
 }
 
+// ErrNoAvailableInstanceWithinLimits is returned when every enabled provider
+// instance for the payment type violates single-transaction or daily limits.
+var ErrNoAvailableInstanceWithinLimits = errors.New("no available provider instance within limits")
+
 // SelectInstance picks an enabled instance for the given provider key and payment type.
 //
 // Flow:
@@ -83,7 +88,7 @@ type instanceCandidate struct {
 //  2. Batch-query daily usage (PENDING + PAID + COMPLETED + RECHARGING) for all candidates
 //  3. Filter out instances where: single-min/max violated OR daily remaining < orderAmount
 //  4. Pick from survivors using the configured strategy (round-robin / least-amount)
-//  5. If all filtered out, fall back to full list (let the provider itself reject)
+//  5. If all filtered out, return ErrNoAvailableInstanceWithinLimits (never fall back)
 func (lb *DefaultLoadBalancer) SelectInstance(
 	ctx context.Context,
 	providerKey string,
@@ -103,10 +108,10 @@ func (lb *DefaultLoadBalancer) SelectInstance(
 	// Step 3: filter by limits.
 	available := filterByLimits(candidates, paymentType, orderAmount)
 	if len(available) == 0 {
-		slog.Warn("all instances exceeded limits, using full candidate list",
+		slog.Warn("all instances exceeded limits, rejecting order",
 			"provider", providerKey, "payment_type", paymentType,
 			"order_amount", orderAmount, "count", len(candidates))
-		available = candidates
+		return nil, fmt.Errorf("%w for payment type %s", ErrNoAvailableInstanceWithinLimits, paymentType)
 	}
 
 	// Step 4: pick by strategy.
@@ -314,36 +319,10 @@ func (lb *DefaultLoadBalancer) buildSelection(selected *dbent.PaymentProviderIns
 	}, nil
 }
 
-// decryptConfig parses a stored provider config.
-// New records are plaintext JSON; legacy records are AES-256-GCM ciphertext.
-// Unreadable values (legacy ciphertext without a valid key, or malformed data)
-// are treated as empty so the service keeps running while the admin re-enters
-// the config via the UI.
-//
-// TODO(deprecated-legacy-ciphertext): The AES fallback branch below is a
-// transitional compatibility shim for pre-plaintext records. Remove it (and
-// the encryptionKey field + the Decrypt import) after a few releases once all
-// live deployments have re-saved their provider configs through the UI.
+// decryptConfig parses a stored provider config (enc:v1 ciphertext,
+// backward-compatible plaintext JSON, or legacy iv:authTag:ciphertext).
 func (lb *DefaultLoadBalancer) decryptConfig(stored string) (map[string]string, error) {
-	if stored == "" {
-		return nil, nil
-	}
-	var config map[string]string
-	if err := json.Unmarshal([]byte(stored), &config); err == nil {
-		return config, nil
-	}
-	// Deprecated: legacy AES-256-GCM ciphertext fallback — scheduled for removal.
-	if len(lb.encryptionKey) == AES256KeySize {
-		//nolint:staticcheck // SA1019: intentional legacy fallback, scheduled for removal
-		if plaintext, err := Decrypt(stored, lb.encryptionKey); err == nil {
-			if err := json.Unmarshal([]byte(plaintext), &config); err == nil {
-				return config, nil
-			}
-		}
-	}
-	slog.Warn("payment provider config unreadable, treating as empty for re-entry",
-		"stored_len", len(stored))
-	return nil, nil
+	return DecryptProviderConfig(stored, lb.encryptionKey)
 }
 
 // GetInstanceDailyAmount returns the total completed order amount for an instance today.

@@ -426,7 +426,12 @@ func (h *PaymentHandler) CreateProvider(c *gin.Context) {
 		return
 	}
 	h.paymentService.RefreshProviders(c.Request.Context())
-	response.Created(c, inst)
+	resp, err := h.configService.ToProviderInstanceResponse(inst)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Created(c, resp)
 }
 
 // UpdateProvider updates an existing payment provider instance.
@@ -447,7 +452,12 @@ func (h *PaymentHandler) UpdateProvider(c *gin.Context) {
 		return
 	}
 	h.paymentService.RefreshProviders(c.Request.Context())
-	response.Success(c, inst)
+	resp, err := h.configService.ToProviderInstanceResponse(inst)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, resp)
 }
 
 // DeleteProvider deletes a payment provider instance.

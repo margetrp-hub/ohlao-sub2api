@@ -61,10 +61,24 @@ func (s *UsageService) ReservePointsOrder(ctx context.Context, in PointsOrder) (
 		return nil, infraerrors.BadRequest("INVALID_POINTS_ORDER", "积分订单参数无效")
 	}
 	var result PointsOrder
-	err := s.pointsTransaction(ctx, func(db *dbent.Client) error {
+	err := s.pointsTransactionForKeys(ctx, []string{pointsAccountLockKey(in.AccountID)}, func(db *dbent.Client) error {
 		id, err := canonicalPointsAccount(ctx, db, in.AccountID)
 		if err != nil {
 			return err
+		}
+		if id != in.AccountID {
+			if err = acquirePointsAdvisoryLock(ctx, db, pointsAccountLockKey(id)); err != nil {
+				return err
+			}
+		}
+		var ownerID sql.NullInt64
+		if err = pointsOne(ctx, db, `SELECT user_id FROM user_points_accounts WHERE id=$1`, []any{id}, &ownerID); err != nil {
+			return err
+		}
+		if ownerID.Valid && ownerID.Int64 > 0 {
+			if err = acquirePointsAdvisoryLock(ctx, db, pointsUserLockKey(ownerID.Int64)); err != nil {
+				return err
+			}
 		}
 		result, err = readPointsOrder(ctx, db, "source=$1 AND external_ref=$2", in.Source, in.ExternalRef)
 		if err == nil {
@@ -101,7 +115,7 @@ func (s *UsageService) ResolvePointsOrder(ctx context.Context, id, status, note 
 		return nil, infraerrors.BadRequest("INVALID_POINTS_RESOLUTION", "处理状态及凭据必填")
 	}
 	var result PointsOrder
-	err := s.pointsTransaction(ctx, func(db *dbent.Client) error {
+	err := s.pointsTransactionForKeys(ctx, []string{"order:" + id}, func(db *dbent.Client) error {
 		var err error
 		result, err = readPointsOrder(ctx, db, "id=$1", id)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -109,6 +123,15 @@ func (s *UsageService) ResolvePointsOrder(ctx context.Context, id, status, note 
 		}
 		if err != nil {
 			return err
+		}
+		var ownerID sql.NullInt64
+		if err = pointsOne(ctx, db, `SELECT user_id FROM user_points_accounts WHERE id=$1`, []any{result.AccountID}, &ownerID); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if ownerID.Valid && ownerID.Int64 > 0 {
+			if err = acquirePointsAdvisoryLock(ctx, db, pointsUserLockKey(ownerID.Int64)); err != nil {
+				return err
+			}
 		}
 		if result.Status == status {
 			return nil
@@ -146,7 +169,7 @@ func (s *UsageService) CreditPointsInvite(ctx context.Context, identity PointsId
 	if !identity.valid() || !validCode || count < 0 || rate < 1 || rate > 100000 || count > 9007199254740991/rate {
 		return infraerrors.BadRequest("INVALID_POINTS_INVITE", "邀请积分参数无效")
 	}
-	return s.pointsTransaction(ctx, func(db *dbent.Client) error {
+	return s.pointsTransactionForKeys(ctx, []string{pointsIdentityLockKey(identity)}, func(db *dbent.Client) error {
 		var id string
 		err := pointsOne(ctx, db, `SELECT account_id FROM user_points_identities WHERE transport=$1 AND instance=$2 AND subject=$3`, []any{identity.Transport, identity.Instance, identity.Subject}, &id)
 		if err != nil {
@@ -155,6 +178,15 @@ func (s *UsageService) CreditPointsInvite(ctx context.Context, identity PointsId
 		id, err = canonicalPointsAccount(ctx, db, id)
 		if err != nil {
 			return err
+		}
+		var ownerID sql.NullInt64
+		if err = pointsOne(ctx, db, `SELECT user_id FROM user_points_accounts WHERE id=$1`, []any{id}, &ownerID); err != nil {
+			return err
+		}
+		if ownerID.Valid && ownerID.Int64 > 0 {
+			if err = acquirePointsAdvisoryLock(ctx, db, pointsUserLockKey(ownerID.Int64)); err != nil {
+				return err
+			}
 		}
 		prefix := "invite:" + strings.ToUpper(code) + ":"
 		var previous int64

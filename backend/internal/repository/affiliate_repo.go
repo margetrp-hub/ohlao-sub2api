@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -31,7 +32,7 @@ SELECT ua.user_id,
        (ua.aff_rebate_rate_percent IS NOT NULL) AS has_custom_rate,
        ua.aff_count,
        COALESCE(rebated.rebated_invitee_count, 0),
-       (ua.aff_quota + COALESCE(matured.matured_frozen_quota, 0))::double precision,
+       (ua.aff_quota + LEAST(ua.aff_frozen_quota, COALESCE(matured.matured_frozen_quota, 0)))::double precision,
        ua.aff_history_quota::double precision
 FROM user_affiliates ua
 JOIN users u ON u.id = ua.user_id
@@ -220,16 +221,40 @@ SELECT COALESCE(SUM(amount), 0) FROM matured`, userID)
 		return 0, nil
 	}
 
+	frozenRows, err := txClient.QueryContext(txCtx, `
+SELECT aff_frozen_quota::double precision
+FROM user_affiliates
+WHERE user_id = $1
+FOR UPDATE`, userID)
+	if err != nil {
+		return 0, fmt.Errorf("lock frozen quota: %w", err)
+	}
+	var currentFrozen float64
+	if frozenRows.Next() {
+		if err := frozenRows.Scan(&currentFrozen); err != nil {
+			_ = frozenRows.Close()
+			return 0, err
+		}
+	}
+	if err := frozenRows.Close(); err != nil {
+		return 0, err
+	}
+
+	actualThaw := math.Min(thawed, math.Max(currentFrozen, 0))
+	if actualThaw <= 0 {
+		return 0, nil
+	}
+
 	_, err = txClient.ExecContext(txCtx, `
 UPDATE user_affiliates
 SET aff_quota = aff_quota + $1,
     aff_frozen_quota = GREATEST(aff_frozen_quota - $1, 0),
     updated_at = NOW()
-WHERE user_id = $2`, thawed, userID)
+WHERE user_id = $2`, actualThaw, userID)
 	if err != nil {
 		return 0, fmt.Errorf("move thawed quota: %w", err)
 	}
-	return thawed, nil
+	return actualThaw, nil
 }
 
 func (r *affiliateRepository) TransferQuotaToBalance(ctx context.Context, userID int64) (float64, float64, error) {
@@ -1377,4 +1402,315 @@ func scanInt64(ctx context.Context, client affiliateQueryExecer, query string, a
 		return 0, err
 	}
 	return v, nil
+}
+
+func (r *affiliateRepository) IsUserEligibleForMainAffiliate(ctx context.Context, userID int64) (bool, error) {
+	if userID <= 0 {
+		return false, nil
+	}
+	client := clientFromContext(ctx, r.client)
+	rows, err := client.QueryContext(ctx, `
+		SELECT (
+			u.subsite_id IS NULL
+			AND NOT EXISTS (SELECT 1 FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed')
+			AND NOT EXISTS (SELECT 1 FROM subsite_applications sa WHERE sa.user_id = u.id AND sa.status = 'pending')
+			AND NOT EXISTS (SELECT 1 FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status <> 'closed')
+			AND NOT EXISTS (
+				SELECT 1
+				FROM enterprise_team_members etm
+				JOIN enterprise_teams et2 ON et2.id = etm.team_id
+				WHERE etm.user_id = u.id AND etm.status = 'active' AND et2.status <> 'closed'
+			)
+			AND NOT EXISTS (SELECT 1 FROM enterprise_team_applications eta WHERE eta.user_id = u.id AND eta.status = 'pending')
+		)
+		FROM users u
+		WHERE u.id = $1 AND u.deleted_at IS NULL
+	`, userID)
+	if err != nil {
+		msg := strings.ToLower(err.Error())
+		if strings.Contains(msg, "no such table") || strings.Contains(msg, "does not exist") || strings.Contains(msg, "42p01") {
+			return true, nil
+		}
+		return false, err
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		if rowsErr := rows.Err(); rowsErr != nil {
+			return false, rowsErr
+		}
+		return false, nil
+	}
+	var eligible bool
+	if err := rows.Scan(&eligible); err != nil {
+		return false, err
+	}
+	return eligible, rows.Err()
+}
+
+func (r *affiliateRepository) ReverseOrderRebateOnRefund(ctx context.Context, orderID int64, orderAmount, refundAmount float64) (*service.AffiliateRebateReversalResult, error) {
+	res := &service.AffiliateRebateReversalResult{}
+	if orderID <= 0 || orderAmount <= 0 || refundAmount <= 0 {
+		return res, nil
+	}
+
+	err := r.withTx(ctx, func(txCtx context.Context, txClient *dbent.Client) error {
+		accrueRows, err := txClient.QueryContext(txCtx, `
+SELECT user_id,
+       COALESCE(source_user_id, 0),
+       COALESCE(SUM(amount), 0)::double precision
+FROM user_affiliate_ledger
+WHERE source_order_id = $1 AND action = 'accrue'
+GROUP BY user_id, source_user_id
+ORDER BY user_id ASC
+LIMIT 1`, orderID)
+		if err != nil {
+			return fmt.Errorf("query accrue ledger for order %d: %w", orderID, err)
+		}
+		var inviterID, inviteeID int64
+		var origRebate float64
+		hasAccrue := accrueRows.Next()
+		if hasAccrue {
+			if scanErr := accrueRows.Scan(&inviterID, &inviteeID, &origRebate); scanErr != nil {
+				_ = accrueRows.Close()
+				return scanErr
+			}
+		}
+		if err := accrueRows.Close(); err != nil {
+			return err
+		}
+		if !hasAccrue || inviterID <= 0 || origRebate <= 0 {
+			return nil
+		}
+
+		// Lock inviter's affiliate profile first to serialize concurrent reversals/transfers.
+		lockRows, err := txClient.QueryContext(txCtx, `
+SELECT aff_quota::double precision,
+       aff_frozen_quota::double precision,
+       aff_history_quota::double precision
+FROM user_affiliates
+WHERE user_id = $1
+FOR UPDATE`, inviterID)
+		if err != nil {
+			return fmt.Errorf("lock inviter affiliate profile: %w", err)
+		}
+		var availQuota, frozenQuota, historyQuota float64
+		hasProfile := lockRows.Next()
+		if hasProfile {
+			if scanErr := lockRows.Scan(&availQuota, &frozenQuota, &historyQuota); scanErr != nil {
+				_ = lockRows.Close()
+				return scanErr
+			}
+		}
+		if err := lockRows.Close(); err != nil {
+			return err
+		}
+		if !hasProfile {
+			return nil
+		}
+
+		// Thaw any matured frozen quota before evaluating reversal deduction.
+		if _, err := thawFrozenQuotaTx(txCtx, txClient, inviterID); err != nil {
+			return fmt.Errorf("thaw before rebate reversal: %w", err)
+		}
+
+		// Re-read post-thaw quotas.
+		reRows, err := txClient.QueryContext(txCtx, `
+SELECT aff_quota::double precision,
+       aff_frozen_quota::double precision,
+       aff_history_quota::double precision
+FROM user_affiliates
+WHERE user_id = $1`, inviterID)
+		if err != nil {
+			return err
+		}
+		if reRows.Next() {
+			if scanErr := reRows.Scan(&availQuota, &frozenQuota, &historyQuota); scanErr != nil {
+				_ = reRows.Close()
+				return scanErr
+			}
+		}
+		if err := reRows.Close(); err != nil {
+			return err
+		}
+
+		// Check cumulative already reversed amount for this order.
+		revRows, err := txClient.QueryContext(txCtx, `
+SELECT COALESCE(SUM(amount), 0)::double precision
+FROM user_affiliate_ledger
+WHERE source_order_id = $1 AND action = 'reverse'`, orderID)
+		if err != nil {
+			return fmt.Errorf("query reversed rebate sum: %w", err)
+		}
+		var alreadyReversed float64
+		if revRows.Next() {
+			if scanErr := revRows.Scan(&alreadyReversed); scanErr != nil {
+				_ = revRows.Close()
+				return scanErr
+			}
+		}
+		if err := revRows.Close(); err != nil {
+			return err
+		}
+
+		ratio := math.Min(1, refundAmount/orderAmount)
+		targetTotal := affiliateRound8(origRebate * ratio)
+		if targetTotal > origRebate {
+			targetTotal = origRebate
+		}
+		delta := affiliateRound8(targetTotal - alreadyReversed)
+
+		res.InviterID = inviterID
+		res.OriginalRebate = origRebate
+		res.AlreadyReversed = alreadyReversed
+		res.TargetTotalReverse = targetTotal
+
+		if delta <= 1e-9 {
+			return nil
+		}
+
+		// Query unexpired frozen rebate amount belonging specifically to this order.
+		ordFrozenRows, err := txClient.QueryContext(txCtx, `
+SELECT COALESCE(SUM(amount), 0)::double precision
+FROM user_affiliate_ledger
+WHERE source_order_id = $1
+  AND action = 'accrue'
+  AND frozen_until IS NOT NULL
+  AND frozen_until > NOW()`, orderID)
+		if err != nil {
+			return fmt.Errorf("query order frozen rebate: %w", err)
+		}
+		var orderFrozen float64
+		if ordFrozenRows.Next() {
+			if scanErr := ordFrozenRows.Scan(&orderFrozen); scanErr != nil {
+				_ = ordFrozenRows.Close()
+				return scanErr
+			}
+		}
+		if err := ordFrozenRows.Close(); err != nil {
+			return err
+		}
+
+		// Lock inviter user balance row in case rebate was already transferred to balance.
+		balRows, err := txClient.QueryContext(txCtx, `
+SELECT balance::double precision
+FROM users
+WHERE id = $1
+FOR UPDATE`, inviterID)
+		if err != nil {
+			return fmt.Errorf("lock inviter balance: %w", err)
+		}
+		var userBalance float64
+		if balRows.Next() {
+			if scanErr := balRows.Scan(&userBalance); scanErr != nil {
+				_ = balRows.Close()
+				return scanErr
+			}
+		}
+		if err := balRows.Close(); err != nil {
+			return err
+		}
+
+		rem := delta
+		var deductFrozen, deductAvail, deductBalance float64
+
+		if orderFrozen > 0 && frozenQuota > 0 && rem > 0 {
+			d := affiliateRound8(math.Min(rem, math.Min(frozenQuota, orderFrozen)))
+			deductFrozen = affiliateRound8(deductFrozen + d)
+			frozenQuota = affiliateRound8(math.Max(0, frozenQuota-d))
+			rem = affiliateRound8(rem - d)
+		}
+		if availQuota > 0 && rem > 0 {
+			d := affiliateRound8(math.Min(rem, availQuota))
+			deductAvail = affiliateRound8(deductAvail + d)
+			availQuota = affiliateRound8(math.Max(0, availQuota-d))
+			rem = affiliateRound8(rem - d)
+		}
+		if frozenQuota > 0 && rem > 0 {
+			d := affiliateRound8(math.Min(rem, frozenQuota))
+			deductFrozen = affiliateRound8(deductFrozen + d)
+			frozenQuota = affiliateRound8(math.Max(0, frozenQuota-d))
+			rem = affiliateRound8(rem - d)
+		}
+		if userBalance > 0 && rem > 0 {
+			d := affiliateRound8(math.Min(rem, userBalance))
+			deductBalance = affiliateRound8(deductBalance + d)
+			userBalance = affiliateRound8(math.Max(0, userBalance-d))
+			rem = affiliateRound8(rem - d)
+		}
+		shortfall := 0.0
+		if rem > 1e-9 {
+			shortfall = rem
+		}
+
+		totalDeducted := affiliateRound8(deductFrozen + deductAvail + deductBalance)
+		historyQuota = affiliateRound8(math.Max(0, historyQuota-totalDeducted))
+
+		if _, err := txClient.ExecContext(txCtx, `
+UPDATE user_affiliates
+SET aff_quota = $1,
+    aff_frozen_quota = $2,
+    aff_history_quota = $3,
+    updated_at = NOW()
+WHERE user_id = $4`, availQuota, frozenQuota, historyQuota, inviterID); err != nil {
+			return fmt.Errorf("update inviter affiliate quota: %w", err)
+		}
+
+		if deductBalance > 0 {
+			if _, err := txClient.ExecContext(txCtx, `
+UPDATE users
+SET balance = GREATEST(balance - $1, 0),
+    updated_at = NOW()
+WHERE id = $2`, deductBalance, inviterID); err != nil {
+				return fmt.Errorf("deduct inviter balance for rebate reversal: %w", err)
+			}
+		}
+
+		if targetTotal >= origRebate-1e-9 {
+			if _, err := txClient.ExecContext(txCtx, `
+UPDATE user_affiliate_ledger
+SET frozen_until = NULL,
+    updated_at = NOW()
+WHERE source_order_id = $1 AND action = 'accrue' AND frozen_until IS NOT NULL`, orderID); err != nil {
+				return fmt.Errorf("clear frozen_until on full rebate reversal: %w", err)
+			}
+		}
+
+		var sourceUserArg any
+		if inviteeID > 0 {
+			sourceUserArg = inviteeID
+		}
+		if _, err := txClient.ExecContext(txCtx, `
+INSERT INTO user_affiliate_ledger (
+    user_id,
+    action,
+    amount,
+    source_user_id,
+    source_order_id,
+    balance_after,
+    aff_quota_after,
+    aff_frozen_quota_after,
+    aff_history_quota_after,
+    created_at,
+    updated_at
+)
+VALUES ($1, 'reverse', $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())`,
+			inviterID, delta, sourceUserArg, orderID, userBalance, availQuota, frozenQuota, historyQuota); err != nil {
+			return fmt.Errorf("insert affiliate reverse ledger: %w", err)
+		}
+
+		res.DeltaReversed = delta
+		res.DeductedFrozenQuota = deductFrozen
+		res.DeductedAvailableQuota = deductAvail
+		res.DeductedUserBalance = deductBalance
+		res.Shortfall = shortfall
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
+func affiliateRound8(v float64) float64 {
+	return math.Round(v*1e8) / 1e8
 }

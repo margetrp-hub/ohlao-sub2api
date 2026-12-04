@@ -123,4 +123,10 @@ func (s *PaymentOrderExpiryService) runOnce() {
 	} else if recoveredReversals > 0 {
 		slog.Info("[PaymentOrderExpiry] recovered subsite rebate reversals", "count", recoveredReversals)
 	}
+
+	if recoveredAffReversals, err := s.paymentSvc.RetryFailedAffiliateRebateReversals(retryCtx); err != nil {
+		slog.Warn("[PaymentOrderExpiry] failed to retry affiliate rebate reversals", "error", err)
+	} else if recoveredAffReversals > 0 {
+		slog.Info("[PaymentOrderExpiry] recovered affiliate rebate reversals", "count", recoveredAffReversals)
+	}
 }

@@ -123,6 +123,27 @@ type AffiliateRepository interface {
 	GetAffiliateUserOverview(ctx context.Context, userID int64) (*AffiliateUserOverview, error)
 }
 
+// AffiliateRebateReversalResult describes the incremental reversal outcome for a refunded order.
+type AffiliateRebateReversalResult struct {
+	InviterID              int64   `json:"inviter_id,omitempty"`
+	OriginalRebate         float64 `json:"original_rebate,omitempty"`
+	AlreadyReversed        float64 `json:"already_reversed,omitempty"`
+	TargetTotalReverse     float64 `json:"target_total_reverse,omitempty"`
+	DeltaReversed          float64 `json:"delta_reversed,omitempty"`
+	DeductedFrozenQuota    float64 `json:"deducted_frozen_quota,omitempty"`
+	DeductedAvailableQuota float64 `json:"deducted_available_quota,omitempty"`
+	DeductedUserBalance    float64 `json:"deducted_user_balance,omitempty"`
+	Shortfall              float64 `json:"shortfall,omitempty"`
+}
+
+type affiliateRebateReversalRepository interface {
+	ReverseOrderRebateOnRefund(ctx context.Context, orderID int64, orderAmount, refundAmount float64) (*AffiliateRebateReversalResult, error)
+}
+
+type affiliateThreeTrackEligibilityRepository interface {
+	IsUserEligibleForMainAffiliate(ctx context.Context, userID int64) (bool, error)
+}
+
 // AffiliateAdminFilter 列表筛选条件
 type AffiliateAdminFilter struct {
 	Search   string
@@ -363,6 +384,11 @@ func (s *AffiliateService) AccrueInviteRebateForOrder(ctx context.Context, invit
 		return 0, nil
 	}
 
+	// 严格三轨互斥：被邀请人或邀请人任一方属于分站下游/分站站长(含待审)/企业团队团长或活跃成员时，不发放主站 C2C 返利。
+	if !s.IsUserEligibleForMainAffiliate(ctx, inviteeUserID) || !s.IsUserEligibleForMainAffiliate(ctx, *inviteeSummary.InviterID) {
+		return 0, nil
+	}
+
 	// 加载邀请人 profile，优先使用专属比例（覆盖全局）
 	inviterSummary, err := s.repo.EnsureUserAffiliate(ctx, *inviteeSummary.InviterID)
 	if err != nil {
@@ -449,6 +475,51 @@ func (s *AffiliateService) TransferAffiliateQuota(ctx context.Context, userID in
 		s.invalidateAffiliateCaches(ctx, userID)
 	}
 	return transferred, balance, nil
+}
+
+// IsUserEligibleForMainAffiliate checks 3-track isolation for main-site C2C affiliate rebates:
+// excludes subsite downstream users, active/pending subsite owners/applicants,
+// and active/pending enterprise team owners or active team members.
+func (s *AffiliateService) IsUserEligibleForMainAffiliate(ctx context.Context, userID int64) bool {
+	if userID <= 0 {
+		return false
+	}
+	if s == nil || s.repo == nil {
+		return true
+	}
+	repo, ok := s.repo.(affiliateThreeTrackEligibilityRepository)
+	if !ok {
+		return true
+	}
+	eligible, err := repo.IsUserEligibleForMainAffiliate(ctx, userID)
+	if err != nil {
+		logger.LegacyPrintf("service.affiliate", "[Affiliate] IsUserEligibleForMainAffiliate failed for user %d (fail-closed): %v", userID, err)
+		return false
+	}
+	return eligible
+}
+
+// ReverseOrderRebateOnRefund idempotently reverses main-site C2C affiliate rebate
+// incrementally based on the cumulative refund ratio (target total minus already reversed).
+func (s *AffiliateService) ReverseOrderRebateOnRefund(ctx context.Context, orderID int64, orderAmount, refundAmount float64) (*AffiliateRebateReversalResult, error) {
+	if s == nil || s.repo == nil || orderID <= 0 || orderAmount <= 0 || refundAmount <= 0 {
+		return &AffiliateRebateReversalResult{}, nil
+	}
+	if math.IsNaN(orderAmount) || math.IsInf(orderAmount, 0) || math.IsNaN(refundAmount) || math.IsInf(refundAmount, 0) {
+		return &AffiliateRebateReversalResult{}, nil
+	}
+	repo, ok := s.repo.(affiliateRebateReversalRepository)
+	if !ok {
+		return &AffiliateRebateReversalResult{}, nil
+	}
+	res, err := repo.ReverseOrderRebateOnRefund(ctx, orderID, orderAmount, refundAmount)
+	if err != nil {
+		return nil, err
+	}
+	if res != nil && res.InviterID > 0 && res.DeductedUserBalance > 0 {
+		s.invalidateAffiliateCaches(ctx, res.InviterID)
+	}
+	return res, nil
 }
 
 func (s *AffiliateService) listInvitees(ctx context.Context, inviterID int64) ([]AffiliateInvitee, error) {

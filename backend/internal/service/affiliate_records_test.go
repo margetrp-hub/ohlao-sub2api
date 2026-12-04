@@ -37,6 +37,8 @@ func TestAffiliateUserRebatesOwnershipAndProjection(t *testing.T) {
 	raw, err := json.Marshal(page)
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "private")
+	require.NotContains(t, string(raw), "invitee@example.invalid")
+	require.Equal(t, maskEmail("invitee@example.invalid"), page.Items[0].InviteeEmail)
 	require.NotContains(t, string(raw), "inviter_id")
 	require.Equal(t, "order", page.Items[0].Source)
 	require.Equal(t, "USD", page.Currency)

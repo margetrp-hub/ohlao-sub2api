@@ -1,183 +1,142 @@
+//go:build unit
+
 package payment
 
 import (
-	"crypto/rand"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
+
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
+	dbent "github.com/Wei-Shaw/sub2api/ent"
+	_ "github.com/Wei-Shaw/sub2api/ent/runtime"
+	"github.com/stretchr/testify/require"
+	_ "modernc.org/sqlite"
 )
 
-func makeKey(t *testing.T) []byte {
+func newPaymentTestEntClient(t *testing.T) *dbent.Client {
 	t.Helper()
-	key := make([]byte, 32)
-	if _, err := rand.Read(key); err != nil {
-		t.Fatalf("generate random key: %v", err)
-	}
-	return key
+	dbName := fmt.Sprintf(
+		"file:%s?mode=memory&cache=shared",
+		strings.NewReplacer("/", "_", " ", "_").Replace(t.Name()),
+	)
+	db, err := sql.Open("sqlite", dbName)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec("PRAGMA foreign_keys = ON")
+	require.NoError(t, err)
+
+	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.SQLite, db)))
+	require.NoError(t, client.Schema.Create(context.Background()))
+	t.Cleanup(func() { _ = client.Close() })
+	return client
 }
 
-func TestEncryptDecryptRoundTrip(t *testing.T) {
+func TestEncryptDecryptProviderConfig_V1AndLegacyPlaintextCompat(t *testing.T) {
 	t.Parallel()
-	key := makeKey(t)
 
-	plaintexts := []string{
-		"hello world",
-		"short",
-		"a longer string with special chars: !@#$%^&*()",
-		`{"key":"value","num":42}`,
-		"你好世界 unicode test 🎉",
-		strings.Repeat("x", 10000),
+	masterKey := []byte("0123456789abcdef0123456789abcdef")
+	wrongKey := []byte("fedcba9876543210fedcba9876543210")
+
+	cfg := map[string]string{
+		"pid":         "10086",
+		"pkey":        "test-easypay-merchant-secret",
+		"secret":      "test-generic-secret",
+		"private_key": "test-private-key-material",
+		"privateKey":  "test-camel-private-key-material",
 	}
 
-	for _, pt := range plaintexts {
-		encrypted, err := Encrypt(pt, key)
-		if err != nil {
-			t.Fatalf("Encrypt(%q) error: %v", pt[:min(len(pt), 30)], err)
-		}
-		decrypted, err := Decrypt(encrypted, key)
-		if err != nil {
-			t.Fatalf("Decrypt error for plaintext %q: %v", pt[:min(len(pt), 30)], err)
-		}
-		if decrypted != pt {
-			t.Fatalf("round-trip failed: got %q, want %q", decrypted[:min(len(decrypted), 30)], pt[:min(len(pt), 30)])
-		}
-	}
+	encrypted, err := EncryptProviderConfig(cfg, masterKey)
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(encrypted, ProviderConfigEncV1Prefix))
+	require.NotContains(t, encrypted, "test-easypay-merchant-secret")
+	require.NotContains(t, encrypted, "test-generic-secret")
+	require.NotContains(t, encrypted, "test-private-key-material")
+	require.NotContains(t, encrypted, "test-camel-private-key-material")
+
+	// Decryption with valid master key succeeds.
+	decrypted, err := DecryptProviderConfig(encrypted, masterKey)
+	require.NoError(t, err)
+	require.Equal(t, cfg, decrypted)
+
+	// Load balancer decryptConfig shares v1 decryption.
+	lb := NewDefaultLoadBalancer(nil, masterKey)
+	lbCfg, err := lb.decryptConfig(encrypted)
+	require.NoError(t, err)
+	require.Equal(t, cfg, lbCfg)
+
+	// Fail closed when key is missing or wrong for v1 ciphertext.
+	_, err = DecryptProviderConfig(encrypted, nil)
+	require.Error(t, err)
+	_, err = DecryptProviderConfig(encrypted, wrongKey)
+	require.Error(t, err)
+
+	// Backward compatibility: unprefixed plaintext JSON (e.g., live SJ01) must still work even without key.
+	sj01Plaintext := `{"pid":"SJ01","pkey":"sj01-legacy-key","apiBase":"https://pay.example.com"}`
+	legacyCfg, err := DecryptProviderConfig(sj01Plaintext, nil)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{
+		"pid":     "SJ01",
+		"pkey":    "sj01-legacy-key",
+		"apiBase": "https://pay.example.com",
+	}, legacyCfg)
+
+	legacyLbCfg, err := NewDefaultLoadBalancer(nil, masterKey).decryptConfig(sj01Plaintext)
+	require.NoError(t, err)
+	require.Equal(t, legacyCfg, legacyLbCfg)
+
+	// Encrypt fails when master key is missing.
+	_, err = EncryptProviderConfig(cfg, nil)
+	require.Error(t, err)
 }
 
-func TestEncryptProducesDifferentCiphertexts(t *testing.T) {
-	t.Parallel()
-	key := makeKey(t)
+func TestDefaultLoadBalancerSelectInstance_RejectsWhenAllExceedLimits(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentTestEntClient(t)
+	masterKey := []byte("0123456789abcdef0123456789abcdef")
 
-	ct1, err := Encrypt("same plaintext", key)
-	if err != nil {
-		t.Fatalf("first Encrypt error: %v", err)
-	}
-	ct2, err := Encrypt("same plaintext", key)
-	if err != nil {
-		t.Fatalf("second Encrypt error: %v", err)
-	}
-	if ct1 == ct2 {
-		t.Fatal("two encryptions of the same plaintext should produce different ciphertexts (random nonce)")
-	}
-}
+	encCfg, err := EncryptProviderConfig(map[string]string{"pid": "1001", "pkey": "test-pkey"}, masterKey)
+	require.NoError(t, err)
 
-func TestDecryptWithWrongKeyFails(t *testing.T) {
-	t.Parallel()
-	key1 := makeKey(t)
-	key2 := makeKey(t)
+	now := time.Now().UTC()
+	_, err = client.PaymentProviderInstance.Create().
+		SetProviderKey(TypeEasyPay).
+		SetName("sj01-limited").
+		SetConfig(encCfg).
+		SetSupportedTypes(TypeAlipay).
+		SetLimits(`{"alipay":{"singleMin":10,"singleMax":50}}`).
+		SetEnabled(true).
+		SetPaymentMode("").
+		SetSortOrder(0).
+		SetRefundEnabled(false).
+		SetAllowUserRefund(false).
+		SetCreatedAt(now).
+		SetUpdatedAt(now).
+		Save(ctx)
+	require.NoError(t, err)
 
-	encrypted, err := Encrypt("secret data", key1)
-	if err != nil {
-		t.Fatalf("Encrypt error: %v", err)
-	}
+	lb := NewDefaultLoadBalancer(client, masterKey)
 
-	_, err = Decrypt(encrypted, key2)
-	if err == nil {
-		t.Fatal("Decrypt with wrong key should fail, but got nil error")
-	}
-}
+	// Within limits succeeds and decrypts v1 config.
+	sel, err := lb.SelectInstance(ctx, TypeEasyPay, TypeAlipay, StrategyRoundRobin, 25)
+	require.NoError(t, err)
+	require.NotNil(t, sel)
+	require.Equal(t, "test-pkey", sel.Config["pkey"])
 
-func TestEncryptRejectsInvalidKeyLength(t *testing.T) {
-	t.Parallel()
-	badKeys := [][]byte{
-		nil,
-		make([]byte, 0),
-		make([]byte, 16),
-		make([]byte, 31),
-		make([]byte, 33),
-		make([]byte, 64),
-	}
-	for _, key := range badKeys {
-		_, err := Encrypt("test", key)
-		if err == nil {
-			t.Fatalf("Encrypt should reject key of length %d", len(key))
-		}
-	}
-}
+	// Exceeding SingleMax must fail without falling back to the full list.
+	sel, err = lb.SelectInstance(ctx, TypeEasyPay, TypeAlipay, StrategyRoundRobin, 100)
+	require.Nil(t, sel)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ErrNoAvailableInstanceWithinLimits))
 
-func TestDecryptRejectsInvalidKeyLength(t *testing.T) {
-	t.Parallel()
-	badKeys := [][]byte{
-		nil,
-		make([]byte, 16),
-		make([]byte, 33),
-	}
-	for _, key := range badKeys {
-		_, err := Decrypt("dummydata:dummydata:dummydata", key)
-		if err == nil {
-			t.Fatalf("Decrypt should reject key of length %d", len(key))
-		}
-	}
-}
-
-func TestEncryptEmptyPlaintext(t *testing.T) {
-	t.Parallel()
-	key := makeKey(t)
-
-	encrypted, err := Encrypt("", key)
-	if err != nil {
-		t.Fatalf("Encrypt empty plaintext error: %v", err)
-	}
-	decrypted, err := Decrypt(encrypted, key)
-	if err != nil {
-		t.Fatalf("Decrypt empty plaintext error: %v", err)
-	}
-	if decrypted != "" {
-		t.Fatalf("expected empty string, got %q", decrypted)
-	}
-}
-
-func TestEncryptDecryptUnicodeJSON(t *testing.T) {
-	t.Parallel()
-	key := makeKey(t)
-
-	jsonContent := `{"name":"测试用户","email":"test@example.com","balance":100.50}`
-	encrypted, err := Encrypt(jsonContent, key)
-	if err != nil {
-		t.Fatalf("Encrypt JSON error: %v", err)
-	}
-	decrypted, err := Decrypt(encrypted, key)
-	if err != nil {
-		t.Fatalf("Decrypt JSON error: %v", err)
-	}
-	if decrypted != jsonContent {
-		t.Fatalf("JSON round-trip failed: got %q, want %q", decrypted, jsonContent)
-	}
-}
-
-func TestDecryptInvalidFormat(t *testing.T) {
-	t.Parallel()
-	key := makeKey(t)
-
-	invalidInputs := []string{
-		"",
-		"nodelimiter",
-		"only:two",
-		"invalid:base64:!!!",
-	}
-	for _, input := range invalidInputs {
-		_, err := Decrypt(input, key)
-		if err == nil {
-			t.Fatalf("Decrypt(%q) should fail but got nil error", input)
-		}
-	}
-}
-
-func TestCiphertextFormat(t *testing.T) {
-	t.Parallel()
-	key := makeKey(t)
-
-	encrypted, err := Encrypt("test", key)
-	if err != nil {
-		t.Fatalf("Encrypt error: %v", err)
-	}
-
-	parts := strings.SplitN(encrypted, ":", 3)
-	if len(parts) != 3 {
-		t.Fatalf("ciphertext should have format iv:authTag:ciphertext, got %d parts", len(parts))
-	}
-	for i, part := range parts {
-		if part == "" {
-			t.Fatalf("ciphertext part %d is empty", i)
-		}
-	}
+	// Below SingleMin must also fail without fallback.
+	sel, err = lb.SelectInstance(ctx, TypeEasyPay, TypeAlipay, StrategyRoundRobin, 5)
+	require.Nil(t, sel)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ErrNoAvailableInstanceWithinLimits))
 }

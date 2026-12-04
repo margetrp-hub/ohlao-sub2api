@@ -115,6 +115,10 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		if _, bindErr := s.subsiteService.BindPaymentOrderSubsite(ctx, order.ID, req.UserID); bindErr != nil {
 			slog.Error("bind payment order subsite failed", "orderID", order.ID, "userID", req.UserID, "error", bindErr)
 			s.writeAuditLog(ctx, order.ID, "SUBSITE_ORDER_BIND_FAILED", "system", map[string]any{"error": bindErr.Error()})
+			_, _ = s.entClient.PaymentOrder.UpdateOneID(order.ID).
+				SetStatus(OrderStatusFailed).
+				Save(ctx)
+			return nil, fmt.Errorf("bind payment order subsite: %w", bindErr)
 		}
 	}
 	resp, err := s.invokeProvider(ctx, order, req, cfg, limitAmount, payAmountStr, payAmount, plan, sel)
@@ -345,8 +349,22 @@ func (s *PaymentService) checkDailyLimit(ctx context.Context, tx *dbent.Tx, user
 	if limit <= 0 {
 		return nil
 	}
-	ts := psStartOfDayUTC(time.Now())
-	orders, err := tx.PaymentOrder.Query().Where(paymentorder.UserIDEQ(userID), paymentorder.StatusIn(OrderStatusPaid, OrderStatusRecharging, OrderStatusCompleted), paymentorder.PaidAtGTE(ts)).All(ctx)
+	now := time.Now()
+	ts := psStartOfDayUTC(now)
+	orders, err := tx.PaymentOrder.Query().Where(
+		paymentorder.UserIDEQ(userID),
+		paymentorder.Or(
+			paymentorder.And(
+				paymentorder.StatusIn(OrderStatusPaid, OrderStatusRecharging, OrderStatusCompleted),
+				paymentorder.PaidAtGTE(ts),
+			),
+			paymentorder.And(
+				paymentorder.StatusEQ(OrderStatusPending),
+				paymentorder.CreatedAtGTE(ts),
+				paymentorder.ExpiresAtGT(now),
+			),
+		),
+	).All(ctx)
 	if err != nil {
 		return fmt.Errorf("query daily usage: %w", err)
 	}
@@ -372,6 +390,9 @@ func (s *PaymentService) selectCreateOrderInstance(ctx context.Context, req Crea
 	}
 	sel, err := s.loadBalancer.SelectInstance(selectCtx, "", req.PaymentType, payment.Strategy(cfg.LoadBalanceStrategy), payAmount)
 	if err != nil {
+		if errors.Is(err, payment.ErrNoAvailableInstanceWithinLimits) {
+			return nil, infraerrors.TooManyRequests("NO_AVAILABLE_INSTANCE", "no_available_instance")
+		}
 		return nil, infraerrors.ServiceUnavailable("PAYMENT_GATEWAY_ERROR", "method_not_configured").
 			WithMetadata(map[string]string{"payment_type": req.PaymentType})
 	}
