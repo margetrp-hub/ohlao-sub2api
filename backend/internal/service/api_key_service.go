@@ -337,7 +337,7 @@ type APIKeyService struct {
 	authLookupTotal           atomic.Uint64
 	authLookupRejected        atomic.Uint64
 	authLookupInFlight        atomic.Int64
-	invalidAuthAbuse          *invalidAuthAbuseLimiter
+	invalidAuthAbuse          atomic.Pointer[invalidAuthAbuseLimiter]
 	authInvalidationStart     sync.Once
 	authInvalidationStop      sync.Once
 	authInvalidationCancel    context.CancelFunc
@@ -392,7 +392,7 @@ func NewAPIKeyService(
 		lookupConcurrency = cfg.APIKeyAuth.LookupConcurrency
 	}
 	svc.authLookupSlots = make(chan struct{}, lookupConcurrency)
-	svc.invalidAuthAbuse = newInvalidAuthAbuseLimiter(cfg)
+	svc.invalidAuthAbuse.Store(newInvalidAuthAbuseLimiter(cfg))
 	return svc
 }
 

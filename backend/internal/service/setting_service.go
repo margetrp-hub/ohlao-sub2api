@@ -145,6 +145,14 @@ type SettingService struct {
 	panelRateLimitCache atomic.Value
 	panelRateLimitSF    singleflight.Group
 
+	// inboundIPAccessCache 入站 IP 访问控制与白名单申请进程内编译缓存（*compiledInboundIPAccess）。
+	inboundIPAccessMu         sync.Mutex
+	inboundIPAccessCache      atomic.Value
+	inboundIPAccessSF         singleflight.Group
+	onInboundIPAccessUpdateMu sync.Mutex
+	onInboundIPAccessUpdate   func(InboundIPAccessSettings)
+	cloudflareSyncClient      *CloudflareIPSyncClient
+
 	// registrationEmailBlacklistCache 精确邮箱黑名单进程内缓存（*registrationEmailBlacklistIndex，60s TTL）。
 	// 公开的注册与发码接口每次请求都会读取，禁止在热路径上直接访问 DB。
 	// registrationEmailBlacklistMu 串行化刷新时的「读 DB + 写缓存」与保存后的写缓存，

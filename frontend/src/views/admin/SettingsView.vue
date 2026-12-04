@@ -1999,6 +1999,8 @@
             </div>
           </div>
 
+          <InboundIPAccessCard />
+
           <!-- 人机验证 Settings -->
           <div class="card">
             <div
@@ -9127,6 +9129,7 @@ import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vu
 import GroupBadge from "@/components/common/GroupBadge.vue";
 import GroupOptionItem from "@/components/common/GroupOptionItem.vue";
 import Toggle from "@/components/common/Toggle.vue";
+import InboundIPAccessCard from "@/views/admin/settings/InboundIPAccessCard.vue";
 import ProxySelector from "@/components/common/ProxySelector.vue";
 import ImageUpload from "@/components/common/ImageUpload.vue";
 import {

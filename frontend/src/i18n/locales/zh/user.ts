@@ -13,6 +13,7 @@ import connection from './connection'
 import subsite from './subsite'
 import tickets from './tickets'
 import team from './team'
+import ipWhitelist from './ipWhitelist'
 
 export default {
   adminAccessKeys,
@@ -30,4 +31,5 @@ export default {
   subsite,
   ...tickets,
   ...team,
+  ...ipWhitelist,
 }

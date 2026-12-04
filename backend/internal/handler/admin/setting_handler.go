@@ -62,6 +62,7 @@ type SettingHandler struct {
 	notificationEmailService *service.NotificationEmailService
 	totpService              *service.TotpService
 	userService              *service.UserService
+	apiKeyService            *service.APIKeyService
 }
 
 // NewSettingHandler 创建系统设置处理器
@@ -96,6 +97,11 @@ func (h *SettingHandler) SetAliyunCaptchaService(aliyunCaptchaService *service.A
 func (h *SettingHandler) SetStepUpDeps(totpService *service.TotpService, userService *service.UserService) {
 	h.totpService = totpService
 	h.userService = userService
+}
+
+// SetAPIKeyService injects APIKeyService for inbound abuse limiter runtime telemetry.
+func (h *SettingHandler) SetAPIKeyService(apiKeyService *service.APIKeyService) {
+	h.apiKeyService = apiKeyService
 }
 
 // GetWorkspaceSettings returns only the admin shell's navigation and feature flags.

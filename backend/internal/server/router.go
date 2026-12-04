@@ -58,11 +58,22 @@ func SetupRouter(
 	}
 	refreshFrameOrigins() // 启动时初始化
 
+	if settingService != nil && apiKeyService != nil {
+		initCtx, initCancel := context.WithTimeout(context.Background(), frameSrcRefreshTimeout)
+		inboundCfg := settingService.GetInboundIPAccessSettingsCached(initCtx)
+		initCancel()
+		apiKeyService.ApplyInvalidAuthAbuseConfig(inboundCfg.InvalidAuthAbuse)
+		settingService.SetOnInboundIPAccessUpdate(func(next service.InboundIPAccessSettings) {
+			apiKeyService.ApplyInvalidAuthAbuseConfig(next.InvalidAuthAbuse)
+		})
+	}
+
 	// 应用中间件
 	r.Use(middleware2.RequestLogger())
 	// 将客户端 IP + UA 注入 request context，供 token 签发/会话绑定/审计日志统一读取。
 	// 解析模式按请求快照：兼容开关开启时信任原始转发头，关闭时使用 server.trusted_proxies。
 	r.Use(middleware2.SessionBindingContext(cfg))
+	r.Use(middleware2.InboundIPAccessControl(settingService))
 	r.Use(middleware2.Honeypot(redisClient))
 	r.Use(middleware2.Logger())
 	r.Use(middleware2.CORS(cfg.CORS))
@@ -137,8 +148,18 @@ func registerRoutes(
 	)
 	if h != nil {
 		twoFactorLimiter := middleware2.NewTwoFactorAccountRateLimiter(redisClient)
-		h.Auth.SetTwoFactorRateLimiter(twoFactorLimiter)
-		h.Totp.SetTwoFactorRateLimiter(twoFactorLimiter)
+		if h.Auth != nil {
+			h.Auth.SetTwoFactorRateLimiter(twoFactorLimiter)
+		}
+		if h.Totp != nil {
+			h.Totp.SetTwoFactorRateLimiter(twoFactorLimiter)
+		}
+		if h.Admin != nil && h.Admin.Setting != nil {
+			h.Admin.Setting.SetAPIKeyService(apiKeyService)
+		}
+		if h.User != nil {
+			h.User.SetSettingService(settingService)
+		}
 	}
 
 	// 注册各模块路由

@@ -98,3 +98,30 @@ func TestInvalidAuthAbuseLimiterReclaimsExpiredCapacity(t *testing.T) {
 	l.record("fresh-source")
 	require.LessOrEqual(t, l.health().Tracked, int64(capacity))
 }
+
+func TestAPIKeyServiceApplyInvalidAuthAbuseConfigHotReload(t *testing.T) {
+	svc := NewAPIKeyService(nil, nil, nil, nil, nil, nil, &config.Config{
+		APIKeyAuth: config.APIKeyAuthCacheConfig{
+			InvalidAbuse: config.InvalidAuthAbuseConfig{
+				Enabled: true, Threshold: 120, WindowSeconds: 60, BlockSeconds: 60, Capacity: 1024,
+			},
+		},
+	})
+	svc.ApplyInvalidAuthAbuseConfig(InvalidAuthAbuseRuntimeSettings{
+		Enabled:       true,
+		Threshold:     10,
+		WindowSeconds: 300,
+		BlockSeconds:  120,
+		Capacity:      512,
+	})
+	for range 10 {
+		svc.RecordInvalidAuthFailure("203.0.113.77")
+	}
+	retry, blocked := svc.CheckInvalidAuthAbuse("203.0.113.77")
+	require.True(t, blocked)
+	require.Greater(t, retry, 60*time.Second)
+
+	svc.ApplyInvalidAuthAbuseConfig(InvalidAuthAbuseRuntimeSettings{Enabled: false})
+	_, blockedAfterDisable := svc.CheckInvalidAuthAbuse("203.0.113.77")
+	require.False(t, blockedAfterDisable)
+}

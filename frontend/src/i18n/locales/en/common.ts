@@ -244,6 +244,7 @@ export default {
     channelMonitorCards: 'Channel Monitor Cards',
     channelStatus: 'Channel Status',
     riskControl: 'Risk Control',
+    ipWhitelist: 'IP Whitelist',
     securityAudit: 'Security Audit',
     contentModeration: 'Content Moderation',
     promptAudit: 'Prompt Audit',

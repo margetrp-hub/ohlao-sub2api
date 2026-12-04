@@ -244,6 +244,7 @@ export default {
     channelMonitorCards: '渠道监控卡片',
     channelStatus: '渠道状态',
     riskControl: '风控中心',
+    ipWhitelist: 'IP 白名单',
     securityAudit: '安全审计',
     contentModeration: '内容审计',
     promptAudit: '提示词审计',

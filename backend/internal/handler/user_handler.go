@@ -22,6 +22,7 @@ type UserHandler struct {
 	emailCache            service.EmailCache
 	affiliateService      *service.AffiliateService
 	userPlatformQuotaRepo service.UserPlatformQuotaRepository
+	settingService        *service.SettingService
 }
 
 // NewUserHandler creates a new UserHandler
@@ -41,6 +42,11 @@ func NewUserHandler(
 		affiliateService:      affiliateService,
 		userPlatformQuotaRepo: userPlatformQuotaRepo,
 	}
+}
+
+// SetSettingService attaches SettingService without altering the Wire constructor signature.
+func (h *UserHandler) SetSettingService(settingService *service.SettingService) {
+	h.settingService = settingService
 }
 
 // GetMyPlatformQuotas GET /user/platform-quotas

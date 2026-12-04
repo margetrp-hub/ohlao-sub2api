@@ -54,7 +54,7 @@ export function workspaceForPath(path: string, admin: boolean): string {
     if (path === '/model-plaza') return 'access'
     if (path === '/batch-image') return 'creation'
     if (['/dashboard', '/usage'].includes(path)) return 'overview'
-    if (path.startsWith('/keys/') || ['/keys', '/available-channels', '/monitor', '/monitor/cards'].includes(path)) return 'access'
+    if (path.startsWith('/keys/') || ['/keys', '/ip-whitelist', '/available-channels', '/monitor', '/monitor/cards'].includes(path)) return 'access'
     if (['/purchase', '/redeem'].includes(path)) return 'purchase'
     if (['/subscriptions', '/orders', '/subsite-admin', '/subsite-apply', '/tickets', '/team'].includes(path)) return 'account'
     if (path === '/activities/game' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'

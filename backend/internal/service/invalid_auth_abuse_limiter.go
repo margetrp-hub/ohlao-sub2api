@@ -82,24 +82,60 @@ func newInvalidAuthAbuseLimiter(cfg *config.Config) *invalidAuthAbuseLimiter {
 }
 
 func (s *APIKeyService) CheckInvalidAuthAbuse(clientKey string) (time.Duration, bool) {
-	if s == nil || s.invalidAuthAbuse == nil {
+	if s == nil {
 		return 0, false
 	}
-	return s.invalidAuthAbuse.check(clientKey)
+	limiter := s.invalidAuthAbuse.Load()
+	if limiter == nil {
+		return 0, false
+	}
+	return limiter.check(clientKey)
 }
 
 func (s *APIKeyService) RecordInvalidAuthFailure(clientKey string) {
-	if s == nil || s.invalidAuthAbuse == nil {
+	if s == nil {
 		return
 	}
-	s.invalidAuthAbuse.record(clientKey)
+	limiter := s.invalidAuthAbuse.Load()
+	if limiter == nil {
+		return
+	}
+	limiter.record(clientKey)
 }
 
 func (s *APIKeyService) InvalidAuthAbuseHealth() InvalidAuthAbuseHealth {
-	if s == nil || s.invalidAuthAbuse == nil {
+	if s == nil {
 		return InvalidAuthAbuseHealth{}
 	}
-	return s.invalidAuthAbuse.health()
+	limiter := s.invalidAuthAbuse.Load()
+	if limiter == nil {
+		return InvalidAuthAbuseHealth{}
+	}
+	return limiter.health()
+}
+
+// ApplyInvalidAuthAbuseConfig 热更新无效 API Key 滥用拦截器参数。
+func (s *APIKeyService) ApplyInvalidAuthAbuseConfig(runtimeCfg InvalidAuthAbuseRuntimeSettings) {
+	if s == nil {
+		return
+	}
+	if !runtimeCfg.Enabled {
+		s.invalidAuthAbuse.Store(nil)
+		return
+	}
+	normalizeInvalidAuthAbuseRuntimeSettings(&runtimeCfg, s.cfg)
+	nextCfg := &config.Config{
+		APIKeyAuth: config.APIKeyAuthCacheConfig{
+			InvalidAbuse: config.InvalidAuthAbuseConfig{
+				Enabled:       runtimeCfg.Enabled,
+				Threshold:     runtimeCfg.Threshold,
+				WindowSeconds: runtimeCfg.WindowSeconds,
+				BlockSeconds:  runtimeCfg.BlockSeconds,
+				Capacity:      runtimeCfg.Capacity,
+			},
+		},
+	}
+	s.invalidAuthAbuse.Store(newInvalidAuthAbuseLimiter(nextCfg))
 }
 
 func (l *invalidAuthAbuseLimiter) check(clientKey string) (time.Duration, bool) {

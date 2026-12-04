@@ -357,6 +357,17 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/ip-whitelist',
+    name: 'UserIPWhitelist',
+    component: () => import('@/views/user/IPWhitelistView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'IP Whitelist',
+      titleKey: 'nav.ipWhitelist'
+    }
+  },
+  {
     path: '/team',
     name: 'UserTeam',
     component: () => import('@/views/user/TeamWorkspaceView.vue'),

@@ -148,6 +148,10 @@ func (p *PanelRateLimiter) PublicIP() gin.HandlerFunc {
 			c.Next()
 			return
 		}
+		if p.settingService.IsTrustedInboundIP(c.Request.Context(), clientIP) {
+			c.Next()
+			return
+		}
 
 		result, err := p.limiter.Allow(c.Request.Context(), "panel:public:ip:"+clientIP, settings.PublicIPRPM, panelRateLimitWindow)
 		if err != nil {
