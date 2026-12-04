@@ -654,7 +654,11 @@ func (r *subsiteRepository) GetTodayTransferredAmount(ctx context.Context, subsi
 	err := r.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(ABS(spread_amount)), 0)
 		FROM subsite_commission_ledger
-		WHERE subsite_id = $1 AND source_type IN ('transfer_to_balance', 'sub_user_transfer')
+		WHERE subsite_id = $1
+		  AND (
+		    source_type IN ('transfer_to_balance', 'sub_user_transfer')
+		    OR (source_type = 'redeem_code_issue' AND funding_scope = 'wallet')
+		  )
 		  AND created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
 	`, subsiteID).Scan(&total)
 	return total, err
@@ -700,7 +704,11 @@ func (r *subsiteRepository) TransferCommissionToBalanceAtomic(
 		if err := tx.QueryRowContext(ctx, `
 			SELECT COALESCE(SUM(ABS(spread_amount)), 0)
 			FROM subsite_commission_ledger
-			WHERE subsite_id = $1 AND source_type IN ('transfer_to_balance', 'sub_user_transfer')
+			WHERE subsite_id = $1
+			  AND (
+			    source_type IN ('transfer_to_balance', 'sub_user_transfer')
+			    OR (source_type = 'redeem_code_issue' AND funding_scope = 'wallet')
+			  )
 			  AND created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
 		`, subsiteID).Scan(&todayTotal); err != nil {
 			return nil, 0, err

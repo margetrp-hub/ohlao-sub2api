@@ -54,8 +54,11 @@ const (
 	TicketRoleAdmin        = "admin"
 	TicketRoleSystem       = "system"
 
-	TicketMaxAttachmentBytes       = 5 * 1024 * 1024 // 5MB per screenshot
-	TicketMaxAttachmentsPerMessage = 5
+	TicketMaxAttachmentBytes          = 5 * 1024 * 1024 // 5MB per screenshot
+	TicketMaxAttachmentsPerMessage    = 5
+	TicketMaxOrphanAttachmentsPerUser = 20
+	TicketOrphanAttachmentMaxAge      = 24 * time.Hour
+	ticketOrphanCleanupInterval       = 1 * time.Hour
 )
 
 var (
@@ -63,9 +66,10 @@ var (
 	ErrTicketNotFound              = infraerrors.NotFound("TICKET_NOT_FOUND", "support ticket not found")
 	ErrTicketForbidden             = infraerrors.Forbidden("TICKET_FORBIDDEN", "no permission to access this ticket")
 	ErrTicketInvalidInput          = infraerrors.BadRequest("TICKET_INVALID_INPUT", "invalid support ticket input")
-	ErrTicketAttachmentInvalid     = infraerrors.BadRequest("TICKET_ATTACHMENT_INVALID", "invalid screenshot attachment")
-	ErrTicketAttachmentMissing     = infraerrors.NotFound("TICKET_ATTACHMENT_NOT_FOUND", "ticket attachment not found")
-	ErrTicketClosed                = infraerrors.BadRequest("TICKET_CLOSED", "closed ticket cannot be modified")
+	ErrTicketAttachmentInvalid       = infraerrors.BadRequest("TICKET_ATTACHMENT_INVALID", "invalid screenshot attachment")
+	ErrTicketAttachmentMissing       = infraerrors.NotFound("TICKET_ATTACHMENT_NOT_FOUND", "ticket attachment not found")
+	ErrTicketAttachmentLimitExceeded = infraerrors.BadRequest("TICKET_ATTACHMENT_LIMIT", "too many pending unattached screenshots")
+	ErrTicketClosed                  = infraerrors.BadRequest("TICKET_CLOSED", "closed ticket cannot be modified")
 	ErrTicketAlreadyEscalated      = infraerrors.BadRequest("TICKET_ALREADY_ESCALATED", "ticket has already been escalated to platform admin")
 	ErrTicketInvoiceOrderInvalid   = infraerrors.BadRequest("TICKET_INVOICE_ORDER_INVALID", "invalid or non-invoiceable payment order")
 	ErrTicketInvoiceAlreadyApplied = infraerrors.Conflict("TICKET_INVOICE_ALREADY_APPLIED", "selected order has already been applied for invoice")
@@ -80,6 +84,7 @@ type TicketAttachment struct {
 	StorageKey       string    `json:"-"`
 	MimeType         string    `json:"mime_type"`
 	SizeBytes        int64     `json:"size_bytes"`
+	IsInternalNote   bool      `json:"-"`
 	CreatedAt        time.Time `json:"created_at"`
 }
 
@@ -213,15 +218,16 @@ type TicketSummary struct {
 }
 
 type TicketListFilter struct {
-	UserID       int64
-	SubsiteID    int64
-	Scope        string // "", "admin", "subsite_owner", "all"
-	Status       string
-	Category     string
-	Priority     string
-	Search       string
-	IncludeStats bool
-	Params       pagination.PaginationParams
+	UserID          int64
+	SubsiteID       int64
+	Scope           string // "", "admin", "subsite_owner", "all"
+	Status          string
+	Category        string
+	ExcludeCategory string
+	Priority        string
+	Search          string
+	IncludeStats    bool
+	Params          pagination.PaginationParams
 }
 
 type CreateTicketInput struct {
@@ -271,6 +277,9 @@ type TicketRepository interface {
 
 	CreateAttachment(ctx context.Context, att *TicketAttachment) (*TicketAttachment, error)
 	GetAttachmentByID(ctx context.Context, id int64) (*TicketAttachment, error)
+	CountOrphanAttachmentsByUser(ctx context.Context, userID int64) (int64, error)
+	DeleteExpiredOrphanAttachments(ctx context.Context, cutoff time.Time, limit int) ([]string, error)
+	HasActiveOrIssuedInvoiceForOrder(ctx context.Context, paymentOrderID int64) (bool, string, string, error)
 	GetNotificationTargets(ctx context.Context, ticketID int64) (*TicketNotificationTarget, []string, error)
 	ListInvoiceableOrders(ctx context.Context, userID int64) ([]InvoiceableOrder, *InvoiceProfile, error)
 	ListInvoiceProfiles(ctx context.Context, userID int64) ([]InvoiceProfile, error)
@@ -280,13 +289,16 @@ type TicketRepository interface {
 }
 
 type TicketService struct {
-	repo       TicketRepository
-	settingSvc *SettingService
-	emailSvc   TicketEmailSender
-	subsiteSvc *SubsiteService
-	cfg        *config.Config
-	storageDir string
-	notifyWG   sync.WaitGroup
+	repo        TicketRepository
+	settingSvc  *SettingService
+	emailSvc    TicketEmailSender
+	subsiteSvc  *SubsiteService
+	cfg         *config.Config
+	storageDir  string
+	notifyWG    sync.WaitGroup
+	cleanupMu   sync.Mutex
+	cleanupStop chan struct{}
+	cleanupWG   sync.WaitGroup
 }
 
 func NewTicketService(
@@ -559,6 +571,9 @@ func (s *TicketService) UploadScreenshot(ctx context.Context, userID int64, orig
 	}
 	if !s.IsEnabled(ctx) {
 		return nil, ErrTicketDisabled
+	}
+	if orphanCount, err := s.repo.CountOrphanAttachmentsByUser(ctx, userID); err == nil && orphanCount >= TicketMaxOrphanAttachmentsPerUser {
+		return nil, ErrTicketAttachmentLimitExceeded
 	}
 	mime, ext, ok := detectSafeImageMIME(data)
 	if !ok {
@@ -852,12 +867,22 @@ func (s *TicketService) CloseAsUser(ctx context.Context, userID, ticketID int64)
 
 // --- Subsite Owner Operations ---
 
+func isSubsiteOwnerAccessibleTicket(ticket *SupportTicket, subsiteID int64) bool {
+	return ticket != nil &&
+		ticket.SubsiteID != nil &&
+		*ticket.SubsiteID == subsiteID &&
+		ticket.HandlerScope == TicketHandlerScopeSubsiteOwner &&
+		ticket.Category != TicketCategoryInvoice
+}
+
 func (s *TicketService) ListSubsiteTickets(ctx context.Context, subsiteID int64, filter TicketListFilter) ([]SupportTicket, *TicketSummary, *pagination.PaginationResult, error) {
 	if s == nil || s.repo == nil || subsiteID <= 0 {
 		return nil, nil, nil, ErrTicketInvalidInput
 	}
 	filter.UserID = 0
 	filter.SubsiteID = subsiteID
+	filter.Scope = TicketHandlerScopeSubsiteOwner
+	filter.ExcludeCategory = TicketCategoryInvoice
 	filter.IncludeStats = true
 	return s.repo.ListTickets(ctx, filter)
 }
@@ -866,14 +891,14 @@ func (s *TicketService) GetSubsiteTicket(ctx context.Context, subsiteID, ticketI
 	if s == nil || s.repo == nil || subsiteID <= 0 || ticketID <= 0 {
 		return nil, ErrTicketInvalidInput
 	}
-	ticket, err := s.repo.GetTicketByID(ctx, ticketID, true)
+	ticket, err := s.repo.GetTicketByID(ctx, ticketID, false)
 	if err != nil {
 		return nil, err
 	}
-	if ticket.SubsiteID == nil || *ticket.SubsiteID != subsiteID {
+	if !isSubsiteOwnerAccessibleTicket(ticket, subsiteID) {
 		return nil, ErrTicketForbidden
 	}
-	if ticket.StaffUnread && ticket.HandlerScope == TicketHandlerScopeSubsiteOwner {
+	if ticket.StaffUnread {
 		if err := s.repo.MarkTicketRead(ctx, ticketID, false, true); err == nil {
 			ticket.StaffUnread = false
 		}
@@ -893,11 +918,11 @@ func (s *TicketService) ReplyAsSubsiteOwner(ctx context.Context, subsiteID, owne
 	if cleanBody == "" && len(attIDs) == 0 {
 		return nil, ErrTicketInvalidInput
 	}
-	ticket, err := s.repo.GetTicketByID(ctx, ticketID, true)
+	ticket, err := s.repo.GetTicketByID(ctx, ticketID, false)
 	if err != nil {
 		return nil, err
 	}
-	if ticket.SubsiteID == nil || *ticket.SubsiteID != subsiteID {
+	if !isSubsiteOwnerAccessibleTicket(ticket, subsiteID) {
 		return nil, ErrTicketForbidden
 	}
 	if ticket.Status == TicketStatusClosed {
@@ -945,7 +970,7 @@ func (s *TicketService) UpdateSubsiteTicketStatus(ctx context.Context, subsiteID
 	if err != nil {
 		return nil, err
 	}
-	if ticket.SubsiteID == nil || *ticket.SubsiteID != subsiteID {
+	if !isSubsiteOwnerAccessibleTicket(ticket, subsiteID) {
 		return nil, ErrTicketForbidden
 	}
 	norm := strings.ToLower(strings.TrimSpace(status))
@@ -956,11 +981,11 @@ func (s *TicketService) EscalateToAdmin(ctx context.Context, subsiteID, ownerUse
 	if s == nil || s.repo == nil || subsiteID <= 0 || ownerUserID <= 0 || ticketID <= 0 {
 		return nil, ErrTicketInvalidInput
 	}
-	ticket, err := s.repo.GetTicketByID(ctx, ticketID, true)
+	ticket, err := s.repo.GetTicketByID(ctx, ticketID, false)
 	if err != nil {
 		return nil, err
 	}
-	if ticket.SubsiteID == nil || *ticket.SubsiteID != subsiteID {
+	if ticket.SubsiteID == nil || *ticket.SubsiteID != subsiteID || ticket.Category == TicketCategoryInvoice {
 		return nil, ErrTicketForbidden
 	}
 	if ticket.HandlerScope == TicketHandlerScopeAdmin {
@@ -1097,19 +1122,23 @@ func (s *TicketService) OpenAttachment(ctx context.Context, viewerUserID int64, 
 		}
 	}
 
+	if !viewerIsAdmin && att.IsInternalNote {
+		return nil, "", ErrTicketForbidden
+	}
+
 	authorized := false
 	if att.TicketID == nil {
 		authorized = viewerIsAdmin || att.UploaderUserID == viewerUserID
 	} else if viewerIsAdmin {
 		authorized = true
 	} else {
-		ticket, err := s.repo.GetTicketByID(ctx, *att.TicketID, true)
+		ticket, err := s.repo.GetTicketByID(ctx, *att.TicketID, false)
 		if err != nil {
 			return nil, "", err
 		}
 		if ticket.UserID == viewerUserID {
 			authorized = true
-		} else if ownedSubsiteID > 0 && ticket.SubsiteID != nil && *ticket.SubsiteID == ownedSubsiteID {
+		} else if ownedSubsiteID > 0 && isSubsiteOwnerAccessibleTicket(ticket, ownedSubsiteID) {
 			authorized = true
 		}
 	}
@@ -1126,6 +1155,86 @@ func (s *TicketService) OpenAttachment(ctx context.Context, viewerUserID int64, 
 		return nil, "", ErrTicketForbidden
 	}
 	return att, fullPath, nil
+}
+
+// HasActiveOrIssuedInvoiceForOrder 供支付退款联动检查：该支付订单是否关联有活跃锁定或已开具完成的开票申请。
+func (s *TicketService) HasActiveOrIssuedInvoiceForOrder(ctx context.Context, paymentOrderID int64) (bool, string, string, error) {
+	if s == nil || s.repo == nil || paymentOrderID <= 0 {
+		return false, "", "", nil
+	}
+	return s.repo.HasActiveOrIssuedInvoiceForOrder(ctx, paymentOrderID)
+}
+
+// CleanupOrphanAttachments 清理超期未绑定工单的孤儿附件记录及对应磁盘文件。
+func (s *TicketService) CleanupOrphanAttachments(ctx context.Context, maxAge time.Duration) (int, error) {
+	if s == nil || s.repo == nil {
+		return 0, nil
+	}
+	if maxAge <= 0 {
+		maxAge = TicketOrphanAttachmentMaxAge
+	}
+	cutoff := time.Now().UTC().Add(-maxAge)
+	keys, err := s.repo.DeleteExpiredOrphanAttachments(ctx, cutoff, 200)
+	if err != nil {
+		return 0, err
+	}
+	rootAbs, absErr := filepath.Abs(s.storageDir)
+	if absErr == nil {
+		for _, k := range keys {
+			fullPath := filepath.Clean(filepath.Join(rootAbs, filepath.FromSlash(k)))
+			if strings.HasPrefix(fullPath, rootAbs+string(filepath.Separator)) {
+				_ = os.Remove(fullPath)
+			}
+		}
+	}
+	return len(keys), nil
+}
+
+// StartOrphanAttachmentCleanupLoop 启动定期清理超期未绑定工单附件的轻量后台协程。
+func (s *TicketService) StartOrphanAttachmentCleanupLoop() {
+	if s == nil || s.repo == nil {
+		return
+	}
+	s.cleanupMu.Lock()
+	if s.cleanupStop != nil {
+		s.cleanupMu.Unlock()
+		return
+	}
+	stopCh := make(chan struct{})
+	s.cleanupStop = stopCh
+	s.cleanupWG.Add(1)
+	s.cleanupMu.Unlock()
+
+	go func() {
+		defer s.cleanupWG.Done()
+		ticker := time.NewTicker(ticketOrphanCleanupInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stopCh:
+				return
+			case <-ticker.C:
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				_, _ = s.CleanupOrphanAttachments(ctx, TicketOrphanAttachmentMaxAge)
+				cancel()
+			}
+		}
+	}()
+}
+
+// Stop 停止工单服务后台清理任务。
+func (s *TicketService) Stop() {
+	if s == nil {
+		return
+	}
+	s.cleanupMu.Lock()
+	stopCh := s.cleanupStop
+	s.cleanupStop = nil
+	s.cleanupMu.Unlock()
+	if stopCh != nil {
+		close(stopCh)
+	}
+	s.cleanupWG.Wait()
 }
 
 // --- Async Email Notifications ---

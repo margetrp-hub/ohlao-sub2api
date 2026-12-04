@@ -175,6 +175,9 @@ func (r *stubTicketRepo) ListTickets(_ context.Context, filter TicketListFilter)
 		if filter.Scope != "" && filter.Scope != "all" && t.HandlerScope != filter.Scope {
 			continue
 		}
+		if filter.ExcludeCategory != "" && t.Category == filter.ExcludeCategory {
+			continue
+		}
 		out = append(out, *r.cloneTicket(t, false))
 	}
 	return out, &TicketSummary{Total: int64(len(out))}, &pagination.PaginationResult{Total: int64(len(out)), Page: 1, PageSize: 20, Pages: 1}, nil
@@ -234,6 +237,7 @@ func (r *stubTicketRepo) AddReplyAtomic(_ context.Context, input TicketReplyInpu
 		tid, mid := input.TicketID, msg.ID
 		att.TicketID = &tid
 		att.MessageID = &mid
+		att.IsInternalNote = input.IsInternalNote
 		msg.Attachments = append(msg.Attachments, *att)
 	}
 	t.Messages = append(t.Messages, msg)
@@ -257,11 +261,20 @@ func (r *stubTicketRepo) UpdateTicketStatusOrPriority(_ context.Context, id int6
 	if !ok {
 		return nil, ErrTicketNotFound
 	}
+	oldStatus := t.Status
 	if status != nil {
 		t.Status = *status
 	}
 	if priority != nil {
 		t.Priority = *priority
+	}
+	if t.Category == TicketCategoryInvoice && oldStatus != TicketStatusResolved && status != nil && *status == TicketStatusClosed && t.Invoice != nil {
+		for _, oid := range t.Invoice.OrderIDs {
+			delete(r.invoicedOrders, oid)
+		}
+		for i := range t.Invoice.Orders {
+			t.Invoice.Orders[i].Status = "released"
+		}
 	}
 	return r.cloneTicket(t, true), nil
 }
@@ -317,6 +330,48 @@ func (r *stubTicketRepo) GetAttachmentByID(_ context.Context, id int64) (*Ticket
 	}
 	cp := *att
 	return &cp, nil
+}
+
+func (r *stubTicketRepo) CountOrphanAttachmentsByUser(_ context.Context, userID int64) (int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var cnt int64
+	for _, att := range r.attachments {
+		if att.UploaderUserID == userID && att.TicketID == nil {
+			cnt++
+		}
+	}
+	return cnt, nil
+}
+
+func (r *stubTicketRepo) DeleteExpiredOrphanAttachments(_ context.Context, cutoff time.Time, limit int) ([]string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	keys := make([]string, 0)
+	for id, att := range r.attachments {
+		if att.TicketID == nil && att.CreatedAt.Before(cutoff) {
+			keys = append(keys, att.StorageKey)
+			delete(r.attachments, id)
+			if limit > 0 && len(keys) >= limit {
+				break
+			}
+		}
+	}
+	return keys, nil
+}
+
+func (r *stubTicketRepo) HasActiveOrIssuedInvoiceForOrder(_ context.Context, paymentOrderID int64) (bool, string, string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if ticketNo, ok := r.invoicedOrders[paymentOrderID]; ok {
+		for _, t := range r.tickets {
+			if t.TicketNo == ticketNo {
+				return true, ticketNo, t.Status, nil
+			}
+		}
+		return true, ticketNo, TicketStatusOpen, nil
+	}
+	return false, "", "", nil
 }
 
 func (r *stubTicketRepo) ListInvoiceableOrders(_ context.Context, userID int64) ([]InvoiceableOrder, *InvoiceProfile, error) {
@@ -730,4 +785,98 @@ func TestCreateUserTicket_MinBalanceThreshold(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotNil(t, subOK2)
+}
+
+func TestTicketService_SubsiteIsolation_InternalAttachment_AndInvoiceRelease(t *testing.T) {
+	ctx := context.Background()
+	settingSvc := NewSettingService(&stubSubsiteSettingRepo{values: map[string]string{
+		SettingKeyTicketEnabled:            "true",
+		SettingKeyTicketEmailNotifyEnabled: "false",
+	}}, nil)
+	subRepo := newStubCommerceRepo()
+	subRepo.userSubsite[200] = 10
+	subSvc := NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+	repo := newStubTicketRepo()
+	repo.orders[601] = &InvoiceableOrder{OrderID: 601, OrderNo: "ORD-601", PayAmount: 100, InvoiceableAmt: 100}
+	svc := NewTicketService(repo, settingSvc, nil, subSvc, &config.Config{})
+	svc.SetStorageDir(t.TempDir())
+
+	// Create invoice ticket for subsite user -> handler_scope=admin, category=invoice, subsite_id=10
+	invTicket, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Category: TicketCategoryInvoice,
+		Invoice: &CreateTicketInvoiceInput{
+			InvoiceType:  TicketInvoiceTypeCompanyNormal,
+			Title:        "星河科技",
+			TaxID:        "91310000MA1K12345X",
+			ReceiveEmail: "fin@xinghe.test",
+			OrderIDs:     []int64{601},
+		},
+	})
+	require.NoError(t, err)
+
+	// Subsite owner cannot list, view, reply, close, or escalate invoice tickets.
+	items, _, _, err := svc.ListSubsiteTickets(ctx, 10, TicketListFilter{})
+	require.NoError(t, err)
+	require.Empty(t, items)
+
+	_, err = svc.GetSubsiteTicket(ctx, 10, invTicket.ID)
+	require.ErrorIs(t, err, ErrTicketForbidden)
+	_, err = svc.ReplyAsSubsiteOwner(ctx, 10, 1, invTicket.ID, "hi", false, nil, "")
+	require.ErrorIs(t, err, ErrTicketForbidden)
+	_, err = svc.UpdateSubsiteTicketStatus(ctx, 10, invTicket.ID, TicketStatusClosed)
+	require.ErrorIs(t, err, ErrTicketForbidden)
+
+	// Closing non-resolved invoice ticket by admin releases locked order; active check reflects release.
+	hasInv, _, _, err := svc.HasActiveOrIssuedInvoiceForOrder(ctx, 601)
+	require.NoError(t, err)
+	require.True(t, hasInv)
+
+	closedStatus := TicketStatusClosed
+	_, err = svc.UpdateAdminTicket(ctx, invTicket.ID, &closedStatus, nil)
+	require.NoError(t, err)
+	hasInvAfter, _, _, err := svc.HasActiveOrIssuedInvoiceForOrder(ctx, 601)
+	require.NoError(t, err)
+	require.False(t, hasInvAfter)
+
+	// Internal note attachment is hidden from both ticket owner and subsite owner, readable by admin.
+	pngHeader := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0}
+	att, err := svc.UploadScreenshot(ctx, 1, "secret.png", pngHeader)
+	require.NoError(t, err)
+	normalTicket, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "普通工单",
+		Category: TicketCategoryAPIError,
+		Body:     "帮看看",
+	})
+	require.NoError(t, err)
+	_, err = svc.ReplyAsAdmin(ctx, 1, normalTicket.ID, "内部截图", true, []int64{att.ID}, "")
+	require.NoError(t, err)
+
+	_, _, err = svc.OpenAttachment(ctx, 200, false, 0, normalTicket.ID, att.ID)
+	require.ErrorIs(t, err, ErrTicketForbidden)
+	_, _, err = svc.OpenAttachment(ctx, 999, false, 10, normalTicket.ID, att.ID)
+	require.ErrorIs(t, err, ErrTicketForbidden)
+	_, _, err = svc.OpenAttachment(ctx, 1, true, 0, normalTicket.ID, att.ID)
+	require.NoError(t, err)
+
+	// Orphan attachment quota per user & expired orphan cleanup
+	for i := 0; i < TicketMaxOrphanAttachmentsPerUser; i++ {
+		_, upErr := svc.UploadScreenshot(ctx, 777, "shot.png", pngHeader)
+		require.NoError(t, upErr)
+	}
+	_, overErr := svc.UploadScreenshot(ctx, 777, "over.png", pngHeader)
+	require.ErrorIs(t, overErr, ErrTicketAttachmentLimitExceeded)
+
+	repo.mu.Lock()
+	for _, a := range repo.attachments {
+		if a.UploaderUserID == 777 {
+			a.CreatedAt = time.Now().UTC().Add(-48 * time.Hour)
+		}
+	}
+	repo.mu.Unlock()
+	cleaned, err := svc.CleanupOrphanAttachments(ctx, 24*time.Hour)
+	require.NoError(t, err)
+	require.Equal(t, TicketMaxOrphanAttachmentsPerUser, cleaned)
 }

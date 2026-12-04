@@ -15,11 +15,14 @@ import (
 )
 
 const (
-	billingBalanceKeyPrefix   = "billing:balance:"
-	billingSubKeyPrefix       = "billing:sub:"
-	billingRateLimitKeyPrefix = "apikey:rate:"
-	subCacheInvalidateChannel = "subscription:cache:invalidate"
-	billingCacheTTL           = 5 * time.Minute
+	billingBalanceKeyPrefix      = "billing:balance:"
+	billingSubKeyPrefix          = "billing:sub:"
+	billingRateLimitKeyPrefix    = "apikey:rate:"
+	billingTeamKeyMapPrefix      = "billing:team_key:"
+	billingTeamMemberQuotaPrefix = "billing:team_quota:"
+	subCacheInvalidateChannel    = "subscription:cache:invalidate"
+	subsiteCacheInvalidateChan   = "subsite:cache:invalidate"
+	billingCacheTTL              = 5 * time.Minute
 	billingCacheJitter        = 30 * time.Second
 	rateLimitCacheTTL         = 7 * 24 * time.Hour // 7 days matches the longest window
 
@@ -640,4 +643,163 @@ func (c *billingCache) BatchGetUserPlatformQuotaCache(ctx context.Context, keys 
 		results[i] = parseUserPlatformQuotaHash(m)
 	}
 	return results, nil
+}
+
+func billingTeamKeyMapKey(apiKeyID int64) string {
+	return fmt.Sprintf("%s%d", billingTeamKeyMapPrefix, apiKeyID)
+}
+
+func billingTeamMemberQuotaKey(teamID, memberUserID int64) string {
+	return fmt.Sprintf("%s%d:%d", billingTeamMemberQuotaPrefix, teamID, memberUserID)
+}
+
+var incrTeamMemberUsageScript = redis.NewScript(`
+	if redis.call('EXISTS', KEYS[1]) == 0 then
+		return 0
+	end
+	local cost = tonumber(ARGV[1])
+	local curDay = ARGV[2]
+	local curMonth = ARGV[3]
+	local ttl = tonumber(ARGV[4])
+	if redis.call('HGET', KEYS[1], 'day_key') == curDay then
+		redis.call('HINCRBYFLOAT', KEYS[1], 'today_used', cost)
+	end
+	if redis.call('HGET', KEYS[1], 'month_key') == curMonth then
+		redis.call('HINCRBYFLOAT', KEYS[1], 'month_used', cost)
+	end
+	if ttl > 0 then
+		redis.call('EXPIRE', KEYS[1], ttl)
+	end
+	return 1
+`)
+
+func (c *billingCache) GetAPIKeyTeamMapping(ctx context.Context, apiKeyID int64) (teamID, memberUserID int64, isTeamKey bool, hit bool, err error) {
+	val, err := c.rdb.Get(ctx, billingTeamKeyMapKey(apiKeyID)).Result()
+	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return 0, 0, false, false, nil
+		}
+		return 0, 0, false, false, err
+	}
+	if val == "0" {
+		return 0, 0, false, true, nil
+	}
+	parts := strings.SplitN(val, ":", 2)
+	if len(parts) != 2 {
+		return 0, 0, false, false, nil
+	}
+	tid, err1 := strconv.ParseInt(parts[0], 10, 64)
+	mid, err2 := strconv.ParseInt(parts[1], 10, 64)
+	if err1 != nil || err2 != nil || tid <= 0 || mid <= 0 {
+		return 0, 0, false, false, nil
+	}
+	return tid, mid, true, true, nil
+}
+
+func (c *billingCache) SetAPIKeyTeamMapping(ctx context.Context, apiKeyID, teamID, memberUserID int64, ttl time.Duration) error {
+	val := "0"
+	if teamID > 0 && memberUserID > 0 {
+		val = fmt.Sprintf("%d:%d", teamID, memberUserID)
+	}
+	return c.rdb.Set(ctx, billingTeamKeyMapKey(apiKeyID), val, ttl).Err()
+}
+
+func (c *billingCache) InvalidateAPIKeyTeamMapping(ctx context.Context, apiKeyID int64) error {
+	return c.rdb.Del(ctx, billingTeamKeyMapKey(apiKeyID)).Err()
+}
+
+func (c *billingCache) GetTeamMemberQuotaCache(ctx context.Context, teamID, memberUserID int64, dayKey, monthKey string) (*service.TeamMemberQuotaSnapshot, bool, error) {
+	m, err := c.rdb.HGetAll(ctx, billingTeamMemberQuotaKey(teamID, memberUserID)).Result()
+	if err != nil {
+		return nil, false, err
+	}
+	if len(m) == 0 {
+		return nil, false, nil
+	}
+	if m["day_key"] != dayKey || m["month_key"] != monthKey {
+		return nil, false, nil
+	}
+	snap := &service.TeamMemberQuotaSnapshot{
+		TeamID:       teamID,
+		MemberUserID: memberUserID,
+		TeamStatus:   m["team_status"],
+		MemberStatus: m["member_status"],
+	}
+	snap.DailyQuota, _ = strconv.ParseFloat(m["daily_quota"], 64)
+	snap.MonthlyQuota, _ = strconv.ParseFloat(m["monthly_quota"], 64)
+	snap.TodayUsed, _ = strconv.ParseFloat(m["today_used"], 64)
+	snap.MonthUsed, _ = strconv.ParseFloat(m["month_used"], 64)
+	return snap, true, nil
+}
+
+func (c *billingCache) SetTeamMemberQuotaCache(ctx context.Context, snap *service.TeamMemberQuotaSnapshot, dayKey, monthKey string, ttl time.Duration) error {
+	if snap == nil {
+		return nil
+	}
+	key := billingTeamMemberQuotaKey(snap.TeamID, snap.MemberUserID)
+	pipe := c.rdb.Pipeline()
+	pipe.HSet(ctx, key, map[string]any{
+		"team_status":   snap.TeamStatus,
+		"member_status": snap.MemberStatus,
+		"daily_quota":   snap.DailyQuota,
+		"monthly_quota": snap.MonthlyQuota,
+		"today_used":    snap.TodayUsed,
+		"month_used":    snap.MonthUsed,
+		"day_key":       dayKey,
+		"month_key":     monthKey,
+	})
+	pipe.Expire(ctx, key, ttl)
+	_, err := pipe.Exec(ctx)
+	return err
+}
+
+func (c *billingCache) IncrTeamMemberQuotaUsageCache(ctx context.Context, teamID, memberUserID int64, dayKey, monthKey string, cost float64, ttl time.Duration) error {
+	_, err := incrTeamMemberUsageScript.Run(ctx, c.rdb, []string{billingTeamMemberQuotaKey(teamID, memberUserID)},
+		strconv.FormatFloat(cost, 'f', -1, 64),
+		dayKey,
+		monthKey,
+		int(ttl.Seconds()),
+	).Result()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return err
+	}
+	return nil
+}
+
+func (c *billingCache) InvalidateTeamMemberQuotaCache(ctx context.Context, teamID, memberUserID int64) error {
+	return c.rdb.Del(ctx, billingTeamMemberQuotaKey(teamID, memberUserID)).Err()
+}
+
+func (c *billingCache) PublishSubsiteCacheInvalidation(ctx context.Context, payload string) error {
+	return c.rdb.Publish(ctx, subsiteCacheInvalidateChan, payload).Err()
+}
+
+func (c *billingCache) SubscribeSubsiteCacheInvalidation(ctx context.Context, handler func(payload string)) error {
+	pubsub := c.rdb.Subscribe(ctx, subsiteCacheInvalidateChan)
+	if _, err := pubsub.Receive(ctx); err != nil {
+		_ = pubsub.Close()
+		return fmt.Errorf("subscribe to subsite cache invalidation: %w", err)
+	}
+	go func() {
+		defer func() {
+			if err := pubsub.Close(); err != nil {
+				log.Printf("Warning: failed to close subsite cache invalidation pubsub: %v", err)
+			}
+		}()
+		ch := pubsub.Channel()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case msg, ok := <-ch:
+				if !ok {
+					return
+				}
+				if msg != nil {
+					handler(msg.Payload)
+				}
+			}
+		}
+	}()
+	return nil
 }

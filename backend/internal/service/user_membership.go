@@ -117,7 +117,12 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 		       (SELECT CASE WHEN et.status = 'active' THEN et.discount_rate::float8 ELSE 1.0::float8 END FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status <> 'closed' ORDER BY (et.status = 'active') DESC, et.id ASC LIMIT 1) AS team_discount,
 		       (SELECT CASE WHEN sub.status = 'active' THEN COALESCE(sub.discount_rate, 1.0000)::float8 ELSE 1.0::float8 END
 		        FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed'
-		        ORDER BY (sub.status = 'active') DESC, sub.id ASC LIMIT 1) AS subsite_owner_discount
+		        ORDER BY (sub.status = 'active') DESC, sub.id ASC LIMIT 1) AS subsite_owner_discount,
+		       EXISTS (
+		           SELECT 1 FROM enterprise_team_members etm
+		           JOIN enterprise_teams et ON et.id = etm.team_id
+		           WHERE etm.user_id = u.id AND etm.status = 'active' AND et.status <> 'closed'
+		       ) AS is_team_member
 		FROM users u CROSS JOIN user_consumption_state s
 		LEFT JOIN user_consumption_totals t ON t.user_id = u.id
 		WHERE u.id = $1 AND u.deleted_at IS NULL AND s.id = 1 AND s.backfilled_at IS NOT NULL`, userID)
@@ -139,8 +144,13 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 	var isSubsiteOwner bool
 	var teamDiscount sql.NullFloat64
 	var subsiteOwnerDiscount sql.NullFloat64
+	var isTeamMember bool
 	cols, colErr := rows.Columns()
-	if colErr == nil && len(cols) >= 9 {
+	if colErr == nil && len(cols) >= 10 {
+		if err := rows.Scan(&total, &complete, &since, &asOf, &raw, &subsiteID, &isSubsiteOwner, &teamDiscount, &subsiteOwnerDiscount, &isTeamMember); err != nil {
+			return nil, err
+		}
+	} else if colErr == nil && len(cols) >= 9 {
 		if err := rows.Scan(&total, &complete, &since, &asOf, &raw, &subsiteID, &isSubsiteOwner, &teamDiscount, &subsiteOwnerDiscount); err != nil {
 			return nil, err
 		}
@@ -198,6 +208,23 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 			TotalConsumption: total,
 			Tier:             teamTier,
 			Tiers:            []MembershipTier{teamTier},
+			HistoryComplete:  complete,
+			HistoryFrom:      since,
+			AsOf:             asOf,
+		}, rows.Err()
+	}
+	if isTeamMember {
+		memberTier := MembershipTier{
+			Level:     0,
+			Name:      "企业团队成员",
+			Threshold: 0,
+			Discount:  1.0,
+		}
+		return &UserMembership{
+			Currency:         "USD",
+			TotalConsumption: total,
+			Tier:             memberTier,
+			Tiers:            []MembershipTier{memberTier},
 			HistoryComplete:  complete,
 			HistoryFrom:      since,
 			AsOf:             asOf,

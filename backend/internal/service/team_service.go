@@ -52,10 +52,13 @@ var (
 	ErrTeamInsufficientFunds = infraerrors.BadRequest("TEAM_INSUFFICIENT_BALANCE", "insufficient balance to pay team setup fee")
 	ErrTeamMemberExists      = infraerrors.Conflict("TEAM_MEMBER_EXISTS", "user is already a member of this team")
 	ErrTeamMemberLimit       = infraerrors.BadRequest("TEAM_MEMBER_LIMIT", "team member count has reached the limit")
-	ErrTeamUserNotFound      = infraerrors.NotFound("TEAM_USER_NOT_FOUND", "target user email not found")
-	ErrTeamAppNotFound       = infraerrors.NotFound("TEAM_APP_NOT_FOUND", "team application not found")
-	ErrTeamAppAlreadyHandled = infraerrors.BadRequest("TEAM_APP_ALREADY_HANDLED", "application has already been reviewed")
-	ErrTeamKeyLimit          = infraerrors.BadRequest("TEAM_KEY_LIMIT", "member team API key limit reached")
+	ErrTeamUserNotFound                 = infraerrors.NotFound("TEAM_USER_NOT_FOUND", "target user email not found")
+	ErrTeamAppNotFound                  = infraerrors.NotFound("TEAM_APP_NOT_FOUND", "team application not found")
+	ErrTeamAppAlreadyHandled            = infraerrors.BadRequest("TEAM_APP_ALREADY_HANDLED", "application has already been reviewed")
+	ErrTeamKeyLimit                     = infraerrors.BadRequest("TEAM_KEY_LIMIT", "member team API key limit reached")
+	ErrTeamMemberDailyQuotaExceeded     = infraerrors.TooManyRequests("TEAM_MEMBER_DAILY_QUOTA_EXCEEDED", "team member daily usage quota exceeded")
+	ErrTeamMemberMonthlyQuotaExceeded   = infraerrors.TooManyRequests("TEAM_MEMBER_MONTHLY_QUOTA_EXCEEDED", "team member monthly usage quota exceeded")
+	ErrTeamMemberDisabled               = infraerrors.Forbidden("TEAM_MEMBER_DISABLED", "enterprise team or member is inactive")
 )
 
 type EnterpriseTeam struct {
@@ -182,14 +185,31 @@ type TeamWorkspaceView struct {
 }
 
 type TeamUserSnapshot struct {
-	UserID         int64
-	Email          string
-	Balance        float64
-	TotalRecharged float64
-	IsSubsiteUser  bool
-	IsSubsiteOwner bool
-	HasTeam        bool
-	HasPendingApp  bool
+	UserID              int64
+	Email               string
+	Balance             float64
+	TotalRecharged      float64
+	IsSubsiteUser       bool
+	IsSubsiteOwner      bool
+	HasPendingSubsiteApp bool
+	IsTeamMember        bool
+	HasTeam             bool
+	HasPendingApp       bool
+}
+
+type TeamMemberQuotaSnapshot struct {
+	TeamID       int64
+	MemberUserID int64
+	TeamStatus   string
+	MemberStatus string
+	DailyQuota   float64
+	MonthlyQuota float64
+	TodayUsed    float64
+	MonthUsed    float64
+}
+
+type TeamMemberQuotaLoader interface {
+	GetTeamMemberQuotaByAPIKeyID(ctx context.Context, apiKeyID int64, now time.Time) (*TeamMemberQuotaSnapshot, error)
 }
 
 type TeamRepository interface {
@@ -205,14 +225,15 @@ type TeamRepository interface {
 	FindUserByEmail(ctx context.Context, email string) (int64, string, error)
 	AddMemberAtomic(ctx context.Context, teamID, userID int64, role string, dailyQuota, monthlyQuota float64, note string) (*EnterpriseTeamMember, error)
 	UpdateMemberAndSyncKeys(ctx context.Context, teamID, memberUserID int64, role, status *string, dailyQuota, monthlyQuota *float64, note *string) (*EnterpriseTeamMember, []string, error)
-	RemoveMemberAndCollectKeys(ctx context.Context, teamID, memberUserID int64) ([]int64, error)
+	RemoveMemberAndCollectKeys(ctx context.Context, teamID, memberUserID int64) ([]string, error)
 
 	ListTeamKeys(ctx context.Context, teamID, filterMemberID int64) ([]EnterpriseTeamKey, error)
 	CountMemberKeys(ctx context.Context, teamID, memberUserID int64) (int64, error)
 	BindTeamKey(ctx context.Context, teamID, memberUserID, apiKeyID int64, keyName string) error
 	GetTeamKeyByID(ctx context.Context, teamID, teamKeyID int64) (*EnterpriseTeamKey, error)
+	GetTeamMemberQuotaByAPIKeyID(ctx context.Context, apiKeyID int64, now time.Time) (*TeamMemberQuotaSnapshot, error)
 
-	UpdateTeamInfo(ctx context.Context, teamID int64, name, desc *string, allowedGroupIDs *[]int64) (*EnterpriseTeam, error)
+	UpdateTeamInfo(ctx context.Context, teamID int64, name, desc *string, allowedGroupIDs *[]int64) (*EnterpriseTeam, []string, error)
 	RegenerateInviteCode(ctx context.Context, teamID int64, newCode string) (string, error)
 	GetTeamUsageWindowCosts(ctx context.Context, teamID int64, startAt, endAt time.Time) ([]TeamMemberUsageStat, error)
 	GetTeamQuickTotals(ctx context.Context, teamID int64) (todayCost, monthCost float64, err error)
@@ -330,8 +351,8 @@ func (s *TeamService) GetApplyQualification(ctx context.Context, userID int64) (
 		reqFee = cfg.BalanceFee
 	}
 	meetsBalance := snap.Balance+1e-9 >= reqFee
-	isSubsite := snap.IsSubsiteUser || snap.IsSubsiteOwner
-	canSubmit := cfg.Enabled && !isSubsite && !snap.HasTeam && !snap.HasPendingApp && (meetsRecharge || meetsBalance)
+	isSubsite := snap.IsSubsiteUser || snap.IsSubsiteOwner || snap.HasPendingSubsiteApp
+	canSubmit := cfg.Enabled && !isSubsite && !snap.IsTeamMember && !snap.HasTeam && !snap.HasPendingApp && (meetsRecharge || meetsBalance)
 
 	return &TeamQualificationStatus{
 		SelfApplyEnabled:  cfg.Enabled,
@@ -370,10 +391,10 @@ func (s *TeamService) SubmitApplication(ctx context.Context, userID int64, teamN
 	if err != nil {
 		return nil, nil, err
 	}
-	if snap.IsSubsiteUser || snap.IsSubsiteOwner {
+	if snap.IsSubsiteUser || snap.IsSubsiteOwner || snap.HasPendingSubsiteApp {
 		return nil, nil, ErrTeamSubsiteConflict
 	}
-	if snap.HasTeam {
+	if snap.HasTeam || snap.IsTeamMember {
 		return nil, nil, ErrTeamAlreadyOwner
 	}
 	if snap.HasPendingApp {
@@ -422,7 +443,7 @@ func (s *TeamService) JoinByInviteCode(ctx context.Context, userID int64, invite
 	if err != nil {
 		return nil, err
 	}
-	if snap.IsSubsiteUser {
+	if snap.IsSubsiteUser || snap.IsSubsiteOwner || snap.HasPendingSubsiteApp {
 		return nil, ErrTeamSubsiteConflict
 	}
 	if existing, _ := s.repo.GetMember(ctx, team.ID, userID); existing != nil {
@@ -564,7 +585,16 @@ func (s *TeamService) UpdateTeamSettings(ctx context.Context, actorID, teamID in
 		v := SanitizeSubsitePlainText(*desc, 500)
 		cleanDesc = &v
 	}
-	return s.repo.UpdateTeamInfo(ctx, teamID, cleanName, cleanDesc, allowedGroupIDs)
+	updated, keysToInvalidate, err := s.repo.UpdateTeamInfo(ctx, teamID, cleanName, cleanDesc, allowedGroupIDs)
+	if err != nil {
+		return nil, err
+	}
+	if s.apiKeySvc != nil {
+		for _, k := range keysToInvalidate {
+			s.apiKeySvc.InvalidateAuthCacheByKey(ctx, k)
+		}
+	}
+	return updated, nil
 }
 
 func (s *TeamService) RegenerateInviteCode(ctx context.Context, actorID, teamID int64) (string, error) {
@@ -594,7 +624,7 @@ func (s *TeamService) AddMemberByEmail(ctx context.Context, actorID, teamID int6
 	if err != nil {
 		return nil, err
 	}
-	if snap.IsSubsiteUser {
+	if snap.IsSubsiteUser || snap.IsSubsiteOwner || snap.HasPendingSubsiteApp {
 		return nil, ErrTeamSubsiteConflict
 	}
 	normRole := TeamRoleMember
@@ -627,6 +657,19 @@ func (s *TeamService) UpdateMember(ctx context.Context, actorID, teamID, targetU
 			return nil, ErrTeamForbidden
 		}
 	}
+	if role != nil {
+		normRole := strings.ToLower(strings.TrimSpace(*role))
+		if normRole == TeamRoleOwner {
+			if target.Role != TeamRoleOwner {
+				return nil, ErrTeamForbidden
+			}
+		} else if normRole != TeamRoleAdmin && normRole != TeamRoleMember {
+			return nil, ErrTeamInvalidInput
+		} else if me.Role != TeamRoleOwner {
+			return nil, ErrTeamForbidden
+		}
+		role = &normRole
+	}
 	if me.Role == TeamRoleAdmin && target.Role != TeamRoleMember && target.UserID != actorID {
 		return nil, ErrTeamForbidden
 	}
@@ -650,27 +693,51 @@ func (s *TeamService) UpdateMember(ctx context.Context, actorID, teamID, targetU
 			s.apiKeySvc.InvalidateAuthCacheByKey(ctx, k)
 		}
 	}
+	s.invalidateMemberQuotaCache(ctx, teamID, targetUserID)
 	return updated, nil
 }
 
 func (s *TeamService) RemoveMember(ctx context.Context, actorID, teamID, targetUserID int64) error {
-	team, _, err := s.requireTeamMember(ctx, actorID, teamID, true)
+	team, me, err := s.requireTeamMember(ctx, actorID, teamID, true)
 	if err != nil {
 		return err
 	}
 	if targetUserID == team.OwnerUserID {
 		return ErrTeamForbidden
 	}
-	keyIDs, err := s.repo.RemoveMemberAndCollectKeys(ctx, teamID, targetUserID)
+	target, err := s.repo.GetMember(ctx, teamID, targetUserID)
+	if err != nil {
+		return ErrTeamNotFound
+	}
+	if target.Role == TeamRoleOwner {
+		return ErrTeamForbidden
+	}
+	if me.Role == TeamRoleAdmin && target.Role != TeamRoleMember {
+		return ErrTeamForbidden
+	}
+	rawKeys, err := s.repo.RemoveMemberAndCollectKeys(ctx, teamID, targetUserID)
 	if err != nil {
 		return err
 	}
-	if s.apiKeySvc != nil {
-		for _, kid := range keyIDs {
-			_ = s.apiKeySvc.Delete(ctx, kid, team.OwnerUserID)
+	if len(rawKeys) > 0 {
+		if s.apiKeySvc == nil {
+			return ErrTeamInvalidInput
+		}
+		for _, rawKey := range rawKeys {
+			s.apiKeySvc.InvalidateAuthCacheByKey(ctx, rawKey)
 		}
 	}
+	s.invalidateMemberQuotaCache(ctx, teamID, targetUserID)
 	return nil
+}
+
+func (s *TeamService) invalidateMemberQuotaCache(ctx context.Context, teamID, memberUserID int64) {
+	if s == nil || s.billingCache == nil || teamID <= 0 || memberUserID <= 0 {
+		return
+	}
+	if tc, ok := s.billingCache.(TeamMemberQuotaCache); ok {
+		_ = tc.InvalidateTeamMemberQuotaCache(ctx, teamID, memberUserID)
+	}
 }
 
 func (s *TeamService) CreateTeamKey(ctx context.Context, actorID, teamID, targetMemberUserID int64, name string, groupID *int64) (*EnterpriseTeamKey, *APIKey, error) {
@@ -734,6 +801,9 @@ func (s *TeamService) CreateTeamKey(ctx context.Context, actorID, teamID, target
 	if err := s.repo.BindTeamKey(ctx, teamID, targetMemberUserID, createdKey.ID, cleanName); err != nil {
 		_ = s.apiKeySvc.Delete(ctx, createdKey.ID, team.OwnerUserID)
 		return nil, nil, err
+	}
+	if tc, ok := s.billingCache.(TeamMemberQuotaCache); ok && s.billingCache != nil {
+		_ = tc.InvalidateAPIKeyTeamMapping(ctx, createdKey.ID)
 	}
 	return &EnterpriseTeamKey{
 		TeamID:       teamID,
@@ -808,7 +878,7 @@ func (s *TeamService) AdminCreateTeam(ctx context.Context, ownerEmail, name, des
 	if err != nil {
 		return nil, err
 	}
-	if snap.IsSubsiteUser || snap.IsSubsiteOwner {
+	if snap.IsSubsiteUser || snap.IsSubsiteOwner || snap.HasPendingSubsiteApp {
 		return nil, ErrTeamSubsiteConflict
 	}
 	if snap.HasTeam {

@@ -56,17 +56,16 @@ func TestSubsiteDNSVerification_CNAMEAndIPAndTXT(t *testing.T) {
 		require.Equal(t, "cname", method)
 	})
 
-	t.Run("public IP match when apex CNAME flattened", func(t *testing.T) {
+	t.Run("shared public IP A-record subset alone is rejected to prevent domain hijacking", func(t *testing.T) {
 		res := &stubSubsiteDNSResolver{
 			ips: map[string][]net.IPAddr{
 				"partner.com":           {{IP: net.ParseIP("203.0.113.10")}},
 				"edge.main.example.com": {{IP: net.ParseIP("203.0.113.10")}},
 			},
 		}
-		method, verified, err := VerifySubsiteDomainDNS(ctx, res, "partner.com", "tok-123", target)
-		require.NoError(t, err)
-		require.True(t, verified)
-		require.Equal(t, "a_record", method)
+		method, verified, _ := VerifySubsiteDomainDNS(ctx, res, "partner.com", "tok-123", target)
+		require.False(t, verified)
+		require.Empty(t, method)
 	})
 
 	t.Run("TXT fallback match when CNAME omitted", func(t *testing.T) {

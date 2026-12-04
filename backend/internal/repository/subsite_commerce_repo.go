@@ -366,6 +366,28 @@ func (r *subsiteRepository) IssueSubsiteRedeemCodesAtomic(
 		if w.AvailableCommission+1e-9 < totalCost {
 			return nil, nil, service.ErrSubsiteInsufficientBalance
 		}
+		var dailyLimit float64
+		if err := tx.QueryRowContext(ctx, `SELECT daily_transfer_limit FROM subsites WHERE id = $1`, subsiteID).Scan(&dailyLimit); err != nil {
+			return nil, nil, err
+		}
+		if dailyLimit > 0 {
+			var todayTotal float64
+			if err := tx.QueryRowContext(ctx, `
+				SELECT COALESCE(SUM(ABS(spread_amount)), 0)
+				FROM subsite_commission_ledger
+				WHERE subsite_id = $1
+				  AND (
+				    source_type IN ('transfer_to_balance', 'sub_user_transfer')
+				    OR (source_type = 'redeem_code_issue' AND funding_scope = 'wallet')
+				  )
+				  AND created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+			`, subsiteID).Scan(&todayTotal); err != nil {
+				return nil, nil, err
+			}
+			if todayTotal+totalCost > dailyLimit+1e-9 {
+				return nil, nil, service.ErrSubsiteDailyTransferLimit
+			}
+		}
 		if err := tx.QueryRowContext(ctx, `
 			UPDATE subsite_wallets
 			SET available_commission = available_commission - $2,
@@ -723,18 +745,6 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Idempotent claim check first
-	reversalRef := fmt.Sprintf("order_refund:%d", orderID)
-	var existingReversalID int64
-	if err := tx.QueryRowContext(ctx, `
-		SELECT id FROM subsite_commission_ledger
-		WHERE source_type = 'invite_rebate_reversal' AND source_ref_id = $1
-	`, reversalRef).Scan(&existingReversalID); err == nil {
-		return 0, 0, nil
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return 0, 0, err
-	}
-
 	var ledgerID, subsiteID int64
 	var userID sql.NullInt64
 	var origSpread, reversedAmt float64
@@ -760,7 +770,11 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 	if orderAmount > 0 && refundAmount < orderAmount {
 		ratio = refundAmount / orderAmount
 	}
-	targetReverse := service.QuantizeUsageBillingAmount(origSpread * ratio)
+	targetTotalReverse := service.QuantizeUsageBillingAmount(origSpread * ratio)
+	if targetTotalReverse > origSpread {
+		targetTotalReverse = origSpread
+	}
+	targetReverse := service.QuantizeUsageBillingAmount(targetTotalReverse - reversedAmt)
 	if targetReverse > remainingReversible {
 		targetReverse = remainingReversible
 	}
@@ -768,6 +782,9 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 		return subsiteID, 0, nil
 	}
 
+	newReversed := service.QuantizeUsageBillingAmount(reversedAmt + targetReverse)
+	// Progress-scoped deterministic key: identical retries deduplicate, while subsequent partial refunds produce a distinct key.
+	reversalRef := fmt.Sprintf("order_refund:%d:rev:%.4f", orderID, newReversed)
 	var insertedReversal int64
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO subsite_commission_ledger
@@ -783,8 +800,6 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 	if err != nil {
 		return 0, 0, err
 	}
-
-	newReversed := service.QuantizeUsageBillingAmount(reversedAmt + targetReverse)
 	newOrigStatus := origStatus
 	if origStatus == "frozen" && newReversed+1e-9 >= origSpread {
 		newOrigStatus = "reversed"
@@ -971,7 +986,11 @@ func (r *subsiteRepository) TransferCommissionToSubUserAtomic(
 		if err := tx.QueryRowContext(ctx, `
 			SELECT COALESCE(SUM(ABS(spread_amount)), 0)
 			FROM subsite_commission_ledger
-			WHERE subsite_id = $1 AND source_type IN ('transfer_to_balance', 'sub_user_transfer')
+			WHERE subsite_id = $1
+			  AND (
+			    source_type IN ('transfer_to_balance', 'sub_user_transfer')
+			    OR (source_type = 'redeem_code_issue' AND funding_scope = 'wallet')
+			  )
 			  AND created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
 		`, subsiteID).Scan(&todayTotal); err != nil {
 			return nil, 0, err

@@ -157,14 +157,16 @@ func TestEnforceStepUpDisabledSkipsAllChecks(t *testing.T) {
 		require.False(t, c.IsAborted())
 	})
 
-	t.Run("admin api key", func(t *testing.T) {
-		c, _ := newStepUpTestContext(t)
+	t.Run("admin api key is still rejected even when step_up_enabled=false", func(t *testing.T) {
+		c, rec := newStepUpTestContext(t)
 		c.Set("auth_method", service.AuditAuthMethodAdminAPIKey)
 
 		ok := enforceStepUp(c, stubStepUpGrantChecker{granted: false}, stubStepUpUserReader{user: nil, err: errors.New("should not be called")}, disabled)
 
-		require.True(t, ok)
-		require.False(t, c.IsAborted())
+		require.False(t, ok)
+		require.True(t, c.IsAborted())
+		require.Equal(t, http.StatusForbidden, rec.Code)
+		require.Contains(t, rec.Body.String(), "STEP_UP_ADMIN_API_KEY_FORBIDDEN")
 	})
 }
 

@@ -841,8 +841,11 @@ func ProvideBillingCacheService(
 	rateRepo UserGroupRateRepository,
 	cfg *config.Config,
 	userPlatformQuotaRepo UserPlatformQuotaRepository,
+	teamRepo TeamRepository,
 ) *BillingCacheService {
-	return NewBillingCacheService(cache, userRepo, subRepo, apiKeyRepo, rpmCache, rateRepo, cfg, userPlatformQuotaRepo)
+	svc := NewBillingCacheService(cache, userRepo, subRepo, apiKeyRepo, rpmCache, rateRepo, cfg, userPlatformQuotaRepo)
+	svc.SetTeamQuotaLoader(teamRepo)
+	return svc
 }
 
 // ProvideAPIKeyService wires APIKeyService and connects rate-limit cache invalidation.
@@ -859,6 +862,7 @@ func ProvideAPIKeyService(
 ) *APIKeyService {
 	svc := NewAPIKeyService(apiKeyRepo, userRepo, groupRepo, userSubRepo, userGroupRateRepo, cache, cfg)
 	svc.SetRateLimitCacheInvalidator(billingCacheService)
+	svc.SetTeamQuotaChecker(billingCacheService)
 	svc.SetConcurrencyService(concurrencyService)
 	return svc
 }
@@ -1109,8 +1113,19 @@ func ProvideClaudeResetCreditService(accounts AccountRepository, tokens *ClaudeT
 	return s
 }
 
-func ProvideSubsiteService(repo SubsiteRepository, settingRepo SettingRepository, settingSvc *SettingService, cfg *config.Config, limiter SubsiteTLSRateLimiter) *SubsiteService {
+func ProvideSubsiteService(
+	repo SubsiteRepository,
+	settingRepo SettingRepository,
+	settingSvc *SettingService,
+	cfg *config.Config,
+	limiter SubsiteTLSRateLimiter,
+	authCacheInvalidator APIKeyAuthCacheInvalidator,
+	billingCache *BillingCacheService,
+) *SubsiteService {
 	svc := NewSubsiteService(repo, settingRepo, cfg, limiter)
 	svc.SetSettingService(settingSvc)
+	svc.SetAuthCacheInvalidator(authCacheInvalidator)
+	svc.SetBillingCacheService(billingCache)
+	svc.StartCacheInvalidationSubscriber(context.Background())
 	return svc
 }

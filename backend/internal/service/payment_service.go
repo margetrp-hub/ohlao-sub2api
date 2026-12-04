@@ -244,6 +244,11 @@ func (s *PaymentService) IsUserEligibleForC2CRechargeBonus(ctx context.Context, 
 			u.subsite_id IS NULL
 			AND NOT EXISTS (SELECT 1 FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed')
 			AND NOT EXISTS (SELECT 1 FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status <> 'closed')
+			AND NOT EXISTS (
+				SELECT 1 FROM enterprise_team_members m
+				JOIN enterprise_teams et ON et.id = m.team_id
+				WHERE m.user_id = u.id AND m.status = 'active' AND et.status <> 'closed'
+			)
 		)
 		FROM users u
 		WHERE u.id = $1 AND u.deleted_at IS NULL

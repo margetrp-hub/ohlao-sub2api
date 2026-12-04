@@ -75,7 +75,15 @@ func insertSubsiteAndWalletTx(ctx context.Context, tx *sql.Tx, sub *service.Subs
 	}
 	var hasTeamConflict bool
 	if err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM enterprise_teams WHERE owner_user_id = $1 AND status <> 'closed')
+		SELECT (
+			EXISTS (SELECT 1 FROM enterprise_teams WHERE owner_user_id = $1 AND status <> 'closed')
+			OR EXISTS (
+				SELECT 1 FROM enterprise_team_members m
+				JOIN enterprise_teams et ON et.id = m.team_id
+				WHERE m.user_id = $1 AND m.status = 'active' AND et.status <> 'closed'
+			)
+			OR EXISTS (SELECT 1 FROM enterprise_team_applications WHERE user_id = $1 AND status = 'pending')
+		)
 	`, sub.OwnerUserID).Scan(&hasTeamConflict); err != nil {
 		return err
 	}
@@ -290,7 +298,16 @@ func (r *subsiteRepository) UpdateSubsiteStatus(ctx context.Context, id int64, s
 }
 
 func (r *subsiteRepository) UpdateSubsitePolicy(ctx context.Context, id int64, input service.SubsitePolicyUpdateInput) (*service.Subsite, error) {
-	sub, err := r.GetSubsiteByID(ctx, id)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	sub, err := scanSubsiteRow(tx.QueryRowContext(ctx, selectSubsiteBase+" WHERE s.id = $1 FOR UPDATE OF s", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -323,14 +340,26 @@ func (r *subsiteRepository) UpdateSubsitePolicy(ctx context.Context, id int64, i
 		note = *input.AdminNote
 	}
 	const q = `UPDATE subsites SET site_name = $2, rebate_mode = $3, max_markup_ratio = $4, commission_freeze_days = $5, daily_transfer_limit = $6, discount_rate = $7, admin_note = $8, updated_at = $9 WHERE id = $1`
-	if _, err := r.db.ExecContext(ctx, q, id, siteName, rebateMode, maxMarkup, freezeDays, dailyLimit, discountRate, note, time.Now().UTC()); err != nil {
+	if _, err := tx.ExecContext(ctx, q, id, siteName, rebateMode, maxMarkup, freezeDays, dailyLimit, discountRate, note, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return r.GetSubsiteByID(ctx, id)
 }
 
 func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64, input service.SubsiteBrandUpdateInput) (*service.Subsite, error) {
-	sub, err := r.GetSubsiteByID(ctx, id)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	sub, err := scanSubsiteRow(tx.QueryRowContext(ctx, selectSubsiteBase+" WHERE s.id = $1 FOR UPDATE OF s", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +404,10 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 		showMain = *input.ShowMainAnnouncements
 	}
 	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, ticket_min_balance = $9, model_plaza_description = $10, show_main_announcements = $11, updated_at = $12 WHERE id = $1`
-	if _, err := r.db.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, ticketMinBalance, modelPlazaDesc, showMain, time.Now().UTC()); err != nil {
+	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, ticketMinBalance, modelPlazaDesc, showMain, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return r.GetSubsiteByID(ctx, id)
@@ -487,12 +519,15 @@ func (r *subsiteRepository) SetPrimaryDomain(ctx context.Context, subsiteID, dom
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var exists int64
-	if err := tx.QueryRowContext(ctx, `SELECT id FROM subsite_domains WHERE id = $1 AND subsite_id = $2`, domainID, subsiteID).Scan(&exists); err != nil {
+	var domStatus string
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM subsite_domains WHERE id = $1 AND subsite_id = $2 FOR UPDATE`, domainID, subsiteID).Scan(&domStatus); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, service.ErrSubsiteDomainNotFound
 		}
 		return nil, err
+	}
+	if domStatus != service.SubsiteDomainStatusActive {
+		return nil, service.ErrSubsiteInvalidInput
 	}
 	now := time.Now().UTC()
 	if _, err := tx.ExecContext(ctx, `UPDATE subsite_domains SET is_primary = FALSE, updated_at = $2 WHERE subsite_id = $1 AND is_primary = TRUE`, subsiteID, now); err != nil {
@@ -660,6 +695,11 @@ func (r *subsiteRepository) SubmitApplicationAtomic(ctx context.Context, app *se
 			EXISTS (SELECT 1 FROM subsites WHERE owner_user_id = $1 AND status <> 'closed'),
 			(
 				EXISTS (SELECT 1 FROM enterprise_teams WHERE owner_user_id = $1 AND status <> 'closed')
+				OR EXISTS (
+					SELECT 1 FROM enterprise_team_members m
+					JOIN enterprise_teams et ON et.id = m.team_id
+					WHERE m.user_id = $1 AND m.status = 'active' AND et.status <> 'closed'
+				)
 				OR EXISTS (SELECT 1 FROM enterprise_team_applications WHERE user_id = $1 AND status = 'pending')
 			)
 	`, app.UserID).Scan(&alreadyOwner, &hasTeamConflict); err != nil {

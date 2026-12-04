@@ -191,6 +191,9 @@ func postUsageBilling(ctx context.Context, p *postUsageBillingParams, deps *bill
 			slog.Error("update api key rate limit usage failed", "api_key_id", p.APIKey.ID, "error", err)
 		}
 	}
+	if cost.ActualCost > 0 && p.APIKey != nil && deps.billingCacheService != nil {
+		deps.billingCacheService.IncrementTeamMemberUsage(billingCtx, p.APIKey.ID, cost.ActualCost)
+	}
 
 	if p.shouldUpdateAccountQuota() {
 		accountCost := cost.TotalCost * p.AccountRateMultiplier
@@ -441,6 +444,9 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 
 	if p.Cost.ActualCost > 0 && p.APIKey != nil && p.APIKey.HasRateLimits() && deps.billingCacheService != nil {
 		deps.billingCacheService.QueueUpdateAPIKeyRateLimitUsage(p.APIKey.ID, p.Cost.ActualCost)
+	}
+	if p.Cost.ActualCost > 0 && p.APIKey != nil && deps.billingCacheService != nil {
+		deps.billingCacheService.IncrementTeamMemberUsage(ctx, p.APIKey.ID, p.Cost.ActualCost)
 	}
 
 	deps.deferredService.ScheduleLastUsedUpdate(p.Account.ID)

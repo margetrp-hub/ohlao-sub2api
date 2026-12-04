@@ -248,7 +248,7 @@ func (s *SubsiteService) AdminUpdateGroupDistribution(
 	if err != nil {
 		return nil, err
 	}
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	_ = adminID
 	_ = ip
 	return updated, nil
@@ -279,7 +279,7 @@ func (s *SubsiteService) AdminBatchUpdateGroupDistribution(
 			return nil, err
 		}
 	}
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	_ = adminID
 	_ = ip
 	return s.repo.ListAdminDistributableGroups(ctx)
@@ -371,7 +371,7 @@ func (s *SubsiteService) UpsertOwnerGroupConfig(
 		"enabled":         updated.Enabled,
 		"rate_multiplier": updated.RateMultiplier,
 	}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return updated, nil
 }
 
@@ -417,7 +417,7 @@ func (s *SubsiteService) BatchUpsertOwnerGroupConfigs(
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.group.batch_upsert", "group", "batch", map[string]any{
 		"count": len(items),
 	}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return s.repo.ListSubsiteGroupConfigs(ctx, subsite.ID)
 }
 
@@ -441,6 +441,9 @@ func (s *SubsiteService) UpdateOwnerUserStatus(ctx context.Context, subsite *Sub
 	}
 	if err := s.repo.UpdateSubsiteUserStatus(ctx, subsite.ID, targetUserID, clean); err != nil {
 		return err
+	}
+	if s.authCacheInvalidator != nil {
+		s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, targetUserID)
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.user.status", "user", fmt.Sprintf("%d", targetUserID), map[string]any{
 		"status": clean,
@@ -497,7 +500,7 @@ func (s *SubsiteService) SetOwnerUserGroupRate(ctx context.Context, subsite *Sub
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.user_rate.set", "user_group_rate", fmt.Sprintf("%d:%d", targetUserID, groupID), map[string]any{
 		"rate_multiplier": rate,
 	}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return nil
 }
 
@@ -509,7 +512,7 @@ func (s *SubsiteService) DeleteOwnerUserGroupRate(ctx context.Context, subsite *
 		return err
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.user_rate.delete", "user_group_rate", fmt.Sprintf("%d:%d", targetUserID, groupID), nil, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return nil
 }
 
@@ -757,7 +760,7 @@ func (s *SubsiteService) TransferCommissionToBalance(
 	// Settle any matured frozen commissions first.
 	_, _, _ = s.repo.ThawDueCommissionsAtomic(ctx, subsite.ID)
 
-	refID := fmt.Sprintf("transfer:%d:%d", subsite.ID, time.Now().UTC().UnixNano())
+	refID := resolveSubsiteIdempotencyRef(ctx, fmt.Sprintf("transfer:%d", subsite.ID))
 	cleanNote := SanitizeSubsitePlainText(note, 300)
 	wallet, newUserBalance, err := s.repo.TransferCommissionToBalanceAtomic(
 		ctx,
@@ -817,6 +820,12 @@ func (s *SubsiteService) Stop() {
 	if s == nil {
 		return
 	}
+	s.cacheInvalidationStop.Do(func() {
+		if s.cacheInvalidationCancel != nil {
+			s.cacheInvalidationCancel()
+		}
+	})
+	s.cacheInvalidationWG.Wait()
 	s.thawMu.Lock()
 	stopCh := s.thawStopCh
 	s.thawStopCh = nil

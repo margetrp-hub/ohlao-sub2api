@@ -112,16 +112,17 @@ func MachineCredentialReason(c *gin.Context) (string, bool) {
 }
 
 func enforceStepUp(c *gin.Context, grantChecker stepUpGrantChecker, userReader stepUpUserReader, settings stepUpSettingReader) bool {
-	// 功能开关关闭时直接放行（含 admin API key），恢复门控引入前的行为。
-	// settings 为 nil 时保持门控（fail-closed）：正常装配不会出现 nil。
-	if settings != nil && !settings.IsStepUpEnabled(c.Request.Context()) {
-		return true
-	}
-
+	// 即使 step_up_enabled=false，也始终禁止机器凭证/非交互会话访问高敏路由。
 	if reason, machine := MachineCredentialReason(c); machine {
 		AbortWithError(c, 403, reason,
 			"Machine credentials cannot access this endpoint; a two-factor verified browser session is required")
 		return false
+	}
+
+	// 功能开关关闭时放行浏览器交互会话，恢复门控引入前的行为。
+	// settings 为 nil 时保持门控（fail-closed）：正常装配不会出现 nil。
+	if settings != nil && !settings.IsStepUpEnabled(c.Request.Context()) {
+		return true
 	}
 
 	subject, ok := GetAuthSubjectFromContext(c)

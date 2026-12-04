@@ -398,14 +398,6 @@ func matchSubsiteDomainRoutingTarget(
 		}
 	}
 
-	targetIPs := lookupSubsitePublicIPSet(ctx, resolver, cnameTarget)
-	if len(targetIPs) > 0 {
-		domainIPs := lookupSubsitePublicIPSet(ctx, resolver, normalizedDomain)
-		if ipSetIsNonEmptySubset(domainIPs, targetIPs) {
-			return "a_record", cnameTarget, true
-		}
-	}
-
 	if resolvedCname == normalizedDomain {
 		resolvedCname = ""
 	}

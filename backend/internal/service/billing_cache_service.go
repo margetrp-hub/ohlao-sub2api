@@ -102,6 +102,28 @@ type subscriptionCacheInvalidationPubSub interface {
 	SubscribeSubscriptionCacheInvalidation(ctx context.Context, handler func(cacheKey string)) error
 }
 
+// SubsiteCacheInvalidationPubSub 分站本地缓存跨实例失效广播接口（可选）。
+type SubsiteCacheInvalidationPubSub interface {
+	PublishSubsiteCacheInvalidation(ctx context.Context, payload string) error
+	SubscribeSubsiteCacheInvalidation(ctx context.Context, handler func(payload string)) error
+}
+
+// TeamMemberQuotaCache 企业团队成员聚合用量短期缓存接口（可选）。
+type TeamMemberQuotaCache interface {
+	GetAPIKeyTeamMapping(ctx context.Context, apiKeyID int64) (teamID, memberUserID int64, isTeamKey bool, hit bool, err error)
+	SetAPIKeyTeamMapping(ctx context.Context, apiKeyID, teamID, memberUserID int64, ttl time.Duration) error
+	InvalidateAPIKeyTeamMapping(ctx context.Context, apiKeyID int64) error
+	GetTeamMemberQuotaCache(ctx context.Context, teamID, memberUserID int64, dayKey, monthKey string) (*TeamMemberQuotaSnapshot, bool, error)
+	SetTeamMemberQuotaCache(ctx context.Context, snap *TeamMemberQuotaSnapshot, dayKey, monthKey string, ttl time.Duration) error
+	IncrTeamMemberQuotaUsageCache(ctx context.Context, teamID, memberUserID int64, dayKey, monthKey string, cost float64, ttl time.Duration) error
+	InvalidateTeamMemberQuotaCache(ctx context.Context, teamID, memberUserID int64) error
+}
+
+const (
+	teamQuotaCacheTTL  = 15 * time.Second
+	teamKeyMapCacheTTL = 60 * time.Second
+)
+
 // BillingCacheService 计费缓存服务
 // 负责余额和订阅数据的缓存管理，提供高性能的计费资格检查
 type BillingCacheService struct {
@@ -114,6 +136,7 @@ type BillingCacheService struct {
 	cfg                   *config.Config
 	circuitBreaker        *billingCircuitBreaker
 	userPlatformQuotaRepo UserPlatformQuotaRepository
+	teamQuotaLoader       TeamMemberQuotaLoader
 	now                   func() time.Time
 
 	cacheWriteChan     chan cacheWriteTask
@@ -123,6 +146,7 @@ type BillingCacheService struct {
 	stopped            atomic.Bool
 	balanceLoadSF      singleflight.Group
 	quotaLoadSF        singleflight.Group
+	teamLoadSF         singleflight.Group
 	// 丢弃日志节流计数器（减少高负载下日志噪音）
 	cacheWriteDropFullCount     uint64
 	cacheWriteDropFullLastLog   int64
@@ -154,6 +178,13 @@ func NewBillingCacheService(
 	svc.circuitBreaker = newBillingCircuitBreaker(cfg.Billing.CircuitBreaker)
 	svc.startCacheWriteWorkers()
 	return svc
+}
+
+// SetTeamQuotaLoader 注入企业团队成员聚合用量加载器（用于网关日/月限额实时硬拦截）。
+func (s *BillingCacheService) SetTeamQuotaLoader(loader TeamMemberQuotaLoader) {
+	if s != nil {
+		s.teamQuotaLoader = loader
+	}
 }
 
 // Stop 关闭缓存写入工作池
@@ -557,6 +588,28 @@ func (s *BillingCacheService) SubscribeSubscriptionCacheInvalidation(ctx context
 	return pubsub.SubscribeSubscriptionCacheInvalidation(ctx, handler)
 }
 
+func (s *BillingCacheService) PublishSubsiteCacheInvalidation(ctx context.Context, payload string) error {
+	if s == nil || s.cache == nil {
+		return nil
+	}
+	pubsub, ok := s.cache.(SubsiteCacheInvalidationPubSub)
+	if !ok {
+		return nil
+	}
+	return pubsub.PublishSubsiteCacheInvalidation(ctx, payload)
+}
+
+func (s *BillingCacheService) SubscribeSubsiteCacheInvalidation(ctx context.Context, handler func(payload string)) error {
+	if s == nil || s.cache == nil {
+		return nil
+	}
+	pubsub, ok := s.cache.(SubsiteCacheInvalidationPubSub)
+	if !ok {
+		return nil
+	}
+	return pubsub.SubscribeSubsiteCacheInvalidation(ctx, handler)
+}
+
 // InvalidateAPIKeyRateLimit invalidates the Redis rate-limit usage cache for an API key.
 func (s *BillingCacheService) InvalidateAPIKeyRateLimit(ctx context.Context, keyID int64) error {
 	if s.cache == nil {
@@ -786,6 +839,13 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 		}
 	}
 
+	// Check Enterprise Team member aggregated daily/monthly quota (applies across all keys of the member)
+	if apiKey != nil {
+		if err := s.CheckTeamMemberQuota(ctx, apiKey.ID); err != nil {
+			return err
+		}
+	}
+
 	// RPM 限流：级联回落（Override → Group → User），放在最后以避免为注定失败的请求增加计数。
 	if err := s.checkRPM(ctx, user, group); err != nil {
 		return err
@@ -829,11 +889,33 @@ func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User
 	if apiKey != nil && (apiKey.Quota > 0 || apiKey.HasRateLimits()) {
 		res, apiKeyPending = s.reserveInflightScope(ctx, res, user.ID, inflightAPIKeyScope(apiKey.ID), amount)
 	}
+	var teamSnap *TeamMemberQuotaSnapshot
+	var teamPending float64
+	if apiKey != nil && s.teamQuotaLoader != nil {
+		var loadErr error
+		teamSnap, loadErr = s.loadTeamMemberQuotaSnapshot(ctx, apiKey.ID)
+		if loadErr != nil {
+			res.Release()
+			return nil, loadErr
+		}
+		if teamSnap != nil {
+			if teamSnap.TeamStatus != TeamStatusActive || teamSnap.MemberStatus != TeamMemberStatusActive {
+				res.Release()
+				return nil, ErrTeamMemberDisabled
+			}
+			if teamSnap.DailyQuota > 0 || teamSnap.MonthlyQuota > 0 {
+				res, teamPending = s.reserveInflightScope(ctx, res, user.ID, inflightTeamMemberScope(teamSnap.TeamID, teamSnap.MemberUserID), amount)
+			}
+		}
+	}
 	if subscriptionBill {
 		err = s.checkFixedChargeSubscription(ctx, user.ID, group, amount+subscriptionPending)
 	}
 	if err == nil && apiKey != nil {
 		err = s.checkFixedChargeAPIKey(ctx, apiKey, amount+apiKeyPending)
+	}
+	if err == nil && teamSnap != nil {
+		err = checkTeamMemberQuotaSnapshot(teamSnap, amount, teamPending)
 	}
 	if err != nil {
 		res.Release()
@@ -1525,4 +1607,150 @@ func (s *BillingCacheService) HasUserPlatformQuotaLimit(ctx context.Context, use
 		return true
 	}
 	return entry.DailyLimitUSD != nil || entry.WeeklyLimitUSD != nil || entry.MonthlyLimitUSD != nil
+}
+
+func inflightTeamMemberScope(teamID, memberUserID int64) string {
+	return "team_member:" + strconv.FormatInt(teamID, 10) + ":" + strconv.FormatInt(memberUserID, 10)
+}
+
+func checkTeamMemberQuotaSnapshot(snap *TeamMemberQuotaSnapshot, extraPending, inflightPending float64) error {
+	if snap == nil {
+		return nil
+	}
+	if snap.TeamStatus != TeamStatusActive || snap.MemberStatus != TeamMemberStatusActive {
+		return ErrTeamMemberDisabled
+	}
+	if snap.DailyQuota > 0 {
+		if extraPending > 0 {
+			if snap.TodayUsed+extraPending+inflightPending > snap.DailyQuota {
+				return ErrTeamMemberDailyQuotaExceeded
+			}
+		} else if snap.TodayUsed >= snap.DailyQuota || snap.TodayUsed+inflightPending > snap.DailyQuota {
+			return ErrTeamMemberDailyQuotaExceeded
+		}
+	}
+	if snap.MonthlyQuota > 0 {
+		if extraPending > 0 {
+			if snap.MonthUsed+extraPending+inflightPending > snap.MonthlyQuota {
+				return ErrTeamMemberMonthlyQuotaExceeded
+			}
+		} else if snap.MonthUsed >= snap.MonthlyQuota || snap.MonthUsed+inflightPending > snap.MonthlyQuota {
+			return ErrTeamMemberMonthlyQuotaExceeded
+		}
+	}
+	return nil
+}
+
+// CheckTeamMemberQuota 实时校验企业团队成员在当前自然日/自然月跨全部团队 Key（含已软删）的聚合消费限额。
+func (s *BillingCacheService) CheckTeamMemberQuota(ctx context.Context, apiKeyID int64) error {
+	if s == nil || s.teamQuotaLoader == nil || apiKeyID <= 0 {
+		return nil
+	}
+	snap, err := s.loadTeamMemberQuotaSnapshot(ctx, apiKeyID)
+	if err != nil {
+		return err
+	}
+	if snap == nil {
+		return nil
+	}
+	var inflightPending float64
+	if reader, ok := s.cache.(InflightScopePendingReader); ok && reader != nil {
+		if p, pErr := reader.GetInflightScopePending(ctx, inflightTeamMemberScope(snap.TeamID, snap.MemberUserID)); pErr == nil && p > 0 {
+			inflightPending = p
+		}
+	}
+	return checkTeamMemberQuotaSnapshot(snap, 0, inflightPending)
+}
+
+func (s *BillingCacheService) loadTeamMemberQuotaSnapshot(ctx context.Context, apiKeyID int64) (*TeamMemberQuotaSnapshot, error) {
+	if s == nil || s.teamQuotaLoader == nil || apiKeyID <= 0 {
+		return nil, nil
+	}
+	now := s.currentTime().UTC()
+	dayKey := now.Format("2006-01-02")
+	monthKey := now.Format("2006-01")
+
+	var cacheErr error
+	tc, hasTC := s.cache.(TeamMemberQuotaCache)
+	if hasTC && tc != nil {
+		teamID, memberUserID, isTeamKey, hit, err := tc.GetAPIKeyTeamMapping(ctx, apiKeyID)
+		if err != nil {
+			cacheErr = err
+		} else if hit {
+			if !isTeamKey {
+				return nil, nil
+			}
+			cachedSnap, qHit, qErr := tc.GetTeamMemberQuotaCache(ctx, teamID, memberUserID, dayKey, monthKey)
+			if qErr != nil {
+				cacheErr = qErr
+			} else if qHit && cachedSnap != nil {
+				return cachedSnap, nil
+			}
+		}
+	}
+
+	sfKey := "team_key:" + strconv.FormatInt(apiKeyID, 10)
+	ch := s.teamLoadSF.DoChan(sfKey, func() (any, error) {
+		bgCtx, cancel := context.WithTimeout(context.Background(), balanceLoadTimeout)
+		defer cancel()
+		return s.teamQuotaLoader.GetTeamMemberQuotaByAPIKeyID(bgCtx, apiKeyID, now)
+	})
+	var (
+		val   any
+		dbErr error
+	)
+	select {
+	case res := <-ch:
+		val, dbErr = res.Val, res.Err
+	case <-ctx.Done():
+		return nil, ErrBillingServiceUnavailable.WithCause(ctx.Err())
+	}
+	if dbErr != nil {
+		logger.LegacyPrintf("service.billing_cache", "ALERT: load team member quota failed key=%d: %v", apiKeyID, dbErr)
+		return nil, ErrBillingServiceUnavailable.WithCause(dbErr)
+	}
+
+	snap, _ := val.(*TeamMemberQuotaSnapshot)
+	if hasTC && tc != nil && cacheErr == nil {
+		setCtx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		if snap == nil {
+			_ = tc.SetAPIKeyTeamMapping(setCtx, apiKeyID, 0, 0, teamKeyMapCacheTTL)
+		} else {
+			_ = tc.SetAPIKeyTeamMapping(setCtx, apiKeyID, snap.TeamID, snap.MemberUserID, teamKeyMapCacheTTL)
+			_ = tc.SetTeamMemberQuotaCache(setCtx, snap, dayKey, monthKey, teamQuotaCacheTTL)
+		}
+		cancel()
+	}
+	return snap, nil
+}
+
+// IncrementTeamMemberUsage 扣费成功后同步累加团队成员短期缓存用量。
+func (s *BillingCacheService) IncrementTeamMemberUsage(ctx context.Context, apiKeyID int64, cost float64) {
+	if s == nil || s.cache == nil || apiKeyID <= 0 || cost <= 0 {
+		return
+	}
+	tc, ok := s.cache.(TeamMemberQuotaCache)
+	if !ok || tc == nil {
+		return
+	}
+	opCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cacheWriteTimeout)
+	defer cancel()
+	teamID, memberUserID, isTeamKey, hit, err := tc.GetAPIKeyTeamMapping(opCtx, apiKeyID)
+	if err != nil || !hit || !isTeamKey {
+		return
+	}
+	now := s.currentTime().UTC()
+	_ = tc.IncrTeamMemberQuotaUsageCache(opCtx, teamID, memberUserID, now.Format("2006-01-02"), now.Format("2006-01"), cost, teamQuotaCacheTTL)
+}
+
+// InvalidateTeamMemberQuotaCache 失效指定团队成员聚合额度缓存。
+func (s *BillingCacheService) InvalidateTeamMemberQuotaCache(ctx context.Context, teamID, memberUserID int64) {
+	if s == nil || s.cache == nil || teamID <= 0 || memberUserID <= 0 {
+		return
+	}
+	tc, ok := s.cache.(TeamMemberQuotaCache)
+	if !ok || tc == nil {
+		return
+	}
+	_ = tc.InvalidateTeamMemberQuotaCache(ctx, teamID, memberUserID)
 }

@@ -323,10 +323,10 @@ func (h *TeamHandler) ExportUsageCSV(c *gin.Context) {
 	_ = w.Write([]string{"Team", "Member Email", "Username", "Role", "Requests", "Total Tokens", "Actual Cost (USD)", "Daily Quota", "Monthly Quota"})
 	for _, st := range stats {
 		_ = w.Write([]string{
-			team.Name,
-			st.Email,
-			st.Username,
-			st.Role,
+			sanitizeCSVCell(team.Name),
+			sanitizeCSVCell(st.Email),
+			sanitizeCSVCell(st.Username),
+			sanitizeCSVCell(st.Role),
 			fmt.Sprintf("%d", st.Requests),
 			fmt.Sprintf("%d", st.TotalTokens),
 			fmt.Sprintf("%.4f", st.ActualCost),
@@ -338,4 +338,15 @@ func (h *TeamHandler) ExportUsageCSV(c *gin.Context) {
 	filename := fmt.Sprintf("team-%d-usage-%s.csv", team.ID, strings.ToLower(period))
 	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
+}
+
+func sanitizeCSVCell(v string) string {
+	if v == "" {
+		return ""
+	}
+	switch v[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + v
+	}
+	return v
 }

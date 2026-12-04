@@ -439,7 +439,7 @@ func (s *SubsiteService) IssueSubsiteRedeemCodes(
 		})
 	}
 
-	refID := fmt.Sprintf("redeem_issue:%d:%d", subsite.ID, now.UnixNano())
+	refID := resolveSubsiteIdempotencyRef(ctx, fmt.Sprintf("redeem_issue:%d", subsite.ID))
 	wallet, items, err := s.repo.IssueSubsiteRedeemCodesAtomic(
 		ctx,
 		subsite.ID,
@@ -655,7 +655,7 @@ func (s *SubsiteService) TransferCommissionToSubUser(
 
 	_, _, _ = s.repo.ThawDueCommissionsAtomic(ctx, subsite.ID)
 
-	refID := fmt.Sprintf("sub_transfer:%d:%d:%d", subsite.ID, targetUserID, time.Now().UTC().UnixNano())
+	refID := resolveSubsiteIdempotencyRef(ctx, fmt.Sprintf("sub_transfer:%d:%d", subsite.ID, targetUserID))
 	cleanNote := SanitizeSubsitePlainText(note, 300)
 	wallet, newTargetBalance, err := s.repo.TransferCommissionToSubUserAtomic(
 		ctx,
@@ -705,7 +705,7 @@ func (s *SubsiteService) AdminAdjustSubsiteWallet(
 		return nil, ErrSubsiteInvalidInput
 	}
 
-	refID := fmt.Sprintf("admin_adjust:%d:%d", subsiteID, time.Now().UTC().UnixNano())
+	refID := resolveSubsiteIdempotencyRef(ctx, fmt.Sprintf("admin_adjust:%d", subsiteID))
 	wallet, err := s.repo.AdminAdjustSubsiteWalletAtomic(ctx, subsiteID, action, cleanAmt, refID, cleanNote)
 	if err != nil {
 		return nil, err
