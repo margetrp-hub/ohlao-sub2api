@@ -1,4 +1,4 @@
-import { defineComponent, h } from "vue";
+import { defineComponent, h, ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,7 +64,8 @@ vi.mock("vue-i18n", async () => {
   const actual = await vi.importActual<typeof import("vue-i18n")>("vue-i18n");
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
+    // GroupBillingSummary 用 locale 格式化金额
+    useI18n: () => ({ t: (key: string) => key, locale: ref("zh-CN") }),
   };
 });
 
@@ -212,13 +213,11 @@ const openEditDialog = async (group: AdminGroup) => {
   return wrapper;
 };
 
-const toggle = (
-  wrapper: ReturnType<typeof mountView>,
-  name: "fast" | "ultrafast",
-) => wrapper.get(`[data-testid="edit-force-openai-${name}"]`);
+const fastToggle = (wrapper: ReturnType<typeof mountView>) =>
+  wrapper.get('[data-testid="edit-force-openai-fast"]');
 
-const isOn = (wrapper: ReturnType<typeof mountView>, name: "fast" | "ultrafast") =>
-  toggle(wrapper, name).attributes("aria-checked") === "true";
+const isFastOn = (wrapper: ReturnType<typeof mountView>) =>
+  fastToggle(wrapper).attributes("aria-checked") === "true";
 
 const submit = async (wrapper: ReturnType<typeof mountView>) => {
   await wrapper.get("#edit-group-form").trigger("submit");
@@ -246,79 +245,98 @@ describe("GroupsView OpenAI forced service tier", () => {
     updateGroup.mockResolvedValue({});
   });
 
-  it("shows both switches off for a group that follows the client", async () => {
+  it("shows Force Fast switch off for a group that follows the client", async () => {
     const wrapper = await openEditDialog(sourceGroup);
 
-    expect(isOn(wrapper, "fast")).toBe(false);
-    expect(isOn(wrapper, "ultrafast")).toBe(false);
+    expect(isFastOn(wrapper)).toBe(false);
 
     wrapper.unmount();
   });
 
-  it.each([
-    [{ force_openai_fast: true, force_openai_ultrafast: false }],
-    [{ force_openai_fast: false, force_openai_ultrafast: true }],
-    [{ force_openai_fast: true, force_openai_ultrafast: true }],
-  ])("loads and resaves the stored flags %o unchanged", async (flags) => {
-    const wrapper = await openEditDialog({ ...sourceGroup, ...flags });
+  it.each([false, true])(
+    "loads and resaves force_openai_fast=%s unchanged",
+    async (forceFast) => {
+      const wrapper = await openEditDialog({
+        ...sourceGroup,
+        force_openai_fast: forceFast,
+      });
 
-    expect(isOn(wrapper, "fast")).toBe(flags.force_openai_fast);
-    expect(isOn(wrapper, "ultrafast")).toBe(flags.force_openai_ultrafast);
-    expect(await submit(wrapper)).toMatchObject(flags);
+      expect(isFastOn(wrapper)).toBe(forceFast);
+      expect(await submit(wrapper)).toMatchObject({
+        force_openai_fast: forceFast,
+      });
 
-    wrapper.unmount();
-  });
+      wrapper.unmount();
+    },
+  );
 
-  it("turning on Ultra Fast keeps Force Fast as the fallback for other models", async () => {
+  it("toggles Force Fast independently when saving", async () => {
     const wrapper = await openEditDialog({
       ...sourceGroup,
-      force_openai_fast: true,
-    });
-
-    await toggle(wrapper, "ultrafast").trigger("click");
-    expect(isOn(wrapper, "fast")).toBe(true);
-    expect(isOn(wrapper, "ultrafast")).toBe(true);
-
-    expect(await submit(wrapper)).toMatchObject({
-      force_openai_fast: true,
-      force_openai_ultrafast: true,
-    });
-
-    wrapper.unmount();
-  });
-
-  it("the two switches toggle independently", async () => {
-    const wrapper = await openEditDialog({
-      ...sourceGroup,
-      force_openai_fast: true,
-      force_openai_ultrafast: true,
-    });
-
-    await toggle(wrapper, "fast").trigger("click");
-    expect(isOn(wrapper, "fast")).toBe(false);
-    expect(isOn(wrapper, "ultrafast")).toBe(true);
-
-    expect(await submit(wrapper)).toMatchObject({
       force_openai_fast: false,
-      force_openai_ultrafast: true,
+    });
+
+    await fastToggle(wrapper).trigger("click");
+    expect(isFastOn(wrapper)).toBe(true);
+    expect(await submit(wrapper)).toMatchObject({
+      force_openai_fast: true,
+    });
+
+    wrapper.unmount();
+
+    updateGroup.mockClear();
+    const wrapperOn = await openEditDialog({
+      ...sourceGroup,
+      force_openai_fast: true,
+    });
+
+    await fastToggle(wrapperOn).trigger("click");
+    expect(isFastOn(wrapperOn)).toBe(false);
+    expect(await submit(wrapperOn)).toMatchObject({
+      force_openai_fast: false,
+    });
+
+    wrapperOn.unmount();
+  });
+
+  it("loads and resaves openai_ultrafast config unchanged", async () => {
+    const ultrafastConfig = {
+      enabled: true,
+      models: ["gpt-5.5"],
+      multiplier: 2,
+      no_long_context: true,
+    };
+    const wrapper = await openEditDialog({
+      ...sourceGroup,
+      openai_ultrafast: ultrafastConfig,
+    });
+
+    expect(await submit(wrapper)).toMatchObject({
+      openai_ultrafast: ultrafastConfig,
     });
 
     wrapper.unmount();
   });
 
-  it("clears both flags when both switches are turned off", async () => {
+  it("turning on Force Fast keeps existing openai_ultrafast config intact", async () => {
+    const ultrafastConfig = {
+      enabled: true,
+      models: ["gpt-5.5"],
+      multiplier: 2,
+      no_long_context: true,
+    };
     const wrapper = await openEditDialog({
       ...sourceGroup,
-      force_openai_fast: true,
-      force_openai_ultrafast: true,
+      force_openai_fast: false,
+      openai_ultrafast: ultrafastConfig,
     });
 
-    await toggle(wrapper, "fast").trigger("click");
-    await toggle(wrapper, "ultrafast").trigger("click");
+    await fastToggle(wrapper).trigger("click");
+    expect(isFastOn(wrapper)).toBe(true);
 
     expect(await submit(wrapper)).toMatchObject({
-      force_openai_fast: false,
-      force_openai_ultrafast: false,
+      force_openai_fast: true,
+      openai_ultrafast: ultrafastConfig,
     });
 
     wrapper.unmount();

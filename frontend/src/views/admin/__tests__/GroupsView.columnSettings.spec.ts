@@ -423,7 +423,8 @@ describe('admin GroupsView column settings', () => {
     ])
 
     const wrapper = await mountView()
-    const text = wrapper.get('[data-test="usage-cell"]').text()
+    // 单元格标签与金额之间现在带空格（"Today $1.25"），比较前去掉空白
+    const text = wrapper.get('[data-test="usage-cell"]').text().replace(/\s+/g, '')
 
     expect(text).toContain('Today$1.25')
     expect(text).toContain('Yesterday$2.50')

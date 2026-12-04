@@ -439,13 +439,13 @@ type SubsiteService struct {
 	localGlobalHits  []time.Time
 	httpsProbeClient *http.Client
 
-	thawMu                sync.Mutex
-	thawStopCh            chan struct{}
-	thawWG                sync.WaitGroup
-	cacheInvalidationStart sync.Once
-	cacheInvalidationStop  sync.Once
+	thawMu                  sync.Mutex
+	thawStopCh              chan struct{}
+	thawWG                  sync.WaitGroup
+	cacheInvalidationStart  sync.Once
+	cacheInvalidationStop   sync.Once
 	cacheInvalidationCancel context.CancelFunc
-	cacheInvalidationWG    sync.WaitGroup
+	cacheInvalidationWG     sync.WaitGroup
 }
 
 func NewSubsiteService(
@@ -834,6 +834,8 @@ func (s *SubsiteService) CheckTLSAsk(ctx context.Context, rawDomain string) erro
 		return ErrSubsiteTLSAskDenied
 	}
 	cnameTarget, _, _ := s.ResolveCnameTarget(ctx)
+	// TLS ask 只服务已验证（DNSVerifiedAt 非空）的域名，沿用旧的“CNAME 或 TXT”语义，
+	// 保证 OL.1.7 之前上线、未配置 TXT 的分站域名证书续签不受影响。
 	_, verified, dnsErr := VerifySubsiteDomainDNS(ctx, s.dnsResolver, domain, dom.VerifyToken, cnameTarget)
 	if dnsErr != nil || !verified {
 		return ErrSubsiteTLSAskDenied
@@ -1363,30 +1365,35 @@ func (s *SubsiteService) AddOwnerDomain(ctx context.Context, subsite *Subsite, a
 	return dom, nil
 }
 
-func (s *SubsiteService) VerifyOwnerDomainDNS(ctx context.Context, subsite *Subsite, domainID, actorID int64, ip string) (*SubsiteDomain, string, error) {
+func (s *SubsiteService) VerifyOwnerDomainDNS(ctx context.Context, subsite *Subsite, domainID, actorID int64, ip string) (*SubsiteDomain, *SubsiteDomainOwnershipResult, error) {
 	dom, err := s.repo.GetDomainByID(ctx, domainID)
 	if err != nil || dom.SubsiteID != subsite.ID {
-		return nil, "", ErrSubsiteDomainNotFound
+		return nil, nil, ErrSubsiteDomainNotFound
 	}
 	if dom.Status == SubsiteDomainStatusDisabled || dom.Status == SubsiteDomainStatusRevoked {
-		return nil, "", ErrSubsiteDomainDisabledCannotDelete
+		return nil, nil, ErrSubsiteDomainDisabledCannotDelete
 	}
 	cnameTarget, _, _ := s.ResolveCnameTarget(ctx)
-	method, verified, dnsErr := VerifySubsiteDomainDNS(ctx, s.dnsResolver, dom.Domain, dom.VerifyToken, cnameTarget)
-	if dnsErr != nil && !verified {
-		return dom, "", nil
+	result, dnsErr := VerifySubsiteDomainOwnership(ctx, s.dnsResolver, dom.Domain, dom.VerifyToken, cnameTarget)
+	if dnsErr != nil && !result.Verified {
+		logger.LegacyPrintf("service.subsite", "[Subsite] domain ownership lookup failed domain=%s err=%v", dom.Domain, dnsErr)
 	}
-	if !verified {
-		return dom, "", nil
+	if !result.Verified {
+		return dom, &result, nil
 	}
 	autoActivate := subsite.Status == SubsiteStatusActive || subsite.AutoApproveDomains
 	updated, err := s.repo.MarkDomainVerified(ctx, dom.ID, autoActivate)
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
-	s.recordAudit(ctx, subsite.ID, actorID, "owner.domain.verify_dns", "domain", dom.Domain, map[string]any{"method": method, "auto_activate": autoActivate}, ip)
+	s.recordAudit(ctx, subsite.ID, actorID, "owner.domain.verify_dns", "domain", dom.Domain, map[string]any{
+		"method":         result.Method,
+		"txt_verified":   result.TXTVerified,
+		"routing_method": result.RoutingMethod,
+		"auto_activate":  autoActivate,
+	}, ip)
 	s.invalidateClusterCaches(ctx)
-	return updated, method, nil
+	return updated, &result, nil
 }
 
 func (s *SubsiteService) CheckOwnerDomainCNAME(ctx context.Context, subsite *Subsite, domainID int64) (*SubsiteDomainCNAMECheckResult, error) {

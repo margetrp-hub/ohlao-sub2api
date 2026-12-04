@@ -72,20 +72,40 @@ describe('platform-first key group menu', () => {
   })
 
   it('keeps small group names readable across generated hues in both appearances', () => {
-    function luminance(color: unknown) {
+    // 暗色底色 --group-dark-tint 带透明度，实际呈现是叠加在 Pearl 暗色表面上的结果；
+    // 这里按 palettes.css 中所有暗色 --surface / --surface-soft 逐一合成后再校验对比度。
+    const darkSurfaces = ['#13100c', '#1d1913', '#121826', '#1a2234', '#13181e', '#1b222a', '#0c0c10', '#15151a']
+    const lightSurfaces = ['#ffffff']
+    function hexRgb(hex: string) {
+      return [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
+    }
+    function hslRgba(color: unknown) {
       const values = String(color).match(/[\d.]+/g)!.map(Number)
       const [hue, saturation, lightness] = [values[0], values[1] / 100, values[2] / 100]
+      const alpha = values[3] ?? 1
       const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation
       const intermediate = chroma * (1 - Math.abs(hue / 60 % 2 - 1))
       const offset = lightness - chroma / 2
       const channels = hue < 60 ? [chroma, intermediate, 0] : hue < 120 ? [intermediate, chroma, 0] : hue < 180 ? [0, chroma, intermediate] : hue < 240 ? [0, intermediate, chroma] : hue < 300 ? [intermediate, 0, chroma] : [chroma, 0, intermediate]
-      return channels.map(channel => channel + offset).map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4).reduce((total, channel, index) => total + channel * [0.2126, 0.7152, 0.0722][index], 0)
+      return { rgb: channels.map(channel => channel + offset), alpha }
+    }
+    function composite(color: unknown, surface: string) {
+      const { rgb, alpha } = hslRgba(color)
+      const base = hexRgb(surface)
+      return rgb.map((channel, index) => channel * alpha + base[index] * (1 - alpha))
+    }
+    function luminance(rgb: number[]) {
+      return rgb.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4).reduce((total, channel, index) => total + channel * [0.2126, 0.7152, 0.0722][index], 0)
     }
     for (let id = 0; id < 720; id++) {
       const colors = groupColorStyle(id, '分组')
-      for (const [foreground, background] of [['--group-color', '--group-tint'], ['--group-dark-color', '--group-dark-tint']]) {
-        const values = [luminance(colors[foreground as keyof typeof colors]), luminance(colors[background as keyof typeof colors])].sort((a, b) => b - a)
-        expect((values[0] + 0.05) / (values[1] + 0.05)).toBeGreaterThanOrEqual(4.5)
+      for (const [foreground, background, surfaces] of [['--group-color', '--group-tint', lightSurfaces], ['--group-dark-color', '--group-dark-tint', darkSurfaces]] as const) {
+        for (const surface of surfaces) {
+          const tint = composite(colors[background as keyof typeof colors], surface)
+          const text = composite(colors[foreground as keyof typeof colors], surface)
+          const values = [luminance(text), luminance(tint)].sort((a, b) => b - a)
+          expect((values[0] + 0.05) / (values[1] + 0.05)).toBeGreaterThanOrEqual(4.5)
+        }
       }
     }
   })

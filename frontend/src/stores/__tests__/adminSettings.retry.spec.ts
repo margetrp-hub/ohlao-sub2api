@@ -2,29 +2,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAdminSettingsStore } from '../adminSettings'
 
-const mocks = vi.hoisted(() => ({ getSettings: vi.fn(), getConfig: vi.fn() }))
-vi.mock('@/api', () => ({ adminAPI: { settings: { getSettings: mocks.getSettings }, payment: { getConfig: mocks.getConfig } } }))
+// adminSettings store 已改为单次请求 /admin/settings/workspace，payment_enabled 随工作区设置一起返回。
+const mocks = vi.hoisted(() => ({ getWorkspaceSettings: vi.fn() }))
+vi.mock('@/api', () => ({ adminAPI: { settings: { getWorkspaceSettings: mocks.getWorkspaceSettings } } }))
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   setActivePinia(createPinia())
-  mocks.getSettings.mockResolvedValue({ ops_monitoring_enabled: true, custom_menu_items: [{ id: 'custom', title: 'Custom' }] })
-  mocks.getConfig.mockResolvedValue({ data: { enabled: true } })
+  mocks.getWorkspaceSettings.mockResolvedValue({
+    ops_monitoring_enabled: true,
+    payment_enabled: true,
+    custom_menu_items: [{ id: 'custom', title: 'Custom' }]
+  })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear() })
 
 describe('admin settings fetch retry', () => {
-  it.each(['settings', 'payment'])('retries a failed initial %s request without forcing a refresh', async (source) => {
-    const request = source === 'settings' ? mocks.getSettings : mocks.getConfig
-    request.mockRejectedValueOnce(new Error('Temporarily unavailable'))
+  it('retries a failed initial workspace settings request without forcing a refresh', async () => {
+    mocks.getWorkspaceSettings.mockRejectedValueOnce(new Error('Temporarily unavailable'))
     const store = useAdminSettingsStore()
     await store.fetch()
     expect(store.loaded).toBe(false)
     expect(store.loading).toBe(false)
     await store.fetch()
-    expect(mocks.getSettings).toHaveBeenCalledTimes(2)
-    expect(mocks.getConfig).toHaveBeenCalledTimes(2)
+    expect(mocks.getWorkspaceSettings).toHaveBeenCalledTimes(2)
     expect(store.loaded).toBe(true)
     expect(store.paymentEnabled).toBe(true)
     expect(store.customMenuItems).toEqual([{ id: 'custom', title: 'Custom' }])
@@ -33,7 +35,7 @@ describe('admin settings fetch retry', () => {
   it('keeps cached values visible when the initial request fails', async () => {
     localStorage.setItem('ops_monitoring_enabled_cached', 'false')
     localStorage.setItem('payment_enabled_cached', 'true')
-    mocks.getSettings.mockRejectedValueOnce(new Error('Offline'))
+    mocks.getWorkspaceSettings.mockRejectedValueOnce(new Error('Offline'))
     const store = useAdminSettingsStore()
     await store.fetch()
     expect(store.opsMonitoringEnabled).toBe(false)
@@ -45,7 +47,6 @@ describe('admin settings fetch retry', () => {
     const store = useAdminSettingsStore()
     await store.fetch()
     await store.fetch()
-    expect(mocks.getSettings).toHaveBeenCalledTimes(1)
-    expect(mocks.getConfig).toHaveBeenCalledTimes(1)
+    expect(mocks.getWorkspaceSettings).toHaveBeenCalledTimes(1)
   })
 })

@@ -12,7 +12,11 @@ const { listRequestDetails, listAccounts, viewport } = vi.hoisted(() => ({
   viewport: { desktop: true },
 }))
 
-vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(viewport.desktop) }))
+// 仅替换 useMediaQuery；PearlOpsOverview 还依赖 useDocumentVisibility 等其它真实导出
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@vueuse/core')>(),
+  useMediaQuery: () => ref(viewport.desktop),
+}))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listRequestDetails } }))
 vi.mock('@/api/admin/accounts', () => ({ accountsAPI: { list: listAccounts } }))
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))
@@ -73,9 +77,9 @@ describe('Ops request latency details', () => {
       props: { overview: {} as OpsDashboardOverview, platform: '', groupId: null, timeRange: '1h', queryMode: 'auto', loading: false, lastUpdated: null },
     })
     await flushPromises()
+    // 延迟卡片的「详情」按钮现为纯图标按钮，通过 aria-label（行标签 + 详情）定位
     const button = wrapper.findAll('button').find((item) =>
-      item.text() === 'admin.ops.requestDetails.details' &&
-      item.element.parentElement?.textContent?.includes('TTFT'),
+      item.attributes('aria-label') === 'TTFT admin.ops.requestDetails.details',
     )
     expect(button).toBeDefined()
     await button!.trigger('click')

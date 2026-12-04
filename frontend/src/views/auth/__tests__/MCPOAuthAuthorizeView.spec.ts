@@ -40,7 +40,8 @@ function render() {
 // Closed panels linger in the DOM until their leave transition ends (two rAF frames in jsdom),
 // so close any open panel first, wait it out, and expect exactly one portal afterwards.
 async function openDropdown(wrapper: VueWrapper, id: string) {
-  for (const trigger of wrapper.findAll('button[aria-haspopup="true"]')) {
+  // Select 现由 PearlSelect（reka Popover）实现，触发器的 aria-haspopup 不再是 "true"，按 aria-expanded 关闭已打开的面板
+  for (const trigger of wrapper.findAll('button[aria-haspopup][aria-expanded="true"]')) {
     if (trigger.attributes('aria-expanded') === 'true') await trigger.trigger('click')
   }
   await nextTick()

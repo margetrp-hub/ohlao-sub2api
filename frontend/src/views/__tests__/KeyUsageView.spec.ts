@@ -179,6 +179,7 @@ describe('KeyUsageView daily detail', () => {
         stubs: {
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true,
+          UiThemeSwitcher: true,
           Icon: true,
         },
       },
@@ -223,6 +224,7 @@ describe('KeyUsageView daily detail', () => {
         stubs: {
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true,
+          UiThemeSwitcher: true,
           Icon: true,
         },
       },
@@ -277,6 +279,7 @@ describe('KeyUsageView subscription feature flag', () => {
         stubs: {
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true,
+          UiThemeSwitcher: true,
           Icon: true,
         },
       },

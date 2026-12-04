@@ -12,9 +12,10 @@ const appStoreMocks = vi.hoisted(() => ({
 vi.mock('@/utils/ipGeoLookup', () => ipGeoMocks)
 vi.mock('@/stores/app', () => ({ useAppStore: () => appStoreMocks }))
 
-import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { PopoverContent } from 'reka-ui'
 
 import en from '@/i18n/locales/en/admin/resources'
 import zh from '@/i18n/locales/zh/admin/resources'
@@ -44,6 +45,8 @@ const messages: Record<string, string> = {
   'usage.outputTokenPrice': 'Output price',
   'usage.perMillionTokens': '/ 1M tokens',
   'usage.serviceTier': 'Service tier',
+  'usage.settledTier': 'Service tier',
+  'usage.tierSubtotal': 'Tier subtotal',
   'usage.serviceTierPriority': 'Fast',
   'usage.serviceTierUltrafast': 'Ultrafast',
   'usage.serviceTierFlex': 'Flex',
@@ -144,17 +147,47 @@ const baseImageRow = {
   image_size_breakdown: null,
 }
 
+// 用量明细浮层已改为 UsageMetricPopover（reka-ui Popover）：点击带 aria-label 的 .pearl-usage-info 触发按钮后渲染 .pearl-usage-popover。
+// 浮层经 PopoverPortal 传送到 body，因此需要挂载到 document 且不能 stub Teleport。
+const detailWrappers: VueWrapper[] = []
+afterEach(() => {
+  for (const wrapper of detailWrappers.splice(0)) {
+    if (!wrapper.vm.$.isUnmounted) wrapper.unmount()
+  }
+})
+
+function mountDetailTable(options: { props: Record<string, unknown>; global?: { stubs?: Record<string, unknown> } }) {
+  const stubs: Record<string, unknown> = { ...(options.global?.stubs ?? {}) }
+  delete stubs.Teleport
+  const wrapper = mount(UsageTable, { props: options.props as never, attachTo: document.body, global: { stubs } })
+  detailWrappers.push(wrapper)
+  return wrapper
+}
+
+async function openUsageDetail(wrapper: VueWrapper, title: string): Promise<HTMLElement> {
+  const button = wrapper.findAll('button.pearl-usage-info').find(item => item.attributes('aria-label')?.startsWith(title))
+  expect(button, `missing ${title} trigger`).toBeDefined()
+  await button!.trigger('click')
+  await nextTick()
+  await flushPromises()
+  let detail: HTMLElement | null = null
+  await vi.waitFor(() => {
+    const inline = wrapper.find('.pearl-usage-popover')
+    detail = inline.exists() ? inline.element as HTMLElement : document.querySelector<HTMLElement>('.pearl-usage-popover')
+    expect(detail).not.toBeNull()
+  })
+  return detail!
+}
+
 describe('admin UsageTable tooltip', () => {
   it('shows the two OpenAI cache-write buckets without Anthropic lifetime labels', async () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_creation_tokens: 2399, cache_creation_30m_tokens: 9, cache_creation_12h_tokens: 2390 }
-    const wrapper = mount(UsageTable, {
+    const wrapper = mountDetailTable({
       props: { data: [row], loading: false, columns: [] },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     try {
-      await wrapper.find('.group.relative').trigger('mouseenter')
-      await nextTick()
-      const text = wrapper.get('.fixed').text()
+      const text = (await openUsageDetail(wrapper, 'usage.tokenDetails')).textContent ?? ''
       expect(text).toContain('30m')
       expect(text).toContain('12h')
       expect(text).toContain('2,390')
@@ -294,45 +327,32 @@ describe('admin UsageTable tooltip', () => {
     [0.5, '0.50x'],
     [undefined, '1.00x'],
   ])('shows the stored user rate %s in cost details', async (rate, expected) => {
-    const wrapper = mount(UsageTable, {
+    const wrapper = mountDetailTable({
       props: { data: [{ ...baseImageRow, rate_multiplier: rate }], loading: false, columns: [] },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
-    const triggers = wrapper.findAll('.group.relative')
-    await triggers[triggers.length - 1].trigger('mouseenter')
-    const rateLabel = wrapper.get('.fixed').findAll('span').find(span => span.text() === 'Rate')!
-    expect(rateLabel.element.parentElement?.textContent).toContain(expected)
+    const detail = await openUsageDetail(wrapper, 'Cost Breakdown')
+    const rateLabel = [...detail.querySelectorAll('span')].find(span => span.textContent?.trim() === 'Rate')!
+    expect(rateLabel.parentElement?.textContent).toContain(expected)
     wrapper.unmount()
   })
 
   it('keeps the cost tooltip inside a narrow mobile viewport', async () => {
-    const originalWidth = window.innerWidth
-    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      // 浮层宽 260，触发图标贴在 375px 视口右侧
-      if (this.classList.contains('fixed')) return { left: 0, top: 0, right: 260, bottom: 200, width: 260, height: 200 } as DOMRect
-      return { left: 340, top: 100, right: 356, bottom: 116, width: 16, height: 16 } as DOMRect
-    })
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
-    const wrapper = mount(UsageTable, {
+    // 浮层定位已交给 reka-ui Popover（floating-ui）：靠 collision-padding 贴边避让，宽度由
+    // .pearl-usage-popover 的 width:min(340px, calc(100vw - 24px)) 限制在视口内。
+    const wrapper = mountDetailTable({
       props: { data: [{ ...baseImageRow, billing_mode: 'token', image_count: 0, input_cost: 0.01, input_tokens: 100 }], loading: false, columns: [] },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
     try {
-      const triggers = wrapper.findAll('.group.relative')
-      await triggers[triggers.length - 1].trigger('mouseenter')
-      await nextTick()
-      await nextTick()
-      const style = wrapper.get('.fixed').attributes('style') ?? ''
-      const left = Number(style.match(/left:\s*([\d.]+)px/)?.[1])
-      const top = Number(style.match(/top:\s*([\d.]+)px/)?.[1])
-      expect(left).toBe(340 - 8 - 260)
-      expect(left + 260).toBeLessThanOrEqual(375)
-      // 与图标垂直居中（108 - 100），再夹到视口上边距 8
-      expect(top).toBe(8)
+      const detail = await openUsageDetail(wrapper, 'Cost Breakdown')
+      const content = wrapper.findComponent(PopoverContent)
+      expect(content.exists()).toBe(true)
+      expect(content.props('collisionPadding')).toBe(12)
+      expect(content.props('side')).toBe('bottom')
+      expect(detail.classList.contains('pearl-usage-popover')).toBe(true)
     } finally {
       wrapper.unmount()
-      rectSpy.mockRestore()
-      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth })
     }
   })
 
@@ -352,7 +372,7 @@ describe('admin UsageTable tooltip', () => {
       output_tokens: 101,
     }
 
-    const wrapper = mount(UsageTable, {
+    const wrapper = mountDetailTable({
       props: {
         data: [row],
         loading: false,
@@ -368,11 +388,7 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
-    const tooltipTriggers = wrapper.findAll('.group.relative')
-    await tooltipTriggers[tooltipTriggers.length - 1].trigger('mouseenter')
-    await nextTick()
-
-    const text = wrapper.text()
+    const text = (await openUsageDetail(wrapper, 'Cost Breakdown')).textContent ?? ''
     expect(text).toContain('Service tier')
     expect(text).toContain('Fast')
     expect(text).toContain('Rate')
@@ -402,13 +418,12 @@ describe('admin UsageTable tooltip', () => {
       account_stats_cost: 0.00000012,
       account_rate_multiplier: 1.5,
     }
-    const wrapper = mount(UsageTable, {
+    const wrapper = mountDetailTable({
       props: { data: [row], loading: false, columns: [] },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
-    const triggers = wrapper.findAll('.group.relative')
-    await triggers[triggers.length - 1].trigger('mouseenter')
-    const amounts = wrapper.get('.fixed').findAll('span').map(span => span.text())
+    const detail = await openUsageDetail(wrapper, 'Cost Breakdown')
+    const amounts = [...detail.querySelectorAll('span')].map(span => span.textContent?.trim() ?? '')
     expect(amounts).toEqual(expect.arrayContaining([
       '$0.00000001', '$0.00000002', '$0.00000003', '$0.00000004',
       '$0.00000005', '$0.00000006', '$0.00000022', '$0.00000042', '$0.00000018',
@@ -418,7 +433,7 @@ describe('admin UsageTable tooltip', () => {
   })
 
   it('uses eight decimal places for missing cost values', async () => {
-    const wrapper = mount(UsageTable, {
+    const wrapper = mountDetailTable({
       props: {
         data: [{ ...baseImageRow, billing_mode: 'per_request', image_count: 0, total_cost: undefined, actual_cost: undefined }],
         loading: false,
@@ -426,10 +441,11 @@ describe('admin UsageTable tooltip', () => {
       },
       global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
     })
-    const triggers = wrapper.findAll('.group.relative')
-    await triggers[triggers.length - 1].trigger('mouseenter')
-    const amounts = wrapper.get('.fixed').findAll('span').map(span => span.text()).filter(text => text.startsWith('$'))
-    expect(amounts).toEqual(['$0.00000000', '$0.00000000', '$0.00000000', '$0.00000000'])
+    const detail = await openUsageDetail(wrapper, 'Cost Breakdown')
+    const values = [...detail.querySelectorAll('span')].map(span => span.textContent?.trim() ?? '')
+    // 缺失的单价/小计/用户扣费显示为「—」而不是伪造的 $0；账号计费按 0 回退仍保留 8 位小数
+    expect(values.filter(text => text.startsWith('$'))).toEqual(['$0.00000000'])
+    expect(values.filter(text => text === '—')).toHaveLength(3)
     wrapper.unmount()
   })
 
@@ -685,7 +701,7 @@ describe('admin UsageTable tooltip', () => {
       expected: ['legacy unstandardized: 512x512', 'Legacy record', 'unknown'],
     },
   ])('shows image usage metadata for $name', async ({ row, expected }) => {
-    const wrapper = mount(UsageTable, {
+    const wrapper = mountDetailTable({
       props: {
         data: [row],
         loading: false,
@@ -701,10 +717,7 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
-    await wrapper.find('.group.relative').trigger('mouseenter')
-    await nextTick()
-
-    const text = wrapper.text()
+    const text = (await openUsageDetail(wrapper, 'Cost Breakdown')).textContent ?? ''
     expect(text).toContain('Image count')
     expect(text).toContain('Billing size')
     expect(text).toContain('Size source')
@@ -718,7 +731,7 @@ describe('admin UsageTable tooltip', () => {
   })
 
   it('displays historical image rows with missing billing_mode as image usage without a 2K fallback', async () => {
-    const wrapper = mount(UsageTable, {
+    const wrapper = mountDetailTable({
       props: {
         data: [
           {
@@ -745,10 +758,8 @@ describe('admin UsageTable tooltip', () => {
       },
     })
 
-    await wrapper.find('.group.relative').trigger('mouseenter')
-    await nextTick()
-
-    const text = wrapper.text()
+    const detailText = (await openUsageDetail(wrapper, 'Cost Breakdown')).textContent ?? ''
+    const text = wrapper.text() + detailText
     expect(text).toContain('Image')
     expect(text).toContain('Image count')
     expect(text).toContain('Per-image price')

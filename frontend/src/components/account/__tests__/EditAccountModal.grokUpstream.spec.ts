@@ -75,7 +75,8 @@ vi.mock('@/api/admin', () => ({
     },
     settings: {
       getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
-      getSettings: vi.fn().mockResolvedValue({})
+      getSettings: vi.fn().mockResolvedValue({}),
+      getWorkspaceSettings: vi.fn().mockResolvedValue({})
     },
     tlsFingerprintProfiles: {
       list: vi.fn().mockResolvedValue([])

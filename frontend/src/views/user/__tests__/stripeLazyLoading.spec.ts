@@ -24,10 +24,10 @@ describe('Stripe lazy-loading contract', () => {
   it('keeps Stripe out of the shared vendor chunk', () => {
     const viteConfig = readFrontendFile('vite.config.ts')
     const stripeRule = viteConfig.indexOf("id.includes('/@stripe/stripe-js/')")
-    const miscFallback = viteConfig.indexOf("return 'vendor-misc'")
 
     expect(stripeRule).toBeGreaterThan(-1)
-    expect(viteConfig.slice(stripeRule, miscFallback)).toContain("return 'vendor-stripe'")
-    expect(stripeRule).toBeLessThan(miscFallback)
+    expect(viteConfig.slice(stripeRule, stripeRule + 120)).toContain("return 'vendor-stripe'")
+    // 通用兆底 vendor-misc 分包已移除，其余依赖跟随实际消费方；不得重新引入把 Stripe 并入的公共 chunk
+    expect(viteConfig).not.toContain("return 'vendor-misc'")
   })
 })

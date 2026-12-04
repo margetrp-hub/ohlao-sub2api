@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -71,7 +71,8 @@ vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key })
+    // GroupBillingSummary 用 locale 格式化金额
+    useI18n: () => ({ t: (key: string) => key, locale: ref('zh-CN') })
   }
 })
 
@@ -140,7 +141,8 @@ const DataTableStub = defineComponent({
   props: {
     data: { type: Array, default: () => [] },
     columns: { type: Array, default: () => [] },
-    loading: { type: Boolean, default: false }
+    loading: { type: Boolean, default: false },
+    error: { type: Boolean, default: false }
   },
   template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>'
 })
@@ -298,7 +300,8 @@ describe('GroupsView duplicate action', () => {
     await flushPromises()
 
     expect(showSuccess).toHaveBeenCalledWith('admin.groups.duplicateSuccess')
-    expect(showError).toHaveBeenCalledWith('admin.groups.failedToLoad')
+    // 列表刷新失败改为由表格内联错误态（带重试）展示，不再弹 toast
+    expect(wrapper.findComponent(DataTableStub).props('error')).toBe(true)
     expect(showError).not.toHaveBeenCalledWith('admin.groups.duplicateFailed')
     wrapper.unmount()
   })

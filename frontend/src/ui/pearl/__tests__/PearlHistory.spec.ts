@@ -46,7 +46,10 @@ describe('account request strips', () => {
   const items = ['success','error','unknown'].map((outcome,index) => ({id:String(index),request_id:'request-'+index,outcome:outcome as 'success'|'error'|'unknown',model:'model',duration_ms:500,status_code:index===1?502:null,reason:index===2?'ws_outcome_unlinked':'',created_at:'2026-11-10T12:00:00Z'}))
   wrapper=mount(AccountRecentRequests,{props:{items},global:{plugins:plugins(),stubs:{PopoverPortal:{template:'<div><slot /></div>'}}}})
   expect(wrapper.text()).toContain('1/3')
-  expect(wrapper.findAll('.is-empty')).toHaveLength(7)
+  // 空位不再渲染为 .is-empty 节点，而是由条带背景的中性色块占位；3 条样本靠右从第 8 列开始排列，左侧 7 格为空
+  const blocks = wrapper.findAll('button.request-block')
+  expect(blocks).toHaveLength(3)
+  expect(blocks.map(block => (block.element as HTMLElement).style.gridColumn)).toEqual(['8', '9', '10'])
   expect(wrapper.findAll('.is-success')).toHaveLength(1)
   await wrapper.get('button.is-unknown').trigger('focus')
   await flushPromises()

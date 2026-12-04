@@ -40,6 +40,13 @@ export interface SubsiteVerifyDNSResult {
   domain: SubsiteDomain
   verified: boolean
   method: string
+  txt_verified?: boolean
+  txt_host?: string
+  txt_value?: string
+  routing_matched?: boolean
+  routing_method?: string
+  resolved_target?: string
+  cname_target?: string
 }
 
 export interface SubsiteDomainCNAMECheckResult {

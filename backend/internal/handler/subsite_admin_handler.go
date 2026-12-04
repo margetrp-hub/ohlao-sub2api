@@ -128,7 +128,8 @@ func (h *SubsiteAdminHandler) AddDomain(c *gin.Context) {
 	response.Created(c, dom)
 }
 
-// VerifyDomainDNS verifies DNS ownership (CNAME/A routing match or TXT fallback) and activates if permitted.
+// VerifyDomainDNS verifies DNS ownership: TXT (_ohlao-verify.<domain>) is mandatory and the domain
+// must route to the platform via CNAME or A/AAAA records; activates the domain if permitted.
 // POST /api/v1/subsite-admin/domains/:id/verify-dns
 func (h *SubsiteAdminHandler) VerifyDomainDNS(c *gin.Context) {
 	subsite, actorID, ok := requireOwnedSubsiteContext(c)
@@ -139,17 +140,28 @@ func (h *SubsiteAdminHandler) VerifyDomainDNS(c *gin.Context) {
 	if !ok {
 		return
 	}
-	dom, method, err := h.subsiteService.VerifyOwnerDomainDNS(c.Request.Context(), subsite, domainID, actorID, ip.GetClientIP(c))
+	dom, result, err := h.subsiteService.VerifyOwnerDomainDNS(c.Request.Context(), subsite, domainID, actorID, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
 	verified := dom != nil && dom.DNSVerifiedAt != nil
-	response.Success(c, gin.H{
+	payload := gin.H{
 		"domain":   dom,
 		"verified": verified,
-		"method":   method,
-	})
+		"method":   "",
+	}
+	if result != nil {
+		payload["method"] = result.Method
+		payload["txt_verified"] = result.TXTVerified
+		payload["txt_host"] = result.TXTHost
+		payload["txt_value"] = result.TXTValue
+		payload["routing_matched"] = result.RoutingMatched
+		payload["routing_method"] = result.RoutingMethod
+		payload["resolved_target"] = result.ResolvedTarget
+		payload["cname_target"] = result.CnameTarget
+	}
+	response.Success(c, payload)
 }
 
 // CheckDomainCNAME performs live DNS CNAME/A resolution check for the domain.

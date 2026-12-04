@@ -36,11 +36,15 @@ const stores = vi.hoisted(() => ({
     customMenuItems: [] as [],
     reset: vi.fn(),
   },
+  payment: {
+    reset: vi.fn(),
+  },
 }))
 
 vi.mock('@/stores', () => ({
   useAppStore: () => stores.app,
   useAuthStore: () => stores.auth,
+  usePaymentStore: () => stores.payment,
   useSubscriptionStore: () => stores.subscriptions,
   useAnnouncementStore: () => stores.announcements,
   useAdminComplianceStore: () => stores.adminCompliance,

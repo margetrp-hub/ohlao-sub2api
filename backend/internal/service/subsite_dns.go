@@ -465,6 +465,10 @@ func recordsContainSubsiteVerifyToken(records []string, token string) bool {
 
 // VerifySubsiteDomainDNS verifies CNAME/A-record routing to expectedCnameTarget (TXT-free primary)
 // or falls back to _ohlao-verify.<domain> TXT verification.
+//
+// 仅保留给 TLS ask（Caddy 按需签证书）使用：调用方必须先确认域名已具备 DNSVerifiedAt。
+// 已上线的分站域名不要求补 TXT，证书续签沿用该“CNAME 或 TXT”的旧语义以免现有分站掉线。
+// 新域名的归属验证必须走 VerifySubsiteDomainOwnership（TXT 必选 + 路由指向）。
 func VerifySubsiteDomainDNS(
 	ctx context.Context,
 	resolver SubsiteDNSResolver,
@@ -513,4 +517,118 @@ func VerifySubsiteDomainDNS(
 		return "", false, txtErr
 	}
 	return "", false, nil
+}
+
+// SubsiteDomainOwnershipResult 描述一次分站自定义域名归属验证的完整结果。
+// 归属由 TXT 记录证明（必选），流量接入由 CNAME 或 A/AAAA 记录证明（必选，未配置 CNAME 目标时跳过）。
+type SubsiteDomainOwnershipResult struct {
+	Verified       bool   `json:"verified"`
+	Method         string `json:"method"`
+	TXTVerified    bool   `json:"txt_verified"`
+	TXTHost        string `json:"txt_host"`
+	TXTValue       string `json:"txt_value"`
+	RoutingMatched bool   `json:"routing_matched"`
+	RoutingMethod  string `json:"routing_method"`
+	ResolvedTarget string `json:"resolved_target,omitempty"`
+	CnameTarget    string `json:"cname_target,omitempty"`
+}
+
+// SubsiteDomainTXTHost 返回域名归属验证所需的 TXT 主机记录（不含末尾点）。
+func SubsiteDomainTXTHost(normalizedDomain string) string {
+	return SubsiteDNSVerifyTXTPrefix + normalizedDomain
+}
+
+// SubsiteDomainTXTValue 返回推荐填写的 TXT 记录值。
+func SubsiteDomainTXTValue(token string) string {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return ""
+	}
+	return "ohlao-verify=" + token
+}
+
+func lookupSubsiteVerifyTXT(ctx context.Context, resolver SubsiteDNSResolver, normalizedDomain, token string) (bool, error) {
+	txtHost := ensureAbsoluteDNSName(SubsiteDomainTXTHost(normalizedDomain))
+	lookupCtx, cancel := context.WithTimeout(ctx, subsiteDNSLookupTimeout)
+	records, txtErr := resolver.LookupTXT(lookupCtx, txtHost)
+	cancel()
+	if txtErr == nil && recordsContainSubsiteVerifyToken(records, token) {
+		return true, nil
+	}
+	if fallback, ok := resolver.(subsiteFallbackDNSResolver); ok && fallback != nil {
+		fbRecords, fbErr := fallback.LookupTXTFallback(ctx, txtHost)
+		if fbErr == nil {
+			return recordsContainSubsiteVerifyToken(fbRecords, token), nil
+		}
+		if txtErr == nil {
+			txtErr = fbErr
+		}
+	}
+	return false, txtErr
+}
+
+// VerifySubsiteDomainOwnership 执行新域名的强制归属验证：
+//  1. 必须在 _ohlao-verify.<domain> 配置包含验证令牌的 TXT 记录（证明归属）；
+//  2. 必须将域名 CNAME 指向平台目标，或 A/AAAA 全部落在目标解析出的公网 IP 集合内（证明接入）。
+//
+// 由于 TXT 已证明归属，根域名可以使用 A 记录（或 CNAME 拉平）接入，不再存在“裸 A 记录抢绑”的风险。
+// CNAME 目标未配置时跳过路由检查（仅开发/测试环境）。DNS 查询失败一律按未验证处理，错误原样返回供日志使用。
+func VerifySubsiteDomainOwnership(
+	ctx context.Context,
+	resolver SubsiteDNSResolver,
+	domain string,
+	expectedToken string,
+	expectedCnameTarget string,
+) (SubsiteDomainOwnershipResult, error) {
+	var res SubsiteDomainOwnershipResult
+	normalizedDomain, normErr := NormalizeSubsiteDomain(domain)
+	if normErr != nil {
+		return res, normErr
+	}
+	if resolver == nil {
+		resolver = NewDefaultSubsiteDNSResolver()
+	}
+	token := strings.TrimSpace(expectedToken)
+	cnameTarget := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(expectedCnameTarget), "."))
+	res.TXTHost = SubsiteDomainTXTHost(normalizedDomain)
+	res.TXTValue = SubsiteDomainTXTValue(token)
+	res.CnameTarget = cnameTarget
+
+	var firstErr error
+	if token != "" {
+		ok, err := lookupSubsiteVerifyTXT(ctx, resolver, normalizedDomain, token)
+		res.TXTVerified = ok
+		if err != nil && !ok {
+			firstErr = err
+		}
+	}
+
+	if cnameTarget == "" {
+		res.RoutingMatched = true
+		res.RoutingMethod = "skipped"
+	} else {
+		method, resolved, matched := matchSubsiteDomainRoutingTarget(ctx, resolver, normalizedDomain, cnameTarget)
+		res.ResolvedTarget = resolved
+		if matched {
+			res.RoutingMatched = true
+			res.RoutingMethod = method
+		} else {
+			domainIPs := lookupSubsitePublicIPSet(ctx, resolver, normalizedDomain)
+			targetIPs := lookupSubsitePublicIPSet(ctx, resolver, cnameTarget)
+			if ipSetIsNonEmptySubset(domainIPs, targetIPs) {
+				res.RoutingMatched = true
+				res.RoutingMethod = "a"
+			}
+		}
+	}
+
+	res.Verified = res.TXTVerified && res.RoutingMatched
+	if res.Verified {
+		if res.RoutingMethod == "skipped" {
+			res.Method = "txt"
+		} else {
+			res.Method = "txt+" + res.RoutingMethod
+		}
+	}
+	return res, firstErr
 }

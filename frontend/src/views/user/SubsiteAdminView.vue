@@ -164,6 +164,16 @@
           <div class="pearl-account-surface p-5">
             <h3 class="text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.domains.cnameGuideTitle') }}</h3>
             <p class="mt-1 text-xs leading-relaxed text-[var(--muted)]">{{ t('subsite.workspace.domains.cnameGuideDesc') }}</p>
+            <div class="mt-3 grid gap-2.5 sm:grid-cols-2">
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                <p class="text-xs font-semibold text-[var(--text)]">{{ t('subsite.workspace.domains.step1Title') }}</p>
+                <p class="mt-1 text-xs leading-relaxed text-[var(--muted)]">{{ t('subsite.workspace.domains.step1Desc') }}</p>
+              </div>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                <p class="text-xs font-semibold text-[var(--text)]">{{ t('subsite.workspace.domains.step2Title') }}</p>
+                <p class="mt-1 text-xs leading-relaxed text-[var(--muted)]">{{ t('subsite.workspace.domains.step2Desc') }}</p>
+              </div>
+            </div>
             <div v-if="overview.cname_target" class="mt-3 flex flex-wrap items-center gap-2">
               <span class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.domains.cnameTargetLabel') }}:</span>
               <code class="rounded bg-[var(--surface-soft)] px-2.5 py-1 font-mono text-xs text-[var(--text)]">
@@ -206,7 +216,45 @@
                   <td colspan="5" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
                 </tr>
                 <tr v-for="dom in overview.domains" :key="dom.id">
-                  <td class="px-4 py-3 font-mono text-sm font-medium">{{ dom.domain }}</td>
+                  <td class="px-4 py-3 align-top">
+                    <div class="font-mono text-sm font-medium">{{ dom.domain }}</div>
+                    <div
+                      v-if="!dom.dns_verified_at && dom.verify_token && dom.status !== 'disabled' && dom.status !== 'revoked'"
+                      class="mt-2 space-y-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-2.5 text-xs"
+                    >
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[var(--muted)]">{{ t('subsite.workspace.domains.txtHostLabel') }}:</span>
+                        <code class="rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text)]">
+                          _ohlao-verify.{{ dom.domain }}
+                        </code>
+                        <button
+                          type="button"
+                          class="btn btn-secondary px-1.5 py-0.5 text-[11px]"
+                          data-testid="copy-txt-host"
+                          @click="copyTextValue(`_ohlao-verify.${dom.domain}`)"
+                        >
+                          <Copy :size="11" />
+                          <span>{{ t('subsite.common.copy') }}</span>
+                        </button>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[var(--muted)]">{{ t('subsite.workspace.domains.txtValueLabel') }}:</span>
+                        <code class="rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text)]">
+                          ohlao-verify={{ dom.verify_token }}
+                        </code>
+                        <button
+                          type="button"
+                          class="btn btn-secondary px-1.5 py-0.5 text-[11px]"
+                          data-testid="copy-txt-value"
+                          @click="copyTextValue(`ohlao-verify=${dom.verify_token}`)"
+                        >
+                          <Copy :size="11" />
+                          <span>{{ t('subsite.common.copy') }}</span>
+                        </button>
+                      </div>
+                      <p class="text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.domains.txtPrefixTip') }}</p>
+                    </div>
+                  </td>
                   <td class="px-4 py-3 text-xs">{{ domainStatusLabel(dom.status) }}</td>
                   <td class="px-4 py-3 text-xs">{{ certStatusLabel(dom.cert_status) }}</td>
                   <td class="px-4 py-3 text-xs">{{ dom.is_primary ? t('subsite.workspace.domains.primaryBadge') : '—' }}</td>
@@ -1875,6 +1923,11 @@ async function copyTarget(): Promise<void> {
   await copyToClipboard(overview.value.cname_target, t('subsite.common.copied'))
 }
 
+async function copyTextValue(value?: string): Promise<void> {
+  if (!value) return
+  await copyToClipboard(value, t('subsite.common.copied'))
+}
+
 async function handleAddDomain(): Promise<void> {
   const domain = newDomainInput.value.trim()
   if (!domain) return
@@ -1896,8 +1949,22 @@ async function verifyDNS(dom: SubsiteDomain): Promise<void> {
   try {
     const res = await subsiteAdminAPI.verifyDomainDNS(dom.id)
     if (res.verified) {
-      appStore.showSuccess(t('subsite.workspace.domains.verifiedOk', { method: res.method || 'cname' }))
+      appStore.showSuccess(t('subsite.workspace.domains.verifiedOk', { method: res.method || 'txt+cname' }))
       await loadOverview()
+    } else if (res.txt_verified === false || (res.txt_verified == null && Boolean(dom.verify_token))) {
+      appStore.showWarning(
+        t('subsite.workspace.domains.verifiedMissingTxt', {
+          host: res.txt_host || `_ohlao-verify.${dom.domain}`,
+          value: res.txt_value || `ohlao-verify=${dom.verify_token || ''}`,
+        }),
+      )
+    } else if (res.txt_verified === true) {
+      appStore.showWarning(
+        t('subsite.workspace.domains.verifiedRoutingPending', {
+          target: res.cname_target || overview.value?.cname_target || 'CNAME',
+          resolved: res.resolved_target || '-',
+        }),
+      )
     } else {
       appStore.showWarning(t('subsite.workspace.domains.verifiedPending', { target: overview.value?.cname_target || 'CNAME' }))
     }

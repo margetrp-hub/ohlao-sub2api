@@ -46,7 +46,10 @@ describe('ops custom time range timezone', () => {
   it('submits the previous real hour without applying the timezone offset twice', async () => {
     const now = new Date(2026, 9, 9, 14, 23)
     const wrapper = await openCustomRange(now)
-    await wrapper.findAll('button').find(button => button.text() === 'common.confirm')!.trigger('click')
+    // 确认按钮现为自定义时间范围表单的 submit 按钮；未挂载到 document 时 jsdom 不会因点击而提交，直接触发表单提交
+    const confirm = wrapper.findAll('button').find(button => button.text() === 'common.confirm')!
+    expect(confirm.attributes('type')).toBe('submit')
+    await wrapper.get('form.po-custom-range').trigger('submit')
     expect(wrapper.emitted('update:customTimeRange')).toEqual([
       [new Date(now.getTime() - 3600000).toISOString(), now.toISOString()]
     ])

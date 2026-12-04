@@ -72,7 +72,8 @@ describe('MonitorQuotaView', () => {
         snapshot: makeSnapshot({ tiers: [{ window: '5h', used_percent: 240 }] }),
       },
     })
-    expect(wrapper.html()).toContain('width: 100%')
+    // 进度条以 transform: scaleX(0-1) 渲染，240% 应被钳制为满格
+    expect(wrapper.html()).toContain('transform: scaleX(1)')
   })
 
   it('shows the plan level badge and multi-currency balances', () => {

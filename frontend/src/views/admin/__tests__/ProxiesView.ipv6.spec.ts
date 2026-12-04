@@ -10,7 +10,8 @@ const source = readFileSync(
 )
 
 function extractRegex(): RegExp {
-  const match = source.match(/const regex =\s*\n?\s*(\/\^\(https\?[^;\n]+\/i)\n/)
+  // 兼容 Windows 下 git autocrlf 检出的 CRLF 换行
+  const match = source.match(/const regex =\s*\n?\s*(\/\^\(https\?[^;\r\n]+\/i)\r?\n/)
   expect(match, 'parseProxyUrl regex not found in ProxiesView.vue').toBeTruthy()
   return new RegExp((match as RegExpMatchArray)[1].slice(1, -2), 'i')
 }

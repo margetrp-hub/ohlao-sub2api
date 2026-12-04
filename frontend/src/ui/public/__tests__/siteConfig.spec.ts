@@ -39,10 +39,10 @@ describe('public site configuration', () => {
       for (const row of section.table?.rows || []) expect(row).toHaveLength(section.table!.headers.length)
       for (const resource of section.resources || []) expect(new URL(resource.href).protocol).toBe('https:')
     }
-    for (const id of ['account', 'api-keys', 'wallet', 'usage-records', 'membership', 'points-binding', 'cline', 'roo-code', 'cherry-studio', 'chatbox', 'dify', 'n8n', 'open-webui', 'cursor', 'sdk-tools']) {
+    for (const id of ['account', 'api-keys', 'wallet', 'usage-records', 'membership', 'points-guide', 'cline', 'roo-code', 'cherry-studio', 'chatbox', 'dify', 'n8n', 'open-webui', 'cursor', 'sdk-tools']) {
       expect(ids.has(id), id).toBe(true)
     }
     expect(docSearchText(pages.find(p => p.id === 'wallet')!)).toContain('冻结金额')
-    expect(docSearchText(pages.find(p => p.id === 'points-binding')!)).toContain('10分钟')
+    expect(docSearchText(pages.find(p => p.id === 'points-guide')!)).toContain('10 分钟')
   })
 })
