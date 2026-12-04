@@ -51,6 +51,10 @@ function load(force = false): Promise<boolean> {
   return pending
 }
 
+export function checkBatchImageAccess(force = false): Promise<boolean> {
+  return load(force)
+}
+
 export function useBatchImageAccess() {
   // Shared navigation survives route changes. Scope cached permissions to the
   // signed-in identity and ignore responses from a retired session/request.

@@ -32,6 +32,7 @@ export type PaymentLaunchKind =
   | 'unhandled'
 
 export interface PaymentRecoverySnapshot {
+  userId?: number
   orderId: number
   amount: number
   qrCode: string
@@ -273,14 +274,15 @@ export function clearPaymentRecoverySnapshot(
 
 export function readPaymentRecoverySnapshot(
   raw: string | null | undefined,
-  options: { now?: number; resumeToken?: string; allowExpiredForStatusCheck?: boolean } = {},
+  options: { now?: number; resumeToken?: string; allowExpiredForStatusCheck?: boolean; expectedUserId?: number | null } = {},
 ): PaymentRecoverySnapshot | null {
   if (!raw) return null
 
   try {
     const parsed = JSON.parse(raw) as Partial<PaymentRecoverySnapshot>
     if (
-      typeof parsed.orderId !== 'number'
+      (parsed.userId != null && typeof parsed.userId !== 'number')
+      || typeof parsed.orderId !== 'number'
       || typeof parsed.amount !== 'number'
       || typeof parsed.qrCode !== 'string'
       || typeof parsed.expiresAt !== 'string'
@@ -311,8 +313,14 @@ export function readPaymentRecoverySnapshot(
     if (options.resumeToken && parsed.resumeToken !== options.resumeToken) {
       return null
     }
+    if (options.expectedUserId !== undefined) {
+      if (typeof options.expectedUserId !== 'number' || options.expectedUserId <= 0 || parsed.userId !== options.expectedUserId) {
+        return null
+      }
+    }
 
     return {
+      userId: parsed.userId,
       orderId: parsed.orderId,
       amount: parsed.amount,
       qrCode: parsed.qrCode,

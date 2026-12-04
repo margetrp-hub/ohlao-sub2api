@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildEmbeddedUrl, detectTheme } from '../embedded-url'
+import {
+  buildEmbeddedUrl,
+  detectTheme,
+  EMBEDDED_AUTH_MESSAGE_TYPE,
+  isTrustedEmbeddedOrigin,
+  postEmbeddedAuthContext,
+} from '../embedded-url'
 
 describe('embedded-url', () => {
   const originalLocation = window.location
@@ -25,9 +31,9 @@ describe('embedded-url', () => {
     vi.restoreAllMocks()
   })
 
-  it('adds embedded query parameters on trusted origins while withholding tokens from third-party origins', () => {
+  it('never leaks session tokens in query parameters even for trusted origins', () => {
     const trusted = buildEmbeddedUrl(
-      'https://app.example.com/checkout?plan=pro',
+      'https://app.example.com/checkout?plan=pro&token=stale-token',
       42,
       'token-123',
       'dark',
@@ -36,7 +42,7 @@ describe('embedded-url', () => {
     const trustedUrl = new URL(trusted)
     expect(trustedUrl.searchParams.get('plan')).toBe('pro')
     expect(trustedUrl.searchParams.get('user_id')).toBe('42')
-    expect(trustedUrl.searchParams.get('token')).toBe('token-123')
+    expect(trustedUrl.searchParams.has('token')).toBe(false)
     expect(trustedUrl.searchParams.get('theme')).toBe('dark')
     expect(trustedUrl.searchParams.get('lang')).toBe('zh-CN')
     expect(trustedUrl.searchParams.get('ui_mode')).toBe('embedded')
@@ -53,6 +59,49 @@ describe('embedded-url', () => {
     const thirdPartyUrl = new URL(thirdParty)
     expect(thirdPartyUrl.searchParams.has('token')).toBe(false)
     expect(thirdPartyUrl.searchParams.get('theme')).toBe('dark')
+  })
+
+  it('rejects wildcard subdomains and untrusted origins while accepting exact allowlisted origins', () => {
+    expect(isTrustedEmbeddedOrigin('https://app.example.com/embed')).toBe(true)
+    expect(isTrustedEmbeddedOrigin('https://sub.app.example.com/embed')).toBe(false)
+    expect(isTrustedEmbeddedOrigin('https://studio.example.net/embed', 'studio.example.net')).toBe(true)
+    expect(isTrustedEmbeddedOrigin('https://evil.studio.example.net/embed', 'studio.example.net')).toBe(false)
+    expect(isTrustedEmbeddedOrigin('https://evil.studio.example.net/embed', '*.studio.example.net')).toBe(false)
+    expect(isTrustedEmbeddedOrigin('http://studio.example.net/embed', 'studio.example.net')).toBe(false)
+  })
+
+  it('posts auth context only via strict targetOrigin postMessage for trusted origins', () => {
+    const postMessage = vi.fn()
+    const frameWindow = { postMessage } as unknown as Window
+
+    expect(
+      postEmbeddedAuthContext(
+        frameWindow,
+        'https://external.example.net/embed',
+        { token: 'jwt-secret', userId: 7, theme: 'dark', lang: 'zh' },
+      ),
+    ).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+
+    expect(
+      postEmbeddedAuthContext(
+        frameWindow,
+        'https://studio.example.net/embed?foo=1',
+        { token: 'jwt-secret', userId: 7, theme: 'dark', lang: 'zh' },
+        'studio.example.net',
+      ),
+    ).toBe(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage).toHaveBeenCalledWith(
+      {
+        type: EMBEDDED_AUTH_MESSAGE_TYPE,
+        userId: 7,
+        token: 'jwt-secret',
+        theme: 'dark',
+        lang: 'zh',
+      },
+      'https://studio.example.net',
+    )
   })
 
   it('omits optional params when they are empty', () => {

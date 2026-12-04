@@ -220,4 +220,34 @@ describe('AccountTestModal', () => {
       mode: 'compact'
     })
   })
+
+  it('aborts an active SSE test stream when unmounted', async () => {
+    let capturedSignal: AbortSignal | undefined
+    const pendingRead = new Promise<{ done: boolean; value: undefined }>(() => {})
+    global.fetch = vi.fn().mockImplementation((_url, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined
+      return Promise.resolve({
+        ok: true,
+        body: {
+          getReader: () => ({
+            read: vi.fn().mockReturnValue(pendingRead),
+            releaseLock: vi.fn(),
+          }),
+        },
+      })
+    }) as any
+
+    const wrapper = mountModal()
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    const startPromise = (wrapper.vm as any).startTest()
+    await flushPromises()
+    expect(capturedSignal).toBeDefined()
+    expect(capturedSignal?.aborted).toBe(false)
+
+    wrapper.unmount()
+    expect(capturedSignal?.aborted).toBe(true)
+    void startPromise
+  })
 })

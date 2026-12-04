@@ -61,8 +61,12 @@ vi.mock('vue-i18n', () => ({
   })
 }))
 
+const setPendingRegistrationPasswordMock = vi.hoisted(() => vi.fn())
 vi.mock('@/stores', () => ({
-  useAuthStore: () => ({ register: (...args: unknown[]) => registerMock(...args) }),
+  useAuthStore: () => ({
+    register: (...args: unknown[]) => registerMock(...args),
+    setPendingRegistrationPassword: (...args: unknown[]) => setPendingRegistrationPasswordMock(...args),
+  }),
   useAppStore: () => appStoreMock
 }))
 
@@ -201,10 +205,11 @@ describe('RegisterView', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
+    expect(setPendingRegistrationPasswordMock).toHaveBeenCalledWith('secret-123')
     expect(JSON.parse(sessionStorage.getItem('register_data')!)).toEqual({
-      email: 'user@example.com',
-      password: 'secret-123'
+      email: 'user@example.com'
     })
+    expect(sessionStorage.getItem('register_data')).not.toContain('secret-123')
     expect(pushMock).toHaveBeenCalledWith('/email-verify')
     expect(registerMock).not.toHaveBeenCalled()
   })

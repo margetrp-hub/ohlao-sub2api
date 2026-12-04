@@ -718,12 +718,12 @@ async function handleRegister(): Promise<void> {
 
     // If email verification is enabled, redirect to verification page
     if (emailVerifyEnabled.value) {
-      // Store registration data in sessionStorage
+      // Keep password strictly in memory; persist only non-sensitive recovery fields.
+      authStore.setPendingRegistrationPassword?.(formData.password)
       sessionStorage.setItem(
         'register_data',
         JSON.stringify({
           email: formData.email,
-          password: formData.password,
           turnstile_token:
             turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
           tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,

@@ -5,7 +5,7 @@ const state = vi.hoisted(() => ({
   auth: { isAuthenticated: true, isAdmin: false, isSimpleMode: false, checkAuth: vi.fn() },
   app: { publicSettingsLoaded: true, cachedPublicSettings: { model_plaza_enabled: true, model_plaza_require_auth: false }, backendModeEnabled: false, fetchPublicSettings: vi.fn() }
 }))
-vi.mock('vue-router', () => ({ createWebHistory: vi.fn(), createRouter: () => ({ beforeEach: (guard: typeof state.guard) => { state.guard = guard }, afterEach: vi.fn(), onError: vi.fn() }) }))
+vi.mock('vue-router', () => ({ createWebHistory: vi.fn(), createRouter: () => ({ beforeEach: (guard: typeof state.guard) => { state.guard = guard }, beforeResolve: vi.fn(), afterEach: vi.fn(), onError: vi.fn() }) }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => state.auth }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => state.app }))
 vi.mock('@/stores/adminCompliance', () => ({ useAdminComplianceStore: vi.fn() }))

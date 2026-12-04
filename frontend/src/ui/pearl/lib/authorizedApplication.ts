@@ -3,7 +3,7 @@ export function authorizeApplicationFrame(destination: string, getToken: () => s
   const target = new URL(destination, host.location.origin)
   if (target.protocol !== 'https:' && !(target.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname))) throw new Error('INSECURE_DESTINATION')
   if (target.username || target.password) throw new Error('INVALID_DESTINATION')
-  for (const key of ['token', 'access_token', 'refresh_token', 'user_id', 'src_url', 'ui_mode']) target.searchParams.delete(key)
+  for (const key of ['token', 'access_token', 'auth_token', 'refresh_token', 'jwt', 'user_id', 'src_url', 'ui_mode']) target.searchParams.delete(key)
   const state = host.crypto.randomUUID()
   target.searchParams.set('ohlao_authorize', '1')
   target.searchParams.set('parent_origin', host.location.origin)

@@ -14,7 +14,14 @@ onBeforeUnmount(() => window.removeEventListener('message', openProfile))
 <template>
   <AppLayout>
     <section class="game-frame" aria-label="活动中心">
-      <iframe ref="frame" src="/game/" title="活动中心" allow="clipboard-write" />
+      <iframe
+        ref="frame"
+        src="/game/"
+        title="活动中心"
+        sandbox="allow-scripts allow-same-origin allow-forms"
+        referrerpolicy="no-referrer"
+        allow="clipboard-write"
+      />
     </section>
   </AppLayout>
 </template>

@@ -141,7 +141,10 @@ async function initStripe(clientSecret: string, publishableKey: string) {
     const stripe = await loadStripe(publishableKey)
     if (!stripe) { error.value = t('payment.stripeLoadFailed'); return }
 
-    const returnUrl = window.location.origin + '/payment/result?order_id=' + orderId + '&status=success'
+    const resultUrl = new URL('/payment/result', window.location.origin)
+    resultUrl.searchParams.set('order_id', String(orderId ?? ''))
+    resultUrl.searchParams.set('status', 'success')
+    const returnUrl = resultUrl.toString()
 
     if (method === 'alipay') {
       // Alipay: redirect this popup to Alipay payment page

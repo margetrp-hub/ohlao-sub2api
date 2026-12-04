@@ -13,7 +13,7 @@ export default {
       ownerBalanceLabel: 'Shared Owner Balance',
       discountRateLabel: 'Enterprise Discount',
       discountNoDiscount: 'Standard (100%)',
-      discountPercentOff: '{rate}x',
+      discountPercentOff: '{off}% OFF',
       todayCostLabel: 'Today Usage',
       monthCostLabel: 'Monthly Usage',
       memberCountLabel: 'Member Cap',

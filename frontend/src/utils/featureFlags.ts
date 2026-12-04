@@ -244,3 +244,59 @@ export function isChannelMonitorUserRankingHidden(): boolean {
   const appStore = useAppStore()
   return Boolean(appStore.cachedPublicSettings?.channel_monitor_hide_user_ranking)
 }
+
+export interface RestrictedRouteRule {
+  readonly prefixes: readonly string[]
+  readonly flag?: FeatureFlagDefinition
+  readonly hideInSimpleMode?: boolean
+  readonly redirectTo?: string
+}
+
+/**
+ * Shared capability matrix aligned with AppSidebar.vue so direct URL navigation
+ * enforces the same feature-flag and simple-mode restrictions as sidebar menus.
+ */
+export const RESTRICTED_ROUTE_RULES: readonly RestrictedRouteRule[] = [
+  { prefixes: ['/keys/connect'], flag: FeatureFlags.modelPlaza, redirectTo: '/keys' },
+  { prefixes: ['/model-plaza', '/catalog'], flag: FeatureFlags.modelPlaza, hideInSimpleMode: true },
+  { prefixes: ['/batch-image', '/docs/batch-image'], hideInSimpleMode: true },
+  { prefixes: ['/usage'], hideInSimpleMode: true },
+  { prefixes: ['/available-channels'], flag: FeatureFlags.availableChannels, hideInSimpleMode: true },
+  { prefixes: ['/monitor'], flag: FeatureFlags.channelMonitor },
+  { prefixes: ['/subscriptions'], flag: FeatureFlags.subscription, hideInSimpleMode: true },
+  { prefixes: ['/purchase', '/orders', '/payment/qrcode'], flag: FeatureFlags.payment, hideInSimpleMode: true },
+  { prefixes: ['/redeem'], hideInSimpleMode: true },
+  { prefixes: ['/affiliate'], flag: FeatureFlags.affiliate, hideInSimpleMode: true },
+  { prefixes: ['/subsite-admin', '/subsite-apply'], flag: FeatureFlags.subsite, hideInSimpleMode: true },
+  { prefixes: ['/tickets'], flag: FeatureFlags.ticket, hideInSimpleMode: true },
+  { prefixes: ['/team'], flag: FeatureFlags.team, hideInSimpleMode: true },
+  { prefixes: ['/settings/mcp'], flag: FeatureFlags.mcp },
+  { prefixes: ['/admin/users'], hideInSimpleMode: true },
+  { prefixes: ['/admin/channels/monitor'], flag: FeatureFlags.channelMonitor, hideInSimpleMode: true },
+  { prefixes: ['/admin/channels'], hideInSimpleMode: true },
+  { prefixes: ['/admin/subscriptions'], flag: FeatureFlags.subscription, hideInSimpleMode: true },
+  { prefixes: ['/admin/plugins'], flag: FeatureFlags.pluginManagement },
+  { prefixes: ['/admin/risk-control', '/admin/prompt-audit'], flag: FeatureFlags.riskControl, redirectTo: '/admin/settings' },
+  { prefixes: ['/admin/redeem'], hideInSimpleMode: true },
+  { prefixes: ['/admin/promo-codes'], hideInSimpleMode: true },
+  { prefixes: ['/admin/affiliates'], flag: FeatureFlags.affiliate, hideInSimpleMode: true },
+  { prefixes: ['/admin/subsites'], flag: FeatureFlags.subsite, hideInSimpleMode: true },
+  { prefixes: ['/admin/tickets'], flag: FeatureFlags.ticket, hideInSimpleMode: true },
+  { prefixes: ['/admin/teams'], flag: FeatureFlags.team, hideInSimpleMode: true },
+  { prefixes: ['/admin/orders'], flag: FeatureFlags.payment, hideInSimpleMode: true },
+  { prefixes: ['/admin/audit-logs'], hideInSimpleMode: true },
+]
+
+export function matchesRoutePrefix(path: string, prefix: string): boolean {
+  return path === prefix || path.startsWith(`${prefix}/`)
+}
+
+export function getMatchingRestrictedRouteRules(path: string): RestrictedRouteRule[] {
+  return RESTRICTED_ROUTE_RULES.filter((rule) =>
+    rule.prefixes.some((prefix) => matchesRoutePrefix(path, prefix)),
+  )
+}
+
+export function isRouteHiddenInSimpleMode(path: string): boolean {
+  return getMatchingRestrictedRouteRules(path).some((rule) => rule.hideInSimpleMode === true)
+}

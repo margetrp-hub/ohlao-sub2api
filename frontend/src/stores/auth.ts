@@ -5,6 +5,7 @@
 
 import { defineStore } from 'pinia'
 import { ref, computed, readonly, onScopeDispose } from 'vue'
+import { clearPaymentRecoverySnapshot, PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 import { createVisiblePolling } from '@/utils/visiblePolling'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
 import type {
@@ -90,6 +91,8 @@ export const useAuthStore = defineStore('auth', () => {
   const tokenExpiresAt = ref<number | null>(null) // 过期时间戳（毫秒）
   const runMode = ref<'standard' | 'simple'>('standard')
   const pendingAuthSession = ref<PendingAuthSessionSummary | null>(null)
+  // In-memory only: keep registration password out of sessionStorage during email verification.
+  const pendingRegistrationPassword = ref<string>('')
   let userRequestVersion = 0
   let userReads = 0
   let lastUserRead = 0
@@ -577,6 +580,7 @@ export const useAuthStore = defineStore('auth', () => {
     for (const key of STUDIO_SESSION_KEYS) {
       localStorage.removeItem(key)
     }
+    clearPaymentRecoverySnapshot(localStorage, PAYMENT_RECOVERY_STORAGE_KEY)
 
     if (options?.preservePendingAuthSession) {
       pendingAuthSession.value = getPersistedPendingAuthSession()
@@ -585,6 +589,15 @@ export const useAuthStore = defineStore('auth', () => {
 
     pendingAuthSession.value = null
     clearPendingAuthSessionStorage()
+    pendingRegistrationPassword.value = ''
+  }
+
+  function setPendingRegistrationPassword(value: string): void {
+    pendingRegistrationPassword.value = value
+  }
+
+  function clearPendingRegistrationPassword(): void {
+    pendingRegistrationPassword.value = ''
   }
 
   onScopeDispose(() => {
@@ -603,6 +616,7 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     runMode: readonly(runMode),
     pendingAuthSession: readonly(pendingAuthSession),
+    pendingRegistrationPassword: readonly(pendingRegistrationPassword),
 
     // Computed
     isAuthenticated,
@@ -620,6 +634,8 @@ export const useAuthStore = defineStore('auth', () => {
     checkAuth,
     refreshUser,
     setPendingAuthSession,
-    clearPendingAuthSession
+    clearPendingAuthSession,
+    setPendingRegistrationPassword,
+    clearPendingRegistrationPassword
   }
 })

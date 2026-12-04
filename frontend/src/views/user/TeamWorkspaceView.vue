@@ -188,7 +188,10 @@
               <p class="mt-1.5 font-mono text-2xl font-semibold" style="color: var(--accent);">
                 {{
                   workspace.team.discount_rate < 1
-                    ? t('team.workspace.discountPercentOff', { rate: (workspace.team.discount_rate * 10).toFixed(1) })
+                    ? t('team.workspace.discountPercentOff', {
+                        rate: (workspace.team.discount_rate * 10).toFixed(1),
+                        off: Math.round((1 - workspace.team.discount_rate) * 100),
+                      })
                     : t('team.workspace.discountNoDiscount')
                 }}
               </p>

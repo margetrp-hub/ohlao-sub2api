@@ -169,4 +169,67 @@ describe('Pearl multi-platform offer comparison', () => {
       ? { path: '/keys/connect', query: { model: 'alpha', group: '43' } }
       : { path: '/login', query: { redirect: '/keys/connect?model=alpha&group=43' } })
   })
+
+  it('renders independent image and video rate multipliers in quick-match cards', async () => {
+    const mediaResponse: ModelPlazaResponse = {
+      description: '',
+      groups: [
+        {
+          id: 99,
+          name: 'media-vip',
+          platform: 'openai',
+          rate_multiplier: 1,
+          user_rate_multiplier: 0.9,
+          image_rate_independent: true,
+          image_rate_multiplier: 0.4,
+          video_rate_independent: true,
+          video_rate_multiplier: 0.6,
+          models: [
+            {
+              name: 'gpt-image-1',
+              platform: 'openai',
+              pricing: {
+                billing_mode: 'image',
+                input_price: null,
+                output_price: null,
+                cache_write_price: null,
+                cache_read_price: null,
+                image_input_price: 0.01,
+                image_output_price: 0.04,
+                per_request_price: null,
+                intervals: [],
+              },
+              official_pricing: null,
+            },
+            {
+              name: 'sora-video',
+              platform: 'openai',
+              pricing: {
+                billing_mode: 'video',
+                input_price: null,
+                output_price: null,
+                cache_write_price: null,
+                cache_read_price: null,
+                image_input_price: null,
+                image_output_price: null,
+                per_request_price: 0.5,
+                intervals: [],
+              },
+              official_pricing: null,
+            },
+          ],
+        } as ModelPlazaGroup,
+      ],
+    }
+    const wrapper = render({ response: mediaResponse }, false)
+    await wrapper.get('input[type="search"]').setValue('gpt-image-1')
+    await flushPromises()
+    expect(wrapper.get('.quick-match-tag').text()).toContain('0.4×')
+    expect(wrapper.get('.quick-match-tag').text()).not.toContain('0.9×')
+
+    await wrapper.get('input[type="search"]').setValue('sora-video')
+    await flushPromises()
+    expect(wrapper.get('.quick-match-tag').text()).toContain('0.6×')
+    expect(wrapper.get('.quick-match-tag').text()).not.toContain('0.9×')
+  })
 })

@@ -7,12 +7,22 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useAdminComplianceStore } from '@/stores/adminCompliance'
+import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
+import { checkBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { checkSubsiteWorkspaceAccess, loadSubsiteApplicationStatus } from '@/composables/useSubsiteWorkspaceAccess'
+import { listMyTeams } from '@/api/teams'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { installPearlNavigationFeedback } from '@/ui/pearl/motion/pageMotion'
 import { initI18n } from '@/i18n'
+import {
+  getMatchingRestrictedRouteRules,
+  isFeatureFlagEnabled,
+  isRouteHiddenInSimpleMode,
+  matchesRoutePrefix,
+} from '@/utils/featureFlags'
 
 /**
  * Route definitions with lazy loading
@@ -918,9 +928,19 @@ const navigationLoading = useNavigationLoadingState()
 installPearlNavigationFeedback(router, navigationLoading)
 // 延迟初始化预加载，传入 router 实例
 let routePrefetch: ReturnType<typeof useRoutePrefetch> | null = null
-const BACKEND_MODE_ALLOWED_PATHS = ['/login', '/key-usage', '/setup', '/payment/result', '/payment/airwallex', '/legal']
+const BACKEND_MODE_ALLOWED_PATHS = [
+  '/login',
+  '/key-usage',
+  '/setup',
+  '/payment/result',
+  '/payment/airwallex',
+  '/payment/stripe',
+  '/payment/stripe-popup',
+  '/legal',
+]
 const BACKEND_MODE_CALLBACK_PATHS = [
   '/auth/callback',
+  '/auth/oauth/callback',
   '/auth/linuxdo/callback',
   '/auth/dingtalk/callback',
   '/auth/dingtalk/email-completion',
@@ -930,8 +950,8 @@ const BACKEND_MODE_CALLBACK_PATHS = [
 ]
 const BACKEND_MODE_PENDING_AUTH_PATHS = ['/register', '/email-verify']
 
-function isBackendModePublicRouteAllowed(path: string, hasPendingAuthSession: boolean): boolean {
-  if (BACKEND_MODE_ALLOWED_PATHS.some((allowedPath) => path === allowedPath || path.startsWith(allowedPath))) {
+export function isBackendModePublicRouteAllowed(path: string, hasPendingAuthSession: boolean): boolean {
+  if (BACKEND_MODE_ALLOWED_PATHS.some((allowedPath) => matchesRoutePrefix(path, allowedPath))) {
     return true
   }
 
@@ -986,7 +1006,7 @@ router.beforeEach(async (to, _from, next) => {
       next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
       return
     }
-    // Model Plaza:公开路由但受「启用开关 + 可选强制登录」双重控制(后端同口径 fail-closed)
+    // Model Plaza:公开路由但受「启用开关 + 可选强制登录 + 简易模式」控制(后端同口径 fail-closed)
     if (to.path === '/model-plaza' || to.path === '/catalog') {
       if (!appStore.publicSettingsLoaded) {
         try {
@@ -1009,6 +1029,10 @@ router.beforeEach(async (to, _from, next) => {
       }
       if (plazaSettings?.model_plaza_require_auth === true && !authStore.isAuthenticated) {
         next({ path: '/login', query: { redirect: to.fullPath } })
+        return
+      }
+      if (authStore.isAuthenticated && authStore.isSimpleMode) {
+        next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
         return
       }
       // Backend mode:登录的非管理员也不可见(匿名由下方公共拦截处理,广场不在白名单)
@@ -1061,10 +1085,18 @@ router.beforeEach(async (to, _from, next) => {
   }
 
 
+  const defaultHome = authStore.isAdmin ? '/admin/dashboard' : '/dashboard'
+  const matchedRules = getMatchingRestrictedRouteRules(to.path)
+  const needsPublicSettings = Boolean(
+    to.meta.requiresPayment
+    || to.meta.requiresRiskControl
+    || to.meta.requiresSubscription
+    || matchedRules.some((rule) => rule.flag),
+  )
+
   // 公共设置可能尚未加载（App.vue 的 onMounted 异步拉取晚于首次导航，且纯静态部署
-  // 无 __APP_CONFIG__ 注入）。此时 cachedPublicSettings 为空会把 payment/risk_control
-  // 误判为“未启用”而错误拦截，故这里先确保设置加载完成。
-  if ((to.path === '/keys/connect' || to.meta.requiresPayment || to.meta.requiresRiskControl || to.meta.requiresSubscription) && !appStore.publicSettingsLoaded) {
+  // 无 __APP_CONFIG__ 注入）。先确保设置加载完成，再按功能开关拦截。
+  if (needsPublicSettings && !appStore.publicSettingsLoaded) {
     try {
       await appStore.fetchPublicSettings()
     } catch (error) {
@@ -1072,18 +1104,29 @@ router.beforeEach(async (to, _from, next) => {
     }
   }
 
-  // Only an explicit value from successfully loaded settings can disable a route.
-  // A transient settings failure is unknown state, not a confirmed feature toggle.
-  if (to.path === '/keys/connect' && appStore.publicSettingsLoaded && appStore.cachedPublicSettings?.model_plaza_enabled === false) {
-    next('/keys')
+  // 简易模式下拦截全部受限常规菜单与账务路由（与 AppSidebar 共享规则）
+  if (authStore.isSimpleMode && isRouteHiddenInSimpleMode(to.path)) {
+    next(defaultHome)
     return
   }
+
+  // Only an explicit value from successfully loaded settings can disable a route.
+  // A transient settings failure is unknown state, not a confirmed feature toggle.
+  if (appStore.publicSettingsLoaded) {
+    for (const rule of matchedRules) {
+      if (rule.flag && !isFeatureFlagEnabled(rule.flag)) {
+        next(rule.redirectTo ?? defaultHome)
+        return
+      }
+    }
+  }
+
   if (
     to.meta.requiresPayment &&
     appStore.publicSettingsLoaded &&
     appStore.cachedPublicSettings?.payment_enabled === false
   ) {
-    next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+    next(defaultHome)
     return
   }
 
@@ -1102,22 +1145,59 @@ router.beforeEach(async (to, _from, next) => {
     appStore.publicSettingsLoaded &&
     appStore.cachedPublicSettings?.subscription_enabled === false
   ) {
-    next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+    next(defaultHome)
     return
   }
 
-  // 简易模式下限制访问某些页面
-  if (authStore.isSimpleMode) {
-    const restrictedPaths = [
-      '/admin/subscriptions',
-      '/admin/redeem',
-      '/subscriptions',
-      '/redeem'
-    ]
+  // 批量生图权限：仅拥有支持批量生图密钥的用户可访问
+  if (matchesRoutePrefix(to.path, '/batch-image') || matchesRoutePrefix(to.path, '/docs/batch-image')) {
+    const allowed = await checkBatchImageAccess().catch(() => false)
+    if (!allowed) {
+      next(defaultHome)
+      return
+    }
+  }
 
-    if (restrictedPaths.some((path) => to.path.startsWith(path))) {
-      // 简易模式下访问受限页面,重定向到仪表板
-      next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+  // 分站站长工作台：仅主站上的分站站长可访问
+  if (matchesRoutePrefix(to.path, '/subsite-admin')) {
+    if (appStore.isSubsite) {
+      next('/dashboard')
+      return
+    }
+    const isOwner = await checkSubsiteWorkspaceAccess().catch(() => false)
+    if (!isOwner) {
+      next('/dashboard')
+      return
+    }
+  }
+
+  // 分站申请页：分站域名、未开放自助申请、分站站长、分站用户、活跃团队成员均不可访问
+  if (matchesRoutePrefix(to.path, '/subsite-apply')) {
+    if (appStore.isSubsite || (appStore.publicSettingsLoaded && !appStore.subsiteSelfApplyEnabled)) {
+      next('/dashboard')
+      return
+    }
+    const [statusView, teams] = await Promise.all([
+      loadSubsiteApplicationStatus().catch(() => null),
+      listMyTeams().catch(() => []),
+    ])
+    const isSubsiteOwner = Boolean(statusView?.owned_subsite && statusView.owned_subsite.status !== 'closed')
+    const isSubsiteUser = statusView?.ineligible_reason === 'subsite_user'
+    const isActiveTeamMember = teams.some((team) => team.status !== 'closed')
+    if (isSubsiteOwner || isSubsiteUser || isActiveTeamMember) {
+      next('/dashboard')
+      return
+    }
+  }
+
+  // 管理员 OPS 监控开关拦截
+  if (matchesRoutePrefix(to.path, '/admin/ops') && authStore.isAdmin) {
+    const adminSettingsStore = useAdminSettingsStore()
+    if (!adminSettingsStore.loaded) {
+      await adminSettingsStore.fetch().catch(() => undefined)
+    }
+    if (!adminSettingsStore.opsMonitoringEnabled) {
+      next('/admin/dashboard')
       return
     }
   }

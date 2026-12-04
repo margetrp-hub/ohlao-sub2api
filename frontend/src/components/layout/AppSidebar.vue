@@ -14,7 +14,7 @@ import { LayoutDashboard as DashboardIcon, KeyRound as KeyIcon, Image as BatchIm
   Tag as PriceTagIcon, Blocks as PluginIcon } from '@lucide/vue'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import Icon from '@/components/icons/Icon.vue'
-import { FeatureFlags, isFeatureFlagEnabled, makeSidebarFlag } from '@/utils/featureFlags'
+import { FeatureFlags, isFeatureFlagEnabled, isRouteHiddenInSimpleMode, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { useSubsiteWorkspaceAccess } from '@/composables/useSubsiteWorkspaceAccess'
@@ -142,10 +142,12 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   return items
 }
 
-// finalizeNav 合并三重过滤：featureFlag 过滤 + simple 模式过滤。
+// finalizeNav 合并三重过滤：featureFlag 过滤 + simple 模式过滤（与 router/index.ts 共享能力矩阵）。
 function finalizeNav(items: NavItem[]): NavItem[] {
   const visible = applyFeatureFlags(items)
-  return authStore.isSimpleMode ? visible.filter(item => !item.hideInSimpleMode) : visible
+  return authStore.isSimpleMode
+    ? visible.filter(item => !item.hideInSimpleMode && !isRouteHiddenInSimpleMode(item.path))
+    : visible
 }
 
 // User navigation items (for regular users)
@@ -257,7 +259,7 @@ const adminNavItems = computed((): NavItem[] => {
 
   // 简单模式下，在系统设置前插入 API密钥
   if (authStore.isSimpleMode) {
-    const filtered = visible.filter(item => !item.hideInSimpleMode)
+    const filtered = visible.filter(item => !item.hideInSimpleMode && !isRouteHiddenInSimpleMode(item.path))
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })

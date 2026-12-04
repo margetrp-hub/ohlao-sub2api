@@ -16,7 +16,7 @@
       </template>
       <template #actions>
         <button v-if="expired" type="button" class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-        <a v-if="payUrl && !qrUrl && !expired" :href="payUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+        <a v-if="safePayUrl && !qrUrl && !expired" :href="safePayUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
           {{ t('payment.qr.openPayWindow') }}<ArrowUpRight :size="15" aria-hidden="true" />
         </a>
         <button v-if="!expired && orderId" type="button" class="btn btn-secondary" :disabled="cancelling" @click="handleCancel">
@@ -41,6 +41,7 @@ import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { useAppStore } from '@/stores'
 import { isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
+import { sanitizeUrl } from '@/utils/url'
 import QRCode from 'qrcode'
 import alipayIcon from '@/assets/icons/alipay.svg'
 import wxpayIcon from '@/assets/icons/wxpay.svg'
@@ -54,6 +55,7 @@ const appStore = useAppStore()
 const qrCanvas = ref<HTMLCanvasElement | null>(null)
 const qrUrl = ref('')
 const payUrl = ref('')
+const safePayUrl = computed(() => sanitizeUrl(payUrl.value))
 const orderId = ref(0)
 const remainingSeconds = ref(0)
 const expired = ref(false)

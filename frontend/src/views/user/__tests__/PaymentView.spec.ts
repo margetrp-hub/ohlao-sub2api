@@ -58,6 +58,7 @@ vi.mock('vue-i18n', async () => {
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
     user: {
+      id: 1,
       username: 'demo-user',
       balance: 0,
     },
@@ -584,7 +585,7 @@ describe('PaymentView payment recovery', () => {
 
   it('restores an expired receipt for status lookup without creating a replacement order', async () => {
     getCheckoutInfo.mockResolvedValue(checkoutInfoFixture())
-    const snapshot = { orderId: 888, amount: 66, qrCode: 'original-qr', expiresAt: '2020-01-01T00:00:00Z', paymentType: 'wxpay', payUrl: 'https://pay.example.com/888', outTradeNo: 'original-888', clientSecret: '', intentId: '', currency: 'CNY', countryCode: '', paymentEnv: '', payAmount: 66, orderType: 'balance', paymentMode: 'popup', resumeToken: '', createdAt: Date.now() }
+    const snapshot = { userId: 1, orderId: 888, amount: 66, qrCode: 'original-qr', expiresAt: '2020-01-01T00:00:00Z', paymentType: 'wxpay', payUrl: 'https://pay.example.com/888', outTradeNo: 'original-888', clientSecret: '', intentId: '', currency: 'CNY', countryCode: '', paymentEnv: '', payAmount: 66, orderType: 'balance', paymentMode: 'popup', resumeToken: '', createdAt: Date.now() }
     window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify(snapshot))
     const wrapper = shallowMount(PaymentView, { global: { stubs: {
       AppLayout: { template: '<div><slot /></div>' },
@@ -616,6 +617,7 @@ describe('PaymentView payment recovery', () => {
       },
     }))
     window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify({
+      userId: 1,
       orderId: 888,
       amount: 66,
       qrCode: 'ldc-qr',
@@ -965,6 +967,74 @@ describe('PaymentView subscription feature flag', () => {
     expect(wrapper.text()).not.toContain('payment.billingUnavailable')
     expect(wrapper.text()).not.toContain('payment.rechargeAccount')
     expect(wrapper.findAllComponents(SubscriptionPlanCard).length).toBeGreaterThan(0)
+    wrapper.unmount()
+  })
+})
+
+describe('PaymentView security and channel fee alignment', () => {
+  beforeEach(() => {
+    routeState.path = '/purchase'
+    routeState.query = {}
+    window.localStorage.clear()
+  })
+
+  it('discards recovery snapshots belonging to a different user or missing userId', async () => {
+    getCheckoutInfo.mockResolvedValue(checkoutInfoFixture())
+    window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify({
+      userId: 99,
+      orderId: 777,
+      amount: 50,
+      qrCode: 'other-user-qr',
+      expiresAt: '2099-01-01T00:10:00.000Z',
+      paymentType: 'wxpay',
+      payUrl: 'https://pay.example.com/777',
+      outTradeNo: 'other-user-777',
+      clientSecret: '',
+      intentId: '',
+      currency: 'CNY',
+      countryCode: '',
+      paymentEnv: '',
+      payAmount: 50,
+      orderType: 'balance',
+      paymentMode: 'popup',
+      resumeToken: '',
+      createdAt: Date.now(),
+    }))
+    const wrapper = shallowMount(PaymentView, { global: { stubs: {
+      AppLayout: { template: '<div><slot /></div>' },
+      PearlAccountPage: { template: '<div><slot /></div>' },
+      PaymentStatusPanel: { props: ['orderId'], template: '<div data-testid="restored-order">{{ orderId }}</div>' },
+      BaseDialog: true,
+    } } })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="restored-order"]').exists()).toBe(false)
+    expect(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('prefers selected channel fee_rate over global recharge_fee_rate and sanitizes help_image_url', async () => {
+    getCheckoutInfo.mockResolvedValue(checkoutInfoFixture({
+      recharge_fee_rate: 2.5,
+      help_image_url: 'javascript:alert(1)',
+      methods: {
+        wxpay: {
+          ...checkoutInfoFixture().data.methods.wxpay,
+          fee_rate: 5,
+          currency: 'CNY',
+        },
+      },
+    }))
+    const wrapper = shallowMount(PaymentView, { global: { stubs: {
+      AppLayout: { template: '<div><slot /></div>' },
+      PearlAccountPage: { template: '<div><slot /></div>' },
+      BaseDialog: true,
+    } } })
+    await flushPromises()
+    await wrapper.findComponent(AmountInput).vm.$emit('update:modelValue', 100)
+    await flushPromises()
+    expect(wrapper.text()).toContain('payment.fee (5%)')
+    expect(wrapper.text()).toContain(formatPaymentAmount(105, 'CNY'))
+    expect(wrapper.find('.pearl-checkout-help-image').exists()).toBe(false)
     wrapper.unmount()
   })
 })

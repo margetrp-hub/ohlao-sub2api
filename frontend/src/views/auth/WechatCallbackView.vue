@@ -56,12 +56,12 @@
               </label>
 
               <label
-                v-if="suggestedAvatarUrl"
+                v-if="safeSuggestedAvatarUrl"
                 class="flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm dark:border-dark-600 dark:bg-dark-900/50"
               >
                 <input v-model="adoptAvatar" type="checkbox" class="mt-1 h-4 w-4" />
                 <img
-                  :src="suggestedAvatarUrl"
+                  :src="safeSuggestedAvatarUrl"
                   :alt="t('auth.oauthFlow.avatarAlt', { providerName })"
                   class="h-10 w-10 rounded-full border border-gray-200 object-cover dark:border-dark-600"
                 />
@@ -70,7 +70,7 @@
                     {{ t('auth.oauthFlow.useAvatar') }}
                   </span>
                   <span class="block break-all text-gray-500 dark:text-dark-400">
-                    {{ suggestedAvatarUrl }}
+                    {{ safeSuggestedAvatarUrl }}
                   </span>
                 </span>
               </label>
@@ -345,6 +345,7 @@ import {
   loadOAuthAffiliateCode,
   oauthAffiliatePayload
 } from '@/utils/oauthAffiliate'
+import { sanitizeUrl } from '@/utils/url'
 
 const route = useRoute()
 const router = useRouter()
@@ -364,6 +365,7 @@ const redirectTo = ref('/dashboard')
 const adoptionRequired = ref(false)
 const suggestedDisplayName = ref('')
 const suggestedAvatarUrl = ref('')
+const safeSuggestedAvatarUrl = computed(() => sanitizeUrl(suggestedAvatarUrl.value))
 const existingAccountEmail = ref('')
 const adoptDisplayName = ref(true)
 const adoptAvatar = ref(true)
@@ -651,7 +653,7 @@ async function handleExistingAccountBinding() {
 function applyAdoptionSuggestionState(completion: PendingOAuthExchangeResponse) {
   adoptionRequired.value = completion.adoption_required === true
   suggestedDisplayName.value = completion.suggested_display_name || ''
-  suggestedAvatarUrl.value = completion.suggested_avatar_url || ''
+  suggestedAvatarUrl.value = sanitizeUrl(completion.suggested_avatar_url || '')
 
   if (!suggestedDisplayName.value) {
     adoptDisplayName.value = false

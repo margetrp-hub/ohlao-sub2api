@@ -112,10 +112,10 @@
             </template>
           </template>
         </template>
-        <details v-if="(checkout.help_text || checkout.help_image_url) && paymentPhase === 'select' && !selectedPlan" class="pearl-checkout-help">
+        <details v-if="(checkout.help_text || safeHelpImageUrl) && paymentPhase === 'select' && !selectedPlan" class="pearl-checkout-help">
           <summary>{{ t('common.info') }}<ChevronDown :size="14" /></summary>
           <div class="pearl-checkout-help-body">
-            <button v-if="checkout.help_image_url" type="button" class="pearl-checkout-help-image" :aria-label="t('common.expand')" @click="previewImage = checkout.help_image_url"><img :src="checkout.help_image_url" alt="" /></button>
+            <button v-if="safeHelpImageUrl" type="button" class="pearl-checkout-help-image" :aria-label="t('common.expand')" @click="previewImage = safeHelpImageUrl"><img :src="safeHelpImageUrl" alt="" /></button>
             <div v-if="checkout.help_text" class="markdown-body" v-html="renderedHelpText" />
           </div>
         </details>
@@ -124,8 +124,8 @@
     <BaseDialog :show="showRenewalModal" :title="t('payment.selectPlan')" width="wide" @close="closeRenewalModal">
       <div class="pearl-purchase-plans"><SubscriptionPlanCard v-for="plan in renewalPlans" :key="plan.id" :plan="plan" :active-subscriptions="activeSubscriptions" @select="selectPlanFromModal" /></div>
     </BaseDialog>
-    <BaseDialog :show="!!previewImage" :title="t('common.info')" width="wide" :close-on-click-outside="true" @close="previewImage = ''">
-      <img v-if="previewImage" :src="previewImage" alt="" class="pearl-checkout-preview-image" />
+    <BaseDialog :show="!!safePreviewImage" :title="t('common.info')" width="wide" :close-on-click-outside="true" @close="previewImage = ''">
+      <img v-if="safePreviewImage" :src="safePreviewImage" alt="" class="pearl-checkout-preview-image" />
     </BaseDialog>
   </AppLayout>
 </template>
@@ -176,6 +176,7 @@ import type { PaymentMethodOption } from '@/components/payment/PaymentMethodSele
 import { buildPaymentErrorToastMessage, describePaymentScenarioError } from './paymentUx'
 import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } from './paymentWechatResume'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
+import { sanitizeUrl } from '@/utils/url'
 
 const i18n = useI18n()
 const { t } = i18n
@@ -213,6 +214,12 @@ const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
 const previewImage = ref('')
+const safeHelpImageUrl = computed(() =>
+  sanitizeUrl(checkout.value.help_image_url || '', { allowRelative: true, allowDataUrl: true }),
+)
+const safePreviewImage = computed(() =>
+  sanitizeUrl(previewImage.value, { allowRelative: true, allowDataUrl: true }),
+)
 
 const paymentPhase = ref<'select' | 'paying'>('select')
 
@@ -294,7 +301,13 @@ const paymentState = ref<PaymentRecoverySnapshot>(emptyPaymentState())
 
 function persistRecoverySnapshot(snapshot: PaymentRecoverySnapshot) {
   if (typeof window === 'undefined' || !snapshot.orderId) return
-  writePaymentRecoverySnapshot(window.localStorage, snapshot, PAYMENT_RECOVERY_STORAGE_KEY)
+  const userId = authStore.user?.id
+  if (typeof userId !== 'number' || userId <= 0) return
+  writePaymentRecoverySnapshot(
+    window.localStorage,
+    { ...snapshot, userId },
+    PAYMENT_RECOVERY_STORAGE_KEY,
+  )
 }
 
 function removeRecoverySnapshot() {
@@ -523,48 +536,72 @@ const discountAmount = computed(() => roundPaymentAmount(validAmount.value - pay
 const creditedAmount = computed(() => bonusQuote.value.credited)
 const showBonusRow = computed(() => bonusQuote.value.mode !== 'discount' && bonusQuote.value.bonus > 0)
 
+function resolveChannelFeeRate(limit?: { fee_rate?: number }): number {
+  const channelFeeRate = Number(limit?.fee_rate)
+  if (Number.isFinite(channelFeeRate) && channelFeeRate > 0) {
+    return channelFeeRate
+  }
+  const globalFeeRate = Number(checkout.value?.recharge_fee_rate)
+  return Number.isFinite(globalFeeRate) && globalFeeRate > 0 ? globalFeeRate : 0
+}
+
+function calculateFeeAndTotal(baseAmount: number, rate: number, currency: string): { fee: number; total: number } {
+  if (rate <= 0 || baseAmount <= 0) {
+    return { fee: 0, total: roundPaymentAmount(baseAmount, currency) }
+  }
+  const fee = ceilPaymentAmount((baseAmount * rate) / 100, currency)
+  const total = roundPaymentAmount(baseAmount + fee, currency)
+  return { fee, total }
+}
+
+const feeRate = computed(() => resolveChannelFeeRate(selectedLimit.value))
+const rechargeTotals = computed(() =>
+  calculateFeeAndTotal(payBaseAmount.value, feeRate.value, selectedCurrency.value),
+)
+const feeAmount = computed(() => rechargeTotals.value.fee)
+const totalAmount = computed(() => rechargeTotals.value.total)
+
+function rechargeTotalForMethod(type: string): number {
+  const ml = visibleMethods.value[type]
+  const currency = normalizePaymentCurrency(ml?.currency)
+  const quote = quoteRechargeBonus(rechargeBonusTiers.value, validAmount.value, {
+    multiplier: balanceRechargeMultiplier.value,
+    mode: rechargeBonusMode.value,
+    currencyDigits: currencyFractionDigits(currency),
+  })
+  return calculateFeeAndTotal(quote.payBase, resolveChannelFeeRate(ml), currency).total
+}
+
 const methodOptions = computed<PaymentMethodOption[]>(() =>
   enabledMethods.value.map((type) => {
     const ml = visibleMethods.value[type]
     return {
       type,
       display_name: ml?.display_name,
-      fee_rate: ml?.fee_rate ?? 0,
-      available: ml?.available !== false && amountFitsMethod(payBaseAmount.value, type),
+      fee_rate: resolveChannelFeeRate(ml),
+      available: ml?.available !== false && amountFitsMethod(rechargeTotalForMethod(type), type),
     }
   })
-)
-
-const feeRate = computed(() => checkout.value?.recharge_fee_rate ?? 0)
-const feeAmount = computed(() =>
-  feeRate.value > 0 && payBaseAmount.value > 0
-    ? Math.ceil(((payBaseAmount.value * feeRate.value) / 100) * 100) / 100
-    : 0
-)
-const totalAmount = computed(() =>
-  feeRate.value > 0 && payBaseAmount.value > 0
-    ? Math.round((payBaseAmount.value + feeAmount.value) * 100) / 100
-    : payBaseAmount.value
 )
 
 const amountError = computed(() => {
   if (validAmount.value <= 0) return ''
   // No method can handle this amount
-  if (!enabledMethods.value.some((m) => amountFitsMethod(payBaseAmount.value, m))) {
+  if (!enabledMethods.value.some((m) => amountFitsMethod(rechargeTotalForMethod(m), m))) {
     return t('payment.amountNoMethod')
   }
   // Selected method can't handle this amount (but others can)
   const ml = selectedLimit.value
   if (ml) {
-    if (ml.single_min > 0 && payBaseAmount.value < ml.single_min) return t('payment.amountTooLow', { min: formatSelectedPaymentAmount(ml.single_min) })
-    if (ml.single_max > 0 && payBaseAmount.value > ml.single_max) return t('payment.amountTooHigh', { max: formatSelectedPaymentAmount(ml.single_max) })
+    if (ml.single_min > 0 && totalAmount.value < ml.single_min) return t('payment.amountTooLow', { min: formatSelectedPaymentAmount(ml.single_min) })
+    if (ml.single_max > 0 && totalAmount.value > ml.single_max) return t('payment.amountTooHigh', { max: formatSelectedPaymentAmount(ml.single_max) })
   }
   return ''
 })
 
 const canSubmit = computed(() =>
   validAmount.value > 0
-    && amountFitsMethod(payBaseAmount.value, selectedMethod.value)
+    && amountFitsMethod(totalAmount.value, selectedMethod.value)
     && selectedLimit.value?.available !== false
 )
 
@@ -573,21 +610,15 @@ const subPaymentAmount = computed(() => {
   return subscriptionPaymentAmountForCurrency(price, selectedCurrency.value)
 })
 
-const subFeeAmount = computed(() => {
-  if (feeRate.value <= 0 || subPaymentAmount.value <= 0) return 0
-  return ceilPaymentAmount((subPaymentAmount.value * feeRate.value) / 100, selectedCurrency.value)
-})
+const subscriptionTotals = computed(() =>
+  calculateFeeAndTotal(subPaymentAmount.value, feeRate.value, selectedCurrency.value),
+)
+const subFeeAmount = computed(() => subscriptionTotals.value.fee)
+const subTotalAmount = computed(() => subscriptionTotals.value.total)
 
-const subTotalAmount = computed(() => {
-  if (feeRate.value <= 0 || subPaymentAmount.value <= 0) return subPaymentAmount.value
-  return roundPaymentAmount(subPaymentAmount.value + subFeeAmount.value, selectedCurrency.value)
-})
-
-function subscriptionTotalAmountForCurrency(value: number, currency: string): number {
+function subscriptionTotalAmountForCurrency(value: number, currency: string, rate = feeRate.value): number {
   const paymentAmount = subscriptionPaymentAmountForCurrency(value, currency)
-  if (feeRate.value <= 0 || paymentAmount <= 0) return paymentAmount
-  const fee = ceilPaymentAmount((paymentAmount * feeRate.value) / 100, currency)
-  return roundPaymentAmount(paymentAmount + fee, currency)
+  return calculateFeeAndTotal(paymentAmount, rate, currency).total
 }
 
 // Subscription-specific: method options based on gateway pay amount
@@ -596,11 +627,12 @@ const subMethodOptions = computed<PaymentMethodOption[]>(() => {
   return enabledMethods.value.map((type) => {
     const ml = visibleMethods.value[type]
     const currency = normalizePaymentCurrency(ml?.currency)
+    const rate = resolveChannelFeeRate(ml)
     return {
       type,
       display_name: ml?.display_name,
-      fee_rate: ml?.fee_rate ?? 0,
-      available: ml?.available !== false && amountFitsMethod(subscriptionTotalAmountForCurrency(price, currency), type),
+      fee_rate: rate,
+      available: ml?.available !== false && amountFitsMethod(subscriptionTotalAmountForCurrency(price, currency, rate), type),
     }
   })
 })
@@ -613,8 +645,8 @@ const canSubmitSubscription = computed(() =>
 
 // Auto-switch to first available method when current selection can't handle the amount
 watch(() => [payBaseAmount.value, selectedMethod.value] as const, ([amt, method]) => {
-  if (amt <= 0 || amountFitsMethod(amt, method)) return
-  const available = enabledMethods.value.find((m) => amountFitsMethod(amt, m))
+  if (amt <= 0 || amountFitsMethod(rechargeTotalForMethod(method), method)) return
+  const available = enabledMethods.value.find((m) => amountFitsMethod(rechargeTotalForMethod(m), m))
   if (available) selectedMethod.value = available
 })
 
@@ -1031,7 +1063,11 @@ async function loadCheckout() {
           : undefined
       const restored = readPaymentRecoverySnapshot(
         window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY),
-        { resumeToken: routeResumeToken, allowExpiredForStatusCheck: true },
+        {
+          resumeToken: routeResumeToken,
+          allowExpiredForStatusCheck: true,
+          expectedUserId: authStore.user?.id ?? null,
+        },
       )
       if (restored) {
         paymentState.value = restored

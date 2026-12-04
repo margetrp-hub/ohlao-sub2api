@@ -66,7 +66,12 @@ import { setLocale, availableLocales } from '@/i18n'
 const props = withDefaults(defineProps<{ inline?: boolean }>(), { inline: false })
 const { locale, t } = useI18n()
 const route = useRoute()
-const appStore = useAppStore()
+let appStore: ReturnType<typeof useAppStore> | null = null
+try {
+  appStore = useAppStore()
+} catch {
+  appStore = null
+}
 
 const isOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
@@ -86,12 +91,12 @@ async function selectLocale(code: string) {
   }
   switching.value = true
   try {
-    await setLocale(code, route.meta.authLayout ? 'auth' : 'full')
+    await (route?.meta?.authLayout ? setLocale(code, 'auth') : setLocale(code))
     isOpen.value = false
     // 分组名称等内容由后端按请求语言返回，整页刷新让已加载的数据换成新语言
-    if (!route.meta.authLayout) window.location.reload()
+    if (!route?.meta?.authLayout) window.location.reload()
   } catch {
-    appStore.showError(t('common.loadFailed'))
+    appStore?.showError(t('common.loadFailed'))
   } finally {
     switching.value = false
   }

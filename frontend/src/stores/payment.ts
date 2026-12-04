@@ -21,6 +21,7 @@ export const usePaymentStore = defineStore('payment', () => {
   const configLoading = ref(false)
   const configLoaded = ref(false)
   let configPromise: Promise<PaymentConfig | null> | null = null
+  let stateVersion = 0
 
   // ==================== Actions ====================
 
@@ -34,9 +35,11 @@ export const usePaymentStore = defineStore('payment', () => {
   }
 
   async function loadConfig(): Promise<PaymentConfig | null> {
+    const version = stateVersion
     configLoading.value = true
     try {
       const response = await paymentAPI.getConfig()
+      if (version !== stateVersion) return null
       config.value = response.data
       configLoaded.value = true
       return config.value
@@ -44,15 +47,19 @@ export const usePaymentStore = defineStore('payment', () => {
       console.error('[payment] Failed to fetch config:', error)
       return null
     } finally {
-      configLoading.value = false
-      configPromise = null
+      if (version === stateVersion) {
+        configLoading.value = false
+        configPromise = null
+      }
     }
   }
 
   /** Fetch available subscription plans */
   async function fetchPlans(): Promise<SubscriptionPlan[]> {
+    const version = stateVersion
     try {
       const response = await paymentAPI.getPlans()
+      if (version !== stateVersion) return []
       // Backend returns features as newline-separated string; parse to array
       plans.value = (response.data || []).map((p: Omit<SubscriptionPlan, 'features'> & { features: string | string[] }) => ({
         ...p,
@@ -75,8 +82,10 @@ export const usePaymentStore = defineStore('payment', () => {
 
   /** Poll order status by ID (read-only, no upstream check) */
   async function pollOrderStatus(orderId: number): Promise<PaymentOrder | null> {
+    const version = stateVersion
     try {
       const response = await paymentAPI.getOrder(orderId)
+      if (version !== stateVersion) return null
       const order = response.data
       if (currentOrder.value?.id === orderId) {
         currentOrder.value = order
@@ -93,6 +102,17 @@ export const usePaymentStore = defineStore('payment', () => {
     currentOrder.value = null
   }
 
+  /** Reset all payment store state on logout or account switch */
+  function reset() {
+    stateVersion++
+    config.value = null
+    currentOrder.value = null
+    plans.value = []
+    configLoading.value = false
+    configLoaded.value = false
+    configPromise = null
+  }
+
   return {
     config,
     currentOrder,
@@ -103,6 +123,7 @@ export const usePaymentStore = defineStore('payment', () => {
     fetchPlans,
     createOrder,
     pollOrderStatus,
-    clearCurrentOrder
+    clearCurrentOrder,
+    reset
   }
 })

@@ -186,7 +186,7 @@ onMounted(async () => {
     try {
       const registerData = JSON.parse(registerDataStr)
       email.value = registerData.email || ''
-      password.value = registerData.password || ''
+      password.value = registerData.password || authStore.pendingRegistrationPassword || ''
       initialTurnstileToken.value =
         registerData.tencent_captcha_ticket || registerData.turnstile_token || ''
       initialTencentCaptchaRandstr.value = registerData.tencent_captcha_randstr || ''
@@ -591,6 +591,7 @@ async function handleVerify(): Promise<void> {
 
     // Clear session data
     sessionStorage.removeItem('register_data')
+    authStore.clearPendingRegistrationPassword?.()
     clearAllAffiliateReferralCodes()
 
     // Show success toast
@@ -615,6 +616,7 @@ async function handleVerify(): Promise<void> {
 function handleBack(): void {
   // Clear session data
   sessionStorage.removeItem('register_data')
+  authStore.clearPendingRegistrationPassword?.()
 
   // Go back to registration
   router.push('/register')

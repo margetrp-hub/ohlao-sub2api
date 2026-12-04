@@ -13,7 +13,7 @@ import { resolveRekaScrollBody } from '@/ui/pearl/rekaConfig'
 import { resolveRouteDocumentTitle } from '@/router/title'
 import { resolveUiThemeBrandName, useUiTheme } from '@/theme/ui-theme-registry'
 import { pageFamilyFor } from '@/theme/page-composition'
-import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
+import { useAppStore, useAuthStore, usePaymentStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
@@ -28,6 +28,7 @@ const rekaScrollBody = resolveRekaScrollBody()
 const route = useRoute()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+const paymentStore = usePaymentStore()
 const subscriptionStore = useSubscriptionStore()
 const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
@@ -121,6 +122,7 @@ watch(
     clearTimeout(announcementLoginTimer)
     if (previous || !session) {
       userDashboardStore.reset()
+      paymentStore.reset()
       subscriptionStore.clear()
       announcementStore.reset()
       adminComplianceStore.reset()

@@ -14,9 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: backend/go.mod
           check-latest: false
@@ -27,19 +27,19 @@ jobs:
       - name: Run govulncheck
         working-directory: backend
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
           govulncheck ./...
 
   frontend-security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 9
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           cache: 'pnpm'
@@ -50,7 +50,28 @@ jobs:
       - name: Run pnpm audit
         working-directory: frontend
         run: |
-          pnpm audit --prod --audit-level=high --json > audit.json || true
+          set +e
+          pnpm audit --prod --audit-level=high --json > audit.json
+          audit_rc=$?
+          set -e
+          python3 - "$audit_rc" <<'PY'
+          import json
+          import sys
+
+          audit_rc = int(sys.argv[1])
+          try:
+              with open("audit.json", "r", encoding="utf-8") as handle:
+                  data = json.load(handle)
+          except Exception as exc:
+              sys.exit(f"pnpm audit produced invalid JSON (exit={audit_rc}): {exc}")
+
+          if not isinstance(data, dict) or "error" in data:
+              err = data.get("error") if isinstance(data, dict) else type(data).__name__
+              sys.exit(f"pnpm audit failed with error payload (exit={audit_rc}): {err}")
+
+          if "advisories" not in data and "vulnerabilities" not in data:
+              sys.exit(f"pnpm audit output missing advisories/vulnerabilities keys (exit={audit_rc})")
+          PY
       - name: Check audit exceptions
         run: |
           python tools/check_pnpm_audit_exceptions.py \

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '../auth'
 import { useAdminSettingsStore } from '../adminSettings'
+import { usePaymentStore } from '../payment'
+import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
 
 const api = vi.hoisted(() => ({ getCurrentUser: vi.fn(), logout: vi.fn(), refreshToken: vi.fn(), getSettings: vi.fn(), getConfig: vi.fn() }))
 vi.mock('@/api', () => ({
@@ -110,5 +112,23 @@ describe('workspace session cache ownership', () => {
     expect(store.token).toBeNull()
     expect(localStorage.getItem('refresh_token')).toBeNull()
     expect(sessionStorage.getItem('auth_expired')).toBe('1')
+  })
+
+  it('clears payment recovery snapshot on logout and resets payment store state', async () => {
+    localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify({ orderId: 123, userId: 1 }))
+    const authStore = useAuthStore()
+    authStore.token = 'session-a'
+    await authStore.logout()
+    expect(localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY)).toBeNull()
+
+    const paymentStore = usePaymentStore()
+    paymentStore.currentOrder = { id: 123 } as any
+    paymentStore.plans = [{ id: 1 } as any]
+    paymentStore.configLoaded = true
+    paymentStore.reset()
+    expect(paymentStore.currentOrder).toBeNull()
+    expect(paymentStore.plans).toEqual([])
+    expect(paymentStore.config).toBeNull()
+    expect(paymentStore.configLoaded).toBe(false)
   })
 })

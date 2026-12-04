@@ -54,7 +54,7 @@
               <span class="quick-match-offers">{{ card.offers.length }} 档分组</span>
             </div>
             <div class="quick-match-groups">
-              <span v-for="offer in card.offers.slice(0, 3)" :key="offer.key" class="quick-match-tag">{{ offer.group.name }} · {{ offer.group.user_rate_multiplier ?? offer.group.rate_multiplier }}×</span>
+              <span v-for="offer in card.offers.slice(0, 3)" :key="offer.key" class="quick-match-tag">{{ offer.group.name }} · {{ offer.rate }}×</span>
             </div>
             <div class="quick-match-actions">
               <button type="button" class="quick-match-btn" @click="addComparison(card)">加入比价</button>

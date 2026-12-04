@@ -21,14 +21,42 @@ const authStore = vi.hoisted(() => ({
 const appStore = vi.hoisted(() => ({
   siteName: 'Sub2API',
   backendModeEnabled: false,
+  isSubsite: false,
+  subsiteSelfApplyEnabled: true,
   publicSettingsLoaded: false,
   cachedPublicSettings: null as null | {
     payment_enabled?: boolean
     risk_control_enabled?: boolean
     subscription_enabled?: boolean
+    ticket_enabled?: boolean
+    team_enabled?: boolean
+    affiliate_enabled?: boolean
+    available_channels_enabled?: boolean
+    subsite_enabled?: boolean
+    subsite_self_apply_enabled?: boolean
     custom_menu_items?: []
   },
   fetchPublicSettings: vi.fn(),
+}))
+
+const adminSettingsStore = vi.hoisted(() => ({
+  loaded: true,
+  opsMonitoringEnabled: true,
+  customMenuItems: [],
+  fetch: vi.fn(),
+}))
+
+const subsiteAccessMock = vi.hoisted(() => ({
+  checkSubsiteWorkspaceAccess: vi.fn().mockResolvedValue(false),
+  loadSubsiteApplicationStatus: vi.fn().mockResolvedValue({ owned_subsite: null }),
+}))
+
+const batchImageAccessMock = vi.hoisted(() => ({
+  checkBatchImageAccess: vi.fn().mockResolvedValue(false),
+}))
+
+const teamsApiMock = vi.hoisted(() => ({
+  listMyTeams: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('vue-router', () => ({
@@ -37,6 +65,7 @@ vi.mock('vue-router', () => ({
     beforeEach: vi.fn((guard: NavigationGuard) => {
       routerHarness.guard = guard
     }),
+    beforeResolve: vi.fn(),
     afterEach: vi.fn(),
     onError: vi.fn(),
   })),
@@ -51,8 +80,12 @@ vi.mock('@/stores/app', () => ({
 }))
 
 vi.mock('@/stores/adminSettings', () => ({
-  useAdminSettingsStore: () => ({ customMenuItems: [] }),
+  useAdminSettingsStore: () => adminSettingsStore,
 }))
+
+vi.mock('@/composables/useSubsiteWorkspaceAccess', () => subsiteAccessMock)
+vi.mock('@/composables/useBatchImageAccess', () => batchImageAccessMock)
+vi.mock('@/api/teams', () => teamsApiMock)
 
 vi.mock('@/stores/adminCompliance', () => ({
   useAdminComplianceStore: () => ({
@@ -115,9 +148,18 @@ describe('feature route guard', () => {
     authStore.isAuthenticated = true
     authStore.isAdmin = false
     authStore.isSimpleMode = false
+    appStore.isSubsite = false
+    appStore.subsiteSelfApplyEnabled = true
     appStore.publicSettingsLoaded = false
     appStore.cachedPublicSettings = null
     appStore.fetchPublicSettings.mockReset()
+    adminSettingsStore.loaded = true
+    adminSettingsStore.opsMonitoringEnabled = true
+    adminSettingsStore.fetch.mockReset()
+    subsiteAccessMock.checkSubsiteWorkspaceAccess.mockReset().mockResolvedValue(false)
+    subsiteAccessMock.loadSubsiteApplicationStatus.mockReset().mockResolvedValue({ owned_subsite: null })
+    batchImageAccessMock.checkBatchImageAccess.mockReset().mockResolvedValue(false)
+    teamsApiMock.listMyTeams.mockReset().mockResolvedValue([])
   })
 
   it('waits for the first public-settings request before deciding payment access', async () => {
@@ -208,5 +250,150 @@ describe('subscription route guard (opt-out flag)', () => {
     await navigation
 
     expect(next).toHaveBeenCalledWith('/admin/dashboard')
+  })
+})
+
+describe('unified capability, subsite, simple-mode and backend-mode route guards', () => {
+  beforeEach(() => {
+    authStore.isAuthenticated = true
+    authStore.isAdmin = false
+    authStore.isSimpleMode = false
+    appStore.isSubsite = false
+    appStore.subsiteSelfApplyEnabled = true
+    appStore.publicSettingsLoaded = true
+    appStore.cachedPublicSettings = {
+      payment_enabled: true,
+      subscription_enabled: true,
+      ticket_enabled: true,
+      team_enabled: true,
+      affiliate_enabled: true,
+      available_channels_enabled: true,
+      subsite_enabled: true,
+      subsite_self_apply_enabled: true,
+    }
+    adminSettingsStore.loaded = true
+    adminSettingsStore.opsMonitoringEnabled = true
+  })
+
+  it.each([
+    ['/tickets', { ticket_enabled: false }],
+    ['/team', { team_enabled: false }],
+    ['/affiliate', { affiliate_enabled: false }],
+    ['/affiliate/rebates', { affiliate_enabled: false }],
+    ['/available-channels', { available_channels_enabled: false }],
+    ['/subsite-admin', { subsite_enabled: false }],
+    ['/subsite-apply', { subsite_enabled: false }],
+  ])('blocks %s when its feature flag is disabled', async (path, overrides) => {
+    appStore.cachedPublicSettings = {
+      ...appStore.cachedPublicSettings,
+      ...overrides,
+    }
+    const { navigation, next } = runGuard({}, path)
+    await navigation
+    expect(next).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('allows /subsite-admin only for main-site subsite owners', async () => {
+    subsiteAccessMock.checkSubsiteWorkspaceAccess.mockResolvedValueOnce(false)
+    let result = runGuard({}, '/subsite-admin')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith('/dashboard')
+
+    subsiteAccessMock.checkSubsiteWorkspaceAccess.mockResolvedValueOnce(true)
+    result = runGuard({}, '/subsite-admin')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith()
+
+    appStore.isSubsite = true
+    result = runGuard({}, '/subsite-admin')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('blocks /subsite-apply for subsite owners, subsite users, and active team members', async () => {
+    subsiteAccessMock.loadSubsiteApplicationStatus.mockResolvedValueOnce({
+      owned_subsite: { id: 1, status: 'active' },
+    })
+    let result = runGuard({}, '/subsite-apply')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith('/dashboard')
+
+    subsiteAccessMock.loadSubsiteApplicationStatus.mockResolvedValueOnce({
+      owned_subsite: null,
+      ineligible_reason: 'subsite_user',
+    })
+    result = runGuard({}, '/subsite-apply')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith('/dashboard')
+
+    subsiteAccessMock.loadSubsiteApplicationStatus.mockResolvedValueOnce({ owned_subsite: null })
+    teamsApiMock.listMyTeams.mockResolvedValueOnce([{ id: 9, status: 'active' }])
+    result = runGuard({}, '/subsite-apply')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith('/dashboard')
+
+    subsiteAccessMock.loadSubsiteApplicationStatus.mockResolvedValueOnce({ owned_subsite: null })
+    teamsApiMock.listMyTeams.mockResolvedValueOnce([])
+    result = runGuard({}, '/subsite-apply')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith()
+  })
+
+  it('blocks /batch-image without access and /admin/ops when ops monitoring is disabled', async () => {
+    batchImageAccessMock.checkBatchImageAccess.mockResolvedValueOnce(false)
+    let result = runGuard({}, '/batch-image')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith('/dashboard')
+
+    authStore.isAdmin = true
+    adminSettingsStore.opsMonitoringEnabled = false
+    result = runGuard({ requiresAdmin: true }, '/admin/ops')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith('/admin/dashboard')
+  })
+
+  it.each([
+    '/purchase',
+    '/orders',
+    '/usage',
+    '/batch-image',
+    '/available-channels',
+    '/affiliate',
+    '/subsite-admin',
+    '/subsite-apply',
+    '/tickets',
+    '/team',
+  ])('blocks %s in simple mode for regular users', async (path) => {
+    authStore.isSimpleMode = true
+    const { navigation, next } = runGuard({}, path)
+    await navigation
+    expect(next).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it.each([
+    '/admin/users',
+    '/admin/channels/pricing',
+    '/admin/promo-codes',
+    '/admin/affiliates/invites',
+    '/admin/subsites',
+    '/admin/tickets',
+    '/admin/teams',
+    '/admin/orders',
+    '/admin/audit-logs',
+  ])('blocks %s in simple mode for admins', async (path) => {
+    authStore.isAdmin = true
+    authStore.isSimpleMode = true
+    const { navigation, next } = runGuard({ requiresAdmin: true }, path)
+    await navigation
+    expect(next).toHaveBeenCalledWith('/admin/dashboard')
+  })
+
+  it('enforces slash boundary and Stripe callback allowlist in backend mode', async () => {
+    const { isBackendModePublicRouteAllowed } = await import('@/router')
+    expect(isBackendModePublicRouteAllowed('/login', false)).toBe(true)
+    expect(isBackendModePublicRouteAllowed('/loginfoo', false)).toBe(false)
+    expect(isBackendModePublicRouteAllowed('/legal/privacy', false)).toBe(true)
+    expect(isBackendModePublicRouteAllowed('/payment/stripe', false)).toBe(true)
+    expect(isBackendModePublicRouteAllowed('/payment/stripe-popup', false)).toBe(true)
   })
 })

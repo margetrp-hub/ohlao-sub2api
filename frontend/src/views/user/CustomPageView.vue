@@ -115,11 +115,13 @@
             {{ t('customPage.openInNewTab') }}
           </a>
           <iframe
+            ref="embedFrame"
             :src="embeddedUrl"
             class="custom-embed-frame"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+            sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
             referrerpolicy="no-referrer"
             allowfullscreen
+            @load="handleEmbedFrameLoad"
           ></iframe>
         </div>
       </div>
@@ -138,7 +140,7 @@ import { useAdminSettingsStore } from '@/stores/adminSettings'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildApiUrl } from '@/api/client'
-import { buildEmbeddedUrl, detectTheme } from '@/utils/embedded-url'
+import { buildEmbeddedUrl, detectTheme, postEmbeddedAuthContext } from '@/utils/embedded-url'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
@@ -165,6 +167,7 @@ let themeObserver: MutationObserver | null = null
 let markdownRequestVersion = 0
 
 const embedShell = ref<HTMLElement | null>(null)
+const embedFrame = ref<HTMLIFrameElement | null>(null)
 const openButton = ref<HTMLAnchorElement | null>(null)
 const openButtonPosition = ref<{ x: number; y: number } | null>(null)
 let buttonDrag: { pointerId: number; startX: number; startY: number; x: number; y: number } | null = null
@@ -249,11 +252,21 @@ const embeddedUrl = computed(() => {
   return buildEmbeddedUrl(
     menuItem.value.url,
     authStore.user?.id,
-    authStore.token,
+    undefined,
     pageTheme.value,
     locale.value,
   )
 })
+
+function handleEmbedFrameLoad() {
+  if (!embeddedUrl.value) return
+  postEmbeddedAuthContext(embedFrame.value?.contentWindow, embeddedUrl.value, {
+    token: authStore.token,
+    userId: authStore.user?.id,
+    theme: pageTheme.value,
+    lang: locale.value,
+  })
+}
 
 const isValidUrl = computed(() => {
   if (isMarkdownMode.value) return false
@@ -335,7 +348,7 @@ async function fetchAndRenderMarkdown(slug: string) {
         node.remove()
         return
       }
-      node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups')
+      node.setAttribute('sandbox', 'allow-scripts allow-popups')
       node.setAttribute('referrerpolicy', 'no-referrer')
     }
     DOMPurify.addHook('afterSanitizeAttributes', iframeHook)

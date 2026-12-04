@@ -82,7 +82,14 @@ function toggleSiteTheme(): void {
 }
 
 // Subsites configured with a custom external homepage redirect on mount.
-onMounted(() => {
+onMounted(async () => {
+  if (appStore && !appStore.publicSettingsLoaded) {
+    try {
+      await appStore.fetchPublicSettings()
+    } catch {
+      // Ignore transient settings errors and rely on injected config fallback.
+    }
+  }
   if (isSubsite.value && homeTheme.value === 'custom' && safeCustomUrl.value) {
     window.location.replace(safeCustomUrl.value)
   }

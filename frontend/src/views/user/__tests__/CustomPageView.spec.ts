@@ -86,11 +86,15 @@ describe('custom page open button', () => {
     expect(wrapper.get('iframe').attributes('src')).toContain('https://example.com/docs')
   })
 
-  it('preserves the embedded URL, secure link attributes, and normal clicks with small pointer movements', async () => {
+  it('preserves the embedded URL without token leakage, secure link attributes, and sandboxed iframe', async () => {
     const { wrapper, button } = mountEmbed()
     expect(button.href).toBe(wrapper.get('iframe').attributes('src'))
     expect(button.href).toContain('user_id=7')
-    expect(button.href).toContain('token=test-token')
+    expect(button.href).not.toContain('token=')
+    expect(wrapper.get('iframe').attributes('sandbox')).toBe(
+      'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox',
+    )
+    expect(wrapper.get('iframe').attributes('sandbox')).not.toContain('allow-same-origin')
     expect(button.target).toBe('_blank')
     expect(button.rel).toBe('noopener noreferrer')
     await pointer(button, 'pointerdown', 700, 24)
@@ -156,13 +160,19 @@ describe('custom page open button', () => {
     expect(button.style.left).toBe('')
   })
 
-  it('keeps Markdown pages separate from the embedded-page controls', async () => {
+  it('keeps Markdown pages separate from the embedded-page controls and isolates Markdown iframes', async () => {
     appStore.cachedPublicSettings.custom_menu_items = [{ id: 'docs', url: 'md:guide' }]
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => '# Guide' }))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => '# Guide\n\n<iframe src="https://docs.example.com/embed"></iframe>',
+    }))
     const wrapper = mountPage()
     await flushPromises()
     expect(wrapper.find('.custom-open-fab').exists()).toBe(false)
-    expect(wrapper.find('iframe').exists()).toBe(false)
     expect(wrapper.get('.markdown-page-content h1').text()).toBe('Guide')
+    const mdFrame = wrapper.get('.markdown-page-content iframe')
+    expect(mdFrame.attributes('sandbox')).toBe('allow-scripts allow-popups')
+    expect(mdFrame.attributes('sandbox')).not.toContain('allow-same-origin')
+    expect(mdFrame.attributes('referrerpolicy')).toBe('no-referrer')
   })
 })

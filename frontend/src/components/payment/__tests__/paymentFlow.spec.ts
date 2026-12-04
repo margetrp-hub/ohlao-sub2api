@@ -490,4 +490,43 @@ describe('readPaymentRecoverySnapshot', () => {
     expect(restored?.countryCode).toBe('')
     expect(restored?.paymentEnv).toBe('')
   })
+
+  it('enforces expectedUserId when specified and rejects snapshots from other users or missing userId', () => {
+    const baseSnapshot = {
+      orderId: 50,
+      amount: 20,
+      qrCode: '',
+      expiresAt: '2099-01-01T00:10:00.000Z',
+      paymentType: 'wxpay',
+      payUrl: 'https://pay.example.com/50',
+      outTradeNo: 'sub2_50',
+      clientSecret: '',
+      intentId: '',
+      currency: 'CNY',
+      countryCode: '',
+      paymentEnv: '',
+      payAmount: 20,
+      orderType: 'balance' as const,
+      paymentMode: 'popup',
+      resumeToken: 'resume-50',
+      createdAt: Date.UTC(2099, 0, 1, 0, 0, 0),
+    }
+
+    expect(readPaymentRecoverySnapshot(JSON.stringify(baseSnapshot), {
+      now: Date.UTC(2099, 0, 1, 0, 1, 0),
+      expectedUserId: 7,
+    })).toBeNull()
+
+    expect(readPaymentRecoverySnapshot(JSON.stringify({ ...baseSnapshot, userId: 8 }), {
+      now: Date.UTC(2099, 0, 1, 0, 1, 0),
+      expectedUserId: 7,
+    })).toBeNull()
+
+    const matched = readPaymentRecoverySnapshot(JSON.stringify({ ...baseSnapshot, userId: 7 }), {
+      now: Date.UTC(2099, 0, 1, 0, 1, 0),
+      expectedUserId: 7,
+    })
+    expect(matched?.userId).toBe(7)
+    expect(matched?.orderId).toBe(50)
+  })
 })
