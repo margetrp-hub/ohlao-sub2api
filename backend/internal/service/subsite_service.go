@@ -813,8 +813,24 @@ func (s *SubsiteService) isReservedDomain(ctx context.Context, normalizedDomain 
 			return true
 		}
 	}
-	if cnameTarget, _, _ := s.ResolveCnameTarget(ctx); cnameTarget != "" && checkHost(cnameTarget) {
-		return true
+	if cnameTarget, _, _ := s.ResolveCnameTarget(ctx); cnameTarget != "" {
+		if checkHost(cnameTarget) {
+			return true
+		}
+		// 平台自身主域（cname.ohlao.cfd -> ohlao.cfd）及其全部子域一律保留，
+		// 避免直连同一出口 IP 的主站子域被 A 记录校验误认领。
+		if labels := strings.Split(strings.ToLower(strings.TrimSuffix(cnameTarget, ".")), "."); len(labels) >= 3 {
+			if checkHost(strings.Join(labels[1:], ".")) {
+				return true
+			}
+		}
+	}
+	if s.settingRepo != nil {
+		if raw, err := s.settingRepo.GetValue(ctx, SettingKeyAPIBaseURL); err == nil {
+			if h := extractHostFromURLString(raw); h != "" && checkHost(h) {
+				return true
+			}
+		}
 	}
 	if s.settingService != nil {
 		if h := extractHostFromURLString(s.settingService.GetFrontendURL(ctx)); h != "" && checkHost(h) {
@@ -1505,6 +1521,9 @@ func (s *SubsiteService) SubmitSubsiteApplication(ctx context.Context, userID in
 	}
 	if err := s.repo.SubmitApplicationAtomic(ctx, app, deductBalance); err != nil {
 		return nil, err
+	}
+	if deductBalance && fee > 0 && s.billingCache != nil {
+		_ = s.billingCache.InvalidateUserBalance(ctx, userID)
 	}
 
 	if cfg.AutoApprove {

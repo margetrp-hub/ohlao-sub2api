@@ -680,6 +680,9 @@ func (r *subsiteRepository) SubmitApplicationAtomic(ctx context.Context, app *se
 		if n, _ := res.RowsAffected(); n == 0 {
 			return service.ErrSubsiteInsufficientBalance
 		}
+		if err := insertBalanceLedgerTx(ctx, tx, app.UserID, -app.FeeAmount, "独立品牌分站技术服务费"); err != nil {
+			return err
+		}
 	}
 
 	var feeRef sql.NullString
@@ -830,6 +833,9 @@ func (r *subsiteRepository) RejectApplicationAtomic(ctx context.Context, appID, 
 	var refundRef sql.NullString
 	if app.FeeAmount > 0 && app.FeePaidAt != nil && app.FeeRefundedAt == nil {
 		if _, err := tx.ExecContext(ctx, `UPDATE users SET balance = balance + $2 WHERE id = $1`, app.UserID, app.FeeAmount); err != nil {
+			return nil, err
+		}
+		if err := insertBalanceLedgerTx(ctx, tx, app.UserID, app.FeeAmount, "分站申请驳回，退还技术服务费"); err != nil {
 			return nil, err
 		}
 		refundAt = sql.NullTime{Time: now, Valid: true}

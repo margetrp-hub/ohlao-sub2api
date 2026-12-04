@@ -532,6 +532,9 @@ func (s *SubsiteService) ResolveUserEffectiveGroupRate(ctx context.Context, user
 					return groupDefaultMultiplier, nil, true
 				}
 				cp := *entry.res
+				if !subsiteResolutionAllowsCustomRate(&cp) || cp.EffectiveRate <= 0 {
+					return groupDefaultMultiplier, &cp, true
+				}
 				return cp.EffectiveRate, &cp, true
 			}
 		}
@@ -559,10 +562,19 @@ func (s *SubsiteService) ResolveUserEffectiveGroupRate(ctx context.Context, user
 		return groupDefaultMultiplier, nil, true
 	}
 	cp := *entry.res
+	if !subsiteResolutionAllowsCustomRate(&cp) {
+		return groupDefaultMultiplier, &cp, true
+	}
 	if cp.EffectiveRate <= 0 {
 		return groupDefaultMultiplier, &cp, true
 	}
 	return cp.EffectiveRate, &cp, true
+}
+
+// subsiteResolutionAllowsCustomRate 只有分站正常运营、分组允许分销且站长已启用该分组时，
+// 才使用分站定价；否则一律回落主站零售倍率，防止未上架分组按分销底价结算。
+func subsiteResolutionAllowsCustomRate(res *SubsiteBillingResolution) bool {
+	return res != nil && res.SubsiteStatus == SubsiteStatusActive && res.Distributable && res.GroupEnabled
 }
 
 func (s *SubsiteService) FilterAndEnrichGroupsForUser(ctx context.Context, userID int64, groups []Group) ([]Group, bool, error) {
@@ -661,7 +673,7 @@ func (s *SubsiteService) RecordUsageCommission(ctx context.Context, input Subsit
 		return
 	}
 	_, res, isSubsiteUser := s.ResolveUserEffectiveGroupRate(ctx, input.UserID, input.GroupID, 1.0)
-	if !isSubsiteUser || res == nil || res.SubsiteStatus != SubsiteStatusActive || !res.Distributable {
+	if !isSubsiteUser || !subsiteResolutionAllowsCustomRate(res) {
 		return
 	}
 	platformCost, spreadAmount := CalculateSpread(input.BilledAmount, res.PlatformBaseRate, res.EffectiveRate)

@@ -113,7 +113,8 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	}
 	if s.subsiteService != nil {
 		if _, bindErr := s.subsiteService.BindPaymentOrderSubsite(ctx, order.ID, req.UserID); bindErr != nil {
-			slog.Warn("bind payment order subsite failed", "orderID", order.ID, "userID", req.UserID, "error", bindErr)
+			slog.Error("bind payment order subsite failed", "orderID", order.ID, "userID", req.UserID, "error", bindErr)
+			s.writeAuditLog(ctx, order.ID, "SUBSITE_ORDER_BIND_FAILED", "system", map[string]any{"error": bindErr.Error()})
 		}
 	}
 	resp, err := s.invokeProvider(ctx, order, req, cfg, limitAmount, payAmountStr, payAmount, plan, sel)

@@ -165,6 +165,9 @@ func (r *teamRepository) CreateApplicationAtomic(ctx context.Context, userID int
 		if affected == 0 {
 			return nil, nil, service.ErrTeamInsufficientFunds
 		}
+		if err := insertBalanceLedgerTx(ctx, tx, userID, -feeAmount, "企业团队开通费"); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	appStatus := service.TeamAppStatusPending
@@ -1080,6 +1083,9 @@ func (r *teamRepository) AdminRejectApplicationAtomic(ctx context.Context, appID
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE users SET balance = balance + $2, updated_at = $3 WHERE id = $1 AND deleted_at IS NULL
 		`, app.UserID, app.FeeAmount, now); err != nil {
+			return nil, err
+		}
+		if err := insertBalanceLedgerTx(ctx, tx, app.UserID, app.FeeAmount, "企业团队申请驳回，退还开通费"); err != nil {
 			return nil, err
 		}
 		app.FeeRefundedAt = &now

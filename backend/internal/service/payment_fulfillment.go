@@ -513,7 +513,8 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 		})
 		if s.subsiteService != nil {
 			if statsErr := s.subsiteService.RecordSubsiteRechargeStats(ctx, o.ID, o.UserID, affiliateRebateBaseAmount(o)); statsErr != nil {
-				slog.Warn("record subsite recharge stats failed", "orderID", o.ID, "error", statsErr)
+				slog.Error("record subsite recharge stats failed", "orderID", o.ID, "error", statsErr)
+				s.writeAuditLog(ctx, o.ID, "SUBSITE_RECHARGE_STATS_FAILED", "system", map[string]any{"error": statsErr.Error()})
 			}
 		}
 		s.dispatchPaymentFulfillmentNotification(o, auditAction)

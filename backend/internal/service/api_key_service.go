@@ -518,7 +518,21 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 		return err == nil // 有有效订阅则允许
 	}
 	// 标准类型分组：使用原有逻辑
-	return user.CanBindGroup(group.ID, group.IsExclusive)
+	if !user.CanBindGroup(group.ID, group.IsExclusive) {
+		return false
+	}
+	// 分站下级用户只能绑定站长已上架的分组
+	if s.subsiteService != nil {
+		if rates, isSub, err := s.subsiteService.GetEffectiveGroupRatesForUser(ctx, user.ID); isSub {
+			if err != nil {
+				return false
+			}
+			if _, ok := rates[group.ID]; !ok {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // Create 创建API Key
