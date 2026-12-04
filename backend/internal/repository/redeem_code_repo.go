@@ -408,6 +408,64 @@ func (r *redeemCodeRepository) SumPositiveBalanceByUser(ctx context.Context, use
 	return result[0].Sum, nil
 }
 
+// GetStats computes real-time redeem code statistics from the database.
+func (r *redeemCodeRepository) GetStats(ctx context.Context) (*service.RedeemCodeStats, error) {
+	now := time.Now()
+	stats := &service.RedeemCodeStats{
+		ByType: map[string]int64{},
+	}
+
+	rows, err := r.client.QueryContext(ctx, `
+		SELECT
+			COUNT(*) AS total_codes,
+			COALESCE(SUM(CASE WHEN status = $1 AND (expires_at IS NULL OR expires_at > $2) THEN 1 ELSE 0 END), 0) AS active_codes,
+			COALESCE(SUM(CASE WHEN status = $3 THEN 1 ELSE 0 END), 0) AS used_codes,
+			COALESCE(SUM(CASE WHEN status = $4 OR (status = $1 AND expires_at IS NOT NULL AND expires_at <= $2) THEN 1 ELSE 0 END), 0) AS expired_codes,
+			COALESCE(SUM(CASE WHEN status = $3 THEN value ELSE 0 END), 0) AS total_value_distributed
+		FROM redeem_codes
+	`, service.StatusUnused, now, service.StatusUsed, service.StatusExpired)
+	if err != nil {
+		return nil, err
+	}
+	if rows.Next() {
+		if scanErr := rows.Scan(
+			&stats.TotalCodes,
+			&stats.ActiveCodes,
+			&stats.UsedCodes,
+			&stats.ExpiredCodes,
+			&stats.TotalValueDistributed,
+		); scanErr != nil {
+			_ = rows.Close()
+			return nil, scanErr
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+
+	typeRows, err := r.client.QueryContext(ctx, `
+		SELECT type, COUNT(*)
+		FROM redeem_codes
+		GROUP BY type
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = typeRows.Close() }()
+	for typeRows.Next() {
+		var codeType string
+		var cnt int64
+		if scanErr := typeRows.Scan(&codeType, &cnt); scanErr != nil {
+			return nil, scanErr
+		}
+		stats.ByType[codeType] = cnt
+	}
+	if err := typeRows.Err(); err != nil {
+		return nil, err
+	}
+	return stats, nil
+}
+
 func redeemCodeEntityToService(m *dbent.RedeemCode) *service.RedeemCode {
 	if m == nil {
 		return nil

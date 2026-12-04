@@ -374,10 +374,10 @@ func (s *PaymentResumeService) CreateToken(claims ResumeTokenClaims) (string, er
 	if claims.OrderID <= 0 {
 		return "", fmt.Errorf("resume token requires order id")
 	}
-	if claims.IssuedAt == 0 {
+	if claims.IssuedAt <= 0 {
 		claims.IssuedAt = time.Now().Unix()
 	}
-	if claims.ExpiresAt == 0 {
+	if claims.ExpiresAt <= 0 {
 		claims.ExpiresAt = time.Now().Add(paymentResumeTokenTTL).Unix()
 	}
 	return s.createSignedToken(claims)
@@ -408,10 +408,10 @@ func (s *PaymentResumeService) CreateWeChatPaymentResumeToken(claims WeChatPayme
 	if claims.OpenID == "" {
 		return "", fmt.Errorf("wechat payment resume token requires openid")
 	}
-	if claims.IssuedAt == 0 {
+	if claims.IssuedAt <= 0 {
 		claims.IssuedAt = time.Now().Unix()
 	}
-	if claims.ExpiresAt == 0 {
+	if claims.ExpiresAt <= 0 {
 		claims.ExpiresAt = time.Now().Add(wechatPaymentResumeTokenTTL).Unix()
 	}
 	if normalized := NormalizeVisibleMethod(claims.PaymentType); normalized != "" {
@@ -495,7 +495,7 @@ func (s *PaymentResumeService) verifySignature(payload string, signature string)
 
 func validatePaymentResumeExpiry(expiresAt int64, code, message string) error {
 	if expiresAt <= 0 {
-		return nil
+		return infraerrors.BadRequest(code, message)
 	}
 	if time.Now().Unix() > expiresAt {
 		return infraerrors.BadRequest(code, message)

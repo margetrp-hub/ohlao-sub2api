@@ -8,6 +8,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"hash/fnv"
+	"sort"
 	"strings"
 	"time"
 
@@ -112,17 +115,76 @@ func (s *UsageService) SavePointsPolicy(ctx context.Context, p PointsPolicy) err
 	return err
 }
 
+func pointsAdvisoryLockID(key string) int64 {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte("ohlao:points:" + key))
+	v := int64(h.Sum64())
+	if v == 0 {
+		return 1
+	}
+	return v
+}
+
+func pointsAccountLockKey(accountID string) string {
+	return "acct:" + accountID
+}
+
+func pointsIdentityLockKey(identity PointsIdentity) string {
+	return "identity:" + identity.Transport + ":" + identity.Instance + ":" + identity.Subject
+}
+
+func pointsUserLockKey(userID int64) string {
+	return fmt.Sprintf("user:%d", userID)
+}
+
+func acquirePointsAdvisoryLock(ctx context.Context, db *dbent.Client, key string) error {
+	_, err := db.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, pointsAdvisoryLockID(key))
+	return err
+}
+
+func normalizePointsLockKeys(keys []string) []string {
+	if len(keys) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(keys))
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if k == "" {
+			continue
+		}
+		if _, ok := seen[k]; ok {
+			continue
+		}
+		seen[k] = struct{}{}
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (s *UsageService) pointsTransactionForKeys(ctx context.Context, keys []string, fn func(*dbent.Client) error) error {
+	tx, err := s.entClient.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, key := range normalizePointsLockKeys(keys) {
+		if err = acquirePointsAdvisoryLock(ctx, tx.Client(), key); err != nil {
+			return err
+		}
+	}
+	if err = fn(tx.Client()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *UsageService) pointsTransaction(ctx context.Context, fn func(*dbent.Client) error) error {
 	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	// Serialize rare points writes and identity merges across all instances. Reads
-	// do not take this lock; usage billing never touches this ledger/lock.
-	if _, err = tx.Client().ExecContext(ctx, `SELECT pg_advisory_xact_lock(687435512065)`); err != nil {
-		return err
-	}
 	if err = fn(tx.Client()); err != nil {
 		return err
 	}
@@ -253,7 +315,7 @@ func (s *UsageService) UserPoints(ctx context.Context, userID int64, action stri
 	if action == "read" {
 		err = s.pointsReadTransaction(ctx, run)
 	} else {
-		err = s.pointsTransaction(ctx, run)
+		err = s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, run)
 	}
 	return account, awarded, err
 }
@@ -283,12 +345,18 @@ func (s *UsageService) ExternalPoints(ctx context.Context, identity PointsIdenti
 		if err != nil {
 			return err
 		}
+		var ownerID sql.NullInt64
 		var disabled bool
-		if err = pointsOne(ctx, db, `SELECT EXISTS(SELECT 1 FROM user_points_accounts a JOIN users u ON a.user_id=u.id WHERE a.id=$1 AND (u.status<>'active' OR u.deleted_at IS NOT NULL))`, []any{id}, &disabled); err != nil {
+		if err = pointsOne(ctx, db, `SELECT a.user_id, COALESCE(u.status<>'active' OR u.deleted_at IS NOT NULL, false) FROM user_points_accounts a LEFT JOIN users u ON a.user_id=u.id WHERE a.id=$1`, []any{id}, &ownerID, &disabled); err != nil {
 			return err
 		}
 		if disabled {
 			return infraerrors.Forbidden("POINTS_USER_DISABLED", "绑定账号已停用")
+		}
+		if action != "read" && ownerID.Valid && ownerID.Int64 > 0 {
+			if err = acquirePointsAdvisoryLock(ctx, db, pointsUserLockKey(ownerID.Int64)); err != nil {
+				return err
+			}
 		}
 		if action == "checkin" {
 			awarded, err = pointsCheckin(ctx, db, id)
@@ -304,7 +372,7 @@ func (s *UsageService) ExternalPoints(ctx context.Context, identity PointsIdenti
 	if action == "read" {
 		err = s.pointsReadTransaction(ctx, run)
 	} else {
-		err = s.pointsTransaction(ctx, run)
+		err = s.pointsTransactionForKeys(ctx, []string{pointsIdentityLockKey(identity)}, run)
 	}
 	return account, awarded, err
 }
@@ -322,7 +390,7 @@ func (s *UsageService) CreatePointsBindingCode(ctx context.Context, userID int64
 	code := strings.ToUpper(hex.EncodeToString(secret[:]))
 	hash := sha256.Sum256([]byte(code))
 	result := &PointsBindingCode{Code: code, ExpiresAt: time.Now().Add(10 * time.Minute)}
-	err := s.pointsTransaction(ctx, func(db *dbent.Client) error {
+	err := s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, func(db *dbent.Client) error {
 		if _, err := pointsUserAccount(ctx, db, userID, true); err != nil {
 			return err
 		}
@@ -342,7 +410,7 @@ func (s *UsageService) BindPointsIdentity(ctx context.Context, code string, iden
 	}
 	hash := sha256.Sum256([]byte(code))
 	raw, _ := json.Marshal(identity)
-	return s.pointsTransaction(ctx, func(db *dbent.Client) error {
+	return s.pointsTransactionForKeys(ctx, []string{pointsIdentityLockKey(identity)}, func(db *dbent.Client) error {
 		var userID int64
 		var expires time.Time
 		var consumed sql.NullString
@@ -351,6 +419,9 @@ func (s *UsageService) BindPointsIdentity(ctx context.Context, code string, iden
 			return infraerrors.Conflict("BINDING_CODE_EXPIRED", "绑定码已失效，请在个人中心重新生成")
 		}
 		if err != nil {
+			return err
+		}
+		if err = acquirePointsAdvisoryLock(ctx, db, pointsUserLockKey(userID)); err != nil {
 			return err
 		}
 		if consumed.Valid {
@@ -374,7 +445,21 @@ func (s *UsageService) BindPointsIdentity(ctx context.Context, code string, iden
 			return infraerrors.Conflict("IDENTITY_ALREADY_BOUND", "此账号已绑定其他用户，请先从原账号解除绑定")
 		}
 		if source != "" && source != target {
-			if _, err = db.ExecContext(ctx, `UPDATE user_points_entries SET account_id=$1 WHERE account_id=$2`, target, source); err != nil {
+			// Enforce daily check-in cap across merged identities: skip check-in entries
+			// whose day already has a check-in credit on the target account.
+			if _, err = db.ExecContext(ctx, `
+				UPDATE user_points_entries e
+				SET account_id = $1
+				WHERE e.account_id = $2
+				  AND (
+					e.type <> 'check_in'
+					OR NOT EXISTS (
+						SELECT 1 FROM user_points_entries existing
+						WHERE existing.account_id = $1
+						  AND existing.type = 'check_in'
+						  AND existing.reference_key = e.reference_key
+					)
+				  )`, target, source); err != nil {
 				return err
 			}
 			if _, err = db.ExecContext(ctx, `INSERT INTO user_points_checkins(account_id,day) SELECT $1,day FROM user_points_checkins WHERE account_id=$2 ON CONFLICT DO NOTHING`, target, source); err != nil {
@@ -425,7 +510,7 @@ func (s *UsageService) RevokePointsBinding(ctx context.Context, userID int64, id
 	if !identity.valid() {
 		return infraerrors.BadRequest("INVALID_POINTS_IDENTITY", "无效的关联身份")
 	}
-	return s.pointsTransaction(ctx, func(db *dbent.Client) error {
+	return s.pointsTransactionForKeys(ctx, []string{pointsIdentityLockKey(identity), pointsUserLockKey(userID)}, func(db *dbent.Client) error {
 		var source string
 		err := pointsOne(ctx, db, `SELECT a.id FROM user_points_accounts a JOIN user_points_identities i ON i.account_id=a.id WHERE a.user_id=$1 AND i.transport=$2 AND i.instance=$3 AND i.subject=$4`, []any{userID, identity.Transport, identity.Instance, identity.Subject}, &source)
 		if errors.Is(err, sql.ErrNoRows) {

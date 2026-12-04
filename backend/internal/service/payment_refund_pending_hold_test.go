@@ -48,6 +48,14 @@ func (w *refundHoldWallet) repo(userID int64) *mockUserRepo {
 			w.balance -= deducted
 			return deducted, nil
 		},
+		deductBalanceExactFn: func(_ context.Context, _ int64, amount float64) error {
+			if w.balance < amount {
+				return ErrBalanceNegative
+			}
+			w.deductCalls++
+			w.balance -= amount
+			return nil
+		},
 		updateBalanceFn: func(_ context.Context, _ int64, amount float64) error {
 			w.restoreCalls++
 			w.balance += amount

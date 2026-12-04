@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math"
@@ -20,10 +21,14 @@ import (
 // 管理员调账、退款回滚等余额变动均不计入。
 
 const (
-	auditSubsiteRebateReversalFailed    = "SUBSITE_REBATE_REVERSAL_FAILED"
-	auditSubsiteRebateReversalRecovered = "SUBSITE_REBATE_REVERSAL_RECOVERED"
-	subsiteRebateReversalRetryWindow    = 30 * 24 * time.Hour
-	subsiteRebateReversalRetryBatch     = 50
+	auditSubsiteRebateReversalFailed      = "SUBSITE_REBATE_REVERSAL_FAILED"
+	auditSubsiteRebateReversalRecovered   = "SUBSITE_REBATE_REVERSAL_RECOVERED"
+	auditAffiliateRebateReversalFailed    = "AFFILIATE_REBATE_REVERSAL_FAILED"
+	auditAffiliateRebateReversalRecovered = "AFFILIATE_REBATE_REVERSAL_RECOVERED"
+	auditAffiliateRebateReversed          = "AFFILIATE_REBATE_REVERSED"
+	auditAffiliateRebateShortfall         = "AFFILIATE_REBATE_REVERSAL_SHORTFALL"
+	subsiteRebateReversalRetryWindow      = 30 * 24 * time.Hour
+	subsiteRebateReversalRetryBatch       = 50
 )
 
 var subsiteRebateReversalRetryDelays = []time.Duration{0, 300 * time.Millisecond, 1200 * time.Millisecond}
@@ -88,6 +93,71 @@ func (s *PaymentService) reverseSubsiteRebateOnRefund(ctx context.Context, p *Re
 	if s == nil || s.subsiteService == nil || p == nil || p.Order == nil {
 		return
 	}
+	err := runRebateReversalWithRetries(ctx, func() error {
+		return s.subsiteService.HandleOrderRefunded(ctx, p.OrderID, p.Order.UserID, p.Order.Amount, p.RefundAmount, p.Reason)
+	})
+	if err == nil {
+		return
+	}
+	slog.Error("subsite rebate reversal failed after retries; queued for background retry",
+		"orderID", p.OrderID, "userID", p.Order.UserID, "refundAmount", p.RefundAmount, "error", err)
+	s.upsertAuditLogDetached(ctx, p.OrderID, auditSubsiteRebateReversalFailed, "system", map[string]any{
+		"orderAmount":  p.Order.Amount,
+		"refundAmount": p.RefundAmount,
+		"error":        psErrMsg(err),
+	})
+}
+
+// reverseAffiliateRebateOnRefund 冲回主站 C2C 邀请返利。失败会重试，最终失败写审计并由
+// RetryFailedAffiliateRebateReversals 在后台周期补偿（冲回本身按累计退款比例幂等计算增量）。
+func (s *PaymentService) reverseAffiliateRebateOnRefund(ctx context.Context, p *RefundPlan) {
+	if s == nil || s.affiliateService == nil || p == nil || p.Order == nil {
+		return
+	}
+	var res *AffiliateRebateReversalResult
+	err := runRebateReversalWithRetries(ctx, func() error {
+		var rErr error
+		res, rErr = s.affiliateService.ReverseOrderRebateOnRefund(ctx, p.OrderID, p.Order.Amount, p.RefundAmount)
+		return rErr
+	})
+	if err == nil {
+		s.recordAffiliateRebateReversalAudit(ctx, p.OrderID, p.RefundAmount, res)
+		return
+	}
+	slog.Error("affiliate rebate reversal failed after retries; queued for background retry",
+		"orderID", p.OrderID, "userID", p.Order.UserID, "refundAmount", p.RefundAmount, "error", err)
+	s.upsertAuditLogDetached(ctx, p.OrderID, auditAffiliateRebateReversalFailed, "system", map[string]any{
+		"orderAmount":  p.Order.Amount,
+		"refundAmount": p.RefundAmount,
+		"error":        psErrMsg(err),
+	})
+}
+
+func (s *PaymentService) recordAffiliateRebateReversalAudit(ctx context.Context, orderID int64, refundAmount float64, res *AffiliateRebateReversalResult) {
+	if s == nil || s.entClient == nil || res == nil || (res.DeltaReversed <= 0 && res.Shortfall <= 0) {
+		return
+	}
+	detail := map[string]any{
+		"inviterID":              res.InviterID,
+		"originalRebate":         res.OriginalRebate,
+		"alreadyReversed":        res.AlreadyReversed,
+		"targetTotalReverse":     res.TargetTotalReverse,
+		"deltaReversed":          res.DeltaReversed,
+		"deductedFrozenQuota":    res.DeductedFrozenQuota,
+		"deductedAvailableQuota": res.DeductedAvailableQuota,
+		"deductedUserBalance":    res.DeductedUserBalance,
+		"shortfall":              res.Shortfall,
+		"refundAmount":           refundAmount,
+	}
+	s.upsertAuditLogDetached(ctx, orderID, auditAffiliateRebateReversed, "system", detail)
+	if res.Shortfall > 0 {
+		slog.Warn("affiliate rebate reversal shortfall (balance clamped at 0)",
+			"orderID", orderID, "inviterID", res.InviterID, "shortfall", res.Shortfall)
+		s.upsertAuditLogDetached(ctx, orderID, auditAffiliateRebateShortfall, "system", detail)
+	}
+}
+
+func runRebateReversalWithRetries(ctx context.Context, fn func() error) error {
 	var lastErr error
 	for _, delay := range subsiteRebateReversalRetryDelays {
 		if delay > 0 {
@@ -100,21 +170,39 @@ func (s *PaymentService) reverseSubsiteRebateOnRefund(ctx context.Context, p *Re
 				break
 			}
 		}
-		lastErr = s.subsiteService.HandleOrderRefunded(ctx, p.OrderID, p.Order.UserID, p.Order.Amount, p.RefundAmount, p.Reason)
+		lastErr = fn()
 		if lastErr == nil {
-			return
+			return nil
 		}
 	}
-	slog.Error("subsite rebate reversal failed after retries; queued for background retry",
-		"orderID", p.OrderID, "userID", p.Order.UserID, "refundAmount", p.RefundAmount, "error", lastErr)
+	return lastErr
+}
+
+func (s *PaymentService) upsertAuditLogDetached(ctx context.Context, oid int64, action, op string, detail map[string]any) {
+	if s == nil || s.entClient == nil {
+		return
+	}
 	// 使用独立上下文落审计，请求上下文已取消时也不能丢失待补偿记录。
 	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	s.writeAuditLog(auditCtx, p.OrderID, auditSubsiteRebateReversalFailed, "system", map[string]any{
-		"orderAmount":  p.Order.Amount,
-		"refundAmount": p.RefundAmount,
-		"error":        psErrMsg(lastErr),
-	})
+	dj, _ := json.Marshal(detail)
+	oidStr := strconv.FormatInt(oid, 10)
+	updated, err := s.entClient.PaymentAuditLog.Update().
+		Where(paymentauditlog.OrderIDEQ(oidStr), paymentauditlog.ActionEQ(action)).
+		SetDetail(string(dj)).
+		SetOperator(op).
+		Save(auditCtx)
+	if err == nil && updated > 0 {
+		return
+	}
+	if _, createErr := s.entClient.PaymentAuditLog.Create().
+		SetOrderID(oidStr).
+		SetAction(action).
+		SetDetail(string(dj)).
+		SetOperator(op).
+		Save(auditCtx); createErr != nil {
+		slog.Error("upsert audit log failed", "orderID", oid, "action", action, "error", createErr)
+	}
 }
 
 // RetryFailedSubsiteRebateReversals 重试最近冲回失败且尚未恢复的分站返利。
@@ -122,16 +210,37 @@ func (s *PaymentService) RetryFailedSubsiteRebateReversals(ctx context.Context) 
 	if s == nil || s.entClient == nil || s.subsiteService == nil {
 		return 0, nil
 	}
+	return s.retryFailedRebateReversals(ctx, auditSubsiteRebateReversalFailed, auditSubsiteRebateReversalRecovered, func(o *dbent.PaymentOrder) error {
+		return s.subsiteService.HandleOrderRefunded(ctx, o.ID, o.UserID, o.Amount, o.RefundAmount, psStringValue(o.RefundReason))
+	})
+}
+
+// RetryFailedAffiliateRebateReversals 重试最近冲回失败且尚未恢复的主站 C2C 返利。
+func (s *PaymentService) RetryFailedAffiliateRebateReversals(ctx context.Context) (int, error) {
+	if s == nil || s.entClient == nil || s.affiliateService == nil {
+		return 0, nil
+	}
+	return s.retryFailedRebateReversals(ctx, auditAffiliateRebateReversalFailed, auditAffiliateRebateReversalRecovered, func(o *dbent.PaymentOrder) error {
+		res, err := s.affiliateService.ReverseOrderRebateOnRefund(ctx, o.ID, o.Amount, o.RefundAmount)
+		if err != nil {
+			return err
+		}
+		s.recordAffiliateRebateReversalAudit(ctx, o.ID, o.RefundAmount, res)
+		return nil
+	})
+}
+
+func (s *PaymentService) retryFailedRebateReversals(ctx context.Context, failedAction, recoveredAction string, retryFn func(*dbent.PaymentOrder) error) (int, error) {
 	logs, err := s.entClient.PaymentAuditLog.Query().
 		Where(
-			paymentauditlog.ActionEQ(auditSubsiteRebateReversalFailed),
+			paymentauditlog.ActionEQ(failedAction),
 			paymentauditlog.CreatedAtGTE(time.Now().Add(-subsiteRebateReversalRetryWindow)),
 		).
 		Order(dbent.Desc(paymentauditlog.FieldCreatedAt)).
 		Limit(subsiteRebateReversalRetryBatch * 4).
 		All(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("list failed subsite rebate reversals: %w", err)
+		return 0, fmt.Errorf("list failed rebate reversals (%s): %w", failedAction, err)
 	}
 	seen := make(map[int64]struct{}, len(logs))
 	recovered := 0
@@ -147,7 +256,7 @@ func (s *PaymentService) RetryFailedSubsiteRebateReversals(ctx context.Context) 
 			continue
 		}
 		seen[oid] = struct{}{}
-		if s.hasAuditLog(ctx, oid, auditSubsiteRebateReversalRecovered) {
+		if s.hasAuditLog(ctx, oid, recoveredAction) {
 			continue
 		}
 		o, getErr := s.entClient.PaymentOrder.Get(ctx, oid)
@@ -157,12 +266,11 @@ func (s *PaymentService) RetryFailedSubsiteRebateReversals(ctx context.Context) 
 		if o.Status != OrderStatusRefunded && o.Status != OrderStatusPartiallyRefunded {
 			continue
 		}
-		reason := psStringValue(o.RefundReason)
-		if retryErr := s.subsiteService.HandleOrderRefunded(ctx, o.ID, o.UserID, o.Amount, o.RefundAmount, reason); retryErr != nil {
-			slog.Warn("subsite rebate reversal retry failed", "orderID", o.ID, "error", retryErr)
+		if retryErr := retryFn(o); retryErr != nil {
+			slog.Warn("rebate reversal retry failed", "action", failedAction, "orderID", o.ID, "error", retryErr)
 			continue
 		}
-		s.writeAuditLog(ctx, o.ID, auditSubsiteRebateReversalRecovered, "system", map[string]any{
+		s.upsertAuditLogDetached(ctx, o.ID, recoveredAction, "system", map[string]any{
 			"refundAmount": o.RefundAmount,
 		})
 		recovered++

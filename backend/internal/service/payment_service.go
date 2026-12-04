@@ -123,17 +123,18 @@ type OrderListParams struct {
 }
 
 type RefundPlan struct {
-	OrderID         int64
-	Order           *dbent.PaymentOrder
-	RefundAmount    float64
-	GatewayAmount   float64
-	Reason          string
-	Force           bool
-	DeductBalance   bool
-	DeductionType   string
-	BalanceToDeduct float64
-	SubDaysToDeduct int
-	SubscriptionID  int64
+	OrderID             int64
+	Order               *dbent.PaymentOrder
+	RefundAmount        float64
+	GatewayAmount       float64
+	Reason              string
+	Force               bool
+	DeductBalance       bool
+	DeductionType       string
+	BalanceToDeduct     float64
+	SubDaysToDeduct     int
+	SubscriptionID      int64
+	SubscriptionRevoked bool
 	// deductionHeld 表示扣减已在进入 REFUND_PENDING 前执行并保留，终态收敛时不再重复扣减。
 	deductionHeld bool
 }
@@ -187,6 +188,11 @@ type TopUsersByCurrency map[string][]TopUserStat
 
 // --- Service ---
 
+// InvoiceFreezeChecker reports whether a payment order is currently locked by an active invoice request.
+type InvoiceFreezeChecker interface {
+	IsOrderInvoiceLocked(ctx context.Context, orderID int64) (bool, error)
+}
+
 type PaymentService struct {
 	providerMu               sync.Mutex
 	providersLoaded          bool
@@ -202,6 +208,7 @@ type PaymentService struct {
 	affiliateService         *AffiliateService
 	notificationEmailService *NotificationEmailService
 	subsiteService           *SubsiteService
+	invoiceFreezeChecker     InvoiceFreezeChecker
 }
 
 func NewPaymentService(entClient *dbent.Client, registry *payment.Registry, loadBalancer payment.LoadBalancer, redeemService *RedeemService, subscriptionSvc *SubscriptionService, configService *PaymentConfigService, userRepo UserRepository, groupRepo GroupRepository, affiliateService *AffiliateService) *PaymentService {
@@ -216,6 +223,11 @@ func (s *PaymentService) SetNotificationEmailService(notificationEmailService *N
 
 func (s *PaymentService) SetSubsiteService(subsiteService *SubsiteService) {
 	s.subsiteService = subsiteService
+}
+
+// SetInvoiceFreezeChecker injects an optional invoice-lock checker used before refunding orders.
+func (s *PaymentService) SetInvoiceFreezeChecker(checker InvoiceFreezeChecker) {
+	s.invoiceFreezeChecker = checker
 }
 
 // IsUserEligibleForC2CRechargeBonus checks strict 3-track separation:

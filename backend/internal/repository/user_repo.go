@@ -947,6 +947,65 @@ func (r *userRepository) DeductAvailableBalance(ctx context.Context, id int64, a
 	return deducted, rows.Err()
 }
 
+// DeductBalanceExact atomically deducts the full requested amount only when
+// the user's current balance is at least amount; otherwise it aborts with
+// service.ErrBalanceNegative without touching the balance.
+func (r *userRepository) DeductBalanceExact(ctx context.Context, id int64, amount float64) error {
+	if amount < 0 {
+		return fmt.Errorf("deduction amount must be nonnegative")
+	}
+	if amount == 0 {
+		return nil
+	}
+	const updateSQL = `
+		UPDATE users
+		SET balance = balance - $2, updated_at = NOW()
+		WHERE id = $1 AND deleted_at IS NULL AND balance >= $2
+	`
+	client := clientFromContext(ctx, r.client)
+	res, err := client.ExecContext(ctx, updateSQL, id, amount)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected > 0 {
+		return nil
+	}
+	if _, err := r.currentBalance(ctx, id); err != nil {
+		return err
+	}
+	return service.ErrBalanceNegative
+}
+
+// GetBalanceForUpdate reads and row-locks the user's current balance within an active transaction.
+func (r *userRepository) GetBalanceForUpdate(ctx context.Context, id int64) (float64, error) {
+	const querySQL = `
+		SELECT balance
+		FROM users
+		WHERE id = $1 AND deleted_at IS NULL
+		FOR UPDATE
+	`
+	rows, err := clientFromContext(ctx, r.client).QueryContext(ctx, querySQL, id)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		if rowsErr := rows.Err(); rowsErr != nil {
+			return 0, rowsErr
+		}
+		return 0, service.ErrUserNotFound
+	}
+	var balance float64
+	if err := rows.Scan(&balance); err != nil {
+		return 0, err
+	}
+	return balance, rows.Err()
+}
+
 // AdjustBalance 原子地把 delta 累加到余额上，结果为负时整条语句不生效。
 // 相比"读余额 → 算新值 → 整行写回"，这里把读与写压进同一条 UPDATE，
 // 并发的计费扣款不会被旧快照覆盖。
