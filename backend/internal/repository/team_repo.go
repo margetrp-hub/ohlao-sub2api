@@ -41,13 +41,19 @@ func (r *teamRepository) GetUserSnapshot(ctx context.Context, userID int64) (*se
 			COALESCE(u.total_recharged, 0),
 			u.subsite_id,
 			EXISTS (SELECT 1 FROM subsites s WHERE s.owner_user_id = u.id AND s.status <> 'closed'),
+			EXISTS (SELECT 1 FROM subsite_applications sa WHERE sa.user_id = u.id AND sa.status = 'pending'),
+			EXISTS (
+				SELECT 1 FROM enterprise_team_members m
+				JOIN enterprise_teams et ON et.id = m.team_id
+				WHERE m.user_id = u.id AND m.status = 'active' AND et.status <> 'closed'
+			),
 			EXISTS (SELECT 1 FROM enterprise_teams t WHERE t.owner_user_id = u.id AND t.status <> 'closed'),
 			EXISTS (SELECT 1 FROM enterprise_team_applications a WHERE a.user_id = u.id AND a.status = 'pending')
 		FROM users u
 		WHERE u.id = $1 AND u.deleted_at IS NULL
 	`, userID).Scan(
 		&snap.UserID, &snap.Email, &snap.Balance, &snap.TotalRecharged,
-		&subsiteID, &snap.IsSubsiteOwner, &snap.HasTeam, &snap.HasPendingApp,
+		&subsiteID, &snap.IsSubsiteOwner, &snap.HasPendingSubsiteApp, &snap.IsTeamMember, &snap.HasTeam, &snap.HasPendingApp,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -415,6 +421,10 @@ func (r *teamRepository) AddMemberAtomic(ctx context.Context, teamID, userID int
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := lockUserAndCheckSubsiteConflictTx(ctx, tx, userID); err != nil {
+		return nil, err
+	}
+
 	var maxMembers, curCount int
 	if err := tx.QueryRowContext(ctx, `SELECT max_members FROM enterprise_teams WHERE id = $1 FOR UPDATE`, teamID).Scan(&maxMembers); err != nil {
 		return nil, err
@@ -453,17 +463,39 @@ func (r *teamRepository) UpdateMemberAndSyncKeys(ctx context.Context, teamID, me
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var existingRole string
+	if err := tx.QueryRowContext(ctx, `
+		SELECT role FROM enterprise_team_members WHERE team_id = $1 AND user_id = $2 FOR UPDATE
+	`, teamID, memberUserID).Scan(&existingRole); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, service.ErrTeamNotFound
+		}
+		return nil, nil, err
+	}
+
 	sets := []string{"updated_at = NOW()"}
 	args := make([]any, 0, 8)
 	idx := 1
 	if role != nil {
-		rVal := service.TeamRoleMember
-		if *role == service.TeamRoleAdmin || *role == service.TeamRoleOwner {
-			rVal = *role
+		normRole := strings.ToLower(strings.TrimSpace(*role))
+		if normRole == service.TeamRoleOwner {
+			if existingRole != service.TeamRoleOwner {
+				return nil, nil, service.ErrTeamForbidden
+			}
+		} else {
+			if existingRole == service.TeamRoleOwner {
+				return nil, nil, service.ErrTeamForbidden
+			}
+			rVal := service.TeamRoleMember
+			if normRole == service.TeamRoleAdmin {
+				rVal = service.TeamRoleAdmin
+			} else if normRole != service.TeamRoleMember {
+				return nil, nil, service.ErrTeamInvalidInput
+			}
+			sets = append(sets, fmt.Sprintf("role = $%d", idx))
+			args = append(args, rVal)
+			idx++
 		}
-		sets = append(sets, fmt.Sprintf("role = $%d", idx))
-		args = append(args, rVal)
-		idx++
 	}
 	if status != nil {
 		sVal := service.TeamMemberStatusActive
@@ -536,7 +568,7 @@ func (r *teamRepository) UpdateMemberAndSyncKeys(ctx context.Context, teamID, me
 	return updated, keysToInvalidate, err
 }
 
-func (r *teamRepository) RemoveMemberAndCollectKeys(ctx context.Context, teamID, memberUserID int64) ([]int64, error) {
+func (r *teamRepository) RemoveMemberAndCollectKeys(ctx context.Context, teamID, memberUserID int64) ([]string, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -544,19 +576,52 @@ func (r *teamRepository) RemoveMemberAndCollectKeys(ctx context.Context, teamID,
 	defer func() { _ = tx.Rollback() }()
 
 	kRows, err := tx.QueryContext(ctx, `
-		SELECT api_key_id FROM enterprise_team_keys WHERE team_id = $1 AND member_user_id = $2
+		SELECT k.id, k.key
+		FROM enterprise_team_keys tk
+		JOIN api_keys k ON k.id = tk.api_key_id
+		WHERE tk.team_id = $1 AND tk.member_user_id = $2
+		FOR UPDATE OF k
 	`, teamID, memberUserID)
 	if err != nil {
 		return nil, err
 	}
-	keyIDs := make([]int64, 0, 4)
+	type keyPair struct {
+		id  int64
+		key string
+	}
+	pairs := make([]keyPair, 0, 4)
 	for kRows.Next() {
-		var kid int64
-		if scanErr := kRows.Scan(&kid); scanErr == nil {
-			keyIDs = append(keyIDs, kid)
+		var p keyPair
+		if scanErr := kRows.Scan(&p.id, &p.key); scanErr != nil {
+			_ = kRows.Close()
+			return nil, scanErr
 		}
+		pairs = append(pairs, p)
+	}
+	if err := kRows.Err(); err != nil {
+		_ = kRows.Close()
+		return nil, err
 	}
 	_ = kRows.Close()
+
+	now := time.Now().UTC()
+	rawKeys := make([]string, 0, len(pairs))
+	for _, p := range pairs {
+		if p.key != "" && !strings.HasPrefix(p.key, "__deleted__") {
+			rawKeys = append(rawKeys, p.key)
+		}
+		tombstoneKey := fmt.Sprintf("__deleted__%d__%d", p.id, now.UnixNano())
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE api_keys
+			SET status = 'disabled',
+			    deleted_at = COALESCE(deleted_at, $2),
+			    key = CASE WHEN key LIKE '__deleted__%' THEN key ELSE $3 END,
+			    updated_at = $2
+			WHERE id = $1
+		`, p.id, now, tombstoneKey); err != nil {
+			return nil, err
+		}
+	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM enterprise_team_keys WHERE team_id = $1 AND member_user_id = $2`, teamID, memberUserID); err != nil {
 		return nil, err
@@ -567,7 +632,7 @@ func (r *teamRepository) RemoveMemberAndCollectKeys(ctx context.Context, teamID,
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return keyIDs, nil
+	return rawKeys, nil
 }
 
 func (r *teamRepository) ListTeamKeys(ctx context.Context, teamID, filterMemberID int64) ([]service.EnterpriseTeamKey, error) {
@@ -655,7 +720,55 @@ func (r *teamRepository) GetTeamKeyByID(ctx context.Context, teamID, teamKeyID i
 	return &item, nil
 }
 
-func (r *teamRepository) UpdateTeamInfo(ctx context.Context, teamID int64, name, desc *string, allowedGroupIDs *[]int64) (*service.EnterpriseTeam, error) {
+func (r *teamRepository) GetTeamMemberQuotaByAPIKeyID(ctx context.Context, apiKeyID int64, now time.Time) (*service.TeamMemberQuotaSnapshot, error) {
+	if apiKeyID <= 0 {
+		return nil, nil
+	}
+	utcNow := now.UTC()
+	dayStart := time.Date(utcNow.Year(), utcNow.Month(), utcNow.Day(), 0, 0, 0, 0, time.UTC)
+	monthStart := time.Date(utcNow.Year(), utcNow.Month(), 1, 0, 0, 0, 0, time.UTC)
+
+	var snap service.TeamMemberQuotaSnapshot
+	// NOTE: Intentionally do NOT filter out soft-deleted api_keys (k.deleted_at IS NULL),
+	// so historical window consumption of deleted team keys remains included in the member's
+	// daily/monthly aggregate usage baseline.
+	err := r.db.QueryRowContext(ctx, `
+		SELECT
+			t.id,
+			cur.member_user_id,
+			t.status,
+			m.status,
+			m.daily_quota,
+			m.monthly_quota,
+			COALESCE(SUM(CASE WHEN ul.created_at >= $2 THEN ul.actual_cost ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN ul.created_at >= $3 THEN ul.actual_cost ELSE 0 END), 0)
+		FROM enterprise_team_keys cur
+		JOIN enterprise_teams t ON t.id = cur.team_id
+		JOIN enterprise_team_members m ON m.team_id = cur.team_id AND m.user_id = cur.member_user_id
+		JOIN enterprise_team_keys tk ON tk.team_id = cur.team_id AND tk.member_user_id = cur.member_user_id
+		LEFT JOIN usage_logs ul ON ul.api_key_id = tk.api_key_id AND ul.created_at >= $3
+		WHERE cur.api_key_id = $1
+		GROUP BY t.id, cur.member_user_id, t.status, m.status, m.daily_quota, m.monthly_quota
+	`, apiKeyID, dayStart, monthStart).Scan(
+		&snap.TeamID, &snap.MemberUserID, &snap.TeamStatus, &snap.MemberStatus,
+		&snap.DailyQuota, &snap.MonthlyQuota, &snap.TodayUsed, &snap.MonthUsed,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &snap, nil
+}
+
+func (r *teamRepository) UpdateTeamInfo(ctx context.Context, teamID int64, name, desc *string, allowedGroupIDs *[]int64) (*service.EnterpriseTeam, []string, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	sets := []string{"updated_at = NOW()"}
 	args := make([]any, 0, 5)
 	idx := 1
@@ -676,10 +789,40 @@ func (r *teamRepository) UpdateTeamInfo(ctx context.Context, teamID int64, name,
 	}
 	args = append(args, teamID)
 	q := fmt.Sprintf("UPDATE enterprise_teams SET %s WHERE id = $%d", strings.Join(sets, ", "), idx)
-	if _, err := r.db.ExecContext(ctx, q, args...); err != nil {
-		return nil, err
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return nil, nil, err
 	}
-	return r.GetTeamByID(ctx, teamID)
+
+	var keysToInvalidate []string
+	if allowedGroupIDs != nil && len(*allowedGroupIDs) > 0 {
+		kRows, err := tx.QueryContext(ctx, `
+			UPDATE api_keys k
+			SET status = 'disabled', updated_at = NOW()
+			FROM enterprise_team_keys tk
+			WHERE tk.api_key_id = k.id
+			  AND tk.team_id = $1
+			  AND k.deleted_at IS NULL
+			  AND k.status = 'active'
+			  AND (k.group_id IS NULL OR NOT (k.group_id = ANY($2)))
+			RETURNING k.key
+		`, teamID, pq.Array(*allowedGroupIDs))
+		if err != nil {
+			return nil, nil, err
+		}
+		for kRows.Next() {
+			var rawKey string
+			if scanErr := kRows.Scan(&rawKey); scanErr == nil && rawKey != "" {
+				keysToInvalidate = append(keysToInvalidate, rawKey)
+			}
+		}
+		_ = kRows.Close()
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	t, err := r.GetTeamByID(ctx, teamID)
+	return t, keysToInvalidate, err
 }
 
 func (r *teamRepository) RegenerateInviteCode(ctx context.Context, teamID int64, newCode string) (string, error) {

@@ -22,8 +22,10 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
+	"github.com/google/uuid"
 	gocache "github.com/patrickmn/go-cache"
 	"golang.org/x/sync/singleflight"
 )
@@ -413,13 +415,16 @@ type cachedSubsitePricingEntry struct {
 }
 
 type SubsiteService struct {
-	repo           SubsiteRepository
-	settingRepo    SettingRepository
-	settingService *SettingService
-	billingCache   *BillingCacheService
-	cfg            *config.Config
-	dnsResolver    SubsiteDNSResolver
-	tlsRateLimiter SubsiteTLSRateLimiter
+	repo                    SubsiteRepository
+	settingRepo             SettingRepository
+	settingService          *SettingService
+	billingCache            *BillingCacheService
+	authCacheInvalidator    APIKeyAuthCacheInvalidator
+	cacheInvalidationPubSub SubsiteCacheInvalidationPubSub
+	cacheInstanceID         string
+	cfg                     *config.Config
+	dnsResolver             SubsiteDNSResolver
+	tlsRateLimiter          SubsiteTLSRateLimiter
 
 	tenantCache    *gocache.Cache
 	tenantCacheGen atomic.Int64
@@ -434,9 +439,13 @@ type SubsiteService struct {
 	localGlobalHits  []time.Time
 	httpsProbeClient *http.Client
 
-	thawMu     sync.Mutex
-	thawStopCh chan struct{}
-	thawWG     sync.WaitGroup
+	thawMu                sync.Mutex
+	thawStopCh            chan struct{}
+	thawWG                sync.WaitGroup
+	cacheInvalidationStart sync.Once
+	cacheInvalidationStop  sync.Once
+	cacheInvalidationCancel context.CancelFunc
+	cacheInvalidationWG    sync.WaitGroup
 }
 
 func NewSubsiteService(
@@ -448,6 +457,7 @@ func NewSubsiteService(
 	return &SubsiteService{
 		repo:            repo,
 		settingRepo:     settingRepo,
+		cacheInstanceID: uuid.NewString(),
 		cfg:             cfg,
 		dnsResolver:     NewDefaultSubsiteDNSResolver(),
 		tlsRateLimiter:  tlsRateLimiter,
@@ -467,6 +477,21 @@ func (s *SubsiteService) SetSettingService(settingSvc *SettingService) {
 func (s *SubsiteService) SetBillingCacheService(cache *BillingCacheService) {
 	if s != nil {
 		s.billingCache = cache
+		if s.cacheInvalidationPubSub == nil && cache != nil {
+			s.cacheInvalidationPubSub = cache
+		}
+	}
+}
+
+func (s *SubsiteService) SetAuthCacheInvalidator(invalidator APIKeyAuthCacheInvalidator) {
+	if s != nil {
+		s.authCacheInvalidator = invalidator
+	}
+}
+
+func (s *SubsiteService) SetCacheInvalidationPubSub(pubsub SubsiteCacheInvalidationPubSub) {
+	if s != nil {
+		s.cacheInvalidationPubSub = pubsub
 	}
 }
 
@@ -499,6 +524,93 @@ func (s *SubsiteService) InvalidateLocalCaches() {
 	if s.pricingCache != nil {
 		s.pricingCache.Flush()
 	}
+}
+
+// invalidateClusterCaches 先清空本节点内存缓存，再通过 Redis Pub/Sub 广播失效全集群。
+// Redis 不可用或未配置时优雅降级为仅清本地。
+func (s *SubsiteService) invalidateClusterCaches(ctx context.Context) {
+	if s == nil {
+		return
+	}
+	s.InvalidateLocalCaches()
+	if s.cacheInvalidationPubSub == nil {
+		return
+	}
+	pubCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	payload := s.cacheInstanceID
+	if payload == "" {
+		payload = "all"
+	}
+	if err := s.cacheInvalidationPubSub.PublishSubsiteCacheInvalidation(pubCtx, payload); err != nil {
+		logger.LegacyPrintf("service.subsite", "Warning: publish subsite cache invalidation failed (degraded to local): %v", err)
+	}
+}
+
+// StartCacheInvalidationSubscriber 启动分站本地缓存跨实例 Redis Pub/Sub 失效订阅。
+func (s *SubsiteService) StartCacheInvalidationSubscriber(ctx context.Context) {
+	if s == nil || s.cacheInvalidationPubSub == nil {
+		return
+	}
+	s.cacheInvalidationStart.Do(func() {
+		subCtx, cancel := context.WithCancel(ctx)
+		s.cacheInvalidationCancel = cancel
+		s.cacheInvalidationWG.Add(1)
+		go func() {
+			defer s.cacheInvalidationWG.Done()
+			backoff := time.Second
+			for {
+				err := s.cacheInvalidationPubSub.SubscribeSubsiteCacheInvalidation(subCtx, func(payload string) {
+					if payload != "" && payload == s.cacheInstanceID {
+						return
+					}
+					s.InvalidateLocalCaches()
+				})
+				if subCtx.Err() != nil {
+					return
+				}
+				if err != nil {
+					logger.LegacyPrintf("service.subsite", "Warning: subsite cache invalidation subscriber error; retrying: %v", err)
+				}
+				timer := time.NewTimer(backoff)
+				select {
+				case <-subCtx.Done():
+					timer.Stop()
+					return
+				case <-timer.C:
+				}
+				if backoff < 30*time.Second {
+					backoff *= 2
+					if backoff > 30*time.Second {
+						backoff = 30 * time.Second
+					}
+				}
+			}
+		}()
+	})
+}
+
+type subsiteIdempotencyCtxKey struct{}
+
+// WithSubsiteIdempotencyKey 将调用方传入的幂等键写入上下文，供分站资金接口复用。
+func WithSubsiteIdempotencyKey(ctx context.Context, key string) context.Context {
+	clean := strings.TrimSpace(key)
+	if clean == "" {
+		return ctx
+	}
+	if len(clean) > 64 {
+		clean = clean[:64]
+	}
+	return context.WithValue(ctx, subsiteIdempotencyCtxKey{}, clean)
+}
+
+func resolveSubsiteIdempotencyRef(ctx context.Context, prefix string) string {
+	if ctx != nil {
+		if key, ok := ctx.Value(subsiteIdempotencyCtxKey{}).(string); ok && strings.TrimSpace(key) != "" {
+			return prefix + ":" + strings.TrimSpace(key)
+		}
+	}
+	return prefix + ":" + uuid.NewString()
 }
 
 func (s *SubsiteService) ResolveTenantForMiddleware(ctx context.Context, rawHost string) (*SubsiteTenant, bool, error) {
@@ -954,7 +1066,7 @@ func (s *SubsiteService) CreateSubsite(ctx context.Context, input SubsiteCreateI
 		"owner_user_id": input.OwnerUserID,
 		"site_name":     sub.SiteName,
 	}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return sub, nil
 }
 
@@ -964,7 +1076,7 @@ func (s *SubsiteService) ApproveSubsite(ctx context.Context, subsiteID, adminID 
 		return nil, err
 	}
 	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.approve", "subsite", fmt.Sprintf("%d", sub.ID), nil, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return sub, nil
 }
 
@@ -978,7 +1090,7 @@ func (s *SubsiteService) SuspendSubsite(ctx context.Context, subsiteID, adminID 
 		return nil, err
 	}
 	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.suspend", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{"reason": note}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return sub, nil
 }
 
@@ -989,7 +1101,7 @@ func (s *SubsiteService) ResumeSubsite(ctx context.Context, subsiteID, adminID i
 		return nil, err
 	}
 	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.resume", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{"note": clean}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return sub, nil
 }
 
@@ -1003,7 +1115,7 @@ func (s *SubsiteService) CloseSubsite(ctx context.Context, subsiteID, adminID in
 		return nil, err
 	}
 	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.close", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{"reason": note}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return sub, nil
 }
 
@@ -1042,7 +1154,7 @@ func (s *SubsiteService) AdminUpdateSubsitePolicy(ctx context.Context, subsiteID
 		"daily_transfer_limit":   sub.DailyTransferLimit,
 		"rebate_mode":            sub.RebateMode,
 	}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return sub, nil
 }
 
@@ -1063,7 +1175,7 @@ func (s *SubsiteService) AdminActivateDomain(ctx context.Context, subsiteID, dom
 		return nil, err
 	}
 	s.recordAudit(ctx, subsiteID, adminID, "admin.domain.activate", "domain", dom.Domain, nil, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return updated, nil
 }
 
@@ -1077,7 +1189,7 @@ func (s *SubsiteService) AdminDisableDomain(ctx context.Context, subsiteID, doma
 		return nil, err
 	}
 	s.recordAudit(ctx, subsiteID, adminID, "admin.domain.disable", "domain", dom.Domain, nil, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return updated, nil
 }
 
@@ -1090,7 +1202,7 @@ func (s *SubsiteService) AdminDeleteDomain(ctx context.Context, subsiteID, domai
 		return err
 	}
 	s.recordAudit(ctx, subsiteID, adminID, "admin.domain.delete", "domain", dom.Domain, nil, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return nil
 }
 
@@ -1198,7 +1310,7 @@ func (s *SubsiteService) UpdateOwnerBranding(ctx context.Context, subsite *Subsi
 		return nil, err
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.brand.update", "subsite", fmt.Sprintf("%d", subsite.ID), nil, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return updated, nil
 }
 
@@ -1273,7 +1385,7 @@ func (s *SubsiteService) VerifyOwnerDomainDNS(ctx context.Context, subsite *Subs
 		return nil, "", err
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.domain.verify_dns", "domain", dom.Domain, map[string]any{"method": method, "auto_activate": autoActivate}, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return updated, method, nil
 }
 
@@ -1356,7 +1468,7 @@ func (s *SubsiteService) getHTTPSProbeClient() *http.Client {
 		},
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-				host, _, err := net.SplitHostPort(addr)
+				host, port, err := net.SplitHostPort(addr)
 				if err != nil {
 					return nil, err
 				}
@@ -1364,12 +1476,20 @@ func (s *SubsiteService) getHTTPSProbeClient() *http.Client {
 				if err != nil || len(ips) == 0 {
 					return nil, fmt.Errorf("dns lookup failed")
 				}
+				var selectedIP net.IP
 				for _, ip := range ips {
 					if !isPublicUnicastIP(ip.IP) {
 						return nil, fmt.Errorf("non-public IP blocked")
 					}
+					if selectedIP == nil && ip.IP != nil {
+						selectedIP = ip.IP
+					}
 				}
-				return dialer.DialContext(ctx, network, addr)
+				if selectedIP == nil {
+					return nil, fmt.Errorf("no valid public IP")
+				}
+				// Dial the validated IP directly to prevent DNS rebinding TOCTOU while keeping req Host/SNI intact.
+				return dialer.DialContext(ctx, network, net.JoinHostPort(selectedIP.String(), port))
 			},
 		},
 	}
@@ -1381,6 +1501,7 @@ func (s *SubsiteService) SetPrimaryOwnerDomain(ctx context.Context, subsite *Sub
 		return nil, err
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.domain.set_primary", "domain", dom.Domain, nil, ip)
+	s.invalidateClusterCaches(ctx)
 	return dom, nil
 }
 
@@ -1396,7 +1517,7 @@ func (s *SubsiteService) DeleteOwnerDomain(ctx context.Context, subsite *Subsite
 		return err
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.domain.delete", "domain", dom.Domain, nil, ip)
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return nil
 }
 
@@ -1500,7 +1621,7 @@ func (s *SubsiteService) SubmitSubsiteApplication(ctx context.Context, userID in
 	var feeRefID string
 	if deductBalance && fee > 0 {
 		feePaidAt = &now
-		feeRefID = fmt.Sprintf("subsite_apply_fee:%d:%d", userID, now.UnixNano())
+		feeRefID = resolveSubsiteIdempotencyRef(ctx, fmt.Sprintf("subsite_apply_fee:%d", userID))
 	} else {
 		deductBalance = false
 	}
@@ -1528,7 +1649,7 @@ func (s *SubsiteService) SubmitSubsiteApplication(ctx context.Context, userID in
 
 	if cfg.AutoApprove {
 		if _, _, err := s.repo.ApproveApplicationAtomic(ctx, app.ID, userID, "auto-approved", true); err == nil {
-			s.InvalidateLocalCaches()
+			s.invalidateClusterCaches(ctx)
 		}
 	}
 	return s.GetMySubsiteApplicationStatus(ctx, userID)
@@ -1546,7 +1667,7 @@ func (s *SubsiteService) ApproveApplication(ctx context.Context, appID, adminID 
 	if sub != nil {
 		s.recordAudit(ctx, sub.ID, adminID, "admin.application.approve", "application", fmt.Sprintf("%d", appID), nil, ip)
 	}
-	s.InvalidateLocalCaches()
+	s.invalidateClusterCaches(ctx)
 	return app, sub, nil
 }
 

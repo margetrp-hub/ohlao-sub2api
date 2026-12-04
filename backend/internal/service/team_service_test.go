@@ -269,10 +269,27 @@ func (r *fakeTeamRepo) UpdateMemberAndSyncKeys(_ context.Context, teamID, member
 	return m, r.keysToRevoke[memberMapKey(teamID, memberUserID)], nil
 }
 
-func (r *fakeTeamRepo) RemoveMemberAndCollectKeys(_ context.Context, teamID, memberUserID int64) ([]int64, error) {
+func (r *fakeTeamRepo) RemoveMemberAndCollectKeys(_ context.Context, teamID, memberUserID int64) ([]string, error) {
 	k := memberMapKey(teamID, memberUserID)
 	delete(r.members, k)
-	return r.keyIDsToDel[k], nil
+	return r.keysToRevoke[k], nil
+}
+
+func (r *fakeTeamRepo) UpdateTeamInfo(_ context.Context, teamID int64, name, desc *string, allowedGroupIDs *[]int64) (*EnterpriseTeam, []string, error) {
+	t, ok := r.teamsByID[teamID]
+	if !ok {
+		return nil, nil, ErrTeamNotFound
+	}
+	if name != nil {
+		t.Name = *name
+	}
+	if desc != nil {
+		t.Description = *desc
+	}
+	if allowedGroupIDs != nil {
+		t.AllowedGroupIDs = append([]int64(nil), (*allowedGroupIDs)...)
+	}
+	return t, nil, nil
 }
 
 func TestTeamService_QualificationAndApply(t *testing.T) {
@@ -390,11 +407,35 @@ func TestTeamService_JoinAndMemberKeyRevocation(t *testing.T) {
 	require.Equal(t, TeamMemberStatusDisabled, updated.Status)
 	require.NotEmpty(t, apiKeyCache.deletedKeys)
 
-	// Removing member deletes underlying team-owner API keys and clears auth cache.
+	// Removing member disables keys in repo transaction and clears auth cache.
 	apiKeyCache.deletedKeys = nil
-	repo.keyIDsToDel[memberMapKey(teamID, memberID)] = []int64{901}
+	repo.keysToRevoke[memberMapKey(teamID, memberID)] = []string{"sk-team-member-key-901"}
 	err = svc.RemoveMember(ctx, ownerID, teamID, memberID)
 	require.NoError(t, err)
-	require.Equal(t, []int64{901}, apiKeyRepo.deletedIDs)
 	require.NotEmpty(t, apiKeyCache.deletedKeys)
+
+	// Subsite owner / pending subsite applicant is blocked from joining team.
+	repo.snapshots[401] = &TeamUserSnapshot{UserID: 401, IsSubsiteOwner: true}
+	_, err = svc.JoinByInviteCode(ctx, 401, "TM-ACME01")
+	require.ErrorIs(t, err, ErrTeamSubsiteConflict)
+	repo.snapshots[402] = &TeamUserSnapshot{UserID: 402, HasPendingSubsiteApp: true}
+	_, err = svc.JoinByInviteCode(ctx, 402, "TM-ACME01")
+	require.ErrorIs(t, err, ErrTeamSubsiteConflict)
+
+	// Team admin cannot escalate self or member to owner, and cannot remove another admin.
+	admin1ID := int64(501)
+	admin2ID := int64(502)
+	plainID := int64(503)
+	repo.members[memberMapKey(teamID, admin1ID)] = &EnterpriseTeamMember{TeamID: teamID, UserID: admin1ID, Role: TeamRoleAdmin, Status: TeamMemberStatusActive}
+	repo.members[memberMapKey(teamID, admin2ID)] = &EnterpriseTeamMember{TeamID: teamID, UserID: admin2ID, Role: TeamRoleAdmin, Status: TeamMemberStatusActive}
+	repo.members[memberMapKey(teamID, plainID)] = &EnterpriseTeamMember{TeamID: teamID, UserID: plainID, Role: TeamRoleMember, Status: TeamMemberStatusActive}
+	ownerRole := TeamRoleOwner
+	_, err = svc.UpdateMember(ctx, admin1ID, teamID, admin1ID, &ownerRole, nil, nil, nil, nil)
+	require.ErrorIs(t, err, ErrTeamForbidden)
+	_, err = svc.UpdateMember(ctx, admin1ID, teamID, plainID, &ownerRole, nil, nil, nil, nil)
+	require.ErrorIs(t, err, ErrTeamForbidden)
+	_, err = svc.UpdateMember(ctx, ownerID, teamID, plainID, &ownerRole, nil, nil, nil, nil)
+	require.ErrorIs(t, err, ErrTeamForbidden)
+	err = svc.RemoveMember(ctx, admin1ID, teamID, admin2ID)
+	require.ErrorIs(t, err, ErrTeamForbidden)
 }

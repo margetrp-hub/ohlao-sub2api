@@ -121,6 +121,23 @@ var (
 		redis.call('PEXPIRE', KEYS[2], ARGV[5])
 		return tostring(sum)
 	`)
+
+	// KEYS: [1]=zset [2]=hash  ARGV: [1]=now_ms
+	// 清理已过期成员后返回当前在途预留合计。
+	getInflightScopePendingScript = redis.NewScript(`
+		local now = tonumber(ARGV[1])
+		local expired = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', now)
+		if #expired > 0 then
+			redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
+			redis.call('HDEL', KEYS[2], unpack(expired))
+		end
+		local vals = redis.call('HVALS', KEYS[2])
+		local sum = 0
+		for i = 1, #vals do
+			sum = sum + (tonumber(vals[i]) or 0)
+		end
+		return tostring(sum)
+	`)
 )
 
 // ReserveInflightBalance 实现 service.InflightBalanceReservationCache。
@@ -201,8 +218,20 @@ func (c *billingCache) ReleaseInflightScope(ctx context.Context, scope, requestI
 	return releaseInflightBalanceScript.Run(ctx, c.rdb, []string{zkey, hkey}, requestID).Err()
 }
 
+// GetInflightScopePending 实现 service.InflightScopePendingReader。
+func (c *billingCache) GetInflightScopePending(ctx context.Context, scope string) (float64, error) {
+	zkey, hkey := billingInflightScopeKeys(scope)
+	now := time.Now().UnixMilli()
+	res, err := getInflightScopePendingScript.Run(ctx, c.rdb, []string{zkey, hkey}, now).Text()
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseFloat(res, 64)
+}
+
 var (
 	_ service.InflightBalanceReservationCache   = (*billingCache)(nil)
 	_ service.InflightBalanceReservationRenewer = (*billingCache)(nil)
 	_ service.InflightScopeReservationCache     = (*billingCache)(nil)
+	_ service.InflightScopePendingReader        = (*billingCache)(nil)
 )

@@ -36,6 +36,11 @@ type InflightScopeReservationCache interface {
 	ReleaseInflightScope(ctx context.Context, scope, requestID string) error
 }
 
+// InflightScopePendingReader 可选：读取某个在途预留 scope 当前的未过期预留合计。
+type InflightScopePendingReader interface {
+	GetInflightScopePending(ctx context.Context, scope string) (float64, error)
+}
+
 // InflightBalanceReservationRenewer 可选：续期仍存活的预留（流式长请求期间防止 TTL 过期）。
 type InflightBalanceReservationRenewer interface {
 	// RenewInflightBalance 若 requestID 仍存在则把其过期时间推迟到 now+ttl；返回是否仍存在。
@@ -254,6 +259,46 @@ func (s *BillingCacheService) ReserveInflightBalance(ctx context.Context, user *
 // 仅当 Redis 明确判定 缓存余额 - 在途合计 < estimate（且已有在途请求）时返回 ErrInsufficientBalance。
 func (s *BillingCacheService) ReserveInflight(ctx context.Context, user *User, group *Group, subscription *UserSubscription, estimate float64) (*InflightReservation, error) {
 	return s.reserveInflight(ctx, user, group, subscription, estimate, true, true)
+}
+
+// ReserveInflightForKey 在余额预留之上，额外为企业团队 Key 登记 (team_id, member_user_id) 维度在途预留并拦截超额并发。
+func (s *BillingCacheService) ReserveInflightForKey(ctx context.Context, user *User, apiKey *APIKey, group *Group, subscription *UserSubscription, estimate float64) (*InflightReservation, error) {
+	res, err := s.reserveInflight(ctx, user, group, subscription, estimate, true, true)
+	if err != nil {
+		return nil, err
+	}
+	if apiKey == nil || user == nil || s == nil || s.teamQuotaLoader == nil {
+		return res, nil
+	}
+	cfg, ok := s.inflightReservationConfig()
+	if !ok {
+		return res, nil
+	}
+	snap, loadErr := s.loadTeamMemberQuotaSnapshot(ctx, apiKey.ID)
+	if loadErr != nil {
+		res.Release()
+		return nil, loadErr
+	}
+	if snap == nil {
+		return res, nil
+	}
+	if snap.TeamStatus != TeamStatusActive || snap.MemberStatus != TeamMemberStatusActive {
+		res.Release()
+		return nil, ErrTeamMemberDisabled
+	}
+	est := estimate
+	if cfg.MaxReservationUSD > 0 && est > cfg.MaxReservationUSD {
+		est = cfg.MaxReservationUSD
+	}
+	var teamPending float64
+	if est > 0 && !math.IsNaN(est) && !math.IsInf(est, 0) && (snap.DailyQuota > 0 || snap.MonthlyQuota > 0) {
+		res, teamPending = s.reserveInflightScope(ctx, res, user.ID, inflightTeamMemberScope(snap.TeamID, snap.MemberUserID), est)
+	}
+	if checkErr := checkTeamMemberQuotaSnapshot(snap, est, teamPending); checkErr != nil {
+		res.Release()
+		return nil, checkErr
+	}
+	return res, nil
 }
 
 // inflightSubscriptionScope / inflightAPIKeyScope 是订阅 / API Key 维度在途预留的 scope 名。

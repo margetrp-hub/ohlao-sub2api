@@ -263,6 +263,19 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 				abortWithAPIKeyQuotaError(c)
 				return
 			}
+			if teamErr := apiKeyService.CheckTeamMemberQuota(c.Request.Context(), apiKey.ID); teamErr != nil {
+				switch {
+				case errors.Is(teamErr, service.ErrTeamMemberDailyQuotaExceeded), errors.Is(teamErr, service.ErrTeamMemberMonthlyQuotaExceeded):
+					AbortWithError(c, http.StatusTooManyRequests, "TEAM_MEMBER_QUOTA_EXCEEDED", teamErr.Error())
+				case errors.Is(teamErr, service.ErrTeamMemberDisabled):
+					AbortWithError(c, http.StatusForbidden, "TEAM_MEMBER_DISABLED", teamErr.Error())
+				case errors.Is(teamErr, service.ErrBillingServiceUnavailable):
+					AbortWithError(c, http.StatusServiceUnavailable, "BILLING_SERVICE_ERROR", teamErr.Error())
+				default:
+					AbortWithError(c, http.StatusForbidden, "TEAM_MEMBER_QUOTA_EXCEEDED", teamErr.Error())
+				}
+				return
+			}
 
 			// 订阅模式：验证订阅限额
 			if subscription != nil {

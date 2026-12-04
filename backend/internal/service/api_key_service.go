@@ -313,6 +313,10 @@ type RateLimitCacheInvalidator interface {
 	InvalidateAPIKeyRateLimit(ctx context.Context, keyID int64) error
 }
 
+type teamMemberQuotaChecker interface {
+	CheckTeamMemberQuota(ctx context.Context, apiKeyID int64) error
+}
+
 type APIKeyService struct {
 	apiKeyRepo                APIKeyRepository
 	userRepo                  UserRepository
@@ -321,6 +325,7 @@ type APIKeyService struct {
 	userGroupRateRepo         UserGroupRateRepository
 	cache                     APIKeyCache
 	rateLimitCacheInvalid     RateLimitCacheInvalidator // optional: invalidate Redis rate limit cache
+	teamQuotaChecker          teamMemberQuotaChecker    // optional: enforce enterprise team member quota
 	concurrencyService        *ConcurrencyService
 	subsiteService            *SubsiteService
 	cfg                       *config.Config
@@ -395,6 +400,19 @@ func NewAPIKeyService(
 // Called after construction (e.g. in wire) to avoid circular dependencies.
 func (s *APIKeyService) SetRateLimitCacheInvalidator(inv RateLimitCacheInvalidator) {
 	s.rateLimitCacheInvalid = inv
+}
+
+// SetTeamQuotaChecker sets the optional enterprise team member quota checker.
+func (s *APIKeyService) SetTeamQuotaChecker(checker teamMemberQuotaChecker) {
+	s.teamQuotaChecker = checker
+}
+
+// CheckTeamMemberQuota checks aggregated team member daily/monthly quota for the given API key.
+func (s *APIKeyService) CheckTeamMemberQuota(ctx context.Context, apiKeyID int64) error {
+	if s == nil || s.teamQuotaChecker == nil || apiKeyID <= 0 {
+		return nil
+	}
+	return s.teamQuotaChecker.CheckTeamMemberQuota(ctx, apiKeyID)
 }
 
 func (s *APIKeyService) SetConcurrencyService(concurrencyService *ConcurrencyService) {

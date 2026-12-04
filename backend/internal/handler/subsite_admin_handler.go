@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"time"
@@ -518,7 +519,8 @@ func (h *SubsiteAdminHandler) TransferCommissionToBalance(c *gin.Context) {
 		response.BadRequest(c, "Invalid transfer request: "+err.Error())
 		return
 	}
-	wallet, newBalance, err := h.subsiteService.TransferCommissionToBalance(c.Request.Context(), subsite, actorID, req.Amount, req.Note, ip.GetClientIP(c))
+	ctx := subsiteContextWithIdempotencyKey(c)
+	wallet, newBalance, err := h.subsiteService.TransferCommissionToBalance(ctx, subsite, actorID, req.Amount, req.Note, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -689,7 +691,8 @@ func (h *SubsiteAdminHandler) IssueRedeemCodes(c *gin.Context) {
 		response.BadRequest(c, "Invalid redeem issue payload: "+err.Error())
 		return
 	}
-	res, err := h.subsiteService.IssueSubsiteRedeemCodes(c.Request.Context(), subsite, actorID, service.SubsiteRedeemIssueInput{
+	ctx := subsiteContextWithIdempotencyKey(c)
+	res, err := h.subsiteService.IssueSubsiteRedeemCodes(ctx, subsite, actorID, service.SubsiteRedeemIssueInput{
 		Count:         req.Count,
 		Value:         req.Value,
 		FundingSource: req.FundingSource,
@@ -764,7 +767,8 @@ func (h *SubsiteAdminHandler) TransferBalanceToUser(c *gin.Context) {
 		response.BadRequest(c, "Invalid transfer request: "+err.Error())
 		return
 	}
-	wallet, newTargetBalance, err := h.subsiteService.TransferCommissionToSubUser(c.Request.Context(), subsite, actorID, targetUserID, req.Amount, req.Note, ip.GetClientIP(c))
+	ctx := subsiteContextWithIdempotencyKey(c)
+	wallet, newTargetBalance, err := h.subsiteService.TransferCommissionToSubUser(ctx, subsite, actorID, targetUserID, req.Amount, req.Note, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -773,4 +777,13 @@ func (h *SubsiteAdminHandler) TransferBalanceToUser(c *gin.Context) {
 		"wallet":             wallet,
 		"new_target_balance": newTargetBalance,
 	})
+}
+
+func subsiteContextWithIdempotencyKey(c *gin.Context) context.Context {
+	ctx := c.Request.Context()
+	key := strings.TrimSpace(c.GetHeader("X-Idempotency-Key"))
+	if key == "" {
+		key = strings.TrimSpace(c.GetHeader("Idempotency-Key"))
+	}
+	return service.WithSubsiteIdempotencyKey(ctx, key)
 }

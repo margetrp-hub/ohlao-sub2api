@@ -429,6 +429,11 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 		args = append(args, filter.Category)
 		argIdx++
 	}
+	if filter.ExcludeCategory != "" {
+		where = append(where, fmt.Sprintf("st.category <> $%d", argIdx))
+		args = append(args, filter.ExcludeCategory)
+		argIdx++
+	}
 	if filter.Priority != "" {
 		where = append(where, fmt.Sprintf("st.priority = $%d", argIdx))
 		args = append(args, filter.Priority)
@@ -465,6 +470,16 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 			statWhere = append(statWhere, fmt.Sprintf("st.subsite_id = $%d", sIdx))
 			statArgs = append(statArgs, filter.SubsiteID)
 			sIdx++
+			if filter.Scope == service.TicketHandlerScopeSubsiteOwner {
+				statWhere = append(statWhere, fmt.Sprintf("st.handler_scope = $%d", sIdx))
+				statArgs = append(statArgs, filter.Scope)
+				sIdx++
+			}
+			if filter.ExcludeCategory != "" {
+				statWhere = append(statWhere, fmt.Sprintf("st.category <> $%d", sIdx))
+				statArgs = append(statArgs, filter.ExcludeCategory)
+				sIdx++
+			}
 			unreadExpr = "COALESCE(SUM(CASE WHEN st.staff_unread AND st.handler_scope = 'subsite_owner' THEN 1 ELSE 0 END), 0)"
 		} else if filter.Scope == service.TicketHandlerScopeAdmin || filter.Scope == service.TicketHandlerScopeSubsiteOwner {
 			statWhere = append(statWhere, fmt.Sprintf("st.handler_scope = $%d", sIdx))
@@ -664,6 +679,25 @@ func (r *ticketRepository) AddReplyAtomic(ctx context.Context, input service.Tic
 }
 
 func (r *ticketRepository) UpdateTicketStatusOrPriority(ctx context.Context, id int64, status, priority *string) (*service.SupportTicket, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var category, oldStatus string
+	if err := tx.QueryRowContext(ctx, `
+		SELECT category, status FROM support_tickets WHERE id = $1 FOR UPDATE
+	`, id).Scan(&category, &oldStatus); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrTicketNotFound
+		}
+		return nil, err
+	}
+	if category == service.TicketCategoryInvoice && oldStatus == service.TicketStatusClosed && status != nil && *status != service.TicketStatusClosed {
+		return nil, service.ErrTicketClosed
+	}
+
 	sets := []string{"updated_at = NOW()"}
 	args := make([]any, 0, 4)
 	idx := 1
@@ -684,13 +718,29 @@ func (r *ticketRepository) UpdateTicketStatusOrPriority(ctx context.Context, id 
 		idx++
 	}
 	args = append(args, id)
-	res, err := r.db.ExecContext(ctx, fmt.Sprintf("UPDATE support_tickets SET %s WHERE id = $%d", strings.Join(sets, ", "), idx), args...)
+	res, err := tx.ExecContext(ctx, fmt.Sprintf("UPDATE support_tickets SET %s WHERE id = $%d", strings.Join(sets, ", "), idx), args...)
 	if err != nil {
 		return nil, err
 	}
 	affected, _ := res.RowsAffected()
 	if affected == 0 {
 		return nil, service.ErrTicketNotFound
+	}
+
+	if category == service.TicketCategoryInvoice &&
+		oldStatus != service.TicketStatusResolved &&
+		status != nil && *status == service.TicketStatusClosed {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE support_ticket_invoice_orders
+			SET status = 'released'
+			WHERE ticket_id = $1 AND status = 'active'
+		`, id); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
 	}
 	return r.GetTicketByID(ctx, id, true)
 }
@@ -756,12 +806,14 @@ func (r *ticketRepository) GetAttachmentByID(ctx context.Context, id int64) (*se
 	var att service.TicketAttachment
 	var tid, mid sql.NullInt64
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, ticket_id, message_id, uploader_user_id, original_filename, storage_key, mime_type, size_bytes, created_at
-		FROM support_ticket_attachments
-		WHERE id = $1
+		SELECT a.id, a.ticket_id, a.message_id, a.uploader_user_id, a.original_filename, a.storage_key, a.mime_type, a.size_bytes,
+		       COALESCE(m.is_internal_note, FALSE), a.created_at
+		FROM support_ticket_attachments a
+		LEFT JOIN support_ticket_messages m ON m.id = a.message_id
+		WHERE a.id = $1
 	`, id).Scan(
 		&att.ID, &tid, &mid, &att.UploaderUserID, &att.OriginalFilename,
-		&att.StorageKey, &att.MimeType, &att.SizeBytes, &att.CreatedAt,
+		&att.StorageKey, &att.MimeType, &att.SizeBytes, &att.IsInternalNote, &att.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -778,6 +830,69 @@ func (r *ticketRepository) GetAttachmentByID(ctx context.Context, id int64) (*se
 		att.MessageID = &v
 	}
 	return &att, nil
+}
+
+func (r *ticketRepository) CountOrphanAttachmentsByUser(ctx context.Context, userID int64) (int64, error) {
+	var cnt int64
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM support_ticket_attachments
+		WHERE uploader_user_id = $1 AND ticket_id IS NULL
+	`, userID).Scan(&cnt)
+	return cnt, err
+}
+
+func (r *ticketRepository) DeleteExpiredOrphanAttachments(ctx context.Context, cutoff time.Time, limit int) ([]string, error) {
+	if limit <= 0 {
+		limit = 200
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		WITH expired AS (
+			SELECT id FROM support_ticket_attachments
+			WHERE ticket_id IS NULL AND created_at < $1
+			ORDER BY id ASC
+			LIMIT $2
+		)
+		DELETE FROM support_ticket_attachments a
+		USING expired e
+		WHERE a.id = e.id
+		RETURNING a.storage_key
+	`, cutoff.UTC(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	keys := make([]string, 0, 16)
+	for rows.Next() {
+		var k string
+		if scanErr := rows.Scan(&k); scanErr == nil && k != "" {
+			keys = append(keys, k)
+		}
+	}
+	return keys, rows.Err()
+}
+
+func (r *ticketRepository) HasActiveOrIssuedInvoiceForOrder(ctx context.Context, paymentOrderID int64) (bool, string, string, error) {
+	var ticketNo, ticketStatus string
+	err := r.db.QueryRowContext(ctx, `
+		SELECT st.ticket_no, st.status
+		FROM support_ticket_invoice_orders tio
+		JOIN support_tickets st ON st.id = tio.ticket_id
+		WHERE tio.payment_order_id = $1
+		  AND (
+		    tio.status = 'active'
+		    OR (st.category = 'invoice' AND st.status = 'resolved')
+		  )
+		ORDER BY tio.id DESC
+		LIMIT 1
+	`, paymentOrderID).Scan(&ticketNo, &ticketStatus)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, "", "", nil
+		}
+		return false, "", "", err
+	}
+	return true, ticketNo, ticketStatus, nil
 }
 
 func (r *ticketRepository) GetNotificationTargets(ctx context.Context, ticketID int64) (*service.TicketNotificationTarget, []string, error) {

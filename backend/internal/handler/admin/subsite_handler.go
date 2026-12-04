@@ -554,7 +554,12 @@ func (h *SubsiteHandler) AdjustWallet(c *gin.Context) {
 		response.BadRequest(c, "Invalid wallet adjustment payload: "+err.Error())
 		return
 	}
-	wallet, err := h.subsiteService.AdminAdjustSubsiteWallet(c.Request.Context(), subsiteID, currentAdminActorID(c), service.SubsiteWalletAdjustInput{
+	idemKey := strings.TrimSpace(c.GetHeader("X-Idempotency-Key"))
+	if idemKey == "" {
+		idemKey = strings.TrimSpace(c.GetHeader("Idempotency-Key"))
+	}
+	ctx := service.WithSubsiteIdempotencyKey(c.Request.Context(), idemKey)
+	wallet, err := h.subsiteService.AdminAdjustSubsiteWallet(ctx, subsiteID, currentAdminActorID(c), service.SubsiteWalletAdjustInput{
 		Action: req.Action,
 		Amount: req.Amount,
 		Note:   req.Note,
