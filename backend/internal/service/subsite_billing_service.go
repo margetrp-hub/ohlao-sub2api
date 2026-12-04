@@ -577,6 +577,24 @@ func subsiteResolutionAllowsCustomRate(res *SubsiteBillingResolution) bool {
 	return res != nil && res.SubsiteStatus == SubsiteStatusActive && res.Distributable && res.GroupEnabled
 }
 
+// IsGroupAvailableForUser reports whether groupID is currently active and listed
+// for userID's subsite. For non-subsite users (or when subsite service is unconfigured),
+// it returns (true, false, nil).
+func (s *SubsiteService) IsGroupAvailableForUser(ctx context.Context, userID, groupID int64) (allowed bool, isSubsiteUser bool, err error) {
+	if s == nil || s.repo == nil || userID <= 0 || groupID <= 0 {
+		return true, false, nil
+	}
+	subsiteID, err := s.GetUserSubsiteID(ctx, userID)
+	if err != nil {
+		return false, false, err
+	}
+	if subsiteID <= 0 {
+		return true, false, nil
+	}
+	_, res, _ := s.ResolveUserEffectiveGroupRate(ctx, userID, groupID, 1.0)
+	return subsiteResolutionAllowsCustomRate(res), true, nil
+}
+
 func (s *SubsiteService) FilterAndEnrichGroupsForUser(ctx context.Context, userID int64, groups []Group) ([]Group, bool, error) {
 	if s == nil || s.repo == nil || userID <= 0 {
 		return groups, false, nil

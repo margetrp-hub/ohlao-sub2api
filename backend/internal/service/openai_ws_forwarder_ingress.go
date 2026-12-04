@@ -52,6 +52,13 @@ func (s *OpenAIGatewayService) openAIWSIngressInterTurnIdleTimeout() time.Durati
 // lifecycle while excluding the separate ingress-lease cancellation signal.
 // This lets a lease-loss path finish its current client write before
 // ReadOpenAIWSClientMessage sends the retryable close frame.
+func openAIWSTurnContext(ctx context.Context, hooks *OpenAIWSIngressHooks, turn int) context.Context {
+	if hooks != nil && hooks.TurnContext != nil {
+		return hooks.TurnContext(turn, ctx)
+	}
+	return ctx
+}
+
 func newOpenAIWSDownstreamWriteContext(controlCtx context.Context, hooks *OpenAIWSIngressHooks, timeout time.Duration) (context.Context, context.CancelFunc) {
 	writeParent := controlCtx
 	if hooks != nil && hooks.ClientLifecycleContext != nil {
@@ -446,7 +453,8 @@ func (s *OpenAIGatewayService) ProxyResponsesWebSocketFromClient(
 		// follow-up response.create frames may omit it and then reuse
 		// ingressSessionOriginalModel. We always write a concrete upstream model
 		// before evaluating policy, so whitelist / filter behavior remains stable.
-		policyApplied, blocked, policyErr := s.applyOpenAIFastPolicyToWSResponseCreate(ctx, account, upstreamModel, normalized)
+		policyCtx := openAIWSTurnContext(ctx, hooks, turn)
+		policyApplied, blocked, policyErr := s.applyOpenAIFastPolicyToWSResponseCreate(policyCtx, account, upstreamModel, normalized)
 		if policyErr != nil {
 			return openAIWSClientPayload{}, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "invalid websocket request payload", policyErr)
 		}

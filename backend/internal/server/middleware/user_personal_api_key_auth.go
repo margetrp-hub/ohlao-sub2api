@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -38,22 +39,29 @@ var personalKeyAuthState struct {
 	mu   sync.RWMutex
 	auth PersonalAPIKeyAuthenticator
 	rdb  *redis.Client
+	cfg  *config.Config
 }
 
 // SetPersonalAPIKeyAuthDeps 注入个人 API 密钥鉴权所需依赖（支持零改签集成进 jwtAuth）。
-func SetPersonalAPIKeyAuthDeps(auth PersonalAPIKeyAuthenticator, rdb *redis.Client) {
+func SetPersonalAPIKeyAuthDeps(auth PersonalAPIKeyAuthenticator, rdb *redis.Client, cfg ...*config.Config) {
 	personalKeyAuthState.mu.Lock()
 	personalKeyAuthState.auth = auth
 	personalKeyAuthState.rdb = rdb
+	if len(cfg) > 0 {
+		personalKeyAuthState.cfg = cfg[0]
+	} else {
+		personalKeyAuthState.cfg = nil
+	}
 	personalKeyAuthState.mu.Unlock()
 }
 
-func getPersonalAPIKeyAuthDeps() (PersonalAPIKeyAuthenticator, *redis.Client) {
+func getPersonalAPIKeyAuthDeps() (PersonalAPIKeyAuthenticator, *redis.Client, *config.Config) {
 	personalKeyAuthState.mu.RLock()
 	auth := personalKeyAuthState.auth
 	rdb := personalKeyAuthState.rdb
+	cfg := personalKeyAuthState.cfg
 	personalKeyAuthState.mu.RUnlock()
-	return auth, rdb
+	return auth, rdb, cfg
 }
 
 // IsPersonalAPIKeyAuth 判断当前请求是否经由 uak_ 个人 / Partner 密钥鉴权。
@@ -99,8 +107,9 @@ func extractPersonalAPIKeyToken(c *gin.Context) (string, bool) {
 }
 
 func handlePersonalAPIKeyAuth(c *gin.Context, rawToken string) {
-	auth, rdb := getPersonalAPIKeyAuthDeps()
-	clientIP := ip.GetSecurityClientIP(c, false)
+	auth, rdb, cfg := getPersonalAPIKeyAuthDeps()
+	// 保留外层 SessionBindingContext 注入的上下文标记；未挂载时按配置的转发 IP 开关回退。
+	clientIP := ip.GetSecurityClientIP(c, cfg.TrustForwardedIPForAPIKeyACL())
 
 	if isPersonalAPIKeyIPLocked(c.Request.Context(), rdb, clientIP) {
 		AbortWithError(c, http.StatusTooManyRequests, "TOO_MANY_REQUESTS", "Too many failed personal API key attempts, please retry later")

@@ -115,6 +115,7 @@ func TestContentModerationTypeSafeFailureOpenAndKeyIsolation(t *testing.T) {
 	cfg.BaseURL = server.URL
 	cfg.APIKeys = []string{"shared-key"}
 	cfg.RecordNonHits = true
+	cfg.PreBlockFailOpen = true
 	decision := s.checkSync(context.Background(), ContentModerationCheckInput{UserID: 123, Model: "business-model", Provider: "business-provider"}, cfg, ContentModerationInput{Text: "normal text"}, "hash", nil, true)
 	require.True(t, decision.Allowed)
 	require.False(t, decision.Flagged)

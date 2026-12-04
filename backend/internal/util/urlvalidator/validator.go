@@ -105,24 +105,68 @@ func ValidateHTTPSURL(raw string, opts ValidationOptions) (string, error) {
 	return ValidateHTTPURL(raw, false, opts)
 }
 
+// IsPublicIP reports whether ip is a routable non-private, non-loopback,
+// non-link-local, non-multicast, non-unspecified IP address.
+func IsPublicIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	if v4 := ip.To4(); v4 != nil {
+		ip = v4
+	}
+	return !ip.IsLoopback() &&
+		!ip.IsPrivate() &&
+		!ip.IsLinkLocalUnicast() &&
+		!ip.IsLinkLocalMulticast() &&
+		!ip.IsInterfaceLocalMulticast() &&
+		!ip.IsMulticast() &&
+		!ip.IsUnspecified()
+}
+
 // ValidateResolvedIP 验证 DNS 解析后的 IP 地址是否安全
 // 用于防止 DNS Rebinding 攻击：在实际 HTTP 请求时调用此函数验证解析后的 IP
 func ValidateResolvedIP(host string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	_, err := ResolveAndValidatePublicIPs(ctx, host)
+	return err
+}
 
-	ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
+// ResolveAndValidatePublicIPs resolves host (or parses an IP literal), verifies
+// that every resolved IP is public/non-private, and returns those validated IPs
+// so callers can bind their dialer directly to a validated IP without a second DNS lookup.
+func ResolveAndValidatePublicIPs(ctx context.Context, host string) ([]net.IP, error) {
+	trimmed := strings.TrimSpace(host)
+	if trimmed == "" {
+		return nil, errors.New("request host is empty")
+	}
+	if ip := net.ParseIP(trimmed); ip != nil {
+		if !IsPublicIP(ip) {
+			return nil, fmt.Errorf("resolved ip %s is not allowed", ip.String())
+		}
+		return []net.IP{ip}, nil
+	}
+
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	ips, err := net.DefaultResolver.LookupIP(lookupCtx, "ip", trimmed)
 	if err != nil {
-		return fmt.Errorf("dns resolution failed: %w", err)
+		return nil, fmt.Errorf("dns resolution failed: %w", err)
+	}
+	if len(ips) == 0 {
+		return nil, errors.New("dns resolution returned no addresses")
 	}
 
 	for _, ip := range ips {
-		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
-			ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
-			return fmt.Errorf("resolved ip %s is not allowed", ip.String())
+		if !IsPublicIP(ip) {
+			return nil, fmt.Errorf("resolved ip %s is not allowed", ip.String())
 		}
 	}
-	return nil
+	return ips, nil
 }
 
 func normalizeAllowlist(values []string) []string {

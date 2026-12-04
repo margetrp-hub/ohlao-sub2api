@@ -16,6 +16,8 @@
 package httpclient
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -59,6 +61,7 @@ var sharedClients sync.Map
 
 // 允许测试替换校验函数，生产默认指向真实实现。
 var validateResolvedIP = urlvalidator.ValidateResolvedIP
+var resolveAndValidateIPs = urlvalidator.ResolveAndValidatePublicIPs
 
 // GetClient 返回共享的 HTTP 客户端实例
 // 性能优化：相同配置复用同一客户端，避免重复创建 Transport
@@ -94,10 +97,30 @@ func buildClient(opts Options) (*http.Client, error) {
 		rt = newValidatedTransport(transport)
 	}
 	rt = servertiming.WrapRoundTripper(rt)
-	return &http.Client{
+	client := &http.Client{
 		Transport: rt,
 		Timeout:   opts.Timeout,
-	}, nil
+	}
+	if opts.ValidateResolvedIP && !opts.AllowPrivateHosts {
+		client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("stopped after 10 redirects")
+			}
+			if req == nil || req.URL == nil {
+				return errors.New("redirect target url is nil")
+			}
+			scheme := strings.ToLower(strings.TrimSpace(req.URL.Scheme))
+			if scheme != "http" && scheme != "https" {
+				return fmt.Errorf("redirect url scheme %q is not allowed", req.URL.Scheme)
+			}
+			host := strings.ToLower(strings.TrimSpace(req.URL.Hostname()))
+			if host == "" {
+				return errors.New("redirect host is empty")
+			}
+			return validateResolvedIP(host)
+		}
+	}
+	return client, nil
 }
 
 func buildTransport(opts Options) (*http.Transport, error) {
@@ -111,10 +134,23 @@ func buildTransport(opts Options) (*http.Transport, error) {
 		maxIdleConnsPerHost = defaultMaxIdleConnsPerHost
 	}
 
+	baseDialer := &net.Dialer{
+		Timeout: defaultDialTimeout,
+	}
+	dialContext := baseDialer.DialContext
+
+	_, parsed, err := proxyurl.Parse(opts.ProxyURL)
+	if err != nil {
+		return nil, err
+	}
+	if opts.ValidateResolvedIP && !opts.AllowPrivateHosts && parsed == nil {
+		dialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return dialPinnedValidatedIP(ctx, baseDialer, network, addr)
+		}
+	}
+
 	transport := &http.Transport{
-		DialContext: (&net.Dialer{
-			Timeout: defaultDialTimeout,
-		}).DialContext,
+		DialContext:           dialContext,
 		TLSHandshakeTimeout:   defaultTLSHandshakeTimeout,
 		MaxIdleConns:          maxIdleConns,
 		MaxIdleConnsPerHost:   maxIdleConnsPerHost,
@@ -128,10 +164,6 @@ func buildTransport(opts Options) (*http.Transport, error) {
 		return nil, fmt.Errorf("insecure_skip_verify is not allowed; install a trusted certificate instead")
 	}
 
-	_, parsed, err := proxyurl.Parse(opts.ProxyURL)
-	if err != nil {
-		return nil, err
-	}
 	if parsed == nil {
 		return transport, nil
 	}
@@ -141,6 +173,29 @@ func buildTransport(opts Options) (*http.Transport, error) {
 	}
 
 	return transport, nil
+}
+
+func dialPinnedValidatedIP(ctx context.Context, dialer *net.Dialer, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	ips, err := resolveAndValidateIPs(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	var lastErr error
+	for _, resolvedIP := range ips {
+		conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(resolvedIP.String(), port))
+		if dialErr == nil {
+			return conn, nil
+		}
+		lastErr = dialErr
+	}
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, fmt.Errorf("no validated ip dialed for %s", host)
 }
 
 func buildClientKey(opts Options) string {

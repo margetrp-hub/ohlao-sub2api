@@ -175,6 +175,7 @@ type ContentModerationConfig struct {
 	// 当次不判定封号，且历史 cyber 行在 CountFlaggedByUserSince 中被排除。
 	// 默认 false（计入，与历史行为一致；旧配置 JSON 无此字段时反序列化为 false）。
 	CyberPolicyExcludeFromBanCount bool `json:"cyber_policy_exclude_from_ban_count"`
+	PreBlockFailOpen               bool `json:"pre_block_fail_open"`
 }
 
 type ContentModerationConfigView struct {
@@ -212,6 +213,7 @@ type ContentModerationConfigView struct {
 	KeywordBlockingMode            string                                  `json:"keyword_blocking_mode"`
 	ModelFilter                    ContentModerationModelFilter            `json:"model_filter"`
 	CyberPolicyExcludeFromBanCount bool                                    `json:"cyber_policy_exclude_from_ban_count"`
+	PreBlockFailOpen               bool                                    `json:"pre_block_fail_open"`
 }
 
 type ContentModerationAPIKeyStatus struct {
@@ -309,6 +311,7 @@ type UpdateContentModerationConfigInput struct {
 	KeywordBlockingMode            *string                       `json:"keyword_blocking_mode"`
 	ModelFilter                    *ContentModerationModelFilter `json:"model_filter"`
 	CyberPolicyExcludeFromBanCount *bool                         `json:"cyber_policy_exclude_from_ban_count"`
+	PreBlockFailOpen               *bool                         `json:"pre_block_fail_open"`
 }
 
 type ContentModerationModelFilter struct {
@@ -703,6 +706,9 @@ func (s *ContentModerationService) UpdateConfig(ctx context.Context, input Updat
 	if input.CyberPolicyExcludeFromBanCount != nil {
 		cfg.CyberPolicyExcludeFromBanCount = *input.CyberPolicyExcludeFromBanCount
 	}
+	if input.PreBlockFailOpen != nil {
+		cfg.PreBlockFailOpen = *input.PreBlockFailOpen
+	}
 	// Legacy flat updates target the selected engine; explicit profiles preserve both drafts.
 	if err := s.updateEngineProfile(ctx, cfg, cfg.Engine, UpdateContentModerationEngineInput{
 		BaseURL: input.BaseURL, Model: input.Model, ProxyID: input.ProxyID, APIKey: input.APIKey,
@@ -838,14 +844,28 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	}
 	runtimeSnapshot, err := s.loadRuntimeSnapshot(ctx)
 	if err != nil {
-		slog.Warn("content_moderation.skip_config_load_failed",
+		prev := s.runtimeSnapshot.Load()
+		if prev != nil && (!prev.riskControlEnabled || !prev.config.Enabled || prev.config.Mode != ContentModerationModePreBlock || prev.config.PreBlockFailOpen) {
+			slog.Warn("content_moderation.skip_config_load_failed",
+				"user_id", input.UserID,
+				"api_key_id", input.APIKeyID,
+				"group_id", contentModerationLogGroupID(input.GroupID),
+				"endpoint", input.Endpoint,
+				"protocol", input.Protocol,
+				"fail_open", true,
+				"error", err)
+			return allow, nil
+		}
+		slog.Warn("content_moderation.block_config_load_failed",
 			"user_id", input.UserID,
 			"api_key_id", input.APIKeyID,
 			"group_id", contentModerationLogGroupID(input.GroupID),
 			"endpoint", input.Endpoint,
 			"protocol", input.Protocol,
+			"fail_open", false,
 			"error", err)
-		return allow, nil
+		s.recordPreBlockSyncMetric(0, ContentModerationActionError)
+		return preBlockFailureDecision(), nil
 	}
 	if !runtimeSnapshot.riskControlEnabled {
 		slog.Info("content_moderation.skip_feature_disabled",
@@ -1001,7 +1021,18 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 	if cfg.PreHashCheckEnabled && s.hashCache != nil {
 		matched, err := s.hashCache.HasFlaggedInputHash(ctx, hashText)
 		if err != nil {
-			slog.Warn("content_moderation.hash_check_failed", "user_id", input.UserID, "endpoint", input.Endpoint, "error", err)
+			slog.Warn("content_moderation.hash_check_failed",
+				"user_id", input.UserID,
+				"endpoint", input.Endpoint,
+				"mode", cfg.Mode,
+				"pre_block_fail_open", cfg.PreBlockFailOpen,
+				"error", err)
+			if cfg.Mode == ContentModerationModePreBlock && !cfg.PreBlockFailOpen {
+				if !input.riskControlLogOnly {
+					s.recordPreBlockSyncMetric(0, ContentModerationActionError)
+				}
+				return preBlockFailureDecision(), nil
+			}
 		}
 		if matched {
 			if cfg.Mode == ContentModerationModePreBlock {
@@ -1058,7 +1089,11 @@ func (s *ContentModerationService) Check(ctx context.Context, input ContentModer
 			"api_key_id", input.APIKeyID,
 			"group_id", contentModerationLogGroupID(input.GroupID),
 			"endpoint", input.Endpoint,
-			"protocol", input.Protocol)
+			"protocol", input.Protocol,
+			"pre_block_fail_open", cfg.PreBlockFailOpen)
+		if cfg.Mode == ContentModerationModePreBlock && !cfg.PreBlockFailOpen {
+			return preBlockFailureDecision(), nil
+		}
 		return allow, nil
 	}
 	if cfg.Mode == ContentModerationModeObserve {
@@ -1109,6 +1144,9 @@ func (s *ContentModerationService) checkSync(ctx context.Context, input ContentM
 			log := s.buildLog(input, cfg, ContentModerationActionError, false, "", 0, nil, content.ExcerptText(), &latency, queueDelay, err.Error())
 			log.EngineMeta = moderationAttemptMeta(cfg, content)
 			_ = s.repo.CreateLog(ctx, log)
+		}
+		if allowBlock && cfg.Mode == ContentModerationModePreBlock && !cfg.PreBlockFailOpen && !input.riskControlLogOnly {
+			return preBlockFailureDecision()
 		}
 		return allow
 	}
@@ -2301,6 +2339,7 @@ func defaultContentModerationConfig() *ContentModerationConfig {
 			Models: []string{},
 		},
 		CyberPolicyExcludeFromBanCount: false,
+		PreBlockFailOpen:               false,
 	}
 }
 
@@ -2638,6 +2677,18 @@ func (s *ContentModerationService) configView(cfg *ContentModerationConfig) *Con
 		KeywordBlockingMode:            cfg.KeywordBlockingMode,
 		ModelFilter:                    cloneContentModerationModelFilter(cfg.ModelFilter),
 		CyberPolicyExcludeFromBanCount: cfg.CyberPolicyExcludeFromBanCount,
+		PreBlockFailOpen:               cfg.PreBlockFailOpen,
+	}
+}
+
+func preBlockFailureDecision() *ContentModerationDecision {
+	return &ContentModerationDecision{
+		Allowed:    false,
+		Blocked:    true,
+		Flagged:    false,
+		Message:    "内容安全审核服务暂不可用，请稍后重试",
+		StatusCode: http.StatusServiceUnavailable,
+		Action:     ContentModerationActionError,
 	}
 }
 

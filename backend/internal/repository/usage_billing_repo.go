@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 	"strings"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -259,6 +260,9 @@ func incrementUsageBillingSubscription(ctx context.Context, tx *sql.Tx, subscrip
 }
 
 func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, amount float64) (float64, bool, error) {
+	if amount <= 0 || math.IsNaN(amount) || math.IsInf(amount, 0) {
+		return 0, false, errors.New("invalid usage billing deduction amount")
+	}
 	var newBalance float64
 	err := tx.QueryRowContext(ctx, `
 		UPDATE users
@@ -286,6 +290,16 @@ func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, am
 	}
 	if err != nil {
 		return 0, false, err
+	}
+	prevBalance := newBalance + amount
+	if prevBalance <= 0 {
+		logger.LegacyPrintf("repository.usage_billing",
+			"ALERT: repeated balance overdraft on non-positive balance user=%d deduct=%.6f prev_balance=%.6f new_balance=%.6f",
+			userID, amount, prevBalance, newBalance)
+	} else {
+		logger.LegacyPrintf("repository.usage_billing",
+			"ALERT: balance overdraft applied user=%d deduct=%.6f prev_balance=%.6f new_balance=%.6f",
+			userID, amount, prevBalance, newBalance)
 	}
 	return newBalance, false, nil
 }

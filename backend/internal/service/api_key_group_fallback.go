@@ -115,9 +115,18 @@ func (s *APIKeyService) groupFallbackSubscription(ctx context.Context, user *Use
 		return nil, false
 	}
 	if !group.IsSubscriptionType() {
-		return nil, user.CanBindGroup(group.ID, group.IsExclusive)
+		if !user.CanBindGroup(group.ID, group.IsExclusive) {
+			return nil, false
+		}
+		if s != nil && s.subsiteService != nil {
+			allowed, isSub, err := s.subsiteService.IsGroupAvailableForUser(ctx, user.ID, group.ID)
+			if err != nil || (isSub && !allowed) {
+				return nil, false
+			}
+		}
+		return nil, true
 	}
-	if s.userSubRepo == nil {
+	if s == nil || s.userSubRepo == nil {
 		return nil, false
 	}
 	sub, err := s.userSubRepo.GetActiveByUserIDAndGroupID(ctx, user.ID, group.ID)
@@ -171,9 +180,28 @@ func (s *APIKeyService) ResolveGroupFallbackCandidates(ctx context.Context, key 
 			return nil, fmt.Errorf("get fallback group rates: %w", err)
 		}
 	}
+	isSubsiteUser := false
+	var subsiteRates map[int64]float64
+	if s != nil && s.subsiteService != nil {
+		var subErr error
+		subsiteRates, isSubsiteUser, subErr = s.subsiteService.GetEffectiveGroupRatesForUser(ctx, user.ID)
+		if isSubsiteUser && subErr != nil {
+			return nil, fmt.Errorf("get subsite fallback group rates: %w", subErr)
+		}
+	}
 	makeCandidate := func(group *Group, subscription *UserSubscription) (APIKeyGroupFallbackCandidate, bool) {
 		base := group.RateMultiplier
-		if override, exists := rates[group.ID]; exists {
+		if isSubsiteUser && !group.IsSubscriptionType() {
+			if subRate, exists := subsiteRates[group.ID]; exists {
+				base = subRate
+			} else {
+				effectiveRate, res, _ := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, user.ID, group.ID, group.RateMultiplier)
+				if !subsiteResolutionAllowsCustomRate(res) {
+					return APIKeyGroupFallbackCandidate{}, false
+				}
+				base = effectiveRate
+			}
+		} else if override, exists := rates[group.ID]; exists {
 			base = override
 		}
 		effective := base * group.PeakMultiplierAt(pricingAt)

@@ -33,6 +33,22 @@ type openAIUltrafastContract struct {
 	noLongContext bool
 }
 
+// withOpenAIUltrafastContract binds the group's authenticated UltraFast pricing
+// contract onto ctx when the billed tier is "ultrafast". Both OpenAIGatewayService
+// and GatewayService share this helper so token pricing honors the exact same contract.
+func withOpenAIUltrafastContract(ctx context.Context, group *Group, serviceTier *string, upstreamModel, model string) context.Context {
+	if ctx == nil || group == nil || serviceTier == nil {
+		return ctx
+	}
+	if normalizeBillingServiceTier(*serviceTier) != OpenAIFastTierUltrafast {
+		return ctx
+	}
+	if policy := group.openAIUltrafastForModel(firstNonEmptyString(upstreamModel, model)); policy != nil {
+		return context.WithValue(ctx, openAIUltrafastContractContextKey{}, openAIUltrafastContract{policy.Multiplier, policy.NoLongContext})
+	}
+	return ctx
+}
+
 // Reuse the token pricing engine for both retail and upstream accounting. The
 // request-scoped value is set only from the authenticated group's policy;
 // client fields and response declarations cannot supply this price override.

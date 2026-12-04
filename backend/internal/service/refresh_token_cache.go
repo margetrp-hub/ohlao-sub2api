@@ -86,6 +86,7 @@ type RefreshGraceEntry struct {
 	FamilyID      string             `json:"family_id"`
 	BindingHash   string             `json:"binding_hash,omitempty"`
 	CreatedAtUnix int64              `json:"created_at_unix"`
+	CreatedAtNano int64              `json:"created_at_nano,omitempty"`
 	Pair          *TokenPairWithUser `json:"pair"`
 }
 

@@ -34,15 +34,24 @@ func (s *OpenAIGatewayService) validateUpstreamBaseURL(raw string) (string, erro
 // validateOutboundURL 按 security.url_allowlist 策略校验网关主动连接的出站 URL。
 func (s *OpenAIGatewayService) validateOutboundURL(raw string) (string, error) {
 	if s.cfg == nil {
-		return urlvalidator.ValidateURLFormat(raw, false)
+		return urlvalidator.ValidateHTTPURL(raw, false, urlvalidator.ValidationOptions{})
 	}
-	if !s.cfg.Security.URLAllowlist.Enabled {
-		return urlvalidator.ValidateURLFormat(raw, s.cfg.Security.URLAllowlist.AllowInsecureHTTP)
+	return validateConfiguredOutboundURL(s.cfg, raw)
+}
+
+func validateConfiguredOutboundURL(cfg *config.Config, raw string) (string, error) {
+	if cfg == nil {
+		return "", errors.New("config is not available")
+	}
+	if !cfg.Security.URLAllowlist.Enabled {
+		return urlvalidator.ValidateHTTPURL(raw, cfg.Security.URLAllowlist.AllowInsecureHTTP, urlvalidator.ValidationOptions{
+			AllowPrivate: cfg.Security.URLAllowlist.AllowPrivateHosts,
+		})
 	}
 	return urlvalidator.ValidateHTTPSURL(raw, urlvalidator.ValidationOptions{
-		AllowedHosts:     s.cfg.Security.URLAllowlist.UpstreamHosts,
+		AllowedHosts:     cfg.Security.URLAllowlist.UpstreamHosts,
 		RequireAllowlist: true,
-		AllowPrivate:     s.cfg.Security.URLAllowlist.AllowPrivateHosts,
+		AllowPrivate:     cfg.Security.URLAllowlist.AllowPrivateHosts,
 	})
 }
 

@@ -166,7 +166,12 @@ type httpUpstreamService struct {
 	clients map[string]*upstreamClientEntry // 客户端缓存池，key 由隔离策略决定
 	// OpenAI 走 HTTP/HTTPS 代理时的 H2->H1 回退状态（key=标准化 proxyKey）
 	openAIHTTP2Fallbacks sync.Map
+	// 仅供单元测试注入豁免本地 httptest.NewServer 环回地址；生产始终为 false。
+	allowPrivateHostsForTest bool
 }
+
+// 包级解析校验钩子，默认使用 urlvalidator.ResolveAndValidatePublicIPs，测试可替换以验证 DNS Rebinding 防护。
+var resolveUpstreamPublicIPs = urlvalidator.ResolveAndValidatePublicIPs
 
 // NewHTTPUpstream 创建通用 HTTP 上游服务
 // 使用配置中的连接池参数构建 Transport
@@ -180,6 +185,15 @@ func NewHTTPUpstream(cfg *config.Config) service.HTTPUpstream {
 	return &httpUpstreamService{
 		cfg:     cfg,
 		clients: make(map[string]*upstreamClientEntry),
+	}
+}
+
+// NewHTTPUpstreamForTest 创建允许访问私有/环回地址的测试用 HTTP 上游服务。
+func NewHTTPUpstreamForTest(cfg *config.Config, allowPrivate bool) service.HTTPUpstream {
+	return &httpUpstreamService{
+		cfg:                      cfg,
+		clients:                  make(map[string]*upstreamClientEntry),
+		allowPrivateHostsForTest: allowPrivate,
 	}
 }
 
@@ -624,14 +638,15 @@ func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID i
 
 	// 创建带 TLS 指纹的 Transport
 	slog.Debug("tls_fingerprint_creating_new_client", "account_id", accountID, "cache_key", cacheKey, "proxy", proxyKey)
-	transport, err := buildUpstreamTransportWithTLSFingerprint(settings, parsedProxy, profile)
+	validateIP := s.shouldValidateResolvedIP()
+	transport, err := buildUpstreamTransportWithTLSFingerprintAndValidation(settings, parsedProxy, profile, validateIP)
 	if err != nil {
 		s.mu.Unlock()
 		return nil, fmt.Errorf("build TLS fingerprint transport: %w", err)
 	}
 
 	client := &http.Client{Transport: transport}
-	if s.shouldValidateResolvedIP() {
+	if validateIP {
 		client.CheckRedirect = s.redirectChecker
 	}
 
@@ -653,11 +668,11 @@ func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID i
 }
 
 func (s *httpUpstreamService) shouldValidateResolvedIP() bool {
-	if s.cfg == nil {
+	if s == nil || s.allowPrivateHostsForTest {
 		return false
 	}
-	if !s.cfg.Security.URLAllowlist.Enabled {
-		return false
+	if s.cfg == nil {
+		return true
 	}
 	return !s.cfg.Security.URLAllowlist.AllowPrivateHosts
 }
@@ -780,13 +795,14 @@ func (s *httpUpstreamService) getClientEntry(proxyURL string, accountID int64, a
 	}
 
 	// 缓存未命中或需要重建，创建新客户端
-	transport, err := buildUpstreamTransport(settings, parsedProxy, protocolMode)
+	validateIP := s.shouldValidateResolvedIP()
+	transport, err := buildUpstreamTransportWithValidation(settings, parsedProxy, protocolMode, validateIP)
 	if err != nil {
 		s.mu.Unlock()
 		return nil, fmt.Errorf("build transport: %w", err)
 	}
 	client := &http.Client{Transport: transport}
-	if s.shouldValidateResolvedIP() {
+	if validateIP {
 		client.CheckRedirect = s.redirectChecker
 	}
 	entry := &upstreamClientEntry{
@@ -1393,9 +1409,46 @@ func newUpstreamDialer() *net.Dialer {
 //   - MaxConnsPerHost: 每主机最大连接数（达到后新请求等待）
 //   - IdleConnTimeout: 空闲连接超时（超时后关闭）
 //   - ResponseHeaderTimeout: 等待响应头超时（不影响流式传输）
+func newValidatedUpstreamDialContext(dialer *net.Dialer, validateIP bool) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if !validateIP && !service.HTTPUpstreamPublicHostsOnly(ctx) {
+			return dialer.DialContext(ctx, network, addr)
+		}
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		ips, err := resolveUpstreamPublicIPs(ctx, host)
+		if err != nil {
+			return nil, err
+		}
+		var lastErr error
+		for _, resolvedIP := range ips {
+			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(resolvedIP.String(), port))
+			if dialErr == nil {
+				return conn, nil
+			}
+			lastErr = dialErr
+		}
+		if lastErr != nil {
+			return nil, lastErr
+		}
+		return nil, fmt.Errorf("no validated ip dialed for %s", host)
+	}
+}
+
 func buildUpstreamTransport(settings poolSettings, proxyURL *url.URL, protocolMode string) (*http.Transport, error) {
+	return buildUpstreamTransportWithValidation(settings, proxyURL, protocolMode, false)
+}
+
+func buildUpstreamTransportWithValidation(settings poolSettings, proxyURL *url.URL, protocolMode string, validateIP bool) (*http.Transport, error) {
+	dialer := newUpstreamDialer()
+	dialContext := dialer.DialContext
+	if proxyURL == nil {
+		dialContext = newValidatedUpstreamDialContext(dialer, validateIP)
+	}
 	transport := &http.Transport{
-		DialContext:           newUpstreamDialer().DialContext,
+		DialContext:           dialContext,
 		TLSHandshakeTimeout:   defaultUpstreamTLSHandshakeTimeout,
 		MaxIdleConns:          settings.maxIdleConns,
 		MaxIdleConnsPerHost:   settings.maxIdleConnsPerHost,
@@ -1462,6 +1515,10 @@ func enableHTTP2KeepAlive(transport *http.Transport, protocolMode string) (*http
 //   - http/https: HTTP 代理，使用 HTTPProxyDialer（CONNECT 隧道 + utls 握手）
 //   - socks5: SOCKS5 代理，使用 SOCKS5ProxyDialer（SOCKS5 隧道 + utls 握手）
 func buildUpstreamTransportWithTLSFingerprint(settings poolSettings, proxyURL *url.URL, profile *tlsfingerprint.Profile) (*http.Transport, error) {
+	return buildUpstreamTransportWithTLSFingerprintAndValidation(settings, proxyURL, profile, false)
+}
+
+func buildUpstreamTransportWithTLSFingerprintAndValidation(settings poolSettings, proxyURL *url.URL, profile *tlsfingerprint.Profile, validateIP bool) (*http.Transport, error) {
 	transport := &http.Transport{
 		MaxIdleConns:          settings.maxIdleConns,
 		MaxIdleConnsPerHost:   settings.maxIdleConnsPerHost,
@@ -1474,9 +1531,9 @@ func buildUpstreamTransportWithTLSFingerprint(settings poolSettings, proxyURL *u
 
 	// 根据代理类型选择合适的 TLS 指纹 Dialer
 	if proxyURL == nil {
-		// 直连：使用 TLSFingerprintDialer
+		// 直连：使用 TLSFingerprintDialer（绑定校验后的解析 IP，防 DNS Rebinding）
 		slog.Debug("tls_fingerprint_transport_direct")
-		dialer := tlsfingerprint.NewDialer(profile, nil)
+		dialer := tlsfingerprint.NewDialer(profile, newValidatedUpstreamDialContext(newUpstreamDialer(), validateIP))
 		transport.DialTLSContext = dialer.DialTLSContext
 	} else {
 		scheme := strings.ToLower(proxyURL.Scheme)
@@ -1489,7 +1546,7 @@ func buildUpstreamTransportWithTLSFingerprint(settings poolSettings, proxyURL *u
 		case "https":
 			// The fingerprint dialer emits a plaintext CONNECT preface and cannot
 			// establish TLS to an HTTPS proxy. Keep proxy routing via net/http.
-			return buildUpstreamTransport(settings, proxyURL, upstreamProtocolModeDefault)
+			return buildUpstreamTransportWithValidation(settings, proxyURL, upstreamProtocolModeDefault, validateIP)
 		case "http":
 			// HTTP/HTTPS 代理：使用 HTTPProxyDialer（CONNECT 隧道）
 			slog.Debug("tls_fingerprint_transport_http_connect", "proxy", proxyURL.Host)

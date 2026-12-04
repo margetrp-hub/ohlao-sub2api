@@ -11,6 +11,7 @@ import (
 	"net/mail"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -70,6 +71,8 @@ type JWTClaims struct {
 	SessionID string `json:"sid,omitempty"`
 	// BindingHash 会话指纹哈希（IP+UA），会话绑定开启时校验；空值表示旧 token（平滑升级）。
 	BindingHash string `json:"bnd,omitempty"`
+	// IssuedAtNano 纳秒级签发单调时间戳，避免同秒内撤销与重签发产生竞态误伤。
+	IssuedAtNano int64 `json:"ian,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -90,8 +93,9 @@ type AuthService struct {
 	affiliateService      *AffiliateService
 	defaultSubAssigner    DefaultSubscriptionAssigner
 	userPlatformQuotaRepo UserPlatformQuotaRepository
-	mcpGrantRevoker       MCPGrantRevoker
-	subsiteService        *SubsiteService
+	mcpGrantRevoker         MCPGrantRevoker
+	subsiteService          *SubsiteService
+	lastRevocationEventNano atomic.Int64
 }
 
 type CaptchaProof struct {
@@ -1475,7 +1479,8 @@ func (s *AuthService) GenerateToken(ctx context.Context, user *User) (string, er
 
 // generateAccessToken 生成带会话 ID 与绑定指纹的 access token。
 func (s *AuthService) generateAccessToken(user *User, sessionID, bindingHash string) (string, error) {
-	now := time.Now()
+	issuedNano := s.nextRevocationEventNano()
+	now := time.Unix(0, issuedNano)
 	var expiresAt time.Time
 	if s.cfg.JWT.AccessTokenExpireMinutes > 0 {
 		expiresAt = now.Add(time.Duration(s.cfg.JWT.AccessTokenExpireMinutes) * time.Minute)
@@ -1491,6 +1496,7 @@ func (s *AuthService) generateAccessToken(user *User, sessionID, bindingHash str
 		TokenVersion: resolvedTokenVersion(user),
 		SessionID:    sessionID,
 		BindingHash:  bindingHash,
+		IssuedAtNano: issuedNano,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -1557,6 +1563,10 @@ func (s *AuthService) RefreshToken(ctx context.Context, oldTokenString string) (
 	// Security: Check TokenVersion to prevent refreshing revoked tokens
 	// This ensures tokens issued before a password change cannot be refreshed
 	if claims.TokenVersion != resolvedTokenVersion(user) {
+		return "", ErrTokenRevoked
+	}
+
+	if s.IsTokenRevokedForUser(ctx, claims) {
 		return "", ErrTokenRevoked
 	}
 
@@ -1932,12 +1942,14 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 		if bindingHash == "" {
 			bindingHash = sessionBindingHashFromContext(ctx)
 		}
+		createdNano := s.nextRevocationEventNano()
 		_ = graceStore.StoreRefreshGrace(ctx, tokenHash, &RefreshGraceEntry{
 			UserID:        user.ID,
 			TokenVersion:  resolvedTokenVersion(user),
 			FamilyID:      data.FamilyID,
 			BindingHash:   bindingHash,
-			CreatedAtUnix: time.Now().Unix(),
+			CreatedAtUnix: createdNano / int64(time.Second),
+			CreatedAtNano: createdNano,
 			Pair:          result,
 		}, refreshTokenGraceWindow)
 	}
@@ -1956,7 +1968,7 @@ func (s *AuthService) tryGetRefreshGracePair(ctx context.Context, tokenHash stri
 	if err != nil || entry == nil || entry.Pair == nil {
 		return nil
 	}
-	if revokedBefore, err := graceStore.GetUserRevokedBefore(ctx, entry.UserID); err == nil && revokedBefore > 0 && entry.CreatedAtUnix <= revokedBefore {
+	if revokedBefore, err := graceStore.GetUserRevokedBefore(ctx, entry.UserID); err == nil && revokedBefore > 0 && isTimestampBeforeRevocation(entry.CreatedAtUnix, entry.CreatedAtNano, revokedBefore) {
 		return nil
 	}
 	if s.settingService != nil && s.settingService.IsSessionBindingEnabled(ctx) && entry.BindingHash != "" {
@@ -2022,7 +2034,7 @@ func (s *AuthService) RevokeAllUserTokens(ctx context.Context, userID int64) err
 		if exp := time.Duration(s.GetAccessTokenExpiresIn())*time.Second + time.Hour; exp > ttl {
 			ttl = exp
 		}
-		if err := revStore.SetUserRevokedBefore(ctx, userID, time.Now().Unix(), ttl); err != nil {
+		if err := revStore.SetUserRevokedBefore(ctx, userID, s.nextRevocationEventNano(), ttl); err != nil {
 			logger.LegacyPrintf("service.auth", "[Auth] Failed to record JWT revocation timestamp for user %d: %v", userID, err)
 		}
 	}
@@ -2040,7 +2052,7 @@ func (s *AuthService) RevokeAllUserTokens(ctx context.Context, userID int64) err
 	return nil
 }
 
-// IsTokenRevokedForUser checks whether an access token was issued at or before
+// IsTokenRevokedForUser checks whether an access token was issued strictly before
 // the user's latest session revocation cutoff timestamp.
 func (s *AuthService) IsTokenRevokedForUser(ctx context.Context, claims *JWTClaims) bool {
 	if s == nil || s.refreshTokenCache == nil || claims == nil || claims.IssuedAt == nil {
@@ -2054,7 +2066,39 @@ func (s *AuthService) IsTokenRevokedForUser(ctx context.Context, claims *JWTClai
 	if err != nil || revokedBefore <= 0 {
 		return false
 	}
-	return claims.IssuedAt.Unix() <= revokedBefore
+	return isTimestampBeforeRevocation(claims.IssuedAt.Unix(), claims.IssuedAtNano, revokedBefore)
+}
+
+const revocationNanoThreshold int64 = 1_000_000_000_000_000
+
+func (s *AuthService) nextRevocationEventNano() int64 {
+	now := time.Now().UnixNano()
+	if s == nil {
+		return now
+	}
+	for {
+		prev := s.lastRevocationEventNano.Load()
+		next := now
+		if next <= prev {
+			next = prev + 1
+		}
+		if s.lastRevocationEventNano.CompareAndSwap(prev, next) {
+			return next
+		}
+	}
+}
+
+func isTimestampBeforeRevocation(sec, nano, revokedBefore int64) bool {
+	if revokedBefore <= 0 {
+		return false
+	}
+	if revokedBefore >= revocationNanoThreshold {
+		if nano <= 0 {
+			nano = sec * int64(time.Second)
+		}
+		return nano < revokedBefore
+	}
+	return sec < revokedBefore
 }
 
 // hashToken 计算Token的SHA256哈希

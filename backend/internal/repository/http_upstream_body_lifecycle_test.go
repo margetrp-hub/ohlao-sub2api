@@ -23,7 +23,7 @@ import (
 // transport so the test remains local and does not depend on system trust roots.
 func lifecycleClient(t *testing.T, srv *httptest.Server, withTLS bool) (*httpUpstreamService, func(*http.Request) (*http.Response, error)) {
 	t.Helper()
-	s, ok := NewHTTPUpstream(nil).(*httpUpstreamService)
+	s, ok := NewHTTPUpstreamForTest(nil, true).(*httpUpstreamService)
 	require.True(t, ok)
 	profile := &tlsfingerprint.Profile{Name: "body-lifecycle-test"}
 	var entry *upstreamClientEntry

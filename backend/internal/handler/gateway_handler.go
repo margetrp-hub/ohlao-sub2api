@@ -284,7 +284,11 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 		h.handleStreamingAwareError(c, status, code, message, streamStarted)
 		return
 	}
-	defer inflightRelease()
+	defer func() {
+		if inflightRelease != nil {
+			inflightRelease()
+		}
+	}()
 
 	// 设置请求所属分组 ID（用于渠道级功能判断，如 WebSearch 模拟）
 	parsedReq.GroupID = apiKey.GroupID
@@ -1039,18 +1043,43 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 							_ = h.antigravityGatewayService.WriteMappedClaudeError(c, account, promptTooLongErr.StatusCode, promptTooLongErr.RequestID, promptTooLongErr.Body)
 							return
 						}
-						if fallbackGroup.Platform != service.PlatformAnthropic ||
+						if !fallbackGroup.IsActive() ||
+							strings.EqualFold(fallbackGroup.Status, "deleted") ||
+							fallbackGroup.Platform != service.PlatformAnthropic ||
 							fallbackGroup.SubscriptionType == service.SubscriptionTypeSubscription ||
 							fallbackGroup.FallbackGroupIDOnInvalidRequest != nil {
 							reqLog.Warn("gateway.fallback_group_invalid",
 								zap.Int64("fallback_group_id", fallbackGroup.ID),
+								zap.Bool("fallback_active", fallbackGroup.IsActive()),
 								zap.String("fallback_platform", fallbackGroup.Platform),
 								zap.String("fallback_subscription_type", fallbackGroup.SubscriptionType),
 							)
 							_ = h.antigravityGatewayService.WriteMappedClaudeError(c, account, promptTooLongErr.StatusCode, promptTooLongErr.RequestID, promptTooLongErr.Body)
 							return
 						}
+						if fallbackGroup.ModelAllowlistEnabled() && !fallbackGroup.ModelAllowlist.Allows(reqModel) {
+							reqLog.Warn("gateway.fallback_group_model_not_allowed",
+								zap.Int64("fallback_group_id", fallbackGroup.ID),
+								zap.String("model", reqModel),
+							)
+							_ = h.antigravityGatewayService.WriteMappedClaudeError(c, account, promptTooLongErr.StatusCode, promptTooLongErr.RequestID, promptTooLongErr.Body)
+							return
+						}
 						fallbackAPIKey := cloneAPIKeyWithGroup(apiKey, fallbackGroup)
+						groupAllowed := true
+						if h.apiKeyService != nil {
+							groupAllowed, _ = h.apiKeyService.ValidateAPIKeyGroupAllowedRuntime(c.Request.Context(), fallbackAPIKey)
+						} else if fallbackAPIKey.User != nil {
+							groupAllowed = fallbackAPIKey.User.CanBindGroup(fallbackGroup.ID, fallbackGroup.IsExclusive)
+						}
+						if !groupAllowed {
+							reqLog.Warn("gateway.fallback_group_not_allowed",
+								zap.Int64("fallback_group_id", fallbackGroup.ID),
+								zap.Int64("user_id", subject.UserID),
+							)
+							_ = h.antigravityGatewayService.WriteMappedClaudeError(c, account, promptTooLongErr.StatusCode, promptTooLongErr.RequestID, promptTooLongErr.Body)
+							return
+						}
 						if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), fallbackAPIKey.User, fallbackAPIKey, fallbackGroup, nil, service.PlatformFromAPIKey(fallbackAPIKey)); err != nil {
 							status, code, message, retryAfter := billingErrorDetails(err)
 							if retryAfter > 0 {
@@ -1058,6 +1087,32 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 							}
 							h.handleStreamingAwareError(c, status, code, message, streamStarted)
 							return
+						}
+						if h.billingCacheService != nil && h.billingCacheService.InflightReservationEnabled() {
+							estReq := tokenInflightEstimate(reqModel, body)
+							existingHold := service.InflightReservationFromContext(c.Request.Context())
+							needReReserve := existingHold == nil
+							if !needReReserve && h.gatewayService != nil {
+								if newEst, ok := h.gatewayService.EstimateInflightReservation(c.Request.Context(), fallbackAPIKey, estReq); ok && newEst > existingHold.Amount() {
+									needReReserve = true
+								}
+							}
+							if needReReserve {
+								if inflightRelease != nil {
+									inflightRelease()
+									inflightRelease = nil
+								}
+								newRelease, inflightErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, fallbackAPIKey, nil, estReq)
+								if inflightErr != nil {
+									status, code, message, retryAfter := billingErrorDetails(inflightErr)
+									if retryAfter > 0 {
+										c.Header("Retry-After", strconv.Itoa(retryAfter))
+									}
+									h.handleStreamingAwareError(c, status, code, message, streamStarted)
+									return
+								}
+								inflightRelease = newRelease
+							}
 						}
 						// 兜底重试按"直接请求兜底分组"处理：清除强制平台，允许按分组平台调度
 						ctx := context.WithValue(c.Request.Context(), ctxkey.ForcePlatform, "")

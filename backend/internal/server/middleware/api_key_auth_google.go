@@ -129,10 +129,14 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			abortWithGoogleError(c, 403, message)
 			return
 		}
-		// 专属分组授权校验：用户对该专属分组的授权被撤销后应拒绝（与主中间件一致，防止越权）。
-		if !validateAPIKeyGroupAllowed(apiKey) {
+		// 专属分组授权校验：用户对该专属分组的授权被撤销或分站已下架该分组后应拒绝（与主中间件一致，防止越权）。
+		if allowed, subsiteUnavailable := validateAPIKeyGroupAllowedWithService(c.Request.Context(), apiKey, apiKeyService); !allowed {
 			service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonAPIKeyGroupUnavailable)
 			MarkIngressRejected(c, IngressRejectGroupNotAllowed)
+			if subsiteUnavailable {
+				abortWithGoogleError(c, 403, "分站已下架该分组，当前 API Key 无法继续使用")
+				return
+			}
 			abortWithGoogleError(c, 403, "API Key 所属专属分组不再允许当前用户使用")
 			return
 		}
