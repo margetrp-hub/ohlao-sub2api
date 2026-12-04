@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { getActivePinia } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { LoaderCircle, Save, RefreshCw, Award } from '@lucide/vue'
 import { getMembershipSettings, saveMembershipSettings, type MembershipTier } from '@/api/membership'
 import { getPointsPolicy, savePointsPolicy, type PointsPolicy } from '@/api/points'
 import { useAppStore } from '@/stores/app'
 const { locale } = useI18n()
-const appStore = getActivePinia() ? useAppStore() : null
+let appStore: ReturnType<typeof useAppStore> | null = null
+try {
+  appStore = useAppStore()
+} catch {
+  appStore = null
+}
 const text = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const tiers = ref<MembershipTier[]>([]), policy = ref<PointsPolicy | null>(null)
 const loading = ref(false), saving = ref(false), error = ref(''), pointsError = ref('')

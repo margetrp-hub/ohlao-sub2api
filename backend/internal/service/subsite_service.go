@@ -817,7 +817,7 @@ func (s *SubsiteService) isReservedDomain(ctx context.Context, normalizedDomain 
 		if checkHost(cnameTarget) {
 			return true
 		}
-		// 平台自身主域（cname.ohlao.cfd -> ohlao.cfd）及其全部子域一律保留，
+		// 平台自身主域（cname.platform.example -> platform.example）及其全部子域一律保留，
 		// 避免直连同一出口 IP 的主站子域被 A 记录校验误认领。
 		if labels := strings.Split(strings.ToLower(strings.TrimSuffix(cnameTarget, ".")), "."); len(labels) >= 3 {
 			if checkHost(strings.Join(labels[1:], ".")) {

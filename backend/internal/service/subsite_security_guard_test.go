@@ -47,9 +47,9 @@ func TestSubsiteDisabledGroupFallsBackToRetailWithoutCommission(t *testing.T) {
 func TestSubsiteReservedDomainCoversPlatformApex(t *testing.T) {
 	ctx := context.Background()
 	cfg := &config.Config{}
-	cfg.Subsite.CnameTarget = "cname.ohlao.cfd"
+	cfg.Subsite.CnameTarget = "cname.platform.example"
 	svc := NewSubsiteService(&stubM2SubsiteRepo{}, nil, cfg, nil)
-	for _, d := range []string{"ohlao.cfd", "api.ohlao.cfd", "fast.ohlao.cfd", "cn.ohlao.cfd", "cname.ohlao.cfd"} {
+	for _, d := range []string{"platform.example", "api.platform.example", "fast.platform.example", "cn.platform.example", "cname.platform.example"} {
 		require.True(t, svc.isReservedDomain(ctx, d), d)
 	}
 	require.False(t, svc.isReservedDomain(ctx, "partner.example.com"))

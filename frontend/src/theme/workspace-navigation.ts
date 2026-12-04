@@ -20,6 +20,15 @@ export interface PearlNavigationGroup extends WorkspaceGroup {
 const ADMIN_GROUPS = ['overview', 'resources', 'billing', 'operations', 'system', 'applications']
 const USER_GROUPS = ['overview', 'access', 'creation', 'purchase', 'activities', 'account', 'applications']
 
+export function isEmbeddedGameMenu(item: { label: string; url?: string }): boolean {
+  if (/活动游戏|activity\s*game/i.test(item.label)) return true
+  try {
+    const base = typeof window !== 'undefined' ? window.location.origin : 'https://workspace.invalid'
+    const url = new URL(item.url || '', base)
+    return url.pathname === '/activities/game' || (url.origin === base && /^\/game\/?$/.test(url.pathname))
+  } catch { return false }
+}
+
 export function workspaceAudience(item: WorkspaceNavItem): 'admin' | 'user' {
   return item.path.startsWith('/admin/') ? 'admin' : item.audience || 'user'
 }
@@ -48,7 +57,7 @@ export function workspaceForPath(path: string, admin: boolean): string {
     if (path.startsWith('/keys/') || ['/keys', '/available-channels', '/monitor', '/monitor/cards'].includes(path)) return 'access'
     if (['/purchase', '/redeem'].includes(path)) return 'purchase'
     if (['/subscriptions', '/orders', '/subsite-admin', '/subsite-apply', '/tickets', '/team'].includes(path)) return 'account'
-    if (path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
+    if (path === '/activities/game' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
     return path === '/profile' ? 'account' : 'applications'
   }
   if (['/admin/dashboard', '/admin/ops', '/admin/usage'].includes(path)) return 'overview'

@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { activeWorkspaceItem, customWorkspace, filterWorkspaceGroups, groupWorkspaceItems, pearlNavigationGroups, workspaceForPath, workspaceRouteKey, type WorkspaceNavItem } from '../workspace-navigation'
+import { activeWorkspaceItem, customWorkspace, filterWorkspaceGroups, groupWorkspaceItems, isEmbeddedGameMenu, pearlNavigationGroups, workspaceForPath, workspaceRouteKey, type WorkspaceNavItem } from '../workspace-navigation'
 import { resolveCompanionIntent } from '../companion'
 
 const item = (path: string, label = path): WorkspaceNavItem => ({ path, label, icon: null })
 describe('workspace destinations', () => {
+  it('embeds first-party game menus without taking over unrelated activity pages', () => {
+    expect(isEmbeddedGameMenu({ label: '活动游戏', url: 'https://game.example/game/' })).toBe(true)
+    expect(isEmbeddedGameMenu({ label: '办公室', url: '/activities/game' })).toBe(true)
+    expect(isEmbeddedGameMenu({ label: '游戏', url: '/game/' })).toBe(true)
+    expect(isEmbeddedGameMenu({ label: '抽奖活动', url: 'https://other.example/game/' })).toBe(false)
+  })
   it('retains each management destination once and separates personal routes', () => {
     const routes = ['/admin/dashboard', '/admin/users', '/admin/account-health', '/admin/channels/pricing', '/admin/channels/monitor', '/admin/orders/dashboard', '/admin/orders', '/admin/orders/plans', '/admin/affiliates/transfers', '/admin/affiliates/invites', '/admin/affiliates/rebates', '/admin/plugins', '/admin/settings']
     const grouped = groupWorkspaceItems([...routes.map(path => item(path)), item('/admin/orders'), item('/dashboard'), item('/custom/shop')], true)

@@ -308,6 +308,12 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/activities/game',
+    name: 'Game',
+    component: () => import('@/ui/pearl/components/applications/PearlGameView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Activity Game' }
+  },
+  {
     path: '/subsite-admin',
     name: 'SubsiteAdmin',
     component: () => import('@/views/user/SubsiteAdminView.vue'),

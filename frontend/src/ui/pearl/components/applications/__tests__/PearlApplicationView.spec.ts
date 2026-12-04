@@ -8,7 +8,7 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => mocks.app }))
 vi.mock('@/stores/adminSettings', () => ({ useAdminSettingsStore: () => ({ customMenuItems: [] }) }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 'studio' } }) }))
-vi.mock('@/theme/workspace-navigation', () => ({ customWorkspace: () => 'creation' }))
+vi.mock('@/theme/workspace-navigation', () => ({ customWorkspace: () => 'creation', isEmbeddedGameMenu: () => false }))
 vi.mock('../../../lib/authorizedApplication', () => ({ authorizeApplicationFrame: mocks.authorize }))
 
 let wrapper: ReturnType<typeof mount>
@@ -27,6 +27,7 @@ beforeEach(() => {
   wrapper = mount(PearlApplicationView, { global: { stubs: {
     AppLayout: { template: '<main><slot /></main>' },
     PearlAccountPage: { template: '<section><slot name="actions"/><slot /></section>' },
+    PearlGameView: true,
   } } })
 })
 afterEach(() => { wrapper.unmount(); vi.restoreAllMocks() })

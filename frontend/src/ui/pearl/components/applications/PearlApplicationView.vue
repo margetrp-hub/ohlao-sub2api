@@ -7,8 +7,9 @@ import { useAuthStore } from '@/stores/auth'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '../account/PearlAccountPage.vue'
-import { customWorkspace } from '@/theme/workspace-navigation'
+import { customWorkspace, isEmbeddedGameMenu } from '@/theme/workspace-navigation'
 import { authorizeApplicationFrame } from '../../lib/authorizedApplication'
+import PearlGameView from './PearlGameView.vue'
 
 const CustomContentPage = defineAsyncComponent(() => import('@/views/user/CustomPageView.vue'))
 const route = useRoute(), app = useAppStore(), auth = useAuthStore(), settings = useAdminSettingsStore()
@@ -17,7 +18,7 @@ const item = computed(() => app.cachedPublicSettings?.custom_menu_items?.find(it
 const kind = computed(() => {
   if (!item.value || item.value.page_slug || item.value.url.startsWith('md:')) return null
   const workspace = customWorkspace(item.value, false)
-  return workspace === 'creation' ? 'studio' : null
+  return isEmbeddedGameMenu(item.value) ? 'game' : workspace === 'creation' ? 'studio' : null
 })
 const destination = computed(() => {
   if (!item.value) return ''
@@ -29,6 +30,7 @@ const destination = computed(() => {
     if (kind.value === 'studio' && /^\/studio(?:\/(?:studio\.html)?)?$/.test(url.pathname)) {
       url = new URL('/studio/studio.html', window.location.origin)
     }
+    if (kind.value === 'game' && url.pathname === '/game') url.pathname = '/game/'
     return url.toString()
   } catch { return '' }
 })
@@ -79,7 +81,8 @@ onBeforeUnmount(cancel)
 </script>
 
 <template>
-  <CustomContentPage v-if="!kind" />
+  <PearlGameView v-if="kind === 'game'" />
+  <CustomContentPage v-else-if="!kind" />
   <AppLayout v-else>
     <PearlAccountPage :title="item!.label">
       <template #actions>
