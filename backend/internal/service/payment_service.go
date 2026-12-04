@@ -230,6 +230,18 @@ func (s *PaymentService) SetInvoiceFreezeChecker(checker InvoiceFreezeChecker) {
 	s.invoiceFreezeChecker = checker
 }
 
+type ticketRepoInvoiceFreezeChecker struct {
+	repo TicketRepository
+}
+
+func (c ticketRepoInvoiceFreezeChecker) IsOrderInvoiceLocked(ctx context.Context, orderID int64) (bool, error) {
+	if c.repo == nil || orderID <= 0 {
+		return false, nil
+	}
+	locked, _, _, err := c.repo.HasActiveOrIssuedInvoiceForOrder(ctx, orderID)
+	return locked, err
+}
+
 // IsUserEligibleForC2CRechargeBonus checks strict 3-track separation:
 // subsite users, subsite owners, and enterprise team owners do not receive C-end recharge bonuses.
 func (s *PaymentService) IsUserEligibleForC2CRechargeBonus(ctx context.Context, userID int64) bool {

@@ -20,6 +20,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/pendingauthsession"
 	dbuser "github.com/Wei-Shaw/sub2api/ent/user"
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/httpclient"
 	servermiddleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -55,7 +56,39 @@ func TestBuildOIDCAuthorizeURLIncludesNonceAndPKCE(t *testing.T) {
 	require.Contains(t, u, "scope=openid+email+profile")
 }
 
+func allowLoopbackOIDCHTTPClientForTest(t *testing.T) {
+	t.Helper()
+	prev := oidcHTTPClientFactory
+	oidcHTTPClientFactory = func() (*http.Client, error) {
+		return httpclient.GetClient(httpclient.Options{
+			Timeout:            30 * time.Second,
+			ValidateResolvedIP: true,
+			AllowPrivateHosts:  true,
+		})
+	}
+	t.Cleanup(func() {
+		oidcHTTPClientFactory = prev
+	})
+}
+
+func TestDefaultOIDCHTTPClientBlocksPrivateHosts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	client, err := defaultOIDCHTTPClient()
+	require.NoError(t, err)
+	resp, err := client.Get(srv.URL)
+	if resp != nil && resp.Body != nil {
+		_ = resp.Body.Close()
+	}
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "not allowed")
+}
+
 func TestOIDCParseAndValidateIDToken(t *testing.T) {
+	allowLoopbackOIDCHTTPClientForTest(t)
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 
@@ -220,6 +253,7 @@ func TestOIDCOAuthStartOmitsPKCEAndNonceWhenDisabled(t *testing.T) {
 }
 
 func TestOIDCOAuthCallbackAllowsOptionalPKCEAndIDTokenValidation(t *testing.T) {
+	allowLoopbackOIDCHTTPClientForTest(t)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/token":
@@ -1229,6 +1263,7 @@ func newOIDCOAuthHandlerAndClientWithSettings(
 
 func newOIDCTestProvider(t *testing.T, fixture oidcProviderFixture) (config.OIDCConnectConfig, func()) {
 	t.Helper()
+	allowLoopbackOIDCHTTPClientForTest(t)
 
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)

@@ -622,3 +622,53 @@ func TestPointsAdvisoryLockKeysAndNormalization(t *testing.T) {
 	normalized := normalizePointsLockKeys([]string{"user:1", "identity:a:b:c", "user:1", "", "acct:x"})
 	require.Equal(t, []string{"acct:x", "identity:a:b:c", "user:1"}, normalized)
 }
+
+type testTicketInvoiceCheckerRepo struct {
+	TicketRepository
+	locked   bool
+	ticketNo string
+	status   string
+	err      error
+}
+
+func (r *testTicketInvoiceCheckerRepo) HasActiveOrIssuedInvoiceForOrder(_ context.Context, _ int64) (bool, string, string, error) {
+	return r.locked, r.ticketNo, r.status, r.err
+}
+
+func TestRefundBlockedByIssuedInvoiceViaTicketRepoChecker(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+
+	user, err := client.User.Create().
+		SetEmail("issued-invoice@example.com").SetPasswordHash("hash").SetUsername("issued-invoice").SetBalance(200).Save(ctx)
+	require.NoError(t, err)
+	inst, err := client.PaymentProviderInstance.Create().
+		SetProviderKey(payment.TypeStripe).SetName("issued-invoice-prov").SetConfig("{}").
+		SetSupportedTypes("stripe").SetEnabled(true).SetRefundEnabled(true).SetAllowUserRefund(true).Save(ctx)
+	require.NoError(t, err)
+
+	order := createRefundSecurityOrder(t, ctx, client, user, inst, "inv-issued-1", 100, OrderStatusCompleted)
+	repoStub := &testTicketInvoiceCheckerRepo{
+		locked:   true,
+		ticketNo: "TK-INV-1",
+		status:   "resolved",
+	}
+
+	svc := &PaymentService{
+		entClient: client,
+		userRepo:  &mockUserRepo{getByIDUser: &User{ID: user.ID, Balance: 200}},
+	}
+	svc.SetInvoiceFreezeChecker(ticketRepoInvoiceFreezeChecker{repo: repoStub})
+
+	err = svc.RequestRefund(ctx, order.ID, user.ID, "issued invoice")
+	require.Equal(t, "ORDER_INVOICED", infraerrors.Reason(err))
+
+	_, _, err = svc.PrepareRefund(ctx, order.ID, 0, "issued invoice", true, true)
+	require.Equal(t, "ORDER_INVOICED", infraerrors.Reason(err))
+
+	_, err = svc.ExecuteRefund(ctx, &RefundPlan{OrderID: order.ID, Order: order})
+	require.Equal(t, "ORDER_INVOICED", infraerrors.Reason(err))
+
+	repoStub.locked = false
+	require.NoError(t, svc.RequestRefund(ctx, order.ID, user.ID, "invoice cancelled"))
+}

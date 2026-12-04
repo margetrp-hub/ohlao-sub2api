@@ -58,7 +58,7 @@ func (u *systemOneHTTPUpstream) DoWithTLS(req *http.Request, _ string, _ int64, 
 
 func newSystemOneTestService(upstream HTTPUpstream) *GatewayService {
 	return &GatewayService{
-		cfg:          &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{AllowInsecureHTTP: true}}},
+		cfg:          &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{AllowInsecureHTTP: true, AllowPrivateHosts: true}}},
 		httpUpstream: upstream,
 	}
 }

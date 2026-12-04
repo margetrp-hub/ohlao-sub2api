@@ -11,7 +11,7 @@ import (
 func TestAffiliateUserOverviewSQLIncludesMaturedFrozenQuota(t *testing.T) {
 	query := strings.Join(strings.Fields(affiliateUserOverviewSQL), " ")
 
-	require.Contains(t, query, "ua.aff_quota + COALESCE(matured.matured_frozen_quota, 0)")
+	require.Contains(t, query, "ua.aff_quota + LEAST(ua.aff_frozen_quota, COALESCE(matured.matured_frozen_quota, 0))")
 	require.Contains(t, query, "frozen_until <= NOW()")
 }
 
