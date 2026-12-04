@@ -261,6 +261,9 @@ type OpenAIWSIngressHooks struct {
 	// ReasoningEffortMappings rewrites explicit effort values for this WS session.
 	ReasoningEffortMappings []ReasoningEffortMapping
 	TurnStarted             func(turn int, startedAt time.Time)
+	// TurnContext returns the turn-scoped context (with refreshed group snapshot)
+	// used for per-turn policy evaluation such as UltraFast / Fast tier checks.
+	TurnContext             func(turn int, baseCtx context.Context) context.Context
 	BeforeTurn              func(turn int) error
 	BeforeRequest           func(turn int, payload []byte, originalModel string) error
 	// MapRequestModel resolves the current turn's client model to the model

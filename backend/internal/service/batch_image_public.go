@@ -87,6 +87,7 @@ type BatchImagePublicService struct {
 	AccountRepo       BatchImageAccountSelectionRepository
 	GroupRepo         BatchImageGroupPricingRepository
 	UserGroupRateRepo BatchImageUserGroupRateRepository
+	SubsiteService    *SubsiteService
 	Queue             BatchImageQueue
 	ProviderRegistry  *BatchImageProviderRegistry
 	Pricing           BatchImagePricingResolver
@@ -183,12 +184,13 @@ type BatchImageItemsQuery struct {
 	Cursor string
 }
 
-func NewBatchImagePublicService(repo BatchImageRepository, accountRepo AccountRepository, groupRepo GroupRepository, userGroupRateRepo UserGroupRateRepository, queue BatchImageQueue, pricing *BatchImageModelPricingResolver, billingRepo UsageBillingRepository, authCache APIKeyAuthCacheInvalidator, cfg *config.Config) *BatchImagePublicService {
+func NewBatchImagePublicService(repo BatchImageRepository, accountRepo AccountRepository, groupRepo GroupRepository, userGroupRateRepo UserGroupRateRepository, subsiteService *SubsiteService, queue BatchImageQueue, pricing *BatchImageModelPricingResolver, billingRepo UsageBillingRepository, authCache APIKeyAuthCacheInvalidator, cfg *config.Config) *BatchImagePublicService {
 	return &BatchImagePublicService{
 		Repo:              repo,
 		AccountRepo:       accountRepo,
 		GroupRepo:         groupRepo,
 		UserGroupRateRepo: userGroupRateRepo,
+		SubsiteService:    subsiteService,
 		Queue:             queue,
 		ProviderRegistry:  NewBatchImageProviderRegistryFromConfig(cfg),
 		Pricing:           pricing,
@@ -1021,7 +1023,20 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 			groupDefaultMultiplier = 0
 		}
 		effectiveGroupMultiplier := groupDefaultMultiplier
-		if s.UserGroupRateRepo != nil {
+		isSubsiteUser := false
+		if s.SubsiteService != nil {
+			var subsiteRate float64
+			var subsiteRes *SubsiteBillingResolution
+			subsiteRate, subsiteRes, isSubsiteUser = s.SubsiteService.ResolveUserEffectiveGroupRate(ctx, owner.UserID, group.ID, groupDefaultMultiplier)
+			if isSubsiteUser {
+				if subsiteResolutionAllowsCustomRate(subsiteRes) {
+					effectiveGroupMultiplier = subsiteRate
+				} else {
+					effectiveGroupMultiplier = groupDefaultMultiplier
+				}
+			}
+		}
+		if !isSubsiteUser && s.UserGroupRateRepo != nil {
 			userRate, rateErr := s.UserGroupRateRepo.GetByUserAndGroup(ctx, owner.UserID, group.ID)
 			if rateErr != nil {
 				return nil, ErrBatchImageSettlementPricingMissing

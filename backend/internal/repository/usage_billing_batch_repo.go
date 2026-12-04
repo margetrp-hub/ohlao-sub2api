@@ -367,10 +367,16 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 	for _, i := range group.indexes {
 		cost := usageBillingAmount(cmds[i].BalanceCost)
 		sufficient := running.GreaterThanOrEqual(cost)
+		prevBalance := running
 		running = running.Sub(cost)
 		balance := running.InexactFloat64()
 		outcomes[i].Result.NewBalance = &balance
 		outcomes[i].Result.BalanceOverdrafted = !sufficient
+		if !sufficient {
+			logger.LegacyPrintf("repository.usage_billing",
+				"ALERT: batch balance overdraft applied user=%d deduct=%.6f prev_balance=%.6f new_balance=%.6f",
+				userID, cost.InexactFloat64(), prevBalance.InexactFloat64(), balance)
+		}
 	}
 	return nil
 }

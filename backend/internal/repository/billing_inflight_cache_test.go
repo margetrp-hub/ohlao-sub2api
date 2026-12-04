@@ -89,18 +89,21 @@ func TestInflightReservation_ConcurrentAdmitsOnlyWhatBalanceCovers(t *testing.T)
 	release()
 }
 
-func TestInflightReservation_FirstRequestAlwaysAdmitted(t *testing.T) {
+func TestInflightReservation_FirstRequestChecksAvailableBalance(t *testing.T) {
 	_, cache, svc := newInflightTestEnv(t, true, 60)
 	ctx := context.Background()
 	user := &service.User{ID: 7}
 	require.NoError(t, cache.SetUserBalance(ctx, user.ID, 0.01))
 
-	release, err := svc.ReserveInflightBalance(ctx, user, nil, nil, 5)
-	require.NoError(t, err, "a lone request keeps legacy behavior even if estimate exceeds balance")
-	_, err = svc.ReserveInflightBalance(ctx, user, nil, nil, 0.001)
+	_, err := svc.ReserveInflightBalance(ctx, user, nil, nil, 5)
+	require.ErrorIs(t, err, service.ErrInsufficientBalance, "first request must not exceed available balance")
+
+	release, err := svc.ReserveInflightBalance(ctx, user, nil, nil, 0.008)
+	require.NoError(t, err)
+	_, err = svc.ReserveInflightBalance(ctx, user, nil, nil, 0.005)
 	require.ErrorIs(t, err, service.ErrInsufficientBalance)
 	release()
-	release2, err := svc.ReserveInflightBalance(ctx, user, nil, nil, 0.001)
+	release2, err := svc.ReserveInflightBalance(ctx, user, nil, nil, 0.005)
 	require.NoError(t, err)
 	release2()
 }

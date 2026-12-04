@@ -24,6 +24,8 @@ func NewBatchImageWorkerRuntime(worker *BatchImageWorker, cfg *config.Config) *B
 func ProvideBatchImageWorkerRuntime(
 	repo BatchImageRepository,
 	accountRepo AccountRepository,
+	apiKeyRepo APIKeyRepository,
+	subsiteService *SubsiteService,
 	queue BatchImageQueue,
 	billingRepo UsageBillingRepository,
 	usageLogRepo UsageLogRepository,
@@ -40,12 +42,14 @@ func ProvideBatchImageWorkerRuntime(
 			AuthCache:        authCache,
 		},
 		SettlementService: &BatchImageSettlementService{
-			Repo:         repo,
-			BillingRepo:  billingRepo,
-			UsageLogRepo: usageLogRepo,
-			Pricing:      pricing,
-			AuthCache:    authCache,
-			Config:       cfg,
+			Repo:           repo,
+			BillingRepo:    billingRepo,
+			UsageLogRepo:   usageLogRepo,
+			APIKeyRepo:     apiKeyRepo,
+			SubsiteService: subsiteService,
+			Pricing:        pricing,
+			AuthCache:      authCache,
+			Config:         cfg,
 		},
 	}
 	runtime := NewBatchImageWorkerRuntime(NewBatchImageWorker(queue, processor, NewBatchImageWorkerOptionsFromConfig(cfg)), cfg)

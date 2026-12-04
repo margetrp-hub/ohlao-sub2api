@@ -76,7 +76,7 @@ func TestOpenAINativeAnthropicEndpointDiagnostics(t *testing.T) {
 			for _, mode := range []string{"transport error", "HTTP error", "body read error", "success"} {
 				t.Run(fmt.Sprintf("%s/stream=%t/%s", route.name, stream, mode), func(t *testing.T) {
 					upstream := &nativeEndpointUpstream{mode: mode}
-					cfg := &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{AllowInsecureHTTP: true}}}
+					cfg := &config.Config{Security: config.SecurityConfig{URLAllowlist: config.URLAllowlistConfig{AllowInsecureHTTP: true, AllowPrivateHosts: true}}}
 					gateway := service.NewOpenAIGatewayService(
 						nil, nil, nil, nil, nil, nil, nil, cfg, nil, nil, nil, nil, nil, upstream,
 						nil, nil, nil, nil, nil, nil, nil, nil,

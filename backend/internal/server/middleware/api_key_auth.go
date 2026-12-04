@@ -172,7 +172,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		if abortIfAPIKeyGroupUnavailable(c, apiKey) {
 			return
 		}
-		if abortIfAPIKeyGroupNotAllowed(c, apiKey) {
+		if abortIfAPIKeyGroupNotAllowed(c, apiKey, apiKeyService) {
 			return
 		}
 		ctx := context.WithValue(c.Request.Context(), ctxkey.UserID, apiKey.User.ID)
@@ -444,25 +444,42 @@ func abortIfAPIKeyGroupUnavailable(c *gin.Context, apiKey *service.APIKey) bool 
 	return true
 }
 
-func abortIfAPIKeyGroupNotAllowed(c *gin.Context, apiKey *service.APIKey) bool {
-	if validateAPIKeyGroupAllowed(apiKey) {
+func abortIfAPIKeyGroupNotAllowed(c *gin.Context, apiKey *service.APIKey, apiKeyServices ...*service.APIKeyService) bool {
+	var apiKeyService *service.APIKeyService
+	if len(apiKeyServices) > 0 {
+		apiKeyService = apiKeyServices[0]
+	}
+	allowed, subsiteUnavailable := validateAPIKeyGroupAllowedWithService(c.Request.Context(), apiKey, apiKeyService)
+	if allowed {
 		return false
 	}
 	service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonAPIKeyGroupUnavailable)
 	MarkIngressRejected(c, IngressRejectGroupNotAllowed)
+	if subsiteUnavailable {
+		AbortWithError(c, 403, "SUBSITE_GROUP_UNAVAILABLE", "分站已下架该分组，当前 API Key 无法继续使用")
+		return true
+	}
 	AbortWithError(c, 403, "GROUP_NOT_ALLOWED", "API Key 所属专属分组不再允许当前用户使用")
 	return true
 }
 
 func validateAPIKeyGroupAllowed(apiKey *service.APIKey) bool {
+	allowed, _ := validateAPIKeyGroupAllowedWithService(context.Background(), apiKey, nil)
+	return allowed
+}
+
+func validateAPIKeyGroupAllowedWithService(ctx context.Context, apiKey *service.APIKey, apiKeyService *service.APIKeyService) (bool, bool) {
+	if apiKeyService != nil {
+		return apiKeyService.ValidateAPIKeyGroupAllowedRuntime(ctx, apiKey)
+	}
 	if apiKey == nil || apiKey.GroupID == nil || apiKey.User == nil || apiKey.Group == nil {
-		return true
+		return true, false
 	}
 	group := apiKey.Group
 	if group.IsSubscriptionType() {
-		return true
+		return true, false
 	}
-	return apiKey.User.CanBindGroup(group.ID, group.IsExclusive)
+	return apiKey.User.CanBindGroup(group.ID, group.IsExclusive), false
 }
 
 func validateAPIKeyGroupAvailable(apiKey *service.APIKey) (string, string, bool) {

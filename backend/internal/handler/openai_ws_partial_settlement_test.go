@@ -102,6 +102,7 @@ func runOpenAIWSPartialSettlement(t *testing.T, upstreamFrames ...[]string) open
 	cfg.RunMode = "standard"
 	cfg.Default.RateMultiplier = 1
 	cfg.Security.URLAllowlist.AllowInsecureHTTP = true
+	cfg.Security.URLAllowlist.AllowPrivateHosts = true
 	cfg.Gateway.OpenAIWS.Enabled = true
 	cfg.Gateway.OpenAIWS.APIKeyEnabled = true
 	cfg.Gateway.OpenAIWS.ResponsesWebsocketsV2 = true
@@ -129,7 +130,13 @@ func runOpenAIWSPartialSettlement(t *testing.T, upstreamFrames ...[]string) open
 	h := &OpenAIGatewayHandler{gatewayService: gateway, billingCacheService: billingCache, apiKeyService: &service.APIKeyService{},
 		concurrencyHelper: NewConcurrencyHelper(service.NewConcurrencyService(cache), SSEPingFormatNone, time.Second), maxAccountSwitches: 3}
 	groupID := int64(4260)
-	apiKey := &service.APIKey{ID: 1860, GroupID: &groupID, User: user}
+	apiKey := &service.APIKey{
+		ID:      1860,
+		Status:  service.StatusActive,
+		GroupID: &groupID,
+		User:    user,
+		Group:   &service.Group{ID: groupID, Platform: service.PlatformOpenAI, Status: service.StatusActive, RateMultiplier: 1},
+	}
 	done := make(chan struct{})
 	router := gin.New()
 	router.Use(func(c *gin.Context) {

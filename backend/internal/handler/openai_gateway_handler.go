@@ -2273,33 +2273,68 @@ type openAIWSTurnAPIKeyLookup interface {
 // 快照。只保留当前与上一个 turn：下一 turn 的 BeforeTurn 先于上一 turn 的
 // AfterTurn 执行时，上一 turn 仍取到自己的快照。
 type openAIWSTurnBillingAPIKeys struct {
-	mu   sync.Mutex
-	keys map[int]*service.APIKey
+	mu           sync.Mutex
+	keys         map[int]*service.APIKey
+	latest       map[int]*service.APIKey
+	lookupErrors map[int]error
 }
 
 // begin 在 BeforeTurn 重装利润门前调用：后续 turn 重取计费分组并按 turn 记下，
 // 返回换入该分组的上下文供本 turn 的利润门使用。
 func (k *openAIWSTurnBillingAPIKeys) begin(ctx context.Context, apiKeyService *service.APIKeyService, turn int, conn *service.APIKey) context.Context {
-	turnKey := conn
-	if turn > 1 && apiKeyService != nil {
-		turnKey = refreshOpenAIWSTurnBillingAPIKey(ctx, apiKeyService, conn)
+	turnCtx, _, _ := k.beginWithLatest(ctx, apiKeyService, turn, conn)
+	return turnCtx
+}
+
+func (k *openAIWSTurnBillingAPIKeys) beginWithLatest(ctx context.Context, apiKeyService *service.APIKeyService, turn int, conn *service.APIKey) (context.Context, *service.APIKey, error) {
+	k.mu.Lock()
+	if existing, ok := k.keys[turn]; ok {
+		latest := k.latest[turn]
+		lookupErr := k.lookupErrors[turn]
+		k.mu.Unlock()
+		return withOpenAIWSTurnBillingGroup(ctx, existing), latest, lookupErr
 	}
-	k.set(turn, turnKey)
-	return withOpenAIWSTurnBillingGroup(ctx, turnKey)
+	k.mu.Unlock()
+
+	turnKey := conn
+	var latest *service.APIKey
+	var lookupErr error
+	if turn > 1 && apiKeyService.CanLookupByKey() && conn != nil && conn.Key != "" {
+		latest, lookupErr = apiKeyService.GetByKey(ctx, conn.Key)
+		if lookupErr == nil && latest != nil {
+			turnKey = adoptOpenAIWSTurnBillingGroup(conn, latest)
+		}
+	}
+	k.setWithLatest(turn, turnKey, latest, lookupErr)
+	return withOpenAIWSTurnBillingGroup(ctx, turnKey), latest, lookupErr
 }
 
 func (k *openAIWSTurnBillingAPIKeys) set(turn int, key *service.APIKey) {
+	k.setWithLatest(turn, key, nil, nil)
+}
+
+func (k *openAIWSTurnBillingAPIKeys) setWithLatest(turn int, key, latest *service.APIKey, lookupErr error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.keys == nil {
 		k.keys = make(map[int]*service.APIKey, 2)
 	}
+	if k.latest == nil {
+		k.latest = make(map[int]*service.APIKey, 2)
+	}
+	if k.lookupErrors == nil {
+		k.lookupErrors = make(map[int]error, 2)
+	}
 	for t := range k.keys {
 		if t < turn-1 {
 			delete(k.keys, t)
+			delete(k.latest, t)
+			delete(k.lookupErrors, t)
 		}
 	}
 	k.keys[turn] = key
+	k.latest[turn] = latest
+	k.lookupErrors[turn] = lookupErr
 }
 
 func (k *openAIWSTurnBillingAPIKeys) forTurn(turn int, conn *service.APIKey) *service.APIKey {
@@ -2318,7 +2353,17 @@ func refreshOpenAIWSTurnBillingAPIKey(ctx context.Context, lookup openAIWSTurnAP
 		return conn
 	}
 	latest, err := lookup.GetByKey(ctx, conn.Key)
-	if err != nil || latest == nil || latest.ID != conn.ID || latest.GroupID == nil || *latest.GroupID != *conn.GroupID {
+	if err != nil || latest == nil {
+		return conn
+	}
+	return adoptOpenAIWSTurnBillingGroup(conn, latest)
+}
+
+func adoptOpenAIWSTurnBillingGroup(conn, latest *service.APIKey) *service.APIKey {
+	if conn == nil || latest == nil || conn.GroupID == nil || conn.Group == nil {
+		return conn
+	}
+	if latest.ID != conn.ID || latest.GroupID == nil || *latest.GroupID != *conn.GroupID {
 		return conn
 	}
 	group := latest.Group
@@ -2357,6 +2402,164 @@ func recordOpenAIProfitVeto(failedAccountIDs map[int64]struct{}, accountID int64
 	failedAccountIDs[accountID] = struct{}{}
 	*vetoCount++
 	return *vetoCount < maxProfitVetoAttempts
+}
+
+type openAIWSTurnInflightHold struct {
+	ctx  context.Context
+	done func()
+}
+
+type openAIWSTurnInflightManager struct {
+	mu        sync.Mutex
+	holds     map[int]openAIWSTurnInflightHold
+	estimates map[int]service.InflightEstimateRequest
+}
+
+func (m *openAIWSTurnInflightManager) setHold(turn int, ctx context.Context, done func()) {
+	if done == nil {
+		done = inflightNoop
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.holds == nil {
+		m.holds = make(map[int]openAIWSTurnInflightHold, 2)
+	}
+	if prev, ok := m.holds[turn]; ok && prev.done != nil {
+		prev.done()
+	}
+	m.holds[turn] = openAIWSTurnInflightHold{ctx: ctx, done: done}
+}
+
+func (m *openAIWSTurnInflightManager) hasHold(turn int) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.holds[turn]
+	return ok
+}
+
+func (m *openAIWSTurnInflightManager) contextOr(turn int, fallback context.Context) context.Context {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if hold, ok := m.holds[turn]; ok && hold.ctx != nil {
+		return hold.ctx
+	}
+	return fallback
+}
+
+func (m *openAIWSTurnInflightManager) releaseHold(turn int) {
+	m.mu.Lock()
+	hold, ok := m.holds[turn]
+	if ok {
+		delete(m.holds, turn)
+	}
+	m.mu.Unlock()
+	if ok && hold.done != nil {
+		hold.done()
+	}
+}
+
+func (m *openAIWSTurnInflightManager) releaseAll() {
+	m.mu.Lock()
+	holds := m.holds
+	m.holds = nil
+	m.estimates = nil
+	m.mu.Unlock()
+	for _, hold := range holds {
+		if hold.done != nil {
+			hold.done()
+		}
+	}
+}
+
+func (m *openAIWSTurnInflightManager) setEstimate(turn int, req service.InflightEstimateRequest) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.estimates == nil {
+		m.estimates = make(map[int]service.InflightEstimateRequest, 2)
+	}
+	for t := range m.estimates {
+		if t < turn-1 {
+			delete(m.estimates, t)
+		}
+	}
+	m.estimates[turn] = req
+}
+
+func (m *openAIWSTurnInflightManager) takeEstimate(turn int, fallbackModel string) service.InflightEstimateRequest {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if req, ok := m.estimates[turn]; ok {
+		delete(m.estimates, turn)
+		return req
+	}
+	return tokenInflightEstimate(fallbackModel, nil)
+}
+
+func openAIWSBillingCloseError(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, service.ErrInsufficientBalance):
+		return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "insufficient balance", err)
+	case errors.Is(err, service.ErrAPIKeyQuotaExhausted):
+		return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key quota exhausted", err)
+	case errors.Is(err, service.ErrAPIKeyExpired):
+		return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key expired", err)
+	case errors.Is(err, service.ErrSubscriptionInvalid):
+		return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "subscription is invalid or expired", err)
+	case errors.Is(err, service.ErrDailyLimitExceeded),
+		errors.Is(err, service.ErrWeeklyLimitExceeded),
+		errors.Is(err, service.ErrMonthlyLimitExceeded),
+		errors.Is(err, service.ErrAPIKeyRateLimit5hExceeded),
+		errors.Is(err, service.ErrAPIKeyRateLimit1dExceeded),
+		errors.Is(err, service.ErrAPIKeyRateLimit7dExceeded),
+		errors.Is(err, service.ErrUserPlatformDailyQuotaExhausted),
+		errors.Is(err, service.ErrUserPlatformWeeklyQuotaExhausted),
+		errors.Is(err, service.ErrUserPlatformMonthlyQuotaExhausted):
+		return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "usage quota exceeded", err)
+	case errors.Is(err, service.ErrGroupRPMExceeded), errors.Is(err, service.ErrUserRPMExceeded):
+		return service.NewOpenAIWSClientCloseError(coderws.StatusTryAgainLater, "rate limit exceeded, please retry later", err)
+	default:
+		return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "billing check failed", err)
+	}
+}
+
+func validateOpenAIWSTurnAuthorization(ctx context.Context, apiKeyService *service.APIKeyService, connKey, latestKey *service.APIKey, lookupErr error) (*service.APIKey, error) {
+	if errors.Is(lookupErr, service.ErrAPIKeyNotFound) {
+		return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key is no longer valid", lookupErr)
+	}
+	checkKey := connKey
+	if lookupErr == nil && latestKey != nil {
+		checkKey = latestKey
+	}
+	if checkKey == nil {
+		return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key is no longer valid", nil)
+	}
+	if checkKey.Status == service.StatusAPIKeyQuotaExhausted || checkKey.IsQuotaExhausted() {
+		return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key quota exhausted", service.ErrAPIKeyQuotaExhausted)
+	}
+	if checkKey.Status == service.StatusAPIKeyExpired || checkKey.IsExpired() {
+		return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key expired", service.ErrAPIKeyExpired)
+	}
+	if !checkKey.IsActive() {
+		return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key is disabled", nil)
+	}
+	if checkKey.User == nil || !checkKey.User.IsActive() {
+		return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "user account is not active", nil)
+	}
+	if checkKey.GroupID == nil || checkKey.Group == nil || strings.EqualFold(checkKey.Group.Status, "deleted") || !checkKey.Group.IsActive() {
+		return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key group is unavailable", nil)
+	}
+	if apiKeyService != nil {
+		if allowed, subsiteUnavailable := apiKeyService.ValidateAPIKeyGroupAllowedRuntime(ctx, checkKey); !allowed {
+			if subsiteUnavailable {
+				return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "subsite group is no longer available", nil)
+			}
+			return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key group is not allowed for this user", nil)
+		}
+	}
+	return checkKey, nil
 }
 
 // handleOpenAIProfitVetoExhausted 在利润否决预算耗尽时写出错误响应。
@@ -2820,15 +3023,17 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		return
 	}
 
-	// 余额模式在途预留（会话级）：按首帧估算一次，会话期间续期；每轮计费任务接管引用，
-	// 会话结束且所有轮次扣减落地后释放。
+	// 余额模式在途预留（首轮使用首帧预留，后续每轮由 BeforeTurn 按该轮负载单独预留，
+	// AfterTurn 提交计费任务并释放上一轮预留）。
+	var turnInflight openAIWSTurnInflightManager
 	inflightCtx, inflightDone, inflightErr := reserveInflightBalanceCtx(ctx, h.billingCacheService, h.gatewayService, apiKey, subscription, tokenInflightEstimate(reqModel, firstMessage))
 	if inflightErr != nil {
 		reqLog.Info("openai.websocket_inflight_reservation_rejected", zap.Error(inflightErr))
 		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "billing check failed")
 		return
 	}
-	defer inflightDone()
+	turnInflight.setHold(1, inflightCtx, inflightDone)
+	defer turnInflight.releaseAll()
 	ctx = inflightCtx
 
 	// A WebSocket may outlive a key's remaining spending window. Recheck
@@ -3112,6 +3317,15 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "billing check failed")
 			return
 		}
+		if !turnInflight.hasHold(1) {
+			tCtx, tDone, tErr := reserveInflightBalanceCtx(ctx, h.billingCacheService, h.gatewayService, apiKey, subscription, tokenInflightEstimate(reqModel, wsAttemptMessage))
+			if tErr != nil {
+				reqLog.Info("openai.websocket_inflight_reservation_rejected", zap.Error(tErr))
+				closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "insufficient balance")
+				return
+			}
+			turnInflight.setHold(1, tCtx, tDone)
+		}
 		hooks := &service.OpenAIWSIngressHooks{
 			ClientLifecycleContext:      clientLifecycleCtx,
 			InitialRequestModel:         reqModel,
@@ -3120,6 +3334,10 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			MaxReasoningEffortOverLimit: maxReasoningEffortOverLimit,
 			ReasoningEffortMappings:     reasoningEffortMappings,
 			TurnStarted:                 recordTurnStart,
+			TurnContext: func(turn int, baseCtx context.Context) context.Context {
+				turnBillingCtx, _, _ := turnBillingAPIKeys.beginWithLatest(baseCtx, h.apiKeyService, turn, apiKey)
+				return turnBillingCtx
+			},
 			BeforeRequest: func(turn int, payload []byte, originalModel string) error {
 				c.Set(securityAuditWSTurnContextKey, turn)
 				service.BeginOpsStreamTurn(c, turn)
@@ -3165,6 +3383,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					writeSecurityAuditWSError(ctx, wsConn, decision)
 					return service.NewOpenAIWSClientCloseError(securityAuditWSCloseStatus(decision), securityAuditWSCloseReason(decision), nil)
 				}
+				turnInflight.setEstimate(turn, tokenInflightEstimate(model, payload))
 				return nil
 			},
 			MapRequestModel: func(turn int, originalModel string) (string, error) {
@@ -3201,7 +3420,15 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				// 长连接跨峰谷/倍率刷新防护：每个 turn 按当前时刻重装门并复核
 				// 当前账号，越线即要求客户端重连重选（连接绑定单一上游账号，
 				// 无法中途换号）。本 turn 的准入与计费共用同一 pricingAt。
-				turnBillingCtx := turnBillingAPIKeys.begin(ctx, h.apiKeyService, turn, apiKey)
+				turnBillingCtx, latestKey, lookupErr := turnBillingAPIKeys.beginWithLatest(ctx, h.apiKeyService, turn, apiKey)
+				checkKey := apiKey
+				if turn > 1 {
+					var authErr error
+					checkKey, authErr = validateOpenAIWSTurnAuthorization(turnBillingCtx, h.apiKeyService, apiKey, latestKey, lookupErr)
+					if authErr != nil {
+						return authErr
+					}
+				}
 				turnCtx, turnAt := h.gatewayService.WithOpenAITurnPricingContext(turnBillingCtx, apiKey.GroupID)
 				if _, vetoed, reason := h.gatewayService.ProfitControlVetoLatest(turnCtx, account); vetoed {
 					reqLog.Info("openai.websocket_turn_profit_vetoed",
@@ -3243,16 +3470,41 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				}
 				currentUserRelease = wrapReleaseOnDone(ctx, userReleaseFunc)
 				currentAccountRelease = wrapReleaseOnDone(ctx, accountReleaseFunc)
-				return checkSimpleModeTurnBilling()
+				if h.cfg != nil && h.cfg.RunMode == config.RunModeSimple {
+					if err := checkSimpleModeTurnBilling(); err != nil {
+						releaseTurnSlots()
+						return err
+					}
+				} else if h.billingCacheService != nil {
+					if err := h.billingCacheService.CheckBillingEligibility(turnBillingCtx, checkKey.User, checkKey, checkKey.Group, subscription, service.QuotaPlatform(ctx, checkKey)); err != nil {
+						releaseTurnSlots()
+						return openAIWSBillingCloseError(err)
+					}
+				}
+				turnInflight.releaseHold(turn)
+				estReq := turnInflight.takeEstimate(turn, reqModel)
+				turnInflightCtx, turnInflightDone, inflightErr := reserveInflightBalanceCtx(turnBillingCtx, h.billingCacheService, h.gatewayService, checkKey, subscription, estReq)
+				if inflightErr != nil {
+					releaseTurnSlots()
+					return openAIWSBillingCloseError(inflightErr)
+				}
+				turnInflight.setHold(turn, turnInflightCtx, turnInflightDone)
+				return nil
 			},
 			AfterTurn: func(turn int, result *service.OpenAIForwardResult, turnErr error) {
 				turnStart := getTurnStart(turn)
 				cyberBlockBody := takeCyberTurnBody(turn)
+				var turnFailoverErr *service.UpstreamFailoverError
+				isTurnFailover := turnErr != nil && errors.As(turnErr, &turnFailoverErr)
+				taskParentCtx := turnInflight.contextOr(turn, ctx)
 				// 每次 attempt 都清 cyber mark；failover 链结束前保留 recorded guard，
 				// 避免同一逻辑 turn 换号后重复落风控。CyberBlocked 必须在 submit 前
 				// 同步预捕获（task 闭包由 worker 池异步执行，届时 mark 已清除）。
 				defer func() {
 					clearCyberPolicyAttemptState(c, !cyberBlockPendingAfterFailover)
+					if !(turn == 1 && isTurnFailover) {
+						turnInflight.releaseHold(turn)
+					}
 				}()
 				releaseTurnSlots()
 				turnRequestedModel := reqModel
@@ -3325,7 +3577,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				turnRecordPricingAt := turnPricing.currentOr(turnStart)
 				turnBillingAPIKey := turnBillingAPIKeys.forTurn(turn, apiKey)
 				cyberBlocked := service.GetOpsCyberPolicy(c) != nil
-				h.submitOpenAIUsageRecordTask(ctx, result, func(taskCtx context.Context) {
+				h.submitOpenAIUsageRecordTask(taskParentCtx, result, func(taskCtx context.Context) {
 					if err := h.gatewayService.RecordUsage(taskCtx, &service.OpenAIRecordUsageInput{
 						Result:             result,
 						APIKey:             turnBillingAPIKey,

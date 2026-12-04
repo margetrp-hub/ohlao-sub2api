@@ -8,8 +8,10 @@ import (
 
 func wsAllowlistGroup(enabled bool, models ...string) *service.Group {
 	return &service.Group{
-		ID:       4201,
-		Platform: service.PlatformOpenAI,
+		ID:             4201,
+		Platform:       service.PlatformOpenAI,
+		Status:         service.StatusActive,
+		RateMultiplier: 1,
 		ModelAllowlist: service.GroupModelAllowlist{
 			Enabled: enabled,
 			Models:  models,

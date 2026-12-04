@@ -535,6 +535,32 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 	return true
 }
 
+// ValidateAPIKeyGroupAllowedRuntime checks whether the API key's user is allowed
+// to use the key's group at runtime, including subsite listing availability.
+// Returns (allowed, subsiteUnavailable).
+func (s *APIKeyService) ValidateAPIKeyGroupAllowedRuntime(ctx context.Context, apiKey *APIKey) (bool, bool) {
+	if apiKey == nil || apiKey.GroupID == nil || apiKey.User == nil || apiKey.Group == nil {
+		return true, false
+	}
+	group := apiKey.Group
+	if group.IsSubscriptionType() {
+		return true, false
+	}
+	if !apiKey.User.CanBindGroup(group.ID, group.IsExclusive) {
+		return false, false
+	}
+	if s != nil && s.subsiteService != nil {
+		allowed, isSub, err := s.subsiteService.IsGroupAvailableForUser(ctx, apiKey.User.ID, group.ID)
+		if err != nil {
+			return false, true
+		}
+		if isSub && !allowed {
+			return false, true
+		}
+	}
+	return true, false
+}
+
 // Create 创建API Key
 func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIKeyRequest) (*APIKey, error) {
 	if err := validateCreateAPIKeyRequest(req); err != nil {
@@ -786,6 +812,11 @@ func (s *APIKeyService) GetByID(ctx context.Context, id int64) (*APIKey, error) 
 }
 
 // GetByKey 根据Key字符串获取API Key（用于认证）
+// CanLookupByKey 报告该服务是否已注入真实仓库，避免无 repo 的测试占位对象误判密钥不存在。
+func (s *APIKeyService) CanLookupByKey() bool {
+	return s != nil && s.apiKeyRepo != nil
+}
+
 func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, error) {
 	// 非 UTF-8 的 key 不可能存在（生成和自定义的 key 都是 ASCII），且 Postgres 会以
 	// invalid byte sequence 拒绝该参数；直接按不存在处理，避免返回 500。

@@ -55,12 +55,14 @@ func (r *BatchImageModelPricingResolver) BatchImageUnitPrice(ctx context.Context
 }
 
 type BatchImageSettlementService struct {
-	Repo         BatchImageRepository
-	BillingRepo  UsageBillingRepository
-	UsageLogRepo UsageLogRepository
-	Pricing      BatchImagePricingResolver
-	AuthCache    APIKeyAuthCacheInvalidator
-	Config       *config.Config
+	Repo           BatchImageRepository
+	BillingRepo    UsageBillingRepository
+	UsageLogRepo   UsageLogRepository
+	APIKeyRepo     APIKeyRepository
+	SubsiteService *SubsiteService
+	Pricing        BatchImagePricingResolver
+	AuthCache      APIKeyAuthCacheInvalidator
+	Config         *config.Config
 }
 
 type BatchImageSettlementResult struct {
@@ -178,6 +180,7 @@ func (s *BatchImageSettlementService) Settle(ctx context.Context, batchID string
 		return nil, err
 	}
 	s.recordUsageLog(ctx, job, actualCost, result.RequestID, now)
+	s.recordSubsiteCommission(ctx, job, actualCost, result.RequestID, now)
 
 	return result, nil
 }
@@ -283,6 +286,31 @@ func (s *BatchImageSettlementService) recordUsageLog(ctx context.Context, job *B
 		CreatedAt:             createdAt,
 	}
 	writeUsageLogBestEffort(ctx, s.UsageLogRepo, usageLog, "service.batch_image_settlement")
+}
+
+func (s *BatchImageSettlementService) recordSubsiteCommission(ctx context.Context, job *BatchImageJob, actualCost float64, requestID string, occurredAt time.Time) {
+	if s == nil || s.SubsiteService == nil || s.APIKeyRepo == nil || job == nil || job.APIKeyID == nil || *job.APIKeyID <= 0 || actualCost <= 0 {
+		return
+	}
+	reqID := strings.TrimSpace(requestID)
+	if reqID == "" {
+		return
+	}
+	apiKey, err := s.APIKeyRepo.GetByID(ctx, *job.APIKeyID)
+	if err != nil || apiKey == nil || apiKey.GroupID == nil || *apiKey.GroupID <= 0 {
+		return
+	}
+	if apiKey.Group != nil && apiKey.Group.ImageRateIndependent {
+		return
+	}
+	s.SubsiteService.RecordUsageCommission(ctx, SubsiteUsageCommissionInput{
+		RequestID:    reqID,
+		UserID:       job.UserID,
+		GroupID:      *apiKey.GroupID,
+		BilledAmount: actualCost,
+		TotalTokens:  0,
+		OccurredAt:   occurredAt,
+	})
 }
 
 func (s *BatchImageSettlementService) invalidateAuthCache(ctx context.Context, userID int64) {

@@ -253,11 +253,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if result.ServiceTier != nil {
 		serviceTier = strings.TrimSpace(*result.ServiceTier)
 	}
-	if serviceTier == OpenAIFastTierUltrafast {
-		if policy := apiKey.Group.openAIUltrafastForModel(firstNonEmptyString(result.UpstreamModel, result.Model)); policy != nil {
-			ctx = context.WithValue(ctx, openAIUltrafastContractContextKey{}, openAIUltrafastContract{policy.Multiplier, policy.NoLongContext})
-		}
-	}
+	ctx = withOpenAIUltrafastContract(ctx, apiKey.Group, result.ServiceTier, result.UpstreamModel, result.Model)
 	longContextBillingGate := openAILongContextBillingGate(billingAccount)
 	modelLongContextExempt := openAISubscriptionLongContextExempt(billingAccount, result)
 	cost, err = s.calculateOpenAIRecordUsageCost(

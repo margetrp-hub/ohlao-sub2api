@@ -11,10 +11,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math/big"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -22,14 +24,15 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/httpclient"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/oauth"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/imroc/req/v3"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 const (
@@ -278,22 +281,22 @@ func (h *AuthHandler) OIDCOAuthCallback(c *gin.Context) {
 
 	tokenResp, err := oidcExchangeCode(c.Request.Context(), cfg, code, redirectURI, codeVerifier)
 	if err != nil {
-		description := ""
+		normalizedDesc := ""
 		var exchangeErr *oidcTokenExchangeError
 		if errors.As(err, &exchangeErr) && exchangeErr != nil {
 			log.Printf(
-				"[OIDC OAuth] token exchange failed: status=%d provider_error=%q provider_description=%q body=%s",
+				"[OIDC OAuth] token exchange failed: status=%d provider_error=%q body=%s",
 				exchangeErr.StatusCode,
-				exchangeErr.ProviderError,
-				exchangeErr.ProviderDescription,
-				truncateLogValue(exchangeErr.Body, 2048),
+				singleLine(truncateLogValue(exchangeErr.ProviderError, 64)),
+				sanitizeOIDCErrorBody(exchangeErr.Body),
 			)
-			description = exchangeErr.Error()
+			if codeErr := singleLine(truncateLogValue(exchangeErr.ProviderError, 64)); codeErr != "" {
+				normalizedDesc = codeErr
+			}
 		} else {
 			log.Printf("[OIDC OAuth] token exchange failed: %v", err)
-			description = err.Error()
 		}
-		redirectOAuthError(c, frontendCallback, "token_exchange_failed", "failed to exchange oauth code", singleLine(description))
+		redirectOAuthError(c, frontendCallback, "token_exchange_failed", "failed to exchange oauth code", normalizedDesc)
 		return
 	}
 
@@ -732,6 +735,70 @@ func (h *AuthHandler) getOIDCOAuthConfig(ctx context.Context) (config.OIDCConnec
 	return h.cfg.OIDC, nil
 }
 
+var oidcHTTPClientFactory = defaultOIDCHTTPClient
+
+func defaultOIDCHTTPClient() (*http.Client, error) {
+	return httpclient.GetClient(httpclient.Options{
+		Timeout:            30 * time.Second,
+		ValidateResolvedIP: true,
+	})
+}
+
+const maxOIDCResponseBodyBytes int64 = 4 << 20
+
+var oidcSensitiveKVPattern = regexp.MustCompile(`(?i)(client_secret|access_token|refresh_token|id_token|authorization|secret|password)=([^&\s]+)`)
+
+func sanitizeOIDCErrorBody(body string) string {
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" {
+		return ""
+	}
+	if gjson.Valid(trimmed) {
+		redacted := trimmed
+		for _, key := range []string{"client_secret", "access_token", "refresh_token", "id_token", "secret", "password"} {
+			if gjson.Get(redacted, key).Exists() {
+				if updated, err := sjson.Set(redacted, key, "[REDACTED]"); err == nil {
+					redacted = updated
+				}
+			}
+		}
+		trimmed = redacted
+	} else {
+		trimmed = oidcSensitiveKVPattern.ReplaceAllString(trimmed, `$1=[REDACTED]`)
+	}
+	return singleLine(truncateLogValue(trimmed, 256))
+}
+
+func doOIDCRequest(
+	ctx context.Context,
+	method string,
+	rawURL string,
+	headers map[string]string,
+	body io.Reader,
+) (int, []byte, error) {
+	client, err := oidcHTTPClientFactory()
+	if err != nil {
+		return 0, nil, fmt.Errorf("init oidc http client: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, body)
+	if err != nil {
+		return 0, nil, err
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxOIDCResponseBodyBytes))
+	if err != nil {
+		return resp.StatusCode, nil, err
+	}
+	return resp.StatusCode, respBody, nil
+}
+
 func oidcExchangeCode(
 	ctx context.Context,
 	cfg config.OIDCConnectConfig,
@@ -739,8 +806,6 @@ func oidcExchangeCode(
 	redirectURI string,
 	codeVerifier string,
 ) (*oidcTokenResponse, error) {
-	client := req.C().SetTimeout(30 * time.Second)
-
 	form := url.Values{}
 	form.Set("grant_type", "authorization_code")
 	form.Set("client_id", cfg.ClientID)
@@ -750,29 +815,31 @@ func oidcExchangeCode(
 		form.Set("code_verifier", codeVerifier)
 	}
 
-	r := client.R().
-		SetContext(ctx).
-		SetHeader("Accept", "application/json")
+	headers := map[string]string{
+		"Accept":       "application/json",
+		"Content-Type": "application/x-www-form-urlencoded",
+	}
 
 	switch strings.ToLower(strings.TrimSpace(cfg.TokenAuthMethod)) {
 	case "", "client_secret_post":
 		form.Set("client_secret", cfg.ClientSecret)
 	case "client_secret_basic":
-		r.SetBasicAuth(cfg.ClientID, cfg.ClientSecret)
+		creds := base64.StdEncoding.EncodeToString([]byte(cfg.ClientID + ":" + cfg.ClientSecret))
+		headers["Authorization"] = "Basic " + creds
 	case "none":
 	default:
 		return nil, fmt.Errorf("unsupported token_auth_method: %s", cfg.TokenAuthMethod)
 	}
 
-	resp, err := r.SetFormDataFromValues(form).Post(cfg.TokenURL)
+	statusCode, respBytes, err := doOIDCRequest(ctx, http.MethodPost, cfg.TokenURL, headers, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, fmt.Errorf("request token: %w", err)
 	}
-	body := strings.TrimSpace(resp.String())
-	if !resp.IsSuccessState() {
+	body := strings.TrimSpace(string(respBytes))
+	if statusCode < http.StatusOK || statusCode >= http.StatusMultipleChoices {
 		providerErr, providerDesc := parseOAuthProviderError(body)
 		return nil, &oidcTokenExchangeError{
-			StatusCode:          resp.StatusCode,
+			StatusCode:          statusCode,
 			ProviderError:       providerErr,
 			ProviderDescription: providerDesc,
 			Body:                body,
@@ -781,13 +848,13 @@ func oidcExchangeCode(
 
 	tokenResp, ok := oidcParseTokenResponse(body)
 	if !ok {
-		return nil, &oidcTokenExchangeError{StatusCode: resp.StatusCode, Body: body}
+		return nil, &oidcTokenExchangeError{StatusCode: statusCode, Body: body}
 	}
 	if strings.TrimSpace(tokenResp.TokenType) == "" {
 		tokenResp.TokenType = "Bearer"
 	}
 	if strings.TrimSpace(tokenResp.AccessToken) == "" && strings.TrimSpace(tokenResp.IDToken) == "" {
-		return nil, &oidcTokenExchangeError{StatusCode: resp.StatusCode, Body: body}
+		return nil, &oidcTokenExchangeError{StatusCode: statusCode, Body: body}
 	}
 	return tokenResp, nil
 }
@@ -852,25 +919,23 @@ func oidcFetchUserInfo(
 		return nil, errors.New("missing access_token for userinfo request")
 	}
 
-	client := req.C().SetTimeout(30 * time.Second)
 	authorization, err := buildBearerAuthorization(token.TokenType, token.AccessToken)
 	if err != nil {
 		return nil, fmt.Errorf("invalid token for userinfo request: %w", err)
 	}
 
-	resp, err := client.R().
-		SetContext(ctx).
-		SetHeader("Accept", "application/json").
-		SetHeader("Authorization", authorization).
-		Get(cfg.UserInfoURL)
+	statusCode, respBytes, err := doOIDCRequest(ctx, http.MethodGet, cfg.UserInfoURL, map[string]string{
+		"Accept":        "application/json",
+		"Authorization": authorization,
+	}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("request userinfo: %w", err)
 	}
-	if !resp.IsSuccessState() {
-		return nil, fmt.Errorf("userinfo status=%d", resp.StatusCode)
+	if statusCode < http.StatusOK || statusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("userinfo status=%d", statusCode)
 	}
 
-	return oidcParseUserInfo(resp.String(), cfg), nil
+	return oidcParseUserInfo(string(respBytes), cfg), nil
 }
 
 func oidcParseUserInfo(body string, cfg config.OIDCConnectConfig) *oidcUserInfoClaims {
@@ -1040,20 +1105,17 @@ func oidcFetchJWKSet(ctx context.Context, jwksURL string) (*oidcJWKSet, error) {
 	if jwksURL == "" {
 		return nil, errors.New("missing jwks_url")
 	}
-	resp, err := req.C().
-		SetTimeout(30*time.Second).
-		R().
-		SetContext(ctx).
-		SetHeader("Accept", "application/json").
-		Get(jwksURL)
+	statusCode, respBytes, err := doOIDCRequest(ctx, http.MethodGet, jwksURL, map[string]string{
+		"Accept": "application/json",
+	}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("request jwks: %w", err)
 	}
-	if !resp.IsSuccessState() {
-		return nil, fmt.Errorf("jwks status=%d", resp.StatusCode)
+	if statusCode < http.StatusOK || statusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("jwks status=%d", statusCode)
 	}
 	set := &oidcJWKSet{}
-	if err := json.Unmarshal(resp.Bytes(), set); err != nil {
+	if err := json.Unmarshal(respBytes, set); err != nil {
 		return nil, fmt.Errorf("parse jwks: %w", err)
 	}
 	if len(set.Keys) == 0 {

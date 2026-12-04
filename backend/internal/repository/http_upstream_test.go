@@ -35,7 +35,7 @@ func TestHTTPUpstreamDoCanDisableRedirectsPerRequest(t *testing.T) {
 	}))
 	t.Cleanup(redirector.Close)
 
-	upstream := NewHTTPUpstream(nil)
+	upstream := NewHTTPUpstreamForTest(nil, true)
 	req, err := http.NewRequestWithContext(
 		service.WithHTTPUpstreamRedirectsDisabled(t.Context()),
 		http.MethodGet,
@@ -67,7 +67,7 @@ func TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredHTTPProxy(t *testing.T) {
 
 	req, err := http.NewRequest(http.MethodGet, upstream.URL, nil)
 	require.NoError(t, err)
-	client := NewHTTPUpstream(nil)
+	client := NewHTTPUpstreamForTest(nil, true)
 	resp, err := client.DoWithTLS(req, proxy.URL, 41, 1, &tlsfingerprint.Profile{Name: "unused-for-http"})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
@@ -87,7 +87,7 @@ func TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredSOCKSProxy(t *testing.T) {
 
 	req, err := http.NewRequest(http.MethodGet, upstream.URL, nil)
 	require.NoError(t, err)
-	client := NewHTTPUpstream(nil)
+	client := NewHTTPUpstreamForTest(nil, true)
 	resp, err := client.DoWithTLS(req, proxyURL, 42, 1, &tlsfingerprint.Profile{Name: "unused-for-http"})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
@@ -995,17 +995,25 @@ func TestHTTPUpstreamDoPublicHostsOnlyRejectsPrivateDestinationBeforeConnecting(
 	t.Cleanup(target.Close)
 
 	upstream := NewHTTPUpstream(nil)
+	blockedReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, target.URL, nil)
+	require.NoError(t, err)
+	blockedResp, err := upstream.Do(blockedReq, "", 1, 1)
+	require.Error(t, err)
+	require.Nil(t, blockedResp)
+	require.Contains(t, err.Error(), "not allowed")
+	require.Zero(t, calls.Load(), "default upstream must reject loopback when allow_private is false")
 
+	allowPrivateUpstream := NewHTTPUpstreamForTest(nil, true)
 	plain, err := http.NewRequestWithContext(t.Context(), http.MethodGet, target.URL, nil)
 	require.NoError(t, err)
-	resp, err := upstream.Do(plain, "", 1, 1)
+	resp, err := allowPrivateUpstream.Do(plain, "", 1, 1)
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
-	require.Equal(t, int64(1), calls.Load(), "loopback stays reachable for requests without the marker")
+	require.Equal(t, int64(1), calls.Load(), "loopback stays reachable when allow_private is enabled and no public-hosts marker")
 
 	guarded, err := http.NewRequestWithContext(service.WithHTTPUpstreamPublicHostsOnly(t.Context()), http.MethodGet, target.URL, nil)
 	require.NoError(t, err)
-	resp, err = upstream.Do(guarded, "", 1, 1)
+	resp, err = allowPrivateUpstream.Do(guarded, "", 1, 1)
 	require.Error(t, err)
 	require.Nil(t, resp)
 	require.Contains(t, err.Error(), "not allowed")
