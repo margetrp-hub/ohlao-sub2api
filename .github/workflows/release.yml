@@ -108,6 +108,11 @@ jobs:
         working-directory: frontend
       - run: pnpm run build
         working-directory: frontend
+      - name: Build and embed Studio & Haolema apps
+        run: |
+          npm --prefix apps/studio ci
+          npm --prefix apps/haolema ci
+          node scripts/build-embedded-apps.mjs --skip-install
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: frontend-dist

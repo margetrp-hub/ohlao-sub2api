@@ -20,7 +20,6 @@ import { useUiTheme } from '@/theme/ui-theme-registry'
 import { pageFamilyFor } from '@/theme/page-composition'
 import AppSidebar from './AppSidebar.vue'
 import PearlHeader from '@/ui/pearl/components/PearlHeader.vue'
-import { installPearlSpotlight } from '@/ui/pearl/motion/spotlight'
 import { workspaceShellKey } from './workspaceShell'
 const PearlCommandPalette = defineAsyncComponent(() => import('@/ui/pearl/components/PearlCommandPalette.vue'))
 const appStore = useAppStore()
@@ -28,7 +27,6 @@ const route = useRoute()
 const shellRef = ref<HTMLElement | null>(null)
 const commandPaletteMounted = ref(false)
 const commandOpen = ref(false)
-let stopSpotlight: (() => void) | null = null
 const fullscreen = computed(() => route.name === 'AdminOps' && ['1', 'true'].includes(String(route.query.fullscreen)))
 const authStore = useAuthStore()
 useUiTheme()
@@ -51,13 +49,10 @@ function onShellGlobalKeydown(event: KeyboardEvent) {
 }
 onMounted(() => {
   onboardingStore.setReplayCallback(replayTour)
-  if (shellRef.value) stopSpotlight = installPearlSpotlight(shellRef.value)
   window.addEventListener('keydown', onShellGlobalKeydown)
 })
 onBeforeUnmount(() => {
   onboardingStore.setReplayCallback(null)
-  stopSpotlight?.()
-  stopSpotlight = null
   window.removeEventListener('keydown', onShellGlobalKeydown)
 })
 defineExpose({ replayTour })

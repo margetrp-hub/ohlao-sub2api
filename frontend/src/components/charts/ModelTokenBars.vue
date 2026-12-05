@@ -80,7 +80,6 @@ const maximum = computed(() => Math.max(1, ...props.models.map(model => model.to
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 2px 10px -2px color-mix(in srgb, var(--accent) 32%, transparent);
   transform-origin: bottom;
-  animation: pearl-bar-float 3.4s ease-in-out infinite;
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
 }
 

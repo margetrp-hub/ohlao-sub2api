@@ -83,7 +83,7 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-nav-collapsed .pearl-sidebar-sticky { padding-inline: 10px; }
 .pearl-nav-collapsed .pearl-sidebar-label { display: none; }
 .pearl-nav-collapsed :is(.pearl-brand,.pearl-nav-item,.pearl-profile) { justify-content: center; padding-inline: 0; }
-.pearl-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px var(--content-inset); border-bottom: 1px solid var(--border); background: color-mix(in srgb,var(--canvas) 92%,transparent); backdrop-filter: blur(8px); }
+.pearl-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px var(--content-inset); border-bottom: 1px solid var(--border); background: color-mix(in srgb,var(--canvas) 97%,var(--surface)); backdrop-filter: none; }
 .pearl-shell:has(.game-frame, .studio-shell) .pearl-header { backdrop-filter: none; background: var(--surface); }
 .pearl-header-context, .pearl-header-tools, .pearl-breadcrumb, .pearl-appearance { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pearl-header-context { flex: 1 1 auto; }
@@ -127,7 +127,7 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-palette-meta > small { font-size: 10.8px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pearl-palette-option svg { flex: none; margin-left: auto; color: var(--accent); }
 .pearl-mobile-toggle { display: none; }
-.pearl-mobile-overlay { position: fixed; inset: 0; background: #14212c66; z-index: 110; backdrop-filter: blur(3px); }
+.pearl-mobile-overlay { position: fixed; inset: 0; background: rgba(20, 33, 44, 0.48); z-index: 110; }
 .pearl-mobile-navigation { position: fixed; inset: 0 auto 0 0; width: min(300px,calc(100vw - 32px)); padding: 20px 16px; background: var(--surface); z-index: 111; display: flex; flex-direction: column; }
 .pearl-mobile-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; font-size: 18px; }
 .pearl-mobile-profile { display: flex; align-items: center; border-top: 1px solid var(--border); padding-top: 12px; }

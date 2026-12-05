@@ -569,7 +569,6 @@
   height: calc(100% + 12px);
   color: var(--muted);
   pointer-events: none;
-  animation: pearl-ring-orbit-spin 42s linear infinite;
 }
 :root[data-ui-theme='pearl'][data-palette][data-pearl-motion-paused='true'] .pearl-ring-orbit {
   animation-play-state: paused;

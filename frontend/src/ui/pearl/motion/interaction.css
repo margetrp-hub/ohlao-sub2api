@@ -88,7 +88,6 @@
   pointer-events: none;
   left: -40%; bottom: 0; width: 40%; height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  animation: pearl-gold-glint 14s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 @keyframes pearl-gold-glint {
   0%, 10% { transform: translateX(0); opacity: 0; }

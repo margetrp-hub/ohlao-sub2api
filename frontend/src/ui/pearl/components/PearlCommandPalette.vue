@@ -338,12 +338,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   flex-direction: column;
   border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
   border-radius: var(--radius-overlay, 16px);
-  background: color-mix(in srgb, var(--surface) 96%, transparent);
-  backdrop-filter: blur(18px);
+  background: var(--surface);
   color: var(--text);
   box-shadow: var(--pearl-edge), 0 24px 80px -16px rgba(0, 0, 0, 0.45);
   overflow: hidden;
-  animation: pearl-cmd-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pearl-cmd-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes pearl-cmd-in {
   from { opacity: 0; transform: translate(-50%, -8px) scale(0.985); }

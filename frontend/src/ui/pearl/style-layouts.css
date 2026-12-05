@@ -127,8 +127,8 @@
     radial-gradient(ellipse 46% 42% at 22% 86%, rgba(165, 180, 252, .22), transparent 58%),
     linear-gradient(140deg, #f5f8fd 0%, #ecf2fa 50%, #e7eff9 100%);
   --lg-glass-bg:
-    linear-gradient(130deg, rgba(255, 255, 255, .60) 0%, rgba(255, 255, 255, .16) 38%, transparent 64%),
-    linear-gradient(155deg, rgba(255, 255, 255, .66), rgba(247, 251, 255, .50));
+    linear-gradient(130deg, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .12) 38%, transparent 64%),
+    linear-gradient(155deg, rgba(255, 255, 255, .96), rgba(247, 251, 255, .94));
   --lg-surface-bg:
     linear-gradient(130deg, rgba(255, 255, 255, .76) 0%, rgba(255, 255, 255, .18) 36%, transparent 60%),
     linear-gradient(155deg, rgba(255, 255, 255, .84), rgba(248, 251, 255, .72));
@@ -155,8 +155,8 @@
     0 8px 20px -8px rgba(11, 102, 228, .26),
     0 1px 3px rgba(15, 28, 52, .06);
   --lg-rail-bg:
-    linear-gradient(135deg, rgba(255, 255, 255, .56) 0%, rgba(255, 255, 255, .14) 36%, transparent 62%),
-    linear-gradient(170deg, rgba(255, 255, 255, .62) 0%, rgba(247, 250, 255, .48) 100%);
+    linear-gradient(135deg, rgba(255, 255, 255, .36) 0%, rgba(255, 255, 255, .10) 36%, transparent 62%),
+    linear-gradient(170deg, rgba(255, 255, 255, .96) 0%, rgba(247, 250, 255, .94) 100%);
   --lg-rail-border: rgba(255, 255, 255, .88);
   --lg-rail-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, .94),
@@ -191,8 +191,8 @@
     radial-gradient(ellipse 58% 52% at 76% 88%, rgba(129, 140, 248, .20), transparent 62%),
     linear-gradient(145deg, #090e18 0%, #070b13 52%, #0d1322 100%);
   --lg-glass-bg:
-    linear-gradient(130deg, rgba(255, 255, 255, .11) 0%, rgba(255, 255, 255, .02) 34%, transparent 60%),
-    linear-gradient(155deg, rgba(24, 34, 54, .48), rgba(14, 20, 34, .36));
+    linear-gradient(130deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, .02) 34%, transparent 60%),
+    linear-gradient(155deg, rgba(22, 31, 49, .95), rgba(13, 19, 32, .93));
   --lg-surface-bg:
     linear-gradient(130deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .04) 32%, transparent 56%),
     linear-gradient(155deg, rgba(22, 30, 48, .74), rgba(13, 18, 30, .62));
@@ -218,8 +218,8 @@
     inset 0 1px 0 rgba(255, 255, 255, .28),
     0 10px 24px -8px rgba(11, 102, 228, .44);
   --lg-rail-bg:
-    linear-gradient(135deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, .02) 32%, transparent 58%),
-    linear-gradient(170deg, rgba(18, 25, 40, .48) 0%, rgba(11, 16, 28, .60) 100%);
+    linear-gradient(135deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, .02) 32%, transparent 58%),
+    linear-gradient(170deg, rgba(18, 25, 40, .96) 0%, rgba(11, 16, 28, .94) 100%);
   --lg-rail-border: rgba(255, 255, 255, .16);
   --lg-rail-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .22),
@@ -632,7 +632,7 @@
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-mobile-navigation {
   background: var(--lg-rail-bg);
   border-right: 1px solid var(--lg-rail-border);
-  backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: none;
   color: var(--lg-rail-text);
 }
 
@@ -712,7 +712,7 @@
     border-radius: 28px;
     border: 1px solid var(--lg-rail-border);
     background: var(--lg-rail-bg);
-    backdrop-filter: blur(10px) saturate(135%);
+    backdrop-filter: none;
     box-shadow: var(--lg-rail-shadow);
     color: var(--lg-rail-text);
     overflow: hidden;
@@ -726,7 +726,7 @@
     border-radius: 9999px;
     border: 1px solid var(--lg-rim-border);
     background: var(--lg-glass-bg);
-    backdrop-filter: blur(10px) saturate(135%);
+    backdrop-filter: none;
     box-shadow: var(--lg-glass-shadow);
   }
 }

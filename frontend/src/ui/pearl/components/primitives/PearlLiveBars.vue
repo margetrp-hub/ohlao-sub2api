@@ -64,7 +64,6 @@ const BASE_DURATION = computed(() => (props.speed === 'fast' ? 0.78 : props.spee
   border-radius: 999px;
   background: linear-gradient(180deg, currentColor, color-mix(in srgb, currentColor 38%, transparent));
   transform-origin: bottom center;
-  animation: pearl-live-bar-dance var(--bar-dur, 1.15s) ease-in-out var(--bar-delay, 0s) infinite;
 }
 @keyframes pearl-live-bar-dance {
   0%, 100% { transform: scaleY(0.32); opacity: 0.52; }

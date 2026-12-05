@@ -188,9 +188,9 @@ export class NetbarCanvas {
         backgroundColor: 0x101417,
         antialias: false,
         powerPreference: "low-power",
-        resolution: Math.min(window.devicePixelRatio || 1, 1.5),
+        resolution: 1,
       });
-      app.ticker.maxFPS = 24;
+      app.ticker.maxFPS = 12;
       const view = app.view as HTMLCanvasElement;
       view.className = "netbar-canvas-el";
       this.host.prepend(view);

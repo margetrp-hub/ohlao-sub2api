@@ -66,7 +66,7 @@
 .pearl-auth-agreement a:hover{color:color-mix(in srgb,var(--accent) 82%,var(--text));text-decoration-color:currentColor}
 .pearl-auth-agreement-notice{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft)}
 .pearl-auth-agreement-notice button{min-height:44px;padding:8px;color:var(--accent);font-size:.75rem;font-weight:500}
-.pearl-auth-dialog-overlay{position:fixed;inset:0;z-index:140;background:#172b3c6b;backdrop-filter:blur(6px);animation:pearl-auth-reveal .2s ease-out}
+.pearl-auth-dialog-overlay{position:fixed;inset:0;z-index:140;background:#172b3c85;animation:pearl-auth-reveal .16s ease-out}
 .pearl-auth-dialog{position:fixed;top:50%;left:50%;z-index:141;transform:translate(-50%,-50%);width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:20px;padding:28px;background:var(--surface);color:var(--text);box-shadow:inset 0 1px 0 var(--glass-highlight),0 24px 90px #0f233d38}
 .pearl-auth-dialog-heading{display:grid;gap:10px;margin-bottom:24px}.pearl-auth-dialog-title{font-size:1.25rem;font-weight:450;letter-spacing:-.025em;line-height:1.4;margin:0;overflow-wrap:anywhere}.pearl-auth-dialog-description{font-size:.75rem;line-height:1.7;color:var(--muted);margin:0;overflow-wrap:anywhere}
 .pearl-auth-dialog-icon{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--border);border-radius:13px;color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 1px 0 var(--glass-highlight);margin-bottom:4px}
