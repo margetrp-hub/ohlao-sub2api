@@ -22,12 +22,13 @@ import (
 )
 
 const (
-	TicketCategoryBilling  = "billing"
-	TicketCategoryAPIError = "api_error"
-	TicketCategoryAccount  = "account"
-	TicketCategorySubsite  = "subsite"
-	TicketCategoryInvoice  = "invoice"
-	TicketCategoryOther    = "other"
+	TicketCategoryBilling     = "billing"
+	TicketCategoryAPIError    = "api_error"
+	TicketCategoryAccount     = "account"
+	TicketCategorySubsite     = "subsite"
+	TicketCategoryInvoice     = "invoice"
+	TicketCategoryIPWhitelist = "ip_whitelist"
+	TicketCategoryOther       = "other"
 
 	TicketInvoiceItemDefault        = "信息技术服务费"
 	TicketInvoiceTypePersonalNormal = "personal_normal"
@@ -389,7 +390,7 @@ func (s *TicketService) isEmailNotifyEnabled(ctx context.Context) bool {
 
 func normalizeTicketCategory(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case TicketCategoryBilling, TicketCategoryAPIError, TicketCategoryAccount, TicketCategorySubsite, TicketCategoryInvoice, TicketCategoryOther:
+	case TicketCategoryBilling, TicketCategoryAPIError, TicketCategoryAccount, TicketCategorySubsite, TicketCategoryInvoice, TicketCategoryIPWhitelist, TicketCategoryOther:
 		return strings.ToLower(strings.TrimSpace(raw))
 	default:
 		return TicketCategoryOther
@@ -688,7 +689,7 @@ func (s *TicketService) CreateUserTicket(ctx context.Context, input CreateTicket
 		if sid, err := s.subsiteSvc.GetUserSubsiteID(ctx, input.UserID); err == nil && sid > 0 {
 			v := sid
 			subsiteID = &v
-			if !isInvoice {
+			if !isInvoice && category != TicketCategoryIPWhitelist {
 				handlerScope = TicketHandlerScopeSubsiteOwner
 			}
 		}
@@ -872,7 +873,8 @@ func isSubsiteOwnerAccessibleTicket(ticket *SupportTicket, subsiteID int64) bool
 		ticket.SubsiteID != nil &&
 		*ticket.SubsiteID == subsiteID &&
 		ticket.HandlerScope == TicketHandlerScopeSubsiteOwner &&
-		ticket.Category != TicketCategoryInvoice
+		ticket.Category != TicketCategoryInvoice &&
+		ticket.Category != TicketCategoryIPWhitelist
 }
 
 func (s *TicketService) ListSubsiteTickets(ctx context.Context, subsiteID int64, filter TicketListFilter) ([]SupportTicket, *TicketSummary, *pagination.PaginationResult, error) {
@@ -985,7 +987,7 @@ func (s *TicketService) EscalateToAdmin(ctx context.Context, subsiteID, ownerUse
 	if err != nil {
 		return nil, err
 	}
-	if ticket.SubsiteID == nil || *ticket.SubsiteID != subsiteID || ticket.Category == TicketCategoryInvoice {
+	if ticket.SubsiteID == nil || *ticket.SubsiteID != subsiteID || ticket.Category == TicketCategoryInvoice || ticket.Category == TicketCategoryIPWhitelist {
 		return nil, ErrTicketForbidden
 	}
 	if ticket.HandlerScope == TicketHandlerScopeAdmin {

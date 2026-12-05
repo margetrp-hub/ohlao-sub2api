@@ -880,3 +880,49 @@ func TestTicketService_SubsiteIsolation_InternalAttachment_AndInvoiceRelease(t *
 	require.NoError(t, err)
 	require.Equal(t, TicketMaxOrphanAttachmentsPerUser, cleaned)
 }
+
+func TestTicketService_IPWhitelistCategoryRoutesToPlatformAdmin(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, TicketCategoryIPWhitelist, normalizeTicketCategory(" IP_WHITELIST "))
+
+	ctx := context.Background()
+	settingSvc := NewSettingService(&stubSubsiteSettingRepo{values: map[string]string{
+		SettingKeyTicketEnabled:            "true",
+		SettingKeyTicketEmailNotifyEnabled: "false",
+	}}, nil)
+	subRepo := newStubCommerceRepo()
+	subRepo.userSubsite[200] = 10
+	subSvc := NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+	repo := newStubTicketRepo()
+	repo.userBalances[200] = 50
+	svc := NewTicketService(repo, settingSvc, nil, subSvc, &config.Config{})
+
+	ipTicket, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "申请额外 IP 白名单",
+		Category: TicketCategoryIPWhitelist,
+		Body:     "需要申请公司出口网段 203.0.113.0/24",
+	})
+	require.NoError(t, err)
+	require.Equal(t, TicketCategoryIPWhitelist, ipTicket.Category)
+	require.Equal(t, TicketHandlerScopeAdmin, ipTicket.HandlerScope)
+	require.NotNil(t, ipTicket.SubsiteID)
+	require.Equal(t, int64(10), *ipTicket.SubsiteID)
+
+	// 分站站长不可查看、回复或操作 IP 白名单工单
+	_, err = svc.GetSubsiteTicket(ctx, 10, ipTicket.ID)
+	require.ErrorIs(t, err, ErrTicketForbidden)
+	_, err = svc.ReplyAsSubsiteOwner(ctx, 10, 1, ipTicket.ID, "hi", false, nil, "")
+	require.ErrorIs(t, err, ErrTicketForbidden)
+	_, err = svc.UpdateSubsiteTicketStatus(ctx, 10, ipTicket.ID, TicketStatusClosed)
+	require.ErrorIs(t, err, ErrTicketForbidden)
+	_, err = svc.EscalateToAdmin(ctx, 10, 1, ipTicket.ID, "note")
+	require.ErrorIs(t, err, ErrTicketForbidden)
+
+	// 管理员队列可见
+	adminItems, _, _, err := svc.ListAdminTickets(ctx, TicketListFilter{Scope: TicketHandlerScopeAdmin})
+	require.NoError(t, err)
+	require.Len(t, adminItems, 1)
+	require.Equal(t, ipTicket.ID, adminItems[0].ID)
+}

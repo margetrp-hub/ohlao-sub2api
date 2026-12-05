@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import enCommon from "@/i18n/locales/en/common";
 import enIpWhitelist from "@/i18n/locales/en/ipWhitelist";
 import zhCommon from "@/i18n/locales/zh/common";
 import zhIpWhitelist from "@/i18n/locales/zh/ipWhitelist";
-import IPWhitelistView from "../IPWhitelistView.vue";
+import TicketIPWhitelistPanel from "../TicketIPWhitelistPanel.vue";
 
 const {
   getMyIPWhitelist,
@@ -57,12 +56,6 @@ vi.mock("vue-i18n", async (importOriginal) => ({
   }),
 }));
 
-const AppLayoutStub = defineComponent({ template: "<div><slot /></div>" });
-const PearlAccountPageStub = defineComponent({
-  props: { title: { type: String, default: "" } },
-  template: "<div><h1>{{ title }}</h1><slot name='actions' /><slot /></div>",
-});
-
 const baseOverview = {
   enabled: true,
   recharge_per_slot: 100,
@@ -89,7 +82,7 @@ const baseOverview = {
   ],
 };
 
-describe("IPWhitelistView", () => {
+describe("TicketIPWhitelistPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getMyIPWhitelist.mockResolvedValue(baseOverview);
@@ -134,14 +127,7 @@ describe("IPWhitelistView", () => {
   });
 
   it("displays recharge quota, fills current IP, submits auto-approved IP and deletes entry", async () => {
-    const wrapper = mount(IPWhitelistView, {
-      global: {
-        stubs: {
-          AppLayout: AppLayoutStub,
-          PearlAccountPage: PearlAccountPageStub,
-        },
-      },
-    });
+    const wrapper = mount(TicketIPWhitelistPanel);
     await flushPromises();
 
     expect(wrapper.text()).toContain("250.00");
@@ -160,5 +146,9 @@ describe("IPWhitelistView", () => {
       note: "my node",
     });
     expect(showSuccess).toHaveBeenCalled();
+
+    await wrapper.get('[data-testid="user-whitelist-delete"]').trigger("click");
+    await flushPromises();
+    expect(deleteMyIPWhitelist).toHaveBeenCalledWith("e-2");
   });
 });

@@ -9,6 +9,15 @@
           </button>
           <button
             v-if="appStore.ticketEnabled"
+            data-testid="ticket-ip-whitelist-action"
+            class="btn btn-secondary"
+            @click="openCreateModal('ip_whitelist')"
+          >
+            <ShieldCheck :size="15" />
+            <span>{{ t('tickets.ipWhitelist.actionButton') }}</span>
+          </button>
+          <button
+            v-if="appStore.ticketEnabled"
             class="btn btn-secondary"
             :disabled="isBelowMinBalance"
             :class="{ 'cursor-not-allowed opacity-50': isBelowMinBalance }"
@@ -59,33 +68,58 @@
         </div>
 
         <!-- Filter Bar -->
-        <div class="pearl-account-surface flex flex-wrap items-center gap-2 p-3">
-          <div class="relative min-w-[200px] flex-1">
-            <input
-              v-model="filters.search"
-              type="text"
-              class="input w-full"
-              :placeholder="t('tickets.common.searchPlaceholder')"
-              @keyup.enter="loadTickets(1)"
-            />
+        <div class="pearl-account-surface space-y-2.5 p-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative min-w-[200px] flex-1">
+              <input
+                v-model="filters.search"
+                type="text"
+                class="input w-full"
+                :placeholder="t('tickets.common.searchPlaceholder')"
+                @keyup.enter="loadTickets(1)"
+              />
+            </div>
+            <select v-model="filters.status" class="input w-40" @change="loadTickets(1)">
+              <option value="">{{ t('tickets.statuses.all') }}</option>
+              <option value="open">{{ t('tickets.statuses.open') }}</option>
+              <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
+              <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
+              <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
+              <option value="closed">{{ t('tickets.statuses.closed') }}</option>
+            </select>
           </div>
-          <select v-model="filters.status" class="input w-40" @change="loadTickets(1)">
-            <option value="">{{ t('tickets.statuses.all') }}</option>
-            <option value="open">{{ t('tickets.statuses.open') }}</option>
-            <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
-            <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
-            <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
-            <option value="closed">{{ t('tickets.statuses.closed') }}</option>
-          </select>
-          <select v-model="filters.category" class="input w-40" @change="loadTickets(1)">
-            <option value="">{{ t('tickets.common.allCategories') }}</option>
-            <option value="billing">{{ t('tickets.categories.billing') }}</option>
-            <option value="api_error">{{ t('tickets.categories.api_error') }}</option>
-            <option value="account">{{ t('tickets.categories.account') }}</option>
-            <option value="subsite">{{ t('tickets.categories.subsite') }}</option>
-            <option value="invoice">{{ t('tickets.categories.invoice') }}</option>
-            <option value="other">{{ t('tickets.categories.other') }}</option>
-          </select>
+          <div data-testid="ticket-filter-categories" class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-category=""
+              :aria-pressed="filters.category === ''"
+              class="rounded-full border px-3 py-1 text-xs font-medium transition"
+              :class="
+                filters.category === ''
+                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+              "
+              @click="changeFilterCategory('')"
+            >
+              {{ t('tickets.common.allCategories') }}
+            </button>
+            <button
+              v-for="cat in categoryOptions"
+              :key="cat"
+              type="button"
+              :data-category="cat"
+              :aria-pressed="filters.category === cat"
+              class="rounded-full border px-3 py-1 text-xs font-medium transition"
+              :class="
+                filters.category === cat
+                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+              "
+              @click="changeFilterCategory(cat)"
+            >
+              {{ t(`tickets.categories.${cat}`) }}
+            </button>
+          </div>
         </div>
 
         <!-- Main Split View -->
@@ -278,28 +312,74 @@
       @close="showCreateModal = false"
     >
       <div class="space-y-3">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('tickets.user.categoryLabel') }}</label>
-            <select v-model="createForm.category" class="input w-full">
-              <option value="billing">{{ t('tickets.categories.billing') }}</option>
-              <option value="api_error">{{ t('tickets.categories.api_error') }}</option>
-              <option value="account">{{ t('tickets.categories.account') }}</option>
-              <option value="subsite">{{ t('tickets.categories.subsite') }}</option>
-              <option value="invoice">{{ t('tickets.categories.invoice') }}</option>
-              <option value="other">{{ t('tickets.categories.other') }}</option>
-            </select>
+        <div>
+          <label class="mb-1.5 block text-xs text-[var(--muted)]">{{ t('tickets.user.categoryLabel') }}</label>
+          <div data-testid="ticket-create-categories" class="flex flex-wrap gap-2">
+            <button
+              v-for="cat in categoryOptions"
+              :key="cat"
+              type="button"
+              :data-category="cat"
+              :aria-pressed="createForm.category === cat"
+              class="rounded-full border px-3 py-1.5 text-xs font-medium transition"
+              :class="
+                createForm.category === cat
+                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 shadow-xs dark:text-primary-300'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+              "
+              @click="selectCreateCategory(cat)"
+            >
+              {{ t(`tickets.categories.${cat}`) }}
+            </button>
           </div>
+        </div>
+
+        <!-- IP Whitelist Self-Service Section -->
+        <template v-if="createForm.category === 'ip_whitelist'">
+          <TicketIPWhitelistPanel />
+          <div class="border-t border-[var(--border)] pt-2">
+            <button
+              type="button"
+              data-testid="ip-whitelist-manual-toggle"
+              class="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+              @click="showIpWhitelistManualTicket = !showIpWhitelistManualTicket"
+            >
+              {{ showIpWhitelistManualTicket ? '▾' : '▸' }} {{ t('tickets.ipWhitelist.manualTicketToggle') }}
+            </button>
+            <p v-if="showIpWhitelistManualTicket" class="mt-1 text-xs text-[var(--muted)]">
+              {{ t('tickets.ipWhitelist.manualTicketHint') }}
+            </p>
+          </div>
+        </template>
+
+        <div
+          v-if="showCreateTicketFields && isBelowMinBalance"
+          data-testid="ticket-modal-min-balance-hint"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+        >
+          <span>
+            {{
+              t('tickets.user.minBalanceBanner', {
+                min: formatUsdAmount(minTicketBalance),
+                current: formatUsdAmount(currentUserBalance),
+              })
+            }}
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" @click="goToRecharge">
+            {{ t('tickets.user.goRecharge') }}
+          </button>
+        </div>
+
+        <template v-if="showCreateTicketFields">
           <div>
             <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('tickets.user.priorityLabel') }}</label>
-            <select v-model="createForm.priority" class="input w-full">
+            <select v-model="createForm.priority" class="input w-full sm:w-64">
               <option value="low">{{ t('tickets.priorities.low') }}</option>
               <option value="normal">{{ t('tickets.priorities.normal') }}</option>
               <option value="high">{{ t('tickets.priorities.high') }}</option>
               <option value="urgent">{{ t('tickets.priorities.urgent') }}</option>
             </select>
           </div>
-        </div>
 
         <!-- Invoice Specific Section -->
         <template v-if="createForm.category === 'invoice'">
@@ -505,63 +585,71 @@
           </label>
         </template>
 
-        <div>
-          <label class="mb-1 block text-xs text-[var(--muted)]">
-            {{ createForm.category === 'invoice' ? t('tickets.invoice.subjectOptionalLabel') : t('tickets.user.subjectLabel') }}
-          </label>
-          <input
-            v-model="createForm.subject"
-            type="text"
-            class="input w-full"
-            :placeholder="t('tickets.user.subjectPlaceholder')"
-          />
-        </div>
+          <div>
+            <label class="mb-1 block text-xs text-[var(--muted)]">
+              {{ createForm.category === 'invoice' ? t('tickets.invoice.subjectOptionalLabel') : t('tickets.user.subjectLabel') }}
+            </label>
+            <input
+              v-model="createForm.subject"
+              type="text"
+              class="input w-full"
+              :placeholder="t('tickets.user.subjectPlaceholder')"
+            />
+          </div>
 
-        <div v-if="createForm.category !== 'invoice'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('tickets.user.orderNoLabel') }}</label>
-            <input
-              v-model="createForm.related_order_no"
-              type="text"
-              class="input w-full"
-              :placeholder="t('tickets.user.orderNoPlaceholder')"
-            />
+          <div v-if="createForm.category !== 'invoice'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('tickets.user.orderNoLabel') }}</label>
+              <input
+                v-model="createForm.related_order_no"
+                type="text"
+                class="input w-full"
+                :placeholder="t('tickets.user.orderNoPlaceholder')"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('tickets.user.requestIdLabel') }}</label>
+              <input
+                v-model="createForm.related_request_id"
+                type="text"
+                class="input w-full"
+                :placeholder="t('tickets.user.requestIdPlaceholder')"
+              />
+            </div>
           </div>
           <div>
-            <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('tickets.user.requestIdLabel') }}</label>
-            <input
-              v-model="createForm.related_request_id"
-              type="text"
+            <label class="mb-1 block text-xs text-[var(--muted)]">
+              {{ createForm.category === 'invoice' ? t('tickets.invoice.bodyOptionalLabel') : t('tickets.user.bodyLabel') }}
+            </label>
+            <textarea
+              v-model="createForm.body"
+              :rows="createForm.category === 'invoice' ? 3 : 5"
               class="input w-full"
-              :placeholder="t('tickets.user.requestIdPlaceholder')"
+              :placeholder="createForm.category === 'invoice' ? t('tickets.invoice.bodyOptionalPlaceholder') : t('tickets.user.bodyPlaceholder')"
+              @paste="createUploaderRef?.handlePaste($event)"
             />
           </div>
-        </div>
-        <div>
-          <label class="mb-1 block text-xs text-[var(--muted)]">
-            {{ createForm.category === 'invoice' ? t('tickets.invoice.bodyOptionalLabel') : t('tickets.user.bodyLabel') }}
-          </label>
-          <textarea
-            v-model="createForm.body"
-            :rows="createForm.category === 'invoice' ? 3 : 5"
-            class="input w-full"
-            :placeholder="createForm.category === 'invoice' ? t('tickets.invoice.bodyOptionalPlaceholder') : t('tickets.user.bodyPlaceholder')"
-            @paste="createUploaderRef?.handlePaste($event)"
-          />
-        </div>
-        <TicketScreenshotUploader ref="createUploaderRef" v-model="createAttachments" />
+          <TicketScreenshotUploader ref="createUploaderRef" v-model="createAttachments" />
+        </template>
       </div>
       <template #footer>
-        <button class="btn btn-secondary" @click="showCreateModal = false">
-          {{ t('tickets.common.cancel') }}
-        </button>
-        <button
-          class="btn btn-primary"
-          :disabled="submitting || !canSubmitCreate"
-          @click="submitCreate"
-        >
-          {{ t('tickets.common.submit') }}
-        </button>
+        <template v-if="createForm.category === 'ip_whitelist' && !showIpWhitelistManualTicket">
+          <button class="btn btn-secondary" @click="showCreateModal = false">
+            {{ t('tickets.ipWhitelist.closeButton') }}
+          </button>
+        </template>
+        <template v-else>
+          <button class="btn btn-secondary" @click="showCreateModal = false">
+            {{ t('tickets.common.cancel') }}
+          </button>
+          <button
+            class="btn btn-primary"
+            :disabled="submitting || isBelowMinBalance || !canSubmitCreate"
+            @click="submitCreate"
+          >
+            {{ t('tickets.common.submit') }}
+          </button>
+        </template>
       </template>
     </BaseDialog>
 
@@ -587,13 +675,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { AlertCircle, CheckCircle2, MessageSquare, Plus, Receipt, RefreshCw, Send } from '@lucide/vue'
+import { useRoute, useRouter } from 'vue-router'
+import { AlertCircle, CheckCircle2, MessageSquare, Plus, Receipt, RefreshCw, Send, ShieldCheck } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import TicketAttachmentImage from '@/components/tickets/TicketAttachmentImage.vue'
 import TicketInvoiceCard from '@/components/tickets/TicketInvoiceCard.vue'
+import TicketIPWhitelistPanel from '@/components/tickets/TicketIPWhitelistPanel.vue'
 import TicketScreenshotUploader from '@/components/tickets/TicketScreenshotUploader.vue'
 import ticketsAPI, {
   type InvoiceableOrder,
@@ -611,9 +700,20 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+
+const categoryOptions: TicketCategory[] = [
+  'billing',
+  'api_error',
+  'account',
+  'subsite',
+  'invoice',
+  'ip_whitelist',
+  'other',
+]
 
 const minTicketBalance = computed(() => appStore.ticketMinBalance)
 const currentUserBalance = computed(() => Number(authStore.user?.balance ?? 0))
@@ -650,6 +750,7 @@ const replyUploaderRef = ref<InstanceType<typeof TicketScreenshotUploader> | nul
 
 const showCreateModal = ref(false)
 const showCloseConfirm = ref(false)
+const showIpWhitelistManualTicket = ref(false)
 const createAttachments = ref<TicketAttachment[]>([])
 const createUploaderRef = ref<InstanceType<typeof TicketScreenshotUploader> | null>(null)
 const createForm = reactive({
@@ -660,6 +761,10 @@ const createForm = reactive({
   related_request_id: '',
   body: '',
 })
+
+const showCreateTicketFields = computed(
+  () => createForm.category !== 'ip_whitelist' || showIpWhitelistManualTicket.value,
+)
 
 const invoiceOrdersLoading = ref(false)
 const invoiceOrders = ref<InvoiceableOrder[]>([])
@@ -936,8 +1041,20 @@ async function selectTicket(id: number): Promise<void> {
   }
 }
 
+function changeFilterCategory(category: string): void {
+  filters.category = category
+  void loadTickets(1)
+}
+
+function selectCreateCategory(category: TicketCategory): void {
+  createForm.category = category
+  if (category === 'ip_whitelist') {
+    showIpWhitelistManualTicket.value = false
+  }
+}
+
 function openCreateModal(defaultCategory: TicketCategory = 'billing'): void {
-  if (isBelowMinBalance.value) {
+  if (defaultCategory !== 'ip_whitelist' && isBelowMinBalance.value) {
     appStore.showError(
       t('tickets.user.minBalanceBanner', {
         min: formatUsdAmount(minTicketBalance.value),
@@ -952,6 +1069,7 @@ function openCreateModal(defaultCategory: TicketCategory = 'billing'): void {
   createForm.related_order_no = ''
   createForm.related_request_id = ''
   createForm.body = ''
+  showIpWhitelistManualTicket.value = false
   createAttachments.value = []
   invoiceForm.order_ids = []
   invoiceForm.remark = ''
@@ -1040,5 +1158,9 @@ async function confirmCloseTicket(): Promise<void> {
 onMounted(() => {
   void authStore.refreshUser?.().catch(() => undefined)
   void loadTickets(1)
+  if (route.query.category === 'ip_whitelist') {
+    openCreateModal('ip_whitelist')
+    void router.replace({ path: '/tickets' })
+  }
 })
 </script>

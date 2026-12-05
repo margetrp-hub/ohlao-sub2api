@@ -5,8 +5,9 @@ import { createI18n } from 'vue-i18n'
 import zhTickets from '@/i18n/locales/zh/tickets'
 import TicketsView from '../TicketsView.vue'
 
-const { routerPushMock, listMyTicketsMock, showSuccessMock, showErrorMock, ticketMinBalanceRef, userBalanceRef } = vi.hoisted(() => ({
+const { routerPushMock, routerReplaceMock, listMyTicketsMock, showSuccessMock, showErrorMock, ticketMinBalanceRef, userBalanceRef } = vi.hoisted(() => ({
   routerPushMock: vi.fn(),
+  routerReplaceMock: vi.fn(),
   listMyTicketsMock: vi.fn(),
   showSuccessMock: vi.fn(),
   showErrorMock: vi.fn(),
@@ -15,8 +16,12 @@ const { routerPushMock, listMyTicketsMock, showSuccessMock, showErrorMock, ticke
 }))
 
 vi.mock('vue-router', () => ({
+  useRoute: () => ({
+    query: {},
+  }),
   useRouter: () => ({
     push: routerPushMock,
+    replace: routerReplaceMock,
   }),
 }))
 
@@ -69,6 +74,7 @@ function mountTicketsView() {
         BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
         TicketAttachmentImage: { template: '<div />' },
         TicketInvoiceCard: { template: '<div />' },
+        TicketIPWhitelistPanel: { template: '<div data-testid="ticket-ip-whitelist-panel-stub" />' },
         TicketScreenshotUploader: { template: '<div />' },
       },
     },
@@ -95,11 +101,39 @@ describe('TicketsView minimum balance gate', () => {
 
     const newTicketBtn = wrapper.findAll('button').find((b) => b.text().includes('提交工单'))
     const invoiceBtn = wrapper.findAll('button').find((b) => b.text().includes('申请开票'))
+    const ipWhitelistBtn = wrapper.get('[data-testid="ticket-ip-whitelist-action"]')
     expect(newTicketBtn?.attributes('disabled')).toBeDefined()
     expect(invoiceBtn?.attributes('disabled')).toBeDefined()
+    expect(ipWhitelistBtn.attributes('disabled')).toBeUndefined()
 
     await banner.find('button').trigger('click')
     expect(routerPushMock).toHaveBeenCalledWith('/purchase')
+  })
+
+  it('renders category filters and create categories as buttons, and allows opening IP Whitelist panel regardless of min balance', async () => {
+    ticketMinBalanceRef.value = 20
+    userBalanceRef.value = 0
+
+    const wrapper = mountTicketsView()
+    await flushPromises()
+
+    const filterGroup = wrapper.get('[data-testid="ticket-filter-categories"]')
+    expect(filterGroup.findAll('button').length).toBe(8)
+    expect(filterGroup.get('[data-category="ip_whitelist"]').text()).toContain('IP 白名单')
+
+    await filterGroup.get('[data-category="ip_whitelist"]').trigger('click')
+    await flushPromises()
+    expect(listMyTicketsMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ category: 'ip_whitelist', page: 1 }),
+    )
+
+    await wrapper.get('[data-testid="ticket-ip-whitelist-action"]').trigger('click')
+    await flushPromises()
+
+    const createGroup = wrapper.get('[data-testid="ticket-create-categories"]')
+    expect(createGroup.findAll('button').length).toBe(7)
+    expect(createGroup.get('[data-category="ip_whitelist"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('[data-testid="ticket-ip-whitelist-panel-stub"]').exists()).toBe(true)
   })
 
   it('allows creating tickets when balance meets threshold or threshold is 0', async () => {

@@ -83,6 +83,7 @@ export default {
       account: 'Account / Key',
       subsite: 'Subsite Inquiry',
       invoice: 'Invoice Request',
+      ip_whitelist: 'IP Whitelist',
       other: 'Other',
     },
     priorities: {
@@ -178,6 +179,12 @@ export default {
         balance: 'Balance Top-up',
         subscription: 'Subscription',
       },
+    },
+    ipWhitelist: {
+      actionButton: 'IP Whitelist',
+      manualTicketToggle: 'Need extra quota or a special IP range? Submit a manual review ticket',
+      manualTicketHint: 'Self-service submission above is auto-approved based on cumulative recharge; use the form below only for manual exceptions.',
+      closeButton: 'Close',
     },
   },
 }

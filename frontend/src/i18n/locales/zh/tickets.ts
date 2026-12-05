@@ -83,6 +83,7 @@ export default {
       account: '账号 / 密钥',
       subsite: '分站合作',
       invoice: '申请开票',
+      ip_whitelist: 'IP 白名单',
       other: '其他问题',
     },
     priorities: {
@@ -178,6 +179,12 @@ export default {
         balance: '余额充值',
         subscription: '套餐订阅',
       },
+    },
+    ipWhitelist: {
+      actionButton: 'IP 白名单',
+      manualTicketToggle: '额度不足或需申请特殊 IP 段？点此提交人工审批工单',
+      manualTicketHint: '上方自助提交可按累计实充自动审批并立即生效；如需人工特批，请填写下方工单说明。',
+      closeButton: '关闭',
     },
   },
 }

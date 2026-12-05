@@ -11,44 +11,70 @@
       </template>
 
       <template #filters>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="pearl-segment-switch" role="tablist">
-            <button
-              v-for="tab in scopeTabs"
-              :key="tab.value"
-              type="button"
-              :aria-pressed="filters.scope === tab.value"
-              @click="changeScope(tab.value)"
-            >
-              {{ tab.label }}
-            </button>
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="pearl-segment-switch" role="tablist">
+              <button
+                v-for="tab in scopeTabs"
+                :key="tab.value"
+                type="button"
+                :aria-pressed="filters.scope === tab.value"
+                @click="changeScope(tab.value)"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                v-model="filters.search"
+                type="text"
+                class="input w-64"
+                :placeholder="t('tickets.common.searchPlaceholder')"
+                @keyup.enter="loadTickets(1)"
+              />
+              <select v-model="filters.status" class="input w-36" @change="loadTickets(1)">
+                <option value="">{{ t('tickets.statuses.all') }}</option>
+                <option value="open">{{ t('tickets.statuses.open') }}</option>
+                <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
+                <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
+                <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
+                <option value="closed">{{ t('tickets.statuses.closed') }}</option>
+              </select>
+            </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <input
-              v-model="filters.search"
-              type="text"
-              class="input w-64"
-              :placeholder="t('tickets.common.searchPlaceholder')"
-              @keyup.enter="loadTickets(1)"
-            />
-            <select v-model="filters.status" class="input w-36" @change="loadTickets(1)">
-              <option value="">{{ t('tickets.statuses.all') }}</option>
-              <option value="open">{{ t('tickets.statuses.open') }}</option>
-              <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
-              <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
-              <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
-              <option value="closed">{{ t('tickets.statuses.closed') }}</option>
-            </select>
-            <select v-model="filters.category" class="input w-36" @change="loadTickets(1)">
-              <option value="">{{ t('tickets.common.allCategories') }}</option>
-              <option value="billing">{{ t('tickets.categories.billing') }}</option>
-              <option value="api_error">{{ t('tickets.categories.api_error') }}</option>
-              <option value="account">{{ t('tickets.categories.account') }}</option>
-              <option value="subsite">{{ t('tickets.categories.subsite') }}</option>
-              <option value="invoice">{{ t('tickets.categories.invoice') }}</option>
-              <option value="other">{{ t('tickets.categories.other') }}</option>
-            </select>
+          <div data-testid="admin-ticket-filter-categories" class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-category=""
+              :aria-pressed="filters.category === ''"
+              class="rounded-full border px-3 py-1 text-xs font-medium transition"
+              :class="
+                filters.category === ''
+                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+              "
+              @click="changeCategory('')"
+            >
+              {{ t('tickets.common.allCategories') }}
+            </button>
+            <button
+              v-for="cat in categoryOptions"
+              :key="cat"
+              type="button"
+              :data-category="cat"
+              :aria-pressed="filters.category === cat"
+              class="rounded-full border px-3 py-1 text-xs font-medium transition"
+              :class="
+                filters.category === cat
+                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+              "
+              @click="changeCategory(cat)"
+            >
+              {{ t(`tickets.categories.${cat}`) }}
+            </button>
           </div>
         </div>
       </template>
@@ -340,6 +366,7 @@ import adminTicketsAPI from '@/api/admin/tickets'
 import type {
   SupportTicket,
   TicketAttachment,
+  TicketCategory,
   TicketPriority,
   TicketStatus,
   TicketSummary,
@@ -381,6 +408,16 @@ const scopeTabs = computed(() => [
   { value: 'subsite_owner', label: t('tickets.admin.scopeSubsite') },
 ])
 
+const categoryOptions: TicketCategory[] = [
+  'billing',
+  'api_error',
+  'account',
+  'subsite',
+  'invoice',
+  'ip_whitelist',
+  'other',
+]
+
 const replyForm = reactive({
   body: '',
   is_internal_note: false,
@@ -405,6 +442,11 @@ function statusBadgeClass(status: TicketStatus): string {
 
 async function changeScope(scope: string): Promise<void> {
   filters.scope = scope
+  await loadTickets(1)
+}
+
+async function changeCategory(category: string): Promise<void> {
+  filters.category = category
   await loadTickets(1)
 }
 

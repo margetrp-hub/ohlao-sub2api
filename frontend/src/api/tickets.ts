@@ -1,7 +1,7 @@
 import { apiClient } from './client'
 import type { PaginatedResponse } from '@/types'
 
-export type TicketCategory = 'billing' | 'api_error' | 'account' | 'subsite' | 'invoice' | 'other'
+export type TicketCategory = 'billing' | 'api_error' | 'account' | 'subsite' | 'invoice' | 'ip_whitelist' | 'other'
 export type TicketPriority = 'low' | 'normal' | 'high' | 'urgent'
 export type TicketStatus = 'open' | 'in_progress' | 'waiting_user' | 'resolved' | 'closed'
 export type TicketHandlerScope = 'admin' | 'subsite_owner'
