@@ -161,4 +161,26 @@ func TestIsMigrationChecksumCompatible(t *testing.T) {
 		)
 		require.False(t, ok)
 	})
+
+	t.Run("255历史注释checksum可兼容脱敏版本", func(t *testing.T) {
+		require.True(t, isMigrationChecksumCompatible(
+			"255_ohlao_points.sql",
+			"38f75d1c3bdd3fbc67478e6fdf8ec64cba016ae0f2aecc945b8fd4ef49dfe812",
+			"8f07710043a4d743c1f40c95fc53486892959feb80a2d8b452e27d7786779229",
+		))
+		require.True(t, isMigrationChecksumCompatible(
+			"255_ohlao_points.sql",
+			"8f07710043a4d743c1f40c95fc53486892959feb80a2d8b452e27d7786779229",
+			"38f75d1c3bdd3fbc67478e6fdf8ec64cba016ae0f2aecc945b8fd4ef49dfe812",
+		))
+	})
+
+	t.Run("255未知checksum不兼容", func(t *testing.T) {
+		ok := isMigrationChecksumCompatible(
+			"255_ohlao_points.sql",
+			"38f75d1c3bdd3fbc67478e6fdf8ec64cba016ae0f2aecc945b8fd4ef49dfe812",
+			"0000000000000000000000000000000000000000000000000000000000000000",
+		)
+		require.False(t, ok)
+	})
 }

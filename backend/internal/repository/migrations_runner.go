@@ -93,6 +93,8 @@ var migrationChecksumCompatibilityRules = map[string]migrationChecksumCompatibil
 	// 195 originally seeded mode=v2; flipped to v1 (safe default / opt-in v2). Existing DBs
 	// that already applied the v2 seed keep their row and the historical checksum.
 	"195_channel_monitor_mode.sql": newMigrationChecksumCompatibilityRule("13f3792f3e3e53ee96e26415c884cf8062c77172824b54fcc9a8c0c2b1f185ec", "4c74fe33ef2274cc72e1bb49671e651274532c034b29f5b2982c2a4c88d101a6"),
+	// 255 sanitized a third-party service name in an SQL comment when publishing the repository.
+	"255_ohlao_points.sql": newMigrationChecksumCompatibilityRule("38f75d1c3bdd3fbc67478e6fdf8ec64cba016ae0f2aecc945b8fd4ef49dfe812", "8f07710043a4d743c1f40c95fc53486892959feb80a2d8b452e27d7786779229"),
 	// 220 originally cleared video prices for all non-grok platforms (including composite);
 	// composite is now preserved because it may route to Grok accounts.
 	"220_clear_non_grok_video_generation_config.sql": newMigrationChecksumCompatibilityRule("85e320b9ec64f2d3fcd8cf705b2b4e76a7b49f7a57140c14bff97f32691c818b", "3da48c8fdffe6390325f43d08b8e353e0a365df43d44a78dbbe655d0deb18402"),
