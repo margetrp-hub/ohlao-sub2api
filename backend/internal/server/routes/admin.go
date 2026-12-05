@@ -606,6 +606,9 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 		adminSettings.PUT("/membership", h.Usage.SaveMembershipSettings)
 		adminSettings.GET("/points", h.Usage.PointsPolicy)
 		adminSettings.PUT("/points", h.Usage.PointsPolicy)
+		adminSettings.GET("/lottery", h.Usage.LotteryPolicy)
+		adminSettings.PUT("/lottery", h.Usage.LotteryPolicy)
+		adminSettings.GET("/lottery/draws", h.Usage.LotteryDraws)
 		adminSettings.POST("/test-smtp", h.Admin.Setting.TestSMTPConnection)
 		adminSettings.POST("/send-test-email", h.Admin.Setting.SendTestEmail)
 		adminSettings.GET("/email-templates", h.Admin.Setting.ListEmailTemplates)
@@ -932,6 +935,7 @@ func registerTicketRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		tickets.GET("/:id", h.Admin.Ticket.Get)
 		tickets.POST("/:id/replies", h.Admin.Ticket.Reply)
 		tickets.PUT("/:id/status", h.Admin.Ticket.Update)
+		tickets.PUT("/:id/invoice-fee", h.Admin.Ticket.UpdateInvoiceFee)
 	}
 }
 

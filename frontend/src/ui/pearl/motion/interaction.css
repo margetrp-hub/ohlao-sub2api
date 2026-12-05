@@ -28,22 +28,22 @@
 
 /* Presence belongs to Reka: CSS adds entry/exit, never business delays or locks. */
 :root[data-ui-theme='pearl'][data-palette] .pearl-dialog[data-state='open'][data-presentation='modal'] {
-  animation: pearl-modal-enter 220ms var(--pearl-motion-ease);
+  animation: pearl-modal-enter 150ms var(--pearl-motion-ease);
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-dialog[data-state='closed'][data-presentation='modal'] {
-  animation: pearl-modal-exit 150ms ease-out;
+  animation: pearl-modal-exit 120ms ease-out;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-dialog[data-state='open'][data-presentation='sheet'] {
-  animation: pearl-sheet-enter 220ms var(--pearl-motion-ease);
+  animation: pearl-sheet-enter 150ms var(--pearl-motion-ease);
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-dialog[data-state='closed'][data-presentation='sheet'] {
-  animation: pearl-sheet-exit 150ms ease-out;
+  animation: pearl-sheet-exit 120ms ease-out;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-dialog[data-state='open'][data-presentation='page'] {
-  animation: pearl-soft-enter 160ms ease-out;
+  animation: pearl-soft-enter 140ms ease-out;
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog-backdrop, .pearl-mobile-overlay)[data-state='open'] { animation: pearl-soft-enter 160ms ease-out; }
-:root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog-backdrop, .pearl-mobile-overlay)[data-state='closed'] { animation: pearl-soft-exit 140ms ease-out; pointer-events: none; }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog-backdrop, .pearl-mobile-overlay)[data-state='open'] { animation: pearl-soft-enter 140ms ease-out; }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog-backdrop, .pearl-mobile-overlay)[data-state='closed'] { animation: pearl-soft-exit 120ms ease-out; pointer-events: none; }
 :root[data-ui-theme='pearl'][data-palette] .pearl-mobile-navigation[data-state='open'] { animation: pearl-nav-enter 200ms var(--pearl-motion-ease); }
 :root[data-ui-theme='pearl'][data-palette] .pearl-mobile-navigation[data-state='closed'] { animation: pearl-nav-exit 150ms ease-out; pointer-events: none; }
 @keyframes pearl-modal-enter { from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)) scale(.98); } }

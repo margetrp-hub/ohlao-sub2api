@@ -7364,6 +7364,56 @@
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+              {{ t('admin.settings.features.studioGame.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              {{ t('admin.settings.features.studioGame.description') }}
+            </p>
+          </div>
+          <div class="space-y-5 p-6">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.studioGame.studioEnabled') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.studioGame.studioEnabledHint') }}
+                </p>
+              </div>
+              <Toggle v-model="form.studio_enabled" />
+            </div>
+
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.studioGame.allowPersonalProviders') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.studioGame.allowPersonalProvidersHint') }}
+                </p>
+              </div>
+              <Toggle v-model="form.studio_allow_personal_providers" />
+            </div>
+
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.studioGame.gameEnabled') }}
+                </label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.studioGame.gameEnabledHint') }}
+                </p>
+              </div>
+              <Toggle v-model="form.game_enabled" />
+            </div>
+          </div>
+        </div>
+
+        <StudioGameLotterySettingsCard v-if="activeTab === 'features'" />
+
+        <div class="card">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
               {{ t('admin.settings.features.siteBillingMode.title') }}
             </h2>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -9142,6 +9192,7 @@ import {
 
 // 按标签页与低频子模块异步拆包，降低设置页主 chunk 体积（保留带 ref 的 PaymentProviderDialog 同步引入）
 const PearlMembershipSettings = defineAsyncComponent(() => import("@/ui/pearl/components/account/PearlMembershipSettings.vue"));
+const StudioGameLotterySettingsCard = defineAsyncComponent(() => import("@/components/admin/StudioGameLotterySettingsCard.vue"));
 const PaymentProviderList = defineAsyncComponent(() => import("@/components/payment/PaymentProviderList.vue"));
 const BackupSettings = defineAsyncComponent(() => import("@/views/admin/BackupView.vue"));
 const EmailTemplateEditor = defineAsyncComponent(() => import("@/views/admin/settings/EmailTemplateEditor.vue"));
@@ -10174,6 +10225,9 @@ const form = reactive<SettingsForm>({
   model_plaza_enabled: false,
   model_plaza_require_auth: false,
   model_plaza_description: '',
+  studio_enabled: true,
+  studio_allow_personal_providers: false,
+  game_enabled: true,
   // Plugin management menu visibility; plugin runtime is unaffected.
   plugin_management_enabled: false,
   // Affiliate (邀请返利) feature switch
@@ -11917,6 +11971,9 @@ async function saveSettings() {
       model_plaza_enabled: form.model_plaza_enabled,
       model_plaza_require_auth: form.model_plaza_require_auth,
       model_plaza_description: form.model_plaza_description,
+      studio_enabled: form.studio_enabled,
+      studio_allow_personal_providers: form.studio_allow_personal_providers,
+      game_enabled: form.game_enabled,
       plugin_management_enabled: form.plugin_management_enabled,
       // Affiliate (邀请返利) feature switch
       affiliate_enabled: form.affiliate_enabled,

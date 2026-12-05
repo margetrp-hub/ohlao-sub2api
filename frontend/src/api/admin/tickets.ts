@@ -46,6 +46,13 @@ export const adminTicketsAPI = {
     const { data } = await apiClient.put<SupportTicket>(`/admin/tickets/${id}/status`, payload)
     return data
   },
+
+  async updateInvoiceFee(id: number, feeAmount: number): Promise<SupportTicket> {
+    const { data } = await apiClient.put<SupportTicket>(`/admin/tickets/${id}/invoice-fee`, {
+      fee_amount: feeAmount,
+    })
+    return data
+  },
 }
 
 export default adminTicketsAPI

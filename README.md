@@ -30,6 +30,7 @@ English | [简体中文](README_CN.md) | [Deploy Guide](deploy/README.md) | [Sec
 - **3-Party Support Tickets & Invoice Profiles** — Collaborative routing between end users, subsite owners, and platform admins with escalation, screenshot uploads, internal notes, SMTP email notifications, reusable corporate invoice profiles, and duplicate-invoice order guards.
 - **Enterprise Teams & 3-Track Isolation** — Shared team wallet pool, member quota allocation, invite codes, team-scoped API keys, and strict billing isolation separating personal balance, subscription plans, enterprise teams, and subsite rebates to prevent arbitrage.
 - **Commercial Operations Toolkit** — Six-tier cumulative spend membership discounts (snapshotted at request settlement), group-level `UltraFast` routing multiplier policy, Model Plaza price comparison, Channel Monitor V2, and built-in daily check-in points.
+- **Bundled Pure-Go AI Studio & OH! Haolema Arena (Subsite-Aware)** — Single-binary integration of [`image-agent-studio`](https://github.com/margetrp-hub/image-agent-studio) (pure-Go `/studio-api` over in-process gateway transport with optional external-provider lock) and a cleanly layered [`sub2api-horse-arena`](https://github.com/margetrp-hub/sub2api-horse-arena) SPA featuring consumption-linked fractional micro-points auto-rebates, budget-guarded real balance/points gacha draws, and per-subsite platform authorization + one-click owner toggles.
 - **Pluggable Fiat & USDT (`EPUSDT`) Payments** — Built-in Alipay, WeChat Pay, Stripe, Airwallex, EasyPay (compatible with `alimpay-go`), and seamless USDT collection by mounting self-hosted [`GMWalletApp/epusdt`](https://github.com/GMWalletApp/epusdt) via EasyPay `customMethods` (`usdt.trc20`) without polluting the core gateway binary.
 
 > **OHLao Twin-Star Ecosystem**: Pair **`OHLao Sub2API`** with our open-source ops & security radar **[`OHLao Ops`](https://github.com/margetrp-hub/ohlao-ops)** (MIT) for cross-upstream RMB real-margin accounting, price-inversion alerts, and read-only DDoS / brute-force / payment-anomaly protection.
@@ -65,13 +66,17 @@ For **Multi-Tenant Subsite CNAME & On-Demand TLS**, see [`deploy/nginx/subsite-s
 Prerequisites: **Go 1.25+**, **Node.js 22+**, **pnpm 9+**.
 
 ```bash
-# 1. Build frontend assets into backend/internal/web/dist
+# 1. Build main frontend assets into backend/internal/web/dist
 cd frontend
 pnpm install --frozen-lockfile
 pnpm run build
 
-# 2. Build static Go binary with embedded web UI
-cd ../backend
+# 2. Build embedded AI Studio (/studio/) & Haolema (/game/) assets
+cd ..
+node scripts/build-embedded-apps.mjs
+
+# 3. Build static single Go binary (includes Studio pure-Go runtime + embedded UIs)
+cd backend
 CGO_ENABLED=0 go build -tags embed -trimpath -o ../sub2api ./cmd/server
 ```
 

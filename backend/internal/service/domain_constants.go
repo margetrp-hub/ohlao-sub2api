@@ -33,6 +33,9 @@ const (
 	TicketEmailNotifyEnabledDefault     = true  // 工单邮件提醒默认开启
 	TicketMinBalanceDefault             = 0.0   // 发起工单最低余额门槛默认值（0 = 不限制）
 	TeamEnabledDefault                  = true  // 企业团队系统总开关默认开启
+	StudioEnabledDefault                = true  // AI 创作台（生图/视频 Studio）默认开启
+	StudioAllowPersonalProvidersDefault = false // 创作台默认不允许绑定个人外部 Provider
+	GameEnabledDefault                  = true  // 薅乐马互动中心默认开启
 	AffiliateRebateFreezeHoursDefault   = 0     // 0 = 不冻结（向后兼容）
 	AffiliateRebateFreezeHoursMax       = 720   // 最大 30 天
 	AffiliateRebateDurationDaysDefault  = 0     // 0 = 永久有效
@@ -243,6 +246,9 @@ const (
 	SettingKeyTeamSelfApplyAutoApprove            = "team_self_apply_auto_approve"     // 企业团队自动审批开关
 	SettingKeyTeamSelfApplyMinRecharge            = "team_self_apply_min_recharge"     // 企业团队免开团费累充门槛
 	SettingKeyTeamSelfApplyBalanceFee             = "team_self_apply_balance_fee"      // 企业团队扣余额开团费
+	SettingKeyStudioEnabled                       = "studio_enabled"                   // AI 创作台总开关（默认开启）
+	SettingKeyStudioAllowPersonalProviders        = "studio_allow_personal_providers"  // 创作台是否允许绑定个人外部 Provider（默认关闭）
+	SettingKeyGameEnabled                         = "game_enabled"                     // 薅乐马互动中心总开关（默认开启）
 	SettingKeyAffiliateRebateRate                 = "affiliate_rebate_rate"            // 邀请返利比例（百分比，0-100）
 	SettingKeyAffiliateRebateFreezeHours          = "affiliate_rebate_freeze_hours"    // 返利冻结期（小时，0=不冻结）
 	SettingKeyAffiliateRebateDurationDays         = "affiliate_rebate_duration_days"   // 返利有效期（天，0=永久）

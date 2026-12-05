@@ -42,6 +42,10 @@ export interface SubsiteItem {
   ticket_min_balance?: number
   model_plaza_description: string
   show_main_announcements: boolean
+  allow_studio?: boolean
+  studio_enabled?: boolean
+  allow_game?: boolean
+  game_enabled?: boolean
   auto_approve_domains: boolean
   rebate_mode: 'spread_only' | 'hybrid' | string
   invite_rebate_enabled?: boolean | null
@@ -177,7 +181,8 @@ export async function list(params: {
 }
 
 export async function create(payload: {
-  owner_user_id: number
+  owner_user_id?: number
+  owner_email?: string
   site_name: string
   initial_domain?: string
   rebate_mode?: string
@@ -185,6 +190,10 @@ export async function create(payload: {
   commission_freeze_days?: number
   daily_transfer_limit?: number
   discount_rate?: number
+  allow_studio?: boolean
+  studio_enabled?: boolean
+  allow_game?: boolean
+  game_enabled?: boolean
   admin_note?: string
 }): Promise<SubsiteItem> {
   const { data } = await apiClient.post<SubsiteItem>('/admin/subsites', payload)
@@ -220,6 +229,8 @@ export async function updatePolicy(
     commission_freeze_days?: number
     daily_transfer_limit?: number
     discount_rate?: number
+    allow_studio?: boolean
+    allow_game?: boolean
     admin_note?: string
   },
 ): Promise<SubsiteItem> {

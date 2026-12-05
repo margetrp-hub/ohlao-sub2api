@@ -253,6 +253,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyTicketMinBalance,
 		SettingKeyTeamEnabled,
 		SettingKeyTeamSelfApplyEnabled,
+		SettingKeyStudioEnabled,
+		SettingKeyGameEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
 		SubsiteSettingKeySelfApplyEnabled,
@@ -393,6 +395,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		TicketMinBalance:     parseNonNegativeSettingAmount(settings[SettingKeyTicketMinBalance]),
 		TeamEnabled:          !isFalseSettingValue(settings[SettingKeyTeamEnabled]),
 		TeamSelfApplyEnabled: !isFalseSettingValue(settings[SettingKeyTeamEnabled]) && !isFalseSettingValue(settings[SettingKeyTeamSelfApplyEnabled]),
+		StudioEnabled:        !isFalseSettingValue(settings[SettingKeyStudioEnabled]),
+		GameEnabled:          !isFalseSettingValue(settings[SettingKeyGameEnabled]),
 
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
@@ -431,6 +435,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		} else {
 			res.TicketMinBalance = 0
 		}
+		res.StudioEnabled = res.StudioEnabled && tenant.AllowStudio && tenant.StudioEnabled
+		res.GameEnabled = res.GameEnabled && tenant.AllowGame && tenant.GameEnabled
 	}
 	return res, nil
 }
@@ -703,6 +709,8 @@ type PublicSettingsInjectionPayload struct {
 	TicketMinBalance              float64 `json:"ticket_min_balance"`
 	TeamEnabled                   bool    `json:"team_enabled"`
 	TeamSelfApplyEnabled          bool    `json:"team_self_apply_enabled"`
+	StudioEnabled                 bool    `json:"studio_enabled"`
+	GameEnabled                   bool    `json:"game_enabled"`
 	RiskControlEnabled            bool    `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests    bool    `json:"allow_user_view_error_requests"`
 	IsSubsite                     bool    `json:"is_subsite"`
@@ -808,6 +816,8 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		TicketMinBalance:                     settings.TicketMinBalance,
 		TeamEnabled:                          settings.TeamEnabled,
 		TeamSelfApplyEnabled:                 settings.TeamSelfApplyEnabled,
+		StudioEnabled:                        settings.StudioEnabled,
+		GameEnabled:                          settings.GameEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
 		IsSubsite:                            settings.IsSubsite,

@@ -1,0 +1,75 @@
+@layer workbench {
+@media (max-width: 720px) {
+  .settingsOverlay {
+    padding: 12px;
+    place-items: center;
+  }
+
+  .settingsDialog {
+    width: min(100%, calc(100vw - 24px)) !important;
+    max-height: calc(100dvh - 24px) !important;
+    padding: 14px !important;
+    border-radius: var(--studio-radius-card, 16px) !important;
+  }
+
+  .settingsTitle {
+    margin-bottom: 8px;
+  }
+
+  .settingsDialog h2 {
+    font-size: 19px;
+  }
+
+  .settingsDialog .iconButton {
+    width: 44px;
+    min-height: 44px;
+    border-radius: 12px;
+  }
+
+  .settingsDialog .manualFields,
+  .settingsCallGrid,
+  .providerBindingFields {
+    grid-template-columns: 1fr !important;
+  }
+
+  .settingsActions {
+    bottom: -14px;
+    margin: 8px -14px -14px;
+    padding: 12px 14px;
+  }
+
+  .settingsCallConfigHead {
+    display: grid !important;
+    gap: 4px !important;
+  }
+
+  .settingsCallConfigHead span {
+    text-align: left !important;
+  }
+
+  .providerLibraryHead {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .providerLibraryNewButton {
+    width: 100%;
+  }
+
+  .providerEditorFeedback {
+    text-align: left;
+  }
+
+  .providerAuthMode > div {
+    width: 100%;
+  }
+
+  .providerLibraryItemMain {
+    padding-left: 3px !important;
+  }
+
+  .providerLibraryActive {
+    display: none;
+  }
+}
+}

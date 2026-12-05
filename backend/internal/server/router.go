@@ -94,6 +94,10 @@ func SetupRouter(
 			r.Use(web.ServeEmbeddedFrontend())
 			settingService.SetOnUpdateCallback(refreshFrameOrigins)
 		} else {
+			frontendServer.SetEmbeddedAppGates(
+				func(ctx context.Context) bool { return service.EffectiveStudioEnabled(ctx, settingService) },
+				func(ctx context.Context) bool { return service.EffectiveGameEnabled(ctx, settingService) },
+			)
 			// Register combined callback: invalidate HTML cache + refresh frame origins
 			settingService.SetOnUpdateCallback(func() {
 				frontendServer.InvalidateCache()
@@ -160,6 +164,9 @@ func registerRoutes(
 		if h.User != nil {
 			h.User.SetSettingService(settingService)
 		}
+		if h.Game != nil {
+			h.Game.SetSettingService(settingService)
+		}
 	}
 
 	// 注册各模块路由
@@ -175,4 +182,7 @@ func registerRoutes(
 	routes.RegisterPaymentRoutes(v1, h.Payment, h.PaymentWebhook, h.Admin.Payment, jwtAuth, adminAuth, auditLog, settingService, panelRateLimiter, redisClient)
 
 	handler.RegisterPageRoutes(v1, cfg.Pricing.DataDir, gin.HandlerFunc(jwtAuth), gin.HandlerFunc(adminAuth), settingService)
+	if shutdownStudio := mountEmbeddedStudio(r, settingService, cfg); shutdownStudio != nil {
+		registerStudioShutdown(shutdownStudio)
+	}
 }

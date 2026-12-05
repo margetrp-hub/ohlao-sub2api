@@ -318,10 +318,27 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/studio',
+    name: 'CreativeStudio',
+    component: () => import('@/views/user/StudioView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'AI Creative Studio',
+      titleKey: 'nav.creativeStudio'
+    }
+  },
+  {
     path: '/activities/game',
+    alias: ['/activities/haolema'],
     name: 'Game',
     component: () => import('@/ui/pearl/components/applications/PearlGameView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: false, title: 'Activity Game' }
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Haolema Arena',
+      titleKey: 'nav.haolema'
+    }
   },
   {
     path: '/subsite-admin',

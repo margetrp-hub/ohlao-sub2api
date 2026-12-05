@@ -155,6 +155,64 @@ func (s *SettingService) IsTeamEnabled(ctx context.Context) bool {
 	return !isFalseSettingValue(value)
 }
 
+// IsStudioEnabled 检查是否启用 AI 生图/视频创作台（默认开启，显式 false 时关闭）
+func (s *SettingService) IsStudioEnabled(ctx context.Context) bool {
+	if s == nil || s.settingRepo == nil {
+		return StudioEnabledDefault
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyStudioEnabled)
+	if err != nil {
+		return StudioEnabledDefault
+	}
+	return !isFalseSettingValue(value)
+}
+
+// IsStudioAllowPersonalProviders 检查是否允许创作台绑定个人外部 Provider（默认关闭，仅 true 开启）
+func (s *SettingService) IsStudioAllowPersonalProviders(ctx context.Context) bool {
+	if s == nil || s.settingRepo == nil {
+		return StudioAllowPersonalProvidersDefault
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyStudioAllowPersonalProviders)
+	if err != nil {
+		return StudioAllowPersonalProvidersDefault
+	}
+	return value == "true"
+}
+
+// IsGameEnabled 检查是否启用薅乐马互动中心（默认开启，显式 false 时关闭）
+func (s *SettingService) IsGameEnabled(ctx context.Context) bool {
+	if s == nil || s.settingRepo == nil {
+		return GameEnabledDefault
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyGameEnabled)
+	if err != nil {
+		return GameEnabledDefault
+	}
+	return !isFalseSettingValue(value)
+}
+
+// EffectiveStudioEnabled 综合总站开关与当前分站租户授权/开关，判定 Studio 是否对当前请求开放。
+func EffectiveStudioEnabled(ctx context.Context, s *SettingService) bool {
+	if s != nil && !s.IsStudioEnabled(ctx) {
+		return false
+	}
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		return tenant.AllowStudio && tenant.StudioEnabled
+	}
+	return true
+}
+
+// EffectiveGameEnabled 综合总站开关与当前分站租户授权/开关，判定薅乐马是否对当前请求开放。
+func EffectiveGameEnabled(ctx context.Context, s *SettingService) bool {
+	if s != nil && !s.IsGameEnabled(ctx) {
+		return false
+	}
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		return tenant.AllowGame && tenant.GameEnabled
+	}
+	return true
+}
+
 // IsAffiliateAdminRechargeEnabled reports whether admin balance
 // deposits should participate in the affiliate rebate program.
 func (s *SettingService) IsAffiliateAdminRechargeEnabled(ctx context.Context) bool {

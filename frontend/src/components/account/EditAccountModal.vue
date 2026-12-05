@@ -1977,26 +1977,26 @@
               )
             }}
           </p>
-          <div
-            v-if="account?.type === 'apikey'"
-            class="mt-3 flex items-center justify-between gap-3"
-          >
-            <div class="min-w-0">
-              <p class="text-xs font-medium text-gray-700 dark:text-gray-200">
-                {{ t('admin.accounts.upstreamBilling.syncRate') }}
-              </p>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {{ t('admin.accounts.upstreamBilling.syncRateHint') }}
-              </p>
-            </div>
-            <Toggle
-              :model-value="upstreamBillingRateSyncEnabled"
-              data-testid="upstream-billing-rate-sync"
-              :aria-label="t('admin.accounts.upstreamBilling.syncRate')"
-              @update:model-value="handleUpstreamBillingRateSyncChange"
-            />
-          </div>
         </div>
+      </div>
+      <div
+        v-if="account?.type === 'apikey'"
+        class="flex items-center justify-between gap-4 rounded-xl border border-gray-200/80 bg-gray-50/70 px-4 py-3 dark:border-dark-600 dark:bg-dark-800/50"
+      >
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-gray-700 dark:text-gray-200">
+            {{ t('admin.accounts.upstreamBilling.syncRate') }}
+          </p>
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            {{ t('admin.accounts.upstreamBilling.syncRateHint') }}
+          </p>
+        </div>
+        <Toggle
+          :model-value="upstreamBillingRateSyncEnabled"
+          data-testid="upstream-billing-rate-sync"
+          :aria-label="t('admin.accounts.upstreamBilling.syncRate')"
+          @update:model-value="handleUpstreamBillingRateSyncChange"
+        />
       </div>
       <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
         <label class="input-label">{{ t('admin.accounts.expiresAt') }}</label>

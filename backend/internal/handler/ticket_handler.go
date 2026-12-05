@@ -2,7 +2,9 @@ package handler
 
 import (
 	"io"
+	"mime"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -32,6 +34,7 @@ type createTicketInvoiceRequest struct {
 	CompanyAddress string  `json:"company_address"`
 	CompanyPhone   string  `json:"company_phone"`
 	Remark         string  `json:"remark"`
+	FeeAmount      float64 `json:"fee_amount"`
 	SaveProfile    bool    `json:"save_profile"`
 	OrderIDs       []int64 `json:"order_ids"`
 }
@@ -202,6 +205,7 @@ func (h *TicketHandler) CreateMyTicket(c *gin.Context) {
 			CompanyAddress: req.Invoice.CompanyAddress,
 			CompanyPhone:   req.Invoice.CompanyPhone,
 			Remark:         req.Invoice.Remark,
+			FeeAmount:      req.Invoice.FeeAmount,
 			SaveProfile:    req.Invoice.SaveProfile,
 			OrderIDs:       req.Invoice.OrderIDs,
 		}
@@ -292,7 +296,7 @@ func (h *TicketHandler) UploadScreenshot(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, service.TicketMaxAttachmentBytes+1024*1024)
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
-		response.BadRequest(c, "Missing or oversized screenshot file")
+		response.BadRequest(c, "Missing or oversized attachment file")
 		return
 	}
 	defer func() { _ = file.Close() }()
@@ -340,9 +344,23 @@ func (h *TicketHandler) DownloadAttachment(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
+	serveTicketAttachment(c, att, fullPath)
+}
+
+func serveTicketAttachment(c *gin.Context, att *service.TicketAttachment, fullPath string) {
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Cache-Control", "private, max-age=86400")
+	c.Header("Content-Security-Policy", "default-src 'none'; sandbox")
 	c.Header("Content-Type", att.MimeType)
+	if att.MimeType == "application/pdf" {
+		safeName := strings.NewReplacer("\r", "", "\n", "", "\x00", "").Replace(filepath.Base(strings.TrimSpace(att.OriginalFilename)))
+		if safeName == "" || safeName == "." || safeName == ".." {
+			safeName = "attachment.pdf"
+		}
+		if disp := mime.FormatMediaType("inline", map[string]string{"filename": safeName}); disp != "" {
+			c.Header("Content-Disposition", disp)
+		}
+	}
 	c.File(fullPath)
 }
 
@@ -483,8 +501,5 @@ func (h *TicketHandler) DownloadSubsiteAttachment(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("Cache-Control", "private, max-age=86400")
-	c.Header("Content-Type", att.MimeType)
-	c.File(fullPath)
+	serveTicketAttachment(c, att, fullPath)
 }

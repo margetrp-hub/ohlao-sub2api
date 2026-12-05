@@ -352,8 +352,11 @@ type SystemSettings struct {
 	// 工单系统与邮件提醒开关
 	TicketEnabled            bool    `json:"ticket_enabled"`
 	TicketEmailNotifyEnabled bool    `json:"ticket_email_notify_enabled"`
-	TicketMinBalance         float64 `json:"ticket_min_balance"`
-	TeamEnabled              bool    `json:"team_enabled"`
+	TicketMinBalance             float64 `json:"ticket_min_balance"`
+	TeamEnabled                  bool    `json:"team_enabled"`
+	StudioEnabled                bool    `json:"studio_enabled"`
+	StudioAllowPersonalProviders bool    `json:"studio_allow_personal_providers"`
+	GameEnabled                  bool    `json:"game_enabled"`
 
 	// OpenAI fast/flex policy
 	OpenAIFastPolicySettings *OpenAIFastPolicySettings `json:"openai_fast_policy_settings,omitempty"`
@@ -461,6 +464,8 @@ type PublicSettings struct {
 	TicketMinBalance     float64 `json:"ticket_min_balance"`
 	TeamEnabled          bool    `json:"team_enabled"`
 	TeamSelfApplyEnabled bool    `json:"team_self_apply_enabled"`
+	StudioEnabled        bool    `json:"studio_enabled"`
+	GameEnabled          bool    `json:"game_enabled"`
 
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 

@@ -114,6 +114,16 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Model Plaza',
   }),
+  studio: defineFlag({
+    key: 'studio_enabled',
+    mode: 'opt-out',
+    label: 'AI Creative Studio',
+  }),
+  game: defineFlag({
+    key: 'game_enabled',
+    mode: 'opt-out',
+    label: 'Haolema Activity Center',
+  }),
   pluginManagement: defineFlag({
     key: 'plugin_management_enabled',
     mode: 'opt-in',
@@ -259,6 +269,8 @@ export interface RestrictedRouteRule {
 export const RESTRICTED_ROUTE_RULES: readonly RestrictedRouteRule[] = [
   { prefixes: ['/keys/connect'], flag: FeatureFlags.modelPlaza, redirectTo: '/keys' },
   { prefixes: ['/model-plaza', '/catalog'], flag: FeatureFlags.modelPlaza, hideInSimpleMode: true },
+  { prefixes: ['/studio'], flag: FeatureFlags.studio, hideInSimpleMode: true },
+  { prefixes: ['/activities/game', '/activities/haolema'], flag: FeatureFlags.game, hideInSimpleMode: true },
   { prefixes: ['/batch-image', '/docs/batch-image'], hideInSimpleMode: true },
   { prefixes: ['/usage'], hideInSimpleMode: true },
   { prefixes: ['/available-channels'], flag: FeatureFlags.availableChannels, hideInSimpleMode: true },

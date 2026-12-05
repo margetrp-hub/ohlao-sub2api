@@ -11,7 +11,7 @@ import { LayoutDashboard as DashboardIcon, KeyRound as KeyIcon, Image as BatchIm
   WalletCards as RechargeSubscriptionIcon, Globe as GlobeIcon, Server as ServerIcon,
   Bell as BellIcon, Ticket as TicketIcon, Settings as CogIcon, Receipt as OrderIcon,
   ListOrdered as OrderListIcon, Radio as SignalIcon, ShieldCheck as ShieldIcon,
-  Tag as PriceTagIcon, Blocks as PluginIcon } from '@lucide/vue'
+  Tag as PriceTagIcon, Blocks as PluginIcon, Sparkles as StudioIcon, Gamepad2 as GameIcon } from '@lucide/vue'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import Icon from '@/components/icons/Icon.vue'
 import { FeatureFlags, isFeatureFlagEnabled, isRouteHiddenInSimpleMode, makeSidebarFlag } from '@/utils/featureFlags'
@@ -101,6 +101,8 @@ const flagSubsiteWorkspace = () => flagSubsite() && !appStore.isSubsite && canUs
 const flagSubsiteSelfApply = () => flagSubsite() && !appStore.isSubsite && appStore.subsiteSelfApplyEnabled && !canUseSubsiteWorkspace.value
 const flagTicket = makeSidebarFlag(FeatureFlags.ticket)
 const flagTeam = makeSidebarFlag(FeatureFlags.team)
+const flagStudio = makeSidebarFlag(FeatureFlags.studio)
+const flagGame = makeSidebarFlag(FeatureFlags.game)
 
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
 // withDashboard=true 时包含仪表盘（用户端），false 时不含（管理员的个人区已经有独立仪表盘入口）。
@@ -115,6 +117,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
+    { path: '/studio', label: t('nav.creativeStudio'), icon: StudioIcon, hideInSimpleMode: true, featureFlag: flagStudio },
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon, hideInSimpleMode: true },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
@@ -124,6 +127,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/affiliate/rebates', label: t('nav.cashbackHistory'), icon: OrderIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
+    { path: '/activities/game', label: t('nav.haolema'), icon: GameIcon, hideInSimpleMode: true, featureFlag: flagGame },
     { path: '/subsite-admin', label: t('nav.subsiteWorkspace'), icon: GlobeIcon, hideInSimpleMode: true, featureFlag: flagSubsiteWorkspace },
     { path: '/subsite-apply', label: t('nav.subsiteApply'), icon: ServerIcon, hideInSimpleMode: true, featureFlag: flagSubsiteSelfApply },
     { path: '/tickets', label: t('nav.tickets'), icon: TicketIcon, hideInSimpleMode: true, featureFlag: flagTicket },

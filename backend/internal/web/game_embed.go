@@ -4,6 +4,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -15,18 +16,43 @@ import (
 // Application documents are embedded static entry points, not Vue SPA routes. Never
 // fall back to the application index or old data/public overrides for this path.
 func serveEmbeddedGame(c *gin.Context, files fs.FS) bool {
+	return serveEmbeddedGameWithGates(c, files, nil, nil)
+}
+
+func serveEmbeddedGameWithGates(c *gin.Context, files fs.FS, studioEnabled, gameEnabled func(context.Context) bool) bool {
 	p := c.Request.URL.Path
 	prefix, entry := "game", "index.html"
-	if p == "/studio" || strings.HasPrefix(p, "/studio/") {
+	isStudio := p == "/studio" || strings.HasPrefix(p, "/studio/")
+	if isStudio {
 		prefix, entry = "studio", "studio.html"
 	}
 	if p == "/"+prefix {
+		if isStudio && studioEnabled != nil && !studioEnabled(c.Request.Context()) {
+			c.Header("Cache-Control", "no-store")
+			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"code": "studio_disabled", "message": "Studio is currently unavailable"})
+			return true
+		}
+		if !isStudio && gameEnabled != nil && !gameEnabled(c.Request.Context()) {
+			c.Header("Cache-Control", "no-store")
+			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"code": "game_disabled", "message": "Game center is currently unavailable"})
+			return true
+		}
 		c.Redirect(http.StatusTemporaryRedirect, "/"+prefix+"/")
 		c.Abort()
 		return true
 	}
 	if !strings.HasPrefix(p, "/"+prefix+"/") {
 		return false
+	}
+	if isStudio && studioEnabled != nil && !studioEnabled(c.Request.Context()) {
+		c.Header("Cache-Control", "no-store")
+		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"code": "studio_disabled", "message": "Studio is currently unavailable"})
+		return true
+	}
+	if !isStudio && gameEnabled != nil && !gameEnabled(c.Request.Context()) {
+		c.Header("Cache-Control", "no-store")
+		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"code": "game_disabled", "message": "Game center is currently unavailable"})
+		return true
 	}
 	if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
 		c.AbortWithStatus(405)

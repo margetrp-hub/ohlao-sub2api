@@ -34,6 +34,8 @@ export interface SubsiteBrandUpdatePayload {
   ticket_min_balance?: number
   model_plaza_description?: string
   show_main_announcements?: boolean
+  studio_enabled?: boolean
+  game_enabled?: boolean
 }
 
 export interface SubsiteVerifyDNSResult {

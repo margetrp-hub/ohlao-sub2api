@@ -177,6 +177,9 @@ type SystemSettings struct {
 	TicketEmailNotifyEnabled     bool
 	TicketMinBalance             float64
 	TeamEnabled                  bool
+	StudioEnabled                bool
+	StudioAllowPersonalProviders bool
+	GameEnabled                  bool
 	AffiliateRebateRate          float64
 	AffiliateRebateFreezeHours   int
 	AffiliateRebateDurationDays  int
@@ -433,6 +436,10 @@ type PublicSettings struct {
 	// 企业团队系统总开关（默认开启，opt-out）与自助申请门槛可见性
 	TeamEnabled          bool `json:"team_enabled"`
 	TeamSelfApplyEnabled bool `json:"team_self_apply_enabled"`
+
+	// 内置 Studio（生图/视频）与薅乐马总开关
+	StudioEnabled bool `json:"studio_enabled"`
+	GameEnabled   bool `json:"game_enabled"`
 
 	// 风控中心功能开关
 	RiskControlEnabled bool `json:"risk_control_enabled"`

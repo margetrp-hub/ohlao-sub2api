@@ -389,7 +389,19 @@
               <span class="font-semibold" style="color: var(--accent);">{{ defaultInvoiceItemName }}</span>
             </div>
             <span class="font-mono font-semibold" style="color: var(--accent);">
-              {{ t('tickets.invoice.selectedSummary', { count: invoiceForm.order_ids.length, amount: `¥${selectedInvoiceTotal.toFixed(2)}` }) }}
+              {{
+                parsedInvoiceFeeAmount > 0
+                  ? t('tickets.invoice.selectedSummaryWithFee', {
+                      count: invoiceForm.order_ids.length,
+                      ordersAmount: `¥${selectedInvoiceOrdersTotal.toFixed(2)}`,
+                      feeAmount: `¥${parsedInvoiceFeeAmount.toFixed(2)}`,
+                      amount: `¥${selectedInvoiceTotal.toFixed(2)}`,
+                    })
+                  : t('tickets.invoice.selectedSummary', {
+                      count: invoiceForm.order_ids.length,
+                      amount: `¥${selectedInvoiceTotal.toFixed(2)}`,
+                    })
+              }}
             </span>
           </div>
 
@@ -453,6 +465,28 @@
                 </span>
               </label>
             </div>
+          </div>
+
+          <!-- Extra Invoice Handling Fee (Optional) -->
+          <div class="rounded-xl border border-[var(--border)] p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-medium text-[var(--text)]">{{ t('tickets.invoice.feeAmountOptionalLabel') }}</label>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs text-[var(--muted)]">¥</span>
+                <input
+                  v-model="invoiceForm.fee_amount"
+                  type="number"
+                  min="0"
+                  max="1000000"
+                  step="0.01"
+                  class="input w-40 text-right font-mono"
+                  :placeholder="t('tickets.invoice.feeAmountPlaceholder')"
+                />
+              </div>
+            </div>
+            <p class="mt-1 text-[11px]" :class="invoiceFeeInvalid ? 'text-red-500' : 'text-[var(--muted)]'">
+              {{ invoiceFeeInvalid ? t('tickets.invoice.feeAmountInvalid') : t('tickets.invoice.feeAmountHint') }}
+            </p>
           </div>
 
           <!-- Saved Invoice Profiles Bar -->
@@ -784,15 +818,35 @@ const invoiceForm = reactive({
   company_address: '',
   company_phone: '',
   remark: '',
+  fee_amount: '',
   order_ids: [] as number[],
 })
 
-const selectedInvoiceTotal = computed(() => {
+const selectedInvoiceOrdersTotal = computed(() => {
   const picked = new Set(invoiceForm.order_ids)
   return invoiceOrders.value.reduce((acc, ord) => {
     if (!picked.has(ord.order_id)) return acc
     return acc + ord.invoiceable_amount
   }, 0)
+})
+
+const parsedInvoiceFeeAmount = computed(() => {
+  const raw = String(invoiceForm.fee_amount ?? '').trim()
+  if (raw === '') return 0
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0 || n > 1000000) return 0
+  return Math.round(n * 100) / 100
+})
+
+const invoiceFeeInvalid = computed(() => {
+  const raw = String(invoiceForm.fee_amount ?? '').trim()
+  if (raw === '') return false
+  const n = Number(raw)
+  return !Number.isFinite(n) || n < 0 || n > 1000000
+})
+
+const selectedInvoiceTotal = computed(() => {
+  return Math.round((selectedInvoiceOrdersTotal.value + parsedInvoiceFeeAmount.value) * 100) / 100
 })
 
 const canSubmitCreate = computed(() => {
@@ -803,6 +857,9 @@ const canSubmitCreate = computed(() => {
     return false
   }
   if (invoiceForm.invoice_type !== 'personal_normal' && !invoiceForm.tax_id.trim()) {
+    return false
+  }
+  if (invoiceFeeInvalid.value) {
     return false
   }
   return invoiceForm.order_ids.length > 0
@@ -1072,6 +1129,7 @@ function openCreateModal(defaultCategory: TicketCategory = 'billing'): void {
   showIpWhitelistManualTicket.value = false
   createAttachments.value = []
   invoiceForm.order_ids = []
+  invoiceForm.fee_amount = ''
   invoiceForm.remark = ''
   showMoreInvoiceFields.value = false
   showCreateModal.value = true
@@ -1104,6 +1162,7 @@ async function submitCreate(): Promise<void> {
             company_address: invoiceForm.company_address.trim() || undefined,
             company_phone: invoiceForm.company_phone.trim() || undefined,
             remark: invoiceForm.remark.trim() || undefined,
+            fee_amount: parsedInvoiceFeeAmount.value,
             save_profile: saveProfileOnSubmit.value,
             order_ids: [...invoiceForm.order_ids],
           }

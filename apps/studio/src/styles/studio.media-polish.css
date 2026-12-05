@@ -1,0 +1,212 @@
+@layer workbench {
+/* Studio UI Polish: Video cards, Image showcase, Lightbox darkroom & Embedded host harmony */
+
+html[data-studio-embedded="1"] .studioTopbar {
+  padding-inline: 14px 104px;
+  min-height: 48px;
+  height: 48px;
+}
+
+html[data-studio-embedded="1"] .brandLockup {
+  pointer-events: none;
+}
+
+html[data-studio-embedded="1"] .brandLockup .brandBackIcon {
+  display: none;
+}
+
+.studioTopbar {
+  border-bottom: 1px solid color-mix(in srgb, var(--studio-border) 82%, transparent);
+  background: color-mix(in srgb, var(--studio-surface-strong) 84%, transparent);
+}
+
+.workbenchModeSwitch button,
+.workflowModeSwitch button {
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.workbenchModeSwitch button.active {
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--studio-primary) 18%, rgba(15, 23, 42, 0.08));
+}
+
+.singlePromptBox textarea {
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.singlePromptBox textarea:focus {
+  border-color: var(--studio-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--studio-primary) 16%, transparent);
+}
+
+.singleStarterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.singleStarterLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--studio-muted);
+}
+
+.singleStarterPresetBtn {
+  border-radius: 999px !important;
+  transition: border-color 140ms ease, transform 120ms ease, color 140ms ease;
+}
+
+.singleStarterPresetBtn:hover {
+  transform: translateY(-1px);
+  border-color: var(--studio-primary);
+  color: var(--studio-primary);
+}
+
+/* Result & Video Card Enhancements */
+.resultGrid figure,
+.videoResultGrid figure {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--studio-border-strong) 75%, transparent);
+  contain: layout paint style;
+  transition: border-color 160ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.resultGrid figure:hover,
+.videoResultGrid figure:hover {
+  border-color: color-mix(in srgb, var(--studio-primary) 52%, var(--studio-border-strong));
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+}
+
+.resultGrid .resultMediaActions,
+.videoResultGrid .resultMediaActions {
+  padding: 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--studio-surface-strong) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--studio-border) 72%, transparent);
+  opacity: 0.9;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.resultGrid figure:hover .resultMediaActions,
+.videoResultGrid figure:hover .resultMediaActions {
+  opacity: 1;
+}
+
+.videoResultGrid figure .resultPreviewButton {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  padding: 0;
+  border: 0;
+  background: #0d1117;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.videoResultGrid figure video {
+  width: 100%;
+  height: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  display: block;
+}
+
+.videoResultBadge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.videoPlayOrb {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.videoResultGrid figure:hover .videoPlayOrb {
+  opacity: 0.18;
+  transform: translate(-50%, -50%) scale(0.9);
+}
+
+.resultSkeletonCard {
+  position: relative;
+  min-height: 260px;
+  border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--studio-primary) 42%, var(--studio-border));
+  background: color-mix(in srgb, var(--studio-surface-soft) 90%, transparent);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.resultSkeletonShimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    color-mix(in srgb, var(--studio-primary) 12%, transparent) 45%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: studioImageSkeleton 1.4s ease-in-out infinite;
+}
+
+.resultSkeletonLabel {
+  position: relative;
+  z-index: 1;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--studio-surface-strong) 88%, transparent);
+  color: var(--studio-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lightboxShortcutHint {
+  margin-left: auto;
+  margin-right: 12px;
+  font-size: 11.5px;
+  color: var(--studio-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .lightboxShortcutHint {
+    display: none;
+  }
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel {
+  backdrop-filter: blur(8px);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
+}
+}

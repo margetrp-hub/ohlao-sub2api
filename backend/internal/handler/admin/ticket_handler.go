@@ -32,6 +32,10 @@ type adminUpdateTicketRequest struct {
 	Priority *string `json:"priority"`
 }
 
+type adminUpdateTicketInvoiceFeeRequest struct {
+	FeeAmount float64 `json:"fee_amount"`
+}
+
 // List GET /api/v1/admin/tickets
 func (h *TicketHandler) List(c *gin.Context) {
 	page, pageSize := response.ParsePagination(c)
@@ -113,6 +117,26 @@ func (h *TicketHandler) Update(c *gin.Context) {
 		return
 	}
 	updated, err := h.ticketService.UpdateAdminTicket(c.Request.Context(), id, req.Status, req.Priority)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, updated)
+}
+
+// UpdateInvoiceFee PUT /api/v1/admin/tickets/:id/invoice-fee
+func (h *TicketHandler) UpdateInvoiceFee(c *gin.Context) {
+	id, err := strconv.ParseInt(strings.TrimSpace(c.Param("id")), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid id")
+		return
+	}
+	var req adminUpdateTicketInvoiceFeeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	updated, err := h.ticketService.UpdateAdminTicketInvoiceFee(c.Request.Context(), id, req.FeeAmount)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

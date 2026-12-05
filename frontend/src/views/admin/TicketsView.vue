@@ -245,7 +245,10 @@
                   v-if="activeTicket.invoice"
                   :invoice="activeTicket.invoice"
                   show-copy
+                  :editable-fee="activeTicket.status !== 'closed'"
+                  :saving-fee="savingInvoiceFee"
                   class="mt-3"
+                  @save-fee="handleSaveInvoiceFee"
                 />
 
                 <!-- Messages -->
@@ -381,6 +384,7 @@ const appStore = useAppStore()
 const loading = ref(false)
 const detailLoading = ref(false)
 const submitting = ref(false)
+const savingInvoiceFee = ref(false)
 const currentPage = ref(1)
 const totalPages = ref(1)
 const tickets = ref<SupportTicket[]>([])
@@ -515,6 +519,19 @@ async function changeTicketPriority(priority: TicketPriority): Promise<void> {
     appStore.showError(extractApiErrorMessage(err, 'Failed to update ticket priority'))
   } finally {
     submitting.value = false
+  }
+}
+
+async function handleSaveInvoiceFee(feeAmount: number): Promise<void> {
+  if (!activeTicket.value) return
+  savingInvoiceFee.value = true
+  try {
+    activeTicket.value = await adminTicketsAPI.updateInvoiceFee(activeTicket.value.id, feeAmount)
+    appStore.showSuccess(t('tickets.invoice.feeUpdatedSuccess'))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to update invoice fee'))
+  } finally {
+    savingInvoiceFee.value = false
   }
 }
 

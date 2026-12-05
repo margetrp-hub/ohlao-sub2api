@@ -3,6 +3,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -73,4 +74,28 @@ func TestStudioEmbeddedIsolation(t *testing.T) {
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/studio-api/history", nil))
 	require.Equal(t, "DENY", w.Header().Get("X-Frame-Options"))
+}
+
+func TestEmbeddedAppGatesAndStudioAPIBypass(t *testing.T) {
+	files := fstest.MapFS{
+		"studio/studio.html": {Data: []byte(`<html>studio</html>`)},
+		"game/index.html":    {Data: []byte(`<html>game</html>`)},
+	}
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		serveEmbeddedGameWithGates(
+			c,
+			files,
+			func(context.Context) bool { return false },
+			func(context.Context) bool { return false },
+		)
+	})
+	for _, path := range []string{"/studio", "/studio/", "/studio/studio.html", "/game", "/game/", "/game/index.html"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		require.Equal(t, http.StatusNotFound, w.Code)
+		require.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	}
+	require.True(t, shouldBypassEmbeddedFrontend("/studio-api"))
+	require.True(t, shouldBypassEmbeddedFrontend("/studio-api/gateway/config"))
 }

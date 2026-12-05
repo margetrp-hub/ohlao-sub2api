@@ -9,7 +9,7 @@
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-        <ImagePlus :size="15" />
+        <Paperclip :size="15" />
         <span>{{ t('tickets.attachment.hint', { max: maxFiles }) }}</span>
       </div>
       <label
@@ -19,7 +19,7 @@
         <input
           type="file"
           class="hidden"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf"
           multiple
           :disabled="uploading || modelValue.length >= maxFiles"
           @change="onFileSelect"
@@ -51,7 +51,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ImagePlus, X } from '@lucide/vue'
+import { Paperclip, X } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
 import { uploadTicketScreenshot, type TicketAttachment } from '@/api/tickets'
 import TicketAttachmentImage from './TicketAttachmentImage.vue'
@@ -73,8 +73,28 @@ const appStore = useAppStore()
 const uploading = ref(false)
 const dragging = ref(false)
 
-const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
-const MAX_BYTES = 5 * 1024 * 1024
+const ALLOWED_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+])
+const MAX_BYTES = 10 * 1024 * 1024
+
+function isAllowedAttachmentFile(file: File): boolean {
+  if (ALLOWED_TYPES.has(file.type)) {
+    return true
+  }
+  const lowerName = file.name.toLowerCase()
+  if (
+    lowerName.endsWith('.pdf') &&
+    (!file.type || file.type === 'application/x-pdf' || file.type === 'application/octet-stream')
+  ) {
+    return true
+  }
+  return false
+}
 
 async function handleFiles(fileList: File[] | FileList | null) {
   if (!fileList || fileList.length === 0) return
@@ -89,7 +109,7 @@ async function handleFiles(fileList: File[] | FileList | null) {
   uploading.value = true
   try {
     for (const file of files.slice(0, remaining)) {
-      if (!ALLOWED_TYPES.has(file.type)) {
+      if (!isAllowedAttachmentFile(file)) {
         appStore.showError(t('tickets.attachment.invalidType'))
         continue
       }
@@ -125,7 +145,7 @@ function onPaste(e: ClipboardEvent) {
   if (!items) return
   const images: File[] = []
   for (const item of Array.from(items)) {
-    if (item.kind === 'file' && item.type.startsWith('image/')) {
+    if (item.kind === 'file' && (item.type.startsWith('image/') || item.type === 'application/pdf')) {
       const f = item.getAsFile()
       if (f) images.push(f)
     }

@@ -267,7 +267,7 @@
               <div v-else-if="hasUpdate && !isReleaseBuild" class="space-y-2">
                 <a
                   v-if="releaseInfo"
-                  :href="releaseInfo?.html_url || RELEASE_REPO_URL"
+                  :href="publicReleaseUrl"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="group flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 transition-colors hover:bg-amber-100 dark:border-amber-800/50 dark:bg-amber-900/20 dark:hover:bg-amber-900/30"
@@ -401,8 +401,7 @@
                 <p class="rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs text-gray-600 dark:border-dark-700 dark:bg-dark-900/40 dark:text-dark-300">{{ t('version.releaseDeployHint') }}</p>
                 <!-- View release link -->
                 <a
-                  v-if="releaseInfo"
-                  :href="releaseInfo?.html_url || RELEASE_REPO_URL"
+                  :href="publicReleaseUrl"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="flex items-center justify-center gap-1 text-xs text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200"
@@ -415,8 +414,7 @@
               <!-- Priority 5: Up to date - GitHub link + version rollback -->
               <div v-else class="space-y-2">
                 <a
-                  v-if="releaseInfo"
-                  :href="releaseInfo?.html_url || RELEASE_REPO_URL"
+                  :href="publicReleaseUrl"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="flex items-center justify-center gap-2 py-2 text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200"
@@ -713,6 +711,7 @@ import { useRoute } from 'vue-router'
 
 const GITHUB_REPO = 'margetrp-hub/ohlao-sub2api'
 const RELEASE_REPO_URL = 'https://github.com/margetrp-hub/ohlao-sub2api'
+const RELEASE_LIST_URL = `${RELEASE_REPO_URL}/releases`
 const DOCKER_IMAGE = 'ghcr.io/margetrp-hub/ohlao-sub2api'
 
 const { t } = useI18n()
@@ -759,6 +758,10 @@ const displayLatestVersion = computed(() => formatReleaseVersion(latestVersion.v
 const hasUpdate = computed(() => appStore.hasUpdate)
 const versionWarning = computed(() => appStore.versionWarning)
 const releaseInfo = computed(() => appStore.releaseInfo)
+const publicReleaseUrl = computed(() => {
+  const url = String(releaseInfo.value?.html_url || '').trim()
+  return url.startsWith(`${RELEASE_REPO_URL}/releases/`) ? url : RELEASE_LIST_URL
+})
 const buildType = computed(() => appStore.buildType)
 
 // Update process states (local to this component)

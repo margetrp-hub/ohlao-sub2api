@@ -11,10 +11,7 @@ const SPOTLIGHT_SELECTOR = [
   '.pearl-monitor-card',
   '.pearl-subscription-card',
   '.monitor-overview-ribbon',
-  '.pearl-detail-panel',
-  '.pearl-account-surface',
   '.stat-card',
-  '.overview-grid > section',
   '.workspace-metrics > div',
   '.inventory-item',
   '.account-card',
@@ -28,6 +25,9 @@ export function installPearlSpotlight(root: HTMLElement | Document = document): 
   let rafId = 0
   let activeCard: HTMLElement | null = null
   let activeRect: DOMRect | null = null
+  let lastCard: HTMLElement | null = null
+  let lastX = -1
+  let lastY = -1
   let scrollMuteUntil = 0
   let pointerX = 0
   let pointerY = 0
@@ -45,7 +45,11 @@ export function installPearlSpotlight(root: HTMLElement | Document = document): 
     rafId = 0
     if (!activeCard || !activeCard.isConnected || document.hidden || reducedMotion.matches) return
     if (performance.now() < scrollMuteUntil) return
+    if (activeCard === lastCard && Math.abs(pointerX - lastX) + Math.abs(pointerY - lastY) < 6) return
     const rect = activeRect ?? (activeRect = activeCard.getBoundingClientRect())
+    lastCard = activeCard
+    lastX = pointerX
+    lastY = pointerY
     activeCard.style.setProperty('--spot-x', `${Math.round(pointerX - rect.left)}px`)
     activeCard.style.setProperty('--spot-y', `${Math.round(pointerY - rect.top)}px`)
   }
@@ -75,6 +79,7 @@ export function installPearlSpotlight(root: HTMLElement | Document = document): 
   function onPointerLeave() {
     activeCard = null
     activeRect = null
+    lastCard = null
   }
 
   root.addEventListener('pointermove', onPointerMove, { passive: true })
@@ -92,5 +97,6 @@ export function installPearlSpotlight(root: HTMLElement | Document = document): 
     }
     activeCard = null
     activeRect = null
+    lastCard = null
   }
 }

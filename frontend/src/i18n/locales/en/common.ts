@@ -212,6 +212,8 @@ export default {
     channels: 'Channels',
     availableChannels: 'Available Channels',
     modelPlaza: 'Model Plaza',
+    creativeStudio: 'AI Creative Studio',
+    haolema: 'Haolema Arena',
     subscriptions: 'Subscriptions',
     accounts: 'Accounts',
     plugins: 'Plugins',

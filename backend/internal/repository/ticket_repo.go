@@ -95,7 +95,11 @@ func (r *ticketRepository) CreateTicketAtomic(ctx context.Context, ticket *servi
 			orderNos = append(orderNos, lo.OrderNo)
 			lockedOrders = append(lockedOrders, lo)
 		}
-		totalAmount = float64(totalCents) / 100
+		feeCents := int64(math.Round(ticket.Invoice.FeeAmount * 100))
+		if feeCents < 0 {
+			return nil, service.ErrTicketInvalidInput
+		}
+		totalAmount = float64(totalCents+feeCents) / 100
 		if relatedOrderNo == "" && len(orderNos) > 0 {
 			if len(orderNos) <= 3 {
 				relatedOrderNo = strings.Join(orderNos, ", ")
@@ -137,16 +141,18 @@ func (r *ticketRepository) CreateTicketAtomic(ctx context.Context, ticket *servi
 	}
 
 	if ticket.Invoice != nil {
+		feeCents := int64(math.Round(ticket.Invoice.FeeAmount * 100))
+		feeAmount := float64(feeCents) / 100
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO support_ticket_invoices (
 				ticket_id, invoice_type, item_name, title, tax_id, receive_email,
 				bank_name, bank_account, company_address, company_phone, remark,
-				total_amount, order_count
-			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+				fee_amount, total_amount, order_count
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 		`, createdID, ticket.Invoice.InvoiceType, ticket.Invoice.ItemName, ticket.Invoice.Title,
 			ticket.Invoice.TaxID, ticket.Invoice.ReceiveEmail, ticket.Invoice.BankName,
 			ticket.Invoice.BankAccount, ticket.Invoice.CompanyAddress, ticket.Invoice.CompanyPhone,
-			ticket.Invoice.Remark, totalAmount, len(lockedOrders))
+			ticket.Invoice.Remark, feeAmount, totalAmount, len(lockedOrders))
 		if err != nil {
 			return nil, err
 		}
@@ -351,13 +357,13 @@ func (r *ticketRepository) getTicketInvoice(ctx context.Context, ticketID int64)
 		SELECT
 			invoice_type, item_name, title, tax_id, receive_email,
 			bank_name, bank_account, company_address, company_phone, remark,
-			total_amount, order_count, created_at
+			fee_amount, total_amount, order_count, created_at
 		FROM support_ticket_invoices
 		WHERE ticket_id = $1
 	`, ticketID).Scan(
 		&inv.InvoiceType, &inv.ItemName, &inv.Title, &inv.TaxID, &inv.ReceiveEmail,
 		&inv.BankName, &inv.BankAccount, &inv.CompanyAddress, &inv.CompanyPhone, &inv.Remark,
-		&inv.TotalAmount, &inv.OrderCount, &inv.CreatedAt,
+		&inv.FeeAmount, &inv.TotalAmount, &inv.OrderCount, &inv.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -379,6 +385,7 @@ func (r *ticketRepository) getTicketInvoice(ctx context.Context, ticketID int64)
 
 	inv.Orders = make([]service.TicketInvoiceOrderItem, 0, inv.OrderCount)
 	inv.OrderIDs = make([]int64, 0, inv.OrderCount)
+	var ordersCents int64
 	for oRows.Next() {
 		var item service.TicketInvoiceOrderItem
 		var paidAt sql.NullTime
@@ -389,13 +396,71 @@ func (r *ticketRepository) getTicketInvoice(ctx context.Context, ticketID int64)
 			v := paidAt.Time
 			item.PaidAt = &v
 		}
+		ordersCents += int64(math.Round(item.PayAmount * 100))
 		inv.OrderIDs = append(inv.OrderIDs, item.PaymentOrderID)
 		inv.Orders = append(inv.Orders, item)
 	}
 	if err := oRows.Err(); err != nil {
 		return nil, err
 	}
+	if len(inv.Orders) > 0 {
+		inv.OrdersAmount = float64(ordersCents) / 100
+	} else {
+		inv.OrdersAmount = math.Max(0, math.Round((inv.TotalAmount-inv.FeeAmount)*100)/100)
+	}
 	return &inv, nil
+}
+
+func (r *ticketRepository) UpdateTicketInvoiceFee(ctx context.Context, ticketID int64, feeAmount float64) (*service.SupportTicket, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var invID int64
+	err = tx.QueryRowContext(ctx, `
+		SELECT id FROM support_ticket_invoices WHERE ticket_id = $1 FOR UPDATE
+	`, ticketID).Scan(&invID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrTicketInvalidInput
+		}
+		return nil, err
+	}
+
+	var ordersCents int64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(ROUND(pay_amount * 100)), 0)::BIGINT
+		FROM support_ticket_invoice_orders
+		WHERE ticket_id = $1
+	`, ticketID).Scan(&ordersCents); err != nil {
+		return nil, err
+	}
+
+	feeCents := int64(math.Round(feeAmount * 100))
+	if feeCents < 0 || ordersCents+feeCents <= 0 {
+		return nil, service.ErrTicketInvalidInput
+	}
+	normFee := float64(feeCents) / 100
+	newTotal := float64(ordersCents+feeCents) / 100
+
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE support_ticket_invoices
+		SET fee_amount = $2, total_amount = $3
+		WHERE ticket_id = $1
+	`, ticketID, normFee, newTotal); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE support_tickets SET updated_at = NOW() WHERE id = $1
+	`, ticketID); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return r.GetTicketByID(ctx, ticketID, true)
 }
 
 func (r *ticketRepository) ListTickets(ctx context.Context, filter service.TicketListFilter) ([]service.SupportTicket, *service.TicketSummary, *pagination.PaginationResult, error) {

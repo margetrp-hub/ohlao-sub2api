@@ -42,6 +42,12 @@ const (
 	SubsiteMaxModelPlazaDescriptionRunes = 10000
 )
 
+var ErrSubsiteOwnerNotFound = infraerrors.NotFound("SUBSITE_OWNER_NOT_FOUND", "未找到该邮箱对应的注册用户")
+
+type subsiteUserEmailResolver interface {
+	ResolveUserIDByEmail(ctx context.Context, email string) (int64, error)
+}
+
 type Subsite struct {
 	ID                      int64      `json:"id"`
 	OwnerUserID             int64      `json:"owner_user_id"`
@@ -66,6 +72,10 @@ type Subsite struct {
 	CommissionFreezeDays    int        `json:"commission_freeze_days"`
 	DailyTransferLimit      float64    `json:"daily_transfer_limit"`
 	DiscountRate            float64    `json:"discount_rate"`
+	AllowStudio             bool       `json:"allow_studio"`
+	StudioEnabled           bool       `json:"studio_enabled"`
+	AllowGame               bool       `json:"allow_game"`
+	GameEnabled             bool       `json:"game_enabled"`
 	AdminNote               string     `json:"admin_note"`
 	ApprovedAt              *time.Time `json:"approved_at,omitempty"`
 	ApprovedBy              *int64     `json:"approved_by,omitempty"`
@@ -117,6 +127,10 @@ func (s *Subsite) ToTenant(domain, domainStatus string) *SubsiteTenant {
 		CommissionFreezeDays:    s.CommissionFreezeDays,
 		DailyTransferLimit:      s.DailyTransferLimit,
 		DiscountRate:            NormalizeSubsiteDiscountRate(s.DiscountRate),
+		AllowStudio:             s.AllowStudio,
+		StudioEnabled:           s.StudioEnabled,
+		AllowGame:               s.AllowGame,
+		GameEnabled:             s.GameEnabled,
 	}
 }
 
@@ -238,6 +252,7 @@ type SubsiteAuditFilter struct {
 
 type SubsiteCreateInput struct {
 	OwnerUserID          int64
+	OwnerEmail           string
 	SiteName             string
 	InitialDomain        string
 	RebateMode           string
@@ -245,6 +260,10 @@ type SubsiteCreateInput struct {
 	CommissionFreezeDays int
 	DailyTransferLimit   float64
 	DiscountRate         float64
+	AllowStudio          bool
+	StudioEnabled        bool
+	AllowGame            bool
+	GameEnabled          bool
 	AutoApprove          bool
 	AdminID              int64
 	AdminNote            string
@@ -257,6 +276,10 @@ type SubsitePolicyUpdateInput struct {
 	CommissionFreezeDays *int
 	DailyTransferLimit   *float64
 	DiscountRate         *float64
+	AllowStudio          *bool
+	StudioEnabled        *bool
+	AllowGame            *bool
+	GameEnabled          *bool
 	AdminNote            *string
 }
 
@@ -271,6 +294,8 @@ type SubsiteBrandUpdateInput struct {
 	TicketMinBalance      *float64
 	ModelPlazaDescription *string
 	ShowMainAnnouncements *bool
+	StudioEnabled         *bool
+	GameEnabled           *bool
 }
 
 const (
@@ -973,7 +998,32 @@ func (s *SubsiteService) ListSubsites(ctx context.Context, filter SubsiteListFil
 }
 
 func (s *SubsiteService) CreateSubsite(ctx context.Context, input SubsiteCreateInput, ip string) (*Subsite, error) {
-	if s == nil || s.repo == nil || input.OwnerUserID <= 0 {
+	if s == nil || s.repo == nil {
+		return nil, ErrSubsiteInvalidInput
+	}
+	if input.OwnerUserID <= 0 {
+		rawOwner := strings.TrimSpace(input.OwnerEmail)
+		if rawOwner == "" {
+			return nil, ErrSubsiteInvalidInput
+		}
+		if !strings.Contains(rawOwner, "@") {
+			if uid, err := strconv.ParseInt(rawOwner, 10, 64); err == nil && uid > 0 {
+				input.OwnerUserID = uid
+			}
+		}
+		if input.OwnerUserID <= 0 {
+			resolver, ok := s.repo.(subsiteUserEmailResolver)
+			if !ok {
+				return nil, ErrSubsiteInvalidInput
+			}
+			uid, err := resolver.ResolveUserIDByEmail(ctx, rawOwner)
+			if err != nil {
+				return nil, err
+			}
+			input.OwnerUserID = uid
+		}
+	}
+	if input.OwnerUserID <= 0 {
 		return nil, ErrSubsiteInvalidInput
 	}
 	siteName := SanitizeSubsitePlainText(input.SiteName, 120)
@@ -1026,6 +1076,10 @@ func (s *SubsiteService) CreateSubsite(ctx context.Context, input SubsiteCreateI
 		CommissionFreezeDays:  freezeDays,
 		DailyTransferLimit:    dailyLimit,
 		DiscountRate:          discountRate,
+		AllowStudio:           input.AllowStudio,
+		StudioEnabled:         input.AllowStudio && input.StudioEnabled,
+		AllowGame:             input.AllowGame,
+		GameEnabled:           input.AllowGame && input.GameEnabled,
 		AdminNote:             SanitizeSubsitePlainText(input.AdminNote, 1000),
 		ApprovedAt:            approvedAt,
 		ApprovedBy:            approvedBy,
@@ -1155,6 +1209,10 @@ func (s *SubsiteService) AdminUpdateSubsitePolicy(ctx context.Context, subsiteID
 		"commission_freeze_days": sub.CommissionFreezeDays,
 		"daily_transfer_limit":   sub.DailyTransferLimit,
 		"rebate_mode":            sub.RebateMode,
+		"allow_studio":           sub.AllowStudio,
+		"studio_enabled":         sub.StudioEnabled,
+		"allow_game":             sub.AllowGame,
+		"game_enabled":           sub.GameEnabled,
 	}, ip)
 	s.invalidateClusterCaches(ctx)
 	return sub, nil
@@ -1305,6 +1363,12 @@ func (s *SubsiteService) UpdateOwnerBranding(ctx context.Context, subsite *Subsi
 			return nil, err
 		}
 		input.ContactURL = &u
+	}
+	if input.StudioEnabled != nil && *input.StudioEnabled && !subsite.AllowStudio {
+		return nil, ErrSubsiteFeatureNotAuthorized
+	}
+	if input.GameEnabled != nil && *input.GameEnabled && !subsite.AllowGame {
+		return nil, ErrSubsiteFeatureNotAuthorized
 	}
 
 	updated, err := s.repo.UpdateSubsiteBranding(ctx, subsite.ID, input)

@@ -324,8 +324,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   inset: 0;
   z-index: 220;
   background: color-mix(in srgb, var(--overlay, rgba(12, 9, 6, 0.6)) 85%, transparent);
-  backdrop-filter: blur(8px);
-  animation: pearl-soft-enter 260ms ease-out;
+  animation: pearl-soft-enter 160ms ease-out;
 }
 .pearl-cmd-dialog {
   position: fixed;

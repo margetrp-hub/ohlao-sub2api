@@ -116,7 +116,15 @@ func (r *stubTicketRepo) CreateTicketAtomic(_ context.Context, ticket *SupportTi
 		for _, oid := range ticket.Invoice.OrderIDs {
 			r.invoicedOrders[oid] = t.TicketNo
 		}
-		invCopy.TotalAmount = float64(totalCents) / 100
+		ordersAmount := float64(totalCents) / 100
+		feeCents := int64(math.Round(ticket.Invoice.FeeAmount * 100))
+		if feeCents < 0 {
+			return nil, ErrTicketInvalidInput
+		}
+		feeAmount := float64(feeCents) / 100
+		invCopy.OrdersAmount = ordersAmount
+		invCopy.FeeAmount = feeAmount
+		invCopy.TotalAmount = float64(totalCents+feeCents) / 100
 		invCopy.OrderCount = len(invCopy.Orders)
 		invCopy.CreatedAt = now
 		t.Invoice = &invCopy
@@ -276,6 +284,27 @@ func (r *stubTicketRepo) UpdateTicketStatusOrPriority(_ context.Context, id int6
 			t.Invoice.Orders[i].Status = "released"
 		}
 	}
+	return r.cloneTicket(t, true), nil
+}
+
+func (r *stubTicketRepo) UpdateTicketInvoiceFee(_ context.Context, ticketID int64, feeAmount float64) (*SupportTicket, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.tickets[ticketID]
+	if !ok {
+		return nil, ErrTicketNotFound
+	}
+	if t.Invoice == nil {
+		return nil, ErrTicketInvalidInput
+	}
+	ordersCents := int64(math.Round(t.Invoice.OrdersAmount * 100))
+	feeCents := int64(math.Round(feeAmount * 100))
+	if feeCents < 0 || ordersCents+feeCents <= 0 {
+		return nil, ErrTicketInvalidInput
+	}
+	t.Invoice.FeeAmount = float64(feeCents) / 100
+	t.Invoice.TotalAmount = float64(ordersCents+feeCents) / 100
+	t.UpdatedAt = time.Now().UTC()
 	return r.cloneTicket(t, true), nil
 }
 
@@ -925,4 +954,134 @@ func TestTicketService_IPWhitelistCategoryRoutesToPlatformAdmin(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, adminItems, 1)
 	require.Equal(t, ipTicket.ID, adminItems[0].ID)
+}
+
+func TestTicketService_PDFAttachmentAndInvoiceFee(t *testing.T) {
+	ctx := context.Background()
+	settingSvc := NewSettingService(&stubSubsiteSettingRepo{values: map[string]string{
+		SettingKeyTicketEnabled:            "true",
+		SettingKeyTicketEmailNotifyEnabled: "true",
+		SettingKeySiteName:                 "Sub2API Demo",
+		SettingKeyFrontendURL:              "https://api.example.com",
+	}}, nil)
+	subRepo := newStubCommerceRepo()
+	subRepo.userSubsite[200] = 10
+	subSvc := NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+	repo := newStubTicketRepo()
+	now := time.Now().UTC()
+	repo.orders[701] = &InvoiceableOrder{
+		OrderID:        701,
+		OrderNo:        "PAY20261205001",
+		OrderType:      "balance",
+		PayAmount:      100.00,
+		InvoiceableAmt: 100.00,
+		PaidAt:         &now,
+		CreatedAt:      now,
+	}
+	repo.orders[702] = &InvoiceableOrder{
+		OrderID:        702,
+		OrderNo:        "PAY20261205002",
+		OrderType:      "subscription",
+		PayAmount:      49.50,
+		InvoiceableAmt: 49.50,
+		PaidAt:         &now,
+		CreatedAt:      now,
+	}
+
+	mailer := &stubTicketEmailSender{}
+	svc := NewTicketService(repo, settingSvc, nil, subSvc, &config.Config{})
+	svc.SetEmailSender(mailer)
+	tmpDir := t.TempDir()
+	svc.SetStorageDir(tmpDir)
+
+	// 1. 合法 PDF 上传放行，伪造 .pdf（HTML）与超 10MB 均拒绝
+	fakePDF := []byte("<html><script>alert(1)</script></html>")
+	_, err := svc.UploadScreenshot(ctx, 200, "evil.pdf", fakePDF)
+	require.ErrorIs(t, err, ErrTicketAttachmentInvalid)
+
+	oversizedPDF := append([]byte("%PDF-1.4\n"), bytes.Repeat([]byte{'A'}, TicketMaxAttachmentBytes)...)
+	_, err = svc.UploadScreenshot(ctx, 200, "huge.pdf", oversizedPDF)
+	require.ErrorIs(t, err, ErrTicketAttachmentInvalid)
+
+	validPDF := []byte("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n")
+	pdfAtt, err := svc.UploadScreenshot(ctx, 200, "invoice-voucher.pdf", validPDF)
+	require.NoError(t, err)
+	require.Equal(t, "application/pdf", pdfAtt.MimeType)
+	require.True(t, strings.HasSuffix(pdfAtt.StorageKey, ".pdf"))
+
+	// 2. 非法加开票手续费（负数 / NaN / 超上限）应拒绝
+	for _, invalidFee := range []float64{-1, math.NaN(), TicketMaxInvoiceFeeAmount + 1} {
+		_, err = svc.CreateUserTicket(ctx, CreateTicketInput{
+			UserID:   200,
+			Category: TicketCategoryInvoice,
+			Invoice: &CreateTicketInvoiceInput{
+				InvoiceType:  TicketInvoiceTypeCompanyNormal,
+				Title:        "星河科技",
+				TaxID:        "91310000MA1K12345X",
+				ReceiveEmail: "fin@xinghe.test",
+				FeeAmount:    invalidFee,
+				OrderIDs:     []int64{701},
+			},
+		})
+		require.ErrorIs(t, err, ErrTicketInvalidInput)
+	}
+
+	// 3. 携带加开票手续费与 PDF 附件创建开票工单 -> 订单总额 149.50 + 手续费 12.50 = 162.00
+	created, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:        200,
+		Category:      TicketCategoryInvoice,
+		AttachmentIDs: []int64{pdfAtt.ID},
+		Invoice: &CreateTicketInvoiceInput{
+			InvoiceType:  TicketInvoiceTypeCompanyNormal,
+			Title:        "星河科技有限公司",
+			TaxID:        "91310000MA1K12345X",
+			ReceiveEmail: "fin@xinghe.test",
+			FeeAmount:    12.50,
+			OrderIDs:     []int64{701, 702},
+		},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, created.Invoice)
+	require.InDelta(t, 149.50, created.Invoice.OrdersAmount, 0.001)
+	require.InDelta(t, 12.50, created.Invoice.FeeAmount, 0.001)
+	require.InDelta(t, 162.00, created.Invoice.TotalAmount, 0.001)
+	require.Len(t, created.Messages[0].Attachments, 1)
+	require.Equal(t, "application/pdf", created.Messages[0].Attachments[0].MimeType)
+	svc.WaitNotifications()
+
+	mailer.mu.Lock()
+	require.Len(t, mailer.calls, 1)
+	require.Contains(t, mailer.calls[0].body, "12.50")
+	require.Contains(t, mailer.calls[0].body, "162.00")
+	mailer.mu.Unlock()
+
+	// 用户与管理员可读取该 PDF 附件
+	openedAtt, fullPath, err := svc.OpenAttachment(ctx, 200, false, 0, created.ID, pdfAtt.ID)
+	require.NoError(t, err)
+	require.Equal(t, "application/pdf", openedAtt.MimeType)
+	require.NotEmpty(t, fullPath)
+
+	// 4. 管理员调整开票手续费 -> 重算总金额；非开票工单与已关闭工单拒绝调整
+	updated, err := svc.UpdateAdminTicketInvoiceFee(ctx, created.ID, 18.80)
+	require.NoError(t, err)
+	require.InDelta(t, 149.50, updated.Invoice.OrdersAmount, 0.001)
+	require.InDelta(t, 18.80, updated.Invoice.FeeAmount, 0.001)
+	require.InDelta(t, 168.30, updated.Invoice.TotalAmount, 0.001)
+
+	normalTicket, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "普通工单",
+		Category: TicketCategoryBilling,
+		Body:     "普通问题",
+	})
+	require.NoError(t, err)
+	_, err = svc.UpdateAdminTicketInvoiceFee(ctx, normalTicket.ID, 5)
+	require.ErrorIs(t, err, ErrTicketInvalidInput)
+
+	closedStatus := TicketStatusClosed
+	_, err = svc.UpdateAdminTicket(ctx, created.ID, &closedStatus, nil)
+	require.NoError(t, err)
+	_, err = svc.UpdateAdminTicketInvoiceFee(ctx, created.ID, 20)
+	require.ErrorIs(t, err, ErrTicketClosed)
 }

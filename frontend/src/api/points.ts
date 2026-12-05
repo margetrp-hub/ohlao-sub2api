@@ -4,7 +4,12 @@ export interface PointsAccount {
   accountId: string; balance: number; day: string; checkedIn: boolean; checkInPoints: number; checkInEnabled: boolean
   entries: { id: string; type: string; points: number; createdAt: string }[]; hasMore: boolean; limit: number; offset: number
 }
-export interface PointsPolicy { check_in_enabled: boolean; check_in_points: number }
+export interface PointsPolicy {
+  check_in_enabled: boolean
+  check_in_points: number
+  consumption_reward_enabled?: boolean
+  consumption_points_per_usd?: number
+}
 export const getPoints = async (offset = 0) => (await apiClient.get<{ account: PointsAccount }>('/user/points', { params: { offset, limit: 10 } })).data.account
 export const registerPoints = async () => (await apiClient.post<{ account: PointsAccount }>('/user/points', {})).data.account
 export const checkinPoints = async () => (await apiClient.post<{ account: PointsAccount; awarded: boolean }>('/user/points/checkin', {})).data

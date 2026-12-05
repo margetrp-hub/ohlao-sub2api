@@ -106,6 +106,7 @@ var (
 	ErrSubsiteRedeemCodeMismatch         = infraerrors.Forbidden("SUBSITE_REDEEM_CODE_MISMATCH", "redeem code does not belong to this subsite")
 	ErrSubsiteRedeemCodeNotFound         = infraerrors.NotFound("SUBSITE_REDEEM_CODE_NOT_FOUND", "subsite redeem code not found")
 	ErrSubsiteRedeemCodeNotRevocable     = infraerrors.Conflict("SUBSITE_REDEEM_CODE_NOT_REVOCABLE", "only unused subsite redeem codes can be revoked")
+	ErrSubsiteFeatureNotAuthorized       = infraerrors.Forbidden("SUBSITE_FEATURE_NOT_AUTHORIZED", "this feature has not been authorized by the main platform")
 )
 
 var subsiteHTMLTagRe = regexp.MustCompile(`<[^>]*>`)
@@ -134,6 +135,10 @@ type SubsiteTenant struct {
 	CommissionFreezeDays    int      `json:"commission_freeze_days"`
 	DailyTransferLimit      float64  `json:"daily_transfer_limit"`
 	DiscountRate            float64  `json:"discount_rate"`
+	AllowStudio             bool     `json:"allow_studio"`
+	StudioEnabled           bool     `json:"studio_enabled"`
+	AllowGame               bool     `json:"allow_game"`
+	GameEnabled             bool     `json:"game_enabled"`
 }
 
 // NormalizeSubsiteDiscountRate 归一化分站拿货折扣率，非法或空值回退为 1.0（原底价）。

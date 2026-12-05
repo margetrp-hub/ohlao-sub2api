@@ -55,6 +55,8 @@ export interface TicketInvoiceInfo {
   company_address?: string
   company_phone?: string
   remark?: string
+  orders_amount?: number
+  fee_amount?: number
   total_amount: number
   order_count: number
   order_ids?: number[]
@@ -79,6 +81,7 @@ export interface CreateTicketInvoicePayload {
   company_address?: string
   company_phone?: string
   remark?: string
+  fee_amount?: number
   save_profile?: boolean
   order_ids: number[]
 }

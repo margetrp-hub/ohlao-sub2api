@@ -125,6 +125,8 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		TicketMinBalance:     settings.TicketMinBalance,
 		TeamEnabled:          settings.TeamEnabled,
 		TeamSelfApplyEnabled: settings.TeamSelfApplyEnabled,
+		StudioEnabled:        settings.StudioEnabled,
+		GameEnabled:          settings.GameEnabled,
 
 		RiskControlEnabled: settings.RiskControlEnabled,
 

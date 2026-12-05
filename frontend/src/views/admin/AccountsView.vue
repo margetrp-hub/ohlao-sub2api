@@ -448,8 +448,16 @@
           </template>
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
-              <button @click="handleEdit(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
+              <button
+                @click="handleEdit(row)"
+                :disabled="editingAccountId === row.id"
+                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-wait disabled:opacity-60 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+              >
+                <svg v-if="editingAccountId === row.id" class="h-4 w-4 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
                 <span class="text-xs">{{ t('common.edit') }}</span>
               </button>
               <button @click="handleDelete(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400">
@@ -1935,11 +1943,19 @@ const loadAccountDetails = async (account: Pick<AccountListItem, 'id'>): Promise
   }
 }
 
+const editingAccountId = ref<number | null>(null)
+let preloadModalsTimer: ReturnType<typeof setTimeout> | null = null
 const handleEdit = async (a: AccountListItem) => {
-  const account = await loadAccountDetails(a)
-  if (!account) return
-  edAcc.value = account
-  showEdit.value = true
+  if (editingAccountId.value !== null) return
+  editingAccountId.value = a.id
+  try {
+    const account = await loadAccountDetails(a)
+    if (!account) return
+    edAcc.value = account
+    showEdit.value = true
+  } finally {
+    editingAccountId.value = null
+  }
 }
 const openMenu = (a: Account, e: MouseEvent) => {
   menu.acc = a
@@ -2662,9 +2678,20 @@ onMounted(async () => {
   } else {
     pauseAutoRefresh()
   }
+  if (typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
+    preloadModalsTimer = setTimeout(() => {
+      preloadModalsTimer = null
+      void import('@/components/account/EditAccountModal.vue')
+      void import('@/components/account/CreateAccountModal.vue')
+    }, 800)
+  }
 })
 
 onUnmounted(() => {
+  if (preloadModalsTimer !== null) {
+    clearTimeout(preloadModalsTimer)
+    preloadModalsTimer = null
+  }
   upstreamBillingRateAbortController?.abort()
   if (usageBatchFlushTimer !== null) {
     clearTimeout(usageBatchFlushTimer)

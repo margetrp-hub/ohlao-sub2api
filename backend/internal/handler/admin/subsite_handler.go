@@ -27,7 +27,8 @@ type updateSubsiteAdminConfigRequest struct {
 }
 
 type createSubsiteRequest struct {
-	OwnerUserID          int64   `json:"owner_user_id" binding:"required"`
+	OwnerUserID          int64   `json:"owner_user_id"`
+	OwnerEmail           string  `json:"owner_email"`
 	SiteName             string  `json:"site_name" binding:"required"`
 	InitialDomain        string  `json:"initial_domain"`
 	RebateMode           string  `json:"rebate_mode"`
@@ -35,6 +36,10 @@ type createSubsiteRequest struct {
 	CommissionFreezeDays int     `json:"commission_freeze_days"`
 	DailyTransferLimit   float64 `json:"daily_transfer_limit"`
 	DiscountRate         float64 `json:"discount_rate"`
+	AllowStudio          bool    `json:"allow_studio"`
+	StudioEnabled        bool    `json:"studio_enabled"`
+	AllowGame            bool    `json:"allow_game"`
+	GameEnabled          bool    `json:"game_enabled"`
 	AdminNote            string  `json:"admin_note"`
 }
 
@@ -50,6 +55,10 @@ type updateSubsitePolicyRequest struct {
 	CommissionFreezeDays *int     `json:"commission_freeze_days"`
 	DailyTransferLimit   *float64 `json:"daily_transfer_limit"`
 	DiscountRate         *float64 `json:"discount_rate"`
+	AllowStudio          *bool    `json:"allow_studio"`
+	StudioEnabled        *bool    `json:"studio_enabled"`
+	AllowGame            *bool    `json:"allow_game"`
+	GameEnabled          *bool    `json:"game_enabled"`
 	AdminNote            *string  `json:"admin_note"`
 }
 
@@ -128,8 +137,13 @@ func (h *SubsiteHandler) Create(c *gin.Context) {
 		response.BadRequest(c, "Invalid request: "+err.Error())
 		return
 	}
+	if req.OwnerUserID <= 0 && strings.TrimSpace(req.OwnerEmail) == "" {
+		response.BadRequest(c, "owner_email or owner_user_id is required")
+		return
+	}
 	sub, err := h.subsiteService.CreateSubsite(c.Request.Context(), service.SubsiteCreateInput{
 		OwnerUserID:          req.OwnerUserID,
+		OwnerEmail:           strings.TrimSpace(req.OwnerEmail),
 		SiteName:             req.SiteName,
 		InitialDomain:        req.InitialDomain,
 		RebateMode:           req.RebateMode,
@@ -137,6 +151,10 @@ func (h *SubsiteHandler) Create(c *gin.Context) {
 		CommissionFreezeDays: req.CommissionFreezeDays,
 		DailyTransferLimit:   req.DailyTransferLimit,
 		DiscountRate:         req.DiscountRate,
+		AllowStudio:          req.AllowStudio,
+		StudioEnabled:        req.StudioEnabled,
+		AllowGame:            req.AllowGame,
+		GameEnabled:          req.GameEnabled,
 		AutoApprove:          true,
 		AdminID:              currentAdminActorID(c),
 		AdminNote:            req.AdminNote,
@@ -251,6 +269,10 @@ func (h *SubsiteHandler) UpdatePolicy(c *gin.Context) {
 		CommissionFreezeDays: req.CommissionFreezeDays,
 		DailyTransferLimit:   req.DailyTransferLimit,
 		DiscountRate:         req.DiscountRate,
+		AllowStudio:          req.AllowStudio,
+		StudioEnabled:        req.StudioEnabled,
+		AllowGame:            req.AllowGame,
+		GameEnabled:          req.GameEnabled,
 		AdminNote:            req.AdminNote,
 	}, ip.GetClientIP(c))
 	if err != nil {

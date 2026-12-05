@@ -130,8 +130,9 @@
     linear-gradient(130deg, rgba(255, 255, 255, .60) 0%, rgba(255, 255, 255, .16) 38%, transparent 64%),
     linear-gradient(155deg, rgba(255, 255, 255, .66), rgba(247, 251, 255, .50));
   --lg-surface-bg:
-    linear-gradient(130deg, rgba(255, 255, 255, .50) 0%, rgba(255, 255, 255, .10) 36%, transparent 60%),
-    linear-gradient(155deg, rgba(255, 255, 255, .60), rgba(248, 251, 255, .46));
+    linear-gradient(130deg, rgba(255, 255, 255, .76) 0%, rgba(255, 255, 255, .18) 36%, transparent 60%),
+    linear-gradient(155deg, rgba(255, 255, 255, .84), rgba(248, 251, 255, .72));
+  --lg-dialog-bg: linear-gradient(160deg, rgba(255, 255, 255, .98), rgba(246, 250, 255, .96));
   --lg-table-bg: linear-gradient(160deg, rgba(255, 255, 255, .82), rgba(249, 252, 255, .74));
   --lg-surface-sub: rgba(246, 250, 255, .58);
   --lg-rim-border: rgba(255, 255, 255, .90);
@@ -193,8 +194,9 @@
     linear-gradient(130deg, rgba(255, 255, 255, .11) 0%, rgba(255, 255, 255, .02) 34%, transparent 60%),
     linear-gradient(155deg, rgba(24, 34, 54, .48), rgba(14, 20, 34, .36));
   --lg-surface-bg:
-    linear-gradient(130deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, .02) 32%, transparent 56%),
-    linear-gradient(155deg, rgba(22, 30, 48, .42), rgba(13, 18, 30, .30));
+    linear-gradient(130deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .04) 32%, transparent 56%),
+    linear-gradient(155deg, rgba(22, 30, 48, .74), rgba(13, 18, 30, .62));
+  --lg-dialog-bg: linear-gradient(160deg, rgba(18, 25, 40, .98), rgba(12, 17, 28, .96));
   --lg-table-bg: linear-gradient(160deg, rgba(19, 26, 42, .78), rgba(13, 18, 30, .68));
   --lg-surface-sub: rgba(255, 255, 255, .04);
   --lg-rim-border: rgba(255, 255, 255, .18);
@@ -303,7 +305,6 @@
   background: var(--lg-surface-bg);
   border-color: var(--lg-rim-border);
   border-radius: var(--radius-panel);
-  backdrop-filter: blur(8px) saturate(140%);
   box-shadow: var(--lg-glass-shadow);
   contain: layout style;
 }
@@ -312,7 +313,6 @@
   background: var(--lg-surface-bg);
   border-color: var(--lg-rim-border);
   border-radius: 20px;
-  backdrop-filter: blur(8px) saturate(140%);
   box-shadow: var(--lg-glass-shadow);
 }
 
@@ -343,7 +343,6 @@
   background: var(--wallet-surface);
   border-color: var(--wallet-border);
   border-radius: var(--radius-panel);
-  backdrop-filter: blur(14px) saturate(160%);
   color: var(--wallet-text);
   box-shadow: var(--lg-hero-shadow);
 }
@@ -589,7 +588,6 @@
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .po-updated {
   background: var(--lg-surface-sub);
   border-color: var(--lg-rim-border);
-  backdrop-filter: blur(12px) saturate(155%);
   box-shadow: inset 0 1px 0 var(--lg-rim-border);
 }
 
@@ -597,11 +595,19 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--success, #0d8a64) 24%, transparent);
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel, .pearl-dialog, .pearl-analytics-dialog, .pearl-ann-popover, .pearl-account-popover) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel, .pearl-ann-popover, .pearl-account-popover) {
   background: var(--lg-glass-bg);
   border-color: var(--lg-rim-border);
   border-radius: 24px;
-  backdrop-filter: blur(20px) saturate(175%);
+  backdrop-filter: blur(10px) saturate(135%);
+  box-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-dialog, .pearl-analytics-dialog) {
+  background: var(--lg-dialog-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: 24px;
+  backdrop-filter: none;
   box-shadow: var(--lg-glass-shadow);
 }
 
@@ -626,7 +632,7 @@
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-mobile-navigation {
   background: var(--lg-rail-bg);
   border-right: 1px solid var(--lg-rail-border);
-  backdrop-filter: blur(20px) saturate(175%);
+  backdrop-filter: blur(10px) saturate(135%);
   color: var(--lg-rail-text);
 }
 
@@ -706,7 +712,7 @@
     border-radius: 28px;
     border: 1px solid var(--lg-rail-border);
     background: var(--lg-rail-bg);
-    backdrop-filter: blur(20px) saturate(175%);
+    backdrop-filter: blur(10px) saturate(135%);
     box-shadow: var(--lg-rail-shadow);
     color: var(--lg-rail-text);
     overflow: hidden;
@@ -720,7 +726,7 @@
     border-radius: 9999px;
     border: 1px solid var(--lg-rim-border);
     background: var(--lg-glass-bg);
-    backdrop-filter: blur(20px) saturate(175%);
+    backdrop-filter: blur(10px) saturate(135%);
     box-shadow: var(--lg-glass-shadow);
   }
 }
@@ -745,7 +751,6 @@
   border: 1px solid var(--lg-rim-border);
   border-radius: var(--radius-panel);
   background: var(--lg-surface-bg);
-  backdrop-filter: blur(14px) saturate(160%);
   box-shadow: var(--lg-glass-shadow);
 }
 
@@ -767,7 +772,6 @@
   border: 1px solid var(--lg-rim-border);
   border-radius: var(--radius-panel);
   background: var(--lg-surface-bg);
-  backdrop-filter: blur(14px) saturate(160%);
   box-shadow: var(--lg-glass-shadow);
 }
 
@@ -826,7 +830,7 @@
     border-radius: 28px;
     border: 1px solid var(--lg-rim-border);
     background: var(--lg-glass-bg);
-    backdrop-filter: blur(20px) saturate(175%);
+    backdrop-filter: blur(10px) saturate(135%);
     box-shadow: var(--lg-glass-shadow);
   }
 }
@@ -1228,7 +1232,4 @@
 :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main :is(.platform-card, .session-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card):hover {
   box-shadow: none;
   border-color: color-mix(in srgb, var(--text) 48%, var(--border));
-}
-:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card)::after {
-  background: radial-gradient(200px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--text) 48%, transparent), transparent 65%);
 }

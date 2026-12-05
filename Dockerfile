@@ -43,6 +43,27 @@ COPY frontend/ ./
 COPY docs/legal/ /app/docs/legal/
 RUN pnpm run build
 
+# Build embedded pure-Go Studio UI & Haolema Arena SPA (kept separate from main frontend build)
+WORKDIR /app/apps/studio
+COPY apps/studio/package.json apps/studio/package-lock.json ./
+RUN --mount=type=cache,id=sub2api-npm-cache,target=/root/.npm \
+    if [ -n "${NPM_CONFIG_REGISTRY}" ]; then npm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
+    npm ci
+COPY apps/studio/ ./
+RUN npm run build:studio && test ! -f dist/admin.html && \
+    rm -rf /app/backend/internal/web/dist/studio && \
+    cp -r dist /app/backend/internal/web/dist/studio
+
+WORKDIR /app/apps/haolema
+COPY apps/haolema/package.json ./
+RUN --mount=type=cache,id=sub2api-npm-cache,target=/root/.npm \
+    if [ -n "${NPM_CONFIG_REGISTRY}" ]; then npm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
+    npm install
+COPY apps/haolema/ ./
+RUN npm run build && \
+    rm -rf /app/backend/internal/web/dist/game && \
+    cp -r dist /app/backend/internal/web/dist/game
+
 # -----------------------------------------------------------------------------
 # Stage 2: Backend Builder
 # -----------------------------------------------------------------------------
@@ -67,6 +88,9 @@ ENV GOSUMDB=${GOSUMDB}
 
 # Install build dependencies
 RUN apk add --no-cache git ca-certificates tzdata
+
+# Copy local embedded Studio Go module + backend go.mod for reproducible mod download
+COPY apps/studio/server-go/ /app/apps/studio/server-go/
 
 WORKDIR /app/backend
 

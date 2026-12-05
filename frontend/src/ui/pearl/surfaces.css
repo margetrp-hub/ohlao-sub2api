@@ -396,7 +396,7 @@
   :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-track {
     background: transparent;
   }
-  /* State 0: completely invisible at rest (zero visual noise, zero track slot) */
+  /* State 0: gentle resident scrollbar thumb without polling DOM scroll/hover state */
   :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb,
   :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
     min-height: 40px;
@@ -404,16 +404,11 @@
     border: 2px solid transparent;
     border-radius: 9999px;
     background-clip: content-box;
-    background-color: transparent;
+    background-color: rgba(100, 116, 139, 0.34);
   }
-  /* State 1: emerge only during scroll or scrollbar-edge approach (never on plain inner hover) */
-  :root[data-ui-theme='pearl'][data-palette]:is([data-scrollbar-active='true'], [data-scrollbar-edge='true'])::-webkit-scrollbar-thumb,
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide):is([data-scrolling='true'], [data-scrollbar-near='true'])::-webkit-scrollbar-thumb {
-    background-color: rgba(71, 85, 105, 0.36);
-  }
-  :root[data-ui-theme='pearl'][data-palette][data-theme='dark']:is([data-scrollbar-active='true'], [data-scrollbar-edge='true'])::-webkit-scrollbar-thumb,
-  :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide):is([data-scrolling='true'], [data-scrollbar-near='true'])::-webkit-scrollbar-thumb {
-    background-color: rgba(196, 212, 236, 0.30);
+  :root[data-ui-theme='pearl'][data-palette][data-theme='dark']::-webkit-scrollbar-thumb,
+  :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.32);
   }
   /* State 2: thumb hover & drag highlight per palette */
   :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb:hover,
@@ -482,11 +477,7 @@
   :root[data-ui-theme='pearl'][data-palette],
   :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
     scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-  :root[data-ui-theme='pearl'][data-palette]:is([data-scrollbar-active='true'], [data-scrollbar-edge='true']),
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide):is([data-scrolling='true'], [data-scrollbar-near='true']) {
-    scrollbar-color: color-mix(in srgb, var(--muted) 44%, transparent) transparent;
+    scrollbar-color: color-mix(in srgb, var(--muted) 42%, transparent) transparent;
   }
   @media (prefers-contrast: more) {
     :root[data-ui-theme='pearl'][data-palette],

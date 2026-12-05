@@ -100,6 +100,50 @@ func (h *UsageHandler) PointsPolicy(c *gin.Context) {
 	response.Success(c, p)
 }
 
+func (h *UsageHandler) LotteryPolicy(c *gin.Context) {
+	if c.Request.Method == "PUT" {
+		var p service.LotteryPolicy
+		if err := c.ShouldBindJSON(&p); err != nil {
+			response.BadRequest(c, "扭蛋设置无效")
+			return
+		}
+		if err := h.usageService.SaveLotteryPolicy(c.Request.Context(), p); err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+	}
+	p, err := h.usageService.GetLotteryPolicy(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, p)
+}
+
+func (h *UsageHandler) LotteryDraws(c *gin.Context) {
+	limit, e1 := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	offset, e2 := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	if e1 != nil || e2 != nil {
+		response.BadRequest(c, "分页无效")
+		return
+	}
+	var userIDFilter *int64
+	if raw := c.Query("user_id"); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed <= 0 {
+			response.BadRequest(c, "user_id 无效")
+			return
+		}
+		userIDFilter = &parsed
+	}
+	data, err := h.usageService.ListLotteryDraws(c.Request.Context(), userIDFilter, limit, offset)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, data)
+}
+
 // This credential belongs only to the trusted external points bridge. It cannot be used as
 // a user session or API key. Browser requests are never accepted on this bridge.
 func PointsBridgeAuth() gin.HandlerFunc {

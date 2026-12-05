@@ -60,7 +60,7 @@
   to { opacity: 1; transform: scaleY(1); }
 }
 
-/* 3. Dual-layer pointer spotlight + 1px optical rim bevel on primary workspace cards */
+/* 3. Pointer spotlight on primary workspace cards */
 :root[data-ui-theme='pearl'][data-palette] :is(
   [data-pearl-spotlight],
   .platform-card,
@@ -70,10 +70,7 @@
   .pearl-monitor-card,
   .pearl-subscription-card,
   .monitor-overview-ribbon,
-  .pearl-detail-panel,
-  .pearl-account-surface,
-  .stat-card,
-  .overview-grid > section
+  .stat-card
 ) {
   position: relative;
   overflow: hidden;
@@ -90,10 +87,7 @@
     .channel-card,
     .pearl-subscription-card,
     .monitor-overview-ribbon,
-    .pearl-detail-panel,
-    .pearl-account-surface,
-    .stat-card,
-    .overview-grid > section
+    .stat-card
   ):not(.pearl-monitor-card)::before {
     content: '';
     position: absolute;
@@ -118,64 +112,8 @@
     .channel-card,
     .pearl-subscription-card,
     .monitor-overview-ribbon,
-    .pearl-detail-panel,
-    .pearl-account-surface,
-    .stat-card,
-    .overview-grid > section
+    .stat-card
   ):not(.pearl-monitor-card):hover::before {
-    opacity: 1;
-  }
-
-  /* 1px optical rim glow via mask-composite across ALL cards including .pearl-monitor-card */
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    [data-pearl-spotlight],
-    .platform-card,
-    .session-card,
-    .wallet-card,
-    .channel-card,
-    .pearl-monitor-card,
-    .pearl-subscription-card,
-    .monitor-overview-ribbon,
-    .pearl-detail-panel,
-    .pearl-account-surface,
-    .stat-card,
-    .overview-grid > section
-  )::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    border-radius: inherit;
-    padding: 1px;
-    background: radial-gradient(
-      240px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-      color-mix(in srgb, var(--platform-color, var(--accent)) 62%, #ffffff),
-      color-mix(in srgb, var(--platform-color, var(--accent)) 18%, transparent) 46%,
-      transparent 74%
-    );
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    opacity: 0;
-    transition: opacity 220ms var(--craft-spring);
-  }
-
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    [data-pearl-spotlight],
-    .platform-card,
-    .session-card,
-    .wallet-card,
-    .channel-card,
-    .pearl-monitor-card,
-    .pearl-subscription-card,
-    .monitor-overview-ribbon,
-    .pearl-detail-panel,
-    .pearl-account-surface,
-    .stat-card,
-    .overview-grid > section
-  ):hover::after {
     opacity: 1;
   }
 
@@ -202,10 +140,7 @@
   .pearl-monitor-card,
   .pearl-subscription-card,
   .monitor-overview-ribbon,
-  .pearl-detail-panel,
-  .pearl-account-surface,
-  .stat-card,
-  .overview-grid > section
+  .stat-card
 ) > :not(.pearl-card-topo) {
   position: relative;
   z-index: 1;
@@ -379,27 +314,8 @@ html[data-ui-theme='pearl'] :is(.modal-content, .select-dropdown) {
     .pearl-monitor-card,
     .pearl-subscription-card,
     .monitor-overview-ribbon,
-    .pearl-detail-panel,
-    .pearl-account-surface,
-    .stat-card,
-    .overview-grid > section
+    .stat-card
   ):hover {
     transform: none !important;
-  }
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    [data-pearl-spotlight],
-    .platform-card,
-    .session-card,
-    .wallet-card,
-    .channel-card,
-    .pearl-monitor-card,
-    .pearl-subscription-card,
-    .monitor-overview-ribbon,
-    .pearl-detail-panel,
-    .pearl-account-surface,
-    .stat-card,
-    .overview-grid > section
-  )::after {
-    display: none;
   }
 }

@@ -38,12 +38,14 @@ type PublicSettingsProvider interface {
 
 // FrontendServer serves the embedded frontend with settings injection
 type FrontendServer struct {
-	distFS      fs.FS
-	fileServer  http.Handler
-	baseHTML    []byte
-	cache       *HTMLCache
-	settings    PublicSettingsProvider
-	overrideDir string // local file override directory
+	distFS            fs.FS
+	fileServer        http.Handler
+	baseHTML          []byte
+	cache             *HTMLCache
+	settings          PublicSettingsProvider
+	overrideDir       string // local file override directory
+	studioEnabledGate func(context.Context) bool
+	gameEnabledGate   func(context.Context) bool
 }
 
 // NewFrontendServer creates a new frontend server with settings injection
@@ -85,11 +87,20 @@ func (s *FrontendServer) InvalidateCache() {
 	}
 }
 
+// SetEmbeddedAppGates registers optional dynamic enablement gates for /studio/* and /game/*.
+func (s *FrontendServer) SetEmbeddedAppGates(studioEnabled, gameEnabled func(context.Context) bool) {
+	if s == nil {
+		return
+	}
+	s.studioEnabledGate = studioEnabled
+	s.gameEnabledGate = gameEnabled
+}
+
 // Middleware returns the Gin middleware handler
 func (s *FrontendServer) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
-		if serveEmbeddedGame(c, s.distFS) {
+		if serveEmbeddedGameWithGates(c, s.distFS, s.studioEnabledGate, s.gameEnabledGate) {
 			return
 		}
 
@@ -455,6 +466,8 @@ func shouldBypassEmbeddedFrontend(path string) bool {
 	trimmed := strings.TrimSpace(path)
 	return strings.HasPrefix(trimmed, "/api/") ||
 		strings.HasPrefix(trimmed, "/internal/") ||
+		trimmed == "/studio-api" ||
+		strings.HasPrefix(trimmed, "/studio-api/") ||
 		trimmed == "/.well-known/oauth-protected-resource" ||
 		trimmed == "/.well-known/oauth-protected-resource/api/v1/mcp" ||
 		trimmed == "/.well-known/oauth-authorization-server" ||

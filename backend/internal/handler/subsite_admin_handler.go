@@ -34,6 +34,8 @@ type updateSubsiteBrandingRequest struct {
 	TicketMinBalance      *float64 `json:"ticket_min_balance"`
 	ModelPlazaDescription *string  `json:"model_plaza_description"`
 	ShowMainAnnouncements *bool    `json:"show_main_announcements"`
+	StudioEnabled         *bool    `json:"studio_enabled"`
+	GameEnabled           *bool    `json:"game_enabled"`
 }
 
 type addSubsiteDomainRequest struct {
@@ -100,6 +102,8 @@ func (h *SubsiteAdminHandler) UpdateBranding(c *gin.Context) {
 		TicketMinBalance:      req.TicketMinBalance,
 		ModelPlazaDescription: req.ModelPlazaDescription,
 		ShowMainAnnouncements: req.ShowMainAnnouncements,
+		StudioEnabled:         req.StudioEnabled,
+		GameEnabled:           req.GameEnabled,
 	}, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)

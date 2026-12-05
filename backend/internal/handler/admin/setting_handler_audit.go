@@ -615,6 +615,15 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.TeamEnabled != after.TeamEnabled {
 		changed = append(changed, "team_enabled")
 	}
+	if before.StudioEnabled != after.StudioEnabled {
+		changed = append(changed, "studio_enabled")
+	}
+	if before.StudioAllowPersonalProviders != after.StudioAllowPersonalProviders {
+		changed = append(changed, "studio_allow_personal_providers")
+	}
+	if before.GameEnabled != after.GameEnabled {
+		changed = append(changed, "game_enabled")
+	}
 	if before.RiskControlEnabled != after.RiskControlEnabled {
 		changed = append(changed, "risk_control_enabled")
 	}

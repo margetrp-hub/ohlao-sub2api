@@ -209,4 +209,31 @@ describe('VersionBadge Pearl update entry', () => {
     render(false)
     expect(wrapper.get('button').text()).toContain('v0.2.26-OL.1.2')
   })
+
+  it('points the view release link to the public releases page when releaseInfo is absent or non-public', async () => {
+    app.currentVersion = '0.2.26+OL.1.10'
+    app.hasUpdate = false
+    app.releaseInfo = {
+      name: 'Private',
+      body: '',
+      published_at: '2026-12-05T05:17:42Z',
+      html_url: 'https://github.com/margetrp-hub/private-mirror/releases/tag/v0.2.26-OL.1.10',
+      assets: []
+    }
+    render(false)
+    await wrapper.get('button').trigger('click')
+    const link = panel().get('a[target="_blank"]')
+    expect(link.attributes('href')).toBe('https://github.com/margetrp-hub/ohlao-sub2api/releases')
+
+    wrapper.unmount()
+    app.releaseInfo = {
+      ...app.releaseInfo,
+      html_url: 'https://github.com/margetrp-hub/ohlao-sub2api/releases/tag/v0.2.27-OL.1.0'
+    }
+    render(false)
+    await wrapper.get('button').trigger('click')
+    expect(panel().get('a[target="_blank"]').attributes('href')).toBe(
+      'https://github.com/margetrp-hub/ohlao-sub2api/releases/tag/v0.2.27-OL.1.0'
+    )
+  })
 })

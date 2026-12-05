@@ -28,6 +28,9 @@ func NewFrontendServer(settingsProvider PublicSettingsProvider) (*FrontendServer
 // InvalidateCache is a no-op for non-embed builds
 func (s *FrontendServer) InvalidateCache() {}
 
+// SetEmbeddedAppGates is a no-op for non-embed builds
+func (s *FrontendServer) SetEmbeddedAppGates(studioEnabled, gameEnabled func(context.Context) bool) {}
+
 // Middleware returns a handler that returns 404 for non-embed builds
 func (s *FrontendServer) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {

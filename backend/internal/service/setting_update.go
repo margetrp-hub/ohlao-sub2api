@@ -460,6 +460,11 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	// 企业团队系统总开关
 	updates[SettingKeyTeamEnabled] = strconv.FormatBool(settings.TeamEnabled)
 
+	// 内置 AI 创作台与薅乐马总开关
+	updates[SettingKeyStudioEnabled] = strconv.FormatBool(settings.StudioEnabled)
+	updates[SettingKeyStudioAllowPersonalProviders] = strconv.FormatBool(settings.StudioAllowPersonalProviders)
+	updates[SettingKeyGameEnabled] = strconv.FormatBool(settings.GameEnabled)
+
 	// 风控中心功能开关
 	updates[SettingKeyRiskControlEnabled] = strconv.FormatBool(settings.RiskControlEnabled)
 

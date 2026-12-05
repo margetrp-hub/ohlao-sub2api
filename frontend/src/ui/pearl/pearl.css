@@ -83,7 +83,8 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-nav-collapsed .pearl-sidebar-sticky { padding-inline: 10px; }
 .pearl-nav-collapsed .pearl-sidebar-label { display: none; }
 .pearl-nav-collapsed :is(.pearl-brand,.pearl-nav-item,.pearl-profile) { justify-content: center; padding-inline: 0; }
-.pearl-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px var(--content-inset); border-bottom: 1px solid var(--border); background: color-mix(in srgb,var(--canvas) 88%,transparent); backdrop-filter: blur(12px); }
+.pearl-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px var(--content-inset); border-bottom: 1px solid var(--border); background: color-mix(in srgb,var(--canvas) 92%,transparent); backdrop-filter: blur(8px); }
+.pearl-shell:has(.game-frame, .studio-shell) .pearl-header { backdrop-filter: none; background: var(--surface); }
 .pearl-header-context, .pearl-header-tools, .pearl-breadcrumb, .pearl-appearance { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pearl-header-context { flex: 1 1 auto; }
 .pearl-header-tools { flex: 0 1 auto; max-width: min(700px, 68vw); justify-content: flex-end; margin-left: auto; }

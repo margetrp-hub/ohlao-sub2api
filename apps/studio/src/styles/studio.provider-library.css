@@ -1,0 +1,568 @@
+@layer workbench {
+.settingsOverlay {
+  animation: providerOverlayIn 180ms var(--studio-ease, ease) both;
+}
+
+.settingsDialog {
+  animation: providerDialogIn 220ms var(--studio-ease, ease) both;
+}
+
+@keyframes providerOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes providerDialogIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.providerLibrary {
+  display: grid;
+  gap: 9px;
+  margin: 10px 0 12px;
+  padding: 12px;
+  border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-card, 11px);
+  background: var(--studio-surface-soft);
+}
+
+.providerLibraryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.providerLibraryHead > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.providerLibraryHead strong {
+  color: var(--studio-text-strong);
+  font-size: 14px;
+  font-weight: 950;
+}
+
+.providerLibraryHead span {
+  color: var(--studio-muted);
+  font-size: 11px;
+  font-weight: 760;
+}
+
+.providerLibraryHeadActions {
+  min-width: auto !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px !important;
+}
+
+.providerLibraryStartButton,
+.providerLibraryNewButton {
+  min-height: 32px !important;
+  padding: 0 10px !important;
+  border: 1px solid color-mix(in srgb, var(--studio-primary) 38%, var(--studio-border));
+  border-radius: var(--studio-radius-control, 11px);
+  background: color-mix(in srgb, var(--studio-primary) 12%, var(--studio-surface));
+  color: var(--studio-primary);
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  transition: background 160ms var(--studio-ease, ease), border-color 160ms var(--studio-ease, ease), color 160ms var(--studio-ease, ease), transform 160ms var(--studio-ease, ease) !important;
+}
+
+.providerLibraryStartButton {
+  padding: 0 9px !important;
+  border: 1px solid var(--studio-border) !important;
+  border-radius: var(--studio-radius-control, 11px) !important;
+  background: var(--studio-surface-strong) !important;
+  color: var(--studio-text) !important;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.providerLibraryStartButton:hover,
+.providerLibraryNewButton:hover {
+  transform: translateY(-1px) !important;
+}
+
+.providerLibraryNewButton:hover {
+  border-color: var(--studio-primary);
+  background: color-mix(in srgb, var(--studio-primary) 19%, var(--studio-surface));
+}
+
+.providerLibraryStartButton:hover {
+  border-color: var(--studio-border-strong) !important;
+  color: var(--studio-primary) !important;
+}
+
+.providerLibrarySearch {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-control, 11px);
+  background: var(--studio-surface-strong);
+  color: var(--studio-muted);
+}
+
+.providerLibrarySearch:focus-within {
+  border-color: color-mix(in srgb, var(--studio-primary) 55%, var(--studio-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--studio-primary) 12%, transparent);
+}
+
+.settingsDialog .providerLibrarySearch input {
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.settingsDialog .providerLibrarySearch input:focus {
+  outline: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.providerLibraryList {
+  display: grid;
+  gap: 6px;
+  max-height: 188px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--studio-muted) 48%, transparent) transparent;
+}
+
+.providerLibraryList::-webkit-scrollbar {
+  width: 6px;
+}
+
+.providerLibraryList::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.providerLibraryList::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--studio-muted) 48%, transparent);
+}
+
+.providerLibraryItem {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: var(--studio-radius-control, 11px);
+  background: color-mix(in srgb, var(--studio-surface-strong) 54%, transparent);
+}
+
+.providerLibraryItem.isSelected {
+  border-color: color-mix(in srgb, var(--studio-primary) 42%, var(--studio-border));
+  background: color-mix(in srgb, var(--studio-primary) 8%, var(--studio-surface-strong));
+}
+
+.providerLibraryItemMain {
+  min-width: 0;
+  min-height: 42px !important;
+  justify-content: flex-start !important;
+  padding: 4px 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--studio-text) !important;
+  text-align: left;
+  transform: none !important;
+}
+
+.providerLibraryItemMain:hover {
+  transform: none !important;
+  color: var(--studio-text-strong) !important;
+}
+
+.providerLibraryItemIcon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--studio-primary) 28%, var(--studio-border));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--studio-primary) 10%, transparent);
+  color: var(--studio-primary);
+}
+
+.providerLibraryItemText {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.providerLibraryItemText strong,
+.providerLibraryItemText small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.providerLibraryItemText strong {
+  color: var(--studio-text-strong);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.providerLibraryItemText small {
+  color: var(--studio-muted);
+  font-size: 10.5px;
+  font-weight: 720;
+}
+
+.providerLibraryActive,
+.providerLibraryItemActions {
+  display: inline-flex;
+  align-items: center;
+}
+
+.providerLibraryActive {
+  gap: 3px;
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--studio-primary) 12%, transparent);
+  color: var(--studio-primary);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.providerLibraryItemActions {
+  gap: 3px;
+}
+
+.providerLibraryItemActions button {
+  width: 28px;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--studio-muted) !important;
+  transform: none !important;
+}
+
+.providerLibraryItemActions button:hover {
+  border-color: var(--studio-border) !important;
+  background: var(--studio-surface-hover) !important;
+  color: var(--studio-primary) !important;
+  transform: none !important;
+}
+
+.providerLibraryItemActions button.danger:hover {
+  color: var(--studio-danger) !important;
+}
+
+.providerLibraryEmpty {
+  padding: 16px 10px;
+  border: 1px dashed var(--studio-border);
+  border-radius: var(--studio-radius-control, 11px);
+  color: var(--studio-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.providerAssistantRoute {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 11px 2px 1px;
+  border-top: 1px solid color-mix(in srgb, var(--studio-border) 82%, transparent);
+}
+
+.providerAssistantRouteHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 108px;
+}
+
+.providerAssistantRouteHead > span {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--studio-primary) 13%, transparent);
+  color: var(--studio-primary);
+}
+
+.providerAssistantRouteHead strong {
+  color: var(--studio-text-strong);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.providerAssistantRouteHeadText {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.providerAssistantRouteHeadText small {
+  color: var(--studio-muted);
+  font-size: 10px;
+  font-weight: 760;
+  white-space: nowrap;
+}
+
+.providerAssistantRouteFields {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(140px, 0.85fr) minmax(180px, 1.15fr);
+  gap: 8px;
+}
+
+.providerAssistantRouteFields label {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.providerAssistantRouteFields label > span {
+  color: var(--studio-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.providerAssistantRouteFields select,
+.providerAssistantRouteFields input {
+  min-width: 0;
+  min-height: 36px !important;
+  height: 36px !important;
+  border-radius: var(--studio-radius-control, 11px) !important;
+}
+
+.providerAssistantRouteFields select + input {
+  margin-top: 5px;
+}
+
+.providerAssistantRouteEmpty {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px dashed var(--studio-border);
+  border-radius: var(--studio-radius-control, 11px);
+  color: var(--studio-muted);
+  font-size: 11px;
+  font-weight: 760;
+}
+
+.providerLibraryFeedback {
+  margin: -4px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--studio-primary) 30%, var(--studio-border));
+  border-radius: var(--studio-radius-control, 11px);
+  background: color-mix(in srgb, var(--studio-primary) 8%, var(--studio-surface-soft));
+  color: var(--studio-primary);
+  font-size: 11px;
+  font-weight: 820;
+}
+
+.providerEditorFeedback {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--studio-primary) 30%, var(--studio-border));
+  border-radius: var(--studio-radius-control, 11px);
+  background: color-mix(in srgb, var(--studio-primary) 8%, var(--studio-surface-soft));
+  color: var(--studio-primary);
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.providerIdentityFields {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.providerNameField {
+  grid-column: 1 / -1;
+}
+
+.providerAuthMode {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.providerAuthMode > span {
+  color: var(--studio-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.providerAuthMode > div {
+  width: fit-content;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--studio-border);
+  border-radius: var(--studio-radius-control, 11px);
+  background: var(--studio-surface-soft);
+}
+
+.providerAuthMode button {
+  min-height: 32px !important;
+  padding: 0 10px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--studio-muted) !important;
+  font-size: 11px;
+  font-weight: 850;
+  transform: none !important;
+}
+
+.providerAuthMode button.isActive {
+  background: var(--studio-surface-strong) !important;
+  color: var(--studio-primary) !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.providerAuthMode button:disabled {
+  opacity: 0.45;
+}
+
+:root[data-theme="dark"] .settingsOverlay {
+  background: rgba(0, 0, 0, 0.56);
+}
+
+:root[data-theme="dark"] .settingsDialog {
+  border-color: var(--studio-border-strong);
+  background: #1a1c20;
+  color: var(--studio-text);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme="dark"] .settingsDialog input,
+:root[data-theme="dark"] .settingsDialog select,
+:root[data-theme="dark"] .settingsDialog textarea {
+  border-color: var(--studio-border-strong) !important;
+  background: #141619 !important;
+  color: var(--studio-text) !important;
+  -webkit-text-fill-color: var(--studio-text) !important;
+}
+
+:root[data-theme="dark"] .settingsDialog input::placeholder {
+  color: var(--studio-muted) !important;
+  -webkit-text-fill-color: var(--studio-muted) !important;
+}
+
+:root[data-theme="dark"] .settingsDialog input:focus,
+:root[data-theme="dark"] .settingsDialog select:focus,
+:root[data-theme="dark"] .settingsDialog textarea:focus {
+  border-color: var(--studio-primary) !important;
+  background: #181b20 !important;
+  box-shadow: 0 0 0 3px rgba(62, 196, 182, 0.16) !important;
+}
+
+:root[data-theme="dark"] .settingsDialog option {
+  background: #1a1c20;
+  color: #f3f2ee;
+}
+
+:root[data-theme="dark"] .providerLibrary,
+:root[data-theme="dark"] .settingsCallConfig,
+:root[data-theme="dark"] .settingsModelSync {
+  border-color: var(--studio-border) !important;
+  background: #23262c !important;
+}
+
+:root[data-theme="dark"] .providerLibrarySearch,
+:root[data-theme="dark"] .providerLibraryItem {
+  background: #141619 !important;
+}
+
+:root[data-theme="dark"] .providerLibraryItem.isSelected {
+  border-color: rgba(62, 196, 182, 0.48) !important;
+  background: rgba(62, 196, 182, 0.10) !important;
+}
+
+:root[data-theme="dark"] .providerLibraryNewButton {
+  background: rgba(62, 196, 182, 0.12) !important;
+  color: #5ed4c7 !important;
+}
+
+:root[data-theme="dark"] .providerLibraryStartButton {
+  border-color: var(--studio-border-strong) !important;
+  background: #23262c !important;
+  color: var(--studio-text) !important;
+}
+
+:root[data-theme="dark"] .keyList button,
+:root[data-theme="dark"] .settingsEmpty {
+  border-color: var(--studio-border) !important;
+  background: #141619 !important;
+  color: var(--studio-text) !important;
+}
+
+:root[data-theme="dark"] .loginInlineButton,
+:root[data-theme="dark"] .settingsActions .secondaryAction {
+  border-color: var(--studio-border-strong) !important;
+  background: #23262c !important;
+  color: var(--studio-text) !important;
+}
+
+:root[data-theme="dark"] .settingsActions {
+  border-top-color: var(--studio-border);
+  background: rgba(26, 28, 32, 0.96);
+}
+
+:root[data-theme="dark"] .settingsActions .primaryAction {
+  border-color: transparent !important;
+  background: var(--studio-cta-bg, #2ca89b) !important;
+  color: var(--studio-on-primary, #ffffff) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+@media (max-width: 680px) {
+  .providerLibraryHead,
+  .providerAssistantRoute {
+    align-items: stretch;
+  }
+
+  .providerLibraryHead {
+    flex-direction: column;
+  }
+
+  .providerLibraryHeadActions,
+  .providerLibraryHeadActions button {
+    width: 100%;
+  }
+
+  .providerAssistantRoute {
+    grid-template-columns: 1fr;
+  }
+
+  .providerAssistantRouteFields {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settingsOverlay,
+  .settingsDialog {
+    animation: none;
+  }
+}
+}

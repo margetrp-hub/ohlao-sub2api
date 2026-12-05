@@ -1,0 +1,1817 @@
+@layer workbench {
+/* === merged from studio.composer-codex.css === */
+/* Final Codex-style composer layer.
+   The older composer styles still exist, so this file scopes the new surface
+   through .codexComposerPanel and locks the three visible states together. */
+
+.studioLayout .creationDesk.composerOpen {
+  position: relative;
+}
+
+.studioLayout .creationDesk .codexComposerPanel,
+.studioLayout .creationDesk .codexComposerPanel *,
+.studioLayout .creationDesk .bottomComposerReopenDock,
+.studioLayout .creationDesk .bottomComposerReopenDock * {
+  box-sizing: border-box;
+}
+
+.studioLayout .creationDesk .codexComposerPanel::before,
+.studioLayout .creationDesk .codexComposerPanel::after {
+  display: none !important;
+  content: none;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel {
+  position: absolute;
+  left: 50%;
+  right: auto;
+  bottom: 22px;
+  z-index: 34;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--studio-border) 72%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--studio-surface-strong) 97%, transparent), color-mix(in srgb, var(--studio-surface) 94%, transparent));
+  box-shadow:
+    0 24px 70px rgba(15, 23, 42, 0.16),
+    0 6px 18px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 color-mix(in srgb, #fff 72%, transparent);
+  backdrop-filter: blur(24px) saturate(1.08);
+  transform: translateX(-50%);
+  transition:
+    width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+  animation: codexComposerIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel {
+  width: min(760px, calc(100% - var(--reference-sidebar-width, 300px) - 48px));
+  min-width: min(500px, calc(100% - var(--reference-sidebar-width, 300px) - 48px));
+  transform: translateX(calc(-50% - var(--reference-sidebar-width, 300px) / 2 + 10px));
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer {
+  width: min(780px, calc(100% - 56px));
+  min-width: min(520px, calc(100% - 56px));
+  max-width: 780px;
+  height: min(560px, calc(100dvh - 64px));
+  min-height: min(430px, calc(100dvh - 64px));
+  max-height: min(560px, calc(100dvh - 64px));
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 44px minmax(0, 1fr) 104px 40px;
+  gap: 12px;
+  overflow: hidden;
+  border-radius: 24px;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded {
+  width: min(760px, calc(100% - 56px));
+  min-width: min(480px, calc(100% - 56px));
+  max-width: 760px;
+  height: 78px;
+  min-height: 78px;
+  max-height: 78px;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-rows: 60px;
+  gap: 10px;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelHead {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerSessionIdentity {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel .composerSessionIdentity {
+  grid-template-columns: 36px minmax(0, 1fr);
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerSessionIcon {
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--studio-primary) 12%, var(--studio-surface-soft));
+  color: var(--studio-primary);
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel .composerSessionIcon {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 13px;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle strong,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle strong {
+  color: var(--studio-text-strong);
+  font-size: 14px;
+  font-weight: 920;
+  line-height: 1.1;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--studio-muted);
+  font-size: 12px;
+  font-weight: 760;
+  line-height: 1.2;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle em {
+  color: var(--studio-primary);
+  font-style: normal;
+  font-weight: 900;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerHeaderActions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerPanelHead {
+  max-height: 60px;
+  grid-template-columns: 1fr;
+  align-self: stretch;
+  justify-self: stretch;
+  gap: 0;
+  overflow: visible;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerHeaderActions .composerIconPill {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 14px;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerSessionIdentity,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerPanelTitle,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerSessionIcon {
+  display: none !important;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerIconPill {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--studio-border) 78%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--studio-surface-soft) 80%, #fff);
+  color: var(--studio-text);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms ease,
+    background 140ms ease,
+    color 140ms ease;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerIconPill:hover {
+  border-color: color-mix(in srgb, var(--studio-primary) 42%, var(--studio-border)) !important;
+  background: color-mix(in srgb, var(--studio-primary) 9%, var(--studio-surface-strong)) !important;
+  color: var(--studio-primary) !important;
+  transform: translateY(-1px) !important;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerLiveStatus {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: 0;
+  height: 78px;
+  max-height: 78px;
+  overflow: hidden;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerThread {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 3px 3px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  scrollbar-gutter: stable;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerThread {
+  grid-row: 3 !important;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.noThread .composerThread {
+  display: none !important;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPromptRow {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px;
+  align-items: stretch;
+  align-self: end;
+  gap: 10px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerPromptRow {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  height: 104px;
+  min-height: 104px;
+  max-height: 104px;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerPromptRow {
+  grid-row: 4 !important;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerPromptRow,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerPromptRow {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: 66px;
+  min-height: 66px;
+  max-height: 66px;
+  grid-template-columns: minmax(0, 1fr) 58px;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .bottomComposerInput {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: block;
+  align-self: stretch;
+  justify-self: stretch;
+  overflow: visible;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .bottomComposerInput textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  padding: 14px 16px;
+  display: block;
+  border: 1px solid color-mix(in srgb, var(--studio-border) 72%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--studio-surface-strong) 93%, #fff);
+  color: var(--studio-text);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 74%, transparent),
+    0 8px 24px rgba(15, 23, 42, 0.04);
+  outline: none;
+  resize: none;
+  font-size: 14px;
+  line-height: 1.55;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background 150ms ease;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .bottomComposerInput textarea,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .bottomComposerInput textarea {
+  height: 66px;
+  min-height: 66px;
+  max-height: 66px;
+  padding: 13px 15px;
+  border-radius: 18px;
+  line-height: 1.35;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .bottomComposerInput textarea:focus {
+  border-color: color-mix(in srgb, var(--studio-primary) 54%, var(--studio-border)) !important;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--studio-primary) 13%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 74%, transparent) !important;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerActionGroup,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel.noThread.noReferences.paramsCollapsed .composerActionGroup {
+  grid-column: 2;
+  grid-row: 1;
+  position: static;
+  inset: auto;
+  width: 58px;
+  min-width: 58px;
+  max-width: 58px;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+  align-items: stretch;
+  align-content: stretch;
+  justify-items: stretch;
+  justify-self: stretch;
+  align-self: stretch;
+  gap: 8px !important;
+  overflow: visible;
+  transform: none;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel.noThread.noReferences.paramsCollapsed .composerAssistantAction {
+  grid-column: 1;
+  grid-row: 1;
+  order: 1;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerGenerateAction,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel.noThread.noReferences.paramsCollapsed .composerGenerateAction {
+  grid-column: 1;
+  grid-row: 2;
+  order: 2;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerGenerateAction,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel.noThread.noReferences.paramsCollapsed .composerAssistantAction,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel.noThread.noReferences.paramsCollapsed .composerGenerateAction {
+  width: 58px;
+  min-width: 58px;
+  max-width: 58px;
+  height: auto !important;
+  min-height: 0;
+  max-height: none !important;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  justify-self: stretch;
+  align-self: stretch;
+  border-radius: 16px !important;
+  font-size: 11px;
+  font-weight: 930;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  transform: none;
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms ease,
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerAssistantAction,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerGenerateAction {
+  width: 58px;
+  min-width: 58px;
+  height: 29px;
+  min-height: 29px;
+  max-height: 29px;
+  border-radius: 12px !important;
+  font-size: 10.5px;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerGenerateAction {
+  border: 1px solid color-mix(in srgb, var(--studio-primary) 82%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--studio-primary) 94%, #fff), color-mix(in srgb, var(--studio-primary) 88%, #075e5a));
+  color: #fff;
+  box-shadow:
+    0 10px 24px color-mix(in srgb, var(--studio-primary) 26%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction {
+  border: 1px solid color-mix(in srgb, var(--studio-border) 78%, transparent);
+  background: color-mix(in srgb, var(--studio-surface-strong) 92%, #fff);
+  color: var(--studio-text-strong);
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction:hover:not(:disabled),
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerGenerateAction:hover:not(:disabled) {
+  transform: translateY(-1px) !important;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--studio-primary) 42%, var(--studio-border)) !important;
+  color: var(--studio-primary) !important;
+}
+
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction:disabled,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerGenerateAction:disabled {
+  cursor: not-allowed !important;
+  opacity: 0.48 !important;
+  transform: none !important;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isCollapsed {
+  grid-column: 1 / -1; grid-row: 4; min-width: 0; min-height: 40px; height: 40px; max-height: 40px; padding: 4px;
+  display: flex; align-items: center; gap: 8px; overflow-x: auto; overflow-y: hidden;
+  border: 1px solid color-mix(in srgb, var(--studio-border) 58%, transparent); border-radius: 18px;
+  background: color-mix(in srgb, var(--studio-surface-soft) 72%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 58%, transparent);
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded {
+  grid-column: 1 / -1; grid-row: 4; min-width: 0; min-height: 98px; height: auto; max-height: none; padding: 8px;
+  display: grid; grid-template-columns: 34px minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: "fold primary secondary";
+  align-items: stretch; gap: 10px; overflow: visible;
+  border: 1px solid color-mix(in srgb, var(--studio-border) 58%, transparent); border-radius: 18px;
+  background: color-mix(in srgb, var(--studio-surface-soft) 72%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 58%, transparent);
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamFoldButton {
+  grid-area: fold; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0;
+  display: grid; place-items: center; align-self: center;
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamFoldButton svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamLane.primary,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamLane.secondary {
+  min-width: 0; height: auto; min-height: 0; max-height: none; display: grid; align-content: stretch; align-items: stretch; gap: 8px; overflow: visible;
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamLane.primary {
+  grid-area: primary; grid-template-columns: minmax(190px, 1fr) minmax(180px, 0.9fr); grid-template-rows: repeat(2, minmax(34px, auto));
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamLane.secondary {
+  grid-area: secondary; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(34px, auto));
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamGroup,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerModeSegment,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerMiniSegment,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamField,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerCountField {
+  width: auto; min-width: 0; max-width: none; height: auto; min-height: 34px; max-height: none; padding: 4px 8px;
+  display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; border-radius: 14px;
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerModeSegment,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerMiniSegment { justify-content: flex-start; }
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamModelGroup {
+  grid-column: 2; grid-row: 1 / 3; flex-direction: column; align-items: stretch; justify-content: center;
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamLane.primary .composerMiniSegment { grid-column: 1; grid-row: 2; }
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerCountField { grid-column: 1 / 3; }
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamField span,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerCountField span {
+  color: var(--studio-muted); font-size: 11px; font-weight: 650;
+}
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamField select {
+  width: 100%; min-width: 0; height: 28px; min-height: 28px; padding: 0 8px; line-height: 1.2;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerParamShelf,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerParamShelf.isCollapsed,
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerParamShelf.isExpanded {
+  grid-row: 5 !important;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamSummary {
+  width: 100%;
+  padding: 0 10px;
+  display: grid;
+  grid-template-columns: 22px auto minmax(86px, 1fr) auto 14px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamSummary > * {
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studioLayout .creationDesk .bottomComposerReopenDock {
+  padding: 10px 14px;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--studio-border) 72%, transparent);
+  background: color-mix(in srgb, var(--studio-surface-strong) 94%, transparent);
+  color: var(--studio-text);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.14);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms ease,
+    background 140ms ease;
+}
+
+.studioLayout .creationDesk .bottomComposerReopenDock:hover {
+  border-color: color-mix(in srgb, var(--studio-primary) 38%, var(--studio-border)) !important;
+  background: color-mix(in srgb, var(--studio-surface-strong) 98%, #fff) !important;
+}
+
+.studioLayout .creationDesk .bottomComposerReopenIcon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--studio-primary) 12%, var(--studio-surface-soft));
+  color: var(--studio-primary);
+}
+
+.studioLayout .creationDesk .bottomComposerReopenText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.studioLayout .creationDesk .bottomComposerReopenText strong,
+.studioLayout .creationDesk .bottomComposerReopenText small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studioLayout .creationDesk .bottomComposerReopenText strong {
+  font-size: 13px;
+  font-weight: 920;
+}
+
+.studioLayout .creationDesk .bottomComposerReopenText small {
+  color: var(--studio-muted);
+  font-size: 11.5px;
+  font-weight: 760;
+}
+
+@keyframes codexComposerIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.996); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Final stability guard: keep the Codex-style composer usable on narrow
+   canvases and prevent the right reference rail from adding decorative noise. */
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPromptRow,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .bottomComposerInput,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerActionGroup,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerParamShelf,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerParamLane,
+.studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerParamGroup {
+  min-width: 0;
+}
+
+.studioLayout .creationDesk .referenceSidePanel.isOpen .referenceSideBody.hasReferenceItems .referencePreviewButton {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.studioLayout .creationDesk .referenceSidePanel.isOpen .referenceSideBody.hasReferenceItems .referencePreviewButton:hover,
+.studioLayout .creationDesk .referenceSidePanel.isOpen .referenceSideBody.hasReferenceItems .referencePreviewButton:focus-visible {
+  border-color: color-mix(in srgb, var(--studio-primary) 58%, var(--studio-border)) !important;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--studio-primary) 10%, transparent),
+    0 10px 24px rgba(15, 23, 42, 0.11) !important;
+  transform: translateY(-1px) !important;
+}
+
+@media (max-width: 760px) {
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer {
+    min-width: 0;
+    padding: 12px;
+    transform: translateX(-50%);
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerPanelHead {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerSessionIdentity {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerSessionIcon {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    border-radius: 12px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .bottomComposerInput textarea {
+    font-size: 13px;
+    line-height: 1.42;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerActionGroup {
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerGenerateAction,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerAssistantAction {
+    border-radius: 14px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerGenerateAction span,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerAssistantAction span {
+    max-width: none;
+    overflow: visible;
+    font-size: 11px;
+    line-height: 1;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamLane.primary,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamLane.secondary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-rows: repeat(2, minmax(30px, 1fr)) !important;
+    gap: 7px !important;
+    overflow: hidden !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamModelGroup {
+    min-height: 30px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamGroup,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerModeSegment,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerMiniSegment,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamField,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerCountField {
+    min-width: 0 !important;
+    min-height: 30px !important;
+    padding: 5px 7px !important;
+    gap: 5px !important;
+  }
+
+  .studioLayout .creationDesk .referenceSidePanel.isOpen,
+  .studioLayout.railCollapsed .creationDesk .referenceSidePanel.isOpen,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .referenceSidePanel.isOpen {
+    width: min(286px, calc(100% - 12px));
+    min-width: min(286px, calc(100% - 12px));
+    max-width: min(286px, calc(100% - 12px));
+  }
+
+  .studioLayout .creationDesk .referenceSidePanel.isOpen .referenceSideBody.hasReferenceItems .sideReferenceThumbs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk .referenceSidePanel.isOpen .referenceSideBody.hasReferenceItems .sideReferenceThumbs figure {
+    min-height: 104px;
+    padding: 0 22px 0 0;
+  }
+
+  .studioLayout .creationDesk .referenceSidePanel.isOpen .referenceSideBody.hasReferenceItems .referencePreviewButton {
+    min-height: 78px;
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* Follow-up guard: the mobile rail overlays the canvas, so the composer must
+   center in the usable canvas area instead of under the rail. */
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerPanelHead {
+  display: grid;
+  justify-self: stretch;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerHeaderActions {
+  justify-self: end;
+}
+
+@media (max-width: 760px) {
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer {
+    left: calc((100vw - 58px) / 2);
+    width: min(314px, calc(100vw - 58px - 18px));
+    max-width: calc(100vw - 58px - 18px);
+  }
+}
+
+/* Folded state stays a real mini chat composer, not an inherited icon bar. */
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerPromptRow,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread .composerPromptRow,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noReferences .composerPromptRow,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerPromptRow {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  height: 60px;
+  min-height: 60px;
+  max-height: 60px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px;
+  grid-template-rows: 60px;
+  align-items: stretch;
+  align-self: stretch;
+  gap: 8px;
+  overflow: visible;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .bottomComposerInput,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread .bottomComposerInput,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noReferences .bottomComposerInput,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .bottomComposerInput {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  height: 60px;
+  min-height: 60px;
+  max-height: 60px;
+  align-self: stretch;
+  justify-self: stretch;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .bottomComposerInput textarea,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread .bottomComposerInput textarea,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noReferences .bottomComposerInput textarea,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .bottomComposerInput textarea {
+  width: 100%;
+  height: 60px;
+  min-height: 60px;
+  max-height: 60px;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerActionGroup,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread .composerActionGroup,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noReferences .composerActionGroup,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerActionGroup {
+  grid-column: 2;
+  grid-row: 1;
+  width: 92px;
+  min-width: 92px;
+  max-width: 92px;
+  height: 60px;
+  min-height: 60px;
+  max-height: 60px;
+  display: grid;
+  grid-template-columns: 42px 42px;
+  grid-template-rows: 42px;
+  align-items: center;
+  align-content: center;
+  justify-items: center;
+  align-self: stretch;
+  gap: 8px;
+  overflow: visible;
+}
+
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerGenerateAction,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerAssistantAction,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread .composerGenerateAction,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread .composerAssistantAction,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noReferences .composerGenerateAction,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noReferences .composerAssistantAction,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerGenerateAction,
+.studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerAssistantAction {
+  width: 42px;
+  min-width: 42px;
+  max-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  max-height: 42px;
+}
+
+@media (max-width: 760px) {
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noReferences .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerPromptRow {
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+    grid-template-columns: minmax(0, 1fr) 54px;
+    grid-template-rows: 56px;
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .bottomComposerInput,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .bottomComposerInput textarea,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .bottomComposerInput,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .bottomComposerInput textarea {
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerActionGroup,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerActionGroup {
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+    grid-template-columns: 54px;
+    grid-template-rows: 24px 24px;
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerGenerateAction,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerAssistantAction,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerGenerateAction,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerAssistantAction {
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+    height: 24px;
+    min-height: 24px;
+    max-height: 24px;
+  }
+}
+
+/* Dark theme color lock. Keep this after all layout guards so old composer
+   chrome cannot leak the light glass / glossy input treatment back in. */
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel {
+  border-color: rgba(148, 163, 184, 0.22);
+  background:
+    linear-gradient(180deg, rgba(15, 23, 42, 0.97), rgba(8, 13, 20, 0.95));
+  color: #d8e2ea;
+  box-shadow:
+    0 24px 72px rgba(0, 0, 0, 0.48),
+    0 8px 24px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle strong,
+:root[data-theme="dark"] .studioLayout .creationDesk .bottomComposerReopenText strong {
+  color: #f8fafc;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle span,
+:root[data-theme="dark"] .studioLayout .creationDesk .bottomComposerReopenText small {
+  color: #a8bac8;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle em {
+  color: #5eead4;
+  text-shadow: none;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerSessionIcon,
+:root[data-theme="dark"] .studioLayout .creationDesk .bottomComposerReopenIcon {
+  background: rgba(45, 212, 191, 0.14);
+  color: #5eead4;
+  box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.16);
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerIconPill {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.74);
+  color: #dbe7ef;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerIconPill:hover {
+  border-color: rgba(94, 234, 212, 0.46) !important;
+  background: rgba(20, 184, 166, 0.16) !important;
+  color: #5eead4 !important;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerClosePill {
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .bottomComposerInput textarea {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(7, 13, 20, 0.92);
+  background-image: none;
+  color: #e6eef5;
+  -webkit-text-fill-color: #e6eef5;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 10px 26px rgba(0, 0, 0, 0.20);
+  caret-color: #5eead4;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .bottomComposerInput textarea::placeholder {
+  color: rgba(190, 205, 218, 0.58);
+  -webkit-text-fill-color: rgba(190, 205, 218, 0.58);
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .bottomComposerInput textarea:focus {
+  border-color: rgba(94, 234, 212, 0.56) !important;
+  background: rgba(9, 16, 24, 0.98) !important;
+  background-image: none !important;
+  box-shadow:
+    0 0 0 3px rgba(45, 212, 191, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerGenerateAction {
+  border-color: rgba(94, 234, 212, 0.56);
+  background:
+    linear-gradient(180deg, #2dd4bf, #0f8f84) !important;
+  color: #041311 !important;
+  box-shadow:
+    0 12px 26px rgba(45, 212, 191, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.80) !important;
+  color: #e2e8f0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction:hover:not(:disabled) {
+  border-color: rgba(94, 234, 212, 0.44) !important;
+  background: rgba(45, 212, 191, 0.13) !important;
+  color: #5eead4 !important;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isCollapsed,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.54);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamSummary,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamSummary > span,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamSummary > em,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamSummary > strong {
+  color: #d6e2eb;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamSummary > svg,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamSummary > .lucide {
+  color: #5eead4;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamFoldButton,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerModeSegment,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerMiniSegment,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamField,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerCountField {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(8, 13, 20, 0.56);
+  color: #d8e2ea;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerModeSegment button,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerMiniSegment button,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamField select,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerCountField input {
+  background: transparent;
+  color: #d8e2ea;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerModeSegment button.active,
+:root[data-theme="dark"] .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerMiniSegment button.active {
+  background: rgba(45, 212, 191, 0.18);
+  color: #5eead4;
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk .bottomComposerReopenDock {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.94);
+  color: #d8e2ea;
+  box-shadow:
+    0 20px 54px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+:root[data-theme="dark"] .studioLayout .creationDesk .bottomComposerReopenDock:hover {
+  border-color: rgba(94, 234, 212, 0.46) !important;
+  background: rgba(20, 31, 44, 0.98) !important;
+}
+
+@media (max-width: 760px) {
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: min(610px, calc(100dvh - 20px));
+    min-height: min(430px, calc(100dvh - 20px));
+    padding: 12px;
+    grid-template-rows: 38px minmax(0, 1fr) 88px 38px;
+    gap: 10px;
+    border-radius: 22px;
+    transform: none;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus {
+    grid-template-rows: 38px 76px minmax(0, 1fr) 88px 38px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer:has(.composerParamShelf.isExpanded) {
+    height: min(650px, calc(100dvh - 20px));
+    min-height: min(540px, calc(100dvh - 20px));
+    grid-template-rows: 38px minmax(0, 1fr) 88px 148px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus:has(.composerParamShelf.isExpanded) {
+    grid-template-rows: 38px 76px minmax(0, 1fr) 74px 148px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerSessionIdentity {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+
+  .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerSessionIcon {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    min-height: 38px;
+  }
+
+  .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerPanelTitle span {
+    font-size: 11px;
+  }
+
+  .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerIconPill {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerPromptRow {
+    height: 88px;
+    min-height: 88px;
+    max-height: 88px;
+    grid-template-columns: minmax(0, 1fr) 54px;
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .bottomComposerInput,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .bottomComposerInput textarea {
+    height: 88px;
+    min-height: 88px;
+    max-height: 88px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerActionGroup,
+  .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerActionGroup {
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+    height: 88px;
+    min-height: 88px;
+    max-height: 88px;
+    grid-template-rows: 39px 39px;
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerAssistantAction,
+  .studioLayout .creationDesk.composerOpen .bottomComposerBar.codexComposerPanel .composerGenerateAction {
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+    height: 39px;
+    min-height: 39px;
+    max-height: 39px;
+    justify-self: stretch;
+    align-self: stretch;
+    transform: none;
+    font-size: 10px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerGenerateAction,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerAssistantAction {
+    height: 39px;
+    min-height: 39px;
+    max-height: 39px;
+    transform: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerAssistantAction {
+    margin-top: 2px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .bottomComposerInput,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .bottomComposerInput textarea {
+    height: 74px !important;
+    min-height: 74px !important;
+    max-height: 74px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerActionGroup {
+    height: 74px !important;
+    min-height: 74px !important;
+    max-height: 74px !important;
+    grid-template-rows: 34px 34px !important;
+    gap: 6px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerGenerateAction,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerAssistantAction {
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    transform: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus .composerAssistantAction {
+    margin-top: 0 !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isCollapsed,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded {
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded {
+    height: auto; min-height: 98px; max-height: none; grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-areas: "fold primary" "fold secondary"; grid-template-rows: auto auto; gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamFoldButton {
+    width: 34px;
+    min-width: 34px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamLane.primary,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamLane.secondary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamModelGroup {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerParamLane.primary .composerMiniSegment {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerParamShelf.isExpanded .composerCountField {
+    grid-column: auto;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: 72px;
+    min-height: 72px;
+    max-height: 72px;
+    padding: 8px;
+    grid-template-columns: 38px minmax(0, 1fr);
+    grid-template-rows: 56px;
+    gap: 8px;
+    transform: none;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerPanelHead {
+    grid-column: 1;
+    grid-row: 1;
+    width: 38px;
+    min-width: 38px;
+    max-width: 38px;
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerHeaderActions {
+    width: 38px;
+    min-width: 38px;
+    max-width: 38px;
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .composerPromptRow {
+    grid-column: 2;
+    grid-row: 1;
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+    grid-template-columns: minmax(0, 1fr) 52px;
+    grid-template-rows: 56px;
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .bottomComposerInput textarea,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded.noThread.noReferences.paramsCollapsed .bottomComposerInput textarea {
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+    padding: 11px 13px;
+    line-height: 1.32;
+  }
+
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerAssistantAction,
+  .studioLayout .creationDesk.composerOpen.composerFolded .bottomComposerBar.codexComposerPanel.isFolded .composerGenerateAction {
+    width: 52px;
+    min-width: 52px;
+    max-width: 52px;
+    height: 25px;
+    min-height: 25px;
+    max-height: 25px;
+    border-radius: 11px;
+    font-size: 9.5px;
+  }
+
+  .studioLayout .creationDesk .bottomComposerReopenDock {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    transform: none;
+  }
+
+  .studioLayout .creationDesk .bottomComposerReopenDock:hover {
+    transform: translateY(-1px) !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .composerThread {
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .composerMessage,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .composerThread .promptSuggestion.composerMessage {
+    gap: 6px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .composerMessage p,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .composerMessageBubble p {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestion.composerMessage {
+    max-height: 158px;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionBody {
+    max-height: 158px;
+    padding: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionLead {
+    gap: 2px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionLead small,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionFinalLabel {
+    display: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionText {
+    min-height: 0;
+    max-height: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionText p {
+    min-height: 0;
+    max-height: 24px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 70px minmax(0, 1fr);
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionText p:nth-child(n + 4) {
+    display: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionText span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionActions {
+    min-height: 28px;
+    height: 28px;
+    gap: 6px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread .promptSuggestionActions button {
+    min-height: 28px;
+    height: 28px;
+    padding: 0 9px;
+    font-size: 10.5px;
+  }
+
+  @keyframes codexComposerIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.992);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+}
+
+/* === merged from studio.composer-codex-guards.css === */
+/* Final lock for the expanded parameter shelf. Older live-status guards have
+   higher specificity, so keep this after studio.composer-codex.css. */
+@media (min-width: 761px) {
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:not(:has(.composerThread.isHistoryCollapsed)):not(.noThread):has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:not(:has(.composerThread.isHistoryCollapsed)):not(.noThread):has(.composerParamShelf.isExpanded) {
+    height: min(640px, calc(100dvh - 64px)) !important;
+    min-height: min(520px, calc(100dvh - 64px)) !important;
+    max-height: min(640px, calc(100dvh - 64px)) !important;
+    grid-template-rows: 44px minmax(0, 1fr) 104px 132px !important;
+    gap: 12px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) {
+    height: min(640px, calc(100dvh - 64px)) !important;
+    min-height: min(540px, calc(100dvh - 64px)) !important;
+    max-height: min(640px, calc(100dvh - 64px)) !important;
+    grid-template-rows: 44px 74px minmax(0, 1fr) 88px 132px !important;
+    gap: 10px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerLiveStatus,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerLiveStatus {
+    grid-row: 2 !important;
+    height: 74px !important;
+    min-height: 74px !important;
+    max-height: 74px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerThread,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerThread {
+    grid-row: 3 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerPromptRow,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .bottomComposerInput,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .bottomComposerInput,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .bottomComposerInput textarea,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .bottomComposerInput textarea {
+    grid-row: 4 !important;
+    height: 88px !important;
+    min-height: 88px !important;
+    max-height: 88px !important;
+    position: static !important;
+    inset: auto !important;
+    margin: 0 !important;
+    align-self: stretch !important;
+    transform: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerActionGroup,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerActionGroup {
+    grid-template-rows: 40px 40px !important;
+    gap: 8px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerGenerateAction,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerAssistantAction,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerGenerateAction,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerAssistantAction {
+    height: 40px !important;
+    min-height: 40px !important;
+    max-height: 40px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread:not(.isEmptyComposer).paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread:not(.isEmptyComposer).paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded {
+    grid-row: 4 !important;
+    height: auto !important;
+    min-height: 98px !important;
+    max-height: none !important;
+    padding: 8px !important;
+    display: grid !important;
+    grid-template-columns: 36px minmax(0, 1.25fr) minmax(0, 1fr) !important;
+    grid-template-areas: "fold primary secondary" !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    overflow: visible !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded {
+    grid-row: 5 !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerPromptRow,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerPromptRow {
+    grid-row: 4 !important;
+    height: 88px !important;
+    min-height: 88px !important;
+    max-height: 88px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 62px !important;
+    grid-template-rows: 88px !important;
+    align-items: stretch !important;
+    align-self: stretch !important;
+    gap: 10px !important;
+    position: static !important;
+    inset: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .bottomComposerInput,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .bottomComposerInput {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    height: 88px !important;
+    min-height: 88px !important;
+    max-height: 88px !important;
+    align-self: stretch !important;
+    justify-self: stretch !important;
+    position: static !important;
+    inset: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .bottomComposerInput textarea,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .bottomComposerInput textarea {
+    width: 100% !important;
+    height: 88px !important;
+    min-height: 88px !important;
+    max-height: 88px !important;
+    position: static !important;
+    inset: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerActionGroup,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerActionGroup {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: 62px !important;
+    min-width: 62px !important;
+    max-width: 62px !important;
+    height: 88px !important;
+    min-height: 88px !important;
+    max-height: 88px !important;
+    align-self: stretch !important;
+    justify-self: stretch !important;
+    position: static !important;
+    inset: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) {
+    height: min(650px, calc(100dvh - 20px)) !important;
+    min-height: min(540px, calc(100dvh - 20px)) !important;
+    max-height: min(650px, calc(100dvh - 20px)) !important;
+    grid-template-rows: 38px minmax(0, 1fr) 88px 148px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) {
+    height: min(650px, calc(100dvh - 20px)) !important;
+    min-height: min(540px, calc(100dvh - 20px)) !important;
+    max-height: min(650px, calc(100dvh - 20px)) !important;
+    grid-template-rows: 38px 76px minmax(0, 1fr) 74px 148px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) {
+    height: min(650px, calc(100dvh - 20px)) !important;
+    min-height: min(540px, calc(100dvh - 20px)) !important;
+    max-height: min(650px, calc(100dvh - 20px)) !important;
+    grid-template-rows: 38px 76px minmax(0, 1fr) 74px 148px !important;
+    gap: 10px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerPanelHead,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerPanelHead {
+    grid-row: 1 !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerLiveStatus,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerLiveStatus {
+    grid-row: 2 !important;
+    height: 76px !important;
+    min-height: 76px !important;
+    max-height: 76px !important;
+    margin: 0 !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerThread,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerThread {
+    grid-row: 3 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    overflow-y: auto !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerPromptRow {
+    grid-row: 4 !important;
+    height: 74px !important;
+    min-height: 74px !important;
+    max-height: 74px !important;
+    margin: 0 !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded {
+    grid-row: 5 !important;
+    height: 148px !important;
+    min-height: 148px !important;
+    max-height: 148px !important;
+    margin: 0 !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded {
+    height: 148px !important;
+    min-height: 148px !important;
+    max-height: 148px !important;
+    padding: 8px !important;
+    display: grid !important;
+    grid-template-columns: 34px minmax(0, 1fr) !important;
+    grid-template-areas:
+      "fold primary"
+      "fold secondary" !important;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+  }
+
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.noLiveStatus.paramsExpanded:has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.noLiveStatus.paramsExpanded:has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) {
+    height: min(650px, calc(100dvh - 20px)) !important;
+    min-height: min(540px, calc(100dvh - 20px)) !important;
+    max-height: min(650px, calc(100dvh - 20px)) !important;
+    grid-template-rows: 38px minmax(0, 1fr) 88px 148px !important;
+    gap: 10px !important;
+  }
+
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.noLiveStatus.paramsExpanded:has(.composerParamShelf.isExpanded) .composerPromptRow,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.noLiveStatus.paramsExpanded:has(.composerParamShelf.isExpanded) .composerPromptRow,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerPromptRow,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerPromptRow {
+    grid-row: 3 !important;
+    height: 88px !important;
+    min-height: 88px !important;
+    max-height: 88px !important;
+  }
+
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.noLiveStatus.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.noLiveStatus.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded {
+    grid-row: 4 !important;
+    height: 148px !important;
+    min-height: 148px !important;
+    max-height: 148px !important;
+    padding: 8px !important;
+  }
+
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.primary,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.secondary,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.primary,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.secondary,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.primary,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.secondary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-rows: repeat(2, minmax(30px, 1fr)) !important;
+    gap: 7px !important;
+  }
+
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamGroup,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerModeSegment,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerMiniSegment,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamField,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerCountField,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamGroup,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerModeSegment,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerMiniSegment,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamField,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerCountField,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamGroup,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerModeSegment,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerMiniSegment,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamField,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasReferences.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerCountField {
+    min-height: 30px !important;
+    height: auto !important;
+  }
+}
+
+/* EOF override: keep these after all legacy mobile composer branches. */
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerPanelHead {
+  width: 100%;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerSessionIdentity {
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer,
+  .studioLayout .creationDesk.paramRailCollapsed.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.paramsExpanded:has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.noReferences.noLiveStatus.paramsExpanded:has(.composerParamShelf.isExpanded),
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.hasThread.hasLiveStatus.paramsExpanded:has(.composerLiveStatus):has(.composerParamShelf.isExpanded) {
+    left: calc((100vw - 58px) / 2) !important;
+    width: min(314px, calc(100vw - 58px - 18px)) !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 58px - 18px) !important;
+    transform: translateX(-50%) !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerPanelHead {
+    min-height: 36px;
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerPromptRow,
+  .studioLayout .creationDesk.referencesOpen.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerPromptRow {
+    grid-template-columns: minmax(0, 1fr) 54px;
+    gap: 8px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerActionGroup {
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+    gap: 7px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerGenerateAction,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .composerAssistantAction {
+    width: 54px;
+    min-width: 54px;
+    max-width: 54px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer .bottomComposerInput textarea {
+    padding: 12px 13px;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamModelGroup {
+    grid-column: 1 / -1 !important;
+    grid-row: 1 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.primary,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.secondary {
+    gap: 6px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamLane.primary {
+    grid-template-columns: minmax(84px, 0.8fr) minmax(122px, 1.2fr) !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamGroup,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerModeSegment,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerMiniSegment,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamField,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerCountField {
+    padding: 4px 6px !important;
+    min-height: 28px !important;
+    height: 28px !important;
+    border-radius: 14px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerModeSegment button,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerMiniSegment button {
+    min-width: 0 !important;
+    padding: 0 5px !important;
+    font-size: 10.5px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamModeGroup button svg {
+    display: none !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamField span,
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerCountField span {
+    font-size: 10px !important;
+  }
+
+  .studioLayout .creationDesk.composerOpen:not(.composerFolded) .bottomComposerBar.codexComposerPanel.isExpandedComposer.paramsExpanded:has(.composerParamShelf.isExpanded) .composerParamShelf.isExpanded .composerParamField select {
+    font-size: 11px !important;
+  }
+}
+}

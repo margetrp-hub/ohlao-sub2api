@@ -8,7 +8,6 @@ import NavigationProgress from '@/ui/pearl/motion/PearlNavigationProgress.vue'
 import PearlRouteOutlet from '@/components/layout/PearlRouteOutlet.vue'
 import { useUserDashboardStore } from '@/stores/userDashboard'
 import { installPearlPageMotion } from '@/ui/pearl/motion/pageMotion'
-import { installPearlScrollbarActivity } from '@/ui/pearl/motion/scrollbarActivity'
 import { resolveRekaScrollBody } from '@/ui/pearl/rekaConfig'
 import { resolveRouteDocumentTitle } from '@/router/title'
 import { resolveUiThemeBrandName, useUiTheme } from '@/theme/ui-theme-registry'
@@ -115,7 +114,6 @@ watch(subscriptionFeatureEnabled, (enabled) => {
 
 const sessionIdentity = computed(() => authStore.isAuthenticated ? `${authStore.user?.id}:${authStore.user?.role}` : null)
 let announcementLoginTimer: ReturnType<typeof setTimeout> | undefined
-let stopScrollbarActivity: (() => void) | undefined
 watch(
   sessionIdentity,
   (session, previous) => {
@@ -173,8 +171,6 @@ const removeAnnouncementRouteHook = router.afterEach((_to, _from, failure) => {
 onBeforeUnmount(() => {
   subscriptionStore.stopPolling()
   pageMotion.dispose()
-  stopScrollbarActivity?.()
-  stopScrollbarActivity = undefined
   clearTimeout(announcementLoginTimer)
   removeAnnouncementRouteHook()
   document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -183,7 +179,6 @@ onBeforeUnmount(() => {
 
 onMounted(async () => {
   void pageMotion.reveal()
-  stopScrollbarActivity = installPearlScrollbarActivity()
   window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
 
   // Check if setup is needed

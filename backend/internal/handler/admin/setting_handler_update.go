@@ -371,8 +371,11 @@ type UpdateSettingsRequest struct {
 	// 工单系统与邮件提醒开关
 	TicketEnabled            *bool    `json:"ticket_enabled"`
 	TicketEmailNotifyEnabled *bool    `json:"ticket_email_notify_enabled"`
-	TicketMinBalance         *float64 `json:"ticket_min_balance"`
-	TeamEnabled              *bool    `json:"team_enabled"`
+	TicketMinBalance             *float64 `json:"ticket_min_balance"`
+	TeamEnabled                  *bool    `json:"team_enabled"`
+	StudioEnabled                *bool    `json:"studio_enabled"`
+	StudioAllowPersonalProviders *bool    `json:"studio_allow_personal_providers"`
+	GameEnabled                  *bool    `json:"game_enabled"`
 
 	// 风控中心功能开关
 	RiskControlEnabled *bool `json:"risk_control_enabled"`
@@ -2058,6 +2061,24 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.TeamEnabled
 		}(),
+		StudioEnabled: func() bool {
+			if req.StudioEnabled != nil {
+				return *req.StudioEnabled
+			}
+			return previousSettings.StudioEnabled
+		}(),
+		StudioAllowPersonalProviders: func() bool {
+			if req.StudioAllowPersonalProviders != nil {
+				return *req.StudioAllowPersonalProviders
+			}
+			return previousSettings.StudioAllowPersonalProviders
+		}(),
+		GameEnabled: func() bool {
+			if req.GameEnabled != nil {
+				return *req.GameEnabled
+			}
+			return previousSettings.GameEnabled
+		}(),
 		RiskControlEnabled: func() bool {
 			if req.RiskControlEnabled != nil {
 				return *req.RiskControlEnabled
@@ -2498,8 +2519,11 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 
 		TicketEnabled:            updatedSettings.TicketEnabled,
 		TicketEmailNotifyEnabled: updatedSettings.TicketEmailNotifyEnabled,
-		TicketMinBalance:         updatedSettings.TicketMinBalance,
-		TeamEnabled:              updatedSettings.TeamEnabled,
+		TicketMinBalance:             updatedSettings.TicketMinBalance,
+		TeamEnabled:                  updatedSettings.TeamEnabled,
+		StudioEnabled:                updatedSettings.StudioEnabled,
+		StudioAllowPersonalProviders: updatedSettings.StudioAllowPersonalProviders,
+		GameEnabled:                  updatedSettings.GameEnabled,
 
 		RiskControlEnabled:          updatedSettings.RiskControlEnabled,
 		CyberSessionBlockEnabled:    updatedSettings.CyberSessionBlockEnabled,

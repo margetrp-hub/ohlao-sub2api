@@ -52,12 +52,12 @@ export function workspaceRouteKey(path: string, menu: { id: string; url?: string
 export function workspaceForPath(path: string, admin: boolean): string {
   if (!admin) {
     if (path === '/model-plaza') return 'access'
-    if (path === '/batch-image') return 'creation'
+    if (path === '/batch-image' || path === '/studio') return 'creation'
     if (['/dashboard', '/usage'].includes(path)) return 'overview'
     if (path.startsWith('/keys/') || ['/keys', '/available-channels', '/monitor', '/monitor/cards'].includes(path)) return 'access'
     if (['/purchase', '/redeem'].includes(path)) return 'purchase'
     if (['/subscriptions', '/orders', '/subsite-admin', '/subsite-apply', '/tickets', '/team'].includes(path)) return 'account'
-    if (path === '/activities/game' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
+    if (path === '/activities/game' || path === '/activities/haolema' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
     return path === '/profile' ? 'account' : 'applications'
   }
   if (['/admin/dashboard', '/admin/ops', '/admin/usage'].includes(path)) return 'overview'

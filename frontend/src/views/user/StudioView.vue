@@ -1,0 +1,251 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ArrowUpRight, LoaderCircle, RefreshCw, X } from '@lucide/vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import { useAuthStore } from '@/stores/auth'
+import { authorizeApplicationFrame } from '@/ui/pearl/lib/authorizedApplication'
+
+const { t } = useI18n()
+const auth = useAuthStore()
+
+const frame = ref<HTMLIFrameElement | null>(null)
+const frameSrc = ref('')
+const status = ref<'idle' | 'pending' | 'ready' | 'failed'>('idle')
+const error = ref('')
+let launch: ReturnType<typeof authorizeApplicationFrame> | undefined
+let generation = 0
+let themeObserver: MutationObserver | undefined
+
+const studioDestination = computed(() => {
+  if (typeof window === 'undefined') return '/studio/studio.html'
+  return new URL('/studio/studio.html', window.location.origin).toString()
+})
+
+function resolveStudioTheme(): 'light' | 'dark' {
+  if (typeof document === 'undefined') return 'light'
+  return document.documentElement.getAttribute('data-theme') === 'dark' ||
+    document.documentElement.classList.contains('dark')
+    ? 'dark'
+    : 'light'
+}
+
+function syncStudioTheme(): void {
+  const win = frame.value?.contentWindow
+  if (!win) return
+  win.postMessage(
+    { type: 'ohlao:theme', theme: resolveStudioTheme(), embedded: true },
+    window.location.origin,
+  )
+}
+
+function onFrameMessage(event: MessageEvent): void {
+  if (event.origin !== window.location.origin || event.source !== frame.value?.contentWindow) return
+  const payload = event.data as { type?: string } | null
+  if (payload?.type === 'ohlao:balance-updated') {
+    void auth.refreshUser?.().catch(() => undefined)
+  }
+}
+
+function cancel(): void {
+  generation += 1
+  launch?.cancel()
+  launch = undefined
+  status.value = 'idle'
+  error.value = ''
+}
+
+async function openStudio(): Promise<void> {
+  cancel()
+  frameSrc.value = ''
+  const current = generation
+  status.value = 'pending'
+  try {
+    launch = authorizeApplicationFrame(
+      studioDestination.value,
+      () => auth.token,
+      () => frame.value?.contentWindow ?? null,
+    )
+    frameSrc.value = launch.url
+    await launch.result
+    if (current === generation) {
+      status.value = 'ready'
+      syncStudioTheme()
+    }
+  } catch (reason) {
+    if (current !== generation) return
+    const code = reason instanceof Error ? reason.message : ''
+    status.value = 'failed'
+    if (code === 'LOGIN_EXPIRED') {
+      error.value = t('admin.settings.features.studioGame.loginExpired')
+    } else if (code === 'AUTHORIZATION_CANCELLED') {
+      error.value = t('admin.settings.features.studioGame.authCancelled')
+    } else {
+      error.value = t('admin.settings.features.studioGame.authFailed')
+    }
+  }
+}
+
+function cancelAuth(): void {
+  cancel()
+  status.value = 'failed'
+  error.value = t('admin.settings.features.studioGame.authCancelled')
+}
+
+onMounted(() => {
+  window.addEventListener('message', onFrameMessage)
+  themeObserver = new MutationObserver(syncStudioTheme)
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'class', 'data-ui-theme'],
+  })
+})
+
+watch(() => auth.user?.id, openStudio, { immediate: true })
+onBeforeUnmount(() => {
+  window.removeEventListener('message', onFrameMessage)
+  themeObserver?.disconnect()
+  cancel()
+})
+</script>
+
+<template>
+  <AppLayout>
+    <div class="studio-shell">
+      <div v-if="error" class="studio-alert" role="alert">
+        <span>{{ error }}</span>
+        <button type="button" class="btn btn-secondary btn-sm" @click="openStudio">
+          {{ t('admin.settings.features.studioGame.retry') }}
+        </button>
+      </div>
+
+      <section v-if="frameSrc" class="studio-frame-wrap">
+        <div v-if="status === 'pending'" class="studio-floating-status" role="status">
+          <LoaderCircle :size="13" class="animate-spin" />
+          <span>{{ t('admin.settings.features.studioGame.connecting') }}</span>
+          <button type="button" class="studio-float-close" @click="cancelAuth">
+            <X :size="12" />
+          </button>
+        </div>
+
+        <div class="studio-floating-actions">
+          <button
+            type="button"
+            class="studio-float-btn"
+            :title="t('common.refresh')"
+            :aria-label="t('common.refresh')"
+            @click="openStudio"
+          >
+            <RefreshCw :size="14" />
+          </button>
+          <a
+            :href="studioDestination"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="studio-float-btn"
+            :title="t('admin.settings.features.studioGame.openFullscreen')"
+            :aria-label="t('admin.settings.features.studioGame.openFullscreen')"
+          >
+            <ArrowUpRight :size="14" />
+          </a>
+        </div>
+
+        <iframe
+          :key="frameSrc"
+          ref="frame"
+          :src="frameSrc"
+          :title="t('nav.creativeStudio')"
+          allow="fullscreen; clipboard-write"
+          referrerpolicy="no-referrer"
+          @load="syncStudioTheme"
+        />
+      </section>
+    </div>
+  </AppLayout>
+</template>
+
+<style scoped>
+.studio-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.studio-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  font-size: 0.85rem;
+}
+.studio-frame-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.studio-floating-status {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--muted);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+.studio-float-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 2px;
+  display: inline-flex;
+  align-items: center;
+}
+.studio-floating-actions {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio-float-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.studio-float-btn:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.studio-frame-wrap iframe {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 88px);
+  min-height: 500px;
+  border: 0;
+}
+</style>

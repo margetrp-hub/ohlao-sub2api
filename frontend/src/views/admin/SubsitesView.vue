@@ -145,6 +145,14 @@
                   <span class="badge inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(item.status)">
                     {{ statusLabel(item.status) }}
                   </span>
+                  <div v-if="item.allow_studio || item.allow_game" class="mt-1 flex flex-wrap gap-1">
+                    <span v-if="item.allow_studio" class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                      Studio {{ item.studio_enabled ? 'ON' : 'OFF' }}
+                    </span>
+                    <span v-if="item.allow_game" class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                      Game {{ item.game_enabled ? 'ON' : 'OFF' }}
+                    </span>
+                  </div>
                 </td>
                 <td class="whitespace-nowrap px-3 py-2.5 text-xs">
                   {{ item.rebate_mode === 'spread_only' ? t('subsite.common.spreadOnly') : t('subsite.common.hybrid') }}
@@ -526,8 +534,13 @@
     <BaseDialog :show="showCreateDialog" :title="t('subsite.admin.dialogs.createTitle')" @close="showCreateDialog = false">
       <div class="grid gap-3">
         <div>
-          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.ownerUserId') }}</label>
-          <input v-model.number="createForm.owner_user_id" type="number" min="1" class="input w-full" />
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.ownerEmail') }}</label>
+          <input
+            v-model="createForm.owner_email"
+            type="email"
+            class="input w-full"
+            :placeholder="t('subsite.admin.dialogs.ownerEmailPlaceholder')"
+          />
         </div>
         <div>
           <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.siteName') }}</label>
@@ -620,6 +633,16 @@
           </div>
           <input v-model.number="policyForm.discount_rate" type="number" min="0.5" max="1" step="0.01" class="input w-full" />
           <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.discountRateHint') }}</p>
+        </div>
+        <div class="grid gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-medium text-[var(--text)]">{{ t('subsite.admin.dialogs.allowStudio') }}</span>
+            <Toggle v-model="policyForm.allow_studio" />
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-medium text-[var(--text)]">{{ t('subsite.admin.dialogs.allowGame') }}</span>
+            <Toggle v-model="policyForm.allow_game" />
+          </div>
         </div>
         <div>
           <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adminNote') }}</label>
@@ -894,7 +917,7 @@ const configForm = reactive({
 
 const showCreateDialog = ref(false)
 const createForm = reactive({
-  owner_user_id: 0,
+  owner_email: '',
   site_name: '',
   initial_domain: '',
   rebate_mode: 'hybrid',
@@ -913,6 +936,8 @@ const policyForm = reactive({
   commission_freeze_days: 7,
   daily_transfer_limit: 1000,
   discount_rate: 1,
+  allow_studio: false,
+  allow_game: false,
   admin_note: '',
 })
 
@@ -1136,7 +1161,7 @@ async function refreshCurrentTab(): Promise<void> {
 }
 
 function openCreateDialog(): void {
-  createForm.owner_user_id = 0
+  createForm.owner_email = ''
   createForm.site_name = ''
   createForm.initial_domain = ''
   createForm.discount_rate = 1
@@ -1144,9 +1169,19 @@ function openCreateDialog(): void {
 }
 
 async function submitCreate(): Promise<void> {
+  const rawOwner = createForm.owner_email.trim()
+  if (!rawOwner || !createForm.site_name.trim()) {
+    appStore.showError(t('subsite.admin.dialogs.ownerEmailPlaceholder'))
+    return
+  }
   saving.value = true
   try {
-    await adminSubsitesAPI.create({ ...createForm })
+    const isNumericId = /^\d+$/.test(rawOwner)
+    const { owner_email: _omit, ...rest } = createForm
+    await adminSubsitesAPI.create({
+      ...rest,
+      ...(isNumericId ? { owner_user_id: Number(rawOwner) } : { owner_email: rawOwner }),
+    })
     appStore.showSuccess(t('subsite.admin.messages.created'))
     showCreateDialog.value = false
     await loadSubsites(1)
@@ -1192,6 +1227,8 @@ function openPolicyDialog(item: SubsiteItem): void {
   policyForm.commission_freeze_days = item.commission_freeze_days
   policyForm.daily_transfer_limit = item.daily_transfer_limit
   policyForm.discount_rate = item.discount_rate ?? 1
+  policyForm.allow_studio = Boolean(item.allow_studio)
+  policyForm.allow_game = Boolean(item.allow_game)
   policyForm.admin_note = item.admin_note || ''
   showPolicyDialog.value = true
 }

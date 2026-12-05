@@ -218,6 +218,9 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyTicketEmailNotifyEnabled:      "true",
 		SettingKeyTicketMinBalance:              "0",
 		SettingKeyTeamEnabled:                   "true",
+		SettingKeyStudioEnabled:                 "true",
+		SettingKeyStudioAllowPersonalProviders:  "false",
+		SettingKeyGameEnabled:                   "true",
 		SettingKeyAffiliateAdminRechargeEnabled: strconv.FormatBool(AdminRechargeRebateEnabledDefault),
 
 		// 风控中心功能（默认关闭，显式启用）
@@ -854,6 +857,11 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 
 	// 企业团队系统总开关（默认开启；显式 false 才关闭）
 	result.TeamEnabled = !isFalseSettingValue(settings[SettingKeyTeamEnabled])
+
+	// 内置 AI 创作台与薅乐马（默认开启；个人外部 Provider 默认关闭）
+	result.StudioEnabled = !isFalseSettingValue(settings[SettingKeyStudioEnabled])
+	result.StudioAllowPersonalProviders = settings[SettingKeyStudioAllowPersonalProviders] == "true"
+	result.GameEnabled = !isFalseSettingValue(settings[SettingKeyGameEnabled])
 
 	// 风控中心功能（默认关闭，严格 true 才启用）
 	result.RiskControlEnabled = settings[SettingKeyRiskControlEnabled] == "true"

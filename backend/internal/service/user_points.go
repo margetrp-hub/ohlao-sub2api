@@ -11,19 +11,25 @@ import (
 	"fmt"
 	"hash/fnv"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
+
+const consumptionPointsMicrosUnit int64 = 1_000_000
 
 var ErrPointsAccountRequired = infraerrors.Conflict("points_account_required", "请先开通积分账户")
 
 type PointsPolicy struct {
-	CheckInEnabled bool  `json:"check_in_enabled"`
-	CheckInPoints  int64 `json:"check_in_points"`
+	CheckInEnabled           bool  `json:"check_in_enabled"`
+	CheckInPoints            int64 `json:"check_in_points"`
+	ConsumptionRewardEnabled bool  `json:"consumption_reward_enabled"`
+	ConsumptionPointsPerUSD  int64 `json:"consumption_points_per_usd"`
 }
 
 type PointsIdentity struct {
@@ -33,7 +39,7 @@ type PointsIdentity struct {
 }
 
 func (i PointsIdentity) valid() bool {
-	return (i.Transport == "qq_official" || i.Transport == "qq_official_webhook" || i.Transport == "aiocqhttp" || i.Transport == "onebot" || i.Transport == "newapi") &&
+	return (i.Transport == "qq_official" || i.Transport == "qq_official_webhook" || i.Transport == "aiocqhttp" || i.Transport == "onebot" || i.Transport == "newapi" || i.Transport == "bot_webhook") &&
 		len(i.Instance) > 0 && len(i.Instance) <= 200 && len(i.Subject) > 0 && len(i.Subject) <= 128 && strings.TrimSpace(i.Instance) == i.Instance && strings.TrimSpace(i.Subject) == i.Subject
 }
 
@@ -50,17 +56,20 @@ type PointsEntry struct {
 }
 
 type PointsAccount struct {
-	AccountID      string        `json:"accountId"`
-	Balance        int64         `json:"balance"`
-	Day            string        `json:"day"`
-	CheckedIn      bool          `json:"checkedIn"`
-	CheckInPoints  int64         `json:"checkInPoints"`
-	CheckInEnabled bool          `json:"checkInEnabled"`
-	Linked         bool          `json:"linked"`
-	Entries        []PointsEntry `json:"entries"`
-	HasMore        bool          `json:"hasMore"`
-	Limit          int           `json:"limit"`
-	Offset         int           `json:"offset"`
+	AccountID                string        `json:"accountId"`
+	Balance                  int64         `json:"balance"`
+	Day                      string        `json:"day"`
+	CheckedIn                bool          `json:"checkedIn"`
+	CheckInPoints            int64         `json:"checkInPoints"`
+	CheckInEnabled           bool          `json:"checkInEnabled"`
+	ConsumptionRewardEnabled bool          `json:"consumptionRewardEnabled"`
+	ConsumptionPointsPerUSD  int64         `json:"consumptionPointsPerUsd"`
+	PendingConsumptionMicros int64         `json:"pendingConsumptionMicros"`
+	Linked                   bool          `json:"linked"`
+	Entries                  []PointsEntry `json:"entries"`
+	HasMore                  bool          `json:"hasMore"`
+	Limit                    int           `json:"limit"`
+	Offset                   int           `json:"offset"`
 }
 
 func pointsOne(ctx context.Context, db *dbent.Client, query string, args []any, dest ...any) error {
@@ -83,7 +92,12 @@ func pointsDay(now time.Time) string {
 }
 
 func pointsPolicy(ctx context.Context, db *dbent.Client) (PointsPolicy, error) {
-	p := PointsPolicy{true, 10}
+	p := PointsPolicy{
+		CheckInEnabled:           true,
+		CheckInPoints:            10,
+		ConsumptionRewardEnabled: false,
+		ConsumptionPointsPerUSD:  10,
+	}
 	var raw string
 	if err := pointsOne(ctx, db, `SELECT COALESCE((SELECT value FROM settings WHERE key='ohlao_points_policy'),'')`, nil, &raw); err != nil {
 		return p, err
@@ -96,6 +110,9 @@ func pointsPolicy(ctx context.Context, db *dbent.Client) (PointsPolicy, error) {
 	if p.CheckInPoints < 1 || p.CheckInPoints > 100000 {
 		return p, errors.New("invalid points policy")
 	}
+	if p.ConsumptionPointsPerUSD < 0 || p.ConsumptionPointsPerUSD > 100000 {
+		return p, errors.New("invalid consumption points policy")
+	}
 	return p, nil
 }
 
@@ -107,12 +124,86 @@ func (s *UsageService) SavePointsPolicy(ctx context.Context, p PointsPolicy) err
 	if p.CheckInPoints < 1 || p.CheckInPoints > 100000 {
 		return infraerrors.BadRequest("INVALID_POINTS_POLICY", "签到积分须为1至100000的整数")
 	}
+	if p.ConsumptionPointsPerUSD < 0 || p.ConsumptionPointsPerUSD > 100000 {
+		return infraerrors.BadRequest("INVALID_POINTS_POLICY", "消费返积分倍率须为0至100000的整数")
+	}
+	if p.ConsumptionRewardEnabled && p.ConsumptionPointsPerUSD < 1 {
+		return infraerrors.BadRequest("INVALID_POINTS_POLICY", "开启消费返积分时，每美元返还积分须为1至100000")
+	}
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return err
 	}
-	_, err = s.entClient.ExecContext(ctx, `INSERT INTO settings(key,value,updated_at) VALUES('ohlao_points_policy',$1,NOW()) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()`, string(raw))
-	return err
+	rateValue := "0"
+	if p.ConsumptionRewardEnabled {
+		rateValue = strconv.FormatInt(p.ConsumptionPointsPerUSD, 10)
+	}
+	return s.pointsTransaction(ctx, func(db *dbent.Client) error {
+		if _, err := db.ExecContext(ctx, `INSERT INTO settings(key,value,updated_at) VALUES('ohlao_points_policy',$1,NOW()) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()`, string(raw)); err != nil {
+			return err
+		}
+		_, err = db.ExecContext(ctx, `INSERT INTO settings(key,value,updated_at) VALUES('points_consumption_rate_per_usd',$1,NOW()) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()`, rateValue)
+		return err
+	})
+}
+
+func isUndefinedTableErr(err error) bool {
+	var pqErr *pq.Error
+	return errors.As(err, &pqErr) && pqErr != nil && string(pqErr.Code) == "42P01"
+}
+
+func readUserPendingConsumptionMicrosTx(ctx context.Context, db *dbent.Client, userID int64) (int64, error) {
+	if userID <= 0 {
+		return 0, nil
+	}
+	var pending int64
+	err := pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1`, []any{userID}, &pending)
+	if errors.Is(err, sql.ErrNoRows) || isUndefinedTableErr(err) {
+		return 0, nil
+	}
+	return pending, err
+}
+
+func (s *UsageService) hasSettleableConsumptionPoints(ctx context.Context, userID int64) (bool, error) {
+	if userID <= 0 || s == nil || s.entClient == nil {
+		return false, nil
+	}
+	var pending int64
+	err := pointsOne(ctx, s.entClient, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1`, []any{userID}, &pending)
+	if errors.Is(err, sql.ErrNoRows) || isUndefinedTableErr(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return pending >= consumptionPointsMicrosUnit, nil
+}
+
+// settlePendingConsumptionPointsTx 在持锁写事务内把累积满 1 积分的消费微积分正式入账，保留余数零头。
+func settlePendingConsumptionPointsTx(ctx context.Context, db *dbent.Client, userID int64, accountID string) (int64, int64, error) {
+	if userID <= 0 || accountID == "" {
+		return 0, 0, nil
+	}
+	var pending int64
+	err := pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1 FOR UPDATE`, []any{userID}, &pending)
+	if errors.Is(err, sql.ErrNoRows) || isUndefinedTableErr(err) {
+		return 0, 0, nil
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	if pending < consumptionPointsMicrosUnit {
+		return 0, pending, nil
+	}
+	award := pending / consumptionPointsMicrosUnit
+	rem := pending % consumptionPointsMicrosUnit
+	if _, err := db.ExecContext(ctx, `UPDATE user_points_consumption_accrual SET pending_micros=$2, total_rewarded_points=total_rewarded_points+$3, updated_at=NOW() WHERE user_id=$1`, userID, rem, award); err != nil {
+		return 0, 0, err
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO user_points_entries(id,account_id,type,points,reference_key,note) VALUES($1,$2,'consumption_reward',$3,$4,$5)`, uuid.NewString(), accountID, award, "consumption:"+uuid.NewString(), "API/创作消费自动返积分"); err != nil {
+		return 0, 0, err
+	}
+	return award, rem, nil
 }
 
 func pointsAdvisoryLockID(key string) int64 {
@@ -239,10 +330,28 @@ func pointsRead(ctx context.Context, db *dbent.Client, id string, limit, offset 
 	if err != nil {
 		return nil, err
 	}
-	a := &PointsAccount{AccountID: id, Day: pointsDay(time.Now()), CheckInPoints: p.CheckInPoints, CheckInEnabled: p.CheckInEnabled, Entries: []PointsEntry{}, Limit: limit, Offset: offset}
-	err = pointsOne(ctx, db, `SELECT COALESCE((SELECT SUM(points) FROM user_points_entries WHERE account_id=$1),0),EXISTS(SELECT 1 FROM user_points_checkins WHERE account_id=$1 AND day=$2),EXISTS(SELECT 1 FROM user_points_identities WHERE account_id=$1)`, []any{id, a.Day}, &a.Balance, &a.CheckedIn, &a.Linked)
+	a := &PointsAccount{
+		AccountID:                id,
+		Day:                      pointsDay(time.Now()),
+		CheckInPoints:            p.CheckInPoints,
+		CheckInEnabled:           p.CheckInEnabled,
+		ConsumptionRewardEnabled: p.ConsumptionRewardEnabled,
+		ConsumptionPointsPerUSD:  p.ConsumptionPointsPerUSD,
+		Entries:                  []PointsEntry{},
+		Limit:                    limit,
+		Offset:                   offset,
+	}
+	var ownerID sql.NullInt64
+	err = pointsOne(ctx, db, `SELECT COALESCE((SELECT SUM(points) FROM user_points_entries WHERE account_id=$1),0),EXISTS(SELECT 1 FROM user_points_checkins WHERE account_id=$1 AND day=$2),EXISTS(SELECT 1 FROM user_points_identities WHERE account_id=$1),(SELECT user_id FROM user_points_accounts WHERE id=$1)`, []any{id, a.Day}, &a.Balance, &a.CheckedIn, &a.Linked, &ownerID)
 	if err != nil {
 		return nil, err
+	}
+	if ownerID.Valid && ownerID.Int64 > 0 {
+		pendingMicros, pErr := readUserPendingConsumptionMicrosTx(ctx, db, ownerID.Int64)
+		if pErr != nil {
+			return nil, pErr
+		}
+		a.PendingConsumptionMicros = pendingMicros
 	}
 	rows, err := db.QueryContext(ctx, `SELECT id,type,points,created_at,reference_key,note,COALESCE(origin_identity->>'transport',''),COALESCE(origin_identity->>'instance',''),COALESCE(origin_identity->>'subject','') FROM user_points_entries WHERE account_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3`, id, limit+1, offset)
 	if err != nil {
@@ -294,12 +403,25 @@ func (s *UsageService) UserPoints(ctx context.Context, userID int64, action stri
 	if err := validatePointsOperation(action, limit, offset); err != nil {
 		return nil, false, err
 	}
+	needSettle := false
+	if action == "read" {
+		var err error
+		needSettle, err = s.hasSettleableConsumptionPoints(ctx, userID)
+		if err != nil {
+			return nil, false, err
+		}
+	}
 	var account *PointsAccount
 	awarded := false
 	run := func(db *dbent.Client) error {
-		id, err := pointsUserAccount(ctx, db, userID, action == "register")
+		id, err := pointsUserAccount(ctx, db, userID, action == "register" || needSettle)
 		if err != nil {
 			return err
+		}
+		if action != "read" || needSettle {
+			if _, _, err := settlePendingConsumptionPointsTx(ctx, db, userID, id); err != nil {
+				return err
+			}
 		}
 		if action == "checkin" {
 			awarded, err = pointsCheckin(ctx, db, id)
@@ -312,7 +434,7 @@ func (s *UsageService) UserPoints(ctx context.Context, userID int64, action stri
 		return err
 	}
 	var err error
-	if action == "read" {
+	if action == "read" && !needSettle {
 		err = s.pointsReadTransaction(ctx, run)
 	} else {
 		err = s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, run)

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -8,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -35,6 +37,7 @@ const (
 	TicketInvoiceTypeCompanyNormal  = "company_normal"
 	TicketInvoiceTypeCompanySpecial = "company_special"
 	TicketMaxInvoiceOrders          = 50
+	TicketMaxInvoiceFeeAmount       = 1000000.0
 
 	TicketPriorityLow    = "low"
 	TicketPriorityNormal = "normal"
@@ -55,7 +58,7 @@ const (
 	TicketRoleAdmin        = "admin"
 	TicketRoleSystem       = "system"
 
-	TicketMaxAttachmentBytes          = 5 * 1024 * 1024 // 5MB per screenshot
+	TicketMaxAttachmentBytes          = 10 * 1024 * 1024 // 10MB per attachment (images / PDF)
 	TicketMaxAttachmentsPerMessage    = 5
 	TicketMaxOrphanAttachmentsPerUser = 20
 	TicketOrphanAttachmentMaxAge      = 24 * time.Hour
@@ -67,9 +70,9 @@ var (
 	ErrTicketNotFound              = infraerrors.NotFound("TICKET_NOT_FOUND", "support ticket not found")
 	ErrTicketForbidden             = infraerrors.Forbidden("TICKET_FORBIDDEN", "no permission to access this ticket")
 	ErrTicketInvalidInput          = infraerrors.BadRequest("TICKET_INVALID_INPUT", "invalid support ticket input")
-	ErrTicketAttachmentInvalid       = infraerrors.BadRequest("TICKET_ATTACHMENT_INVALID", "invalid screenshot attachment")
+	ErrTicketAttachmentInvalid       = infraerrors.BadRequest("TICKET_ATTACHMENT_INVALID", "invalid attachment (only PNG/JPG/WebP/GIF/PDF supported)")
 	ErrTicketAttachmentMissing       = infraerrors.NotFound("TICKET_ATTACHMENT_NOT_FOUND", "ticket attachment not found")
-	ErrTicketAttachmentLimitExceeded = infraerrors.BadRequest("TICKET_ATTACHMENT_LIMIT", "too many pending unattached screenshots")
+	ErrTicketAttachmentLimitExceeded = infraerrors.BadRequest("TICKET_ATTACHMENT_LIMIT", "too many pending unattached files")
 	ErrTicketClosed                  = infraerrors.BadRequest("TICKET_CLOSED", "closed ticket cannot be modified")
 	ErrTicketAlreadyEscalated      = infraerrors.BadRequest("TICKET_ALREADY_ESCALATED", "ticket has already been escalated to platform admin")
 	ErrTicketInvoiceOrderInvalid   = infraerrors.BadRequest("TICKET_INVOICE_ORDER_INVALID", "invalid or non-invoiceable payment order")
@@ -180,6 +183,8 @@ type TicketInvoiceInfo struct {
 	CompanyAddress string                   `json:"company_address,omitempty"`
 	CompanyPhone   string                   `json:"company_phone,omitempty"`
 	Remark         string                   `json:"remark,omitempty"`
+	OrdersAmount   float64                  `json:"orders_amount"`
+	FeeAmount      float64                  `json:"fee_amount"`
 	TotalAmount    float64                  `json:"total_amount"`
 	OrderCount     int                      `json:"order_count"`
 	OrderIDs       []int64                  `json:"order_ids,omitempty"`
@@ -204,6 +209,7 @@ type CreateTicketInvoiceInput struct {
 	CompanyAddress string  `json:"company_address"`
 	CompanyPhone   string  `json:"company_phone"`
 	Remark         string  `json:"remark"`
+	FeeAmount      float64 `json:"fee_amount"`
 	SaveProfile    bool    `json:"save_profile"`
 	OrderIDs       []int64 `json:"order_ids"`
 }
@@ -274,6 +280,7 @@ type TicketRepository interface {
 	MarkTicketRead(ctx context.Context, id int64, markUserRead, markStaffRead bool) error
 	AddReplyAtomic(ctx context.Context, input TicketReplyInput, setUserUnread, setStaffUnread *bool) (*TicketMessage, error)
 	UpdateTicketStatusOrPriority(ctx context.Context, id int64, status, priority *string) (*SupportTicket, error)
+	UpdateTicketInvoiceFee(ctx context.Context, ticketID int64, feeAmount float64) (*SupportTicket, error)
 	EscalateTicketAtomic(ctx context.Context, id int64, actorUserID int64, note string) (*SupportTicket, error)
 
 	CreateAttachment(ctx context.Context, att *TicketAttachment) (*TicketAttachment, error)
@@ -542,10 +549,25 @@ func dedupeAttachmentIDs(ids []int64) ([]int64, error) {
 	return out, nil
 }
 
-// detectSafeImageMIME validates image payload bytes using magic headers (no SVG/HTML allowed).
-func detectSafeImageMIME(data []byte) (mime string, ext string, ok bool) {
+// normalizeTicketInvoiceFeeAmount 校验并将加开票手续费规整到人民币分，拒绝 NaN/Inf/负数/超上限值。
+func normalizeTicketInvoiceFeeAmount(raw float64) (float64, int64, error) {
+	if math.IsNaN(raw) || math.IsInf(raw, 0) || raw < 0 || raw > TicketMaxInvoiceFeeAmount {
+		return 0, 0, ErrTicketInvalidInput
+	}
+	cents := int64(math.Round(raw * 100))
+	if cents < 0 {
+		return 0, 0, ErrTicketInvalidInput
+	}
+	return float64(cents) / 100, cents, nil
+}
+
+// detectSafeAttachmentMIME 使用文件头魔数白名单识别附件类型（允许 PNG/JPG/WebP/GIF 与 PDF，拒绝 SVG/HTML 等可执行类型）。
+func detectSafeAttachmentMIME(data []byte) (mime string, ext string, ok bool) {
 	if len(data) == 0 || len(data) > TicketMaxAttachmentBytes {
 		return "", "", false
+	}
+	if len(data) >= 8 && bytes.HasPrefix(data, []byte("%PDF-")) {
+		return "application/pdf", ".pdf", true
 	}
 	// Check WebP RIFF....WEBP explicitly in case stdlib returns application/octet-stream
 	if len(data) >= 12 && string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP" {
@@ -576,7 +598,7 @@ func (s *TicketService) UploadScreenshot(ctx context.Context, userID int64, orig
 	if orphanCount, err := s.repo.CountOrphanAttachmentsByUser(ctx, userID); err == nil && orphanCount >= TicketMaxOrphanAttachmentsPerUser {
 		return nil, ErrTicketAttachmentLimitExceeded
 	}
-	mime, ext, ok := detectSafeImageMIME(data)
+	mime, ext, ok := detectSafeAttachmentMIME(data)
 	if !ok {
 		return nil, ErrTicketAttachmentInvalid
 	}
@@ -597,7 +619,11 @@ func (s *TicketService) UploadScreenshot(ctx context.Context, userID int64, orig
 
 	cleanName := SanitizeSubsitePlainText(filepath.Base(origFilename), 200)
 	if cleanName == "" {
-		cleanName = "screenshot" + ext
+		if mime == "application/pdf" {
+			cleanName = "attachment.pdf"
+		} else {
+			cleanName = "screenshot" + ext
+		}
 	}
 	att, err := s.repo.CreateAttachment(ctx, &TicketAttachment{
 		UploaderUserID:   userID,
@@ -653,6 +679,10 @@ func (s *TicketService) CreateUserTicket(ctx context.Context, input CreateTicket
 		if err != nil {
 			return nil, err
 		}
+		feeAmount, feeCents, err := normalizeTicketInvoiceFeeAmount(input.Invoice.FeeAmount)
+		if err != nil {
+			return nil, err
+		}
 		invoiceInfo = &TicketInvoiceInfo{
 			InvoiceType:    invType,
 			ItemName:       TicketInvoiceItemDefault,
@@ -664,6 +694,7 @@ func (s *TicketService) CreateUserTicket(ctx context.Context, input CreateTicket
 			CompanyAddress: SanitizeSubsitePlainText(input.Invoice.CompanyAddress, 255),
 			CompanyPhone:   SanitizeSubsitePlainText(input.Invoice.CompanyPhone, 64),
 			Remark:         SanitizeSubsitePlainText(input.Invoice.Remark, 255),
+			FeeAmount:      feeAmount,
 			OrderCount:     len(orderIDs),
 			OrderIDs:       orderIDs,
 		}
@@ -672,6 +703,9 @@ func (s *TicketService) CreateUserTicket(ctx context.Context, input CreateTicket
 		}
 		if body == "" {
 			body = fmt.Sprintf("申请开具「%s」发票：抬头 %s，收票邮箱 %s，关联订单 %d 笔。", TicketInvoiceItemDefault, title, receiveEmail, len(orderIDs))
+			if feeCents > 0 {
+				body = fmt.Sprintf("%s 加开票手续费：¥%.2f。", body, feeAmount)
+			}
 		}
 	}
 
@@ -752,7 +786,11 @@ func (s *TicketService) CreateUserTicket(ctx context.Context, input CreateTicket
 	}
 	notifyBody := body
 	if created.Invoice != nil {
-		notifyBody = fmt.Sprintf("%s\n开票项目：%s · 合计金额：¥%.2f（%d 笔）", body, created.Invoice.ItemName, created.Invoice.TotalAmount, created.Invoice.OrderCount)
+		if created.Invoice.FeeAmount > 0 {
+			notifyBody = fmt.Sprintf("%s\n开票项目：%s · 订单金额：¥%.2f + 开票手续费：¥%.2f = 合计金额：¥%.2f（%d 笔）", body, created.Invoice.ItemName, created.Invoice.OrdersAmount, created.Invoice.FeeAmount, created.Invoice.TotalAmount, created.Invoice.OrderCount)
+		} else {
+			notifyBody = fmt.Sprintf("%s\n开票项目：%s · 合计金额：¥%.2f（%d 笔）", body, created.Invoice.ItemName, created.Invoice.TotalAmount, created.Invoice.OrderCount)
+		}
 	}
 	s.notifyOnUserActivityAsync(ctx, created.ID, created.TicketNo, created.Subject, notifyBody, true)
 	return created, nil
@@ -1106,6 +1144,28 @@ func (s *TicketService) UpdateAdminTicket(ctx context.Context, ticketID int64, s
 		return nil, ErrTicketInvalidInput
 	}
 	return s.repo.UpdateTicketStatusOrPriority(ctx, ticketID, normStatus, normPriority)
+}
+
+// UpdateAdminTicketInvoiceFee 允许管理员调整开票工单的加开票手续费并重算总额。
+func (s *TicketService) UpdateAdminTicketInvoiceFee(ctx context.Context, ticketID int64, feeAmount float64) (*SupportTicket, error) {
+	if s == nil || s.repo == nil || ticketID <= 0 {
+		return nil, ErrTicketInvalidInput
+	}
+	normFee, _, err := normalizeTicketInvoiceFeeAmount(feeAmount)
+	if err != nil {
+		return nil, err
+	}
+	ticket, err := s.repo.GetTicketByID(ctx, ticketID, true)
+	if err != nil {
+		return nil, err
+	}
+	if ticket.Category != TicketCategoryInvoice || ticket.Invoice == nil {
+		return nil, ErrTicketInvalidInput
+	}
+	if ticket.Status == TicketStatusClosed {
+		return nil, ErrTicketClosed
+	}
+	return s.repo.UpdateTicketInvoiceFee(ctx, ticketID, normFee)
 }
 
 // --- Private Screenshot Download Authorization ---

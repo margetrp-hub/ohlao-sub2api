@@ -151,6 +151,34 @@
               />
               <span>{{ t('subsite.workspace.brand.showMainAnnouncements') }}</span>
             </div>
+            <div class="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 sm:grid-cols-2">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <span class="block text-sm font-medium text-[var(--text)]">{{ t('subsite.workspace.brand.studioEnabled') }}</span>
+                  <span v-if="!overview?.subsite.allow_studio" class="text-xs text-[var(--muted)]">
+                    {{ t('subsite.workspace.brand.studioNotAuthorized') }}
+                  </span>
+                </div>
+                <Toggle
+                  v-model="brandForm.studio_enabled"
+                  :disabled="isReadOnly || !overview?.subsite.allow_studio"
+                  :class="{ 'pointer-events-none opacity-50': isReadOnly || !overview?.subsite.allow_studio }"
+                />
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <span class="block text-sm font-medium text-[var(--text)]">{{ t('subsite.workspace.brand.gameEnabled') }}</span>
+                  <span v-if="!overview?.subsite.allow_game" class="text-xs text-[var(--muted)]">
+                    {{ t('subsite.workspace.brand.gameNotAuthorized') }}
+                  </span>
+                </div>
+                <Toggle
+                  v-model="brandForm.game_enabled"
+                  :disabled="isReadOnly || !overview?.subsite.allow_game"
+                  :class="{ 'pointer-events-none opacity-50': isReadOnly || !overview?.subsite.allow_game }"
+                />
+              </div>
+            </div>
             <div>
               <button class="btn btn-primary" :disabled="saving || isReadOnly" @click="saveBranding">
                 {{ t('subsite.workspace.brand.saveBtn') }}
@@ -1437,6 +1465,8 @@ const brandForm = reactive({
   ticket_min_balance: 0,
   model_plaza_description: '',
   show_main_announcements: true,
+  studio_enabled: false,
+  game_enabled: false,
 })
 
 const tabs = computed(() => [
@@ -1473,6 +1503,8 @@ async function loadOverview(): Promise<void> {
     brandForm.ticket_min_balance = Math.max(0, Number(data.subsite.ticket_min_balance ?? 0) || 0)
     brandForm.model_plaza_description = data.subsite.model_plaza_description || ''
     brandForm.show_main_announcements = data.subsite.show_main_announcements
+    brandForm.studio_enabled = Boolean(data.subsite.studio_enabled)
+    brandForm.game_enabled = Boolean(data.subsite.game_enabled)
   } catch (err: unknown) {
     const resp = (err as { response?: { status?: number; data?: { code?: string } } })?.response
     if (resp?.status === 403 || resp?.data?.code === 'SUBSITE_OWNER_REQUIRED') {
