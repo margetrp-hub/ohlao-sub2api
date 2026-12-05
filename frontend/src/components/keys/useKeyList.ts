@@ -13,9 +13,10 @@ export function useKeyList() {
   let usageSignal: AbortSignal | undefined
   async function loadUsage(ids: number[], signal?: AbortSignal) {
     usageSignal = signal
+    usageStats.value = {}
     usageFailed.value = false
     usageLoading.value = ids.length > 0
-    if (!ids.length) { usageStats.value = {}; return }
+    if (!ids.length) return
     try {
       const data = await usageAPI.getDashboardApiKeysUsage(ids, { signal })
       if (!signal?.aborted) usageStats.value = data.stats

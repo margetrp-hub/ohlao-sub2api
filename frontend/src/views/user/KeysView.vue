@@ -257,8 +257,8 @@
 
           <template #cell-usage="{ row }">
             <div class="workspace-key-usage">
-              <span>{{ t('keys.today') }} <Skeleton v-if="usageLoading && !usageStats[row.id]" data-test="usage-pending" width="3.5rem" height=".75rem" /><strong v-else>{{ usageStats[row.id] ? `$${usageStats[row.id].today_actual_cost.toFixed(4)}` : '—' }}</strong></span>
-              <span>{{ t('keys.total') }} {{ usageStats[row.id] ? `$${usageStats[row.id].total_actual_cost.toFixed(4)}` : '—' }}</span>
+              <span>{{ t('keys.today') }} <Skeleton v-if="usageLoading" data-test="usage-pending" width="3.5rem" height=".75rem" /><strong v-else :title="usageStats[row.id] ? undefined : t('usage.statsUnavailable')">{{ usageStats[row.id] ? `$${usageStats[row.id].today_actual_cost.toFixed(4)}` : '—' }}</strong></span>
+              <span>{{ t('keys.total') }} <Skeleton v-if="usageLoading" width="3.5rem" height=".75rem" /><span v-else :title="usageStats[row.id] ? undefined : t('usage.statsUnavailable')">{{ usageStats[row.id] ? `$${usageStats[row.id].total_actual_cost.toFixed(4)}` : '—' }}</span></span>
               <span v-if="row.quota > 0" class="key-quota-caption">{{ t('keys.quota') }} ${{ (row.quota_used ?? 0).toFixed(2) }} / ${{ row.quota.toFixed(2) }}</span>
             </div>
           </template>
