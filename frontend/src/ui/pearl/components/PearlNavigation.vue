@@ -13,6 +13,8 @@ import { useAuthStore } from '@/stores/auth'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import VersionBadge from '@/components/common/VersionBadge.vue'
 import PearlBrandMark from '@/ui/pearl/components/brand/PearlBrandMark.vue'
+import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
+import { pearlPalette } from '../appearance'
 import { pearlNavigationGroups, activeWorkspaceItem, workspaceAudience, type WorkspaceNavItem, type PearlNavigationGroup } from '@/theme/workspace-navigation'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
@@ -24,6 +26,8 @@ const route = useRoute()
 const router = useRouter()
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const isCollapsed = computed(() => Boolean(app.sidebarCollapsed))
+const tooltipSide = computed<'left' | 'right'>(() => (pearlPalette.value === 'wasteland-industrial' ? 'left' : 'right'))
 const logoFailed = ref(false)
 watch(() => app.siteLogo, () => { logoFailed.value = false })
 const logo = computed(() => sanitizeUrl(app.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
@@ -163,27 +167,38 @@ async function logout() { await auth.logout(); await router.push('/login') }
   <aside class="pearl-sidebar" aria-label="主导航">
     <div class="pearl-sidebar-sticky">
     <div class="pearl-brand-area">
-      <RouterLink class="pearl-brand" :to="homePath" :title="app.siteName" @mouseenter="prefetchRoute(homePath)" @focus="prefetchRoute(homePath)" @click="navigate(homePath)"><img v-if="logo && !logoFailed" :src="logo" :alt="app.siteName" @error="logoFailed = true" /><span v-else class="pearl-brand-emblem"><PearlBrandMark /></span><span class="pearl-sidebar-label">{{ app.siteName }}</span></RouterLink>
+      <PearlTooltip :text="app.siteName" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
+        <RouterLink class="pearl-brand" :to="homePath" :aria-label="app.siteName" @mouseenter="prefetchRoute(homePath)" @focus="prefetchRoute(homePath)" @click="navigate(homePath)"><img v-if="logo && !logoFailed" :src="logo" :alt="app.siteName" @error="logoFailed = true" /><span v-else class="pearl-brand-emblem"><PearlBrandMark /></span><span class="pearl-sidebar-label">{{ app.siteName }}</span></RouterLink>
+      </PearlTooltip>
       <VersionBadge v-if="admin" :version="app.siteVersion" class="pearl-brand-version pearl-sidebar-label" />
     </div>
     <nav ref="desktopNav" class="pearl-nav-scroll" @scroll.passive="rememberScroll" @transitionend="afterNavigationExpansion">
       <section v-for="section in sections" :key="section.id" class="pearl-nav-section">
         <span class="pearl-nav-caption pearl-sidebar-label">{{ section.label }}</span>
         <div v-for="group in section.groups" :key="group.id" class="pearl-nav-group" :data-group="groupKey(section.id, group)">
-          <button v-if="group.label" type="button" class="pearl-nav-item pearl-nav-group-trigger" :title="group.label" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :aria-expanded="isGroupOpen(section.id, group)" :aria-controls="`${navigationId}-desktop-${groupKey(section.id, group)}`" :data-active="group.items.some(item => item.path === activeItem?.path) || undefined" @click="setGroupOpen(section.id, group, !isGroupOpen(section.id, group))">
-            <component :is="groupIcon(group)" class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ group.label }}</span><ChevronDown class="pearl-nav-group-chevron pearl-sidebar-label" :size="14" />
-          </button>
+          <PearlTooltip v-if="group.label" :text="group.label" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
+            <button type="button" class="pearl-nav-item pearl-nav-group-trigger" :aria-label="isCollapsed ? group.label : undefined" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :aria-expanded="isGroupOpen(section.id, group)" :aria-controls="`${navigationId}-desktop-${groupKey(section.id, group)}`" :data-active="group.items.some(item => item.path === activeItem?.path) || undefined" @click="setGroupOpen(section.id, group, !isGroupOpen(section.id, group))">
+              <component :is="groupIcon(group)" class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ group.label }}</span><ChevronDown class="pearl-nav-group-chevron pearl-sidebar-label" :size="14" />
+            </button>
+          </PearlTooltip>
           <div :id="`${navigationId}-desktop-${groupKey(section.id, group)}`" :class="{ 'pearl-nav-children': group.label }" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :inert="!isGroupOpen(section.id, group) || undefined"><div class="pearl-nav-links" :hidden="!isGroupOpen(section.id, group)">
-            <RouterLink v-for="item in group.items" :key="item.path" :to="item.path" class="pearl-nav-item" :aria-current="activeItem?.path === item.path ? 'page' : undefined" :title="item.label" :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined" @mouseenter="prefetchRoute(item.path)" @focus="prefetchRoute(item.path)" @click="navigate(item.path)">
-              <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span><ChevronRight v-if="activeItem?.path === item.path" class="pearl-nav-end pearl-sidebar-label" :size="13" />
-            </RouterLink>
+            <PearlTooltip v-for="item in group.items" :key="item.path" :text="item.label" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
+              <RouterLink :to="item.path" class="pearl-nav-item" :aria-current="activeItem?.path === item.path ? 'page' : undefined" :aria-label="isCollapsed ? item.label : undefined" :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined" @mouseenter="prefetchRoute(item.path)" @focus="prefetchRoute(item.path)" @click="navigate(item.path)">
+                <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span><ChevronRight v-if="activeItem?.path === item.path" class="pearl-nav-end pearl-sidebar-label" :size="13" />
+              </RouterLink>
+            </PearlTooltip>
           </div></div>
         </div>
       </section>
     </nav>
     <div class="pearl-sidebar-bottom">
-      <a v-if="docs" class="pearl-nav-item" :href="docs" target="_blank" rel="noopener noreferrer"><BookOpen :size="17" /><span class="pearl-sidebar-label">{{ t('nav.docs') }}</span></a>
-      <DropdownMenuRoot v-model:open="profileOpen"><DropdownMenuTrigger class="pearl-profile" :aria-label="`${profile}，个人菜单`"><span class="pearl-avatar"><UserRound :size="18" /></span><span class="pearl-sidebar-label"><strong>{{ profile }}</strong><small>{{ t('nav.profile') }}</small></span><ChevronDown class="pearl-sidebar-label" :size="14" /></DropdownMenuTrigger>
+      <PearlTooltip v-if="docs" :text="t('nav.docs')" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
+        <a class="pearl-nav-item" :href="docs" :aria-label="isCollapsed ? t('nav.docs') : undefined" target="_blank" rel="noopener noreferrer"><BookOpen :size="17" /><span class="pearl-sidebar-label">{{ t('nav.docs') }}</span></a>
+      </PearlTooltip>
+      <DropdownMenuRoot v-model:open="profileOpen">
+        <PearlTooltip :text="profile" :side="tooltipSide" :delay="0" :disabled="!isCollapsed || profileOpen">
+          <DropdownMenuTrigger class="pearl-profile" :aria-label="`${profile}，个人菜单`"><span class="pearl-avatar"><UserRound :size="18" /></span><span class="pearl-sidebar-label"><strong>{{ profile }}</strong><small>{{ t('nav.profile') }}</small></span><ChevronDown class="pearl-sidebar-label" :size="14" /></DropdownMenuTrigger>
+        </PearlTooltip>
         <DropdownMenuPortal>
           <DropdownMenuContent class="pearl-ui pearl-popover pearl-profile-menu" side="top" align="start" :side-offset="10" :collision-padding="12">
             <div class="pearl-profile-identity">{{ auth.user?.email }}</div>
@@ -229,6 +244,9 @@ html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-templat
 .pearl-nav-children .pearl-nav-item{font-size:12px;min-height:36px;padding-inline:9px}
 .pearl-nav-children .pearl-nav-icon{width:16px;height:16px}
 .pearl-nav-collapsed .pearl-nav-children{margin-left:0;padding-left:0;border-left:0}
+.pearl-nav-collapsed .pearl-nav-children .pearl-nav-icon{width:18px;height:18px}
+.pearl-nav-collapsed .pearl-sidebar .pearl-nav-item:hover:not([aria-current='page']){transform:none}
+.pearl-nav-collapsed .pearl-sidebar .pearl-profile{border-radius:10px}
 .pearl-sidebar .pearl-nav-item{transition:background-color .26s ease,color .26s ease,transform .28s cubic-bezier(.22,1,.36,1)}
 .pearl-sidebar .pearl-nav-item:hover:not([aria-current='page']){transform:translateX(2px)}
 .pearl-sidebar .pearl-nav-item .pearl-nav-icon{transition:transform .28s cubic-bezier(.22,1,.36,1),color .26s ease}

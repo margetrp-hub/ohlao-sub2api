@@ -27,6 +27,7 @@ import {
   setPearlFont,
 } from '../appearance'
 import '../appearance-motion.css'
+import PearlTooltip from './primitives/PearlTooltip.vue'
 
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 const hasRouter = Boolean(getCurrentInstance()?.appContext.config.globalProperties.$route)
@@ -133,7 +134,10 @@ watch(() => route?.fullPath, () => { fontOpen.value = false; paletteOpen.value =
 
 <template>
   <div class="pearl-appearance">
-    <PopoverRoot v-if="!compact" v-model:open="fontOpen"><PopoverTrigger class="pearl-icon-button" :aria-label="isEn ? `Adjust font size (${pearlFontPixels}px)` : `调整字体大小，当前 ${pearlFontPixels}px（${pearlFontSize}%）`"><CaseSensitive :size="19" /></PopoverTrigger>
+    <PopoverRoot v-if="!compact" v-model:open="fontOpen">
+      <PearlTooltip :text="isEn ? 'Font size' : '字体大小'" side="bottom" :disabled="fontOpen">
+        <PopoverTrigger class="pearl-icon-button" :aria-label="isEn ? `Adjust font size (${pearlFontPixels}px)` : `调整字体大小，当前 ${pearlFontPixels}px（${pearlFontSize}%）`"><CaseSensitive :size="19" /></PopoverTrigger>
+      </PearlTooltip>
       <PopoverPortal><PopoverContent class="pearl-ui pearl-popover pearl-font-popover" align="end" :side-offset="10" :collision-padding="12">
         <div class="pearl-popover-heading"><strong>{{ isEn ? 'Font size' : '字体大小' }}</strong><output for="pearl-font-size">{{ pearlFontPixels }}px</output></div>
         <input id="pearl-font-size" type="range" min="90" max="120" step="5" :value="pearlFontSize" :aria-label="isEn ? 'Font size' : '字体大小'" :aria-valuetext="`${pearlFontPixels}px（${pearlFontSize}%）`" @input="setPearlFontSize(Number(($event.target as HTMLInputElement).value))" />
@@ -158,7 +162,10 @@ watch(() => route?.fullPath, () => { fontOpen.value = false; paletteOpen.value =
         <button class="pearl-text-button" :disabled="pearlFontSize === 100" @click="setPearlFontSize(100)"><RotateCcw :size="13" />{{ isEn ? 'Reset · 15px' : '恢复默认 · 15px' }}</button>
       </PopoverContent></PopoverPortal>
     </PopoverRoot>
-    <PopoverRoot v-if="!compact" v-model:open="paletteOpen"><PopoverTrigger class="pearl-icon-button" :aria-label="isEn ? 'Switch color palette' : '切换配色'"><Palette :size="18" /></PopoverTrigger>
+    <PopoverRoot v-if="!compact" v-model:open="paletteOpen">
+      <PearlTooltip :text="isEn ? 'Appearance' : '外观与配色'" side="bottom" :disabled="paletteOpen">
+        <PopoverTrigger class="pearl-icon-button" :aria-label="isEn ? 'Switch color palette' : '切换配色'"><Palette :size="18" /></PopoverTrigger>
+      </PearlTooltip>
       <PopoverPortal><PopoverContent class="pearl-ui pearl-popover pearl-appearance-popover" align="end" :side-offset="10" :collision-padding="12">
         <UiAppearancePicker
           inline
@@ -187,9 +194,11 @@ watch(() => route?.fullPath, () => { fontOpen.value = false; paletteOpen.value =
         />
       </PopoverContent></PopoverPortal>
     </PopoverRoot>
-    <button type="button" class="pearl-icon-button pearl-theme-toggle" :aria-label="isEn ? (pearlDark ? 'Switch to light' : 'Switch to dark') : (pearlDark ? '切换浅色' : '切换深色')" :aria-pressed="pearlDark" @click="setPearlDark(!pearlDark, $event)">
-      <span class="pearl-mode-icon" :class="{ 'pearl-mode-dark': pearlDark }" aria-hidden="true"><Sun :size="18" class="pearl-mode-sun" /><Moon :size="18" class="pearl-mode-moon" /></span>
-    </button>
+    <PearlTooltip :text="isEn ? (pearlDark ? 'Switch to light' : 'Switch to dark') : (pearlDark ? '切换浅色' : '切换深色')" side="bottom">
+      <button type="button" class="pearl-icon-button pearl-theme-toggle" :aria-label="isEn ? (pearlDark ? 'Switch to light' : 'Switch to dark') : (pearlDark ? '切换浅色' : '切换深色')" :aria-pressed="pearlDark" @click="setPearlDark(!pearlDark, $event)">
+        <span class="pearl-mode-icon" :class="{ 'pearl-mode-dark': pearlDark }" aria-hidden="true"><Sun :size="18" class="pearl-mode-sun" /><Moon :size="18" class="pearl-mode-moon" /></span>
+      </button>
+    </PearlTooltip>
   </div>
 </template>
 

@@ -24,6 +24,10 @@ function findNearScrollableContainer(
 ): HTMLElement | null {
   let node: HTMLElement | null = target instanceof HTMLElement ? target : null
   while (node && node !== document.body && node !== root) {
+    if (node.classList.contains('pearl-nav-scroll') && node.closest('.pearl-nav-collapsed')) {
+      node = node.parentElement
+      continue
+    }
     const canScrollY = node.scrollHeight > node.clientHeight + 2
     const canScrollX = node.scrollWidth > node.clientWidth + 2
     if (canScrollY || canScrollX) {
@@ -155,6 +159,7 @@ export function installPearlScrollbarActivity(): () => void {
     const target = event.target
     if (!(target instanceof HTMLElement)) return
     if (target === root || target === document.body) return
+    if (target.classList.contains('pearl-nav-scroll') && target.closest('.pearl-nav-collapsed')) return
 
     target.dataset.scrolling = 'true'
     activeContainers.add(target)

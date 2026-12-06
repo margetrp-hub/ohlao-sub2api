@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Bell, CheckCheck, ChevronRight, LoaderCircle, Pause, Play, RefreshCw, X } from '@lucide/vue'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useAnnouncementStore } from '@/stores/announcements'
+import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { UserAnnouncement } from '@/types'
 import '@/styles/announcement-markdown.css'
@@ -204,10 +205,14 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="authStore.user" ref="root" class="pearl-ann-center" :class="{ 'is-card': variant === 'card' }" @mouseenter="hovered = true" @mouseleave="hovered = false" @focusin="focused = true" @focusout="focusOut">
     <div v-if="variant === 'header' && current" class="pearl-ann-ticker" @keydown="tickerKey">
-      <button type="button" class="pearl-ann-ticker-read" :title="current.title" :aria-label="`${copy.title}：${current.title}`" @click="read(current, $event)">
-        <span class="pearl-ann-kicker">{{ copy.latest }}</span><span :key="current.id" class="pearl-ann-ticker-title">{{ current.title }}</span>
-      </button>
-      <button v-if="announcements.length > 1" type="button" class="pearl-ann-next" :aria-label="copy.next" :title="copy.next" @click="advance(1)"><ChevronRight :size="13" /></button>
+      <PearlTooltip :text="current.title" side="bottom">
+        <button type="button" class="pearl-ann-ticker-read" :aria-label="`${copy.title}：${current.title}`" @click="read(current, $event)">
+          <span class="pearl-ann-kicker">{{ copy.latest }}</span><span :key="current.id" class="pearl-ann-ticker-title">{{ current.title }}</span>
+        </button>
+      </PearlTooltip>
+      <PearlTooltip v-if="announcements.length > 1" :text="copy.next" side="bottom">
+        <button type="button" class="pearl-ann-next" :aria-label="copy.next" @click="advance(1)"><ChevronRight :size="13" /></button>
+      </PearlTooltip>
     </div>
     <PopoverRoot v-model:open="open">
       <PopoverAnchor v-if="variant === 'card'" as-child>

@@ -53,7 +53,7 @@
   animation: pearl-rail-rise 280ms var(--craft-spring) both;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-collapsed .pearl-nav-item[aria-current='page']::before {
-  left: 2px;
+  display: none;
 }
 @keyframes pearl-rail-rise {
   from { opacity: 0; transform: scaleY(0.25); }

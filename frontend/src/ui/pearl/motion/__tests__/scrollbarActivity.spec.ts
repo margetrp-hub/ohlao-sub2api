@@ -119,4 +119,28 @@ describe('installPearlScrollbarActivity', () => {
     verticalBox.remove()
     horizontalBox.remove()
   })
+
+  it('ignores collapsed pearl sidebar scroller so native scrollbar rail stays hidden', () => {
+    stop = installPearlScrollbarActivity()
+    const shell = document.createElement('div')
+    shell.className = 'pearl-shell pearl-nav-collapsed'
+    const nav = document.createElement('nav')
+    nav.className = 'pearl-nav-scroll'
+    nav.style.overflowY = 'auto'
+    Object.defineProperty(nav, 'clientHeight', { value: 200, configurable: true })
+    Object.defineProperty(nav, 'scrollHeight', { value: 600, configurable: true })
+    Object.defineProperty(nav, 'clientWidth', { value: 52, configurable: true })
+    Object.defineProperty(nav, 'scrollWidth', { value: 52, configurable: true })
+    nav.getBoundingClientRect = () =>
+      ({ left: 8, right: 60, top: 80, bottom: 280, width: 52, height: 200, x: 8, y: 80, toJSON: () => {} }) as DOMRect
+    shell.appendChild(nav)
+    document.body.appendChild(shell)
+
+    dispatchPointerMove(56, 180, 'mouse', nav)
+    nav.dispatchEvent(new Event('scroll'))
+    expect(nav.dataset.scrollbarNear).toBeUndefined()
+    expect(nav.dataset.scrolling).toBeUndefined()
+
+    shell.remove()
+  })
 })

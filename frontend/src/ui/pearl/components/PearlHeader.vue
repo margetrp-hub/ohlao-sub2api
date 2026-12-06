@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import PearlAppearance from './PearlAppearance.vue'
 import PearlAnnouncementCenter from './header/PearlAnnouncementCenter.vue'
 import PearlAccountOverview from './header/PearlAccountOverview.vue'
+import PearlTooltip from './primitives/PearlTooltip.vue'
 const emit = defineEmits<{ openCommand: [] }>()
 const app = useAppStore()
 const auth = useAuthStore()
@@ -24,7 +25,9 @@ const sectionLabel = computed(() => {
 <template>
   <header class="pearl-header">
     <div class="pearl-header-context">
-      <button class="pearl-icon-button pearl-desktop-toggle" :aria-label="app.sidebarCollapsed ? (isZh ? '展开导航' : 'Expand sidebar') : (isZh ? '收起导航' : 'Collapse sidebar')" @click="app.toggleSidebar()"><PanelLeftOpen v-if="app.sidebarCollapsed" :size="18" /><PanelLeftClose v-else :size="18" /></button>
+      <PearlTooltip :text="app.sidebarCollapsed ? (isZh ? '展开导航' : 'Expand sidebar') : (isZh ? '收起导航' : 'Collapse sidebar')" side="bottom">
+        <button class="pearl-icon-button pearl-desktop-toggle" :aria-label="app.sidebarCollapsed ? (isZh ? '展开导航' : 'Expand sidebar') : (isZh ? '收起导航' : 'Collapse sidebar')" @click="app.toggleSidebar()"><PanelLeftOpen v-if="app.sidebarCollapsed" :size="18" /><PanelLeftClose v-else :size="18" /></button>
+      </PearlTooltip>
       <button class="pearl-icon-button pearl-mobile-toggle" :aria-label="isZh ? '打开导航' : 'Open navigation'" aria-controls="pearl-mobile-navigation" :aria-expanded="app.mobileOpen" @click="app.setMobileOpen(true)"><PanelLeftOpen :size="19" /></button>
       <div class="pearl-breadcrumb"><span>{{ sectionLabel }}</span><ChevronRight :size="12" /><span>{{ title }}</span></div>
     </div>

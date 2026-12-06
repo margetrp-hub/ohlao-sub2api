@@ -465,6 +465,10 @@
   display: none;
 }
 
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-collapsed .pearl-sidebar :is(.pearl-nav-item, .pearl-nav-item[aria-current='page']) {
+  border-radius: 11px;
+}
+
 /* Concentric capsule buttons, high-contrast primary CTAs, inputs & segmented controls */
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(
   .btn,
@@ -697,7 +701,10 @@
     grid-template-columns: 248px minmax(0, 1fr);
   }
   :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
-    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-columns: 80px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-collapsed .pearl-sidebar-sticky {
+    padding-inline: 8px;
   }
   :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-sidebar {
     background: transparent;
@@ -1009,8 +1016,10 @@
     box-shadow: none;
   }
   :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-collapsed .pearl-nav-item[aria-current='page']::before {
-    left: auto;
-    right: 2px;
+    display: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-collapsed .pearl-sidebar :is(.pearl-nav-item, .pearl-nav-item[aria-current='page']) {
+    border-radius: 5px;
   }
   :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-header {
     border-top: 2px solid var(--accent);
@@ -1124,6 +1133,14 @@
   border-radius: 0;
   background: var(--text);
   box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-collapsed .pearl-sidebar .pearl-nav-item {
+  border-radius: 8px;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-collapsed .pearl-sidebar .pearl-nav-item[aria-current='page'] {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  border-radius: 8px;
 }
 
 :root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary {
@@ -1316,6 +1333,24 @@
   min-height: 30px;
   padding: 4px 9px;
   font-size: 12px;
+}
+:root[data-ui-theme='pearl'] .pearl-nav-collapsed .pearl-sidebar :is(.pearl-nav-item, .pearl-nav-children .pearl-nav-item) {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  gap: 0;
+  margin-inline: auto;
+  justify-content: center;
+}
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] .pearl-nav-collapsed .pearl-sidebar :is(.pearl-nav-item, .pearl-nav-children .pearl-nav-item) {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  gap: 0;
+  margin-inline: auto;
+  justify-content: center;
 }
 :root[data-ui-theme='pearl'][data-pearl-density='compact'] .pearl-main :is(.card, .account-card, .stat-card) {
   padding: 13px 15px;

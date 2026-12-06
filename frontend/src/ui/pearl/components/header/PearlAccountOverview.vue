@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { ArrowUpRight, BadgeCheck, LoaderCircle, RefreshCw, Wallet, X } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { UiSlotCounter, UiSpotlight } from '@ai-design-system/ui/effects'
+import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
@@ -117,7 +118,9 @@ onBeforeUnmount(() => { viewGeneration++ })
 
 <template>
   <PopoverRoot v-if="authStore.user" v-model:open="open">
-    <PopoverTrigger class="pearl-account-trigger" :aria-label="triggerLabel" :title="triggerLabel"><span class="pearl-account-wallet"><Wallet :size="13" aria-hidden="true" /><span>{{ money(balance) }}</span></span><span v-if="subscriptionEnabled" class="pearl-account-subscription-count" :title="`${copy.subscriptions} ${subscriptionCount}`"><BadgeCheck :size="13" aria-hidden="true" /><span>{{ subscriptionCount }}</span></span></PopoverTrigger>
+    <PearlTooltip :text="triggerLabel" side="bottom" :disabled="open">
+      <PopoverTrigger class="pearl-account-trigger" :aria-label="triggerLabel"><span class="pearl-account-wallet"><Wallet :size="13" aria-hidden="true" /><span>{{ money(balance) }}</span></span><span v-if="subscriptionEnabled" class="pearl-account-subscription-count"><BadgeCheck :size="13" aria-hidden="true" /><span>{{ subscriptionCount }}</span></span></PopoverTrigger>
+    </PearlTooltip>
     <PopoverPortal>
       <PopoverContent class="pearl-ui pearl-account-popover" align="end" :side-offset="10" :collision-padding="12" :aria-label="copy.title" @close-auto-focus="closeFocus">
         <div class="pearl-account-heading"><strong>{{ copy.title }}</strong><div><button type="button" class="pearl-account-icon-button" :disabled="balanceLoading || subscriptionStore.loading" :aria-label="copy.refresh" @click="refresh"><RefreshCw :size="14" :class="{ 'pearl-account-spin': balanceLoading || subscriptionStore.loading }" /></button><button type="button" class="pearl-account-icon-button" :aria-label="copy.close" @click="open = false"><X :size="16" /></button></div></div>

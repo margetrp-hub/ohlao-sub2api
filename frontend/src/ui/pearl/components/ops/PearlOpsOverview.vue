@@ -10,6 +10,7 @@ import { Activity, ArrowUpRight, Bell, Check, Clock3, Cpu, Database, Gauge, Laye
 import PearlLiveWave from '@/ui/pearl/components/primitives/PearlLiveWave.vue'
 import PearlRollingNumber from '@/ui/pearl/components/primitives/PearlRollingNumber.vue'
 import PearlAnimatedNumber from '@/ui/pearl/components/primitives/PearlAnimatedNumber.vue'
+import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
 import { adminAPI } from '@/api'
 import { opsAPI, type OpsDashboardOverview, type OpsMetricThresholds, type OpsRealtimeTrafficSummary } from '@/api/admin/ops'
 import type { OpsRequestDetailsPreset } from '@/views/admin/ops/components/OpsRequestDetailsModal.vue'
@@ -834,12 +835,16 @@ const latencyRows = computed(() => [
           <span v-if="groupsFailed" class="po-inline-error">{{ t('common.loadFailed') }}<button type="button" @click="loadGroups">{{ t('common.retry') }}</button></span>
         </div>
         <div class="po-actions">
-          <button type="button" class="po-icon-button" :disabled="loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="handleToolbarRefresh"><RefreshCw :size="16" :class="{ 'po-spin': loading }" /></button>
+          <PearlTooltip :text="t('common.refresh')" side="bottom">
+            <button type="button" class="po-icon-button" :disabled="loading" :aria-label="t('common.refresh')" @click="handleToolbarRefresh"><RefreshCw :size="16" :class="{ 'po-spin': loading }" /></button>
+          </PearlTooltip>
           <template v-if="!fullscreen">
             <button type="button" class="po-button" @click="emit('openAlertRules')"><Bell :size="15" /><span>{{ t('admin.ops.alertRules.manage') }}</span></button>
             <button type="button" class="po-button" @click="emit('openSettings')"><Settings2 :size="15" /><span>{{ t('common.settings') }}</span></button>
           </template>
-          <button type="button" class="po-icon-button" :title="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" :aria-label="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" @click="fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')"><Minimize2 v-if="fullscreen" :size="16" /><Maximize2 v-else :size="16" /></button>
+          <PearlTooltip :text="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" side="bottom">
+            <button type="button" class="po-icon-button" :aria-label="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" @click="fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')"><Minimize2 v-if="fullscreen" :size="16" /><Maximize2 v-else :size="16" /></button>
+          </PearlTooltip>
         </div>
       </div>
     </header>

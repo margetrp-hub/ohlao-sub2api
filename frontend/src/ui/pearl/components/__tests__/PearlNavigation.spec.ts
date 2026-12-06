@@ -3,10 +3,11 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import PearlNavigation from '../PearlNavigation.vue'
+import { setPearlPalette } from '../../appearance'
 import type { WorkspaceNavItem } from '@/theme/workspace-navigation'
 
 const app = reactive({
-  siteName: 'Configured Site', siteLogo: '', siteVersion: '', cachedPublicSettings: {}, mobileOpen: false, sidebarScrollTop: 0,
+  siteName: 'Configured Site', siteLogo: '', siteVersion: '', cachedPublicSettings: {}, mobileOpen: false, sidebarCollapsed: false, sidebarScrollTop: 0,
   setMobileOpen: (open: boolean) => { app.mobileOpen = open }
 })
 const auth = { user: { username: 'Preview', email: 'preview@example.invalid' }, logout: vi.fn(async () => {}) }
@@ -24,8 +25,8 @@ const items: WorkspaceNavItem[] = [
   item('/purchase', '充值/订阅'), { ...item('/custom/payment-existing', '在线充值（备用）'), workspace: 'purchase' }
 ]
 let view: VueWrapper | undefined
-beforeEach(() => { app.mobileOpen = false; app.sidebarScrollTop = 0; auth.logout.mockClear() })
-afterEach(() => { view?.unmount(); view = undefined; vi.restoreAllMocks(); vi.unstubAllGlobals() })
+beforeEach(() => { app.mobileOpen = false; app.sidebarCollapsed = false; app.sidebarScrollTop = 0; setPearlPalette('liquid-glass'); auth.logout.mockClear() })
+afterEach(() => { view?.unmount(); view = undefined; setPearlPalette('liquid-glass'); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 async function openNavigation(path: string) {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }] })
@@ -161,5 +162,47 @@ describe('Pearl navigation groups', () => {
     await view.get('.pearl-profile').trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(view.get('.pearl-profile-menu').findAll('[role="menuitem"]').map(entry => entry.text())).not.toContain('nav.apiKeys')
+  })
+
+  it('replaces native title attributes with arrow tooltips only while collapsed and flips side for right-docked palette', async () => {
+    const { view } = await openNavigation('/dashboard')
+    const sidebar = view.get('.pearl-sidebar')
+    expect(sidebar.findAll('[title]')).toHaveLength(0)
+
+    const keysLink = sidebar.get('a[href="/keys"]')
+    await keysLink.trigger('pointermove', { pointerType: 'mouse' })
+    await keysLink.trigger('focus')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    await flushPromises()
+    expect(document.body.querySelector('.pearl-tooltip')).toBeNull()
+    await keysLink.trigger('blur')
+    await keysLink.trigger('pointerleave')
+
+    app.sidebarCollapsed = true
+    await flushPromises()
+    expect(sidebar.findAll('[title]')).toHaveLength(0)
+
+    await keysLink.trigger('focus')
+    await vi.waitFor(() => {
+      const tip = document.body.querySelector('.pearl-tooltip')
+      expect(tip).not.toBeNull()
+      expect(tip!.textContent).toContain('API 密钥')
+      expect(tip!.querySelector('.pearl-tooltip-arrow')).not.toBeNull()
+      expect(tip!.getAttribute('data-side')).toBe('right')
+    })
+
+    await keysLink.trigger('blur')
+    await flushPromises()
+    setPearlPalette('wasteland-industrial')
+    await flushPromises()
+
+    const groupBtn = sidebar.get('[data-group="admin:resources-menu"] button')
+    await groupBtn.trigger('focus')
+    await vi.waitFor(() => {
+      const tip = document.body.querySelector('.pearl-tooltip')
+      expect(tip).not.toBeNull()
+      expect(tip!.querySelector('span')?.textContent).toBe('渠道管理')
+      expect(tip!.getAttribute('data-side')).toBe('left')
+    })
   })
 })
