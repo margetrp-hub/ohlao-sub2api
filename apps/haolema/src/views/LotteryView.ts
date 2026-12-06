@@ -5,6 +5,32 @@ import { soundEngine } from "../core/sound";
 import type { AppState } from "../core/store";
 import type { GachaMachine } from "../engine/gacha/GachaMachine";
 
+const LOTTERY_REASON_MESSAGES: Record<string, string> = {
+  lottery_disabled: "当前奖池处于试玩休眠期，您可点击左侧「试玩转动」零消耗体验扭蛋手感",
+  daily_limit_reached: "今日抽奖次数已达上限，请明日再来",
+  daily_budget_exhausted: "今日全站奖池额度已派发完毕，明日自动恢复",
+  insufficient_points: "当前可用积分不足，可通过每日签到、互动任务或 AI 创作累积积分",
+  account_not_activated: "尚未开通积分账户，请先点击右上角免费开通",
+};
+
+/**
+ * 将后端返回的扭蛋状态标识码转换为中文提示语；已含中文的提示原样保留。
+ */
+export function formatLotteryReason(reason?: string | null): string {
+  const raw = String(reason ?? "").trim();
+  if (!raw) {
+    return "当前奖池暂处于试玩休眠模式，您可点击左侧「试玩转动」零消耗体验机器手感";
+  }
+  const normalized = raw.toLowerCase();
+  if (LOTTERY_REASON_MESSAGES[normalized]) {
+    return LOTTERY_REASON_MESSAGES[normalized];
+  }
+  if (/^[a-z0-9_.:-]+$/i.test(raw)) {
+    return "当前奖池暂处于试玩休眠模式，您可点击左侧「试玩转动」零消耗体验机器手感";
+  }
+  return raw;
+}
+
 export class LotteryView {
   private machine: GachaMachine | null = null;
   private mounted = false;
@@ -215,14 +241,12 @@ export class LotteryView {
                 <span>您尚未开通积分账户，请先点右上角免费开通积分账户再参与抽奖。</span>
                 <button type="button" class="link-btn" data-open-pts>立即开通</button>
               </div>`
-            : !available
-              ? `<div class="lottery-notice is-info">
-                  ${icon(ShieldAlert, 16)}
-                  <span>${escapeHTML(
-                    ls?.reason || "后台暂未开启真实扭蛋或今日全站预算已达上限，您可点击左侧「试玩转动」体验机器效果。",
-                  )}</span>
-                </div>`
-              : ""
+              : !available
+                ? `<div class="lottery-notice is-info">
+                    ${icon(ShieldAlert, 16)}
+                    <span>${escapeHTML(formatLotteryReason(ls?.reason))}</span>
+                  </div>`
+                : ""
         }
 
         ${
@@ -240,7 +264,7 @@ export class LotteryView {
             <span class="draw-title">${this.drawing ? "抽取结算中…" : "单抽一次"}</span>
             <small>消耗 ${ls?.costPoints ?? "-"} 积分</small>
           </button>
-          <button type="button" class="btn-accent draw-btn" data-draw="5" ${
+          <button type="button" class="btn-five-draw draw-btn" data-draw="5" ${
             fiveDisabled ? "disabled" : ""
           }>
             <span class="draw-title">${this.drawing ? "抽取结算中…" : "五连豪抽"}</span>

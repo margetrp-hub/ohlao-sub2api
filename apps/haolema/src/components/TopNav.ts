@@ -33,6 +33,7 @@ export class TopNav {
     const selfRank = state.ranking?.currentUser?.rank ?? 0;
     const renderKey = [
       state.activeTab,
+      state.embedded ? "e1" : "e0",
       state.rankingLoading ? "1" : "0",
       ptsBal,
       p?.needsActivation ? "na" : "ok",
@@ -94,14 +95,18 @@ export class TopNav {
     `;
 
     this.mount.innerHTML = `
-      <header class="top-nav">
-        <div class="nav-brand">
-          <span class="nav-logo">OH!</span>
-          <div class="nav-brand-text">
-            <strong>薅乐马 · 工位互动中心</strong>
-            <small>消费返利 · 每日任务 · 幸运扭蛋</small>
-          </div>
-        </div>
+      <header class="top-nav ${state.embedded ? "is-embedded" : ""}">
+        ${
+          state.embedded
+            ? ""
+            : `<div class="nav-brand">
+                <span class="nav-logo">OH!</span>
+                <div class="nav-brand-text">
+                  <strong>薅乐马 · 工位互动中心</strong>
+                  <small>消费返利 · 每日任务 · 幸运扭蛋</small>
+                </div>
+              </div>`
+        }
         <nav class="nav-tabs" aria-label="功能分区">
           ${tabs
             .map(

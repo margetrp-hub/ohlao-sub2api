@@ -52,7 +52,10 @@ export class WorkstationView {
         </div>
         ${
           list.length === 0
-            ? `<div class="ws-board-empty">本周暂无人上榜，完成一局 60 秒挑战率先霸榜！</div>`
+            ? `<div class="ws-board-empty-card">
+                <strong>本周摸鱼手速榜暂虚席以待</strong>
+                <p>按住空格或绿键开始 60 秒隐蔽摸鱼挑战，单局安全入账满 <b>500</b> 分即可领取 <b>+8</b> 积分并登榜留名。</p>
+              </div>`
             : `<div class="ws-board-grid">
                 ${list
                   .map(
@@ -93,33 +96,38 @@ export class WorkstationView {
             <div class="ws-best">历史最高分：<strong data-ws-best>${Math.round(this.bestScore)}</strong></div>
           </div>
 
-          <div class="ws-boss-banner" data-ws-boss data-state="away">
-            ${icon(ShieldCheck, 18)}
-            <span data-ws-boss-text>准备就绪，点击下方按钮开始 60 秒挑战</span>
-          </div>
+          <div class="ws-tactical-bay">
+            <div class="ws-boss-banner" data-ws-boss data-state="away">
+              <span class="ws-radar-ring" aria-hidden="true"></span>
+              <span class="ws-boss-copy" data-ws-boss-text>${icon(ShieldCheck, 17)} <span>准备就绪，点击下方按钮开始 60 秒挑战</span></span>
+              <span class="ws-hotkey-hint">快捷键 <kbd>Space</kbd> 按住攒分 / 松手切屏</span>
+            </div>
 
-          <div class="ws-metrics">
-            <div class="ws-metric"><span>已安全入账</span><strong data-ws-banked>0</strong></div>
-            <div class="ws-metric"><span>当前悬浮分</span><strong data-ws-pending>0</strong></div>
-            <div class="ws-metric"><span>连击倍率</span><strong data-ws-mult>x1.0</strong></div>
-            <div class="ws-metric"><span>剩余时间</span><strong data-ws-time>60.0s</strong></div>
-          </div>
+            <div class="ws-metrics">
+              <div class="ws-metric"><span>已安全入账</span><strong data-ws-banked>0</strong></div>
+              <div class="ws-metric"><span>当前悬浮分</span><strong data-ws-pending>0</strong></div>
+              <div class="ws-metric"><span>连击倍率</span><strong data-ws-mult>x1.0</strong></div>
+              <div class="ws-metric"><span>剩余时间</span><strong data-ws-time>60.0s</strong></div>
+            </div>
 
-          <div class="ws-bank-bar-wrap">
-            <div class="ws-bank-bar" data-ws-bankbar style="width:0%"></div>
-          </div>
-          <div class="ws-submeta" data-ws-submeta>切屏缓冲 1.0 秒即可安全锁定分数</div>
+            <div class="ws-buffer-row">
+              <div class="ws-bank-bar-wrap">
+                <div class="ws-bank-bar" data-ws-bankbar style="width:0%"></div>
+              </div>
+              <div class="ws-submeta" data-ws-submeta>切屏缓冲 1.0 秒即可安全锁定分数</div>
+            </div>
 
-          <div class="ws-controls">
-            <button type="button" class="btn-primary ws-btn-start" data-ws-start>
-              ${icon(Play, 16)} <span>开始新一轮</span>
-            </button>
-            <button type="button" class="btn-slack" data-ws-slack disabled>
-              ${icon(Coffee, 16)} <span>按住摸鱼（或按住空格）</span>
-            </button>
-            <button type="button" class="btn-secondary" data-ws-reset disabled>
-              ${icon(RotateCcw, 16)} <span>中止</span>
-            </button>
+            <div class="ws-controls">
+              <button type="button" class="btn-primary ws-btn-start" data-ws-start>
+                ${icon(Play, 16)} <span>开始新一轮</span>
+              </button>
+              <button type="button" class="btn-slack" data-ws-slack disabled>
+                ${icon(Coffee, 16)} <span>按住摸鱼（或按住空格）</span>
+              </button>
+              <button type="button" class="btn-secondary" data-ws-reset disabled>
+                ${icon(RotateCcw, 16)} <span>中止</span>
+              </button>
+            </div>
           </div>
           <div class="ws-board" data-ws-board></div>
         </div>

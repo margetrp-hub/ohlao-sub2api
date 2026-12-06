@@ -1,4 +1,5 @@
 import { Application, Container, type IRenderer, SCALE_MODES, Sprite } from "pixi.js";
+import "@pixi/unsafe-eval";
 import { soundEngine } from "../../core/sound";
 import { stationSlots } from "../../data/stations";
 import { randomWorkerPhrase } from "../../data/workerPhrases";

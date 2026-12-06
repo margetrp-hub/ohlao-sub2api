@@ -300,6 +300,11 @@ const sidebar = new RankingSidebar(sidebarMount, {
     switchTab("lottery");
     void refreshLottery();
   },
+  onOpenPoints: () => {
+    soundEngine.playClick();
+    store.setState({ pointsDrawerOpen: true });
+    void refreshPoints();
+  },
 });
 
 const drawer = new PointsDrawer(drawerMount, {

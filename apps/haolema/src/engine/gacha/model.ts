@@ -93,6 +93,32 @@ export function buildGachaMachineModel(): {
       foot.position.set(x, 0.08, z);
     }
   }
+  const plinth = cylinder(group, 1.32, 0.03, 0.015, dark);
+  plinth.position.y = 0.015;
+  const shadowCanvas = document.createElement("canvas");
+  shadowCanvas.width = 256;
+  shadowCanvas.height = 256;
+  const shadowCtx = shadowCanvas.getContext("2d");
+  if (shadowCtx) {
+    const grad = shadowCtx.createRadialGradient(128, 128, 18, 128, 128, 124);
+    grad.addColorStop(0, "rgba(18, 14, 10, 0.34)");
+    grad.addColorStop(0.55, "rgba(18, 14, 10, 0.14)");
+    grad.addColorStop(1, "rgba(18, 14, 10, 0)");
+    shadowCtx.fillStyle = grad;
+    shadowCtx.fillRect(0, 0, 256, 256);
+  }
+  const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+  const contactShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(1.58, 40),
+    new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.006;
+  group.add(contactShadow);
   box(group, [2.28, 0.22, 1.97], [0, 0.24, 0], dark, 0.09);
   box(group, [2.18, 0.14, 1.87], [0, 0.4, 0], chrome, 0.06);
   box(group, [2.12, 1.6, 1.78], [0, 1.21, 0], coral, 0.2);

@@ -7,7 +7,8 @@ import { soundEngine } from "../../core/sound";
 import { buildGachaMachineModel, CAPSULE_RADIUS } from "./model";
 
 const DURATION = 3200;
-const CAMERA = new THREE.Vector3(5.1, 3.6, 9.8);
+const TARGET_Y = 2.16;
+const CAMERA = new THREE.Vector3(4.85, 3.18, 10.35);
 const ease = (x: number): number => 1 - (1 - THREE.MathUtils.clamp(x, 0, 1)) ** 3;
 
 export class GachaMachine {
@@ -66,12 +67,13 @@ export class GachaMachine {
 
       this.setupScene();
       this.controls = new OrbitControls(this.camera, canvas);
-      this.controls.target.set(0, 2.1, 0);
+      this.controls.target.set(0, TARGET_Y, 0);
       this.controls.enablePan = false;
       this.controls.enableZoom = false;
       this.controls.enableDamping = !this.motion.matches;
       this.controls.minPolarAngle = Math.PI * 0.31;
       this.controls.maxPolarAngle = Math.PI * 0.53;
+      this.controls.update();
       const bumpInteraction = (): void => {
         this.interactUntil = performance.now() + 450;
         this.dirty = true;
@@ -118,7 +120,7 @@ export class GachaMachine {
   resetView(): void {
     this.controls?.reset();
     this.camera.position.copy(CAMERA);
-    this.controls?.target.set(0, 2.1, 0);
+    this.controls?.target.set(0, TARGET_Y, 0);
     this.controls?.update();
     if (this.model) this.model.group.rotation.y = 0;
     this.interactUntil = performance.now() + 200;
@@ -187,7 +189,7 @@ export class GachaMachine {
     this.model = buildGachaMachineModel();
     this.scene.add(this.model.group);
     this.camera.position.copy(CAMERA);
-    this.camera.lookAt(0, 2.1, 0);
+    this.camera.lookAt(0, TARGET_Y, 0);
     const room = new RoomEnvironment();
     const pmrem = new THREE.PMREMGenerator(renderer);
     this.environment = pmrem.fromScene(room, 0.04);
@@ -265,9 +267,10 @@ export class GachaMachine {
     if (!width || !height) return;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    this.camera.fov =
-      THREE.MathUtils.radToDeg(2 * Math.atan(2.68 / CAMERA.length())) /
-      Math.min(1, this.camera.aspect / 0.79);
+    const dist = CAMERA.distanceTo(new THREE.Vector3(0, TARGET_Y, 0));
+    const vFovHeight = 2 * Math.atan(2.58 / dist);
+    const vFovWidth = 2 * Math.atan(1.74 / (dist * Math.max(0.45, this.camera.aspect)));
+    this.camera.fov = THREE.MathUtils.radToDeg(Math.max(vFovHeight, vFovWidth));
     this.camera.updateProjectionMatrix();
     this.dirty = true;
     this.wake();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatTokens, normalizePeriod, normalizeTab, normalizeTheme } from "../core/runtime";
+import { formatLotteryReason } from "../views/LotteryView";
 
 describe("runtime helpers", () => {
   it("normalizes theme, tab, and period with safe defaults", () => {
@@ -22,5 +23,13 @@ describe("runtime helpers", () => {
     expect(formatTokens(840)).toBe("840");
     expect(formatTokens(12_500)).toBe("12.5k");
     expect(formatTokens(2_400_000)).toBe("2.4M");
+  });
+
+  it("formats lottery disabled and backend reason codes cleanly in Chinese", () => {
+    expect(formatLotteryReason("lottery_disabled")).toContain("试玩休眠");
+    expect(formatLotteryReason("daily_limit_reached")).toContain("上限");
+    expect(formatLotteryReason("some_unknown_code")).toContain("试玩休眠");
+    expect(formatLotteryReason("今日全站奖池已达预算上限")).toBe("今日全站奖池已达预算上限");
+    expect(formatLotteryReason("")).toContain("试玩休眠");
   });
 });

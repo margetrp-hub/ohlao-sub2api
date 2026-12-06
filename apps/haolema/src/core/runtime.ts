@@ -53,7 +53,8 @@ export function bootstrapRuntime(): {
   const theme = normalizeTheme(url.searchParams.get("theme"));
   const embedded = url.searchParams.get("embed") === "1" || window.self !== window.top;
   applyThemeToDocument(theme);
-  return { tab, period, theme, embedded };
+  const synced = embedded ? syncHostThemeFromParent() : null;
+  return { tab, period, theme: synced ?? theme, embedded };
 }
 
 export function applyThemeToDocument(
@@ -64,10 +65,68 @@ export function applyThemeToDocument(
   document.documentElement.dataset.theme = theme;
   if (tokens && typeof tokens === "object") {
     for (const [key, value] of Object.entries(tokens)) {
-      if (key.startsWith("--hlm-") && typeof value === "string" && value.length <= 80) {
+      if (key.startsWith("--hlm-") && typeof value === "string" && value.length <= 160) {
         document.documentElement.style.setProperty(key, value);
       }
     }
+  }
+}
+
+function pickCssVar(cs: CSSStyleDeclaration, ...names: string[]): string {
+  for (const name of names) {
+    const val = cs.getPropertyValue(name).trim();
+    if (val) return val;
+  }
+  return "";
+}
+
+/**
+ * 同源嵌入时直接从父窗口继承 OH LAO Pearl 完整色板与深浅色令牌，保证零闪烁、全色板一致。
+ */
+export function syncHostThemeFromParent(): ThemeMode | null {
+  if (typeof window === "undefined" || window.parent === window) return null;
+  try {
+    const pDoc = window.parent.document.documentElement;
+    const cs = window.parent.getComputedStyle(pDoc);
+    const scheme = pDoc.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    const uiTheme = pDoc.getAttribute("data-ui-theme") ?? "";
+    const palette = pDoc.getAttribute("data-palette") ?? "";
+    const mode: ThemeMode =
+      scheme === "dark" ? "dark" : uiTheme === "pearl" ? "pearl" : "light";
+
+    const tokens: Record<string, string> = {};
+    const map: Array<[string, string[]]> = [
+      ["--hlm-bg", ["--canvas", "--bg"]],
+      ["--hlm-surface", ["--surface"]],
+      ["--hlm-surface-muted", ["--surface-soft", "--material-soft"]],
+      ["--hlm-field", ["--material-field", "--surface-soft"]],
+      ["--hlm-border", ["--border", "--material-border"]],
+      ["--hlm-text", ["--text", "--material-text"]],
+      ["--hlm-text-muted", ["--muted", "--material-muted"]],
+      ["--hlm-primary", ["--accent"]],
+      ["--hlm-primary-fg", ["--on-accent"]],
+      ["--hlm-primary-soft", ["--accent-soft"]],
+      ["--hlm-accent", ["--warning", "--glow-primary"]],
+      ["--hlm-success", ["--success"]],
+      ["--hlm-danger", ["--danger"]],
+      ["--hlm-shadow", ["--shadow"]],
+      ["--hlm-overlay", ["--overlay"]],
+    ];
+    for (const [targetKey, candidates] of map) {
+      const value = pickCssVar(cs, ...candidates);
+      if (value) tokens[targetKey] = value;
+    }
+
+    document.documentElement.dataset.hostScheme = scheme;
+    if (palette) {
+      document.documentElement.dataset.palette = palette;
+    } else {
+      delete document.documentElement.dataset.palette;
+    }
+    applyThemeToDocument(mode, tokens);
+    return mode;
+  } catch {
+    return null;
   }
 }
 
@@ -119,10 +178,32 @@ export function listenHostTheme(onThemeChange: (theme: ThemeMode) => void): () =
     if (!data || (data.type !== "ohlao:theme" && data.type !== "theme")) return;
     const next = normalizeTheme(data.theme);
     applyThemeToDocument(next, data.tokens);
-    onThemeChange(next);
+    const parentTheme = syncHostThemeFromParent();
+    onThemeChange(parentTheme ?? next);
   };
   window.addEventListener("message", onMessage);
-  return () => window.removeEventListener("message", onMessage);
+
+  let parentObserver: MutationObserver | undefined;
+  if (window.parent !== window) {
+    try {
+      const pDoc = window.parent.document.documentElement;
+      parentObserver = new MutationObserver(() => {
+        const next = syncHostThemeFromParent();
+        if (next) onThemeChange(next);
+      });
+      parentObserver.observe(pDoc, {
+        attributes: true,
+        attributeFilter: ["data-theme", "data-ui-theme", "data-palette", "class", "style"],
+      });
+    } catch {
+      // Cross-origin frame relies on postMessage updates.
+    }
+  }
+
+  return () => {
+    window.removeEventListener("message", onMessage);
+    parentObserver?.disconnect();
+  };
 }
 
 export function formatTokens(n: number): string {

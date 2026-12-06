@@ -1,4 +1,4 @@
-import { Gift, Trophy, User } from "lucide";
+import { Coins, Gift, Trophy, User } from "lucide";
 import { formatTokens } from "../core/runtime";
 import type { AppState } from "../core/store";
 import type { RankingPeriod } from "../types";
@@ -19,16 +19,20 @@ export class RankingSidebar {
       onPeriodChange: (period: RankingPeriod) => void;
       onSelectRank: (rank: number) => void;
       onGoLottery: () => void;
+      onOpenPoints: () => void;
     },
   ) {}
 
   render(state: Readonly<AppState>): void {
     const snap = state.ranking;
     const renderKey = JSON.stringify([
+      state.activeTab,
       state.period,
       state.selectedRank,
       state.rankingLoading,
       state.rankingError,
+      state.points?.balance,
+      state.points?.checkedIn,
       snap?.generatedAt,
       snap?.players.map((p) => `${p.rank}:${p.tokens}:${p.mode}`),
       snap?.currentUser?.rank,
@@ -39,6 +43,17 @@ export class RankingSidebar {
 
     const players = snap?.players ?? [];
     const cur = snap?.currentUser ?? null;
+
+    const isLotteryTab = state.activeTab === "lottery";
+    const ctaHtml = isLotteryTab
+      ? `<button type="button" class="go-lottery-cta is-secondary" data-open-points-cta>
+          ${icon(Coins, 16)}
+          <span>积分账本 / 每日签到</span>
+        </button>`
+      : `<button type="button" class="go-lottery-cta" data-go-lottery>
+          ${icon(Gift, 16)}
+          <span>前往幸运扭蛋机抽奖</span>
+        </button>`;
 
     this.mount.innerHTML = `
       <aside class="ranking-sidebar">
@@ -103,10 +118,7 @@ export class RankingSidebar {
                 : `<div class="self-card-body"><span>登录后实时同步本站排位</span></div>`
             }
           </div>
-          <button type="button" class="go-lottery-cta" data-go-lottery>
-            ${icon(Gift, 16)}
-            <span>前往幸运扭蛋机抽奖</span>
-          </button>
+          ${ctaHtml}
         </div>
       </aside>
     `;
@@ -123,6 +135,9 @@ export class RankingSidebar {
     });
     this.mount.querySelector("[data-go-lottery]")?.addEventListener("click", () => {
       this.handlers.onGoLottery();
+    });
+    this.mount.querySelector("[data-open-points-cta]")?.addEventListener("click", () => {
+      this.handlers.onOpenPoints();
     });
   }
 }
