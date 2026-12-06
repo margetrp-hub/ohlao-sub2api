@@ -1,0 +1,47 @@
+name: Upstream Sub2API Watcher
+
+on:
+  schedule:
+    - cron: '17 1,13 * * *'
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: 'Optional upstream ref (e.g. v0.2.28 or upstream/main); empty checks latest release tag'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'Read-only check without pushing preview branch or opening issue'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: upstream-watch-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Check upstream Sub2API releases
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TARGET_REF: ${{ inputs.target_ref || '' }}
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+          UPSTREAM_NOTIFY_WEBHOOK: ${{ secrets.UPSTREAM_NOTIFY_WEBHOOK }}
+        run: node scripts/check-upstream-release.mjs

@@ -129,6 +129,9 @@ scripts/*
 !scripts/check-sensitive.mjs
 !scripts/build-embedded-apps.mjs
 !scripts/sync-embedded-apps.mjs
+!scripts/check-upstream-release.mjs
+!scripts/__tests__/
+!scripts/__tests__/check-upstream-release.test.mjs
 !backend/scripts/
 !backend/scripts/resolve-version.sh
 .code-review-state
