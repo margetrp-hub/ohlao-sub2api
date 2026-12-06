@@ -5,6 +5,7 @@ import type {
   LotteryDrawResponse,
   LotteryStateView,
   LotteryWinnerBroadcast,
+  PaletteId,
   PointsAccountData,
   RankingPeriod,
   RankingSnapshot,
@@ -15,6 +16,8 @@ export interface AppState {
   activeTab: AppTab;
   period: RankingPeriod;
   theme: ThemeMode;
+  palette: PaletteId;
+  themeRevision: number;
   embedded: boolean;
   ranking: RankingSnapshot | null;
   rankingLoading: boolean;
@@ -36,6 +39,7 @@ export interface AppState {
   actionNotice: string;
   redeemBusyId: string;
   lotteryModalOpen: boolean;
+  wheelOpen: boolean;
   soundMuted: boolean;
   bossHits: number;
   demoOnly: boolean;
@@ -48,6 +52,8 @@ export function createStore(initial: Partial<AppState> = {}) {
     activeTab: "office",
     period: "week",
     theme: "light",
+    palette: "black-gold",
+    themeRevision: 0,
     embedded: false,
     ranking: null,
     rankingLoading: false,
@@ -69,6 +75,7 @@ export function createStore(initial: Partial<AppState> = {}) {
     actionNotice: "",
     redeemBusyId: "",
     lotteryModalOpen: false,
+    wheelOpen: false,
     soundMuted: false,
     bossHits: 0,
     demoOnly: false,

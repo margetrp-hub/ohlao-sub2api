@@ -1,20 +1,12 @@
 import {
-  Application,
-  Container,
-  Graphics,
-  SCALE_MODES,
-  Sprite,
-  Texture,
-} from "pixi.js";
-import "@pixi/unsafe-eval";
-import { LayeredScreen } from "../engine/netbar/entities";
-import {
-  type CharacterAsset,
-  loadStationManifest,
-  pixelText,
-  preloadManifestAssets,
-  texturesFromHorizontalSheet,
+  CLOSEUP_METRICS,
+  drawDynamicScreenContent,
+  drawRoundRect,
+  loadImage,
+  SCREEN_ART,
+  STATION_V3_ASSETS,
 } from "../engine/netbar/manifest";
+import type { ScreenTheme } from "../types";
 import type { RoundSnapshot } from "./rules";
 
 interface BonusOrb {
@@ -25,93 +17,107 @@ interface BonusOrb {
 }
 
 interface FloatingNotice {
-  sprite: ReturnType<typeof pixelText>;
-  expiresAt: number;
-  startY: number;
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
-const SLACK_SCREENS = ["moba", "shooter", "video", "fishing"] as const;
+interface RainDrop {
+  x: number;
+  y: number;
+  len: number;
+  spd: number;
+}
+
+const SLACK_SCREENS: ScreenTheme[] = ["shooter", "moba", "video", "fishing"];
+const BOSS_IDLE_ORDER = [0, 1, 0, 3];
+const INSPECT_ORDER = [2, 4, 2, 6];
 
 export class PracticeScene {
-  private readonly app: Application<HTMLCanvasElement>;
-  private readonly world = new Container();
-  private readonly desk = new Container();
-  private readonly bossGroup = new Container();
-  private readonly orbContainer = new Container();
-  private readonly orbBg = new Graphics();
-  private readonly orbLabel = pixelText("+55", 20, 0x201506);
-  private readonly bossTagBg = new Graphics();
-  private readonly bossTagText = pixelText("", 16, 0xfff8e7);
-  private readonly statusTagBg = new Graphics();
-  private readonly statusTagText = pixelText("", 38, 0xffe086);
-  private readonly alertFrame = new Graphics();
-  private readonly backdropDim = new Graphics();
-  private readonly fxLayer = new Container();
+  readonly view: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly crtCanvas: HTMLCanvasElement;
+  private readonly crtCtx: CanvasRenderingContext2D;
   private readonly observer?: ResizeObserver;
+  private readonly orbCallback?: (pts: number) => void;
 
-  private background?: Sprite;
-  private workingSprite?: Sprite;
-  private gamingSprite?: Sprite;
-  private sleepSprite?: Sprite;
-  private bossSprite?: Sprite;
-  private workingFrames: Texture[] = [];
-  private gamingFrames: Texture[] = [];
-  private sleepFrames: Texture[] = [];
-  private bossFrames: Texture[] = [];
-  private screens: LayeredScreen[] = [];
-  private slackScreenIndex = 0;
-
-  private disposed = false;
+  private closeupWidth: number = CLOSEUP_METRICS.width;
+  private viewAspect = CLOSEUP_METRICS.width / CLOSEUP_METRICS.height;
   private ready = false;
-  private loading = false;
+  private disposed = false;
   private loadPromise?: Promise<void>;
-  private lastScreenSwitchAt = 0;
+
+  private backgroundImg: HTMLImageElement | null = null;
+  private cowBossImg: HTMLImageElement | null = null;
+  private screens: Partial<Record<ScreenTheme, HTMLImageElement>> = {};
+
+  private slackScreenIndex = 0;
+  private idleSlacking = false;
+  private lastSlacking: boolean | null = null;
+  private crtFlashTimer = 0;
+  private shakeTimer = 0;
+  private lastCatches = 0;
+  private bossSlide = 0;
+  private camX = 0;
+  private camY = 0;
+  private targetCamX = 0;
+  private targetCamY = 0;
+  private lastRenderMs = 0;
 
   private activeOrb: BonusOrb | null = null;
   private nextOrbAt = 0;
   private floaters: FloatingNotice[] = [];
-  private orbCallback?: (pts: number) => void;
+  private readonly rainDrops: RainDrop[] = Array.from({ length: 54 }, (_, i) => ({
+    x: (i * 37) % 340,
+    y: (i * 53) % 620,
+    len: 11 + (i % 4) * 5,
+    spd: 270 + (i % 5) * 45,
+  }));
 
   constructor(
     private readonly mount: HTMLElement,
     options?: { onOrbClaim?: (pts: number) => void },
   ) {
     this.orbCallback = options?.onOrbClaim;
-    this.app = new Application<HTMLCanvasElement>({
-      width: 1000,
-      height: 620,
-      backgroundColor: 0x161c1e,
-      antialias: false,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
-      autoDensity: true,
-      autoStart: false,
-      preserveDrawingBuffer: true,
-    });
-    const view = this.app.view;
-    view.className = "practice-pixi-canvas";
-    view.setAttribute("aria-label", "我的工位：工作、摸鱼与老板巡场");
-    view.setAttribute("role", "img");
-    this.mount.append(view);
+    this.view = document.createElement("canvas");
+    this.view.className = "practice-pixi-canvas";
+    this.view.setAttribute("aria-label", "我的工位：近景摸鱼与老板巡场");
+    this.view.setAttribute("role", "img");
+    this.view.width = CLOSEUP_METRICS.width;
+    this.view.height = CLOSEUP_METRICS.height;
+    this.mount.append(this.view);
 
-    this.orbContainer.visible = false;
-    this.orbContainer.eventMode = "static";
-    this.orbContainer.cursor = "pointer";
-    this.orbLabel.anchor.set(0.5);
-    this.orbContainer.addChild(this.orbBg, this.orbLabel);
-    this.orbContainer.on("pointerdown", (e) => {
-      e.stopPropagation();
-      const pts = this.hitOrb();
-      if (pts > 0) this.orbCallback?.(pts);
-    });
+    const ctx = this.view.getContext("2d");
+    if (!ctx) {
+      throw new Error("无法初始化近景工位画布");
+    }
+    this.ctx = ctx;
+
+    this.crtCanvas = document.createElement("canvas");
+    this.crtCanvas.width = 320;
+    this.crtCanvas.height = 240;
+    this.crtCtx = this.crtCanvas.getContext("2d")!;
 
     if (typeof ResizeObserver !== "undefined") {
-      this.observer = new ResizeObserver(() => this.resize());
+      this.observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const { width, height } = entry.contentRect;
+          if (width > 10 && height > 10) {
+            this.viewAspect = width / height;
+            this.applyResolution();
+          }
+        }
+      });
       this.observer.observe(this.mount);
     }
-  }
 
-  get view(): HTMLCanvasElement {
-    return this.app.view;
+    this.view.addEventListener("pointermove", this.handlePointerMove);
+    this.view.addEventListener("pointerleave", this.handlePointerLeave);
+    this.view.addEventListener("click", this.handleClick);
   }
 
   isReady(): boolean {
@@ -123,13 +129,12 @@ export class PracticeScene {
   }
 
   resetRound(): void {
-    const now = performance.now();
     this.activeOrb = null;
-    this.orbContainer.visible = false;
     this.nextOrbAt = 0;
+    this.lastCatches = 0;
+    this.lastSlacking = null;
     this.slackScreenIndex = Math.floor(Math.random() * SLACK_SCREENS.length);
-    this.lastScreenSwitchAt = now;
-    this.floaters.splice(0).forEach((f) => f.sprite.destroy());
+    this.floaters.length = 0;
   }
 
   hitOrb(): number {
@@ -137,350 +142,418 @@ export class PracticeScene {
     const now = performance.now();
     if (now >= this.activeOrb.expiresAt) {
       this.activeOrb = null;
-      this.orbContainer.visible = false;
       return 0;
     }
     const { pts, x, y } = this.activeOrb;
     this.activeOrb = null;
-    this.orbContainer.visible = false;
     this.nextOrbAt = now + 6_500 + Math.random() * 4_500;
-    this.spawnFloater(`+${pts} 灵感暴击!`, x, y - 16, 0xffe066);
+    this.spawnFloater(`+${pts} 灵感暴击`, x, y - 16, "#dcc080");
     return pts;
   }
 
   async load(): Promise<void> {
     if (this.ready) return;
     if (this.loadPromise) return this.loadPromise;
-    this.loading = true;
     this.loadPromise = (async () => {
-      try {
-        const manifest = await loadStationManifest();
-        if (this.disposed) return;
-        await preloadManifestAssets(manifest);
-        if (this.disposed) return;
+      const screenKeys = Object.keys(SCREEN_ART) as ScreenTheme[];
+      const [bg, boss, ...screenImgs] = await Promise.all([
+        loadImage(STATION_V3_ASSETS.closeupWorkstationBg),
+        loadImage(STATION_V3_ASSETS.cowBossStrip),
+        ...screenKeys.map((k) => loadImage(SCREEN_ART[k])),
+      ]);
+      if (this.disposed) return;
 
-        this.background = Sprite.from(manifest.background);
-        this.background.texture.baseTexture.scaleMode = SCALE_MODES.NEAREST;
-        this.background.alpha = 0.84;
+      this.backgroundImg = bg;
+      this.cowBossImg = boss;
+      screenKeys.forEach((k, i) => {
+        this.screens[k] = screenImgs[i];
+      });
 
-        this.app.stage.addChild(
-          this.background,
-          this.backdropDim,
-          this.world,
-          this.alertFrame,
-        );
-
-        // 特写个人工位桌（1254x1254 -> 缩放 0.56，居中偏左为右侧牛老板留出出场通道）
-        this.world.addChild(this.desk);
-        this.desk.position.set(170, -14);
-        this.desk.scale.set(0.56);
-
-        const screenQuad = manifest.workstation.screenQuad;
-        const slackTheme = SLACK_SCREENS[this.slackScreenIndex] ?? "moba";
-        this.screens = [
-          new LayeredScreen(this.app.renderer, "api", screenQuad, 0),
-          new LayeredScreen(this.app.renderer, slackTheme, screenQuad, 1),
-          new LayeredScreen(this.app.renderer, "dashboard", screenQuad, 2),
-        ];
-
-        const deskFrame = Sprite.from(manifest.workstation.image);
-        deskFrame.texture.baseTexture.scaleMode = SCALE_MODES.NEAREST;
-        deskFrame.width = manifest.workstation.size[0];
-        deskFrame.height = manifest.workstation.size[1];
-
-        this.desk.addChild(
-          this.screens[0].view,
-          this.screens[1].view,
-          this.screens[2].view,
-          deskFrame,
-        );
-
-        const workingAsset = manifest.horses.working ?? manifest.horse;
-        const gamingAsset = manifest.horses.gaming ?? workingAsset;
-        const sleepAsset = manifest.horses.sleep ?? workingAsset;
-
-        this.workingFrames = this.loadFrames(workingAsset);
-        this.gamingFrames = this.loadFrames(gamingAsset);
-        this.sleepFrames = this.loadFrames(sleepAsset);
-
-        this.workingSprite = new Sprite(this.workingFrames[0]);
-        this.gamingSprite = new Sprite(this.gamingFrames[0]);
-        this.sleepSprite = new Sprite(this.sleepFrames[0]);
-        for (const sp of [this.workingSprite, this.gamingSprite, this.sleepSprite]) {
-          sp.position.set(-205, 40);
-          sp.scale.set(2.05);
-          this.desk.addChild(sp);
-        }
-
-        // 工位状态小标牌（置于电脑桌底座前）
-        this.statusTagText.anchor.set(0.5);
-        this.desk.addChild(this.statusTagBg, this.statusTagText);
-
-        // 像素墨镜牛老板巡视层（从右侧走进工位旁盯屏）
-        if (manifest.boss) {
-          this.bossFrames = this.loadFrames(manifest.boss);
-          this.bossSprite = new Sprite(this.bossFrames[0]);
-          this.bossSprite.scale.set(0.84);
-          this.bossTagText.anchor.set(0.5);
-          this.bossGroup.addChild(this.bossSprite, this.bossTagBg, this.bossTagText);
-          this.bossGroup.position.set(670, 56);
-          this.bossGroup.visible = false;
-          this.world.addChild(this.bossGroup);
-        }
-
-        this.world.addChild(this.orbContainer, this.fxLayer);
-
-        this.ready = true;
-        this.resize();
-        this.render(performance.now());
-      } finally {
-        this.loading = false;
+      const rect = this.mount.getBoundingClientRect();
+      if (rect.width > 10 && rect.height > 10) {
+        this.viewAspect = rect.width / rect.height;
       }
+      this.ready = true;
+      this.applyResolution();
+      this.render(performance.now());
     })();
     return this.loadPromise;
   }
 
   render(now: number, state?: RoundSnapshot, reducedMotion = false): void {
-    if (!this.ready || this.disposed) return;
+    if (!this.ready || this.disposed || !this.backgroundImg) return;
 
-    const rect = this.mount.getBoundingClientRect();
-    if (
-      rect.width > 0 &&
-      rect.height > 0 &&
-      (Math.abs(Math.round(rect.width) - this.app.screen.width) > 2 ||
-        Math.abs(Math.round(rect.height) - this.app.screen.height) > 2)
-    ) {
-      this.resize();
+    const dt =
+      this.lastRenderMs > 0 ? Math.min(0.05, Math.max(0.001, (now - this.lastRenderMs) / 1000)) : 0.016;
+    this.lastRenderMs = now;
+    const t = reducedMotion ? 0 : now / 1000;
+
+    // 更新微视差、雨滴与特效
+    const damp = Math.min(1, dt * 6);
+    this.camX += (this.targetCamX - this.camX) * damp;
+    this.camY += (this.targetCamY - this.camY) * damp;
+    if (this.crtFlashTimer > 0) this.crtFlashTimer = Math.max(0, this.crtFlashTimer - dt);
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+
+    if (!reducedMotion) {
+      for (const r of this.rainDrops) {
+        r.x -= r.spd * 0.14 * dt;
+        r.y += r.spd * dt;
+        if (r.y > 600 || r.x < 10) {
+          r.y = 40 + Math.random() * 60;
+          r.x = 60 + Math.random() * 260;
+        }
+      }
     }
 
-    const time = reducedMotion ? 0 : now;
+    for (let i = this.floaters.length - 1; i >= 0; i -= 1) {
+      const f = this.floaters[i];
+      f.y += f.vy * dt;
+      f.life -= dt;
+      if (f.life <= 0) this.floaters.splice(i, 1);
+    }
+
     const playing = state?.phase === "playing";
     const recovery = Boolean(state && state.recovery > 0);
-    const gaming = Boolean(playing && state?.slacking && !recovery);
-    const frame = reducedMotion ? 0 : Math.floor(now / 135);
+    const slacking = playing ? Boolean(state?.slacking && !recovery) : this.idleSlacking;
 
-    if (this.workingSprite && this.gamingSprite && this.sleepSprite) {
-      this.workingSprite.visible = !gaming && !recovery;
-      this.gamingSprite.visible = gaming;
-      this.sleepSprite.visible = recovery;
+    if (this.lastSlacking !== null && this.lastSlacking !== slacking) {
+      this.crtFlashTimer = 0.14;
+    }
+    this.lastSlacking = slacking;
 
-      this.workingSprite.texture = this.workingFrames[frame % this.workingFrames.length];
-      this.gamingSprite.texture = this.gamingFrames[frame % this.gamingFrames.length];
-      this.sleepSprite.texture = this.sleepFrames[frame % this.sleepFrames.length];
-
-      const bob = reducedMotion ? 0 : Math.round(Math.sin(time / (gaming ? 120 : 180)) * (gaming ? 7 : 3));
-      this.workingSprite.y = 40 + bob;
-      this.gamingSprite.y = 40 + bob;
-      this.sleepSprite.y = 44;
+    if (state && state.catches > this.lastCatches) {
+      this.lastCatches = state.catches;
+      this.shakeTimer = 0.35;
+      this.spawnFloater(
+        "被老板发现",
+        CLOSEUP_METRICS.crtRect.x + CLOSEUP_METRICS.crtRect.w / 2,
+        CLOSEUP_METRICS.crtRect.y - 12,
+        "#eaa38c",
+      );
     }
 
-    if (this.screens.length >= 3) {
-      this.screens[0].view.visible = !gaming && !recovery;
-      this.screens[1].view.visible = gaming;
-      this.screens[2].view.visible = recovery;
-      const activeIdx = recovery ? 2 : gaming ? 1 : 0;
-      this.screens[activeIdx].update(time, reducedMotion);
+    // 老板滑步进退场进度
+    if (playing && state?.boss === "inspecting") {
+      this.bossSlide = Math.min(1, this.bossSlide + dt * 2.8);
+    } else {
+      this.bossSlide = Math.max(0, this.bossSlide - dt * 2.4);
     }
 
-    // 工位铭牌实时反馈当前姿态
-    this.updateDeskBadge(playing, gaming, recovery, state);
-
-    // 牛老板巡场动画
-    if (this.bossSprite) {
-      const showBoss = Boolean(playing && state && state.boss !== "away");
-      this.bossGroup.visible = showBoss;
-      if (showBoss && state) {
-        this.bossSprite.texture = this.bossFrames[frame % this.bossFrames.length];
-        const isWarn = state.boss === "warning";
-        const progress = isWarn ? 1 - Math.min(1, state.warningRemaining / 2_200) : 1;
-        const targetX = isWarn ? 790 - progress * 110 : 665;
-        this.bossGroup.x = Math.round(targetX);
-        this.bossGroup.y = 56 + (reducedMotion ? 0 : Math.round(Math.sin(time / 140) * 3));
-        this.drawBossTag(
-          isWarn ? `⚠ 老板走近中 ${(state.warningRemaining / 1000).toFixed(1)}s` : "👀 牛老板正在查岗!",
-          isWarn ? 0xf59e0b : 0xef4444,
-        );
-      }
-    }
-
-    // 暴击灵感咖啡球生命周期
-    if (playing && state && state.recovery <= 0) {
-      if (!this.activeOrb && this.nextOrbAt === 0) {
-        this.nextOrbAt = now + 1_200;
-      }
-      if (!this.activeOrb && now >= this.nextOrbAt) {
+    // 灵感暴击球逻辑
+    if (playing && !recovery) {
+      if (this.activeOrb && now >= this.activeOrb.expiresAt) {
+        this.activeOrb = null;
+        this.nextOrbAt = now + 5_500;
+      } else if (!this.activeOrb && (this.nextOrbAt === 0 || now >= this.nextOrbAt)) {
+        const crt = CLOSEUP_METRICS.crtRect;
         this.activeOrb = {
-          x: 240 + Math.random() * 520,
-          y: 120 + Math.random() * 250,
+          x: crt.x + crt.w + 48,
+          y: crt.y + 68 + Math.sin(t * 2) * 32,
           pts: 55,
-          expiresAt: now + 5_400,
+          expiresAt: now + 4_200,
         };
-      }
-      if (this.activeOrb) {
-        if (now >= this.activeOrb.expiresAt) {
-          this.activeOrb = null;
-          this.orbContainer.visible = false;
-          this.nextOrbAt = now + 5_500 + Math.random() * 4_000;
-        } else {
-          this.drawActiveOrb(now);
-        }
+        this.nextOrbAt = now + 10_000;
       }
     } else {
       this.activeOrb = null;
-      this.orbContainer.visible = false;
-      this.nextOrbAt = 0;
     }
 
-    // 飘字动画更新
-    for (let i = this.floaters.length - 1; i >= 0; i -= 1) {
-      const f = this.floaters[i];
-      if (now >= f.expiresAt) {
-        f.sprite.destroy();
-        this.floaters.splice(i, 1);
-      } else {
-        const t = 1 - (f.expiresAt - now) / 1100;
-        f.sprite.y = f.startY - t * 42;
-        f.sprite.alpha = Math.max(0, 1 - t);
+    // 绘制近景场景
+    const ctx = this.ctx;
+    const W = this.closeupWidth;
+    const H = CLOSEUP_METRICS.height;
+    const centerShift = Math.round((W - CLOSEUP_METRICS.width) / 2);
+    const shakeOffset =
+      this.shakeTimer > 0 && !reducedMotion
+        ? Math.round(Math.sin(t * 75) * 6 * (this.shakeTimer / 0.35))
+        : 0;
+    const px = centerShift + Math.round(this.camX * 7) + shakeOffset;
+    const py = Math.round(this.camY * 4);
+
+    ctx.clearRect(0, 0, W, H);
+
+    // 刚体组：底图 + 雨夜 + 泡面热气 + 中央 CRT 100% 锁死零错位
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.drawImage(
+      this.backgroundImg,
+      CLOSEUP_METRICS.drawX - 14,
+      -12,
+      CLOSEUP_METRICS.drawWidth + 28,
+      H + 24,
+    );
+
+    // 木窗斜雨与泡面蒸汽
+    ctx.save();
+    ctx.strokeStyle = "rgba(158, 224, 255, 0.44)";
+    ctx.lineWidth = 1.6;
+    for (const r of this.rainDrops) {
+      if (r.x > 10 && r.x < 290 && r.y > 40 && r.y < 590) {
+        ctx.beginPath();
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x - 3, r.y + r.len);
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const p = (t * 0.55 + i * 0.16) % 1;
+      const sx = 310 + Math.sin(t * 2.5 + i * 1.4) * 14;
+      const sy = 670 - p * 98;
+      ctx.fillStyle = `rgba(255, 248, 232, ${(1 - p) * 0.38})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 6 + p * 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 中央大 CRT 屏幕动态画面
+    const theme: ScreenTheme = slacking ? SLACK_SCREENS[this.slackScreenIndex] : "api";
+    drawDynamicScreenContent(this.crtCtx, this.screens, theme, t, 7, true);
+    const { x: sx, y: sy, w: sw, h: sh } = CLOSEUP_METRICS.crtRect;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, sw, sh, 8);
+    ctx.clip();
+    ctx.drawImage(this.crtCanvas, 0, 0, 320, 240, sx, sy, sw, sh);
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
+    for (let y = sy; y < sy + sh; y += 3) {
+      ctx.fillRect(sx, y, sw, 1);
+    }
+    const glassVig = ctx.createRadialGradient(
+      sx + sw / 2,
+      sy + sh / 2,
+      sw * 0.25,
+      sx + sw / 2,
+      sy + sh / 2,
+      sw * 0.72,
+    );
+    glassVig.addColorStop(0, "rgba(0,0,0,0)");
+    glassVig.addColorStop(1, "rgba(6,10,16,0.44)");
+    ctx.fillStyle = glassVig;
+    ctx.fillRect(sx, sy, sw, sh);
+
+    ctx.fillStyle = "rgba(180, 238, 255, 0.06)";
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + sw * 0.52, sy);
+    ctx.lineTo(sx + sw * 0.18, sy + sh);
+    ctx.lineTo(sx, sy + sh);
+    ctx.closePath();
+    ctx.fill();
+
+    if (this.crtFlashTimer > 0) {
+      ctx.fillStyle = `rgba(235, 255, 250, ${Math.min(1, this.crtFlashTimer * 7)})`;
+      ctx.fillRect(sx, sy, sw, sh);
+    }
+    ctx.restore();
+
+    // 桌面冷暖溢光
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const crtWashCol = slacking ? "rgba(255, 194, 96, 0.24)" : "rgba(82, 227, 164, 0.22)";
+    const crtGlow = ctx.createRadialGradient(
+      sx + sw / 2,
+      sy + sh / 2,
+      40,
+      sx + sw / 2,
+      sy + sh + 45,
+      360,
+    );
+    crtGlow.addColorStop(0, crtWashCol);
+    crtGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = crtGlow;
+    ctx.fillRect(320, 240, 780, 560);
+    ctx.restore();
+
+    // 右侧过道红光预警
+    const dangerPulse = 0.55 + Math.sin(t * 7) * 0.28;
+    const isWarning = playing && state?.boss === "warning";
+    const isInspect = playing && state?.boss === "inspecting";
+    if (isWarning || isInspect || this.bossSlide > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const warnAlpha = isWarning ? 0.28 : 0.42 * Math.max(0.25, this.bossSlide);
+      const warnGlow = ctx.createRadialGradient(1180, 360, 40, 1180, 400, 360);
+      warnGlow.addColorStop(0, `rgba(255, 72, 58, ${warnAlpha * dangerPulse})`);
+      warnGlow.addColorStop(0.6, `rgba(255, 150, 60, ${warnAlpha * 0.45 * dangerPulse})`);
+      warnGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = warnGlow;
+      ctx.fillRect(920, 0, 456, H);
+      ctx.restore();
+    }
+
+    // 金色灵感暴击球
+    if (this.activeOrb) {
+      const pulse = 1 + Math.sin(t * 6) * 0.1;
+      ctx.save();
+      ctx.translate(this.activeOrb.x, this.activeOrb.y);
+      ctx.scale(pulse, pulse);
+      const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 44);
+      halo.addColorStop(0, "rgba(220, 192, 128, 0.52)");
+      halo.addColorStop(1, "rgba(220, 192, 128, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fillStyle = "#dcc080";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#1d160c";
+      ctx.stroke();
+
+      ctx.fillStyle = "#1d160c";
+      ctx.font = '700 16px "Geist Mono", monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`+${this.activeOrb.pts}`, 0, 1);
+      ctx.restore();
+    }
+
+    ctx.restore(); // 结束刚体组
+
+    // 牛老板平滑滑步探头盯屏
+    if (this.bossSlide > 0.01 && this.cowBossImg) {
+      const ease = 1 - Math.pow(1 - this.bossSlide, 3);
+      const cf = !slacking
+        ? BOSS_IDLE_ORDER[((t * 2.5) | 0) % BOSS_IDLE_ORDER.length]
+        : INSPECT_ORDER[((t * 4.5) | 0) % INSPECT_ORDER.length];
+      const startX = W + 34;
+      const targetX = W - 401;
+      const bx = Math.round(startX + (targetX - startX) * ease) + Math.round(this.camX * 9);
+      const size = 468;
+      const walkBob =
+        this.bossSlide < 0.99 ? -Math.abs(Math.sin(this.bossSlide * Math.PI * 3)) * 8 : 0;
+      const by = H - size + 18 + Math.round(Math.sin(t * 3.8) * 4 + walkBob) + Math.round(this.camY * 5);
+      ctx.drawImage(this.cowBossImg, cf * 448, 0, 448, 448, bx, by, size, size);
+
+      const glintPhase = (t * 0.9) % 2.5;
+      if (glintPhase < 0.45 && this.bossSlide > 0.65) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.fillRect(bx + 150 + glintPhase * 260, by + 168, 16, 28);
+        ctx.restore();
       }
     }
 
-    // 画布边缘警报红框（预警/查岗/抓包时反馈）
-    this.drawAlertBorder(now, state, reducedMotion);
+    // 老板巡场/预警右上提示胶囊
+    if (isInspect && slacking) {
+      const boxX = Math.max(540, W - 384);
+      const boxY = 92;
+      drawRoundRect(ctx, boxX, boxY, 334, 44, 11, "rgba(19, 16, 12, 0.90)", "#eaa38c", 1.4);
+      ctx.fillStyle = "#eaa38c";
+      ctx.beginPath();
+      ctx.arc(boxX + 20, boxY + 22, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f4edde";
+      ctx.font = '600 13px "Microsoft YaHei UI", sans-serif';
+      ctx.textBaseline = "middle";
+      ctx.fillText("老板正在巡视工位 · 松手保分", boxX + 34, boxY + 23);
+    } else if (isWarning) {
+      const boxX = Math.max(540, W - 280);
+      drawRoundRect(ctx, boxX, 92, 230, 40, 11, "rgba(19, 16, 12, 0.88)", "#8b651c", 1.2);
+      ctx.fillStyle = "#dcc080";
+      ctx.beginPath();
+      ctx.arc(boxX + 20, 112, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#f4edde";
+      ctx.font = '500 13px "Microsoft YaHei UI", sans-serif';
+      ctx.textBaseline = "middle";
+      ctx.fillText("走廊脚步声逼近…", boxX + 34, 113);
+    }
 
-    this.app.renderer.render(this.app.stage);
+    // 上浮加分跳字
+    ctx.save();
+    ctx.translate(centerShift, 0);
+    for (const ft of this.floaters) {
+      const alpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold 16px "Microsoft YaHei UI", monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(10, 12, 18, 0.85)";
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   destroy(): void {
-    if (this.disposed) return;
     this.disposed = true;
     this.observer?.disconnect();
-    this.screens.forEach((s) => s.destroy());
-    this.floaters.splice(0).forEach((f) => f.sprite.destroy());
-    this.app.destroy(true, { children: true, texture: false, baseTexture: false });
-    [...this.workingFrames, ...this.gamingFrames, ...this.sleepFrames, ...this.bossFrames].forEach(
-      (tex) => tex.destroy(false),
-    );
+    this.view.removeEventListener("pointermove", this.handlePointerMove);
+    this.view.removeEventListener("pointerleave", this.handlePointerLeave);
+    this.view.removeEventListener("click", this.handleClick);
+    this.view.remove();
   }
 
-  private resize(): void {
-    if (this.disposed || this.loading) return;
-    const rect = this.mount.getBoundingClientRect();
-    const width = Math.max(320, Math.round(rect.width));
-    const height = Math.max(220, Math.round(rect.height));
-    this.app.renderer.resize(width, height);
-
-    if (this.background) {
-      const cover = Math.max(
-        width / this.background.texture.width,
-        height / this.background.texture.height,
-      );
-      this.background.scale.set(cover);
-      this.background.position.set(
-        (width - this.background.width) / 2,
-        (height - this.background.height) / 2,
-      );
+  private applyResolution(): void {
+    this.closeupWidth = Math.round(
+      Math.max(1140, Math.min(CLOSEUP_METRICS.drawWidth - 28, CLOSEUP_METRICS.height * this.viewAspect)),
+    );
+    if (
+      this.view.width !== this.closeupWidth ||
+      this.view.height !== CLOSEUP_METRICS.height
+    ) {
+      this.view.width = this.closeupWidth;
+      this.view.height = CLOSEUP_METRICS.height;
+      if (this.ready) this.render(performance.now());
     }
-
-    this.backdropDim.clear();
-    this.backdropDim.beginFill(0x0b1116, 0.36).drawRect(0, 0, width, height).endFill();
-
-    const baseW = 1040;
-    const baseH = 620;
-    const scale = Math.min(width / baseW, height / baseH);
-    this.world.scale.set(scale);
-    this.world.position.set((width - baseW * scale) / 2, (height - baseH * scale) / 2);
   }
 
-  private loadFrames(asset: CharacterAsset): Texture[] {
-    return texturesFromHorizontalSheet(
-      asset.image,
-      asset.frameSize[0],
-      asset.frameSize[1],
-      asset.frames,
-    );
+  private spawnFloater(text: string, x: number, y: number, color: string): void {
+    this.floaters.push({ text, x, y, vy: -38, color, life: 1.2, maxLife: 1.2 });
   }
 
-  private updateDeskBadge(
-    playing: boolean | undefined,
-    gaming: boolean,
-    recovery: boolean,
-    state?: RoundSnapshot,
-  ): void {
-    let text = "个人工位待命中 · 点击开局";
-    let color = 0xffe086;
-    if (state?.phase === "countdown") {
-      text = `准备倒计时 ${Math.ceil(state.countdown / 1000)}s`;
-      color = 0x93c5fd;
-    } else if (playing) {
-      if (recovery) {
-        text = `被抓整顿 ${(state!.recovery / 1000).toFixed(1)}s`;
-        color = 0xff9a86;
-      } else if (gaming) {
-        text = `疯狂摸鱼中 x${state!.multiplier.toFixed(1)} (+${Math.floor(state!.pending)})`;
-        color = 0xc1ef73;
-      } else if ((state?.pending ?? 0) > 0) {
-        text = `切换工作 · 保分 ${Math.round((state?.bankProgress ?? 0) * 100)}%`;
-        color = 0x83deca;
-      } else {
-        text = "认真搬砖中 · 安全状态";
-        color = 0xdbe7de;
+  private handlePointerMove = (e: PointerEvent): void => {
+    const rect = this.view.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    this.targetCamX = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+    this.targetCamY = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+  };
+
+  private handlePointerLeave = (): void => {
+    this.targetCamX = 0;
+    this.targetCamY = 0;
+  };
+
+  private handleClick = (e: MouseEvent): void => {
+    if (!this.ready) return;
+    const rect = this.view.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * this.view.width;
+    const y = ((e.clientY - rect.top) / rect.height) * this.view.height;
+    const centerShift = Math.round((this.closeupWidth - CLOSEUP_METRICS.width) / 2);
+    const lx = x - centerShift - this.camX * 7;
+    const ly = y - this.camY * 4;
+
+    // 优先检测是否击破灵感暴击球
+    if (this.activeOrb) {
+      const dx = lx - this.activeOrb.x;
+      const dy = ly - this.activeOrb.y;
+      if (dx * dx + dy * dy <= 42 * 42) {
+        const pts = this.hitOrb();
+        if (pts > 0) this.orbCallback?.(pts);
+        return;
       }
     }
-    this.statusTagText.text = text;
-    this.statusTagText.style.fill = color;
-    this.statusTagText.position.set(610, 998);
-    this.statusTagBg.clear();
-    this.statusTagBg.beginFill(0x16120c, 0.92).drawRoundedRect(300, 952, 620, 92, 16).endFill();
-    this.statusTagBg.lineStyle(6, color, 0.85).drawRoundedRect(300, 952, 620, 92, 16);
-  }
 
-  private drawBossTag(label: string, accent: number): void {
-    this.bossTagText.text = label;
-    this.bossTagText.style.fill = 0x1e140c;
-    this.bossTagText.position.set(170, 8);
-    this.bossTagBg.clear();
-    this.bossTagBg.beginFill(accent, 0.96).drawRoundedRect(46, -12, 248, 40, 10).endFill();
-    this.bossTagBg.lineStyle(3, 0x1e140c, 0.9).drawRoundedRect(46, -12, 248, 40, 10);
-  }
-
-  private drawActiveOrb(now: number): void {
-    if (!this.activeOrb) return;
-    this.orbContainer.visible = true;
-    const pulse = 1 + Math.sin(now / 120) * 0.08;
-    const floatY = Math.sin(now / 260) * 7;
-    this.orbContainer.position.set(this.activeOrb.x, this.activeOrb.y + floatY);
-    this.orbContainer.scale.set(pulse);
-
-    const remainRatio = Math.max(0, (this.activeOrb.expiresAt - now) / 5_400);
-    this.orbBg.clear();
-    this.orbBg.beginFill(0xfbbf24, 0.24).drawCircle(0, 0, 44).endFill();
-    this.orbBg.lineStyle(3, 0xffe58f, 0.95).beginFill(0xf59e0b, 0.96).drawCircle(0, 0, 29).endFill();
-    // 剩余消失倒计时弧
-    this.orbBg
-      .lineStyle(4, 0xfef08a, 0.95)
-      .arc(0, 0, 37, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remainRatio);
-  }
-
-  private spawnFloater(text: string, x: number, y: number, color: number): void {
-    const sp = pixelText(text, 22, color);
-    sp.anchor.set(0.5);
-    sp.position.set(x, y);
-    this.fxLayer.addChild(sp);
-    this.floaters.push({ sprite: sp, startY: y, expiresAt: performance.now() + 1100 });
-  }
-
-  private drawAlertBorder(now: number, state?: RoundSnapshot, reducedMotion = false): void {
-    const { width, height } = this.app.screen;
-    this.alertFrame.clear();
-    if (!state || state.phase !== "playing") return;
-    if (state.recovery > 0) {
-      this.alertFrame.lineStyle(8, 0xef4444, 0.85).drawRect(4, 4, width - 8, height - 8);
-    } else if (state.boss === "inspecting") {
-      const alpha = reducedMotion ? 0.7 : 0.45 + Math.sin(now / 90) * 0.35;
-      this.alertFrame.lineStyle(6, 0xef4444, alpha).drawRect(3, 3, width - 6, height - 6);
-    } else if (state.boss === "warning") {
-      const alpha = reducedMotion ? 0.55 : 0.35 + Math.sin(now / 130) * 0.25;
-      this.alertFrame.lineStyle(5, 0xf59e0b, alpha).drawRect(3, 3, width - 6, height - 6);
+    // 待机态点击 CRT 可自由切换画面预览
+    const crt = CLOSEUP_METRICS.crtRect;
+    if (lx >= crt.x && lx <= crt.x + crt.w && ly >= crt.y && ly <= crt.y + crt.h) {
+      this.idleSlacking = !this.idleSlacking;
+      this.crtFlashTimer = 0.14;
+      if (this.idleSlacking) {
+        this.slackScreenIndex = (this.slackScreenIndex + 1) % SLACK_SCREENS.length;
+      }
     }
-  }
+  };
 }

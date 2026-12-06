@@ -13,6 +13,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/Wei-Shaw/sub2api/internal/web"
 	"github.com/gin-gonic/gin"
 	studioembedded "github.com/margetrp-hub/image-agent-studio/apps/server-go/embedded"
 )
@@ -88,6 +89,7 @@ func mountEmbeddedStudio(r *gin.Engine, settingService *service.SettingService, 
 			}
 			return settingService.IsStudioAllowPersonalProviders(ctx)
 		},
+		StaticFS: web.EmbeddedStudioFS(),
 	})
 	if err != nil {
 		slog.Error("failed to initialize embedded studio runtime", "error", err)

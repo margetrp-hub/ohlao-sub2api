@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -48,4 +49,9 @@ func ServeEmbeddedFrontend() gin.HandlerFunc {
 
 func HasEmbeddedFrontend() bool {
 	return false
+}
+
+// EmbeddedStudioFS returns nil when frontend assets are not embedded.
+func EmbeddedStudioFS() fs.FS {
+	return nil
 }

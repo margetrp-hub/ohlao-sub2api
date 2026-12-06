@@ -9,9 +9,9 @@ const ENTRY_TYPE_LABELS: Record<string, string> = {
   consumption_reward: "消费自动返积分",
   quest_reward: "每日任务 / 彩蛋奖励",
   points_redeem: "积分直兑余额",
-  lottery: "幸运扭蛋消耗",
-  lottery_draw: "幸运扭蛋消耗",
-  lottery_reward: "扭蛋返积分奖励",
+  lottery: "幸运转盘消耗",
+  lottery_draw: "幸运转盘消耗",
+  lottery_reward: "转盘返积分奖励",
   manual: "系统调账",
 };
 
@@ -81,7 +81,7 @@ export class PointsDrawer {
               !p || p.needsActivation
                 ? `<div class="activation-card">
                     <h4>尚未开通积分账户</h4>
-                    <p>一键开通即可参与每日签到、消费自动返积分及幸运扭蛋。</p>
+                    <p>一键开通即可参与每日签到、消费自动返积分及幸运转盘。</p>
                     <button type="button" class="btn-primary" data-activate-points ${
                       state.pointsLoading ? "disabled" : ""
                     }>

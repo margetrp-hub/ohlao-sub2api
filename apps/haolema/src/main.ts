@@ -27,7 +27,7 @@ import {
 } from "./core/runtime";
 import { soundEngine } from "./core/sound";
 import { createStore } from "./core/store";
-import type { AppTab, RankingPeriod } from "./types";
+import type { AppTab, LotteryDrawResponse, RankingPeriod } from "./types";
 import { LotteryView } from "./views/LotteryView";
 import { OfficeView } from "./views/OfficeView";
 import { WorkstationView } from "./views/WorkstationView";
@@ -39,34 +39,38 @@ if (!root) {
 }
 
 root.innerHTML = `
-  <div class="haolema-shell">
-    <div data-mount-nav></div>
-    <div class="haolema-body">
-      <main class="haolema-main" data-mount-main>
-        <div data-pane="office"></div>
-        <div data-pane="workstation" hidden></div>
-        <div data-pane="lottery" hidden></div>
-      </main>
-      <div data-mount-sidebar></div>
-    </div>
+  <div class="game-shell">
+    <section class="playfield" aria-label="网吧交互舞台">
+      <div data-mount-nav></div>
+      <div class="playfield-panes" data-mount-main>
+        <div class="playfield-pane" data-pane="office"></div>
+        <div class="playfield-pane" data-pane="workstation" hidden></div>
+      </div>
+    </section>
+    <div class="sidebar-mount" data-mount-sidebar></div>
+    <div data-mount-lottery></div>
     <div data-mount-drawer></div>
     <div class="hlm-toast" data-hlm-toast role="status" hidden></div>
   </div>
 `;
 
+const initialScene: AppTab = boot.tab === "workstation" ? "workstation" : "office";
+
 const store = createStore({
-  activeTab: boot.tab,
+  activeTab: initialScene,
   period: boot.period,
   theme: boot.theme,
+  palette: boot.palette,
   embedded: boot.embedded,
+  wheelOpen: boot.tab === "lottery",
   soundMuted: soundEngine.isMuted(),
 });
 
 const navMount = root.querySelector<HTMLElement>("[data-mount-nav]")!;
 const officePane = root.querySelector<HTMLElement>('[data-pane="office"]')!;
 const workstationPane = root.querySelector<HTMLElement>('[data-pane="workstation"]')!;
-const lotteryPane = root.querySelector<HTMLElement>('[data-pane="lottery"]')!;
 const sidebarMount = root.querySelector<HTMLElement>("[data-mount-sidebar]")!;
+const lotteryMount = root.querySelector<HTMLElement>("[data-mount-lottery]")!;
 const drawerMount = root.querySelector<HTMLElement>("[data-mount-drawer]")!;
 const toastEl = root.querySelector<HTMLElement>("[data-hlm-toast]")!;
 
@@ -147,7 +151,20 @@ async function refreshLottery(): Promise<void> {
   }
 }
 
+function openWheelModal(): void {
+  soundEngine.playClick();
+  store.setState({ wheelOpen: true });
+  void refreshLottery();
+}
+
 let bossEggClaiming = false;
+
+function switchTab(next: Exclude<AppTab, "lottery">): void {
+  soundEngine.playClick();
+  if (store.getState().activeTab !== next) {
+    store.setState({ activeTab: next });
+  }
+}
 
 const officeView = new OfficeView(officePane, {
   onPlayerSelect: (player) => {
@@ -178,12 +195,12 @@ const officeView = new OfficeView(officePane, {
     void sendStationKudos(targetUserId)
       .then((res) => {
         soundEngine.playKudos();
-        officeView.celebrateStation(rank, `☕ ${name} 收到一杯续命咖啡！`);
+        officeView.celebrateStation(rank, `${name} 收到一杯续命咖啡`);
         if (res.engagement) store.setState({ engagement: res.engagement });
         if (res.awardedPoints > 0) {
-          showNotice(`已请 ${name} 喝咖啡！自己获得 +${res.awardedPoints} 积分`);
+          showNotice(`已请 ${name} 喝咖啡！获得 +${res.awardedPoints} 积分`);
         } else {
-          showNotice(`已请 ${name} 喝咖啡！`);
+          showNotice(`已请 ${name} 喝咖啡`);
         }
         void refreshPoints();
       })
@@ -192,6 +209,7 @@ const officeView = new OfficeView(officePane, {
       });
   },
   onNavigateTab: (tab) => switchTab(tab),
+  onOpenWheel: () => openWheelModal(),
   onOpenPoints: () => {
     store.setState({ pointsDrawerOpen: true });
     void refreshPoints();
@@ -214,28 +232,32 @@ const workstationView = new WorkstationView(workstationPane, {
   },
 });
 
-const lotteryView = new LotteryView(lotteryPane, {
-  onDraw: async (count) => {
+const lotteryView = new LotteryView(lotteryMount, {
+  onDraw: async (count): Promise<LotteryDrawResponse | null> => {
     store.setState({ lotteryError: "" });
     try {
       const resp = await drawLottery(count);
       store.setState({
         lastDraw: resp,
         lotteryState: resp.state ?? store.getState().lotteryState,
-        lotteryModalOpen: true,
       });
       if (resp.balanceDelta > 0) {
         notifyHostBalanceUpdated();
       }
-      await Promise.all([refreshPoints(), refreshLottery(), refreshEngagement()]);
+      void Promise.all([refreshPoints(), refreshLottery(), refreshEngagement()]);
+      return resp;
     } catch (err) {
       store.setState({
         lotteryError: err instanceof ApiError ? err.message : "抽奖失败，请刷新确认结果",
       });
+      return null;
     }
   },
-  onOpenPoints: () => store.setState({ pointsDrawerOpen: true }),
-  onCloseModal: () => store.setState({ lotteryModalOpen: false }),
+  onOpenPoints: () => {
+    store.setState({ wheelOpen: false, pointsDrawerOpen: true });
+    void refreshPoints();
+  },
+  onClose: () => store.setState({ wheelOpen: false }),
   onRedeem: async (itemId) => {
     store.setState({ redeemBusyId: itemId, lotteryError: "" });
     try {
@@ -257,16 +279,9 @@ const lotteryView = new LotteryView(lotteryPane, {
   },
 });
 
-let renderedTab: AppTab | null = null;
-function switchTab(next: AppTab): void {
-  soundEngine.playClick();
-  if (store.getState().activeTab !== next) {
-    store.setState({ activeTab: next });
-  }
-}
-
 const topNav = new TopNav(navMount, {
   onTabChange: (tab) => switchTab(tab),
+  onOpenWheel: () => openWheelModal(),
   onTogglePoints: () => {
     soundEngine.playClick();
     const open = !store.getState().pointsDrawerOpen;
@@ -277,14 +292,25 @@ const topNav = new TopNav(navMount, {
     const muted = soundEngine.toggleMute();
     store.setState({ soundMuted: muted });
   },
-  onRefresh: () => {
-    soundEngine.playClick();
-    void refreshRanking(store.getState().period);
-    void refreshPoints();
-    void refreshEngagement();
-    if (store.getState().activeTab === "lottery") void refreshLottery();
-  },
 });
+
+async function handleCheckin(): Promise<void> {
+  store.setState({ pointsLoading: true, pointsError: "" });
+  try {
+    const res = await checkinPoints();
+    if (res.awarded) {
+      soundEngine.playWin("rare");
+      showNotice(`每日签到成功！获得 +${res.account.checkInPoints} 积分`);
+    }
+    store.setState({ points: res.account, pointsLoading: false });
+    void refreshEngagement();
+    if (store.getState().wheelOpen) void refreshLottery();
+  } catch (err) {
+    const msg = err instanceof ApiError ? err.message : "签到失败";
+    store.setState({ pointsLoading: false, pointsError: msg });
+    showNotice(msg);
+  }
+}
 
 const sidebar = new RankingSidebar(sidebarMount, {
   onPeriodChange: (period) => {
@@ -296,14 +322,22 @@ const sidebar = new RankingSidebar(sidebarMount, {
     soundEngine.playClick();
     store.setState({ selectedRank: rank, activeTab: "office" });
   },
-  onGoLottery: () => {
-    switchTab("lottery");
-    void refreshLottery();
-  },
+  onOpenWheel: () => openWheelModal(),
   onOpenPoints: () => {
     soundEngine.playClick();
     store.setState({ pointsDrawerOpen: true });
     void refreshPoints();
+  },
+  onQuickCheckin: () => {
+    soundEngine.playClick();
+    void handleCheckin();
+  },
+  onRefresh: () => {
+    soundEngine.playClick();
+    void refreshRanking(store.getState().period);
+    void refreshPoints();
+    void refreshEngagement();
+    if (store.getState().wheelOpen) void refreshLottery();
   },
 });
 
@@ -315,7 +349,8 @@ const drawer = new PointsDrawer(drawerMount, {
       const res = await activatePointsAccount();
       soundEngine.playWin("common");
       store.setState({ points: res.account, pointsLoading: false });
-      if (store.getState().activeTab === "lottery") void refreshLottery();
+      showNotice("积分账户已开通");
+      if (store.getState().wheelOpen) void refreshLottery();
     } catch (err) {
       store.setState({
         pointsLoading: false,
@@ -323,27 +358,18 @@ const drawer = new PointsDrawer(drawerMount, {
       });
     }
   },
-  onCheckin: async () => {
-    store.setState({ pointsLoading: true, pointsError: "" });
-    try {
-      const res = await checkinPoints();
-      if (res.awarded) soundEngine.playWin("rare");
-      store.setState({ points: res.account, pointsLoading: false });
-      void refreshEngagement();
-      if (store.getState().activeTab === "lottery") void refreshLottery();
-    } catch (err) {
-      store.setState({
-        pointsLoading: false,
-        pointsError: err instanceof ApiError ? err.message : "签到失败",
-      });
-    }
+  onCheckin: () => {
+    void handleCheckin();
   },
 });
+
+let renderedTab: AppTab | null = null;
 
 store.subscribe((state) => {
   topNav.render(state);
   sidebar.render(state);
   drawer.render(state);
+  lotteryView.render(state);
 
   if (state.actionNotice) {
     toastEl.hidden = false;
@@ -356,21 +382,22 @@ store.subscribe((state) => {
     renderedTab = state.activeTab;
     officePane.hidden = state.activeTab !== "office";
     workstationPane.hidden = state.activeTab !== "workstation";
-    lotteryPane.hidden = state.activeTab !== "lottery";
     officeView.setActive(state.activeTab === "office");
     workstationView.setActive(state.activeTab === "workstation");
-    lotteryView.setActive(state.activeTab === "lottery");
-    if (state.activeTab === "lottery") {
-      void refreshLottery();
-    }
   }
 
   if (state.activeTab === "office") officeView.render(state);
   if (state.activeTab === "workstation") workstationView.render(state);
-  if (state.activeTab === "lottery") lotteryView.render(state);
 });
 
-listenHostTheme((theme) => store.setState({ theme }));
+listenHostTheme((theme, palette) => {
+  const cur = store.getState();
+  store.setState({
+    theme,
+    palette: palette ?? cur.palette,
+    themeRevision: cur.themeRevision + 1,
+  });
+});
 
 void refreshRanking(boot.period);
 void refreshPoints();

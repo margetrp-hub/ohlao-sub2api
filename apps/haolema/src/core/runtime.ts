@@ -1,8 +1,32 @@
-import type { AppTab, RankingPeriod, ThemeMode } from "../types";
+import type { AppTab, PaletteId, RankingPeriod, ThemeMode } from "../types";
 
 const VALID_THEMES = new Set<ThemeMode>(["light", "dark", "pearl", "ocean"]);
+const VALID_PALETTES = new Set<PaletteId>([
+  "black-gold",
+  "liquid-glass",
+  "wasteland-industrial",
+  "neutral-black",
+]);
 const VALID_TABS = new Set<AppTab>(["office", "workstation", "lottery"]);
 const VALID_PERIODS = new Set<RankingPeriod>(["today", "week", "month"]);
+
+const INLINE_THEME_KEYS = [
+  "--hlm-bg",
+  "--hlm-surface",
+  "--hlm-surface-muted",
+  "--hlm-field",
+  "--hlm-border",
+  "--hlm-text",
+  "--hlm-text-muted",
+  "--hlm-primary",
+  "--hlm-primary-fg",
+  "--hlm-primary-soft",
+  "--hlm-accent",
+  "--hlm-success",
+  "--hlm-danger",
+  "--hlm-shadow",
+  "--hlm-overlay",
+] as const;
 
 let runtimeToken = "";
 
@@ -10,6 +34,12 @@ export function normalizeTheme(raw: unknown): ThemeMode {
   const val = String(raw ?? "").trim().toLowerCase();
   if (VALID_THEMES.has(val as ThemeMode)) return val as ThemeMode;
   return "light";
+}
+
+export function normalizePalette(raw: unknown): PaletteId {
+  const val = String(raw ?? "").trim().toLowerCase();
+  if (VALID_PALETTES.has(val as PaletteId)) return val as PaletteId;
+  return "black-gold";
 }
 
 export function normalizeTab(raw: unknown): AppTab {
@@ -32,14 +62,40 @@ export function assetPath(path: string): string {
   return `${base}assets/${path.replace(/^\/+/, "")}`;
 }
 
+export function readDocumentPalette(): PaletteId {
+  if (typeof document === "undefined") return "black-gold";
+  return normalizePalette(document.documentElement.dataset.palette);
+}
+
+function readStandaloneDefaults(): { theme: ThemeMode; palette: PaletteId } {
+  let theme: ThemeMode = "dark";
+  let palette: PaletteId = "black-gold";
+  try {
+    const savedTheme = window.localStorage.getItem("theme");
+    if (savedTheme) theme = normalizeTheme(savedTheme);
+    const savedPalette = window.localStorage.getItem("ohlao:pearl:palette");
+    if (savedPalette) palette = normalizePalette(savedPalette);
+  } catch {
+    // 忽略本地存储不可访问场景
+  }
+  return { theme, palette };
+}
+
 export function bootstrapRuntime(): {
   tab: AppTab;
   period: RankingPeriod;
   theme: ThemeMode;
+  palette: PaletteId;
   embedded: boolean;
 } {
   if (typeof window === "undefined") {
-    return { tab: "office", period: "week", theme: "light", embedded: false };
+    return {
+      tab: "office",
+      period: "week",
+      theme: "light",
+      palette: "black-gold",
+      embedded: false,
+    };
   }
   const url = new URL(window.location.href);
   const token = String(url.searchParams.get("token") ?? "").trim();
@@ -50,23 +106,52 @@ export function bootstrapRuntime(): {
   }
   const tab = normalizeTab(url.searchParams.get("tab"));
   const period = normalizePeriod(url.searchParams.get("period"));
-  const theme = normalizeTheme(url.searchParams.get("theme"));
   const embedded = url.searchParams.get("embed") === "1" || window.self !== window.top;
+  const standalone = readStandaloneDefaults();
+  const hasExplicitTheme = url.searchParams.has("theme");
+  const hasExplicitPalette = url.searchParams.has("palette");
+  const theme = hasExplicitTheme ? normalizeTheme(url.searchParams.get("theme")) : standalone.theme;
+  const palette = hasExplicitPalette
+    ? normalizePalette(url.searchParams.get("palette"))
+    : standalone.palette;
+
+  document.documentElement.dataset.uiTheme = "pearl";
+  document.documentElement.dataset.palette = palette;
   applyThemeToDocument(theme);
   const synced = embedded ? syncHostThemeFromParent() : null;
-  return { tab, period, theme: synced ?? theme, embedded };
+  return {
+    tab,
+    period,
+    theme: synced ?? theme,
+    palette: readDocumentPalette(),
+    embedded,
+  };
 }
 
 export function applyThemeToDocument(
   theme: ThemeMode,
   tokens?: Record<string, string>,
+  palette?: PaletteId,
 ): void {
   if (typeof document === "undefined") return;
-  document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  root.dataset.uiTheme = "pearl";
+  root.dataset.theme = theme;
+  if (theme === "dark" || theme === "ocean") {
+    root.dataset.hostScheme = "dark";
+  } else {
+    delete root.dataset.hostScheme;
+  }
+  if (palette) {
+    root.dataset.palette = palette;
+  }
   if (tokens && typeof tokens === "object") {
+    for (const key of INLINE_THEME_KEYS) {
+      root.style.removeProperty(key);
+    }
     for (const [key, value] of Object.entries(tokens)) {
       if (key.startsWith("--hlm-") && typeof value === "string" && value.length <= 160) {
-        document.documentElement.style.setProperty(key, value);
+        root.style.setProperty(key, value);
       }
     }
   }
@@ -90,7 +175,8 @@ export function syncHostThemeFromParent(): ThemeMode | null {
     const cs = window.parent.getComputedStyle(pDoc);
     const scheme = pDoc.getAttribute("data-theme") === "dark" ? "dark" : "light";
     const uiTheme = pDoc.getAttribute("data-ui-theme") ?? "";
-    const palette = pDoc.getAttribute("data-palette") ?? "";
+    const paletteAttr = pDoc.getAttribute("data-palette") ?? "";
+    const palette = paletteAttr ? normalizePalette(paletteAttr) : readDocumentPalette();
     const mode: ThemeMode =
       scheme === "dark" ? "dark" : uiTheme === "pearl" ? "pearl" : "light";
 
@@ -118,16 +204,65 @@ export function syncHostThemeFromParent(): ThemeMode | null {
     }
 
     document.documentElement.dataset.hostScheme = scheme;
-    if (palette) {
-      document.documentElement.dataset.palette = palette;
-    } else {
-      delete document.documentElement.dataset.palette;
-    }
-    applyThemeToDocument(mode, tokens);
+    document.documentElement.dataset.palette = palette;
+    applyThemeToDocument(mode, tokens, palette);
     return mode;
   } catch {
     return null;
   }
+}
+
+export interface CanvasThemePalette {
+  isDark: boolean;
+  bg: string;
+  surface: string;
+  surfaceMuted: string;
+  border: string;
+  text: string;
+  textMuted: string;
+  primary: string;
+  primaryFg: string;
+  primarySoft: string;
+  accent: string;
+  success: string;
+}
+
+export function resolveCanvasThemePalette(): CanvasThemePalette {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return {
+      isDark: true,
+      bg: "#080705",
+      surface: "#13100c",
+      surfaceMuted: "#1d1913",
+      border: "#3c3324",
+      text: "#f4edde",
+      textMuted: "#c2b49a",
+      primary: "#dcc080",
+      primaryFg: "#141008",
+      primarySoft: "#3a2f1c",
+      accent: "#e5c783",
+      success: "#86b69d",
+    };
+  }
+  const root = document.documentElement;
+  const cs = window.getComputedStyle(root);
+  const scheme = root.dataset.hostScheme ?? root.dataset.theme ?? "dark";
+  const isDark = scheme === "dark" || scheme === "ocean";
+  const read = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
+  return {
+    isDark,
+    bg: read("--hlm-bg", isDark ? "#080705" : "#f6f2e9"),
+    surface: read("--hlm-surface", isDark ? "#13100c" : "#fffdf9"),
+    surfaceMuted: read("--hlm-surface-muted", isDark ? "#1d1913" : "#eee7d8"),
+    border: read("--hlm-border", isDark ? "#3c3324" : "#ddd3bf"),
+    text: read("--hlm-text", isDark ? "#f4edde" : "#272017"),
+    textMuted: read("--hlm-text-muted", isDark ? "#c2b49a" : "#706350"),
+    primary: read("--hlm-primary", isDark ? "#dcc080" : "#8b651c"),
+    primaryFg: read("--hlm-primary-fg", isDark ? "#141008" : "#fffdf8"),
+    primarySoft: read("--hlm-primary-soft", isDark ? "#3a2f1c" : "#f3e8cf"),
+    accent: read("--hlm-accent", isDark ? "#e5c783" : "#8f6416"),
+    success: read("--hlm-success", isDark ? "#76d9b2" : "#28785f"),
+  };
 }
 
 export function notifyHostBalanceUpdated(): void {
@@ -166,22 +301,34 @@ export function buildAuthHeaders(jsonBody = false): Record<string, string> {
   return headers;
 }
 
-export function listenHostTheme(onThemeChange: (theme: ThemeMode) => void): () => void {
+export function listenHostTheme(
+  onThemeChange: (theme: ThemeMode, palette?: PaletteId) => void,
+): () => void {
   if (typeof window === "undefined") return () => {};
   const onMessage = (event: MessageEvent) => {
     if (event.origin !== window.location.origin) return;
     const data = event.data as {
       type?: string;
       theme?: string;
+      palette?: string;
       tokens?: Record<string, string>;
     } | null;
     if (!data || (data.type !== "ohlao:theme" && data.type !== "theme")) return;
     const next = normalizeTheme(data.theme);
-    applyThemeToDocument(next, data.tokens);
+    const nextPalette = data.palette ? normalizePalette(data.palette) : undefined;
+    applyThemeToDocument(next, data.tokens, nextPalette);
     const parentTheme = syncHostThemeFromParent();
-    onThemeChange(parentTheme ?? next);
+    onThemeChange(parentTheme ?? next, readDocumentPalette());
   };
   window.addEventListener("message", onMessage);
+
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== "ohlao:pearl:palette" && event.key !== "theme") return;
+    const { theme, palette } = readStandaloneDefaults();
+    applyThemeToDocument(theme, {}, palette);
+    onThemeChange(theme, palette);
+  };
+  window.addEventListener("storage", onStorage);
 
   let parentObserver: MutationObserver | undefined;
   if (window.parent !== window) {
@@ -189,7 +336,7 @@ export function listenHostTheme(onThemeChange: (theme: ThemeMode) => void): () =
       const pDoc = window.parent.document.documentElement;
       parentObserver = new MutationObserver(() => {
         const next = syncHostThemeFromParent();
-        if (next) onThemeChange(next);
+        if (next) onThemeChange(next, readDocumentPalette());
       });
       parentObserver.observe(pDoc, {
         attributes: true,
@@ -202,6 +349,7 @@ export function listenHostTheme(onThemeChange: (theme: ThemeMode) => void): () =
 
   return () => {
     window.removeEventListener("message", onMessage);
+    window.removeEventListener("storage", onStorage);
     parentObserver?.disconnect();
   };
 }

@@ -2,6 +2,7 @@ package embedded
 
 import (
 	"context"
+	"io/fs"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,7 @@ type Options struct {
 	InProcessTransport         http.RoundTripper
 	AllowSameOriginEmbed       bool
 	AllowPersonalProvidersFunc func(ctx context.Context) bool
+	StaticFS                   fs.FS
 	Version                    string
 }
 
@@ -34,6 +36,9 @@ func New(opts Options) (*StudioServer, error) {
 	cfg.AllowSameOriginEmbed = opts.AllowSameOriginEmbed
 	cfg.InProcessTransport = opts.InProcessTransport
 	cfg.AllowPersonalProvidersFunc = opts.AllowPersonalProvidersFunc
+	if opts.StaticFS != nil {
+		cfg.StaticFS = opts.StaticFS
+	}
 
 	host := strings.TrimSpace(opts.InProcessGatewayHost)
 	if host == "" {

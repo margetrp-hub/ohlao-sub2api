@@ -11,14 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@pixi/unsafe-eval": "7.4.3",
-    "cannon-es": "^0.20.0",
-    "lucide": "^1.41.0",
-    "pixi.js": "7.4.3",
-    "three": "^0.185.1"
+    "lucide": "^1.41.0"
   },
   "devDependencies": {
-    "@types/three": "^0.185.4",
     "typescript": "^5.5.4",
     "vite": "^5.4.19",
     "vitest": "^3.0.9"

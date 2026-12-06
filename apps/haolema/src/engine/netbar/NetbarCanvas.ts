@@ -1,398 +1,885 @@
-import {
-  Application,
-  Container,
-  type IRenderer,
-  Rectangle,
-  SCALE_MODES,
-  Sprite,
-  Texture,
-  TilingSprite,
-} from "pixi.js";
-import "@pixi/unsafe-eval";
+import { formatTokens } from "../../core/runtime";
 import { soundEngine } from "../../core/sound";
 import { randomWorkerPhrase } from "../../data/workerPhrases";
-import type { Player } from "../../types";
+import type { HorseMode, Player } from "../../types";
 import {
-  AmbientEffects,
-  CowBoss,
-  LayeredWorkstation,
-  OfficeEventLayer,
-  type OfficeEventType,
-  WorkerPhrasePopup,
-} from "./entities";
-import {
-  computeNetbarLayout,
-  loadStationManifest,
-  type NetbarViewportLayout,
-  preloadManifestAssets,
-  type StationManifest,
-  WORLD,
+  AMBIENT_ASSETS,
+  drawDynamicScreenContent,
+  drawQuadImage,
+  drawRoundRect,
+  loadImage,
+  SCREEN_ART,
+  STATION_STYLE_PRESETS,
+  STATION_V3_ASSETS,
+  tintHorseStrip,
+  WORKSTATION_SCREEN_QUAD,
 } from "./manifest";
 
-class NetbarScene extends Container {
-  private readonly wingLayer = new Container();
-  private readonly stageRoot = new Container();
-  private readonly stations: LayeredWorkstation[] = [];
-  private readonly backLayer = new Container();
-  private readonly frontLayer = new Container();
-  private readonly popups: WorkerPhrasePopup[] = [];
-  private readonly previousPhrases = new Map<number, string>();
-  private readonly ambient = new AmbientEffects();
-  private readonly officeEvents = new OfficeEventLayer();
-  private readonly boss?: CowBoss;
-  private readonly bgSprite: Sprite;
-  private chatterCursor = 0;
-  private nextChatterAt = 0;
-  private activeOfficeEvent: OfficeEventType | null = null;
-  private layout: NetbarViewportLayout;
-  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const HALL_W = 1280;
+const HALL_BASE_SLOTS = [
+  { x: 18, baseY: 266, scale: 0.194, row: "back" as const },
+  { x: 264, baseY: 266, scale: 0.194, row: "back" as const },
+  { x: 510, baseY: 266, scale: 0.194, row: "back" as const },
+  { x: 756, baseY: 266, scale: 0.194, row: "back" as const },
+  { x: 1002, baseY: 266, scale: 0.194, row: "back" as const },
+  { x: 6, baseY: 492, scale: 0.212, row: "front" as const },
+  { x: 256, baseY: 492, scale: 0.212, row: "front" as const },
+  { x: 506, baseY: 492, scale: 0.212, row: "front" as const },
+  { x: 756, baseY: 492, scale: 0.212, row: "front" as const },
+  { x: 1006, baseY: 492, scale: 0.212, row: "front" as const },
+];
 
-  constructor(
-    private readonly options: {
-      renderer: IRenderer;
-      manifest: StationManifest;
-      popupMount: HTMLElement;
-      players: Player[];
-      initialLayout: NetbarViewportLayout;
-      onPlayerSelect: (player: Player) => void;
-      onBossHit: (hits: number) => void;
-    },
-  ) {
-    super();
-    this.layout = options.initialLayout;
+const BOSS_IDLE_ORDER = [0, 1, 0, 3, 0, 2, 4, 6, 1, 0];
+const BOSS_PHRASES = [
+  "都别切屏啊，算力榜我正盯着呢！",
+  "谁在包厢里偷打 CS 沙漠灰？！",
+  "加杯冰红茶，今晚算力继续冲！",
+  "冲榜手速贼快啊，别忘了每日签到！",
+];
+const BOSS_HIT_PHRASES = [
+  "哎哟！谁敢弹我墨镜？！",
+  "扣你这小时泡面补贴…算了继续干活！",
+  "大金链子差点甩掉，手速不错啊！",
+];
 
-    this.bgSprite = Sprite.from(options.manifest.background);
-    this.bgSprite.texture.baseTexture.scaleMode = SCALE_MODES.NEAREST;
-    this.bgSprite.width = WORLD.width;
-    this.bgSprite.height = WORLD.height;
+interface FloatingText {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
 
-    this.stageRoot.addChild(this.bgSprite, this.ambient);
-    if (options.manifest.boss) {
-      this.boss = new CowBoss(
-        options.manifest.boss,
-        (hits) => {
-          soundEngine.playClick();
-          options.onBossHit(hits);
-        },
-        (text) => this.showPhrase(text, 850, 145),
-      );
-      this.stageRoot.addChild(this.boss);
-    }
-    this.stageRoot.addChild(this.backLayer, this.frontLayer, this.officeEvents);
-    this.addChild(this.wingLayer, this.stageRoot);
+interface BurstParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  color: string;
+}
 
-    this.createStations();
-    this.applyLayout(this.layout);
-  }
-
-  applyLayout(layout: NetbarViewportLayout): void {
-    this.layout = layout;
-    this.scale.set(layout.scaleX, layout.scaleY);
-    this.stageRoot.position.set(layout.offsetX, 0);
-
-    this.stations.forEach((station, idx) => {
-      const slot = layout.slots[idx];
-      if (slot) station.setLayout(slot);
-    });
-    this.officeEvents.setCompact(layout.compactT, layout.viewH);
-
-    this.rebuildWings(layout);
-  }
-
-  setPlayers(players: Player[]): void {
-    this.options.players = players;
-    this.popups.splice(0).forEach((p) => p.destroy());
-    this.backLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-    this.frontLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-    this.stations.length = 0;
-    this.createStations();
-    this.stations.forEach((s) => s.setOfficeEvent(this.activeOfficeEvent));
-  }
-
-  selectRank(rank: number): void {
-    this.stations.forEach((s) => s.setSelected(Boolean(s.player && s.player.rank === rank)));
-  }
-
-  celebrateStation(rank: number, message: string): void {
-    const station = this.stations.find((s) => s.player?.rank === rank);
-    if (!station) return;
-    const anchor = station.popupAnchor();
-    this.showPhrase(message, anchor.x, anchor.y);
-  }
-
-  update(elapsedMs: number): void {
-    const evt = this.reducedMotion.matches ? null : this.officeEvents.update(elapsedMs);
-    this.officeEvents.visible = Boolean(evt);
-    if (evt !== this.activeOfficeEvent) {
-      this.activeOfficeEvent = evt;
-      this.stations.forEach((s) => s.setOfficeEvent(evt));
-    }
-    this.stations.forEach((s) => s.update(elapsedMs, this.reducedMotion.matches));
-    this.ambient.update(this.reducedMotion.matches ? 0 : elapsedMs);
-    this.boss?.update(elapsedMs, this.reducedMotion.matches);
-    if (!this.reducedMotion.matches) this.showAmbientChatter(elapsedMs);
-    for (let i = this.popups.length - 1; i >= 0; i -= 1) {
-      if (!this.popups[i].update(elapsedMs)) {
-        this.popups[i].destroy();
-        this.popups.splice(i, 1);
-      }
-    }
-  }
-
-  destroy(options?: boolean | { children?: boolean; texture?: boolean; baseTexture?: boolean }): void {
-    this.popups.splice(0).forEach((p) => p.destroy());
-    super.destroy(options);
-  }
-
-  private rebuildWings(layout: NetbarViewportLayout): void {
-    this.wingLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
-    if (layout.offsetX <= 0) return;
-
-    const baseTex = this.bgSprite.texture.baseTexture;
-    if (!baseTex.valid || baseTex.width <= 0 || baseTex.height <= 0) return;
-
-    const rw = baseTex.width / WORLD.width;
-    const rh = baseTex.height / WORLD.height;
-
-    const wallTex = new Texture(
-      baseTex,
-      new Rectangle(Math.round(560 * rw), 0, Math.round(110 * rw), Math.round(256 * rh)),
-    );
-    const floorTex = new Texture(
-      baseTex,
-      new Rectangle(Math.round(560 * rw), Math.round(620 * rh), Math.round(160 * rw), Math.round(160 * rh)),
-    );
-
-    const sideW = layout.offsetX + 4;
-    const rightX = layout.offsetX + WORLD.width - 4;
-
-    for (const startX of [0, rightX]) {
-      const wall = new TilingSprite(wallTex, sideW, 256);
-      wall.position.set(startX, 0);
-      wall.tileScale.set(1 / rw, 1 / rh);
-      const floor = new TilingSprite(floorTex, sideW, Math.max(120, layout.viewH - 256));
-      floor.position.set(startX, 256);
-      floor.tileScale.set(1 / rw, 1 / rh);
-      this.wingLayer.addChild(wall, floor);
-    }
-  }
-
-  private createStations(): void {
-    for (let index = 0; index < 10; index += 1) {
-      const slot = this.layout.slots[index];
-      if (!slot) continue;
-      const player = this.options.players[index] ?? null;
-      const station = new LayeredWorkstation({
-        renderer: this.options.renderer,
-        manifest: this.options.manifest,
-        player,
-        slot,
-        index,
-        onSelect: (selected) => {
-          this.selectRank(selected.rank);
-          this.options.onPlayerSelect(selected);
-          this.showPlayerPhrase(selected);
-        },
-      });
-      this.stations.push(station);
-      (slot.row === "back" ? this.backLayer : this.frontLayer).addChild(station);
-    }
-  }
-
-  private showAmbientChatter(elapsedMs: number): void {
-    const activeStations = this.stations.filter((s) => s.player !== null);
-    if (activeStations.length === 0) return;
-    if (this.nextChatterAt === 0) {
-      this.nextChatterAt = elapsedMs + 6500;
-      return;
-    }
-    if (elapsedMs < this.nextChatterAt) return;
-    const station = activeStations[this.chatterCursor % activeStations.length];
-    this.chatterCursor += 1;
-    this.nextChatterAt = elapsedMs + 11000;
-    if (this.popups.length === 0 && station.player) {
-      this.showPlayerPhrase(station.player);
-    }
-  }
-
-  private showPlayerPhrase(player: Player): void {
-    const station = this.stations.find((s) => s.player?.rank === player.rank);
-    if (!station) return;
-    const anchor = station.popupAnchor();
-    const phrase = randomWorkerPhrase(player.mode, this.previousPhrases.get(player.rank));
-    this.previousPhrases.set(player.rank, phrase);
-    this.showPhrase(phrase, anchor.x, anchor.y);
-  }
-
-  private showPhrase(text: string, worldX: number, worldY: number): void {
-    this.popups.splice(0).forEach((p) => p.destroy());
-    this.popups.push(
-      new WorkerPhrasePopup(text, worldX, worldY, this.options.popupMount, (wx, wy) => ({
-        x: (wx + this.layout.offsetX) * this.layout.scaleX,
-        y: wy * this.layout.scaleY,
-      })),
-    );
-    this.nextChatterAt = performance.now() + 11000;
-  }
+interface DustParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  alpha: number;
 }
 
 export class NetbarCanvas {
-  private app?: Application;
-  private scene?: NetbarScene;
-  private destroyed = false;
-  private paused = false;
-  private visible = true;
-  private resizeObserver?: ResizeObserver;
-  private visibilityObserver?: IntersectionObserver;
-  private readonly onVisibilityChange = (): void => {
-    this.syncTicker();
-  };
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  private readonly observer?: ResizeObserver;
+  private readonly screenBufs: Array<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }>;
+
   private players: Player[] = [];
   private selectedRank = 1;
+  private bossHits = 0;
+  private paused = false;
+  private destroyed = false;
+  private ready = false;
+
+  private tick = 0;
+  private lastTime = 0;
+  private rafId = 0;
+  private viewAspect = 1238 / 812;
+  private hallHeight = 840;
+  private hallSlots = this.computeHallSlots(840);
+
+  private camX = 0;
+  private camY = 0;
+  private targetCamX = 0;
+  private targetCamY = 0;
+
+  private bossSpeech = BOSS_PHRASES[0];
+  private bossSpeechUntil = 4.5;
+  private bossHitUntil = 0;
+  private chatterCache = new Map<number, string>();
+  private chatterWindow = -1;
+  private celebratePopup: { rank: number; text: string; until: number } | null = null;
+
+  private floatingTexts: FloatingText[] = [];
+  private popups: BurstParticle[] = [];
+  private dust: DustParticle[] = [];
+
+  private assets: {
+    hallBg: HTMLImageElement;
+    deskFrame: HTMLImageElement;
+    cowStrip: HTMLImageElement;
+    signGlint: HTMLImageElement;
+    fanMotion: HTMLImageElement;
+    roomDust: HTMLImageElement;
+    screens: Record<string, HTMLImageElement>;
+  } | null = null;
+
+  private tintedHorses: Array<Record<"working" | "gaming" | "sleep", HTMLCanvasElement>> = [];
 
   constructor(
-    private readonly host: HTMLElement,
-    private readonly callbacks: {
+    private readonly mount: HTMLElement,
+    private readonly handlers: {
       onPlayerSelect: (player: Player) => void;
       onBossHit: (hits: number) => void;
-      onError: (message: string) => void;
+      onError?: (msg: string) => void;
+      onEnterWorkstation?: () => void;
     },
-  ) {}
+  ) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.className = "hd2d-hall-canvas";
+    this.canvas.setAttribute("aria-label", "OH! 薅乐马公共网吧实时算力工位");
+    this.canvas.setAttribute("role", "img");
+    this.mount.replaceChildren(this.canvas);
 
-  async init(initialPlayers: Player[], selectedRank: number): Promise<void> {
-    this.players = initialPlayers;
-    this.selectedRank = selectedRank;
-    try {
-      const manifest = await loadStationManifest();
-      await preloadManifestAssets(manifest);
-      if (this.destroyed) return;
-
-      const rect = this.host.getBoundingClientRect();
-      const initialLayout = computeNetbarLayout(rect.width || WORLD.width, rect.height || WORLD.height);
-
-      const app = new Application({
-        width: initialLayout.hostW,
-        height: initialLayout.hostH,
-        backgroundColor: 0x12161f,
-        antialias: false,
-        powerPreference: "low-power",
-        resolution: Math.min(window.devicePixelRatio || 1, 2),
-        autoDensity: true,
-        preserveDrawingBuffer: true,
-      });
-      app.ticker.maxFPS = 24;
-      const view = app.view as HTMLCanvasElement;
-      view.className = "netbar-canvas-el";
-      this.host.prepend(view);
-      this.app = app;
-
-      if (typeof IntersectionObserver !== "undefined") {
-        this.visibilityObserver = new IntersectionObserver(([entry]) => {
-          this.visible = Boolean(entry?.isIntersecting);
-          this.syncTicker();
-        });
-        this.visibilityObserver.observe(this.host);
-      }
-      document.addEventListener("visibilitychange", this.onVisibilityChange);
-
-      const scene = new NetbarScene({
-        renderer: app.renderer,
-        manifest,
-        popupMount: this.host,
-        players: this.players,
-        initialLayout,
-        onPlayerSelect: this.callbacks.onPlayerSelect,
-        onBossHit: this.callbacks.onBossHit,
-      });
-      scene.selectRank(this.selectedRank);
-      this.scene = scene;
-      app.stage.addChild(scene);
-
-      scene.update(performance.now());
-      app.renderer.render(app.stage);
-
-      if (typeof ResizeObserver !== "undefined") {
-        this.resizeObserver = new ResizeObserver(() => this.handleResize());
-        this.resizeObserver.observe(this.host);
-      }
-
-      app.ticker.add(() => {
-        if (this.destroyed) return;
-        const r = this.host.getBoundingClientRect();
-        if (
-          r.width > 0 &&
-          r.height > 0 &&
-          (Math.abs(Math.round(r.width) - app.screen.width) > 2 ||
-            Math.abs(Math.round(r.height) - app.screen.height) > 2)
-        ) {
-          this.handleResize();
-        }
-        scene.update(performance.now());
-      });
-      this.syncTicker();
-    } catch (err) {
-      this.callbacks.onError(err instanceof Error ? err.message : "网吧画布加载失败");
+    const ctx = this.canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("无法创建 2D Canvas 上下文");
     }
+    this.ctx = ctx;
+
+    this.screenBufs = Array.from({ length: 10 }, () => {
+      const c = document.createElement("canvas");
+      c.width = 320;
+      c.height = 240;
+      return { canvas: c, ctx: c.getContext("2d")! };
+    });
+
+    if (typeof ResizeObserver !== "undefined") {
+      this.observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const { width, height } = entry.contentRect;
+          if (width > 10 && height > 10) {
+            this.viewAspect = width / height;
+            if (this.ready) {
+              this.applyCanvasResolution();
+            }
+          }
+        }
+      });
+      this.observer.observe(this.mount);
+    }
+
+    this.canvas.addEventListener("click", this.handleClick);
+    this.canvas.addEventListener("dblclick", this.handleDoubleClick);
+    this.canvas.addEventListener("pointermove", this.handlePointerMove);
+    this.canvas.addEventListener("pointerleave", this.handlePointerLeave);
   }
 
-  private handleResize(): void {
-    if (!this.app || !this.scene || this.destroyed) return;
-    const rect = this.host.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const nextLayout = computeNetbarLayout(rect.width, rect.height);
-    this.app.renderer.resize(nextLayout.hostW, nextLayout.hostH);
-    this.scene.applyLayout(nextLayout);
-    this.app.renderer.render(this.app.stage);
+  async init(players: Player[], selectedRank = 1): Promise<void> {
+    this.players = players;
+    this.selectedRank = selectedRank;
+    try {
+      const screenKeys = Object.keys(SCREEN_ART) as Array<keyof typeof SCREEN_ART>;
+      const [
+        hallBg,
+        deskFrame,
+        cowStrip,
+        horseWorking,
+        horseGaming,
+        horseSleeping,
+        signGlint,
+        fanMotion,
+        roomDust,
+        ...screenImgs
+      ] = await Promise.all([
+        loadImage(STATION_V3_ASSETS.background),
+        loadImage(STATION_V3_ASSETS.workstationFrame),
+        loadImage(STATION_V3_ASSETS.cowBossStrip),
+        loadImage(STATION_V3_ASSETS.horseWorkingStrip),
+        loadImage(STATION_V3_ASSETS.horseGamingStrip),
+        loadImage(STATION_V3_ASSETS.horseSleepingStrip),
+        loadImage(AMBIENT_ASSETS.signGlint),
+        loadImage(AMBIENT_ASSETS.fanMotion),
+        loadImage(AMBIENT_ASSETS.roomDust),
+        ...screenKeys.map((k) => loadImage(SCREEN_ART[k])),
+      ]);
+      if (this.destroyed) return;
+
+      const screens: Record<string, HTMLImageElement> = {};
+      screenKeys.forEach((k, idx) => {
+        screens[k] = screenImgs[idx];
+      });
+
+      this.assets = {
+        hallBg,
+        deskFrame,
+        cowStrip,
+        signGlint,
+        fanMotion,
+        roomDust,
+        screens,
+      };
+
+      this.tintedHorses = STATION_STYLE_PRESETS.map((preset) => ({
+        working: tintHorseStrip(horseWorking, preset.shirtTint),
+        gaming: tintHorseStrip(horseGaming, preset.shirtTint),
+        sleep: tintHorseStrip(horseSleeping, preset.shirtTint),
+      }));
+
+      this.dust = Array.from({ length: 40 }, () => ({
+        x: Math.random() * HALL_W,
+        y: Math.random() * 880,
+        vx: (Math.random() - 0.5) * 12,
+        vy: -4 - Math.random() * 10,
+        r: 1 + Math.random() * 1.8,
+        alpha: 0.25 + Math.random() * 0.5,
+      }));
+
+      const rect = this.mount.getBoundingClientRect();
+      if (rect.width > 10 && rect.height > 10) {
+        this.viewAspect = rect.width / rect.height;
+      }
+
+      this.ready = true;
+      this.applyCanvasResolution();
+      this.render();
+      if (!this.paused) this.startLoop();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "像素网吧画布初始化失败";
+      this.handlers.onError?.(msg);
+    }
   }
 
   setPlayers(players: Player[]): void {
     this.players = players;
-    this.scene?.setPlayers(players);
-    this.scene?.selectRank(this.selectedRank);
-    if (this.app && this.scene && !this.destroyed) {
-      this.scene.update(performance.now());
-      this.app.renderer.render(this.app.stage);
-    }
   }
 
   selectRank(rank: number): void {
-    this.selectedRank = rank;
-    this.scene?.selectRank(rank);
-    if (this.app && this.scene && !this.destroyed) {
-      this.app.renderer.render(this.app.stage);
-    }
+    this.selectedRank = Math.max(1, Math.min(10, rank));
   }
 
   celebrateStation(rank: number, message: string): void {
-    this.scene?.celebrateStation(rank, message);
+    this.celebratePopup = {
+      rank,
+      text: message,
+      until: this.tick + 4.2,
+    };
+    const slot = this.hallSlots[rank - 1];
+    if (slot) {
+      const size = 1254 * slot.scale;
+      this.spawnBurst(slot.x + size * 0.45, slot.y + size * 0.35, "#dcc080", 14);
+    }
   }
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    this.syncTicker();
-  }
-
-  private syncTicker(): void {
-    if (!this.app) return;
-    if (!this.destroyed && !this.paused && this.visible && !document.hidden) {
-      this.app.ticker.start();
-    } else {
-      this.app.ticker.stop();
+    if (paused) {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+    } else if (this.ready && !this.destroyed && !this.rafId) {
+      this.startLoop();
     }
   }
 
   destroy(): void {
     this.destroyed = true;
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
-    this.visibilityObserver?.disconnect();
-    this.visibilityObserver = undefined;
-    document.removeEventListener("visibilitychange", this.onVisibilityChange);
-    this.scene?.destroy({ children: true });
-    this.scene = undefined;
-    if (this.app) {
-      this.app.destroy(true, { children: true, texture: false, baseTexture: false });
-      this.app = undefined;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.rafId = 0;
+    this.observer?.disconnect();
+    this.canvas.removeEventListener("click", this.handleClick);
+    this.canvas.removeEventListener("dblclick", this.handleDoubleClick);
+    this.canvas.removeEventListener("pointermove", this.handlePointerMove);
+    this.canvas.removeEventListener("pointerleave", this.handlePointerLeave);
+    this.mount.replaceChildren();
+  }
+
+  private computeHallSlots(h: number) {
+    const extraH = h - 776;
+    const backY = 266 + Math.round(extraH * 0.22);
+    const frontY = 492 + Math.round(extraH * 0.5);
+    return HALL_BASE_SLOTS.map((s) => ({
+      x: s.x,
+      y: s.row === "back" ? backY : frontY,
+      scale: s.scale,
+      row: s.row,
+    }));
+  }
+
+  private applyCanvasResolution(): void {
+    this.hallHeight = Math.round(Math.max(760, Math.min(960, HALL_W / this.viewAspect)));
+    this.hallSlots = this.computeHallSlots(this.hallHeight);
+    if (this.canvas.width !== HALL_W || this.canvas.height !== this.hallHeight) {
+      this.canvas.width = HALL_W;
+      this.canvas.height = this.hallHeight;
+      if (this.ready) this.render();
+    }
+  }
+
+  private startLoop(): void {
+    this.lastTime = performance.now();
+    const step = (now: number) => {
+      if (this.destroyed || this.paused) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+      this.lastTime = now;
+      this.update(dt);
+      this.render();
+      this.rafId = requestAnimationFrame(step);
+    };
+    this.rafId = requestAnimationFrame(step);
+  }
+
+  private handlePointerMove = (e: PointerEvent): void => {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    this.targetCamX = Math.max(-1, Math.min(1, nx));
+    this.targetCamY = Math.max(-1, Math.min(1, ny));
+  };
+
+  private handlePointerLeave = (): void => {
+    this.targetCamX = 0;
+    this.targetCamY = 0;
+  };
+
+  private resolveCanvasXY(e: MouseEvent): { lx: number; ly: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * this.canvas.width;
+    const y = ((e.clientY - rect.top) / rect.height) * this.canvas.height;
+    return {
+      lx: x - this.camX * 7,
+      ly: y - this.camY * 4,
+    };
+  }
+
+  private handleClick = (e: MouseEvent): void => {
+    if (!this.ready) return;
+    const { lx, ly } = this.resolveCanvasXY(e);
+    const patrolX = Math.round(Math.sin(this.tick * 0.9) * 56);
+
+    if (lx >= 680 + patrolX && lx <= 920 + patrolX && ly >= 44 && ly <= 285) {
+      this.bossHits += 1;
+      this.bossHitUntil = this.tick + 1.2;
+      this.bossSpeech = BOSS_HIT_PHRASES[this.bossHits % BOSS_HIT_PHRASES.length];
+      this.bossSpeechUntil = this.tick + 3.4;
+      soundEngine.playClick();
+      this.spawnBurst(800 + patrolX, 155, "#dcc080", 14);
+      this.floatingTexts.push({
+        x: 800 + patrolX,
+        y: 72,
+        vy: -36,
+        text: `摸鱼 +1 (${this.bossHits})`,
+        color: "#dcc080",
+        life: 1.0,
+        maxLife: 1.0,
+      });
+      this.handlers.onBossHit(this.bossHits);
+      return;
+    }
+
+    for (let i = this.hallSlots.length - 1; i >= 0; i -= 1) {
+      const s = this.hallSlots[i];
+      const size = 1254 * s.scale;
+      if (lx >= s.x - 10 && lx <= s.x + size && ly >= s.y && ly <= s.y + size) {
+        const player = this.players.find((p) => p.rank === i + 1) ?? this.players[i];
+        if (player) {
+          this.selectRank(player.rank);
+          this.handlers.onPlayerSelect(player);
+        }
+        return;
+      }
+    }
+  };
+
+  private handleDoubleClick = (e: MouseEvent): void => {
+    if (!this.ready || !this.handlers.onEnterWorkstation) return;
+    const { lx, ly } = this.resolveCanvasXY(e);
+    for (let i = this.hallSlots.length - 1; i >= 0; i -= 1) {
+      const s = this.hallSlots[i];
+      const size = 1254 * s.scale;
+      if (lx >= s.x - 10 && lx <= s.x + size && ly >= s.y && ly <= s.y + size) {
+        const player = this.players.find((p) => p.rank === i + 1) ?? this.players[i];
+        if (player?.self) {
+          this.handlers.onEnterWorkstation();
+        }
+        return;
+      }
+    }
+  };
+
+  private spawnBurst(x: number, y: number, color: string, count: number): void {
+    for (let i = 0; i < count; i += 1) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const sp = 40 + Math.random() * 90;
+      this.popups.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 30,
+        life: 0.75,
+        color,
+      });
+    }
+  }
+
+  private update(dt: number): void {
+    if (!this.ready) return;
+    const rm = this.reducedMotion.matches;
+    this.tick += rm ? dt * 0.15 : dt;
+
+    const damp = Math.min(1, dt * 6);
+    this.camX += (this.targetCamX - this.camX) * damp;
+    this.camY += (this.targetCamY - this.camY) * damp;
+
+    if (!rm) {
+      for (const p of this.dust) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y < -8) {
+          p.y = this.hallHeight + 8;
+          p.x = Math.random() * HALL_W;
+        }
+      }
+    }
+
+    for (let i = this.popups.length - 1; i >= 0; i -= 1) {
+      const pt = this.popups[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 160 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) this.popups.splice(i, 1);
+    }
+
+    for (let i = this.floatingTexts.length - 1; i >= 0; i -= 1) {
+      const ft = this.floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+    }
+
+    if (this.tick > this.bossSpeechUntil + 8) {
+      const idx = ((this.tick / 12) | 0) % BOSS_PHRASES.length;
+      this.bossSpeech = BOSS_PHRASES[idx];
+      this.bossSpeechUntil = this.tick + 4.4;
+    }
+
+    const win = Math.floor(this.tick / 4.2);
+    if (win !== this.chatterWindow) {
+      this.chatterWindow = win;
+      for (const p of this.players) {
+        if (p.rank <= 10) {
+          this.chatterCache.set(p.rank, randomWorkerPhrase(p.mode, this.chatterCache.get(p.rank)));
+        }
+      }
+    }
+  }
+
+  private render(): void {
+    if (!this.ready || !this.assets) return;
+    const ctx = this.ctx;
+    const W = HALL_W;
+    const H = this.hallHeight;
+    const t = this.tick;
+
+    ctx.clearRect(0, 0, W, H);
+
+    const bg = this.assets.hallBg;
+    const bgSrcH = Math.min(bg.height, Math.round((bg.width * H) / W));
+    const bgPx = Math.round(this.camX * 4);
+    const bgPy = Math.round(this.camY * 3);
+    ctx.drawImage(bg, 0, 0, bg.width, bgSrcH, -10 + bgPx, -8 + bgPy, W + 20, H + 16);
+
+    // 冷暖双色环境光晕
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const warmAmbient = ctx.createRadialGradient(
+      840 + bgPx,
+      180 + bgPy,
+      40,
+      840 + bgPx,
+      260 + bgPy,
+      640,
+    );
+    warmAmbient.addColorStop(0, "rgba(255, 196, 108, 0.20)");
+    warmAmbient.addColorStop(0.55, "rgba(255, 150, 72, 0.08)");
+    warmAmbient.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = warmAmbient;
+    ctx.fillRect(0, 0, W, H);
+
+    const neonWash = ctx.createRadialGradient(
+      280 + bgPx,
+      120 + bgPy,
+      20,
+      280 + bgPx,
+      190 + bgPy,
+      430,
+    );
+    neonWash.addColorStop(0, "rgba(72, 232, 255, 0.22)");
+    neonWash.addColorStop(0.5, "rgba(255, 92, 68, 0.12)");
+    neonWash.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = neonWash;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // 霓虹闪烁 + 15fps 排风扇
+    ctx.save();
+    ctx.translate(bgPx, bgPy);
+    const glintFrame = ((t * 8) | 0) % 12;
+    ctx.save();
+    ctx.globalAlpha = 0.82;
+    ctx.drawImage(this.assets.signGlint, glintFrame * 520, 0, 520, 112, 86, 34, 402, 88);
+    ctx.restore();
+    const fanFrame = ((t * 15) | 0) % 12;
+    ctx.drawImage(this.assets.fanMotion, fanFrame * 176, 0, 176, 176, 408, 16, 136, 114);
+    ctx.restore();
+
+    // 吧台奶牛老板左右踱步与转身
+    const cowHit = t < this.bossHitUntil;
+    const cowFrame = cowHit ? 7 : BOSS_IDLE_ORDER[((t * 6.5) | 0) % BOSS_IDLE_ORDER.length];
+    const patrolX = Math.round(Math.sin(t * 0.9) * 56);
+    const walkBob = Math.round(Math.abs(Math.sin(t * 5.4)) * 6);
+    const shakeX = cowHit ? Math.round(Math.sin(t * 60) * 6) : 0;
+    const facingLeft = Math.cos(t * 0.9) < -0.15;
+    const fgPx = Math.round(this.camX * 7);
+    const fgPy = Math.round(this.camY * 4);
+    const bossDrawX = 674 + patrolX + shakeX + fgPx;
+    const bossDrawY = 44 - walkBob + fgPy;
+
+    if (facingLeft && !cowHit) {
+      ctx.save();
+      ctx.translate(bossDrawX + 134, bossDrawY);
+      ctx.scale(-1, 1);
+      ctx.drawImage(this.assets.cowStrip, cowFrame * 448, 0, 448, 448, -134, 0, 268, 268);
+      ctx.restore();
+    } else {
+      ctx.drawImage(
+        this.assets.cowStrip,
+        cowFrame * 448,
+        0,
+        448,
+        448,
+        bossDrawX,
+        bossDrawY,
+        268,
+        268,
+      );
+    }
+
+    // 前后两排 10 座精绘工位
+    ctx.save();
+    ctx.translate(fgPx, fgPy);
+    for (let i = 0; i < 10; i += 1) {
+      this.renderWorkstation(ctx, i, t);
+    }
+    ctx.restore();
+
+    // 体积光与金色浮尘
+    ctx.save();
+    ctx.translate(Math.round(this.camX * 12), Math.round(this.camY * 7));
+    this.renderVolumetricLights(ctx, t);
+    ctx.restore();
+
+    // 气泡与跳字
+    this.renderOverlays(ctx, t, patrolX);
+    ctx.save();
+    ctx.translate(fgPx, fgPy);
+    for (const ft of this.floatingTexts) {
+      const alpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold 14px "Geist Mono", monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(10, 12, 18, 0.85)";
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+    for (const pt of this.popups) {
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x | 0, pt.y | 0, 4, 4);
+    }
+    ctx.restore();
+  }
+
+  private renderWorkstation(ctx: CanvasRenderingContext2D, index: number, t: number): void {
+    if (!this.assets) return;
+    const rank = index + 1;
+    const player = this.players.find((p) => p.rank === rank) ?? this.players[index] ?? null;
+    const slot = this.hallSlots[index];
+    const preset = STATION_STYLE_PRESETS[index % STATION_STYLE_PRESETS.length];
+    const s = slot.scale;
+    const ox = slot.x;
+    const oy = slot.y;
+
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(s, s);
+
+    // 接地阴影
+    ctx.fillStyle = "rgba(8, 6, 14, 0.44)";
+    ctx.beginPath();
+    ctx.ellipse(630, 1080, 460, 110, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const isSelected = Boolean(player && player.rank === this.selectedRank);
+    const isSelf = Boolean(player?.self);
+    if (player && (rank <= 3 || isSelected || isSelf)) {
+      const ringCol = isSelected
+        ? "#dcc080"
+        : isSelf
+          ? "#86b69d"
+          : rank === 1
+            ? "#dcc080"
+            : rank === 2
+              ? "#c2b49a"
+              : "#8b651c";
+      const pulse = 0.45 + Math.sin(t * 3 + index) * 0.22;
+      ctx.strokeStyle = ringCol;
+      ctx.lineWidth = isSelected ? 14 : 10;
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.ellipse(630, 1045, 470, 115, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // 实时透视 CRT 贴屏
+    const scr = this.screenBufs[index];
+    const screenTheme = player ? player.screen : "afk";
+    drawDynamicScreenContent(scr.ctx, this.assets.screens, screenTheme, t, index, false);
+    drawQuadImage(ctx, scr.canvas, WORKSTATION_SCREEN_QUAD);
+
+    // 桌体框架
+    ctx.drawImage(this.assets.deskFrame, 0, 0, 1254, 1254);
+
+    if (player) {
+      const mode: HorseMode = player.mode;
+      const animKey: "working" | "gaming" | "sleep" =
+        mode === "gaming" ? "gaming" : mode === "sleep" ? "sleep" : "working";
+      const strip = this.tintedHorses[index][animKey];
+      const fps =
+        mode === "overdrive" ? 12 : mode === "gaming" ? 9.5 : mode === "working" ? 7.5 : 3.5;
+      const hf = ((t * fps + index) | 0) % 8;
+
+      let bobY = 0;
+      let tiltAngle = 0;
+      let jumpOffset = 0;
+      let scaleY = 1;
+
+      if (mode === "overdrive") {
+        bobY = Math.round(Math.sin(t * 15) * 14);
+        tiltAngle = Math.sin(t * 7.5) * 0.03;
+      } else if (mode === "gaming") {
+        bobY = Math.round(Math.sin(t * 8.5 + index) * 13);
+        tiltAngle = Math.sin(t * 5.5 + index * 1.7) * 0.04;
+        if (((t / 3.2 + index) | 0) % 4 === 0 && (t % 3.2) / 0.55 < 1) {
+          jumpOffset = Math.round(Math.sin(((t % 3.2) / 0.55) * Math.PI) * 26);
+        }
+      } else if (mode === "working") {
+        bobY = Math.round(Math.sin(t * 6 + index) * 10);
+        tiltAngle = Math.sin(t * 3.8 + index) * 0.025;
+      } else if (mode === "sleep") {
+        scaleY = 1 + Math.sin(t * 2.4) * 0.025;
+      }
+
+      ctx.save();
+      ctx.translate(280, 760 - jumpOffset);
+      if (tiltAngle !== 0) ctx.rotate(tiltAngle);
+      if (scaleY !== 1) ctx.scale(1, scaleY);
+      ctx.drawImage(strip, hf * 576, 0, 576, 576, -500, -680 + bobY, 576 * 1.75, 576 * 1.75);
+      ctx.restore();
+
+      if (mode === "overdrive") {
+        for (let sp = 0; sp < 4; sp += 1) {
+          const phase = (t * 6 + sp * 0.25) % 1;
+          const sx = 525 + Math.sin(t * 22 + sp * 2.1) * 42;
+          const sy = 568 - phase * 64;
+          ctx.fillStyle =
+            sp % 2 === 0
+              ? `rgba(220, 192, 128, ${1 - phase})`
+              : `rgba(134, 182, 157, ${1 - phase})`;
+          ctx.fillRect(sx | 0, sy | 0, 14, 14);
+        }
+      } else if (jumpOffset > 4) {
+        ctx.save();
+        ctx.fillStyle = "#dcc080";
+        ctx.strokeStyle = "#1b140d";
+        ctx.lineWidth = 8;
+        ctx.font = '700 68px "Microsoft YaHei", sans-serif';
+        ctx.strokeText("!!", 215, 110 - jumpOffset);
+        ctx.fillText("!!", 215, 110 - jumpOffset);
+        ctx.restore();
+      } else if (mode === "sleep") {
+        ctx.save();
+        for (let zi = 0; zi < 3; zi += 1) {
+          const zp = (t * 0.55 + zi * 0.33) % 1;
+          const zx = 260 + Math.sin(t * 3 + zi * 2) * 26 + zp * 32;
+          const zy = 180 - zp * 135;
+          ctx.globalAlpha = Math.sin(zp * Math.PI);
+          ctx.fillStyle = "#a8c9d4";
+          ctx.font = `700 ${Math.round(44 + zp * 36)}px monospace`;
+          ctx.fillText(zi === 0 ? "Z" : "z", zx, zy);
+        }
+        ctx.restore();
+      }
+    }
+
+    // 桌面与屏幕呼吸光晕
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const scrGlow = ctx.createRadialGradient(640, 390, 20, 560, 440, 460);
+    const glowBase = player ? preset.glowColor : "#72d7e1";
+    scrGlow.addColorStop(0, `${glowBase}${player ? "55" : "2a"}`);
+    scrGlow.addColorStop(0.5, `${glowBase}1d`);
+    scrGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = scrGlow;
+    ctx.fillRect(140, 60, 880, 760);
+    ctx.restore();
+
+    // 桌沿 Pearl 铭牌
+    const seatStr = String(rank).padStart(2, "0");
+    const badgeBg = isSelf
+      ? "rgba(58, 47, 28, 0.94)"
+      : player
+        ? "rgba(19, 16, 12, 0.92)"
+        : "rgba(16, 14, 11, 0.72)";
+    const badgeBd = isSelected || isSelf ? "#dcc080" : "#3c3324";
+    drawRoundRect(ctx, 638, 944, 362, 102, 16, badgeBg, badgeBd, 9);
+    ctx.fillStyle = player ? "#dcc080" : "#706350";
+    ctx.font = '700 50px "Microsoft YaHei UI", sans-serif';
+    ctx.textBaseline = "middle";
+    ctx.fillText(seatStr, 666, 996);
+    ctx.fillStyle = player ? "#f4edde" : "#8d806b";
+    ctx.font = '600 44px "Microsoft YaHei UI", sans-serif';
+    const rawName = player ? player.name : "待入驻";
+    const displayName = rawName.length > 5 ? `${rawName.slice(0, 4)}…` : rawName;
+    ctx.fillText(displayName, 758, 996);
+
+    ctx.restore();
+  }
+
+  private renderVolumetricLights(ctx: CanvasRenderingContext2D, t: number): void {
+    if (!this.assets) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+
+    const signPulse = 0.72 + Math.sin(t * 2.4) * 0.14;
+    const signGlow = ctx.createRadialGradient(288, 86, 20, 288, 105, 290);
+    signGlow.addColorStop(0, `rgba(90, 240, 255, ${0.34 * signPulse})`);
+    signGlow.addColorStop(0.45, `rgba(255, 138, 60, ${0.18 * signPulse})`);
+    signGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = signGlow;
+    ctx.fillRect(0, 0, 620, 340);
+
+    const sway = Math.sin(t * 1.4) * 8;
+    const lampX = 892;
+    const lampY = 82;
+    const softCone = ctx.createRadialGradient(
+      lampX + sway * 0.5,
+      210,
+      18,
+      lampX + sway,
+      240,
+      220,
+    );
+    softCone.addColorStop(0, "rgba(255, 230, 145, 0.30)");
+    softCone.addColorStop(0.5, "rgba(255, 190, 90, 0.14)");
+    softCone.addColorStop(1, "rgba(255, 160, 60, 0)");
+    ctx.fillStyle = softCone;
+    ctx.beginPath();
+    ctx.ellipse(lampX + sway * 0.6, 236, 175, 190, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bulbSpot = ctx.createRadialGradient(lampX, lampY + 12, 4, lampX, lampY + 32, 92);
+    bulbSpot.addColorStop(0, "rgba(255, 248, 200, 0.55)");
+    bulbSpot.addColorStop(1, "rgba(255, 210, 120, 0)");
+    ctx.fillStyle = bulbSpot;
+    ctx.beginPath();
+    ctx.arc(lampX, lampY + 28, 92, 0, Math.PI * 2);
+    ctx.fill();
+
+    const dustFrame = ((t * 6) | 0) % 12;
+    ctx.globalAlpha = 0.24;
+    ctx.drawImage(this.assets.roomDust, dustFrame * 512, 0, 512, 288, 40, 120, 620, 350);
+    ctx.drawImage(
+      this.assets.roomDust,
+      ((dustFrame + 5) % 12) * 512,
+      0,
+      512,
+      288,
+      630,
+      180,
+      620,
+      350,
+    );
+
+    ctx.globalAlpha = 1;
+    for (const p of this.dust) {
+      ctx.fillStyle = `rgba(255, 226, 150, ${p.alpha * 0.65})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  private renderOverlays(ctx: CanvasRenderingContext2D, t: number, patrolX: number): void {
+    const W = HALL_W;
+    if (t < this.bossSpeechUntil) {
+      const text = this.bossSpeech;
+      ctx.font = '600 13px "Microsoft YaHei UI", sans-serif';
+      const tw = ctx.measureText(text).width;
+      const bx = Math.min(W - tw - 28, Math.max(480, 896 + patrolX));
+      const by = 82;
+      drawRoundRect(ctx, bx, by, tw + 24, 32, 8, "rgba(246, 238, 220, 0.96)", "#4a3926", 1.6);
+      ctx.fillStyle = "#2b2015";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, bx + 12, by + 16);
+    }
+
+    if (this.celebratePopup && t < this.celebratePopup.until) {
+      const slot = this.hallSlots[this.celebratePopup.rank - 1];
+      if (slot) {
+        const msg = this.celebratePopup.text;
+        ctx.font = '600 13px "Microsoft YaHei UI", sans-serif';
+        const tw = ctx.measureText(msg).width;
+        const px = Math.min(W - tw - 28, Math.max(24, slot.x + 16));
+        const py = slot.y - 26;
+        drawRoundRect(ctx, px, py, tw + 22, 28, 8, "rgba(246, 238, 220, 0.98)", "#8b651c", 1.8);
+        ctx.fillStyle = "#2b2015";
+        ctx.textBaseline = "middle";
+        ctx.fillText(msg, px + 11, py + 14);
+      }
+      return;
+    }
+
+    if (this.players.length > 0) {
+      const activeIdx = ((t / 2.8) | 0) % this.players.length;
+      const targetPlayer = this.players[activeIdx];
+      if (targetPlayer && targetPlayer.rank >= 1 && targetPlayer.rank <= 10) {
+        const s = this.hallSlots[targetPlayer.rank - 1];
+        const phrase =
+          this.chatterCache.get(targetPlayer.rank) ??
+          `${targetPlayer.state} · ${formatTokens(targetPlayer.tokens)}`;
+        ctx.font = '600 12px "Microsoft YaHei UI", sans-serif';
+        const tw = ctx.measureText(phrase).width;
+        const floatY = Math.sin(t * 3 + targetPlayer.rank) * 3;
+        const px = Math.min(W - tw - 28, Math.max(24, s.x + 18));
+        const py = s.y - 12 + floatY;
+        drawRoundRect(
+          ctx,
+          px,
+          py,
+          tw + 20,
+          26,
+          7,
+          "rgba(246, 238, 220, 0.95)",
+          targetPlayer.self ? "#8b651c" : "#4a3926",
+          1.5,
+        );
+        ctx.fillStyle = "#2b2015";
+        ctx.textBaseline = "middle";
+        ctx.fillText(phrase, px + 10, py + 13);
+      }
     }
   }
 }

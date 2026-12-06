@@ -456,10 +456,10 @@ export class WorkstationView {
     if (q("[data-receipt-verdict]")) {
       q("[data-receipt-verdict]")!.textContent =
         score >= 500
-          ? "🎉 单局满 500 分达成！已上报并触发今日 +8 积分"
+          ? "单局满 500 分达成！已上报并触发今日 +8 积分"
           : snap.catches > 0
-            ? "被老板抓包了几回，下把盯紧感叹号预警！"
-            : "稳健打工马仔 · 再冲一把上 500 分领积分！";
+            ? "被老板抓包了几回，下把盯紧走廊红光预警"
+            : "稳健打工马仔 · 再冲一把上 500 分领积分";
     }
     modal.hidden = false;
   }
@@ -695,7 +695,7 @@ export class WorkstationView {
       } else if (snap.phase === "aborted") {
         bossText.innerHTML = `<span>已中止狂飙赛，本局得分 ${snap.score} 分</span>`;
       } else if (snap.shieldMs > 0) {
-        bossText.innerHTML = `${icon(Coffee, 15)} <span>☕ 咖啡超频磁吸护盾激活！自动吸取周围算力并抵消一次撞击</span>`;
+        bossText.innerHTML = `${icon(Coffee, 15)} <span>咖啡超频磁吸护盾激活！自动吸取周围算力并抵消一次撞击</span>`;
       } else if (snap.stunMs > 0) {
         bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>触发 429 限流减速！快避开红雷与牛老板红线！</span>`;
       } else {

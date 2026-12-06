@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Columns2, Download, ImageIcon, Play, Share2, Video, X } from 'lucide-react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Columns2, Download, ImageIcon, LoaderCircle, Play, Share2, Video, WandSparkles, X } from 'lucide-react';
 import '../../styles/studio.prompt-lightbox.css';
 import { StudioModal, CopyTextButton } from './studioModal.jsx';
 import { PromptSectionList } from './promptTools.jsx';
@@ -98,7 +98,33 @@ export function VideoLightbox({ url, index = 0, total, downloadMeta, onClose, on
   );
 }
 
-export function ResultGrid({
+function ResultMediaImage({ src, alt }) {
+  const imgRef = useRef(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useLayoutEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [src]);
+
+  return (
+    <img
+      ref={imgRef}
+      src={src}
+      alt={alt}
+      decoding="async"
+      className={`resultMediaImage ${loaded ? 'isLoaded' : 'isLoading'}`}
+      onLoad={() => setLoaded(true)}
+      onError={() => setLoaded(true)}
+    />
+  );
+}
+
+export const ResultGrid = memo(function ResultGrid({
   urls,
   featured = false,
   carousel = false,
@@ -109,6 +135,8 @@ export function ResultGrid({
   compareAvailable = false,
   onCompare,
   onExtendToCanvas,
+  onCritique,
+  critiquing = false,
   embedPngMetadataEnabled = true,
   onPreview,
   onShare,
@@ -179,7 +207,7 @@ export function ResultGrid({
         return (
           <figure key={`${url}-${index}`}>
             <button type="button" className="resultPreviewButton" onClick={() => onPreview(url, index)} aria-label={`${t('lightbox.preview', '预览')} ${index + 1}`} title={t('lightbox.preview', '预览')}>
-              <img src={url} alt={`${t('lightbox.imageAlt', '生成结果')} ${index + 1}`} />
+              <ResultMediaImage src={url} alt={`${t('lightbox.imageAlt', '生成结果')} ${index + 1}`} />
             </button>
             <div className="resultMediaActions">
               <a
@@ -197,6 +225,21 @@ export function ResultGrid({
               >
                 <Download size={16} />
               </a>
+              {onCritique ? (
+                <button
+                  type="button"
+                  className={`resultActionButton resultCritiqueButton ${critiquing ? 'isBusy' : ''}`}
+                  disabled={critiquing}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onCritique(url, index, meta);
+                  }}
+                  aria-label={critiquing ? t('autoTune.critiquing', 'AI 审片中...') : t('autoTune.critiqueAction', 'AI 审片调优')}
+                  title={critiquing ? t('autoTune.critiquing', 'AI 审片中...') : t('autoTune.critiqueAction', 'AI 审片调优')}
+                >
+                  {critiquing ? <LoaderCircle size={16} className="spin" /> : <WandSparkles size={16} />}
+                </button>
+              ) : null}
               {compareAvailable && onCompare ? (
                 <button
                   type="button"
@@ -279,9 +322,9 @@ export function ResultGrid({
       ) : null}
     </div>
   );
-}
+});
 
-export function VideoResultGrid({ urls, downloadMeta, resultMetadata, generatingCount = 0, onPreview, onShare, t = (key, fallback) => fallback || key }) {
+export const VideoResultGrid = memo(function VideoResultGrid({ urls, downloadMeta, resultMetadata, generatingCount = 0, onPreview, onShare, t = (key, fallback) => fallback || key }) {
   const pendingSkeletons = Math.max(0, Math.min(2, Number(generatingCount || 0)));
   if (!urls.length && !pendingSkeletons) {
     return (
@@ -351,7 +394,7 @@ export function VideoResultGrid({ urls, downloadMeta, resultMetadata, generating
       ))}
     </div>
   );
-}
+});
 
 export function WorkPreviewResultActions({ url, index = 0, outputFormat = 'png', isVideo = false, downloadMeta, onPreview, onShare, t = (key, fallback) => fallback || key }) {
   if (!url) return null;

@@ -1,4 +1,4 @@
-/* Pearl-aligned default tokens across all standalone & embedded modes */
+/* Pearl-aligned multi-palette & light/dark tokens matching Sub2API palettes.css */
 :root,
 html[data-theme="light"] {
   --hlm-bg: #eef3fa;
@@ -14,6 +14,8 @@ html[data-theme="light"] {
   --hlm-accent: #b86b08;
   --hlm-success: #0d8a64;
   --hlm-danger: #d9384a;
+  --hlm-sage: #28785f;
+  --hlm-coral: #c45109;
   --hlm-overlay: rgba(15, 23, 42, 0.28);
   --hlm-inset-line: rgba(255, 255, 255, 0.72);
   --hlm-shadow: 0 14px 32px -18px rgba(15, 34, 66, 0.14), 0 1px 3px rgba(15, 34, 66, 0.05);
@@ -33,6 +35,8 @@ html[data-theme="dark"] {
   --hlm-accent: #fbbf24;
   --hlm-success: #34d399;
   --hlm-danger: #ff6b7a;
+  --hlm-sage: #86b69d;
+  --hlm-coral: #eaa38c;
   --hlm-overlay: rgba(4, 7, 14, 0.72);
   --hlm-inset-line: rgba(255, 255, 255, 0.06);
   --hlm-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.65);
@@ -52,6 +56,8 @@ html[data-theme="pearl"] {
   --hlm-accent: #a66c14;
   --hlm-success: #28785f;
   --hlm-danger: #ad4c43;
+  --hlm-sage: #28785f;
+  --hlm-coral: #ad4c43;
   --hlm-overlay: rgba(34, 28, 18, 0.34);
   --hlm-inset-line: rgba(255, 253, 248, 0.85);
   --hlm-shadow: 0 14px 34px -18px rgba(48, 36, 16, 0.14), 0 2px 6px rgba(48, 36, 16, 0.04);
@@ -71,9 +77,183 @@ html[data-theme="ocean"] {
   --hlm-accent: #f5b942;
   --hlm-success: #2dd4bf;
   --hlm-danger: #fb7185;
+  --hlm-sage: #2dd4bf;
+  --hlm-coral: #fb7185;
   --hlm-overlay: rgba(4, 14, 22, 0.72);
   --hlm-inset-line: rgba(255, 255, 255, 0.07);
   --hlm-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.58);
+}
+
+/* 1. Black-Gold (Obsidian Gold) */
+:root[data-palette="black-gold"] {
+  --hlm-bg: #f6f2e9;
+  --hlm-surface: #fffdf9;
+  --hlm-surface-muted: #eee7d8;
+  --hlm-field: #f7f3ea;
+  --hlm-border: #ddd3bf;
+  --hlm-text: #272017;
+  --hlm-text-muted: #706350;
+  --hlm-primary: #8b651c;
+  --hlm-primary-fg: #fffdf8;
+  --hlm-primary-soft: #f3e8cf;
+  --hlm-accent: #8f6416;
+  --hlm-success: #28785f;
+  --hlm-danger: #ad4c43;
+  --hlm-sage: #28785f;
+  --hlm-coral: #ad4c43;
+  --hlm-overlay: rgba(34, 28, 18, 0.28);
+  --hlm-inset-line: rgba(255, 253, 248, 0.85);
+  --hlm-shadow: 0 14px 36px -18px rgba(48, 36, 16, 0.12), 0 2px 6px rgba(48, 36, 16, 0.04);
+}
+
+:root[data-palette="black-gold"][data-theme="dark"] {
+  --hlm-bg: #080705;
+  --hlm-surface: #13100c;
+  --hlm-surface-muted: #1d1913;
+  --hlm-field: #19150f;
+  --hlm-border: #3c3324;
+  --hlm-text: #f4edde;
+  --hlm-text-muted: #c2b49a;
+  --hlm-primary: #dcc080;
+  --hlm-primary-fg: #141008;
+  --hlm-primary-soft: #3a2f1c;
+  --hlm-accent: #e5c783;
+  --hlm-success: #76d9b2;
+  --hlm-danger: #f0aaa1;
+  --hlm-sage: #86b69d;
+  --hlm-coral: #eaa38c;
+  --hlm-overlay: rgba(8, 6, 4, 0.72);
+  --hlm-inset-line: rgba(255, 255, 255, 0.05);
+  --hlm-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.58);
+}
+
+/* 2. Liquid Glass */
+:root[data-palette="liquid-glass"] {
+  --hlm-bg: #eef3fa;
+  --hlm-surface: #ffffff;
+  --hlm-surface-muted: #f0f5fc;
+  --hlm-field: #f5f8fd;
+  --hlm-border: #d8e3f0;
+  --hlm-text: #131b26;
+  --hlm-text-muted: #5c6b7e;
+  --hlm-primary: #0b66e4;
+  --hlm-primary-fg: #ffffff;
+  --hlm-primary-soft: #e6f0ff;
+  --hlm-accent: #b86b08;
+  --hlm-success: #0d8a64;
+  --hlm-danger: #d9384a;
+  --hlm-sage: #0d8a64;
+  --hlm-coral: #b86b08;
+  --hlm-overlay: rgba(15, 23, 42, 0.24);
+  --hlm-inset-line: rgba(255, 255, 255, 0.72);
+  --hlm-shadow: 0 16px 38px -18px rgba(15, 34, 66, 0.14);
+}
+
+:root[data-palette="liquid-glass"][data-theme="dark"] {
+  --hlm-bg: #080c14;
+  --hlm-surface: #121826;
+  --hlm-surface-muted: #1a2234;
+  --hlm-field: #161e2e;
+  --hlm-border: #28344b;
+  --hlm-text: #f2f6fc;
+  --hlm-text-muted: #97a6bc;
+  --hlm-primary: #38a3ff;
+  --hlm-primary-fg: #061326;
+  --hlm-primary-soft: #132a4a;
+  --hlm-accent: #fbbf24;
+  --hlm-success: #34d399;
+  --hlm-danger: #ff6b7a;
+  --hlm-sage: #34d399;
+  --hlm-coral: #ff9c7a;
+  --hlm-overlay: rgba(4, 7, 14, 0.68);
+  --hlm-inset-line: rgba(255, 255, 255, 0.06);
+  --hlm-shadow: 0 24px 52px -18px rgba(0, 0, 0, 0.72);
+}
+
+/* 3. Wasteland Industrial */
+:root[data-palette="wasteland-industrial"] {
+  --hlm-bg: #eceff2;
+  --hlm-surface: #f9fafb;
+  --hlm-surface-muted: #e3e7ec;
+  --hlm-field: #eff2f5;
+  --hlm-border: #c8d0da;
+  --hlm-text: #15181c;
+  --hlm-text-muted: #525b66;
+  --hlm-primary: #c45109;
+  --hlm-primary-fg: #ffffff;
+  --hlm-primary-soft: #fbe6d5;
+  --hlm-accent: #b45309;
+  --hlm-success: #15803d;
+  --hlm-danger: #b91c1c;
+  --hlm-sage: #15803d;
+  --hlm-coral: #c45109;
+  --hlm-overlay: rgba(21, 24, 28, 0.32);
+  --hlm-inset-line: rgba(255, 255, 255, 0.6);
+  --hlm-shadow: 2px 2px 0 rgba(21, 24, 28, 0.08);
+}
+
+:root[data-palette="wasteland-industrial"][data-theme="dark"] {
+  --hlm-bg: #0b0e12;
+  --hlm-surface: #13181e;
+  --hlm-surface-muted: #1b222a;
+  --hlm-field: #171d24;
+  --hlm-border: #2a333f;
+  --hlm-text: #eef1f4;
+  --hlm-text-muted: #8e98a4;
+  --hlm-primary: #f59e0b;
+  --hlm-primary-fg: #140f05;
+  --hlm-primary-soft: #36270e;
+  --hlm-accent: #fbbf24;
+  --hlm-success: #4ade80;
+  --hlm-danger: #f87171;
+  --hlm-sage: #4ade80;
+  --hlm-coral: #fb923c;
+  --hlm-overlay: rgba(8, 10, 12, 0.74);
+  --hlm-inset-line: rgba(255, 255, 255, 0.05);
+  --hlm-shadow: 2px 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* 4. Neutral Black (Swiss Minimal) */
+:root[data-palette="neutral-black"] {
+  --hlm-bg: #f9f9fb;
+  --hlm-surface: #ffffff;
+  --hlm-surface-muted: #f2f2f5;
+  --hlm-field: #f6f6f8;
+  --hlm-border: #e4e4ea;
+  --hlm-text: #0a0a0c;
+  --hlm-text-muted: #60606b;
+  --hlm-primary: #111115;
+  --hlm-primary-fg: #ffffff;
+  --hlm-primary-soft: #ebebf0;
+  --hlm-accent: #a16207;
+  --hlm-success: #15803d;
+  --hlm-danger: #b91c1c;
+  --hlm-sage: #15803d;
+  --hlm-coral: #b91c1c;
+  --hlm-overlay: rgba(10, 10, 12, 0.32);
+  --hlm-inset-line: rgba(255, 255, 255, 0.8);
+  --hlm-shadow: 0 1px 2px rgba(10, 10, 12, 0.03);
+}
+
+:root[data-palette="neutral-black"][data-theme="dark"] {
+  --hlm-bg: #050506;
+  --hlm-surface: #0c0c10;
+  --hlm-surface-muted: #15151a;
+  --hlm-field: #121216;
+  --hlm-border: #25252c;
+  --hlm-text: #f5f5f7;
+  --hlm-text-muted: #92929d;
+  --hlm-primary: #f4f4f6;
+  --hlm-primary-fg: #09090b;
+  --hlm-primary-soft: #222228;
+  --hlm-accent: #fbbf24;
+  --hlm-success: #4ade80;
+  --hlm-danger: #f87171;
+  --hlm-sage: #4ade80;
+  --hlm-coral: #f87171;
+  --hlm-overlay: rgba(0, 0, 0, 0.76);
+  --hlm-inset-line: rgba(255, 255, 255, 0.05);
+  --hlm-shadow: none;
 }
 
 html[data-host-scheme="dark"] {

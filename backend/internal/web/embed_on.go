@@ -539,3 +539,15 @@ func HasEmbeddedFrontend() bool {
 	_, err := frontendFS.ReadFile("dist/index.html")
 	return err == nil
 }
+
+// EmbeddedStudioFS returns the embedded static filesystem rooted at dist/studio when present.
+func EmbeddedStudioFS() fs.FS {
+	if _, err := frontendFS.ReadFile("dist/studio/studio.html"); err != nil {
+		return nil
+	}
+	sub, err := fs.Sub(frontendFS, "dist/studio")
+	if err != nil {
+		return nil
+	}
+	return sub
+}

@@ -303,7 +303,7 @@ export class TokenRunnerRound {
         type: "powerup",
         x: item.x,
         y: item.y,
-        label: "☕ 超频磁吸护盾 5s",
+        label: "超频磁吸护盾 5s",
         delta: 35,
       });
       return;
