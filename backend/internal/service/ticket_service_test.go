@@ -248,9 +248,18 @@ func (r *stubTicketRepo) AddReplyAtomic(_ context.Context, input TicketReplyInpu
 		att.IsInternalNote = input.IsInternalNote
 		msg.Attachments = append(msg.Attachments, *att)
 	}
+	oldStatus := t.Status
 	t.Messages = append(t.Messages, msg)
 	if input.NextStatus != "" {
 		t.Status = input.NextStatus
+	}
+	if t.Category == TicketCategoryInvoice && oldStatus != TicketStatusResolved && input.NextStatus == TicketStatusClosed && t.Invoice != nil {
+		for _, oid := range t.Invoice.OrderIDs {
+			delete(r.invoicedOrders, oid)
+		}
+		for i := range t.Invoice.Orders {
+			t.Invoice.Orders[i].Status = "released"
+		}
 	}
 	if setUserUnread != nil {
 		t.UserUnread = *setUserUnread
@@ -1084,4 +1093,92 @@ func TestTicketService_PDFAttachmentAndInvoiceFee(t *testing.T) {
 	require.NoError(t, err)
 	_, err = svc.UpdateAdminTicketInvoiceFee(ctx, created.ID, 20)
 	require.ErrorIs(t, err, ErrTicketClosed)
+}
+
+func TestTicketService_InternalNoteCanCloseAndReleaseInvoice(t *testing.T) {
+	ctx := context.Background()
+	settingSvc := NewSettingService(&stubSubsiteSettingRepo{values: map[string]string{
+		SettingKeyTicketEnabled:            "true",
+		SettingKeyTicketEmailNotifyEnabled: "true",
+		SettingKeySiteName:                 "Sub2API Demo",
+		SettingKeyFrontendURL:              "https://api.example.com",
+	}}, nil)
+	subRepo := newStubCommerceRepo()
+	subRepo.userSubsite[200] = 10
+	subSvc := NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+	repo := newStubTicketRepo()
+	now := time.Now().UTC()
+	repo.orders[801] = &InvoiceableOrder{
+		OrderID:        801,
+		OrderNo:        "PAY20261206001",
+		OrderType:      "balance",
+		PayAmount:      35.00,
+		InvoiceableAmt: 35.00,
+		PaidAt:         &now,
+		CreatedAt:      now,
+	}
+
+	mailer := &stubTicketEmailSender{}
+	svc := NewTicketService(repo, settingSvc, nil, subSvc, &config.Config{})
+	svc.SetEmailSender(mailer)
+
+	invTicket, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "内部备注关单测试",
+		Category: TicketCategoryInvoice,
+		Body:     "测试订单开票",
+		Invoice: &CreateTicketInvoiceInput{
+			InvoiceType:  TicketInvoiceTypeCompanyNormal,
+			Title:        "测试抬头",
+			TaxID:        "91310000MA1K12345X",
+			ReceiveEmail: "billing@example.test",
+			FeeAmount:    0,
+			OrderIDs:     []int64{801},
+		},
+	})
+	require.NoError(t, err)
+	svc.WaitNotifications()
+
+	mailer.mu.Lock()
+	mailer.calls = nil
+	mailer.mu.Unlock()
+
+	_, err = svc.ReplyAsAdmin(ctx, 1, invTicket.ID, "内部归档直接关单", true, nil, TicketStatusClosed)
+	require.NoError(t, err)
+	svc.WaitNotifications()
+
+	gotInv, err := svc.GetAdminTicket(ctx, invTicket.ID)
+	require.NoError(t, err)
+	require.Equal(t, TicketStatusClosed, gotInv.Status)
+	require.False(t, gotInv.UserUnread)
+
+	mailer.mu.Lock()
+	require.Empty(t, mailer.calls)
+	mailer.mu.Unlock()
+
+	hasInv, _, _, err := svc.HasActiveOrIssuedInvoiceForOrder(ctx, 801)
+	require.NoError(t, err)
+	require.False(t, hasInv)
+
+	subTicket, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "分站内部备注测试",
+		Category: TicketCategoryBilling,
+		Body:     "普通问题",
+	})
+	require.NoError(t, err)
+
+	_, err = svc.ReplyAsSubsiteOwner(ctx, 10, 1, subTicket.ID, "只记备注不改状态", true, nil, "")
+	require.NoError(t, err)
+	gotSub1, err := svc.GetSubsiteTicket(ctx, 10, subTicket.ID)
+	require.NoError(t, err)
+	require.Equal(t, TicketStatusOpen, gotSub1.Status)
+
+	_, err = svc.ReplyAsSubsiteOwner(ctx, 10, 1, subTicket.ID, "分站内部备注顺便关单", true, nil, TicketStatusClosed)
+	require.NoError(t, err)
+	gotSub2, err := svc.GetSubsiteTicket(ctx, 10, subTicket.ID)
+	require.NoError(t, err)
+	require.Equal(t, TicketStatusClosed, gotSub2.Status)
+	require.False(t, gotSub2.UserUnread)
 }

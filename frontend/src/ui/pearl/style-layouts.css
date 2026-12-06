@@ -1233,3 +1233,171 @@
   box-shadow: none;
   border-color: color-mix(in srgb, var(--text) 48%, var(--border));
 }
+
+/* ============================================================================
+   5. DESIGN-ASSETS 物理材质肌理 & 紧凑高密工作台模式 (v1.12 - v1.13)
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='vermilion'] .pearl-content,
+:root[data-ui-theme='pearl'][data-palette='mineral'] .pearl-content,
+:root[data-ui-theme='pearl'][data-pearl-decoration='paper'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 60% 42% at 88% 6%, color-mix(in srgb, var(--glow-primary) 11%, transparent), transparent 68%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Ccircle cx='12' cy='18' r='0.9' fill='%23594a3e' fill-opacity='0.10'/%3E%3Ccircle cx='44' cy='9' r='0.7' fill='%23594a3e' fill-opacity='0.08'/%3E%3Ccircle cx='28' cy='46' r='0.8' fill='%23594a3e' fill-opacity='0.10'/%3E%3Ccircle cx='54' cy='52' r='0.7' fill='%23594a3e' fill-opacity='0.08'/%3E%3Cpath d='M6 34 L14 33 M38 26 L47 28' stroke='%23594a3e' stroke-opacity='0.07' stroke-width='0.6'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 64px 64px;
+}
+
+:root[data-ui-theme='pearl'][data-theme='dark'][data-palette='vermilion'] .pearl-content,
+:root[data-ui-theme='pearl'][data-theme='dark'][data-palette='mineral'] .pearl-content,
+:root[data-ui-theme='pearl'][data-theme='dark'][data-pearl-decoration='paper'] .pearl-content {
+  background-image:
+    radial-gradient(ellipse 60% 42% at 88% 6%, color-mix(in srgb, var(--glow-primary) 14%, transparent), transparent 68%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Ccircle cx='12' cy='18' r='0.9' fill='%23f0e8da' fill-opacity='0.06'/%3E%3Ccircle cx='44' cy='9' r='0.7' fill='%23f0e8da' fill-opacity='0.05'/%3E%3Ccircle cx='28' cy='46' r='0.8' fill='%23f0e8da' fill-opacity='0.06'/%3E%3Ccircle cx='54' cy='52' r='0.7' fill='%23f0e8da' fill-opacity='0.05'/%3E%3Cpath d='M6 34 L14 33 M38 26 L47 28' stroke='%23f0e8da' stroke-opacity='0.04' stroke-width='0.6'/%3E%3C/svg%3E");
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='brushed'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--text) 3.5%, transparent) 0px, color-mix(in srgb, var(--text) 3.5%, transparent) 1px, transparent 1px, transparent 3px),
+    linear-gradient(135deg, color-mix(in srgb, var(--glow-primary) 9%, transparent), transparent 55%);
+  background-size: auto, 100% 100%;
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='grid'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='fluted'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0px, rgba(255, 255, 255, 0.14) 1px, transparent 3px, transparent 14px),
+    radial-gradient(ellipse 70% 50% at 85% 10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%);
+  background-size: auto, 100% 100%;
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='halftone'] .pearl-content {
+  background-color: var(--canvas);
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='none'] .pearl-content {
+  background-image: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='cobalt'] {
+  --radius-panel: 12px;
+  --radius-well: 9px;
+  --radius-control: 8px;
+}
+:root[data-ui-theme='pearl'][data-palette='iris'] {
+  --radius-panel: 16px;
+  --radius-well: 12px;
+  --radius-control: 10px;
+}
+:root[data-ui-theme='pearl'][data-palette='vermilion'],
+:root[data-ui-theme='pearl'][data-palette='mineral'] {
+  --radius-panel: 14px;
+  --radius-well: 10px;
+  --radius-control: 9px;
+}
+
+/* 紧凑高密工作台模式 (来自 design-assets density="compact") */
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] {
+  --panel-inset: 14px;
+  --content-inset: 18px;
+  --section-gap: 10px;
+}
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] .pearl-nav-item {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] .pearl-main :is(.card, .account-card, .stat-card) {
+  padding: 13px 15px;
+}
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] :is(.pearl-main, .pearl-dialog) table :is(th, td) {
+  padding-block: 7px;
+}
+
+/* Dual-spring active indicator styling for all segmented controls */
+:root[data-ui-theme='pearl'] :is(.instrument-segmented-control, .pearl-segment-switch, .period-switch, .pearl-finance-periods, .pearl-payment-tabs)[data-indicator-ready='true'] {
+  position: relative;
+}
+:root[data-ui-theme='pearl'] :is(.instrument-segmented-control, .pearl-segment-switch, .period-switch, .pearl-finance-periods, .pearl-payment-tabs)[data-indicator-ready='true']::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: var(--ui-indicator-left, 2px);
+  width: var(--ui-indicator-width, 0px);
+  opacity: var(--ui-indicator-opacity, 0);
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  box-shadow: var(--pearl-edge), 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+:root[data-ui-theme='pearl'] :is(.instrument-segmented-control, .pearl-segment-switch, .period-switch, .pearl-finance-periods, .pearl-payment-tabs)[data-indicator-ready='true'] > button {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+/* Interactive pointer-tracking spotlight coordinate override */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-ui-theme='pearl'][data-palette] :is(
+    [data-pearl-spotlight],
+    .platform-card,
+    .session-card,
+    .wallet-card,
+    .channel-card,
+    .pearl-subscription-card,
+    .monitor-overview-ribbon,
+    .stat-card
+  ):not(.pearl-monitor-card)::before {
+    background: radial-gradient(
+      280px circle at var(--pearl-spot-x, 24%) var(--pearl-spot-y, 16%),
+      color-mix(in srgb, var(--platform-color, var(--accent)) 14%, transparent),
+      transparent 72%
+    );
+  }
+}
+
+/* Override design-assets appearance-picker popover typography to harmonize inside PearlPopover */
+.pearl-appearance-popover {
+  width: min(418px, calc(100vw - 24px));
+  padding: 6px;
+}
+.pearl-appearance-popover .ui-ap-panel {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pearl-appearance-popover .ui-ap-palette-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Lock external UiDitherCanvas backdrop layers outside document flow across cards */
+:root[data-ui-theme='pearl'][data-palette] :is(.wallet-card, .billing-summary, .subsite-switchboard) > .ui-dither-canvas,
+.wallet-card > .wallet-dither.ui-dither-canvas,
+.billing-summary > .billing-dither.ui-dither-canvas,
+.subsite-switchboard > .switchboard-dither.ui-dither-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: 0;
+}

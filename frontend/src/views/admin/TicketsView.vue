@@ -310,7 +310,7 @@
                 </div>
 
                 <!-- Reply Form -->
-                <div class="space-y-3 border-t border-[var(--border)] pt-3">
+                <div v-if="activeTicket.status !== 'closed'" class="space-y-3 border-t border-[var(--border)] pt-3">
                   <div class="flex flex-wrap items-center justify-between gap-3">
                     <label class="flex cursor-pointer items-center gap-2 text-xs" style="color: var(--warning);">
                       <Toggle v-model="replyForm.is_internal_note" />
@@ -319,6 +319,7 @@
                     <div class="flex items-center gap-2 text-xs">
                       <span class="text-[var(--muted)]">{{ t('tickets.admin.nextStatusLabel') }}</span>
                       <select v-model="replyForm.next_status" class="input w-36">
+                        <option value="">{{ t('tickets.admin.keepCurrentStatus') }}</option>
                         <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
                         <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
                         <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
@@ -335,7 +336,16 @@
                     @paste="replyUploaderRef?.handlePaste($event)"
                   />
                   <TicketScreenshotUploader ref="replyUploaderRef" v-model="replyAttachments" />
-                  <div class="flex justify-end">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      class="btn btn-secondary text-red-600 dark:text-red-400"
+                      :disabled="submitting"
+                      @click="changeTicketStatus('closed')"
+                    >
+                      <X :size="14" />
+                      <span>{{ t('tickets.admin.closeTicketNow') }}</span>
+                    </button>
                     <button
                       class="btn btn-primary"
                       :disabled="submitting || (!replyForm.body.trim() && replyAttachments.length === 0)"
@@ -345,6 +355,25 @@
                       <span>{{ t('tickets.user.sendReply') }}</span>
                     </button>
                   </div>
+                </div>
+                <div
+                  v-else
+                  class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]"
+                >
+                  <span class="inline-flex items-center gap-1.5">
+                    <LockKeyhole :size="14" />
+                    <span>{{ t('tickets.admin.closedBanner') }}</span>
+                  </span>
+                  <button
+                    v-if="activeTicket.category !== 'invoice'"
+                    type="button"
+                    class="btn btn-secondary"
+                    :disabled="submitting"
+                    @click="changeTicketStatus('open')"
+                  >
+                    <RotateCcw :size="14" />
+                    <span>{{ t('tickets.admin.reopenTicket') }}</span>
+                  </button>
                 </div>
               </template>
             </div>
@@ -356,9 +385,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { MessageSquare, RefreshCw, Send } from '@lucide/vue'
+import { LockKeyhole, MessageSquare, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -425,8 +454,14 @@ const categoryOptions: TicketCategory[] = [
 const replyForm = reactive({
   body: '',
   is_internal_note: false,
-  next_status: 'waiting_user' as TicketStatus,
+  next_status: 'waiting_user' as TicketStatus | '',
 })
+watch(
+  () => replyForm.is_internal_note,
+  (isInternal) => {
+    replyForm.next_status = isInternal ? '' : 'waiting_user'
+  }
+)
 const replyAttachments = ref<TicketAttachment[]>([])
 const replyUploaderRef = ref<InstanceType<typeof TicketScreenshotUploader> | null>(null)
 
@@ -483,6 +518,10 @@ async function selectTicket(id: number): Promise<void> {
   detailLoading.value = true
   try {
     activeTicket.value = await adminTicketsAPI.get(id)
+    replyForm.body = ''
+    replyForm.is_internal_note = false
+    replyForm.next_status = 'waiting_user'
+    replyAttachments.value = []
     const row = tickets.value.find((item) => item.id === id)
     if (row) {
       row.staff_unread = false
@@ -544,10 +583,11 @@ async function submitReply(): Promise<void> {
       body: replyForm.body.trim(),
       is_internal_note: replyForm.is_internal_note,
       attachment_ids: replyAttachments.value.map((a) => a.id),
-      next_status: replyForm.is_internal_note ? undefined : replyForm.next_status,
+      next_status: replyForm.next_status || undefined,
     })
     replyForm.body = ''
     replyForm.is_internal_note = false
+    replyForm.next_status = 'waiting_user'
     replyAttachments.value = []
     appStore.showSuccess(t('tickets.user.replySuccess'))
     await Promise.all([selectTicket(activeTicket.value.id), loadTickets(currentPage.value)])

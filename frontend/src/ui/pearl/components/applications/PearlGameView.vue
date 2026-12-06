@@ -13,18 +13,15 @@ function resolveTheme(): 'light' | 'dark' | 'pearl' {
 function syncFrameTheme() {
   const win = frame.value?.contentWindow
   if (!win) return
-  const cs = getComputedStyle(document.documentElement)
+  const doc = document.documentElement
   const theme = resolveTheme()
-  const tokens: Record<string, string> = {}
-  const bg = cs.getPropertyValue('--canvas').trim() || cs.getPropertyValue('--bg').trim()
-  const surface = cs.getPropertyValue('--surface').trim()
-  const accent = cs.getPropertyValue('--accent').trim()
-  const border = cs.getPropertyValue('--border').trim()
-  if (bg) tokens['--hlm-bg'] = bg
-  if (surface) tokens['--hlm-surface'] = surface
-  if (accent) tokens['--hlm-primary'] = accent
-  if (border) tokens['--hlm-border'] = border
-  win.postMessage({ type: 'ohlao:theme', theme, tokens }, window.location.origin)
+  const scheme = doc.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+  const palette = doc.getAttribute('data-palette') || 'black-gold'
+  const uiTheme = doc.getAttribute('data-ui-theme') || 'pearl'
+  win.postMessage(
+    { type: 'ohlao:theme', theme, scheme, palette, uiTheme },
+    window.location.origin,
+  )
 }
 let themeObserver: MutationObserver | undefined
 const ALLOWED_GAME_ROUTES = new Set(['/studio', '/purchase', '/keys', '/profile'])
@@ -68,7 +65,28 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.game-frame{padding:0!important;overflow:hidden;min-width:0}
-.game-frame iframe{display:block;width:100%;height:calc(100dvh - 96px);min-height:360px;border:0;background:var(--canvas)}
-@media(max-width:600px){.game-frame iframe{height:calc(100dvh - 84px);min-height:320px}}
+.game-frame {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  min-width: 0;
+}
+.game-frame iframe {
+  flex: 1 1 auto;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  border: 0;
+  background: transparent;
+}
+@media (max-width: 600px) {
+  .game-frame iframe {
+    min-height: 320px;
+  }
+}
 </style>

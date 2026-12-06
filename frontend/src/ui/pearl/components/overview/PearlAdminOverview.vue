@@ -33,6 +33,7 @@
     </header>
     <div class="overview-grid pearl-stagger">
       <section class="billing-summary">
+        <UiDitherCanvas v-if="canRenderCanvas" class="billing-dither" :color="ditherColor" :intensity="0.22" paused />
         <svg class="pearl-card-topo" viewBox="0 0 360 220" preserveAspectRatio="none" aria-hidden="true">
           <path d="M-20 185 C 70 115, 160 205, 255 125 T 390 65" fill="none" stroke="currentColor" stroke-width="1" />
           <path d="M-20 140 C 80 75, 175 165, 275 85 T 390 25" fill="none" stroke="currentColor" stroke-width="1" />
@@ -79,12 +80,26 @@ import { useI18n } from 'vue-i18n'
 import { Activity, ArrowUpRight, Clock3, Gauge, KeyRound, Layers3, Server, ShieldAlert, Sparkles, Users, Wallet } from '@lucide/vue'
 import { formatDate } from '@/utils/format'
 import { compactNumber } from '../usage/usageAnalytics'
+import { UiDitherCanvas } from '@ai-design-system/ui/effects'
+import { pearlPalette } from '@/ui/pearl/appearance'
 import type { DashboardStats } from '@/types'
 
 const props = defineProps<{ stats: DashboardStats; snapshotAt?: string; snapshotError?: boolean; showBatchImage?: boolean; trendSpark?: number[] }>()
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const period = ref<'today' | 'total'>('today')
+const canRenderCanvas = typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent || '')
+const PALETTE_DITHER_COLOR: Record<string, string> = {
+  'black-gold': '#d6b879',
+  'liquid-glass': '#38bdf8',
+  'wasteland-industrial': '#f59e0b',
+  'neutral-black': '#71717a',
+  vermilion: '#b83828',
+  mineral: '#355a66',
+  cobalt: '#355ae8',
+  iris: '#675bb2',
+}
+const ditherColor = computed(() => PALETTE_DITHER_COLOR[pearlPalette.value] ?? '#38bdf8')
 const number = (value: number) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 1 }) : '—'
 const money = (value: number) => Number.isFinite(value) ? value.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : '—'
 const formatDurationMs = (value: number) => Number.isFinite(value) && value >= 0 ? value < 1000 ? `${value.toFixed(0)} ms` : `${(value / 1000).toFixed(2)} s` : '—'
@@ -121,7 +136,8 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .overview-grid>.billing-summary{position:relative;overflow:hidden;background:radial-gradient(ellipse at 90% 5%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 70%),var(--surface);border-color:color-mix(in srgb,var(--accent) 26%,var(--border))}
 .overview-grid>.traffic-summary{position:relative;overflow:hidden;background:radial-gradient(ellipse at 86% 88%,color-mix(in srgb,var(--glow-primary,var(--accent)) 10%,transparent),transparent 72%),var(--surface)}
 .overview-grid>.performance-summary{position:relative;overflow:hidden;background:radial-gradient(ellipse at 14% 12%,color-mix(in srgb,var(--glow-secondary,var(--accent)) 8%,transparent),transparent 72%),var(--surface)}
-.billing-summary>:not(.pearl-card-topo){position:relative;z-index:1}
+.billing-summary>:not(.pearl-card-topo):not(.billing-dither){position:relative;z-index:1}
+.billing-summary>.billing-dither.ui-dither-canvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;border-radius:inherit;opacity:.16;pointer-events:none;z-index:0}
 .pearl-card-topo{position:absolute;inset:0;width:100%;height:100%;color:var(--accent);opacity:.07;pointer-events:none;z-index:0}
 .billing-summary>header,.section-heading{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .billing-summary h2,.section-heading h2{font-size:13px;font-weight:560}

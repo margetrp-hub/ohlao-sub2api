@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import PearlAppearance from '../components/PearlAppearance.vue'
-import { initializePearlAppearance, pearlDark, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize } from '../appearance'
+import { initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize, resetPearlAppearance } from '../appearance'
 
 const root = document.documentElement
 const click = () => new MouseEvent('click', { detail: 1, clientX: 145, clientY: 32 })
@@ -12,9 +12,8 @@ beforeEach(() => {
   localStorage.clear()
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false }))
+  resetPearlAppearance()
   setPearlDark(false)
-  setPearlPalette('liquid-glass')
-  setPearlFontSize(100)
 })
 
 afterEach(() => {
@@ -27,7 +26,7 @@ afterEach(() => {
 })
 
 describe('Pearl interactive appearance transitions', () => {
-  it('offers four distinct style families and preserves the active form during style changes', async () => {
+  it('offers eight distinct style families, bundles and preserves the active form during style changes', async () => {
     initializePearlAppearance()
     wrapper = mount({
       components: { PearlAppearance },
@@ -39,8 +38,17 @@ describe('Pearl interactive appearance transitions', () => {
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
     expect(document.querySelector('.pearl-materials')).toBeNull()
-    const palettes = [...document.querySelectorAll<HTMLButtonElement>('.pearl-palette-option')]
-    expect(palettes.map(option => option.querySelector('strong')?.textContent)).toEqual(['黑金奢曜', '液态琉璃', '废土工业', '瑞士极简'])
+    const palettes = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-palette-card')]
+    expect(palettes.map(option => option.querySelector('.ui-ap-card-name')?.textContent?.trim())).toEqual([
+      '黑金奢曜',
+      '液态琉璃',
+      '废土工业',
+      '瑞士极简',
+      '和纸朱印',
+      '烟岚石青',
+      '深海钴蓝',
+      '暮紫星云',
+    ])
     await new DOMWrapper(palettes[1]).trigger('click')
     expect(root.dataset.palette).toBe('liquid-glass')
     expect(wrapper.get('input').element).toBe(originalInput)
@@ -48,9 +56,26 @@ describe('Pearl interactive appearance transitions', () => {
     expect(pearlFontPixels.value).toBe(15)
     initializePearlAppearance()
     expect(root.dataset.palette).toBe('liquid-glass')
-    await new DOMWrapper(palettes[3]).trigger('click')
-    expect(root.dataset.palette).toBe('neutral-black')
-    expect(localStorage.getItem('ohlao:pearl:palette')).toBe('neutral-black')
+    await new DOMWrapper(palettes[4]).trigger('click')
+    expect(root.dataset.palette).toBe('vermilion')
+    expect(localStorage.getItem('ohlao:pearl:palette')).toBe('vermilion')
+
+    const bundles = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card')]
+    expect(bundles.length).toBeGreaterThanOrEqual(4)
+    await new DOMWrapper(bundles[1]).trigger('click')
+    expect(root.dataset.palette).toBe('black-gold')
+    expect(root.dataset.theme).toBe('dark')
+    expect(pearlDecoration.value).toBe('brushed')
+    expect(root.dataset.pearlDecoration).toBe('brushed')
+
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-tab')]
+    await new DOMWrapper(tabs[1]).trigger('click')
+    await flushPromises()
+    const densities = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-density-grid .ui-ap-card')]
+    expect(densities).toHaveLength(2)
+    await new DOMWrapper(densities[1]).trigger('click')
+    expect(pearlDensity.value).toBe('compact')
+    expect(root.dataset.pearlDensity).toBe('compact')
   })
 
   it.each([

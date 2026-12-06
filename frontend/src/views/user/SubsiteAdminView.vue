@@ -1101,9 +1101,11 @@
                       <span>{{ t('tickets.admin.internalNoteLabel') }}</span>
                     </div>
                     <select v-model="ticketReplyForm.next_status" class="input w-36">
+                      <option value="">{{ t('tickets.admin.keepCurrentStatus') }}</option>
                       <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
                       <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
                       <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
+                      <option value="closed">{{ t('tickets.statuses.closed') }}</option>
                     </select>
                   </div>
                   <textarea
@@ -1114,7 +1116,16 @@
                     @paste="subsiteReplyUploaderRef?.handlePaste($event)"
                   />
                   <TicketScreenshotUploader ref="subsiteReplyUploaderRef" v-model="subsiteReplyAttachments" />
-                  <div class="flex justify-end">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      class="btn btn-secondary text-red-600 dark:text-red-400"
+                      :disabled="ticketSubmitting"
+                      @click="changeSubsiteTicketStatus('closed')"
+                    >
+                      <X :size="14" />
+                      <span>{{ t('tickets.admin.closeTicketNow') }}</span>
+                    </button>
                     <button
                       class="btn btn-primary"
                       :disabled="ticketSubmitting || (!ticketReplyForm.body.trim() && subsiteReplyAttachments.length === 0)"
@@ -1124,6 +1135,24 @@
                       <span>{{ t('tickets.user.sendReply') }}</span>
                     </button>
                   </div>
+                </div>
+                <div
+                  v-else-if="activeSubsiteTicket.handler_scope === 'subsite_owner' && activeSubsiteTicket.status === 'closed'"
+                  class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]"
+                >
+                  <span class="inline-flex items-center gap-1.5">
+                    <LockKeyhole :size="14" />
+                    <span>{{ t('tickets.admin.closedBanner') }}</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    :disabled="ticketSubmitting"
+                    @click="changeSubsiteTicketStatus('open')"
+                  >
+                    <RotateCcw :size="14" />
+                    <span>{{ t('tickets.admin.reopenTicket') }}</span>
+                  </button>
                 </div>
               </template>
             </div>
@@ -1276,9 +1305,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Copy, Globe, MessageSquare, Plus, RefreshCw, Send } from '@lucide/vue'
+import { Copy, Globe, LockKeyhole, MessageSquare, Plus, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -2071,8 +2100,14 @@ const ticketFilters = reactive({ search: '', status: '' })
 const ticketReplyForm = reactive({
   body: '',
   is_internal_note: false,
-  next_status: 'waiting_user' as TicketStatus,
+  next_status: 'waiting_user' as TicketStatus | '',
 })
+watch(
+  () => ticketReplyForm.is_internal_note,
+  (isInternal) => {
+    ticketReplyForm.next_status = isInternal ? '' : 'waiting_user'
+  }
+)
 const subsiteReplyAttachments = ref<TicketAttachment[]>([])
 const subsiteReplyUploaderRef = ref<InstanceType<typeof TicketScreenshotUploader> | null>(null)
 const showEscalateDialog = ref(false)
@@ -2118,6 +2153,10 @@ async function selectSubsiteTicket(id: number): Promise<void> {
   ticketDetailLoading.value = true
   try {
     activeSubsiteTicket.value = await subsiteAdminAPI.getTicket(id)
+    ticketReplyForm.body = ''
+    ticketReplyForm.is_internal_note = false
+    ticketReplyForm.next_status = 'waiting_user'
+    subsiteReplyAttachments.value = []
     const row = subsiteTickets.value.find((item) => item.id === id)
     if (row) {
       row.staff_unread = false
@@ -2152,10 +2191,11 @@ async function submitSubsiteTicketReply(): Promise<void> {
       body: ticketReplyForm.body.trim(),
       is_internal_note: ticketReplyForm.is_internal_note,
       attachment_ids: subsiteReplyAttachments.value.map((a) => a.id),
-      next_status: ticketReplyForm.is_internal_note ? undefined : ticketReplyForm.next_status,
+      next_status: ticketReplyForm.next_status || undefined,
     })
     ticketReplyForm.body = ''
     ticketReplyForm.is_internal_note = false
+    ticketReplyForm.next_status = 'waiting_user'
     subsiteReplyAttachments.value = []
     appStore.showSuccess(t('tickets.user.replySuccess'))
     await Promise.all([selectSubsiteTicket(activeSubsiteTicket.value.id), loadSubsiteTickets(ticketPage.value)])

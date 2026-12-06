@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { computeNetbarLayout, WORLD } from "../engine/netbar/manifest";
+import {
+  computeAdaptiveHallMetrics,
+  fitCanvasLabel,
+  type LabelMeasureContext,
+} from "../engine/netbar/NetbarCanvas";
 
 describe("computeNetbarLayout widescreen zero-letterbox logic", () => {
   it("fills standard 4:3 viewports using native 1280x960 composition", () => {
@@ -41,5 +46,58 @@ describe("computeNetbarLayout widescreen zero-letterbox logic", () => {
     expect(layout.offsetX).toBeGreaterThan(0);
     expect(Math.round(layout.scaleX * layout.viewW)).toBe(2100);
     expect(Math.round(layout.scaleY * layout.viewH)).toBe(700);
+  });
+});
+
+describe("NetbarCanvas adaptive hall metrics & desk nameplate fitting", () => {
+  it("expands hall width dynamically on widescreen ratios to match viewport with zero black bars", () => {
+    const regular = computeAdaptiveHallMetrics(1280 / 840);
+    expect(regular.hallWidth).toBe(1280);
+    expect(regular.hallHeight).toBe(840);
+    expect(regular.extraX).toBe(0);
+
+    const wide169 = computeAdaptiveHallMetrics(1920 / 1080);
+    expect(wide169.hallWidth).toBeGreaterThan(1280);
+    expect(wide169.slots).toHaveLength(10);
+    expect(Math.abs(wide169.hallWidth / wide169.hallHeight - 1920 / 1080)).toBeLessThan(0.03);
+
+    const ultra219 = computeAdaptiveHallMetrics(2100 / 900);
+    expect(ultra219.hallWidth).toBeLessThanOrEqual(1560);
+    expect(ultra219.extraX).toBeGreaterThan(0);
+    for (const slot of ultra219.slots) {
+      expect(slot.x).toBeGreaterThanOrEqual(0);
+      expect(slot.x + 1254 * slot.scale).toBeLessThanOrEqual(ultra219.hallWidth);
+    }
+  });
+
+  it("renders full player labels like 玩家 272 and 玩家 1089 without false ellipsis truncation", () => {
+    const fakeCtx: LabelMeasureContext = {
+      font: "600 44px sans-serif",
+      measureText(text: string) {
+        const match = /(\d+)px/.exec(this.font);
+        const px = match ? Number(match[1]) : 44;
+        let width = 0;
+        for (const ch of text) {
+          width += /[\x00-\x7f]/.test(ch) ? px * 0.56 : px * 0.96;
+        }
+        return { width };
+      },
+    };
+
+    const short = fitCanvasLabel(fakeCtx, "玩家 272", 326, 44, 28);
+    expect(short.text).toBe("玩家 272");
+    expect(short.fontPx).toBe(44);
+
+    const medium = fitCanvasLabel(fakeCtx, "玩家 1089", 326, 44, 28);
+    expect(medium.text).toBe("玩家 1089");
+    expect(medium.fontPx).toBe(44);
+
+    const twelveChars = fitCanvasLabel(fakeCtx, "凌晨三点算力不掉线冲锋队", 326, 44, 28);
+    expect(twelveChars.fontPx).toBe(28);
+    expect(twelveChars.text).toBe("凌晨三点算力不掉线冲锋队");
+
+    const ultraLongName = fitCanvasLabel(fakeCtx, "凌晨三点半依然坚持全速冲榜的算力特攻队", 326, 44, 28);
+    expect(ultraLongName.fontPx).toBe(28);
+    expect(ultraLongName.text.endsWith("…")).toBe(true);
   });
 });

@@ -666,6 +666,19 @@ func (r *ticketRepository) AddReplyAtomic(ctx context.Context, input service.Tic
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var category, oldStatus string
+	if err := tx.QueryRowContext(ctx, `
+		SELECT category, status FROM support_tickets WHERE id = $1 FOR UPDATE
+	`, input.TicketID).Scan(&category, &oldStatus); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrTicketNotFound
+		}
+		return nil, err
+	}
+	if oldStatus == service.TicketStatusClosed {
+		return nil, service.ErrTicketClosed
+	}
+
 	var msgID int64
 	var createdAt time.Time
 	err = tx.QueryRowContext(ctx, `
@@ -715,6 +728,18 @@ func (r *ticketRepository) AddReplyAtomic(ctx context.Context, input service.Tic
 	args = append(args, input.TicketID)
 	if _, err := tx.ExecContext(ctx, fmt.Sprintf("UPDATE support_tickets SET %s WHERE id = $%d", strings.Join(sets, ", "), idx), args...); err != nil {
 		return nil, err
+	}
+
+	if category == service.TicketCategoryInvoice &&
+		oldStatus != service.TicketStatusResolved &&
+		input.NextStatus == service.TicketStatusClosed {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE support_ticket_invoice_orders
+			SET status = 'released'
+			WHERE ticket_id = $1 AND status = 'active'
+		`, input.TicketID); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

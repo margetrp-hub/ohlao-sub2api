@@ -33,8 +33,15 @@ function resolveStudioTheme(): 'light' | 'dark' {
 function syncStudioTheme(): void {
   const win = frame.value?.contentWindow
   if (!win) return
+  const doc = document.documentElement
   win.postMessage(
-    { type: 'ohlao:theme', theme: resolveStudioTheme(), embedded: true },
+    {
+      type: 'ohlao:theme',
+      theme: resolveStudioTheme(),
+      palette: doc.getAttribute('data-palette') || 'liquid-glass',
+      scheme: resolveStudioTheme(),
+      embedded: true,
+    },
     window.location.origin,
   )
 }
@@ -97,7 +104,7 @@ onMounted(() => {
   themeObserver = new MutationObserver(syncStudioTheme)
   themeObserver.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme', 'class', 'data-ui-theme'],
+    attributeFilter: ['data-theme', 'class', 'data-ui-theme', 'data-palette'],
   })
 })
 

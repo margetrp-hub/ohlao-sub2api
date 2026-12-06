@@ -10,7 +10,18 @@ import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } f
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useSubsiteWorkspaceAccess } from '@/composables/useSubsiteWorkspaceAccess'
-import { pearlDark, pearlPalette, pearlPalettes, setPearlDark, setPearlPalette } from '../appearance'
+import {
+  pearlDark,
+  pearlDecoration,
+  pearlDecorations,
+  pearlDensity,
+  pearlPalette,
+  pearlPalettes,
+  setPearlDark,
+  setPearlDecoration,
+  setPearlDensity,
+  setPearlPalette,
+} from '../appearance'
 
 const open = defineModel<boolean>('open', { default: false })
 const router = useRouter()
@@ -128,6 +139,8 @@ const commands = computed<CommandItem[]>(() => {
     { id: 'user-usage', label: zh ? '我的使用记录' : 'My Usage', hint: '/usage', group: 'user', keywords: 'usage history tokens 用量 明细 消耗', icon: Layers3, run: go('/usage') },
     { id: 'user-purchase', label: zh ? '余额充值 / 订阅' : 'Top Up & Plans', hint: '/purchase', group: 'user', keywords: 'purchase recharge billing topup 充值 购买 订阅 钱包', icon: CreditCard, run: go('/purchase') },
     { id: 'user-redeem', label: zh ? '兑换码中心' : 'Redeem Code', hint: '/redeem', group: 'user', keywords: 'redeem cdk code 兑换码 卡密', icon: Wallet, run: go('/redeem') },
+    { id: 'user-game', label: zh ? '活动中心 · 深夜网吧与幸运转盘' : 'Activity Hub & Lucky Wheel', hint: '/activities/game', group: 'user', keywords: 'game haolema wheel lottery 活动 网吧 薅乐马 转盘 抽奖 积分', icon: Sparkles, run: go('/activities/game') },
+    { id: 'user-studio', label: zh ? 'AI 创作工坊' : 'AI Studio', hint: '/studio', group: 'user', keywords: 'studio image video canvas 创作 工坊 画图 视频', icon: Palette, run: go('/studio') },
     ...(app.ticketEnabled
       ? [{ id: 'user-tickets', label: zh ? '工单中心' : 'My Tickets', hint: '/tickets', group: 'user' as const, keywords: 'ticket support feedback 工单 客服 反馈', icon: MessageSquare, run: go('/tickets') }]
       : []),
@@ -178,6 +191,35 @@ const commands = computed<CommandItem[]>(() => {
         open.value = false
       },
     },
+    {
+      id: 'toggle-density',
+      label: zh
+        ? (pearlDensity.value === 'compact' ? '切换到舒适信息密度' : '切换到紧凑高密工作台')
+        : (pearlDensity.value === 'compact' ? 'Switch to comfortable density' : 'Switch to compact workbench'),
+      hint: pearlDensity.value === 'compact' ? (zh ? '当前紧凑' : 'Compact') : (zh ? '当前舒适' : 'Comfortable'),
+      group: 'action',
+      keywords: 'density compact comfortable 密度 紧凑 舒适 工作台',
+      icon: Layers3,
+      run: () => {
+        setPearlDensity(pearlDensity.value === 'compact' ? 'comfortable' : 'compact')
+        open.value = false
+      },
+    },
+    ...pearlDecorations.map(item => {
+      const active = pearlDecoration.value === item.value
+      return {
+        id: `decoration-${item.value}`,
+        label: zh ? `物理肌理 · ${item.label}` : `Texture · ${item.labelEn}`,
+        hint: active ? (zh ? `当前 · ${item.description}` : 'Active') : item.description,
+        group: 'action' as const,
+        keywords: `decoration texture paper brushed grid fluted halftone 肌理 质感 纹理 ${item.label} ${item.labelEn} ${item.value}`,
+        icon: active ? Check : Sparkles,
+        run: () => {
+          setPearlDecoration(item.value)
+          open.value = false
+        },
+      }
+    }),
     ...pearlPalettes.map(palette => {
       const active = pearlPalette.value === palette.id
       return {

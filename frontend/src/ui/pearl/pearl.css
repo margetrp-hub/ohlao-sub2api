@@ -1,3 +1,6 @@
+@import '@ai-design-system/styles/tokens.css';
+@import '@ai-design-system/styles/core.css';
+@import '@ai-design-system/styles/effects.css';
 @import './palettes.css';
 @import './tailwind-palette.css';
 @import './workspace-pages.css';
@@ -29,6 +32,24 @@ html[data-ui-theme='pearl'] {
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
   --panel-inset: 18px; --content-inset: 22px; --section-gap: 14px;
   --radius-panel: 14px; --radius-control: 11px;
+  /* @ai-design-system/ui & effects 双向 Token 桥接 */
+  --ui-canvas: var(--canvas);
+  --ui-surface: var(--surface);
+  --ui-raised: var(--surface);
+  --ui-soft: var(--surface-soft);
+  --ui-text: var(--text);
+  --ui-muted: var(--muted);
+  --ui-border: var(--border);
+  --ui-input-border: var(--border);
+  --ui-accent: var(--accent);
+  --ui-on-accent: var(--on-accent, #ffffff);
+  --ui-accent-soft: var(--accent-soft);
+  --ui-radius: var(--radius-control);
+  --ui-panel-radius: var(--radius-panel);
+  --ui-shadow: var(--panel-shadow);
+  --ui-inset: var(--panel-inset);
+  --ui-font-sans: var(--font-sans);
+  --ui-font-mono: var(--font-mono);
   font-family: var(--font-sans);
   font-feature-settings: 'ss01' 1, 'cv02' 1, 'cv03' 1, 'cv04' 1, 'cv11' 1;
   font-optical-sizing: auto;
@@ -85,6 +106,8 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-nav-collapsed :is(.pearl-brand,.pearl-nav-item,.pearl-profile) { justify-content: center; padding-inline: 0; }
 .pearl-header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px var(--content-inset); border-bottom: 1px solid var(--border); background: color-mix(in srgb,var(--canvas) 97%,var(--surface)); backdrop-filter: none; }
 .pearl-shell:has(.game-frame, .studio-shell) .pearl-header { backdrop-filter: none; background: var(--surface); }
+.pearl-shell:has(.game-frame) > .pearl-content { display: flex; flex-direction: column; height: 100dvh; min-height: 100dvh; overflow: hidden; }
+.pearl-shell:has(.game-frame) > .pearl-content > .pearl-main { flex: 1 1 auto; min-height: 0; max-width: none; padding: 0; display: flex; flex-direction: column; }
 .pearl-header-context, .pearl-header-tools, .pearl-breadcrumb, .pearl-appearance { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pearl-header-context { flex: 1 1 auto; }
 .pearl-header-tools { flex: 0 1 auto; max-width: min(700px, 68vw); justify-content: flex-end; margin-left: auto; }

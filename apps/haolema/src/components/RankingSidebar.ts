@@ -1,7 +1,14 @@
 import { ArrowRight, CheckCircle2, Coins, Disc3, RefreshCw, Trophy, User } from "lucide";
-import { formatTokens } from "../core/runtime";
+import { formatTokens, resolveCanvasThemePalette } from "../core/runtime";
 import type { AppState } from "../core/store";
 import type { RankingPeriod } from "../types";
+import {
+  attachCraftDitherBackdrop,
+  bindDualSpringSegmented,
+  bindSpotlightSurface,
+  renderSlotCounterHtml,
+  syncSlotCounter,
+} from "./craftPrimitives";
 import { escapeHTML, icon } from "./icons";
 
 const PERIODS: Array<{ id: RankingPeriod; label: string; title: string }> = [
@@ -12,6 +19,11 @@ const PERIODS: Array<{ id: RankingPeriod; label: string; title: string }> = [
 
 export class RankingSidebar {
   private lastKey = "";
+  private mounted = false;
+  private disposeSpring: (() => void) | null = null;
+  private disposeHeroSpot: (() => void) | null = null;
+  private ditherHandle: ReturnType<typeof attachCraftDitherBackdrop> = null;
+  private latestState: Readonly<AppState> | null = null;
 
   constructor(
     private readonly mount: HTMLElement,
@@ -26,6 +38,7 @@ export class RankingSidebar {
   ) {}
 
   render(state: Readonly<AppState>): void {
+    this.latestState = state;
     const snap = state.ranking;
     const p = state.points;
     const ls = state.lotteryState;
@@ -36,6 +49,8 @@ export class RankingSidebar {
       state.rankingError,
       state.pointsLoading,
       state.bossHits,
+      state.palette,
+      state.theme,
       p?.balance,
       p?.checkedIn,
       p?.checkInEnabled,
@@ -52,40 +67,243 @@ export class RankingSidebar {
     if (renderKey === this.lastKey) return;
     this.lastKey = renderKey;
 
+    if (!this.mounted) {
+      this.mounted = true;
+      this.mount.innerHTML = `
+        <aside class="side-panel" aria-label="算力排行榜">
+          <span class="ui-lens hlm-panel-lens" aria-hidden="true"></span>
+          <header class="board-header">
+            <div>
+              <span class="board-eyebrow">${icon(Trophy, 13)} <span data-period-title>本周排行</span></span>
+              <h2>TOP <b>10</b></h2>
+            </div>
+
+            <div class="board-head-actions">
+              <div class="period-pills" role="group" aria-label="统计周期" data-period-group>
+                ${PERIODS.map(
+                  (item) => `<button type="button" class="period-pill" data-period="${item.id}" aria-pressed="${
+                    state.period === item.id ? "true" : "false"
+                  }">${item.label}</button>`,
+                ).join("")}
+              </div>
+              <button type="button" class="board-refresh" data-refresh-board aria-label="刷新排行榜" title="刷新排行榜">
+                ${icon(RefreshCw, 14)}
+              </button>
+            </div>
+
+            <em class="source-loaded"><i aria-hidden="true"></i><span data-sync-source>Sub2API · 已同步</span></em>
+            <span class="board-sync" data-board-sync>0 / 10 在榜</span>
+          </header>
+
+          <div class="board-summary">
+            <span>全榜消耗<strong data-total-tokens>0<small>Token</small></strong></span>
+            <span>上榜门槛<strong data-threshold-tokens>0<small>Token</small></strong></span>
+          </div>
+
+          <div class="sidebar-notice is-warn" data-ranking-err hidden></div>
+
+          <ol class="ranking board-list" data-board-list aria-label="算力排行榜 TOP 10"></ol>
+
+          <section class="board-personal" aria-label="我的排名与积分">
+            <div class="board-identity" data-board-identity></div>
+
+            <div class="points-account points-compact ui-spotlight" data-points-hero>
+              <span class="ui-lens hlm-panel-lens" aria-hidden="true"></span>
+              <div class="points-dither-bg" data-points-dither aria-hidden="true"></div>
+              <div class="points-hero-inner">
+                <div class="points-heading">
+                  <button type="button" class="points-heading-link" data-open-points>
+                    ${icon(Coins, 14)}
+                    <span>我的积分</span>
+                  </button>
+                  <span class="points-pats">摸老板 <b data-boss-hits>0</b> 次</span>
+                </div>
+                <div class="points-summary">
+                  <strong class="points-bal-wrap" data-points-slot-host>${renderSlotCounterHtml("sidebar-pts", p?.balance ?? 0)}<small>PTS</small></strong>
+                  <button type="button" class="checkin-btn" data-sidebar-checkin>
+                    ${icon(CheckCircle2, 14)}
+                    <span data-checkin-label>签到</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wheel-launcher-bar">
+              <span class="wheel-entry-info">
+                ${icon(Disc3, 15)}
+                <span>幸运转盘<small data-wheel-sub>试玩 / 兑换</small></span>
+              </span>
+              <button type="button" class="wheel-open-btn" data-open-wheel>
+                <span>开启</span>
+                ${icon(ArrowRight, 13)}
+              </button>
+            </div>
+          </section>
+        </aside>
+      `;
+
+      const periodGroup = this.mount.querySelector<HTMLElement>("[data-period-group]");
+      if (periodGroup) {
+        this.disposeSpring = bindDualSpringSegmented(periodGroup, '[aria-pressed="true"]');
+      }
+
+      const heroCard = this.mount.querySelector<HTMLElement>("[data-points-hero]");
+      if (heroCard) {
+        this.disposeHeroSpot = bindSpotlightSurface(heroCard);
+      }
+
+      const ditherHost = this.mount.querySelector<HTMLElement>("[data-points-dither]");
+      if (ditherHost) {
+        const pal = resolveCanvasThemePalette();
+        this.ditherHandle = attachCraftDitherBackdrop(ditherHost, {
+          mode: pal.palette === "wasteland-industrial" ? "bayer" : "halftone",
+          color: pal.primary,
+          intensity: 0.24,
+          paused: true,
+          pointerTarget: heroCard,
+        });
+      }
+
+      this.mount.querySelectorAll<HTMLButtonElement>("[data-period]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.handlers.onPeriodChange(btn.dataset.period as RankingPeriod);
+        });
+      });
+      this.mount.querySelector("[data-refresh-board]")?.addEventListener("click", () => {
+        this.handlers.onRefresh();
+      });
+      this.mount.querySelector("[data-open-points]")?.addEventListener("click", () => {
+        this.handlers.onOpenPoints();
+      });
+      this.mount.querySelector("[data-sidebar-checkin]")?.addEventListener("click", () => {
+        const curState = this.latestState;
+        const ptsObj = curState?.points;
+        const canQuick = Boolean(
+          ptsObj && !ptsObj.needsActivation && ptsObj.checkInEnabled && !ptsObj.checkedIn,
+        );
+        if (canQuick) {
+          this.handlers.onQuickCheckin();
+        } else {
+          this.handlers.onOpenPoints();
+        }
+      });
+      this.mount.querySelector("[data-open-wheel]")?.addEventListener("click", () => {
+        this.handlers.onOpenWheel();
+      });
+      this.mount.querySelector("[data-board-list]")?.addEventListener("click", (evt) => {
+        const target = (evt.target as HTMLElement | null)?.closest<HTMLElement>("[data-rank]");
+        if (target?.dataset.rank) {
+          this.handlers.onSelectRank(Number(target.dataset.rank));
+        }
+      });
+    }
+
+    const pal = resolveCanvasThemePalette();
+    this.ditherHandle?.update({
+      mode: pal.palette === "wasteland-industrial" ? "bayer" : "halftone",
+      color: pal.primary,
+      intensity: pal.palette === "neutral-black" ? 0.14 : 0.24,
+      paused: true,
+    });
+
     const players = snap?.players ?? [];
     const cur = snap?.currentUser ?? null;
     const periodObj = PERIODS.find((x) => x.id === state.period) ?? PERIODS[1];
 
-    const listRowsHtml =
-      players.length === 0
-        ? `<li class="ranking-empty">${
-            state.rankingLoading ? "榜单同步中…" : "暂无符合周期的用量排行"
-          }</li>`
-        : players
-            .map((player) => {
-              const seat = String(player.rank).padStart(2, "0");
-              return `
-                <li class="rank-card ${state.selectedRank === player.rank ? "is-selected" : ""} ${
-                  player.self ? "is-self" : ""
-                }" data-rank="${player.rank}">
-                  <button type="button" class="rank-select" aria-pressed="${
-                    state.selectedRank === player.rank
-                  }">
-                    <span class="rank-medal">${seat}</span>
-                    <span class="board-player">
-                      <strong>${escapeHTML(player.name)}${
-                        player.self ? '<small class="current-mark">我</small>' : ""
-                      }</strong>
-                      <span>${escapeHTML(player.state)} · ${escapeHTML(player.title)}</span>
-                    </span>
-                    <span class="board-tokens">${formatTokens(player.tokens)}</span>
-                  </button>
-                </li>
-              `;
-            })
-            .join("");
+    const titleEl = this.mount.querySelector<HTMLElement>("[data-period-title]");
+    if (titleEl) titleEl.textContent = periodObj.title;
 
-    const canQuickCheckin = Boolean(p && !p.needsActivation && p.checkInEnabled && !p.checkedIn);
+    this.mount.querySelectorAll<HTMLButtonElement>("[data-period]").forEach((btn) => {
+      const active = btn.dataset.period === state.period;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    const refreshBtn = this.mount.querySelector<HTMLButtonElement>("[data-refresh-board]");
+    if (refreshBtn) refreshBtn.classList.toggle("is-spinning", state.rankingLoading);
+
+    const syncSrcEl = this.mount.querySelector<HTMLElement>("[data-sync-source]");
+    if (syncSrcEl) {
+      syncSrcEl.textContent = `Sub2API · ${state.rankingError ? "同步异常" : "已同步"}`;
+    }
+
+    const syncCountEl = this.mount.querySelector<HTMLElement>("[data-board-sync]");
+    if (syncCountEl) syncCountEl.textContent = `${snap?.activeUsers ?? 0} / 10 在榜`;
+
+    const totalEl = this.mount.querySelector<HTMLElement>("[data-total-tokens]");
+    if (totalEl) totalEl.innerHTML = `${formatTokens(snap?.totalTokens ?? 0)}<small>Token</small>`;
+
+    const thresholdEl = this.mount.querySelector<HTMLElement>("[data-threshold-tokens]");
+    if (thresholdEl) {
+      thresholdEl.innerHTML = `${formatTokens(snap?.top10ThresholdTokens ?? 0)}<small>Token</small>`;
+    }
+
+    const errEl = this.mount.querySelector<HTMLElement>("[data-ranking-err]");
+    if (errEl) {
+      errEl.hidden = !state.rankingError;
+      errEl.textContent = state.rankingError || "";
+    }
+
+    const listEl = this.mount.querySelector<HTMLElement>("[data-board-list]");
+    if (listEl) {
+      listEl.setAttribute("aria-label", `${periodObj.title} TOP 10`);
+      listEl.innerHTML =
+        players.length === 0
+          ? `<li class="ranking-empty">${
+              state.rankingLoading ? "榜单同步中…" : "暂无符合周期的用量排行"
+            }</li>`
+          : players
+              .map((player) => {
+                const seat = String(player.rank).padStart(2, "0");
+                return `
+                  <li class="rank-card ${state.selectedRank === player.rank ? "is-selected" : ""} ${
+                    player.self ? "is-self" : ""
+                  }" data-rank="${player.rank}">
+                    <button type="button" class="rank-select" aria-pressed="${
+                      state.selectedRank === player.rank
+                    }">
+                      <span class="rank-medal">${seat}</span>
+                      <span class="board-player">
+                        <strong>${escapeHTML(player.name)}${
+                          player.self ? '<small class="current-mark">我</small>' : ""
+                        }</strong>
+                        <span>${escapeHTML(player.state)} · ${escapeHTML(player.title)}</span>
+                      </span>
+                      <span class="board-tokens">${formatTokens(player.tokens)}</span>
+                    </button>
+                  </li>
+                `;
+              })
+              .join("");
+    }
+
+    const idEl = this.mount.querySelector<HTMLElement>("[data-board-identity]");
+    if (idEl) {
+      idEl.innerHTML = `
+        ${icon(User, 15)}
+        <div>
+          <strong>${cur ? escapeHTML(cur.name) : "未登录"}</strong>
+          <span>${
+            cur
+              ? cur.rank
+                ? `当前第 ${cur.rank} 名${cur.inTop ? " · TOP 10" : ""}`
+                : "暂未进入 TOP 10"
+              : "登录后实时同步排位"
+          }</span>
+        </div>
+        <b>${cur ? formatTokens(cur.tokens) : "-"}</b>
+      `;
+    }
+
+    const bossHitsEl = this.mount.querySelector<HTMLElement>("[data-boss-hits]");
+    if (bossHitsEl) bossHitsEl.textContent = String(state.bossHits);
+
+    const slotHost = this.mount.querySelector<HTMLElement>("[data-points-slot-host]");
+    if (slotHost) {
+      const counter = slotHost.querySelector<HTMLElement>("[data-slot-id='sidebar-pts']");
+      syncSlotCounter(counter, p?.balance ?? 0);
+    }
+
     const checkinLabel = !p || p.needsActivation
       ? "开通积分"
       : !p.checkInEnabled
@@ -94,129 +312,30 @@ export class RankingSidebar {
           ? "已签到"
           : `签到 +${p.checkInPoints}`;
 
+    const checkinBtn = this.mount.querySelector<HTMLButtonElement>("[data-sidebar-checkin]");
+    if (checkinBtn) {
+      checkinBtn.classList.toggle("is-done", Boolean(p?.checkedIn));
+      checkinBtn.disabled = Boolean(state.pointsLoading);
+      const labelSpan = checkinBtn.querySelector<HTMLElement>("[data-checkin-label]");
+      if (labelSpan) labelSpan.textContent = checkinLabel;
+    }
+
     const wheelSub =
       ls && ls.enabled && ls.available
         ? `余 ${ls.remainingDraws} 次`
         : "试玩 / 兑换";
+    const wheelSubEl = this.mount.querySelector<HTMLElement>("[data-wheel-sub]");
+    if (wheelSubEl) wheelSubEl.textContent = wheelSub;
+  }
 
-    this.mount.innerHTML = `
-      <aside class="side-panel" aria-label="算力排行榜">
-        <header class="board-header">
-          <div>
-            <span class="board-eyebrow">${icon(Trophy, 13)} <span>${periodObj.title}</span></span>
-            <h2>TOP <b>10</b></h2>
-          </div>
-
-          <div class="board-head-actions">
-            <div class="period-pills" role="group" aria-label="统计周期">
-              ${PERIODS.map(
-                (item) => `<button type="button" class="period-pill ${
-                  state.period === item.id ? "is-active" : ""
-                }" data-period="${item.id}">${item.label}</button>`,
-              ).join("")}
-            </div>
-            <button type="button" class="board-refresh ${
-              state.rankingLoading ? "is-spinning" : ""
-            }" data-refresh-board aria-label="刷新排行榜" title="刷新排行榜">
-              ${icon(RefreshCw, 14)}
-            </button>
-          </div>
-
-          <em class="source-loaded"><i aria-hidden="true"></i>Sub2API · ${
-            state.rankingError ? "同步异常" : "已同步"
-          }</em>
-          <span class="board-sync">${snap?.activeUsers ?? 0} / 10 在榜</span>
-        </header>
-
-        <div class="board-summary">
-          <span>全榜消耗<strong>${formatTokens(snap?.totalTokens ?? 0)}<small>Token</small></strong></span>
-          <span>上榜门槛<strong>${formatTokens(snap?.top10ThresholdTokens ?? 0)}<small>Token</small></strong></span>
-        </div>
-
-        ${
-          state.rankingError
-            ? `<div class="sidebar-notice is-warn">${escapeHTML(state.rankingError)}</div>`
-            : ""
-        }
-
-        <ol class="ranking board-list" aria-label="${periodObj.title} TOP 10">
-          ${listRowsHtml}
-        </ol>
-
-        <section class="board-personal" aria-label="我的排名与积分">
-          <div class="board-identity">
-            ${icon(User, 15)}
-            <div>
-              <strong>${cur ? escapeHTML(cur.name) : "未登录"}</strong>
-              <span>${
-                cur
-                  ? cur.rank
-                    ? `当前第 ${cur.rank} 名${cur.inTop ? " · TOP 10" : ""}`
-                    : "暂未进入 TOP 10"
-                  : "登录后实时同步排位"
-              }</span>
-            </div>
-            <b>${cur ? formatTokens(cur.tokens) : "-"}</b>
-          </div>
-
-          <div class="points-account points-compact">
-            <div class="points-heading">
-              <button type="button" class="points-heading-link" data-open-points>
-                ${icon(Coins, 14)}
-                <span>我的积分</span>
-              </button>
-              <span class="points-pats">摸老板 <b>${state.bossHits}</b> 次</span>
-            </div>
-            <div class="points-summary">
-              <strong><span>${(p?.balance ?? 0).toLocaleString("zh-CN")}</span><small>PTS</small></strong>
-              <button type="button" class="checkin-btn ${p?.checkedIn ? "is-done" : ""}" data-sidebar-checkin ${
-                state.pointsLoading ? "disabled" : ""
-              }>
-                ${icon(CheckCircle2, 14)}
-                <span>${checkinLabel}</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="wheel-launcher-bar">
-            <span class="wheel-entry-info">
-              ${icon(Disc3, 15)}
-              <span>幸运转盘<small>${escapeHTML(wheelSub)}</small></span>
-            </span>
-            <button type="button" class="wheel-open-btn" data-open-wheel>
-              <span>开启</span>
-              ${icon(ArrowRight, 13)}
-            </button>
-          </div>
-        </section>
-      </aside>
-    `;
-
-    this.mount.querySelectorAll<HTMLButtonElement>("[data-period]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this.handlers.onPeriodChange(btn.dataset.period as RankingPeriod);
-      });
-    });
-    this.mount.querySelector("[data-refresh-board]")?.addEventListener("click", () => {
-      this.handlers.onRefresh();
-    });
-    this.mount.querySelectorAll<HTMLElement>("[data-rank]").forEach((row) => {
-      row.addEventListener("click", () => {
-        this.handlers.onSelectRank(Number(row.dataset.rank));
-      });
-    });
-    this.mount.querySelector("[data-open-points]")?.addEventListener("click", () => {
-      this.handlers.onOpenPoints();
-    });
-    this.mount.querySelector("[data-sidebar-checkin]")?.addEventListener("click", () => {
-      if (canQuickCheckin) {
-        this.handlers.onQuickCheckin();
-      } else {
-        this.handlers.onOpenPoints();
-      }
-    });
-    this.mount.querySelector("[data-open-wheel]")?.addEventListener("click", () => {
-      this.handlers.onOpenWheel();
-    });
+  destroy(): void {
+    this.disposeSpring?.();
+    this.disposeSpring = null;
+    this.disposeHeroSpot?.();
+    this.disposeHeroSpot = null;
+    this.ditherHandle?.destroy();
+    this.ditherHandle = null;
+    this.mounted = false;
+    this.mount.innerHTML = "";
   }
 }

@@ -4,23 +4,26 @@
       <div><p class="eyebrow">{{ t('workbench.title') }}</p><h1>{{ headline }}</h1></div>
       <RouterLink :to="plazaEnabled ? '/keys/connect' : '/keys'" class="connect-action" data-pearl-action="primary"><Code2 :size="15" />{{ t(plazaEnabled ? 'workbench.connect' : 'workbench.manageKeys') }}<ArrowUpRight :size="14" /></RouterLink>
     </header>
-    <div class="workspace-quickbar" data-pearl-spotlight>
-      <div class="quickbar-endpoint">
-        <span class="pearl-live-dot" aria-hidden="true" />
-        <span class="quickbar-label">{{ isZh ? 'API 接入地址' : 'API Base URL' }}</span>
-        <code>{{ gatewayBaseUrl }}</code>
-        <button type="button" class="quickbar-copy" :aria-label="isZh ? '复制 API 接入地址' : 'Copy API Base URL'" @click="copyBaseUrl">
-          <Check v-if="copiedBase" :size="13" class="pearl-pop-check" />
-          <Copy v-else :size="13" />
-          <span>{{ copiedBase ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制' : 'Copy') }}</span>
-        </button>
+    <UiGlowBorder class="workspace-quickbar-glow" :duration="8">
+      <div class="workspace-quickbar" data-pearl-spotlight>
+        <div class="quickbar-endpoint">
+          <span class="pearl-live-dot" aria-hidden="true" />
+          <span class="quickbar-label">{{ isZh ? 'API 接入地址' : 'API Base URL' }}</span>
+          <code>{{ gatewayBaseUrl }}</code>
+          <button type="button" class="quickbar-copy" :aria-label="isZh ? '复制 API 接入地址' : 'Copy API Base URL'" @click="copyBaseUrl">
+            <Check v-if="copiedBase" :size="13" class="pearl-pop-check" />
+            <Copy v-else :size="13" />
+            <span>{{ copiedBase ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制' : 'Copy') }}</span>
+          </button>
+        </div>
+        <div class="quickbar-links">
+          <RouterLink to="/keys" class="quickbar-chip"><KeyRound :size="13" />{{ t('workbench.manageKeys') }}</RouterLink>
+          <RouterLink v-if="plazaEnabled" to="/model-plaza" class="quickbar-chip"><Sparkles :size="13" />{{ t('workbench.browse') }}</RouterLink>
+          <RouterLink to="/monitor" class="quickbar-chip"><Activity :size="13" />{{ isZh ? '渠道监控' : 'Channel Health' }}</RouterLink>
+          <RouterLink to="/activities/game" class="quickbar-chip"><Sparkles :size="13" />{{ isZh ? '幸运转盘' : 'Lucky Wheel' }}</RouterLink>
+        </div>
       </div>
-      <div class="quickbar-links">
-        <RouterLink to="/keys" class="quickbar-chip"><KeyRound :size="13" />{{ t('workbench.manageKeys') }}</RouterLink>
-        <RouterLink v-if="plazaEnabled" to="/model-plaza" class="quickbar-chip"><Sparkles :size="13" />{{ t('workbench.browse') }}</RouterLink>
-        <RouterLink to="/monitor" class="quickbar-chip"><Activity :size="13" />{{ isZh ? '渠道监控' : 'Channel Health' }}</RouterLink>
-      </div>
-    </div>
+    </UiGlowBorder>
     <dl class="workspace-metrics pearl-stagger" :class="{ 'simple-mode': authStore.isSimpleMode }">
       <div class="metric-with-gauge"><dt><Activity :size="14" />{{ t('dashboard.todayRequests') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_requests ?? NaN" :duration="560" /></dd><small>{{ t('common.total') }} {{ stats?.total_requests.toLocaleString() ?? '—' }}</small><PearlMicroGauge class="metric-micro-gauge" mode="spectrum" :values="recentActivitySpark" /></div>
       <div><dt><Layers3 :size="14" />{{ t('dashboard.todayTokens') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_tokens ?? NaN" compact :duration="560" /></dd><small :title="stats?.total_tokens.toLocaleString()">{{ t('dashboard.totalTokens') }} {{ compactNumber(stats?.total_tokens ?? NaN) }}</small></div>
@@ -47,6 +50,7 @@
       </div>
       <aside class="workspace-account">
         <section v-if="!authStore.isSimpleMode" class="wallet-card">
+          <UiDitherCanvas v-if="canRenderCanvas" class="wallet-dither" :color="ditherColor" :intensity="0.24" paused />
           <svg class="pearl-card-topo" viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
             <path d="M-20 180 C 60 120, 140 210, 220 130 T 350 70" fill="none" stroke="currentColor" stroke-width="1" />
             <path d="M-20 140 C 70 80, 150 175, 240 95 T 350 35" fill="none" stroke="currentColor" stroke-width="1" />
@@ -76,6 +80,8 @@
         <section class="account-card quick-ecosystem-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ isZh ? '快捷入口' : 'Quick Links' }}</h2><Compass :size="15" /></div>
           <nav class="ecosystem-links">
+            <RouterLink to="/activities/game" class="ecosystem-link"><span>{{ isZh ? '深夜网吧 · 幸运转盘' : 'Netbar · Lucky Wheel' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink to="/studio" class="ecosystem-link"><span>{{ isZh ? 'AI 创作工坊' : 'AI Studio' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/profile" class="ecosystem-link"><span>{{ isZh ? '会员等级与积分签到' : 'Membership & Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/redeem" class="ecosystem-link"><span>{{ isZh ? '兑换码 / 卡密激活' : 'Redeem Code' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/docs" class="ecosystem-link"><span>{{ isZh ? '接入指南与 SDK 示例' : 'API Docs & SDKs' }}</span><ArrowUpRight :size="13" /></RouterLink>
@@ -105,6 +111,8 @@ import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
 import PearlMicroGauge from '@/ui/pearl/components/primitives/PearlMicroGauge.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
+import { UiDitherCanvas, UiGlowBorder } from '@ai-design-system/ui/effects'
+import { pearlPalette } from '@/ui/pearl/appearance'
 import type { UserDashboardStats } from '@/api/usage'
 import type { GroupPlatform, PlatformQuotaItem, UsageLog } from '@/types'
 
@@ -114,6 +122,18 @@ const isZh = computed(() => !locale?.value || String(locale.value).startsWith('z
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const subscriptions = useSubscriptionStore()
+const canRenderCanvas = typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent || '')
+const PALETTE_DITHER_COLOR: Record<string, string> = {
+  'black-gold': '#d6b879',
+  'liquid-glass': '#38bdf8',
+  'wasteland-industrial': '#f59e0b',
+  'neutral-black': '#71717a',
+  vermilion: '#b83828',
+  mineral: '#355a66',
+  cobalt: '#355ae8',
+  iris: '#675bb2',
+}
+const ditherColor = computed(() => PALETTE_DITHER_COLOR[pearlPalette.value] ?? '#38bdf8')
 const user = computed(() => authStore.user)
 const headline = computed(() => {
   const name = user.value?.username?.trim()
@@ -164,6 +184,7 @@ onMounted(() => { if (!authStore.isSimpleMode) subscriptions.fetchActiveSubscrip
 .workspace-heading h1{font-family:var(--font-display);font-size:clamp(20px,1.8vw,24px);font-weight:560;letter-spacing:-.035em;line-height:1.2;overflow-wrap:anywhere}
 .workspace-heading>div{min-width:0}
 .connect-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:500;background:var(--accent);color:var(--on-accent,#ffffff);padding:8px 13px;border-radius:var(--radius-control,10px);white-space:nowrap}
+.workspace-quickbar-glow{border-radius:var(--radius-panel,14px)}
 .workspace-quickbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:9px 14px;border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow)}
 .quickbar-endpoint{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
 .quickbar-label{font-size:11.5px;color:var(--muted);white-space:nowrap}
@@ -188,7 +209,8 @@ onMounted(() => { if (!authStore.isSimpleMode) subscriptions.fetchActiveSubscrip
 .workspace-activity,.workspace-account,.workspace-models,.workspace-recent{min-width:0}
 .workspace-account{display:grid;gap:12px}
 .wallet-card{position:relative;overflow:hidden;padding:15px 16px;border:1px solid var(--wallet-border);border-radius:var(--radius-panel,14px);background:var(--wallet-surface);color:var(--wallet-text);box-shadow:inset 0 1px 0 var(--glass-highlight)}
-.wallet-card>:not(.pearl-card-topo){position:relative;z-index:1}
+.wallet-card>:not(.pearl-card-topo):not(.wallet-dither){position:relative;z-index:1}
+.wallet-card>.wallet-dither.ui-dither-canvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;border-radius:inherit;opacity:.18;pointer-events:none;z-index:0}
 .pearl-card-topo{position:absolute;inset:0;width:100%;height:100%;color:var(--wallet-text,var(--accent));opacity:.08;pointer-events:none;z-index:0}
 .wallet-heading{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500}
 .wallet-icon{width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid var(--wallet-border);border-radius:9px;background:color-mix(in srgb,var(--wallet-text) 8%,transparent);color:var(--wallet-text)}

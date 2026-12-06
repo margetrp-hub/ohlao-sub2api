@@ -1,3 +1,4 @@
+import { withThemeTransition } from "@ai-design-system/effects";
 import type { AppTab, PaletteId, RankingPeriod, ThemeMode } from "../types";
 
 const VALID_THEMES = new Set<ThemeMode>(["light", "dark", "pearl", "ocean"]);
@@ -6,7 +7,21 @@ const VALID_PALETTES = new Set<PaletteId>([
   "liquid-glass",
   "wasteland-industrial",
   "neutral-black",
+  "vermilion",
+  "mineral",
+  "cobalt",
+  "iris",
 ]);
+const PALETTE_DESIGN_MAP: Record<PaletteId, string> = {
+  "black-gold": "atelier",
+  "liquid-glass": "glass",
+  "wasteland-industrial": "astryx",
+  "neutral-black": "carbon",
+  vermilion: "atelier",
+  mineral: "atelier",
+  cobalt: "base",
+  iris: "geist",
+};
 const VALID_TABS = new Set<AppTab>(["office", "workstation", "lottery"]);
 const VALID_PERIODS = new Set<RankingPeriod>(["today", "week", "month"]);
 
@@ -132,23 +147,30 @@ export function applyThemeToDocument(
   theme: ThemeMode,
   tokens?: Record<string, string>,
   palette?: PaletteId,
+  schemeOverride?: "light" | "dark",
 ): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  const resolvedPalette = palette ?? readDocumentPalette();
+  const isDark =
+    schemeOverride === "dark" ||
+    (!schemeOverride && (theme === "dark" || theme === "ocean"));
+
   root.dataset.uiTheme = "pearl";
   root.dataset.theme = theme;
-  if (theme === "dark" || theme === "ocean") {
+  root.dataset.uiMode = isDark ? "dark" : "light";
+  root.dataset.uiDesign = PALETTE_DESIGN_MAP[resolvedPalette] ?? "atelier";
+  if (isDark) {
     root.dataset.hostScheme = "dark";
   } else {
     delete root.dataset.hostScheme;
   }
-  if (palette) {
-    root.dataset.palette = palette;
+  root.dataset.palette = resolvedPalette;
+
+  for (const key of INLINE_THEME_KEYS) {
+    root.style.removeProperty(key);
   }
   if (tokens && typeof tokens === "object") {
-    for (const key of INLINE_THEME_KEYS) {
-      root.style.removeProperty(key);
-    }
     for (const [key, value] of Object.entries(tokens)) {
       if (key.startsWith("--hlm-") && typeof value === "string" && value.length <= 160) {
         root.style.setProperty(key, value);
@@ -157,55 +179,21 @@ export function applyThemeToDocument(
   }
 }
 
-function pickCssVar(cs: CSSStyleDeclaration, ...names: string[]): string {
-  for (const name of names) {
-    const val = cs.getPropertyValue(name).trim();
-    if (val) return val;
-  }
-  return "";
-}
-
 /**
- * 同源嵌入时直接从父窗口继承 OH LAO Pearl 完整色板与深浅色令牌，保证零闪烁、全色板一致。
+ * 同源嵌入时直接从父窗口继承 OH LAO Pearl 完整色板与深浅色标识，交由 theme.css 四大外观家族完整接管视觉语言。
  */
 export function syncHostThemeFromParent(): ThemeMode | null {
   if (typeof window === "undefined" || window.parent === window) return null;
   try {
     const pDoc = window.parent.document.documentElement;
-    const cs = window.parent.getComputedStyle(pDoc);
-    const scheme = pDoc.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    const scheme: "light" | "dark" = pDoc.getAttribute("data-theme") === "dark" ? "dark" : "light";
     const uiTheme = pDoc.getAttribute("data-ui-theme") ?? "";
     const paletteAttr = pDoc.getAttribute("data-palette") ?? "";
     const palette = paletteAttr ? normalizePalette(paletteAttr) : readDocumentPalette();
     const mode: ThemeMode =
       scheme === "dark" ? "dark" : uiTheme === "pearl" ? "pearl" : "light";
 
-    const tokens: Record<string, string> = {};
-    const map: Array<[string, string[]]> = [
-      ["--hlm-bg", ["--canvas", "--bg"]],
-      ["--hlm-surface", ["--surface"]],
-      ["--hlm-surface-muted", ["--surface-soft", "--material-soft"]],
-      ["--hlm-field", ["--material-field", "--surface-soft"]],
-      ["--hlm-border", ["--border", "--material-border"]],
-      ["--hlm-text", ["--text", "--material-text"]],
-      ["--hlm-text-muted", ["--muted", "--material-muted"]],
-      ["--hlm-primary", ["--accent"]],
-      ["--hlm-primary-fg", ["--on-accent"]],
-      ["--hlm-primary-soft", ["--accent-soft"]],
-      ["--hlm-accent", ["--warning", "--glow-primary"]],
-      ["--hlm-success", ["--success"]],
-      ["--hlm-danger", ["--danger"]],
-      ["--hlm-shadow", ["--shadow"]],
-      ["--hlm-overlay", ["--overlay"]],
-    ];
-    for (const [targetKey, candidates] of map) {
-      const value = pickCssVar(cs, ...candidates);
-      if (value) tokens[targetKey] = value;
-    }
-
-    document.documentElement.dataset.hostScheme = scheme;
-    document.documentElement.dataset.palette = palette;
-    applyThemeToDocument(mode, tokens, palette);
+    applyThemeToDocument(mode, undefined, palette, scheme);
     return mode;
   } catch {
     return null;
@@ -214,6 +202,7 @@ export function syncHostThemeFromParent(): ThemeMode | null {
 
 export interface CanvasThemePalette {
   isDark: boolean;
+  palette: PaletteId;
   bg: string;
   surface: string;
   surfaceMuted: string;
@@ -231,6 +220,7 @@ export function resolveCanvasThemePalette(): CanvasThemePalette {
   if (typeof document === "undefined" || typeof window === "undefined") {
     return {
       isDark: true,
+      palette: "black-gold",
       bg: "#080705",
       surface: "#13100c",
       surfaceMuted: "#1d1913",
@@ -248,9 +238,11 @@ export function resolveCanvasThemePalette(): CanvasThemePalette {
   const cs = window.getComputedStyle(root);
   const scheme = root.dataset.hostScheme ?? root.dataset.theme ?? "dark";
   const isDark = scheme === "dark" || scheme === "ocean";
+  const palette = readDocumentPalette();
   const read = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
   return {
     isDark,
+    palette,
     bg: read("--hlm-bg", isDark ? "#080705" : "#f6f2e9"),
     surface: read("--hlm-surface", isDark ? "#13100c" : "#fffdf9"),
     surfaceMuted: read("--hlm-surface-muted", isDark ? "#1d1913" : "#eee7d8"),
@@ -305,28 +297,42 @@ export function listenHostTheme(
   onThemeChange: (theme: ThemeMode, palette?: PaletteId) => void,
 ): () => void {
   if (typeof window === "undefined") return () => {};
+  const triggerSync = (
+    next: ThemeMode,
+    nextPalette?: PaletteId,
+    tokens?: Record<string, string>,
+    scheme?: "light" | "dark",
+  ) => {
+    withThemeTransition(() => {
+      applyThemeToDocument(next, tokens, nextPalette, scheme);
+      const parentTheme = syncHostThemeFromParent();
+      onThemeChange(parentTheme ?? next, readDocumentPalette());
+    });
+  };
   const onMessage = (event: MessageEvent) => {
     if (event.origin !== window.location.origin) return;
     const data = event.data as {
       type?: string;
       theme?: string;
+      scheme?: string;
       palette?: string;
       tokens?: Record<string, string>;
     } | null;
     if (!data || (data.type !== "ohlao:theme" && data.type !== "theme")) return;
     const next = normalizeTheme(data.theme);
     const nextPalette = data.palette ? normalizePalette(data.palette) : undefined;
-    applyThemeToDocument(next, data.tokens, nextPalette);
-    const parentTheme = syncHostThemeFromParent();
-    onThemeChange(parentTheme ?? next, readDocumentPalette());
+    const scheme = data.scheme === "dark" ? "dark" : data.scheme === "light" ? "light" : undefined;
+    triggerSync(next, nextPalette, data.tokens, scheme);
   };
   window.addEventListener("message", onMessage);
 
   const onStorage = (event: StorageEvent) => {
     if (event.key !== "ohlao:pearl:palette" && event.key !== "theme") return;
     const { theme, palette } = readStandaloneDefaults();
-    applyThemeToDocument(theme, {}, palette);
-    onThemeChange(theme, palette);
+    withThemeTransition(() => {
+      applyThemeToDocument(theme, undefined, palette);
+      onThemeChange(theme, palette);
+    });
   };
   window.addEventListener("storage", onStorage);
 
@@ -335,8 +341,10 @@ export function listenHostTheme(
     try {
       const pDoc = window.parent.document.documentElement;
       parentObserver = new MutationObserver(() => {
-        const next = syncHostThemeFromParent();
-        if (next) onThemeChange(next, readDocumentPalette());
+        withThemeTransition(() => {
+          const next = syncHostThemeFromParent();
+          if (next) onThemeChange(next, readDocumentPalette());
+        });
       });
       parentObserver.observe(pDoc, {
         attributes: true,

@@ -1,4 +1,11 @@
 import { Coins, History, Megaphone, RotateCw, ShieldAlert, Sparkles, X } from "lucide";
+import {
+  attachCraftDitherBackdrop,
+  bindDualSpringSegmented,
+  bindSpotlightSurface,
+  renderSlotCounterHtml,
+  syncSlotCounter,
+} from "../components/craftPrimitives";
 import { escapeHTML, icon } from "../components/icons";
 import { navigateHost } from "../core/runtime";
 import { soundEngine } from "../core/sound";
@@ -52,6 +59,9 @@ export class LotteryView {
   private lastRailKey = "";
   private lastPrizesSig = "";
   private latestState: Readonly<AppState> | null = null;
+  private ditherHandle: { destroy: () => void } | null = null;
+  private stopSpotlight: (() => void) | null = null;
+  private stopSubTabs: (() => void) | null = null;
 
   constructor(
     private readonly mount: HTMLElement,
@@ -69,7 +79,8 @@ export class LotteryView {
       this.mounted = true;
       this.mount.innerHTML = `
         <dialog class="pearl-wheel-dialog" data-wheel-dialog aria-labelledby="wheel-modal-title">
-          <div class="wheel-modal-shell">
+          <div class="wheel-modal-shell ui-spotlight" data-wheel-shell>
+            <div class="wheel-dither-bg" data-wheel-dither aria-hidden="true"></div>
             <header class="wheel-modal-header">
               <div class="wheel-header-title">
                 <span class="wheel-eyebrow">OH! / LUCKY WHEEL</span>
@@ -88,7 +99,7 @@ export class LotteryView {
             <div class="wheel-modal-body">
               <div class="wheel-left-col">
                 <div class="wheel-stage">
-                  <canvas data-wheel-canvas width="680" height="680"></canvas>
+                  <canvas data-wheel-canvas width="800" height="800"></canvas>
                 </div>
                 <button type="button" class="wheel-demo-btn" data-wheel-demo>
                   ${icon(RotateCw, 14)}
@@ -103,6 +114,19 @@ export class LotteryView {
       `;
 
       this.dialogEl = this.mount.querySelector<HTMLDialogElement>("[data-wheel-dialog]");
+      const shellEl = this.mount.querySelector<HTMLElement>("[data-wheel-shell]");
+      const ditherHost = this.mount.querySelector<HTMLElement>("[data-wheel-dither]");
+      if (shellEl) {
+        this.stopSpotlight = bindSpotlightSurface(shellEl);
+      }
+      if (ditherHost) {
+        this.ditherHandle = attachCraftDitherBackdrop(ditherHost, {
+          mode: "halftone",
+          intensity: 0.24,
+          paused: true,
+          pointerTarget: shellEl,
+        });
+      }
       const canvas = this.mount.querySelector<HTMLCanvasElement>("[data-wheel-canvas]");
       if (canvas) {
         this.wheel = new LuckyWheelCanvas(canvas, () => {
@@ -157,6 +181,12 @@ export class LotteryView {
   }
 
   destroy(): void {
+    this.stopSubTabs?.();
+    this.stopSubTabs = null;
+    this.stopSpotlight?.();
+    this.stopSpotlight = null;
+    this.ditherHandle?.destroy();
+    this.ditherHandle = null;
     this.wheel?.destroy();
     this.wheel = null;
     if (this.dialogEl?.open) this.dialogEl.close();
@@ -250,6 +280,7 @@ export class LotteryView {
     const demoBtn = this.mount.querySelector<HTMLButtonElement>("[data-wheel-demo]");
     if (demoBtn) {
       demoBtn.disabled = this.drawing || Boolean(this.wheel?.isSpinning());
+      demoBtn.classList.toggle("is-featured", !available);
     }
 
     const railKey = JSON.stringify([
@@ -419,19 +450,30 @@ export class LotteryView {
           : `<div class="wheel-sub-empty">暂无抽奖记录</div>`;
     }
 
+    this.stopSubTabs?.();
+    this.stopSubTabs = null;
+
     rail.innerHTML = `
       <div class="wheel-balances">
         <div class="wheel-bal-card">
           <span>可用积分</span>
-          <strong><b>${pts.toLocaleString("zh-CN")}</b><small>PTS</small></strong>
+          <strong>${renderSlotCounterHtml("wheel-pts", pts)}<small>PTS</small></strong>
         </div>
         <div class="wheel-bal-card">
           <span>今日剩余</span>
-          <strong><b>${ls ? ls.remainingDraws : "-"}</b><small>/ ${ls ? ls.dailyLimit : "-"} 次</small></strong>
+          <strong>${
+            ls
+              ? `${renderSlotCounterHtml("wheel-rem", ls.remainingDraws)}<small>/ ${ls.dailyLimit} 次</small>`
+              : `<b>-</b><small>/ - 次</small>`
+          }</strong>
         </div>
         <div class="wheel-bal-card">
           <span>未中保底</span>
-          <strong><b>${ls ? ls.missStreak : "-"}</b><small>/ ${ls && ls.pityThreshold > 0 ? ls.pityThreshold : "-"}</small></strong>
+          <strong>${
+            ls
+              ? `${renderSlotCounterHtml("wheel-miss", ls.missStreak)}<small>/ ${ls.pityThreshold > 0 ? ls.pityThreshold : "-"}</small>`
+              : `<b>-</b><small>/ -</small>`
+          }</strong>
         </div>
       </div>
 
@@ -458,7 +500,7 @@ export class LotteryView {
           : ""
       }
 
-      <div class="wheel-actions">
+      <div class="wheel-actions ${!available ? "is-dormant" : ""}">
         <button type="button" class="wheel-spin-primary" data-draw="1" ${singleDisabled ? "disabled" : ""}>
           <span>${this.drawing ? "结算中…" : "单抽一次"}</span>
           <small>消耗 ${ls?.costPoints ?? "-"} 积分</small>
@@ -486,6 +528,16 @@ export class LotteryView {
         <div class="wheel-sub-body">${subBodyHtml}</div>
       </div>
     `;
+
+    const subTabsEl = rail.querySelector<HTMLElement>(".wheel-sub-tabs");
+    if (subTabsEl) {
+      this.stopSubTabs = bindDualSpringSegmented(subTabsEl, ".wheel-sub-tab.is-active");
+    }
+    syncSlotCounter(rail.querySelector<HTMLElement>('[data-slot-id="wheel-pts"]'), pts);
+    if (ls) {
+      syncSlotCounter(rail.querySelector<HTMLElement>('[data-slot-id="wheel-rem"]'), ls.remainingDraws);
+      syncSlotCounter(rail.querySelector<HTMLElement>('[data-slot-id="wheel-miss"]'), ls.missStreak);
+    }
 
     rail.querySelectorAll<HTMLButtonElement>("[data-draw]").forEach((btn) => {
       btn.addEventListener("click", () => {

@@ -51,6 +51,10 @@ export default {
       priorityLabel: 'Priority',
       nextStatusLabel: 'Status After Reply',
       updateSuccess: 'Ticket updated',
+      closeTicketNow: 'Close Ticket',
+      reopenTicket: 'Reopen Ticket',
+      keepCurrentStatus: 'Keep current status',
+      closedBanner: 'This ticket is closed. Further replies are disabled.',
     },
     workspace: {
       tabLabel: 'Support Tickets',

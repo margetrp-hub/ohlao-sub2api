@@ -3,6 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { getActivePinia } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { UiDitherCanvas, UiMarquee } from '@ai-design-system/ui/effects'
+import PearlAppearance from '@/ui/pearl/components/PearlAppearance.vue'
+import { pearlPalette } from '@/ui/pearl/appearance'
 import PaperGrid from './PaperGrid.vue'
 import './public-site.css'
 
@@ -66,20 +69,29 @@ const currentOrigin = computed(() => {
   return window.location.origin
 })
 const isAuthenticated = computed(() => Boolean(authStore?.isAuthenticated))
-const isDark = ref(typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark')
-
-function toggleSiteTheme(): void {
-  if (typeof document === 'undefined') return
-  const nextDark = !isDark.value
-  isDark.value = nextDark
-  document.documentElement.dataset.theme = nextDark ? 'dark' : 'light'
-  document.documentElement.classList.toggle('dark', nextDark)
-  try {
-    localStorage.setItem('theme', nextDark ? 'dark' : 'light')
-  } catch {
-    // ignore storage errors
-  }
+const canRenderCanvas = typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent || '')
+const PALETTE_DITHER_COLOR: Record<string, string> = {
+  'black-gold': '#d6b879',
+  'liquid-glass': '#38bdf8',
+  'wasteland-industrial': '#f59e0b',
+  'neutral-black': '#71717a',
+  vermilion: '#b83828',
+  mineral: '#355a66',
+  cobalt: '#355ae8',
+  iris: '#675bb2',
 }
+const ditherColor = computed(() => PALETTE_DITHER_COLOR[pearlPalette.value] ?? '#38bdf8')
+const marqueePaused = ref(false)
+const marqueeItems = [
+  'OpenAI Responses API',
+  'Anthropic Claude Messages',
+  'Gemini Native Stream',
+  'Claude Code Ready',
+  'Codex CLI Compatible',
+  'Cursor / Windsurf',
+  'DeepSeek R1 · V3',
+  'Qwen · GLM · Multi-Pool',
+] as const
 
 // Subsites configured with a custom external homepage redirect on mount.
 onMounted(async () => {
@@ -167,9 +179,7 @@ onMounted(async () => {
             <a href="/model-plaza">02 模型目录</a>
             <a v-if="contactInfo && contactInfo.startsWith('http')" :href="contactInfo" target="_blank" rel="noopener noreferrer">03 联系支持</a>
           </nav>
-          <button type="button" class="oh-site-console" @click="toggleSiteTheme">
-            {{ isDark ? '浅色' : '深色' }}
-          </button>
+          <PearlAppearance />
           <a class="oh-site-console" :href="isAuthenticated ? '/dashboard' : '/login'">
             {{ isAuthenticated ? '控制台' : '登录' }}
           </a>
@@ -200,6 +210,7 @@ onMounted(async () => {
             </div>
 
             <div class="subsite-switchboard">
+              <UiDitherCanvas v-if="canRenderCanvas" class="switchboard-dither" :color="ditherColor" :intensity="0.2" paused />
               <div class="subsite-switchboard-head">
                 <span>LIVE SWITCHBOARD · 实时接入协议</span>
                 <b>99.9% UP</b>
@@ -220,6 +231,14 @@ onMounted(async () => {
               </div>
             </div>
           </section>
+
+          <UiMarquee
+            v-model:paused="marqueePaused"
+            class="oh-home-marquee"
+            label="支持模型与原生协议生态"
+            :duration="30"
+            :items="marqueeItems"
+          />
 
           <section class="oh-home-section">
             <div class="oh-section-head">
@@ -259,6 +278,8 @@ onMounted(async () => {
 </template>
 <style scoped>
 .subsite-switchboard {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -266,6 +287,24 @@ onMounted(async () => {
   padding: clamp(22px, 3vw, 34px);
   border-left: 2px solid var(--site-line);
   background: color-mix(in srgb, var(--site-paper) 92%, var(--site-ink) 4%);
+}
+.subsite-switchboard > :not(.switchboard-dither) {
+  position: relative;
+  z-index: 1;
+}
+.subsite-switchboard > .switchboard-dither.ui-dither-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+  opacity: 0.14;
+  pointer-events: none;
+  z-index: 0;
+}
+.oh-home-marquee {
+  margin-block: clamp(18px, 3vw, 28px);
 }
 .oh-site[data-template='minimal'] .subsite-switchboard {
   border-left-width: 1px;

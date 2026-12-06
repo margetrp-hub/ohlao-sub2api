@@ -1,22 +1,134 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, getCurrentInstance, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CaseSensitive, Palette, Check, RotateCcw, Sun, Moon } from '@lucide/vue'
+import { CaseSensitive, Palette, RotateCcw, Sun, Moon } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui'
-import { pearlPalettes, pearlPalette, pearlFontSize, pearlFontPixels, pearlDark, setPearlPalette, setPearlFontSize, setPearlDark } from '../appearance'
+import {
+  UiAppearancePicker,
+  type AppearanceBundleOption,
+  type AppearancePaletteOption,
+} from '@ai-design-system/ui/core'
+import {
+  pearlPalettes,
+  pearlPalette,
+  pearlFontSize,
+  pearlFontPixels,
+  pearlDark,
+  pearlDensity,
+  pearlDecoration,
+  pearlFont,
+  pearlDecorations,
+  resetPearlAppearance,
+  setPearlPalette,
+  setPearlFontSize,
+  setPearlDark,
+  setPearlDensity,
+  setPearlDecoration,
+  setPearlFont,
+} from '../appearance'
 import '../appearance-motion.css'
+
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
-const route = useRoute()
+const hasRouter = Boolean(getCurrentInstance()?.appContext.config.globalProperties.$route)
+const route = hasRouter ? useRoute() : null
 const fontOpen = ref(false)
 const paletteOpen = ref(false)
 const isEn = computed(() => typeof document !== 'undefined' && (document.documentElement.lang || '').toLowerCase().startsWith('en'))
+
 const fontPresets = [
   { value: 95, label: '紧凑', labelEn: 'Compact' },
   { value: 100, label: '标准', labelEn: 'Default' },
   { value: 110, label: '舒朗', labelEn: 'Comfort' },
   { value: 120, label: '大号', labelEn: 'Large' },
 ] as const
-watch(() => route.fullPath, () => { fontOpen.value = false; paletteOpen.value = false })
+
+const pickerPalettes = computed<AppearancePaletteOption[]>(() =>
+  pearlPalettes.map((p) => ({
+    value: p.id,
+    label: isEn.value ? p.nameEn : p.name,
+    swatch: p.swatch,
+  })),
+)
+
+const pickerDesigns = computed(() =>
+  pearlDecorations.map((d) => ({
+    value: d.value,
+    label: isEn.value ? d.labelEn : d.label,
+    description: d.description,
+  })),
+)
+
+const pickerBundles = computed<AppearanceBundleOption[]>(() => [
+  {
+    id: 'bundle-liquid-glass',
+    label: isEn.value ? 'Glacier Glass · Light' : '液态琉璃 · 冰川',
+    description: '冰川液态玻璃与悬浮胶囊岛屿',
+    design: 'fluted',
+    palette: 'liquid-glass',
+    mode: 'light',
+    swatches: ['#eef3fa', '#0b66e4'],
+  },
+  {
+    id: 'bundle-black-gold',
+    label: isEn.value ? 'Obsidian Gold · Dark' : '黑金奢曜 · 陶瓷',
+    description: '深邃黑曜玻璃配香槟流光金',
+    design: 'brushed',
+    palette: 'black-gold',
+    mode: 'dark',
+    swatches: ['#080705', '#dcc080'],
+  },
+  {
+    id: 'bundle-vermilion',
+    label: isEn.value ? 'Washi Vermilion' : '和纸朱印 · 宣纸',
+    description: '温润宣纸底色与朱砂印泥点睛',
+    design: 'paper',
+    palette: 'vermilion',
+    mode: 'light',
+    swatches: ['#f4efe4', '#b83828'],
+  },
+  {
+    id: 'bundle-industrial',
+    label: isEn.value ? 'Industrial Command' : '废土工业 · 网格',
+    description: '24px 工程坐标网格与右侧指挥台',
+    design: 'grid',
+    palette: 'wasteland-industrial',
+    mode: 'dark',
+    swatches: ['#0b0e12', '#f59e0b'],
+  },
+  {
+    id: 'bundle-mineral',
+    label: isEn.value ? 'Mineral Slate' : '烟岚石青 · 纸韵',
+    description: '矿物石青配温润纸面留白',
+    design: 'paper',
+    palette: 'mineral',
+    mode: 'light',
+    swatches: ['#f3f1ec', '#355a66'],
+  },
+  {
+    id: 'bundle-swiss',
+    label: isEn.value ? 'Swiss Minimal' : '瑞士极简 · 线框',
+    description: '居中编辑室与纯净 1px 墨线',
+    design: 'auto',
+    palette: 'neutral-black',
+    mode: 'light',
+    swatches: ['#f7f7f9', '#111115'],
+  },
+])
+
+const pickerFontPx = computed(() => Math.round(pearlFontPixels.value))
+
+function onSelectBundle(bundle: AppearanceBundleOption) {
+  setPearlPalette(bundle.palette)
+  setPearlDark(bundle.mode === 'dark')
+  setPearlDecoration(bundle.design)
+}
+
+function onPickerFontSize(nextPx: number) {
+  const pct = Math.round(((nextPx / 15) * 100) / 5) * 5
+  setPearlFontSize(pct)
+}
+
+watch(() => route?.fullPath, () => { fontOpen.value = false; paletteOpen.value = false })
 </script>
 
 <template>
@@ -47,9 +159,32 @@ watch(() => route.fullPath, () => { fontOpen.value = false; paletteOpen.value = 
       </PopoverContent></PopoverPortal>
     </PopoverRoot>
     <PopoverRoot v-if="!compact" v-model:open="paletteOpen"><PopoverTrigger class="pearl-icon-button" :aria-label="isEn ? 'Switch color palette' : '切换配色'"><Palette :size="18" /></PopoverTrigger>
-      <PopoverPortal><PopoverContent class="pearl-ui pearl-popover pearl-palette-popover" align="end" :side-offset="10" :collision-padding="12">
-        <strong class="pearl-popover-title">{{ isEn ? 'Color palette' : '外观配色' }}</strong>
-        <div role="group" :aria-label="isEn ? 'Color palette' : '外观配色'"><button v-for="p in pearlPalettes" :key="p.id" type="button" class="pearl-palette-option" :data-palette-id="p.id" :aria-pressed="pearlPalette === p.id" @click="setPearlPalette(p.id, $event)"><i :style="{ background: p.swatch }" /><span class="pearl-palette-meta"><strong>{{ isEn ? p.nameEn : p.name }}</strong><small>{{ isEn ? p.layoutHintEn : p.layoutHint }}</small></span><Check v-if="pearlPalette === p.id" :size="15" /></button></div>
+      <PopoverPortal><PopoverContent class="pearl-ui pearl-popover pearl-appearance-popover" align="end" :side-offset="10" :collision-padding="12">
+        <UiAppearancePicker
+          inline
+          :title="isEn ? 'Appearance' : '外观中心'"
+          :mode="pearlDark ? 'dark' : 'light'"
+          :palette="pearlPalette"
+          :design="pearlDecoration"
+          :font="pearlFont"
+          :font-size="pickerFontPx"
+          :min-font-size="14"
+          :max-font-size="18"
+          :default-font-size="15"
+          :density="pearlDensity"
+          :bundles="pickerBundles"
+          :palettes="pickerPalettes"
+          :designs="pickerDesigns"
+          show-reset
+          @update:mode="setPearlDark($event === 'dark')"
+          @select-bundle="onSelectBundle"
+          @update:palette="setPearlPalette($event)"
+          @update:design="setPearlDecoration($event)"
+          @update:font="setPearlFont($event)"
+          @update:font-size="onPickerFontSize($event)"
+          @update:density="setPearlDensity($event)"
+          @reset="resetPearlAppearance()"
+        />
       </PopoverContent></PopoverPortal>
     </PopoverRoot>
     <button type="button" class="pearl-icon-button pearl-theme-toggle" :aria-label="isEn ? (pearlDark ? 'Switch to light' : 'Switch to dark') : (pearlDark ? '切换浅色' : '切换深色')" :aria-pressed="pearlDark" @click="setPearlDark(!pearlDark, $event)">

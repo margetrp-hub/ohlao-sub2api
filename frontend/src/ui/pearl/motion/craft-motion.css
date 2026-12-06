@@ -140,7 +140,7 @@
   .pearl-subscription-card,
   .monitor-overview-ribbon,
   .stat-card
-) > :not(.pearl-card-topo) {
+) > :not(.pearl-card-topo):not(.ui-dither-canvas) {
   position: relative;
   z-index: 1;
 }

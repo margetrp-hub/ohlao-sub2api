@@ -15,7 +15,7 @@ import {
   WORKSTATION_SCREEN_QUAD,
 } from "./manifest";
 
-const HALL_W = 1280;
+const HALL_BASE_W = 1280;
 const HALL_BASE_SLOTS = [
   { x: 18, baseY: 266, scale: 0.194, row: "back" as const },
   { x: 264, baseY: 266, scale: 0.194, row: "back" as const },
@@ -41,6 +41,95 @@ const BOSS_HIT_PHRASES = [
   "扣你这小时泡面补贴…算了继续干活！",
   "大金链子差点甩掉，手速不错啊！",
 ];
+
+export interface AdaptiveHallMetrics {
+  hallWidth: number;
+  hallHeight: number;
+  extraX: number;
+  slots: Array<{ x: number; y: number; scale: number; row: "back" | "front" }>;
+}
+
+/**
+ * 根据舞台实际宽高比自适应计算网吧逻辑分辨率与 10 座工位坐标：
+ * 宽屏时平滑扩宽画布，确保横向零黑边且 10 座工位与吧台保持居中平衡。
+ */
+export function computeAdaptiveHallMetrics(viewAspect: number): AdaptiveHallMetrics {
+  const aspect = Math.max(
+    1.24,
+    Math.min(2.15, Number.isFinite(viewAspect) && viewAspect > 0 ? viewAspect : HALL_BASE_W / 840),
+  );
+  const baseWideAspect = HALL_BASE_W / 760;
+  const hallWidth =
+    aspect > baseWideAspect
+      ? Math.round(Math.min(1560, Math.max(HALL_BASE_W, 760 * aspect)))
+      : HALL_BASE_W;
+  const hallHeight = Math.round(Math.max(720, Math.min(960, hallWidth / aspect)));
+  const extraW = Math.max(0, hallWidth - HALL_BASE_W);
+  const extraX = Math.round(extraW / 2);
+  const extraH = hallHeight - 776;
+  const backY = 266 + Math.round(extraH * 0.22);
+  const frontY = 492 + Math.round(extraH * 0.5);
+  const spread =
+    extraW > 0
+      ? Math.min(24, extraW * 0.085)
+      : aspect < 1.28
+        ? -Math.min(18, (1.28 - aspect) * 70)
+        : 0;
+
+  const slots = HALL_BASE_SLOTS.map((s, idx) => {
+    const col = idx % 5;
+    const centerOffset = (col - 2) * spread;
+    return {
+      x: Math.round(s.x + extraX + centerOffset),
+      y: s.row === "back" ? backY : frontY,
+      scale: s.scale,
+      row: s.row,
+    };
+  });
+
+  return { hallWidth, hallHeight, extraX, slots };
+}
+
+export interface LabelMeasureContext {
+  font: string;
+  measureText: (text: string) => { width: number };
+}
+
+/**
+ * 基于真实像素宽度收缩字号后再决定是否裁剪，避免短昵称（如 "玩家 272"）被字数阈值误截断。
+ */
+export function fitCanvasLabel(
+  ctx: LabelMeasureContext,
+  text: string,
+  maxPxWidth: number,
+  maxFontPx: number,
+  minFontPx: number,
+  weight = 600,
+  family = '"Microsoft YaHei UI", sans-serif',
+): { text: string; fontPx: number } {
+  const clean = text.trim() || "待入驻";
+  for (let size = maxFontPx; size >= minFontPx; size -= 2) {
+    ctx.font = `${weight} ${size}px ${family}`;
+    if (ctx.measureText(clean).width <= maxPxWidth) {
+      return { text: clean, fontPx: size };
+    }
+  }
+  ctx.font = `${weight} ${minFontPx}px ${family}`;
+  let cut = clean;
+  while (cut.length > 2 && ctx.measureText(`${cut}…`).width > maxPxWidth) {
+    cut = cut.slice(0, -1);
+  }
+  return {
+    text: cut.length < clean.length ? `${cut}…` : clean,
+    fontPx: minFontPx,
+  };
+}
+
+function readHallAccentHex(): string {
+  if (typeof document === "undefined") return "#dcc080";
+  const val = getComputedStyle(document.documentElement).getPropertyValue("--hlm-primary").trim();
+  return /^#[0-9a-f]{3,8}$/i.test(val) ? val : "#dcc080";
+}
 
 interface FloatingText {
   x: number;
@@ -88,8 +177,11 @@ export class NetbarCanvas {
   private lastTime = 0;
   private rafId = 0;
   private viewAspect = 1238 / 812;
+  private hallWidth = HALL_BASE_W;
   private hallHeight = 840;
-  private hallSlots = this.computeHallSlots(840);
+  private hallExtraX = 0;
+  private accentHex = "#dcc080";
+  private hallSlots = computeAdaptiveHallMetrics(1238 / 812).slots;
 
   private camX = 0;
   private camY = 0;
@@ -220,7 +312,7 @@ export class NetbarCanvas {
       }));
 
       this.dust = Array.from({ length: 40 }, () => ({
-        x: Math.random() * HALL_W,
+        x: Math.random() * this.hallWidth,
         y: Math.random() * 880,
         vx: (Math.random() - 0.5) * 12,
         vy: -4 - Math.random() * 10,
@@ -288,23 +380,14 @@ export class NetbarCanvas {
     this.mount.replaceChildren();
   }
 
-  private computeHallSlots(h: number) {
-    const extraH = h - 776;
-    const backY = 266 + Math.round(extraH * 0.22);
-    const frontY = 492 + Math.round(extraH * 0.5);
-    return HALL_BASE_SLOTS.map((s) => ({
-      x: s.x,
-      y: s.row === "back" ? backY : frontY,
-      scale: s.scale,
-      row: s.row,
-    }));
-  }
-
   private applyCanvasResolution(): void {
-    this.hallHeight = Math.round(Math.max(760, Math.min(960, HALL_W / this.viewAspect)));
-    this.hallSlots = this.computeHallSlots(this.hallHeight);
-    if (this.canvas.width !== HALL_W || this.canvas.height !== this.hallHeight) {
-      this.canvas.width = HALL_W;
+    const metrics = computeAdaptiveHallMetrics(this.viewAspect);
+    this.hallWidth = metrics.hallWidth;
+    this.hallHeight = metrics.hallHeight;
+    this.hallExtraX = metrics.extraX;
+    this.hallSlots = metrics.slots;
+    if (this.canvas.width !== this.hallWidth || this.canvas.height !== this.hallHeight) {
+      this.canvas.width = this.hallWidth;
       this.canvas.height = this.hallHeight;
       if (this.ready) this.render();
     }
@@ -352,19 +435,22 @@ export class NetbarCanvas {
     const { lx, ly } = this.resolveCanvasXY(e);
     const patrolX = Math.round(Math.sin(this.tick * 0.9) * 56);
 
-    if (lx >= 680 + patrolX && lx <= 920 + patrolX && ly >= 44 && ly <= 285) {
+    const bossLeft = Math.round(680 * (this.hallWidth / HALL_BASE_W));
+    const bossRight = Math.round(920 * (this.hallWidth / HALL_BASE_W));
+    const bossCenter = Math.round(800 * (this.hallWidth / HALL_BASE_W));
+    if (lx >= bossLeft + patrolX && lx <= bossRight + patrolX && ly >= 44 && ly <= 285) {
       this.bossHits += 1;
       this.bossHitUntil = this.tick + 1.2;
       this.bossSpeech = BOSS_HIT_PHRASES[this.bossHits % BOSS_HIT_PHRASES.length];
       this.bossSpeechUntil = this.tick + 3.4;
       soundEngine.playClick();
-      this.spawnBurst(800 + patrolX, 155, "#dcc080", 14);
+      this.spawnBurst(bossCenter + patrolX, 155, this.accentHex, 14);
       this.floatingTexts.push({
-        x: 800 + patrolX,
+        x: bossCenter + patrolX,
         y: 72,
         vy: -36,
         text: `摸鱼 +1 (${this.bossHits})`,
-        color: "#dcc080",
+        color: this.accentHex,
         life: 1.0,
         maxLife: 1.0,
       });
@@ -432,7 +518,7 @@ export class NetbarCanvas {
         p.y += p.vy * dt;
         if (p.y < -8) {
           p.y = this.hallHeight + 8;
-          p.x = Math.random() * HALL_W;
+          p.x = Math.random() * this.hallWidth;
         }
       }
     }
@@ -473,28 +559,42 @@ export class NetbarCanvas {
   private render(): void {
     if (!this.ready || !this.assets) return;
     const ctx = this.ctx;
-    const W = HALL_W;
+    const W = this.hallWidth;
     const H = this.hallHeight;
     const t = this.tick;
+    const wallScale = W / HALL_BASE_W;
+    this.accentHex = readHallAccentHex();
 
     ctx.clearRect(0, 0, W, H);
 
     const bg = this.assets.hallBg;
-    const bgSrcH = Math.min(bg.height, Math.round((bg.width * H) / W));
+    const targetW = W + 20;
+    const targetH = H + 16;
+    const bgSrcH = Math.min(bg.height, Math.round((bg.width * targetH) / targetW));
+    const bgSrcY = Math.max(0, Math.round((bg.height - bgSrcH) * 0.14));
     const bgPx = Math.round(this.camX * 4);
     const bgPy = Math.round(this.camY * 3);
-    ctx.drawImage(bg, 0, 0, bg.width, bgSrcH, -10 + bgPx, -8 + bgPy, W + 20, H + 16);
+    ctx.drawImage(bg, 0, bgSrcY, bg.width, bgSrcH, -10 + bgPx, -8 + bgPy, targetW, targetH);
+
+    // 两侧柔和渐晕，消除生硬边界感并保持背景无缝填满
+    const edgeVignette = ctx.createLinearGradient(0, 0, W, 0);
+    edgeVignette.addColorStop(0, "rgba(8, 7, 6, 0.24)");
+    edgeVignette.addColorStop(0.05, "rgba(8, 7, 6, 0)");
+    edgeVignette.addColorStop(0.95, "rgba(8, 7, 6, 0)");
+    edgeVignette.addColorStop(1, "rgba(8, 7, 6, 0.24)");
+    ctx.fillStyle = edgeVignette;
+    ctx.fillRect(0, 0, W, H);
 
     // 冷暖双色环境光晕
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     const warmAmbient = ctx.createRadialGradient(
-      840 + bgPx,
+      840 * wallScale + bgPx,
       180 + bgPy,
       40,
-      840 + bgPx,
+      840 * wallScale + bgPx,
       260 + bgPy,
-      640,
+      640 * wallScale,
     );
     warmAmbient.addColorStop(0, "rgba(255, 196, 108, 0.20)");
     warmAmbient.addColorStop(0.55, "rgba(255, 150, 72, 0.08)");
@@ -503,12 +603,12 @@ export class NetbarCanvas {
     ctx.fillRect(0, 0, W, H);
 
     const neonWash = ctx.createRadialGradient(
-      280 + bgPx,
+      280 * wallScale + bgPx,
       120 + bgPy,
       20,
-      280 + bgPx,
+      280 * wallScale + bgPx,
       190 + bgPy,
-      430,
+      430 * wallScale,
     );
     neonWash.addColorStop(0, "rgba(72, 232, 255, 0.22)");
     neonWash.addColorStop(0.5, "rgba(255, 92, 68, 0.12)");
@@ -523,10 +623,30 @@ export class NetbarCanvas {
     const glintFrame = ((t * 8) | 0) % 12;
     ctx.save();
     ctx.globalAlpha = 0.82;
-    ctx.drawImage(this.assets.signGlint, glintFrame * 520, 0, 520, 112, 86, 34, 402, 88);
+    ctx.drawImage(
+      this.assets.signGlint,
+      glintFrame * 520,
+      0,
+      520,
+      112,
+      Math.round(86 * wallScale),
+      34,
+      Math.round(402 * wallScale),
+      88,
+    );
     ctx.restore();
     const fanFrame = ((t * 15) | 0) % 12;
-    ctx.drawImage(this.assets.fanMotion, fanFrame * 176, 0, 176, 176, 408, 16, 136, 114);
+    ctx.drawImage(
+      this.assets.fanMotion,
+      fanFrame * 176,
+      0,
+      176,
+      176,
+      Math.round(408 * wallScale),
+      16,
+      136,
+      114,
+    );
     ctx.restore();
 
     // 吧台奶牛老板左右踱步与转身
@@ -538,7 +658,7 @@ export class NetbarCanvas {
     const facingLeft = Math.cos(t * 0.9) < -0.15;
     const fgPx = Math.round(this.camX * 7);
     const fgPy = Math.round(this.camY * 4);
-    const bossDrawX = 674 + patrolX + shakeX + fgPx;
+    const bossDrawX = Math.round(674 * wallScale) + patrolX + shakeX + fgPx;
     const bossDrawY = 44 - walkBob + fgPy;
 
     if (facingLeft && !cowHit) {
@@ -623,11 +743,11 @@ export class NetbarCanvas {
     const isSelf = Boolean(player?.self);
     if (player && (rank <= 3 || isSelected || isSelf)) {
       const ringCol = isSelected
-        ? "#dcc080"
+        ? this.accentHex
         : isSelf
           ? "#86b69d"
           : rank === 1
-            ? "#dcc080"
+            ? this.accentHex
             : rank === 2
               ? "#c2b49a"
               : "#8b651c";
@@ -734,24 +854,24 @@ export class NetbarCanvas {
     ctx.fillRect(140, 60, 880, 760);
     ctx.restore();
 
-    // 桌沿 Pearl 铭牌
+    // 桌沿 OHLao Craft 铭牌（加宽至 468×104 并按实际像素自适应缩放，保证 "玩家 272" / "玩家 1089" 零截断）
     const seatStr = String(rank).padStart(2, "0");
     const badgeBg = isSelf
       ? "rgba(58, 47, 28, 0.94)"
       : player
         ? "rgba(19, 16, 12, 0.92)"
         : "rgba(16, 14, 11, 0.72)";
-    const badgeBd = isSelected || isSelf ? "#dcc080" : "#3c3324";
-    drawRoundRect(ctx, 638, 944, 362, 102, 16, badgeBg, badgeBd, 9);
-    ctx.fillStyle = player ? "#dcc080" : "#706350";
-    ctx.font = '700 50px "Microsoft YaHei UI", sans-serif';
+    const badgeBd = isSelected || isSelf ? this.accentHex : "#3c3324";
+    drawRoundRect(ctx, 585, 944, 468, 104, 16, badgeBg, badgeBd, 9);
+    ctx.fillStyle = player ? this.accentHex : "#706350";
+    ctx.font = '700 48px "Geist Mono", "Microsoft YaHei UI", monospace';
     ctx.textBaseline = "middle";
-    ctx.fillText(seatStr, 666, 996);
+    ctx.fillText(seatStr, 612, 996);
     ctx.fillStyle = player ? "#f4edde" : "#8d806b";
-    ctx.font = '600 44px "Microsoft YaHei UI", sans-serif';
     const rawName = player ? player.name : "待入驻";
-    const displayName = rawName.length > 5 ? `${rawName.slice(0, 4)}…` : rawName;
-    ctx.fillText(displayName, 758, 996);
+    const fitted = fitCanvasLabel(ctx, rawName, 326, 44, 28, 600);
+    ctx.font = `600 ${fitted.fontPx}px "Microsoft YaHei UI", sans-serif`;
+    ctx.fillText(fitted.text, 698, 996);
 
     ctx.restore();
   }
@@ -823,12 +943,12 @@ export class NetbarCanvas {
   }
 
   private renderOverlays(ctx: CanvasRenderingContext2D, t: number, patrolX: number): void {
-    const W = HALL_W;
+    const W = this.hallWidth;
     if (t < this.bossSpeechUntil) {
       const text = this.bossSpeech;
       ctx.font = '600 13px "Microsoft YaHei UI", sans-serif';
       const tw = ctx.measureText(text).width;
-      const bx = Math.min(W - tw - 28, Math.max(480, 896 + patrolX));
+      const bx = Math.min(W - tw - 28, Math.max(480, Math.round(896 * (W / HALL_BASE_W)) + patrolX));
       const by = 82;
       drawRoundRect(ctx, bx, by, tw + 24, 32, 8, "rgba(246, 238, 220, 0.96)", "#4a3926", 1.6);
       ctx.fillStyle = "#2b2015";

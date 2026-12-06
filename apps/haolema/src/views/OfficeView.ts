@@ -90,7 +90,7 @@ export class OfficeView {
       canKudosTarget,
       eng?.completedQuestCount,
       eng?.totalQuestCount,
-      eng?.quests.map((q) => `${q.key}:${q.done}`),
+      (eng?.quests ?? []).map((q) => `${q.key}:${q.done}`),
     ]);
     const dockEl = this.mount.querySelector<HTMLElement>("[data-office-dock]");
     if (dockEl && dockSig !== this.lastDockSig) {
@@ -117,7 +117,7 @@ export class OfficeView {
       const questsHtml = eng
         ? `<div class="dock-quests">
             <span class="dock-quest-progress">任务 ${eng.completedQuestCount}/${eng.totalQuestCount}</span>
-            ${eng.quests
+            ${(eng.quests ?? [])
               .map(
                 (q) => `<button type="button" class="dock-quest-chip ${q.done ? "is-done" : ""}" data-quest-key="${escapeHTML(q.key)}" title="${escapeHTML(q.description)}">
                   ${q.done ? icon(CheckCircle2, 12) : icon(Sparkles, 12)}

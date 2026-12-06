@@ -1,5 +1,13 @@
 export type ThemeMode = "light" | "dark" | "pearl" | "ocean";
-export type PaletteId = "black-gold" | "liquid-glass" | "wasteland-industrial" | "neutral-black";
+export type PaletteId =
+  | "black-gold"
+  | "liquid-glass"
+  | "wasteland-industrial"
+  | "neutral-black"
+  | "vermilion"
+  | "mineral"
+  | "cobalt"
+  | "iris";
 export type AppTab = "office" | "workstation" | "lottery";
 export type RankingPeriod = "today" | "week" | "month";
 export type HorseMode = "working" | "gaming" | "sleep" | "overdrive";

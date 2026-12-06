@@ -3,8 +3,8 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import UiThemeSwitcher from '../UiThemeSwitcher.vue'
 import {
-  initializePearlAppearance, pearlDark, pearlFontPixels, pearlFontSize, pearlPalette,
-  setPearlFontSize, setPearlPalette,
+  initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlFontPixels, pearlFontSize, pearlPalette,
+  resetPearlAppearance, setPearlFontSize, setPearlPalette,
 } from '@/ui/pearl/appearance'
 
 const mounted: ReturnType<typeof mount>[] = []
@@ -17,6 +17,7 @@ function render() {
 beforeEach(() => {
   localStorage.clear()
   document.documentElement.classList.remove('dark')
+  resetPearlAppearance()
   initializePearlAppearance()
 })
 afterEach(() => {
@@ -26,20 +27,43 @@ afterEach(() => {
 })
 
 describe('unified Pearl appearance controls', () => {
-  it('offers four style families with layout hints and persists the selected style', async () => {
+  it('offers eight style families with layout bundles and persists the selected style', async () => {
     const wrapper = render()
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
-    const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.pearl-palette-option'))
-    expect(choices).toHaveLength(4)
-    expect(choices.map(item => item.querySelector('strong')?.textContent?.trim())).toEqual(['黑金奢曜', '液态琉璃', '废土工业', '瑞士极简'])
+    const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-palette-card'))
+    expect(choices).toHaveLength(8)
+    expect(choices.map(item => item.querySelector('.ui-ap-card-name')?.textContent?.trim())).toEqual([
+      '黑金奢曜',
+      '液态琉璃',
+      '废土工业',
+      '瑞士极简',
+      '和纸朱印',
+      '烟岚石青',
+      '深海钴蓝',
+      '暮紫星云',
+    ])
     await new DOMWrapper(choices[2]).trigger('click')
     expect(pearlPalette.value).toBe('wasteland-industrial')
     expect(localStorage.getItem('ohlao:pearl:palette')).toBe('wasteland-industrial')
     expect(document.documentElement.dataset.palette).toBe('wasteland-industrial')
     expect(document.documentElement.dataset.uiTheme).toBe('pearl')
     expect(choices[2].getAttribute('aria-pressed')).toBe('true')
+    await new DOMWrapper(choices[4]).trigger('click')
+    expect(pearlPalette.value).toBe('vermilion')
+    expect(document.documentElement.dataset.palette).toBe('vermilion')
     expect(document.querySelectorAll('[data-theme-choice]')).toHaveLength(0)
+
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-tab'))
+    await new DOMWrapper(tabs[1]).trigger('click')
+    await flushPromises()
+    const designs = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-design-grid .ui-ap-card'))
+    expect(designs.length).toBeGreaterThanOrEqual(6)
+    await new DOMWrapper(designs[1]).trigger('click')
+    expect(pearlDecoration.value).toBe('paper')
+    const densities = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-density-grid .ui-ap-card'))
+    await new DOMWrapper(densities[1]).trigger('click')
+    expect(pearlDensity.value).toBe('compact')
   })
 
   it('changes only the font scale and provides a persisted reset', async () => {

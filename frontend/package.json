@@ -16,6 +16,11 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@ai-design-system/effects": "file:./vendor/ai-design-system-effects-1.13.0.tgz",
+    "@ai-design-system/stream": "file:./vendor/ai-design-system-stream-1.13.0.tgz",
+    "@ai-design-system/styles": "file:./vendor/ai-design-system-styles-1.13.0.tgz",
+    "@ai-design-system/tokens": "file:./vendor/ai-design-system-tokens-1.13.0.tgz",
+    "@ai-design-system/ui": "file:./vendor/ai-design-system-ui-1.13.0.tgz",
     "@internationalized/date": "3.12.4",
     "@fontsource-variable/geist": "5.3.0",
     "@lucide/vue": "1.70.0",
@@ -68,6 +73,11 @@
   },
   "pnpm": {
     "overrides": {
+      "@ai-design-system/effects": "file:./vendor/ai-design-system-effects-1.13.0.tgz",
+      "@ai-design-system/stream": "file:./vendor/ai-design-system-stream-1.13.0.tgz",
+      "@ai-design-system/styles": "file:./vendor/ai-design-system-styles-1.13.0.tgz",
+      "@ai-design-system/tokens": "file:./vendor/ai-design-system-tokens-1.13.0.tgz",
+      "@ai-design-system/ui": "file:./vendor/ai-design-system-ui-1.13.0.tgz",
       "js-cookie": "3.0.7",
       "form-data@<4.0.6": ">=4.0.6",
       "postcss@<8.5.18": ">=8.5.18",

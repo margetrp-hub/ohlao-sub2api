@@ -1,6 +1,9 @@
+import "@ai-design-system/styles/tokens.css";
+import "@ai-design-system/styles/effects.css";
 import "./styles/theme.css";
 import "./styles/app.css";
 
+import { enableAutoHideScrollbars } from "@ai-design-system/effects";
 import { PointsDrawer } from "./components/PointsDrawer";
 import { RankingSidebar } from "./components/RankingSidebar";
 import { TopNav } from "./components/TopNav";
@@ -37,11 +40,12 @@ const root = document.querySelector<HTMLElement>("#app");
 if (!root) {
   throw new Error("Missing #app mount node");
 }
+enableAutoHideScrollbars({ root });
 
 root.innerHTML = `
   <div class="game-shell">
     <section class="playfield" aria-label="网吧交互舞台">
-      <div data-mount-nav></div>
+      <header class="playfield-header" data-mount-nav></header>
       <div class="playfield-panes" data-mount-main>
         <div class="playfield-pane" data-pane="office"></div>
         <div class="playfield-pane" data-pane="workstation" hidden></div>

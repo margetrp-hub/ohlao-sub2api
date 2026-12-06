@@ -1,13 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { formatTokens, normalizePeriod, normalizeTab, normalizeTheme } from "../core/runtime";
+import { formatTokens, normalizePalette, normalizePeriod, normalizeTab, normalizeTheme } from "../core/runtime";
 import { formatLotteryReason } from "../views/LotteryView";
 
 describe("runtime helpers", () => {
   it("normalizes theme, tab, and period with safe defaults", () => {
     expect(normalizeTheme("PEARL")).toBe("pearl");
-    expect(normalizeTheme("ocean")).toBe("ocean");
+    expect(normalizeTheme("pearl")).toBe("pearl");
     expect(normalizeTheme("dark")).toBe("dark");
     expect(normalizeTheme("invalid")).toBe("light");
+
+    for (const p of [
+      "black-gold",
+      "liquid-glass",
+      "wasteland-industrial",
+      "neutral-black",
+      "vermilion",
+      "mineral",
+      "cobalt",
+      "iris",
+    ]) {
+      expect(normalizePalette(p)).toBe(p);
+    }
+    expect(normalizePalette("unknown-palette")).toBe("black-gold");
 
     expect(normalizeTab("lottery")).toBe("lottery");
     expect(normalizeTab("workstation")).toBe("workstation");

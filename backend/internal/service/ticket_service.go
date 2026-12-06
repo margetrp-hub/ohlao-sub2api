@@ -969,14 +969,7 @@ func (s *TicketService) ReplyAsSubsiteOwner(ctx context.Context, subsiteID, owne
 		return nil, ErrTicketClosed
 	}
 
-	resolvedNext := ticket.Status
-	if !isInternalNote {
-		if isValidTicketStatus(nextStatus) {
-			resolvedNext = strings.ToLower(strings.TrimSpace(nextStatus))
-		} else if ticket.Status == TicketStatusOpen || ticket.Status == TicketStatusInProgress {
-			resolvedNext = TicketStatusWaitingUser
-		}
-	}
+	resolvedNext := resolveStaffReplyNextStatus(ticket.Status, nextStatus, isInternalNote)
 	var setUserUnread, setStaffUnread *bool
 	f := false
 	setStaffUnread = &f
@@ -1000,6 +993,19 @@ func (s *TicketService) ReplyAsSubsiteOwner(ctx context.Context, subsiteID, owne
 		s.notifyUserOnStaffReplyAsync(ctx, ticket.ID, ticket.TicketNo, ticket.Subject, cleanBody, resolvedNext)
 	}
 	return msg, nil
+}
+
+// resolveStaffReplyNextStatus resolves the target status after a staff reply or internal note:
+// an explicit valid nextStatus always transitions the ticket, while omitting it only auto-advances
+// non-internal replies from open/in_progress to waiting_user.
+func resolveStaffReplyNextStatus(currentStatus, requestedNext string, isInternalNote bool) string {
+	if isValidTicketStatus(requestedNext) {
+		return strings.ToLower(strings.TrimSpace(requestedNext))
+	}
+	if !isInternalNote && (currentStatus == TicketStatusOpen || currentStatus == TicketStatusInProgress) {
+		return TicketStatusWaitingUser
+	}
+	return currentStatus
 }
 
 func (s *TicketService) UpdateSubsiteTicketStatus(ctx context.Context, subsiteID, ticketID int64, status string) (*SupportTicket, error) {
@@ -1091,14 +1097,7 @@ func (s *TicketService) ReplyAsAdmin(ctx context.Context, adminUserID, ticketID 
 		return nil, ErrTicketClosed
 	}
 
-	resolvedNext := ticket.Status
-	if !isInternalNote {
-		if isValidTicketStatus(nextStatus) {
-			resolvedNext = strings.ToLower(strings.TrimSpace(nextStatus))
-		} else if ticket.Status == TicketStatusOpen || ticket.Status == TicketStatusInProgress {
-			resolvedNext = TicketStatusWaitingUser
-		}
-	}
+	resolvedNext := resolveStaffReplyNextStatus(ticket.Status, nextStatus, isInternalNote)
 	var setUserUnread, setStaffUnread *bool
 	f := false
 	setStaffUnread = &f

@@ -7,7 +7,7 @@ vi.mock('vue-router', () => ({
 }))
 
 describe('PearlGameView iframe sandbox', () => {
-  it('applies minimal sandbox and strict referrer policy on the embedded game frame', () => {
+  it('applies minimal sandbox and strict referrer policy on the embedded game frame', async () => {
     const wrapper = mount(PearlGameView, {
       global: {
         stubs: {
@@ -19,6 +19,27 @@ describe('PearlGameView iframe sandbox', () => {
     expect(frame.attributes('src')).toBe('/game/')
     expect(frame.attributes('sandbox')).toBe('allow-scripts allow-same-origin allow-forms')
     expect(frame.attributes('referrerpolicy')).toBe('no-referrer')
+
+    document.documentElement.setAttribute('data-ui-theme', 'pearl')
+    document.documentElement.setAttribute('data-palette', 'liquid-glass')
+    document.documentElement.setAttribute('data-theme', 'dark')
+    const postMessage = vi.fn()
+    Object.defineProperty(frame.element, 'contentWindow', {
+      value: { postMessage },
+      configurable: true,
+    })
+    await frame.trigger('load')
+    expect(postMessage).toHaveBeenCalledWith(
+      {
+        type: 'ohlao:theme',
+        theme: 'dark',
+        scheme: 'dark',
+        palette: 'liquid-glass',
+        uiTheme: 'pearl',
+      },
+      window.location.origin,
+    )
+
     wrapper.unmount()
   })
 })

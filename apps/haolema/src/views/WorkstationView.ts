@@ -85,13 +85,13 @@ export class WorkstationView {
     const sig = JSON.stringify([
       eng?.myPracticeBest,
       eng?.myPracticeWeekBest,
-      eng?.quests.find((q) => q.key === "practice_clear")?.done,
-      eng?.practiceLeaderboard.map((r) => `${r.userId}:${r.score}`),
+      (eng?.quests ?? []).find((q) => q.key === "practice_clear")?.done,
+      (eng?.practiceLeaderboard ?? []).map((r) => `${r.userId}:${r.score}`),
     ]);
     const boardEl = this.mount.querySelector<HTMLElement>("[data-ws-board]");
     if (boardEl && sig !== this.lastBoardSig) {
       this.lastBoardSig = sig;
-      const clearedToday = eng?.quests.find((q) => q.key === "practice_clear")?.done ?? false;
+      const clearedToday = (eng?.quests ?? []).find((q) => q.key === "practice_clear")?.done ?? false;
       const list = eng?.practiceLeaderboard ?? [];
       boardEl.innerHTML = `
         <div class="ws-board-head">

@@ -11,6 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ai-design-system/effects": "file:./vendor/ai-design-system-effects-1.13.0.tgz",
+    "@ai-design-system/styles": "file:./vendor/ai-design-system-styles-1.13.0.tgz",
+    "@ai-design-system/tokens": "file:./vendor/ai-design-system-tokens-1.13.0.tgz",
     "lucide": "^1.41.0"
   },
   "devDependencies": {

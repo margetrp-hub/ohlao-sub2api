@@ -51,6 +51,10 @@ export default {
       priorityLabel: '优先级',
       nextStatusLabel: '回复后流转状态',
       updateSuccess: '工单状态已更新',
+      closeTicketNow: '直接关闭工单',
+      reopenTicket: '重新打开',
+      keepCurrentStatus: '保持当前状态',
+      closedBanner: '此工单已关闭，用户与团队均无法继续发送回复。',
     },
     workspace: {
       tabLabel: '工单处理',

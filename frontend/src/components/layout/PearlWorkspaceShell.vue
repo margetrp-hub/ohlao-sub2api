@@ -20,6 +20,7 @@ import { useUiTheme } from '@/theme/ui-theme-registry'
 import { pageFamilyFor } from '@/theme/page-composition'
 import AppSidebar from './AppSidebar.vue'
 import PearlHeader from '@/ui/pearl/components/PearlHeader.vue'
+import { usePearlCraftEffects } from '@/ui/pearl/composables/usePearlCraftEffects'
 import { workspaceShellKey } from './workspaceShell'
 const PearlCommandPalette = defineAsyncComponent(() => import('@/ui/pearl/components/PearlCommandPalette.vue'))
 const appStore = useAppStore()
@@ -30,6 +31,7 @@ const commandOpen = ref(false)
 const fullscreen = computed(() => route.name === 'AdminOps' && ['1', 'true'].includes(String(route.query.fullscreen)))
 const authStore = useAuthStore()
 useUiTheme()
+usePearlCraftEffects(shellRef)
 const pageFamily = computed(() => pageFamilyFor(String(route.name || '')))
 const { replayTour } = useOnboardingTour({ storageKey: authStore.isAdmin ? 'admin_guide' : 'user_guide', autoStart: true })
 provide(workspaceShellKey, { replayTour })
