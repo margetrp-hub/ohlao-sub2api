@@ -314,7 +314,7 @@ export class LotteryView {
                     return `<div class="redeem-item">
                       <div>
                         <strong>${escapeHTML(item.label)}</strong>
-                        <small>${escapeHTML(item.detail || `+$${item.reward_usd.toFixed(2)} 账户余额`)}</small>
+                        <small>${escapeHTML(item.detail || `+$${Number(item.reward_usd ?? 0).toFixed(2)} 账户余额`)}</small>
                       </div>
                       <button type="button" class="btn-secondary btn-sm" data-redeem-id="${escapeHTML(item.id)}" ${disabled ? "disabled" : ""}>
                         ${busy ? "兑换中…" : `${item.cost_points} 积分兑换`}
@@ -368,7 +368,7 @@ export class LotteryView {
                     (pz) => `<div class="pool-item kind-${escapeHTML(pz.kind)}">
                       <div class="pool-top">
                         <strong>${escapeHTML(pz.label)}</strong>
-                        <span>${pz.probabilityPercent.toFixed(1)}%</span>
+                        <span>${Number(pz.probabilityPercent ?? 0).toFixed(1)}%</span>
                       </div>
                       <small>${escapeHTML(pz.detail || "")} ${
                         pz.dailyStock > 0 ? `· 日限 ${pz.dailyStock} 份` : ""

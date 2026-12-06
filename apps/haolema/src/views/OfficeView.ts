@@ -3,18 +3,17 @@ import {
   CheckCircle2,
   Coffee,
   Flame,
-  RotateCcw,
   Sparkles,
   Terminal,
 } from "lucide";
 import { escapeHTML, icon } from "../components/icons";
 import { formatTokens, navigateHost } from "../core/runtime";
 import type { AppState } from "../core/store";
-import type { CyberForgeStage } from "../engine/forge/CyberForgeStage";
+import type { NetbarCanvas } from "../engine/netbar/NetbarCanvas";
 import type { AppTab, Player } from "../types";
 
 export class OfficeView {
-  private stage: CyberForgeStage | null = null;
+  private stage: NetbarCanvas | null = null;
   private hostEl: HTMLElement | null = null;
   private latestPlayers: Player[] = [];
   private latestSelectedRank = 1;
@@ -59,12 +58,9 @@ export class OfficeView {
           <div class="office-stage-wrap">
             <div class="office-stage" data-netbar-stage></div>
             <div class="office-hud-top">
-              <span class="hud-chip">${icon(Terminal, 13)} <span>分站算力工坊 · 拖拽环视 / 点击工位或牛老板互动</span></span>
+              <span class="hud-chip">${icon(Terminal, 13)} <span>分站独立工位实时映射 · 点击工位或牛老板互动</span></span>
               <div class="hud-right-group">
                 <span class="hud-chip" data-boss-hits>摸老板 ${state.bossHits} 次</span>
-                <button type="button" class="hud-chip hud-chip-btn" data-forge-reset title="重置 3D 视角">
-                  ${icon(RotateCcw, 12)} <span>重置视角</span>
-                </button>
               </div>
             </div>
             <div class="office-stage-fallback" data-netbar-err hidden></div>
@@ -74,9 +70,6 @@ export class OfficeView {
         </section>
       `;
       this.hostEl = this.mount.querySelector("[data-netbar-stage]");
-      this.mount.querySelector("[data-forge-reset]")?.addEventListener("click", () => {
-        this.stage?.resetView();
-      });
       void this.bootStage();
     }
 
@@ -235,7 +228,7 @@ export class OfficeView {
 
   private async bootStage(): Promise<void> {
     if (!this.hostEl) return;
-    const { CyberForgeStage } = await import("../engine/forge/CyberForgeStage");
+    const { NetbarCanvas } = await import("../engine/netbar/NetbarCanvas");
     if (!this.mounted || !this.hostEl) return;
 
     const latestPlayers = this.latestPlayers;
@@ -245,7 +238,7 @@ export class OfficeView {
     );
     this.lastSelected = latestRank;
 
-    const instance = new CyberForgeStage(this.hostEl, {
+    const instance = new NetbarCanvas(this.hostEl, {
       onPlayerSelect: (player) => this.handlers.onPlayerSelect(player),
       onBossHit: (hits) => this.handlers.onBossHit(hits),
       onError: (msg) => {
@@ -258,7 +251,7 @@ export class OfficeView {
     });
     this.stage = instance;
     await instance.init(latestPlayers, latestRank);
-    // Sync once more in case ranking resolved during WebGL setup
+    // Sync once more in case ranking resolved while loading pixel textures
     if (this.mounted && this.stage === instance) {
       const currentSig = JSON.stringify(
         this.latestPlayers.map((p) => `${p.rank}:${p.name}:${p.tokens}:${p.mode}`),

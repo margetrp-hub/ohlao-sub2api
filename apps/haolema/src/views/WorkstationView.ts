@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowLeft,
   Award,
   Coffee,
   Gamepad2,
@@ -13,18 +14,20 @@ import {
 import { escapeHTML, icon } from "../components/icons";
 import { soundEngine } from "../core/sound";
 import type { AppState } from "../core/store";
+import { PracticeScene } from "../practice/PracticeScene";
 import { SlackRound, type RoundSnapshot } from "../practice/rules";
 import { RunnerCanvasRenderer } from "../practice/runnerRenderer";
 import { TokenRunnerRound, type RunnerSnapshot } from "../practice/runnerRules";
-import { StealthCanvasRenderer } from "../practice/stealthRenderer";
 
 type ArcadeMode = "stealth" | "runner";
+type InputMode = "hold" | "toggle";
 
 export class WorkstationView {
   private mode: ArcadeMode = "stealth";
+  private inputMode: InputMode = "hold";
   private stealthRound: SlackRound | null = null;
   private runnerRound: TokenRunnerRound | null = null;
-  private stealthRenderer: StealthCanvasRenderer | null = null;
+  private practiceScene: PracticeScene | null = null;
   private runnerRenderer: RunnerCanvasRenderer | null = null;
 
   private raf = 0;
@@ -92,7 +95,7 @@ export class WorkstationView {
       const list = eng?.practiceLeaderboard ?? [];
       boardEl.innerHTML = `
         <div class="ws-board-head">
-          <div>${icon(Trophy, 15)} <strong>本周极客街机手速榜（双模式互通 · 本站隔离）</strong></div>
+          <div>${icon(Trophy, 15)} <strong>本周摸鱼手速榜（双模式互通 · 本站隔离）</strong></div>
           <span class="ws-quest-pill ${clearedToday ? "is-done" : ""}">
             ${icon(Award, 13)} ${clearedToday ? "今日 500 分达标奖励 +8 积分已领取" : "任意模式单局满 500 分即领 +8 积分"}
           </span>
@@ -100,8 +103,8 @@ export class WorkstationView {
         ${
           list.length === 0
             ? `<div class="ws-board-empty-card is-compact">
-                <strong>本周极客街机榜暂虚席以待</strong>
-                <p>任选「潜行摸鱼王」或「算力狂飙赛」，单局达成 <b>500</b> 分即可领取每日 <b>+8</b> 积分奖励并登榜！</p>
+                <strong>本周摸鱼手速榜暂虚席以待</strong>
+                <p>在像素工位练兵场完成 60 秒挑战，单局安全入账满 <b>500</b> 分即可领取每日 <b>+8</b> 积分并登榜！</p>
               </div>`
             : `<div class="ws-board-grid">
                 ${list
@@ -128,7 +131,8 @@ export class WorkstationView {
     window.removeEventListener("keyup", this.onKeyUp);
     this.stealthRound = null;
     this.runnerRound = null;
-    this.stealthRenderer = null;
+    this.practiceScene?.destroy();
+    this.practiceScene = null;
     this.runnerRenderer = null;
     this.mounted = false;
     this.mount.innerHTML = "";
@@ -139,29 +143,29 @@ export class WorkstationView {
       <section class="workstation-view">
         <div class="ws-card">
           <div class="ws-arcade-topbar">
-            <div class="ws-mode-switch" role="tablist" aria-label="街机玩法模式">
+            <div class="ws-mode-switch" role="tablist" aria-label="练兵场玩法">
               <button type="button" class="ws-mode-btn is-active" data-arcade-mode="stealth">
-                ${icon(Coffee, 14)} <span>潜行摸鱼王</span>
+                ${icon(Coffee, 14)} <span>个人工位摸鱼</span>
               </button>
               <button type="button" class="ws-mode-btn" data-arcade-mode="runner">
-                ${icon(Zap, 14)} <span>算力狂飙赛</span>
+                ${icon(Zap, 14)} <span>马仔接币冲刺</span>
               </button>
             </div>
 
             <div class="ws-metrics-strip">
-              <div class="ws-metric-chip"><span>安全分</span><strong data-ws-banked>0</strong></div>
-              <div class="ws-metric-chip"><span data-ws-aux-label>悬浮分</span><strong data-ws-pending>0</strong></div>
+              <div class="ws-metric-chip"><span>保住分</span><strong data-ws-banked>0</strong></div>
+              <div class="ws-metric-chip"><span data-ws-aux-label>暂存分</span><strong data-ws-pending>0</strong></div>
               <div class="ws-metric-chip"><span>倍率</span><strong data-ws-mult>x1.0</strong></div>
-              <div class="ws-metric-chip"><span>倒计时</span><strong data-ws-time>60.0s</strong></div>
+              <div class="ws-metric-chip"><span>剩余时间</span><strong data-ws-time>60.0s</strong></div>
               <div class="ws-metric-chip"><span>最高</span><strong data-ws-best>${Math.round(this.bestScore)}</strong></div>
             </div>
 
             <div class="ws-top-controls">
               <button type="button" class="btn-primary btn-sm" data-ws-start>
-                ${icon(Play, 14)} <span>开始挑战</span>
+                ${icon(Play, 14)} <span>摸鱼一局</span>
               </button>
               <button type="button" class="btn-secondary btn-sm" data-ws-reset disabled>
-                ${icon(RotateCcw, 14)} <span>中止</span>
+                ${icon(RotateCcw, 14)} <span>结束本局</span>
               </button>
             </div>
           </div>
@@ -169,31 +173,66 @@ export class WorkstationView {
           <div class="arcade-stage-card">
             <div class="arcade-hud-bar" data-ws-boss data-state="away">
               <span class="ws-radar-ring" aria-hidden="true"></span>
-              <span class="ws-boss-copy" data-ws-boss-text>${icon(ShieldCheck, 15)} <span>潜行摸鱼王：按住屏幕或 <kbd>Space</kbd> 摸鱼攒分，老板巡逻前松手锁分！</span></span>
+              <span class="ws-boss-copy" data-ws-boss-text>${icon(ShieldCheck, 15)} <span>像素个人工位已就绪：按住屏幕或 <kbd>Space</kbd> 切游戏屏摸鱼，牛老板巡场前松手保分！</span></span>
               <span class="ws-submeta" data-ws-submeta>单局满 500 分即领 +8 积分</span>
             </div>
 
             <div class="arcade-canvas-box">
-              <canvas class="arcade-canvas" data-arcade-canvas></canvas>
+              <div class="practice-pixi-host" data-practice-stage></div>
+              <canvas class="arcade-canvas" data-runner-canvas hidden></canvas>
+
+              <div class="practice-loading-mask" data-practice-loading>像素工位开机中…</div>
+
               <div class="arcade-start-overlay" data-arcade-overlay>
                 <div class="arcade-overlay-card">
-                  <div class="overlay-badge">${icon(Gamepad2, 16)} <span data-overlay-title>模式 A · 潜行摸鱼王</span></div>
-                  <p data-overlay-desc>按住空格或画布切换至游戏屏叠倍率，及时点破金色暴击球；发现牛老板红灯靠近立刻松手，缓冲 1.0 秒安全锁入金库！</p>
+                  <div class="overlay-badge">${icon(Gamepad2, 16)} <span data-overlay-title>个人工位摸鱼 · 60 秒</span></div>
+                  <p data-overlay-desc>在复古像素电脑桌前按住空格或画面切换成摸鱼游戏，记得抢点金色 +55 灵感球；听到牛老板脚步声立刻松手回代码屏保住分数！</p>
                   <button type="button" class="btn-primary" data-overlay-start>
                     ${icon(Play, 16)} <span>开始 60 秒挑战</span>
                   </button>
                 </div>
               </div>
+
+              <div class="practice-receipt-backdrop" data-receipt-modal hidden>
+                <div class="practice-receipt">
+                  <div class="practice-receipt-top">
+                    <span>OH! 薅乐马</span>
+                    <span>下班小票 / 60s</span>
+                  </div>
+                  <h3>打卡下班</h3>
+                  <span class="practice-receipt-caption">本局保住总分</span>
+                  <strong data-receipt-score>0</strong>
+                  <div class="practice-receipt-verdict" data-receipt-verdict></div>
+                  <dl>
+                    <div><dt>最高单次保分</dt><dd data-receipt-largest>0</dd></div>
+                    <div><dt>成功保分</dt><dd data-receipt-banks>0 次</dd></div>
+                    <div><dt>被老板抓到</dt><dd data-receipt-catches>0 次</dd></div>
+                  </dl>
+                  <div class="practice-receipt-barcode" aria-hidden="true"></div>
+                  <div class="practice-receipt-actions">
+                    <button type="button" class="btn-primary btn-sm" data-receipt-retry>
+                      ${icon(RotateCcw, 14)} <span>再来一局</span>
+                    </button>
+                    <button type="button" class="btn-secondary btn-sm" data-receipt-close>
+                      ${icon(ArrowLeft, 14)} <span>回工位</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="arcade-footer-controls" data-arcade-footer>
+              <fieldset class="ws-input-mode" data-input-mode-group aria-label="摸鱼操作方式">
+                <label><input type="radio" name="ws-input-mode" value="hold" checked><span>按住</span></label>
+                <label><input type="radio" name="ws-input-mode" value="toggle"><span>切换</span></label>
+              </fieldset>
               <button type="button" class="btn-slack" data-ws-slack disabled>
-                ${icon(Coffee, 15)} <span>按住摸鱼（或按住 Space）</span>
+                ${icon(Coffee, 15)} <span data-slack-label>按住摸鱼（或 Space）</span>
               </button>
               <button type="button" class="btn-secondary" data-ws-orb disabled>
-                ${icon(Sparkles, 15)} <span>击破暴击球 (<kbd>E</kbd>)</span>
+                ${icon(Sparkles, 15)} <span>灵感暴击 (<kbd>E</kbd>)</span>
               </button>
-              <span class="arcade-control-tip" data-arcade-tip>提示：直接点击画布内出现的金色暴击球也可 +55 分</span>
+              <span class="arcade-control-tip" data-arcade-tip>提示：直接点击画布上的金色灵感球也可抢 +55 分</span>
             </div>
           </div>
 
@@ -202,9 +241,28 @@ export class WorkstationView {
       </section>
     `;
 
-    const canvas = this.mount.querySelector<HTMLCanvasElement>("[data-arcade-canvas]")!;
-    this.stealthRenderer = new StealthCanvasRenderer(canvas);
-    this.runnerRenderer = new RunnerCanvasRenderer(canvas);
+    const practiceHost = this.mount.querySelector<HTMLElement>("[data-practice-stage]")!;
+    const runnerCanvas = this.mount.querySelector<HTMLCanvasElement>("[data-runner-canvas]")!;
+    const loadingMask = this.mount.querySelector<HTMLElement>("[data-practice-loading]")!;
+
+    this.practiceScene = new PracticeScene(practiceHost, {
+      onOrbClaim: (pts) => {
+        if (!this.stealthRound) return;
+        soundEngine.playPickup(2);
+        const snap = this.stealthRound.claimBonus(pts, performance.now());
+        this.paintStealth(snap);
+      },
+    });
+    void this.practiceScene
+      .load()
+      .then(() => {
+        loadingMask.hidden = true;
+      })
+      .catch(() => {
+        loadingMask.textContent = "像素工位素材加载失败，请刷新重试";
+      });
+
+    this.runnerRenderer = new RunnerCanvasRenderer(runnerCanvas);
 
     this.mount.querySelectorAll<HTMLButtonElement>("[data-arcade-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -213,60 +271,77 @@ export class WorkstationView {
       });
     });
 
+    this.mount
+      .querySelector("[data-input-mode-group]")
+      ?.addEventListener("change", (e) => {
+        const val = (e.target as HTMLInputElement).value as InputMode;
+        if (val !== "hold" && val !== "toggle") return;
+        this.pointerDownSlacking = false;
+        this.inputMode = val;
+        if (this.stealthRound) this.setSlacking(false);
+        this.syncSlackBtnLabel();
+      });
+
     this.mount.querySelector("[data-ws-start]")?.addEventListener("click", () => this.startRound());
     this.mount.querySelector("[data-overlay-start]")?.addEventListener("click", () => this.startRound());
     this.mount.querySelector("[data-ws-reset]")?.addEventListener("click", () => this.abortRound());
     this.mount.querySelector("[data-ws-orb]")?.addEventListener("click", () => this.triggerOrbHit());
+    this.mount.querySelector("[data-receipt-retry]")?.addEventListener("click", () => {
+      this.hideReceipt();
+      this.startRound();
+    });
+    this.mount.querySelector("[data-receipt-close]")?.addEventListener("click", () => {
+      this.hideReceipt();
+      this.setOverlayVisible(true);
+    });
 
     const slackBtn = this.mount.querySelector<HTMLButtonElement>("[data-ws-slack]");
     slackBtn?.addEventListener("pointerdown", () => {
+      if (this.inputMode !== "hold") return;
       this.pointerDownSlacking = true;
       this.setSlacking(true);
     });
     const endSlack = () => {
-      if (!this.pointerDownSlacking) return;
+      if (this.inputMode !== "hold" || !this.pointerDownSlacking) return;
       this.pointerDownSlacking = false;
       this.setSlacking(false);
     };
     slackBtn?.addEventListener("pointerup", endSlack);
     slackBtn?.addEventListener("pointerleave", endSlack);
     slackBtn?.addEventListener("pointercancel", endSlack);
+    slackBtn?.addEventListener("click", () => {
+      if (this.inputMode !== "toggle" || !this.stealthRound) return;
+      this.setSlacking(!this.stealthRound.snapshot().slacking);
+    });
 
-    // Direct canvas interaction for both modes
-    canvas.addEventListener("pointerdown", (e) => {
-      const rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const nx = (e.clientX - rect.left) / rect.width;
-      const ny = (e.clientY - rect.top) / rect.height;
-
-      if (this.mode === "runner") {
-        this.pointerNormX = nx;
-        return;
-      }
-      if (this.stealthRound && this.stealthRenderer) {
-        const orbPts = this.stealthRenderer.hitOrb(nx, ny);
-        if (orbPts > 0) {
-          soundEngine.playPickup(2);
-          this.stealthRound.claimBonus(orbPts, performance.now());
-          return;
-        }
+    // 允许直接在像素工位画布上按住/切换摸鱼
+    practiceHost.addEventListener("pointerdown", () => {
+      if (this.mode !== "stealth" || !this.stealthRound) return;
+      if (this.inputMode === "toggle") {
+        this.setSlacking(!this.stealthRound.snapshot().slacking);
+      } else {
         this.pointerDownSlacking = true;
         this.setSlacking(true);
       }
     });
-    canvas.addEventListener("pointermove", (e) => {
+    practiceHost.addEventListener("pointerup", endSlack);
+    practiceHost.addEventListener("pointerleave", endSlack);
+    practiceHost.addEventListener("pointercancel", endSlack);
+
+    // 跑酷模式直接点击/滑动跑道
+    runnerCanvas.addEventListener("pointerdown", (e) => {
+      if (this.mode !== "runner") return;
+      const rect = runnerCanvas.getBoundingClientRect();
+      if (rect.width > 0) this.pointerNormX = (e.clientX - rect.left) / rect.width;
+    });
+    runnerCanvas.addEventListener("pointermove", (e) => {
       if (this.mode !== "runner" || !this.runnerRound) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width > 0) {
-        this.pointerNormX = (e.clientX - rect.left) / rect.width;
-      }
+      const rect = runnerCanvas.getBoundingClientRect();
+      if (rect.width > 0) this.pointerNormX = (e.clientX - rect.left) / rect.width;
     });
-    canvas.addEventListener("pointerleave", () => {
+    runnerCanvas.addEventListener("pointerleave", () => {
       this.pointerNormX = null;
-      endSlack();
     });
-    canvas.addEventListener("pointerup", endSlack);
-    canvas.addEventListener("pointercancel", endSlack);
 
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
@@ -278,9 +353,8 @@ export class WorkstationView {
 
   private switchMode(next: ArcadeMode): void {
     soundEngine.playClick();
-    if (this.isPlaying()) {
-      this.abortRound();
-    }
+    if (this.isPlaying()) this.abortRound();
+    this.hideReceipt();
     this.mode = next;
     this.stealthRound = null;
     this.runnerRound = null;
@@ -291,43 +365,71 @@ export class WorkstationView {
     this.setOverlayVisible(true);
   }
 
+  private syncSlackBtnLabel(): void {
+    const label = this.mount.querySelector<HTMLElement>("[data-slack-label]");
+    if (!label) return;
+    const snap = this.stealthRound?.snapshot();
+    if (snap && snap.recovery > 0) {
+      label.textContent = "整理工位中…";
+      return;
+    }
+    if (this.inputMode === "toggle") {
+      label.textContent = snap?.slacking ? "切换回代码屏" : "点击开始摸鱼";
+    } else {
+      label.textContent = snap?.slacking ? "松开回代码屏" : "按住摸鱼（或 Space）";
+    }
+  }
+
   private syncModeUI(): void {
     this.mount.querySelectorAll<HTMLButtonElement>("[data-arcade-mode]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.arcadeMode === this.mode);
     });
+    const practiceHost = this.mount.querySelector<HTMLElement>("[data-practice-stage]");
+    const runnerCanvas = this.mount.querySelector<HTMLCanvasElement>("[data-runner-canvas]");
     const auxLabel = this.mount.querySelector<HTMLElement>("[data-ws-aux-label]");
     const overlayTitle = this.mount.querySelector<HTMLElement>("[data-overlay-title]");
     const overlayDesc = this.mount.querySelector<HTMLElement>("[data-overlay-desc]");
+    const inputModeGroup = this.mount.querySelector<HTMLElement>("[data-input-mode-group]");
     const slackBtn = this.mount.querySelector<HTMLElement>("[data-ws-slack]");
     const orbBtn = this.mount.querySelector<HTMLElement>("[data-ws-orb]");
     const tip = this.mount.querySelector<HTMLElement>("[data-arcade-tip]");
     const bossText = this.mount.querySelector<HTMLElement>("[data-ws-boss-text]");
+    const loadingMask = this.mount.querySelector<HTMLElement>("[data-practice-loading]");
 
     if (this.mode === "stealth") {
-      if (auxLabel) auxLabel.textContent = "悬浮分";
-      if (overlayTitle) overlayTitle.textContent = "模式 A · 潜行摸鱼王";
+      if (practiceHost) practiceHost.hidden = false;
+      if (runnerCanvas) runnerCanvas.hidden = true;
+      if (loadingMask && this.practiceScene?.isReady()) loadingMask.hidden = true;
+      if (auxLabel) auxLabel.textContent = "暂存分";
+      if (overlayTitle) overlayTitle.textContent = "个人工位摸鱼 · 60 秒";
       if (overlayDesc) {
         overlayDesc.textContent =
-          "按住空格或画布切换游戏屏叠倍率，点破金色暴击球额外暴涨；牛老板红灯靠近立刻松手，缓冲 1 秒安全锁入金库！";
+          "按住空格或点击画布让像素马仔切换娱乐屏狂攒暂存分，看到金色灵感球点破抢 +55！听到牛老板走近立刻松手切回代码，1 秒后安全保分！";
       }
+      if (inputModeGroup) inputModeGroup.hidden = false;
       if (slackBtn) slackBtn.hidden = false;
       if (orbBtn) orbBtn.hidden = false;
-      if (tip) tip.textContent = "快捷键：按住 Space 摸鱼 · 点击画布暴击球或按 E 抢 +55 分";
+      if (tip) tip.textContent = "提示：点击画布金色灵感球或按 E 抢 +55 分 · 满 500 分领 +8 积分";
       if (bossText && !this.isPlaying()) {
-        bossText.innerHTML = `${icon(ShieldCheck, 15)} <span>准备就绪：点击开始 60 秒隐蔽摸鱼挑战</span>`;
+        bossText.innerHTML = `${icon(ShieldCheck, 15)} <span>像素工位已就绪：点击开局开启 60 秒摸鱼挑战</span>`;
       }
+      this.syncSlackBtnLabel();
     } else {
+      if (practiceHost) practiceHost.hidden = true;
+      if (runnerCanvas) runnerCanvas.hidden = false;
+      if (loadingMask) loadingMask.hidden = true;
       if (auxLabel) auxLabel.textContent = "护盾 / 连击";
-      if (overlayTitle) overlayTitle.textContent = "模式 B · Token 算力狂飙赛";
+      if (overlayTitle) overlayTitle.textContent = "马仔接币冲刺 · 60 秒";
       if (overlayDesc) {
         overlayDesc.textContent =
-          "左右滑动穿梭车接住青色 Token、金色 SSR 核心与续命咖啡磁吸护盾，灵活走位躲避 429 限流炸弹与老板红线激光！";
+          "控制像素马仔左右穿梭接住算力钻石、金色 SSR 核心与续命咖啡护盾，灵巧躲开 429 限流炸弹与牛老板查岗红线！";
       }
+      if (inputModeGroup) inputModeGroup.hidden = true;
       if (slackBtn) slackBtn.hidden = true;
       if (orbBtn) orbBtn.hidden = true;
-      if (tip) tip.textContent = "操作：键盘 A/D 或 ←/→，或者直接在跑道区域移动鼠标 / 滑动触屏";
+      if (tip) tip.textContent = "操作：键盘 A/D 或 ←/→，或在赛道区域移动鼠标 / 滑动触屏";
       if (bossText && !this.isPlaying()) {
-        bossText.innerHTML = `${icon(Zap, 15)} <span>准备就绪：点击开始 60 秒算力狂飙挑战</span>`;
+        bossText.innerHTML = `${icon(Zap, 15)} <span>像素跑道已就绪：点击开始 60 秒接币挑战</span>`;
       }
     }
   }
@@ -335,6 +437,31 @@ export class WorkstationView {
   private setOverlayVisible(show: boolean): void {
     const overlay = this.mount.querySelector<HTMLElement>("[data-arcade-overlay]");
     if (overlay) overlay.hidden = !show;
+  }
+
+  private hideReceipt(): void {
+    const modal = this.mount.querySelector<HTMLElement>("[data-receipt-modal]");
+    if (modal) modal.hidden = true;
+  }
+
+  private showReceipt(snap: RoundSnapshot): void {
+    const modal = this.mount.querySelector<HTMLElement>("[data-receipt-modal]");
+    if (!modal) return;
+    const score = Math.floor(snap.banked);
+    const q = (sel: string) => modal.querySelector<HTMLElement>(sel);
+    if (q("[data-receipt-score]")) q("[data-receipt-score]")!.textContent = String(score);
+    if (q("[data-receipt-largest]")) q("[data-receipt-largest]")!.textContent = String(Math.floor(snap.largestBank));
+    if (q("[data-receipt-banks]")) q("[data-receipt-banks]")!.textContent = `${snap.banks} 次`;
+    if (q("[data-receipt-catches]")) q("[data-receipt-catches]")!.textContent = `${snap.catches} 次`;
+    if (q("[data-receipt-verdict]")) {
+      q("[data-receipt-verdict]")!.textContent =
+        score >= 500
+          ? "🎉 单局满 500 分达成！已上报并触发今日 +8 积分"
+          : snap.catches > 0
+            ? "被老板抓包了几回，下把盯紧感叹号预警！"
+            : "稳健打工马仔 · 再冲一把上 500 分领积分！";
+    }
+    modal.hidden = false;
   }
 
   private isPlaying(): boolean {
@@ -353,12 +480,13 @@ export class WorkstationView {
     this.reportedCurrentRound = false;
     this.lastBossState = "";
     this.lastBanksCount = 0;
+    this.hideReceipt();
     this.setOverlayVisible(false);
 
     const now = performance.now();
     if (this.mode === "stealth") {
       this.runnerRound = null;
-      this.stealthRenderer?.reset();
+      this.practiceScene?.resetRound();
       this.stealthRound = new SlackRound(now);
       this.paintStealth(this.stealthRound.snapshot());
     } else {
@@ -388,8 +516,8 @@ export class WorkstationView {
   }
 
   private triggerOrbHit(): void {
-    if (this.mode !== "stealth" || !this.stealthRound || !this.stealthRenderer) return;
-    const pts = this.stealthRenderer.hitOrb();
+    if (this.mode !== "stealth" || !this.stealthRound || !this.practiceScene) return;
+    const pts = this.practiceScene.hitOrb();
     if (pts > 0) {
       soundEngine.playPickup(2);
       const snap = this.stealthRound.claimBonus(pts, performance.now());
@@ -404,35 +532,14 @@ export class WorkstationView {
     this.lastTick = now;
 
     if (this.mode === "stealth") {
-      const idleSnap: RoundSnapshot = this.stealthRound
-        ? this.stealthRound.advance(now)
-        : {
-            phase: "finished",
-            remaining: 60_000,
-            countdown: 0,
-            slacking: false,
-            multiplier: 1,
-            pending: 0,
-            banked: 0,
-            bankProgress: 0,
-            banks: 0,
-            largestBank: 0,
-            catches: 0,
-            lost: 0,
-            expired: 0,
-            slackMs: 0,
-            recovery: 0,
-            boss: "away",
-            warningRemaining: 0,
-            valid: false,
-          };
-      if (this.stealthRound) {
-        this.paintStealth(idleSnap);
-        if (idleSnap.phase === "finished" && !this.reportedCurrentRound) {
-          this.finishWithScore(idleSnap.banked);
+      const snap = this.stealthRound?.advance(now);
+      if (snap) {
+        this.paintStealth(snap);
+        if (snap.phase === "finished" && !this.reportedCurrentRound) {
+          this.finishStealthRound(snap);
         }
       }
-      this.stealthRenderer?.render(idleSnap, dtMs, now);
+      this.practiceScene?.render(now, snap);
     } else {
       let snap: RunnerSnapshot;
       if (this.runnerRound) {
@@ -444,7 +551,7 @@ export class WorkstationView {
         snap = this.runnerRound.advance(now);
         this.paintRunner(snap);
         if (snap.phase === "finished" && !this.reportedCurrentRound) {
-          this.finishWithScore(snap.score);
+          this.finishRunnerRound(snap.score);
         }
       } else {
         snap = {
@@ -471,7 +578,15 @@ export class WorkstationView {
     this.raf = requestAnimationFrame(this.loop);
   };
 
-  private finishWithScore(rawScore: number): void {
+  private finishStealthRound(snap: RoundSnapshot): void {
+    this.reportedCurrentRound = true;
+    const finalScore = Math.min(50_000, Math.max(0, Math.round(snap.banked)));
+    if (finalScore >= 500) soundEngine.playWin("rare");
+    this.showReceipt(snap);
+    this.handlers.onRoundFinish(finalScore);
+  }
+
+  private finishRunnerRound(rawScore: number): void {
     this.reportedCurrentRound = true;
     const finalScore = Math.min(50_000, Math.max(0, Math.round(rawScore)));
     if (finalScore >= 500) soundEngine.playWin("rare");
@@ -499,7 +614,7 @@ export class WorkstationView {
     if (q("[data-ws-time]")) {
       q("[data-ws-time]")!.textContent =
         snap.phase === "countdown"
-          ? `准备 ${(snap.countdown / 1000).toFixed(1)}s`
+          ? `准备 ${Math.ceil(snap.countdown / 1000)}s`
           : `${(snap.remaining / 1000).toFixed(1)}s`;
     }
 
@@ -512,19 +627,19 @@ export class WorkstationView {
       }
       this.lastBossState = snap.boss;
       if (snap.phase === "countdown") {
-        bossText.innerHTML = `${icon(ShieldCheck, 15)} <span>准备倒计时中，马上开始…</span>`;
+        bossText.innerHTML = `${icon(ShieldCheck, 15)} <span>准备倒计时中，像素工位马上上线…</span>`;
       } else if (snap.phase === "finished") {
-        bossText.innerHTML = `${icon(ShieldCheck, 15)} <span>本轮结束！安全得分 ${Math.round(snap.banked)}（被抓 ${snap.catches} 次）</span>`;
+        bossText.innerHTML = `${icon(ShieldCheck, 15)} <span>本局下班！保住分 ${Math.round(snap.banked)}（被抓 ${snap.catches} 次）</span>`;
       } else if (snap.phase === "aborted") {
-        bossText.innerHTML = `<span>已中止本轮挑战，最终得分 ${Math.round(snap.banked)} 分</span>`;
+        bossText.innerHTML = `<span>已结束本局挑战，最终得分 ${Math.round(snap.banked)} 分</span>`;
       } else if (snap.recovery > 0) {
-        bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>被牛老板抓个正着！停工整顿 ${(snap.recovery / 1000).toFixed(1)}s</span>`;
+        bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>被牛老板抓个正着！停工整理工位 ${(snap.recovery / 1000).toFixed(1)}s</span>`;
       } else if (snap.boss === "warning") {
-        bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>脚步声靠近！${(snap.warningRemaining / 1000).toFixed(1)}s 后老板巡视</span>`;
+        bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>脚步近了！${(snap.warningRemaining / 1000).toFixed(1)}s 后牛老板查岗</span>`;
       } else if (snap.boss === "inspecting") {
-        bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>老板正在玻璃窗前巡视，保持工作姿态！</span>`;
+        bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>牛老板就在工位旁！保持敲代码安全态！</span>`;
       } else {
-        bossText.innerHTML = `${icon(ShieldCheck, 15)} <span>走廊安全！按住空格摸鱼，留心屏幕金色暴击球</span>`;
+        bossText.innerHTML = `${icon(ShieldCheck, 15)} <span>安全时段！切摸鱼屏叠倍率，记得点画布灵感球 +55 分</span>`;
       }
     }
 
@@ -538,13 +653,14 @@ export class WorkstationView {
       slackBtn.disabled = snap.phase !== "playing" || snap.recovery > 0;
       slackBtn.classList.toggle("is-slacking", snap.slacking);
     }
+    this.syncSlackBtnLabel();
     if (orbBtn) {
-      orbBtn.disabled = !this.stealthRenderer?.getActiveOrb();
+      orbBtn.disabled = !this.practiceScene?.getActiveOrb();
     }
     if (resetBtn) resetBtn.disabled = snap.phase !== "countdown" && snap.phase !== "playing";
 
     if (q("[data-ws-submeta]")) {
-      q("[data-ws-submeta]")!.textContent = `已安全入账 ${snap.banks} 次 · 损失 ${Math.round(snap.lost)} 分`;
+      q("[data-ws-submeta]")!.textContent = `已保分 ${snap.banks} 次 · 被抓损失 ${Math.round(snap.lost)} 分`;
     }
   }
 
@@ -581,9 +697,9 @@ export class WorkstationView {
       } else if (snap.shieldMs > 0) {
         bossText.innerHTML = `${icon(Coffee, 15)} <span>☕ 咖啡超频磁吸护盾激活！自动吸取周围算力并抵消一次撞击</span>`;
       } else if (snap.stunMs > 0) {
-        bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>触发 429 限流减速！快速避开红雷与红色激光！</span>`;
+        bossText.innerHTML = `${icon(AlertTriangle, 15)} <span>触发 429 限流减速！快避开红雷与牛老板红线！</span>`;
       } else {
-        bossText.innerHTML = `${icon(Zap, 15)} <span>接入 Token 与金色 SSR 冲刺连击 · 避开 429 炸弹与红牌激光</span>`;
+        bossText.innerHTML = `${icon(Zap, 15)} <span>操纵像素马仔接钻石与金色 SSR 冲刺连击 · 避开 429 炸弹</span>`;
       }
     }
 
@@ -605,7 +721,12 @@ export class WorkstationView {
     if (this.mode === "stealth") {
       if (e.code === "Space" && this.stealthRound && tag !== "BUTTON") {
         e.preventDefault();
-        this.setSlacking(true);
+        if (e.repeat) return;
+        if (this.inputMode === "toggle") {
+          this.setSlacking(!this.stealthRound.snapshot().slacking);
+        } else {
+          this.setSlacking(true);
+        }
       } else if (e.code === "KeyE" && this.stealthRound) {
         e.preventDefault();
         this.triggerOrbHit();
@@ -624,7 +745,7 @@ export class WorkstationView {
 
   private readonly onKeyUp = (e: KeyboardEvent): void => {
     if (this.mode === "stealth") {
-      if (e.code === "Space" && this.stealthRound) {
+      if (e.code === "Space" && this.stealthRound && this.inputMode === "hold") {
         this.setSlacking(false);
       }
       return;

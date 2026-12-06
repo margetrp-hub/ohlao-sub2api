@@ -51,8 +51,8 @@ export class TopNav {
     this.lastKey = renderKey;
 
     const tabs: Array<{ id: AppTab; label: string; glyph: string }> = [
-      { id: "office", label: "赛博算力工坊", glyph: icon(Monitor, 16) },
-      { id: "workstation", label: "极客街机舱", glyph: icon(Gamepad2, 16) },
+      { id: "office", label: "赛博工位大厅", glyph: icon(Monitor, 16) },
+      { id: "workstation", label: "摸鱼练兵场", glyph: icon(Gamepad2, 16) },
       { id: "lottery", label: "幸运扭蛋机", glyph: icon(Gift, 16) },
     ];
 

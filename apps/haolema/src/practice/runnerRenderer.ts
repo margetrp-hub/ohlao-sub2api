@@ -1,3 +1,4 @@
+import { assetPath } from "../core/runtime";
 import type { RunnerSnapshot } from "./runnerRules";
 
 interface RunnerFloater {
@@ -9,10 +10,20 @@ interface RunnerFloater {
   maxLife: number;
 }
 
+function loadImg(url: string): HTMLImageElement {
+  const img = new Image();
+  img.src = url;
+  return img;
+}
+
 export class RunnerCanvasRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private floaters: RunnerFloater[] = [];
   private trackOffset = 0;
+
+  private readonly bgImg = loadImg(assetPath("station-master-v3/netbar-background-empty.webp"));
+  private readonly horseImg = loadImg(assetPath("station-master-v3/horse-gaming-strip.webp"));
+  private readonly bossImg = loadImg(assetPath("station-master-v3/cow-boss-strip.webp"));
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -39,10 +50,10 @@ export class RunnerCanvasRenderer {
     for (const ev of snap.events) {
       const color =
         ev.type === "hit"
-          ? "#f87171"
+          ? "#ff9a86"
           : ev.type === "powerup" || ev.type === "shield_block"
-            ? "#fbbf24"
-            : "#38bdf8";
+            ? "#ffe066"
+            : "#c1ef73";
       this.floaters.push({
         x: ev.x,
         y: Math.min(0.84, ev.y),
@@ -66,21 +77,27 @@ export class RunnerCanvasRenderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = false;
     const W = rect.width;
     const H = rect.height;
 
-    // Deep space cyber track backdrop
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    bgGrad.addColorStop(0, "#080d18");
-    bgGrad.addColorStop(0.6, "#0d1628");
-    bgGrad.addColorStop(1, "#121f36");
-    ctx.fillStyle = bgGrad;
+    // 使用原版像素网吧背景做 cover 铺底 + 暗角遮罩
+    ctx.fillStyle = "#10161d";
     ctx.fillRect(0, 0, W, H);
+    if (this.bgImg.complete && this.bgImg.naturalWidth > 0) {
+      const cover = Math.max(W / this.bgImg.naturalWidth, H / this.bgImg.naturalHeight);
+      const dw = this.bgImg.naturalWidth * cover;
+      const dh = this.bgImg.naturalHeight * cover;
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.drawImage(this.bgImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      ctx.restore();
+    }
 
-    // Perspective vertical lane lines
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+    // 霓虹透视跑道网格（贴合像素复古夜色）
+    ctx.strokeStyle = "rgba(193, 239, 115, 0.14)";
     ctx.lineWidth = 1;
-    const topSpread = W * 0.42;
+    const topSpread = W * 0.44;
     const botSpread = W * 0.96;
     for (let i = -3; i <= 3; i += 1) {
       const t = i / 3;
@@ -90,18 +107,17 @@ export class RunnerCanvasRenderer {
       ctx.stroke();
     }
 
-    // Horizontal scrolling track lines
     for (let row = 0; row < 8; row += 1) {
       const p = ((row / 8 + this.trackOffset / 8) % 1) ** 1.45;
       const y = p * H;
-      ctx.strokeStyle = `rgba(56, 189, 248, ${0.06 + p * 0.14})`;
+      ctx.strokeStyle = `rgba(131, 222, 202, ${0.06 + p * 0.14})`;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(W, y);
       ctx.stroke();
     }
 
-    // Lasers (warning beam then active red beam)
+    // 老板红线查岗激光（带像素牛老板预警头像）
     for (const ls of snap.lasers) {
       const lx = ls.x * W;
       if (ls.warnMs > 0) {
@@ -116,10 +132,13 @@ export class RunnerCanvasRenderer {
         ctx.lineTo(lx, H);
         ctx.stroke();
         ctx.setLineDash([]);
+        if (this.bossImg.complete && this.bossImg.naturalWidth > 0) {
+          ctx.drawImage(this.bossImg, 0, 0, 448, 448, lx - 22, 6, 44, 44);
+        }
         ctx.fillStyle = "#fde68a";
-        ctx.font = 'bold 11px "Segoe UI", sans-serif';
+        ctx.font = 'bold 11px "Cascadia Mono", "Microsoft YaHei", sans-serif';
         ctx.textAlign = "center";
-        ctx.fillText("⚠ 老板查岗激光", lx, 26);
+        ctx.fillText("⚠ 老板查岗线", lx, 60);
       } else {
         ctx.fillStyle = "rgba(239, 68, 68, 0.45)";
         ctx.fillRect(lx - 26, 0, 52, H);
@@ -128,7 +147,7 @@ export class RunnerCanvasRenderer {
       }
     }
 
-    // Falling entities
+    // 掉落道具（像素方块感宝石 / SSR 核心 / 续命咖啡 / 429 炸弹）
     for (const item of snap.items) {
       const ix = item.x * W;
       const iy = item.y * H;
@@ -136,8 +155,8 @@ export class RunnerCanvasRenderer {
         ctx.save();
         ctx.translate(ix, iy);
         ctx.rotate(now / 420);
-        ctx.fillStyle = "#0ea5e9";
-        ctx.strokeStyle = "#bae6fd";
+        ctx.fillStyle = "#83deca";
+        ctx.strokeStyle = "#e2fceb";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(0, -13);
@@ -158,51 +177,37 @@ export class RunnerCanvasRenderer {
         ctx.fillStyle = "#f59e0b";
         ctx.strokeStyle = "#fef08a";
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let k = 0; k < 6; k += 1) {
-          const ang = (Math.PI / 3) * k + now / 550;
-          const vx = Math.cos(ang) * 14;
-          const vy = Math.sin(ang) * 14;
-          if (k === 0) ctx.moveTo(vx, vy);
-          else ctx.lineTo(vx, vy);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        ctx.fillRect(-13, -13, 26, 26);
+        ctx.strokeRect(-13, -13, 26, 26);
         ctx.fillStyle = "#1c1204";
-        ctx.font = '900 9px "Segoe UI", sans-serif';
+        ctx.font = '900 10px "Cascadia Mono", sans-serif';
         ctx.textAlign = "center";
         ctx.fillText("SSR", 0, 3.5);
         ctx.restore();
       } else if (item.kind === "coffee") {
         ctx.save();
         ctx.translate(ix, iy);
-        ctx.fillStyle = "rgba(52, 211, 153, 0.22)";
+        ctx.fillStyle = "rgba(193, 239, 115, 0.22)";
         ctx.beginPath();
         ctx.arc(0, 0, 20, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#fffdf9";
-        ctx.beginPath();
-        ctx.roundRect(-10, -8, 20, 17, 4);
-        ctx.fill();
+        ctx.fillRect(-10, -8, 20, 17);
         ctx.fillStyle = "#78350f";
         ctx.fillRect(-8, -8, 16, 5);
         ctx.restore();
       } else {
-        // Bomb 429
         ctx.save();
         ctx.translate(ix, iy);
-        ctx.fillStyle = "rgba(239, 68, 68, 0.25)";
+        ctx.fillStyle = "rgba(239, 68, 68, 0.26)";
         ctx.beginPath();
         ctx.arc(0, 0, 20, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "#b91c1c";
         ctx.strokeStyle = "#fecaca";
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.fillRect(-14, -14, 28, 28);
+        ctx.strokeRect(-14, -14, 28, 28);
         ctx.fillStyle = "#ffffff";
         ctx.font = '800 10px "Cascadia Mono", monospace';
         ctx.textAlign = "center";
@@ -211,16 +216,16 @@ export class RunnerCanvasRenderer {
       }
     }
 
-    // Player Shuttle
+    // 玩家主角：原版像素马仔 8 帧精灵动画
     const px = snap.playerX * W;
-    const py = H * 0.86;
+    const py = H * 0.84;
     const isStunned = snap.stunMs > 0;
     const hasShield = snap.shieldMs > 0;
 
     if (hasShield) {
-      const pulse = 36 + Math.sin(now / 80) * 3;
-      ctx.strokeStyle = "#fbbf24";
-      ctx.fillStyle = "rgba(251, 191, 36, 0.14)";
+      const pulse = 44 + Math.sin(now / 80) * 3;
+      ctx.strokeStyle = "#c1ef73";
+      ctx.fillStyle = "rgba(193, 239, 115, 0.14)";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(px, py, pulse, 0, Math.PI * 2);
@@ -228,44 +233,31 @@ export class RunnerCanvasRenderer {
       ctx.stroke();
     }
 
-    ctx.save();
-    ctx.translate(px + (isStunned ? Math.sin(now / 28) * 5 : 0), py);
-    // Thruster flame
-    ctx.fillStyle = hasShield ? "#fbbf24" : "#38bdf8";
-    ctx.beginPath();
-    ctx.moveTo(-10, 12);
-    ctx.lineTo(0, 24 + Math.sin(now / 40) * 5);
-    ctx.lineTo(10, 12);
-    ctx.closePath();
-    ctx.fill();
-
-    // Shuttle body
-    ctx.fillStyle = isStunned ? "#ef4444" : "#e2e8f0";
-    ctx.strokeStyle = isStunned ? "#fecaca" : "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(26, 12);
-    ctx.lineTo(-26, 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#0f172a";
-    ctx.beginPath();
-    ctx.arc(0, -2, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Floating event texts
-    for (const fl of this.floaters) {
-      ctx.fillStyle = fl.color;
-      ctx.globalAlpha = Math.max(0, 1 - fl.life / fl.maxLife);
-      ctx.font = '800 13px "Segoe UI", sans-serif';
-      ctx.textAlign = "center";
-      ctx.fillText(fl.text, fl.x * W, fl.y * H);
+    const shakeX = isStunned ? Math.sin(now / 28) * 5 : 0;
+    if (this.horseImg.complete && this.horseImg.naturalWidth > 0) {
+      const frameIdx = Math.floor(now / 110) % 8;
+      ctx.save();
+      if (isStunned) ctx.globalAlpha = 0.65;
+      ctx.drawImage(this.horseImg, frameIdx * 576, 0, 576, 576, px - 48 + shakeX, py - 52, 96, 96);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.translate(px + shakeX, py);
+      ctx.fillStyle = isStunned ? "#ef4444" : "#c1ef73";
+      ctx.fillRect(-20, -20, 40, 40);
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
+
+    for (const fl of this.floaters) {
+      const alpha = Math.max(0, 1 - fl.life / fl.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '800 14px "Cascadia Mono", "Microsoft YaHei", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillStyle = fl.color;
+      ctx.fillText(fl.text, fl.x * W, fl.y * H);
+      ctx.restore();
+    }
 
     ctx.restore();
   }
