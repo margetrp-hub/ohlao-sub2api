@@ -112,6 +112,23 @@ export class SlackRound {
     return this.snapshot();
   }
 
+  /**
+   * 击破画布中的「灵感暴击球」追加悬浮奖励分（受单局 48,000 分安全上界约束）。
+   */
+  claimBonus(points: number, now: number): RoundSnapshot {
+    this.advance(now);
+    if (this.phase !== "playing" || this.now < this.recoveryUntil || points <= 0) {
+      return this.snapshot();
+    }
+    const maxPending = Math.max(0, 48_000 - this.banked);
+    this.pending = Math.min(maxPending, this.pending + points);
+    this.streak = Math.min(8_000, this.streak + 600);
+    if (!this.slacking) {
+      this.workSince = this.now;
+    }
+    return this.snapshot();
+  }
+
   abort(now: number): RoundSnapshot {
     this.advance(now);
     if (!this.done()) {

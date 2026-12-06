@@ -1,13 +1,23 @@
-import { ArrowUpRight, CheckCircle2, Coffee, Flame, Sparkles, Terminal } from "lucide";
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Coffee,
+  Flame,
+  RotateCcw,
+  Sparkles,
+  Terminal,
+} from "lucide";
 import { escapeHTML, icon } from "../components/icons";
 import { formatTokens, navigateHost } from "../core/runtime";
 import type { AppState } from "../core/store";
-import type { NetbarCanvas } from "../engine/netbar/NetbarCanvas";
+import type { CyberForgeStage } from "../engine/forge/CyberForgeStage";
 import type { AppTab, Player } from "../types";
 
 export class OfficeView {
-  private canvas: NetbarCanvas | null = null;
+  private stage: CyberForgeStage | null = null;
   private hostEl: HTMLElement | null = null;
+  private latestPlayers: Player[] = [];
+  private latestSelectedRank = 1;
   private lastPlayersSig = "";
   private lastSelected = -1;
   private lastDetailSig = "";
@@ -26,16 +36,19 @@ export class OfficeView {
   ) {}
 
   setActive(active: boolean): void {
-    this.canvas?.setPaused(!active);
+    this.stage?.setPaused(!active);
   }
 
   celebrateStation(rank: number, message: string): void {
-    this.canvas?.celebrateStation(rank, message);
+    this.stage?.celebrateStation(rank, message);
   }
 
   render(state: Readonly<AppState>): void {
     const snap = state.ranking;
     const players = snap?.players ?? [];
+    this.latestPlayers = players;
+    this.latestSelectedRank = state.selectedRank;
+
     const selectedPlayer =
       players.find((p) => p.rank === state.selectedRank) ?? players[0] ?? null;
 
@@ -46,8 +59,13 @@ export class OfficeView {
           <div class="office-stage-wrap">
             <div class="office-stage" data-netbar-stage></div>
             <div class="office-hud-top">
-              <span class="hud-chip">${icon(Terminal, 14)} 分站独立工位实时映射</span>
-              <span class="hud-chip" data-boss-hits>摸老板 ${state.bossHits} 次</span>
+              <span class="hud-chip">${icon(Terminal, 13)} <span>分站算力工坊 · 拖拽环视 / 点击工位或牛老板互动</span></span>
+              <div class="hud-right-group">
+                <span class="hud-chip" data-boss-hits>摸老板 ${state.bossHits} 次</span>
+                <button type="button" class="hud-chip hud-chip-btn" data-forge-reset title="重置 3D 视角">
+                  ${icon(RotateCcw, 12)} <span>重置视角</span>
+                </button>
+              </div>
             </div>
             <div class="office-stage-fallback" data-netbar-err hidden></div>
           </div>
@@ -56,7 +74,10 @@ export class OfficeView {
         </section>
       `;
       this.hostEl = this.mount.querySelector("[data-netbar-stage]");
-      void this.bootCanvas(players, state.selectedRank);
+      this.mount.querySelector("[data-forge-reset]")?.addEventListener("click", () => {
+        this.stage?.resetView();
+      });
+      void this.bootStage();
     }
 
     const eng = state.engagement;
@@ -68,14 +89,14 @@ export class OfficeView {
         : `摸老板 ${state.bossHits} 次 (${Math.min(10, state.bossHits)}/10 彩蛋)`;
     }
 
-    const sig = JSON.stringify(players.map((p) => `${p.rank}:${p.tokens}:${p.mode}:${p.screen}`));
-    if (this.canvas && sig !== this.lastPlayersSig) {
+    const sig = JSON.stringify(players.map((p) => `${p.rank}:${p.name}:${p.tokens}:${p.mode}`));
+    if (this.stage && sig !== this.lastPlayersSig) {
       this.lastPlayersSig = sig;
-      this.canvas.setPlayers(players);
+      this.stage.setPlayers(players);
     }
-    if (this.canvas && state.selectedRank !== this.lastSelected) {
+    if (this.stage && state.selectedRank !== this.lastSelected) {
       this.lastSelected = state.selectedRank;
-      this.canvas.selectRank(state.selectedRank);
+      this.stage.selectRank(state.selectedRank);
     }
 
     const kudosCount = selectedPlayer?.userId
@@ -157,7 +178,7 @@ export class OfficeView {
           ? `<div class="sprint-banner">
               <div class="sprint-info">
                 ${icon(Flame, 15)}
-                <span>当前消耗 <b>${formatTokens(cur.tokens)}</b> Tokens，距网吧前 10 工位仅差 <b>${formatTokens(gap)}</b></span>
+                <span>当前消耗 <b>${formatTokens(cur.tokens)}</b> Tokens，距工坊前 10 工位仅差 <b>${formatTokens(gap)}</b></span>
               </div>
               <button type="button" class="btn-secondary btn-xs" data-office-studio>
                 <span>去 AI 创作台冲榜</span> ${icon(ArrowUpRight, 13)}
@@ -201,8 +222,8 @@ export class OfficeView {
   }
 
   destroy(): void {
-    this.canvas?.destroy();
-    this.canvas = null;
+    this.stage?.destroy();
+    this.stage = null;
     this.hostEl = null;
     this.mounted = false;
     this.lastPlayersSig = "";
@@ -212,15 +233,19 @@ export class OfficeView {
     this.mount.innerHTML = "";
   }
 
-  private async bootCanvas(initialPlayers: Player[], selectedRank: number): Promise<void> {
+  private async bootStage(): Promise<void> {
     if (!this.hostEl) return;
-    const { NetbarCanvas } = await import("../engine/netbar/NetbarCanvas");
+    const { CyberForgeStage } = await import("../engine/forge/CyberForgeStage");
     if (!this.mounted || !this.hostEl) return;
+
+    const latestPlayers = this.latestPlayers;
+    const latestRank = this.latestSelectedRank;
     this.lastPlayersSig = JSON.stringify(
-      initialPlayers.map((p) => `${p.rank}:${p.tokens}:${p.mode}:${p.screen}`),
+      latestPlayers.map((p) => `${p.rank}:${p.name}:${p.tokens}:${p.mode}`),
     );
-    this.lastSelected = selectedRank;
-    this.canvas = new NetbarCanvas(this.hostEl, {
+    this.lastSelected = latestRank;
+
+    const instance = new CyberForgeStage(this.hostEl, {
       onPlayerSelect: (player) => this.handlers.onPlayerSelect(player),
       onBossHit: (hits) => this.handlers.onBossHit(hits),
       onError: (msg) => {
@@ -231,6 +256,19 @@ export class OfficeView {
         }
       },
     });
-    await this.canvas.init(initialPlayers, selectedRank);
+    this.stage = instance;
+    await instance.init(latestPlayers, latestRank);
+    // Sync once more in case ranking resolved during WebGL setup
+    if (this.mounted && this.stage === instance) {
+      const currentSig = JSON.stringify(
+        this.latestPlayers.map((p) => `${p.rank}:${p.name}:${p.tokens}:${p.mode}`),
+      );
+      if (currentSig !== this.lastPlayersSig || this.latestSelectedRank !== this.lastSelected) {
+        this.lastPlayersSig = currentSig;
+        this.lastSelected = this.latestSelectedRank;
+        instance.setPlayers(this.latestPlayers);
+        instance.selectRank(this.latestSelectedRank);
+      }
+    }
   }
 }

@@ -107,6 +107,27 @@ class SoundEngine {
     this.tone(520, 0.09, "triangle", 0.045, 0.12, 740);
   }
 
+  playBank(): void {
+    this.tone(587.33, 0.08, "triangle", 0.05, 0);
+    this.tone(880, 0.14, "triangle", 0.055, 0.06);
+  }
+
+  playPickup(combo = 1): void {
+    const pitch = Math.min(1.6, 1 + Math.max(0, combo - 1) * 0.035);
+    this.tone(520 * pitch, 0.055, "triangle", 0.042, 0, 740 * pitch);
+  }
+
+  playPowerup(): void {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      this.tone(f, 0.13, "triangle", 0.05, idx * 0.045);
+    });
+  }
+
+  playHit(): void {
+    this.tone(190, 0.14, "sawtooth", 0.05, 0, 95);
+    this.tone(135, 0.16, "square", 0.035, 0.08, 70);
+  }
+
   playWin(tier: "common" | "rare" | "ssr"): void {
     if (tier === "ssr") {
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {

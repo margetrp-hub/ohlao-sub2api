@@ -358,6 +358,7 @@ store.subscribe((state) => {
     workstationPane.hidden = state.activeTab !== "workstation";
     lotteryPane.hidden = state.activeTab !== "lottery";
     officeView.setActive(state.activeTab === "office");
+    workstationView.setActive(state.activeTab === "workstation");
     lotteryView.setActive(state.activeTab === "lottery");
     if (state.activeTab === "lottery") {
       void refreshLottery();

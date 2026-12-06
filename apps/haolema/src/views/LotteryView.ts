@@ -68,8 +68,8 @@ export class LotteryView {
                 <div class="gacha-loading">三维扭蛋机加载中…</div>
               </div>
               <div class="lottery-machine-tools">
-                <button type="button" class="btn-secondary" data-gacha-demo>
-                  ${icon(Rotate3d, 15)} <span>试玩转动（不扣分）</span>
+                <button type="button" class="btn-secondary" data-gacha-demo title="免费试玩转动（不扣积分）">
+                  ${icon(Rotate3d, 15)} <span>免费试玩</span>
                 </button>
                 <button type="button" class="btn-secondary" data-gacha-reset>
                   ${icon(RotateCcw, 15)} <span>重置视角</span>
