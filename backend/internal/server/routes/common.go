@@ -3,6 +3,7 @@ package routes
 import (
 	"net/http"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/shutdown"
 	"github.com/gin-gonic/gin"
 )
 
@@ -10,7 +11,18 @@ import (
 func RegisterCommonRoutes(r *gin.Engine) {
 	// 健康检查
 	r.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+		inFlight := shutdown.InFlightRequests()
+		if shutdown.IsDraining() {
+			c.JSON(http.StatusServiceUnavailable, gin.H{
+				"status":    "draining",
+				"in_flight": inFlight,
+			})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"status":    "ok",
+			"in_flight": inFlight,
+		})
 	})
 
 	// Claude Code 遥测日志（忽略，直接返回200）

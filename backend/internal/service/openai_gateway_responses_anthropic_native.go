@@ -82,7 +82,6 @@ func (s *OpenAIGatewayService) forwardResponsesViaNativeAnthropic(
 	// 5. Force upstream streaming（客户端原始终决定响应格式；
 	// 上游恒为流式，非流式由缓冲路径组装）。
 	anthropicReq.Stream = true
-	reqStream := true
 
 	logger.L().Debug("openai responses: forwarding via native anthropic endpoint",
 		zap.Int64("account_id", account.ID),
@@ -116,7 +115,10 @@ func (s *OpenAIGatewayService) forwardResponsesViaNativeAnthropic(
 		proxyURL = account.Proxy.URL()
 	}
 
-	upstreamCtx, releaseUpstreamCtx := detachStreamUpstreamContext(ctx, reqStream)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 	upstreamReq, forwardedBody, err := s.buildNativeAnthropicUpstreamRequest(upstreamCtx, c, account, anthropicBody, apiKey, targetURL, body)
 	releaseUpstreamCtx()
 	if err != nil {
@@ -133,6 +135,9 @@ func (s *OpenAIGatewayService) forwardResponsesViaNativeAnthropic(
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 400 {
+		if isClientRequestCanceled(ctx, c) {
+			return nil, context.Canceled
+		}
 		respBody, upstreamMsg := s.readOpenAIUpstreamError(resp)
 		if foErr := s.failoverOpenAIUpstreamHTTPError(ctx, c, account, resp, respBody, upstreamMsg, upstreamModel); foErr != nil {
 			return nil, foErr
@@ -269,41 +274,49 @@ func (s *OpenAIGatewayService) handleResponsesBufferedFromNativeAnthropic(
 
 	if failure := streamStatus.failure(); failure != nil {
 		_ = resp.Body.Close()
-		writeResponsesError(c, http.StatusBadGateway, "server_error", failure.message)
+		if !isClientRequestCanceled(nil, c) {
+			writeResponsesError(c, http.StatusBadGateway, "server_error", failure.message)
+		}
 		return &OpenAIForwardResult{
 			RequestID: requestID, UpstreamHeaders: resp.Header, Usage: claudeUsageToOpenAIUsage(&usage),
 			Model: originalModel, BillingModel: billingModel, UpstreamModel: upstreamModel,
 			UpstreamEndpoint: "/v1/messages", ReasoningEffort: reasoningEffort, Duration: time.Since(startTime),
+			ClientDisconnect: isClientRequestCanceled(nil, c),
 		}, failure.err
 	}
 
 	if finalResp == nil {
-		writeResponsesError(c, http.StatusBadGateway, "server_error", "Upstream stream ended without a response")
+		if !isClientRequestCanceled(nil, c) {
+			writeResponsesError(c, http.StatusBadGateway, "server_error", "Upstream stream ended without a response")
+		}
 		return nil, fmt.Errorf("upstream stream ended without response")
 	}
 
 	normalizeAnthropicEventUsageForResponses(&apicompat.AnthropicStreamEvent{Message: finalResp}, usage)
 
-	if isClaude55SignedThinkingModel(upstreamModel) {
-		finalResp.Model = upstreamModel
-	}
-	responsesResp := apicompat.AnthropicToResponsesResponse(finalResp)
-	responsesResp.Model = originalModel
-
-	if s.responseHeaderFilter != nil {
-		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
-	}
-	// 非流式响应必须是 application/json（上游被强制流式，透传头会污染）。
-	c.Writer.Header().Set("Content-Type", "application/json; charset=utf-8")
-	if respBytes, err := json.Marshal(responsesResp); err == nil {
-		respBytes = reverseToolNamesIfPresent(c, respBytes)
-		respBytes, _, err = apicompat.RestoreResponsesClientToolPayload(respBytes, clientToolMapping)
-		if err != nil {
-			return nil, fmt.Errorf("restore responses client tools: %w", err)
+	clientDisconnect := isClientRequestCanceled(nil, c)
+	if !clientDisconnect {
+		if isClaude55SignedThinkingModel(upstreamModel) {
+			finalResp.Model = upstreamModel
 		}
-		c.Data(http.StatusOK, "application/json; charset=utf-8", respBytes)
-	} else {
-		c.JSON(http.StatusOK, responsesResp)
+		responsesResp := apicompat.AnthropicToResponsesResponse(finalResp)
+		responsesResp.Model = originalModel
+
+		if s.responseHeaderFilter != nil {
+			responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+		}
+		// 非流式响应必须是 application/json（上游被强制流式，透传头会污染）。
+		c.Writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if respBytes, err := json.Marshal(responsesResp); err == nil {
+			respBytes = reverseToolNamesIfPresent(c, respBytes)
+			respBytes, _, err = apicompat.RestoreResponsesClientToolPayload(respBytes, clientToolMapping)
+			if err != nil {
+				return nil, fmt.Errorf("restore responses client tools: %w", err)
+			}
+			c.Data(http.StatusOK, "application/json; charset=utf-8", respBytes)
+		} else {
+			c.JSON(http.StatusOK, responsesResp)
+		}
 	}
 
 	return &OpenAIForwardResult{
@@ -317,6 +330,7 @@ func (s *OpenAIGatewayService) handleResponsesBufferedFromNativeAnthropic(
 		ReasoningEffort:  reasoningEffort,
 		Stream:           false,
 		Duration:         time.Since(startTime),
+		ClientDisconnect: clientDisconnect,
 	}, nil
 }
 
@@ -334,14 +348,17 @@ func (s *OpenAIGatewayService) handleResponsesStreamingFromNativeAnthropic(
 ) (*OpenAIForwardResult, error) {
 	requestID := resp.Header.Get("x-request-id")
 
-	if s.responseHeaderFilter != nil {
-		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+	clientDisconnected := isClientRequestCanceled(nil, c)
+	if !clientDisconnected {
+		if s.responseHeaderFilter != nil {
+			responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+		}
+		c.Writer.Header().Set("Content-Type", "text/event-stream")
+		c.Writer.Header().Set("Cache-Control", "no-cache")
+		c.Writer.Header().Set("Connection", "keep-alive")
+		c.Writer.Header().Set("X-Accel-Buffering", "no")
+		c.Writer.WriteHeader(http.StatusOK)
 	}
-	c.Writer.Header().Set("Content-Type", "text/event-stream")
-	c.Writer.Header().Set("Cache-Control", "no-cache")
-	c.Writer.Header().Set("Connection", "keep-alive")
-	c.Writer.Header().Set("X-Accel-Buffering", "no")
-	c.Writer.WriteHeader(http.StatusOK)
 
 	state := apicompat.NewAnthropicEventToResponsesState()
 	state.Model = originalModel
@@ -351,7 +368,6 @@ func (s *OpenAIGatewayService) handleResponsesStreamingFromNativeAnthropic(
 	var usage ClaudeUsage
 	var firstTokenMs *int
 	firstChunk := true
-	clientDisconnected := false
 
 	scanner := bufio.NewScanner(resp.Body)
 	maxLineSize := defaultMaxLineSize

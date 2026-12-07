@@ -243,23 +243,59 @@
           </template>
 
           <template #cell-current_concurrency="{ value, row }">
-            <span
-              :class="[
-                'key-concurrency-readout inline-flex min-w-8 items-center justify-center rounded px-2 py-1 text-sm font-semibold tabular-nums',
-                (value ?? 0) > 0
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
-              ]"
-            >
-              {{ row.max_concurrency && row.max_concurrency > 0 ? `${value ?? 0}/${row.max_concurrency}` : (value ?? 0) }}
-            </span>
+            <div class="key-conc-quota-cell" data-test="key-concurrency-quota">
+              <div class="key-conc-row">
+                <span class="key-conc-label">{{ t('keys.concurrencyLabel') }}</span>
+                <span
+                  :class="[
+                    'key-concurrency-readout inline-flex items-center justify-center rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums',
+                    concurrencyBadgeClass(value, row.max_concurrency)
+                  ]"
+                >
+                  {{ row.max_concurrency && row.max_concurrency > 0 ? `${value ?? 0}/${row.max_concurrency}` : `${value ?? 0} / ${t('keys.concurrencyUnlimited')}` }}
+                </span>
+              </div>
+              <div v-if="hasAnyKeyLimit(row)" class="key-limits-stack">
+                <span
+                  v-if="row.quota > 0"
+                  :class="['key-limit-chip', limitToneClass(row.quota_used, row.quota)]"
+                >
+                  <span class="key-limit-name">{{ t('keys.quotaShort') }}</span>
+                  <strong>${{ (row.quota_used ?? 0).toFixed(2) }} / ${{ row.quota.toFixed(2) }}</strong>
+                </span>
+                <span
+                  v-if="row.rate_limit_5h > 0"
+                  :class="['key-limit-chip', limitToneClass(row.usage_5h, row.rate_limit_5h)]"
+                  :title="row.reset_5h_at ? formatResetTime(row.reset_5h_at) : undefined"
+                >
+                  <span class="key-limit-name">5h</span>
+                  <strong>${{ (row.usage_5h ?? 0).toFixed(2) }}/${{ row.rate_limit_5h.toFixed(2) }}</strong>
+                </span>
+                <span
+                  v-if="row.rate_limit_1d > 0"
+                  :class="['key-limit-chip', limitToneClass(row.usage_1d, row.rate_limit_1d)]"
+                  :title="row.reset_1d_at ? formatResetTime(row.reset_1d_at) : undefined"
+                >
+                  <span class="key-limit-name">1d</span>
+                  <strong>${{ (row.usage_1d ?? 0).toFixed(2) }}/${{ row.rate_limit_1d.toFixed(2) }}</strong>
+                </span>
+                <span
+                  v-if="row.rate_limit_7d > 0"
+                  :class="['key-limit-chip', limitToneClass(row.usage_7d, row.rate_limit_7d)]"
+                  :title="row.reset_7d_at ? formatResetTime(row.reset_7d_at) : undefined"
+                >
+                  <span class="key-limit-name">7d</span>
+                  <strong>${{ (row.usage_7d ?? 0).toFixed(2) }}/${{ row.rate_limit_7d.toFixed(2) }}</strong>
+                </span>
+              </div>
+            </div>
           </template>
 
           <template #cell-usage="{ row }">
             <div class="workspace-key-usage">
               <span>{{ t('keys.today') }} <Skeleton v-if="usageLoading" data-test="usage-pending" width="3.5rem" height=".75rem" /><strong v-else :title="usageStats[row.id] ? undefined : t('usage.statsUnavailable')">{{ usageStats[row.id] ? `$${usageStats[row.id].today_actual_cost.toFixed(4)}` : '—' }}</strong></span>
               <span>{{ t('keys.total') }} <Skeleton v-if="usageLoading" width="3.5rem" height=".75rem" /><span v-else :title="usageStats[row.id] ? undefined : t('usage.statsUnavailable')">{{ usageStats[row.id] ? `$${usageStats[row.id].total_actual_cost.toFixed(4)}` : '—' }}</span></span>
-              <span v-if="row.quota > 0" class="key-quota-caption">{{ t('keys.quota') }} ${{ (row.quota_used ?? 0).toFixed(2) }} / ${{ row.quota.toFixed(2) }}</span>
+              <span v-if="row.quota > 0 && !isColumnVisible('current_concurrency')" class="key-quota-caption">{{ t('keys.quota') }} ${{ (row.quota_used ?? 0).toFixed(2) }} / ${{ row.quota.toFixed(2) }}</span>
             </div>
           </template>
 
@@ -1256,12 +1292,34 @@ function handleEmptyAction() {
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
+const hasAnyKeyLimit = (row: ApiKey): boolean =>
+  row.quota > 0 || row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0
+
+const limitToneClass = (used: number | undefined, limit: number | undefined): string => {
+  if (!limit || limit <= 0) return ''
+  const current = used ?? 0
+  if (current >= limit) return 'key-limit-chip--danger'
+  if (current >= limit * 0.8) return 'key-limit-chip--warn'
+  return ''
+}
+
+const concurrencyBadgeClass = (current: number | undefined, max: number | undefined): string => {
+  const active = current ?? 0
+  if (max && max > 0 && active >= max) {
+    return 'bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-900/25 dark:text-red-300 dark:ring-red-800'
+  }
+  if (active > 0) {
+    return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
+  }
+  return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-300'
+}
+
 const allColumns = computed<Column[]>(() => [
   { key: 'name', label: t('common.name'), sortable: true },
   { key: 'id', label: t('keys.id'), sortable: true },
   { key: 'key', label: t('keys.apiKey'), sortable: false },
+  { key: 'current_concurrency', label: t('keys.concurrencyAndQuota'), sortable: true },
   { key: 'group', label: t('keys.group'), sortable: false },
-  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true },
   { key: 'usage', label: t('keys.usage'), sortable: false },
   { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
   { key: 'expires_at', label: t('keys.expiresAt'), sortable: true },
@@ -1274,13 +1332,16 @@ const allColumns = computed<Column[]>(() => [
 
 const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
 const DEFAULT_HIDDEN_COLUMNS = ['id', 'rate_limit', 'last_used_at', 'last_used_ip']
-const WORKSPACE_HIDDEN_COLUMNS = new Set([...DEFAULT_HIDDEN_COLUMNS, 'key', 'current_concurrency', 'expires_at', 'created_at'])
+const WORKSPACE_HIDDEN_COLUMNS = new Set([...DEFAULT_HIDDEN_COLUMNS, 'key', 'expires_at', 'created_at'])
 const HIDDEN_COLUMNS_KEY = 'api-key-hidden-columns'
 const COLUMN_SETTINGS_VERSION_KEY = 'api-key-column-settings-version'
-const COLUMN_SETTINGS_VERSION = 3
+const COLUMN_SETTINGS_VERSION = 4
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['last_used_ip'],
   3: ['id']
+}
+const VERSION_NEW_VISIBLE_COLUMNS: Record<number, string[]> = {
+  4: ['current_concurrency']
 }
 
 const toggleableColumns = computed(() =>
@@ -1323,6 +1384,9 @@ const loadSavedColumns = () => {
             if (validColumnKeys.has(key) && !ALWAYS_VISIBLE_COLUMNS.has(key)) {
               hiddenColumns.add(key)
             }
+          }
+          for (const key of VERSION_NEW_VISIBLE_COLUMNS[v] ?? []) {
+            hiddenColumns.delete(key)
           }
         }
         saveColumnsToStorage()
@@ -2046,7 +2110,7 @@ onUnmounted(() => {
 .key-group-rate{flex:none;font-size:10px;font-variant-numeric:tabular-nums;color:var(--muted,#8a979d)}
 .key-form-group-option{display:grid;width:100%;min-width:0;gap:6px}.key-form-group-option>.pearl-group-badge{justify-self:start}.key-form-group-option :deep(.groupOptionItemBadge){display:none}
 .keys-summary-strip{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}.keys-summary-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border,#dfe6e8);border-radius:999px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:11px;font-variant-numeric:tabular-nums}.keys-summary-link{color:var(--accent,#3c7a96);text-decoration:none;transition:border-color 240ms ease,background-color 240ms ease}.keys-summary-link:hover{border-color:var(--accent,#3c7a96);background:var(--accent-soft,#eef6f8)}
-.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(table){width:100%;min-width:690px}.keys-data-table :deep(th){padding:11px 14px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:14px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:32%}.keys-data-table :deep([data-field='group']){width:24%}.keys-data-table :deep([data-field='usage']){width:18%}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:140px;max-width:400px}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:300px;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:grid;gap:4px;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;font-size:11px;border-radius:5px}.key-status-indicator:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
+.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(table){width:100%;min-width:690px}.keys-data-table :deep(th){padding:11px 14px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:14px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:22%}.keys-data-table :deep([data-field='current_concurrency']){width:19%;min-width:140px}.keys-data-table :deep([data-field='group']){width:22%}.keys-data-table :deep([data-field='usage']){width:16%}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:140px;max-width:280px}.key-conc-quota-cell{display:grid;gap:4px;min-width:0;font-variant-numeric:tabular-nums}.key-conc-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.key-conc-label{font-size:11px;color:var(--muted,#8a979d);white-space:nowrap}.key-limits-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.key-limit-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap}.key-limit-chip strong{font-weight:560;color:var(--text,#3b5058)}.key-limit-name{opacity:.85}.key-limit-chip--warn{border-color:color-mix(in srgb,#d97706 38%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 10%,transparent);color:#b45309}.key-limit-chip--warn strong{color:#b45309}.key-limit-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}.key-limit-chip--danger strong{color:#dc2626}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:300px;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:grid;gap:4px;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;font-size:11px;border-radius:5px}.key-status-indicator:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
 .keys-workspace :deep(.key-inspector){flex:0 0 280px;min-width:0;padding:18px;border-left:1px solid var(--border,#e3eaec);background:var(--surface-soft,#f8fafb)}.keys-workspace :deep(.key-inline-detail){padding:16px;background:var(--surface-soft,#f8fafb);max-width:100%}.keys-workspace :deep(.key-detail-head){display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.keys-workspace :deep(.key-detail-head h2){font-size:13px;font-weight:600;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-fields){display:grid;gap:12px}.keys-workspace :deep(.key-detail-fields>div){display:grid;gap:4px}.keys-workspace :deep(.key-detail-fields dt){font-size:10px;color:var(--muted,#8c999f)}.keys-workspace :deep(.key-detail-fields dd){font-size:11px;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-actions){display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}.keys-workspace :deep(.key-detail-actions .btn){font-size:11px;padding:7px 9px;min-height:32px}.workspace-detail-enter-active,.workspace-detail-leave-active{transition:opacity 140ms ease}.workspace-detail-enter-from,.workspace-detail-leave-to{opacity:0}
 @container pearl-keys (max-width:700px){.keys-filter-row{grid-template-columns:1fr 1fr}.keys-search{grid-column:1/-1}.keys-data-table :deep(th),.keys-data-table :deep(td){padding-inline:11px}.keys-workspace{display:block}.keys-workspace :deep(.key-inspector){border-left:0;border-top:1px solid var(--border,#e3eaec)}}@media(prefers-reduced-motion:reduce){.workspace-detail-enter-active,.workspace-detail-leave-active{transition:none}}
 </style>

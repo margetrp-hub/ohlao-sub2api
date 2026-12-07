@@ -53,44 +53,50 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	if observer == nil {
 		observer = beginUpstreamResponseModelObservation(c)
 	}
+	clientDisconnected := isClientRequestCanceled(ctx, c) // 客户端断开后继续 drain 上游以收集 usage
+	if clientDisconnected {
+		logger.LegacyPrintf("service.openai_gateway", "Client disconnected before first byte, draining upstream silently for billing: account=%d model=%s", account.ID, originalModel)
+	}
 	firstOutputTimeout := time.Duration(0)
-	if account != nil && account.Platform == PlatformOpenAI {
+	if !clientDisconnected && account != nil && account.Platform == PlatformOpenAI {
 		firstOutputTimeout = s.openAIFirstOutputTimeout(reasoningEffort)
 	}
 	guardFirstOutput := firstOutputTimeout > 0
-	stageFirstOutput := account != nil && account.Platform == PlatformOpenAI
+	stageFirstOutput := !clientDisconnected && account != nil && account.Platform == PlatformOpenAI
 	var attemptResponseHeaders http.Header
-	if stageFirstOutput {
-		if s.responseHeaderFilter != nil {
-			attemptResponseHeaders = responseheaders.FilterHeaders(resp.Header, s.responseHeaderFilter)
-		} else if requestID := strings.TrimSpace(resp.Header.Get("x-request-id")); requestID != "" {
-			attemptResponseHeaders = http.Header{"X-Request-Id": []string{requestID}}
+	if !clientDisconnected {
+		if stageFirstOutput {
+			if s.responseHeaderFilter != nil {
+				attemptResponseHeaders = responseheaders.FilterHeaders(resp.Header, s.responseHeaderFilter)
+			} else if requestID := strings.TrimSpace(resp.Header.Get("x-request-id")); requestID != "" {
+				attemptResponseHeaders = http.Header{"X-Request-Id": []string{requestID}}
+			}
+		} else if s.responseHeaderFilter != nil {
+			responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 		}
-	} else if s.responseHeaderFilter != nil {
-		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
-	}
-	// x-codex-turn-state 不在通用响应头白名单内，按 Codex 协议显式回传：
-	// 客户端会在同回合的后续请求中回带（openai_codex_turn_state.go）。
-	// OpenAI 首个语义输出前只暂存，溯源在 applyAttemptResponseHeaders 真正提交时记录。
-	if stageFirstOutput {
-		stageOpenAICodexTurnState(&attemptResponseHeaders, resp.Header)
-	} else {
-		s.relayOpenAICodexTurnState(c, account, resp.Header)
-	}
+		// x-codex-turn-state 不在通用响应头白名单内，按 Codex 协议显式回传：
+		// 客户端会在同回合的后续请求中回带（openai_codex_turn_state.go）。
+		// OpenAI 首个语义输出前只暂存，溯源在 applyAttemptResponseHeaders 真正提交时记录。
+		if stageFirstOutput {
+			stageOpenAICodexTurnState(&attemptResponseHeaders, resp.Header)
+		} else {
+			s.relayOpenAICodexTurnState(c, account, resp.Header)
+		}
 
-	// Set SSE response headers
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Header("X-Accel-Buffering", "no")
+		// Set SSE response headers
+		c.Header("Content-Type", "text/event-stream")
+		c.Header("Cache-Control", "no-cache")
+		c.Header("Connection", "keep-alive")
+		c.Header("X-Accel-Buffering", "no")
 
-	// Pass through other headers
-	if !stageFirstOutput && resp.Header.Get("x-request-id") != "" {
-		v := resp.Header.Get("x-request-id")
-		c.Header("x-request-id", v)
+		// Pass through other headers
+		if !stageFirstOutput && resp.Header.Get("x-request-id") != "" {
+			v := resp.Header.Get("x-request-id")
+			c.Header("x-request-id", v)
+		}
 	}
 	applyAttemptResponseHeaders := func() {
-		if !stageFirstOutput || len(attemptResponseHeaders) == 0 || c.Writer.Written() {
+		if clientDisconnected || !stageFirstOutput || len(attemptResponseHeaders) == 0 || c.Writer.Written() {
 			return
 		}
 		for key, values := range attemptResponseHeaders {
@@ -110,9 +116,13 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	}
 
 	w := c.Writer
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		return nil, errors.New("streaming not supported")
+	var flusher http.Flusher
+	if !clientDisconnected {
+		var ok bool
+		flusher, ok = w.(http.Flusher)
+		if !ok {
+			return nil, errors.New("streaming not supported")
+		}
 	}
 	maxLineSize := defaultMaxLineSize
 	if s.cfg != nil && s.cfg.Gateway.MaxLineSize > 0 {
@@ -121,7 +131,10 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	var firstTokenMs *int
 	ttftMode := s.openAITTFTMode(ctx)
 	firstOutputProgressObserved := false
-	bufferedWriter := bufio.NewWriterSize(w, 4*1024)
+	var bufferedWriter *bufio.Writer
+	if !clientDisconnected {
+		bufferedWriter = bufio.NewWriterSize(w, 4*1024)
+	}
 	var firstOutputStage *openAIFirstOutputStage
 	if stageFirstOutput {
 		firstOutputStage = newDefaultOpenAIFirstOutputStage()
@@ -135,11 +148,17 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		if firstOutputStage != nil && !firstOutputStage.closed {
 			return firstOutputStage.WriteString(value)
 		}
+		if bufferedWriter == nil {
+			return len(value), nil
+		}
 		return bufferedWriter.WriteString(value)
 	}
 	pendingBytes := func() int64 {
 		if firstOutputStage != nil && !firstOutputStage.closed {
 			return firstOutputStage.Buffered()
+		}
+		if bufferedWriter == nil {
+			return 0
 		}
 		return int64(bufferedWriter.Buffered())
 	}
@@ -148,12 +167,14 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			if err := firstOutputStage.CommitTo(w); err != nil {
 				return err
 			}
-		} else {
+		} else if bufferedWriter != nil {
 			if err := bufferedWriter.Flush(); err != nil {
 				return err
 			}
 		}
-		flusher.Flush()
+		if flusher != nil {
+			flusher.Flush()
+		}
 		return nil
 	}
 
@@ -244,7 +265,6 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	// 注意：OpenAI `/v1/responses` streaming 事件必须符合 OpenAI Responses schema；
 	// 否则下游 SDK（例如 OpenCode）会因为类型校验失败而报错。
 	errorEventSent := false
-	clientDisconnected := false // 客户端断开后继续 drain 上游以收集 usage
 	sawTerminalEvent := false
 	sawFailedEvent := false
 	sawBareError := false
@@ -394,7 +414,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		if sawTerminalEvent && !sawFailedEvent {
 			s.clearOpenAIProxyStreamDisconnect(account)
 		}
-		if !sawTerminalEvent && !openAIStreamClientOutputStarted(c, clientOutputStarted) && !eventShouldFlush {
+		if !sawTerminalEvent && !clientDisconnected && !openAIStreamClientOutputStarted(c, clientOutputStarted) && !eventShouldFlush {
 			return resultWithUsage(), s.newOpenAIStreamFailoverError(
 				c,
 				account,
@@ -406,6 +426,9 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		}
 		flushPending("Client disconnected during final flush, returning collected usage")
 		if !sawTerminalEvent {
+			if clientDisconnected {
+				return resultWithUsage(), nil
+			}
 			if openAIStreamClientOutputStarted(c, clientOutputStarted) && !clientDisconnected {
 				s.recordOpenAIProxyStreamDisconnect(account, errors.New("stream ended before terminal event"), upstreamRequestID)
 			}
@@ -470,7 +493,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			sendErrorEvent("response_too_large", "Upstream response exceeded the size limit")
 			return resultWithUsage(), scanErr, true
 		}
-		if !openAIStreamClientOutputStarted(c, clientOutputStarted) && !eventShouldFlush {
+		if !clientDisconnected && !openAIStreamClientOutputStarted(c, clientOutputStarted) && !eventShouldFlush {
 			msg := "OpenAI stream disconnected before completion"
 			if errText := strings.TrimSpace(scanErr.Error()); errText != "" {
 				msg += ": " + errText
@@ -601,7 +624,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 					})
 				}
 				outputStarted := openAIStreamClientOutputStarted(c, clientOutputStarted)
-				if !outputStarted && !cyberHit {
+				if !outputStarted && !clientDisconnected && !cyberHit {
 					if compactErr := newOpenAICompactFallbackSignal(c, dataBytes, failedMessage); compactErr != nil {
 						sawFailedEvent = true
 						streamEarlyErr = compactErr
@@ -624,7 +647,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 						s.recordOpenAIStreamUpstreamError(c, account, false, upstreamRequestID, "stream_failed", dataBytes, failedMessage)
 					}
 				}
-				if !outputStarted {
+				if !outputStarted && !clientDisconnected {
 					shouldFailover := false
 					if !cyberHit {
 						if eventType == "error" {
@@ -752,7 +775,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			// is already unconditional.
 			if account != nil && (account.Platform == PlatformOpenAI || account.Platform == PlatformGrok) &&
 				(eventType == "response.completed" || eventType == "response.done") &&
-				!sawFailedEvent && !responsesSemanticOutputSeen && !clientOutputStarted &&
+				!clientDisconnected && !sawFailedEvent && !responsesSemanticOutputSeen && !clientOutputStarted &&
 				openAIResponsesCompletedEventIsEmpty(dataBytes, usage) {
 				sawTerminalEvent = true
 				streamEarlyErr = newOpenAIResponsesEmptyCompletedFailoverError(c, account, upstreamRequestID)
@@ -1044,6 +1067,9 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 			_ = resp.Body.Close()
 			for ev := range events {
 				markEventProcessed(ev)
+			}
+			if clientDisconnected {
+				return resultWithUsage(), fmt.Errorf("stream usage incomplete after first-output timeout")
 			}
 			return resultWithUsage(), s.newOpenAIFirstOutputTimeoutError(
 				ctx, c, account, opsUpstreamProxyID(account), opsUpstreamProxyName(account),
@@ -1789,20 +1815,22 @@ func (s *OpenAIGatewayService) handleNonStreamingResponse(ctx context.Context, r
 	body = restoreCodexToolNamesFromContext(c, body)
 	body = restoreOpenAIResponsesInstructionsEchoInResponse(c, body)
 	body = ensureOpenAIResponseObjectCreatedAt(body)
-	responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
-	// Codex 协议要求 /responses/compact JSON 响应携带 x-codex-turn-state
-	// （codex-api/src/endpoint/compact.rs 从响应头捕获），显式回传。
-	s.relayOpenAICodexTurnState(c, account, resp.Header)
+	if !isClientRequestCanceled(ctx, c) {
+		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+		// Codex 协议要求 /responses/compact JSON 响应携带 x-codex-turn-state
+		// （codex-api/src/endpoint/compact.rs 从响应头捕获），显式回传。
+		s.relayOpenAICodexTurnState(c, account, resp.Header)
 
-	contentType := "application/json"
-	if s.cfg != nil && !s.cfg.Security.ResponseHeaders.Enabled {
-		if upstreamType := resp.Header.Get("Content-Type"); upstreamType != "" {
-			contentType = upstreamType
+		contentType := "application/json"
+		if s.cfg != nil && !s.cfg.Security.ResponseHeaders.Enabled {
+			if upstreamType := resp.Header.Get("Content-Type"); upstreamType != "" {
+				contentType = upstreamType
+			}
 		}
-	}
 
-	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
-		c.Data(resp.StatusCode, contentType, body)
+		if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
+			c.Data(resp.StatusCode, contentType, body)
+		}
 	}
 
 	return &openaiNonStreamingResult{
@@ -1840,6 +1868,13 @@ func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Conte
 	bodyText := string(body)
 	terminalType, terminalPayload, terminalOK := extractOpenAISSETerminalEvent(bodyText)
 	if terminalOK && (terminalType == "response.failed" || terminalType == "error") {
+		if isClientRequestCanceled(nil, c) {
+			usage := s.parseSSEUsageFromBody(bodyText)
+			return &openaiNonStreamingResult{
+				OpenAIUsage: usage,
+				usage:       usage,
+			}, nil
+		}
 		msg := extractOpenAISSEErrorMessage(terminalPayload)
 		if msg == "" {
 			msg = "Upstream compact response failed"
@@ -1902,22 +1937,24 @@ func (s *OpenAIGatewayService) handleSSEToJSON(resp *http.Response, c *gin.Conte
 		body = []byte(bodyText)
 	}
 
-	responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
-	logOpenAISuccessMissingUsage(c.Request.Context(), c, account, resp, usage, terminalType, false)
-	s.relayOpenAICodexTurnState(c, account, resp.Header)
+	logOpenAISuccessMissingUsage(c.Request.Context(), c, account, resp, usage, terminalType, isClientRequestCanceled(nil, c))
+	if !isClientRequestCanceled(nil, c) {
+		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+		s.relayOpenAICodexTurnState(c, account, resp.Header)
 
-	contentType := "application/json; charset=utf-8"
-	if !ok {
-		contentType = resp.Header.Get("Content-Type")
-		if contentType == "" {
-			contentType = "text/event-stream"
+		contentType := "application/json; charset=utf-8"
+		if !ok {
+			contentType = resp.Header.Get("Content-Type")
+			if contentType == "" {
+				contentType = "text/event-stream"
+			}
 		}
-	}
-	if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
-		// 上游的 Content-Type（text/event-stream）已复制到响应头，而 c.Data
-		// 不会覆盖已存在的 Content-Type，这里需显式设置为聚合后的类型。
-		c.Writer.Header().Set("Content-Type", contentType)
-		c.Data(resp.StatusCode, contentType, body)
+		if !writeOpenAICompactSSEBridge(c, resp.StatusCode, body) {
+			// 上游的 Content-Type（text/event-stream）已复制到响应头，而 c.Data
+			// 不会覆盖已存在的 Content-Type，这里需显式设置为聚合后的类型。
+			c.Writer.Header().Set("Content-Type", contentType)
+			c.Data(resp.StatusCode, contentType, body)
+		}
 	}
 
 	return &openaiNonStreamingResult{

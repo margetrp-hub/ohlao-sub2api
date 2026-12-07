@@ -329,18 +329,27 @@ func (s *AntigravityGatewayService) handleAntigravityCompatStreamWithTiming(
 	c *gin.Context, resp *http.Response, startTime, streamStart time.Time, originalModel string,
 	adapter antigravityCompatStreamAdapter, prefix string, interval, maxPreContentWait time.Duration,
 ) (*antigravityStreamResult, error) {
-	flusher, ok := c.Writer.(http.Flusher)
-	if !ok {
-		return nil, errors.New("streaming not supported")
+	preDisconnected := isClientRequestCanceled(nil, c)
+	var flusher http.Flusher
+	if !preDisconnected {
+		var ok bool
+		flusher, ok = c.Writer.(http.Flusher)
+		if !ok {
+			return nil, errors.New("streaming not supported")
+		}
 	}
 
 	writer := newAntigravityClientWriter(c.Writer, flusher, prefix)
-	writer.beforeFirstWrite = func() {
-		c.Header("Content-Type", "text/event-stream")
-		c.Header("Cache-Control", "no-cache")
-		c.Header("Connection", "keep-alive")
-		c.Header("X-Accel-Buffering", "no")
-		c.Status(http.StatusOK)
+	if preDisconnected {
+		writer.markDisconnected()
+	} else {
+		writer.beforeFirstWrite = func() {
+			c.Header("Content-Type", "text/event-stream")
+			c.Header("Cache-Control", "no-cache")
+			c.Header("Connection", "keep-alive")
+			c.Header("X-Accel-Buffering", "no")
+			c.Status(http.StatusOK)
+		}
 	}
 	session := newAntigravityCompatStreamSession(originalModel, startTime, adapter, writer)
 	session.preContentKeepaliveSent = IsResponseCommitted(c) && c.Writer.Written()

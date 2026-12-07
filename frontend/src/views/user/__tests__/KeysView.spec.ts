@@ -53,6 +53,11 @@ const messages: Record<string, string> = {
   'keys.importToCcSwitch': 'Import',
   'keys.id': 'ID',
   'keys.currentConcurrency': 'Current Concurrency',
+  'keys.concurrencyAndQuota': 'Concurrency / Limits',
+  'keys.concurrencyLabel': 'Conc.',
+  'keys.concurrencyUnlimited': 'Unlimited',
+  'keys.quotaShort': 'Quota',
+  'keys.quota': 'Quota',
   'keys.lastUsedAt': 'Last Used',
   'keys.lastUsedIP': 'Last Used IP',
   'keys.rateLimitColumn': 'Rate Limit',
@@ -356,11 +361,12 @@ describe('user KeysView column settings', () => {
     wrapper.unmount()
   })
 
-  it('uses the default API key columns with low-frequency columns hidden', async () => {
+  it('uses the default API key columns with concurrency/limits visible and low-frequency columns hidden', async () => {
     const wrapper = await mountView()
 
     expect(visibleColumnKeys(wrapper)).toEqual([
       'name',
+      'current_concurrency',
       'group',
       'usage',
       'status',
@@ -384,17 +390,17 @@ describe('user KeysView column settings', () => {
   it('keeps the same compact columns for retired theme preferences', async () => {
     setUiTheme('space-relay')
     const wrapper = await mountView()
-    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'group', 'usage', 'status', 'actions'])
+    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'current_concurrency', 'group', 'usage', 'status', 'actions'])
     expect(localStorage.getItem('api-key-hidden-columns')).toBeNull()
     setUiTheme('sub2api-original')
     await nextTick()
-    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'group', 'usage', 'status', 'actions'])
+    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'current_concurrency', 'group', 'usage', 'status', 'actions'])
     wrapper.unmount()
   })
 
   it('honors saved columns in every workspace theme', async () => {
     localStorage.setItem('api-key-hidden-columns', JSON.stringify(['usage']))
-    localStorage.setItem('api-key-column-settings-version', '3')
+    localStorage.setItem('api-key-column-settings-version', '4')
     setUiTheme('wasteland-industrial')
     const wrapper = await mountView()
     expect(visibleColumnKeys(wrapper)).toContain('current_concurrency')
@@ -506,9 +512,9 @@ describe('user KeysView column settings', () => {
 
     expect(visibleColumnKeys(wrapper)).toContain('rate_limit')
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
-      JSON.stringify(['id', 'last_used_at', 'last_used_ip', 'key', 'current_concurrency', 'expires_at', 'created_at'])
+      JSON.stringify(['id', 'last_used_at', 'last_used_ip', 'key', 'expires_at', 'created_at'])
     )
-    expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')
+    expect(localStorage.getItem('api-key-column-settings-version')).toBe('4')
   })
 
   it('shows the API key ID column when toggled', async () => {
@@ -541,8 +547,8 @@ describe('user KeysView column settings', () => {
     expect(wrapper.get('[data-test="last-used-ip"]').text()).toBe('203.0.113.10')
   })
 
-  it('restores column preferences from localStorage on mount', async () => {
-    localStorage.setItem('api-key-hidden-columns', JSON.stringify(['group', 'created_at']))
+  it('restores column preferences from localStorage on mount and unhides concurrency/limits on v4 upgrade', async () => {
+    localStorage.setItem('api-key-hidden-columns', JSON.stringify(['group', 'created_at', 'current_concurrency']))
     localStorage.setItem('api-key-column-settings-version', '1')
 
     const wrapper = await mountView()
@@ -561,7 +567,7 @@ describe('user KeysView column settings', () => {
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
       JSON.stringify(['group', 'created_at', 'last_used_ip', 'id'])
     )
-    expect(localStorage.getItem('api-key-column-settings-version')).toBe('3')
+    expect(localStorage.getItem('api-key-column-settings-version')).toBe('4')
   })
 
   it('does not include always-visible columns in the toggleable menu', async () => {
@@ -573,17 +579,50 @@ describe('user KeysView column settings', () => {
     const columnMenuText = wrapper.text()
     expect(columnMenuText).toContain('API Key')
     expect(columnMenuText).toContain('ID')
-    expect(columnMenuText).toContain('Current Concurrency')
+    expect(columnMenuText).toContain('Concurrency / Limits')
     expect(columnMenuText).toContain('Rate Limit')
     expect(columnMenuText).toContain('Last Used IP')
     expect(columnMenuText).not.toContain('Name')
     expect(columnMenuText).not.toContain('Actions')
   })
 
-  it('renders the current concurrency value', async () => {
+  it('renders concurrency without cap and shows configured quota and rate limits together', async () => {
     const wrapper = await mountView()
+    expect(wrapper.get('[data-test="current-concurrency"]').text()).toContain('3 / Unlimited')
+    wrapper.unmount()
 
-    expect(wrapper.get('[data-test="current-concurrency"]').text()).toBe('3')
+    listKeys.mockResolvedValueOnce({
+      items: [{
+        ...createApiKey(),
+        current_concurrency: 3,
+        max_concurrency: 5,
+        quota: 50,
+        quota_used: 12.5,
+        rate_limit_5h: 10,
+        usage_5h: 8.25,
+        rate_limit_1d: 25,
+        usage_1d: 25,
+        rate_limit_7d: 100,
+        usage_7d: 30,
+      }],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1,
+    })
+    const limitedWrapper = await mountView()
+    const concText = limitedWrapper.get('[data-test="current-concurrency"]').text()
+    expect(concText).toContain('3/5')
+    expect(concText).toContain('$12.50 / $50.00')
+    expect(concText).toContain('5h')
+    expect(concText).toContain('$8.25/$10.00')
+    expect(concText).toContain('1d')
+    expect(concText).toContain('$25.00/$25.00')
+    expect(concText).toContain('7d')
+    expect(concText).toContain('$30.00/$100.00')
+    // 总额度未在 usage 列重复展示
+    expect(limitedWrapper.get('[data-test="usage"]').text()).not.toContain('$50.00')
+    limitedWrapper.unmount()
   })
 
   it('exposes icon-only desktop actions with labels available on mobile', async () => {

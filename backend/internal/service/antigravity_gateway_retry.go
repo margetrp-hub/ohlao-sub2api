@@ -243,7 +243,13 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 			}
 
 			// 智能重试：创建新请求
-			retryReq, err := antigravity.NewAPIRequestWithURL(p.ctx, baseURL, p.action, p.accessToken, p.body)
+			if p.ctx.Err() != nil {
+				log.Printf("%s status=context_canceled_during_smart_retry", p.prefix)
+				return &smartRetryResult{action: smartRetryActionBreakWithResp, err: p.ctx.Err()}
+			}
+			upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(p.ctx)
+			retryReq, err := antigravity.NewAPIRequestWithURL(upstreamCtx, baseURL, p.action, p.accessToken, p.body)
+			releaseUpstreamCtx()
 			if err != nil {
 				logger.LegacyPrintf("service.antigravity_gateway", "%s status=smart_retry_request_build_failed error=%v", p.prefix, err)
 				p.handleError(p.ctx, p.prefix, p.account, resp.StatusCode, resp.Header, respBody, p.requestedModel, p.groupID, p.sessionHash, p.isStickySession)
@@ -270,6 +276,12 @@ func (s *AntigravityGatewayService) handleSmartRetry(p antigravityRetryLoopParam
 					modelCapacityExhaustedMu.Unlock()
 				}
 				return &smartRetryResult{action: smartRetryActionBreakWithResp, resp: retryResp}
+			}
+			if p.ctx.Err() != nil {
+				if retryResp != nil && retryResp.Body != nil {
+					_ = retryResp.Body.Close()
+				}
+				return &smartRetryResult{action: smartRetryActionBreakWithResp, err: p.ctx.Err()}
 			}
 
 			// 网络错误时，继续重试
@@ -437,7 +449,13 @@ func (s *AntigravityGatewayService) handleSingleAccountRetryInPlace(
 		totalWaited += waitDuration
 
 		// 创建新请求
-		retryReq, err := antigravity.NewAPIRequestWithURL(p.ctx, baseURL, p.action, p.accessToken, p.body)
+		if p.ctx.Err() != nil {
+			logger.LegacyPrintf("service.antigravity_gateway", "%s status=context_canceled_during_single_account_retry", p.prefix)
+			return &smartRetryResult{action: smartRetryActionBreakWithResp, err: p.ctx.Err()}
+		}
+		upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(p.ctx)
+		retryReq, err := antigravity.NewAPIRequestWithURL(upstreamCtx, baseURL, p.action, p.accessToken, p.body)
+		releaseUpstreamCtx()
 		if err != nil {
 			logger.LegacyPrintf("service.antigravity_gateway", "%s single_account_503_retry: request_build_failed error=%v", p.prefix, err)
 			break
@@ -455,6 +473,12 @@ func (s *AntigravityGatewayService) handleSingleAccountRetryInPlace(
 				_ = lastRetryResp.Body.Close()
 			}
 			return &smartRetryResult{action: smartRetryActionBreakWithResp, resp: retryResp}
+		}
+		if p.ctx.Err() != nil {
+			if retryResp != nil && retryResp.Body != nil {
+				_ = retryResp.Body.Close()
+			}
+			return &smartRetryResult{action: smartRetryActionBreakWithResp, err: p.ctx.Err()}
 		}
 
 		// 网络错误时继续重试
@@ -584,7 +608,9 @@ urlFallbackLoop:
 			default:
 			}
 
-			upstreamReq, err := antigravity.NewAPIRequestWithURL(p.ctx, baseURL, p.action, p.accessToken, p.body)
+			upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(p.ctx)
+			upstreamReq, err := antigravity.NewAPIRequestWithURL(upstreamCtx, baseURL, p.action, p.accessToken, p.body)
+			releaseUpstreamCtx()
 			if err != nil {
 				return nil, err
 			}
@@ -594,6 +620,12 @@ urlFallbackLoop:
 				err = errors.New("upstream returned nil response")
 			}
 			if err != nil {
+				if resp != nil && resp.Body != nil {
+					_ = resp.Body.Close()
+				}
+				if p.ctx.Err() != nil {
+					return nil, p.ctx.Err()
+				}
 				MarkGroupFallbackAcceptanceUnknown(p.ctx)
 				safeErr := sanitizeUpstreamErrorMessage(err.Error())
 				appendOpsUpstreamError(p.c, OpsUpstreamErrorEvent{
@@ -629,6 +661,13 @@ urlFallbackLoop:
 			}
 			// 统一处理错误响应
 			if resp.StatusCode >= 400 {
+				if isClientRequestCanceled(p.ctx, p.c) {
+					_ = resp.Body.Close()
+					if p.ctx.Err() != nil {
+						return nil, p.ctx.Err()
+					}
+					return nil, context.Canceled
+				}
 				respBody := s.readUpstreamErrorBody(resp)
 				if !upstreamHTTPRejectedBeforeProcessing(resp.StatusCode, respBody) {
 					MarkGroupFallbackAcceptanceUnknown(p.ctx)

@@ -21,6 +21,13 @@ const gatewayTransportErrorTempUnschedDuration = 10 * time.Minute
 // failover is ultimately exhausted.
 var gatewayTransportFailoverBody = []byte(`{"type":"error","error":{"type":"upstream_error","message":"Upstream request failed"}}`)
 
+func isClientRequestCanceled(ctx context.Context, c *gin.Context) bool {
+	if ctx != nil && ctx.Err() != nil {
+		return true
+	}
+	return c != nil && c.Request != nil && c.Request.Context() != nil && c.Request.Context().Err() != nil
+}
+
 // handleUpstreamTransportError handles a transport-level upstream failure on
 // the Anthropic/Bedrock forward paths (Do/DoWithTLS returned a non-HTTP error:
 // proxy / DNS / TCP / TLS). It:

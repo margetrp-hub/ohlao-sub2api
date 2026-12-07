@@ -131,7 +131,12 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 	var checkedPolicy *ErrorPolicyResult
 	maxAttempts := s.geminiMaxAttemptsPerAccount()
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		upstreamReq, idHeader, err := buildReq(ctx)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
+		upstreamReq, idHeader, err := buildReq(upstreamCtx)
+		releaseUpstreamCtx()
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, err
@@ -145,6 +150,9 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 
 		resp, err = s.httpUpstream.Do(upstreamReq, proxyURL, account.ID, account.Concurrency)
 		if err != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			return nil, s.handleUpstreamTransportError(ctx, c, account, err)
 		}
 
@@ -169,7 +177,7 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 			if resp.StatusCode == http.StatusTooManyRequests {
 				s.handleGeminiUpstreamError(ctx, account, resp.StatusCode, resp.Header, respBody)
 			}
-			if attempt < maxAttempts {
+			if attempt < maxAttempts && ctx.Err() == nil {
 				upstreamReqID := resp.Header.Get(requestIDHeader)
 				if upstreamReqID == "" {
 					upstreamReqID = resp.Header.Get("x-goog-request-id")
@@ -188,7 +196,9 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 					Message:            upstreamMsg,
 				})
 				logger.LegacyPrintf("service.gemini_chat_completions", "Gemini account %d: upstream status %d, retry %d/%d", account.ID, resp.StatusCode, attempt, maxAttempts)
-				sleepGeminiBackoff(attempt)
+				if !sleepGeminiBackoffWithContext(ctx, attempt) {
+					return nil, ctx.Err()
+				}
 				continue
 			}
 			resp = &http.Response{
@@ -207,13 +217,19 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 	if requestID == "" {
 		requestID = resp.Header.Get("x-goog-request-id")
 	}
-	if requestID != "" {
+	if requestID != "" && !isClientRequestCanceled(ctx, c) {
 		c.Header("x-request-id", requestID)
 	}
 
 	reasoningEffort := extractGeminiReasoningEffortFromBody(geminiReq)
 
 	if resp.StatusCode >= 400 {
+		if isClientRequestCanceled(ctx, c) {
+			if ctx != nil && ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, context.Canceled
+		}
 		respBody := s.readUpstreamErrorBody(resp)
 		policy := ErrorPolicyNone
 		if s.rateLimitService != nil {
@@ -271,14 +287,30 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 	} else if useUpstreamStream {
 		collected, usageObj, err := collectGeminiSSE(s.cfg, resp.Body, account.Type == AccountTypeOAuth)
 		if err != nil {
+			if isClientRequestCanceled(ctx, c) {
+				if ctx != nil && ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				return nil, context.Canceled
+			}
 			return nil, s.writeChatCompletionsError(c, http.StatusBadGateway, "upstream_error", "Failed to read upstream stream")
 		}
 		collectedBytes, _ := json.Marshal(collected)
 		chatResp, usageObj2, err := geminiResponseToChatCompletions(collected, originalModel, collectedBytes, usageObj)
 		if err != nil {
+			if isClientRequestCanceled(ctx, c) {
+				if ctx != nil && ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				return nil, context.Canceled
+			}
 			return nil, s.writeChatCompletionsError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
 		}
-		c.JSON(http.StatusOK, chatResp)
+		if isClientRequestCanceled(ctx, c) {
+			clientDisconnect = true
+		} else {
+			c.JSON(http.StatusOK, chatResp)
+		}
 		usage = usageObj2
 	} else {
 		usageResp, err := s.handleChatCompletionsNonStreamingResponseFromGemini(c, resp, originalModel, account.Type == AccountTypeOAuth)
@@ -286,6 +318,7 @@ func (s *GeminiMessagesCompatService) forwardClaudeBodyAsChatCompletions(
 			return nil, err
 		}
 		usage = usageResp
+		clientDisconnect = isClientRequestCanceled(ctx, c)
 	}
 
 	if usage == nil {
@@ -474,6 +507,9 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsNonStreamingResponseF
 ) (*ClaudeUsage, error) {
 	respBody, err := ReadUpstreamResponseBody(resp.Body, s.cfg, c, openAITooLargeError)
 	if err != nil {
+		if isClientRequestCanceled(nil, c) {
+			return nil, context.Canceled
+		}
 		return nil, err
 	}
 	if isOAuth {
@@ -484,16 +520,24 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsNonStreamingResponseF
 
 	var geminiResp map[string]any
 	if err := json.Unmarshal(respBody, &geminiResp); err != nil {
+		if isClientRequestCanceled(nil, c) {
+			return nil, context.Canceled
+		}
 		return nil, s.writeChatCompletionsError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
 	}
 
 	chatResp, usage, err := geminiResponseToChatCompletions(geminiResp, originalModel, respBody, nil)
 	if err != nil {
+		if isClientRequestCanceled(nil, c) {
+			return nil, context.Canceled
+		}
 		return nil, s.writeChatCompletionsError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
 	}
 
-	responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
-	c.JSON(http.StatusOK, chatResp)
+	if !isClientRequestCanceled(nil, c) {
+		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+		c.JSON(http.StatusOK, chatResp)
+	}
 	return usage, nil
 }
 
@@ -533,18 +577,25 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 	isOAuth bool,
 	includeUsage bool,
 ) (*geminiStreamResult, error) {
-	if s.responseHeaderFilter != nil {
-		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
-	}
-	c.Writer.Header().Set("Content-Type", "text/event-stream")
-	c.Writer.Header().Set("Cache-Control", "no-cache")
-	c.Writer.Header().Set("Connection", "keep-alive")
-	c.Writer.Header().Set("X-Accel-Buffering", "no")
-	c.Writer.WriteHeader(http.StatusOK)
+	clientDisconnect := isClientRequestCanceled(nil, c)
+	var flusher http.Flusher
+	if clientDisconnect {
+		logger.LegacyPrintf("service.gemini_chat_completions", "[GeminiAPI] Client disconnected before first byte during chat completions stream, draining upstream silently for billing")
+	} else {
+		if s.responseHeaderFilter != nil {
+			responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+		}
+		c.Writer.Header().Set("Content-Type", "text/event-stream")
+		c.Writer.Header().Set("Cache-Control", "no-cache")
+		c.Writer.Header().Set("Connection", "keep-alive")
+		c.Writer.Header().Set("X-Accel-Buffering", "no")
+		c.Writer.WriteHeader(http.StatusOK)
 
-	flusher, ok := c.Writer.(http.Flusher)
-	if !ok {
-		return nil, errors.New("streaming not supported")
+		var ok bool
+		flusher, ok = c.Writer.(http.Flusher)
+		if !ok {
+			return nil, errors.New("streaming not supported")
+		}
 	}
 
 	anthState := apicompat.NewAnthropicEventToResponsesState()
@@ -557,39 +608,50 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 	var firstTokenMs *int
 	firstChunk := true
 	finishReason := ""
-	clientDisconnect := false
 	streamResult := func() *geminiStreamResult {
-		return &geminiStreamResult{usage: &usage, firstTokenMs: firstTokenMs, clientDisconnect: clientDisconnect, finished: finishReason != ""}
+		return &geminiStreamResult{
+			usage:            &usage,
+			firstTokenMs:     firstTokenMs,
+			clientDisconnect: clientDisconnect || isClientRequestCanceled(nil, c),
+			finished:         finishReason != "",
+		}
 	}
 
-	writeChatChunk := func(chunk apicompat.ChatCompletionsChunk) bool {
+	writeChatChunk := func(chunk apicompat.ChatCompletionsChunk) {
+		if clientDisconnect {
+			return
+		}
 		sse, err := apicompat.ChatChunkToSSE(chunk)
 		if err != nil {
-			return false
+			return
 		}
 		if _, err := io.WriteString(c.Writer, sse); err != nil {
 			clientDisconnect = true
-			return true
+			logger.LegacyPrintf("service.gemini_chat_completions", "[GeminiAPI] Client disconnected during chat completions stream, continuing to drain upstream for billing")
 		}
-		return false
 	}
 
-	emitAnthropicEvent := func(evt *apicompat.AnthropicStreamEvent) bool {
+	emitAnthropicEvent := func(evt *apicompat.AnthropicStreamEvent) {
+		if clientDisconnect {
+			return
+		}
 		responsesEvents := apicompat.AnthropicEventToResponsesEvents(evt, anthState)
 		for _, resEvt := range responsesEvents {
 			chunks := apicompat.ResponsesEventToChatChunks(&resEvt, ccState)
 			for _, chunk := range chunks {
-				if disconnected := writeChatChunk(chunk); disconnected {
-					return true
+				writeChatChunk(chunk)
+				if clientDisconnect {
+					return
 				}
 			}
 		}
-		flusher.Flush()
-		return false
+		if !clientDisconnect && flusher != nil {
+			flusher.Flush()
+		}
 	}
 
 	messageID := generateAnthropicMsgID()
-	if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+	emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 		Type: "message_start",
 		Message: &apicompat.AnthropicResponse{
 			ID:         messageID,
@@ -600,9 +662,7 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 			StopReason: nil, // JSON null
 			Usage:      apicompat.AnthropicUsage{},
 		},
-	}) {
-		return streamResult(), nil
-	}
+	})
 
 	sawToolUse := false
 	nextBlockIndex := 0
@@ -615,25 +675,23 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 	var toolBoundary geminiToolCallBoundary
 	var seenToolJSON geminiTextDelta
 
-	closeOpenBlock := func() bool {
+	closeOpenBlock := func() {
 		if openBlockIndex < 0 {
-			return false
+			return
 		}
-		disconnected := emitAnthropicEvent(&apicompat.AnthropicStreamEvent{Type: "content_block_stop"})
+		emitAnthropicEvent(&apicompat.AnthropicStreamEvent{Type: "content_block_stop"})
 		openBlockIndex = -1
 		openBlockType = ""
-		return disconnected
 	}
-	closeOpenTool := func() bool {
+	closeOpenTool := func() {
 		if openToolIndex < 0 {
-			return false
+			return
 		}
-		disconnected := emitAnthropicEvent(&apicompat.AnthropicStreamEvent{Type: "content_block_stop"})
+		emitAnthropicEvent(&apicompat.AnthropicStreamEvent{Type: "content_block_stop"})
 		openToolIndex = -1
 		openToolName = ""
 		seenToolJSON.reset()
 		toolBoundary = geminiToolCallBoundary{}
-		return disconnected
 	}
 
 	reader := newBoundedSSELineReader(resp.Body, s.cfg)
@@ -672,72 +730,56 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 									continue
 								}
 								if openToolIndex >= 0 {
-									if closeOpenTool() {
-										return streamResult(), nil
-									}
+									closeOpenTool()
 								}
 								if openBlockType != "thinking" {
-									if closeOpenBlock() {
-										return streamResult(), nil
-									}
+									closeOpenBlock()
 									idx := nextBlockIndex
 									nextBlockIndex++
 									openBlockIndex = idx
 									openBlockType = "thinking"
-									if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+									emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 										Type:         "content_block_start",
 										Index:        &idx,
 										ContentBlock: &apicompat.AnthropicContentBlock{Type: "thinking"},
-									}) {
-										return streamResult(), nil
-									}
+									})
 								}
-								if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+								emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 									Type:  "content_block_delta",
 									Delta: &apicompat.AnthropicDelta{Type: "thinking_delta", Thinking: delta},
-								}) {
-									return streamResult(), nil
-								}
+								})
 								continue
 							}
 							if text, ok := part["text"].(string); ok && text != "" {
 								if openToolIndex >= 0 {
-									if closeOpenTool() {
-										return streamResult(), nil
-									}
+									closeOpenTool()
 								}
 								delta := seenText.next(text)
 								if delta == "" {
 									continue
 								}
 								if openBlockType != "text" {
-									if closeOpenBlock() {
-										return streamResult(), nil
-									}
+									closeOpenBlock()
 									idx := nextBlockIndex
 									nextBlockIndex++
 									openBlockIndex = idx
 									openBlockType = "text"
-									if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+									emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 										Type:  "content_block_start",
 										Index: &idx,
 										ContentBlock: &apicompat.AnthropicContentBlock{
 											Type: "text",
 											Text: "",
 										},
-									}) {
-										return streamResult(), nil
-									}
+									})
 								}
-								if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+								emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 									Type: "content_block_delta",
 									Delta: &apicompat.AnthropicDelta{
 										Type: "text_delta",
 										Text: delta,
 									},
-								}) {
-									return streamResult(), nil
-								}
+								})
 								continue
 							}
 
@@ -746,14 +788,10 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 								if strings.TrimSpace(name) == "" {
 									name = "tool"
 								}
-								if closeOpenBlock() {
-									return streamResult(), nil
-								}
+								closeOpenBlock()
 								argsJSONText := geminiToolCallArgsJSON(fc["args"])
 								if openToolIndex >= 0 && toolBoundary.startsNewBlock(openToolName, seenToolJSON.seen.String(), argsJSONText, fc) {
-									if closeOpenTool() {
-										return streamResult(), nil
-									}
+									closeOpenTool()
 								}
 								if openToolIndex < 0 {
 									idx := nextBlockIndex
@@ -761,7 +799,7 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 									openToolIndex = idx
 									openToolName = name
 									sawToolUse = true
-									if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+									emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 										Type:  "content_block_start",
 										Index: &idx,
 										ContentBlock: &apicompat.AnthropicContentBlock{
@@ -770,23 +808,19 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 											Name:  name,
 											Input: json.RawMessage(`{}`),
 										},
-									}) {
-										return streamResult(), nil
-									}
+									})
 								}
 
 								delta := seenToolJSON.next(argsJSONText)
 								toolBoundary.observe(fc)
 								if delta != "" {
-									if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+									emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 										Type: "content_block_delta",
 										Delta: &apicompat.AnthropicDelta{
 											Type:        "input_json_delta",
 											PartialJSON: delta,
 										},
-									}) {
-										return streamResult(), nil
-									}
+									})
 								}
 							}
 						}
@@ -799,6 +833,10 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 			break
 		}
 		if err != nil {
+			if clientDisconnect {
+				logger.LegacyPrintf("service.gemini_chat_completions", "[GeminiAPI] Upstream read error after client disconnect: %v, returning collected usage", err)
+				return streamResult(), nil
+			}
 			if geminiStreamAbortedWithBillableOutput(c, err, &usage) {
 				logger.LegacyPrintf("service.gemini_messages_compat", "[GeminiAPI] Client disconnected during chat completions stream, billing collected usage: %v", err)
 				clientDisconnect = true
@@ -808,12 +846,8 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 		}
 	}
 
-	if closeOpenBlock() {
-		return streamResult(), nil
-	}
-	if closeOpenTool() {
-		return streamResult(), nil
-	}
+	closeOpenBlock()
+	closeOpenTool()
 
 	stopReason := mapGeminiFinishReasonToClaudeStopReason(finishReason)
 	if sawToolUse {
@@ -821,7 +855,7 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 	}
 	anthState.InputTokens = usage.InputTokens
 	anthState.CacheReadInputTokens = usage.CacheReadInputTokens
-	if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
+	emitAnthropicEvent(&apicompat.AnthropicStreamEvent{
 		Type: "message_delta",
 		Delta: &apicompat.AnthropicDelta{
 			Type:       "message_delta",
@@ -832,29 +866,28 @@ func (s *GeminiMessagesCompatService) handleChatCompletionsStreamingResponseFrom
 			OutputTokens:         usage.OutputTokens,
 			CacheReadInputTokens: usage.CacheReadInputTokens,
 		},
-	}) {
-		return streamResult(), nil
-	}
-	if emitAnthropicEvent(&apicompat.AnthropicStreamEvent{Type: "message_stop"}) {
-		return streamResult(), nil
-	}
+	})
+	emitAnthropicEvent(&apicompat.AnthropicStreamEvent{Type: "message_stop"})
 
-	for _, resEvt := range apicompat.FinalizeAnthropicResponsesStream(anthState) {
-		chunks := apicompat.ResponsesEventToChatChunks(&resEvt, ccState)
-		for _, chunk := range chunks {
-			if disconnected := writeChatChunk(chunk); disconnected {
-				return streamResult(), nil
+	if !clientDisconnect {
+		for _, resEvt := range apicompat.FinalizeAnthropicResponsesStream(anthState) {
+			chunks := apicompat.ResponsesEventToChatChunks(&resEvt, ccState)
+			for _, chunk := range chunks {
+				writeChatChunk(chunk)
 			}
 		}
-	}
-	for _, chunk := range apicompat.FinalizeResponsesChatStream(ccState) {
-		if disconnected := writeChatChunk(chunk); disconnected {
-			return streamResult(), nil
+		for _, chunk := range apicompat.FinalizeResponsesChatStream(ccState) {
+			writeChatChunk(chunk)
 		}
 	}
 
-	_, _ = io.WriteString(c.Writer, "data: [DONE]\n\n")
-	flusher.Flush()
+	if !clientDisconnect && flusher != nil {
+		if _, err := io.WriteString(c.Writer, "data: [DONE]\n\n"); err == nil {
+			flusher.Flush()
+		} else {
+			clientDisconnect = true
+		}
+	}
 
 	return streamResult(), nil
 }

@@ -8,6 +8,7 @@
       <div><dt>{{ t('keys.apiKey') }}</dt><dd><code>{{ maskApiKey(apiKey.key) }}</code></dd></div>
       <div><dt>{{ t('common.status') }}</dt><dd>{{ t('keys.status.' + apiKey.status) }}</dd></div>
       <div><dt>{{ t('keys.group') }}</dt><dd>{{ apiKey.group?.name || t('keys.noGroup') }}</dd></div>
+      <div><dt>{{ t('keys.currentConcurrency') }}</dt><dd>{{ apiKey.current_concurrency ?? 0 }} / {{ apiKey.max_concurrency && apiKey.max_concurrency > 0 ? apiKey.max_concurrency : t('workspace.unlimited') }}</dd></div>
       <div><dt>{{ t('keys.quotaLimit') }}</dt><dd>{{ apiKey.quota > 0 ? `$${apiKey.quota.toFixed(2)}` : t('workspace.unlimited') }}</dd></div>
       <div><dt>{{ t('keys.quotaUsed') }}</dt><dd>${{ (apiKey.quota_used || 0).toFixed(4) }}</dd></div>
       <div><dt>{{ t('keys.created') }}</dt><dd>{{ formatDateTime(apiKey.created_at) }}</dd></div>

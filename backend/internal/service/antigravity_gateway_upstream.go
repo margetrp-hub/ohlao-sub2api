@@ -52,8 +52,13 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 		body = sanitized
 	}
 
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	// 创建请求
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, upstreamURL, bytes.NewReader(body))
+	upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
+	req, err := http.NewRequestWithContext(upstreamCtx, http.MethodPost, upstreamURL, bytes.NewReader(body))
+	releaseUpstreamCtx()
 	if err != nil {
 		return nil, fmt.Errorf("create upstream request: %w", err)
 	}
@@ -80,6 +85,9 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 	// 发送请求
 	resp, err := s.httpUpstream.Do(req, proxyURL, account.ID, account.Concurrency)
 	if err != nil {
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
 		logger.LegacyPrintf("service.antigravity_gateway", "%s upstream request failed: %v", prefix, err)
 		return nil, fmt.Errorf("upstream request failed: %w", err)
 	}
@@ -87,6 +95,12 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 
 	// 处理错误响应
 	if resp.StatusCode >= 400 {
+		if isClientRequestCanceled(ctx, c) {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, context.Canceled
+		}
 		respBody := s.readUpstreamErrorBody(resp)
 
 		// 429 错误时标记账号限流
@@ -111,11 +125,13 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 
 	if claudeReq.Stream {
 		// 流式响应：透传
-		c.Header("Content-Type", "text/event-stream")
-		c.Header("Cache-Control", "no-cache")
-		c.Header("Connection", "keep-alive")
-		c.Header("X-Accel-Buffering", "no")
-		c.Status(http.StatusOK)
+		if !isClientRequestCanceled(ctx, c) {
+			c.Header("Content-Type", "text/event-stream")
+			c.Header("Cache-Control", "no-cache")
+			c.Header("Connection", "keep-alive")
+			c.Header("X-Accel-Buffering", "no")
+			c.Status(http.StatusOK)
+		}
 
 		streamRes := s.streamUpstreamResponse(c, resp, startTime)
 		usage = streamRes.usage
@@ -125,6 +141,12 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 		// 非流式响应：直接透传
 		respBody, err := ReadUpstreamResponseBody(resp.Body, s.antigravitySSEConfig(), c, anthropicTooLargeError)
 		if err != nil {
+			if isClientRequestCanceled(ctx, c) {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				return nil, context.Canceled
+			}
 			return nil, fmt.Errorf("read upstream response: %w", err)
 		}
 
@@ -132,9 +154,13 @@ func (s *AntigravityGatewayService) ForwardUpstream(ctx context.Context, c *gin.
 		upstreamResponseModelObserverFromContext(c).ObserveAnthropic(respBody)
 		usage = s.extractClaudeUsage(respBody)
 
-		c.Header("Content-Type", resp.Header.Get("Content-Type"))
-		c.Status(http.StatusOK)
-		_, _ = c.Writer.Write(respBody)
+		if isClientRequestCanceled(ctx, c) {
+			clientDisconnect = true
+		} else {
+			c.Header("Content-Type", resp.Header.Get("Content-Type"))
+			c.Status(http.StatusOK)
+			_, _ = c.Writer.Write(respBody)
+		}
 	}
 
 	// 构建计费结果
@@ -234,6 +260,9 @@ func (s *AntigravityGatewayService) streamUpstreamResponse(c *gin.Context, resp 
 
 	flusher, _ := c.Writer.(http.Flusher)
 	cw := newAntigravityClientWriter(c.Writer, flusher, "antigravity upstream")
+	if isClientRequestCanceled(nil, c) {
+		cw.markDisconnected()
+	}
 
 	for {
 		select {

@@ -31,22 +31,28 @@ func (s *GatewayService) handleBedrockStreamingResponse(
 	model string,
 ) (*streamingResult, error) {
 	w := c.Writer
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		return nil, errors.New("streaming not supported")
-	}
+	clientDisconnected := isClientRequestCanceled(ctx, c)
+	var flusher http.Flusher
+	if !clientDisconnected {
+		var ok bool
+		flusher, ok = w.(http.Flusher)
+		if !ok {
+			return nil, errors.New("streaming not supported")
+		}
 
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Header("X-Accel-Buffering", "no")
-	if v := resp.Header.Get("x-amzn-requestid"); v != "" {
-		c.Header("x-request-id", v)
+		c.Header("Content-Type", "text/event-stream")
+		c.Header("Cache-Control", "no-cache")
+		c.Header("Connection", "keep-alive")
+		c.Header("X-Accel-Buffering", "no")
+		if v := resp.Header.Get("x-amzn-requestid"); v != "" {
+			c.Header("x-request-id", v)
+		}
+	} else {
+		logger.LegacyPrintf("service.gateway", "[Bedrock] Client disconnected before first byte, draining for usage: account=%d", account.ID)
 	}
 
 	usage := &ClaudeUsage{}
 	var firstTokenMs *int
-	clientDisconnected := false
 
 	// Bedrock EventStream 使用 application/vnd.amazon.eventstream 二进制格式。
 	// 每个帧结构：total_length(4) + headers_length(4) + prelude_crc(4) + headers + payload + message_crc(4)

@@ -132,6 +132,7 @@ scripts/*
 !scripts/check-upstream-release.mjs
 !scripts/__tests__/
 !scripts/__tests__/check-upstream-release.test.mjs
+!scripts/safe-restart-sub2api.sh
 !backend/scripts/
 !backend/scripts/resolve-version.sh
 .code-review-state

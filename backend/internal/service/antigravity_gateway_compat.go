@@ -442,11 +442,17 @@ func (s *AntigravityGatewayService) consumeAntigravityCompatResponse(
 ) (*ForwardResult, error) {
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= http.StatusBadRequest {
+		if isClientRequestCanceled(ctx, c) {
+			if ctx != nil && ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, context.Canceled
+		}
 		return nil, s.handleAntigravityCompatHTTPError(ctx, c, account, call, resp)
 	}
 
 	requestID := resp.Header.Get("x-request-id")
-	if requestID != "" {
+	if requestID != "" && !isClientRequestCanceled(ctx, c) {
 		c.Header("x-request-id", requestID)
 	}
 	streamResult, err := s.consumeAntigravityCompatSuccess(c, call, resp)
@@ -630,7 +636,12 @@ func (s *AntigravityGatewayService) handleChatCompletionsNonStreamingFromAntigra
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
 	}
 	responsesResponse := apicompat.AnthropicToResponsesResponse(&anthropicResponse)
-	c.JSON(http.StatusOK, apicompat.ResponsesToChatCompletions(responsesResponse, originalModel))
+	preDisconnected := isClientRequestCanceled(nil, c)
+	if !preDisconnected {
+		c.JSON(http.StatusOK, apicompat.ResponsesToChatCompletions(responsesResponse, originalModel))
+	} else if result != nil {
+		result.clientDisconnect = true
+	}
 	return result, nil
 }
 
@@ -648,7 +659,12 @@ func (s *AntigravityGatewayService) handleResponsesNonStreamingFromAntigravity(
 	if json.Unmarshal(claudeResponse, &anthropicResponse) != nil {
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
 	}
-	c.JSON(http.StatusOK, apicompat.AnthropicToResponsesResponse(&anthropicResponse))
+	preDisconnected := isClientRequestCanceled(nil, c)
+	if !preDisconnected {
+		c.JSON(http.StatusOK, apicompat.AnthropicToResponsesResponse(&anthropicResponse))
+	} else if result != nil {
+		result.clientDisconnect = true
+	}
 	return result, nil
 }
 
