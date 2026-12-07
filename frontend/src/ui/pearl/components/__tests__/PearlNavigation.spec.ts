@@ -205,4 +205,21 @@ describe('Pearl navigation groups', () => {
       expect(tip!.getAttribute('data-side')).toBe('left')
     })
   })
+
+  it('opens the bottom-left personal profile menu when clicked by mouse', async () => {
+    const { view, router } = await openNavigation('/dashboard')
+    const trigger = view.get('.pearl-profile')
+    await trigger.trigger('click', { button: 0 })
+    await flushPromises()
+
+    const menu = view.find('.pearl-profile-menu')
+    expect(menu.exists()).toBe(true)
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+
+    const profileItem = menu.findAll('[role="menuitem"]').find(entry => entry.text() === 'nav.profile')!
+    expect(profileItem.exists()).toBe(true)
+    await profileItem.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/profile')
+  })
 })
