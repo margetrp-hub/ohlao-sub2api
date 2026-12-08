@@ -82,6 +82,22 @@ func (s *UserPersonalAPIKeyService) Create(
 		return nil, ErrPersonalAPIKeyInvalidInput
 	}
 
+	if s.userLoader != nil {
+		if strings.TrimSpace(input.Password) == "" {
+			return nil, ErrPersonalAPIKeyPasswordRequired
+		}
+		user, err := s.userLoader.GetByID(ctx, userID)
+		if err != nil || user == nil {
+			return nil, ErrPersonalAPIKeyUnauthorized
+		}
+		if strings.TrimSpace(user.PasswordHash) == "" {
+			return nil, ErrPersonalAPIKeyPasswordNotSet
+		}
+		if !user.CheckPassword(input.Password) {
+			return nil, ErrPersonalAPIKeyInvalidPassword
+		}
+	}
+
 	name := strings.TrimSpace(input.Name)
 	if name == "" || utf8.RuneCountInString(name) > personalKeyMaxNameRunes {
 		return nil, ErrPersonalAPIKeyInvalidInput

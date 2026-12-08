@@ -17,11 +17,14 @@ const (
 )
 
 var (
-	ErrPersonalAPIKeyNotFound      = errors.New("personal api key not found")
-	ErrPersonalAPIKeyLimitExceeded = errors.New("personal api key count limit exceeded")
-	ErrPersonalAPIKeyInvalidScope  = errors.New("personal api key contains unsupported scope")
-	ErrPersonalAPIKeyInvalidIP     = errors.New("personal api key contains invalid allowed_ips entry")
-	ErrPersonalAPIKeyInvalidInput  = errors.New("personal api key input is invalid")
+	ErrPersonalAPIKeyNotFound         = errors.New("personal api key not found")
+	ErrPersonalAPIKeyLimitExceeded    = errors.New("personal api key count limit exceeded")
+	ErrPersonalAPIKeyInvalidScope     = errors.New("personal api key contains unsupported scope")
+	ErrPersonalAPIKeyInvalidIP        = errors.New("personal api key contains invalid allowed_ips entry")
+	ErrPersonalAPIKeyInvalidInput     = errors.New("personal api key input is invalid")
+	ErrPersonalAPIKeyPasswordRequired = errors.New("login password is required to create personal api key")
+	ErrPersonalAPIKeyInvalidPassword  = errors.New("invalid login password")
+	ErrPersonalAPIKeyPasswordNotSet   = errors.New("account has no login password set")
 )
 
 // 支持的个人 / Partner 密钥最小权限作用域白名单。
@@ -107,6 +110,7 @@ type UserPersonalAPIKeyCreateInput struct {
 	Scopes      []string   `json:"scopes"`
 	AllowedIPs  []string   `json:"allowed_ips"`
 	ExpiresAt   *time.Time `json:"expires_at"`
+	Password    string     `json:"password"`
 }
 
 // UserPersonalAPIKeyUpdateInput 更新个人密钥入参（nil 字段保持不变）。

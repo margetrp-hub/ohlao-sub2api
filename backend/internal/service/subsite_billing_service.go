@@ -108,6 +108,7 @@ type SubsiteCommissionLedgerFilter struct {
 	SubsiteID  int64
 	SourceType string
 	Status     string
+	Search     string
 	Params     pagination.PaginationParams
 }
 

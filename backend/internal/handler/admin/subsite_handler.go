@@ -556,6 +556,7 @@ func (h *SubsiteHandler) ListCommissionLedger(c *gin.Context) {
 		SubsiteID:  subsiteID,
 		SourceType: strings.TrimSpace(c.Query("source_type")),
 		Status:     strings.TrimSpace(c.Query("status")),
+		Search:     strings.TrimSpace(c.Query("search")),
 		Params: pagination.PaginationParams{
 			Page:     page,
 			PageSize: pageSize,

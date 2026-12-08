@@ -442,6 +442,7 @@ export async function listCommissionLedger(params: {
   page_size?: number
   source_type?: string
   status?: string
+  search?: string
 } = {}): Promise<PaginatedResponse<SubsiteCommissionLedgerItem>> {
   const { data } = await apiClient.get<PaginatedResponse<SubsiteCommissionLedgerItem>>(
     '/subsite-admin/commission-ledger',
@@ -451,6 +452,7 @@ export async function listCommissionLedger(params: {
         page_size: params.page_size ?? 20,
         ...(params.source_type ? { source_type: params.source_type } : {}),
         ...(params.status ? { status: params.status } : {}),
+        ...(params.search ? { search: params.search } : {}),
       },
     },
   )

@@ -3,14 +3,17 @@
     <div v-if="overview" class="space-y-4">
       <div class="pearl-account-surface flex flex-wrap items-center gap-2 p-4">
         <label for="subsite-user-search" class="sr-only">{{ t('subsite.workspace.users.searchPlaceholder') }}</label>
-        <input
-          id="subsite-user-search"
-          v-model="userSearch"
-          type="text"
-          class="input w-64"
-          :placeholder="t('subsite.workspace.users.searchPlaceholder')"
-          @keyup.enter="loadOwnerUsers(1)"
-        />
+        <div class="w-64">
+          <UserEmailAutocomplete
+            v-model="userSearch"
+            input-id="subsite-user-search"
+            :fetch-options="fetchSubsiteUserOptions"
+            :placeholder="t('subsite.workspace.users.searchPlaceholder')"
+            :empty-text="t('subsite.common.noMatchingUsers')"
+            :loading-text="t('subsite.common.loading')"
+            @submit="loadOwnerUsers(1)"
+          />
+        </div>
         <button type="button" class="btn btn-secondary" @click="loadOwnerUsers(1)">{{ t('subsite.common.refresh') }}</button>
       </div>
 
@@ -287,6 +290,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import UserEmailAutocomplete, { type UserEmailOption } from '@/components/common/UserEmailAutocomplete.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import subsiteAdminAPI, {
   type SubsiteDownstreamUserItem,
@@ -322,6 +326,16 @@ const showUserRatesDialog = ref(false)
 const activeTargetUser = ref<SubsiteDownstreamUserItem | null>(null)
 const userRatesList = ref<SubsiteUserGroupRateItem[]>([])
 const rateForm = reactive({ group_id: 0, rate_multiplier: 1.5 })
+
+async function fetchSubsiteUserOptions(query: string): Promise<UserEmailOption[]> {
+  const res = await subsiteAdminAPI.listUsers({ page: 1, page_size: 8, search: query })
+  return (res.items || []).map((u) => ({
+    id: u.id,
+    email: u.email,
+    username: u.username || undefined,
+    meta: formatCurrency(u.balance),
+  }))
+}
 
 async function loadOwnerUsers(page = 1): Promise<void> {
   const res = await subsiteAdminAPI.listUsers({ page, page_size: 20, search: userSearch.value.trim() })

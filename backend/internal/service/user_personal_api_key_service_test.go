@@ -145,10 +145,16 @@ func (s *personalAPIKeyUserLoaderStub) GetByID(_ context.Context, id int64) (*Us
 
 func TestUserPersonalAPIKeyService_CreateAuthAndThrottle(t *testing.T) {
 	repo := newPersonalAPIKeyRepoStub()
+	u11 := &User{ID: 11, Status: StatusActive, Role: RoleUser, Concurrency: 5, Email: "u11@example.com"}
+	require.NoError(t, u11.SetPassword("StrongPass123!"))
+	u22 := &User{ID: 22, Status: "disabled", Role: RoleUser, Concurrency: 5, Email: "u22@example.com"}
+	require.NoError(t, u22.SetPassword("StrongPass123!"))
+	u33NoPwd := &User{ID: 33, Status: StatusActive, Role: RoleUser, Concurrency: 5, Email: "u33@example.com"}
 	users := &personalAPIKeyUserLoaderStub{
 		users: map[int64]*User{
-			11: {ID: 11, Status: StatusActive, Role: RoleUser, Concurrency: 5, Email: "u11@example.com"},
-			22: {ID: 22, Status: "disabled", Role: RoleUser, Concurrency: 5, Email: "u22@example.com"},
+			11: u11,
+			22: u22,
+			33: u33NoPwd,
 		},
 	}
 	svc := NewUserPersonalAPIKeyService(repo, users)
@@ -157,11 +163,34 @@ func TestUserPersonalAPIKeyService_CreateAuthAndThrottle(t *testing.T) {
 
 	ctx := context.Background()
 	exp := now.Add(2 * time.Hour)
+
+	// 未提供密码、错误密码及未设密码账户均应拒绝创建
+	_, err := svc.Create(ctx, 11, UserPersonalAPIKeyCreateInput{
+		Name:   "no-pwd",
+		Scopes: []string{PersonalScopeProfileRead},
+	})
+	require.ErrorIs(t, err, ErrPersonalAPIKeyPasswordRequired)
+
+	_, err = svc.Create(ctx, 11, UserPersonalAPIKeyCreateInput{
+		Name:     "wrong-pwd",
+		Scopes:   []string{PersonalScopeProfileRead},
+		Password: "WrongPassword!",
+	})
+	require.ErrorIs(t, err, ErrPersonalAPIKeyInvalidPassword)
+
+	_, err = svc.Create(ctx, 33, UserPersonalAPIKeyCreateInput{
+		Name:     "oauth-only-no-pwd",
+		Scopes:   []string{PersonalScopeProfileRead},
+		Password: "AnyPassword123!",
+	})
+	require.ErrorIs(t, err, ErrPersonalAPIKeyPasswordNotSet)
+
 	created, err := svc.Create(ctx, 11, UserPersonalAPIKeyCreateInput{
 		Name:       "partner-sync",
 		Scopes:     []string{PersonalScopeProfileRead, PersonalScopeUsageRead, PersonalScopeProfileRead},
 		AllowedIPs: []string{"198.51.100.0/24", "203.0.113.5"},
 		ExpiresAt:  &exp,
+		Password:   "StrongPass123!",
 	})
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(created.PlaintextKey, PersonalAPIKeyPrefix))
@@ -219,8 +248,9 @@ func TestUserPersonalAPIKeyService_CreateAuthAndThrottle(t *testing.T) {
 	// 停用用户的密钥即使不过期也应被拒绝
 	now = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	u22Key, err := svc.Create(ctx, 22, UserPersonalAPIKeyCreateInput{
-		Name:   "disabled-user-key",
-		Scopes: []string{PersonalScopeProfileRead},
+		Name:     "disabled-user-key",
+		Scopes:   []string{PersonalScopeProfileRead},
+		Password: "StrongPass123!",
 	})
 	require.NoError(t, err)
 	_, err = svc.Authenticate(ctx, u22Key.PlaintextKey, "1.1.1.1")

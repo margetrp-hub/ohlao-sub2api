@@ -106,8 +106,21 @@ func setupPersonalKeyHandlerEngine(h *UserPersonalAPIKeyHandler, asPersonalKey b
 	return r
 }
 
+type personalKeyUserLoaderStub struct {
+	user *service.User
+}
+
+func (s *personalKeyUserLoaderStub) GetByID(_ context.Context, id int64) (*service.User, error) {
+	if s.user != nil && s.user.ID == id {
+		return s.user, nil
+	}
+	return nil, service.ErrPersonalAPIKeyNotFound
+}
+
 func TestUserPersonalAPIKeyHandler_JWTCRUDAndSelfEscalationBlock(t *testing.T) {
-	svc := service.NewUserPersonalAPIKeyService(newPersonalKeyHandlerRepoStub(), nil)
+	user55 := &service.User{ID: 55, Status: service.StatusActive, Role: service.RoleUser, Email: "u55@example.com"}
+	require.NoError(t, user55.SetPassword("SecretPass#55"))
+	svc := service.NewUserPersonalAPIKeyService(newPersonalKeyHandlerRepoStub(), &personalKeyUserLoaderStub{user: user55})
 	h := NewUserPersonalAPIKeyHandler(svc)
 
 	// 1. 禁止个人密钥调用自我管理接口
@@ -129,10 +142,24 @@ func TestUserPersonalAPIKeyHandler_JWTCRUDAndSelfEscalationBlock(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, rec.Code)
 	}
 
-	// 2. JWT 用户完整 CRUD
+	// 2. JWT 用户完整 CRUD（校验密码二次确认）
 	rJWT := setupPersonalKeyHandlerEngine(h, false)
 
-	createBody := `{"name":"portal-a","description":"ext portal","scopes":["profile:read","usage:read"],"allowed_ips":["198.51.100.0/24"]}`
+	// 缺少密码返回 400
+	reqNoPwd := httptest.NewRequest(http.MethodPost, "/api/v1/user/personal-keys", bytes.NewBufferString(`{"name":"portal-a","scopes":["profile:read"]}`))
+	reqNoPwd.Header.Set("Content-Type", "application/json")
+	recNoPwd := httptest.NewRecorder()
+	rJWT.ServeHTTP(recNoPwd, reqNoPwd)
+	require.Equal(t, http.StatusBadRequest, recNoPwd.Code)
+
+	// 错误密码返回 401
+	reqBadPwd := httptest.NewRequest(http.MethodPost, "/api/v1/user/personal-keys", bytes.NewBufferString(`{"name":"portal-a","scopes":["profile:read"],"password":"wrong"}`))
+	reqBadPwd.Header.Set("Content-Type", "application/json")
+	recBadPwd := httptest.NewRecorder()
+	rJWT.ServeHTTP(recBadPwd, reqBadPwd)
+	require.Equal(t, http.StatusUnauthorized, recBadPwd.Code)
+
+	createBody := `{"name":"portal-a","description":"ext portal","scopes":["profile:read","usage:read"],"allowed_ips":["198.51.100.0/24"],"password":"SecretPass#55"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/user/personal-keys", bytes.NewBufferString(createBody))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()

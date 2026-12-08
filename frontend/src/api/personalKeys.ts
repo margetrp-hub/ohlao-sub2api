@@ -27,6 +27,7 @@ export interface CreatePersonalAPIKeyRequest {
   scopes: string[]
   allowed_ips?: string[]
   expires_at?: string | null
+  password: string
 }
 
 export interface CreatePersonalAPIKeyResponse {

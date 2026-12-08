@@ -422,7 +422,7 @@ export async function batchUpdateGroupDistribution(
 
 export async function listCommissionLedger(
   subsiteId: number,
-  params: { page?: number; page_size?: number; source_type?: string; status?: string } = {},
+  params: { page?: number; page_size?: number; source_type?: string; status?: string; search?: string } = {},
 ): Promise<PaginatedResponse<SubsiteCommissionLedgerItem>> {
   const { data } = await apiClient.get<PaginatedResponse<SubsiteCommissionLedgerItem>>(
     `/admin/subsites/${subsiteId}/commission-ledger`,

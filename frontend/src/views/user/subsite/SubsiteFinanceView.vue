@@ -113,13 +113,32 @@
           :aria-label="t('subsite.workspace.wallet.ledgerTitle')"
           class="pearl-account-surface overflow-x-auto"
         >
-          <div class="border-b border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--text)]">
-            {{ t('subsite.workspace.wallet.ledgerTitle') }}
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+            <span class="text-sm font-semibold text-[var(--text)]">
+              {{ t('subsite.workspace.wallet.ledgerTitle') }}
+            </span>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="w-64">
+                <UserEmailAutocomplete
+                  v-model="ledgerSearch"
+                  input-id="subsite-ledger-user-search"
+                  :fetch-options="fetchSubsiteUserOptions"
+                  :placeholder="t('subsite.workspace.wallet.searchUserPlaceholder')"
+                  :empty-text="t('subsite.common.noMatchingUsers')"
+                  :loading-text="t('subsite.common.loading')"
+                  @submit="loadLedger"
+                />
+              </div>
+              <button type="button" class="btn btn-secondary px-3 py-1.5 text-xs" @click="loadLedger">
+                {{ t('subsite.common.refresh') }}
+              </button>
+            </div>
           </div>
           <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
             <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
               <tr>
                 <th class="px-4 py-3">ID</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.wallet.userCol') }}</th>
                 <th class="px-4 py-3">{{ t('subsite.workspace.wallet.sourceType') }}</th>
                 <th class="px-4 py-3">{{ t('subsite.workspace.wallet.billedCol') }}</th>
                 <th class="px-4 py-3">{{ t('subsite.workspace.wallet.costCol') }}</th>
@@ -130,10 +149,15 @@
             </thead>
             <tbody class="divide-y divide-[var(--border)]">
               <tr v-if="!ledgerItems.length">
-                <td colspan="7" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+                <td colspan="8" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
               </tr>
               <tr v-for="row in ledgerItems" :key="row.id">
                 <td class="px-4 py-3 font-mono text-xs">#{{ row.id }}</td>
+                <td class="px-4 py-3 text-xs">
+                  <div v-if="row.user_email" class="font-medium text-[var(--text)]">{{ row.user_email }}</div>
+                  <div v-if="row.user_id" class="font-mono text-[11px] text-[var(--muted)]">#{{ row.user_id }}</div>
+                  <span v-if="!row.user_email && !row.user_id" class="text-[var(--muted)]">—</span>
+                </td>
                 <td class="px-4 py-3 text-xs">{{ ledgerSourceLabel(row.source_type) }}</td>
                 <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(row.billed_amount) }}</td>
                 <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(row.platform_cost) }}</td>
@@ -439,13 +463,17 @@
             <option value="REFUNDED">{{ t('subsite.workspace.orders.statusRefunded') }}</option>
             <option value="PARTIALLY_REFUNDED">{{ t('subsite.workspace.orders.statusPartiallyRefunded') }}</option>
           </select>
-          <input
-            v-model="orderSearch"
-            type="text"
-            class="input w-64"
-            :placeholder="t('subsite.workspace.orders.searchPlaceholder')"
-            @keyup.enter="loadOrders(1)"
-          />
+          <div class="w-64">
+            <UserEmailAutocomplete
+              v-model="orderSearch"
+              input-id="subsite-order-search"
+              :fetch-options="fetchSubsiteUserOptions"
+              :placeholder="t('subsite.workspace.orders.searchPlaceholder')"
+              :empty-text="t('subsite.common.noMatchingUsers')"
+              :loading-text="t('subsite.common.loading')"
+              @submit="loadOrders(1)"
+            />
+          </div>
           <button type="button" class="btn btn-secondary" @click="loadOrders(1)">{{ t('subsite.common.refresh') }}</button>
         </div>
         <div
@@ -577,6 +605,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import UserEmailAutocomplete, { type UserEmailOption } from '@/components/common/UserEmailAutocomplete.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import subsiteAdminAPI, {
   type SubsiteOrderItem,
@@ -612,8 +641,19 @@ const subTab = ref<FinanceSubTab>('wallet')
 const saving = ref(false)
 
 const ledgerItems = ref<SubsiteCommissionLedgerItem[]>([])
+const ledgerSearch = ref('')
 const usageDaily = ref<SubsiteUsageDailyItem[]>([])
 const transferForm = reactive({ amount: 10, note: '' })
+
+async function fetchSubsiteUserOptions(query: string): Promise<UserEmailOption[]> {
+  const res = await subsiteAdminAPI.listUsers({ page: 1, page_size: 8, search: query })
+  return (res.items || []).map((u) => ({
+    id: u.id,
+    email: u.email,
+    username: u.username || undefined,
+    meta: formatCurrency(u.balance),
+  }))
+}
 
 const redeemCodes = ref<SubsiteRedeemCodeItem[]>([])
 const redeemSummary = ref<SubsiteRedeemCodeSummary>({ total_count: 0, unused_count: 0, used_count: 0, unused_face_amount: 0 })
@@ -684,9 +724,22 @@ async function submitOrderRefundReview(): Promise<void> {
   }
 }
 
+async function loadLedger(): Promise<void> {
+  const ledgerRes = await subsiteAdminAPI.listCommissionLedger({
+    page: 1,
+    page_size: 30,
+    search: ledgerSearch.value.trim(),
+  })
+  ledgerItems.value = ledgerRes.items || []
+}
+
 async function loadWalletData(): Promise<void> {
   const [ledgerRes, dailyRes] = await Promise.all([
-    subsiteAdminAPI.listCommissionLedger({ page: 1, page_size: 30 }),
+    subsiteAdminAPI.listCommissionLedger({
+      page: 1,
+      page_size: 30,
+      search: ledgerSearch.value.trim(),
+    }),
     subsiteAdminAPI.getUsageSummary(14),
   ])
   ledgerItems.value = ledgerRes.items || []

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -798,10 +799,22 @@ func (r *subsiteRepository) ListCommissionLedger(
 		args = append(args, st)
 		idx++
 	}
+	if q := strings.TrimSpace(filter.Search); q != "" {
+		likePattern := "%" + q + "%"
+		if uidNum, convErr := strconv.ParseInt(q, 10, 64); convErr == nil && uidNum > 0 {
+			where = append(where, fmt.Sprintf("(l.user_id = $%d OR COALESCE(u.email,'') ILIKE $%d OR COALESCE(u.username,'') ILIKE $%d)", idx, idx+1, idx+1))
+			args = append(args, uidNum, likePattern)
+			idx += 2
+		} else {
+			where = append(where, fmt.Sprintf("(COALESCE(u.email,'') ILIKE $%d OR COALESCE(u.username,'') ILIKE $%d)", idx, idx))
+			args = append(args, likePattern)
+			idx++
+		}
+	}
 	whereSQL := strings.Join(where, " AND ")
 
 	var total int64
-	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM subsite_commission_ledger l WHERE "+whereSQL, args...).Scan(&total); err != nil {
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM subsite_commission_ledger l LEFT JOIN users u ON u.id = l.user_id WHERE "+whereSQL, args...).Scan(&total); err != nil {
 		return nil, nil, err
 	}
 

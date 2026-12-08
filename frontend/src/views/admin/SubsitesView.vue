@@ -44,13 +44,17 @@
           </div>
 
           <div v-if="activeTab === 'subsites'" class="flex flex-wrap items-center gap-2">
-            <input
-              v-model="searchQuery"
-              type="text"
-              class="input w-64"
-              :placeholder="t('subsite.common.searchPlaceholder')"
-              @keyup.enter="loadSubsites(1)"
-            />
+            <div class="w-64">
+              <UserEmailAutocomplete
+                v-model="searchQuery"
+                input-id="admin-subsite-search"
+                :fetch-options="fetchMainSiteUserOptions"
+                :placeholder="t('subsite.common.searchPlaceholder')"
+                :empty-text="t('subsite.common.noMatchingUsers')"
+                :loading-text="t('subsite.common.loading')"
+                @submit="loadSubsites(1)"
+              />
+            </div>
             <select v-model="statusFilter" class="input w-36" @change="loadSubsites(1)">
               <option value="">{{ t('subsite.common.all') }}</option>
               <option value="active">{{ t('subsite.common.active') }}</option>
@@ -65,13 +69,17 @@
           </div>
 
           <div v-else-if="activeTab === 'applications'" class="flex flex-wrap items-center gap-2">
-            <input
-              v-model="appSearch"
-              type="text"
-              class="input w-56"
-              :placeholder="t('subsite.common.searchPlaceholder')"
-              @keyup.enter="loadApplications(1)"
-            />
+            <div class="w-56">
+              <UserEmailAutocomplete
+                v-model="appSearch"
+                input-id="admin-subsite-app-search"
+                :fetch-options="fetchMainSiteUserOptions"
+                :placeholder="t('subsite.common.searchPlaceholder')"
+                :empty-text="t('subsite.common.noMatchingUsers')"
+                :loading-text="t('subsite.common.loading')"
+                @submit="loadApplications(1)"
+              />
+            </div>
             <select v-model="appStatus" class="input w-36" @change="loadApplications(1)">
               <option value="">{{ t('subsite.common.all') }}</option>
               <option value="pending">{{ t('subsite.common.pending') }}</option>
@@ -81,13 +89,17 @@
           </div>
 
           <div v-else-if="activeTab === 'selfOperated'" class="flex flex-wrap items-center gap-2">
-            <input
-              v-model="selfOpSearch"
-              type="text"
-              class="input w-56"
-              :placeholder="t('subsite.common.searchPlaceholder')"
-              @keyup.enter="loadSelfOperatedOverview(1)"
-            />
+            <div class="w-56">
+              <UserEmailAutocomplete
+                v-model="selfOpSearch"
+                input-id="admin-subsite-selfop-search"
+                :fetch-options="fetchMainSiteUserOptions"
+                :placeholder="t('subsite.common.searchPlaceholder')"
+                :empty-text="t('subsite.common.noMatchingUsers')"
+                :loading-text="t('subsite.common.loading')"
+                @submit="loadSelfOperatedOverview(1)"
+              />
+            </div>
             <select v-model="selfOpStatus" class="input w-36" @change="loadSelfOperatedOverview(1)">
               <option value="">{{ t('subsite.common.all') }}</option>
               <option value="active">{{ t('subsite.common.active') }}</option>
@@ -664,12 +676,14 @@
     <BaseDialog :show="showCreateDialog" :title="t('subsite.admin.dialogs.createTitle')" @close="showCreateDialog = false">
       <div class="grid gap-3">
         <div>
-          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.ownerEmail') }}</label>
-          <input
+          <label for="admin-create-subsite-owner" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.ownerEmail') }}</label>
+          <UserEmailAutocomplete
             v-model="createForm.owner_email"
-            type="email"
-            class="input w-full"
+            input-id="admin-create-subsite-owner"
+            :fetch-options="fetchMainSiteUserOptions"
             :placeholder="t('subsite.admin.dialogs.ownerEmailPlaceholder')"
+            :empty-text="t('subsite.common.noMatchingUsers')"
+            :loading-text="t('subsite.common.loading')"
           />
         </div>
         <div>
@@ -925,6 +939,8 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
+import UserEmailAutocomplete, { type UserEmailOption } from '@/components/common/UserEmailAutocomplete.vue'
+import * as adminUsersAPI from '@/api/admin/users'
 import adminSubsitesAPI, {
   type AdminSubsiteConfig,
   type AdminSubsiteSelfOperatedOverviewItem,
@@ -1121,6 +1137,16 @@ const selfOpToggleTarget = ref<AdminSubsiteSelfOperatedOverviewItem | null>(null
 const selfOpToggleReason = ref('')
 
 const showCreateDialog = ref(false)
+
+async function fetchMainSiteUserOptions(query: string): Promise<UserEmailOption[]> {
+  const res = await adminUsersAPI.list(1, 8, { search: query })
+  return (res.items || []).map((u) => ({
+    id: u.id,
+    email: u.email,
+    username: u.username || undefined,
+    meta: formatCurrency(u.balance),
+  }))
+}
 const createForm = reactive({
   owner_email: '',
   site_name: '',

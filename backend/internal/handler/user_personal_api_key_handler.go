@@ -28,6 +28,7 @@ type createPersonalAPIKeyRequest struct {
 	Scopes      []string   `json:"scopes" binding:"required"`
 	AllowedIPs  []string   `json:"allowed_ips"`
 	ExpiresAt   *time.Time `json:"expires_at"`
+	Password    string     `json:"password" binding:"required"`
 }
 
 type updatePersonalAPIKeyRequest struct {
@@ -65,6 +66,12 @@ func respondPersonalAPIKeyServiceError(c *gin.Context, err error) {
 		response.ErrorWithDetails(c, http.StatusBadRequest, "Invalid IP or CIDR rule in allowed_ips", "PERSONAL_KEY_INVALID_IP", nil)
 	case errors.Is(err, service.ErrPersonalAPIKeyInvalidInput):
 		response.BadRequest(c, "Invalid personal API key parameters")
+	case errors.Is(err, service.ErrPersonalAPIKeyPasswordRequired):
+		response.ErrorWithDetails(c, http.StatusBadRequest, "Login password is required to create personal API key", "PERSONAL_KEY_PASSWORD_REQUIRED", nil)
+	case errors.Is(err, service.ErrPersonalAPIKeyInvalidPassword):
+		response.ErrorWithDetails(c, http.StatusUnauthorized, "Invalid login password", "PERSONAL_KEY_INVALID_PASSWORD", nil)
+	case errors.Is(err, service.ErrPersonalAPIKeyPasswordNotSet):
+		response.ErrorWithDetails(c, http.StatusBadRequest, "Please set a login password in profile security settings first", "PERSONAL_KEY_PASSWORD_NOT_SET", nil)
 	default:
 		response.ErrorWithDetails(c, http.StatusInternalServerError, "Failed to process personal API key request", "INTERNAL_ERROR", nil)
 	}
@@ -115,6 +122,7 @@ func (h *UserPersonalAPIKeyHandler) Create(c *gin.Context) {
 		Scopes:      req.Scopes,
 		AllowedIPs:  req.AllowedIPs,
 		ExpiresAt:   req.ExpiresAt,
+		Password:    req.Password,
 	})
 	if err != nil {
 		respondPersonalAPIKeyServiceError(c, err)

@@ -75,10 +75,26 @@ describe('ProfilePersonalKeysCard', () => {
 
     await wrapper.get('button').trigger('click')
     await wrapper.get('input[maxlength="80"]').setValue('new-portal')
+    await wrapper.get('input[type="password"]').setValue('my-login-pass')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'new-portal' }))
+    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'new-portal',
+      password: 'my-login-pass'
+    }))
     expect(wrapper.text()).toContain('uak_pk2.secret_once')
+  })
+
+  it('requires login password before submitting creation request', async () => {
+    const wrapper = mount(ProfilePersonalKeysCard)
+    await flushPromises()
+
+    await wrapper.get('button').trigger('click')
+    await wrapper.get('input[maxlength="80"]').setValue('no-pass-portal')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(createMock).not.toHaveBeenCalled()
   })
 })
