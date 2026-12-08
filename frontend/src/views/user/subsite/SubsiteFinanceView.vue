@@ -26,7 +26,7 @@
                 {{ t('subsite.workspace.wallet.thawBtn') }}
               </button>
             </div>
-            <dl class="mt-3 grid grid-cols-2 gap-3 text-xs">
+            <dl class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
               <div class="rounded-lg bg-[var(--surface-soft)] p-3">
                 <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.available') }}</dt>
                 <dd class="mt-1 font-mono text-base font-semibold" style="color: var(--success);">
@@ -44,6 +44,10 @@
               <div class="rounded-lg bg-[var(--surface-soft)] p-3">
                 <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.totalWithdrawn') }}</dt>
                 <dd class="mt-1 font-mono font-semibold">{{ formatCurrency(overview.wallet?.total_withdrawn ?? 0) }}</dd>
+              </div>
+              <div class="rounded-lg bg-[var(--surface-soft)] p-3">
+                <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.totalServiceFees') }}</dt>
+                <dd class="mt-1 font-mono font-semibold">{{ formatCurrency(overview.wallet?.total_service_fees ?? 0) }}</dd>
               </div>
             </dl>
             <div
@@ -126,10 +130,10 @@
                   :placeholder="t('subsite.workspace.wallet.searchUserPlaceholder')"
                   :empty-text="t('subsite.common.noMatchingUsers')"
                   :loading-text="t('subsite.common.loading')"
-                  @submit="loadLedger"
+                  @submit="loadLedger(1)"
                 />
               </div>
-              <button type="button" class="btn btn-secondary px-3 py-1.5 text-xs" @click="loadLedger">
+              <button type="button" class="btn btn-secondary px-3 py-1.5 text-xs" @click="loadLedger(1)">
                 {{ t('subsite.common.refresh') }}
               </button>
             </div>
@@ -158,17 +162,43 @@
                   <div v-if="row.user_id" class="font-mono text-[11px] text-[var(--muted)]">#{{ row.user_id }}</div>
                   <span v-if="!row.user_email && !row.user_id" class="text-[var(--muted)]">—</span>
                 </td>
-                <td class="px-4 py-3 text-xs">{{ ledgerSourceLabel(row.source_type) }}</td>
+                <td class="px-4 py-3 text-xs">
+                  <div>{{ ledgerSourceLabel(row.source_type) }}</div>
+                  <div v-if="row.note" class="mt-0.5 max-w-[260px] truncate text-[11px] text-[var(--muted)]" :title="row.note">
+                    {{ row.note }}
+                  </div>
+                </td>
                 <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(row.billed_amount) }}</td>
-                <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(row.platform_cost) }}</td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  {{ row.source_type === 'sub_user_reclaim' ? '—' : formatCurrency(row.platform_cost) }}
+                </td>
                 <td class="px-4 py-3 font-mono text-xs" :style="{ color: row.spread_amount >= 0 ? 'var(--success)' : 'var(--warning)' }">
                   {{ formatCurrency(row.spread_amount) }}
                 </td>
-                <td class="px-4 py-3 text-xs">{{ ledgerStatusLabel(row.status) }}</td>
+                <td class="px-4 py-3 text-xs">
+                  <div>{{ ledgerStatusLabel(row.status) }}</div>
+                  <div v-if="row.status === 'frozen' && row.thaw_at" class="mt-0.5 text-[11px] text-[var(--muted)]">
+                    {{ t('subsite.workspace.wallet.thawAtShort') }}: {{ formatDateTime(row.thaw_at) }}
+                  </div>
+                </td>
                 <td class="px-4 py-3 text-xs text-[var(--muted)]">{{ formatDateTime(row.created_at) }}</td>
               </tr>
             </tbody>
           </table>
+          <div
+            v-if="ledgerTotal > 0"
+            class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted)]"
+          >
+            <span>{{ t('subsite.common.pageInfo', { page: ledgerPage, pages: ledgerPages, total: ledgerTotal }) }}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="ledgerPage <= 1" @click="loadLedger(ledgerPage - 1)">
+                {{ t('subsite.common.prevPage') }}
+              </button>
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="ledgerPage >= ledgerPages" @click="loadLedger(ledgerPage + 1)">
+                {{ t('subsite.common.nextPage') }}
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -312,6 +342,20 @@
               </tr>
             </tbody>
           </table>
+          <div
+            v-if="redeemTotal > 0"
+            class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted)]"
+          >
+            <span>{{ t('subsite.common.pageInfo', { page: redeemPage, pages: redeemPages, total: redeemTotal }) }}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="redeemPage <= 1" @click="loadRedeemCodes(redeemPage - 1)">
+                {{ t('subsite.common.prevPage') }}
+              </button>
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="redeemPage >= redeemPages" @click="loadRedeemCodes(redeemPage + 1)">
+                {{ t('subsite.common.nextPage') }}
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -388,7 +432,7 @@
             <option value="">{{ t('subsite.common.all') }}</option>
             <option value="unused">{{ t('subsite.workspace.redeem.statusUnused') }}</option>
             <option value="used">{{ t('subsite.workspace.redeem.statusUsed') }}</option>
-            <option value="disabled">{{ t('subsite.workspace.redeem.statusDisabled') }}</option>
+            <option value="expired">{{ t('subsite.workspace.redeem.statusExpired') }}</option>
           </select>
           <input
             v-model="bonusSearch"
@@ -449,6 +493,20 @@
               </tr>
             </tbody>
           </table>
+          <div
+            v-if="bonusTotal > 0"
+            class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted)]"
+          >
+            <span>{{ t('subsite.common.pageInfo', { page: bonusPage, pages: bonusPages, total: bonusTotal }) }}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="bonusPage <= 1" @click="loadBonusCodes(bonusPage - 1)">
+                {{ t('subsite.common.prevPage') }}
+              </button>
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="bonusPage >= bonusPages" @click="loadBonusCodes(bonusPage + 1)">
+                {{ t('subsite.common.nextPage') }}
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -556,6 +614,20 @@
               </tr>
             </tbody>
           </table>
+          <div
+            v-if="ordersTotal > 0"
+            class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted)]"
+          >
+            <span>{{ t('subsite.common.pageInfo', { page: ordersPage, pages: ordersPages, total: ordersTotal }) }}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="ordersPage <= 1" @click="loadOrders(ordersPage - 1)">
+                {{ t('subsite.common.prevPage') }}
+              </button>
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="ordersPage >= ordersPages" @click="loadOrders(ordersPage + 1)">
+                {{ t('subsite.common.nextPage') }}
+              </button>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -642,6 +714,9 @@ const saving = ref(false)
 
 const ledgerItems = ref<SubsiteCommissionLedgerItem[]>([])
 const ledgerSearch = ref('')
+const ledgerPage = ref(1)
+const ledgerPages = ref(1)
+const ledgerTotal = ref(0)
 const usageDaily = ref<SubsiteUsageDailyItem[]>([])
 const transferForm = reactive({ amount: 10, note: '' })
 
@@ -659,6 +734,9 @@ const redeemCodes = ref<SubsiteRedeemCodeItem[]>([])
 const redeemSummary = ref<SubsiteRedeemCodeSummary>({ total_count: 0, unused_count: 0, used_count: 0, unused_face_amount: 0 })
 const redeemStatusFilter = ref('')
 const redeemSearch = ref('')
+const redeemPage = ref(1)
+const redeemPages = ref(1)
+const redeemTotal = ref(0)
 const lastMintedCodes = ref<SubsiteRedeemCodeItem[]>([])
 const redeemForm = reactive({
   count: 5,
@@ -672,6 +750,9 @@ const bonusCodes = ref<SubsiteRedeemCodeItem[]>([])
 const bonusSummary = ref<SubsiteRedeemCodeSummary>({ total_count: 0, unused_count: 0, used_count: 0, unused_face_amount: 0 })
 const bonusStatusFilter = ref('')
 const bonusSearch = ref('')
+const bonusPage = ref(1)
+const bonusPages = ref(1)
+const bonusTotal = ref(0)
 const lastMintedBonusCodes = ref<SubsiteRedeemCodeItem[]>([])
 const bonusForm = reactive({
   count: 5,
@@ -683,6 +764,9 @@ const bonusForm = reactive({
 const ownerOrders = ref<SubsiteOrderItem[]>([])
 const orderStatusFilter = ref('')
 const orderSearch = ref('')
+const ordersPage = ref(1)
+const ordersPages = ref(1)
+const ordersTotal = ref(0)
 const showOrderReviewDialog = ref(false)
 const reviewOrderTarget = ref<SubsiteOrderItem | null>(null)
 const reviewAction = ref<'approve' | 'reject'>('approve')
@@ -724,25 +808,33 @@ async function submitOrderRefundReview(): Promise<void> {
   }
 }
 
-async function loadLedger(): Promise<void> {
+async function loadLedger(page = 1): Promise<void> {
+  const targetPage = Math.max(1, page)
   const ledgerRes = await subsiteAdminAPI.listCommissionLedger({
-    page: 1,
+    page: targetPage,
     page_size: 30,
     search: ledgerSearch.value.trim(),
   })
   ledgerItems.value = ledgerRes.items || []
+  ledgerTotal.value = ledgerRes.total || 0
+  ledgerPage.value = ledgerRes.page || targetPage
+  ledgerPages.value = Math.max(1, ledgerRes.pages || Math.ceil((ledgerRes.total || 0) / 30))
 }
 
-async function loadWalletData(): Promise<void> {
+async function loadWalletData(page = 1): Promise<void> {
+  const targetPage = Math.max(1, page)
   const [ledgerRes, dailyRes] = await Promise.all([
     subsiteAdminAPI.listCommissionLedger({
-      page: 1,
+      page: targetPage,
       page_size: 30,
       search: ledgerSearch.value.trim(),
     }),
     subsiteAdminAPI.getUsageSummary(14),
   ])
   ledgerItems.value = ledgerRes.items || []
+  ledgerTotal.value = ledgerRes.total || 0
+  ledgerPage.value = ledgerRes.page || targetPage
+  ledgerPages.value = Math.max(1, ledgerRes.pages || Math.ceil((ledgerRes.total || 0) / 30))
   usageDaily.value = dailyRes || []
 }
 
@@ -775,13 +867,17 @@ async function submitTransfer(): Promise<void> {
 }
 
 async function loadRedeemCodes(page = 1): Promise<void> {
+  const targetPage = Math.max(1, page)
   const res = await subsiteAdminAPI.listRedeemCodes({
-    page,
+    page: targetPage,
     page_size: 20,
     status: redeemStatusFilter.value,
     search: redeemSearch.value.trim(),
   })
   redeemCodes.value = res.items || []
+  redeemTotal.value = res.total || 0
+  redeemPage.value = res.page || targetPage
+  redeemPages.value = Math.max(1, res.pages || Math.ceil((res.total || 0) / 20))
   if (res.summary) redeemSummary.value = res.summary
 }
 
@@ -820,13 +916,17 @@ async function handleRevokeCode(rc: SubsiteRedeemCodeItem): Promise<void> {
 }
 
 async function loadBonusCodes(page = 1): Promise<void> {
+  const targetPage = Math.max(1, page)
   const res = await subsiteAdminAPI.listBonusCodes({
-    page,
+    page: targetPage,
     page_size: 20,
     status: bonusStatusFilter.value,
     search: bonusSearch.value.trim(),
   })
   bonusCodes.value = res.items || []
+  bonusTotal.value = res.total || 0
+  bonusPage.value = res.page || targetPage
+  bonusPages.value = Math.max(1, res.pages || Math.ceil((res.total || 0) / 20))
   if (res.summary) bonusSummary.value = res.summary
 }
 
@@ -877,13 +977,17 @@ async function copySingleCode(code: string): Promise<void> {
 }
 
 async function loadOrders(page = 1): Promise<void> {
+  const targetPage = Math.max(1, page)
   const res = await subsiteAdminAPI.listOrders({
-    page,
+    page: targetPage,
     page_size: 20,
     status: orderStatusFilter.value,
     search: orderSearch.value.trim(),
   })
   ownerOrders.value = res.items || []
+  ordersTotal.value = res.total || 0
+  ordersPage.value = res.page || targetPage
+  ordersPages.value = Math.max(1, res.pages || Math.ceil((res.total || 0) / 20))
 }
 
 async function switchSubTab(tab: FinanceSubTab): Promise<void> {

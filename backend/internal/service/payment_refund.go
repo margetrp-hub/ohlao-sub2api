@@ -310,6 +310,22 @@ func (s *PaymentService) RequestRefundWithAmount(ctx context.Context, oid, uid i
 	txCtx := dbent.NewTxContext(ctx, tx)
 	txClient := tx.Client()
 
+	// Lock payment_orders row inside tx and reload fresh order snapshot to prevent
+	// stale refund_amount reads racing with concurrent admin partial refunds.
+	if err := s.lockPaymentOrderRowForUpdate(txCtx, txClient, oid); err != nil {
+		return fmt.Errorf("lock payment order for refund request: %w", err)
+	}
+	o, err = txClient.PaymentOrder.Get(txCtx, oid)
+	if err != nil {
+		return infraerrors.NotFound("NOT_FOUND", "order not found")
+	}
+	if o.UserID != uid {
+		return infraerrors.Forbidden("FORBIDDEN", "no permission")
+	}
+	if o.Status != OrderStatusCompleted && o.Status != OrderStatusPartiallyRefunded {
+		return infraerrors.Conflict("CONFLICT", "order status changed")
+	}
+
 	meta, hasMeta := s.getOrderRefundMetaWithClient(txCtx, txClient, oid)
 	alreadyRefunded := computeAlreadyRefunded(o, meta)
 	orderRemaining := roundRefund2(math.Max(0, o.Amount-alreadyRefunded))
@@ -395,9 +411,15 @@ func (s *PaymentService) RequestRefundWithAmount(ctx context.Context, oid, uid i
 			reviewHours = rfCfg.RefundReviewHours
 		}
 		feeAmount = roundRefund2(requestedAmt * feeRate)
-		reviewStatus = SubsiteReviewStatusPendingSubsite
-		dl := now.Add(time.Duration(reviewHours) * time.Hour)
-		deadlineArg = dl
+		if s.isSubsiteActiveForRefund(txCtx, txClient, subsiteID) {
+			reviewStatus = SubsiteReviewStatusPendingSubsite
+			dl := now.Add(time.Duration(reviewHours) * time.Hour)
+			deadlineArg = dl
+		} else {
+			// Suspended/closed subsite: skip 48h owner review and escalate immediately to main-site admin.
+			reviewStatus = SubsiteReviewStatusEscalatedToAdmin
+			deadlineArg = nil
+		}
 	}
 	if hasMeta {
 		if _, err := txClient.ExecContext(txCtx, `
@@ -512,7 +534,9 @@ func (s *PaymentService) PrepareRefund(ctx context.Context, oid int64, amt float
 	var feeRate, feeAmount float64
 	subsiteID := s.resolveOrderSubsiteIDForRefund(ctx, s.entClient, o, meta)
 	if subsiteID > 0 {
-		if meta != nil && meta.RefundFeeRate > 0 {
+		// Reuse request-time fee rate snapshot (including 0%) ONLY when approving an active REFUND_REQUESTED order;
+		// admin-initiated subsequent refunds always apply the latest global policy.
+		if o.Status == OrderStatusRefundRequested && meta != nil && meta.RefundRequestedAmount > 0 {
 			feeRate = meta.RefundFeeRate
 		} else if s.subsiteService != nil {
 			feeRate = s.subsiteService.ResolveRefundGlobalConfig(ctx).RefundFeeRate
@@ -654,12 +678,48 @@ func (s *PaymentService) ExecuteRefund(ctx context.Context, p *RefundPlan) (*Ref
 	if err := s.ensureOrderNotInvoiceLocked(ctx, p.OrderID); err != nil {
 		return nil, err
 	}
-	c, err := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusIn(OrderStatusCompleted, OrderStatusPartiallyRefunded, OrderStatusRefundRequested, OrderStatusRefundFailed)).SetStatus(OrderStatusRefunding).Save(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("lock: %w", err)
-	}
-	if c == 0 {
-		return nil, infraerrors.Conflict("CONFLICT", "order status changed")
+	expectedHold := roundRefund2(p.HoldBalanceConsumed + p.ExcessHoldToRelease)
+	if expectedHold > 0 {
+		// When consuming a pre-request balance hold, acquire FOR UPDATE lock inside a tx and verify
+		// the order is still REFUND_REQUESTED with intact hold amount, preventing race with concurrent rejection.
+		claimTx, txErr := s.entClient.Tx(ctx)
+		if txErr != nil {
+			return nil, fmt.Errorf("begin refund lock tx: %w", txErr)
+		}
+		txCtx := dbent.NewTxContext(ctx, claimTx)
+		txClient := claimTx.Client()
+		if lockErr := s.lockPaymentOrderRowForUpdate(txCtx, txClient, p.OrderID); lockErr != nil {
+			_ = claimTx.Rollback()
+			return nil, fmt.Errorf("lock order for refund: %w", lockErr)
+		}
+		meta, hasMeta := s.getOrderRefundMetaWithClient(txCtx, txClient, p.OrderID)
+		if hasMeta && meta.RefundHoldAmount+0.005 < expectedHold {
+			_ = claimTx.Rollback()
+			return nil, infraerrors.Conflict("CONFLICT", "refund hold amount changed concurrently")
+		}
+		c, lockErr := txClient.PaymentOrder.Update().
+			Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusEQ(OrderStatusRefundRequested)).
+			SetStatus(OrderStatusRefunding).
+			Save(txCtx)
+		if lockErr != nil {
+			_ = claimTx.Rollback()
+			return nil, fmt.Errorf("lock: %w", lockErr)
+		}
+		if c == 0 {
+			_ = claimTx.Rollback()
+			return nil, infraerrors.Conflict("CONFLICT", "order status changed")
+		}
+		if commitErr := claimTx.Commit(); commitErr != nil {
+			return nil, fmt.Errorf("commit refund lock: %w", commitErr)
+		}
+	} else {
+		c, err := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusIn(OrderStatusCompleted, OrderStatusPartiallyRefunded, OrderStatusRefundRequested, OrderStatusRefundFailed)).SetStatus(OrderStatusRefunding).Save(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("lock: %w", err)
+		}
+		if c == 0 {
+			return nil, infraerrors.Conflict("CONFLICT", "order status changed")
+		}
 	}
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
 		// Determine additional balance to deduct beyond any amount already held on refund request.
@@ -996,7 +1056,7 @@ func (s *PaymentService) finalizeRefundFailed(ctx context.Context, p *RefundPlan
 		return nil, err
 	}
 	if returnErr == nil {
-		if p.deductionHeld && p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
+		if p.deductionHeld && (p.ExcessHoldToRelease > 0 || (p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0)) {
 			s.invalidateRefundBalanceCache(ctx, p.Order.UserID)
 		}
 		return &RefundResult{Success: false, Warning: warning}, nil
@@ -1066,10 +1126,18 @@ func (s *PaymentService) finalizeRefundFailedTx(ctx context.Context, p *RefundPl
 	return nil, nil
 }
 
-// returnHeldRefundDeduction 归还进入 REFUND_PENDING 时保留的扣减；ctx 携带事务时随事务提交或回滚。
+// returnHeldRefundDeduction 归还进入 REFUND_PENDING 时保留的扣减（含超出退款额的预冻结差额）；ctx 携带事务时随事务提交或回滚。
 func (s *PaymentService) returnHeldRefundDeduction(ctx context.Context, p *RefundPlan) error {
+	balReturn := 0.0
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
-		if err := s.userRepo.UpdateBalance(ctx, p.Order.UserID, p.BalanceToDeduct); err != nil {
+		balReturn += p.BalanceToDeduct
+	}
+	if p.ExcessHoldToRelease > 0 {
+		balReturn += p.ExcessHoldToRelease
+	}
+	balReturn = roundRefund2(balReturn)
+	if balReturn > 0 {
+		if err := s.userRepo.UpdateBalance(ctx, p.Order.UserID, balReturn); err != nil {
 			return fmt.Errorf("return held balance deduction: %w", err)
 		}
 	}

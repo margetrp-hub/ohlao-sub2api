@@ -477,10 +477,14 @@ func (s *UsageService) GetLotteryState(ctx context.Context, userID int64, subsit
 			return err
 		}
 		inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
+		isOwner := isActiveSubsiteOwnerTx(ctx, db, userID)
 		available := policy.Enabled
 		reason := ""
 		if !policy.Enabled {
 			reason = "lottery_disabled"
+		} else if isOwner {
+			available = false
+			reason = "subsite_owner_disabled"
 		} else if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 			available = false
 			reason = "lottery_subsite_disabled"
@@ -529,6 +533,9 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 	var grantedGroupIDs []int64
 
 	err := s.pointsTransactionForKeys(ctx, lockKeys, func(db *dbent.Client) error {
+		if isActiveSubsiteOwnerTx(ctx, db, userID) {
+			return infraerrors.Forbidden("SUBSITE_OWNER_POINTS_DISABLED", "分站站长账号不参与主站积分抽奖")
+		}
 		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
 		if err != nil {
 			return err
@@ -763,7 +770,7 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 				PityThreshold:      policy.PityThreshold,
 				MissStreak:         missStreak,
 				Day:                day,
-				Prizes:             buildPublicPrizes(policy.Prizes),
+				Prizes:             buildPublicPrizes(filterLotteryPrizesForSubsite(policy.Prizes, inSubsite)),
 				RecentDraws:        recentDraws,
 			},
 		}
@@ -774,7 +781,8 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 	}
 	if len(grantedGroupIDs) > 0 {
 		s.invalidateSubscriptionCaches(ctx, userID, grantedGroupIDs...)
-	} else if resp != nil && resp.RewardUSD > 0 {
+	}
+	if resp != nil && resp.RewardUSD > 0 {
 		s.invalidateUsageCaches(ctx, userID, true)
 	}
 	return resp, nil

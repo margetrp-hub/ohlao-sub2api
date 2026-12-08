@@ -287,29 +287,32 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 	s.assignSubscriptions(ctx, user.ID, grantPlan.Subscriptions, "auto assigned by signup defaults")
 	// snapshot user × platform quota（fail-open）
 	_ = s.snapshotPlatformQuotaDefaults(ctx, user.ID, &grantPlan)
-	if s.affiliateService != nil {
-		if _, err := s.affiliateService.EnsureUserAffiliate(ctx, user.ID); err != nil {
-			logger.LegacyPrintf("service.auth", "[Auth] Failed to initialize affiliate profile for user %d: %v", user.ID, err)
-		}
-		if code := strings.TrimSpace(affiliateCode); code != "" {
-			if err := s.affiliateService.BindInviterByCode(ctx, user.ID, code); err != nil {
-				// 邀请返利码绑定失败不影响注册，只记录日志
-				logger.LegacyPrintf("service.auth", "[Auth] Failed to bind affiliate inviter for user %d: %v", user.ID, err)
+	_, isSubsiteSignup := SubsiteTenantFromContext(ctx)
+	if !isSubsiteSignup {
+		if s.affiliateService != nil {
+			if _, err := s.affiliateService.EnsureUserAffiliate(ctx, user.ID); err != nil {
+				logger.LegacyPrintf("service.auth", "[Auth] Failed to initialize affiliate profile for user %d: %v", user.ID, err)
+			}
+			if code := strings.TrimSpace(affiliateCode); code != "" {
+				if err := s.affiliateService.BindInviterByCode(ctx, user.ID, code); err != nil {
+					// 邀请返利码绑定失败不影响注册，只记录日志
+					logger.LegacyPrintf("service.auth", "[Auth] Failed to bind affiliate inviter for user %d: %v", user.ID, err)
+				}
 			}
 		}
-	}
 
-	// 邀请码占用已由 createUserAndClaimInvitation 在“用户创建 + 邀请码占用”的
-	// 同一个数据库事务内原子完成（一次性约束，见函数注释），此处不再单独标记。
-	// 应用优惠码（如果提供且功能已启用）
-	if promoCode != "" && s.promoService != nil && s.settingService != nil && s.settingService.IsPromoCodeEnabled(ctx) {
-		if err := s.promoService.ApplyPromoCode(ctx, user.ID, promoCode); err != nil {
-			// 优惠码应用失败不影响注册，只记录日志
-			logger.LegacyPrintf("service.auth", "[Auth] Failed to apply promo code for user %d: %v", user.ID, err)
-		} else {
-			// 重新获取用户信息以获取更新后的余额
-			if updatedUser, err := s.userRepo.GetByID(ctx, user.ID); err == nil {
-				user = updatedUser
+		// 邀请码占用已由 createUserAndClaimInvitation 在“用户创建 + 邀请码占用”的
+		// 同一个数据库事务内原子完成（一次性约束，见函数注释），此处不再单独标记。
+		// 应用优惠码（如果提供且功能已启用）
+		if promoCode != "" && s.promoService != nil && s.settingService != nil && s.settingService.IsPromoCodeEnabled(ctx) {
+			if err := s.promoService.ApplyPromoCode(ctx, user.ID, promoCode); err != nil {
+				// 优惠码应用失败不影响注册，只记录日志
+				logger.LegacyPrintf("service.auth", "[Auth] Failed to apply promo code for user %d: %v", user.ID, err)
+			} else {
+				// 重新获取用户信息以获取更新后的余额
+				if updatedUser, err := s.userRepo.GetByID(ctx, user.ID); err == nil {
+					user = updatedUser
+				}
 			}
 		}
 	}
@@ -958,7 +961,12 @@ func (s *AuthService) resolveSignupGrantPlan(ctx context.Context, signupSource s
 		plan.Balance = s.cfg.Default.UserBalance
 		plan.Concurrency = s.cfg.Default.UserConcurrency
 	}
+	_, isSubsiteTenant := SubsiteTenantFromContext(ctx)
 	if s == nil || s.settingService == nil {
+		if isSubsiteTenant {
+			plan.Balance = 0
+			plan.Subscriptions = nil
+		}
 		return plan
 	}
 
@@ -978,9 +986,17 @@ func (s *AuthService) resolveSignupGrantPlan(ctx context.Context, signupSource s
 	resolved, enabled, err := s.settingService.ResolveAuthSourceGrantSettings(ctx, signupSource, false)
 	if err != nil {
 		logger.LegacyPrintf("service.auth", "[Auth] Failed to load auth source signup defaults for %s: %v", signupSource, err)
+		if isSubsiteTenant {
+			plan.Balance = 0
+			plan.Subscriptions = nil
+		}
 		return plan
 	}
 	if !enabled {
+		if isSubsiteTenant {
+			plan.Balance = 0
+			plan.Subscriptions = nil
+		}
 		return plan // plan.PlatformQuotas 已含全局层
 	}
 
@@ -999,6 +1015,11 @@ func (s *AuthService) resolveSignupGrantPlan(ctx context.Context, signupSource s
 	}
 	// ==============================================================================
 
+	// P0-6：分站注册新用户不得领取主站免费赠金与主站默认订阅，杜绝经分站消费/自营 96% 套现。
+	if isSubsiteTenant {
+		plan.Balance = 0
+		plan.Subscriptions = nil
+	}
 	return plan
 }
 

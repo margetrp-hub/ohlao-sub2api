@@ -242,18 +242,78 @@ func (s *PaymentService) getOrderRefundMeta(ctx context.Context, orderID int64) 
 	return s.getOrderRefundMetaWithClient(ctx, s.entClient, orderID)
 }
 
-// calcSubsiteIssuedNetBalanceWithClient returns net un-reclaimed owner-issued balance
-// (SW-/SB- redeemed codes + sub_user_transfer - subsite_balance_reclaims) for a subsite user.
-// Bonus wallets (SN- codes) live in a separate table and never enter users.balance.
+// lockPaymentOrderRowForUpdate acquires a PostgreSQL FOR UPDATE row lock inside an active tx.
+// On SQLite test databases where FOR UPDATE is unsupported syntax, it gracefully falls back
+// to conditional UPDATE + RowsAffected guards.
+func (s *PaymentService) lockPaymentOrderRowForUpdate(ctx context.Context, client *dbent.Client, orderID int64) error {
+	if client == nil || orderID <= 0 {
+		return nil
+	}
+	rows, err := client.QueryContext(ctx, `SELECT id FROM payment_orders WHERE id = $1 FOR UPDATE`, orderID)
+	if err != nil {
+		msg := strings.ToLower(err.Error())
+		if strings.Contains(msg, "syntax error") || strings.Contains(msg, "near \"for\"") || isMissingRefundMetaSchemaErr(err) {
+			return nil
+		}
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	return nil
+}
+
+// isSubsiteActiveForRefund returns true if the given subsite currently has status = 'active'.
+// Gracefully defaults to true if the subsites table is unavailable in legacy unit tests.
+func (s *PaymentService) isSubsiteActiveForRefund(ctx context.Context, client *dbent.Client, subsiteID int64) bool {
+	if client == nil || subsiteID <= 0 {
+		return true
+	}
+	rows, err := client.QueryContext(ctx, `SELECT status FROM subsites WHERE id = $1`, subsiteID)
+	if err != nil {
+		return true
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		return false
+	}
+	var st string
+	if err := rows.Scan(&st); err != nil {
+		return true
+	}
+	return st == SubsiteStatusActive
+}
+
+// calcSubsiteIssuedNetBalanceWithClient returns the timeline-replayed unconsumed portion of
+// owner-issued balance (SW-/SB- codes + sub_user_transfer - reclaims - prioritized consumption)
+// so online recharge refunds never allow cashing out unconsumed owner-issued funds AND never
+// unfairly block users who spent owner funds before making their own online recharge.
 func (s *PaymentService) calcSubsiteIssuedNetBalanceWithClient(ctx context.Context, client *dbent.Client, subsiteID, userID int64) (float64, error) {
 	if client == nil || subsiteID <= 0 || userID <= 0 {
 		return 0, nil
 	}
 	rows, err := client.QueryContext(ctx, `
-		SELECT
-			COALESCE((SELECT SUM(value) FROM redeem_codes WHERE subsite_id = $1 AND used_by = $2 AND status = 'used' AND type = 'balance'), 0)::float8
-			+ COALESCE((SELECT SUM(billed_amount) FROM subsite_commission_ledger WHERE subsite_id = $1 AND user_id = $2 AND source_type = 'sub_user_transfer'), 0)::float8
-			- COALESCE((SELECT SUM(amount) FROM subsite_balance_reclaims WHERE subsite_id = $1 AND target_user_id = $2), 0)::float8
+		SELECT kind, amount
+		FROM (
+			SELECT COALESCE(used_at, created_at) AS ts, 1 AS prio, 'issue' AS kind, value::float8 AS amount
+			FROM redeem_codes
+			WHERE subsite_id = $1 AND used_by = $2 AND status = 'used' AND type = 'balance' AND value > 0
+			UNION ALL
+			SELECT created_at AS ts, 1 AS prio, 'issue' AS kind, billed_amount::float8 AS amount
+			FROM subsite_commission_ledger
+			WHERE subsite_id = $1 AND user_id = $2 AND source_type = 'sub_user_transfer' AND billed_amount > 0
+			UNION ALL
+			SELECT created_at AS ts, 2 AS prio, 'reclaim' AS kind, amount::float8 AS amount
+			FROM subsite_balance_reclaims
+			WHERE subsite_id = $1 AND target_user_id = $2
+			UNION ALL
+			SELECT ul.created_at AS ts, 3 AS prio, 'consume' AS kind, ul.actual_cost::float8 AS amount
+			FROM usage_logs ul
+			LEFT JOIN groups g ON g.id = ul.group_id
+			WHERE ul.user_id = $2
+			  AND ul.billing_type = 0
+			  AND ul.actual_cost > 0
+			  AND COALESCE(g.subsite_funding_mode, '') <> 'bonus_only'
+		) ev
+		ORDER BY ts ASC, prio ASC
 	`, subsiteID, userID)
 	if err != nil {
 		if isMissingRefundMetaSchemaErr(err) {
@@ -262,17 +322,30 @@ func (s *PaymentService) calcSubsiteIssuedNetBalanceWithClient(ctx context.Conte
 		return 0, err
 	}
 	defer func() { _ = rows.Close() }()
-	if !rows.Next() {
-		return 0, nil
+	var issuedRem float64
+	for rows.Next() {
+		var kind string
+		var amt float64
+		if scanErr := rows.Scan(&kind, &amt); scanErr != nil {
+			return 0, scanErr
+		}
+		if amt <= 0 {
+			continue
+		}
+		switch kind {
+		case "issue":
+			issuedRem += amt
+		case "reclaim", "consume":
+			issuedRem = math.Max(0, issuedRem-amt)
+		}
 	}
-	var net float64
-	if err := rows.Scan(&net); err != nil {
+	if err := rows.Err(); err != nil {
 		return 0, err
 	}
-	if net < 0 {
+	if issuedRem <= 0 {
 		return 0, nil
 	}
-	return roundRefund2(net), nil
+	return roundRefund2(issuedRem), nil
 }
 
 // GetUserRefundableSummary computes the online-refundable balance cap & refund policy for the current user.
@@ -364,6 +437,9 @@ func (s *PaymentService) SubsiteReviewRefund(
 	txCtx := dbent.NewTxContext(ctx, tx)
 	txClient := tx.Client()
 
+	if err := s.lockPaymentOrderRowForUpdate(txCtx, txClient, orderID); err != nil {
+		return fmt.Errorf("lock payment order on subsite review: %w", err)
+	}
 	o, err := txClient.PaymentOrder.Get(txCtx, orderID)
 	if err != nil {
 		return infraerrors.NotFound("NOT_FOUND", "order not found")
@@ -381,7 +457,7 @@ func (s *PaymentService) SubsiteReviewRefund(
 
 	var releasedHold float64
 	if action == "approve" {
-		if _, err := txClient.ExecContext(txCtx, `
+		res, err := txClient.ExecContext(txCtx, `
 			UPDATE payment_orders
 			SET subsite_review_status = $2,
 			    subsite_reviewed_by = $3,
@@ -389,30 +465,34 @@ func (s *PaymentService) SubsiteReviewRefund(
 			    subsite_review_note = $4,
 			    updated_at = NOW()
 			WHERE id = $1 AND status = $5 AND subsite_review_status = $6
-		`, orderID, SubsiteReviewStatusSubsiteApproved, ownerUserID, cleanNote, OrderStatusRefundRequested, SubsiteReviewStatusPendingSubsite); err != nil {
+		`, orderID, SubsiteReviewStatusSubsiteApproved, ownerUserID, cleanNote, OrderStatusRefundRequested, SubsiteReviewStatusPendingSubsite)
+		if err != nil {
 			return fmt.Errorf("approve subsite refund: %w", err)
+		}
+		if aff, _ := res.RowsAffected(); aff != 1 {
+			return infraerrors.Conflict("ALREADY_REVIEWED", "refund request status changed concurrently")
 		}
 	} else {
 		nextStatus := OrderStatusCompleted
 		if o.RefundAmount > 0.005 {
 			nextStatus = OrderStatusPartiallyRefunded
 		}
-		if _, err := txClient.PaymentOrder.UpdateOneID(orderID).
-			SetStatus(nextStatus).
-			Save(txCtx); err != nil {
-			return fmt.Errorf("restore order status on reject: %w", err)
-		}
-		if _, err := txClient.ExecContext(txCtx, `
+		res, err := txClient.ExecContext(txCtx, `
 			UPDATE payment_orders
-			SET subsite_review_status = $2,
-			    subsite_reviewed_by = $3,
+			SET status = $2,
+			    subsite_review_status = $3,
+			    subsite_reviewed_by = $4,
 			    subsite_reviewed_at = NOW(),
-			    subsite_review_note = $4,
+			    subsite_review_note = $5,
 			    refund_hold_amount = 0,
 			    updated_at = NOW()
-			WHERE id = $1
-		`, orderID, SubsiteReviewStatusSubsiteRejected, ownerUserID, cleanNote); err != nil {
+			WHERE id = $1 AND status = $6 AND subsite_review_status = $7
+		`, orderID, nextStatus, SubsiteReviewStatusSubsiteRejected, ownerUserID, cleanNote, OrderStatusRefundRequested, SubsiteReviewStatusPendingSubsite)
+		if err != nil {
 			return fmt.Errorf("reject subsite refund: %w", err)
+		}
+		if aff, _ := res.RowsAffected(); aff != 1 {
+			return infraerrors.Conflict("ALREADY_REVIEWED", "refund request status changed concurrently")
 		}
 		if meta.RefundHoldAmount > 0 {
 			if err := s.userRepo.UpdateBalance(txCtx, o.UserID, meta.RefundHoldAmount); err != nil {
@@ -471,6 +551,9 @@ func (s *PaymentService) AppealSubsiteRefund(ctx context.Context, orderID, userI
 	txCtx := dbent.NewTxContext(ctx, tx)
 	txClient := tx.Client()
 
+	if err := s.lockPaymentOrderRowForUpdate(txCtx, txClient, orderID); err != nil {
+		return fmt.Errorf("lock payment order on appeal: %w", err)
+	}
 	o, err := txClient.PaymentOrder.Get(txCtx, orderID)
 	if err != nil {
 		return infraerrors.NotFound("NOT_FOUND", "order not found")
@@ -534,24 +617,27 @@ func (s *PaymentService) AppealSubsiteRefund(ctx context.Context, orderID, userI
 
 	now := time.Now()
 	by := fmt.Sprintf("%d", userID)
-	if _, err := txClient.PaymentOrder.UpdateOneID(orderID).
-		SetStatus(OrderStatusRefundRequested).
-		SetRefundRequestedAt(now).
-		SetRefundRequestedBy(by).
-		Save(txCtx); err != nil {
-		return fmt.Errorf("update order on appeal: %w", err)
-	}
-	if _, err := txClient.ExecContext(txCtx, `
+	res, err := txClient.ExecContext(txCtx, `
 		UPDATE payment_orders
-		SET subsite_review_status = $2,
+		SET status = $2,
+		    refund_requested_at = $3,
+		    refund_requested_by = $4,
+		    subsite_review_status = $5,
 		    user_appealed_at = NOW(),
-		    user_appeal_reason = $3,
-		    refund_requested_amount = $4,
-		    refund_hold_amount = $5,
+		    user_appeal_reason = $6,
+		    refund_requested_amount = $7,
+		    refund_hold_amount = $8,
 		    updated_at = NOW()
 		WHERE id = $1
-	`, orderID, SubsiteReviewStatusEscalatedToAdmin, cleanReason, requestedAmt, holdAmt); err != nil {
+		  AND status IN ($9, $10)
+		  AND subsite_review_status = $11
+	`, orderID, OrderStatusRefundRequested, now, by, SubsiteReviewStatusEscalatedToAdmin, cleanReason, requestedAmt, holdAmt,
+		OrderStatusCompleted, OrderStatusPartiallyRefunded, SubsiteReviewStatusSubsiteRejected)
+	if err != nil {
 		return fmt.Errorf("update appeal metadata: %w", err)
+	}
+	if aff, _ := res.RowsAffected(); aff != 1 {
+		return infraerrors.Conflict("CONFLICT", "order appeal status changed concurrently")
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -587,6 +673,9 @@ func (s *PaymentService) AdminRejectRefundRequest(ctx context.Context, orderID, 
 	txCtx := dbent.NewTxContext(ctx, tx)
 	txClient := tx.Client()
 
+	if err := s.lockPaymentOrderRowForUpdate(txCtx, txClient, orderID); err != nil {
+		return fmt.Errorf("lock payment order on admin reject: %w", err)
+	}
 	o, err := txClient.PaymentOrder.Get(txCtx, orderID)
 	if err != nil {
 		return infraerrors.NotFound("NOT_FOUND", "order not found")
@@ -601,14 +690,19 @@ func (s *PaymentService) AdminRejectRefundRequest(ctx context.Context, orderID, 
 	if alreadyRefunded > 0.005 {
 		nextStatus = OrderStatusPartiallyRefunded
 	}
-	upd := txClient.PaymentOrder.UpdateOneID(orderID).
+	upd := txClient.PaymentOrder.Update().
+		Where(paymentorder.IDEQ(orderID), paymentorder.StatusEQ(OrderStatusRefundRequested)).
 		SetStatus(nextStatus).
 		SetRefundReason(cleanReason)
 	if !hasMeta || (meta.RefundRequestedAmount == 0 && meta.RefundSeq == 0) {
 		upd = upd.SetRefundAmount(alreadyRefunded)
 	}
-	if _, err := upd.Save(txCtx); err != nil {
+	claimed, err := upd.Save(txCtx)
+	if err != nil {
 		return fmt.Errorf("restore status on admin reject: %w", err)
+	}
+	if claimed == 0 {
+		return infraerrors.Conflict("CONFLICT", "order refund status changed concurrently")
 	}
 
 	var releasedHold float64

@@ -142,6 +142,12 @@ func (s *APIKeyService) groupFallbackSubscription(ctx context.Context, user *Use
 	if s == nil || s.userSubRepo == nil {
 		return nil, false
 	}
+	// P0-6：分站下级用户禁止通过 FallbackGroupIDs 绑定主站订阅组。
+	if s.subsiteService != nil {
+		if sid, err := s.subsiteService.GetUserSubsiteID(ctx, user.ID); err != nil || sid > 0 {
+			return nil, false
+		}
+	}
 	sub, err := s.userSubRepo.GetActiveByUserIDAndGroupID(ctx, user.ID, group.ID)
 	if err != nil || sub == nil || sub.UserID != user.ID || sub.GroupID != group.ID || !sub.IsActive() {
 		return nil, false

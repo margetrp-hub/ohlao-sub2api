@@ -98,7 +98,7 @@ func (r *subsiteRepository) ListSubsiteUsers(
 	query := fmt.Sprintf(`
 		SELECT u.id, COALESCE(u.email,''), COALESCE(u.username,''), u.status,
 		       u.balance, COALESCE(sbw.balance, 0)::float8,
-		       COALESCE((SELECT SUM(po.amount) FROM payment_orders po WHERE po.user_id = u.id AND UPPER(po.status) IN ('COMPLETED','PAID')), 0),
+		       COALESCE((SELECT SUM(GREATEST(0, po.amount - COALESCE(po.refund_amount, 0))) FROM payment_orders po WHERE po.user_id = u.id AND UPPER(po.status) IN ('COMPLETED','PAID','PARTIALLY_REFUNDED')), 0),
 		       COALESCE((SELECT COUNT(*) FROM subsite_user_group_rates ugr WHERE ugr.subsite_id = $1 AND ugr.user_id = u.id), 0),
 		       u.created_at
 		FROM users u
@@ -171,7 +171,7 @@ func (r *subsiteRepository) ListAdminDistributableGroups(ctx context.Context) ([
 		if minRate.Valid && minRate.Float64 > 0 {
 			v := minRate.Float64
 			item.SubsiteMinRateMultiplier = &v
-			item.EffectiveBaseRate = v
+			item.EffectiveBaseRate = math.Max(item.RateMultiplier, v)
 		} else {
 			item.EffectiveBaseRate = item.RateMultiplier
 		}
@@ -204,22 +204,97 @@ func (r *subsiteRepository) UpdateGroupDistribution(ctx context.Context, groupID
 	if scannedMin.Valid && scannedMin.Float64 > 0 {
 		v := scannedMin.Float64
 		item.SubsiteMinRateMultiplier = &v
-		item.EffectiveBaseRate = v
+		item.EffectiveBaseRate = math.Max(item.RateMultiplier, v)
 	} else {
 		item.EffectiveBaseRate = item.RateMultiplier
 	}
 	return &item, nil
 }
 
+func (r *subsiteRepository) GetMainGroupDistributionFloor(ctx context.Context, groupID int64) (bool, float64, bool, error) {
+	var distributable bool
+	var rawBase float64
+	err := r.db.QueryRowContext(ctx, `
+		SELECT subsite_distributable,
+		       GREATEST(COALESCE(subsite_min_rate_multiplier, 0), rate_multiplier)::float8
+		FROM groups
+		WHERE id = $1 AND deleted_at IS NULL AND subsite_id IS NULL
+	`, groupID).Scan(&distributable, &rawBase)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, 0, false, nil
+	}
+	if err != nil {
+		return false, 0, false, err
+	}
+	return distributable, rawBase, true, nil
+}
+
+func (r *subsiteRepository) SyncFixedSubsitePricesOnMainRateIncrease(
+	ctx context.Context,
+	groupID int64,
+	oldMainRate, newMainRate float64,
+) ([]service.SubsiteAutoPriceFollowChange, error) {
+	if groupID <= 0 || newMainRate <= oldMainRate+1e-9 {
+		return nil, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		WITH target AS (
+			SELECT sgc.subsite_id,
+			       sgc.rate_multiplier::float8 AS old_rate,
+			       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), $2::numeric)::float8 * COALESCE(s.discount_rate, 1.0)::float8 AS old_floor,
+			       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), $3::numeric)::float8 * COALESCE(s.discount_rate, 1.0)::float8 AS new_floor,
+			       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), $3::numeric)::float8 * GREATEST(1.0, s.max_markup_ratio)::float8 AS max_allowed
+			FROM subsite_group_configs sgc
+			JOIN subsites s ON s.id = sgc.subsite_id
+			JOIN groups g ON g.id = sgc.group_id AND g.deleted_at IS NULL
+			WHERE sgc.group_id = $1
+			  AND s.status = 'active'
+			  AND COALESCE(s.auto_follow_main_price_increase, TRUE) = TRUE
+			  AND COALESCE(sgc.pricing_mode, 'fixed') = 'fixed'
+			  AND sgc.rate_multiplier > 0
+		),
+		calc AS (
+			SELECT subsite_id,
+			       old_rate,
+			       ROUND(LEAST(max_allowed, GREATEST(new_floor, old_rate + GREATEST(0, new_floor - old_floor)))::numeric, 6)::float8 AS new_rate
+			FROM target
+			WHERE new_floor > old_floor + 1e-9
+		)
+		UPDATE subsite_group_configs sgc
+		SET rate_multiplier = calc.new_rate,
+		    updated_at = NOW()
+		FROM calc
+		WHERE sgc.subsite_id = calc.subsite_id
+		  AND sgc.group_id = $1
+		  AND ABS(sgc.rate_multiplier::float8 - calc.new_rate) > 1e-6
+		RETURNING calc.subsite_id, calc.old_rate, calc.new_rate
+	`, groupID, oldMainRate, newMainRate)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var changes []service.SubsiteAutoPriceFollowChange
+	for rows.Next() {
+		var ch service.SubsiteAutoPriceFollowChange
+		if scanErr := rows.Scan(&ch.SubsiteID, &ch.OldRate, &ch.NewRate); scanErr != nil {
+			return nil, scanErr
+		}
+		changes = append(changes, ch)
+	}
+	return changes, rows.Err()
+}
+
 func (r *subsiteRepository) ListSubsiteGroupConfigs(ctx context.Context, subsiteID int64) ([]service.SubsiteGroupConfigView, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT g.id, g.name, g.platform,
-		       COALESCE(g.subsite_min_rate_multiplier, g.rate_multiplier) AS raw_base_rate,
+		       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), g.rate_multiplier) AS raw_base_rate,
 		       COALESCE(s.discount_rate, 1.0000)::float8 AS subsite_discount_rate,
 		       s.max_markup_ratio,
 		       COALESCE(sgc.enabled, FALSE),
 		       COALESCE(NULLIF(sgc.display_name,''), g.name),
 		       COALESCE(sgc.description, COALESCE(g.description,'')),
+		       COALESCE(sgc.pricing_mode, 'fixed'),
+		       COALESCE(sgc.markup_value, 0)::float8,
 		       sgc.rate_multiplier,
 		       COALESCE(sgc.sort_order, 0)
 		FROM groups g
@@ -243,21 +318,25 @@ func (r *subsiteRepository) ListSubsiteGroupConfigs(ctx context.Context, subsite
 			&view.GroupID, &view.GroupName, &view.Platform,
 			&rawBaseRate, &discountRate, &maxMarkup,
 			&view.Enabled, &view.DisplayName, &view.Description,
-			&sgcRate, &view.SortOrder,
+			&view.PricingMode, &view.MarkupValue, &sgcRate, &view.SortOrder,
 		); err != nil {
 			return nil, err
 		}
+		view.PricingMode = service.NormalizeSubsitePricingMode(view.PricingMode)
 		view.PlatformBaseRate = service.EffectiveSubsiteBaseRate(rawBaseRate, discountRate)
 		if maxMarkup < 1 {
 			maxMarkup = 1
 		}
 		capBase := math.Max(rawBaseRate, view.PlatformBaseRate)
 		view.MaxAllowedRate = service.QuantizeUsageBillingAmount(capBase * maxMarkup)
+		fixedRate := 0.0
 		if sgcRate.Valid && sgcRate.Float64 > 0 {
-			view.RateMultiplier = math.Max(view.PlatformBaseRate, sgcRate.Float64)
-		} else {
-			view.RateMultiplier = capBase
+			fixedRate = sgcRate.Float64
+			view.ConfiguredRate = fixedRate
 		}
+		view.RateMultiplier, view.FloorBreached = service.ComputeSubsiteEffectiveGroupRate(
+			view.PricingMode, view.MarkupValue, fixedRate, view.PlatformBaseRate, capBase, maxMarkup,
+		)
 		out = append(out, view)
 	}
 	return out, rows.Err()
@@ -268,17 +347,20 @@ func (r *subsiteRepository) UpsertSubsiteGroupConfig(
 	subsiteID, groupID int64,
 	input service.SubsiteGroupConfigUpsertInput,
 ) (*service.SubsiteGroupConfigView, error) {
+	mode := service.NormalizeSubsitePricingMode(input.PricingMode)
 	if _, err := r.db.ExecContext(ctx, `
-		INSERT INTO subsite_group_configs (subsite_id, group_id, enabled, display_name, description, rate_multiplier, sort_order, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+		INSERT INTO subsite_group_configs (subsite_id, group_id, enabled, display_name, description, pricing_mode, markup_value, rate_multiplier, sort_order, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
 		ON CONFLICT (subsite_id, group_id) DO UPDATE SET
 			enabled = EXCLUDED.enabled,
 			display_name = EXCLUDED.display_name,
 			description = EXCLUDED.description,
+			pricing_mode = EXCLUDED.pricing_mode,
+			markup_value = EXCLUDED.markup_value,
 			rate_multiplier = EXCLUDED.rate_multiplier,
 			sort_order = EXCLUDED.sort_order,
 			updated_at = NOW()
-	`, subsiteID, groupID, input.Enabled, input.DisplayName, input.Description, input.RateMultiplier, input.SortOrder); err != nil {
+	`, subsiteID, groupID, input.Enabled, input.DisplayName, input.Description, mode, input.MarkupValue, input.RateMultiplier, input.SortOrder); err != nil {
 		return nil, err
 	}
 	list, err := r.ListSubsiteGroupConfigs(ctx, subsiteID)
@@ -296,8 +378,10 @@ func (r *subsiteRepository) UpsertSubsiteGroupConfig(
 func (r *subsiteRepository) ListSubsiteUserGroupRates(ctx context.Context, subsiteID, userID int64) ([]service.SubsiteUserGroupRateItem, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT ugr.user_id, g.id, COALESCE(NULLIF(sgc.display_name,''), g.name), g.platform,
-		       COALESCE(g.subsite_min_rate_multiplier, g.rate_multiplier) AS raw_base_rate,
+		       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), g.rate_multiplier) AS raw_base_rate,
 		       COALESCE(s.discount_rate, 1.0000)::float8 AS subsite_discount_rate,
+		       COALESCE(sgc.pricing_mode, 'fixed'),
+		       COALESCE(sgc.markup_value, 0)::float8,
 		       sgc.rate_multiplier AS subsite_rate,
 		       ugr.rate_multiplier, s.max_markup_ratio, ugr.updated_at
 		FROM subsite_user_group_rates ugr
@@ -315,26 +399,30 @@ func (r *subsiteRepository) ListSubsiteUserGroupRates(ctx context.Context, subsi
 	out := make([]service.SubsiteUserGroupRateItem, 0)
 	for rows.Next() {
 		var item service.SubsiteUserGroupRateItem
-		var rawBaseRate, discountRate, maxMarkup float64
+		var rawBaseRate, discountRate, maxMarkup, markupValue float64
+		var pricingMode string
 		var sgcRate sql.NullFloat64
 		if err := rows.Scan(
 			&item.UserID, &item.GroupID, &item.GroupName, &item.Platform,
-			&rawBaseRate, &discountRate, &sgcRate, &item.RateMultiplier,
+			&rawBaseRate, &discountRate, &pricingMode, &markupValue, &sgcRate, &item.RateMultiplier,
 			&maxMarkup, &item.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
 		item.PlatformBaseRate = service.EffectiveSubsiteBaseRate(rawBaseRate, discountRate)
 		capBase := math.Max(rawBaseRate, item.PlatformBaseRate)
-		if sgcRate.Valid && sgcRate.Float64 > 0 {
-			item.SubsiteRate = math.Max(item.PlatformBaseRate, sgcRate.Float64)
-		} else {
-			item.SubsiteRate = capBase
-		}
 		if maxMarkup < 1 {
 			maxMarkup = 1
 		}
 		item.MaxAllowedRate = service.QuantizeUsageBillingAmount(capBase * maxMarkup)
+		fixedRate := 0.0
+		if sgcRate.Valid && sgcRate.Float64 > 0 {
+			fixedRate = sgcRate.Float64
+		}
+		item.SubsiteRate, _ = service.ComputeSubsiteEffectiveGroupRate(
+			pricingMode, markupValue, fixedRate, item.PlatformBaseRate, capBase, maxMarkup,
+		)
+		item.RateMultiplier = math.Min(item.MaxAllowedRate, math.Max(item.PlatformBaseRate, item.RateMultiplier))
 		out = append(out, item)
 	}
 	return out, rows.Err()
@@ -362,30 +450,36 @@ func (r *subsiteRepository) DeleteSubsiteUserGroupRate(ctx context.Context, subs
 func (r *subsiteRepository) ResolveSubsiteGroupPricing(ctx context.Context, subsiteID, userID, groupID int64) (*service.SubsiteBillingResolution, error) {
 	var res service.SubsiteBillingResolution
 	var rawBaseRate, discountRate float64
-	var sgcEnabled sql.NullBool
-	var sgcRate, ugrRate sql.NullFloat64
+	var sgcEnabled, inviteEnabled sql.NullBool
+	var sgcRate, ugrRate, inviteRatePct sql.NullFloat64
 	var displayName, desc sql.NullString
 	err := r.db.QueryRowContext(ctx, `
 		SELECT s.id, s.owner_user_id, s.status, s.max_markup_ratio, s.commission_freeze_days,
+		       COALESCE(s.rebate_mode, 'spread_only'), s.invite_rebate_enabled, s.invite_rebate_rate_percent,
 		       g.subsite_distributable,
-		       COALESCE(g.subsite_min_rate_multiplier, g.rate_multiplier) AS raw_base_rate,
+		       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), g.rate_multiplier) AS raw_base_rate,
 		       COALESCE(s.discount_rate, 1.0000)::float8 AS subsite_discount_rate,
 		       sgc.enabled,
 		       COALESCE(NULLIF(sgc.display_name,''), g.name),
 		       COALESCE(sgc.description, COALESCE(g.description,'')),
 		       (NULLIF(BTRIM(COALESCE(sgc.display_name,'')), '') IS NOT NULL) AS has_custom_display_name,
 		       (NULLIF(BTRIM(COALESCE(sgc.description,'')), '') IS NOT NULL) AS has_custom_description,
+		       COALESCE(sgc.pricing_mode, 'fixed'),
+		       COALESCE(sgc.markup_value, 0)::float8,
 		       sgc.rate_multiplier,
 		       ugr.rate_multiplier
 		FROM subsites s
 		JOIN groups g ON g.id = $3 AND g.deleted_at IS NULL AND g.subsite_id IS NULL
+		  AND g.status = 'active' AND g.subscription_type = 'standard'
 		LEFT JOIN subsite_group_configs sgc ON sgc.subsite_id = s.id AND sgc.group_id = g.id
 		LEFT JOIN subsite_user_group_rates ugr ON ugr.subsite_id = s.id AND ugr.user_id = $2 AND ugr.group_id = g.id
 		WHERE s.id = $1
 	`, subsiteID, userID, groupID).Scan(
 		&res.SubsiteID, &res.OwnerUserID, &res.SubsiteStatus, &res.MaxMarkupRatio, &res.FreezeDays,
+		&res.RebateMode, &inviteEnabled, &inviteRatePct,
 		&res.Distributable, &rawBaseRate, &discountRate,
-		&sgcEnabled, &displayName, &desc, &res.HasCustomDisplayName, &res.HasCustomDescription, &sgcRate, &ugrRate,
+		&sgcEnabled, &displayName, &desc, &res.HasCustomDisplayName, &res.HasCustomDescription,
+		&res.PricingMode, &res.MarkupValue, &sgcRate, &ugrRate,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -393,20 +487,38 @@ func (r *subsiteRepository) ResolveSubsiteGroupPricing(ctx context.Context, subs
 	if err != nil {
 		return nil, err
 	}
+	if inviteEnabled.Valid {
+		v := inviteEnabled.Bool
+		res.InviteRebateEnabled = &v
+	}
+	if inviteRatePct.Valid {
+		v := inviteRatePct.Float64
+		res.InviteRebateRatePercent = &v
+	}
+	res.PricingMode = service.NormalizeSubsitePricingMode(res.PricingMode)
 	res.DisplayName = displayName.String
 	res.Description = desc.String
 	res.GroupEnabled = sgcEnabled.Valid && sgcEnabled.Bool
 	res.PlatformBaseRate = service.EffectiveSubsiteBaseRate(rawBaseRate, discountRate)
-
-	subsiteRate := math.Max(res.PlatformBaseRate, rawBaseRate)
-	if sgcRate.Valid && sgcRate.Float64 > 0 {
-		subsiteRate = math.Max(res.PlatformBaseRate, sgcRate.Float64)
+	capBase := math.Max(rawBaseRate, res.PlatformBaseRate)
+	maxMarkup := res.MaxMarkupRatio
+	if maxMarkup < 1 {
+		maxMarkup = 1
 	}
+	maxAllowed := service.QuantizeUsageBillingAmount(capBase * maxMarkup)
+
+	fixedRate := 0.0
+	if sgcRate.Valid && sgcRate.Float64 > 0 {
+		fixedRate = sgcRate.Float64
+	}
+	subsiteRate, _ := service.ComputeSubsiteEffectiveGroupRate(
+		res.PricingMode, res.MarkupValue, fixedRate, res.PlatformBaseRate, capBase, maxMarkup,
+	)
 	res.SubsiteRate = subsiteRate
 
 	effective := subsiteRate
 	if ugrRate.Valid && ugrRate.Float64 > 0 {
-		effective = math.Max(res.PlatformBaseRate, ugrRate.Float64)
+		effective = service.QuantizeUsageBillingAmount(math.Min(maxAllowed, math.Max(res.PlatformBaseRate, ugrRate.Float64)))
 	}
 	res.EffectiveRate = effective
 	return &res, nil
@@ -415,7 +527,7 @@ func (r *subsiteRepository) ResolveSubsiteGroupPricing(ctx context.Context, subs
 func (r *subsiteRepository) ListEffectiveSubsiteRatesForUser(ctx context.Context, subsiteID, userID int64) (map[int64]service.SubsiteGroupConfigView, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT g.id, g.name, g.platform,
-		       COALESCE(g.subsite_min_rate_multiplier, g.rate_multiplier) AS raw_base_rate,
+		       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), g.rate_multiplier) AS raw_base_rate,
 		       COALESCE(s.discount_rate, 1.0000)::float8 AS subsite_discount_rate,
 		       s.max_markup_ratio,
 		       (g.subsite_id IS NULL AND g.status = 'active' AND g.subscription_type = 'standard' AND g.subsite_distributable = TRUE AND COALESCE(sgc.enabled, FALSE)) AS enabled,
@@ -423,6 +535,8 @@ func (r *subsiteRepository) ListEffectiveSubsiteRatesForUser(ctx context.Context
 		       COALESCE(sgc.description, COALESCE(g.description,'')) AS description,
 		       (NULLIF(BTRIM(COALESCE(sgc.display_name,'')), '') IS NOT NULL) AS has_custom_display_name,
 		       (NULLIF(BTRIM(COALESCE(sgc.description,'')), '') IS NOT NULL) AS has_custom_description,
+		       COALESCE(sgc.pricing_mode, 'fixed'),
+		       COALESCE(sgc.markup_value, 0)::float8,
 		       sgc.rate_multiplier,
 		       ugr.rate_multiplier,
 		       COALESCE(sgc.sort_order, 0)
@@ -450,24 +564,30 @@ func (r *subsiteRepository) ListEffectiveSubsiteRatesForUser(ctx context.Context
 			&view.GroupID, &view.GroupName, &view.Platform,
 			&rawBaseRate, &discountRate, &maxMarkup, &view.Enabled,
 			&view.DisplayName, &view.Description, &view.HasCustomDisplayName, &view.HasCustomDescription,
-			&sgcRate, &ugrRate, &view.SortOrder,
+			&view.PricingMode, &view.MarkupValue, &sgcRate, &ugrRate, &view.SortOrder,
 		); err != nil {
 			return nil, err
 		}
+		view.PricingMode = service.NormalizeSubsitePricingMode(view.PricingMode)
 		view.PlatformBaseRate = service.EffectiveSubsiteBaseRate(rawBaseRate, discountRate)
 		if maxMarkup < 1 {
 			maxMarkup = 1
 		}
 		capBase := math.Max(rawBaseRate, view.PlatformBaseRate)
 		view.MaxAllowedRate = service.QuantizeUsageBillingAmount(capBase * maxMarkup)
-		subsiteRate := capBase
+		fixedRate := 0.0
 		if sgcRate.Valid && sgcRate.Float64 > 0 {
-			subsiteRate = math.Max(view.PlatformBaseRate, sgcRate.Float64)
+			fixedRate = sgcRate.Float64
+			view.ConfiguredRate = fixedRate
 		}
+		subsiteRate, breached := service.ComputeSubsiteEffectiveGroupRate(
+			view.PricingMode, view.MarkupValue, fixedRate, view.PlatformBaseRate, capBase, maxMarkup,
+		)
 		view.RateMultiplier = subsiteRate
+		view.FloorBreached = breached
 		view.EffectiveRateMultiplier = subsiteRate
 		if ugrRate.Valid && ugrRate.Float64 > 0 {
-			customRate := math.Max(view.PlatformBaseRate, ugrRate.Float64)
+			customRate := service.QuantizeUsageBillingAmount(math.Min(view.MaxAllowedRate, math.Max(view.PlatformBaseRate, ugrRate.Float64)))
 			view.UserRateMultiplier = &customRate
 			view.EffectiveRateMultiplier = customRate
 		}
@@ -594,9 +714,13 @@ func (r *subsiteRepository) ListSubsiteIDsWithDueCommissions(ctx context.Context
 		limit = 100
 	}
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT DISTINCT subsite_id
-		FROM subsite_commission_ledger
-		WHERE status = 'frozen' AND thaw_at IS NOT NULL AND thaw_at <= NOW()
+		SELECT DISTINCT l.subsite_id
+		FROM subsite_commission_ledger l
+		JOIN subsites s ON s.id = l.subsite_id
+		WHERE s.status = 'active'
+		  AND l.status = 'frozen'
+		  AND l.thaw_at IS NOT NULL
+		  AND l.thaw_at <= NOW()
 		LIMIT $1
 	`, limit)
 	if err != nil {
@@ -622,6 +746,31 @@ func (r *subsiteRepository) ThawDueCommissionsAtomic(ctx context.Context, subsit
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var status string
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM subsites WHERE id = $1`, subsiteID).Scan(&status); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, 0, nil
+		}
+		return 0, 0, err
+	}
+	if status != service.SubsiteStatusActive {
+		return 0, 0, nil
+	}
+
+	// Lock subsite_wallets first (canonical lock order) and cap thawed credit at current frozen_commission.
+	var currentFrozen float64
+	walletErr := tx.QueryRowContext(ctx, `
+		SELECT frozen_commission::float8
+		FROM subsite_wallets
+		WHERE subsite_id = $1
+		FOR UPDATE
+	`, subsiteID).Scan(&currentFrozen)
+	if errors.Is(walletErr, sql.ErrNoRows) {
+		currentFrozen = 0
+	} else if walletErr != nil {
+		return 0, 0, walletErr
+	}
+
 	var thawedCount int64
 	var thawedAmount float64
 	if err := tx.QueryRowContext(ctx, `
@@ -643,16 +792,18 @@ func (r *subsiteRepository) ThawDueCommissionsAtomic(ctx context.Context, subsit
 		return 0, 0, err
 	}
 
+	effectiveThaw := 0.0
 	if thawedCount > 0 && thawedAmount > 0 {
 		thawedAmount = service.QuantizeUsageBillingAmount(thawedAmount)
+		effectiveThaw = service.QuantizeUsageBillingAmount(math.Min(thawedAmount, math.Max(0, currentFrozen)))
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE subsite_wallets
 			SET frozen_commission = GREATEST(0, frozen_commission - $2),
-			    available_commission = available_commission + GREATEST(0, $2 - LEAST(debt_balance, $2)),
-			    debt_balance = GREATEST(0, debt_balance - $2),
+			    available_commission = available_commission + GREATEST(0, $3 - LEAST(debt_balance, $3)),
+			    debt_balance = GREATEST(0, debt_balance - $3),
 			    updated_at = NOW()
 			WHERE subsite_id = $1
-		`, subsiteID, thawedAmount); err != nil {
+		`, subsiteID, thawedAmount, effectiveThaw); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -660,7 +811,7 @@ func (r *subsiteRepository) ThawDueCommissionsAtomic(ctx context.Context, subsit
 	if err := tx.Commit(); err != nil {
 		return 0, 0, err
 	}
-	return thawedCount, thawedAmount, nil
+	return thawedCount, effectiveThaw, nil
 }
 
 func (r *subsiteRepository) GetTodayTransferredAmount(ctx context.Context, subsiteID int64) (float64, error) {

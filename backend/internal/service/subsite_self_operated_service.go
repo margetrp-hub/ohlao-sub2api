@@ -494,6 +494,46 @@ func (s *SubsiteSelfOperatedService) IsSelfOperatedGroupAvailableForUser(ctx con
 	return userSubID == sub.ID, grp, nil
 }
 
+// EstimateSelfOperatedBonusOwnerFeeFunding 实现 SubsiteBonusOwnerFeeLoader，
+// 估算赠金自营通道本次请求在站长侧所需的平台服务费与站长当前可用资金/欠款状态，
+// 供并发准入阶段对站长侧服务费做在途预占，杜绝 $0.01 钱包并发穿透制造巨额坏账。
+func (s *SubsiteSelfOperatedService) EstimateSelfOperatedBonusOwnerFeeFunding(
+	ctx context.Context,
+	subsiteID int64,
+	estimatedBilled float64,
+) (availableFunds float64, estimatedFee float64, hasDebt bool, err error) {
+	if s == nil || s.selfRepo == nil || subsiteID <= 0 {
+		return 0, 0, false, nil
+	}
+	var sub *Subsite
+	if s.subsiteSvc != nil && s.subsiteSvc.repo != nil {
+		sub, err = s.subsiteSvc.repo.GetSubsiteByID(ctx, subsiteID)
+		if err != nil {
+			return 0, 0, false, err
+		}
+	}
+	if sub == nil {
+		return 0, 0, false, ErrSubsiteNotFound
+	}
+	funding, fErr := s.selfRepo.GetSelfOperatedOwnerFeeFundingStatus(ctx, sub.ID, sub.OwnerUserID)
+	if fErr != nil {
+		return 0, 0, false, fErr
+	}
+	if funding == nil {
+		return 0, 0, true, nil
+	}
+	if funding.DebtBalance > 1e-9 {
+		return 0, 0, true, nil
+	}
+	balFeeRate, bonusFeeRate := s.resolveEffectiveFeeRates(ctx, sub)
+	maxRate := math.Max(balFeeRate, bonusFeeRate)
+	if maxRate <= 0 {
+		maxRate = SubsiteDefaultSelfOperatedBalanceFeeRate
+	}
+	feeEst := QuantizeUsageBillingAmount(math.Max(0, estimatedBilled) * maxRate)
+	return math.Max(0, funding.TotalAvailableForFee), feeEst, false, nil
+}
+
 // GetSubsiteBonusBalance 实现 SubsiteBonusBalanceLoader，返回指定 (subsiteID, userID) 赠金可用余额。
 func (s *SubsiteSelfOperatedService) GetSubsiteBonusBalance(ctx context.Context, subsiteID, userID int64) (float64, error) {
 	if s == nil || s.selfRepo == nil || subsiteID <= 0 || userID <= 0 {
@@ -611,6 +651,16 @@ func (s *SubsiteSelfOperatedService) resolveGatewaySelfOperatedSnapshotInternal(
 		FreezeDays:              subsite.CommissionFreezeDays,
 	}
 
+	if enforceFunding && fundingMode == SubsiteFundingModeBalanceOnly {
+		// P2-1：分站钱包存在未清偿欠款时，同步冻结自营余额通道，堵死欠款期继续对外营业逃逸。
+		funding, fErr := s.selfRepo.GetSelfOperatedOwnerFeeFundingStatus(ctx, subsite.ID, subsite.OwnerUserID)
+		if fErr != nil {
+			return nil, fErr
+		}
+		if funding != nil && funding.DebtBalance > 1e-9 {
+			return nil, ErrSubsiteWalletDebtExists
+		}
+	}
 	if enforceFunding && fundingMode == SubsiteFundingModeBonusOnly {
 		wallet, wErr := s.selfRepo.GetSubsiteBonusWallet(ctx, subsite.ID, user.ID)
 		if wErr != nil {
@@ -652,32 +702,71 @@ func (s *SubsiteSelfOperatedService) SettlePostUsage(
 	if strings.TrimSpace(input.RequestID) == "" || input.UserID <= 0 {
 		return
 	}
-	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-
+	backoffs := []time.Duration{0, 250 * time.Millisecond, 900 * time.Millisecond}
 	switch snap.FundingMode {
 	case SubsiteFundingModeBonusOnly:
 		ownerFee := ComputeSelfOperatedBonusOwnerFee(baseCost, billedAmount, snap.BonusBaseFeeRate, snap.BalanceFeeRate)
-		res, err := s.selfRepo.SettleSelfOperatedBonusUsageAtomic(persistCtx, snap.SubsiteID, snap.OwnerUserID, input, usageLogID, ownerFee)
-		if err != nil {
-			logger.LegacyPrintf("service.subsite", "SettleSelfOperatedBonusUsage failed: subsite=%d req=%s err=%v", snap.SubsiteID, input.RequestID, err)
+		var res *SubsiteBonusSettlementResult
+		var lastErr error
+		for attempt, wait := range backoffs {
+			if wait > 0 {
+				time.Sleep(wait)
+			}
+			persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			r, err := s.selfRepo.SettleSelfOperatedBonusUsageAtomic(persistCtx, snap.SubsiteID, snap.OwnerUserID, input, usageLogID, ownerFee)
+			cancel()
+			if err == nil {
+				res = r
+				lastErr = nil
+				break
+			}
+			lastErr = err
+			logger.LegacyPrintf("service.subsite", "SettleSelfOperatedBonusUsage attempt %d failed: subsite=%d req=%s err=%v", attempt+1, snap.SubsiteID, input.RequestID, err)
+		}
+		if lastErr != nil {
+			logger.LegacyPrintf("service.subsite", "ALERT: SettleSelfOperatedBonusUsage failed after retries: subsite=%d req=%s billed=%.6f ownerFee=%.6f err=%v",
+				snap.SubsiteID, input.RequestID, billedAmount, ownerFee, lastErr)
 			return
 		}
 		if res != nil && res.OwnerBalanceDeducted > 0 && snap.OwnerUserID > 0 {
+			invCtx, invCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer invCancel()
 			if s.billingCache != nil {
-				_ = s.billingCache.InvalidateUserBalance(persistCtx, snap.OwnerUserID)
+				_ = s.billingCache.InvalidateUserBalance(invCtx, snap.OwnerUserID)
 			}
 			if s.authCacheInvalidator != nil {
-				s.authCacheInvalidator.InvalidateAuthCacheByUserID(persistCtx, snap.OwnerUserID)
+				s.authCacheInvalidator.InvalidateAuthCacheByUserID(invCtx, snap.OwnerUserID)
 			}
 		}
 	default:
 		if billedAmount <= 0 {
 			return
 		}
+		// P0-7 防自刷洗白套现：站长本人调用自有自营 balance_only 分组绝不产生 96% 可提现佣金分成。
+		if input.UserID == snap.OwnerUserID {
+			logger.LegacyPrintf("service.subsite", "SettleSelfOperatedBalanceUsage skipped owner self-call commission: subsite=%d owner=%d req=%s billed=%.6f",
+				snap.SubsiteID, snap.OwnerUserID, input.RequestID, billedAmount)
+			return
+		}
 		platformFee, ownerNet := ComputeSelfOperatedBalanceSplit(billedAmount, snap.BalanceFeeRate)
-		if _, err := s.selfRepo.SettleSelfOperatedBalanceUsageAtomic(persistCtx, snap.SubsiteID, input, platformFee, ownerNet, snap.FreezeDays); err != nil {
-			logger.LegacyPrintf("service.subsite", "SettleSelfOperatedBalanceUsage failed: subsite=%d req=%s err=%v", snap.SubsiteID, input.RequestID, err)
+		var lastErr error
+		for attempt, wait := range backoffs {
+			if wait > 0 {
+				time.Sleep(wait)
+			}
+			persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			_, err := s.selfRepo.SettleSelfOperatedBalanceUsageAtomic(persistCtx, snap.SubsiteID, input, platformFee, ownerNet, snap.FreezeDays)
+			cancel()
+			if err == nil {
+				lastErr = nil
+				break
+			}
+			lastErr = err
+			logger.LegacyPrintf("service.subsite", "SettleSelfOperatedBalanceUsage attempt %d failed: subsite=%d req=%s err=%v", attempt+1, snap.SubsiteID, input.RequestID, err)
+		}
+		if lastErr != nil {
+			logger.LegacyPrintf("service.subsite", "ALERT: SettleSelfOperatedBalanceUsage failed after retries: subsite=%d req=%s billed=%.6f ownerNet=%.6f err=%v",
+				snap.SubsiteID, input.RequestID, billedAmount, ownerNet, lastErr)
 		}
 	}
 }

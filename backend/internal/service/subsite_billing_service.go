@@ -33,7 +33,11 @@ type SubsiteGroupConfigView struct {
 	Enabled                 bool     `json:"enabled"`
 	DisplayName             string   `json:"display_name"`
 	Description             string   `json:"description"`
+	PricingMode             string   `json:"pricing_mode"`
+	MarkupValue             float64  `json:"markup_value"`
+	ConfiguredRate          float64  `json:"configured_rate"`
 	RateMultiplier          float64  `json:"rate_multiplier"`
+	FloorBreached           bool     `json:"floor_breached"`
 	SortOrder               int      `json:"sort_order"`
 	HasCustomDisplayName    bool     `json:"-"`
 	HasCustomDescription    bool     `json:"-"`
@@ -56,6 +60,8 @@ type SubsiteGroupConfigUpsertInput struct {
 	Enabled        bool    `json:"enabled"`
 	DisplayName    string  `json:"display_name"`
 	Description    string  `json:"description"`
+	PricingMode    string  `json:"pricing_mode"`
+	MarkupValue    float64 `json:"markup_value"`
 	RateMultiplier float64 `json:"rate_multiplier"`
 	SortOrder      int     `json:"sort_order"`
 }
@@ -124,33 +130,53 @@ type SubsiteUsageDailyItem struct {
 }
 
 type SubsiteBillingResolution struct {
-	SubsiteID            int64
-	OwnerUserID          int64
-	SubsiteStatus        string
-	MaxMarkupRatio       float64
-	Distributable        bool
-	GroupEnabled         bool
-	PlatformBaseRate     float64
-	SubsiteRate          float64
-	EffectiveRate        float64
-	FreezeDays           int
-	DisplayName          string
-	Description          string
-	HasCustomDisplayName bool
-	HasCustomDescription bool
+	SubsiteID               int64
+	OwnerUserID             int64
+	SubsiteStatus           string
+	MaxMarkupRatio          float64
+	Distributable           bool
+	GroupEnabled            bool
+	PlatformBaseRate        float64
+	PricingMode             string
+	MarkupValue             float64
+	SubsiteRate             float64
+	EffectiveRate           float64
+	FreezeDays              int
+	InviteRebateRatePercent *float64
+	RebateMode              string
+	InviteRebateEnabled     *bool
+	DisplayName             string
+	Description             string
+	HasCustomDisplayName    bool
+	HasCustomDescription    bool
 }
 
 type SubsiteUsageCommissionInput struct {
-	RequestID                string
-	UserID                   int64
-	GroupID                  int64
-	BilledAmount             float64
-	TotalTokens              int64
-	OccurredAt               time.Time
-	SnapshotSubsiteID        int64
-	SnapshotPlatformBaseRate float64
-	SnapshotEffectiveRate    float64
-	SnapshotFreezeDays       int
+	RequestID                       string
+	UserID                          int64
+	GroupID                         int64
+	BilledAmount                    float64
+	TotalTokens                     int64
+	OccurredAt                      time.Time
+	SnapshotSubsiteID               int64
+	SnapshotPlatformBaseRate        float64
+	SnapshotEffectiveRate           float64
+	SnapshotFreezeDays              int
+	SnapshotInviteRebateRatePercent *float64
+}
+
+type SubsiteAutoPriceFollowChange struct {
+	SubsiteID int64
+	OldRate   float64
+	NewRate   float64
+}
+
+type subsiteAutoPriceFollowRepo interface {
+	SyncFixedSubsitePricesOnMainRateIncrease(ctx context.Context, groupID int64, oldMainRate, newMainRate float64) ([]SubsiteAutoPriceFollowChange, error)
+}
+
+type subsiteMainGroupDistributionReader interface {
+	GetMainGroupDistributionFloor(ctx context.Context, groupID int64) (distributable bool, rawBaseRate float64, found bool, err error)
 }
 
 // --- User Attribution & Login Isolation ---
@@ -380,6 +406,43 @@ func (s *SubsiteService) ListOwnerGroups(ctx context.Context, subsite *Subsite) 
 	return s.repo.ListSubsiteGroupConfigs(ctx, subsite.ID)
 }
 
+func normalizeAndValidateSubsiteGroupUpsertInput(
+	target DistributableGroupItem,
+	subsite *Subsite,
+	input *SubsiteGroupConfigUpsertInput,
+) error {
+	ownerFloor := EffectiveSubsiteBaseRate(target.EffectiveBaseRate, subsite.DiscountRate)
+	capBase := math.Max(target.EffectiveBaseRate, ownerFloor)
+	mode := NormalizeSubsitePricingMode(input.PricingMode)
+	input.PricingMode = mode
+	if mode == SubsitePricingModeMarkupPercent || mode == SubsitePricingModeMarkupDelta {
+		if math.IsNaN(input.MarkupValue) || math.IsInf(input.MarkupValue, 0) || input.MarkupValue < 0 {
+			return ErrSubsiteRateOutOfRange
+		}
+		var candidate float64
+		if mode == SubsitePricingModeMarkupPercent {
+			if input.MarkupValue > 10000 {
+				return ErrSubsiteRateOutOfRange
+			}
+			input.MarkupValue = math.Round(input.MarkupValue*100) / 100
+			candidate = QuantizeUsageBillingAmount(ownerFloor * (1.0 + input.MarkupValue/100.0))
+		} else {
+			input.MarkupValue = QuantizeUsageBillingAmount(input.MarkupValue)
+			candidate = QuantizeUsageBillingAmount(ownerFloor + input.MarkupValue)
+		}
+		if err := validateSubsiteMarkupRateWithCap(ownerFloor, capBase, subsite.MaxMarkupRatio, candidate); err != nil {
+			return formatSubsiteRateOutOfRangeError(target.Name, ownerFloor, capBase, subsite.MaxMarkupRatio, candidate)
+		}
+		input.RateMultiplier = candidate
+		return nil
+	}
+	input.MarkupValue = 0
+	if err := validateSubsiteMarkupRateWithCap(ownerFloor, capBase, subsite.MaxMarkupRatio, input.RateMultiplier); err != nil {
+		return formatSubsiteRateOutOfRangeError(target.Name, ownerFloor, capBase, subsite.MaxMarkupRatio, input.RateMultiplier)
+	}
+	return nil
+}
+
 func (s *SubsiteService) UpsertOwnerGroupConfig(
 	ctx context.Context,
 	subsite *Subsite,
@@ -404,9 +467,8 @@ func (s *SubsiteService) UpsertOwnerGroupConfig(
 	if target == nil || !target.SubsiteDistributable {
 		return nil, ErrSubsiteGroupNotDistributable
 	}
-	ownerFloor := EffectiveSubsiteBaseRate(target.EffectiveBaseRate, subsite.DiscountRate)
-	if err := validateSubsiteMarkupRateWithCap(ownerFloor, target.EffectiveBaseRate, subsite.MaxMarkupRatio, input.RateMultiplier); err != nil {
-		return nil, formatSubsiteRateOutOfRangeError(target.Name, ownerFloor, target.EffectiveBaseRate, subsite.MaxMarkupRatio, input.RateMultiplier)
+	if err := normalizeAndValidateSubsiteGroupUpsertInput(*target, subsite, &input); err != nil {
+		return nil, err
 	}
 	input.DisplayName = SanitizeSubsitePlainText(input.DisplayName, 120)
 	input.Description = SanitizeSubsitePlainText(input.Description, 2000)
@@ -417,6 +479,8 @@ func (s *SubsiteService) UpsertOwnerGroupConfig(
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.group.upsert", "group", fmt.Sprintf("%d", groupID), map[string]any{
 		"enabled":         updated.Enabled,
+		"pricing_mode":    updated.PricingMode,
+		"markup_value":    updated.MarkupValue,
 		"rate_multiplier": updated.RateMultiplier,
 	}, ip)
 	s.invalidateClusterCaches(ctx)
@@ -449,9 +513,8 @@ func (s *SubsiteService) BatchUpsertOwnerGroupConfigs(
 		if !ok || !target.SubsiteDistributable {
 			return nil, ErrSubsiteGroupNotDistributable
 		}
-		ownerFloor := EffectiveSubsiteBaseRate(target.EffectiveBaseRate, subsite.DiscountRate)
-		if err := validateSubsiteMarkupRateWithCap(ownerFloor, target.EffectiveBaseRate, subsite.MaxMarkupRatio, items[i].RateMultiplier); err != nil {
-			return nil, formatSubsiteRateOutOfRangeError(target.Name, ownerFloor, target.EffectiveBaseRate, subsite.MaxMarkupRatio, items[i].RateMultiplier)
+		if err := normalizeAndValidateSubsiteGroupUpsertInput(target, subsite, &items[i].SubsiteGroupConfigUpsertInput); err != nil {
+			return nil, err
 		}
 	}
 	for i := range items {
@@ -905,6 +968,121 @@ func CalculateSpread(billedAmount, platformBaseRate, effectiveRate float64) (pla
 	return platformCost, spread
 }
 
+// CalculateSpreadWithRebateCap computes platform cost and partner spread while enforcing
+// that combined recharge rebate (inviteRebateRatePercent%) + usage spread NEVER exceeds
+// (billedAmount - rawPlatformCost), preventing >100% arbitrage payouts under hybrid mode.
+func CalculateSpreadWithRebateCap(billedAmount, platformBaseRate, effectiveRate, inviteRebateRatePercent float64) (platformCost float64, spreadAmount float64) {
+	rawCost, rawSpread := CalculateSpread(billedAmount, platformBaseRate, effectiveRate)
+	if rawSpread <= 0 || inviteRebateRatePercent <= 0 || math.IsNaN(inviteRebateRatePercent) || math.IsInf(inviteRebateRatePercent, 0) {
+		return rawCost, rawSpread
+	}
+	billed := QuantizeUsageBillingAmount(billedAmount)
+	r := inviteRebateRatePercent / 100.0
+	if r < 0 {
+		r = 0
+	}
+	if r > 1 {
+		r = 1
+	}
+	// Total partner earnings = billed*r (already granted on recharge) + spread <= billed - rawCost
+	// => spread <= max(0, billed*(1-r) - rawCost)
+	maxSpread := QuantizeUsageBillingAmount(math.Max(0, billed*(1.0-r)-rawCost))
+	if rawSpread > maxSpread {
+		spreadAmount = maxSpread
+		platformCost = QuantizeUsageBillingAmount(billed - spreadAmount)
+		return platformCost, spreadAmount
+	}
+	return rawCost, rawSpread
+}
+
+// OnMainGroupUpdated propagates main-site group rate/status changes to all subsites:
+// 1. On main-site price increase, optionally auto-shifts fixed-mode subsite rates upward
+//    to preserve owner margin for subsites with auto_follow_main_price_increase = true.
+// 2. Always broadcasts cluster cache invalidation so pricing changes take effect immediately.
+func (s *SubsiteService) OnMainGroupUpdated(ctx context.Context, groupID int64, oldRate, newRate float64, oldStatus, newStatus string) {
+	if s == nil || s.repo == nil || groupID <= 0 {
+		return
+	}
+	if newRate > oldRate+1e-9 {
+		if followRepo, ok := s.repo.(subsiteAutoPriceFollowRepo); ok {
+			changes, err := followRepo.SyncFixedSubsitePricesOnMainRateIncrease(ctx, groupID, oldRate, newRate)
+			if err != nil {
+				logger.LegacyPrintf("service.subsite", "SyncFixedSubsitePricesOnMainRateIncrease failed: group=%d err=%v", groupID, err)
+			} else {
+				for _, ch := range changes {
+					s.recordAudit(ctx, ch.SubsiteID, 0, "system.group.auto_price_follow", "group", fmt.Sprintf("%d", groupID), map[string]any{
+						"main_old_rate": oldRate,
+						"main_new_rate": newRate,
+						"old_rate":      ch.OldRate,
+						"new_rate":      ch.NewRate,
+					}, "")
+				}
+			}
+		}
+	}
+	if math.Abs(newRate-oldRate) > 1e-9 || oldStatus != newStatus {
+		s.invalidateClusterCaches(ctx)
+	}
+}
+
+// ResolveOwnerMainGroupDiscountFactor returns the safe effective discount factor (in (0, 1])
+// when a subsite owner calls a main-site group directly:
+// - Non-distributable groups do not receive partner wholesale discount (returns 1.0).
+// - Distributable groups enforce floor >= EffectiveSubsiteBaseRate(max(groupRate, minRate), discount)
+//   so subsite_min_rate_multiplier cannot be bypassed by owner self-consumption.
+func (s *SubsiteService) ResolveOwnerMainGroupDiscountFactor(ctx context.Context, groupID int64, groupRate, rawDiscount float64) float64 {
+	if s == nil || s.repo == nil || groupID <= 0 || groupRate <= 0 || rawDiscount >= 1.0 || rawDiscount <= 0 {
+		return 1.0
+	}
+	reader, ok := s.repo.(subsiteMainGroupDistributionReader)
+	if !ok {
+		return rawDiscount
+	}
+	distributable, rawFloor, found, err := reader.GetMainGroupDistributionFloor(ctx, groupID)
+	if err != nil || !found || !distributable {
+		return 1.0
+	}
+	effFloor := EffectiveSubsiteBaseRate(math.Max(groupRate, rawFloor), rawDiscount)
+	if effFloor >= groupRate {
+		return 1.0
+	}
+	factor := effFloor / groupRate
+	if factor <= 0 || factor > 1.0 {
+		return 1.0
+	}
+	return factor
+}
+
+func (s *SubsiteService) resolveEffectiveInviteRebateRatePercentForBilling(ctx context.Context, subsiteID int64, res *SubsiteBillingResolution, snapshotRate *float64) float64 {
+	if snapshotRate != nil {
+		if *snapshotRate > 0 {
+			return *snapshotRate
+		}
+		return 0
+	}
+	if res != nil {
+		if res.RebateMode != SubsiteRebateModeHybrid {
+			return 0
+		}
+		if res.InviteRebateEnabled != nil && !*res.InviteRebateEnabled {
+			return 0
+		}
+		if res.InviteRebateRatePercent != nil {
+			return math.Max(0, math.Min(100, *res.InviteRebateRatePercent))
+		}
+		if s.settingService != nil {
+			return math.Max(0, math.Min(100, s.settingService.GetAffiliateRebateRatePercent(ctx)))
+		}
+		return 0
+	}
+	if subsiteID > 0 && s.repo != nil {
+		if sub, err := s.repo.GetSubsiteByID(ctx, subsiteID); err == nil && sub != nil {
+			return s.EffectiveInviteRebateRatePercent(ctx, sub)
+		}
+	}
+	return 0
+}
+
 func (s *SubsiteService) RecordUsageCommission(ctx context.Context, input SubsiteUsageCommissionInput) {
 	if s == nil || s.repo == nil || input.UserID <= 0 || input.GroupID <= 0 || input.BilledAmount <= 0 {
 		return
@@ -915,6 +1093,7 @@ func (s *SubsiteService) RecordUsageCommission(ctx context.Context, input Subsit
 	var subsiteID int64
 	var platformBaseRate, effectiveRate float64
 	var freezeDays int
+	var resolvedRes *SubsiteBillingResolution
 	if input.SnapshotSubsiteID > 0 && input.SnapshotPlatformBaseRate > 0 && input.SnapshotEffectiveRate > 0 {
 		// 使用计费扣款当刻冻结的快照，防止长流式请求期间站长调价导致低价扣费+高价分润竞态。
 		subsiteID = input.SnapshotSubsiteID
@@ -926,17 +1105,32 @@ func (s *SubsiteService) RecordUsageCommission(ctx context.Context, input Subsit
 		if !isSubsiteUser || !subsiteResolutionAllowsCustomRate(res) {
 			return
 		}
+		resolvedRes = res
 		subsiteID = res.SubsiteID
 		platformBaseRate = res.PlatformBaseRate
 		effectiveRate = res.EffectiveRate
 		freezeDays = res.FreezeDays
 	}
-	platformCost, spreadAmount := CalculateSpread(input.BilledAmount, platformBaseRate, effectiveRate)
-	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	if _, err := s.repo.RecordUsageCommissionAtomic(persistCtx, subsiteID, input, platformCost, spreadAmount, freezeDays); err != nil {
-		logger.LegacyPrintf("service.subsite", "RecordUsageCommission failed: subsite=%d req=%s err=%v", subsiteID, input.RequestID, err)
+	rebatePercent := s.resolveEffectiveInviteRebateRatePercentForBilling(ctx, subsiteID, resolvedRes, input.SnapshotInviteRebateRatePercent)
+	platformCost, spreadAmount := CalculateSpreadWithRebateCap(input.BilledAmount, platformBaseRate, effectiveRate, rebatePercent)
+
+	backoffs := []time.Duration{0, 200 * time.Millisecond, 800 * time.Millisecond}
+	var lastErr error
+	for attempt, wait := range backoffs {
+		if wait > 0 {
+			time.Sleep(wait)
+		}
+		persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_, err := s.repo.RecordUsageCommissionAtomic(persistCtx, subsiteID, input, platformCost, spreadAmount, freezeDays)
+		cancel()
+		if err == nil {
+			return
+		}
+		lastErr = err
+		logger.LegacyPrintf("service.subsite", "RecordUsageCommission attempt %d failed: subsite=%d req=%s err=%v", attempt+1, subsiteID, input.RequestID, err)
 	}
+	logger.LegacyPrintf("service.subsite", "ALERT: RecordUsageCommission failed after retries: subsite=%d req=%s billed=%.6f spread=%.6f err=%v",
+		subsiteID, input.RequestID, input.BilledAmount, spreadAmount, lastErr)
 }
 
 // --- Wallet Thaw, Transfer to Balance & Analytics ---
@@ -962,6 +1156,9 @@ func (s *SubsiteService) ThawOwnerDueCommissions(ctx context.Context, subsite *S
 	if s == nil || s.repo == nil || subsite == nil {
 		return 0, 0, ErrSubsiteNotFound
 	}
+	if subsite.Status != SubsiteStatusActive {
+		return 0, 0, ErrSubsiteInactive
+	}
 	cnt, amt, err := s.repo.ThawDueCommissionsAtomic(ctx, subsite.ID)
 	if err != nil {
 		return 0, 0, err
@@ -985,6 +1182,9 @@ func (s *SubsiteService) TransferCommissionToBalance(
 ) (*SubsiteWallet, float64, error) {
 	if s == nil || s.repo == nil || subsite == nil {
 		return nil, 0, ErrSubsiteNotFound
+	}
+	if subsite.Status != SubsiteStatusActive {
+		return nil, 0, ErrSubsiteInactive
 	}
 	cleanAmt := QuantizeUsageBillingAmount(amount)
 	if cleanAmt <= 0 || cleanAmt > SubsiteMaxMonetaryAmount {

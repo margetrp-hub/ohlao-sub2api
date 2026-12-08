@@ -944,7 +944,17 @@ func (s *GatewayService) resolveGatewayGroup(ctx context.Context, groupID *int64
 		if group.FallbackGroupID == nil {
 			return nil, nil, ErrClaudeCodeOnly
 		}
-		currentID = *group.FallbackGroupID
+		fallbackID := *group.FallbackGroupID
+		// P0-9：分站下级用户触发 ClaudeCodeOnly 降级时，必须校验目标降级分组对该分站开放，防止越权穿透。
+		if s.subsiteService != nil {
+			if uid, ok := ctx.Value(ctxkey.UserID).(int64); ok && uid > 0 {
+				allowed, isSub, checkErr := s.subsiteService.IsGroupAvailableForUser(ctx, uid, fallbackID)
+				if checkErr != nil || (isSub && !allowed) {
+					return nil, nil, ErrClaudeCodeOnly
+				}
+			}
+		}
+		currentID = fallbackID
 	}
 }
 

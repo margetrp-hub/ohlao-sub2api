@@ -547,6 +547,14 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 					commInput.SnapshotPlatformBaseRate = p.SubsiteCommissionSnap.PlatformBaseRate
 					commInput.SnapshotEffectiveRate = p.SubsiteCommissionSnap.EffectiveRate
 					commInput.SnapshotFreezeDays = p.SubsiteCommissionSnap.FreezeDays
+					if p.SubsiteCommissionSnap.RebateMode != SubsiteRebateModeHybrid ||
+						(p.SubsiteCommissionSnap.InviteRebateEnabled != nil && !*p.SubsiteCommissionSnap.InviteRebateEnabled) {
+						zero := 0.0
+						commInput.SnapshotInviteRebateRatePercent = &zero
+					} else if p.SubsiteCommissionSnap.InviteRebateRatePercent != nil {
+						v := *p.SubsiteCommissionSnap.InviteRebateRatePercent
+						commInput.SnapshotInviteRebateRatePercent = &v
+					}
 				}
 				deps.subsiteService.RecordUsageCommission(ctx, commInput)
 			}
@@ -1053,10 +1061,28 @@ func (s *GatewayService) recordUsageMultipliersWithSubsite(ctx context.Context, 
 		pricingAt = requestGroupPricingAt(ctx, timezone.Now())
 	}
 	baseMultiplier := multiplier
-	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
+	// P0-7：分站站长调用主站分组时，拿货折扣仅对允许分销的分组生效且不得击穿分销底价，
+	// 且不叠乘主站独立生图折扣倍率。
+	effectiveKey := apiKey
+	if !isSubsiteDistribution && apiKey != nil && apiKey.GroupID != nil && apiKey.Group != nil &&
+		!apiKey.Group.IsSelfOperated() && apiKey.Membership != nil && isSubsiteOwnerMembership(apiKey.Membership) && s.subsiteService != nil {
+		safeDisc := s.subsiteService.ResolveOwnerMainGroupDiscountFactor(ctx, *apiKey.GroupID, baseMultiplier, apiKey.Membership.Discount)
+		if math.Abs(safeDisc-apiKey.Membership.Discount) > 1e-9 {
+			keyCopy := *apiKey
+			memCopy := *apiKey.Membership
+			memCopy.Discount = safeDisc
+			keyCopy.Membership = &memCopy
+			effectiveKey = &keyCopy
+		}
+	}
+	multiplier, imageMultiplier := computePeakAwareMultipliers(effectiveKey, baseMultiplier, pricingAt)
+	if !isSubsiteDistribution && effectiveKey != nil && effectiveKey.Group != nil && effectiveKey.Group.ImageRateIndependent &&
+		effectiveKey.Membership != nil && isSubsiteOwnerMembership(effectiveKey.Membership) {
+		imageMultiplier = resolveImageRateMultiplier(effectiveKey, baseMultiplier)
+	}
 	if isSubsiteDistribution {
 		// P0-5：分站分销用户禁用主站独立生图倍率覆盖，统一按分站售价结算，杜绝底价穿透与倒贴分润。
-		imageMultiplier = baseMultiplier * membershipDiscount(apiKey)
+		imageMultiplier = baseMultiplier * membershipDiscount(effectiveKey)
 	}
 	return multiplier, imageMultiplier, pricingAt, subsiteRes
 }

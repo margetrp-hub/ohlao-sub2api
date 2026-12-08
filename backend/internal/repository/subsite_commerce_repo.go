@@ -423,6 +423,9 @@ func (r *subsiteRepository) IssueSubsiteRedeemCodesAtomic(
 			return nil, nil, err
 		}
 	case service.SubsiteRedeemFundingBalance:
+		if w.DebtBalance > 0 {
+			return nil, nil, service.ErrSubsiteWalletDebtExists
+		}
 		var ownerBal float64
 		if err := tx.QueryRowContext(ctx, `
 			SELECT balance FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
@@ -503,6 +506,24 @@ func (r *subsiteRepository) RevokeSubsiteRedeemCodeAtomic(
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// Canonical lock order: lock subsite_wallets before updating users/redeem_codes.
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO subsite_wallets (subsite_id, updated_at) VALUES ($1, NOW())
+		ON CONFLICT (subsite_id) DO NOTHING
+	`, subsiteID); err != nil {
+		return nil, nil, "", err
+	}
+	var w service.SubsiteWallet
+	if err := tx.QueryRowContext(ctx, `
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		FROM subsite_wallets WHERE subsite_id = $1 FOR UPDATE
+	`, subsiteID).Scan(
+		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+	); err != nil {
+		return nil, nil, "", err
+	}
+
 	var item service.SubsiteRedeemCodeItem
 	var exp sql.NullTime
 	err = tx.QueryRowContext(ctx, `
@@ -541,22 +562,32 @@ func (r *subsiteRepository) RevokeSubsiteRedeemCodeAtomic(
 	item.Funding = fundingSource
 	refundAmt := service.QuantizeUsageBillingAmount(item.Value)
 
-	var w service.SubsiteWallet
 	if fundingSource == service.SubsiteRedeemFundingBalance {
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE users SET balance = balance + $2, updated_at = NOW()
-			WHERE id = $1 AND deleted_at IS NULL
-		`, ownerUserID, refundAmt); err != nil {
-			return nil, nil, "", err
+		// If wallet carries debt, repay debt first before returning remainder to owner main balance.
+		debtRepaid := 0.0
+		if w.DebtBalance > 0 {
+			debtRepaid = service.QuantizeUsageBillingAmount(math.Min(w.DebtBalance, refundAmt))
+			w.DebtBalance = service.QuantizeUsageBillingAmount(math.Max(0, w.DebtBalance-debtRepaid))
+			if err := tx.QueryRowContext(ctx, `
+				UPDATE subsite_wallets
+				SET debt_balance = $2, updated_at = NOW()
+				WHERE subsite_id = $1
+				RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+			`, subsiteID, w.DebtBalance).Scan(
+				&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
+				&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+			); err != nil {
+				return nil, nil, "", err
+			}
 		}
-		if err := tx.QueryRowContext(ctx, `
-			SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
-			FROM subsite_wallets WHERE subsite_id = $1
-		`, subsiteID).Scan(
-			&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-			&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
-		); err != nil {
-			return nil, nil, "", err
+		remToBalance := service.QuantizeUsageBillingAmount(math.Max(0, refundAmt-debtRepaid))
+		if remToBalance > 0 {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE users SET balance = balance + $2, updated_at = NOW()
+				WHERE id = $1 AND deleted_at IS NULL
+			`, ownerUserID, remToBalance); err != nil {
+				return nil, nil, "", err
+			}
 		}
 	} else {
 		if err := tx.QueryRowContext(ctx, `
@@ -752,6 +783,17 @@ func (r *subsiteRepository) RecordOrderInviteRebateAtomic(
 		}
 	}
 
+	if rebateAmount > 0 {
+		bucketDate := now.Format("2006-01-02")
+		_, _ = tx.ExecContext(ctx, `
+			INSERT INTO subsite_usage_daily (subsite_id, bucket_date, spread_amount, updated_at)
+			VALUES ($1, $2::date, $3, NOW())
+			ON CONFLICT (subsite_id, bucket_date) DO UPDATE SET
+				spread_amount = subsite_usage_daily.spread_amount + EXCLUDED.spread_amount,
+				updated_at = NOW()
+		`, subsiteID, bucketDate, rebateAmount)
+	}
+
 	if err := tx.Commit(); err != nil {
 		return false, err
 	}
@@ -837,16 +879,22 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 		return 0, 0, err
 	}
 
-	if _, _, _, _, _, err := deductSubsiteWalletCascadeTx(ctx, tx, subsiteID, targetReverse); err != nil {
+	alreadyReversedFrozen := 0.0
+	if origStatus == "frozen" {
+		alreadyReversedFrozen = targetReverse
+	}
+	if _, _, _, _, _, err := deductSubsiteWalletCascadeTx(ctx, tx, subsiteID, targetReverse, alreadyReversedFrozen); err != nil {
 		return 0, 0, err
 	}
 
 	today := time.Now().UTC().Format("2006-01-02")
 	_, _ = tx.ExecContext(ctx, `
 		UPDATE subsite_usage_daily
-		SET recharge_amount = GREATEST(0, recharge_amount - $3), updated_at = NOW()
+		SET recharge_amount = GREATEST(0, recharge_amount - $3),
+		    spread_amount = GREATEST(0, spread_amount - $4),
+		    updated_at = NOW()
 		WHERE subsite_id = $1 AND bucket_date = $2::date
-	`, subsiteID, today, service.QuantizeUsageBillingAmount(refundAmount))
+	`, subsiteID, today, service.QuantizeUsageBillingAmount(refundAmount), targetReverse)
 
 	if err := tx.Commit(); err != nil {
 		return 0, 0, err
@@ -961,21 +1009,7 @@ func (r *subsiteRepository) TransferCommissionToSubUserAtomic(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var targetSub sql.NullInt64
-	if err := tx.QueryRowContext(ctx, `
-		SELECT subsite_id FROM users
-		WHERE id = $1 AND deleted_at IS NULL AND role = 'user'
-		FOR UPDATE
-	`, targetUserID).Scan(&targetSub); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, 0, service.ErrSubsiteTargetUserNotFound
-		}
-		return nil, 0, err
-	}
-	if !targetSub.Valid || targetSub.Int64 != subsiteID {
-		return nil, 0, service.ErrSubsiteTargetUserNotFound
-	}
-
+	// Canonical lock order: lock subsite_wallets BEFORE locking users to prevent deadlocks.
 	var w service.SubsiteWallet
 	if err := tx.QueryRowContext(ctx, `
 		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
@@ -996,6 +1030,21 @@ func (r *subsiteRepository) TransferCommissionToSubUserAtomic(
 	}
 	if w.AvailableCommission+1e-9 < amount {
 		return nil, 0, service.ErrSubsiteInsufficientBalance
+	}
+
+	var targetSub sql.NullInt64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT subsite_id FROM users
+		WHERE id = $1 AND deleted_at IS NULL AND role = 'user'
+		FOR UPDATE
+	`, targetUserID).Scan(&targetSub); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, 0, service.ErrSubsiteTargetUserNotFound
+		}
+		return nil, 0, err
+	}
+	if !targetSub.Valid || targetSub.Int64 != subsiteID {
+		return nil, 0, service.ErrSubsiteTargetUserNotFound
 	}
 
 	if dailyLimit > 0 {
@@ -1073,6 +1122,29 @@ func (r *subsiteRepository) TransferBalanceToSubUserAtomic(
 		return nil, 0, 0, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	// Canonical lock order: lock subsite_wallets first and block transfers while debt exists.
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO subsite_wallets (subsite_id, updated_at) VALUES ($1, NOW())
+		ON CONFLICT (subsite_id) DO NOTHING
+	`, subsiteID); err != nil {
+		return nil, 0, 0, err
+	}
+	var w service.SubsiteWallet
+	if err := tx.QueryRowContext(ctx, `
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		FROM subsite_wallets
+		WHERE subsite_id = $1
+		FOR UPDATE
+	`, subsiteID).Scan(
+		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+	); err != nil {
+		return nil, 0, 0, err
+	}
+	if w.DebtBalance > 0 {
+		return nil, 0, 0, service.ErrSubsiteWalletDebtExists
+	}
 
 	// Lock both user rows in deterministic ID order to avoid deadlocks.
 	firstID, secondID := ownerUserID, targetUserID
@@ -1153,19 +1225,6 @@ func (r *subsiteRepository) TransferBalanceToSubUserAtomic(
 		return nil, 0, 0, err
 	}
 
-	var w service.SubsiteWallet
-	_ = tx.QueryRowContext(ctx, `
-		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
-		FROM subsite_wallets
-		WHERE subsite_id = $1
-	`, subsiteID).Scan(
-		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
-	)
-	if w.SubsiteID == 0 {
-		w.SubsiteID = subsiteID
-	}
-
 	if err := tx.Commit(); err != nil {
 		return nil, 0, 0, err
 	}
@@ -1223,6 +1282,9 @@ func (r *subsiteRepository) AdminAdjustSubsiteWalletAtomic(
 	case service.SubsiteWalletAdjustDebitFrozen:
 		if w.FrozenCommission+1e-9 < amount {
 			return nil, service.ErrSubsiteInsufficientBalance
+		}
+		if _, err := consumeFrozenCommissionLedgerTx(ctx, tx, subsiteID, amount); err != nil {
+			return nil, err
 		}
 		w.FrozenCommission = service.QuantizeUsageBillingAmount(math.Max(0, w.FrozenCommission-amount))
 		ledgerSpread = -amount

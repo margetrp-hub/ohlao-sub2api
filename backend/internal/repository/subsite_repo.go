@@ -131,7 +131,7 @@ RETURNING id`
 const selectSubsiteBase = `
 SELECT s.id, s.owner_user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
        s.status, s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
-       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains,
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains, COALESCE(s.auto_follow_main_price_increase, TRUE),
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
        s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled,
@@ -153,7 +153,7 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 	err := scanner.Scan(
 		&sub.ID, &sub.OwnerUserID, &sub.OwnerEmail, &sub.OwnerUsername,
 		&sub.Status, &sub.SiteName, &sub.SiteSubtitle, &sub.LogoURL, &sub.ContactURL,
-		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.DefaultThemePalette, &sub.DefaultThemeMode, &sub.TicketMinBalance, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains,
+		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.DefaultThemePalette, &sub.DefaultThemeMode, &sub.TicketMinBalance, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains, &sub.AutoFollowMainPriceIncrease,
 		&sub.RebateMode, &inviteEnabled, &inviteRate,
 		&sub.MaxMarkupRatio, &sub.CommissionFreezeDays, &sub.DailyTransferLimit, &sub.DiscountRate,
 		&sub.AllowStudio, &sub.StudioEnabled, &sub.AllowGame, &sub.GameEnabled,
@@ -249,10 +249,10 @@ func (r *subsiteRepository) ResolveUserIDByEmail(ctx context.Context, email stri
 }
 
 func (r *subsiteRepository) getWallet(ctx context.Context, subsiteID int64) (*service.SubsiteWallet, error) {
-	const q = `SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at FROM subsite_wallets WHERE subsite_id = $1`
+	const q = `SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at FROM subsite_wallets WHERE subsite_id = $1`
 	var w service.SubsiteWallet
 	err := r.db.QueryRowContext(ctx, q, subsiteID).Scan(
-		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission, &w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission, &w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return &service.SubsiteWallet{SubsiteID: subsiteID}, nil
@@ -429,8 +429,12 @@ func (r *subsiteRepository) UpdateSubsitePolicy(ctx context.Context, id int64, i
 	if input.SelfOperatedMaxGroups != nil {
 		soMaxGroups = *input.SelfOperatedMaxGroups
 	}
-	const q = `UPDATE subsites SET site_name = $2, rebate_mode = $3, max_markup_ratio = $4, commission_freeze_days = $5, daily_transfer_limit = $6, discount_rate = $7, allow_studio = $8, studio_enabled = $9, allow_game = $10, game_enabled = $11, self_operated_enabled = $12, self_operated_balance_fee_rate = $13, self_operated_bonus_base_fee_rate = $14, self_operated_max_accounts = $15, self_operated_max_groups = $16, admin_note = $17, updated_at = $18 WHERE id = $1`
-	if _, err := tx.ExecContext(ctx, q, id, siteName, rebateMode, maxMarkup, freezeDays, dailyLimit, discountRate, allowStudio, studioEnabled, allowGame, gameEnabled, selfOperatedEnabled, nullableFloat64(soBalanceFeeRate), nullableFloat64(soBonusBaseFeeRate), soMaxAccounts, soMaxGroups, note, time.Now().UTC()); err != nil {
+	inviteRebateEnabled := sub.IsInviteRebateEnabled()
+	if input.RebateMode != nil {
+		inviteRebateEnabled = (rebateMode == service.SubsiteRebateModeHybrid)
+	}
+	const q = `UPDATE subsites SET site_name = $2, rebate_mode = $3, invite_rebate_enabled = $4, max_markup_ratio = $5, commission_freeze_days = $6, daily_transfer_limit = $7, discount_rate = $8, allow_studio = $9, studio_enabled = $10, allow_game = $11, game_enabled = $12, self_operated_enabled = $13, self_operated_balance_fee_rate = $14, self_operated_bonus_base_fee_rate = $15, self_operated_max_accounts = $16, self_operated_max_groups = $17, admin_note = $18, updated_at = $19 WHERE id = $1`
+	if _, err := tx.ExecContext(ctx, q, id, siteName, rebateMode, inviteRebateEnabled, maxMarkup, freezeDays, dailyLimit, discountRate, allowStudio, studioEnabled, allowGame, gameEnabled, selfOperatedEnabled, nullableFloat64(soBalanceFeeRate), nullableFloat64(soBonusBaseFeeRate), soMaxAccounts, soMaxGroups, note, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -501,6 +505,10 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if input.ShowMainAnnouncements != nil {
 		showMain = *input.ShowMainAnnouncements
 	}
+	autoFollow := sub.AutoFollowMainPriceIncrease
+	if input.AutoFollowMainPriceIncrease != nil {
+		autoFollow = *input.AutoFollowMainPriceIncrease
+	}
 	studioEnabled := sub.StudioEnabled
 	if input.StudioEnabled != nil && sub.AllowStudio {
 		studioEnabled = *input.StudioEnabled
@@ -531,8 +539,8 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if input.ExternalPurchaseURL != nil {
 		externalPurchaseURL = *input.ExternalPurchaseURL
 	}
-	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, default_theme_palette = $9, default_theme_mode = $10, ticket_min_balance = $11, model_plaza_description = $12, show_main_announcements = $13, studio_enabled = $14, game_enabled = $15, login_media_url = $16, login_media_type = $17, payment_mode = $18, external_purchase_url = $19, updated_at = $20 WHERE id = $1`
-	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, defaultThemePalette, defaultThemeMode, ticketMinBalance, modelPlazaDesc, showMain, studioEnabled, gameEnabled, loginMediaURL, loginMediaType, paymentMode, externalPurchaseURL, time.Now().UTC()); err != nil {
+	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, default_theme_palette = $9, default_theme_mode = $10, ticket_min_balance = $11, model_plaza_description = $12, show_main_announcements = $13, auto_follow_main_price_increase = $14, studio_enabled = $15, game_enabled = $16, login_media_url = $17, login_media_type = $18, payment_mode = $19, external_purchase_url = $20, updated_at = $21 WHERE id = $1`
+	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, defaultThemePalette, defaultThemeMode, ticketMinBalance, modelPlazaDesc, showMain, autoFollow, studioEnabled, gameEnabled, loginMediaURL, loginMediaType, paymentMode, externalPurchaseURL, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

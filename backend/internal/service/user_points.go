@@ -414,6 +414,17 @@ func (s *UsageService) UserPoints(ctx context.Context, userID int64, action stri
 	var account *PointsAccount
 	awarded := false
 	run := func(db *dbent.Client) error {
+		if action != "read" {
+			if isActiveSubsiteOwnerTx(ctx, db, userID) {
+				return infraerrors.Forbidden("SUBSITE_OWNER_POINTS_DISABLED", "分站站长账号不参与主站积分签到与注册")
+			}
+			effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, subErr := resolveEffectiveGameSubsiteTx(ctx, db, userID, nil)
+			if subErr == nil && (isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)) {
+				if pol, pErr := readLotteryPolicyTx(ctx, db); pErr == nil && (!pol.AllowSubsiteUsers || !subsiteGameEnabled) {
+					return infraerrors.Forbidden("POINTS_SUBSITE_DISABLED", "当前分站暂未开放积分活动")
+				}
+			}
+		}
 		id, err := pointsUserAccount(ctx, db, userID, action == "register" || needSettle)
 		if err != nil {
 			return err
@@ -513,6 +524,15 @@ func (s *UsageService) CreatePointsBindingCode(ctx context.Context, userID int64
 	hash := sha256.Sum256([]byte(code))
 	result := &PointsBindingCode{Code: code, ExpiresAt: time.Now().Add(10 * time.Minute)}
 	err := s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, func(db *dbent.Client) error {
+		if isActiveSubsiteOwnerTx(ctx, db, userID) {
+			return infraerrors.Forbidden("SUBSITE_OWNER_POINTS_DISABLED", "分站站长账号不支持绑定主站积分身份")
+		}
+		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, subErr := resolveEffectiveGameSubsiteTx(ctx, db, userID, nil)
+		if subErr == nil && (isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)) {
+			if pol, pErr := readLotteryPolicyTx(ctx, db); pErr == nil && (!pol.AllowSubsiteUsers || !subsiteGameEnabled) {
+				return infraerrors.Forbidden("POINTS_SUBSITE_DISABLED", "当前分站暂未开放积分绑定")
+			}
+		}
 		if _, err := pointsUserAccount(ctx, db, userID, true); err != nil {
 			return err
 		}

@@ -114,6 +114,10 @@ const (
 
 	SubsiteLoginMediaTypeImage = "image"
 	SubsiteLoginMediaTypeVideo = "video"
+
+	SubsitePricingModeFixed         = "fixed"
+	SubsitePricingModeMarkupPercent = "markup_percent"
+	SubsitePricingModeMarkupDelta   = "markup_delta"
 )
 
 var (
@@ -246,6 +250,67 @@ func EffectiveSubsiteBaseRate(groupFloorRate, subsiteDiscountRate float64) float
 		return groupFloorRate
 	}
 	return QuantizeUsageBillingAmount(groupFloorRate * NormalizeSubsiteDiscountRate(subsiteDiscountRate))
+}
+
+// NormalizeSubsitePricingMode 归一化分站分组自动跟价模式，非法值回退为 fixed。
+func NormalizeSubsitePricingMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case SubsitePricingModeMarkupPercent:
+		return SubsitePricingModeMarkupPercent
+	case SubsitePricingModeMarkupDelta:
+		return SubsitePricingModeMarkupDelta
+	default:
+		return SubsitePricingModeFixed
+	}
+}
+
+// ComputeSubsiteEffectiveGroupRate 根据分站定价模式与平台底价实时计算有效售价，
+// 并严格执行 [floorBaseRate, capBaseRate * maxMarkup] 双端钳制。
+// 返回有效售价以及在 fixed 模式下配置的固定价是否已被平台新底价击穿。
+func ComputeSubsiteEffectiveGroupRate(
+	pricingMode string,
+	markupValue float64,
+	fixedRate float64,
+	floorBaseRate float64,
+	capBaseRate float64,
+	maxMarkup float64,
+) (effectiveRate float64, floorBreached bool) {
+	mode := NormalizeSubsitePricingMode(pricingMode)
+	if maxMarkup < 1 {
+		maxMarkup = 1
+	}
+	if capBaseRate < floorBaseRate {
+		capBaseRate = floorBaseRate
+	}
+	maxAllowed := QuantizeUsageBillingAmount(capBaseRate * maxMarkup)
+	if math.IsNaN(markupValue) || math.IsInf(markupValue, 0) || markupValue < 0 {
+		markupValue = 0
+	}
+
+	var candidate float64
+	switch mode {
+	case SubsitePricingModeMarkupPercent:
+		candidate = QuantizeUsageBillingAmount(floorBaseRate * (1.0 + markupValue/100.0))
+	case SubsitePricingModeMarkupDelta:
+		candidate = QuantizeUsageBillingAmount(floorBaseRate + markupValue)
+	default:
+		if fixedRate > 0 {
+			candidate = fixedRate
+			if fixedRate+1e-9 < floorBaseRate {
+				floorBreached = true
+			}
+		} else {
+			candidate = capBaseRate
+		}
+	}
+
+	if candidate < floorBaseRate {
+		candidate = floorBaseRate
+	}
+	if maxAllowed > 0 && candidate > maxAllowed {
+		candidate = maxAllowed
+	}
+	return QuantizeUsageBillingAmount(candidate), floorBreached
 }
 
 func (t *SubsiteTenant) ShouldShowMainAnnouncements() bool {

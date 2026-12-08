@@ -182,6 +182,19 @@ func mergeSubscriptionPassNotes(existing, added string) string {
 	return combined
 }
 
+// isActiveSubsiteOwnerTx checks whether userID is an owner of an active subsite.
+// Gracefully returns false if the subsites table is unavailable in minimal unit test schemas.
+func isActiveSubsiteOwnerTx(ctx context.Context, db *dbent.Client, userID int64) bool {
+	if db == nil || userID <= 0 {
+		return false
+	}
+	var isOwner bool
+	if err := pointsOne(ctx, db, `SELECT EXISTS(SELECT 1 FROM subsites WHERE owner_user_id=$1 AND status='active')`, []any{userID}, &isOwner); err != nil {
+		return false
+	}
+	return isOwner
+}
+
 // resolveEffectiveGameSubsiteTx 从数据库权威读取 users.subsite_id 并校验分站活动开关，
 // 防止通过篡改 Host 绕过分站隔离与活动开关。
 // 返回 (effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err)。

@@ -24,7 +24,7 @@ func (s *PaymentService) GetDashboardStats(ctx context.Context, days int) (*Dash
 	since := now.AddDate(0, 0, -days)
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 
-	paidStatuses := []string{OrderStatusCompleted, OrderStatusPaid, OrderStatusRecharging}
+	paidStatuses := []string{OrderStatusCompleted, OrderStatusPaid, OrderStatusRecharging, OrderStatusPartiallyRefunded}
 
 	orders, err := s.entClient.PaymentOrder.Query().
 		Where(
@@ -53,6 +53,18 @@ func (s *PaymentService) GetDashboardStats(ctx context.Context, days int) (*Dash
 	return st, nil
 }
 
+// effectiveOrderPaidAmount returns the net retained payment amount after partial refunds.
+func effectiveOrderPaidAmount(o *dbent.PaymentOrder) float64 {
+	if o == nil || o.PayAmount <= 0 {
+		return 0
+	}
+	if o.Status == OrderStatusPartiallyRefunded && o.Amount > 0 && o.RefundAmount > 0 {
+		ratio := math.Max(0, 1.0-(o.RefundAmount/o.Amount))
+		return roundAmount(o.PayAmount * ratio)
+	}
+	return o.PayAmount
+}
+
 func computeBasicStats(st *DashboardStats, orders []*dbent.PaymentOrder, todayStart time.Time) {
 	st.TotalAmount = make(CurrencyAmounts)
 	st.TodayAmount = make(CurrencyAmounts)
@@ -61,10 +73,11 @@ func computeBasicStats(st *DashboardStats, orders []*dbent.PaymentOrder, todaySt
 	var todayCount int
 	for _, o := range orders {
 		currency := PaymentOrderCurrency(o)
-		st.TotalAmount[currency] += o.PayAmount
+		netPay := effectiveOrderPaidAmount(o)
+		st.TotalAmount[currency] += netPay
 		currencyCounts[currency]++
 		if o.PaidAt != nil && !o.PaidAt.Before(todayStart) {
-			st.TodayAmount[currency] += o.PayAmount
+			st.TodayAmount[currency] += netPay
 			todayCount++
 		}
 	}
@@ -89,7 +102,7 @@ func buildDailySeries(orders []*dbent.PaymentOrder, since time.Time, days int) [
 			ds = &DailyStats{Date: date, Amount: make(CurrencyAmounts)}
 			dailyMap[date] = ds
 		}
-		ds.Amount[PaymentOrderCurrency(o)] += o.PayAmount
+		ds.Amount[PaymentOrderCurrency(o)] += effectiveOrderPaidAmount(o)
 		ds.Count++
 	}
 	series := make([]DailyStats, 0, days)
@@ -113,7 +126,7 @@ func buildMethodDistribution(orders []*dbent.PaymentOrder) []PaymentMethodStat {
 			ms = &PaymentMethodStat{Type: o.PaymentType, Amount: make(CurrencyAmounts)}
 			methodMap[o.PaymentType] = ms
 		}
-		ms.Amount[PaymentOrderCurrency(o)] += o.PayAmount
+		ms.Amount[PaymentOrderCurrency(o)] += effectiveOrderPaidAmount(o)
 		ms.Count++
 	}
 	methods := make([]PaymentMethodStat, 0, len(methodMap))
@@ -141,7 +154,7 @@ func buildTopUsers(orders []*dbent.PaymentOrder) TopUsersByCurrency {
 			us = &TopUserStat{UserID: o.UserID, Email: o.UserEmail}
 			users[o.UserID] = us
 		}
-		us.Amount += o.PayAmount
+		us.Amount += effectiveOrderPaidAmount(o)
 	}
 	result := make(TopUsersByCurrency, len(userMap))
 	for currency, users := range userMap {

@@ -44,6 +44,15 @@ func (s *AuthService) applyProviderDefaultSettingsOnFirstBind(
 	userID int64,
 	providerType string,
 ) error {
+	// P0-6：分站用户禁止领取主站 OAuth 首绑赠金与默认订阅。
+	if _, isSubsite := SubsiteTenantFromContext(ctx); isSubsite {
+		return nil
+	}
+	if s.subsiteService != nil {
+		if sid, err := s.subsiteService.GetUserSubsiteID(ctx, userID); err == nil && sid > 0 {
+			return nil
+		}
+	}
 	providerDefaults, enabled, err := s.settingService.ResolveAuthSourceGrantSettings(ctx, providerType, true)
 	if err != nil {
 		return fmt.Errorf("load auth source defaults: %w", err)

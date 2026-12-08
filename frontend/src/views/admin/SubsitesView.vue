@@ -198,7 +198,17 @@
                 </td>
                 <td class="px-4 py-3 font-mono text-xs">{{ item.user_count ?? 0 }}</td>
                 <td class="px-4 py-3 font-mono text-xs">
-                  {{ formatCurrency(item.wallet?.available_commission ?? 0) }} / {{ formatCurrency(item.wallet?.frozen_commission ?? 0) }}
+                  <div>
+                    {{ formatCurrency(item.wallet?.available_commission ?? 0) }} / {{ formatCurrency(item.wallet?.frozen_commission ?? 0) }}
+                  </div>
+                  <div v-if="(item.wallet?.debt_balance ?? 0) > 0" class="mt-1">
+                    <span class="rounded bg-red-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-red-500">
+                      {{ t('subsite.admin.columns.debtBadge', { amount: formatCurrency(item.wallet?.debt_balance ?? 0) }) }}
+                    </span>
+                  </div>
+                  <div v-if="(item.wallet?.total_service_fees ?? 0) > 0" class="mt-0.5 text-[11px] text-[var(--muted)]">
+                    {{ t('subsite.admin.columns.serviceFeesShort', { amount: formatCurrency(item.wallet?.total_service_fees ?? 0) }) }}
+                  </div>
                 </td>
                 <td class="px-4 py-3">
                   <div class="flex flex-wrap justify-end gap-1.5">
@@ -256,6 +266,20 @@
               </tr>
             </tbody>
           </table>
+          <div
+            v-if="subsitesTotal > 0"
+            class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted)]"
+          >
+            <span>{{ t('subsite.common.pageInfo', { page: subsitesPage, pages: subsitesPages, total: subsitesTotal }) }}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="subsitesPage <= 1" @click="loadSubsites(subsitesPage - 1)">
+                {{ t('subsite.common.prevPage') }}
+              </button>
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="subsitesPage >= subsitesPages" @click="loadSubsites(subsitesPage + 1)">
+                {{ t('subsite.common.nextPage') }}
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Tab 2: Applications -->
@@ -971,6 +995,8 @@ const adminConfig = ref<AdminSubsiteConfig | null>(null)
 
 const subsites = ref<SubsiteItem[]>([])
 const subsitesTotal = ref(0)
+const subsitesPage = ref(1)
+const subsitesPages = ref(1)
 const searchQuery = ref('')
 const statusFilter = ref('')
 const awaitingOnly = ref(false)
@@ -1308,10 +1334,11 @@ async function submitSelfOpToggle(): Promise<void> {
 }
 
 async function loadSubsites(page = 1): Promise<void> {
+  const targetPage = Math.max(1, page)
   loading.value = true
   try {
     const res = await adminSubsitesAPI.list({
-      page,
+      page: targetPage,
       page_size: 20,
       status: statusFilter.value,
       search: searchQuery.value.trim(),
@@ -1319,6 +1346,8 @@ async function loadSubsites(page = 1): Promise<void> {
     })
     subsites.value = res.items || []
     subsitesTotal.value = res.total || 0
+    subsitesPage.value = res.page || targetPage
+    subsitesPages.value = Math.max(1, res.pages || Math.ceil((res.total || 0) / 20))
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load subsites'))
   } finally {

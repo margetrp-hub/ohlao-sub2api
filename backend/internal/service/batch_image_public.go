@@ -1006,7 +1006,10 @@ func (s *BatchImagePublicService) ensureGroupAllowsBatchImage(ctx context.Contex
 	if err != nil || group == nil {
 		return ErrBatchImageSettlementPricingMissing
 	}
-	if group.IsSelfOperatedBonusOnly() {
+	if !group.IsActive() {
+		return ErrBatchImageGroupDisabled
+	}
+	if group.IsSelfOperated() {
 		return ErrSubsiteSelfOperatedModeMismatch
 	}
 	if !group.AllowBatchImageGeneration {
@@ -1131,10 +1134,11 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 	if accountMultiplier < 0 {
 		accountMultiplier = 0
 	}
-	if owner.Membership != nil {
+	if owner.Membership != nil && !isSubsiteOwnerMembership(owner.Membership) {
 		groupMultiplier *= owner.Membership.Discount
 	}
-	standardUnitPrice := unit * groupMultiplier * accountMultiplier
+	// P1-7：用户售价与分润基数仅由分组/分站倍率与批处理折扣决定，不得将上游账号成本倍率 accountMultiplier 错乘进用户售价。
+	standardUnitPrice := unit * groupMultiplier
 	billableUnitPrice := standardUnitPrice * discountMultiplier
 	holdUnitPrice := standardUnitPrice * holdMultiplier
 	return &BatchImagePricingSnapshot{

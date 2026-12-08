@@ -67,6 +67,7 @@ type Subsite struct {
 	ModelPlazaDescription        string     `json:"model_plaza_description"`
 	ShowMainAnnouncements        bool       `json:"show_main_announcements"`
 	AutoApproveDomains           bool       `json:"auto_approve_domains"`
+	AutoFollowMainPriceIncrease  bool       `json:"auto_follow_main_price_increase"`
 	RebateMode                   string     `json:"rebate_mode"`
 	InviteRebateEnabled          *bool      `json:"invite_rebate_enabled,omitempty"`
 	InviteRebateRatePercent      *float64   `json:"invite_rebate_rate_percent,omitempty"`
@@ -187,6 +188,7 @@ type SubsiteWallet struct {
 	AvailableCommission float64   `json:"available_commission"`
 	TotalEarned         float64   `json:"total_earned"`
 	TotalWithdrawn      float64   `json:"total_withdrawn"`
+	TotalServiceFees    float64   `json:"total_service_fees"`
 	DebtBalance         float64   `json:"debt_balance"`
 	UpdatedAt           time.Time `json:"updated_at"`
 }
@@ -355,8 +357,9 @@ type SubsiteBrandUpdateInput struct {
 	DefaultThemeMode      *string
 	TicketMinBalance      *float64
 	ModelPlazaDescription *string
-	ShowMainAnnouncements *bool
-	StudioEnabled         *bool
+	ShowMainAnnouncements       *bool
+	AutoFollowMainPriceIncrease *bool
+	StudioEnabled               *bool
 	GameEnabled           *bool
 	LoginMediaURL         *string
 	LoginMediaType        *string
@@ -1391,7 +1394,18 @@ func (s *SubsiteService) SuspendSubsite(ctx context.Context, subsiteID, adminID 
 	if err != nil {
 		return nil, err
 	}
-	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.suspend", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{"reason": note}, ip)
+	var escalatedRefunds int64
+	if refEsc, ok := s.repo.(subsiteInactiveRefundEscalator); ok {
+		if n, escErr := refEsc.EscalatePendingRefundsOnSubsiteInactive(ctx, sub.ID, adminID, "分站暂停，待初审退款自动升级主站超管仲裁："+note); escErr != nil {
+			logger.LegacyPrintf("service.subsite", "SuspendSubsite refund escalation warning: subsite=%d err=%v", sub.ID, escErr)
+		} else {
+			escalatedRefunds = n
+		}
+	}
+	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.suspend", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{
+		"reason":            note,
+		"escalated_refunds": escalatedRefunds,
+	}, ip)
 	s.invalidateClusterCaches(ctx)
 	return sub, nil
 }
@@ -1424,9 +1438,18 @@ func (s *SubsiteService) CloseSubsite(ctx context.Context, subsiteID, adminID in
 			escalatedTickets = n
 		}
 	}
+	var escalatedRefunds int64
+	if refEsc, ok := s.repo.(subsiteInactiveRefundEscalator); ok {
+		if n, escErr := refEsc.EscalatePendingRefundsOnSubsiteInactive(ctx, sub.ID, adminID, "分站关闭，待初审退款自动升级主站超管仲裁："+note); escErr != nil {
+			logger.LegacyPrintf("service.subsite", "CloseSubsite refund escalation warning: subsite=%d err=%v", sub.ID, escErr)
+		} else {
+			escalatedRefunds = n
+		}
+	}
 	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.close", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{
 		"reason":            note,
 		"escalated_tickets": escalatedTickets,
+		"escalated_refunds": escalatedRefunds,
 	}, ip)
 	s.invalidateClusterCaches(ctx)
 	return sub, nil

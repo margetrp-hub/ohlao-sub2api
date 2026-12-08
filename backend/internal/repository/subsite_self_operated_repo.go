@@ -724,7 +724,7 @@ func (r *subsiteSelfOperatedRepository) ListAdminSelfOperatedOverview(
 	ctx context.Context,
 	filter service.AdminSubsiteSelfOperatedFilter,
 ) ([]service.AdminSubsiteSelfOperatedOverviewItem, *pagination.PaginationResult, error) {
-	where := []string{"s.status <> 'closed'"}
+	where := []string{"1=1"}
 	args := []any{}
 	idx := 1
 	if st := strings.TrimSpace(filter.Status); st != "" {
@@ -1350,6 +1350,10 @@ func (r *subsiteSelfOperatedRepository) SettleSelfOperatedBonusUsageAtomic(
 		bonusCharged = bonusBefore
 	}
 	bonusCharged = service.QuantizeUsageBillingAmount(bonusCharged)
+	// Align owner service fee proportionally when bonus balance truncates billed amount.
+	if input.BilledAmount > 0 && bonusCharged < input.BilledAmount && ownerFee > 0 {
+		ownerFee = service.QuantizeUsageBillingAmount(ownerFee * (bonusCharged / input.BilledAmount))
+	}
 	bonusAfter := service.QuantizeUsageBillingAmount(math.Max(0, bonusBefore-bonusCharged))
 
 	var groupPtr *int64
@@ -1421,7 +1425,7 @@ func (r *subsiteSelfOperatedRepository) SettleSelfOperatedBonusUsageAtomic(
 			if _, err := tx.ExecContext(ctx, `
 				UPDATE subsite_wallets
 				SET available_commission = available_commission - $2,
-				    total_withdrawn = total_withdrawn + $2,
+				    total_service_fees = total_service_fees + $2,
 				    updated_at = NOW()
 				WHERE subsite_id = $1
 			`, subsiteID, commDeduct); err != nil {
@@ -1433,13 +1437,16 @@ func (r *subsiteSelfOperatedRepository) SettleSelfOperatedBonusUsageAtomic(
 		needOwnerBal := service.QuantizeUsageBillingAmount(math.Max(0, ownerFee-commDeduct))
 		if needOwnerBal > 0 {
 			var ownerBal float64
-			if err := tx.QueryRowContext(ctx, `
+			ownerErr := tx.QueryRowContext(ctx, `
 				SELECT balance::float8 FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
-			`, ownerUserID).Scan(&ownerBal); err != nil {
-				return nil, err
+			`, ownerUserID).Scan(&ownerBal)
+			if ownerErr != nil && !errors.Is(ownerErr, sql.ErrNoRows) {
+				return nil, ownerErr
 			}
-			balDeduct := math.Min(math.Max(0, ownerBal), needOwnerBal)
-			balDeduct = service.QuantizeUsageBillingAmount(balDeduct)
+			balDeduct := 0.0
+			if ownerErr == nil && ownerBal > 0 {
+				balDeduct = service.QuantizeUsageBillingAmount(math.Min(ownerBal, needOwnerBal))
+			}
 			if balDeduct > 0 {
 				if _, err := tx.ExecContext(ctx, `
 					UPDATE users SET balance = balance - $2, updated_at = NOW()
@@ -1456,14 +1463,15 @@ func (r *subsiteSelfOperatedRepository) SettleSelfOperatedBonusUsageAtomic(
 			shortfall := service.QuantizeUsageBillingAmount(math.Max(0, needOwnerBal-balDeduct))
 			if shortfall > 0 {
 				res.OwnerBalanceExhausted = true
-				if _, err := tx.ExecContext(ctx, `
-					UPDATE subsite_wallets
-					SET debt_balance = debt_balance + $2,
-					    updated_at = NOW()
-					WHERE subsite_id = $1
-				`, subsiteID, shortfall); err != nil {
-					return nil, err
-				}
+			}
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE subsite_wallets
+				SET debt_balance = debt_balance + $2,
+				    total_service_fees = total_service_fees + $3,
+				    updated_at = NOW()
+				WHERE subsite_id = $1
+			`, subsiteID, shortfall, needOwnerBal); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -1476,12 +1484,13 @@ func (r *subsiteSelfOperatedRepository) SettleSelfOperatedBonusUsageAtomic(
 		VALUES ($1, 'self_operated_bonus_fee', $2, $3, $4, 'personal', $5, $6, $7, 'settled', $8, $9)
 		ON CONFLICT (source_type, source_ref_id) DO NOTHING
 	`, subsiteID, input.RequestID, input.UserID, nullableInt64(groupPtr),
-		input.BilledAmount, ownerFee, -ownerFee, note, now,
+		bonusCharged, ownerFee, -ownerFee, note, now,
 	); err != nil {
 		return nil, err
 	}
 
-	if err := upsertSubsiteSelfOperatedUsageStatsTx(ctx, tx, subsiteID, now, input.TotalTokens, input.BilledAmount, ownerFee, 0); err != nil {
+	// Bonus credits are zero-cost virtual credits; do not inflate cash billed_amount in subsite daily/hourly stats.
+	if err := upsertSubsiteSelfOperatedUsageStatsTx(ctx, tx, subsiteID, now, input.TotalTokens, 0, ownerFee, 0); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

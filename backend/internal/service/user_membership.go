@@ -263,6 +263,10 @@ func (s *UsageService) SaveMembershipTiers(ctx context.Context, tiers []Membersh
 	return err
 }
 
+func isSubsiteOwnerMembership(m *MembershipTier) bool {
+	return m != nil && m.Name == "分站站长"
+}
+
 // Request-local key copies carry the exact tier through group fallback and async
 // billing. Auth-cache objects and supplier/account cost multipliers stay untouched.
 func membershipDiscount(key *APIKey) float64 {

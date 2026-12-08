@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -55,6 +56,9 @@ func (s *PromoService) ValidatePromoCode(ctx context.Context, code string) (*Pro
 	if code == "" {
 		return nil, nil // 空码不报错，直接返回
 	}
+	if _, isSubsite := SubsiteTenantFromContext(ctx); isSubsite {
+		return nil, ErrPromoCodeInvalid
+	}
 
 	promoCode, err := s.promoRepo.GetByCode(ctx, code)
 	if err != nil {
@@ -92,6 +96,21 @@ func (s *PromoService) ApplyPromoCode(ctx context.Context, userID int64, code st
 	code = strings.TrimSpace(code)
 	if code == "" {
 		return nil
+	}
+	if _, isSubsite := SubsiteTenantFromContext(ctx); isSubsite {
+		return ErrPromoCodeInvalid
+	}
+	if s.entClient != nil && userID > 0 {
+		if rows, qErr := s.entClient.QueryContext(ctx, `SELECT subsite_id FROM users WHERE id = $1 AND deleted_at IS NULL`, userID); qErr == nil {
+			var sid sql.NullInt64
+			if rows.Next() {
+				_ = rows.Scan(&sid)
+			}
+			_ = rows.Close()
+			if sid.Valid && sid.Int64 > 0 {
+				return ErrPromoCodeInvalid
+			}
+		}
 	}
 
 	// 开启事务

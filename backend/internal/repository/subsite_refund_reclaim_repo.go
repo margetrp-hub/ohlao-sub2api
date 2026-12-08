@@ -14,8 +14,84 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
+// consumeFrozenCommissionLedgerTx marks up to `amount` of currently frozen commission ledger rows
+// as reversed (incrementing reversed_amount and transitioning fully reversed rows to 'reversed')
+// so that later ThawDueCommissionsAtomic runs never resurrect clawed-back or admin-debited frozen funds.
+func consumeFrozenCommissionLedgerTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	subsiteID int64,
+	amount float64,
+) (float64, error) {
+	rem := service.QuantizeUsageBillingAmount(amount)
+	if rem <= 1e-9 || subsiteID <= 0 {
+		return 0, nil
+	}
+	type frozenRow struct {
+		id          int64
+		spread      float64
+		reversedAmt float64
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id, spread_amount::float8, reversed_amount::float8
+		FROM subsite_commission_ledger
+		WHERE subsite_id = $1
+		  AND status = 'frozen'
+		  AND spread_amount > reversed_amount
+		ORDER BY created_at ASC, id ASC
+		FOR UPDATE
+	`, subsiteID)
+	if err != nil {
+		return 0, err
+	}
+	var list []frozenRow
+	for rows.Next() {
+		var r frozenRow
+		if scanErr := rows.Scan(&r.id, &r.spread, &r.reversedAmt); scanErr != nil {
+			_ = rows.Close()
+			return 0, scanErr
+		}
+		list = append(list, r)
+	}
+	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+
+	var consumed float64
+	for _, r := range list {
+		if rem <= 1e-9 {
+			break
+		}
+		avail := service.QuantizeUsageBillingAmount(math.Max(0, r.spread-r.reversedAmt))
+		if avail <= 1e-9 {
+			continue
+		}
+		take := service.QuantizeUsageBillingAmount(math.Min(avail, rem))
+		if take <= 0 {
+			continue
+		}
+		newRev := service.QuantizeUsageBillingAmount(r.reversedAmt + take)
+		newStatus := "frozen"
+		if newRev+1e-9 >= r.spread {
+			newRev = r.spread
+			newStatus = "reversed"
+		}
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE subsite_commission_ledger
+			SET reversed_amount = $2, status = $3
+			WHERE id = $1
+		`, r.id, newRev, newStatus); err != nil {
+			return consumed, err
+		}
+		consumed = service.QuantizeUsageBillingAmount(consumed + take)
+		rem = service.QuantizeUsageBillingAmount(math.Max(0, rem-take))
+	}
+	return consumed, nil
+}
+
 // deductSubsiteWalletCascadeTx applies the unified 4-level clawback cascade inside an active tx:
-// 1. subsite_wallets.frozen_commission (unrestricted to single entry)
+// 1. subsite_wallets.frozen_commission (syncing any excess beyond alreadyReversedFrozen into frozen ledger rows)
 // 2. subsite_wallets.available_commission
 // 3. owner's main-site users.balance (down to 0)
 // 4. subsite_wallets.debt_balance (freezes subsequent withdrawals & self-operated usage)
@@ -24,6 +100,7 @@ func deductSubsiteWalletCascadeTx(
 	tx *sql.Tx,
 	subsiteID int64,
 	amount float64,
+	alreadyReversedFrozen float64,
 ) (ownerUserID int64, dFrozen, dAvail, dOwnerBal, dDebt float64, err error) {
 	amount = service.QuantizeUsageBillingAmount(amount)
 	if amount <= 0 {
@@ -53,6 +130,14 @@ func deductSubsiteWalletCascadeTx(
 		dFrozen = service.QuantizeUsageBillingAmount(math.Min(frozen, rem))
 		frozen = service.QuantizeUsageBillingAmount(math.Max(0, frozen-dFrozen))
 		rem = service.QuantizeUsageBillingAmount(math.Max(0, rem-dFrozen))
+		// Any frozen wallet deduction not already reflected on reversed frozen ledger rows
+		// must be propagated to other frozen ledger rows so scheduled thaw cannot resurrect funds.
+		extraFrozenToConsume := service.QuantizeUsageBillingAmount(math.Max(0, dFrozen-math.Max(0, alreadyReversedFrozen)))
+		if extraFrozenToConsume > 1e-9 {
+			if _, err = consumeFrozenCommissionLedgerTx(ctx, tx, subsiteID, extraFrozenToConsume); err != nil {
+				return 0, 0, 0, 0, 0, err
+			}
+		}
 	}
 	// Level 2: Available commission
 	if rem > 0 && available > 0 {
@@ -128,6 +213,7 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 	}
 	sid := subsiteID.Int64
 	res := &service.SubsiteOrderRefundReversalResult{SubsiteID: sid}
+	var alreadyReversedFrozen float64
 
 	// Step 1: Reverse invite_rebate proportionally to cumulative refunded amount
 	var rebateLedgerID int64
@@ -180,6 +266,9 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 						return nil, err
 					}
 					res.RebateReversed = targetDelta
+					if origStatus == "frozen" {
+						alreadyReversedFrozen = service.QuantizeUsageBillingAmount(alreadyReversedFrozen + targetDelta)
+					}
 				}
 			}
 		}
@@ -200,10 +289,8 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 			WHERE source_type = 'refund_reversal' AND source_ref_id = $1
 		`, usageRevRef).Scan(&existingRev)
 		if errors.Is(checkErr, sql.ErrNoRows) {
-			since := time.Now().UTC().Add(-90 * 24 * time.Hour)
-			if input.OrderPaidAt != nil && !input.OrderPaidAt.IsZero() {
-				since = input.OrderPaidAt.UTC().Add(-1 * time.Minute)
-			}
+			// Scan all un-reversed usage & self-operated commissions for this user on this subsite
+			// in reverse chronological order (no OrderPaidAt cutoff, closing the multi-order pre-consume bypass).
 			type ledgerRow struct {
 				id           int64
 				sourceType   string
@@ -218,12 +305,11 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 				WHERE subsite_id = $1
 				  AND user_id = $2
 				  AND source_type IN ('usage', 'batch_image', 'ws', 'tool', 'self_operated_usage')
-				  AND created_at >= $3
 				  AND spread_amount > reversed_amount
 				  AND billed_amount > 0
-				ORDER BY created_at ASC, id ASC
+				ORDER BY created_at DESC, id DESC
 				FOR UPDATE
-			`, sid, input.UserID, since)
+			`, sid, input.UserID)
 			if qErr != nil {
 				return nil, qErr
 			}
@@ -283,6 +369,9 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 				} else {
 					spreadRevTotal = service.QuantizeUsageBillingAmount(spreadRevTotal + revThis)
 				}
+				if c.status == "frozen" {
+					alreadyReversedFrozen = service.QuantizeUsageBillingAmount(alreadyReversedFrozen + revThis)
+				}
 			}
 
 			usageTotal := service.QuantizeUsageBillingAmount(spreadRevTotal + selfOpRevTotal)
@@ -314,7 +403,7 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 	totalToDeduct := service.QuantizeUsageBillingAmount(res.RebateReversed + res.UsageSpreadReversed + res.SelfOperatedReversed)
 	res.TotalReversed = totalToDeduct
 	if totalToDeduct > 0 {
-		ownerID, dFrozen, dAvail, dOwnerBal, dDebt, dErr := deductSubsiteWalletCascadeTx(ctx, tx, sid, totalToDeduct)
+		ownerID, dFrozen, dAvail, dOwnerBal, dDebt, dErr := deductSubsiteWalletCascadeTx(ctx, tx, sid, totalToDeduct, alreadyReversedFrozen)
 		if dErr != nil {
 			return nil, dErr
 		}
@@ -325,13 +414,18 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 		res.AddedDebt = dDebt
 	}
 
-	if input.DeltaRefundAmount > 0 {
-		today := time.Now().UTC().Format("2006-01-02")
+	if input.DeltaRefundAmount > 0 || totalToDeduct > 0 {
+		bucketDate := time.Now().UTC().Format("2006-01-02")
+		if input.OrderPaidAt != nil && !input.OrderPaidAt.IsZero() {
+			bucketDate = input.OrderPaidAt.UTC().Format("2006-01-02")
+		}
 		_, _ = tx.ExecContext(ctx, `
 			UPDATE subsite_usage_daily
-			SET recharge_amount = GREATEST(0, recharge_amount - $3), updated_at = NOW()
+			SET recharge_amount = GREATEST(0, recharge_amount - $3),
+			    spread_amount = GREATEST(0, spread_amount - $4),
+			    updated_at = NOW()
 			WHERE subsite_id = $1 AND bucket_date = $2::date
-		`, sid, today, service.QuantizeUsageBillingAmount(input.DeltaRefundAmount))
+		`, sid, bucketDate, service.QuantizeUsageBillingAmount(math.Max(0, input.DeltaRefundAmount)), totalToDeduct)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -340,93 +434,208 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 	return res, nil
 }
 
+type subsiteReclaimBreakdown struct {
+	userBal         float64
+	codesWallet     float64
+	codesBal        float64
+	transfersWallet float64
+	transfersBal    float64
+	reclaimedTotal  float64
+	reclaimedWallet float64
+	reclaimedBal    float64
+	remSubBal       float64
+	remSubCommBal   float64
+	bonusBal        float64
+}
+
+type subsiteSQLQuerier interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+// querySubsiteUserReclaimBreakdown computes both historical issuance totals AND the exact
+// timeline-replayed remaining unconsumed owner-issued balance buckets (remSubBal, remSubCommBal).
+// Consumption prioritizes depleting owner-issued buckets first so a subsite owner can never
+// reclaim funds that the user self-recharged or received from main-site adjustments after spending
+// previously issued owner funds, while still allowing immediate reclaim of mistaken transfers.
 func querySubsiteUserReclaimBreakdown(
 	ctx context.Context,
-	q interface {
-		QueryRowContext(context.Context, string, ...any) *sql.Row
-	},
+	q subsiteSQLQuerier,
 	subsiteID, targetUserID int64,
-) (userBal, codesWallet, codesBal, transfersWallet, transfersBal, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal float64, err error) {
+) (*subsiteReclaimBreakdown, error) {
+	b := &subsiteReclaimBreakdown{}
 	var targetSub sql.NullInt64
-	if err = q.QueryRowContext(ctx, `
+	if err := q.QueryRowContext(ctx, `
 		SELECT subsite_id, balance::float8
 		FROM users
 		WHERE id = $1 AND deleted_at IS NULL AND role = 'user'
-	`, targetUserID).Scan(&targetSub, &userBal); err != nil {
+	`, targetUserID).Scan(&targetSub, &b.userBal); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return 0, 0, 0, 0, 0, 0, 0, 0, 0, service.ErrSubsiteTargetUserNotFound
+			return nil, service.ErrSubsiteTargetUserNotFound
 		}
-		return 0, 0, 0, 0, 0, 0, 0, 0, 0, err
+		return nil, err
 	}
 	if !targetSub.Valid || targetSub.Int64 != subsiteID {
-		return 0, 0, 0, 0, 0, 0, 0, 0, 0, service.ErrSubsiteTargetUserNotFound
+		return nil, service.ErrSubsiteTargetUserNotFound
 	}
 
-	if err = q.QueryRowContext(ctx, `
+	if err := q.QueryRowContext(ctx, `
 		SELECT
 			COALESCE(SUM(CASE WHEN UPPER(code) LIKE 'SW-%' THEN value ELSE 0 END), 0)::float8,
 			COALESCE(SUM(CASE WHEN UPPER(code) LIKE 'SB-%' THEN value ELSE 0 END), 0)::float8
 		FROM redeem_codes
-		WHERE subsite_id = $1 AND used_by = $2 AND status = 'used' AND type = 'balance'
-	`, subsiteID, targetUserID).Scan(&codesWallet, &codesBal); err != nil {
-		return 0, 0, 0, 0, 0, 0, 0, 0, 0, err
+		WHERE subsite_id = $1 AND used_by = $2 AND status = 'used' AND type = 'balance' AND value > 0
+	`, subsiteID, targetUserID).Scan(&b.codesWallet, &b.codesBal); err != nil {
+		return nil, err
 	}
 
-	if err = q.QueryRowContext(ctx, `
+	if err := q.QueryRowContext(ctx, `
 		SELECT
 			COALESCE(SUM(CASE WHEN funding_scope = 'balance' THEN 0 ELSE billed_amount END), 0)::float8,
 			COALESCE(SUM(CASE WHEN funding_scope = 'balance' THEN billed_amount ELSE 0 END), 0)::float8
 		FROM subsite_commission_ledger
-		WHERE subsite_id = $1 AND user_id = $2 AND source_type = 'sub_user_transfer'
-	`, subsiteID, targetUserID).Scan(&transfersWallet, &transfersBal); err != nil {
-		return 0, 0, 0, 0, 0, 0, 0, 0, 0, err
+		WHERE subsite_id = $1 AND user_id = $2 AND source_type = 'sub_user_transfer' AND billed_amount > 0
+	`, subsiteID, targetUserID).Scan(&b.transfersWallet, &b.transfersBal); err != nil {
+		return nil, err
 	}
 
-	if err = q.QueryRowContext(ctx, `
+	if err := q.QueryRowContext(ctx, `
 		SELECT
 			COALESCE(SUM(amount), 0)::float8,
 			COALESCE(SUM(returned_to_wallet), 0)::float8,
 			COALESCE(SUM(returned_to_balance), 0)::float8
 		FROM subsite_balance_reclaims
 		WHERE subsite_id = $1 AND target_user_id = $2
-	`, subsiteID, targetUserID).Scan(&reclaimedTotal, &reclaimedWallet, &reclaimedBal); err != nil {
-		return 0, 0, 0, 0, 0, 0, 0, 0, 0, err
+	`, subsiteID, targetUserID).Scan(&b.reclaimedTotal, &b.reclaimedWallet, &b.reclaimedBal); err != nil {
+		return nil, err
 	}
 
 	_ = q.QueryRowContext(ctx, `
 		SELECT COALESCE(balance, 0)::float8
 		FROM subsite_bonus_wallets
 		WHERE subsite_id = $1 AND user_id = $2
-	`, subsiteID, targetUserID).Scan(&bonusBal)
-	return userBal, codesWallet, codesBal, transfersWallet, transfersBal, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal, nil
+	`, subsiteID, targetUserID).Scan(&b.bonusBal)
+
+	// Replay chronological owner issues, reclaims, and user cash balance consumption.
+	rows, err := q.QueryContext(ctx, `
+		SELECT kind, amount_bal, amount_wallet
+		FROM (
+			SELECT COALESCE(used_at, created_at) AS ts, 1 AS prio, 'issue' AS kind,
+			       CASE WHEN UPPER(code) LIKE 'SB-%' THEN value::float8 ELSE 0::float8 END AS amount_bal,
+			       CASE WHEN UPPER(code) LIKE 'SW-%' THEN value::float8 ELSE 0::float8 END AS amount_wallet
+			FROM redeem_codes
+			WHERE subsite_id = $1 AND used_by = $2 AND status = 'used' AND type = 'balance' AND value > 0
+			UNION ALL
+			SELECT created_at AS ts, 1 AS prio, 'issue' AS kind,
+			       CASE WHEN funding_scope = 'balance' THEN billed_amount::float8 ELSE 0::float8 END AS amount_bal,
+			       CASE WHEN funding_scope = 'balance' THEN 0::float8 ELSE billed_amount::float8 END AS amount_wallet
+			FROM subsite_commission_ledger
+			WHERE subsite_id = $1 AND user_id = $2 AND source_type = 'sub_user_transfer' AND billed_amount > 0
+			UNION ALL
+			SELECT created_at AS ts, 2 AS prio, 'reclaim' AS kind,
+			       returned_to_balance::float8 AS amount_bal,
+			       returned_to_wallet::float8 AS amount_wallet
+			FROM subsite_balance_reclaims
+			WHERE subsite_id = $1 AND target_user_id = $2
+			UNION ALL
+			SELECT ul.created_at AS ts, 3 AS prio, 'consume' AS kind,
+			       ul.actual_cost::float8 AS amount_bal,
+			       0::float8 AS amount_wallet
+			FROM usage_logs ul
+			LEFT JOIN groups g ON g.id = ul.group_id
+			WHERE ul.user_id = $2
+			  AND ul.billing_type = 0
+			  AND ul.actual_cost > 0
+			  AND COALESCE(g.subsite_funding_mode, '') <> 'bonus_only'
+		) ev
+		ORDER BY ts ASC, prio ASC
+	`, subsiteID, targetUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var subBal, subCommBal float64
+	for rows.Next() {
+		var kind string
+		var amtBal, amtWallet float64
+		if scanErr := rows.Scan(&kind, &amtBal, &amtWallet); scanErr != nil {
+			return nil, scanErr
+		}
+		switch kind {
+		case "issue":
+			if amtBal > 0 {
+				subBal += amtBal
+			}
+			if amtWallet > 0 {
+				subCommBal += amtWallet
+			}
+		case "reclaim":
+			// Prefer decrementing each matching source bucket; spill over if legacy proportions differed.
+			if amtBal > 0 {
+				take := math.Min(subBal, amtBal)
+				subBal -= take
+				if rem := amtBal - take; rem > 0 {
+					subCommBal = math.Max(0, subCommBal-rem)
+				}
+			}
+			if amtWallet > 0 {
+				take := math.Min(subCommBal, amtWallet)
+				subCommBal -= take
+				if rem := amtWallet - take; rem > 0 {
+					subBal = math.Max(0, subBal-rem)
+				}
+			}
+		case "consume":
+			spent := amtBal
+			totalIssued := subBal + subCommBal
+			if spent <= 0 || totalIssued <= 0 {
+				continue
+			}
+			if spent >= totalIssued {
+				subBal = 0
+				subCommBal = 0
+			} else {
+				ratioBal := subBal / totalIssued
+				dBal := spent * ratioBal
+				dComm := spent - dBal
+				subBal = math.Max(0, subBal-dBal)
+				subCommBal = math.Max(0, subCommBal-dComm)
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	b.remSubBal = service.QuantizeUsageBillingAmount(math.Max(0, subBal))
+	b.remSubCommBal = service.QuantizeUsageBillingAmount(math.Max(0, subCommBal))
+	return b, nil
 }
 
 func (r *subsiteRepository) GetSubsiteUserReclaimable(
 	ctx context.Context,
 	subsiteID, targetUserID int64,
 ) (*service.SubsiteUserReclaimableView, error) {
-	userBal, codesWallet, codesBal, transfersWallet, transfersBal, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal, err :=
-		querySubsiteUserReclaimBreakdown(ctx, r.db, subsiteID, targetUserID)
+	b, err := querySubsiteUserReclaimBreakdown(ctx, r.db, subsiteID, targetUserID)
 	if err != nil {
 		return nil, err
 	}
-	transfers := transfersWallet + transfersBal
-	walletRem := service.QuantizeUsageBillingAmount(math.Max(0, (codesWallet+transfersWallet)-reclaimedWallet))
-	balanceRem := service.QuantizeUsageBillingAmount(math.Max(0, (codesBal+transfersBal)-reclaimedBal))
-	reclaimNet := service.QuantizeUsageBillingAmount(math.Max(0, (codesWallet+codesBal+transfers)-reclaimedTotal))
-	maxReclaim := service.QuantizeUsageBillingAmount(math.Max(0, math.Min(math.Max(0, userBal), reclaimNet)))
+	transfers := b.transfersWallet + b.transfersBal
+	reclaimNet := service.QuantizeUsageBillingAmount(math.Max(0, b.remSubBal+b.remSubCommBal))
+	maxReclaim := service.QuantizeUsageBillingAmount(math.Max(0, math.Min(math.Max(0, b.userBal), reclaimNet)))
 	return &service.SubsiteUserReclaimableView{
 		UserID:                targetUserID,
-		UserBalance:           service.QuantizeUsageBillingAmount(userBal),
-		IssuedCodesWallet:     service.QuantizeUsageBillingAmount(codesWallet),
-		IssuedCodesBalance:    service.QuantizeUsageBillingAmount(codesBal),
+		UserBalance:           service.QuantizeUsageBillingAmount(b.userBal),
+		IssuedCodesWallet:     service.QuantizeUsageBillingAmount(b.codesWallet),
+		IssuedCodesBalance:    service.QuantizeUsageBillingAmount(b.codesBal),
 		IssuedTransfers:       service.QuantizeUsageBillingAmount(transfers),
-		AlreadyReclaimed:      service.QuantizeUsageBillingAmount(reclaimedTotal),
+		AlreadyReclaimed:      service.QuantizeUsageBillingAmount(b.reclaimedTotal),
 		ReclaimableNet:        reclaimNet,
 		MaxReclaimableBalance: maxReclaim,
-		WalletFundedRemaining: walletRem,
-		BalanceFundedRemain:   balanceRem,
-		BonusBalance:          service.QuantizeUsageBillingAmount(bonusBal),
+		WalletFundedRemaining: b.remSubCommBal,
+		BalanceFundedRemain:   b.remSubBal,
+		BonusBalance:          service.QuantizeUsageBillingAmount(b.bonusBal),
 	}, nil
 }
 
@@ -442,66 +651,7 @@ func (r *subsiteRepository) ReclaimSubsiteUserBalanceAtomic(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Lock both user rows in deterministic ID order to avoid deadlocks.
-	firstID, secondID := targetUserID, ownerUserID
-	if firstID > secondID {
-		firstID, secondID = secondID, firstID
-	}
-	for _, uid := range []int64{firstID, secondID} {
-		var tmpID int64
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, uid).Scan(&tmpID); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return nil, service.ErrSubsiteTargetUserNotFound
-			}
-			return nil, err
-		}
-	}
-
-	userBal, codesWallet, codesBal, transfersWallet, transfersBal, reclaimedTotal, _, reclaimedBal, _, err :=
-		querySubsiteUserReclaimBreakdown(ctx, tx, subsiteID, targetUserID)
-	if err != nil {
-		return nil, err
-	}
-	reclaimNet := service.QuantizeUsageBillingAmount(math.Max(0, (codesWallet+codesBal+transfersWallet+transfersBal)-reclaimedTotal))
-	maxReclaim := service.QuantizeUsageBillingAmount(math.Max(0, math.Min(math.Max(0, userBal), reclaimNet)))
-	if amount > maxReclaim+1e-6 {
-		return nil, service.ErrSubsiteInsufficientBalance
-	}
-
-	// Split return back to original funding sources:
-	// balance-funded portion first up to remaining SB- codes + balance-funded transfers, remainder to commission wallet.
-	remBalancePool := service.QuantizeUsageBillingAmount(math.Max(0, (codesBal+transfersBal)-reclaimedBal))
-	returnToBalance := service.QuantizeUsageBillingAmount(math.Min(amount, remBalancePool))
-	returnToWallet := service.QuantizeUsageBillingAmount(math.Max(0, amount-returnToBalance))
-
-	var newTargetBalance float64
-	if err := tx.QueryRowContext(ctx, `
-		UPDATE users
-		SET balance = balance - $2, updated_at = NOW()
-		WHERE id = $1 AND deleted_at IS NULL AND balance >= $2
-		RETURNING balance::float8
-	`, targetUserID, amount).Scan(&newTargetBalance); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, service.ErrSubsiteInsufficientBalance
-		}
-		return nil, err
-	}
-
-	var newOwnerBalance float64
-	if returnToBalance > 0 {
-		if err := tx.QueryRowContext(ctx, `
-			UPDATE users
-			SET balance = balance + $2, updated_at = NOW()
-			WHERE id = $1 AND deleted_at IS NULL
-			RETURNING balance::float8
-		`, ownerUserID, returnToBalance).Scan(&newOwnerBalance); err != nil {
-			return nil, err
-		}
-	} else {
-		_ = tx.QueryRowContext(ctx, `SELECT balance::float8 FROM users WHERE id = $1`, ownerUserID).Scan(&newOwnerBalance)
-	}
-
-	// Ensure wallet exists & credit wallet portion (paying down debt_balance first!)
+	// Canonical lock order: lock subsite_wallets FIRST, then lock users in deterministic ID order.
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO subsite_wallets (subsite_id, updated_at) VALUES ($1, NOW())
 		ON CONFLICT (subsite_id) DO NOTHING
@@ -519,16 +669,82 @@ func (r *subsiteRepository) ReclaimSubsiteUserBalanceAtomic(
 		return nil, err
 	}
 
-	var debtRepaid float64
-	if returnToWallet > 0 {
-		remWalletCredit := returnToWallet
-		if w.DebtBalance > 0 {
-			debtRepaid = service.QuantizeUsageBillingAmount(math.Min(w.DebtBalance, remWalletCredit))
-			w.DebtBalance = service.QuantizeUsageBillingAmount(math.Max(0, w.DebtBalance-debtRepaid))
-			remWalletCredit = service.QuantizeUsageBillingAmount(math.Max(0, remWalletCredit-debtRepaid))
+	firstID, secondID := targetUserID, ownerUserID
+	if firstID > secondID {
+		firstID, secondID = secondID, firstID
+	}
+	for _, uid := range []int64{firstID, secondID} {
+		var tmpID int64
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, uid).Scan(&tmpID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, service.ErrSubsiteTargetUserNotFound
+			}
+			return nil, err
 		}
+	}
+
+	b, err := querySubsiteUserReclaimBreakdown(ctx, tx, subsiteID, targetUserID)
+	if err != nil {
+		return nil, err
+	}
+	reclaimNet := service.QuantizeUsageBillingAmount(math.Max(0, b.remSubBal+b.remSubCommBal))
+	maxReclaim := service.QuantizeUsageBillingAmount(math.Max(0, math.Min(math.Max(0, b.userBal), reclaimNet)))
+	if amount > maxReclaim+1e-6 {
+		return nil, service.ErrSubsiteInsufficientBalance
+	}
+
+	// Split return back to original funding sources based on timeline-replayed unconsumed buckets.
+	returnToBalanceOrig := service.QuantizeUsageBillingAmount(math.Min(amount, b.remSubBal))
+	returnToWalletOrig := service.QuantizeUsageBillingAmount(math.Max(0, amount-returnToBalanceOrig))
+
+	var newTargetBalance float64
+	if err := tx.QueryRowContext(ctx, `
+		UPDATE users
+		SET balance = balance - $2, updated_at = NOW()
+		WHERE id = $1 AND deleted_at IS NULL AND balance >= $2
+		RETURNING balance::float8
+	`, targetUserID, amount).Scan(&newTargetBalance); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrSubsiteInsufficientBalance
+		}
+		return nil, err
+	}
+
+	// All reclaimed funds repay debt_balance first (both wallet-funded and balance-funded portions)
+	// before crediting commission wallet or owner main-site balance.
+	var debtRepaid float64
+	remWalletCredit := returnToWalletOrig
+	if w.DebtBalance > 0 && remWalletCredit > 0 {
+		d := service.QuantizeUsageBillingAmount(math.Min(w.DebtBalance, remWalletCredit))
+		debtRepaid = service.QuantizeUsageBillingAmount(debtRepaid + d)
+		w.DebtBalance = service.QuantizeUsageBillingAmount(math.Max(0, w.DebtBalance-d))
+		remWalletCredit = service.QuantizeUsageBillingAmount(math.Max(0, remWalletCredit-d))
+	}
+	remBalanceCredit := returnToBalanceOrig
+	if w.DebtBalance > 0 && remBalanceCredit > 0 {
+		d := service.QuantizeUsageBillingAmount(math.Min(w.DebtBalance, remBalanceCredit))
+		debtRepaid = service.QuantizeUsageBillingAmount(debtRepaid + d)
+		w.DebtBalance = service.QuantizeUsageBillingAmount(math.Max(0, w.DebtBalance-d))
+		remBalanceCredit = service.QuantizeUsageBillingAmount(math.Max(0, remBalanceCredit-d))
+	}
+
+	var newOwnerBalance float64
+	if remBalanceCredit > 0 {
+		if err := tx.QueryRowContext(ctx, `
+			UPDATE users
+			SET balance = balance + $2, updated_at = NOW()
+			WHERE id = $1 AND deleted_at IS NULL
+			RETURNING balance::float8
+		`, ownerUserID, remBalanceCredit).Scan(&newOwnerBalance); err != nil {
+			return nil, err
+		}
+	} else {
+		_ = tx.QueryRowContext(ctx, `SELECT balance::float8 FROM users WHERE id = $1`, ownerUserID).Scan(&newOwnerBalance)
+	}
+
+	if remWalletCredit > 0 || debtRepaid > 0 || returnToWalletOrig > 0 {
 		w.AvailableCommission = service.QuantizeUsageBillingAmount(w.AvailableCommission + remWalletCredit)
-		w.TotalWithdrawn = service.QuantizeUsageBillingAmount(math.Max(0, w.TotalWithdrawn-returnToWallet))
+		w.TotalWithdrawn = service.QuantizeUsageBillingAmount(math.Max(0, w.TotalWithdrawn-returnToWalletOrig))
 		if err := tx.QueryRowContext(ctx, `
 			UPDATE subsite_wallets
 			SET available_commission = $2,
@@ -552,33 +768,37 @@ func (r *subsiteRepository) ReclaimSubsiteUserBalanceAtomic(
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
 		ON CONFLICT (ref_id) DO NOTHING
 		RETURNING id
-	`, subsiteID, ownerUserID, targetUserID, amount, returnToWallet, returnToBalance, reason, refID).Scan(&reclaimID); err != nil {
+	`, subsiteID, ownerUserID, targetUserID, amount, returnToWalletOrig, returnToBalanceOrig, reason, refID).Scan(&reclaimID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, service.ErrSubsiteInvalidInput
 		}
 		return nil, err
 	}
 
-	// Record commission ledger entry for full audit trail
+	// Record commission ledger entry with clean column semantics (platform_cost=0, spread_amount=wallet net credit).
+	ledgerNote := fmt.Sprintf("回收下级余额 $%.4f（退回佣金 $%.4f，退回主站余额 $%.4f，抵扣欠款 $%.4f）| %s",
+		amount, remWalletCredit, remBalanceCredit, debtRepaid, reason)
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO subsite_commission_ledger
 			(subsite_id, source_type, source_ref_id, user_id, funding_scope,
 			 billed_amount, platform_cost, spread_amount, status, note, created_at)
-		VALUES ($1, 'sub_user_reclaim', $2, $3, 'sub_user', $4, $5, $6, 'settled', $7, NOW())
+		VALUES ($1, 'sub_user_reclaim', $2, $3, 'sub_user', $4, 0, $5, 'settled', $6, NOW())
 		ON CONFLICT (source_type, source_ref_id) DO NOTHING
-	`, subsiteID, refID, targetUserID, amount, returnToBalance, returnToWallet, reason); err != nil {
+	`, subsiteID, refID, targetUserID, amount, remWalletCredit, ledgerNote); err != nil {
 		return nil, err
 	}
 
-	// Write a visible negative balance adjustment ledger code for the downstream user's billing history
+	// Write a visible negative balance adjustment ledger code scoped to the subsite for user history.
 	var rnd [8]byte
 	_, _ = rand.Read(rnd[:])
 	adjCode := "SRCL-" + strings.ToUpper(hex.EncodeToString(rnd[:]))
 	nowUTC := time.Now().UTC()
-	_, _ = tx.ExecContext(ctx, `
-		INSERT INTO redeem_codes (code, type, value, status, used_by, used_at, notes, created_at)
-		VALUES ($1, $2, $3, 'used', $4, $5, $6, $5)
-	`, adjCode, service.AdjustmentTypeAdminBalance, -amount, targetUserID, nowUTC, "分站回收余额: "+reason)
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO redeem_codes (subsite_id, code, type, value, status, used_by, used_at, notes, created_at)
+		VALUES ($1, $2, $3, $4, 'used', $5, $6, $7, $6)
+	`, subsiteID, adjCode, service.AdjustmentTypeAdminBalance, -amount, targetUserID, nowUTC, "分站回收余额: "+reason); err != nil {
+		return nil, err
+	}
 
 	if err := tx.Commit(); err != nil {
 		return nil, err
@@ -586,8 +806,8 @@ func (r *subsiteRepository) ReclaimSubsiteUserBalanceAtomic(
 	return &service.SubsiteBalanceReclaimResult{
 		TargetUserID:      targetUserID,
 		ReclaimedAmount:   amount,
-		ReturnedToWallet:  returnToWallet,
-		ReturnedToBalance: returnToBalance,
+		ReturnedToWallet:  remWalletCredit,
+		ReturnedToBalance: remBalanceCredit,
 		DebtRepaid:        debtRepaid,
 		NewTargetBalance:  service.QuantizeUsageBillingAmount(newTargetBalance),
 		NewOwnerBalance:   service.QuantizeUsageBillingAmount(newOwnerBalance),
@@ -734,4 +954,31 @@ func (r *subsiteRepository) EscalateOpenTicketsOnSubsiteClose(
 		return 0, err
 	}
 	return int64(len(ids)), nil
+}
+
+// EscalatePendingRefundsOnSubsiteInactive immediately escalates all pending_subsite refund requests
+// to main-site super admin arbitration when a subsite is suspended or closed so users are never stuck for 48h.
+func (r *subsiteRepository) EscalatePendingRefundsOnSubsiteInactive(
+	ctx context.Context,
+	subsiteID, adminID int64,
+	reason string,
+) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE payment_orders
+		SET subsite_review_status = $2,
+		    subsite_review_deadline_at = NULL,
+		    subsite_review_note = CASE
+		        WHEN COALESCE(subsite_review_note, '') = '' THEN $3
+		        ELSE subsite_review_note || ' | ' || $3
+		    END,
+		    updated_at = NOW()
+		WHERE subsite_id = $1
+		  AND status = 'REFUND_REQUESTED'
+		  AND subsite_review_status = 'pending_subsite'
+	`, subsiteID, service.SubsiteReviewStatusEscalatedToAdmin, reason)
+	if err != nil {
+		return 0, err
+	}
+	aff, _ := res.RowsAffected()
+	return aff, nil
 }

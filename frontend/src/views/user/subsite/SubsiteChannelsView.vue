@@ -103,6 +103,51 @@
               {{ stat.label }} · {{ stat.enabled }}/{{ stat.total }}
             </button>
           </div>
+          <!-- Auto-Follow & Bulk Pricing Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+            <div class="flex items-start gap-2.5">
+              <Toggle
+                :model-value="overview.subsite.auto_follow_main_price_increase ?? true"
+                :disabled="autoFollowSaving || isReadOnly"
+                :class="{ 'pointer-events-none opacity-50': autoFollowSaving || isReadOnly }"
+                @update:model-value="toggleAutoFollowMainIncrease"
+              />
+              <div class="text-xs">
+                <div class="font-medium text-[var(--text)]">{{ t('subsite.workspace.groups.autoFollowLabel') }}</div>
+                <p class="text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.groups.autoFollowHint') }}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.groups.batchPricingLabel') }}:</span>
+              <select
+                v-model="bulkPricingMode"
+                class="input w-44 text-xs"
+                :disabled="isReadOnly"
+                @change="onBulkPricingModeChange"
+              >
+                <option value="markup_percent">{{ t('subsite.workspace.groups.modeMarkupPercent') }}</option>
+                <option value="markup_delta">{{ t('subsite.workspace.groups.modeMarkupDelta') }}</option>
+                <option value="fixed">{{ t('subsite.workspace.groups.modeFixed') }}</option>
+              </select>
+              <input
+                v-if="bulkPricingMode !== 'fixed'"
+                v-model.number="bulkMarkupValue"
+                type="number"
+                min="0"
+                :step="bulkPricingMode === 'markup_percent' ? '1' : '0.05'"
+                class="input w-24 font-mono text-xs"
+                :disabled="isReadOnly"
+              />
+              <button
+                type="button"
+                class="btn btn-secondary px-3 py-1.5 text-xs"
+                :disabled="saving || isReadOnly || !filteredOwnerGroups.length"
+                @click="applyBulkPricingToFiltered"
+              >
+                {{ t('subsite.workspace.groups.applyPricingToFiltered') }}
+              </button>
+            </div>
+          </div>
         </div>
 
         <div v-if="!filteredOwnerGroups.length" class="pearl-account-surface p-8 text-center text-sm text-[var(--muted)]">
@@ -111,7 +156,20 @@
         <div v-for="grp in filteredOwnerGroups" :key="grp.group_id" class="pearl-account-surface p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <div>
-              <h3 class="text-sm font-semibold text-[var(--text)]">{{ grp.group_name }}</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm font-semibold text-[var(--text)]">{{ grp.group_name }}</h3>
+                <span
+                  v-if="grp.floor_breached"
+                  class="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-500"
+                >
+                  {{
+                    t('subsite.workspace.groups.floorBreachedBadge', {
+                      configured: grp.configured_rate ?? grp.rate_multiplier,
+                      floor: grp.platform_base_rate,
+                    })
+                  }}
+                </span>
+              </div>
               <p class="text-xs text-[var(--muted)]">
                 {{ grp.platform }} · {{ t('subsite.workspace.groups.floorLabel') }}: {{ grp.platform_base_rate }}x · {{ t('subsite.workspace.groups.capLabel') }}: {{ grp.max_allowed_rate }}x
               </p>
@@ -125,7 +183,7 @@
               <span>{{ t('subsite.workspace.groups.enabledLabel') }}</span>
             </div>
           </div>
-          <div class="mt-4 grid gap-3 sm:grid-cols-3">
+          <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label :for="`dist-name-${grp.group_id}`" class="mb-1 block text-xs text-[var(--muted)]">
                 {{ t('subsite.workspace.groups.displayName') }}
@@ -133,10 +191,33 @@
               <input :id="`dist-name-${grp.group_id}`" v-model="grp.display_name" type="text" class="input w-full" :disabled="isReadOnly" />
             </div>
             <div>
+              <label :for="`dist-mode-${grp.group_id}`" class="mb-1 block text-xs text-[var(--muted)]">
+                {{ t('subsite.workspace.groups.pricingModeLabel') }}
+              </label>
+              <select
+                :id="`dist-mode-${grp.group_id}`"
+                v-model="grp.pricing_mode"
+                class="input w-full"
+                :disabled="isReadOnly"
+                @change="onGroupPricingModeChange(grp)"
+              >
+                <option value="fixed">{{ t('subsite.workspace.groups.modeFixed') }}</option>
+                <option value="markup_percent">{{ t('subsite.workspace.groups.modeMarkupPercent') }}</option>
+                <option value="markup_delta">{{ t('subsite.workspace.groups.modeMarkupDelta') }}</option>
+              </select>
+            </div>
+            <div>
               <label :for="`dist-rate-${grp.group_id}`" class="mb-1 block text-xs text-[var(--muted)]">
-                {{ t('subsite.workspace.groups.rateMultiplier') }}
+                {{
+                  normalizePricingMode(grp.pricing_mode) === 'markup_percent'
+                    ? t('subsite.workspace.groups.markupPercentLabel')
+                    : normalizePricingMode(grp.pricing_mode) === 'markup_delta'
+                      ? t('subsite.workspace.groups.markupDeltaLabel')
+                      : t('subsite.workspace.groups.rateMultiplier')
+                }}
               </label>
               <input
+                v-if="normalizePricingMode(grp.pricing_mode) === 'fixed'"
                 :id="`dist-rate-${grp.group_id}`"
                 v-model.number="grp.rate_multiplier"
                 type="number"
@@ -147,13 +228,31 @@
                 :class="{ 'border-red-500 focus:border-red-500': isGroupRateInvalid(grp) }"
                 :disabled="isReadOnly"
               />
+              <input
+                v-else
+                :id="`dist-rate-${grp.group_id}`"
+                v-model.number="grp.markup_value"
+                type="number"
+                min="0"
+                :step="normalizePricingMode(grp.pricing_mode) === 'markup_percent' ? '1' : '0.01'"
+                class="input w-full"
+                :class="{ 'border-red-500 focus:border-red-500': isGroupRateInvalid(grp) }"
+                :disabled="isReadOnly"
+                @input="syncDynamicRatePreview(grp)"
+              />
+              <div
+                v-if="normalizePricingMode(grp.pricing_mode) !== 'fixed' && !isGroupRateInvalid(grp)"
+                class="mt-1 font-mono text-[11px] text-[var(--muted)]"
+              >
+                {{ t('subsite.workspace.groups.effectivePreview', { rate: previewEffectiveRate(grp) }) }}
+              </div>
               <div v-if="isGroupRateInvalid(grp)" class="mt-1 flex items-center justify-between gap-2 text-xs text-red-500">
                 <span>{{ t('subsite.workspace.groups.rateOutOfRangeInline', { min: grp.platform_base_rate, max: grp.max_allowed_rate }) }}</span>
                 <button
                   type="button"
                   class="shrink-0 underline hover:opacity-80"
                   :disabled="isReadOnly"
-                  @click="grp.rate_multiplier = grp.platform_base_rate"
+                  @click="resetGroupRateToFloor(grp)"
                 >
                   {{ t('subsite.workspace.groups.resetToFloor') }}
                 </button>
@@ -631,6 +730,7 @@ import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import subsiteAdminAPI, {
   type SelfOperatedFundingMode,
   type SubsiteGroupConfigView,
+  type SubsitePricingMode,
   type SubsiteSelfOperatedAccountItem,
   type SubsiteSelfOperatedGroupItem,
 } from '@/api/subsiteAdmin'
@@ -650,9 +750,25 @@ const saving = ref(false)
 
 // Distribution Groups (L1)
 const ownerGroups = ref<SubsiteGroupConfigView[]>([])
-const ownerGroupsSnapshot = ref<Record<number, { enabled: boolean; display_name: string; description: string; rate_multiplier: number; sort_order: number }>>({})
+const ownerGroupsSnapshot = ref<
+  Record<
+    number,
+    {
+      enabled: boolean
+      display_name: string
+      description: string
+      pricing_mode: SubsitePricingMode
+      markup_value: number
+      rate_multiplier: number
+      sort_order: number
+    }
+  >
+>({})
 const ownerGroupPlatformFilter = ref<string>('all')
 const ownerGroupSearch = ref('')
+const autoFollowSaving = ref(false)
+const bulkPricingMode = ref<SubsitePricingMode>('markup_percent')
+const bulkMarkupValue = ref<number>(15)
 
 // Self-Operated Groups & Accounts
 const selfOperatedGroups = ref<SubsiteSelfOperatedGroupItem[]>([])
@@ -739,14 +855,136 @@ function accountTypeLabel(type: string): string {
   return map[type] || type
 }
 
+function normalizePricingMode(mode?: string): SubsitePricingMode {
+  if (mode === 'markup_percent' || mode === 'markup_delta') return mode
+  return 'fixed'
+}
+
+function quantizeRate(val: number): number {
+  return Math.round(val * 10000) / 10000
+}
+
+function previewEffectiveRate(grp: SubsiteGroupConfigView): number {
+  const floor = Number(grp.platform_base_rate) || 0
+  const mode = normalizePricingMode(grp.pricing_mode)
+  if (mode === 'markup_percent') {
+    const pct = Number(grp.markup_value)
+    if (!Number.isFinite(pct) || pct < 0 || pct > 10000) return Number.NaN
+    return quantizeRate(floor * (1 + pct / 100))
+  }
+  if (mode === 'markup_delta') {
+    const delta = Number(grp.markup_value)
+    if (!Number.isFinite(delta) || delta < 0) return Number.NaN
+    return quantizeRate(floor + delta)
+  }
+  return Number(grp.rate_multiplier)
+}
+
+function syncDynamicRatePreview(grp: SubsiteGroupConfigView): void {
+  const val = previewEffectiveRate(grp)
+  if (Number.isFinite(val) && val > 0) {
+    grp.rate_multiplier = val
+  }
+}
+
+function onGroupPricingModeChange(grp: SubsiteGroupConfigView): void {
+  const mode = normalizePricingMode(grp.pricing_mode)
+  grp.pricing_mode = mode
+  const floor = Number(grp.platform_base_rate) || 0
+  const cur = Number(grp.rate_multiplier) || floor
+  if (mode === 'markup_percent') {
+    const pct = floor > 0 && cur > floor ? Math.round(((cur - floor) / floor) * 10000) / 100 : 0
+    grp.markup_value = Math.max(0, pct)
+    syncDynamicRatePreview(grp)
+  } else if (mode === 'markup_delta') {
+    const delta = cur > floor ? quantizeRate(cur - floor) : 0
+    grp.markup_value = Math.max(0, delta)
+    syncDynamicRatePreview(grp)
+  } else {
+    grp.rate_multiplier = Number.isFinite(cur) && cur > 0 ? cur : floor
+    grp.markup_value = 0
+  }
+}
+
+function resetGroupRateToFloor(grp: SubsiteGroupConfigView): void {
+  const mode = normalizePricingMode(grp.pricing_mode)
+  if (mode === 'markup_percent' || mode === 'markup_delta') {
+    grp.markup_value = 0
+  }
+  grp.rate_multiplier = grp.platform_base_rate
+}
+
+function onBulkPricingModeChange(): void {
+  if (bulkPricingMode.value === 'markup_percent') {
+    bulkMarkupValue.value = 15
+  } else if (bulkPricingMode.value === 'markup_delta') {
+    bulkMarkupValue.value = 0.15
+  }
+}
+
+function applyBulkPricingToFiltered(): void {
+  const targets = filteredOwnerGroups.value
+  if (!targets.length || isReadOnly.value) return
+  const mode = bulkPricingMode.value
+  const rawVal = Number(bulkMarkupValue.value)
+  if (mode !== 'fixed' && (!Number.isFinite(rawVal) || rawVal < 0)) {
+    return
+  }
+  for (const grp of targets) {
+    if (mode === 'fixed') {
+      const eff = previewEffectiveRate(grp)
+      grp.pricing_mode = 'fixed'
+      grp.markup_value = 0
+      grp.rate_multiplier = Number.isFinite(eff) && eff > 0 ? eff : grp.platform_base_rate
+    } else {
+      grp.pricing_mode = mode
+      grp.markup_value = rawVal
+      syncDynamicRatePreview(grp)
+    }
+  }
+  appStore.showSuccess(t('subsite.workspace.groups.batchPricingApplied', { count: targets.length }))
+}
+
+async function toggleAutoFollowMainIncrease(enabled: boolean): Promise<void> {
+  if (isReadOnly.value || autoFollowSaving.value) return
+  autoFollowSaving.value = true
+  try {
+    await subsiteAdminAPI.updateBrand({ auto_follow_main_price_increase: enabled })
+    await loadOverview()
+    appStore.showSuccess(t('subsite.workspace.groups.autoFollowSaved'))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to update auto-follow setting'))
+  } finally {
+    autoFollowSaving.value = false
+  }
+}
+
 function setOwnerGroupsList(list: SubsiteGroupConfigView[]): void {
-  ownerGroups.value = list
-  const snap: Record<number, { enabled: boolean; display_name: string; description: string; rate_multiplier: number; sort_order: number }> = {}
-  for (const g of list) {
+  const normalized = list.map((g) => ({
+    ...g,
+    pricing_mode: normalizePricingMode(g.pricing_mode),
+    markup_value: Number(g.markup_value ?? 0),
+  }))
+  ownerGroups.value = normalized
+  const snap: Record<
+    number,
+    {
+      enabled: boolean
+      display_name: string
+      description: string
+      pricing_mode: SubsitePricingMode
+      markup_value: number
+      rate_multiplier: number
+      sort_order: number
+    }
+  > = {}
+  for (const g of normalized) {
     snap[g.group_id] = {
       enabled: g.enabled,
       display_name: g.display_name,
       description: g.description,
+      pricing_mode: normalizePricingMode(g.pricing_mode),
+      markup_value: Number(g.markup_value ?? 0),
       rate_multiplier: g.rate_multiplier,
       sort_order: g.sort_order,
     }
@@ -787,6 +1025,8 @@ const dirtyOwnerGroups = computed(() =>
       g.enabled !== orig.enabled ||
       g.display_name !== orig.display_name ||
       g.description !== orig.description ||
+      normalizePricingMode(g.pricing_mode) !== orig.pricing_mode ||
+      Number(g.markup_value ?? 0) !== orig.markup_value ||
       g.rate_multiplier !== orig.rate_multiplier ||
       g.sort_order !== orig.sort_order
     )
@@ -834,7 +1074,7 @@ async function refreshAll(): Promise<void> {
 }
 
 function isGroupRateInvalid(grp: SubsiteGroupConfigView): boolean {
-  const val = Number(grp.rate_multiplier)
+  const val = previewEffectiveRate(grp)
   const min = Number(grp.platform_base_rate)
   const max = Number(grp.max_allowed_rate)
   if (!Number.isFinite(val) || val <= 0) return true
@@ -856,11 +1096,14 @@ async function saveOwnerGroup(grp: SubsiteGroupConfigView): Promise<void> {
   }
   saving.value = true
   try {
+    const mode = normalizePricingMode(grp.pricing_mode)
     await subsiteAdminAPI.upsertGroup(grp.group_id, {
       enabled: grp.enabled,
       display_name: grp.display_name,
       description: grp.description,
-      rate_multiplier: grp.rate_multiplier,
+      pricing_mode: mode,
+      markup_value: mode === 'fixed' ? 0 : Number(grp.markup_value ?? 0),
+      rate_multiplier: previewEffectiveRate(grp),
       sort_order: grp.sort_order,
     })
     appStore.showSuccess(t('subsite.workspace.groups.saveSuccess'))
@@ -888,14 +1131,19 @@ async function batchToggleOwnerGroups(targets: SubsiteGroupConfigView[], enabled
   saving.value = true
   try {
     const updated = await subsiteAdminAPI.batchUpsertGroups(
-      targets.map((grp) => ({
-        group_id: grp.group_id,
-        enabled,
-        display_name: grp.display_name,
-        description: grp.description,
-        rate_multiplier: grp.rate_multiplier,
-        sort_order: grp.sort_order,
-      })),
+      targets.map((grp) => {
+        const mode = normalizePricingMode(grp.pricing_mode)
+        return {
+          group_id: grp.group_id,
+          enabled,
+          display_name: grp.display_name,
+          description: grp.description,
+          pricing_mode: mode,
+          markup_value: mode === 'fixed' ? 0 : Number(grp.markup_value ?? 0),
+          rate_multiplier: previewEffectiveRate(grp),
+          sort_order: grp.sort_order,
+        }
+      }),
     )
     setOwnerGroupsList(updated)
     appStore.showSuccess(t('subsite.workspace.groups.batchSaved', { count: targets.length }))
@@ -923,14 +1171,19 @@ async function saveAllDirtyOwnerGroups(): Promise<void> {
   saving.value = true
   try {
     const updated = await subsiteAdminAPI.batchUpsertGroups(
-      targets.map((grp) => ({
-        group_id: grp.group_id,
-        enabled: grp.enabled,
-        display_name: grp.display_name,
-        description: grp.description,
-        rate_multiplier: grp.rate_multiplier,
-        sort_order: grp.sort_order,
-      })),
+      targets.map((grp) => {
+        const mode = normalizePricingMode(grp.pricing_mode)
+        return {
+          group_id: grp.group_id,
+          enabled: grp.enabled,
+          display_name: grp.display_name,
+          description: grp.description,
+          pricing_mode: mode,
+          markup_value: mode === 'fixed' ? 0 : Number(grp.markup_value ?? 0),
+          rate_multiplier: previewEffectiveRate(grp),
+          sort_order: grp.sort_order,
+        }
+      }),
     )
     setOwnerGroupsList(updated)
     appStore.showSuccess(t('subsite.workspace.groups.batchSaved', { count: targets.length }))

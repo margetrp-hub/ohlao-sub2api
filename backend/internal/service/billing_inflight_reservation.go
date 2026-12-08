@@ -77,10 +77,11 @@ type InflightReservation struct {
 	amount    float64
 	ttl       time.Duration
 	// scopes 是同一金额在订阅 / API Key 维度登记的预留（与余额维度共用 requestID），不续期。
-	scopeCache     InflightScopeReservationCache
-	scopes         []string
-	bonusCache     *BillingCacheService
-	bonusSubsiteID int64
+	scopeCache          InflightScopeReservationCache
+	scopes              []string
+	bonusCache          *BillingCacheService
+	bonusSubsiteID      int64
+	ownerFeeHoldSubsite int64
 
 	refs        atomic.Int64
 	releaseOnce sync.Once
@@ -145,6 +146,9 @@ func (r *InflightReservation) Release() {
 		}
 		if r.bonusCache != nil && r.bonusSubsiteID > 0 {
 			r.bonusCache.ReleaseSubsiteBonusHold(relCtx, r.bonusSubsiteID, r.userID, r.requestID)
+		}
+		if r.bonusCache != nil && r.ownerFeeHoldSubsite > 0 {
+			r.bonusCache.ReleaseSubsiteOwnerFeeHold(relCtx, r.ownerFeeHoldSubsite, r.requestID)
 		}
 		for _, scope := range r.scopes {
 			if err := r.scopeCache.ReleaseInflightScope(relCtx, scope, r.requestID); err != nil {
@@ -378,13 +382,32 @@ func (s *BillingCacheService) reserveInflight(ctx context.Context, user *User, g
 		if err := s.ReserveSubsiteBonusHold(ctx, *group.SubsiteID, user.ID, requestID, bonusBal, estimate, ttl); err != nil {
 			return nil, err
 		}
+		var ownerFeeSubsite int64
+		if feeLoader, ok := s.subsiteBonusLoader.(interface {
+			EstimateSelfOperatedBonusOwnerFeeFunding(ctx context.Context, subsiteID int64, estimatedBilled float64) (float64, float64, bool, error)
+		}); ok && feeLoader != nil {
+			ownerAvail, feeEst, hasDebt, fErr := feeLoader.EstimateSelfOperatedBonusOwnerFeeFunding(ctx, *group.SubsiteID, estimate)
+			if fErr != nil {
+				logger.LegacyPrintf("service.billing_cache", "Warning: inflight subsite owner fee funding read failed for subsite %d: %v", *group.SubsiteID, fErr)
+			} else if hasDebt {
+				s.ReleaseSubsiteBonusHold(context.WithoutCancel(ctx), *group.SubsiteID, user.ID, requestID)
+				return nil, ErrSubsiteWalletDebtExists
+			} else if feeEst > 0 {
+				if err := s.ReserveSubsiteOwnerFeeHold(ctx, *group.SubsiteID, requestID, ownerAvail, feeEst, ttl); err != nil {
+					s.ReleaseSubsiteBonusHold(context.WithoutCancel(ctx), *group.SubsiteID, user.ID, requestID)
+					return nil, err
+				}
+				ownerFeeSubsite = *group.SubsiteID
+			}
+		}
 		r := &InflightReservation{
-			bonusCache:     s,
-			bonusSubsiteID: *group.SubsiteID,
-			userID:         user.ID,
-			requestID:      requestID,
-			amount:         estimate,
-			ttl:            ttl,
+			bonusCache:          s,
+			bonusSubsiteID:      *group.SubsiteID,
+			ownerFeeHoldSubsite: ownerFeeSubsite,
+			userID:              user.ID,
+			requestID:           requestID,
+			amount:              estimate,
+			ttl:                 ttl,
 		}
 		r.refs.Store(1)
 		return r, nil

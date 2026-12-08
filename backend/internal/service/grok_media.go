@@ -390,7 +390,12 @@ type GrokVideoPendingBilling struct {
 	UpstreamModel        string `json:"upstream_model,omitempty"`
 	VideoResolution      string `json:"video_resolution,omitempty"`
 	VideoDurationSeconds int    `json:"video_duration_seconds,omitempty"`
-	OriginalModel        string `json:"original_model,omitempty"`
+	OriginalModel string `json:"original_model,omitempty"`
+	// Membership snapshot captured at POST creation time so async GET completion billing
+	// preserves user/owner tier discounts even when GET endpoints skip membership injection.
+	MembershipDiscount *float64 `json:"membership_discount,omitempty"`
+	MembershipLevel    *int     `json:"membership_level,omitempty"`
+	MembershipName     string   `json:"membership_name,omitempty"`
 	// CreatedAt is when the gateway accepted the async create (RFC3339Nano UTC).
 	// duration_ms for deferred billing is measured from this instant until the
 	// first official done+video.url observation (status poll or content download),

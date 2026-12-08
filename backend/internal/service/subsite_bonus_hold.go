@@ -51,7 +51,7 @@ func (s *subsiteBonusHoldStore) purgeLocked(key subsiteBonusHoldKey, now time.Ti
 }
 
 func (s *subsiteBonusHoldStore) Reserve(subsiteID, userID int64, requestID string, balance, amount float64, ttl time.Duration) (bool, float64) {
-	if s == nil || subsiteID <= 0 || userID <= 0 || requestID == "" {
+	if s == nil || subsiteID <= 0 || userID == 0 || requestID == "" {
 		return false, 0
 	}
 	if ttl <= 0 {
@@ -90,7 +90,7 @@ func (s *subsiteBonusHoldStore) Reserve(subsiteID, userID int64, requestID strin
 }
 
 func (s *subsiteBonusHoldStore) Release(subsiteID, userID int64, requestID string) {
-	if s == nil || subsiteID <= 0 || userID <= 0 || requestID == "" {
+	if s == nil || subsiteID <= 0 || userID == 0 || requestID == "" {
 		return
 	}
 	key := subsiteBonusHoldKey{subsiteID: subsiteID, userID: userID}
@@ -124,6 +124,74 @@ func (s *subsiteBonusHoldStore) HeldTotal(subsiteID, userID int64) float64 {
 
 func inflightSubsiteBonusScope(subsiteID, userID int64) string {
 	return "subsite_bonus:" + strconv.FormatInt(subsiteID, 10) + ":" + strconv.FormatInt(userID, 10)
+}
+
+func inflightSubsiteOwnerFeeScope(subsiteID int64) string {
+	return "subsite_owner_fee:" + strconv.FormatInt(subsiteID, 10)
+}
+
+// ReserveSubsiteOwnerFeeHold 对分站站长侧赠金服务费资金池做原子在途预占（使用 userID=-1 隔离进程内桶），
+// 防止并发长上下文请求击穿站长小额钱包制造巨额 debt_balance 坏账。
+func (s *BillingCacheService) ReserveSubsiteOwnerFeeHold(
+	ctx context.Context,
+	subsiteID int64,
+	requestID string,
+	ownerAvailable, feeEstimate float64,
+	ttl time.Duration,
+) error {
+	if s == nil {
+		return ErrBillingServiceUnavailable
+	}
+	reqID := strings.TrimSpace(requestID)
+	if subsiteID <= 0 || reqID == "" || feeEstimate < 0 || math.IsNaN(feeEstimate) || math.IsInf(feeEstimate, 0) {
+		return ErrSubsiteInvalidInput
+	}
+	if feeEstimate <= 0 {
+		return nil
+	}
+	if ownerAvailable <= 0 || ownerAvailable+1e-12 < feeEstimate {
+		return ErrSubsiteOwnerFeeFundsInsufficient
+	}
+	if ttl <= 0 {
+		ttl = defaultSubsiteBonusHoldTTL
+	}
+	if sc, ok := s.cache.(InflightScopeReservationCache); ok && sc != nil {
+		scope := inflightSubsiteOwnerFeeScope(subsiteID)
+		otherPending, err := sc.ReserveInflightScope(ctx, scope, reqID, feeEstimate, ttl)
+		if err == nil {
+			if (ownerAvailable-otherPending)+1e-12 < feeEstimate {
+				_ = sc.ReleaseInflightScope(context.WithoutCancel(ctx), scope, reqID)
+				return ErrSubsiteOwnerFeeFundsInsufficient
+			}
+			return nil
+		}
+	}
+	store := s.ensureBonusHoldStore()
+	if allowed, _ := store.Reserve(subsiteID, -1, reqID, ownerAvailable, feeEstimate, ttl); !allowed {
+		return ErrSubsiteOwnerFeeFundsInsufficient
+	}
+	return nil
+}
+
+// ReleaseSubsiteOwnerFeeHold 幂等释放站长侧赠金服务费在途预占。
+func (s *BillingCacheService) ReleaseSubsiteOwnerFeeHold(ctx context.Context, subsiteID int64, requestID string) {
+	if s == nil || subsiteID <= 0 {
+		return
+	}
+	reqID := strings.TrimSpace(requestID)
+	if reqID == "" {
+		return
+	}
+	if sc, ok := s.cache.(InflightScopeReservationCache); ok && sc != nil {
+		relCtx := ctx
+		if relCtx == nil {
+			relCtx = context.Background()
+		}
+		_ = sc.ReleaseInflightScope(relCtx, inflightSubsiteOwnerFeeScope(subsiteID), reqID)
+	}
+	if store := s.ensureBonusHoldStore(); store != nil {
+		store.Release(subsiteID, -1, reqID)
+	}
 }
 
 func (s *BillingCacheService) ensureBonusHoldStore() *subsiteBonusHoldStore {

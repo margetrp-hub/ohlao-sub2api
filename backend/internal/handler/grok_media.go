@@ -508,6 +508,13 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 				// Wall-clock start for usage duration_ms: create accepted → first done discovery.
 				CreatedAt: videoCreateStartedAt,
 			}
+			if apiKey != nil && apiKey.Membership != nil {
+				d := apiKey.Membership.Discount
+				lvl := apiKey.Membership.Level
+				pending.MembershipDiscount = &d
+				pending.MembershipLevel = &lvl
+				pending.MembershipName = apiKey.Membership.Name
+			}
 			if err := h.gatewayService.StoreGrokVideoPendingBilling(requestCtx, result.ResponseID, subject.UserID, apiKey.ID, pending); err != nil {
 				reqLog.Warn("grok_media.store_video_pending_billing_failed_retrying",
 					zap.Int64("account_id", account.ID),
@@ -528,13 +535,13 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 		// Status poll OR content download can observe official done+video.url.
 		// Both paths share the same claim key so the customer is charged once.
 		if endpoint == service.SeedanceEndpointStatus {
-			if billResult := prepareSeedanceCompletionBilling(requestCtx, h, apiKey, subject, requestID, result); billResult != nil {
-				recordGrokMediaUsage(c, h, reqLog, apiKey, subject, subscription, account, billResult, billResult.Model, body, requestID)
+			if billResult, billingKey := prepareSeedanceCompletionBillingWithKey(requestCtx, h, apiKey, subject, requestID, result); billResult != nil {
+				recordGrokMediaUsage(c, h, reqLog, billingKey, subject, subscription, account, billResult, billResult.Model, body, requestID)
 			}
 		} else if endpoint == service.GrokMediaEndpointVideoStatus || endpoint == service.GrokMediaEndpointVideoContent {
 			taskID := strings.TrimSpace(requestID)
-			if billResult := prepareGrokVideoCompletionBilling(requestCtx, h, reqLog, apiKey, subject, taskID, result); billResult != nil {
-				recordGrokMediaUsage(c, h, reqLog, apiKey, subject, subscription, account, billResult, billResult.Model, body, taskID)
+			if billResult, billingKey := prepareGrokVideoCompletionBillingWithKey(requestCtx, h, reqLog, apiKey, subject, taskID, result); billResult != nil {
+				recordGrokMediaUsage(c, h, reqLog, billingKey, subject, subscription, account, billResult, billResult.Model, body, taskID)
 			}
 		} else if shouldRecordGrokMediaUsage(endpoint, requestModel, result) {
 			recordGrokMediaUsage(c, h, reqLog, apiKey, subject, subscription, account, result, requestModel, body, requestID)
@@ -608,6 +615,49 @@ func shouldRecordGrokMediaUsage(endpoint service.GrokMediaEndpoint, requestModel
 		return false
 	}
 	return result.ImageCount > 0
+}
+
+func applyPendingVideoMembershipToKey(apiKey *service.APIKey, pending *service.GrokVideoPendingBilling) *service.APIKey {
+	if apiKey == nil || pending == nil || apiKey.Membership != nil || pending.MembershipDiscount == nil {
+		return apiKey
+	}
+	disc := *pending.MembershipDiscount
+	if disc <= 0 || disc > 1.0 {
+		return apiKey
+	}
+	keyCopy := *apiKey
+	tier := &service.MembershipTier{
+		Name:     pending.MembershipName,
+		Discount: disc,
+	}
+	if pending.MembershipLevel != nil {
+		tier.Level = *pending.MembershipLevel
+	}
+	keyCopy.Membership = tier
+	return &keyCopy
+}
+
+func prepareGrokVideoCompletionBillingWithKey(
+	ctx context.Context,
+	h *OpenAIGatewayHandler,
+	reqLog *zap.Logger,
+	apiKey *service.APIKey,
+	subject middleware2.AuthSubject,
+	taskRequestID string,
+	statusResult *service.OpenAIForwardResult,
+) (*service.OpenAIForwardResult, *service.APIKey) {
+	if h == nil || h.gatewayService == nil || apiKey == nil || statusResult == nil {
+		return nil, apiKey
+	}
+	var pending *service.GrokVideoPendingBilling
+	if tid := strings.TrimSpace(firstNonEmptyString(taskRequestID, statusResult.ResponseID)); tid != "" {
+		pending, _ = h.gatewayService.LoadGrokVideoPendingBilling(ctx, tid, subject.UserID, apiKey.ID)
+	}
+	res := prepareGrokVideoCompletionBilling(ctx, h, reqLog, apiKey, subject, taskRequestID, statusResult)
+	if res == nil {
+		return nil, apiKey
+	}
+	return res, applyPendingVideoMembershipToKey(apiKey, pending)
 }
 
 // prepareGrokVideoCompletionBilling claims one-shot billing for official done+video.url

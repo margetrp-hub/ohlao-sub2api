@@ -560,7 +560,34 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 	if s.authCacheInvalidator != nil && balanceDiff != 0 {
 		s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, userID)
 	}
-	s.tryAccrueAffiliateRebateForAdminRecharge(ctx, userID, operation, balance)
+	var targetSubsiteID int64
+	if s.entClient != nil {
+		if rows, qErr := s.entClient.QueryContext(ctx, `SELECT subsite_id FROM users WHERE id = $1 AND deleted_at IS NULL`, userID); qErr == nil {
+			var sid sql.NullInt64
+			if rows.Next() {
+				_ = rows.Scan(&sid)
+			}
+			_ = rows.Close()
+			if sid.Valid && sid.Int64 > 0 {
+				targetSubsiteID = sid.Int64
+			}
+		}
+	}
+	if targetSubsiteID > 0 && balanceDiff != 0 {
+		logger.LegacyPrintf("service.admin", "WARN: main-site admin adjusted subsite downstream user balance: user_id=%d subsite_id=%d op=%s diff=%.6f notes=%s",
+			userID, targetSubsiteID, operation, balanceDiff, notes)
+		if !strings.Contains(notes, "主站管理员调账") {
+			if strings.TrimSpace(notes) == "" {
+				notes = fmt.Sprintf("[主站管理员调账-分站#%d用户]", targetSubsiteID)
+			} else {
+				notes = fmt.Sprintf("[主站管理员调账-分站#%d用户] %s", targetSubsiteID, notes)
+			}
+		}
+	}
+
+	if targetSubsiteID <= 0 {
+		s.tryAccrueAffiliateRebateForAdminRecharge(ctx, userID, operation, balance)
+	}
 
 	if s.billingCacheService != nil {
 		go func() {

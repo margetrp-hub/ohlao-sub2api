@@ -75,6 +75,10 @@ type subsiteCloseTicketEscalator interface {
 	EscalateOpenTicketsOnSubsiteClose(ctx context.Context, subsiteID, adminID int64, reason string) (int64, error)
 }
 
+type subsiteInactiveRefundEscalator interface {
+	EscalatePendingRefundsOnSubsiteInactive(ctx context.Context, subsiteID, adminID int64, reason string) (int64, error)
+}
+
 type subsiteCascadeReversalRepo interface {
 	ReverseOrderRefundCascadeAtomic(ctx context.Context, input SubsiteOrderRefundReversalInput) (*SubsiteOrderRefundReversalResult, error)
 }

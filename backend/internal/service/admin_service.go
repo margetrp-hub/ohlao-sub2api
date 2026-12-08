@@ -733,6 +733,19 @@ type adminServiceImpl struct {
 	userPlatformQuotaRepo UserPlatformQuotaRepository
 	// 分组平台变更后用来失效渠道缓存；可为 nil（缓存会在 TTL 到期后自然重建）
 	channelCacheInvalidator ChannelCacheInvalidator
+	// 主站分组调价/状态变更后联动分站定价缓存与固定价自动顺延
+	subsiteGroupHook SubsiteMainGroupUpdateHook
+}
+
+// SubsiteMainGroupUpdateHook 监听主站分组调价与状态变更，联动失效分站定价缓存并触发自动顺延保护。
+type SubsiteMainGroupUpdateHook interface {
+	OnMainGroupUpdated(ctx context.Context, groupID int64, oldRate, newRate float64, oldStatus, newStatus string)
+}
+
+func (s *adminServiceImpl) SetSubsiteGroupUpdateHook(hook SubsiteMainGroupUpdateHook) {
+	if s != nil {
+		s.subsiteGroupHook = hook
+	}
 }
 
 // ChannelCacheInvalidator 失效渠道缓存。

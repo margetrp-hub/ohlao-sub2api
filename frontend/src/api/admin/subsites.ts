@@ -7,6 +7,7 @@ export interface SubsiteWallet {
   available_commission: number
   total_earned: number
   total_withdrawn: number
+  total_service_fees?: number
   debt_balance: number
   updated_at: string
 }
@@ -44,6 +45,7 @@ export interface SubsiteItem {
   ticket_min_balance?: number
   model_plaza_description: string
   show_main_announcements: boolean
+  auto_follow_main_price_increase?: boolean
   allow_studio?: boolean
   studio_enabled?: boolean
   allow_game?: boolean

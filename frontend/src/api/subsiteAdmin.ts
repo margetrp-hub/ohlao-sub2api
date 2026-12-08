@@ -36,6 +36,7 @@ export interface SubsiteBrandUpdatePayload {
   ticket_min_balance?: number
   model_plaza_description?: string
   show_main_announcements?: boolean
+  auto_follow_main_price_increase?: boolean
   studio_enabled?: boolean
   game_enabled?: boolean
   login_media_url?: string
@@ -100,6 +101,8 @@ export interface SubsiteDomainHTTPSCheckResult {
   detail?: string
 }
 
+export type SubsitePricingMode = 'fixed' | 'markup_percent' | 'markup_delta'
+
 export interface SubsiteGroupConfigView {
   group_id: number
   group_name: string
@@ -109,7 +112,11 @@ export interface SubsiteGroupConfigView {
   enabled: boolean
   display_name: string
   description: string
+  pricing_mode?: SubsitePricingMode
+  markup_value?: number
+  configured_rate?: number
   rate_multiplier: number
+  floor_breached?: boolean
   sort_order: number
 }
 
@@ -361,6 +368,8 @@ export async function upsertGroup(
     enabled: boolean
     display_name: string
     description: string
+    pricing_mode?: SubsitePricingMode
+    markup_value?: number
     rate_multiplier: number
     sort_order: number
   },
@@ -374,6 +383,8 @@ export interface BatchSubsiteGroupUpsertItemPayload {
   enabled: boolean
   display_name: string
   description: string
+  pricing_mode?: SubsitePricingMode
+  markup_value?: number
   rate_multiplier: number
   sort_order: number
 }

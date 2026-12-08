@@ -127,6 +127,14 @@ func (r *usageBillingRepository) CaptureBatchImageBalance(ctx context.Context, c
 		if err != nil {
 			return nil, err
 		}
+		if cmd.APIKeyID > 0 && cmd.ActualAmount > 0 {
+			if _, qErr := incrementUsageBillingAPIKeyQuota(ctx, tx, cmd.APIKeyID, cmd.ActualAmount); qErr != nil && !errors.Is(qErr, service.ErrAPIKeyNotFound) {
+				return nil, qErr
+			}
+			if rErr := incrementUsageBillingAPIKeyRateLimit(ctx, tx, cmd.APIKeyID, cmd.ActualAmount); rErr != nil && !errors.Is(rErr, service.ErrAPIKeyNotFound) {
+				return nil, rErr
+			}
+		}
 		if err := recordUserConsumption(ctx, tx, cmd.UserID, cmd.APIKeyID, cmd.RequestID, cmd.ActualAmount); err != nil {
 			return nil, err
 		}

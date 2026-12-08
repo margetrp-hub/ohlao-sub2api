@@ -105,6 +105,20 @@
             </tr>
           </tbody>
         </table>
+        <div
+          v-if="usersTotal > 0"
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted)]"
+        >
+          <span>{{ t('subsite.common.pageInfo', { page: usersPage, pages: usersPages, total: usersTotal }) }}</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="usersPage <= 1" @click="loadOwnerUsers(usersPage - 1)">
+              {{ t('subsite.common.prevPage') }}
+            </button>
+            <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="usersPage >= usersPages" @click="loadOwnerUsers(usersPage + 1)">
+              {{ t('subsite.common.nextPage') }}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -334,6 +348,9 @@ const saving = ref(false)
 const ownerUsers = ref<SubsiteDownstreamUserItem[]>([])
 const ownerGroups = ref<SubsiteGroupConfigView[]>([])
 const userSearch = ref('')
+const usersPage = ref(1)
+const usersPages = ref(1)
+const usersTotal = ref(0)
 
 const showUserTransferDialog = ref(false)
 const transferTargetUser = ref<SubsiteDownstreamUserItem | null>(null)
@@ -376,8 +393,12 @@ async function fetchSubsiteUserOptions(query: string): Promise<UserEmailOption[]
 }
 
 async function loadOwnerUsers(page = 1): Promise<void> {
-  const res = await subsiteAdminAPI.listUsers({ page, page_size: 20, search: userSearch.value.trim() })
+  const targetPage = Math.max(1, page)
+  const res = await subsiteAdminAPI.listUsers({ page: targetPage, page_size: 20, search: userSearch.value.trim() })
   ownerUsers.value = res.items || []
+  usersTotal.value = res.total || 0
+  usersPage.value = res.page || targetPage
+  usersPages.value = Math.max(1, res.pages || Math.ceil((res.total || 0) / 20))
 }
 
 async function refreshAll(): Promise<void> {

@@ -325,6 +325,11 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	redeemService.SetSubsiteService(subsiteService)
 	redeemService.SetSubsiteSelfOperatedService(subsiteSelfOperatedService)
 	paymentService.SetSubsiteService(subsiteService)
+	if hookable, ok := adminService.(interface {
+		SetSubsiteGroupUpdateHook(service.SubsiteMainGroupUpdateHook)
+	}); ok {
+		hookable.SetSubsiteGroupUpdateHook(subsiteService)
+	}
 	subsiteService.StartCommissionThawLoop()
 	adminSubsiteHandler := admin.NewSubsiteHandler(subsiteService)
 	ticketService := service.NewTicketService(ticketRepository, settingService, emailService, subsiteService, configConfig)

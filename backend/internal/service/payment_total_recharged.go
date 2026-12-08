@@ -132,21 +132,26 @@ func (s *PaymentService) reverseAffiliateRebateOnRefund(ctx context.Context, p *
 	if s == nil || s.affiliateService == nil || p == nil || p.Order == nil {
 		return
 	}
+	totalRefund := roundRefund2(p.AlreadyRefunded + p.RefundAmount)
+	if totalRefund <= 0 {
+		totalRefund = p.RefundAmount
+	}
 	var res *AffiliateRebateReversalResult
 	err := runRebateReversalWithRetries(ctx, func() error {
 		var rErr error
-		res, rErr = s.affiliateService.ReverseOrderRebateOnRefund(ctx, p.OrderID, p.Order.Amount, p.RefundAmount)
+		res, rErr = s.affiliateService.ReverseOrderRebateOnRefund(ctx, p.OrderID, p.Order.Amount, totalRefund)
 		return rErr
 	})
 	if err == nil {
-		s.recordAffiliateRebateReversalAudit(ctx, p.OrderID, p.RefundAmount, res)
+		s.recordAffiliateRebateReversalAudit(ctx, p.OrderID, totalRefund, res)
 		return
 	}
 	slog.Error("affiliate rebate reversal failed after retries; queued for background retry",
-		"orderID", p.OrderID, "userID", p.Order.UserID, "refundAmount", p.RefundAmount, "error", err)
+		"orderID", p.OrderID, "userID", p.Order.UserID, "totalRefund", totalRefund, "error", err)
 	s.upsertAuditLogDetached(ctx, p.OrderID, auditAffiliateRebateReversalFailed, "system", map[string]any{
 		"orderAmount":  p.Order.Amount,
 		"refundAmount": p.RefundAmount,
+		"totalRefund":  totalRefund,
 		"error":        psErrMsg(err),
 	})
 }
@@ -223,23 +228,59 @@ func (s *PaymentService) upsertAuditLogDetached(ctx context.Context, oid int64, 
 	}
 }
 
+type subsiteRebateFailureAuditDetail struct {
+	OrderAmount     float64 `json:"orderAmount"`
+	RefundAmount    float64 `json:"refundAmount"`
+	TotalRefund     float64 `json:"totalRefund"`
+	BalanceDeducted *float64 `json:"balanceDeducted"`
+	RefundSeq       int     `json:"refundSeq"`
+}
+
 // RetryFailedSubsiteRebateReversals 重试最近冲回失败且尚未恢复的分站返利。
+// 从失败审计记录中精确恢复 deltaRefund / balanceDeducted / refundSeq，防止强退漏追消费分润及多轮部分退被跳过。
 func (s *PaymentService) RetryFailedSubsiteRebateReversals(ctx context.Context) (int, error) {
 	if s == nil || s.entClient == nil || s.subsiteService == nil {
 		return 0, nil
 	}
-	return s.retryFailedRebateReversals(ctx, auditSubsiteRebateReversalFailed, auditSubsiteRebateReversalRecovered, func(o *dbent.PaymentOrder) error {
+	return s.retryFailedRebateReversalsWithDetail(ctx, auditSubsiteRebateReversalFailed, auditSubsiteRebateReversalRecovered, func(o *dbent.PaymentOrder, rawDetail string) (map[string]any, error) {
+		var d subsiteRebateFailureAuditDetail
+		_ = json.Unmarshal([]byte(rawDetail), &d)
+		totalRefund := d.TotalRefund
+		if totalRefund <= 0 || o.RefundAmount > totalRefund {
+			totalRefund = o.RefundAmount
+		}
+		deltaRefund := d.RefundAmount
+		if deltaRefund <= 0 {
+			deltaRefund = totalRefund
+		}
+		balanceDeducted := 0.0
+		if d.BalanceDeducted != nil {
+			balanceDeducted = math.Max(0, *d.BalanceDeducted)
+		}
+		refundSeq := d.RefundSeq
+		if refundSeq <= 0 {
+			refundSeq = 1
+		}
 		_, err := s.subsiteService.HandleOrderRefundedCascade(ctx, SubsiteOrderRefundReversalInput{
 			OrderID:              o.ID,
 			UserID:               o.UserID,
 			OrderAmount:          o.Amount,
-			TotalRefundAmount:    o.RefundAmount,
-			DeltaRefundAmount:    o.RefundAmount,
-			DeltaBalanceDeducted: o.RefundAmount,
+			TotalRefundAmount:    totalRefund,
+			DeltaRefundAmount:    deltaRefund,
+			DeltaBalanceDeducted: balanceDeducted,
 			OrderPaidAt:          o.PaidAt,
+			RefundSeq:            refundSeq,
 			Reason:               psStringValue(o.RefundReason),
 		})
-		return err
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{
+			"refundAmount":    deltaRefund,
+			"totalRefund":     totalRefund,
+			"balanceDeducted": balanceDeducted,
+			"refundSeq":       refundSeq,
+		}, nil
 	})
 }
 
@@ -248,17 +289,55 @@ func (s *PaymentService) RetryFailedAffiliateRebateReversals(ctx context.Context
 	if s == nil || s.entClient == nil || s.affiliateService == nil {
 		return 0, nil
 	}
-	return s.retryFailedRebateReversals(ctx, auditAffiliateRebateReversalFailed, auditAffiliateRebateReversalRecovered, func(o *dbent.PaymentOrder) error {
+	return s.retryFailedRebateReversalsWithDetail(ctx, auditAffiliateRebateReversalFailed, auditAffiliateRebateReversalRecovered, func(o *dbent.PaymentOrder, _ string) (map[string]any, error) {
 		res, err := s.affiliateService.ReverseOrderRebateOnRefund(ctx, o.ID, o.Amount, o.RefundAmount)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		s.recordAffiliateRebateReversalAudit(ctx, o.ID, o.RefundAmount, res)
-		return nil
+		return map[string]any{
+			"refundAmount": o.RefundAmount,
+			"totalRefund":  o.RefundAmount,
+		}, nil
 	})
 }
 
-func (s *PaymentService) retryFailedRebateReversals(ctx context.Context, failedAction, recoveredAction string, retryFn func(*dbent.PaymentOrder) error) (int, error) {
+func (s *PaymentService) isRebateReversalAlreadyRecovered(ctx context.Context, orderID int64, recoveredAction string, failedTotal float64, failedSeq int) bool {
+	if s == nil || s.entClient == nil {
+		return false
+	}
+	rec, err := s.entClient.PaymentAuditLog.Query().
+		Where(
+			paymentauditlog.OrderIDEQ(strconv.FormatInt(orderID, 10)),
+			paymentauditlog.ActionEQ(recoveredAction),
+		).
+		Order(dbent.Desc(paymentauditlog.FieldID)).
+		First(ctx)
+	if err != nil || rec == nil {
+		return false
+	}
+	var rd struct {
+		RefundAmount float64 `json:"refundAmount"`
+		TotalRefund  float64 `json:"totalRefund"`
+		RefundSeq    int     `json:"refundSeq"`
+	}
+	if unmarshalErr := json.Unmarshal([]byte(rec.Detail), &rd); unmarshalErr != nil {
+		return true
+	}
+	recTotal := rd.TotalRefund
+	if recTotal <= 0 {
+		recTotal = rd.RefundAmount
+	}
+	if failedSeq > 0 && rd.RefundSeq > 0 && rd.RefundSeq < failedSeq {
+		return false
+	}
+	if failedTotal > 0 && recTotal+0.005 < failedTotal {
+		return false
+	}
+	return true
+}
+
+func (s *PaymentService) retryFailedRebateReversalsWithDetail(ctx context.Context, failedAction, recoveredAction string, retryFn func(*dbent.PaymentOrder, string) (map[string]any, error)) (int, error) {
 	logs, err := s.entClient.PaymentAuditLog.Query().
 		Where(
 			paymentauditlog.ActionEQ(failedAction),
@@ -284,9 +363,8 @@ func (s *PaymentService) retryFailedRebateReversals(ctx context.Context, failedA
 			continue
 		}
 		seen[oid] = struct{}{}
-		if s.hasAuditLog(ctx, oid, recoveredAction) {
-			continue
-		}
+		var fd subsiteRebateFailureAuditDetail
+		_ = json.Unmarshal([]byte(entry.Detail), &fd)
 		o, getErr := s.entClient.PaymentOrder.Get(ctx, oid)
 		if getErr != nil || o == nil {
 			continue
@@ -294,13 +372,22 @@ func (s *PaymentService) retryFailedRebateReversals(ctx context.Context, failedA
 		if o.Status != OrderStatusRefunded && o.Status != OrderStatusPartiallyRefunded {
 			continue
 		}
-		if retryErr := retryFn(o); retryErr != nil {
+		expectedTotal := fd.TotalRefund
+		if expectedTotal <= 0 || o.RefundAmount > expectedTotal {
+			expectedTotal = o.RefundAmount
+		}
+		if s.isRebateReversalAlreadyRecovered(ctx, oid, recoveredAction, expectedTotal, fd.RefundSeq) {
+			continue
+		}
+		recDetail, retryErr := retryFn(o, entry.Detail)
+		if retryErr != nil {
 			slog.Warn("rebate reversal retry failed", "action", failedAction, "orderID", o.ID, "error", retryErr)
 			continue
 		}
-		s.upsertAuditLogDetached(ctx, o.ID, recoveredAction, "system", map[string]any{
-			"refundAmount": o.RefundAmount,
-		})
+		if recDetail == nil {
+			recDetail = map[string]any{"refundAmount": o.RefundAmount, "totalRefund": expectedTotal}
+		}
+		s.upsertAuditLogDetached(ctx, o.ID, recoveredAction, "system", recDetail)
 		recovered++
 	}
 	return recovered, nil

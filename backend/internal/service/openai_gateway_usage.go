@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -237,15 +238,38 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	// Resolve，以免污染 user:group 倍率缓存。
 	baseMultiplier := multiplier
 	pricingAt := requestGroupPricingAt(ctx, openAIUsagePricingAt(input))
-	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
-	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier) * membershipDiscount(apiKey)
+	// P0-7：分站站长调用主站分组时，拿货折扣仅对允许分销的分组生效且不得击穿分销底价，
+	// 且不得叠乘主站独立图片/视频折扣倍率。
+	effectiveKey := apiKey
+	if !isSubsiteDistribution && apiKey != nil && apiKey.GroupID != nil && apiKey.Group != nil &&
+		!apiKey.Group.IsSelfOperated() && apiKey.Membership != nil && isSubsiteOwnerMembership(apiKey.Membership) && s.subsiteService != nil {
+		safeDisc := s.subsiteService.ResolveOwnerMainGroupDiscountFactor(ctx, *apiKey.GroupID, baseMultiplier, apiKey.Membership.Discount)
+		if math.Abs(safeDisc-apiKey.Membership.Discount) > 1e-9 {
+			keyCopy := *apiKey
+			memCopy := *apiKey.Membership
+			memCopy.Discount = safeDisc
+			keyCopy.Membership = &memCopy
+			effectiveKey = &keyCopy
+		}
+	}
+	multiplier, imageMultiplier := computePeakAwareMultipliers(effectiveKey, baseMultiplier, pricingAt)
+	videoMultiplier := resolveVideoRateMultiplier(effectiveKey, baseMultiplier) * membershipDiscount(effectiveKey)
+	if !isSubsiteDistribution && effectiveKey != nil && effectiveKey.Group != nil &&
+		effectiveKey.Membership != nil && isSubsiteOwnerMembership(effectiveKey.Membership) {
+		if effectiveKey.Group.ImageRateIndependent {
+			imageMultiplier = resolveImageRateMultiplier(effectiveKey, baseMultiplier)
+		}
+		if effectiveKey.Group.VideoRateIndependent {
+			videoMultiplier = resolveVideoRateMultiplier(effectiveKey, baseMultiplier)
+		}
+	}
 	if isSubsiteDistribution {
 		// P0-5：分站分销用户禁用主站独立图片/视频倍率覆盖，统一按分站售价结算。
-		discount := membershipDiscount(apiKey)
+		discount := membershipDiscount(effectiveKey)
 		imageMultiplier = baseMultiplier * discount
 		videoMultiplier = baseMultiplier * discount
 	}
-	webSearchMultiplier := baseMultiplier * membershipDiscount(apiKey)
+	webSearchMultiplier := baseMultiplier * membershipDiscount(effectiveKey)
 
 	var cost *CostBreakdown
 	billingModel := forwardResultBillingModel(result.Model, result.UpstreamModel)

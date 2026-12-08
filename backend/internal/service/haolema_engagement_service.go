@@ -365,11 +365,19 @@ func (s *UsageService) SubmitPracticeScore(ctx context.Context, userID int64, su
 	weekKey := gameWeekKey(now)
 	var resp *QuestActionResponse
 	err := s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, func(db *dbent.Client) error {
-		effectiveSubsiteID, _, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if isActiveSubsiteOwnerTx(ctx, db, userID) {
+			return infraerrors.Forbidden("SUBSITE_OWNER_POINTS_DISABLED", "分站站长账号不参与主站积分活动")
+		}
+		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
 		if err != nil {
 			return err
 		}
-		if effectiveSubsiteID != nil && !subsiteGameEnabled {
+		inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
+		policy, err := readLotteryPolicyTx(ctx, db)
+		if err != nil {
+			return err
+		}
+		if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 			return infraerrors.Forbidden("game_disabled", "当前分站暂未开放活动中心")
 		}
 		var subArg any
@@ -432,11 +440,19 @@ func (s *UsageService) ClaimBossPokeEasterEgg(ctx context.Context, userID int64,
 	day := pointsDay(now)
 	var resp *QuestActionResponse
 	err := s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, func(db *dbent.Client) error {
-		effectiveSubsiteID, _, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if isActiveSubsiteOwnerTx(ctx, db, userID) {
+			return infraerrors.Forbidden("SUBSITE_OWNER_POINTS_DISABLED", "分站站长账号不参与主站积分活动")
+		}
+		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
 		if err != nil {
 			return err
 		}
-		if effectiveSubsiteID != nil && !subsiteGameEnabled {
+		inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
+		policy, err := readLotteryPolicyTx(ctx, db)
+		if err != nil {
+			return err
+		}
+		if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 			return infraerrors.Forbidden("game_disabled", "当前分站暂未开放活动中心")
 		}
 		awarded, alreadyDone, bal, err := claimDailyQuestPointsTx(
@@ -473,11 +489,19 @@ func (s *UsageService) SendStationKudos(ctx context.Context, userID int64, subsi
 	day := pointsDay(now)
 	var resp *QuestActionResponse
 	err := s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, func(db *dbent.Client) error {
-		effectiveSubsiteID, _, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if isActiveSubsiteOwnerTx(ctx, db, userID) {
+			return infraerrors.Forbidden("SUBSITE_OWNER_POINTS_DISABLED", "分站站长账号不参与主站积分活动")
+		}
+		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
 		if err != nil {
 			return err
 		}
-		if effectiveSubsiteID != nil && !subsiteGameEnabled {
+		inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
+		policy, err := readLotteryPolicyTx(ctx, db)
+		if err != nil {
+			return err
+		}
+		if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 			return infraerrors.Forbidden("game_disabled", "当前分站暂未开放活动中心")
 		}
 		var subArg any
@@ -547,6 +571,9 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 	var resp *PointsRedeemResponse
 	var grantedGroupID int64
 	err := s.pointsTransactionForKeys(ctx, lockKeys, func(db *dbent.Client) error {
+		if isActiveSubsiteOwnerTx(ctx, db, userID) {
+			return infraerrors.Forbidden("SUBSITE_OWNER_POINTS_DISABLED", "分站站长账号不支持主站积分直兑")
+		}
 		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
 		if err != nil {
 			return err

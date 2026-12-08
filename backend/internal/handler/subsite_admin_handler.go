@@ -52,8 +52,9 @@ type updateSubsiteBrandingRequest struct {
 	DefaultThemeMode      *string  `json:"default_theme_mode"`
 	TicketMinBalance      *float64 `json:"ticket_min_balance"`
 	ModelPlazaDescription *string  `json:"model_plaza_description"`
-	ShowMainAnnouncements *bool    `json:"show_main_announcements"`
-	StudioEnabled         *bool    `json:"studio_enabled"`
+	ShowMainAnnouncements       *bool    `json:"show_main_announcements"`
+	AutoFollowMainPriceIncrease *bool    `json:"auto_follow_main_price_increase"`
+	StudioEnabled               *bool    `json:"studio_enabled"`
 	GameEnabled           *bool    `json:"game_enabled"`
 	LoginMediaURL         *string  `json:"login_media_url"`
 	LoginMediaType        *string  `json:"login_media_type"`
@@ -126,8 +127,9 @@ func (h *SubsiteAdminHandler) UpdateBranding(c *gin.Context) {
 		DefaultThemeMode:      req.DefaultThemeMode,
 		TicketMinBalance:      req.TicketMinBalance,
 		ModelPlazaDescription: req.ModelPlazaDescription,
-		ShowMainAnnouncements: req.ShowMainAnnouncements,
-		StudioEnabled:         req.StudioEnabled,
+		ShowMainAnnouncements:       req.ShowMainAnnouncements,
+		AutoFollowMainPriceIncrease: req.AutoFollowMainPriceIncrease,
+		StudioEnabled:               req.StudioEnabled,
 		GameEnabled:           req.GameEnabled,
 		LoginMediaURL:         req.LoginMediaURL,
 		LoginMediaType:        req.LoginMediaType,

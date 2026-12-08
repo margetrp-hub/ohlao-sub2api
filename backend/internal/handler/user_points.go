@@ -100,6 +100,10 @@ func (h *UsageHandler) PointsBindings(c *gin.Context) {
 		response.Unauthorized(c, "请先登录")
 		return
 	}
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite && !service.EffectiveGameEnabled(c.Request.Context(), h.settingService) {
+		response.Forbidden(c, "当前分站暂未开放积分活动")
+		return
+	}
 	c.Header("Cache-Control", "no-store")
 	if c.Request.Method == "POST" {
 		code, err := h.usageService.CreatePointsBindingCode(c.Request.Context(), subject.UserID)

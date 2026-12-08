@@ -364,7 +364,11 @@ func (s *SubsiteService) DeleteSubsiteAnnouncement(ctx context.Context, subsite 
 
 // --- M3: Subsite Redeem Codes ---
 
-// ValidateRedeemCodeForUser ensures a subsite-scoped redeem code can only be redeemed by downstream users of that subsite.
+// ValidateRedeemCodeForUser enforces bidirectional tenant isolation on user-submitted redeem codes:
+// 1. Subsite-scoped codes (codeSubsiteID > 0) can only be redeemed by downstream users of that subsite.
+// 2. Main-site codes (codeSubsiteID == nil) cannot be redeemed by subsite downstream users (P0-6),
+//    preventing main-site free balance/subscription codes from leaking into subsite billing & commissions.
+// Note: Online payment callback credits write PAY-* rows directly and never pass through this user redeem path.
 func (s *SubsiteService) ValidateRedeemCodeForUser(ctx context.Context, codeID, userID int64) (*int64, error) {
 	if s == nil || s.repo == nil || codeID <= 0 {
 		return nil, nil
@@ -373,12 +377,15 @@ func (s *SubsiteService) ValidateRedeemCodeForUser(ctx context.Context, codeID, 
 	if err != nil {
 		return nil, err
 	}
-	if codeSubsiteID == nil || *codeSubsiteID <= 0 {
-		return nil, nil
-	}
 	userSubsiteID, err := s.GetUserSubsiteID(ctx, userID)
 	if err != nil {
 		return codeSubsiteID, err
+	}
+	if codeSubsiteID == nil || *codeSubsiteID <= 0 {
+		if userSubsiteID > 0 {
+			return nil, ErrSubsiteRedeemCodeMismatch
+		}
+		return nil, nil
 	}
 	if userSubsiteID <= 0 || userSubsiteID != *codeSubsiteID {
 		return codeSubsiteID, ErrSubsiteRedeemCodeMismatch

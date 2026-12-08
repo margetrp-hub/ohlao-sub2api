@@ -38,6 +38,18 @@ func (h *OpenAIGatewayHandler) SeedanceTasks(c *gin.Context) {
 	h.handleGrokMedia(c, endpoint, taskID)
 }
 
+func prepareSeedanceCompletionBillingWithKey(ctx context.Context, h *OpenAIGatewayHandler, key *service.APIKey, subject middleware.AuthSubject, taskID string, result *service.OpenAIForwardResult) (*service.OpenAIForwardResult, *service.APIKey) {
+	if h == nil || h.gatewayService == nil || key == nil {
+		return nil, key
+	}
+	pending, _ := h.gatewayService.LoadGrokVideoPendingBilling(ctx, taskID, subject.UserID, key.ID)
+	res := prepareSeedanceCompletionBilling(ctx, h, key, subject, taskID, result)
+	if res == nil {
+		return nil, key
+	}
+	return res, applyPendingVideoMembershipToKey(key, pending)
+}
+
 // Ark reports actual completion tokens. Never infer tokens from duration or use
 // Grok's per-second video tariff. Repeated polls share the durable task dedup key.
 func prepareSeedanceCompletionBilling(ctx context.Context, h *OpenAIGatewayHandler, key *service.APIKey, subject middleware.AuthSubject, taskID string, result *service.OpenAIForwardResult) *service.OpenAIForwardResult {

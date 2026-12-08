@@ -581,7 +581,16 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 // to use the key's group at runtime, including subsite listing availability.
 // Returns (allowed, subsiteUnavailable).
 func (s *APIKeyService) ValidateAPIKeyGroupAllowedRuntime(ctx context.Context, apiKey *APIKey) (bool, bool) {
-	if apiKey == nil || apiKey.GroupID == nil || apiKey.User == nil || apiKey.Group == nil {
+	if apiKey == nil || apiKey.User == nil {
+		return true, false
+	}
+	if apiKey.GroupID == nil || apiKey.Group == nil {
+		// P0-9：分站下级用户的 API Key 必须绑定有效分站上架分组，禁止无分组 Key 绕过分站隔离与加价进入主站 1.0x 池。
+		if s != nil && s.subsiteService != nil {
+			if sid, err := s.subsiteService.GetUserSubsiteID(ctx, apiKey.User.ID); err != nil || sid > 0 {
+				return false, true
+			}
+		}
 		return true, false
 	}
 	group := apiKey.Group
@@ -643,8 +652,14 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 		}
 	}
 
-	// 验证分组权限（如果指定了分组）
-	if req.GroupID != nil {
+	// 验证分组权限（分站下级用户强制要求绑定有效分组，禁止 group_id = null 绕过分站定价隔离）
+	if req.GroupID == nil {
+		if s.subsiteService != nil {
+			if sid, sidErr := s.subsiteService.GetUserSubsiteID(ctx, user.ID); sidErr != nil || sid > 0 {
+				return nil, ErrGroupNotAllowed
+			}
+		}
+	} else {
 		group, err := s.groupRepo.GetByID(ctx, *req.GroupID)
 		if err != nil {
 			return nil, fmt.Errorf("get group: %w", err)
