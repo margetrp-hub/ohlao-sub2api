@@ -71,9 +71,20 @@
                 d="M52 134 C22 136 8 118 10 92 C11 72 20 56 35 47 C36 22 62 12 92 18 C103 20 112 24 119 28 C134 10 176 8 198 24 C204 28 208 29 213 27 C232 14 268 18 282 40 C285 45 288 47 292 49 C308 58 314 78 310 100 C306 122 288 136 262 134 C246 146 216 148 194 138 C174 148 144 148 124 138 C102 148 72 146 52 134 Z"
               />
             </svg>
-            <p class="ai-troupe-cloud-text" @click.stop="cycleBubbleLine">
-              {{ currentLine }}
-            </p>
+            <div class="ai-troupe-cloud-inner">
+              <p class="ai-troupe-cloud-text" @click.stop="cycleBubbleLine">
+                {{ currentLine }}
+              </p>
+              <button
+                v-if="currentBubbleAction && !matrixMode"
+                type="button"
+                class="ai-troupe-cloud-cta"
+                @pointerdown.stop
+                @click.stop="handleBubbleAction(currentBubbleAction.to)"
+              >
+                {{ currentBubbleAction.label }}
+              </button>
+            </div>
           </div>
 
           <!-- 底部两颗漂浮圆泡泡尾巴 -->
@@ -277,16 +288,26 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { getActivePinia } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
 import { getMascotAssetUrl } from '@/api/publicTelemetry'
 import { usePublicTelemetryHealth } from '@/composables/usePublicTelemetryHealth'
+import { useAuthStore } from '@/stores/auth'
+import { useSubscriptionStore } from '@/stores/subscriptions'
 import {
   AI_TROUPE_PERSONAS,
   AI_TROUPE_SECRET_CLICKS_REQUIRED,
   AI_TROUPE_SECRET_WINDOW_MS,
+  buildLoginWelcomeTip,
+  buildLowBalanceTip,
+  buildRouteSceneTip,
+  buildSubscriptionExpiringTip,
+  buildTopUpCelebrationTip,
   findAITroupePersona,
   mascotAvatarFile,
   mascotSecretVideoFile,
   mascotStateVideoFile,
+  type AITroupeBubbleAction,
   type AITroupeMemberId,
   type AITroupePersona,
 } from '@/constants/aiTroupePersonas'
@@ -295,11 +316,26 @@ const STORAGE_MEMBER_KEY = 'ohlao_ai_troupe_member_v1'
 const STORAGE_COLLAPSED_KEY = 'ohlao_ai_troupe_collapsed_v1'
 const STORAGE_POS_KEY = 'ohlao_ai_troupe_pos_v1'
 const STORAGE_UNLOCKED_KEY = 'ohlao_ai_troupe_unlocked_v1'
+const SESSION_WELCOMED_PREFIX = 'ohlao_ai_troupe_welcomed_v1:'
+const SESSION_LOW_BAL_PREFIX = 'ohlao_ai_troupe_lowbal_v1:'
+const SESSION_SUB_EXP_PREFIX = 'ohlao_ai_troupe_subexp_v1:'
 
 const DRAG_THRESHOLD_PX = 5
 const EDGE_MARGIN_PX = 16
+const ROUTE_TIP_COOLDOWN_MS = 28_000
 
 const { healthState } = usePublicTelemetryHealth()
+const activePinia = getActivePinia()
+const authStore = activePinia ? useAuthStore() : null
+const subscriptionStore = activePinia ? useSubscriptionStore() : null
+let route: ReturnType<typeof useRoute> | null = null
+let router: ReturnType<typeof useRouter> | null = null
+try {
+  route = useRoute()
+  router = useRouter()
+} catch {
+  // 兼容未挂载 vue-router 的单测环境
+}
 
 const dockRef = ref<HTMLElement | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
@@ -318,11 +354,16 @@ const bubbleVisible = ref(true)
 const bubblePopping = ref(false)
 const lineIndex = ref(0)
 const customBubbleLine = ref<string | null>(null)
+const customBubbleAction = ref<AITroupeBubbleAction | null>(null)
 const overclockMemberId = ref<AITroupeMemberId | null>(null)
 const theaterMember = ref<AITroupePersona | null>(null)
 const matrixMode = ref<boolean>(
   typeof document !== 'undefined' && document.documentElement.classList.contains('matrix-geek-mode')
 )
+
+let lastRouteTipAt = 0
+let lastObservedBalance: number | null = null
+let customTipResetTimer: ReturnType<typeof setTimeout> | null = null
 
 // 隐藏彩蛋静默连击计数（零 UI 提示、按角色严格独立）
 let pokeCount = 0
@@ -358,13 +399,33 @@ const moodLabel = computed(() => {
   return '全绿值班中'
 })
 
-const currentLine = computed(() => {
-  if (customBubbleLine.value) return customBubbleLine.value
+const currentBubblePayload = computed<{ text: string; action: AITroupeBubbleAction | null }>(() => {
+  if (customBubbleLine.value) {
+    return { text: customBubbleLine.value, action: customBubbleAction.value }
+  }
   const persona = currentPersona.value
-  const pool = matrixMode.value ? persona.lines.matrix : persona.lines[healthState.value]
-  if (!pool || pool.length === 0) return ''
-  return pool[lineIndex.value % pool.length]
+  if (matrixMode.value) {
+    const mPool = persona.lines.matrix
+    return { text: mPool[lineIndex.value % mPool.length] || '', action: null }
+  }
+  const basePool = persona.lines[healthState.value] || []
+  const promoPool = persona.lines.promoGroups || []
+  // 全绿健康值班时自然穿插「顺嘴推荐活动分组 · 去看看」，绝不生硬打扰
+  if (healthState.value === 'healthy' && promoPool.length > 0 && lineIndex.value % 3 === 2) {
+    const promoText = promoPool[Math.floor(lineIndex.value / 3) % promoPool.length]
+    return {
+      text: promoText,
+      action: { label: '去看看 →', to: '/catalog' },
+    }
+  }
+  return {
+    text: basePool.length > 0 ? basePool[lineIndex.value % basePool.length] : '',
+    action: null,
+  }
 })
+
+const currentLine = computed(() => currentBubblePayload.value.text)
+const currentBubbleAction = computed(() => currentBubblePayload.value.action)
 
 const stickerStyle = computed(() => {
   if (matrixMode.value) return {}
@@ -591,6 +652,105 @@ function togglePicker() {
   }
 }
 
+function showContextualTip(text: string, action?: AITroupeBubbleAction | null, durationMs = 15_000) {
+  customBubbleLine.value = text
+  customBubbleAction.value = action ?? null
+  triggerBubblePop()
+  if (customTipResetTimer) clearTimeout(customTipResetTimer)
+  if (durationMs > 0) {
+    customTipResetTimer = setTimeout(() => {
+      customBubbleLine.value = null
+      customBubbleAction.value = null
+    }, durationMs)
+  }
+}
+
+function handleBubbleAction(to: string) {
+  if (dragMoved || !to) return
+  if (router) {
+    void router.push(to)
+  } else if (typeof window !== 'undefined') {
+    window.location.assign(to)
+  }
+}
+
+function evaluateUserContextualGreetings() {
+  if (!authStore || !authStore.isAuthenticated || !authStore.user || matrixMode.value) return
+  const user = authStore.user
+  const uid = String(user.id)
+  const balance = Number(user.balance ?? 0)
+  const hasSub = Boolean(subscriptionStore?.hasActiveSubscriptions)
+  const displayName = (user.username || user.email?.split('@')[0] || '').trim()
+
+  // 1. 实时充值到账庆祝（余额正向明显跃升）
+  if (lastObservedBalance !== null && Number.isFinite(balance) && balance - lastObservedBalance >= 0.01) {
+    const delta = balance - lastObservedBalance
+    lastObservedBalance = balance
+    const tip = buildTopUpCelebrationTip(currentPersona.value, delta, balance)
+    showContextualTip(tip.text, tip.action, 18_000)
+    return
+  }
+  lastObservedBalance = Number.isFinite(balance) ? balance : 0
+
+  // 2. 低余额预警（优先采用用户自定义预警阈值，否则余额 < $5 且无有效订阅时每次会话轻提醒一次）
+  const rawThreshold = user.balance_notify_threshold
+  const threshold = typeof rawThreshold === 'number' && rawThreshold > 0 ? rawThreshold : 5
+  const isLowBalance = Number.isFinite(balance) && balance < threshold && (!hasSub || balance <= 0.5)
+  try {
+    const lowKey = `${SESSION_LOW_BAL_PREFIX}${uid}`
+    if (isLowBalance && sessionStorage.getItem(lowKey) !== '1') {
+      sessionStorage.setItem(lowKey, '1')
+      const tip = buildLowBalanceTip(currentPersona.value, balance)
+      showContextualTip(tip.text, tip.action, 20_000)
+      return
+    }
+  } catch {
+    // 忽略 sessionStorage 受限
+  }
+
+  // 3. 首次登录 / 进站按时段欢迎 + 余额播报（每次会话 1 次）
+  try {
+    const welcomeKey = `${SESSION_WELCOMED_PREFIX}${uid}`
+    if (sessionStorage.getItem(welcomeKey) !== '1') {
+      sessionStorage.setItem(welcomeKey, '1')
+      const tip = buildLoginWelcomeTip(currentPersona.value, displayName, balance, hasSub)
+      showContextualTip(tip.text, tip.action, 16_000)
+      return
+    }
+  } catch {
+    // 忽略 sessionStorage 受限
+  }
+
+  // 4. 有效订阅 72 小时内临期轻提醒（每次会话 1 次）
+  const subs = subscriptionStore?.activeSubscriptions ?? []
+  if (subs.length > 0) {
+    const now = Date.now()
+    let minHours = Infinity
+    for (const sub of subs) {
+      const expRaw = (sub as { expires_at?: string | null }).expires_at
+      if (!expRaw) continue
+      const expMs = new Date(expRaw).getTime()
+      if (!Number.isFinite(expMs) || expMs <= now) continue
+      const hours = (expMs - now) / 3_600_000
+      if (hours <= 72 && hours < minHours) {
+        minHours = hours
+      }
+    }
+    if (minHours <= 72) {
+      try {
+        const subKey = `${SESSION_SUB_EXP_PREFIX}${uid}`
+        if (sessionStorage.getItem(subKey) !== '1') {
+          sessionStorage.setItem(subKey, '1')
+          const tip = buildSubscriptionExpiringTip(currentPersona.value, minHours)
+          showContextualTip(tip.text, tip.action, 18_000)
+        }
+      } catch {
+        // 忽略 sessionStorage 受限
+      }
+    }
+  }
+}
+
 function selectMember(id: AITroupeMemberId) {
   if (id !== selectedId.value) {
     selectedId.value = id
@@ -600,6 +760,7 @@ function selectMember(id: AITroupeMemberId) {
     lastPokeAt = 0
     overclockMemberId.value = null
     customBubbleLine.value = null
+    customBubbleAction.value = null
     lineIndex.value = 0
     triggerBubblePop()
     try {
@@ -621,6 +782,7 @@ function triggerBubblePop() {
 function cycleBubbleLine() {
   if (dragMoved) return
   customBubbleLine.value = null
+  customBubbleAction.value = null
   lineIndex.value++
   triggerBubblePop()
 }
@@ -654,6 +816,7 @@ function handleCharacterClick() {
     persistUnlocked()
     overclockMemberId.value = memberId
     customBubbleLine.value = currentPersona.value.lines.secretUnlocked
+    customBubbleAction.value = null
     triggerBubblePop()
     openSecretTheater(memberId)
     return
@@ -662,6 +825,7 @@ function handleCharacterClick() {
   // 普通轻点：悄悄换一句人设台词，不透漏任何彩蛋计数
   if (pokeCount % 3 === 1) {
     customBubbleLine.value = null
+    customBubbleAction.value = null
     lineIndex.value++
     triggerBubblePop()
   }
@@ -708,6 +872,7 @@ function handleMatrixModeEvent(event: Event) {
   const detail = (event as CustomEvent<{ active?: boolean }>).detail
   matrixMode.value = Boolean(detail?.active ?? document.documentElement.classList.contains('matrix-geek-mode'))
   customBubbleLine.value = null
+  customBubbleAction.value = null
   triggerBubblePop()
 }
 
@@ -724,6 +889,36 @@ watch(currentLine, () => {
     requestAnimationFrame(() => clampPositionToViewport())
   })
 })
+
+if (authStore) {
+  watch(
+    () => [authStore.isAuthenticated, authStore.user?.id, authStore.user?.balance, subscriptionStore?.activeSubscriptions?.length],
+    ([isAuth]) => {
+      if (!isAuth) {
+        lastObservedBalance = null
+        return
+      }
+      evaluateUserContextualGreetings()
+    },
+    { immediate: true }
+  )
+}
+
+if (route) {
+  watch(
+    () => route!.path,
+    (newPath, oldPath) => {
+      if (!newPath || newPath === oldPath || matrixMode.value || collapsed.value) return
+      const now = Date.now()
+      if (now - lastRouteTipAt < ROUTE_TIP_COOLDOWN_MS) return
+      if (customBubbleLine.value) return
+      const tip = buildRouteSceneTip(currentPersona.value, newPath, Boolean(authStore?.isAuthenticated))
+      if (!tip) return
+      lastRouteTipAt = now
+      showContextualTip(tip.text, tip.action, 14_000)
+    }
+  )
+}
 
 onMounted(() => {
   window.addEventListener('pointermove', handleWindowPointerMove, { passive: true })
@@ -756,6 +951,7 @@ onBeforeUnmount(() => {
   if (bounceTimer) clearTimeout(bounceTimer)
   if (bubbleLineTimer) clearInterval(bubbleLineTimer)
   if (hoverLeaveTimer) clearTimeout(hoverLeaveTimer)
+  if (customTipResetTimer) clearTimeout(customTipResetTimer)
 })
 </script>
 
@@ -923,6 +1119,16 @@ onBeforeUnmount(() => {
   transition: fill 0.25s ease, stroke 0.25s ease;
 }
 
+.ai-troupe-cloud-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
 .ai-troupe-cloud-text {
   position: relative;
   z-index: 2;
@@ -936,6 +1142,25 @@ onBeforeUnmount(() => {
   color: var(--text, #0f172a);
   cursor: pointer;
   word-break: break-word;
+}
+
+.ai-troupe-cloud-cta {
+  border: 1px solid color-mix(in srgb, var(--accent, #16a34a) 38%, var(--border, rgba(148, 163, 184, 0.4)));
+  background: color-mix(in srgb, var(--accent, #16a34a) 12%, var(--surface, #ffffff));
+  color: var(--accent, #15803d);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.ai-troupe-cloud-cta:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--accent, #16a34a) 22%, var(--surface, #ffffff));
 }
 
 .ai-troupe-tail {

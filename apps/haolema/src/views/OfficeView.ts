@@ -12,6 +12,16 @@ const HORSE_MODE_LABEL: Record<HorseMode, string> = {
   sleep: "挂机打盹",
 };
 
+function resolvePlayerModeLabel(player: Player): string {
+  if (player.mode === "gaming") {
+    if (player.screen === "shooter") return "偷打 CS 中";
+    if (player.screen === "moba") return "偷偷打排位";
+    if (player.screen === "video") return "摸鱼刷剧中";
+    if (player.screen === "fishing") return "挂机摸鱼中";
+  }
+  return HORSE_MODE_LABEL[player.mode] ?? player.mode;
+}
+
 export class OfficeView {
   private stage: NetbarCanvas | null = null;
   private hostEl: HTMLElement | null = null;
@@ -19,6 +29,8 @@ export class OfficeView {
   private latestPlayers: Player[] = [];
   private latestSelectedRank = 1;
   private latestKudosDoneToday = false;
+  private slackCaughtCount = 0;
+  private slackCaughtCombo = 0;
   private popoverRank: number | null = null;
   private popoverAnchor: { xPct: number; yPct: number } = { xPct: 50, yPct: 48 };
   private lastPlayersSig = "";
@@ -114,6 +126,8 @@ export class OfficeView {
       kudosCount,
       kudosDoneToday,
       canKudosTarget,
+      this.slackCaughtCount,
+      this.slackCaughtCombo,
       eng?.completedQuestCount,
       eng?.totalQuestCount,
       (eng?.quests ?? []).map((q) => `${q.key}:${q.done}`),
@@ -154,7 +168,11 @@ export class OfficeView {
           </div>`
         : "";
 
-      dockEl.innerHTML = `${stationInfo}${questsHtml}`;
+      const slackBadge = `<span class="dock-quest-chip ${this.slackCaughtCount > 0 ? "is-done" : ""}" title="工位屏幕随机变摸鱼（打CS/排位/刷剧）时，立刻点击工位抓现行拍回认真搬砖！">
+          <span>🎯 抓摸鱼 ${this.slackCaughtCount}${this.slackCaughtCombo > 1 ? ` · ${this.slackCaughtCombo}连击` : ""}</span>
+        </span>`;
+
+      dockEl.innerHTML = `${stationInfo}${slackBadge}${questsHtml}`;
 
       dockEl.querySelector("[data-send-kudos]")?.addEventListener("click", () => {
         if (!selectedPlayer?.userId || !canKudosTarget) return;
@@ -213,7 +231,7 @@ export class OfficeView {
     }
     const kudosDoneToday = this.latestKudosDoneToday;
     const canKudos = Boolean(player.userId && Number(player.userId) > 0 && !player.self && !kudosDoneToday);
-    const modeLabel = HORSE_MODE_LABEL[player.mode] ?? player.mode;
+    const modeLabel = resolvePlayerModeLabel(player);
 
     this.popoverEl.hidden = false;
     this.popoverEl.style.left = `${this.popoverAnchor.xPct}%`;
@@ -295,6 +313,13 @@ export class OfficeView {
         this.popoverAnchor = anchor;
         this.renderHorsePopover();
       },
+      onSlackCaught: (caught, combo) => {
+        this.slackCaughtCount = caught;
+        this.slackCaughtCombo = combo;
+        this.lastDockSig = "";
+        this.closeHorsePopover();
+        this.updateSlackBadgeInDock();
+      },
       onStageBlankClick: () => this.closeHorsePopover(),
       onEnterWorkstation: () => this.handlers.onNavigateTab("workstation"),
       onError: (msg) => {
@@ -307,5 +332,14 @@ export class OfficeView {
     });
     this.stage = instance;
     await instance.init(latestPlayers, latestRank);
+  }
+
+  private updateSlackBadgeInDock(): void {
+    const dockEl = this.mount.querySelector<HTMLElement>("[data-office-dock]");
+    if (!dockEl) return;
+    const badge = dockEl.querySelector<HTMLElement>('span.dock-quest-chip[title*="抓现行"]');
+    if (!badge) return;
+    badge.classList.toggle("is-done", this.slackCaughtCount > 0);
+    badge.innerHTML = `<span>🎯 抓摸鱼 ${this.slackCaughtCount}${this.slackCaughtCombo > 1 ? ` · ${this.slackCaughtCombo}连击` : ""}</span>`;
   }
 }

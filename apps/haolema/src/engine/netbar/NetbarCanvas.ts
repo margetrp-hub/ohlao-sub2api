@@ -1,7 +1,7 @@
 import { formatTokens } from "../../core/runtime";
 import { soundEngine } from "../../core/sound";
 import { randomCheerPhrase, randomPokePhrase, randomWorkerPhrase } from "../../data/workerPhrases";
-import type { HorseMode, Player } from "../../types";
+import type { HorseMode, Player, ScreenTheme } from "../../types";
 import {
   AMBIENT_ASSETS,
   drawDynamicScreenContent,
@@ -41,6 +41,31 @@ const BOSS_HIT_PHRASES = [
   "扣你这小时泡面补贴…算了继续干活！",
   "大金链子差点甩掉，手速不错啊！",
 ];
+
+const SLACK_CANDIDATES: Array<{ screen: ScreenTheme; label: string; alertText: string }> = [
+  { screen: "shooter", label: "偷打 CS", alertText: "⚠ 偷打 CS! 点我抓包" },
+  { screen: "moba", label: "偷偷打排位", alertText: "⚠ 偷打排位! 点我抓包" },
+  { screen: "video", label: "摸鱼刷剧", alertText: "⚠ 摸鱼刷剧! 点我抓包" },
+  { screen: "fishing", label: "上班摸鱼", alertText: "⚠ 上班摸鱼! 点我抓包" },
+];
+
+const SLACK_CAUGHT_EXCUSES = [
+  "老板我错了！马上切回写代码！",
+  "手滑点错图标了！这就调 API！",
+  "别扣绩效！我其实在测显卡帧率！",
+  "收到收到！立刻全速认真搬砖！",
+  "刚赢一局准备退的！这就干活！",
+];
+
+const WORK_RETURN_SCREENS: ScreenTheme[] = ["api", "dashboard", "rank", "download"];
+
+interface SlackEventState {
+  screen: ScreenTheme;
+  label: string;
+  alertText: string;
+  startedAt: number;
+  expiresAt: number;
+}
 
 export interface AdaptiveHallMetrics {
   hallWidth: number;
@@ -198,6 +223,14 @@ export class NetbarCanvas {
   private pokeCounts = new Map<number, number>();
   private stationSpeech: { rank: number; text: string; until: number } | null = null;
 
+  // 打地鼠式「抓摸鱼 / 拍回认真工作」随机事件状态
+  private slackEvents = new Map<number, SlackEventState>();
+  private reformedUntil = new Map<number, number>();
+  private reformedScreens = new Map<number, ScreenTheme>();
+  private nextSlackSpawnAt = 3.2;
+  private slackCaughtCount = 0;
+  private slackCaughtCombo = 0;
+
   private floatingTexts: FloatingText[] = [];
   private popups: BurstParticle[] = [];
   private dust: DustParticle[] = [];
@@ -205,14 +238,19 @@ export class NetbarCanvas {
   private assets: {
     hallBg: HTMLImageElement;
     deskFrame: HTMLImageElement;
-    cowStrip: HTMLImageElement;
-    signGlint: HTMLImageElement;
-    fanMotion: HTMLImageElement;
-    roomDust: HTMLImageElement;
+    cowStrip: HTMLImageElement | null;
+    signGlint: HTMLImageElement | null;
+    fanMotion: HTMLImageElement | null;
+    roomDust: HTMLImageElement | null;
     screens: Record<string, HTMLImageElement>;
   } | null = null;
 
-  private tintedHorses: Array<Record<"working" | "gaming" | "sleep", HTMLCanvasElement>> = [];
+  private rawHorseStrips: Partial<Record<"working" | "gaming" | "sleep", HTMLImageElement>> = {};
+  private tintedHorses: Array<Partial<Record<"working" | "gaming" | "sleep", HTMLCanvasElement>>> =
+    Array.from({ length: 10 }, () => ({}));
+  private tintQueue: Array<{ index: number; key: "working" | "gaming" | "sleep" }> = [];
+  private loadDoneCount = 0;
+  private loadTotalCount = 19;
 
   constructor(
     private readonly mount: HTMLElement,
@@ -220,6 +258,7 @@ export class NetbarCanvas {
       onPlayerSelect: (player: Player) => void;
       onBossHit: (hits: number) => void;
       onStationInteract?: (player: Player, anchor: { xPct: number; yPct: number }, pokeCount: number) => void;
+      onSlackCaught?: (caughtCount: number, combo: number, label: string) => void;
       onStageBlankClick?: () => void;
       onError?: (msg: string) => void;
       onEnterWorkstation?: () => void;
@@ -263,58 +302,78 @@ export class NetbarCanvas {
     this.canvas.addEventListener("dblclick", this.handleDoubleClick);
     this.canvas.addEventListener("pointermove", this.handlePointerMove);
     this.canvas.addEventListener("pointerleave", this.handlePointerLeave);
+    this.renderWarmBootScreen("正在点亮算力网吧…");
+  }
+
+  private renderWarmBootScreen(label: string): void {
+    const rect = this.mount.getBoundingClientRect();
+    const aspect = rect.width > 10 && rect.height > 10 ? rect.width / rect.height : this.viewAspect;
+    const metrics = computeAdaptiveHallMetrics(aspect);
+    this.canvas.width = metrics.hallWidth;
+    this.canvas.height = metrics.hallHeight;
+    const ctx = this.ctx;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, "#1d1712");
+    bgGrad.addColorStop(0.55, "#2a2118");
+    bgGrad.addColorStop(1, "#18130e");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const glow = ctx.createRadialGradient(W * 0.5, H * 0.44, 24, W * 0.5, H * 0.44, W * 0.42);
+    glow.addColorStop(0, "rgba(220, 192, 128, 0.16)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    const barW = 240;
+    const barH = 8;
+    const bx = Math.round((W - barW) / 2);
+    const by = Math.round(H * 0.52);
+    drawRoundRect(ctx, bx, by, barW, barH, 4, "rgba(255, 240, 210, 0.12)", "rgba(220, 192, 128, 0.35)", 1);
+    const ratio = Math.max(0.14, Math.min(1, this.loadDoneCount / Math.max(1, this.loadTotalCount)));
+    drawRoundRect(ctx, bx + 1, by + 1, Math.round((barW - 2) * ratio), barH - 2, 3, "#dcc080", "#dcc080", 0);
+
+    ctx.fillStyle = "#f2e5cb";
+    ctx.font = '600 15px "Microsoft YaHei UI", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, W / 2, by - 22);
+    ctx.textAlign = "start";
   }
 
   async init(players: Player[], selectedRank = 1): Promise<void> {
     this.players = players;
     this.selectedRank = selectedRank;
+    const screenKeys = Object.keys(SCREEN_ART) as Array<keyof typeof SCREEN_ART>;
+    this.loadTotalCount = 9 + screenKeys.length;
+    this.loadDoneCount = 0;
+
     try {
-      const screenKeys = Object.keys(SCREEN_ART) as Array<keyof typeof SCREEN_ART>;
-      const [
-        hallBg,
-        deskFrame,
-        cowStrip,
-        horseWorking,
-        horseGaming,
-        horseSleeping,
-        signGlint,
-        fanMotion,
-        roomDust,
-        ...screenImgs
-      ] = await Promise.all([
-        loadImage(STATION_V3_ASSETS.background),
-        loadImage(STATION_V3_ASSETS.workstationFrame),
-        loadImage(STATION_V3_ASSETS.cowBossStrip),
-        loadImage(STATION_V3_ASSETS.horseWorkingStrip),
-        loadImage(STATION_V3_ASSETS.horseGamingStrip),
-        loadImage(STATION_V3_ASSETS.horseSleepingStrip),
-        loadImage(AMBIENT_ASSETS.signGlint),
-        loadImage(AMBIENT_ASSETS.fanMotion),
-        loadImage(AMBIENT_ASSETS.roomDust),
-        ...screenKeys.map((k) => loadImage(SCREEN_ART[k])),
+      // 第 1 梯队：仅等待最轻核心（hallBg + deskFrame ≈ 300KB）即刻首帧亮灯，彻底告别漫长纯黑屏！
+      const [hallBg, deskFrame] = await Promise.all([
+        loadImage(STATION_V3_ASSETS.background).then((img) => {
+          this.loadDoneCount += 1;
+          if (!this.ready && !this.destroyed) this.renderWarmBootScreen("正在布置像素工位…");
+          return img;
+        }),
+        loadImage(STATION_V3_ASSETS.workstationFrame).then((img) => {
+          this.loadDoneCount += 1;
+          return img;
+        }),
       ]);
       if (this.destroyed) return;
-
-      const screens: Record<string, HTMLImageElement> = {};
-      screenKeys.forEach((k, idx) => {
-        screens[k] = screenImgs[idx];
-      });
 
       this.assets = {
         hallBg,
         deskFrame,
-        cowStrip,
-        signGlint,
-        fanMotion,
-        roomDust,
-        screens,
+        cowStrip: null,
+        signGlint: null,
+        fanMotion: null,
+        roomDust: null,
+        screens: {},
       };
-
-      this.tintedHorses = STATION_STYLE_PRESETS.map((preset) => ({
-        working: tintHorseStrip(horseWorking, preset.shirtTint),
-        gaming: tintHorseStrip(horseGaming, preset.shirtTint),
-        sleep: tintHorseStrip(horseSleeping, preset.shirtTint),
-      }));
 
       this.dust = Array.from({ length: 40 }, () => ({
         x: Math.random() * this.hallWidth,
@@ -334,6 +393,50 @@ export class NetbarCanvas {
       this.applyCanvasResolution();
       this.render();
       if (!this.paused) this.startLoop();
+
+      // 第 2 梯队：其余大贴图与 12 张屏幕后台并发加载，随到随显，并用每帧增量队列懒着色避免主线程掉帧
+      const loadOptional = (url: string, onLoad: (img: HTMLImageElement) => void) => {
+        void loadImage(url)
+          .then((img) => {
+            if (this.destroyed || !this.assets) return;
+            this.loadDoneCount += 1;
+            onLoad(img);
+          })
+          .catch(() => {
+            // 单个装饰资源失败不影响主场景
+          });
+      };
+
+      loadOptional(STATION_V3_ASSETS.cowBossStrip, (img) => {
+        if (this.assets) this.assets.cowStrip = img;
+      });
+      loadOptional(AMBIENT_ASSETS.signGlint, (img) => {
+        if (this.assets) this.assets.signGlint = img;
+      });
+      loadOptional(AMBIENT_ASSETS.fanMotion, (img) => {
+        if (this.assets) this.assets.fanMotion = img;
+      });
+      loadOptional(AMBIENT_ASSETS.roomDust, (img) => {
+        if (this.assets) this.assets.roomDust = img;
+      });
+
+      const enqueueHorseStrip = (key: "working" | "gaming" | "sleep", url: string) => {
+        loadOptional(url, (img) => {
+          this.rawHorseStrips[key] = img;
+          for (let i = 0; i < STATION_STYLE_PRESETS.length; i += 1) {
+            this.tintQueue.push({ index: i, key });
+          }
+        });
+      };
+      enqueueHorseStrip("working", STATION_V3_ASSETS.horseWorkingStrip);
+      enqueueHorseStrip("gaming", STATION_V3_ASSETS.horseGamingStrip);
+      enqueueHorseStrip("sleep", STATION_V3_ASSETS.horseSleepingStrip);
+
+      for (const key of screenKeys) {
+        loadOptional(SCREEN_ART[key], (img) => {
+          if (this.assets) this.assets.screens[key] = img;
+        });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "像素网吧画布初始化失败";
       this.handlers.onError?.(msg);
@@ -531,6 +634,12 @@ export class NetbarCanvas {
       if (lx >= s.x - 10 && lx <= s.x + size && ly >= s.y && ly <= s.y + size) {
         const player = this.players.find((p) => p.rank === i + 1) ?? this.players[i];
         if (player) {
+          // 优先判定「抓摸鱼 / 打地鼠」：若该工位正在切屏摸鱼，直接拍回认真搬砖！
+          const activeSlack = this.slackEvents.get(player.rank);
+          if (activeSlack) {
+            this.catchSlackingStation(player, activeSlack, s, size);
+            return;
+          }
           this.selectRank(player.rank);
           const count = this.interactStation(player.rank, "poke");
           this.handlers.onPlayerSelect(player);
@@ -543,6 +652,49 @@ export class NetbarCanvas {
     }
     this.handlers.onStageBlankClick?.();
   };
+
+  private catchSlackingStation(
+    player: Player,
+    slack: SlackEventState,
+    slot: { x: number; y: number; scale: number },
+    size: number,
+  ): void {
+    this.slackEvents.delete(player.rank);
+    this.reformedUntil.set(player.rank, this.tick + 18);
+    this.reformedScreens.set(
+      player.rank,
+      WORK_RETURN_SCREENS[(player.rank + this.slackCaughtCount) % WORK_RETURN_SCREENS.length],
+    );
+    this.slackCaughtCount += 1;
+    this.slackCaughtCombo += 1;
+    this.pokeUntil.set(player.rank, this.tick + 0.7);
+    this.selectRank(player.rank);
+
+    const excuse = SLACK_CAUGHT_EXCUSES[(this.slackCaughtCount - 1) % SLACK_CAUGHT_EXCUSES.length];
+    this.stationSpeech = {
+      rank: player.rank,
+      text: excuse,
+      until: this.tick + 3.2,
+    };
+
+    soundEngine.playClick();
+    const cx = slot.x + size * 0.48;
+    const cy = slot.y + size * 0.34;
+    this.spawnBurst(cx, cy, "#34d399", 18);
+    this.spawnBurst(cx, cy, "#fbbf24", 10);
+    const comboText = this.slackCaughtCombo > 1 ? ` · 连击 x${this.slackCaughtCombo}` : "";
+    this.floatingTexts.push({
+      x: cx,
+      y: Math.max(46, slot.y + 8),
+      vy: -42,
+      text: `抓到${slack.label}！回工位搬砖${comboText}`,
+      color: "#6ee7b7",
+      life: 1.45,
+      maxLife: 1.45,
+    });
+    this.handlers.onPlayerSelect(player);
+    this.handlers.onSlackCaught?.(this.slackCaughtCount, this.slackCaughtCombo, slack.label);
+  }
 
   private handleDoubleClick = (e: MouseEvent): void => {
     if (!this.ready || !this.handlers.onEnterWorkstation) return;
@@ -626,6 +778,61 @@ export class NetbarCanvas {
         }
       }
     }
+
+    // 每帧增量着色最多 1 匹马儿贴图，彻底消除首帧 CPU 阻塞卡顿
+    if (this.tintQueue.length > 0) {
+      const job = this.tintQueue.shift()!;
+      const raw = this.rawHorseStrips[job.key];
+      const preset = STATION_STYLE_PRESETS[job.index];
+      if (raw && preset && !this.tintedHorses[job.index]?.[job.key]) {
+        this.tintedHorses[job.index][job.key] = tintHorseStrip(raw, preset.shirtTint);
+      }
+    }
+
+    // 「抓摸鱼 / 打地鼠」随机事件调度：过期清理 + 定时随机让工位切屏偷玩
+    for (const [rank, ev] of this.slackEvents.entries()) {
+      if (this.tick >= ev.expiresAt) {
+        this.slackEvents.delete(rank);
+        this.slackCaughtCombo = 0;
+        const slot = this.hallSlots[rank - 1];
+        if (slot) {
+          const size = 1254 * slot.scale;
+          this.floatingTexts.push({
+            x: slot.x + size * 0.48,
+            y: Math.max(46, slot.y + 12),
+            vy: -28,
+            text: "呼~ 偷偷摸完一局没被发现",
+            color: "#fbbf24",
+            life: 1.15,
+            maxLife: 1.15,
+          });
+        }
+      }
+    }
+
+    if (this.players.length > 0 && this.tick >= this.nextSlackSpawnAt) {
+      this.nextSlackSpawnAt = this.tick + 4.2 + Math.random() * 2.8;
+      if (this.slackEvents.size < 2) {
+        const eligible = this.players.filter(
+          (p) =>
+            p.rank >= 1 &&
+            p.rank <= 10 &&
+            !this.slackEvents.has(p.rank) &&
+            (this.reformedUntil.get(p.rank) ?? 0) <= this.tick,
+        );
+        if (eligible.length > 0) {
+          const chosen = eligible[Math.floor(Math.random() * eligible.length)];
+          const candidate = SLACK_CANDIDATES[Math.floor(Math.random() * SLACK_CANDIDATES.length)];
+          this.slackEvents.set(chosen.rank, {
+            screen: candidate.screen,
+            label: candidate.label,
+            alertText: candidate.alertText,
+            startedAt: this.tick,
+            expiresAt: this.tick + 11.5,
+          });
+        }
+      }
+    }
   }
 
   private render(): void {
@@ -692,33 +899,37 @@ export class NetbarCanvas {
     // 霓虹闪烁 + 15fps 排风扇
     ctx.save();
     ctx.translate(bgPx, bgPy);
-    const glintFrame = ((t * 8) | 0) % 12;
-    ctx.save();
-    ctx.globalAlpha = 0.82;
-    ctx.drawImage(
-      this.assets.signGlint,
-      glintFrame * 520,
-      0,
-      520,
-      112,
-      Math.round(86 * wallScale),
-      34,
-      Math.round(402 * wallScale),
-      88,
-    );
-    ctx.restore();
-    const fanFrame = ((t * 15) | 0) % 12;
-    ctx.drawImage(
-      this.assets.fanMotion,
-      fanFrame * 176,
-      0,
-      176,
-      176,
-      Math.round(408 * wallScale),
-      16,
-      136,
-      114,
-    );
+    if (this.assets.signGlint) {
+      const glintFrame = ((t * 8) | 0) % 12;
+      ctx.save();
+      ctx.globalAlpha = 0.82;
+      ctx.drawImage(
+        this.assets.signGlint,
+        glintFrame * 520,
+        0,
+        520,
+        112,
+        Math.round(86 * wallScale),
+        34,
+        Math.round(402 * wallScale),
+        88,
+      );
+      ctx.restore();
+    }
+    if (this.assets.fanMotion) {
+      const fanFrame = ((t * 15) | 0) % 12;
+      ctx.drawImage(
+        this.assets.fanMotion,
+        fanFrame * 176,
+        0,
+        176,
+        176,
+        Math.round(408 * wallScale),
+        16,
+        136,
+        114,
+      );
+    }
     ctx.restore();
 
     // 吧台奶牛老板左右踱步与转身
@@ -733,24 +944,26 @@ export class NetbarCanvas {
     const bossDrawX = Math.round(674 * wallScale) + patrolX + shakeX + fgPx;
     const bossDrawY = 44 - walkBob + fgPy;
 
-    if (facingLeft && !cowHit) {
-      ctx.save();
-      ctx.translate(bossDrawX + 134, bossDrawY);
-      ctx.scale(-1, 1);
-      ctx.drawImage(this.assets.cowStrip, cowFrame * 448, 0, 448, 448, -134, 0, 268, 268);
-      ctx.restore();
-    } else {
-      ctx.drawImage(
-        this.assets.cowStrip,
-        cowFrame * 448,
-        0,
-        448,
-        448,
-        bossDrawX,
-        bossDrawY,
-        268,
-        268,
-      );
+    if (this.assets.cowStrip) {
+      if (facingLeft && !cowHit) {
+        ctx.save();
+        ctx.translate(bossDrawX + 134, bossDrawY);
+        ctx.scale(-1, 1);
+        ctx.drawImage(this.assets.cowStrip, cowFrame * 448, 0, 448, 448, -134, 0, 268, 268);
+        ctx.restore();
+      } else {
+        ctx.drawImage(
+          this.assets.cowStrip,
+          cowFrame * 448,
+          0,
+          448,
+          448,
+          bossDrawX,
+          bossDrawY,
+          268,
+          268,
+        );
+      }
     }
 
     // 前后两排 10 座精绘工位
@@ -813,21 +1026,29 @@ export class NetbarCanvas {
 
     const isSelected = Boolean(player && player.rank === this.selectedRank);
     const isSelf = Boolean(player?.self);
+    const activeSlack = player ? this.slackEvents.get(player.rank) : undefined;
+    const isReformed = Boolean(player && (this.reformedUntil.get(player.rank) ?? 0) > t);
     const pokeRemain = Math.max(0, (this.pokeUntil.get(rank) ?? 0) - t);
     const pokeFrac = pokeRemain > 0 ? pokeRemain / 0.65 : 0;
-    if (player && (rank <= 3 || isSelected || isSelf || pokeFrac > 0)) {
-      const ringCol = isSelected
-        ? this.accentHex
-        : isSelf
-          ? "#86b69d"
-          : rank === 1
-            ? this.accentHex
-            : rank === 2
-              ? "#c2b49a"
-              : "#8b651c";
-      const pulse = pokeFrac > 0 ? 0.92 : 0.45 + Math.sin(t * 3 + index) * 0.22;
+    if (player && (activeSlack || rank <= 3 || isSelected || isSelf || pokeFrac > 0)) {
+      const ringCol = activeSlack
+        ? "#ef4444"
+        : isSelected
+          ? this.accentHex
+          : isSelf
+            ? "#86b69d"
+            : rank === 1
+              ? this.accentHex
+              : rank === 2
+                ? "#c2b49a"
+                : "#8b651c";
+      const pulse = activeSlack
+        ? 0.55 + Math.abs(Math.sin(t * 7.5)) * 0.45
+        : pokeFrac > 0
+          ? 0.92
+          : 0.45 + Math.sin(t * 3 + index) * 0.22;
       ctx.strokeStyle = ringCol;
-      ctx.lineWidth = pokeFrac > 0 ? 18 : isSelected ? 14 : 10;
+      ctx.lineWidth = activeSlack ? 20 : pokeFrac > 0 ? 18 : isSelected ? 14 : 10;
       ctx.globalAlpha = pulse;
       ctx.beginPath();
       ctx.ellipse(630, 1045, 470 + pokeFrac * 36, 115 + pokeFrac * 12, 0, 0, Math.PI * 2);
@@ -835,9 +1056,15 @@ export class NetbarCanvas {
       ctx.globalAlpha = 1;
     }
 
-    // 实时透视 CRT 贴屏
+    // 实时透视 CRT 贴屏（摸鱼事件优先切到摸鱼屏幕；刚被抓包则强制切回认真工作屏）
     const scr = this.screenBufs[index];
-    const screenTheme = player ? player.screen : "afk";
+    const screenTheme: ScreenTheme = activeSlack
+      ? activeSlack.screen
+      : isReformed && player
+        ? (this.reformedScreens.get(player.rank) ?? "api")
+        : player
+          ? player.screen
+          : "afk";
     drawDynamicScreenContent(scr.ctx, this.assets.screens, screenTheme, t, index, false);
     drawQuadImage(ctx, scr.canvas, WORKSTATION_SCREEN_QUAD);
 
@@ -845,10 +1072,10 @@ export class NetbarCanvas {
     ctx.drawImage(this.assets.deskFrame, 0, 0, 1254, 1254);
 
     if (player) {
-      const mode: HorseMode = player.mode;
+      const mode: HorseMode = activeSlack ? "gaming" : isReformed ? "working" : player.mode;
       const animKey: "working" | "gaming" | "sleep" =
         mode === "gaming" ? "gaming" : mode === "sleep" ? "sleep" : "working";
-      const strip = this.tintedHorses[index][animKey];
+      const strip = this.tintedHorses[index]?.[animKey] ?? this.rawHorseStrips[animKey];
       const fps =
         mode === "overdrive" ? 12 : mode === "gaming" ? 9.5 : mode === "working" ? 7.5 : 3.5;
       const hf = ((t * fps + index) | 0) % 8;
@@ -879,12 +1106,14 @@ export class NetbarCanvas {
         tiltAngle += Math.sin(pokeFrac * Math.PI * 4) * 0.08;
       }
 
-      ctx.save();
-      ctx.translate(280, 760 - jumpOffset);
-      if (tiltAngle !== 0) ctx.rotate(tiltAngle);
-      if (scaleY !== 1) ctx.scale(1, scaleY);
-      ctx.drawImage(strip, hf * 576, 0, 576, 576, -500, -680 + bobY, 576 * 1.75, 576 * 1.75);
-      ctx.restore();
+      if (strip) {
+        ctx.save();
+        ctx.translate(280, 760 - jumpOffset);
+        if (tiltAngle !== 0) ctx.rotate(tiltAngle);
+        if (scaleY !== 1) ctx.scale(1, scaleY);
+        ctx.drawImage(strip, hf * 576, 0, 576, 576, -500, -680 + bobY, 576 * 1.75, 576 * 1.75);
+        ctx.restore();
+      }
 
       if (mode === "overdrive") {
         for (let sp = 0; sp < 4; sp += 1) {
@@ -995,20 +1224,22 @@ export class NetbarCanvas {
     ctx.arc(lampX, lampY + 28, 92, 0, Math.PI * 2);
     ctx.fill();
 
-    const dustFrame = ((t * 6) | 0) % 12;
-    ctx.globalAlpha = 0.24;
-    ctx.drawImage(this.assets.roomDust, dustFrame * 512, 0, 512, 288, 40, 120, 620, 350);
-    ctx.drawImage(
-      this.assets.roomDust,
-      ((dustFrame + 5) % 12) * 512,
-      0,
-      512,
-      288,
-      630,
-      180,
-      620,
-      350,
-    );
+    if (this.assets.roomDust) {
+      const dustFrame = ((t * 6) | 0) % 12;
+      ctx.globalAlpha = 0.24;
+      ctx.drawImage(this.assets.roomDust, dustFrame * 512, 0, 512, 288, 40, 120, 620, 350);
+      ctx.drawImage(
+        this.assets.roomDust,
+        ((dustFrame + 5) % 12) * 512,
+        0,
+        512,
+        288,
+        630,
+        180,
+        620,
+        350,
+      );
+    }
 
     ctx.globalAlpha = 1;
     for (const p of this.dust) {
@@ -1033,6 +1264,21 @@ export class NetbarCanvas {
       ctx.fillStyle = "#2b2015";
       ctx.textBaseline = "middle";
       ctx.fillText(text, bx + 12, by + 16);
+    }
+
+    // 优先醒目渲染正在摸鱼的工位告警气泡（打地鼠式抓包提示）
+    for (const [rank, ev] of this.slackEvents.entries()) {
+      const slot = this.hallSlots[rank - 1];
+      if (!slot) continue;
+      const bounce = Math.sin(t * 8 + rank) * 3.5;
+      ctx.font = '700 12.5px "Microsoft YaHei UI", sans-serif';
+      const tw = ctx.measureText(ev.alertText).width;
+      const px = Math.min(W - tw - 28, Math.max(20, slot.x + 10));
+      const py = Math.max(16, slot.y - 26 + bounce);
+      drawRoundRect(ctx, px, py, tw + 22, 28, 8, "rgba(185, 28, 28, 0.94)", "#fbbf24", 2);
+      ctx.fillStyle = "#fef3c7";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ev.alertText, px + 11, py + 14);
     }
 
     if (this.celebratePopup && t < this.celebratePopup.until) {

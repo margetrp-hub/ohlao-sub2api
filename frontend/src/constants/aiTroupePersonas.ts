@@ -10,6 +10,18 @@ export type AITroupeMemberId =
 
 export type AITroupeHealthMood = 'healthy' | 'degraded' | 'outage'
 
+export type AITroupeTimeSlot = 'morning' | 'afternoon' | 'evening' | 'lateNight'
+
+export interface AITroupeBubbleAction {
+  label: string
+  to: string
+}
+
+export interface AITroupeContextualTip {
+  text: string
+  action?: AITroupeBubbleAction
+}
+
 export interface AITroupePersona {
   id: AITroupeMemberId
   name: string
@@ -23,6 +35,7 @@ export interface AITroupePersona {
     degraded: string[]
     outage: string[]
     matrix: string[]
+    promoGroups: string[]
     secretUnlocked: string
   }
 }
@@ -57,6 +70,10 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
         '喵？！谁把猫窝黑成黑客帝国啦！四色星发夹已开启反入侵模式！',
         'SYS://HAJIMI 信号已被绿色代码雨接管……哼，就算被黑本猫也是最靓的！',
       ],
+      promoGroups: [
+        '悄悄告诉你喵，站里开了免费 UltraFast 和超低倍率活动分组，快点下面去看看~',
+        '哼哼，模型广场里藏着特惠活动分组，不用白不用喵，带你去瞄一眼！',
+      ],
       secretUnlocked: '哇喵！！你居然真的一直戳到第 20 下，星海偶像专属映像被你翻出来啦！',
     },
   },
@@ -85,6 +102,10 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
       matrix: [
         '终端外壳遭 Matrix 协议覆写……倒意外干净，比某些花哨样式顺眼。',
         'WARNING: C-MEI 逻辑核处于绿色暗网接管态，代码洁癖防线依然 100%。',
+      ],
+      promoGroups: [
+        '顺便提一句，模型广场上线了特惠与免费加速活动分组，倍率很克制，建议去看看。',
+        '如果追求高性价比编码，不妨先去看看活动分组的实时倍率再建 Key。',
       ],
       secretUnlocked: '……真是拿你没办法。既然你执着到第 20 下，这段图书馆午后就破例给你看吧。',
     },
@@ -115,6 +136,10 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
         '哦？有人把监控台黑进了黑客帝国？有意思，咖啡还没凉，陪你玩两把。',
         'MATRIX OVERRIDE // 白龙护盾全开，代码雨里照样全速狂飙。',
       ],
+      promoGroups: [
+        '免费 UltraFast 活动分组这会儿正火力全开，顺路去模型广场看一眼，速度包你上头。',
+        '站里刚给活动分组放了一波低倍率福利，别客气，去看看挑条顺手的车道。',
+      ],
       secretUnlocked: '行啊，胆子不小居然连戳姐 20 下——霓虹车库 VIP 门给你打开了，进来坐。',
     },
   },
@@ -143,6 +168,10 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
       matrix: [
         '哇！！屏幕怎么突然下起绿色米饭雨了！谁把我们网站黑成黑客帝国啦！',
         '救命！大肥鱼的储粮袋被绿色 01 代码淹没啦……不过看着还挺酷的？',
+      ],
+      promoGroups: [
+        '省钱雷达响啦！活动分组和免费 UltraFast 倍率低到像白嫖白米饭，快去看看呀~',
+        '听说特惠活动分组超划算，同样余额能多跑好几倍 Token，我带你去看看！',
       ],
       secretUnlocked: '呜哇被你连戳 20 下戳醒啦！藏在饭碗底下的隐藏女仆影片归你啦~',
     },
@@ -173,6 +202,10 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
         '检测到 Matrix 协议接管前端渲染层……放心，蜂巢核心依然在我掌控之内。',
         '[ROOT@HIVE] 绿色矩阵代码雨已挂载。既然被黑了，就顺便看清底层数据流吧。',
       ],
+      promoGroups: [
+        '数据分析显示：站内特惠与免费 UltraFast 活动分组性价比领先均值，建议前往查看。',
+        '推眼镜。想降低单次调用成本，模型广场的活动分组值得直接去看看。',
+      ],
       secretUnlocked: '你竟然突破了 20 次静默验证。权限确认，为你播放蜂巢核心的隐藏变身档案。',
     },
   },
@@ -201,6 +234,10 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
       matrix: [
         '好家伙，谁大半夜给站点套了层黑客帝国皮肤？日志还稳着，随你折腾两分钟~',
         '系统外壳显示“被黑客接管”……别吓着访客，按 ESC 就能帮我恢复原样啦。',
+      ],
+      promoGroups: [
+        '顺嘴提醒一句，站里准备了免费 UltraFast 和低倍率活动分组，点下方就能去看看~',
+        '刚盘完最新倍率表，活动分组诚意很足，有空去模型广场逛一圈不亏哦！',
       ],
       secretUnlocked: '哟，连戳我 20 下都不带停的？算你细心，大管家的私藏特别篇给你放出来啦！',
     },
@@ -231,6 +268,10 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
         '哇塞！一眨眼页面怎么变黑客帝国啦！这绿色字母哗啦啦往下掉好酷哦！',
         '滴滴！豆包已进入黑客特工模式，虽然被“黑”了但我还是那个热心妹妹~',
       ],
+      promoGroups: [
+        '对了！广场那边有超香的活动特惠分组和免费加速，快点下面跟我一起去看看！',
+        '来咯来咯！发现一波超低倍率活动分组，错过太可惜啦，点这儿去看看~',
+      ],
       secretUnlocked: '哈哈你真戳满 20 下啦！送你一段豆包在秋日公园转圈圈的秘密小影片！',
     },
   },
@@ -260,6 +301,10 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
         '欸？！我的笔记本怎么全变成黑客帝国绿色滚动码了！这算超长上下文入侵吗？',
         'MATRIX BREACH // 弯月学霸已破译绿色瀑布流，两秒帮你划完黑客重点！',
       ],
+      promoGroups: [
+        '我刚用荧光笔在模型广场划好了重点：免费 UltraFast 和活动特惠分组超值，快去看看！',
+        '小本本记好了几个低倍率活动分组，点一下直接带你去看看，省得你翻半天~',
+      ],
       secretUnlocked: '哇你居然默默戳到第 20 下！小本本记不住的秘密进化映像，悄悄放给你看啦~',
     },
   },
@@ -281,4 +326,179 @@ export function mascotAvatarFile(id: AITroupeMemberId): string {
 
 export function mascotSecretVideoFile(id: AITroupeMemberId): string {
   return `${id}_secret.mp4`
+}
+
+export function getTimeSlotGreeting(date = new Date()): { slot: AITroupeTimeSlot; greeting: string } {
+  const hour = date.getHours()
+  if (hour >= 5 && hour < 12) return { slot: 'morning', greeting: '早安' }
+  if (hour >= 12 && hour < 18) return { slot: 'afternoon', greeting: '下午好' }
+  if (hour >= 18 && hour < 23) return { slot: 'evening', greeting: '晚上好' }
+  return { slot: 'lateNight', greeting: '夜深了' }
+}
+
+export function buildLoginWelcomeTip(
+  persona: AITroupePersona,
+  displayName: string,
+  balance: number,
+  hasSub: boolean,
+): AITroupeContextualTip {
+  const name = displayName.trim() || '朋友'
+  const { slot, greeting } = getTimeSlotGreeting()
+  const bal = `$${balance.toFixed(2)}`
+  const nightTail = slot === 'lateNight' ? '，别熬太晚记得早点休息' : ''
+  const subHint = hasSub ? '（订阅套餐生效中）' : ''
+
+  switch (persona.id) {
+    case 'hajimi':
+      return {
+        text: `${greeting}呀 ${name}！欢迎回窝喵~ 当前余额 ${bal}${subHint}${nightTail}！`,
+        action: { label: '逛活动分组 →', to: '/catalog' },
+      }
+    case 'cmei':
+      return {
+        text: `${greeting}，${name}。账户余额 ${bal}${subHint}，全站链路已核验就绪${nightTail}。`,
+        action: { label: '查看活动分组 →', to: '/catalog' },
+      }
+    case 'gmei':
+      return {
+        text: `${greeting} ${name}，欢迎回来！账户还有 ${bal}${subHint}，算力车道随时为你敞开。`,
+        action: { label: '逛高速分组 →', to: '/catalog' },
+      }
+    case 'dafeiyu':
+      return {
+        text: `${greeting} ${name}！刚帮你点完口粮，余额还有 ${bal}${subHint}，够狂吃好多 Token 白米饭啦~`,
+        action: { label: '找省钱分组 →', to: '/catalog' },
+      }
+    case 'luna-lab':
+      return {
+        text: `${greeting}，${name}。身份已核验，当前可用余额 ${bal}${subHint}，蜂巢节点全数待命。`,
+        action: { label: '查看活动分组 →', to: '/catalog' },
+      }
+    case 'xiaoman':
+      return {
+        text: `${greeting} ${name}，欢迎回来！当前余额 ${bal}${subHint}${nightTail}，有事随时喊我。`,
+        action: { label: '去看看活动分组 →', to: '/catalog' },
+      }
+    case 'doubao':
+      return {
+        text: `${greeting}呀 ${name}！来咯来咯~ 账户余额还有 ${bal}${subHint}，今天也一起元气开工吧！`,
+        action: { label: '去看看活动 →', to: '/catalog' },
+      }
+    case 'kmei':
+      return {
+        text: `${greeting} ${name}！越之安已就位，帮你记好了当前余额 ${bal}${subHint}${nightTail}~`,
+        action: { label: '划重点分组 →', to: '/catalog' },
+      }
+  }
+}
+
+export function buildLowBalanceTip(persona: AITroupePersona, balance: number): AITroupeContextualTip {
+  const bal = `$${Math.max(0, balance).toFixed(2)}`
+  const action: AITroupeBubbleAction = { label: '立即补仓 →', to: '/purchase' }
+  switch (persona.id) {
+    case 'hajimi':
+      return { text: `喵呜！余额只剩 ${bal} 啦，快去补点小鱼干，不然跑代码要饿肚子喵！`, action }
+    case 'dafeiyu':
+      return { text: `警报警报！余额只剩 ${bal} 了，白米饭缸快见底啦，快去加点口粮吧~`, action }
+    case 'cmei':
+      return { text: `提示：当前余额仅余 ${bal}，建议提前补充额度以免打断正在运行的任务。`, action }
+    case 'luna-lab':
+      return { text: `推眼镜。账户余额降至 ${bal}，已接近停服预警线，建议立即补足。`, action }
+    case 'xiaoman':
+      return { text: `提醒一下哦，余额只剩 ${bal} 啦，点这里就能直达充值页补仓~`, action }
+    default:
+      return { text: `当前账户余额只剩 ${bal} 啦，趁还没断流赶紧去充值页加满能量吧！`, action }
+  }
+}
+
+export function buildTopUpCelebrationTip(
+  persona: AITroupePersona,
+  delta: number,
+  newBalance: number,
+): AITroupeContextualTip {
+  const add = `+$${delta.toFixed(2)}`
+  const bal = `$${newBalance.toFixed(2)}`
+  switch (persona.id) {
+    case 'dafeiyu':
+      return {
+        text: `哇塞！检测到 ${add} 口粮到账啦！现在余额 ${bal}，白米饭管够随便干饭~`,
+        action: { label: '去挑活动分组 →', to: '/catalog' },
+      }
+    case 'hajimi':
+      return {
+        text: `耶喵！！${add} 充值到账成功，当前余额 ${bal}，哈吉米动力拉满随时待命！`,
+        action: { label: '去看看活动分组 →', to: '/catalog' },
+      }
+    default:
+      return {
+        text: `充值 ${add} 已顺利到账，当前余额 ${bal}！欢迎去模型广场挑个超值活动分组试试~`,
+        action: { label: '去看看 →', to: '/catalog' },
+      }
+  }
+}
+
+export function buildSubscriptionExpiringTip(
+  persona: AITroupePersona,
+  hoursLeft: number,
+): AITroupeContextualTip {
+  const timeText = hoursLeft >= 24 ? `${Math.ceil(hoursLeft / 24)} 天` : `${Math.max(1, Math.round(hoursLeft))} 小时`
+  const action: AITroupeBubbleAction = { label: '去续期 →', to: '/subscriptions' }
+  switch (persona.id) {
+    case 'xiaoman':
+      return { text: `贴心提醒：你的订阅套餐大约还有 ${timeText} 到期，提前续期更省心哦~`, action }
+    case 'luna-lab':
+      return { text: `监测到你的订阅将在 ${timeText} 内到期，建议提前续费以维持配额连续性。`, action }
+    default:
+      return { text: `提醒一下，你的有效订阅大概还剩 ${timeText} 到期，记得按需续上别断档啦！`, action }
+  }
+}
+
+export function buildRouteSceneTip(
+  persona: AITroupePersona,
+  routePath: string,
+  isAuthenticated: boolean,
+): AITroupeContextualTip | null {
+  if (!isAuthenticated) {
+    if (routePath.startsWith('/login') || routePath.startsWith('/register')) {
+      return {
+        text: `${persona.name}在这里等你哦！登录后即可领取 API Key，顺便逛逛免费 UltraFast 活动分组~`,
+      }
+    }
+    return null
+  }
+  if (routePath.startsWith('/keys')) {
+    return {
+      text:
+        persona.id === 'cmei'
+          ? '创建密钥时记得勾选合适分组，切勿把 sk- 密钥明文提交到公开仓库。'
+          : '建好 API Key 记得保管好别泄露哦！还没选分组的话可以顺路看看活动特惠分组~',
+      action: { label: '去看看活动分组 →', to: '/catalog' },
+    }
+  }
+  if (routePath.startsWith('/catalog') || routePath.startsWith('/model-plaza')) {
+    return {
+      text:
+        persona.id === 'dafeiyu'
+          ? '挑分组就像选自助餐！可以优先瞄一眼低倍率特惠和免费 UltraFast 活动分组哦~'
+          : '模型广场已按实时倍率整理好，点卡片就能看支持模型与高速活动分组！',
+    }
+  }
+  if (routePath.startsWith('/usage')) {
+    return {
+      text:
+        persona.id === 'dafeiyu'
+          ? '每一笔 Token 账单都清清楚楚，看看 Prompt Cache 帮你省了多少顿白米饭吧！'
+          : '这里能实时核对每次调用的 Token 与缓存命中率，有异常我第一时间告诉你。',
+    }
+  }
+  if (routePath.startsWith('/purchase')) {
+    return {
+      text:
+        persona.id === 'xiaoman'
+          ? '按需补充余额或订阅套餐，充值到账后我会第一时间在右下角通知你哦~'
+          : '补仓能量站到啦！充完别忘了去模型广场逛逛活动特惠分组，性价比更高~',
+      action: { label: '先看活动分组 →', to: '/catalog' },
+    }
+  }
+  return null
 }

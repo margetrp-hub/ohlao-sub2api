@@ -96,8 +96,21 @@ func serveEmbeddedGameWithGates(c *gin.Context, files fs.FS, studioEnabled, game
 	} else {
 		c.Header("Cache-Control", "no-cache")
 		applyStaticAssetCacheHeaders(c.Writer.Header(), strings.TrimPrefix(name, prefix+"/"))
+		if c.Writer.Header().Get("Cache-Control") == "no-cache" && isCacheableEmbeddedMediaAsset(name) {
+			c.Header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+		}
 		http.FileServer(http.FS(files)).ServeHTTP(c.Writer, c.Request)
 	}
 	c.Abort()
 	return true
+}
+
+func isCacheableEmbeddedMediaAsset(name string) bool {
+	lower := strings.ToLower(name)
+	for _, ext := range []string{".webp", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".woff2", ".woff", ".mp3", ".ogg"} {
+		if strings.HasSuffix(lower, ext) {
+			return true
+		}
+	}
+	return false
 }

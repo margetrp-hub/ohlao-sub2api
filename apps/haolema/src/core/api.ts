@@ -62,23 +62,42 @@ function mapMode(raw?: string): HorseMode {
   return "working";
 }
 
-function mapStateLabel(mode: HorseMode): string {
-  if (mode === "sleep") return "暂时离开工位";
-  if (mode === "gaming") return "摸鱼整活中";
+const WORK_SCREENS: ScreenTheme[] = ["api", "dashboard", "rank", "download"];
+const GAME_SCREENS: ScreenTheme[] = ["shooter", "moba", "video", "fishing"];
+const SLEEP_SCREENS: ScreenTheme[] = ["afk", "card"];
+
+function mapStateLabel(mode: HorseMode, screen?: ScreenTheme): string {
+  if (mode === "sleep") return "挂机打盹";
+  if (mode === "gaming") {
+    if (screen === "shooter") return "偷打 CS 中";
+    if (screen === "moba") return "偷偷打排位";
+    if (screen === "video") return "摸鱼刷剧中";
+    if (screen === "fishing") return "挂机摸鱼中";
+    return "摸鱼整活中";
+  }
   if (mode === "overdrive") return "并发冲刺中";
   return "API 搬砖中";
 }
 
-function mapScreen(row: RawRankingRow, index: number): ScreenTheme {
-  if (SCREEN_THEMES.includes(row.screen as ScreenTheme)) {
-    return row.screen as ScreenTheme;
+function mapScreen(row: RawRankingRow, mode: HorseMode, index: number): ScreenTheme {
+  const rawScreen = row.screen as ScreenTheme | undefined;
+  // 严格按角色 mode 约束屏幕类别，彻底杜绝“挂机打盹却在屏幕上激战 CS”的穿帮
+  if (mode === "sleep") {
+    if (rawScreen && SLEEP_SCREENS.includes(rawScreen)) return rawScreen;
+    return SLEEP_SCREENS[index % SLEEP_SCREENS.length];
   }
+  if (mode === "gaming") {
+    if (rawScreen && GAME_SCREENS.includes(rawScreen)) return rawScreen;
+    const model = String(row.model ?? "").toLowerCase();
+    if (/lol|moba/.test(model)) return "moba";
+    if (/cs2|shoot/.test(model)) return "shooter";
+    if (/video|sora|veo/.test(model)) return "video";
+    return GAME_SCREENS[index % GAME_SCREENS.length];
+  }
+  if (rawScreen && WORK_SCREENS.includes(rawScreen)) return rawScreen;
   const model = String(row.model ?? "").toLowerCase();
-  if (/lol|moba/.test(model)) return "moba";
-  if (/cs2|shoot/.test(model)) return "shooter";
-  if (/video|sora|veo/.test(model)) return "video";
   if (/embed|sync/.test(model)) return "download";
-  return SCREEN_THEMES[index % SCREEN_THEMES.length];
+  return WORK_SCREENS[index % WORK_SCREENS.length];
 }
 
 export class ApiError extends Error {
@@ -139,15 +158,16 @@ export async function fetchRanking(
     const rank = Math.max(1, Math.trunc(finite(row.rank, index + 1)));
     const mode = mapMode(row.mode);
     const name = String(row.name || "匿名玩家");
+    const screen = mapScreen(row, mode, index);
     return {
       rank,
       userId: row.user_id,
       name,
       tokens: Math.max(0, finite(row.tokens)),
       requests: Math.max(0, Math.trunc(finite(row.requests))),
-      state: mapStateLabel(mode),
+      state: mapStateLabel(mode, screen),
       mode,
-      screen: mapScreen(row, index),
+      screen,
       title: dailyTitle({ rank, userId: row.user_id, name, mode }),
       self: currentUserId !== undefined && String(row.user_id ?? "") === String(currentUserId),
     };
