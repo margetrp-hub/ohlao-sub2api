@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import PearlAppearance from '../components/PearlAppearance.vue'
@@ -199,5 +201,16 @@ describe('Pearl interactive appearance transitions', () => {
     expect(root.dataset.palette).toBe('liquid-glass')
     expect(Number(root.style.getPropertyValue('--font-scale')) * 13).toBeCloseTo(15)
     expect(root.dataset.theme).toBe('dark')
+  })
+
+  it('keeps high-specificity dark-mode token bridging and clamps --ui-radius against pill distortion', () => {
+    const pearlCss = readFileSync(resolve(__dirname, '../pearl.css'), 'utf8')
+    expect(pearlCss).toContain(":root.ui-theme[data-ui-theme='pearl'][data-palette][data-theme]")
+    expect(pearlCss).toContain('--ui-radius: min(var(--radius-control, 10px), 10px);')
+    expect(pearlCss).toContain('--ui-panel-radius: min(var(--radius-panel, 14px), 16px);')
+
+    const styleLayoutsCss = readFileSync(resolve(__dirname, '../style-layouts.css'), 'utf8')
+    expect(styleLayoutsCss).toContain(":root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover")
+    expect(styleLayoutsCss).toContain('padding: 0;')
   })
 })

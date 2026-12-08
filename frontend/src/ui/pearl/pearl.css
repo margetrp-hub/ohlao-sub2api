@@ -44,8 +44,8 @@ html[data-ui-theme='pearl'] {
   --ui-accent: var(--accent);
   --ui-on-accent: var(--on-accent, #ffffff);
   --ui-accent-soft: var(--accent-soft);
-  --ui-radius: var(--radius-control);
-  --ui-panel-radius: var(--radius-panel);
+  --ui-radius: min(var(--radius-control, 10px), 10px);
+  --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
   --ui-shadow: var(--panel-shadow);
   --ui-inset: var(--panel-inset);
   --ui-font-sans: var(--font-sans);
@@ -59,6 +59,26 @@ html[data-ui-theme='pearl'] {
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--canvas);
   scrollbar-gutter: stable;
+}
+:root.ui-theme[data-ui-theme='pearl'][data-palette][data-theme] {
+  --ui-canvas: var(--canvas);
+  --ui-surface: var(--surface);
+  --ui-raised: color-mix(in srgb, var(--surface) 78%, var(--surface-soft));
+  --ui-soft: var(--surface-soft);
+  --ui-text: var(--text);
+  --ui-muted: var(--muted);
+  --ui-border: var(--border);
+  --ui-input-border: var(--border);
+  --ui-accent: var(--accent);
+  --ui-on-accent: var(--on-accent, #ffffff);
+  --ui-accent-soft: var(--accent-soft);
+  --ui-radius: min(var(--radius-control, 10px), 10px);
+  --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
+  --ui-shadow: var(--panel-shadow);
+  --ui-overlay-shadow: var(--shadow, 0 18px 48px rgba(15, 23, 42, 0.24));
+  --ui-inset: var(--panel-inset);
+  --ui-font-sans: var(--font-sans);
+  --ui-font-mono: var(--font-mono);
 }
 html[data-ui-theme='pearl'].dark { --glass-highlight: #ffffff12; }
 html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text); }
