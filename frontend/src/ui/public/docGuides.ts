@@ -11,7 +11,7 @@ const verify = section('verify', '验证是否真正接入', [
 export function introductionDocs(isSubsite = false): DocPage[] {
   const goalRows: string[][] = [
     ['第一次使用', '注册与找回密码 → API 密钥管理 → 第一次 API 调用'],
-    ...(isSubsite ? [] : [['Windows 一键配置多端工具', '下载 OHLAO 助手 → 粘贴 API Key → 选择工具一键写入']]),
+    ...(isSubsite ? [] : [['一键配置 8 大开发工具（Win / Mac）', '下载 OHLAO 助手 ZIP → 粘贴 API Key → 选择工具一键写入']]),
     ['在现成工具里使用', '工具接入总览 → 对应客户端教程 → 使用记录'],
     ['开发自己的应用', '地址与身份验证 → 对应协议 → 流式输出 / 工具调用 → 错误与安全重试'],
     ['核对余额或优惠', '钱包、订阅与冻结金额 → 使用记录与缓存 → 会员等级与折扣'],
@@ -217,7 +217,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
     ['组织 / 项目 ID', '一般留空，不填写本站邮箱或用户编号'],
   ]) })
   const overviewRows: string[][] = [
-    ...(isSubsite ? [] : [['Windows 一键接入（推荐）', 'OHLAO 助手：支持 Antigravity、DSH、OpenCode、Claude Code、Codex、Gemini CLI、Magpie、Pi', '自动备份与一键切回官方、实时余额']]),
+    ...(isSubsite ? [] : [['桌面一键接入（推荐 Win / Mac）', 'OHLAO 助手：支持 Antigravity、DSH、OpenCode、Claude Code、Codex、Gemini CLI、Magpie、Pi', 'ZIP 绿色免安装、本机加密、自动备份与一键切回官方']]),
     ['编程助手', 'Codex、Claude Code、Cline、Roo Code、Cursor', '协议、工具调用、模型上下文能力'],
     ['多协议终端与代理', 'OpenCode、DSH、Pi、Gemini CLI、Magpie', '按模型家族分流多协议与目录同步'],
     ['聊天与知识库', 'Cherry Studio、Chatbox、Open WebUI', '聊天模型与向量模型分别配置'],
@@ -225,22 +225,35 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
     ['自己写程序', 'Python / Node.js SDK、cURL / Postman', '密钥只放可信的本机或服务端'],
   ]
   const overviewLinks = [
-    ...(isSubsite ? [] : [link('OHLAO 助手（Windows 一键配置）', 'ohlao-assistant')]),
+    ...(isSubsite ? [] : [link('OHLAO 助手（Win / Mac 一键配置）', 'ohlao-assistant')]),
     link('Codex', 'codex'), link('Claude Code', 'claude-code'), link('Cline', 'cline'), link('Roo Code', 'roo-code'), link('Cursor', 'cursor'), link('Cherry Studio', 'cherry-studio'), link('Chatbox', 'chatbox'), link('Open WebUI', 'open-webui'), link('Dify', 'dify'), link('n8n', 'n8n'), link('SDK 与调试', 'sdk-tools'),
   ]
   const assistantPage: DocPage[] = isSubsite ? [] : [{
     id: 'ohlao-assistant',
     category: '工具教程',
-    title: 'OHLAO 助手（Windows 一键多端）',
-    description: '单文件绿色桌面客户端，一键接入 8 大编程与终端工具，支持多协议分流、Claude 槽位跑 GPT 与无损切回官方。',
+    title: 'OHLAO 助手（Win / Mac 一键多端）',
+    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面客户端，一键接入 8 大编程与终端工具，支持多协议分流、Claude 槽位跑 GPT 与无损切回官方。',
     sections: [
-      section('download', '获取客户端', [
-        'OHLAO 助手为 Windows 10/11 64 位单文件绿色免安装程序，下载后可直接双击运行。',
-        '若浏览器或 Windows SmartScreen 首次弹窗提醒，可核对下方 SHA-256 校验值无误后选择“仍要运行”。',
+      section('download', '获取客户端（ZIP 绿色免安装）', [
+        '统一采用 ZIP 压缩包分发，减小下载体积并降低浏览器误拦风险；解压即用，无需安装额外运行库。支持 Windows 10/11 64 位及 macOS 12+（Apple Silicon M 系列芯片与 Intel 芯片）。',
+        '所有安装包均在下方提供官方 SHA-256 校验文件，下载后可用 `certutil -hashfile <文件> SHA256`（Windows）或 `shasum -a 256 <文件>`（macOS）核对一致性。',
       ], {
         downloads: [
-          { label: '下载 OHLAO 助手 v2.0.0（Windows 64 位）', href: '/downloads/OHLAO-Assistant-v2.0.0.exe', filename: 'OHLAO 助手.exe', meta: '单文件绿色免安装 · 约 15.4 MB' },
-          { label: '下载 SHA-256 校验文件', href: '/downloads/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '03861c1f…7635d5f2' },
+          { label: '下载 Windows 64 位（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.0.0-win-x64.zip', meta: '绿色免安装 · 约 6.5 MB' },
+          { label: '下载 macOS Apple Silicon M 系列（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.0.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 5.9 MB' },
+          { label: '下载 macOS Intel（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.0.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 6.2 MB' },
+          { label: '查看 / 下载 SHA-256 校验文件', href: '/downloads/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
+        ],
+      }),
+      section('first-run-and-security', '首次打开放行与安全架构', [
+        '由于本工具为独立编译、未购置商业代码签名证书 / Apple 商业公证，系统首次运行时会出现常见拦截提示（不代表程序存在病毒，可先核对上方 SHA-256）：',
+        '安全架构方面：内置控制服务仅监听本机回环地址 `127.0.0.1` 随机端口（外网与局域网无法访问），强制校验 Host/Origin、每次启动随机生成 32 字节 Session Token 并启用 `X-Frame-Options: DENY` 与严格 CSP；无任何第三方遥测或后台上报，仅在你主动测速、查余额或拉取模型时直连本站网关。',
+        '凭据与文件权限：助手自身保存的 API Key 在 Windows 上由系统 DPAPI 绑定当前账户加密，在 macOS 上通过系统钥匙串（Keychain）+ 本机 `0600` 密钥 AES-256-GCM 加密；写入第三方工具配置（如 `~/.claude/settings.json`、`~/.codex/auth.json`）时统一采用 `0600` 仅当前用户可读权限，并在首次修改前留存唯一 `.bak-ohlao` 原版备份。',
+      ], {
+        steps: [
+          'Windows 首次双击 `OHLAO 助手.exe` 若弹出 SmartScreen「Windows 已保护你的电脑」，点击「更多信息」→「仍要运行」即可。',
+          'macOS 解压 ZIP 后，可直接双击包内附带的「首次打开-解除隔离并启动.command」，或在终端执行 `xattr -cr "OHLAO 助手.app" && open "OHLAO 助手.app"` 解除下载隔离属性；建议随后将 `OHLAO 助手.app` 拖入「应用程序」目录。',
+          '在 macOS 上使用 Antigravity 通道写入垫片后，助手会自动调用系统 `codesign` 做本机临时重签；若系统提示权限受限，其余 7 大工具仍可 100% 独立使用。',
         ],
       }),
       section('supported-clients', '支持的 8 大客户端', [
@@ -248,7 +261,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
         '首次写入任何本地配置前均会自动生成 `.bak-ohlao` 单份原版备份，随时点击“切换为官方账号”即可无损恢复或删除接入项。',
       ], {
         table: table(['客户端', '配置位置与机制', '核心特性'], [
-          ['Antigravity', '网关模式切换与本地扩展包目录', '支持三节点优选、DPAPI 多 KEY 池与扩展包一键托管'],
+          ['Antigravity', '网关模式切换与本地扩展包目录', '支持三节点优选、加密多 KEY 池与扩展包一键托管'],
           ['DSH', 'cordis.patch.yml（保留原注释与 !!js 标签）', '支持 5 种协议模式、实时拉取模型并一键回滚'],
           ['OpenCode', '~/.config/opencode/opencode.json', '支持全协议按模型家族自动拆分及 4 种单协议模式'],
           ['Claude Code', '~/.claude/settings.json', '支持 5 槽位环境变量映射（可配合服务端跑 GPT）'],
@@ -259,10 +272,10 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
         ]),
       }),
       section('quickstart-steps', '三步快速上手', [
-        '所有 API Key 均通过 Windows DPAPI 本机用户态加密存储，不会明文泄漏至外部或同步到云端。',
+        '所有 API Key 均在本地加密保存（Windows DPAPI / macOS Keychain + AES-256-GCM），不会同步到外部云端。',
       ], {
         steps: [
-          '下载并双击运行 `OHLAO 助手.exe`，右上角可自动测速优选节点或手动锁定固定节点。',
+          '解压下载的 ZIP 包并运行 `OHLAO 助手`（Windows 双击 `.exe`，macOS 运行 `.app`），右上角可自动测速优选节点或手动锁定固定节点。',
           '在「本端绑定凭证」点击「+ 添加 KEY」，粘贴本站创建的 API Key；可管理多个 KEY 并实时查看钱包余额，也可为单一工具单独绑定密钥。',
           '在左侧边栏选择需要接入的工具，按需勾选协议或模型后点击底部「一键写入」，重启对应 CLI 或编辑器即可使用。',
         ],

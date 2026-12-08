@@ -49,7 +49,10 @@ describe('public site configuration', () => {
     const mainPages = buildDocs('https://gateway.invalid')
     const assistant = mainPages.find(p => p.id === 'ohlao-assistant')
     expect(assistant).toBeDefined()
-    expect(assistant?.sections[0].downloads?.some(d => d.href === '/downloads/OHLAO-Assistant-v2.0.0.exe')).toBe(true)
+    const dls = assistant?.sections[0].downloads || []
+    expect(dls.some(d => d.href === '/downloads/OHLAO-Assistant-v2.0.0-win-x64.zip')).toBe(true)
+    expect(dls.some(d => d.href === '/downloads/OHLAO-Assistant-v2.0.0-mac-arm64.zip')).toBe(true)
+    expect(dls.some(d => d.href === '/downloads/OHLAO-Assistant-v2.0.0-mac-x64.zip')).toBe(true)
     expect(docSearchText(assistant!)).toContain('magpie://import')
 
     const subsitePages = buildDocs('https://subsite.invalid', { isSubsite: true })
