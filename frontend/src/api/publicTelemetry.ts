@@ -103,7 +103,8 @@ export function getPublicTelemetryStreamUrl(): string {
 }
 
 export function getMascotAssetUrl(filename: string): string {
-  return buildApiUrl(`/public/mascot/${encodeURIComponent(filename)}`)
+  // 主站走 Nginx /ohlao-mascot/ 静态直出 + Cloudflare 边缘缓存（HIT）；分站前端零挂载。
+  return `/ohlao-mascot/${encodeURIComponent(filename)}`
 }
 
 export async function runSpeedProbe(rounds = 3): Promise<SpeedProbeResult> {

@@ -210,8 +210,7 @@ function closeFocus(event: Event) {
 </template>
 
 <style scoped>
-.pearl-select{position:relative;min-width:0;width:100%;font-size:inherit}
-.pearl-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;min-height:36px;padding:8px 10px;border:1px solid var(--border,#dfe3e8);border-radius:9px;background:var(--surface,#fff);color:var(--text,#243044);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 var(--glass-highlight,#ffffffa6);transition:border-color 140ms,box-shadow 140ms,background 140ms}
+.pearl-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:34px;padding:6px 10px;border:1px solid var(--border,#dfe3e8);border-radius:9px;background:var(--surface,#fff);color:var(--text,#243044);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 var(--glass-highlight,#ffffffa6);transition:border-color 140ms,box-shadow 140ms,background 140ms}
 .pearl-select-trigger:hover:not(:disabled){border-color:color-mix(in srgb,var(--muted,#718096) 50%,var(--border,#dfe3e8));background:var(--surface-soft,#f6f8fa)}
 .pearl-select-trigger:focus-visible,.pearl-select-trigger[data-state=open]{outline:2px solid color-mix(in srgb,var(--accent,#566b95) 32%,transparent);outline-offset:2px;border-color:var(--accent,#566b95)}
 .pearl-select[data-invalid] .pearl-select-trigger{border-color:#d15555}
@@ -228,6 +227,8 @@ function closeFocus(event: Event) {
 </style>
 
 <style>
+/* Zero-specificity default width so caller Tailwind classes (w-36, w-44, etc.) always win. */
+:where(.pearl-select){position:relative;min-width:0;width:100%;font-size:inherit}
 /* Reka portals do not inherit the SFC root's scoped attribute. */
 .pearl-select-panel{z-index:100000030;box-sizing:border-box;width:max(220px,var(--reka-popover-trigger-width));max-width:min(calc(100vw - 24px),var(--reka-popover-content-available-width));max-height:min(400px,var(--reka-popover-content-available-height));overflow:hidden;border:1px solid var(--border,#dfe3e8);border-radius:12px;background:var(--surface,#fff);color:var(--text,#243044);box-shadow:0 14px 40px #17263d1c,0 3px 8px #17263d0a,inset 0 1px 0 var(--glass-highlight,#ffffffa6);transform-origin:var(--reka-popover-content-transform-origin);font:inherit;font-size:12px;line-height:1.5;pointer-events:auto}
 .pearl-select-panel[data-state=open]{animation:pearl-select-in 130ms cubic-bezier(.2,.7,.2,1)}

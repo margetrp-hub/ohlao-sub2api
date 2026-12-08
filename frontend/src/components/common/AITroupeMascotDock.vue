@@ -102,26 +102,29 @@
           <span v-if="isCurrentOverclock" class="ai-troupe-overclock-ring" aria-hidden="true" />
           <span v-if="matrixMode" class="ai-troupe-matrix-scan" aria-hidden="true" />
           <div class="ai-troupe-avatar-orb" :class="{ 'is-bouncing': clickBounce }">
+            <img
+              :src="avatarUrl"
+              :alt="currentPersona.name"
+              class="ai-troupe-video ai-troupe-avatar-base"
+              fetchpriority="high"
+              decoding="async"
+              draggable="false"
+            />
             <video
-              v-if="!videoFailed"
+              v-if="videoAllowed && !videoFailed"
               :key="activeVideoUrl"
               ref="videoRef"
-              class="ai-troupe-video"
+              class="ai-troupe-video ai-troupe-video-overlay"
+              :class="{ 'is-ready': videoReady }"
               :src="activeVideoUrl"
-              :poster="avatarUrl"
               autoplay
               loop
               muted
               playsinline
               preload="metadata"
+              @loadeddata="videoReady = true"
+              @canplay="videoReady = true"
               @error="videoFailed = true"
-            />
-            <img
-              v-else
-              :src="avatarUrl"
-              :alt="currentPersona.name"
-              class="ai-troupe-video"
-              draggable="false"
             />
           </div>
 
@@ -349,6 +352,15 @@ const position = ref<{ x: number; y: number } | null>(loadSavedPosition())
 const pickerOpen = ref(false)
 const controlsVisible = ref(false)
 const videoFailed = ref(false)
+const videoReady = ref(false)
+const authVideoDelayPassed = ref(false)
+let authVideoDelayTimer: ReturnType<typeof setTimeout> | null = null
+const isAuthVideoRoute = computed(() => {
+  const p = route?.path || ''
+  return p === '/login' || p === '/register' || p === '/forgot-password' || p === '/reset-password'
+})
+// 登录/注册页自带主视觉视频，延迟 1.2s 再启动看板娘循环视频避免双视频抢占首帧解码（静态立绘 50ms 瞬显）
+const videoAllowed = computed(() => !isAuthVideoRoute.value || authVideoDelayPassed.value)
 const clickBounce = ref(false)
 const bubbleVisible = ref(true)
 const bubblePopping = ref(false)
@@ -755,6 +767,7 @@ function selectMember(id: AITroupeMemberId) {
   if (id !== selectedId.value) {
     selectedId.value = id
     videoFailed.value = false
+    videoReady.value = false
     // 铁律：切到新角色必须清零连击计数并退出上一角色的超频状态，绝不直接解锁新角色隐藏视频！
     pokeCount = 0
     lastPokeAt = 0
@@ -938,6 +951,18 @@ onMounted(() => {
       lineIndex.value++
     }
   }, 16_000)
+
+  if (isAuthVideoRoute.value) {
+    authVideoDelayTimer = setTimeout(() => {
+      authVideoDelayPassed.value = true
+    }, 1200)
+  } else {
+    authVideoDelayPassed.value = true
+  }
+})
+
+watch(activeVideoUrl, () => {
+  videoReady.value = false
 })
 
 onBeforeUnmount(() => {
@@ -952,6 +977,7 @@ onBeforeUnmount(() => {
   if (bubbleLineTimer) clearInterval(bubbleLineTimer)
   if (hoverLeaveTimer) clearTimeout(hoverLeaveTimer)
   if (customTipResetTimer) clearTimeout(customTipResetTimer)
+  if (authVideoDelayTimer) clearTimeout(authVideoDelayTimer)
 })
 </script>
 
@@ -1222,6 +1248,24 @@ onBeforeUnmount(() => {
   object-fit: cover;
   display: block;
   pointer-events: none;
+}
+
+.ai-troupe-avatar-base {
+  position: relative;
+  z-index: 1;
+}
+
+.ai-troupe-video-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  transform: translate3d(0, 0, 0);
+}
+
+.ai-troupe-video-overlay.is-ready {
+  opacity: 1;
 }
 
 .ai-troupe-overclock-ring {

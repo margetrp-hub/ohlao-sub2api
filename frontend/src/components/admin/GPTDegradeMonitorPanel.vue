@@ -1,5 +1,5 @@
 <template>
-  <section class="mx-auto w-full max-w-6xl space-y-5 px-1 py-2 sm:px-2">
+  <section class="w-full space-y-5">
     <!-- 顶部主控区 -->
     <header
       class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700 sm:p-6"
@@ -373,7 +373,7 @@
       </div>
 
       <!-- 分组诊断卡片网格 -->
-      <div v-if="overview.groups.length > 0" class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div v-if="overview.groups.length > 0" class="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         <article
           v-for="grp in overview.groups"
           :key="grp.group_id"

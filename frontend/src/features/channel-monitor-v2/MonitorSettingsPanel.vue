@@ -1,5 +1,5 @@
 <template>
-  <section class="mx-auto w-full max-w-6xl space-y-5 px-1 py-2 sm:px-2">
+  <section class="w-full space-y-5">
     <header
       class="page-header mb-0 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700 sm:p-6"
     >
@@ -92,7 +92,7 @@
           <div v-if="availablePlatforms.length" class="mt-3 flex flex-wrap items-center gap-2">
             <Select
               v-model="selectedPlatform"
-              class="min-w-48"
+              class="w-48 shrink-0"
               :options="availablePlatforms"
               :aria-label="t('channelMonitorV2.settings.selectPlatform')"
               :placeholder="t('channelMonitorV2.settings.selectPlatform')"

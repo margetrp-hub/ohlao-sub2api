@@ -499,7 +499,8 @@ onUnmounted(() => {
 <style scoped>
 .custom-page-layout {
   @apply flex flex-col;
-  height: calc(100vh - 64px - 4rem);
+  height: calc(100dvh - 84px);
+  min-height: 540px;
 }
 
 .toc-sidebar {

@@ -29,9 +29,9 @@
 
       <div class="pearl-account-surface pearl-order-workspace">
         <div class="pearl-order-toolbar">
-          <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+          <div class="pearl-order-toolbar-filters">
             <Select v-model="currentFilter" :options="statusFilters" class="pearl-order-filter" @change="handlePageChange(1)" />
-            <div class="relative min-w-[160px] max-w-[260px] flex-1">
+            <div class="relative w-[220px] max-w-full shrink-0">
               <Icon name="search" size="sm" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
               <input
                 v-model="orderSearchQuery"
@@ -42,7 +42,7 @@
               />
             </div>
           </div>
-          <div>
+          <div class="pearl-order-toolbar-actions">
             <span class="pearl-order-count">{{ t('common.total') }} {{ pagination.total }}</span>
             <button type="button" @click="fetchOrders" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')" :aria-label="t('common.refresh')">
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />

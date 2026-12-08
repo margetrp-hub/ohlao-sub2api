@@ -241,6 +241,17 @@ onMounted(() => {
   }
 
   void loadPublicSettings()
+
+  // 空闲时静默预取注册页 chunk，点击“注册”时零延迟切换
+  if (typeof window !== 'undefined') {
+    const prefetchRegister = () => { void import('./RegisterView.vue').catch(() => {}) }
+    const ric = (globalThis as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
+    if (typeof ric === 'function') {
+      ric(prefetchRegister, { timeout: 1500 })
+    } else {
+      globalThis.setTimeout(prefetchRegister, 600)
+    }
+  }
 })
 onBeforeUnmount(() => { pageActive = false })
 

@@ -94,23 +94,46 @@ onMounted(() => {
   entranceStarted = performance.now()
   revealNewItems()
 })
-// The scene survives auth navigation. Only the right-hand form settles into its
-// new height; route loading leaves the old form usable, and passwords unmount.
+// The scene survives auth navigation. Right-hand form items stagger in cleanly
+// one by one while the backdrop stays steady and private inputs unmount cleanly.
 watch(() => props.routeKey, async (_next, _previous, onCleanup) => {
   const previousTop = formSurface.value!.getBoundingClientRect().top
   finishEntrance()
   let cancelled = false
   onCleanup(() => { cancelled = true; finishEntrance() })
   await nextTick()
-  if (cancelled || reducedMotion.value) return
+  if (cancelled || reducedMotion.value || typeof Element.prototype.animate !== 'function') return
   const surface = formSurface.value!
+  // 切到注册/登录/找回密码时，让新表单各项逐个错峰浮现（使用 380ms 保持与首屏 520ms 区分）
+  const items = surface.querySelectorAll<HTMLElement>(
+    '.pearl-auth-heading, .pearl-auth-form > :not(.pearl-auth-notice):not(.pearl-auth-captcha), .pearl-auth-alternatives > *, .pearl-auth-footer'
+  )
+  items.forEach((element, index) => {
+    const step = Number(element.dataset.authEntranceStep ?? index)
+    const itemAnim = element.animate([
+      { opacity: 0, transform: 'translateY(12px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], {
+      duration: 380,
+      delay: Math.min(step * 48, 288),
+      easing: 'cubic-bezier(.22,1,.36,1)',
+      fill: 'backwards',
+    })
+    itemAnim.onfinish = () => {
+      itemAnim.cancel()
+      const idx = entrance.indexOf(itemAnim)
+      if (idx !== -1) entrance.splice(idx, 1)
+    }
+    entrance.push(itemAnim)
+  })
   const animation = surface.animate([
-    { opacity: .45, transform: `translateY(${previousTop - surface.getBoundingClientRect().top}px)` },
+    { opacity: .88, transform: `translateY(${previousTop - surface.getBoundingClientRect().top}px)` },
     { opacity: 1, transform: 'translateY(0)' },
   ], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' })
   animation.onfinish = () => {
     animation.cancel()
-    entrance.splice(entrance.indexOf(animation), 1)
+    const idx = entrance.indexOf(animation)
+    if (idx !== -1) entrance.splice(idx, 1)
   }
   entrance.push(animation)
 })

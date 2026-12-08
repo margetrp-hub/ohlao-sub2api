@@ -118,11 +118,11 @@ describe('Pearl sidebar composition', () => {
   })
 
   it('nests audit, payments and channels without duplicating or losing a permitted destination', () => {
-    const paths = ['/admin/dashboard', '/admin/users', '/admin/accounts', '/admin/channels/pricing', '/admin/channels/monitor', '/admin/orders/dashboard', '/admin/orders', '/admin/orders/plans', '/admin/subscriptions', '/admin/risk-control', '/admin/prompt-audit', '/admin/audit-logs', '/admin/settings']
+    const paths = ['/admin/dashboard', '/admin/users', '/admin/accounts', '/admin/channels/pricing', '/admin/channels/monitor', '/admin/redeem', '/admin/promo-codes', '/admin/orders/dashboard', '/admin/orders', '/admin/orders/plans', '/admin/subscriptions', '/admin/risk-control', '/admin/prompt-audit', '/admin/audit-logs', '/admin/settings']
     const groups = pearlNavigationGroups(paths.map(path => item(path)), true)
     expect(groups.filter(group => group.label).map(group => [group.label, group.items.map(entry => entry.path)])).toEqual([
       ['渠道管理', ['/admin/channels/pricing', '/admin/channels/monitor']],
-      ['支付管理', ['/admin/orders/dashboard', '/admin/orders', '/admin/orders/plans']],
+      ['支付管理', ['/admin/orders/dashboard', '/admin/orders', '/admin/orders/plans', '/admin/redeem', '/admin/promo-codes']],
       ['审计管理', ['/admin/risk-control', '/admin/prompt-audit', '/admin/audit-logs']]
     ])
     expect(groups.flatMap(group => group.items.map(entry => entry.path)).sort()).toEqual([...paths].sort())

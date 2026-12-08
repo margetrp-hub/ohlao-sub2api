@@ -1,7 +1,7 @@
 <template>
   <AuthLayout>
     <div class="pearl-auth-stack">
-      <div class="pearl-auth-heading"><h2>{{ t('auth.createAccount') }}</h2></div>
+      <div class="pearl-auth-heading" data-auth-entrance-step="0"><h2>{{ t('auth.createAccount') }}</h2></div>
       <PearlAuthNotice v-if="!registrationEnabled && settingsLoaded" tone="info">{{ t('auth.registrationDisabled') }}</PearlAuthNotice>
       <form v-else @submit.prevent="handleRegister" class="pearl-auth-form" :aria-busy="isLoading || settingsLoading">
         <PearlAuthNotice v-if="settingsLoadFailed" class="pearl-auth-settings-error">
@@ -33,20 +33,22 @@
           />
           <p v-if="errors.turnstile" class="pearl-auth-field-error" role="alert">{{ errors.turnstile }}</p>
         </div>
-        <div v-if="loginAgreementEnabled" :class="{ 'pearl-auth-agreement-gate': agreementGateActive, 'pearl-auth-shake': agreementAttention }">
+        <div v-if="loginAgreementEnabled" data-auth-entrance-step="6" :class="{ 'pearl-auth-agreement-gate': agreementGateActive, 'pearl-auth-shake': agreementAttention }">
           <LoginAgreementPrompt
             :accepted="agreementAccepted" :documents="loginAgreementDocuments" :mode="loginAgreementMode" :updated-at="loginAgreementUpdatedAt" :visible="showAgreementModal"
             @accept="acceptLoginAgreement" @reject="rejectLoginAgreement" @open="showAgreementModal = true"
           />
         </div>
-        <PearlAuthButton type="submit" :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)" :loading="isLoading">
-          {{ isLoading ? t('auth.processing') : emailVerifyEnabled ? t('auth.continue') : t('auth.createAccount') }}
-          <template #trailing><ArrowRight :size="16" aria-hidden="true" /></template>
-        </PearlAuthButton>
+        <div data-auth-entrance-step="7">
+          <PearlAuthButton type="submit" :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)" :loading="isLoading">
+            {{ isLoading ? t('auth.processing') : emailVerifyEnabled ? t('auth.continue') : t('auth.createAccount') }}
+            <template #trailing><ArrowRight :size="16" aria-hidden="true" /></template>
+          </PearlAuthButton>
+        </div>
       </form>
       <div v-if="showOAuthLogin" class="pearl-auth-alternatives">
-        <div class="pearl-auth-divider">{{ t('auth.oauthOrContinue') }}</div>
-        <div class="pearl-auth-providers">
+        <div class="pearl-auth-divider" data-auth-entrance-step="8">{{ t('auth.oauthOrContinue') }}</div>
+        <div class="pearl-auth-providers" data-auth-entrance-step="9">
           <EmailOAuthButtons :disabled="registrationActionDisabled" :aff-code="formData.aff_code" :promo-code="formData.promo_code" :github-enabled="githubOAuthEnabled" :google-enabled="googleOAuthEnabled" :show-divider="false" @start="handleOAuthStart" />
           <LinuxDoOAuthSection v-if="linuxdoOAuthEnabled" :disabled="registrationActionDisabled" :aff-code="formData.aff_code" :promo-code="formData.promo_code" :show-divider="false" @start="handleOAuthStart" />
           <WechatOAuthSection v-if="wechatOAuthEnabled" :disabled="registrationActionDisabled" :aff-code="formData.aff_code" :show-divider="false" @start="handleOAuthStart" />
@@ -272,6 +274,16 @@ function syncAffiliateReferralCode(): string {
 onMounted(() => {
   syncAffiliateReferralCode()
   void loadPublicSettings()
+  // 空闲时静默预取登录页 chunk，点击“登录”时零延迟切换
+  if (typeof window !== 'undefined') {
+    const prefetchLogin = () => { void import('./LoginView.vue').catch(() => {}) }
+    const ric = (globalThis as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
+    if (typeof ric === 'function') {
+      ric(prefetchLogin, { timeout: 1500 })
+    } else {
+      globalThis.setTimeout(prefetchLogin, 600)
+    }
+  }
 })
 
 async function loadPublicSettings(): Promise<void> {

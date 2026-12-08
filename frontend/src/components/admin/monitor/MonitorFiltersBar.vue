@@ -1,18 +1,18 @@
 <template>
-  <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+  <div class="flex flex-wrap items-center justify-between gap-2.5">
     <!-- Left: Search + Filters -->
-    <div class="flex flex-1 flex-wrap items-center gap-3">
-      <div class="relative w-full sm:w-64">
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+      <div class="relative w-52 max-w-full shrink-0">
         <Icon
           name="search"
-          size="md"
-          class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
+          size="sm"
+          class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
         />
         <input
           v-model="search"
           type="text"
           :placeholder="t('admin.channelMonitor.searchPlaceholder')"
-          class="input pl-10"
+          class="input h-[34px] pl-9 text-xs"
           @input="$emit('search-input')"
         />
       </div>
@@ -21,7 +21,7 @@
         v-model="provider"
         :options="providerFilterOptions"
         :placeholder="t('admin.channelMonitor.allProviders')"
-        class="w-44"
+        class="w-36 shrink-0"
         @change="$emit('reload')"
       />
 
@@ -29,13 +29,13 @@
         v-model="enabled"
         :options="enabledFilterOptions"
         :placeholder="t('admin.channelMonitor.enabledFilter')"
-        class="w-40"
+        class="w-32 shrink-0"
         @change="$emit('reload')"
       />
     </div>
 
     <!-- Right: Actions -->
-    <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
+    <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
       <button
         @click="$emit('reload')"
         :disabled="loading"

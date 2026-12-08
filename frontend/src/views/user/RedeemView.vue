@@ -76,8 +76,8 @@
         </div>
       </div>
 
-      <!-- 折叠式兑换规则，不抢占首屏余额与输入框主视觉 -->
-      <details class="pearl-redeem-rules" :aria-label="t('redeem.aboutCodes')">
+      <!-- 默认展开兑换规则，保持左侧视觉平衡且清晰易读 -->
+      <details open class="pearl-redeem-rules" :aria-label="t('redeem.aboutCodes')">
         <summary>{{ t('redeem.aboutCodes') }}</summary>
         <div>
           <ul class="list-disc space-y-1 pl-4">
@@ -396,10 +396,10 @@ async function loadBonusWallets(): Promise<void> {
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
 const historyPage = ref(1)
-const historyPageSize = ref(5)
+const historyPageSize = ref(10)
 const historyTotal = ref(0)
 let historyRequest = 0
-let loadedHistoryPageSize = 5
+let loadedHistoryPageSize = 10
 const contactInfo = ref('')
 
 // Helper functions for history display

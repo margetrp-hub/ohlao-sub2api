@@ -62,8 +62,8 @@ export function workspaceForPath(path: string, admin: boolean): string {
   }
   if (['/admin/dashboard', '/admin/ops', '/admin/usage'].includes(path)) return 'overview'
   if (['/admin/users', '/admin/groups', '/admin/accounts', '/admin/account-health'].includes(path) || path.startsWith('/admin/channels/')) return 'resources'
-  if (path === '/admin/subscriptions' || path.startsWith('/admin/orders') || path === '/admin/affiliates/transfers') return 'billing'
-  if (['/admin/announcements', '/admin/redeem', '/admin/promo-codes', '/admin/subsites', '/admin/tickets', '/admin/teams'].includes(path) || path.startsWith('/admin/affiliates/')) return 'operations'
+  if (['/admin/subscriptions', '/admin/redeem', '/admin/promo-codes', '/admin/affiliates/transfers'].includes(path) || path.startsWith('/admin/orders')) return 'billing'
+  if (['/admin/announcements', '/admin/subsites', '/admin/tickets', '/admin/teams'].includes(path) || path.startsWith('/admin/affiliates/')) return 'operations'
   if (['/admin/plugins', '/admin/proxies', '/admin/risk-control', '/admin/prompt-audit', '/admin/audit-logs', '/admin/settings'].includes(path)) return 'system'
   return 'applications'
 }
@@ -113,14 +113,26 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
       const match = group.id === 'resources'
         ? (item: WorkspaceNavItem) => item.path.startsWith('/admin/channels/')
         : group.id === 'billing'
-          ? (item: WorkspaceNavItem) => item.path === '/admin/orders' || item.path.startsWith('/admin/orders/')
+          ? (item: WorkspaceNavItem) =>
+            item.path === '/admin/orders' ||
+            item.path.startsWith('/admin/orders/') ||
+            item.path === '/admin/redeem' ||
+            item.path === '/admin/promo-codes'
           : group.id === 'system'
             ? (item: WorkspaceNavItem) => ['/admin/risk-control', '/admin/prompt-audit', '/admin/audit-logs'].includes(item.path)
             : null
       if (!match) {
         push(group.id, entries)
       } else {
-        const nested = entries.filter(match)
+        const billingOrder = ['/admin/orders/dashboard', '/admin/orders', '/admin/orders/plans', '/admin/redeem', '/admin/promo-codes']
+        const nestedRaw = entries.filter(match)
+        const nested = group.id === 'billing'
+          ? [...nestedRaw].sort((a, b) => {
+            const ia = billingOrder.indexOf(a.path)
+            const ib = billingOrder.indexOf(b.path)
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+          })
+          : nestedRaw
         const flat = entries.filter(item => !match(item))
         if (group.id === 'resources') push(group.id, flat)
         push(`${group.id}-menu`, nested, group.id === 'resources' ? '渠道管理' : group.id === 'billing' ? '支付管理' : '审计管理')

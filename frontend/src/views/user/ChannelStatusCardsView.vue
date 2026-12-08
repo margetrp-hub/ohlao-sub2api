@@ -59,18 +59,8 @@
             </div>
           </div>
 
-          <!-- 全站「OHLao AI 天气预报」直接嵌于顶栏中央空白区，精炼播报全站实时天气 -->
-          <div
-            v-if="siteWeather"
-            class="site-weather-pill"
-            :class="`weather-${siteWeather.code}`"
-            :title="siteWeather.tooltip"
-          >
-            <span class="site-weather-emoji" aria-hidden="true">{{ weatherEmoji(siteWeather.code) }}</span>
-            <span class="site-weather-brand">{{ siteWeatherBrandLabel }}</span>
-            <span class="site-weather-tag" :class="`weather-${siteWeather.code}`">{{ siteWeather.badge }}</span>
-            <span class="site-weather-text">{{ siteWeather.summary }}</span>
-          </div>
+          <!-- 游客公开态无全局顶栏，内嵌短小动态 AI 天气胶囊；登录态已常驻全站顶栏 -->
+          <PearlWeatherBadge v-if="isGuestView" />
 
           <div class="pearl-service-actions">
             <div class="global-chart-switch" role="group" :aria-label="isZh ? '全局历史图表模式' : 'Global history chart mode'">
@@ -645,6 +635,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import PublicSiteLayout from '@/ui/public/PublicSiteLayout.vue'
 import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
 import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
+import PearlWeatherBadge from '@/ui/pearl/components/header/PearlWeatherBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Select from '@/components/common/Select.vue'
@@ -689,7 +680,6 @@ import {
   formatMonitorTokensPerSecond,
 } from '@/features/channel-monitor-v2/monitorFormat'
 import { useAuthStore } from '@/stores/auth'
-import { useAppStore } from '@/stores/app'
 import { isChannelMonitorThroughputHidden } from '@/utils/featureFlags'
 
 type CardView = {
@@ -710,75 +700,12 @@ const PLATFORM_ORDER = ['openai', 'anthropic', 'gemini', 'grok']
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const authStore = useAuthStore()
-const appStore = useAppStore()
 const { overview: telemetryOverview, refresh: refreshTelemetryOverview } = usePublicTelemetryHealth()
 
 const healthStates: HealthState[] = ['healthy', 'warning', 'critical', 'unknown']
 const isGuestView = computed(() => authStore.isAuthenticated === false)
 const isAdmin = computed(() => authStore.isAdmin)
 const showThroughput = computed(() => isAdmin.value || !isChannelMonitorThroughputHidden())
-
-const isSubsiteHost = computed(() => {
-  const injected =
-    typeof window !== 'undefined'
-      ? (window as unknown as { __APP_CONFIG__?: { is_subsite?: boolean } }).__APP_CONFIG__
-      : undefined
-  return Boolean(appStore?.isSubsite || appStore?.cachedPublicSettings?.is_subsite || injected?.is_subsite)
-})
-
-const siteWeatherBrandLabel = computed(() => {
-  if (!isZh.value) {
-    return isSubsiteHost.value ? 'AI Weather' : 'OHLao AI Weather'
-  }
-  if (isSubsiteHost.value) {
-    const brand = String(appStore?.siteName || '').trim()
-    return brand ? `${brand} AI 天气` : '全站 AI 天气'
-  }
-  return 'OHLao AI 天气预报'
-})
-
-const siteWeather = computed(() => {
-  const ov = telemetryOverview.value
-  if (!ov || !ov.providers?.length) return null
-  const activeProviders = ov.providers.filter((p) => p.sample_count > 0)
-  const totalSamples = activeProviders.reduce((acc, p) => acc + p.sample_count, 0)
-  const totalErrors = activeProviders.reduce((acc, p) => acc + p.error_count, 0)
-  const successRate = totalSamples > 0 ? ((totalSamples - totalErrors) / totalSamples) * 100 : 100
-  const officialIssues = ov.providers.filter((p) => p.official_status === 'degraded' || p.official_status === 'major_outage')
-
-  let code: 'sunny' | 'breeze' | 'cloudy' | 'storm' | 'calm' = 'sunny'
-  if (ov.health_state === 'outage') code = 'storm'
-  else if (ov.health_state === 'degraded' || officialIssues.length > 0) code = 'cloudy'
-  else if (totalSamples === 0) code = 'calm'
-  else if (successRate >= 99.2) code = 'breeze'
-
-  const badge = weatherBadgeLabel(code)
-  let summary = ''
-  if (!isZh.value) {
-    if (code === 'storm') summary = `Site ${successRate.toFixed(1)}% · auto-failover active`
-    else if (code === 'cloudy') summary = officialIssues.length > 0 ? `Vendor jitter detected · multi-pool ${successRate.toFixed(1)}%` : `Site ${successRate.toFixed(1)}% · mild peak jitter`
-    else if (code === 'calm') summary = 'All pools standby & ready'
-    else summary = `Site ${successRate.toFixed(1)}% across ${ov.active_pool_count || activeProviders.length} active pools`
-  } else {
-    if (code === 'storm') {
-      summary = `全站近 1h 可用率 ${successRate.toFixed(1)}%，备池正全力顶峰抢修`
-    } else if (code === 'cloudy') {
-      summary = officialIssues.length > 0
-        ? `上游局部阵风，本站多池已绕行，全站可用率 ${successRate.toFixed(1)}%`
-        : `全站近 1h 综合可用率 ${successRate.toFixed(1)}%，偶有轻微抖动，整体稳健`
-    } else if (code === 'calm') {
-      summary = '全站多池热备就绪，随时可冲'
-    } else {
-      summary = `全站近 1h 综合可用率 ${successRate.toFixed(1)}%，多池全绿丝滑畅通`
-    }
-  }
-
-  const tooltip = ov.providers
-    .map((p) => `${p.display_name}: ${weatherBadgeLabel(p.weather_code)} (${p.sample_count > 0 ? `${p.local_success_rate.toFixed(1)}%` : (isZh.value ? '待命' : 'Idle')}) · ${p.weather_summary}`)
-    .join('\n')
-
-  return { code, badge, summary, tooltip }
-})
 
 const ranges = computed(() => [
   { value: '90m' as MonitorRange, label: t('channelMonitorV2.ranges.90m') },
@@ -928,35 +855,6 @@ function speedTierLabel(tier: SpeedProbeResult['tier']): string {
   if (tier === 'godspeed') return isZh.value ? '🏆 光速欧皇' : '🏆 Godspeed'
   if (tier === 'steady') return isZh.value ? '⚡ 稳健选手' : '⚡ Steady'
   return isZh.value ? '🐢 龟速警告' : '🐢 High Latency'
-}
-
-function weatherEmoji(code: string): string {
-  switch (code) {
-    case 'sunny': return '☀️'
-    case 'breeze': return '🍃'
-    case 'cloudy': return '⛅'
-    case 'storm': return '⛈️'
-    default: return '🌤️'
-  }
-}
-
-function weatherBadgeLabel(code: string): string {
-  if (!isZh.value) {
-    switch (code) {
-      case 'sunny': return 'Clear Sky'
-      case 'breeze': return 'Fast Breeze'
-      case 'cloudy': return 'Partly Cloudy'
-      case 'storm': return 'Storm Alert'
-      default: return 'Calm'
-    }
-  }
-  switch (code) {
-    case 'sunny': return '晴空万里'
-    case 'breeze': return '微风疾行'
-    case 'cloudy': return '局部多云'
-    case 'storm': return '雷雨避险'
-    default: return '云淡风轻'
-  }
 }
 
 function officialStatusShort(status: string): string {
@@ -1388,18 +1286,6 @@ onMounted(() => { void loadGroupRates() })
 .channel-status-cards-page{min-width:0;max-width:100%;overflow-x:clip}
 .is-compact-shell .channel-monitor-cards-toolbar{padding-top:11px;padding-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
 .toolbar-title-group{flex:0 0 auto}
-.site-weather-pill{flex:1 1 280px;min-width:0;display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:11px;border:1px solid color-mix(in srgb,var(--border) 86%,transparent);background:var(--surface-soft);font-size:12px;overflow:hidden}
-.site-weather-pill.weather-sunny,.site-weather-pill.weather-breeze{border-color:color-mix(in srgb,#22c55e 30%,var(--border))}
-.site-weather-pill.weather-cloudy{border-color:color-mix(in srgb,#f59e0b 34%,var(--border))}
-.site-weather-pill.weather-storm{border-color:color-mix(in srgb,#ef4444 38%,var(--border))}
-.site-weather-emoji{font-size:15px;line-height:1;flex-shrink:0}
-.site-weather-brand{font-family:var(--font-display);font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;flex-shrink:0}
-.site-weather-tag{padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;flex-shrink:0}
-.site-weather-tag.weather-sunny,.site-weather-tag.weather-breeze{background:rgba(22,163,74,.13);color:#15803d}
-.site-weather-tag.weather-cloudy{background:rgba(217,119,6,.14);color:#b45309}
-.site-weather-tag.weather-storm{background:rgba(220,38,38,.14);color:#b91c1c}
-.site-weather-tag.weather-calm{background:color-mix(in srgb,var(--border) 42%,transparent);color:var(--muted)}
-.site-weather-text{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .global-chart-switch{display:inline-flex;align-items:center;height:36px;padding:3px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);gap:2px}
 .global-chart-btn{border:0;background:transparent;color:var(--muted);font-family:var(--font-mono);font-size:11px;font-weight:650;height:28px;padding:0 9px;border-radius:7px;cursor:pointer;transition:background-color .15s ease,color .15s ease}
 .global-chart-btn:hover{color:var(--text)}
