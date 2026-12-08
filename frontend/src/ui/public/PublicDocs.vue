@@ -2,7 +2,9 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Search, ArrowLeft, ArrowRight, Check, Copy } from '@lucide/vue'
+import { getActivePinia } from 'pinia'
+import { Search, ArrowLeft, ArrowRight, Check, Copy, Download } from '@lucide/vue'
+import { useAppStore } from '@/stores/app'
 import PublicSiteLayout from './PublicSiteLayout.vue'
 import DocCodeBlock from './DocCodeBlock.vue'
 import { usePublicSite } from './siteConfig'
@@ -11,6 +13,10 @@ import './docs.css'
 const route = useRoute(), router = useRouter()
 const { locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const activePinia = getActivePinia()
+const appStore = activePinia ? useAppStore() : null
+const injectedIsSubsite = typeof window !== 'undefined' && Boolean((window as { __APP_CONFIG__?: { is_subsite?: boolean } }).__APP_CONFIG__?.is_subsite)
+const isSubsite = computed(() => Boolean(appStore?.isSubsite ?? injectedIsSubsite))
 const { apiBase } = usePublicSite()
 const activeApiBase = computed(() => apiBase.value)
 const copiedBase = ref(false)
@@ -21,7 +27,7 @@ async function copyActiveBase() {
     window.setTimeout(() => { copiedBase.value = false }, 1800)
   } catch { /* ignore */ }
 }
-const pages = computed(() => buildDocs(activeApiBase.value))
+const pages = computed(() => buildDocs(activeApiBase.value, { isSubsite: isSubsite.value }))
 const query = ref(''), menuOpen = ref(false)
 const requested = computed(() => typeof route.query.page === 'string' ? route.query.page : 'quick-start')
 const page = computed(() => pages.value.find(p => p.id === requested.value))
@@ -60,6 +66,12 @@ function jump(id: string) { void router.push({ path: '/docs', query: { page: id 
           <ol v-if="section.steps" class="oh-doc-steps"><li v-for="step in section.steps" :key="step">{{ step }}</li></ol>
           <div v-if="section.table" class="oh-doc-table-wrap" role="region" :aria-label="section.title" tabindex="0"><table><caption class="sr-only">{{ section.title }}</caption><thead><tr><th v-for="heading in section.table.headers" :key="heading" scope="col">{{ heading }}</th></tr></thead><tbody><tr v-for="(row, rowIndex) in section.table.rows" :key="rowIndex"><td v-for="(cell, cellIndex) in row" :key="cellIndex">{{ cell }}</td></tr></tbody></table></div>
           <DocCodeBlock v-if="section.code" :examples="section.code" />
+          <div v-if="section.downloads?.length" class="oh-doc-downloads">
+            <a v-for="(dl, dlIndex) in section.downloads" :key="dl.href" class="oh-doc-download-btn" :class="{ 'is-primary': dlIndex === 0 }" :href="dl.href" :download="dl.filename || undefined">
+              <Download :size="15" />
+              <span class="oh-doc-download-text"><strong>{{ dl.label }}</strong><small v-if="dl.meta">{{ dl.meta }}</small></span>
+            </a>
+          </div>
           <div v-if="section.links" class="oh-doc-links"><RouterLink v-for="link in section.links" :key="link.to" :to="link.to">{{ link.label }}<ArrowRight :size="14" /></RouterLink></div>
           <div v-if="section.resources" class="oh-doc-resources"><a v-for="resource in section.resources" :key="resource.href" :href="resource.href" target="_blank" rel="noopener noreferrer">{{ resource.label }} ↗</a></div>
         </section>

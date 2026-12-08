@@ -8,19 +8,24 @@ const verify = section('verify', '验证是否真正接入', [
   '“保存成功”或“模型列表加载成功”不等于生成接口已经可用。先验证一次普通文本，再逐项开启图片、工具、联网或长上下文能力。',
 ], { links: [{ label: '核对使用记录', to: '/usage' }, link('排查失败原因', 'errors')] })
 
-export function introductionDocs(): DocPage[] {
+export function introductionDocs(isSubsite = false): DocPage[] {
+  const goalRows: string[][] = [
+    ['第一次使用', '注册与找回密码 → API 密钥管理 → 第一次 API 调用'],
+    ...(isSubsite ? [] : [['Windows 一键配置多端工具', '下载 OHLAO 助手 → 粘贴 API Key → 选择工具一键写入']]),
+    ['在现成工具里使用', '工具接入总览 → 对应客户端教程 → 使用记录'],
+    ['开发自己的应用', '地址与身份验证 → 对应协议 → 流式输出 / 工具调用 → 错误与安全重试'],
+    ['核对余额或优惠', '钱包、订阅与冻结金额 → 使用记录与缓存 → 会员等级与折扣'],
+    ['关联外部账号或游戏', '积分与外部绑定 → 个人中心 → 站内活动'],
+  ]
+  const goalLinks = isSubsite
+    ? [link('快速开始', 'quick-start'), link('工具教程', 'client-tools'), link('账号与找回', 'account')]
+    : [link('OHLAO 助手下载', 'ohlao-assistant'), link('快速开始', 'quick-start'), link('工具教程', 'client-tools'), link('账号与找回', 'account')]
   return [{ id: 'introduction', category: '开始使用', title: '文档导览', description: '从控制台操作到工具接入，再到应用开发。', sections: [
     section('overview', '本站提供什么', [
       '本站为模型调用提供应用密钥、分组路由、用量记录和账户管理。你可以在支持自定义 API 的客户端中接入，也可以从自己的服务端直接调用。',
       '先选择平台、分组和模型，再使用匹配的协议。一个平台有多个分组，不代表每组的价格、额度或功能都相同；支持文本也不代表同时支持生图、视频、语音或所有原厂 API。',
     ]),
-    section('path', '按你的目标开始', [], { table: table(['你的目标', '阅读顺序'], [
-      ['第一次使用', '注册与找回密码 → API 密钥管理 → 第一次 API 调用'],
-      ['在现成工具里使用', '工具接入总览 → 对应客户端教程 → 使用记录'],
-      ['开发自己的应用', '地址与身份验证 → 对应协议 → 流式输出 / 工具调用 → 错误与安全重试'],
-      ['核对余额或优惠', '钱包、订阅与冻结金额 → 使用记录与缓存 → 会员等级与折扣'],
-      ['关联外部账号或游戏', '积分与外部绑定 → 个人中心 → 站内活动'],
-    ]), links: [link('快速开始', 'quick-start'), link('工具教程', 'client-tools'), link('账号与找回', 'account')] }),
+    section('path', '按你的目标开始', [], { table: table(['你的目标', '阅读顺序'], goalRows), links: goalLinks }),
     section('before', '示例中的占位符', [
       'YOUR_MODEL_ID：替换为当前 API Key 实际可用的完整模型 ID，保留大小写、连字符和版本后缀。不要填厂商名、中文展示名或“自动”。',
       'SUB2API_API_KEY：示例使用的环境变量名，值是你在本站创建的应用密钥。它不是登录密码、邮箱验证码或浏览器登录令牌。',
@@ -204,21 +209,84 @@ export function workspaceDocs(): DocPage[] {
   ]
 }
 
-export function toolDocs(base: string): DocPage[] {
+export function toolDocs(base: string, isSubsite = false): DocPage[] {
   const address = section('fields', '本站连接参数', [], { table: table(['字段', '填写内容'], [
     ['API Key', '本站为此工具创建的专用密钥'],
     ['Base URL', base + '/v1'],
     ['Model ID', '当前密钥可用的完整模型 ID'],
     ['组织 / 项目 ID', '一般留空，不填写本站邮箱或用户编号'],
   ]) })
+  const overviewRows: string[][] = [
+    ...(isSubsite ? [] : [['Windows 一键接入（推荐）', 'OHLAO 助手：支持 Antigravity、DSH、OpenCode、Claude Code、Codex、Gemini CLI、Magpie、Pi', '自动备份与一键切回官方、实时余额']]),
+    ['编程助手', 'Codex、Claude Code、Cline、Roo Code、Cursor', '协议、工具调用、模型上下文能力'],
+    ['多协议终端与代理', 'OpenCode、DSH、Pi、Gemini CLI、Magpie', '按模型家族分流多协议与目录同步'],
+    ['聊天与知识库', 'Cherry Studio、Chatbox、Open WebUI', '聊天模型与向量模型分别配置'],
+    ['自动化流程', 'Dify、n8n', '运行工作流的服务器能够访问本站'],
+    ['自己写程序', 'Python / Node.js SDK、cURL / Postman', '密钥只放可信的本机或服务端'],
+  ]
+  const overviewLinks = [
+    ...(isSubsite ? [] : [link('OHLAO 助手（Windows 一键配置）', 'ohlao-assistant')]),
+    link('Codex', 'codex'), link('Claude Code', 'claude-code'), link('Cline', 'cline'), link('Roo Code', 'roo-code'), link('Cursor', 'cursor'), link('Cherry Studio', 'cherry-studio'), link('Chatbox', 'chatbox'), link('Open WebUI', 'open-webui'), link('Dify', 'dify'), link('n8n', 'n8n'), link('SDK 与调试', 'sdk-tools'),
+  ]
+  const assistantPage: DocPage[] = isSubsite ? [] : [{
+    id: 'ohlao-assistant',
+    category: '工具教程',
+    title: 'OHLAO 助手（Windows 一键多端）',
+    description: '单文件绿色桌面客户端，一键接入 8 大编程与终端工具，支持多协议分流、Claude 槽位跑 GPT 与无损切回官方。',
+    sections: [
+      section('download', '获取客户端', [
+        'OHLAO 助手为 Windows 10/11 64 位单文件绿色免安装程序，下载后可直接双击运行。',
+        '若浏览器或 Windows SmartScreen 首次弹窗提醒，可核对下方 SHA-256 校验值无误后选择“仍要运行”。',
+      ], {
+        downloads: [
+          { label: '下载 OHLAO 助手 v2.0.0（Windows 64 位）', href: '/downloads/OHLAO-Assistant-v2.0.0.exe', filename: 'OHLAO 助手.exe', meta: '单文件绿色免安装 · 约 15.4 MB' },
+          { label: '下载 SHA-256 校验文件', href: '/downloads/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '03861c1f…7635d5f2' },
+        ],
+      }),
+      section('supported-clients', '支持的 8 大客户端', [
+        '客户端采用左侧边栏分端切换，所有工具均可共享全局默认 KEY 或单独绑定专用 KEY，并实时查询钱包余额与节点延迟。',
+        '首次写入任何本地配置前均会自动生成 `.bak-ohlao` 单份原版备份，随时点击“切换为官方账号”即可无损恢复或删除接入项。',
+      ], {
+        table: table(['客户端', '配置位置与机制', '核心特性'], [
+          ['Antigravity', '网关模式切换与本地扩展包目录', '支持三节点优选、DPAPI 多 KEY 池与扩展包一键托管'],
+          ['DSH', 'cordis.patch.yml（保留原注释与 !!js 标签）', '支持 5 种协议模式、实时拉取模型并一键回滚'],
+          ['OpenCode', '~/.config/opencode/opencode.json', '支持全协议按模型家族自动拆分及 4 种单协议模式'],
+          ['Claude Code', '~/.claude/settings.json', '支持 5 槽位环境变量映射（可配合服务端跑 GPT）'],
+          ['Codex', '~/.codex/config.toml & auth.json（保留注释）', '支持默认模型、model_catalog_url 同步与无损切回'],
+          ['Gemini CLI', '~/.gemini/.env & settings.json', '一键写入 v1beta 端点与鉴权，随时切回官方 OAuth'],
+          ['Magpie', 'magpie://import 一键唤起 + magpie import -y CLI', '官方推荐“一键加入”或 CLI 静默写入，不破坏原配置'],
+          ['Pi', '~/.pi/agent/models.json', '完整写入多协议模型配置、支持拉取模型与一键移除'],
+        ]),
+      }),
+      section('quickstart-steps', '三步快速上手', [
+        '所有 API Key 均通过 Windows DPAPI 本机用户态加密存储，不会明文泄漏至外部或同步到云端。',
+      ], {
+        steps: [
+          '下载并双击运行 `OHLAO 助手.exe`，右上角可自动测速优选节点或手动锁定固定节点。',
+          '在「本端绑定凭证」点击「+ 添加 KEY」，粘贴本站创建的 API Key；可管理多个 KEY 并实时查看钱包余额，也可为单一工具单独绑定密钥。',
+          '在左侧边栏选择需要接入的工具，按需勾选协议或模型后点击底部「一键写入」，重启对应 CLI 或编辑器即可使用。',
+        ],
+        links: [{ label: '创建 API 密钥', to: '/keys' }, { label: '模型广场选型', to: '/catalog' }],
+      }),
+      section('multi-protocol', '多协议分流（OpenCode / DSH / Pi）', [
+        'OpenCode、DSH 与 Pi 统一支持 5 种协议切换，满足不同模型家族对原生端点的要求：',
+        '选择「全协议分流（默认）」时，助手会先探测当前 KEY 实际可用的模型列表，并按模型家族自动拆分配置为 Anthropic Messages、OpenAI Responses、Gemini v1beta 与 OpenAI Chat Completions 4 路提供者，使同一客户端同时原生驱动 Claude、GPT 与 Gemini。',
+        '如需固定单一路线，也可手动切换为 Anthropic 原生、OpenAI Responses、OpenAI Chat 兼容或 Gemini v1beta 任一单协议模式，并支持点击「拉取模型」实时同步可用模型 ID。',
+      ]),
+      section('claude-gpt', '在 Claude Code 中运行 GPT 模型', [
+        '当你在本站为密钥绑定的分组已开启 OpenAI / Codex 到 `/v1/messages` 的服务端调度时，Claude Code 也可以直接调用 GPT 系列模型。',
+        '在助手的「Claude Code」页面点击「拉取模型」选择目标 GPT 模型，然后点击「填全槽位」，助手会自动将主模型及 Opus / Sonnet / Haiku / SmallFast 4 个子槽位变量统一映射至该模型并写入 `~/.claude/settings.json`，避免子任务意外请求未映射的 Claude 默认名。',
+        '如果分组仅开放标准 OpenAI / Responses 协议，也可以通过助手接入「Magpie」后在本地由 Magpie 承担协议转换。',
+      ], { links: [link('Claude Code 接入说明', 'claude-code')] }),
+      section('magpie-import', 'Magpie 一键加入', [
+        '在助手的「Magpie」页面点击「一键加入 Magpie」，程序会通过系统 `magpie://import` 协议直接唤起桌面版 Magpie 确认导入；若已在 CLI 环境下安装 `magpie`，也可使用同页提供的「CLI 静默写入」与「移除配置」按钮管理条目，全程不直接覆盖或破坏原有数据库文件。',
+      ]),
+      verify,
+    ],
+  }]
   return [
     { id: 'client-tools', category: '工具教程', title: '工具接入总览', description: '先选工具，再按协议配置；每类工具都有单独教程。', sections: [
-      section('choose', '按使用场景选入口', [], { table: table(['使用场景', '教程', '先确认'], [
-        ['编程助手', 'Codex、Claude Code、Cline、Roo Code、Cursor', '协议、工具调用、模型上下文能力'],
-        ['聊天与知识库', 'Cherry Studio、Chatbox、Open WebUI', '聊天模型与向量模型分别配置'],
-        ['自动化流程', 'Dify、n8n', '运行工作流的服务器能够访问本站'],
-        ['自己写程序', 'Python / Node.js SDK、cURL / Postman', '密钥只放可信的本机或服务端'],
-      ]), links: [link('Codex', 'codex'), link('Claude Code', 'claude-code'), link('Cline', 'cline'), link('Roo Code', 'roo-code'), link('Cursor', 'cursor'), link('Cherry Studio', 'cherry-studio'), link('Chatbox', 'chatbox'), link('Open WebUI', 'open-webui'), link('Dify', 'dify'), link('n8n', 'n8n'), link('SDK 与调试', 'sdk-tools')] }),
+      section('choose', '按使用场景选入口', [], { table: table(['使用场景', '教程', '先确认'], overviewRows), links: overviewLinks }),
       section('address', '地址不是所有工具都填一样', [], { table: table(['工具 / 字段', '本站地址'], [
         ['OpenAI SDK、Cline、Roo Code、Open WebUI', base + '/v1'],
         ['Codex Responses 提供商', base + '/v1'],
@@ -232,6 +300,7 @@ export function toolDocs(base: string): DocPage[] {
         '以下菜单名可能随工具版本调整；以实际界面字段及最终请求路径为准。教程不表示本站已逐一验证每个第三方工具版本，也不替代第三方软件自身的安装和许可要求。',
       ], { links: [link('第一次调用', 'quick-start'), link('密钥管理', 'api-keys')] }),
     ] },
+    ...assistantPage,
     { id: 'cherry-studio', category: '工具教程', title: 'Cherry Studio', description: '添加本站服务商、同步模型并开始对话。', sections: [
       section('setup', '添加服务商', [], { steps: [
         '进入设置 → 模型服务，添加自定义服务商，名称可填“OH LAO”。',

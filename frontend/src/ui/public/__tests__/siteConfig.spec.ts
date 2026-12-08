@@ -45,4 +45,15 @@ describe('public site configuration', () => {
     expect(docSearchText(pages.find(p => p.id === 'wallet')!)).toContain('冻结金额')
     expect(docSearchText(pages.find(p => p.id === 'points-guide')!)).toContain('10 分钟')
   })
+  it('includes OHLAO assistant guide & download on main site and hides them on subsites', () => {
+    const mainPages = buildDocs('https://gateway.invalid')
+    const assistant = mainPages.find(p => p.id === 'ohlao-assistant')
+    expect(assistant).toBeDefined()
+    expect(assistant?.sections[0].downloads?.some(d => d.href === '/downloads/OHLAO-Assistant-v2.0.0.exe')).toBe(true)
+    expect(docSearchText(assistant!)).toContain('magpie://import')
+
+    const subsitePages = buildDocs('https://subsite.invalid', { isSubsite: true })
+    expect(subsitePages.some(p => p.id === 'ohlao-assistant')).toBe(false)
+    expect(JSON.stringify(subsitePages)).not.toContain('/downloads/')
+  })
 })

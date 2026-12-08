@@ -1,5 +1,6 @@
 import { introductionDocs, workspaceDocs, toolDocs, advancedDocs } from './docGuides'
 export interface DocCode { label: string; code: string }
+export interface DocDownload { label: string; href: string; filename?: string; meta?: string }
 export interface DocSection {
   id: string
   title: string
@@ -7,6 +8,7 @@ export interface DocSection {
   steps?: string[]
   table?: { headers: string[]; rows: string[][] }
   code?: DocCode[]
+  downloads?: DocDownload[]
   links?: Array<{ label: string; to: string }>
   resources?: Array<{ label: string; href: string }>
 }
@@ -14,13 +16,15 @@ export interface DocPage { id: string; category: string; title: string; descript
 export function docSearchText(page: DocPage): string {
   return [page.title, page.description, ...page.sections.flatMap(s => [
     s.title, ...s.text, ...(s.steps || []), ...(s.table?.headers || []), ...(s.table?.rows.flat() || []),
+    ...(s.downloads?.flatMap(d => [d.label, d.meta || '']) || []),
     ...(s.links?.map(l => l.label) || []),
   ])].join(' ').toLowerCase()
 }
 const model = 'YOUR_MODEL_ID'
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 // Examples are generated from our gateway routes, not copied third-party prose.
-export function buildDocs(base: string): DocPage[] {
+export function buildDocs(base: string, options?: { isSubsite?: boolean }): DocPage[] {
+  const isSubsite = Boolean(options?.isSubsite)
   const curl = (path: string, body?: unknown, extra = '') => `curl ${body ? '-X POST ' : ''}"${base}${path}" \\\n  -H "Authorization: Bearer $SUB2API_API_KEY"${extra}${body ? ` \\\n  -H "Content-Type: application/json" \\\n  -d '${json(body)}'` : ''}`
   const chat = { model, messages: [{ role: 'user', content: 'Hello!' }] }
   const response = { model, input: 'Hello!' }
@@ -28,7 +32,7 @@ export function buildDocs(base: string): DocPage[] {
   const section = (id: string, title: string, text: string[], examples?: DocCode[]): DocSection => ({ id, title, text, code: examples })
   const protocols = section('protocol', '先确认分组与协议', ['模型能否调用，取决于 API Key 绑定的分组、模型权限及上游能力。型号和价格从模型广场查看；示例中的 YOUR_MODEL_ID 需要替换成该密钥实际可用的模型 ID。'])
   return [
-    ...introductionDocs(),
+    ...introductionDocs(isSubsite),
     { id: 'quick-start', category: '开始使用', title: '第一次 API 调用', description: '准备密钥与模型，把第一次响应跑通。', sections: [
       { ...section('prepare', '01 / 准备密钥', ['登录控制台，进入 API 密钥创建一个专用于当前应用的密钥，选择所需平台及分组。余额、订阅和用量权限需要满足该分组的要求。', '把密钥保存在服务器环境变量 SUB2API_API_KEY 中，不要放在浏览器代码、截图或公开仓库里。']), links: [{ label: '创建 API 密钥', to: '/keys' }, { label: '查看模型与分组', to: '/catalog' }] },
       section('models', '02 / 确认可用模型', ['下面的地址来自本站 API 地址配置；若未配置，则使用当前站点。OpenAI 兼容 SDK 的 Base URL 以 /v1 结尾。'], code(curl('/v1/models'))),
@@ -87,15 +91,16 @@ export function buildDocs(base: string): DocPage[] {
       section('request', '生成内容', ['原生接口使用 /v1beta/models/{model}:generateContent。使用 Gemini 兼容分组；不要把 /v1 拼到这个路径前面。'], code(curl(`/v1beta/models/${model}:generateContent`, { contents: [{ role: 'user', parts: [{ text: 'Hello!' }] }] }))),
       section('result', '读取内容', ['从 candidates 中读取 content.parts；同时处理文本、其他内容块、结束原因及安全阻断。空候选项不等同网络失败，不应无条件重试。'])
     ] },
-    ...toolDocs(base),
+    ...toolDocs(base, isSubsite),
     { id: 'codex', category: '工具教程', title: 'Codex 接入', description: '配置 Responses 提供商，验证实际模型与调用来源。', sections: [
-      { ...section('connect', '连接指引', ['优先进入控制台连接指引，选择与你当前密钥一致的平台和模型。下面与本站配置生成器使用相同的提供商结构。']), links: [{ label: '打开连接指引', to: '/keys/connect' }] },
+      { ...section('connect', '连接指引', isSubsite ? ['优先进入控制台连接指引，选择与你当前密钥一致的平台和模型。下面与本站配置生成器使用相同的提供商结构。'] : ['优先进入控制台连接指引，选择与你当前密钥一致的平台和模型。Windows 用户也可直接使用 OHLAO 助手一键写入保注释的 config.toml 与 auth.json。下面与本站配置生成器使用相同的提供商结构。']), links: isSubsite ? [{ label: '打开连接指引', to: '/keys/connect' }] : [{ label: '下载 OHLAO 助手一键接入', to: '/docs?page=ohlao-assistant' }, { label: '打开连接指引', to: '/keys/connect' }] },
       { ...section('config', '提供商配置', ['在用户目录的 .codex/config.toml（自定义 CODEX_HOME 时使用对应目录）中合并下方配置，保留已有项目设置。这份示例从 SUB2API_API_KEY 环境变量读取本站密钥。', '不要把同一配置里原来的 requires_openai_auth=true 与本示例混用；控制台生成的登录凭据方式与这里的环境变量方式选择一种即可。'], code(`model_provider = "sub2api"\nmodel = "${model}"\n\n[model_providers.sub2api]\nname = "Sub2API"\nbase_url = ${JSON.stringify(base + '/v1')}\nwire_api = "responses"\nenv_key = "SUB2API_API_KEY"`, 'TOML')), resources: [{ label: 'Codex 官方配置说明', href: 'https://developers.openai.com/codex/config-reference/' }] },
       { ...section('launch', '启动与第一次任务', ['先把本站密钥写入当前终端的 SUB2API_API_KEY 环境变量，再从该终端启动 Codex；桌面客户端需要在其进程能够读取该变量的环境中启动。', '先在小型测试项目中要求它“概述当前目录，不修改文件”，核对本站使用记录后，再开启需要写文件或运行命令的任务。']), steps: ['确认 model 是当前分组可用的 Responses 模型 ID。', '启动客户端，核对当前提供商，不要误用已有的其他登录会话。', '完成一个简短任务，在本站按密钥查看模型、分组和费用。'] },
       section('check', '连接后检查', ['先执行一个简短任务并核对使用记录中的模型与分组。若返回不支持的端点，检查分组协议，不要只重复更换密钥。客户端版本与配置格式发生变化时，以客户端文档和控制台生成结果为准。'])
     ] },
     { id: 'claude-code', category: '工具教程', title: 'Claude Code 接入', description: '配置根地址与应用密钥，选择 Messages 兼容分组。', sections: [protocols,
-      { ...section('environment', '环境变量', ['先配置当前终端的 SUB2API_API_KEY，再设置下列变量。ANTHROPIC_BASE_URL 不重复追加 /v1；模型须为分组支持的 Claude 模型。'], [{ label: 'macOS / Linux', code: `export ANTHROPIC_BASE_URL=${JSON.stringify(base)}\nexport ANTHROPIC_AUTH_TOKEN="$SUB2API_API_KEY"\nexport ANTHROPIC_MODEL="${model}"\nclaude` }, { label: 'PowerShell', code: `$env:ANTHROPIC_BASE_URL = ${JSON.stringify(base)}\n$env:ANTHROPIC_AUTH_TOKEN = $env:SUB2API_API_KEY\n$env:ANTHROPIC_MODEL = "${model}"\nclaude` }]), resources: [{ label: 'Claude Code 网关配置说明', href: 'https://code.claude.com/docs/en/llm-gateway' }] },
+      { ...section('environment', '环境变量', isSubsite ? ['先配置当前终端的 SUB2API_API_KEY，再设置下列变量。ANTHROPIC_BASE_URL 不重复追加 /v1；模型须为分组支持的 Claude 模型或已启用 Messages 调度的模型。'] : ['先配置当前终端的 SUB2API_API_KEY，再设置下列变量（Windows 用户也可使用 OHLAO 助手一键写入 ~/.claude/settings.json 并支持一键无损切回官方账号）。ANTHROPIC_BASE_URL 不重复追加 /v1。'], [{ label: 'macOS / Linux', code: `export ANTHROPIC_BASE_URL=${JSON.stringify(base)}\nexport ANTHROPIC_AUTH_TOKEN="$SUB2API_API_KEY"\nexport ANTHROPIC_MODEL="${model}"\nclaude` }, { label: 'PowerShell', code: `$env:ANTHROPIC_BASE_URL = ${JSON.stringify(base)}\n$env:ANTHROPIC_AUTH_TOKEN = $env:SUB2API_API_KEY\n$env:ANTHROPIC_MODEL = "${model}"\nclaude` }]), resources: [{ label: 'Claude Code 网关配置说明', href: 'https://code.claude.com/docs/en/llm-gateway' }] },
+      { ...section('gpt-slots', '在 Claude Code 中使用 GPT 模型（全槽位映射）', ['若你的密钥所在分组已开启服务端 OpenAI / Codex → Messages 调度，可直接将 Claude Code 的主模型与 4 个默认槽位（Opus / Sonnet / Haiku / SmallFast）同时指向目标 GPT 模型，避免子代理与摘要请求仍回落到默认 Claude 名称；也可配合本地 Magpie 做协议转换。'], [{ label: 'settings.json 槽位示例', code: json({ env: { ANTHROPIC_BASE_URL: base, ANTHROPIC_AUTH_TOKEN: '<YOUR_API_KEY>', ANTHROPIC_MODEL: 'gpt-5.4', ANTHROPIC_DEFAULT_OPUS_MODEL: 'gpt-5.4', ANTHROPIC_DEFAULT_SONNET_MODEL: 'gpt-5.4', ANTHROPIC_DEFAULT_HAIKU_MODEL: 'gpt-5.4', ANTHROPIC_SMALL_FAST_MODEL: 'gpt-5.4' } }) }]), ...(isSubsite ? {} : { links: [{ label: '用 OHLAO 助手一键填全槽位', to: '/docs?page=ohlao-assistant#claude-gpt' }] }) },
       section('first-task', '首次任务与权限', ['从已配置变量的终端启动，先让它读取一个小文件并解释用途；成功后再尝试改动。工具权限和命令执行确认由 Claude Code 自己管理。', '有多个终端、IDE插件或桌面入口时，它们的环境变量不一定相同。更改地址后重新启动对应进程，核对当前使用的是本站入口。']),
       { ...section('verify', '核对调用', ['重启当前终端中的客户端以加载配置，进行一次简短请求。若账号有多套提供商配置，检查当前生效的地址和模型。不要在诊断截图中暴露令牌。']), links: [{ label: '控制台连接指引', to: '/keys/connect' }] }
     ] },

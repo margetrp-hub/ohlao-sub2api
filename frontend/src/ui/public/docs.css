@@ -13,4 +13,11 @@
 .oh-doc-base-copy:hover{background:#fff;transform:translateY(-1px)}
 .oh-doc-base-copy:active{transform:scale(.97)}
 .oh-doc-locale-note{margin-top:14px;padding:10px 14px;border-left:3px solid var(--site-red);background:color-mix(in srgb,var(--site-yellow) 16%,var(--site-paper));color:var(--site-muted);font-size:.78rem;line-height:1.7}
-@media(prefers-reduced-motion:reduce){.oh-doc-sidebar nav a,.oh-doc-endpoint-tabs button,.oh-doc-base-copy{transition:none}.oh-doc-sidebar nav a:hover,.oh-doc-base-copy:hover{transform:none}}
+.oh-doc-downloads{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.oh-doc-download-btn{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:10px 16px;border:2px solid var(--site-line);background:var(--site-paper);color:var(--site-ink);box-shadow:3px 3px 0 var(--site-line);font-size:.82rem;text-decoration:none;transition:transform .16s cubic-bezier(.22,1,.36,1),background-color .16s ease}
+.oh-doc-download-btn.is-primary{background:var(--site-yellow);color:#191c19}
+.oh-doc-download-btn:hover{transform:translate(-1px,-1px)}
+.oh-doc-download-text{display:flex;flex-direction:column;gap:2px}
+.oh-doc-download-text strong{font-weight:600;line-height:1.3}
+.oh-doc-download-text small{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;opacity:.82}
+@media(prefers-reduced-motion:reduce){.oh-doc-sidebar nav a,.oh-doc-endpoint-tabs button,.oh-doc-base-copy,.oh-doc-download-btn{transition:none}.oh-doc-sidebar nav a:hover,.oh-doc-base-copy:hover,.oh-doc-download-btn:hover{transform:none}}
