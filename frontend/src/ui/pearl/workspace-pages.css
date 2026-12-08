@@ -49,7 +49,7 @@
 .pearl-settings .settings-tab[aria-selected='true'] { color:var(--accent); background:var(--surface); border-color:var(--border); box-shadow:var(--pearl-edge), 0 1px 3px color-mix(in srgb,var(--text) 8%,transparent); }
 .pearl-settings form .settings-tabs-scroll { width:100%; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
 .pearl-settings form > div:last-child { position:sticky; bottom:12px; width:fit-content; margin-left:auto; padding:8px 10px; background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--pearl-edge), 0 10px 28px -12px color-mix(in srgb,var(--text) 22%,transparent); z-index:20; }
-.pearl-settings .card { border-radius:var(--radius-panel,16px); box-shadow:var(--panel-shadow); }
+.pearl-settings .card { border-radius:var(--radius-panel,12px); box-shadow:var(--panel-shadow); }
 .pearl-settings .card > :first-child h2 { font-family:var(--font-display); font-size:16.5px; font-weight:580; }
 .pearl-settings .card > :first-child p { font-size:12.5px; line-height:1.7; }
 .pearl-ops{container:pearl-ops / inline-size}
@@ -57,7 +57,7 @@
 .pearl-ops-signals > :last-child{grid-column:1/-1}
 .pearl-ops-analysis{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
 .pearl-ops-analysis > :last-child{grid-column:1/-1}
-.pearl-ops :is(.card,.rounded-2xl){border-color:var(--border);border-radius:14px;background-color:var(--surface);box-shadow:var(--panel-shadow)}
+.pearl-ops :is(.card,.rounded-2xl){border-color:var(--border);border-radius:var(--radius-panel,12px);background-color:var(--surface);box-shadow:var(--panel-shadow)}
 .pearl-ops h1,.pearl-governance h1{font-family:var(--font-display);font-size:24px;font-weight:590;letter-spacing:-.036em}
 .pearl-governance > header{margin-bottom:16px;align-items:center}
 .pearl-governance > header p{font-size:12.5px;line-height:1.65}
@@ -66,7 +66,7 @@
 .pearl-governance .tab-active{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #00000008}
 @container pearl-ops (min-width:1150px){.pearl-ops-signals{grid-template-columns:minmax(240px,1fr) minmax(240px,1fr) minmax(320px,1.6fr)}.pearl-ops-signals > :last-child{grid-column:auto}.pearl-ops-analysis{grid-template-columns:1fr 1fr 1.25fr}.pearl-ops-analysis > :last-child{grid-column:auto}}
 @container pearl-ops (max-width:640px){.pearl-ops-signals,.pearl-ops-analysis{grid-template-columns:minmax(0,1fr)}.pearl-ops-signals > :last-child,.pearl-ops-analysis > :last-child{grid-column:auto}}
-html[data-ui-theme='pearl'] :is(.modal-content,.select-dropdown){background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:inset 0 1px 0 var(--glass-highlight),0 20px 70px #152d2126}
+html[data-ui-theme='pearl'] :is(.modal-content,.select-dropdown){background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 4px 12px rgba(0,0,0,.08),0 14px 36px -12px rgba(0,0,0,.24)}
 html[data-ui-theme='pearl'] .modal-content{border-radius:var(--radius-overlay,16px)}
 html[data-ui-theme='pearl'] .modal-header{padding:20px 24px 16px;border-color:var(--border)}
 html[data-ui-theme='pearl'] .modal-title{font-family:var(--font-display);font-size:19px;font-weight:580;letter-spacing:-.025em}

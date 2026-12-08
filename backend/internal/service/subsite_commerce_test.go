@@ -30,6 +30,7 @@ type stubCommerceSubsiteRepo struct {
 	rechargeStats     float64
 	subUserTransfers  int
 	adminAdjustAction string
+	teamConflictUser  map[int64]bool
 	nextID            int64
 }
 
@@ -492,6 +493,10 @@ func (s *stubCommerceSubsiteRepo) GetUserApplicationStats(_ context.Context, _ i
 	return 500, 500, nil, nil
 }
 
+func (s *stubCommerceSubsiteRepo) HasTeamConflict(_ context.Context, userID int64) (bool, error) {
+	return s.teamConflictUser != nil && s.teamConflictUser[userID], nil
+}
+
 func (s *stubCommerceSubsiteRepo) GetSubsiteByOwnerUserID(_ context.Context, _ int64) (*Subsite, error) {
 	return nil, ErrSubsiteNotFound
 }
@@ -561,4 +566,23 @@ func TestSubsiteMasterSwitchControlsPublicSettingsAndSelfApply(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, statusOn.Config.Enabled)
 	require.True(t, statusOn.CanApply)
+}
+
+func TestSubsiteTeamConflictPrecheckBlocksStatusAndSubmit(t *testing.T) {
+	ctx := context.Background()
+	settingRepo := &stubSubsiteSettingRepo{values: map[string]string{
+		SettingKeySubsiteEnabled:          "true",
+		SubsiteSettingKeySelfApplyEnabled: "true",
+	}}
+	subRepo := newStubCommerceRepo()
+	subRepo.teamConflictUser = map[int64]bool{6001: true}
+	subSvc := NewSubsiteService(subRepo, settingRepo, &config.Config{}, nil)
+
+	status, err := subSvc.GetMySubsiteApplicationStatus(ctx, 6001)
+	require.NoError(t, err)
+	require.False(t, status.CanApply)
+	require.Equal(t, "team_conflict", status.IneligibleReason)
+
+	_, err = subSvc.SubmitSubsiteApplication(ctx, 6001, "My Subsite", "want subsite", nil)
+	require.ErrorIs(t, err, ErrSubsiteTeamConflict)
 }

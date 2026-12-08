@@ -13,6 +13,7 @@ import {
   type ReleaseInfo
 } from '@/api/admin/system'
 import { getPublicSettings as fetchPublicSettingsAPI } from '@/api/auth'
+import { applySiteDefaultAppearanceIfUnset } from '@/ui/pearl/appearance'
 
 export const useAppStore = defineStore('app', () => {
   // ==================== State ====================
@@ -75,6 +76,8 @@ export const useAppStore = defineStore('app', () => {
   const subsiteSelfApplyEnabled = computed(() => cachedPublicSettings.value?.subsite_self_apply_enabled ?? false)
   const subsiteHomeTheme = computed(() => cachedPublicSettings.value?.subsite_home_theme || 'flagship')
   const subsiteHomeCustomURL = computed(() => cachedPublicSettings.value?.subsite_home_custom_url || '')
+  const subsiteDefaultThemePalette = computed(() => cachedPublicSettings.value?.subsite_default_theme_palette || '')
+  const subsiteDefaultThemeMode = computed(() => cachedPublicSettings.value?.subsite_default_theme_mode || '')
   const ticketEnabled = computed(() => cachedPublicSettings.value?.ticket_enabled !== false)
   const ticketMinBalance = computed(() => Math.max(0, Number(cachedPublicSettings.value?.ticket_min_balance ?? 0) || 0))
   const teamEnabled = computed(() => cachedPublicSettings.value?.team_enabled !== false)
@@ -371,6 +374,11 @@ export const useAppStore = defineStore('app', () => {
     apiBaseUrl.value = config.api_base_url || ''
     docUrl.value = config.doc_url || ''
     publicSettingsLoaded.value = true
+    applySiteDefaultAppearanceIfUnset(
+      Boolean(config.is_subsite),
+      config.subsite_default_theme_palette,
+      config.subsite_default_theme_mode,
+    )
   }
 
   /**
@@ -552,6 +560,8 @@ export const useAppStore = defineStore('app', () => {
     subsiteSelfApplyEnabled,
     subsiteHomeTheme,
     subsiteHomeCustomURL,
+    subsiteDefaultThemePalette,
+    subsiteDefaultThemeMode,
     ticketEnabled,
     ticketMinBalance,
     teamEnabled,

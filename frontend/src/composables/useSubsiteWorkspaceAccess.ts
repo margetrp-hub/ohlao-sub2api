@@ -112,6 +112,9 @@ export function useSubsiteWorkspaceAccess() {
     canUseSubsiteWorkspace: computed(
       () => Boolean(identity()) && identity() === owner && allowed.value,
     ),
+    hasSubsiteTeamConflict: computed(
+      () => Boolean(identity()) && identity() === owner && latestStatus.value?.ineligible_reason === 'team_conflict',
+    ),
     subsiteAccessLoaded: computed(
       () => identity() === owner && loaded.value,
     ),

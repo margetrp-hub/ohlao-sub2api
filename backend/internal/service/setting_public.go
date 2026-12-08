@@ -411,25 +411,45 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		res.SubsiteDomain = strings.TrimSpace(tenant.Domain)
 		res.SubsiteShowMainAnnouncements = tenant.ShouldShowMainAnnouncements()
 		res.SubsiteSelfApplyEnabled = false
+		res.TeamEnabled = false
+		res.TeamSelfApplyEnabled = false
+
+		// Strict whitelabel isolation: never fall back to main-site branding,
+		// endpoints, links, or custom menus when subsite fields are blank.
 		if v := strings.TrimSpace(tenant.SiteName); v != "" {
 			res.SiteName = v
+		} else if res.SubsiteDomain != "" {
+			res.SiteName = res.SubsiteDomain
+		} else {
+			res.SiteName = "API Gateway"
 		}
-		if v := strings.TrimSpace(tenant.SiteSubtitle); v != "" {
-			res.SiteSubtitle = v
+		res.SiteSubtitle = strings.TrimSpace(tenant.SiteSubtitle)
+		res.SiteLogo = strings.TrimSpace(tenant.LogoURL)
+		res.ContactInfo = strings.TrimSpace(tenant.ContactURL)
+		res.SubsiteFooterText = strings.TrimSpace(tenant.FooterText)
+
+		if res.SubsiteDomain != "" {
+			res.APIBaseURL = "https://" + res.SubsiteDomain
+			res.BalanceLowNotifyRechargeURL = "https://" + res.SubsiteDomain + "/purchase"
+		} else {
+			res.APIBaseURL = ""
+			res.BalanceLowNotifyRechargeURL = ""
 		}
-		if v := strings.TrimSpace(tenant.LogoURL); v != "" {
-			res.SiteLogo = v
-		}
-		if v := strings.TrimSpace(tenant.ContactURL); v != "" {
-			res.ContactInfo = v
-		}
-		if v := strings.TrimSpace(tenant.FooterText); v != "" {
-			res.SubsiteFooterText = v
-		}
+		res.CustomEndpoints = "[]"
+		res.CustomMenuItems = "[]"
+		res.DocURL = ""
+		res.HomeContent = ""
+		res.PurchaseSubscriptionURL = ""
+
 		res.SubsiteHomeTheme = NormalizeSubsiteHomeTheme(tenant.HomeTheme)
 		if res.SubsiteHomeTheme == SubsiteHomeThemeCustom {
 			res.SubsiteHomeCustomURL = strings.TrimSpace(tenant.HomeCustomURL)
+		} else {
+			res.SubsiteHomeCustomURL = ""
 		}
+		res.SubsiteDefaultThemePalette = NormalizeSubsiteDefaultThemePalette(tenant.DefaultThemePalette)
+		res.SubsiteDefaultThemeMode = NormalizeSubsiteDefaultThemeMode(tenant.DefaultThemeMode)
+
 		if tenant.TicketMinBalance > 0 {
 			res.TicketMinBalance = tenant.TicketMinBalance
 		} else {
@@ -719,6 +739,8 @@ type PublicSettingsInjectionPayload struct {
 	SubsiteFooterText             string  `json:"subsite_footer_text"`
 	SubsiteHomeTheme              string  `json:"subsite_home_theme,omitempty"`
 	SubsiteHomeCustomURL          string  `json:"subsite_home_custom_url,omitempty"`
+	SubsiteDefaultThemePalette    string  `json:"subsite_default_theme_palette,omitempty"`
+	SubsiteDefaultThemeMode       string  `json:"subsite_default_theme_mode,omitempty"`
 	SubsiteShowMainAnnouncements  bool    `json:"subsite_show_main_announcements"`
 	SubsiteSelfApplyEnabled       bool    `json:"subsite_self_apply_enabled"`
 }
@@ -826,6 +848,8 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		SubsiteFooterText:                    settings.SubsiteFooterText,
 		SubsiteHomeTheme:                     settings.SubsiteHomeTheme,
 		SubsiteHomeCustomURL:                 settings.SubsiteHomeCustomURL,
+		SubsiteDefaultThemePalette:           settings.SubsiteDefaultThemePalette,
+		SubsiteDefaultThemeMode:              settings.SubsiteDefaultThemeMode,
 		SubsiteShowMainAnnouncements:         settings.SubsiteShowMainAnnouncements,
 		SubsiteSelfApplyEnabled:              settings.SubsiteSelfApplyEnabled,
 	}, nil

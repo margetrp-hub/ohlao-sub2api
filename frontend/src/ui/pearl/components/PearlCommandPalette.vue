@@ -144,7 +144,7 @@ const commands = computed<CommandItem[]>(() => {
     ...(app.ticketEnabled
       ? [{ id: 'user-tickets', label: zh ? '工单中心' : 'My Tickets', hint: '/tickets', group: 'user' as const, keywords: 'ticket support feedback 工单 客服 反馈', icon: MessageSquare, run: go('/tickets') }]
       : []),
-    ...(app.teamEnabled
+    ...(app.teamEnabled && !app.isSubsite && !canUseSubsiteWorkspace.value
       ? [{ id: 'user-team', label: zh ? '企业团队' : 'Enterprise Team', hint: '/team', group: 'user' as const, keywords: 'team enterprise org quota 企业 团队 配额', icon: Users, run: go('/team') }]
       : []),
     ...(app.subsiteEnabled && !app.isSubsite

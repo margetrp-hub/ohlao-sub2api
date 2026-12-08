@@ -306,6 +306,8 @@ export interface PublicSettings {
   subsite_self_apply_enabled?: boolean
   subsite_home_theme?: 'flagship' | 'classic' | 'custom'
   subsite_home_custom_url?: string
+  subsite_default_theme_palette?: string
+  subsite_default_theme_mode?: 'dark' | 'light' | ''
 }
 
 export interface AuthResponse {

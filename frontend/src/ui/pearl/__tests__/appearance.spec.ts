@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import PearlAppearance from '../components/PearlAppearance.vue'
-import { initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize, resetPearlAppearance } from '../appearance'
+import { initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize, resetPearlAppearance, applySiteDefaultAppearanceIfUnset } from '../appearance'
 
 const root = document.documentElement
 const click = () => new MouseEvent('click', { detail: 1, clientX: 145, clientY: 32 })
@@ -212,5 +212,32 @@ describe('Pearl interactive appearance transitions', () => {
     const styleLayoutsCss = readFileSync(resolve(__dirname, '../style-layouts.css'), 'utf8')
     expect(styleLayoutsCss).toContain(":root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover")
     expect(styleLayoutsCss).toContain('padding: 0;')
+  })
+
+  it('applies subsite default palette and color mode only when user has not customized them', () => {
+    localStorage.clear()
+    ;(window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__ = {
+      is_subsite: true,
+      subsite_default_theme_palette: 'black-gold',
+      subsite_default_theme_mode: 'light',
+    }
+    initializePearlAppearance()
+    expect(root.dataset.palette).toBe('black-gold')
+    expect(root.dataset.theme).toBe('light')
+
+    applySiteDefaultAppearanceIfUnset(true, 'vermilion', 'dark')
+    expect(root.dataset.palette).toBe('vermilion')
+    expect(root.dataset.theme).toBe('dark')
+
+    // User customizes palette manually -> subsequent subsite default updates do not overwrite palette.
+    setPearlPalette('cobalt')
+    applySiteDefaultAppearanceIfUnset(true, 'iris', 'light')
+    expect(root.dataset.palette).toBe('cobalt')
+    expect(root.dataset.theme).toBe('light')
+
+    resetPearlAppearance()
+    expect(root.dataset.palette).toBe('black-gold')
+    expect(root.dataset.theme).toBe('light')
+    delete (window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__
   })
 })

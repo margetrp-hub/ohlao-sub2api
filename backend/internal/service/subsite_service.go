@@ -61,6 +61,8 @@ type Subsite struct {
 	FooterText              string     `json:"footer_text"`
 	HomeTheme               string     `json:"home_theme"`
 	HomeCustomURL           string     `json:"home_custom_url"`
+	DefaultThemePalette     string     `json:"default_theme_palette"`
+	DefaultThemeMode        string     `json:"default_theme_mode"`
 	TicketMinBalance        float64    `json:"ticket_min_balance"`
 	ModelPlazaDescription   string     `json:"model_plaza_description"`
 	ShowMainAnnouncements   bool       `json:"show_main_announcements"`
@@ -117,6 +119,8 @@ func (s *Subsite) ToTenant(domain, domainStatus string) *SubsiteTenant {
 		FooterText:              s.FooterText,
 		HomeTheme:               NormalizeSubsiteHomeTheme(s.HomeTheme),
 		HomeCustomURL:           s.HomeCustomURL,
+		DefaultThemePalette:     NormalizeSubsiteDefaultThemePalette(s.DefaultThemePalette),
+		DefaultThemeMode:        NormalizeSubsiteDefaultThemeMode(s.DefaultThemeMode),
 		TicketMinBalance:        s.TicketMinBalance,
 		ModelPlazaDescription:   s.ModelPlazaDescription,
 		ShowMainAnnouncements:   &showMain,
@@ -291,6 +295,8 @@ type SubsiteBrandUpdateInput struct {
 	FooterText            *string
 	HomeTheme             *string
 	HomeCustomURL         *string
+	DefaultThemePalette   *string
+	DefaultThemeMode      *string
 	TicketMinBalance      *float64
 	ModelPlazaDescription *string
 	ShowMainAnnouncements *bool
@@ -312,6 +318,34 @@ func NormalizeSubsiteHomeTheme(raw string) string {
 		return SubsiteHomeThemeCustom
 	default:
 		return SubsiteHomeThemeFlagship
+	}
+}
+
+// NormalizeSubsiteDefaultThemePalette normalizes the configured default Pearl palette for a subsite.
+// Empty string means follow platform default.
+func NormalizeSubsiteDefaultThemePalette(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "black-gold",
+		"liquid-glass",
+		"wasteland-industrial",
+		"neutral-black",
+		"vermilion",
+		"mineral",
+		"cobalt",
+		"iris":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return ""
+	}
+}
+
+// NormalizeSubsiteDefaultThemeMode normalizes the configured default color mode ("dark", "light", or "" for default).
+func NormalizeSubsiteDefaultThemeMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "dark", "light":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return ""
 	}
 }
 
@@ -367,6 +401,7 @@ type SubsiteRepository interface {
 	ResolveTenantByDomain(ctx context.Context, domain string) (*SubsiteTenant, bool, error)
 
 	GetUserApplicationStats(ctx context.Context, userID int64) (totalRecharged float64, balance float64, subsiteID *int64, err error)
+	HasTeamConflict(ctx context.Context, userID int64) (bool, error)
 	GetLatestApplicationByUserID(ctx context.Context, userID int64) (*SubsiteApplication, error)
 	SubmitApplicationAtomic(ctx context.Context, app *SubsiteApplication, deductBalance bool) error
 	ListApplications(ctx context.Context, filter SubsiteApplicationFilter) ([]SubsiteApplication, *pagination.PaginationResult, error)
@@ -1338,6 +1373,14 @@ func (s *SubsiteService) UpdateOwnerBranding(ctx context.Context, subsite *Subsi
 		}
 		input.HomeCustomURL = &u
 	}
+	if input.DefaultThemePalette != nil {
+		palette := NormalizeSubsiteDefaultThemePalette(*input.DefaultThemePalette)
+		input.DefaultThemePalette = &palette
+	}
+	if input.DefaultThemeMode != nil {
+		mode := NormalizeSubsiteDefaultThemeMode(*input.DefaultThemeMode)
+		input.DefaultThemeMode = &mode
+	}
 	if input.TicketMinBalance != nil {
 		v := *input.TicketMinBalance
 		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 1000000 {
@@ -1611,6 +1654,10 @@ func (s *SubsiteService) GetMySubsiteApplicationStatus(ctx context.Context, user
 	if err != nil && !errors.Is(err, ErrSubsiteApplicationNotFound) {
 		return nil, err
 	}
+	hasTeamConflict, err := s.repo.HasTeamConflict(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
 
 	view := &SubsiteApplicationStatusView{
 		Config:             cfg,
@@ -1635,6 +1682,8 @@ func (s *SubsiteService) GetMySubsiteApplicationStatus(ctx context.Context, user
 		view.IneligibleReason = "already_owner"
 	case userSubsiteID != nil && *userSubsiteID > 0:
 		view.IneligibleReason = "subsite_user"
+	case hasTeamConflict:
+		view.IneligibleReason = "team_conflict"
 	case !cfg.Enabled:
 		view.IneligibleReason = "disabled"
 	case latest != nil && latest.Status == SubsiteApplicationStatusPending:
@@ -1669,6 +1718,11 @@ func (s *SubsiteService) SubmitSubsiteApplication(ctx context.Context, userID in
 	}
 	if owned, err := s.repo.GetSubsiteByOwnerUserID(ctx, userID); err == nil && owned != nil {
 		return nil, ErrSubsiteAlreadyExists
+	}
+	if hasTeamConflict, err := s.repo.HasTeamConflict(ctx, userID); err != nil {
+		return nil, err
+	} else if hasTeamConflict {
+		return nil, ErrSubsiteTeamConflict
 	}
 
 	qualType := SubsiteQualificationBalanceFee

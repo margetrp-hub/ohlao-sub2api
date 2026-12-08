@@ -1,66 +1,66 @@
 /* Shared Pearl materials. The six palettes supply color, not alternate layouts.
    Root scoping also reaches Reka portals; business views share the same system. */
 :root[data-ui-theme='pearl'][data-palette] {
-  --canvas: color-mix(in srgb, var(--glow-primary) 5%, var(--material-canvas, #f1f4f5));
+  --canvas: color-mix(in srgb, var(--glow-primary) 1.5%, var(--material-canvas, #f1f4f5));
   --surface: var(--material-surface, #fcfdfd);
-  --surface-soft: color-mix(in srgb, var(--glow-primary) 10%, var(--material-soft, #edf1f3));
-  --border: color-mix(in srgb, var(--glow-primary) 12%, var(--material-border, #d2dce1));
+  --surface-soft: color-mix(in srgb, var(--glow-primary) 3%, var(--material-soft, #edf1f3));
+  --border: color-mix(in srgb, var(--glow-primary) 5%, var(--material-border, #d2dce1));
   --text: var(--material-text, #283943);
   --muted: var(--material-muted, #5c6e78);
-  --glass-highlight: #ffffffe6;
-  --glass-surface: color-mix(in srgb, var(--surface) 89%, transparent);
+  --glass-highlight: #ffffffa8;
+  --glass-surface: var(--surface);
   --pearl-reading: var(--surface);
-  --pearl-field: color-mix(in srgb, var(--glow-primary) 3%, var(--material-field, #f6f8f9));
+  --pearl-field: color-mix(in srgb, var(--glow-primary) 1.5%, var(--material-field, #f6f8f9));
   --surface-inset: var(--pearl-field);
-  --pearl-divider: color-mix(in srgb, var(--border) 70%, var(--surface));
-  --pearl-canvas-dot: color-mix(in srgb, var(--muted) 13%, transparent);
-  --pearl-control-sheen: linear-gradient(180deg, #ffffff80, #ffffff00);
-  --pearl-edge: inset 0 1px 0 var(--glass-highlight), inset 0 0 0 1px color-mix(in srgb, #ffffff 52%, transparent);
-  --panel-shadow: var(--pearl-edge), 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 10px 26px -20px color-mix(in srgb, var(--text) 24%, transparent);
-  --pearl-featured: radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--glow-primary) 16%, transparent), transparent 58%), linear-gradient(165deg, #ffffff80, transparent 55%), var(--surface);
-  --success-soft: color-mix(in srgb, var(--success) 12%, var(--surface));
-  --success-border: color-mix(in srgb, var(--success) 28%, var(--border));
-  --warning-soft: color-mix(in srgb, var(--warning) 13%, var(--surface));
-  --warning-border: color-mix(in srgb, var(--warning) 30%, var(--border));
-  --danger-soft: color-mix(in srgb, var(--danger) 12%, var(--surface));
-  --danger-border: color-mix(in srgb, var(--danger) 28%, var(--border));
-  --info-soft: color-mix(in srgb, var(--info) 12%, var(--surface));
-  --info-border: color-mix(in srgb, var(--info) 26%, var(--border));
-  --radius-panel: 16px;
-  --radius-well: 12px;
-  --radius-control: 11px;
-  --radius-overlay: 16px;
+  --pearl-divider: color-mix(in srgb, var(--border) 75%, var(--surface));
+  --pearl-canvas-dot: color-mix(in srgb, var(--muted) 10%, transparent);
+  --pearl-control-sheen: none;
+  --pearl-edge: inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent);
+  --panel-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px -8px rgba(15, 23, 42, .06);
+  --pearl-featured: var(--surface);
+  --success-soft: color-mix(in srgb, var(--success) 10%, var(--surface));
+  --success-border: color-mix(in srgb, var(--success) 26%, var(--border));
+  --warning-soft: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  --warning-border: color-mix(in srgb, var(--warning) 28%, var(--border));
+  --danger-soft: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  --danger-border: color-mix(in srgb, var(--danger) 26%, var(--border));
+  --info-soft: color-mix(in srgb, var(--info) 10%, var(--surface));
+  --info-border: color-mix(in srgb, var(--info) 24%, var(--border));
+  --radius-panel: 12px;
+  --radius-well: 9px;
+  --radius-control: 8px;
+  --radius-overlay: 12px;
   --content-inset: 24px;
   --section-gap: 24px;
   /* One neutral ramp for inherited Tailwind utilities and Pearl materials. */
-  --pearl-neutral-50: color-mix(in srgb, var(--glow-primary) 2%, #fafafa);
-  --pearl-neutral-100: color-mix(in srgb, var(--glow-primary) 4%, #f1f1f1);
-  --pearl-neutral-200: color-mix(in srgb, var(--glow-primary) 6%, #e3e3e3);
-  --pearl-neutral-300: color-mix(in srgb, var(--glow-primary) 8%, #cecece);
-  --pearl-neutral-400: color-mix(in srgb, var(--glow-primary) 10%, #a8a8a8);
-  --pearl-neutral-500: color-mix(in srgb, var(--glow-primary) 12%, #767676);
-  --pearl-neutral-600: color-mix(in srgb, var(--glow-primary) 14%, #505050);
-  --pearl-neutral-700: color-mix(in srgb, var(--glow-primary) 12%, #383838);
-  --pearl-neutral-800: color-mix(in srgb, var(--glow-primary) 10%, #262626);
-  --pearl-neutral-900: color-mix(in srgb, var(--glow-primary) 7%, #191919);
-  --pearl-neutral-950: color-mix(in srgb, var(--glow-primary) 4%, #101010);
+  --pearl-neutral-50: #fafafa;
+  --pearl-neutral-100: #f2f2f4;
+  --pearl-neutral-200: #e4e4e7;
+  --pearl-neutral-300: #d0d0d5;
+  --pearl-neutral-400: #a6a6ae;
+  --pearl-neutral-500: #75757d;
+  --pearl-neutral-600: #52525b;
+  --pearl-neutral-700: #38383f;
+  --pearl-neutral-800: #26262b;
+  --pearl-neutral-900: #18181b;
+  --pearl-neutral-950: #101012;
 }
 
 :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] {
-  --canvas: color-mix(in srgb, var(--glow-primary) 5%, var(--material-canvas, #10191f));
-  --surface: color-mix(in srgb, var(--glow-primary) 6%, var(--material-surface, #1a2831));
-  --surface-soft: color-mix(in srgb, var(--glow-primary) 10%, var(--material-soft, #263640));
-  --border: color-mix(in srgb, var(--glow-primary) 16%, var(--material-border, #3b4d57));
+  --canvas: color-mix(in srgb, var(--glow-primary) 1.5%, var(--material-canvas, #10191f));
+  --surface: color-mix(in srgb, var(--glow-primary) 2%, var(--material-surface, #1a2831));
+  --surface-soft: color-mix(in srgb, var(--glow-primary) 3.5%, var(--material-soft, #263640));
+  --border: color-mix(in srgb, var(--glow-primary) 6%, var(--material-border, #3b4d57));
   --text: var(--material-text, #edf3f6);
   --muted: var(--material-muted, #b0c0c9);
-  --glass-highlight: #ffffff16;
-  --pearl-field: color-mix(in srgb, var(--glow-primary) 5%, var(--material-field, #25343f));
+  --glass-highlight: #ffffff0e;
+  --pearl-field: color-mix(in srgb, var(--glow-primary) 2%, var(--material-field, #25343f));
   --surface-inset: var(--pearl-field);
-  --pearl-canvas-dot: color-mix(in srgb, var(--muted) 10%, transparent);
-  --pearl-edge: inset 0 1px 0 rgba(255, 255, 255, .11), inset 0 -1px 0 rgba(0, 0, 0, .38);
-  --pearl-control-sheen: linear-gradient(180deg, #ffffff09, #ffffff00);
-  --panel-shadow: var(--pearl-edge), 0 2px 6px rgba(0, 0, 0, .24), 0 14px 32px -20px rgba(0, 0, 0, .64);
-  --pearl-featured: radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--glow-primary) 12%, transparent), transparent 58%), linear-gradient(165deg, #ffffff05, transparent 55%), var(--surface);
+  --pearl-canvas-dot: color-mix(in srgb, var(--muted) 8%, transparent);
+  --pearl-edge: inset 0 1px 0 rgba(255, 255, 255, .06);
+  --pearl-control-sheen: none;
+  --panel-shadow: var(--pearl-edge), 0 1px 2px rgba(0, 0, 0, .28), 0 8px 20px -14px rgba(0, 0, 0, .45);
+  --pearl-featured: var(--surface);
   --pearl-neutral-100: var(--text);
   --pearl-neutral-300: color-mix(in srgb, var(--text) 65%, var(--muted));
   --pearl-neutral-400: var(--muted);
@@ -87,35 +87,32 @@
   --pearl-field: var(--material-field, #121216);
 }
 
-/* Quiet canvas / glass shell / opaque reading surface. */
+/* Quiet canvas / solid shell / high-clarity reading surface. */
 :root[data-ui-theme='pearl'][data-palette] .pearl-content {
   background-color: var(--canvas);
-  background-image:
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 42%, transparent) 0%, transparent 220px),
-    radial-gradient(circle, var(--pearl-canvas-dot) .65px, transparent .85px);
-  background-size: 100% 100%, 24px 24px;
+  background-image: none;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-sidebar {
-  background: color-mix(in srgb, var(--surface) 74%, var(--canvas));
+  background: color-mix(in srgb, var(--surface) 84%, var(--canvas));
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-header {
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
-  box-shadow: var(--pearl-edge);
+  background: var(--surface);
+  box-shadow: none;
 }
-:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item { border-radius: 12px; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item { border-radius: 8px; }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page'] {
-  background: linear-gradient(180deg, var(--glass-highlight), transparent), color-mix(in srgb, var(--glow-primary) 8%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
-  box-shadow: var(--pearl-edge), 0 1px 3px #10253d0a;
-  font-weight: 550;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
+  box-shadow: none;
+  font-weight: 560;
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel, .pearl-dialog, .pearl-analytics-dialog) {
   background: var(--surface);
   border-color: var(--border);
-  box-shadow: var(--pearl-edge), 0 4px 12px #091c2812, 0 24px 60px -18px #091c2840;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .08), 0 16px 40px -16px rgba(0, 0, 0, .22);
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel) { border-radius: min(var(--radius-overlay, 16px), 20px); }
-:root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog, .pearl-analytics-dialog) { border-radius: var(--radius-overlay, 18px); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel) { border-radius: var(--radius-overlay, 12px); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-dialog, .pearl-analytics-dialog) { border-radius: var(--radius-overlay, 12px); }
 :root[data-ui-theme='pearl'][data-palette] .pearl-dialog-header { padding: 14px 22px; background: var(--surface); }
 :root[data-ui-theme='pearl'][data-palette] .pearl-dialog-title { font-size: 17px; font-weight: 550; line-height: 1.5; }
 :root[data-ui-theme='pearl'][data-palette] .pearl-dialog-close { width: 32px; height: 32px; border-color: transparent; background: transparent; }
@@ -128,19 +125,19 @@
 :root[data-ui-theme='pearl'][data-palette] :is(.pearl-select-trigger, .pearl-range-trigger, .input, .po-custom-range input) {
   background: var(--pearl-field);
   border-color: var(--border);
-  border-radius: 12px;
-  box-shadow: inset 0 1px 2px #142d3b04, 0 1px 0 var(--glass-highlight);
-  transition: border-color 180ms ease, box-shadow 200ms ease, background-color 180ms ease;
+  border-radius: var(--radius-control, 8px);
+  box-shadow: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.pearl-select-trigger, .pearl-range-trigger, .input, .po-custom-range input):is(:focus, :focus-within) {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   background: var(--surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent), inset 0 1px 2px #142d3b06;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
   outline: none;
 }
 
 /* Command depth and interaction have a single owner in action-feedback.css. */
-:root[data-ui-theme='pearl'][data-palette] :is(.btn-secondary, .ohl-action-secondary) { background: var(--pearl-control-sheen), var(--pearl-field); color: var(--text); border-color: var(--border); }
+:root[data-ui-theme='pearl'][data-palette] :is(.btn-secondary, .ohl-action-secondary) { background: var(--surface); color: var(--text); border-color: var(--border); }
 :root[data-ui-theme='pearl'][data-palette] :is(.btn-secondary, .ohl-action-secondary):hover { background: var(--surface-soft); }
 
 /* Shared reading planes inherit the same material across workspace page families & portaled dialogs. */
@@ -491,8 +488,8 @@
 /* OPS: a compact service band, then the request and latency reading plane. */
 :root[data-ui-theme='pearl'][data-palette] .po-main { grid-template-columns: minmax(0, 1fr); }
 :root[data-ui-theme='pearl'][data-palette] .po-surface {
-  border-radius: 18px;
-  background: var(--pearl-featured);
+  border-radius: var(--radius-panel, 12px);
+  background: var(--surface);
   box-shadow: var(--panel-shadow);
 }
 :root[data-ui-theme='pearl'][data-palette] .po-health {
@@ -530,8 +527,8 @@
 
 /* Usage: luminous totals, quieter charts, one continuous ceramic record surface. */
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-analytics {
-  border-radius: 16px;
-  background: var(--pearl-featured);
+  border-radius: var(--radius-panel, 12px);
+  background: var(--surface);
   box-shadow: var(--panel-shadow);
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-metrics { padding-top: 16px; }
@@ -543,18 +540,18 @@
 :root[data-ui-theme='pearl'][data-palette] .cache-rate { display: inline-flex; align-items: baseline; gap: 5px; margin-top: 2px; }
 :root[data-ui-theme='pearl'][data-palette] .cache-rate b { color: var(--token-cache); font-weight: 550; }
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-charts .analytics-carousel {
-  border-radius: 14px;
+  border-radius: var(--radius-well, 9px);
   background: var(--pearl-reading);
-  box-shadow: var(--pearl-edge);
+  box-shadow: none;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-surface .card {
   background: var(--pearl-reading);
-  border-radius: 16px;
+  border-radius: var(--radius-panel, 12px);
   box-shadow: var(--panel-shadow);
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-table th { background: var(--pearl-field); color: var(--muted); }
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-table td { padding-block: 10px; }
-:root[data-ui-theme='pearl'][data-palette] .pearl-usage-table tbody tr:hover td { background: color-mix(in srgb, var(--glow-primary) 9%, var(--surface)); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-usage-table tbody tr:hover td { background: color-mix(in srgb, var(--surface-soft) 68%, transparent); }
 
 /* Fine orbital doughnut ring, center telemetry readout & crisp image presentation. */
 :root[data-ui-theme='pearl'][data-palette] .pearl-fine-ring-wrap {

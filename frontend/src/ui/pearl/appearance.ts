@@ -147,12 +147,49 @@ export const pearlDensity = ref<PearlDensity>('comfortable')
 export const pearlDecoration = ref<PearlDecoration>('auto')
 export const pearlFont = ref<PearlFontStyle>('geist')
 
+const PALETTE_CUSTOM_KEY = 'ohlao:pearl:palette-custom'
+const MODE_CUSTOM_KEY = 'ohlao:pearl:mode-custom'
+const PALETTE_AUTO_DEFAULT_KEY = 'ohlao:pearl:palette-site-default'
+const MODE_AUTO_DEFAULT_KEY = 'ohlao:pearl:mode-site-default'
+
 let visibilityBound = false
 function syncMotionVisibility() {
   document.documentElement.dataset.pearlMotionPaused = String(document.visibilityState === 'hidden')
 }
 function read(key: string) { try { return localStorage.getItem(key) } catch { return null } }
 function save(key: string, value: string) { try { localStorage.setItem(key, value) } catch { /* Preferences still work for this session. */ } }
+function removeKey(key: string) { try { localStorage.removeItem(key) } catch { /* ignore */ } }
+
+interface InjectedThemeDefaults {
+  is_subsite?: boolean
+  subsite_default_theme_palette?: string
+  subsite_default_theme_mode?: string
+}
+
+function readInjectedSubsiteTheme(): InjectedThemeDefaults {
+  if (typeof window === 'undefined') return {}
+  return ((window as { __APP_CONFIG__?: InjectedThemeDefaults }).__APP_CONFIG__) || {}
+}
+
+function isKnownPearlPalette(value?: string | null): value is PearlPalette {
+  return Boolean(value && pearlPalettes.some(p => p.id === value))
+}
+
+export function getSiteDefaultPalette(override?: { isSubsite?: boolean; palette?: string | null }): PearlPalette {
+  const cfg = readInjectedSubsiteTheme()
+  const isSubsite = override?.isSubsite ?? Boolean(cfg.is_subsite)
+  const raw = override?.palette !== undefined ? override.palette : cfg.subsite_default_theme_palette
+  if (isSubsite && isKnownPearlPalette(raw)) return raw
+  return 'liquid-glass'
+}
+
+export function getSiteDefaultDark(override?: { isSubsite?: boolean; mode?: string | null }): boolean {
+  const cfg = readInjectedSubsiteTheme()
+  const isSubsite = override?.isSubsite ?? Boolean(cfg.is_subsite)
+  const raw = String((override?.mode !== undefined ? override.mode : cfg.subsite_default_theme_mode) ?? '').toLowerCase()
+  if (isSubsite && raw === 'light') return false
+  return true
+}
 
 function applyAppearance() {
   const root = document.documentElement
@@ -182,6 +219,8 @@ export function setPearlPalette(value: string, event?: MouseEvent) {
   const previous = pearlPalette.value
   pearlPalette.value = resolvePearlPalette(value)
   save('ohlao:pearl:palette', pearlPalette.value)
+  save(PALETTE_CUSTOM_KEY, '1')
+  removeKey(PALETTE_AUTO_DEFAULT_KEY)
   if (event && previous === pearlPalette.value) return
   transitionPearlAppearance(applyAppearance, event)
 }
@@ -197,6 +236,8 @@ export function setPearlDark(value: boolean, event?: MouseEvent) {
   const previous = pearlDark.value
   pearlDark.value = value
   save('theme', value ? 'dark' : 'light')
+  save(MODE_CUSTOM_KEY, '1')
+  removeKey(MODE_AUTO_DEFAULT_KEY)
   if (event && previous === value) return
   transitionPearlAppearance(applyAppearance, event)
 }
@@ -225,13 +266,19 @@ export function setPearlFont(value: string) {
 }
 
 export function resetPearlAppearance() {
-  pearlPalette.value = 'liquid-glass'
-  pearlDark.value = true
+  const defaultPalette = getSiteDefaultPalette()
+  const defaultDark = getSiteDefaultDark()
+  pearlPalette.value = defaultPalette
+  pearlDark.value = defaultDark
   pearlDensity.value = 'comfortable'
   pearlDecoration.value = 'auto'
   pearlFont.value = 'geist'
-  save('ohlao:pearl:palette', 'liquid-glass')
-  save('theme', 'dark')
+  save('ohlao:pearl:palette', defaultPalette)
+  save('theme', defaultDark ? 'dark' : 'light')
+  removeKey(PALETTE_CUSTOM_KEY)
+  removeKey(MODE_CUSTOM_KEY)
+  save(PALETTE_AUTO_DEFAULT_KEY, '1')
+  save(MODE_AUTO_DEFAULT_KEY, '1')
   save('ohlao:pearl:density', 'comfortable')
   save('ohlao:pearl:decoration', 'auto')
   save('ohlao:pearl:font', 'geist')
@@ -239,19 +286,53 @@ export function resetPearlAppearance() {
   applyAppearance()
 }
 
+export function applySiteDefaultAppearanceIfUnset(isSubsite: boolean, palette?: string | null, mode?: string | null) {
+  if (!isSubsite) return
+  const hasSavedPalette = Boolean(read('ohlao:pearl:palette'))
+  const paletteAuto = read(PALETTE_AUTO_DEFAULT_KEY) === '1'
+  const paletteCustom = read(PALETTE_CUSTOM_KEY) === '1'
+  if (!paletteCustom && (!hasSavedPalette || paletteAuto)) {
+    const targetPalette = getSiteDefaultPalette({ isSubsite, palette })
+    pearlPalette.value = targetPalette
+    save('ohlao:pearl:palette', targetPalette)
+    save(PALETTE_AUTO_DEFAULT_KEY, '1')
+  }
+  const hasSavedMode = read('theme') === 'dark' || read('theme') === 'light'
+  const modeAuto = read(MODE_AUTO_DEFAULT_KEY) === '1'
+  const modeCustom = read(MODE_CUSTOM_KEY) === '1'
+  if (!modeCustom && (!hasSavedMode || modeAuto)) {
+    const targetDark = getSiteDefaultDark({ isSubsite, mode })
+    pearlDark.value = targetDark
+    save('theme', targetDark ? 'dark' : 'light')
+    save(MODE_AUTO_DEFAULT_KEY, '1')
+  }
+  applyAppearance()
+}
+
 export function initializePearlAppearance() {
+  const savedPalette = read('ohlao:pearl:palette')
   const savedTheme = read('theme')
   document.documentElement.dataset.uiTheme = 'pearl'
   document.documentElement.classList.remove('ohlao-theme-active')
   // The accepted material is now Pearl itself; old preview choices have no effect.
   delete document.documentElement.dataset.pearlMaterial
-  pearlPalette.value = resolvePearlPalette(read('ohlao:pearl:palette') || 'liquid-glass')
+  if (savedPalette) {
+    pearlPalette.value = resolvePearlPalette(savedPalette)
+  } else {
+    pearlPalette.value = getSiteDefaultPalette()
+    save(PALETTE_AUTO_DEFAULT_KEY, '1')
+  }
   save('ohlao:pearl:palette', pearlPalette.value)
   pearlDensity.value = resolvePearlDensity(read('ohlao:pearl:density'))
   pearlDecoration.value = resolvePearlDecoration(read('ohlao:pearl:decoration'))
   pearlFont.value = resolvePearlFont(read('ohlao:pearl:font'))
   setPearlFontSize(Number(read('ohlao:pearl:font-size') || 100))
-  pearlDark.value = savedTheme !== 'light'
+  if (savedTheme === 'light' || savedTheme === 'dark') {
+    pearlDark.value = savedTheme !== 'light'
+  } else {
+    pearlDark.value = getSiteDefaultDark()
+    save(MODE_AUTO_DEFAULT_KEY, '1')
+  }
   save('theme', pearlDark.value ? 'dark' : 'light')
   applyAppearance()
   syncMotionVisibility()

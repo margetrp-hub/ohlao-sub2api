@@ -31,6 +31,8 @@ export interface SubsiteBrandUpdatePayload {
   footer_text?: string
   home_theme?: 'flagship' | 'classic' | 'custom'
   home_custom_url?: string
+  default_theme_palette?: string
+  default_theme_mode?: 'dark' | 'light' | ''
   ticket_min_balance?: number
   model_plaza_description?: string
   show_main_announcements?: boolean

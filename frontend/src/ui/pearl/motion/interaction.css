@@ -55,19 +55,13 @@
 @keyframes pearl-soft-enter { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pearl-soft-exit { to { opacity: 0; } }
 
-/* A light pass follows intentional hover/focus; no perpetual shimmer on ready data. */
+/* Restrained color/border transitions on hover/focus; no glossy sweep stripes. */
 :root[data-ui-theme='pearl'][data-palette] :is(.btn-primary, .ohl-action-primary, .po-primary, .pearl-auth-button[data-variant='primary']) {
-  background-image: linear-gradient(110deg, transparent 25%, #ffffff26 48%, transparent 72%);
-  background-size: 240% 100%;
-  background-position: 110% 0;
-  transition: background-position 520ms ease, background-color 200ms ease, border-color 200ms ease, box-shadow 200ms var(--pearl-action-ease), transform 160ms var(--pearl-action-ease);
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms var(--pearl-action-ease), transform 140ms var(--pearl-action-ease);
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.btn-primary, .ohl-action-primary, .po-primary, .pearl-auth-button[data-variant='primary']):focus-visible { background-position: -10% 0; }
 @media (hover: hover) and (pointer: fine) {
-  :root[data-ui-theme='pearl'][data-palette] :is(.btn-primary, .ohl-action-primary, .po-primary, .pearl-auth-button[data-variant='primary']):not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover { background-position: -10% 0; }
   :root[data-ui-theme='pearl'][data-palette] [data-pearl-action='card']:not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
-    transform: translateY(-1px);
-    box-shadow: inset 0 1px 0 var(--glass-highlight), inset 0 20px 35px -22px color-mix(in srgb, var(--glow-primary) 40%, transparent), var(--panel-shadow);
+    border-color: color-mix(in srgb, var(--platform-color, var(--accent)) 36%, var(--border));
   }
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item, .pearl-palette-option, .pearl-menu-item, .pearl-select-option) {

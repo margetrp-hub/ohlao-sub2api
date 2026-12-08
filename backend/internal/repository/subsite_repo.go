@@ -127,7 +127,7 @@ RETURNING id`
 const selectSubsiteBase = `
 SELECT s.id, s.owner_user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
        s.status, s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
-       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains,
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements, s.auto_approve_domains,
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
        s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled,
@@ -145,7 +145,7 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 	err := scanner.Scan(
 		&sub.ID, &sub.OwnerUserID, &sub.OwnerEmail, &sub.OwnerUsername,
 		&sub.Status, &sub.SiteName, &sub.SiteSubtitle, &sub.LogoURL, &sub.ContactURL,
-		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.TicketMinBalance, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains,
+		&sub.FooterText, &sub.HomeTheme, &sub.HomeCustomURL, &sub.DefaultThemePalette, &sub.DefaultThemeMode, &sub.TicketMinBalance, &sub.ModelPlazaDescription, &sub.ShowMainAnnouncements, &sub.AutoApproveDomains,
 		&sub.RebateMode, &inviteEnabled, &inviteRate,
 		&sub.MaxMarkupRatio, &sub.CommissionFreezeDays, &sub.DailyTransferLimit, &sub.DiscountRate,
 		&sub.AllowStudio, &sub.StudioEnabled, &sub.AllowGame, &sub.GameEnabled,
@@ -429,6 +429,14 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if input.HomeCustomURL != nil {
 		homeCustomURL = *input.HomeCustomURL
 	}
+	defaultThemePalette := service.NormalizeSubsiteDefaultThemePalette(sub.DefaultThemePalette)
+	if input.DefaultThemePalette != nil {
+		defaultThemePalette = service.NormalizeSubsiteDefaultThemePalette(*input.DefaultThemePalette)
+	}
+	defaultThemeMode := service.NormalizeSubsiteDefaultThemeMode(sub.DefaultThemeMode)
+	if input.DefaultThemeMode != nil {
+		defaultThemeMode = service.NormalizeSubsiteDefaultThemeMode(*input.DefaultThemeMode)
+	}
 	ticketMinBalance := sub.TicketMinBalance
 	if input.TicketMinBalance != nil {
 		ticketMinBalance = *input.TicketMinBalance
@@ -455,8 +463,8 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if !sub.AllowGame {
 		gameEnabled = false
 	}
-	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, ticket_min_balance = $9, model_plaza_description = $10, show_main_announcements = $11, studio_enabled = $12, game_enabled = $13, updated_at = $14 WHERE id = $1`
-	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, ticketMinBalance, modelPlazaDesc, showMain, studioEnabled, gameEnabled, time.Now().UTC()); err != nil {
+	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, default_theme_palette = $9, default_theme_mode = $10, ticket_min_balance = $11, model_plaza_description = $12, show_main_announcements = $13, studio_enabled = $14, game_enabled = $15, updated_at = $16 WHERE id = $1`
+	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, defaultThemePalette, defaultThemeMode, ticketMinBalance, modelPlazaDesc, showMain, studioEnabled, gameEnabled, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -616,7 +624,7 @@ func (r *subsiteRepository) ResolveTenantByDomain(ctx context.Context, domain st
 	const q = `
 SELECT s.id, s.owner_user_id, s.status, d.domain, d.status,
        s.site_name, s.site_subtitle, s.logo_url, s.contact_url,
-       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements,
+       s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements,
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
        s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled
@@ -631,7 +639,7 @@ LIMIT 1`
 	err := r.db.QueryRowContext(ctx, q, strings.ToLower(domain)).Scan(
 		&t.ID, &t.OwnerUserID, &t.Status, &t.Domain, &t.DomainStatus,
 		&t.SiteName, &t.SiteSubtitle, &t.LogoURL, &t.ContactURL,
-		&t.FooterText, &t.HomeTheme, &t.HomeCustomURL, &t.TicketMinBalance, &t.ModelPlazaDescription, &showMain,
+		&t.FooterText, &t.HomeTheme, &t.HomeCustomURL, &t.DefaultThemePalette, &t.DefaultThemeMode, &t.TicketMinBalance, &t.ModelPlazaDescription, &showMain,
 		&t.RebateMode, &inviteEnabled, &inviteRate,
 		&t.MaxMarkupRatio, &t.CommissionFreezeDays, &t.DailyTransferLimit, &t.DiscountRate,
 		&t.AllowStudio, &t.StudioEnabled, &t.AllowGame, &t.GameEnabled,
@@ -670,6 +678,24 @@ func (r *subsiteRepository) GetUserApplicationStats(ctx context.Context, userID 
 		subsitePtr = &v
 	}
 	return totalRecharged, balance, subsitePtr, nil
+}
+
+// HasTeamConflict reports whether the user owns an active/frozen team, is an active team member,
+// or has a pending team application (all mutually exclusive with subsite ownership).
+func (r *subsiteRepository) HasTeamConflict(ctx context.Context, userID int64) (bool, error) {
+	var conflict bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT (
+			EXISTS (SELECT 1 FROM enterprise_teams WHERE owner_user_id = $1 AND status <> 'closed')
+			OR EXISTS (
+				SELECT 1 FROM enterprise_team_members m
+				JOIN enterprise_teams et ON et.id = m.team_id
+				WHERE m.user_id = $1 AND m.status = 'active' AND et.status <> 'closed'
+			)
+			OR EXISTS (SELECT 1 FROM enterprise_team_applications WHERE user_id = $1 AND status = 'pending')
+		)
+	`, userID).Scan(&conflict)
+	return conflict, err
 }
 
 const selectAppBase = `

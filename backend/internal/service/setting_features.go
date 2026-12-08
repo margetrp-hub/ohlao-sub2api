@@ -412,8 +412,17 @@ func parseAuditLogRetentionDays(value string) int {
 	return n
 }
 
-// GetSiteName 获取网站名称
+// GetSiteName 获取网站名称（若处于活跃分站上下文，优先返回分站品牌名以免泄露主站）
 func (s *SettingService) GetSiteName(ctx context.Context) string {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		if v := strings.TrimSpace(tenant.SiteName); v != "" {
+			return v
+		}
+		if d := strings.TrimSpace(tenant.Domain); d != "" {
+			return d
+		}
+		return "API Gateway"
+	}
 	value, err := s.settingRepo.GetValue(ctx, SettingKeySiteName)
 	if err != nil || value == "" {
 		return "Sub2API"

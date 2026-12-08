@@ -40,15 +40,21 @@ watch(() => route.fullPath, () => {
 const hasKeysAccess = computed(() => props.items.some(item => item.path === '/keys'))
 const activeItem = computed(() => activeWorkspaceItem(props.items, route.path, route.query.view))
 const sections = computed(() => [
-  ...(props.admin ? [{ id: 'admin', label: isZh.value ? '运营管理' : 'Operations', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'admin'), true) }] : []),
-  { id: 'user', label: isZh.value ? '工作空间' : 'Workspace', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'user' && i.path !== '/profile'), false) }
+  ...(props.admin ? [{ id: 'admin', label: isZh.value ? '运营管理' : 'Operations', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'admin'), true, isZh.value) }] : []),
+  { id: 'user', label: isZh.value ? '工作空间' : 'Workspace', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'user' && i.path !== '/profile'), false, isZh.value) }
 ])
 const expandedGroups = ref<Record<string, boolean>>({})
 const navigationId = useId()
 const groupKey = (section: string, group: PearlNavigationGroup) => `${section}:${group.id}`
 const isGroupOpen = (section: string, group: PearlNavigationGroup) => !group.label || Boolean(expandedGroups.value[groupKey(section, group)])
 function setGroupOpen(section: string, group: PearlNavigationGroup, open: boolean) { expandedGroups.value[groupKey(section, group)] = open }
-function groupIcon(group: PearlNavigationGroup) { return group.id === 'system-menu' ? ShieldCheck : group.id === 'resources-menu' ? Network : group.id === 'affiliate-menu' ? Gift : CreditCard }
+function groupIcon(group: PearlNavigationGroup) {
+  if (group.id === 'system-menu') return ShieldCheck
+  if (group.id === 'resources-menu' || group.id === 'models-menu') return Network
+  if (group.id === 'affiliate-menu' || group.id === 'activities-menu') return Gift
+  if (group.id === 'workspace-tools-menu') return Layers3
+  return CreditCard
+}
 watch([activeItem, sections], ([active, currentSections]) => {
   if (!active) return
   for (const section of currentSections) {
@@ -183,7 +189,7 @@ async function logout() { await auth.logout(); await router.push('/login') }
           </PearlTooltip>
           <div :id="`${navigationId}-desktop-${groupKey(section.id, group)}`" :class="{ 'pearl-nav-children': group.label }" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :inert="!isGroupOpen(section.id, group) || undefined"><div class="pearl-nav-links" :hidden="!isGroupOpen(section.id, group)">
             <PearlTooltip v-for="item in group.items" :key="item.path" :text="item.label" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
-              <RouterLink :to="item.path" class="pearl-nav-item" :aria-current="activeItem?.path === item.path ? 'page' : undefined" :aria-label="isCollapsed ? item.label : undefined" :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined" @mouseenter="prefetchRoute(item.path)" @focus="prefetchRoute(item.path)" @click="navigate(item.path)">
+              <RouterLink :to="item.path" class="pearl-nav-item" :title="isCollapsed ? undefined : item.label" :aria-current="activeItem?.path === item.path ? 'page' : undefined" :aria-label="isCollapsed ? item.label : undefined" :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined" @mouseenter="prefetchRoute(item.path)" @focus="prefetchRoute(item.path)" @click="navigate(item.path)">
                 <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span><ChevronRight v-if="activeItem?.path === item.path" class="pearl-nav-end pearl-sidebar-label" :size="13" />
               </RouterLink>
             </PearlTooltip>

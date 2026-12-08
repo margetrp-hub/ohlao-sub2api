@@ -125,6 +125,8 @@ type SubsiteTenant struct {
 	FooterText              string   `json:"footer_text"`
 	HomeTheme               string   `json:"home_theme"`
 	HomeCustomURL           string   `json:"home_custom_url"`
+	DefaultThemePalette     string   `json:"default_theme_palette"`
+	DefaultThemeMode        string   `json:"default_theme_mode"`
 	TicketMinBalance        float64  `json:"ticket_min_balance"`
 	ModelPlazaDescription   string   `json:"model_plaza_description"`
 	ShowMainAnnouncements   *bool    `json:"show_main_announcements,omitempty"`

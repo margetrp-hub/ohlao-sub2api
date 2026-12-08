@@ -39,6 +39,8 @@ export interface SubsiteItem {
   footer_text: string
   home_theme?: 'flagship' | 'classic' | 'custom' | string
   home_custom_url?: string
+  default_theme_palette?: string
+  default_theme_mode?: 'dark' | 'light' | '' | string
   ticket_min_balance?: number
   model_plaza_description: string
   show_main_announcements: boolean

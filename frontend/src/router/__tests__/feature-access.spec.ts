@@ -310,7 +310,7 @@ describe('unified capability, subsite, simple-mode and backend-mode route guards
     expect(result.next).toHaveBeenCalledWith('/dashboard')
   })
 
-  it('blocks /subsite-apply for subsite owners, subsite users, and active team members', async () => {
+  it('blocks /subsite-apply for subsite owners and subsite users, while allowing team-conflict accounts to view precheck', async () => {
     subsiteAccessMock.loadSubsiteApplicationStatus.mockResolvedValueOnce({
       owned_subsite: { id: 1, status: 'active' },
     })
@@ -326,14 +326,16 @@ describe('unified capability, subsite, simple-mode and backend-mode route guards
     await result.navigation
     expect(result.next).toHaveBeenCalledWith('/dashboard')
 
-    subsiteAccessMock.loadSubsiteApplicationStatus.mockResolvedValueOnce({ owned_subsite: null })
-    teamsApiMock.listMyTeams.mockResolvedValueOnce([{ id: 9, status: 'active' }])
+    subsiteAccessMock.loadSubsiteApplicationStatus.mockResolvedValueOnce({
+      owned_subsite: null,
+      ineligible_reason: 'team_conflict',
+      can_apply: false,
+    })
     result = runGuard({}, '/subsite-apply')
     await result.navigation
-    expect(result.next).toHaveBeenCalledWith('/dashboard')
+    expect(result.next).toHaveBeenCalledWith()
 
     subsiteAccessMock.loadSubsiteApplicationStatus.mockResolvedValueOnce({ owned_subsite: null })
-    teamsApiMock.listMyTeams.mockResolvedValueOnce([])
     result = runGuard({}, '/subsite-apply')
     await result.navigation
     expect(result.next).toHaveBeenCalledWith()

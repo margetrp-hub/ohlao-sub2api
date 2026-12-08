@@ -54,6 +54,7 @@
               </dl>
               <p class="mt-3 text-xs font-medium" :class="statusView.can_apply ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'">
                 <template v-if="statusView.ineligible_reason === 'subsite_user'">{{ t('subsite.apply.subsiteUserBlocked') }}</template>
+                <template v-else-if="statusView.ineligible_reason === 'team_conflict'">{{ t('subsite.apply.teamConflictBlocked') }}</template>
                 <template v-else-if="!statusView.config.enabled">{{ t('subsite.apply.disabledBanner') }}</template>
                 <template v-else-if="statusView.meets_cumulative_recharge">{{ t('subsite.apply.qualMet') }}</template>
                 <template v-else-if="statusView.user_balance >= statusView.required_balance_fee">

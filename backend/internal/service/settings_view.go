@@ -454,6 +454,8 @@ type PublicSettings struct {
 	SubsiteFooterText            string `json:"subsite_footer_text"`
 	SubsiteHomeTheme             string `json:"subsite_home_theme,omitempty"`
 	SubsiteHomeCustomURL         string `json:"subsite_home_custom_url,omitempty"`
+	SubsiteDefaultThemePalette   string `json:"subsite_default_theme_palette,omitempty"`
+	SubsiteDefaultThemeMode      string `json:"subsite_default_theme_mode,omitempty"`
 	SubsiteShowMainAnnouncements bool   `json:"subsite_show_main_announcements"`
 	SubsiteSelfApplyEnabled      bool   `json:"subsite_self_apply_enabled"`
 }

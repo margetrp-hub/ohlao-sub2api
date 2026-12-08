@@ -128,14 +128,14 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .snapshot-time{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .snapshot-time.stale{color:var(--warning);border-color:color-mix(in srgb,var(--warning) 40%,var(--border))}
 .ops-action-strip{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex-wrap:balance;gap:6px}
-.ops-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:11.5px;transition:border-color 280ms ease,transform 280ms cubic-bezier(.22,1,.36,1),background-color 280ms ease}
-.ops-pill:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));transform:translateY(-1px)}
-.ops-pill.is-alert{border-color:color-mix(in srgb,var(--danger) 48%,var(--border));background:radial-gradient(ellipse at 20% 50%,color-mix(in srgb,var(--danger) 18%,transparent),transparent 72%),var(--surface);color:var(--danger);font-weight:550;box-shadow:0 0 0 1px color-mix(in srgb,var(--danger) 16%,transparent),0 8px 20px -10px color-mix(in srgb,var(--danger) 38%,transparent)}
+.ops-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:11.5px;transition:border-color 180ms ease,background-color 180ms ease}
+.ops-pill:hover{border-color:color-mix(in srgb,var(--accent) 42%,var(--border));background:var(--surface-soft)}
+.ops-pill.is-alert{border-color:var(--danger-border,color-mix(in srgb,var(--danger) 40%,var(--border)));background:var(--danger-soft,color-mix(in srgb,var(--danger) 10%,var(--surface)));color:var(--danger);font-weight:550}
 .overview-grid{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) minmax(0,.92fr);gap:12px}
-.overview-grid>section{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,14px);padding:16px 18px;background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight);transition:border-color 280ms cubic-bezier(.22,1,.36,1)}
-.overview-grid>.billing-summary{position:relative;overflow:hidden;background:radial-gradient(ellipse at 90% 5%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 70%),var(--surface);border-color:color-mix(in srgb,var(--accent) 26%,var(--border))}
-.overview-grid>.traffic-summary{position:relative;overflow:hidden;background:radial-gradient(ellipse at 86% 88%,color-mix(in srgb,var(--glow-primary,var(--accent)) 10%,transparent),transparent 72%),var(--surface)}
-.overview-grid>.performance-summary{position:relative;overflow:hidden;background:radial-gradient(ellipse at 14% 12%,color-mix(in srgb,var(--glow-secondary,var(--accent)) 8%,transparent),transparent 72%),var(--surface)}
+.overview-grid>section{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,12px);padding:16px 18px;background:var(--surface);transition:border-color 180ms ease}
+.overview-grid>.billing-summary{position:relative;overflow:hidden;background:var(--surface);border-color:color-mix(in srgb,var(--accent) 28%,var(--border))}
+.overview-grid>.traffic-summary{position:relative;overflow:hidden;background:var(--surface)}
+.overview-grid>.performance-summary{position:relative;overflow:hidden;background:var(--surface)}
 .billing-summary>:not(.pearl-card-topo):not(.billing-dither){position:relative;z-index:1}
 .billing-summary>.billing-dither.ui-dither-canvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;border-radius:inherit;opacity:.16;pointer-events:none;z-index:0}
 .pearl-card-topo{position:absolute;inset:0;width:100%;height:100%;color:var(--accent);opacity:.07;pointer-events:none;z-index:0}

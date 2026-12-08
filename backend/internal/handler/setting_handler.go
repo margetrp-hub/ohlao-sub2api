@@ -138,6 +138,8 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		SubsiteFooterText:            settings.SubsiteFooterText,
 		SubsiteHomeTheme:             settings.SubsiteHomeTheme,
 		SubsiteHomeCustomURL:         settings.SubsiteHomeCustomURL,
+		SubsiteDefaultThemePalette:   settings.SubsiteDefaultThemePalette,
+		SubsiteDefaultThemeMode:      settings.SubsiteDefaultThemeMode,
 		SubsiteShowMainAnnouncements: settings.SubsiteShowMainAnnouncements,
 		SubsiteSelfApplyEnabled:      settings.SubsiteSelfApplyEnabled,
 	})

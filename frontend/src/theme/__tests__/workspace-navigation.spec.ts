@@ -100,10 +100,10 @@ describe('station assistant intents', () => {
 })
 
 describe('Pearl sidebar composition', () => {
-  it('keeps customer cashback history independently navigable in its invitation group', () => {
+  it('keeps customer cashback history independently navigable in the rewards group', () => {
     const entries = [item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录')]
     const groups = pearlNavigationGroups(entries, false)
-    expect(groups).toEqual([{ id: 'affiliate-menu', label: '邀请返现', items: entries }])
+    expect(groups).toEqual([{ id: 'activities-menu', label: '活动与返利', items: entries }])
     expect(activeWorkspaceItem(entries, '/affiliate/rebates')?.path).toBe('/affiliate/rebates')
   })
   it('keeps invitation, rebate and withdrawal records in one permission-filtered group', () => {
@@ -134,14 +134,24 @@ describe('Pearl sidebar composition', () => {
     expect(groups.find(group => group.id === 'creation')?.items).toContain(video)
   })
 
-  it('places configured backup recharge under purchase exactly once and leaves its original route intact', () => {
+  it('merges purchase, backup recharge, subscriptions, orders and redeem into billing-menu while keeping tickets flat', () => {
     const backup = { ...item('/custom/opaque-payment-id', '在线充值（备用）'), workspace: customWorkspace({ url: 'https://configured.example.invalid/payment/start', label: '在线充值（备用）' }, false), audience: 'user' as const }
     const purchase = item('/purchase', '充值/订阅')
     const shop = { ...item('/custom/shop', '商城'), workspace: 'purchase' }
-    const groups = pearlNavigationGroups([backup, purchase, item('/redeem'), shop, backup], false)
-    expect(groups.find(group => group.label === '充值/订阅')?.items).toEqual([purchase, backup])
+    const entries = [backup, purchase, item('/redeem'), item('/subscriptions'), item('/orders'), item('/tickets'), item('/model-plaza'), item('/available-channels'), item('/monitor'), shop, backup]
+    const groups = pearlNavigationGroups(entries, false)
+    expect(groups.find(group => group.id === 'tickets')?.label).toBeUndefined()
+    expect(groups.find(group => group.id === 'tickets')?.items.map(entry => entry.path)).toEqual(['/tickets'])
+    expect(groups.find(group => group.label === '模型与渠道')?.items.map(entry => entry.path)).toEqual(['/model-plaza', '/available-channels', '/monitor'])
+    expect(groups.find(group => group.label === '钱包与账单')?.items.map(entry => entry.path)).toEqual([
+      '/purchase',
+      '/custom/opaque-payment-id',
+      '/subscriptions',
+      '/orders',
+      '/redeem',
+      '/custom/shop',
+    ])
     expect(groups.flatMap(group => group.items).filter(entry => entry.path === backup.path)).toEqual([backup])
-    expect(groups.find(group => group.id === 'purchase')?.items).toEqual([item('/redeem'), shop])
     expect(pearlNavigationGroups([backup], false).flatMap(group => group.items)).toEqual([backup])
     expect(pearlNavigationGroups([backup], true)).toEqual([])
   })

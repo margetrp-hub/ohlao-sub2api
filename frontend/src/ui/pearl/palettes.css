@@ -25,8 +25,8 @@
   --overlay: rgba(34, 28, 18, .28);
   --shadow: 0 14px 36px -18px rgba(48, 36, 16, .12), 0 2px 6px rgba(48, 36, 16, .04);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(201, 170, 105, .20), transparent 58%), linear-gradient(160deg, rgba(255, 253, 249, .96), rgba(248, 242, 229, .92));
-  --wallet-surface: radial-gradient(ellipse at 86% 12%, rgba(214, 184, 121, .28), transparent 52%), radial-gradient(ellipse at 14% 92%, rgba(122, 92, 38, .30), transparent 56%), linear-gradient(135deg, #251f16, #3d3221 56%, #2a2216);
+  --featured-surface: #fffdf9;
+  --wallet-surface: linear-gradient(155deg, #251f16, #352b1c);
   --wallet-text: #f6e8ca;
   --wallet-muted: #d2be98;
   --wallet-border: rgba(214, 184, 121, .42);
@@ -61,8 +61,8 @@
   --overlay: rgba(8, 6, 4, .70);
   --shadow: 0 18px 44px -16px rgba(0, 0, 0, .58);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(220, 192, 128, .22), transparent 58%), linear-gradient(142deg, rgba(24, 20, 14, .96), rgba(33, 27, 19, .92));
-  --wallet-surface: linear-gradient(128deg, rgba(255, 240, 205, .12) 0%, rgba(255, 240, 205, .02) 32%, transparent 56%), radial-gradient(ellipse at 88% 8%, rgba(220, 192, 128, .28), transparent 54%), linear-gradient(135deg, #241e15, #3b3020 58%, #221c13);
+  --featured-surface: #13100c;
+  --wallet-surface: linear-gradient(155deg, #211b13, #302619);
   --wallet-text: #f8ecd2;
   --wallet-muted: #d7c39b;
   --wallet-border: rgba(220, 192, 128, .36);
@@ -97,12 +97,8 @@
   --overlay: rgba(15, 23, 42, .24);
   --shadow: 0 16px 38px -18px rgba(15, 34, 66, .14);
   --page-wash: none;
-  --featured-surface: linear-gradient(152deg, rgba(255, 255, 255, .68), rgba(248, 251, 255, .52));
-  --wallet-surface:
-    linear-gradient(128deg, rgba(255, 255, 255, .20) 0%, rgba(255, 255, 255, .03) 28%, transparent 54%),
-    radial-gradient(ellipse at 86% 14%, rgba(125, 211, 252, .30), transparent 48%),
-    radial-gradient(ellipse at 92% 94%, rgba(24, 48, 128, .48), transparent 56%),
-    linear-gradient(135deg, rgba(22, 102, 232, .90) 0%, rgba(15, 82, 206, .88) 54%, rgba(20, 52, 152, .92) 100%);
+  --featured-surface: #ffffff;
+  --wallet-surface: linear-gradient(150deg, #0d58c8 0%, #15459e 100%);
   --wallet-text: #f8fbff;
   --wallet-muted: rgba(232, 244, 255, .92);
   --wallet-border: rgba(255, 255, 255, .42);
@@ -137,12 +133,8 @@
   --overlay: rgba(4, 7, 14, .68);
   --shadow: 0 24px 52px -18px rgba(0, 0, 0, .72);
   --page-wash: none;
-  --featured-surface: linear-gradient(152deg, rgba(24, 34, 54, .48), rgba(14, 20, 34, .36));
-  --wallet-surface:
-    linear-gradient(128deg, rgba(255, 255, 255, .20) 0%, rgba(255, 255, 255, .03) 30%, transparent 56%),
-    radial-gradient(ellipse at 14% 6%, rgba(125, 211, 252, .34), transparent 48%),
-    radial-gradient(ellipse at 92% 94%, rgba(15, 23, 62, .62), transparent 56%),
-    linear-gradient(135deg, rgba(37, 132, 255, .80) 0%, rgba(18, 86, 208, .78) 54%, rgba(19, 46, 128, .84) 100%);
+  --featured-surface: #121826;
+  --wallet-surface: linear-gradient(150deg, #16448e 0%, #102a63 100%);
   --wallet-text: #f8fbff;
   --wallet-muted: rgba(224, 240, 255, .90);
   --wallet-border: rgba(255, 255, 255, .26);
@@ -177,8 +169,8 @@
   --overlay: rgba(21, 24, 28, .32);
   --shadow: 2px 2px 0 rgba(21, 24, 28, .08);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 6%, rgba(196, 81, 9, .10), transparent 58%), linear-gradient(180deg, #ffffff, #f3f6f9);
-  --wallet-surface: radial-gradient(ellipse at 86% 14%, rgba(245, 158, 11, .20), transparent 54%), linear-gradient(145deg, #1a1f26, #242b34);
+  --featured-surface: #f9fafb;
+  --wallet-surface: linear-gradient(150deg, #1a1f26, #242b34);
   --wallet-text: #f5f7fa;
   --wallet-muted: #b6bec7;
   --wallet-border: #404a56;
@@ -213,8 +205,8 @@
   --overlay: rgba(8, 10, 12, .74);
   --shadow: 2px 2px 0 rgba(0, 0, 0, .40);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 6%, rgba(245, 158, 11, .14), transparent 58%), linear-gradient(180deg, #171d24, #12171c);
-  --wallet-surface: radial-gradient(ellipse at 86% 12%, rgba(245, 158, 11, .20), transparent 54%), radial-gradient(ellipse at 12% 92%, rgba(56, 189, 248, .12), transparent 56%), linear-gradient(155deg, #1a212a, #11161c);
+  --featured-surface: #13181e;
+  --wallet-surface: linear-gradient(155deg, #182028, #11161c);
   --wallet-text: #fef3c7;
   --wallet-muted: #b8c2cc;
   --wallet-border: #434e5b;
@@ -322,8 +314,8 @@
   --overlay: rgba(39, 31, 26, .28);
   --shadow: 0 12px 30px -18px rgba(82, 48, 30, .14), 0 2px 6px rgba(82, 48, 30, .04);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(184, 56, 40, .12), transparent 58%), linear-gradient(160deg, rgba(250, 246, 237, .96), rgba(240, 232, 214, .92));
-  --wallet-surface: radial-gradient(ellipse at 86% 12%, rgba(227, 126, 107, .24), transparent 54%), linear-gradient(135deg, #2d1b18, #4b231c 62%, #2b1815);
+  --featured-surface: #faf6ed;
+  --wallet-surface: linear-gradient(150deg, #2d1b18, #44211b);
   --wallet-text: #fdf4f1;
   --wallet-muted: #e6c6bf;
   --wallet-border: rgba(227, 126, 107, .38);
@@ -358,8 +350,8 @@
   --overlay: rgba(12, 9, 7, .74);
   --shadow: 0 20px 44px -16px rgba(0, 0, 0, .62);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(227, 126, 107, .18), transparent 58%), linear-gradient(142deg, rgba(35, 28, 24, .96), rgba(44, 34, 28, .92));
-  --wallet-surface: radial-gradient(ellipse at 86% 12%, rgba(227, 126, 107, .28), transparent 54%), linear-gradient(135deg, #331e19, #542820 62%, #2b1713);
+  --featured-surface: #211b17;
+  --wallet-surface: linear-gradient(150deg, #331e19, #4a231c);
   --wallet-text: #fdf4f1;
   --wallet-muted: #e6c6bf;
   --wallet-border: rgba(227, 126, 107, .34);
@@ -395,8 +387,8 @@
   --overlay: rgba(31, 42, 45, .28);
   --shadow: 0 12px 28px -18px rgba(31, 42, 45, .14);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(53, 90, 102, .12), transparent 58%), linear-gradient(160deg, #faf9f5, #f0ede5);
-  --wallet-surface: radial-gradient(ellipse at 86% 12%, rgba(127, 179, 194, .26), transparent 54%), linear-gradient(135deg, #1c2e35, #2b4852 62%, #19282e);
+  --featured-surface: #faf9f5;
+  --wallet-surface: linear-gradient(150deg, #1c2e35, #27424b);
   --wallet-text: #eff7f9;
   --wallet-muted: #bad0d6;
   --wallet-border: rgba(127, 179, 194, .34);
@@ -431,8 +423,8 @@
   --overlay: rgba(8, 12, 14, .74);
   --shadow: 0 20px 44px -16px rgba(0, 0, 0, .64);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(127, 179, 194, .18), transparent 58%), linear-gradient(142deg, #1a2428, #141c1f);
-  --wallet-surface: radial-gradient(ellipse at 86% 12%, rgba(127, 179, 194, .26), transparent 54%), linear-gradient(135deg, #1b2f36, #27444e 62%, #16262b);
+  --featured-surface: #192124;
+  --wallet-surface: linear-gradient(150deg, #1b2f36, #233c45);
   --wallet-text: #eef7f9;
   --wallet-muted: #b8cfd6;
   --wallet-border: rgba(127, 179, 194, .32);
@@ -468,8 +460,8 @@
   --overlay: rgba(15, 23, 42, .24);
   --shadow: 0 12px 28px -18px rgba(32, 54, 128, .14);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(53, 90, 232, .12), transparent 58%), linear-gradient(160deg, #ffffff, #f0f4fd);
-  --wallet-surface: linear-gradient(135deg, #2746c2, #355ae8 60%, #1c318a);
+  --featured-surface: #ffffff;
+  --wallet-surface: linear-gradient(150deg, #2746c2, #2642b5);
   --wallet-text: #ffffff;
   --wallet-muted: rgba(232, 240, 255, .86);
   --wallet-border: rgba(255, 255, 255, .36);
@@ -504,8 +496,8 @@
   --overlay: rgba(5, 8, 16, .74);
   --shadow: 0 20px 44px -16px rgba(0, 0, 0, .68);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(145, 173, 255, .18), transparent 58%), linear-gradient(142deg, #161d31, #111726);
-  --wallet-surface: linear-gradient(135deg, #243e9e, #3356d6 60%, #17276b);
+  --featured-surface: #131929;
+  --wallet-surface: linear-gradient(150deg, #213991, #192b6e);
   --wallet-text: #f8faff;
   --wallet-muted: rgba(220, 232, 255, .86);
   --wallet-border: rgba(145, 173, 255, .36);
@@ -541,8 +533,8 @@
   --overlay: rgba(28, 25, 38, .26);
   --shadow: 0 12px 28px -18px rgba(68, 56, 128, .14);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(103, 91, 178, .12), transparent 58%), linear-gradient(160deg, #ffffff, #f3f0fa);
-  --wallet-surface: linear-gradient(135deg, #433982, #675bb2 60%, #2f285e);
+  --featured-surface: #ffffff;
+  --wallet-surface: linear-gradient(150deg, #433982, #362e6b);
   --wallet-text: #ffffff;
   --wallet-muted: rgba(238, 234, 255, .86);
   --wallet-border: rgba(255, 255, 255, .36);
@@ -577,8 +569,8 @@
   --overlay: rgba(10, 8, 16, .74);
   --shadow: 0 20px 44px -16px rgba(0, 0, 0, .68);
   --page-wash: none;
-  --featured-surface: radial-gradient(ellipse at 92% 4%, rgba(196, 185, 238, .18), transparent 58%), linear-gradient(142deg, #221f30, #191624);
-  --wallet-surface: linear-gradient(135deg, #3a316e, #544999 60%, #27214d);
+  --featured-surface: #1e1b29;
+  --wallet-surface: linear-gradient(150deg, #352c66, #27214d);
   --wallet-text: #f8f6ff;
   --wallet-muted: rgba(230, 224, 255, .86);
   --wallet-border: rgba(196, 185, 238, .36);

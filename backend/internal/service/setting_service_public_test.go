@@ -352,3 +352,88 @@ func TestSettingService_GetPublicSettings_MCPEnabledFollowsExplicitPublicURL(t *
 		require.Contains(t, string(encoded), fmt.Sprintf(`"mcp_enabled":%t`, tc.want))
 	}
 }
+
+func TestSettingService_GetPublicSettings_SubsiteWhitelabelIsolationAndDefaultTheme(t *testing.T) {
+	repo := &settingPublicRepoStub{
+		values: map[string]string{
+			SettingKeySiteName:                   "OH LAO",
+			SettingKeySiteSubtitle:               "OH LAO API",
+			SettingKeySiteLogo:                   "https://ohlao.cfd/ohlaoo-assets/site-logo-20261203.png",
+			SettingKeyContactInfo:                "QQ群: 1104213764",
+			SettingKeyAPIBaseURL:                 "https://api.ohlao.cfd",
+			SettingKeyDocURL:                     "https://ohlao.cfd/docs",
+			SettingKeyHomeContent:                "OH LAO home",
+			SettingKeyPurchaseSubscriptionURL:    "https://catfk.com/shop/ohlao",
+			SettingKeyCustomEndpoints:            `[{"name":"优化","endpoint":"https://cn.ohlao.cfd"}]`,
+			SettingKeyCustomMenuItems:            `[{"id":"m1","label":"备用充值","url":"https://catfk.com/shop/ohlao","visibility":"user"}]`,
+			SettingKeyBalanceLowNotifyRechargeURL: "https://ohlao.cfd/",
+			SettingKeyTeamEnabled:                "true",
+			SettingKeyTeamSelfApplyEnabled:       "true",
+			SettingKeySubsiteEnabled:             "true",
+			SubsiteSettingKeySelfApplyEnabled:    "true",
+		},
+	}
+	svc := NewSettingService(repo, &config.Config{})
+
+	tenantCtx := WithSubsiteTenant(context.Background(), &SubsiteTenant{
+		ID:                  42,
+		Status:              SubsiteStatusActive,
+		Domain:              "api.partner.example",
+		DomainStatus:        SubsiteDomainStatusActive,
+		SiteName:            "Partner Cloud",
+		DefaultThemePalette: "black-gold",
+		DefaultThemeMode:    "light",
+	})
+
+	pub, err := svc.GetPublicSettings(tenantCtx)
+	require.NoError(t, err)
+	require.True(t, pub.IsSubsite)
+	require.Equal(t, "Partner Cloud", pub.SiteName)
+	require.Empty(t, pub.SiteSubtitle)
+	require.Empty(t, pub.SiteLogo)
+	require.Empty(t, pub.ContactInfo)
+	require.Equal(t, "https://api.partner.example", pub.APIBaseURL)
+	require.Equal(t, "https://api.partner.example/purchase", pub.BalanceLowNotifyRechargeURL)
+	require.Equal(t, "[]", pub.CustomEndpoints)
+	require.Equal(t, "[]", pub.CustomMenuItems)
+	require.Empty(t, pub.DocURL)
+	require.Empty(t, pub.HomeContent)
+	require.Empty(t, pub.PurchaseSubscriptionURL)
+	require.False(t, pub.TeamEnabled)
+	require.False(t, pub.TeamSelfApplyEnabled)
+	require.False(t, pub.SubsiteSelfApplyEnabled)
+	require.Equal(t, "black-gold", pub.SubsiteDefaultThemePalette)
+	require.Equal(t, "light", pub.SubsiteDefaultThemeMode)
+
+	raw, err := svc.GetPublicSettingsForInjection(tenantCtx)
+	require.NoError(t, err)
+	payload, ok := raw.(*PublicSettingsInjectionPayload)
+	require.True(t, ok)
+	require.Equal(t, "Partner Cloud", payload.SiteName)
+	require.Equal(t, "https://api.partner.example", payload.APIBaseURL)
+	require.Equal(t, "[]", string(payload.CustomEndpoints))
+	require.Equal(t, "[]", string(payload.CustomMenuItems))
+	require.False(t, payload.TeamEnabled)
+	require.Equal(t, "black-gold", payload.SubsiteDefaultThemePalette)
+	require.Equal(t, "light", payload.SubsiteDefaultThemeMode)
+}
+
+func TestSettingService_GetSiteName_SubsiteIsolation(t *testing.T) {
+	svc := NewSettingService(&settingPublicRepoStub{}, &config.Config{})
+	tenantCtx := WithSubsiteTenant(context.Background(), &SubsiteTenant{
+		ID:           7,
+		Status:       SubsiteStatusActive,
+		Domain:       "sub.partner.example",
+		DomainStatus: SubsiteDomainStatusActive,
+		SiteName:     "Partner Hub",
+	})
+	require.Equal(t, "Partner Hub", svc.GetSiteName(tenantCtx))
+
+	noNameCtx := WithSubsiteTenant(context.Background(), &SubsiteTenant{
+		ID:           8,
+		Status:       SubsiteStatusActive,
+		Domain:       "fallback.partner.example",
+		DomainStatus: SubsiteDomainStatusActive,
+	})
+	require.Equal(t, "fallback.partner.example", svc.GetSiteName(noNameCtx))
+}

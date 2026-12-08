@@ -246,6 +246,13 @@ func (s *BalanceNotifyService) getBalanceNotifyConfig(ctx context.Context) (enab
 		}
 	}
 	rechargeURL = settings[SettingKeyBalanceLowNotifyRechargeURL]
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		if d := strings.TrimSpace(tenant.Domain); d != "" {
+			rechargeURL = "https://" + d + "/purchase"
+		} else {
+			rechargeURL = ""
+		}
+	}
 	return
 }
 
@@ -274,8 +281,17 @@ func (s *BalanceNotifyService) getAccountQuotaNotifyEmails(ctx context.Context) 
 	return filterVerifiedEmails(entries)
 }
 
-// getSiteName reads site name from settings with fallback.
+// getSiteName reads site name from settings with subsite whitelabel isolation.
 func (s *BalanceNotifyService) getSiteName(ctx context.Context) string {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		if v := strings.TrimSpace(tenant.SiteName); v != "" {
+			return v
+		}
+		if d := strings.TrimSpace(tenant.Domain); d != "" {
+			return d
+		}
+		return "API Gateway"
+	}
 	name, err := s.settingRepo.GetValue(ctx, SettingKeySiteName)
 	if err != nil || name == "" {
 		return defaultSiteName

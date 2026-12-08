@@ -4,7 +4,7 @@
   --craft-snap: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* 1. Top route transition gold shimmer ribbon (CSS-driven so WAAPI stays focused on surface & ink) */
+/* 1. Top route transition progress ribbon */
 .pearl-route-ribbon {
   position: fixed;
   top: 0;
@@ -13,10 +13,9 @@
   height: 2px;
   z-index: 260;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--accent), color-mix(in srgb, var(--glow-primary) 75%, #fff), transparent);
+  background: var(--accent);
   transform-origin: left center;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 65%, transparent);
-  animation: pearl-ribbon-sweep 320ms var(--craft-spring) both;
+  animation: pearl-ribbon-sweep 280ms var(--craft-spring) both;
 }
 @keyframes pearl-ribbon-sweep {
   0% { transform: scaleX(0.06); opacity: 0; }
@@ -25,20 +24,12 @@
   100% { transform: scaleX(1); opacity: 0; }
 }
 
-/* 2. Sidebar active accent rail & icon tactile spring micro-motion */
+/* 2. Sidebar active crisp accent rail */
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item {
   position: relative;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-icon {
-  transition: transform 220ms var(--craft-spring), opacity 180ms ease;
-}
-@media (hover: hover) and (pointer: fine) {
-  :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:hover .pearl-nav-icon {
-    transform: translateX(1.5px) scale(1.06);
-  }
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:active .pearl-nav-icon {
-  transform: scale(0.94);
+  transition: color 180ms ease, opacity 180ms ease;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page']::before {
   content: '';
@@ -46,11 +37,10 @@
   left: 0;
   top: 7px;
   bottom: 7px;
-  width: 3px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 75%, #fff), var(--accent));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
-  animation: pearl-rail-rise 280ms var(--craft-spring) both;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: pearl-rail-rise 220ms var(--craft-spring) both;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-collapsed .pearl-nav-item[aria-current='page']::before {
   display: none;
@@ -77,45 +67,15 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  /* Keep .pearl-monitor-card::before reserved for semantic health top bar; paint ambient surface aura on all others. */
   :root[data-ui-theme='pearl'][data-palette] :is(
-    [data-pearl-spotlight],
     .platform-card,
     .session-card,
-    .wallet-card,
     .channel-card,
-    .pearl-subscription-card,
-    .monitor-overview-ribbon,
-    .stat-card
-  ):not(.pearl-monitor-card)::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0;
-    border-radius: inherit;
-    background: radial-gradient(
-      280px circle at 24% 16%,
-      color-mix(in srgb, var(--platform-color, var(--accent)) 9%, transparent),
-      transparent 72%
-    );
-    transition: opacity 240ms var(--craft-spring);
+    .pearl-monitor-card,
+    .pearl-subscription-card
+  ) {
+    transition: border-color 160ms ease;
   }
-
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    [data-pearl-spotlight],
-    .platform-card,
-    .session-card,
-    .wallet-card,
-    .channel-card,
-    .pearl-subscription-card,
-    .monitor-overview-ribbon,
-    .stat-card
-  ):not(.pearl-monitor-card):hover::before {
-    opacity: 1;
-  }
-
   :root[data-ui-theme='pearl'][data-palette] :is(
     .platform-card,
     .session-card,
@@ -123,9 +83,7 @@
     .pearl-monitor-card,
     .pearl-subscription-card
   ):hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--platform-color, var(--accent)) 42%, var(--border));
-    box-shadow: var(--pearl-edge), 0 12px 28px -18px color-mix(in srgb, var(--platform-color, var(--accent)) 32%, #00000038);
+    border-color: color-mix(in srgb, var(--platform-color, var(--accent)) 36%, var(--border));
   }
 }
 
@@ -153,13 +111,9 @@
   pointer-events: none;
 }
 
-/* 4. Wallet card ambient top sheen */
+/* 4. Wallet card crisp border transition */
 :root[data-ui-theme='pearl'][data-palette] .wallet-card {
-  transition: transform 340ms var(--craft-spring), border-color 300ms ease, box-shadow 360ms ease;
-}
-:root[data-ui-theme='pearl'][data-palette] .wallet-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--pearl-edge), 0 18px 36px -22px color-mix(in srgb, var(--accent) 42%, #00000070);
+  transition: border-color 180ms ease;
 }
 
 /* 5. Smooth composed card fade-in entrance (GPU transform + opacity) */

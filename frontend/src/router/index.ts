@@ -12,7 +12,6 @@ import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { checkBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { checkSubsiteWorkspaceAccess, loadSubsiteApplicationStatus } from '@/composables/useSubsiteWorkspaceAccess'
-import { listMyTeams } from '@/api/teams'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { installPearlNavigationFeedback } from '@/ui/pearl/motion/pageMotion'
@@ -1192,20 +1191,16 @@ router.beforeEach(async (to, _from, next) => {
     }
   }
 
-  // 分站申请页：分站域名、未开放自助申请、分站站长、分站用户、活跃团队成员均不可访问
+  // 分站申请页：分站域名、未开放自助申请、分站站长、分站用户均不可访问（团队冲突保留进入并由页面预检置灰提示）
   if (matchesRoutePrefix(to.path, '/subsite-apply')) {
     if (appStore.isSubsite || (appStore.publicSettingsLoaded && !appStore.subsiteSelfApplyEnabled)) {
       next('/dashboard')
       return
     }
-    const [statusView, teams] = await Promise.all([
-      loadSubsiteApplicationStatus().catch(() => null),
-      listMyTeams().catch(() => []),
-    ])
+    const statusView = await loadSubsiteApplicationStatus().catch(() => null)
     const isSubsiteOwner = Boolean(statusView?.owned_subsite && statusView.owned_subsite.status !== 'closed')
     const isSubsiteUser = statusView?.ineligible_reason === 'subsite_user'
-    const isActiveTeamMember = teams.some((team) => team.status !== 'closed')
-    if (isSubsiteOwner || isSubsiteUser || isActiveTeamMember) {
+    if (isSubsiteOwner || isSubsiteUser) {
       next('/dashboard')
       return
     }

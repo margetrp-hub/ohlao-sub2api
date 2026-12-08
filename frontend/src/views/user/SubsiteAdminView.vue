@@ -124,6 +124,28 @@
               <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.homeCustomUrlHint') }}</p>
             </div>
             <div>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.defaultThemePaletteLabel') }}</label>
+                  <select v-model="brandForm.default_theme_palette" class="input w-full" :disabled="isReadOnly">
+                    <option value="">{{ t('subsite.workspace.brand.defaultThemeFollowSystem') }}</option>
+                    <option v-for="p in pearlPalettes" :key="p.id" :value="p.id">
+                      {{ isZhLocale ? p.name : p.nameEn }}
+                    </option>
+                  </select>
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.defaultThemeModeLabel') }}</label>
+                  <select v-model="brandForm.default_theme_mode" class="input w-full" :disabled="isReadOnly">
+                    <option value="">{{ t('subsite.workspace.brand.defaultThemeModeSystem') }}</option>
+                    <option value="dark">{{ t('subsite.workspace.brand.defaultThemeModeDark') }}</option>
+                    <option value="light">{{ t('subsite.workspace.brand.defaultThemeModeLight') }}</option>
+                  </select>
+                </div>
+              </div>
+              <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.defaultThemeHint') }}</p>
+            </div>
+            <div>
               <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.modelPlazaDesc') }}</label>
               <textarea v-model="brandForm.model_plaza_description" rows="3" class="input w-full" :disabled="isReadOnly" />
             </div>
@@ -1333,11 +1355,13 @@ import type {
 } from '@/api/admin/subsites'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { pearlPalettes } from '@/ui/pearl/appearance'
 import { useClipboard } from '@/composables/useClipboard'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZhLocale = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const { copyToClipboard } = useClipboard()
@@ -1491,6 +1515,8 @@ const brandForm = reactive({
   footer_text: '',
   home_theme: 'flagship' as 'flagship' | 'classic' | 'custom',
   home_custom_url: '',
+  default_theme_palette: '',
+  default_theme_mode: '' as '' | 'dark' | 'light',
   ticket_min_balance: 0,
   model_plaza_description: '',
   show_main_announcements: true,
@@ -1529,6 +1555,11 @@ async function loadOverview(): Promise<void> {
         ? data.subsite.home_theme
         : 'flagship'
     brandForm.home_custom_url = data.subsite.home_custom_url || ''
+    brandForm.default_theme_palette = data.subsite.default_theme_palette || ''
+    brandForm.default_theme_mode =
+      data.subsite.default_theme_mode === 'dark' || data.subsite.default_theme_mode === 'light'
+        ? data.subsite.default_theme_mode
+        : ''
     brandForm.ticket_min_balance = Math.max(0, Number(data.subsite.ticket_min_balance ?? 0) || 0)
     brandForm.model_plaza_description = data.subsite.model_plaza_description || ''
     brandForm.show_main_announcements = data.subsite.show_main_announcements

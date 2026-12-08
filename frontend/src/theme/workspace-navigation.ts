@@ -97,7 +97,7 @@ export function activeWorkspaceItem(items: WorkspaceNavItem[], path: string, _vi
 }
 
 /** Compose the Pearl sidebar from already permission-filtered routes without inventing destinations. */
-export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean): PearlNavigationGroup[] {
+export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean, isZh = true): PearlNavigationGroup[] {
   const groups = groupWorkspaceItems(items, admin)
   const result: PearlNavigationGroup[] = []
   const push = (id: string, entries: WorkspaceNavItem[], label?: string) => {
@@ -130,27 +130,73 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean)
     }
     return result
   }
-  const access = groups.find(group => group.id === 'access')?.items || []
-  push('overview', [...(groups.find(group => group.id === 'overview')?.items || [])].sort((a, b) => Number(b.path === '/dashboard') - Number(a.path === '/dashboard')))
-  push('keys', access.filter(item => item.path === '/keys'))
-  push('creation', groups.find(group => group.id === 'creation')?.items || [])
-  push('access', access.filter(item => item.path !== '/keys'))
-  for (const group of groups.filter(group => !['overview', 'access', 'creation'].includes(group.id))) {
-    if (group.id === 'activities') {
-      const affiliate = group.items.filter(item => item.path === '/affiliate' || item.path.startsWith('/affiliate/'))
-      push('affiliate-menu', affiliate, affiliate.find(item => item.path === '/affiliate')?.label)
-      push(group.id, group.items.filter(item => !affiliate.includes(item)))
-      continue
-    }
-    if (group.id !== 'purchase') { push(group.id, group.items); continue }
-    const purchase = group.items.find(item => item.path === '/purchase')
-    const backup = group.items.filter(item => item.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(item.label))
-    if (!purchase || !backup.length) { push(group.id, group.items); continue }
-    const nested = [purchase, ...backup]
-    const nestedPaths = new Set(nested.map(item => item.path))
-    push('purchase-menu', nested, purchase.label)
-    push(group.id, group.items.filter(item => !nestedPaths.has(item.path)))
+
+  // 用户侧栏收敛布局：
+  // 1) 核心高频直达（不折叠）：仪表盘、使用记录、API 密钥、创作台/批量生图、工单中心；
+  // 2) 三大业务域按需折叠：模型与渠道、钱包与账单、活动与返利（仅 >=2 项时折叠）；
+  // 3) 底部组织与扩展外链（>=3 项时折叠，否则单行平铺）。
+  const overview = [...(groups.find(group => group.id === 'overview')?.items || [])]
+    .sort((a, b) => Number(b.path === '/dashboard') - Number(a.path === '/dashboard'))
+  const accessAll = groups.find(group => group.id === 'access')?.items || []
+  const creation = groups.find(group => group.id === 'creation')?.items || []
+  const purchaseRaw = groups.find(group => group.id === 'purchase')?.items || []
+  const activities = groups.find(group => group.id === 'activities')?.items || []
+  const accountRaw = groups.find(group => group.id === 'account')?.items || []
+  const appsRaw = groups.find(group => group.id === 'applications')?.items || []
+
+  push('overview', overview)
+  push('keys', accessAll.filter(item => item.path === '/keys'))
+  push('creation', creation)
+
+  const tickets = accountRaw.filter(item => item.path === '/tickets')
+  push('tickets', tickets)
+
+  const modelChannels = accessAll.filter(item => item.path !== '/keys')
+  if (modelChannels.length >= 2) {
+    push('models-menu', modelChannels, isZh ? '模型与渠道' : 'Models & Channels')
+  } else {
+    push('access', modelChannels)
   }
+
+  const billingPaths = new Set(['/subscriptions', '/orders'])
+  const billingFromAccount = accountRaw.filter(
+    item => billingPaths.has(item.path) || item.workspace === 'billing',
+  )
+  const billingOrder = ['/purchase', '/subscriptions', '/orders', '/redeem']
+  const billingMerged = [...purchaseRaw, ...billingFromAccount].sort((a, b) => {
+    const isBackupA = a.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(a.label)
+    const isBackupB = b.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(b.label)
+    const rank = (entry: WorkspaceNavItem, isBackup: boolean) => {
+      if (entry.path === '/purchase') return 0
+      if (isBackup) return 1
+      const idx = billingOrder.indexOf(entry.path)
+      return idx >= 0 ? idx + 1 : 10
+    }
+    return rank(a, isBackupA) - rank(b, isBackupB)
+  })
+  if (billingMerged.length >= 2) {
+    push('billing-menu', billingMerged, isZh ? '钱包与账单' : 'Billing & Wallet')
+  } else {
+    push('purchase', billingMerged)
+  }
+
+  if (activities.length >= 2) {
+    push('activities-menu', activities, isZh ? '活动与返利' : 'Rewards & Events')
+  } else {
+    push('activities', activities)
+  }
+
+  const remainingAccount = accountRaw.filter(
+    item => item.path !== '/tickets' && !billingPaths.has(item.path) && item.workspace !== 'billing',
+  )
+  const toolsMerged = [...remainingAccount, ...appsRaw]
+  if (toolsMerged.length >= 3) {
+    push('workspace-tools-menu', toolsMerged, isZh ? '组织与工具' : 'Workspace & Tools')
+  } else {
+    push('account', remainingAccount)
+    push('applications', appsRaw)
+  }
+
   return result
 }
 

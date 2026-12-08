@@ -65,7 +65,7 @@ const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 const { canUseBatchImage } = useBatchImageAccess()
-const { canUseSubsiteWorkspace } = useSubsiteWorkspaceAccess()
+const { canUseSubsiteWorkspace, hasSubsiteTeamConflict } = useSubsiteWorkspaceAccess()
 const isAdmin = computed(() => authStore.isAdmin)
 const homePath = computed(() => isAdmin.value ? '/admin/dashboard' : '/dashboard')
 const MCPIcon = { render: () => h(Icon, { name: 'mcp' }) }
@@ -98,9 +98,15 @@ const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
 const flagSubsite = makeSidebarFlag(FeatureFlags.subsite)
 const flagSubsiteWorkspace = () => flagSubsite() && !appStore.isSubsite && canUseSubsiteWorkspace.value
-const flagSubsiteSelfApply = () => flagSubsite() && !appStore.isSubsite && appStore.subsiteSelfApplyEnabled && !canUseSubsiteWorkspace.value
+const flagSubsiteSelfApply = () =>
+  flagSubsite() &&
+  !appStore.isSubsite &&
+  appStore.subsiteSelfApplyEnabled &&
+  !canUseSubsiteWorkspace.value &&
+  !hasSubsiteTeamConflict.value
 const flagTicket = makeSidebarFlag(FeatureFlags.ticket)
-const flagTeam = makeSidebarFlag(FeatureFlags.team)
+const flagTeamFlag = makeSidebarFlag(FeatureFlags.team)
+const flagTeam = () => flagTeamFlag() && !appStore.isSubsite && !canUseSubsiteWorkspace.value
 const flagStudio = makeSidebarFlag(FeatureFlags.studio)
 const flagGame = makeSidebarFlag(FeatureFlags.game)
 

@@ -6,10 +6,15 @@ import AppSidebar from '../AppSidebar.vue'
 import { setOwnedSubsiteAccess } from '@/composables/useSubsiteWorkspaceAccess'
 import type { CustomMenuItem } from '@/types'
 
-const app = reactive({ siteName: 'Test', siteLogo: '', siteVersion: '', mobileOpen: false, backendModeEnabled: false, sidebarScrollTop: 0, isSubsite: false, subsiteSelfApplyEnabled: true, cachedPublicSettings: { subscription_enabled: true, payment_enabled: true, payment_balance_disabled: false, mcp_enabled: true, subsite_enabled: true, subsite_self_apply_enabled: true, custom_menu_items: [] as CustomMenuItem[] }, setMobileOpen: vi.fn() })
+const app = reactive({ siteName: 'Test', siteLogo: '', siteVersion: '', mobileOpen: false, backendModeEnabled: false, sidebarScrollTop: 0, isSubsite: false, subsiteSelfApplyEnabled: true, cachedPublicSettings: { subscription_enabled: true, payment_enabled: true, payment_balance_disabled: false, mcp_enabled: true, subsite_enabled: true, subsite_self_apply_enabled: true, team_enabled: true, custom_menu_items: [] as CustomMenuItem[] }, setMobileOpen: vi.fn() })
 const auth = reactive({ isAdmin: true, isSimpleMode: false, user: { id: 7, role: 'user', username: 'Admin' } as { id?: number; role?: string; username: string } })
 const adminSettings = { customMenuItems: [], fetch: vi.fn(), opsMonitoringEnabled: true, paymentEnabled: true }
-vi.mock('@/api/subsiteApplication', () => ({ default: { getApplicationStatus: vi.fn().mockResolvedValue({ owned_subsite: null }) }, getApplicationStatus: vi.fn().mockResolvedValue({ owned_subsite: null }) }))
+const getApplicationStatusMock = vi.fn().mockResolvedValue({ owned_subsite: null })
+vi.mock('@/api/subsiteApplication', () => ({
+  subsiteApplicationAPI: { getApplicationStatus: (...args: unknown[]) => getApplicationStatusMock(...args) },
+  default: { getApplicationStatus: (...args: unknown[]) => getApplicationStatusMock(...args) },
+  getApplicationStatus: (...args: unknown[]) => getApplicationStatusMock(...args),
+}))
 vi.mock('@/stores', () => ({ useAppStore: () => app, useAuthStore: () => auth, useAdminSettingsStore: () => adminSettings, useOnboardingStore: () => ({ isCurrentStep: () => false }) }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => app }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
@@ -17,9 +22,10 @@ vi.mock('@/composables/useBatchImageAccess', () => ({ useBatchImageAccess: () =>
 vi.mock('vue-i18n', async original => ({ ...await original<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key }) }))
 let view: VueWrapper
 beforeEach(() => {
+  getApplicationStatusMock.mockReset().mockResolvedValue({ owned_subsite: null })
   Object.assign(auth, { isAdmin: true, isSimpleMode: false, user: { id: 7, role: 'user', username: 'Admin' } })
   Object.assign(app, { isSubsite: false, subsiteSelfApplyEnabled: true })
-  Object.assign(app.cachedPublicSettings, { subscription_enabled: true, mcp_enabled: true, payment_balance_disabled: false, subsite_enabled: true, subsite_self_apply_enabled: true, custom_menu_items: [] })
+  Object.assign(app.cachedPublicSettings, { subscription_enabled: true, mcp_enabled: true, payment_balance_disabled: false, subsite_enabled: true, subsite_self_apply_enabled: true, team_enabled: true, custom_menu_items: [] })
   setOwnedSubsiteAccess(false)
 })
 afterEach(() => view?.unmount())
@@ -72,15 +78,24 @@ describe('current navigation preserves upstream access rules', () => {
     expect(path.attributes('onclick')).toBeUndefined()
   })
 
-  it('hides subsite workspace for non-owners and switches once owned', async () => {
+  it('hides subsite workspace for non-owners and switches mutually with team', async () => {
     auth.isAdmin = false
     const sidebar = await render()
     expect(sidebar.find('a[href="/subsite-admin"]').exists()).toBe(false)
     expect(sidebar.find('a[href="/subsite-apply"]').exists()).toBe(true)
+    expect(sidebar.find('a[href="/team"]').exists()).toBe(true)
 
     setOwnedSubsiteAccess(true)
     await flushPromises()
     expect(sidebar.find('a[href="/subsite-admin"]').exists()).toBe(true)
     expect(sidebar.find('a[href="/subsite-apply"]').exists()).toBe(false)
+    expect(sidebar.find('a[href="/team"]').exists()).toBe(false)
+
+    setOwnedSubsiteAccess(false)
+    app.isSubsite = true
+    app.cachedPublicSettings.team_enabled = false
+    await flushPromises()
+    expect(sidebar.find('a[href="/subsite-apply"]').exists()).toBe(false)
+    expect(sidebar.find('a[href="/team"]').exists()).toBe(false)
   })
 })
