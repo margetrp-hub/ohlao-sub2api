@@ -20,6 +20,7 @@ import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 
 const AdminComplianceDialog = defineAsyncComponent(() => import('@/components/admin/AdminComplianceDialog.vue'))
 const AnnouncementPopup = defineAsyncComponent(() => import('@/components/common/AnnouncementPopup.vue'))
+const AITroupeMascotDock = defineAsyncComponent(() => import('@/components/common/AITroupeMascotDock.vue'))
 
 const router = useRouter()
 const pageMotion = installPearlPageMotion(router)
@@ -35,6 +36,24 @@ const adminSettingsStore = useAdminSettingsStore()
 const userDashboardStore = useUserDashboardStore()
 const { locale } = useI18n()
 const { activeThemeId } = useUiTheme()
+
+// 全站主站挂载「AI 天团」看板娘；分站域名（无论通过注入配置还是公开设置识别）严格零挂载、零加载。
+const shouldMountAITroupe = computed(() => {
+  const injected =
+    typeof window !== 'undefined'
+      ? (window as unknown as { __APP_CONFIG__?: { is_subsite?: boolean } }).__APP_CONFIG__
+      : undefined
+  if (appStore.isSubsite || appStore.cachedPublicSettings?.is_subsite || injected?.is_subsite) {
+    return false
+  }
+  if (!appStore.publicSettingsLoaded && !injected) {
+    return false
+  }
+  if (route.path === '/setup') {
+    return false
+  }
+  return true
+})
 watch(() => route.name, name => {
   document.documentElement.dataset.pageFamily = pageFamilyFor(String(name || ''))
 }, { immediate: true })
@@ -207,5 +226,6 @@ onMounted(async () => {
     <Toast />
     <AnnouncementPopup v-if="announcementStore.currentPopup" />
     <AdminComplianceDialog v-if="adminComplianceStore.shouldShow" />
+    <AITroupeMascotDock v-if="shouldMountAITroupe" />
   </ConfigProvider>
 </template>

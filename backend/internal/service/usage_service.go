@@ -503,3 +503,11 @@ func (s *UsageService) GetStatsWithFilters(ctx context.Context, filters usagesta
 	}
 	return stats, nil
 }
+
+// NewPublicTelemetryService 复用既有 entClient 创建只读公开遥测服务，避免改动 wire 构造函数签名。
+func (s *UsageService) NewPublicTelemetryService() *PublicTelemetryService {
+	if s == nil {
+		return NewPublicTelemetryServiceFromEnt(nil, DefaultPublicTelemetryHub())
+	}
+	return NewPublicTelemetryServiceFromEnt(s.entClient, DefaultPublicTelemetryHub())
+}

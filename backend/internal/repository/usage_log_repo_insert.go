@@ -117,6 +117,7 @@ type usageLogCreateResult struct {
 }
 
 type usageLogBestEffortRequest struct {
+	log      *service.UsageLog
 	prepared usageLogInsertPrepared
 	apiKeyID int64
 	resultCh chan error
@@ -191,6 +192,7 @@ func (r *usageLogRepository) CreateBestEffort(ctx context.Context, log *service.
 	}
 
 	req := usageLogBestEffortRequest{
+		log:      log,
 		prepared: prepareUsageLogInsert(log),
 		apiKeyID: log.APIKeyID,
 		resultCh: make(chan error, 1),
@@ -320,6 +322,7 @@ func (r *usageLogRepository) createSingle(ctx context.Context, sqlq sqlExecutor,
 		}
 	}
 	log.RateMultiplier = prepared.rateMultiplier
+	service.PublishPublicTelemetryUsageLog(log)
 	return true, nil
 }
 
@@ -516,6 +519,7 @@ func (r *usageLogRepository) flushCreateBatch(db *sql.DB, batch []usageLogCreate
 						}
 						switch {
 						case inserted && idx == 0:
+							service.PublishPublicTelemetryUsageLog(req.log)
 							completeUsageLogCreateRequest(req, usageLogCreateResult{inserted: true, err: nil})
 						case inserted:
 							completeUsageLogCreateRequest(req, usageLogCreateResult{inserted: false, err: nil})
@@ -546,8 +550,12 @@ func (r *usageLogRepository) flushCreateBatch(db *sql.DB, batch []usageLogCreate
 					req.log.ID = state.ID
 					req.log.CreatedAt = state.CreatedAt
 					req.log.RateMultiplier = preparedByKey[key].rateMultiplier
+					wasInserted := idx == 0 && insertedMap[key]
+					if wasInserted {
+						service.PublishPublicTelemetryUsageLog(req.log)
+					}
 					completeUsageLogCreateRequest(req, usageLogCreateResult{
-						inserted: idx == 0 && insertedMap[key],
+						inserted: wasInserted,
 						err:      nil,
 					})
 				}
@@ -620,8 +628,13 @@ func (r *usageLogRepository) flushBestEffortBatch(db *sql.DB, batch []usageLogBe
 			singleErr := execUsageLogInsertNoResult(ctx, db, group.prepared)
 			if singleErr != nil {
 				logger.LegacyPrintf("repository.usage_log", "best-effort single fallback insert failed: %v", singleErr)
-			} else if group.prepared.requestID != "" && r != nil && r.bestEffortRecent != nil {
-				r.bestEffortRecent.SetDefault(group.key, struct{}{})
+			} else {
+				if len(group.reqs) > 0 && group.reqs[0].log != nil {
+					service.PublishPublicTelemetryUsageLog(group.reqs[0].log)
+				}
+				if group.prepared.requestID != "" && r != nil && r.bestEffortRecent != nil {
+					r.bestEffortRecent.SetDefault(group.key, struct{}{})
+				}
 			}
 			for _, req := range group.reqs {
 				sendUsageLogBestEffortResult(req.resultCh, singleErr)
@@ -630,6 +643,9 @@ func (r *usageLogRepository) flushBestEffortBatch(db *sql.DB, batch []usageLogBe
 		return
 	}
 	for _, group := range groupOrder {
+		if len(group.reqs) > 0 && group.reqs[0].log != nil {
+			service.PublishPublicTelemetryUsageLog(group.reqs[0].log)
+		}
 		if group.prepared.requestID != "" && r != nil && r.bestEffortRecent != nil {
 			r.bestEffortRecent.SetDefault(group.key, struct{}{})
 		}
