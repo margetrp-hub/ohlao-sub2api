@@ -346,7 +346,7 @@ func querySubsiteUserReclaimBreakdown(
 		QueryRowContext(context.Context, string, ...any) *sql.Row
 	},
 	subsiteID, targetUserID int64,
-) (userBal, codesWallet, codesBal, transfers, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal float64, err error) {
+) (userBal, codesWallet, codesBal, transfersWallet, transfersBal, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal float64, err error) {
 	var targetSub sql.NullInt64
 	if err = q.QueryRowContext(ctx, `
 		SELECT subsite_id, balance::float8
@@ -354,12 +354,12 @@ func querySubsiteUserReclaimBreakdown(
 		WHERE id = $1 AND deleted_at IS NULL AND role = 'user'
 	`, targetUserID).Scan(&targetSub, &userBal); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return 0, 0, 0, 0, 0, 0, 0, 0, service.ErrSubsiteTargetUserNotFound
+			return 0, 0, 0, 0, 0, 0, 0, 0, 0, service.ErrSubsiteTargetUserNotFound
 		}
-		return 0, 0, 0, 0, 0, 0, 0, 0, err
+		return 0, 0, 0, 0, 0, 0, 0, 0, 0, err
 	}
 	if !targetSub.Valid || targetSub.Int64 != subsiteID {
-		return 0, 0, 0, 0, 0, 0, 0, 0, service.ErrSubsiteTargetUserNotFound
+		return 0, 0, 0, 0, 0, 0, 0, 0, 0, service.ErrSubsiteTargetUserNotFound
 	}
 
 	if err = q.QueryRowContext(ctx, `
@@ -369,15 +369,17 @@ func querySubsiteUserReclaimBreakdown(
 		FROM redeem_codes
 		WHERE subsite_id = $1 AND used_by = $2 AND status = 'used' AND type = 'balance'
 	`, subsiteID, targetUserID).Scan(&codesWallet, &codesBal); err != nil {
-		return 0, 0, 0, 0, 0, 0, 0, 0, err
+		return 0, 0, 0, 0, 0, 0, 0, 0, 0, err
 	}
 
 	if err = q.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(billed_amount), 0)::float8
+		SELECT
+			COALESCE(SUM(CASE WHEN funding_scope = 'balance' THEN 0 ELSE billed_amount END), 0)::float8,
+			COALESCE(SUM(CASE WHEN funding_scope = 'balance' THEN billed_amount ELSE 0 END), 0)::float8
 		FROM subsite_commission_ledger
 		WHERE subsite_id = $1 AND user_id = $2 AND source_type = 'sub_user_transfer'
-	`, subsiteID, targetUserID).Scan(&transfers); err != nil {
-		return 0, 0, 0, 0, 0, 0, 0, 0, err
+	`, subsiteID, targetUserID).Scan(&transfersWallet, &transfersBal); err != nil {
+		return 0, 0, 0, 0, 0, 0, 0, 0, 0, err
 	}
 
 	if err = q.QueryRowContext(ctx, `
@@ -388,7 +390,7 @@ func querySubsiteUserReclaimBreakdown(
 		FROM subsite_balance_reclaims
 		WHERE subsite_id = $1 AND target_user_id = $2
 	`, subsiteID, targetUserID).Scan(&reclaimedTotal, &reclaimedWallet, &reclaimedBal); err != nil {
-		return 0, 0, 0, 0, 0, 0, 0, 0, err
+		return 0, 0, 0, 0, 0, 0, 0, 0, 0, err
 	}
 
 	_ = q.QueryRowContext(ctx, `
@@ -396,20 +398,21 @@ func querySubsiteUserReclaimBreakdown(
 		FROM subsite_bonus_wallets
 		WHERE subsite_id = $1 AND user_id = $2
 	`, subsiteID, targetUserID).Scan(&bonusBal)
-	return userBal, codesWallet, codesBal, transfers, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal, nil
+	return userBal, codesWallet, codesBal, transfersWallet, transfersBal, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal, nil
 }
 
 func (r *subsiteRepository) GetSubsiteUserReclaimable(
 	ctx context.Context,
 	subsiteID, targetUserID int64,
 ) (*service.SubsiteUserReclaimableView, error) {
-	userBal, codesWallet, codesBal, transfers, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal, err :=
+	userBal, codesWallet, codesBal, transfersWallet, transfersBal, reclaimedTotal, reclaimedWallet, reclaimedBal, bonusBal, err :=
 		querySubsiteUserReclaimBreakdown(ctx, r.db, subsiteID, targetUserID)
 	if err != nil {
 		return nil, err
 	}
-	walletRem := service.QuantizeUsageBillingAmount(math.Max(0, (codesWallet+transfers)-reclaimedWallet))
-	balanceRem := service.QuantizeUsageBillingAmount(math.Max(0, codesBal-reclaimedBal))
+	transfers := transfersWallet + transfersBal
+	walletRem := service.QuantizeUsageBillingAmount(math.Max(0, (codesWallet+transfersWallet)-reclaimedWallet))
+	balanceRem := service.QuantizeUsageBillingAmount(math.Max(0, (codesBal+transfersBal)-reclaimedBal))
 	reclaimNet := service.QuantizeUsageBillingAmount(math.Max(0, (codesWallet+codesBal+transfers)-reclaimedTotal))
 	maxReclaim := service.QuantizeUsageBillingAmount(math.Max(0, math.Min(math.Max(0, userBal), reclaimNet)))
 	return &service.SubsiteUserReclaimableView{
@@ -454,20 +457,20 @@ func (r *subsiteRepository) ReclaimSubsiteUserBalanceAtomic(
 		}
 	}
 
-	userBal, codesWallet, codesBal, transfers, reclaimedTotal, _, reclaimedBal, _, err :=
+	userBal, codesWallet, codesBal, transfersWallet, transfersBal, reclaimedTotal, _, reclaimedBal, _, err :=
 		querySubsiteUserReclaimBreakdown(ctx, tx, subsiteID, targetUserID)
 	if err != nil {
 		return nil, err
 	}
-	reclaimNet := service.QuantizeUsageBillingAmount(math.Max(0, (codesWallet+codesBal+transfers)-reclaimedTotal))
+	reclaimNet := service.QuantizeUsageBillingAmount(math.Max(0, (codesWallet+codesBal+transfersWallet+transfersBal)-reclaimedTotal))
 	maxReclaim := service.QuantizeUsageBillingAmount(math.Max(0, math.Min(math.Max(0, userBal), reclaimNet)))
 	if amount > maxReclaim+1e-6 {
 		return nil, service.ErrSubsiteInsufficientBalance
 	}
 
 	// Split return back to original funding sources:
-	// balance-funded portion first up to remaining SB- codes, remainder to commission wallet.
-	remBalancePool := service.QuantizeUsageBillingAmount(math.Max(0, codesBal-reclaimedBal))
+	// balance-funded portion first up to remaining SB- codes + balance-funded transfers, remainder to commission wallet.
+	remBalancePool := service.QuantizeUsageBillingAmount(math.Max(0, (codesBal+transfersBal)-reclaimedBal))
 	returnToBalance := service.QuantizeUsageBillingAmount(math.Min(amount, remBalancePool))
 	returnToWallet := service.QuantizeUsageBillingAmount(math.Max(0, amount-returnToBalance))
 

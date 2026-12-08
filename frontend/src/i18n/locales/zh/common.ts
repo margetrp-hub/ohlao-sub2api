@@ -304,8 +304,10 @@ export default {
     passwordMinLength: '密码至少需要 6 个字符',
     loginFailed: '登录失败，请检查您的凭据后重试。',
     errors: {
-  EMAIL_BLOCKED: '该邮箱不允许注册，请更换其他邮箱。',
-
+      EMAIL_BLOCKED: '该邮箱不允许注册，请更换其他邮箱。',
+      EMAIL_EXISTS: '该邮箱已注册，请直接前往登录或找回密码。',
+      SUBSITE_EMAIL_OCCUPIED: '该邮箱已被其他站点占用，本站暂不支持复用，请更换其他邮箱重新注册。',
+      SUBSITE_ACCOUNT_MISMATCH: '当前账号不属于本站，请确认登录地址或更换邮箱注册。',
       USER_NOT_ACTIVE: '账号已被禁用',
     },
     registrationFailed: '注册失败，请重试。',
@@ -339,6 +341,8 @@ export default {
     verifyAndCreate: '验证并创建账户',
     resendCountdown: '{countdown}秒后可重新发送',
     backToRegistration: '返回注册',
+    changeEmailAndRegister: '返回更换其他邮箱',
+    goToSignIn: '前往登录',
     sendCodeFailed: '发送验证码失败，请重试。',
     verifyFailed: '验证失败，请重试。',
     codeRequired: '请输入验证码',

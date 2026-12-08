@@ -1062,6 +1062,116 @@ func (r *subsiteRepository) TransferCommissionToSubUserAtomic(
 	return &w, newTargetBalance, nil
 }
 
+func (r *subsiteRepository) TransferBalanceToSubUserAtomic(
+	ctx context.Context,
+	subsiteID, ownerUserID, targetUserID int64,
+	amount float64,
+	refID, note string,
+) (*service.SubsiteWallet, float64, float64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Lock both user rows in deterministic ID order to avoid deadlocks.
+	firstID, secondID := ownerUserID, targetUserID
+	if firstID > secondID {
+		firstID, secondID = secondID, firstID
+	}
+	for _, uid := range []int64{firstID, secondID} {
+		var tmpID int64
+		if err := tx.QueryRowContext(ctx, `
+			SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
+		`, uid).Scan(&tmpID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, 0, 0, service.ErrSubsiteTargetUserNotFound
+			}
+			return nil, 0, 0, err
+		}
+	}
+
+	var targetSub sql.NullInt64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT subsite_id FROM users
+		WHERE id = $1 AND deleted_at IS NULL AND role = 'user'
+	`, targetUserID).Scan(&targetSub); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, 0, 0, service.ErrSubsiteTargetUserNotFound
+		}
+		return nil, 0, 0, err
+	}
+	if !targetSub.Valid || targetSub.Int64 != subsiteID {
+		return nil, 0, 0, service.ErrSubsiteTargetUserNotFound
+	}
+
+	var ownerBal float64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT balance::float8 FROM users WHERE id = $1 AND deleted_at IS NULL
+	`, ownerUserID).Scan(&ownerBal); err != nil {
+		return nil, 0, 0, err
+	}
+	if ownerBal+1e-9 < amount {
+		return nil, 0, 0, service.ErrSubsiteInsufficientBalance
+	}
+
+	var newOwnerBalance float64
+	if err := tx.QueryRowContext(ctx, `
+		UPDATE users
+		SET balance = balance - $2, updated_at = NOW()
+		WHERE id = $1 AND deleted_at IS NULL AND balance >= $2
+		RETURNING balance::float8
+	`, ownerUserID, amount).Scan(&newOwnerBalance); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, 0, 0, service.ErrSubsiteInsufficientBalance
+		}
+		return nil, 0, 0, err
+	}
+
+	var newTargetBalance float64
+	if err := tx.QueryRowContext(ctx, `
+		UPDATE users
+		SET balance = balance + $2, updated_at = NOW()
+		WHERE id = $1 AND deleted_at IS NULL
+		RETURNING balance::float8
+	`, targetUserID, amount).Scan(&newTargetBalance); err != nil {
+		return nil, 0, 0, err
+	}
+
+	var ledgerID int64
+	if err := tx.QueryRowContext(ctx, `
+		INSERT INTO subsite_commission_ledger
+			(subsite_id, source_type, source_ref_id, user_id, funding_scope,
+			 billed_amount, platform_cost, spread_amount, status, note, created_at)
+		VALUES ($1, 'sub_user_transfer', $2, $3, 'balance', $4, 0, 0, 'settled', $5, NOW())
+		ON CONFLICT (source_type, source_ref_id) DO NOTHING
+		RETURNING id
+	`, subsiteID, refID, targetUserID, amount, note).Scan(&ledgerID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, 0, 0, service.ErrSubsiteInvalidInput
+		}
+		return nil, 0, 0, err
+	}
+
+	var w service.SubsiteWallet
+	_ = tx.QueryRowContext(ctx, `
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		FROM subsite_wallets
+		WHERE subsite_id = $1
+	`, subsiteID).Scan(
+		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+	)
+	if w.SubsiteID == 0 {
+		w.SubsiteID = subsiteID
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, 0, 0, err
+	}
+	return &w, newTargetBalance, newOwnerBalance, nil
+}
+
 func (r *subsiteRepository) AdminAdjustSubsiteWalletAtomic(
 	ctx context.Context,
 	subsiteID int64,

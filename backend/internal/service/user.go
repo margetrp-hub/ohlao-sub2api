@@ -69,6 +69,12 @@ type User struct {
 
 	APIKeys       []APIKey
 	Subscriptions []UserSubscription
+
+	// Admin-only display metadata populated in batch by admin user list queries.
+	SubsiteID        *int64
+	SubsiteName      string
+	OwnedSubsiteID   *int64
+	OwnedSubsiteName string
 }
 
 func (u *User) IsAdmin() bool {

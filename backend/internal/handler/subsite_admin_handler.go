@@ -304,8 +304,9 @@ type setSubsiteUserGroupRateRequest struct {
 }
 
 type transferCommissionRequest struct {
-	Amount float64 `json:"amount" binding:"required"`
-	Note   string  `json:"note"`
+	Amount        float64 `json:"amount" binding:"required"`
+	FundingSource string  `json:"funding_source"`
+	Note          string  `json:"note"`
 }
 
 type upsertSubsiteAnnouncementRequest struct {
@@ -919,15 +920,19 @@ func (h *SubsiteAdminHandler) TransferBalanceToUser(c *gin.Context) {
 		return
 	}
 	ctx := subsiteContextWithIdempotencyKey(c)
-	wallet, newTargetBalance, err := h.subsiteService.TransferCommissionToSubUser(ctx, subsite, actorID, targetUserID, req.Amount, req.Note, ip.GetClientIP(c))
+	wallet, newTargetBalance, newOwnerBalance, err := h.subsiteService.TransferToSubUser(ctx, subsite, actorID, targetUserID, req.Amount, req.FundingSource, req.Note, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, gin.H{
+	resp := gin.H{
 		"wallet":             wallet,
 		"new_target_balance": newTargetBalance,
-	})
+	}
+	if newOwnerBalance != nil {
+		resp["new_owner_balance"] = *newOwnerBalance
+	}
+	response.Success(c, resp)
 }
 
 func subsiteContextWithIdempotencyKey(c *gin.Context) context.Context {

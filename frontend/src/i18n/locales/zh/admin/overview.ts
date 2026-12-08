@@ -633,7 +633,10 @@ export default {
       deleteConfirm: "确定要删除用户 '{email}' 吗？此操作无法撤销。",
       roles: {
         admin: '管理员',
-        user: '用户'
+        user: '用户',
+        main_user: '主站用户',
+        subsite_owner: '分站长',
+        subsite_user: '分站用户'
       },
       form: {
         emailLabel: '邮箱',

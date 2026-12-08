@@ -51,6 +51,12 @@ type AdminUser struct {
 	// RestrictPublicGroups 为 true 时，该用户仅可使用 allowed_groups 中列出的
 	// 公开分组。这是管理侧的权限开关，不下发给用户自身的接口。
 	RestrictPublicGroups bool `json:"restrict_public_groups"`
+
+	// 分站身份元数据（仅管理员用户列表/详情接口返回）
+	SubsiteID        *int64 `json:"subsite_id,omitempty"`
+	SubsiteName      string `json:"subsite_name,omitempty"`
+	OwnedSubsiteID   *int64 `json:"owned_subsite_id,omitempty"`
+	OwnedSubsiteName string `json:"owned_subsite_name,omitempty"`
 }
 
 type APIKey struct {

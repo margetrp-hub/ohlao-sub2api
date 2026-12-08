@@ -587,10 +587,11 @@ export async function transferBalanceToUser(
   userId: number,
   amount: number,
   note = '',
-): Promise<{ wallet: SubsiteWallet; new_target_balance: number }> {
-  const { data } = await apiClient.post<{ wallet: SubsiteWallet; new_target_balance: number }>(
+  fundingSource: 'wallet' | 'balance' = 'wallet',
+): Promise<{ wallet: SubsiteWallet; new_target_balance: number; new_owner_balance?: number }> {
+  const { data } = await apiClient.post<{ wallet: SubsiteWallet; new_target_balance: number; new_owner_balance?: number }>(
     `/subsite-admin/users/${userId}/transfer-balance`,
-    { amount, note },
+    { amount, note, funding_source: fundingSource },
   )
   return data
 }

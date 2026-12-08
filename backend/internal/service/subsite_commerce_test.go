@@ -292,6 +292,17 @@ func (r *stubCommerceSubsiteRepo) TransferCommissionToSubUserAtomic(_ context.Co
 	return &w, 100 + amount, nil
 }
 
+func (r *stubCommerceSubsiteRepo) TransferBalanceToSubUserAtomic(_ context.Context, _, _, _ int64, amount float64, _, _ string) (*SubsiteWallet, float64, float64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if amount > 50 {
+		return nil, 0, 0, ErrSubsiteInsufficientBalance
+	}
+	r.subUserTransfers++
+	w := r.wallet
+	return &w, 100 + amount, 50 - amount, nil
+}
+
 func (r *stubCommerceSubsiteRepo) AdminAdjustSubsiteWalletAtomic(_ context.Context, _ int64, action string, amount float64, _, _ string) (*SubsiteWallet, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -503,6 +514,18 @@ func TestSubsiteOrderRebateAndRefundReversal(t *testing.T) {
 	require.Equal(t, 1, repo.subUserTransfers)
 	require.InDelta(t, 120.0, newBal, 1e-6)
 	require.InDelta(t, 180.0, wAfterTransfer.AvailableCommission, 1e-6)
+
+	// Main-site balance funding source works independently of commission wallet.
+	wAfterBalTransfer, newTargetBal, newOwnerBal, err := svc.TransferToSubUser(context.Background(), sub10, 1000, 101, 15, SubsiteRedeemFundingBalance, "topup from main balance", "1.2.3.4")
+	require.NoError(t, err)
+	require.Equal(t, 2, repo.subUserTransfers)
+	require.InDelta(t, 115.0, newTargetBal, 1e-6)
+	require.NotNil(t, newOwnerBal)
+	require.InDelta(t, 35.0, *newOwnerBal, 1e-6)
+	require.InDelta(t, 180.0, wAfterBalTransfer.AvailableCommission, 1e-6)
+
+	_, _, _, err = svc.TransferToSubUser(context.Background(), sub10, 1000, 101, 10, "invalid_source", "bad", "1.2.3.4")
+	require.ErrorIs(t, err, ErrSubsiteInvalidInput)
 
 	_, err = svc.AdminAdjustSubsiteWallet(context.Background(), 10, 1, SubsiteWalletAdjustInput{
 		Action: SubsiteWalletAdjustCreditAvailable,

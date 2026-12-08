@@ -548,7 +548,20 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 		q = q.Where(dbuser.StatusEQ(filters.Status))
 	}
 	if filters.Role != "" {
-		q = q.Where(dbuser.RoleEQ(filters.Role))
+		switch filters.Role {
+		case "main_user", "subsite_owner", "subsite_user":
+			q = q.Where(dbuser.RoleEQ(service.RoleUser))
+			roleIDs, roleErr := r.filterUserIDsBySiteRole(ctx, filters.Role)
+			if roleErr != nil {
+				return nil, nil, roleErr
+			}
+			if len(roleIDs) == 0 {
+				return []service.User{}, paginationResultFromTotal(0, params), nil
+			}
+			q = q.Where(dbuser.IDIn(roleIDs...))
+		default:
+			q = q.Where(dbuser.RoleEQ(filters.Role))
+		}
 	}
 	if filters.Search != "" {
 		q = q.Where(
@@ -655,7 +668,105 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 		}
 	}
 
+	r.enrichUsersWithSubsiteRoles(ctx, userIDs, userMap)
+
 	return outUsers, paginationResultFromTotal(int64(total), params), nil
+}
+
+func (r *userRepository) filterUserIDsBySiteRole(ctx context.Context, siteRole string) ([]int64, error) {
+	if r.sql == nil {
+		return nil, nil
+	}
+	var query string
+	switch siteRole {
+	case "subsite_owner":
+		query = `
+			SELECT DISTINCT s.owner_user_id
+			FROM subsites s
+			WHERE s.status <> 'closed'
+		`
+	case "subsite_user":
+		query = `
+			SELECT id FROM users
+			WHERE deleted_at IS NULL AND role = 'user' AND subsite_id IS NOT NULL
+		`
+	case "main_user":
+		query = `
+			SELECT u.id FROM users u
+			WHERE u.deleted_at IS NULL
+			  AND u.role = 'user'
+			  AND u.subsite_id IS NULL
+			  AND NOT EXISTS (
+				SELECT 1 FROM subsites s
+				WHERE s.owner_user_id = u.id AND s.status <> 'closed'
+			  )
+		`
+	default:
+		return nil, nil
+	}
+	rows, err := r.sql.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if scanErr := rows.Scan(&id); scanErr == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
+}
+
+func (r *userRepository) enrichUsersWithSubsiteRoles(ctx context.Context, userIDs []int64, userMap map[int64]*service.User) {
+	if r.sql == nil || len(userIDs) == 0 {
+		return
+	}
+	// Best-effort batch enrichment: never breaks admin user listing on environments without subsite tables.
+	rows, err := r.sql.QueryContext(ctx, `
+		SELECT u.id,
+		       u.subsite_id,
+		       COALESCE(sm.site_name, ''),
+		       so.id,
+		       COALESCE(so.site_name, '')
+		FROM users u
+		LEFT JOIN subsites sm ON sm.id = u.subsite_id
+		LEFT JOIN LATERAL (
+			SELECT id, site_name
+			FROM subsites
+			WHERE owner_user_id = u.id AND status <> 'closed'
+			ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, id ASC
+			LIMIT 1
+		) so ON TRUE
+		WHERE u.id = ANY($1)
+	`, pq.Array(userIDs))
+	if err != nil {
+		return
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var uid int64
+		var subID, ownedID sql.NullInt64
+		var subName, ownedName string
+		if scanErr := rows.Scan(&uid, &subID, &subName, &ownedID, &ownedName); scanErr != nil {
+			continue
+		}
+		u, ok := userMap[uid]
+		if !ok || u == nil {
+			continue
+		}
+		if subID.Valid && subID.Int64 > 0 {
+			v := subID.Int64
+			u.SubsiteID = &v
+			u.SubsiteName = subName
+		}
+		if ownedID.Valid && ownedID.Int64 > 0 {
+			v := ownedID.Int64
+			u.OwnedSubsiteID = &v
+			u.OwnedSubsiteName = ownedName
+		}
+	}
 }
 
 func userListOrder(params pagination.PaginationParams) []func(*entsql.Selector) {

@@ -519,6 +519,7 @@ type SubsiteRepository interface {
 	ListSubsiteOrders(ctx context.Context, subsiteID int64, status, search string, params pagination.PaginationParams) ([]SubsiteOrderItem, *pagination.PaginationResult, error)
 
 	TransferCommissionToSubUserAtomic(ctx context.Context, subsiteID, ownerUserID, targetUserID int64, amount, dailyLimit float64, refID, note string) (*SubsiteWallet, float64, error)
+	TransferBalanceToSubUserAtomic(ctx context.Context, subsiteID, ownerUserID, targetUserID int64, amount float64, refID, note string) (*SubsiteWallet, float64, float64, error)
 	AdminAdjustSubsiteWalletAtomic(ctx context.Context, subsiteID int64, action string, amount float64, refID, note string) (*SubsiteWallet, error)
 }
 

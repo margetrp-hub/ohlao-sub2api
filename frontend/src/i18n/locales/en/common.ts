@@ -304,8 +304,10 @@ export default {
     passwordMinLength: 'Password must be at least 6 characters',
     loginFailed: 'Login failed. Please check your credentials and try again.',
     errors: {
-  EMAIL_BLOCKED: 'This email address is not allowed. Please use a different one.',
-
+      EMAIL_BLOCKED: 'This email address is not allowed. Please use a different one.',
+      EMAIL_EXISTS: 'This email is already registered. Please sign in or reset your password.',
+      SUBSITE_EMAIL_OCCUPIED: 'This email is already in use on another site and cannot be reused here. Please register with a different email.',
+      SUBSITE_ACCOUNT_MISMATCH: 'This account does not belong to this site. Please check the URL or register with a different email.',
       USER_NOT_ACTIVE: 'Account has been disabled.',
     },
     registrationFailed: 'Registration failed. Please try again.',
@@ -340,6 +342,8 @@ export default {
     verifyAndCreate: 'Verify & Create Account',
     resendCountdown: 'Resend code in {countdown}s',
     backToRegistration: 'Back to registration',
+    changeEmailAndRegister: 'Use a Different Email',
+    goToSignIn: 'Go to Sign In',
     sendCodeFailed: 'Failed to send verification code. Please try again.',
     verifyFailed: 'Verification failed. Please try again.',
     codeRequired: 'Verification code is required',

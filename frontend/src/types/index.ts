@@ -112,6 +112,11 @@ export interface AdminUser extends User {
   restrict_public_groups?: boolean
   // 当前并发数（仅管理员列表接口返回）
   current_concurrency?: number
+  // 所属分站 / 担任站长的分站信息（仅管理员用户列表接口返回）
+  subsite_id?: number | null
+  subsite_name?: string
+  owned_subsite_id?: number | null
+  owned_subsite_name?: string
 }
 
 export interface LoginRequest {

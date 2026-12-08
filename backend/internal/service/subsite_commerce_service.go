@@ -699,44 +699,94 @@ func (s *SubsiteService) TransferCommissionToSubUser(
 	amount float64,
 	note, ip string,
 ) (*SubsiteWallet, float64, error) {
+	wallet, newTargetBalance, _, err := s.TransferToSubUser(ctx, subsite, actorID, targetUserID, amount, SubsiteRedeemFundingWallet, note, ip)
+	return wallet, newTargetBalance, err
+}
+
+func (s *SubsiteService) TransferToSubUser(
+	ctx context.Context,
+	subsite *Subsite,
+	actorID, targetUserID int64,
+	amount float64,
+	fundingSource, note, ip string,
+) (*SubsiteWallet, float64, *float64, error) {
 	if s == nil || s.repo == nil || subsite == nil {
-		return nil, 0, ErrSubsiteNotFound
+		return nil, 0, nil, ErrSubsiteNotFound
 	}
 	if subsite.Status != SubsiteStatusActive {
-		return nil, 0, ErrSubsiteInactive
+		return nil, 0, nil, ErrSubsiteInactive
 	}
 	if targetUserID <= 0 || targetUserID == subsite.OwnerUserID {
-		return nil, 0, ErrSubsiteTargetUserNotFound
+		return nil, 0, nil, ErrSubsiteTargetUserNotFound
 	}
 	cleanAmt := QuantizeUsageBillingAmount(amount)
 	if cleanAmt < 0.01 || cleanAmt > SubsiteMaxMonetaryAmount {
-		return nil, 0, ErrSubsiteInvalidInput
+		return nil, 0, nil, ErrSubsiteInvalidInput
 	}
 
-	_, _, _ = s.repo.ThawDueCommissionsAtomic(ctx, subsite.ID)
+	source := strings.ToLower(strings.TrimSpace(fundingSource))
+	if source == "" {
+		source = SubsiteRedeemFundingWallet
+	}
+	if source != SubsiteRedeemFundingWallet && source != SubsiteRedeemFundingBalance {
+		return nil, 0, nil, ErrSubsiteInvalidInput
+	}
 
 	refID := resolveSubsiteIdempotencyRef(ctx, fmt.Sprintf("sub_transfer:%d:%d", subsite.ID, targetUserID))
 	cleanNote := SanitizeSubsitePlainText(note, 300)
-	wallet, newTargetBalance, err := s.repo.TransferCommissionToSubUserAtomic(
-		ctx,
-		subsite.ID,
-		subsite.OwnerUserID,
-		targetUserID,
-		cleanAmt,
-		subsite.DailyTransferLimit,
-		refID,
-		cleanNote,
+
+	var (
+		wallet           *SubsiteWallet
+		newTargetBalance float64
+		newOwnerBalance  *float64
+		err              error
 	)
+
+	if source == SubsiteRedeemFundingBalance {
+		var ownerBal float64
+		wallet, newTargetBalance, ownerBal, err = s.repo.TransferBalanceToSubUserAtomic(
+			ctx,
+			subsite.ID,
+			subsite.OwnerUserID,
+			targetUserID,
+			cleanAmt,
+			refID,
+			cleanNote,
+		)
+		if err == nil {
+			newOwnerBalance = &ownerBal
+		}
+	} else {
+		_, _, _ = s.repo.ThawDueCommissionsAtomic(ctx, subsite.ID)
+		wallet, newTargetBalance, err = s.repo.TransferCommissionToSubUserAtomic(
+			ctx,
+			subsite.ID,
+			subsite.OwnerUserID,
+			targetUserID,
+			cleanAmt,
+			subsite.DailyTransferLimit,
+			refID,
+			cleanNote,
+		)
+	}
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	s.invalidateUserBalanceAndAuthCache(ctx, targetUserID)
-	s.recordAudit(ctx, subsite.ID, actorID, "owner.commission.transfer_to_sub_user", "user", fmt.Sprintf("%d", targetUserID), map[string]any{
+	if source == SubsiteRedeemFundingBalance {
+		s.invalidateUserBalanceAndAuthCache(ctx, subsite.OwnerUserID)
+	}
+	auditPayload := map[string]any{
 		"amount":             cleanAmt,
+		"funding_source":     source,
 		"new_target_balance": newTargetBalance,
 		"note":               cleanNote,
-	}, ip)
-	return wallet, newTargetBalance, nil
+	}
+	if newOwnerBalance != nil {
+		auditPayload["new_owner_balance"] = *newOwnerBalance
+	}
+	s.recordAudit(ctx, subsite.ID, actorID, "owner.commission.transfer_to_sub_user", "user", fmt.Sprintf("%d", targetUserID), auditPayload, ip)
+	return wallet, newTargetBalance, newOwnerBalance, nil
 }
 
 func (s *SubsiteService) AdminAdjustSubsiteWallet(

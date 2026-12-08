@@ -159,7 +159,7 @@
       </div>
     </BaseDialog>
 
-    <!-- Sub-User Direct Commission Balance Transfer Dialog -->
+    <!-- Sub-User Direct Balance Transfer Dialog -->
     <BaseDialog
       :show="showUserTransferDialog"
       :title="`${t('subsite.workspace.users.transferTitle')} · ${transferTargetUser?.email || ''}`"
@@ -167,8 +167,25 @@
     >
       <div class="space-y-3">
         <div>
+          <label for="sub-user-transfer-source" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.transferFundingSource') }}</label>
+          <select id="sub-user-transfer-source" v-model="subUserTransferForm.funding_source" class="input w-full">
+            <option value="wallet">
+              {{ t('subsite.workspace.users.transferFundingWallet', { balance: formatCurrency(availableCommissionBalance) }) }}
+            </option>
+            <option value="balance">
+              {{ t('subsite.workspace.users.transferFundingBalance', { balance: formatCurrency(ownerMainBalance) }) }}
+            </option>
+          </select>
+          <p class="mt-1 text-xs text-[var(--muted)]">
+            {{ t('subsite.workspace.users.transferSourceBalanceHint', { balance: formatCurrency(selectedTransferSourceBalance) }) }}
+          </p>
+          <p v-if="isTransferSourceInsufficient" class="mt-1 text-xs" style="color: var(--danger);">
+            {{ t('subsite.workspace.users.transferInsufficientBalance') }}
+          </p>
+        </div>
+        <div>
           <label for="sub-user-transfer-amount" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.transferAmount') }}</label>
-          <input id="sub-user-transfer-amount" v-model.number="subUserTransferForm.amount" type="number" min="0.01" step="1" class="input w-full" />
+          <input id="sub-user-transfer-amount" v-model.number="subUserTransferForm.amount" type="number" min="0.01" step="0.01" class="input w-full" />
         </div>
         <div>
           <label for="sub-user-transfer-note" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.transferNote') }}</label>
@@ -177,7 +194,12 @@
       </div>
       <template #footer>
         <button type="button" class="btn btn-secondary" @click="showUserTransferDialog = false">{{ t('subsite.common.cancel') }}</button>
-        <button type="button" class="btn btn-primary" :disabled="saving || subUserTransferForm.amount <= 0" @click="submitSubUserTransfer">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="saving || subUserTransferForm.amount <= 0 || isTransferSourceInsufficient"
+          @click="submitSubUserTransfer"
+        >
           {{ t('subsite.common.confirm') }}
         </button>
       </template>
@@ -286,7 +308,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -299,11 +321,13 @@ import subsiteAdminAPI, {
   type SubsiteUserReclaimableView,
 } from '@/api/subsiteAdmin'
 import { useAppStore } from '@/stores/app'
-import { extractApiErrorMessage } from '@/utils/apiError'
+import { useAuthStore } from '@/stores/auth'
+import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import { formatCurrency } from '@/utils/format'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const authStore = useAuthStore()
 const { overview, isReadOnly, loadOverview, userStatusLabel } = useSubsiteWorkspace()
 
 const saving = ref(false)
@@ -313,7 +337,21 @@ const userSearch = ref('')
 
 const showUserTransferDialog = ref(false)
 const transferTargetUser = ref<SubsiteDownstreamUserItem | null>(null)
-const subUserTransferForm = reactive({ amount: 10, note: '' })
+const subUserTransferForm = reactive({
+  amount: 10,
+  note: '',
+  funding_source: 'wallet' as 'wallet' | 'balance',
+})
+const availableCommissionBalance = computed(() => Number(overview.value?.wallet?.available_commission ?? 0))
+const ownerMainBalance = computed(() => Number(authStore.user?.balance ?? 0))
+const selectedTransferSourceBalance = computed(() =>
+  subUserTransferForm.funding_source === 'balance'
+    ? ownerMainBalance.value
+    : availableCommissionBalance.value,
+)
+const isTransferSourceInsufficient = computed(
+  () => subUserTransferForm.amount > 0 && subUserTransferForm.amount > selectedTransferSourceBalance.value + 0.0001,
+)
 
 const showReclaimBalanceDialog = ref(false)
 const showReclaimBonusDialog = ref(false)
@@ -404,7 +442,10 @@ async function removeUserCustomRate(groupId: number): Promise<void> {
 
 function openUserTransferDialog(u: SubsiteDownstreamUserItem): void {
   transferTargetUser.value = u
-  subUserTransferForm.amount = 10
+  const useMainBalance = availableCommissionBalance.value < 0.01 && ownerMainBalance.value > 0
+  subUserTransferForm.funding_source = useMainBalance ? 'balance' : 'wallet'
+  const sourceBal = useMainBalance ? ownerMainBalance.value : availableCommissionBalance.value
+  subUserTransferForm.amount = sourceBal > 0 && sourceBal < 10 ? Math.floor(sourceBal * 100) / 100 : 10
   subUserTransferForm.note = ''
   showUserTransferDialog.value = true
 }
@@ -417,12 +458,23 @@ async function submitSubUserTransfer(): Promise<void> {
       transferTargetUser.value.id,
       subUserTransferForm.amount,
       subUserTransferForm.note,
+      subUserTransferForm.funding_source,
     )
     appStore.showSuccess(t('subsite.workspace.users.transferSuccess', { balance: formatCurrency(res.new_target_balance) }))
     showUserTransferDialog.value = false
-    await Promise.all([loadOverview(), loadOwnerUsers(1)])
+    await Promise.all([
+      loadOverview(),
+      loadOwnerUsers(1),
+      authStore.refreshUser().catch(() => undefined),
+    ])
   } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, 'Failed to transfer balance'))
+    const code = extractApiErrorCode(err)
+    const rawMsg = extractApiErrorMessage(err, 'Failed to transfer balance')
+    if (code === 'INSUFFICIENT_BALANCE' || /insufficient.*balance/i.test(rawMsg)) {
+      appStore.showError(t('subsite.workspace.users.transferInsufficientBalance'))
+    } else {
+      appStore.showError(rawMsg)
+    }
   } finally {
     saving.value = false
   }
@@ -459,7 +511,11 @@ async function submitReclaimBalance(): Promise<void> {
       }),
     )
     showReclaimBalanceDialog.value = false
-    await Promise.all([loadOverview(), loadOwnerUsers(1)])
+    await Promise.all([
+      loadOverview(),
+      loadOwnerUsers(1),
+      authStore.refreshUser().catch(() => undefined),
+    ])
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to reclaim balance'))
   } finally {

@@ -747,7 +747,10 @@ export default {
       totalRecharged: 'Total Recharged',
       roles: {
         admin: 'Admin',
-        user: 'User'
+        user: 'User',
+        main_user: 'Main User',
+        subsite_owner: 'Subsite Owner',
+        subsite_user: 'Subsite User'
       },
       // Settings Dropdowns
       filterSettings: 'Filter Settings',

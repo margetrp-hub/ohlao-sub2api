@@ -22,13 +22,15 @@
             </div>
 
             <!-- Role Filter (visible when enabled) -->
-            <div v-if="visibleFilters.has('role')" class="w-full sm:w-32">
+            <div v-if="visibleFilters.has('role')" class="w-full sm:w-36">
               <Select
                 v-model="filters.role"
                 :options="[
                   { value: '', label: t('admin.users.allRoles') },
-                  { value: 'admin', label: t('admin.users.admin') },
-                  { value: 'user', label: t('admin.users.user') }
+                  { value: 'admin', label: t('admin.users.roles.admin') },
+                  { value: 'main_user', label: t('admin.users.roles.main_user') },
+                  { value: 'subsite_owner', label: t('admin.users.roles.subsite_owner') },
+                  { value: 'subsite_user', label: t('admin.users.roles.subsite_user') }
                 ]"
                 @change="applyFilter"
               />
@@ -313,10 +315,38 @@
             </div>
           </template>
 
-          <template #cell-role="{ value }">
-            <span :class="['badge', value === 'admin' ? 'badge-purple' : 'badge-gray']">
-              {{ t('admin.users.roles.' + value) }}
-            </span>
+          <template #cell-role="{ value, row }">
+            <div class="flex flex-col items-start gap-0.5">
+              <span
+                :class="[
+                  'badge whitespace-nowrap',
+                  value === 'admin'
+                    ? 'badge-purple'
+                    : row.owned_subsite_id
+                      ? 'badge-warning'
+                      : row.subsite_id
+                        ? 'badge-primary'
+                        : 'badge-gray'
+                ]"
+              >
+                {{
+                  value === 'admin'
+                    ? t('admin.users.roles.admin')
+                    : row.owned_subsite_id
+                      ? t('admin.users.roles.subsite_owner')
+                      : row.subsite_id
+                        ? t('admin.users.roles.subsite_user')
+                        : t('admin.users.roles.main_user')
+                }}
+              </span>
+              <span
+                v-if="value !== 'admin' && (row.owned_subsite_name || row.subsite_name)"
+                class="max-w-[120px] truncate text-[11px] text-gray-500 dark:text-gray-400"
+                :title="row.owned_subsite_name || row.subsite_name"
+              >
+                {{ row.owned_subsite_name || row.subsite_name }}
+              </span>
+            </div>
           </template>
 
           <template #cell-groups="{ row }">

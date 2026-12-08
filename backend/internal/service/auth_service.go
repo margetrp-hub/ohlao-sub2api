@@ -28,6 +28,7 @@ var (
 	ErrInvalidCredentials           = infraerrors.Unauthorized("INVALID_CREDENTIALS", "invalid email or password")
 	ErrUserNotActive                = infraerrors.Forbidden("USER_NOT_ACTIVE", "user is not active")
 	ErrEmailExists                  = infraerrors.Conflict("EMAIL_EXISTS", "email already exists")
+	ErrSubsiteEmailOccupied         = infraerrors.Conflict("SUBSITE_EMAIL_OCCUPIED", "this email is already in use on another site, please use a different email")
 	ErrEmailReserved                = infraerrors.BadRequest("EMAIL_RESERVED", "email is reserved")
 	ErrInvalidToken                 = infraerrors.Unauthorized("INVALID_TOKEN", "invalid token")
 	ErrTokenExpired                 = infraerrors.Unauthorized("TOKEN_EXPIRED", "token has expired")
@@ -237,7 +238,7 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 		return "", nil, ErrServiceUnavailable
 	}
 	if existsEmail {
-		return "", nil, ErrEmailExists
+		return "", nil, s.emailExistsError(ctx, email)
 	}
 	if err := s.validateRegistrationEmailQuota(ctx, email); err != nil {
 		return "", nil, err
@@ -272,7 +273,7 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 		// 优先检查邮箱冲突错误（竞态条件下可能发生）
 		switch {
 		case errors.Is(err, ErrEmailExists):
-			return "", nil, ErrEmailExists
+			return "", nil, s.emailExistsError(ctx, email)
 		case errors.Is(err, ErrEmailDomainRegistrationLimit):
 			return "", nil, ErrEmailDomainRegistrationLimit
 		case errors.Is(err, ErrInvitationCodeInvalid):
@@ -344,7 +345,7 @@ func (s *AuthService) SendVerifyCode(ctx context.Context, email string, locale .
 		return ErrServiceUnavailable
 	}
 	if existsEmail {
-		return ErrEmailExists
+		return s.emailExistsError(ctx, email)
 	}
 	if err := s.validateRegistrationEmailQuota(ctx, email); err != nil {
 		return err
@@ -385,7 +386,7 @@ func (s *AuthService) SendVerifyCodeAsync(ctx context.Context, email string, loc
 	}
 	if existsEmail {
 		logger.LegacyPrintf("service.auth", "[Auth] Email already exists: %s", email)
-		return nil, ErrEmailExists
+		return nil, s.emailExistsError(ctx, email)
 	}
 	if err := s.validateRegistrationEmailQuota(ctx, email); err != nil {
 		return nil, err
@@ -414,6 +415,23 @@ func (s *AuthService) SendVerifyCodeAsync(ctx context.Context, email string, loc
 	return &SendVerifyCodeResult{
 		Countdown: 60, // 60秒倒计时
 	}, nil
+}
+
+// emailExistsError distinguishes same-site duplicate registration (EMAIL_EXISTS)
+// from cross-site email collision (SUBSITE_EMAIL_OCCUPIED) without leaking main-site identity.
+func (s *AuthService) emailExistsError(ctx context.Context, email string) error {
+	tenant, ok := SubsiteTenantFromContext(ctx)
+	if !ok || tenant == nil || !tenant.IsActive() {
+		return ErrEmailExists
+	}
+	if s.userRepo != nil && s.subsiteService != nil {
+		if existing, err := s.userRepo.GetByEmail(ctx, email); err == nil && existing != nil {
+			if userSubID, subErr := s.subsiteService.GetUserSubsiteID(ctx, existing.ID); subErr == nil && userSubID == tenant.ID {
+				return ErrEmailExists
+			}
+		}
+	}
+	return ErrSubsiteEmailOccupied
 }
 
 // VerifyCaptchaForRegister 在注册场景下验证当前启用的验证码。

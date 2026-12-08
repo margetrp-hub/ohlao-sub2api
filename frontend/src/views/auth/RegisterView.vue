@@ -773,11 +773,18 @@ async function handleRegister(): Promise<void> {
 }
 
 function buildRegistrationErrorMessage(error: unknown, fallback: string): string {
-  if (extractApiErrorCode(error) === 'EMAIL_DOMAIN_REGISTRATION_LIMIT') {
+  const code = extractApiErrorCode(error)
+  if (code === 'EMAIL_DOMAIN_REGISTRATION_LIMIT') {
     return t('auth.emailDomainRegistrationLimit')
   }
-  if (extractApiErrorCode(error) === 'EMAIL_BLOCKED') {
+  if (code === 'EMAIL_BLOCKED') {
     return t('auth.errors.EMAIL_BLOCKED')
+  }
+  if (code === 'SUBSITE_EMAIL_OCCUPIED') {
+    return t('auth.errors.SUBSITE_EMAIL_OCCUPIED')
+  }
+  if (code === 'EMAIL_EXISTS') {
+    return t('auth.errors.EMAIL_EXISTS')
   }
   return buildAuthErrorMessage(error, { fallback })
 }

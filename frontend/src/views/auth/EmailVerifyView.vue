@@ -3,6 +3,17 @@
     <div class="pearl-auth-stack">
       <div class="pearl-auth-heading"><h2>{{ t('auth.verifyYourEmail') }}</h2><p v-if="email">{{ t('auth.sendCodeDesc') }}<span class="pearl-auth-success-email">{{ email }}</span></p></div>
       <PearlAuthNotice v-if="!hasRegisterData" tone="info" :title="t('auth.sessionExpired')">{{ t('auth.sessionExpiredDesc') }}</PearlAuthNotice>
+      <div v-else-if="emailConflictCode" class="pearl-auth-form">
+        <PearlAuthNotice v-if="errorMessage">{{ errorMessage }}</PearlAuthNotice>
+        <PearlAuthButton type="button" @click="handleBack">
+          <template #icon><ArrowLeft :size="16" aria-hidden="true" /></template>
+          {{ t('auth.changeEmailAndRegister') }}
+        </PearlAuthButton>
+        <PearlAuthButton v-if="emailConflictCode === 'EMAIL_EXISTS'" type="button" variant="secondary" @click="handleGoLogin">
+          {{ t('auth.goToSignIn') }}
+          <template #trailing><ArrowRight :size="16" aria-hidden="true" /></template>
+        </PearlAuthButton>
+      </div>
       <form v-else @submit.prevent="handleVerify" class="pearl-auth-form" :aria-busy="isLoading">
         <PearlAuthNotice v-if="errorMessage">{{ errorMessage }}</PearlAuthNotice>
         <PearlAuthField id="code" v-model="verifyCode" :label="t('auth.verificationCode')" :hint="t('auth.verificationCodeHint')" :error="errors.code" type="text" required autocomplete="one-time-code" inputmode="numeric" maxlength="6" :disabled="isLoading" placeholder="000000" class="pearl-auth-code-entry" />
@@ -24,7 +35,7 @@
         </PearlAuthButton>
       </form>
     </div>
-    <template #footer><PearlAuthButton variant="quiet" @click="handleBack"><template #icon><ArrowLeft :size="16" aria-hidden="true" /></template>{{ t('auth.backToRegistration') }}</PearlAuthButton></template>
+    <template #footer><PearlAuthButton v-if="!emailConflictCode" variant="quiet" @click="handleBack"><template #icon><ArrowLeft :size="16" aria-hidden="true" /></template>{{ t('auth.backToRegistration') }}</PearlAuthButton></template>
   </AuthLayout>
 </template>
 
@@ -74,6 +85,7 @@ const appStore = useAppStore()
 const isLoading = ref<boolean>(false)
 const isSendingCode = ref<boolean>(false)
 const errorMessage = ref<string>('')
+const emailConflictCode = ref<'' | 'EMAIL_EXISTS' | 'SUBSITE_EMAIL_OCCUPIED'>('')
 const codeSent = ref<boolean>(false)
 const verifyCode = ref<string>('')
 const countdown = ref<number>(0)
@@ -383,6 +395,7 @@ function persistPendingOAuthSession(provider: string, redirect?: string): void {
 async function sendCode(): Promise<void> {
   isSendingCode.value = true
   errorMessage.value = ''
+  emailConflictCode.value = ''
   let requestSucceeded = false
   let captchaProofUsed = false
 
@@ -436,6 +449,10 @@ async function sendCode(): Promise<void> {
 
     showResendTurnstile.value = false
   } catch (error: unknown) {
+    const code = extractApiErrorCode(error)
+    if (code === 'EMAIL_EXISTS' || code === 'SUBSITE_EMAIL_OCCUPIED') {
+      emailConflictCode.value = code
+    }
     errorMessage.value = buildRegistrationErrorMessage(error, t('auth.sendCodeFailed'))
 
     appStore.showError(errorMessage.value)
@@ -600,6 +617,10 @@ async function handleVerify(): Promise<void> {
     // Redirect to dashboard
     await router.push(pendingRedirect.value || '/dashboard')
   } catch (error: unknown) {
+    const code = extractApiErrorCode(error)
+    if (code === 'EMAIL_EXISTS' || code === 'SUBSITE_EMAIL_OCCUPIED') {
+      emailConflictCode.value = code
+    }
     errorMessage.value = buildRegistrationErrorMessage(error, t('auth.verifyFailed'))
 
     appStore.showError(errorMessage.value)
@@ -622,6 +643,12 @@ function handleBack(): void {
   router.push('/register')
 }
 
+function handleGoLogin(): void {
+  sessionStorage.removeItem('register_data')
+  authStore.clearPendingRegistrationPassword?.()
+  router.push('/login')
+}
+
 function buildEmailSuffixNotAllowedMessage(): string {
   const normalizedWhitelist = normalizeRegistrationEmailSuffixWhitelist(
     registrationEmailSuffixWhitelist.value
@@ -639,11 +666,18 @@ function buildEmailSuffixNotAllowedMessage(): string {
 }
 
 function buildRegistrationErrorMessage(error: unknown, fallback: string): string {
-  if (extractApiErrorCode(error) === 'EMAIL_DOMAIN_REGISTRATION_LIMIT') {
+  const code = extractApiErrorCode(error)
+  if (code === 'EMAIL_DOMAIN_REGISTRATION_LIMIT') {
     return t('auth.emailDomainRegistrationLimit')
   }
-  if (extractApiErrorCode(error) === 'EMAIL_BLOCKED') {
+  if (code === 'EMAIL_BLOCKED') {
     return t('auth.errors.EMAIL_BLOCKED')
+  }
+  if (code === 'SUBSITE_EMAIL_OCCUPIED') {
+    return t('auth.errors.SUBSITE_EMAIL_OCCUPIED')
+  }
+  if (code === 'EMAIL_EXISTS') {
+    return t('auth.errors.EMAIL_EXISTS')
   }
   return buildAuthErrorMessage(error, { fallback })
 }
