@@ -190,10 +190,12 @@
           :rows="errorRows"
           :total="errorTotal"
           :loading="errorLoading"
+          :error="errorLoadFailed"
           :page="errorPage"
           :page-size="errorPageSize"
           :visible-column-keys="errVisibleColumnKeys"
           @sort="onErrorSort"
+          @retry="loadErrors"
           @update:page="onErrorPage"
           @update:pageSize="onErrorPageSize"
           @ipGeoBatchFailed="handleIpGeoBatchFailed"
@@ -897,9 +899,11 @@ const resetErrorRows = () => {
   }
 }
 
+const errorLoadFailed = ref(false)
 const loadErrors = async () => {
   const seq = ++errorReqSeq
   errorLoading.value = true
+  errorLoadFailed.value = false
   try {
     const resp = await usageAPI.listMyErrorRequests({
       page: errorPage.value,
@@ -920,6 +924,7 @@ const loadErrors = async () => {
     if (seq !== errorReqSeq) return
     errorRows.value = []
     errorTotal.value = 0
+    errorLoadFailed.value = true
     console.error('[UsageView] loadErrors failed:', error)
     appStore.showError(t('usage.errors.failedToLoad'))
   } finally {

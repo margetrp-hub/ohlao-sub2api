@@ -23,11 +23,22 @@
         </div>
       </div>
     </UiGlowBorder>
+    <!-- 上下文感知 + 意图驱动行动带：仅在检测到缺密钥或低余额时动态浮现，平时零噪音 -->
+    <section v-if="contextAction" class="workspace-intent-banner" :data-tone="contextAction.tone" role="region" :aria-label="contextAction.title">
+      <div class="intent-banner-copy">
+        <strong>{{ contextAction.title }}</strong>
+        <p>{{ contextAction.desc }}</p>
+      </div>
+      <RouterLink :to="contextAction.to" class="btn btn-primary btn-sm intent-banner-cta">
+        <span>{{ contextAction.cta }}</span>
+        <ArrowRight :size="14" aria-hidden="true" />
+      </RouterLink>
+    </section>
     <dl class="workspace-metrics pearl-stagger" :class="{ 'simple-mode': authStore.isSimpleMode }">
       <div class="metric-with-gauge"><dt><Activity :size="14" />{{ t('dashboard.todayRequests') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_requests ?? NaN" :duration="560" /></dd><small>{{ t('common.total') }} {{ stats?.total_requests.toLocaleString() ?? '—' }}</small><PearlMicroGauge class="metric-micro-gauge" mode="spectrum" :values="recentActivitySpark" /></div>
       <div><dt><Layers3 :size="14" />{{ t('dashboard.todayTokens') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_tokens ?? NaN" compact :duration="560" /></dd><small :title="stats?.total_tokens.toLocaleString()">{{ t('dashboard.totalTokens') }} {{ compactNumber(stats?.total_tokens ?? NaN) }}</small></div>
-      <div v-if="!authStore.isSimpleMode"><dt><Wallet :size="14" />{{ t('dashboard.todayCost') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_actual_cost ?? NaN" prefix="$" :precision="4" :duration="560" /></dd><small>{{ t('dashboard.actual') }} · USD</small></div>
-      <div class="metric-with-gauge"><dt><Gauge :size="14" />{{ t('dashboard.performance') }}</dt><dd class="metric-dot-dd"><PearlDotNumber :value="userRpmText" size="md" tone="accent" :aria-label="`RPM ${userRpmText}`" /><span>RPM</span></dd><small :title="stats?.tpm.toLocaleString()">{{ compactNumber(stats?.tpm ?? NaN) }} TPM</small><PearlMicroGauge class="metric-micro-gauge" mode="ruler" :ratio="userRpmRatio" :ideal-ratio="0.7" /></div>
+      <div v-if="!authStore.isSimpleMode"><dt><Wallet :size="14" />{{ t('dashboard.todayCost') }}<PearlHint :title="isZh ? '实际扣费口径' : 'Actual Cost Formula'" :text="isZh ? '实际扣费 = 模型官方基准价 × 所在分组倍率 × 个人/会员折扣；缓存命中 token 按折后价自动减免。' : 'Actual cost = official list price × group multiplier × tier discount, with prompt cache savings applied.'" :label="isZh ? '查看实际扣费说明' : 'Explain actual cost'" /></dt><dd><PearlAnimatedNumber :value="stats?.today_actual_cost ?? NaN" prefix="$" :precision="4" :duration="560" /></dd><small>{{ t('dashboard.actual') }} · USD</small></div>
+      <div class="metric-with-gauge"><dt><Gauge :size="14" />{{ t('dashboard.performance') }}<PearlHint align="right" :title="isZh ? '实时吞吐速率' : 'Live Throughput'" :text="isZh ? 'RPM 为近 1 分钟每分钟请求次数，TPM 为每分钟消耗 Token 总量，用于衡量当前调用活跃度。' : 'RPM tracks requests per minute and TPM tracks tokens per minute over the recent window.'" :label="isZh ? '查看 RPM/TPM 说明' : 'Explain RPM and TPM'" /></dt><dd class="metric-dot-dd"><PearlDotNumber :value="userRpmText" size="md" tone="accent" :aria-label="`RPM ${userRpmText}`" /><span>RPM</span></dd><small :title="stats?.tpm.toLocaleString()">{{ compactNumber(stats?.tpm ?? NaN) }} TPM</small><PearlMicroGauge class="metric-micro-gauge" mode="ruler" :ratio="userRpmRatio" :ideal-ratio="0.7" /></div>
     </dl>
     <div class="workspace-overview">
       <div class="workspace-primary">
@@ -75,7 +86,7 @@
         </section>
         <section class="account-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ t('workbench.account') }}</h2><KeyRound :size="15" /></div>
-          <dl class="account-facts"><div><dt>{{ t('dashboard.apiKeys') }}</dt><dd>{{ stats?.active_api_keys ?? '—' }} / {{ stats?.total_api_keys ?? '—' }}</dd></div><div><dt>{{ t('workbench.concurrency') }}</dt><dd>{{ user?.concurrency ?? '—' }}</dd></div><div><dt>{{ t('workbench.rpm') }}</dt><dd>{{ user?.rpm_limit || t('workbench.unlimited') }}</dd></div></dl>
+          <dl class="account-facts"><div><dt>{{ t('dashboard.apiKeys') }}</dt><dd>{{ stats?.active_api_keys ?? '—' }} / {{ stats?.total_api_keys ?? '—' }}</dd></div><div><dt class="inline-flex items-center gap-1">{{ t('workbench.concurrency') }}<PearlHint align="right" :text="isZh ? '允许同时进行中的最大在飞请求数，超限时新请求会返回 429 并提示稍后重试。' : 'Maximum concurrent in-flight requests allowed before 429 throttling applies.'" :label="isZh ? '查看并发说明' : 'Explain concurrency'" /></dt><dd>{{ user?.concurrency ?? '—' }}</dd></div><div><dt class="inline-flex items-center gap-1">{{ t('workbench.rpm') }}<PearlHint align="right" :text="isZh ? '账户级每分钟最大请求数限制；显示“无限制”表示仅受上游渠道实时容量约束。' : 'Account-level requests-per-minute cap; Unlimited means no extra account throttle.'" :label="isZh ? '查看 RPM 限制说明' : 'Explain RPM limit'" /></dt><dd>{{ user?.rpm_limit || t('workbench.unlimited') }}</dd></div></dl>
           <RouterLink to="/keys" class="section-link">{{ t('workbench.manageKeys') }}<ArrowUpRight :size="13" /></RouterLink>
         </section>
         <section v-if="!authStore.isSimpleMode" class="account-card subscriptions-card" data-pearl-spotlight>
@@ -103,6 +114,10 @@
     <details v-if="stats" class="workspace-details"><summary>{{ t('workbench.details') }}</summary><div class="details-body"><PearlWorkspaceDetails :stats="stats" :platform-quotas="platformQuotas" :simple="authStore.isSimpleMode" /></div></details>
     <BaseDialog :show="showBonusLedger" :title="isZh ? '分站赠金收支明细' : 'Subsite Bonus Ledger'" width="wide" @close="showBonusLedger = false">
       <div v-if="bonusLedgerLoading" class="py-8 text-center text-xs text-[var(--muted)]" role="status">{{ t('common.loading') }}</div>
+      <div v-else-if="bonusLedgerError" class="flex flex-col items-center gap-3 py-8 text-center text-xs" role="alert">
+        <p class="text-[var(--danger)]">{{ bonusLedgerError }}</p>
+        <button type="button" class="btn btn-secondary btn-xs" @click="openBonusLedgerModal">{{ isZh ? '重新加载' : 'Retry' }}</button>
+      </div>
       <div v-else-if="!bonusLedgerItems.length" class="py-8 text-center text-xs text-[var(--muted)]">{{ isZh ? '暂无赠金流水' : 'No bonus ledger entries' }}</div>
       <div v-else tabindex="0" role="region" :aria-label="isZh ? '分站赠金流水' : 'Bonus ledger'" class="overflow-x-auto">
         <table class="min-w-full divide-y divide-[var(--border)] text-left text-xs">
@@ -148,6 +163,7 @@ import PearlAnimatedNumber from '@/ui/pearl/components/primitives/PearlAnimatedN
 import PearlDotNumber from '@/ui/pearl/components/primitives/PearlDotNumber.vue'
 import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
 import PearlMicroGauge from '@/ui/pearl/components/primitives/PearlMicroGauge.vue'
+import PearlHint from '@/ui/pearl/components/primitives/PearlHint.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -221,7 +237,32 @@ const recentActivitySpark = computed(() =>
 const bonusWallets = ref<SubsiteBonusWalletView[]>([])
 const showBonusLedger = ref(false)
 const bonusLedgerLoading = ref(false)
+const bonusLedgerError = ref('')
 const bonusLedgerItems = ref<SubsiteBonusLedgerItem[]>([])
+
+const contextAction = computed(() => {
+  if (props.stats && props.stats.active_api_keys === 0) {
+    return {
+      tone: 'accent',
+      title: isZh.value ? '还没有启用中的 API 密钥' : 'No active API key yet',
+      desc: isZh.value ? '3 秒生成首枚密钥即可将上方接口地址接入 Claude Code / Codex / OpenAI SDK。' : 'Create your first API key to start calling models right away.',
+      cta: isZh.value ? '立即创建首枚密钥' : 'Create First Key',
+      to: '/keys?action=create',
+    }
+  }
+  const bal = user.value?.balance
+  const hasSubs = subscriptions.activeSubscriptions.length > 0
+  if (!authStore.isSimpleMode && typeof bal === 'number' && bal < 2 && !hasSubs && appStore.cachedPublicSettings?.payment_enabled !== false) {
+    return {
+      tone: 'warning',
+      title: isZh.value ? `当前可用余额偏低（$${bal.toFixed(2)}）` : `Low available balance ($${bal.toFixed(2)})`,
+      desc: isZh.value ? '建议提前补充余额，避免高并发调用或长上下文任务中途因余额不足中断。' : 'Top up ahead of time so active requests are not interrupted.',
+      cta: isZh.value ? '快速充值 ¥100' : 'Quick Top Up',
+      to: '/purchase?amount=100',
+    }
+  }
+  return null
+})
 
 function bonusActionLabel(action: string): string {
   if (!isZh.value) return action
@@ -244,12 +285,14 @@ async function openBonusLedgerModal(): Promise<void> {
   showBonusLedger.value = true
   if (typeof listMyBonusLedger !== 'function') return
   bonusLedgerLoading.value = true
+  bonusLedgerError.value = ''
   try {
     const subsiteId = bonusWallets.value[0]?.subsite_id
     const res = await listMyBonusLedger({ page: 1, page_size: 30, ...(subsiteId ? { subsite_id: subsiteId } : {}) })
     bonusLedgerItems.value = res.items || []
   } catch {
     bonusLedgerItems.value = []
+    bonusLedgerError.value = isZh.value ? '加载赠金流水失败，请稍后重试' : 'Failed to load bonus ledger'
   } finally {
     bonusLedgerLoading.value = false
   }
@@ -265,6 +308,13 @@ onMounted(() => {
 
 <style scoped>
 .pearl-workspace{display:grid;gap:11px;min-width:0;color:var(--text)}
+.workspace-intent-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.workspace-intent-banner[data-tone='warning']{border-color:color-mix(in srgb,var(--warning,#d97706) 36%,var(--border));background:color-mix(in srgb,var(--warning,#d97706) 8%,var(--surface))}
+.intent-banner-copy{min-width:0}
+.intent-banner-copy strong{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
+.intent-banner-copy p{margin:2px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.intent-banner-cta{flex:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+@media(max-width:640px){.workspace-intent-banner{flex-direction:column;align-items:flex-start}}
 .workspace-heading,.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .eyebrow{color:var(--muted);font-size:12px;font-weight:550;letter-spacing:.15em;margin-bottom:2px}
 .workspace-heading h1{font-family:var(--font-display);font-size:clamp(20px,1.8vw,24px);font-weight:560;letter-spacing:-.035em;line-height:1.2;overflow-wrap:anywhere}

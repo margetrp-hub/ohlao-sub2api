@@ -26,7 +26,13 @@ watch(denied, blocked => {
 
 <template>
   <template v-if="!denied">
-    <WorkspaceShell v-if="inWorkspace" :key="identity"><RouterView /></WorkspaceShell>
+    <WorkspaceShell v-if="inWorkspace" :key="identity">
+      <RouterView v-slot="{ Component, route: currentRoute }">
+        <Transition name="pearl-view" mode="out-in">
+          <component :is="Component" :key="currentRoute.path" />
+        </Transition>
+      </RouterView>
+    </WorkspaceShell>
     <AuthShell v-else-if="route.meta.authLayout" :route-key="route.path" />
     <RouterView v-else />
   </template>

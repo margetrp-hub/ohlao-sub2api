@@ -7,11 +7,13 @@
         :columns="columns"
         :data="rows"
         :loading="loading"
+        :error="error"
         clickable-rows
         server-side-sort
         default-sort-key="created_at"
         default-sort-order="desc"
         @sort="onSort"
+        @retry="emit('retry')"
         @rowClick="(row) => openDetail(row.id)"
       >
         <template #cell-model="{ row }">
@@ -144,6 +146,7 @@ const props = defineProps<{
   rows: UserErrorRequest[]
   total: number
   loading: boolean
+  error?: boolean
   page: number
   pageSize: number
   /** 列设置:仅显示这些 key 的列;不传则全显(key 须与 allColumns 一致) */
@@ -154,6 +157,7 @@ const emit = defineEmits<{
   (e: 'update:page', v: number): void
   (e: 'update:pageSize', v: number): void
   (e: 'ipGeoBatchFailed'): void
+  (e: 'retry'): void
   (e: 'sort', sortBy: string, sortOrder: 'asc' | 'desc'): void
 }>()
 

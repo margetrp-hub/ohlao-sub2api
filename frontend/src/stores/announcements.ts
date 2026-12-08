@@ -95,15 +95,34 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     const existing = readRequests.get(id)
     if (existing) return existing
     const session = sessionGeneration
+    // 乐观更新：先即时标记为已读，失败时精确回滚
+    const item = announcements.value.find(announcement => announcement.id === id)
+    const prevReadAt = item?.read_at
+    const prevPopupReadAt = currentPopup.value?.id === id ? currentPopup.value.read_at : undefined
+    const optimisticReadAt = new Date().toISOString()
+    if (item && !item.read_at) item.read_at = optimisticReadAt
+    if (currentPopup.value?.id === id && !currentPopup.value.read_at) {
+      currentPopup.value.read_at = optimisticReadAt
+    }
+
     const request: Promise<boolean> = announcementsAPI.markRead(id).then(() => {
       if (session !== sessionGeneration) return false
       const readAt = new Date().toISOString()
       confirmedReadAt.set(id, readAt)
-      const item = announcements.value.find(announcement => announcement.id === id)
-      if (item) item.read_at = readAt
+      const latest = announcements.value.find(announcement => announcement.id === id)
+      if (latest) latest.read_at = readAt
       if (currentPopup.value?.id === id) currentPopup.value.read_at = readAt
       popupQueue.value = popupQueue.value.filter(announcement => announcement.id !== id)
       return true
+    }).catch((err) => {
+      if (session === sessionGeneration) {
+        const latest = announcements.value.find(announcement => announcement.id === id)
+        if (latest && !confirmedReadAt.has(id)) latest.read_at = prevReadAt
+        if (currentPopup.value?.id === id && prevPopupReadAt !== undefined && !confirmedReadAt.has(id)) {
+          currentPopup.value.read_at = prevPopupReadAt
+        }
+      }
+      throw err
     }).finally(() => {
       if (readRequests.get(id) === request) readRequests.delete(id)
     })

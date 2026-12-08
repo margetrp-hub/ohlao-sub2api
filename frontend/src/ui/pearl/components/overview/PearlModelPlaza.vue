@@ -1,11 +1,11 @@
 <template>
   <section ref="plazaRoot" class="pearl-model-plaza" :aria-busy="loading">
     <header class="plaza-heading">
-      <div><p class="eyebrow">MODEL LIBRARY</p><h1 ref="pageTitle" tabindex="-1">{{ selected ? selected.label : t('modelPlaza.title') }}</h1></div>
+      <div><p class="eyebrow">MODEL LIBRARY</p><h1 ref="pageTitle" tabindex="-1" class="inline-flex items-center gap-1.5">{{ selected ? selected.label : t('modelPlaza.title') }}<PearlHint align="left" title="透明计费公式" text="实际扣费 = 官方基准单价 × 所在分组倍率 × 个人/会员折扣；缓存命中 Token 按更低折后价实时结算。" label="查看计费倍率公式" /></h1></div>
       <div class="plaza-heading-actions">
       <button v-if="comparisonEntries.length" type="button" class="back-button comparison-jump" @click="focusComparison"><Layers3 :size="14" />比价 {{ comparisonEntries.length }}</button>
       <button v-if="selected" ref="backButton" type="button" class="back-button" @click="backToPlatforms"><ArrowLeft :size="15" />全部平台</button>
-      <label v-else class="platform-search"><Search :size="15" /><input v-model="search" type="search" placeholder="搜索平台、模型或分组" aria-label="搜索平台、模型或分组" /></label>
+      <label v-else class="platform-search"><Search :size="15" /><input v-model="search" data-search-input type="search" placeholder="搜索平台、模型或分组 (/)" aria-label="搜索平台、模型或分组" /></label>
       </div>
     </header>
     <div v-if="response && (loading || error)" class="plaza-update-state" :role="error ? 'alert' : 'status'">
@@ -93,6 +93,7 @@ import ModelPlazaContent from '@/components/modelPlaza/ModelPlazaContent.vue'
 import PlazaModelCard from '@/components/modelPlaza/PlazaModelCard.vue'
 import { aggregateModelCards, type ModelCard, type ModelOffer } from '@/components/modelPlaza/modelCards'
 import PearlModelComparison, { type ModelComparisonEntry } from './PearlModelComparison.vue'
+import PearlHint from '@/ui/pearl/components/primitives/PearlHint.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { ModelPlazaResponse } from '@/api/modelPlaza'
 import type { GroupPlatform } from '@/types'

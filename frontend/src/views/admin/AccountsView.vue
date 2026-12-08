@@ -497,6 +497,7 @@
     />
     <TempUnschedStatusModal :show="showTempUnsched" :account="tempUnschedAcc" @close="showTempUnsched = false" @reset="handleTempUnschedReset" />
     <ConfirmDialog :show="showDeleteDialog" :title="t('admin.accounts.deleteAccount')" :message="t('admin.accounts.deleteConfirm', { name: deletingAcc?.name })" :confirm-text="t('common.delete')" :cancel-text="t('common.cancel')" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
+    <ConfirmDialog :show="bulkConfirmDialog.show" :title="bulkConfirmDialog.title" :message="bulkConfirmDialog.message" :confirm-text="bulkConfirmDialog.confirmText" :cancel-text="t('common.cancel')" :danger="bulkConfirmDialog.danger" @confirm="confirmBulkAction" @cancel="bulkConfirmDialog.show = false" />
     <ConfirmDialog :show="showCreateShadowDialog" :title="t('admin.accounts.createSparkShadow')" :message="t('admin.accounts.createSparkShadowConfirm', { name: creatingShadowAcc?.name })" @confirm="confirmCreateSparkShadow" @cancel="showCreateShadowDialog = false" />
     <ConfirmDialog :show="showExportDataDialog" :title="t('admin.accounts.dataExport')" :message="t('admin.accounts.dataExportConfirmMessage')" :confirm-text="t('admin.accounts.dataExportConfirm')" :cancel-text="t('common.cancel')" @confirm="handleExportData" @cancel="showExportDataDialog = false">
       <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -570,7 +571,8 @@ import { getFloatingPanelPosition } from '@/utils/floatingPanel'
 import { formatMultiplier } from '@/utils/formatters'
 import type { Account, AccountListItem, AccountPlatform, AccountSchedulerGroupScore, AccountType, AccountUsageInfo, Proxy as AccountProxy, AdminGroup, WindowStats, ClaudeModel, UpstreamBillingProbeSnapshot } from '@/types'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const appStore = useAppStore()
 const authStore = useAuthStore()
 
@@ -1967,31 +1969,65 @@ const toggleSelectAllVisible = (event: Event) => {
   const target = event.target as HTMLInputElement
   toggleVisible(target.checked)
 }
-const handleBulkDelete = async () => {
+const bulkConfirmDialog = reactive({
+  show: false,
+  title: '',
+  message: '',
+  confirmText: '',
+  danger: false,
+  onConfirm: null as null | (() => Promise<void>),
+})
+
+const openBulkConfirm = (opts: { title: string; message: string; confirmText?: string; danger?: boolean; onConfirm: () => Promise<void> }) => {
+  bulkConfirmDialog.title = opts.title
+  bulkConfirmDialog.message = opts.message
+  bulkConfirmDialog.confirmText = opts.confirmText || t('common.confirm')
+  bulkConfirmDialog.danger = Boolean(opts.danger)
+  bulkConfirmDialog.onConfirm = opts.onConfirm
+  bulkConfirmDialog.show = true
+}
+
+const confirmBulkAction = async () => {
+  const fn = bulkConfirmDialog.onConfirm
+  bulkConfirmDialog.show = false
+  bulkConfirmDialog.onConfirm = null
+  if (fn) await fn()
+}
+
+const handleBulkDelete = () => {
   const accountIds = [...selIds.value]
-  if (!confirm(t('admin.accounts.bulkActions.confirmDelete', { count: accountIds.length }))) return
-  try {
-    const result = await adminAPI.accounts.batchDelete(accountIds)
-    if (result.failed > 0) {
-      appStore.showError(t('admin.accounts.bulkActions.partialSuccess', {
-        success: result.success,
-        failed: result.failed
-      }))
-      setSelectedIds(result.failed_ids?.length ? result.failed_ids : accountIds)
-    } else {
-      appStore.showSuccess(t('admin.accounts.bulkActions.deleteSuccess', { count: result.success }))
-      clearSelection()
-    }
-    await reload()
-  } catch (error) {
-    console.error('Failed to bulk delete accounts:', error)
-    appStore.showError(String(error))
-  }
+  if (!accountIds.length) return
+  openBulkConfirm({
+    title: isZh.value ? '批量删除账号' : 'Bulk Delete Accounts',
+    message: t('admin.accounts.bulkActions.confirmDelete', { count: accountIds.length }),
+    confirmText: t('common.delete'),
+    danger: true,
+    onConfirm: async () => {
+      try {
+        const result = await adminAPI.accounts.batchDelete(accountIds)
+        if (result.failed > 0) {
+          appStore.showError(t('admin.accounts.bulkActions.partialSuccess', {
+            success: result.success,
+            failed: result.failed
+          }))
+          setSelectedIds(result.failed_ids?.length ? result.failed_ids : accountIds)
+        } else {
+          appStore.showSuccess(t('admin.accounts.bulkActions.deleteSuccess', { count: result.success }))
+          clearSelection()
+        }
+        await reload()
+      } catch (error) {
+        console.error('Failed to bulk delete accounts:', error)
+        appStore.showError(String(error))
+      }
+    },
+  })
 }
 const handleBulkResetStatus = async () => {
-  if (!confirm(t('common.confirm'))) return
+  const accountIds = [...selIds.value]
+  if (!accountIds.length) return
   try {
-    const result = await adminAPI.accounts.batchClearError(selIds.value)
+    const result = await adminAPI.accounts.batchClearError(accountIds)
     if (result.failed > 0) {
       appStore.showError(t('admin.accounts.bulkActions.partialSuccess', { success: result.success, failed: result.failed }))
     } else {
@@ -2005,8 +2041,8 @@ const handleBulkResetStatus = async () => {
   }
 }
 const handleBulkRefreshToken = async () => {
-  if (!confirm(t('common.confirm'))) return
   const accountIds = [...selIds.value]
+  if (!accountIds.length) return
   try {
     const result = await adminAPI.accounts.batchRefresh(accountIds)
     if (result.failed > 0) {
@@ -2563,15 +2599,51 @@ const confirmCreateSparkShadow = async () => {
   }
 }
 const handleDelete = (a: Account) => { deletingAcc.value = a; showDeleteDialog.value = true }
-const confirmDelete = async () => { if(!deletingAcc.value) return; try { await adminAPI.accounts.delete(deletingAcc.value.id); showDeleteDialog.value = false; deletingAcc.value = null; reload() } catch (error) { console.error('Failed to delete account:', error) } }
+const confirmDelete = async () => {
+  if (!deletingAcc.value) return
+  const target = deletingAcc.value
+  try {
+    await adminAPI.accounts.delete(target.id)
+    showDeleteDialog.value = false
+    deletingAcc.value = null
+    appStore.showSuccess(isZh.value ? `已删除账号「${target.name}」` : `Deleted account "${target.name}"`)
+    reload()
+  } catch (error: any) {
+    console.error('Failed to delete account:', error)
+    appStore.showError(error?.response?.data?.message || error?.message || t('common.error'))
+  }
+}
 const handleToggleSchedulable = async (a: Account) => {
-  const nextSchedulable = !a.schedulable
+  const prevSchedulable = a.schedulable
+  const nextSchedulable = !prevSchedulable
+  // 乐观更新：瞬间切换调度开关，失败精准回滚，成功提供 5 秒可撤销 Toast
+  updateSchedulableInList([a.id], nextSchedulable)
   togglingSchedulable.value = a.id
   try {
     const updated = await adminAPI.accounts.setSchedulable(a.id, nextSchedulable)
-    updateSchedulableInList([a.id], updated?.schedulable ?? nextSchedulable)
+    const committed = updated?.schedulable ?? nextSchedulable
+    updateSchedulableInList([a.id], committed)
     enterAutoRefreshSilentWindow()
+    appStore.showUndoToast({
+      type: 'success',
+      message: isZh.value
+        ? `已${committed ? '开启' : '暂停'}账号「${a.name}」调度`
+        : `${committed ? 'Enabled' : 'Paused'} scheduling for "${a.name}"`,
+      duration: 5000,
+      onUndo: async () => {
+        updateSchedulableInList([a.id], prevSchedulable)
+        try {
+          await adminAPI.accounts.setSchedulable(a.id, prevSchedulable)
+          enterAutoRefreshSilentWindow()
+          appStore.showInfo(isZh.value ? `已撤销「${a.name}」调度变更` : `Reverted scheduling for "${a.name}"`)
+        } catch {
+          updateSchedulableInList([a.id], committed)
+          appStore.showError(t('admin.accounts.failedToToggleSchedulable'))
+        }
+      },
+    })
   } catch (error) {
+    updateSchedulableInList([a.id], prevSchedulable)
     console.error('Failed to toggle schedulable:', error)
     appStore.showError(t('admin.accounts.failedToToggleSchedulable'))
   } finally {

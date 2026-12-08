@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
-  Activity, ArrowRight, BookOpen, Check, Copy, CreditCard, Gauge, Globe, KeyRound, Layers3,
-  MessageSquare, Moon, Palette, Search, Server, Settings, ShieldAlert, Sparkles, Sun, Users, Wallet, X
+  Activity, ArrowRight, Bell, BookOpen, Check, Copy, CreditCard, Gauge, Globe, KeyRound, Languages, Layers3,
+  MessageSquare, Moon, Palette, Plus, RefreshCw, Search, Server, Settings, ShieldAlert, Sparkles, Sun, Users, Wallet, X
 } from '@lucide/vue'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useAnnouncementStore } from '@/stores/announcements'
 import { apiClient } from '@/api/client'
 import { useSubsiteWorkspaceAccess } from '@/composables/useSubsiteWorkspaceAccess'
+import { runViewTransition } from '@/utils/viewTransition'
+import { setLocale } from '@/i18n'
 import {
   pearlDark,
   pearlDecoration,
@@ -25,20 +28,25 @@ import {
 } from '../appearance'
 
 const open = defineModel<boolean>('open', { default: false })
+const route = useRoute()
 const router = useRouter()
 const app = useAppStore()
 const auth = useAuthStore()
+const announcementStore = useAnnouncementStore()
 const { canUseSubsiteWorkspace } = useSubsiteWorkspaceAccess()
 const { locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+
+type CommandGroup = 'context' | 'intent' | 'model' | 'user' | 'admin' | 'appearance'
 
 interface CommandItem {
   id: string
   label: string
   hint: string
-  group: 'admin' | 'user' | 'action' | 'model'
+  group: CommandGroup
   keywords: string
   icon: unknown
+  secondary?: boolean
   run: () => void
 }
 
@@ -50,7 +58,9 @@ interface PlazaSearchEntry {
 
 const query = ref('')
 const activeIndex = ref(0)
+const showAllAppearance = ref(false)
 const inputRef = ref<HTMLInputElement | null>(null)
+const listRef = ref<HTMLElement | null>(null)
 const liveModels = ref<PlazaSearchEntry[]>([])
 
 let plazaCache: PlazaSearchEntry[] | null = null
@@ -121,9 +131,13 @@ watch(
 
 const commands = computed<CommandItem[]>(() => {
   const zh = isZh.value
-  const go = (path: string) => () => {
+  const currentPath = route.path
+  const go = (target: string | { path: string; query?: Record<string, string> }) => () => {
     open.value = false
-    void router.push(path)
+    void router.push(target)
+  }
+  const emitIntent = (action: string, payload?: Record<string, unknown>) => {
+    window.dispatchEvent(new CustomEvent('pearl:intent', { detail: { action, ...payload } }))
   }
   const copyEndpoint = (url: string, label: string) => () => {
     open.value = false
@@ -137,7 +151,168 @@ const commands = computed<CommandItem[]>(() => {
       app.showInfo(url)
     }
   }
+
+  // 上下文感知：根据当前所在路由置顶最相关的当前页动作
+  const contextItems: CommandItem[] = []
+  if (currentPath === '/keys') {
+    contextItems.push({
+      id: 'ctx-create-key',
+      label: zh ? '在此页新建 API 密钥' : 'Create API Key Here',
+      hint: zh ? '当前页 · 立即打开创建弹窗' : 'Current page',
+      group: 'context',
+      keywords: 'create key new token 新建 密钥 令牌 创建',
+      icon: Plus,
+      run: () => {
+        open.value = false
+        emitIntent('create-key')
+      },
+    })
+  } else if (currentPath === '/purchase') {
+    contextItems.push(
+      {
+        id: 'ctx-topup-100',
+        label: zh ? '快捷选中充值 ¥100' : 'Quick select 100 top-up',
+        hint: zh ? '当前页 · 自动预填金额' : 'Current page',
+        group: 'context',
+        keywords: '100 recharge topup 充值 快速',
+        icon: CreditCard,
+        run: () => {
+          open.value = false
+          emitIntent('select-amount', { amount: 100 })
+        },
+      },
+      {
+        id: 'ctx-my-orders',
+        label: zh ? '查看我的充值订单' : 'View My Orders',
+        hint: '/orders',
+        group: 'context',
+        keywords: 'orders history 订单 记录',
+        icon: Wallet,
+        run: go('/orders'),
+      },
+    )
+  } else if (currentPath === '/redeem') {
+    contextItems.push({
+      id: 'ctx-focus-redeem',
+      label: zh ? '立即输入兑换码' : 'Focus Redeem Input',
+      hint: zh ? '当前页' : 'Current page',
+      group: 'context',
+      keywords: 'redeem focus code 兑换 卡密 输入',
+      icon: Wallet,
+      run: () => {
+        open.value = false
+        emitIntent('focus-redeem')
+      },
+    })
+  }
+  contextItems.push({
+    id: 'ctx-reload-page',
+    label: zh ? '刷新当前页面数据' : 'Reload Current Page',
+    hint: currentPath,
+    group: 'context',
+    keywords: 'refresh reload sync 刷新 重载 同步',
+    icon: RefreshCw,
+    run: () => {
+      open.value = false
+      window.location.reload()
+    },
+  })
+
+  // 意图驱动业务指令（直达核心高频工作流）
+  const intentItems: CommandItem[] = [
+    ...(currentPath !== '/keys'
+      ? [{
+          id: 'intent-create-key',
+          label: zh ? '新建 API 密钥' : 'Create New API Key',
+          hint: zh ? '意图直达 · /keys' : 'Intent · /keys',
+          group: 'intent' as const,
+          keywords: 'create key new api token key 新建 创建 密钥 令牌 接入',
+          icon: Plus,
+          run: go({ path: '/keys', query: { action: 'create' } }),
+        }]
+      : []),
+    ...(app.cachedPublicSettings?.payment_enabled !== false
+      ? [{
+          id: 'intent-topup-100',
+          label: zh ? '快速充值 ¥100' : 'Quick Top Up 100',
+          hint: zh ? '意图直达 · 预填金额' : 'Intent · Pre-filled',
+          group: 'intent' as const,
+          keywords: 'recharge topup pay money 充钱 充值 余额 钱包 100 续费',
+          icon: CreditCard,
+          run: () => {
+            open.value = false
+            if (currentPath === '/purchase') emitIntent('select-amount', { amount: 100 })
+            else void router.push({ path: '/purchase', query: { amount: '100' } })
+          },
+        }]
+      : []),
+    {
+      id: 'intent-redeem-code',
+      label: zh ? '兑换余额卡密 / CDK' : 'Redeem Balance Code',
+      hint: zh ? '意图直达 · /redeem' : 'Intent · /redeem',
+      group: 'intent',
+      keywords: 'redeem cdk code coupon 卡密 兑换 兑换码 激活',
+      icon: Wallet,
+      run: () => {
+        open.value = false
+        if (currentPath === '/redeem') emitIntent('focus-redeem')
+        else void router.push({ path: '/redeem', query: { focus: 'code' } })
+      },
+    },
+    ...(announcementStore.unreadCount > 0
+      ? [{
+          id: 'intent-mark-all-read',
+          label: zh ? `将全部未读公告标为已读（${announcementStore.unreadCount} 条）` : `Mark all announcements read (${announcementStore.unreadCount})`,
+          hint: zh ? '乐观即时更新' : 'Instant optimistic action',
+          group: 'intent' as const,
+          keywords: 'announcement read clear unread 公告 已读 清除 未读 通知',
+          icon: Bell,
+          run: () => {
+            open.value = false
+            void announcementStore.markAllAsRead()
+              .then(() => app.showSuccess(zh ? '全部公告已标为已读' : 'All announcements marked as read'))
+              .catch(() => app.showError(zh ? '标记公告失败，请重试' : 'Failed to mark announcements as read'))
+          },
+        }]
+      : []),
+    {
+      id: 'copy-api-url',
+      label: zh ? '复制 API 接口地址' : 'Copy API Base URL',
+      hint: `${String(app.cachedPublicSettings?.api_base_url || app.apiBaseUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '').replace(/\/v1$/, '')}/v1`,
+      group: 'intent',
+      keywords: 'copy url base endpoint api 复制 地址 接口 接入',
+      icon: Copy,
+      run: () => {
+        const base = String(app.cachedPublicSettings?.api_base_url || app.apiBaseUrl || window.location.origin).replace(/\/+$/, '').replace(/\/v1$/, '')
+        return copyEndpoint(`${base}/v1`, zh ? 'API 接口地址' : 'API Base URL')()
+      },
+    },
+    {
+      id: 'copy-web-url',
+      label: zh ? '复制当前访问地址' : 'Copy Site URL',
+      hint: typeof window !== 'undefined' ? window.location.origin : '/',
+      group: 'intent',
+      keywords: 'copy url site web origin 复制 站点 地址 分享',
+      icon: Copy,
+      run: () => copyEndpoint(window.location.origin, zh ? '站点地址' : 'Site URL')(),
+    },
+    {
+      id: 'toggle-locale',
+      label: zh ? '切换界面语言为 English' : 'Switch language to 简体中文',
+      hint: zh ? '当前：简体中文' : 'Current: English',
+      group: 'intent',
+      keywords: 'language locale zh en chinese english 语言 中文 英文 切换',
+      icon: Languages,
+      run: () => {
+        open.value = false
+        void setLocale(zh ? 'en' : 'zh')
+      },
+    },
+  ]
+
   const items: CommandItem[] = [
+    ...contextItems,
+    ...intentItems,
     ...(auth.isAdmin
       ? [
           { id: 'admin-dash', label: zh ? '运营总览' : 'Admin Dashboard', hint: '/admin/dashboard', group: 'admin' as const, keywords: 'admin dashboard overview 仪表盘 总览 运营', icon: Gauge, run: go('/admin/dashboard') },
@@ -203,36 +378,15 @@ const commands = computed<CommandItem[]>(() => {
       : []),
     { id: 'public-docs', label: zh ? '开发者接入文档' : 'Developer Docs', hint: '/docs', group: 'user', keywords: 'docs guide sdk codex claude 文档 教程', icon: BookOpen, run: go('/docs') },
     {
-      id: 'copy-api-url',
-      label: zh ? '复制 API 接口地址' : 'Copy API Base URL',
-      hint: `${String(app.cachedPublicSettings?.api_base_url || app.apiBaseUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '').replace(/\/v1$/, '')}/v1`,
-      group: 'action',
-      keywords: 'copy url base endpoint api 复制 地址 接口',
-      icon: Copy,
-      run: () => {
-        const base = String(app.cachedPublicSettings?.api_base_url || app.apiBaseUrl || window.location.origin).replace(/\/+$/, '').replace(/\/v1$/, '')
-        return copyEndpoint(`${base}/v1`, zh ? 'API 接口地址' : 'API Base URL')()
-      },
-    },
-    {
-      id: 'copy-web-url',
-      label: zh ? '复制当前访问地址' : 'Copy Site URL',
-      hint: typeof window !== 'undefined' ? window.location.origin : '/',
-      group: 'action',
-      keywords: 'copy url site web origin 复制 站点 地址',
-      icon: Copy,
-      run: () => copyEndpoint(window.location.origin, zh ? '站点地址' : 'Site URL')(),
-    },
-    {
       id: 'toggle-theme',
       label: zh ? (pearlDark.value ? '切换到浅色模式' : '切换到深色模式') : (pearlDark.value ? 'Switch to light mode' : 'Switch to dark mode'),
       hint: zh ? '外观偏好' : 'Appearance',
-      group: 'action',
-      keywords: 'theme dark light mode 深色 浅色 主题 外观',
+      group: 'appearance',
+      keywords: 'theme dark light mode night 深色 浅色 夜间 护眼 主题 外观',
       icon: pearlDark.value ? Sun : Moon,
       run: () => {
-        setPearlDark(!pearlDark.value)
         open.value = false
+        runViewTransition(() => setPearlDark(!pearlDark.value))
       },
     },
     {
@@ -241,7 +395,7 @@ const commands = computed<CommandItem[]>(() => {
         ? (pearlDensity.value === 'compact' ? '切换到舒适信息密度' : '切换到紧凑高密工作台')
         : (pearlDensity.value === 'compact' ? 'Switch to comfortable density' : 'Switch to compact workbench'),
       hint: pearlDensity.value === 'compact' ? (zh ? '当前紧凑' : 'Compact') : (zh ? '当前舒适' : 'Comfortable'),
-      group: 'action',
+      group: 'appearance',
       keywords: 'density compact comfortable 密度 紧凑 舒适 工作台',
       icon: Layers3,
       run: () => {
@@ -255,8 +409,9 @@ const commands = computed<CommandItem[]>(() => {
         id: `decoration-${item.value}`,
         label: zh ? `物理肌理 · ${item.label}` : `Texture · ${item.labelEn}`,
         hint: active ? (zh ? `当前 · ${item.description}` : 'Active') : item.description,
-        group: 'action' as const,
-        keywords: `decoration texture paper brushed grid fluted halftone 肌理 质感 纹理 ${item.label} ${item.labelEn} ${item.value}`,
+        group: 'appearance' as const,
+        secondary: true,
+        keywords: `decoration texture paper brushed grid fluted halftone 肌理 质感 纹理 外观 主题 ${item.label} ${item.labelEn} ${item.value}`,
         icon: active ? Check : Sparkles,
         run: () => {
           setPearlDecoration(item.value)
@@ -270,12 +425,13 @@ const commands = computed<CommandItem[]>(() => {
         id: `palette-${palette.id}`,
         label: zh ? `切换风格 · ${palette.name}` : `Style · ${palette.nameEn}`,
         hint: active ? (zh ? `当前 · ${palette.layoutHint}` : `Active · ${palette.layoutHintEn}`) : (zh ? palette.layoutHint : palette.layoutHintEn),
-        group: 'action' as const,
-        keywords: `palette style layout theme 配色 风格 布局 皮肤 ${palette.name} ${palette.nameEn} ${palette.layoutHint} ${palette.id}`,
+        group: 'appearance' as const,
+        secondary: true,
+        keywords: `palette style layout theme 配色 风格 布局 皮肤 外观 主题 ${palette.name} ${palette.nameEn} ${palette.layoutHint} ${palette.id}`,
         icon: active ? Check : Palette,
         run: () => {
-          setPearlPalette(palette.id)
           open.value = false
+          runViewTransition(() => setPearlPalette(palette.id))
         },
       }
     }),
@@ -283,9 +439,13 @@ const commands = computed<CommandItem[]>(() => {
   return items
 })
 
+const secondaryAppearanceCount = computed(() => commands.value.filter(item => item.secondary).length)
+
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return commands.value
+  if (!q) {
+    return commands.value.filter(item => showAllAppearance.value || !item.secondary)
+  }
   const tokens = q.split(/\s+/).filter(Boolean)
   const baseMatches = commands.value.filter(item => {
     const haystack = `${item.label} ${item.hint} ${item.keywords}`.toLowerCase()
@@ -310,14 +470,46 @@ const filtered = computed(() => {
   return [...modelMatches, ...baseMatches]
 })
 
+const GROUP_LABELS: Record<CommandGroup, { zh: string; en: string }> = {
+  context: { zh: '当前页快捷动作', en: 'On This Page' },
+  intent: { zh: '常用业务指令', en: 'Quick Intents' },
+  model: { zh: '实时模型报价', en: 'Live Model Quotes' },
+  user: { zh: '工作区导航', en: 'Workspace' },
+  admin: { zh: '运营与管理', en: 'Administration' },
+  appearance: { zh: '外观与显示', en: 'Appearance' },
+}
+
+const groupedFiltered = computed(() => {
+  const order: CommandGroup[] = ['model', 'context', 'intent', 'user', 'admin', 'appearance']
+  const buckets = new Map<CommandGroup, Array<{ item: CommandItem; flatIndex: number }>>()
+  filtered.value.forEach((item, flatIndex) => {
+    const arr = buckets.get(item.group) || []
+    arr.push({ item, flatIndex })
+    buckets.set(item.group, arr)
+  })
+  return order
+    .filter(group => buckets.has(group))
+    .map(group => ({
+      group,
+      label: isZh.value ? GROUP_LABELS[group].zh : GROUP_LABELS[group].en,
+      entries: buckets.get(group)!,
+    }))
+})
+
 watch(filtered, list => {
   if (activeIndex.value >= list.length) activeIndex.value = 0
+})
+
+watch(activeIndex, async () => {
+  await nextTick()
+  listRef.value?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
 })
 
 watch(open, async isOpen => {
   if (!isOpen) return
   query.value = ''
   activeIndex.value = 0
+  showAllAppearance.value = false
   if (!liveModels.value.length) {
     void loadPlazaModels().then(list => {
       if (list.length) liveModels.value = list
@@ -339,16 +531,6 @@ function onPaletteKeydown(event: KeyboardEvent) {
     filtered.value[activeIndex.value]?.run()
   }
 }
-
-function onGlobalKeydown(event: KeyboardEvent) {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault()
-    open.value = !open.value
-  }
-}
-
-onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
 </script>
 
 <template>
@@ -371,24 +553,35 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
             <X :size="16" />
           </button>
         </div>
-        <div class="pearl-cmd-list" role="listbox">
+        <div ref="listRef" class="pearl-cmd-list" role="listbox">
+          <template v-for="section in groupedFiltered" :key="section.group">
+            <div class="pearl-cmd-group-label" role="presentation">{{ section.label }}</div>
+            <button
+              v-for="entry in section.entries"
+              :key="entry.item.id"
+              type="button"
+              role="option"
+              class="pearl-cmd-item"
+              :aria-selected="entry.flatIndex === activeIndex"
+              :data-active="entry.flatIndex === activeIndex || undefined"
+              @mouseenter="activeIndex = entry.flatIndex"
+              @click="entry.item.run()"
+            >
+              <span class="pearl-cmd-item-icon"><component :is="entry.item.icon" :size="16" /></span>
+              <span class="pearl-cmd-item-copy">
+                <strong>{{ entry.item.label }}</strong>
+                <small>{{ entry.item.hint }}</small>
+              </span>
+              <ArrowRight v-if="entry.flatIndex === activeIndex" :size="14" class="pearl-cmd-arrow" />
+            </button>
+          </template>
           <button
-            v-for="(item, idx) in filtered"
-            :key="item.id"
+            v-if="!query.trim() && !showAllAppearance && secondaryAppearanceCount > 0"
             type="button"
-            role="option"
-            class="pearl-cmd-item"
-            :aria-selected="idx === activeIndex"
-            :data-active="idx === activeIndex || undefined"
-            @mouseenter="activeIndex = idx"
-            @click="item.run()"
+            class="pearl-cmd-disclosure"
+            @click="showAllAppearance = true"
           >
-            <span class="pearl-cmd-item-icon"><component :is="item.icon" :size="16" /></span>
-            <span class="pearl-cmd-item-copy">
-              <strong>{{ item.label }}</strong>
-              <small>{{ item.hint }}</small>
-            </span>
-            <ArrowRight v-if="idx === activeIndex" :size="14" class="pearl-cmd-arrow" />
+            {{ isZh ? `展开全部主题配色与物理肌理（+${secondaryAppearanceCount} 项）` : `Show all palettes & textures (+${secondaryAppearanceCount})` }}
           </button>
           <p v-if="!filtered.length" class="pearl-cmd-empty">
             {{ isZh ? '未找到匹配页面、模型或命令' : 'No matching pages, models or actions' }}
@@ -396,7 +589,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
         </div>
         <div class="pearl-cmd-footer">
           <span><kbd>↑</kbd><kbd>↓</kbd> {{ isZh ? '选择' : 'Navigate' }}</span>
-          <span><kbd>Enter</kbd> {{ isZh ? '直达' : 'Open' }}</span>
+          <span><kbd>Enter</kbd> {{ isZh ? '执行' : 'Run' }}</span>
+          <span><kbd>?</kbd> {{ isZh ? '全部快捷键' : 'Shortcuts' }}</span>
           <span><kbd>Esc</kbd> {{ isZh ? '关闭' : 'Close' }}</span>
         </div>
       </DialogContent>
@@ -465,6 +659,33 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   padding: 8px;
   display: grid;
   gap: 3px;
+}
+.pearl-cmd-group-label {
+  padding: 8px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.pearl-cmd-group-label:first-child {
+  padding-top: 2px;
+}
+.pearl-cmd-disclosure {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+.pearl-cmd-disclosure:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .pearl-cmd-item {
   display: flex;

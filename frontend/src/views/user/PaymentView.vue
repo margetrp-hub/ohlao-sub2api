@@ -152,7 +152,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -1118,6 +1118,13 @@ async function loadCheckout() {
           showRenewalModal.value = true
         }
       }
+    } else if (route.query.amount) {
+      // 意图驱动参数：/purchase?amount=100 自动预选对应金额
+      const preset = Number(route.query.amount)
+      if (Number.isFinite(preset) && preset > 0) {
+        activeTab.value = 'recharge'
+        amount.value = preset
+      }
     }
   } catch (err: unknown) {
     checkoutLoadError.value = extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))
@@ -1129,5 +1136,18 @@ async function loadCheckout() {
     subscriptionStore.fetchActiveSubscriptions().catch(() => {})
   }
 }
-onMounted(() => { void loadCheckout() })
+function onPaymentIntent(event: Event) {
+  const detail = (event as CustomEvent<{ action?: string; amount?: number }>).detail
+  if (detail?.action === 'select-amount' && typeof detail.amount === 'number' && detail.amount > 0) {
+    activeTab.value = 'recharge'
+    amount.value = detail.amount
+  }
+}
+onMounted(() => {
+  void loadCheckout()
+  window.addEventListener('pearl:intent', onPaymentIntent)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pearl:intent', onPaymentIntent)
+})
 </script>

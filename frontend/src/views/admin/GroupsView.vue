@@ -274,6 +274,13 @@
 
           <template #empty>
             <EmptyState
+              v-if="hasActiveFilters"
+              :title="isZh ? '没有符合筛选条件的分组' : 'No groups match current filters'"
+              :action-text="isZh ? '清空筛选条件' : 'Clear filters'"
+              @action="resetGroupFilters"
+            />
+            <EmptyState
+              v-else
               :title="t('admin.groups.noGroupsYet')"
               :action-text="t('admin.groups.createGroup')"
               @action="openCreateModal"
@@ -4212,6 +4219,7 @@ const groupPricingToAPI = (
     }));
 
 const { t, locale } = useI18n();
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith("zh"));
 const appStore = useAppStore();
 const authStore = useAuthStore();
 const onboardingStore = useOnboardingStore();
@@ -4567,6 +4575,17 @@ const capacityMap = ref<
   >
 >(new Map());
 const searchQuery = ref("");
+const hasActiveFilters = computed(
+  () => Boolean(searchQuery.value.trim() || filters.platform || filters.status || filters.is_exclusive),
+);
+const resetGroupFilters = () => {
+  searchQuery.value = "";
+  filters.platform = "";
+  filters.status = "";
+  filters.is_exclusive = "";
+  pagination.page = 1;
+  void loadGroups();
+};
 const filters = reactive({
   platform: "",
   status: "",

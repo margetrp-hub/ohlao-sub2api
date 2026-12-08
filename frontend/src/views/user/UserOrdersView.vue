@@ -50,8 +50,16 @@
           </div>
         </div>
 
-      <p v-if="loadError" class="order-load-error" role="alert">{{ loadError }}</p>
-      <PearlOrderHistoryTable :orders="filteredOrders" :loading="loading">
+      <div v-if="loadError" class="order-load-error flex items-center justify-between gap-3" role="alert">
+        <span>{{ loadError }}</span>
+        <button type="button" class="btn btn-secondary btn-xs shrink-0" :disabled="loading" @click="fetchOrders">{{ isZh ? '重新加载' : 'Retry' }}</button>
+      </div>
+      <PearlOrderHistoryTable
+        :orders="filteredOrders"
+        :loading="loading"
+        :filtered="Boolean(currentFilter || orderSearchQuery.trim())"
+        @reset-filter="resetOrderFilters"
+      >
         <template #actions="{ row }">
           <div class="pearl-order-row-actions">
             <button v-if="['PENDING', 'PAID', 'RECHARGING'].includes(row.status)" type="button" class="order-action" @click="openOrderProgress(row)">{{ t('payment.orders.viewProgress', '查看进度') }}</button>
@@ -302,6 +310,13 @@ async function fetchOrders() {
 
 function handlePageChange(page: number) { pagination.page = page; fetchOrders() }
 function handlePageSizeChange(size: number) { pagination.page_size = size; pagination.page = 1; fetchOrders() }
+function resetOrderFilters() {
+  orderSearchQuery.value = ''
+  if (currentFilter.value) {
+    currentFilter.value = ''
+    handlePageChange(1)
+  }
+}
 
 function handleCancel(orderId: number) { if (!actionLoading.value) cancelTargetId.value = orderId }
 function closeCancel() { if (!actionLoading.value) cancelTargetId.value = null }

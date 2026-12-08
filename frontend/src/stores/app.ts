@@ -140,14 +140,28 @@ export const useAppStore = defineStore('app', () => {
    * @param duration - Auto-dismiss duration in ms (undefined = no auto-dismiss)
    * @returns Toast ID for manual dismissal
    */
-  function showToast(type: ToastType, message: string, duration?: number): string {
+  function showToast(
+    type: ToastType,
+    message: string,
+    duration?: number,
+    options?: {
+      title?: string
+      action?: Toast['action']
+      onExpire?: Toast['onExpire']
+      undoable?: boolean
+    }
+  ): string {
     const id = `toast-${++toastIdCounter}`
     const toast: Toast = {
       id,
       type,
       message,
+      title: options?.title,
       duration,
-      startTime: duration !== undefined ? Date.now() : undefined
+      startTime: duration !== undefined ? Date.now() : undefined,
+      action: options?.action,
+      onExpire: options?.onExpire,
+      undoable: options?.undoable
     }
 
     toasts.value.push(toast)
@@ -155,7 +169,7 @@ export const useAppStore = defineStore('app', () => {
     // Auto-dismiss if duration is specified
     if (duration !== undefined) {
       toastTimers.set(id, {
-        timeout: setTimeout(() => hideToast(id), duration),
+        timeout: setTimeout(() => hideToast(id, { expire: true }), duration),
         remaining: duration,
         startedAt: Date.now(),
         reasons: new Set()
@@ -163,6 +177,67 @@ export const useAppStore = defineStore('app', () => {
     }
 
     return id
+  }
+
+  function showActionToast(options: {
+    type?: ToastType
+    message: string
+    title?: string
+    duration?: number
+    actionLabel: string
+    onAction: () => void | Promise<void>
+    onExpire?: () => void | Promise<void>
+    undoable?: boolean
+  }): string {
+    return showToast(options.type ?? 'info', options.message, options.duration ?? 5000, {
+      title: options.title,
+      action: { label: options.actionLabel, onClick: options.onAction },
+      onExpire: options.onExpire,
+      undoable: options.undoable
+    })
+  }
+
+  function showUndoToast(options: {
+    message: string
+    title?: string
+    undoLabel?: string
+    duration?: number
+    onUndo: () => void | Promise<void>
+    onCommit?: () => void | Promise<void>
+    type?: ToastType
+  }): string {
+    const isZh = String(i18n.global.locale.value || 'zh').startsWith('zh')
+    return showActionToast({
+      type: options.type ?? 'info',
+      message: options.message,
+      title: options.title,
+      duration: options.duration ?? 5000,
+      actionLabel: options.undoLabel ?? (isZh ? '撤销' : 'Undo'),
+      onAction: options.onUndo,
+      onExpire: options.onCommit,
+      undoable: true
+    })
+  }
+
+  function triggerToastAction(id: string): void {
+    const toast = toasts.value.find((t) => t.id === id)
+    if (!toast?.action) return
+    const action = toast.action
+    hideToast(id, { expire: false })
+    void Promise.resolve(action.onClick()).catch((err) => {
+      console.error('Toast action failed:', err)
+    })
+  }
+
+  function undoLatestToast(): boolean {
+    for (let i = toasts.value.length - 1; i >= 0; i--) {
+      const candidate = toasts.value[i]
+      if (candidate.undoable && candidate.action) {
+        triggerToastAction(candidate.id)
+        return true
+      }
+    }
+    return false
   }
 
   function pauseToast(id: string, reason: 'hover' | 'focus'): void {
@@ -182,7 +257,7 @@ export const useAppStore = defineStore('app', () => {
     if (!timer || !timer.reasons.delete(reason) || timer.reasons.size > 0) return
     pausedToastIds.value.delete(id)
     timer.startedAt = Date.now()
-    timer.timeout = setTimeout(() => hideToast(id), timer.remaining)
+    timer.timeout = setTimeout(() => hideToast(id, { expire: true }), timer.remaining)
   }
 
   function isToastPaused(id: string): boolean {
@@ -229,13 +304,19 @@ export const useAppStore = defineStore('app', () => {
    * Hide a specific toast by ID
    * @param id - Toast ID to hide
    */
-  function hideToast(id: string): void {
+  function hideToast(id: string, opts?: { expire?: boolean }): void {
     clearTimeout(toastTimers.get(id)?.timeout)
     toastTimers.delete(id)
     pausedToastIds.value.delete(id)
     const index = toasts.value.findIndex((t) => t.id === id)
     if (index !== -1) {
-      toasts.value.splice(index, 1)
+      const [removed] = toasts.value.splice(index, 1)
+      const shouldExpire = opts?.expire !== false
+      if (shouldExpire && removed?.onExpire) {
+        void Promise.resolve(removed.onExpire()).catch((err) => {
+          console.error('Toast onExpire failed:', err)
+        })
+      }
     }
   }
 
@@ -583,6 +664,10 @@ export const useAppStore = defineStore('app', () => {
     setMobileOpen,
     setLoading,
     showToast,
+    showActionToast,
+    showUndoToast,
+    triggerToastAction,
+    undoLatestToast,
     showSuccess,
     showError,
     showInfo,

@@ -532,6 +532,11 @@ export interface PaginatedResponse<T> {
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning'
 
+export interface ToastAction {
+  label: string
+  onClick: () => void | Promise<void>
+}
+
 export interface Toast {
   id: string
   type: ToastType
@@ -539,6 +544,9 @@ export interface Toast {
   title?: string
   duration?: number // in milliseconds, undefined means no auto-dismiss
   startTime?: number // timestamp when toast was created, for progress bar
+  action?: ToastAction
+  onExpire?: () => void | Promise<void>
+  undoable?: boolean
 }
 
 export interface AppState {

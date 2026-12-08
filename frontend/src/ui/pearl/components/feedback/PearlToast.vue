@@ -44,6 +44,14 @@ onBeforeUnmount(() => {
               <p v-if="toast.title" class="pearl-toast-title">{{ toast.title }}</p>
               <p class="pearl-toast-message">{{ toast.message }}</p>
             </div>
+            <button
+              v-if="toast.action"
+              type="button"
+              class="pearl-toast-action"
+              @click="appStore.triggerToastAction(toast.id)"
+            >
+              {{ toast.action.label }}
+            </button>
             <button type="button" class="pearl-toast-close" :aria-label="t('common.close')" @click="appStore.hideToast(toast.id)"><X :size="14" aria-hidden="true" /></button>
           </div>
           <div v-if="toast.duration" class="pearl-toast-progress-track" aria-hidden="true">
@@ -63,6 +71,10 @@ onBeforeUnmount(() => {
 .pearl-toast-body{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:11px 11px 11px 15px}
 .pearl-toast-icon{display:flex;align-items:center;justify-content:center;flex:none;width:16px;height:21px;color:var(--toast-color)}.pearl-toast-icon svg{stroke-width:1.7}
 .pearl-toast-copy{flex:1;min-width:0;padding-top:1px}.pearl-toast-copy p{margin:0;font-size:13px;line-height:20px;overflow-wrap:anywhere}.pearl-toast-title{font-weight:550}.pearl-toast-title+.pearl-toast-message{margin-top:3px;color:var(--muted,#65737c)}
+.pearl-toast-action{flex:none;align-self:center;min-height:28px;padding:0 10px;border:1px solid color-mix(in srgb,var(--toast-color) 32%,var(--border,#dce5e9));border-radius:7px;background:color-mix(in srgb,var(--toast-color) 10%,var(--surface,#fff));color:var(--toast-color);font-size:12.5px;font-weight:580;white-space:nowrap;cursor:pointer;transition:background-color 120ms,border-color 120ms,transform 100ms}
+.pearl-toast-action:hover{background:color-mix(in srgb,var(--toast-color) 18%,var(--surface,#fff));border-color:color-mix(in srgb,var(--toast-color) 55%,var(--border,#dce5e9))}
+.pearl-toast-action:active{transform:scale(.97)}
+.pearl-toast-action:focus-visible{outline:2px solid var(--toast-color);outline-offset:1px}
 .pearl-toast-close{display:flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin:-2px -2px -2px 0;padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted,#65737c);transition:color 120ms,background-color 120ms}.pearl-toast-close:hover{background:var(--surface-soft,#f4f7f8);color:var(--text,#253540)}.pearl-toast-close:focus-visible{outline:2px solid var(--accent,#376e97);outline-offset:1px}
 .pearl-toast-progress-track{height:2px;margin:0 12px;overflow:hidden;border-radius:2px;background:var(--surface-soft,#f4f7f8)}.pearl-toast-progress{width:100%;height:100%;background:var(--toast-color);opacity:.55;transform-origin:left;animation-name:pearl-toast-shrink;animation-timing-function:linear;animation-fill-mode:forwards}
 .pearl-toast-enter-active,.pearl-toast-leave-active{transition:opacity 160ms,transform 160ms cubic-bezier(.22,1,.36,1)}.pearl-toast-leave-active{pointer-events:none;transition-duration:120ms}.pearl-toast-enter-from,.pearl-toast-leave-to{opacity:0;transform:translateY(-10px) scale(.97)}

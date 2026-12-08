@@ -1768,14 +1768,32 @@ const openAutomaticGroups = async (key: ApiKey) => {
 }
 
 const toggleKeyStatus = async (key: ApiKey) => {
-  const newStatus = key.status === 'active' ? 'inactive' : 'active'
+  const prevStatus = key.status
+  const newStatus: 'active' | 'inactive' = prevStatus === 'active' ? 'inactive' : 'active'
+  const undoStatus: 'active' | 'inactive' = newStatus === 'active' ? 'inactive' : 'active'
+  // 乐观更新：立即更新状态并允许 5 秒内一键撤销
+  const targetRow = apiKeys.value.find(item => item.id === key.id)
+  if (targetRow) targetRow.status = newStatus
   try {
     await keysAPI.toggleStatus(key.id, newStatus)
-    appStore.showSuccess(
-      newStatus === 'active' ? t('keys.keyEnabledSuccess') : t('keys.keyDisabledSuccess')
-    )
-    loadApiKeys()
-  } catch (error) {
+    appStore.showUndoToast({
+      type: 'success',
+      message: newStatus === 'active' ? t('keys.keyEnabledSuccess') : t('keys.keyDisabledSuccess'),
+      duration: 5000,
+      onUndo: async () => {
+        const row = apiKeys.value.find(item => item.id === key.id)
+        if (row) row.status = prevStatus
+        try {
+          await keysAPI.toggleStatus(key.id, undoStatus)
+          appStore.showInfo(isZh.value ? '已撤销密钥状态更改' : 'Key status change undone')
+        } catch {
+          if (row) row.status = newStatus
+          appStore.showError(t('keys.failedToUpdateStatus'))
+        }
+      },
+    })
+  } catch {
+    if (targetRow) targetRow.status = prevStatus
     appStore.showError(t('keys.failedToUpdateStatus'))
   }
 }
@@ -1982,17 +2000,46 @@ const handleSubmit = async () => {
  */
 const handleDelete = async () => {
   if (!selectedKey.value) return
+  const target = selectedKey.value
+  const index = apiKeys.value.findIndex(item => item.id === target.id)
+  const snapshotTotal = pagination.total
+  showDeleteDialog.value = false
+  selectedKey.value = null
 
-  try {
-    await keysAPI.delete(selectedKey.value.id)
-    appStore.showSuccess(t('keys.keyDeletedSuccess'))
-    showDeleteDialog.value = false
-    loadApiKeys()
-  } catch (error: any) {
-    // 优先使用后端返回的错误消息，提供更具体的错误信息给用户
-    const errorMsg = error?.message || t('keys.failedToDelete')
-    appStore.showError(errorMsg)
+  // 撤销优于确认 + 乐观更新：先立即从列表移除，5 秒倒计时内可零损耗撤销，到期后静默提交删除
+  if (index !== -1) {
+    apiKeys.value.splice(index, 1)
+    pagination.total = Math.max(0, pagination.total - 1)
   }
+
+  const restoreKey = () => {
+    if (!apiKeys.value.some(item => item.id === target.id)) {
+      const insertAt = index >= 0 ? Math.min(index, apiKeys.value.length) : 0
+      apiKeys.value.splice(insertAt, 0, target)
+      pagination.total = snapshotTotal
+    }
+  }
+
+  appStore.showUndoToast({
+    type: 'warning',
+    message: isZh.value
+      ? `已移除密钥「${target.name}」（5 秒内可撤销）`
+      : `Removed key "${target.name}" (undo within 5s)`,
+    duration: 5000,
+    onUndo: () => {
+      restoreKey()
+      appStore.showInfo(isZh.value ? `已恢复密钥「${target.name}」` : `Restored key "${target.name}"`)
+    },
+    onCommit: async () => {
+      try {
+        await keysAPI.delete(target.id)
+      } catch (error: any) {
+        restoreKey()
+        const errorMsg = error?.message || t('keys.failedToDelete')
+        appStore.showError(errorMsg)
+      }
+    },
+  })
 }
 
 const closeModals = () => {
@@ -2161,6 +2208,13 @@ function formatResetTime(resetAt: string | null): string {
   return `${mins}m`
 }
 
+function onPearlIntent(event: Event) {
+  const detail = (event as CustomEvent<{ action?: string }>).detail
+  if (detail?.action === 'create-key') {
+    showCreateModal.value = true
+  }
+}
+
 onMounted(() => {
   loadSavedColumns()
   loadApiKeys()
@@ -2168,11 +2222,24 @@ onMounted(() => {
   loadUserGroupRates()
   loadPublicSettings()
   document.addEventListener('click', closeColumnDropdown)
+  window.addEventListener('pearl:intent', onPearlIntent)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
+
+  // 意图驱动路由参数：/keys?action=create 自动打开新建弹窗
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('action') === 'create') {
+      showCreateModal.value = true
+      params.delete('action')
+      const qs = params.toString()
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`)
+    }
+  }
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeColumnDropdown)
+  window.removeEventListener('pearl:intent', onPearlIntent)
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>

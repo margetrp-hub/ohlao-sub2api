@@ -354,7 +354,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -524,15 +524,41 @@ const handleRedeem = async () => {
   }
 }
 
+function focusCodeInput() {
+  void nextTick(() => {
+    const input = document.getElementById('code') as HTMLInputElement | null
+    input?.focus()
+    input?.select()
+  })
+}
+
+function onRedeemIntent(event: Event) {
+  const detail = (event as CustomEvent<{ action?: string }>).detail
+  if (detail?.action === 'focus-redeem') {
+    focusCodeInput()
+  }
+}
+
 onMounted(async () => {
   fetchHistory()
   void loadBonusWallets()
+  window.addEventListener('pearl:intent', onRedeemIntent)
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('focus') === 'code') {
+      focusCodeInput()
+    }
+  }
   try {
     const settings = await authAPI.getPublicSettings()
     contactInfo.value = settings.contact_info || ''
   } catch (error) {
     console.error('Failed to load contact info:', error)
   }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pearl:intent', onRedeemIntent)
 })
 </script>
 
