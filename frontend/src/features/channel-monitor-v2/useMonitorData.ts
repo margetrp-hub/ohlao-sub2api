@@ -62,12 +62,16 @@ export function useMonitorData(enabled: Ref<boolean>) {
     refresh: () => reload(true),
   })
 
+  const apiMode = computed<api.MonitorApiMode>(() =>
+    auth.isAuthenticated === false ? 'public' : Boolean(auth.isAdmin),
+  )
   async function reload(silent = true, refreshDimensions = true) {
     clearTimeout(filterTimer)
     controller?.abort()
     const request = new AbortController()
     controller = request
     const id = ++sequence
+    const mode = apiMode.value
     const requested: MonitorFilter = { ...filter.value, platforms: [...filter.value.platforms], groupIds: [...filter.value.groupIds], models: [...filter.value.models] }
     refreshing.value = true
     if (!silent) loading.value = true
@@ -75,10 +79,10 @@ export function useMonitorData(enabled: Ref<boolean>) {
     try {
       const [nextDimensions, nextSnapshot, nextMatrix] = await Promise.all([
         refreshDimensions || dimensionsRange.value !== requested.range
-          ? api.getDimensions({ range: requested.range, platforms: [], groupIds: [], models: [] }, auth.isAdmin, request.signal)
+          ? api.getDimensions({ range: requested.range, platforms: [], groupIds: [], models: [] }, mode, request.signal)
           : Promise.resolve(dimensions.value),
-        api.getSnapshot(requested, auth.isAdmin, request.signal),
-        api.getMatrix(requested, groupBy.value, auth.isAdmin, request.signal),
+        api.getSnapshot(requested, mode, request.signal),
+        api.getMatrix(requested, groupBy.value, mode, request.signal),
       ])
       if (id !== sequence) return
       dimensions.value = nextDimensions
@@ -131,6 +135,9 @@ export function useMonitorData(enabled: Ref<boolean>) {
     polling.stop()
     if (active) void reload(Boolean(snapshot.value))
     else { controller?.abort(); sequence++; refreshing.value = false; loading.value = false }
+  })
+  watch(apiMode, () => {
+    if (enabled.value) void reload(false, true)
   })
   onMounted(() => { if (enabled.value) void reload(false) })
   onBeforeUnmount(() => {

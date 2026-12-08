@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <PearlSupportSurface>
-    <header class="pearl-service-heading"><div><p class="pearl-service-eyebrow">CONNECTED APPS</p><h1>MCP 接入</h1></div></header>
+    <header class="pearl-service-heading"><div><p class="pearl-service-eyebrow">CONNECTED APPS</p><h1>{{ isZh ? 'MCP 接入' : 'MCP Access' }}</h1></div></header>
     <div class="pearl-mcp-grid">
       <section class="card pearl-mcp-connection p-5 sm:p-6" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
         <div class="flex items-start gap-3">

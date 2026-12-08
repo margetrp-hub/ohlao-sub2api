@@ -1,7 +1,32 @@
 <template>
-  <AppLayout>
+  <component
+    :is="isGuestView ? PublicSiteLayout : AppLayout"
+    v-bind="isGuestView ? { label: 'STATUS / LIVE' } : {}"
+  >
+    <div :class="isGuestView ? 'oh-public-monitor' : ''">
     <PearlSupportSurface>
     <div class="channel-status-cards-page space-y-4 pb-6">
+      <!-- 未登录游客公开态轻引导横幅 -->
+      <div v-if="isGuestView" class="guest-monitor-banner">
+        <div class="guest-monitor-copy">
+          <span class="pearl-live-dot" aria-hidden="true"></span>
+          <span>
+            {{
+              isZh
+                ? '公开实时监控 · 正在查看全站公开分组运行指标，登录后可解锁专属分组、个人倍率与调用明细'
+                : 'Public Live Status · Viewing public groups in read-only mode. Sign in for private groups and personal rates.'
+            }}
+          </span>
+        </div>
+        <div class="guest-monitor-actions">
+          <RouterLink to="/register" class="btn btn-primary btn-xs">
+            {{ isZh ? '免费注册' : 'Get Started' }}
+          </RouterLink>
+          <RouterLink to="/login?redirect=/monitor" class="btn btn-secondary btn-xs">
+            {{ isZh ? '登录控制台' : 'Sign In' }}
+          </RouterLink>
+        </div>
+      </div>
       <section
         class="pearl-service-shell channel-monitor-cards-shell is-compact-shell"
       >
@@ -609,13 +634,15 @@
       </div>
     </Teleport>
     </PearlSupportSurface>
-  </AppLayout>
+    </div>
+  </component>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PublicSiteLayout from '@/ui/public/PublicSiteLayout.vue'
 import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
 import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -644,6 +671,7 @@ import {
   type SpeedProbeResult,
 } from '@/api/publicTelemetry'
 import { userGroupsAPI } from '@/api/groups'
+import { getPublicGroups } from '@/api/channelMonitorV2'
 import type { Group } from '@/types'
 import type {
   HealthState,
@@ -686,6 +714,7 @@ const appStore = useAppStore()
 const { overview: telemetryOverview, refresh: refreshTelemetryOverview } = usePublicTelemetryHealth()
 
 const healthStates: HealthState[] = ['healthy', 'warning', 'critical', 'unknown']
+const isGuestView = computed(() => authStore.isAuthenticated === false)
 const isAdmin = computed(() => authStore.isAdmin)
 const showThroughput = computed(() => isAdmin.value || !isChannelMonitorThroughputHidden())
 
@@ -1256,9 +1285,17 @@ function resolveMultiplier(row: MonitorMatrixRow): number | null {
 function formatMultiplier(value: number) {
   return `${new Intl.NumberFormat(locale.value || undefined, { maximumFractionDigits: 3 }).format(value)}x`
 }
-async function loadGroupRates() {
-  if (groupRatesLoaded.value) return
+async function loadGroupRates(force = false) {
+  if (groupRatesLoaded.value && !force) return
   try {
+    if (isGuestView.value) {
+      const publicGroups = await getPublicGroups()
+      groupDefaultRates.value = Object.fromEntries(
+        publicGroups.map((group) => [group.id, group.rate_multiplier]),
+      )
+      userGroupRates.value = {}
+      return
+    }
     const [groups, overrides] = await Promise.all([
       userGroupsAPI.getAvailable(),
       userGroupsAPI.getUserGroupRates(),
@@ -1273,6 +1310,9 @@ async function loadGroupRates() {
     groupRatesLoaded.value = true
   }
 }
+watch(() => authStore.isAuthenticated, () => {
+  void loadGroupRates(true)
+})
 type TimelineSlot = { key: string; bucket?: MonitorMatrixBucket }
 function timelineSlots(buckets: MonitorMatrixBucket[]): TimelineSlot[] {
   const slots: TimelineSlot[] = []
@@ -1510,6 +1550,11 @@ a.unified-track-item:hover{text-decoration:underline}
 .verify-metric-box>strong{font-family:var(--font-mono);font-size:18px;font-weight:700;color:var(--text)}
 .verify-metric-box>small{font-size:10.5px;color:var(--muted)}
 .verify-modal-footnote{margin:0;font-size:11px;line-height:1.5;color:var(--muted)}
+.oh-public-monitor{max-width:1440px;margin:0 auto;padding:18px clamp(14px,3vw,28px) 44px}
+.guest-monitor-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 26%,var(--border));background:color-mix(in srgb,var(--accent) 6%,var(--surface));font-size:12px;color:var(--text)}
+.guest-monitor-copy{display:inline-flex;align-items:center;gap:8px;min-width:0;line-height:1.45}
+.guest-monitor-actions{display:inline-flex;align-items:center;gap:8px;flex-shrink:0}
+.guest-monitor-actions .btn-xs{min-height:28px;padding:4px 11px;font-size:11.5px;border-radius:8px}
 
 @keyframes timeline-rise{0%{transform:scaleY(.3)}40%{transform:scaleY(1)}65%{transform:scaleY(.65)}100%{transform:scaleY(1)}}
 @media(max-width:760px){

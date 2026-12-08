@@ -8,7 +8,7 @@
 .pearl-support-surface :deep(.pearl-service-header){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;border-bottom:1px solid var(--border);padding:20px 24px 18px;background:linear-gradient(180deg,color-mix(in srgb,var(--glow-primary,var(--accent)) 5%,var(--surface)),var(--surface))}
 .pearl-support-surface :deep(.pearl-service-header)>*{min-width:0}
 .pearl-support-surface :deep(.pearl-service-eyebrow){font-family:var(--font-mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;color:var(--accent);margin:0 0 6px;text-transform:uppercase}
-.pearl-support-surface :deep(.pearl-service-header h1){margin:0;font-family:var(--font-display);font-size:24px;font-weight:620;letter-spacing:-.035em;line-height:1.24;color:var(--text)}
+.pearl-support-surface :deep(.pearl-service-header h1){margin:0;font-family:var(--font-display);font-size:22px;font-weight:620;letter-spacing:-.03em;line-height:1.25;color:var(--text)}
 .pearl-support-surface :deep(.pearl-service-actions){display:flex;align-items:center;gap:8px;white-space:nowrap;flex-shrink:0}
 .pearl-support-surface :deep(.pearl-service-filters),
 .pearl-support-surface :deep(.monitor-toolbar){display:flex;align-items:center;gap:10px;min-width:0;overflow-x:auto;padding:12px 24px;background:color-mix(in srgb,var(--surface-soft) 78%,var(--surface))}
@@ -17,7 +17,7 @@
 .pearl-support-surface :deep(.pearl-service-grid){display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr))}
 .pearl-support-surface :deep(.pearl-service-heading){display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
 .pearl-support-surface :deep(.pearl-service-heading)>*{min-width:0}
-.pearl-support-surface :deep(.pearl-service-heading h1){font-family:var(--font-display);font-size:26px;font-weight:600;letter-spacing:-.035em;overflow-wrap:anywhere}
+.pearl-support-surface :deep(.pearl-service-heading h1){font-family:var(--font-display);font-size:22px;font-weight:620;letter-spacing:-.03em;line-height:1.25;overflow-wrap:anywhere}
 .pearl-support-surface :deep(.pearl-service-heading svg){color:var(--accent)}
 .pearl-support-surface :deep(.pearl-service-toolbar){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
 .pearl-support-surface :deep(.pearl-service-toolbar-actions){display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}

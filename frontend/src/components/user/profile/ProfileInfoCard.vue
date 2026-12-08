@@ -4,7 +4,7 @@
       <template #identity>
         <div class="pearl-member-identity">
           <div class="pearl-profile-avatar"><img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" /><span v-else>{{ avatarInitial }}</span></div>
-          <div><div class="pearl-profile-name"><h2>{{ displayName }}</h2><span>{{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}</span><span :data-active="user?.status === 'active'">{{ user?.status === 'active' ? t('common.active') : t('common.disabled') }}</span></div><p v-if="primaryEmailDisplay">{{ primaryEmailDisplay }}</p><div v-if="sourceHints.length" class="pearl-profile-sources"><span v-for="hint in sourceHints" :key="hint.key"><Icon name="link" size="sm" />{{ hint.text }}</span></div></div>
+          <div><div class="pearl-profile-name"><h2>{{ displayName }}</h2><span>{{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}</span><span :data-active="user?.status === 'active'">{{ user?.status === 'active' ? t('common.active') : t('common.disabled') }}</span></div><p v-if="primaryEmailDisplay">{{ primaryEmailDisplay }}</p></div>
         </div>
       </template>
       <template #account-facts>
@@ -71,22 +71,21 @@
       <div data-testid="profile-side-column" class="space-y-6">
         <section
           v-if="sourceHints.length"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
+          class="card border border-gray-100 bg-white/90 p-5 dark:border-dark-700 dark:bg-dark-900/50"
         >
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('profile.linkedProfileSources') }}
           </h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
             {{ t('profile.linkedProfileSourcesDescription') }}
           </p>
-
-          <div class="mt-5 grid gap-3">
+          <div class="mt-3 grid gap-2">
             <div
               v-for="hint in sourceHints"
               :key="hint.key"
-              class="flex items-start gap-3 rounded-2xl border border-gray-100 bg-gray-50/80 px-4 py-3 text-sm text-gray-600 dark:border-dark-700 dark:bg-dark-900/30 dark:text-gray-300"
+              class="flex items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-xs text-[var(--muted)]"
             >
-              <Icon name="link" size="sm" class="mt-0.5 text-gray-400 dark:text-gray-500" />
+              <Icon name="link" size="sm" class="mt-0.5 text-[var(--muted)]" />
               <span>{{ hint.text }}</span>
             </div>
           </div>

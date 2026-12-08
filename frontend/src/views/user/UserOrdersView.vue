@@ -1,10 +1,47 @@
 <template>
   <AppLayout>
     <PearlAccountPage :title="t('nav.myOrders')">
-      <template #actions><button type="button" class="btn btn-secondary" @click="router.push('/purchase')"><ArrowLeft :size="15" aria-hidden="true" />{{ t('payment.result.backToRecharge') }}</button></template>
+      <template #actions><button type="button" class="btn btn-primary" @click="router.push('/purchase')"><ArrowLeft :size="15" aria-hidden="true" />{{ t('payment.result.backToRecharge') }}</button></template>
+
+      <!-- 订单状态摘要 KPI 丝带 -->
+      <section class="pearl-kpi-strip" :aria-label="isZh ? '订单概览' : 'Order summary'">
+        <div class="pearl-kpi-card">
+          <span>{{ isZh ? '历史订单总数' : 'Total Orders' }}</span>
+          <strong>{{ pagination.total }}</strong>
+          <small>{{ isZh ? `本页展示 ${filteredOrders.length} 笔` : `Showing ${filteredOrders.length} on page` }}</small>
+        </div>
+        <div class="pearl-kpi-card is-success">
+          <span>{{ isZh ? '本页已完成金额' : 'Completed (Page)' }}</span>
+          <strong>${{ orderSummary.completedAmount.toFixed(2) }}</strong>
+          <small>{{ isZh ? `${orderSummary.completedCount} 笔已完成` : `${orderSummary.completedCount} completed` }}</small>
+        </div>
+        <div class="pearl-kpi-card" :class="orderSummary.pendingCount > 0 ? 'is-warning' : ''">
+          <span>{{ isZh ? '待支付 / 处理中' : 'Pending / Active' }}</span>
+          <strong>{{ orderSummary.pendingCount }}</strong>
+          <small>{{ isZh ? '点击查看进度可继续支付' : 'Open progress to resume' }}</small>
+        </div>
+        <div class="pearl-kpi-card" :class="orderSummary.refundCount > 0 ? 'is-accent' : ''">
+          <span>{{ isZh ? '退款相关订单' : 'Refund Activity' }}</span>
+          <strong>{{ orderSummary.refundCount }}</strong>
+          <small>{{ isZh ? '含退款中、部分与已退款' : 'Requested or refunded' }}</small>
+        </div>
+      </section>
+
       <div class="pearl-account-surface pearl-order-workspace">
         <div class="pearl-order-toolbar">
-          <Select v-model="currentFilter" :options="statusFilters" class="pearl-order-filter" @change="handlePageChange(1)" />
+          <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            <Select v-model="currentFilter" :options="statusFilters" class="pearl-order-filter" @change="handlePageChange(1)" />
+            <div class="relative min-w-[160px] max-w-[260px] flex-1">
+              <Icon name="search" size="sm" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+              <input
+                v-model="orderSearchQuery"
+                type="search"
+                class="input h-[34px] w-full pl-8 text-xs"
+                :placeholder="isZh ? '搜订单号 / 支付方式…' : 'Search order # / method…'"
+                :aria-label="isZh ? '搜索订单' : 'Search orders'"
+              />
+            </div>
+          </div>
           <div>
             <span class="pearl-order-count">{{ t('common.total') }} {{ pagination.total }}</span>
             <button type="button" @click="fetchOrders" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')" :aria-label="t('common.refresh')">
@@ -14,7 +51,7 @@
         </div>
 
       <p v-if="loadError" class="order-load-error" role="alert">{{ loadError }}</p>
-      <PearlOrderHistoryTable :orders="orders" :loading="loading">
+      <PearlOrderHistoryTable :orders="filteredOrders" :loading="loading">
         <template #actions="{ row }">
           <div class="pearl-order-row-actions">
             <button v-if="['PENDING', 'PAID', 'RECHARGING'].includes(row.status)" type="button" class="order-action" @click="openOrderProgress(row)">{{ t('payment.orders.viewProgress', '查看进度') }}</button>
@@ -171,7 +208,8 @@ import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PearlOrderHistoryTable from '@/ui/pearl/components/account/PearlOrderHistoryTable.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const router = useRouter()
 const appStore = useAppStore()
 
@@ -180,6 +218,34 @@ const loadError = ref('')
 let latestRequest = 0
 const actionLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
+const orderSearchQuery = ref('')
+const filteredOrders = computed(() => {
+  const q = orderSearchQuery.value.trim().toLowerCase()
+  if (!q) return orders.value
+  return orders.value.filter((o) =>
+    String(o.id).includes(q)
+    || String(o.out_trade_no || '').toLowerCase().includes(q)
+    || String(o.payment_type || '').toLowerCase().includes(q)
+    || String(o.status || '').toLowerCase().includes(q),
+  )
+})
+const orderSummary = computed(() => {
+  let completedCount = 0
+  let completedAmount = 0
+  let pendingCount = 0
+  let refundCount = 0
+  for (const o of orders.value) {
+    if (o.status === 'COMPLETED') {
+      completedCount += 1
+      completedAmount += Number(o.amount) || 0
+    } else if (['PENDING', 'PAID', 'RECHARGING'].includes(o.status)) {
+      pendingCount += 1
+    } else if (o.status.includes('REFUND')) {
+      refundCount += 1
+    }
+  }
+  return { completedCount, completedAmount, pendingCount, refundCount }
+})
 const refundEligibleProviders = ref<Set<string>>(new Set())
 const currentFilter = ref('')
 const cancelTargetId = ref<number | null>(null)

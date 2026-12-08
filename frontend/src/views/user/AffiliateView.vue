@@ -22,7 +22,15 @@
         </div>
         <section class="pearl-account-surface">
           <header class="pearl-account-section-heading"><h2>{{ t('affiliate.invitees.title') }}</h2><span>{{ detail.invitees.length }}</span></header>
-          <div v-if="!detail.invitees.length" class="p-8 text-center text-sm text-gray-500">{{ t('affiliate.invitees.empty') }}</div>
+          <div v-if="!detail.invitees.length" class="pearl-empty-cta">
+            <p class="text-sm font-medium text-[var(--text)]">{{ t('affiliate.invitees.empty') }}</p>
+            <div class="pearl-empty-cta-actions">
+              <button type="button" class="btn btn-primary btn-sm" @click="copyInviteLink">
+                <Icon name="copy" size="sm" />
+                {{ t('affiliate.copyLink') }}
+              </button>
+            </div>
+          </div>
           <div v-else class="pearl-affiliate-table"><table class="text-left"><thead><tr><th>{{ t('affiliate.invitees.columns.email') }}</th><th>{{ t('affiliate.invitees.columns.username') }}</th><th class="text-right">{{ t('affiliate.invitees.columns.rebate') }}</th><th>{{ t('affiliate.invitees.columns.joinedAt') }}</th></tr></thead><tbody><tr v-for="item in detail.invitees" :key="item.user_id"><td>{{ item.email || '—' }}</td><td>{{ item.username || '—' }}</td><td class="text-right font-medium text-emerald-600 dark:text-emerald-400">{{ formatCurrency(item.total_rebate) }}</td><td>{{ formatDateTime(item.created_at) || '—' }}</td></tr></tbody></table></div>
         </section>
       </template>

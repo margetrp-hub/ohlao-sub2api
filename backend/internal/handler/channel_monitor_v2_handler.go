@@ -22,6 +22,17 @@ type channelMonitorV2GroupAuthorizer interface {
 	GetAvailableGroups(ctx context.Context, userID int64) ([]service.Group, error)
 }
 
+type channelMonitorV2PublicGroupProvider interface {
+	GetPublicGroups(ctx context.Context) ([]service.Group, error)
+}
+
+type publicMonitorGroupDTO struct {
+	ID             int64   `json:"id"`
+	Name           string  `json:"name"`
+	Platform       string  `json:"platform"`
+	RateMultiplier float64 `json:"rate_multiplier"`
+}
+
 func NewChannelMonitorV2Handler(svc *service.ChannelMonitorV2Service, apiKeyService *service.APIKeyService) *ChannelMonitorV2Handler {
 	return &ChannelMonitorV2Handler{service: svc, apiKeyService: apiKeyService}
 }
@@ -100,6 +111,134 @@ func (h *ChannelMonitorV2Handler) Matrix(c *gin.Context)        { h.matrix(c, fa
 func (h *ChannelMonitorV2Handler) AdminMatrix(c *gin.Context)   { h.matrix(c, true) }
 func (h *ChannelMonitorV2Handler) Users(c *gin.Context)         { h.users(c, false) }
 func (h *ChannelMonitorV2Handler) AdminUsers(c *gin.Context)    { h.users(c, true) }
+
+// PublicDimensions / PublicSnapshot / PublicModels / PublicMatrix / PublicGroups
+// 面向未登录游客提供严格脱敏的只读渠道状态视图：仅包含公开可见分组（并遵守分站隔离与改名改价），
+// 剥离内部量级且绝不暴露用户明细与错误明细接口。
+func (h *ChannelMonitorV2Handler) PublicDimensions(c *gin.Context) {
+	filter, ok := h.parseFilter(c)
+	if !ok {
+		return
+	}
+	groupNames, ok := h.scopePublicFilterWithNames(c, &filter)
+	if !ok {
+		return
+	}
+	result, err := h.service.Dimensions(c.Request.Context(), filter)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	service.RedactChannelMonitorV2Dimensions(result)
+	applyChannelMonitorV2GroupNamesToDimensions(result, groupNames)
+	c.Writer.Header().Add("Vary", "Accept-Language")
+	response.Success(c, result)
+}
+
+func (h *ChannelMonitorV2Handler) PublicSnapshot(c *gin.Context) {
+	filter, ok := h.parseFilter(c)
+	if !ok {
+		return
+	}
+	if _, ok := h.scopePublicFilterWithNames(c, &filter); !ok {
+		return
+	}
+	result, err := h.service.Snapshot(c.Request.Context(), filter, false)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
+func (h *ChannelMonitorV2Handler) PublicModels(c *gin.Context) {
+	filter, ok := h.parseFilter(c)
+	if !ok {
+		return
+	}
+	if _, ok := h.scopePublicFilterWithNames(c, &filter); !ok {
+		return
+	}
+	result, err := h.service.Models(c.Request.Context(), filter, false)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
+func (h *ChannelMonitorV2Handler) PublicMatrix(c *gin.Context) {
+	filter, ok := h.parseFilter(c)
+	if !ok {
+		return
+	}
+	groupBy, err := service.ParseChannelMonitorV2GroupBy(c.Query("group_by"))
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	groupNames, ok := h.scopePublicFilterWithNames(c, &filter)
+	if !ok {
+		return
+	}
+	result, err := h.service.Matrix(c.Request.Context(), filter, groupBy, false)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	applyChannelMonitorV2GroupNamesToMatrix(result, groupNames)
+	c.Writer.Header().Add("Vary", "Accept-Language")
+	response.Success(c, result)
+}
+
+func (h *ChannelMonitorV2Handler) PublicGroups(c *gin.Context) {
+	groups, ok := h.loadPublicGroups(c)
+	if !ok {
+		return
+	}
+	acceptLanguage := c.GetHeader("Accept-Language")
+	items := make([]publicMonitorGroupDTO, 0, len(groups))
+	for i := range groups {
+		items = append(items, publicMonitorGroupDTO{
+			ID:             groups[i].ID,
+			Name:           groups[i].I18n.LocalizeName(acceptLanguage, groups[i].Name),
+			Platform:       groups[i].Platform,
+			RateMultiplier: groups[i].RateMultiplier,
+		})
+	}
+	c.Writer.Header().Add("Vary", "Accept-Language")
+	response.Success(c, items)
+}
+
+func (h *ChannelMonitorV2Handler) loadPublicGroups(c *gin.Context) ([]service.Group, bool) {
+	provider, ok := h.apiKeyService.(channelMonitorV2PublicGroupProvider)
+	if !ok || provider == nil {
+		response.Error(c, http.StatusInternalServerError, "public channel monitor groups unavailable")
+		return nil, false
+	}
+	groups, err := provider.GetPublicGroups(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return nil, false
+	}
+	return groups, true
+}
+
+func (h *ChannelMonitorV2Handler) scopePublicFilterWithNames(c *gin.Context, filter *service.ChannelMonitorV2Filter) (map[int64]string, bool) {
+	groups, ok := h.loadPublicGroups(c)
+	if !ok {
+		return nil, false
+	}
+	acceptLanguage := c.GetHeader("Accept-Language")
+	filter.RestrictGroups = true
+	filter.AllowedGroupIDs = make([]int64, 0, len(groups))
+	groupNames := make(map[int64]string, len(groups))
+	for i := range groups {
+		filter.AllowedGroupIDs = append(filter.AllowedGroupIDs, groups[i].ID)
+		groupNames[groups[i].ID] = groups[i].I18n.LocalizeName(acceptLanguage, groups[i].Name)
+	}
+	return groupNames, true
+}
 
 func (h *ChannelMonitorV2Handler) snapshot(c *gin.Context, admin bool) {
 	filter, ok := h.parseFilter(c)

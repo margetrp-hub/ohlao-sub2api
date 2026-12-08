@@ -201,14 +201,6 @@
               @submit="handleCreateAccount"
               @switch-to-bind="switchToBindLoginMode"
             />
-            <button
-              v-if="showBackToChooser"
-              class="btn btn-secondary w-full"
-              :disabled="isSubmitting"
-              @click="switchToCreateAccountMode()"
-            >
-              {{ t('auth.oauthFlow.createNewAccount') }}
-            </button>
           </template>
 
           <template v-else-if="needsBindLogin">

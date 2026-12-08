@@ -1,15 +1,6 @@
 <template>
   <AppLayout>
     <PearlAccountPage :title="t('nav.redeem')">
-      <aside class="pearl-redeem-guide" :aria-label="t('redeem.aboutCodes')">
-        <div class="pearl-redeem-guide-heading"><Icon name="infoCircle" size="sm" /><h2>{{ t('redeem.aboutCodes') }}</h2></div>
-        <ul>
-          <li>{{ t('redeem.codeRule1') }}</li>
-          <li>{{ t('redeem.codeRule2') }}</li>
-          <li>{{ t('redeem.codeRule3') }} <span v-if="contactInfo">{{ contactInfo }}</span></li>
-          <li>{{ t('redeem.codeRule4') }}</li>
-        </ul>
-      </aside>
       <div class="pearl-redeem-layout">
         <div class="pearl-redeem-entry">
           <section class="pearl-redeem-balance">
@@ -85,11 +76,24 @@
         </div>
       </div>
 
+      <!-- 折叠式兑换规则，不抢占首屏余额与输入框主视觉 -->
+      <details class="pearl-redeem-rules" :aria-label="t('redeem.aboutCodes')">
+        <summary>{{ t('redeem.aboutCodes') }}</summary>
+        <div>
+          <ul class="list-disc space-y-1 pl-4">
+            <li>{{ t('redeem.codeRule1') }}</li>
+            <li>{{ t('redeem.codeRule2') }}</li>
+            <li>{{ t('redeem.codeRule3') }} <span v-if="contactInfo">{{ contactInfo }}</span></li>
+            <li>{{ t('redeem.codeRule4') }}</li>
+          </ul>
+        </div>
+      </details>
+
       <!-- Success Message -->
       <transition name="fade">
         <div
           v-if="redeemResult"
-          class="composition-section composition-wide card border-emerald-200 bg-emerald-50 dark:border-emerald-800/50 dark:bg-emerald-900/20"
+          class="pearl-account-surface border-emerald-200 bg-emerald-50/90 dark:border-emerald-800/50 dark:bg-emerald-900/20"
         >
           <div class="p-6">
             <div class="flex items-start gap-4">
@@ -147,7 +151,7 @@
       <transition name="fade">
         <div
           v-if="errorMessage"
-          class="composition-section composition-wide composition-wide card border-red-200 bg-red-50 dark:border-red-800/50 dark:bg-red-900/20"
+          class="pearl-account-surface border-red-200 bg-red-50/90 dark:border-red-800/50 dark:bg-red-900/20"
         >
           <div class="p-6">
             <div class="flex items-start gap-4">

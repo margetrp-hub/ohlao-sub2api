@@ -44,6 +44,18 @@ const sections = computed(() => [
   { id: 'user', label: isZh.value ? '工作空间' : 'Workspace', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'user' && i.path !== '/profile'), false, isZh.value) }
 ])
 const expandedGroups = ref<Record<string, boolean>>({})
+const collapsedSections = ref<Record<string, boolean>>({})
+const SECTION_COLLAPSE_STORAGE_KEY = 'pearl-nav-collapsed-sections'
+try {
+  const saved = localStorage.getItem(SECTION_COLLAPSE_STORAGE_KEY)
+  if (saved) collapsedSections.value = JSON.parse(saved)
+} catch { /* ignore storage errors */ }
+const isSectionCollapsed = (sectionId: string) => props.admin && !isCollapsed.value && Boolean(collapsedSections.value[sectionId])
+function toggleSection(sectionId: string) {
+  if (!props.admin) return
+  collapsedSections.value = { ...collapsedSections.value, [sectionId]: !collapsedSections.value[sectionId] }
+  try { localStorage.setItem(SECTION_COLLAPSE_STORAGE_KEY, JSON.stringify(collapsedSections.value)) } catch { /* ignore */ }
+}
 const navigationId = useId()
 const groupKey = (section: string, group: PearlNavigationGroup) => `${section}:${group.id}`
 const isGroupOpen = (section: string, group: PearlNavigationGroup) => !group.label || Boolean(expandedGroups.value[groupKey(section, group)])
@@ -59,8 +71,15 @@ function groupIcon(group: PearlNavigationGroup) {
 watch([activeItem, sections], ([active, currentSections]) => {
   if (!active) return
   for (const section of currentSections) {
+    let sectionContainsActive = false
     for (const group of section.groups) {
-      if (group.label && group.items.some(item => item.path === active.path)) setGroupOpen(section.id, group, true)
+      if (group.items.some(item => item.path === active.path)) {
+        sectionContainsActive = true
+        if (group.label) setGroupOpen(section.id, group, true)
+      }
+    }
+    if (sectionContainsActive && collapsedSections.value[section.id]) {
+      collapsedSections.value = { ...collapsedSections.value, [section.id]: false }
     }
   }
 }, { immediate: true })
@@ -184,8 +203,18 @@ async function logout() { await auth.logout(); await router.push('/login') }
     </div>
     <nav ref="desktopNav" class="pearl-nav-scroll" @scroll.passive="rememberScroll" @transitionend="afterNavigationExpansion">
       <section v-for="section in sections" :key="section.id" class="pearl-nav-section">
-        <span class="pearl-nav-caption pearl-sidebar-label">{{ section.label }}</span>
-        <div v-for="group in section.groups" :key="group.id" class="pearl-nav-group" :data-group="groupKey(section.id, group)">
+        <button
+          v-if="admin && sections.length > 1"
+          type="button"
+          class="pearl-nav-caption pearl-sidebar-label flex w-full items-center justify-between text-left transition hover:text-[var(--text)]"
+          :aria-expanded="!isSectionCollapsed(section.id)"
+          @click="toggleSection(section.id)"
+        >
+          <span>{{ section.label }}</span>
+          <ChevronDown :size="12" class="transition-transform duration-150" :class="isSectionCollapsed(section.id) ? '-rotate-90 opacity-60' : 'opacity-60'" />
+        </button>
+        <span v-else class="pearl-nav-caption pearl-sidebar-label">{{ section.label }}</span>
+        <div v-show="!isSectionCollapsed(section.id)" v-for="group in section.groups" :key="group.id" class="pearl-nav-group" :data-group="groupKey(section.id, group)">
           <PearlTooltip v-if="group.label" :text="group.label" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
             <button type="button" class="pearl-nav-item pearl-nav-group-trigger" :aria-label="isCollapsed ? group.label : undefined" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :aria-expanded="isGroupOpen(section.id, group)" :aria-controls="`${navigationId}-desktop-${groupKey(section.id, group)}`" :data-active="group.items.some(item => item.path === activeItem?.path) || undefined" @click="setGroupOpen(section.id, group, !isGroupOpen(section.id, group))">
               <component :is="groupIcon(group)" class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ group.label }}</span><ChevronDown class="pearl-nav-group-chevron pearl-sidebar-label" :size="14" />

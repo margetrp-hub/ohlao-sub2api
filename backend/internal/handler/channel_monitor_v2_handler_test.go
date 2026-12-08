@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,14 +14,22 @@ import (
 )
 
 type channelMonitorV2GroupAuthorizerStub struct {
-	groups []service.Group
-	err    error
-	calls  []int64
+	groups       []service.Group
+	publicGroups []service.Group
+	err          error
+	publicErr    error
+	calls        []int64
+	publicCalls  int
 }
 
 func (s *channelMonitorV2GroupAuthorizerStub) GetAvailableGroups(_ context.Context, userID int64) ([]service.Group, error) {
 	s.calls = append(s.calls, userID)
 	return s.groups, s.err
+}
+
+func (s *channelMonitorV2GroupAuthorizerStub) GetPublicGroups(_ context.Context) ([]service.Group, error) {
+	s.publicCalls++
+	return s.publicGroups, s.publicErr
 }
 
 func TestChannelMonitorV2QueryListSupportsRepeatedAndCommaValues(t *testing.T) {
@@ -84,4 +93,43 @@ func TestChannelMonitorV2ScopeFilterLeavesAdminUnrestricted(t *testing.T) {
 	require.False(t, filter.RestrictGroups)
 	require.Nil(t, filter.AllowedGroupIDs)
 	require.Empty(t, authorizer.calls)
+}
+
+func TestChannelMonitorV2PublicGroupsAndScopeRestrictsToPublicGroups(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	authorizer := &channelMonitorV2GroupAuthorizerStub{
+		publicGroups: []service.Group{
+			{ID: 11, Name: "GPT Public", Platform: "openai", RateMultiplier: 0.065},
+			{ID: 22, Name: "Claude Public", Platform: "anthropic", RateMultiplier: 0.8},
+		},
+	}
+	h := &ChannelMonitorV2Handler{apiKeyService: authorizer}
+
+	// 1. Verify scopePublicFilterWithNames restricts AllowedGroupIDs strictly to public groups.
+	rec1 := httptest.NewRecorder()
+	c1, _ := gin.CreateTestContext(rec1)
+	c1.Request = httptest.NewRequest(http.MethodGet, "/api/v1/public/channel-monitor-v2/snapshot", nil)
+	filter := service.ChannelMonitorV2Filter{GroupIDs: []int64{11, 999}}
+	names, ok := h.scopePublicFilterWithNames(c1, &filter)
+	require.True(t, ok)
+	require.True(t, filter.RestrictGroups)
+	require.Equal(t, []int64{11, 22}, filter.AllowedGroupIDs)
+	require.Equal(t, map[int64]string{11: "GPT Public", 22: "Claude Public"}, names)
+
+	// 2. Verify PublicGroups returns minimal sanitized DTO without requiring auth.
+	rec2 := httptest.NewRecorder()
+	c2, _ := gin.CreateTestContext(rec2)
+	c2.Request = httptest.NewRequest(http.MethodGet, "/api/v1/public/channel-monitor-v2/groups", nil)
+	h.PublicGroups(c2)
+	require.Equal(t, http.StatusOK, rec2.Code)
+	var envelope struct {
+		Code int                     `json:"code"`
+		Data []publicMonitorGroupDTO `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(rec2.Body.Bytes(), &envelope))
+	require.Equal(t, 0, envelope.Code)
+	require.Len(t, envelope.Data, 2)
+	require.Equal(t, int64(11), envelope.Data[0].ID)
+	require.InDelta(t, 0.065, envelope.Data[0].RateMultiplier, 1e-9)
+	require.Equal(t, 2, authorizer.publicCalls)
 }

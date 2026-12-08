@@ -139,6 +139,9 @@ const activeSection = ref<ProfileSectionKey>(resolveHashSection())
 
 function selectSection(key: ProfileSectionKey) {
   activeSection.value = key
+  if (typeof window !== 'undefined' && window.history?.replaceState) {
+    window.history.replaceState(null, '', `#profile-${key}`)
+  }
 }
 
 function handleProfileTabKeydown(event: KeyboardEvent, current: ProfileSectionKey) {

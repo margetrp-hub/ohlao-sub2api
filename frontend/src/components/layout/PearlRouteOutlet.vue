@@ -12,6 +12,7 @@ const denied = computed(() => (route.meta.requiresAuth === true && !auth.isAuthe
 const inWorkspace = computed(() => auth.isAuthenticated && (
   (route.meta.requiresAuth === true && route.name !== 'MCPOAuthAuthorize') ||
   (route.name === 'ModelPlaza' && route.path !== '/catalog') ||
+  route.name === 'ChannelStatus' ||
   route.name === 'AirwallexPayment' || (route.name === 'StripePayment' && !route.query.method)
 ))
 // Identity changes must never retain another user's navigation or account UI.

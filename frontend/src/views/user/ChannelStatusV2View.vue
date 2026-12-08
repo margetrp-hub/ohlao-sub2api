@@ -1,5 +1,9 @@
 <template>
-  <AppLayout>
+  <component
+    :is="isGuestView ? PublicSiteLayout : AppLayout"
+    v-bind="isGuestView ? { label: 'STATUS / LIVE' } : {}"
+  >
+    <div :class="isGuestView ? 'oh-public-monitor' : ''">
     <PearlSupportSurface>
     <div class="pearl-status-matrix space-y-6 pb-6">
       <!-- Ops-style elevated shell: title toolbar + filters (mirrors OpsDashboardHeader) -->
@@ -475,7 +479,8 @@
       </section>
     </div>
       </PearlSupportSurface>
-  </AppLayout>
+    </div>
+  </component>
 </template>
 
 <script setup lang="ts">
@@ -483,6 +488,7 @@ import { useI18n } from 'vue-i18n'
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PublicSiteLayout from '@/ui/public/PublicSiteLayout.vue'
 import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
 import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
 import ChannelMonitorViewSwitch from '@/components/user/monitor/ChannelMonitorViewSwitch.vue'
@@ -535,11 +541,17 @@ const router = useRouter()
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const { t, te, locale } = useI18n()
+const isGuestView = computed(() => authStore.isAuthenticated === false)
+const isAuthenticated = computed(() => !isGuestView.value)
 const isAdmin = computed(() => authStore.isAdmin)
+const apiMode = computed<api.MonitorApiMode>(() =>
+  isGuestView.value ? 'public' : Boolean(isAdmin.value),
+)
 /** Admins always see RPM/TPM; users honor the hide-throughput system setting. */
 const showThroughput = computed(() => isAdmin.value || !isChannelMonitorThroughputHidden())
-/** Admins always see ranking; users honor the hide-user-ranking system setting. */
-const showUserRanking = computed(() => isAdmin.value || !isChannelMonitorUserRankingHidden())
+/** Admins always see ranking; guests never see error/user breakdowns; users honor hide-user-ranking. */
+const showErrorBreakdown = computed(() => isAuthenticated.value)
+const showUserRanking = computed(() => isAuthenticated.value && (isAdmin.value || !isChannelMonitorUserRankingHidden()))
 
 const ranges = computed(() => [
   { value: '90m' as MonitorRange, label: t('channelMonitorV2.ranges.90m') },
@@ -550,8 +562,10 @@ const ranges = computed(() => [
 const tabs = computed(() => {
   const items: Array<{ value: Tab; label: string }> = [
     { value: 'models', label: t('channelMonitorV2.tabs.models') },
-    { value: 'errors', label: t('channelMonitorV2.tabs.errors') },
   ]
+  if (showErrorBreakdown.value) {
+    items.push({ value: 'errors', label: t('channelMonitorV2.tabs.errors') })
+  }
   if (showUserRanking.value) {
     items.push({ value: 'users', label: t('channelMonitorV2.tabs.users') })
   }
@@ -575,7 +589,7 @@ const {
   hasDimensionFilter, platformOptions, groupOptions, modelOptions, selectedGroupIds, bootstrapActive, reload,
 } = inject(monitorDataKey)!
 const showBreathLoader = useDelayedLoading(loading, 220)
-const activeTab = ref<Tab>(parseTab(route.query.tab, showUserRanking.value))
+const activeTab = ref<Tab>(parseTab(route.query.tab, showErrorBreakdown.value, showUserRanking.value))
 const healthMode = ref<HealthMode>(parseHealthMode(route.query.health_mode))
 const trendView = ref<TrendView>(parseTrendView(route.query.trend_view))
 const modelRows = ref<MonitorModelRow[]>([])
@@ -608,8 +622,10 @@ const matrixRows = computed(() => {
   return items
 })
 
-function parseTab(value: unknown, allowUsers: boolean): Tab {
-  const allowed: Tab[] = allowUsers ? ['models', 'errors', 'users'] : ['models', 'errors']
+function parseTab(value: unknown, allowErrors: boolean, allowUsers: boolean): Tab {
+  const allowed: Tab[] = ['models']
+  if (allowErrors) allowed.push('errors')
+  if (allowUsers) allowed.push('users')
   return allowed.includes(value as Tab) ? (value as Tab) : 'models'
 }
 function parseHealthMode(value: unknown): HealthMode {
@@ -645,8 +661,8 @@ async function loadTab() {
   tabLoading.value = true
   try {
     const result = tab === 'models'
-      ? await api.getModels(requested, isAdmin.value, request.signal)
-      : tab === 'errors'
+      ? await api.getModels(requested, apiMode.value, request.signal)
+      : tab === 'errors' && showErrorBreakdown.value
         ? await api.getErrors(requested, isAdmin.value, request.signal)
         : showUserRanking.value ? await api.getUsers(requested, isAdmin.value, request.signal) : { items: [] }
     if (id !== tabSequence) return
@@ -757,8 +773,8 @@ watch(activeTab, () => {
   syncQuery()
   void loadTab()
 })
-watch(showUserRanking, (allowed) => {
-  if (!allowed && activeTab.value === 'users') {
+watch([showErrorBreakdown, showUserRanking], ([errorsOk, usersOk]) => {
+  if ((!errorsOk && activeTab.value === 'errors') || (!usersOk && activeTab.value === 'users')) {
     activeTab.value = 'models'
   }
 })
@@ -774,6 +790,7 @@ onBeforeUnmount(() => {
 .pearl-status-matrix :deep(.text-2xl){font-family:var(--font-display);font-weight:600;letter-spacing:-.035em}
 .pearl-detail-panel{border:1px solid var(--border);border-radius:var(--radius-panel,16px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow)}
 .pearl-detail-tabs-bar{border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface-soft) 65%,var(--surface))}
+.oh-public-monitor{max-width:1440px;margin:0 auto;padding:18px clamp(14px,3vw,28px) 44px}
 .pearl-platform-pill{display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;border:1px solid var(--border);background:var(--surface-soft);font-family:var(--font-mono);font-size:10px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .pearl-error-row{border:1px solid var(--border);background:var(--surface-soft);transition:border-color .16s ease}
 .pearl-error-row:hover{border-color:color-mix(in srgb,var(--accent) 30%,var(--border))}

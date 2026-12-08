@@ -19,8 +19,7 @@
         <div class="quickbar-links">
           <RouterLink to="/keys" class="quickbar-chip"><KeyRound :size="13" />{{ t('workbench.manageKeys') }}</RouterLink>
           <RouterLink v-if="plazaEnabled" to="/model-plaza" class="quickbar-chip"><Sparkles :size="13" />{{ t('workbench.browse') }}</RouterLink>
-          <RouterLink to="/monitor" class="quickbar-chip"><Activity :size="13" />{{ isZh ? '渠道监控' : 'Channel Health' }}</RouterLink>
-          <RouterLink to="/activities/game" class="quickbar-chip"><Sparkles :size="13" />{{ isZh ? '幸运转盘' : 'Lucky Wheel' }}</RouterLink>
+          <RouterLink v-if="channelMonitorEnabled" to="/monitor" class="quickbar-chip"><Activity :size="13" />{{ isZh ? '渠道监控' : 'Channel Health' }}</RouterLink>
         </div>
       </div>
     </UiGlowBorder>
@@ -92,8 +91,8 @@
         <section class="account-card quick-ecosystem-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ isZh ? '快捷入口' : 'Quick Links' }}</h2><Compass :size="15" /></div>
           <nav class="ecosystem-links">
-            <RouterLink to="/activities/game" class="ecosystem-link"><span>{{ isZh ? '深夜网吧 · 幸运转盘' : 'Netbar · Lucky Wheel' }}</span><ArrowUpRight :size="13" /></RouterLink>
-            <RouterLink to="/studio" class="ecosystem-link"><span>{{ isZh ? 'AI 创作工坊' : 'AI Studio' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink v-if="gameEnabled" to="/activities/game" class="ecosystem-link"><span>{{ isZh ? '深夜网吧 · 幸运转盘' : 'Netbar · Lucky Wheel' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink v-if="studioEnabled" to="/studio" class="ecosystem-link"><span>{{ isZh ? 'AI 创作工坊' : 'AI Studio' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/profile" class="ecosystem-link"><span>{{ isZh ? '会员等级与积分签到' : 'Membership & Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/redeem" class="ecosystem-link"><span>{{ isZh ? '兑换码 / 卡密激活' : 'Redeem Code' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/docs" class="ecosystem-link"><span>{{ isZh ? '接入指南与 SDK 示例' : 'API Docs & SDKs' }}</span><ArrowUpRight :size="13" /></RouterLink>
@@ -198,6 +197,9 @@ async function copyBaseUrl() {
 }
 const plazaEnabled = computed(() => appStore.cachedPublicSettings?.model_plaza_enabled !== false)
 const availableChannelsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.availableChannels))
+const channelMonitorEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.channelMonitor))
+const gameEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.game) && !appStore.isSubsite)
+const studioEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.studio))
 const sessions = computed(() => recentModelSessions(props.recentUsage))
 const isNew = computed(() => props.stats != null && isNewWorkbenchUser(props.stats, props.historyLoaded, props.recentUsage))
 const userRpmText = computed(() => {

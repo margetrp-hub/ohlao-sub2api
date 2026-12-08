@@ -7,19 +7,50 @@
           <button type="button" class="btn btn-secondary" @click="showSettings = true"><Icon name="cog" size="sm" />{{ t('admin.accountHealth.settings') }}</button>
         </template>
         <template #filters>
-          <div class="health-policy">
-            <span class="health-policy-mode"><ShieldCheck :size="15" />{{ savedSettings.auto_isolate && savedSettings.enabled ? copy.automatic : copy.observe }}</span>
-            <dl class="health-timing"><div><dt>{{ copy.window }}</dt><dd>{{ savedSettings.window_minutes }} {{ copy.minutes }}</dd></div><div><dt>{{ copy.lastUpdate }}</dt><dd><time v-if="report?.last_success_at" :datetime="report.last_success_at">{{ formatTime(report.last_success_at) }}</time><span v-else>—</span></dd></div></dl>
-            <details class="health-explanation"><summary>隔离说明</summary><p>{{ copy.policyNote }}</p></details>
+          <div class="space-y-3">
+            <div class="health-policy">
+              <span class="health-policy-mode"><ShieldCheck :size="15" />{{ savedSettings.auto_isolate && savedSettings.enabled ? copy.automatic : copy.observe }}</span>
+              <dl class="health-timing"><div><dt>{{ copy.window }}</dt><dd>{{ savedSettings.window_minutes }} {{ copy.minutes }}</dd></div><div><dt>{{ copy.lastUpdate }}</dt><dd><time v-if="report?.last_success_at" :datetime="report.last_success_at">{{ formatTime(report.last_success_at) }}</time><span v-else>—</span></dd></div></dl>
+              <details class="health-explanation"><summary>隔离说明</summary><p>{{ copy.policyNote }}</p></details>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border)] pt-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="relative w-56 max-w-full">
+                  <Icon name="search" size="sm" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+                  <input
+                    v-model="searchQuery"
+                    type="search"
+                    class="input h-8 w-full pl-8 text-xs"
+                    :placeholder="locale.startsWith('zh') ? '搜索账号名或 #ID…' : 'Search account or #ID…'"
+                  />
+                </div>
+                <select v-model="stateFilter" class="input h-8 w-36 text-xs">
+                  <option value="">{{ t('common.all') }}</option>
+                  <option value="isolated">{{ copy.states.isolated }}</option>
+                  <option value="restricted">{{ copy.states.restricted }}</option>
+                  <option value="unhealthy">{{ copy.states.unhealthy }}</option>
+                  <option value="degraded">{{ copy.states.degraded }}</option>
+                  <option value="healthy">{{ copy.states.healthy }}</option>
+                  <option value="unknown">{{ copy.states.unknown }}</option>
+                </select>
+                <select v-if="platformList.length > 1" v-model="platformFilter" class="input h-8 w-36 text-xs">
+                  <option value="">{{ t('common.all') }}</option>
+                  <option v-for="pf in platformList" :key="pf" :value="pf">{{ pf }}</option>
+                </select>
+              </div>
+              <span class="text-xs text-[var(--muted)]">
+                {{ locale.startsWith('zh') ? `匹配 ${filteredItems.length} / ${items.length} 个账号` : `${filteredItems.length} / ${items.length} accounts` }}
+              </span>
+            </div>
           </div>
         </template>
         <template #table>
           <p v-if="loadError" class="health-notice" role="alert">{{ loadError }}</p>
           <p v-if="isStale" class="health-notice" role="status">{{ copy.stale }}</p>
           <div v-if="loading && !report" class="health-empty" role="status">{{ t('common.loading') }}</div>
-          <div v-else-if="!items.length" class="health-empty">{{ t('admin.accountHealth.noData') }}</div>
+          <div v-else-if="!filteredItems.length" class="health-empty">{{ t('admin.accountHealth.noData') }}</div>
           <div v-else class="health-ledger">
-            <article v-for="item in items" :key="item.account_id" class="health-account" :data-state="displayState(item)">
+            <article v-for="item in filteredItems" :key="item.account_id" class="health-account" :data-state="displayState(item)">
               <header class="health-account-heading">
                 <ResourcePlatformBadge :platform="item.platform" />
                 <div class="health-account-name"><h3>{{ item.name || `#${item.account_id}` }}</h3><p>#{{ item.account_id }}</p></div>
@@ -94,6 +125,19 @@ const copy = computed(() => locale.value.startsWith('zh') ? {
 })
 const report = ref<AccountHealthReport | null>(null)
 const items = computed(() => report.value?.items ?? [])
+const searchQuery = ref('')
+const stateFilter = ref('')
+const platformFilter = ref('')
+const platformList = computed(() => [...new Set(items.value.map(i => i.platform).filter(Boolean))])
+const filteredItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  return items.value.filter((item) => {
+    if (platformFilter.value && item.platform !== platformFilter.value) return false
+    if (stateFilter.value && displayState(item) !== stateFilter.value) return false
+    if (!q) return true
+    return String(item.account_id).includes(q) || String(item.name || '').toLowerCase().includes(q) || String(item.platform || '').toLowerCase().includes(q)
+  })
+})
 const loading = ref(false), saving = ref(false), showSettings = ref(false), busyID = ref<number | null>(null)
 const loadError = ref(''), now = ref(Date.now())
 const form = reactive<AccountHealthSettings>({ enabled: true, auto_isolate: false, window_minutes: 10, min_samples: 10, isolate_err_rate: .5, recover_err_rate: .2, cooldown_minutes: 30, interval_seconds: 60 })

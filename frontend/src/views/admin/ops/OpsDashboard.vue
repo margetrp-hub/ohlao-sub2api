@@ -39,8 +39,26 @@
         @exit-fullscreen="exitFullscreen"
       />
 
+      <!-- 运维分域视角切换（降低 6 屏纵堆查找成本，一键直达告警或系统日志） -->
+      <nav
+        v-if="opsEnabled && !(loading && !hasLoadedOnce) && !isFullscreen"
+        class="composition-section composition-wide pearl-profile-quicknav"
+        role="tablist"
+        aria-label="Ops sections"
+      >
+        <button type="button" role="tab" :aria-selected="opsSection === 'all'" @click="opsSection = 'all'">
+          {{ t('common.all') }}
+        </button>
+        <button type="button" role="tab" :aria-selected="opsSection === 'signals'" @click="opsSection = 'signals'">
+          {{ t('admin.ops.throughputTrend', '吞吐与错误分析') }}
+        </button>
+        <button type="button" role="tab" :aria-selected="opsSection === 'logs'" @click="opsSection = 'logs'">
+          {{ t('admin.ops.systemLogs.title', '告警与系统日志') }}
+        </button>
+      </nav>
+
       <!-- Row: Concurrency + Throughput -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="composition-section composition-wide pearl-ops-signals">
+      <div v-if="opsEnabled && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide pearl-ops-signals">
         <div class="pearl-ops-signal">
           <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
         </div>
@@ -68,7 +86,7 @@
       </div>
 
       <!-- Row: Visual Analysis (baseline 3-up grid) -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="composition-section composition-wide pearl-ops-analysis">
+      <div v-if="opsEnabled && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide pearl-ops-analysis">
         <OpsLatencyChart class="pearl-ops-analysis-card" :latency-data="latencyHistogram" :loading="loadingLatency" />
         <OpsErrorDistributionChart
           class="pearl-ops-analysis-card"
@@ -87,7 +105,7 @@
       </div>
 
       <!-- Row: Token Stats -->
-      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce)" class="composition-section composition-wide grid grid-cols-1 gap-6">
+      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide grid grid-cols-1 gap-6">
         <OpsOpenAITokenStatsCard
           :platform-filter="platform"
           :group-id-filter="groupId"
@@ -96,11 +114,11 @@
       </div>
 
       <!-- Alert Events -->
-      <OpsAlertEventsCard class="composition-section composition-wide" v-if="opsEnabled && showAlertEvents && !(loading && !hasLoadedOnce)" />
+      <OpsAlertEventsCard class="composition-section composition-wide" v-if="opsEnabled && showAlertEvents && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'logs')" />
 
       <!-- System Logs -->
       <OpsSystemLogTable class="composition-section composition-wide"
-        v-if="opsEnabled && !(loading && !hasLoadedOnce)"
+        v-if="opsEnabled && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'logs')"
         :platform-filter="platform"
         :refresh-token="dashboardRefreshToken"
       />
@@ -225,6 +243,7 @@ const isApplyingRouteQuery = ref(false)
 const isSyncingRouteQuery = ref(false)
 
 // Fullscreen mode
+const opsSection = ref<'all' | 'signals' | 'logs'>('all')
 const isFullscreen = computed(() => {
   const val = route.query[QUERY_KEYS.fullscreen]
   return val === '1' || val === 'true'

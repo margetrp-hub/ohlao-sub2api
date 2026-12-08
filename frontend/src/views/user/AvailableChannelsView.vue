@@ -1,16 +1,70 @@
 <template>
   <AppLayout>
-    <PearlSupportSurface>
-      <TablePageLayout class="available-channels-page">
-        <template #filters>
-          <div class="pearl-service-toolbar">
-            <div class="relative pearl-service-search"><Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input v-model="searchQuery" type="search" :placeholder="t('availableChannels.searchPlaceholder')" :aria-label="t('availableChannels.searchPlaceholder')" class="input pl-10" /></div>
-            <div class="pearl-service-toolbar-actions"><button type="button" @click="loadChannels" :disabled="loading" class="btn btn-secondary" :aria-label="t('common.refresh')"><Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" /></button></div>
+    <PearlAccountPage :title="t('nav.availableChannels')">
+      <template #actions>
+        <RouterLink to="/monitor" class="btn btn-secondary">
+          <Icon name="chart" size="sm" />
+          {{ isZh ? '渠道监控' : 'Status' }}
+        </RouterLink>
+        <RouterLink to="/keys" class="btn btn-primary">
+          <Icon name="key" size="sm" />
+          {{ isZh ? '去创建 Key' : 'Create Key' }}
+        </RouterLink>
+        <button type="button" @click="loadChannels" :disabled="loading" class="btn btn-secondary" :aria-label="t('common.refresh')">
+          <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
+        </button>
+      </template>
+
+      <section class="pearl-kpi-strip" :aria-label="isZh ? '可用渠道概览' : 'Channel summary'">
+        <div class="pearl-kpi-card is-accent">
+          <span>{{ isZh ? '可用渠道' : 'Channels' }}</span>
+          <strong>{{ channelStats.channels }}</strong>
+          <small>{{ isZh ? '当前账号已开放路由' : 'Enabled for your account' }}</small>
+        </div>
+        <div class="pearl-kpi-card">
+          <span>{{ isZh ? '覆盖平台' : 'Platforms' }}</span>
+          <strong>{{ channelStats.platforms }}</strong>
+          <small>{{ isZh ? '支持按平台一键筛选' : 'Filterable by provider' }}</small>
+        </div>
+        <div class="pearl-kpi-card">
+          <span>{{ isZh ? '关联分组' : 'Groups' }}</span>
+          <strong>{{ channelStats.groups }}</strong>
+          <small>{{ isZh ? '含默认与专属倍率' : 'With effective rates' }}</small>
+        </div>
+        <div class="pearl-kpi-card is-success">
+          <span>{{ isZh ? '支持模型' : 'Models' }}</span>
+          <strong>{{ channelStats.models }}</strong>
+          <small>{{ isZh ? '点击模型名可查看计价' : 'Click chips for pricing' }}</small>
+        </div>
+      </section>
+
+      <section class="pearl-account-surface available-channels-surface">
+        <div class="available-channels-searchbar">
+          <div class="relative min-w-0 flex-1 max-w-md">
+            <Icon name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+            <input
+              v-model="searchQuery"
+              type="search"
+              :placeholder="t('availableChannels.searchPlaceholder')"
+              :aria-label="t('availableChannels.searchPlaceholder')"
+              class="input w-full pl-10"
+            />
           </div>
-        </template>
-        <template #table><PearlAvailableChannels :columns="columnLabels" :rows="filteredChannels" :rates="userGroupRates" :loading="loading" :error="loadError" :filtered="!!searchQuery.trim()" @recover="recover" /></template>
-      </TablePageLayout>
-    </PearlSupportSurface>
+          <span class="text-xs text-[var(--muted)]">
+            {{ isZh ? `匹配 ${filteredChannels.length} / ${channels.length} 个渠道` : `${filteredChannels.length} / ${channels.length} channels` }}
+          </span>
+        </div>
+        <PearlAvailableChannels
+          :columns="columnLabels"
+          :rows="filteredChannels"
+          :rates="userGroupRates"
+          :loading="loading"
+          :error="loadError"
+          :filtered="!!searchQuery.trim()"
+          @recover="recover"
+        />
+      </section>
+    </PearlAccountPage>
   </AppLayout>
 </template>
 
@@ -18,16 +72,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PearlAvailableChannels from '@/ui/pearl/components/overview/PearlAvailableChannels.vue'
-import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
 import userChannelsAPI, { type UserAvailableChannel } from '@/api/channels'
 import userGroupsAPI from '@/api/groups'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const appStore = useAppStore()
 
 const channels = ref<UserAvailableChannel[]>([])
@@ -35,6 +89,25 @@ const userGroupRates = ref<Record<number, number>>({})
 const loading = ref(false)
 const searchQuery = ref('')
 const loadError = ref(false)
+
+const channelStats = computed(() => {
+  const platformSet = new Set<string>()
+  const groupSet = new Set<number>()
+  const modelSet = new Set<string>()
+  for (const ch of channels.value) {
+    for (const p of ch.platforms) {
+      platformSet.add(p.platform)
+      for (const g of p.groups) groupSet.add(g.id)
+      for (const m of p.supported_models) modelSet.add(m.name)
+    }
+  }
+  return {
+    channels: channels.value.length,
+    platforms: platformSet.size,
+    groups: groupSet.size,
+    models: modelSet.size,
+  }
+})
 function recover() {
   if (loadError.value) { void loadChannels(); return }
   searchQuery.value = ''
@@ -99,3 +172,8 @@ async function loadChannels() {
 
 onMounted(loadChannels)
 </script>
+
+<style scoped>
+.available-channels-surface{overflow:hidden}
+.available-channels-searchbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface-soft) 72%,var(--surface))}
+</style>

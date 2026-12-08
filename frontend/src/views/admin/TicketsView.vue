@@ -10,6 +10,40 @@
         </div>
       </template>
 
+      <template #summary>
+        <!-- Summary Strip（置于筛选栏上方，支持点击快速切换状态） -->
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <button
+            type="button"
+            class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
+            @click="filters.status = ''; loadTickets(1)"
+          >
+            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsTotal') }}</p>
+            <p class="mt-1 text-xl font-semibold text-[var(--text)]">{{ summary.total }}</p>
+          </button>
+          <button
+            type="button"
+            class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
+            @click="filters.status = filters.status === 'open' ? '' : 'open'; loadTickets(1)"
+          >
+            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsOpen') }}</p>
+            <p class="mt-1 text-xl font-semibold" style="color: var(--warning);">{{ summary.open }}</p>
+          </button>
+          <button
+            type="button"
+            class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
+            @click="filters.status = filters.status === 'in_progress' ? '' : 'in_progress'; loadTickets(1)"
+          >
+            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsInProgress') }}</p>
+            <p class="mt-1 text-xl font-semibold" style="color: var(--accent);">{{ summary.in_progress }}</p>
+          </button>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsUnread') }}</p>
+            <p class="mt-1 text-xl font-semibold" style="color: var(--danger);">{{ summary.unread }}</p>
+          </div>
+        </div>
+      </template>
+
       <template #filters>
         <div class="space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -81,26 +115,6 @@
 
       <template #table>
         <div class="space-y-4 p-4">
-          <!-- Summary Strip -->
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div class="pearl-account-surface p-4">
-              <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsTotal') }}</p>
-              <p class="mt-1 text-xl font-semibold text-[var(--text)]">{{ summary.total }}</p>
-            </div>
-            <div class="pearl-account-surface p-4">
-              <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsOpen') }}</p>
-              <p class="mt-1 text-xl font-semibold" style="color: var(--warning);">{{ summary.open }}</p>
-            </div>
-            <div class="pearl-account-surface p-4">
-              <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsInProgress') }}</p>
-              <p class="mt-1 text-xl font-semibold" style="color: var(--accent);">{{ summary.in_progress }}</p>
-            </div>
-            <div class="pearl-account-surface p-4">
-              <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsUnread') }}</p>
-              <p class="mt-1 text-xl font-semibold" style="color: var(--danger);">{{ summary.unread }}</p>
-            </div>
-          </div>
-
           <!-- Split Workspace -->
           <div class="pearl-split-desk">
             <!-- List Column -->

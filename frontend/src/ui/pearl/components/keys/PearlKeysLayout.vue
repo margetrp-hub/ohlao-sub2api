@@ -21,7 +21,7 @@ defineProps<{ title: string; count: number }>()
 .keys-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:16px}
 .keys-heading>div:first-child{display:flex;align-items:center;gap:10px;min-width:0}
 .keys-heading-right{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0}
-.keys-heading h1{margin:0;font-size:21px;font-weight:600;line-height:1.3;letter-spacing:-.65px}
+.keys-heading h1{margin:0;font-family:var(--font-display);font-size:22px;font-weight:620;line-height:1.25;letter-spacing:-.03em}
 .key-count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted,#819097);background:var(--surface-soft,#eff3f4);border:1px solid var(--border,#dfe6e8);border-radius:5px;padding:2px 6px}
 .keys-surface{min-width:0;max-width:100%;border:1px solid var(--border,#dfe6e8);border-radius:12px;background:var(--surface,#fff);overflow:clip;transition:border-color 280ms ease}
 .keys-filter-surface{padding:14px 16px;border-bottom:1px solid var(--border,#e7ecee)}

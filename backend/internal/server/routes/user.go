@@ -244,4 +244,23 @@ func RegisterUserRoutes(
 			monitorV2.GET("/users", h.ChannelMonitorV2.Users)
 		}
 	}
+
+	// 公开只读渠道监控 V2（供未登录游客直达 /monitor 查看实时状态；
+	// 强制 IP 限流 + 重查询限流 + BackendMode 拦截 + 仅公开非专属分组，绝不暴露 /errors 与 /users）
+	if h.ChannelMonitorV2 != nil {
+		publicMonitorV2 := v1.Group("/public/channel-monitor-v2")
+		if panelRateLimiter != nil {
+			publicMonitorV2.Use(panelRateLimiter.PublicIP())
+			publicMonitorV2.Use(panelRateLimiter.Heavy())
+		}
+		publicMonitorV2.Use(middleware.BackendModeUserGuard(settingService))
+		publicMonitorV2.Use(channelMonitorModeV2Guard(settingService))
+		{
+			publicMonitorV2.GET("/dimensions", h.ChannelMonitorV2.PublicDimensions)
+			publicMonitorV2.GET("/snapshot", h.ChannelMonitorV2.PublicSnapshot)
+			publicMonitorV2.GET("/models", h.ChannelMonitorV2.PublicModels)
+			publicMonitorV2.GET("/matrix", h.ChannelMonitorV2.PublicMatrix)
+			publicMonitorV2.GET("/groups", h.ChannelMonitorV2.PublicGroups)
+		}
+	}
 }

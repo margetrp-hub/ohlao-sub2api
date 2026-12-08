@@ -237,22 +237,39 @@ const requestConfig = (filter: MonitorFilter, signal?: AbortSignal, extraParams:
   signal,
 })
 
-function base(admin: boolean) { return admin ? '/admin/channel-monitor-v2' : '/channel-monitor-v2' }
+export type MonitorApiMode = 'admin' | 'user' | 'public' | boolean
 
-export async function getDimensions(filter: MonitorFilter, admin = false, signal?: AbortSignal) {
-  const { data } = await apiClient.get<MonitorDimensions>(`${base(admin)}/dimensions`, requestConfig(filter, signal))
+export interface PublicMonitorGroup {
+  id: number
+  name: string
+  platform: string
+  rate_multiplier: number
+}
+
+function base(mode: MonitorApiMode) {
+  if (mode === 'admin' || mode === true) return '/admin/channel-monitor-v2'
+  if (mode === 'public') return '/public/channel-monitor-v2'
+  return '/channel-monitor-v2'
+}
+
+export async function getDimensions(filter: MonitorFilter, mode: MonitorApiMode = false, signal?: AbortSignal) {
+  const { data } = await apiClient.get<MonitorDimensions>(`${base(mode)}/dimensions`, requestConfig(filter, signal))
   return data
 }
-export async function getSnapshot(filter: MonitorFilter, admin = false, signal?: AbortSignal) {
-  const { data } = await apiClient.get<MonitorSnapshot>(`${base(admin)}/snapshot`, requestConfig(filter, signal))
+export async function getSnapshot(filter: MonitorFilter, mode: MonitorApiMode = false, signal?: AbortSignal) {
+  const { data } = await apiClient.get<MonitorSnapshot>(`${base(mode)}/snapshot`, requestConfig(filter, signal))
   return data
 }
-export async function getMatrix(filter: MonitorFilter, groupBy: MonitorMatrixGroupBy, admin = false, signal?: AbortSignal) {
-  const { data } = await apiClient.get<MonitorMatrixResponse>(`${base(admin)}/matrix`, requestConfig(filter, signal, { group_by: groupBy }))
+export async function getMatrix(filter: MonitorFilter, groupBy: MonitorMatrixGroupBy, mode: MonitorApiMode = false, signal?: AbortSignal) {
+  const { data } = await apiClient.get<MonitorMatrixResponse>(`${base(mode)}/matrix`, requestConfig(filter, signal, { group_by: groupBy }))
   return data
 }
-export async function getModels(filter: MonitorFilter, admin = false, signal?: AbortSignal) {
-  const { data } = await apiClient.get<{ coverage: MonitorCoverage; items: MonitorModelRow[] }>(`${base(admin)}/models`, requestConfig(filter, signal))
+export async function getModels(filter: MonitorFilter, mode: MonitorApiMode = false, signal?: AbortSignal) {
+  const { data } = await apiClient.get<{ coverage: MonitorCoverage; items: MonitorModelRow[] }>(`${base(mode)}/models`, requestConfig(filter, signal))
+  return data
+}
+export async function getPublicGroups(signal?: AbortSignal) {
+  const { data } = await apiClient.get<PublicMonitorGroup[]>('/public/channel-monitor-v2/groups', { signal })
   return data
 }
 export async function getErrors(filter: MonitorFilter, admin = false, signal?: AbortSignal) {

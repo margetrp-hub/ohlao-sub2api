@@ -6,7 +6,7 @@
 :root[data-ui-theme='pearl'] :is(.workspace-overview, .pearl-profile-layout, .pearl-payment-layout, .pearl-checkout-grid, .pearl-mcp-grid, .connection-layout, .connection-work, .plaza-workspace, .pearl-ops-signals, .pearl-ops-analysis, .po-secondary) > * {
   min-width: 0;
 }
-:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account, .pearl-profile-main-identity, .pearl-profile-settings, .pearl-payment-main, .pearl-payment-checkout) {
+:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account, .pearl-profile-settings, .pearl-payment-main, .pearl-payment-checkout) {
   display: flex;
   flex-direction: column;
   position: static;
@@ -15,8 +15,17 @@
      children, collapsing inline-size chart containers to their padding width. */
   align-items: stretch;
 }
-:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account, .pearl-profile-main-identity, .pearl-profile-settings, .pearl-payment-main, .pearl-payment-checkout) > :last-child {
+:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account, .pearl-payment-main, .pearl-payment-checkout) > :last-child {
   flex: 1 0 auto;
+}
+/* 个人中心左栏保持 sticky 随视口顺滑跟随，不强制拉伸产生大片留白 */
+:root[data-ui-theme='pearl'] .pearl-profile-layout {
+  align-items: start;
+}
+:root[data-ui-theme='pearl'] .pearl-profile-main-identity {
+  position: sticky;
+  top: 20px;
+  align-self: start;
 }
 :root[data-ui-theme='pearl'] :is(.workspace-recent, .pearl-recent-usage, .pearl-redeem-history, .pearl-redeem-history-body, .pearl-mcp-grants) {
   display: flex;

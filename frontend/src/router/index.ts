@@ -17,7 +17,9 @@ import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { installPearlNavigationFeedback } from '@/ui/pearl/motion/pageMotion'
 import { initI18n } from '@/i18n'
 import {
+  FeatureFlags,
   getMatchingRestrictedRouteRules,
+  isChannelMonitorV1Mode,
   isFeatureFlagEnabled,
   isRouteHiddenInSimpleMode,
   matchesRoutePrefix,
@@ -711,7 +713,7 @@ const routes: RouteRecordRaw[] = [
     name: 'ChannelStatus',
     component: () => import('@/views/user/ChannelStatusView.vue'),
     meta: {
-      requiresAuth: true,
+      requiresAuth: false,
       requiresAdmin: false,
       title: 'Channel Status',
       titleKey: 'nav.channelStatus'
@@ -1121,6 +1123,34 @@ router.beforeEach(async (to, _from, next) => {
         return
       }
       // Backend mode:登录的非管理员也不可见(匿名由下方公共拦截处理,广场不在白名单)
+      if (appStore.backendModeEnabled && authStore.isAuthenticated && !authStore.isAdmin) {
+        next('/login')
+        return
+      }
+    }
+    // Channel Monitor: 对未注册/未登录游客开放只读 V2 公开状态页，但仍受渠道监控开关、V1 模式与后台模式约束
+    if (to.path === '/monitor') {
+      if (!appStore.publicSettingsLoaded) {
+        try {
+          await appStore.fetchPublicSettings()
+        } catch (error) {
+          console.warn('Failed to load public settings in route guard', error)
+        }
+      }
+      if (appStore.publicSettingsLoaded && !isFeatureFlagEnabled(FeatureFlags.channelMonitor)) {
+        next(
+          authStore.isAuthenticated
+            ? authStore.isAdmin
+              ? '/admin/dashboard'
+              : '/dashboard'
+            : '/home'
+        )
+        return
+      }
+      if (!authStore.isAuthenticated && isChannelMonitorV1Mode()) {
+        next({ path: '/login', query: { redirect: to.fullPath } })
+        return
+      }
       if (appStore.backendModeEnabled && authStore.isAuthenticated && !authStore.isAdmin) {
         next('/login')
         return

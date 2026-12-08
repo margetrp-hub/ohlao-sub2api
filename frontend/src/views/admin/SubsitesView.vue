@@ -23,6 +23,31 @@
         </div>
       </template>
 
+      <template #summary>
+        <!-- Summary Strip（置于筛选与数据区上方，保证主次重心正确） -->
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.totalSubsites') }}</p>
+            <p class="mt-1 text-xl font-semibold text-[var(--text)]">{{ subsitesTotal }}</p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.awaitingDomains') }}</p>
+            <p class="mt-1 text-xl font-semibold" style="color: var(--warning);">
+              {{ adminConfig?.awaiting_domain_count ?? 0 }}
+            </p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.edgeReady') }}</p>
+            <p
+              class="mt-1 text-sm font-medium"
+              :style="{ color: adminConfig?.edge_secret_ready ? 'var(--success)' : 'var(--danger)' }"
+            >
+              {{ adminConfig?.edge_secret_ready ? t('subsite.admin.stats.edgeConfigured') : t('subsite.admin.stats.edgeMissing') }}
+            </p>
+          </div>
+        </div>
+      </template>
+
       <template #filters>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="pearl-segment-switch" role="tablist">
@@ -111,29 +136,6 @@
 
       <template #table>
         <div class="space-y-4 p-4">
-        <!-- Summary Strip -->
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div class="pearl-account-surface p-4">
-            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.totalSubsites') }}</p>
-            <p class="mt-1 text-xl font-semibold text-[var(--text)]">{{ subsitesTotal }}</p>
-          </div>
-          <div class="pearl-account-surface p-4">
-            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.awaitingDomains') }}</p>
-            <p class="mt-1 text-xl font-semibold" style="color: var(--warning);">
-              {{ adminConfig?.awaiting_domain_count ?? 0 }}
-            </p>
-          </div>
-          <div class="pearl-account-surface p-4">
-            <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.edgeReady') }}</p>
-            <p
-              class="mt-1 text-sm font-medium"
-              :style="{ color: adminConfig?.edge_secret_ready ? 'var(--success)' : 'var(--danger)' }"
-            >
-              {{ adminConfig?.edge_secret_ready ? t('subsite.admin.stats.edgeConfigured') : t('subsite.admin.stats.edgeMissing') }}
-            </p>
-          </div>
-        </div>
-
         <!-- Tab 1: Subsites -->
         <div v-if="activeTab === 'subsites'" class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
           <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">

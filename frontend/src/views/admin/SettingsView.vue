@@ -9049,7 +9049,7 @@
         <!-- /Tab: Email -->
 
         <!-- Tab: Backup -->
-        <div v-show="activeTab === 'backup'">
+        <div v-if="backupTabMounted" v-show="activeTab === 'backup'">
           <BackupSettings />
         </div>
 
@@ -9201,6 +9201,7 @@ const RegistrationEmailBlacklistEditor = defineAsyncComponent(() => import("@/co
 const AdminAccessKeysSettings = defineAsyncComponent(() => import("@/components/admin/settings/AdminAccessKeysSettings.vue"));
 const OpenAIFastPolicyUserSelector = defineAsyncComponent(() => import("@/views/admin/settings/OpenAIFastPolicyUserSelector.vue"));
 import { useClipboard } from "@/composables/useClipboard";
+import { useRoute, useRouter } from "vue-router";
 import {
   useStepUp,
   isStepUpCancelled,
@@ -9261,7 +9262,26 @@ type SettingsTab =
   | "payment"
   | "email"
   | "backup";
-const activeTab = ref<SettingsTab>("general");
+const route = useRoute();
+const router = useRouter();
+const validSettingsTabs = new Set<SettingsTab>([
+  "general",
+  "agreement",
+  "features",
+  "security",
+  "users",
+  "gateway",
+  "payment",
+  "email",
+  "backup",
+]);
+function resolveInitialSettingsTab(): SettingsTab {
+  const raw = route?.query?.tab;
+  const q = typeof raw === "string" ? (raw as SettingsTab) : null;
+  return q && validSettingsTabs.has(q) ? q : "general";
+}
+const activeTab = ref<SettingsTab>(resolveInitialSettingsTab());
+const backupTabMounted = ref(activeTab.value === "backup");
 const settingsTabs = [
   { key: "general" as SettingsTab, icon: "home" as const },
   { key: "agreement" as SettingsTab, icon: "document" as const },
@@ -9285,6 +9305,12 @@ const settingsTabKeyboardActions = {
 
 function selectSettingsTab(tab: SettingsTab): void {
   activeTab.value = tab;
+  if (tab === "backup") {
+    backupTabMounted.value = true;
+  }
+  if (route && router && route.query?.tab !== tab) {
+    void router.replace({ query: { ...route.query, tab } });
+  }
 }
 
 function focusSettingsTab(tab: SettingsTab): void {

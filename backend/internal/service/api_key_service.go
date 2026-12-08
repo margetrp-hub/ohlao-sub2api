@@ -1410,6 +1410,41 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 	return availableGroups, nil
 }
 
+// GetPublicGroups 返回匿名游客在当前站点可公开查看的活跃标准分组。
+// 仅包含非专属且非订阅类型的公开分组；若请求命中分站域名，则严格按分站上架配置过滤并套用分站显示名与倍率，
+// 任何分站定价查询失败都直接返回错误，绝不回落暴露主站名称或底价。
+func (s *APIKeyService) GetPublicGroups(ctx context.Context) ([]Group, error) {
+	allGroups, err := s.groupRepo.ListActive(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list active groups: %w", err)
+	}
+	publicGroups := make([]Group, 0, len(allGroups))
+	for _, group := range allGroups {
+		if group.IsSubscriptionType() || group.IsExclusive {
+			continue
+		}
+		publicGroups = append(publicGroups, group)
+	}
+	if tenant, isSub := SubsiteTenantFromContext(ctx); isSub && tenant != nil && tenant.ID > 0 && s.subsiteService != nil {
+		views, subErr := s.subsiteService.GetSubsiteGroupViewsForSubsite(ctx, tenant.ID)
+		if subErr != nil {
+			return nil, fmt.Errorf("filter subsite public groups: %w", subErr)
+		}
+		enriched := make([]Group, 0, len(publicGroups))
+		for _, group := range publicGroups {
+			view, ok := views[group.ID]
+			if !ok || !view.Enabled {
+				continue
+			}
+			item := group
+			ApplySubsiteGroupView(&item, view)
+			enriched = append(enriched, item)
+		}
+		return enriched, nil
+	}
+	return publicGroups, nil
+}
+
 // canUserBindGroupInternal 内部方法，检查用户是否可以绑定分组（使用预加载的订阅数据）
 func (s *APIKeyService) canUserBindGroupInternal(user *User, group *Group, subscribedGroupIDs map[int64]bool) bool {
 	// 订阅类型分组：需要有效订阅

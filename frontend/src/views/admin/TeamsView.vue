@@ -14,6 +14,31 @@
         </div>
       </template>
 
+      <template #summary>
+        <div class="pearl-kpi-strip">
+          <button type="button" class="pearl-kpi-card text-left transition hover:border-[var(--accent)]" @click="switchTab('teams')">
+            <span>{{ t('team.admin.tabs.teams') }}</span>
+            <strong>{{ teams.length }}</strong>
+            <small>{{ t('team.statuses.active') }} {{ teamSummary.activeCount }}</small>
+          </button>
+          <button type="button" class="pearl-kpi-card text-left transition hover:border-[var(--accent)]" :class="teamSummary.pendingApps > 0 ? 'is-warning' : ''" @click="switchTab('applications')">
+            <span>{{ t('team.admin.tabs.applications') }}</span>
+            <strong>{{ teamSummary.pendingApps }}</strong>
+            <small>{{ t('team.statuses.pending') }}</small>
+          </button>
+          <div class="pearl-kpi-card">
+            <span>{{ t('team.admin.cols.members') }}</span>
+            <strong>{{ teamSummary.totalMembers }}</strong>
+            <small>{{ t('team.admin.cols.team') }}</small>
+          </div>
+          <div class="pearl-kpi-card is-accent">
+            <span>{{ t('team.admin.cols.cost') }}</span>
+            <strong>${{ teamSummary.monthCost.toFixed(2) }}</strong>
+            <small>${{ teamSummary.todayCost.toFixed(2) }} / 24h</small>
+          </div>
+        </div>
+      </template>
+
       <template #filters>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="pearl-segment-switch" role="tablist">
@@ -25,6 +50,12 @@
               @click="switchTab(tab.id)"
             >
               {{ tab.label }}
+              <span
+                v-if="tab.badge && tab.badge > 0"
+                class="badge badge-warning ml-1.5 px-1.5 py-0.5 text-[11px] font-semibold"
+              >
+                {{ tab.badge }}
+              </span>
             </button>
           </div>
           <div v-if="activeTab !== 'config'" class="flex flex-wrap items-center gap-2">
@@ -341,10 +372,25 @@ const approveForm = reactive({ note: '', discount_rate: 1.0, max_members: 20 })
 const rejectingApp = ref<TeamApplication | null>(null)
 const rejectNote = ref('')
 
+const teamSummary = computed(() => {
+  let activeCount = 0
+  let totalMembers = 0
+  let todayCost = 0
+  let monthCost = 0
+  for (const tm of teams.value) {
+    if (tm.status === 'active') activeCount += 1
+    totalMembers += Number(tm.member_count ?? 0)
+    todayCost += Number(tm.today_cost ?? 0)
+    monthCost += Number(tm.month_cost ?? 0)
+  }
+  const pendingApps = applications.value.filter(a => a.status === 'pending').length
+  return { activeCount, totalMembers, todayCost, monthCost, pendingApps }
+})
+
 const tabs = computed(() => [
-  { id: 'teams' as const, label: t('team.admin.tabs.teams') },
-  { id: 'applications' as const, label: t('team.admin.tabs.applications') },
-  { id: 'config' as const, label: t('team.admin.tabs.config') },
+  { id: 'teams' as const, label: t('team.admin.tabs.teams'), badge: 0 },
+  { id: 'applications' as const, label: t('team.admin.tabs.applications'), badge: teamSummary.value.pendingApps },
+  { id: 'config' as const, label: t('team.admin.tabs.config'), badge: 0 },
 ])
 
 async function loadTeams(): Promise<void> {

@@ -7,8 +7,55 @@
         </button>
         <button @click="openPlanEdit(null)" class="btn btn-primary">{{ t('payment.admin.createPlan') }}</button>
       </div></template>
+      <template #summary>
+        <div class="pearl-kpi-strip">
+          <button type="button" class="pearl-kpi-card text-left transition hover:border-[var(--accent)]" :class="saleFilter === '' ? 'is-accent' : ''" @click="saleFilter = ''">
+            <span>{{ isZh ? '全部套餐' : 'Total Plans' }}</span>
+            <strong>{{ plans.length }}</strong>
+            <small>{{ isZh ? '点击查看全部套餐' : 'Show all plans' }}</small>
+          </button>
+          <button type="button" class="pearl-kpi-card is-success text-left transition hover:border-[var(--accent)]" @click="saleFilter = saleFilter === 'for_sale' ? '' : 'for_sale'">
+            <span>{{ t('payment.admin.forSale') }}</span>
+            <strong>{{ planSummary.forSale }}</strong>
+            <small>{{ isZh ? '前台用户可直接购买' : 'Visible in checkout' }}</small>
+          </button>
+          <button type="button" class="pearl-kpi-card text-left transition hover:border-[var(--accent)]" @click="saleFilter = saleFilter === 'off_sale' ? '' : 'off_sale'">
+            <span>{{ isZh ? '已下架' : 'Off Sale' }}</span>
+            <strong>{{ planSummary.offSale }}</strong>
+            <small>{{ isZh ? '暂停新购，不影响老订阅' : 'Hidden from storefront' }}</small>
+          </button>
+          <div class="pearl-kpi-card" :class="planSummary.missingGroup > 0 ? 'is-danger' : ''">
+            <span>{{ t('payment.admin.groupMissing') }}</span>
+            <strong>{{ planSummary.missingGroup }}</strong>
+            <small>{{ planSummary.missingGroup > 0 ? (isZh ? '请尽快重新绑定有效分组' : 'Rebind missing group') : (isZh ? '全部分组绑定正常' : 'All groups valid') }}</small>
+          </div>
+        </div>
+      </template>
+      <template #filters>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative w-64 max-w-full">
+              <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+              <input
+                v-model="planSearch"
+                type="search"
+                class="input w-full pl-9 text-xs"
+                :placeholder="isZh ? '搜索套餐名称 / 关联分组…' : 'Search plan or group…'"
+              />
+            </div>
+            <select v-model="saleFilter" class="input w-36 text-xs">
+              <option value="">{{ t('common.all') }}</option>
+              <option value="for_sale">{{ t('payment.admin.forSale') }}</option>
+              <option value="off_sale">{{ isZh ? '已下架' : 'Off Sale' }}</option>
+            </select>
+          </div>
+          <span class="text-xs text-[var(--muted)]">
+            {{ isZh ? `显示 ${filteredPlans.length} / ${plans.length} 项` : `${filteredPlans.length} / ${plans.length} plans` }}
+          </span>
+        </div>
+      </template>
       <template #table>
-      <DataTable :columns="planColumns" :data="plans" :loading="plansLoading">
+      <DataTable :columns="planColumns" :data="filteredPlans" :loading="plansLoading">
         <template #cell-name="{ value, row }">
           <div class="pearl-admin-plan-identity"><strong :class="getPlanNameClass(row.group_id)">{{ value }}</strong><small v-if="row.description">{{ row.description }}</small><small v-else-if="row.features?.length">{{ row.features.slice(0, 2).join(' · ') }}</small></div>
         </template>
@@ -98,7 +145,8 @@ import PlanEditDialog from './PlanEditDialog.vue'
 import { currencySymbol } from '@/components/payment/currency'
 import { platformTextClass } from '@/utils/platformColors'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const appStore = useAppStore()
 
 function planCurrencySymbol(currency?: string): string {
@@ -141,6 +189,29 @@ function getPlanNameClass(groupId: number): string {
 
 const plansLoading = ref(false)
 const plans = ref<SubscriptionPlan[]>([])
+const planSearch = ref('')
+const saleFilter = ref<'' | 'for_sale' | 'off_sale'>('')
+const filteredPlans = computed(() => {
+  const q = planSearch.value.trim().toLowerCase()
+  return plans.value.filter((p) => {
+    if (saleFilter.value === 'for_sale' && !p.for_sale) return false
+    if (saleFilter.value === 'off_sale' && p.for_sale) return false
+    if (!q) return true
+    const g = getGroup(p.group_id)
+    return p.name.toLowerCase().includes(q)
+      || String(p.description || '').toLowerCase().includes(q)
+      || String(g?.name || '').toLowerCase().includes(q)
+  })
+})
+const planSummary = computed(() => {
+  let forSale = 0
+  let missingGroup = 0
+  for (const p of plans.value) {
+    if (p.for_sale) forSale += 1
+    if (isGroupMissing(p.group_id)) missingGroup += 1
+  }
+  return { forSale, offSale: plans.value.length - forSale, missingGroup }
+})
 const showPlanDialog = ref(false)
 const showDeletePlanDialog = ref(false)
 const editingPlan = ref<SubscriptionPlan | null>(null)

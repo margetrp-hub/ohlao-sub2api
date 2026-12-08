@@ -1,7 +1,13 @@
 <template>
   <AppLayout>
     <PearlAccountPage :title="t('nav.mySubscriptions')">
-      <template #actions><button class="btn btn-secondary" :disabled="loading" @click="loadSubscriptions"><Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />{{ t('common.refresh') }}</button></template>
+      <template #actions>
+        <button type="button" class="btn btn-secondary" @click="router.push('/keys')">
+          <Icon name="key" size="sm" />
+          {{ isZh ? '去绑定 Key' : 'Manage Keys' }}
+        </button>
+        <button class="btn btn-secondary" :disabled="loading" @click="loadSubscriptions"><Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />{{ t('common.refresh') }}</button>
+      </template>
       <section v-if="passRedeemItems.length" ref="pointsPassSectionRef" class="pearl-account-surface mb-5 p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -34,9 +40,33 @@
       </section>
       <div v-if="loadError" class="pearl-account-error-state" role="alert"><span>{{ t('userSubscriptions.failedToLoad') }}</span><button class="btn btn-secondary" :disabled="loading" @click="loadSubscriptions">{{ t('common.tryAgain') }}</button></div>
       <div v-if="loading && !subscriptions.length" class="flex justify-center py-12" role="status"><span class="h-7 w-7 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" /><span class="sr-only">{{ t('common.loading') }}</span></div>
-      <div v-else-if="!subscriptions.length && !loadError" class="pearl-account-surface p-12 text-center">
-        <Icon name="creditCard" size="xl" class="mx-auto mb-4 text-gray-400" />
-        <h2 class="text-base font-medium">{{ t('userSubscriptions.noActiveSubscriptions') }}</h2>
+      <div v-else-if="!subscriptions.length && !loadError" class="pearl-account-surface pearl-empty-cta">
+        <Icon name="creditCard" size="xl" class="text-[var(--muted)] opacity-70" />
+        <h2 class="text-base font-semibold text-[var(--text)]">{{ t('userSubscriptions.noActiveSubscriptions') }}</h2>
+        <p class="max-w-md text-xs leading-relaxed text-[var(--muted)]">
+          {{
+            isZh
+              ? '订阅套餐按周期享有独立配额，开通后即可在 API Keys 页面一键绑定对应分组并开始调用。'
+              : 'Subscriptions grant dedicated periodic quota. Once activated, bind the group to an API key to start calling.'
+          }}
+        </p>
+        <div class="pearl-empty-cta-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            @click="router.push({ path: '/purchase', query: { tab: 'subscription' } })"
+          >
+            {{ isZh ? '选购订阅套餐' : 'Browse Plans' }}
+            <Icon name="arrowRight" size="sm" />
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            @click="router.push('/redeem')"
+          >
+            {{ isZh ? '使用卡密兑换' : 'Redeem Code' }}
+          </button>
+        </div>
       </div>
       <template v-else>
         <section class="pearl-subscriptions-summary">

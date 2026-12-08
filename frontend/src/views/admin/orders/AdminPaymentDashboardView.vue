@@ -3,6 +3,8 @@
     <PearlAccountPage class="pearl-finance-page" :title="t('nav.paymentDashboard')">
       <template #actions>
         <div class="pearl-finance-range">
+          <RouterLink to="/admin/orders" class="btn btn-secondary btn-sm">{{ t('nav.orderManagement') }}</RouterLink>
+          <RouterLink to="/admin/orders/plans" class="btn btn-secondary btn-sm">{{ t('nav.paymentPlans') }}</RouterLink>
           <div class="pearl-finance-periods">
             <button v-for="d in DAYS_OPTIONS" :key="d" type="button" :aria-pressed="days === d" :disabled="loading" @click="days = d">{{ d }}{{ t('payment.admin.daySuffix') }}</button>
           </div>

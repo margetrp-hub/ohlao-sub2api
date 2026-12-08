@@ -73,9 +73,9 @@
           </div>
         </div>
 
-        <!-- Workspace Sub-page Navigation -->
+        <!-- Workspace Sub-page Navigation（桌面端侧栏已有同名导航，仅在窄屏保留防三层导航叠加） -->
         <nav
-          class="pearl-segment-switch mb-5 flex flex-wrap gap-1.5"
+          class="pearl-segment-switch mb-5 flex flex-wrap gap-1.5 lg:hidden"
           :aria-label="t('subsite.workspace.title')"
         >
           <RouterLink

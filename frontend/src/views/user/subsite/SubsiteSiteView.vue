@@ -1,8 +1,25 @@
 <template>
   <SubsiteWorkspaceLayout :page-title="t('nav.subsiteSite')" @refresh="loadAndSync">
-    <div v-if="overview" class="space-y-6">
+    <div v-if="overview" class="space-y-5">
+      <!-- 拆分为 3 个独立子面板：品牌外观 / 自定义域名 / 独立 SMTP，彻底消除超长竖排滚屏 -->
+      <nav class="pearl-profile-quicknav" role="tablist" :aria-label="t('nav.subsiteSite')">
+        <button type="button" role="tab" :aria-selected="siteTab === 'brand'" @click="siteTab = 'brand'">
+          {{ t('subsite.workspace.tabs.brand') }}
+        </button>
+        <button type="button" role="tab" :aria-selected="siteTab === 'domains'" @click="siteTab = 'domains'">
+          {{ t('subsite.workspace.domains.cnameGuideTitle') }}
+          <span v-if="overview.domains?.length" class="ml-1.5 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--accent)]">
+            {{ overview.domains.length }}
+          </span>
+        </button>
+        <button type="button" role="tab" :aria-selected="siteTab === 'smtp'" @click="siteTab = 'smtp'">
+          {{ t('subsite.workspace.brand.smtpCardTitle') }}
+          <span v-if="smtpForm.enabled" class="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+        </button>
+      </nav>
+
       <!-- Branding Configuration -->
-      <section class="pearl-account-surface p-6">
+      <section v-show="siteTab === 'brand'" class="pearl-account-surface p-6">
         <div class="mb-4 border-b border-[var(--border)] pb-3">
           <h2 class="text-base font-semibold text-[var(--text)]">{{ t('subsite.workspace.tabs.brand') }}</h2>
         </div>
@@ -375,8 +392,11 @@
             </button>
           </div>
         </div>
+      </section>
 
-        <div class="mt-8 max-w-2xl border-t border-[var(--border)] pt-6">
+      <!-- Independent SMTP -->
+      <section v-show="siteTab === 'smtp'" class="pearl-account-surface p-6">
+        <div class="max-w-2xl">
           <div class="mb-3 flex items-center gap-2">
             <Mail :size="16" class="text-[var(--accent)]" />
             <h3 class="text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.brand.smtpCardTitle') }}</h3>
@@ -475,7 +495,7 @@
       </section>
 
       <!-- Custom Domains -->
-      <section class="space-y-4">
+      <section v-show="siteTab === 'domains'" class="space-y-4">
         <div class="pearl-account-surface p-5">
           <h3 class="text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.domains.cnameGuideTitle') }}</h3>
           <p class="mt-1 text-xs leading-relaxed text-[var(--muted)]">{{ t('subsite.workspace.domains.cnameGuideDesc') }}</p>
@@ -669,6 +689,7 @@ const { copyToClipboard } = useClipboard()
 const { overview, isReadOnly, loadOverview, domainStatusLabel, certStatusLabel } = useSubsiteWorkspace()
 
 const saving = ref(false)
+const siteTab = ref<'brand' | 'domains' | 'smtp'>('brand')
 const newDomainInput = ref('')
 const busyDomainId = ref<number | null>(null)
 const logoFileInputRef = ref<HTMLInputElement | null>(null)

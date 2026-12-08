@@ -67,6 +67,48 @@
           </button>
         </div>
 
+        <!-- 工单状态摘要条（点击一键按状态筛选） -->
+        <section class="pearl-kpi-strip" :aria-label="t('tickets.user.title')">
+          <button
+            type="button"
+            class="pearl-kpi-card text-left transition hover:border-[var(--accent)]"
+            :class="filters.status === '' ? 'is-accent' : ''"
+            @click="quickFilterTicketStatus('')"
+          >
+            <span>{{ t('tickets.statuses.all') }}</span>
+            <strong>{{ ticketSummary.total }}</strong>
+            <small>{{ t('tickets.user.subtitle') }}</small>
+          </button>
+          <button
+            type="button"
+            class="pearl-kpi-card text-left transition hover:border-[var(--accent)]"
+            :class="ticketSummary.waitingUser > 0 ? 'is-warning' : ''"
+            @click="quickFilterTicketStatus('waiting_user')"
+          >
+            <span>{{ t('tickets.statuses.waiting_user') }}</span>
+            <strong>{{ ticketSummary.waitingUser }}</strong>
+            <small>{{ t('tickets.statuses.waiting_user') }}</small>
+          </button>
+          <button
+            type="button"
+            class="pearl-kpi-card text-left transition hover:border-[var(--accent)]"
+            @click="quickFilterTicketStatus('in_progress')"
+          >
+            <span>{{ t('tickets.statuses.in_progress') }}</span>
+            <strong>{{ ticketSummary.active }}</strong>
+            <small>{{ t('tickets.statuses.open') }} / {{ t('tickets.statuses.in_progress') }}</small>
+          </button>
+          <button
+            type="button"
+            class="pearl-kpi-card is-success text-left transition hover:border-[var(--accent)]"
+            @click="quickFilterTicketStatus('resolved')"
+          >
+            <span>{{ t('tickets.statuses.resolved') }}</span>
+            <strong>{{ ticketSummary.resolved }}</strong>
+            <small>{{ t('tickets.statuses.resolved') }} / {{ t('tickets.statuses.closed') }}</small>
+          </button>
+        </section>
+
         <!-- Filter Bar -->
         <div class="pearl-account-surface space-y-2.5 p-3">
           <div class="flex flex-wrap items-center gap-2">
@@ -777,6 +819,23 @@ const filters = reactive({
   status: '',
   category: '',
 })
+
+const ticketSummary = computed(() => {
+  let waitingUser = 0
+  let active = 0
+  let resolved = 0
+  for (const item of tickets.value) {
+    if (item.status === 'waiting_user') waitingUser += 1
+    else if (item.status === 'open' || item.status === 'in_progress') active += 1
+    else if (item.status === 'resolved' || item.status === 'closed') resolved += 1
+  }
+  return { total: tickets.value.length, waitingUser, active, resolved }
+})
+
+function quickFilterTicketStatus(status: string): void {
+  filters.status = filters.status === status ? '' : status
+  void loadTickets(1)
+}
 
 const replyBody = ref('')
 const replyAttachments = ref<TicketAttachment[]>([])

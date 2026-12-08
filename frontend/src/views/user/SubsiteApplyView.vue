@@ -52,16 +52,47 @@
                   <dd class="mt-1 font-mono font-semibold">{{ formatCurrency(statusView.user_balance) }}</dd>
                 </div>
               </dl>
-              <p class="mt-3 text-xs font-medium" :class="statusView.can_apply ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'">
-                <template v-if="statusView.ineligible_reason === 'subsite_user'">{{ t('subsite.apply.subsiteUserBlocked') }}</template>
-                <template v-else-if="statusView.ineligible_reason === 'team_conflict'">{{ t('subsite.apply.teamConflictBlocked') }}</template>
-                <template v-else-if="!statusView.config.enabled">{{ t('subsite.apply.disabledBanner') }}</template>
-                <template v-else-if="statusView.meets_cumulative_recharge">{{ t('subsite.apply.qualMet') }}</template>
-                <template v-else-if="statusView.user_balance >= statusView.required_balance_fee">
-                  {{ t('subsite.apply.qualPayFee', { fee: formatCurrency(statusView.required_balance_fee) }) }}
-                </template>
-                <template v-else>{{ t('subsite.apply.qualInsufficient', { fee: formatCurrency(statusView.required_balance_fee) }) }}</template>
-              </p>
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs font-medium" :class="statusView.can_apply ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'">
+                  <template v-if="statusView.ineligible_reason === 'subsite_user'">{{ t('subsite.apply.subsiteUserBlocked') }}</template>
+                  <template v-else-if="statusView.ineligible_reason === 'team_conflict'">{{ t('subsite.apply.teamConflictBlocked') }}</template>
+                  <template v-else-if="!statusView.config.enabled">{{ t('subsite.apply.disabledBanner') }}</template>
+                  <template v-else-if="statusView.meets_cumulative_recharge">{{ t('subsite.apply.qualMet') }}</template>
+                  <template v-else-if="statusView.user_balance >= statusView.required_balance_fee">
+                    {{ t('subsite.apply.qualPayFee', { fee: formatCurrency(statusView.required_balance_fee) }) }}
+                  </template>
+                  <template v-else>{{ t('subsite.apply.qualInsufficient', { fee: formatCurrency(statusView.required_balance_fee) }) }}</template>
+                </p>
+                <RouterLink
+                  v-if="!statusView.can_apply && statusView.config.enabled && !statusView.ineligible_reason && !statusView.meets_cumulative_recharge && statusView.user_balance < statusView.required_balance_fee"
+                  to="/purchase"
+                  class="btn btn-primary btn-xs"
+                >
+                  {{ isZh ? '前往充值' : 'Top Up Now' }}
+                </RouterLink>
+              </div>
+            </section>
+
+            <section class="pearl-account-surface p-5">
+              <h2 class="text-sm font-semibold text-[var(--text)]">{{ isZh ? '分站站长核心权益' : 'Subsite Owner Benefits' }}</h2>
+              <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs text-[var(--muted)]">
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                  <strong class="block text-[var(--text)]">{{ isZh ? '独立品牌与自定义域名' : 'Custom Brand & Domain' }}</strong>
+                  <span class="mt-1 block">{{ isZh ? '自有 Logo、站点名称、主题外观与独立访问域名' : 'Your own logo, title, theme and custom domain' }}</span>
+                </div>
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                  <strong class="block text-[var(--text)]">{{ isZh ? '自主渠道定价与倍率' : 'Flexible Pricing & Rates' }}</strong>
+                  <span class="mt-1 block">{{ isZh ? '独立管理上架分组、VIP 倍率与差价收益结算' : 'Control group catalogs, VIP rates and revenue' }}</span>
+                </div>
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                  <strong class="block text-[var(--text)]">{{ isZh ? '完整用户与财务工作台' : 'Full User & Finance Suite' }}</strong>
+                  <span class="mt-1 block">{{ isZh ? '专属用户管理、赠金划拨、订单审计与退款闭环' : 'Manage users, bonuses, orders and refunds' }}</span>
+                </div>
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+                  <strong class="block text-[var(--text)]">{{ isZh ? '白标隔离零主站露出' : 'Strict White-Label Isolation' }}</strong>
+                  <span class="mt-1 block">{{ isZh ? '全链路与主站严格隔离，保护你的客户资产' : 'Clean isolation across branding, emails and logs' }}</span>
+                </div>
+              </div>
             </section>
 
             <section v-if="statusView.latest_application" class="pearl-account-surface p-5">
@@ -120,7 +151,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -132,7 +163,8 @@ import { useAuthStore } from '@/stores/auth'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const appStore = useAppStore()
 const authStore = useAuthStore()
 
