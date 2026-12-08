@@ -183,13 +183,30 @@ export class PointsDrawer {
       </div>
     `;
 
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.isComposing || evt.keyCode === 229) return;
+      if (evt.key === "Escape") {
+        evt.preventDefault();
+        closeAndRestore();
+      }
+    };
+    const closeAndRestore = () => {
+      window.removeEventListener("keydown", onKeyDown);
+      this.handlers.onClose();
+      if (opener && opener.isConnected) opener.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+
     this.mount.querySelectorAll<HTMLElement>("[data-close-drawer]").forEach((el) => {
       el.addEventListener("click", (evt) => {
         if (evt.target === el || el.tagName === "BUTTON") {
-          this.handlers.onClose();
+          closeAndRestore();
         }
       });
     });
+    const firstFocusable = this.mount.querySelector<HTMLElement>('button[data-close-drawer], button, [tabindex]:not([tabindex="-1"])');
+    firstFocusable?.focus();
     this.mount.querySelector("[data-activate-points]")?.addEventListener("click", () => {
       this.handlers.onActivate();
     });

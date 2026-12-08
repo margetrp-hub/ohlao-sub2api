@@ -313,17 +313,24 @@ describe('admin BackupView', () => {
 
   it('归档删除需要单独确认，有限归档不会显示永不过期', async () => {
     listBackups.mockResolvedValue({ items: [{ ...baseRecord('archived'), monthly_archive: { dates: ['2026-09-01', '2026-09-15'], retain_count: 12 } }] })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const wrapper = mountBackupView()
     await flushPromises()
     expect(wrapper.text()).toContain('admin.backup.archive.badge')
     expect(wrapper.get('tbody tr td:nth-child(6)').text()).toBe('admin.backup.archive.retainLatest')
     const button = wrapper.findAll('button').find(button => button.text() === 'common.delete')!
     await button.trigger('click')
-    expect(confirm).toHaveBeenCalledWith('admin.backup.archive.deleteConfirm')
+    await flushPromises()
+    expect(document.body.textContent).toContain('admin.backup.archive.deleteConfirm')
+    const dialogButtons1 = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+    const cancelBtn = dialogButtons1.find(b => b.textContent?.trim() === 'common.cancel')!
+    cancelBtn.click()
+    await flushPromises()
     expect(deleteBackup).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
     await button.trigger('click')
+    await flushPromises()
+    const dialogButtons2 = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+    const confirmBtn = dialogButtons2.find(b => b.textContent?.trim() === 'common.delete')!
+    confirmBtn.click()
     await flushPromises()
     expect(deleteBackup).toHaveBeenCalledWith('archived', true)
   })

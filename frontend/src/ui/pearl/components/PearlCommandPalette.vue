@@ -116,7 +116,10 @@ function loadPlazaModels(): Promise<PlazaSearchEntry[]> {
       plazaCache = list
       return list
     })
-    .catch(() => [])
+    .catch(() => {
+      plazaPromise = null
+      return []
+    })
   return plazaPromise
 }
 
@@ -520,6 +523,13 @@ watch(open, async isOpen => {
 })
 
 function onPaletteKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Escape' && query.value.trim()) {
+    event.preventDefault()
+    event.stopPropagation()
+    query.value = ''
+    return
+  }
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     if (filtered.value.length) activeIndex.value = (activeIndex.value + 1) % filtered.value.length
@@ -537,7 +547,7 @@ function onPaletteKeydown(event: KeyboardEvent) {
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="pearl-cmd-overlay" />
-      <DialogContent class="pearl-ui pearl-cmd-dialog" :aria-describedby="undefined" @keydown="onPaletteKeydown">
+      <DialogContent class="pearl-ui pearl-cmd-dialog" :aria-describedby="undefined">
         <DialogTitle class="sr-only">{{ isZh ? '快捷命令与页面跳转' : 'Quick command palette' }}</DialogTitle>
         <div class="pearl-cmd-input-row">
           <Search :size="16" class="pearl-cmd-search-icon" aria-hidden="true" />
@@ -545,19 +555,25 @@ function onPaletteKeydown(event: KeyboardEvent) {
             ref="inputRef"
             v-model="query"
             type="search"
+            role="combobox"
+            :aria-expanded="open"
+            aria-controls="pearl-cmd-listbox"
+            :aria-activedescendant="filtered[activeIndex] ? `pearl-cmd-opt-${activeIndex}` : undefined"
             class="pearl-cmd-input"
             :placeholder="isZh ? '搜索页面、在线模型报价、复制接口地址或切换配色…' : 'Search pages, live model quotes, copy API URL, or switch palette…'"
             :aria-label="isZh ? '搜索命令或页面' : 'Search commands or pages'"
+            @keydown="onPaletteKeydown"
           />
           <button type="button" class="pearl-icon-button" :aria-label="isZh ? '关闭命令面板' : 'Close'" @click="open = false">
             <X :size="16" />
           </button>
         </div>
-        <div ref="listRef" class="pearl-cmd-list" role="listbox">
+        <div id="pearl-cmd-listbox" ref="listRef" class="pearl-cmd-list" role="listbox">
           <template v-for="section in groupedFiltered" :key="section.group">
             <div class="pearl-cmd-group-label" role="presentation">{{ section.label }}</div>
             <button
               v-for="entry in section.entries"
+              :id="`pearl-cmd-opt-${entry.flatIndex}`"
               :key="entry.item.id"
               type="button"
               role="option"
@@ -583,9 +599,12 @@ function onPaletteKeydown(event: KeyboardEvent) {
           >
             {{ isZh ? `展开全部主题配色与物理肌理（+${secondaryAppearanceCount} 项）` : `Show all palettes & textures (+${secondaryAppearanceCount})` }}
           </button>
-          <p v-if="!filtered.length" class="pearl-cmd-empty">
-            {{ isZh ? '未找到匹配页面、模型或命令' : 'No matching pages, models or actions' }}
-          </p>
+          <div v-if="!filtered.length" class="pearl-cmd-empty">
+            <p>{{ isZh ? `未找到与“${query.trim()}”匹配的页面、模型或命令` : `No matching results for "${query.trim()}"` }}</p>
+            <div class="pearl-cmd-rescue-row">
+              <button type="button" class="pearl-cmd-rescue-btn" @click="query = ''">{{ isZh ? '清空搜索查看全部入口' : 'Clear search' }}</button>
+            </div>
+          </div>
         </div>
         <div class="pearl-cmd-footer">
           <span><kbd>↑</kbd><kbd>↓</kbd> {{ isZh ? '选择' : 'Navigate' }}</span>
@@ -603,7 +622,9 @@ function onPaletteKeydown(event: KeyboardEvent) {
   position: fixed;
   inset: 0;
   z-index: 220;
-  background: color-mix(in srgb, var(--overlay, rgba(12, 9, 6, 0.6)) 85%, transparent);
+  background: color-mix(in oklab, var(--overlay, rgba(9, 13, 24, 0.72)) 88%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   animation: pearl-soft-enter 160ms ease-out;
 }
 .pearl-cmd-dialog {
@@ -616,11 +637,11 @@ function onPaletteKeydown(event: KeyboardEvent) {
   max-height: min(70dvh, 520px);
   display: flex;
   flex-direction: column;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-overlay, 16px);
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--pearl-edge), 0 24px 80px -16px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--pearl-edge), 0 24px 80px -16px rgba(0, 0, 0, 0.52);
   overflow: hidden;
   animation: pearl-cmd-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -634,28 +655,35 @@ function onPaletteKeydown(event: KeyboardEvent) {
   gap: 10px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
-  box-shadow: inset 0 -2px 0 transparent;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition: border-color 160ms ease, background-color 160ms ease;
 }
 .pearl-cmd-input-row:focus-within {
-  border-bottom-color: var(--accent);
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 72%, transparent);
+  border-bottom-color: color-mix(in oklab, var(--accent) 42%, var(--border));
+  background: color-mix(in oklab, var(--accent) 3%, transparent);
 }
 .pearl-cmd-search-icon { color: var(--accent); flex: none; }
 .pearl-cmd-input {
   flex: 1;
   min-width: 0;
+  padding: 2px 6px;
   border: 0;
   background: transparent;
   color: var(--text);
   font-size: 14px;
-  outline: none;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.pearl-cmd-input:focus,
+.pearl-cmd-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 .pearl-cmd-input::placeholder { color: var(--muted); }
 .pearl-cmd-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px;
   display: grid;
   gap: 3px;
@@ -726,7 +754,24 @@ function onPaletteKeydown(event: KeyboardEvent) {
 .pearl-cmd-item-copy strong { font-size: 13px; font-weight: 500; }
 .pearl-cmd-item-copy small { font-size: 12.5px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .pearl-cmd-arrow { color: var(--accent); flex: none; }
-.pearl-cmd-empty { padding: 28px 12px; text-align: center; color: var(--muted); font-size: 13px; }
+.pearl-cmd-empty { padding: 24px 12px; text-align: center; color: var(--muted); font-size: 13px; }
+.pearl-cmd-empty p { margin: 0 0 10px; }
+.pearl-cmd-rescue-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.pearl-cmd-rescue-btn {
+  min-height: 32px;
+  padding: 5px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--accent) 52%, var(--border));
+  background: color-mix(in oklab, var(--accent) 18%, var(--surface));
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.pearl-cmd-rescue-btn:hover {
+  background: color-mix(in oklab, var(--accent) 26%, var(--surface));
+}
 .pearl-cmd-footer {
   display: flex;
   align-items: center;

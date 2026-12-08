@@ -473,8 +473,16 @@ const fetchHistory = async (page = 1) => {
   }
 }
 
+const normalizeRedeemCode = (raw: string) =>
+  raw
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/\s+/g, '')
+    .trim()
+
 const handleRedeem = async () => {
-  if (!redeemCode.value.trim()) {
+  const cleanedCode = normalizeRedeemCode(redeemCode.value)
+  if (!cleanedCode) {
     appStore.showError(t('redeem.pleaseEnterCode'))
     return
   }
@@ -484,7 +492,7 @@ const handleRedeem = async () => {
   redeemResult.value = null
 
   try {
-    const result = await redeemAPI.redeem(redeemCode.value.trim())
+    const result = await redeemAPI.redeem(cleanedCode)
 
     redeemResult.value = result
 

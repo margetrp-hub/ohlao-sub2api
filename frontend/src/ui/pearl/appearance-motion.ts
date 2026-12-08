@@ -13,6 +13,9 @@ export function cancelPearlAppearanceMotion() {
   animation = null
   veil?.remove()
   veil = null
+  if (typeof document !== 'undefined') {
+    delete document.documentElement.dataset.pearlTransitioning
+  }
 }
 
 /** Commit colors once; a non-interactive composited wash supplies the soft reveal.
@@ -37,6 +40,7 @@ export function transitionPearlAppearance(commit: () => void, event?: MouseEvent
   veil = layer
   let committed = false
   try {
+    document.documentElement.dataset.pearlTransitioning = 'true'
     commit()
     committed = true
     // Palette colors commit once. The permanent motion policy keeps hover

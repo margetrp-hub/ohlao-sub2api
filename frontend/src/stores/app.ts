@@ -144,21 +144,26 @@ export const useAppStore = defineStore('app', () => {
     type: ToastType,
     message: string,
     duration?: number,
-    options?: {
+    optionsOrAction?: Toast['action'] | {
       title?: string
       action?: Toast['action']
       onExpire?: Toast['onExpire']
       undoable?: boolean
     }
   ): string {
+    const options =
+      optionsOrAction && 'label' in optionsOrAction && 'onClick' in optionsOrAction
+        ? { action: optionsOrAction }
+        : optionsOrAction
     const id = `toast-${++toastIdCounter}`
+    const effectiveDuration = duration ?? (options?.action ? 5200 : undefined)
     const toast: Toast = {
       id,
       type,
       message,
       title: options?.title,
-      duration,
-      startTime: duration !== undefined ? Date.now() : undefined,
+      duration: effectiveDuration,
+      startTime: effectiveDuration !== undefined ? Date.now() : undefined,
       action: options?.action,
       onExpire: options?.onExpire,
       undoable: options?.undoable
@@ -167,10 +172,10 @@ export const useAppStore = defineStore('app', () => {
     toasts.value.push(toast)
 
     // Auto-dismiss if duration is specified
-    if (duration !== undefined) {
+    if (effectiveDuration !== undefined) {
       toastTimers.set(id, {
-        timeout: setTimeout(() => hideToast(id, { expire: true }), duration),
-        remaining: duration,
+        timeout: setTimeout(() => hideToast(id, { expire: true }), effectiveDuration),
+        remaining: effectiveDuration,
         startedAt: Date.now(),
         reasons: new Set()
       })
@@ -269,8 +274,8 @@ export const useAppStore = defineStore('app', () => {
    * @param message - Success message
    * @param duration - Auto-dismiss duration in ms (default: 3000)
    */
-  function showSuccess(message: string, duration: number = 3000): string {
-    return showToast('success', message, duration)
+  function showSuccess(message: string, duration: number = 3000, action?: Toast['action']): string {
+    return showToast('success', message, action ? Math.max(duration, 5200) : duration, action)
   }
 
   /**
@@ -278,8 +283,8 @@ export const useAppStore = defineStore('app', () => {
    * @param message - Error message
    * @param duration - Auto-dismiss duration in ms (default: 5000)
    */
-  function showError(message: string, duration: number = 5000): string {
-    return showToast('error', message, duration)
+  function showError(message: string, duration: number = 5000, action?: Toast['action']): string {
+    return showToast('error', message, duration, action)
   }
 
   /**
@@ -287,8 +292,8 @@ export const useAppStore = defineStore('app', () => {
    * @param message - Info message
    * @param duration - Auto-dismiss duration in ms (default: 3000)
    */
-  function showInfo(message: string, duration: number = 3000): string {
-    return showToast('info', message, duration)
+  function showInfo(message: string, duration: number = 3000, action?: Toast['action']): string {
+    return showToast('info', message, action ? Math.max(duration, 5200) : duration, action)
   }
 
   /**
@@ -296,8 +301,8 @@ export const useAppStore = defineStore('app', () => {
    * @param message - Warning message
    * @param duration - Auto-dismiss duration in ms (default: 4000)
    */
-  function showWarning(message: string, duration: number = 4000): string {
-    return showToast('warning', message, duration)
+  function showWarning(message: string, duration: number = 4000, action?: Toast['action']): string {
+    return showToast('warning', message, action ? Math.max(duration, 5200) : duration, action)
   }
 
   /**

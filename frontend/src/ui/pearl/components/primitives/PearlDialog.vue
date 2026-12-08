@@ -81,7 +81,13 @@ function restoreFocus(event: Event) {
     }
   }
 }
-function escape(event: KeyboardEvent) { if (!props.closeOnEscape) event.preventDefault() }
+function escape(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) {
+    event.preventDefault()
+    return
+  }
+  if (!props.closeOnEscape) event.preventDefault()
+}
 function outside(event: Event) {
   const target = event.target instanceof Element ? event.target : null
   if (!props.closeOnClickOutside || target?.closest('.pearl-toast-stack')) event.preventDefault()

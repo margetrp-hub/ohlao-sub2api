@@ -4,21 +4,25 @@
       <Icon name="search" size="md" class="text-gray-400" />
     </div>
     <input
-      ref="inputRef"
-      v-model="searchValue"
+      ref="inputEl"
+      :value="modelValue"
       data-search-input
       type="text"
-      class="input pl-10 pr-8"
+      :aria-label="placeholder"
+      :class="['input pl-10', modelValue ? 'pr-9' : 'pr-8']"
       :placeholder="placeholder"
       @focus="focused = true"
       @blur="focused = false"
-      @keydown.esc="handleEscape"
+      @compositionstart="isComposing = true"
+      @compositionend="onCompositionEnd"
+      @input="onInput"
+      @keydown="onKeyDown"
     />
     <button
-      v-if="searchValue"
+      v-if="modelValue"
       type="button"
-      class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-      aria-label="Clear search"
+      aria-label="清空搜索"
+      class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-200"
       @click="clearSearch"
     >
       <Icon name="x" size="sm" />
@@ -32,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import Icon from '@/components/icons/Icon.vue'
 
@@ -50,33 +54,44 @@ const emit = defineEmits<{
   (e: 'search', value: string): void
 }>()
 
-const inputRef = ref<HTMLInputElement | null>(null)
+const inputEl = ref<HTMLInputElement | null>(null)
 const focused = ref(false)
+const isComposing = ref(false)
 
 const debouncedEmitSearch = useDebounceFn((value: string) => {
   emit('search', value)
 }, props.debounceMs)
 
-const searchValue = computed({
-  get: () => props.modelValue,
-  set: (value: string) => {
-    emit('update:modelValue', value)
-    debouncedEmitSearch(value)
-  }
-})
+function onInput(event: Event) {
+  if (isComposing.value) return
+  const value = (event.target as HTMLInputElement).value
+  emit('update:modelValue', value)
+  debouncedEmitSearch(value)
+}
+
+function onCompositionEnd(event: CompositionEvent) {
+  isComposing.value = false
+  const value = (event.target as HTMLInputElement).value
+  emit('update:modelValue', value)
+  debouncedEmitSearch(value)
+}
 
 function clearSearch() {
   emit('update:modelValue', '')
   emit('search', '')
-  inputRef.value?.focus()
+  inputEl.value?.focus()
 }
 
-function handleEscape() {
-  if (props.modelValue) {
-    emit('update:modelValue', '')
-    emit('search', '')
-  } else {
-    inputRef.value?.blur()
+function onKeyDown(event: KeyboardEvent) {
+  if (isComposing.value || event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Escape') {
+    if (props.modelValue) {
+      event.preventDefault()
+      event.stopPropagation()
+      clearSearch()
+    } else {
+      inputEl.value?.blur()
+    }
   }
 }
 </script>

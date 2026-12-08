@@ -24,11 +24,21 @@
         @click="handleExpandClick"
       >
         <img
+          v-if="!avatarFailed"
           :src="avatarUrl"
           :alt="currentPersona.name"
           class="ai-troupe-collapsed-avatar"
           draggable="false"
+          @error="avatarFailed = true"
         />
+        <span
+          v-else
+          class="ai-troupe-collapsed-avatar ai-troupe-avatar-fallback is-mini"
+          :style="{ '--persona-accent': currentPersona.accent }"
+          aria-hidden="true"
+        >
+          {{ currentPersona.name.slice(0, 1) }}
+        </span>
         <span class="ai-troupe-status-dot" :class="`mood-${healthState}`" aria-hidden="true" />
         <span class="ai-troupe-collapsed-text">呼出 {{ currentPersona.name }}</span>
       </button>
@@ -103,13 +113,24 @@
           <span v-if="matrixMode" class="ai-troupe-matrix-scan" aria-hidden="true" />
           <div class="ai-troupe-avatar-orb" :class="{ 'is-bouncing': clickBounce }">
             <img
+              v-if="!avatarFailed"
               :src="avatarUrl"
               :alt="currentPersona.name"
               class="ai-troupe-video ai-troupe-avatar-base"
               fetchpriority="high"
               decoding="async"
               draggable="false"
+              @error="avatarFailed = true"
             />
+            <div
+              v-else
+              class="ai-troupe-video ai-troupe-avatar-base ai-troupe-avatar-fallback"
+              :style="{ '--persona-accent': currentPersona.accent }"
+              role="img"
+              :aria-label="currentPersona.name"
+            >
+              <span>{{ currentPersona.name.slice(0, 1) }}</span>
+            </div>
             <video
               v-if="videoAllowed && !videoFailed"
               :key="activeVideoUrl"
@@ -352,7 +373,11 @@ const position = ref<{ x: number; y: number } | null>(loadSavedPosition())
 const pickerOpen = ref(false)
 const controlsVisible = ref(false)
 const videoFailed = ref(false)
+const avatarFailed = ref(false)
 const videoReady = ref(false)
+watch(selectedId, () => {
+  avatarFailed.value = false
+})
 const authVideoDelayPassed = ref(false)
 let authVideoDelayTimer: ReturnType<typeof setTimeout> | null = null
 const isAuthVideoRoute = computed(() => {
@@ -1253,6 +1278,28 @@ onBeforeUnmount(() => {
 .ai-troupe-avatar-base {
   position: relative;
   z-index: 1;
+}
+
+.ai-troupe-avatar-fallback {
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 32% 28%,
+    color-mix(in oklab, var(--persona-accent, #ff70a6) 62%, #ffffff),
+    color-mix(in oklab, var(--persona-accent, #ff70a6) 84%, #1e1b4b)
+  );
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 36px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.ai-troupe-avatar-fallback.is-mini {
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .ai-troupe-video-overlay {

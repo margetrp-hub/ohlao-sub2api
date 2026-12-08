@@ -249,3 +249,32 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 @media (max-width: 1023px) { .pearl-shell,.pearl-shell.pearl-nav-collapsed { display: block; } .pearl-sidebar,.pearl-desktop-toggle { display: none; } .pearl-mobile-toggle { display: inline-flex; } html[data-ui-theme='pearl'] { --content-inset: 20px; } }
 @media (max-width: 550px) { html[data-ui-theme='pearl'] { --content-inset: 14px; --panel-inset: 16px; } .pearl-main { padding-top: 14px; } .pearl-header { padding-block: 6px; } .pearl-header-context { gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { .pearl-shell *,.pearl-ui * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* 光学排版、滚动锚定与跳过导航加固 */
+html[data-ui-theme='pearl'] {
+  font-kerning: normal;
+  hanging-punctuation: first last;
+}
+.pearl-main {
+  overflow-anchor: auto;
+}
+.pearl-skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 100000600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--accent, #376e97);
+  background: var(--surface, #fff);
+  color: var(--text, #111827);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+  transform: translateY(-200%);
+  transition: transform 140ms ease;
+}
+.pearl-skip-link:focus {
+  transform: translateY(0);
+}

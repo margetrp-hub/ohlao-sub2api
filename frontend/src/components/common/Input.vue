@@ -34,7 +34,7 @@
         @change="$emit('change', ($event.target as HTMLInputElement).value)"
         @blur="$emit('blur', $event)"
         @focus="$emit('focus', $event)"
-        @keyup.enter="$emit('enter', $event)"
+        @keyup.enter="(e) => { if (!e.isComposing && e.keyCode !== 229) $emit('enter', e) }"
       />
 
       <!-- Suffix Slot (e.g. Password Toggle or Clear Button) -->

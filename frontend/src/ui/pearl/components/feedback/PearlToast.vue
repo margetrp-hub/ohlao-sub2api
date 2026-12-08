@@ -75,10 +75,10 @@ onBeforeUnmount(() => {
 .pearl-toast-action:hover{background:color-mix(in srgb,var(--toast-color) 18%,var(--surface,#fff));border-color:color-mix(in srgb,var(--toast-color) 55%,var(--border,#dce5e9))}
 .pearl-toast-action:active{transform:scale(.97)}
 .pearl-toast-action:focus-visible{outline:2px solid var(--toast-color);outline-offset:1px}
-.pearl-toast-close{display:flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin:-2px -2px -2px 0;padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted,#65737c);transition:color 120ms,background-color 120ms}.pearl-toast-close:hover{background:var(--surface-soft,#f4f7f8);color:var(--text,#253540)}.pearl-toast-close:focus-visible{outline:2px solid var(--accent,#376e97);outline-offset:1px}
+.pearl-toast-close{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin:-2px -2px -2px 0;padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted,#65737c);transition:color 120ms,background-color 120ms}.pearl-toast-close:hover{background:var(--surface-soft,#f4f7f8);color:var(--text,#253540)}.pearl-toast-close:focus-visible{outline:2px solid var(--accent,#376e97);outline-offset:1px}
 .pearl-toast-progress-track{height:2px;margin:0 12px;overflow:hidden;border-radius:2px;background:var(--surface-soft,#f4f7f8)}.pearl-toast-progress{width:100%;height:100%;background:var(--toast-color);opacity:.55;transform-origin:left;animation-name:pearl-toast-shrink;animation-timing-function:linear;animation-fill-mode:forwards}
 .pearl-toast-enter-active,.pearl-toast-leave-active{transition:opacity 160ms,transform 160ms cubic-bezier(.22,1,.36,1)}.pearl-toast-leave-active{pointer-events:none;transition-duration:120ms}.pearl-toast-enter-from,.pearl-toast-leave-to{opacity:0;transform:translateY(-10px) scale(.97)}
 @keyframes pearl-toast-shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
-@media(pointer:coarse){.pearl-toast-close{width:32px;height:32px;margin:-5px -4px -5px 0}}
+@media(pointer:coarse){.pearl-toast-close::after{content:'';position:absolute;inset:-10px;min-width:44px;min-height:44px;margin:auto}}
 @media(prefers-reduced-motion:reduce){.pearl-toast-enter-active,.pearl-toast-leave-active,.pearl-toast-close{transition:none}.pearl-toast-enter-from,.pearl-toast-leave-to{transform:none}.pearl-toast-progress{animation:none}}
 </style>

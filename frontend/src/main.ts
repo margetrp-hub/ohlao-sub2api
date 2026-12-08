@@ -24,10 +24,30 @@ function initIOSViewportZoomFix() {
   viewport.setAttribute('content', `${content}, maximum-scale=1.0`)
 }
 
+function initNumberInputWheelGuard() {
+  if (typeof document === 'undefined') return
+  // 全站 380+ 处余额/倍率/限额数字输入框滚轮防误改守卫：聚焦时滚动页面自动失焦，不静默增减数值
+  document.addEventListener(
+    'wheel',
+    (event) => {
+      const active = document.activeElement
+      if (
+        active instanceof HTMLInputElement &&
+        active.type === 'number' &&
+        (event.target === active || active.contains(event.target as Node | null))
+      ) {
+        active.blur()
+      }
+    },
+    { passive: true },
+  )
+}
+
 export async function bootstrap() {
   // Apply theme class globally before app mount to keep all routes consistent.
   initializePearlAppearance()
   initIOSViewportZoomFix()
+  initNumberInputWheelGuard()
 
   const app = createApp(App)
   const pinia = createPinia()

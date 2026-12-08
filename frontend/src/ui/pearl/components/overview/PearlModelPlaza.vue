@@ -13,7 +13,7 @@
       <button v-if="error" type="button" class="btn btn-secondary" :disabled="loading" @click="$emit('retry')">{{ t('common.tryAgain') }}</button>
     </div>
     <div class="plaza-workspace" :class="{ 'with-comparison': comparisonEntries.length }">
-    <main class="plaza-library">
+    <div class="plaza-library">
     <div v-if="loading && !response" class="platform-grid" role="status">
       <div v-for="item in 6" :key="item" class="platform-skeleton" aria-hidden="true" />
       <span class="sr-only">{{ t('common.loading') }}</span>
@@ -73,7 +73,7 @@
       </div>
       <div v-else class="plaza-state"><p>{{ search ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}</p><button v-if="search" type="button" class="btn btn-secondary" @click="search = ''">{{ t('common.reset') }}</button></div>
     </template>
-    </main>
+    </div>
     <PearlModelComparison v-if="comparisonEntries.length" :entries="comparisonEntries" :refreshing="loading" :error="error" @remove="removeComparison" @clear="clearComparison" @connect="connectOffer" @retry="$emit('retry')" />
     </div>
     <DialogRoot v-model:open="detailsOpen"><DialogPortal><DialogOverlay class="pearl-model-dialog-overlay" /><DialogContent class="pearl-model-dialog" @close-auto-focus="restoreDetailFocus"><header><div><DialogTitle>{{ detailsName }}</DialogTitle><DialogDescription class="sr-only">模型价格与分组接入详情</DialogDescription></div><DialogClose class="pearl-icon-button" aria-label="关闭模型详情"><X :size="17" /></DialogClose></header><div class="pearl-model-dialog-body"><PlazaModelCard v-if="detailsCard" :card="detailsCard" :connectable="!loading && !error" @connect="connectOffer" /><div v-else class="plaza-state"><p>当前价卡已不包含此报价</p><button type="button" class="back-button" @click="$emit('retry')">刷新价格</button></div></div></DialogContent></DialogPortal></DialogRoot>

@@ -94,14 +94,25 @@ apiClient.interceptors.response.use(
         // Success - return the data portion
         response.data = apiResponse.data
       } else {
-        // API error
+        // API error — 同时保留平面字段与 response.data 兼容层，避免上游视图读取 error.response?.data?.detail 时静默吞错
         const resp = apiResponse as unknown as Record<string, unknown>
+        const errMsg = apiResponse.message || 'Unknown error'
         return Promise.reject({
           status: response.status,
           code: apiResponse.code,
-          message: apiResponse.message || 'Unknown error',
+          message: errMsg,
           reason: resp.reason,
           metadata: resp.metadata,
+          response: {
+            status: response.status,
+            data: {
+              code: apiResponse.code,
+              message: errMsg,
+              detail: errMsg,
+              reason: resp.reason,
+              metadata: resp.metadata,
+            },
+          },
         })
       }
     }
@@ -261,15 +272,27 @@ apiClient.interceptors.response.use(
         }
       }
 
-      // Return structured error
+      // Return structured error — 同时挂接 response.data 兼容视图，避免旧调用链读取 error.response?.data?.detail 丢失真实业务报错
+      const errMsg = apiData.message || apiData.detail || error.message
       return Promise.reject({
         status,
         code: apiData.code,
         reason: apiData.reason,
         error: apiData.error,
-        message: apiData.message || apiData.detail || error.message,
+        message: errMsg,
         metadata: apiData.metadata,
         retry_after_seconds: parseRetryAfterSeconds(error.response.headers),
+        response: {
+          status,
+          data: {
+            code: apiData.code,
+            reason: apiData.reason,
+            error: apiData.error,
+            message: errMsg,
+            detail: apiData.detail || errMsg,
+            metadata: apiData.metadata,
+          },
+        },
       })
     }
 

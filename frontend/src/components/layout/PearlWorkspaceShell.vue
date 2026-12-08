@@ -1,5 +1,6 @@
 <template>
   <div ref="shellRef" class="pearl-shell" :class="{ 'pearl-nav-collapsed': appStore.sidebarCollapsed, 'pearl-shell-fullscreen': fullscreen }" data-ui-theme="pearl">
+    <a href="#main-content" class="pearl-skip-link">{{ appStore.siteName ? `跳至 ${appStore.siteName} 正文` : '跳至主内容' }}</a>
     <AppSidebar />
     <div class="pearl-content">
       <PearlHeader @open-command="openCommandPalette" />

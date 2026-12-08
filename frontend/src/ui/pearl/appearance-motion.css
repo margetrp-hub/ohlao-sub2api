@@ -31,10 +31,10 @@ html[data-ui-theme='pearl'] .pearl-sidebar { box-shadow: inset -1px 0 0 var(--gl
   will-change: opacity;
 }
 .pearl-theme-toggle { position: relative; overflow: hidden; }
-/* Color transitions on inherited palette values animate every cell. Keep the
-   policy stable: toggling a global suppression class causes a second full
-   style pass when the veil finishes. Local movement and sheen remain animated. */
-html[data-ui-theme='pearl'] *, html[data-ui-theme='pearl'] *::before, html[data-ui-theme='pearl'] *::after {
+/* 仅在切主题洗色过渡瞬间收敛 transition-property，避免破坏全站进度圆环、健康条与手风琴动画 */
+html[data-ui-theme='pearl'][data-pearl-transitioning='true'] *,
+html[data-ui-theme='pearl'][data-pearl-transitioning='true'] *::before,
+html[data-ui-theme='pearl'][data-pearl-transitioning='true'] *::after {
   transition-property: transform, opacity !important;
 }
 .pearl-theme-toggle .pearl-mode-icon { display: grid; width: 18px; height: 18px; }

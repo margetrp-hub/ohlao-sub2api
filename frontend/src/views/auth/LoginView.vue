@@ -356,10 +356,12 @@ function validateForm(): boolean {
   }
 
   // Email validation
-  if (!formData.email.trim()) {
+  const normalizedEmail = formData.email.trim()
+  if (normalizedEmail !== formData.email) formData.email = normalizedEmail
+  if (!normalizedEmail) {
     errors.email = t('auth.emailRequired')
     isValid = false
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     errors.email = t('auth.invalidEmail')
     isValid = false
   }
@@ -416,7 +418,7 @@ async function handleLogin(): Promise<void> {
   try {
     // Call auth store login（阿里云 captchaVerifyParam 复用 turnstile_token 字段）
     const response = await authStore.login({
-      email: formData.email,
+      email: formData.email.trim(),
       password: formData.password,
       turnstile_token:
         turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,

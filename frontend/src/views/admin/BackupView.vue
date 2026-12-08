@@ -440,6 +440,63 @@
         </div>
       </transition>
     </teleport>
+    <teleport to="body">
+      <div
+        v-if="restoreModalId"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('admin.backup.actions.restore')"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        @click.self="closeRestoreModal"
+        @keydown.esc.stop="closeRestoreModal"
+      >
+        <div class="w-full max-w-md overscroll-contain rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
+          <h2 class="text-base font-bold text-gray-900 dark:text-white">{{ t('admin.backup.actions.restore') }}</h2>
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ t('admin.backup.actions.restoreConfirm') }}</p>
+          <div class="mt-4">
+            <label class="mb-1.5 block text-xs font-medium text-gray-700 dark:text-gray-300">
+              {{ t('admin.backup.actions.restorePasswordPrompt') }}
+            </label>
+            <input
+              v-model="restorePasswordDraft"
+              type="password"
+              autocomplete="off"
+              class="input w-full"
+              :placeholder="t('admin.backup.actions.restorePasswordPrompt')"
+              @keydown.enter="(e) => { if (!e.isComposing && e.keyCode !== 229) void confirmRestoreBackup() }"
+            />
+          </div>
+          <div class="mt-5 flex justify-end gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" @click="closeRestoreModal">{{ t('common.cancel') }}</button>
+            <button type="button" class="btn btn-danger btn-sm" :disabled="!restorePasswordDraft.trim() || Boolean(restoringId)" @click="void confirmRestoreBackup()">
+              {{ t('common.confirm') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </teleport>
+    <teleport to="body">
+      <div
+        v-if="pendingDeleteBackup"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('common.delete')"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        @click.self="pendingDeleteBackup = null"
+        @keydown.esc.stop="pendingDeleteBackup = null"
+      >
+        <div class="w-full max-w-md overscroll-contain rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
+          <h2 class="text-base font-bold text-gray-900 dark:text-white">{{ t('common.delete') }}</h2>
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+            {{ t(pendingDeleteBackup.archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm') }}
+          </p>
+          <div class="mt-5 flex justify-end gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" @click="pendingDeleteBackup = null">{{ t('common.cancel') }}</button>
+            <button type="button" class="btn btn-danger btn-sm" @click="void confirmRemoveBackup()">{{ t('common.delete') }}</button>
+          </div>
+        </div>
+      </div>
+    </teleport>
     <TotpStepUpDialog :controller="backupStepUp" />
 </template>
 
@@ -572,6 +629,9 @@ const restoringId = ref('')
 const manualExpireDays = ref(14)
 const downloadParts = ref<BackupDownloadPart[]>([])
 const downloadPartsModalOpen = ref(false)
+const restoreModalId = ref('')
+const restorePasswordDraft = ref('')
+const pendingDeleteBackup = ref<{ id: string; archived: boolean } | null>(null)
 
 // Polling
 const pollingTimer = ref<ReturnType<typeof setInterval> | null>(null)
@@ -896,10 +956,21 @@ function closeDownloadParts() {
   downloadParts.value = []
 }
 
-async function restoreBackup(id: string) {
-  if (!window.confirm(t('admin.backup.actions.restoreConfirm'))) return
-  const password = window.prompt(t('admin.backup.actions.restorePasswordPrompt'))
-  if (!password) return
+function closeRestoreModal() {
+  restoreModalId.value = ''
+  restorePasswordDraft.value = ''
+}
+
+function restoreBackup(id: string) {
+  restorePasswordDraft.value = ''
+  restoreModalId.value = id
+}
+
+async function confirmRestoreBackup() {
+  const id = restoreModalId.value
+  const password = restorePasswordDraft.value
+  if (!id || !password.trim()) return
+  closeRestoreModal()
   restoringId.value = id
   try {
     const record = await backupStepUp.run(() => adminAPI.backup.restoreBackup(id, password))
@@ -909,7 +980,6 @@ async function restoreBackup(id: string) {
     restoringId.value = ''
     if (isStepUpCancelled(error)) return
     if (reportStepUpBlocked(error)) return
-    // apiClient 拦截器把 HTTP 错误归一化为顶层 { status } 平面对象（无 response 字段）
     if (error?.status === 409 || error?.response?.status === 409) {
       appStore.showWarning(t('admin.backup.operations.restoreRunning'))
     } else {
@@ -918,11 +988,17 @@ async function restoreBackup(id: string) {
   }
 }
 
-async function removeBackup(id: string) {
+function removeBackup(id: string) {
   const archived = !!backups.value.find(record => record.id === id)?.monthly_archive
-  if (!window.confirm(t(archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm'))) return
+  pendingDeleteBackup.value = { id, archived }
+}
+
+async function confirmRemoveBackup() {
+  const target = pendingDeleteBackup.value
+  if (!target) return
+  pendingDeleteBackup.value = null
   try {
-    await adminAPI.backup.deleteBackup(id, archived)
+    await adminAPI.backup.deleteBackup(target.id, target.archived)
     appStore.showSuccess(t('admin.backup.actions.deleted'))
     await loadBackups()
   } catch (error) {
