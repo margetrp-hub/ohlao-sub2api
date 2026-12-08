@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
 
 .pearl-weather-rate {
   font-family: var(--font-mono, monospace);
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -407,7 +407,7 @@ onBeforeUnmount(() => {
 
 .pearl-weather-pop-head p {
   margin: 3px 0 0;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
@@ -479,13 +479,13 @@ onBeforeUnmount(() => {
 
 .pearl-weather-row-copy p {
   margin: 2px 0 0;
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.4;
   color: var(--muted);
 }
 
 .pearl-weather-tag {
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--surface-soft);
@@ -534,7 +534,7 @@ onBeforeUnmount(() => {
 }
 
 .pearl-weather-row-metric small {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 

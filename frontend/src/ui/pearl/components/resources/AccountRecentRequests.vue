@@ -60,18 +60,18 @@ onBeforeUnmount(() => clearTimeout(closeTimer))
 
 <style scoped>
 .account-request-history{width:160px;max-width:100%;min-width:0;min-height:40px;display:grid;align-content:center;gap:2px}
-.history-caption{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:10px;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.history-caption{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:12px;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .history-caption b{font-weight:550;color:var(--text)}
 .request-strip{--request-empty:color-mix(in srgb,var(--muted) 18%,var(--surface));display:grid;grid-template-columns:repeat(10,minmax(0,1fr));align-items:center;width:100%;height:24px;background-size:100% 12px;background-position:center;background-repeat:no-repeat}
 .request-block{min-width:0;width:100%;height:24px;padding:0;border:0;border-radius:3px;background:transparent}
 button.request-block:hover,.request-block:focus-visible{background:color-mix(in srgb,var(--text) 10%,transparent)}
 .request-block:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .request-strip.is-loading{animation:request-loading 1s ease-in-out infinite alternate}
-.history-error{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:11px}
+.history-error{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:12.5px}
 .history-error button{min-height:24px;text-decoration:underline;color:var(--accent)}
 @keyframes request-loading{to{opacity:.4}}
 @media(prefers-reduced-motion:reduce){.request-strip.is-loading{animation:none}}
 </style>
 <style>
-.request-sample-popover{z-index:100000040;display:grid;gap:5px;width:245px;max-width:calc(100vw - 24px);padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);box-shadow:0 8px 28px #0002;font-size:11px;overflow-wrap:anywhere}.request-sample-popover time,.request-sample-popover small,.request-sample-popover code{color:var(--muted);font-size:10px}.request-sample-popover>div{display:flex;gap:12px}.request-sample-popover .sample-success{color:#27aa80}.request-sample-popover .sample-error{color:#dc6672}
+.request-sample-popover{z-index:100000040;display:grid;gap:5px;width:245px;max-width:calc(100vw - 24px);padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);box-shadow:0 8px 28px #0002;font-size:12.5px;overflow-wrap:anywhere}.request-sample-popover time,.request-sample-popover small,.request-sample-popover code{color:var(--muted);font-size:12px}.request-sample-popover>div{display:flex;gap:12px}.request-sample-popover .sample-success{color:#27aa80}.request-sample-popover .sample-error{color:#dc6672}
 </style>

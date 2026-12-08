@@ -577,13 +577,13 @@ const hasFirstTokenMetric = (row: AdminUsageLog): boolean =>
 
 <style scoped>
 .pearl-usage-table{min-width:0;background:var(--surface,#fff);border-color:var(--border,#dce6eb);color:var(--text,#26363d)}
-.pearl-usage-table :deep(.usage-data-tag){border-radius:5px;font-size:10px;font-weight:450;padding:3px 6px}
+.pearl-usage-table :deep(.usage-data-tag){border-radius:5px;font-size:12px;font-weight:450;padding:3px 6px}
 .pearl-usage-table :deep(td){font-variant-numeric:tabular-nums}.pearl-usage-table :deep(.table-header){background:var(--surface-soft,#f5f8fa)}
-.pearl-usage-table :deep(.table-header th){font-size:11px;font-weight:500;letter-spacing:.01em}
+.pearl-usage-table :deep(.table-header th){font-size:12.5px;font-weight:500;letter-spacing:.01em}
 .pearl-usage-table :deep(.table-header th),.pearl-usage-table :deep(td){border-color:var(--border,#dce6eb)}
 .dark .usage-token-input-icon{color:#9adabd}
 .dark .usage-token-output-icon{color:#d0b8ee}
 .dark .usage-token-cache-read{color:#91dce4}
 .dark .usage-token-cache-creation{color:#ecc38e}
-.usage-token-cache-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}.usage-token-cache-line>div{flex:none}.usage-token-cache-rate{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;font-size:10px;color:var(--muted,#75858a);font-variant-numeric:tabular-nums}.usage-token-cache-rate b{font-weight:550;color:var(--accent,#3c7a96)}.usage-token-cache-detail strong{font-weight:550;color:var(--accent,#3c7a96)}.usage-token-cache-detail p{margin:4px 0 0;font-size:10px;line-height:1.7;color:var(--muted,#75858a);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.usage-token-cache-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}.usage-token-cache-line>div{flex:none}.usage-token-cache-rate{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;font-size:12px;color:var(--muted,#75858a);font-variant-numeric:tabular-nums}.usage-token-cache-rate b{font-weight:550;color:var(--accent,#3c7a96)}.usage-token-cache-detail strong{font-weight:550;color:var(--accent,#3c7a96)}.usage-token-cache-detail p{margin:4px 0 0;font-size:12px;line-height:1.7;color:var(--muted,#75858a);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 </style>

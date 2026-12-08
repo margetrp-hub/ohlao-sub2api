@@ -7,7 +7,7 @@
 .pearl-support-surface :deep(.pearl-service-shell){border:1px solid var(--border);border-radius:var(--radius-panel,16px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow);overflow:hidden}
 .pearl-support-surface :deep(.pearl-service-header){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;border-bottom:1px solid var(--border);padding:20px 24px 18px;background:linear-gradient(180deg,color-mix(in srgb,var(--glow-primary,var(--accent)) 5%,var(--surface)),var(--surface))}
 .pearl-support-surface :deep(.pearl-service-header)>*{min-width:0}
-.pearl-support-surface :deep(.pearl-service-eyebrow){font-family:var(--font-mono);font-size:10.5px;font-weight:600;letter-spacing:.14em;color:var(--accent);margin:0 0 6px;text-transform:uppercase}
+.pearl-support-surface :deep(.pearl-service-eyebrow){font-family:var(--font-mono);font-size:12px;font-weight:600;letter-spacing:.14em;color:var(--accent);margin:0 0 6px;text-transform:uppercase}
 .pearl-support-surface :deep(.pearl-service-header h1){margin:0;font-family:var(--font-display);font-size:22px;font-weight:620;letter-spacing:-.03em;line-height:1.25;color:var(--text)}
 .pearl-support-surface :deep(.pearl-service-actions){display:flex;align-items:center;gap:8px;white-space:nowrap;flex-shrink:0}
 .pearl-support-surface :deep(.pearl-service-filters),
@@ -38,7 +38,7 @@
 .pearl-support-surface :deep(.stat-card:hover){border-color:color-mix(in srgb,var(--accent) 30%,var(--border)) !important;transform:translateY(-1px)}
 .pearl-support-surface :deep(.stat-card .stat-value){font-family:var(--font-display);font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums}
 .pearl-support-surface :deep(.monitor-table){width:100%;border-collapse:separate;border-spacing:0}
-.pearl-support-surface :deep(.monitor-table th){padding:10px 14px;font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--muted);background:var(--surface-soft);border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+.pearl-support-surface :deep(.monitor-table th){padding:10px 14px;font-size:12.5px;font-weight:600;letter-spacing:.03em;color:var(--muted);background:var(--surface-soft);border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
 .pearl-support-surface :deep(.monitor-table th:first-child){border-top-left-radius:10px}
 .pearl-support-surface :deep(.monitor-table th:last-child){border-top-right-radius:10px}
 .pearl-support-surface :deep(.monitor-table td){padding:12px 14px;border-bottom:1px solid color-mix(in srgb,var(--border) 72%,transparent);font-variant-numeric:tabular-nums lining-nums;vertical-align:middle}

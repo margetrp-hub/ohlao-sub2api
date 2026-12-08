@@ -1,7 +1,7 @@
 <template>
   <section class="pearl-auth-content" :aria-label="authTitle">
     <div class="pearl-auth-body"><slot /></div>
-    <footer v-if="$slots.footer" class="pearl-auth-footer" data-auth-entrance-step="8"><slot name="footer" /></footer>
+    <footer v-if="$slots.footer" class="pearl-auth-footer" data-auth-entrance-step="5"><slot name="footer" /></footer>
   </section>
 </template>
 

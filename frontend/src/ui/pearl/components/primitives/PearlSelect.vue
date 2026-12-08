@@ -244,7 +244,7 @@ function closeFocus(event: Event) {
 .pearl-select-option[data-disabled]{opacity:.4;cursor:not-allowed}
 .pearl-select-option svg{flex:none}
 .pearl-select-option-label{flex:1;min-width:0;overflow-wrap:anywhere}
-.pearl-select-group{padding:11px 9px 5px;color:var(--muted,#718096);font-size:10px;font-weight:550;letter-spacing:.04em}
+.pearl-select-group{padding:11px 9px 5px;color:var(--muted,#718096);font-size:12px;font-weight:550;letter-spacing:.04em}
 .pearl-select-empty{display:flex;align-items:center;justify-content:center;gap:8px;min-height:82px;padding:18px 12px;color:var(--muted,#718096);text-align:center}
 .pearl-select-spinner{flex:none;animation:pearl-select-spin 900ms linear infinite}
 @keyframes pearl-select-in{from{opacity:0;transform:translateY(-3px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}

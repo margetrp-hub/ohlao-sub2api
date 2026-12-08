@@ -61,7 +61,14 @@
                 <button type="button" class="btn btn-primary pearl-checkout-submit" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
                   <LoaderCircle v-if="submitting" :size="16" class="pearl-payment-spinner" /><span>{{ submitting ? t('common.processing') : t('payment.createOrder') }}</span><span v-if="!submitting">{{ formatSelectedPaymentAmount(totalAmount) }}</span><ArrowUpRight v-if="!submitting" :size="16" />
                 </button>
-                <div class="pearl-checkout-reassurance">
+                <details v-if="checkout.help_text || safeHelpImageUrl" open class="pearl-checkout-help pearl-checkout-help-inline">
+                  <summary>{{ t('common.info') }}<ChevronDown :size="14" /></summary>
+                  <div class="pearl-checkout-help-body">
+                    <button v-if="safeHelpImageUrl" type="button" class="pearl-checkout-help-image" :aria-label="t('common.expand')" @click="previewImage = safeHelpImageUrl"><img :src="safeHelpImageUrl" alt="" /></button>
+                    <div v-if="checkout.help_text" class="markdown-body" v-html="renderedHelpText" />
+                  </div>
+                </details>
+                <div v-else class="pearl-checkout-reassurance">
                   <div>
                     <strong>{{ isZh ? '实时自动到账' : 'Instant Credit' }}</strong>
                     <span>{{ isZh ? '支付成功后秒级计入账户余额，立即可调模型' : 'Balance updates seconds after payment completes' }}</span>
@@ -75,13 +82,6 @@
                     <span>{{ isZh ? '可在“我的订单”随时查进度、核对明细与申请售后' : 'Track status and history anytime in My Orders' }}</span>
                   </div>
                 </div>
-                <details v-if="checkout.help_text || safeHelpImageUrl" open class="pearl-checkout-help pearl-checkout-help-inline">
-                  <summary>{{ t('common.info') }}<ChevronDown :size="14" /></summary>
-                  <div class="pearl-checkout-help-body">
-                    <button v-if="safeHelpImageUrl" type="button" class="pearl-checkout-help-image" :aria-label="t('common.expand')" @click="previewImage = safeHelpImageUrl"><img :src="safeHelpImageUrl" alt="" /></button>
-                    <div v-if="checkout.help_text" class="markdown-body" v-html="renderedHelpText" />
-                  </div>
-                </details>
               </aside>
             </div>
           </template>

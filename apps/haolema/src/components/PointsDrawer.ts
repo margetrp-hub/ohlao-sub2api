@@ -5,14 +5,19 @@ import { escapeHTML, icon } from "./icons";
 
 const ENTRY_TYPE_LABELS: Record<string, string> = {
   register: "开户奖励",
+  check_in: "每日签到",
   checkin: "每日签到",
+  invite: "邀请奖励",
   consumption_reward: "消费自动返积分",
   quest_reward: "每日任务 / 彩蛋奖励",
   points_redeem: "积分兑换",
+  redemption: "积分兑换",
   lottery: "幸运转盘消耗",
   lottery_draw: "幸运转盘消耗",
   lottery_reward: "转盘返积分奖励",
+  adjustment: "系统调账",
   manual: "系统调账",
+  refund: "退款返还",
 };
 
 export class PointsDrawer {
@@ -153,7 +158,7 @@ export class PointsDrawer {
                                 (e) => `<li class="ledger-item">
                                   <div class="ledger-main">
                                     <strong>${escapeHTML(
-                                      ENTRY_TYPE_LABELS[e.type] ?? e.type,
+                                      ENTRY_TYPE_LABELS[e.type] ?? "积分变动",
                                     )}</strong>
                                     <small>${escapeHTML(e.note || e.referenceKey)}</small>
                                   </div>

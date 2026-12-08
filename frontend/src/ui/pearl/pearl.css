@@ -100,11 +100,11 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-brand .pearl-sidebar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pearl-brand-area { position: relative; flex: none; padding-bottom: 12px; }
 .pearl-brand-area .pearl-brand { padding-bottom: 0; }
-.pearl-brand-version { display: block; width: fit-content; max-width: calc(100% - 52px); margin: 2px 0 0 50px; font-family: var(--font-mono); font-size: 10.5px; }
-.pearl-brand-version > button { min-height: 22px; padding: 3px 6px; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.4; white-space: nowrap; }
+.pearl-brand-version { display: block; width: fit-content; max-width: calc(100% - 52px); margin: 2px 0 0 50px; font-family: var(--font-mono); font-size: 12px; }
+.pearl-brand-version > button { min-height: 22px; padding: 3px 6px; font-family: var(--font-mono); font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .pearl-nav-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; padding: 3px; margin: -3px; }
 .pearl-nav-section + .pearl-nav-section { margin-top: 14px; }
-.pearl-nav-caption { display: block; margin: 0 10px 5px; font-size: 10.5px; font-weight: 560; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+.pearl-nav-caption { display: block; margin: 0 10px 5px; font-size: 12px; font-weight: 560; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
 .pearl-nav-group + .pearl-nav-group { margin-top: 3px; }
 .pearl-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; margin: 1px 0; font-size: 12.5px; font-weight: 460; line-height: 1.45; border: 1px solid transparent; border-radius: 8px; text-align: left; color: var(--muted); transition: background .26s ease,color .26s ease; }
 .pearl-nav-item > .pearl-sidebar-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -120,7 +120,7 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-profile strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 550; }
 .pearl-profile small { display: block; font-size: 10.8px; color: var(--muted); }
 .pearl-profile-menu { min-width: 210px; }
-.pearl-profile-identity { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; padding: 8px; border-bottom: 1px solid var(--border); }
+.pearl-profile-identity { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; padding: 8px; border-bottom: 1px solid var(--border); }
 .pearl-profile-locale { display: flex; align-items: center; gap: 8px; padding: 0 9px; color: var(--muted); }
 .pearl-nav-collapsed { grid-template-columns: 68px minmax(0,1fr); }
 .pearl-nav-collapsed .pearl-sidebar-sticky { padding-inline: 8px; align-items: center; }
@@ -158,16 +158,16 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-popover-heading output { font-family: var(--font-mono); font-size: 12px; font-weight: 550; color: var(--accent); }
 .pearl-font-popover { width: 268px; padding: 16px; }
 .pearl-font-popover input[type='range'] { display: block; width: 100%; height: 28px; cursor: ew-resize; accent-color: var(--accent); }
-.pearl-range-labels { display: flex; justify-content: space-between; color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; }
+.pearl-range-labels { display: flex; justify-content: space-between; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
 .pearl-font-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
-.pearl-font-preset { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); color: var(--muted); font-size: 11px; font-weight: 500; transition: border-color .18s ease, background-color .18s ease, color .18s ease; }
+.pearl-font-preset { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); color: var(--muted); font-size: 12.5px; font-weight: 500; transition: border-color .18s ease, background-color .18s ease, color .18s ease; }
 .pearl-font-preset:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 32%, var(--border)); }
 .pearl-font-preset[aria-pressed='true'] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent); font-weight: 560; }
-.pearl-font-preset small { font-family: var(--font-mono); font-size: 10px; opacity: .78; }
+.pearl-font-preset small { font-family: var(--font-mono); font-size: 12px; opacity: .78; }
 .pearl-font-preview { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); }
 .pearl-font-preview span { font-size: 12px; font-weight: 520; color: var(--text); }
-.pearl-font-preview code { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
-.pearl-text-button { display: inline-flex; align-items: center; gap: 6px; padding: 10px 0 0; color: var(--accent); font-size: 11.5px; }
+.pearl-font-preview code { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.pearl-text-button { display: inline-flex; align-items: center; gap: 6px; padding: 10px 0 0; color: var(--accent); font-size: 12.5px; }
 .pearl-text-button:disabled { opacity: .5; }
 .pearl-palette-popover { width: 268px; }
 .pearl-popover-title { display: block; padding: 8px 9px 10px; }

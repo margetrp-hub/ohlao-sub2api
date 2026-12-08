@@ -503,7 +503,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   gap: 12px;
 }
 .pearl-cmd-item-copy strong { font-size: 13px; font-weight: 500; }
-.pearl-cmd-item-copy small { font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.pearl-cmd-item-copy small { font-size: 12.5px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .pearl-cmd-arrow { color: var(--accent); flex: none; }
 .pearl-cmd-empty { padding: 28px 12px; text-align: center; color: var(--muted); font-size: 13px; }
 .pearl-cmd-footer {
@@ -514,7 +514,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   border-top: 1px solid var(--border);
   background: var(--pearl-field, var(--surface-soft));
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .pearl-cmd-footer kbd {
   display: inline-block;

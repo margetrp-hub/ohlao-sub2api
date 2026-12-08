@@ -213,10 +213,10 @@
               :key="item.id"
               class="pearl-redeem-history-row"
             >
-              <div class="flex items-center gap-4">
+              <div class="flex items-center gap-3">
                 <div
                   :class="[
-                    'flex h-10 w-10 items-center justify-center rounded-xl',
+                    'flex h-8 w-8 items-center justify-center rounded-lg',
                     isBalanceType(item.type)
                       ? item.value >= 0
                         ? 'bg-emerald-100 dark:bg-emerald-900/30'
@@ -318,28 +318,32 @@
           </div>
           <div class="pearl-redeem-pagination">
             <span>{{ t('common.total') }}: {{ historyTotal }} {{ t('pagination.results') }}</span>
-            <label>
-              {{ t('pagination.perPage') }}
-              <select
-                v-model="historyPageSize"
-                class="input w-20"
-                :disabled="loadingHistory || submitting"
-                @change="fetchHistory(1)"
-              >
-                <option v-for="size in [5, 10, 20, 50]" :key="size" :value="size">{{ size }}</option>
-              </select>
-            </label>
-            <div class="pearl-redeem-pagination-actions">
-            <button
-              class="btn btn-secondary"
-              :disabled="loadingHistory || submitting || historyPage <= 1"
-              @click="fetchHistory(historyPage - 1)"
-            >{{ t('pagination.previous') }}</button>
-            <button
-              class="btn btn-secondary"
-              :disabled="loadingHistory || submitting || historyPage * historyPageSize >= historyTotal"
-              @click="fetchHistory(historyPage + 1)"
-            >{{ t('pagination.next') }}</button>
+            <div class="pearl-redeem-pagination-right">
+              <label>
+                {{ t('pagination.perPage') }}
+                <select
+                  v-model="historyPageSize"
+                  class="input h-8 w-16 py-0 text-xs"
+                  :disabled="loadingHistory || submitting"
+                  @change="fetchHistory(1)"
+                >
+                  <option v-for="size in [5, 7, 10, 20, 50]" :key="size" :value="size">{{ size }}</option>
+                </select>
+              </label>
+              <div class="pearl-redeem-pagination-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  :disabled="loadingHistory || submitting || historyPage <= 1"
+                  @click="fetchHistory(historyPage - 1)"
+                >{{ t('pagination.previous') }}</button>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  :disabled="loadingHistory || submitting || historyPage * historyPageSize >= historyTotal"
+                  @click="fetchHistory(historyPage + 1)"
+                >{{ t('pagination.next') }}</button>
+              </div>
             </div>
           </div>
         </div>
@@ -396,10 +400,10 @@ async function loadBonusWallets(): Promise<void> {
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
 const historyPage = ref(1)
-const historyPageSize = ref(10)
+const historyPageSize = ref(7)
 const historyTotal = ref(0)
 let historyRequest = 0
-let loadedHistoryPageSize = 10
+let loadedHistoryPageSize = 7
 const contactInfo = ref('')
 
 // Helper functions for history display

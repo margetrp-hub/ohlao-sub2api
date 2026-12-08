@@ -33,7 +33,8 @@ const formSurface = ref<HTMLElement>()
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const entrance: Animation[] = []
 const revealed = new WeakSet<HTMLElement>()
-let entranceStarted = 0
+let identityEntranceStarted = 0
+let formEntranceStarted = 0
 let entranceInterrupted = false
 let pointerReleaseFrame: number | undefined
 function pauseEntrance() {
@@ -56,27 +57,32 @@ function finishEntrance() {
 }
 function revealNewItems() {
   if (entranceInterrupted || reducedMotion.value || !shell.value || typeof Element.prototype.animate !== 'function') return
-  const elapsed = performance.now() - entranceStarted
-  // Each column has its own sequence. Async agreement/OAuth/footer nodes join
-  // the same timeline once; input, errors and settings never re-hide old nodes.
+  // 左右两栏分别独立计时：异步懒加载的 LoginView / RegisterView 挂载晚于外壳时，
+  // 表单序列从自身首次出现时开始计时，避免 elapsed 把首屏错峰延迟扣成 0ms。
   const sequences = [
     '.pearl-auth-identity-copy > *, .pearl-auth-platforms-heading, .pearl-auth-platforms-window',
     '.pearl-auth-heading, .pearl-auth-form > :not(.pearl-auth-notice):not(.pearl-auth-captcha), .pearl-auth-alternatives > *, .pearl-auth-footer',
   ]
-  sequences.forEach(selector => {
-    shell.value!.querySelectorAll<HTMLElement>(selector).forEach((element, index) => {
+  sequences.forEach((selector, seqIndex) => {
+    const matched = Array.from(shell.value!.querySelectorAll<HTMLElement>(selector))
+    if (!matched.length) return
+    const now = performance.now()
+    if (seqIndex === 0 && identityEntranceStarted === 0) identityEntranceStarted = now
+    if (seqIndex === 1 && formEntranceStarted === 0) formEntranceStarted = now
+    const seqElapsed = now - (seqIndex === 0 ? identityEntranceStarted : formEntranceStarted)
+    matched.forEach((element, index) => {
       if (revealed.has(element)) return
       revealed.add(element)
       // Explicit slots keep late settings from putting the submit button ahead
       // of consent or the footer ahead of optional sign-in methods.
       const step = Number(element.dataset.authEntranceStep ?? index)
       const animation = element.animate([
-        { opacity: 0, transform: 'translateY(14px)' },
+        { opacity: 0, transform: 'translateY(24px)' },
         { opacity: 1, transform: 'translateY(0)' },
       ], {
         duration: 520,
-        delay: Math.max(0, Math.min(step * 70, 420) - elapsed),
-        easing: 'cubic-bezier(.22,1,.36,1)',
+        delay: Math.max(0, Math.min(step * 110, 770) - seqElapsed),
+        easing: 'cubic-bezier(.16,1,.3,1)',
         fill: 'backwards',
       })
       animation.onfinish = () => {
@@ -91,7 +97,6 @@ function revealNewItems() {
 onMounted(() => {
   void appStore.fetchPublicSettings()
   if (reducedMotion.value) { finishEntrance(); return }
-  entranceStarted = performance.now()
   revealNewItems()
 })
 // The scene survives auth navigation. Right-hand form items stagger in cleanly
@@ -104,19 +109,18 @@ watch(() => props.routeKey, async (_next, _previous, onCleanup) => {
   await nextTick()
   if (cancelled || reducedMotion.value || typeof Element.prototype.animate !== 'function') return
   const surface = formSurface.value!
-  // 切到注册/登录/找回密码时，让新表单各项逐个错峰浮现（使用 380ms 保持与首屏 520ms 区分）
+  // 切到注册/登录/找回密码时，按实际 DOM 顺序逐项从容错峰浮现（640ms / 115ms 间隔，与首屏 520ms 与容器 320ms 区分）
   const items = surface.querySelectorAll<HTMLElement>(
     '.pearl-auth-heading, .pearl-auth-form > :not(.pearl-auth-notice):not(.pearl-auth-captcha), .pearl-auth-alternatives > *, .pearl-auth-footer'
   )
   items.forEach((element, index) => {
-    const step = Number(element.dataset.authEntranceStep ?? index)
     const itemAnim = element.animate([
-      { opacity: 0, transform: 'translateY(12px)' },
+      { opacity: 0, transform: 'translateY(24px)' },
       { opacity: 1, transform: 'translateY(0)' },
     ], {
-      duration: 380,
-      delay: Math.min(step * 48, 288),
-      easing: 'cubic-bezier(.22,1,.36,1)',
+      duration: 640,
+      delay: Math.min(index * 115, 805),
+      easing: 'cubic-bezier(.16,1,.3,1)',
       fill: 'backwards',
     })
     itemAnim.onfinish = () => {
@@ -127,7 +131,7 @@ watch(() => props.routeKey, async (_next, _previous, onCleanup) => {
     entrance.push(itemAnim)
   })
   const animation = surface.animate([
-    { opacity: .88, transform: `translateY(${previousTop - surface.getBoundingClientRect().top}px)` },
+    { opacity: 1, transform: `translateY(${previousTop - surface.getBoundingClientRect().top}px)` },
     { opacity: 1, transform: 'translateY(0)' },
   ], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' })
   animation.onfinish = () => {

@@ -118,7 +118,7 @@ onMounted(async () => {
 .pearl-auth-platform-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--card-glow,#d6b879) 18%,#ffffff12);border:1px solid color-mix(in srgb,var(--card-glow,#d6b879) 42%,transparent);color:#fff}
 .pearl-auth-platform-text{display:grid;gap:3px;min-width:0}
 .pearl-auth-platform-text strong{font-size:13.5px;font-weight:700;line-height:1.2;letter-spacing:.01em;white-space:nowrap}
-.pearl-auth-platform-text small{font-size:11px;line-height:1.25;color:#ffffffb8;white-space:nowrap}
+.pearl-auth-platform-text small{font-size:12.5px;line-height:1.25;color:#ffffffb8;white-space:nowrap}
 .pearl-auth-platforms[data-paused='true'] .pearl-auth-platforms-track{animation-play-state:paused}
 .pearl-auth-platforms[data-reduced='true'] .pearl-auth-platforms-window{overflow-x:auto;mask-image:none;-webkit-mask-image:none}
 .pearl-auth-platforms[data-reduced='true'] .pearl-auth-platforms-track{animation:none;padding-inline:clamp(28px,4vw,64px)}

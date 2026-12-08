@@ -155,7 +155,7 @@ const rulerTicks = computed(() => {
 .gauge-label {
   flex: none;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 9.5px;
+  font-size: 12px;
   letter-spacing: .08em;
   color: var(--muted);
   white-space: nowrap;

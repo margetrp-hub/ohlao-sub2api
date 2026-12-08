@@ -122,13 +122,13 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .pearl-admin-overview{display:grid;gap:10px;min-width:0;color:var(--text)}
 .overview-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:0}
 .overview-title-block{min-width:0;flex:0 0 auto}
-.eyebrow{font-size:10px;font-weight:550;letter-spacing:.15em;color:var(--muted);margin-bottom:2px}
+.eyebrow{font-size:12px;font-weight:550;letter-spacing:.15em;color:var(--muted);margin-bottom:2px}
 .overview-heading h1{font-family:var(--font-display);font-size:clamp(20px,1.8vw,24px);font-weight:560;letter-spacing:-.035em;line-height:1.2}
 .overview-heading-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0;flex:1 1 auto}
-.snapshot-time{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.snapshot-time{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
 .snapshot-time.stale{color:var(--warning);border-color:color-mix(in srgb,var(--warning) 40%,var(--border))}
 .ops-action-strip{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex-wrap:balance;gap:6px}
-.ops-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:11.5px;transition:border-color 180ms ease,background-color 180ms ease}
+.ops-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:12.5px;transition:border-color 180ms ease,background-color 180ms ease}
 .ops-pill:hover{border-color:color-mix(in srgb,var(--accent) 42%,var(--border));background:var(--surface-soft)}
 .ops-pill.is-alert{border-color:var(--danger-border,color-mix(in srgb,var(--danger) 40%,var(--border)));background:var(--danger-soft,color-mix(in srgb,var(--danger) 10%,var(--surface)));color:var(--danger);font-weight:550}
 .overview-grid{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) minmax(0,.92fr);gap:12px}
@@ -146,17 +146,17 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .section-heading>svg,.section-heading-tools{color:var(--muted)}
 .section-heading-tools{display:inline-flex;align-items:center;gap:8px;flex:none}
 .period-switch{display:flex;padding:2px;border:1px solid var(--border);border-radius:7px;background:var(--surface-soft)}
-.period-switch button{border-radius:5px;padding:3px 8px;font-size:11px;color:var(--muted);transition:background-color 260ms ease,color 260ms ease}
+.period-switch button{border-radius:5px;padding:3px 8px;font-size:12.5px;color:var(--muted);transition:background-color 260ms ease,color 260ms ease}
 .period-switch button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px #0000000a}
-.billing-label{color:var(--muted);font-size:11.5px;margin-top:10px}
+.billing-label{color:var(--muted);font-size:12.5px;margin-top:10px}
 .billing-value{display:flex;gap:6px;align-items:baseline;font-family:var(--font-display);font-size:clamp(24px,2.5vw,33px);font-weight:520;letter-spacing:-.045em;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums lining-nums}
 .billing-value>span:not(.animated-number){font-size:16px;color:var(--muted)}
 .billing-detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
-.billing-detail dt{font-size:11px;color:var(--muted);margin-bottom:3px}
+.billing-detail dt{font-size:12.5px;color:var(--muted);margin-bottom:3px}
 .billing-detail dd{font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .billing-link{margin-top:auto;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding-top:10px;font-size:12px;color:var(--accent)}
 .traffic-number{font-family:var(--font-display);font-size:30px;font-weight:520;line-height:1.2;letter-spacing:-.04em;margin-top:10px;font-variant-numeric:tabular-nums lining-nums;overflow-wrap:anywhere}
-.traffic-total{font-size:11.5px;color:var(--muted)}
+.traffic-total{font-size:12.5px;color:var(--muted)}
 .traffic-facts{display:grid;gap:8px;border-top:1px solid var(--border);padding-top:10px;margin-top:12px}
 .traffic-facts>div,.performance-summary dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px}
 .traffic-facts dt,.performance-summary dt{color:var(--muted)}
@@ -174,9 +174,9 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .inventory-icon{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border);border-radius:9px;background:var(--surface-soft);color:var(--accent)}
 .inventory-item.is-alert-pulse .inventory-icon{border-color:color-mix(in srgb,var(--danger) 40%,var(--border));color:var(--danger)}
 .inventory-item>span:nth-child(2){min-width:0;flex:1}
-.inventory-item small{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+.inventory-item small{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
 .inventory-item strong{display:flex;gap:8px;align-items:center;font-family:var(--font-display);font-size:18px;font-weight:560;font-variant-numeric:tabular-nums lining-nums;flex-wrap:wrap}
-.inventory-item em{font-size:11px;font-weight:400;font-style:normal;color:var(--muted)}
+.inventory-item em{font-size:12.5px;font-weight:400;font-style:normal;color:var(--muted)}
 .inventory-item>svg{color:var(--muted);flex:none}
 .error-count{font-weight:500;color:var(--danger)}
 .pearl-admin-overview a:focus-visible,.period-switch button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:5px}
