@@ -92,16 +92,30 @@ type PublicTelemetryVerification struct {
 	Verified           bool    `json:"verified"`
 }
 
+// PublicTelemetryGroupLastKnown 分组近 30 天内最近一次真实活跃观测摘要。
+// 用于深夜等低流量时段某分组在短窗口（如 90m）暂无新请求时，诚实展示最近一次真实观测结果而非空白报错感。
+type PublicTelemetryGroupLastKnown struct {
+	LastActiveAt  string  `json:"last_active_at"`
+	SuccessRate   float64 `json:"success_rate"`
+	SampleCount   int64   `json:"sample_count"`
+	AvgTTFTMs     int     `json:"avg_ttft_ms"`
+	AvgDurationMs int     `json:"avg_duration_ms"`
+	AvgTPS        float64 `json:"avg_tps"`
+	CacheRate     float64 `json:"cache_rate"`
+	Status        string  `json:"status"` // healthy | warning | critical
+}
+
 // PublicTelemetryOverview /api/v1/public/telemetry/overview 响应体。
 type PublicTelemetryOverview struct {
-	GeneratedAt       string                                `json:"generated_at"`
-	HealthState       string                                `json:"health_state"` // healthy | degraded | outage
-	ActivePoolCount   int                                   `json:"active_pool_count"`
-	WindowMinutes     int                                   `json:"window_minutes"`
-	Cumulative        PublicTelemetryCumulative             `json:"cumulative"`
-	Providers         []PublicTelemetryProviderRadar        `json:"providers"`
-	Verification      map[string]PublicTelemetryVerification `json:"verification"`
-	GroupVerification map[string]PublicTelemetryVerification `json:"group_verification"`
+	GeneratedAt       string                                   `json:"generated_at"`
+	HealthState       string                                   `json:"health_state"` // healthy | degraded | outage
+	ActivePoolCount   int                                      `json:"active_pool_count"`
+	WindowMinutes     int                                      `json:"window_minutes"`
+	Cumulative        PublicTelemetryCumulative                `json:"cumulative"`
+	Providers         []PublicTelemetryProviderRadar           `json:"providers"`
+	Verification      map[string]PublicTelemetryVerification   `json:"verification"`
+	GroupVerification map[string]PublicTelemetryVerification   `json:"group_verification"`
+	GroupLastKnown    map[string]PublicTelemetryGroupLastKnown `json:"group_last_known"`
 }
 
 // PublicTelemetryHub 负责全站公开 SSE 实时广播与环形历史缓冲。
@@ -719,6 +733,7 @@ func (s *PublicTelemetryService) computeOverview(ctx context.Context) (*PublicTe
 	cumulative := s.loadCumulativeStats(ctx, now)
 	localByProvider := s.loadLocalProviderWindowStats(ctx, windowStart)
 	verByProvider, verByGroup, activePools := s.loadVerificationStats(ctx, windowStart)
+	groupLastKnown := s.loadGroupLastKnownStats(ctx, now.Add(-30*24*time.Hour))
 
 	if s.hub != nil && s.hub.HistoryCount() == 0 {
 		s.EnsureHubWarmed(ctx)
@@ -865,7 +880,98 @@ func (s *PublicTelemetryService) computeOverview(ctx context.Context) (*PublicTe
 		Providers:         radars,
 		Verification:      verOut,
 		GroupVerification: groupVerOut,
+		GroupLastKnown:    groupLastKnown,
 	}, nil
+}
+
+func (s *PublicTelemetryService) loadGroupLastKnownStats(ctx context.Context, since time.Time) map[string]PublicTelemetryGroupLastKnown {
+	out := make(map[string]PublicTelemetryGroupLastKnown, 16)
+	if s.queryFn == nil {
+		return out
+	}
+	rows, err := s.queryFn(ctx, `
+		WITH latest_group_bucket AS (
+			SELECT group_id, MAX(bucket_start) AS last_bucket
+			FROM channel_monitor_v2_metrics_rollup
+			WHERE bucket_seconds = 3600
+			  AND bucket_start >= $1
+			  AND group_id > 0
+			  AND success_requests > 0
+			GROUP BY group_id
+		)
+		SELECT
+			r.group_id,
+			lb.last_bucket,
+			COALESCE(SUM(r.success_requests), 0),
+			COALESCE(SUM(r.error_requests), 0),
+			COALESCE(SUM(r.ttft_sum_ms), 0),
+			COALESCE(SUM(r.ttft_count), 0),
+			COALESCE(SUM(r.duration_sum_ms), 0),
+			COALESCE(SUM(r.duration_count), 0),
+			COALESCE(SUM(r.output_tokens), 0),
+			COALESCE(SUM(r.cache_read_tokens), 0),
+			COALESCE(SUM(r.input_tokens + r.cache_read_tokens + r.cache_creation_tokens), 0)
+		FROM channel_monitor_v2_metrics_rollup r
+		JOIN latest_group_bucket lb
+		  ON lb.group_id = r.group_id
+		  AND r.bucket_start >= lb.last_bucket - INTERVAL '2 hours'
+		  AND r.bucket_start <= lb.last_bucket
+		WHERE r.bucket_seconds = 3600
+		GROUP BY r.group_id, lb.last_bucket
+	`, since)
+	if err != nil || rows == nil {
+		return out
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var groupID int64
+		var lastBucket time.Time
+		var succ, errs, ttftSum, ttftCnt, durSum, durCnt, outTok, cacheRead, cacheDenom int64
+		if err := rows.Scan(
+			&groupID, &lastBucket,
+			&succ, &errs,
+			&ttftSum, &ttftCnt,
+			&durSum, &durCnt,
+			&outTok, &cacheRead, &cacheDenom,
+		); err != nil {
+			continue
+		}
+		total := succ + errs
+		if groupID <= 0 || total <= 0 {
+			continue
+		}
+		successRate := round1(float64(succ) * 100.0 / float64(total))
+		avgTTFT := 0
+		if ttftCnt > 0 {
+			avgTTFT = int(math.Round(float64(ttftSum) / float64(ttftCnt)))
+		}
+		avgDur := 0
+		if durCnt > 0 {
+			avgDur = int(math.Round(float64(durSum) / float64(durCnt)))
+		}
+		cacheRate := 0.0
+		if cacheDenom > 0 {
+			cacheRate = round1(float64(cacheRead) * 100.0 / float64(cacheDenom))
+		}
+		status := "healthy"
+		if successRate < 85.0 {
+			status = "critical"
+		} else if successRate < 95.0 {
+			status = "warning"
+		}
+		out[fmt.Sprintf("%d", groupID)] = PublicTelemetryGroupLastKnown{
+			LastActiveAt:  lastBucket.UTC().Format(time.RFC3339),
+			SuccessRate:   successRate,
+			SampleCount:   total,
+			AvgTTFTMs:     avgTTFT,
+			AvgDurationMs: avgDur,
+			AvgTPS:        calcAverageTPS(outTok, durSum, ttftSum),
+			CacheRate:     cacheRate,
+			Status:        status,
+		}
+	}
+	return out
 }
 
 func (s *PublicTelemetryService) loadCumulativeStats(ctx context.Context, now time.Time) PublicTelemetryCumulative {

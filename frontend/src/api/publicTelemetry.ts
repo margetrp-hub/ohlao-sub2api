@@ -62,6 +62,17 @@ export interface PublicTelemetryVerification {
   verified: boolean
 }
 
+export interface PublicTelemetryGroupLastKnown {
+  last_active_at: string
+  success_rate: number
+  sample_count: number
+  avg_ttft_ms: number
+  avg_duration_ms: number
+  avg_tps: number
+  cache_rate: number
+  status: 'healthy' | 'warning' | 'critical' | string
+}
+
 export interface PublicTelemetryOverview {
   generated_at: string
   health_state: 'healthy' | 'degraded' | 'outage'
@@ -71,6 +82,7 @@ export interface PublicTelemetryOverview {
   providers: PublicTelemetryProviderRadar[]
   verification: Record<string, PublicTelemetryVerification>
   group_verification: Record<string, PublicTelemetryVerification>
+  group_last_known?: Record<string, PublicTelemetryGroupLastKnown>
 }
 
 export interface SpeedProbeResult {

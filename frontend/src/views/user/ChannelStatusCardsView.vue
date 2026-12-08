@@ -1,15 +1,14 @@
 <template>
   <AppLayout>
     <PearlSupportSurface>
-    <div class="channel-status-cards-page space-y-6 pb-6">
+    <div class="channel-status-cards-page space-y-4 pb-6">
       <section
-        class="pearl-service-shell channel-monitor-cards-shell"
+        class="pearl-service-shell channel-monitor-cards-shell is-compact-shell"
       >
         <header class="pearl-service-header channel-monitor-cards-toolbar">
-          <div class="min-w-0">
-            <div>
-              <p class="pearl-service-eyebrow">CHANNEL HEALTH</p>
-              <h1 class="pearl-service-title inline-flex flex-wrap items-center gap-2.5">
+          <div class="toolbar-title-group min-w-0">
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 class="pearl-service-title inline-flex flex-wrap items-center gap-2">
                 <span>{{ t('nav.channelStatus') }}</span>
                 <PearlLiveBars
                   :bars="4"
@@ -17,25 +16,65 @@
                   :tone="loadError || dataIsStale ? 'warning' : 'accent'"
                 />
               </h1>
-            </div>
-            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-              <span class="pearl-live-dot" :class="loadError || dataIsStale ? 'is-danger' : ''" aria-hidden="true"></span>
-              <span v-if="refreshing" class="inline-flex items-center gap-1 text-primary-600 dark:text-primary-300">
-                <LoadingSpinner size="sm" />
-                {{ t('channelMonitorV2.updating') }}
-              </span>
-              <span v-else-if="coverage?.data_through">
-                {{ t('channelMonitorV2.updatedTo', { time: formatTime(coverage.data_through) }) }}
-              </span>
-              <span v-else>{{ t(loading ? 'common.loading' : 'channelMonitorV2.status.unknown') }}</span>
-              <span v-if="coverage && !coverage.coverage_complete" class="badge badge-warning">
-                {{ t('channelMonitorV2.partialCoverage') }}
-              </span>
-              <span v-if="dataIsStale" class="badge badge-warning">{{ t('channelMonitorV2.history.delayed') }}</span>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                <span class="pearl-live-dot" :class="loadError || dataIsStale ? 'is-danger' : ''" aria-hidden="true"></span>
+                <span v-if="refreshing" class="inline-flex items-center gap-1 text-primary-600 dark:text-primary-300">
+                  <LoadingSpinner size="sm" />
+                  {{ t('channelMonitorV2.updating') }}
+                </span>
+                <span v-else-if="coverage?.data_through">
+                  {{ t('channelMonitorV2.updatedTo', { time: formatTime(coverage.data_through) }) }}
+                </span>
+                <span v-else>{{ t(loading ? 'common.loading' : 'channelMonitorV2.status.unknown') }}</span>
+                <span v-if="coverage && !coverage.coverage_complete" class="badge badge-warning">
+                  {{ t('channelMonitorV2.partialCoverage') }}
+                </span>
+                <span v-if="dataIsStale" class="badge badge-warning">{{ t('channelMonitorV2.history.delayed') }}</span>
+              </div>
             </div>
           </div>
 
+          <!-- 全站「OHLao AI 天气预报」直接嵌于顶栏中央空白区，精炼播报全站实时天气 -->
+          <div
+            v-if="siteWeather"
+            class="site-weather-pill"
+            :class="`weather-${siteWeather.code}`"
+            :title="siteWeather.tooltip"
+          >
+            <span class="site-weather-emoji" aria-hidden="true">{{ weatherEmoji(siteWeather.code) }}</span>
+            <span class="site-weather-brand">{{ siteWeatherBrandLabel }}</span>
+            <span class="site-weather-tag" :class="`weather-${siteWeather.code}`">{{ siteWeather.badge }}</span>
+            <span class="site-weather-text">{{ siteWeather.summary }}</span>
+          </div>
+
           <div class="pearl-service-actions">
+            <div class="global-chart-switch" role="group" :aria-label="isZh ? '全局历史图表模式' : 'Global history chart mode'">
+              <button
+                type="button"
+                class="global-chart-btn"
+                :class="{ 'is-active': globalChartMode === 'bars' }"
+                @click="globalChartMode = 'bars'"
+              >
+                {{ isZh ? '柱条' : 'Bars' }}
+              </button>
+              <button
+                type="button"
+                class="global-chart-btn"
+                :class="{ 'is-active': globalChartMode === 'ttft' }"
+                @click="globalChartMode = 'ttft'"
+              >
+                TTFT
+              </button>
+              <button
+                v-if="showThroughput"
+                type="button"
+                class="global-chart-btn"
+                :class="{ 'is-active': globalChartMode === 'tps' }"
+                @click="globalChartMode = 'tps'"
+              >
+                TPS
+              </button>
+            </div>
             <button
               type="button"
               class="speed-probe-btn"
@@ -203,121 +242,63 @@
         </div>
       </div>
 
-      <!-- Pearl 风格双栏「OHLao AI 天气预报」与「甩锅雷达」双轨对比 -->
+      <!-- 极矮单排 3 列「甩锅雷达」双轨状态对比（官方状态页 vs 本站多池实测） -->
       <section
         v-if="telemetryProviders.length"
-        class="composition-section telemetry-intelligence-grid"
+        class="composition-section pearl-telemetry-panel unified-weather-radar-panel"
       >
-        <!-- OHLao AI 天气预报（分站域名自动中性化标题） -->
-        <article class="pearl-telemetry-panel">
-          <header class="telemetry-panel-head">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="telemetry-panel-title">{{ weatherPanelTitle }}</h3>
-                <span class="telemetry-meta-pill">
-                  {{ isZh ? `近 ${telemetryOverview?.window_minutes || 60} 分钟实测` : `Last ${telemetryOverview?.window_minutes || 60}m` }}
-                </span>
-              </div>
-              <p class="telemetry-panel-sub">
-                {{ isZh ? '基于各厂商真实可用率、首字延迟与缓存命中率自动播报' : 'Live forecast derived from observed success rate, TTFT and prompt cache' }}
-              </p>
-            </div>
-          </header>
-
-          <div class="weather-cards-grid">
-            <div
-              v-for="item in telemetryProviders"
-              :key="`weather-${item.provider}`"
-              class="telemetry-sub-card weather-item-card"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="weather-emoji" aria-hidden="true">{{ weatherEmoji(item.weather_code) }}</span>
-                  <span class="truncate text-xs font-bold text-gray-900 dark:text-white">{{ item.display_name }}</span>
-                </div>
-                <span class="weather-badge" :class="`weather-${item.weather_code}`">
-                  {{ weatherBadgeLabel(item.weather_code) }}
-                </span>
-              </div>
-              <p class="weather-summary">{{ item.weather_summary }}</p>
-              <div class="weather-foot">
-                <span class="weather-advice">{{ item.weather_advice }}</span>
-                <span class="weather-rate tabular-nums">
-                  {{ item.sample_count > 0 ? `${item.local_success_rate.toFixed(1)}%` : (isZh ? '待命' : 'Idle') }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <!-- 甩锅雷达双轨对比（官方状态页 vs 本站多池实测） -->
-        <article class="pearl-telemetry-panel">
-          <header class="telemetry-panel-head">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="telemetry-panel-title">
-                  {{ isZh ? '「甩锅雷达」双轨状态对比' : 'Upstream vs Gateway Radar' }}
-                </h3>
-                <span class="telemetry-meta-pill">
-                  {{ isZh ? '每 60s 同步官方状态页' : 'Official status · 60s sync' }}
-                </span>
-              </div>
-              <p class="telemetry-panel-sub">
-                {{
-                  isZh
-                    ? '左侧直采官方 Statuspage，右侧对照本站多池路由实际可用率'
-                    : 'Left tracks vendor status pages; right shows actual multi-pool routing availability'
-                }}
-              </p>
-            </div>
-            <span v-if="telemetryOverview?.active_pool_count" class="telemetry-pool-pill">
-              {{ isZh ? `活跃通道池 ${telemetryOverview.active_pool_count}` : `${telemetryOverview.active_pool_count} Active Pools` }}
+        <div class="unified-panel-head">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <h3 class="telemetry-panel-title">
+              {{ isZh ? '「甩锅雷达」双轨状态对比' : 'Upstream vs Gateway Radar' }}
+            </h3>
+            <span class="telemetry-meta-pill">
+              {{ isZh ? '每 60s 同步官方状态页' : '60s official sync' }}
             </span>
-          </header>
+          </div>
+          <span v-if="telemetryOverview?.active_pool_count" class="telemetry-pool-pill">
+            {{ isZh ? `活跃通道池 ${telemetryOverview.active_pool_count}` : `${telemetryOverview.active_pool_count} Active Pools` }}
+          </span>
+        </div>
 
-          <div class="radar-rows">
-            <div
-              v-for="item in telemetryProviders"
-              :key="`radar-${item.provider}`"
-              class="telemetry-sub-card radar-row-card"
-              :class="`verdict-${item.blame_verdict}`"
-            >
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-bold text-gray-900 dark:text-white">{{ item.display_name }}</span>
-                <span class="radar-verdict-pill" :class="`verdict-${item.blame_verdict}`">
-                  {{ blameVerdictLabel(item.blame_verdict) }}
+        <div class="unified-provider-grid">
+          <div
+            v-for="item in telemetryProviders"
+            :key="`intel-${item.provider}`"
+            class="telemetry-sub-card unified-provider-card"
+            :class="`verdict-${item.blame_verdict}`"
+            :title="`${item.official_description}\n${item.weather_summary}`"
+          >
+            <div class="unified-card-top">
+              <span class="truncate text-xs font-bold text-gray-900 dark:text-white">{{ item.display_name }}</span>
+              <span class="unified-verdict-chip" :class="`verdict-${item.blame_verdict}`">
+                {{ blameVerdictShort(item.blame_verdict) }}
+              </span>
+            </div>
+
+            <div class="unified-dual-strip">
+              <a
+                :href="item.official_page_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="unified-track-item"
+                :class="`official-${item.official_status}`"
+                :title="item.official_description"
+              >
+                <i class="radar-dot" aria-hidden="true" />
+                <span>{{ isZh ? '官方' : 'Vendor' }} · {{ officialStatusShort(item.official_status) }}</span>
+              </a>
+              <span class="unified-track-sep" aria-hidden="true">|</span>
+              <span class="unified-track-item" :class="`local-${item.local_status}`">
+                <i class="radar-dot" aria-hidden="true" />
+                <span>
+                  {{ isZh ? '本站' : 'Local' }} ·
+                  {{ item.sample_count > 0 ? `${item.local_success_rate.toFixed(1)}%` : localStatusShort(item.local_status) }}
                 </span>
-              </div>
-
-              <div class="radar-dual-grid">
-                <a
-                  :href="item.official_page_url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="radar-track-box"
-                  :title="item.official_description"
-                >
-                  <span class="radar-track-label">{{ isZh ? '上游官方' : 'Vendor Official' }}</span>
-                  <span class="radar-track-val" :class="`official-${item.official_status}`">
-                    <i class="radar-dot" aria-hidden="true" />
-                    {{ officialStatusLabel(item.official_status) }}
-                  </span>
-                </a>
-
-                <div class="radar-track-box">
-                  <span class="radar-track-label">{{ isZh ? '本站多池网关' : 'Local Multi-Pool' }}</span>
-                  <span class="radar-track-val" :class="`local-${item.local_status}`">
-                    <i class="radar-dot" aria-hidden="true" />
-                    {{ localStatusLabel(item.local_status) }}
-                    <template v-if="item.sample_count > 0">
-                      · {{ item.local_success_rate.toFixed(1) }}%
-                    </template>
-                  </span>
-                </div>
-              </div>
+              </span>
             </div>
           </div>
-        </article>
+        </div>
       </section>
 
       <section v-if="loadError" class="composition-section composition-wide card flex flex-wrap items-center justify-between gap-3 border-amber-300 p-4" role="alert">
@@ -328,6 +309,9 @@
       <div v-if="cards.length" class="composition-section monitor-history-legend flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500 dark:text-gray-400">
         <span v-for="state in healthStates" :key="state" class="inline-flex items-center gap-1.5">
           <span class="status-dot" :class="`health-${state}`" aria-hidden="true"></span>{{ t(`channelMonitorV2.history.status.${state}`) }}
+        </span>
+        <span class="inline-flex items-center gap-1.5" :title="isZh ? '该时段暂无新请求时，以柔和半透明柱延续最近一次真实观测状态' : 'Intervals with no new traffic softly carry forward the last real observed state'">
+          <span class="status-dot health-healthy opacity-50" aria-hidden="true"></span>{{ isZh ? '无新流量（延续近期实测）' : 'Idle (last known)' }}
         </span>
         <details class="ml-auto w-full sm:w-auto">
           <summary class="cursor-pointer select-none text-[11px] font-medium text-[var(--accent)]">
@@ -367,12 +351,12 @@
               v-for="card in section.cards"
               :key="card.key"
               class="monitor-card pearl-monitor-card"
-              :data-status="outcomeStatus(card.row.metrics, card.row.health)"
+              :data-status="cardDisplayStatus(card.row)"
             >
               <div class="monitor-card-head">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                   <h2 class="truncate text-base font-bold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
-                  <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <div class="monitor-card-meta-row mt-1 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                     <p class="min-w-0 truncate" :title="card.subtitle">{{ card.subtitle }}</p>
                     <span
                       v-if="card.multiplier != null"
@@ -385,15 +369,15 @@
                       type="button"
                       class="monitor-verify-pill"
                       :class="resolveCardVerification(card.row)!.verified ? 'is-verified' : 'is-attention'"
-                      :title="isZh ? '点击查看近 1 小时协议硬特征被动验真报告' : 'Inspect passive protocol verification report'"
+                      :title="isZh ? '协议硬特征一致 · 点击查看近 1 小时被动验真报告' : 'Protocol verified · Click for passive verification report'"
                       @click="openVerificationModal(card)"
                     >
                       <span>{{ resolveCardVerification(card.row)!.verified ? '✓' : '!' }}</span>
                       <span>
                         {{
                           resolveCardVerification(card.row)!.verified
-                            ? (isZh ? 'Verified · 特征一致' : 'Verified')
-                            : (isZh ? '特征待复核' : 'Check')
+                            ? 'Verified'
+                            : (isZh ? '复核' : 'Check')
                         }}
                       </span>
                     </button>
@@ -402,24 +386,28 @@
                 <div class="monitor-card-status-col">
                   <span
                     class="shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold inline-flex items-center gap-1"
-                    :class="`monitor-status-badge monitor-status-${outcomeStatus(card.row.metrics, card.row.health)}`"
-                    :title="outcomeTooltip(card.row.metrics, card.row.health)"
+                    :class="[`monitor-status-badge monitor-status-${cardDisplayStatus(card.row)}`, { 'is-last-known': Boolean(resolveCardLastKnown(card.row)) }]"
+                    :title="cardStatusTooltip(card.row)"
                   >
                     <i class="status-badge-dot" aria-hidden="true" />
-                    {{ t(`channelMonitorV2.history.status.${outcomeStatus(card.row.metrics, card.row.health)}`) }}
+                    {{ cardStatusBadgeText(card.row) }}
                   </span>
-                  <span class="monitor-window-tag">{{ t('channelMonitorV2.history.window', { range: t(`channelMonitorV2.ranges.${loadedRange}`) }) }}</span>
+                  <span class="monitor-window-tag">{{ cardWindowLabel(card.row) }}</span>
                 </div>
               </div>
 
               <div class="monitor-rate-panel">
-                <div class="monitor-rate-cell" :title="outcomeTooltip(card.row.metrics, card.row.health)">
+                <div class="monitor-rate-cell" :title="cardStatusTooltip(card.row)">
                   <p class="monitor-rate-label">{{ t('channelMonitorV2.history.filteredSuccessRate') }}</p>
-                  <p class="mt-1 text-2xl font-black tracking-tight" :class="`monitor-value-${outcomeStatus(card.row.metrics, card.row.health)}`">{{ filteredSuccessRate(card.row.metrics, card.row.health) }}</p>
+                  <p class="mt-1 text-2xl font-black tracking-tight" :class="[`monitor-value-${cardDisplayStatus(card.row)}`, { 'opacity-80': Boolean(resolveCardLastKnown(card.row)) }]">
+                    {{ cardFilteredSuccessDisplay(card.row) }}
+                  </p>
                 </div>
-                <div class="monitor-rate-cell monitor-rate-cell-observed" :title="t('channelMonitorV2.history.outcomeExplanation')">
+                <div class="monitor-rate-cell monitor-rate-cell-observed" :title="resolveCardLastKnown(card.row) ? cardStatusTooltip(card.row) : t('channelMonitorV2.history.outcomeExplanation')">
                   <p class="monitor-rate-label">{{ t('channelMonitorV2.history.allRequestSuccessRate') }}</p>
-                  <p class="monitor-observed-value mt-1 text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{{ successRate(card.row.metrics, card.row.health) }}</p>
+                  <p class="monitor-observed-value mt-1 text-2xl font-bold tracking-tight text-gray-900 dark:text-white" :class="{ 'opacity-80': Boolean(resolveCardLastKnown(card.row)) }">
+                    {{ cardAllSuccessDisplay(card.row) }}
+                  </p>
                 </div>
               </div>
 
@@ -429,77 +417,48 @@
               >
                 <div class="min-w-0">
                   <p class="metric-label">{{ t('channelMonitorV2.avgTtft') }}</p>
-                  <p class="metric-value">{{ formatMs(card.row.metrics.ttft.avg_ms) }}</p>
+                  <p class="metric-value">{{ cardTtftDisplay(card.row) }}</p>
                 </div>
                 <div class="min-w-0">
                   <p class="metric-label">{{ t('channelMonitorV2.avgDuration') }}</p>
-                  <p class="metric-value">{{ formatMs(card.row.metrics.duration.avg_ms) }}</p>
+                  <p class="metric-value">{{ cardDurationDisplay(card.row) }}</p>
                 </div>
                 <div v-if="showThroughput" class="min-w-0">
                   <p class="metric-label">{{ t('channelMonitorV2.metrics.tps') }}</p>
-                  <p class="metric-value">{{ formatTps(card.row.metrics.tpm) }}</p>
+                  <p class="metric-value">{{ cardTpsDisplay(card.row) }}</p>
                 </div>
                 <div class="min-w-0">
                   <p class="metric-label">{{ t('channelMonitorV2.metrics.cacheRate') }}</p>
-                  <p class="metric-value">{{ formatPercent(card.row.metrics.cache_rate) }}</p>
+                  <p class="metric-value">{{ cardCacheDisplay(card.row) }}</p>
                 </div>
               </div>
 
               <div class="monitor-timeline-box">
                 <div class="mb-2 flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="truncate">{{ t('channelMonitorV2.history.timeline') }}</span>
-                    <div class="card-chart-switch" role="group" :aria-label="isZh ? '切换视图模式' : 'Switch chart mode'">
-                      <button
-                        type="button"
-                        class="chart-switch-btn"
-                        :class="{ 'is-active': getCardChartMode(card.key) === 'bars' }"
-                        @click="setCardChartMode(card.key, 'bars')"
-                      >
-                        {{ isZh ? '柱条' : 'Bars' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="chart-switch-btn"
-                        :class="{ 'is-active': getCardChartMode(card.key) === 'ttft' }"
-                        @click="setCardChartMode(card.key, 'ttft')"
-                      >
-                        TTFT
-                      </button>
-                      <button
-                        v-if="showThroughput"
-                        type="button"
-                        class="chart-switch-btn"
-                        :class="{ 'is-active': getCardChartMode(card.key) === 'tps' }"
-                        @click="setCardChartMode(card.key, 'tps')"
-                      >
-                        TPS
-                      </button>
-                    </div>
-                  </div>
+                  <span class="truncate">{{ t('channelMonitorV2.history.timeline') }}</span>
                   <span class="monitor-bucket-pill tabular-nums shrink-0">{{ bucketLabel }}</span>
                 </div>
 
-                <!-- 默认保留原历史状态柱条（100% 兼容既有契约） -->
+                <!-- 默认保留原历史状态柱条（100% 兼容既有契约）；空白时段以半透明诚实延续前序/近期真实观测 -->
                 <div
-                  v-if="getCardChartMode(card.key) === 'bars'"
+                  v-if="globalChartMode === 'bars'"
                   class="timeline-grid"
-                  :style="{ '--timeline-count': timelineSlots(card.row.buckets).length }"
+                  :style="{ '--timeline-count': timelineDisplaySlots(card.row).length }"
                   :aria-label="t('channelMonitorV2.timelineAria', { name: card.title })"
                 >
                   <span
-                    v-for="(slot, index) in timelineSlots(card.row.buckets)"
+                    v-for="(slot, index) in timelineDisplaySlots(card.row)"
                     :key="slot.key"
                     class="timeline-cell"
                     :style="{ '--timeline-index': index }"
-                    :title="timelineSlotTooltip(slot)"
-                    :tabindex="slot.bucket ? 0 : undefined"
+                    :title="slot.tooltip"
+                    :tabindex="slot.bucket || slot.carried ? 0 : undefined"
                   >
                     <span
                       :key="card.timelineKey"
                       class="timeline-bar"
-                      :class="`health-${outcomeStatus(slot.bucket?.metrics, slot.bucket?.health)}`"
-                      :style="{ height: monitorBarHeight(outcomeStatus(slot.bucket?.metrics, slot.bucket?.health)) }"
+                      :class="[`health-${slot.displayStatus}`, { 'is-carry-forward': slot.carried }]"
+                      :style="{ height: monitorBarHeight(slot.displayStatus) }"
                       aria-hidden="true"
                     ></span>
                   </span>
@@ -507,21 +466,21 @@
 
                 <!-- 真实桶数据驱动的 TTFT / TPS 迷你心电图 -->
                 <div v-else class="sparkline-box">
-                  <template v-if="buildCardSparkline(card.row.buckets, getCardChartMode(card.key) as 'ttft' | 'tps').hasData">
+                  <template v-if="buildCardSparkline(card.row.buckets, globalChartMode as 'ttft' | 'tps').hasData">
                     <svg viewBox="0 0 240 36" preserveAspectRatio="none" class="sparkline-svg">
                       <path
-                        :d="buildCardSparkline(card.row.buckets, getCardChartMode(card.key) as 'ttft' | 'tps').areaPath"
+                        :d="buildCardSparkline(card.row.buckets, globalChartMode as 'ttft' | 'tps').areaPath"
                         class="sparkline-area"
-                        :class="`mode-${getCardChartMode(card.key)}`"
+                        :class="`mode-${globalChartMode}`"
                       />
                       <path
-                        :d="buildCardSparkline(card.row.buckets, getCardChartMode(card.key) as 'ttft' | 'tps').linePath"
+                        :d="buildCardSparkline(card.row.buckets, globalChartMode as 'ttft' | 'tps').linePath"
                         class="sparkline-line"
-                        :class="`mode-${getCardChartMode(card.key)}`"
+                        :class="`mode-${globalChartMode}`"
                       />
                     </svg>
                     <span class="sparkline-peak-tag">
-                      {{ buildCardSparkline(card.row.buckets, getCardChartMode(card.key) as 'ttft' | 'tps').summaryLabel }}
+                      {{ buildCardSparkline(card.row.buckets, globalChartMode as 'ttft' | 'tps').summaryLabel }}
                     </span>
                   </template>
                   <span v-else class="sparkline-empty">
@@ -680,6 +639,7 @@ import { monitorDataKey } from '@/features/channel-monitor-v2/useMonitorData'
 import { usePublicTelemetryHealth } from '@/composables/usePublicTelemetryHealth'
 import {
   runSpeedProbe,
+  type PublicTelemetryGroupLastKnown,
   type PublicTelemetryVerification,
   type SpeedProbeResult,
 } from '@/api/publicTelemetry'
@@ -737,15 +697,58 @@ const isSubsiteHost = computed(() => {
   return Boolean(appStore?.isSubsite || appStore?.cachedPublicSettings?.is_subsite || injected?.is_subsite)
 })
 
-const weatherPanelTitle = computed(() => {
+const siteWeatherBrandLabel = computed(() => {
   if (!isZh.value) {
-    return isSubsiteHost.value ? 'AI Channel Weather Forecast' : 'OHLao AI Weather Forecast'
+    return isSubsiteHost.value ? 'AI Weather' : 'OHLao AI Weather'
   }
   if (isSubsiteHost.value) {
     const brand = String(appStore?.siteName || '').trim()
-    return brand ? `${brand} AI 通道天气预报` : 'AI 通道天气预报'
+    return brand ? `${brand} AI 天气` : '全站 AI 天气'
   }
   return 'OHLao AI 天气预报'
+})
+
+const siteWeather = computed(() => {
+  const ov = telemetryOverview.value
+  if (!ov || !ov.providers?.length) return null
+  const activeProviders = ov.providers.filter((p) => p.sample_count > 0)
+  const totalSamples = activeProviders.reduce((acc, p) => acc + p.sample_count, 0)
+  const totalErrors = activeProviders.reduce((acc, p) => acc + p.error_count, 0)
+  const successRate = totalSamples > 0 ? ((totalSamples - totalErrors) / totalSamples) * 100 : 100
+  const officialIssues = ov.providers.filter((p) => p.official_status === 'degraded' || p.official_status === 'major_outage')
+
+  let code: 'sunny' | 'breeze' | 'cloudy' | 'storm' | 'calm' = 'sunny'
+  if (ov.health_state === 'outage') code = 'storm'
+  else if (ov.health_state === 'degraded' || officialIssues.length > 0) code = 'cloudy'
+  else if (totalSamples === 0) code = 'calm'
+  else if (successRate >= 99.2) code = 'breeze'
+
+  const badge = weatherBadgeLabel(code)
+  let summary = ''
+  if (!isZh.value) {
+    if (code === 'storm') summary = `Site ${successRate.toFixed(1)}% · auto-failover active`
+    else if (code === 'cloudy') summary = officialIssues.length > 0 ? `Vendor jitter detected · multi-pool ${successRate.toFixed(1)}%` : `Site ${successRate.toFixed(1)}% · mild peak jitter`
+    else if (code === 'calm') summary = 'All pools standby & ready'
+    else summary = `Site ${successRate.toFixed(1)}% across ${ov.active_pool_count || activeProviders.length} active pools`
+  } else {
+    if (code === 'storm') {
+      summary = `全站近 1h 可用率 ${successRate.toFixed(1)}%，备池正全力顶峰抢修`
+    } else if (code === 'cloudy') {
+      summary = officialIssues.length > 0
+        ? `上游局部阵风，本站多池已绕行，全站可用率 ${successRate.toFixed(1)}%`
+        : `全站近 1h 综合可用率 ${successRate.toFixed(1)}%，偶有轻微抖动，整体稳健`
+    } else if (code === 'calm') {
+      summary = '全站多池热备就绪，随时可冲'
+    } else {
+      summary = `全站近 1h 综合可用率 ${successRate.toFixed(1)}%，多池全绿丝滑畅通`
+    }
+  }
+
+  const tooltip = ov.providers
+    .map((p) => `${p.display_name}: ${weatherBadgeLabel(p.weather_code)} (${p.sample_count > 0 ? `${p.local_success_rate.toFixed(1)}%` : (isZh.value ? '待命' : 'Idle')}) · ${p.weather_summary}`)
+    .join('\n')
+
+  return { code, badge, summary, tooltip }
 })
 
 const ranges = computed(() => [
@@ -770,7 +773,7 @@ const matrixRows = computed(() => matrix.value?.items || [])
 const groupDefaultRates = ref<Record<number, number>>({})
 const userGroupRates = ref<Record<number, number>>({})
 const groupRatesLoaded = ref(false)
-const cardChartModes = ref<Record<string, CardChartMode>>({})
+const globalChartMode = ref<CardChartMode>('bars')
 const speedProbing = ref(false)
 const speedResult = ref<SpeedProbeResult | null>(null)
 const speedError = ref<string | null>(null)
@@ -927,56 +930,56 @@ function weatherBadgeLabel(code: string): string {
   }
 }
 
-function officialStatusLabel(status: string): string {
+function officialStatusShort(status: string): string {
   if (!isZh.value) {
     switch (status) {
-      case 'operational': return 'Operational'
+      case 'operational': return 'OK'
       case 'degraded': return 'Degraded'
-      case 'major_outage': return 'Major Outage'
-      default: return 'Syncing'
+      case 'major_outage': return 'Outage'
+      default: return 'Sync'
     }
   }
   switch (status) {
-    case 'operational': return '官方正常'
-    case 'degraded': return '官方波动'
-    case 'major_outage': return '官方故障'
+    case 'operational': return '正常'
+    case 'degraded': return '波动'
+    case 'major_outage': return '故障'
     default: return '同步中'
   }
 }
 
-function localStatusLabel(status: string): string {
+function localStatusShort(status: string): string {
   if (!isZh.value) {
     switch (status) {
       case 'healthy': return 'Healthy'
-      case 'degraded': return 'Degraded'
-      case 'outage': return 'Outage'
+      case 'degraded': return 'Tuning'
+      case 'outage': return 'Failover'
       default: return 'Standby'
     }
   }
   switch (status) {
-    case 'healthy': return '多池全绿'
-    case 'degraded': return '备池调优'
-    case 'outage': return '紧急切池'
-    default: return '热备待命'
+    case 'healthy': return '全绿'
+    case 'degraded': return '调优'
+    case 'outage': return '切池'
+    default: return '待命'
   }
 }
 
-function blameVerdictLabel(verdict: string): string {
+function blameVerdictShort(verdict: string): string {
   if (!isZh.value) {
     switch (verdict) {
-      case 'official_issue_routed': return 'Vendor issue · Auto-routed'
-      case 'official_issue_impacted': return 'Vendor outage impacting'
-      case 'local_degraded': return 'Gateway tuning'
+      case 'official_issue_routed': return 'Auto-routed'
+      case 'official_issue_impacted': return 'Vendor issue'
+      case 'local_degraded': return 'Tuning'
       case 'idle': return 'Standby'
       default: return 'Dual Green'
     }
   }
   switch (verdict) {
-    case 'official_issue_routed': return '非本站故障 · 已平滑切备池'
-    case 'official_issue_impacted': return '上游官方故障波及'
-    case 'local_degraded': return '局部波动 · 调度中'
-    case 'idle': return '全池热备待命'
-    default: return '双轨一致 · 全绿'
+    case 'official_issue_routed': return '非本站故障'
+    case 'official_issue_impacted': return '官方波及'
+    case 'local_degraded': return '调度中'
+    case 'idle': return '热备'
+    default: return '双轨全绿'
   }
 }
 
@@ -986,6 +989,149 @@ function normalizePlatformKey(raw: string): string {
   if (s.includes('anthropic') || s.includes('claude') || s.includes('kiro')) return 'anthropic'
   if (s.includes('gemini') || s.includes('google') || s.includes('vertex')) return 'gemini'
   return 'other'
+}
+
+function resolveCardLastKnown(row: MonitorMatrixRow): PublicTelemetryGroupLastKnown | null {
+  if (outcomeStatus(row.metrics, row.health) !== 'unknown') return null
+  const gid = Number(row.group_id)
+  if (!Number.isInteger(gid) || gid <= 0) return null
+  const lk = telemetryOverview.value?.group_last_known?.[String(gid)]
+  if (!lk || lk.sample_count <= 0) return null
+  return lk
+}
+
+function normalizeLastKnownStatus(status: string): HealthState {
+  if (status === 'healthy' || status === 'warning' || status === 'critical') return status
+  return 'healthy'
+}
+
+function cardDisplayStatus(row: MonitorMatrixRow): HealthState {
+  const observed = outcomeStatus(row.metrics, row.health)
+  if (observed !== 'unknown') return observed
+  const lk = resolveCardLastKnown(row)
+  return lk ? normalizeLastKnownStatus(lk.status) : 'unknown'
+}
+
+function cardStatusBadgeText(row: MonitorMatrixRow): string {
+  const observed = outcomeStatus(row.metrics, row.health)
+  if (observed !== 'unknown') {
+    return t(`channelMonitorV2.history.status.${observed}`)
+  }
+  const lk = resolveCardLastKnown(row)
+  if (!lk) return t('channelMonitorV2.history.status.unknown')
+  const st = normalizeLastKnownStatus(lk.status)
+  if (!isZh.value) {
+    if (st === 'healthy') return 'Last OK'
+    if (st === 'warning') return 'Last Warn'
+    return 'Last Issue'
+  }
+  if (st === 'healthy') return '近期正常'
+  if (st === 'warning') return '近期波动'
+  return '近期异常'
+}
+
+function cardWindowLabel(row: MonitorMatrixRow): string {
+  const lk = resolveCardLastKnown(row)
+  if (lk) {
+    return isZh.value
+      ? `近期实测 · ${formatTime(lk.last_active_at)}`
+      : `Last active · ${formatTime(lk.last_active_at)}`
+  }
+  return t('channelMonitorV2.history.window', { range: t(`channelMonitorV2.ranges.${loadedRange.value}`) })
+}
+
+function cardStatusTooltip(row: MonitorMatrixRow): string {
+  const lk = resolveCardLastKnown(row)
+  if (lk) {
+    return isZh.value
+      ? `当前窗口暂无新请求 · 延续最近一次真实观测（${formatTime(lk.last_active_at)}，${lk.sample_count.toLocaleString()} 次请求，成功率 ${lk.success_rate.toFixed(1)}%）`
+      : `No new traffic in selected window · Showing last real observation (${formatTime(lk.last_active_at)}, ${lk.sample_count} reqs, ${lk.success_rate.toFixed(1)}%)`
+  }
+  return outcomeTooltip(row.metrics, row.health)
+}
+
+function cardFilteredSuccessDisplay(row: MonitorMatrixRow): string {
+  const lk = resolveCardLastKnown(row)
+  if (lk) return `${lk.success_rate.toFixed(1)}%`
+  return filteredSuccessRate(row.metrics, row.health)
+}
+
+function cardAllSuccessDisplay(row: MonitorMatrixRow): string {
+  const lk = resolveCardLastKnown(row)
+  if (lk) return `${lk.success_rate.toFixed(1)}%`
+  return successRate(row.metrics, row.health)
+}
+
+function cardTtftDisplay(row: MonitorMatrixRow): string {
+  const lk = resolveCardLastKnown(row)
+  if (lk && lk.avg_ttft_ms > 0) return formatMs(lk.avg_ttft_ms)
+  return formatMs(row.metrics.ttft.avg_ms)
+}
+
+function cardDurationDisplay(row: MonitorMatrixRow): string {
+  const lk = resolveCardLastKnown(row)
+  if (lk && lk.avg_duration_ms > 0) return formatMs(lk.avg_duration_ms)
+  return formatMs(row.metrics.duration.avg_ms)
+}
+
+function cardTpsDisplay(row: MonitorMatrixRow): string {
+  const lk = resolveCardLastKnown(row)
+  if (lk && lk.avg_tps > 0) return lk.avg_tps >= 1000 ? `${(lk.avg_tps / 1000).toFixed(1)}K` : lk.avg_tps.toFixed(1)
+  return formatTps(row.metrics.tpm)
+}
+
+function cardCacheDisplay(row: MonitorMatrixRow): string {
+  const lk = resolveCardLastKnown(row)
+  if (lk) return `${lk.cache_rate.toFixed(1)}%`
+  return formatPercent(row.metrics.cache_rate)
+}
+
+type TimelineDisplaySlot = TimelineSlot & {
+  displayStatus: HealthState
+  carried: boolean
+  tooltip: string
+}
+
+function timelineDisplaySlots(row: MonitorMatrixRow): TimelineDisplaySlot[] {
+  const rawSlots = timelineSlots(row.buckets)
+  const gid = Number(row.group_id)
+  const lastKnown = Number.isInteger(gid) && gid > 0 ? telemetryOverview.value?.group_last_known?.[String(gid)] : undefined
+  const fallbackStatus: HealthState | null =
+    lastKnown && lastKnown.sample_count > 0 ? normalizeLastKnownStatus(lastKnown.status) : null
+
+  let carryStatus: HealthState | null = fallbackStatus
+  return rawSlots.map((slot) => {
+    if (slot.bucket) {
+      const st = outcomeStatus(slot.bucket.metrics, slot.bucket.health)
+      if (st !== 'unknown') {
+        carryStatus = st
+      }
+      return {
+        ...slot,
+        displayStatus: st,
+        carried: false,
+        tooltip: bucketTooltip(slot.bucket),
+      }
+    }
+    if (carryStatus) {
+      const timeLabel = !slot.key.startsWith('empty-') ? formatTime(slot.key) : ''
+      const carryNote = isZh.value
+        ? `${timeLabel ? `${timeLabel} · ` : ''}该时段暂无新请求（延续近期真实观测：${t(`channelMonitorV2.history.status.${carryStatus}`)}）`
+        : `${timeLabel ? `${timeLabel} · ` : ''}No new requests (carried from last real observation: ${t(`channelMonitorV2.history.status.${carryStatus}`)})`
+      return {
+        ...slot,
+        displayStatus: carryStatus,
+        carried: true,
+        tooltip: carryNote,
+      }
+    }
+    return {
+      ...slot,
+      displayStatus: 'unknown',
+      carried: false,
+      tooltip: t('channelMonitorV2.timelineMissing'),
+    }
+  })
 }
 
 function resolveCardVerification(row: MonitorMatrixRow): PublicTelemetryVerification | null {
@@ -1013,14 +1159,6 @@ function openVerificationModal(card: CardView) {
     subtitle: card.subtitle,
     report,
   }
-}
-
-function getCardChartMode(cardKey: string): CardChartMode {
-  return cardChartModes.value[cardKey] || 'bars'
-}
-
-function setCardChartMode(cardKey: string, mode: CardChartMode) {
-  cardChartModes.value = { ...cardChartModes.value, [cardKey]: mode }
 }
 
 function buildCardSparkline(buckets: MonitorMatrixBucket[], mode: 'ttft' | 'tps') {
@@ -1077,6 +1215,7 @@ function buildCardSparkline(buckets: MonitorMatrixBucket[], mode: 'ttft' | 'tps'
 
 function formatCompactTokens(tokens: number): string {
   if (!Number.isFinite(tokens) || tokens <= 0) return '0 Tokens'
+  if (tokens >= 1_000_000_000_000) return `${(tokens / 1_000_000_000_000).toFixed(2)}T Tokens`
   if (tokens >= 1_000_000_000) return `${(tokens / 1_000_000_000).toFixed(2)}B Tokens`
   if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M Tokens`
   if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}K Tokens`
@@ -1161,9 +1300,6 @@ function timelineSlotEnd(buckets: MonitorMatrixBucket[]) {
   const key = slots[slots.length - 1]?.key
   return key && !key.startsWith('empty-') ? key : coverage.value?.data_through || ''
 }
-function timelineSlotTooltip(slot: TimelineSlot) {
-  return slot.bucket ? bucketTooltip(slot.bucket) : t('channelMonitorV2.timelineMissing')
-}
 function platformSortKey(platform: string) {
   const index = PLATFORM_ORDER.indexOf(platform.toLowerCase())
   return index >= 0 ? index : PLATFORM_ORDER.length
@@ -1210,6 +1346,24 @@ onMounted(() => { void loadGroupRates() })
 
 <style scoped>
 .channel-status-cards-page{min-width:0;max-width:100%;overflow-x:clip}
+.is-compact-shell .channel-monitor-cards-toolbar{padding-top:11px;padding-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.toolbar-title-group{flex:0 0 auto}
+.site-weather-pill{flex:1 1 280px;min-width:0;display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:11px;border:1px solid color-mix(in srgb,var(--border) 86%,transparent);background:var(--surface-soft);font-size:12px;overflow:hidden}
+.site-weather-pill.weather-sunny,.site-weather-pill.weather-breeze{border-color:color-mix(in srgb,#22c55e 30%,var(--border))}
+.site-weather-pill.weather-cloudy{border-color:color-mix(in srgb,#f59e0b 34%,var(--border))}
+.site-weather-pill.weather-storm{border-color:color-mix(in srgb,#ef4444 38%,var(--border))}
+.site-weather-emoji{font-size:15px;line-height:1;flex-shrink:0}
+.site-weather-brand{font-family:var(--font-display);font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;flex-shrink:0}
+.site-weather-tag{padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;flex-shrink:0}
+.site-weather-tag.weather-sunny,.site-weather-tag.weather-breeze{background:rgba(22,163,74,.13);color:#15803d}
+.site-weather-tag.weather-cloudy{background:rgba(217,119,6,.14);color:#b45309}
+.site-weather-tag.weather-storm{background:rgba(220,38,38,.14);color:#b91c1c}
+.site-weather-tag.weather-calm{background:color-mix(in srgb,var(--border) 42%,transparent);color:var(--muted)}
+.site-weather-text{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.global-chart-switch{display:inline-flex;align-items:center;height:36px;padding:3px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);gap:2px}
+.global-chart-btn{border:0;background:transparent;color:var(--muted);font-family:var(--font-mono);font-size:11px;font-weight:650;height:28px;padding:0 9px;border-radius:7px;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.global-chart-btn:hover{color:var(--text)}
+.global-chart-btn.is-active{background:var(--surface);color:var(--accent);box-shadow:0 1px 2px rgba(15,23,42,.08)}
 .speed-probe-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--accent) 34%,var(--border));background:var(--accent-soft,color-mix(in srgb,var(--accent) 11%,transparent));color:var(--accent);font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap;transition:transform .15s ease,border-color .15s ease,background-color .15s ease}
 .speed-probe-btn:hover:not(:disabled){transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 60%,var(--border))}
 .speed-probe-btn:disabled{opacity:.6;cursor:wait}
@@ -1233,46 +1387,38 @@ onMounted(() => { void loadGroupRates() })
 .ribbon-health-bar{display:flex;height:4px;width:100%;background:var(--surface-soft);overflow:hidden}
 .ribbon-health-bar>span{display:block;height:100%;transition:width .35s ease}
 
-/* 天气预报 & 甩锅雷达双栏 Pearl 卡片 */
-.telemetry-intelligence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-@media(max-width:1024px){.telemetry-intelligence-grid{grid-template-columns:1fr}}
-.pearl-telemetry-panel{border:1px solid var(--border);border-radius:var(--radius-panel,15px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow);padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.telemetry-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.telemetry-panel-title{margin:0;font-family:var(--font-display);font-size:15px;font-weight:640;letter-spacing:-.02em;color:var(--text)}
-.telemetry-panel-sub{margin:3px 0 0;font-size:11.5px;color:var(--muted)}
-.telemetry-meta-pill,.telemetry-pool-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--muted);white-space:nowrap}
+/* 合并紧凑版：OHLao AI 天气预报 & 甩锅雷达横排 3 列合一 */
+.pearl-telemetry-panel{border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow);padding:11px 14px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.unified-panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.telemetry-panel-title{margin:0;font-family:var(--font-display);font-size:13.5px;font-weight:650;letter-spacing:-.02em;color:var(--text)}
+.telemetry-meta-pill,.telemetry-pool-pill{display:inline-flex;align-items:center;padding:1.5px 8px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--muted);white-space:nowrap}
 .telemetry-pool-pill{border-color:color-mix(in srgb,var(--accent) 32%,var(--border));color:var(--accent);background:var(--accent-soft,color-mix(in srgb,var(--accent) 10%,transparent))}
-.telemetry-sub-card{border:1px solid color-mix(in srgb,var(--border) 82%,transparent);border-radius:11px;background:var(--surface-soft);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
-
-.weather-cards-grid{display:grid;grid-template-columns:1fr;gap:8px}
-.weather-emoji{font-size:15px;line-height:1}
-.weather-badge{padding:1.5px 8px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}
+.unified-provider-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:960px){.unified-provider-grid{grid-template-columns:1fr}}
+.telemetry-sub-card{border:1px solid color-mix(in srgb,var(--border) 82%,transparent);border-radius:10px;background:var(--surface-soft);padding:8px 11px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.unified-provider-card.verdict-official_issue_routed{border-color:color-mix(in srgb,#22c55e 45%,var(--border))}
+.unified-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.weather-emoji{font-size:14px;line-height:1;flex-shrink:0}
+.weather-badge{padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;flex-shrink:0}
 .weather-badge.weather-sunny,.weather-badge.weather-breeze{background:rgba(22,163,74,.13);color:#15803d}
 .weather-badge.weather-cloudy{background:rgba(217,119,6,.14);color:#b45309}
 .weather-badge.weather-storm{background:rgba(220,38,38,.14);color:#b91c1c}
 .weather-badge.weather-calm{background:color-mix(in srgb,var(--border) 42%,transparent);color:var(--muted)}
-.weather-summary{margin:0;font-size:12px;line-height:1.45;color:var(--text)}
-.weather-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
-.weather-advice{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.weather-rate{font-family:var(--font-mono);font-weight:700;color:var(--accent);flex-shrink:0}
-
-.radar-rows{display:flex;flex-direction:column;gap:8px}
-.radar-row-card.verdict-official_issue_routed{border-color:color-mix(in srgb,#22c55e 45%,var(--border))}
-.radar-verdict-pill{padding:1.5px 8px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}
-.radar-verdict-pill.verdict-both_healthy,.radar-verdict-pill.verdict-official_issue_routed{background:rgba(22,163,74,.14);color:#15803d}
-.radar-verdict-pill.verdict-local_degraded{background:rgba(217,119,6,.15);color:#b45309}
-.radar-verdict-pill.verdict-official_issue_impacted{background:rgba(220,38,38,.15);color:#b91c1c}
-.radar-verdict-pill.verdict-idle{background:color-mix(in srgb,var(--border) 42%,transparent);color:var(--muted)}
-.radar-dual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.radar-track-box{display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--border) 72%,transparent);background:var(--surface);text-decoration:none;transition:border-color .15s ease}
-a.radar-track-box:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
-.radar-track-label{font-size:10px;color:var(--muted)}
-.radar-track-val{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:11.5px;font-weight:650;color:var(--text)}
-.radar-dot{width:6px;height:6px;border-radius:999px;background:currentColor;flex-shrink:0}
-.radar-track-val.official-operational,.radar-track-val.local-healthy{color:var(--theme-success,#16a34a)}
-.radar-track-val.official-degraded,.radar-track-val.local-degraded{color:var(--theme-warning,#d97706)}
-.radar-track-val.official-major_outage,.radar-track-val.local-outage{color:var(--theme-danger,#dc2626)}
-.radar-track-val.official-unknown,.radar-track-val.local-idle{color:var(--muted)}
+.unified-dual-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;border:1px solid color-mix(in srgb,var(--border) 70%,transparent);background:var(--surface);font-family:var(--font-mono);font-size:10.5px}
+.unified-track-item{display:inline-flex;align-items:center;gap:4px;font-weight:650;text-decoration:none;white-space:nowrap}
+a.unified-track-item:hover{text-decoration:underline}
+.unified-track-sep{color:var(--border);font-size:10px}
+.radar-dot{width:5.5px;height:5.5px;border-radius:999px;background:currentColor;flex-shrink:0}
+.unified-track-item.official-operational,.unified-track-item.local-healthy{color:var(--theme-success,#16a34a)}
+.unified-track-item.official-degraded,.unified-track-item.local-degraded{color:var(--theme-warning,#d97706)}
+.unified-track-item.official-major_outage,.unified-track-item.local-outage{color:var(--theme-danger,#dc2626)}
+.unified-track-item.official-unknown,.unified-track-item.local-idle{color:var(--muted)}
+.unified-verdict-chip{margin-left:auto;padding:1px 6px;border-radius:999px;font-family:var(--font-sans,system-ui);font-size:9.5px;font-weight:700;white-space:nowrap}
+.unified-verdict-chip.verdict-both_healthy,.unified-verdict-chip.verdict-official_issue_routed{background:rgba(22,163,74,.13);color:#15803d}
+.unified-verdict-chip.verdict-local_degraded{background:rgba(217,119,6,.15);color:#b45309}
+.unified-verdict-chip.verdict-official_issue_impacted{background:rgba(220,38,38,.15);color:#b91c1c}
+.unified-verdict-chip.verdict-idle{background:color-mix(in srgb,var(--border) 42%,transparent);color:var(--muted)}
+.unified-weather-line{margin:0;font-size:11.5px;line-height:1.35;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .monitor-history-legend{line-height:1.6;padding:10px 14px;border:1px solid var(--border);border-radius:11px;background:var(--surface-soft)}
 .platform-section-header{display:flex;align-items:center;gap:10px;padding-inline:2px}
@@ -1281,7 +1427,8 @@ a.radar-track-box:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--b
 .platform-count-pill{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 7px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .platform-section-rule{flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent)}
 .channel-status-cards-page .platform-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
-.pearl-monitor-card{position:relative;border:1px solid var(--border);border-radius:var(--radius-panel,15px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow);overflow:hidden;min-width:0;transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease}
+.pearl-monitor-card{position:relative;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--radius-panel,15px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow);overflow:hidden;min-width:0;transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease}
+.monitor-card-meta-row{flex-wrap:nowrap;overflow:hidden}
 .pearl-monitor-card::before{content:'';position:absolute;inset:0 0 auto 0;height:2.5px;background:var(--border);opacity:.9}
 .pearl-monitor-card[data-status='healthy']::before{background:linear-gradient(90deg,#16a34a,#22c55e 70%,transparent)}
 .pearl-monitor-card[data-status='warning']::before{background:linear-gradient(90deg,#d97706,#f59e0b 70%,transparent)}
@@ -1305,7 +1452,7 @@ a.radar-track-box:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--b
 .monitor-rate-label{font-size:11px;color:var(--muted);line-height:1.35}
 .pearl-monitor-card .text-2xl{font-family:var(--font-display);font-size:24px;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums}
 .monitor-telemetry-strip{padding:11px 18px;border-top:1px solid color-mix(in srgb,var(--border) 80%,transparent)}
-.monitor-timeline-box{padding:12px 18px 14px;border-top:1px solid color-mix(in srgb,var(--border) 80%,transparent);background:color-mix(in srgb,var(--surface-soft) 52%,transparent)}
+.monitor-timeline-box{margin-top:auto;padding:12px 18px 14px;border-top:1px solid color-mix(in srgb,var(--border) 80%,transparent);background:color-mix(in srgb,var(--surface-soft) 52%,transparent)}
 .monitor-bucket-pill{padding:1px 7px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-family:var(--font-mono);font-size:10px}
 .card-chart-switch{display:inline-flex;padding:1px;border-radius:7px;border:1px solid var(--border);background:var(--surface);gap:1px}
 .chart-switch-btn{border:0;background:transparent;color:var(--muted);font-family:var(--font-mono);font-size:9.5px;font-weight:650;padding:1.5px 6px;border-radius:5px;cursor:pointer}
@@ -1341,7 +1488,9 @@ a.radar-track-box:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--b
 .timeline-bar:not(.health-unknown){animation:timeline-rise 800ms ease-in-out both;animation-delay:calc(var(--timeline-index) * 22ms + var(--timeline-phase,0ms))}
 .monitor-card:nth-child(3n+2){--timeline-phase:70ms}
 .monitor-card:nth-child(3n){--timeline-phase:140ms}
+.timeline-bar.is-carry-forward{opacity:.48;filter:saturate(.82)}
 .timeline-bar.health-unknown{background:#9ca3af;opacity:.55}
+.monitor-status-badge.is-last-known{opacity:.86}
 
 /* 真身验钞机弹窗 */
 .verify-modal-backdrop{position:fixed;inset:0;z-index:110;display:grid;place-items:center;padding:18px;background:rgba(2,6,23,.65);backdrop-filter:blur(8px)}

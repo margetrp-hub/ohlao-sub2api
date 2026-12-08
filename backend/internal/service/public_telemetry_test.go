@@ -182,6 +182,10 @@ func TestPublicTelemetryServiceOverviewWithOfficialStatusAndVerification(t *test
 				{"openai", int64(168), int64(500), int64(500), int64(0), int64(420), int64(390), int64(498), int64(180000), int64(500), int64(95000), int64(1100000)},
 				{"anthropic", int64(173), int64(300), int64(290), int64(1), int64(250), int64(30), int64(299), int64(210000), int64(300), int64(60000), int64(1000000)},
 			}}, nil
+		case strings.Contains(query, "FROM channel_monitor_v2_metrics_rollup"):
+			return &fakeTelemetryRows{rows: [][]any{
+				{int64(173), time.Date(2026, 12, 8, 14, 0, 0, 0, time.UTC), int64(48), int64(2), int64(96000), int64(48), int64(480000), int64(48), int64(24000), int64(180000), int64(240000)},
+			}}, nil
 		default:
 			return &fakeTelemetryRows{}, nil
 		}
@@ -221,6 +225,10 @@ func TestPublicTelemetryServiceOverviewWithOfficialStatusAndVerification(t *test
 	group168, ok := ov.GroupVerification["168"]
 	if !ok || !group168.Verified || group168.ModelMatchRate != 100.0 || group168.UltraFastRate != 78.0 {
 		t.Fatalf("unexpected group 168 verification: %+v", group168)
+	}
+	lk173, ok := ov.GroupLastKnown["173"]
+	if !ok || lk173.Status != "healthy" || lk173.SuccessRate != 96.0 || lk173.AvgTTFTMs != 2000 || lk173.CacheRate != 75.0 {
+		t.Fatalf("unexpected group 173 last known: %+v", lk173)
 	}
 
 	// 验证 20s 内存缓存生效，第二次调用不再触发 SQL

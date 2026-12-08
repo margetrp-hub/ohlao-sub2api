@@ -90,4 +90,13 @@ describe('AITroupeMascotDock', () => {
     expect(wrapper.find('.ai-troupe-rewatch-btn').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('sizes the comic cloud width dynamically from line length with safe padding', async () => {
+    const wrapper = mountDock()
+    await flushPromises()
+    const cloudWrap = wrapper.get('.ai-troupe-cloud-wrap')
+    const widthStyle = cloudWrap.attributes('style') || ''
+    expect(widthStyle).toMatch(/width:\s*(272|304|332)px/)
+    wrapper.unmount()
+  })
 })

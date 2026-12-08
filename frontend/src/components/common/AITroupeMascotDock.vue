@@ -35,11 +35,12 @@
 
       <!-- 展开态：蓬松漫画云朵 + 无边框圆形动态视频 + hover 底部极薄微药丸 -->
       <div v-else class="ai-troupe-expanded">
-        <!-- 蓬松漫画云朵气泡 -->
+        <!-- 蓬松漫画云朵气泡（随字数自适应伸缩，安全内边距保证绝不文字出界） -->
         <div
           v-if="bubbleVisible"
           class="ai-troupe-cloud-wrap"
           :class="{ 'is-popping': bubblePopping }"
+          :style="cloudWrapStyle"
           @pointerdown="startDrag"
         >
           <!-- 斜贴左上角 -4deg 漫画铭牌贴纸 -->
@@ -57,17 +58,17 @@
           <span class="ai-troupe-sparkle sparkle-a" aria-hidden="true">✦</span>
           <span class="ai-troupe-sparkle sparkle-b" aria-hidden="true">✧</span>
 
-          <!-- 蓬松无框云朵本体（SVG 背景 + 100% 居中漫画粗字） -->
+          <!-- 蓬松无框宽肩云朵本体（SVG 背景随宽高自适应 + 100% 居中漫画粗字） -->
           <div class="ai-troupe-cloud-body">
             <svg
               class="ai-troupe-cloud-svg"
-              viewBox="0 0 280 124"
+              viewBox="0 0 320 160"
               preserveAspectRatio="none"
               aria-hidden="true"
             >
               <path
                 class="ai-troupe-cloud-path"
-                d="M46 104 C20 104 8 88 10 68 C12 52 24 41 39 40 C43 22 61 11 82 13 C95 14 106 20 113 28 C124 14 146 8 167 13 C184 17 196 27 201 39 C215 33 234 36 245 47 C261 52 271 67 268 83 C265 98 250 107 230 106 C214 113 190 114 171 108 C153 115 127 115 109 108 C90 113 64 112 46 104 Z"
+                d="M52 134 C22 136 8 118 10 92 C11 72 20 56 35 47 C36 22 62 12 92 18 C103 20 112 24 119 28 C134 10 176 8 198 24 C204 28 208 29 213 27 C232 14 268 18 282 40 C285 45 288 47 292 49 C308 58 314 78 310 100 C306 122 288 136 262 134 C246 146 216 148 194 138 C174 148 144 148 124 138 C102 148 72 146 52 134 Z"
               />
             </svg>
             <p class="ai-troupe-cloud-text" @click.stop="cycleBubbleLine">
@@ -368,6 +369,20 @@ const currentLine = computed(() => {
 const stickerStyle = computed(() => {
   if (matrixMode.value) return {}
   return { '--sticker-accent': currentPersona.value.accent }
+})
+
+// 按加权字符长度动态计算蓬松云朵目标宽度，短句精致紧凑、长句宽肩舒展，高度随内容自然撑开
+const cloudWrapStyle = computed(() => {
+  const text = currentLine.value || ''
+  let weighted = 0
+  for (const ch of text) {
+    weighted += ch.charCodeAt(0) > 127 ? 1 : 0.58
+  }
+  let targetWidth = 240
+  if (weighted > 30) targetWidth = 332
+  else if (weighted > 22) targetWidth = 304
+  else if (weighted > 14) targetWidth = 272
+  return { width: `${targetWidth}px` }
 })
 
 const dockStyle = computed(() => {
@@ -704,6 +719,12 @@ watch(activeVideoUrl, () => {
   videoFailed.value = false
 })
 
+watch(currentLine, () => {
+  void nextTick(() => {
+    requestAnimationFrame(() => clampPositionToViewport())
+  })
+})
+
 onMounted(() => {
   window.addEventListener('pointermove', handleWindowPointerMove, { passive: true })
   window.addEventListener('pointerup', handleWindowPointerUp, { passive: true })
@@ -796,14 +817,15 @@ onBeforeUnmount(() => {
   gap: 4px;
 }
 
-/* 漫画风蓬松无框云朵 */
+/* 漫画风蓬松无框云朵（宽肩高容积 + 随字数自适应伸缩） */
 .ai-troupe-cloud-wrap {
   position: relative;
-  width: 224px;
+  min-width: 228px;
+  max-width: min(88vw, 344px);
   padding-top: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   cursor: grab;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ai-troupe-cloud-wrap.is-popping {
@@ -812,13 +834,13 @@ onBeforeUnmount(() => {
 
 .ai-troupe-name-sticker {
   position: absolute;
-  top: 0;
-  left: 14px;
+  top: 1px;
+  left: 24px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2.5px 9px;
+  padding: 2.5px 10px;
   border-radius: 999px;
   transform: rotate(-4deg);
   background: var(--surface, #ffffff);
@@ -864,21 +886,21 @@ onBeforeUnmount(() => {
 }
 
 .ai-troupe-sparkle.sparkle-a {
-  top: 8px;
-  right: 12px;
+  top: 10px;
+  right: 20px;
 }
 
 .ai-troupe-sparkle.sparkle-b {
-  bottom: 10px;
-  left: 6px;
+  bottom: 12px;
+  left: 12px;
   font-size: 9px;
   animation-delay: 1.4s;
 }
 
 .ai-troupe-cloud-body {
   position: relative;
-  min-height: 76px;
-  padding: 20px 24px 18px;
+  min-height: 106px;
+  padding: 36px 38px 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -907,9 +929,9 @@ onBeforeUnmount(() => {
   margin: 0;
   text-align: center;
   font-family: 'PingFang SC', 'Hiragino Maru Gothic ProN', 'Microsoft YaHei UI', 'Rounded Mplus 1c', system-ui, sans-serif;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
-  line-height: 1.46;
+  line-height: 1.5;
   letter-spacing: 0.01em;
   color: var(--text, #0f172a);
   cursor: pointer;
@@ -1423,7 +1445,14 @@ onBeforeUnmount(() => {
 
 @media (max-width: 640px) {
   .ai-troupe-cloud-wrap {
-    width: 196px;
+    max-width: min(86vw, 286px);
+  }
+  .ai-troupe-cloud-body {
+    min-height: 94px;
+    padding: 30px 30px 26px;
+  }
+  .ai-troupe-cloud-text {
+    font-size: 11.5px;
   }
   .ai-troupe-stage {
     width: 92px;
