@@ -62,11 +62,12 @@ button:disabled {
    ============================================================================ */
 .game-shell {
   width: 100%;
-  height: 100dvh;
-  padding: 14px;
+  height: 100%;
+  padding: 10px 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 324px;
-  gap: 14px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
   background-color: var(--hlm-bg);
   background-image: var(--hlm-backdrop-image);
   background-size: var(--hlm-backdrop-size);
@@ -306,6 +307,133 @@ button:disabled {
   width: 100%;
   height: 100%;
   overflow: hidden;
+}
+
+.office-stage-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.horse-interact-card {
+  position: absolute;
+  z-index: 12;
+  width: 248px;
+  max-width: calc(100% - 20px);
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--hlm-panel-border);
+  background: color-mix(in srgb, var(--hlm-panel-bg) 94%, #0f172a);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  color: var(--hlm-text);
+  transform: translate(-50%, -108%);
+  transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1), top 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+
+.horse-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.horse-card-ident {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.horse-card-ident strong {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.horse-card-close {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hlm-text-muted);
+  flex-shrink: 0;
+}
+
+.horse-card-close:hover {
+  background: var(--hlm-surface-muted);
+  color: var(--hlm-text);
+}
+
+.horse-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--hlm-text-muted);
+}
+
+.horse-card-state {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--hlm-surface-muted);
+  border: 1px solid var(--hlm-panel-border);
+  font-size: 10.5px;
+  color: var(--hlm-text);
+  flex-shrink: 0;
+}
+
+.horse-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.horse-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--hlm-panel-border);
+  background: var(--hlm-surface-muted);
+  color: var(--hlm-text);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, transform 120ms ease;
+}
+
+.horse-card-btn:hover:not(:disabled) {
+  border-color: var(--hlm-primary);
+  color: var(--hlm-primary);
+  background: var(--hlm-primary-soft);
+}
+
+.horse-card-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.horse-card-btn.is-primary {
+  border-color: color-mix(in srgb, var(--hlm-primary) 55%, var(--hlm-panel-border));
+  background: var(--hlm-primary-soft);
+  color: var(--hlm-primary);
+}
+
+.horse-card-btn.is-done {
+  color: var(--hlm-sage);
+  border-color: color-mix(in srgb, var(--hlm-sage) 45%, var(--hlm-border));
 }
 
 .hd2d-hall-canvas {
@@ -2438,6 +2566,7 @@ kbd {
   .game-shell {
     height: auto;
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
   }
 
   .playfield {

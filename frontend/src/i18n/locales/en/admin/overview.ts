@@ -1000,6 +1000,9 @@ export default {
       groupDeletedSuccess: 'Group deleted successfully',
       rateMultiplierHint: 'Cost multiplier for this group (e.g., 1.5 = 150% of base cost)',
       exclusiveHint: 'Exclusive group, manually assign to specific users',
+      activityGroup: 'Include in Activity Platform',
+      activityGroupHint: 'When enabled, this group appears under the "Activity Platform" category in API Keys group selector',
+      activityBadge: 'Activity',
       exclusiveTooltip: {
         title: 'What is an exclusive group?',
         description: 'When enabled, users cannot see this group when creating API Keys. Only after an admin manually assigns a user to this group can they use it.',

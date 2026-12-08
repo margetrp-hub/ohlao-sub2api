@@ -1,6 +1,6 @@
 import { formatTokens } from "../../core/runtime";
 import { soundEngine } from "../../core/sound";
-import { randomWorkerPhrase } from "../../data/workerPhrases";
+import { randomCheerPhrase, randomPokePhrase, randomWorkerPhrase } from "../../data/workerPhrases";
 import type { HorseMode, Player } from "../../types";
 import {
   AMBIENT_ASSETS,
@@ -194,6 +194,9 @@ export class NetbarCanvas {
   private chatterCache = new Map<number, string>();
   private chatterWindow = -1;
   private celebratePopup: { rank: number; text: string; until: number } | null = null;
+  private pokeUntil = new Map<number, number>();
+  private pokeCounts = new Map<number, number>();
+  private stationSpeech: { rank: number; text: string; until: number } | null = null;
 
   private floatingTexts: FloatingText[] = [];
   private popups: BurstParticle[] = [];
@@ -216,6 +219,8 @@ export class NetbarCanvas {
     private readonly handlers: {
       onPlayerSelect: (player: Player) => void;
       onBossHit: (hits: number) => void;
+      onStationInteract?: (player: Player, anchor: { xPct: number; yPct: number }, pokeCount: number) => void;
+      onStageBlankClick?: () => void;
       onError?: (msg: string) => void;
       onEnterWorkstation?: () => void;
     },
@@ -356,6 +361,68 @@ export class NetbarCanvas {
     }
   }
 
+  interactStation(rank: number, kind: "poke" | "cheer" = "poke"): number {
+    const safeRank = Math.max(1, Math.min(10, rank));
+    const player = this.players.find((p) => p.rank === safeRank) ?? this.players[safeRank - 1];
+    const nextCount = (this.pokeCounts.get(safeRank) ?? 0) + 1;
+    this.pokeCounts.set(safeRank, nextCount);
+    this.pokeUntil.set(safeRank, this.tick + 0.65);
+
+    const slot = this.hallSlots[safeRank - 1];
+    const mode: HorseMode = player?.mode ?? "working";
+    const phrase =
+      kind === "cheer"
+        ? randomCheerPhrase()
+        : randomPokePhrase(mode, Boolean(player?.self), nextCount);
+    this.stationSpeech = {
+      rank: safeRank,
+      text: phrase,
+      until: this.tick + 3.4,
+    };
+
+    if (kind === "cheer") {
+      soundEngine.playKudos();
+    } else {
+      soundEngine.playClick();
+    }
+
+    if (slot) {
+      const size = 1254 * slot.scale;
+      const fxX = slot.x + size * 0.38;
+      const fxY = slot.y + size * 0.36;
+      if (kind === "cheer") {
+        this.spawnBurst(fxX, fxY, "#86b69d", 10);
+        this.spawnBurst(fxX, fxY - 12, this.accentHex, 10);
+      } else {
+        const burstColor =
+          mode === "gaming" ? "#f59e0b" : mode === "sleep" ? "#72d7e1" : this.accentHex;
+        this.spawnBurst(fxX, fxY, burstColor, 12);
+      }
+      const badgeText =
+        kind === "cheer"
+          ? "加油冲榜！"
+          : nextCount >= 5
+            ? `连戳 x${nextCount}!`
+            : mode === "sleep"
+              ? "戳醒了！"
+              : mode === "gaming"
+                ? "摸鱼被抓！"
+                : mode === "overdrive"
+                  ? "算力 +1%!"
+                  : "拍拍马头";
+      this.floatingTexts.push({
+        x: fxX,
+        y: slot.y + 18,
+        vy: -42,
+        text: badgeText,
+        color: kind === "cheer" ? "#86b69d" : this.accentHex,
+        life: 1.05,
+        maxLife: 1.05,
+      });
+    }
+    return nextCount;
+  }
+
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) {
@@ -465,11 +532,16 @@ export class NetbarCanvas {
         const player = this.players.find((p) => p.rank === i + 1) ?? this.players[i];
         if (player) {
           this.selectRank(player.rank);
+          const count = this.interactStation(player.rank, "poke");
           this.handlers.onPlayerSelect(player);
+          const xPct = Math.max(16, Math.min(84, ((s.x + size * 0.46) / Math.max(1, this.hallWidth)) * 100));
+          const yPct = Math.max(24, Math.min(78, ((s.y + size * 0.16) / Math.max(1, this.hallHeight)) * 100));
+          this.handlers.onStationInteract?.(player, { xPct, yPct }, count);
         }
         return;
       }
     }
+    this.handlers.onStageBlankClick?.();
   };
 
   private handleDoubleClick = (e: MouseEvent): void => {
@@ -741,7 +813,9 @@ export class NetbarCanvas {
 
     const isSelected = Boolean(player && player.rank === this.selectedRank);
     const isSelf = Boolean(player?.self);
-    if (player && (rank <= 3 || isSelected || isSelf)) {
+    const pokeRemain = Math.max(0, (this.pokeUntil.get(rank) ?? 0) - t);
+    const pokeFrac = pokeRemain > 0 ? pokeRemain / 0.65 : 0;
+    if (player && (rank <= 3 || isSelected || isSelf || pokeFrac > 0)) {
       const ringCol = isSelected
         ? this.accentHex
         : isSelf
@@ -751,12 +825,12 @@ export class NetbarCanvas {
             : rank === 2
               ? "#c2b49a"
               : "#8b651c";
-      const pulse = 0.45 + Math.sin(t * 3 + index) * 0.22;
+      const pulse = pokeFrac > 0 ? 0.92 : 0.45 + Math.sin(t * 3 + index) * 0.22;
       ctx.strokeStyle = ringCol;
-      ctx.lineWidth = isSelected ? 14 : 10;
+      ctx.lineWidth = pokeFrac > 0 ? 18 : isSelected ? 14 : 10;
       ctx.globalAlpha = pulse;
       ctx.beginPath();
-      ctx.ellipse(630, 1045, 470, 115, 0, 0, Math.PI * 2);
+      ctx.ellipse(630, 1045, 470 + pokeFrac * 36, 115 + pokeFrac * 12, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -798,6 +872,11 @@ export class NetbarCanvas {
         tiltAngle = Math.sin(t * 3.8 + index) * 0.025;
       } else if (mode === "sleep") {
         scaleY = 1 + Math.sin(t * 2.4) * 0.025;
+      }
+
+      if (pokeFrac > 0) {
+        jumpOffset += Math.round(Math.sin(pokeFrac * Math.PI) * 56);
+        tiltAngle += Math.sin(pokeFrac * Math.PI * 4) * 0.08;
       }
 
       ctx.save();
@@ -965,6 +1044,22 @@ export class NetbarCanvas {
         const px = Math.min(W - tw - 28, Math.max(24, slot.x + 16));
         const py = slot.y - 26;
         drawRoundRect(ctx, px, py, tw + 22, 28, 8, "rgba(246, 238, 220, 0.98)", "#8b651c", 1.8);
+        ctx.fillStyle = "#2b2015";
+        ctx.textBaseline = "middle";
+        ctx.fillText(msg, px + 11, py + 14);
+      }
+      return;
+    }
+
+    if (this.stationSpeech && t < this.stationSpeech.until) {
+      const slot = this.hallSlots[this.stationSpeech.rank - 1];
+      if (slot) {
+        const msg = this.stationSpeech.text;
+        ctx.font = '600 13px "Microsoft YaHei UI", sans-serif';
+        const tw = ctx.measureText(msg).width;
+        const px = Math.min(W - tw - 28, Math.max(24, slot.x + 14));
+        const py = slot.y - 22;
+        drawRoundRect(ctx, px, py, tw + 22, 28, 8, "rgba(246, 238, 220, 0.98)", this.accentHex, 1.8);
         ctx.fillStyle = "#2b2015";
         ctx.textBaseline = "middle";
         ctx.fillText(msg, px + 11, py + 14);

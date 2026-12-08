@@ -201,6 +201,20 @@ func (_u *GroupUpdate) SetNillableIsExclusive(v *bool) *GroupUpdate {
 	return _u
 }
 
+// SetIsActivityGroup sets the "is_activity_group" field.
+func (_u *GroupUpdate) SetIsActivityGroup(v bool) *GroupUpdate {
+	_u.mutation.SetIsActivityGroup(v)
+	return _u
+}
+
+// SetNillableIsActivityGroup sets the "is_activity_group" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableIsActivityGroup(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetIsActivityGroup(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *GroupUpdate) SetStatus(v string) *GroupUpdate {
 	_u.mutation.SetStatus(v)
@@ -1656,6 +1670,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.IsActivityGroup(); ok {
+		_spec.SetField(group.FieldIsActivityGroup, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(group.FieldStatus, field.TypeString, value)
 	}
@@ -2451,6 +2468,20 @@ func (_u *GroupUpdateOne) SetIsExclusive(v bool) *GroupUpdateOne {
 func (_u *GroupUpdateOne) SetNillableIsExclusive(v *bool) *GroupUpdateOne {
 	if v != nil {
 		_u.SetIsExclusive(*v)
+	}
+	return _u
+}
+
+// SetIsActivityGroup sets the "is_activity_group" field.
+func (_u *GroupUpdateOne) SetIsActivityGroup(v bool) *GroupUpdateOne {
+	_u.mutation.SetIsActivityGroup(v)
+	return _u
+}
+
+// SetNillableIsActivityGroup sets the "is_activity_group" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableIsActivityGroup(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetIsActivityGroup(*v)
 	}
 	return _u
 }
@@ -3939,6 +3970,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.IsActivityGroup(); ok {
+		_spec.SetField(group.FieldIsActivityGroup, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(group.FieldStatus, field.TypeString, value)

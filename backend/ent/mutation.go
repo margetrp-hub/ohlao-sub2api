@@ -22219,6 +22219,7 @@ type GroupMutation struct {
 	peak_rate_multiplier                    *float64
 	addpeak_rate_multiplier                 *float64
 	is_exclusive                            *bool
+	is_activity_group                       *bool
 	status                                  *string
 	duplicate_operation_id                  *string
 	platform                                *string
@@ -22923,6 +22924,42 @@ func (m *GroupMutation) OldIsExclusive(ctx context.Context) (v bool, err error) 
 // ResetIsExclusive resets all changes to the "is_exclusive" field.
 func (m *GroupMutation) ResetIsExclusive() {
 	m.is_exclusive = nil
+}
+
+// SetIsActivityGroup sets the "is_activity_group" field.
+func (m *GroupMutation) SetIsActivityGroup(b bool) {
+	m.is_activity_group = &b
+}
+
+// IsActivityGroup returns the value of the "is_activity_group" field in the mutation.
+func (m *GroupMutation) IsActivityGroup() (r bool, exists bool) {
+	v := m.is_activity_group
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsActivityGroup returns the old "is_activity_group" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldIsActivityGroup(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsActivityGroup is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsActivityGroup requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsActivityGroup: %w", err)
+	}
+	return oldValue.IsActivityGroup, nil
+}
+
+// ResetIsActivityGroup resets all changes to the "is_activity_group" field.
+func (m *GroupMutation) ResetIsActivityGroup() {
+	m.is_activity_group = nil
 }
 
 // SetStatus sets the "status" field.
@@ -26193,7 +26230,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 70)
+	fields := make([]string, 0, 71)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26229,6 +26266,9 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.is_exclusive != nil {
 		fields = append(fields, group.FieldIsExclusive)
+	}
+	if m.is_activity_group != nil {
+		fields = append(fields, group.FieldIsActivityGroup)
 	}
 	if m.status != nil {
 		fields = append(fields, group.FieldStatus)
@@ -26436,6 +26476,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.PeakRateMultiplier()
 	case group.FieldIsExclusive:
 		return m.IsExclusive()
+	case group.FieldIsActivityGroup:
+		return m.IsActivityGroup()
 	case group.FieldStatus:
 		return m.Status()
 	case group.FieldDuplicateOperationID:
@@ -26585,6 +26627,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldPeakRateMultiplier(ctx)
 	case group.FieldIsExclusive:
 		return m.OldIsExclusive(ctx)
+	case group.FieldIsActivityGroup:
+		return m.OldIsActivityGroup(ctx)
 	case group.FieldStatus:
 		return m.OldStatus(ctx)
 	case group.FieldDuplicateOperationID:
@@ -26793,6 +26837,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetIsExclusive(v)
+		return nil
+	case group.FieldIsActivityGroup:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsActivityGroup(v)
 		return nil
 	case group.FieldStatus:
 		v, ok := value.(string)
@@ -27746,6 +27797,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldIsExclusive:
 		m.ResetIsExclusive()
+		return nil
+	case group.FieldIsActivityGroup:
+		m.ResetIsActivityGroup()
 		return nil
 	case group.FieldStatus:
 		m.ResetStatus()

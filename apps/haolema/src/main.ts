@@ -52,10 +52,10 @@ root.innerHTML = `
       </div>
     </section>
     <div class="sidebar-mount" data-mount-sidebar></div>
-    <div data-mount-lottery></div>
-    <div data-mount-drawer></div>
-    <div class="hlm-toast" data-hlm-toast role="status" hidden></div>
   </div>
+  <div data-mount-lottery></div>
+  <div data-mount-drawer></div>
+  <div class="hlm-toast" data-hlm-toast role="status" hidden></div>
 `;
 
 const initialScene: AppTab = boot.tab === "workstation" ? "workstation" : "office";

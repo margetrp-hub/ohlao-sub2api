@@ -182,6 +182,20 @@ func (_c *GroupCreate) SetNillableIsExclusive(v *bool) *GroupCreate {
 	return _c
 }
 
+// SetIsActivityGroup sets the "is_activity_group" field.
+func (_c *GroupCreate) SetIsActivityGroup(v bool) *GroupCreate {
+	_c.mutation.SetIsActivityGroup(v)
+	return _c
+}
+
+// SetNillableIsActivityGroup sets the "is_activity_group" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableIsActivityGroup(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetIsActivityGroup(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *GroupCreate) SetStatus(v string) *GroupCreate {
 	_c.mutation.SetStatus(v)
@@ -1123,6 +1137,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultIsExclusive
 		_c.mutation.SetIsExclusive(v)
 	}
+	if _, ok := _c.mutation.IsActivityGroup(); !ok {
+		v := group.DefaultIsActivityGroup
+		_c.mutation.SetIsActivityGroup(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := group.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -1324,6 +1342,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.IsExclusive(); !ok {
 		return &ValidationError{Name: "is_exclusive", err: errors.New(`ent: missing required field "Group.is_exclusive"`)}
+	}
+	if _, ok := _c.mutation.IsActivityGroup(); !ok {
+		return &ValidationError{Name: "is_activity_group", err: errors.New(`ent: missing required field "Group.is_activity_group"`)}
 	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "Group.status"`)}
@@ -1568,6 +1589,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
 		_node.IsExclusive = value
+	}
+	if value, ok := _c.mutation.IsActivityGroup(); ok {
+		_spec.SetField(group.FieldIsActivityGroup, field.TypeBool, value)
+		_node.IsActivityGroup = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(group.FieldStatus, field.TypeString, value)
@@ -2110,6 +2135,18 @@ func (u *GroupUpsert) SetIsExclusive(v bool) *GroupUpsert {
 // UpdateIsExclusive sets the "is_exclusive" field to the value that was provided on create.
 func (u *GroupUpsert) UpdateIsExclusive() *GroupUpsert {
 	u.SetExcluded(group.FieldIsExclusive)
+	return u
+}
+
+// SetIsActivityGroup sets the "is_activity_group" field.
+func (u *GroupUpsert) SetIsActivityGroup(v bool) *GroupUpsert {
+	u.Set(group.FieldIsActivityGroup, v)
+	return u
+}
+
+// UpdateIsActivityGroup sets the "is_activity_group" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateIsActivityGroup() *GroupUpsert {
+	u.SetExcluded(group.FieldIsActivityGroup)
 	return u
 }
 
@@ -3288,6 +3325,20 @@ func (u *GroupUpsertOne) SetIsExclusive(v bool) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateIsExclusive() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateIsExclusive()
+	})
+}
+
+// SetIsActivityGroup sets the "is_activity_group" field.
+func (u *GroupUpsertOne) SetIsActivityGroup(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetIsActivityGroup(v)
+	})
+}
+
+// UpdateIsActivityGroup sets the "is_activity_group" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateIsActivityGroup() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateIsActivityGroup()
 	})
 }
 
@@ -4790,6 +4841,20 @@ func (u *GroupUpsertBulk) SetIsExclusive(v bool) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateIsExclusive() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateIsExclusive()
+	})
+}
+
+// SetIsActivityGroup sets the "is_activity_group" field.
+func (u *GroupUpsertBulk) SetIsActivityGroup(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetIsActivityGroup(v)
+	})
+}
+
+// UpdateIsActivityGroup sets the "is_activity_group" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateIsActivityGroup() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateIsActivityGroup()
 	})
 }
 

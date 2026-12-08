@@ -110,6 +110,11 @@ func IsExclusive(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldIsExclusive, v))
 }
 
+// IsActivityGroup applies equality check predicate on the "is_activity_group" field. It's identical to IsActivityGroupEQ.
+func IsActivityGroup(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldIsActivityGroup, v))
+}
+
 // Status applies equality check predicate on the "status" field. It's identical to StatusEQ.
 func Status(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldStatus, v))
@@ -853,6 +858,16 @@ func IsExclusiveEQ(v bool) predicate.Group {
 // IsExclusiveNEQ applies the NEQ predicate on the "is_exclusive" field.
 func IsExclusiveNEQ(v bool) predicate.Group {
 	return predicate.Group(sql.FieldNEQ(FieldIsExclusive, v))
+}
+
+// IsActivityGroupEQ applies the EQ predicate on the "is_activity_group" field.
+func IsActivityGroupEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldIsActivityGroup, v))
+}
+
+// IsActivityGroupNEQ applies the NEQ predicate on the "is_activity_group" field.
+func IsActivityGroupNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldIsActivityGroup, v))
 }
 
 // StatusEQ applies the EQ predicate on the "status" field.

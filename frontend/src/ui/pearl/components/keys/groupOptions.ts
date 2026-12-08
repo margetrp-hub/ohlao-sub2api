@@ -13,13 +13,13 @@ export type KeyGroupOption = {
   peakEnd: string
   peakRateMultiplier: number
   subscriptionType: SubscriptionType
+  isActivity?: boolean
 }
 
 export const ACTIVITY_PLATFORM_KEY = 'activity'
-const ACTIVITY_GROUP_RE = /(活动|特价|特惠|限时|福利|免费|promo|event|bonus|free)/i
 
-export function isActivityGroup(group: Pick<KeyGroupOption, 'label' | 'description'>): boolean {
-  return ACTIVITY_GROUP_RE.test(group.label || '') || ACTIVITY_GROUP_RE.test(group.description || '')
+export function isActivityGroup(group: Pick<KeyGroupOption, 'isActivity'>): boolean {
+  return Boolean(group.isActivity)
 }
 
 export function availablePlatforms(groups: readonly KeyGroupOption[]) {

@@ -66,9 +66,10 @@ describe('platform-first key group menu', () => {
     expect(view.find('.platform-list').exists()).toBe(true)
   })
 
-  it('adds 活动平台 category at top for promo groups and still emits real option.platform', async () => {
+  it('adds 活动平台 category at top only for explicitly marked activity groups and still emits real option.platform', async () => {
     const promoGroups: KeyGroupOption[] = [
-      { value: 21, label: '福利特惠专线', platform: 'anthropic', description: '限时活动优惠', rate: 0.2, userRate: null, peakRateEnabled: false, peakStart: '', peakEnd: '', peakRateMultiplier: 1, subscriptionType: 'standard' },
+      { value: 21, label: '福利特惠专线', platform: 'anthropic', description: '限时活动优惠', rate: 0.2, userRate: null, peakRateEnabled: false, peakStart: '', peakEnd: '', peakRateMultiplier: 1, subscriptionType: 'standard', isActivity: true },
+      { value: 22, label: '未勾选的活动字样分组', platform: 'grok', description: '免费说明但未勾选', rate: 0.5, userRate: null, peakRateEnabled: false, peakStart: '', peakEnd: '', peakRateMultiplier: 1, subscriptionType: 'standard', isActivity: false },
       ...groups,
     ]
     wrapper = mount(KeyGroupMenu, {
@@ -80,6 +81,7 @@ describe('platform-first key group menu', () => {
     const platformTexts = wrapper.findAll('.platform-list>button').map(button => button.text())
     expect(platformTexts[0]).toBe('活动平台1')
     expect(platformTexts).toContain('Anthropic1')
+    expect(platformTexts).toContain('Grok1')
     await wrapper.get('.platform-list>button').trigger('click')
     expect(wrapper.findAll('.group-list>button')).toHaveLength(1)
     await wrapper.get('.group-list>button').trigger('click')

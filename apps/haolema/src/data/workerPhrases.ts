@@ -160,3 +160,69 @@ export function randomWorkerPhrase(
   if (phrases[index] === previous) index = (index + 1) % phrases.length;
   return phrases[index];
 }
+
+const POKE_LINES: Record<HorseMode, readonly string[]> = {
+  working: [
+    "别戳啦，正在认真跑请求呢！",
+    "收到拍拍，Token 产出效率 +1%！",
+    "手感不错，这波报错率稳稳压住！",
+    "我这工位风水最好，点我准没错！",
+  ],
+  overdrive: [
+    "键盘冒烟中！别打断我的连击节奏！",
+    "算力全开中——这周榜一我先预定啦！",
+    "风扇三千转，谢谢老板的灵魂一戳！",
+    "并发拉满了，谁都别想抢我卡位！",
+  ],
+  gaming: [
+    "嘘！只是在给显卡做压力测试！",
+    "吓我一跳，差点以为老板站身后！",
+    "马上切回代码……打完这回合就干活！",
+    "耳机只是降噪用，真没在偷偷摸鱼！",
+  ],
+  sleep: [
+    "唔……谁在戳我？马上醒来跑脚本！",
+    "Zzz… 接口回包我就起床，先别催~",
+    "被拍醒了！让我喝口咖啡继续搬砖！",
+    "只是闭眼梳理架构，绝不是在打瞌睡！",
+  ],
+};
+
+const SELF_POKE_LINES: readonly string[] = [
+  "给自己打打气！今天也要全速冲榜！",
+  "双击工位还能进专属工作台摸鱼练习哦~",
+  "自家小马状态满格，咖啡续杯继续卷！",
+];
+
+const COMBO_POKE_LINES: readonly string[] = [
+  "连戳这么多次，马毛都要被撸秃啦！",
+  "手速这么快，快去工作台打破记录吧！",
+  "连击触发！算力幸运值悄悄上升了~",
+];
+
+const CHEER_LINES: readonly string[] = [
+  "收到应援！马力全开冲向前三！",
+  "能量加满！今天的账单由我来扛！",
+  "感谢助威！这条通道稳得像老狗！",
+  "士气暴涨！报错退散，延迟归零！",
+];
+
+export function randomPokePhrase(
+  mode: HorseMode,
+  isSelf: boolean,
+  combo: number,
+  random: () => number = Math.random,
+): string {
+  if (combo >= 5) {
+    return COMBO_POKE_LINES[Math.floor(random() * COMBO_POKE_LINES.length) % COMBO_POKE_LINES.length];
+  }
+  if (isSelf && random() < 0.45) {
+    return SELF_POKE_LINES[Math.floor(random() * SELF_POKE_LINES.length) % SELF_POKE_LINES.length];
+  }
+  const pool = POKE_LINES[mode] ?? POKE_LINES.working;
+  return pool[Math.floor(random() * pool.length) % pool.length];
+}
+
+export function randomCheerPhrase(random: () => number = Math.random): string {
+  return CHEER_LINES[Math.floor(random() * CHEER_LINES.length) % CHEER_LINES.length];
+}

@@ -153,12 +153,20 @@
             >
           </template>
 
-          <template #cell-is_exclusive="{ value }">
-            <span :class="['badge', value ? 'badge-primary' : 'badge-gray']">
-              {{
-                value ? t("admin.groups.exclusive") : t("admin.groups.public")
-              }}
-            </span>
+          <template #cell-is_exclusive="{ value, row }">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span :class="['badge', value ? 'badge-primary' : 'badge-gray']">
+                {{
+                  value ? t("admin.groups.exclusive") : t("admin.groups.public")
+                }}
+              </span>
+              <span
+                v-if="row.is_activity_group"
+                class="badge bg-amber-500/15 text-amber-600 dark:text-amber-400"
+              >
+                {{ t("admin.groups.activityBadge") }}
+              </span>
+            </div>
           </template>
 
           <template #cell-account_count="{ row }">
@@ -494,6 +502,17 @@
                   ? t("admin.groups.exclusive")
                   : t("admin.groups.public")
               }}
+            </span>
+          </div>
+        </div>
+        <div>
+          <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ t("admin.groups.activityGroup") }}
+          </label>
+          <div class="flex items-center gap-3">
+            <Toggle v-model="createForm.is_activity_group" />
+            <span class="text-sm text-gray-500 dark:text-gray-400">
+              {{ t("admin.groups.activityGroupHint") }}
             </span>
           </div>
         </div>
@@ -2071,6 +2090,17 @@
                   ? t("admin.groups.exclusive")
                   : t("admin.groups.public")
               }}
+            </span>
+          </div>
+        </div>
+        <div>
+          <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            {{ t("admin.groups.activityGroup") }}
+          </label>
+          <div class="flex items-center gap-3">
+            <Toggle v-model="editForm.is_activity_group" />
+            <span class="text-sm text-gray-500 dark:text-gray-400">
+              {{ t("admin.groups.activityGroupHint") }}
             </span>
           </div>
         </div>
@@ -4672,6 +4702,7 @@ const createForm = reactive({
   platform: "anthropic" as GroupPlatform,
   rate_multiplier: 1.0,
   is_exclusive: false,
+  is_activity_group: false,
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
   weekly_limit_usd: null as number | null,
@@ -5038,6 +5069,7 @@ const editForm = reactive({
   platform: "anthropic" as GroupPlatform,
   rate_multiplier: 1.0,
   is_exclusive: false,
+  is_activity_group: false,
   status: "active" as "active" | "inactive",
   subscription_type: "standard" as SubscriptionType,
   daily_limit_usd: null as number | null,
@@ -5541,6 +5573,7 @@ const closeCreateModal = () => {
   createForm.platform = "anthropic";
   createForm.rate_multiplier = 1.0;
   createForm.is_exclusive = false;
+  createForm.is_activity_group = false;
   createForm.subscription_type = "standard";
   createForm.daily_limit_usd = null;
   createForm.weekly_limit_usd = null;
@@ -5837,6 +5870,7 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.platform = group.platform;
   editForm.rate_multiplier = group.rate_multiplier;
   editForm.is_exclusive = group.is_exclusive;
+  editForm.is_activity_group = Boolean(group.is_activity_group);
   editForm.status = group.status;
   editForm.subscription_type = group.subscription_type || "standard";
   editForm.daily_limit_usd = group.daily_limit_usd;

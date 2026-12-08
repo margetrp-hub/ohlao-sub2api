@@ -1,19 +1,31 @@
-import { CheckCircle2, Coffee, Sparkles } from "lucide";
+import { CheckCircle2, Coffee, Hand, Sparkles, X } from "lucide";
 import { escapeHTML, icon } from "../components/icons";
 import { formatTokens } from "../core/runtime";
 import type { AppState } from "../core/store";
 import type { NetbarCanvas } from "../engine/netbar/NetbarCanvas";
-import type { AppTab, Player } from "../types";
+import type { AppTab, HorseMode, Player } from "../types";
+
+const HORSE_MODE_LABEL: Record<HorseMode, string> = {
+  working: "搬砖中",
+  overdrive: "暴走冲榜",
+  gaming: "偷打游戏",
+  sleep: "挂机打盹",
+};
 
 export class OfficeView {
   private stage: NetbarCanvas | null = null;
   private hostEl: HTMLElement | null = null;
+  private popoverEl: HTMLElement | null = null;
   private latestPlayers: Player[] = [];
   private latestSelectedRank = 1;
+  private latestKudosDoneToday = false;
+  private popoverRank: number | null = null;
+  private popoverAnchor: { xPct: number; yPct: number } = { xPct: 50, yPct: 48 };
   private lastPlayersSig = "";
   private lastSelected = -1;
   private lastDockSig = "";
   private mounted = false;
+  private keyListener?: (e: KeyboardEvent) => void;
 
   constructor(
     private readonly mount: HTMLElement,
@@ -48,12 +60,22 @@ export class OfficeView {
       this.mounted = true;
       this.mount.innerHTML = `
         <section class="office-view">
-          <div class="office-canvas-wrap" data-netbar-stage></div>
-          <div class="office-stage-fallback" data-netbar-err hidden></div>
+          <div class="office-canvas-wrap">
+            <div class="office-stage-host" data-netbar-stage></div>
+            <div class="office-stage-fallback" data-netbar-err hidden></div>
+            <div class="horse-interact-card" data-horse-popover hidden></div>
+          </div>
           <div class="office-bottom-dock" data-office-dock></div>
         </section>
       `;
       this.hostEl = this.mount.querySelector("[data-netbar-stage]");
+      this.popoverEl = this.mount.querySelector("[data-horse-popover]");
+      this.keyListener = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && this.popoverRank !== null) {
+          this.closeHorsePopover();
+        }
+      };
+      window.addEventListener("keydown", this.keyListener);
       void this.bootStage();
     }
 
@@ -72,6 +94,10 @@ export class OfficeView {
       ? Number(eng?.stationKudos?.[String(selectedPlayer.userId)] ?? 0)
       : 0;
     const kudosDoneToday = Boolean(eng?.kudosGivenToday);
+    this.latestKudosDoneToday = kudosDoneToday;
+    if (this.popoverRank !== null) {
+      this.renderHorsePopover();
+    }
     const canKudosTarget = Boolean(
       selectedPlayer?.userId &&
         Number(selectedPlayer.userId) > 0 &&
@@ -153,11 +179,100 @@ export class OfficeView {
     this.stage?.destroy();
     this.stage = null;
     this.hostEl = null;
+    this.popoverEl = null;
+    this.popoverRank = null;
+    if (this.keyListener) {
+      window.removeEventListener("keydown", this.keyListener);
+      this.keyListener = undefined;
+    }
     this.mounted = false;
     this.lastPlayersSig = "";
     this.lastSelected = -1;
     this.lastDockSig = "";
     this.mount.innerHTML = "";
+  }
+
+  private closeHorsePopover(): void {
+    this.popoverRank = null;
+    if (this.popoverEl) {
+      this.popoverEl.hidden = true;
+      this.popoverEl.innerHTML = "";
+    }
+  }
+
+  private renderHorsePopover(): void {
+    if (!this.popoverEl) return;
+    if (this.popoverRank === null) {
+      this.popoverEl.hidden = true;
+      return;
+    }
+    const player = this.latestPlayers.find((p) => p.rank === this.popoverRank);
+    if (!player) {
+      this.closeHorsePopover();
+      return;
+    }
+    const kudosDoneToday = this.latestKudosDoneToday;
+    const canKudos = Boolean(player.userId && Number(player.userId) > 0 && !player.self && !kudosDoneToday);
+    const modeLabel = HORSE_MODE_LABEL[player.mode] ?? player.mode;
+
+    this.popoverEl.hidden = false;
+    this.popoverEl.style.left = `${this.popoverAnchor.xPct}%`;
+    this.popoverEl.style.top = `${this.popoverAnchor.yPct}%`;
+    this.popoverEl.innerHTML = `
+      <div class="horse-card-head">
+        <div class="horse-card-ident">
+          <span class="dock-rank">#${String(player.rank).padStart(2, "0")}</span>
+          <strong>${escapeHTML(player.name)}</strong>
+        </div>
+        <button type="button" class="horse-card-close" data-horse-close aria-label="关闭互动菜单">${icon(X, 13)}</button>
+      </div>
+      <div class="horse-card-meta">
+        <span>${escapeHTML(player.title)} · ${formatTokens(player.tokens)}</span>
+        <span class="horse-card-state">${escapeHTML(modeLabel)}</span>
+      </div>
+      <div class="horse-card-actions">
+        <button type="button" class="horse-card-btn" data-horse-poke>
+          ${icon(Hand, 12)}
+          <span>拍拍马头</span>
+        </button>
+        <button type="button" class="horse-card-btn is-primary" data-horse-cheer>
+          ${icon(Sparkles, 12)}
+          <span>加油助威</span>
+        </button>
+        ${
+          player.self
+            ? `<button type="button" class="horse-card-btn is-primary" data-horse-workstation><span>进入工位</span></button>`
+            : `<button type="button" class="horse-card-btn ${kudosDoneToday ? "is-done" : ""}" data-horse-kudos ${canKudos ? "" : "disabled"}>
+                ${icon(Coffee, 12)}
+                <span>${kudosDoneToday ? "已请咖啡" : "请咖啡 +2分"}</span>
+              </button>`
+        }
+      </div>
+    `;
+
+    this.popoverEl.querySelector("[data-horse-close]")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.closeHorsePopover();
+    });
+    this.popoverEl.querySelector("[data-horse-poke]")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.stage?.interactStation(player.rank, "poke");
+    });
+    this.popoverEl.querySelector("[data-horse-cheer]")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.stage?.interactStation(player.rank, "cheer");
+    });
+    this.popoverEl.querySelector("[data-horse-workstation]")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.closeHorsePopover();
+      this.handlers.onNavigateTab("workstation");
+    });
+    this.popoverEl.querySelector("[data-horse-kudos]")?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (!player.userId || !canKudos) return;
+      this.handlers.onSendKudos(Number(player.userId), player.rank, player.name);
+      this.closeHorsePopover();
+    });
   }
 
   private async bootStage(): Promise<void> {
@@ -175,6 +290,12 @@ export class OfficeView {
     const instance = new NetbarCanvas(this.hostEl, {
       onPlayerSelect: (player) => this.handlers.onPlayerSelect(player),
       onBossHit: (hits) => this.handlers.onBossHit(hits),
+      onStationInteract: (player, anchor) => {
+        this.popoverRank = player.rank;
+        this.popoverAnchor = anchor;
+        this.renderHorsePopover();
+      },
+      onStageBlankClick: () => this.closeHorsePopover(),
       onEnterWorkstation: () => this.handlers.onNavigateTab("workstation"),
       onError: (msg) => {
         const errEl = this.mount.querySelector<HTMLElement>("[data-netbar-err]");

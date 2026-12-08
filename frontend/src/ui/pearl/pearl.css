@@ -232,6 +232,9 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
   .pearl-header-appearance { grid-row: 1; grid-column: 2; padding-left: 6px; }
   .pearl-breadcrumb > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 }
+@media (min-width: 1024px) {
+  .pearl-shell:has(.game-frame) { height: 100dvh; max-height: 100dvh; overflow: hidden; }
+}
 @media (max-width: 1023px) { .pearl-shell,.pearl-shell.pearl-nav-collapsed { display: block; } .pearl-sidebar,.pearl-desktop-toggle { display: none; } .pearl-mobile-toggle { display: inline-flex; } html[data-ui-theme='pearl'] { --content-inset: 20px; } }
 @media (max-width: 550px) { html[data-ui-theme='pearl'] { --content-inset: 14px; --panel-inset: 16px; } .pearl-main { padding-top: 14px; } .pearl-header { padding-block: 6px; } .pearl-header-context { gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { .pearl-shell *,.pearl-ui * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

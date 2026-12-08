@@ -966,6 +966,9 @@ export default {
       },
       exclusive: '专属',
       exclusiveHint: '专属分组，可以手动指定给特定用户',
+      activityGroup: '归入活动平台',
+      activityGroupHint: '开启后，该分组将在用户端 API 密钥「选择平台 → 活动平台」分类中展示',
+      activityBadge: '活动',
       exclusiveTooltip: {
         title: '什么是专属分组？',
         description:

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { randomCheerPhrase, randomPokePhrase } from "../data/workerPhrases";
 import { computeNetbarLayout, WORLD } from "../engine/netbar/manifest";
 import {
   computeAdaptiveHallMetrics,
@@ -99,5 +100,15 @@ describe("NetbarCanvas adaptive hall metrics & desk nameplate fitting", () => {
     const ultraLongName = fitCanvasLabel(fakeCtx, "凌晨三点半依然坚持全速冲榜的算力特攻队", 326, 44, 28);
     expect(ultraLongName.fontPx).toBe(28);
     expect(ultraLongName.text.endsWith("…")).toBe(true);
+  });
+
+  it("produces lively horse poke and cheer reaction phrases across modes and combos", () => {
+    for (const mode of ["working", "overdrive", "gaming", "sleep"] as const) {
+      expect(randomPokePhrase(mode, false, 1, () => 0.1).length).toBeGreaterThan(2);
+    }
+    const comboLine = randomPokePhrase("working", false, 5, () => 0);
+    expect(comboLine.length).toBeGreaterThan(2);
+    expect(comboLine).toMatch(/连戳|手速|连击/);
+    expect(randomCheerPhrase(() => 0).length).toBeGreaterThan(2);
   });
 });
