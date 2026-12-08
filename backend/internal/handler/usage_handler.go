@@ -73,7 +73,18 @@ func NewUsageHandler(
 // userUsageLogs 将使用记录转换为普通用户 DTO。对于所属渠道开启了
 // "向用户显示实际响应模型"的记录，额外填充 response_model。
 // 渠道开关一次性从渠道内存缓存中批量读取，不产生额外数据库查询。
-func (h *UsageHandler) userUsageLogs(c *gin.Context, records []service.UsageLog) []dto.UsageLog {
+func (h *UsageHandler) userUsageLogs(c *gin.Context, records []service.UsageLog) ([]dto.UsageLog, error) {
+	if h.apiKeyService != nil && len(records) > 0 {
+		if subject, ok := middleware2.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 {
+			cloned := make([]service.UsageLog, len(records))
+			copy(cloned, records)
+			if err := h.apiKeyService.EnrichUsageLogsForUser(c.Request.Context(), subject.UserID, cloned); err != nil {
+				return nil, err
+			}
+			records = cloned
+		}
+	}
+
 	var exposed map[int64]bool
 	if h.channelService != nil && len(records) > 0 {
 		seen := make(map[int64]struct{}, 2)
@@ -101,7 +112,7 @@ func (h *UsageHandler) userUsageLogs(c *gin.Context, records []service.UsageLog)
 		}
 		out = append(out, *item)
 	}
-	return out
+	return out, nil
 }
 
 func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) (*userUsageFilters, bool) {
@@ -289,7 +300,12 @@ func (h *UsageHandler) List(c *gin.Context) {
 		return
 	}
 
-	response.Paginated(c, h.userUsageLogs(c, records), result.Total, page, pageSize)
+	items, err := h.userUsageLogs(c, records)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Paginated(c, items, result.Total, page, pageSize)
 }
 
 // ListErrors handles listing the current user's failed requests (redacted).
@@ -433,7 +449,12 @@ func (h *UsageHandler) GetByID(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, &h.userUsageLogs(c, []service.UsageLog{*record})[0])
+	items, err := h.userUsageLogs(c, []service.UsageLog{*record})
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, &items[0])
 }
 
 // Stats handles getting usage statistics
@@ -603,6 +624,15 @@ func (h *UsageHandler) DashboardSnapshotV2(c *gin.Context) {
 		if err != nil {
 			response.ErrorFrom(c, err)
 			return
+		}
+		if h.apiKeyService != nil && parsed.Filters.UserID > 0 && len(groups) > 0 {
+			if views, isSub, subErr := h.apiKeyService.GetSubsiteGroupViewsForUser(c.Request.Context(), parsed.Filters.UserID); subErr == nil && isSub {
+				for i := range groups {
+					if view, ok := views[groups[i].GroupID]; ok && strings.TrimSpace(view.DisplayName) != "" {
+						groups[i].GroupName = view.DisplayName
+					}
+				}
+			}
 		}
 		resp["groups"] = userGroupStatsFromUsageStats(groups)
 	}

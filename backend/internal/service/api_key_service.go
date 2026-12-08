@@ -735,6 +735,9 @@ func (s *APIKeyService) List(ctx context.Context, userID int64, params paginatio
 		return nil, nil, fmt.Errorf("list api keys: %w", err)
 	}
 	s.fillCurrentConcurrency(ctx, keys)
+	if err := s.EnrichAPIKeysForUser(ctx, userID, keys); err != nil {
+		return nil, nil, fmt.Errorf("enrich api keys for subsite: %w", err)
+	}
 	return keys, pagination, nil
 }
 
@@ -750,7 +753,11 @@ func (s *APIKeyService) listByCurrentConcurrency(ctx context.Context, userID int
 	}
 	s.fillCurrentConcurrency(ctx, keys)
 	sortAPIKeysByCurrentConcurrency(keys, params.NormalizedSortOrder(pagination.SortOrderDesc))
-	return paginateAPIKeys(keys, params), apiKeyPaginationResult(int64(len(keys)), params), nil
+	paged := paginateAPIKeys(keys, params)
+	if err := s.EnrichAPIKeysForUser(ctx, userID, paged); err != nil {
+		return nil, nil, fmt.Errorf("enrich api keys for subsite: %w", err)
+	}
+	return paged, apiKeyPaginationResult(int64(len(keys)), params), nil
 }
 
 func normalizedAPIKeySortBy(sortBy string) string {
@@ -1198,12 +1205,125 @@ type BillingGroupInfo struct {
 
 // GetBillingGroupInfo loads display text only when requested by the billing endpoint.
 func (s *APIKeyService) GetBillingGroupInfo(ctx context.Context, groupID int64, language string) (*BillingGroupInfo, error) {
+	return s.GetBillingGroupInfoForUser(ctx, 0, groupID, language)
+}
+
+// GetBillingGroupInfoForUser loads display text for the billing endpoint and applies
+// subsite custom display name/description when userID belongs to a subsite.
+func (s *APIKeyService) GetBillingGroupInfoForUser(ctx context.Context, userID, groupID int64, language string) (*BillingGroupInfo, error) {
 	group, err := s.groupRepo.GetByIDLite(ctx, groupID)
 	if err != nil {
 		return nil, err
 	}
-	name, description := group.I18n.Localize(language, group.Name, group.Description)
+	cp := *group
+	if s.subsiteService != nil && userID > 0 {
+		if _, res, isSub := s.subsiteService.ResolveBillingPresentationForUser(ctx, userID, groupID, cp.RateMultiplier); isSub && res != nil {
+			if strings.TrimSpace(res.DisplayName) != "" {
+				cp.Name = res.DisplayName
+			}
+			if res.HasCustomDescription || strings.TrimSpace(res.Description) != "" {
+				cp.Description = res.Description
+			}
+			if res.HasCustomDisplayName || res.HasCustomDescription {
+				cp.I18n = stripGroupI18nOverrides(cp.I18n, res.HasCustomDisplayName, res.HasCustomDescription)
+			}
+		}
+	}
+	name, description := cp.I18n.Localize(language, cp.Name, cp.Description)
 	return &BillingGroupInfo{Name: name, Description: description}, nil
+}
+
+// ResolveBillingBaseGroupRateForUser returns the base group rate multiplier that should be
+// presented to the user in billing metadata. For subsite downstream users, this returns the
+// subsite's standard selling rate rather than the platform/main-site base rate.
+func (s *APIKeyService) ResolveBillingBaseGroupRateForUser(ctx context.Context, userID, groupID int64, fallbackGroupRate float64) float64 {
+	if s == nil || s.subsiteService == nil || userID <= 0 || groupID <= 0 {
+		return fallbackGroupRate
+	}
+	rate, _, isSub := s.subsiteService.ResolveBillingPresentationForUser(ctx, userID, groupID, fallbackGroupRate)
+	if !isSub {
+		return fallbackGroupRate
+	}
+	return rate
+}
+
+// EnrichAPIKeyForUser replaces an API key's embedded Group with a cloned, subsite-isolated
+// presentation (subsite standard rate, custom display name/description) for subsite users.
+func (s *APIKeyService) EnrichAPIKeyForUser(ctx context.Context, userID int64, key *APIKey) error {
+	if s == nil || s.subsiteService == nil || key == nil || key.Group == nil || userID <= 0 {
+		return nil
+	}
+	cp := *key.Group
+	key.Group = &cp
+	_, err := s.subsiteService.EnrichGroupsForUserInPlace(ctx, userID, []*Group{key.Group})
+	return err
+}
+
+// EnrichAPIKeysForUser clones and rewrites embedded Group objects on a slice of API keys
+// for subsite users in a single lookup.
+func (s *APIKeyService) EnrichAPIKeysForUser(ctx context.Context, userID int64, keys []APIKey) error {
+	if s == nil || s.subsiteService == nil || len(keys) == 0 || userID <= 0 {
+		return nil
+	}
+	groupPtrs := make([]*Group, 0, len(keys))
+	for i := range keys {
+		if keys[i].Group != nil {
+			cp := *keys[i].Group
+			keys[i].Group = &cp
+			groupPtrs = append(groupPtrs, keys[i].Group)
+		}
+	}
+	if len(groupPtrs) == 0 {
+		return nil
+	}
+	_, err := s.subsiteService.EnrichGroupsForUserInPlace(ctx, userID, groupPtrs)
+	return err
+}
+
+// EnrichUsageLogsForUser clones and rewrites embedded Group objects on usage logs (and their
+// nested API keys) for subsite users so main-site base rates/names are never exposed.
+func (s *APIKeyService) EnrichUsageLogsForUser(ctx context.Context, userID int64, logs []UsageLog) error {
+	if s == nil || s.subsiteService == nil || len(logs) == 0 || userID <= 0 {
+		return nil
+	}
+	groupPtrs := make([]*Group, 0, len(logs))
+	for i := range logs {
+		if logs[i].Group != nil {
+			cp := *logs[i].Group
+			logs[i].Group = &cp
+			groupPtrs = append(groupPtrs, logs[i].Group)
+		}
+		if logs[i].APIKey != nil && logs[i].APIKey.Group != nil {
+			keyCopy := *logs[i].APIKey
+			groupCopy := *keyCopy.Group
+			keyCopy.Group = &groupCopy
+			logs[i].APIKey = &keyCopy
+			groupPtrs = append(groupPtrs, keyCopy.Group)
+		}
+	}
+	if len(groupPtrs) == 0 {
+		return nil
+	}
+	_, err := s.subsiteService.EnrichGroupsForUserInPlace(ctx, userID, groupPtrs)
+	return err
+}
+
+// GetSubsiteGroupViewsForUser returns the subsite group presentation map when userID
+// belongs to a subsite; main-site users get (nil, false, nil).
+func (s *APIKeyService) GetSubsiteGroupViewsForUser(ctx context.Context, userID int64) (map[int64]SubsiteGroupConfigView, bool, error) {
+	if s == nil || s.subsiteService == nil || userID <= 0 {
+		return nil, false, nil
+	}
+	return s.subsiteService.GetSubsiteGroupViewsForUser(ctx, userID)
+}
+
+// GetSubsiteGroupViewsForSubsite returns the subsite group presentation map for an
+// anonymous visitor on a subsite domain.
+func (s *APIKeyService) GetSubsiteGroupViewsForSubsite(ctx context.Context, subsiteID int64) (map[int64]SubsiteGroupConfigView, error) {
+	if s == nil || s.subsiteService == nil || subsiteID <= 0 {
+		return nil, nil
+	}
+	return s.subsiteService.GetSubsiteGroupViewsForSubsite(ctx, subsiteID)
 }
 
 // GetAvailableGroups 获取用户有权限绑定的分组列表
@@ -1243,7 +1363,11 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 		}
 	}
 	if s.subsiteService != nil {
-		if enriched, isSub, subErr := s.subsiteService.FilterAndEnrichGroupsForUser(ctx, userID, availableGroups); subErr == nil && isSub {
+		enriched, isSub, subErr := s.subsiteService.FilterAndEnrichGroupsForUser(ctx, userID, availableGroups)
+		if isSub {
+			if subErr != nil {
+				return nil, fmt.Errorf("filter subsite available groups: %w", subErr)
+			}
 			if s.subsiteSelfOperatedService != nil {
 				if soGroups, soErr := s.subsiteSelfOperatedService.ListEnabledSelfOperatedGroupsForUser(ctx, userID); soErr == nil && len(soGroups) > 0 {
 					enriched = append(enriched, soGroups...)
@@ -1307,16 +1431,10 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 // 返回 map[groupID]rateMultiplier
 func (s *APIKeyService) GetUserGroupRates(ctx context.Context, userID int64) (map[int64]float64, error) {
 	if s.subsiteService != nil {
-		if rates, isSub, err := s.subsiteService.GetEffectiveGroupRatesForUser(ctx, userID); err == nil && isSub {
-			if s.subsiteSelfOperatedService != nil {
-				if soGroups, soErr := s.subsiteSelfOperatedService.ListEnabledSelfOperatedGroupsForUser(ctx, userID); soErr == nil {
-					if rates == nil {
-						rates = make(map[int64]float64, len(soGroups))
-					}
-					for i := range soGroups {
-						rates[soGroups[i].ID] = soGroups[i].RateMultiplier
-					}
-				}
+		rates, isSub, err := s.subsiteService.GetCustomGroupRatesForUser(ctx, userID)
+		if isSub {
+			if err != nil {
+				return nil, fmt.Errorf("get subsite custom group rates: %w", err)
 			}
 			return rates, nil
 		}

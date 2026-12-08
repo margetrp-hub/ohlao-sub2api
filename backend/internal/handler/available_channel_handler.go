@@ -152,8 +152,10 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		return
 	}
 	allowedGroupIDs := make(map[int64]struct{}, len(userGroups))
+	userGroupMap := make(map[int64]service.Group, len(userGroups))
 	for i := range userGroups {
 		allowedGroupIDs[userGroups[i].ID] = struct{}{}
+		userGroupMap[userGroups[i].ID] = userGroups[i]
 	}
 
 	channels, err := h.channelService.ListAvailable(c.Request.Context())
@@ -172,6 +174,7 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		if len(visibleGroups) == 0 {
 			continue
 		}
+		applyUserAvailableGroupPresentation(visibleGroups, userGroupMap)
 		localizeUserAvailableGroups(visibleGroups, acceptLanguage)
 		sections := buildPlatformSections(ch, visibleGroups)
 		if len(sections) == 0 {
@@ -253,6 +256,27 @@ func buildSelfOperatedAvailableChannel(userGroups []service.Group, acceptLanguag
 		Description: description,
 		Platforms:   sections,
 	}, true
+}
+
+// applyUserAvailableGroupPresentation 用用户视角（含分站定价、分站展示名与过滤后的 I18n）
+// 覆写渠道分组，防止分站下级用户在可用渠道页看到主站原始倍率或原名。
+func applyUserAvailableGroupPresentation(groups []userAvailableGroup, userGroupMap map[int64]service.Group) {
+	if len(userGroupMap) == 0 {
+		return
+	}
+	for i := range groups {
+		ug, ok := userGroupMap[groups[i].ID]
+		if !ok {
+			continue
+		}
+		if ug.Name != "" {
+			groups[i].Name = ug.Name
+		}
+		groups[i].i18n = ug.I18n
+		if ug.RateMultiplier > 0 {
+			groups[i].RateMultiplier = ug.RateMultiplier
+		}
+	}
 }
 
 // localizeUserAvailableGroups 把分组名称就地换成请求首选语言的版本。

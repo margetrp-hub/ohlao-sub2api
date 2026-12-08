@@ -408,7 +408,9 @@ const sortedModels = computed(() => {
 
 const effectiveRate = computed(() => props.userRateMultiplier ?? props.rateMultiplier)
 const hasCustomRate = computed(
-  () => props.userRateMultiplier != null && props.userRateMultiplier !== props.rateMultiplier
+  () =>
+    props.userRateMultiplier != null &&
+    Math.abs(props.userRateMultiplier - props.rateMultiplier) > 1e-9
 )
 
 function billingMode(m: PlazaModel): BillingMode {

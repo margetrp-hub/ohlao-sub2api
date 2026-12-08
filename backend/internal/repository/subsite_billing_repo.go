@@ -372,6 +372,8 @@ func (r *subsiteRepository) ResolveSubsiteGroupPricing(ctx context.Context, subs
 		       sgc.enabled,
 		       COALESCE(NULLIF(sgc.display_name,''), g.name),
 		       COALESCE(sgc.description, COALESCE(g.description,'')),
+		       (NULLIF(BTRIM(COALESCE(sgc.display_name,'')), '') IS NOT NULL) AS has_custom_display_name,
+		       (NULLIF(BTRIM(COALESCE(sgc.description,'')), '') IS NOT NULL) AS has_custom_description,
 		       sgc.rate_multiplier,
 		       ugr.rate_multiplier
 		FROM subsites s
@@ -382,7 +384,7 @@ func (r *subsiteRepository) ResolveSubsiteGroupPricing(ctx context.Context, subs
 	`, subsiteID, userID, groupID).Scan(
 		&res.SubsiteID, &res.OwnerUserID, &res.SubsiteStatus, &res.MaxMarkupRatio, &res.FreezeDays,
 		&res.Distributable, &rawBaseRate, &discountRate,
-		&sgcEnabled, &displayName, &desc, &sgcRate, &ugrRate,
+		&sgcEnabled, &displayName, &desc, &res.HasCustomDisplayName, &res.HasCustomDescription, &sgcRate, &ugrRate,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -415,9 +417,11 @@ func (r *subsiteRepository) ListEffectiveSubsiteRatesForUser(ctx context.Context
 		       COALESCE(g.subsite_min_rate_multiplier, g.rate_multiplier) AS raw_base_rate,
 		       COALESCE(s.discount_rate, 1.0000)::float8 AS subsite_discount_rate,
 		       s.max_markup_ratio,
-		       COALESCE(sgc.enabled, FALSE) AS enabled,
+		       (g.subsite_id IS NULL AND g.status = 'active' AND g.subscription_type = 'standard' AND g.subsite_distributable = TRUE AND COALESCE(sgc.enabled, FALSE)) AS enabled,
 		       COALESCE(NULLIF(sgc.display_name,''), g.name) AS display_name,
 		       COALESCE(sgc.description, COALESCE(g.description,'')) AS description,
+		       (NULLIF(BTRIM(COALESCE(sgc.display_name,'')), '') IS NOT NULL) AS has_custom_display_name,
+		       (NULLIF(BTRIM(COALESCE(sgc.description,'')), '') IS NOT NULL) AS has_custom_description,
 		       sgc.rate_multiplier,
 		       ugr.rate_multiplier,
 		       COALESCE(sgc.sort_order, 0)
@@ -425,8 +429,11 @@ func (r *subsiteRepository) ListEffectiveSubsiteRatesForUser(ctx context.Context
 		JOIN subsites s ON s.id = $1 AND s.status = 'active'
 		LEFT JOIN subsite_group_configs sgc ON sgc.subsite_id = s.id AND sgc.group_id = g.id
 		LEFT JOIN subsite_user_group_rates ugr ON ugr.subsite_id = s.id AND ugr.user_id = $2 AND ugr.group_id = g.id
-		WHERE g.deleted_at IS NULL AND g.subsite_id IS NULL AND g.status = 'active'
-		  AND g.subscription_type = 'standard' AND g.subsite_distributable = TRUE
+		WHERE g.deleted_at IS NULL AND g.subsite_id IS NULL
+		  AND (
+		      (g.status = 'active' AND g.subscription_type = 'standard' AND g.subsite_distributable = TRUE)
+		      OR sgc.group_id IS NOT NULL
+		  )
 	`, subsiteID, userID)
 	if err != nil {
 		return nil, err
@@ -441,7 +448,8 @@ func (r *subsiteRepository) ListEffectiveSubsiteRatesForUser(ctx context.Context
 		if err := rows.Scan(
 			&view.GroupID, &view.GroupName, &view.Platform,
 			&rawBaseRate, &discountRate, &maxMarkup, &view.Enabled,
-			&view.DisplayName, &view.Description, &sgcRate, &ugrRate, &view.SortOrder,
+			&view.DisplayName, &view.Description, &view.HasCustomDisplayName, &view.HasCustomDescription,
+			&sgcRate, &ugrRate, &view.SortOrder,
 		); err != nil {
 			return nil, err
 		}
@@ -451,14 +459,17 @@ func (r *subsiteRepository) ListEffectiveSubsiteRatesForUser(ctx context.Context
 		}
 		capBase := math.Max(rawBaseRate, view.PlatformBaseRate)
 		view.MaxAllowedRate = service.QuantizeUsageBillingAmount(capBase * maxMarkup)
-		effective := capBase
+		subsiteRate := capBase
 		if sgcRate.Valid && sgcRate.Float64 > 0 {
-			effective = math.Max(view.PlatformBaseRate, sgcRate.Float64)
+			subsiteRate = math.Max(view.PlatformBaseRate, sgcRate.Float64)
 		}
+		view.RateMultiplier = subsiteRate
+		view.EffectiveRateMultiplier = subsiteRate
 		if ugrRate.Valid && ugrRate.Float64 > 0 {
-			effective = math.Max(view.PlatformBaseRate, ugrRate.Float64)
+			customRate := math.Max(view.PlatformBaseRate, ugrRate.Float64)
+			view.UserRateMultiplier = &customRate
+			view.EffectiveRateMultiplier = customRate
 		}
-		view.RateMultiplier = effective
 		out[view.GroupID] = view
 	}
 	return out, rows.Err()

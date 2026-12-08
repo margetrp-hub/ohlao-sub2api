@@ -137,6 +137,8 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	var allowedGroups map[int64]struct{}
 	var restrictPublicGroups bool
 	var userRates map[int64]float64
+	var subsiteViews map[int64]service.SubsiteGroupConfigView
+	var useSubsiteIsolation bool
 	if authed {
 		allowedGroups, restrictPublicGroups, err = h.apiKeyService.GetUserGroupVisibility(c.Request.Context(), subject.UserID)
 		if err != nil {
@@ -144,15 +146,35 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 			response.ErrorFrom(c, err)
 			return
 		}
+		if views, isSub, subErr := h.apiKeyService.GetSubsiteGroupViewsForUser(c.Request.Context(), subject.UserID); isSub {
+			if subErr != nil {
+				// 分站分组定价拿不到时不能回落主站底价，直接报错。
+				response.ErrorFrom(c, subErr)
+				return
+			}
+			subsiteViews = views
+			useSubsiteIsolation = true
+		}
 		userRates, err = h.apiKeyService.GetUserGroupRates(c.Request.Context(), subject.UserID)
 		if err != nil {
 			// 专属倍率仅是展示增强，失败降级为分组默认倍率。
 			slog.Warn("model_plaza_user_rates_failed", "error", err, "user_id", subject.UserID)
 			userRates = nil
 		}
+	} else if tenant, isSub := service.SubsiteTenantFromContext(c.Request.Context()); isSub && tenant != nil && tenant.ID > 0 && h.apiKeyService != nil {
+		views, subErr := h.apiKeyService.GetSubsiteGroupViewsForSubsite(c.Request.Context(), tenant.ID)
+		if subErr != nil {
+			response.ErrorFrom(c, subErr)
+			return
+		}
+		subsiteViews = views
+		useSubsiteIsolation = true
 	}
 
 	visible := filterPlazaVisibleGroups(groups, allowedGroups, restrictPublicGroups)
+	if useSubsiteIsolation {
+		visible = filterAndEnrichSubsitePlazaGroups(visible, subsiteViews)
+	}
 
 	// 广场可匿名访问，分组文案随请求语言变化，提示中间缓存按语言区分。
 	// 追加而非覆盖：CORS 中间件已为具体来源写入 Vary: Origin。
@@ -186,6 +208,25 @@ func filterPlazaVisibleGroups(
 		visible = append(visible, g)
 	}
 	return visible
+}
+
+// filterAndEnrichSubsitePlazaGroups 按分站上架配置裁剪模型广场分组，并用分站标准售价、
+// 自定义名称与描述覆写，避免分站访客或下级用户看到主站未上架分组或主站原始底价。
+func filterAndEnrichSubsitePlazaGroups(
+	groups []service.PlazaGroup,
+	subsiteViews map[int64]service.SubsiteGroupConfigView,
+) []service.PlazaGroup {
+	out := make([]service.PlazaGroup, 0, len(groups))
+	for _, g := range groups {
+		view, ok := subsiteViews[g.ID]
+		if !ok || !view.Enabled {
+			continue
+		}
+		enriched := g
+		service.ApplySubsitePlazaGroupView(&enriched, view)
+		out = append(out, enriched)
+	}
+	return out
 }
 
 // toLocalizedModelPlazaGroups 转换可见分组，并把名称与描述换成请求首选语言的版本。

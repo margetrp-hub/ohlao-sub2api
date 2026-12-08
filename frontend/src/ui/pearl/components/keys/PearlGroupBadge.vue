@@ -18,6 +18,14 @@ const selfOperatedTag = computed(() => {
   if (!props.isSelfOperated) return ''
   return props.selfOperatedFundingMode === 'bonus_only' ? '赠金自营' : '自营'
 })
+const hasCustomRate = computed(
+  () =>
+    props.userRate != null &&
+    props.rate != null &&
+    Number.isFinite(props.userRate) &&
+    Number.isFinite(props.rate) &&
+    Math.abs(props.userRate - props.rate) > 1e-9
+)
 </script>
 
 <template>
@@ -25,7 +33,7 @@ const selfOperatedTag = computed(() => {
     <PlatformIcon v-if="platform.key !== 'unknown'" :platform="platform.iconPlatform" size="sm" aria-hidden="true" />
     <span>{{ name || '未分组' }}</span>
     <small v-if="selfOperatedTag" class="pearl-group-rate">{{ selfOperatedTag }}</small>
-    <small v-if="effectiveRate != null && Number.isFinite(effectiveRate)" class="pearl-group-rate"><s v-if="userRate != null && rate != null && userRate !== rate">{{ rate }}×</s>{{ effectiveRate }}×</small>
+    <small v-if="effectiveRate != null && Number.isFinite(effectiveRate)" class="pearl-group-rate"><s v-if="hasCustomRate">{{ rate }}×</s>{{ effectiveRate }}×</small>
   </span>
 </template>
 

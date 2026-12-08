@@ -25,16 +25,20 @@ type DistributableGroupItem struct {
 }
 
 type SubsiteGroupConfigView struct {
-	GroupID          int64   `json:"group_id"`
-	GroupName        string  `json:"group_name"`
-	Platform         string  `json:"platform"`
-	PlatformBaseRate float64 `json:"platform_base_rate"`
-	MaxAllowedRate   float64 `json:"max_allowed_rate"`
-	Enabled          bool    `json:"enabled"`
-	DisplayName      string  `json:"display_name"`
-	Description      string  `json:"description"`
-	RateMultiplier   float64 `json:"rate_multiplier"`
-	SortOrder        int     `json:"sort_order"`
+	GroupID                 int64    `json:"group_id"`
+	GroupName               string   `json:"group_name"`
+	Platform                string   `json:"platform"`
+	PlatformBaseRate        float64  `json:"platform_base_rate"`
+	MaxAllowedRate          float64  `json:"max_allowed_rate"`
+	Enabled                 bool     `json:"enabled"`
+	DisplayName             string   `json:"display_name"`
+	Description             string   `json:"description"`
+	RateMultiplier          float64  `json:"rate_multiplier"`
+	SortOrder               int      `json:"sort_order"`
+	HasCustomDisplayName    bool     `json:"-"`
+	HasCustomDescription    bool     `json:"-"`
+	UserRateMultiplier      *float64 `json:"-"`
+	EffectiveRateMultiplier float64  `json:"-"`
 }
 
 type BatchGroupDistributionInput struct {
@@ -119,18 +123,20 @@ type SubsiteUsageDailyItem struct {
 }
 
 type SubsiteBillingResolution struct {
-	SubsiteID        int64
-	OwnerUserID      int64
-	SubsiteStatus    string
-	MaxMarkupRatio   float64
-	Distributable    bool
-	GroupEnabled     bool
-	PlatformBaseRate float64
-	SubsiteRate      float64
-	EffectiveRate    float64
-	FreezeDays       int
-	DisplayName      string
-	Description      string
+	SubsiteID            int64
+	OwnerUserID          int64
+	SubsiteStatus        string
+	MaxMarkupRatio       float64
+	Distributable        bool
+	GroupEnabled         bool
+	PlatformBaseRate     float64
+	SubsiteRate          float64
+	EffectiveRate        float64
+	FreezeDays           int
+	DisplayName          string
+	Description          string
+	HasCustomDisplayName bool
+	HasCustomDescription bool
 }
 
 type SubsiteUsageCommissionInput struct {
@@ -624,6 +630,87 @@ func (s *SubsiteService) IsGroupAvailableForUser(ctx context.Context, userID, gr
 	return subsiteResolutionAllowsCustomRate(res), true, nil
 }
 
+func effectiveRateFromSubsiteView(view SubsiteGroupConfigView) float64 {
+	if view.EffectiveRateMultiplier > 0 {
+		return view.EffectiveRateMultiplier
+	}
+	if view.UserRateMultiplier != nil && *view.UserRateMultiplier > 0 {
+		return *view.UserRateMultiplier
+	}
+	return view.RateMultiplier
+}
+
+func stripGroupI18nOverrides(src GroupI18n, stripName, stripDesc bool) GroupI18n {
+	if len(src) == 0 || (!stripName && !stripDesc) {
+		return src
+	}
+	if stripName && stripDesc {
+		return nil
+	}
+	out := make(GroupI18n, len(src))
+	for locale, text := range src {
+		if stripName {
+			text.Name = ""
+		}
+		if stripDesc {
+			text.Description = ""
+		}
+		if text.Name != "" || text.Description != "" {
+			out[locale] = text
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// ApplySubsiteGroupView applies subsite-level presentation (display name, description,
+// and standard subsite selling rate) to g without ever leaking the main-site base rate
+// or mixing user-specific VIP overrides into the base group rate.
+func ApplySubsiteGroupView(g *Group, view SubsiteGroupConfigView) {
+	if g == nil {
+		return
+	}
+	g.Name, g.Description, g.I18n, g.RateMultiplier = applySubsitePresentation(
+		g.Name, g.Description, g.I18n, g.RateMultiplier, view,
+	)
+}
+
+// ApplySubsitePlazaGroupView applies subsite-level presentation to a model-plaza group.
+func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
+	if g == nil {
+		return
+	}
+	g.Name, g.Description, g.I18n, g.RateMultiplier = applySubsitePresentation(
+		g.Name, g.Description, g.I18n, g.RateMultiplier, view,
+	)
+}
+
+func applySubsitePresentation(
+	name, description string,
+	i18n GroupI18n,
+	rateMultiplier float64,
+	view SubsiteGroupConfigView,
+) (string, string, GroupI18n, float64) {
+	customName := view.HasCustomDisplayName ||
+		(strings.TrimSpace(view.DisplayName) != "" && strings.TrimSpace(view.GroupName) != "" && strings.TrimSpace(view.DisplayName) != strings.TrimSpace(view.GroupName))
+	customDesc := view.HasCustomDescription
+	if strings.TrimSpace(view.DisplayName) != "" {
+		name = view.DisplayName
+	}
+	if customDesc || strings.TrimSpace(view.Description) != "" {
+		description = view.Description
+	}
+	if customName || customDesc {
+		i18n = stripGroupI18nOverrides(i18n, customName, customDesc)
+	}
+	if view.RateMultiplier > 0 {
+		rateMultiplier = view.RateMultiplier
+	}
+	return name, description, i18n, rateMultiplier
+}
+
 func (s *SubsiteService) FilterAndEnrichGroupsForUser(ctx context.Context, userID int64, groups []Group) ([]Group, bool, error) {
 	if s == nil || s.repo == nil || userID <= 0 {
 		return groups, false, nil
@@ -646,18 +733,62 @@ func (s *SubsiteService) FilterAndEnrichGroupsForUser(ctx context.Context, userI
 			continue
 		}
 		enriched := g
-		if strings.TrimSpace(view.DisplayName) != "" {
-			enriched.Name = view.DisplayName
-		}
-		if strings.TrimSpace(view.Description) != "" {
-			enriched.Description = view.Description
-		}
-		if view.RateMultiplier > 0 {
-			enriched.RateMultiplier = view.RateMultiplier
-		}
+		ApplySubsiteGroupView(&enriched, view)
 		out = append(out, enriched)
 	}
 	return out, true, nil
+}
+
+// GetSubsiteGroupViewsForUser returns the subsite group config map for a downstream user.
+// Main-site users receive (nil, false, nil).
+func (s *SubsiteService) GetSubsiteGroupViewsForUser(ctx context.Context, userID int64) (map[int64]SubsiteGroupConfigView, bool, error) {
+	if s == nil || s.repo == nil || userID <= 0 {
+		return nil, false, nil
+	}
+	subsiteID, err := s.GetUserSubsiteID(ctx, userID)
+	if err != nil {
+		return nil, false, err
+	}
+	if subsiteID <= 0 {
+		return nil, false, nil
+	}
+	cfgMap, err := s.repo.ListEffectiveSubsiteRatesForUser(ctx, subsiteID, userID)
+	if err != nil {
+		return nil, true, err
+	}
+	return cfgMap, true, nil
+}
+
+// GetSubsiteGroupViewsForSubsite returns the subsite group config map for an anonymous
+// visitor on a subsite domain (without user-specific VIP overrides).
+func (s *SubsiteService) GetSubsiteGroupViewsForSubsite(ctx context.Context, subsiteID int64) (map[int64]SubsiteGroupConfigView, error) {
+	if s == nil || s.repo == nil || subsiteID <= 0 {
+		return nil, nil
+	}
+	return s.repo.ListEffectiveSubsiteRatesForUser(ctx, subsiteID, 0)
+}
+
+// EnrichGroupsForUserInPlace rewrites each non-nil group in place using the user's subsite
+// pricing & naming configuration (including previously configured but now delisted groups,
+// so legacy keys or usage logs never fall back to exposing main-site base rates).
+// Callers must pass cloned *Group pointers to avoid mutating shared caches.
+func (s *SubsiteService) EnrichGroupsForUserInPlace(ctx context.Context, userID int64, groups []*Group) (bool, error) {
+	if len(groups) == 0 {
+		return false, nil
+	}
+	cfgMap, isSub, err := s.GetSubsiteGroupViewsForUser(ctx, userID)
+	if err != nil || !isSub {
+		return isSub, err
+	}
+	for _, g := range groups {
+		if g == nil || g.ID <= 0 {
+			continue
+		}
+		if view, ok := cfgMap[g.ID]; ok {
+			ApplySubsiteGroupView(g, view)
+		}
+	}
+	return true, nil
 }
 
 func (s *SubsiteService) GetEffectiveGroupRatesForUser(ctx context.Context, userID int64) (map[int64]float64, bool, error) {
@@ -677,11 +808,49 @@ func (s *SubsiteService) GetEffectiveGroupRatesForUser(ctx context.Context, user
 	}
 	rates := make(map[int64]float64, len(cfgMap))
 	for gid, view := range cfgMap {
-		if view.Enabled && view.RateMultiplier > 0 {
-			rates[gid] = view.RateMultiplier
+		if eff := effectiveRateFromSubsiteView(view); view.Enabled && eff > 0 {
+			rates[gid] = eff
 		}
 	}
 	return rates, true, nil
+}
+
+// GetCustomGroupRatesForUser returns ONLY explicit per-user rate overrides configured by
+// the subsite owner that differ from the subsite's standard selling rate. Ordinary
+// downstream users receive an empty map so UI never renders strikethrough comparisons
+// against platform/main-site base rates.
+func (s *SubsiteService) GetCustomGroupRatesForUser(ctx context.Context, userID int64) (map[int64]float64, bool, error) {
+	cfgMap, isSub, err := s.GetSubsiteGroupViewsForUser(ctx, userID)
+	if err != nil || !isSub {
+		return nil, isSub, err
+	}
+	rates := make(map[int64]float64)
+	for gid, view := range cfgMap {
+		if !view.Enabled || view.UserRateMultiplier == nil || *view.UserRateMultiplier <= 0 {
+			continue
+		}
+		custom := *view.UserRateMultiplier
+		if math.Abs(custom-view.RateMultiplier) > 1e-9 {
+			rates[gid] = custom
+		}
+	}
+	return rates, true, nil
+}
+
+// ResolveBillingPresentationForUser returns subsite-isolated base group rate and display
+// metadata for gateway billing info endpoints (/v1/sub2api/billing).
+func (s *SubsiteService) ResolveBillingPresentationForUser(ctx context.Context, userID, groupID int64, fallbackGroupRate float64) (groupRate float64, res *SubsiteBillingResolution, isSubsite bool) {
+	if s == nil || s.repo == nil || userID <= 0 || groupID <= 0 {
+		return fallbackGroupRate, nil, false
+	}
+	_, resolved, isSub := s.ResolveUserEffectiveGroupRate(ctx, userID, groupID, fallbackGroupRate)
+	if !isSub {
+		return fallbackGroupRate, nil, false
+	}
+	if resolved != nil && resolved.SubsiteRate > 0 && (subsiteResolutionAllowsCustomRate(resolved) || resolved.Distributable) {
+		return resolved.SubsiteRate, resolved, true
+	}
+	return fallbackGroupRate, resolved, true
 }
 
 // CalculateSpread computes the platform cost and partner spread from a billed amount.

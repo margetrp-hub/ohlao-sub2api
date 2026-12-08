@@ -79,7 +79,7 @@ const hasCustomRate = computed(() => {
     props.userRateMultiplier !== null &&
     props.userRateMultiplier !== undefined &&
     props.rateMultiplier !== undefined &&
-    props.userRateMultiplier !== props.rateMultiplier
+    Math.abs(props.userRateMultiplier - props.rateMultiplier) > 1e-9
   )
 })
 

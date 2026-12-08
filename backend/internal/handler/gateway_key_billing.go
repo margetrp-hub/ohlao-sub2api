@@ -2,6 +2,7 @@ package handler
 
 import (
 	"log/slog"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -60,9 +61,14 @@ func (h *GatewayHandler) KeyBillingInfo(c *gin.Context) {
 		return
 	}
 
-	info := buildKeyBillingInfo(apiKey, resolvedRate, timezone.Now())
+	groupRate := apiKey.Group.RateMultiplier
+	if h.apiKeyService != nil {
+		groupRate = h.apiKeyService.ResolveBillingBaseGroupRateForUser(c.Request.Context(), apiKey.UserID, *apiKey.GroupID, groupRate)
+	}
+
+	info := buildKeyBillingInfoWithBaseRate(apiKey, groupRate, resolvedRate, timezone.Now())
 	if keyBillingIncludes(c, "group") {
-		group, err := h.apiKeyService.GetBillingGroupInfo(c.Request.Context(), *apiKey.GroupID, c.GetHeader("Accept-Language"))
+		group, err := h.apiKeyService.GetBillingGroupInfoForUser(c.Request.Context(), apiKey.UserID, *apiKey.GroupID, c.GetHeader("Accept-Language"))
 		if err != nil {
 			slog.WarnContext(c.Request.Context(), "billing group display text unavailable", "group_id", *apiKey.GroupID, "error", err)
 		} else {
@@ -106,9 +112,12 @@ func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.A
 }
 
 func buildKeyBillingInfo(apiKey *service.APIKey, resolvedRate float64, now time.Time) keyBillingInfoResponse {
-	groupRate := apiKey.Group.RateMultiplier
+	return buildKeyBillingInfoWithBaseRate(apiKey, apiKey.Group.RateMultiplier, resolvedRate, now)
+}
+
+func buildKeyBillingInfoWithBaseRate(apiKey *service.APIKey, groupRate, resolvedRate float64, now time.Time) keyBillingInfoResponse {
 	var userRate *float64
-	if resolvedRate != groupRate {
+	if math.Abs(resolvedRate-groupRate) > 1e-9 {
 		userRate = &resolvedRate
 	}
 	appliedPeak := apiKey.Group.PeakMultiplierAt(now)

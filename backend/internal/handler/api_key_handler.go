@@ -185,6 +185,10 @@ func (h *APIKeyHandler) GetByID(c *gin.Context) {
 		response.NotFound(c, "API key not found")
 		return
 	}
+	if err := h.apiKeyService.EnrichAPIKeyForUser(c.Request.Context(), subject.UserID, key); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
 
 	response.Success(c, dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")))
 }
@@ -237,6 +241,9 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 	executeUserIdempotentJSON(c, "user.api_keys.create", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
 		key, err := h.apiKeyService.Create(ctx, subject.UserID, svcReq)
 		if err != nil {
+			return nil, err
+		}
+		if err := h.apiKeyService.EnrichAPIKeyForUser(ctx, subject.UserID, key); err != nil {
 			return nil, err
 		}
 		return dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")), nil
@@ -306,6 +313,10 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 
 	key, err := h.apiKeyService.Update(c.Request.Context(), keyID, subject.UserID, svcReq)
 	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if err := h.apiKeyService.EnrichAPIKeyForUser(c.Request.Context(), subject.UserID, key); err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
