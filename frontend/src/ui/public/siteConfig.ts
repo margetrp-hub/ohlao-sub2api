@@ -79,15 +79,19 @@ const config = ref<SiteConfig>(structuredClone(defaultSiteConfig))
 let loading: Promise<void> | undefined
 export function usePublicSite() {
   const app = useAppStore()
-  if (!loading && typeof window !== 'undefined') {
+  const injected = typeof window !== 'undefined'
+    ? ((window as { __APP_CONFIG__?: { is_subsite?: boolean; site_name?: string; site_logo?: string } }).__APP_CONFIG__ || {})
+    : {}
+  const isSubsite = computed(() => Boolean(app.isSubsite || injected.is_subsite))
+  if (!isSubsite.value && !loading && typeof window !== 'undefined') {
     loading = fetch('/site-config.json', { cache: 'no-cache', signal: AbortSignal.timeout(5000) })
       .then(async response => { if (response.ok) config.value = parseSiteConfig(await response.json()) })
       .catch(() => { /* Built-in template remains usable when an override is absent. */ })
   }
   return {
     config,
-    name: computed(() => config.value.brand.name || app.siteName || 'Sub2API'),
-    logo: computed(() => config.value.brand.logo || sanitizeUrl(app.siteLogo || '', { allowRelative: true, allowDataUrl: true })),
+    name: computed(() => isSubsite.value ? (app.siteName || injected.site_name || 'API Gateway') : (config.value.brand.name || app.siteName || 'Sub2API')),
+    logo: computed(() => isSubsite.value ? sanitizeUrl(app.siteLogo || injected.site_logo || '', { allowRelative: true, allowDataUrl: true }) : (config.value.brand.logo || sanitizeUrl(app.siteLogo || '', { allowRelative: true, allowDataUrl: true }))),
     apiBase: computed(() => resolveApiBase(app.apiBaseUrl || '', window.location.origin))
   }
 }

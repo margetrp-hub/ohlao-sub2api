@@ -2,6 +2,9 @@ package handler
 
 import (
 	"context"
+	"html"
+	"io"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -17,10 +20,17 @@ import (
 // SubsiteAdminHandler handles Subsite Owner Workspace endpoints (/api/v1/subsite-admin/*).
 type SubsiteAdminHandler struct {
 	subsiteService *service.SubsiteService
+	emailService   *service.EmailService
 }
 
 func NewSubsiteAdminHandler(subsiteService *service.SubsiteService) *SubsiteAdminHandler {
 	return &SubsiteAdminHandler{subsiteService: subsiteService}
+}
+
+func (h *SubsiteAdminHandler) SetEmailService(emailService *service.EmailService) {
+	if h != nil {
+		h.emailService = emailService
+	}
 }
 
 type updateSubsiteBrandingRequest struct {
@@ -38,6 +48,10 @@ type updateSubsiteBrandingRequest struct {
 	ShowMainAnnouncements *bool    `json:"show_main_announcements"`
 	StudioEnabled         *bool    `json:"studio_enabled"`
 	GameEnabled           *bool    `json:"game_enabled"`
+	LoginMediaURL         *string  `json:"login_media_url"`
+	LoginMediaType        *string  `json:"login_media_type"`
+	PaymentMode           *string  `json:"payment_mode"`
+	ExternalPurchaseURL   *string  `json:"external_purchase_url"`
 }
 
 type addSubsiteDomainRequest struct {
@@ -108,6 +122,10 @@ func (h *SubsiteAdminHandler) UpdateBranding(c *gin.Context) {
 		ShowMainAnnouncements: req.ShowMainAnnouncements,
 		StudioEnabled:         req.StudioEnabled,
 		GameEnabled:           req.GameEnabled,
+		LoginMediaURL:         req.LoginMediaURL,
+		LoginMediaType:        req.LoginMediaType,
+		PaymentMode:           req.PaymentMode,
+		ExternalPurchaseURL:   req.ExternalPurchaseURL,
 	}, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -806,4 +824,165 @@ func subsiteContextWithIdempotencyKey(c *gin.Context) context.Context {
 		key = strings.TrimSpace(c.GetHeader("Idempotency-Key"))
 	}
 	return service.WithSubsiteIdempotencyKey(ctx, key)
+}
+
+// UpdateSMTP updates the subsite owner's dedicated SMTP email sender configuration.
+// PUT /api/v1/subsite-admin/smtp
+func (h *SubsiteAdminHandler) UpdateSMTP(c *gin.Context) {
+	subsite, actorID, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	var req service.SubsiteSMTPUpdateInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid SMTP request: "+err.Error())
+		return
+	}
+	updated, err := h.subsiteService.UpdateOwnerSMTPConfig(c.Request.Context(), subsite, actorID, req, ip.GetClientIP(c))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, updated)
+}
+
+// TestSMTPConnection tests connectivity with either draft form settings or stored subsite SMTP secret.
+// POST /api/v1/subsite-admin/smtp/test-connection
+func (h *SubsiteAdminHandler) TestSMTPConnection(c *gin.Context) {
+	subsite, _, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	if h.emailService == nil {
+		response.InternalError(c, "email service unavailable")
+		return
+	}
+	var req service.SubsiteSMTPTestInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid SMTP test request: "+err.Error())
+		return
+	}
+	cfg, err := h.subsiteService.ResolveDraftSMTPConfig(subsite, req)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if err := h.emailService.TestSMTPConnectionWithConfig(cfg); err != nil {
+		response.BadRequest(c, "SMTP connection test failed: "+err.Error())
+		return
+	}
+	response.Success(c, gin.H{"message": "SMTP connection successful"})
+}
+
+type sendSubsiteTestEmailRequest struct {
+	Email string `json:"email" binding:"required,email"`
+	service.SubsiteSMTPTestInput
+}
+
+// SendTestEmail sends a whitelabel test email using the subsite's configured/draft SMTP settings.
+// POST /api/v1/subsite-admin/smtp/send-test-email
+func (h *SubsiteAdminHandler) SendTestEmail(c *gin.Context) {
+	subsite, _, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	if h.emailService == nil {
+		response.InternalError(c, "email service unavailable")
+		return
+	}
+	var req sendSubsiteTestEmailRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid test email request: "+err.Error())
+		return
+	}
+	cfg, err := h.subsiteService.ResolveDraftSMTPConfig(subsite, req.SubsiteSMTPTestInput)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if strings.TrimSpace(cfg.From) == "" {
+		response.BadRequest(c, "请先填写发件人邮箱")
+		return
+	}
+	siteName := strings.TrimSpace(subsite.SiteName)
+	if siteName == "" {
+		siteName = "API Gateway"
+	}
+	subject := "[" + siteName + "] 邮箱发信配置测试"
+	escapedSite := html.EscapeString(siteName)
+	body := `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:28px;">
+    <div style="font-size:13px;color:#64748b;margin-bottom:8px;">` + escapedSite + `</div>
+    <h2 style="margin:0 0 12px;font-size:18px;color:#0f172a;">分站独立发信配置验证成功</h2>
+    <p style="margin:0;font-size:14px;line-height:1.6;color:#334155;">这是一封来自 <strong>` + escapedSite + `</strong> 的 SMTP 测试邮件。启用后，您分站的注册验证码、密码重置及业务通知邮件将由当前配置的邮箱发出。</p>
+  </div>
+</body>
+</html>`
+	if err := h.emailService.SendEmailWithConfig(cfg, strings.TrimSpace(req.Email), subject, body); err != nil {
+		response.BadRequest(c, "Failed to send test email: "+err.Error())
+		return
+	}
+	response.Success(c, gin.H{"message": "Test email sent successfully"})
+}
+
+// UploadLoginMedia uploads a login backdrop image or video for the owner's subsite.
+// POST /api/v1/subsite-admin/brand/login-media
+func (h *SubsiteAdminHandler) UploadLoginMedia(c *gin.Context) {
+	subsite, actorID, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	const maxRequestBytes = 26 << 20
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxRequestBytes)
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		if strings.Contains(err.Error(), "http: request body too large") {
+			response.ErrorFrom(c, service.ErrSubsiteMediaTooLarge)
+			return
+		}
+		response.BadRequest(c, "请上传有效的图片或视频文件")
+		return
+	}
+	if fileHeader.Size > 25<<20 {
+		response.ErrorFrom(c, service.ErrSubsiteMediaTooLarge)
+		return
+	}
+	f, err := fileHeader.Open()
+	if err != nil {
+		response.BadRequest(c, "无法读取上传文件")
+		return
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, (25<<20)+1))
+	if err != nil {
+		response.BadRequest(c, "读取上传文件失败")
+		return
+	}
+	if len(data) > 25<<20 {
+		response.ErrorFrom(c, service.ErrSubsiteMediaTooLarge)
+		return
+	}
+	updated, err := h.subsiteService.UploadOwnerLoginMedia(c.Request.Context(), subsite, actorID, fileHeader.Filename, data, ip.GetClientIP(c))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, updated)
+}
+
+// DeleteLoginMedia clears custom login backdrop override and removes local file if owned.
+// DELETE /api/v1/subsite-admin/brand/login-media
+func (h *SubsiteAdminHandler) DeleteLoginMedia(c *gin.Context) {
+	subsite, actorID, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	updated, err := h.subsiteService.DeleteOwnerLoginMedia(c.Request.Context(), subsite, actorID, ip.GetClientIP(c))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, updated)
 }

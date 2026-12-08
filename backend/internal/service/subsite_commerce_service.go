@@ -129,8 +129,15 @@ func (s *SubsiteService) FilterAndMergeVisibleAnnouncements(ctx context.Context,
 		a := baseActive[i]
 		annSubsiteID := subsiteMap[a.ID]
 		if annSubsiteID == 0 {
-			if !showMain {
-				continue
+			scope := a.Targeting.EffectiveSiteScope()
+			if effectiveSubsiteID == 0 {
+				if scope == "subsite_only" {
+					continue
+				}
+			} else {
+				if !showMain || (scope != "all" && scope != "subsite_only") {
+					continue
+				}
 			}
 		} else if annSubsiteID != effectiveSubsiteID {
 			continue
@@ -156,6 +163,10 @@ func (s *SubsiteService) FilterAndMergeVisibleAnnouncements(ctx context.Context,
 	return out, nil
 }
 
+type subsiteAnnouncementScopeReader interface {
+	GetAnnouncementScopeInfo(ctx context.Context, id int64) (*int64, string, error)
+}
+
 // CanUserViewAnnouncement checks whether an announcement is visible under the caller's subsite scope.
 func (s *SubsiteService) CanUserViewAnnouncement(ctx context.Context, userID, announcementID int64) (bool, error) {
 	if s == nil || s.repo == nil {
@@ -165,12 +176,21 @@ func (s *SubsiteService) CanUserViewAnnouncement(ctx context.Context, userID, an
 	if err != nil {
 		return false, err
 	}
-	annSubsiteID, err := s.repo.GetAnnouncementSubsiteID(ctx, announcementID)
+	var annSubsiteID *int64
+	scope := "main_only"
+	if sr, ok := s.repo.(subsiteAnnouncementScopeReader); ok {
+		annSubsiteID, scope, err = sr.GetAnnouncementScopeInfo(ctx, announcementID)
+	} else {
+		annSubsiteID, err = s.repo.GetAnnouncementSubsiteID(ctx, announcementID)
+	}
 	if err != nil {
 		return false, err
 	}
 	if annSubsiteID == nil || *annSubsiteID <= 0 {
-		return showMain, nil
+		if effectiveSubsiteID == 0 {
+			return scope != "subsite_only", nil
+		}
+		return showMain && (scope == "all" || scope == "subsite_only"), nil
 	}
 	return effectiveSubsiteID > 0 && *annSubsiteID == effectiveSubsiteID, nil
 }

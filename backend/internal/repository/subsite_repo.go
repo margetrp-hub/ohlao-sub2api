@@ -131,6 +131,8 @@ SELECT s.id, s.owner_user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
        s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled,
+       COALESCE(s.smtp_enabled, FALSE), COALESCE(s.smtp_host, ''), COALESCE(s.smtp_port, 587), COALESCE(s.smtp_username, ''), COALESCE(s.smtp_password_encrypted, ''), COALESCE(s.smtp_from_email, ''), COALESCE(s.smtp_from_name, ''), COALESCE(s.smtp_use_tls, TRUE),
+       COALESCE(s.login_media_url, ''), COALESCE(s.login_media_type, ''), COALESCE(s.payment_mode, 'platform'), COALESCE(s.external_purchase_url, ''),
        s.admin_note, s.approved_at, s.approved_by, s.suspended_at, s.closed_at,
        s.created_at, s.updated_at
 FROM subsites s
@@ -149,12 +151,20 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 		&sub.RebateMode, &inviteEnabled, &inviteRate,
 		&sub.MaxMarkupRatio, &sub.CommissionFreezeDays, &sub.DailyTransferLimit, &sub.DiscountRate,
 		&sub.AllowStudio, &sub.StudioEnabled, &sub.AllowGame, &sub.GameEnabled,
+		&sub.SMTPEnabled, &sub.SMTPHost, &sub.SMTPPort, &sub.SMTPUsername, &sub.SMTPPasswordEncrypted, &sub.SMTPFromEmail, &sub.SMTPFromName, &sub.SMTPUseTLS,
+		&sub.LoginMediaURL, &sub.LoginMediaType, &sub.PaymentMode, &sub.ExternalPurchaseURL,
 		&sub.AdminNote, &approvedAt, &approvedBy, &suspendedAt, &closedAt,
 		&sub.CreatedAt, &sub.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
 	}
+	sub.SMTPPasswordConfigured = strings.TrimSpace(sub.SMTPPasswordEncrypted) != ""
+	if sub.SMTPPort <= 0 {
+		sub.SMTPPort = 587
+	}
+	sub.PaymentMode = service.NormalizeSubsitePaymentMode(sub.PaymentMode)
+	sub.LoginMediaType = service.NormalizeSubsiteLoginMediaType(sub.LoginMediaType)
 	if inviteEnabled.Valid {
 		v := inviteEnabled.Bool
 		sub.InviteRebateEnabled = &v
@@ -463,12 +473,69 @@ func (r *subsiteRepository) UpdateSubsiteBranding(ctx context.Context, id int64,
 	if !sub.AllowGame {
 		gameEnabled = false
 	}
-	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, default_theme_palette = $9, default_theme_mode = $10, ticket_min_balance = $11, model_plaza_description = $12, show_main_announcements = $13, studio_enabled = $14, game_enabled = $15, updated_at = $16 WHERE id = $1`
-	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, defaultThemePalette, defaultThemeMode, ticketMinBalance, modelPlazaDesc, showMain, studioEnabled, gameEnabled, time.Now().UTC()); err != nil {
+	loginMediaURL := sub.LoginMediaURL
+	if input.LoginMediaURL != nil {
+		loginMediaURL = *input.LoginMediaURL
+	}
+	loginMediaType := service.NormalizeSubsiteLoginMediaType(sub.LoginMediaType)
+	if input.LoginMediaType != nil {
+		loginMediaType = service.NormalizeSubsiteLoginMediaType(*input.LoginMediaType)
+	}
+	paymentMode := service.NormalizeSubsitePaymentMode(sub.PaymentMode)
+	if input.PaymentMode != nil {
+		paymentMode = service.NormalizeSubsitePaymentMode(*input.PaymentMode)
+	}
+	externalPurchaseURL := sub.ExternalPurchaseURL
+	if input.ExternalPurchaseURL != nil {
+		externalPurchaseURL = *input.ExternalPurchaseURL
+	}
+	const q = `UPDATE subsites SET site_name = $2, site_subtitle = $3, logo_url = $4, contact_url = $5, footer_text = $6, home_theme = $7, home_custom_url = $8, default_theme_palette = $9, default_theme_mode = $10, ticket_min_balance = $11, model_plaza_description = $12, show_main_announcements = $13, studio_enabled = $14, game_enabled = $15, login_media_url = $16, login_media_type = $17, payment_mode = $18, external_purchase_url = $19, updated_at = $20 WHERE id = $1`
+	if _, err := tx.ExecContext(ctx, q, id, siteName, siteSubtitle, logoURL, contactURL, footerText, homeTheme, homeCustomURL, defaultThemePalette, defaultThemeMode, ticketMinBalance, modelPlazaDesc, showMain, studioEnabled, gameEnabled, loginMediaURL, loginMediaType, paymentMode, externalPurchaseURL, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
+	}
+	return r.GetSubsiteByID(ctx, id)
+}
+
+func (r *subsiteRepository) UpdateSubsiteSMTP(ctx context.Context, id int64, input service.SubsiteSMTPUpdateInput) (*service.Subsite, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	sub, err := scanSubsiteRow(tx.QueryRowContext(ctx, selectSubsiteBase+" WHERE s.id = $1 FOR UPDATE OF s", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, service.ErrSubsiteNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	pwdEnc := sub.SMTPPasswordEncrypted
+	if input.PasswordEncrypted != nil {
+		pwdEnc = *input.PasswordEncrypted
+	}
+	const q = `UPDATE subsites SET smtp_enabled = $2, smtp_host = $3, smtp_port = $4, smtp_username = $5, smtp_password_encrypted = $6, smtp_from_email = $7, smtp_from_name = $8, smtp_use_tls = $9, updated_at = $10 WHERE id = $1`
+	if _, err := tx.ExecContext(ctx, q, id, input.Enabled, input.Host, input.Port, input.Username, pwdEnc, input.FromEmail, input.FromName, input.UseTLS, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return r.GetSubsiteByID(ctx, id)
+}
+
+func (r *subsiteRepository) UpdateSubsiteLoginMedia(ctx context.Context, id int64, mediaURL, mediaType string) (*service.Subsite, error) {
+	const q = `UPDATE subsites SET login_media_url = $2, login_media_type = $3, updated_at = $4 WHERE id = $1`
+	res, err := r.db.ExecContext(ctx, q, id, mediaURL, service.NormalizeSubsiteLoginMediaType(mediaType), time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	if aff, _ := res.RowsAffected(); aff == 0 {
+		return nil, service.ErrSubsiteNotFound
 	}
 	return r.GetSubsiteByID(ctx, id)
 }
@@ -627,7 +694,8 @@ SELECT s.id, s.owner_user_id, s.status, d.domain, d.status,
        s.footer_text, COALESCE(s.home_theme, 'flagship'), COALESCE(s.home_custom_url, ''), COALESCE(s.default_theme_palette, ''), COALESCE(s.default_theme_mode, ''), COALESCE(s.ticket_min_balance, 0), s.model_plaza_description, s.show_main_announcements,
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
-       s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled
+       s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled,
+       COALESCE(s.smtp_enabled, FALSE), COALESCE(s.login_media_url, ''), COALESCE(s.login_media_type, ''), COALESCE(s.payment_mode, 'platform'), COALESCE(s.external_purchase_url, '')
 FROM subsite_domains d
 JOIN subsites s ON s.id = d.subsite_id
 WHERE d.domain = $1
@@ -643,6 +711,7 @@ LIMIT 1`
 		&t.RebateMode, &inviteEnabled, &inviteRate,
 		&t.MaxMarkupRatio, &t.CommissionFreezeDays, &t.DailyTransferLimit, &t.DiscountRate,
 		&t.AllowStudio, &t.StudioEnabled, &t.AllowGame, &t.GameEnabled,
+		&t.SMTPEnabled, &t.LoginMediaURL, &t.LoginMediaType, &t.PaymentMode, &t.ExternalPurchaseURL,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
@@ -651,6 +720,8 @@ LIMIT 1`
 		return nil, false, err
 	}
 	t.ShowMainAnnouncements = &showMain
+	t.LoginMediaType = service.NormalizeSubsiteLoginMediaType(t.LoginMediaType)
+	t.PaymentMode = service.NormalizeSubsitePaymentMode(t.PaymentMode)
 	if inviteEnabled.Valid {
 		t.InviteRebateEnabled = inviteEnabled.Bool
 	} else {
@@ -898,7 +969,7 @@ func (r *subsiteRepository) ApproveApplicationAtomic(ctx context.Context, appID,
 		OwnerUserID:           app.UserID,
 		Status:                status,
 		SiteName:              app.SiteName,
-		ShowMainAnnouncements: true,
+		ShowMainAnnouncements: false,
 		AutoApproveDomains:    true,
 		RebateMode:            service.SubsiteDefaultRebateMode,
 		InviteRebateEnabled:   &inviteEnabled,

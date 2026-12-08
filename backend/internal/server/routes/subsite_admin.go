@@ -31,6 +31,12 @@ func RegisterSubsiteAdminRoutes(
 	{
 		group.GET("/overview", h.SubsiteAdmin.GetOverview)
 		group.PUT("/brand", h.SubsiteAdmin.UpdateBranding)
+		group.POST("/brand/login-media", h.SubsiteAdmin.UploadLoginMedia)
+		group.DELETE("/brand/login-media", h.SubsiteAdmin.DeleteLoginMedia)
+
+		group.PUT("/smtp", h.SubsiteAdmin.UpdateSMTP)
+		group.POST("/smtp/test-connection", h.SubsiteAdmin.TestSMTPConnection)
+		group.POST("/smtp/send-test-email", h.SubsiteAdmin.SendTestEmail)
 
 		group.POST("/domains", h.SubsiteAdmin.AddDomain)
 		group.POST("/domains/:id/verify-dns", h.SubsiteAdmin.VerifyDomainDNS)

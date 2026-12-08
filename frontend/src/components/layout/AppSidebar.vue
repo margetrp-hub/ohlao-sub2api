@@ -20,6 +20,7 @@ import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { useSubsiteWorkspaceAccess } from '@/composables/useSubsiteWorkspaceAccess'
 import PearlNavigation from '@/ui/pearl/components/PearlNavigation.vue'
 import { customWorkspace } from '@/theme/workspace-navigation'
+import { sanitizeUrl } from '@/utils/url'
 
 interface NavItem {
   path: string
@@ -129,6 +130,13 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
     { path: '/purchase', label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagPayment },
+    ...((): NavItem[] => {
+      const settings = appStore.cachedPublicSettings
+      if (!appStore.isSubsite || !settings?.purchase_subscription_enabled) return []
+      const safeExternal = sanitizeUrl(settings.purchase_subscription_url || '')
+      if (!safeExternal) return []
+      return [{ path: safeExternal, label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, workspace: 'purchase' }]
+    })(),
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },

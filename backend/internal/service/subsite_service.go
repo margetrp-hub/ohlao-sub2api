@@ -78,6 +78,19 @@ type Subsite struct {
 	StudioEnabled           bool       `json:"studio_enabled"`
 	AllowGame               bool       `json:"allow_game"`
 	GameEnabled             bool       `json:"game_enabled"`
+	SMTPEnabled             bool       `json:"smtp_enabled"`
+	SMTPHost                string     `json:"smtp_host"`
+	SMTPPort                int        `json:"smtp_port"`
+	SMTPUsername            string     `json:"smtp_username"`
+	SMTPPasswordEncrypted   string     `json:"-"`
+	SMTPPasswordConfigured  bool       `json:"smtp_password_configured"`
+	SMTPFromEmail           string     `json:"smtp_from_email"`
+	SMTPFromName            string     `json:"smtp_from_name"`
+	SMTPUseTLS              bool       `json:"smtp_use_tls"`
+	LoginMediaURL           string     `json:"login_media_url"`
+	LoginMediaType          string     `json:"login_media_type"`
+	PaymentMode             string     `json:"payment_mode"`
+	ExternalPurchaseURL     string     `json:"external_purchase_url"`
 	AdminNote               string     `json:"admin_note"`
 	ApprovedAt              *time.Time `json:"approved_at,omitempty"`
 	ApprovedBy              *int64     `json:"approved_by,omitempty"`
@@ -135,6 +148,11 @@ func (s *Subsite) ToTenant(domain, domainStatus string) *SubsiteTenant {
 		StudioEnabled:           s.StudioEnabled,
 		AllowGame:               s.AllowGame,
 		GameEnabled:             s.GameEnabled,
+		SMTPEnabled:             s.SMTPEnabled,
+		LoginMediaURL:           strings.TrimSpace(s.LoginMediaURL),
+		LoginMediaType:          NormalizeSubsiteLoginMediaType(s.LoginMediaType),
+		PaymentMode:             NormalizeSubsitePaymentMode(s.PaymentMode),
+		ExternalPurchaseURL:     strings.TrimSpace(s.ExternalPurchaseURL),
 	}
 }
 
@@ -302,6 +320,10 @@ type SubsiteBrandUpdateInput struct {
 	ShowMainAnnouncements *bool
 	StudioEnabled         *bool
 	GameEnabled           *bool
+	LoginMediaURL         *string
+	LoginMediaType        *string
+	PaymentMode           *string
+	ExternalPurchaseURL   *string
 }
 
 const (
@@ -387,6 +409,8 @@ type SubsiteRepository interface {
 	UpdateSubsiteStatus(ctx context.Context, id int64, status string, actorID *int64, note string) (*Subsite, error)
 	UpdateSubsitePolicy(ctx context.Context, id int64, input SubsitePolicyUpdateInput) (*Subsite, error)
 	UpdateSubsiteBranding(ctx context.Context, id int64, input SubsiteBrandUpdateInput) (*Subsite, error)
+	UpdateSubsiteSMTP(ctx context.Context, id int64, input SubsiteSMTPUpdateInput) (*Subsite, error)
+	UpdateSubsiteLoginMedia(ctx context.Context, id int64, mediaURL, mediaType string) (*Subsite, error)
 	CountSubsiteUsers(ctx context.Context, subsiteID int64) (int64, error)
 
 	CreateDomain(ctx context.Context, dom *SubsiteDomain) error
@@ -485,6 +509,8 @@ type SubsiteService struct {
 	cfg                     *config.Config
 	dnsResolver             SubsiteDNSResolver
 	tlsRateLimiter          SubsiteTLSRateLimiter
+	encryptor               SecretEncryptor
+	mediaDir                string
 
 	tenantCache    *gocache.Cache
 	tenantCacheGen atomic.Int64
@@ -492,6 +518,8 @@ type SubsiteService struct {
 	userCacheGen   atomic.Int64
 	pricingCache   *gocache.Cache
 	pricingGen     atomic.Int64
+	smtpCache      *gocache.Cache
+	smtpCacheGen   atomic.Int64
 	sf             singleflight.Group
 
 	localRateMu      sync.Mutex
@@ -524,7 +552,21 @@ func NewSubsiteService(
 		tenantCache:     gocache.New(subsiteTenantCachePositiveTTL, subsiteCacheCleanupInterval),
 		userCache:       gocache.New(subsitePricingCacheTTL, subsiteCacheCleanupInterval),
 		pricingCache:    gocache.New(subsitePricingCacheTTL, subsiteCacheCleanupInterval),
+		smtpCache:       gocache.New(subsitePricingCacheTTL, subsiteCacheCleanupInterval),
+		mediaDir:        resolveSubsiteMediaDir(),
 		localDomainHits: make(map[string][]time.Time),
+	}
+}
+
+func (s *SubsiteService) SetSecretEncryptor(enc SecretEncryptor) {
+	if s != nil {
+		s.encryptor = enc
+	}
+}
+
+func (s *SubsiteService) SetMediaDir(dir string) {
+	if s != nil && strings.TrimSpace(dir) != "" {
+		s.mediaDir = strings.TrimSpace(dir)
 	}
 }
 
@@ -583,6 +625,10 @@ func (s *SubsiteService) InvalidateLocalCaches() {
 	s.pricingGen.Add(1)
 	if s.pricingCache != nil {
 		s.pricingCache.Flush()
+	}
+	s.smtpCacheGen.Add(1)
+	if s.smtpCache != nil {
+		s.smtpCache.Flush()
 	}
 }
 
@@ -1103,7 +1149,7 @@ func (s *SubsiteService) CreateSubsite(ctx context.Context, input SubsiteCreateI
 		OwnerUserID:           input.OwnerUserID,
 		Status:                status,
 		SiteName:              siteName,
-		ShowMainAnnouncements: true,
+		ShowMainAnnouncements: false,
 		AutoApproveDomains:    true,
 		RebateMode:            rebateMode,
 		InviteRebateEnabled:   &inviteEnabled,
@@ -1412,6 +1458,40 @@ func (s *SubsiteService) UpdateOwnerBranding(ctx context.Context, subsite *Subsi
 	}
 	if input.GameEnabled != nil && *input.GameEnabled && !subsite.AllowGame {
 		return nil, ErrSubsiteFeatureNotAuthorized
+	}
+	if input.PaymentMode != nil {
+		pm := NormalizeSubsitePaymentMode(*input.PaymentMode)
+		input.PaymentMode = &pm
+	}
+	if input.ExternalPurchaseURL != nil {
+		u, err := SanitizeSubsiteBrandURL(*input.ExternalPurchaseURL, false)
+		if err != nil {
+			return nil, err
+		}
+		input.ExternalPurchaseURL = &u
+	}
+	if input.LoginMediaURL != nil {
+		u, err := SanitizeSubsiteLoginMediaURL(subsite.ID, *input.LoginMediaURL)
+		if err != nil {
+			return nil, err
+		}
+		input.LoginMediaURL = &u
+		if u == "" {
+			emptyType := ""
+			input.LoginMediaType = &emptyType
+		} else {
+			var mt string
+			if input.LoginMediaType != nil {
+				mt = NormalizeSubsiteLoginMediaType(*input.LoginMediaType)
+			}
+			if mt == "" {
+				mt = inferSubsiteLoginMediaTypeFromURL(u)
+			}
+			input.LoginMediaType = &mt
+		}
+	} else if input.LoginMediaType != nil {
+		mt := NormalizeSubsiteLoginMediaType(*input.LoginMediaType)
+		input.LoginMediaType = &mt
 	}
 
 	updated, err := s.repo.UpdateSubsiteBranding(ctx, subsite.ID, input)

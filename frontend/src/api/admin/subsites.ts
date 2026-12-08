@@ -48,6 +48,18 @@ export interface SubsiteItem {
   studio_enabled?: boolean
   allow_game?: boolean
   game_enabled?: boolean
+  smtp_enabled?: boolean
+  smtp_host?: string
+  smtp_port?: number
+  smtp_username?: string
+  smtp_password_configured?: boolean
+  smtp_from_email?: string
+  smtp_from_name?: string
+  smtp_use_tls?: boolean
+  login_media_url?: string
+  login_media_type?: 'image' | 'video' | '' | string
+  payment_mode?: 'platform' | 'redeem_only' | string
+  external_purchase_url?: string
   auto_approve_domains: boolean
   rebate_mode: 'spread_only' | 'hybrid' | string
   invite_rebate_enabled?: boolean | null

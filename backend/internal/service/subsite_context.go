@@ -72,6 +72,12 @@ const (
 	SubsiteWalletAdjustCreditAvailable = "credit_available"
 	SubsiteWalletAdjustDebitAvailable  = "debit_available"
 	SubsiteWalletAdjustClearDebt       = "clear_debt"
+
+	SubsitePaymentModePlatform   = "platform"
+	SubsitePaymentModeRedeemOnly = "redeem_only"
+
+	SubsiteLoginMediaTypeImage = "image"
+	SubsiteLoginMediaTypeVideo = "video"
 )
 
 var (
@@ -107,6 +113,7 @@ var (
 	ErrSubsiteRedeemCodeNotFound         = infraerrors.NotFound("SUBSITE_REDEEM_CODE_NOT_FOUND", "subsite redeem code not found")
 	ErrSubsiteRedeemCodeNotRevocable     = infraerrors.Conflict("SUBSITE_REDEEM_CODE_NOT_REVOCABLE", "only unused subsite redeem codes can be revoked")
 	ErrSubsiteFeatureNotAuthorized       = infraerrors.Forbidden("SUBSITE_FEATURE_NOT_AUTHORIZED", "this feature has not been authorized by the main platform")
+	ErrSubsitePlatformPaymentDisabled    = infraerrors.Forbidden("SUBSITE_PLATFORM_PAYMENT_DISABLED", "online payment is disabled on this site; please use redeem code or contact administrator")
 )
 
 var subsiteHTMLTagRe = regexp.MustCompile(`<[^>]*>`)
@@ -141,6 +148,33 @@ type SubsiteTenant struct {
 	StudioEnabled           bool     `json:"studio_enabled"`
 	AllowGame               bool     `json:"allow_game"`
 	GameEnabled             bool     `json:"game_enabled"`
+	SMTPEnabled             bool     `json:"smtp_enabled,omitempty"`
+	LoginMediaURL           string   `json:"login_media_url,omitempty"`
+	LoginMediaType          string   `json:"login_media_type,omitempty"`
+	PaymentMode             string   `json:"payment_mode,omitempty"`
+	ExternalPurchaseURL     string   `json:"external_purchase_url,omitempty"`
+}
+
+// NormalizeSubsitePaymentMode normalizes subsite recharge mode ("platform" or "redeem_only").
+func NormalizeSubsitePaymentMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case SubsitePaymentModeRedeemOnly:
+		return SubsitePaymentModeRedeemOnly
+	default:
+		return SubsitePaymentModePlatform
+	}
+}
+
+// NormalizeSubsiteLoginMediaType normalizes custom login media kind ("image", "video", or "").
+func NormalizeSubsiteLoginMediaType(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case SubsiteLoginMediaTypeImage:
+		return SubsiteLoginMediaTypeImage
+	case SubsiteLoginMediaTypeVideo:
+		return SubsiteLoginMediaTypeVideo
+	default:
+		return ""
+	}
 }
 
 // NormalizeSubsiteDiscountRate 归一化分站拿货折扣率，非法或空值回退为 1.0（原底价）。
@@ -169,7 +203,7 @@ func EffectiveSubsiteBaseRate(groupFloorRate, subsiteDiscountRate float64) float
 
 func (t *SubsiteTenant) ShouldShowMainAnnouncements() bool {
 	if t == nil || t.ShowMainAnnouncements == nil {
-		return true
+		return false
 	}
 	return *t.ShowMainAnnouncements
 }
@@ -387,6 +421,29 @@ func SanitizeSubsiteBrandURL(raw string, imageOnly bool) (string, error) {
 		}
 	}
 	return trimmed, nil
+}
+
+var subsiteLocalMediaPathRe = regexp.MustCompile(`^/api/v1/public/subsite-media/([1-9][0-9]*)/([a-zA-Z0-9_-]+\.(?:jpg|png|webp|mp4|webm))$`)
+
+// SanitizeSubsiteLoginMediaURL validates a custom login background URL for a subsite.
+// Empty string clears the override; relative local paths must match this subsite's uploaded media route;
+// external URLs must be safe HTTPS URLs and never SVG.
+func SanitizeSubsiteLoginMediaURL(subsiteID int64, raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	if len(trimmed) > 500 || hasUnsafeSubsiteChars(trimmed) {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	if m := subsiteLocalMediaPathRe.FindStringSubmatch(trimmed); len(m) == 3 {
+		parsedID, err := strconv.ParseInt(m[1], 10, 64)
+		if err != nil || parsedID <= 0 || (subsiteID > 0 && parsedID != subsiteID) {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		return trimmed, nil
+	}
+	return SanitizeSubsiteBrandURL(trimmed, true)
 }
 
 // SanitizeSubsitePlainText strips HTML tags, control/bidi chars, and limits rune length.

@@ -52,6 +52,7 @@ func (h *AnnouncementHandler) List(c *gin.Context) {
 	page, pageSize := response.ParsePagination(c)
 	status := strings.TrimSpace(c.Query("status"))
 	search := strings.TrimSpace(c.Query("search"))
+	siteScope := strings.TrimSpace(c.Query("site_scope"))
 	sortBy := c.DefaultQuery("sort_by", "created_at")
 	sortOrder := c.DefaultQuery("sort_order", "desc")
 	if len(search) > 200 {
@@ -68,7 +69,7 @@ func (h *AnnouncementHandler) List(c *gin.Context) {
 	items, paginationResult, err := h.announcementService.List(
 		c.Request.Context(),
 		params,
-		service.AnnouncementListFilters{Status: status, Search: search},
+		service.AnnouncementListFilters{Status: status, Search: search, SiteScope: siteScope},
 	)
 	if err != nil {
 		response.ErrorFrom(c, err)

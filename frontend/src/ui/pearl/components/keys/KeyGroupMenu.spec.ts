@@ -66,6 +66,26 @@ describe('platform-first key group menu', () => {
     expect(view.find('.platform-list').exists()).toBe(true)
   })
 
+  it('adds 活动平台 category at top for promo groups and still emits real option.platform', async () => {
+    const promoGroups: KeyGroupOption[] = [
+      { value: 21, label: '福利特惠专线', platform: 'anthropic', description: '限时活动优惠', rate: 0.2, userRate: null, peakRateEnabled: false, peakStart: '', peakEnd: '', peakRateMultiplier: 1, subscriptionType: 'standard' },
+      ...groups,
+    ]
+    wrapper = mount(KeyGroupMenu, {
+      props: { open: true, groups: promoGroups, currentId: 11 },
+      slots: { default: '<button type="button">切换分组</button>' },
+      global: { plugins: [createPinia()], stubs: { PopoverPortal: { template: '<div><slot /></div>' }, GroupOptionItem: true } }
+    })
+    await flushPromises()
+    const platformTexts = wrapper.findAll('.platform-list>button').map(button => button.text())
+    expect(platformTexts[0]).toBe('活动平台1')
+    expect(platformTexts).toContain('Anthropic1')
+    await wrapper.get('.platform-list>button').trigger('click')
+    expect(wrapper.findAll('.group-list>button')).toHaveLength(1)
+    await wrapper.get('.group-list>button').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([[21, 'anthropic']])
+  })
+
   it('retains stable group colors when names or ordering change', () => {
     expect(groupColorStyle(11, '旧名称')).toEqual(groupColorStyle(11, '新名称'))
     expect(groupColorStyle(11, '共享名称')).not.toEqual(groupColorStyle(12, '共享名称'))

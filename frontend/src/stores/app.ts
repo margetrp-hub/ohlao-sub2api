@@ -71,13 +71,16 @@ export const useAppStore = defineStore('app', () => {
   const subsiteId = computed(() => cachedPublicSettings.value?.subsite_id ?? 0)
   const subsiteDomain = computed(() => cachedPublicSettings.value?.subsite_domain ?? '')
   const subsiteFooterText = computed(() => cachedPublicSettings.value?.subsite_footer_text ?? '')
-  const subsiteShowMainAnnouncements = computed(() => cachedPublicSettings.value?.subsite_show_main_announcements ?? true)
+  const subsiteShowMainAnnouncements = computed(() => cachedPublicSettings.value?.subsite_show_main_announcements ?? false)
   const subsiteEnabled = computed(() => cachedPublicSettings.value?.subsite_enabled ?? false)
   const subsiteSelfApplyEnabled = computed(() => cachedPublicSettings.value?.subsite_self_apply_enabled ?? false)
   const subsiteHomeTheme = computed(() => cachedPublicSettings.value?.subsite_home_theme || 'flagship')
   const subsiteHomeCustomURL = computed(() => cachedPublicSettings.value?.subsite_home_custom_url || '')
   const subsiteDefaultThemePalette = computed(() => cachedPublicSettings.value?.subsite_default_theme_palette || '')
   const subsiteDefaultThemeMode = computed(() => cachedPublicSettings.value?.subsite_default_theme_mode || '')
+  const subsiteLoginMediaUrl = computed(() => cachedPublicSettings.value?.subsite_login_media_url || '')
+  const subsiteLoginMediaType = computed(() => cachedPublicSettings.value?.subsite_login_media_type || '')
+  const subsitePaymentMode = computed(() => cachedPublicSettings.value?.subsite_payment_mode || 'platform')
   const ticketEnabled = computed(() => cachedPublicSettings.value?.ticket_enabled !== false)
   const ticketMinBalance = computed(() => Math.max(0, Number(cachedPublicSettings.value?.ticket_min_balance ?? 0) || 0))
   const teamEnabled = computed(() => cachedPublicSettings.value?.team_enabled !== false)
@@ -462,8 +465,11 @@ export const useAppStore = defineStore('app', () => {
         subsite_id: 0,
         subsite_domain: '',
         subsite_footer_text: '',
-        subsite_show_main_announcements: true,
+        subsite_show_main_announcements: false,
         subsite_self_apply_enabled: false,
+        subsite_login_media_url: '',
+        subsite_login_media_type: '',
+        subsite_payment_mode: 'platform',
       })
     }
 
@@ -562,6 +568,9 @@ export const useAppStore = defineStore('app', () => {
     subsiteHomeCustomURL,
     subsiteDefaultThemePalette,
     subsiteDefaultThemeMode,
+    subsiteLoginMediaUrl,
+    subsiteLoginMediaType,
+    subsitePaymentMode,
     ticketEnabled,
     ticketMinBalance,
     teamEnabled,

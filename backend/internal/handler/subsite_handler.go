@@ -4,6 +4,9 @@ import (
 	"crypto/subtle"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -134,4 +137,39 @@ func (h *SubsiteHandler) SubmitApplication(c *gin.Context) {
 		return
 	}
 	response.Created(c, view)
+}
+
+// ServePublicMedia serves uploaded login background images/videos for subsites with HTTP Range support.
+// GET /api/v1/public/subsite-media/:subsite_id/:filename
+func (h *SubsiteHandler) ServePublicMedia(c *gin.Context) {
+	if h == nil || h.subsiteService == nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	subsiteID, err := strconv.ParseInt(strings.TrimSpace(c.Param("subsite_id")), 10, 64)
+	if err != nil || subsiteID <= 0 {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	filename := strings.TrimSpace(c.Param("filename"))
+	absPath, contentType, err := h.subsiteService.ResolveSubsiteMediaFile(subsiteID, filename)
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	f, err := os.Open(absPath)
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.Header("Content-Type", contentType)
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	http.ServeContent(c.Writer, c.Request, filepath.Base(absPath), info.ModTime(), f)
 }

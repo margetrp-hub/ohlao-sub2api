@@ -38,6 +38,36 @@ export interface SubsiteBrandUpdatePayload {
   show_main_announcements?: boolean
   studio_enabled?: boolean
   game_enabled?: boolean
+  login_media_url?: string
+  login_media_type?: 'image' | 'video' | ''
+  payment_mode?: 'platform' | 'redeem_only'
+  external_purchase_url?: string
+}
+
+export interface SubsiteSMTPUpdatePayload {
+  enabled: boolean
+  host: string
+  port: number
+  username: string
+  password?: string
+  clear_password?: boolean
+  from_email: string
+  from_name: string
+  use_tls: boolean
+}
+
+export interface SubsiteSMTPTestPayload {
+  host: string
+  port: number
+  username: string
+  password?: string
+  from_email?: string
+  from_name?: string
+  use_tls?: boolean
+}
+
+export interface SubsiteSMTPSendTestPayload extends SubsiteSMTPTestPayload {
+  email: string
 }
 
 export interface SubsiteVerifyDNSResult {
@@ -194,6 +224,33 @@ export async function getOverview(): Promise<SubsiteOwnerOverview> {
 
 export async function updateBrand(payload: SubsiteBrandUpdatePayload): Promise<SubsiteItem> {
   const { data } = await apiClient.put<SubsiteItem>('/subsite-admin/brand', payload)
+  return data
+}
+
+export async function uploadLoginMedia(file: File): Promise<SubsiteItem> {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await apiClient.post<SubsiteItem>('/subsite-admin/brand/login-media', form)
+  return data
+}
+
+export async function deleteLoginMedia(): Promise<SubsiteItem> {
+  const { data } = await apiClient.delete<SubsiteItem>('/subsite-admin/brand/login-media')
+  return data
+}
+
+export async function updateSMTP(payload: SubsiteSMTPUpdatePayload): Promise<SubsiteItem> {
+  const { data } = await apiClient.put<SubsiteItem>('/subsite-admin/smtp', payload)
+  return data
+}
+
+export async function testSMTPConnection(payload: SubsiteSMTPTestPayload): Promise<{ message: string }> {
+  const { data } = await apiClient.post<{ message: string }>('/subsite-admin/smtp/test-connection', payload)
+  return data
+}
+
+export async function sendTestEmail(payload: SubsiteSMTPSendTestPayload): Promise<{ message: string }> {
+  const { data } = await apiClient.post<{ message: string }>('/subsite-admin/smtp/send-test-email', payload)
   return data
 }
 
@@ -538,6 +595,11 @@ export async function escalateTicket(id: number, note?: string): Promise<Support
 export const subsiteAdminAPI = {
   getOverview,
   updateBrand,
+  uploadLoginMedia,
+  deleteLoginMedia,
+  updateSMTP,
+  testSMTPConnection,
+  sendTestEmail,
   addDomain,
   verifyDomainDNS,
   checkDomainCNAME,

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowLeft, Check, ChevronRight, GitBranch, LoaderCircle } from '@lucide/vue'
+import { ArrowLeft, Check, ChevronRight, GitBranch, LoaderCircle, Sparkles } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { useAppStore } from '@/stores/app'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import PearlGroupBadge from './PearlGroupBadge.vue'
-import { availablePlatforms, groupsForPlatform, type KeyGroupOption } from './groupOptions'
+import { ACTIVITY_PLATFORM_KEY, availablePlatforms, groupsForPlatform, type KeyGroupOption } from './groupOptions'
 
 const props = defineProps<{ open: boolean; groups: KeyGroupOption[]; currentId: number | null; busy?: boolean; error?: string; loading?: boolean; automatic?: boolean }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; select: [groupId: number, platform: string]; retry: []; automatic: [] }>()
@@ -48,13 +48,16 @@ function goBack() { selectedPlatform.value = null }
         <template v-else>
           <div v-if="!selectedPlatform" class="platform-list">
             <button v-for="platform in platforms" :key="platform.key" type="button" :disabled="busy" @click="selectedPlatform = platform.key">
-              <span class="platform-mark" :style="{ color: platform.color }"><PlatformIcon :platform="platform.iconPlatform" size="md" /></span>
+              <span class="platform-mark" :style="{ color: platform.color }">
+                <Sparkles v-if="platform.key === ACTIVITY_PLATFORM_KEY" :size="15" />
+                <PlatformIcon v-else :platform="platform.iconPlatform" size="md" />
+              </span>
               <span>{{ platform.label }}</span><small>{{ platform.count }}</small><ChevronRight :size="14" />
             </button>
           </div>
           <template v-else>
             <div class="group-list">
-              <button v-for="option in options" :key="option.value" type="button" :disabled="busy" :aria-pressed="option.value === currentId" @click="emit('select', option.value, selectedPlatform!)">
+              <button v-for="option in options" :key="option.value" type="button" :disabled="busy" :aria-pressed="option.value === currentId" @click="emit('select', option.value, option.platform)">
                 <span class="group-option-heading"><PearlGroupBadge :group-id="option.value" :name="option.label" :platform="option.platform" :rate="option.rate" :user-rate="option.userRate" /><Check v-if="option.value === currentId" :size="14" /></span>
                 <span v-if="option.description" class="group-option-description">{{ option.description }}</span>
                 <span v-if="option.peakRateEnabled && option.peakStart && option.peakEnd" class="group-option-peak">{{ peakLabel(option) }}</span>

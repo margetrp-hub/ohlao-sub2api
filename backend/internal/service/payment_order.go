@@ -36,6 +36,15 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if !cfg.Enabled {
 		return nil, infraerrors.Forbidden("PAYMENT_DISABLED", "payment system is disabled")
 	}
+	if s.subsiteService != nil {
+		disabled, checkErr := s.subsiteService.IsUserPlatformPaymentDisabled(ctx, req.UserID)
+		if checkErr != nil {
+			return nil, fmt.Errorf("check subsite payment mode: %w", checkErr)
+		}
+		if disabled {
+			return nil, ErrSubsitePlatformPaymentDisabled
+		}
+	}
 	plan, err := s.validateOrderInput(ctx, req, cfg)
 	if err != nil {
 		return nil, err

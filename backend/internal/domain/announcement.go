@@ -32,14 +32,34 @@ const (
 	AnnouncementOperatorEQ  = "eq"
 )
 
+const (
+	AnnouncementSiteScopeMainOnly    = "main_only"
+	AnnouncementSiteScopeAll         = "all"
+	AnnouncementSiteScopeSubsiteOnly = "subsite_only"
+)
+
 var (
 	ErrAnnouncementNotFound      = infraerrors.NotFound("ANNOUNCEMENT_NOT_FOUND", "announcement not found")
 	ErrAnnouncementInvalidTarget = infraerrors.BadRequest("ANNOUNCEMENT_INVALID_TARGET", "invalid announcement targeting rules")
 )
 
 type AnnouncementTargeting struct {
+	// SiteScope 控制平台公告展示范围：main_only（默认，仅主站）/ all（主站+分站）/ subsite_only（仅分站）。
+	SiteScope string `json:"site_scope,omitempty"`
 	// AnyOf 表示 OR：任意一个条件组满足即可展示。
 	AnyOf []AnnouncementConditionGroup `json:"any_of,omitempty"`
+}
+
+// EffectiveSiteScope 返回规范化后的站点可见范围，历史空值一律收口为仅主站可见。
+func (t AnnouncementTargeting) EffectiveSiteScope() string {
+	switch strings.ToLower(strings.TrimSpace(t.SiteScope)) {
+	case AnnouncementSiteScopeAll:
+		return AnnouncementSiteScopeAll
+	case AnnouncementSiteScopeSubsiteOnly:
+		return AnnouncementSiteScopeSubsiteOnly
+	default:
+		return AnnouncementSiteScopeMainOnly
+	}
 }
 
 type AnnouncementConditionGroup struct {
@@ -130,7 +150,14 @@ func (c AnnouncementCondition) Matches(balance float64, activeSubscriptionGroupI
 }
 
 func (t AnnouncementTargeting) NormalizeAndValidate() (AnnouncementTargeting, error) {
-	normalized := AnnouncementTargeting{AnyOf: make([]AnnouncementConditionGroup, 0, len(t.AnyOf))}
+	rawScope := strings.ToLower(strings.TrimSpace(t.SiteScope))
+	if rawScope != "" && rawScope != AnnouncementSiteScopeMainOnly && rawScope != AnnouncementSiteScopeAll && rawScope != AnnouncementSiteScopeSubsiteOnly {
+		return AnnouncementTargeting{}, ErrAnnouncementInvalidTarget
+	}
+	normalized := AnnouncementTargeting{
+		SiteScope: t.EffectiveSiteScope(),
+		AnyOf:     make([]AnnouncementConditionGroup, 0, len(t.AnyOf)),
+	}
 
 	// 允许空 targeting（展示给所有用户）
 	if len(t.AnyOf) == 0 {

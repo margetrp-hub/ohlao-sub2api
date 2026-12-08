@@ -22,6 +22,7 @@ type EmailTask struct {
 	TaskType string // "verify_code" or "password_reset"
 	ResetURL string // Only used for password_reset task type
 	Locale   string // Optional Accept-Language locale hint
+	Subsite  *SubsiteTenant
 }
 
 // EmailQueueService 异步邮件队列服务
@@ -80,6 +81,9 @@ func (s *EmailQueueService) worker(id int) {
 func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	if task.Subsite != nil && task.Subsite.IsActive() {
+		ctx = WithSubsiteTenant(ctx, task.Subsite)
+	}
 
 	switch task.TaskType {
 	case TaskTypeVerifyCode:
@@ -101,11 +105,19 @@ func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 
 // EnqueueVerifyCode 将验证码发送任务加入队列
 func (s *EmailQueueService) EnqueueVerifyCode(email, siteName string, locale ...string) error {
+	return s.EnqueueVerifyCodeWithContext(context.Background(), email, siteName, locale...)
+}
+
+// EnqueueVerifyCodeWithContext 将验证码发送任务加入队列，并保留请求中的分站租户上下文
+func (s *EmailQueueService) EnqueueVerifyCodeWithContext(ctx context.Context, email, siteName string, locale ...string) error {
 	task := EmailTask{
 		Email:    email,
 		SiteName: siteName,
 		TaskType: TaskTypeVerifyCode,
 		Locale:   firstEmailLocale(locale),
+	}
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		task.Subsite = tenant
 	}
 
 	select {
@@ -119,12 +131,20 @@ func (s *EmailQueueService) EnqueueVerifyCode(email, siteName string, locale ...
 
 // EnqueuePasswordReset 将密码重置邮件任务加入队列
 func (s *EmailQueueService) EnqueuePasswordReset(email, siteName, resetURL string, locale ...string) error {
+	return s.EnqueuePasswordResetWithContext(context.Background(), email, siteName, resetURL, locale...)
+}
+
+// EnqueuePasswordResetWithContext 将密码重置邮件任务加入队列，并保留请求中的分站租户上下文
+func (s *EmailQueueService) EnqueuePasswordResetWithContext(ctx context.Context, email, siteName, resetURL string, locale ...string) error {
 	task := EmailTask{
 		Email:    email,
 		SiteName: siteName,
 		TaskType: TaskTypePasswordReset,
 		ResetURL: resetURL,
 		Locale:   firstEmailLocale(locale),
+	}
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		task.Subsite = tenant
 	}
 
 	select {

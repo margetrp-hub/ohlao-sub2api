@@ -165,6 +165,9 @@ onBeforeUnmount(() => {
     adminWarmIdleId = null
   }
 })
+function isExternalNavPath(path?: string): boolean {
+  return Boolean(path && /^https?:\/\//i.test(path))
+}
 function navigate(path: string) { app.setMobileOpen(false); emit('navigate', path) }
 async function logout() { await auth.logout(); await router.push('/login') }
 </script>
@@ -189,7 +192,10 @@ async function logout() { await auth.logout(); await router.push('/login') }
           </PearlTooltip>
           <div :id="`${navigationId}-desktop-${groupKey(section.id, group)}`" :class="{ 'pearl-nav-children': group.label }" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :inert="!isGroupOpen(section.id, group) || undefined"><div class="pearl-nav-links" :hidden="!isGroupOpen(section.id, group)">
             <PearlTooltip v-for="item in group.items" :key="item.path" :text="item.label" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
-              <RouterLink :to="item.path" class="pearl-nav-item" :title="isCollapsed ? undefined : item.label" :aria-current="activeItem?.path === item.path ? 'page' : undefined" :aria-label="isCollapsed ? item.label : undefined" :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined" @mouseenter="prefetchRoute(item.path)" @focus="prefetchRoute(item.path)" @click="navigate(item.path)">
+              <a v-if="isExternalNavPath(item.path)" :href="item.path" target="_blank" rel="noopener noreferrer" class="pearl-nav-item" :aria-label="isCollapsed ? item.label : undefined" @click="navigate(item.path)">
+                <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span>
+              </a>
+              <RouterLink v-else :to="item.path" class="pearl-nav-item" :aria-current="activeItem?.path === item.path ? 'page' : undefined" :aria-label="isCollapsed ? item.label : undefined" :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined" @mouseenter="prefetchRoute(item.path)" @focus="prefetchRoute(item.path)" @click="navigate(item.path)">
                 <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span><ChevronRight v-if="activeItem?.path === item.path" class="pearl-nav-end pearl-sidebar-label" :size="13" />
               </RouterLink>
             </PearlTooltip>
@@ -228,9 +234,14 @@ async function logout() { await auth.logout(); await router.push('/login') }
             <component :is="groupIcon(group)" class="pearl-nav-icon" /><span>{{ group.label }}</span><ChevronDown class="pearl-nav-group-chevron" :size="14" />
           </button>
           <div :id="`${navigationId}-mobile-${groupKey(section.id, group)}`" :class="{ 'pearl-nav-children': group.label }" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :inert="!isGroupOpen(section.id, group) || undefined"><div class="pearl-nav-links" :hidden="!isGroupOpen(section.id, group)">
-            <RouterLink v-for="item in group.items" :key="item.path" :to="item.path" class="pearl-nav-item" :aria-current="activeItem?.path === item.path ? 'page' : undefined" @click="navigate(item.path)">
-              <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span>{{ item.label }}</span>
-            </RouterLink>
+            <template v-for="item in group.items" :key="item.path">
+              <a v-if="isExternalNavPath(item.path)" :href="item.path" target="_blank" rel="noopener noreferrer" class="pearl-nav-item" @click="navigate(item.path)">
+                <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span>{{ item.label }}</span>
+              </a>
+              <RouterLink v-else :to="item.path" class="pearl-nav-item" :aria-current="activeItem?.path === item.path ? 'page' : undefined" @click="navigate(item.path)">
+                <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span>{{ item.label }}</span>
+              </RouterLink>
+            </template>
           </div></div>
         </div>
       </section>

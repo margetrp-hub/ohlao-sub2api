@@ -105,11 +105,14 @@ type SMTPConfig struct {
 	UseTLS   bool
 }
 
+type SubsiteSMTPResolverFunc func(ctx context.Context, subsiteID int64) (*SMTPConfig, bool, error)
+
 // EmailService 邮件服务
 type EmailService struct {
 	settingRepo              SettingRepository
 	cache                    EmailCache
 	notificationEmailService *NotificationEmailService
+	subsiteSMTPResolver      SubsiteSMTPResolverFunc
 	rateGuard                *EmailRateGuard
 	rateGuardOnce            sync.Once
 	relayPool                *SMTPRelayPool
@@ -123,6 +126,24 @@ func NewEmailService(settingRepo SettingRepository, cache EmailCache) *EmailServ
 		settingRepo: settingRepo,
 		cache:       cache,
 	}
+}
+
+// SetSubsiteSMTPResolver injects the active-subsite dedicated SMTP resolver.
+func (s *EmailService) SetSubsiteSMTPResolver(fn SubsiteSMTPResolverFunc) {
+	if s != nil {
+		s.subsiteSMTPResolver = fn
+	}
+}
+
+func (s *EmailService) resolveSubsiteSMTPConfig(ctx context.Context) (*SMTPConfig, bool, error) {
+	if s == nil || s.subsiteSMTPResolver == nil {
+		return nil, false, nil
+	}
+	tenant, ok := SubsiteTenantFromContext(ctx)
+	if !ok || tenant == nil || !tenant.IsActive() {
+		return nil, false, nil
+	}
+	return s.subsiteSMTPResolver(ctx, tenant.ID)
 }
 
 func (s *EmailService) getRateGuard() *EmailRateGuard {
@@ -191,8 +212,14 @@ func emailRecipientName(email string) string {
 	return trimmed
 }
 
-// GetSMTPConfig 从数据库获取SMTP配置
+// GetSMTPConfig 从数据库获取SMTP配置；当请求处于已开启独立邮箱的激活分站上下文时优先返回分站配置。
 func (s *EmailService) GetSMTPConfig(ctx context.Context) (*SMTPConfig, error) {
+	if subsiteCfg, ok, err := s.resolveSubsiteSMTPConfig(ctx); err != nil {
+		return nil, err
+	} else if ok && subsiteCfg != nil {
+		return subsiteCfg, nil
+	}
+
 	keys := []string{
 		SettingKeySMTPHost,
 		SettingKeySMTPPort,
@@ -233,8 +260,14 @@ func (s *EmailService) GetSMTPConfig(ctx context.Context) (*SMTPConfig, error) {
 	}, nil
 }
 
-// SendEmail 发送邮件（使用数据库中保存的配置，支持多节点 smtp_relays 故障转移）
+// SendEmail 发送邮件（已开启独立邮箱的分站严格走分站自身 SMTP，绝不混入主站 relay 池）
 func (s *EmailService) SendEmail(ctx context.Context, to, subject, body string) error {
+	if subsiteCfg, ok, err := s.resolveSubsiteSMTPConfig(ctx); err != nil {
+		return err
+	} else if ok && subsiteCfg != nil {
+		return s.sendWithConfig(subsiteCfg, to, subject, body)
+	}
+
 	primaryCfg, primaryErr := s.GetSMTPConfig(ctx)
 	extraNodes := s.loadExtraSMTPRelays(ctx)
 	if len(extraNodes) == 0 {

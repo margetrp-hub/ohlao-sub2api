@@ -36,6 +36,12 @@
             class="pearl-admin-select"
             @change="handleStatusChange"
           />
+          <Select
+            v-model="filters.site_scope"
+            :options="siteScopeFilterOptions"
+            class="pearl-admin-select"
+            @change="handleStatusChange"
+          />
         </div>
       </template>
 
@@ -53,6 +59,18 @@
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <span class="truncate font-medium text-gray-900 dark:text-white">{{ value }}</span>
+                <span
+                  :class="[
+                    'badge shrink-0',
+                    siteScopeOf(row.targeting) === 'all'
+                      ? 'badge-success'
+                      : siteScopeOf(row.targeting) === 'subsite_only'
+                        ? 'badge-warning'
+                        : 'badge-gray'
+                  ]"
+                >
+                  {{ siteScopeLabel(siteScopeOf(row.targeting)) }}
+                </span>
               </div>
               <div class="mt-1 flex items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
                 <span>#{{ row.id }}</span>
@@ -212,6 +230,30 @@
           </div>
         </div>
 
+        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3.5 dark:border-dark-700 dark:bg-dark-800/50">
+          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.announcements.form.siteScopeLabel') }}</div>
+          <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.announcements.form.siteScopeHint') }}</p>
+          <div class="mt-2.5 grid gap-2 sm:grid-cols-3">
+            <label
+              v-for="opt in siteScopeOptions"
+              :key="opt.value"
+              class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition"
+              :class="(form.targeting.site_scope || 'main_only') === opt.value
+                ? 'border-[var(--accent,#2563eb)] bg-white font-semibold text-gray-900 dark:bg-dark-800 dark:text-white'
+                : 'border-gray-200 text-gray-600 dark:border-dark-700 dark:text-gray-300'"
+            >
+              <input
+                type="radio"
+                name="announcement-site-scope"
+                :value="opt.value"
+                :checked="(form.targeting.site_scope || 'main_only') === opt.value"
+                @change="form.targeting = { ...form.targeting, site_scope: opt.value as any }"
+              />
+              <span>{{ opt.label }}</span>
+            </label>
+          </div>
+        </div>
+
         <AnnouncementTargetingEditor
           v-model="form.targeting"
           :groups="subscriptionGroups"
@@ -290,6 +332,7 @@ const loading = ref(false)
 
 const filters = reactive({
   status: '',
+  site_scope: '',
 })
 const searchQuery = ref('')
 
@@ -310,6 +353,19 @@ const statusFilterOptions = computed(() => [
   { value: 'draft', label: t('admin.announcements.statusLabels.draft') },
   { value: 'active', label: t('admin.announcements.statusLabels.active') },
   { value: 'archived', label: t('admin.announcements.statusLabels.archived') }
+])
+
+const siteScopeFilterOptions = computed(() => [
+  { value: '', label: t('admin.announcements.allSiteScopes') },
+  { value: 'main_only', label: t('admin.announcements.siteScopeLabels.main_only') },
+  { value: 'all', label: t('admin.announcements.siteScopeLabels.all') },
+  { value: 'subsite_only', label: t('admin.announcements.siteScopeLabels.subsite_only') }
+])
+
+const siteScopeOptions = computed(() => [
+  { value: 'main_only', label: t('admin.announcements.siteScopeLabels.main_only') },
+  { value: 'all', label: t('admin.announcements.siteScopeLabels.all') },
+  { value: 'subsite_only', label: t('admin.announcements.siteScopeLabels.subsite_only') }
 ])
 
 const statusOptions = computed(() => [
@@ -340,6 +396,17 @@ const statusLabel = (status: string) => {
   return status
 }
 
+const siteScopeOf = (targeting?: AnnouncementTargeting) => {
+  const s = targeting?.site_scope
+  return s === 'all' || s === 'subsite_only' ? s : 'main_only'
+}
+
+const siteScopeLabel = (scope: string) => {
+  if (scope === 'all') return t('admin.announcements.siteScopeLabels.all')
+  if (scope === 'subsite_only') return t('admin.announcements.siteScopeLabels.subsite_only')
+  return t('admin.announcements.siteScopeLabels.main_only')
+}
+
 const targetingSummary = (targeting: AnnouncementTargeting) => {
   const anyOf = targeting?.any_of ?? []
   if (!anyOf || anyOf.length === 0) return t('admin.announcements.targetingSummaryAll')
@@ -359,6 +426,7 @@ async function loadAnnouncements() {
     loading.value = true
     const res = await adminAPI.announcements.list(pagination.page, pagination.page_size, {
       status: filters.status || undefined,
+      site_scope: filters.site_scope || undefined,
       search: searchQuery.value || undefined,
       sort_by: sortState.sort_by,
       sort_order: sortState.sort_order
@@ -436,7 +504,7 @@ const form = reactive({
   notify_mode: 'silent',
   starts_at_str: '',
   ends_at_str: '',
-  targeting: { any_of: [] } as AnnouncementTargeting
+  targeting: { site_scope: 'main_only', any_of: [] } as AnnouncementTargeting
 })
 
 const subscriptionGroups = ref<AdminGroup[]>([])
@@ -458,7 +526,7 @@ function resetForm() {
   form.notify_mode = 'silent'
   form.starts_at_str = ''
   form.ends_at_str = ''
-  form.targeting = { any_of: [] }
+  form.targeting = { site_scope: 'main_only', any_of: [] }
 }
 
 function fillFormFromAnnouncement(a: Announcement) {
@@ -471,7 +539,10 @@ function fillFormFromAnnouncement(a: Announcement) {
   form.starts_at_str = a.starts_at ? formatDateTimeLocalInput(Math.floor(new Date(a.starts_at).getTime() / 1000)) : ''
   form.ends_at_str = a.ends_at ? formatDateTimeLocalInput(Math.floor(new Date(a.ends_at).getTime() / 1000)) : ''
 
-  form.targeting = a.targeting ?? { any_of: [] }
+  form.targeting = {
+    ...(a.targeting ?? { any_of: [] }),
+    site_scope: siteScopeOf(a.targeting),
+  }
 }
 
 function openCreateDialog() {

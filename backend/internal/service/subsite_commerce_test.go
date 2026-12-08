@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/stretchr/testify/require"
 )
@@ -19,6 +20,7 @@ type stubCommerceSubsiteRepo struct {
 	subsites          map[int64]*Subsite
 	userSubsite       map[int64]int64
 	annSubsite        map[int64]int64
+	annScope          map[int64]string
 	subsiteActiveAnns map[int64][]Announcement
 	redeemSubsite     map[int64]int64
 	orderSubsite      map[int64]int64
@@ -67,6 +69,7 @@ func newStubCommerceRepo() *stubCommerceSubsiteRepo {
 			201: 20,
 		},
 		annSubsite:        make(map[int64]int64),
+		annScope:          make(map[int64]string),
 		subsiteActiveAnns: make(map[int64][]Announcement),
 		redeemSubsite:     make(map[int64]int64),
 		orderSubsite:      make(map[int64]int64),
@@ -132,6 +135,21 @@ func (r *stubCommerceSubsiteRepo) GetAnnouncementSubsiteID(_ context.Context, id
 		return &v, nil
 	}
 	return nil, nil
+}
+
+func (r *stubCommerceSubsiteRepo) GetAnnouncementScopeInfo(_ context.Context, id int64) (*int64, string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var sidPtr *int64
+	if sid, ok := r.annSubsite[id]; ok && sid > 0 {
+		v := sid
+		sidPtr = &v
+	}
+	scope := strings.TrimSpace(r.annScope[id])
+	if scope == "" {
+		scope = domain.AnnouncementSiteScopeMainOnly
+	}
+	return sidPtr, scope, nil
 }
 
 func (r *stubCommerceSubsiteRepo) ListActiveSubsiteAnnouncements(_ context.Context, subsiteID int64, _ time.Time) ([]Announcement, error) {
@@ -289,42 +307,59 @@ func TestSubsiteAnnouncementIsolation(t *testing.T) {
 	repo := newStubCommerceRepo()
 	repo.annSubsite[2] = 10
 	repo.annSubsite[3] = 20
+	repo.annScope[101] = domain.AnnouncementSiteScopeAll
+	repo.annScope[102] = domain.AnnouncementSiteScopeSubsiteOnly
 	repo.subsiteActiveAnns[10] = []Announcement{{ID: 2, Title: "Sub10 Notice", Status: AnnouncementStatusActive}}
 	repo.subsiteActiveAnns[20] = []Announcement{{ID: 3, Title: "Sub20 Notice", Status: AnnouncementStatusActive}}
 
 	svc := NewSubsiteService(repo, nil, &config.Config{}, nil)
 	now := time.Now().UTC()
 	baseActive := []Announcement{
-		{ID: 1, Title: "Main Notice", Status: AnnouncementStatusActive},
+		{ID: 1, Title: "Legacy Main Notice", Status: AnnouncementStatusActive},
+		{ID: 100, Title: "Main Only Notice", Status: AnnouncementStatusActive, Targeting: AnnouncementTargeting{SiteScope: domain.AnnouncementSiteScopeMainOnly}},
+		{ID: 101, Title: "Platform Common Notice", Status: AnnouncementStatusActive, Targeting: AnnouncementTargeting{SiteScope: domain.AnnouncementSiteScopeAll}},
+		{ID: 102, Title: "Subsite Only Notice", Status: AnnouncementStatusActive, Targeting: AnnouncementTargeting{SiteScope: domain.AnnouncementSiteScopeSubsiteOnly}},
 		{ID: 2, Title: "Sub10 Notice", Status: AnnouncementStatusActive},
 		{ID: 3, Title: "Sub20 Notice", Status: AnnouncementStatusActive},
 	}
 
-	// Main-site user sees only main announcements.
+	// Main-site user sees legacy + main_only + all, never subsite_only or subsite private announcements.
 	mainList, err := svc.FilterAndMergeVisibleAnnouncements(context.Background(), 100, baseActive, now)
 	require.NoError(t, err)
-	require.Len(t, mainList, 1)
-	require.Equal(t, int64(1), mainList[0].ID)
+	require.Len(t, mainList, 3)
+	require.Equal(t, []int64{1, 100, 101}, []int64{mainList[0].ID, mainList[1].ID, mainList[2].ID})
 
 	ok, err := svc.CanUserViewAnnouncement(context.Background(), 100, 2)
 	require.NoError(t, err)
 	require.False(t, ok)
+	ok, err = svc.CanUserViewAnnouncement(context.Background(), 100, 102)
+	require.NoError(t, err)
+	require.False(t, ok)
 
-	// Subsite 10 user (ShowMainAnnouncements=true) sees main + sub10, never sub20.
+	// Subsite 10 user (ShowMainAnnouncements=true) sees all + subsite_only + sub10, never main_only or sub20.
 	sub10List, err := svc.FilterAndMergeVisibleAnnouncements(context.Background(), 101, baseActive, now)
 	require.NoError(t, err)
-	require.Len(t, sub10List, 2)
+	require.Len(t, sub10List, 3)
+	require.Equal(t, []int64{101, 102, 2}, []int64{sub10List[0].ID, sub10List[1].ID, sub10List[2].ID})
 	ok, _ = svc.CanUserViewAnnouncement(context.Background(), 101, 2)
+	require.True(t, ok)
+	ok, _ = svc.CanUserViewAnnouncement(context.Background(), 101, 100)
+	require.False(t, ok)
+	ok, _ = svc.CanUserViewAnnouncement(context.Background(), 101, 101)
+	require.True(t, ok)
+	ok, _ = svc.CanUserViewAnnouncement(context.Background(), 101, 102)
 	require.True(t, ok)
 	ok, _ = svc.CanUserViewAnnouncement(context.Background(), 101, 3)
 	require.False(t, ok)
 
-	// Subsite 20 tenant/user (ShowMainAnnouncements=false) sees only sub20, main announcement is hidden.
+	// Subsite 20 tenant/user (ShowMainAnnouncements=false) sees only sub20, all platform announcements are hidden.
 	sub20List, err := svc.FilterAndMergeVisibleAnnouncements(context.Background(), 201, baseActive, now)
 	require.NoError(t, err)
 	require.Len(t, sub20List, 1)
 	require.Equal(t, int64(3), sub20List[0].ID)
 	ok, _ = svc.CanUserViewAnnouncement(context.Background(), 201, 1)
+	require.False(t, ok)
+	ok, _ = svc.CanUserViewAnnouncement(context.Background(), 201, 101)
 	require.False(t, ok)
 
 	// Create announcement validates schedule & strips HTML in title.

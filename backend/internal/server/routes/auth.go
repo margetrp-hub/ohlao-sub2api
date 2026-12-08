@@ -246,6 +246,9 @@ func RegisterAuthRoutes(
 		settings.GET("/public", h.Setting.GetPublicSettings)
 		settings.GET("/email-unsubscribe", h.Setting.UnsubscribeNotificationEmail)
 	}
+	if h.Subsite != nil {
+		v1.GET("/public/subsite-media/:subsite_id/:filename", panelRateLimiter.PublicIP(), h.Subsite.ServePublicMedia)
+	}
 
 	// 需要认证的当前用户信息
 	authenticated := v1.Group("")

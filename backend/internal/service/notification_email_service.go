@@ -78,9 +78,18 @@ var (
 	}
 )
 
+type SubsiteUserTenantResolverFunc func(ctx context.Context, userID int64) (*SubsiteTenant, bool, error)
+
 type NotificationEmailService struct {
-	settingRepo  SettingRepository
-	emailService *EmailService
+	settingRepo               SettingRepository
+	emailService              *EmailService
+	subsiteUserTenantResolver SubsiteUserTenantResolverFunc
+}
+
+func (s *NotificationEmailService) SetSubsiteUserTenantResolver(fn SubsiteUserTenantResolverFunc) {
+	if s != nil {
+		s.subsiteUserTenantResolver = fn
+	}
 }
 
 type NotificationEmailEventInfo struct {
@@ -373,6 +382,11 @@ func (s *NotificationEmailService) PreviewTemplate(ctx context.Context, input No
 }
 
 func (s *NotificationEmailService) Send(ctx context.Context, input NotificationEmailSendInput) error {
+	if _, ok := SubsiteTenantFromContext(ctx); !ok && input.UserID > 0 && s != nil && s.subsiteUserTenantResolver != nil {
+		if tenant, found, err := s.subsiteUserTenantResolver(ctx, input.UserID); err == nil && found && tenant != nil && tenant.IsActive() {
+			ctx = WithSubsiteTenant(ctx, tenant)
+		}
+	}
 	info, normalizedEvent, err := s.eventInfo(input.Event)
 	if err != nil {
 		return notificationEmailTemplateErr(err)
@@ -571,6 +585,14 @@ func (s *NotificationEmailService) runtimeVariables(ctx context.Context, event, 
 }
 
 func (s *NotificationEmailService) siteName(ctx context.Context) string {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		if v := strings.TrimSpace(tenant.SiteName); v != "" {
+			return v
+		}
+		if d := strings.TrimSpace(tenant.Domain); d != "" {
+			return d
+		}
+	}
 	if s == nil || s.settingRepo == nil {
 		return defaultSiteName
 	}
@@ -582,6 +604,11 @@ func (s *NotificationEmailService) siteName(ctx context.Context) string {
 }
 
 func (s *NotificationEmailService) baseURL(ctx context.Context) string {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		if d := strings.TrimSpace(tenant.Domain); d != "" {
+			return "https://" + d
+		}
+	}
 	if s == nil || s.settingRepo == nil {
 		return ""
 	}

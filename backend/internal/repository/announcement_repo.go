@@ -122,6 +122,13 @@ func (r *announcementRepository) List(
 	if filters.Status != "" {
 		q = q.Where(announcement.StatusEQ(filters.Status))
 	}
+	if scope := strings.ToLower(strings.TrimSpace(filters.SiteScope)); scope == "main_only" || scope == "all" || scope == "subsite_only" {
+		q = q.Where(func(s *entsql.Selector) {
+			s.Where(entsql.P(func(b *entsql.Builder) {
+				b.WriteString("COALESCE(NULLIF(").Ident(s.C("targeting")).WriteString("->>'site_scope', ''), 'main_only') = ").Arg(scope)
+			}))
+		})
+	}
 	if filters.Search != "" {
 		q = q.Where(
 			announcement.Or(

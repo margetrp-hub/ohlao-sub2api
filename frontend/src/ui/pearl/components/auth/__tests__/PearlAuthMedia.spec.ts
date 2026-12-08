@@ -30,6 +30,7 @@ beforeEach(() => {
 afterEach(() => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   vi.restoreAllMocks()
+  delete (window as { __APP_CONFIG__?: unknown }).__APP_CONFIG__
   if (originalConnection) Object.defineProperty(navigator, 'connection', originalConnection)
   else Reflect.deleteProperty(navigator, 'connection')
 })
@@ -127,5 +128,40 @@ describe('Pearl authentication media', () => {
     await flushPromises()
     expect(wrapper.get('video').element).toBe(video)
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses watermark-free subsite default image instead of main-site video on subsites', async () => {
+    ;(window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__ = { is_subsite: true }
+    const wrapper = await setup()
+    expect(wrapper.find('video').exists()).toBe(false)
+    expect(wrapper.get('.login-scene-poster').attributes('src')).toContain('subsite-default.webp')
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled()
+  })
+
+  it('renders custom subsite image or video and blocks svg urls', async () => {
+    ;(window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__ = {
+      is_subsite: true,
+      subsite_login_media_url: 'https://cdn.example.com/custom-bg.png',
+      subsite_login_media_type: 'image',
+    }
+    const imgWrapper = await setup()
+    expect(imgWrapper.find('video').exists()).toBe(false)
+    expect(imgWrapper.get('.login-scene-poster').attributes('src')).toBe('https://cdn.example.com/custom-bg.png')
+
+    ;(window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__ = {
+      is_subsite: true,
+      subsite_login_media_url: 'https://cdn.example.com/intro.mp4',
+      subsite_login_media_type: 'video',
+    }
+    const videoWrapper = await setup()
+    expect(videoWrapper.get('video').attributes('src')).toBe('https://cdn.example.com/intro.mp4')
+
+    ;(window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__ = {
+      is_subsite: true,
+      subsite_login_media_url: 'https://cdn.example.com/bad.svg',
+      subsite_login_media_type: 'image',
+    }
+    const svgFallbackWrapper = await setup()
+    expect(svgFallbackWrapper.get('.login-scene-poster').attributes('src')).toContain('subsite-default.webp')
   })
 })

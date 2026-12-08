@@ -3,6 +3,8 @@ export const AUTH_VIDEO = '/assets/theme/login-videos/space-relay-stream-r77.mp4
 export const AUTH_POSTER = '/assets/theme/login-videos/space-relay-stream-r77.webp'
 const entryId = 'sub2api-entry-video'
 export function warmEntryMedia(path: string) {
+  const isSubsite = typeof window !== 'undefined' && Boolean((window as { __APP_CONFIG__?: { is_subsite?: boolean } }).__APP_CONFIG__?.is_subsite)
+  if (isSubsite) return
   const auth = /^\/(login|register|forgot-password|reset-password)$/.test(path)
   const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean; effectiveType?: string } }).connection
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')

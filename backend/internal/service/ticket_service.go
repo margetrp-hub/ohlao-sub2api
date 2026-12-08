@@ -1346,7 +1346,20 @@ func (s *TicketService) brandForTarget(ctx context.Context, tgt *TicketNotificat
 	return siteName, userTicketURL, staffURL
 }
 
-func (s *TicketService) sendMailAsync(ctx context.Context, buildFn func(notifyCtx context.Context) []struct{ to, subject, body string }) {
+func (s *TicketService) withSubsiteMailContext(ctx context.Context, subsiteID *int64) context.Context {
+	if _, ok := SubsiteTenantFromContext(ctx); ok {
+		return ctx
+	}
+	if s == nil || s.subsiteSvc == nil || subsiteID == nil || *subsiteID <= 0 {
+		return ctx
+	}
+	if tenant, ok, err := s.subsiteSvc.ResolveActiveTenantBySubsiteID(ctx, *subsiteID); err == nil && ok && tenant != nil {
+		return WithSubsiteTenant(ctx, tenant)
+	}
+	return ctx
+}
+
+func (s *TicketService) sendMailAsync(ctx context.Context, buildFn func(notifyCtx context.Context) []struct{ to, subject, body string; mailCtx context.Context }) {
 	if s == nil || s.emailSvc == nil || !s.isEmailNotifyEnabled(ctx) {
 		return
 	}
@@ -1362,7 +1375,11 @@ func (s *TicketService) sendMailAsync(ctx context.Context, buildFn func(notifyCt
 			if addr == "" {
 				continue
 			}
-			if err := s.emailSvc.SendGuardedEmail(notifyCtx, "ticket_notify", addr, sanitizeEmailSubject(item.subject), item.body); err != nil {
+			sendCtx := item.mailCtx
+			if sendCtx == nil {
+				sendCtx = notifyCtx
+			}
+			if err := s.emailSvc.SendGuardedEmail(sendCtx, "ticket_notify", addr, sanitizeEmailSubject(item.subject), item.body); err != nil {
 				if !errors.Is(err, ErrEmailNotConfigured) {
 					slog.Warn("ticket_email_notification_failed", "to", addr, "error", err)
 				}
@@ -1398,7 +1415,7 @@ func buildTicketEmailHTML(siteName, heading, ticketNo, ticketSubject, summary, c
 }
 
 func (s *TicketService) notifyOnUserActivityAsync(ctx context.Context, ticketID int64, ticketNo, ticketSubject, body string, isNew bool) {
-	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string } {
+	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string; mailCtx context.Context } {
 		tgt, adminEmails, err := s.repo.GetNotificationTargets(notifyCtx, ticketID)
 		if err != nil || tgt == nil {
 			return nil
@@ -1414,28 +1431,34 @@ func (s *TicketService) notifyOnUserActivityAsync(ctx context.Context, ticketID 
 		}
 		ticket, _ := s.repo.GetTicketByID(notifyCtx, ticketID, false)
 		recipients := adminEmails
+		mailCtx := notifyCtx
 		if ticket != nil && ticket.HandlerScope == TicketHandlerScopeSubsiteOwner && strings.TrimSpace(tgt.SubsiteOwnerMail) != "" {
 			recipients = []string{strings.TrimSpace(tgt.SubsiteOwnerMail)}
-		} else if len(recipients) == 0 && s.cfg != nil && strings.TrimSpace(s.cfg.Default.AdminEmail) != "" {
-			recipients = []string{strings.TrimSpace(s.cfg.Default.AdminEmail)}
+			mailCtx = s.withSubsiteMailContext(notifyCtx, tgt.SubsiteID)
+		} else {
+			if len(recipients) == 0 && s.cfg != nil && strings.TrimSpace(s.cfg.Default.AdminEmail) != "" {
+				recipients = []string{strings.TrimSpace(s.cfg.Default.AdminEmail)}
+			}
+			mailCtx = WithoutSubsiteTenant(notifyCtx)
 		}
 		mailSubject := fmt.Sprintf("[%s] %s：%s (%s)", siteName, actionLabel, ticketSubject, ticketNo)
 		mailBody := buildTicketEmailHTML(siteName, actionLabel, ticketNo, ticketSubject, preview, staffURL, "前往处理工单")
-		out := make([]struct{ to, subject, body string }, 0, len(recipients))
+		out := make([]struct{ to, subject, body string; mailCtx context.Context }, 0, len(recipients))
 		for _, to := range recipients {
-			out = append(out, struct{ to, subject, body string }{to: to, subject: mailSubject, body: mailBody})
+			out = append(out, struct{ to, subject, body string; mailCtx context.Context }{to: to, subject: mailSubject, body: mailBody, mailCtx: mailCtx})
 		}
 		return out
 	})
 }
 
 func (s *TicketService) notifyUserOnStaffReplyAsync(ctx context.Context, ticketID int64, ticketNo, ticketSubject, body, nextStatus string) {
-	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string } {
+	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string; mailCtx context.Context } {
 		tgt, _, err := s.repo.GetNotificationTargets(notifyCtx, ticketID)
 		if err != nil || tgt == nil || strings.TrimSpace(tgt.UserEmail) == "" {
 			return nil
 		}
-		siteName, userURL, _ := s.brandForTarget(notifyCtx, tgt)
+		mailCtx := s.withSubsiteMailContext(notifyCtx, tgt.SubsiteID)
+		siteName, userURL, _ := s.brandForTarget(mailCtx, tgt)
 		preview := SanitizeSubsitePlainText(body, 280)
 		if preview == "" {
 			preview = "（客服附有截图说明，请登录查看）"
@@ -1446,12 +1469,12 @@ func (s *TicketService) notifyUserOnStaffReplyAsync(ctx context.Context, ticketI
 		}
 		mailSubject := fmt.Sprintf("[%s] %s：%s (%s)", siteName, heading, ticketSubject, ticketNo)
 		mailBody := buildTicketEmailHTML(siteName, heading, ticketNo, ticketSubject, preview, userURL, "查看工单详情")
-		return []struct{ to, subject, body string }{{to: tgt.UserEmail, subject: mailSubject, body: mailBody}}
+		return []struct{ to, subject, body string; mailCtx context.Context }{{to: tgt.UserEmail, subject: mailSubject, body: mailBody, mailCtx: mailCtx}}
 	})
 }
 
 func (s *TicketService) notifyAdminsEscalatedAsync(ctx context.Context, ticketID int64, ticketNo, ticketSubject, note string) {
-	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string } {
+	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string; mailCtx context.Context } {
 		tgt, adminEmails, err := s.repo.GetNotificationTargets(notifyCtx, ticketID)
 		if err != nil || tgt == nil {
 			return nil
@@ -1459,20 +1482,21 @@ func (s *TicketService) notifyAdminsEscalatedAsync(ctx context.Context, ticketID
 		if len(adminEmails) == 0 && s.cfg != nil && strings.TrimSpace(s.cfg.Default.AdminEmail) != "" {
 			adminEmails = []string{strings.TrimSpace(s.cfg.Default.AdminEmail)}
 		}
+		mainCtx := WithoutSubsiteTenant(notifyCtx)
 		mainSiteName := "Sub2API"
 		if s.settingSvc != nil {
-			mainSiteName = s.settingSvc.GetSiteName(notifyCtx)
+			mainSiteName = s.settingSvc.GetSiteName(mainCtx)
 		}
 		adminURL := ""
-		if base := s.mainSiteBaseURL(notifyCtx); base != "" {
+		if base := s.mainSiteBaseURL(mainCtx); base != "" {
 			adminURL = base + "/admin/tickets"
 		}
 		summary := fmt.Sprintf("分站「%s」已将工单转交主站管理员处理。\n转交说明：%s", tgt.SubsiteName, note)
 		mailSubject := fmt.Sprintf("[%s] 分站转交工单：%s (%s)", mainSiteName, ticketSubject, ticketNo)
 		mailBody := buildTicketEmailHTML(mainSiteName, "收到分站转交工单", ticketNo, ticketSubject, summary, adminURL, "前往平台工单台")
-		out := make([]struct{ to, subject, body string }, 0, len(adminEmails))
+		out := make([]struct{ to, subject, body string; mailCtx context.Context }, 0, len(adminEmails))
 		for _, to := range adminEmails {
-			out = append(out, struct{ to, subject, body string }{to: to, subject: mailSubject, body: mailBody})
+			out = append(out, struct{ to, subject, body string; mailCtx context.Context }{to: to, subject: mailSubject, body: mailBody, mailCtx: mainCtx})
 		}
 		return out
 	})

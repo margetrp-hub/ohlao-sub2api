@@ -39,11 +39,12 @@ type AccountQuotaReader interface {
 
 // BalanceNotifyService handles balance and quota threshold notifications.
 type BalanceNotifyService struct {
-	emailService             *EmailService
-	settingRepo              SettingRepository
-	accountRepo              AccountQuotaReader
-	notificationEmailService *NotificationEmailService
-	usageNotifications       *usageNotificationWorker
+	emailService              *EmailService
+	settingRepo               SettingRepository
+	accountRepo               AccountQuotaReader
+	notificationEmailService  *NotificationEmailService
+	usageNotifications        *usageNotificationWorker
+	subsiteUserTenantResolver SubsiteUserTenantResolverFunc
 }
 
 // NewBalanceNotifyService creates a new BalanceNotifyService.
@@ -58,6 +59,22 @@ func NewBalanceNotifyService(emailService *EmailService, settingRepo SettingRepo
 
 func (s *BalanceNotifyService) SetNotificationEmailService(notificationEmailService *NotificationEmailService) {
 	s.notificationEmailService = notificationEmailService
+}
+
+func (s *BalanceNotifyService) SetSubsiteUserTenantResolver(fn SubsiteUserTenantResolverFunc) {
+	if s != nil {
+		s.subsiteUserTenantResolver = fn
+	}
+}
+
+func (s *BalanceNotifyService) ensureSubsiteTenantContext(ctx context.Context, userID int64) context.Context {
+	if _, ok := SubsiteTenantFromContext(ctx); ok || userID <= 0 || s == nil || s.subsiteUserTenantResolver == nil {
+		return ctx
+	}
+	if tenant, found, err := s.subsiteUserTenantResolver(ctx, userID); err == nil && found && tenant != nil && tenant.IsActive() {
+		return WithSubsiteTenant(ctx, tenant)
+	}
+	return ctx
 }
 
 // resolveBalanceThreshold returns the effective balance threshold.
@@ -75,6 +92,7 @@ func (s *BalanceNotifyService) CheckBalanceAfterDeduction(ctx context.Context, u
 	if !s.canNotifyBalance(user) {
 		return
 	}
+	ctx = s.ensureSubsiteTenantContext(ctx, user.ID)
 	effectiveThreshold, rechargeURL, ok := s.resolveUserEffectiveThreshold(ctx, user)
 	if !ok {
 		return
@@ -247,7 +265,15 @@ func (s *BalanceNotifyService) getBalanceNotifyConfig(ctx context.Context) (enab
 	}
 	rechargeURL = settings[SettingKeyBalanceLowNotifyRechargeURL]
 	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
-		if d := strings.TrimSpace(tenant.Domain); d != "" {
+		if NormalizeSubsitePaymentMode(tenant.PaymentMode) == SubsitePaymentModeRedeemOnly {
+			if ext := strings.TrimSpace(tenant.ExternalPurchaseURL); ext != "" {
+				rechargeURL = ext
+			} else if d := strings.TrimSpace(tenant.Domain); d != "" {
+				rechargeURL = "https://" + d + "/redeem"
+			} else {
+				rechargeURL = ""
+			}
+		} else if d := strings.TrimSpace(tenant.Domain); d != "" {
 			rechargeURL = "https://" + d + "/purchase"
 		} else {
 			rechargeURL = ""

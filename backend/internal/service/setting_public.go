@@ -427,19 +427,40 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		res.SiteLogo = strings.TrimSpace(tenant.LogoURL)
 		res.ContactInfo = strings.TrimSpace(tenant.ContactURL)
 		res.SubsiteFooterText = strings.TrimSpace(tenant.FooterText)
+		res.SubsiteLoginMediaURL = strings.TrimSpace(tenant.LoginMediaURL)
+		res.SubsiteLoginMediaType = NormalizeSubsiteLoginMediaType(tenant.LoginMediaType)
+		res.SubsitePaymentMode = NormalizeSubsitePaymentMode(tenant.PaymentMode)
 
-		if res.SubsiteDomain != "" {
-			res.APIBaseURL = "https://" + res.SubsiteDomain
-			res.BalanceLowNotifyRechargeURL = "https://" + res.SubsiteDomain + "/purchase"
-		} else {
-			res.APIBaseURL = ""
-			res.BalanceLowNotifyRechargeURL = ""
-		}
 		res.CustomEndpoints = "[]"
 		res.CustomMenuItems = "[]"
 		res.DocURL = ""
 		res.HomeContent = ""
+		res.PurchaseSubscriptionEnabled = false
 		res.PurchaseSubscriptionURL = ""
+
+		if res.SubsitePaymentMode == SubsitePaymentModeRedeemOnly {
+			res.PaymentEnabled = false
+			extURL := strings.TrimSpace(tenant.ExternalPurchaseURL)
+			if extURL != "" {
+				res.PurchaseSubscriptionEnabled = true
+				res.PurchaseSubscriptionURL = extURL
+				res.BalanceLowNotifyRechargeURL = extURL
+			} else if res.SubsiteDomain != "" {
+				res.BalanceLowNotifyRechargeURL = "https://" + res.SubsiteDomain + "/redeem"
+			} else {
+				res.BalanceLowNotifyRechargeURL = ""
+			}
+		} else if res.SubsiteDomain != "" {
+			res.BalanceLowNotifyRechargeURL = "https://" + res.SubsiteDomain + "/purchase"
+		} else {
+			res.BalanceLowNotifyRechargeURL = ""
+		}
+
+		if res.SubsiteDomain != "" {
+			res.APIBaseURL = "https://" + res.SubsiteDomain
+		} else {
+			res.APIBaseURL = ""
+		}
 
 		res.SubsiteHomeTheme = NormalizeSubsiteHomeTheme(tenant.HomeTheme)
 		if res.SubsiteHomeTheme == SubsiteHomeThemeCustom {
@@ -741,6 +762,9 @@ type PublicSettingsInjectionPayload struct {
 	SubsiteHomeCustomURL          string  `json:"subsite_home_custom_url,omitempty"`
 	SubsiteDefaultThemePalette    string  `json:"subsite_default_theme_palette,omitempty"`
 	SubsiteDefaultThemeMode       string  `json:"subsite_default_theme_mode,omitempty"`
+	SubsiteLoginMediaURL          string  `json:"subsite_login_media_url,omitempty"`
+	SubsiteLoginMediaType         string  `json:"subsite_login_media_type,omitempty"`
+	SubsitePaymentMode            string  `json:"subsite_payment_mode,omitempty"`
 	SubsiteShowMainAnnouncements  bool    `json:"subsite_show_main_announcements"`
 	SubsiteSelfApplyEnabled       bool    `json:"subsite_self_apply_enabled"`
 }
@@ -850,6 +874,9 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		SubsiteHomeCustomURL:                 settings.SubsiteHomeCustomURL,
 		SubsiteDefaultThemePalette:           settings.SubsiteDefaultThemePalette,
 		SubsiteDefaultThemeMode:              settings.SubsiteDefaultThemeMode,
+		SubsiteLoginMediaURL:                 settings.SubsiteLoginMediaURL,
+		SubsiteLoginMediaType:                settings.SubsiteLoginMediaType,
+		SubsitePaymentMode:                   settings.SubsitePaymentMode,
 		SubsiteShowMainAnnouncements:         settings.SubsiteShowMainAnnouncements,
 		SubsiteSelfApplyEnabled:              settings.SubsiteSelfApplyEnabled,
 	}, nil

@@ -308,6 +308,11 @@ export interface PublicSettings {
   subsite_home_custom_url?: string
   subsite_default_theme_palette?: string
   subsite_default_theme_mode?: 'dark' | 'light' | ''
+  subsite_login_media_url?: string
+  subsite_login_media_type?: 'image' | 'video' | ''
+  subsite_payment_mode?: 'platform' | 'redeem_only' | string
+  purchase_subscription_enabled?: boolean
+  purchase_subscription_url?: string
 }
 
 export interface AuthResponse {
@@ -373,7 +378,10 @@ export interface AnnouncementConditionGroup {
   all_of?: AnnouncementCondition[]
 }
 
+export type AnnouncementSiteScope = 'main_only' | 'all' | 'subsite_only'
+
 export interface AnnouncementTargeting {
+  site_scope?: AnnouncementSiteScope
   any_of?: AnnouncementConditionGroup[]
 }
 

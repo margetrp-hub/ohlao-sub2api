@@ -42,22 +42,33 @@ func (r *subsiteRepository) GetAnnouncementSubsiteMap(ctx context.Context, ids [
 }
 
 func (r *subsiteRepository) GetAnnouncementSubsiteID(ctx context.Context, id int64) (*int64, error) {
+	sid, _, err := r.GetAnnouncementScopeInfo(ctx, id)
+	return sid, err
+}
+
+func (r *subsiteRepository) GetAnnouncementScopeInfo(ctx context.Context, id int64) (*int64, string, error) {
 	if r == nil || r.db == nil || id <= 0 {
-		return nil, nil
+		return nil, "main_only", nil
 	}
 	var sid sql.NullInt64
-	err := r.db.QueryRowContext(ctx, `SELECT subsite_id FROM announcements WHERE id = $1`, id).Scan(&sid)
+	var rawTargeting []byte
+	err := r.db.QueryRowContext(ctx, `SELECT subsite_id, targeting FROM announcements WHERE id = $1`, id).Scan(&sid, &rawTargeting)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, service.ErrAnnouncementNotFound
+		return nil, "", service.ErrAnnouncementNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	var targeting service.AnnouncementTargeting
+	if len(rawTargeting) > 0 {
+		_ = json.Unmarshal(rawTargeting, &targeting)
+	}
+	scope := targeting.EffectiveSiteScope()
 	if !sid.Valid || sid.Int64 <= 0 {
-		return nil, nil
+		return nil, scope, nil
 	}
 	v := sid.Int64
-	return &v, nil
+	return &v, scope, nil
 }
 
 func scanSubsiteAnnouncement(scanner interface{ Scan(dest ...any) error }) (*service.Announcement, error) {

@@ -5,6 +5,7 @@ afterEach(() => {
   const pending = document.getElementById('ohlao-entry-video')
   if (pending) claimEntryMedia(pending.getAttribute('src')!)?.remove()
   document.querySelectorAll('link[rel="preload"]').forEach(e => e.remove())
+  delete (window as { __APP_CONFIG__?: unknown }).__APP_CONFIG__
   vi.restoreAllMocks()
 })
 describe('first visible media', () => {
@@ -48,5 +49,13 @@ describe('first visible media', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     expect(claimed.getAttribute('src')).toBe(AUTH_VIDEO)
     claimed.remove()
+  })
+  it('skips main-site video warmup on subsite domains', () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList)
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    ;(window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__ = { is_subsite: true }
+    warmEntryMedia('/login')
+    expect(document.querySelector('video')).toBeNull()
+    expect(document.querySelector('link[rel="preload"]')).toBeNull()
   })
 })

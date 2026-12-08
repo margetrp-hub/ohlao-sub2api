@@ -65,6 +65,7 @@ type Announcement = domain.Announcement
 type AnnouncementListFilters struct {
 	Status       string
 	Search       string
+	SiteScope    string
 	OnlyMainSite bool
 }
 

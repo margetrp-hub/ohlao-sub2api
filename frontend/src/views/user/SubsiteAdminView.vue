@@ -202,9 +202,217 @@
               </div>
             </div>
             <div>
+              <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.loginMediaTitle') }}</label>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 space-y-3">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div class="relative h-28 w-44 shrink-0 overflow-hidden rounded-lg border border-[var(--border)] bg-black/20">
+                    <video
+                      v-if="resolvedLoginMediaType === 'video' && brandForm.login_media_url"
+                      :src="brandForm.login_media_url"
+                      muted
+                      loop
+                      autoplay
+                      playsinline
+                      class="h-full w-full object-cover"
+                    />
+                    <img
+                      v-else
+                      :src="brandForm.login_media_url || '/assets/theme/login-videos/subsite-default.webp'"
+                      alt="Login media preview"
+                      class="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div class="flex-1 space-y-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <input
+                        ref="loginMediaFileInput"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                        class="hidden"
+                        @change="handleLoginMediaFileChange"
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-secondary px-3 py-1.5 text-xs"
+                        :disabled="uploadingLoginMedia || isReadOnly"
+                        @click="triggerLoginMediaPicker"
+                      >
+                        <Upload :size="14" />
+                        <span>{{ uploadingLoginMedia ? t('subsite.workspace.brand.loginMediaUploading') : t('subsite.workspace.brand.loginMediaUploadBtn') }}</span>
+                      </button>
+                      <button
+                        v-if="brandForm.login_media_url || overview?.subsite.login_media_url"
+                        type="button"
+                        class="btn btn-secondary px-3 py-1.5 text-xs text-red-500"
+                        :disabled="uploadingLoginMedia || isReadOnly"
+                        @click="handleDeleteLoginMedia"
+                      >
+                        <Trash2 :size="14" />
+                        <span>{{ t('subsite.workspace.brand.loginMediaResetBtn') }}</span>
+                      </button>
+                    </div>
+                    <p class="text-xs leading-relaxed text-[var(--muted)]">{{ t('subsite.workspace.brand.loginMediaHint') }}</p>
+                  </div>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-3">
+                  <div class="sm:col-span-2">
+                    <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.loginMediaUrlLabel') }}</label>
+                    <input
+                      v-model="brandForm.login_media_url"
+                      type="text"
+                      class="input w-full"
+                      :placeholder="t('subsite.workspace.brand.loginMediaUrlPlaceholder')"
+                      :disabled="isReadOnly"
+                    />
+                  </div>
+                  <div>
+                    <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.loginMediaTypeLabel') }}</label>
+                    <select v-model="brandForm.login_media_type" class="input w-full" :disabled="isReadOnly">
+                      <option value="">{{ t('subsite.workspace.brand.loginMediaTypeAuto') }}</option>
+                      <option value="image">{{ t('subsite.workspace.brand.loginMediaTypeImage') }}</option>
+                      <option value="video">{{ t('subsite.workspace.brand.loginMediaTypeVideo') }}</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.paymentModeTitle') }}</label>
+              <div class="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+                <label class="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <input
+                    v-model="brandForm.payment_mode"
+                    type="radio"
+                    value="platform"
+                    class="mt-0.5"
+                    :disabled="isReadOnly"
+                  />
+                  <span>{{ t('subsite.workspace.brand.paymentModePlatform') }}</span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <input
+                    v-model="brandForm.payment_mode"
+                    type="radio"
+                    value="redeem_only"
+                    class="mt-0.5"
+                    :disabled="isReadOnly"
+                  />
+                  <span>{{ t('subsite.workspace.brand.paymentModeRedeemOnly') }}</span>
+                </label>
+                <div v-if="brandForm.payment_mode === 'redeem_only'" class="pt-2">
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.externalPurchaseUrlLabel') }}</label>
+                  <input
+                    v-model="brandForm.external_purchase_url"
+                    type="url"
+                    class="input w-full"
+                    :placeholder="t('subsite.workspace.brand.externalPurchaseUrlPlaceholder')"
+                    :disabled="isReadOnly"
+                  />
+                  <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.externalPurchaseUrlHint') }}</p>
+                </div>
+              </div>
+            </div>
+            <div>
               <button class="btn btn-primary" :disabled="saving || isReadOnly" @click="saveBranding">
                 {{ t('subsite.workspace.brand.saveBtn') }}
               </button>
+            </div>
+          </div>
+
+          <div class="mt-8 max-w-2xl border-t border-[var(--border)] pt-6">
+            <div class="mb-3 flex items-center gap-2">
+              <Mail :size="16" class="text-[var(--accent)]" />
+              <h3 class="text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.brand.smtpCardTitle') }}</h3>
+            </div>
+            <p class="mb-4 text-xs leading-relaxed text-[var(--muted)]">{{ t('subsite.workspace.brand.smtpCardDesc') }}</p>
+            <div class="grid gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 text-sm">
+                  <Toggle
+                    v-model="smtpForm.enabled"
+                    :disabled="isReadOnly"
+                    :class="{ 'pointer-events-none opacity-50': isReadOnly }"
+                  />
+                  <span class="font-medium text-[var(--text)]">{{ t('subsite.workspace.brand.smtpEnabledLabel') }}</span>
+                </div>
+                <div class="flex items-center gap-2.5 text-sm">
+                  <Toggle
+                    v-model="smtpForm.use_tls"
+                    :disabled="isReadOnly"
+                    :class="{ 'pointer-events-none opacity-50': isReadOnly }"
+                  />
+                  <span>{{ t('subsite.workspace.brand.smtpUseTlsLabel') }}</span>
+                </div>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-3">
+                <div class="sm:col-span-2">
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.smtpHostLabel') }}</label>
+                  <input v-model="smtpForm.host" type="text" class="input w-full" placeholder="smtp.example.com" :disabled="isReadOnly" />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.smtpPortLabel') }}</label>
+                  <input v-model.number="smtpForm.port" type="number" min="1" max="65535" class="input w-full" placeholder="465" :disabled="isReadOnly" />
+                </div>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.smtpUsernameLabel') }}</label>
+                  <input v-model="smtpForm.username" type="text" class="input w-full" placeholder="noreply@example.com" :disabled="isReadOnly" />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.smtpPasswordLabel') }}</label>
+                  <input
+                    v-model="smtpForm.password"
+                    type="password"
+                    autocomplete="new-password"
+                    class="input w-full"
+                    :placeholder="overview?.subsite.smtp_password_configured ? t('subsite.workspace.brand.smtpPasswordSavedPlaceholder') : t('subsite.workspace.brand.smtpPasswordPlaceholder')"
+                    :disabled="isReadOnly || smtpForm.clear_password"
+                  />
+                  <label v-if="overview?.subsite.smtp_password_configured" class="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
+                    <input v-model="smtpForm.clear_password" type="checkbox" :disabled="isReadOnly" />
+                    <span>{{ t('subsite.workspace.brand.smtpClearPasswordLabel') }}</span>
+                  </label>
+                </div>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.smtpFromEmailLabel') }}</label>
+                  <input v-model="smtpForm.from_email" type="email" class="input w-full" placeholder="noreply@example.com" :disabled="isReadOnly" />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.smtpFromNameLabel') }}</label>
+                  <input v-model="smtpForm.from_name" type="text" class="input w-full" :placeholder="brandForm.site_name || 'Subsite'" :disabled="isReadOnly" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="btn btn-primary" :disabled="smtpSaving || isReadOnly" @click="saveSMTPConfig">
+                    {{ t('subsite.workspace.brand.smtpSaveBtn') }}
+                  </button>
+                  <button type="button" class="btn btn-secondary" :disabled="smtpTesting || isReadOnly || !smtpForm.host" @click="handleTestSMTPConnection">
+                    {{ t('subsite.workspace.brand.smtpTestConnBtn') }}
+                  </button>
+                </div>
+                <div class="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
+                  <input
+                    v-model="smtpTestEmail"
+                    type="email"
+                    class="input w-52"
+                    :placeholder="t('subsite.workspace.brand.smtpTestEmailPlaceholder')"
+                    :disabled="isReadOnly"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    :disabled="smtpTesting || isReadOnly || !smtpForm.host || !smtpTestEmail.trim()"
+                    @click="handleSendTestEmail"
+                  >
+                    <Send :size="14" />
+                    <span>{{ t('subsite.workspace.brand.smtpSendTestBtn') }}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -450,10 +658,22 @@
                   type="number"
                   :min="grp.platform_base_rate"
                   :max="grp.max_allowed_rate"
-                  step="0.05"
+                  step="0.001"
                   class="input w-full"
+                  :class="{ 'border-red-500 focus:border-red-500': isGroupRateInvalid(grp) }"
                   :disabled="isReadOnly"
                 />
+                <div v-if="isGroupRateInvalid(grp)" class="mt-1 flex items-center justify-between gap-2 text-xs text-red-500">
+                  <span>{{ t('subsite.workspace.groups.rateOutOfRangeInline', { min: grp.platform_base_rate, max: grp.max_allowed_rate }) }}</span>
+                  <button
+                    type="button"
+                    class="shrink-0 underline hover:opacity-80"
+                    :disabled="isReadOnly"
+                    @click="grp.rate_multiplier = grp.platform_base_rate"
+                  >
+                    {{ t('subsite.workspace.groups.resetToFloor') }}
+                  </button>
+                </div>
               </div>
               <div>
                 <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.groups.description') }}</label>
@@ -461,7 +681,7 @@
               </div>
             </div>
             <div class="mt-3 flex justify-end">
-              <button class="btn btn-primary px-3 py-1.5 text-xs" :disabled="saving || isReadOnly" @click="saveOwnerGroup(grp)">
+              <button class="btn btn-primary px-3 py-1.5 text-xs" :disabled="saving || isReadOnly || isGroupRateInvalid(grp)" @click="saveOwnerGroup(grp)">
                 {{ t('subsite.common.save') }}
               </button>
             </div>
@@ -1202,7 +1422,7 @@
           </div>
           <div class="w-36">
             <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.rateInput') }}</label>
-            <input v-model.number="rateForm.rate_multiplier" type="number" min="0.01" step="0.05" class="input w-full" />
+            <input v-model.number="rateForm.rate_multiplier" type="number" min="0.001" step="0.001" class="input w-full" />
           </div>
           <button class="btn btn-primary" :disabled="saving || isReadOnly || !rateForm.group_id" @click="saveUserCustomRate">
             {{ t('subsite.workspace.users.setRate') }}
@@ -1329,7 +1549,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Copy, Globe, LockKeyhole, MessageSquare, Plus, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
+import { Copy, Globe, LockKeyhole, Mail, MessageSquare, Plus, RefreshCw, RotateCcw, Send, Trash2, Upload, X } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -1519,10 +1739,49 @@ const brandForm = reactive({
   default_theme_mode: '' as '' | 'dark' | 'light',
   ticket_min_balance: 0,
   model_plaza_description: '',
-  show_main_announcements: true,
+  show_main_announcements: false,
   studio_enabled: false,
   game_enabled: false,
+  login_media_url: '',
+  login_media_type: '' as '' | 'image' | 'video',
+  payment_mode: 'platform' as 'platform' | 'redeem_only',
+  external_purchase_url: '',
 })
+
+const loginMediaFileInput = ref<HTMLInputElement | null>(null)
+const uploadingLoginMedia = ref(false)
+const resolvedLoginMediaType = computed<'image' | 'video'>(() => {
+  if (brandForm.login_media_type === 'video') return 'video'
+  if (brandForm.login_media_type === 'image') return 'image'
+  const lower = (brandForm.login_media_url || '').toLowerCase().split('?')[0]
+  if (lower.endsWith('.mp4') || lower.endsWith('.webm')) return 'video'
+  return 'image'
+})
+
+const smtpSaving = ref(false)
+const smtpTesting = ref(false)
+const smtpTestEmail = ref('')
+const smtpForm = reactive({
+  enabled: false,
+  host: '',
+  port: 465,
+  username: '',
+  password: '',
+  clear_password: false,
+  from_email: '',
+  from_name: '',
+  use_tls: true,
+})
+
+function isGroupRateInvalid(grp: SubsiteGroupConfigView): boolean {
+  const val = Number(grp.rate_multiplier)
+  const min = Number(grp.platform_base_rate)
+  const max = Number(grp.max_allowed_rate)
+  if (!Number.isFinite(val) || val <= 0) return true
+  if (val + 1e-9 < min) return true
+  if (max > 0 && val - 1e-9 > max) return true
+  return false
+}
 
 const tabs = computed(() => [
   { id: 'brand' as const, label: t('subsite.workspace.tabs.brand') },
@@ -1562,9 +1821,29 @@ async function loadOverview(): Promise<void> {
         : ''
     brandForm.ticket_min_balance = Math.max(0, Number(data.subsite.ticket_min_balance ?? 0) || 0)
     brandForm.model_plaza_description = data.subsite.model_plaza_description || ''
-    brandForm.show_main_announcements = data.subsite.show_main_announcements
+    brandForm.show_main_announcements = Boolean(data.subsite.show_main_announcements)
     brandForm.studio_enabled = Boolean(data.subsite.studio_enabled)
     brandForm.game_enabled = Boolean(data.subsite.game_enabled)
+    brandForm.login_media_url = data.subsite.login_media_url || ''
+    brandForm.login_media_type =
+      data.subsite.login_media_type === 'image' || data.subsite.login_media_type === 'video'
+        ? data.subsite.login_media_type
+        : ''
+    brandForm.payment_mode = data.subsite.payment_mode === 'redeem_only' ? 'redeem_only' : 'platform'
+    brandForm.external_purchase_url = data.subsite.external_purchase_url || ''
+
+    smtpForm.enabled = Boolean(data.subsite.smtp_enabled)
+    smtpForm.host = data.subsite.smtp_host || ''
+    smtpForm.port = Number(data.subsite.smtp_port) > 0 ? Number(data.subsite.smtp_port) : 465
+    smtpForm.username = data.subsite.smtp_username || ''
+    smtpForm.password = ''
+    smtpForm.clear_password = false
+    smtpForm.from_email = data.subsite.smtp_from_email || ''
+    smtpForm.from_name = data.subsite.smtp_from_name || ''
+    smtpForm.use_tls = data.subsite.smtp_use_tls ?? true
+    if (!smtpTestEmail.value && authStore.user?.email) {
+      smtpTestEmail.value = authStore.user.email
+    }
   } catch (err: unknown) {
     const resp = (err as { response?: { status?: number; data?: { code?: string } } })?.response
     if (resp?.status === 403 || resp?.data?.code === 'SUBSITE_OWNER_REQUIRED') {
@@ -1837,6 +2116,16 @@ async function loadOrders(page = 1): Promise<void> {
 }
 
 async function saveOwnerGroup(grp: SubsiteGroupConfigView): Promise<void> {
+  if (isGroupRateInvalid(grp)) {
+    appStore.showError(
+      t('subsite.workspace.groups.rateOutOfRangeNamed', {
+        name: grp.display_name || grp.group_name,
+        min: grp.platform_base_rate,
+        max: grp.max_allowed_rate,
+      }),
+    )
+    return
+  }
   saving.value = true
   try {
     await subsiteAdminAPI.upsertGroup(grp.group_id, {
@@ -1857,6 +2146,17 @@ async function saveOwnerGroup(grp: SubsiteGroupConfigView): Promise<void> {
 
 async function batchToggleOwnerGroups(targets: SubsiteGroupConfigView[], enabled: boolean): Promise<void> {
   if (!targets.length || isReadOnly.value) return
+  const invalid = targets.find(isGroupRateInvalid)
+  if (invalid) {
+    appStore.showError(
+      t('subsite.workspace.groups.rateOutOfRangeNamed', {
+        name: invalid.display_name || invalid.group_name,
+        min: invalid.platform_base_rate,
+        max: invalid.max_allowed_rate,
+      }),
+    )
+    return
+  }
   saving.value = true
   try {
     const updated = await subsiteAdminAPI.batchUpsertGroups(
@@ -1881,6 +2181,17 @@ async function batchToggleOwnerGroups(targets: SubsiteGroupConfigView[], enabled
 async function saveAllDirtyOwnerGroups(): Promise<void> {
   const targets = dirtyOwnerGroups.value
   if (!targets.length || isReadOnly.value) return
+  const invalid = targets.find(isGroupRateInvalid)
+  if (invalid) {
+    appStore.showError(
+      t('subsite.workspace.groups.rateOutOfRangeNamed', {
+        name: invalid.display_name || invalid.group_name,
+        min: invalid.platform_base_rate,
+        max: invalid.max_allowed_rate,
+      }),
+    )
+    return
+  }
   saving.value = true
   try {
     const updated = await subsiteAdminAPI.batchUpsertGroups(
@@ -2007,6 +2318,112 @@ async function saveBranding(): Promise<void> {
     appStore.showError(extractApiErrorMessage(err, 'Failed to save branding'))
   } finally {
     saving.value = false
+  }
+}
+
+function triggerLoginMediaPicker(): void {
+  loginMediaFileInput.value?.click()
+}
+
+async function handleLoginMediaFileChange(ev: Event): Promise<void> {
+  const input = ev.target as HTMLInputElement | null
+  const file = input?.files?.[0]
+  if (!file) return
+  uploadingLoginMedia.value = true
+  try {
+    const updated = await subsiteAdminAPI.uploadLoginMedia(file)
+    brandForm.login_media_url = updated.login_media_url || ''
+    brandForm.login_media_type =
+      updated.login_media_type === 'image' || updated.login_media_type === 'video'
+        ? updated.login_media_type
+        : ''
+    appStore.showSuccess(t('subsite.workspace.brand.loginMediaUploaded'))
+    await loadOverview()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to upload login media'))
+  } finally {
+    uploadingLoginMedia.value = false
+    if (input) input.value = ''
+  }
+}
+
+async function handleDeleteLoginMedia(): Promise<void> {
+  uploadingLoginMedia.value = true
+  try {
+    await subsiteAdminAPI.deleteLoginMedia()
+    brandForm.login_media_url = ''
+    brandForm.login_media_type = ''
+    appStore.showSuccess(t('subsite.workspace.brand.loginMediaDeleted'))
+    await loadOverview()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to delete login media'))
+  } finally {
+    uploadingLoginMedia.value = false
+  }
+}
+
+async function saveSMTPConfig(): Promise<void> {
+  smtpSaving.value = true
+  try {
+    await subsiteAdminAPI.updateSMTP({
+      enabled: smtpForm.enabled,
+      host: smtpForm.host.trim(),
+      port: Number(smtpForm.port) || 465,
+      username: smtpForm.username.trim(),
+      password: smtpForm.password || undefined,
+      clear_password: smtpForm.clear_password,
+      from_email: smtpForm.from_email.trim(),
+      from_name: smtpForm.from_name.trim(),
+      use_tls: smtpForm.use_tls,
+    })
+    appStore.showSuccess(t('subsite.workspace.brand.smtpSaved'))
+    await loadOverview()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save SMTP config'))
+  } finally {
+    smtpSaving.value = false
+  }
+}
+
+async function handleTestSMTPConnection(): Promise<void> {
+  smtpTesting.value = true
+  try {
+    const res = await subsiteAdminAPI.testSMTPConnection({
+      host: smtpForm.host.trim(),
+      port: Number(smtpForm.port) || 465,
+      username: smtpForm.username.trim(),
+      password: smtpForm.password || undefined,
+      from_email: smtpForm.from_email.trim(),
+      from_name: smtpForm.from_name.trim(),
+      use_tls: smtpForm.use_tls,
+    })
+    appStore.showSuccess(res.message || t('subsite.workspace.brand.smtpConnSuccess'))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'SMTP connection failed'))
+  } finally {
+    smtpTesting.value = false
+  }
+}
+
+async function handleSendTestEmail(): Promise<void> {
+  if (!smtpTestEmail.value.trim()) return
+  smtpTesting.value = true
+  try {
+    const res = await subsiteAdminAPI.sendTestEmail({
+      host: smtpForm.host.trim(),
+      port: Number(smtpForm.port) || 465,
+      username: smtpForm.username.trim(),
+      password: smtpForm.password || undefined,
+      from_email: smtpForm.from_email.trim(),
+      from_name: smtpForm.from_name.trim(),
+      use_tls: smtpForm.use_tls,
+      email: smtpTestEmail.value.trim(),
+    })
+    appStore.showSuccess(res.message || t('subsite.workspace.brand.smtpSendSuccess'))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to send test email'))
+  } finally {
+    smtpTesting.value = false
   }
 }
 

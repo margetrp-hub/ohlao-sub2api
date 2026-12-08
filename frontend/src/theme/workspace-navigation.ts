@@ -131,16 +131,16 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
     return result
   }
 
-  // 用户侧栏收敛布局：
-  // 1) 核心高频直达（不折叠）：仪表盘、使用记录、API 密钥、创作台/批量生图、工单中心；
-  // 2) 三大业务域按需折叠：模型与渠道、钱包与账单、活动与返利（仅 >=2 项时折叠）；
+  // 用户侧栏收敛布局（按实际高频使用偏好排布）：
+  // 1) 核心高频一级直达（不折叠）：仪表盘、使用记录、API 密钥、创作台/批量生图、充值/订阅、在线充值(备用/外链)、兑换、薅乐马中心、工单中心、分站工作台/申请开通分站；
+  // 2) 次高频业务域按需折叠（>=2 项折叠）：模型与渠道、订阅与订单（我的订阅/我的订单）、邀请返利；
   // 3) 底部组织与扩展外链（>=3 项时折叠，否则单行平铺）。
   const overview = [...(groups.find(group => group.id === 'overview')?.items || [])]
     .sort((a, b) => Number(b.path === '/dashboard') - Number(a.path === '/dashboard'))
   const accessAll = groups.find(group => group.id === 'access')?.items || []
   const creation = groups.find(group => group.id === 'creation')?.items || []
   const purchaseRaw = groups.find(group => group.id === 'purchase')?.items || []
-  const activities = groups.find(group => group.id === 'activities')?.items || []
+  const activitiesRaw = groups.find(group => group.id === 'activities')?.items || []
   const accountRaw = groups.find(group => group.id === 'account')?.items || []
   const appsRaw = groups.find(group => group.id === 'applications')?.items || []
 
@@ -151,6 +151,30 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
   const tickets = accountRaw.filter(item => item.path === '/tickets')
   push('tickets', tickets)
 
+  const purchaseDirect = [...purchaseRaw].sort((a, b) => {
+    const isExternalA = /^https?:\/\//i.test(a.path)
+    const isExternalB = /^https?:\/\//i.test(b.path)
+    const isBackupA = isExternalA || (a.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(a.label))
+    const isBackupB = isExternalB || (b.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(b.label))
+    const rank = (entry: WorkspaceNavItem, isBackup: boolean) => {
+      if (entry.path === '/purchase') return 0
+      if (isBackup) return 1
+      if (entry.path === '/redeem') return 2
+      return 10
+    }
+    return rank(a, isBackupA) - rank(b, isBackupB)
+  })
+  push('purchase', purchaseDirect)
+
+  const haolemaDirect = activitiesRaw.filter(
+    item => item.path === '/activities/game' || item.path === '/activities/haolema',
+  )
+  push('activities-direct', haolemaDirect)
+
+  const subsitePaths = new Set(['/subsite-admin', '/subsite-apply'])
+  const subsiteDirect = accountRaw.filter(item => subsitePaths.has(item.path))
+  push('subsites', subsiteDirect)
+
   const modelChannels = accessAll.filter(item => item.path !== '/keys')
   if (modelChannels.length >= 2) {
     push('models-menu', modelChannels, isZh ? '模型与渠道' : 'Models & Channels')
@@ -159,35 +183,30 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
   }
 
   const billingPaths = new Set(['/subscriptions', '/orders'])
-  const billingFromAccount = accountRaw.filter(
+  const subscriptionsAndOrders = accountRaw.filter(
     item => billingPaths.has(item.path) || item.workspace === 'billing',
   )
-  const billingOrder = ['/purchase', '/subscriptions', '/orders', '/redeem']
-  const billingMerged = [...purchaseRaw, ...billingFromAccount].sort((a, b) => {
-    const isBackupA = a.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(a.label)
-    const isBackupB = b.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(b.label)
-    const rank = (entry: WorkspaceNavItem, isBackup: boolean) => {
-      if (entry.path === '/purchase') return 0
-      if (isBackup) return 1
-      const idx = billingOrder.indexOf(entry.path)
-      return idx >= 0 ? idx + 1 : 10
-    }
-    return rank(a, isBackupA) - rank(b, isBackupB)
-  })
-  if (billingMerged.length >= 2) {
-    push('billing-menu', billingMerged, isZh ? '钱包与账单' : 'Billing & Wallet')
+  if (subscriptionsAndOrders.length >= 2) {
+    push('billing-menu', subscriptionsAndOrders, isZh ? '订阅与订单' : 'Subscriptions & Orders')
   } else {
-    push('purchase', billingMerged)
+    push('subscriptions-orders', subscriptionsAndOrders)
   }
 
-  if (activities.length >= 2) {
-    push('activities-menu', activities, isZh ? '活动与返利' : 'Rewards & Events')
+  const affiliateItems = activitiesRaw.filter(
+    item => item.path !== '/activities/game' && item.path !== '/activities/haolema',
+  )
+  if (affiliateItems.length >= 2) {
+    push('activities-menu', affiliateItems, isZh ? '邀请返利' : 'Affiliate')
   } else {
-    push('activities', activities)
+    push('activities', affiliateItems)
   }
 
   const remainingAccount = accountRaw.filter(
-    item => item.path !== '/tickets' && !billingPaths.has(item.path) && item.workspace !== 'billing',
+    item =>
+      item.path !== '/tickets' &&
+      !subsitePaths.has(item.path) &&
+      !billingPaths.has(item.path) &&
+      item.workspace !== 'billing',
   )
   const toolsMerged = [...remainingAccount, ...appsRaw]
   if (toolsMerged.length >= 3) {

@@ -387,6 +387,12 @@ export default {
       searchAnnouncements: 'Search announcements...',
       status: 'Status',
       allStatus: 'All Status',
+      allSiteScopes: 'All Site Scopes',
+      siteScopeLabels: {
+        main_only: 'Main Site Only',
+        all: 'Main + Subsites',
+        subsite_only: 'Subsites Only'
+      },
       columns: {
         title: 'Title',
         status: 'Status',
@@ -411,6 +417,8 @@ export default {
         status: 'Status',
         notifyMode: 'Notify Mode',
         notifyModeHint: 'Popup mode will show a popup notification to users',
+        siteScopeLabel: 'Visibility Scope (Main / Subsite)',
+        siteScopeHint: 'Choose "Main Site Only" for notices referencing main-site domains, groups, or internal links.',
         startsAt: 'Starts At',
         endsAt: 'Ends At',
         startsAtHint: 'Leave empty to start immediately',

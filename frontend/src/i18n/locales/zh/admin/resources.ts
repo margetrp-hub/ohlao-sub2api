@@ -384,6 +384,12 @@ export default {
       searchAnnouncements: '搜索公告...',
       status: '状态',
       allStatus: '全部状态',
+      allSiteScopes: '全部发布范围',
+      siteScopeLabels: {
+        main_only: '仅主站公告',
+        all: '主站+分站通用',
+        subsite_only: '仅分站公告'
+      },
       columns: {
         title: '标题',
         status: '状态',
@@ -408,6 +414,8 @@ export default {
         status: '状态',
         notifyMode: '通知方式',
         notifyModeHint: '弹窗模式会自动弹出通知给用户',
+        siteScopeLabel: '发布范围（主站 / 分站隔离）',
+        siteScopeHint: '包含主站域名、官方群号或活动链接的内容请务必选「仅主站公告」，避免泄露至分站。',
         startsAt: '开始时间',
         endsAt: '结束时间',
         startsAtHint: '留空表示立即生效',
