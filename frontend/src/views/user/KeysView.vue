@@ -585,7 +585,11 @@
                 class="flex h-full flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-3 text-center transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-50/60 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40 dark:border-dark-600 dark:bg-dark-800 dark:peer-checked:border-primary-500 dark:peer-checked:bg-primary-500/10"
                 :class="provider.count > 0 && 'hover:border-primary-300 dark:hover:border-primary-700'"
               >
-                <span class="key-platform-mark" :style="{ color: provider.color }" aria-hidden="true"><PlatformIcon :platform="provider.iconPlatform" size="lg" /></span>
+                <span class="key-platform-mark" :style="{ color: provider.color }" aria-hidden="true">
+                  <Sparkles v-if="provider.key === ACTIVITY_PLATFORM_KEY" :size="20" />
+                  <Layers v-else-if="provider.key === DOMESTIC_PLATFORM_KEY" :size="20" />
+                  <PlatformIcon v-else :platform="provider.iconPlatform" size="lg" />
+                </span>
                 <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">{{ provider.label }}</span>
               </span>
               <span
@@ -1248,7 +1252,8 @@ import PearlKeysLayout from '@/ui/pearl/components/keys/PearlKeysLayout.vue'
 import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import KeyGroupMenu from '@/ui/pearl/components/keys/KeyGroupMenu.vue'
 import KeyGroupFallback from '@/ui/pearl/components/keys/KeyGroupFallback.vue'
-import { availablePlatforms, canSelectGroup, groupsForPlatform, type KeyGroupOption as GroupOption } from '@/ui/pearl/components/keys/groupOptions'
+import { Layers, Sparkles } from '@lucide/vue'
+import { ACTIVITY_PLATFORM_KEY, DOMESTIC_PLATFORM_KEY, availablePlatforms, canSelectGroup, canUseAsFallbackGroup, groupsForPlatform, resolvePlatformCategory, type KeyGroupOption as GroupOption } from '@/ui/pearl/components/keys/groupOptions'
 import { platformMeta } from '@/ui/pearl/lib/platforms'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'
@@ -1574,7 +1579,11 @@ const formGroupOptions = computed(() => groupsForPlatform(groupOptions.value, cr
 const sameFallbackIds = (a: number[], b: number[]) => JSON.stringify([...a].sort((x, y) => x - y)) === JSON.stringify([...b].sort((x, y) => x - y))
 
 const clearIncompatibleFallbacks = (primaryId: number | null, platform: string | null) => {
-  const kept = formData.value.fallback_group_ids.filter(id => id !== primaryId && canSelectGroup(groupOptions.value, platform, id))
+  const kept = formData.value.fallback_group_ids.filter(id =>
+    primaryId !== null
+      ? canUseAsFallbackGroup(groupOptions.value, primaryId, id)
+      : canSelectGroup(groupOptions.value, platform, id)
+  )
   const removed = formData.value.fallback_group_ids.filter(id => !kept.includes(id))
   if (removed.length) {
     fallbackChangeNotice.value = t('keys.autoGroup.removed', { groups: removed.map(id => groups.value.find(group => group.id === id)?.name || `#${id}`).join('、') })
@@ -1677,7 +1686,7 @@ const editKey = (key: ApiKey) => {
   formSaveError.value = ''
   fallbackChangeNotice.value = ''
   selectedKey.value = key
-  createProvider.value = platformMeta(key.group?.platform || groups.value.find(group => group.id === key.group_id)?.platform).key
+  createProvider.value = resolvePlatformCategory(key.group?.platform || groups.value.find(group => group.id === key.group_id)?.platform)
   const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
   const hasExpiration = !!key.expires_at
   formData.value = {
@@ -1745,7 +1754,7 @@ const changeGroup = async (key: ApiKey, newGroupId: number, platform: string) =>
   const originalPlatform = platformMeta(key.group?.platform || groups.value.find(group => group.id === key.group_id)?.platform).key
   if ((key.group_fallback_enabled || savedFallbacks.length) && (originalPlatform !== platform || savedFallbacks.some(id => id === newGroupId || !canSelectGroup(groupOptions.value, platform, id)))) {
     editKey(key)
-    createProvider.value = platform
+    createProvider.value = resolvePlatformCategory(platform)
     setPrimaryGroup(newGroupId)
     groupSelectorKeyId.value = null
     return
@@ -1803,7 +1812,7 @@ const handleSubmit = async () => {
       fallbackError.value = t('keys.autoGroup.required')
       return
     }
-    if (formData.value.fallback_group_ids.some(id => id === formData.value.group_id || !canSelectGroup(groupOptions.value, createProvider.value, id))) {
+    if (formData.value.fallback_group_ids.some(id => !canUseAsFallbackGroup(groupOptions.value, formData.value.group_id, id))) {
       fallbackError.value = t('keys.autoGroup.invalid')
       return
     }

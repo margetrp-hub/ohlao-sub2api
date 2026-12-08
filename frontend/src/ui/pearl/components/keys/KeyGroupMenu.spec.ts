@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import KeyGroupMenu from './KeyGroupMenu.vue'
 import { groupColorStyle } from '../../lib/platforms'
-import type { KeyGroupOption } from './groupOptions'
+import { canUseAsFallbackGroup, DOMESTIC_PLATFORM_KEY, resolvePlatformCategory, type KeyGroupOption } from './groupOptions'
 
 const groups: KeyGroupOption[] = [
   { value: 11, label: '共享名称', platform: 'openai', description: null, rate: 1, userRate: null, peakRateEnabled: false, peakStart: '', peakEnd: '', peakRateMultiplier: 1, subscriptionType: 'standard' },
@@ -36,7 +36,7 @@ describe('platform-first key group menu', () => {
   })
   it('opens with every available platform, isolates groups and supports going back', async () => {
     const view = await openMenu()
-    expect(view.findAll('.platform-list>button').map(button => button.text())).toEqual(['OpenAI2', 'DeepSeek1'])
+    expect(view.findAll('.platform-list>button').map(button => button.text())).toEqual(['OpenAI2', '国产模型1'])
     expect(view.find('.group-list').exists()).toBe(false)
     await view.get('.platform-list>button').trigger('click')
     expect(view.findAll('.group-list>button')).toHaveLength(2)
@@ -48,6 +48,35 @@ describe('platform-first key group menu', () => {
     expect(view.findAll('.group-list>button')).toHaveLength(1)
     await view.get('.group-list>button').trigger('click')
     expect(view.emitted('select')?.[1]).toEqual([12, 'deepseek'])
+  })
+
+  it('aggregates domestic platforms into one 国产模型 category while keeping real platform on select and fallback checks', async () => {
+    const mixedGroups: KeyGroupOption[] = [
+      ...groups,
+      { value: 14, label: 'Kimi', platform: 'kimi', description: '月之暗面', rate: 0.08, userRate: null, peakRateEnabled: false, peakStart: '', peakEnd: '', peakRateMultiplier: 1, subscriptionType: 'standard' },
+      { value: 15, label: 'GLM', platform: 'zhipu', description: '智谱清言', rate: 0.09, userRate: null, peakRateEnabled: false, peakStart: '', peakEnd: '', peakRateMultiplier: 1, subscriptionType: 'standard' },
+      { value: 16, label: 'DeepSeek 官Key', platform: 'deepseek', description: null, rate: 0.4, userRate: null, peakRateEnabled: false, peakStart: '', peakEnd: '', peakRateMultiplier: 1, subscriptionType: 'standard' }
+    ]
+    wrapper = mount(KeyGroupMenu, {
+      props: { open: true, groups: mixedGroups, currentId: 11 },
+      slots: { default: '<button type="button">切换分组</button>' },
+      global: { plugins: [createPinia()], stubs: { PopoverPortal: { template: '<div><slot /></div>' }, GroupOptionItem: true } }
+    })
+    await flushPromises()
+    const platformTexts = wrapper.findAll('.platform-list>button').map(button => button.text())
+    expect(platformTexts).toEqual(['OpenAI2', '国产模型4'])
+    await wrapper.findAll('.platform-list>button')[1].trigger('click')
+    const domesticButtons = wrapper.findAll('.group-list>button')
+    expect(domesticButtons).toHaveLength(4)
+    await domesticButtons[1].trigger('click')
+    await domesticButtons[2].trigger('click')
+    expect(wrapper.emitted('select')).toEqual([[14, 'kimi'], [15, 'zhipu']])
+    expect(resolvePlatformCategory('deepseek')).toBe(DOMESTIC_PLATFORM_KEY)
+    expect(resolvePlatformCategory('kimi')).toBe(DOMESTIC_PLATFORM_KEY)
+    expect(resolvePlatformCategory('zhipu')).toBe(DOMESTIC_PLATFORM_KEY)
+    expect(resolvePlatformCategory('openai')).toBe('openai')
+    expect(canUseAsFallbackGroup(mixedGroups, 12, 16)).toBe(true)
+    expect(canUseAsFallbackGroup(mixedGroups, 12, 14)).toBe(false)
   })
 
   it('retains platform and selection on a failed save and permits retry', async () => {
