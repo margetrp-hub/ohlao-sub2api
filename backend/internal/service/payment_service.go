@@ -114,27 +114,36 @@ type CreateOrderResponse struct {
 }
 
 type OrderListParams struct {
-	Page        int
-	PageSize    int
-	Status      string
-	OrderType   string
-	PaymentType string
-	Keyword     string
+	Page                int
+	PageSize            int
+	Status              string
+	OrderType           string
+	PaymentType         string
+	Keyword             string
+	SubsiteID           *int64
+	SubsiteReviewStatus string
 }
 
 type RefundPlan struct {
-	OrderID             int64
-	Order               *dbent.PaymentOrder
-	RefundAmount        float64
-	GatewayAmount       float64
-	Reason              string
-	Force               bool
-	DeductBalance       bool
-	DeductionType       string
-	BalanceToDeduct     float64
-	SubDaysToDeduct     int
-	SubscriptionID      int64
-	SubscriptionRevoked bool
+	OrderID              int64
+	Order                *dbent.PaymentOrder
+	RefundAmount         float64
+	AlreadyRefunded      float64
+	RefundFeeRate        float64
+	RefundFeeAmount      float64
+	RefundSeq            int
+	GatewayAmount        float64
+	Reason               string
+	Force                bool
+	DeductBalance        bool
+	DeductionType        string
+	BalanceToDeduct      float64
+	HoldBalanceConsumed  float64
+	ExtraBalanceDeducted float64
+	ExcessHoldToRelease  float64
+	SubDaysToDeduct      int
+	SubscriptionID       int64
+	SubscriptionRevoked  bool
 	// deductionHeld 表示扣减已在进入 REFUND_PENDING 前执行并保留，终态收敛时不再重复扣减。
 	deductionHeld bool
 }
@@ -240,6 +249,38 @@ func (c ticketRepoInvoiceFreezeChecker) IsOrderInvoiceLocked(ctx context.Context
 	}
 	locked, _, _, err := c.repo.HasActiveOrIssuedInvoiceForOrder(ctx, orderID)
 	return locked, err
+}
+
+// IsSubsiteDownstreamUser reports whether the user belongs to any subsite (users.subsite_id > 0).
+func (s *PaymentService) IsSubsiteDownstreamUser(ctx context.Context, userID int64) bool {
+	if s == nil || userID <= 0 {
+		return false
+	}
+	if s.subsiteService != nil {
+		sid, err := s.subsiteService.GetUserSubsiteID(ctx, userID)
+		if err != nil {
+			slog.Warn("[PaymentService] IsSubsiteDownstreamUser lookup failed; fail-closed", "user_id", userID, "error", err)
+			return true
+		}
+		return sid > 0
+	}
+	if s.entClient == nil {
+		return false
+	}
+	rows, err := s.entClient.QueryContext(ctx, `SELECT (subsite_id IS NOT NULL AND subsite_id > 0) FROM users WHERE id = $1 AND deleted_at IS NULL`, userID)
+	if err != nil {
+		slog.Warn("[PaymentService] IsSubsiteDownstreamUser query failed; fail-closed", "user_id", userID, "error", err)
+		return true
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		return false
+	}
+	var isSub bool
+	if err := rows.Scan(&isSub); err != nil {
+		return true
+	}
+	return isSub
 }
 
 // IsUserEligibleForC2CRechargeBonus checks strict 3-track separation:

@@ -211,11 +211,54 @@ export interface SubsiteOrderItem {
   pay_amount: number
   payment_type: string
   status: string
+  refund_amount?: number
+  refund_requested_amount?: number
+  refund_hold_amount?: number
+  refund_fee_rate?: number
+  refund_fee_amount?: number
+  refund_seq?: number
+  refund_request_reason?: string
+  subsite_review_status?: string
+  subsite_reviewed_at?: string | null
+  subsite_review_note?: string
+  subsite_review_deadline_at?: string | null
+  user_appeal_reason?: string
   rebate_amount: number
   rebate_status?: string
   created_at: string
   paid_at?: string | null
   completed_at?: string | null
+}
+
+export interface SubsiteUserReclaimableView {
+  user_id: number
+  user_balance: number
+  issued_codes_wallet: number
+  issued_codes_balance: number
+  issued_transfers: number
+  already_reclaimed: number
+  reclaimable_net: number
+  max_reclaimable_balance: number
+  wallet_funded_remaining: number
+  balance_funded_remaining: number
+  bonus_balance: number
+}
+
+export interface SubsiteBalanceReclaimResult {
+  target_user_id: number
+  reclaimed_amount: number
+  returned_to_wallet: number
+  returned_to_balance: number
+  debt_repaid: number
+  new_target_balance: number
+  new_owner_balance: number
+  wallet?: SubsiteWallet
+}
+
+export interface SubsiteBonusReclaimResult {
+  target_user_id: number
+  reclaimed_bonus: number
+  new_bonus_balance: number
 }
 
 export async function getOverview(): Promise<SubsiteOwnerOverview> {
@@ -546,6 +589,44 @@ export async function transferBalanceToUser(
   const { data } = await apiClient.post<{ wallet: SubsiteWallet; new_target_balance: number }>(
     `/subsite-admin/users/${userId}/transfer-balance`,
     { amount, note },
+  )
+  return data
+}
+
+export async function reviewOrderRefund(
+  orderId: number,
+  payload: { action: 'approve' | 'reject'; note?: string },
+): Promise<{ message: string }> {
+  const { data } = await apiClient.post<{ message: string }>(
+    `/subsite-admin/orders/${orderId}/refund-review`,
+    payload,
+  )
+  return data
+}
+
+export async function getUserReclaimable(userId: number): Promise<SubsiteUserReclaimableView> {
+  const { data } = await apiClient.get<SubsiteUserReclaimableView>(`/subsite-admin/users/${userId}/reclaimable`)
+  return data
+}
+
+export async function reclaimUserBalance(
+  userId: number,
+  payload: { amount: number; reason?: string },
+): Promise<SubsiteBalanceReclaimResult> {
+  const { data } = await apiClient.post<SubsiteBalanceReclaimResult>(
+    `/subsite-admin/users/${userId}/reclaim-balance`,
+    payload,
+  )
+  return data
+}
+
+export async function reclaimUserBonus(
+  userId: number,
+  payload: { amount?: number; clear_all?: boolean; reason?: string },
+): Promise<SubsiteBonusReclaimResult> {
+  const { data } = await apiClient.post<SubsiteBonusReclaimResult>(
+    `/subsite-admin/users/${userId}/reclaim-bonus`,
+    payload,
   )
   return data
 }
@@ -923,7 +1004,11 @@ export const subsiteAdminAPI = {
   issueRedeemCodes,
   revokeRedeemCode,
   listOrders,
+  reviewOrderRefund,
   transferBalanceToUser,
+  getUserReclaimable,
+  reclaimUserBalance,
+  reclaimUserBonus,
   listTickets,
   getTicket,
   replyTicket,

@@ -470,7 +470,7 @@ func (w *Wxpay) Refund(ctx context.Context, req payment.RefundRequest) (*payment
 	}
 	rs := refunddomestic.RefundsApiService{Client: c}
 	cur := wxpayCurrency
-	outRefundNo := wxpayRefundID(req.OrderID, req.Amount)
+	outRefundNo := wxpayRefundIDWithSeq(req.OrderID, req.Amount, req.RefundSeq)
 	res, _, err := rs.Create(ctx, refunddomestic.CreateRequest{
 		OutTradeNo:  core.String(req.OrderID),
 		OutRefundNo: core.String(outRefundNo),
@@ -521,15 +521,23 @@ func (w *Wxpay) QueryRefund(ctx context.Context, req payment.RefundQueryRequest)
 }
 
 func wxpayRefundID(orderID, amount string) string {
+	return wxpayRefundIDWithSeq(orderID, amount, 1)
+}
+
+func wxpayRefundIDWithSeq(orderID, amount string, seq int) string {
 	orderID = strings.TrimSpace(orderID)
 	if orderID == "" {
 		return ""
 	}
 	amount = strings.NewReplacer(".", "", "-", "").Replace(strings.TrimSpace(amount))
-	if amount == "" {
-		return orderID + "-refund"
+	base := orderID + "-refund"
+	if amount != "" {
+		base = base + "-" + amount
 	}
-	return orderID + "-refund-" + amount
+	if seq > 1 {
+		return fmt.Sprintf("%s-s%d", base, seq)
+	}
+	return base
 }
 
 func (w *Wxpay) queryOrderTotalFen(ctx context.Context, c *core.Client, orderID string) (int64, error) {

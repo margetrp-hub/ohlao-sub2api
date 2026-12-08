@@ -57,21 +57,33 @@ type SubsiteRedeemIssueResult struct {
 }
 
 type SubsiteOrderItem struct {
-	ID           int64      `json:"id"`
-	OutTradeNo   string     `json:"out_trade_no"`
-	UserID       int64      `json:"user_id"`
-	UserEmail    string     `json:"user_email"`
-	Username     string     `json:"username"`
-	OrderType    string     `json:"order_type"`
-	Amount       float64    `json:"amount"`
-	PayAmount    float64    `json:"pay_amount"`
-	PaymentType  string     `json:"payment_type"`
-	Status       string     `json:"status"`
-	RebateAmount float64    `json:"rebate_amount"`
-	RebateStatus string     `json:"rebate_status,omitempty"`
-	CreatedAt    time.Time  `json:"created_at"`
-	PaidAt       *time.Time `json:"paid_at,omitempty"`
-	CompletedAt  *time.Time `json:"completed_at,omitempty"`
+	ID                      int64      `json:"id"`
+	OutTradeNo              string     `json:"out_trade_no"`
+	UserID                  int64      `json:"user_id"`
+	UserEmail               string     `json:"user_email"`
+	Username                string     `json:"username"`
+	OrderType               string     `json:"order_type"`
+	Amount                  float64    `json:"amount"`
+	PayAmount               float64    `json:"pay_amount"`
+	PaymentType             string     `json:"payment_type"`
+	Status                  string     `json:"status"`
+	RefundAmount            float64    `json:"refund_amount"`
+	RefundRequestedAmount   float64    `json:"refund_requested_amount"`
+	RefundHoldAmount        float64    `json:"refund_hold_amount"`
+	RefundFeeRate           float64    `json:"refund_fee_rate"`
+	RefundFeeAmount         float64    `json:"refund_fee_amount"`
+	RefundSeq               int        `json:"refund_seq"`
+	RefundRequestReason     string     `json:"refund_request_reason,omitempty"`
+	SubsiteReviewStatus     string     `json:"subsite_review_status"`
+	SubsiteReviewedAt       *time.Time `json:"subsite_reviewed_at,omitempty"`
+	SubsiteReviewNote       string     `json:"subsite_review_note,omitempty"`
+	SubsiteReviewDeadlineAt *time.Time `json:"subsite_review_deadline_at,omitempty"`
+	UserAppealReason        string     `json:"user_appeal_reason,omitempty"`
+	RebateAmount            float64    `json:"rebate_amount"`
+	RebateStatus            string     `json:"rebate_status,omitempty"`
+	CreatedAt               time.Time  `json:"created_at"`
+	PaidAt                  *time.Time `json:"paid_at,omitempty"`
+	CompletedAt             *time.Time `json:"completed_at,omitempty"`
 }
 
 type SubsiteWalletAdjustInput struct {
@@ -374,6 +386,25 @@ func (s *SubsiteService) ValidateRedeemCodeForUser(ctx context.Context, codeID, 
 	return codeSubsiteID, nil
 }
 
+// ValidateSubsiteBonusRedeemAllowed ensures a subsite bonus code can only be redeemed
+// when the owning subsite is active and still has self-operated capability enabled.
+func (s *SubsiteService) ValidateSubsiteBonusRedeemAllowed(ctx context.Context, subsiteID int64) error {
+	if s == nil || s.repo == nil || subsiteID <= 0 {
+		return ErrSubsiteInactive
+	}
+	sub, err := s.repo.GetSubsiteByID(ctx, subsiteID)
+	if err != nil {
+		return err
+	}
+	if sub == nil || sub.Status != SubsiteStatusActive {
+		return ErrSubsiteInactive
+	}
+	if !sub.SelfOperatedEnabled {
+		return ErrSubsiteSelfOperatedDisabled
+	}
+	return nil
+}
+
 func (s *SubsiteService) ListSubsiteRedeemCodes(
 	ctx context.Context,
 	subsiteID int64,
@@ -473,8 +504,8 @@ func (s *SubsiteService) IssueSubsiteRedeemCodes(
 	if err != nil {
 		return nil, err
 	}
-	if fundingSource == SubsiteRedeemFundingBalance && s.billingCache != nil {
-		_ = s.billingCache.InvalidateUserBalance(ctx, subsite.OwnerUserID)
+	if fundingSource == SubsiteRedeemFundingBalance {
+		s.invalidateUserBalanceAndAuthCache(ctx, subsite.OwnerUserID)
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.redeem.issue", "redeem_batch", refID, map[string]any{
 		"count":          input.Count,
@@ -507,8 +538,8 @@ func (s *SubsiteService) RevokeSubsiteRedeemCode(
 	if err != nil {
 		return nil, nil, "", err
 	}
-	if fundingSource == SubsiteRedeemFundingBalance && s.billingCache != nil {
-		_ = s.billingCache.InvalidateUserBalance(ctx, subsite.OwnerUserID)
+	if fundingSource == SubsiteRedeemFundingBalance {
+		s.invalidateUserBalanceAndAuthCache(ctx, subsite.OwnerUserID)
 	}
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.redeem.revoke", "redeem_code", fmt.Sprintf("%d", codeID), map[string]any{
 		"code":           item.Code,
@@ -521,15 +552,14 @@ func (s *SubsiteService) RevokeSubsiteRedeemCode(
 // --- M3: Payment Orders Attribution, Rebate & Refund Reversal ---
 
 // BindPaymentOrderSubsite attaches payment_orders.subsite_id on order creation.
+// Strictly trusts the user's authoritative DB subsite_id rather than request Host.
 func (s *SubsiteService) BindPaymentOrderSubsite(ctx context.Context, orderID, userID int64) (int64, error) {
 	if s == nil || s.repo == nil || orderID <= 0 || userID <= 0 {
 		return 0, nil
 	}
-	var targetSubsiteID int64
-	if sid, err := s.GetUserSubsiteID(ctx, userID); err == nil && sid > 0 {
-		targetSubsiteID = sid
-	} else if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.ID > 0 && tenant.IsActive() && tenant.OwnerUserID != userID {
-		targetSubsiteID = tenant.ID
+	targetSubsiteID, err := s.GetUserSubsiteID(ctx, userID)
+	if err != nil {
+		return 0, err
 	}
 	if targetSubsiteID <= 0 {
 		return 0, nil
@@ -595,18 +625,7 @@ func (s *SubsiteService) RecordOrderRebateIfApplicable(ctx context.Context, orde
 	if sub == nil || sub.Status != SubsiteStatusActive || sub.RebateMode != SubsiteRebateModeHybrid || !sub.IsInviteRebateEnabled() {
 		return true, 0, nil
 	}
-	var ratePercent float64
-	if sub.InviteRebateRatePercent != nil {
-		ratePercent = *sub.InviteRebateRatePercent
-	} else if s.settingService != nil {
-		ratePercent = s.settingService.GetAffiliateRebateRatePercent(ctx)
-	}
-	if ratePercent < 0 {
-		ratePercent = 0
-	}
-	if ratePercent > 100 {
-		ratePercent = 100
-	}
+	ratePercent := s.EffectiveInviteRebateRatePercent(ctx, sub)
 	rebateAmount := QuantizeUsageBillingAmount(baseAmount * ratePercent / 100.0)
 	if rebateAmount <= 0 {
 		return true, 0, nil
@@ -616,6 +635,27 @@ func (s *SubsiteService) RecordOrderRebateIfApplicable(ctx context.Context, orde
 		return true, 0, err
 	}
 	return true, rebateAmount, nil
+}
+
+// EffectiveInviteRebateRatePercent returns the effective recharge rebate percent (0-100)
+// for a hybrid subsite with invite rebate enabled, or 0 otherwise.
+func (s *SubsiteService) EffectiveInviteRebateRatePercent(ctx context.Context, sub *Subsite) float64 {
+	if s == nil || sub == nil || sub.Status != SubsiteStatusActive || sub.RebateMode != SubsiteRebateModeHybrid || !sub.IsInviteRebateEnabled() {
+		return 0
+	}
+	var ratePercent float64
+	if sub.InviteRebateRatePercent != nil {
+		ratePercent = *sub.InviteRebateRatePercent
+	} else if s.settingService != nil {
+		ratePercent = s.settingService.GetAffiliateRebateRatePercent(ctx)
+	}
+	if ratePercent < 0 {
+		return 0
+	}
+	if ratePercent > 100 {
+		return 100
+	}
+	return ratePercent
 }
 
 // HandleOrderRefunded reverses subsite invite rebates proportionally when a subsite order is refunded.
@@ -690,9 +730,7 @@ func (s *SubsiteService) TransferCommissionToSubUser(
 	if err != nil {
 		return nil, 0, err
 	}
-	if s.billingCache != nil {
-		_ = s.billingCache.InvalidateUserBalance(ctx, targetUserID)
-	}
+	s.invalidateUserBalanceAndAuthCache(ctx, targetUserID)
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.commission.transfer_to_sub_user", "user", fmt.Sprintf("%d", targetUserID), map[string]any{
 		"amount":             cleanAmt,
 		"new_target_balance": newTargetBalance,
@@ -712,7 +750,11 @@ func (s *SubsiteService) AdminAdjustSubsiteWallet(
 	}
 	action := strings.TrimSpace(input.Action)
 	switch action {
-	case SubsiteWalletAdjustCreditAvailable, SubsiteWalletAdjustDebitAvailable, SubsiteWalletAdjustClearDebt:
+	case SubsiteWalletAdjustCreditAvailable,
+		SubsiteWalletAdjustDebitAvailable,
+		SubsiteWalletAdjustDebitFrozen,
+		SubsiteWalletAdjustAddDebt,
+		SubsiteWalletAdjustClearDebt:
 	default:
 		return nil, ErrSubsiteInvalidInput
 	}

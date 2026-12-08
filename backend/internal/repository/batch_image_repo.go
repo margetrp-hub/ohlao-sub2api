@@ -751,7 +751,8 @@ INSERT INTO batch_image_jobs (
     pricing_snapshot_version,
     currency, hold_id,
     idempotency_key, request_hash, manifest_hash, retry_count, session_id, output_expires_at,
-    membership_discount, membership_level
+    membership_discount, membership_level,
+    group_id, subsite_id, subsite_platform_base_rate, subsite_effective_rate, image_rate_independent
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9,
     $10, $11, $12, $13, $14,
@@ -761,7 +762,8 @@ INSERT INTO batch_image_jobs (
     $25, $26, $27, $28,
     $29,
     $30, $31,
-    $32, $33, $34, $35, $36, $37, $38, $39
+    $32, $33, $34, $35, $36, $37, $38, $39,
+    $40, $41, $42, $43, $44
 )
 RETURNING `+batchImageJobColumns,
 		params.BatchID, params.UserID, params.APIKeyID, params.AccountID, params.Provider, params.Model, params.TaskName, params.ParentBatchID, params.Status,
@@ -774,6 +776,7 @@ RETURNING `+batchImageJobColumns,
 		params.Currency, params.HoldID,
 		params.IdempotencyKey, params.RequestHash, params.ManifestHash, params.RetryCount, params.SessionID, params.OutputExpiresAt,
 		params.MembershipDiscount, params.MembershipLevel,
+		params.GroupID, params.SubsiteID, params.SubsitePlatformBaseRate, params.SubsiteEffectiveRate, params.ImageRateIndependent,
 	))
 }
 
@@ -830,16 +833,17 @@ idempotency_key, request_hash, manifest_hash,
 retry_count, version, session_id, output_expires_at, input_deleted_at, output_deleted_at, downloaded_at, user_deleted_at,
 last_error_code, last_error_message,
 created_at, updated_at, submitted_at, started_at, finished_at, settled_at,
-membership_discount, membership_level`
+membership_discount, membership_level,
+group_id, subsite_id, subsite_platform_base_rate, subsite_effective_rate, image_rate_independent`
 
 const batchImageJobSelectSQL = `SELECT ` + batchImageJobColumns + ` FROM batch_image_jobs`
 
 func scanBatchImageJob(row rowScanner) (*service.BatchImageJob, error) {
 	var job service.BatchImageJob
-	var apiKeyID, accountID sql.NullInt64
+	var apiKeyID, accountID, groupID, subsiteID sql.NullInt64
 	var providerJobName, providerInputRef, providerOutputRef, gcsInputURI, gcsOutputURI sql.NullString
 	var parentBatchID sql.NullString
-	var holdAmount, actualCost sql.NullFloat64
+	var holdAmount, actualCost, subsitePlatformBaseRate, subsiteEffectiveRate sql.NullFloat64
 	var holdID, idempotencyKey, requestHash, manifestHash sql.NullString
 	var sessionID sql.NullString
 	var outputExpiresAt, inputDeletedAt, outputDeletedAt, downloadedAt, userDeletedAt sql.NullTime
@@ -860,6 +864,7 @@ func scanBatchImageJob(row rowScanner) (*service.BatchImageJob, error) {
 		&lastErrorCode, &lastErrorMessage,
 		&job.CreatedAt, &job.UpdatedAt, &submittedAt, &startedAt, &finishedAt, &settledAt,
 		&job.MembershipDiscount, &job.MembershipLevel,
+		&groupID, &subsiteID, &subsitePlatformBaseRate, &subsiteEffectiveRate, &job.ImageRateIndependent,
 	)
 	if err != nil {
 		return nil, err
@@ -867,6 +872,10 @@ func scanBatchImageJob(row rowScanner) (*service.BatchImageJob, error) {
 
 	job.APIKeyID = batchImageNullInt64Ptr(apiKeyID)
 	job.AccountID = batchImageNullInt64Ptr(accountID)
+	job.GroupID = batchImageNullInt64Ptr(groupID)
+	job.SubsiteID = batchImageNullInt64Ptr(subsiteID)
+	job.SubsitePlatformBaseRate = batchImageNullFloat64Ptr(subsitePlatformBaseRate)
+	job.SubsiteEffectiveRate = batchImageNullFloat64Ptr(subsiteEffectiveRate)
 	job.ProviderJobName = batchImageNullStringPtr(providerJobName)
 	job.ProviderInputRef = batchImageNullStringPtr(providerInputRef)
 	job.ProviderOutputRef = batchImageNullStringPtr(providerOutputRef)

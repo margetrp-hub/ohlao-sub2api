@@ -106,6 +106,20 @@ func jwtAuth(
 			return
 		}
 
+		// 站点租户隔离校验：防止跨域名复用 JWT（分站下级访问主站，或主站/他站用户访问分站）
+		if err := authService.ValidateRequestTenant(c.Request.Context(), user); err != nil {
+			if errors.Is(err, service.ErrSubsiteInactive) {
+				AbortWithError(c, 403, "SUBSITE_INACTIVE", "Subsite is not active")
+				return
+			}
+			if errors.Is(err, service.ErrSubsiteAccountMismatch) {
+				AbortWithError(c, 403, "SUBSITE_ACCOUNT_MISMATCH", "Account does not belong to this site")
+				return
+			}
+			AbortWithError(c, 500, "INTERNAL_ERROR", "Failed to validate tenant")
+			return
+		}
+
 		c.Set(string(ContextKeyUser), AuthSubject{
 			UserID:      user.ID,
 			Concurrency: user.Concurrency,

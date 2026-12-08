@@ -156,14 +156,16 @@ func (r *channelMonitorV2Repository) GetDimensions(ctx context.Context, filter s
 		count    int64
 	}
 	groupCounts := map[int64]groupValue{}
-	for _, platform := range channelMonitorV2EnabledPlatforms(cfg) {
-		platformCounts[platform] += 0
-		for _, p := range cfg.Platforms {
-			if p.Platform != platform || len(p.Models) == 0 {
-				continue
-			}
-			for _, model := range p.Models {
-				modelCounts[platform+"\x00"+model] = modelValue{platform: platform, count: 0}
+	if !filter.RestrictGroups {
+		for _, platform := range channelMonitorV2EnabledPlatforms(cfg) {
+			platformCounts[platform] += 0
+			for _, p := range cfg.Platforms {
+				if p.Platform != platform || len(p.Models) == 0 {
+					continue
+				}
+				for _, model := range p.Models {
+					modelCounts[platform+"\x00"+model] = modelValue{platform: platform, count: 0}
+				}
 			}
 		}
 	}
@@ -173,6 +175,9 @@ func (r *channelMonitorV2Repository) GetDimensions(ctx context.Context, filter s
 	}
 	for groupID, info := range groupInfo {
 		groupCounts[groupID] = groupValue{name: info.name, platform: info.platform, count: 0}
+		if filter.RestrictGroups && info.platform != "" && info.platform != "unknown" {
+			platformCounts[info.platform] += 0
+		}
 	}
 	for rows.Next() {
 		var platform, groupName, groupPlatform, model string

@@ -411,16 +411,31 @@ func (s *SubsiteService) IsUserPlatformPaymentDisabled(ctx context.Context, user
 	if s == nil {
 		return false, nil
 	}
-	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
-		return NormalizeSubsitePaymentMode(tenant.PaymentMode) == SubsitePaymentModeRedeemOnly, nil
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil {
+		if !tenant.IsActive() {
+			return true, nil
+		}
+		if NormalizeSubsitePaymentMode(tenant.PaymentMode) == SubsitePaymentModeRedeemOnly {
+			return true, nil
+		}
 	}
-	if userID > 0 {
-		tenant, ok, err := s.ResolveActiveTenantByUserID(ctx, userID)
+	if userID > 0 && s.repo != nil {
+		subsiteID, err := s.GetUserSubsiteID(ctx, userID)
 		if err != nil {
 			return false, err
 		}
-		if ok && tenant != nil {
-			return NormalizeSubsitePaymentMode(tenant.PaymentMode) == SubsitePaymentModeRedeemOnly, nil
+		if subsiteID > 0 {
+			sub, err := s.repo.GetSubsiteByID(ctx, subsiteID)
+			if err != nil {
+				if errors.Is(err, ErrSubsiteNotFound) {
+					return true, nil
+				}
+				return false, err
+			}
+			if sub == nil || sub.Status != SubsiteStatusActive {
+				return true, nil
+			}
+			return NormalizeSubsitePaymentMode(sub.PaymentMode) == SubsitePaymentModeRedeemOnly, nil
 		}
 	}
 	return false, nil

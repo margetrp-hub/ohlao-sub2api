@@ -131,6 +131,11 @@ type BatchImageJob struct {
 	BillableUnitPrice       float64
 	HoldUnitPrice           float64
 	PricingSnapshotVersion  int
+	GroupID                 *int64
+	SubsiteID               *int64
+	SubsitePlatformBaseRate *float64
+	SubsiteEffectiveRate    *float64
+	ImageRateIndependent    bool
 	MembershipDiscount      *float64
 	MembershipLevel         *int
 	Currency                string
@@ -193,6 +198,11 @@ type CreateBatchImageJobParams struct {
 	BillableUnitPrice       float64
 	HoldUnitPrice           float64
 	PricingSnapshotVersion  int
+	GroupID                 *int64
+	SubsiteID               *int64
+	SubsitePlatformBaseRate *float64
+	SubsiteEffectiveRate    *float64
+	ImageRateIndependent    bool
 	MembershipDiscount      *float64
 	MembershipLevel         *int
 	Currency                string

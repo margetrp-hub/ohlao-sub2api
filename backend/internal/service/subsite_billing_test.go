@@ -320,8 +320,10 @@ func TestSubsitePricingAndCommissionAndTransfer(t *testing.T) {
 		require.NoError(t, svc.ValidateLoginTenant(subCtx, &User{ID: 70}))
 		require.ErrorIs(t, svc.ValidateLoginTenant(subCtx, &User{ID: 800}), ErrSubsiteAccountMismatch)
 		require.ErrorIs(t, svc.ValidateLoginTenant(subCtx, &User{ID: 999}), ErrSubsiteAccountMismatch)
-		// Main site allows all
-		require.NoError(t, svc.ValidateLoginTenant(ctx, &User{ID: 800}))
+		// Main site blocks downstream subsite users (800), while allowing main-site users (999) and subsite owners (70)
+		require.ErrorIs(t, svc.ValidateLoginTenant(ctx, &User{ID: 800}), ErrSubsiteAccountMismatch)
+		require.NoError(t, svc.ValidateLoginTenant(ctx, &User{ID: 999}))
+		require.NoError(t, svc.ValidateLoginTenant(ctx, &User{ID: 70}))
 	})
 }
 

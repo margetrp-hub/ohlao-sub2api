@@ -3,9 +3,11 @@ package middleware
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/googleapi"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -187,7 +189,28 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			return
 		}
 
+		// P0-7：分站自营通道鉴权与资金快照注入（对齐主中间件 api_key_auth.go），
+		// 强校验分站活跃、租户归属及 bonus_only 双闸门。
+		if apiKey.Group != nil && apiKey.Group.IsSelfOperated() {
+			if soSvc := apiKeyService.SubsiteSelfOperatedService(); soSvc != nil {
+				snap, soErr := soSvc.ResolveGatewaySelfOperatedSnapshot(c.Request.Context(), apiKey, apiKey.User, true)
+				if soErr != nil {
+					appErr := infraerrors.FromError(soErr)
+					statusCode := http.StatusForbidden
+					if appErr != nil && appErr.Code >= 400 {
+						statusCode = int(appErr.Code)
+					}
+					abortWithGoogleError(c, statusCode, soErr.Error())
+					return
+				}
+				if snap != nil {
+					c.Request = c.Request.WithContext(service.WithSubsiteSelfOperatedSnapshot(c.Request.Context(), snap))
+				}
+			}
+		}
+
 		isSubscriptionType := apiKey.Group != nil && apiKey.Group.IsSubscriptionType()
+		isSelfOperatedBonusOnly := apiKey.Group != nil && apiKey.Group.IsSelfOperatedBonusOnly()
 		if isSubscriptionType && subscriptionService != nil {
 			subscription, err := subscriptionService.GetActiveSubscription(
 				c.Request.Context(),
@@ -221,7 +244,7 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			}
 
 			c.Set(string(ContextKeySubscription), subscription)
-		} else {
+		} else if !isSelfOperatedBonusOnly {
 			if apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
 				abortWithGoogleError(c, 403, "Insufficient account balance")
 				return

@@ -106,6 +106,11 @@ type BatchImagePricingSnapshot struct {
 	HoldUnitPrice           float64
 	EstimatedCost           float64
 	HoldAmount              float64
+	GroupID                 *int64
+	SubsiteID               *int64
+	SubsitePlatformBaseRate *float64
+	SubsiteEffectiveRate    *float64
+	ImageRateIndependent    bool
 }
 
 type BatchImagePublicBatch struct {
@@ -286,6 +291,11 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		BillableUnitPrice:       pricingSnapshot.BillableUnitPrice,
 		HoldUnitPrice:           pricingSnapshot.HoldUnitPrice,
 		PricingSnapshotVersion:  1,
+		GroupID:                 pricingSnapshot.GroupID,
+		SubsiteID:               pricingSnapshot.SubsiteID,
+		SubsitePlatformBaseRate: pricingSnapshot.SubsitePlatformBaseRate,
+		SubsiteEffectiveRate:    pricingSnapshot.SubsiteEffectiveRate,
+		ImageRateIndependent:    pricingSnapshot.ImageRateIndependent,
 		Currency:                "USD",
 		HoldID:                  &holdID,
 		IdempotencyKey:          batchImageOptionalStringPtr(idempotencyKey),
@@ -1013,6 +1023,21 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 	groupMultiplier := 1.0
 	discountMultiplier := defaultBatchImageDiscountMultiplier
 	holdMultiplier := defaultBatchImageHoldMultiplier
+	var snapshotGroupID *int64
+	var snapshotSubsiteID *int64
+	var snapshotSubsiteBaseRate *float64
+	var snapshotSubsiteEffRate *float64
+	imageRateIndependent := false
+
+	// P0-6：分站下级用户必须绑定已上架的分组，严禁未绑组走全站 1.0 兜底。
+	if (owner.GroupID == nil || *owner.GroupID <= 0) && s.SubsiteService != nil {
+		if sid, sidErr := s.SubsiteService.GetUserSubsiteID(ctx, owner.UserID); sidErr != nil {
+			return nil, ErrBatchImageSettlementPricingMissing
+		} else if sid > 0 {
+			return nil, ErrBatchImageGroupDisabled
+		}
+	}
+
 	if owner.GroupID != nil && *owner.GroupID > 0 {
 		if s.GroupRepo == nil {
 			return nil, ErrBatchImageSettlementPricingMissing
@@ -1024,6 +1049,8 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 		if !group.AllowBatchImageGeneration {
 			return nil, ErrBatchImageGroupDisabled
 		}
+		gid := group.ID
+		snapshotGroupID = &gid
 		groupDefaultMultiplier := group.RateMultiplier
 		if groupDefaultMultiplier < 0 {
 			groupDefaultMultiplier = 0
@@ -1035,11 +1062,17 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 			var subsiteRes *SubsiteBillingResolution
 			subsiteRate, subsiteRes, isSubsiteUser = s.SubsiteService.ResolveUserEffectiveGroupRate(ctx, owner.UserID, group.ID, groupDefaultMultiplier)
 			if isSubsiteUser {
-				if subsiteResolutionAllowsCustomRate(subsiteRes) {
-					effectiveGroupMultiplier = subsiteRate
-				} else {
-					effectiveGroupMultiplier = groupDefaultMultiplier
+				if !subsiteResolutionAllowsCustomRate(subsiteRes) {
+					// P0-6 fail-closed：分站已下架或未分销的分组不得回落主站底价。
+					return nil, ErrBatchImageGroupDisabled
 				}
+				effectiveGroupMultiplier = subsiteRate
+				sid := subsiteRes.SubsiteID
+				base := subsiteRes.PlatformBaseRate
+				eff := subsiteRes.EffectiveRate
+				snapshotSubsiteID = &sid
+				snapshotSubsiteBaseRate = &base
+				snapshotSubsiteEffRate = &eff
 			}
 		}
 		if !isSubsiteUser && s.UserGroupRateRepo != nil {
@@ -1052,8 +1085,10 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 			}
 		}
 		groupMultiplier = effectiveGroupMultiplier
-		if group.ImageRateIndependent {
+		// P0-5/P0-6：仅对主站用户应用主站独立生图倍率；分站分销用户统一按分站售价倍率结算。
+		if !isSubsiteUser && group.ImageRateIndependent {
 			groupMultiplier = group.ImageRateMultiplier
+			imageRateIndependent = true
 		}
 		if groupMultiplier < 0 {
 			groupMultiplier = 0
@@ -1112,6 +1147,11 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 		HoldUnitPrice:           holdUnitPrice,
 		EstimatedCost:           billableUnitPrice * float64(len(req.Items)),
 		HoldAmount:              holdUnitPrice * float64(len(req.Items)),
+		GroupID:                 snapshotGroupID,
+		SubsiteID:               snapshotSubsiteID,
+		SubsitePlatformBaseRate: snapshotSubsiteBaseRate,
+		SubsiteEffectiveRate:    snapshotSubsiteEffRate,
+		ImageRateIndependent:    imageRateIndependent,
 	}, nil
 }
 

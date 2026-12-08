@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -44,7 +45,18 @@ func (h *PaymentHandler) GetPaymentConfig(c *gin.Context) {
 // GetPlans returns subscription plans available for sale.
 // GET /api/v1/payment/plans
 func (h *PaymentHandler) GetPlans(c *gin.Context) {
-	plans, err := h.configService.ListPlansForSale(c.Request.Context())
+	ctx := c.Request.Context()
+	if _, isSubsite := service.SubsiteTenantFromContext(ctx); isSubsite {
+		response.Success(c, []any{})
+		return
+	}
+	if subject, ok := middleware2.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 && h.paymentService != nil {
+		if h.paymentService.IsSubsiteDownstreamUser(ctx, subject.UserID) {
+			response.Success(c, []any{})
+			return
+		}
+	}
+	plans, err := h.configService.ListPlansForSale(ctx)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -118,34 +130,48 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		}
 	}
 
-	// Fetch plans with group info
-	plans, _ := h.configService.ListPlansForSale(ctx)
-	groupInfo := h.configService.GetGroupInfoMap(ctx, plans)
-	planList := make([]checkoutPlan, 0, len(plans))
-	for _, p := range plans {
-		gi := groupInfo[p.GroupID]
-		planList = append(planList, checkoutPlan{
-			ID: int64(p.ID), GroupID: p.GroupID,
-			GroupPlatform: gi.Platform, GroupName: gi.I18n.LocalizeName(c.GetHeader("Accept-Language"), gi.Name),
-			RateMultiplier:  gi.RateMultiplier,
-			PeakRateEnabled: gi.PeakRateEnabled, PeakStart: gi.PeakStart,
-			PeakEnd: gi.PeakEnd, PeakRateMultiplier: gi.PeakRateMultiplier,
-			DailyLimitUSD:  gi.DailyLimitUSD,
-			WeeklyLimitUSD: gi.WeeklyLimitUSD, MonthlyLimitUSD: gi.MonthlyLimitUSD,
-			ModelScopes: gi.ModelScopes,
-			Name:        p.Name, Description: p.Description, Price: p.Price, OriginalPrice: p.OriginalPrice,
-			Currency:     p.Currency,
-			ValidityDays: p.ValidityDays, ValidityUnit: p.ValidityUnit, Features: parseFeatures(p.Features),
-			ProductName: p.ProductName,
-		})
+	_, isSubsiteTenant := service.SubsiteTenantFromContext(ctx)
+	isSubsiteDownstream := false
+	if subject, ok := middleware2.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 && h.paymentService != nil {
+		isSubsiteDownstream = h.paymentService.IsSubsiteDownstreamUser(ctx, subject.UserID)
+	}
+	isSubsiteCheckout := isSubsiteTenant || isSubsiteDownstream
+
+	// Fetch plans with group info (main-site subscriptions are never sold on subsites or to subsite downstream users)
+	planList := make([]checkoutPlan, 0)
+	if !isSubsiteCheckout {
+		plans, _ := h.configService.ListPlansForSale(ctx)
+		groupInfo := h.configService.GetGroupInfoMap(ctx, plans)
+		planList = make([]checkoutPlan, 0, len(plans))
+		for _, p := range plans {
+			gi := groupInfo[p.GroupID]
+			planList = append(planList, checkoutPlan{
+				ID: int64(p.ID), GroupID: p.GroupID,
+				GroupPlatform: gi.Platform, GroupName: gi.I18n.LocalizeName(c.GetHeader("Accept-Language"), gi.Name),
+				RateMultiplier:  gi.RateMultiplier,
+				PeakRateEnabled: gi.PeakRateEnabled, PeakStart: gi.PeakStart,
+				PeakEnd: gi.PeakEnd, PeakRateMultiplier: gi.PeakRateMultiplier,
+				DailyLimitUSD:  gi.DailyLimitUSD,
+				WeeklyLimitUSD: gi.WeeklyLimitUSD, MonthlyLimitUSD: gi.MonthlyLimitUSD,
+				ModelScopes: gi.ModelScopes,
+				Name:        p.Name, Description: p.Description, Price: p.Price, OriginalPrice: p.OriginalPrice,
+				Currency:     p.Currency,
+				ValidityDays: p.ValidityDays, ValidityUnit: p.ValidityUnit, Features: parseFeatures(p.Features),
+				ProductName: p.ProductName,
+			})
+		}
 	}
 
 	bonusTiers := cfg.RechargeBonusTiers
 	bonusNotice := cfg.RechargeBonusNotice
+	helpText := cfg.HelpText
+	helpImageURL := cfg.HelpImageURL
 	bonusIneligibleB2B := false
-	if _, isSubsite := service.SubsiteTenantFromContext(ctx); isSubsite {
+	if isSubsiteCheckout {
 		bonusTiers = []service.RechargeBonusTier{}
 		bonusNotice = ""
+		helpText = ""
+		helpImageURL = ""
 	} else if subject, ok := middleware2.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 && h.paymentService != nil {
 		if !h.paymentService.IsUserEligibleForC2CRechargeBonus(ctx, subject.UserID) {
 			bonusIneligibleB2B = len(bonusTiers) > 0 || strings.TrimSpace(bonusNotice) != ""
@@ -167,8 +193,8 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		RechargeBonusMode:             cfg.RechargeBonusMode,
 		RechargeBonusNotice:           bonusNotice,
 		RechargeBonusIneligibleB2B:    bonusIneligibleB2B,
-		HelpText:                      cfg.HelpText,
-		HelpImageURL:                  cfg.HelpImageURL,
+		HelpText:                      helpText,
+		HelpImageURL:                  helpImageURL,
 		StripePublishableKey:          cfg.StripePublishableKey,
 		AlipayForceQRCode:             cfg.AlipayForceQRCode,
 		AlipayMobilePrecreateDeepLink: alipayMobilePrecreateDeepLink,
@@ -374,7 +400,8 @@ func (h *PaymentHandler) GetMyOrders(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Paginated(c, sanitizePaymentOrdersForResponse(orders), int64(total), page, pageSize)
+	metaMap := h.loadOrderRefundMetaMap(c.Request.Context(), orders)
+	response.Paginated(c, sanitizePaymentOrdersForResponseWithMeta(orders, metaMap), int64(total), page, pageSize)
 }
 
 // GetOrder returns a single order for the authenticated user.
@@ -396,7 +423,23 @@ func (h *PaymentHandler) GetOrder(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, sanitizePaymentOrderForResponse(order))
+	metaMap := h.loadOrderRefundMetaMap(c.Request.Context(), []*dbent.PaymentOrder{order})
+	response.Success(c, sanitizePaymentOrderForResponseWithMeta(order, metaMap[order.ID]))
+}
+
+// GetRefundableSummary returns the authenticated user's online-refundable net balance and refund fee policy.
+// GET /api/v1/payment/orders/refundable-summary
+func (h *PaymentHandler) GetRefundableSummary(c *gin.Context) {
+	subject, ok := requireAuth(c)
+	if !ok {
+		return
+	}
+	summary, err := h.paymentService.GetUserRefundableSummary(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, summary)
 }
 
 // CancelOrder cancels a pending order for the authenticated user.
@@ -423,10 +466,11 @@ func (h *PaymentHandler) CancelOrder(c *gin.Context) {
 
 // RefundRequestBody is the request body for requesting a refund.
 type RefundRequestBody struct {
-	Reason string `json:"reason"`
+	Amount float64 `json:"amount"`
+	Reason string  `json:"reason"`
 }
 
-// RequestRefund submits a refund request for a completed order.
+// RequestRefund submits a full or partial refund request for a completed/partially-refunded order.
 // POST /api/v1/payment/orders/:id/refund-request
 func (h *PaymentHandler) RequestRefund(c *gin.Context) {
 	subject, ok := requireAuth(c)
@@ -446,11 +490,37 @@ func (h *PaymentHandler) RequestRefund(c *gin.Context) {
 		return
 	}
 
-	if err := h.paymentService.RequestRefund(c.Request.Context(), orderID, subject.UserID, req.Reason); err != nil {
+	if err := h.paymentService.RequestRefundWithAmount(c.Request.Context(), orderID, subject.UserID, req.Amount, req.Reason); err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
 	response.Success(c, gin.H{"message": "refund requested"})
+}
+
+// AppealRefund submits a platform arbitration appeal after a subsite owner rejects a refund request.
+// POST /api/v1/payment/orders/:id/refund-appeal
+func (h *PaymentHandler) AppealRefund(c *gin.Context) {
+	subject, ok := requireAuth(c)
+	if !ok {
+		return
+	}
+	orderID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(c, "Invalid order ID")
+		return
+	}
+	var req struct {
+		Reason string `json:"reason" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	if err := h.paymentService.AppealSubsiteRefund(c.Request.Context(), orderID, subject.UserID, req.Reason); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"message": "refund appeal submitted"})
 }
 
 // GetRefundEligibleProviders returns provider instance IDs that allow user refund.
@@ -644,34 +714,67 @@ func isMobile(c *gin.Context) bool {
 }
 
 type PaymentOrderResult struct {
-	ID                  int64      `json:"id"`
-	UserID              int64      `json:"user_id"`
-	Amount              float64    `json:"amount"`
-	PayAmount           float64    `json:"pay_amount"`
-	FeeRate             float64    `json:"fee_rate"`
-	BonusAmount         float64    `json:"bonus_amount"`
-	Currency            string     `json:"currency"`
-	PaymentType         string     `json:"payment_type"`
-	OutTradeNo          string     `json:"out_trade_no"`
-	Status              string     `json:"status"`
-	OrderType           string     `json:"order_type"`
-	CreatedAt           time.Time  `json:"created_at"`
-	ExpiresAt           time.Time  `json:"expires_at"`
-	PaidAt              *time.Time `json:"paid_at,omitempty"`
-	CompletedAt         *time.Time `json:"completed_at,omitempty"`
-	RefundAmount        float64    `json:"refund_amount"`
-	RefundReason        *string    `json:"refund_reason,omitempty"`
-	RefundRequestedAt   *time.Time `json:"refund_requested_at,omitempty"`
-	RefundRequestedBy   *string    `json:"refund_requested_by,omitempty"`
-	RefundRequestReason *string    `json:"refund_request_reason,omitempty"`
-	PlanID              *int64     `json:"plan_id,omitempty"`
-	ProviderInstanceID  *string    `json:"provider_instance_id,omitempty"`
+	ID                      int64      `json:"id"`
+	UserID                  int64      `json:"user_id"`
+	Amount                  float64    `json:"amount"`
+	PayAmount               float64    `json:"pay_amount"`
+	FeeRate                 float64    `json:"fee_rate"`
+	BonusAmount             float64    `json:"bonus_amount"`
+	Currency                string     `json:"currency"`
+	PaymentType             string     `json:"payment_type"`
+	OutTradeNo              string     `json:"out_trade_no"`
+	Status                  string     `json:"status"`
+	OrderType               string     `json:"order_type"`
+	CreatedAt               time.Time  `json:"created_at"`
+	ExpiresAt               time.Time  `json:"expires_at"`
+	PaidAt                  *time.Time `json:"paid_at,omitempty"`
+	CompletedAt             *time.Time `json:"completed_at,omitempty"`
+	RefundAmount            float64    `json:"refund_amount"`
+	RefundReason            *string    `json:"refund_reason,omitempty"`
+	RefundRequestedAt       *time.Time `json:"refund_requested_at,omitempty"`
+	RefundRequestedBy       *string    `json:"refund_requested_by,omitempty"`
+	RefundRequestReason     *string    `json:"refund_request_reason,omitempty"`
+	RefundRequestedAmount   float64    `json:"refund_requested_amount,omitempty"`
+	RefundHoldAmount        float64    `json:"refund_hold_amount,omitempty"`
+	RefundFeeRate           float64    `json:"refund_fee_rate,omitempty"`
+	RefundFeeAmount         float64    `json:"refund_fee_amount,omitempty"`
+	RefundSeq               int        `json:"refund_seq,omitempty"`
+	SubsiteID               *int64     `json:"subsite_id,omitempty"`
+	SubsiteReviewStatus     string     `json:"subsite_review_status,omitempty"`
+	SubsiteReviewedAt       *time.Time `json:"subsite_reviewed_at,omitempty"`
+	SubsiteReviewNote       string     `json:"subsite_review_note,omitempty"`
+	SubsiteReviewDeadlineAt *time.Time `json:"subsite_review_deadline_at,omitempty"`
+	UserAppealedAt          *time.Time `json:"user_appealed_at,omitempty"`
+	UserAppealReason        string     `json:"user_appeal_reason,omitempty"`
+	PlanID                  *int64     `json:"plan_id,omitempty"`
+	ProviderInstanceID      *string    `json:"provider_instance_id,omitempty"`
+}
+
+func (h *PaymentHandler) loadOrderRefundMetaMap(ctx context.Context, orders []*dbent.PaymentOrder) map[int64]*service.PaymentOrderRefundMeta {
+	if h == nil || h.paymentService == nil || len(orders) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(orders))
+	for _, o := range orders {
+		if o != nil {
+			ids = append(ids, o.ID)
+		}
+	}
+	return h.paymentService.GetOrderRefundMetaMap(ctx, ids)
 }
 
 func sanitizePaymentOrdersForResponse(orders []*dbent.PaymentOrder) []PaymentOrderResult {
+	return sanitizePaymentOrdersForResponseWithMeta(orders, nil)
+}
+
+func sanitizePaymentOrdersForResponseWithMeta(orders []*dbent.PaymentOrder, metaMap map[int64]*service.PaymentOrderRefundMeta) []PaymentOrderResult {
 	out := make([]PaymentOrderResult, 0, len(orders))
 	for _, order := range orders {
-		if item := sanitizePaymentOrderForResponse(order); item != nil {
+		var m *service.PaymentOrderRefundMeta
+		if order != nil && metaMap != nil {
+			m = metaMap[order.ID]
+		}
+		if item := sanitizePaymentOrderForResponseWithMeta(order, m); item != nil {
 			out = append(out, *item)
 		}
 	}
@@ -679,10 +782,14 @@ func sanitizePaymentOrdersForResponse(orders []*dbent.PaymentOrder) []PaymentOrd
 }
 
 func sanitizePaymentOrderForResponse(order *dbent.PaymentOrder) *PaymentOrderResult {
+	return sanitizePaymentOrderForResponseWithMeta(order, nil)
+}
+
+func sanitizePaymentOrderForResponseWithMeta(order *dbent.PaymentOrder, meta *service.PaymentOrderRefundMeta) *PaymentOrderResult {
 	if order == nil {
 		return nil
 	}
-	return &PaymentOrderResult{
+	res := &PaymentOrderResult{
 		ID:                  order.ID,
 		UserID:              order.UserID,
 		Amount:              order.Amount,
@@ -706,6 +813,21 @@ func sanitizePaymentOrderForResponse(order *dbent.PaymentOrder) *PaymentOrderRes
 		PlanID:              order.PlanID,
 		ProviderInstanceID:  order.ProviderInstanceID,
 	}
+	if meta != nil {
+		res.SubsiteID = meta.SubsiteID
+		res.SubsiteReviewStatus = meta.SubsiteReviewStatus
+		res.SubsiteReviewedAt = meta.SubsiteReviewedAt
+		res.SubsiteReviewNote = meta.SubsiteReviewNote
+		res.SubsiteReviewDeadlineAt = meta.SubsiteReviewDeadlineAt
+		res.UserAppealedAt = meta.UserAppealedAt
+		res.UserAppealReason = meta.UserAppealReason
+		res.RefundRequestedAmount = meta.RefundRequestedAmount
+		res.RefundHoldAmount = meta.RefundHoldAmount
+		res.RefundFeeRate = meta.RefundFeeRate
+		res.RefundFeeAmount = meta.RefundFeeAmount
+		res.RefundSeq = meta.RefundSeq
+	}
+	return res
 }
 
 func isWeChatBrowser(c *gin.Context) bool {

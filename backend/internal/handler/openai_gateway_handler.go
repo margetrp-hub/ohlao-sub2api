@@ -256,6 +256,9 @@ func usageRecordContext(parent context.Context, base context.Context) context.Co
 	if pricing, ok := service.RequestGroupPricingFromContext(parent); ok {
 		base = service.WithRequestGroupPricing(base, pricing)
 	}
+	if soSnap, ok := service.SubsiteSelfOperatedSnapshotFromContext(parent); ok {
+		base = service.WithSubsiteSelfOperatedSnapshot(base, soSnap)
+	}
 	if clientRequestID, _ := parent.Value(ctxkey.ClientRequestID).(string); strings.TrimSpace(clientRequestID) != "" {
 		base = context.WithValue(base, ctxkey.ClientRequestID, strings.TrimSpace(clientRequestID))
 	}

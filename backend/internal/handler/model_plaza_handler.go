@@ -2,6 +2,7 @@ package handler
 
 import (
 	"log/slog"
+	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -180,8 +181,14 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	// 追加而非覆盖：CORS 中间件已为具体来源写入 Vary: Origin。
 	c.Writer.Header().Add("Vary", "Accept-Language")
 	out := toLocalizedModelPlazaGroups(visible, userRates, c.GetHeader("Accept-Language"))
+	description := rt.Description
+	if tenant, isSub := service.SubsiteTenantFromContext(c.Request.Context()); isSub && tenant != nil {
+		description = strings.TrimSpace(tenant.ModelPlazaDescription)
+	} else if useSubsiteIsolation {
+		description = ""
+	}
 	response.Success(c, modelPlazaResponse{
-		Description: rt.Description,
+		Description: description,
 		Groups:      out,
 	})
 }

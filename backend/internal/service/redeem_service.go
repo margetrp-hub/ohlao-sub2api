@@ -487,11 +487,16 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		if redeemCodeSubsiteID == nil || *redeemCodeSubsiteID <= 0 {
 			return nil, ErrSubsiteRedeemCodeMismatch
 		}
-	} else if s.subsiteService != nil && rateLimitPolicy == enforceRedeemRateLimit {
+		if allowErr := s.subsiteService.ValidateSubsiteBonusRedeemAllowed(ctx, *redeemCodeSubsiteID); allowErr != nil {
+			return nil, allowErr
+		}
+	} else if s.subsiteService != nil {
 		var subErr error
 		redeemCodeSubsiteID, subErr = s.subsiteService.ValidateRedeemCodeForUser(ctx, redeemCode.ID, userID)
 		if subErr != nil {
-			s.incrementRedeemErrorCount(ctx, userID)
+			if rateLimitPolicy == enforceRedeemRateLimit {
+				s.incrementRedeemErrorCount(ctx, userID)
+			}
 			return nil, subErr
 		}
 	}

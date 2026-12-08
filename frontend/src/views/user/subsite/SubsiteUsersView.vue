@@ -62,6 +62,23 @@
                     {{ t('subsite.workspace.users.transferBtn') }}
                   </button>
                   <button
+                    type="button"
+                    class="btn btn-secondary px-2.5 py-1 text-xs"
+                    :disabled="isReadOnly"
+                    @click="openReclaimBalanceDialog(u)"
+                  >
+                    {{ t('subsite.workspace.users.reclaimBalanceBtn') }}
+                  </button>
+                  <button
+                    v-if="(u.bonus_balance ?? 0) > 0"
+                    type="button"
+                    class="btn btn-secondary px-2.5 py-1 text-xs"
+                    :disabled="isReadOnly"
+                    @click="openReclaimBonusDialog(u)"
+                  >
+                    {{ t('subsite.workspace.users.reclaimBonusBtn') }}
+                  </button>
+                  <button
                     v-if="u.status === 'active'"
                     type="button"
                     class="btn btn-secondary px-2.5 py-1 text-xs"
@@ -162,6 +179,106 @@
         </button>
       </template>
     </BaseDialog>
+
+    <!-- Reclaim Owner-Issued Balance Dialog -->
+    <BaseDialog
+      :show="showReclaimBalanceDialog"
+      :title="`${t('subsite.workspace.users.reclaimBalanceTitle')} · ${reclaimTargetUser?.email || ''}`"
+      @close="showReclaimBalanceDialog = false"
+    >
+      <div class="space-y-3 text-sm">
+        <p class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-xs text-[var(--muted)]">
+          {{ t('subsite.workspace.users.reclaimBalanceHint') }}
+        </p>
+        <div v-if="reclaimableInfo" class="rounded-lg border border-[var(--border)] p-3 text-xs space-y-1">
+          <div class="flex justify-between">
+            <span class="text-[var(--muted)]">{{ t('subsite.workspace.users.reclaimMaxCap') }}</span>
+            <strong class="font-mono">{{ formatCurrency(reclaimableInfo.max_reclaimable_balance) }}</strong>
+          </div>
+          <div class="text-[var(--muted)]">
+            {{ t('subsite.workspace.users.reclaimIssuedDetail', {
+              net: formatCurrency(reclaimableInfo.reclaimable_net),
+              balance: formatCurrency(reclaimableInfo.user_balance),
+            }) }}
+          </div>
+        </div>
+        <div>
+          <label for="reclaim-bal-amount" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.reclaimAmountLabel') }}</label>
+          <input
+            id="reclaim-bal-amount"
+            v-model.number="reclaimBalanceForm.amount"
+            type="number"
+            min="0.01"
+            :max="reclaimableInfo?.max_reclaimable_balance ?? 0"
+            step="0.01"
+            class="input w-full"
+          />
+        </div>
+        <div>
+          <label for="reclaim-bal-reason" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.reclaimReasonLabel') }}</label>
+          <input id="reclaim-bal-reason" v-model="reclaimBalanceForm.reason" type="text" class="input w-full" />
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" @click="showReclaimBalanceDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="saving || reclaimBalanceForm.amount <= 0 || !reclaimableInfo || reclaimBalanceForm.amount > reclaimableInfo.max_reclaimable_balance + 0.005"
+          @click="submitReclaimBalance"
+        >
+          {{ t('subsite.common.confirm') }}
+        </button>
+      </template>
+    </BaseDialog>
+
+    <!-- Reclaim Zero-Cost Bonus Dialog -->
+    <BaseDialog
+      :show="showReclaimBonusDialog"
+      :title="`${t('subsite.workspace.users.reclaimBonusTitle')} · ${reclaimTargetUser?.email || ''}`"
+      @close="showReclaimBonusDialog = false"
+    >
+      <div class="space-y-3 text-sm">
+        <p class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-xs text-[var(--muted)]">
+          {{ t('subsite.workspace.users.reclaimBonusHint') }}
+        </p>
+        <div class="flex justify-between rounded-lg border border-[var(--border)] p-3 text-xs">
+          <span class="text-[var(--muted)]">{{ t('subsite.workspace.users.reclaimBonusCurrent') }}</span>
+          <strong class="font-mono" style="color: var(--accent);">{{ formatCurrency(reclaimTargetUser?.bonus_balance ?? 0) }}</strong>
+        </div>
+        <label class="flex items-center gap-2 text-xs">
+          <input v-model="reclaimBonusForm.clear_all" type="checkbox" class="h-4 w-4" />
+          <span>{{ t('subsite.workspace.users.reclaimBonusClearAll') }}</span>
+        </label>
+        <div v-if="!reclaimBonusForm.clear_all">
+          <label for="reclaim-bonus-amount" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.reclaimBonusAmountLabel') }}</label>
+          <input
+            id="reclaim-bonus-amount"
+            v-model.number="reclaimBonusForm.amount"
+            type="number"
+            min="0.01"
+            :max="reclaimTargetUser?.bonus_balance ?? 0"
+            step="0.01"
+            class="input w-full"
+          />
+        </div>
+        <div>
+          <label for="reclaim-bonus-reason" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.reclaimReasonLabel') }}</label>
+          <input id="reclaim-bonus-reason" v-model="reclaimBonusForm.reason" type="text" class="input w-full" />
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" @click="showReclaimBonusDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="saving || (!reclaimBonusForm.clear_all && reclaimBonusForm.amount <= 0)"
+          @click="submitReclaimBonus"
+        >
+          {{ t('subsite.common.confirm') }}
+        </button>
+      </template>
+    </BaseDialog>
   </SubsiteWorkspaceLayout>
 </template>
 
@@ -175,6 +292,7 @@ import subsiteAdminAPI, {
   type SubsiteDownstreamUserItem,
   type SubsiteGroupConfigView,
   type SubsiteUserGroupRateItem,
+  type SubsiteUserReclaimableView,
 } from '@/api/subsiteAdmin'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -192,6 +310,13 @@ const userSearch = ref('')
 const showUserTransferDialog = ref(false)
 const transferTargetUser = ref<SubsiteDownstreamUserItem | null>(null)
 const subUserTransferForm = reactive({ amount: 10, note: '' })
+
+const showReclaimBalanceDialog = ref(false)
+const showReclaimBonusDialog = ref(false)
+const reclaimTargetUser = ref<SubsiteDownstreamUserItem | null>(null)
+const reclaimableInfo = ref<SubsiteUserReclaimableView | null>(null)
+const reclaimBalanceForm = reactive({ amount: 0, reason: '' })
+const reclaimBonusForm = reactive({ amount: 0, clear_all: true, reason: '' })
 
 const showUserRatesDialog = ref(false)
 const activeTargetUser = ref<SubsiteDownstreamUserItem | null>(null)
@@ -284,6 +409,77 @@ async function submitSubUserTransfer(): Promise<void> {
     await Promise.all([loadOverview(), loadOwnerUsers(1)])
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to transfer balance'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function openReclaimBalanceDialog(u: SubsiteDownstreamUserItem): Promise<void> {
+  reclaimTargetUser.value = u
+  reclaimableInfo.value = null
+  reclaimBalanceForm.amount = 0
+  reclaimBalanceForm.reason = ''
+  showReclaimBalanceDialog.value = true
+  try {
+    const info = await subsiteAdminAPI.getUserReclaimable(u.id)
+    reclaimableInfo.value = info
+    reclaimBalanceForm.amount = info.max_reclaimable_balance
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to load reclaimable balance'))
+  }
+}
+
+async function submitReclaimBalance(): Promise<void> {
+  if (!reclaimTargetUser.value || reclaimBalanceForm.amount <= 0) return
+  saving.value = true
+  try {
+    const res = await subsiteAdminAPI.reclaimUserBalance(reclaimTargetUser.value.id, {
+      amount: reclaimBalanceForm.amount,
+      reason: reclaimBalanceForm.reason.trim(),
+    })
+    appStore.showSuccess(
+      t('subsite.workspace.users.reclaimBalanceSuccess', {
+        amount: formatCurrency(res.reclaimed_amount),
+        wallet: formatCurrency(res.returned_to_wallet),
+        balance: formatCurrency(res.returned_to_balance),
+      }),
+    )
+    showReclaimBalanceDialog.value = false
+    await Promise.all([loadOverview(), loadOwnerUsers(1)])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to reclaim balance'))
+  } finally {
+    saving.value = false
+  }
+}
+
+function openReclaimBonusDialog(u: SubsiteDownstreamUserItem): void {
+  reclaimTargetUser.value = u
+  reclaimBonusForm.clear_all = true
+  reclaimBonusForm.amount = u.bonus_balance ?? 0
+  reclaimBonusForm.reason = ''
+  showReclaimBonusDialog.value = true
+}
+
+async function submitReclaimBonus(): Promise<void> {
+  if (!reclaimTargetUser.value) return
+  saving.value = true
+  try {
+    const res = await subsiteAdminAPI.reclaimUserBonus(reclaimTargetUser.value.id, {
+      amount: reclaimBonusForm.clear_all ? 0 : reclaimBonusForm.amount,
+      clear_all: reclaimBonusForm.clear_all,
+      reason: reclaimBonusForm.reason.trim(),
+    })
+    appStore.showSuccess(
+      t('subsite.workspace.users.reclaimBonusSuccess', {
+        amount: formatCurrency(res.reclaimed_bonus),
+        remain: formatCurrency(res.new_bonus_balance),
+      }),
+    )
+    showReclaimBonusDialog.value = false
+    await loadOwnerUsers(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to reclaim bonus'))
   } finally {
     saving.value = false
   }

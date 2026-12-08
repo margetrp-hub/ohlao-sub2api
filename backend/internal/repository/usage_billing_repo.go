@@ -202,6 +202,16 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 		}
 		result.NewBalance = &newBalance
 		result.BalanceOverdrafted = !sufficient
+		if sufficient {
+			result.BalanceCollected = cmd.BalanceCost
+		} else {
+			prevBalance := newBalance + cmd.BalanceCost
+			if prevBalance > 0 {
+				result.BalanceCollected = service.QuantizeUsageBillingAmount(math.Min(cmd.BalanceCost, prevBalance))
+			} else {
+				result.BalanceCollected = 0
+			}
+		}
 	}
 
 	// Key 已不存在时跳过其自身的额度/限速计数，其余结算项不受影响。

@@ -23,6 +23,15 @@ export interface PublicOrderVerifyResult {
   expires_at: string
 }
 
+export interface UserRefundableSummary {
+  user_balance: number
+  subsite_issued_net: number
+  online_refundable_balance: number
+  refund_fee_rate: number
+  refund_review_hours: number
+  is_subsite_user: boolean
+}
+
 export const paymentAPI = {
   /** Get payment configuration (enabled types, limits, etc.) */
   getConfig() {
@@ -79,9 +88,19 @@ export const paymentAPI = {
     return apiClient.post<PublicOrderVerifyResult>('/payment/public/orders/resolve', { resume_token: resumeToken })
   },
 
-  /** Request a refund for a completed order */
-  requestRefund(id: number, data: { reason: string }) {
+  /** Get current user's online-refundable net balance & refund fee policy */
+  getRefundableSummary() {
+    return apiClient.get<UserRefundableSummary>('/payment/orders/refundable-summary')
+  },
+
+  /** Request a full or partial refund for a completed / partially refunded order */
+  requestRefund(id: number, data: { amount?: number; reason: string }) {
     return apiClient.post(`/payment/orders/${id}/refund-request`, data)
+  },
+
+  /** Appeal a subsite-rejected refund request to main-site arbitration */
+  appealRefund(id: number, data: { reason: string }) {
+    return apiClient.post(`/payment/orders/${id}/refund-appeal`, data)
   },
 
   /** Get provider instance IDs that allow user refund */

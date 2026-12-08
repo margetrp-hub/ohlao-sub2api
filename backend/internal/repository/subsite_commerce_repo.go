@@ -249,13 +249,20 @@ func (r *subsiteRepository) GetRedeemCodeSubsiteID(ctx context.Context, codeID i
 }
 
 func inferRedeemFundingSource(code string) string {
+	if source, err := inferRedeemFundingSourceStrict(code); err == nil {
+		return source
+	}
+	return ""
+}
+
+func inferRedeemFundingSourceStrict(code string) (string, error) {
 	if strings.HasPrefix(code, service.SubsiteRedeemPrefixWallet) {
-		return service.SubsiteRedeemFundingWallet
+		return service.SubsiteRedeemFundingWallet, nil
 	}
 	if strings.HasPrefix(code, service.SubsiteRedeemPrefixBalance) {
-		return service.SubsiteRedeemFundingBalance
+		return service.SubsiteRedeemFundingBalance, nil
 	}
-	return service.SubsiteRedeemFundingWallet
+	return "", service.ErrSubsiteInvalidInput
 }
 
 func (r *subsiteRepository) ListSubsiteRedeemCodes(
@@ -271,12 +278,12 @@ func (r *subsiteRepository) ListSubsiteRedeemCodes(
 		       COALESCE(SUM(CASE WHEN status = 'used' THEN 1 ELSE 0 END), 0),
 		       COALESCE(SUM(CASE WHEN status = 'unused' THEN value ELSE 0 END), 0)
 		FROM redeem_codes
-		WHERE subsite_id = $1
+		WHERE subsite_id = $1 AND type = 'balance'
 	`, subsiteID).Scan(&summary.TotalCount, &summary.UnusedCount, &summary.UsedCount, &summary.UnusedFaceAmount); err != nil {
 		return nil, nil, nil, err
 	}
 
-	where := []string{"rc.subsite_id = $1"}
+	where := []string{"rc.subsite_id = $1", "rc.type = 'balance'"}
 	args := []any{subsiteID}
 	idx := 2
 	if status != "" {
@@ -422,14 +429,18 @@ func (r *subsiteRepository) IssueSubsiteRedeemCodesAtomic(
 		`, ownerUserID).Scan(&ownerBal); err != nil {
 			return nil, nil, err
 		}
-		if ownerBal+1e-9 < totalCost {
+		if ownerBal < totalCost {
 			return nil, nil, service.ErrSubsiteInsufficientBalance
 		}
-		if _, err := tx.ExecContext(ctx, `
+		res, err := tx.ExecContext(ctx, `
 			UPDATE users SET balance = balance - $2, updated_at = NOW()
-			WHERE id = $1 AND balance >= $2
-		`, ownerUserID, totalCost); err != nil {
+			WHERE id = $1 AND deleted_at IS NULL AND balance >= $2
+		`, ownerUserID, totalCost)
+		if err != nil {
 			return nil, nil, err
+		}
+		if affected, _ := res.RowsAffected(); affected != 1 {
+			return nil, nil, service.ErrSubsiteInsufficientBalance
 		}
 	default:
 		return nil, nil, service.ErrSubsiteInvalidInput
@@ -497,7 +508,7 @@ func (r *subsiteRepository) RevokeSubsiteRedeemCodeAtomic(
 	err = tx.QueryRowContext(ctx, `
 		UPDATE redeem_codes
 		SET status = 'disabled'
-		WHERE id = $1 AND subsite_id = $2 AND status = 'unused'
+		WHERE id = $1 AND subsite_id = $2 AND type = 'balance' AND status = 'unused'
 		RETURNING id, code, type, value, status, expires_at, COALESCE(notes,''), created_at
 	`, codeID, subsiteID).Scan(
 		&item.ID, &item.Code, &item.Type, &item.Value, &item.Status, &exp, &item.Notes, &item.CreatedAt,
@@ -505,7 +516,7 @@ func (r *subsiteRepository) RevokeSubsiteRedeemCodeAtomic(
 	if errors.Is(err, sql.ErrNoRows) {
 		var existsStatus string
 		checkErr := tx.QueryRowContext(ctx, `
-			SELECT status FROM redeem_codes WHERE id = $1 AND subsite_id = $2
+			SELECT status FROM redeem_codes WHERE id = $1 AND subsite_id = $2 AND type = 'balance'
 		`, codeID, subsiteID).Scan(&existsStatus)
 		if errors.Is(checkErr, sql.ErrNoRows) {
 			return nil, nil, "", service.ErrSubsiteRedeemCodeNotFound
@@ -523,7 +534,10 @@ func (r *subsiteRepository) RevokeSubsiteRedeemCodeAtomic(
 		item.ExpiresAt = &t
 	}
 
-	fundingSource := inferRedeemFundingSource(item.Code)
+	fundingSource, fundErr := inferRedeemFundingSourceStrict(item.Code)
+	if fundErr != nil {
+		return nil, nil, "", fundErr
+	}
 	item.Funding = fundingSource
 	refundAmt := service.QuantizeUsageBillingAmount(item.Value)
 
@@ -823,38 +837,7 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 		return 0, 0, err
 	}
 
-	var frozen, available, debt float64
-	if err := tx.QueryRowContext(ctx, `
-		SELECT frozen_commission, available_commission, debt_balance
-		FROM subsite_wallets WHERE subsite_id = $1 FOR UPDATE
-	`, subsiteID).Scan(&frozen, &available, &debt); err != nil {
-		return 0, 0, err
-	}
-
-	rem := targetReverse
-	if origStatus == "frozen" && frozen > 0 {
-		d := math.Min(frozen, rem)
-		frozen = service.QuantizeUsageBillingAmount(frozen - d)
-		rem = service.QuantizeUsageBillingAmount(rem - d)
-	}
-	if rem > 0 && available > 0 {
-		d := math.Min(available, rem)
-		available = service.QuantizeUsageBillingAmount(available - d)
-		rem = service.QuantizeUsageBillingAmount(rem - d)
-	}
-	if rem > 0 {
-		debt = service.QuantizeUsageBillingAmount(debt + rem)
-	}
-
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE subsite_wallets
-		SET frozen_commission = $2,
-		    available_commission = $3,
-		    debt_balance = $4,
-		    total_earned = GREATEST(0, total_earned - $5),
-		    updated_at = NOW()
-		WHERE subsite_id = $1
-	`, subsiteID, frozen, available, debt, targetReverse); err != nil {
+	if _, _, _, _, _, err := deductSubsiteWalletCascadeTx(ctx, tx, subsiteID, targetReverse); err != nil {
 		return 0, 0, err
 	}
 
@@ -900,6 +883,18 @@ func (r *subsiteRepository) ListSubsiteOrders(
 	query := fmt.Sprintf(`
 		SELECT po.id, po.out_trade_no, po.user_id, po.user_email, COALESCE(po.user_name,''),
 		       po.order_type, po.amount, po.pay_amount, po.payment_type, po.status,
+		       COALESCE(po.refund_amount, 0)::float8,
+		       COALESCE(po.refund_requested_amount, 0)::float8,
+		       COALESCE(po.refund_hold_amount, 0)::float8,
+		       COALESCE(po.refund_fee_rate, 0)::float8,
+		       COALESCE(po.refund_fee_amount, 0)::float8,
+		       COALESCE(po.refund_seq, 0),
+		       COALESCE(po.refund_request_reason, ''),
+		       COALESCE(po.subsite_review_status, 'none'),
+		       po.subsite_reviewed_at,
+		       COALESCE(po.subsite_review_note, ''),
+		       po.subsite_review_deadline_at,
+		       COALESCE(po.user_appeal_reason, ''),
 		       COALESCE(l.spread_amount, 0), COALESCE(l.status, ''),
 		       po.created_at, po.paid_at, po.completed_at
 		FROM payment_orders po
@@ -920,10 +915,13 @@ func (r *subsiteRepository) ListSubsiteOrders(
 	items := make([]service.SubsiteOrderItem, 0)
 	for rows.Next() {
 		var item service.SubsiteOrderItem
-		var paidAt, completedAt sql.NullTime
+		var paidAt, completedAt, reviewedAt, deadlineAt sql.NullTime
 		if err := rows.Scan(
 			&item.ID, &item.OutTradeNo, &item.UserID, &item.UserEmail, &item.Username,
 			&item.OrderType, &item.Amount, &item.PayAmount, &item.PaymentType, &item.Status,
+			&item.RefundAmount, &item.RefundRequestedAmount, &item.RefundHoldAmount,
+			&item.RefundFeeRate, &item.RefundFeeAmount, &item.RefundSeq, &item.RefundRequestReason,
+			&item.SubsiteReviewStatus, &reviewedAt, &item.SubsiteReviewNote, &deadlineAt, &item.UserAppealReason,
 			&item.RebateAmount, &item.RebateStatus, &item.CreatedAt, &paidAt, &completedAt,
 		); err != nil {
 			return nil, nil, err
@@ -935,6 +933,14 @@ func (r *subsiteRepository) ListSubsiteOrders(
 		if completedAt.Valid {
 			t := completedAt.Time
 			item.CompletedAt = &t
+		}
+		if reviewedAt.Valid {
+			t := reviewedAt.Time
+			item.SubsiteReviewedAt = &t
+		}
+		if deadlineAt.Valid {
+			t := deadlineAt.Time
+			item.SubsiteReviewDeadlineAt = &t
 		}
 		items = append(items, item)
 	}
@@ -1104,6 +1110,16 @@ func (r *subsiteRepository) AdminAdjustSubsiteWalletAtomic(
 		}
 		w.AvailableCommission = service.QuantizeUsageBillingAmount(math.Max(0, w.AvailableCommission-amount))
 		ledgerSpread = -amount
+	case service.SubsiteWalletAdjustDebitFrozen:
+		if w.FrozenCommission+1e-9 < amount {
+			return nil, service.ErrSubsiteInsufficientBalance
+		}
+		w.FrozenCommission = service.QuantizeUsageBillingAmount(math.Max(0, w.FrozenCommission-amount))
+		ledgerSpread = -amount
+	case service.SubsiteWalletAdjustAddDebt:
+		w.DebtBalance = service.QuantizeUsageBillingAmount(w.DebtBalance + amount)
+		ledgerBilled = amount
+		ledgerSpread = -amount
 	case service.SubsiteWalletAdjustClearDebt:
 		if w.DebtBalance <= 0 {
 			return nil, service.ErrSubsiteInvalidInput
@@ -1118,13 +1134,14 @@ func (r *subsiteRepository) AdminAdjustSubsiteWalletAtomic(
 
 	if err := tx.QueryRowContext(ctx, `
 		UPDATE subsite_wallets
-		SET available_commission = $2,
-		    total_earned = $3,
-		    debt_balance = $4,
+		SET frozen_commission = $2,
+		    available_commission = $3,
+		    total_earned = $4,
+		    debt_balance = $5,
 		    updated_at = NOW()
 		WHERE subsite_id = $1
 		RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
-	`, subsiteID, w.AvailableCommission, w.TotalEarned, w.DebtBalance).Scan(
+	`, subsiteID, w.FrozenCommission, w.AvailableCommission, w.TotalEarned, w.DebtBalance).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
 		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {

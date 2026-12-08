@@ -203,6 +203,10 @@ func (h *UserHandler) UpdateProfile(c *gin.Context) {
 // GetAffiliate returns the current user's affiliate details.
 // GET /api/v1/user/aff
 func (h *UserHandler) GetAffiliate(c *gin.Context) {
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		response.Forbidden(c, "Affiliate program is not available on subsites")
+		return
+	}
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
 		response.Unauthorized(c, "User not authenticated")
@@ -219,6 +223,10 @@ func (h *UserHandler) GetAffiliate(c *gin.Context) {
 
 // ListAffiliateRebates reads only the authenticated user's accrual ledger.
 func (h *UserHandler) ListAffiliateRebates(c *gin.Context) {
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		response.Forbidden(c, "Affiliate program is not available on subsites")
+		return
+	}
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
 		response.Unauthorized(c, "User not authenticated")
@@ -241,6 +249,10 @@ func (h *UserHandler) ListAffiliateRebates(c *gin.Context) {
 // TransferAffiliateQuota transfers all available affiliate quota into current balance.
 // POST /api/v1/user/aff/transfer
 func (h *UserHandler) TransferAffiliateQuota(c *gin.Context) {
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		response.Forbidden(c, "Affiliate program is not available on subsites")
+		return
+	}
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
 		response.Unauthorized(c, "User not authenticated")

@@ -158,6 +158,10 @@ func APIKeyGroupFallback(resolver groupFallbackResolver, prepare func(*gin.Conte
 			}
 			attempt := &groupFallbackAttempt{}
 			ctx := service.WithInflightReservation(original.Context(), nil)
+			if index > 0 {
+				// 切换备用分组时清除原主分组的自营快照，避免后扣拿主分组快照去结算备用分组。
+				ctx = service.WithSubsiteSelfOperatedSnapshot(ctx, nil)
+			}
 			ctx = service.WithGroupFallbackSafety(ctx)
 			ctx = context.WithValue(ctx, groupFallbackAttemptKey{}, attempt)
 			ctx = context.WithValue(ctx, ctxkey.Group, candidate.Group)

@@ -472,11 +472,16 @@ func (s *UsageService) GetLotteryState(ctx context.Context, userID int64, subsit
 		if err != nil {
 			return err
 		}
+		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if err != nil {
+			return err
+		}
+		inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
 		available := policy.Enabled
 		reason := ""
 		if !policy.Enabled {
 			reason = "lottery_disabled"
-		} else if subsiteID != nil && *subsiteID > 0 && !policy.AllowSubsiteUsers {
+		} else if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 			available = false
 			reason = "lottery_subsite_disabled"
 		}
@@ -500,7 +505,7 @@ func (s *UsageService) GetLotteryState(ctx context.Context, userID int64, subsit
 			PityThreshold:      policy.PityThreshold,
 			MissStreak:         missStreak,
 			Day:                day,
-			Prizes:             buildPublicPrizes(policy.Prizes),
+			Prizes:             buildPublicPrizes(filterLotteryPrizesForSubsite(policy.Prizes, inSubsite)),
 			RecentDraws:        recentDraws,
 		}
 		return nil
@@ -524,6 +529,11 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 	var grantedGroupIDs []int64
 
 	err := s.pointsTransactionForKeys(ctx, lockKeys, func(db *dbent.Client) error {
+		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if err != nil {
+			return err
+		}
+		inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
 		policy, err := readLotteryPolicyTx(ctx, db)
 		if err != nil {
 			return err
@@ -531,7 +541,7 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 		if !policy.Enabled {
 			return infraerrors.Conflict("lottery_disabled", "幸运扭蛋机暂未开放真实抽奖")
 		}
-		if subsiteID != nil && *subsiteID > 0 && !policy.AllowSubsiteUsers {
+		if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 			return infraerrors.Forbidden("lottery_subsite_disabled", "当前分站暂未开放积分抽奖")
 		}
 		accountID, err := pointsUserAccount(ctx, db, userID, true)
@@ -584,6 +594,9 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 			candidates := make([]LotteryPrizeConfig, 0, len(policy.Prizes))
 			nonEmptyCandidates := make([]LotteryPrizeConfig, 0, len(policy.Prizes))
 			for _, candidate := range policy.Prizes {
+				if inSubsite && strings.EqualFold(strings.TrimSpace(candidate.Kind), LotteryPrizeKindSubscriptionPass) {
+					continue
+				}
 				if candidate.DailyStock > 0 && stockUsed[candidate.ID] >= candidate.DailyStock {
 					continue
 				}
@@ -699,8 +712,8 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 			return err
 		}
 		var subIDArg any
-		if subsiteID != nil && *subsiteID > 0 {
-			subIDArg = *subsiteID
+		if effectiveSubsiteID != nil && *effectiveSubsiteID > 0 {
+			subIDArg = *effectiveSubsiteID
 		}
 		if _, err := db.ExecContext(ctx,
 			`INSERT INTO user_lottery_draws(id, user_id, subsite_id, draw_count, cost_points, reward_usd, reward_points, results_json, day) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::date)`,

@@ -372,6 +372,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	subsiteHandler := handler.NewSubsiteHandler(subsiteService, configConfig)
 	subsiteAdminHandler := handler.NewSubsiteAdminHandler(subsiteService)
 	subsiteAdminHandler.SetEmailService(emailService)
+	subsiteAdminHandler.SetPaymentService(paymentService)
 	subsiteSelfOperatedHandler := handler.NewSubsiteSelfOperatedHandler(subsiteSelfOperatedService, subsiteService)
 	ticketHandler := handler.NewTicketHandler(ticketService)
 	teamHandler := handler.NewTeamHandler(teamService)

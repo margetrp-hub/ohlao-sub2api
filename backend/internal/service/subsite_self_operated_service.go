@@ -204,6 +204,7 @@ type SubsiteBonusRedeemCodeIssueInput struct {
 type SubsiteSelfOperatedFeeFundingStatus struct {
 	AvailableCommission  float64
 	OwnerBalance         float64
+	DebtBalance          float64
 	TotalAvailableForFee float64
 }
 
@@ -290,8 +291,8 @@ func ComputeSelfOperatedBalanceSplit(billedAmount, balanceFeeRate float64) (plat
 	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate < 0 {
 		rate = SubsiteDefaultSelfOperatedBalanceFeeRate
 	}
-	if rate > SubsiteMaxSelfOperatedFeeRate {
-		rate = SubsiteMaxSelfOperatedFeeRate
+	if rate > 1.0 {
+		rate = 1.0
 	}
 	platformFee = QuantizeUp8(billedAmount * rate)
 	if platformFee > billedAmount {
@@ -340,6 +341,13 @@ func (s *SubsiteSelfOperatedService) resolveEffectiveFeeRates(ctx context.Contex
 		}
 		if subsite.SelfOperatedBonusBaseFeeRate != nil {
 			bonusBaseFeeRate = *subsite.SelfOperatedBonusBaseFeeRate
+		}
+		// P0-4 防套利：hybrid 充值返佣与自营 balance_only 分成叠加时，平台有效扣点不得低于充值返佣比例，
+		// 否则站长可通过“小号充值拿返佣 + 自营 mock 上游拿 96% 分成”无风险净套利。
+		if s != nil && s.subsiteSvc != nil {
+			if rebateRate := s.subsiteSvc.EffectiveInviteRebateRatePercent(ctx, subsite) / 100.0; rebateRate > balanceFeeRate {
+				balanceFeeRate = math.Min(1.0, rebateRate)
+			}
 		}
 	}
 	return balanceFeeRate, bonusBaseFeeRate
@@ -509,7 +517,7 @@ func (s *SubsiteSelfOperatedService) ResolveGroupSnapshotForBilling(ctx context.
 	if snap, ok := SubsiteSelfOperatedSnapshotFromContext(ctx); ok && snap.GroupID == apiKey.Group.ID {
 		return snap, nil
 	}
-	return s.ResolveGatewaySelfOperatedSnapshot(ctx, apiKey, user, false)
+	return s.resolveGatewaySelfOperatedSnapshotInternal(ctx, apiKey, user, false, true)
 }
 
 // ResolveGatewaySelfOperatedSnapshot 解析当前 API Key / Group 的自营上下文，非自营分组返回 nil, nil。
@@ -519,6 +527,16 @@ func (s *SubsiteSelfOperatedService) ResolveGatewaySelfOperatedSnapshot(
 	apiKey *APIKey,
 	user *User,
 	enforceFunding bool,
+) (*SubsiteSelfOperatedSnapshot, error) {
+	return s.resolveGatewaySelfOperatedSnapshotInternal(ctx, apiKey, user, enforceFunding, false)
+}
+
+func (s *SubsiteSelfOperatedService) resolveGatewaySelfOperatedSnapshotInternal(
+	ctx context.Context,
+	apiKey *APIKey,
+	user *User,
+	enforceFunding bool,
+	forPostSettlement bool,
 ) (*SubsiteSelfOperatedSnapshot, error) {
 	if s == nil || s.selfRepo == nil || apiKey == nil || apiKey.Group == nil || !apiKey.Group.IsSelfOperated() {
 		return nil, nil
@@ -531,19 +549,33 @@ func (s *SubsiteSelfOperatedService) ResolveGatewaySelfOperatedSnapshot(
 
 	subsite, latestGroup, err := s.selfRepo.ResolveGroupSelfOperatedContext(ctx, grp.ID)
 	if err != nil {
-		return nil, err
+		if forPostSettlement && errors.Is(err, ErrGroupNotFound) {
+			// 后扣兜底：若分组在请求在途被站长软删，仍使用认证快照内的分组元数据完成已发生用量结算，防逃费。
+			if s.subsiteSvc != nil && s.subsiteSvc.repo != nil {
+				if sub, subErr := s.subsiteSvc.repo.GetSubsiteByID(ctx, subsiteID); subErr == nil && sub != nil {
+					subsite = sub
+					latestGroup = grp
+					err = nil
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	if subsite == nil || latestGroup == nil || latestGroup.SubsiteID == nil || *latestGroup.SubsiteID != subsiteID || subsite.ID != subsiteID {
 		return nil, ErrSubsiteAccountMismatch
 	}
-	if subsite.Status != SubsiteStatusActive {
-		return nil, ErrSubsiteInactive
-	}
-	if !subsite.SelfOperatedEnabled {
-		return nil, ErrSubsiteSelfOperatedDisabled
-	}
-	if latestGroup.Status != StatusActive {
-		return nil, ErrGroupNotFound
+	if !forPostSettlement {
+		if subsite.Status != SubsiteStatusActive {
+			return nil, ErrSubsiteInactive
+		}
+		if !subsite.SelfOperatedEnabled {
+			return nil, ErrSubsiteSelfOperatedDisabled
+		}
+		if latestGroup.Status != StatusActive {
+			return nil, ErrGroupNotFound
+		}
 	}
 
 	// 严格核验当前用户确系该分站下级用户（站长本人测试自己的自营通道除外）。
@@ -563,11 +595,6 @@ func (s *SubsiteSelfOperatedService) ResolveGatewaySelfOperatedSnapshot(
 	effectiveRate := latestGroup.RateMultiplier
 	if effectiveRate <= 0 {
 		effectiveRate = 1.0
-	}
-	if s.subsiteSvc != nil && user.ID != subsite.OwnerUserID {
-		if _, res, ok := s.subsiteSvc.ResolveUserEffectiveGroupRate(ctx, user.ID, grp.ID, effectiveRate); ok && res != nil && res.EffectiveRate > 0 {
-			effectiveRate = res.EffectiveRate
-		}
 	}
 
 	balFee, bonusFee := s.resolveEffectiveFeeRates(ctx, subsite)
@@ -600,7 +627,10 @@ func (s *SubsiteSelfOperatedService) ResolveGatewaySelfOperatedSnapshot(
 		if fErr != nil {
 			return nil, fErr
 		}
-		if funding == nil || funding.TotalAvailableForFee <= 1e-12 {
+		if funding == nil || funding.DebtBalance > 1e-9 {
+			return nil, ErrSubsiteWalletDebtExists
+		}
+		if funding.TotalAvailableForFee <= 1e-12 {
 			return nil, ErrSubsiteOwnerFeeFundsInsufficient
 		}
 	}
@@ -633,8 +663,13 @@ func (s *SubsiteSelfOperatedService) SettlePostUsage(
 			logger.LegacyPrintf("service.subsite", "SettleSelfOperatedBonusUsage failed: subsite=%d req=%s err=%v", snap.SubsiteID, input.RequestID, err)
 			return
 		}
-		if res != nil && res.OwnerBalanceDeducted > 0 && s.billingCache != nil && snap.OwnerUserID > 0 {
-			_ = s.billingCache.InvalidateUserBalance(persistCtx, snap.OwnerUserID)
+		if res != nil && res.OwnerBalanceDeducted > 0 && snap.OwnerUserID > 0 {
+			if s.billingCache != nil {
+				_ = s.billingCache.InvalidateUserBalance(persistCtx, snap.OwnerUserID)
+			}
+			if s.authCacheInvalidator != nil {
+				s.authCacheInvalidator.InvalidateAuthCacheByUserID(persistCtx, snap.OwnerUserID)
+			}
 		}
 	default:
 		if billedAmount <= 0 {
@@ -1278,6 +1313,7 @@ func (s *SubsiteSelfOperatedService) UpdateOwnerGroup(
 		s.authCacheInvalidator.InvalidateAuthCacheByGroupID(ctx, groupID)
 	}
 	if s.subsiteSvc != nil {
+		s.subsiteSvc.invalidateClusterCaches(ctx)
 		s.subsiteSvc.recordAudit(ctx, subsite.ID, actorID, "owner.self_operated.group.update", "group", fmt.Sprintf("%d", groupID), map[string]any{
 			"name":         updated.Name,
 			"status":       updated.Status,
@@ -1299,6 +1335,7 @@ func (s *SubsiteSelfOperatedService) DeleteOwnerGroup(ctx context.Context, subsi
 		s.authCacheInvalidator.InvalidateAuthCacheByGroupID(ctx, groupID)
 	}
 	if s.subsiteSvc != nil {
+		s.subsiteSvc.invalidateClusterCaches(ctx)
 		s.subsiteSvc.recordAudit(ctx, subsite.ID, actorID, "owner.self_operated.group.delete", "group", fmt.Sprintf("%d", groupID), nil, ip)
 	}
 	return nil

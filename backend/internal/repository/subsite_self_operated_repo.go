@@ -634,8 +634,9 @@ func (r *subsiteSelfOperatedRepository) UpdateOwnerSelfOperatedGroup(ctx context
 	if input.RateMultiplier != nil {
 		rate = *input.RateMultiplier
 	}
-	if input.SelfOperatedFundingMode != nil {
-		mode = *input.SelfOperatedFundingMode
+	if input.SelfOperatedFundingMode != nil && *input.SelfOperatedFundingMode != mode {
+		// P0-2 防套利：自营分组的资金模式创建后不可修改，防止在途请求切换 bonus_only/balance_only 骗取 96% 真钱分成。
+		return nil, service.ErrSubsiteSelfOperatedModeMismatch
 	}
 	if input.SortOrder != nil {
 		sortOrder = *input.SortOrder
@@ -1179,12 +1180,13 @@ func (r *subsiteSelfOperatedRepository) ResolveGroupSelfOperatedContext(ctx cont
 }
 
 func (r *subsiteSelfOperatedRepository) GetSelfOperatedOwnerFeeFundingStatus(ctx context.Context, subsiteID, ownerUserID int64) (*service.SubsiteSelfOperatedFeeFundingStatus, error) {
-	var comm, ownerBal float64
+	var comm, ownerBal, debt float64
 	if err := r.db.QueryRowContext(ctx, `
 		SELECT
 			COALESCE((SELECT available_commission FROM subsite_wallets WHERE subsite_id = $1), 0)::float8,
-			COALESCE((SELECT balance FROM users WHERE id = $2 AND deleted_at IS NULL), 0)::float8
-	`, subsiteID, ownerUserID).Scan(&comm, &ownerBal); err != nil {
+			COALESCE((SELECT balance FROM users WHERE id = $2 AND deleted_at IS NULL), 0)::float8,
+			COALESCE((SELECT debt_balance FROM subsite_wallets WHERE subsite_id = $1), 0)::float8
+	`, subsiteID, ownerUserID).Scan(&comm, &ownerBal, &debt); err != nil {
 		return nil, err
 	}
 	if comm < 0 {
@@ -1193,9 +1195,13 @@ func (r *subsiteSelfOperatedRepository) GetSelfOperatedOwnerFeeFundingStatus(ctx
 	if ownerBal < 0 {
 		ownerBal = 0
 	}
+	if debt < 0 {
+		debt = 0
+	}
 	return &service.SubsiteSelfOperatedFeeFundingStatus{
 		AvailableCommission:  comm,
 		OwnerBalance:         ownerBal,
+		DebtBalance:          debt,
 		TotalAvailableForFee: comm + ownerBal,
 	}, nil
 }
@@ -1256,7 +1262,8 @@ func (r *subsiteSelfOperatedRepository) SettleSelfOperatedBalanceUsageAtomic(
 				INSERT INTO subsite_wallets (subsite_id, available_commission, total_earned, updated_at)
 				VALUES ($1, $2, $2, NOW())
 				ON CONFLICT (subsite_id) DO UPDATE SET
-					available_commission = subsite_wallets.available_commission + EXCLUDED.available_commission,
+					available_commission = subsite_wallets.available_commission + GREATEST(0, EXCLUDED.available_commission - LEAST(subsite_wallets.debt_balance, EXCLUDED.available_commission)),
+					debt_balance = GREATEST(0, subsite_wallets.debt_balance - EXCLUDED.available_commission),
 					total_earned = subsite_wallets.total_earned + EXCLUDED.total_earned,
 					updated_at = NOW()
 			`, subsiteID, ownerNet); err != nil {

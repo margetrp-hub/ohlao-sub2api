@@ -25,6 +25,26 @@
           <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.refundRequestReason') }}:</span>
           <span class="ml-1 text-violet-800 dark:text-violet-200">{{ order.refund_request_reason }}</span>
         </div>
+        <div v-if="order?.subsite_id" class="mt-1 flex justify-between text-sm">
+          <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.subsiteSource') }}</span>
+          <span class="font-medium text-violet-800 dark:text-violet-200">{{ order.subsite_name || `#${order.subsite_id}` }}</span>
+        </div>
+        <div v-if="subsiteReviewText" class="mt-1 flex justify-between text-sm">
+          <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.subsiteReviewStatus') }}</span>
+          <span class="text-violet-800 dark:text-violet-200">{{ subsiteReviewText }}</span>
+        </div>
+        <div v-if="order?.subsite_review_note" class="mt-1 text-sm">
+          <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.subsiteReviewNote') }}:</span>
+          <span class="ml-1 text-violet-800 dark:text-violet-200">{{ order.subsite_review_note }}</span>
+        </div>
+        <div v-if="order?.user_appeal_reason" class="mt-1 text-sm">
+          <span class="text-amber-600 dark:text-amber-400">{{ t('payment.admin.userAppealReason') }}:</span>
+          <span class="ml-1 text-amber-800 dark:text-amber-200">{{ order.user_appeal_reason }}</span>
+        </div>
+        <div v-if="(order?.refund_hold_amount ?? 0) > 0" class="mt-1 flex justify-between text-sm">
+          <span class="text-violet-600 dark:text-violet-400">{{ t('payment.admin.refundHoldAmount') }}</span>
+          <span class="font-medium text-amber-700 dark:text-amber-300">{{ creditedAmountSymbol }}{{ (order?.refund_hold_amount ?? 0).toFixed(2) }}</span>
+        </div>
       </div>
 
       <!-- Order Info -->
@@ -132,16 +152,21 @@
       </div>
 
       <!-- Force Refund -->
-      <div v-if="requireForce" class="flex items-center gap-2">
-        <input
-          id="force-refund"
-          v-model="form.force"
-          type="checkbox"
-          class="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
-        />
-        <label for="force-refund" class="text-sm font-medium text-red-600 dark:text-red-400">
-          {{ t('payment.admin.forceRefund') }}
-        </label>
+      <div v-if="requireForce" class="space-y-2">
+        <div class="flex items-center gap-2">
+          <input
+            id="force-refund"
+            v-model="form.force"
+            type="checkbox"
+            class="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+          />
+          <label for="force-refund" class="text-sm font-medium text-red-600 dark:text-red-400">
+            {{ t('payment.admin.forceRefund') }}
+          </label>
+        </div>
+        <p v-if="order?.subsite_id" class="rounded-lg bg-red-50 p-2.5 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
+          {{ t('payment.admin.forceRefundClawbackHint') }}
+        </p>
       </div>
     </form>
 
@@ -198,30 +223,42 @@ const form = reactive({
   force: false,
 })
 
-// In REFUND_REQUESTED / REFUND_PENDING status, refund_amount is requested/pending, not actually refunded.
-// Only PARTIALLY_REFUNDED / REFUNDED have real refund amounts.
+const subsiteReviewText = computed(() => {
+  switch (props.order?.subsite_review_status) {
+    case 'pending_subsite': return t('payment.orders.reviewPendingSubsite')
+    case 'subsite_approved': return t('payment.orders.reviewSubsiteApproved')
+    case 'subsite_rejected': return t('payment.orders.reviewSubsiteRejected')
+    case 'escalated_to_admin': return t('payment.orders.reviewEscalatedToAdmin')
+    default: return ''
+  }
+})
+
+// With migration 279, refund_amount stores cumulative completed refunds while refund_requested_amount stores the pending request.
 const actuallyRefunded = computed(() => {
   if (!props.order) return 0
   const s = props.order.status
-  if (s === 'PARTIALLY_REFUNDED' || s === 'REFUNDED') return props.order.refund_amount || 0
+  if (s === 'PARTIALLY_REFUNDED' || s === 'REFUNDED' || (props.order.refund_seq ?? 0) > 0 || (props.order.refund_requested_amount ?? 0) > 0) {
+    return props.order.refund_amount || 0
+  }
   return 0
 })
 
 const maxRefundable = computed(() => {
   if (!props.order) return 0
-  return props.order.amount - actuallyRefunded.value
+  return Math.max(0, Number((props.order.amount - actuallyRefunded.value).toFixed(2)))
 })
 
 const balanceInsufficient = computed(() => {
   if (props.userBalance == null || !props.order) return false
-  return props.userBalance < form.amount
+  const held = props.order.refund_hold_amount || 0
+  return props.userBalance + held < form.amount
 })
 
 watch(() => props.show, (val) => {
   if (val && props.order) {
-    // For REFUND_REQUESTED, pre-fill with the requested amount
-    if (props.order.status === 'REFUND_REQUESTED' && props.order.refund_amount) {
-      form.amount = props.order.refund_amount
+    const requested = props.order.refund_requested_amount || (props.order.status === 'REFUND_REQUESTED' ? props.order.refund_amount : 0)
+    if (props.order.status === 'REFUND_REQUESTED' && requested > 0) {
+      form.amount = Math.min(requested, maxRefundable.value)
     } else {
       form.amount = maxRefundable.value
     }

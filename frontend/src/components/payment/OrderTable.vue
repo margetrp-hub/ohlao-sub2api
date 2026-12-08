@@ -10,6 +10,11 @@
       <div class="text-sm">
         <span class="text-gray-900 dark:text-white">{{ value || row.user_name || '#' + row.user_id }}</span>
         <span v-if="row.user_notes" class="ml-1 text-xs text-gray-400">({{ row.user_notes }})</span>
+        <div v-if="row.subsite_id" class="mt-0.5">
+          <span class="inline-flex items-center rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
+            {{ t('payment.admin.subsiteSource') }}: {{ row.subsite_name || `#${row.subsite_id}` }}
+          </span>
+        </div>
       </div>
     </template>
     <template #cell-pay_amount="{ value, row }">
@@ -29,8 +34,17 @@
     <template #cell-payment_type="{ value }">
       <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.methods.' + value, value) }}</span>
     </template>
-    <template #cell-status="{ value }">
-      <OrderStatusBadge :status="value" />
+    <template #cell-status="{ value, row }">
+      <div class="flex flex-col items-start gap-1">
+        <OrderStatusBadge :status="value" />
+        <span
+          v-if="reviewLabel(row.subsite_review_status)"
+          class="rounded px-1.5 py-0.5 text-[11px] font-medium"
+          :class="reviewClass(row.subsite_review_status)"
+        >
+          {{ reviewLabel(row.subsite_review_status) }}
+        </span>
+      </div>
     </template>
     <template #cell-created_at="{ value }">
       <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatDate(value) }}</span>
@@ -64,6 +78,26 @@ const creditedAmountSymbol = currencySymbol('USD')
 
 function paymentAmountSymbol(order: PaymentOrder): string {
   return currencySymbol(order.currency)
+}
+
+function reviewLabel(status?: string): string {
+  switch (status) {
+    case 'pending_subsite': return t('payment.orders.reviewPendingSubsite')
+    case 'subsite_approved': return t('payment.orders.reviewSubsiteApproved')
+    case 'subsite_rejected': return t('payment.orders.reviewSubsiteRejected')
+    case 'escalated_to_admin': return t('payment.orders.reviewEscalatedToAdmin')
+    default: return ''
+  }
+}
+
+function reviewClass(status?: string): string {
+  switch (status) {
+    case 'subsite_approved': return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+    case 'subsite_rejected': return 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+    case 'escalated_to_admin': return 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+    case 'pending_subsite': return 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300'
+    default: return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'
+  }
 }
 
 const columns = computed((): Column[] => {

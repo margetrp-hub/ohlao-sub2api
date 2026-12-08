@@ -599,6 +599,25 @@
               </div>
             </div>
 
+            <div class="border-t border-[var(--border)] pt-4">
+              <h3 class="mb-1 text-sm font-semibold text-[var(--text)]">{{ t('subsite.admin.config.refundTitle') }}</h3>
+              <p class="mb-3 text-xs text-[var(--muted)]">{{ t('subsite.admin.config.refundHint') }}</p>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label for="cfg-refund-fee" class="mb-1 block text-xs text-[var(--muted)]">
+                    {{ t('subsite.admin.config.refundFeeRatePct') }}
+                  </label>
+                  <input id="cfg-refund-fee" v-model.number="configForm.refund_pct.refund_fee_pct" type="number" min="0" max="50" step="0.1" class="input w-full" />
+                </div>
+                <div>
+                  <label for="cfg-refund-hours" class="mb-1 block text-xs text-[var(--muted)]">
+                    {{ t('subsite.admin.config.refundReviewHours') }}
+                  </label>
+                  <input id="cfg-refund-hours" v-model.number="configForm.refund_pct.refund_review_hours" type="number" min="1" max="168" step="1" class="input w-full" />
+                </div>
+              </div>
+            </div>
+
             <div>
               <button class="btn btn-primary" :disabled="saving" @click="saveConfig">
                 {{ t('subsite.common.save') }}
@@ -874,6 +893,8 @@
           <select v-model="adjustForm.action" class="input w-full">
             <option value="credit_available">{{ t('subsite.admin.dialogs.adjustCredit') }}</option>
             <option value="debit_available">{{ t('subsite.admin.dialogs.adjustDebit') }}</option>
+            <option value="debit_frozen">{{ t('subsite.admin.dialogs.adjustDebitFrozen') }}</option>
+            <option value="add_debt">{{ t('subsite.admin.dialogs.adjustAddDebt') }}</option>
             <option value="clear_debt">{{ t('subsite.admin.dialogs.adjustClearDebt') }}</option>
           </select>
         </div>
@@ -945,7 +966,7 @@ const appStatus = ref('pending')
 const showAdjustWalletDialog = ref(false)
 const adjustTargetId = ref(0)
 const adjustForm = reactive({
-  action: 'credit_available' as 'credit_available' | 'debit_available' | 'clear_debt',
+  action: 'credit_available' as 'credit_available' | 'debit_available' | 'debit_frozen' | 'add_debt' | 'clear_debt',
   amount: 10,
   note: '',
 })
@@ -1086,6 +1107,10 @@ const configForm = reactive({
     default_max_accounts: 10,
     default_max_groups: 5,
   },
+  refund_pct: {
+    refund_fee_pct: 0,
+    refund_review_hours: 48,
+  },
 })
 
 const selfOperatedItems = ref<AdminSubsiteSelfOperatedOverviewItem[]>([])
@@ -1204,6 +1229,10 @@ async function loadAdminConfig(): Promise<void> {
       configForm.self_operated_pct.bonus_base_fee_pct = Number(((cfg.self_operated.bonus_base_fee_rate ?? 0.01) * 100).toFixed(2))
       configForm.self_operated_pct.default_max_accounts = cfg.self_operated.default_max_accounts ?? 10
       configForm.self_operated_pct.default_max_groups = cfg.self_operated.default_max_groups ?? 5
+    }
+    if (cfg.refund) {
+      configForm.refund_pct.refund_fee_pct = Number(((cfg.refund.refund_fee_rate ?? 0) * 100).toFixed(2))
+      configForm.refund_pct.refund_review_hours = cfg.refund.refund_review_hours ?? 48
     }
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load subsite config'))
@@ -1636,6 +1665,10 @@ async function saveConfig(): Promise<void> {
         bonus_base_fee_rate: Math.max(0, Math.min(0.5, Number(configForm.self_operated_pct.bonus_base_fee_pct || 0) / 100)),
         default_max_accounts: Math.max(1, Math.floor(Number(configForm.self_operated_pct.default_max_accounts || 10))),
         default_max_groups: Math.max(1, Math.floor(Number(configForm.self_operated_pct.default_max_groups || 5))),
+      },
+      refund: {
+        refund_fee_rate: Math.max(0, Math.min(0.5, Number(configForm.refund_pct.refund_fee_pct || 0) / 100)),
+        refund_review_hours: Math.max(1, Math.min(168, Math.floor(Number(configForm.refund_pct.refund_review_hours || 48)))),
       },
     })
     adminConfig.value = cfg

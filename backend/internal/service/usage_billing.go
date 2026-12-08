@@ -172,6 +172,7 @@ type UsageBillingApplyResult struct {
 	APIKeyQuotaExhausted bool
 	NewBalance           *float64           // post-deduction balance (nil = no balance deduction)
 	BalanceOverdrafted   bool               // true when the sufficient-balance guard missed and debt was still recorded
+	BalanceCollected     float64            // actual non-negative balance collected (excludes negative overdraft debt)
 	QuotaState           *AccountQuotaState // post-increment quota state (nil = no quota increment)
 }
 

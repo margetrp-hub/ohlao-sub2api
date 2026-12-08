@@ -98,6 +98,11 @@ export interface SubsiteSelfOperatedGlobalConfig {
   default_max_groups: number
 }
 
+export interface SubsiteRefundGlobalConfig {
+  refund_fee_rate: number
+  refund_review_hours: number
+}
+
 export interface AdminSubsiteConfig {
   cname_target: string
   db_cname_target: string
@@ -106,6 +111,7 @@ export interface AdminSubsiteConfig {
   awaiting_domain_count: number
   self_apply: SubsiteSelfApplyConfig
   self_operated?: SubsiteSelfOperatedGlobalConfig
+  refund?: SubsiteRefundGlobalConfig
 }
 
 export interface AdminSubsiteSelfOperatedOverviewItem {
@@ -202,6 +208,7 @@ export async function updateConfig(payload: {
   cname_target?: string
   self_apply?: SubsiteSelfApplyConfig
   self_operated?: SubsiteSelfOperatedGlobalConfig
+  refund?: SubsiteRefundGlobalConfig
 }): Promise<AdminSubsiteConfig> {
   const { data } = await apiClient.put<AdminSubsiteConfig>('/admin/subsites/config', payload)
   return data
@@ -436,7 +443,7 @@ export async function thawCommissions(
 export async function adjustSubsiteWallet(
   subsiteId: number,
   payload: {
-    action: 'credit_available' | 'debit_available' | 'clear_debt'
+    action: 'credit_available' | 'debit_available' | 'debit_frozen' | 'add_debt' | 'clear_debt'
     amount: number
     note: string
   },

@@ -12,6 +12,7 @@
           <Select v-model="orderFilters.status" :options="statusFilterOptions" class="pearl-admin-select" @change="loadOrders" />
           <Select v-model="orderFilters.payment_type" :options="paymentTypeFilterOptions" class="pearl-admin-select" @change="loadOrders" />
           <Select v-model="orderFilters.order_type" :options="orderTypeFilterOptions" class="pearl-admin-select" @change="loadOrders" />
+          <Select v-model="orderFilters.subsite_review_status" :options="reviewStatusFilterOptions" class="pearl-admin-select" @change="loadOrders" />
         </div>
       </template>
       <template #table>
@@ -31,10 +32,14 @@
               {{ t('payment.admin.retry') }}
             </button>
             <template v-if="row.status === 'REFUND_REQUESTED'">
-              <span v-if="row.refund_amount" class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">{{ creditedAmountSymbol }}{{ row.refund_amount.toFixed(2) }}</span>
+              <span v-if="row.refund_requested_amount || row.refund_amount" class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">{{ creditedAmountSymbol }}{{ (row.refund_requested_amount || row.refund_amount).toFixed(2) }}</span>
               <button @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
                 <Icon name="check" size="sm" />
                 {{ t('payment.admin.approveRefund') }}
+              </button>
+              <button @click="openRejectRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20">
+                <Icon name="x" size="sm" />
+                {{ t('payment.admin.rejectRefund') }}
               </button>
             </template>
             <button v-else-if="row.status === 'REFUND_FAILED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
@@ -73,6 +78,13 @@
           <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.expiresAt') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.expires_at) }}</p></div>
           <div v-if="selectedOrder.paid_at"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.paidAt') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.paid_at) }}</p></div>
           <div v-if="selectedOrder.refund_amount"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundAmount') }}</p><p class="text-sm font-medium text-red-600 dark:text-red-400">{{ creditedAmountSymbol }}{{ selectedOrder.refund_amount.toFixed(2) }}</p></div>
+          <div v-if="selectedOrder.subsite_id"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.subsiteSource') }}</p><p class="text-sm font-medium text-indigo-600 dark:text-indigo-400">{{ selectedOrder.subsite_name || `#${selectedOrder.subsite_id}` }}</p></div>
+          <div v-if="(selectedOrder.refund_requested_amount ?? 0) > 0"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundRequestedAmount') }}</p><p class="text-sm font-medium text-purple-600 dark:text-purple-400">{{ creditedAmountSymbol }}{{ (selectedOrder.refund_requested_amount ?? 0).toFixed(2) }}</p></div>
+          <div v-if="(selectedOrder.refund_hold_amount ?? 0) > 0"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundHoldAmount') }}</p><p class="text-sm font-medium text-amber-600 dark:text-amber-400">{{ creditedAmountSymbol }}{{ (selectedOrder.refund_hold_amount ?? 0).toFixed(2) }}</p></div>
+          <div v-if="(selectedOrder.refund_fee_amount ?? 0) > 0"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundFeeAmount') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ creditedAmountSymbol }}{{ (selectedOrder.refund_fee_amount ?? 0).toFixed(2) }}</p></div>
+          <div v-if="selectedOrder.subsite_review_status && selectedOrder.subsite_review_status !== 'none'"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.subsiteReviewStatus') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ subsiteReviewLabel(selectedOrder.subsite_review_status) }}</p></div>
+          <div v-if="selectedOrder.subsite_review_note" class="col-span-2"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.subsiteReviewNote') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedOrder.subsite_review_note }}</p></div>
+          <div v-if="selectedOrder.user_appeal_reason" class="col-span-2"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.userAppealReason') }}</p><p class="text-sm text-amber-700 dark:text-amber-300">{{ selectedOrder.user_appeal_reason }}</p></div>
           <div v-if="selectedOrder.refund_reason" class="col-span-2"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundReason') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedOrder.refund_reason }}</p></div>
           <!-- Refund request info -->
           <div v-if="selectedOrder.refund_requested_at" class="col-span-2 border-t border-gray-200 pt-3 dark:border-dark-600">
@@ -111,6 +123,32 @@
     </BaseDialog>
 
     <AdminRefundDialog :show="showRefundDialog" :order="selectedOrder" :submitting="refundSubmitting" :require-force="refundRequireForce" :warning="refundWarning" @confirm="handleRefund" @cancel="closeRefundDialog" />
+
+    <!-- Reject Refund Request Dialog -->
+    <BaseDialog :show="showRejectRefundDialog" :title="t('payment.admin.rejectRefundTitle')" @close="showRejectRefundDialog = false">
+      <div v-if="selectedOrder" class="space-y-3">
+        <div class="text-sm text-gray-700 dark:text-gray-300">
+          #{{ selectedOrder.id }} · {{ selectedOrder.out_trade_no }}
+          <span v-if="(selectedOrder.refund_hold_amount ?? 0) > 0" class="ml-2 text-xs text-amber-600 dark:text-amber-400">
+            ({{ t('payment.admin.refundHoldAmount') }}: {{ creditedAmountSymbol }}{{ (selectedOrder.refund_hold_amount ?? 0).toFixed(2) }})
+          </span>
+        </div>
+        <textarea
+          v-model="rejectRefundReason"
+          rows="3"
+          class="input w-full"
+          :placeholder="t('payment.admin.rejectRefundReasonPlaceholder')"
+        />
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <button type="button" class="btn btn-secondary" :disabled="refundSubmitting" @click="showRejectRefundDialog = false">{{ t('common.cancel') }}</button>
+          <button type="button" class="btn btn-primary" :disabled="refundSubmitting || !rejectRefundReason.trim()" @click="confirmRejectRefund">
+            {{ refundSubmitting ? t('common.processing') : t('payment.admin.rejectRefund') }}
+          </button>
+        </div>
+      </template>
+    </BaseDialog>
   </AppLayout>
 </template>
 
@@ -148,11 +186,13 @@ const appStore = useAppStore()
 const ordersLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
 const orderSearch = ref('')
-const orderFilters = reactive({ status: '', payment_type: '', order_type: '' })
+const orderFilters = reactive({ status: '', payment_type: '', order_type: '', subsite_review_status: '' })
 const orderPagination = reactive({ page: 1, page_size: 20, total: 0 })
 const selectedOrder = ref<PaymentOrder | null>(null)
 const showDetailDialog = ref(false)
 const showRefundDialog = ref(false)
+const showRejectRefundDialog = ref(false)
+const rejectRefundReason = ref('')
 const refundSubmitting = ref(false)
 const refundRequireForce = ref(false)
 const refundWarning = ref('')
@@ -177,6 +217,7 @@ async function loadOrders() {
       page: orderPagination.page, page_size: orderPagination.page_size,
       keyword: orderSearch.value || undefined, status: orderFilters.status || undefined,
       payment_type: orderFilters.payment_type || undefined, order_type: orderFilters.order_type || undefined,
+      subsite_review_status: orderFilters.subsite_review_status || undefined,
     })
     orders.value = res.data.items || []
     orderPagination.total = res.data.total || 0
@@ -196,11 +237,30 @@ const statusFilterOptions = computed(() => [
   { value: 'EXPIRED', label: t('payment.status.expired') },
   { value: 'CANCELLED', label: t('payment.status.cancelled') },
   { value: 'FAILED', label: t('payment.status.failed') },
+  { value: 'PARTIALLY_REFUNDED', label: t('payment.status.partially_refunded') },
   { value: 'REFUNDED', label: t('payment.status.refunded') },
   { value: 'REFUND_REQUESTED', label: t('payment.status.refund_requested') },
   { value: 'REFUND_PENDING', label: t('payment.status.refund_pending') },
   { value: 'REFUND_FAILED', label: t('payment.status.refund_failed') },
 ])
+
+const reviewStatusFilterOptions = computed(() => [
+  { value: '', label: t('payment.admin.allReviewStatuses') },
+  { value: 'pending_subsite', label: t('payment.orders.reviewPendingSubsite') },
+  { value: 'subsite_approved', label: t('payment.orders.reviewSubsiteApproved') },
+  { value: 'subsite_rejected', label: t('payment.orders.reviewSubsiteRejected') },
+  { value: 'escalated_to_admin', label: t('payment.orders.reviewEscalatedToAdmin') },
+])
+
+function subsiteReviewLabel(status?: string): string {
+  switch (status) {
+    case 'pending_subsite': return t('payment.orders.reviewPendingSubsite')
+    case 'subsite_approved': return t('payment.orders.reviewSubsiteApproved')
+    case 'subsite_rejected': return t('payment.orders.reviewSubsiteRejected')
+    case 'escalated_to_admin': return t('payment.orders.reviewEscalatedToAdmin')
+    default: return ''
+  }
+}
 
 const paymentTypeFilterOptions = computed(() => [
   { value: '', label: t('payment.admin.allPaymentTypes') },
@@ -249,6 +309,27 @@ function closeRefundDialog() {
   showRefundDialog.value = false
   refundRequireForce.value = false
   refundWarning.value = ''
+}
+
+function openRejectRefundDialog(order: PaymentOrder) {
+  selectedOrder.value = order
+  rejectRefundReason.value = ''
+  showRejectRefundDialog.value = true
+}
+
+async function confirmRejectRefund() {
+  if (!selectedOrder.value || !rejectRefundReason.value.trim()) return
+  refundSubmitting.value = true
+  try {
+    await adminPaymentAPI.rejectRefundRequest(selectedOrder.value.id, { reason: rejectRefundReason.value.trim() })
+    appStore.showSuccess(t('payment.admin.rejectRefundSuccess'))
+    showRejectRefundDialog.value = false
+    await loadOrders()
+  } catch (err: unknown) {
+    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+  } finally {
+    refundSubmitting.value = false
+  }
 }
 
 function isRefundPendingWarning(warning: string | undefined): boolean {

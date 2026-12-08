@@ -178,6 +178,12 @@
                     >
                       {{ t('tickets.workspace.alreadyEscalated') }}
                     </span>
+                    <span
+                      v-if="activeSubsiteTicket.related_order_no"
+                      class="rounded bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[11px] text-[var(--text)]"
+                    >
+                      {{ t('payment.orders.orderNo') }}: {{ activeSubsiteTicket.related_order_no }}
+                    </span>
                   </div>
                   <h4 class="mt-1 text-base font-semibold text-[var(--text)]">{{ activeSubsiteTicket.subject }}</h4>
                 </div>
@@ -307,6 +313,12 @@
                     <span>{{ t('tickets.user.sendReply') }}</span>
                   </button>
                 </div>
+              </div>
+              <div
+                v-else-if="activeSubsiteTicket.handler_scope === 'admin'"
+                class="border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]"
+              >
+                {{ t('tickets.workspace.alreadyEscalated') }}
               </div>
               <div
                 v-else-if="activeSubsiteTicket.handler_scope === 'subsite_owner' && activeSubsiteTicket.status === 'closed'"

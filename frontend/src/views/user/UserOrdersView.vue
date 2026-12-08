@@ -26,6 +26,9 @@
               <Icon name="dollar" size="sm" />
               <span>{{ t('payment.orders.requestRefund') }}</span>
             </button>
+            <button v-if="canAppealRefund(row)" :disabled="actionLoading" @click="openAppealDialog(row)" class="order-action order-action-cancel">
+              <span>{{ t('payment.orders.appealRefund') }}</span>
+            </button>
           </div>
         </template>
       </PearlOrderHistoryTable>
@@ -65,7 +68,40 @@
             <span>{{ t('payment.orders.amount') }}</span>
             <strong>${{ refundTarget.amount.toFixed(2) }} USD</strong>
           </div>
+          <div>
+            <span>{{ t('payment.orders.remainingRefundable') }}</span>
+            <strong>${{ refundOrderRemaining.toFixed(2) }} USD</strong>
+          </div>
+          <div v-if="refundableSummary">
+            <span>{{ t('payment.orders.onlineRefundableBalance') }}</span>
+            <strong>${{ refundableSummary.online_refundable_balance.toFixed(2) }} USD</strong>
+          </div>
         </div>
+        <p v-if="refundableSummary && refundableSummary.subsite_issued_net > 0" class="text-xs text-[var(--muted)]">
+          {{ t('payment.orders.subsiteIssuedExcluded', { amount: `$${refundableSummary.subsite_issued_net.toFixed(2)}` }) }}
+        </p>
+        <div>
+          <label class="input-label">{{ t('payment.orders.refundAmountLabel') }}</label>
+          <input
+            v-model.number="refundAmount"
+            type="number"
+            min="0.01"
+            :max="refundMaxAllowed"
+            step="0.01"
+            :disabled="actionLoading"
+            class="input mt-1 w-full"
+          />
+          <p v-if="refundableSummary && refundableSummary.refund_fee_rate > 0 && refundAmount > 0" class="mt-1 text-xs text-amber-600 dark:text-amber-400">
+            {{ t('payment.orders.refundFeeEstimate', {
+              rate: Number((refundableSummary.refund_fee_rate * 100).toFixed(2)),
+              fee: estimatedRefundFee.toFixed(2),
+              net: Math.max(0, refundAmount - estimatedRefundFee).toFixed(2),
+            }) }}
+          </p>
+        </div>
+        <p class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-xs text-[var(--muted)]">
+          {{ t('payment.orders.refundHoldHint') }}
+        </p>
         <div>
           <label class="input-label">{{ t('payment.refundReason') }}</label>
           <textarea v-model="refundReason" :disabled="actionLoading" rows="3" class="input mt-1 w-full" :placeholder="t('payment.refundReasonPlaceholder')" />
@@ -74,7 +110,44 @@
       <template #footer>
         <div class="flex justify-end gap-3">
           <button class="btn btn-secondary" :disabled="actionLoading" @click="closeRefund">{{ t('common.cancel') }}</button>
-          <button class="btn btn-primary" :disabled="actionLoading || !refundReason.trim()" @click="confirmRefund">{{ actionLoading ? t('common.processing') : t('payment.orders.requestRefund') }}</button>
+          <button
+            class="btn btn-primary"
+            :disabled="actionLoading || !refundReason.trim() || refundAmount <= 0 || refundAmount > refundMaxAllowed + 0.005"
+            @click="confirmRefund"
+          >
+            {{ actionLoading ? t('common.processing') : t('payment.orders.requestRefund') }}
+          </button>
+        </div>
+      </template>
+    </BaseDialog>
+
+    <!-- Appeal Dialog (when subsite owner rejected) -->
+    <BaseDialog :show="!!appealTarget" :title="t('payment.orders.appealDialogTitle')" @close="closeAppeal">
+      <div v-if="appealTarget" class="space-y-4">
+        <div class="order-refund-summary">
+          <div>
+            <span>{{ t('payment.orders.orderId') }}</span>
+            <strong>#{{ appealTarget.id }}</strong>
+          </div>
+          <div v-if="appealTarget.subsite_review_note">
+            <span>{{ t('payment.orders.reviewNoteLabel') }}</span>
+            <strong>{{ appealTarget.subsite_review_note }}</strong>
+          </div>
+        </div>
+        <p class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-xs text-[var(--muted)]">
+          {{ t('payment.orders.refundHoldHint') }}
+        </p>
+        <div>
+          <label class="input-label">{{ t('payment.orders.appealReasonLabel') }}</label>
+          <textarea v-model="appealReason" :disabled="actionLoading" rows="3" class="input mt-1 w-full" :placeholder="t('payment.orders.appealReasonPlaceholder')" />
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <button class="btn btn-secondary" :disabled="actionLoading" @click="closeAppeal">{{ t('common.cancel') }}</button>
+          <button class="btn btn-primary" :disabled="actionLoading || !appealReason.trim()" @click="confirmAppeal">
+            {{ actionLoading ? t('common.processing') : t('payment.orders.appealRefund') }}
+          </button>
         </div>
       </template>
     </BaseDialog>
@@ -87,7 +160,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 import { useAppStore } from '@/stores'
-import { paymentAPI } from '@/api/payment'
+import { paymentAPI, type UserRefundableSummary } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { PaymentOrder } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -112,7 +185,27 @@ const currentFilter = ref('')
 const cancelTargetId = ref<number | null>(null)
 const refundTarget = ref<PaymentOrder | null>(null)
 const refundReason = ref('')
+const refundAmount = ref(0)
+const refundableSummary = ref<UserRefundableSummary | null>(null)
+const appealTarget = ref<PaymentOrder | null>(null)
+const appealReason = ref('')
 const pagination = reactive({ page: 1, page_size: 20, total: 0 })
+
+const refundOrderRemaining = computed(() => {
+  if (!refundTarget.value) return 0
+  const refunded = refundTarget.value.status === 'PARTIALLY_REFUNDED' ? (refundTarget.value.refund_amount || 0) : 0
+  return Math.max(0, Number((refundTarget.value.amount - refunded).toFixed(2)))
+})
+const refundMaxAllowed = computed(() => {
+  if (!refundTarget.value) return 0
+  if (!refundableSummary.value) return refundOrderRemaining.value
+  return Math.max(0, Number(Math.min(refundOrderRemaining.value, refundableSummary.value.online_refundable_balance).toFixed(2)))
+})
+const estimatedRefundFee = computed(() => {
+  const rate = refundableSummary.value?.refund_fee_rate || 0
+  if (rate <= 0 || refundAmount.value <= 0) return 0
+  return Number((refundAmount.value * rate).toFixed(2))
+})
 
 const statusFilters = computed(() => [
   { value: '', label: t('common.all') },
@@ -147,6 +240,7 @@ function handlePageSizeChange(size: number) { pagination.page_size = size; pagin
 function handleCancel(orderId: number) { if (!actionLoading.value) cancelTargetId.value = orderId }
 function closeCancel() { if (!actionLoading.value) cancelTargetId.value = null }
 function closeRefund() { if (!actionLoading.value) refundTarget.value = null }
+function closeAppeal() { if (!actionLoading.value) appealTarget.value = null }
 function openOrderProgress(order: PaymentOrder) {
   router.push({ path: '/payment/result', query: { order_id: String(order.id), out_trade_no: order.out_trade_no } })
 }
@@ -166,13 +260,30 @@ async function confirmCancel() {
   }
 }
 
-function openRefundDialog(order: PaymentOrder) { if (!actionLoading.value) { refundTarget.value = order; refundReason.value = '' } }
+async function openRefundDialog(order: PaymentOrder) {
+  if (actionLoading.value) return
+  refundTarget.value = order
+  refundReason.value = ''
+  const refunded = order.status === 'PARTIALLY_REFUNDED' ? (order.refund_amount || 0) : 0
+  const remaining = Math.max(0, Number((order.amount - refunded).toFixed(2)))
+  refundAmount.value = remaining
+  try {
+    const res = await paymentAPI.getRefundableSummary()
+    refundableSummary.value = res.data
+    refundAmount.value = Math.max(0, Number(Math.min(remaining, res.data.online_refundable_balance).toFixed(2)))
+  } catch {
+    refundableSummary.value = null
+  }
+}
 
 async function confirmRefund() {
-  if (!refundTarget.value || !refundReason.value.trim() || actionLoading.value) return
+  if (!refundTarget.value || !refundReason.value.trim() || refundAmount.value <= 0 || actionLoading.value) return
   actionLoading.value = true
   try {
-    await paymentAPI.requestRefund(refundTarget.value.id, { reason: refundReason.value.trim() })
+    await paymentAPI.requestRefund(refundTarget.value.id, {
+      amount: Number(refundAmount.value.toFixed(2)),
+      reason: refundReason.value.trim(),
+    })
     appStore.showSuccess(t('common.success'))
     refundTarget.value = null
     refundReason.value = ''
@@ -184,10 +295,41 @@ async function confirmRefund() {
   }
 }
 
+function openAppealDialog(order: PaymentOrder) {
+  if (actionLoading.value) return
+  appealTarget.value = order
+  appealReason.value = ''
+}
+
+async function confirmAppeal() {
+  if (!appealTarget.value || !appealReason.value.trim() || actionLoading.value) return
+  actionLoading.value = true
+  try {
+    await paymentAPI.appealRefund(appealTarget.value.id, { reason: appealReason.value.trim() })
+    appStore.showSuccess(t('payment.orders.appealSubmitted'))
+    appealTarget.value = null
+    appealReason.value = ''
+    await fetchOrders()
+  } catch (err: unknown) {
+    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+  } finally {
+    actionLoading.value = false
+  }
+}
+
 function canRequestRefund(order: PaymentOrder): boolean {
-  if (order.status !== 'COMPLETED') return false
+  if (order.status !== 'COMPLETED' && order.status !== 'PARTIALLY_REFUNDED') return false
+  if (order.order_type !== 'balance') return false
+  if (order.subsite_review_status === 'subsite_rejected') return false
+  const refunded = order.status === 'PARTIALLY_REFUNDED' ? (order.refund_amount || 0) : 0
+  if (order.amount - refunded <= 0.005) return false
   if (!order.provider_instance_id) return false
   return refundEligibleProviders.value.has(order.provider_instance_id)
+}
+
+function canAppealRefund(order: PaymentOrder): boolean {
+  return (order.status === 'COMPLETED' || order.status === 'PARTIALLY_REFUNDED') &&
+    order.subsite_review_status === 'subsite_rejected'
 }
 
 async function loadRefundEligibility() {

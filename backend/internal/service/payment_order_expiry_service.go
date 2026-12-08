@@ -129,4 +129,10 @@ func (s *PaymentOrderExpiryService) runOnce() {
 	} else if recoveredAffReversals > 0 {
 		slog.Info("[PaymentOrderExpiry] recovered affiliate rebate reversals", "count", recoveredAffReversals)
 	}
+
+	if escalated, err := s.paymentSvc.EscalateOverdueSubsiteRefundReviews(retryCtx); err != nil {
+		slog.Warn("[PaymentOrderExpiry] failed to escalate overdue subsite refund reviews", "error", err)
+	} else if escalated > 0 {
+		slog.Info("[PaymentOrderExpiry] escalated overdue subsite refund reviews to admin", "count", escalated)
+	}
 }

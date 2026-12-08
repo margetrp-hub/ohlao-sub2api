@@ -1405,6 +1405,14 @@ func buildEmailSuffixNotAllowedError(whitelist []string) error {
 	})
 }
 
+// ValidateRequestTenant enforces site-domain tenant isolation for authenticated JWT requests.
+func (s *AuthService) ValidateRequestTenant(ctx context.Context, user *User) error {
+	if s == nil || s.subsiteService == nil {
+		return nil
+	}
+	return s.subsiteService.ValidateLoginTenant(ctx, user)
+}
+
 // ValidateToken 验证JWT token并返回用户声明
 func (s *AuthService) ValidateToken(tokenString string) (*JWTClaims, error) {
 	// 先做长度校验，尽早拒绝异常超长 token，降低 DoS 风险。
@@ -1615,6 +1623,14 @@ func (s *AuthService) preparePasswordReset(ctx context.Context, email, frontendB
 	if !user.IsActive() {
 		logger.LegacyPrintf("service.auth", "[Auth] Password reset requested for inactive user: %s", email)
 		return "", "", false
+	}
+
+	// Enforce tenant isolation: prevent cross-site password reset / branding spoofing.
+	if s.subsiteService != nil {
+		if err := s.subsiteService.ValidateLoginTenant(ctx, user); err != nil {
+			logger.LegacyPrintf("service.auth", "[Auth] Password reset tenant mismatch for %s: %v", email, err)
+			return "", "", false
+		}
 	}
 
 	// Get site name

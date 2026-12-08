@@ -435,6 +435,7 @@
             <option value="">{{ t('subsite.common.all') }}</option>
             <option value="COMPLETED">{{ t('subsite.workspace.orders.statusCompleted') }}</option>
             <option value="PENDING">{{ t('subsite.workspace.orders.statusPending') }}</option>
+            <option value="REFUND_REQUESTED">{{ t('payment.status.refund_requested') }}</option>
             <option value="REFUNDED">{{ t('subsite.workspace.orders.statusRefunded') }}</option>
             <option value="PARTIALLY_REFUNDED">{{ t('subsite.workspace.orders.statusPartiallyRefunded') }}</option>
           </select>
@@ -461,13 +462,15 @@
                 <th class="px-4 py-3">{{ t('subsite.workspace.orders.typeCol') }}</th>
                 <th class="px-4 py-3">{{ t('subsite.workspace.orders.amountCol') }}</th>
                 <th class="px-4 py-3">{{ t('subsite.workspace.orders.statusCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.orders.refundCol') }}</th>
                 <th class="px-4 py-3">{{ t('subsite.workspace.orders.rebateCol') }}</th>
                 <th class="px-4 py-3">{{ t('subsite.workspace.orders.timeCol') }}</th>
+                <th class="px-4 py-3 text-right">{{ t('subsite.workspace.orders.actionsCol') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border)]">
               <tr v-if="!ownerOrders.length">
-                <td colspan="7" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+                <td colspan="9" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
               </tr>
               <tr v-for="ord in ownerOrders" :key="ord.id">
                 <td class="px-4 py-3 font-mono text-xs">{{ ord.out_trade_no }}</td>
@@ -475,6 +478,24 @@
                 <td class="px-4 py-3 text-xs">{{ orderTypeLabel(ord.order_type) }} / {{ paymentTypeLabel(ord.payment_type) }}</td>
                 <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(ord.amount) }} / {{ formatCurrency(ord.pay_amount) }}</td>
                 <td class="px-4 py-3 text-xs">{{ orderStatusLabel(ord.status) }}</td>
+                <td class="px-4 py-3 text-xs">
+                  <div v-if="(ord.refund_amount ?? 0) > 0" class="font-mono text-red-600 dark:text-red-400">
+                    -{{ formatCurrency(ord.refund_amount ?? 0) }}
+                  </div>
+                  <div v-if="(ord.refund_requested_amount ?? 0) > 0" class="font-mono text-amber-600 dark:text-amber-400">
+                    {{ t('payment.admin.refundRequestedAmount') }}: {{ formatCurrency(ord.refund_requested_amount ?? 0) }}
+                  </div>
+                  <div v-if="subsiteOrderReviewLabel(ord.subsite_review_status)" class="mt-0.5 text-[11px] text-[var(--muted)]">
+                    {{ subsiteOrderReviewLabel(ord.subsite_review_status) }}
+                  </div>
+                  <div v-if="ord.subsite_review_status === 'pending_subsite' && ord.subsite_review_deadline_at" class="text-[11px] text-amber-600 dark:text-amber-400">
+                    {{ t('subsite.workspace.orders.reviewDeadlineLabel') }}: {{ formatDateTime(ord.subsite_review_deadline_at) }}
+                  </div>
+                  <div v-if="ord.refund_request_reason" class="mt-0.5 max-w-[200px] truncate text-[11px] text-[var(--muted)]" :title="ord.refund_request_reason">
+                    {{ ord.refund_request_reason }}
+                  </div>
+                  <span v-if="!(ord.refund_amount ?? 0) && !(ord.refund_requested_amount ?? 0) && !subsiteOrderReviewLabel(ord.subsite_review_status)" class="text-[var(--muted)]">—</span>
+                </td>
                 <td class="px-4 py-3 font-mono text-xs">
                   <span v-if="ord.rebate_amount > 0" style="color: var(--success);">
                     +{{ formatCurrency(ord.rebate_amount) }} ({{ ledgerStatusLabel(ord.rebate_status || '') }})
@@ -482,12 +503,72 @@
                   <span v-else class="text-[var(--muted)]">—</span>
                 </td>
                 <td class="px-4 py-3 text-xs text-[var(--muted)]">{{ formatDateTime(ord.created_at) }}</td>
+                <td class="px-4 py-3 text-right">
+                  <div v-if="ord.status === 'REFUND_REQUESTED' && ord.subsite_review_status === 'pending_subsite'" class="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      class="btn btn-primary px-2 py-1 text-xs"
+                      :disabled="saving || isReadOnly"
+                      @click="openOrderReviewDialog(ord, 'approve')"
+                    >
+                      {{ t('subsite.workspace.orders.reviewApproveBtn') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary px-2 py-1 text-xs"
+                      style="color: var(--danger);"
+                      :disabled="saving || isReadOnly"
+                      @click="openOrderReviewDialog(ord, 'reject')"
+                    >
+                      {{ t('subsite.workspace.orders.reviewRejectBtn') }}
+                    </button>
+                  </div>
+                  <span v-else class="text-xs text-[var(--muted)]">—</span>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
     </div>
+
+    <!-- Subsite Refund Initial Review Dialog -->
+    <BaseDialog
+      :show="showOrderReviewDialog"
+      :title="`${t('subsite.workspace.orders.reviewDialogTitle')} · #${reviewOrderTarget?.id || ''}`"
+      @close="showOrderReviewDialog = false"
+    >
+      <div v-if="reviewOrderTarget" class="space-y-3 text-sm">
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-xs space-y-1">
+          <div><strong>{{ reviewOrderTarget.out_trade_no }}</strong> · {{ reviewOrderTarget.user_email }}</div>
+          <div>{{ t('payment.admin.refundRequestedAmount') }}: <strong>{{ formatCurrency(reviewOrderTarget.refund_requested_amount || reviewOrderTarget.amount) }}</strong></div>
+          <div v-if="reviewOrderTarget.refund_request_reason">{{ t('payment.admin.refundRequestReason') }}: {{ reviewOrderTarget.refund_request_reason }}</div>
+        </div>
+        <p class="text-xs text-[var(--muted)]">
+          {{ reviewAction === 'approve' ? t('subsite.workspace.orders.reviewActionApprove') : t('subsite.workspace.orders.reviewActionReject') }}
+        </p>
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.orders.reviewNoteLabel') }}</label>
+          <textarea
+            v-model="reviewNote"
+            rows="3"
+            class="input w-full"
+            :placeholder="t('subsite.workspace.orders.reviewNotePlaceholder')"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" @click="showOrderReviewDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="saving || (reviewAction === 'reject' && !reviewNote.trim())"
+          @click="submitOrderRefundReview"
+        >
+          {{ t('subsite.common.confirm') }}
+        </button>
+      </template>
+    </BaseDialog>
   </SubsiteWorkspaceLayout>
 </template>
 
@@ -495,6 +576,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import subsiteAdminAPI, {
   type SubsiteOrderItem,
@@ -561,6 +643,46 @@ const bonusForm = reactive({
 const ownerOrders = ref<SubsiteOrderItem[]>([])
 const orderStatusFilter = ref('')
 const orderSearch = ref('')
+const showOrderReviewDialog = ref(false)
+const reviewOrderTarget = ref<SubsiteOrderItem | null>(null)
+const reviewAction = ref<'approve' | 'reject'>('approve')
+const reviewNote = ref('')
+
+function subsiteOrderReviewLabel(status?: string): string {
+  switch (status) {
+    case 'pending_subsite': return t('payment.orders.reviewPendingSubsite')
+    case 'subsite_approved': return t('payment.orders.reviewSubsiteApproved')
+    case 'subsite_rejected': return t('payment.orders.reviewSubsiteRejected')
+    case 'escalated_to_admin': return t('payment.orders.reviewEscalatedToAdmin')
+    default: return ''
+  }
+}
+
+function openOrderReviewDialog(ord: SubsiteOrderItem, action: 'approve' | 'reject'): void {
+  reviewOrderTarget.value = ord
+  reviewAction.value = action
+  reviewNote.value = ''
+  showOrderReviewDialog.value = true
+}
+
+async function submitOrderRefundReview(): Promise<void> {
+  if (!reviewOrderTarget.value) return
+  if (reviewAction.value === 'reject' && !reviewNote.value.trim()) return
+  saving.value = true
+  try {
+    await subsiteAdminAPI.reviewOrderRefund(reviewOrderTarget.value.id, {
+      action: reviewAction.value,
+      note: reviewNote.value.trim(),
+    })
+    appStore.showSuccess(t('subsite.workspace.orders.reviewSuccess'))
+    showOrderReviewDialog.value = false
+    await loadOrders(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to submit refund review'))
+  } finally {
+    saving.value = false
+  }
+}
 
 async function loadWalletData(): Promise<void> {
   const [ledgerRes, dailyRes] = await Promise.all([

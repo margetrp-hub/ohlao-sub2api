@@ -29,6 +29,12 @@ func TestSubsiteRepo_PartialRefundIncrementalReversal(t *testing.T) {
 	mock.ExpectExec("UPDATE subsite_commission_ledger").
 		WithArgs(int64(1), 7.0, "settled").
 		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("SELECT owner_user_id FROM subsites").
+		WithArgs(int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"owner_user_id"}).AddRow(int64(88)))
+	mock.ExpectExec("INSERT INTO subsite_wallets").
+		WithArgs(int64(10)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("SELECT frozen_commission, available_commission, debt_balance").
 		WithArgs(int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{"frozen", "available", "debt"}).AddRow(0.0, 20.0, 0.0))

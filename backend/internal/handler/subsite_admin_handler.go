@@ -21,6 +21,7 @@ import (
 type SubsiteAdminHandler struct {
 	subsiteService *service.SubsiteService
 	emailService   *service.EmailService
+	paymentService *service.PaymentService
 }
 
 func NewSubsiteAdminHandler(subsiteService *service.SubsiteService) *SubsiteAdminHandler {
@@ -30,6 +31,12 @@ func NewSubsiteAdminHandler(subsiteService *service.SubsiteService) *SubsiteAdmi
 func (h *SubsiteAdminHandler) SetEmailService(emailService *service.EmailService) {
 	if h != nil {
 		h.emailService = emailService
+	}
+}
+
+func (h *SubsiteAdminHandler) SetPaymentService(paymentService *service.PaymentService) {
+	if h != nil {
+		h.paymentService = paymentService
 	}
 }
 
@@ -787,6 +794,111 @@ func (h *SubsiteAdminHandler) ListOrders(c *gin.Context) {
 		return
 	}
 	response.Paginated(c, items, pg.Total, pg.Page, pg.PageSize)
+}
+
+// ReviewOrderRefund lets a subsite owner approve or reject a downstream order's refund request within 48h.
+// POST /api/v1/subsite-admin/orders/:id/refund-review
+func (h *SubsiteAdminHandler) ReviewOrderRefund(c *gin.Context) {
+	subsite, actorID, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	if h.paymentService == nil {
+		response.InternalError(c, "Payment service is not configured")
+		return
+	}
+	orderID, ok := parsePositiveParam(c, "id")
+	if !ok {
+		return
+	}
+	var req struct {
+		Action string `json:"action" binding:"required"`
+		Note   string `json:"note"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid refund review request: "+err.Error())
+		return
+	}
+	if err := h.paymentService.SubsiteReviewRefund(c.Request.Context(), subsite.ID, actorID, orderID, req.Action, req.Note); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"message": "refund review recorded"})
+}
+
+// GetUserReclaimable returns the maximum owner-issued balance & bonus reclaimable from a downstream user.
+// GET /api/v1/subsite-admin/users/:id/reclaimable
+func (h *SubsiteAdminHandler) GetUserReclaimable(c *gin.Context) {
+	subsite, _, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	targetUserID, ok := parsePositiveParam(c, "id")
+	if !ok {
+		return
+	}
+	view, err := h.subsiteService.GetSubsiteUserReclaimable(c.Request.Context(), subsite, targetUserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, view)
+}
+
+// ReclaimUserBalance reclaims unconsumed balance issued by this subsite owner (codes/transfers) back to the original funding source.
+// POST /api/v1/subsite-admin/users/:id/reclaim-balance
+func (h *SubsiteAdminHandler) ReclaimUserBalance(c *gin.Context) {
+	subsite, actorID, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	targetUserID, ok := parsePositiveParam(c, "id")
+	if !ok {
+		return
+	}
+	var req struct {
+		Amount float64 `json:"amount" binding:"required"`
+		Reason string  `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid reclaim request: "+err.Error())
+		return
+	}
+	ctx := subsiteContextWithIdempotencyKey(c)
+	res, err := h.subsiteService.ReclaimSubsiteUserBalance(ctx, subsite, actorID, targetUserID, req.Amount, req.Reason, ip.GetClientIP(c))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, res)
+}
+
+// ReclaimUserBonus deducts or zeroes out a downstream user's zero-cost bonus wallet (no real money credited to owner).
+// POST /api/v1/subsite-admin/users/:id/reclaim-bonus
+func (h *SubsiteAdminHandler) ReclaimUserBonus(c *gin.Context) {
+	subsite, actorID, ok := requireOwnedSubsiteContext(c)
+	if !ok {
+		return
+	}
+	targetUserID, ok := parsePositiveParam(c, "id")
+	if !ok {
+		return
+	}
+	var req struct {
+		Amount   float64 `json:"amount"`
+		ClearAll bool    `json:"clear_all"`
+		Reason   string  `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid bonus reclaim request: "+err.Error())
+		return
+	}
+	res, err := h.subsiteService.ReclaimSubsiteUserBonus(c.Request.Context(), subsite, actorID, targetUserID, req.Amount, req.ClearAll, req.Reason, ip.GetClientIP(c))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, res)
 }
 
 // TransferBalanceToUser transfers available commission directly to a downstream subsite user's balance.

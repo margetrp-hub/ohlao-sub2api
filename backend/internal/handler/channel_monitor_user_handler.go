@@ -31,8 +31,12 @@ func NewChannelMonitorUserHandler(
 }
 
 // featureEnabled 返回当前渠道监控功能是否开启。
+// 分站上下文禁用 V1（V1 监控直接暴露主站探测节点与主站分组，无分站隔离）。
 // settingService 为 nil（测试场景）视为启用。
 func (h *ChannelMonitorUserHandler) featureEnabled(c *gin.Context) bool {
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite {
+		return false
+	}
 	if h.settingService == nil {
 		return true
 	}

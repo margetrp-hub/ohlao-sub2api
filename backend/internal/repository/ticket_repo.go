@@ -994,7 +994,8 @@ func (r *ticketRepository) GetNotificationTargets(ctx context.Context, ticketID 
 			COALESCE(u.email, ''), COALESCE(u.username, ''),
 			st.subsite_id, COALESCE(s.site_name, ''),
 			COALESCE(d.domain, ''),
-			COALESCE(ou.email, '')
+			COALESCE(ou.email, ''),
+			COALESCE(st.handler_scope, 'admin')
 		FROM support_tickets st
 		JOIN users u ON u.id = st.user_id
 		LEFT JOIN subsites s ON s.id = st.subsite_id
@@ -1007,7 +1008,7 @@ func (r *ticketRepository) GetNotificationTargets(ctx context.Context, ticketID 
 		) d ON TRUE
 		WHERE st.id = $1
 	`, ticketID).Scan(
-		&tgt.UserEmail, &tgt.UserUsername, &sid, &tgt.SubsiteName, &tgt.SubsiteDomain, &ownerEmail,
+		&tgt.UserEmail, &tgt.UserUsername, &sid, &tgt.SubsiteName, &tgt.SubsiteDomain, &ownerEmail, &tgt.HandlerScope,
 	)
 	if err != nil {
 		return nil, nil, err

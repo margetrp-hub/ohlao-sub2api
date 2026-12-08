@@ -266,6 +266,7 @@ type TicketNotificationTarget struct {
 	SubsiteName      string
 	SubsiteDomain    string
 	SubsiteOwnerMail string
+	HandlerScope     string
 }
 
 type TicketEmailSender interface {
@@ -729,8 +730,10 @@ func (s *TicketService) CreateUserTicket(ctx context.Context, input CreateTicket
 		}
 	}
 
+	// 携带关联订单号的退款/订单申诉工单豁免最低余额门槛，避免余额已清零或预冻结的付费用户无法维权
+	exemptMinBalance := strings.TrimSpace(input.RelatedOrderNo) != ""
 	minBalance := s.ResolveEffectiveMinBalance(ctx, subsiteID)
-	if minBalance > 0 {
+	if minBalance > 0 && !exemptMinBalance {
 		balance, err := s.repo.GetUserBalance(ctx, input.UserID)
 		if err != nil {
 			return nil, err
@@ -906,13 +909,17 @@ func (s *TicketService) CloseAsUser(ctx context.Context, userID, ticketID int64)
 
 // --- Subsite Owner Operations ---
 
-func isSubsiteOwnerAccessibleTicket(ticket *SupportTicket, subsiteID int64) bool {
+func isSubsiteOwnerViewableTicket(ticket *SupportTicket, subsiteID int64) bool {
 	return ticket != nil &&
 		ticket.SubsiteID != nil &&
 		*ticket.SubsiteID == subsiteID &&
-		ticket.HandlerScope == TicketHandlerScopeSubsiteOwner &&
 		ticket.Category != TicketCategoryInvoice &&
 		ticket.Category != TicketCategoryIPWhitelist
+}
+
+func isSubsiteOwnerAccessibleTicket(ticket *SupportTicket, subsiteID int64) bool {
+	return isSubsiteOwnerViewableTicket(ticket, subsiteID) &&
+		ticket.HandlerScope == TicketHandlerScopeSubsiteOwner
 }
 
 func (s *TicketService) ListSubsiteTickets(ctx context.Context, subsiteID int64, filter TicketListFilter) ([]SupportTicket, *TicketSummary, *pagination.PaginationResult, error) {
@@ -921,7 +928,10 @@ func (s *TicketService) ListSubsiteTickets(ctx context.Context, subsiteID int64,
 	}
 	filter.UserID = 0
 	filter.SubsiteID = subsiteID
-	filter.Scope = TicketHandlerScopeSubsiteOwner
+	// Allow subsite owner to see both active subsite_owner tickets and escalated admin tickets (read-only).
+	if filter.Scope != TicketHandlerScopeAdmin && filter.Scope != TicketHandlerScopeSubsiteOwner {
+		filter.Scope = ""
+	}
 	filter.ExcludeCategory = TicketCategoryInvoice
 	filter.IncludeStats = true
 	return s.repo.ListTickets(ctx, filter)
@@ -935,10 +945,10 @@ func (s *TicketService) GetSubsiteTicket(ctx context.Context, subsiteID, ticketI
 	if err != nil {
 		return nil, err
 	}
-	if !isSubsiteOwnerAccessibleTicket(ticket, subsiteID) {
+	if !isSubsiteOwnerViewableTicket(ticket, subsiteID) {
 		return nil, ErrTicketForbidden
 	}
-	if ticket.StaffUnread {
+	if ticket.HandlerScope == TicketHandlerScopeSubsiteOwner && ticket.StaffUnread {
 		if err := s.repo.MarkTicketRead(ctx, ticketID, false, true); err == nil {
 			ticket.StaffUnread = false
 		}
@@ -1199,7 +1209,7 @@ func (s *TicketService) OpenAttachment(ctx context.Context, viewerUserID int64, 
 		}
 		if ticket.UserID == viewerUserID {
 			authorized = true
-		} else if ownedSubsiteID > 0 && isSubsiteOwnerAccessibleTicket(ticket, ownedSubsiteID) {
+		} else if ownedSubsiteID > 0 && isSubsiteOwnerViewableTicket(ticket, ownedSubsiteID) {
 			authorized = true
 		}
 	}
@@ -1307,7 +1317,7 @@ func sanitizeEmailSubject(raw string) string {
 
 func (s *TicketService) mainSiteBaseURL(ctx context.Context) string {
 	if s.settingSvc != nil {
-		if u := strings.TrimRight(strings.TrimSpace(s.settingSvc.GetFrontendURL(ctx)), "/"); u != "" {
+		if u := strings.TrimRight(strings.TrimSpace(s.settingSvc.GetMainFrontendURL(ctx)), "/"); u != "" {
 			return u
 		}
 	}
@@ -1337,7 +1347,7 @@ func (s *TicketService) brandForTarget(ctx context.Context, tgt *TicketNotificat
 		userTicketURL = baseURL + "/tickets"
 	}
 	if main := s.mainSiteBaseURL(ctx); main != "" {
-		if tgt != nil && tgt.SubsiteID != nil && *tgt.SubsiteID > 0 {
+		if tgt != nil && tgt.SubsiteID != nil && *tgt.SubsiteID > 0 && tgt.HandlerScope != TicketHandlerScopeAdmin {
 			staffURL = main + "/subsite-admin"
 		} else {
 			staffURL = main + "/admin/tickets"

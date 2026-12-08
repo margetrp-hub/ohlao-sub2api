@@ -87,14 +87,29 @@ func subtractUserTotalRechargedTx(ctx context.Context, client *dbent.Client, use
 	return nil
 }
 
-// reverseSubsiteRebateOnRefund 冲回分站邀请返利。失败会重试，最终失败写审计并输出
+// reverseSubsiteRebateOnRefund 冲回分站邀请返利及争议强退消费分润。失败会重试，最终失败写审计并输出
 // ERROR 日志，由 RetryFailedSubsiteRebateReversals 在后台周期补偿（冲回本身幂等）。
 func (s *PaymentService) reverseSubsiteRebateOnRefund(ctx context.Context, p *RefundPlan) {
 	if s == nil || s.subsiteService == nil || p == nil || p.Order == nil {
 		return
 	}
+	totalRefund := roundRefund2(p.AlreadyRefunded + p.RefundAmount)
+	if totalRefund <= 0 {
+		totalRefund = p.RefundAmount
+	}
 	err := runRebateReversalWithRetries(ctx, func() error {
-		return s.subsiteService.HandleOrderRefunded(ctx, p.OrderID, p.Order.UserID, p.Order.Amount, p.RefundAmount, p.Reason)
+		_, rErr := s.subsiteService.HandleOrderRefundedCascade(ctx, SubsiteOrderRefundReversalInput{
+			OrderID:              p.OrderID,
+			UserID:               p.Order.UserID,
+			OrderAmount:          p.Order.Amount,
+			TotalRefundAmount:    totalRefund,
+			DeltaRefundAmount:    p.RefundAmount,
+			DeltaBalanceDeducted: p.BalanceToDeduct,
+			OrderPaidAt:          p.Order.PaidAt,
+			RefundSeq:            p.RefundSeq,
+			Reason:               p.Reason,
+		})
+		return rErr
 	})
 	if err == nil {
 		return
@@ -102,9 +117,12 @@ func (s *PaymentService) reverseSubsiteRebateOnRefund(ctx context.Context, p *Re
 	slog.Error("subsite rebate reversal failed after retries; queued for background retry",
 		"orderID", p.OrderID, "userID", p.Order.UserID, "refundAmount", p.RefundAmount, "error", err)
 	s.upsertAuditLogDetached(ctx, p.OrderID, auditSubsiteRebateReversalFailed, "system", map[string]any{
-		"orderAmount":  p.Order.Amount,
-		"refundAmount": p.RefundAmount,
-		"error":        psErrMsg(err),
+		"orderAmount":     p.Order.Amount,
+		"refundAmount":    p.RefundAmount,
+		"totalRefund":     totalRefund,
+		"balanceDeducted": p.BalanceToDeduct,
+		"refundSeq":       p.RefundSeq,
+		"error":           psErrMsg(err),
 	})
 }
 
@@ -211,7 +229,17 @@ func (s *PaymentService) RetryFailedSubsiteRebateReversals(ctx context.Context) 
 		return 0, nil
 	}
 	return s.retryFailedRebateReversals(ctx, auditSubsiteRebateReversalFailed, auditSubsiteRebateReversalRecovered, func(o *dbent.PaymentOrder) error {
-		return s.subsiteService.HandleOrderRefunded(ctx, o.ID, o.UserID, o.Amount, o.RefundAmount, psStringValue(o.RefundReason))
+		_, err := s.subsiteService.HandleOrderRefundedCascade(ctx, SubsiteOrderRefundReversalInput{
+			OrderID:              o.ID,
+			UserID:               o.UserID,
+			OrderAmount:          o.Amount,
+			TotalRefundAmount:    o.RefundAmount,
+			DeltaRefundAmount:    o.RefundAmount,
+			DeltaBalanceDeducted: o.RefundAmount,
+			OrderPaidAt:          o.PaidAt,
+			Reason:               psStringValue(o.RefundReason),
+		})
+		return err
 	})
 }
 

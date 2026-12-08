@@ -20,6 +20,10 @@ func (h *UsageHandler) PointsAccount(c *gin.Context) {
 		response.Unauthorized(c, "请先登录")
 		return
 	}
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite && !service.EffectiveGameEnabled(c.Request.Context(), h.settingService) {
+		response.Forbidden(c, "当前分站暂未开放积分活动")
+		return
+	}
 	action := "read"
 	if c.Request.Method == "POST" {
 		action = "register"
@@ -51,6 +55,10 @@ func (h *UsageHandler) PointsRedeemCatalog(c *gin.Context) {
 		response.Unauthorized(c, "请先登录")
 		return
 	}
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite && !service.EffectiveGameEnabled(c.Request.Context(), h.settingService) {
+		response.Forbidden(c, "当前分站暂未开放积分兑换")
+		return
+	}
 	c.Header("Cache-Control", "no-store")
 	catalog, err := h.usageService.GetPointsRedeemCatalog(c.Request.Context(), subject.UserID, currentGameSubsiteID(c))
 	if err != nil {
@@ -64,6 +72,10 @@ func (h *UsageHandler) PointsRedeem(c *gin.Context) {
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok {
 		response.Unauthorized(c, "请先登录")
+		return
+	}
+	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite && !service.EffectiveGameEnabled(c.Request.Context(), h.settingService) {
+		response.Forbidden(c, "当前分站暂未开放积分兑换")
 		return
 	}
 	var req struct {

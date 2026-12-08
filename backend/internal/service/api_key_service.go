@@ -542,8 +542,13 @@ func (s *APIKeyService) incrementAPIKeyErrorCount(ctx context.Context, userID in
 // 对于订阅类型分组：检查用户是否有有效订阅
 // 对于标准类型分组：使用原有的 AllowedGroups 和 IsExclusive 逻辑
 func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group *Group) bool {
-	// 订阅类型分组：需要有效订阅
+	// 订阅类型分组：需要有效订阅，且禁止分站下级用户绑定主站订阅分组
 	if group.IsSubscriptionType() {
+		if s.subsiteService != nil {
+			if sid, err := s.subsiteService.GetUserSubsiteID(ctx, user.ID); err != nil || sid > 0 {
+				return false
+			}
+		}
 		_, err := s.userSubRepo.GetActiveByUserIDAndGroupID(ctx, user.ID, group.ID)
 		return err == nil // 有有效订阅则允许
 	}
@@ -581,6 +586,11 @@ func (s *APIKeyService) ValidateAPIKeyGroupAllowedRuntime(ctx context.Context, a
 	}
 	group := apiKey.Group
 	if group.IsSubscriptionType() {
+		if s != nil && s.subsiteService != nil {
+			if sid, err := s.subsiteService.GetUserSubsiteID(ctx, apiKey.User.ID); err != nil || sid > 0 {
+				return false, true
+			}
+		}
 		return true, false
 	}
 	if group.IsSelfOperated() {

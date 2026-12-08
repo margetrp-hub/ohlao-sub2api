@@ -377,7 +377,7 @@ func (r *subsiteRepository) ResolveSubsiteGroupPricing(ctx context.Context, subs
 		       sgc.rate_multiplier,
 		       ugr.rate_multiplier
 		FROM subsites s
-		JOIN groups g ON g.id = $3 AND g.deleted_at IS NULL
+		JOIN groups g ON g.id = $3 AND g.deleted_at IS NULL AND g.subsite_id IS NULL
 		LEFT JOIN subsite_group_configs sgc ON sgc.subsite_id = s.id AND sgc.group_id = g.id
 		LEFT JOIN subsite_user_group_rates ugr ON ugr.subsite_id = s.id AND ugr.user_id = $2 AND ugr.group_id = g.id
 		WHERE s.id = $1
@@ -531,7 +531,8 @@ func (r *subsiteRepository) RecordUsageCommissionAtomic(
 				INSERT INTO subsite_wallets (subsite_id, available_commission, total_earned, updated_at)
 				VALUES ($1, $2, $2, NOW())
 				ON CONFLICT (subsite_id) DO UPDATE SET
-					available_commission = subsite_wallets.available_commission + EXCLUDED.available_commission,
+					available_commission = subsite_wallets.available_commission + GREATEST(0, EXCLUDED.available_commission - LEAST(subsite_wallets.debt_balance, EXCLUDED.available_commission)),
+					debt_balance = GREATEST(0, subsite_wallets.debt_balance - EXCLUDED.available_commission),
 					total_earned = subsite_wallets.total_earned + EXCLUDED.total_earned,
 					updated_at = NOW()
 			`, subsiteID, spreadAmount); err != nil {

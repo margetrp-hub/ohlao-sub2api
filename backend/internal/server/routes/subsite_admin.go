@@ -55,6 +55,9 @@ func RegisterSubsiteAdminRoutes(
 		group.PUT("/users/:id/group-rates/:group_id", h.SubsiteAdmin.SetUserGroupRate)
 		group.DELETE("/users/:id/group-rates/:group_id", h.SubsiteAdmin.DeleteUserGroupRate)
 		group.POST("/users/:id/transfer-balance", h.SubsiteAdmin.TransferBalanceToUser)
+		group.GET("/users/:id/reclaimable", h.SubsiteAdmin.GetUserReclaimable)
+		group.POST("/users/:id/reclaim-balance", h.SubsiteAdmin.ReclaimUserBalance)
+		group.POST("/users/:id/reclaim-bonus", h.SubsiteAdmin.ReclaimUserBonus)
 
 		group.GET("/announcements", h.SubsiteAdmin.ListAnnouncements)
 		group.POST("/announcements", h.SubsiteAdmin.CreateAnnouncement)
@@ -66,6 +69,7 @@ func RegisterSubsiteAdminRoutes(
 		group.POST("/redeem-codes/:id/revoke", h.SubsiteAdmin.RevokeRedeemCode)
 
 		group.GET("/orders", h.SubsiteAdmin.ListOrders)
+		group.POST("/orders/:id/refund-review", h.SubsiteAdmin.ReviewOrderRefund)
 
 		group.GET("/commission-ledger", h.SubsiteAdmin.ListCommissionLedger)
 		group.POST("/commission/thaw", h.SubsiteAdmin.ThawDueCommissions)

@@ -118,6 +118,19 @@ export interface PaymentOrder {
   refund_requested_at?: string
   refund_requested_by?: number
   refund_request_reason?: string
+  refund_requested_amount?: number
+  refund_hold_amount?: number
+  refund_fee_rate?: number
+  refund_fee_amount?: number
+  refund_seq?: number
+  subsite_id?: number | null
+  subsite_name?: string
+  subsite_review_status?: 'none' | 'pending_subsite' | 'subsite_approved' | 'subsite_rejected' | 'escalated_to_admin' | string
+  subsite_reviewed_at?: string | null
+  subsite_review_note?: string
+  subsite_review_deadline_at?: string | null
+  user_appealed_at?: string | null
+  user_appeal_reason?: string
   plan_id?: number
   provider_instance_id?: string
 }

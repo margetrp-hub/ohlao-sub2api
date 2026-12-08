@@ -25,6 +25,7 @@ type updateSubsiteAdminConfigRequest struct {
 	CnameTarget  *string                                  `json:"cname_target"`
 	SelfApply    *service.SubsiteSelfApplyConfig          `json:"self_apply"`
 	SelfOperated *service.SubsiteSelfOperatedGlobalConfig `json:"self_operated"`
+	Refund       *service.SubsiteRefundGlobalConfig       `json:"refund"`
 }
 
 type createSubsiteRequest struct {
@@ -114,6 +115,7 @@ func (h *SubsiteHandler) UpdateConfig(c *gin.Context) {
 		CnameTarget:  req.CnameTarget,
 		SelfApply:    req.SelfApply,
 		SelfOperated: req.SelfOperated,
+		Refund:       req.Refund,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)

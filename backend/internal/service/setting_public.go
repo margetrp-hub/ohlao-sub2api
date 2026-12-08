@@ -144,8 +144,8 @@ func buildLoginAgreementRevision(updatedAt string, docs []LoginAgreementDocument
 	return hex.EncodeToString(sum[:])[:16]
 }
 
-// GetFrontendURL 获取前端基础URL（数据库优先，fallback 到配置文件）
-func (s *SettingService) GetFrontendURL(ctx context.Context) string {
+// GetMainFrontendURL 仅读取主站配置的前端基础 URL（忽略分站上下文）。
+func (s *SettingService) GetMainFrontendURL(ctx context.Context) string {
 	if s == nil {
 		return ""
 	}
@@ -159,6 +159,16 @@ func (s *SettingService) GetFrontendURL(ctx context.Context) string {
 		return ""
 	}
 	return s.cfg.Server.FrontendURL
+}
+
+// GetFrontendURL 获取当前站点前端基础URL（活跃分站上下文优先返回分站域名，否则返回主站 URL）
+func (s *SettingService) GetFrontendURL(ctx context.Context) string {
+	if tenant, ok := SubsiteTenantFromContext(ctx); ok && tenant != nil && tenant.IsActive() {
+		if domain := strings.TrimSpace(tenant.Domain); domain != "" {
+			return "https://" + domain
+		}
+	}
+	return s.GetMainFrontendURL(ctx)
 }
 
 // GetPublicSettings 获取公开设置（无需登录）
@@ -413,6 +423,10 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		res.SubsiteSelfApplyEnabled = false
 		res.TeamEnabled = false
 		res.TeamSelfApplyEnabled = false
+		res.SubscriptionEnabled = false
+		res.AffiliateEnabled = false
+		res.LoginAgreementEnabled = false
+		res.LoginAgreementDocuments = nil
 
 		// Strict whitelabel isolation: never fall back to main-site branding,
 		// endpoints, links, or custom menus when subsite fields are blank.

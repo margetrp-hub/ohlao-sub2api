@@ -71,7 +71,22 @@ const (
 	SubsiteSettingKeySelfOperatedDefaultMaxAccount = "subsite_self_operated_default_max_accounts"
 	SubsiteSettingKeySelfOperatedDefaultMaxGroup   = "subsite_self_operated_default_max_groups"
 
+	SubsiteSettingKeyRefundFeeRate     = "subsite_refund_fee_rate"
+	SubsiteSettingKeyRefundReviewHours = "subsite_refund_review_hours"
+	SubsiteDefaultRefundFeeRate        = 0.0
+	SubsiteMaxRefundFeeRate            = 0.50
+	SubsiteDefaultRefundReviewHours    = 48
+	SubsiteMinRefundReviewHours        = 1
+	SubsiteMaxRefundReviewHours        = 168
+
+	SubsiteReviewStatusNone             = "none"
+	SubsiteReviewStatusPendingSubsite   = "pending_subsite"
+	SubsiteReviewStatusSubsiteApproved  = "subsite_approved"
+	SubsiteReviewStatusSubsiteRejected  = "subsite_rejected"
+	SubsiteReviewStatusEscalatedToAdmin = "escalated_to_admin"
+
 	SubsiteDefaultSelfOperatedBalanceFeeRate   = 0.04
+	SubsiteDefaultCommissionFreezeDays         = 7
 	SubsiteDefaultSelfOperatedBonusBaseFeeRate = 0.01
 	SubsiteMaxSelfOperatedFeeRate              = 0.50
 	SubsiteDefaultSelfOperatedMaxAccounts      = 10
@@ -90,6 +105,8 @@ const (
 
 	SubsiteWalletAdjustCreditAvailable = "credit_available"
 	SubsiteWalletAdjustDebitAvailable  = "debit_available"
+	SubsiteWalletAdjustDebitFrozen     = "debit_frozen"
+	SubsiteWalletAdjustAddDebt         = "add_debt"
 	SubsiteWalletAdjustClearDebt       = "clear_debt"
 
 	SubsitePaymentModePlatform   = "platform"

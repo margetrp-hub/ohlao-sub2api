@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"strings"
 	"time"
 
@@ -100,6 +101,7 @@ type postUsageBillingParams struct {
 	SimpleModeKeyRateLimitOnly bool
 	IsSelfOperatedBonusOnly    bool
 	SubsiteSelfOperatedSnap    *SubsiteSelfOperatedSnapshot
+	SubsiteCommissionSnap      *SubsiteBillingResolution
 }
 
 var ErrSimpleModeKeyRateLimitBillingUnavailable = errors.New("simple mode api key rate-limit billing unavailable")
@@ -302,6 +304,29 @@ func resolveUsageBillingPayloadFingerprint(ctx context.Context, requestPayloadHa
 	return ""
 }
 
+func resolveCollectedBillingAmount(actualCost float64, result *UsageBillingApplyResult) float64 {
+	if actualCost <= 0 || math.IsNaN(actualCost) || math.IsInf(actualCost, 0) {
+		return 0
+	}
+	if result == nil || (!result.BalanceOverdrafted && (result.NewBalance == nil || *result.NewBalance >= -1e-9)) {
+		return actualCost
+	}
+	if result.BalanceCollected <= 0 || math.IsNaN(result.BalanceCollected) || math.IsInf(result.BalanceCollected, 0) {
+		return 0
+	}
+	if result.BalanceCollected > actualCost {
+		return actualCost
+	}
+	return result.BalanceCollected
+}
+
+func resolveSelfOperatedBonusOnlyFlag(apiKey *APIKey, snap *SubsiteSelfOperatedSnapshot) bool {
+	if snap != nil && snap.IsSelfOperated && apiKey != nil && apiKey.Group != nil && snap.GroupID == apiKey.Group.ID {
+		return snap.FundingMode == SubsiteFundingModeBonusOnly
+	}
+	return apiKey != nil && apiKey.Group != nil && apiKey.Group.IsSelfOperatedBonusOnly()
+}
+
 func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsageBillingParams) *UsageBillingCommand {
 	if p == nil || p.Cost == nil || p.APIKey == nil || p.User == nil || p.Account == nil {
 		return nil
@@ -474,6 +499,7 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 	}
 
 	if !p.IsSubscriptionBill && p.User != nil && p.APIKey != nil && p.APIKey.GroupID != nil {
+		collectedAmount := resolveCollectedBillingAmount(p.Cost.ActualCost, result)
 		if p.APIKey.Group != nil && p.APIKey.Group.IsSelfOperated() {
 			if (p.Cost.TotalCost > 0 || p.Cost.ActualCost > 0) && deps.subsiteSelfOperatedService != nil {
 				if reqID := strings.TrimSpace(p.RequestID); reqID != "" {
@@ -482,27 +508,47 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 						snap, _ = deps.subsiteSelfOperatedService.ResolveGroupSnapshotForBilling(ctx, p.APIKey, p.User)
 					}
 					if snap != nil {
-						deps.subsiteSelfOperatedService.SettlePostUsage(ctx, snap, SubsiteUsageCommissionInput{
-							RequestID:    reqID,
-							UserID:       p.User.ID,
-							GroupID:      *p.APIKey.GroupID,
-							BilledAmount: p.Cost.ActualCost,
-							TotalTokens:  p.TotalTokens,
-							OccurredAt:   timezone.Now(),
-						}, p.Cost.TotalCost, p.Cost.ActualCost, nil)
+						// P0-2 防套利：若认证扣费按 bonus_only 未扣用户主站余额，严禁后扣按 balance_only 发放真钱分成。
+						if p.IsSelfOperatedBonusOnly && snap.FundingMode != SubsiteFundingModeBonusOnly {
+							snapCopy := *snap
+							snapCopy.FundingMode = SubsiteFundingModeBonusOnly
+							snap = &snapCopy
+						}
+						settleBilled := p.Cost.ActualCost
+						if snap.FundingMode != SubsiteFundingModeBonusOnly {
+							// P0-3 防负透支套利：balance_only 仅按实际从非负余额收回的金额结算 96% 分成。
+							settleBilled = collectedAmount
+						}
+						if snap.FundingMode == SubsiteFundingModeBonusOnly || settleBilled > 0 {
+							deps.subsiteSelfOperatedService.SettlePostUsage(ctx, snap, SubsiteUsageCommissionInput{
+								RequestID:    reqID,
+								UserID:       p.User.ID,
+								GroupID:      *p.APIKey.GroupID,
+								BilledAmount: settleBilled,
+								TotalTokens:  p.TotalTokens,
+								OccurredAt:   timezone.Now(),
+							}, p.Cost.TotalCost, settleBilled, nil)
+						}
 					}
 				}
 			}
-		} else if p.Cost.ActualCost > 0 && deps.subsiteService != nil {
+		} else if collectedAmount > 0 && deps.subsiteService != nil {
 			if reqID := strings.TrimSpace(p.RequestID); reqID != "" {
-				deps.subsiteService.RecordUsageCommission(ctx, SubsiteUsageCommissionInput{
+				commInput := SubsiteUsageCommissionInput{
 					RequestID:    reqID,
 					UserID:       p.User.ID,
 					GroupID:      *p.APIKey.GroupID,
-					BilledAmount: p.Cost.ActualCost,
+					BilledAmount: collectedAmount,
 					TotalTokens:  p.TotalTokens,
 					OccurredAt:   timezone.Now(),
-				})
+				}
+				if p.SubsiteCommissionSnap != nil && subsiteResolutionAllowsCustomRate(p.SubsiteCommissionSnap) {
+					commInput.SnapshotSubsiteID = p.SubsiteCommissionSnap.SubsiteID
+					commInput.SnapshotPlatformBaseRate = p.SubsiteCommissionSnap.PlatformBaseRate
+					commInput.SnapshotEffectiveRate = p.SubsiteCommissionSnap.EffectiveRate
+					commInput.SnapshotFreezeDays = p.SubsiteCommissionSnap.FreezeDays
+				}
+				deps.subsiteService.RecordUsageCommission(ctx, commInput)
 			}
 		}
 	}
@@ -864,7 +910,7 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		cacheTTLOverridden = (result.Usage.CacheCreation5mTokens + result.Usage.CacheCreation1hTokens) > 0
 	}
 
-	multiplier, imageMultiplier, pricingAt := s.recordUsageMultipliers(ctx, apiKey, user, input.PricingAt)
+	multiplier, imageMultiplier, pricingAt, subsiteRes := s.recordUsageMultipliersWithSubsite(ctx, apiKey, user, input.PricingAt)
 	billingModel := s.recordUsageBillingModel(ctx, apiKey, result, input.ChannelUsageFields)
 	cacheStorageCost := s.cacheStorageCost(result, billingModel)
 	ctx = withOpenAIUltrafastContract(ctx, apiKey.Group, result.ServiceTier, result.UpstreamModel, result.Model)
@@ -957,8 +1003,9 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		APIKeyService:              input.APIKeyService,
 		Platform:                   quotaPlatform,
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
-		IsSelfOperatedBonusOnly:    apiKey != nil && apiKey.Group != nil && apiKey.Group.IsSelfOperatedBonusOnly(),
+		IsSelfOperatedBonusOnly:    resolveSelfOperatedBonusOnlyFlag(apiKey, soSnap),
 		SubsiteSelfOperatedSnap:    soSnap,
+		SubsiteCommissionSnap:      subsiteRes,
 	}, s.billingDeps(), s.usageBillingRepo)
 
 	if billingErr != nil {
@@ -974,22 +1021,44 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 // recordUsageMultipliers 返回 token / 图片售价倍率（用户专属 > 分组默认 > 系统默认，token 倍率叠加高峰因子）
 // 与计价时刻；pricingAt 为零值时取当前时刻。
 func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *APIKey, user *User, pricingAt time.Time) (float64, float64, time.Time) {
+	multiplier, imageMultiplier, resolvedAt, _ := s.recordUsageMultipliersWithSubsite(ctx, apiKey, user, pricingAt)
+	return multiplier, imageMultiplier, resolvedAt
+}
+
+func (s *GatewayService) recordUsageMultipliersWithSubsite(ctx context.Context, apiKey *APIKey, user *User, pricingAt time.Time) (float64, float64, time.Time, *SubsiteBillingResolution) {
 	multiplier := 1.0
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
+	var subsiteRes *SubsiteBillingResolution
+	isSubsiteDistribution := false
 	if apiKey.GroupID != nil && apiKey.Group != nil {
 		multiplier = apiKey.Group.RateMultiplier
 		if user != nil {
-			multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, multiplier)
+			if s.subsiteService != nil && !apiKey.Group.IsSelfOperated() {
+				if subRate, res, isSub := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, user.ID, *apiKey.GroupID, multiplier); isSub {
+					multiplier = subRate
+					subsiteRes = res
+					isSubsiteDistribution = true
+				} else {
+					multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, multiplier)
+				}
+			} else {
+				multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, multiplier)
+			}
 		}
 	}
 	// 高峰因子按请求时刻现算，不并入 getUserGroupRateMultiplier，以免污染 user:group 倍率缓存。
 	if pricingAt.IsZero() {
 		pricingAt = requestGroupPricingAt(ctx, timezone.Now())
 	}
-	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, multiplier, pricingAt)
-	return multiplier, imageMultiplier, pricingAt
+	baseMultiplier := multiplier
+	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
+	if isSubsiteDistribution {
+		// P0-5：分站分销用户禁用主站独立生图倍率覆盖，统一按分站售价结算，杜绝底价穿透与倒贴分润。
+		imageMultiplier = baseMultiplier * membershipDiscount(apiKey)
+	}
+	return multiplier, imageMultiplier, pricingAt, subsiteRes
 }
 
 // recordUsageBillingModel 按计费模型来源、composite 规则与无价兜底确定计费模型。

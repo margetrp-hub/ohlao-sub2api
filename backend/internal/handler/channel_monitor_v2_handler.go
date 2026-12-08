@@ -75,7 +75,8 @@ func (h *ChannelMonitorV2Handler) Dimensions(c *gin.Context) {
 		return
 	}
 	admin := channelMonitorV2IsAdmin(c)
-	if !h.scopeFilter(c, &filter, admin) {
+	groupNames, ok := h.scopeFilterWithNames(c, &filter, admin)
+	if !ok {
 		return
 	}
 	result, err := h.service.Dimensions(c.Request.Context(), filter)
@@ -83,9 +84,10 @@ func (h *ChannelMonitorV2Handler) Dimensions(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	// Admin and user share this handler; only non-admin responses strip volume.
+	// Admin and user share this handler; only non-admin responses strip volume and apply subsite display names.
 	if !admin {
 		service.RedactChannelMonitorV2Dimensions(result)
+		applyChannelMonitorV2GroupNamesToDimensions(result, groupNames)
 	}
 	response.Success(c, result)
 }
@@ -141,13 +143,17 @@ func (h *ChannelMonitorV2Handler) matrix(c *gin.Context, admin bool) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	if !h.scopeFilter(c, &filter, admin) {
+	groupNames, ok := h.scopeFilterWithNames(c, &filter, admin)
+	if !ok {
 		return
 	}
 	result, err := h.service.Matrix(c.Request.Context(), filter, groupBy, admin)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
+	}
+	if !admin {
+		applyChannelMonitorV2GroupNamesToMatrix(result, groupNames)
 	}
 	response.Success(c, result)
 }
@@ -191,29 +197,61 @@ func (h *ChannelMonitorV2Handler) users(c *gin.Context, admin bool) {
 }
 
 func (h *ChannelMonitorV2Handler) scopeFilter(c *gin.Context, filter *service.ChannelMonitorV2Filter, admin bool) bool {
+	_, ok := h.scopeFilterWithNames(c, filter, admin)
+	return ok
+}
+
+func (h *ChannelMonitorV2Handler) scopeFilterWithNames(c *gin.Context, filter *service.ChannelMonitorV2Filter, admin bool) (map[int64]string, bool) {
 	if admin {
-		return true
+		return nil, true
 	}
 	if h.apiKeyService == nil {
 		response.Error(c, http.StatusInternalServerError, "channel monitor group authorization unavailable")
-		return false
+		return nil, false
 	}
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok || subject.UserID <= 0 {
 		response.Unauthorized(c, "user not found in context")
-		return false
+		return nil, false
 	}
 	groups, err := h.apiKeyService.GetAvailableGroups(c.Request.Context(), subject.UserID)
 	if err != nil {
 		response.ErrorFrom(c, err)
-		return false
+		return nil, false
 	}
+	acceptLanguage := c.GetHeader("Accept-Language")
 	filter.RestrictGroups = true
 	filter.AllowedGroupIDs = make([]int64, 0, len(groups))
+	groupNames := make(map[int64]string, len(groups))
 	for i := range groups {
 		filter.AllowedGroupIDs = append(filter.AllowedGroupIDs, groups[i].ID)
+		groupNames[groups[i].ID] = groups[i].I18n.LocalizeName(acceptLanguage, groups[i].Name)
 	}
-	return true
+	return groupNames, true
+}
+
+func applyChannelMonitorV2GroupNamesToDimensions(result *service.ChannelMonitorV2Dimensions, names map[int64]string) {
+	if result == nil || len(names) == 0 {
+		return
+	}
+	for i := range result.Groups {
+		if displayName, ok := names[result.Groups[i].ID]; ok && strings.TrimSpace(displayName) != "" {
+			result.Groups[i].Name = displayName
+		}
+	}
+}
+
+func applyChannelMonitorV2GroupNamesToMatrix(result *service.ChannelMonitorV2Matrix, names map[int64]string) {
+	if result == nil || len(names) == 0 {
+		return
+	}
+	for i := range result.Items {
+		if result.Items[i].GroupID != nil {
+			if displayName, ok := names[*result.Items[i].GroupID]; ok && strings.TrimSpace(displayName) != "" {
+				result.Items[i].GroupName = displayName
+			}
+		}
+	}
 }
 
 func (h *ChannelMonitorV2Handler) parseFilter(c *gin.Context) (service.ChannelMonitorV2Filter, bool) {

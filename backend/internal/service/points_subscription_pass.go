@@ -182,6 +182,78 @@ func mergeSubscriptionPassNotes(existing, added string) string {
 	return combined
 }
 
+// resolveEffectiveGameSubsiteTx 从数据库权威读取 users.subsite_id 并校验分站活动开关，
+// 防止通过篡改 Host 绕过分站隔离与活动开关。
+// 返回 (effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err)。
+func resolveEffectiveGameSubsiteTx(ctx context.Context, db *dbent.Client, userID int64, reqSubsiteID *int64) (*int64, bool, bool, error) {
+	var dbSubsite sql.NullInt64
+	if err := pointsOne(ctx, db, `SELECT subsite_id FROM users WHERE id=$1 AND deleted_at IS NULL`, []any{userID}, &dbSubsite); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, false, false, infraerrors.Unauthorized("UNAUTHORIZED", "用户不存在")
+		}
+		return nil, false, false, err
+	}
+	var effective *int64
+	isSubsiteUser := false
+	if dbSubsite.Valid && dbSubsite.Int64 > 0 {
+		sid := dbSubsite.Int64
+		if reqSubsiteID != nil && *reqSubsiteID > 0 && *reqSubsiteID != sid {
+			return nil, true, false, ErrSubsiteAccountMismatch
+		}
+		effective = &sid
+		isSubsiteUser = true
+	} else if reqSubsiteID != nil && *reqSubsiteID > 0 {
+		sid := *reqSubsiteID
+		effective = &sid
+	}
+	if effective == nil {
+		return nil, false, true, nil
+	}
+	var allowed bool
+	err := pointsOne(
+		ctx,
+		db,
+		`SELECT COALESCE(status = 'active' AND allow_game AND game_enabled, false) FROM subsites WHERE id=$1`,
+		[]any{*effective},
+		&allowed,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return effective, isSubsiteUser, false, nil
+	}
+	if err != nil {
+		return effective, isSubsiteUser, false, err
+	}
+	return effective, isSubsiteUser, allowed, nil
+}
+
+func filterRedeemItemsForSubsite(items []PointsRedeemItemConfig, hideSubPass bool) []PointsRedeemItemConfig {
+	if !hideSubPass || len(items) == 0 {
+		return items
+	}
+	out := make([]PointsRedeemItemConfig, 0, len(items))
+	for _, it := range items {
+		if normalizePointsRedeemKind(it.Kind) == PointsRedeemKindSubscriptionPass {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+func filterLotteryPrizesForSubsite(prizes []LotteryPrizeConfig, hideSubPass bool) []LotteryPrizeConfig {
+	if !hideSubPass || len(prizes) == 0 {
+		return prizes
+	}
+	out := make([]LotteryPrizeConfig, 0, len(prizes))
+	for _, p := range prizes {
+		if strings.EqualFold(strings.TrimSpace(p.Kind), LotteryPrizeKindSubscriptionPass) {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
 // grantSubscriptionPassTx 在事务内原子授予或叠加续期指定订阅分组的 X 小时使用权。
 func grantSubscriptionPassTx(ctx context.Context, db *dbent.Client, userID, groupID int64, durationHours int, note string) (string, time.Time, error) {
 	if userID <= 0 || groupID <= 0 || durationHours < 1 || durationHours > 8760 {
@@ -189,7 +261,8 @@ func grantSubscriptionPassTx(ctx context.Context, db *dbent.Client, userID, grou
 	}
 
 	var userDisabled bool
-	err := pointsOne(ctx, db, `SELECT COALESCE(status<>'active' OR deleted_at IS NOT NULL, false) FROM users WHERE id=$1`, []any{userID}, &userDisabled)
+	var userSubsiteID sql.NullInt64
+	err := pointsOne(ctx, db, `SELECT COALESCE(status<>'active' OR deleted_at IS NOT NULL, false), subsite_id FROM users WHERE id=$1`, []any{userID}, &userDisabled, &userSubsiteID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", time.Time{}, infraerrors.Unauthorized("UNAUTHORIZED", "用户不存在")
 	}
@@ -198,6 +271,9 @@ func grantSubscriptionPassTx(ctx context.Context, db *dbent.Client, userID, grou
 	}
 	if userDisabled {
 		return "", time.Time{}, infraerrors.Forbidden("POINTS_USER_DISABLED", "账号状态异常，无法发放订阅权益")
+	}
+	if userSubsiteID.Valid && userSubsiteID.Int64 > 0 {
+		return "", time.Time{}, infraerrors.Forbidden("SUBSITE_SUBSCRIPTION_NOT_ALLOWED", "分站账号暂不支持兑换主站订阅通行证")
 	}
 
 	var groupName, subType, groupStatus string
@@ -309,6 +385,10 @@ func (s *UsageService) GetPointsRedeemCatalog(ctx context.Context, userID int64,
 	}
 	var out *PointsRedeemCatalogView
 	err := s.pointsReadTransaction(ctx, func(db *dbent.Client) error {
+		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if err != nil {
+			return err
+		}
 		policy, err := readLotteryPolicyTx(ctx, db)
 		if err != nil {
 			return err
@@ -324,8 +404,9 @@ func (s *UsageService) GetPointsRedeemCatalog(ctx context.Context, userID int64,
 		if tableExistsTx(ctx, db, "user_points_redemptions") {
 			_ = pointsOne(ctx, db, `SELECT COUNT(*) FROM user_points_redemptions WHERE user_id=$1 AND day=$2::date`, []any{userID, day}, &todayCount)
 		}
+		inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
 		available := policy.RedeemEnabled
-		if subsiteID != nil && *subsiteID > 0 && !policy.AllowSubsiteUsers {
+		if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 			available = false
 		}
 		remaining := policy.RedeemDailyLimit - todayCount
@@ -339,7 +420,7 @@ func (s *UsageService) GetPointsRedeemCatalog(ctx context.Context, userID int64,
 			RedeemTodayCount:     todayCount,
 			RedeemRemainingToday: remaining,
 			Balance:              balance,
-			Items:                policy.RedeemItems,
+			Items:                filterRedeemItemsForSubsite(policy.RedeemItems, inSubsite),
 		}
 		return nil
 	})

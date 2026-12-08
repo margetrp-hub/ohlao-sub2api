@@ -96,6 +96,8 @@ export const adminPaymentAPI = {
     start_date?: string
     end_date?: string
     order_type?: string
+    subsite_id?: number
+    subsite_review_status?: string
   }) {
     return apiClient.get<BasePaginationResponse<PaymentOrder>>('/admin/payment/orders', { params })
   },
@@ -123,6 +125,11 @@ export const adminPaymentAPI = {
   /** Query and finalize a pending refund */
   queryRefund(id: number) {
     return apiClient.post<RefundResult>(`/admin/payment/orders/${id}/refund/query`)
+  },
+
+  /** Reject a pending refund request and release held balance */
+  rejectRefundRequest(id: number, data: { reason: string }) {
+    return apiClient.post(`/admin/payment/orders/${id}/refund/reject`, data)
   },
 
   // ==================== Channels ====================

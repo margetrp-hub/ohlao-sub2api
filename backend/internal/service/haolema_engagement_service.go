@@ -114,6 +114,12 @@ func subsiteFilterSQL(alias string, subsiteID *int64, argIdx int) (string, []any
 }
 
 func buildGameEngagementTx(ctx context.Context, db *dbent.Client, userID int64, subsiteID *int64, now time.Time) (*GameEngagementView, error) {
+	effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+	if err != nil {
+		return nil, err
+	}
+	subsiteID = effectiveSubsiteID
+	inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
 	day := pointsDay(now)
 	weekKey := gameWeekKey(now)
 	policy, err := readLotteryPolicyTx(ctx, db)
@@ -221,7 +227,7 @@ func buildGameEngagementTx(ctx context.Context, db *dbent.Client, userID int64, 
 	}
 
 	redeemAvailable := policy.RedeemEnabled
-	if subsiteID != nil && *subsiteID > 0 && !policy.AllowSubsiteUsers {
+	if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 		redeemAvailable = false
 	}
 	redeemRemaining := policy.RedeemDailyLimit - redeemTodayCount
@@ -291,7 +297,7 @@ func buildGameEngagementTx(ctx context.Context, db *dbent.Client, userID int64, 
 		RedeemDailyLimit:     policy.RedeemDailyLimit,
 		RedeemTodayCount:     redeemTodayCount,
 		RedeemRemainingToday: redeemRemaining,
-		RedeemItems:          policy.RedeemItems,
+		RedeemItems:          filterRedeemItemsForSubsite(policy.RedeemItems, inSubsite),
 	}, nil
 }
 
@@ -357,13 +363,19 @@ func (s *UsageService) SubmitPracticeScore(ctx context.Context, userID int64, su
 	now := time.Now()
 	day := pointsDay(now)
 	weekKey := gameWeekKey(now)
-	var subArg any
-	if subsiteID != nil && *subsiteID > 0 {
-		subArg = *subsiteID
-	}
-
 	var resp *QuestActionResponse
 	err := s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, func(db *dbent.Client) error {
+		effectiveSubsiteID, _, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if err != nil {
+			return err
+		}
+		if effectiveSubsiteID != nil && !subsiteGameEnabled {
+			return infraerrors.Forbidden("game_disabled", "当前分站暂未开放活动中心")
+		}
+		var subArg any
+		if effectiveSubsiteID != nil && *effectiveSubsiteID > 0 {
+			subArg = *effectiveSubsiteID
+		}
 		if _, err := db.ExecContext(ctx, `
 			INSERT INTO user_game_practice_scores(user_id, subsite_id, week_key, week_best, all_time_best, updated_at)
 			VALUES($1, $2, $3, $4, $4, NOW())
@@ -420,6 +432,13 @@ func (s *UsageService) ClaimBossPokeEasterEgg(ctx context.Context, userID int64,
 	day := pointsDay(now)
 	var resp *QuestActionResponse
 	err := s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, func(db *dbent.Client) error {
+		effectiveSubsiteID, _, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if err != nil {
+			return err
+		}
+		if effectiveSubsiteID != nil && !subsiteGameEnabled {
+			return infraerrors.Forbidden("game_disabled", "当前分站暂未开放活动中心")
+		}
 		awarded, alreadyDone, bal, err := claimDailyQuestPointsTx(
 			ctx, db, userID, day, QuestKeyBossPoke,
 			"摸老板解压彩蛋每日奖励",
@@ -452,14 +471,20 @@ func (s *UsageService) SendStationKudos(ctx context.Context, userID int64, subsi
 	}
 	now := time.Now()
 	day := pointsDay(now)
-	var subArg any
-	if subsiteID != nil && *subsiteID > 0 {
-		subArg = *subsiteID
-	}
-
 	var resp *QuestActionResponse
 	err := s.pointsTransactionForKeys(ctx, []string{pointsUserLockKey(userID)}, func(db *dbent.Client) error {
-		siteWhere, siteArgs := subsiteFilterSQL("", subsiteID, 2)
+		effectiveSubsiteID, _, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if err != nil {
+			return err
+		}
+		if effectiveSubsiteID != nil && !subsiteGameEnabled {
+			return infraerrors.Forbidden("game_disabled", "当前分站暂未开放活动中心")
+		}
+		var subArg any
+		if effectiveSubsiteID != nil && *effectiveSubsiteID > 0 {
+			subArg = *effectiveSubsiteID
+		}
+		siteWhere, siteArgs := subsiteFilterSQL("", effectiveSubsiteID, 2)
 		args := append([]any{targetUserID}, siteArgs...)
 		var exists bool
 		if err := pointsOne(ctx, db, `SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND deleted_at IS NULL AND `+siteWhere+`)`, args, &exists); err != nil {
@@ -522,6 +547,11 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 	var resp *PointsRedeemResponse
 	var grantedGroupID int64
 	err := s.pointsTransactionForKeys(ctx, lockKeys, func(db *dbent.Client) error {
+		effectiveSubsiteID, isSubsiteUser, subsiteGameEnabled, err := resolveEffectiveGameSubsiteTx(ctx, db, userID, subsiteID)
+		if err != nil {
+			return err
+		}
+		inSubsite := isSubsiteUser || (effectiveSubsiteID != nil && *effectiveSubsiteID > 0)
 		policy, err := readLotteryPolicyTx(ctx, db)
 		if err != nil {
 			return err
@@ -529,7 +559,7 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 		if !policy.RedeemEnabled {
 			return infraerrors.Conflict("redeem_disabled", "积分直兑功能暂未开放")
 		}
-		if subsiteID != nil && *subsiteID > 0 && !policy.AllowSubsiteUsers {
+		if inSubsite && (!policy.AllowSubsiteUsers || !subsiteGameEnabled) {
 			return infraerrors.Forbidden("lottery_subsite_disabled", "当前分站暂未开放积分直兑")
 		}
 		var picked *PointsRedeemItemConfig
@@ -543,6 +573,9 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 			return infraerrors.BadRequest("INVALID_REDEEM_ITEM", "兑换档位不存在或已下线")
 		}
 		itemKind := normalizePointsRedeemKind(picked.Kind)
+		if inSubsite && itemKind == PointsRedeemKindSubscriptionPass {
+			return infraerrors.Forbidden("SUBSITE_SUBSCRIPTION_NOT_ALLOWED", "分站账号暂不支持兑换主站订阅通行证")
+		}
 
 		accountID, err := pointsUserAccount(ctx, db, userID, true)
 		if err != nil {
@@ -582,8 +615,8 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 
 		redeemID := uuid.NewString()
 		var subArg any
-		if subsiteID != nil && *subsiteID > 0 {
-			subArg = *subsiteID
+		if effectiveSubsiteID != nil && *effectiveSubsiteID > 0 {
+			subArg = *effectiveSubsiteID
 		}
 
 		var rewardUSD float64

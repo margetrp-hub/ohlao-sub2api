@@ -213,6 +213,10 @@ func TestRedeemPointsForBalance_SubscriptionPassAtomicAndInvalidatesCache(t *tes
 	mock.ExpectBegin()
 	mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WithArgs(sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WithArgs(sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 0))
+	// resolveEffectiveGameSubsiteTx
+	mock.ExpectQuery(`SELECT subsite_id FROM users WHERE id=\$1 AND deleted_at IS NULL`).
+		WithArgs(int64(7)).
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id"}).AddRow(nil))
 	// readLotteryPolicyTx + enrich
 	mock.ExpectQuery(`SELECT COALESCE\(\(SELECT value FROM settings WHERE key=\$1\),''\)`).
 		WithArgs(SettingKeyLotteryPolicy).
@@ -230,7 +234,7 @@ func TestRedeemPointsForBalance_SubscriptionPassAtomicAndInvalidatesCache(t *tes
 	// pointsBalance
 	mock.ExpectQuery(`SELECT COALESCE\(SUM\(points\),0\) FROM user_points_entries`).WithArgs("acct-7").WillReturnRows(sqlmock.NewRows([]string{"bal"}).AddRow(int64(50)))
 	// grantSubscriptionPassTx
-	mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\) FROM users WHERE id=\$1`).WithArgs(int64(7)).WillReturnRows(sqlmock.NewRows([]string{"disabled"}).AddRow(false))
+	mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\), subsite_id FROM users WHERE id=\$1`).WithArgs(int64(7)).WillReturnRows(sqlmock.NewRows([]string{"disabled", "subsite_id"}).AddRow(false, nil))
 	mock.ExpectQuery(`SELECT name, COALESCE\(subscription_type,''\), COALESCE\(status,''\) FROM groups WHERE id=\$1`).WithArgs(int64(136)).WillReturnRows(sqlmock.NewRows([]string{"name", "sub_type", "status"}).AddRow("活动专属", SubscriptionTypeSubscription, StatusActive))
 	mock.ExpectQuery(`SELECT id, COALESCE\(status,''\), expires_at, COALESCE\(notes,''\) FROM user_subscriptions`).WithArgs(int64(7), int64(136)).WillReturnRows(sqlmock.NewRows([]string{"id", "status", "expires_at", "notes"}))
 	mock.ExpectQuery(`INSERT INTO user_subscriptions`).WithArgs(int64(7), int64(136), 24, sqlmock.AnyArg()).WillReturnRows(sqlmock.NewRows([]string{"expires_at"}).AddRow(exp))
@@ -240,6 +244,7 @@ func TestRedeemPointsForBalance_SubscriptionPassAtomicAndInvalidatesCache(t *tes
 	// new balance
 	mock.ExpectQuery(`SELECT COALESCE\(SUM\(points\),0\) FROM user_points_entries`).WithArgs("acct-7").WillReturnRows(sqlmock.NewRows([]string{"bal"}).AddRow(int64(30)))
 	// buildGameEngagementTx
+	mock.ExpectQuery(`SELECT subsite_id FROM users WHERE id=\$1 AND deleted_at IS NULL`).WithArgs(int64(7)).WillReturnRows(sqlmock.NewRows([]string{"subsite_id"}).AddRow(nil))
 	mock.ExpectQuery(`SELECT COALESCE\(\(SELECT value FROM settings WHERE key=\$1\),''\)`).WithArgs(SettingKeyLotteryPolicy).WillReturnRows(sqlmock.NewRows([]string{"val"}).AddRow(policyJSON))
 	mock.ExpectQuery(`SELECT id, name, COALESCE\(subscription_type,''\), COALESCE\(status,''\) FROM groups`).WithArgs(sqlmock.AnyArg()).WillReturnRows(sqlmock.NewRows([]string{"id", "name", "sub_type", "status"}).AddRow(int64(136), "活动专属", SubscriptionTypeSubscription, StatusActive))
 	mock.ExpectQuery(`SELECT COALESCE\(\(SELECT value FROM settings WHERE key='ohlao_points_policy'\),''\)`).WillReturnRows(sqlmock.NewRows([]string{"val"}).AddRow(""))
@@ -301,6 +306,9 @@ func TestDrawLottery_SubscriptionPassGrantsAndInvalidatesCache(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WithArgs(sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WithArgs(sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery(`SELECT subsite_id FROM users WHERE id=\$1 AND deleted_at IS NULL`).
+		WithArgs(int64(7)).
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id"}).AddRow(nil))
 	mock.ExpectQuery(`SELECT COALESCE\(\(SELECT value FROM settings WHERE key=\$1\),''\)`).
 		WithArgs(SettingKeyLotteryPolicy).
 		WillReturnRows(sqlmock.NewRows([]string{"val"}).AddRow(policyJSON))
@@ -317,7 +325,7 @@ func TestDrawLottery_SubscriptionPassGrantsAndInvalidatesCache(t *testing.T) {
 	mock.ExpectQuery(`SELECT to_regclass`).WithArgs("user_points_redemptions").WillReturnRows(sqlmock.NewRows([]string{"reg"}).AddRow(nil))
 	mock.ExpectQuery(`SELECT results_json FROM user_lottery_draws`).WithArgs(int64(7)).WillReturnRows(sqlmock.NewRows([]string{"results_json"}))
 	// grantSubscriptionPassTx
-	mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\) FROM users WHERE id=\$1`).WithArgs(int64(7)).WillReturnRows(sqlmock.NewRows([]string{"disabled"}).AddRow(false))
+	mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\), subsite_id FROM users WHERE id=\$1`).WithArgs(int64(7)).WillReturnRows(sqlmock.NewRows([]string{"disabled", "subsite_id"}).AddRow(false, nil))
 	mock.ExpectQuery(`SELECT name, COALESCE\(subscription_type,''\), COALESCE\(status,''\) FROM groups WHERE id=\$1`).WithArgs(int64(136)).WillReturnRows(sqlmock.NewRows([]string{"name", "sub_type", "status"}).AddRow("活动专属", SubscriptionTypeSubscription, StatusActive))
 	mock.ExpectQuery(`SELECT id, COALESCE\(status,''\), expires_at, COALESCE\(notes,''\) FROM user_subscriptions`).WithArgs(int64(7), int64(136)).WillReturnRows(sqlmock.NewRows([]string{"id", "status", "expires_at", "notes"}))
 	mock.ExpectQuery(`INSERT INTO user_subscriptions`).WithArgs(int64(7), int64(136), 12, sqlmock.AnyArg()).WillReturnRows(sqlmock.NewRows([]string{"expires_at"}).AddRow(exp))

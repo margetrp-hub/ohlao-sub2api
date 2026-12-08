@@ -265,6 +265,7 @@ func (s *BatchImageSettlementService) recordUsageLog(ctx context.Context, job *B
 		UserID:                job.UserID,
 		APIKeyID:              *job.APIKeyID,
 		AccountID:             *job.AccountID,
+		GroupID:               job.GroupID,
 		RequestID:             strings.TrimSpace(requestID),
 		Model:                 job.Model,
 		RequestedModel:        job.Model,
@@ -289,11 +290,40 @@ func (s *BatchImageSettlementService) recordUsageLog(ctx context.Context, job *B
 }
 
 func (s *BatchImageSettlementService) recordSubsiteCommission(ctx context.Context, job *BatchImageJob, actualCost float64, requestID string, occurredAt time.Time) {
-	if s == nil || s.SubsiteService == nil || s.APIKeyRepo == nil || job == nil || job.APIKeyID == nil || *job.APIKeyID <= 0 || actualCost <= 0 {
+	if s == nil || s.SubsiteService == nil || job == nil || actualCost <= 0 {
 		return
 	}
 	reqID := strings.TrimSpace(requestID)
 	if reqID == "" {
+		return
+	}
+	// P0-6：优先严格消费提交时持久化的分站定价快照，严禁回查 API Key 当前分组与结算时刻实时倍率。
+	if job.ImageRateIndependent {
+		return
+	}
+	if job.SubsiteID != nil && *job.SubsiteID > 0 && job.GroupID != nil && *job.GroupID > 0 &&
+		job.SubsitePlatformBaseRate != nil && *job.SubsitePlatformBaseRate > 0 &&
+		job.SubsiteEffectiveRate != nil && *job.SubsiteEffectiveRate > 0 {
+		freezeDays := SubsiteDefaultCommissionFreezeDays
+		if sub, err := s.SubsiteService.repo.GetSubsiteByID(ctx, *job.SubsiteID); err == nil && sub != nil {
+			freezeDays = sub.CommissionFreezeDays
+		}
+		s.SubsiteService.RecordUsageCommission(ctx, SubsiteUsageCommissionInput{
+			RequestID:                reqID,
+			UserID:                   job.UserID,
+			GroupID:                  *job.GroupID,
+			BilledAmount:             actualCost,
+			TotalTokens:              0,
+			OccurredAt:               occurredAt,
+			SnapshotSubsiteID:        *job.SubsiteID,
+			SnapshotPlatformBaseRate: *job.SubsitePlatformBaseRate,
+			SnapshotEffectiveRate:    *job.SubsiteEffectiveRate,
+			SnapshotFreezeDays:       freezeDays,
+		})
+		return
+	}
+	// 兼容旧历史任务（迁移前提交、无快照列）
+	if s.APIKeyRepo == nil || job.APIKeyID == nil || *job.APIKeyID <= 0 {
 		return
 	}
 	apiKey, err := s.APIKeyRepo.GetByID(ctx, *job.APIKeyID)

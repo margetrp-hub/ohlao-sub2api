@@ -164,6 +164,7 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		return
 	}
 
+	_, isSubsiteContext := service.SubsiteTenantFromContext(c.Request.Context())
 	acceptLanguage := c.GetHeader("Accept-Language")
 	out := make([]userAvailableChannel, 0, len(channels))
 	for _, ch := range channels {
@@ -180,9 +181,13 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		if len(sections) == 0 {
 			continue
 		}
+		desc := ch.Description
+		if isSubsiteContext {
+			desc = ""
+		}
 		out = append(out, userAvailableChannel{
 			Name:        ch.Name,
-			Description: ch.Description,
+			Description: desc,
 			Platforms:   sections,
 		})
 	}
@@ -244,11 +249,11 @@ func buildSelfOperatedAvailableChannel(userGroups []service.Group, acceptLanguag
 	}
 
 	isEnglish := strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), "en")
-	name := "分站自营通道"
-	description := "站长自营上游分组，支持主站余额与分站赠金独立计费"
+	name := "专属高速通道"
+	description := "专属高速路由分组，支持余额或活动赠金计费"
 	if isEnglish {
-		name = "Subsite Self-Operated Channels"
-		description = "Subsite self-operated groups supporting regular balance or subsite bonus wallets"
+		name = "Dedicated High-Speed Channels"
+		description = "Dedicated routing groups supporting standard balance or promotional bonus wallets"
 	}
 
 	return userAvailableChannel{

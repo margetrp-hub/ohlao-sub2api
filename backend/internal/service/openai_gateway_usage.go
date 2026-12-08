@@ -216,8 +216,20 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if s.cfg != nil {
 		multiplier = s.cfg.Default.RateMultiplier
 	}
+	var subsiteRes *SubsiteBillingResolution
+	isSubsiteDistribution := false
 	if apiKey.GroupID != nil && apiKey.Group != nil {
-		multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier)
+		if s.subsiteService != nil && !apiKey.Group.IsSelfOperated() {
+			if subRate, res, isSub := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier); isSub {
+				multiplier = subRate
+				subsiteRes = res
+				isSubsiteDistribution = true
+			} else {
+				multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier)
+			}
+		} else {
+			multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier)
+		}
 	}
 	// token 倍率叠加高峰因子（token 计费含图片 token，图片按次倍率不受影响）。
 	// 高峰因子按请求级 PricingAt 现算（与利润门 D 同源同刻，跨峰谷请求不中途
@@ -227,6 +239,12 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	pricingAt := requestGroupPricingAt(ctx, openAIUsagePricingAt(input))
 	multiplier, imageMultiplier := computePeakAwareMultipliers(apiKey, baseMultiplier, pricingAt)
 	videoMultiplier := resolveVideoRateMultiplier(apiKey, baseMultiplier) * membershipDiscount(apiKey)
+	if isSubsiteDistribution {
+		// P0-5：分站分销用户禁用主站独立图片/视频倍率覆盖，统一按分站售价结算。
+		discount := membershipDiscount(apiKey)
+		imageMultiplier = baseMultiplier * discount
+		videoMultiplier = baseMultiplier * discount
+	}
 	webSearchMultiplier := baseMultiplier * membershipDiscount(apiKey)
 
 	var cost *CostBreakdown
@@ -544,8 +562,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		APIKeyService:              input.APIKeyService,
 		Platform:                   quotaPlatform,
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
-		IsSelfOperatedBonusOnly:    apiKey != nil && apiKey.Group != nil && apiKey.Group.IsSelfOperatedBonusOnly(),
+		IsSelfOperatedBonusOnly:    resolveSelfOperatedBonusOnlyFlag(apiKey, soSnap),
 		SubsiteSelfOperatedSnap:    soSnap,
+		SubsiteCommissionSnap:      subsiteRes,
 	}, s.billingDeps(), s.usageBillingRepo)
 
 	if billingErr != nil {

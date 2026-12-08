@@ -9,6 +9,7 @@ import {
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { apiClient } from '@/api/client'
 import { useSubsiteWorkspaceAccess } from '@/composables/useSubsiteWorkspaceAccess'
 import {
   pearlDark,
@@ -54,15 +55,32 @@ const liveModels = ref<PlazaSearchEntry[]>([])
 
 let plazaCache: PlazaSearchEntry[] | null = null
 let plazaPromise: Promise<PlazaSearchEntry[]> | null = null
+let plazaCacheScopeKey = ''
+
+function currentPlazaScopeKey(): string {
+  return `${auth.user?.id ?? 0}:${app.subsiteId}:${app.cachedPublicSettings?.model_plaza_enabled ? 1 : 0}`
+}
 
 function loadPlazaModels(): Promise<PlazaSearchEntry[]> {
+  if (app.cachedPublicSettings?.model_plaza_enabled === false) {
+    plazaCache = []
+    return Promise.resolve([])
+  }
+  const scopeKey = currentPlazaScopeKey()
+  if (plazaCacheScopeKey !== scopeKey) {
+    plazaCache = null
+    plazaPromise = null
+    plazaCacheScopeKey = scopeKey
+  }
   if (plazaCache) return Promise.resolve(plazaCache)
   if (plazaPromise) return plazaPromise
-  if (typeof fetch !== 'function') return Promise.resolve([])
-  plazaPromise = fetch('/api/v1/model-plaza?timezone=Asia%2FShanghai', { headers: { Accept: 'application/json' } })
-    .then(res => (res.ok ? res.json() : null))
-    .then(json => {
-      const groups = (json?.data?.groups || json?.groups || []) as Array<{
+  plazaPromise = apiClient
+    .get<{ groups?: Array<{ platform?: string; rate_multiplier?: number; models?: Array<string | { model?: string; id?: string; name?: string }> }> }>('/model-plaza', {
+      params: { timezone: 'Asia/Shanghai' },
+    })
+    .then(res => {
+      const payload = res.data as unknown as { data?: { groups?: unknown[] }; groups?: unknown[] }
+      const groups = (payload?.data?.groups || payload?.groups || []) as Array<{
         platform?: string
         rate_multiplier?: number
         models?: Array<string | { model?: string; id?: string; name?: string }>
@@ -91,6 +109,15 @@ function loadPlazaModels(): Promise<PlazaSearchEntry[]> {
     .catch(() => [])
   return plazaPromise
 }
+
+watch(
+  () => [auth.user?.id ?? 0, app.subsiteId],
+  () => {
+    plazaCache = null
+    plazaPromise = null
+    liveModels.value = []
+  },
+)
 
 const commands = computed<CommandItem[]>(() => {
   const zh = isZh.value
@@ -134,13 +161,23 @@ const commands = computed<CommandItem[]>(() => {
       : []),
     { id: 'user-dash', label: zh ? '个人工作台' : 'User Dashboard', hint: '/dashboard', group: 'user', keywords: 'dashboard home workbench 工作台 总览 首页', icon: Gauge, run: go('/dashboard') },
     { id: 'user-keys', label: zh ? 'API 密钥管理' : 'API Keys', hint: '/keys', group: 'user', keywords: 'keys token api 密钥 接入', icon: KeyRound, run: go('/keys') },
-    { id: 'user-plaza', label: zh ? '模型广场与比价' : 'Model Plaza', hint: '/model-plaza', group: 'user', keywords: 'models plaza pricing catalog 模型 广场 价格 比价', icon: Sparkles, run: go('/model-plaza') },
-    { id: 'user-monitor', label: zh ? '渠道健康监控' : 'Channel Monitor', hint: '/monitor', group: 'user', keywords: 'monitor channel status 渠道 监控 状态', icon: Activity, run: go('/monitor') },
+    ...(app.cachedPublicSettings?.model_plaza_enabled !== false
+      ? [{ id: 'user-plaza', label: zh ? '模型广场与比价' : 'Model Plaza', hint: '/model-plaza', group: 'user' as const, keywords: 'models plaza pricing catalog 模型 广场 价格 比价', icon: Sparkles, run: go('/model-plaza') }]
+      : []),
+    ...(app.cachedPublicSettings?.channel_monitor_enabled !== false
+      ? [{ id: 'user-monitor', label: zh ? '渠道健康监控' : 'Channel Monitor', hint: '/monitor', group: 'user' as const, keywords: 'monitor channel status 渠道 监控 状态', icon: Activity, run: go('/monitor') }]
+      : []),
     { id: 'user-usage', label: zh ? '我的使用记录' : 'My Usage', hint: '/usage', group: 'user', keywords: 'usage history tokens 用量 明细 消耗', icon: Layers3, run: go('/usage') },
-    { id: 'user-purchase', label: zh ? '余额充值 / 订阅' : 'Top Up & Plans', hint: '/purchase', group: 'user', keywords: 'purchase recharge billing topup 充值 购买 订阅 钱包', icon: CreditCard, run: go('/purchase') },
+    ...(app.cachedPublicSettings?.payment_enabled !== false
+      ? [{ id: 'user-purchase', label: zh ? (app.isSubsite ? '余额充值' : '余额充值 / 订阅') : (app.isSubsite ? 'Top Up Balance' : 'Top Up & Plans'), hint: '/purchase', group: 'user' as const, keywords: 'purchase recharge billing topup 充值 购买 订阅 钱包', icon: CreditCard, run: go('/purchase') }]
+      : []),
     { id: 'user-redeem', label: zh ? '兑换码中心' : 'Redeem Code', hint: '/redeem', group: 'user', keywords: 'redeem cdk code 兑换码 卡密', icon: Wallet, run: go('/redeem') },
-    { id: 'user-game', label: zh ? '活动中心 · 深夜网吧与幸运转盘' : 'Activity Hub & Lucky Wheel', hint: '/activities/game', group: 'user', keywords: 'game haolema wheel lottery 活动 网吧 薅乐马 转盘 抽奖 积分', icon: Sparkles, run: go('/activities/game') },
-    { id: 'user-studio', label: zh ? 'AI 创作工坊' : 'AI Studio', hint: '/studio', group: 'user', keywords: 'studio image video canvas 创作 工坊 画图 视频', icon: Palette, run: go('/studio') },
+    ...(app.cachedPublicSettings?.game_enabled !== false
+      ? [{ id: 'user-game', label: zh ? '活动中心 · 深夜网吧与幸运转盘' : 'Activity Hub & Lucky Wheel', hint: '/activities/game', group: 'user' as const, keywords: 'game haolema wheel lottery 活动 网吧 薅乐马 转盘 抽奖 积分', icon: Sparkles, run: go('/activities/game') }]
+      : []),
+    ...(app.cachedPublicSettings?.studio_enabled !== false
+      ? [{ id: 'user-studio', label: zh ? 'AI 创作工坊' : 'AI Studio', hint: '/studio', group: 'user' as const, keywords: 'studio image video canvas 创作 工坊 画图 视频', icon: Palette, run: go('/studio') }]
+      : []),
     ...(app.ticketEnabled
       ? [{ id: 'user-tickets', label: zh ? '工单中心' : 'My Tickets', hint: '/tickets', group: 'user' as const, keywords: 'ticket support feedback 工单 客服 反馈', icon: MessageSquare, run: go('/tickets') }]
       : []),

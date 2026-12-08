@@ -163,6 +163,12 @@ func (s *PaymentService) validateOrderInput(ctx context.Context, req CreateOrder
 }
 
 func (s *PaymentService) validateSubOrder(ctx context.Context, req CreateOrderRequest) (*dbent.SubscriptionPlan, error) {
+	if _, isSubsite := SubsiteTenantFromContext(ctx); isSubsite {
+		return nil, infraerrors.Forbidden("SUBSITE_SUBSCRIPTION_NOT_ALLOWED", "subscription plans are not available on subsites")
+	}
+	if s.IsSubsiteDownstreamUser(ctx, req.UserID) {
+		return nil, infraerrors.Forbidden("SUBSITE_SUBSCRIPTION_NOT_ALLOWED", "subscription plans are not available for subsite users")
+	}
 	if req.PlanID == 0 {
 		return nil, infraerrors.BadRequest("INVALID_INPUT", "subscription order requires a plan")
 	}
@@ -935,6 +941,17 @@ func (s *PaymentService) AdminListOrders(ctx context.Context, userID int64, p Or
 			paymentorder.UserEmailContainsFold(p.Keyword),
 			paymentorder.UserNameContainsFold(p.Keyword),
 		))
+	}
+	if (p.SubsiteID != nil && *p.SubsiteID > 0) || strings.TrimSpace(p.SubsiteReviewStatus) != "" {
+		var sid int64
+		if p.SubsiteID != nil {
+			sid = *p.SubsiteID
+		}
+		ids := s.queryOrderIDsBySubsiteFilter(ctx, sid, p.SubsiteReviewStatus)
+		if len(ids) == 0 {
+			return []*dbent.PaymentOrder{}, 0, nil
+		}
+		q = q.Where(paymentorder.IDIn(ids...))
 	}
 	total, err := q.Clone().Count(ctx)
 	if err != nil {

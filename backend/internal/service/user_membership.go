@@ -266,6 +266,10 @@ func (s *UsageService) SaveMembershipTiers(ctx context.Context, tiers []Membersh
 // Request-local key copies carry the exact tier through group fallback and async
 // billing. Auth-cache objects and supplier/account cost multipliers stay untouched.
 func membershipDiscount(key *APIKey) float64 {
+	// 分站自营分组由站长独立定价并按 4% 平台服务费结算，站长本人调用也不得叠乘主站拿货折。
+	if key != nil && key.Group != nil && key.Group.IsSelfOperated() {
+		return 1
+	}
 	if key != nil && key.Membership != nil {
 		return key.Membership.Discount
 	}

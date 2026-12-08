@@ -140,12 +140,16 @@ type SubsiteBillingResolution struct {
 }
 
 type SubsiteUsageCommissionInput struct {
-	RequestID    string
-	UserID       int64
-	GroupID      int64
-	BilledAmount float64
-	TotalTokens  int64
-	OccurredAt   time.Time
+	RequestID                string
+	UserID                   int64
+	GroupID                  int64
+	BilledAmount             float64
+	TotalTokens              int64
+	OccurredAt               time.Time
+	SnapshotSubsiteID        int64
+	SnapshotPlatformBaseRate float64
+	SnapshotEffectiveRate    float64
+	SnapshotFreezeDays       int
 }
 
 // --- User Attribution & Login Isolation ---
@@ -200,15 +204,26 @@ func (s *SubsiteService) BindNewUserToSubsite(ctx context.Context, userID, subsi
 	}
 }
 
-// ValidateLoginTenant enforces site login isolation on subsite domains:
-// only downstream users belonging to the active subsite or the subsite owner
-// themselves may authenticate on that subsite's custom domain.
+// ValidateLoginTenant enforces site login & request tenant isolation:
+// 1. On a subsite domain: only active subsite downstream users or the subsite owner may access.
+// 2. On the main-site domain: downstream users bound to a subsite (users.subsite_id > 0) may not
+//    log in or present a JWT on the main site (admins and subsite owners have subsite_id = NULL).
 func (s *SubsiteService) ValidateLoginTenant(ctx context.Context, user *User) error {
 	if s == nil || user == nil || user.ID <= 0 {
 		return nil
 	}
 	tenant, ok := SubsiteTenantFromContext(ctx)
 	if !ok || tenant == nil {
+		if user.IsAdmin() {
+			return nil
+		}
+		sid, err := s.GetUserSubsiteID(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		if sid > 0 {
+			return ErrSubsiteAccountMismatch
+		}
 		return nil
 	}
 	if !tenant.IsActive() {
@@ -678,6 +693,8 @@ func ApplySubsiteGroupView(g *Group, view SubsiteGroupConfigView) {
 }
 
 // ApplySubsitePlazaGroupView applies subsite-level presentation to a model-plaza group.
+// Subsite distribution bills image/video strictly using the subsite group rate multiplier,
+// so main-site independent media rates are hidden and disabled in subsite plaza views.
 func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
 	if g == nil {
 		return
@@ -685,6 +702,12 @@ func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
 	g.Name, g.Description, g.I18n, g.RateMultiplier = applySubsitePresentation(
 		g.Name, g.Description, g.I18n, g.RateMultiplier, view,
 	)
+	g.ImageRateIndependent = false
+	g.ImageRateMultiplier = 0
+	g.VideoRateIndependent = false
+	g.VideoRateMultiplier = 0
+	g.PeakRateEnabled = false
+	g.PeakRateMultiplier = 1
 }
 
 func applySubsitePresentation(
@@ -888,15 +911,30 @@ func (s *SubsiteService) RecordUsageCommission(ctx context.Context, input Subsit
 	if strings.TrimSpace(input.RequestID) == "" {
 		return
 	}
-	_, res, isSubsiteUser := s.ResolveUserEffectiveGroupRate(ctx, input.UserID, input.GroupID, 1.0)
-	if !isSubsiteUser || !subsiteResolutionAllowsCustomRate(res) {
-		return
+	var subsiteID int64
+	var platformBaseRate, effectiveRate float64
+	var freezeDays int
+	if input.SnapshotSubsiteID > 0 && input.SnapshotPlatformBaseRate > 0 && input.SnapshotEffectiveRate > 0 {
+		// 使用计费扣款当刻冻结的快照，防止长流式请求期间站长调价导致低价扣费+高价分润竞态。
+		subsiteID = input.SnapshotSubsiteID
+		platformBaseRate = input.SnapshotPlatformBaseRate
+		effectiveRate = input.SnapshotEffectiveRate
+		freezeDays = input.SnapshotFreezeDays
+	} else {
+		_, res, isSubsiteUser := s.ResolveUserEffectiveGroupRate(ctx, input.UserID, input.GroupID, 1.0)
+		if !isSubsiteUser || !subsiteResolutionAllowsCustomRate(res) {
+			return
+		}
+		subsiteID = res.SubsiteID
+		platformBaseRate = res.PlatformBaseRate
+		effectiveRate = res.EffectiveRate
+		freezeDays = res.FreezeDays
 	}
-	platformCost, spreadAmount := CalculateSpread(input.BilledAmount, res.PlatformBaseRate, res.EffectiveRate)
+	platformCost, spreadAmount := CalculateSpread(input.BilledAmount, platformBaseRate, effectiveRate)
 	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if _, err := s.repo.RecordUsageCommissionAtomic(persistCtx, res.SubsiteID, input, platformCost, spreadAmount, res.FreezeDays); err != nil {
-		logger.LegacyPrintf("service.subsite", "RecordUsageCommission failed: subsite=%d req=%s err=%v", res.SubsiteID, input.RequestID, err)
+	if _, err := s.repo.RecordUsageCommissionAtomic(persistCtx, subsiteID, input, platformCost, spreadAmount, freezeDays); err != nil {
+		logger.LegacyPrintf("service.subsite", "RecordUsageCommission failed: subsite=%d req=%s err=%v", subsiteID, input.RequestID, err)
 	}
 }
 
@@ -970,9 +1008,7 @@ func (s *SubsiteService) TransferCommissionToBalance(
 		return nil, 0, err
 	}
 
-	if s.billingCache != nil {
-		_ = s.billingCache.InvalidateUserBalance(ctx, subsite.OwnerUserID)
-	}
+	s.invalidateUserBalanceAndAuthCache(ctx, subsite.OwnerUserID)
 	s.recordAudit(ctx, subsite.ID, actorID, "owner.commission.transfer_to_balance", "wallet", refID, map[string]any{
 		"amount":           cleanAmt,
 		"new_user_balance": newUserBalance,

@@ -256,6 +256,11 @@ type SubsiteSelfOperatedGlobalConfig struct {
 	DefaultMaxGroups   int     `json:"default_max_groups"`
 }
 
+type SubsiteRefundGlobalConfig struct {
+	RefundFeeRate     float64 `json:"refund_fee_rate"`
+	RefundReviewHours int     `json:"refund_review_hours"`
+}
+
 type AdminSubsiteConfigResult struct {
 	CnameTarget         string                          `json:"cname_target"`
 	DbCnameTarget       string                          `json:"db_cname_target"`
@@ -264,12 +269,14 @@ type AdminSubsiteConfigResult struct {
 	AwaitingDomainCount int64                           `json:"awaiting_domain_count"`
 	SelfApply           SubsiteSelfApplyConfig          `json:"self_apply"`
 	SelfOperated        SubsiteSelfOperatedGlobalConfig `json:"self_operated"`
+	Refund              SubsiteRefundGlobalConfig       `json:"refund"`
 }
 
 type SubsiteAdminConfigUpdateInput struct {
 	CnameTarget  *string
 	SelfApply    *SubsiteSelfApplyConfig
 	SelfOperated *SubsiteSelfOperatedGlobalConfig
+	Refund       *SubsiteRefundGlobalConfig
 }
 
 type SubsiteListFilter struct {
@@ -920,6 +927,30 @@ func (s *SubsiteService) ResolveSelfOperatedGlobalConfig(ctx context.Context) Su
 	return cfg
 }
 
+func (s *SubsiteService) ResolveRefundGlobalConfig(ctx context.Context) SubsiteRefundGlobalConfig {
+	cfg := SubsiteRefundGlobalConfig{
+		RefundFeeRate:     SubsiteDefaultRefundFeeRate,
+		RefundReviewHours: SubsiteDefaultRefundReviewHours,
+	}
+	if s == nil || s.settingRepo == nil {
+		return cfg
+	}
+	vals, err := s.settingRepo.GetMultiple(ctx, []string{
+		SubsiteSettingKeyRefundFeeRate,
+		SubsiteSettingKeyRefundReviewHours,
+	})
+	if err != nil {
+		return cfg
+	}
+	if v, err := strconv.ParseFloat(strings.TrimSpace(vals[SubsiteSettingKeyRefundFeeRate]), 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= SubsiteMaxRefundFeeRate {
+		cfg.RefundFeeRate = math.Round(v*10000) / 10000
+	}
+	if v, err := strconv.Atoi(strings.TrimSpace(vals[SubsiteSettingKeyRefundReviewHours])); err == nil && v >= SubsiteMinRefundReviewHours && v <= SubsiteMaxRefundReviewHours {
+		cfg.RefundReviewHours = v
+	}
+	return cfg
+}
+
 func (s *SubsiteService) GetAdminConfig(ctx context.Context) (*AdminSubsiteConfigResult, error) {
 	if s == nil || s.repo == nil {
 		return nil, ErrSubsiteNotFound
@@ -938,6 +969,7 @@ func (s *SubsiteService) GetAdminConfig(ctx context.Context) (*AdminSubsiteConfi
 		AwaitingDomainCount: awaiting,
 		SelfApply:           s.ResolveSelfApplyConfig(ctx),
 		SelfOperated:        s.ResolveSelfOperatedGlobalConfig(ctx),
+		Refund:              s.ResolveRefundGlobalConfig(ctx),
 	}, nil
 }
 
@@ -981,6 +1013,17 @@ func (s *SubsiteService) UpdateAdminConfig(ctx context.Context, input SubsiteAdm
 		updates[SubsiteSettingKeySelfOperatedBonusBaseFeeRate] = strconv.FormatFloat(math.Round(so.BonusBaseFeeRate*10000)/10000, 'f', -1, 64)
 		updates[SubsiteSettingKeySelfOperatedDefaultMaxAccount] = strconv.Itoa(so.DefaultMaxAccounts)
 		updates[SubsiteSettingKeySelfOperatedDefaultMaxGroup] = strconv.Itoa(so.DefaultMaxGroups)
+	}
+	if input.Refund != nil {
+		rf := *input.Refund
+		if math.IsNaN(rf.RefundFeeRate) || math.IsInf(rf.RefundFeeRate, 0) || rf.RefundFeeRate < 0 || rf.RefundFeeRate > SubsiteMaxRefundFeeRate {
+			return nil, ErrSubsiteInvalidInput
+		}
+		if rf.RefundReviewHours < SubsiteMinRefundReviewHours || rf.RefundReviewHours > SubsiteMaxRefundReviewHours {
+			return nil, ErrSubsiteInvalidInput
+		}
+		updates[SubsiteSettingKeyRefundFeeRate] = strconv.FormatFloat(math.Round(rf.RefundFeeRate*10000)/10000, 'f', -1, 64)
+		updates[SubsiteSettingKeyRefundReviewHours] = strconv.Itoa(rf.RefundReviewHours)
 	}
 	if len(updates) > 0 {
 		if err := s.settingRepo.SetMultiple(ctx, updates); err != nil {
@@ -1132,7 +1175,7 @@ func (s *SubsiteService) isReservedDomain(ctx context.Context, normalizedDomain 
 		}
 	}
 	if s.settingService != nil {
-		if h := extractHostFromURLString(s.settingService.GetFrontendURL(ctx)); h != "" && checkHost(h) {
+		if h := extractHostFromURLString(s.settingService.GetMainFrontendURL(ctx)); h != "" && checkHost(h) {
 			return true
 		}
 	}
@@ -1372,7 +1415,18 @@ func (s *SubsiteService) CloseSubsite(ctx context.Context, subsiteID, adminID in
 	if err != nil {
 		return nil, err
 	}
-	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.close", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{"reason": note}, ip)
+	var escalatedTickets int64
+	if escRepo, ok := s.repo.(subsiteCloseTicketEscalator); ok {
+		if n, escErr := escRepo.EscalateOpenTicketsOnSubsiteClose(ctx, sub.ID, adminID, note); escErr != nil {
+			logger.LegacyPrintf("service.subsite", "CloseSubsite ticket escalation warning: subsite=%d err=%v", sub.ID, escErr)
+		} else {
+			escalatedTickets = n
+		}
+	}
+	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.close", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{
+		"reason":            note,
+		"escalated_tickets": escalatedTickets,
+	}, ip)
 	s.invalidateClusterCaches(ctx)
 	return sub, nil
 }
@@ -2004,8 +2058,8 @@ func (s *SubsiteService) SubmitSubsiteApplication(ctx context.Context, userID in
 	if err := s.repo.SubmitApplicationAtomic(ctx, app, deductBalance); err != nil {
 		return nil, err
 	}
-	if deductBalance && fee > 0 && s.billingCache != nil {
-		_ = s.billingCache.InvalidateUserBalance(ctx, userID)
+	if deductBalance && fee > 0 {
+		s.invalidateUserBalanceAndAuthCache(ctx, userID)
 	}
 
 	if cfg.AutoApprove {
@@ -2037,7 +2091,14 @@ func (s *SubsiteService) RejectApplication(ctx context.Context, appID, adminID i
 	if clean == "" {
 		return nil, ErrSubsiteInvalidInput
 	}
-	return s.repo.RejectApplicationAtomic(ctx, appID, adminID, clean)
+	app, err := s.repo.RejectApplicationAtomic(ctx, appID, adminID, clean)
+	if err != nil {
+		return nil, err
+	}
+	if app != nil && app.UserID > 0 && app.FeeAmount > 0 {
+		s.invalidateUserBalanceAndAuthCache(ctx, app.UserID)
+	}
+	return app, nil
 }
 
 func (s *SubsiteService) ListAuditLogs(ctx context.Context, filter SubsiteAuditFilter) ([]SubsiteAuditLog, *pagination.PaginationResult, error) {
