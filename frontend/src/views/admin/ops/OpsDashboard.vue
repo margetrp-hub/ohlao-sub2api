@@ -57,6 +57,13 @@
         </button>
       </nav>
 
+      <!-- GPT 分组降智动态监控（仅管理员可见，支持一键开关/在 OPS 收起） -->
+      <OpsGPTDegradeCard
+        v-if="opsEnabled && !(loading && !hasLoadedOnce) && !isFullscreen && (opsSection === 'all' || opsSection === 'signals')"
+        class="composition-section composition-wide"
+        :refresh-token="dashboardRefreshToken"
+      />
+
       <!-- Row: Concurrency + Throughput -->
       <div v-if="opsEnabled && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide pearl-ops-signals">
         <div class="pearl-ops-signal">
@@ -191,6 +198,7 @@ import OpsThroughputTrendChart from './components/OpsThroughputTrendChart.vue'
 import OpsSwitchRateTrendChart from './components/OpsSwitchRateTrendChart.vue'
 import OpsAlertEventsCard from './components/OpsAlertEventsCard.vue'
 import OpsOpenAITokenStatsCard from './components/OpsOpenAITokenStatsCard.vue'
+import OpsGPTDegradeCard from './components/OpsGPTDegradeCard.vue'
 import OpsSystemLogTable from './components/OpsSystemLogTable.vue'
 import OpsRequestDetailsModal, { type OpsRequestDetailsPreset } from './components/OpsRequestDetailsModal.vue'
 import OpsSettingsDialog from './components/OpsSettingsDialog.vue'

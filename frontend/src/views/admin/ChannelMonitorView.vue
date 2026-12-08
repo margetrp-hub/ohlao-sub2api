@@ -19,7 +19,7 @@
         </p>
         <div class="mt-4 border-t border-gray-100 pt-4 dark:border-dark-700">
           <div
-            class="tabs inline-flex w-full max-w-xl flex-wrap sm:w-auto"
+            class="tabs inline-flex w-full max-w-2xl flex-wrap sm:w-auto"
             role="tablist"
             :aria-label="t('channelMonitorV2.admin.tabAria')"
           >
@@ -29,9 +29,20 @@
               class="tab flex-1 sm:flex-none"
               :class="adminMonitorTab === 'v2' ? 'tab-active' : ''"
               :aria-selected="adminMonitorTab === 'v2'"
-              @click="adminMonitorTab = 'v2'"
+              @click="selectMonitorTab('v2')"
             >
               {{ t('channelMonitorV2.admin.tabV2') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="tab inline-flex flex-1 items-center justify-center gap-1.5 sm:flex-none"
+              :class="adminMonitorTab === 'degrade' ? 'tab-active' : ''"
+              :aria-selected="adminMonitorTab === 'degrade'"
+              @click="selectMonitorTab('degrade')"
+            >
+              <Icon name="sparkles" size="xs" />
+              {{ isZh ? 'GPT 降智动态检测' : 'GPT Quality Probe' }}
             </button>
             <button
               type="button"
@@ -39,7 +50,7 @@
               class="tab flex-1 sm:flex-none"
               :class="adminMonitorTab === 'legacy' ? 'tab-active' : ''"
               :aria-selected="adminMonitorTab === 'legacy'"
-              @click="adminMonitorTab = 'legacy'"
+              @click="selectMonitorTab('legacy')"
             >
               {{ isV1Mode ? t('channelMonitorV2.admin.tabV1Active') : t('channelMonitorV2.admin.tabV1History') }}
             </button>
@@ -48,6 +59,8 @@
       </header>
 
       <MonitorSettingsPanel class="composition-section" v-if="adminMonitorTab === 'v2'" />
+
+      <GPTDegradeMonitorPanel class="composition-section" v-else-if="adminMonitorTab === 'degrade'" />
 
       <TablePageLayout class="composition-section" hide-heading v-else>
       <template #filters>
@@ -171,6 +184,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api/admin'
@@ -199,12 +213,34 @@ import MonitorActionsCell from '@/components/admin/monitor/MonitorActionsCell.vu
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 import MonitorSettingsPanel from '@/features/channel-monitor-v2/MonitorSettingsPanel.vue'
+import GPTDegradeMonitorPanel from '@/components/admin/GPTDegradeMonitorPanel.vue'
 import { isChannelMonitorV1Mode } from '@/utils/featureFlags'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const appStore = useAppStore()
+const isZh = computed(() => String(locale.value || '').toLowerCase().startsWith('zh'))
 const isV1Mode = computed(() => isChannelMonitorV1Mode())
-const adminMonitorTab = ref<'v2' | 'legacy'>(isChannelMonitorV1Mode() ? 'legacy' : 'v2')
+
+type AdminMonitorTab = 'v2' | 'degrade' | 'legacy'
+function resolveInitialMonitorTab(): AdminMonitorTab {
+  const q = String(route.query.tab || '').toLowerCase()
+  if (q === 'degrade' || q === 'v2' || q === 'legacy') return q
+  return isChannelMonitorV1Mode() ? 'legacy' : 'v2'
+}
+const adminMonitorTab = ref<AdminMonitorTab>(resolveInitialMonitorTab())
+
+function selectMonitorTab(tab: AdminMonitorTab) {
+  adminMonitorTab.value = tab
+  const nextQuery = { ...route.query }
+  if (tab === 'degrade') {
+    nextQuery.tab = 'degrade'
+  } else {
+    delete nextQuery.tab
+  }
+  void router.replace({ query: nextQuery })
+}
 const {
   providerLabel,
   providerBadgeClass,
@@ -382,6 +418,15 @@ async function confirmDelete() {
   }
 }
 
+watch(
+  () => route.query.tab,
+  (val) => {
+    const q = String(val || '').toLowerCase()
+    if ((q === 'degrade' || q === 'v2' || q === 'legacy') && adminMonitorTab.value !== q) {
+      adminMonitorTab.value = q
+    }
+  }
+)
 watch(adminMonitorTab, (tab) => {
   if (tab === 'legacy' && monitors.value.length === 0) void reload()
 })

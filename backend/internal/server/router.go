@@ -183,6 +183,7 @@ func registerRoutes(
 
 	handler.RegisterPageRoutes(v1, cfg.Pricing.DataDir, gin.HandlerFunc(jwtAuth), gin.HandlerFunc(adminAuth), settingService)
 	handler.RegisterPublicTelemetryRoutes(v1, cfg.Pricing.DataDir, usageService, panelRateLimiter)
+	handler.RegisterAdminGPTDegradeRoutes(v1, adminAuth, auditLog, cfg.Pricing.DataDir, h)
 	if shutdownStudio := mountEmbeddedStudio(r, settingService, cfg); shutdownStudio != nil {
 		registerStudioShutdown(shutdownStudio)
 	}

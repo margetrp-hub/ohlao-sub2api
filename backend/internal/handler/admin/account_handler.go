@@ -84,6 +84,22 @@ func (h *AccountHandler) SetOpenCodeGoUsageService(usage *service.OpenCodeGoUsag
 	h.opencodeGoUsage = usage
 }
 
+// AccountTestService 返回内部账号诊断测试服务，供管理员私有巡检复用。
+func (h *AccountHandler) AccountTestService() *service.AccountTestService {
+	if h == nil {
+		return nil
+	}
+	return h.accountTestService
+}
+
+// AdminService 返回管理员分组/账号只读查询服务，供管理员私有巡检复用。
+func (h *AccountHandler) AdminService() service.AdminService {
+	if h == nil {
+		return nil
+	}
+	return h.adminService
+}
+
 // NewAccountHandler creates a new admin account handler
 func NewAccountHandler(
 	adminService service.AdminService,

@@ -40,6 +40,7 @@ import pluginsAPI from './plugins'
 import adminSubsitesAPI from './subsites'
 import adminTicketsAPI from './tickets'
 import adminTeamsAPI from './teams'
+import gptDegradeAPI from './gptDegrade'
 
 /**
  * Unified admin API object for convenient access
@@ -82,6 +83,7 @@ export const adminAPI = {
   subsites: adminSubsitesAPI,
   tickets: adminTicketsAPI,
   teams: adminTeamsAPI,
+  gptDegrade: gptDegradeAPI,
 }
 
 export {
@@ -118,6 +120,7 @@ export {
   accountHealthAPI,
   adminComplianceAPI,
   auditAPI,
+  gptDegradeAPI,
   pluginsAPI,
   adminSubsitesAPI,
   adminTeamsAPI,
