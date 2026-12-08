@@ -95,10 +95,10 @@ type APIKey struct {
 }
 
 type Group struct {
-	ID             int64   `json:"id"`
-	Name           string  `json:"name"`
-	Description    string  `json:"description"`
-	Platform       string  `json:"platform"`
+	ID              int64   `json:"id"`
+	Name            string  `json:"name"`
+	Description     string  `json:"description"`
+	Platform        string  `json:"platform"`
 	RateMultiplier  float64 `json:"rate_multiplier"`
 	IsExclusive     bool    `json:"is_exclusive"`
 	IsActivityGroup bool    `json:"is_activity_group"`
@@ -167,6 +167,11 @@ type Group struct {
 	MaxReasoningEffortOverLimit string `json:"max_reasoning_effort_over_limit"`
 	// ReasoningEffortMappings Anthropic/OpenAI 推理强度映射，可按模型精确名、前缀或后缀限定。
 	ReasoningEffortMappings []domain.ReasoningEffortMapping `json:"reasoning_effort_mappings"`
+
+	// 分站自营分组归属与资金模式（主站组不输出）
+	SubsiteID               *int64 `json:"subsite_id,omitempty"`
+	IsSelfOperated          bool   `json:"is_self_operated,omitempty"`
+	SelfOperatedFundingMode string `json:"self_operated_funding_mode,omitempty"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

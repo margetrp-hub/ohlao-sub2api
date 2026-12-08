@@ -139,20 +139,25 @@ type RedeemCodeBatchUpdateResult struct {
 
 // RedeemService 兑换码服务
 type RedeemService struct {
-	redeemRepo           RedeemCodeRepository
-	userRepo             UserRepository
-	redeemUserRepo       RedeemUserAdjustmentRepository
-	subscriptionService  *SubscriptionService
-	cache                RedeemCache
-	billingCacheService  *BillingCacheService
-	entClient            *dbent.Client
-	authCacheInvalidator APIKeyAuthCacheInvalidator
-	affiliateService     *AffiliateService
-	subsiteService       *SubsiteService
+	redeemRepo                 RedeemCodeRepository
+	userRepo                   UserRepository
+	redeemUserRepo             RedeemUserAdjustmentRepository
+	subscriptionService        *SubscriptionService
+	cache                      RedeemCache
+	billingCacheService        *BillingCacheService
+	entClient                  *dbent.Client
+	authCacheInvalidator       APIKeyAuthCacheInvalidator
+	affiliateService           *AffiliateService
+	subsiteService             *SubsiteService
+	subsiteSelfOperatedService *SubsiteSelfOperatedService
 }
 
 func (s *RedeemService) SetSubsiteService(subsiteService *SubsiteService) {
 	s.subsiteService = subsiteService
+}
+
+func (s *RedeemService) SetSubsiteSelfOperatedService(svc *SubsiteSelfOperatedService) {
+	s.subsiteSelfOperatedService = svc
 }
 
 // NewRedeemService 创建兑换码服务实例
@@ -457,7 +462,7 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 
 	// 验证兑换码类型的前置条件。邀请码属于注册流程，不能通过普通兑换接口使用。
 	switch redeemCode.Type {
-	case RedeemTypeBalance, RedeemTypeConcurrency:
+	case RedeemTypeBalance, RedeemTypeConcurrency, RedeemTypeSubsiteBonus:
 	case RedeemTypeSubscription:
 		if redeemCode.GroupID == nil {
 			return nil, infraerrors.BadRequest("REDEEM_CODE_INVALID", "invalid subscription redeem code: missing group_id")
@@ -467,7 +472,22 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	}
 
 	var redeemCodeSubsiteID *int64
-	if s.subsiteService != nil && rateLimitPolicy == enforceRedeemRateLimit {
+	if redeemCode.Type == RedeemTypeSubsiteBonus {
+		if s.subsiteService == nil || s.subsiteSelfOperatedService == nil {
+			return nil, ErrSubsiteRedeemCodeMismatch
+		}
+		var subErr error
+		redeemCodeSubsiteID, subErr = s.subsiteService.ValidateRedeemCodeForUser(ctx, redeemCode.ID, userID)
+		if subErr != nil {
+			if rateLimitPolicy == enforceRedeemRateLimit {
+				s.incrementRedeemErrorCount(ctx, userID)
+			}
+			return nil, subErr
+		}
+		if redeemCodeSubsiteID == nil || *redeemCodeSubsiteID <= 0 {
+			return nil, ErrSubsiteRedeemCodeMismatch
+		}
+	} else if s.subsiteService != nil && rateLimitPolicy == enforceRedeemRateLimit {
 		var subErr error
 		redeemCodeSubsiteID, subErr = s.subsiteService.ValidateRedeemCodeForUser(ctx, redeemCode.ID, userID)
 		if subErr != nil {
@@ -527,6 +547,14 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 			}
 		} else if err := s.userRepo.UpdateConcurrency(txCtx, userID, delta); err != nil {
 			return nil, fmt.Errorf("update user concurrency: %w", err)
+		}
+
+	case RedeemTypeSubsiteBonus:
+		if redeemCode.Value <= 0 || redeemCodeSubsiteID == nil || *redeemCodeSubsiteID <= 0 {
+			return nil, ErrSubsiteRedeemCodeMismatch
+		}
+		if err := s.subsiteSelfOperatedService.CreditBonusFromRedeem(txCtx, *redeemCodeSubsiteID, userID, redeemCode.ID, redeemCode.Value, redeemCode.Code); err != nil {
+			return nil, err
 		}
 
 	case RedeemTypeSubscription:
@@ -594,7 +622,7 @@ func (s *RedeemService) invalidateRedeemCaches(ctx context.Context, userID int64
 			defer cancel()
 			_ = s.billingCacheService.InvalidateUserBalance(cacheCtx, userID)
 		}()
-	case RedeemTypeConcurrency:
+	case RedeemTypeConcurrency, RedeemTypeSubsiteBonus:
 		if s.authCacheInvalidator != nil {
 			s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, userID)
 		}

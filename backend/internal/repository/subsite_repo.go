@@ -98,8 +98,10 @@ INSERT INTO subsites (
 	rebate_mode, invite_rebate_enabled, invite_rebate_rate_percent,
 	max_markup_ratio, commission_freeze_days, daily_transfer_limit, discount_rate,
 	allow_studio, studio_enabled, allow_game, game_enabled,
+	self_operated_enabled, self_operated_balance_fee_rate, self_operated_bonus_base_fee_rate,
+	self_operated_max_accounts, self_operated_max_groups,
 	admin_note, approved_at, approved_by, created_at, updated_at
-) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)
 RETURNING id`
 	inviteEnabled := sub.IsInviteRebateEnabled()
 	discountRate := service.NormalizeSubsiteDiscountRate(sub.DiscountRate)
@@ -111,6 +113,8 @@ RETURNING id`
 		sub.RebateMode, inviteEnabled, nullableFloat64(sub.InviteRebateRatePercent),
 		sub.MaxMarkupRatio, sub.CommissionFreezeDays, sub.DailyTransferLimit, discountRate,
 		sub.AllowStudio, sub.StudioEnabled, sub.AllowGame, sub.GameEnabled,
+		sub.SelfOperatedEnabled, nullableFloat64(sub.SelfOperatedBalanceFeeRate), nullableFloat64(sub.SelfOperatedBonusBaseFeeRate),
+		sub.SelfOperatedMaxAccounts, sub.SelfOperatedMaxGroups,
 		sub.AdminNote, nullableTime(sub.ApprovedAt), nullableInt64(sub.ApprovedBy),
 		sub.CreatedAt.UTC(), sub.UpdatedAt.UTC(),
 	).Scan(&sub.ID)
@@ -133,6 +137,8 @@ SELECT s.id, s.owner_user_id, COALESCE(u.email, ''), COALESCE(u.username, ''),
        s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled,
        COALESCE(s.smtp_enabled, FALSE), COALESCE(s.smtp_host, ''), COALESCE(s.smtp_port, 587), COALESCE(s.smtp_username, ''), COALESCE(s.smtp_password_encrypted, ''), COALESCE(s.smtp_from_email, ''), COALESCE(s.smtp_from_name, ''), COALESCE(s.smtp_use_tls, TRUE),
        COALESCE(s.login_media_url, ''), COALESCE(s.login_media_type, ''), COALESCE(s.payment_mode, 'platform'), COALESCE(s.external_purchase_url, ''),
+       COALESCE(s.self_operated_enabled, TRUE), s.self_operated_balance_fee_rate::float8, s.self_operated_bonus_base_fee_rate::float8,
+       COALESCE(s.self_operated_max_accounts, 10), COALESCE(s.self_operated_max_groups, 5),
        s.admin_note, s.approved_at, s.approved_by, s.suspended_at, s.closed_at,
        s.created_at, s.updated_at
 FROM subsites s
@@ -141,7 +147,7 @@ LEFT JOIN users u ON u.id = s.owner_user_id`
 func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, error) {
 	var sub service.Subsite
 	var inviteEnabled sql.NullBool
-	var inviteRate sql.NullFloat64
+	var inviteRate, soBalanceFeeRate, soBonusBaseFeeRate sql.NullFloat64
 	var approvedAt, suspendedAt, closedAt sql.NullTime
 	var approvedBy sql.NullInt64
 	err := scanner.Scan(
@@ -153,6 +159,8 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 		&sub.AllowStudio, &sub.StudioEnabled, &sub.AllowGame, &sub.GameEnabled,
 		&sub.SMTPEnabled, &sub.SMTPHost, &sub.SMTPPort, &sub.SMTPUsername, &sub.SMTPPasswordEncrypted, &sub.SMTPFromEmail, &sub.SMTPFromName, &sub.SMTPUseTLS,
 		&sub.LoginMediaURL, &sub.LoginMediaType, &sub.PaymentMode, &sub.ExternalPurchaseURL,
+		&sub.SelfOperatedEnabled, &soBalanceFeeRate, &soBonusBaseFeeRate,
+		&sub.SelfOperatedMaxAccounts, &sub.SelfOperatedMaxGroups,
 		&sub.AdminNote, &approvedAt, &approvedBy, &suspendedAt, &closedAt,
 		&sub.CreatedAt, &sub.UpdatedAt,
 	)
@@ -165,6 +173,14 @@ func scanSubsiteRow(scanner interface{ Scan(...any) error }) (*service.Subsite, 
 	}
 	sub.PaymentMode = service.NormalizeSubsitePaymentMode(sub.PaymentMode)
 	sub.LoginMediaType = service.NormalizeSubsiteLoginMediaType(sub.LoginMediaType)
+	if soBalanceFeeRate.Valid {
+		v := soBalanceFeeRate.Float64
+		sub.SelfOperatedBalanceFeeRate = &v
+	}
+	if soBonusBaseFeeRate.Valid {
+		v := soBonusBaseFeeRate.Float64
+		sub.SelfOperatedBonusBaseFeeRate = &v
+	}
 	if inviteEnabled.Valid {
 		v := inviteEnabled.Bool
 		sub.InviteRebateEnabled = &v
@@ -387,8 +403,34 @@ func (r *subsiteRepository) UpdateSubsitePolicy(ctx context.Context, id int64, i
 	if !allowGame {
 		gameEnabled = false
 	}
-	const q = `UPDATE subsites SET site_name = $2, rebate_mode = $3, max_markup_ratio = $4, commission_freeze_days = $5, daily_transfer_limit = $6, discount_rate = $7, allow_studio = $8, studio_enabled = $9, allow_game = $10, game_enabled = $11, admin_note = $12, updated_at = $13 WHERE id = $1`
-	if _, err := tx.ExecContext(ctx, q, id, siteName, rebateMode, maxMarkup, freezeDays, dailyLimit, discountRate, allowStudio, studioEnabled, allowGame, gameEnabled, note, time.Now().UTC()); err != nil {
+	selfOperatedEnabled := sub.SelfOperatedEnabled
+	if input.SelfOperatedEnabled != nil {
+		selfOperatedEnabled = *input.SelfOperatedEnabled
+	}
+	soBalanceFeeRate := sub.SelfOperatedBalanceFeeRate
+	if input.ClearSelfOperatedBalanceFeeRate {
+		soBalanceFeeRate = nil
+	} else if input.SelfOperatedBalanceFeeRate != nil {
+		v := *input.SelfOperatedBalanceFeeRate
+		soBalanceFeeRate = &v
+	}
+	soBonusBaseFeeRate := sub.SelfOperatedBonusBaseFeeRate
+	if input.ClearSelfOperatedBonusBaseFeeRate {
+		soBonusBaseFeeRate = nil
+	} else if input.SelfOperatedBonusBaseFeeRate != nil {
+		v := *input.SelfOperatedBonusBaseFeeRate
+		soBonusBaseFeeRate = &v
+	}
+	soMaxAccounts := sub.SelfOperatedMaxAccounts
+	if input.SelfOperatedMaxAccounts != nil {
+		soMaxAccounts = *input.SelfOperatedMaxAccounts
+	}
+	soMaxGroups := sub.SelfOperatedMaxGroups
+	if input.SelfOperatedMaxGroups != nil {
+		soMaxGroups = *input.SelfOperatedMaxGroups
+	}
+	const q = `UPDATE subsites SET site_name = $2, rebate_mode = $3, max_markup_ratio = $4, commission_freeze_days = $5, daily_transfer_limit = $6, discount_rate = $7, allow_studio = $8, studio_enabled = $9, allow_game = $10, game_enabled = $11, self_operated_enabled = $12, self_operated_balance_fee_rate = $13, self_operated_bonus_base_fee_rate = $14, self_operated_max_accounts = $15, self_operated_max_groups = $16, admin_note = $17, updated_at = $18 WHERE id = $1`
+	if _, err := tx.ExecContext(ctx, q, id, siteName, rebateMode, maxMarkup, freezeDays, dailyLimit, discountRate, allowStudio, studioEnabled, allowGame, gameEnabled, selfOperatedEnabled, nullableFloat64(soBalanceFeeRate), nullableFloat64(soBonusBaseFeeRate), soMaxAccounts, soMaxGroups, note, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -695,7 +737,9 @@ SELECT s.id, s.owner_user_id, s.status, d.domain, d.status,
        s.rebate_mode, s.invite_rebate_enabled, s.invite_rebate_rate_percent,
        s.max_markup_ratio, s.commission_freeze_days, s.daily_transfer_limit, COALESCE(s.discount_rate, 1.0000)::float8,
        s.allow_studio, s.studio_enabled, s.allow_game, s.game_enabled,
-       COALESCE(s.smtp_enabled, FALSE), COALESCE(s.login_media_url, ''), COALESCE(s.login_media_type, ''), COALESCE(s.payment_mode, 'platform'), COALESCE(s.external_purchase_url, '')
+       COALESCE(s.smtp_enabled, FALSE), COALESCE(s.login_media_url, ''), COALESCE(s.login_media_type, ''), COALESCE(s.payment_mode, 'platform'), COALESCE(s.external_purchase_url, ''),
+       COALESCE(s.self_operated_enabled, TRUE), s.self_operated_balance_fee_rate::float8, s.self_operated_bonus_base_fee_rate::float8,
+       COALESCE(s.self_operated_max_accounts, 10), COALESCE(s.self_operated_max_groups, 5)
 FROM subsite_domains d
 JOIN subsites s ON s.id = d.subsite_id
 WHERE d.domain = $1
@@ -703,7 +747,7 @@ LIMIT 1`
 	var t service.SubsiteTenant
 	var showMain bool
 	var inviteEnabled sql.NullBool
-	var inviteRate sql.NullFloat64
+	var inviteRate, soBalanceFeeRate, soBonusBaseFeeRate sql.NullFloat64
 	err := r.db.QueryRowContext(ctx, q, strings.ToLower(domain)).Scan(
 		&t.ID, &t.OwnerUserID, &t.Status, &t.Domain, &t.DomainStatus,
 		&t.SiteName, &t.SiteSubtitle, &t.LogoURL, &t.ContactURL,
@@ -712,12 +756,22 @@ LIMIT 1`
 		&t.MaxMarkupRatio, &t.CommissionFreezeDays, &t.DailyTransferLimit, &t.DiscountRate,
 		&t.AllowStudio, &t.StudioEnabled, &t.AllowGame, &t.GameEnabled,
 		&t.SMTPEnabled, &t.LoginMediaURL, &t.LoginMediaType, &t.PaymentMode, &t.ExternalPurchaseURL,
+		&t.SelfOperatedEnabled, &soBalanceFeeRate, &soBonusBaseFeeRate,
+		&t.SelfOperatedMaxAccounts, &t.SelfOperatedMaxGroups,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, err
+	}
+	if soBalanceFeeRate.Valid {
+		v := soBalanceFeeRate.Float64
+		t.SelfOperatedBalanceFeeRate = &v
+	}
+	if soBonusBaseFeeRate.Valid {
+		v := soBonusBaseFeeRate.Float64
+		t.SelfOperatedBonusBaseFeeRate = &v
 	}
 	t.ShowMainAnnouncements = &showMain
 	t.LoginMediaType = service.NormalizeSubsiteLoginMediaType(t.LoginMediaType)
@@ -966,21 +1020,24 @@ func (r *subsiteRepository) ApproveApplicationAtomic(ctx context.Context, appID,
 		status = service.SubsiteStatusActive
 	}
 	sub := &service.Subsite{
-		OwnerUserID:           app.UserID,
-		Status:                status,
-		SiteName:              app.SiteName,
-		ShowMainAnnouncements: false,
-		AutoApproveDomains:    true,
-		RebateMode:            service.SubsiteDefaultRebateMode,
-		InviteRebateEnabled:   &inviteEnabled,
-		MaxMarkupRatio:        service.SubsiteDefaultMaxMarkupRatio,
-		CommissionFreezeDays:  service.SubsiteDefaultCommissionFreezeDay,
-		DailyTransferLimit:    service.SubsiteDefaultDailyTransferLimit,
-		DiscountRate:          service.SubsiteDefaultDiscountRate,
-		ApprovedAt:            &now,
-		ApprovedBy:            &adminID,
-		CreatedAt:             now,
-		UpdatedAt:             now,
+		OwnerUserID:             app.UserID,
+		Status:                  status,
+		SiteName:                app.SiteName,
+		ShowMainAnnouncements:   false,
+		AutoApproveDomains:      true,
+		RebateMode:              service.SubsiteDefaultRebateMode,
+		InviteRebateEnabled:     &inviteEnabled,
+		MaxMarkupRatio:          service.SubsiteDefaultMaxMarkupRatio,
+		CommissionFreezeDays:    service.SubsiteDefaultCommissionFreezeDay,
+		DailyTransferLimit:      service.SubsiteDefaultDailyTransferLimit,
+		DiscountRate:            service.SubsiteDefaultDiscountRate,
+		SelfOperatedEnabled:     true,
+		SelfOperatedMaxAccounts: service.SubsiteDefaultSelfOperatedMaxAccounts,
+		SelfOperatedMaxGroups:   service.SubsiteDefaultSelfOperatedMaxGroups,
+		ApprovedAt:              &now,
+		ApprovedBy:              &adminID,
+		CreatedAt:               now,
+		UpdatedAt:               now,
 	}
 	if err := insertSubsiteAndWalletTx(ctx, tx, sub); err != nil {
 		return nil, nil, err

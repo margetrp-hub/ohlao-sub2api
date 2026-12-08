@@ -77,8 +77,12 @@ export interface PointsRedeemItemConfig {
   id: string;
   label: string;
   detail: string;
+  kind?: "balance" | "subscription_pass";
   cost_points: number;
   reward_usd: number;
+  group_id?: number;
+  group_name?: string;
+  duration_hours?: number;
 }
 
 export interface GameEngagementView {
@@ -113,9 +117,14 @@ export interface PointsRedeemResponse {
   redeemId: string;
   itemId: string;
   label: string;
+  kind?: "balance" | "subscription_pass";
   costPoints: number;
   rewardUsd: number;
   balanceDelta: number;
+  groupId?: number;
+  groupName?: string;
+  durationHours?: number;
+  grantedExpiresAt?: string;
   points: number;
   engagement?: GameEngagementView | null;
 }
@@ -158,8 +167,11 @@ export interface LotteryPrizePublic {
   id: string;
   label: string;
   detail: string;
-  kind: "empty" | "balance" | "points";
+  kind: "empty" | "balance" | "points" | "subscription_pass";
   value: number;
+  groupId?: number;
+  groupName?: string;
+  durationHours?: number;
   probabilityPercent: number;
   dailyStock: number;
 }
@@ -168,8 +180,12 @@ export interface LotteryDrawnPrize {
   id: string;
   label: string;
   detail: string;
-  kind: "empty" | "balance" | "points";
+  kind: "empty" | "balance" | "points" | "subscription_pass";
   value: number;
+  groupId?: number;
+  groupName?: string;
+  durationHours?: number;
+  grantedExpiresAt?: string;
   grantStatus: string;
 }
 

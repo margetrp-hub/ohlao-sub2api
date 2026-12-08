@@ -79,6 +79,21 @@
               <option value="rejected">{{ t('subsite.common.rejected') }}</option>
             </select>
           </div>
+
+          <div v-else-if="activeTab === 'selfOperated'" class="flex flex-wrap items-center gap-2">
+            <input
+              v-model="selfOpSearch"
+              type="text"
+              class="input w-56"
+              :placeholder="t('subsite.common.searchPlaceholder')"
+              @keyup.enter="loadSelfOperatedOverview(1)"
+            />
+            <select v-model="selfOpStatus" class="input w-36" @change="loadSelfOperatedOverview(1)">
+              <option value="">{{ t('subsite.common.all') }}</option>
+              <option value="active">{{ t('subsite.common.active') }}</option>
+              <option value="suspended">{{ t('subsite.common.suspended') }}</option>
+            </select>
+          </div>
         </div>
       </template>
 
@@ -452,6 +467,71 @@
           </table>
         </div>
 
+        <!-- Tab 3b: Self-Operated Governance -->
+        <div
+          v-else-if="activeTab === 'selfOperated'"
+          tabindex="0"
+          role="region"
+          :aria-label="t('subsite.admin.tabs.selfOperated')"
+          class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+        >
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">{{ t('subsite.admin.columns.siteName') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.selfOperated.stateCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.selfOperated.quotaUsageCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.selfOperated.feeRateOverrideCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.selfOperated.volume30dCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.admin.selfOperated.platformFee30dCol') }}</th>
+                <th class="px-4 py-3 text-right">{{ t('subsite.common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!selfOperatedItems.length">
+                <td colspan="7" class="px-4 py-10 text-center text-[var(--muted)]">
+                  {{ loading ? t('subsite.common.loading') : t('subsite.common.empty') }}
+                </td>
+              </tr>
+              <tr v-for="item in selfOperatedItems" :key="item.subsite_id">
+                <td class="px-4 py-3">
+                  <div class="font-medium text-[var(--text)]">#{{ item.subsite_id }} · {{ item.site_name }}</div>
+                  <div class="text-xs text-[var(--muted)]">{{ item.owner_email }}</div>
+                </td>
+                <td class="px-4 py-3 text-xs">
+                  <span class="badge px-2 py-0.5 text-[11px] font-medium" :class="item.self_operated_enabled ? 'badge-success' : 'badge-danger'">
+                    {{ item.self_operated_enabled ? t('subsite.admin.selfOperated.enabled') : t('subsite.admin.selfOperated.disabled') }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  <div>{{ t('subsite.admin.selfOperated.accountsShort') }}: {{ item.account_count }} / {{ item.self_operated_max_accounts }}</div>
+                  <div>{{ t('subsite.admin.selfOperated.groupsShort') }}: {{ item.group_count }} / {{ item.self_operated_max_groups }}</div>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  {{ formatRatePct(item.self_operated_balance_fee_rate) }} / {{ formatRatePct(item.self_operated_bonus_base_fee_rate) }}
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  <div>{{ t('subsite.admin.selfOperated.balanceVol') }}: {{ formatCurrency(item.balance_usage_volume_30d) }}</div>
+                  <div>{{ t('subsite.admin.selfOperated.bonusVol') }}: {{ formatCurrency(item.bonus_usage_volume_30d) }}</div>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs font-semibold" style="color: var(--success);">
+                  {{ formatCurrency(item.platform_service_fees_30d) }}
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    class="btn btn-secondary px-2.5 py-1 text-xs"
+                    :style="{ color: item.self_operated_enabled ? 'var(--danger)' : 'var(--success)' }"
+                    @click="openSelfOpToggleDialog(item)"
+                  >
+                    {{ item.self_operated_enabled ? t('subsite.admin.selfOperated.disableAction') : t('subsite.admin.selfOperated.enableAction') }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
         <!-- Tab 4: Global Config -->
         <div v-else-if="activeTab === 'config'" class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
           <div class="grid max-w-2xl gap-5">
@@ -484,6 +564,37 @@
                     <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.config.selfApplyBalanceFee') }}</label>
                     <input v-model.number="configForm.self_apply.balance_fee" type="number" min="0" step="1" class="input w-full" />
                   </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="border-t border-[var(--border)] pt-4">
+              <h3 class="mb-1 text-sm font-semibold text-[var(--text)]">{{ t('subsite.admin.config.selfOperatedTitle') }}</h3>
+              <p class="mb-3 text-xs text-[var(--muted)]">{{ t('subsite.admin.config.selfOperatedHint') }}</p>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label for="cfg-so-balance-fee" class="mb-1 block text-xs text-[var(--muted)]">
+                    {{ t('subsite.admin.config.selfOperatedBalanceFeePct') }}
+                  </label>
+                  <input id="cfg-so-balance-fee" v-model.number="configForm.self_operated_pct.balance_fee_pct" type="number" min="0" max="50" step="0.1" class="input w-full" />
+                </div>
+                <div>
+                  <label for="cfg-so-bonus-fee" class="mb-1 block text-xs text-[var(--muted)]">
+                    {{ t('subsite.admin.config.selfOperatedBonusBaseFeePct') }}
+                  </label>
+                  <input id="cfg-so-bonus-fee" v-model.number="configForm.self_operated_pct.bonus_base_fee_pct" type="number" min="0" max="50" step="0.1" class="input w-full" />
+                </div>
+                <div>
+                  <label for="cfg-so-max-acc" class="mb-1 block text-xs text-[var(--muted)]">
+                    {{ t('subsite.admin.config.selfOperatedDefaultMaxAccounts') }}
+                  </label>
+                  <input id="cfg-so-max-acc" v-model.number="configForm.self_operated_pct.default_max_accounts" type="number" min="1" max="500" class="input w-full" />
+                </div>
+                <div>
+                  <label for="cfg-so-max-grp" class="mb-1 block text-xs text-[var(--muted)]">
+                    {{ t('subsite.admin.config.selfOperatedDefaultMaxGroups') }}
+                  </label>
+                  <input id="cfg-so-max-grp" v-model.number="configForm.self_operated_pct.default_max_groups" type="number" min="1" max="200" class="input w-full" />
                 </div>
               </div>
             </div>
@@ -585,6 +696,22 @@
           <input v-model.number="createForm.discount_rate" type="number" min="0.5" max="1" step="0.01" class="input w-full" />
           <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.discountRateHint') }}</p>
         </div>
+        <div class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3">
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-medium text-[var(--text)]">{{ t('subsite.admin.dialogs.selfOperatedEnabled') }}</span>
+            <Toggle v-model="createForm.self_operated_enabled" />
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label for="create-so-max-acc" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.selfOperatedMaxAccounts') }}</label>
+              <input id="create-so-max-acc" v-model.number="createForm.self_operated_max_accounts" type="number" min="0" max="500" class="input w-full" />
+            </div>
+            <div>
+              <label for="create-so-max-grp" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.selfOperatedMaxGroups') }}</label>
+              <input id="create-so-max-grp" v-model.number="createForm.self_operated_max_groups" type="number" min="0" max="200" class="input w-full" />
+            </div>
+          </div>
+        </div>
       </div>
       <template #footer>
         <button class="btn btn-secondary" @click="showCreateDialog = false">{{ t('subsite.common.cancel') }}</button>
@@ -643,6 +770,28 @@
             <span class="text-xs font-medium text-[var(--text)]">{{ t('subsite.admin.dialogs.allowGame') }}</span>
             <Toggle v-model="policyForm.allow_game" />
           </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-medium text-[var(--text)]">{{ t('subsite.admin.dialogs.selfOperatedEnabled') }}</span>
+            <Toggle v-model="policyForm.self_operated_enabled" />
+          </div>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="policy-so-bal-fee" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.selfOperatedBalanceFeeOverridePct') }}</label>
+            <input id="policy-so-bal-fee" v-model="policyForm.self_operated_balance_fee_pct" type="number" min="0" max="50" step="0.1" class="input w-full" :placeholder="t('subsite.admin.dialogs.followGlobalPlaceholder')" />
+          </div>
+          <div>
+            <label for="policy-so-bon-fee" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.selfOperatedBonusBaseFeeOverridePct') }}</label>
+            <input id="policy-so-bon-fee" v-model="policyForm.self_operated_bonus_base_fee_pct" type="number" min="0" max="50" step="0.1" class="input w-full" :placeholder="t('subsite.admin.dialogs.followGlobalPlaceholder')" />
+          </div>
+          <div>
+            <label for="policy-so-max-acc" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.selfOperatedMaxAccounts') }}</label>
+            <input id="policy-so-max-acc" v-model.number="policyForm.self_operated_max_accounts" type="number" min="0" max="500" class="input w-full" />
+          </div>
+          <div>
+            <label for="policy-so-max-grp" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.selfOperatedMaxGroups') }}</label>
+            <input id="policy-so-max-grp" v-model.number="policyForm.self_operated_max_groups" type="number" min="0" max="200" class="input w-full" />
+          </div>
         </div>
         <div>
           <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.adminNote') }}</label>
@@ -652,6 +801,23 @@
       <template #footer>
         <button class="btn btn-secondary" @click="showPolicyDialog = false">{{ t('subsite.common.cancel') }}</button>
         <button class="btn btn-primary" :disabled="saving" @click="submitPolicy">{{ t('subsite.common.save') }}</button>
+      </template>
+    </BaseDialog>
+
+    <!-- Self-Operated Toggle Reason Dialog -->
+    <BaseDialog :show="showSelfOpToggleDialog" :title="selfOpToggleTarget?.self_operated_enabled ? t('subsite.admin.selfOperated.disableAction') : t('subsite.admin.selfOperated.enableAction')" @close="showSelfOpToggleDialog = false">
+      <div class="space-y-3">
+        <p class="text-xs text-[var(--muted)]">
+          #{{ selfOpToggleTarget?.subsite_id }} · {{ selfOpToggleTarget?.site_name }}
+        </p>
+        <div>
+          <label for="so-toggle-reason" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.reasonLabel') }}</label>
+          <input id="so-toggle-reason" v-model="selfOpToggleReason" type="text" class="input w-full" />
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" @click="showSelfOpToggleDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="saving" @click="submitSelfOpToggle">{{ t('subsite.common.confirm') }}</button>
       </template>
     </BaseDialog>
 
@@ -740,6 +906,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import adminSubsitesAPI, {
   type AdminSubsiteConfig,
+  type AdminSubsiteSelfOperatedOverviewItem,
   type DistributableGroupItem,
   type SubsiteApplicationItem,
   type SubsiteAuditLogItem,
@@ -750,7 +917,7 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatCurrency, formatDateTime } from '@/utils/format'
 
-type TabId = 'subsites' | 'applications' | 'groups' | 'config' | 'audit'
+type TabId = 'subsites' | 'applications' | 'groups' | 'selfOperated' | 'config' | 'audit'
 
 interface EditableDistributableGroup extends DistributableGroupItem {
   editDistributable: boolean
@@ -913,7 +1080,20 @@ const configForm = reactive({
     min_total_recharged: 100,
     balance_fee: 50,
   },
+  self_operated_pct: {
+    balance_fee_pct: 4,
+    bonus_base_fee_pct: 1,
+    default_max_accounts: 10,
+    default_max_groups: 5,
+  },
 })
+
+const selfOperatedItems = ref<AdminSubsiteSelfOperatedOverviewItem[]>([])
+const selfOpSearch = ref('')
+const selfOpStatus = ref('')
+const showSelfOpToggleDialog = ref(false)
+const selfOpToggleTarget = ref<AdminSubsiteSelfOperatedOverviewItem | null>(null)
+const selfOpToggleReason = ref('')
 
 const showCreateDialog = ref(false)
 const createForm = reactive({
@@ -925,6 +1105,9 @@ const createForm = reactive({
   commission_freeze_days: 7,
   daily_transfer_limit: 1000,
   discount_rate: 1,
+  self_operated_enabled: true,
+  self_operated_max_accounts: 10,
+  self_operated_max_groups: 5,
 })
 
 const showPolicyDialog = ref(false)
@@ -938,6 +1121,11 @@ const policyForm = reactive({
   discount_rate: 1,
   allow_studio: false,
   allow_game: false,
+  self_operated_enabled: true,
+  self_operated_balance_fee_pct: '',
+  self_operated_bonus_base_fee_pct: '',
+  self_operated_max_accounts: 10,
+  self_operated_max_groups: 5,
   admin_note: '',
 })
 
@@ -958,6 +1146,7 @@ const tabs = computed(() => [
     badge: applications.value.filter(a => a.status === 'pending').length,
   },
   { id: 'groups' as const, label: t('subsite.admin.tabs.groups') },
+  { id: 'selfOperated' as const, label: t('subsite.admin.tabs.selfOperated') },
   { id: 'config' as const, label: t('subsite.admin.tabs.config') },
   { id: 'audit' as const, label: t('subsite.admin.tabs.audit') },
 ])
@@ -999,14 +1188,67 @@ function statusBadgeClass(status: string): string {
   return 'badge-danger'
 }
 
+function formatRatePct(rate?: number | null): string {
+  if (rate == null || !Number.isFinite(rate)) return t('subsite.admin.selfOperated.followGlobal')
+  return `${Number((rate * 100).toFixed(2))}%`
+}
+
 async function loadAdminConfig(): Promise<void> {
   try {
     const cfg = await adminSubsitesAPI.getConfig()
     adminConfig.value = cfg
     configForm.cname_target = cfg.db_cname_target || ''
     configForm.self_apply = { ...cfg.self_apply }
+    if (cfg.self_operated) {
+      configForm.self_operated_pct.balance_fee_pct = Number(((cfg.self_operated.balance_fee_rate ?? 0.04) * 100).toFixed(2))
+      configForm.self_operated_pct.bonus_base_fee_pct = Number(((cfg.self_operated.bonus_base_fee_rate ?? 0.01) * 100).toFixed(2))
+      configForm.self_operated_pct.default_max_accounts = cfg.self_operated.default_max_accounts ?? 10
+      configForm.self_operated_pct.default_max_groups = cfg.self_operated.default_max_groups ?? 5
+    }
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load subsite config'))
+  }
+}
+
+async function loadSelfOperatedOverview(page = 1): Promise<void> {
+  loading.value = true
+  try {
+    const res = await adminSubsitesAPI.listSelfOperatedOverview({
+      page,
+      page_size: 20,
+      search: selfOpSearch.value.trim(),
+      status: selfOpStatus.value,
+    })
+    selfOperatedItems.value = res.items || []
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to load self-operated overview'))
+  } finally {
+    loading.value = false
+  }
+}
+
+function openSelfOpToggleDialog(item: AdminSubsiteSelfOperatedOverviewItem): void {
+  selfOpToggleTarget.value = item
+  selfOpToggleReason.value = ''
+  showSelfOpToggleDialog.value = true
+}
+
+async function submitSelfOpToggle(): Promise<void> {
+  if (!selfOpToggleTarget.value) return
+  saving.value = true
+  try {
+    await adminSubsitesAPI.toggleSelfOperated(
+      selfOpToggleTarget.value.subsite_id,
+      !selfOpToggleTarget.value.self_operated_enabled,
+      selfOpToggleReason.value.trim(),
+    )
+    showSelfOpToggleDialog.value = false
+    appStore.showSuccess(t('subsite.admin.messages.policyUpdated'))
+    await Promise.all([loadSelfOperatedOverview(1), loadSubsites(1)])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to toggle self-operated status'))
+  } finally {
+    saving.value = false
   }
 }
 
@@ -1157,6 +1399,7 @@ async function refreshCurrentTab(): Promise<void> {
   if (activeTab.value === 'subsites') await loadSubsites(1)
   else if (activeTab.value === 'applications') await loadApplications(1)
   else if (activeTab.value === 'groups') await loadDistributableGroups()
+  else if (activeTab.value === 'selfOperated') await loadSelfOperatedOverview(1)
   else if (activeTab.value === 'audit') await loadAuditLogs(1)
 }
 
@@ -1165,6 +1408,9 @@ function openCreateDialog(): void {
   createForm.site_name = ''
   createForm.initial_domain = ''
   createForm.discount_rate = 1
+  createForm.self_operated_enabled = true
+  createForm.self_operated_max_accounts = configForm.self_operated_pct.default_max_accounts || 10
+  createForm.self_operated_max_groups = configForm.self_operated_pct.default_max_groups || 5
   showCreateDialog.value = true
 }
 
@@ -1229,6 +1475,13 @@ function openPolicyDialog(item: SubsiteItem): void {
   policyForm.discount_rate = item.discount_rate ?? 1
   policyForm.allow_studio = Boolean(item.allow_studio)
   policyForm.allow_game = Boolean(item.allow_game)
+  policyForm.self_operated_enabled = item.self_operated_enabled ?? true
+  policyForm.self_operated_balance_fee_pct =
+    item.self_operated_balance_fee_rate != null ? String(Number((item.self_operated_balance_fee_rate * 100).toFixed(2))) : ''
+  policyForm.self_operated_bonus_base_fee_pct =
+    item.self_operated_bonus_base_fee_rate != null ? String(Number((item.self_operated_bonus_base_fee_rate * 100).toFixed(2))) : ''
+  policyForm.self_operated_max_accounts = item.self_operated_max_accounts ?? 10
+  policyForm.self_operated_max_groups = item.self_operated_max_groups ?? 5
   policyForm.admin_note = item.admin_note || ''
   showPolicyDialog.value = true
 }
@@ -1236,7 +1489,28 @@ function openPolicyDialog(item: SubsiteItem): void {
 async function submitPolicy(): Promise<void> {
   saving.value = true
   try {
-    await adminSubsitesAPI.updatePolicy(policyTargetId.value, { ...policyForm })
+    const rawBalPct = String(policyForm.self_operated_balance_fee_pct ?? '').trim()
+    const rawBonPct = String(policyForm.self_operated_bonus_base_fee_pct ?? '').trim()
+    await adminSubsitesAPI.updatePolicy(policyTargetId.value, {
+      site_name: policyForm.site_name,
+      rebate_mode: policyForm.rebate_mode,
+      max_markup_ratio: policyForm.max_markup_ratio,
+      commission_freeze_days: policyForm.commission_freeze_days,
+      daily_transfer_limit: policyForm.daily_transfer_limit,
+      discount_rate: policyForm.discount_rate,
+      allow_studio: policyForm.allow_studio,
+      allow_game: policyForm.allow_game,
+      self_operated_enabled: policyForm.self_operated_enabled,
+      ...(rawBalPct === ''
+        ? { clear_self_operated_balance_fee_rate: true }
+        : { self_operated_balance_fee_rate: Number(rawBalPct) / 100 }),
+      ...(rawBonPct === ''
+        ? { clear_self_operated_bonus_base_fee_rate: true }
+        : { self_operated_bonus_base_fee_rate: Number(rawBonPct) / 100 }),
+      self_operated_max_accounts: policyForm.self_operated_max_accounts,
+      self_operated_max_groups: policyForm.self_operated_max_groups,
+      admin_note: policyForm.admin_note,
+    })
     appStore.showSuccess(t('subsite.admin.messages.policyUpdated'))
     showPolicyDialog.value = false
     await loadSubsites(1)
@@ -1357,6 +1631,12 @@ async function saveConfig(): Promise<void> {
     const cfg = await adminSubsitesAPI.updateConfig({
       cname_target: configForm.cname_target.trim(),
       self_apply: { ...configForm.self_apply },
+      self_operated: {
+        balance_fee_rate: Math.max(0, Math.min(0.5, Number(configForm.self_operated_pct.balance_fee_pct || 0) / 100)),
+        bonus_base_fee_rate: Math.max(0, Math.min(0.5, Number(configForm.self_operated_pct.bonus_base_fee_pct || 0) / 100)),
+        default_max_accounts: Math.max(1, Math.floor(Number(configForm.self_operated_pct.default_max_accounts || 10))),
+        default_max_groups: Math.max(1, Math.floor(Number(configForm.self_operated_pct.default_max_groups || 5))),
+      },
     })
     adminConfig.value = cfg
     await appStore.fetchPublicSettings(true)

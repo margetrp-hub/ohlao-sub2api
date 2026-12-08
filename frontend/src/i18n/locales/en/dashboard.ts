@@ -165,6 +165,7 @@ export default {
       other: 'Includes Gemini, Grok, Antigravity, OpenCode and mixed groups'
     },
     selectGroup: 'Select a group',
+    subsiteBonusGroupHint: 'Self-operated bonus-only group: consumes your subsite bonus wallet only and cannot fallback across billing modes.',
     statusLabel: 'Status',
     selectStatus: 'Select status',
     saving: 'Saving...',
@@ -660,6 +661,8 @@ export default {
     public: 'Public',
     exclusiveTooltip: 'Exclusive groups granted to you by an admin',
     publicTooltip: 'Groups open to all users',
+    selfOperatedBonus: 'Self-Op · Bonus Only',
+    selfOperatedBalance: 'Self-Op · Balance Only',
     columns: {
       name: 'Channel',
       description: 'Description',
@@ -852,6 +855,10 @@ export default {
     recentActivity: 'Recent Activity',
     historyWillAppear: 'Your redemption history will appear here',
     balanceAddedRedeem: 'Balance Added (Redeem)',
+    subsiteBonusRedeem: 'Subsite Bonus Credited',
+    subsiteBonusWalletTitle: 'My Subsite Bonus Wallets',
+    subsiteBonusAdded: 'Credited ${amount} to subsite bonus wallet',
+    subsiteBonusScopeHint: 'Usable only on this subsite\'s bonus-only self-operated groups (excluded from main balance)',
     balanceAddedAffiliate: 'Balance Added (Affiliate Transfer)',
     balanceAddedAdmin: 'Balance Added (Admin)',
     balanceDeductedAdmin: 'Balance Deducted (Admin)',

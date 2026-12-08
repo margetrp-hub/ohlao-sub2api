@@ -107,6 +107,12 @@
                     always-show-rate
                   />
                   <span
+                    v-if="g.is_self_operated"
+                    class="inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-300"
+                  >
+                    {{ g.self_operated_funding_mode === 'bonus_only' ? t('availableChannels.selfOperatedBonus') : t('availableChannels.selfOperatedBalance') }}
+                  </span>
+                  <span
                     v-if="hasPeakRate(g)"
                     class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                     :title="peakRateTitle(g)"
@@ -141,6 +147,12 @@
                     :user-rate-multiplier="userGroupRates[g.id] ?? null"
                     always-show-rate
                   />
+                  <span
+                    v-if="g.is_self_operated"
+                    class="inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-300"
+                  >
+                    {{ g.self_operated_funding_mode === 'bonus_only' ? t('availableChannels.selfOperatedBonus') : t('availableChannels.selfOperatedBalance') }}
+                  </span>
                   <span
                     v-if="hasPeakRate(g)"
                     class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
@@ -250,6 +262,12 @@
                         always-show-rate
                       />
                       <span
+                        v-if="g.is_self_operated"
+                        class="inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-300"
+                      >
+                        {{ g.self_operated_funding_mode === 'bonus_only' ? t('availableChannels.selfOperatedBonus') : t('availableChannels.selfOperatedBalance') }}
+                      </span>
+                      <span
                         v-if="hasPeakRate(g)"
                         class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
                         :title="peakRateTitle(g)"
@@ -285,6 +303,12 @@
                         :user-rate-multiplier="userGroupRates[g.id] ?? null"
                         always-show-rate
                       />
+                      <span
+                        v-if="g.is_self_operated"
+                        class="inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-300"
+                      >
+                        {{ g.self_operated_funding_mode === 'bonus_only' ? t('availableChannels.selfOperatedBonus') : t('availableChannels.selfOperatedBalance') }}
+                      </span>
                       <span
                         v-if="hasPeakRate(g)"
                         class="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"

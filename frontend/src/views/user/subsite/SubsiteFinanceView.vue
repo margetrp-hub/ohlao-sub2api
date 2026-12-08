@@ -1,0 +1,737 @@
+<template>
+  <SubsiteWorkspaceLayout :page-title="t('nav.subsiteFinance')" @refresh="refreshAll">
+    <div v-if="overview" class="space-y-5">
+      <div class="pearl-segment-switch" role="tablist">
+        <button type="button" :aria-pressed="subTab === 'wallet'" @click="switchSubTab('wallet')">
+          {{ t('subsite.workspace.tabs.wallet') }}
+        </button>
+        <button type="button" :aria-pressed="subTab === 'redeemCodes'" @click="switchSubTab('redeemCodes')">
+          {{ t('subsite.workspace.tabs.redeemCodes') }}
+        </button>
+        <button type="button" :aria-pressed="subTab === 'bonusCodes'" @click="switchSubTab('bonusCodes')">
+          {{ t('subsite.workspace.tabs.bonusCodes') }}
+        </button>
+        <button type="button" :aria-pressed="subTab === 'orders'" @click="switchSubTab('orders')">
+          {{ t('subsite.workspace.tabs.orders') }}
+        </button>
+      </div>
+
+      <!-- Sub-tab 1: Wallet & Commission Ledger -->
+      <section v-if="subTab === 'wallet'" class="space-y-5">
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="pearl-account-surface p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.wallet.transferTitle') }}</h2>
+              <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" :disabled="saving || isReadOnly" @click="thawWallet">
+                {{ t('subsite.workspace.wallet.thawBtn') }}
+              </button>
+            </div>
+            <dl class="mt-3 grid grid-cols-2 gap-3 text-xs">
+              <div class="rounded-lg bg-[var(--surface-soft)] p-3">
+                <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.available') }}</dt>
+                <dd class="mt-1 font-mono text-base font-semibold" style="color: var(--success);">
+                  {{ formatCurrency(overview.wallet?.available_commission ?? 0) }}
+                </dd>
+              </div>
+              <div class="rounded-lg bg-[var(--surface-soft)] p-3">
+                <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.frozen') }}</dt>
+                <dd class="mt-1 font-mono text-base font-semibold">{{ formatCurrency(overview.wallet?.frozen_commission ?? 0) }}</dd>
+              </div>
+              <div class="rounded-lg bg-[var(--surface-soft)] p-3">
+                <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.totalEarned') }}</dt>
+                <dd class="mt-1 font-mono font-semibold">{{ formatCurrency(overview.wallet?.total_earned ?? 0) }}</dd>
+              </div>
+              <div class="rounded-lg bg-[var(--surface-soft)] p-3">
+                <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.totalWithdrawn') }}</dt>
+                <dd class="mt-1 font-mono font-semibold">{{ formatCurrency(overview.wallet?.total_withdrawn ?? 0) }}</dd>
+              </div>
+            </dl>
+            <div
+              v-if="(overview.wallet?.debt_balance ?? 0) > 0"
+              class="pearl-callout pearl-callout--danger mt-3 p-2.5 text-xs"
+            >
+              {{ t('subsite.workspace.wallet.debtNotice', { debt: formatCurrency(overview.wallet?.debt_balance ?? 0) }) }}
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label for="wallet-transfer-amount" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.wallet.transferAmount') }}</label>
+                <input id="wallet-transfer-amount" v-model.number="transferForm.amount" type="number" min="0.01" step="1" class="input w-full" :disabled="isReadOnly" />
+              </div>
+              <div>
+                <label for="wallet-transfer-note" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.wallet.transferNote') }}</label>
+                <input id="wallet-transfer-note" v-model="transferForm.note" type="text" class="input w-full" :disabled="isReadOnly" />
+              </div>
+            </div>
+            <div class="mt-3">
+              <button
+                type="button"
+                class="btn btn-primary"
+                :disabled="saving || isReadOnly || transferForm.amount <= 0"
+                @click="submitTransfer"
+              >
+                {{ t('subsite.workspace.wallet.transferBtn') }}
+              </button>
+            </div>
+          </div>
+
+          <div
+            tabindex="0"
+            role="region"
+            :aria-label="t('subsite.workspace.wallet.dailyTitle')"
+            class="pearl-account-surface overflow-x-auto p-5"
+          >
+            <h3 class="mb-3 text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.wallet.dailyTitle') }}</h3>
+            <table class="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+              <thead class="text-[var(--muted)]">
+                <tr>
+                  <th class="py-2">{{ t('subsite.workspace.wallet.dateCol') }}</th>
+                  <th class="py-2">{{ t('subsite.workspace.wallet.requestsCol') }}</th>
+                  <th class="py-2">{{ t('subsite.workspace.wallet.billedCol') }}</th>
+                  <th class="py-2">{{ t('subsite.workspace.wallet.spreadCol') }}</th>
+                  <th class="py-2">{{ t('subsite.workspace.wallet.newUsersCol') }}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border)]">
+                <tr v-if="!usageDaily.length">
+                  <td colspan="5" class="py-6 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+                </tr>
+                <tr v-for="d in usageDaily" :key="d.bucket_date">
+                  <td class="py-2 font-mono">{{ d.bucket_date }}</td>
+                  <td class="py-2 font-mono">{{ d.requests }}</td>
+                  <td class="py-2 font-mono">{{ formatCurrency(d.billed_amount) }}</td>
+                  <td class="py-2 font-mono" style="color: var(--success);">{{ formatCurrency(d.spread_amount) }}</td>
+                  <td class="py-2 font-mono">{{ d.new_users }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          :aria-label="t('subsite.workspace.wallet.ledgerTitle')"
+          class="pearl-account-surface overflow-x-auto"
+        >
+          <div class="border-b border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--text)]">
+            {{ t('subsite.workspace.wallet.ledgerTitle') }}
+          </div>
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">ID</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.wallet.sourceType') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.wallet.billedCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.wallet.costCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.wallet.spreadCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.wallet.statusCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.common.time') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!ledgerItems.length">
+                <td colspan="7" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              </tr>
+              <tr v-for="row in ledgerItems" :key="row.id">
+                <td class="px-4 py-3 font-mono text-xs">#{{ row.id }}</td>
+                <td class="px-4 py-3 text-xs">{{ ledgerSourceLabel(row.source_type) }}</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(row.billed_amount) }}</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(row.platform_cost) }}</td>
+                <td class="px-4 py-3 font-mono text-xs" :style="{ color: row.spread_amount >= 0 ? 'var(--success)' : 'var(--warning)' }">
+                  {{ formatCurrency(row.spread_amount) }}
+                </td>
+                <td class="px-4 py-3 text-xs">{{ ledgerStatusLabel(row.status) }}</td>
+                <td class="px-4 py-3 text-xs text-[var(--muted)]">{{ formatDateTime(row.created_at) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sub-tab 2: Pre-funded Redeem Codes -->
+      <section v-else-if="subTab === 'redeemCodes'" class="space-y-4">
+        <div class="grid gap-3 sm:grid-cols-4">
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.totalCount') }}</p>
+            <p class="mt-1 font-mono text-base font-semibold">{{ redeemSummary.total_count }}</p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.unusedCount') }}</p>
+            <p class="mt-1 font-mono text-base font-semibold" style="color: var(--success);">{{ redeemSummary.unused_count }}</p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.usedCount') }}</p>
+            <p class="mt-1 font-mono text-base font-semibold">{{ redeemSummary.used_count }}</p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.unusedAmount') }}</p>
+            <p class="mt-1 font-mono text-base font-semibold">{{ formatCurrency(redeemSummary.unused_face_amount) }}</p>
+          </div>
+        </div>
+
+        <div class="pearl-account-surface p-5">
+          <h3 class="text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.redeem.issueTitle') }}</h3>
+          <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label for="rc-count" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.countLabel') }}</label>
+              <input id="rc-count" v-model.number="redeemForm.count" type="number" min="1" max="100" class="input w-full" :disabled="isReadOnly" />
+            </div>
+            <div>
+              <label for="rc-value" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.valueLabel') }}</label>
+              <input id="rc-value" v-model.number="redeemForm.value" type="number" min="0.01" step="1" class="input w-full" :disabled="isReadOnly" />
+            </div>
+            <div>
+              <label for="rc-funding" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.fundingLabel') }}</label>
+              <select id="rc-funding" v-model="redeemForm.funding_source" class="input w-full" :disabled="isReadOnly">
+                <option value="wallet">{{ t('subsite.workspace.redeem.fundingWallet') }}</option>
+                <option value="balance">{{ t('subsite.workspace.redeem.fundingBalance') }}</option>
+              </select>
+            </div>
+            <div>
+              <label for="rc-exp" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.expiresDaysLabel') }}</label>
+              <input id="rc-exp" v-model.number="redeemForm.expires_in_days" type="number" min="0" max="3650" class="input w-full" :disabled="isReadOnly" />
+            </div>
+            <div>
+              <label for="rc-notes" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.notesLabel') }}</label>
+              <input id="rc-notes" v-model="redeemForm.notes" type="text" class="input w-full" :disabled="isReadOnly" />
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" class="btn btn-primary" :disabled="saving || isReadOnly" @click="submitIssueRedeemCodes">
+              {{ t('subsite.workspace.redeem.issueBtn') }}
+            </button>
+            <span class="font-mono text-xs text-[var(--muted)]">
+              = {{ formatCurrency((redeemForm.count || 0) * (redeemForm.value || 0)) }}
+            </span>
+          </div>
+
+          <div v-if="lastMintedCodes.length" class="pearl-callout pearl-callout--success mt-4 p-3">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-xs font-semibold">
+                {{ t('subsite.workspace.redeem.mintedTitle') }} ({{ lastMintedCodes.length }})
+              </span>
+              <button type="button" class="btn btn-secondary px-2 py-1 text-xs" @click="copyAllMintedCodes(lastMintedCodes)">
+                {{ t('subsite.workspace.redeem.copyAll') }}
+              </button>
+            </div>
+            <pre class="max-h-36 overflow-auto font-mono text-xs text-[var(--text)]">{{ lastMintedCodes.map(c => c.code).join('\n') }}</pre>
+          </div>
+        </div>
+
+        <div class="pearl-account-surface flex flex-wrap items-center gap-2 p-4">
+          <select v-model="redeemStatusFilter" class="input w-40" @change="loadRedeemCodes(1)">
+            <option value="">{{ t('subsite.common.all') }}</option>
+            <option value="unused">{{ t('subsite.workspace.redeem.statusUnused') }}</option>
+            <option value="used">{{ t('subsite.workspace.redeem.statusUsed') }}</option>
+            <option value="disabled">{{ t('subsite.workspace.redeem.statusDisabled') }}</option>
+          </select>
+          <input
+            v-model="redeemSearch"
+            type="text"
+            class="input w-64"
+            :placeholder="t('subsite.workspace.redeem.searchPlaceholder')"
+            @keyup.enter="loadRedeemCodes(1)"
+          />
+          <button type="button" class="btn btn-secondary" @click="loadRedeemCodes(1)">{{ t('subsite.common.refresh') }}</button>
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          :aria-label="t('subsite.workspace.tabs.redeemCodes')"
+          class="pearl-account-surface overflow-x-auto"
+        >
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.codeCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.valueCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.fundingCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.statusCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.usedByCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.expiresCol') }}</th>
+                <th class="px-4 py-3 text-right">{{ t('subsite.common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!redeemCodes.length">
+                <td colspan="7" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              </tr>
+              <tr v-for="rc in redeemCodes" :key="rc.id">
+                <td class="px-4 py-3 font-mono text-xs">
+                  <div class="flex items-center gap-1.5">
+                    <span>{{ rc.code }}</span>
+                    <button type="button" class="btn btn-secondary px-1.5 py-0.5 text-[11px]" @click="copySingleCode(rc.code)">
+                      {{ t('subsite.common.copy') }}
+                    </button>
+                  </div>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(rc.value) }}</td>
+                <td class="px-4 py-3 text-xs">
+                  {{ rc.funding === 'balance' ? t('subsite.workspace.redeem.fundingBalance') : t('subsite.workspace.redeem.fundingWallet') }}
+                </td>
+                <td class="px-4 py-3 text-xs">{{ redeemStatusLabel(rc.status) }}</td>
+                <td class="px-4 py-3 text-xs">{{ rc.used_email || '—' }}</td>
+                <td class="px-4 py-3 text-xs text-[var(--muted)]">{{ rc.expires_at ? formatDateTime(rc.expires_at) : '—' }}</td>
+                <td class="px-4 py-3 text-right">
+                  <button
+                    v-if="rc.status === 'unused'"
+                    type="button"
+                    class="btn btn-secondary px-2.5 py-1 text-xs"
+                    style="color: var(--danger);"
+                    :disabled="saving || isReadOnly"
+                    @click="handleRevokeCode(rc)"
+                  >
+                    {{ t('subsite.workspace.redeem.revokeBtn') }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sub-tab 3: Zero-Cost Self-Operated Bonus Codes (SN-) -->
+      <section v-else-if="subTab === 'bonusCodes'" class="space-y-4">
+        <div class="pearl-callout pearl-callout--info p-3.5 text-xs">
+          {{ t('subsite.workspace.bonusCodes.zeroCostHint') }}
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-4">
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.totalCount') }}</p>
+            <p class="mt-1 font-mono text-base font-semibold">{{ bonusSummary.total_count }}</p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.unusedCount') }}</p>
+            <p class="mt-1 font-mono text-base font-semibold" style="color: var(--success);">{{ bonusSummary.unused_count }}</p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.usedCount') }}</p>
+            <p class="mt-1 font-mono text-base font-semibold">{{ bonusSummary.used_count }}</p>
+          </div>
+          <div class="pearl-account-surface p-4">
+            <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.unusedAmount') }}</p>
+            <p class="mt-1 font-mono text-base font-semibold">{{ formatCurrency(bonusSummary.unused_face_amount) }}</p>
+          </div>
+        </div>
+
+        <div class="pearl-account-surface p-5">
+          <h3 class="text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.bonusCodes.issueTitle') }}</h3>
+          <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label for="bc-count" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.countLabel') }}</label>
+              <input id="bc-count" v-model.number="bonusForm.count" type="number" min="1" max="500" class="input w-full" :disabled="isReadOnly" />
+            </div>
+            <div>
+              <label for="bc-amount" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.valueLabel') }}</label>
+              <input id="bc-amount" v-model.number="bonusForm.amount_per_code" type="number" min="0.01" step="1" class="input w-full" :disabled="isReadOnly" />
+            </div>
+            <div>
+              <label for="bc-exp-days" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.expiresDaysLabel') }}</label>
+              <input id="bc-exp-days" v-model.number="bonusForm.expires_in_days" type="number" min="0" max="3650" class="input w-full" :disabled="isReadOnly" />
+            </div>
+            <div>
+              <label for="bc-notes" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.notesLabel') }}</label>
+              <input id="bc-notes" v-model="bonusForm.notes" type="text" class="input w-full" :disabled="isReadOnly" />
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" class="btn btn-primary" :disabled="saving || isReadOnly" @click="submitIssueBonusCodes">
+              {{ t('subsite.workspace.bonusCodes.issueBtn') }}
+            </button>
+            <span class="font-mono text-xs text-[var(--muted)]">
+              {{ t('subsite.workspace.bonusCodes.costZeroBadge') }} ·
+              {{ formatCurrency((bonusForm.count || 0) * (bonusForm.amount_per_code || 0)) }}
+            </span>
+          </div>
+
+          <div v-if="lastMintedBonusCodes.length" class="pearl-callout pearl-callout--success mt-4 p-3">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-xs font-semibold">
+                {{ t('subsite.workspace.redeem.mintedTitle') }} ({{ lastMintedBonusCodes.length }})
+              </span>
+              <button type="button" class="btn btn-secondary px-2 py-1 text-xs" @click="copyAllMintedCodes(lastMintedBonusCodes)">
+                {{ t('subsite.workspace.redeem.copyAll') }}
+              </button>
+            </div>
+            <pre class="max-h-36 overflow-auto font-mono text-xs text-[var(--text)]">{{ lastMintedBonusCodes.map(c => c.code).join('\n') }}</pre>
+          </div>
+        </div>
+
+        <div class="pearl-account-surface flex flex-wrap items-center gap-2 p-4">
+          <select v-model="bonusStatusFilter" class="input w-40" @change="loadBonusCodes(1)">
+            <option value="">{{ t('subsite.common.all') }}</option>
+            <option value="unused">{{ t('subsite.workspace.redeem.statusUnused') }}</option>
+            <option value="used">{{ t('subsite.workspace.redeem.statusUsed') }}</option>
+            <option value="disabled">{{ t('subsite.workspace.redeem.statusDisabled') }}</option>
+          </select>
+          <input
+            v-model="bonusSearch"
+            type="text"
+            class="input w-64"
+            :placeholder="t('subsite.workspace.redeem.searchPlaceholder')"
+            @keyup.enter="loadBonusCodes(1)"
+          />
+          <button type="button" class="btn btn-secondary" @click="loadBonusCodes(1)">{{ t('subsite.common.refresh') }}</button>
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          :aria-label="t('subsite.workspace.tabs.bonusCodes')"
+          class="pearl-account-surface overflow-x-auto"
+        >
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.codeCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.valueCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.statusCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.usedByCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.redeem.expiresCol') }}</th>
+                <th class="px-4 py-3 text-right">{{ t('subsite.common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!bonusCodes.length">
+                <td colspan="6" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              </tr>
+              <tr v-for="bc in bonusCodes" :key="bc.id">
+                <td class="px-4 py-3 font-mono text-xs">
+                  <div class="flex items-center gap-1.5">
+                    <span>{{ bc.code }}</span>
+                    <button type="button" class="btn btn-secondary px-1.5 py-0.5 text-[11px]" @click="copySingleCode(bc.code)">
+                      {{ t('subsite.common.copy') }}
+                    </button>
+                  </div>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(bc.value) }}</td>
+                <td class="px-4 py-3 text-xs">{{ redeemStatusLabel(bc.status) }}</td>
+                <td class="px-4 py-3 text-xs">{{ bc.used_email || '—' }}</td>
+                <td class="px-4 py-3 text-xs text-[var(--muted)]">{{ bc.expires_at ? formatDateTime(bc.expires_at) : '—' }}</td>
+                <td class="px-4 py-3 text-right">
+                  <button
+                    v-if="bc.status === 'unused'"
+                    type="button"
+                    class="btn btn-secondary px-2.5 py-1 text-xs"
+                    style="color: var(--danger);"
+                    :disabled="saving || isReadOnly"
+                    @click="handleRevokeBonusCode(bc)"
+                  >
+                    {{ t('subsite.workspace.redeem.revokeBtn') }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sub-tab 4: Downstream Orders -->
+      <section v-else class="space-y-4">
+        <div class="pearl-account-surface flex flex-wrap items-center gap-2 p-4">
+          <select v-model="orderStatusFilter" class="input w-44" @change="loadOrders(1)">
+            <option value="">{{ t('subsite.common.all') }}</option>
+            <option value="COMPLETED">{{ t('subsite.workspace.orders.statusCompleted') }}</option>
+            <option value="PENDING">{{ t('subsite.workspace.orders.statusPending') }}</option>
+            <option value="REFUNDED">{{ t('subsite.workspace.orders.statusRefunded') }}</option>
+            <option value="PARTIALLY_REFUNDED">{{ t('subsite.workspace.orders.statusPartiallyRefunded') }}</option>
+          </select>
+          <input
+            v-model="orderSearch"
+            type="text"
+            class="input w-64"
+            :placeholder="t('subsite.workspace.orders.searchPlaceholder')"
+            @keyup.enter="loadOrders(1)"
+          />
+          <button type="button" class="btn btn-secondary" @click="loadOrders(1)">{{ t('subsite.common.refresh') }}</button>
+        </div>
+        <div
+          tabindex="0"
+          role="region"
+          :aria-label="t('subsite.workspace.tabs.orders')"
+          class="pearl-account-surface overflow-x-auto"
+        >
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">{{ t('subsite.workspace.orders.orderNoCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.orders.userCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.orders.typeCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.orders.amountCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.orders.statusCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.orders.rebateCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.orders.timeCol') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!ownerOrders.length">
+                <td colspan="7" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              </tr>
+              <tr v-for="ord in ownerOrders" :key="ord.id">
+                <td class="px-4 py-3 font-mono text-xs">{{ ord.out_trade_no }}</td>
+                <td class="px-4 py-3 text-xs">{{ ord.user_email }}</td>
+                <td class="px-4 py-3 text-xs">{{ orderTypeLabel(ord.order_type) }} / {{ paymentTypeLabel(ord.payment_type) }}</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ formatCurrency(ord.amount) }} / {{ formatCurrency(ord.pay_amount) }}</td>
+                <td class="px-4 py-3 text-xs">{{ orderStatusLabel(ord.status) }}</td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  <span v-if="ord.rebate_amount > 0" style="color: var(--success);">
+                    +{{ formatCurrency(ord.rebate_amount) }} ({{ ledgerStatusLabel(ord.rebate_status || '') }})
+                  </span>
+                  <span v-else class="text-[var(--muted)]">—</span>
+                </td>
+                <td class="px-4 py-3 text-xs text-[var(--muted)]">{{ formatDateTime(ord.created_at) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </SubsiteWorkspaceLayout>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
+import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
+import subsiteAdminAPI, {
+  type SubsiteOrderItem,
+  type SubsiteRedeemCodeItem,
+  type SubsiteRedeemCodeSummary,
+  type SubsiteUsageDailyItem,
+} from '@/api/subsiteAdmin'
+import type { SubsiteCommissionLedgerItem } from '@/api/admin/subsites'
+import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
+import { useClipboard } from '@/composables/useClipboard'
+import { extractApiErrorMessage } from '@/utils/apiError'
+import { formatCurrency, formatDateTime } from '@/utils/format'
+
+const { t } = useI18n()
+const appStore = useAppStore()
+const authStore = useAuthStore()
+const { copyToClipboard } = useClipboard()
+const {
+  overview,
+  isReadOnly,
+  loadOverview,
+  ledgerSourceLabel,
+  ledgerStatusLabel,
+  redeemStatusLabel,
+  orderStatusLabel,
+  orderTypeLabel,
+  paymentTypeLabel,
+} = useSubsiteWorkspace()
+
+type FinanceSubTab = 'wallet' | 'redeemCodes' | 'bonusCodes' | 'orders'
+const subTab = ref<FinanceSubTab>('wallet')
+const saving = ref(false)
+
+const ledgerItems = ref<SubsiteCommissionLedgerItem[]>([])
+const usageDaily = ref<SubsiteUsageDailyItem[]>([])
+const transferForm = reactive({ amount: 10, note: '' })
+
+const redeemCodes = ref<SubsiteRedeemCodeItem[]>([])
+const redeemSummary = ref<SubsiteRedeemCodeSummary>({ total_count: 0, unused_count: 0, used_count: 0, unused_face_amount: 0 })
+const redeemStatusFilter = ref('')
+const redeemSearch = ref('')
+const lastMintedCodes = ref<SubsiteRedeemCodeItem[]>([])
+const redeemForm = reactive({
+  count: 5,
+  value: 10,
+  funding_source: 'wallet' as 'wallet' | 'balance',
+  expires_in_days: 30,
+  notes: '',
+})
+
+const bonusCodes = ref<SubsiteRedeemCodeItem[]>([])
+const bonusSummary = ref<SubsiteRedeemCodeSummary>({ total_count: 0, unused_count: 0, used_count: 0, unused_face_amount: 0 })
+const bonusStatusFilter = ref('')
+const bonusSearch = ref('')
+const lastMintedBonusCodes = ref<SubsiteRedeemCodeItem[]>([])
+const bonusForm = reactive({
+  count: 5,
+  amount_per_code: 10,
+  expires_in_days: 30,
+  notes: '',
+})
+
+const ownerOrders = ref<SubsiteOrderItem[]>([])
+const orderStatusFilter = ref('')
+const orderSearch = ref('')
+
+async function loadWalletData(): Promise<void> {
+  const [ledgerRes, dailyRes] = await Promise.all([
+    subsiteAdminAPI.listCommissionLedger({ page: 1, page_size: 30 }),
+    subsiteAdminAPI.getUsageSummary(14),
+  ])
+  ledgerItems.value = ledgerRes.items || []
+  usageDaily.value = dailyRes || []
+}
+
+async function thawWallet(): Promise<void> {
+  saving.value = true
+  try {
+    const res = await subsiteAdminAPI.thawDueCommissions()
+    appStore.showSuccess(t('subsite.workspace.wallet.thawDone', { count: res.thawed_count, amount: formatCurrency(res.thawed_amount) }))
+    await Promise.all([loadOverview(), loadWalletData()])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to thaw commissions'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function submitTransfer(): Promise<void> {
+  if (transferForm.amount <= 0) return
+  saving.value = true
+  try {
+    const res = await subsiteAdminAPI.transferCommissionToBalance(transferForm.amount, transferForm.note)
+    appStore.showSuccess(t('subsite.workspace.wallet.transferSuccess', { balance: formatCurrency(res.new_user_balance) }))
+    transferForm.note = ''
+    await Promise.all([loadOverview(), loadWalletData(), authStore.refreshUser().catch(() => undefined)])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Transfer failed'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function loadRedeemCodes(page = 1): Promise<void> {
+  const res = await subsiteAdminAPI.listRedeemCodes({
+    page,
+    page_size: 20,
+    status: redeemStatusFilter.value,
+    search: redeemSearch.value.trim(),
+  })
+  redeemCodes.value = res.items || []
+  if (res.summary) redeemSummary.value = res.summary
+}
+
+async function submitIssueRedeemCodes(): Promise<void> {
+  saving.value = true
+  try {
+    const res = await subsiteAdminAPI.issueRedeemCodes({
+      count: redeemForm.count,
+      value: redeemForm.value,
+      funding_source: redeemForm.funding_source,
+      expires_in_days: redeemForm.expires_in_days,
+      notes: redeemForm.notes.trim(),
+    })
+    lastMintedCodes.value = res.codes || []
+    appStore.showSuccess(t('subsite.workspace.redeem.issueSuccess', { count: lastMintedCodes.value.length }))
+    await Promise.all([loadOverview(), loadRedeemCodes(1), authStore.refreshUser().catch(() => undefined)])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to issue redeem codes'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function handleRevokeCode(rc: SubsiteRedeemCodeItem): Promise<void> {
+  if (!window.confirm(t('subsite.workspace.redeem.revokeConfirm', { code: rc.code }))) return
+  saving.value = true
+  try {
+    await subsiteAdminAPI.revokeRedeemCode(rc.id)
+    appStore.showSuccess(t('subsite.workspace.redeem.revokedSuccess'))
+    await Promise.all([loadOverview(), loadRedeemCodes(1), authStore.refreshUser().catch(() => undefined)])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to revoke code'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function loadBonusCodes(page = 1): Promise<void> {
+  const res = await subsiteAdminAPI.listBonusCodes({
+    page,
+    page_size: 20,
+    status: bonusStatusFilter.value,
+    search: bonusSearch.value.trim(),
+  })
+  bonusCodes.value = res.items || []
+  if (res.summary) bonusSummary.value = res.summary
+}
+
+async function submitIssueBonusCodes(): Promise<void> {
+  saving.value = true
+  try {
+    const expiresAt =
+      bonusForm.expires_in_days > 0
+        ? new Date(Date.now() + bonusForm.expires_in_days * 86400 * 1000).toISOString()
+        : null
+    const minted = await subsiteAdminAPI.issueBonusCodes({
+      count: bonusForm.count,
+      amount_per_code: bonusForm.amount_per_code,
+      expires_at: expiresAt,
+      notes: bonusForm.notes.trim(),
+    })
+    lastMintedBonusCodes.value = minted || []
+    appStore.showSuccess(t('subsite.workspace.redeem.issueSuccess', { count: lastMintedBonusCodes.value.length }))
+    await Promise.all([loadOverview(), loadBonusCodes(1)])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to issue bonus codes'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function handleRevokeBonusCode(bc: SubsiteRedeemCodeItem): Promise<void> {
+  if (!window.confirm(t('subsite.workspace.redeem.revokeConfirm', { code: bc.code }))) return
+  saving.value = true
+  try {
+    await subsiteAdminAPI.revokeBonusCode(bc.id)
+    appStore.showSuccess(t('subsite.workspace.redeem.revokedSuccess'))
+    await loadBonusCodes(1)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to revoke bonus code'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function copyAllMintedCodes(list: SubsiteRedeemCodeItem[]): Promise<void> {
+  if (!list.length) return
+  await copyToClipboard(list.map((c) => c.code).join('\n'), t('subsite.common.copied'))
+}
+
+async function copySingleCode(code: string): Promise<void> {
+  await copyToClipboard(code, t('subsite.common.copied'))
+}
+
+async function loadOrders(page = 1): Promise<void> {
+  const res = await subsiteAdminAPI.listOrders({
+    page,
+    page_size: 20,
+    status: orderStatusFilter.value,
+    search: orderSearch.value.trim(),
+  })
+  ownerOrders.value = res.items || []
+}
+
+async function switchSubTab(tab: FinanceSubTab): Promise<void> {
+  subTab.value = tab
+  if (tab === 'wallet') {
+    await loadWalletData()
+  } else if (tab === 'redeemCodes') {
+    await loadRedeemCodes(1)
+  } else if (tab === 'bonusCodes') {
+    await loadBonusCodes(1)
+  } else {
+    await loadOrders(1)
+  }
+}
+
+async function refreshAll(): Promise<void> {
+  await loadOverview()
+  if (overview.value) {
+    await switchSubTab(subTab.value)
+  }
+}
+
+onMounted(() => {
+  void refreshAll()
+})
+</script>

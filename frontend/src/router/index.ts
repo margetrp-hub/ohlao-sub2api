@@ -341,13 +341,78 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/subsite-admin',
-    name: 'SubsiteAdmin',
-    component: () => import('@/views/user/SubsiteAdminView.vue'),
+    redirect: '/subsite-admin/overview',
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
       title: 'Subsite Console',
       titleKey: 'nav.subsiteWorkspace'
+    }
+  },
+  {
+    path: '/subsite-admin/overview',
+    name: 'SubsiteOverview',
+    component: () => import('@/views/user/subsite/SubsiteOverviewView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Subsite Overview',
+      titleKey: 'nav.subsiteOverview'
+    }
+  },
+  {
+    path: '/subsite-admin/site',
+    name: 'SubsiteSite',
+    component: () => import('@/views/user/subsite/SubsiteSiteView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Brand & Domains',
+      titleKey: 'nav.subsiteSite'
+    }
+  },
+  {
+    path: '/subsite-admin/channels',
+    name: 'SubsiteChannels',
+    component: () => import('@/views/user/subsite/SubsiteChannelsView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Channels & Self-Operated',
+      titleKey: 'nav.subsiteChannels'
+    }
+  },
+  {
+    path: '/subsite-admin/users',
+    name: 'SubsiteUsers',
+    component: () => import('@/views/user/subsite/SubsiteUsersView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Subsite Users',
+      titleKey: 'nav.subsiteUsers'
+    }
+  },
+  {
+    path: '/subsite-admin/finance',
+    name: 'SubsiteFinance',
+    component: () => import('@/views/user/subsite/SubsiteFinanceView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Finance & Bonus Codes',
+      titleKey: 'nav.subsiteFinance'
+    }
+  },
+  {
+    path: '/subsite-admin/support',
+    name: 'SubsiteSupport',
+    component: () => import('@/views/user/subsite/SubsiteSupportView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Announcements & Tickets',
+      titleKey: 'nav.subsiteSupport'
     }
   },
   {

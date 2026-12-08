@@ -271,7 +271,11 @@ const lotteryView = new LotteryView(lotteryMount, {
       if (resp.balanceDelta > 0) {
         notifyHostBalanceUpdated();
       }
-      showNotice(`兑换成功！+$${resp.rewardUsd.toFixed(2)} 已实时入账账户余额`);
+      if (resp.kind === "subscription_pass") {
+        showNotice(`兑换成功！已开通「${resp.groupName || "专属分组"}」+${resp.durationHours || 0} 小时`);
+      } else {
+        showNotice(`兑换成功！+$${resp.rewardUsd.toFixed(2)} 已实时入账账户余额`);
+      }
       await Promise.all([refreshPoints(), refreshLottery()]);
     } catch (err) {
       store.setState({

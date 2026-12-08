@@ -883,7 +883,7 @@ var ProviderSet = wire.NewSet(
 	NewProxyService,
 	NewRedeemService,
 	NewPromoService,
-	NewUsageService,
+	ProvideUsageService,
 	NewDashboardService,
 	ProvidePricingService,
 	NewBillingService,
@@ -1005,6 +1005,7 @@ var ProviderSet = wire.NewSet(
 	NewUsageBillingLaneCombiner,
 	ProvideUsageBillingRepository,
 	ProvideSubsiteService,
+	NewSubsiteSelfOperatedService,
 	NewTicketService,
 	NewTeamService,
 )
@@ -1062,6 +1063,29 @@ func ProvideChannelMonitorService(
 ) *ChannelMonitorService {
 	svc := NewChannelMonitorService(repo, encryptor)
 	svc.SetRuntimeReader(settingService)
+	return svc
+}
+
+// ProvideUsageService injects subscription cache invalidation callbacks after
+// construction so UsageService can grant subscription passes without altering
+// existing NewUsageService call sites across tests.
+func ProvideUsageService(
+	usageRepo UsageLogRepository,
+	userRepo UserRepository,
+	entClient *dbent.Client,
+	authCacheInvalidator APIKeyAuthCacheInvalidator,
+	subscriptionService *SubscriptionService,
+	billingCacheService *BillingCacheService,
+) *UsageService {
+	svc := NewUsageService(usageRepo, userRepo, entClient, authCacheInvalidator)
+	svc.SetSubscriptionCacheInvalidator(func(ctx context.Context, userID, groupID int64) {
+		if subscriptionService != nil {
+			subscriptionService.InvalidateSubCache(userID, groupID)
+		}
+		if billingCacheService != nil {
+			_ = billingCacheService.InvalidateSubscription(ctx, userID, groupID)
+		}
+	})
 	return svc
 }
 

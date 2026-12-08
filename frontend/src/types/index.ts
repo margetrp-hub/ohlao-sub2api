@@ -662,6 +662,9 @@ export interface Group {
   messages_dispatch_model_config?: OpenAIMessagesDispatchModelConfig
   require_oauth_only: boolean
   require_privacy_set: boolean
+  subsite_id?: number | null
+  is_self_operated?: boolean
+  self_operated_funding_mode?: 'balance_only' | 'bonus_only' | ''
   created_at: string
   updated_at: string
 }

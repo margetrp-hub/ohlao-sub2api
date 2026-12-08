@@ -170,7 +170,9 @@ export class LotteryView {
     }
 
     const prizes = state.lotteryState?.prizes ?? [];
-    const prizesSig = JSON.stringify(prizes.map((p) => `${p.id}:${p.label}:${p.value}`));
+    const prizesSig = JSON.stringify(
+      prizes.map((p) => `${p.id}:${p.kind}:${p.label}:${p.value}:${p.durationHours ?? 0}`),
+    );
     if (this.wheel && prizesSig !== this.lastPrizesSig) {
       this.lastPrizesSig = prizesSig;
       this.wheel.setSegments(buildWheelSegments(prizes));
@@ -361,12 +363,20 @@ export class LotteryView {
           )}</span>`,
         )
         .join("");
-      const rewardLine =
-        lastDraw.rewardUsd > 0
-          ? `+$${lastDraw.rewardUsd.toFixed(2)} 已实时到账账户余额`
-          : lastDraw.rewardPoints > 0
-            ? `已返还 +${lastDraw.rewardPoints} 积分`
-            : "再接再厉，保底进度已累计";
+      const passWins = lastDraw.results.filter((r) => r.kind === "subscription_pass");
+      const rewardParts: string[] = [];
+      if (passWins.length > 0) {
+        const totalHours = passWins.reduce((acc, p) => acc + (p.durationHours || 0), 0);
+        const gName = passWins[0].groupName || "专属分组";
+        rewardParts.push(`已解锁「${gName}」+${totalHours} 小时`);
+      }
+      if (lastDraw.rewardUsd > 0) {
+        rewardParts.push(`+$${lastDraw.rewardUsd.toFixed(2)} 已实时到账账户余额`);
+      }
+      if (lastDraw.rewardPoints > 0) {
+        rewardParts.push(`已返还 +${lastDraw.rewardPoints} 积分`);
+      }
+      const rewardLine = rewardParts.length > 0 ? rewardParts.join(" · ") : "再接再厉，保底进度已累计";
       resultBoxHtml = `
         <div class="wheel-res-head">
           <span class="wheel-result-kicker">${lastDraw.drawCount === 5 ? "五连开奖结果" : "本次结果"}</span>
@@ -413,10 +423,14 @@ export class LotteryView {
                   pts < item.cost_points ||
                   Boolean(state.redeemBusyId);
                 const busy = state.redeemBusyId === item.id;
+                const isPass = item.kind === "subscription_pass";
+                const fallbackDesc = isPass
+                  ? `+${item.duration_hours || 0} 小时 · ${item.group_name || "专属分组"}（免余额畅用）`
+                  : `+$${Number(item.reward_usd ?? 0).toFixed(2)} 账户余额`;
                 return `<div class="wheel-redeem-row">
                   <div>
                     <strong>${escapeHTML(item.label)}</strong>
-                    <small>${escapeHTML(item.detail || `+$${Number(item.reward_usd ?? 0).toFixed(2)} 账户余额`)}</small>
+                    <small>${escapeHTML(item.detail || fallbackDesc)}</small>
                   </div>
                   <button type="button" class="wheel-exchange-btn" data-redeem-id="${escapeHTML(item.id)}" ${disabled ? "disabled" : ""}>
                     ${busy ? "兑换中…" : `${item.cost_points} 积分`}
@@ -442,6 +456,13 @@ export class LotteryView {
                       <span>-${h.costPoints}分</span>
                       ${h.rewardUsd > 0 ? `<b class="is-usd">+$${h.rewardUsd.toFixed(2)}</b>` : ""}
                       ${h.rewardPoints > 0 ? `<b class="is-pts">+${h.rewardPoints}分</b>` : ""}
+                      ${
+                        h.results.some((r) => r.kind === "subscription_pass")
+                          ? `<b class="is-usd">+${h.results
+                              .filter((r) => r.kind === "subscription_pass")
+                              .reduce((a, b) => a + (b.durationHours || 0), 0)}h 专属</b>`
+                          : ""
+                      }
                     </div>
                   </li>`,
                 )

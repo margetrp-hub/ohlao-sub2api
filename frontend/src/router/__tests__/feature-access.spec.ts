@@ -282,6 +282,8 @@ describe('unified capability, subsite, simple-mode and backend-mode route guards
     ['/affiliate/rebates', { affiliate_enabled: false }],
     ['/available-channels', { available_channels_enabled: false }],
     ['/subsite-admin', { subsite_enabled: false }],
+    ['/subsite-admin/overview', { subsite_enabled: false }],
+    ['/subsite-admin/channels', { subsite_enabled: false }],
     ['/subsite-apply', { subsite_enabled: false }],
   ])('blocks %s when its feature flag is disabled', async (path, overrides) => {
     appStore.cachedPublicSettings = {
@@ -301,6 +303,11 @@ describe('unified capability, subsite, simple-mode and backend-mode route guards
 
     subsiteAccessMock.checkSubsiteWorkspaceAccess.mockResolvedValueOnce(true)
     result = runGuard({}, '/subsite-admin')
+    await result.navigation
+    expect(result.next).toHaveBeenCalledWith()
+
+    subsiteAccessMock.checkSubsiteWorkspaceAccess.mockResolvedValueOnce(true)
+    result = runGuard({}, '/subsite-admin/channels')
     await result.navigation
     expect(result.next).toHaveBeenCalledWith()
 

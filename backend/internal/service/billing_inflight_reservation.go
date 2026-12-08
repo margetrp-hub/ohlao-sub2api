@@ -77,8 +77,10 @@ type InflightReservation struct {
 	amount    float64
 	ttl       time.Duration
 	// scopes 是同一金额在订阅 / API Key 维度登记的预留（与余额维度共用 requestID），不续期。
-	scopeCache InflightScopeReservationCache
-	scopes     []string
+	scopeCache     InflightScopeReservationCache
+	scopes         []string
+	bonusCache     *BillingCacheService
+	bonusSubsiteID int64
 
 	refs        atomic.Int64
 	releaseOnce sync.Once
@@ -140,6 +142,9 @@ func (r *InflightReservation) Release() {
 			if err := r.cache.ReleaseInflightBalance(relCtx, r.userID, r.requestID); err != nil {
 				logger.LegacyPrintf("service.billing_cache", "Warning: inflight reservation release failed for user %d (expires by ttl): %v", r.userID, err)
 			}
+		}
+		if r.bonusCache != nil && r.bonusSubsiteID > 0 {
+			r.bonusCache.ReleaseSubsiteBonusHold(relCtx, r.bonusSubsiteID, r.userID, r.requestID)
 		}
 		for _, scope := range r.scopes {
 			if err := r.scopeCache.ReleaseInflightScope(relCtx, scope, r.requestID); err != nil {
@@ -354,6 +359,35 @@ func (s *BillingCacheService) reserveInflight(ctx context.Context, user *User, g
 	}
 	if estimate <= 0 || math.IsNaN(estimate) || math.IsInf(estimate, 0) {
 		return nil, nil
+	}
+
+	if group != nil && group.IsSelfOperatedBonusOnly() && group.SubsiteID != nil && *group.SubsiteID > 0 {
+		if s.subsiteBonusLoader == nil {
+			return nil, nil
+		}
+		bonusBal, err := s.subsiteBonusLoader.GetSubsiteBonusBalance(ctx, *group.SubsiteID, user.ID)
+		if err != nil {
+			logger.LegacyPrintf("service.billing_cache", "Warning: inflight subsite bonus balance read failed for user %d subsite %d: %v", user.ID, *group.SubsiteID, err)
+			return nil, nil
+		}
+		ttl := defaultInflightReservationTTL
+		if cfg.TTLSeconds > 0 {
+			ttl = time.Duration(cfg.TTLSeconds) * time.Second
+		}
+		requestID := uuid.NewString()
+		if err := s.ReserveSubsiteBonusHold(ctx, *group.SubsiteID, user.ID, requestID, bonusBal, estimate, ttl); err != nil {
+			return nil, err
+		}
+		r := &InflightReservation{
+			bonusCache:     s,
+			bonusSubsiteID: *group.SubsiteID,
+			userID:         user.ID,
+			requestID:      requestID,
+			amount:         estimate,
+			ttl:            ttl,
+		}
+		r.refs.Store(1)
+		return r, nil
 	}
 	rc, ok := s.cache.(InflightBalanceReservationCache)
 	if !ok || rc == nil {

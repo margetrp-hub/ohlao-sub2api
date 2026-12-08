@@ -74,6 +74,28 @@ func RegisterSubsiteAdminRoutes(
 
 		group.GET("/audit-logs", h.SubsiteAdmin.ListAuditLogs)
 
+		if h.SubsiteSelfOperated != nil {
+			selfOp := group.Group("/self-operated")
+			{
+				selfOp.GET("/overview", h.SubsiteSelfOperated.GetOwnerOverview)
+
+				selfOp.GET("/accounts", h.SubsiteSelfOperated.ListOwnerAccounts)
+				selfOp.POST("/accounts", h.SubsiteSelfOperated.CreateOwnerAccount)
+				selfOp.PUT("/accounts/:id", h.SubsiteSelfOperated.UpdateOwnerAccount)
+				selfOp.DELETE("/accounts/:id", h.SubsiteSelfOperated.DeleteOwnerAccount)
+
+				selfOp.GET("/groups", h.SubsiteSelfOperated.ListOwnerGroups)
+				selfOp.POST("/groups", h.SubsiteSelfOperated.CreateOwnerGroup)
+				selfOp.PUT("/groups/:id", h.SubsiteSelfOperated.UpdateOwnerGroup)
+				selfOp.DELETE("/groups/:id", h.SubsiteSelfOperated.DeleteOwnerGroup)
+				selfOp.PUT("/groups/:id/accounts", h.SubsiteSelfOperated.BindOwnerGroupAccounts)
+
+				selfOp.GET("/bonus-codes", h.SubsiteSelfOperated.ListOwnerBonusCodes)
+				selfOp.POST("/bonus-codes", h.SubsiteSelfOperated.IssueOwnerBonusCodes)
+				selfOp.POST("/bonus-codes/:id/revoke", h.SubsiteSelfOperated.RevokeOwnerBonusCode)
+			}
+		}
+
 		if h.Ticket != nil {
 			subTickets := group.Group("/tickets")
 			{

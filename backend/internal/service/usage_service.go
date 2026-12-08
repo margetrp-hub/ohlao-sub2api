@@ -56,10 +56,11 @@ type UsageStats struct {
 
 // UsageService 使用统计服务
 type UsageService struct {
-	usageRepo            UsageLogRepository
-	userRepo             UserRepository
-	entClient            *dbent.Client
-	authCacheInvalidator APIKeyAuthCacheInvalidator
+	usageRepo                  UsageLogRepository
+	userRepo                   UserRepository
+	entClient                  *dbent.Client
+	authCacheInvalidator       APIKeyAuthCacheInvalidator
+	subscriptionCacheInvalidator func(ctx context.Context, userID, groupID int64)
 }
 
 // NewUsageService 创建使用统计服务实例
@@ -70,6 +71,34 @@ func NewUsageService(usageRepo UsageLogRepository, userRepo UserRepository, entC
 		entClient:            entClient,
 		authCacheInvalidator: authCacheInvalidator,
 	}
+}
+
+// SetSubscriptionCacheInvalidator 注入订阅缓存双清回调，避免改动既有构造函数签名。
+func (s *UsageService) SetSubscriptionCacheInvalidator(fn func(ctx context.Context, userID, groupID int64)) {
+	if s == nil {
+		return
+	}
+	s.subscriptionCacheInvalidator = fn
+}
+
+func (s *UsageService) invalidateSubscriptionCaches(ctx context.Context, userID int64, groupIDs ...int64) {
+	if s == nil || len(groupIDs) == 0 {
+		return
+	}
+	seen := make(map[int64]struct{}, len(groupIDs))
+	if s.subscriptionCacheInvalidator != nil {
+		for _, gid := range groupIDs {
+			if gid <= 0 {
+				continue
+			}
+			if _, ok := seen[gid]; ok {
+				continue
+			}
+			seen[gid] = struct{}{}
+			s.subscriptionCacheInvalidator(ctx, userID, gid)
+		}
+	}
+	s.invalidateUsageCaches(ctx, userID, true)
 }
 
 // Create 创建使用日志

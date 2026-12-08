@@ -62,6 +62,7 @@ type SubsiteDownstreamUserItem struct {
 	Username        string    `json:"username"`
 	Status          string    `json:"status"`
 	Balance         float64   `json:"balance"`
+	BonusBalance    float64   `json:"bonus_balance"`
 	TotalRecharged  float64   `json:"total_recharged"`
 	CustomRateCount int64     `json:"custom_rate_count"`
 	CreatedAt       time.Time `json:"created_at"`

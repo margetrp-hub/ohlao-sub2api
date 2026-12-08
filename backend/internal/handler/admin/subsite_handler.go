@@ -22,25 +22,31 @@ func NewSubsiteHandler(subsiteService *service.SubsiteService) *SubsiteHandler {
 }
 
 type updateSubsiteAdminConfigRequest struct {
-	CnameTarget *string                         `json:"cname_target"`
-	SelfApply   *service.SubsiteSelfApplyConfig `json:"self_apply"`
+	CnameTarget  *string                                  `json:"cname_target"`
+	SelfApply    *service.SubsiteSelfApplyConfig          `json:"self_apply"`
+	SelfOperated *service.SubsiteSelfOperatedGlobalConfig `json:"self_operated"`
 }
 
 type createSubsiteRequest struct {
-	OwnerUserID          int64   `json:"owner_user_id"`
-	OwnerEmail           string  `json:"owner_email"`
-	SiteName             string  `json:"site_name" binding:"required"`
-	InitialDomain        string  `json:"initial_domain"`
-	RebateMode           string  `json:"rebate_mode"`
-	MaxMarkupRatio       float64 `json:"max_markup_ratio"`
-	CommissionFreezeDays int     `json:"commission_freeze_days"`
-	DailyTransferLimit   float64 `json:"daily_transfer_limit"`
-	DiscountRate         float64 `json:"discount_rate"`
-	AllowStudio          bool    `json:"allow_studio"`
-	StudioEnabled        bool    `json:"studio_enabled"`
-	AllowGame            bool    `json:"allow_game"`
-	GameEnabled          bool    `json:"game_enabled"`
-	AdminNote            string  `json:"admin_note"`
+	OwnerUserID                  int64    `json:"owner_user_id"`
+	OwnerEmail                   string   `json:"owner_email"`
+	SiteName                     string   `json:"site_name" binding:"required"`
+	InitialDomain                string   `json:"initial_domain"`
+	RebateMode                   string   `json:"rebate_mode"`
+	MaxMarkupRatio               float64  `json:"max_markup_ratio"`
+	CommissionFreezeDays         int      `json:"commission_freeze_days"`
+	DailyTransferLimit           float64  `json:"daily_transfer_limit"`
+	DiscountRate                 float64  `json:"discount_rate"`
+	AllowStudio                  bool     `json:"allow_studio"`
+	StudioEnabled                bool     `json:"studio_enabled"`
+	AllowGame                    bool     `json:"allow_game"`
+	GameEnabled                  bool     `json:"game_enabled"`
+	SelfOperatedEnabled          *bool    `json:"self_operated_enabled"`
+	SelfOperatedBalanceFeeRate   *float64 `json:"self_operated_balance_fee_rate"`
+	SelfOperatedBonusBaseFeeRate *float64 `json:"self_operated_bonus_base_fee_rate"`
+	SelfOperatedMaxAccounts      *int     `json:"self_operated_max_accounts"`
+	SelfOperatedMaxGroups        *int     `json:"self_operated_max_groups"`
+	AdminNote                    string   `json:"admin_note"`
 }
 
 type subsiteReasonRequest struct {
@@ -49,17 +55,24 @@ type subsiteReasonRequest struct {
 }
 
 type updateSubsitePolicyRequest struct {
-	SiteName             *string  `json:"site_name"`
-	RebateMode           *string  `json:"rebate_mode"`
-	MaxMarkupRatio       *float64 `json:"max_markup_ratio"`
-	CommissionFreezeDays *int     `json:"commission_freeze_days"`
-	DailyTransferLimit   *float64 `json:"daily_transfer_limit"`
-	DiscountRate         *float64 `json:"discount_rate"`
-	AllowStudio          *bool    `json:"allow_studio"`
-	StudioEnabled        *bool    `json:"studio_enabled"`
-	AllowGame            *bool    `json:"allow_game"`
-	GameEnabled          *bool    `json:"game_enabled"`
-	AdminNote            *string  `json:"admin_note"`
+	SiteName                          *string  `json:"site_name"`
+	RebateMode                        *string  `json:"rebate_mode"`
+	MaxMarkupRatio                    *float64 `json:"max_markup_ratio"`
+	CommissionFreezeDays              *int     `json:"commission_freeze_days"`
+	DailyTransferLimit                *float64 `json:"daily_transfer_limit"`
+	DiscountRate                      *float64 `json:"discount_rate"`
+	AllowStudio                       *bool    `json:"allow_studio"`
+	StudioEnabled                     *bool    `json:"studio_enabled"`
+	AllowGame                         *bool    `json:"allow_game"`
+	GameEnabled                       *bool    `json:"game_enabled"`
+	SelfOperatedEnabled               *bool    `json:"self_operated_enabled"`
+	SelfOperatedBalanceFeeRate        *float64 `json:"self_operated_balance_fee_rate"`
+	ClearSelfOperatedBalanceFeeRate   bool     `json:"clear_self_operated_balance_fee_rate"`
+	SelfOperatedBonusBaseFeeRate      *float64 `json:"self_operated_bonus_base_fee_rate"`
+	ClearSelfOperatedBonusBaseFeeRate bool     `json:"clear_self_operated_bonus_base_fee_rate"`
+	SelfOperatedMaxAccounts           *int     `json:"self_operated_max_accounts"`
+	SelfOperatedMaxGroups             *int     `json:"self_operated_max_groups"`
+	AdminNote                         *string  `json:"admin_note"`
 }
 
 func parseSubsiteIDParam(c *gin.Context, name string) (int64, bool) {
@@ -98,8 +111,9 @@ func (h *SubsiteHandler) UpdateConfig(c *gin.Context) {
 		return
 	}
 	cfg, err := h.subsiteService.UpdateAdminConfig(c.Request.Context(), service.SubsiteAdminConfigUpdateInput{
-		CnameTarget: req.CnameTarget,
-		SelfApply:   req.SelfApply,
+		CnameTarget:  req.CnameTarget,
+		SelfApply:    req.SelfApply,
+		SelfOperated: req.SelfOperated,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -142,22 +156,27 @@ func (h *SubsiteHandler) Create(c *gin.Context) {
 		return
 	}
 	sub, err := h.subsiteService.CreateSubsite(c.Request.Context(), service.SubsiteCreateInput{
-		OwnerUserID:          req.OwnerUserID,
-		OwnerEmail:           strings.TrimSpace(req.OwnerEmail),
-		SiteName:             req.SiteName,
-		InitialDomain:        req.InitialDomain,
-		RebateMode:           req.RebateMode,
-		MaxMarkupRatio:       req.MaxMarkupRatio,
-		CommissionFreezeDays: req.CommissionFreezeDays,
-		DailyTransferLimit:   req.DailyTransferLimit,
-		DiscountRate:         req.DiscountRate,
-		AllowStudio:          req.AllowStudio,
-		StudioEnabled:        req.StudioEnabled,
-		AllowGame:            req.AllowGame,
-		GameEnabled:          req.GameEnabled,
-		AutoApprove:          true,
-		AdminID:              currentAdminActorID(c),
-		AdminNote:            req.AdminNote,
+		OwnerUserID:                  req.OwnerUserID,
+		OwnerEmail:                   strings.TrimSpace(req.OwnerEmail),
+		SiteName:                     req.SiteName,
+		InitialDomain:                req.InitialDomain,
+		RebateMode:                   req.RebateMode,
+		MaxMarkupRatio:               req.MaxMarkupRatio,
+		CommissionFreezeDays:         req.CommissionFreezeDays,
+		DailyTransferLimit:           req.DailyTransferLimit,
+		DiscountRate:                 req.DiscountRate,
+		AllowStudio:                  req.AllowStudio,
+		StudioEnabled:                req.StudioEnabled,
+		AllowGame:                    req.AllowGame,
+		GameEnabled:                  req.GameEnabled,
+		SelfOperatedEnabled:          req.SelfOperatedEnabled,
+		SelfOperatedBalanceFeeRate:   req.SelfOperatedBalanceFeeRate,
+		SelfOperatedBonusBaseFeeRate: req.SelfOperatedBonusBaseFeeRate,
+		SelfOperatedMaxAccounts:      req.SelfOperatedMaxAccounts,
+		SelfOperatedMaxGroups:        req.SelfOperatedMaxGroups,
+		AutoApprove:                  true,
+		AdminID:                      currentAdminActorID(c),
+		AdminNote:                    req.AdminNote,
 	}, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -263,17 +282,24 @@ func (h *SubsiteHandler) UpdatePolicy(c *gin.Context) {
 		return
 	}
 	sub, err := h.subsiteService.AdminUpdateSubsitePolicy(c.Request.Context(), id, currentAdminActorID(c), service.SubsitePolicyUpdateInput{
-		SiteName:             req.SiteName,
-		RebateMode:           req.RebateMode,
-		MaxMarkupRatio:       req.MaxMarkupRatio,
-		CommissionFreezeDays: req.CommissionFreezeDays,
-		DailyTransferLimit:   req.DailyTransferLimit,
-		DiscountRate:         req.DiscountRate,
-		AllowStudio:          req.AllowStudio,
-		StudioEnabled:        req.StudioEnabled,
-		AllowGame:            req.AllowGame,
-		GameEnabled:          req.GameEnabled,
-		AdminNote:            req.AdminNote,
+		SiteName:                          req.SiteName,
+		RebateMode:                        req.RebateMode,
+		MaxMarkupRatio:                    req.MaxMarkupRatio,
+		CommissionFreezeDays:              req.CommissionFreezeDays,
+		DailyTransferLimit:                req.DailyTransferLimit,
+		DiscountRate:                      req.DiscountRate,
+		AllowStudio:                       req.AllowStudio,
+		StudioEnabled:                     req.StudioEnabled,
+		AllowGame:                         req.AllowGame,
+		GameEnabled:                       req.GameEnabled,
+		SelfOperatedEnabled:               req.SelfOperatedEnabled,
+		SelfOperatedBalanceFeeRate:        req.SelfOperatedBalanceFeeRate,
+		ClearSelfOperatedBalanceFeeRate:   req.ClearSelfOperatedBalanceFeeRate,
+		SelfOperatedBonusBaseFeeRate:      req.SelfOperatedBonusBaseFeeRate,
+		ClearSelfOperatedBonusBaseFeeRate: req.ClearSelfOperatedBonusBaseFeeRate,
+		SelfOperatedMaxAccounts:           req.SelfOperatedMaxAccounts,
+		SelfOperatedMaxGroups:             req.SelfOperatedMaxGroups,
+		AdminNote:                         req.AdminNote,
 	}, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)

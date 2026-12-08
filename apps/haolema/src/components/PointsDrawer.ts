@@ -8,7 +8,7 @@ const ENTRY_TYPE_LABELS: Record<string, string> = {
   checkin: "每日签到",
   consumption_reward: "消费自动返积分",
   quest_reward: "每日任务 / 彩蛋奖励",
-  points_redeem: "积分直兑余额",
+  points_redeem: "积分兑换",
   lottery: "幸运转盘消耗",
   lottery_draw: "幸运转盘消耗",
   lottery_reward: "转盘返积分奖励",

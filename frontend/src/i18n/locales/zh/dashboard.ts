@@ -165,6 +165,7 @@ export default {
       other: '包含 Gemini、Grok、Antigravity、OpenCode 和混合分组'
     },
     selectGroup: '选择分组',
+    subsiteBonusGroupHint: '当前为分站赠金自营分组：仅消耗分站赠金钱包，不可与主站或余额分组混配回退。',
     statusLabel: '状态',
     selectStatus: '选择状态',
     saving: '保存中...',
@@ -665,6 +666,8 @@ export default {
     public: '公开',
     exclusiveTooltip: '管理员授权给你的专属分组',
     publicTooltip: '对所有用户公开的分组',
+    selfOperatedBonus: '自营 · 赠金专用',
+    selfOperatedBalance: '自营 · 主站余额',
     columns: {
       name: '渠道名',
       description: '描述',
@@ -856,6 +859,10 @@ export default {
     recentActivity: '最近活动',
     historyWillAppear: '您的兑换历史将显示在这里',
     balanceAddedRedeem: '余额充值（兑换）',
+    subsiteBonusRedeem: '分站赠金兑换',
+    subsiteBonusWalletTitle: '我的分站赠金钱包',
+    subsiteBonusAdded: '已到账分站赠金：${amount}',
+    subsiteBonusScopeHint: '仅限当前分站 bonus_only 自营分组使用，不计入主站余额',
     balanceAddedAffiliate: '余额充值（返利转入）',
     balanceAddedAdmin: '余额充值（管理员）',
     balanceDeductedAdmin: '余额扣除（管理员）',

@@ -49,55 +49,60 @@ type subsiteUserEmailResolver interface {
 }
 
 type Subsite struct {
-	ID                      int64      `json:"id"`
-	OwnerUserID             int64      `json:"owner_user_id"`
-	OwnerEmail              string     `json:"owner_email,omitempty"`
-	OwnerUsername           string     `json:"owner_username,omitempty"`
-	Status                  string     `json:"status"`
-	SiteName                string     `json:"site_name"`
-	SiteSubtitle            string     `json:"site_subtitle"`
-	LogoURL                 string     `json:"logo_url"`
-	ContactURL              string     `json:"contact_url"`
-	FooterText              string     `json:"footer_text"`
-	HomeTheme               string     `json:"home_theme"`
-	HomeCustomURL           string     `json:"home_custom_url"`
-	DefaultThemePalette     string     `json:"default_theme_palette"`
-	DefaultThemeMode        string     `json:"default_theme_mode"`
-	TicketMinBalance        float64    `json:"ticket_min_balance"`
-	ModelPlazaDescription   string     `json:"model_plaza_description"`
-	ShowMainAnnouncements   bool       `json:"show_main_announcements"`
-	AutoApproveDomains      bool       `json:"auto_approve_domains"`
-	RebateMode              string     `json:"rebate_mode"`
-	InviteRebateEnabled     *bool      `json:"invite_rebate_enabled,omitempty"`
-	InviteRebateRatePercent *float64   `json:"invite_rebate_rate_percent,omitempty"`
-	MaxMarkupRatio          float64    `json:"max_markup_ratio"`
-	CommissionFreezeDays    int        `json:"commission_freeze_days"`
-	DailyTransferLimit      float64    `json:"daily_transfer_limit"`
-	DiscountRate            float64    `json:"discount_rate"`
-	AllowStudio             bool       `json:"allow_studio"`
-	StudioEnabled           bool       `json:"studio_enabled"`
-	AllowGame               bool       `json:"allow_game"`
-	GameEnabled             bool       `json:"game_enabled"`
-	SMTPEnabled             bool       `json:"smtp_enabled"`
-	SMTPHost                string     `json:"smtp_host"`
-	SMTPPort                int        `json:"smtp_port"`
-	SMTPUsername            string     `json:"smtp_username"`
-	SMTPPasswordEncrypted   string     `json:"-"`
-	SMTPPasswordConfigured  bool       `json:"smtp_password_configured"`
-	SMTPFromEmail           string     `json:"smtp_from_email"`
-	SMTPFromName            string     `json:"smtp_from_name"`
-	SMTPUseTLS              bool       `json:"smtp_use_tls"`
-	LoginMediaURL           string     `json:"login_media_url"`
-	LoginMediaType          string     `json:"login_media_type"`
-	PaymentMode             string     `json:"payment_mode"`
-	ExternalPurchaseURL     string     `json:"external_purchase_url"`
-	AdminNote               string     `json:"admin_note"`
-	ApprovedAt              *time.Time `json:"approved_at,omitempty"`
-	ApprovedBy              *int64     `json:"approved_by,omitempty"`
-	SuspendedAt             *time.Time `json:"suspended_at,omitempty"`
-	ClosedAt                *time.Time `json:"closed_at,omitempty"`
-	CreatedAt               time.Time  `json:"created_at"`
-	UpdatedAt               time.Time  `json:"updated_at"`
+	ID                           int64      `json:"id"`
+	OwnerUserID                  int64      `json:"owner_user_id"`
+	OwnerEmail                   string     `json:"owner_email,omitempty"`
+	OwnerUsername                string     `json:"owner_username,omitempty"`
+	Status                       string     `json:"status"`
+	SiteName                     string     `json:"site_name"`
+	SiteSubtitle                 string     `json:"site_subtitle"`
+	LogoURL                      string     `json:"logo_url"`
+	ContactURL                   string     `json:"contact_url"`
+	FooterText                   string     `json:"footer_text"`
+	HomeTheme                    string     `json:"home_theme"`
+	HomeCustomURL                string     `json:"home_custom_url"`
+	DefaultThemePalette          string     `json:"default_theme_palette"`
+	DefaultThemeMode             string     `json:"default_theme_mode"`
+	TicketMinBalance             float64    `json:"ticket_min_balance"`
+	ModelPlazaDescription        string     `json:"model_plaza_description"`
+	ShowMainAnnouncements        bool       `json:"show_main_announcements"`
+	AutoApproveDomains           bool       `json:"auto_approve_domains"`
+	RebateMode                   string     `json:"rebate_mode"`
+	InviteRebateEnabled          *bool      `json:"invite_rebate_enabled,omitempty"`
+	InviteRebateRatePercent      *float64   `json:"invite_rebate_rate_percent,omitempty"`
+	MaxMarkupRatio               float64    `json:"max_markup_ratio"`
+	CommissionFreezeDays         int        `json:"commission_freeze_days"`
+	DailyTransferLimit           float64    `json:"daily_transfer_limit"`
+	DiscountRate                 float64    `json:"discount_rate"`
+	AllowStudio                  bool       `json:"allow_studio"`
+	StudioEnabled                bool       `json:"studio_enabled"`
+	AllowGame                    bool       `json:"allow_game"`
+	GameEnabled                  bool       `json:"game_enabled"`
+	SMTPEnabled                  bool       `json:"smtp_enabled"`
+	SMTPHost                     string     `json:"smtp_host"`
+	SMTPPort                     int        `json:"smtp_port"`
+	SMTPUsername                 string     `json:"smtp_username"`
+	SMTPPasswordEncrypted        string     `json:"-"`
+	SMTPPasswordConfigured       bool       `json:"smtp_password_configured"`
+	SMTPFromEmail                string     `json:"smtp_from_email"`
+	SMTPFromName                 string     `json:"smtp_from_name"`
+	SMTPUseTLS                   bool       `json:"smtp_use_tls"`
+	LoginMediaURL                string     `json:"login_media_url"`
+	LoginMediaType               string     `json:"login_media_type"`
+	PaymentMode                  string     `json:"payment_mode"`
+	ExternalPurchaseURL          string     `json:"external_purchase_url"`
+	SelfOperatedEnabled          bool       `json:"self_operated_enabled"`
+	SelfOperatedBalanceFeeRate   *float64   `json:"self_operated_balance_fee_rate,omitempty"`
+	SelfOperatedBonusBaseFeeRate *float64   `json:"self_operated_bonus_base_fee_rate,omitempty"`
+	SelfOperatedMaxAccounts      int        `json:"self_operated_max_accounts"`
+	SelfOperatedMaxGroups        int        `json:"self_operated_max_groups"`
+	AdminNote                    string     `json:"admin_note"`
+	ApprovedAt                   *time.Time `json:"approved_at,omitempty"`
+	ApprovedBy                   *int64     `json:"approved_by,omitempty"`
+	SuspendedAt                  *time.Time `json:"suspended_at,omitempty"`
+	ClosedAt                     *time.Time `json:"closed_at,omitempty"`
+	CreatedAt                    time.Time  `json:"created_at"`
+	UpdatedAt                    time.Time  `json:"updated_at"`
 
 	UserCount int64           `json:"user_count,omitempty"`
 	Domains   []SubsiteDomain `json:"domains,omitempty"`
@@ -120,39 +125,44 @@ func (s *Subsite) ToTenant(domain, domainStatus string) *SubsiteTenant {
 	}
 	showMain := s.ShowMainAnnouncements
 	return &SubsiteTenant{
-		ID:                      s.ID,
-		OwnerUserID:             s.OwnerUserID,
-		Status:                  s.Status,
-		Domain:                  domain,
-		DomainStatus:            domainStatus,
-		SiteName:                s.SiteName,
-		SiteSubtitle:            s.SiteSubtitle,
-		LogoURL:                 s.LogoURL,
-		ContactURL:              s.ContactURL,
-		FooterText:              s.FooterText,
-		HomeTheme:               NormalizeSubsiteHomeTheme(s.HomeTheme),
-		HomeCustomURL:           s.HomeCustomURL,
-		DefaultThemePalette:     NormalizeSubsiteDefaultThemePalette(s.DefaultThemePalette),
-		DefaultThemeMode:        NormalizeSubsiteDefaultThemeMode(s.DefaultThemeMode),
-		TicketMinBalance:        s.TicketMinBalance,
-		ModelPlazaDescription:   s.ModelPlazaDescription,
-		ShowMainAnnouncements:   &showMain,
-		RebateMode:              s.RebateMode,
-		InviteRebateEnabled:     s.IsInviteRebateEnabled(),
-		InviteRebateRatePercent: s.InviteRebateRatePercent,
-		MaxMarkupRatio:          s.MaxMarkupRatio,
-		CommissionFreezeDays:    s.CommissionFreezeDays,
-		DailyTransferLimit:      s.DailyTransferLimit,
-		DiscountRate:            NormalizeSubsiteDiscountRate(s.DiscountRate),
-		AllowStudio:             s.AllowStudio,
-		StudioEnabled:           s.StudioEnabled,
-		AllowGame:               s.AllowGame,
-		GameEnabled:             s.GameEnabled,
-		SMTPEnabled:             s.SMTPEnabled,
-		LoginMediaURL:           strings.TrimSpace(s.LoginMediaURL),
-		LoginMediaType:          NormalizeSubsiteLoginMediaType(s.LoginMediaType),
-		PaymentMode:             NormalizeSubsitePaymentMode(s.PaymentMode),
-		ExternalPurchaseURL:     strings.TrimSpace(s.ExternalPurchaseURL),
+		ID:                           s.ID,
+		OwnerUserID:                  s.OwnerUserID,
+		Status:                       s.Status,
+		Domain:                       domain,
+		DomainStatus:                 domainStatus,
+		SiteName:                     s.SiteName,
+		SiteSubtitle:                 s.SiteSubtitle,
+		LogoURL:                      s.LogoURL,
+		ContactURL:                   s.ContactURL,
+		FooterText:                   s.FooterText,
+		HomeTheme:                    NormalizeSubsiteHomeTheme(s.HomeTheme),
+		HomeCustomURL:                s.HomeCustomURL,
+		DefaultThemePalette:          NormalizeSubsiteDefaultThemePalette(s.DefaultThemePalette),
+		DefaultThemeMode:             NormalizeSubsiteDefaultThemeMode(s.DefaultThemeMode),
+		TicketMinBalance:             s.TicketMinBalance,
+		ModelPlazaDescription:        s.ModelPlazaDescription,
+		ShowMainAnnouncements:        &showMain,
+		RebateMode:                   s.RebateMode,
+		InviteRebateEnabled:          s.IsInviteRebateEnabled(),
+		InviteRebateRatePercent:      s.InviteRebateRatePercent,
+		MaxMarkupRatio:               s.MaxMarkupRatio,
+		CommissionFreezeDays:         s.CommissionFreezeDays,
+		DailyTransferLimit:           s.DailyTransferLimit,
+		DiscountRate:                 NormalizeSubsiteDiscountRate(s.DiscountRate),
+		AllowStudio:                  s.AllowStudio,
+		StudioEnabled:                s.StudioEnabled,
+		AllowGame:                    s.AllowGame,
+		GameEnabled:                  s.GameEnabled,
+		SMTPEnabled:                  s.SMTPEnabled,
+		LoginMediaURL:                strings.TrimSpace(s.LoginMediaURL),
+		LoginMediaType:               NormalizeSubsiteLoginMediaType(s.LoginMediaType),
+		PaymentMode:                  NormalizeSubsitePaymentMode(s.PaymentMode),
+		ExternalPurchaseURL:          strings.TrimSpace(s.ExternalPurchaseURL),
+		SelfOperatedEnabled:          s.SelfOperatedEnabled,
+		SelfOperatedBalanceFeeRate:   s.SelfOperatedBalanceFeeRate,
+		SelfOperatedBonusBaseFeeRate: s.SelfOperatedBonusBaseFeeRate,
+		SelfOperatedMaxAccounts:      s.SelfOperatedMaxAccounts,
+		SelfOperatedMaxGroups:        s.SelfOperatedMaxGroups,
 	}
 }
 
@@ -239,18 +249,27 @@ type SubsiteApplicationStatusView struct {
 	IneligibleReason        string                 `json:"ineligible_reason,omitempty"`
 }
 
+type SubsiteSelfOperatedGlobalConfig struct {
+	BalanceFeeRate     float64 `json:"balance_fee_rate"`
+	BonusBaseFeeRate   float64 `json:"bonus_base_fee_rate"`
+	DefaultMaxAccounts int     `json:"default_max_accounts"`
+	DefaultMaxGroups   int     `json:"default_max_groups"`
+}
+
 type AdminSubsiteConfigResult struct {
-	CnameTarget         string                 `json:"cname_target"`
-	DbCnameTarget       string                 `json:"db_cname_target"`
-	EnvCnameTarget      string                 `json:"env_cname_target"`
-	EdgeSecretReady     bool                   `json:"edge_secret_ready"`
-	AwaitingDomainCount int64                  `json:"awaiting_domain_count"`
-	SelfApply           SubsiteSelfApplyConfig `json:"self_apply"`
+	CnameTarget         string                          `json:"cname_target"`
+	DbCnameTarget       string                          `json:"db_cname_target"`
+	EnvCnameTarget      string                          `json:"env_cname_target"`
+	EdgeSecretReady     bool                            `json:"edge_secret_ready"`
+	AwaitingDomainCount int64                           `json:"awaiting_domain_count"`
+	SelfApply           SubsiteSelfApplyConfig          `json:"self_apply"`
+	SelfOperated        SubsiteSelfOperatedGlobalConfig `json:"self_operated"`
 }
 
 type SubsiteAdminConfigUpdateInput struct {
-	CnameTarget *string
-	SelfApply   *SubsiteSelfApplyConfig
+	CnameTarget  *string
+	SelfApply    *SubsiteSelfApplyConfig
+	SelfOperated *SubsiteSelfOperatedGlobalConfig
 }
 
 type SubsiteListFilter struct {
@@ -273,36 +292,48 @@ type SubsiteAuditFilter struct {
 }
 
 type SubsiteCreateInput struct {
-	OwnerUserID          int64
-	OwnerEmail           string
-	SiteName             string
-	InitialDomain        string
-	RebateMode           string
-	MaxMarkupRatio       float64
-	CommissionFreezeDays int
-	DailyTransferLimit   float64
-	DiscountRate         float64
-	AllowStudio          bool
-	StudioEnabled        bool
-	AllowGame            bool
-	GameEnabled          bool
-	AutoApprove          bool
-	AdminID              int64
-	AdminNote            string
+	OwnerUserID                  int64
+	OwnerEmail                   string
+	SiteName                     string
+	InitialDomain                string
+	RebateMode                   string
+	MaxMarkupRatio               float64
+	CommissionFreezeDays         int
+	DailyTransferLimit           float64
+	DiscountRate                 float64
+	AllowStudio                  bool
+	StudioEnabled                bool
+	AllowGame                    bool
+	GameEnabled                  bool
+	SelfOperatedEnabled          *bool
+	SelfOperatedBalanceFeeRate   *float64
+	SelfOperatedBonusBaseFeeRate *float64
+	SelfOperatedMaxAccounts      *int
+	SelfOperatedMaxGroups        *int
+	AutoApprove                  bool
+	AdminID                      int64
+	AdminNote                    string
 }
 
 type SubsitePolicyUpdateInput struct {
-	SiteName             *string
-	RebateMode           *string
-	MaxMarkupRatio       *float64
-	CommissionFreezeDays *int
-	DailyTransferLimit   *float64
-	DiscountRate         *float64
-	AllowStudio          *bool
-	StudioEnabled        *bool
-	AllowGame            *bool
-	GameEnabled          *bool
-	AdminNote            *string
+	SiteName                          *string
+	RebateMode                        *string
+	MaxMarkupRatio                    *float64
+	CommissionFreezeDays              *int
+	DailyTransferLimit                *float64
+	DiscountRate                      *float64
+	AllowStudio                       *bool
+	StudioEnabled                     *bool
+	AllowGame                         *bool
+	GameEnabled                       *bool
+	SelfOperatedEnabled               *bool
+	SelfOperatedBalanceFeeRate        *float64
+	ClearSelfOperatedBalanceFeeRate   bool
+	SelfOperatedBonusBaseFeeRate      *float64
+	ClearSelfOperatedBonusBaseFeeRate bool
+	SelfOperatedMaxAccounts           *int
+	SelfOperatedMaxGroups             *int
+	AdminNote                         *string
 }
 
 type SubsiteBrandUpdateInput struct {
@@ -855,6 +886,40 @@ func (s *SubsiteService) ResolveSelfApplyConfig(ctx context.Context) SubsiteSelf
 	return cfg
 }
 
+func (s *SubsiteService) ResolveSelfOperatedGlobalConfig(ctx context.Context) SubsiteSelfOperatedGlobalConfig {
+	cfg := SubsiteSelfOperatedGlobalConfig{
+		BalanceFeeRate:     SubsiteDefaultSelfOperatedBalanceFeeRate,
+		BonusBaseFeeRate:   SubsiteDefaultSelfOperatedBonusBaseFeeRate,
+		DefaultMaxAccounts: SubsiteDefaultSelfOperatedMaxAccounts,
+		DefaultMaxGroups:   SubsiteDefaultSelfOperatedMaxGroups,
+	}
+	if s == nil || s.settingRepo == nil {
+		return cfg
+	}
+	vals, err := s.settingRepo.GetMultiple(ctx, []string{
+		SubsiteSettingKeySelfOperatedBalanceFeeRate,
+		SubsiteSettingKeySelfOperatedBonusBaseFeeRate,
+		SubsiteSettingKeySelfOperatedDefaultMaxAccount,
+		SubsiteSettingKeySelfOperatedDefaultMaxGroup,
+	})
+	if err != nil {
+		return cfg
+	}
+	if v, err := strconv.ParseFloat(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedBalanceFeeRate]), 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= SubsiteMaxSelfOperatedFeeRate {
+		cfg.BalanceFeeRate = math.Round(v*10000) / 10000
+	}
+	if v, err := strconv.ParseFloat(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedBonusBaseFeeRate]), 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= SubsiteMaxSelfOperatedFeeRate {
+		cfg.BonusBaseFeeRate = math.Round(v*10000) / 10000
+	}
+	if v, err := strconv.Atoi(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedDefaultMaxAccount])); err == nil && v >= 0 && v <= SubsiteMaxSelfOperatedAccountsLimit {
+		cfg.DefaultMaxAccounts = v
+	}
+	if v, err := strconv.Atoi(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedDefaultMaxGroup])); err == nil && v >= 0 && v <= SubsiteMaxSelfOperatedGroupsLimit {
+		cfg.DefaultMaxGroups = v
+	}
+	return cfg
+}
+
 func (s *SubsiteService) GetAdminConfig(ctx context.Context) (*AdminSubsiteConfigResult, error) {
 	if s == nil || s.repo == nil {
 		return nil, ErrSubsiteNotFound
@@ -872,6 +937,7 @@ func (s *SubsiteService) GetAdminConfig(ctx context.Context) (*AdminSubsiteConfi
 		EdgeSecretReady:     edgeReady,
 		AwaitingDomainCount: awaiting,
 		SelfApply:           s.ResolveSelfApplyConfig(ctx),
+		SelfOperated:        s.ResolveSelfOperatedGlobalConfig(ctx),
 	}, nil
 }
 
@@ -902,6 +968,19 @@ func (s *SubsiteService) UpdateAdminConfig(ctx context.Context, input SubsiteAdm
 		updates[SubsiteSettingKeySelfApplyAutoApprove] = strconv.FormatBool(sa.AutoApprove)
 		updates[SubsiteSettingKeySelfApplyMinRecharge] = strconv.FormatFloat(sa.MinTotalRecharged, 'f', -1, 64)
 		updates[SubsiteSettingKeySelfApplyBalanceFee] = strconv.FormatFloat(sa.BalanceFee, 'f', -1, 64)
+	}
+	if input.SelfOperated != nil {
+		so := *input.SelfOperated
+		if math.IsNaN(so.BalanceFeeRate) || math.IsInf(so.BalanceFeeRate, 0) || so.BalanceFeeRate < 0 || so.BalanceFeeRate > SubsiteMaxSelfOperatedFeeRate ||
+			math.IsNaN(so.BonusBaseFeeRate) || math.IsInf(so.BonusBaseFeeRate, 0) || so.BonusBaseFeeRate < 0 || so.BonusBaseFeeRate > SubsiteMaxSelfOperatedFeeRate ||
+			so.DefaultMaxAccounts < 0 || so.DefaultMaxAccounts > SubsiteMaxSelfOperatedAccountsLimit ||
+			so.DefaultMaxGroups < 0 || so.DefaultMaxGroups > SubsiteMaxSelfOperatedGroupsLimit {
+			return nil, ErrSubsiteInvalidInput
+		}
+		updates[SubsiteSettingKeySelfOperatedBalanceFeeRate] = strconv.FormatFloat(math.Round(so.BalanceFeeRate*10000)/10000, 'f', -1, 64)
+		updates[SubsiteSettingKeySelfOperatedBonusBaseFeeRate] = strconv.FormatFloat(math.Round(so.BonusBaseFeeRate*10000)/10000, 'f', -1, 64)
+		updates[SubsiteSettingKeySelfOperatedDefaultMaxAccount] = strconv.Itoa(so.DefaultMaxAccounts)
+		updates[SubsiteSettingKeySelfOperatedDefaultMaxGroup] = strconv.Itoa(so.DefaultMaxGroups)
 	}
 	if len(updates) > 0 {
 		if err := s.settingRepo.SetMultiple(ctx, updates); err != nil {
@@ -1144,28 +1223,70 @@ func (s *SubsiteService) CreateSubsite(ctx context.Context, input SubsiteCreateI
 		approvedBy = &input.AdminID
 	}
 
+	globalSO := s.ResolveSelfOperatedGlobalConfig(ctx)
+	selfOperatedEnabled := true
+	if input.SelfOperatedEnabled != nil {
+		selfOperatedEnabled = *input.SelfOperatedEnabled
+	}
+	maxAccounts := globalSO.DefaultMaxAccounts
+	if input.SelfOperatedMaxAccounts != nil {
+		if *input.SelfOperatedMaxAccounts < 0 || *input.SelfOperatedMaxAccounts > SubsiteMaxSelfOperatedAccountsLimit {
+			return nil, ErrSubsiteInvalidInput
+		}
+		maxAccounts = *input.SelfOperatedMaxAccounts
+	}
+	maxGroups := globalSO.DefaultMaxGroups
+	if input.SelfOperatedMaxGroups != nil {
+		if *input.SelfOperatedMaxGroups < 0 || *input.SelfOperatedMaxGroups > SubsiteMaxSelfOperatedGroupsLimit {
+			return nil, ErrSubsiteInvalidInput
+		}
+		maxGroups = *input.SelfOperatedMaxGroups
+	}
+	var balanceFeeRate, bonusBaseFeeRate *float64
+	if input.SelfOperatedBalanceFeeRate != nil {
+		v := *input.SelfOperatedBalanceFeeRate
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > SubsiteMaxSelfOperatedFeeRate {
+			return nil, ErrSubsiteInvalidInput
+		}
+		r := math.Round(v*10000) / 10000
+		balanceFeeRate = &r
+	}
+	if input.SelfOperatedBonusBaseFeeRate != nil {
+		v := *input.SelfOperatedBonusBaseFeeRate
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > SubsiteMaxSelfOperatedFeeRate {
+			return nil, ErrSubsiteInvalidInput
+		}
+		r := math.Round(v*10000) / 10000
+		bonusBaseFeeRate = &r
+	}
+
 	inviteEnabled := rebateMode == SubsiteRebateModeHybrid
 	sub := &Subsite{
-		OwnerUserID:           input.OwnerUserID,
-		Status:                status,
-		SiteName:              siteName,
-		ShowMainAnnouncements: false,
-		AutoApproveDomains:    true,
-		RebateMode:            rebateMode,
-		InviteRebateEnabled:   &inviteEnabled,
-		MaxMarkupRatio:        maxMarkup,
-		CommissionFreezeDays:  freezeDays,
-		DailyTransferLimit:    dailyLimit,
-		DiscountRate:          discountRate,
-		AllowStudio:           input.AllowStudio,
-		StudioEnabled:         input.AllowStudio && input.StudioEnabled,
-		AllowGame:             input.AllowGame,
-		GameEnabled:           input.AllowGame && input.GameEnabled,
-		AdminNote:             SanitizeSubsitePlainText(input.AdminNote, 1000),
-		ApprovedAt:            approvedAt,
-		ApprovedBy:            approvedBy,
-		CreatedAt:             now,
-		UpdatedAt:             now,
+		OwnerUserID:                  input.OwnerUserID,
+		Status:                       status,
+		SiteName:                     siteName,
+		ShowMainAnnouncements:        false,
+		AutoApproveDomains:           true,
+		RebateMode:                   rebateMode,
+		InviteRebateEnabled:          &inviteEnabled,
+		MaxMarkupRatio:               maxMarkup,
+		CommissionFreezeDays:         freezeDays,
+		DailyTransferLimit:           dailyLimit,
+		DiscountRate:                 discountRate,
+		AllowStudio:                  input.AllowStudio,
+		StudioEnabled:                input.AllowStudio && input.StudioEnabled,
+		AllowGame:                    input.AllowGame,
+		GameEnabled:                  input.AllowGame && input.GameEnabled,
+		SelfOperatedEnabled:          selfOperatedEnabled,
+		SelfOperatedBalanceFeeRate:   balanceFeeRate,
+		SelfOperatedBonusBaseFeeRate: bonusBaseFeeRate,
+		SelfOperatedMaxAccounts:      maxAccounts,
+		SelfOperatedMaxGroups:        maxGroups,
+		AdminNote:                    SanitizeSubsitePlainText(input.AdminNote, 1000),
+		ApprovedAt:                   approvedAt,
+		ApprovedBy:                   approvedBy,
+		CreatedAt:                    now,
+		UpdatedAt:                    now,
 	}
 	if err := s.repo.CreateSubsiteWithWallet(ctx, sub); err != nil {
 		return nil, err
@@ -1280,20 +1401,47 @@ func (s *SubsiteService) AdminUpdateSubsitePolicy(ctx context.Context, subsiteID
 		norm := NormalizeSubsiteDiscountRate(*input.DiscountRate)
 		input.DiscountRate = &norm
 	}
+	if input.SelfOperatedBalanceFeeRate != nil {
+		v := *input.SelfOperatedBalanceFeeRate
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > SubsiteMaxSelfOperatedFeeRate {
+			return nil, ErrSubsiteInvalidInput
+		}
+		r := math.Round(v*10000) / 10000
+		input.SelfOperatedBalanceFeeRate = &r
+	}
+	if input.SelfOperatedBonusBaseFeeRate != nil {
+		v := *input.SelfOperatedBonusBaseFeeRate
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > SubsiteMaxSelfOperatedFeeRate {
+			return nil, ErrSubsiteInvalidInput
+		}
+		r := math.Round(v*10000) / 10000
+		input.SelfOperatedBonusBaseFeeRate = &r
+	}
+	if input.SelfOperatedMaxAccounts != nil && (*input.SelfOperatedMaxAccounts < 0 || *input.SelfOperatedMaxAccounts > SubsiteMaxSelfOperatedAccountsLimit) {
+		return nil, ErrSubsiteInvalidInput
+	}
+	if input.SelfOperatedMaxGroups != nil && (*input.SelfOperatedMaxGroups < 0 || *input.SelfOperatedMaxGroups > SubsiteMaxSelfOperatedGroupsLimit) {
+		return nil, ErrSubsiteInvalidInput
+	}
 	sub, err := s.repo.UpdateSubsitePolicy(ctx, subsiteID, input)
 	if err != nil {
 		return nil, err
 	}
 	s.recordAudit(ctx, sub.ID, adminID, "admin.subsite.policy_update", "subsite", fmt.Sprintf("%d", sub.ID), map[string]any{
-		"discount_rate":          sub.DiscountRate,
-		"max_markup_ratio":       sub.MaxMarkupRatio,
-		"commission_freeze_days": sub.CommissionFreezeDays,
-		"daily_transfer_limit":   sub.DailyTransferLimit,
-		"rebate_mode":            sub.RebateMode,
-		"allow_studio":           sub.AllowStudio,
-		"studio_enabled":         sub.StudioEnabled,
-		"allow_game":             sub.AllowGame,
-		"game_enabled":           sub.GameEnabled,
+		"discount_rate":                     sub.DiscountRate,
+		"max_markup_ratio":                  sub.MaxMarkupRatio,
+		"commission_freeze_days":            sub.CommissionFreezeDays,
+		"daily_transfer_limit":              sub.DailyTransferLimit,
+		"rebate_mode":                       sub.RebateMode,
+		"allow_studio":                      sub.AllowStudio,
+		"studio_enabled":                    sub.StudioEnabled,
+		"allow_game":                        sub.AllowGame,
+		"game_enabled":                      sub.GameEnabled,
+		"self_operated_enabled":             sub.SelfOperatedEnabled,
+		"self_operated_balance_fee_rate":    sub.SelfOperatedBalanceFeeRate,
+		"self_operated_bonus_base_fee_rate": sub.SelfOperatedBonusBaseFeeRate,
+		"self_operated_max_accounts":        sub.SelfOperatedMaxAccounts,
+		"self_operated_max_groups":          sub.SelfOperatedMaxGroups,
 	}, ip)
 	s.invalidateClusterCaches(ctx)
 	return sub, nil
@@ -1439,12 +1587,20 @@ func (s *SubsiteService) UpdateOwnerBranding(ctx context.Context, subsite *Subsi
 		mp := SanitizeSubsitePlainText(*input.ModelPlazaDescription, SubsiteMaxModelPlazaDescriptionRunes)
 		input.ModelPlazaDescription = &mp
 	}
+	var logoAuditDetail map[string]any
 	if input.LogoURL != nil {
-		u, err := SanitizeSubsiteBrandURL(*input.LogoURL, true)
+		u, err := SanitizeSubsiteLogoURL(*input.LogoURL)
 		if err != nil {
 			return nil, err
 		}
 		input.LogoURL = &u
+		if strings.HasPrefix(u, "data:image/") {
+			logoAuditDetail = map[string]any{"logo_updated": true, "logo_mode": "upload"}
+		} else if u == "" {
+			logoAuditDetail = map[string]any{"logo_updated": true, "logo_mode": "cleared"}
+		} else {
+			logoAuditDetail = map[string]any{"logo_updated": true, "logo_mode": "url"}
+		}
 	}
 	if input.ContactURL != nil {
 		u, err := SanitizeSubsiteBrandURL(*input.ContactURL, false)
@@ -1498,7 +1654,7 @@ func (s *SubsiteService) UpdateOwnerBranding(ctx context.Context, subsite *Subsi
 	if err != nil {
 		return nil, err
 	}
-	s.recordAudit(ctx, subsite.ID, actorID, "owner.brand.update", "subsite", fmt.Sprintf("%d", subsite.ID), nil, ip)
+	s.recordAudit(ctx, subsite.ID, actorID, "owner.brand.update", "subsite", fmt.Sprintf("%d", subsite.ID), logoAuditDetail, ip)
 	s.invalidateClusterCaches(ctx)
 	return updated, nil
 }

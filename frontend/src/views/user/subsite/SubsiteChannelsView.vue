@@ -1,0 +1,1156 @@
+<template>
+  <SubsiteWorkspaceLayout :page-title="t('nav.subsiteChannels')" @refresh="refreshAll">
+    <div v-if="overview" class="space-y-4">
+      <div class="pearl-segment-switch" role="tablist">
+        <button
+          type="button"
+          :aria-pressed="subTab === 'distribution'"
+          @click="switchSubTab('distribution')"
+        >
+          {{ t('subsite.workspace.channels.distributionTab') }}
+        </button>
+        <button
+          type="button"
+          :aria-pressed="subTab === 'selfGroups'"
+          @click="switchSubTab('selfGroups')"
+        >
+          {{ t('subsite.workspace.channels.selfGroupsTab') }}
+        </button>
+        <button
+          type="button"
+          :aria-pressed="subTab === 'selfAccounts'"
+          @click="switchSubTab('selfAccounts')"
+        >
+          {{ t('subsite.workspace.channels.selfAccountsTab') }}
+        </button>
+      </div>
+
+      <!-- Sub-tab 1: L1 Distribution Groups -->
+      <section v-if="subTab === 'distribution'" class="space-y-4">
+        <div class="pearl-account-surface flex flex-col gap-3 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="dist-group-search" class="sr-only">{{ t('subsite.workspace.groups.searchPlaceholder') }}</label>
+              <input
+                id="dist-group-search"
+                v-model="ownerGroupSearch"
+                type="text"
+                class="input w-56 text-xs"
+                :placeholder="t('subsite.workspace.groups.searchPlaceholder')"
+              />
+              <span class="rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 font-mono text-xs text-[var(--muted)]">
+                {{
+                  t('subsite.workspace.groups.enabledSummary', {
+                    enabled: ownerGroups.filter(g => g.enabled).length,
+                    total: ownerGroups.length,
+                  })
+                }}
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="btn btn-secondary px-3 py-1.5 text-xs"
+                :disabled="saving || isReadOnly || !filteredOwnerGroups.length"
+                @click="batchToggleOwnerGroups(filteredOwnerGroups, true)"
+              >
+                {{ t('subsite.workspace.groups.enableFiltered') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary px-3 py-1.5 text-xs"
+                :disabled="saving || isReadOnly || !filteredOwnerGroups.length"
+                @click="batchToggleOwnerGroups(filteredOwnerGroups, false)"
+              >
+                {{ t('subsite.workspace.groups.disableFiltered') }}
+              </button>
+              <button
+                v-if="dirtyOwnerGroups.length > 0"
+                type="button"
+                class="btn btn-primary px-3 py-1.5 text-xs"
+                :disabled="saving || isReadOnly"
+                @click="saveAllDirtyOwnerGroups"
+              >
+                {{ t('subsite.workspace.groups.saveAllDirty', { count: dirtyOwnerGroups.length }) }}
+              </button>
+            </div>
+          </div>
+          <div v-if="ownerGroupPlatformStats.length" class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              class="rounded-full border px-3 py-1 text-xs transition"
+              :class="
+                ownerGroupPlatformFilter === 'all'
+                  ? 'border-[var(--accent)] bg-[var(--surface-soft)] font-semibold text-[var(--text)]'
+                  : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'
+              "
+              @click="ownerGroupPlatformFilter = 'all'"
+            >
+              {{ t('subsite.workspace.groups.allPlatforms') }} ({{ ownerGroups.length }})
+            </button>
+            <button
+              v-for="stat in ownerGroupPlatformStats"
+              :key="stat.platform"
+              type="button"
+              class="rounded-full border px-3 py-1 text-xs transition"
+              :class="
+                ownerGroupPlatformFilter === stat.platform
+                  ? 'border-[var(--accent)] bg-[var(--surface-soft)] font-semibold text-[var(--text)]'
+                  : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'
+              "
+              @click="ownerGroupPlatformFilter = stat.platform"
+            >
+              {{ stat.label }} · {{ stat.enabled }}/{{ stat.total }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="!filteredOwnerGroups.length" class="pearl-account-surface p-8 text-center text-sm text-[var(--muted)]">
+          {{ t('subsite.common.empty') }}
+        </div>
+        <div v-for="grp in filteredOwnerGroups" :key="grp.group_id" class="pearl-account-surface p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-[var(--text)]">{{ grp.group_name }}</h3>
+              <p class="text-xs text-[var(--muted)]">
+                {{ grp.platform }} · {{ t('subsite.workspace.groups.floorLabel') }}: {{ grp.platform_base_rate }}x · {{ t('subsite.workspace.groups.capLabel') }}: {{ grp.max_allowed_rate }}x
+              </p>
+            </div>
+            <div class="flex items-center gap-2.5 text-sm">
+              <Toggle
+                v-model="grp.enabled"
+                :disabled="isReadOnly"
+                :class="{ 'pointer-events-none opacity-50': isReadOnly }"
+              />
+              <span>{{ t('subsite.workspace.groups.enabledLabel') }}</span>
+            </div>
+          </div>
+          <div class="mt-4 grid gap-3 sm:grid-cols-3">
+            <div>
+              <label :for="`dist-name-${grp.group_id}`" class="mb-1 block text-xs text-[var(--muted)]">
+                {{ t('subsite.workspace.groups.displayName') }}
+              </label>
+              <input :id="`dist-name-${grp.group_id}`" v-model="grp.display_name" type="text" class="input w-full" :disabled="isReadOnly" />
+            </div>
+            <div>
+              <label :for="`dist-rate-${grp.group_id}`" class="mb-1 block text-xs text-[var(--muted)]">
+                {{ t('subsite.workspace.groups.rateMultiplier') }}
+              </label>
+              <input
+                :id="`dist-rate-${grp.group_id}`"
+                v-model.number="grp.rate_multiplier"
+                type="number"
+                :min="grp.platform_base_rate"
+                :max="grp.max_allowed_rate"
+                step="0.001"
+                class="input w-full"
+                :class="{ 'border-red-500 focus:border-red-500': isGroupRateInvalid(grp) }"
+                :disabled="isReadOnly"
+              />
+              <div v-if="isGroupRateInvalid(grp)" class="mt-1 flex items-center justify-between gap-2 text-xs text-red-500">
+                <span>{{ t('subsite.workspace.groups.rateOutOfRangeInline', { min: grp.platform_base_rate, max: grp.max_allowed_rate }) }}</span>
+                <button
+                  type="button"
+                  class="shrink-0 underline hover:opacity-80"
+                  :disabled="isReadOnly"
+                  @click="grp.rate_multiplier = grp.platform_base_rate"
+                >
+                  {{ t('subsite.workspace.groups.resetToFloor') }}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label :for="`dist-desc-${grp.group_id}`" class="mb-1 block text-xs text-[var(--muted)]">
+                {{ t('subsite.workspace.groups.description') }}
+              </label>
+              <input :id="`dist-desc-${grp.group_id}`" v-model="grp.description" type="text" class="input w-full" :disabled="isReadOnly" />
+            </div>
+          </div>
+          <div class="mt-3 flex justify-end">
+            <button type="button" class="btn btn-primary px-3 py-1.5 text-xs" :disabled="saving || isReadOnly || isGroupRateInvalid(grp)" @click="saveOwnerGroup(grp)">
+              {{ t('subsite.common.save') }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sub-tab 2: Self-Operated Groups -->
+      <section v-else-if="subTab === 'selfGroups'" class="space-y-4">
+        <div
+          v-if="selfOperatedDisabled"
+          class="pearl-callout pearl-callout--warning p-3 text-xs"
+        >
+          {{ t('subsite.workspace.selfOperated.disabledNotice') }}
+        </div>
+
+        <div class="pearl-account-surface flex flex-wrap items-center justify-between gap-3 p-4">
+          <div class="text-xs text-[var(--muted)]">
+            <span>{{ t('subsite.workspace.selfOperated.groupQuota') }}:</span>
+            <strong class="ml-1 font-mono text-[var(--text)]">
+              {{ selfOperatedGroups.length }} / {{ selfOperatedOverview?.max_groups ?? 5 }}
+            </strong>
+          </div>
+          <button
+            type="button"
+            class="btn btn-primary px-3 py-1.5 text-xs"
+            :disabled="saving || isReadOnly || selfOperatedDisabled || groupQuotaFull"
+            @click="openSelfGroupDialog()"
+          >
+            <Plus :size="14" />
+            <span>{{ t('subsite.workspace.selfOperated.createGroupBtn') }}</span>
+          </button>
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          :aria-label="t('subsite.workspace.channels.selfGroupsTab')"
+          class="pearl-account-surface overflow-x-auto"
+        >
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.nameCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.platformCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.fundingModeCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.groups.rateMultiplier') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.boundAccountsCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.statusCol') }}</th>
+                <th class="px-4 py-3 text-right">{{ t('subsite.common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!selfOperatedGroups.length">
+                <td colspan="7" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              </tr>
+              <tr v-for="g in selfOperatedGroups" :key="g.id">
+                <td class="px-4 py-3">
+                  <div class="font-medium text-[var(--text)]">{{ g.name }}</div>
+                  <div v-if="g.description" class="text-xs text-[var(--muted)]">{{ g.description }}</div>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">{{ ownerPlatformLabel(g.platform) }}</td>
+                <td class="px-4 py-3 text-xs">
+                  <span
+                    class="badge px-2 py-0.5 text-[11px] font-medium"
+                    :class="g.self_operated_funding_mode === 'bonus_only' ? 'badge-purple' : 'badge-primary'"
+                  >
+                    {{
+                      g.self_operated_funding_mode === 'bonus_only'
+                        ? t('subsite.workspace.selfOperated.modeBonusOnly')
+                        : t('subsite.workspace.selfOperated.modeBalanceOnly')
+                    }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">{{ g.rate_multiplier }}x</td>
+                <td class="px-4 py-3 font-mono text-xs">{{ g.active_account_count }} / {{ g.account_count }}</td>
+                <td class="px-4 py-3 text-xs">
+                  {{ g.status === 'active' ? t('subsite.common.active') : t('subsite.common.disabled') }}
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <div class="flex flex-wrap justify-end gap-1.5">
+                    <button
+                      type="button"
+                      class="btn btn-secondary px-2.5 py-1 text-xs"
+                      :disabled="isReadOnly || selfOperatedDisabled"
+                      @click="openBindAccountsDialog(g)"
+                    >
+                      {{ t('subsite.workspace.selfOperated.bindAccountsBtn') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary px-2.5 py-1 text-xs"
+                      :disabled="isReadOnly || selfOperatedDisabled"
+                      @click="openSelfGroupDialog(g)"
+                    >
+                      {{ t('subsite.common.edit') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary px-2.5 py-1 text-xs"
+                      style="color: var(--danger);"
+                      :disabled="isReadOnly || selfOperatedDisabled"
+                      @click="removeSelfGroup(g)"
+                    >
+                      {{ t('subsite.common.delete') }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sub-tab 3: Self-Operated Accounts -->
+      <section v-else class="space-y-4">
+        <div
+          v-if="selfOperatedDisabled"
+          class="pearl-callout pearl-callout--warning p-3 text-xs"
+        >
+          {{ t('subsite.workspace.selfOperated.disabledNotice') }}
+        </div>
+
+        <div class="pearl-account-surface flex flex-wrap items-center justify-between gap-3 p-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="self-acc-search" class="sr-only">{{ t('subsite.workspace.selfOperated.searchAccountPlaceholder') }}</label>
+            <input
+              id="self-acc-search"
+              v-model="accountFilters.search"
+              type="text"
+              class="input w-56 text-xs"
+              :placeholder="t('subsite.workspace.selfOperated.searchAccountPlaceholder')"
+              @keyup.enter="loadSelfAccounts()"
+            />
+            <select v-model="accountFilters.platform" class="input w-36 text-xs" @change="loadSelfAccounts()">
+              <option value="">{{ t('subsite.workspace.groups.allPlatforms') }}</option>
+              <option v-for="p in SELF_OPERATED_PLATFORMS" :key="p" :value="p">{{ ownerPlatformLabel(p) }}</option>
+            </select>
+            <span class="rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 font-mono text-xs text-[var(--muted)]">
+              {{ selfOperatedAccounts.length }} / {{ selfOperatedOverview?.max_accounts ?? 10 }}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="btn btn-primary px-3 py-1.5 text-xs"
+            :disabled="saving || isReadOnly || selfOperatedDisabled || accountQuotaFull"
+            @click="openSelfAccountDialog()"
+          >
+            <Plus :size="14" />
+            <span>{{ t('subsite.workspace.selfOperated.createAccountBtn') }}</span>
+          </button>
+        </div>
+
+        <div
+          tabindex="0"
+          role="region"
+          :aria-label="t('subsite.workspace.channels.selfAccountsTab')"
+          class="pearl-account-surface overflow-x-auto"
+        >
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+              <tr>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.nameCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.platformTypeCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.credentialCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.priorityConcCol') }}</th>
+                <th class="px-4 py-3">{{ t('subsite.workspace.selfOperated.statusCol') }}</th>
+                <th class="px-4 py-3 text-right">{{ t('subsite.common.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!selfOperatedAccounts.length">
+                <td colspan="6" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              </tr>
+              <tr v-for="acc in selfOperatedAccounts" :key="acc.id">
+                <td class="px-4 py-3">
+                  <div class="font-medium text-[var(--text)]">{{ acc.name }}</div>
+                  <div v-if="acc.base_url" class="font-mono text-[11px] text-[var(--muted)]">{{ acc.base_url }}</div>
+                </td>
+                <td class="px-4 py-3 text-xs">
+                  <span class="font-mono">{{ ownerPlatformLabel(acc.platform) }}</span>
+                  <span class="ml-1.5 rounded bg-[var(--surface-soft)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--muted)]">
+                    {{ accountTypeLabel(acc.type) }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 font-mono text-xs text-[var(--muted)]">
+                  {{ acc.masked_credential || '—' }}
+                </td>
+                <td class="px-4 py-3 font-mono text-xs">
+                  P{{ acc.priority }} / {{ acc.concurrency }} · {{ acc.rate_multiplier }}x
+                </td>
+                <td class="px-4 py-3 text-xs">
+                  <span :style="{ color: acc.status === 'active' && acc.schedulable ? 'var(--success)' : 'var(--warning)' }">
+                    {{ acc.status === 'active' ? t('subsite.common.active') : t('subsite.common.disabled') }}
+                    {{ acc.schedulable ? '' : `(${t('subsite.workspace.selfOperated.unschedulable')})` }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <div class="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      class="btn btn-secondary px-2.5 py-1 text-xs"
+                      :disabled="isReadOnly || selfOperatedDisabled"
+                      @click="openSelfAccountDialog(acc)"
+                    >
+                      {{ t('subsite.common.edit') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary px-2.5 py-1 text-xs"
+                      style="color: var(--danger);"
+                      :disabled="isReadOnly || selfOperatedDisabled"
+                      @click="removeSelfAccount(acc)"
+                    >
+                      {{ t('subsite.common.delete') }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Self-Operated Group Create/Edit Dialog -->
+    <BaseDialog
+      :show="showGroupDialog"
+      :title="editingGroupId ? t('subsite.workspace.selfOperated.editGroupTitle') : t('subsite.workspace.selfOperated.createGroupBtn')"
+      @close="showGroupDialog = false"
+    >
+      <div class="space-y-3">
+        <div>
+          <label for="so-group-name" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.nameCol') }}</label>
+          <input id="so-group-name" v-model="groupForm.name" type="text" class="input w-full" />
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="so-group-platform" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.platformCol') }}</label>
+            <select id="so-group-platform" v-model="groupForm.platform" class="input w-full" :disabled="Boolean(editingGroupId)">
+              <option v-for="p in SELF_OPERATED_PLATFORMS" :key="p" :value="p">{{ ownerPlatformLabel(p) }}</option>
+            </select>
+          </div>
+          <div>
+            <label for="so-group-funding" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.fundingModeCol') }}</label>
+            <select id="so-group-funding" v-model="groupForm.self_operated_funding_mode" class="input w-full">
+              <option value="balance_only">{{ t('subsite.workspace.selfOperated.modeBalanceOnly') }}</option>
+              <option value="bonus_only">{{ t('subsite.workspace.selfOperated.modeBonusOnly') }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="so-group-rate" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.groups.rateMultiplier') }}</label>
+            <input id="so-group-rate" v-model.number="groupForm.rate_multiplier" type="number" min="0.01" max="1000" step="0.05" class="input w-full" />
+          </div>
+          <div v-if="editingGroupId">
+            <label for="so-group-status" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.statusCol') }}</label>
+            <select id="so-group-status" v-model="groupForm.status" class="input w-full">
+              <option value="active">{{ t('subsite.common.active') }}</option>
+              <option value="inactive">{{ t('subsite.common.disabled') }}</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="so-group-desc" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.groups.description') }}</label>
+          <input id="so-group-desc" v-model="groupForm.description" type="text" class="input w-full" />
+        </div>
+        <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.fundingModeHint') }}</p>
+      </div>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" @click="showGroupDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="saving || !groupForm.name.trim()" @click="submitSelfGroup">
+          {{ t('subsite.common.save') }}
+        </button>
+      </template>
+    </BaseDialog>
+
+    <!-- Bind Accounts to Self-Operated Group Dialog -->
+    <BaseDialog
+      :show="showBindDialog"
+      :title="`${t('subsite.workspace.selfOperated.bindAccountsBtn')} · ${bindingGroup?.name || ''}`"
+      @close="showBindDialog = false"
+    >
+      <div class="space-y-3">
+        <p class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.bindAccountsHint') }}</p>
+        <div v-if="!samePlatformAccounts.length" class="py-4 text-center text-xs text-[var(--muted)]">
+          {{ t('subsite.common.empty') }}
+        </div>
+        <div v-else class="max-h-64 space-y-2 overflow-y-auto">
+          <label
+            v-for="acc in samePlatformAccounts"
+            :key="acc.id"
+            class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-2.5 text-xs"
+          >
+            <div class="flex items-center gap-2">
+              <input v-model="selectedAccountIds" type="checkbox" :value="acc.id" class="checkbox" />
+              <span class="font-medium text-[var(--text)]">{{ acc.name }}</span>
+              <span class="font-mono text-[var(--muted)]">({{ accountTypeLabel(acc.type) }})</span>
+            </div>
+            <span class="font-mono text-[var(--muted)]">{{ acc.masked_credential }}</span>
+          </label>
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" @click="showBindDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="saving" @click="submitBindAccounts">
+          {{ t('subsite.common.save') }}
+        </button>
+      </template>
+    </BaseDialog>
+
+    <!-- Self-Operated Account Create/Edit Dialog -->
+    <BaseDialog
+      :show="showAccountDialog"
+      :title="editingAccountId ? t('subsite.workspace.selfOperated.editAccountTitle') : t('subsite.workspace.selfOperated.createAccountBtn')"
+      width="wide"
+      @close="showAccountDialog = false"
+    >
+      <div class="grid gap-3">
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label for="so-acc-name" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.nameCol') }}</label>
+            <input id="so-acc-name" v-model="accountForm.name" type="text" class="input w-full" />
+          </div>
+          <div>
+            <label for="so-acc-platform" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.platformCol') }}</label>
+            <select id="so-acc-platform" v-model="accountForm.platform" class="input w-full" :disabled="Boolean(editingAccountId)">
+              <option v-for="p in SELF_OPERATED_PLATFORMS" :key="p" :value="p">{{ ownerPlatformLabel(p) }}</option>
+            </select>
+          </div>
+          <div>
+            <label for="so-acc-type" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.accountTypeLabel') }}</label>
+            <select id="so-acc-type" v-model="accountForm.type" class="input w-full" :disabled="Boolean(editingAccountId)">
+              <option v-for="tp in SELF_OPERATED_TYPES" :key="tp" :value="tp">{{ accountTypeLabel(tp) }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label for="so-acc-priority" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.priorityLabel') }}</label>
+            <input id="so-acc-priority" v-model.number="accountForm.priority" type="number" min="0" max="1000" class="input w-full" />
+          </div>
+          <div>
+            <label for="so-acc-conc" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.concurrencyLabel') }}</label>
+            <input id="so-acc-conc" v-model.number="accountForm.concurrency" type="number" min="1" max="1000" class="input w-full" />
+          </div>
+          <div>
+            <label for="so-acc-rate" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.upstreamRateLabel') }}</label>
+            <input id="so-acc-rate" v-model.number="accountForm.rate_multiplier" type="number" min="0.01" max="100" step="0.05" class="input w-full" />
+          </div>
+        </div>
+
+        <div v-if="editingAccountId" class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="so-acc-status" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.statusCol') }}</label>
+            <select id="so-acc-status" v-model="accountForm.status" class="input w-full">
+              <option value="active">{{ t('subsite.common.active') }}</option>
+              <option value="disabled">{{ t('subsite.common.disabled') }}</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2 pt-5 text-xs">
+            <Toggle v-model="accountForm.schedulable" />
+            <span>{{ t('subsite.workspace.selfOperated.schedulableLabel') }}</span>
+          </div>
+        </div>
+
+        <!-- Credential fields by type -->
+        <div class="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+          <p class="text-xs font-semibold text-[var(--text)]">{{ t('subsite.workspace.selfOperated.credentialsSection') }}</p>
+          <p v-if="editingAccountId" class="text-[11px] text-[var(--muted)]">
+            {{ t('subsite.workspace.selfOperated.editCredentialHint') }}
+          </p>
+
+          <template v-if="accountForm.type === 'apikey' || accountForm.type === 'upstream'">
+            <div>
+              <label for="so-acc-base-url" class="mb-1 block text-xs text-[var(--muted)]">Base URL</label>
+              <input id="so-acc-base-url" v-model="accountForm.base_url" type="url" class="input w-full font-mono text-xs" placeholder="https://api.example.com" />
+            </div>
+            <div>
+              <label for="so-acc-api-key" class="mb-1 block text-xs text-[var(--muted)]">API Key</label>
+              <input id="so-acc-api-key" v-model="accountForm.api_key" type="password" autocomplete="off" class="input w-full font-mono text-xs" placeholder="sk-..." />
+            </div>
+          </template>
+
+          <template v-else-if="accountForm.type === 'oauth' || accountForm.type === 'setup-token'">
+            <div>
+              <label for="so-acc-access-token" class="mb-1 block text-xs text-[var(--muted)]">Access Token / Setup Token</label>
+              <input id="so-acc-access-token" v-model="accountForm.access_token" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label for="so-acc-refresh-token" class="mb-1 block text-xs text-[var(--muted)]">Refresh Token</label>
+                <input id="so-acc-refresh-token" v-model="accountForm.refresh_token" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
+              </div>
+              <div>
+                <label for="so-acc-session-key" class="mb-1 block text-xs text-[var(--muted)]">Session Key (optional)</label>
+                <input id="so-acc-session-key" v-model="accountForm.session_key" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="accountForm.type === 'bedrock'">
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label for="so-acc-region" class="mb-1 block text-xs text-[var(--muted)]">AWS Region</label>
+                <input id="so-acc-region" v-model="accountForm.region" type="text" class="input w-full font-mono text-xs" placeholder="us-east-1" />
+              </div>
+              <div>
+                <label for="so-acc-auth-mode" class="mb-1 block text-xs text-[var(--muted)]">Auth Mode</label>
+                <select id="so-acc-auth-mode" v-model="accountForm.auth_mode" class="input w-full text-xs">
+                  <option value="aksk">AK / SK</option>
+                  <option value="apikey">Bedrock API Key</option>
+                </select>
+              </div>
+            </div>
+            <template v-if="accountForm.auth_mode === 'apikey'">
+              <div>
+                <label for="so-acc-bedrock-apikey" class="mb-1 block text-xs text-[var(--muted)]">Bedrock API Key</label>
+                <input id="so-acc-bedrock-apikey" v-model="accountForm.api_key" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
+              </div>
+            </template>
+            <template v-else>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label for="so-acc-ak" class="mb-1 block text-xs text-[var(--muted)]">Access Key ID</label>
+                  <input id="so-acc-ak" v-model="accountForm.access_key_id" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
+                </div>
+                <div>
+                  <label for="so-acc-sk" class="mb-1 block text-xs text-[var(--muted)]">Secret Access Key</label>
+                  <input id="so-acc-sk" v-model="accountForm.secret_access_key" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
+                </div>
+              </div>
+            </template>
+          </template>
+        </div>
+
+        <div>
+          <label for="so-acc-notes" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.notesLabel') }}</label>
+          <input id="so-acc-notes" v-model="accountForm.notes" type="text" class="input w-full" />
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" @click="showAccountDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="saving || !accountForm.name.trim()" @click="submitSelfAccount">
+          {{ t('subsite.common.save') }}
+        </button>
+      </template>
+    </BaseDialog>
+  </SubsiteWorkspaceLayout>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Plus } from '@lucide/vue'
+import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
+import subsiteAdminAPI, {
+  type SelfOperatedFundingMode,
+  type SubsiteGroupConfigView,
+  type SubsiteSelfOperatedAccountItem,
+  type SubsiteSelfOperatedGroupItem,
+} from '@/api/subsiteAdmin'
+import { useAppStore } from '@/stores/app'
+import { extractApiErrorMessage } from '@/utils/apiError'
+
+const SELF_OPERATED_PLATFORMS = ['anthropic', 'openai', 'gemini', 'antigravity', 'grok'] as const
+const SELF_OPERATED_TYPES = ['apikey', 'upstream', 'oauth', 'setup-token', 'bedrock'] as const
+
+const { t } = useI18n()
+const appStore = useAppStore()
+const { overview, selfOperatedOverview, isReadOnly, loadOverview } = useSubsiteWorkspace()
+
+type ChannelsSubTab = 'distribution' | 'selfGroups' | 'selfAccounts'
+const subTab = ref<ChannelsSubTab>('distribution')
+const saving = ref(false)
+
+// Distribution Groups (L1)
+const ownerGroups = ref<SubsiteGroupConfigView[]>([])
+const ownerGroupsSnapshot = ref<Record<number, { enabled: boolean; display_name: string; description: string; rate_multiplier: number; sort_order: number }>>({})
+const ownerGroupPlatformFilter = ref<string>('all')
+const ownerGroupSearch = ref('')
+
+// Self-Operated Groups & Accounts
+const selfOperatedGroups = ref<SubsiteSelfOperatedGroupItem[]>([])
+const selfOperatedAccounts = ref<SubsiteSelfOperatedAccountItem[]>([])
+const accountFilters = reactive({ search: '', platform: '' })
+
+const selfOperatedDisabled = computed(() => !selfOperatedOverview.value?.self_operated_enabled)
+const groupQuotaFull = computed(
+  () => Boolean(selfOperatedOverview.value && selfOperatedGroups.value.length >= selfOperatedOverview.value.max_groups),
+)
+const accountQuotaFull = computed(
+  () => Boolean(selfOperatedOverview.value && selfOperatedAccounts.value.length >= selfOperatedOverview.value.max_accounts),
+)
+
+// Dialog states
+const showGroupDialog = ref(false)
+const editingGroupId = ref<number | null>(null)
+const groupForm = reactive({
+  name: '',
+  description: '',
+  platform: 'anthropic',
+  rate_multiplier: 1,
+  self_operated_funding_mode: 'balance_only' as SelfOperatedFundingMode,
+  status: 'active',
+})
+
+const showBindDialog = ref(false)
+const bindingGroup = ref<SubsiteSelfOperatedGroupItem | null>(null)
+const selectedAccountIds = ref<number[]>([])
+
+const samePlatformAccounts = computed(() => {
+  if (!bindingGroup.value) return []
+  return selfOperatedAccounts.value.filter((a) => a.platform === bindingGroup.value!.platform)
+})
+
+const showAccountDialog = ref(false)
+const editingAccountId = ref<number | null>(null)
+const originalBaseUrl = ref('')
+const accountForm = reactive({
+  name: '',
+  platform: 'anthropic',
+  type: 'apikey',
+  status: 'active',
+  schedulable: true,
+  priority: 10,
+  concurrency: 5,
+  rate_multiplier: 1,
+  notes: '',
+  base_url: '',
+  api_key: '',
+  access_token: '',
+  refresh_token: '',
+  session_key: '',
+  region: 'us-east-1',
+  auth_mode: 'aksk',
+  access_key_id: '',
+  secret_access_key: '',
+})
+
+function ownerPlatformLabel(raw: string): string {
+  const key = (raw || '').trim().toLowerCase()
+  const labels: Record<string, string> = {
+    openai: 'OpenAI',
+    anthropic: 'Anthropic',
+    gemini: 'Gemini',
+    grok: 'Grok',
+    deepseek: 'DeepSeek',
+    kimi: 'Kimi',
+    zhipu: 'Zhipu',
+    minimax: 'MiniMax',
+    antigravity: 'Antigravity',
+  }
+  return labels[key] || (key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Other')
+}
+
+function accountTypeLabel(type: string): string {
+  const map: Record<string, string> = {
+    apikey: 'API Key',
+    upstream: 'Upstream',
+    oauth: 'OAuth',
+    'setup-token': 'Setup Token',
+    bedrock: 'Bedrock',
+  }
+  return map[type] || type
+}
+
+function setOwnerGroupsList(list: SubsiteGroupConfigView[]): void {
+  ownerGroups.value = list
+  const snap: Record<number, { enabled: boolean; display_name: string; description: string; rate_multiplier: number; sort_order: number }> = {}
+  for (const g of list) {
+    snap[g.group_id] = {
+      enabled: g.enabled,
+      display_name: g.display_name,
+      description: g.description,
+      rate_multiplier: g.rate_multiplier,
+      sort_order: g.sort_order,
+    }
+  }
+  ownerGroupsSnapshot.value = snap
+}
+
+const ownerGroupPlatformStats = computed(() => {
+  const map = new Map<string, { platform: string; label: string; total: number; enabled: number }>()
+  for (const g of ownerGroups.value) {
+    const key = (g.platform || '').trim().toLowerCase() || 'other'
+    let entry = map.get(key)
+    if (!entry) {
+      entry = { platform: key, label: ownerPlatformLabel(key), total: 0, enabled: 0 }
+      map.set(key, entry)
+    }
+    entry.total++
+    if (g.enabled) entry.enabled++
+  }
+  return Array.from(map.values()).sort((a, b) => a.platform.localeCompare(b.platform))
+})
+
+const filteredOwnerGroups = computed(() => {
+  const q = ownerGroupSearch.value.trim().toLowerCase()
+  return ownerGroups.value.filter((g) => {
+    const p = (g.platform || '').trim().toLowerCase() || 'other'
+    if (ownerGroupPlatformFilter.value !== 'all' && p !== ownerGroupPlatformFilter.value) return false
+    if (!q) return true
+    return g.group_name.toLowerCase().includes(q) || g.display_name.toLowerCase().includes(q) || p.includes(q)
+  })
+})
+
+const dirtyOwnerGroups = computed(() =>
+  ownerGroups.value.filter((g) => {
+    const orig = ownerGroupsSnapshot.value[g.group_id]
+    if (!orig) return false
+    return (
+      g.enabled !== orig.enabled ||
+      g.display_name !== orig.display_name ||
+      g.description !== orig.description ||
+      g.rate_multiplier !== orig.rate_multiplier ||
+      g.sort_order !== orig.sort_order
+    )
+  }),
+)
+
+async function loadDistributionGroups(): Promise<void> {
+  setOwnerGroupsList(await subsiteAdminAPI.listGroups())
+}
+
+async function loadSelfGroups(): Promise<void> {
+  selfOperatedGroups.value = await subsiteAdminAPI.listSelfOperatedGroups()
+}
+
+async function loadSelfAccounts(): Promise<void> {
+  const res = await subsiteAdminAPI.listSelfOperatedAccounts({
+    page: 1,
+    page_size: 100,
+    platform: accountFilters.platform,
+    search: accountFilters.search.trim(),
+  })
+  selfOperatedAccounts.value = res.items || []
+}
+
+async function switchSubTab(tab: ChannelsSubTab): Promise<void> {
+  subTab.value = tab
+  try {
+    if (tab === 'distribution') {
+      await loadDistributionGroups()
+    } else if (tab === 'selfGroups') {
+      await Promise.all([loadSelfGroups(), loadSelfAccounts()])
+    } else {
+      await loadSelfAccounts()
+    }
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to load channel data'))
+  }
+}
+
+async function refreshAll(): Promise<void> {
+  await loadOverview()
+  if (overview.value) {
+    await switchSubTab(subTab.value)
+  }
+}
+
+function isGroupRateInvalid(grp: SubsiteGroupConfigView): boolean {
+  const val = Number(grp.rate_multiplier)
+  const min = Number(grp.platform_base_rate)
+  const max = Number(grp.max_allowed_rate)
+  if (!Number.isFinite(val) || val <= 0) return true
+  if (val + 1e-9 < min) return true
+  if (max > 0 && val - 1e-9 > max) return true
+  return false
+}
+
+async function saveOwnerGroup(grp: SubsiteGroupConfigView): Promise<void> {
+  if (isGroupRateInvalid(grp)) {
+    appStore.showError(
+      t('subsite.workspace.groups.rateOutOfRangeNamed', {
+        name: grp.display_name || grp.group_name,
+        min: grp.platform_base_rate,
+        max: grp.max_allowed_rate,
+      }),
+    )
+    return
+  }
+  saving.value = true
+  try {
+    await subsiteAdminAPI.upsertGroup(grp.group_id, {
+      enabled: grp.enabled,
+      display_name: grp.display_name,
+      description: grp.description,
+      rate_multiplier: grp.rate_multiplier,
+      sort_order: grp.sort_order,
+    })
+    appStore.showSuccess(t('subsite.workspace.groups.saveSuccess'))
+    await loadDistributionGroups()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save group pricing'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function batchToggleOwnerGroups(targets: SubsiteGroupConfigView[], enabled: boolean): Promise<void> {
+  if (!targets.length || isReadOnly.value) return
+  const invalid = targets.find(isGroupRateInvalid)
+  if (invalid) {
+    appStore.showError(
+      t('subsite.workspace.groups.rateOutOfRangeNamed', {
+        name: invalid.display_name || invalid.group_name,
+        min: invalid.platform_base_rate,
+        max: invalid.max_allowed_rate,
+      }),
+    )
+    return
+  }
+  saving.value = true
+  try {
+    const updated = await subsiteAdminAPI.batchUpsertGroups(
+      targets.map((grp) => ({
+        group_id: grp.group_id,
+        enabled,
+        display_name: grp.display_name,
+        description: grp.description,
+        rate_multiplier: grp.rate_multiplier,
+        sort_order: grp.sort_order,
+      })),
+    )
+    setOwnerGroupsList(updated)
+    appStore.showSuccess(t('subsite.workspace.groups.batchSaved', { count: targets.length }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to batch update group pricing'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveAllDirtyOwnerGroups(): Promise<void> {
+  const targets = dirtyOwnerGroups.value
+  if (!targets.length || isReadOnly.value) return
+  const invalid = targets.find(isGroupRateInvalid)
+  if (invalid) {
+    appStore.showError(
+      t('subsite.workspace.groups.rateOutOfRangeNamed', {
+        name: invalid.display_name || invalid.group_name,
+        min: invalid.platform_base_rate,
+        max: invalid.max_allowed_rate,
+      }),
+    )
+    return
+  }
+  saving.value = true
+  try {
+    const updated = await subsiteAdminAPI.batchUpsertGroups(
+      targets.map((grp) => ({
+        group_id: grp.group_id,
+        enabled: grp.enabled,
+        display_name: grp.display_name,
+        description: grp.description,
+        rate_multiplier: grp.rate_multiplier,
+        sort_order: grp.sort_order,
+      })),
+    )
+    setOwnerGroupsList(updated)
+    appStore.showSuccess(t('subsite.workspace.groups.batchSaved', { count: targets.length }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save modified group pricing'))
+  } finally {
+    saving.value = false
+  }
+}
+
+function openSelfGroupDialog(group?: SubsiteSelfOperatedGroupItem): void {
+  if (group) {
+    editingGroupId.value = group.id
+    groupForm.name = group.name
+    groupForm.description = group.description || ''
+    groupForm.platform = group.platform
+    groupForm.rate_multiplier = group.rate_multiplier
+    groupForm.self_operated_funding_mode =
+      group.self_operated_funding_mode === 'bonus_only' ? 'bonus_only' : 'balance_only'
+    groupForm.status = group.status || 'active'
+  } else {
+    editingGroupId.value = null
+    groupForm.name = ''
+    groupForm.description = ''
+    groupForm.platform = 'anthropic'
+    groupForm.rate_multiplier = 1
+    groupForm.self_operated_funding_mode = 'balance_only'
+    groupForm.status = 'active'
+  }
+  showGroupDialog.value = true
+}
+
+async function submitSelfGroup(): Promise<void> {
+  saving.value = true
+  try {
+    if (editingGroupId.value) {
+      await subsiteAdminAPI.updateSelfOperatedGroup(editingGroupId.value, {
+        name: groupForm.name.trim(),
+        description: groupForm.description.trim(),
+        status: groupForm.status,
+        rate_multiplier: groupForm.rate_multiplier,
+        self_operated_funding_mode: groupForm.self_operated_funding_mode,
+      })
+    } else {
+      await subsiteAdminAPI.createSelfOperatedGroup({
+        name: groupForm.name.trim(),
+        description: groupForm.description.trim(),
+        platform: groupForm.platform,
+        rate_multiplier: groupForm.rate_multiplier,
+        self_operated_funding_mode: groupForm.self_operated_funding_mode,
+      })
+    }
+    showGroupDialog.value = false
+    appStore.showSuccess(t('subsite.workspace.selfOperated.groupSaved'))
+    await Promise.all([loadSelfGroups(), loadOverview()])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save self-operated group'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeSelfGroup(g: SubsiteSelfOperatedGroupItem): Promise<void> {
+  if (!window.confirm(t('subsite.workspace.selfOperated.deleteGroupConfirm', { name: g.name }))) return
+  try {
+    await subsiteAdminAPI.deleteSelfOperatedGroup(g.id)
+    appStore.showSuccess(t('subsite.workspace.selfOperated.groupDeleted'))
+    await Promise.all([loadSelfGroups(), loadOverview()])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to delete self-operated group'))
+  }
+}
+
+async function openBindAccountsDialog(g: SubsiteSelfOperatedGroupItem): Promise<void> {
+  bindingGroup.value = g
+  selectedAccountIds.value = [...(g.account_ids || [])]
+  if (!selfOperatedAccounts.value.length) {
+    await loadSelfAccounts()
+  }
+  showBindDialog.value = true
+}
+
+async function submitBindAccounts(): Promise<void> {
+  if (!bindingGroup.value) return
+  saving.value = true
+  try {
+    await subsiteAdminAPI.bindSelfOperatedGroupAccounts(bindingGroup.value.id, selectedAccountIds.value)
+    showBindDialog.value = false
+    appStore.showSuccess(t('subsite.workspace.selfOperated.groupSaved'))
+    await loadSelfGroups()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to bind accounts'))
+  } finally {
+    saving.value = false
+  }
+}
+
+function openSelfAccountDialog(acc?: SubsiteSelfOperatedAccountItem): void {
+  if (acc) {
+    editingAccountId.value = acc.id
+    originalBaseUrl.value = acc.base_url || ''
+    accountForm.name = acc.name
+    accountForm.platform = acc.platform
+    accountForm.type = acc.type
+    accountForm.status = acc.status || 'active'
+    accountForm.schedulable = acc.schedulable
+    accountForm.priority = acc.priority
+    accountForm.concurrency = acc.concurrency
+    accountForm.rate_multiplier = acc.rate_multiplier
+    accountForm.notes = acc.notes || ''
+    accountForm.base_url = acc.base_url || ''
+    accountForm.region = acc.region || 'us-east-1'
+    accountForm.auth_mode = acc.auth_mode || 'aksk'
+  } else {
+    editingAccountId.value = null
+    originalBaseUrl.value = ''
+    accountForm.name = ''
+    accountForm.platform = 'anthropic'
+    accountForm.type = 'apikey'
+    accountForm.status = 'active'
+    accountForm.schedulable = true
+    accountForm.priority = 10
+    accountForm.concurrency = 5
+    accountForm.rate_multiplier = 1
+    accountForm.notes = ''
+    accountForm.base_url = ''
+    accountForm.region = 'us-east-1'
+    accountForm.auth_mode = 'aksk'
+  }
+  accountForm.api_key = ''
+  accountForm.access_token = ''
+  accountForm.refresh_token = ''
+  accountForm.session_key = ''
+  accountForm.access_key_id = ''
+  accountForm.secret_access_key = ''
+  showAccountDialog.value = true
+}
+
+function buildCredentialsPayload(): Record<string, unknown> {
+  const creds: Record<string, unknown> = {}
+  const tp = accountForm.type
+  if (tp === 'apikey' || tp === 'upstream') {
+    if (accountForm.base_url.trim()) creds.base_url = accountForm.base_url.trim()
+    if (accountForm.api_key.trim()) creds.api_key = accountForm.api_key.trim()
+  } else if (tp === 'oauth' || tp === 'setup-token') {
+    if (accountForm.access_token.trim()) creds.access_token = accountForm.access_token.trim()
+    if (accountForm.refresh_token.trim()) creds.refresh_token = accountForm.refresh_token.trim()
+    if (accountForm.session_key.trim()) creds.session_key = accountForm.session_key.trim()
+  } else if (tp === 'bedrock') {
+    if (accountForm.region.trim()) creds.region = accountForm.region.trim()
+    creds.auth_mode = accountForm.auth_mode
+    if (accountForm.auth_mode === 'apikey') {
+      if (accountForm.api_key.trim()) creds.api_key = accountForm.api_key.trim()
+    } else {
+      if (accountForm.access_key_id.trim()) creds.access_key_id = accountForm.access_key_id.trim()
+      if (accountForm.secret_access_key.trim()) creds.secret_access_key = accountForm.secret_access_key.trim()
+    }
+  }
+  return creds
+}
+
+async function submitSelfAccount(): Promise<void> {
+  const creds = buildCredentialsPayload()
+  if (
+    editingAccountId.value &&
+    (accountForm.type === 'apikey' || accountForm.type === 'upstream') &&
+    accountForm.base_url.trim() !== originalBaseUrl.value.trim() &&
+    !accountForm.api_key.trim()
+  ) {
+    appStore.showWarning(t('subsite.workspace.selfOperated.baseUrlChangeNeedKey'))
+    return
+  }
+
+  saving.value = true
+  try {
+    if (editingAccountId.value) {
+      await subsiteAdminAPI.updateSelfOperatedAccount(editingAccountId.value, {
+        name: accountForm.name.trim(),
+        status: accountForm.status,
+        schedulable: accountForm.schedulable,
+        priority: accountForm.priority,
+        concurrency: accountForm.concurrency,
+        rate_multiplier: accountForm.rate_multiplier,
+        notes: accountForm.notes.trim(),
+        ...(Object.keys(creds).length > 0 ? { credentials: creds } : {}),
+      })
+    } else {
+      await subsiteAdminAPI.createSelfOperatedAccount({
+        name: accountForm.name.trim(),
+        platform: accountForm.platform,
+        type: accountForm.type,
+        priority: accountForm.priority,
+        concurrency: accountForm.concurrency,
+        rate_multiplier: accountForm.rate_multiplier,
+        notes: accountForm.notes.trim(),
+        credentials: creds,
+      })
+    }
+    showAccountDialog.value = false
+    appStore.showSuccess(t('subsite.workspace.selfOperated.accountSaved'))
+    await Promise.all([loadSelfAccounts(), loadOverview()])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to save self-operated account'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeSelfAccount(acc: SubsiteSelfOperatedAccountItem): Promise<void> {
+  if (!window.confirm(t('subsite.workspace.selfOperated.deleteAccountConfirm', { name: acc.name }))) return
+  try {
+    await subsiteAdminAPI.deleteSelfOperatedAccount(acc.id)
+    appStore.showSuccess(t('subsite.workspace.selfOperated.accountDeleted'))
+    await Promise.all([loadSelfAccounts(), loadOverview()])
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to delete self-operated account'))
+  }
+}
+
+onMounted(() => {
+  void refreshAll()
+})
+</script>

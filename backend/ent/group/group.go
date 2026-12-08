@@ -158,6 +158,10 @@ const (
 	FieldProfitMinMargin = "profit_min_margin"
 	// FieldProfitSafetyBuffer holds the string denoting the profit_safety_buffer field in the database.
 	FieldProfitSafetyBuffer = "profit_safety_buffer"
+	// FieldSubsiteID holds the string denoting the subsite_id field in the database.
+	FieldSubsiteID = "subsite_id"
+	// FieldSelfOperatedFundingMode holds the string denoting the self_operated_funding_mode field in the database.
+	FieldSelfOperatedFundingMode = "self_operated_funding_mode"
 	// EdgeAPIKeys holds the string denoting the api_keys edge name in mutations.
 	EdgeAPIKeys = "api_keys"
 	// EdgeRedeemCodes holds the string denoting the redeem_codes edge name in mutations.
@@ -304,6 +308,8 @@ var Columns = []string{
 	FieldProfitControlEnabled,
 	FieldProfitMinMargin,
 	FieldProfitSafetyBuffer,
+	FieldSubsiteID,
+	FieldSelfOperatedFundingMode,
 }
 
 var (
@@ -459,6 +465,10 @@ var (
 	DefaultProfitMinMargin float64
 	// DefaultProfitSafetyBuffer holds the default value on creation for the "profit_safety_buffer" field.
 	DefaultProfitSafetyBuffer float64
+	// DefaultSelfOperatedFundingMode holds the default value on creation for the "self_operated_funding_mode" field.
+	DefaultSelfOperatedFundingMode string
+	// SelfOperatedFundingModeValidator is a validator for the "self_operated_funding_mode" field. It is called by the builders before save.
+	SelfOperatedFundingModeValidator func(string) error
 )
 
 // OrderOption defines the ordering options for the Group queries.
@@ -772,6 +782,16 @@ func ByProfitMinMargin(opts ...sql.OrderTermOption) OrderOption {
 // ByProfitSafetyBuffer orders the results by the profit_safety_buffer field.
 func ByProfitSafetyBuffer(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProfitSafetyBuffer, opts...).ToFunc()
+}
+
+// BySubsiteID orders the results by the subsite_id field.
+func BySubsiteID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSubsiteID, opts...).ToFunc()
+}
+
+// BySelfOperatedFundingMode orders the results by the self_operated_funding_mode field.
+func BySelfOperatedFundingMode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSelfOperatedFundingMode, opts...).ToFunc()
 }
 
 // ByAPIKeysCount orders the results by api_keys count.

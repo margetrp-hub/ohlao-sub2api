@@ -1,0 +1,201 @@
+<template>
+  <SubsiteWorkspaceLayout :page-title="t('nav.subsiteOverview')" @refresh="refreshAll">
+    <div v-if="overview" class="space-y-5">
+      <!-- Self-Operated Channel Overview Card -->
+      <section class="pearl-account-surface p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-semibold text-[var(--text)]">
+              {{ t('subsite.workspace.selfOperated.overviewTitle') }}
+            </h2>
+            <p class="mt-0.5 text-xs text-[var(--muted)]">
+              {{ t('subsite.workspace.selfOperated.overviewDesc') }}
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span
+              class="badge px-2.5 py-0.5 text-xs font-medium"
+              :class="selfOperatedOverview?.self_operated_enabled ? 'badge-success' : 'badge-warning'"
+            >
+              {{
+                selfOperatedOverview?.self_operated_enabled
+                  ? t('subsite.workspace.selfOperated.enabledBadge')
+                  : t('subsite.workspace.selfOperated.disabledBadge')
+              }}
+            </span>
+            <RouterLink to="/subsite-admin/channels" class="btn btn-primary px-3 py-1.5 text-xs">
+              {{ t('subsite.workspace.selfOperated.manageChannelsBtn') }}
+            </RouterLink>
+          </div>
+        </div>
+
+        <div
+          v-if="selfOperatedOverview && !selfOperatedOverview.self_operated_enabled"
+          class="pearl-callout pearl-callout--warning mt-4 p-3 text-xs"
+        >
+          {{ t('subsite.workspace.selfOperated.disabledNotice') }}
+        </div>
+
+        <div
+          v-if="selfOperatedOverview && selfOperatedOverview.total_available_for_fee <= 1"
+          class="pearl-callout pearl-callout--danger mt-4 p-3 text-xs"
+        >
+          {{
+            t('subsite.workspace.selfOperated.lowFeeReserveNotice', {
+              total: formatCurrency(selfOperatedOverview.total_available_for_fee),
+            })
+          }}
+        </div>
+
+        <dl v-if="selfOperatedOverview" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+            <dt class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.accountQuota') }}</dt>
+            <dd class="mt-1 font-mono text-base font-semibold text-[var(--text)]">
+              {{ selfOperatedOverview.used_accounts }} / {{ selfOperatedOverview.max_accounts }}
+            </dd>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+            <dt class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.groupQuota') }}</dt>
+            <dd class="mt-1 font-mono text-base font-semibold text-[var(--text)]">
+              {{ selfOperatedOverview.used_groups }} / {{ selfOperatedOverview.max_groups }}
+            </dd>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+            <dt class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.effectiveRates') }}</dt>
+            <dd class="mt-1 font-mono text-sm font-semibold text-[var(--text)]">
+              {{ formatPercent(selfOperatedOverview.effective_balance_fee_rate) }} /
+              {{ formatPercent(selfOperatedOverview.effective_bonus_base_fee_rate) }}
+            </dd>
+            <p class="mt-0.5 text-[11px] text-[var(--muted)]">
+              {{ t('subsite.workspace.selfOperated.effectiveRatesHint') }}
+            </p>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3.5">
+            <dt class="text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.feeReserveTotal') }}</dt>
+            <dd class="mt-1 font-mono text-base font-semibold" style="color: var(--success);">
+              {{ formatCurrency(selfOperatedOverview.total_available_for_fee) }}
+            </dd>
+            <p class="mt-0.5 font-mono text-[11px] text-[var(--muted)]">
+              {{ formatCurrency(selfOperatedOverview.available_commission) }} +
+              {{ formatCurrency(selfOperatedOverview.owner_balance) }}
+            </p>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Quick Access Grid -->
+      <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <RouterLink
+          v-for="card in quickCards"
+          :key="card.to"
+          :to="card.to"
+          class="pearl-account-surface block p-4 transition hover:border-[var(--accent)]"
+        >
+          <h3 class="text-sm font-semibold text-[var(--text)]">{{ card.title }}</h3>
+          <p class="mt-1 text-xs leading-relaxed text-[var(--muted)]">{{ card.desc }}</p>
+        </RouterLink>
+      </section>
+
+      <!-- 14-Day Usage Summary -->
+      <section class="pearl-account-surface p-5">
+        <div class="mb-3 flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-[var(--text)]">{{ t('subsite.workspace.wallet.dailyTitle') }}</h2>
+          <RouterLink to="/subsite-admin/finance" class="text-xs font-medium" style="color: var(--accent);">
+            {{ t('nav.subsiteFinance') }} →
+          </RouterLink>
+        </div>
+        <div tabindex="0" role="region" :aria-label="t('subsite.workspace.wallet.dailyTitle')" class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead class="text-[var(--muted)]">
+              <tr>
+                <th class="py-2 pr-3">{{ t('subsite.workspace.wallet.dateCol') }}</th>
+                <th class="py-2 pr-3">{{ t('subsite.workspace.wallet.requestsCol') }}</th>
+                <th class="py-2 pr-3">{{ t('subsite.workspace.wallet.billedCol') }}</th>
+                <th class="py-2 pr-3">{{ t('subsite.workspace.wallet.spreadCol') }}</th>
+                <th class="py-2">{{ t('subsite.workspace.wallet.newUsersCol') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr v-if="!usageDaily.length">
+                <td colspan="5" class="py-6 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              </tr>
+              <tr v-for="d in usageDaily" :key="d.bucket_date">
+                <td class="py-2 pr-3 font-mono">{{ d.bucket_date }}</td>
+                <td class="py-2 pr-3 font-mono">{{ d.requests }}</td>
+                <td class="py-2 pr-3 font-mono">{{ formatCurrency(d.billed_amount) }}</td>
+                <td class="py-2 pr-3 font-mono" style="color: var(--success);">{{ formatCurrency(d.spread_amount) }}</td>
+                <td class="py-2 font-mono">{{ d.new_users }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </SubsiteWorkspaceLayout>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
+import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
+import subsiteAdminAPI, { type SubsiteUsageDailyItem } from '@/api/subsiteAdmin'
+import { formatCurrency } from '@/utils/format'
+
+const { t } = useI18n()
+const { overview, selfOperatedOverview, loadOverview } = useSubsiteWorkspace()
+const usageDaily = ref<SubsiteUsageDailyItem[]>([])
+
+function formatPercent(rate: number): string {
+  const pct = (Number(rate || 0) * 100).toFixed(2).replace(/\.?0+$/, '')
+  return `${pct}%`
+}
+
+const quickCards = computed(() => [
+  {
+    to: '/subsite-admin/site',
+    title: t('nav.subsiteSite'),
+    desc: t('subsite.workspace.overview.quickSiteDesc'),
+  },
+  {
+    to: '/subsite-admin/channels',
+    title: t('nav.subsiteChannels'),
+    desc: t('subsite.workspace.overview.quickChannelsDesc'),
+  },
+  {
+    to: '/subsite-admin/finance',
+    title: t('nav.subsiteFinance'),
+    desc: t('subsite.workspace.overview.quickFinanceDesc'),
+  },
+  {
+    to: '/subsite-admin/users',
+    title: t('nav.subsiteUsers'),
+    desc: t('subsite.workspace.overview.quickUsersDesc'),
+  },
+  {
+    to: '/subsite-admin/support',
+    title: t('nav.subsiteSupport'),
+    desc: t('subsite.workspace.overview.quickSupportDesc'),
+  },
+])
+
+async function loadDailyUsage(): Promise<void> {
+  if (typeof subsiteAdminAPI.getUsageSummary !== 'function') return
+  try {
+    usageDaily.value = (await subsiteAdminAPI.getUsageSummary(14)) || []
+  } catch {
+    usageDaily.value = []
+  }
+}
+
+async function refreshAll(): Promise<void> {
+  await loadOverview()
+  if (overview.value) {
+    await loadDailyUsage()
+  }
+}
+
+onMounted(() => {
+  void refreshAll()
+})
+</script>

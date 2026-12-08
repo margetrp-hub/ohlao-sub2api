@@ -309,24 +309,29 @@
         class="space-y-5"
       >
         <div>
-          <GroupI18nField
+          <label for="create-group-name" class="input-label">
+            {{ t("admin.groups.form.name") }}
+            <span class="ml-0.5 text-red-500">*</span>
+          </label>
+          <input
+            id="create-group-name"
             v-model="createForm.name"
-            v-model:i18n="createForm.i18n"
-            :label="t('admin.groups.form.name')"
-            field="name"
+            type="text"
             required
+            class="input"
             :placeholder="t('admin.groups.enterGroupName')"
             data-tour="group-form-name"
           />
         </div>
         <div>
-          <GroupI18nField
+          <label for="create-group-description" class="input-label">{{
+            t("admin.groups.form.description")
+          }}</label>
+          <textarea
+            id="create-group-description"
             v-model="createForm.description"
-            v-model:i18n="createForm.i18n"
-            :label="t('admin.groups.form.description')"
-            field="description"
-            multiline
             rows="3"
+            class="input"
             :placeholder="t('admin.groups.optionalDescription')"
           />
         </div>
@@ -1901,23 +1906,28 @@
         class="space-y-5"
       >
         <div>
-          <GroupI18nField
+          <label for="edit-group-name" class="input-label">
+            {{ t("admin.groups.form.name") }}
+            <span class="ml-0.5 text-red-500">*</span>
+          </label>
+          <input
+            id="edit-group-name"
             v-model="editForm.name"
-            v-model:i18n="editForm.i18n"
-            :label="t('admin.groups.form.name')"
-            field="name"
+            type="text"
             required
+            class="input"
             data-tour="edit-group-form-name"
           />
         </div>
         <div>
-          <GroupI18nField
+          <label for="edit-group-description" class="input-label">{{
+            t("admin.groups.form.description")
+          }}</label>
+          <textarea
+            id="edit-group-description"
             v-model="editForm.description"
-            v-model:i18n="editForm.i18n"
-            :label="t('admin.groups.form.description')"
-            field="description"
-            multiline
             rows="3"
+            class="input"
           />
         </div>
         <div>
@@ -4045,7 +4055,6 @@ import Select from "@/components/common/Select.vue";
 import PlatformIcon from "@/components/common/PlatformIcon.vue";
 import { platformLabel } from "@/utils/platformColors";
 import Icon from "@/components/icons/Icon.vue";
-import GroupI18nField from "@/components/admin/group/GroupI18nField.vue";
 const GroupRateMultipliersModal = defineAsyncComponent(() => import("@/components/admin/group/GroupRateMultipliersModal.vue"));
 const GroupRPMOverridesModal = defineAsyncComponent(() => import("@/components/admin/group/GroupRPMOverridesModal.vue"));
 import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";

@@ -62,6 +62,18 @@
           <dl v-if="user?.frozen_balance != null" class="wallet-frozen"><dt><Clock3 :size="13" />{{ isZh ? '冻结金额' : 'Frozen' }}</dt><dd>${{ user.frozen_balance.toFixed(2) }}</dd></dl>
           <RouterLink to="/purchase" class="wallet-action" data-pearl-action="primary" data-pearl-glint="action"><span class="wallet-action-label">{{ t('dashboard.redeemCode') }}</span><ArrowRight :size="15" aria-hidden="true" /></RouterLink>
         </section>
+        <section v-if="!authStore.isSimpleMode && bonusWallets.length" class="account-card" data-pearl-spotlight>
+          <div class="section-heading"><h2>{{ isZh ? '分站赠金钱包' : 'Subsite Bonus Wallets' }}</h2><Wallet :size="15" /></div>
+          <dl class="account-facts">
+            <div v-for="bw in bonusWallets" :key="bw.subsite_id">
+              <dt>{{ bw.site_name || `#${bw.subsite_id}` }}</dt>
+              <dd class="font-mono font-semibold" style="color: var(--accent);">${{ bw.balance.toFixed(2) }}</dd>
+            </div>
+          </dl>
+          <button type="button" class="section-link" @click="openBonusLedgerModal">
+            {{ isZh ? '查看赠金明细' : 'View Bonus Ledger' }}<ArrowUpRight :size="13" />
+          </button>
+        </section>
         <section class="account-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ t('workbench.account') }}</h2><KeyRound :size="15" /></div>
           <dl class="account-facts"><div><dt>{{ t('dashboard.apiKeys') }}</dt><dd>{{ stats?.active_api_keys ?? '—' }} / {{ stats?.total_api_keys ?? '—' }}</dd></div><div><dt>{{ t('workbench.concurrency') }}</dt><dd>{{ user?.concurrency ?? '—' }}</dd></div><div><dt>{{ t('workbench.rpm') }}</dt><dd>{{ user?.rpm_limit || t('workbench.unlimited') }}</dd></div></dl>
@@ -90,6 +102,34 @@
       </aside>
     </div>
     <details v-if="stats" class="workspace-details"><summary>{{ t('workbench.details') }}</summary><div class="details-body"><PearlWorkspaceDetails :stats="stats" :platform-quotas="platformQuotas" :simple="authStore.isSimpleMode" /></div></details>
+    <BaseDialog :show="showBonusLedger" :title="isZh ? '分站赠金收支明细' : 'Subsite Bonus Ledger'" width="wide" @close="showBonusLedger = false">
+      <div v-if="bonusLedgerLoading" class="py-8 text-center text-xs text-[var(--muted)]" role="status">{{ t('common.loading') }}</div>
+      <div v-else-if="!bonusLedgerItems.length" class="py-8 text-center text-xs text-[var(--muted)]">{{ isZh ? '暂无赠金流水' : 'No bonus ledger entries' }}</div>
+      <div v-else tabindex="0" role="region" :aria-label="isZh ? '分站赠金流水' : 'Bonus ledger'" class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+          <thead class="text-[var(--muted)]">
+            <tr>
+              <th class="py-2 pr-3">{{ isZh ? '类型' : 'Action' }}</th>
+              <th class="py-2 pr-3">{{ isZh ? '变动' : 'Amount' }}</th>
+              <th class="py-2 pr-3">{{ isZh ? '余额变化' : 'Balance' }}</th>
+              <th class="py-2 pr-3">{{ isZh ? '备注' : 'Remark' }}</th>
+              <th class="py-2">{{ isZh ? '时间' : 'Time' }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border)]">
+            <tr v-for="entry in bonusLedgerItems" :key="entry.id">
+              <td class="py-2 pr-3">{{ bonusActionLabel(entry.action) }}</td>
+              <td class="py-2 pr-3 font-mono" :style="{ color: entry.amount >= 0 ? 'var(--success)' : 'var(--warning)' }">
+                {{ entry.amount >= 0 ? '+' : '' }}{{ entry.amount.toFixed(4) }}
+              </td>
+              <td class="py-2 pr-3 font-mono">${{ entry.balance_before.toFixed(2) }} → ${{ entry.balance_after.toFixed(2) }}</td>
+              <td class="py-2 pr-3">{{ entry.remark || '—' }}</td>
+              <td class="py-2 text-[var(--muted)]">{{ formatDate(entry.created_at) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </BaseDialog>
   </div>
 </template>
 
@@ -111,6 +151,8 @@ import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
 import PearlMicroGauge from '@/ui/pearl/components/primitives/PearlMicroGauge.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import { listMyBonusLedger, listMyBonusWallets, type SubsiteBonusLedgerItem, type SubsiteBonusWalletView } from '@/api/subsiteAdmin'
 import { UiDitherCanvas, UiGlowBorder } from '@ai-design-system/ui/effects'
 import { pearlPalette } from '@/ui/pearl/appearance'
 import type { UserDashboardStats } from '@/api/usage'
@@ -174,7 +216,49 @@ const recentActivitySpark = computed(() =>
     Number((row.input_tokens || 0) + (row.output_tokens || 0) + (row.cache_read_tokens || 0) + (row.cache_creation_tokens || 0) || row.actual_cost || 1),
   ),
 )
-onMounted(() => { if (!authStore.isSimpleMode) subscriptions.fetchActiveSubscriptions().catch(() => {}) })
+const bonusWallets = ref<SubsiteBonusWalletView[]>([])
+const showBonusLedger = ref(false)
+const bonusLedgerLoading = ref(false)
+const bonusLedgerItems = ref<SubsiteBonusLedgerItem[]>([])
+
+function bonusActionLabel(action: string): string {
+  if (!isZh.value) return action
+  if (action === 'redeem') return '赠金码兑换'
+  if (action === 'usage') return '自营通道消费'
+  if (action === 'admin_adjust' || action === 'adjust') return '调账'
+  return action
+}
+
+async function loadBonusWallets(): Promise<void> {
+  if (authStore.isSimpleMode || typeof listMyBonusWallets !== 'function') return
+  try {
+    bonusWallets.value = (await listMyBonusWallets()) || []
+  } catch {
+    bonusWallets.value = []
+  }
+}
+
+async function openBonusLedgerModal(): Promise<void> {
+  showBonusLedger.value = true
+  if (typeof listMyBonusLedger !== 'function') return
+  bonusLedgerLoading.value = true
+  try {
+    const subsiteId = bonusWallets.value[0]?.subsite_id
+    const res = await listMyBonusLedger({ page: 1, page_size: 30, ...(subsiteId ? { subsite_id: subsiteId } : {}) })
+    bonusLedgerItems.value = res.items || []
+  } catch {
+    bonusLedgerItems.value = []
+  } finally {
+    bonusLedgerLoading.value = false
+  }
+}
+
+onMounted(() => {
+  if (!authStore.isSimpleMode) {
+    subscriptions.fetchActiveSubscriptions().catch(() => {})
+    void loadBonusWallets()
+  }
+})
 </script>
 
 <style scoped>

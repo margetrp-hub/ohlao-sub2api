@@ -318,34 +318,35 @@ type teamMemberQuotaChecker interface {
 }
 
 type APIKeyService struct {
-	apiKeyRepo                APIKeyRepository
-	userRepo                  UserRepository
-	groupRepo                 GroupRepository
-	userSubRepo               UserSubscriptionRepository
-	userGroupRateRepo         UserGroupRateRepository
-	cache                     APIKeyCache
-	rateLimitCacheInvalid     RateLimitCacheInvalidator // optional: invalidate Redis rate limit cache
-	teamQuotaChecker          teamMemberQuotaChecker    // optional: enforce enterprise team member quota
-	concurrencyService        *ConcurrencyService
-	subsiteService            *SubsiteService
-	cfg                       *config.Config
-	authCacheL1               *ristretto.Cache
-	authNegativeCacheL1       *ristretto.Cache
-	authCfg                   apiKeyAuthCacheConfig
-	authGroup                 singleflight.Group
-	authLookupSlots           chan struct{}
-	authLookupTotal           atomic.Uint64
-	authLookupRejected        atomic.Uint64
-	authLookupInFlight        atomic.Int64
-	invalidAuthAbuse          atomic.Pointer[invalidAuthAbuseLimiter]
-	authInvalidationStart     sync.Once
-	authInvalidationStop      sync.Once
-	authInvalidationCancel    context.CancelFunc
-	authInvalidationWG        sync.WaitGroup
-	authInvalidationConnected atomic.Bool
-	authInvalidationFailures  atomic.Uint64
-	lastUsedTouchL1           sync.Map // keyID -> nextAllowedAt(time.Time)
-	lastUsedTouchSF           singleflight.Group
+	apiKeyRepo                 APIKeyRepository
+	userRepo                   UserRepository
+	groupRepo                  GroupRepository
+	userSubRepo                UserSubscriptionRepository
+	userGroupRateRepo          UserGroupRateRepository
+	cache                      APIKeyCache
+	rateLimitCacheInvalid      RateLimitCacheInvalidator // optional: invalidate Redis rate limit cache
+	teamQuotaChecker           teamMemberQuotaChecker    // optional: enforce enterprise team member quota
+	concurrencyService         *ConcurrencyService
+	subsiteService             *SubsiteService
+	subsiteSelfOperatedService *SubsiteSelfOperatedService
+	cfg                        *config.Config
+	authCacheL1                *ristretto.Cache
+	authNegativeCacheL1        *ristretto.Cache
+	authCfg                    apiKeyAuthCacheConfig
+	authGroup                  singleflight.Group
+	authLookupSlots            chan struct{}
+	authLookupTotal            atomic.Uint64
+	authLookupRejected         atomic.Uint64
+	authLookupInFlight         atomic.Int64
+	invalidAuthAbuse           atomic.Pointer[invalidAuthAbuseLimiter]
+	authInvalidationStart      sync.Once
+	authInvalidationStop       sync.Once
+	authInvalidationCancel     context.CancelFunc
+	authInvalidationWG         sync.WaitGroup
+	authInvalidationConnected  atomic.Bool
+	authInvalidationFailures   atomic.Uint64
+	lastUsedTouchL1            sync.Map // keyID -> nextAllowedAt(time.Time)
+	lastUsedTouchSF            singleflight.Group
 }
 
 type APIKeyAuthLookupMetrics struct {
@@ -421,6 +422,17 @@ func (s *APIKeyService) SetConcurrencyService(concurrencyService *ConcurrencySer
 
 func (s *APIKeyService) SetSubsiteService(subsiteService *SubsiteService) {
 	s.subsiteService = subsiteService
+}
+
+func (s *APIKeyService) SetSubsiteSelfOperatedService(svc *SubsiteSelfOperatedService) {
+	s.subsiteSelfOperatedService = svc
+}
+
+func (s *APIKeyService) SubsiteSelfOperatedService() *SubsiteSelfOperatedService {
+	if s == nil {
+		return nil
+	}
+	return s.subsiteSelfOperatedService
 }
 
 func (s *APIKeyService) compileAPIKeyIPRules(apiKey *APIKey) {
@@ -536,6 +548,13 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 		return err == nil // 有有效订阅则允许
 	}
 	// 标准类型分组：使用原有逻辑
+	if group.IsSelfOperated() {
+		if s.subsiteSelfOperatedService == nil {
+			return false
+		}
+		allowed, _, err := s.subsiteSelfOperatedService.IsSelfOperatedGroupAvailableForUser(ctx, user.ID, group.ID)
+		return err == nil && allowed
+	}
 	if !user.CanBindGroup(group.ID, group.IsExclusive) {
 		return false
 	}
@@ -562,6 +581,16 @@ func (s *APIKeyService) ValidateAPIKeyGroupAllowedRuntime(ctx context.Context, a
 	}
 	group := apiKey.Group
 	if group.IsSubscriptionType() {
+		return true, false
+	}
+	if group.IsSelfOperated() {
+		if s == nil || s.subsiteSelfOperatedService == nil {
+			return false, true
+		}
+		allowed, _, err := s.subsiteSelfOperatedService.IsSelfOperatedGroupAvailableForUser(ctx, apiKey.User.ID, group.ID)
+		if err != nil || !allowed {
+			return false, true
+		}
 		return true, false
 	}
 	if !apiKey.User.CanBindGroup(group.ID, group.IsExclusive) {
@@ -1215,7 +1244,17 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 	}
 	if s.subsiteService != nil {
 		if enriched, isSub, subErr := s.subsiteService.FilterAndEnrichGroupsForUser(ctx, userID, availableGroups); subErr == nil && isSub {
+			if s.subsiteSelfOperatedService != nil {
+				if soGroups, soErr := s.subsiteSelfOperatedService.ListEnabledSelfOperatedGroupsForUser(ctx, userID); soErr == nil && len(soGroups) > 0 {
+					enriched = append(enriched, soGroups...)
+				}
+			}
 			return enriched, nil
+		}
+	}
+	if s.subsiteSelfOperatedService != nil {
+		if soGroups, soErr := s.subsiteSelfOperatedService.ListEnabledSelfOperatedGroupsForUser(ctx, userID); soErr == nil && len(soGroups) > 0 {
+			availableGroups = append(availableGroups, soGroups...)
 		}
 	}
 
@@ -1269,15 +1308,36 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 func (s *APIKeyService) GetUserGroupRates(ctx context.Context, userID int64) (map[int64]float64, error) {
 	if s.subsiteService != nil {
 		if rates, isSub, err := s.subsiteService.GetEffectiveGroupRatesForUser(ctx, userID); err == nil && isSub {
+			if s.subsiteSelfOperatedService != nil {
+				if soGroups, soErr := s.subsiteSelfOperatedService.ListEnabledSelfOperatedGroupsForUser(ctx, userID); soErr == nil {
+					if rates == nil {
+						rates = make(map[int64]float64, len(soGroups))
+					}
+					for i := range soGroups {
+						rates[soGroups[i].ID] = soGroups[i].RateMultiplier
+					}
+				}
+			}
 			return rates, nil
 		}
 	}
-	if s.userGroupRateRepo == nil {
-		return nil, nil
+	var rates map[int64]float64
+	if s.userGroupRateRepo != nil {
+		var err error
+		rates, err = s.userGroupRateRepo.GetByUserID(ctx, userID)
+		if err != nil {
+			return nil, fmt.Errorf("get user group rates: %w", err)
+		}
 	}
-	rates, err := s.userGroupRateRepo.GetByUserID(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("get user group rates: %w", err)
+	if s.subsiteSelfOperatedService != nil {
+		if soGroups, soErr := s.subsiteSelfOperatedService.ListEnabledSelfOperatedGroupsForUser(ctx, userID); soErr == nil && len(soGroups) > 0 {
+			if rates == nil {
+				rates = make(map[int64]float64, len(soGroups))
+			}
+			for i := range soGroups {
+				rates[soGroups[i].ID] = soGroups[i].RateMultiplier
+			}
+		}
 	}
 	return rates, nil
 }

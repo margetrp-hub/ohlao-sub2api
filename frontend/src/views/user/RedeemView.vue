@@ -17,6 +17,15 @@
             <strong>{{ typeof user?.balance === 'number' ? '$' + user.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—' }}</strong>
             <div class="pearl-redeem-balance-footer"><span>{{ t('redeem.concurrency') }}</span><span>{{ user?.concurrency ?? '—' }} {{ t('redeem.requests') }}</span></div>
           </section>
+          <section v-if="bonusWallets.length" class="pearl-account-surface p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs font-semibold text-[var(--text)]">
+              <span>{{ t('redeem.subsiteBonusWalletTitle') }}</span>
+            </div>
+            <div v-for="bw in bonusWallets" :key="bw.subsite_id" class="flex items-center justify-between rounded-lg bg-[var(--surface-soft)] px-3 py-2 text-xs">
+              <span class="truncate text-[var(--muted)]">{{ bw.site_name || `#${bw.subsite_id}` }}</span>
+              <strong class="font-mono text-sm" style="color: var(--accent);">${{ bw.balance.toFixed(2) }}</strong>
+            </div>
+          </section>
       <!-- Redeem Form -->
       <div class="pearl-account-surface">
         <div class="pearl-redeem-form">
@@ -98,6 +107,10 @@
                   <div class="mt-3 space-y-1">
                     <p v-if="redeemResult.type === 'balance'" class="font-medium">
                       {{ t('redeem.added') }}: ${{ redeemResult.value.toFixed(2) }}
+                    </p>
+                    <p v-else-if="redeemResult.type === 'subsite_bonus'" class="font-medium">
+                      {{ t('redeem.subsiteBonusAdded', { amount: redeemResult.value.toFixed(2) }) }}
+                      <span class="block text-xs opacity-90">{{ t('redeem.subsiteBonusScopeHint') }}</span>
                     </p>
                     <p v-else-if="redeemResult.type === 'concurrency'" class="font-medium">
                       {{ t('redeem.added') }}: {{ redeemResult.value }}
@@ -339,6 +352,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
+import { listMyBonusWallets, type SubsiteBonusWalletView } from '@/api/subsiteAdmin'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -363,6 +377,16 @@ const redeemResult = ref<{
   validity_days?: number
 } | null>(null)
 const errorMessage = ref('')
+const bonusWallets = ref<SubsiteBonusWalletView[]>([])
+
+async function loadBonusWallets(): Promise<void> {
+  if (typeof listMyBonusWallets !== 'function') return
+  try {
+    bonusWallets.value = (await listMyBonusWallets()) || []
+  } catch {
+    // Non-fatal fallback for non-subsite users
+  }
+}
 
 // History data
 const history = ref<RedeemHistoryItem[]>([])
@@ -376,7 +400,7 @@ const contactInfo = ref('')
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
-  return type === 'balance' || type === 'admin_balance'
+  return type === 'balance' || type === 'admin_balance' || type === 'subsite_bonus'
 }
 
 const isSubscriptionType = (type: string) => {
@@ -390,6 +414,8 @@ const isAdminAdjustment = (type: string) => {
 const getHistoryItemTitle = (item: RedeemHistoryItem) => {
   if (item.type === 'balance') {
     return t('redeem.balanceAddedRedeem')
+  } else if (item.type === 'subsite_bonus') {
+    return t('redeem.subsiteBonusRedeem')
   } else if (item.type === 'admin_balance') {
     return item.value >= 0 ? t('redeem.balanceAddedAdmin') : t('redeem.balanceDeductedAdmin')
   } else if (item.type === 'concurrency') {
@@ -477,6 +503,7 @@ const handleRedeem = async () => {
 
     // Refresh history
     await fetchHistory()
+    void loadBonusWallets()
 
     // Show success toast
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
@@ -491,6 +518,7 @@ const handleRedeem = async () => {
 
 onMounted(async () => {
   fetchHistory()
+  void loadBonusWallets()
   try {
     const settings = await authAPI.getPublicSettings()
     contactInfo.value = settings.contact_info || ''

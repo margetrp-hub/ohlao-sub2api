@@ -183,6 +183,11 @@ func GroupFromServiceAdmin(g *service.Group) *AdminGroup {
 }
 
 func groupFromServiceBase(g *service.Group) Group {
+	isSelfOp := g.IsSelfOperated()
+	fundingMode := ""
+	if isSelfOp {
+		fundingMode = g.NormalizedSelfOperatedFundingMode()
+	}
 	return Group{
 		ID:                              g.ID,
 		Name:                            g.Name,
@@ -234,6 +239,9 @@ func groupFromServiceBase(g *service.Group) Group {
 		MaxReasoningEffort:              g.MaxReasoningEffort,
 		MaxReasoningEffortOverLimit:     g.MaxReasoningEffortOverLimit,
 		ReasoningEffortMappings:         g.ReasoningEffortMappings,
+		SubsiteID:                       g.SubsiteID,
+		IsSelfOperated:                  isSelfOp,
+		SelfOperatedFundingMode:         fundingMode,
 		CreatedAt:                       g.CreatedAt,
 		UpdatedAt:                       g.UpdatedAt,
 	}

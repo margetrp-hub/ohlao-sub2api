@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, RefreshCw, Save, Trash2 } from '@lucide/vue'
 import Toggle from '@/components/common/Toggle.vue'
+import { getAll as getAllAdminGroups } from '@/api/admin/groups'
 import { getPointsPolicy, savePointsPolicy, type PointsPolicy } from '@/api/points'
 import {
   getLotteryPolicy,
@@ -10,7 +11,10 @@ import {
   saveLotteryPolicy,
   type LotteryDrawsAdminView,
   type LotteryPolicy,
+  type LotteryPrizeConfig,
+  type PointsRedeemItemConfig,
 } from '@/api/lottery'
+import type { AdminGroup } from '@/types'
 import { useAppStore } from '@/stores/app'
 
 const { t } = useI18n()
@@ -27,6 +31,7 @@ const pointsPolicy = ref<Required<PointsPolicy>>({
 })
 const lotteryPolicy = ref<LotteryPolicy | null>(null)
 const drawsView = ref<LotteryDrawsAdminView | null>(null)
+const subscriptionGroups = ref<AdminGroup[]>([])
 
 const totalWeight = computed(() =>
   (lotteryPolicy.value?.prizes || []).reduce((acc, p) => acc + Math.max(0, Number(p.weight) || 0), 0),
@@ -52,11 +57,13 @@ function prizeProbPercent(weight: number): string {
 async function loadAll(): Promise<void> {
   loading.value = true
   try {
-    const [pts, lot, draws] = await Promise.all([
+    const [pts, lot, draws, allGroups] = await Promise.all([
       getPointsPolicy(),
       getLotteryPolicy(),
       listAdminLotteryDraws(10, 0).catch(() => null),
+      getAllAdminGroups().catch(() => [] as AdminGroup[]),
     ])
+    subscriptionGroups.value = allGroups.filter((g) => g.subscription_type === 'subscription')
     pointsPolicy.value = {
       check_in_enabled: Boolean(pts.check_in_enabled),
       check_in_points: Number(pts.check_in_points) || 10,
@@ -67,6 +74,10 @@ async function loadAll(): Promise<void> {
       ...lot,
       redeem_enabled: Boolean(lot.redeem_enabled),
       redeem_daily_limit: Number(lot.redeem_daily_limit) || 3,
+      redeem_items: (lot.redeem_items || []).map((item) => ({
+        ...item,
+        kind: item.kind || 'balance',
+      })),
     }
     drawsView.value = draws
   } catch (err) {
@@ -105,6 +116,10 @@ async function handleSaveLottery(): Promise<void> {
       ...saved,
       redeem_enabled: Boolean(saved.redeem_enabled),
       redeem_daily_limit: Number(saved.redeem_daily_limit) || 3,
+      redeem_items: (saved.redeem_items || []).map((item) => ({
+        ...item,
+        kind: item.kind || 'balance',
+      })),
     }
     drawsView.value = await listAdminLotteryDraws(10, 0).catch(() => drawsView.value)
     appStore.showSuccess(t('common.saved'))
@@ -131,6 +146,68 @@ function addPrizeRow(): void {
 function removePrizeRow(index: number): void {
   if (!lotteryPolicy.value || lotteryPolicy.value.prizes.length <= 1) return
   lotteryPolicy.value.prizes.splice(index, 1)
+}
+
+function onPrizeKindChange(prize: LotteryPrizeConfig): void {
+  if (prize.kind === 'subscription_pass') {
+    if (!prize.group_id && subscriptionGroups.value.length > 0) {
+      prize.group_id = subscriptionGroups.value[0].id
+    }
+    if (!prize.duration_hours || prize.duration_hours < 1) {
+      prize.duration_hours = 12
+    }
+    prize.value = 0
+  }
+}
+
+function onRedeemKindChange(item: PointsRedeemItemConfig): void {
+  if (item.kind === 'subscription_pass') {
+    if (!item.group_id && subscriptionGroups.value.length > 0) {
+      item.group_id = subscriptionGroups.value[0].id
+    }
+    if (!item.duration_hours || item.duration_hours < 1) {
+      item.duration_hours = 24
+    }
+    item.reward_usd = 0
+  } else {
+    if (!item.reward_usd || item.reward_usd <= 0) {
+      item.reward_usd = 0.5
+    }
+  }
+}
+
+function addRedeemRow(kind: 'subscription_pass' | 'balance'): void {
+  if (!lotteryPolicy.value) return
+  if (!lotteryPolicy.value.redeem_items) {
+    lotteryPolicy.value.redeem_items = []
+  }
+  const defaultGroup = subscriptionGroups.value[0]
+  if (kind === 'subscription_pass') {
+    lotteryPolicy.value.redeem_items.push({
+      id: `pass-${Date.now().toString(36)}`,
+      label: defaultGroup ? `${defaultGroup.name} 24小时体验` : '专属分组 24小时通行证',
+      detail: '仅限积分兑换 · 有效期内免余额畅用',
+      kind: 'subscription_pass',
+      cost_points: 20,
+      reward_usd: 0,
+      group_id: defaultGroup?.id || 0,
+      duration_hours: 24,
+    })
+    return
+  }
+  lotteryPolicy.value.redeem_items.push({
+    id: `bal-${Date.now().toString(36)}`,
+    label: '$0.50 额度包',
+    detail: '确定性兑换账户余额 $0.50',
+    kind: 'balance',
+    cost_points: 500,
+    reward_usd: 0.5,
+  })
+}
+
+function removeRedeemRow(index: number): void {
+  if (!lotteryPolicy.value?.redeem_items || lotteryPolicy.value.redeem_items.length <= 1) return
+  lotteryPolicy.value.redeem_items.splice(index, 1)
 }
 
 onMounted(loadAll)
@@ -312,20 +389,6 @@ onMounted(loadAll)
               />
             </div>
           </div>
-
-          <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
-              {{ t('admin.settings.features.studioGame.redeemEnabled') }}
-            </span>
-            <Toggle v-model="lotteryPolicy.redeem_enabled" />
-          </div>
-
-          <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.studioGame.redeemDailyLimit') }}
-            </label>
-            <input v-model.number="lotteryPolicy.redeem_daily_limit" type="number" min="1" max="100" class="input w-full" />
-          </div>
         </div>
 
         <!-- 7-Day ROI Mini Dashboard -->
@@ -392,14 +455,32 @@ onMounted(loadAll)
               >
                 <td class="py-1.5 pr-2"><input v-model="prize.label" class="input w-28 py-1 text-xs" /></td>
                 <td class="py-1.5 pr-2">
-                  <select v-model="prize.kind" class="input w-24 py-1 text-xs">
+                  <select v-model="prize.kind" class="input w-28 py-1 text-xs" @change="onPrizeKindChange(prize)">
                     <option value="balance">余额 ($)</option>
                     <option value="points">积分</option>
+                    <option value="subscription_pass">专属订阅</option>
                     <option value="empty">谢谢参与</option>
                   </select>
                 </td>
                 <td class="py-1.5 pr-2">
+                  <div v-if="prize.kind === 'subscription_pass'" class="flex items-center gap-1.5">
+                    <select v-model.number="prize.group_id" class="input w-36 py-1 text-xs">
+                      <option :value="0" disabled>选择订阅分组</option>
+                      <option v-for="g in subscriptionGroups" :key="g.id" :value="g.id">
+                        #{{ g.id }} {{ g.name }}
+                      </option>
+                    </select>
+                    <input
+                      v-model.number="prize.duration_hours"
+                      type="number"
+                      min="1"
+                      max="8760"
+                      class="input w-16 py-1 text-xs"
+                    />
+                    <span class="text-gray-500">h</span>
+                  </div>
                   <input
+                    v-else
                     v-model.number="prize.value"
                     type="number"
                     min="0"
@@ -455,10 +536,146 @@ onMounted(loadAll)
                 <span v-if="item.rewardPoints > 0" class="text-blue-600 dark:text-blue-400">
                   +{{ item.rewardPoints }} 分
                 </span>
+                <span
+                  v-for="(rp, rIdx) in item.results.filter((r) => r.kind === 'subscription_pass')"
+                  :key="rIdx"
+                  class="text-purple-600 dark:text-purple-400"
+                >
+                  +{{ rp.durationHours || 0 }}h {{ rp.groupName || `#${rp.groupId}` }}
+                </span>
                 <span class="text-gray-400">{{ item.createdAt.slice(0, 16).replace('T', ' ') }}</span>
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- 3. Unified Points Redeem Catalog (Subscription Passes + Balance) -->
+      <div v-if="lotteryPolicy" class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+              {{ t('admin.settings.features.studioGame.redeemTitle') }}
+            </h3>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.settings.features.studioGame.redeemHint') }}
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-secondary btn-xs" @click="addRedeemRow('subscription_pass')">
+              <Plus :size="13" />
+              {{ t('admin.settings.features.studioGame.addRedeemPass') }}
+            </button>
+            <button type="button" class="btn btn-secondary btn-xs" @click="addRedeemRow('balance')">
+              <Plus :size="13" />
+              {{ t('admin.settings.features.studioGame.addRedeemBalance') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              :disabled="savingLottery || loading"
+              @click="handleSaveLottery"
+            >
+              <Save :size="14" />
+              {{ t('admin.settings.features.studioGame.saveLotteryBtn') }}
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
+            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+              {{ t('admin.settings.features.studioGame.redeemEnabled') }}
+            </span>
+            <Toggle v-model="lotteryPolicy.redeem_enabled" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.settings.features.studioGame.redeemDailyLimit') }}
+            </label>
+            <input v-model.number="lotteryPolicy.redeem_daily_limit" type="number" min="1" max="100" class="input w-full" />
+          </div>
+        </div>
+
+        <div
+          v-if="subscriptionGroups.length === 0"
+          class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/40 dark:bg-amber-900/20 dark:text-amber-300"
+        >
+          {{ t('admin.settings.features.studioGame.noSubscriptionGroups') }}
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-gray-200 text-gray-500 dark:border-dark-700">
+                <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.colLabel') }}</th>
+                <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.redeemColType') }}</th>
+                <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.redeemColCost') }}</th>
+                <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.redeemColGrant') }}</th>
+                <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.colDetail') }}</th>
+                <th class="py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(item, idx) in (lotteryPolicy.redeem_items || [])"
+                :key="item.id + '_' + idx"
+                class="border-b border-gray-100 dark:border-dark-800"
+              >
+                <td class="py-1.5 pr-2"><input v-model="item.label" class="input w-36 py-1 text-xs" /></td>
+                <td class="py-1.5 pr-2">
+                  <select v-model="item.kind" class="input w-28 py-1 text-xs" @change="onRedeemKindChange(item)">
+                    <option value="subscription_pass">专属订阅</option>
+                    <option value="balance">余额直兑 ($)</option>
+                  </select>
+                </td>
+                <td class="py-1.5 pr-2">
+                  <input v-model.number="item.cost_points" type="number" min="1" max="1000000" class="input w-20 py-1 text-xs" />
+                </td>
+                <td class="py-1.5 pr-2">
+                  <div v-if="item.kind === 'subscription_pass'" class="flex items-center gap-1.5">
+                    <select v-model.number="item.group_id" class="input w-40 py-1 text-xs">
+                      <option :value="0" disabled>选择订阅分组</option>
+                      <option v-for="g in subscriptionGroups" :key="g.id" :value="g.id">
+                        #{{ g.id }} {{ g.name }}
+                      </option>
+                    </select>
+                    <input
+                      v-model.number="item.duration_hours"
+                      type="number"
+                      min="1"
+                      max="8760"
+                      class="input w-16 py-1 text-xs"
+                    />
+                    <span class="text-gray-500">小时</span>
+                  </div>
+                  <div v-else class="flex items-center gap-1">
+                    <span class="text-gray-500">$</span>
+                    <input
+                      v-model.number="item.reward_usd"
+                      type="number"
+                      min="0.01"
+                      max="500"
+                      step="0.01"
+                      class="input w-24 py-1 text-xs"
+                    />
+                  </div>
+                </td>
+                <td class="py-1.5 pr-2"><input v-model="item.detail" class="input w-48 py-1 text-xs" /></td>
+                <td class="py-1.5 text-right">
+                  <button
+                    type="button"
+                    class="text-red-500 hover:text-red-600 disabled:opacity-30"
+                    :disabled="(lotteryPolicy.redeem_items || []).length <= 1"
+                    @click="removeRedeemRow(idx)"
+                  >
+                    <Trash2 :size="14" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

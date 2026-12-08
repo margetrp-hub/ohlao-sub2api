@@ -61,6 +61,7 @@ type Account struct {
 
 	ParentAccountID *int64 // non-nil → 影子账号（不持凭据，透传母账号凭据）
 	QuotaDimension  string // 用量维度："" / "global" / "spark"
+	SubsiteID       *int64 // non-nil → 分站自营上游账号
 
 	Proxy         *Proxy
 	AccountGroups []AccountGroup
@@ -150,6 +151,11 @@ type TempUnschedulableRule struct {
 
 func (a *Account) IsActive() bool {
 	return a.Status == StatusActive
+}
+
+// IsSelfOperated reports whether this account belongs to a subsite's self-operated upstream pool.
+func (a *Account) IsSelfOperated() bool {
+	return a != nil && a.SubsiteID != nil && *a.SubsiteID > 0
 }
 
 // IsSyntheticUITest reports whether the account belongs to an isolated UI load-test

@@ -76,6 +76,13 @@ const (
 	RedeemTypeConcurrency  = "concurrency"
 	RedeemTypeSubscription = "subscription"
 	RedeemTypeInvitation   = "invitation"
+	RedeemTypeSubsiteBonus = "subsite_bonus"
+)
+
+// Subsite self-operated funding mode constants
+const (
+	SubsiteFundingModeBalanceOnly = "balance_only"
+	SubsiteFundingModeBonusOnly   = "bonus_only"
 )
 
 // PromoCode status constants

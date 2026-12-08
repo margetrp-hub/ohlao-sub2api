@@ -62,6 +62,63 @@ func lockLiveGroups(ctx context.Context, exec sqlExecutor, groupIDs []int64) err
 	return nil
 }
 
+// ensureSameTenantAccountGroupBinding 禁止主站与分站或不同分站之间交叉绑定账号与分组。
+func ensureSameTenantAccountGroupBinding(ctx context.Context, exec sqlExecutor, accountIDs, groupIDs []int64) error {
+	if len(accountIDs) == 0 || len(groupIDs) == 0 {
+		return nil
+	}
+	var mismatch bool
+	if err := scanSingleRow(
+		ctx,
+		exec,
+		`SELECT EXISTS (
+			SELECT 1
+			FROM accounts a
+			CROSS JOIN groups g
+			WHERE a.id = ANY($1)
+			  AND a.deleted_at IS NULL
+			  AND g.id = ANY($2)
+			  AND g.deleted_at IS NULL
+			  AND a.subsite_id IS DISTINCT FROM g.subsite_id
+		)`,
+		[]any{pq.Array(accountIDs), pq.Array(groupIDs)},
+		&mismatch,
+	); err != nil {
+		return err
+	}
+	if mismatch {
+		return service.ErrSubsiteAccountMismatch
+	}
+	return nil
+}
+
+// ensureAccountSubsiteMatchesGroupIDs 在账号尚未持久化前校验其租户归属与目标分组一致。
+func ensureAccountSubsiteMatchesGroupIDs(ctx context.Context, exec sqlExecutor, accountSubsiteID *int64, groupIDs []int64) error {
+	if len(groupIDs) == 0 {
+		return nil
+	}
+	var mismatch bool
+	if err := scanSingleRow(
+		ctx,
+		exec,
+		`SELECT EXISTS (
+			SELECT 1
+			FROM groups
+			WHERE id = ANY($1)
+			  AND deleted_at IS NULL
+			  AND subsite_id IS DISTINCT FROM $2::bigint
+		)`,
+		[]any{pq.Array(groupIDs), nullableInt64(accountSubsiteID)},
+		&mismatch,
+	); err != nil {
+		return err
+	}
+	if mismatch {
+		return service.ErrSubsiteAccountMismatch
+	}
+	return nil
+}
+
 func NewGroupRepository(client *dbent.Client, sqlDB *sql.DB) service.GroupRepository {
 	return newGroupRepositoryWithSQL(client, sqlDB)
 }
@@ -158,7 +215,9 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetPeakRateMultiplier(groupIn.PeakRateMultiplier).
 		SetProfitControlEnabled(groupIn.ProfitControlEnabled).
 		SetProfitMinMargin(groupIn.ProfitMinMargin).
-		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer)
+		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer).
+		SetNillableSubsiteID(groupIn.SubsiteID).
+		SetSelfOperatedFundingMode(groupIn.NormalizedSelfOperatedFundingMode())
 	if groupIn.DuplicateOperationID != "" {
 		builder = builder.SetDuplicateOperationID(groupIn.DuplicateOperationID)
 	}
@@ -234,12 +293,14 @@ func (r *groupRepository) CreateFromSource(ctx context.Context, groupIn *service
 		 JOIN accounts a ON a.id = ag.account_id
 		 WHERE ag.group_id = $1
 		   AND a.deleted_at IS NULL
+		   AND a.subsite_id IS NOT DISTINCT FROM $5::bigint
 		   AND (NOT $3 OR a.type <> $4)
 		 ON CONFLICT (account_id, group_id) DO NOTHING`,
 		sourceGroupID,
 		groupIn.ID,
 		groupIn.RequireOAuthOnly,
 		service.AccountTypeAPIKey,
+		nullableInt64(groupIn.SubsiteID),
 	)
 	if err != nil {
 		return err
@@ -347,6 +408,9 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetProfitControlEnabled(groupIn.ProfitControlEnabled).
 		SetProfitMinMargin(groupIn.ProfitMinMargin).
 		SetProfitSafetyBuffer(groupIn.ProfitSafetyBuffer)
+	if groupIn.SubsiteID != nil && *groupIn.SubsiteID > 0 {
+		builder = builder.SetSelfOperatedFundingMode(groupIn.NormalizedSelfOperatedFundingMode())
+	}
 
 	// 显式处理可空字段：nil 需要 clear，非 nil 需要 set。
 	if groupIn.DailyLimitUSD != nil {
@@ -486,6 +550,7 @@ func (r *groupRepository) ListBindableWithFilters(ctx context.Context, params pa
 }
 
 func (r *groupRepository) listWithFiltersQuery(ctx context.Context, q *dbent.GroupQuery, params pagination.PaginationParams, platform, status, search string, isExclusive *bool) ([]service.Group, *pagination.PaginationResult, error) {
+	q = q.Where(group.SubsiteIDIsNil())
 
 	if platform != "" {
 		q = q.Where(group.PlatformEQ(platform))
@@ -688,7 +753,7 @@ func groupListOrder(params pagination.PaginationParams) []func(*entsql.Selector)
 
 func (r *groupRepository) ListActive(ctx context.Context) ([]service.Group, error) {
 	groups, err := r.client.Group.Query().
-		Where(group.StatusEQ(service.StatusActive)).
+		Where(group.StatusEQ(service.StatusActive), group.SubsiteIDIsNil()).
 		Order(dbent.Asc(group.FieldSortOrder), dbent.Asc(group.FieldID)).
 		All(ctx)
 	if err != nil {
@@ -722,6 +787,7 @@ func (r *groupRepository) ListActiveIDs(ctx context.Context) ([]int64, error) {
 			SELECT id
 			FROM groups
 			WHERE status = $1
+			  AND subsite_id IS NULL
 			  AND deleted_at IS NULL
 			ORDER BY sort_order ASC, id ASC
 		`, service.StatusActive)
@@ -745,7 +811,7 @@ func (r *groupRepository) ListActiveIDs(ctx context.Context) ([]int64, error) {
 	}
 
 	groups, err := r.client.Group.Query().
-		Where(group.StatusEQ(service.StatusActive)).
+		Where(group.StatusEQ(service.StatusActive), group.SubsiteIDIsNil()).
 		Select(group.FieldID).
 		Order(dbent.Asc(group.FieldSortOrder), dbent.Asc(group.FieldID)).
 		All(ctx)
@@ -761,7 +827,7 @@ func (r *groupRepository) ListActiveIDs(ctx context.Context) ([]int64, error) {
 
 func (r *groupRepository) ListActiveByPlatform(ctx context.Context, platform string) ([]service.Group, error) {
 	groups, err := r.client.Group.Query().
-		Where(group.StatusEQ(service.StatusActive), group.PlatformEQ(platform)).
+		Where(group.StatusEQ(service.StatusActive), group.PlatformEQ(platform), group.SubsiteIDIsNil()).
 		Order(dbent.Asc(group.FieldSortOrder), dbent.Asc(group.FieldID)).
 		All(ctx)
 	if err != nil {
@@ -790,7 +856,7 @@ func (r *groupRepository) ListActiveByPlatform(ctx context.Context, platform str
 }
 
 func (r *groupRepository) ExistsByName(ctx context.Context, name string) (bool, error) {
-	return r.client.Group.Query().Where(group.NameEQ(name)).Exist(ctx)
+	return r.client.Group.Query().Where(group.NameEQ(name), group.SubsiteIDIsNil()).Exist(ctx)
 }
 
 // ExistsByIDs 批量检查分组是否存在（仅检查未软删除记录）。
@@ -1129,6 +1195,9 @@ func (r *groupRepository) BindAccountsToGroup(ctx context.Context, groupID int64
 		exec = tx.Client()
 	}
 	if err := lockLiveGroups(ctx, exec, []int64{groupID}); err != nil {
+		return err
+	}
+	if err := ensureSameTenantAccountGroupBinding(ctx, exec, accountIDs, []int64{groupID}); err != nil {
 		return err
 	}
 

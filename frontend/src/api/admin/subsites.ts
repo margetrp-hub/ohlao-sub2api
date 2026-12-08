@@ -60,6 +60,11 @@ export interface SubsiteItem {
   login_media_type?: 'image' | 'video' | '' | string
   payment_mode?: 'platform' | 'redeem_only' | string
   external_purchase_url?: string
+  self_operated_enabled?: boolean
+  self_operated_balance_fee_rate?: number | null
+  self_operated_bonus_base_fee_rate?: number | null
+  self_operated_max_accounts?: number
+  self_operated_max_groups?: number
   auto_approve_domains: boolean
   rebate_mode: 'spread_only' | 'hybrid' | string
   invite_rebate_enabled?: boolean | null
@@ -86,6 +91,13 @@ export interface SubsiteSelfApplyConfig {
   balance_fee: number
 }
 
+export interface SubsiteSelfOperatedGlobalConfig {
+  balance_fee_rate: number
+  bonus_base_fee_rate: number
+  default_max_accounts: number
+  default_max_groups: number
+}
+
 export interface AdminSubsiteConfig {
   cname_target: string
   db_cname_target: string
@@ -93,6 +105,25 @@ export interface AdminSubsiteConfig {
   edge_secret_ready: boolean
   awaiting_domain_count: number
   self_apply: SubsiteSelfApplyConfig
+  self_operated?: SubsiteSelfOperatedGlobalConfig
+}
+
+export interface AdminSubsiteSelfOperatedOverviewItem {
+  subsite_id: number
+  site_name: string
+  owner_user_id: number
+  owner_email: string
+  status: string
+  self_operated_enabled: boolean
+  self_operated_max_accounts: number
+  self_operated_max_groups: number
+  self_operated_balance_fee_rate?: number | null
+  self_operated_bonus_base_fee_rate?: number | null
+  account_count: number
+  group_count: number
+  balance_usage_volume_30d: number
+  bonus_usage_volume_30d: number
+  platform_service_fees_30d: number
 }
 
 export interface SubsiteApplicationItem {
@@ -170,6 +201,7 @@ export async function getConfig(): Promise<AdminSubsiteConfig> {
 export async function updateConfig(payload: {
   cname_target?: string
   self_apply?: SubsiteSelfApplyConfig
+  self_operated?: SubsiteSelfOperatedGlobalConfig
 }): Promise<AdminSubsiteConfig> {
   const { data } = await apiClient.put<AdminSubsiteConfig>('/admin/subsites/config', payload)
   return data
@@ -208,6 +240,11 @@ export async function create(payload: {
   studio_enabled?: boolean
   allow_game?: boolean
   game_enabled?: boolean
+  self_operated_enabled?: boolean
+  self_operated_balance_fee_rate?: number | null
+  self_operated_bonus_base_fee_rate?: number | null
+  self_operated_max_accounts?: number
+  self_operated_max_groups?: number
   admin_note?: string
 }): Promise<SubsiteItem> {
   const { data } = await apiClient.post<SubsiteItem>('/admin/subsites', payload)
@@ -245,6 +282,13 @@ export async function updatePolicy(
     discount_rate?: number
     allow_studio?: boolean
     allow_game?: boolean
+    self_operated_enabled?: boolean
+    self_operated_balance_fee_rate?: number | null
+    clear_self_operated_balance_fee_rate?: boolean
+    self_operated_bonus_base_fee_rate?: number | null
+    clear_self_operated_bonus_base_fee_rate?: boolean
+    self_operated_max_accounts?: number
+    self_operated_max_groups?: number
     admin_note?: string
   },
 ): Promise<SubsiteItem> {
@@ -401,6 +445,38 @@ export async function adjustSubsiteWallet(
   return data
 }
 
+export async function listSelfOperatedOverview(params: {
+  page?: number
+  page_size?: number
+  search?: string
+  status?: string
+} = {}): Promise<PaginatedResponse<AdminSubsiteSelfOperatedOverviewItem>> {
+  const { data } = await apiClient.get<PaginatedResponse<AdminSubsiteSelfOperatedOverviewItem>>(
+    '/admin/subsites/self-operated/overview',
+    {
+      params: {
+        page: params.page ?? 1,
+        page_size: params.page_size ?? 20,
+        ...(params.search ? { search: params.search } : {}),
+        ...(params.status ? { status: params.status } : {}),
+      },
+    },
+  )
+  return data
+}
+
+export async function toggleSelfOperated(
+  subsiteId: number,
+  enabled: boolean,
+  reason = '',
+): Promise<{ subsite_id: number; self_operated_enabled: boolean }> {
+  const { data } = await apiClient.put<{ subsite_id: number; self_operated_enabled: boolean }>(
+    `/admin/subsites/self-operated/${subsiteId}/toggle`,
+    { enabled, reason },
+  )
+  return data
+}
+
 export const adminSubsitesAPI = {
   getConfig,
   updateConfig,
@@ -425,6 +501,8 @@ export const adminSubsitesAPI = {
   listCommissionLedger,
   thawCommissions,
   adjustSubsiteWallet,
+  listSelfOperatedOverview,
+  toggleSelfOperated,
 }
 
 export default adminSubsitesAPI

@@ -1,6 +1,7 @@
 import { apiClient } from './client'
 
-export type LotteryPrizeKind = 'empty' | 'balance' | 'points'
+export type LotteryPrizeKind = 'empty' | 'balance' | 'points' | 'subscription_pass'
+export type PointsRedeemItemKind = 'balance' | 'subscription_pass'
 
 export interface LotteryPrizeConfig {
   id: string
@@ -8,6 +9,9 @@ export interface LotteryPrizeConfig {
   detail: string
   kind: LotteryPrizeKind
   value: number
+  group_id?: number
+  group_name?: string
+  duration_hours?: number
   weight: number
   daily_stock: number
 }
@@ -16,8 +20,12 @@ export interface PointsRedeemItemConfig {
   id: string
   label: string
   detail: string
+  kind?: PointsRedeemItemKind
   cost_points: number
   reward_usd: number
+  group_id?: number
+  group_name?: string
+  duration_hours?: number
 }
 
 export interface LotteryPolicy {
@@ -40,6 +48,10 @@ export interface LotteryDrawnPrize {
   detail: string
   kind: LotteryPrizeKind
   value: number
+  groupId?: number
+  groupName?: string
+  durationHours?: number
+  grantedExpiresAt?: string
   grantStatus: string
 }
 

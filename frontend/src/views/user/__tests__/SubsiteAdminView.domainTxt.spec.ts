@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import zhSubsite from '@/i18n/locales/zh/subsite'
-import SubsiteAdminView from '../SubsiteAdminView.vue'
+import zhCommon from '@/i18n/locales/zh/common'
+import SubsiteSiteView from '../subsite/SubsiteSiteView.vue'
+import { resetSubsiteWorkspaceState } from '@/composables/useSubsiteWorkspace'
 
 const {
   getOverviewMock,
   verifyDomainDNSMock,
+  updateBrandMock,
   showSuccessMock,
   showWarningMock,
   showErrorMock,
@@ -14,16 +17,22 @@ const {
 } = vi.hoisted(() => ({
   getOverviewMock: vi.fn(),
   verifyDomainDNSMock: vi.fn(),
+  updateBrandMock: vi.fn(),
   showSuccessMock: vi.fn(),
   showWarningMock: vi.fn(),
   showErrorMock: vi.fn(),
   copyToClipboardMock: vi.fn(),
 }))
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/subsite-admin/site' }),
+}))
+
 vi.mock('@/api/subsiteAdmin', () => ({
   default: {
     getOverview: getOverviewMock,
     verifyDomainDNS: verifyDomainDNSMock,
+    updateBrand: updateBrandMock,
     addDomain: vi.fn(),
     checkDomainCNAME: vi.fn(),
     checkDomainHTTPS: vi.fn(),
@@ -61,6 +70,7 @@ const i18n = createI18n({
   fallbackWarn: false,
   messages: {
     zh: {
+      nav: zhCommon.nav,
       subsite: zhSubsite,
       tickets: {
         workspace: { tabLabel: '工单' },
@@ -138,7 +148,7 @@ function buildOverview() {
 }
 
 async function mountAndOpenDomainsTab() {
-  const wrapper = mount(SubsiteAdminView, {
+  const wrapper = mount(SubsiteSiteView, {
     global: {
       plugins: [i18n],
       stubs: {
@@ -153,19 +163,15 @@ async function mountAndOpenDomainsTab() {
     },
   })
   await flushPromises()
-  const domainsTabBtn = wrapper
-    .findAll('div[role="tablist"] button')
-    .find((btn) => btn.text().includes(zhSubsite.workspace.tabs.domains))
-  expect(domainsTabBtn).toBeDefined()
-  await domainsTabBtn!.trigger('click')
-  await flushPromises()
   return wrapper
 }
 
-describe('SubsiteAdminView domain TXT ownership onboarding', () => {
+describe('SubsiteSiteView domain TXT ownership onboarding and logo upload', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetSubsiteWorkspaceState()
     getOverviewMock.mockResolvedValue(buildOverview())
+    updateBrandMock.mockResolvedValue(buildOverview().subsite)
     copyToClipboardMock.mockResolvedValue(true)
   })
 
@@ -270,5 +276,29 @@ describe('SubsiteAdminView domain TXT ownership onboarding', () => {
     expect(showSuccessMock).toHaveBeenCalledTimes(1)
     expect(showSuccessMock.mock.calls[0][0]).toContain('txt+cname')
     expect(getOverviewMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('supports bitmap logo upload preview, clearing, and blocks SVG/oversized files', async () => {
+    const wrapper = await mountAndOpenDomainsTab()
+
+    // Clearing existing / valid logo works
+    const urlInput = wrapper.get('[data-testid="logo-url-input"]')
+    await urlInput.setValue('data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="logo-preview-img"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="clear-logo-btn"]').trigger('click')
+    await flushPromises()
+    expect((urlInput.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.find('[data-testid="logo-preview-img"]').exists()).toBe(false)
+
+    // Rejects SVG data URI on save
+    await urlInput.setValue('data:image/svg+xml;base64,PHN2Zz4=')
+    const saveBtn = wrapper.findAll('button').find((b) => b.text().includes(zhSubsite.workspace.brand.saveBtn))
+    expect(saveBtn).toBeDefined()
+    await saveBtn!.trigger('click')
+    await flushPromises()
+    expect(showErrorMock).toHaveBeenCalled()
+    expect(updateBrandMock).not.toHaveBeenCalled()
   })
 })

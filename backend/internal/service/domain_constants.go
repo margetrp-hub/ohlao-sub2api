@@ -180,7 +180,14 @@ const (
 	RedeemTypeConcurrency      = domain.RedeemTypeConcurrency
 	RedeemTypeSubscription     = domain.RedeemTypeSubscription
 	RedeemTypeInvitation       = domain.RedeemTypeInvitation
+	RedeemTypeSubsiteBonus     = domain.RedeemTypeSubsiteBonus
 	RedeemTypeAffiliateBalance = "affiliate_balance"
+)
+
+// Subsite self-operated funding mode constants
+const (
+	SubsiteFundingModeBalanceOnly = domain.SubsiteFundingModeBalanceOnly
+	SubsiteFundingModeBonusOnly   = domain.SubsiteFundingModeBonusOnly
 )
 
 // PromoCode status constants

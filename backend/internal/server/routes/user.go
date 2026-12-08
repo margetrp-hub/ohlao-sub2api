@@ -84,6 +84,8 @@ func RegisterUserRoutes(
 			user.GET("/points", h.Usage.PointsAccount)
 			user.POST("/points", h.Usage.PointsAccount)
 			user.POST("/points/:action", h.Usage.PointsAccount)
+			user.GET("/points/redeem-items", h.Usage.PointsRedeemCatalog)
+			user.POST("/points/redeem", h.Usage.PointsRedeem)
 			user.GET("/points-bindings", h.Usage.PointsBindings)
 			user.POST("/points-bindings/code", h.Usage.PointsBindings)
 			user.DELETE("/points-bindings", h.Usage.PointsBindings)
@@ -111,6 +113,10 @@ func RegisterUserRoutes(
 			if h.Subsite != nil {
 				user.GET("/subsite-application/status", h.Subsite.GetMyApplicationStatus)
 				user.POST("/subsite-application", h.Subsite.SubmitApplication)
+			}
+			if h.SubsiteSelfOperated != nil {
+				user.GET("/subsite-bonus/wallets", h.SubsiteSelfOperated.ListMyBonusWallets)
+				user.GET("/subsite-bonus/ledger", h.SubsiteSelfOperated.ListMyBonusLedger)
 			}
 
 			// 通知邮箱管理

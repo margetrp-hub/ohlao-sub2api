@@ -112,6 +112,7 @@ func accountReadableSnapshotJSON(account *Account) []byte {
 	clone.Extra = RedactLegacyCodexTicketExtra(account.Extra)
 	clone.Groups = nil
 	clone.AccountGroups = nil
+	clone.SubsiteID = nil
 	data, err := json.Marshal(&clone)
 	if err != nil {
 		return nil

@@ -150,7 +150,14 @@ const commands = computed<CommandItem[]>(() => {
     ...(app.subsiteEnabled && !app.isSubsite
       ? [
           ...(canUseSubsiteWorkspace.value
-            ? [{ id: 'user-subsite-admin', label: zh ? '分站工作台' : 'Subsite Console', hint: '/subsite-admin', group: 'user' as const, keywords: 'subsite domain brand console 分站 工作台 域名 白标', icon: Globe, run: go('/subsite-admin') }]
+            ? [
+                { id: 'user-subsite-admin', label: zh ? '分站工作台 · 总览' : 'Subsite Console · Overview', hint: '/subsite-admin/overview', group: 'user' as const, keywords: 'subsite domain brand console 分站 工作台 总览 自营', icon: Globe, run: go('/subsite-admin/overview') },
+                { id: 'user-subsite-site', label: zh ? '分站 · 品牌与域名' : 'Subsite · Brand & Domains', hint: '/subsite-admin/site', group: 'user' as const, keywords: 'subsite logo brand domain 分站 品牌 logo 域名', icon: Globe, run: go('/subsite-admin/site') },
+                { id: 'user-subsite-channels', label: zh ? '分站 · 渠道与自营' : 'Subsite · Channels & Self-Operated', hint: '/subsite-admin/channels', group: 'user' as const, keywords: 'subsite channels self-operated 分站 渠道 自营', icon: Server, run: go('/subsite-admin/channels') },
+                { id: 'user-subsite-users', label: zh ? '分站 · 下级用户' : 'Subsite · Downstream Users', hint: '/subsite-admin/users', group: 'user' as const, keywords: 'subsite users bonus 分站 用户 改价 赠金', icon: Users, run: go('/subsite-admin/users') },
+                { id: 'user-subsite-finance', label: zh ? '分站 · 财务与赠金码' : 'Subsite · Finance & Bonus Codes', hint: '/subsite-admin/finance', group: 'user' as const, keywords: 'subsite finance bonus codes 分站 财务 佣金 赠金码', icon: Wallet, run: go('/subsite-admin/finance') },
+                { id: 'user-subsite-support', label: zh ? '分站 · 公告工单日志' : 'Subsite · Announcements & Tickets', hint: '/subsite-admin/support', group: 'user' as const, keywords: 'subsite support tickets audit 分站 公告 工单 日志', icon: MessageSquare, run: go('/subsite-admin/support') },
+              ]
             : []),
           ...(app.subsiteSelfApplyEnabled && !canUseSubsiteWorkspace.value
             ? [{ id: 'user-subsite-apply', label: zh ? '申请开通分站' : 'Apply for Subsite', hint: '/subsite-apply', group: 'user' as const, keywords: 'subsite apply 开通 分站 申请', icon: Server, run: go('/subsite-apply') }]

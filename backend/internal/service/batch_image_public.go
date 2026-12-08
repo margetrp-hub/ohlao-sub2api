@@ -996,6 +996,9 @@ func (s *BatchImagePublicService) ensureGroupAllowsBatchImage(ctx context.Contex
 	if err != nil || group == nil {
 		return ErrBatchImageSettlementPricingMissing
 	}
+	if group.IsSelfOperatedBonusOnly() {
+		return ErrSubsiteSelfOperatedModeMismatch
+	}
 	if !group.AllowBatchImageGeneration {
 		return ErrBatchImageGroupDisabled
 	}

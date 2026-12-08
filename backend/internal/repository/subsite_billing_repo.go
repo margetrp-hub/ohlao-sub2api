@@ -96,11 +96,12 @@ func (r *subsiteRepository) ListSubsiteUsers(
 	offset := params.Offset()
 	query := fmt.Sprintf(`
 		SELECT u.id, COALESCE(u.email,''), COALESCE(u.username,''), u.status,
-		       u.balance,
+		       u.balance, COALESCE(sbw.balance, 0)::float8,
 		       COALESCE((SELECT SUM(po.amount) FROM payment_orders po WHERE po.user_id = u.id AND UPPER(po.status) IN ('COMPLETED','PAID')), 0),
 		       COALESCE((SELECT COUNT(*) FROM subsite_user_group_rates ugr WHERE ugr.subsite_id = $1 AND ugr.user_id = u.id), 0),
 		       u.created_at
 		FROM users u
+		LEFT JOIN subsite_bonus_wallets sbw ON sbw.subsite_id = $1 AND sbw.user_id = u.id
 		WHERE %s
 		ORDER BY u.id DESC
 		LIMIT $%d OFFSET $%d
@@ -118,7 +119,7 @@ func (r *subsiteRepository) ListSubsiteUsers(
 		var item service.SubsiteDownstreamUserItem
 		if err := rows.Scan(
 			&item.ID, &item.Email, &item.Username, &item.Status,
-			&item.Balance, &item.TotalRecharged, &item.CustomRateCount, &item.CreatedAt,
+			&item.Balance, &item.BonusBalance, &item.TotalRecharged, &item.CustomRateCount, &item.CreatedAt,
 		); err != nil {
 			return nil, nil, err
 		}
@@ -148,7 +149,7 @@ func (r *subsiteRepository) ListAdminDistributableGroups(ctx context.Context) ([
 		SELECT id, name, COALESCE(description,''), platform, status, rate_multiplier,
 		       subsite_distributable, subsite_min_rate_multiplier
 		FROM groups
-		WHERE deleted_at IS NULL AND status = 'active' AND subscription_type = 'standard'
+		WHERE deleted_at IS NULL AND subsite_id IS NULL AND status = 'active' AND subscription_type = 'standard'
 		ORDER BY platform ASC, id ASC
 	`)
 	if err != nil {
@@ -186,7 +187,7 @@ func (r *subsiteRepository) UpdateGroupDistribution(ctx context.Context, groupID
 		SET subsite_distributable = $1,
 		    subsite_min_rate_multiplier = $2,
 		    updated_at = NOW()
-		WHERE id = $3 AND deleted_at IS NULL AND status = 'active' AND subscription_type = 'standard'
+		WHERE id = $3 AND deleted_at IS NULL AND subsite_id IS NULL AND status = 'active' AND subscription_type = 'standard'
 		RETURNING id, name, COALESCE(description,''), platform, status, rate_multiplier,
 		          subsite_distributable, subsite_min_rate_multiplier
 	`, distributable, nullableFloat64(minRate), groupID).Scan(
@@ -223,7 +224,7 @@ func (r *subsiteRepository) ListSubsiteGroupConfigs(ctx context.Context, subsite
 		FROM groups g
 		JOIN subsites s ON s.id = $1
 		LEFT JOIN subsite_group_configs sgc ON sgc.subsite_id = s.id AND sgc.group_id = g.id
-		WHERE g.deleted_at IS NULL AND g.status = 'active'
+		WHERE g.deleted_at IS NULL AND g.subsite_id IS NULL AND g.status = 'active'
 		  AND g.subscription_type = 'standard' AND g.subsite_distributable = TRUE
 		ORDER BY COALESCE(sgc.sort_order, 0) ASC, g.id ASC
 	`, subsiteID)
@@ -424,7 +425,7 @@ func (r *subsiteRepository) ListEffectiveSubsiteRatesForUser(ctx context.Context
 		JOIN subsites s ON s.id = $1 AND s.status = 'active'
 		LEFT JOIN subsite_group_configs sgc ON sgc.subsite_id = s.id AND sgc.group_id = g.id
 		LEFT JOIN subsite_user_group_rates ugr ON ugr.subsite_id = s.id AND ugr.user_id = $2 AND ugr.group_id = g.id
-		WHERE g.deleted_at IS NULL AND g.status = 'active'
+		WHERE g.deleted_at IS NULL AND g.subsite_id IS NULL AND g.status = 'active'
 		  AND g.subscription_type = 'standard' AND g.subsite_distributable = TRUE
 	`, subsiteID, userID)
 	if err != nil {

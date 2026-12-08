@@ -21,27 +21,35 @@ import (
 const (
 	SettingKeyLotteryPolicy = "ohlao_lottery_policy"
 
-	LotteryPrizeKindEmpty   = "empty"
-	LotteryPrizeKindBalance = "balance"
-	LotteryPrizeKindPoints  = "points"
+	LotteryPrizeKindEmpty            = "empty"
+	LotteryPrizeKindBalance          = "balance"
+	LotteryPrizeKindPoints           = "points"
+	LotteryPrizeKindSubscriptionPass = "subscription_pass"
 )
 
 type LotteryPrizeConfig struct {
-	ID         string  `json:"id"`
-	Label      string  `json:"label"`
-	Detail     string  `json:"detail"`
-	Kind       string  `json:"kind"`
-	Value      float64 `json:"value"`
-	Weight     int     `json:"weight"`
-	DailyStock int     `json:"daily_stock"`
+	ID            string  `json:"id"`
+	Label         string  `json:"label"`
+	Detail        string  `json:"detail"`
+	Kind          string  `json:"kind"`
+	Value         float64 `json:"value"`
+	GroupID       int64   `json:"group_id,omitempty"`
+	GroupName     string  `json:"group_name,omitempty"`
+	DurationHours int     `json:"duration_hours,omitempty"`
+	Weight        int     `json:"weight"`
+	DailyStock    int     `json:"daily_stock"`
 }
 
 type PointsRedeemItemConfig struct {
-	ID         string  `json:"id"`
-	Label      string  `json:"label"`
-	Detail     string  `json:"detail"`
-	CostPoints int64   `json:"cost_points"`
-	RewardUSD  float64 `json:"reward_usd"`
+	ID            string  `json:"id"`
+	Label         string  `json:"label"`
+	Detail        string  `json:"detail"`
+	Kind          string  `json:"kind,omitempty"`
+	CostPoints    int64   `json:"cost_points"`
+	RewardUSD     float64 `json:"reward_usd"`
+	GroupID       int64   `json:"group_id,omitempty"`
+	GroupName     string  `json:"group_name,omitempty"`
+	DurationHours int     `json:"duration_hours,omitempty"`
 }
 
 type LotteryPolicy struct {
@@ -64,17 +72,24 @@ type LotteryPrizePublic struct {
 	Detail             string  `json:"detail"`
 	Kind               string  `json:"kind"`
 	Value              float64 `json:"value"`
+	GroupID            int64   `json:"groupId,omitempty"`
+	GroupName          string  `json:"groupName,omitempty"`
+	DurationHours      int     `json:"durationHours,omitempty"`
 	ProbabilityPercent float64 `json:"probabilityPercent"`
 	DailyStock         int     `json:"dailyStock"`
 }
 
 type LotteryDrawnPrize struct {
-	ID          string  `json:"id"`
-	Label       string  `json:"label"`
-	Detail      string  `json:"detail"`
-	Kind        string  `json:"kind"`
-	Value       float64 `json:"value"`
-	GrantStatus string  `json:"grantStatus"`
+	ID               string     `json:"id"`
+	Label            string     `json:"label"`
+	Detail           string     `json:"detail"`
+	Kind             string     `json:"kind"`
+	Value            float64    `json:"value"`
+	GroupID          int64      `json:"groupId,omitempty"`
+	GroupName        string     `json:"groupName,omitempty"`
+	DurationHours    int        `json:"durationHours,omitempty"`
+	GrantedExpiresAt *time.Time `json:"grantedExpiresAt,omitempty"`
+	GrantStatus      string     `json:"grantStatus"`
 }
 
 type LotteryDrawRecord struct {
@@ -150,9 +165,9 @@ type LotteryWinnerBroadcast struct {
 
 func defaultRedeemItems() []PointsRedeemItemConfig {
 	return []PointsRedeemItemConfig{
-		{ID: "redeem-050", Label: "$0.50 额度包", Detail: "确定性兑换账户余额 $0.50", CostPoints: 500, RewardUSD: 0.50},
-		{ID: "redeem-110", Label: "$1.10 额度包", Detail: "确定性兑换账户余额 $1.10（加赠 10%）", CostPoints: 1000, RewardUSD: 1.10},
-		{ID: "redeem-350", Label: "$3.50 创作者额度", Detail: "直充余额用于高阶 API / 生图视频", CostPoints: 3000, RewardUSD: 3.50},
+		{ID: "redeem-050", Label: "$0.50 额度包", Detail: "确定性兑换账户余额 $0.50", Kind: PointsRedeemKindBalance, CostPoints: 500, RewardUSD: 0.50},
+		{ID: "redeem-110", Label: "$1.10 额度包", Detail: "确定性兑换账户余额 $1.10（加赠 10%）", Kind: PointsRedeemKindBalance, CostPoints: 1000, RewardUSD: 1.10},
+		{ID: "redeem-350", Label: "$3.50 创作者额度", Detail: "直充余额用于高阶 API / 生图视频", Kind: PointsRedeemKindBalance, CostPoints: 3000, RewardUSD: 3.50},
 	}
 }
 
@@ -231,16 +246,37 @@ func validateLotteryPolicy(in *LotteryPolicy) error {
 		switch p.Kind {
 		case LotteryPrizeKindEmpty:
 			p.Value = 0
+			p.GroupID = 0
+			p.GroupName = ""
+			p.DurationHours = 0
 		case LotteryPrizeKindPoints:
 			if math.IsNaN(p.Value) || math.IsInf(p.Value, 0) || p.Value < 1 || p.Value > 100000 || math.Floor(p.Value) != p.Value {
 				return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "返还积分奖品数值须为 1 至 100,000 的整数")
 			}
+			p.GroupID = 0
+			p.GroupName = ""
+			p.DurationHours = 0
 			hasNonEmpty = true
 		case LotteryPrizeKindBalance:
 			if math.IsNaN(p.Value) || math.IsInf(p.Value, 0) || p.Value < 0.01 || p.Value > 500 {
 				return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "账户余额奖品金额须在 $0.01 至 $500 之间")
 			}
 			p.Value = math.Round(p.Value*100) / 100
+			p.GroupID = 0
+			p.GroupName = ""
+			p.DurationHours = 0
+			hasNonEmpty = true
+		case LotteryPrizeKindSubscriptionPass:
+			if p.DurationHours == 0 && p.Value >= 1 && math.Floor(p.Value) == p.Value {
+				p.DurationHours = int(p.Value)
+			}
+			if p.GroupID <= 0 {
+				return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "专属订阅奖品必须选择目标订阅分组")
+			}
+			if p.DurationHours < 1 || p.DurationHours > 8760 {
+				return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "专属订阅奖品时长须在 1 至 8760 小时之间")
+			}
+			p.Value = 0
 			hasNonEmpty = true
 		default:
 			return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "未知奖品类型: "+p.Kind)
@@ -267,6 +303,7 @@ func validateLotteryPolicy(in *LotteryPolicy) error {
 		item.ID = strings.TrimSpace(item.ID)
 		item.Label = strings.TrimSpace(item.Label)
 		item.Detail = strings.TrimSpace(item.Detail)
+		item.Kind = normalizePointsRedeemKind(item.Kind)
 		if item.ID == "" || len(item.ID) > 40 {
 			return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "直兑档位 ID 不能为空且不超过 40 字符")
 		}
@@ -277,13 +314,29 @@ func validateLotteryPolicy(in *LotteryPolicy) error {
 		if item.Label == "" || len([]rune(item.Label)) > 60 {
 			return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "直兑档位名称不能为空且不超过 60 字")
 		}
-		if item.CostPoints < 10 || item.CostPoints > 1000000 {
-			return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "直兑消耗积分须在 10 至 1,000,000 之间")
+		if item.CostPoints < 1 || item.CostPoints > 1000000 {
+			return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "直兑消耗积分须在 1 至 1,000,000 之间")
 		}
-		if math.IsNaN(item.RewardUSD) || math.IsInf(item.RewardUSD, 0) || item.RewardUSD < 0.01 || item.RewardUSD > 500 {
-			return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "直兑余额须在 $0.01 至 $500 之间")
+		switch item.Kind {
+		case PointsRedeemKindBalance:
+			if math.IsNaN(item.RewardUSD) || math.IsInf(item.RewardUSD, 0) || item.RewardUSD < 0.01 || item.RewardUSD > 500 {
+				return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "直兑余额须在 $0.01 至 $500 之间")
+			}
+			item.RewardUSD = math.Round(item.RewardUSD*100) / 100
+			item.GroupID = 0
+			item.GroupName = ""
+			item.DurationHours = 0
+		case PointsRedeemKindSubscriptionPass:
+			if item.GroupID <= 0 {
+				return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "专属订阅直兑项必须选择目标订阅分组")
+			}
+			if item.DurationHours < 1 || item.DurationHours > 8760 {
+				return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "专属订阅直兑时长须在 1 至 8760 小时之间")
+			}
+			item.RewardUSD = 0
+		default:
+			return infraerrors.BadRequest("INVALID_LOTTERY_POLICY", "未知积分直兑类型: "+item.Kind)
 		}
-		item.RewardUSD = math.Round(item.RewardUSD*100) / 100
 	}
 	return nil
 }
@@ -304,6 +357,7 @@ func readLotteryPolicyTx(ctx context.Context, db *dbent.Client) (LotteryPolicy, 
 	if err := validateLotteryPolicy(&p); err != nil {
 		return defaultLotteryPolicy(), err
 	}
+	enrichLotteryPolicyGroupNamesTx(ctx, db, &p)
 	return p, nil
 }
 
@@ -313,6 +367,9 @@ func (s *UsageService) GetLotteryPolicy(ctx context.Context) (LotteryPolicy, err
 
 func (s *UsageService) SaveLotteryPolicy(ctx context.Context, p LotteryPolicy) error {
 	if err := validateLotteryPolicy(&p); err != nil {
+		return err
+	}
+	if err := validateSubscriptionGroupsExistTx(ctx, s.entClient, &p); err != nil {
 		return err
 	}
 	raw, err := json.Marshal(p)
@@ -340,6 +397,9 @@ func buildPublicPrizes(prizes []LotteryPrizeConfig) []LotteryPrizePublic {
 			Detail:             p.Detail,
 			Kind:               p.Kind,
 			Value:              p.Value,
+			GroupID:            p.GroupID,
+			GroupName:          p.GroupName,
+			DurationHours:      p.DurationHours,
 			ProbabilityPercent: prob,
 			DailyStock:         p.DailyStock,
 		})
@@ -461,6 +521,7 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 	day := pointsDay(time.Now())
 	lockKeys := []string{"lottery:global:day:" + day, pointsUserLockKey(userID)}
 	var resp *LotteryDrawResponse
+	var grantedGroupIDs []int64
 
 	err := s.pointsTransactionForKeys(ctx, lockKeys, func(db *dbent.Client) error {
 		policy, err := readLotteryPolicyTx(ctx, db)
@@ -518,6 +579,7 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 		var rewardUSD float64
 		var rewardPoints int64
 		var prizeLabels []string
+		drawID := uuid.NewString()
 		for i := 0; i < count; i++ {
 			candidates := make([]LotteryPrizeConfig, 0, len(policy.Prizes))
 			nonEmptyCandidates := make([]LotteryPrizeConfig, 0, len(policy.Prizes))
@@ -547,31 +609,47 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 			}
 			stockUsed[picked.ID]++
 			grantStatus := "not_applicable"
+			item := LotteryDrawnPrize{
+				ID:            picked.ID,
+				Label:         picked.Label,
+				Detail:        picked.Detail,
+				Kind:          picked.Kind,
+				Value:         picked.Value,
+				GroupID:       picked.GroupID,
+				GroupName:     picked.GroupName,
+				DurationHours: picked.DurationHours,
+				GrantStatus:   grantStatus,
+			}
 			switch picked.Kind {
 			case LotteryPrizeKindEmpty:
 				missStreak++
 			case LotteryPrizeKindPoints:
 				missStreak = 0
-				grantStatus = "committed"
+				item.GrantStatus = "committed"
 				rewardPoints += int64(picked.Value)
 				prizeLabels = append(prizeLabels, picked.Label)
 			case LotteryPrizeKindBalance:
 				missStreak = 0
-				grantStatus = "committed"
+				item.GrantStatus = "committed"
 				rewardUSD = math.Round((rewardUSD+picked.Value)*100) / 100
 				prizeLabels = append(prizeLabels, picked.Label)
+			case LotteryPrizeKindSubscriptionPass:
+				missStreak = 0
+				passNote := fmt.Sprintf("幸运扭蛋(%s): %s (+%d小时)", drawID[:8], picked.Label, picked.DurationHours)
+				gName, expAt, grantErr := grantSubscriptionPassTx(ctx, db, userID, picked.GroupID, picked.DurationHours, passNote)
+				if grantErr != nil {
+					return grantErr
+				}
+				item.GrantStatus = "committed"
+				item.GroupName = gName
+				expCopy := expAt
+				item.GrantedExpiresAt = &expCopy
+				grantedGroupIDs = append(grantedGroupIDs, picked.GroupID)
+				prizeLabels = append(prizeLabels, fmt.Sprintf("%s(%s +%d小时)", picked.Label, gName, picked.DurationHours))
 			}
-			drawn = append(drawn, LotteryDrawnPrize{
-				ID:          picked.ID,
-				Label:       picked.Label,
-				Detail:      picked.Detail,
-				Kind:        picked.Kind,
-				Value:       picked.Value,
-				GrantStatus: grantStatus,
-			})
+			drawn = append(drawn, item)
 		}
 
-		drawID := uuid.NewString()
 		if _, err := db.ExecContext(ctx,
 			`INSERT INTO user_points_entries(id,account_id,type,points,reference_key,note) VALUES($1,$2,'lottery',$3,$4,$5)`,
 			uuid.NewString(), accountID, -costPoints, "lottery:"+drawID, fmt.Sprintf("幸运扭蛋机 %d 连抽", count),
@@ -681,7 +759,9 @@ func (s *UsageService) DrawLottery(ctx context.Context, userID int64, subsiteID 
 	if err != nil {
 		return nil, err
 	}
-	if resp != nil && resp.RewardUSD > 0 {
+	if len(grantedGroupIDs) > 0 {
+		s.invalidateSubscriptionCaches(ctx, userID, grantedGroupIDs...)
+	} else if resp != nil && resp.RewardUSD > 0 {
 		s.invalidateUsageCaches(ctx, userID, true)
 	}
 	return resp, nil
@@ -784,7 +864,7 @@ func (s *UsageService) ListPublicLotteryWinners(ctx context.Context, subsiteID *
 			SELECT d.id, d.user_id, COALESCE(u.username, ''), d.reward_usd::float8, d.reward_points, d.results_json, d.created_at
 			FROM user_lottery_draws d
 			LEFT JOIN users u ON u.id = d.user_id
-			WHERE (d.reward_usd > 0 OR d.reward_points >= 30) AND %s
+			WHERE (d.reward_usd > 0 OR d.reward_points >= 30 OR d.results_json::text ILIKE '%%subscription_pass%%') AND %s
 			ORDER BY d.created_at DESC, d.id DESC
 			LIMIT $%d
 		`, siteWhere, limitArg)
@@ -805,6 +885,10 @@ func (s *UsageService) ListPublicLotteryWinners(ctx context.Context, subsiteID *
 			_ = json.Unmarshal([]byte(rawResults), &prizes)
 			bestLabel := ""
 			for _, pr := range prizes {
+				if pr.Kind == LotteryPrizeKindSubscriptionPass {
+					bestLabel = pr.Label
+					break
+				}
 				if pr.Kind == LotteryPrizeKindBalance {
 					bestLabel = pr.Label
 					break

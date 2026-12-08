@@ -1265,6 +1265,12 @@ func init() {
 	groupDescProfitSafetyBuffer := groupFields[67].Descriptor()
 	// group.DefaultProfitSafetyBuffer holds the default value on creation for the profit_safety_buffer field.
 	group.DefaultProfitSafetyBuffer = groupDescProfitSafetyBuffer.Default.(float64)
+	// groupDescSelfOperatedFundingMode is the schema descriptor for self_operated_funding_mode field.
+	groupDescSelfOperatedFundingMode := groupFields[69].Descriptor()
+	// group.DefaultSelfOperatedFundingMode holds the default value on creation for the self_operated_funding_mode field.
+	group.DefaultSelfOperatedFundingMode = groupDescSelfOperatedFundingMode.Default.(string)
+	// group.SelfOperatedFundingModeValidator is a validator for the "self_operated_funding_mode" field. It is called by the builders before save.
+	group.SelfOperatedFundingModeValidator = groupDescSelfOperatedFundingMode.Validators[0].(func(string) error)
 	idempotencyrecordMixin := schema.IdempotencyRecord{}.Mixin()
 	idempotencyrecordMixinFields0 := idempotencyrecordMixin[0].Fields()
 	_ = idempotencyrecordMixinFields0

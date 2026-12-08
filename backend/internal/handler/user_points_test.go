@@ -43,7 +43,7 @@ func TestPointsBridgeCredentialAndStrictInput(t *testing.T) {
 
 func TestPointsUserEndpointsRequireOwnSession(t *testing.T) {
 	h := &UsageHandler{}
-	for _, f := range []gin.HandlerFunc{h.PointsAccount, h.PointsBindings, h.Membership} {
+	for _, f := range []gin.HandlerFunc{h.PointsAccount, h.PointsRedeemCatalog, h.PointsRedeem, h.PointsBindings, h.Membership} {
 		r := gin.New()
 		r.GET("/t", f)
 		w := httptest.NewRecorder()

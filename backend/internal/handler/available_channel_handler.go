@@ -2,6 +2,7 @@ package handler
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -52,16 +53,18 @@ func (h *AvailableChannelHandler) featureEnabled(c *gin.Context) bool {
 // 订阅视觉加深），并展示默认倍率与高峰倍率规则；用户专属倍率前端走
 // /groups/rates，和 API 密钥页面保持一致。
 type userAvailableGroup struct {
-	ID                 int64   `json:"id"`
-	Name               string  `json:"name"`
-	Platform           string  `json:"platform"`
-	SubscriptionType   string  `json:"subscription_type"`
-	RateMultiplier     float64 `json:"rate_multiplier"`
-	PeakRateEnabled    bool    `json:"peak_rate_enabled"`
-	PeakStart          string  `json:"peak_start"`
-	PeakEnd            string  `json:"peak_end"`
-	PeakRateMultiplier float64 `json:"peak_rate_multiplier"`
-	IsExclusive        bool    `json:"is_exclusive"`
+	ID                      int64   `json:"id"`
+	Name                    string  `json:"name"`
+	Platform                string  `json:"platform"`
+	SubscriptionType        string  `json:"subscription_type"`
+	RateMultiplier          float64 `json:"rate_multiplier"`
+	PeakRateEnabled         bool    `json:"peak_rate_enabled"`
+	PeakStart               string  `json:"peak_start"`
+	PeakEnd                 string  `json:"peak_end"`
+	PeakRateMultiplier      float64 `json:"peak_rate_multiplier"`
+	IsExclusive             bool    `json:"is_exclusive"`
+	IsSelfOperated          bool    `json:"is_self_operated,omitempty"`
+	SelfOperatedFundingMode string  `json:"self_operated_funding_mode,omitempty"`
 
 	// 不对外输出；List 按请求语言把 Name 换成译文后丢弃。
 	i18n service.GroupI18n
@@ -180,8 +183,76 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 			Platforms:   sections,
 		})
 	}
+	if selfOpCh, ok := buildSelfOperatedAvailableChannel(userGroups, acceptLanguage); ok {
+		out = append(out, selfOpCh)
+	}
 
 	response.Success(c, out)
+}
+
+func buildSelfOperatedAvailableChannel(userGroups []service.Group, acceptLanguage string) (userAvailableChannel, bool) {
+	byPlatform := make(map[string][]userAvailableGroup, 4)
+	for i := range userGroups {
+		g := userGroups[i]
+		if !g.IsSelfOperated() {
+			continue
+		}
+		platform := strings.TrimSpace(g.Platform)
+		if platform == "" {
+			continue
+		}
+		item := userAvailableGroup{
+			ID:                      g.ID,
+			Name:                    g.I18n.LocalizeName(acceptLanguage, g.Name),
+			Platform:                platform,
+			SubscriptionType:        g.SubscriptionType,
+			RateMultiplier:          g.RateMultiplier,
+			PeakRateEnabled:         g.PeakRateEnabled,
+			PeakStart:               g.PeakStart,
+			PeakEnd:                 g.PeakEnd,
+			PeakRateMultiplier:      g.PeakRateMultiplier,
+			IsExclusive:             g.IsExclusive,
+			IsSelfOperated:          true,
+			SelfOperatedFundingMode: g.NormalizedSelfOperatedFundingMode(),
+		}
+		byPlatform[platform] = append(byPlatform[platform], item)
+	}
+	if len(byPlatform) == 0 {
+		return userAvailableChannel{}, false
+	}
+
+	platforms := make([]string, 0, len(byPlatform))
+	for p := range byPlatform {
+		platforms = append(platforms, p)
+	}
+	sort.Strings(platforms)
+
+	sections := make([]userChannelPlatformSection, 0, len(platforms))
+	for _, platform := range platforms {
+		groups := byPlatform[platform]
+		sort.SliceStable(groups, func(i, j int) bool {
+			return strings.ToLower(groups[i].Name) < strings.ToLower(groups[j].Name)
+		})
+		sections = append(sections, userChannelPlatformSection{
+			Platform:        platform,
+			Groups:          groups,
+			SupportedModels: []userSupportedModel{},
+		})
+	}
+
+	isEnglish := strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), "en")
+	name := "分站自营通道"
+	description := "站长自营上游分组，支持主站余额与分站赠金独立计费"
+	if isEnglish {
+		name = "Subsite Self-Operated Channels"
+		description = "Subsite self-operated groups supporting regular balance or subsite bonus wallets"
+	}
+
+	return userAvailableChannel{
+		Name:        name,
+		Description: description,
+		Platforms:   sections,
+	}, true
 }
 
 // localizeUserAvailableGroups 把分组名称就地换成请求首选语言的版本。

@@ -220,6 +220,8 @@
                   :platform="row.group.platform"
                   :rate="row.group.rate_multiplier"
                   :user-rate="userGroupRates[row.group.id]"
+                  :is-self-operated="row.group.is_self_operated"
+                  :self-operated-funding-mode="row.group.self_operated_funding_mode"
                 />
                 <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
                   t('keys.noGroup')
@@ -621,12 +623,20 @@
                 :group-id="(option as unknown as GroupOption).value"
                 :name="(option as unknown as GroupOption).label"
                 :platform="(option as unknown as GroupOption).platform"
+                :is-self-operated="(option as unknown as GroupOption).isSelfOperated"
+                :self-operated-funding-mode="(option as unknown as GroupOption).selfOperatedFundingMode"
               />
               <span v-else class="text-gray-400">{{ t('keys.selectGroup') }}</span>
             </template>
             <template #option="{ option, selected }">
               <div class="key-form-group-option">
-              <PearlGroupBadge :group-id="(option as unknown as GroupOption).value" :name="(option as unknown as GroupOption).label" :platform="(option as unknown as GroupOption).platform" />
+              <PearlGroupBadge
+                :group-id="(option as unknown as GroupOption).value"
+                :name="(option as unknown as GroupOption).label"
+                :platform="(option as unknown as GroupOption).platform"
+                :is-self-operated="(option as unknown as GroupOption).isSelfOperated"
+                :self-operated-funding-mode="(option as unknown as GroupOption).selfOperatedFundingMode"
+              />
               <GroupOptionItem
                 :name="(option as unknown as GroupOption).label"
                 :platform="(option as unknown as GroupOption).platform"
@@ -643,6 +653,9 @@
               </div>
             </template>
           </Select>
+          <p v-if="selectedPrimaryGroup?.isSelfOperated && selectedPrimaryGroup.selfOperatedFundingMode === 'bonus_only'" class="input-hint" style="color: var(--accent);">
+            {{ t('keys.subsiteBonusGroupHint') }}
+          </p>
         </div>
 
         <KeyGroupFallback :enabled="formData.group_fallback_enabled" :selected-ids="formData.fallback_group_ids" :groups="groupOptions" :primary-id="formData.group_id"
@@ -1544,8 +1557,14 @@ const groupOptions = computed(() =>
     peakRateMultiplier: group.peak_rate_multiplier,
     subscriptionType: group.subscription_type,
     platform: group.platform,
-    isActivity: Boolean(group.is_activity_group)
+    isActivity: Boolean(group.is_activity_group),
+    isSelfOperated: Boolean(group.is_self_operated),
+    selfOperatedFundingMode: group.self_operated_funding_mode || ''
   }))
+)
+
+const selectedPrimaryGroup = computed(() =>
+  groupOptions.value.find((g) => g.value === formData.value.group_id) ?? null
 )
 
 const createProvider = ref<string | null>(null)

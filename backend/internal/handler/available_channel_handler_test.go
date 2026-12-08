@@ -271,3 +271,42 @@ func TestBuildPlatformSections_CompositeWithoutModelsKeepsEmptyCompositeSection(
 	require.Len(t, sections[0].Groups, 1)
 	require.Empty(t, sections[0].SupportedModels)
 }
+
+func TestBuildSelfOperatedAvailableChannel(t *testing.T) {
+	subsiteID := int64(42)
+	groups := []service.Group{
+		{ID: 1, Name: "platform-std", Platform: service.PlatformOpenAI, RateMultiplier: 1.0},
+		{
+			ID:                      20,
+			Name:                    "Bonus Claude",
+			Platform:                service.PlatformAnthropic,
+			RateMultiplier:          1.2,
+			SubsiteID:               &subsiteID,
+			SelfOperatedFundingMode: service.SubsiteFundingModeBonusOnly,
+		},
+		{
+			ID:                      21,
+			Name:                    "Alpha OpenAI",
+			Platform:                service.PlatformOpenAI,
+			RateMultiplier:          1.5,
+			SubsiteID:               &subsiteID,
+			SelfOperatedFundingMode: service.SubsiteFundingModeBalanceOnly,
+		},
+	}
+
+	ch, ok := buildSelfOperatedAvailableChannel(groups, "zh-CN")
+	require.True(t, ok)
+	require.Equal(t, "分站自营通道", ch.Name)
+	require.Len(t, ch.Platforms, 2)
+	require.Equal(t, service.PlatformAnthropic, ch.Platforms[0].Platform)
+	require.Equal(t, service.SubsiteFundingModeBonusOnly, ch.Platforms[0].Groups[0].SelfOperatedFundingMode)
+	require.True(t, ch.Platforms[0].Groups[0].IsSelfOperated)
+	require.Empty(t, ch.Platforms[0].SupportedModels)
+
+	require.Equal(t, service.PlatformOpenAI, ch.Platforms[1].Platform)
+	require.Equal(t, service.SubsiteFundingModeBalanceOnly, ch.Platforms[1].Groups[0].SelfOperatedFundingMode)
+
+	chEn, ok := buildSelfOperatedAvailableChannel(groups, "en-US")
+	require.True(t, ok)
+	require.Equal(t, "Subsite Self-Operated Channels", chEn.Name)
+}

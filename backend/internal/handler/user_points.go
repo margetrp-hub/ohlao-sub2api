@@ -45,6 +45,43 @@ func (h *UsageHandler) PointsAccount(c *gin.Context) {
 	response.Success(c, gin.H{"account": account, "awarded": awarded})
 }
 
+func (h *UsageHandler) PointsRedeemCatalog(c *gin.Context) {
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "请先登录")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	catalog, err := h.usageService.GetPointsRedeemCatalog(c.Request.Context(), subject.UserID, currentGameSubsiteID(c))
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, catalog)
+}
+
+func (h *UsageHandler) PointsRedeem(c *gin.Context) {
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "请先登录")
+		return
+	}
+	var req struct {
+		ItemID string `json:"item_id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "兑换请求无效")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	res, err := h.usageService.RedeemPointsForBalance(c.Request.Context(), subject.UserID, currentGameSubsiteID(c), req.ItemID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, res)
+}
+
 func (h *UsageHandler) PointsBindings(c *gin.Context) {
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok {

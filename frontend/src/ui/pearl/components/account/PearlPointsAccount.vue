@@ -1,25 +1,54 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Link2, Copy, RefreshCw, Coins, Unlink, Check } from '@lucide/vue'
-import { getPoints, registerPoints, checkinPoints, getPointsBindings, createPointsBinding, revokePointsBinding, type PointsAccount, type PointsIdentity } from '@/api/points'
+import { Link2, Copy, RefreshCw, Coins, Unlink, Check, Sparkles } from '@lucide/vue'
+import {
+  getPoints,
+  registerPoints,
+  checkinPoints,
+  getPointsBindings,
+  createPointsBinding,
+  revokePointsBinding,
+  getPointsRedeemCatalog,
+  redeemPointsItem,
+  type PointsAccount,
+  type PointsIdentity,
+  type PointsRedeemCatalog,
+  type PointsRedeemResult,
+} from '@/api/points'
 import { useAppStore } from '@/stores/app'
 const props = defineProps<{ userId?: number }>()
 const { locale } = useI18n()
 const appStore = useAppStore()
 const text = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const account = ref<PointsAccount | null>(null), bindings = ref<PointsIdentity[]>([])
+const catalog = ref<PointsRedeemCatalog | null>(null), redeemBusyId = ref<string>(''), lastRedeem = ref<PointsRedeemResult | null>(null)
 const busy = ref(false), error = ref(''), needsAccount = ref(false)
 const code = ref<{code: string; expires_at: string} | null>(null)
 const pendingRevoke = ref<PointsIdentity | null>(null), history = ref(false)
 let generation = 0, alive = true
 const message = (e: unknown) => (e as { message?: string })?.message || text('操作失败，请刷新核对后重试', 'Could not confirm the result. Refresh before retrying.')
+function entryLabel(entryType: string): string {
+  switch (entryType) {
+    case 'check_in': return text('每日签到', 'Daily check-in')
+    case 'invite': return text('邀请奖励', 'Invitation reward')
+    case 'consumption_reward': return text('消费返积分', 'Usage rebate')
+    case 'quest_reward': return text('每日任务 / 彩蛋', 'Daily quest')
+    case 'points_redeem': return text('积分兑换', 'Points redeem')
+    case 'lottery':
+    case 'lottery_draw': return text('幸运转盘消耗', 'Lottery draw')
+    case 'lottery_reward': return text('转盘返积分', 'Lottery reward')
+    default: return text('积分调整', 'Points adjustment')
+  }
+}
 async function refresh(offset = 0) {
   if (!props.userId || busy.value) return
   const current = generation; busy.value = true; error.value = ''
   try {
-    const results = await Promise.allSettled([getPoints(offset), getPointsBindings()])
+    const catalogReq = typeof getPointsRedeemCatalog === 'function' ? getPointsRedeemCatalog().catch(() => null) : Promise.resolve(null)
+    const results = await Promise.allSettled([getPoints(offset), getPointsBindings(), catalogReq])
     if (!alive || current !== generation) return
+    if (results[2].status === 'fulfilled') catalog.value = results[2].value
     if (results[1].status === 'fulfilled') {
       const previous = new Set(bindings.value.map(item => JSON.stringify([item.transport, item.instance, item.subject])))
       bindings.value = results[1].value
@@ -31,6 +60,31 @@ async function refresh(offset = 0) {
     else throw results[0].reason
   } catch (e) { if (alive && current === generation) error.value = message(e) }
   finally { if (alive && current === generation) busy.value = false }
+}
+async function redeemItem(itemId: string) {
+  if (busy.value || redeemBusyId.value || !props.userId || typeof redeemPointsItem !== 'function') return
+  const current = generation; redeemBusyId.value = itemId; error.value = ''
+  try {
+    const res = await redeemPointsItem(itemId)
+    if (!alive || current !== generation) return
+    lastRedeem.value = res
+    if (account.value) account.value = { ...account.value, balance: res.points }
+    if (catalog.value) {
+      catalog.value = {
+        ...catalog.value,
+        balance: res.points,
+        redeemTodayCount: catalog.value.redeemTodayCount + 1,
+        redeemRemainingToday: Math.max(0, catalog.value.redeemRemainingToday - 1),
+      }
+    }
+    if (res.kind === 'subscription_pass') {
+      appStore.showSuccess(text(`兑换成功！已开通 ${res.groupName || ''} +${res.durationHours || 0} 小时`, `Redeemed ${res.groupName || ''} +${res.durationHours || 0}h`))
+    } else {
+      appStore.showSuccess(text(`兑换成功！+$${res.rewardUsd.toFixed(2)} 已入账`, `Redeemed +$${res.rewardUsd.toFixed(2)}`))
+    }
+    void refresh()
+  } catch (e) { if (alive && current === generation) error.value = message(e) }
+  finally { if (alive && current === generation) redeemBusyId.value = '' }
 }
 async function act(kind: 'register' | 'checkin' | 'code' | 'revoke') {
   if (busy.value || !props.userId) return
@@ -48,7 +102,7 @@ async function copy() {
   try { await navigator.clipboard.writeText('/绑定账号 ' + code.value.code); appStore.showSuccess(text('绑定指令已复制', 'Binding command copied')) }
   catch { error.value = text('复制失败，请手动选择下方指令', 'Copy failed. Select the command below.') }
 }
-watch(() => props.userId, () => { generation++; busy.value = false; account.value = null; bindings.value = []; code.value = null; pendingRevoke.value = null; error.value = ''; needsAccount.value = false; void refresh() }, { immediate: true })
+watch(() => props.userId, () => { generation++; busy.value = false; account.value = null; bindings.value = []; catalog.value = null; lastRedeem.value = null; redeemBusyId.value = ''; code.value = null; pendingRevoke.value = null; error.value = ''; needsAccount.value = false; void refresh() }, { immediate: true })
 onBeforeUnmount(() => { alive = false; generation++ })
 </script>
 
@@ -60,7 +114,7 @@ onBeforeUnmount(() => { alive = false; generation++ })
       <div class="points-panel points-panel-balance" data-pearl-spotlight>
         <div class="points-balance"><div><small>{{ text('可用积分', 'Available points') }}</small><strong>{{ account ? account.balance.toLocaleString() : '—' }}</strong></div><button v-if="needsAccount" type="button" class="btn btn-primary" :disabled="busy" @click="act('register')">{{ text('开通积分', 'Open account') }}</button><button v-else-if="account" type="button" class="btn btn-secondary" :disabled="busy || account.checkedIn || !account.checkInEnabled" @click="act('checkin')"><Check v-if="account.checkedIn" :size="15" />{{ account.checkedIn ? text('今日已签到', 'Checked in') : account.checkInEnabled ? text('签到 +', 'Check in +') + account.checkInPoints : text('签到暂未开放', 'Check-in closed') }}</button></div>
         <div class="points-balance-links"><button v-if="account" type="button" class="points-text" :aria-expanded="history" @click="history = !history">{{ text('积分明细', 'Points history') }}</button><a href="/activities/game" class="points-text points-game-link">{{ text('前往幸运转盘抽奖 →', 'Go to Lucky Wheel →') }}</a></div>
-        <div v-if="history && account" class="points-history"><p v-if="!account.entries.length" class="points-empty">{{ text('暂无积分记录', 'No entries yet') }}</p><ol v-else><li v-for="entry in account.entries" :key="entry.id"><div><span>{{ entry.type === 'check_in' ? text('每日签到', 'Daily check-in') : entry.type === 'invite' ? text('邀请奖励', 'Invitation reward') : text('积分调整', 'Points adjustment') }}</span><small>{{ new Date(entry.createdAt).toLocaleString() }}</small></div><strong>{{ entry.points > 0 ? '+' : '' }}{{ entry.points.toLocaleString() }}</strong></li></ol><nav><button type="button" :disabled="busy || account.offset === 0" @click="refresh(Math.max(0, account.offset - account.limit))">{{ text('上一页', 'Previous') }}</button><button type="button" :disabled="busy || !account.hasMore" @click="refresh(account.offset + account.limit)">{{ text('下一页', 'Next') }}</button></nav></div>
+        <div v-if="history && account" class="points-history"><p v-if="!account.entries.length" class="points-empty">{{ text('暂无积分记录', 'No entries yet') }}</p><ol v-else><li v-for="entry in account.entries" :key="entry.id"><div><span>{{ entryLabel(entry.type) }}</span><small>{{ new Date(entry.createdAt).toLocaleString() }}</small></div><strong>{{ entry.points > 0 ? '+' : '' }}{{ entry.points.toLocaleString() }}</strong></li></ol><nav><button type="button" :disabled="busy || account.offset === 0" @click="refresh(Math.max(0, account.offset - account.limit))">{{ text('上一页', 'Previous') }}</button><button type="button" :disabled="busy || !account.hasMore" @click="refresh(account.offset + account.limit)">{{ text('下一页', 'Next') }}</button></nav></div>
       </div>
       <div class="points-panel points-panel-bindings" data-pearl-spotlight>
         <div class="points-binding-heading"><h4><Link2 :size="16" />{{ text('外部账号', 'External accounts') }}</h4><button type="button" class="btn btn-secondary" :disabled="busy" @click="act('code')">{{ text('生成绑定码', 'Create binding code') }}</button></div>
@@ -70,9 +124,40 @@ onBeforeUnmount(() => { alive = false; generation++ })
         <div v-if="pendingRevoke" class="points-confirm" role="group" :aria-label="text('确认解除关联', 'Confirm unlink')"><p>{{ text('解除后该账号不能再使用本站积分，已入账积分保留。', 'This identity will lose access to your points. Your credited points are retained.') }} {{ pendingRevoke.subject }}</p><div><button type="button" class="btn btn-secondary" :disabled="busy" @click="pendingRevoke = null">{{ text('取消', 'Cancel') }}</button><button type="button" class="btn btn-primary" :disabled="busy" @click="act('revoke')">{{ text('解除关联', 'Unlink') }}</button></div></div>
       </div>
     </div>
+    <div v-if="catalog && catalog.redeemEnabled && catalog.items.length" class="points-redeem-box">
+      <div class="points-redeem-head">
+        <div>
+          <h4><Sparkles :size="15" />{{ text('积分兑换', 'Points redeem') }}</h4>
+          <small>{{ text(`今日剩余 ${catalog.redeemRemainingToday} / ${catalog.redeemDailyLimit} 次 · 仅限积分兑换`, `${catalog.redeemRemainingToday} / ${catalog.redeemDailyLimit} left today`) }}</small>
+        </div>
+      </div>
+      <div v-if="lastRedeem && lastRedeem.kind === 'subscription_pass'" class="points-redeem-banner">
+        <span>{{ text(`已解锁「${lastRedeem.groupName || ''}」至 ${lastRedeem.grantedExpiresAt ? new Date(lastRedeem.grantedExpiresAt).toLocaleString() : ''}`, `Unlocked ${lastRedeem.groupName || ''}`) }}</span>
+        <div class="points-redeem-links"><a href="/keys">{{ text('去绑定 API Key →', 'Bind API Key →') }}</a><a href="/subscriptions">{{ text('我的订阅 →', 'My subscriptions →') }}</a></div>
+      </div>
+      <div class="points-redeem-grid">
+        <div v-for="item in catalog.items" :key="item.id" class="points-redeem-item">
+          <div class="points-redeem-info">
+            <div class="points-redeem-title-row">
+              <strong>{{ item.label }}</strong>
+              <span class="points-redeem-tag">{{ item.kind === 'subscription_pass' ? text(`+${item.duration_hours || 0}小时 · ${item.group_name || '专属分组'}`, `+${item.duration_hours || 0}h Pass`) : `+$${Number(item.reward_usd || 0).toFixed(2)}` }}</span>
+            </div>
+            <small>{{ item.detail || (item.kind === 'subscription_pass' ? text('有效期内免余额畅用（可叠加续时）', 'Stackable pass, zero wallet charge') : text('实时到账账户余额', 'Instant wallet credit')) }}</small>
+          </div>
+          <button
+            type="button"
+            class="btn btn-primary points-redeem-btn"
+            :disabled="busy || !!redeemBusyId || !catalog.redeemAvailable || catalog.redeemRemainingToday <= 0 || !account || account.balance < item.cost_points"
+            @click="redeemItem(item.id)"
+          >
+            {{ redeemBusyId === item.id ? text('兑换中…', 'Redeeming…') : text(`${item.cost_points} 积分兑换`, `${item.cost_points} pts`) }}
+          </button>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.pearl-points{min-width:0;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface);color:var(--text)}header,.points-binding-heading,.points-balance,.points-bindings li,.points-history li{display:flex;align-items:center;justify-content:space-between;gap:14px}header{margin-bottom:16px}h3,h4{display:flex;align-items:center;gap:8px;font-weight:560}h3{font-size:15px}h4{font-size:13px}.points-grid{display:grid;grid-template-columns:minmax(210px,.85fr) minmax(0,1.15fr);gap:14px;align-items:start}.points-panel{min-width:0;padding:16px 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface-inset,var(--surface-soft))}.points-balance{padding:2px 0 8px}.points-balance small,.points-bindings small,.points-history small{display:block;color:var(--muted);font-size:11.5px}.points-balance strong{display:block;margin-top:6px;font-family:var(--font-display);font-size:32px;font-weight:560;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums;color:var(--accent)}.points-binding-heading{padding-bottom:10px;border-bottom:1px solid var(--border)}.points-empty{padding:14px 0 4px;color:var(--muted);font-size:12px}.points-code,.points-confirm{padding:14px;margin-top:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-size:12px;line-height:1.6}.points-code>div{display:flex;align-items:center;gap:12px;margin:12px 0}.points-code code{overflow-wrap:anywhere;user-select:all;flex:1;min-width:0}.points-code button{flex:none}.points-code small{display:block;color:var(--muted)}.points-text{font-size:12px;text-decoration:underline;text-underline-offset:4px;margin-top:10px}.points-balance-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.points-bindings,.points-history ol{padding:0;list-style:none}.points-bindings li,.points-history li{padding:12px 0;border-bottom:1px solid var(--border);font-size:12px}.points-bindings li:last-child,.points-history li:last-child{border-bottom:0}.points-bindings li>div{min-width:0;overflow-wrap:anywhere}.points-bindings span{display:block;margin:4px 0}.points-confirm>div,.points-history nav{display:flex;justify-content:flex-end;gap:12px;margin-top:12px}.points-history strong{font-variant-numeric:tabular-nums}.points-error{margin-bottom:14px;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:12px}.points-error button{margin-left:10px;text-decoration:underline}button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:disabled{opacity:.5}@media(max-width:680px){.points-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.pearl-points{padding:18px}.points-binding-heading{align-items:flex-start;flex-wrap:wrap}.points-balance{gap:12px}}
+.pearl-points{min-width:0;padding:22px;border:1px solid var(--border);border-radius:18px;background:var(--surface);color:var(--text)}header,.points-binding-heading,.points-balance,.points-bindings li,.points-history li{display:flex;align-items:center;justify-content:space-between;gap:14px}header{margin-bottom:16px}h3,h4{display:flex;align-items:center;gap:8px;font-weight:560}h3{font-size:15px}h4{font-size:13px}.points-grid{display:grid;grid-template-columns:minmax(210px,.85fr) minmax(0,1.15fr);gap:14px;align-items:start}.points-panel{min-width:0;padding:16px 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface-inset,var(--surface-soft))}.points-balance{padding:2px 0 8px}.points-balance small,.points-bindings small,.points-history small{display:block;color:var(--muted);font-size:11.5px}.points-balance strong{display:block;margin-top:6px;font-family:var(--font-display);font-size:32px;font-weight:560;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums;color:var(--accent)}.points-binding-heading{padding-bottom:10px;border-bottom:1px solid var(--border)}.points-empty{padding:14px 0 4px;color:var(--muted);font-size:12px}.points-code,.points-confirm{padding:14px;margin-top:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-size:12px;line-height:1.6}.points-code>div{display:flex;align-items:center;gap:12px;margin:12px 0}.points-code code{overflow-wrap:anywhere;user-select:all;flex:1;min-width:0}.points-code button{flex:none}.points-code small{display:block;color:var(--muted)}.points-text{font-size:12px;text-decoration:underline;text-underline-offset:4px;margin-top:10px}.points-balance-links{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.points-bindings,.points-history ol{padding:0;list-style:none}.points-bindings li,.points-history li{padding:12px 0;border-bottom:1px solid var(--border);font-size:12px}.points-bindings li:last-child,.points-history li:last-child{border-bottom:0}.points-bindings li>div{min-width:0;overflow-wrap:anywhere}.points-bindings span{display:block;margin:4px 0}.points-confirm>div,.points-history nav{display:flex;justify-content:flex-end;gap:12px;margin-top:12px}.points-history strong{font-variant-numeric:tabular-nums}.points-error{margin-bottom:14px;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:12px}.points-error button{margin-left:10px;text-decoration:underline}.points-redeem-box{margin-top:16px;padding:16px 18px;border:1px solid var(--border);border-radius:12px;background:var(--surface-inset,var(--surface-soft))}.points-redeem-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.points-redeem-head small{display:block;margin-top:4px;color:var(--muted);font-size:11.5px}.points-redeem-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:12px}.points-redeem-links{display:flex;gap:12px}.points-redeem-links a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}.points-redeem-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.points-redeem-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}.points-redeem-info{min-width:0;flex:1}.points-redeem-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px}.points-redeem-tag{padding:2px 7px;border-radius:999px;border:1px solid var(--border);font-size:11px;color:var(--accent)}.points-redeem-info small{display:block;margin-top:4px;color:var(--muted);font-size:11.5px}.points-redeem-btn{flex:none;white-space:nowrap}button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:disabled{opacity:.5}@media(max-width:680px){.points-grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.pearl-points{padding:18px}.points-binding-heading{align-items:flex-start;flex-wrap:wrap}.points-balance{gap:12px}}
 </style>

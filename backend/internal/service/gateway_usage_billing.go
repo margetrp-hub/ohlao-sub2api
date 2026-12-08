@@ -98,6 +98,8 @@ type postUsageBillingParams struct {
 	// path that records only API-key 5h/1d/7d window usage. It must not trigger
 	// balance, subscription, account, platform, or lifetime-key-quota effects.
 	SimpleModeKeyRateLimitOnly bool
+	IsSelfOperatedBonusOnly    bool
+	SubsiteSelfOperatedSnap    *SubsiteSelfOperatedSnapshot
 }
 
 var ErrSimpleModeKeyRateLimitBillingUnavailable = errors.New("simple mode api key rate-limit billing unavailable")
@@ -168,7 +170,7 @@ func postUsageBilling(ctx context.Context, p *postUsageBillingParams, deps *bill
 				slog.Error("increment subscription usage failed", "subscription_id", p.Subscription.ID, "error", err)
 			}
 		}
-	} else {
+	} else if !p.IsSelfOperatedBonusOnly {
 		if cost.ActualCost > 0 {
 			if err := deps.userRepo.DeductBalance(billingCtx, p.User.ID, cost.ActualCost); err != nil {
 				slog.Error("deduct balance failed", "user_id", p.User.ID, "error", err)
@@ -208,7 +210,7 @@ func postUsageBilling(ctx context.Context, p *postUsageBillingParams, deps *bill
 	//   - flusher_enabled=false（降级）:保留原有同步直写 DB
 	//   - flusher_enabled=true:跳过直写 DB，由 flusher 异步批量刷（markDirty 在 IncrementUserPlatformQuotaUsage 内部完成）
 	//   - 失败仅记 ALERT log + counter，不阻断主扣费流程
-	if !p.IsSubscriptionBill && p.Platform != "" && cost.ActualCost > 0 && p.User != nil && deps.userPlatformQuotaRepo != nil {
+	if !p.IsSubscriptionBill && !p.IsSelfOperatedBonusOnly && p.Platform != "" && cost.ActualCost > 0 && p.User != nil && deps.userPlatformQuotaRepo != nil {
 		if deps.billingCacheService.HasUserPlatformQuotaLimit(billingCtx, p.User.ID, p.Platform) {
 			deps.billingCacheService.IncrementUserPlatformQuotaUsage(p.User.ID, p.Platform, cost.ActualCost)
 			if deps.cfg == nil || !deps.cfg.Database.UserPlatformQuotaFlusherEnabled {
@@ -347,8 +349,11 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 	if p.IsSubscriptionBill && p.Subscription != nil && p.Cost.TotalCost > 0 {
 		cmd.SubscriptionID = &p.Subscription.ID
 		cmd.SubscriptionCost = p.Cost.ActualCost
-	} else if p.Cost.ActualCost > 0 {
+	} else if p.Cost.ActualCost > 0 && !p.IsSelfOperatedBonusOnly {
 		cmd.BalanceCost = p.Cost.ActualCost
+	}
+	if p.IsSelfOperatedBonusOnly {
+		cmd.BalanceCost = 0
 	}
 
 	if p.shouldDeductAPIKeyQuota() {
@@ -438,7 +443,7 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 		if p.Cost.ActualCost > 0 && p.User != nil && p.APIKey != nil && p.APIKey.GroupID != nil {
 			deps.billingCacheService.QueueUpdateSubscriptionUsage(p.User.ID, *p.APIKey.GroupID, p.Cost.ActualCost)
 		}
-	} else if p.Cost.ActualCost > 0 && p.User != nil {
+	} else if p.Cost.ActualCost > 0 && p.User != nil && !p.IsSelfOperatedBonusOnly {
 		syncBalanceCacheAfterDeduction(ctx, p, deps, result)
 	}
 
@@ -455,7 +460,7 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 	// charge. Without the batch flusher, persist inline with the usage task (in a
 	// worker or its synchronous overflow caller), without spawning detached work.
 	// Synchronous overflow remains backpressure, not a global DB concurrency cap.
-	if !p.IsSubscriptionBill && p.Platform != "" && p.Cost.ActualCost > 0 && p.User != nil && deps.userPlatformQuotaRepo != nil && deps.billingCacheService != nil {
+	if !p.IsSubscriptionBill && !p.IsSelfOperatedBonusOnly && p.Platform != "" && p.Cost.ActualCost > 0 && p.User != nil && deps.userPlatformQuotaRepo != nil && deps.billingCacheService != nil {
 		if deps.billingCacheService.HasUserPlatformQuotaLimit(ctx, p.User.ID, p.Platform) {
 			deps.billingCacheService.IncrementUserPlatformQuotaUsage(p.User.ID, p.Platform, p.Cost.ActualCost)
 			if deps.cfg == nil || !deps.cfg.Database.UserPlatformQuotaFlusherEnabled {
@@ -464,20 +469,41 @@ func finalizePostUsageBilling(ctx context.Context, p *postUsageBillingParams, de
 		}
 	}
 
-	if deps.balanceNotifyService != nil {
+	if deps.balanceNotifyService != nil && !p.IsSelfOperatedBonusOnly {
 		deps.balanceNotifyService.submitUsageNotifications(p, deps, result)
 	}
 
-	if !p.IsSubscriptionBill && p.Cost.ActualCost > 0 && p.User != nil && p.APIKey != nil && p.APIKey.GroupID != nil && deps.subsiteService != nil {
-		if reqID := strings.TrimSpace(p.RequestID); reqID != "" {
-			deps.subsiteService.RecordUsageCommission(ctx, SubsiteUsageCommissionInput{
-				RequestID:    reqID,
-				UserID:       p.User.ID,
-				GroupID:      *p.APIKey.GroupID,
-				BilledAmount: p.Cost.ActualCost,
-				TotalTokens:  p.TotalTokens,
-				OccurredAt:   timezone.Now(),
-			})
+	if !p.IsSubscriptionBill && p.User != nil && p.APIKey != nil && p.APIKey.GroupID != nil {
+		if p.APIKey.Group != nil && p.APIKey.Group.IsSelfOperated() {
+			if (p.Cost.TotalCost > 0 || p.Cost.ActualCost > 0) && deps.subsiteSelfOperatedService != nil {
+				if reqID := strings.TrimSpace(p.RequestID); reqID != "" {
+					snap := p.SubsiteSelfOperatedSnap
+					if snap == nil {
+						snap, _ = deps.subsiteSelfOperatedService.ResolveGroupSnapshotForBilling(ctx, p.APIKey, p.User)
+					}
+					if snap != nil {
+						deps.subsiteSelfOperatedService.SettlePostUsage(ctx, snap, SubsiteUsageCommissionInput{
+							RequestID:    reqID,
+							UserID:       p.User.ID,
+							GroupID:      *p.APIKey.GroupID,
+							BilledAmount: p.Cost.ActualCost,
+							TotalTokens:  p.TotalTokens,
+							OccurredAt:   timezone.Now(),
+						}, p.Cost.TotalCost, p.Cost.ActualCost, nil)
+					}
+				}
+			}
+		} else if p.Cost.ActualCost > 0 && deps.subsiteService != nil {
+			if reqID := strings.TrimSpace(p.RequestID); reqID != "" {
+				deps.subsiteService.RecordUsageCommission(ctx, SubsiteUsageCommissionInput{
+					RequestID:    reqID,
+					UserID:       p.User.ID,
+					GroupID:      *p.APIKey.GroupID,
+					BilledAmount: p.Cost.ActualCost,
+					TotalTokens:  p.TotalTokens,
+					OccurredAt:   timezone.Now(),
+				})
+			}
 		}
 	}
 }
@@ -636,28 +662,30 @@ func detachUpstreamContext(ctx context.Context, drainTimeout ...time.Duration) (
 
 // billingDeps 扣费逻辑依赖的服务（由各 gateway service 提供）
 type billingDeps struct {
-	accountRepo           AccountRepository
-	userRepo              UserRepository
-	userSubRepo           UserSubscriptionRepository
-	billingCacheService   *BillingCacheService
-	deferredService       *DeferredService
-	balanceNotifyService  *BalanceNotifyService
-	userPlatformQuotaRepo UserPlatformQuotaRepository
-	subsiteService        *SubsiteService
-	cfg                   *config.Config
+	accountRepo                AccountRepository
+	userRepo                   UserRepository
+	userSubRepo                UserSubscriptionRepository
+	billingCacheService        *BillingCacheService
+	deferredService            *DeferredService
+	balanceNotifyService       *BalanceNotifyService
+	userPlatformQuotaRepo      UserPlatformQuotaRepository
+	subsiteService             *SubsiteService
+	subsiteSelfOperatedService *SubsiteSelfOperatedService
+	cfg                        *config.Config
 }
 
 func (s *GatewayService) billingDeps() *billingDeps {
 	return &billingDeps{
-		accountRepo:           s.accountRepo,
-		userRepo:              s.userRepo,
-		userSubRepo:           s.userSubRepo,
-		billingCacheService:   s.billingCacheService,
-		deferredService:       s.deferredService,
-		balanceNotifyService:  s.balanceNotifyService,
-		userPlatformQuotaRepo: s.userPlatformQuotaRepo,
-		subsiteService:        s.subsiteService,
-		cfg:                   s.cfg,
+		accountRepo:                s.accountRepo,
+		userRepo:                   s.userRepo,
+		userSubRepo:                s.userSubRepo,
+		billingCacheService:        s.billingCacheService,
+		deferredService:            s.deferredService,
+		balanceNotifyService:       s.balanceNotifyService,
+		userPlatformQuotaRepo:      s.userPlatformQuotaRepo,
+		subsiteService:             s.subsiteService,
+		subsiteSelfOperatedService: s.subsiteSelfOperatedService,
+		cfg:                        s.cfg,
 	}
 }
 
@@ -916,6 +944,7 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		}
 	}
 	requestID := usageLog.RequestID
+	soSnap, _ := SubsiteSelfOperatedSnapshotFromContext(ctx)
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
 		Cost:                       cost,
 		User:                       user,
@@ -928,6 +957,8 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		APIKeyService:              input.APIKeyService,
 		Platform:                   quotaPlatform,
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
+		IsSelfOperatedBonusOnly:    apiKey != nil && apiKey.Group != nil && apiKey.Group.IsSelfOperatedBonusOnly(),
+		SubsiteSelfOperatedSnap:    soSnap,
 	}, s.billingDeps(), s.usageBillingRepo)
 
 	if billingErr != nil {

@@ -907,6 +907,11 @@ func registerSubsiteRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		subsites.PUT("/distributable-groups/:group_id", h.Admin.Subsite.UpdateGroupDistribution)
 		subsites.POST("/distributable-groups/batch", h.Admin.Subsite.BatchUpdateGroupDistribution)
 
+		if h.SubsiteSelfOperated != nil {
+			subsites.GET("/self-operated/overview", h.SubsiteSelfOperated.ListAdminOverview)
+			subsites.PUT("/self-operated/:id/toggle", h.SubsiteSelfOperated.AdminToggleSubsite)
+		}
+
 		subsites.GET("", h.Admin.Subsite.List)
 		subsites.POST("", h.Admin.Subsite.Create)
 		subsites.POST("/:id/approve", h.Admin.Subsite.Approve)

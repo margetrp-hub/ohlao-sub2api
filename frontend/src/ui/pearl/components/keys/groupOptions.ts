@@ -14,6 +14,8 @@ export type KeyGroupOption = {
   peakRateMultiplier: number
   subscriptionType: SubscriptionType
   isActivity?: boolean
+  isSelfOperated?: boolean
+  selfOperatedFundingMode?: string
 }
 
 export const ACTIVITY_PLATFORM_KEY = 'activity'

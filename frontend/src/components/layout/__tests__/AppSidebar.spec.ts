@@ -81,13 +81,19 @@ describe('current navigation preserves upstream access rules', () => {
   it('hides subsite workspace for non-owners and switches mutually with team', async () => {
     auth.isAdmin = false
     const sidebar = await render()
-    expect(sidebar.find('a[href="/subsite-admin"]').exists()).toBe(false)
+    expect(sidebar.find('a[href="/subsite-admin/overview"]').exists()).toBe(false)
+    expect(sidebar.find('a[href="/subsite-admin/channels"]').exists()).toBe(false)
     expect(sidebar.find('a[href="/subsite-apply"]').exists()).toBe(true)
     expect(sidebar.find('a[href="/team"]').exists()).toBe(true)
 
     setOwnedSubsiteAccess(true)
     await flushPromises()
-    expect(sidebar.find('a[href="/subsite-admin"]').exists()).toBe(true)
+    expect(sidebar.find('a[href="/subsite-admin/overview"]').exists()).toBe(true)
+    expect(sidebar.find('a[href="/subsite-admin/site"]').exists()).toBe(true)
+    expect(sidebar.find('a[href="/subsite-admin/channels"]').exists()).toBe(true)
+    expect(sidebar.find('a[href="/subsite-admin/users"]').exists()).toBe(true)
+    expect(sidebar.find('a[href="/subsite-admin/finance"]').exists()).toBe(true)
+    expect(sidebar.find('a[href="/subsite-admin/support"]').exists()).toBe(true)
     expect(sidebar.find('a[href="/subsite-apply"]').exists()).toBe(false)
     expect(sidebar.find('a[href="/team"]').exists()).toBe(false)
 

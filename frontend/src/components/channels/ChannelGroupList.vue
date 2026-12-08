@@ -3,6 +3,13 @@
     <div v-for="group in groups" :key="group.id">
       <Icon :name="group.is_exclusive ? 'shield' : 'globe'" size="xs" :title="t(group.is_exclusive ? 'availableChannels.exclusiveTooltip' : 'availableChannels.publicTooltip')" />
       <GroupBadge :name="group.name" :platform="group.platform as GroupPlatform" :subscription-type="group.subscription_type as SubscriptionType" :rate-multiplier="group.rate_multiplier" :user-rate-multiplier="rates[group.id] ?? null" always-show-rate />
+      <span
+        v-if="group.is_self_operated"
+        class="workspace-self-operated"
+        :class="group.self_operated_funding_mode === 'bonus_only' ? 'is-bonus' : 'is-balance'"
+      >
+        {{ group.self_operated_funding_mode === 'bonus_only' ? t('availableChannels.selfOperatedBonus') : t('availableChannels.selfOperatedBalance') }}
+      </span>
       <span v-if="hasPeakRate(group)" class="workspace-peak-rate" :title="t('common.peakRateTooltip', { window: peakWindow(group) }) + t('common.peakRateImageNote')"><Icon name="clock" size="xs" />{{ peakWindow(group) }}</span>
     </div>
     <span v-if="!groups.length">-</span>
@@ -54,5 +61,16 @@ const peakWindow = (group: UserAvailableGroup) => formatPeakRateWindow(group, se
   font-size: 10.5px;
   font-family: var(--font-mono, monospace);
   white-space: nowrap;
+}
+.workspace-self-operated {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 </style>

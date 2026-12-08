@@ -2,6 +2,36 @@
   <AppLayout>
     <PearlAccountPage :title="t('nav.mySubscriptions')">
       <template #actions><button class="btn btn-secondary" :disabled="loading" @click="loadSubscriptions"><Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />{{ t('common.refresh') }}</button></template>
+      <section v-if="passRedeemItems.length" ref="pointsPassSectionRef" class="pearl-account-surface mb-5 p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-gray-900 dark:text-white">{{ isZh ? '积分专属畅享通道（仅限积分兑换）' : 'Points-Only Exclusive Passes' }}</h2>
+            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+              {{ isZh ? `当前可用积分：${redeemCatalog?.balance ?? 0} 分 · 今日剩余兑换 ${redeemCatalog?.redeemRemainingToday ?? 0}/${redeemCatalog?.redeemDailyLimit ?? 0} 次 · 兑换后可叠加续时并在创建 API Key 时选用` : `Available: ${redeemCatalog?.balance ?? 0} pts · ${redeemCatalog?.redeemRemainingToday ?? 0} left today` }}
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" @click="router.push('/keys')">{{ isZh ? '去绑定 API Key' : 'Manage API Keys' }}</button>
+        </div>
+        <div class="grid gap-3 md:grid-cols-2">
+          <div v-for="item in passRedeemItems" :key="item.id" class="flex items-center justify-between gap-3 rounded-xl border border-gray-200/80 bg-white/60 p-3.5 dark:border-dark-700 dark:bg-dark-800/50">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <strong class="text-sm text-gray-900 dark:text-white">{{ item.label }}</strong>
+                <span class="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">+{{ item.duration_hours || 0 }}{{ isZh ? '小时' : 'h' }} · {{ item.group_name || `#${item.group_id}` }}</span>
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ item.detail || (isZh ? '有效期内免余额畅用' : 'Zero wallet charge while active') }}</p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm shrink-0"
+              :disabled="redeemBusyId !== '' || !redeemCatalog?.redeemAvailable || (redeemCatalog?.redeemRemainingToday ?? 0) <= 0 || (redeemCatalog?.balance ?? 0) < item.cost_points"
+              @click="handleRedeemPass(item.id)"
+            >
+              {{ redeemBusyId === item.id ? (isZh ? '兑换中…' : 'Redeeming…') : `${item.cost_points} ${isZh ? '积分兑换' : 'pts'}` }}
+            </button>
+          </div>
+        </div>
+      </section>
       <div v-if="loadError" class="pearl-account-error-state" role="alert"><span>{{ t('userSubscriptions.failedToLoad') }}</span><button class="btn btn-secondary" :disabled="loading" @click="loadSubscriptions">{{ t('common.tryAgain') }}</button></div>
       <div v-if="loading && !subscriptions.length" class="flex justify-center py-12" role="status"><span class="h-7 w-7 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" /><span class="sr-only">{{ t('common.loading') }}</span></div>
       <div v-else-if="!subscriptions.length && !loadError" class="pearl-account-surface p-12 text-center">
@@ -74,7 +104,8 @@
                 <strong v-if="subscription.expires_at" :class="getExpirationClass(subscription.expires_at)">{{ formatExpirationDate(subscription.expires_at) }}</strong>
                 <strong v-else>{{ t('userSubscriptions.noExpiration') }}</strong>
               </div>
-              <button v-if="subscription.status === 'active'" class="btn btn-secondary" @click="router.push({ path: '/purchase', query: { tab: 'subscription', group: String(subscription.group_id) } })">{{ t('payment.renewNow') }}<Icon name="arrowRight" size="sm" /></button>
+              <button v-if="subscription.status === 'active' && pointsPassGroupIds.has(subscription.group_id)" class="btn btn-secondary" @click="scrollToPointsPass">{{ isZh ? '积分续时' : 'Extend with Points' }}<Icon name="arrowRight" size="sm" /></button>
+              <button v-else-if="subscription.status === 'active'" class="btn btn-secondary" @click="router.push({ path: '/purchase', query: { tab: 'subscription', group: String(subscription.group_id) } })">{{ t('payment.renewNow') }}<Icon name="arrowRight" size="sm" /></button>
             </footer>
           </article>
         </div>
@@ -89,6 +120,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
+import { getPointsRedeemCatalog, redeemPointsItem, type PointsRedeemCatalog } from '@/api/points'
 import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
@@ -122,6 +154,15 @@ const appStore = useAppStore()
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
 const loadError = ref(false)
+const redeemCatalog = ref<PointsRedeemCatalog | null>(null)
+const redeemBusyId = ref('')
+const pointsPassSectionRef = ref<HTMLElement | null>(null)
+const passRedeemItems = computed(() =>
+  redeemCatalog.value?.redeemEnabled
+    ? (redeemCatalog.value.items || []).filter((i) => i.kind === 'subscription_pass' && Number(i.group_id) > 0)
+    : [],
+)
+const pointsPassGroupIds = computed(() => new Set(passRedeemItems.value.map((i) => Number(i.group_id))))
 const activeCount = computed(() => subscriptions.value.filter(s => s.status === 'active').length)
 const unlimitedCount = computed(() => subscriptions.value.filter(s => s.group && !s.group.daily_limit_usd && !s.group.weekly_limit_usd && !s.group.monthly_limit_usd).length)
 
@@ -137,7 +178,12 @@ async function loadSubscriptions() {
   try {
     loading.value = true
     loadError.value = false
-    subscriptions.value = await subscriptionsAPI.getMySubscriptions()
+    const [subs, catalog] = await Promise.all([
+      subscriptionsAPI.getMySubscriptions(),
+      getPointsRedeemCatalog().catch(() => null),
+    ])
+    subscriptions.value = subs
+    redeemCatalog.value = catalog
   } catch (error) {
     loadError.value = true
     console.error('Failed to load subscriptions:', error)
@@ -145,6 +191,28 @@ async function loadSubscriptions() {
   } finally {
     loading.value = false
   }
+}
+
+async function handleRedeemPass(itemId: string) {
+  if (redeemBusyId.value) return
+  redeemBusyId.value = itemId
+  try {
+    const res = await redeemPointsItem(itemId)
+    appStore.showSuccess(
+      isZh.value
+        ? `兑换成功！已开通「${res.groupName || ''}」+${res.durationHours || 0} 小时`
+        : `Redeemed ${res.groupName || ''} +${res.durationHours || 0}h`,
+    )
+    await loadSubscriptions()
+  } catch (err) {
+    appStore.showError((err as { message?: string })?.message || t('common.error'))
+  } finally {
+    redeemBusyId.value = ''
+  }
+}
+
+function scrollToPointsPass() {
+  pointsPassSectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function formatExpirationDate(expiresAt: string): string {

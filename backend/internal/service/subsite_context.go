@@ -2,8 +2,10 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
 	"math"
 	"net"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"path"
@@ -64,10 +66,27 @@ const (
 	SubsiteSettingKeySelfApplyMinRecharge = "subsite_self_apply_min_recharge"
 	SubsiteSettingKeySelfApplyBalanceFee  = "subsite_self_apply_balance_fee"
 
+	SubsiteSettingKeySelfOperatedBalanceFeeRate    = "subsite_self_operated_balance_fee_rate"
+	SubsiteSettingKeySelfOperatedBonusBaseFeeRate  = "subsite_self_operated_bonus_base_fee_rate"
+	SubsiteSettingKeySelfOperatedDefaultMaxAccount = "subsite_self_operated_default_max_accounts"
+	SubsiteSettingKeySelfOperatedDefaultMaxGroup   = "subsite_self_operated_default_max_groups"
+
+	SubsiteDefaultSelfOperatedBalanceFeeRate   = 0.04
+	SubsiteDefaultSelfOperatedBonusBaseFeeRate = 0.01
+	SubsiteMaxSelfOperatedFeeRate              = 0.50
+	SubsiteDefaultSelfOperatedMaxAccounts      = 10
+	SubsiteDefaultSelfOperatedMaxGroups        = 5
+	SubsiteMaxSelfOperatedAccountsLimit        = 500
+	SubsiteMaxSelfOperatedGroupsLimit          = 200
+
 	SubsiteRedeemFundingWallet  = "wallet"
 	SubsiteRedeemFundingBalance = "balance"
 	SubsiteRedeemPrefixWallet   = "SW-"
 	SubsiteRedeemPrefixBalance  = "SB-"
+	SubsiteRedeemPrefixBonus    = "SN-"
+
+	SubsiteMaxLogoDecodedBytes = 300 * 1024
+	SubsiteMaxLogoDataURIBytes = 420 * 1024
 
 	SubsiteWalletAdjustCreditAvailable = "credit_available"
 	SubsiteWalletAdjustDebitAvailable  = "debit_available"
@@ -114,45 +133,56 @@ var (
 	ErrSubsiteRedeemCodeNotRevocable     = infraerrors.Conflict("SUBSITE_REDEEM_CODE_NOT_REVOCABLE", "only unused subsite redeem codes can be revoked")
 	ErrSubsiteFeatureNotAuthorized       = infraerrors.Forbidden("SUBSITE_FEATURE_NOT_AUTHORIZED", "this feature has not been authorized by the main platform")
 	ErrSubsitePlatformPaymentDisabled    = infraerrors.Forbidden("SUBSITE_PLATFORM_PAYMENT_DISABLED", "online payment is disabled on this site; please use redeem code or contact administrator")
+	ErrSubsiteSelfOperatedDisabled       = infraerrors.Forbidden("SUBSITE_SELF_OPERATED_DISABLED", "subsite self-operated channel is disabled")
+	ErrSubsiteSelfOperatedQuotaExceeded  = infraerrors.BadRequest("SUBSITE_SELF_OPERATED_QUOTA_EXCEEDED", "subsite self-operated quota exceeded")
+	ErrSubsiteSelfOperatedModeMismatch   = infraerrors.BadRequest("SUBSITE_SELF_OPERATED_MODE_MISMATCH", "cannot fallback across different funding modes")
+	ErrSubsiteBonusInsufficient          = infraerrors.Forbidden("SUBSITE_BONUS_INSUFFICIENT", "insufficient subsite bonus balance")
+	ErrSubsiteOwnerFeeFundsInsufficient  = infraerrors.Forbidden("SUBSITE_OWNER_FEE_FUNDS_INSUFFICIENT", "subsite owner has insufficient funds for service fee")
+	ErrSubsiteBonusCrossTenantForbidden  = infraerrors.Forbidden("SUBSITE_BONUS_CROSS_TENANT_FORBIDDEN", "subsite bonus is restricted to its issuing subsite")
 )
 
 var subsiteHTMLTagRe = regexp.MustCompile(`<[^>]*>`)
 
 // SubsiteTenant represents the immutable resolved tenant context attached to a request.
 type SubsiteTenant struct {
-	ID                      int64    `json:"id"`
-	OwnerUserID             int64    `json:"owner_user_id"`
-	Status                  string   `json:"status"`
-	Domain                  string   `json:"domain"`
-	DomainStatus            string   `json:"domain_status"`
-	SiteName                string   `json:"site_name"`
-	SiteSubtitle            string   `json:"site_subtitle"`
-	LogoURL                 string   `json:"logo_url"`
-	ContactURL              string   `json:"contact_url"`
-	FooterText              string   `json:"footer_text"`
-	HomeTheme               string   `json:"home_theme"`
-	HomeCustomURL           string   `json:"home_custom_url"`
-	DefaultThemePalette     string   `json:"default_theme_palette"`
-	DefaultThemeMode        string   `json:"default_theme_mode"`
-	TicketMinBalance        float64  `json:"ticket_min_balance"`
-	ModelPlazaDescription   string   `json:"model_plaza_description"`
-	ShowMainAnnouncements   *bool    `json:"show_main_announcements,omitempty"`
-	RebateMode              string   `json:"rebate_mode"`
-	InviteRebateEnabled     bool     `json:"invite_rebate_enabled"`
-	InviteRebateRatePercent *float64 `json:"invite_rebate_rate_percent,omitempty"`
-	MaxMarkupRatio          float64  `json:"max_markup_ratio"`
-	CommissionFreezeDays    int      `json:"commission_freeze_days"`
-	DailyTransferLimit      float64  `json:"daily_transfer_limit"`
-	DiscountRate            float64  `json:"discount_rate"`
-	AllowStudio             bool     `json:"allow_studio"`
-	StudioEnabled           bool     `json:"studio_enabled"`
-	AllowGame               bool     `json:"allow_game"`
-	GameEnabled             bool     `json:"game_enabled"`
-	SMTPEnabled             bool     `json:"smtp_enabled,omitempty"`
-	LoginMediaURL           string   `json:"login_media_url,omitempty"`
-	LoginMediaType          string   `json:"login_media_type,omitempty"`
-	PaymentMode             string   `json:"payment_mode,omitempty"`
-	ExternalPurchaseURL     string   `json:"external_purchase_url,omitempty"`
+	ID                           int64    `json:"id"`
+	OwnerUserID                  int64    `json:"owner_user_id"`
+	Status                       string   `json:"status"`
+	Domain                       string   `json:"domain"`
+	DomainStatus                 string   `json:"domain_status"`
+	SiteName                     string   `json:"site_name"`
+	SiteSubtitle                 string   `json:"site_subtitle"`
+	LogoURL                      string   `json:"logo_url"`
+	ContactURL                   string   `json:"contact_url"`
+	FooterText                   string   `json:"footer_text"`
+	HomeTheme                    string   `json:"home_theme"`
+	HomeCustomURL                string   `json:"home_custom_url"`
+	DefaultThemePalette          string   `json:"default_theme_palette"`
+	DefaultThemeMode             string   `json:"default_theme_mode"`
+	TicketMinBalance             float64  `json:"ticket_min_balance"`
+	ModelPlazaDescription        string   `json:"model_plaza_description"`
+	ShowMainAnnouncements        *bool    `json:"show_main_announcements,omitempty"`
+	RebateMode                   string   `json:"rebate_mode"`
+	InviteRebateEnabled          bool     `json:"invite_rebate_enabled"`
+	InviteRebateRatePercent      *float64 `json:"invite_rebate_rate_percent,omitempty"`
+	MaxMarkupRatio               float64  `json:"max_markup_ratio"`
+	CommissionFreezeDays         int      `json:"commission_freeze_days"`
+	DailyTransferLimit           float64  `json:"daily_transfer_limit"`
+	DiscountRate                 float64  `json:"discount_rate"`
+	AllowStudio                  bool     `json:"allow_studio"`
+	StudioEnabled                bool     `json:"studio_enabled"`
+	AllowGame                    bool     `json:"allow_game"`
+	GameEnabled                  bool     `json:"game_enabled"`
+	SMTPEnabled                  bool     `json:"smtp_enabled,omitempty"`
+	LoginMediaURL                string   `json:"login_media_url,omitempty"`
+	LoginMediaType               string   `json:"login_media_type,omitempty"`
+	PaymentMode                  string   `json:"payment_mode,omitempty"`
+	ExternalPurchaseURL          string   `json:"external_purchase_url,omitempty"`
+	SelfOperatedEnabled          bool     `json:"self_operated_enabled"`
+	SelfOperatedBalanceFeeRate   *float64 `json:"self_operated_balance_fee_rate,omitempty"`
+	SelfOperatedBonusBaseFeeRate *float64 `json:"self_operated_bonus_base_fee_rate,omitempty"`
+	SelfOperatedMaxAccounts      int      `json:"self_operated_max_accounts"`
+	SelfOperatedMaxGroups        int      `json:"self_operated_max_groups"`
 }
 
 // NormalizeSubsitePaymentMode normalizes subsite recharge mode ("platform" or "redeem_only").
@@ -439,6 +469,65 @@ func SanitizeSubsiteLoginMediaURL(subsiteID int64, raw string) (string, error) {
 	if m := subsiteLocalMediaPathRe.FindStringSubmatch(trimmed); len(m) == 3 {
 		parsedID, err := strconv.ParseInt(m[1], 10, 64)
 		if err != nil || parsedID <= 0 || (subsiteID > 0 && parsedID != subsiteID) {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		return trimmed, nil
+	}
+	return SanitizeSubsiteBrandURL(trimmed, true)
+}
+
+// SanitizeSubsiteLogoURL 校验分站 LOGO：支持 https:// 外链、站内 / 路径，或 <=300KB 位图 data URI（PNG/JPEG/WebP/GIF，严禁 SVG）。
+func SanitizeSubsiteLogoURL(raw string) (string, error) {
+	if hasUnsafeSubsiteChars(raw) {
+		return "", ErrSubsiteBrandURLInvalid
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "data:") {
+		if len(trimmed) > SubsiteMaxLogoDataURIBytes || strings.ContainsAny(trimmed, " \t\r\n\\") {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		idx := strings.Index(lower, ";base64,")
+		if idx <= len("data:") {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		declaredMIME := strings.TrimSpace(lower[len("data:"):idx])
+		if declaredMIME == "image/jpg" {
+			declaredMIME = "image/jpeg"
+		}
+		switch declaredMIME {
+		case "image/png", "image/jpeg", "image/webp", "image/gif":
+		default:
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		payload := trimmed[idx+len(";base64,"):]
+		if payload == "" {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		decoded, err := base64.StdEncoding.DecodeString(payload)
+		if err != nil {
+			decoded, err = base64.RawStdEncoding.DecodeString(payload)
+			if err != nil {
+				return "", ErrSubsiteBrandURLInvalid
+			}
+		}
+		if len(decoded) == 0 || len(decoded) > SubsiteMaxLogoDecodedBytes {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		detected := http.DetectContentType(decoded)
+		if detected != declaredMIME {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		return "data:" + detected + ";base64," + base64.StdEncoding.EncodeToString(decoded), nil
+	}
+	if strings.HasPrefix(trimmed, "/") {
+		if strings.HasPrefix(trimmed, "//") || len(trimmed) > 512 || strings.ContainsAny(trimmed, " \t\\") || strings.Contains(trimmed, "..") {
+			return "", ErrSubsiteBrandURLInvalid
+		}
+		if strings.HasSuffix(lower, ".svg") || strings.HasSuffix(lower, ".svgz") || strings.Contains(lower, "image/svg") {
 			return "", ErrSubsiteBrandURLInvalid
 		}
 		return trimmed, nil

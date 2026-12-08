@@ -9,6 +9,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -200,6 +201,30 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		// generation consumes the key's remaining balance.
 		skipBilling := c.Request.URL.Path == "/v1/usage" || billingInfoRequest || isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path)
 
+		// 分站自营通道鉴权与资金快照注入：非自营分组直接返回 nil；自营分组强校验分站开关、租户归属及 bonus_only 双闸门。
+		if apiKey.Group != nil && apiKey.Group.IsSelfOperated() {
+			if soSvc := apiKeyService.SubsiteSelfOperatedService(); soSvc != nil {
+				snap, soErr := soSvc.ResolveGatewaySelfOperatedSnapshot(c.Request.Context(), apiKey, apiKey.User, !skipBilling)
+				if soErr != nil {
+					appErr := infraerrors.FromError(soErr)
+					statusCode := http.StatusForbidden
+					if appErr != nil && appErr.Code >= 400 {
+						statusCode = int(appErr.Code)
+					}
+					errReason := "SUBSITE_SELF_OPERATED_FORBIDDEN"
+					if appErr != nil && appErr.Reason != "" {
+						errReason = appErr.Reason
+					}
+					AbortWithError(c, statusCode, errReason, soErr.Error())
+					return
+				}
+				if snap != nil {
+					ctx = service.WithSubsiteSelfOperatedSnapshot(c.Request.Context(), snap)
+					c.Request = c.Request.WithContext(ctx)
+				}
+			}
+		}
+
 		// ── 4. SimpleMode → early return ─────────────────────────────
 
 		if cfg.RunMode == config.RunModeSimple {
@@ -301,8 +326,8 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 					AbortWithError(c, status, code, validateErr.Error())
 					return
 				}
-			} else {
-				// 非订阅模式 或 订阅模式但 subscriptionService 未注入：回退到余额检查
+			} else if apiKey.Group == nil || !apiKey.Group.IsSelfOperatedBonusOnly() {
+				// 非订阅模式（且非分站 bonus_only 赠金自营）回退到主站正常余额检查
 				if apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
 					AbortWithError(c, 403, "INSUFFICIENT_BALANCE", "Insufficient account balance")
 					return

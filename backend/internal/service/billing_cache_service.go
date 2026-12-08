@@ -124,6 +124,10 @@ const (
 	teamKeyMapCacheTTL = 60 * time.Second
 )
 
+type SubsiteBonusBalanceLoader interface {
+	GetSubsiteBonusBalance(ctx context.Context, subsiteID, userID int64) (float64, error)
+}
+
 // BillingCacheService 计费缓存服务
 // 负责余额和订阅数据的缓存管理，提供高性能的计费资格检查
 type BillingCacheService struct {
@@ -137,7 +141,11 @@ type BillingCacheService struct {
 	circuitBreaker        *billingCircuitBreaker
 	userPlatformQuotaRepo UserPlatformQuotaRepository
 	teamQuotaLoader       TeamMemberQuotaLoader
+	subsiteBonusLoader    SubsiteBonusBalanceLoader
 	now                   func() time.Time
+
+	bonusHoldsMu sync.Mutex
+	bonusHolds   *subsiteBonusHoldStore
 
 	cacheWriteChan     chan cacheWriteTask
 	cacheWriteWg       sync.WaitGroup
@@ -184,6 +192,13 @@ func NewBillingCacheService(
 func (s *BillingCacheService) SetTeamQuotaLoader(loader TeamMemberQuotaLoader) {
 	if s != nil {
 		s.teamQuotaLoader = loader
+	}
+}
+
+// SetSubsiteBonusBalanceLoader 注入分站赠金钱包余额读取器。
+func (s *BillingCacheService) SetSubsiteBonusBalanceLoader(loader SubsiteBonusBalanceLoader) {
+	if s != nil {
+		s.subsiteBonusLoader = loader
 	}
 }
 
@@ -814,19 +829,20 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 
 	// 判断计费模式
 	isSubscriptionMode := group != nil && group.IsSubscriptionType() && subscription != nil
+	isSelfOperatedBonus := group != nil && group.IsSelfOperatedBonusOnly()
 
 	if isSubscriptionMode {
 		if err := s.checkSubscriptionEligibility(ctx, user.ID, group, subscription); err != nil {
 			return err
 		}
-	} else {
+	} else if !isSelfOperatedBonus {
 		if err := s.checkBalanceEligibility(ctx, user.ID); err != nil {
 			return err
 		}
 	}
 
-	// user × platform quota 仅在 standard（余额）模式生效；订阅模式豁免
-	if !isSubscriptionMode {
+	// user × platform quota 仅在 standard（余额）模式生效；订阅与分站赠金自营模式豁免
+	if !isSubscriptionMode && !isSelfOperatedBonus {
 		if err := s.checkUserPlatformQuotaEligibility(ctx, user.ID, platform); err != nil {
 			return err
 		}
@@ -869,13 +885,22 @@ func (s *BillingCacheService) ReserveFixedCharge(ctx context.Context, user *User
 		return nil, nil
 	}
 	subscriptionBill := group != nil && group.IsSubscriptionType() && subscription != nil
-	if !subscriptionBill {
+	isSelfOperatedBonus := group != nil && group.IsSelfOperatedBonusOnly() && group.SubsiteID != nil && *group.SubsiteID > 0
+	if !subscriptionBill && !isSelfOperatedBonus {
 		balance, err := s.GetUserBalance(ctx, user.ID)
 		if err != nil {
 			return nil, ErrBillingServiceUnavailable.WithCause(err)
 		}
 		if balance < amount {
 			return nil, ErrInsufficientBalance
+		}
+	} else if isSelfOperatedBonus && s.subsiteBonusLoader != nil {
+		bonusBal, err := s.subsiteBonusLoader.GetSubsiteBonusBalance(ctx, *group.SubsiteID, user.ID)
+		if err != nil {
+			return nil, ErrBillingServiceUnavailable.WithCause(err)
+		}
+		if bonusBal < amount {
+			return nil, ErrSubsiteBonusInsufficient
 		}
 	}
 	res, err := s.reserveInflight(ctx, user, group, subscription, amount, false, false)

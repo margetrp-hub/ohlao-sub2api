@@ -531,6 +531,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		quotaPlatform = PlatformFromAPIKey(apiKey)
 	}
 
+	soSnap, _ := SubsiteSelfOperatedSnapshotFromContext(ctx)
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
 		Cost:                       cost,
 		User:                       user,
@@ -543,6 +544,8 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		APIKeyService:              input.APIKeyService,
 		Platform:                   quotaPlatform,
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
+		IsSelfOperatedBonusOnly:    apiKey != nil && apiKey.Group != nil && apiKey.Group.IsSelfOperatedBonusOnly(),
+		SubsiteSelfOperatedSnap:    soSnap,
 	}, s.billingDeps(), s.usageBillingRepo)
 
 	if billingErr != nil {

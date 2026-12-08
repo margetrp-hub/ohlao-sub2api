@@ -208,6 +208,9 @@ func (r *accountRepository) scopedAdminBindGroups(ctx context.Context, accountID
 	if err := lockLiveGroups(ctx, r.client, added); err != nil {
 		return err
 	}
+	if err := ensureSameTenantAccountGroupBinding(ctx, r.client, []int64{accountID}, added); err != nil {
+		return err
+	}
 	if len(removed) > 0 {
 		if _, err := r.client.AccountGroup.Delete().Where(dbaccountgroup.AccountIDEQ(accountID), dbaccountgroup.GroupIDIn(removed...)).Exec(ctx); err != nil {
 			return err

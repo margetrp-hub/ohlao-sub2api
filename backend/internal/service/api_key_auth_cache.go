@@ -152,6 +152,10 @@ type APIKeyAuthGroupSnapshot struct {
 
 	// RequirePrivacySet 由 OpenAI 选号从 ctx 分组读取，与 GetByKeyForAuth 投影同步。
 	RequirePrivacySet bool `json:"require_privacy_set"`
+
+	// 分站自营分组归属与资金扣费模式（认证热路径直读，漏选会导致自营隔离与赠金扣费失效）。
+	SubsiteID               *int64 `json:"subsite_id,omitempty"`
+	SelfOperatedFundingMode string `json:"self_operated_funding_mode,omitempty"`
 }
 
 // APIKeyAuthCacheEntry 缓存条目，支持负缓存

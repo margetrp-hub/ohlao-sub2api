@@ -321,6 +321,16 @@ func (Group) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(0).
 			Comment("安全缓冲，小数；与 margin 相加后从下游倍率中扣除，默认 0"),
+
+		// 分站自营分组归属与资金扣费模式 (added by migration 278)
+		field.Int64("subsite_id").
+			Optional().
+			Nillable().
+			Comment("分站自营分组所属分站 ID；NULL 表示平台主站分组"),
+		field.String("self_operated_funding_mode").
+			MaxLen(20).
+			Default(domain.SubsiteFundingModeBalanceOnly).
+			Comment("分站自营消费资金模式：balance_only（正常余额）或 bonus_only（分站赠金）"),
 	}
 }
 
@@ -350,6 +360,7 @@ func (Group) Indexes() []ent.Index {
 		index.Fields("is_exclusive"),
 		index.Fields("deleted_at"),
 		index.Fields("sort_order"),
+		index.Fields("subsite_id"),
 		index.Fields("duplicate_operation_id").
 			Unique().
 			StorageKey("idx_groups_duplicate_operation_id_active").

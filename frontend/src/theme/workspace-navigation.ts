@@ -56,7 +56,7 @@ export function workspaceForPath(path: string, admin: boolean): string {
     if (['/dashboard', '/usage'].includes(path)) return 'overview'
     if (path.startsWith('/keys/') || ['/keys', '/available-channels', '/monitor', '/monitor/cards'].includes(path)) return 'access'
     if (['/purchase', '/redeem'].includes(path)) return 'purchase'
-    if (['/subscriptions', '/orders', '/subsite-admin', '/subsite-apply', '/tickets', '/team'].includes(path)) return 'account'
+    if (['/subscriptions', '/orders', '/subsite-apply', '/tickets', '/team'].includes(path) || path === '/subsite-admin' || path.startsWith('/subsite-admin/')) return 'account'
     if (path === '/activities/game' || path === '/activities/haolema' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
     return path === '/profile' ? 'account' : 'applications'
   }
@@ -171,10 +171,18 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
   )
   push('activities-direct', haolemaDirect)
 
-  const subsitePaths = new Set(['/subsite-admin', '/subsite-apply'])
-  const subsiteDirect = accountRaw.filter(item => subsitePaths.has(item.path))
-  push('subsites', subsiteDirect)
+  const isSubsiteWorkspacePath = (path: string) =>
+    path === '/subsite-admin' || path.startsWith('/subsite-admin/')
+  const subsiteWorkspaceItems = accountRaw.filter(item => isSubsiteWorkspacePath(item.path))
+  const subsiteApplyItems = accountRaw.filter(item => item.path === '/subsite-apply')
+  if (subsiteWorkspaceItems.length >= 2) {
+    push('subsite-menu', subsiteWorkspaceItems, isZh ? '分站工作台' : 'Subsite Console')
+    push('subsites', subsiteApplyItems)
+  } else {
+    push('subsites', [...subsiteWorkspaceItems, ...subsiteApplyItems])
+  }
 
+  const subsitePaths = new Set(['/subsite-apply'])
   const modelChannels = accessAll.filter(item => item.path !== '/keys')
   if (modelChannels.length >= 2) {
     push('models-menu', modelChannels, isZh ? '模型与渠道' : 'Models & Channels')
@@ -204,6 +212,7 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
   const remainingAccount = accountRaw.filter(
     item =>
       item.path !== '/tickets' &&
+      !isSubsiteWorkspacePath(item.path) &&
       !subsitePaths.has(item.path) &&
       !billingPaths.has(item.path) &&
       item.workspace !== 'billing',

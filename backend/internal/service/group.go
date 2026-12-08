@@ -138,6 +138,9 @@ type Group struct {
 	ProfitMinMargin      float64 // 最低毛利率，小数存储（0.30=30%）
 	ProfitSafetyBuffer   float64 // 安全缓冲，小数，与 margin 相加后从 D 中扣除
 
+	SubsiteID               *int64
+	SelfOperatedFundingMode string
+
 	CreatedAt time.Time
 	UpdatedAt time.Time
 
@@ -159,6 +162,34 @@ func (g *Group) IsActive() bool {
 
 func (g *Group) IsSubscriptionType() bool {
 	return g.SubscriptionType == SubscriptionTypeSubscription
+}
+
+// IsSelfOperated reports whether this group belongs to a subsite's self-operated upstream pool.
+func (g *Group) IsSelfOperated() bool {
+	return g != nil && g.SubsiteID != nil && *g.SubsiteID > 0
+}
+
+// NormalizedSelfOperatedFundingMode returns the canonical funding mode for a self-operated group.
+func (g *Group) NormalizedSelfOperatedFundingMode() string {
+	if g == nil {
+		return SubsiteFundingModeBalanceOnly
+	}
+	switch strings.ToLower(strings.TrimSpace(g.SelfOperatedFundingMode)) {
+	case SubsiteFundingModeBonusOnly:
+		return SubsiteFundingModeBonusOnly
+	default:
+		return SubsiteFundingModeBalanceOnly
+	}
+}
+
+// IsSelfOperatedBonusOnly reports whether this group consumes the subsite-isolated bonus wallet.
+func (g *Group) IsSelfOperatedBonusOnly() bool {
+	return g.IsSelfOperated() && g.NormalizedSelfOperatedFundingMode() == SubsiteFundingModeBonusOnly
+}
+
+// IsSelfOperatedBalanceOnly reports whether this group consumes regular users.balance with owner commission split.
+func (g *Group) IsSelfOperatedBalanceOnly() bool {
+	return g.IsSelfOperated() && g.NormalizedSelfOperatedFundingMode() == SubsiteFundingModeBalanceOnly
 }
 
 func (g *Group) HasDailyLimit() bool {

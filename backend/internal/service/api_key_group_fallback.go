@@ -69,6 +69,12 @@ func (s *APIKeyService) validateGroupFallbackConfig(ctx context.Context, user *U
 		if group.Platform != primary.Platform {
 			return invalidGroupFallback("Fallback groups must use the same platform as the primary group")
 		}
+		if group.IsSelfOperated() != primary.IsSelfOperated() {
+			return invalidGroupFallback("Cannot mix platform groups and subsite self-operated groups in fallback")
+		}
+		if primary.IsSelfOperated() && (group.SubsiteID == nil || primary.SubsiteID == nil || *group.SubsiteID != *primary.SubsiteID || group.NormalizedSelfOperatedFundingMode() != primary.NormalizedSelfOperatedFundingMode()) {
+			return invalidGroupFallback("Self-operated fallback groups must share the same subsite and funding mode")
+		}
 		if _, ok := s.groupFallbackSubscription(ctx, user, group); !ok {
 			return ErrGroupNotAllowed
 		}
@@ -115,6 +121,13 @@ func (s *APIKeyService) groupFallbackSubscription(ctx context.Context, user *Use
 		return nil, false
 	}
 	if !group.IsSubscriptionType() {
+		if group.IsSelfOperated() {
+			if s == nil || s.subsiteSelfOperatedService == nil {
+				return nil, false
+			}
+			allowed, _, err := s.subsiteSelfOperatedService.IsSelfOperatedGroupAvailableForUser(ctx, user.ID, group.ID)
+			return nil, err == nil && allowed
+		}
 		if !user.CanBindGroup(group.ID, group.IsExclusive) {
 			return nil, false
 		}
@@ -191,7 +204,9 @@ func (s *APIKeyService) ResolveGroupFallbackCandidates(ctx context.Context, key 
 	}
 	makeCandidate := func(group *Group, subscription *UserSubscription) (APIKeyGroupFallbackCandidate, bool) {
 		base := group.RateMultiplier
-		if isSubsiteUser && !group.IsSubscriptionType() {
+		if group.IsSelfOperated() {
+			base = group.RateMultiplier
+		} else if isSubsiteUser && !group.IsSubscriptionType() {
 			if subRate, exists := subsiteRates[group.ID]; exists {
 				base = subRate
 			} else {
@@ -235,6 +250,12 @@ func (s *APIKeyService) ResolveGroupFallbackCandidates(ctx context.Context, key 
 		seen[id] = struct{}{}
 		group, err := s.groupRepo.GetByIDLite(ctx, id)
 		if err != nil || group == nil || !group.IsActive() || group.Platform != primary.Platform {
+			continue
+		}
+		if group.IsSelfOperated() != primary.IsSelfOperated() {
+			continue
+		}
+		if primary.IsSelfOperated() && (group.SubsiteID == nil || primary.SubsiteID == nil || *group.SubsiteID != *primary.SubsiteID || group.NormalizedSelfOperatedFundingMode() != primary.NormalizedSelfOperatedFundingMode()) {
 			continue
 		}
 		subscription, allowed := s.groupFallbackSubscription(ctx, user, group)

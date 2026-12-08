@@ -37,6 +37,8 @@ describe('workspace destinations', () => {
     expect(workspaceForPath('/subscriptions', false)).toBe('account')
     expect(workspaceForPath('/profile', false)).toBe('account')
     expect(workspaceForPath('/subsite-admin', false)).toBe('account')
+    expect(workspaceForPath('/subsite-admin/overview', false)).toBe('account')
+    expect(workspaceForPath('/subsite-admin/channels', false)).toBe('account')
     expect(workspaceForPath('/subsite-apply', false)).toBe('account')
     expect(workspaceForPath('/tickets', false)).toBe('account')
     expect(workspaceForPath('/team', false)).toBe('account')
@@ -158,5 +160,23 @@ describe('Pearl sidebar composition', () => {
     expect(groups.flatMap(group => group.items).filter(entry => entry.path === backup.path)).toEqual([backup])
     expect(pearlNavigationGroups([backup], false).flatMap(group => group.items)).toEqual([backup])
     expect(pearlNavigationGroups([backup], true)).toEqual([])
+  })
+
+  it('groups split subsite workspace pages into collapsible subsite-menu while keeping account items separate', () => {
+    const subsitePaths = [
+      '/subsite-admin/overview',
+      '/subsite-admin/site',
+      '/subsite-admin/channels',
+      '/subsite-admin/users',
+      '/subsite-admin/finance',
+      '/subsite-admin/support',
+    ]
+    const groups = pearlNavigationGroups([item('/profile'), ...subsitePaths.map(p => item(p)), item('/tickets')], false)
+    const subsiteGroup = groups.find(g => g.id === 'subsite-menu')
+    expect(subsiteGroup?.label).toBe('分站工作台')
+    expect(subsiteGroup?.items.map(i => i.path)).toEqual(subsitePaths)
+    expect(groups.find(g => g.id === 'tickets')?.items.map(i => i.path)).toEqual(['/tickets'])
+    expect(groups.find(g => g.id === 'account')?.items.map(i => i.path)).toEqual(['/profile'])
+    expect(activeWorkspaceItem(subsitePaths.map(p => item(p)), '/subsite-admin/channels')?.path).toBe('/subsite-admin/channels')
   })
 })

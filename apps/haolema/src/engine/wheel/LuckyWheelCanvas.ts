@@ -11,9 +11,10 @@ export interface WheelSegment {
   id: string;
   main: string;
   sub: string;
-  kind: "empty" | "balance" | "points";
+  kind: "empty" | "balance" | "points" | "subscription_pass";
   highlight: boolean;
   value: number;
+  durationHours?: number;
 }
 
 export type WheelToneKey = "a" | "b" | "c" | "jackpot";
@@ -66,14 +67,21 @@ export function buildWheelSegments(prizes?: LotteryPrizePublic[] | null): WheelS
     const val = Number(pz.value) || 0;
     const isTopBalance = pz.kind === "balance" && maxBalance > 0 && val >= maxBalance;
     const subFallback =
-      pz.kind === "balance" ? "实时额度" : pz.kind === "points" ? "积分回血" : "下次更欧";
+      pz.kind === "subscription_pass"
+        ? pz.groupName || "专属畅用"
+        : pz.kind === "balance"
+          ? "实时额度"
+          : pz.kind === "points"
+            ? "积分回血"
+            : "下次更欧";
     return {
       id: pz.id,
       main: pz.label || subFallback,
       sub: pz.detail || subFallback,
       kind: pz.kind,
-      highlight: isTopBalance,
+      highlight: isTopBalance || pz.kind === "subscription_pass",
       value: val,
+      durationHours: pz.durationHours,
     };
   });
 }
@@ -97,6 +105,13 @@ export function formatWheelPrizeCopy(seg: WheelSegment): FormattedWheelCopy {
         : rawSub && rawSub.length <= 8
           ? rawSub
           : "实时额度";
+    return { headline, caption };
+  }
+
+  if (seg.kind === "subscription_pass") {
+    const hours = Number(seg.durationHours || 0);
+    const headline = hours > 0 ? `+${hours}h` : rawMain.slice(0, 6) || "专属体验";
+    const caption = rawSub && rawSub.length <= 8 ? rawSub : "专属畅用";
     return { headline, caption };
   }
 
@@ -159,6 +174,7 @@ export function resolveSegmentTones(count: number, highlights: boolean[]): Wheel
 }
 
 function drawResultWeight(r: LotteryDrawnPrize): number {
+  if (r.kind === "subscription_pass") return 2_000_000 + (Number(r.durationHours) || 0);
   if (r.kind === "balance") return 1_000_000 + (Number(r.value) || 0) * 100;
   if (r.kind === "points") return 1_000 + (Number(r.value) || 0);
   return 0;

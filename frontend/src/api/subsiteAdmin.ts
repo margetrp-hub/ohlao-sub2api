@@ -119,6 +119,7 @@ export interface SubsiteDownstreamUserItem {
   username: string
   status: string
   balance: number
+  bonus_balance?: number
   total_recharged: number
   custom_rate_count: number
   created_at: string
@@ -585,9 +586,304 @@ export async function updateTicketStatus(id: number, status: TicketStatus): Prom
   return data
 }
 
+export type SelfOperatedFundingMode = 'balance_only' | 'bonus_only'
+export type SelfOperatedPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok'
+export type SelfOperatedAccountType = 'apikey' | 'upstream' | 'oauth' | 'setup-token' | 'bedrock'
+
+export interface SubsiteSelfOperatedOwnerOverview {
+  subsite_id: number
+  self_operated_enabled: boolean
+  max_accounts: number
+  used_accounts: number
+  max_groups: number
+  used_groups: number
+  effective_balance_fee_rate: number
+  effective_bonus_base_fee_rate: number
+  available_commission: number
+  owner_balance: number
+  total_available_for_fee: number
+}
+
+export interface SubsiteSelfOperatedAccountItem {
+  id: number
+  subsite_id: number
+  name: string
+  platform: SelfOperatedPlatform | string
+  type: SelfOperatedAccountType | string
+  status: string
+  schedulable: boolean
+  priority: number
+  concurrency: number
+  rate_multiplier: number
+  base_url?: string
+  region?: string
+  auth_mode?: string
+  masked_credential: string
+  has_credential: boolean
+  notes?: string
+  extra?: Record<string, unknown>
+  group_ids: number[]
+  last_used_at?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface SubsiteSelfOperatedAccountCreatePayload {
+  name: string
+  platform: string
+  type: string
+  priority?: number
+  concurrency?: number
+  rate_multiplier?: number
+  notes?: string
+  credentials: Record<string, unknown>
+  extra?: Record<string, unknown>
+  group_ids?: number[]
+}
+
+export interface SubsiteSelfOperatedAccountUpdatePayload {
+  name?: string
+  status?: string
+  schedulable?: boolean
+  priority?: number
+  concurrency?: number
+  rate_multiplier?: number
+  notes?: string
+  credentials?: Record<string, unknown>
+  extra?: Record<string, unknown>
+  group_ids?: number[]
+}
+
+export interface SubsiteSelfOperatedGroupItem {
+  id: number
+  subsite_id: number
+  name: string
+  description: string
+  platform: string
+  status: string
+  rate_multiplier: number
+  self_operated_funding_mode: SelfOperatedFundingMode | string
+  sort_order: number
+  account_count: number
+  active_account_count: number
+  account_ids: number[]
+  created_at: string
+  updated_at: string
+}
+
+export interface SubsiteSelfOperatedGroupCreatePayload {
+  name: string
+  description?: string
+  platform: string
+  rate_multiplier: number
+  self_operated_funding_mode: SelfOperatedFundingMode | string
+  sort_order?: number
+  account_ids?: number[]
+}
+
+export interface SubsiteSelfOperatedGroupUpdatePayload {
+  name?: string
+  description?: string
+  status?: string
+  rate_multiplier?: number
+  self_operated_funding_mode?: SelfOperatedFundingMode | string
+  sort_order?: number
+  account_ids?: number[]
+}
+
+export interface SubsiteBonusCodeListResponse {
+  items: SubsiteRedeemCodeItem[]
+  summary: SubsiteRedeemCodeSummary
+  total: number
+  page: number
+  pages: number
+}
+
+export interface SubsiteBonusWalletView {
+  subsite_id: number
+  site_name?: string
+  user_id: number
+  balance: number
+  total_redeemed: number
+  total_consumed: number
+  updated_at: string
+}
+
+export interface SubsiteBonusLedgerItem {
+  id: number
+  subsite_id: number
+  user_id: number
+  action: string
+  amount: number
+  balance_before: number
+  balance_after: number
+  redeem_code_id?: number | null
+  request_id?: string
+  usage_log_id?: number | null
+  group_id?: number | null
+  remark: string
+  created_at: string
+}
+
 export async function escalateTicket(id: number, note?: string): Promise<SupportTicket> {
   const { data } = await apiClient.post<SupportTicket>(`/subsite-admin/tickets/${id}/escalate`, {
     note: note || '',
+  })
+  return data
+}
+
+export async function getSelfOperatedOverview(): Promise<SubsiteSelfOperatedOwnerOverview> {
+  const { data } = await apiClient.get<SubsiteSelfOperatedOwnerOverview>('/subsite-admin/self-operated/overview')
+  return data
+}
+
+export async function listSelfOperatedAccounts(params: {
+  page?: number
+  page_size?: number
+  platform?: string
+  status?: string
+  search?: string
+} = {}): Promise<PaginatedResponse<SubsiteSelfOperatedAccountItem>> {
+  const { data } = await apiClient.get<PaginatedResponse<SubsiteSelfOperatedAccountItem>>(
+    '/subsite-admin/self-operated/accounts',
+    {
+      params: {
+        page: params.page ?? 1,
+        page_size: params.page_size ?? 20,
+        ...(params.platform ? { platform: params.platform } : {}),
+        ...(params.status ? { status: params.status } : {}),
+        ...(params.search ? { search: params.search } : {}),
+      },
+    },
+  )
+  return data
+}
+
+export async function createSelfOperatedAccount(
+  payload: SubsiteSelfOperatedAccountCreatePayload,
+): Promise<SubsiteSelfOperatedAccountItem> {
+  const { data } = await apiClient.post<SubsiteSelfOperatedAccountItem>(
+    '/subsite-admin/self-operated/accounts',
+    payload,
+  )
+  return data
+}
+
+export async function updateSelfOperatedAccount(
+  id: number,
+  payload: SubsiteSelfOperatedAccountUpdatePayload,
+): Promise<SubsiteSelfOperatedAccountItem> {
+  const { data } = await apiClient.put<SubsiteSelfOperatedAccountItem>(
+    `/subsite-admin/self-operated/accounts/${id}`,
+    payload,
+  )
+  return data
+}
+
+export async function deleteSelfOperatedAccount(id: number): Promise<{ deleted: boolean }> {
+  const { data } = await apiClient.delete<{ deleted: boolean }>(
+    `/subsite-admin/self-operated/accounts/${id}`,
+  )
+  return data
+}
+
+export async function listSelfOperatedGroups(): Promise<SubsiteSelfOperatedGroupItem[]> {
+  const { data } = await apiClient.get<SubsiteSelfOperatedGroupItem[]>('/subsite-admin/self-operated/groups')
+  return data
+}
+
+export async function createSelfOperatedGroup(
+  payload: SubsiteSelfOperatedGroupCreatePayload,
+): Promise<SubsiteSelfOperatedGroupItem> {
+  const { data } = await apiClient.post<SubsiteSelfOperatedGroupItem>(
+    '/subsite-admin/self-operated/groups',
+    payload,
+  )
+  return data
+}
+
+export async function updateSelfOperatedGroup(
+  id: number,
+  payload: SubsiteSelfOperatedGroupUpdatePayload,
+): Promise<SubsiteSelfOperatedGroupItem> {
+  const { data } = await apiClient.put<SubsiteSelfOperatedGroupItem>(
+    `/subsite-admin/self-operated/groups/${id}`,
+    payload,
+  )
+  return data
+}
+
+export async function deleteSelfOperatedGroup(id: number): Promise<{ deleted: boolean }> {
+  const { data } = await apiClient.delete<{ deleted: boolean }>(
+    `/subsite-admin/self-operated/groups/${id}`,
+  )
+  return data
+}
+
+export async function bindSelfOperatedGroupAccounts(
+  id: number,
+  accountIds: number[],
+): Promise<SubsiteSelfOperatedGroupItem> {
+  const { data } = await apiClient.put<SubsiteSelfOperatedGroupItem>(
+    `/subsite-admin/self-operated/groups/${id}/accounts`,
+    { account_ids: accountIds },
+  )
+  return data
+}
+
+export async function listBonusCodes(params: {
+  page?: number
+  page_size?: number
+  status?: string
+  search?: string
+} = {}): Promise<SubsiteBonusCodeListResponse> {
+  const { data } = await apiClient.get<SubsiteBonusCodeListResponse>('/subsite-admin/self-operated/bonus-codes', {
+    params: {
+      page: params.page ?? 1,
+      page_size: params.page_size ?? 20,
+      ...(params.status ? { status: params.status } : {}),
+      ...(params.search ? { search: params.search } : {}),
+    },
+  })
+  return data
+}
+
+export async function issueBonusCodes(payload: {
+  count: number
+  amount_per_code: number
+  expires_at?: string | null
+  notes?: string
+}): Promise<SubsiteRedeemCodeItem[]> {
+  const { data } = await apiClient.post<SubsiteRedeemCodeItem[]>(
+    '/subsite-admin/self-operated/bonus-codes',
+    payload,
+  )
+  return data
+}
+
+export async function revokeBonusCode(id: number): Promise<SubsiteRedeemCodeItem> {
+  const { data } = await apiClient.post<SubsiteRedeemCodeItem>(
+    `/subsite-admin/self-operated/bonus-codes/${id}/revoke`,
+  )
+  return data
+}
+
+export async function listMyBonusWallets(): Promise<SubsiteBonusWalletView[]> {
+  const { data } = await apiClient.get<SubsiteBonusWalletView[]>('/user/subsite-bonus/wallets')
+  return data
+}
+
+export async function listMyBonusLedger(params: {
+  subsite_id?: number
+  page?: number
+  page_size?: number
+} = {}): Promise<PaginatedResponse<SubsiteBonusLedgerItem>> {
+  const { data } = await apiClient.get<PaginatedResponse<SubsiteBonusLedgerItem>>('/user/subsite-bonus/ledger', {
+    params: {
+      page: params.page ?? 1,
+      page_size: params.page_size ?? 20,
+      ...(params.subsite_id ? { subsite_id: params.subsite_id } : {}),
+    },
   })
   return data
 }
@@ -633,6 +929,21 @@ export const subsiteAdminAPI = {
   replyTicket,
   updateTicketStatus,
   escalateTicket,
+  getSelfOperatedOverview,
+  listSelfOperatedAccounts,
+  createSelfOperatedAccount,
+  updateSelfOperatedAccount,
+  deleteSelfOperatedAccount,
+  listSelfOperatedGroups,
+  createSelfOperatedGroup,
+  updateSelfOperatedGroup,
+  deleteSelfOperatedGroup,
+  bindSelfOperatedGroupAccounts,
+  listBonusCodes,
+  issueBonusCodes,
+  revokeBonusCode,
+  listMyBonusWallets,
+  listMyBonusLedger,
 }
 
 export default subsiteAdminAPI

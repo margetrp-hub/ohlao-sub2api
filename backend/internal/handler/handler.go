@@ -51,34 +51,35 @@ type AdminHandlers struct {
 
 // Handlers contains all HTTP handlers
 type Handlers struct {
-	Auth             *AuthHandler
-	User             *UserHandler
-	MCPOAuth         *MCPOAuthHandler
-	APIKey           *APIKeyHandler
-	Usage            *UsageHandler
-	Game             *GameHandler
-	Redeem           *RedeemHandler
-	Subscription     *SubscriptionHandler
-	Announcement     *AnnouncementHandler
-	ChannelMonitor   *ChannelMonitorUserHandler
-	ChannelMonitorV2 *ChannelMonitorV2Handler
-	Admin            *AdminHandlers
-	Gateway          *GatewayHandler
-	OpenAIGateway    *OpenAIGatewayHandler
-	Setting          *SettingHandler
-	Totp             *TotpHandler
-	Passkey          *PasskeyHandler
-	Payment          *PaymentHandler
-	PaymentWebhook   *PaymentWebhookHandler
-	AvailableChannel *AvailableChannelHandler
-	ModelPlaza       *ModelPlazaHandler
-	AsyncImage       *AsyncImageHandler
-	BatchImage       *BatchImageHandler
-	PersonalAPIKey   *UserPersonalAPIKeyHandler
-	Subsite          *SubsiteHandler
-	SubsiteAdmin     *SubsiteAdminHandler
-	Ticket           *TicketHandler
-	Team             *TeamHandler
+	Auth                *AuthHandler
+	User                *UserHandler
+	MCPOAuth            *MCPOAuthHandler
+	APIKey              *APIKeyHandler
+	Usage               *UsageHandler
+	Game                *GameHandler
+	Redeem              *RedeemHandler
+	Subscription        *SubscriptionHandler
+	Announcement        *AnnouncementHandler
+	ChannelMonitor      *ChannelMonitorUserHandler
+	ChannelMonitorV2    *ChannelMonitorV2Handler
+	Admin               *AdminHandlers
+	Gateway             *GatewayHandler
+	OpenAIGateway       *OpenAIGatewayHandler
+	Setting             *SettingHandler
+	Totp                *TotpHandler
+	Passkey             *PasskeyHandler
+	Payment             *PaymentHandler
+	PaymentWebhook      *PaymentWebhookHandler
+	AvailableChannel    *AvailableChannelHandler
+	ModelPlaza          *ModelPlazaHandler
+	AsyncImage          *AsyncImageHandler
+	BatchImage          *BatchImageHandler
+	PersonalAPIKey      *UserPersonalAPIKeyHandler
+	Subsite             *SubsiteHandler
+	SubsiteAdmin        *SubsiteAdminHandler
+	SubsiteSelfOperated *SubsiteSelfOperatedHandler
+	Ticket              *TicketHandler
+	Team                *TeamHandler
 }
 
 // BuildInfo contains build-time information

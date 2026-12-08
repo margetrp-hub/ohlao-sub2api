@@ -16,6 +16,9 @@ vi.mock('@/api', () => ({
   redeemAPI: { redeem, getHistory },
   authAPI: { getPublicSettings: vi.fn().mockResolvedValue({}) },
 }))
+vi.mock('@/api/subsiteAdmin', () => ({
+  listMyBonusWallets: vi.fn().mockResolvedValue([]),
+}))
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ user: { balance: 10, concurrency: 2 }, refreshUser }),
 }))
@@ -236,6 +239,16 @@ describe('RedeemView refresh after redemption', () => {
     expect(getHistory).toHaveBeenCalledOnce()
     expect(showSuccess).not.toHaveBeenCalled()
     expect(showWarning).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('displays subsite bonus wallet hint when redeeming a subsite_bonus code', async () => {
+    redeem.mockResolvedValue({ type: 'subsite_bonus', value: 15, message: 'Bonus applied' })
+    const wrapper = await submitCode()
+
+    expect(showSuccess).toHaveBeenCalledWith('redeem.codeRedeemSuccess')
+    expect(wrapper.text()).toContain('redeem.subsiteBonusAdded')
+    expect(wrapper.text()).toContain('redeem.subsiteBonusScopeHint')
     wrapper.unmount()
   })
 })

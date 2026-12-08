@@ -3,15 +3,28 @@ import { computed } from 'vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { groupColorStyle, platformMeta } from '../../lib/platforms'
 
-const props = defineProps<{ groupId?: number | string | null; name?: string | null; platform?: string | null; rate?: number | null; userRate?: number | null }>()
+const props = defineProps<{
+  groupId?: number | string | null
+  name?: string | null
+  platform?: string | null
+  rate?: number | null
+  userRate?: number | null
+  isSelfOperated?: boolean
+  selfOperatedFundingMode?: string | null
+}>()
 const platform = computed(() => platformMeta(props.platform))
 const effectiveRate = computed(() => props.userRate ?? props.rate)
+const selfOperatedTag = computed(() => {
+  if (!props.isSelfOperated) return ''
+  return props.selfOperatedFundingMode === 'bonus_only' ? '赠金自营' : '自营'
+})
 </script>
 
 <template>
   <span class="pearl-group-badge" :class="{ unassigned: !name }" :style="groupColorStyle(groupId, name)" :title="name ? `${platform.label} · ${name}` : '未分组'">
     <PlatformIcon v-if="platform.key !== 'unknown'" :platform="platform.iconPlatform" size="sm" aria-hidden="true" />
     <span>{{ name || '未分组' }}</span>
+    <small v-if="selfOperatedTag" class="pearl-group-rate">{{ selfOperatedTag }}</small>
     <small v-if="effectiveRate != null && Number.isFinite(effectiveRate)" class="pearl-group-rate"><s v-if="userRate != null && rate != null && userRate !== rate">{{ rate }}×</s>{{ effectiveRate }}×</small>
   </span>
 </template>

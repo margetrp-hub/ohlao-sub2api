@@ -75,14 +75,19 @@ type QuestActionResponse struct {
 }
 
 type PointsRedeemResponse struct {
-	RedeemID     string              `json:"redeemId"`
-	ItemID       string              `json:"itemId"`
-	Label        string              `json:"label"`
-	CostPoints   int64               `json:"costPoints"`
-	RewardUSD    float64             `json:"rewardUsd"`
-	BalanceDelta float64             `json:"balanceDelta"`
-	Points       int64               `json:"points"`
-	Engagement   *GameEngagementView `json:"engagement,omitempty"`
+	RedeemID         string              `json:"redeemId"`
+	ItemID           string              `json:"itemId"`
+	Label            string              `json:"label"`
+	Kind             string              `json:"kind"`
+	CostPoints       int64               `json:"costPoints"`
+	RewardUSD        float64             `json:"rewardUsd"`
+	BalanceDelta     float64             `json:"balanceDelta"`
+	GroupID          int64               `json:"groupId,omitempty"`
+	GroupName        string              `json:"groupName,omitempty"`
+	DurationHours    int                 `json:"durationHours,omitempty"`
+	GrantedExpiresAt *time.Time          `json:"grantedExpiresAt,omitempty"`
+	Points           int64               `json:"points"`
+	Engagement       *GameEngagementView `json:"engagement,omitempty"`
 }
 
 func gameWeekKey(now time.Time) string {
@@ -515,13 +520,14 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 	lockKeys := []string{"lottery:global:day:" + day, pointsUserLockKey(userID)}
 
 	var resp *PointsRedeemResponse
+	var grantedGroupID int64
 	err := s.pointsTransactionForKeys(ctx, lockKeys, func(db *dbent.Client) error {
 		policy, err := readLotteryPolicyTx(ctx, db)
 		if err != nil {
 			return err
 		}
 		if !policy.RedeemEnabled {
-			return infraerrors.Conflict("redeem_disabled", "积分直兑余额功能暂未开放")
+			return infraerrors.Conflict("redeem_disabled", "积分直兑功能暂未开放")
 		}
 		if subsiteID != nil && *subsiteID > 0 && !policy.AllowSubsiteUsers {
 			return infraerrors.Forbidden("lottery_subsite_disabled", "当前分站暂未开放积分直兑")
@@ -536,6 +542,7 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 		if picked == nil {
 			return infraerrors.BadRequest("INVALID_REDEEM_ITEM", "兑换档位不存在或已下线")
 		}
+		itemKind := normalizePointsRedeemKind(picked.Kind)
 
 		accountID, err := pointsUserAccount(ctx, db, userID, true)
 		if err != nil {
@@ -553,7 +560,7 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 			return infraerrors.Conflict("redeem_daily_limit", fmt.Sprintf("今日积分直兑已达上限（%d 次）", policy.RedeemDailyLimit))
 		}
 
-		if policy.DailyBudgetUSD > 0 {
+		if itemKind == PointsRedeemKindBalance && policy.DailyBudgetUSD > 0 {
 			todayLotteryUSD, _, err := readLotteryDailyGlobalStatsTx(ctx, db, day)
 			if err != nil {
 				return err
@@ -574,47 +581,83 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 		}
 
 		redeemID := uuid.NewString()
-		if _, err := db.ExecContext(ctx,
-			`INSERT INTO user_points_entries(id, account_id, type, points, reference_key, note) VALUES($1, $2, 'points_redeem', $3, $4, $5)`,
-			uuid.NewString(), accountID, -picked.CostPoints, "redeem:"+redeemID, fmt.Sprintf("积分直兑 %s ($%.2f)", picked.Label, picked.RewardUSD),
-		); err != nil {
-			return err
-		}
-
-		res, err := db.ExecContext(ctx,
-			`UPDATE users SET balance = balance + $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL AND status = 'active'`,
-			picked.RewardUSD, userID,
-		)
-		if err != nil {
-			return err
-		}
-		affected, _ := res.RowsAffected()
-		if affected == 0 {
-			return infraerrors.Forbidden("POINTS_USER_DISABLED", "账号状态异常，无法发放余额")
-		}
-
-		var codeBuf [12]byte
-		if _, err := rand.Read(codeBuf[:]); err != nil {
-			return err
-		}
-		ledgerCode := "PTS-" + strings.ToUpper(hex.EncodeToString(codeBuf[:]))
-		nowUTC := time.Now().UTC()
-		if _, err := db.ExecContext(ctx,
-			`INSERT INTO redeem_codes (code, type, value, status, used_by, used_at, notes, created_at) VALUES ($1, $2, $3, 'used', $4, $5, $6, $5)`,
-			ledgerCode, AdjustmentTypeAdminBalance, picked.RewardUSD, userID, nowUTC, fmt.Sprintf("积分直兑余额(%s): %s", redeemID[:8], picked.Label),
-		); err != nil {
-			return err
-		}
-
 		var subArg any
 		if subsiteID != nil && *subsiteID > 0 {
 			subArg = *subsiteID
 		}
-		if _, err := db.ExecContext(ctx,
-			`INSERT INTO user_points_redemptions(id, user_id, subsite_id, item_id, cost_points, reward_usd, day) VALUES($1, $2, $3, $4, $5, $6, $7::date)`,
-			redeemID, userID, subArg, picked.ID, picked.CostPoints, picked.RewardUSD, day,
-		); err != nil {
-			return err
+
+		var rewardUSD float64
+		var groupID int64
+		var groupName string
+		var durationHours int
+		var grantedExpiresAt *time.Time
+
+		switch itemKind {
+		case PointsRedeemKindSubscriptionPass:
+			passNote := fmt.Sprintf("积分直兑(%s): %s (+%d小时)", redeemID[:8], picked.Label, picked.DurationHours)
+			gName, expAt, grantErr := grantSubscriptionPassTx(ctx, db, userID, picked.GroupID, picked.DurationHours, passNote)
+			if grantErr != nil {
+				return grantErr
+			}
+			if _, err := db.ExecContext(ctx,
+				`INSERT INTO user_points_entries(id, account_id, type, points, reference_key, note) VALUES($1, $2, 'points_redeem', $3, $4, $5)`,
+				uuid.NewString(), accountID, -picked.CostPoints, "redeem:"+redeemID, fmt.Sprintf("积分兑换 %s (%s +%d小时)", picked.Label, gName, picked.DurationHours),
+			); err != nil {
+				return err
+			}
+			if _, err := db.ExecContext(ctx,
+				`INSERT INTO user_points_redemptions(id, user_id, subsite_id, item_id, cost_points, reward_usd, kind, group_id, duration_hours, granted_expires_at, day) VALUES($1, $2, $3, $4, $5, 0, $6, $7, $8, $9, $10::date)`,
+				redeemID, userID, subArg, picked.ID, picked.CostPoints, PointsRedeemKindSubscriptionPass, picked.GroupID, picked.DurationHours, expAt, day,
+			); err != nil {
+				return err
+			}
+			groupID = picked.GroupID
+			groupName = gName
+			durationHours = picked.DurationHours
+			expCopy := expAt
+			grantedExpiresAt = &expCopy
+			grantedGroupID = picked.GroupID
+
+		default: // PointsRedeemKindBalance
+			if _, err := db.ExecContext(ctx,
+				`INSERT INTO user_points_entries(id, account_id, type, points, reference_key, note) VALUES($1, $2, 'points_redeem', $3, $4, $5)`,
+				uuid.NewString(), accountID, -picked.CostPoints, "redeem:"+redeemID, fmt.Sprintf("积分直兑 %s ($%.2f)", picked.Label, picked.RewardUSD),
+			); err != nil {
+				return err
+			}
+
+			res, err := db.ExecContext(ctx,
+				`UPDATE users SET balance = balance + $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL AND status = 'active'`,
+				picked.RewardUSD, userID,
+			)
+			if err != nil {
+				return err
+			}
+			affected, _ := res.RowsAffected()
+			if affected == 0 {
+				return infraerrors.Forbidden("POINTS_USER_DISABLED", "账号状态异常，无法发放余额")
+			}
+
+			var codeBuf [12]byte
+			if _, err := rand.Read(codeBuf[:]); err != nil {
+				return err
+			}
+			ledgerCode := "PTS-" + strings.ToUpper(hex.EncodeToString(codeBuf[:]))
+			nowUTC := time.Now().UTC()
+			if _, err := db.ExecContext(ctx,
+				`INSERT INTO redeem_codes (code, type, value, status, used_by, used_at, notes, created_at) VALUES ($1, $2, $3, 'used', $4, $5, $6, $5)`,
+				ledgerCode, AdjustmentTypeAdminBalance, picked.RewardUSD, userID, nowUTC, fmt.Sprintf("积分直兑余额(%s): %s", redeemID[:8], picked.Label),
+			); err != nil {
+				return err
+			}
+
+			if _, err := db.ExecContext(ctx,
+				`INSERT INTO user_points_redemptions(id, user_id, subsite_id, item_id, cost_points, reward_usd, kind, day) VALUES($1, $2, $3, $4, $5, $6, $7, $8::date)`,
+				redeemID, userID, subArg, picked.ID, picked.CostPoints, picked.RewardUSD, PointsRedeemKindBalance, day,
+			); err != nil {
+				return err
+			}
+			rewardUSD = picked.RewardUSD
 		}
 
 		newPoints, err := pointsBalance(ctx, db, accountID)
@@ -626,20 +669,29 @@ func (s *UsageService) RedeemPointsForBalance(ctx context.Context, userID int64,
 			return err
 		}
 		resp = &PointsRedeemResponse{
-			RedeemID:     redeemID,
-			ItemID:       picked.ID,
-			Label:        picked.Label,
-			CostPoints:   picked.CostPoints,
-			RewardUSD:    picked.RewardUSD,
-			BalanceDelta: picked.RewardUSD,
-			Points:       newPoints,
-			Engagement:   eng,
+			RedeemID:         redeemID,
+			ItemID:           picked.ID,
+			Label:            picked.Label,
+			Kind:             itemKind,
+			CostPoints:       picked.CostPoints,
+			RewardUSD:        rewardUSD,
+			BalanceDelta:     rewardUSD,
+			GroupID:          groupID,
+			GroupName:        groupName,
+			DurationHours:    durationHours,
+			GrantedExpiresAt: grantedExpiresAt,
+			Points:           newPoints,
+			Engagement:       eng,
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	s.invalidateUsageCaches(ctx, userID, true)
+	if grantedGroupID > 0 {
+		s.invalidateSubscriptionCaches(ctx, userID, grantedGroupID)
+	} else {
+		s.invalidateUsageCaches(ctx, userID, true)
+	}
 	return resp, nil
 }

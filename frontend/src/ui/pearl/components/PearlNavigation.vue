@@ -6,7 +6,7 @@ const prefetchedPaths = new Set<string>()
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Layers3, ChevronDown, ChevronRight, UserRound, KeyRound, LogOut, X, BookOpen, Languages, ShieldCheck, CreditCard, Network, Gift } from '@lucide/vue'
+import { Layers3, ChevronDown, ChevronRight, UserRound, KeyRound, LogOut, X, BookOpen, Languages, ShieldCheck, CreditCard, Network, Gift, Globe } from '@lucide/vue'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogClose, DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from 'reka-ui'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -53,6 +53,7 @@ function groupIcon(group: PearlNavigationGroup) {
   if (group.id === 'resources-menu' || group.id === 'models-menu') return Network
   if (group.id === 'affiliate-menu' || group.id === 'activities-menu') return Gift
   if (group.id === 'workspace-tools-menu') return Layers3
+  if (group.id === 'subsite-menu') return Globe
   return CreditCard
 }
 watch([activeItem, sections], ([active, currentSections]) => {

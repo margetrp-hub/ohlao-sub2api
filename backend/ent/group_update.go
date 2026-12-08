@@ -1280,6 +1280,47 @@ func (_u *GroupUpdate) AddProfitSafetyBuffer(v float64) *GroupUpdate {
 	return _u
 }
 
+// SetSubsiteID sets the "subsite_id" field.
+func (_u *GroupUpdate) SetSubsiteID(v int64) *GroupUpdate {
+	_u.mutation.ResetSubsiteID()
+	_u.mutation.SetSubsiteID(v)
+	return _u
+}
+
+// SetNillableSubsiteID sets the "subsite_id" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableSubsiteID(v *int64) *GroupUpdate {
+	if v != nil {
+		_u.SetSubsiteID(*v)
+	}
+	return _u
+}
+
+// AddSubsiteID adds value to the "subsite_id" field.
+func (_u *GroupUpdate) AddSubsiteID(v int64) *GroupUpdate {
+	_u.mutation.AddSubsiteID(v)
+	return _u
+}
+
+// ClearSubsiteID clears the value of the "subsite_id" field.
+func (_u *GroupUpdate) ClearSubsiteID() *GroupUpdate {
+	_u.mutation.ClearSubsiteID()
+	return _u
+}
+
+// SetSelfOperatedFundingMode sets the "self_operated_funding_mode" field.
+func (_u *GroupUpdate) SetSelfOperatedFundingMode(v string) *GroupUpdate {
+	_u.mutation.SetSelfOperatedFundingMode(v)
+	return _u
+}
+
+// SetNillableSelfOperatedFundingMode sets the "self_operated_funding_mode" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableSelfOperatedFundingMode(v *string) *GroupUpdate {
+	if v != nil {
+		_u.SetSelfOperatedFundingMode(*v)
+	}
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *GroupUpdate) AddAPIKeyIDs(ids ...int64) *GroupUpdate {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -1608,6 +1649,11 @@ func (_u *GroupUpdate) check() error {
 	if v, ok := _u.mutation.MaxReasoningEffortOverLimit(); ok {
 		if err := group.MaxReasoningEffortOverLimitValidator(v); err != nil {
 			return &ValidationError{Name: "max_reasoning_effort_over_limit", err: fmt.Errorf(`ent: validator failed for field "Group.max_reasoning_effort_over_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SelfOperatedFundingMode(); ok {
+		if err := group.SelfOperatedFundingModeValidator(v); err != nil {
+			return &ValidationError{Name: "self_operated_funding_mode", err: fmt.Errorf(`ent: validator failed for field "Group.self_operated_funding_mode": %w`, err)}
 		}
 	}
 	return nil
@@ -1993,6 +2039,18 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedProfitSafetyBuffer(); ok {
 		_spec.AddField(group.FieldProfitSafetyBuffer, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.SubsiteID(); ok {
+		_spec.SetField(group.FieldSubsiteID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSubsiteID(); ok {
+		_spec.AddField(group.FieldSubsiteID, field.TypeInt64, value)
+	}
+	if _u.mutation.SubsiteIDCleared() {
+		_spec.ClearField(group.FieldSubsiteID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.SelfOperatedFundingMode(); ok {
+		_spec.SetField(group.FieldSelfOperatedFundingMode, field.TypeString, value)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -3551,6 +3609,47 @@ func (_u *GroupUpdateOne) AddProfitSafetyBuffer(v float64) *GroupUpdateOne {
 	return _u
 }
 
+// SetSubsiteID sets the "subsite_id" field.
+func (_u *GroupUpdateOne) SetSubsiteID(v int64) *GroupUpdateOne {
+	_u.mutation.ResetSubsiteID()
+	_u.mutation.SetSubsiteID(v)
+	return _u
+}
+
+// SetNillableSubsiteID sets the "subsite_id" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableSubsiteID(v *int64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetSubsiteID(*v)
+	}
+	return _u
+}
+
+// AddSubsiteID adds value to the "subsite_id" field.
+func (_u *GroupUpdateOne) AddSubsiteID(v int64) *GroupUpdateOne {
+	_u.mutation.AddSubsiteID(v)
+	return _u
+}
+
+// ClearSubsiteID clears the value of the "subsite_id" field.
+func (_u *GroupUpdateOne) ClearSubsiteID() *GroupUpdateOne {
+	_u.mutation.ClearSubsiteID()
+	return _u
+}
+
+// SetSelfOperatedFundingMode sets the "self_operated_funding_mode" field.
+func (_u *GroupUpdateOne) SetSelfOperatedFundingMode(v string) *GroupUpdateOne {
+	_u.mutation.SetSelfOperatedFundingMode(v)
+	return _u
+}
+
+// SetNillableSelfOperatedFundingMode sets the "self_operated_funding_mode" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableSelfOperatedFundingMode(v *string) *GroupUpdateOne {
+	if v != nil {
+		_u.SetSelfOperatedFundingMode(*v)
+	}
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *GroupUpdateOne) AddAPIKeyIDs(ids ...int64) *GroupUpdateOne {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -3892,6 +3991,11 @@ func (_u *GroupUpdateOne) check() error {
 	if v, ok := _u.mutation.MaxReasoningEffortOverLimit(); ok {
 		if err := group.MaxReasoningEffortOverLimitValidator(v); err != nil {
 			return &ValidationError{Name: "max_reasoning_effort_over_limit", err: fmt.Errorf(`ent: validator failed for field "Group.max_reasoning_effort_over_limit": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.SelfOperatedFundingMode(); ok {
+		if err := group.SelfOperatedFundingModeValidator(v); err != nil {
+			return &ValidationError{Name: "self_operated_funding_mode", err: fmt.Errorf(`ent: validator failed for field "Group.self_operated_funding_mode": %w`, err)}
 		}
 	}
 	return nil
@@ -4294,6 +4398,18 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedProfitSafetyBuffer(); ok {
 		_spec.AddField(group.FieldProfitSafetyBuffer, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.SubsiteID(); ok {
+		_spec.SetField(group.FieldSubsiteID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSubsiteID(); ok {
+		_spec.AddField(group.FieldSubsiteID, field.TypeInt64, value)
+	}
+	if _u.mutation.SubsiteIDCleared() {
+		_spec.ClearField(group.FieldSubsiteID, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.SelfOperatedFundingMode(); ok {
+		_spec.SetField(group.FieldSelfOperatedFundingMode, field.TypeString, value)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{
