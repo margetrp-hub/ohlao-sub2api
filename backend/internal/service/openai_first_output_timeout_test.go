@@ -208,13 +208,13 @@ func TestOpenAIFirstOutputTimeoutScalesWithPayloadSize(t *testing.T) {
 	require.Equal(t, 120*time.Second, svc.openAIFirstOutputTimeoutForRequest("", openAIFirstOutputMediumPayloadBytes))
 	require.Equal(t, 180*time.Second, svc.openAIFirstOutputTimeoutForRequest("high", openAIFirstOutputMediumPayloadBytes))
 
-	// 大上下文 (>=160KB)：180s / 高 effort 240s。
-	require.Equal(t, 180*time.Second, svc.openAIFirstOutputTimeoutForRequest("medium", openAIFirstOutputLargePayloadBytes))
-	require.Equal(t, 240*time.Second, svc.openAIFirstOutputTimeoutForRequest("xhigh", openAIFirstOutputLargePayloadBytes))
+	// 大上下文 (>=160KB)：150s / 高 effort 210s。
+	require.Equal(t, 150*time.Second, svc.openAIFirstOutputTimeoutForRequest("medium", openAIFirstOutputLargePayloadBytes))
+	require.Equal(t, 210*time.Second, svc.openAIFirstOutputTimeoutForRequest("xhigh", openAIFirstOutputLargePayloadBytes))
 
-	// 超大上下文 (>=400KB)：270s / 高 effort 360s。
-	require.Equal(t, 270*time.Second, svc.openAIFirstOutputTimeoutForRequest("", openAIFirstOutputHugePayloadBytes))
-	require.Equal(t, 360*time.Second, svc.openAIFirstOutputTimeoutForRequest("max", openAIFirstOutputHugePayloadBytes))
+	// 超大上下文 (>=400KB)：210s / 高 effort 270s。
+	require.Equal(t, 210*time.Second, svc.openAIFirstOutputTimeoutForRequest("", openAIFirstOutputHugePayloadBytes))
+	require.Equal(t, 270*time.Second, svc.openAIFirstOutputTimeoutForRequest("max", openAIFirstOutputHugePayloadBytes))
 
 	// 若人工配置本身高于档位下限，不缩水。
 	highCfgSvc := &OpenAIGatewayService{cfg: &config.Config{Gateway: config.GatewayConfig{
@@ -222,8 +222,21 @@ func TestOpenAIFirstOutputTimeoutScalesWithPayloadSize(t *testing.T) {
 		OpenAIHighEffortFirstOutputTimeoutSeconds: 400,
 	}}}
 	require.Equal(t, 220*time.Second, highCfgSvc.openAIFirstOutputTimeoutForRequest("", openAIFirstOutputLargePayloadBytes))
-	require.Equal(t, 270*time.Second, highCfgSvc.openAIFirstOutputTimeoutForRequest("", openAIFirstOutputHugePayloadBytes))
+	require.Equal(t, 220*time.Second, highCfgSvc.openAIFirstOutputTimeoutForRequest("", openAIFirstOutputHugePayloadBytes))
 	require.Equal(t, 400*time.Second, highCfgSvc.openAIFirstOutputTimeoutForRequest("high", openAIFirstOutputHugePayloadBytes))
+
+	// 非流式普通链路响应头兜底 & 跨切号总预算封顶（防止拖爆客户端 599s 超时）。
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	require.Equal(t, 150*time.Second, svc.openAINonStreamResponseHeaderTimeout(c, "", 1024))
+	require.Equal(t, 270*time.Second, svc.openAINonStreamResponseHeaderTimeout(c, "high", openAIFirstOutputHugePayloadBytes))
+	c.Set(openAIFirstOutputBudgetOriginContextKey, time.Now().Add(-300*time.Second))
+	clamped := svc.clampOpenAIFirstOutputTimeoutToRequestBudget(c, 210*time.Second)
+	require.LessOrEqual(t, clamped, 61*time.Second)
+	require.GreaterOrEqual(t, clamped, 55*time.Second)
+	c.Set(openAIFirstOutputBudgetOriginContextKey, time.Now().Add(-400*time.Second))
+	require.Equal(t, 30*time.Second, svc.clampOpenAIFirstOutputTimeoutToRequestBudget(c, 210*time.Second))
 
 	// 禁用配置 (=0) 始终返回 0。
 	disabledSvc := &OpenAIGatewayService{cfg: &config.Config{Gateway: config.GatewayConfig{

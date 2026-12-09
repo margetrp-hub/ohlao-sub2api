@@ -254,7 +254,7 @@ func (s *OpenAIGatewayService) synthesizeRawChatSSEFromNonStreaming(
 		usage = parsedUsage
 	}
 
-	respBody = applyRawChatCompletionsReasoningCompatResponse(account, respBody)
+	respBody = applyRawChatCompletionsReasoningCompatResponse(account, upstreamModel, respBody)
 	var ccResp apicompat.ChatCompletionsResponse
 	if err := json.Unmarshal(respBody, &ccResp); err != nil {
 		writeChatCompletionsError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
@@ -314,6 +314,7 @@ func (s *OpenAIGatewayService) synthesizeRawChatSSEFromNonStreaming(
 func (s *OpenAIGatewayService) synthesizeResponsesSSEFromNonStreamingChat(
 	c *gin.Context,
 	resp *http.Response,
+	account *Account,
 	originalModel string,
 	customTools map[string]bool,
 	functionTools map[string]bool,
@@ -326,7 +327,7 @@ func (s *OpenAIGatewayService) synthesizeResponsesSSEFromNonStreamingChat(
 	startTime time.Time,
 ) (*OpenAIForwardResult, error) {
 	requestID := resp.Header.Get("x-request-id")
-	ccResp, usage, err := s.readCCUpstreamJSONResponse(c, resp, writeOpenAIResponsesFallbackError)
+	ccResp, usage, err := s.readCCUpstreamJSONResponse(c, resp, account, upstreamModel, writeOpenAIResponsesFallbackError)
 	if err != nil {
 		return nil, err
 	}

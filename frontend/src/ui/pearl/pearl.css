@@ -89,12 +89,18 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-shell :is(button,a,summary,[role='tab'],[role='button']), .pearl-ui :is(button,a,summary,[role='tab'],[role='button']) { touch-action: manipulation; }
 .pearl-shell :where(button:not(:disabled)), .pearl-ui :where(button:not(:disabled)) { transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 90ms ease; }
 .pearl-shell :where(button:not(:disabled)):active, .pearl-ui :where(button:not(:disabled)):active { transform: scale(0.985); }
+.pearl-route-stage { width: 100%; min-width: 0; animation: pearl-view-enter 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes pearl-view-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .pearl-view-enter-active { transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1); }
 .pearl-view-leave-active { transition: opacity 100ms ease-in; }
 .pearl-view-enter-from { opacity: 0; transform: translateY(5px); }
 .pearl-view-leave-to { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .pearl-shell :where(button:not(:disabled)):active, .pearl-ui :where(button:not(:disabled)):active { transform: none; }
+  .pearl-route-stage { animation: none; }
   .pearl-view-enter-active, .pearl-view-leave-active { transition: none; }
   .pearl-view-enter-from, .pearl-view-leave-to { transform: none; }
 }
@@ -148,6 +154,7 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-shell:has(.game-frame, .studio-shell) .pearl-header { backdrop-filter: none; background: var(--surface); }
 .pearl-shell:has(.game-frame) > .pearl-content { display: flex; flex-direction: column; height: 100dvh; min-height: 100dvh; overflow: hidden; }
 .pearl-shell:has(.game-frame) > .pearl-content > .pearl-main { flex: 1 1 auto; min-height: 0; max-width: none; padding: 0; display: flex; flex-direction: column; }
+.pearl-shell:has(.game-frame) > .pearl-content > .pearl-main > .pearl-route-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .pearl-header-context, .pearl-header-tools, .pearl-breadcrumb, .pearl-appearance { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pearl-header-context { flex: 1 1 auto; }
 .pearl-header-tools { flex: 0 1 auto; max-width: min(700px, 68vw); justify-content: flex-end; margin-left: auto; }

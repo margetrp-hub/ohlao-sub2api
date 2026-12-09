@@ -1297,3 +1297,97 @@ func TestExecuteSubscriptionFulfillmentDoesNotDuplicateWorkAfterLegacySuccessAud
 
 var _ AffiliateRepository = (*paymentFulfillmentAffiliateRepoStub)(nil)
 var _ SettingRepository = (*paymentFulfillmentSettingRepoStub)(nil)
+
+// Reproduces a production incident: the order expired locally, the user then
+// paid on EasyPay's still-open cashier, and the verified success callback
+// arrived six minutes after expiry. It was dropped and never credited.
+func TestPaymentNotificationRecoversOrderPaidLongAfterExpiry(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	ensurePaymentAuditOrderActionUniqueIndex(t, ctx, client)
+	expiredAt := time.Now().Add(-6 * time.Minute)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusExpired, expiredAt)
+	order, err := client.PaymentOrder.UpdateOneID(order.ID).
+		SetOrderType(payment.OrderTypeBalance).
+		ClearPlanID().
+		ClearSubscriptionGroupID().
+		ClearSubscriptionDays().
+		ClearPaidAt().
+		SetUpdatedAt(expiredAt).
+		Save(ctx)
+	require.NoError(t, err)
+
+	credited := 0.0
+	userRepo := &mockUserRepo{getByIDUser: &User{ID: order.UserID, Balance: 0}}
+	userRepo.updateBalanceFn = func(_ context.Context, _ int64, amount float64) error {
+		credited += amount
+		return nil
+	}
+	redeemService := NewRedeemService(&paymentFulfillmentRedeemRepo{}, userRepo, nil, &paymentFulfillmentRedeemCacheStub{}, nil, client, nil, nil)
+	svc := &PaymentService{entClient: client, redeemService: redeemService, userRepo: userRepo}
+
+	err = svc.HandlePaymentNotification(ctx, &payment.PaymentNotification{
+		TradeNo: "easypay-late-trade",
+		OrderID: order.OutTradeNo,
+		Amount:  order.PayAmount,
+		Status:  payment.NotificationStatusSuccess,
+	}, payment.TypeAlipay)
+	require.NoError(t, err)
+
+	require.InDelta(t, order.Amount, credited, 1e-8, "a verified payment must be credited however late it arrives")
+	reloaded, err := client.PaymentOrder.Get(ctx, order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusCompleted, reloaded.Status)
+	require.Equal(t, "easypay-late-trade", reloaded.PaymentTradeNo)
+}
+
+func TestEnsurePaymentRedeemCodeSubsiteBindsSubsiteID(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	_, err := client.ExecContext(ctx, `ALTER TABLE payment_orders ADD COLUMN subsite_id BIGINT`)
+	require.NoError(t, err)
+	_, err = client.ExecContext(ctx, `ALTER TABLE redeem_codes ADD COLUMN subsite_id BIGINT`)
+	require.NoError(t, err)
+
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPaid, time.Now())
+	_, err = client.ExecContext(ctx, `UPDATE payment_orders SET subsite_id = ? WHERE id = ?`, 2, order.ID)
+	require.NoError(t, err)
+
+	rc, err := client.RedeemCode.Create().
+		SetCode(order.RechargeCode).
+		SetType(RedeemTypeBalance).
+		SetValue(order.Amount).
+		SetStatus(StatusUnused).
+		Save(ctx)
+	require.NoError(t, err)
+
+	svc := &PaymentService{entClient: client}
+	require.NoError(t, svc.ensurePaymentRedeemCodeSubsite(ctx, order, rc.ID))
+
+	rows, err := client.QueryContext(ctx, `SELECT COALESCE(subsite_id, 0) FROM redeem_codes WHERE id = ?`, rc.ID)
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	require.True(t, rows.Next())
+	var boundSubsiteID int64
+	require.NoError(t, rows.Scan(&boundSubsiteID))
+	require.Equal(t, int64(2), boundSubsiteID, "subsite payment order must stamp subsite_id onto its PAY-* redeem code")
+
+	// Main-site order (subsite_id IS NULL) must leave redeem_codes.subsite_id untouched (NULL).
+	mainOrder := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPaid, time.Now())
+	mainRC, err := client.RedeemCode.Create().
+		SetCode(mainOrder.RechargeCode).
+		SetType(RedeemTypeBalance).
+		SetValue(mainOrder.Amount).
+		SetStatus(StatusUnused).
+		Save(ctx)
+	require.NoError(t, err)
+	require.NoError(t, svc.ensurePaymentRedeemCodeSubsite(ctx, mainOrder, mainRC.ID))
+
+	mainRows, err := client.QueryContext(ctx, `SELECT COALESCE(subsite_id, 0) FROM redeem_codes WHERE id = ?`, mainRC.ID)
+	require.NoError(t, err)
+	defer func() { _ = mainRows.Close() }()
+	require.True(t, mainRows.Next())
+	var mainSubsiteID int64
+	require.NoError(t, mainRows.Scan(&mainSubsiteID))
+	require.Equal(t, int64(0), mainSubsiteID)
+}

@@ -128,7 +128,7 @@ func TestSynthesizeResponsesSSEFromNonStreamingChat_TextAndToolCalls(t *testing.
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(jsonBody)),
 		}
-		res, err := svc.synthesizeResponsesSSEFromNonStreamingChat(c, resp, "deepseek-v4-1-flash-1017", nil, map[string]bool{"read_file": true}, false, nil, "deepseek-v4-1-flash-1017", "deepseek-ai-deepseek-v4-1-flash-1017", nil, nil, time.Now())
+		res, err := svc.synthesizeResponsesSSEFromNonStreamingChat(c, resp, nil, "deepseek-v4-1-flash-1017", nil, map[string]bool{"read_file": true}, false, nil, "deepseek-v4-1-flash-1017", "deepseek-ai-deepseek-v4-1-flash-1017", nil, nil, time.Now())
 		require.NoError(t, err)
 		require.NotNil(t, res)
 		require.True(t, res.Stream)
@@ -157,7 +157,7 @@ func TestSynthesizeResponsesSSEFromNonStreamingChat_TextAndToolCalls(t *testing.
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(jsonBody)),
 		}
-		res, err := svc.synthesizeResponsesSSEFromNonStreamingChat(c, resp, "deepseek-v4-1-flash-1017", nil, map[string]bool{"read_file": true}, false, nil, "deepseek-v4-1-flash-1017", "deepseek-ai-deepseek-v4-1-flash-1017", nil, nil, time.Now())
+		res, err := svc.synthesizeResponsesSSEFromNonStreamingChat(c, resp, nil, "deepseek-v4-1-flash-1017", nil, map[string]bool{"read_file": true}, false, nil, "deepseek-v4-1-flash-1017", "deepseek-ai-deepseek-v4-1-flash-1017", nil, nil, time.Now())
 		require.NoError(t, err)
 		require.NotNil(t, res)
 

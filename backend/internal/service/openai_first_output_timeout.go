@@ -35,14 +35,25 @@ const (
 	openAIFirstOutputProductionBaseMinSeconds = 30
 
 	openAIFirstOutputMediumMinSeconds = 120
-	openAIFirstOutputLargeMinSeconds  = 180
-	openAIFirstOutputHugeMinSeconds   = 270
+	openAIFirstOutputLargeMinSeconds  = 150
+	openAIFirstOutputHugeMinSeconds   = 210
 
 	openAIFirstOutputHighEffortMediumMinSeconds = 180
-	openAIFirstOutputHighEffortLargeMinSeconds  = 240
-	openAIFirstOutputHighEffortHugeMinSeconds   = 360
+	openAIFirstOutputHighEffortLargeMinSeconds  = 210
+	openAIFirstOutputHighEffortHugeMinSeconds   = 270
+
+	// 非流式普通链路（/v1/chat/completions 及非流式 /v1/responses）的响应头等待兜底，
+	// 防止 OpenAIResponseHeaderTimeout=0 遇到上游黑洞卡死拖满客户端 599s 超时。
+	openAINonStreamHeaderMinSeconds = 150
+	openAINonStreamHeaderMaxSeconds = 270
+
+	// 单次请求跨多次 failover 切号的首字/响应头累计总预算上限（远低于客户端 599s 超时），
+	// 每次切号至少保留 30s 尝试窗口。
+	openAIFirstOutputTotalBudgetSeconds  = 360
+	openAIFirstOutputRetryFloorSeconds   = 30
 
 	openAIFirstOutputRequestBodyBytesContextKey = "openai_first_output_request_body_bytes"
+	openAIFirstOutputBudgetOriginContextKey     = "openai_first_output_budget_origin"
 )
 
 var (
@@ -324,6 +335,63 @@ func (s *OpenAIGatewayService) openAIFirstOutputTimeoutForRequest(reasoningEffor
 		}
 	}
 	return time.Duration(seconds) * time.Second
+}
+
+// clampOpenAIFirstOutputTimeoutToRequestBudget 将单次尝试超时收敛到单请求总首字预算内，
+// 避免连续切号时每次都叠加 180s~270s 顶爆客户端 599s 超时。
+func (s *OpenAIGatewayService) clampOpenAIFirstOutputTimeoutToRequestBudget(c *gin.Context, timeout time.Duration) time.Duration {
+	if timeout <= 0 || c == nil || s == nil || s.cfg == nil {
+		return timeout
+	}
+	if s.cfg.Gateway.OpenAIFirstOutputTimeoutSeconds < openAIFirstOutputProductionBaseMinSeconds {
+		return timeout
+	}
+	origin := time.Now()
+	if raw, ok := c.Get(openAIFirstOutputBudgetOriginContextKey); ok {
+		if ts, ok := raw.(time.Time); ok && !ts.IsZero() {
+			origin = ts
+		}
+	} else {
+		c.Set(openAIFirstOutputBudgetOriginContextKey, origin)
+	}
+	totalBudget := time.Duration(openAIFirstOutputTotalBudgetSeconds) * time.Second
+	if totalBudget < timeout {
+		totalBudget = timeout
+	}
+	remaining := totalBudget - time.Since(origin)
+	retryFloor := time.Duration(openAIFirstOutputRetryFloorSeconds) * time.Second
+	if remaining < retryFloor {
+		remaining = retryFloor
+	}
+	if timeout > remaining {
+		return remaining
+	}
+	return timeout
+}
+
+// openAINonStreamResponseHeaderTimeout 计算 OpenAI 非流式普通链路的响应头等待上限。
+// 若管理员显式配置了 OpenAIResponseHeaderTimeout 则优先遵循传输层配置；
+// 否则在生产首字超时基线启用时提供 150s~270s 兜底，防止上游黑洞导致无限死等。
+func (s *OpenAIGatewayService) openAINonStreamResponseHeaderTimeout(c *gin.Context, reasoningEffort string, requestBodyBytes int) time.Duration {
+	if s == nil || s.cfg == nil {
+		return 0
+	}
+	if s.cfg.Gateway.OpenAIResponseHeaderTimeout > 0 {
+		return 0
+	}
+	if s.cfg.Gateway.OpenAIFirstOutputTimeoutSeconds < openAIFirstOutputProductionBaseMinSeconds {
+		return 0
+	}
+	timeout := s.openAIFirstOutputTimeoutForRequest(reasoningEffort, requestBodyBytes)
+	minTimeout := time.Duration(openAINonStreamHeaderMinSeconds) * time.Second
+	maxTimeout := time.Duration(openAINonStreamHeaderMaxSeconds) * time.Second
+	if timeout < minTimeout {
+		timeout = minTimeout
+	}
+	if timeout > maxTimeout {
+		timeout = maxTimeout
+	}
+	return s.clampOpenAIFirstOutputTimeoutToRequestBudget(c, timeout)
 }
 
 // newOpenAIFirstOutputTimeoutError records the timeout as an upstream attempt

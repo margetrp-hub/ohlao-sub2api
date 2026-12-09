@@ -189,17 +189,13 @@ func expectedNotificationProviderKey(registry *payment.Registry, orderPaymentTyp
 func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, tradeNo string, paid float64, pk string) error {
 	previousStatus := o.Status
 	now := time.Now()
-	grace := now.Add(-paymentGraceMinutes * time.Minute)
+	// A verified success notification means the money has already moved, so
+	// an expired order is recovered no matter how long ago it expired, the
+	// same as a cancelled one. Gateways such as EasyPay keep the hosted
+	// cashier open after our local expiry, so late payments are normal.
 	c, err := s.entClient.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(o.ID),
-		paymentorder.Or(
-			paymentorder.StatusEQ(OrderStatusPending),
-			paymentorder.StatusEQ(OrderStatusCancelled),
-			paymentorder.And(
-				paymentorder.StatusEQ(OrderStatusExpired),
-				paymentorder.UpdatedAtGTE(grace),
-			),
-		),
+		paymentorder.StatusIn(OrderStatusPending, OrderStatusCancelled, OrderStatusExpired),
 	).SetStatus(OrderStatusPaid).SetPayAmount(paid).SetPaymentTradeNo(tradeNo).SetPaidAt(now).ClearFailedAt().ClearFailedReason().Save(ctx)
 	if err != nil {
 		return fmt.Errorf("update to PAID: %w", err)
@@ -235,18 +231,6 @@ func (s *PaymentService) alreadyProcessed(ctx context.Context, o *dbent.PaymentO
 		return nil
 	case OrderStatusFailed, OrderStatusPaid, OrderStatusRecharging:
 		return s.executeFulfillment(ctx, o.ID)
-	case OrderStatusExpired:
-		slog.Warn("webhook payment success for expired order beyond grace period",
-			"orderID", o.ID,
-			"status", cur.Status,
-			"updatedAt", cur.UpdatedAt,
-		)
-		s.writeAuditLog(ctx, o.ID, "PAYMENT_AFTER_EXPIRY", "system", map[string]any{
-			"status":    cur.Status,
-			"updatedAt": cur.UpdatedAt,
-			"reason":    "payment arrived after expiry grace period",
-		})
-		return nil
 	default:
 		return nil
 	}
@@ -444,6 +428,7 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 		}
 	}
 
+	var codeID int64
 	switch action {
 	case redeemActionSkipCompleted:
 		if err := s.applyAffiliateRebateForOrder(ctx, o); err != nil {
@@ -456,8 +441,15 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 		if err := s.redeemService.CreateCode(ctx, rc); err != nil {
 			return fmt.Errorf("create redeem code: %w", err)
 		}
+		codeID = rc.ID
 	case redeemActionRedeem:
 		// Code exists but unused — skip creation, proceed to redeem
+		if existing != nil {
+			codeID = existing.ID
+		}
+	}
+	if err := s.ensurePaymentRedeemCodeSubsite(ctx, o, codeID); err != nil {
+		return err
 	}
 	if _, err := s.redeemService.redeemForPaymentFulfillment(ctx, o.UserID, o.RechargeCode); err != nil {
 		return fmt.Errorf("redeem balance: %w", err)
@@ -466,6 +458,54 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 		return err
 	}
 	return s.markCompleted(ctx, o, lease, "RECHARGE_SUCCESS")
+}
+
+// resolvePaymentOrderSubsiteID resolves the subsite scope for a payment order:
+// prefers payment_orders.subsite_id and falls back to the user's subsite_id.
+func (s *PaymentService) resolvePaymentOrderSubsiteID(ctx context.Context, o *dbent.PaymentOrder) int64 {
+	if s == nil || o == nil {
+		return 0
+	}
+	if s.entClient != nil && o.ID > 0 {
+		rows, err := s.entClient.QueryContext(ctx, `SELECT COALESCE(subsite_id, 0) FROM payment_orders WHERE id = $1`, o.ID)
+		if err == nil {
+			defer func() { _ = rows.Close() }()
+			if rows.Next() {
+				var sid int64
+				if scanErr := rows.Scan(&sid); scanErr == nil && sid > 0 {
+					return sid
+				}
+			}
+		}
+	}
+	if s.subsiteService != nil && o.UserID > 0 {
+		if sid, err := s.subsiteService.GetUserSubsiteID(ctx, o.UserID); err == nil && sid > 0 {
+			return sid
+		}
+	}
+	return 0
+}
+
+// ensurePaymentRedeemCodeSubsite stamps subsite_id on internal PAY-* balance codes
+// created for subsite downstream users so strict bidirectional subsite redeem
+// isolation (P0-6) validates and credits them cleanly without SUBSITE_REDEEM_CODE_MISMATCH.
+func (s *PaymentService) ensurePaymentRedeemCodeSubsite(ctx context.Context, o *dbent.PaymentOrder, codeID int64) error {
+	if s == nil || s.entClient == nil || o == nil || codeID <= 0 {
+		return nil
+	}
+	subsiteID := s.resolvePaymentOrderSubsiteID(ctx, o)
+	if subsiteID <= 0 {
+		return nil
+	}
+	if _, err := s.entClient.ExecContext(
+		ctx,
+		`UPDATE redeem_codes SET subsite_id = $1 WHERE id = $2 AND status = 'unused' AND subsite_id IS NULL`,
+		subsiteID,
+		codeID,
+	); err != nil {
+		return fmt.Errorf("bind payment redeem code subsite: %w", err)
+	}
+	return nil
 }
 
 func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrder, lease *paymentFulfillmentLease, auditAction string) error {

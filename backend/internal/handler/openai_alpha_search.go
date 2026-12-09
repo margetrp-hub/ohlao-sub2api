@@ -251,13 +251,15 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 			}
 			if retryAllowed {
 				sameAccountRetryCount[account.ID]++
-				reqLog.Warn("openai_alpha_search.same_account_retry",
+				retryFields := appendUpstreamRetryAfterField([]zap.Field{
 					zap.Int64("account_id", account.ID),
 					zap.Int("upstream_status", failoverErr.StatusCode),
-					zap.Int("retry_limit", retryLimit),
+					zap.Int("retry_limit", sameAccountRetryLogLimit(failoverErr, retryLimit)),
 					zap.Int("retry_count", sameAccountRetryCount[account.ID]),
 					zap.Duration("retry_delay", retryDelay),
-				)
+					zap.Duration("retry_budget_remaining", sameAccountRetryBudgetRemaining(failoverErr)),
+				}, failoverErr)
+				reqLog.Warn("openai_alpha_search.same_account_retry", retryFields...)
 				if !h.waitOpenAISameAccountRetry(c.Request.Context(), account, failoverErr, retryDelay) {
 					if c.Request.Context().Err() == nil {
 						h.handleFailoverExhausted(c, failoverErr, false)
@@ -279,11 +281,12 @@ func (h *OpenAIGatewayHandler) AlphaSearch(c *gin.Context) {
 			h.handleFailoverExhausted(c, failoverErr, false)
 			return
 		}
-		reqLog.Warn("openai_alpha_search.upstream_failover_switching",
+		switchFields := appendUpstreamRetryAfterField([]zap.Field{
 			zap.Int64("account_id", account.ID),
 			zap.Int("upstream_status", failoverErr.StatusCode),
 			zap.Int("switch_count", switchCount),
-		)
+		}, failoverErr)
+		reqLog.Warn("openai_alpha_search.upstream_failover_switching", switchFields...)
 	}
 }
 

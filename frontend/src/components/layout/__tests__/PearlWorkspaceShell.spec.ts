@@ -17,6 +17,7 @@ vi.mock('@/composables/useOnboardingTour', () => ({ useOnboardingTour: () => ({ 
 vi.mock('../AppSidebar.vue', () => ({ default: defineComponent({ setup() { onMounted(() => mounts.sidebar++); return () => h('aside', { class: 'pearl-sidebar' }) } }) }))
 vi.mock('@/ui/pearl/components/PearlHeader.vue', () => ({ default: defineComponent({ setup() { onMounted(() => mounts.header++); return () => h('header', { class: 'pearl-header' }, String(auth.user.balance)) } }) }))
 vi.mock('@/ui/pearl/components/PearlCommandPalette.vue', () => ({ default: defineComponent({ render: () => null }) }))
+vi.mock('@/ui/pearl/components/feedback/PearlOfflineBanner.vue', () => ({ default: defineComponent({ render: () => null }) }))
 
 const businessPage = (name: string) => defineComponent({
   setup() {
@@ -134,5 +135,38 @@ describe('persistent workspace ownership', () => {
     }
     await router.push('/a'); await flushPromises()
     expect(wrapper!.findAll('.pearl-shell')).toHaveLength(1)
+  })
+
+  it('switches multi-root AppLayout pages cleanly under real out-in Transition without blank screen', async () => {
+    const multiRootPage = (name: string) => defineComponent({
+      setup() {
+        return () => h(AppLayout, {}, () => [
+          h('section', { 'data-business': name }, name),
+          h('div', { 'data-modal-sibling': name }, `${name}-modal`),
+        ])
+      },
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes: [
+      { path: '/multi-a', component: multiRootPage('multi-a'), meta: { requiresAuth: true } },
+      { path: '/multi-b', component: multiRootPage('multi-b'), meta: { requiresAuth: true } },
+    ] })
+    await router.push('/multi-a')
+    await router.isReady()
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      wrapper = mount(PearlRouteOutlet, { global: { plugins: [router], stubs: { transition: false } } })
+      await vi.waitFor(() => expect(wrapper!.find('[data-business="multi-a"]').exists()).toBe(true))
+      await flushPromises()
+      await router.push('/multi-b')
+      await vi.waitFor(() => expect(wrapper!.find('[data-business="multi-b"]').exists()).toBe(true))
+      expect(wrapper!.find('[data-modal-sibling="multi-b"]').exists()).toBe(true)
+      expect(wrapper!.find('[data-business="multi-a"]').exists()).toBe(false)
+      await router.push('/multi-a')
+      await vi.waitFor(() => expect(wrapper!.find('[data-business="multi-a"]').exists()).toBe(true))
+      const transitionWarns = warnSpy.mock.calls.filter(args => String(args[0]).includes('non-element root node'))
+      expect(transitionWarns).toHaveLength(0)
+    } finally {
+      warnSpy.mockRestore()
+    }
   })
 })
