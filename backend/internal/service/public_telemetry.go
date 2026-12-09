@@ -884,11 +884,88 @@ func (s *PublicTelemetryService) computeOverview(ctx context.Context) (*PublicTe
 	}, nil
 }
 
+func (s *PublicTelemetryService) loadMonitorV2LastKnownPolicy(ctx context.Context) (float64, float64) {
+	def := DefaultChannelMonitorV2HealthThresholds()
+	warnRate := def.WarningErrorRate
+	critRate := def.CriticalErrorRate
+	if s.queryFn == nil {
+		return warnRate, critRate
+	}
+	rows, err := s.queryFn(ctx, `
+		SELECT COALESCE(health_thresholds::text, '{}')
+		FROM channel_monitor_v2_config
+		WHERE id = 1
+	`)
+	if err != nil || rows == nil {
+		return warnRate, critRate
+	}
+	defer func() { _ = rows.Close() }()
+	if rows.Next() {
+		var raw string
+		if scanErr := rows.Scan(&raw); scanErr == nil && strings.TrimSpace(raw) != "" {
+			th := DefaultChannelMonitorV2HealthThresholds()
+			if unmarshalErr := json.Unmarshal([]byte(raw), &th); unmarshalErr == nil {
+				th = NormalizeChannelMonitorV2HealthThresholds(th)
+				warnRate = th.WarningErrorRate
+				critRate = th.CriticalErrorRate
+			}
+		}
+	}
+	return warnRate, critRate
+}
+
+func (s *PublicTelemetryService) loadGroupLastKnownIgnoredErrors(ctx context.Context, since time.Time) map[int64]int64 {
+	out := make(map[int64]int64, 16)
+	if s.queryFn == nil {
+		return out
+	}
+	rows, err := s.queryFn(ctx, `
+		WITH latest_group_bucket AS (
+			SELECT group_id, MAX(bucket_start) AS last_bucket
+			FROM public.channel_monitor_v2_metrics_rollup
+			WHERE bucket_seconds = 3600
+			  AND bucket_start >= $1
+			  AND group_id > 0
+			  AND success_requests > 0
+			GROUP BY group_id
+		)
+		SELECT
+			e.group_id,
+			COALESCE(SUM(e.error_requests), 0)
+		FROM channel_monitor_v2_error_metrics_rollup e
+		JOIN latest_group_bucket lb
+		  ON lb.group_id = e.group_id
+		  AND e.bucket_start >= lb.last_bucket - INTERVAL '2 hours'
+		  AND e.bucket_start <= lb.last_bucket
+		JOIN channel_monitor_v2_config cfg
+		  ON cfg.id = 1
+		WHERE e.bucket_seconds = 3600
+		  AND e.error_category = ANY(COALESCE(cfg.ignored_error_categories, '{}'))
+		GROUP BY e.group_id
+	`, since)
+	if err != nil || rows == nil {
+		return out
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var groupID, ignored int64
+		if scanErr := rows.Scan(&groupID, &ignored); scanErr != nil {
+			continue
+		}
+		if groupID > 0 && ignored > 0 {
+			out[groupID] = ignored
+		}
+	}
+	return out
+}
+
 func (s *PublicTelemetryService) loadGroupLastKnownStats(ctx context.Context, since time.Time) map[string]PublicTelemetryGroupLastKnown {
 	out := make(map[string]PublicTelemetryGroupLastKnown, 16)
 	if s.queryFn == nil {
 		return out
 	}
+	warnErrorRate, critErrorRate := s.loadMonitorV2LastKnownPolicy(ctx)
+	ignoredByGroup := s.loadGroupLastKnownIgnoredErrors(ctx, since)
 	rows, err := s.queryFn(ctx, `
 		WITH latest_group_bucket AS (
 			SELECT group_id, MAX(bucket_start) AS last_bucket
@@ -941,7 +1018,16 @@ func (s *PublicTelemetryService) loadGroupLastKnownStats(ctx context.Context, si
 		if groupID <= 0 || total <= 0 {
 			continue
 		}
-		successRate := round1(float64(succ) * 100.0 / float64(total))
+		effectiveErrs := errs - ignoredByGroup[groupID]
+		if effectiveErrs < 0 {
+			effectiveErrs = 0
+		}
+		filteredDenom := succ + effectiveErrs
+		if filteredDenom <= 0 {
+			continue
+		}
+		filteredRatio := float64(succ) / float64(filteredDenom)
+		successRate := round1(filteredRatio * 100.0)
 		avgTTFT := 0
 		if ttftCnt > 0 {
 			avgTTFT = int(math.Round(float64(ttftSum) / float64(ttftCnt)))
@@ -955,9 +1041,9 @@ func (s *PublicTelemetryService) loadGroupLastKnownStats(ctx context.Context, si
 			cacheRate = round1(float64(cacheRead) * 100.0 / float64(cacheDenom))
 		}
 		status := "healthy"
-		if successRate < 85.0 {
+		if filteredRatio <= 1.0-critErrorRate {
 			status = "critical"
-		} else if successRate < 95.0 {
+		} else if filteredRatio <= 1.0-warnErrorRate {
 			status = "warning"
 		}
 		out[fmt.Sprintf("%d", groupID)] = PublicTelemetryGroupLastKnown{

@@ -240,3 +240,43 @@ func TestPublicTelemetryServiceOverviewWithOfficialStatusAndVerification(t *test
 		t.Fatalf("expected cached overview without new SQL queries, prev=%d now=%d", prevCalls, queryCalls)
 	}
 }
+
+func TestPublicTelemetryGroupLastKnownExcludesIgnoredErrorsAndUsesConfigThresholds(t *testing.T) {
+	mockQuery := func(_ context.Context, query string, _ ...any) (publicTelemetryRows, error) {
+		switch {
+		case strings.Contains(query, "SELECT COALESCE(health_thresholds::text"):
+			return &fakeTelemetryRows{rows: [][]any{{`{"warning_error_rate":0.05,"critical_error_rate":0.10}`}}}, nil
+		case strings.Contains(query, "FROM channel_monitor_v2_error_metrics_rollup"):
+			return &fakeTelemetryRows{rows: [][]any{
+				{int64(119), int64(108)}, // 全部为客户端/忽略错误
+				{int64(170), int64(34)},  // 仅忽略 34 个，剩余 4 个有效错误
+				{int64(109), int64(2)},   // 剩余 1 个有效错误 -> 13/14 = 92.9% warning
+			}}, nil
+		case strings.Contains(query, "FROM channel_monitor_v2_metrics_rollup"):
+			ts := time.Date(2026, 12, 9, 1, 0, 0, 0, time.UTC)
+			return &fakeTelemetryRows{rows: [][]any{
+				{int64(119), ts, int64(1), int64(108), int64(1200), int64(1), int64(3000), int64(1), int64(500), int64(0), int64(1000)},
+				{int64(170), ts, int64(15), int64(38), int64(30000), int64(15), int64(90000), int64(15), int64(5000), int64(0), int64(10000)},
+				{int64(109), ts, int64(13), int64(3), int64(26000), int64(13), int64(65000), int64(13), int64(3000), int64(0), int64(5000)},
+			}}, nil
+		default:
+			return &fakeTelemetryRows{}, nil
+		}
+	}
+
+	svc := newPublicTelemetryService(mockQuery, NewPublicTelemetryHub(4, 4), http.DefaultClient)
+	got := svc.loadGroupLastKnownStats(context.Background(), time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC))
+
+	lk119 := got["119"]
+	if lk119.Status != "healthy" || lk119.SuccessRate != 100.0 || lk119.SampleCount != 109 {
+		t.Fatalf("expected group 119 healthy 100%% after excluding ignored errors, got %+v", lk119)
+	}
+	lk170 := got["170"]
+	if lk170.Status != "critical" || lk170.SuccessRate != 78.9 || lk170.SampleCount != 53 {
+		t.Fatalf("expected group 170 critical 78.9%% on remaining unignored errors, got %+v", lk170)
+	}
+	lk109 := got["109"]
+	if lk109.Status != "warning" || lk109.SuccessRate != 92.9 || lk109.SampleCount != 16 {
+		t.Fatalf("expected group 109 warning 92.9%% under 5%%/10%% thresholds, got %+v", lk109)
+	}
+}
