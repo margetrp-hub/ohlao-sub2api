@@ -1290,7 +1290,7 @@ func openAIStreamEventIsMetadata(eventType string) bool {
 	// Queuing and moderation metadata do not commit model output or disarm the
 	// first-output timeout; a following overload must remain safe to retry.
 	case "response.created", "response.queued", "response.in_progress", "response.metadata",
-		"codex.rate_limits", "codex.response.metadata", "keepalive":
+		"response.relay_ready", "codex.rate_limits", "codex.response.metadata", "keepalive":
 		return true
 	default:
 		return false
@@ -1376,17 +1376,92 @@ func openAIStreamAddedEventStartsClientOutput(payload []byte, eventType string) 
 	}
 }
 
-// isOpenAIStreamPlaceholderFrame 识别二级中转（如 sub2api 上游）为拉低表面 TTFT
-// 注入的假首字占位帧（带 "sub2api_placeholder": true，例如仅含单个空格的 delta）。
+// isOpenAIStreamPlaceholderFrame 识别二级中转（魔改 sub2api / 第三方反代）为压低表面 TTFT
+// 或强行保活而注入的假首字/心跳占位帧：
+//  1. 显式 "sub2api_placeholder": true（如 HJM 第一层假首字）
+//  2. 显式 "SSE-Keep-Alive": true 或 item_id/item.id == "SSE-Keep-Alive"
+//  3. 魔改反代注入的 msg_ft_* 纯空白假首字帧（如 MD/HJM 的 item_id="msg_ft_..." + delta=" "）
+//  4. 中转前置就绪/空音频心跳帧（response.relay_ready 或无 item_id/payload 的空 response.audio.done）
+//
 // 这类帧不是上游模型真实输出：绝不能触发 clientOutputStarted（否则一旦上游后续
-// 在 sequence_number=8 发 response.failed，就彻底丧失 pre-output 同号重试与切号能力），
+// 发 response.failed / event: error，就彻底丧失 pre-output 重试与切号能力），
 // 也不得污染首字耗时统计。
 func isOpenAIStreamPlaceholderFrame(data string) bool {
 	trimmed := strings.TrimSpace(data)
 	if trimmed == "" || !gjson.Valid(trimmed) {
 		return false
 	}
-	return gjson.Get(trimmed, "sub2api_placeholder").Bool()
+	if gjson.Get(trimmed, "sub2api_placeholder").Bool() {
+		return true
+	}
+	if gjson.Get(trimmed, "SSE-Keep-Alive").Bool() {
+		return true
+	}
+	eventType := strings.TrimSpace(gjson.Get(trimmed, "type").String())
+	if eventType == "response.relay_ready" {
+		return true
+	}
+	if eventType == "response.audio.done" &&
+		!gjson.Get(trimmed, "item_id").Exists() &&
+		!gjson.Get(trimmed, "audio").Exists() &&
+		!gjson.Get(trimmed, "delta").Exists() &&
+		!gjson.Get(trimmed, "transcript").Exists() {
+		return true
+	}
+	itemID := strings.TrimSpace(gjson.Get(trimmed, "item_id").String())
+	if itemID == "" {
+		itemID = strings.TrimSpace(gjson.Get(trimmed, "item.id").String())
+	}
+	if strings.EqualFold(itemID, "SSE-Keep-Alive") {
+		return true
+	}
+	if strings.HasPrefix(itemID, "msg_ft_") {
+		return isOpenAIBlankFakeFirstTokenFrame(trimmed, eventType)
+	}
+	return false
+}
+
+func isOpenAIBlankFakeFirstTokenFrame(trimmed, eventType string) bool {
+	switch eventType {
+	case "response.output_text.delta", "response.reasoning_text.delta", "response.reasoning_summary_text.delta":
+		v := gjson.Get(trimmed, "delta")
+		return v.Type == gjson.String && strings.TrimSpace(v.String()) == ""
+	case "response.output_text.done", "response.reasoning_text.done", "response.reasoning_summary_text.done":
+		v := gjson.Get(trimmed, "text")
+		return v.Type == gjson.String && strings.TrimSpace(v.String()) == ""
+	case "response.content_part.added", "response.content_part.done",
+		"response.reasoning_summary_part.added", "response.reasoning_summary_part.done":
+		part := gjson.Get(trimmed, "part")
+		if !part.Exists() || !part.IsObject() {
+			return false
+		}
+		if strings.TrimSpace(part.Get("refusal").String()) != "" || strings.TrimSpace(part.Get("transcript").String()) != "" {
+			return false
+		}
+		return strings.TrimSpace(part.Get("text").String()) == ""
+	case "response.output_item.added", "response.output_item.done":
+		item := gjson.Get(trimmed, "item")
+		if !item.Exists() || !item.IsObject() {
+			return false
+		}
+		if strings.TrimSpace(item.Get("arguments").String()) != "" ||
+			strings.TrimSpace(item.Get("input").String()) != "" ||
+			strings.TrimSpace(item.Get("result").String()) != "" {
+			return false
+		}
+		for _, path := range []string{"content", "summary"} {
+			for _, part := range item.Get(path).Array() {
+				if strings.TrimSpace(part.Get("text").String()) != "" ||
+					strings.TrimSpace(part.Get("refusal").String()) != "" ||
+					strings.TrimSpace(part.Get("transcript").String()) != "" {
+					return false
+				}
+			}
+		}
+		return true
+	default:
+		return false
+	}
 }
 
 // isOpenAIUpstreamRelayForbiddenError 识别二级中转在流内把底层号池 403 脱敏包装为
