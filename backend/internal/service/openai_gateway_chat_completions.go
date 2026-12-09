@@ -942,6 +942,9 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 	}
 
 	processDataLine := func(payload string) bool {
+		if isOpenAIStreamPlaceholderFrame(payload) {
+			return false
+		}
 		payload = string(restoreCodexToolNamesFromContext(c, []byte(payload)))
 		if firstChunk {
 			firstChunk = false
@@ -1067,7 +1070,9 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 					)
 					continue
 				}
-				if !clientOutputStarted && !refusalDetector.ShouldReleaseClientOutput() {
+				// 元数据前导事件（如 response.created 生成的空 role chunk）先暂留 pendingSSE，
+				// 等首个非元数据内容或结束帧到达时一并刷出，避免在真正输出前就锁死 pre-output failover。
+				if !clientOutputStarted && (!refusalDetector.ShouldReleaseClientOutput() || openAIStreamEventIsMetadata(event.Type)) {
 					pendingSSE = append(pendingSSE, sse)
 					continue
 				}

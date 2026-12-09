@@ -1376,9 +1376,40 @@ func openAIStreamAddedEventStartsClientOutput(payload []byte, eventType string) 
 	}
 }
 
+// isOpenAIStreamPlaceholderFrame 识别二级中转（如 sub2api 上游）为拉低表面 TTFT
+// 注入的假首字占位帧（带 "sub2api_placeholder": true，例如仅含单个空格的 delta）。
+// 这类帧不是上游模型真实输出：绝不能触发 clientOutputStarted（否则一旦上游后续
+// 在 sequence_number=8 发 response.failed，就彻底丧失 pre-output 同号重试与切号能力），
+// 也不得污染首字耗时统计。
+func isOpenAIStreamPlaceholderFrame(data string) bool {
+	trimmed := strings.TrimSpace(data)
+	if trimmed == "" || !gjson.Valid(trimmed) {
+		return false
+	}
+	return gjson.Get(trimmed, "sub2api_placeholder").Bool()
+}
+
+// isOpenAIUpstreamRelayForbiddenError 识别二级中转在流内把底层号池 403 脱敏包装为
+// code="upstream_error" + "Upstream access forbidden..." 的故障。
+// 要求结构化 code 精确为 upstream_error（避免用户回显文本误匹配），区别于请求内容级拒绝，
+// 同时区别于本地凭证失效（不禁用整号，避免误伤同号上正在命中缓存的其他会话）。
+func isOpenAIUpstreamRelayForbiddenError(payload []byte, message string) bool {
+	if openAIStreamFailedEventErrorCode(payload) != "upstream_error" {
+		return false
+	}
+	msg := strings.ToLower(strings.TrimSpace(message))
+	if msg == "" {
+		msg = strings.ToLower(strings.TrimSpace(extractOpenAISSEErrorMessage(payload)))
+	}
+	return strings.Contains(msg, "upstream access forbidden")
+}
+
 func openAIStreamDataStartsClientOutput(data, eventType string) bool {
 	trimmed := strings.TrimSpace(data)
 	if trimmed == "" {
+		return false
+	}
+	if isOpenAIStreamPlaceholderFrame(trimmed) {
 		return false
 	}
 	field := ""
@@ -1432,6 +1463,9 @@ func openAIStreamDataStartsVisibleOutput(data, eventType string) bool {
 	if trimmed == "" || trimmed == "[DONE]" || !gjson.Valid(trimmed) {
 		return false
 	}
+	if isOpenAIStreamPlaceholderFrame(trimmed) {
+		return false
+	}
 	eventType = strings.TrimSpace(eventType)
 	if eventType == "" {
 		eventType = strings.TrimSpace(gjson.Get(trimmed, "type").String())
@@ -1473,6 +1507,9 @@ func openAIStreamDataStartsVisibleOutput(data, eventType string) bool {
 func openAIStreamDataStartsSemanticTTFT(data, eventType string) bool {
 	trimmed := strings.TrimSpace(data)
 	if trimmed == "" || trimmed == "[DONE]" {
+		return false
+	}
+	if isOpenAIStreamPlaceholderFrame(trimmed) {
 		return false
 	}
 	eventType = strings.TrimSpace(eventType)
@@ -1833,7 +1870,7 @@ func openAIStreamFailedEventShouldFailover(payload []byte, message string) bool 
 	}
 	semanticStatus := openAIStreamFailureStatus(payload, message)
 	if semanticStatus == http.StatusForbidden {
-		return openAIStream403AccountFailure(payload, message)
+		return openAIStream403AccountFailure(payload, message) || isOpenAIUpstreamRelayForbiddenError(payload, message)
 	}
 	// A response.failed event is transported over HTTP 200. Prefer its semantic
 	// rate-limit status over a generic/invalid_request error type so it can enter
@@ -1885,7 +1922,7 @@ func openAIStreamErrorEventShouldFailover(payload []byte, message string) bool {
 	}
 	switch openAIStreamFailedEventSemanticStatus(payload, message) {
 	case http.StatusForbidden:
-		return openAIStream403AccountFailure(payload, message)
+		return openAIStream403AccountFailure(payload, message) || isOpenAIUpstreamRelayForbiddenError(payload, message)
 	case http.StatusUnauthorized, http.StatusTooManyRequests, 529:
 		return true
 	}
@@ -1952,6 +1989,12 @@ func openAIStreamFailedEventRetryableOnSameAccount(account *Account, payload []b
 	}
 	if !account.IsPoolMode() {
 		return false
+	}
+	// 二级中转池内单个子号报 403（包装为 upstream_error + Upstream access forbidden）时，
+	// 优先在原账号同渠道原地重试，尽量命中同一上游的健康子号并保住 Prompt Cache；
+	// 仅当原地重试仍失败时才切去同组其他账号兜底。
+	if isOpenAIUpstreamRelayForbiddenError(payload, message) {
+		return true
 	}
 	semanticStatus := openAIStreamFailedEventSemanticStatus(payload, message)
 	return account.IsPoolModeRetryableStatus(semanticStatus) ||
