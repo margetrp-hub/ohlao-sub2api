@@ -1114,11 +1114,45 @@ func (s *PublicTelemetryService) loadCumulativeStats(ctx context.Context, now ti
 	return out
 }
 
+func (s *PublicTelemetryService) loadLocalProviderWindowIgnoredErrors(ctx context.Context, since time.Time) map[string]int64 {
+	out := make(map[string]int64, 4)
+	if s.queryFn == nil {
+		return out
+	}
+	rows, err := s.queryFn(ctx, `
+		SELECT
+			LOWER(COALESCE(e.platform, '')),
+			COALESCE(SUM(e.error_requests), 0)
+		FROM channel_monitor_v2_error_metrics_1m e
+		JOIN channel_monitor_v2_config cfg
+		  ON cfg.id = 1
+		WHERE e.bucket_start >= $1
+		  AND e.error_category = ANY(COALESCE(cfg.ignored_error_categories, '{}'))
+		GROUP BY 1
+	`, since)
+	if err != nil || rows == nil {
+		return out
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var rawPlatform string
+		var ignored int64
+		if scanErr := rows.Scan(&rawPlatform, &ignored); scanErr != nil {
+			continue
+		}
+		if ignored > 0 {
+			out[normalizeTelemetryProvider(rawPlatform)] += ignored
+		}
+	}
+	return out
+}
+
 func (s *PublicTelemetryService) loadLocalProviderWindowStats(ctx context.Context, since time.Time) map[string]localProviderWindowStats {
 	result := make(map[string]localProviderWindowStats, 4)
 	if s.queryFn == nil {
 		return result
 	}
+	ignoredByProvider := s.loadLocalProviderWindowIgnoredErrors(ctx, since)
 	rows, err := s.queryFn(ctx, `
 		SELECT
 			LOWER(COALESCE(platform, '')),
@@ -1168,6 +1202,15 @@ func (s *PublicTelemetryService) loadLocalProviderWindowStats(ctx context.Contex
 		agg.CacheReadSum += st.CacheReadSum
 		agg.InputAndCacheSum += st.InputAndCacheSum
 		result[provider] = agg
+	}
+	for provider, agg := range result {
+		if ignored := ignoredByProvider[provider]; ignored > 0 {
+			agg.ErrorRequests -= ignored
+			if agg.ErrorRequests < 0 {
+				agg.ErrorRequests = 0
+			}
+			result[provider] = agg
+		}
 	}
 	return result
 }

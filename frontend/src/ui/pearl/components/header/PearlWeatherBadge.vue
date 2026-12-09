@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, ArrowUpRight, RefreshCw } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
 import { usePublicTelemetryHealth } from '@/composables/usePublicTelemetryHealth'
+import type { PublicTelemetryProviderRadar } from '@/api/publicTelemetry'
 
 const app = useAppStore()
 const router = useRouter()
@@ -28,6 +29,9 @@ const open = ref(false)
 const hovered = ref(false)
 const slideIndex = ref(0)
 const rootRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLElement | null>(null)
+const popoverRef = ref<HTMLElement | null>(null)
+const popoverStyle = ref<Record<string, string>>({})
 let rotateTimer: number | null = null
 
 const providers = computed(() => overview.value?.providers ?? [])
@@ -44,7 +48,7 @@ const aggregateRate = computed<number | null>(() => {
 const overallCode = computed<'sunny' | 'breeze' | 'cloudy' | 'storm' | 'calm'>(() => {
   const state = overview.value?.health_state
   const rate = aggregateRate.value
-  if (state === 'outage' || (rate !== null && rate < 80)) return 'storm'
+  if (state === 'outage' || (rate !== null && rate < 85)) return 'storm'
   if (state === 'degraded' || (rate !== null && rate < 96)) return 'cloudy'
   if (rate !== null && rate >= 99) return 'sunny'
   if (rate !== null) return 'breeze'
@@ -74,11 +78,11 @@ function weatherLabel(code: string): string {
       case 'breeze':
         return '微风'
       case 'cloudy':
-        return '局部多云'
+        return '多云'
       case 'storm':
-        return '雷阵雨'
+        return '波动'
       default:
-        return '平稳待机'
+        return '平稳'
     }
   }
   switch (code) {
@@ -89,39 +93,103 @@ function weatherLabel(code: string): string {
     case 'cloudy':
       return 'Cloudy'
     case 'storm':
-      return 'Storm'
+      return 'Alert'
     default:
       return 'Calm'
   }
 }
 
-function blameTag(verdict: string): string {
+function overallStatusLabel(code: string): string {
   if (isZh.value) {
-    switch (verdict) {
-      case 'both_healthy':
-        return '全绿直连'
-      case 'official_issue_routed':
-        return '官方波动·备池护航'
-      case 'official_issue_impacted':
-        return '官方接口告警'
-      case 'local_degraded':
-        return '线路调度中'
+    switch (code) {
+      case 'sunny':
+      case 'breeze':
+        return '全站畅通'
+      case 'cloudy':
+        return '轻微波动'
+      case 'storm':
+        return '部分异常'
       default:
-        return '低峰静默'
+        return '平稳待机'
     }
   }
-  switch (verdict) {
-    case 'both_healthy':
+  switch (code) {
+    case 'sunny':
+    case 'breeze':
       return 'All Clear'
-    case 'official_issue_routed':
-      return 'Upstream Alert · Routed'
-    case 'official_issue_impacted':
-      return 'Upstream Outage'
-    case 'local_degraded':
-      return 'Routing'
+    case 'cloudy':
+      return 'Minor Dip'
+    case 'storm':
+      return 'Degraded'
     default:
-      return 'Idle'
+      return 'Standby'
   }
+}
+
+function shortProviderName(p: PublicTelemetryProviderRadar): string {
+  switch (p.provider) {
+    case 'openai':
+      return 'OpenAI'
+    case 'anthropic':
+      return 'Claude'
+    case 'gemini':
+      return 'Gemini'
+    default:
+      return p.display_name || p.provider
+  }
+}
+
+function providerTone(p: PublicTelemetryProviderRadar): 'healthy' | 'warning' | 'critical' | 'idle' {
+  if (p.sample_count <= 0) return 'idle'
+  if (p.local_success_rate >= 97.5) return 'healthy'
+  if (p.local_success_rate >= 90) return 'warning'
+  return 'critical'
+}
+
+function providerStatusText(p: PublicTelemetryProviderRadar): string {
+  const tone = providerTone(p)
+  if (isZh.value) {
+    if (tone === 'healthy') return '畅通'
+    if (tone === 'warning') return '轻度波动'
+    if (tone === 'critical') return '异常'
+    return '待机'
+  }
+  if (tone === 'healthy') return 'Healthy'
+  if (tone === 'warning') return 'Mild Dip'
+  if (tone === 'critical') return 'Issue'
+  return 'Idle'
+}
+
+function officialChip(p: PublicTelemetryProviderRadar): { text: string; tone: 'ok' | 'warn' | 'bad' | 'muted' } {
+  const st = (p.official_status || '').toLowerCase()
+  const routed = p.blame_verdict === 'official_issue_routed'
+  if (st === 'operational') {
+    return { text: isZh.value ? '官方正常' : 'Official OK', tone: 'ok' }
+  }
+  if (st === 'degraded' || st === 'partial_outage') {
+    return {
+      text: isZh.value ? (routed ? '官方波动·已护航' : '官方波动') : routed ? 'Official Dip · Routed' : 'Official Dip',
+      tone: 'warn',
+    }
+  }
+  if (st === 'major_outage') {
+    return {
+      text: isZh.value ? (routed ? '官方故障·备池护航' : '官方故障') : routed ? 'Official Down · Routed' : 'Official Outage',
+      tone: 'bad',
+    }
+  }
+  return { text: isZh.value ? '官方检测中' : 'Official N/A', tone: 'muted' }
+}
+
+function formatLatency(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '--'
+  if (ms >= 1000) return `${(ms / 1000).toFixed(1)}s`
+  return `${Math.round(ms)}ms`
+}
+
+function barPercent(rate: number | null): string {
+  if (rate === null || !Number.isFinite(rate)) return '0%'
+  return `${Math.max(4, Math.min(100, rate))}%`
 }
 
 const slides = computed(() => {
@@ -140,7 +208,7 @@ const slides = computed(() => {
       key: p.provider,
       code: p.weather_code,
       emoji: weatherEmoji(p.weather_code),
-      label: p.display_name || p.provider,
+      label: shortProviderName(p),
       rate: Number(p.local_success_rate.toFixed(1)),
     })
   }
@@ -152,10 +220,34 @@ const currentSlide = computed(() => {
   return list[slideIndex.value % list.length] || list[0]
 })
 
+function updatePosition() {
+  if (typeof window === 'undefined' || !triggerRef.value) return
+  const rect = triggerRef.value.getBoundingClientRect()
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const margin = 12
+  const width = Math.min(392, vw - margin * 2)
+  let left = rect.left
+  if (left + width > vw - margin) {
+    left = rect.right - width
+  }
+  left = Math.max(margin, Math.min(left, vw - width - margin))
+  const top = Math.max(margin, Math.min(rect.bottom + 8, vh - 160))
+  const maxHeight = Math.max(220, vh - top - margin)
+  popoverStyle.value = {
+    position: 'fixed',
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+    width: `${Math.round(width)}px`,
+    maxHeight: `${Math.round(maxHeight)}px`,
+  }
+}
+
 function toggleOpen() {
   open.value = !open.value
   if (open.value) {
     void refresh(false)
+    void nextTick(() => updatePosition())
   }
 }
 
@@ -165,10 +257,10 @@ function goMonitor() {
 }
 
 function onDocClick(event: MouseEvent) {
-  if (!open.value || !rootRef.value) return
-  if (!rootRef.value.contains(event.target as Node)) {
-    open.value = false
-  }
+  if (!open.value) return
+  const target = event.target as Node
+  if (rootRef.value?.contains(target) || popoverRef.value?.contains(target)) return
+  open.value = false
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -177,9 +269,15 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+function onViewportChange() {
+  if (open.value) updatePosition()
+}
+
 onMounted(() => {
   document.addEventListener('click', onDocClick)
   document.addEventListener('keydown', onKeydown)
+  window.addEventListener('resize', onViewportChange, { passive: true })
+  window.addEventListener('scroll', onViewportChange, { passive: true, capture: true })
   rotateTimer = window.setInterval(() => {
     if (open.value || hovered.value || slides.value.length <= 1) return
     slideIndex.value = (slideIndex.value + 1) % slides.value.length
@@ -189,6 +287,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('click', onDocClick)
   document.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
   if (rotateTimer !== null) {
     window.clearInterval(rotateTimer)
     rotateTimer = null
@@ -199,11 +299,12 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="isVisible" ref="rootRef" class="pearl-weather-wrap">
     <button
+      ref="triggerRef"
       type="button"
       class="pearl-weather-pill"
       :class="`is-${currentSlide.code}`"
       :aria-expanded="open"
-      :title="isZh ? '点击查看全部 AI 厂商天气与实时可用率' : 'Click to inspect all AI provider weather'"
+      :title="isZh ? '点击查看主流 AI 平台实时状态' : 'Click to inspect live AI provider status'"
       @mouseenter="hovered = true"
       @mouseleave="hovered = false"
       @click.stop="toggleOpen"
@@ -218,61 +319,110 @@ onBeforeUnmount(() => {
       <ChevronDown :size="12" class="pearl-weather-caret" :class="{ 'is-open': open }" aria-hidden="true" />
     </button>
 
-    <div v-if="open" class="pearl-weather-popover" role="dialog" :aria-label="isZh ? 'AI 天气预报详情' : 'AI Weather Details'" @click.stop>
-      <header class="pearl-weather-pop-head">
-        <div>
-          <strong>{{ weatherEmoji(overallCode) }} {{ isZh ? 'AI 天气预报' : 'AI Weather Forecast' }}</strong>
-          <p v-if="aggregateRate !== null">
-            {{
-              isZh
-                ? `近 1h 全站综合可用率 ${aggregateRate}% · 实时上游雷达`
-                : `1h overall availability ${aggregateRate}% · Live upstream radar`
-            }}
-          </p>
-          <p v-else>{{ isZh ? '实时监测主流 AI 厂商线路状态' : 'Live upstream & gateway health monitor' }}</p>
-        </div>
-        <button
-          type="button"
-          class="pearl-weather-refresh"
-          :disabled="loading"
-          :title="isZh ? '刷新天气' : 'Refresh'"
-          @click="refresh(true)"
+    <Teleport to="body">
+      <Transition name="pearl-weather-pop">
+        <div
+          v-if="open"
+          ref="popoverRef"
+          class="pearl-weather-popover"
+          :style="popoverStyle"
+          role="dialog"
+          :aria-label="isZh ? 'AI 实时状态概览' : 'Live AI Status Overview'"
+          @click.stop
         >
-          <RefreshCw :size="13" :class="{ 'animate-spin': loading }" />
-        </button>
-      </header>
-
-      <div v-if="providers.length" class="pearl-weather-list">
-        <div v-for="p in providers" :key="p.provider" class="pearl-weather-row">
-          <div class="pearl-weather-row-main">
-            <span class="pearl-weather-row-emoji" aria-hidden="true">{{ weatherEmoji(p.weather_code) }}</span>
-            <div class="pearl-weather-row-copy">
-              <div class="pearl-weather-row-top">
-                <strong>{{ p.display_name || p.provider }}</strong>
-                <span class="pearl-weather-tag" :class="`is-${p.weather_code}`">{{ blameTag(p.blame_verdict) }}</span>
+          <header class="pearl-weather-pop-head">
+            <div class="pearl-weather-head-top">
+              <div class="pearl-weather-head-title">
+                <span class="pearl-weather-head-emoji" aria-hidden="true">{{ weatherEmoji(overallCode) }}</span>
+                <div>
+                  <div class="pearl-weather-head-row">
+                    <strong>{{ isZh ? 'AI 实时天气' : 'Live AI Status' }}</strong>
+                    <span class="pearl-weather-state-chip" :class="`is-${overallCode}`">
+                      {{ overallStatusLabel(overallCode) }}
+                    </span>
+                  </div>
+                  <p class="pearl-weather-head-sub">
+                    {{
+                      isZh
+                        ? '近 1 小时实测可用率（已排除客户端错参）'
+                        : 'Last 1h filtered availability (client errors excluded)'
+                    }}
+                  </p>
+                </div>
               </div>
-              <p>{{ p.weather_summary || p.weather_advice }}</p>
+              <div class="pearl-weather-head-actions">
+                <strong v-if="aggregateRate !== null" class="pearl-weather-hero-rate" :class="`is-${overallCode}`">
+                  {{ aggregateRate.toFixed(1) }}%
+                </strong>
+                <button
+                  type="button"
+                  class="pearl-weather-refresh"
+                  :disabled="loading"
+                  :title="isZh ? '刷新状态' : 'Refresh'"
+                  @click="refresh(true)"
+                >
+                  <RefreshCw :size="13" :class="{ 'animate-spin': loading }" />
+                </button>
+              </div>
+            </div>
+            <div v-if="aggregateRate !== null" class="pearl-weather-hero-bar" aria-hidden="true">
+              <span class="pearl-weather-hero-fill" :class="`is-${overallCode}`" :style="{ width: barPercent(aggregateRate) }" />
+            </div>
+          </header>
+
+          <div v-if="providers.length" class="pearl-weather-list">
+            <div v-for="p in providers" :key="p.provider" class="pearl-weather-card">
+              <div class="pearl-weather-card-top">
+                <div class="pearl-weather-card-name">
+                  <span class="pearl-weather-dot" :class="`is-${providerTone(p)}`" aria-hidden="true" />
+                  <strong>{{ shortProviderName(p) }}</strong>
+                  <span class="pearl-weather-pill-tag" :class="`is-${providerTone(p)}`">
+                    {{ providerStatusText(p) }}
+                  </span>
+                </div>
+                <strong class="pearl-weather-card-rate" :class="`is-${providerTone(p)}`">
+                  {{ p.sample_count > 0 ? `${p.local_success_rate.toFixed(1)}%` : '--' }}
+                </strong>
+              </div>
+
+              <div class="pearl-weather-meter" aria-hidden="true">
+                <span
+                  class="pearl-weather-meter-fill"
+                  :class="`is-${providerTone(p)}`"
+                  :style="{ width: p.sample_count > 0 ? barPercent(p.local_success_rate) : '0%' }"
+                />
+              </div>
+
+              <div class="pearl-weather-meta">
+                <span class="pearl-weather-meta-chip" :class="`is-off-${officialChip(p).tone}`">
+                  <i class="pearl-weather-mini-dot" aria-hidden="true" />
+                  {{ officialChip(p).text }}
+                </span>
+                <span v-if="p.avg_ttft_ms > 0" class="pearl-weather-meta-chip">
+                  {{ isZh ? '首字' : 'TTFT' }} {{ formatLatency(p.avg_ttft_ms) }}
+                </span>
+                <span v-if="p.avg_tps > 0" class="pearl-weather-meta-chip">
+                  {{ Math.round(p.avg_tps) }} tok/s
+                </span>
+                <span v-else-if="p.cache_hit_rate > 0" class="pearl-weather-meta-chip">
+                  {{ isZh ? '缓存' : 'Cache' }} {{ Math.round(p.cache_hit_rate) }}%
+                </span>
+              </div>
             </div>
           </div>
-          <div class="pearl-weather-row-metric">
-            <strong :class="`is-${p.weather_code}`">
-              {{ p.sample_count > 0 ? `${p.local_success_rate.toFixed(1)}%` : '--' }}
-            </strong>
-            <small v-if="p.avg_ttft_ms > 0">{{ Math.round(p.avg_ttft_ms) }}ms</small>
+          <div v-else class="pearl-weather-empty">
+            {{ isZh ? '正在同步全站实时通道状态…' : 'Syncing live channel telemetry…' }}
           </div>
-        </div>
-      </div>
-      <div v-else class="pearl-weather-empty">
-        {{ isZh ? '正在同步全站上游天气样本…' : 'Syncing live upstream weather…' }}
-      </div>
 
-      <footer class="pearl-weather-pop-foot">
-        <button type="button" class="pearl-weather-link" @click="goMonitor">
-          <span>{{ isZh ? '查看完整状态监控与测速' : 'Open Full Status Monitor' }}</span>
-          <ArrowUpRight :size="13" />
-        </button>
-      </footer>
-    </div>
+          <footer class="pearl-weather-pop-foot">
+            <button type="button" class="pearl-weather-link" @click="goMonitor">
+              <span>{{ isZh ? '查看全部分组监控与测速' : 'Open Full Status Monitor & Speed Test' }}</span>
+              <ArrowUpRight :size="14" />
+            </button>
+          </footer>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -307,17 +457,17 @@ onBeforeUnmount(() => {
 
 .pearl-weather-pill.is-sunny,
 .pearl-weather-pill.is-breeze {
-  border-color: color-mix(in srgb, #16a34a 28%, var(--border));
+  border-color: color-mix(in srgb, #16a34a 30%, var(--border));
   background: color-mix(in srgb, #16a34a 7%, var(--surface));
 }
 
 .pearl-weather-pill.is-cloudy {
-  border-color: color-mix(in srgb, #d97706 34%, var(--border));
+  border-color: color-mix(in srgb, #d97706 36%, var(--border));
   background: color-mix(in srgb, #d97706 8%, var(--surface));
 }
 
 .pearl-weather-pill.is-storm {
-  border-color: color-mix(in srgb, #dc2626 36%, var(--border));
+  border-color: color-mix(in srgb, #dc2626 38%, var(--border));
   background: color-mix(in srgb, #dc2626 8%, var(--surface));
 }
 
@@ -343,13 +493,6 @@ onBeforeUnmount(() => {
   transform: translateY(-4px);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pearl-weather-tick-enter-active,
-  .pearl-weather-tick-leave-active {
-    transition: none;
-  }
-}
-
 .pearl-weather-emoji {
   font-size: 13px;
   line-height: 1;
@@ -361,7 +504,7 @@ onBeforeUnmount(() => {
 
 .pearl-weather-rate {
   font-family: var(--font-mono, monospace);
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -375,200 +518,410 @@ onBeforeUnmount(() => {
   transform: rotate(180deg);
 }
 
+.pearl-weather-pop-enter-active,
+.pearl-weather-pop-leave-active {
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.pearl-weather-pop-enter-from,
+.pearl-weather-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.985);
+}
+
 .pearl-weather-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 120;
-  width: min(368px, calc(100vw - 24px));
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.12));
+  background: var(--surface, #ffffff);
+  color: var(--text, #18181b);
+  box-shadow: 0 20px 52px rgba(15, 23, 42, 0.18), 0 4px 14px rgba(15, 23, 42, 0.08);
   overflow: hidden;
 }
 
 .pearl-weather-pop-head {
+  flex: none;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border, rgba(15, 23, 42, 0.1));
+  background: var(--surface-soft, #f5f5f7);
+}
+
+.pearl-weather-head-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-soft);
+  gap: 12px;
 }
 
-.pearl-weather-pop-head strong {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
+.pearl-weather-head-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
 }
 
-.pearl-weather-pop-head p {
+.pearl-weather-head-emoji {
+  font-size: 18px;
+  line-height: 1.25;
+  flex: none;
+}
+
+.pearl-weather-head-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pearl-weather-head-row strong {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.pearl-weather-head-sub {
   margin: 3px 0 0;
-  font-size: 12.5px;
-  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted, #64748b);
+}
+
+.pearl-weather-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.pearl-weather-hero-rate {
+  font-family: var(--font-mono, monospace);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pearl-weather-hero-rate.is-sunny,
+.pearl-weather-hero-rate.is-breeze {
+  color: #16a34a;
+}
+
+.pearl-weather-hero-rate.is-cloudy {
+  color: #d97706;
+}
+
+.pearl-weather-hero-rate.is-storm {
+  color: #dc2626;
+}
+
+.pearl-weather-state-chip {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted, #64748b) 14%, transparent);
+  color: var(--muted, #64748b);
+}
+
+.pearl-weather-state-chip.is-sunny,
+.pearl-weather-state-chip.is-breeze {
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #15803d;
+}
+
+.pearl-weather-state-chip.is-cloudy {
+  background: color-mix(in srgb, #d97706 16%, transparent);
+  color: #b45309;
+}
+
+.pearl-weather-state-chip.is-storm {
+  background: color-mix(in srgb, #dc2626 15%, transparent);
+  color: #b91c1c;
+}
+
+.pearl-weather-hero-bar {
+  margin-top: 10px;
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border, #e2e8f0) 80%, transparent);
+  overflow: hidden;
+}
+
+.pearl-weather-hero-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 260ms ease;
+}
+
+.pearl-weather-hero-fill.is-sunny,
+.pearl-weather-hero-fill.is-breeze {
+  background: linear-gradient(90deg, #22c55e, #16a34a);
+}
+
+.pearl-weather-hero-fill.is-cloudy {
+  background: linear-gradient(90deg, #fbbf24, #d97706);
+}
+
+.pearl-weather-hero-fill.is-storm {
+  background: linear-gradient(90deg, #f87171, #dc2626);
 }
 
 .pearl-weather-refresh {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.12));
+  background: var(--surface, #ffffff);
+  color: var(--muted, #64748b);
   cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease;
 }
 
 .pearl-weather-refresh:hover {
-  color: var(--text);
+  color: var(--text, #18181b);
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 45%, var(--border, #e2e8f0));
 }
 
 .pearl-weather-list {
-  max-height: 280px;
+  flex: 1 1 auto;
   overflow-y: auto;
-  padding: 6px 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.pearl-weather-row {
+.pearl-weather-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border, #e2e8f0) 85%, transparent);
+  background: color-mix(in srgb, var(--surface-soft, #f8fafc) 55%, var(--surface, #ffffff));
+}
+
+.pearl-weather-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 }
 
-.pearl-weather-row:last-child {
-  border-bottom: 0;
-}
-
-.pearl-weather-row-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-}
-
-.pearl-weather-row-emoji {
-  font-size: 15px;
-  line-height: 1.2;
-  flex: none;
-}
-
-.pearl-weather-row-copy {
-  min-width: 0;
-  flex: 1;
-}
-
-.pearl-weather-row-top {
+.pearl-weather-card-name {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
 }
 
-.pearl-weather-row-top strong {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.pearl-weather-row-copy p {
-  margin: 2px 0 0;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.pearl-weather-tag {
-  font-size: 12px;
-  padding: 1px 6px;
+.pearl-weather-dot {
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--muted);
+  flex: none;
+  background: #94a3b8;
 }
 
-.pearl-weather-tag.is-sunny,
-.pearl-weather-tag.is-breeze {
+.pearl-weather-dot.is-healthy {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 18%, transparent);
+}
+
+.pearl-weather-dot.is-warning {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #f59e0b 18%, transparent);
+}
+
+.pearl-weather-dot.is-critical {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #ef4444 18%, transparent);
+}
+
+.pearl-weather-card-name strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.pearl-weather-pill-tag {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.2;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--muted, #64748b) 12%, transparent);
+  color: var(--muted, #64748b);
+}
+
+.pearl-weather-pill-tag.is-healthy {
   background: color-mix(in srgb, #16a34a 12%, transparent);
   color: #15803d;
 }
 
-.pearl-weather-tag.is-cloudy {
+.pearl-weather-pill-tag.is-warning {
   background: color-mix(in srgb, #d97706 14%, transparent);
   color: #b45309;
 }
 
-.pearl-weather-tag.is-storm {
+.pearl-weather-pill-tag.is-critical {
   background: color-mix(in srgb, #dc2626 14%, transparent);
   color: #b91c1c;
 }
 
-.pearl-weather-row-metric {
-  text-align: right;
-  flex: none;
+.pearl-weather-card-rate {
+  font-family: var(--font-mono, monospace);
+  font-size: 14px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  flex: none;
 }
 
-.pearl-weather-row-metric strong {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.pearl-weather-row-metric strong.is-sunny,
-.pearl-weather-row-metric strong.is-breeze {
+.pearl-weather-card-rate.is-healthy {
   color: #16a34a;
 }
 
-.pearl-weather-row-metric strong.is-cloudy {
+.pearl-weather-card-rate.is-warning {
   color: #d97706;
 }
 
-.pearl-weather-row-metric strong.is-storm {
+.pearl-weather-card-rate.is-critical {
   color: #dc2626;
 }
 
-.pearl-weather-row-metric small {
+.pearl-weather-card-rate.is-idle {
+  color: var(--muted, #64748b);
+}
+
+.pearl-weather-meter {
+  margin-top: 8px;
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border, #e2e8f0) 80%, transparent);
+  overflow: hidden;
+}
+
+.pearl-weather-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 240ms ease;
+}
+
+.pearl-weather-meter-fill.is-healthy {
+  background: #22c55e;
+}
+
+.pearl-weather-meter-fill.is-warning {
+  background: #f59e0b;
+}
+
+.pearl-weather-meter-fill.is-critical {
+  background: #ef4444;
+}
+
+.pearl-weather-meter-fill.is-idle {
+  background: #94a3b8;
+}
+
+.pearl-weather-meta {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pearl-weather-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
-  color: var(--muted);
+  line-height: 1.25;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--border, #e2e8f0) 75%, transparent);
+  color: var(--muted, #64748b);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pearl-weather-mini-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.pearl-weather-meta-chip.is-off-ok {
+  color: #15803d;
+  border-color: color-mix(in srgb, #16a34a 24%, transparent);
+  background: color-mix(in srgb, #16a34a 7%, var(--surface, #ffffff));
+}
+
+.pearl-weather-meta-chip.is-off-warn {
+  color: #b45309;
+  border-color: color-mix(in srgb, #d97706 28%, transparent);
+  background: color-mix(in srgb, #d97706 8%, var(--surface, #ffffff));
+}
+
+.pearl-weather-meta-chip.is-off-bad {
+  color: #b91c1c;
+  border-color: color-mix(in srgb, #dc2626 28%, transparent);
+  background: color-mix(in srgb, #dc2626 8%, var(--surface, #ffffff));
 }
 
 .pearl-weather-empty {
-  padding: 20px 14px;
+  padding: 24px 16px;
   text-align: center;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 12.5px;
+  color: var(--muted, #64748b);
 }
 
 .pearl-weather-pop-foot {
-  padding: 8px 10px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-soft);
+  flex: none;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border, rgba(15, 23, 42, 0.1));
+  background: var(--surface-soft, #f5f5f7);
 }
 
 .pearl-weather-link {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   width: 100%;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.12));
+  background: var(--surface, #ffffff);
+  color: var(--text, #18181b);
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
 }
 
 .pearl-weather-link:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent, #2563eb);
+  color: var(--accent, #2563eb);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pearl-weather-tick-enter-active,
+  .pearl-weather-tick-leave-active,
+  .pearl-weather-pop-enter-active,
+  .pearl-weather-pop-leave-active,
+  .pearl-weather-hero-fill,
+  .pearl-weather-meter-fill {
+    transition: none;
+  }
 }
 </style>

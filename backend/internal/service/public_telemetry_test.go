@@ -280,3 +280,31 @@ func TestPublicTelemetryGroupLastKnownExcludesIgnoredErrorsAndUsesConfigThreshol
 		t.Fatalf("expected group 109 warning 92.9%% under 5%%/10%% thresholds, got %+v", lk109)
 	}
 }
+
+func TestPublicTelemetryProviderWindowExcludesIgnoredErrors(t *testing.T) {
+	mockQuery := func(_ context.Context, query string, _ ...any) (publicTelemetryRows, error) {
+		switch {
+		case strings.Contains(query, "FROM channel_monitor_v2_error_metrics_1m"):
+			return &fakeTelemetryRows{rows: [][]any{
+				{"openai", int64(400)}, // 客户端 400/404 全部被忽略
+				{"gemini", int64(10)},  // 仅忽略 10 个，仍余 20 个未忽略故障
+			}}, nil
+		case strings.Contains(query, "FROM channel_monitor_v2_metrics_1m"):
+			return &fakeTelemetryRows{rows: [][]any{
+				{"openai", int64(600), int64(400), int64(0), int64(600000), int64(600), int64(1800000), int64(60000), int64(300000), int64(400000)},
+				{"gemini", int64(80), int64(30), int64(20), int64(120000), int64(80), int64(400000), int64(8000), int64(0), int64(10000)},
+			}}, nil
+		default:
+			return &fakeTelemetryRows{}, nil
+		}
+	}
+
+	svc := newPublicTelemetryService(mockQuery, NewPublicTelemetryHub(4, 4), http.DefaultClient)
+	stats := svc.loadLocalProviderWindowStats(context.Background(), time.Now().Add(-time.Hour))
+	if stats["openai"].ErrorRequests != 0 || stats["openai"].SuccessRequests != 600 {
+		t.Fatalf("expected openai ignored errors subtracted to 0, got %+v", stats["openai"])
+	}
+	if stats["gemini"].ErrorRequests != 20 || stats["gemini"].SuccessRequests != 80 {
+		t.Fatalf("expected gemini remaining unignored errors 20, got %+v", stats["gemini"])
+	}
+}

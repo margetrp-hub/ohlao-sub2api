@@ -1043,6 +1043,14 @@ func (s *BillingService) initFallbackPricing() {
 		OutputPricePerToken:    0,
 		SupportsCacheBreakdown: false,
 	}
+
+	// ---- Qwen2.5 轻量对话模型（如 api.packet.ai 提供的 Qwen2.5-1.5B-Instruct）----
+	s.fallbackPrices["qwen2.5-1.5b-instruct"] = &ModelPricing{
+		InputPricePerToken:     0.05e-6, // $0.05/MTok
+		OutputPricePerToken:    0.10e-6, // $0.10/MTok
+		CacheReadPricePerToken: 0.01e-6, // $0.01/MTok
+		SupportsCacheBreakdown: false,
+	}
 	s.fallbackPrices["qwen3-reranker-0.6b"] = &ModelPricing{
 		InputPricePerToken:     0.01e-6, // $0.01/MTok
 		OutputPricePerToken:    0,
@@ -1418,6 +1426,9 @@ func (s *BillingService) getFallbackPricing(model string) *ModelPricing {
 	}
 	if strings.Contains(modelLower, "qwen3-reranker-0.6b") || strings.Contains(modelLower, "qwen3-reranker-0-6b") {
 		return s.fallbackPrices["qwen3-reranker-0.6b"]
+	}
+	if strings.Contains(modelLower, "qwen2.5-1.5b-instruct") || strings.Contains(modelLower, "qwen-qwen2-5-1-5b-instruct") {
+		return s.fallbackPrices["qwen2.5-1.5b-instruct"]
 	}
 
 	// 火山方舟 豆包 Embedding（多模态向量化）。
