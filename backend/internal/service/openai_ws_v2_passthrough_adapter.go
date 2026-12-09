@@ -940,7 +940,11 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			if current := usageMeta.reasoningEffort.Load(); current != nil {
 				reasoningEffort = *current
 			}
-			timeout := s.openAIFirstOutputTimeout(reasoningEffort)
+			effectivePayloadBytes := len(payload)
+			if effectivePayloadBytes < openAIFirstOutputMediumPayloadBytes && strings.TrimSpace(gjson.GetBytes(payload, "previous_response_id").String()) != "" {
+				effectivePayloadBytes = openAIFirstOutputMediumPayloadBytes
+			}
+			timeout := s.openAIFirstOutputTimeoutForRequest(reasoningEffort, effectivePayloadBytes)
 			if timeout <= 0 {
 				timeout = s.openAIWSPassthroughIdleTimeout()
 			}

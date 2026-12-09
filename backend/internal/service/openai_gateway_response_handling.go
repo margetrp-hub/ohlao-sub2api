@@ -59,7 +59,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 	}
 	firstOutputTimeout := time.Duration(0)
 	if !clientDisconnected && account != nil && account.Platform == PlatformOpenAI {
-		firstOutputTimeout = s.openAIFirstOutputTimeout(reasoningEffort)
+		firstOutputTimeout = s.openAIFirstOutputTimeoutForRequest(reasoningEffort, openAIFirstOutputRequestBodyBytes(c))
 	}
 	guardFirstOutput := firstOutputTimeout > 0
 	stageFirstOutput := !clientDisconnected && account != nil && account.Platform == PlatformOpenAI

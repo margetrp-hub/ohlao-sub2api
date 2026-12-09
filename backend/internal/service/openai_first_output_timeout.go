@@ -25,6 +25,24 @@ const (
 	openAIFirstOutputScannerFramingAllowance = 64
 	openAIFirstOutputGuardQueueSize          = 1
 	openAIDefaultStreamQueueSize             = 16
+
+	// 上下文体积分档（按发往上游的请求体字节数估算；防止中大/超大上下文请求在 60s 被误杀切流导致上游重复扣费）。
+	openAIFirstOutputMediumPayloadBytes = 32 * 1024  // ~8k+ tokens (典型 Agent/Coding 请求)
+	openAIFirstOutputLargePayloadBytes  = 160 * 1024 // ~40k+ tokens
+	openAIFirstOutputHugePayloadBytes   = 400 * 1024 // ~100k~480k+ tokens
+
+	// 仅在生产有效基线（config 校验 >=30s）下应用绝对下限，避免拖慢使用 1s~3s 极短超时的单元测试。
+	openAIFirstOutputProductionBaseMinSeconds = 30
+
+	openAIFirstOutputMediumMinSeconds = 120
+	openAIFirstOutputLargeMinSeconds  = 180
+	openAIFirstOutputHugeMinSeconds   = 270
+
+	openAIFirstOutputHighEffortMediumMinSeconds = 180
+	openAIFirstOutputHighEffortLargeMinSeconds  = 240
+	openAIFirstOutputHighEffortHugeMinSeconds   = 360
+
+	openAIFirstOutputRequestBodyBytesContextKey = "openai_first_output_request_body_bytes"
 )
 
 var (
@@ -232,15 +250,77 @@ func (s *openAIFirstOutputStage) Close() error {
 	return closeErr
 }
 
+func setOpenAIFirstOutputRequestBodyBytes(c *gin.Context, bodyBytes int) {
+	if c == nil || bodyBytes <= 0 {
+		return
+	}
+	c.Set(openAIFirstOutputRequestBodyBytesContextKey, bodyBytes)
+}
+
+func openAIFirstOutputRequestBodyBytes(c *gin.Context) int {
+	if c == nil {
+		return 0
+	}
+	if raw, ok := c.Get(openAIFirstOutputRequestBodyBytesContextKey); ok {
+		if n, ok := raw.(int); ok && n > 0 {
+			return n
+		}
+	}
+	if c.Request != nil && c.Request.ContentLength > 0 {
+		if c.Request.ContentLength > int64(int(^uint(0)>>1)) {
+			return openAIFirstOutputHugePayloadBytes
+		}
+		return int(c.Request.ContentLength)
+	}
+	return 0
+}
+
+func isOpenAIHighReasoningEffort(reasoningEffort string) bool {
+	switch strings.ToLower(strings.TrimSpace(reasoningEffort)) {
+	case "high", "xhigh", "max":
+		return true
+	default:
+		return false
+	}
+}
+
 func (s *OpenAIGatewayService) openAIFirstOutputTimeout(reasoningEffort string) time.Duration {
+	return s.openAIFirstOutputTimeoutForRequest(reasoningEffort, 0)
+}
+
+// openAIFirstOutputTimeoutForRequest 根据推理强度与请求体大小动态计算首个语义输出超时。
+// 轻量小请求维持基线超时以快速切号；中大/超大上下文请求逐档放宽，避免上游已完成大 prompt prefill 却被提前掐断重试导致双倍扣费。
+func (s *OpenAIGatewayService) openAIFirstOutputTimeoutForRequest(reasoningEffort string, requestBodyBytes int) time.Duration {
 	if s == nil || s.cfg == nil || s.cfg.Gateway.OpenAIFirstOutputTimeoutSeconds <= 0 {
 		return 0
 	}
-	seconds := s.cfg.Gateway.OpenAIFirstOutputTimeoutSeconds
-	switch strings.ToLower(strings.TrimSpace(reasoningEffort)) {
-	case "high", "xhigh", "max":
+	baseSeconds := s.cfg.Gateway.OpenAIFirstOutputTimeoutSeconds
+	seconds := baseSeconds
+	highEffort := isOpenAIHighReasoningEffort(reasoningEffort)
+	if highEffort {
 		if override := s.cfg.Gateway.OpenAIHighEffortFirstOutputTimeoutSeconds; override > 0 {
 			seconds = override
+		}
+	}
+	if baseSeconds >= openAIFirstOutputProductionBaseMinSeconds && requestBodyBytes >= openAIFirstOutputMediumPayloadBytes {
+		floor := openAIFirstOutputMediumMinSeconds
+		if highEffort {
+			floor = openAIFirstOutputHighEffortMediumMinSeconds
+		}
+		switch {
+		case requestBodyBytes >= openAIFirstOutputHugePayloadBytes:
+			floor = openAIFirstOutputHugeMinSeconds
+			if highEffort {
+				floor = openAIFirstOutputHighEffortHugeMinSeconds
+			}
+		case requestBodyBytes >= openAIFirstOutputLargePayloadBytes:
+			floor = openAIFirstOutputLargeMinSeconds
+			if highEffort {
+				floor = openAIFirstOutputHighEffortLargeMinSeconds
+			}
+		}
+		if seconds < floor {
+			seconds = floor
 		}
 	}
 	return time.Duration(seconds) * time.Second
@@ -264,10 +344,11 @@ func (s *OpenAIGatewayService) newOpenAIFirstOutputTimeoutError(
 	responseHeaders http.Header,
 ) *UpstreamFailoverError {
 	elapsed := time.Since(startTime)
+	reqBytes := openAIFirstOutputRequestBodyBytes(c)
 	logger.LegacyPrintf(
 		"service.openai_gateway",
-		"OpenAI first output timeout: account=%d model=%s effort=%s phase=%s elapsed=%s limit=%s",
-		account.ID, originalModel, reasoningEffort, phase, elapsed, timeout,
+		"OpenAI first output timeout: account=%d model=%s effort=%s phase=%s req_bytes=%d elapsed=%s limit=%s",
+		account.ID, originalModel, reasoningEffort, phase, reqBytes, elapsed, timeout,
 	)
 	requestID := strings.TrimSpace(responseHeaders.Get("x-request-id"))
 	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
@@ -276,7 +357,7 @@ func (s *OpenAIGatewayService) newOpenAIFirstOutputTimeoutError(
 		Platform:  account.Platform, AccountID: account.ID, AccountName: account.Name,
 		UpstreamStatusCode: http.StatusGatewayTimeout, UpstreamRequestID: requestID,
 		Kind: "first_output_timeout", Message: "OpenAI upstream produced no semantic output before the deadline",
-		Detail: fmt.Sprintf("phase=%s elapsed_ms=%d timeout_ms=%d", phase, elapsed.Milliseconds(), timeout.Milliseconds()),
+		Detail: fmt.Sprintf("phase=%s req_bytes=%d elapsed_ms=%d timeout_ms=%d", phase, reqBytes, elapsed.Milliseconds(), timeout.Milliseconds()),
 	})
 	if s.rateLimitService != nil {
 		s.rateLimitService.HandleStreamTimeout(ctx, account, originalModel)

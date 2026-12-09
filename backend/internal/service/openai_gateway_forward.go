@@ -1053,9 +1053,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if reasoningEffort != nil {
 		reasoningEffortValue = *reasoningEffort
 	}
+	setOpenAIFirstOutputRequestBodyBytes(c, len(body))
 	firstOutputTimeout := time.Duration(0)
 	if reqStream && account.Platform == PlatformOpenAI {
-		firstOutputTimeout = s.openAIFirstOutputTimeout(reasoningEffortValue)
+		firstOutputTimeout = s.openAIFirstOutputTimeoutForRequest(reasoningEffortValue, len(body))
 	}
 
 	httpInvalidEncryptedContentRetryTried := false
