@@ -162,7 +162,15 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 		}
 	}
 
-	if clientStream {
+	downgradeUpstreamStream := shouldDowngradePacketAIStreamWithTools(account, upstreamModel, clientStream, upstreamBody)
+	upstreamStream := clientStream && !downgradeUpstreamStream
+	if downgradeUpstreamStream {
+		var rewriteErr error
+		upstreamBody, rewriteErr = rewriteChatBodyForNonStreamingUpstream(upstreamBody)
+		if rewriteErr != nil {
+			return nil, fmt.Errorf("rewrite packet.ai non-streaming request: %w", rewriteErr)
+		}
+	} else if clientStream {
 		var usageErr error
 		upstreamBody, usageErr = ensureOpenAIChatStreamUsage(upstreamBody)
 		if usageErr != nil {
@@ -213,7 +221,7 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 	// the outbound request (for example GLM xhigh is forwarded as max).
 	reasoningEffort := extractOpenAIReasoningEffortFromBody(upstreamBody, upstreamModel, billingModel, originalModel)
 	reasoningEffort = ApplyThinkingEnabledFallback(reasoningEffort, upstreamBody, upstreamModel)
-	resp, err := s.sendCCUpstreamRequest(ctx, c, account, targetURL, upstreamBody, clientStream, token, customUA, grokCacheIdentity)
+	resp, err := s.sendCCUpstreamRequest(ctx, c, account, targetURL, upstreamBody, upstreamStream, token, customUA, grokCacheIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +277,11 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 	var result *OpenAIForwardResult
 	var forwardErr error
 	if clientStream {
-		result, forwardErr = s.streamRawChatCompletions(c, resp, account, originalModel, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime, len(body))
+		if downgradeUpstreamStream {
+			result, forwardErr = s.synthesizeRawChatSSEFromNonStreaming(c, resp, account, originalModel, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime)
+		} else {
+			result, forwardErr = s.streamRawChatCompletions(c, resp, account, originalModel, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime, len(body))
+		}
 	} else {
 		result, forwardErr = s.bufferRawChatCompletions(c, resp, account, originalModel, billingModel, upstreamModel, reasoningEffort, serviceTier, startTime)
 	}
