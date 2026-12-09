@@ -136,7 +136,7 @@ export default {
       selectPlatform: '选择平台',
       addPlatform: '添加平台',
       platformsTitle: '平台与模型',
-      platformsHint: '留空 = 展示全部真实模型名；填写后仅名单内单独成行，其余归入「其他」',
+      platformsHint: '有活跃分组的新平台会自动开启纳入监控（关闭开关可隐藏）；模型留空 = 展示全部真实模型名，填写后仅名单内单独成行，其余归入「其他」',
       // OHLAO_CHANNEL_MONITOR_PLATFORM_ORDER_LOCALE
       platformOrderHint: '可用上下箭头调整平台卡片顺序',
       moveUp: '上移平台',
@@ -146,7 +146,7 @@ export default {
       badgeOther: '+ 其他',
       groupsTitle: '监控分组',
       groupsSelected: '已选择 {count} 个分组',
-      groupsAll: '全部分组',
+      groupsAll: '全部分组（自动同步新增）',
       groupsEmpty: '没有可选择的分组',
       errorsTitle: '错误分类与忽略',
       errorsHint:

@@ -177,12 +177,12 @@ describe('channel cards show observed health without cosmetic green defaults', (
     expect(cards[1].text()).toContain('Retained failures')
   })
 
-  it('keeps GPT, Claude, Gemini, Grok order regardless of response/configuration order', async () => {
-    const platforms = ['grok', 'gemini', 'anthropic', 'openai']
+  it('keeps GPT, Claude, Gemini, Grok and domestic platform order regardless of response/configuration order', async () => {
+    const platforms = ['minimax', 'zhipu', 'kimi', 'deepseek', 'grok', 'gemini', 'anthropic', 'openai']
     api.getSnapshot.mockResolvedValue({ coverage, config: { refresh_interval_seconds: 300, platforms: platforms.map(platform => ({ platform, enabled: true, models: [] })) } })
     api.getMatrix.mockResolvedValue({ coverage, items: platforms.map((platform, index) => ({ ...rows()[0], platform, group_id: index + 1 })) })
     const wrapper = await setup()
-    expect(wrapper.findAll('section > header h2').map(heading => heading.text())).toEqual(['GPT', 'Claude', 'Gemini', 'Grok'])
+    expect(wrapper.findAll('section > header h2').map(heading => heading.text())).toEqual(['GPT', 'Claude', 'Gemini', 'Grok', 'DeepSeek', 'Kimi', '智谱', 'MiniMax'])
   })
 
   it('sorts displayed multipliers numerically, keeps zero, and leaves unknown rates last across refresh', async () => {

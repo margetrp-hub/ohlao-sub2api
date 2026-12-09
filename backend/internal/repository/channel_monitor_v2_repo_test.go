@@ -483,3 +483,54 @@ func TestChannelMonitorV2CatalogFilterClearsMultiSelectDimensions(t *testing.T) 
 	require.Equal(t, []int64{3, 4}, configuredChannelMonitorV2GroupIDs(catalog, cfg))
 	require.Equal(t, []int64{3}, configuredChannelMonitorV2GroupIDs(filter, cfg))
 }
+
+func TestChannelMonitorV2MergeActivePlatformsAutoEnablesUnconfiguredOnly(t *testing.T) {
+	configured := []service.ChannelMonitorV2PlatformConfig{
+		{Platform: "openai", Enabled: true, Models: []string{"gpt-5"}},
+		{Platform: "grok", Enabled: false, Models: []string{}},
+	}
+	merged := mergeChannelMonitorV2ActivePlatforms(configured, []string{"zhipu", "openai", "deepseek", "grok", "", "unknown", "kimi", "deepseek"})
+	require.Equal(t, []service.ChannelMonitorV2PlatformConfig{
+		{Platform: "openai", Enabled: true, Models: []string{"gpt-5"}},
+		{Platform: "grok", Enabled: false, Models: []string{}},
+		{Platform: "deepseek", Enabled: true, Models: []string{}},
+		{Platform: "kimi", Enabled: true, Models: []string{}},
+		{Platform: "zhipu", Enabled: true, Models: []string{}},
+	}, merged)
+}
+
+func TestChannelMonitorV2GetConfigAutoIncludesActiveGroupPlatforms(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	repo := &channelMonitorV2Repository{db: db}
+
+	now := time.Now().UTC()
+	mock.ExpectQuery("FROM channel_monitor_v2_config WHERE id = 1").WillReturnRows(
+		sqlmock.NewRows([]string{
+			"version", "enabled", "refresh_interval_seconds", "platforms", "group_ids",
+			"ignored_error_categories", "health_thresholds", "updated_at", "updated_by",
+		}).AddRow(
+			3, true, 300,
+			[]byte(`[{"platform":"openai","enabled":true,"models":["gpt-5"]},{"platform":"grok","enabled":false,"models":[]}]`),
+			pq.Array([]int64{}),
+			pq.Array([]string{}),
+			[]byte(`{}`),
+			now, nil,
+		),
+	)
+	mock.ExpectQuery("SELECT DISTINCT lower\\(TRIM\\(platform\\)\\)").WillReturnRows(
+		sqlmock.NewRows([]string{"platform"}).AddRow("deepseek").AddRow("grok").AddRow("openai").AddRow("zhipu"),
+	)
+
+	cfg, err := repo.GetConfig(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, []string{"openai", "deepseek", "zhipu"}, channelMonitorV2EnabledPlatforms(*cfg))
+	require.Equal(t, []service.ChannelMonitorV2PlatformConfig{
+		{Platform: "openai", Enabled: true, Models: []string{"gpt-5"}},
+		{Platform: "grok", Enabled: false, Models: []string{}},
+		{Platform: "deepseek", Enabled: true, Models: []string{}},
+		{Platform: "zhipu", Enabled: true, Models: []string{}},
+	}, cfg.Platforms)
+	require.NoError(t, mock.ExpectationsWereMet())
+}

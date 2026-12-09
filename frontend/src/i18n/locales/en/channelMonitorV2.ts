@@ -138,7 +138,7 @@ export default {
       addPlatform: 'Add platform',
       platformsTitle: 'Platforms and models',
       platformsHint:
-        'Leave empty = show all real model names; when filled, only listed models get their own rows and the rest roll into “Other”',
+        'New platforms with active groups are automatically enabled (toggle off to hide); leave models empty to show all real model names, or list models to fold the rest into “Other”',
       // OHLAO_CHANNEL_MONITOR_PLATFORM_ORDER_LOCALE
       platformOrderHint: 'Use the arrows to set platform card order',
       moveUp: 'Move platform up',
@@ -148,7 +148,7 @@ export default {
       badgeOther: '+ Other',
       groupsTitle: 'Monitored groups',
       groupsSelected: '{count} groups selected',
-      groupsAll: 'All groups',
+      groupsAll: 'All groups (auto-sync new)',
       groupsEmpty: 'No groups available',
       errorsTitle: 'Error categories and ignores',
       errorsHint:

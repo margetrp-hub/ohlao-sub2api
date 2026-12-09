@@ -695,7 +695,7 @@ type CardView = {
 type CardSection = { platform: string; label: string; cards: CardView[] }
 type CardChartMode = 'bars' | 'ttft' | 'tps'
 
-const PLATFORM_ORDER = ['openai', 'anthropic', 'gemini', 'grok']
+const PLATFORM_ORDER = ['openai', 'anthropic', 'gemini', 'grok', 'deepseek', 'kimi', 'zhipu', 'minimax']
 
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))

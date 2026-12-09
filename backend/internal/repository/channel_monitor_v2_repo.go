@@ -47,7 +47,72 @@ func (r *channelMonitorV2Repository) GetConfig(ctx context.Context) (*service.Ch
 		_ = json.Unmarshal(thresholds, &cfg.HealthThresholds)
 	}
 	cfg.HealthThresholds = service.NormalizeChannelMonitorV2HealthThresholds(cfg.HealthThresholds)
+	if activePlatforms, activeErr := r.listActiveGroupPlatforms(ctx); activeErr == nil && len(activePlatforms) > 0 {
+		cfg.Platforms = mergeChannelMonitorV2ActivePlatforms(cfg.Platforms, activePlatforms)
+	}
 	return &cfg, nil
+}
+
+func (r *channelMonitorV2Repository) listActiveGroupPlatforms(ctx context.Context) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DISTINCT lower(TRIM(platform))
+		FROM groups
+		WHERE deleted_at IS NULL
+		  AND status = 'active'
+		  AND TRIM(COALESCE(platform, '')) <> ''
+		ORDER BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	platforms := []string{}
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		if p != "" && p != "unknown" {
+			platforms = append(platforms, p)
+		}
+	}
+	return platforms, rows.Err()
+}
+
+// mergeChannelMonitorV2ActivePlatforms automatically appends active group
+// platforms that have not yet been configured in channel_monitor_v2_config as
+// enabled (all models), while strictly preserving explicit operator entries
+// (including enabled=false overrides, custom models, and existing ordering).
+func mergeChannelMonitorV2ActivePlatforms(configured []service.ChannelMonitorV2PlatformConfig, activePlatforms []string) []service.ChannelMonitorV2PlatformConfig {
+	out := make([]service.ChannelMonitorV2PlatformConfig, 0, len(configured)+len(activePlatforms))
+	seen := make(map[string]struct{}, len(configured)+len(activePlatforms))
+	for _, item := range configured {
+		out = append(out, item)
+		key := strings.ToLower(strings.TrimSpace(item.Platform))
+		if key != "" {
+			seen[key] = struct{}{}
+		}
+	}
+	extras := make([]string, 0, len(activePlatforms))
+	for _, raw := range activePlatforms {
+		key := strings.ToLower(strings.TrimSpace(raw))
+		if key == "" || key == "unknown" {
+			continue
+		}
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		extras = append(extras, key)
+	}
+	sort.Strings(extras)
+	for _, platform := range extras {
+		out = append(out, service.ChannelMonitorV2PlatformConfig{
+			Platform: platform,
+			Enabled:  true,
+			Models:   []string{},
+		})
+	}
+	return out
 }
 
 func (r *channelMonitorV2Repository) UpdateConfig(ctx context.Context, cfg service.ChannelMonitorV2Config, expectedVersion int) (*service.ChannelMonitorV2Config, error) {
