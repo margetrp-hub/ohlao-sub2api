@@ -31,37 +31,67 @@ func NewDashboardHandler(dashboardService *service.DashboardService, aggregation
 	}
 }
 
-// parseTimeRange parses start_date, end_date query parameters
-// Uses user's timezone if provided, otherwise falls back to server timezone
+// parseTimeRange parses start_time/end_time (RFC3339) or start_date/end_date (YYYY-MM-DD) query parameters.
+// Uses user's timezone if provided, otherwise falls back to server timezone.
 func parseTimeRange(c *gin.Context) (time.Time, time.Time) {
 	userTZ := c.Query("timezone") // Get user's timezone from request
 	now := timezone.NowInUserLocation(userTZ)
+	startTimeStr := strings.TrimSpace(c.Query("start_time"))
+	endTimeStr := strings.TrimSpace(c.Query("end_time"))
 	startDate := c.Query("start_date")
 	endDate := c.Query("end_date")
 
 	var startTime, endTime time.Time
 
-	if startDate != "" {
-		if t, err := timezone.ParseInUserLocation("2006-01-02", startDate, userTZ); err == nil {
+	if startTimeStr != "" {
+		if t, err := timezone.ParseTimestampInUserLocation(startTimeStr, userTZ); err == nil {
 			startTime = t
+		}
+	}
+	if startTime.IsZero() {
+		if startDate != "" {
+			if t, err := timezone.ParseInUserLocation("2006-01-02", startDate, userTZ); err == nil {
+				startTime = t
+			} else {
+				startTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, -7), userTZ)
+			}
 		} else {
 			startTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, -7), userTZ)
 		}
-	} else {
-		startTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, -7), userTZ)
 	}
 
-	if endDate != "" {
-		if t, err := timezone.ParseInUserLocation("2006-01-02", endDate, userTZ); err == nil {
-			endTime = t.Add(24 * time.Hour) // Include the end date
+	if endTimeStr != "" {
+		if t, err := timezone.ParseTimestampInUserLocation(endTimeStr, userTZ); err == nil {
+			endTime = t
+		}
+	}
+	if endTime.IsZero() {
+		if endDate != "" {
+			if t, err := timezone.ParseInUserLocation("2006-01-02", endDate, userTZ); err == nil {
+				endTime = t.AddDate(0, 0, 1) // Include the end date (DST-safe)
+			} else {
+				endTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, 1), userTZ)
+			}
 		} else {
 			endTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, 1), userTZ)
 		}
-	} else {
-		endTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, 1), userTZ)
+	}
+
+	if startTime.After(endTime) {
+		startTime = endTime.Add(-24 * time.Hour)
 	}
 
 	return startTime, endTime
+}
+
+func formatInclusiveEndDate(endTime time.Time) string {
+	if endTime.IsZero() {
+		return ""
+	}
+	if endTime.Hour() != 0 || endTime.Minute() != 0 || endTime.Second() != 0 || endTime.Nanosecond() != 0 {
+		return endTime.Format("2006-01-02")
+	}
+	return endTime.Add(-24 * time.Hour).Format("2006-01-02")
 }
 
 func parseOptionalBoolDashboardFilter(c *gin.Context, name string) (*bool, error) {
@@ -283,7 +313,7 @@ func (h *DashboardHandler) GetUsageTrend(c *gin.Context) {
 	response.Success(c, gin.H{
 		"trend":       trend,
 		"start_date":  startTime.Format("2006-01-02"),
-		"end_date":    endTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":    formatInclusiveEndDate(endTime),
 		"granularity": granularity,
 	})
 }
@@ -375,7 +405,7 @@ func (h *DashboardHandler) GetModelStats(c *gin.Context) {
 	response.Success(c, gin.H{
 		"models":     stats,
 		"start_date": startTime.Format("2006-01-02"),
-		"end_date":   endTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":   formatInclusiveEndDate(endTime),
 	})
 }
 
@@ -457,7 +487,7 @@ func (h *DashboardHandler) GetGroupStats(c *gin.Context) {
 	response.Success(c, gin.H{
 		"groups":     stats,
 		"start_date": startTime.Format("2006-01-02"),
-		"end_date":   endTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":   formatInclusiveEndDate(endTime),
 	})
 }
 
@@ -483,7 +513,7 @@ func (h *DashboardHandler) GetAPIKeyUsageTrend(c *gin.Context) {
 	response.Success(c, gin.H{
 		"trend":       trend,
 		"start_date":  startTime.Format("2006-01-02"),
-		"end_date":    endTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":    formatInclusiveEndDate(endTime),
 		"granularity": granularity,
 	})
 }
@@ -514,7 +544,7 @@ func (h *DashboardHandler) GetUserUsageTrend(c *gin.Context) {
 	response.Success(c, gin.H{
 		"trend":       trend,
 		"start_date":  startTime.Format("2006-01-02"),
-		"end_date":    endTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":    formatInclusiveEndDate(endTime),
 		"granularity": granularity,
 	})
 }
@@ -573,7 +603,7 @@ func (h *DashboardHandler) GetUserSpendingRanking(c *gin.Context) {
 		"total_requests":    ranking.TotalRequests,
 		"total_tokens":      ranking.TotalTokens,
 		"start_date":        startTime.Format("2006-01-02"),
-		"end_date":          endTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":          formatInclusiveEndDate(endTime),
 	}
 	dashboardUsersRankingCache.Set(cacheKey, payload)
 	c.Header("X-Snapshot-Cache", "miss")
@@ -756,6 +786,6 @@ func (h *DashboardHandler) GetUserBreakdown(c *gin.Context) {
 	response.Success(c, gin.H{
 		"users":      stats,
 		"start_date": startTime.Format("2006-01-02"),
-		"end_date":   endTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":   formatInclusiveEndDate(endTime),
 	})
 }

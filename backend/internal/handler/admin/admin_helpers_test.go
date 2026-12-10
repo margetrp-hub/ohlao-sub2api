@@ -27,11 +27,18 @@ func TestParseTimeRange(t *testing.T) {
 	require.Equal(t, time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), start)
 	require.Equal(t, time.Date(2024, 1, 3, 0, 0, 0, 0, time.UTC), end)
 
-	req = httptest.NewRequest(http.MethodGet, "/?start_date=bad&timezone=UTC", nil)
-	c.Request = req
-	start, end = parseTimeRange(c)
+	cBad, _ := gin.CreateTestContext(httptest.NewRecorder())
+	cBad.Request = httptest.NewRequest(http.MethodGet, "/?start_date=bad&timezone=UTC", nil)
+	start, end = parseTimeRange(cBad)
 	require.False(t, start.IsZero())
 	require.False(t, end.IsZero())
+
+	cExact, _ := gin.CreateTestContext(httptest.NewRecorder())
+	cExact.Request = httptest.NewRequest(http.MethodGet, "/?start_time=2026-12-09T10:30:00Z&end_time=2026-12-10T10:30:00Z&start_date=2026-12-09&end_date=2026-12-10&timezone=UTC", nil)
+	start, end = parseTimeRange(cExact)
+	require.Equal(t, time.Date(2026, 12, 9, 10, 30, 0, 0, time.UTC), start)
+	require.Equal(t, time.Date(2026, 12, 10, 10, 30, 0, 0, time.UTC), end)
+	require.Equal(t, "2026-12-10", formatInclusiveEndDate(end))
 }
 
 func TestParseOpsViewParam(t *testing.T) {

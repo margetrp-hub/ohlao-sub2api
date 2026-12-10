@@ -3,7 +3,7 @@
     <PearlUsageSurface class="composition-page space-y-4">
       <header class="composition-section composition-wide usage-command-header">
         <div class="usage-command-copy"><span class="pearl-usage-eyebrow">OPERATIONS / USAGE</span><h1>{{ t('usage.title') }}</h1></div>
-        <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
+        <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" v-model:preset="datePreset" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
       </header>
       <section class="pearl-usage-analytics composition-section" aria-label="使用记录分析">
         <PearlUsageMetrics :stats="usageStats" :loading="endpointStatsLoading" :error="statsError" admin @retry="loadStats(true)" />
@@ -165,6 +165,7 @@ import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { readSessionSnapshot, writeSessionSnapshot } from '@/composables/useTableLoader'
 import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
+import { LAST_24_HOURS_PRESET, getRolling24HoursRange, type ExactTimeWindow } from '@/utils/timeRange'
 import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import UsageTable from '@/ui/pearl/components/usage/PearlUsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
@@ -229,6 +230,10 @@ const breakdownFilters = computed(() => {
   if (filters.value.request_type != null) f.request_type = filters.value.request_type
   if (filters.value.native_compaction_v2 != null) f.native_compaction_v2 = filters.value.native_compaction_v2
   if (filters.value.billing_type != null) f.billing_type = filters.value.billing_type
+  if (exactWindow.value) {
+    f.start_time = exactWindow.value.start_time
+    f.end_time = exactWindow.value.end_time
+  }
   return f
 })
 
@@ -256,30 +261,17 @@ const handleRankingSelectUser = (userId: number, email: string) => {
 }
 
 const granularityOptions = computed(() => [{ value: 'day', label: t('admin.dashboard.day') }, { value: 'hour', label: t('admin.dashboard.hour') }])
-// Use local timezone to avoid UTC timezone issues
-const formatLD = (d: Date) => {
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-const getLast24HoursRangeDates = (): { start: string; end: string } => {
-  const end = new Date()
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
-  return {
-    start: formatLD(start),
-    end: formatLD(end)
-  }
-}
 const getGranularityForRange = (start: string, end: string): 'day' | 'hour' => {
   const startTime = new Date(`${start}T00:00:00`).getTime()
   const endTime = new Date(`${end}T00:00:00`).getTime()
   const daysDiff = Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24))
   return daysDiff <= 1 ? 'hour' : 'day'
 }
-const defaultRange = getLast24HoursRangeDates()
+const defaultRange = getRolling24HoursRange()
 const startDate = ref(defaultRange.start); const endDate = ref(defaultRange.end)
-const filters = ref<AdminUsageQueryParams>({ user_id: undefined, model: undefined, group_id: undefined, request_type: undefined, native_compaction_v2: null, billing_type: null, start_date: startDate.value, end_date: endDate.value })
+const datePreset = ref<string | null>(LAST_24_HOURS_PRESET)
+const exactWindow = ref<ExactTimeWindow | null>(defaultRange.window)
+const filters = ref<AdminUsageQueryParams>({ user_id: undefined, model: undefined, group_id: undefined, request_type: undefined, native_compaction_v2: null, billing_type: null, start_date: startDate.value, end_date: endDate.value, start_time: exactWindow.value?.start_time, end_time: exactWindow.value?.end_time })
 const pagination = reactive({ page: 1, page_size: getPersistedPageSize(), total: 0 })
 const sortState = reactive({
   sort_by: 'created_at',
@@ -301,6 +293,9 @@ const getNumericQueryValue = (value: string | null | Array<string | null> | unde
 const applyRouteQueryFilters = () => {
   const queryStartDate = getSingleQueryValue(route.query.start_date)
   const queryEndDate = getSingleQueryValue(route.query.end_date)
+  const queryStartTime = getSingleQueryValue(route.query.start_time)
+  const queryEndTime = getSingleQueryValue(route.query.end_time)
+  const queryPreset = getSingleQueryValue(route.query.preset)
   const queryUserId = getNumericQueryValue(route.query.user_id)
 
   if (queryStartDate) {
@@ -309,14 +304,22 @@ const applyRouteQueryFilters = () => {
   if (queryEndDate) {
     endDate.value = queryEndDate
   }
+  if (queryStartTime && queryEndTime) {
+    exactWindow.value = { start_time: queryStartTime, end_time: queryEndTime }
+    datePreset.value = queryPreset || LAST_24_HOURS_PRESET
+  } else if (queryStartDate || queryEndDate) {
+    exactWindow.value = null
+    datePreset.value = null
+  }
 
   filters.value = {
     ...filters.value,
     user_id: queryUserId,
     start_date: startDate.value,
-    end_date: endDate.value
+    end_date: endDate.value,
+    ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : { start_time: undefined, end_time: undefined }),
   }
-  granularity.value = getGranularityForRange(startDate.value, endDate.value)
+  granularity.value = datePreset.value === LAST_24_HOURS_PRESET ? 'hour' : getGranularityForRange(startDate.value, endDate.value)
 }
 
 const loadRouteUserFilterLabel = async () => {
@@ -340,14 +343,25 @@ const loadRouteUserFilterLabel = async () => {
 }
 
 const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
-  startDate.value = range.startDate
-  endDate.value = range.endDate
+  datePreset.value = range.preset
+  if (range.preset === LAST_24_HOURS_PRESET) {
+    const next = getRolling24HoursRange()
+    startDate.value = next.start
+    endDate.value = next.end
+    exactWindow.value = next.window
+    granularity.value = 'hour'
+  } else {
+    startDate.value = range.startDate
+    endDate.value = range.endDate
+    exactWindow.value = null
+    granularity.value = getGranularityForRange(range.startDate, range.endDate)
+  }
   filters.value = {
     ...filters.value,
-    start_date: range.startDate,
-    end_date: range.endDate
+    start_date: startDate.value,
+    end_date: endDate.value,
+    ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : { start_time: undefined, end_time: undefined }),
   }
-  granularity.value = getGranularityForRange(range.startDate, range.endDate)
   applyFilters()
 }
 
@@ -463,6 +477,7 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
     const baseParams = {
       start_date: filters.value.start_date || startDate.value,
       end_date: filters.value.end_date || endDate.value,
+      ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : {}),
       user_id: filters.value.user_id,
       model: filters.value.model,
       api_key_id: filters.value.api_key_id,
@@ -515,6 +530,7 @@ const loadChartData = async () => {
     const snapshot = await adminAPI.dashboard.getSnapshotV2({
       start_date: filters.value.start_date || startDate.value,
       end_date: filters.value.end_date || endDate.value,
+      ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : {}),
       granularity: granularity.value,
       user_id: filters.value.user_id,
       model: filters.value.model,
@@ -563,7 +579,23 @@ const applyFilters = () => {
     errRows.value = []
   }
 }
+const syncRolling24HoursWindow = () => {
+  if (datePreset.value !== LAST_24_HOURS_PRESET) return
+  const next = getRolling24HoursRange()
+  startDate.value = next.start
+  endDate.value = next.end
+  exactWindow.value = next.window
+  filters.value = {
+    ...filters.value,
+    start_date: next.start,
+    end_date: next.end,
+    start_time: next.window.start_time,
+    end_time: next.window.end_time,
+  }
+}
+
 const refreshData = () => {
+  syncRolling24HoursWindow()
   invalidateModelStatsCache()
   loadLogs()
   loadStats(true)
@@ -573,11 +605,13 @@ const refreshData = () => {
   if (rankingMounted.value) rankingRef.value?.reload()
 }
 const resetFilters = () => {
-  const range = getLast24HoursRangeDates()
-  startDate.value = range.start
-  endDate.value = range.end
-  filters.value = { start_date: startDate.value, end_date: endDate.value, request_type: undefined, native_compaction_v2: null, billing_type: null, billing_mode: undefined }
-  granularity.value = getGranularityForRange(startDate.value, endDate.value)
+  const next = getRolling24HoursRange()
+  startDate.value = next.start
+  endDate.value = next.end
+  datePreset.value = LAST_24_HOURS_PRESET
+  exactWindow.value = next.window
+  filters.value = { start_date: startDate.value, end_date: endDate.value, start_time: next.window.start_time, end_time: next.window.end_time, request_type: undefined, native_compaction_v2: null, billing_type: null, billing_mode: undefined }
+  granularity.value = 'hour'
   applyFilters()
 }
 const handlePageChange = (p: number) => { pagination.page = p; loadLogs() }
@@ -857,8 +891,8 @@ const loadAdminErrors = async () => {
       page: errPage.value,
       page_size: errPageSize.value,
       view: 'all',
-      start_time: toRFC3339(filters.value.start_date),
-      end_time: toRFC3339(filters.value.end_date, true),
+      start_time: exactWindow.value?.start_time ?? toRFC3339(filters.value.start_date),
+      end_time: exactWindow.value?.end_time ?? toRFC3339(filters.value.end_date, true),
       user_id: filters.value.user_id ?? undefined,
       api_key_id: filters.value.api_key_id ?? undefined,
       account_id: filters.value.account_id ?? undefined,

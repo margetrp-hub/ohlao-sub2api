@@ -1,7 +1,7 @@
 <template>
   <div class="pearl-user-charts">
     <div class="charts-toolbar">
-      <DateRangePicker :start-date="startDate" :end-date="endDate" @update:startDate="$emit('update:startDate', $event)" @update:endDate="$emit('update:endDate', $event)" @change="$emit('dateRangeChange', $event)" />
+      <DateRangePicker :start-date="startDate" :end-date="endDate" :preset="preset" @update:startDate="$emit('update:startDate', $event)" @update:endDate="$emit('update:endDate', $event)" @update:preset="$emit('update:preset', $event)" @change="$emit('dateRangeChange', $event)" />
       <div class="charts-actions"><div class="granularity"><Select :model-value="granularity" :options="[{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]" @update:model-value="$emit('update:granularity', $event)" @change="$emit('granularityChange')" /></div><button type="button" class="refresh-button" :aria-label="t('common.refresh')" :disabled="loading" @click="$emit('refresh')"><RotateCw :size="15" :class="{ spinning: loading }" /></button></div>
     </div>
     <PearlUsageCharts separate-panels :trend-data="trend" :model-stats="models" :group-stats="[]" :endpoint-stats="[]" :distribution-kinds="['model']" :loading="loading" :model-loading="loading" :error="error" :model-error="error" :show-costs="!authStore.isSimpleMode" :start-date="startDate" :end-date="endDate" @retry="$emit('refresh')" />
@@ -17,8 +17,8 @@ import PearlUsageCharts from '@/ui/pearl/components/usage/PearlUsageCharts.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { TrendDataPoint, ModelStat } from '@/types'
 
-defineProps<{ loading: boolean; error?: boolean; startDate: string; endDate: string; granularity: string; trend: TrendDataPoint[]; models: ModelStat[] }>()
-defineEmits(['update:startDate', 'update:endDate', 'update:granularity', 'dateRangeChange', 'granularityChange', 'refresh'])
+defineProps<{ loading: boolean; error?: boolean; startDate: string; endDate: string; preset?: string | null; granularity: string; trend: TrendDataPoint[]; models: ModelStat[] }>()
+defineEmits(['update:startDate', 'update:endDate', 'update:preset', 'update:granularity', 'dateRangeChange', 'granularityChange', 'refresh'])
 const { t } = useI18n()
 const authStore = useAuthStore()
 </script>

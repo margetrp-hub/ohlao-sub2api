@@ -159,10 +159,17 @@ func (h *UsageHandler) List(c *gin.Context) {
 		upstreamModelMismatch = &value
 	}
 
-	// Parse date range
+	// Parse date range (exact RFC3339 start_time/end_time take precedence over calendar dates)
 	var startTime, endTime *time.Time
 	userTZ := c.Query("timezone") // Get user's timezone from request
-	if startDateStr := c.Query("start_date"); startDateStr != "" {
+	if startTimeStr := strings.TrimSpace(c.Query("start_time")); startTimeStr != "" {
+		t, err := timezone.ParseTimestampInUserLocation(startTimeStr, userTZ)
+		if err != nil {
+			response.BadRequest(c, "Invalid start_time format, use RFC3339")
+			return
+		}
+		startTime = &t
+	} else if startDateStr := c.Query("start_date"); startDateStr != "" {
 		t, err := timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
 		if err != nil {
 			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD")
@@ -171,7 +178,14 @@ func (h *UsageHandler) List(c *gin.Context) {
 		startTime = &t
 	}
 
-	if endDateStr := c.Query("end_date"); endDateStr != "" {
+	if endTimeStr := strings.TrimSpace(c.Query("end_time")); endTimeStr != "" {
+		t, err := timezone.ParseTimestampInUserLocation(endTimeStr, userTZ)
+		if err != nil {
+			response.BadRequest(c, "Invalid end_time format, use RFC3339")
+			return
+		}
+		endTime = &t
+	} else if endDateStr := c.Query("end_date"); endDateStr != "" {
 		t, err := timezone.ParseInUserLocation("2006-01-02", endDateStr, userTZ)
 		if err != nil {
 			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD")
@@ -180,6 +194,10 @@ func (h *UsageHandler) List(c *gin.Context) {
 		// Use half-open range [start, end), move to next calendar day start (DST-safe).
 		t = t.AddDate(0, 0, 1)
 		endTime = &t
+	}
+	if startTime != nil && endTime != nil && startTime.After(*endTime) {
+		response.BadRequest(c, "Invalid time range: start_time must be <= end_time")
+		return
 	}
 
 	params := pagination.PaginationParams{
@@ -306,15 +324,59 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		upstreamModelMismatch = &value
 	}
 
-	// Parse date range
+	// Parse date range (exact RFC3339 start_time/end_time take precedence over calendar dates)
 	userTZ := c.Query("timezone")
 	now := timezone.NowInUserLocation(userTZ)
 	var startTime, endTime time.Time
 
+	startTimeStr := strings.TrimSpace(c.Query("start_time"))
+	endTimeStr := strings.TrimSpace(c.Query("end_time"))
 	startDateStr := c.Query("start_date")
 	endDateStr := c.Query("end_date")
 
-	if startDateStr != "" && endDateStr != "" {
+	if startTimeStr != "" || endTimeStr != "" {
+		if startTimeStr != "" {
+			var err error
+			startTime, err = timezone.ParseTimestampInUserLocation(startTimeStr, userTZ)
+			if err != nil {
+				response.BadRequest(c, "Invalid start_time format, use RFC3339")
+				return
+			}
+		} else if startDateStr != "" {
+			var err error
+			startTime, err = timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
+			if err != nil {
+				response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD")
+				return
+			}
+		} else {
+			startTime = now.Add(-24 * time.Hour)
+		}
+
+		if endTimeStr != "" {
+			var err error
+			endTime, err = timezone.ParseTimestampInUserLocation(endTimeStr, userTZ)
+			if err != nil {
+				response.BadRequest(c, "Invalid end_time format, use RFC3339")
+				return
+			}
+		} else if endDateStr != "" {
+			var err error
+			endTime, err = timezone.ParseInUserLocation("2006-01-02", endDateStr, userTZ)
+			if err != nil {
+				response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD")
+				return
+			}
+			endTime = endTime.AddDate(0, 0, 1)
+		} else {
+			endTime = now
+		}
+
+		if startTime.After(endTime) {
+			response.BadRequest(c, "Invalid time range: start_time must be <= end_time")
+			return
+		}
+	} else if startDateStr != "" && endDateStr != "" {
 		var err error
 		startTime, err = timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
 		if err != nil {
@@ -333,6 +395,8 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		switch period {
 		case "today":
 			startTime = timezone.StartOfDayInUserLocation(now, userTZ)
+		case "24h":
+			startTime = now.Add(-24 * time.Hour)
 		case "week":
 			startTime = now.AddDate(0, 0, -7)
 		case "month":

@@ -28,7 +28,7 @@
         <div v-if="loading" class="pearl-swr-ribbon" aria-hidden="true" />
         <PearlUserDashboard :stats="stats" :platform-quotas="platformQuotas" :recent-usage="recentUsage" :history-loaded="historyLoaded" :history-loading="loadingUsage">
           <template #charts>
-            <PearlUserCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :error="chartsError" :trend="trendData" :models="modelStats" @dateRangeChange="loadCharts" @granularityChange="loadCharts" @refresh="refreshAll" />
+            <PearlUserCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:preset="datePreset" v-model:granularity="granularity" :loading="loadingCharts" :error="chartsError" :trend="trendData" :models="modelStats" @dateRangeChange="onUserDateRangeChange" @granularityChange="loadCharts" @refresh="refreshAll" />
           </template>
           <template #recent><PearlRecentUsage :data="recentUsage.slice(0, 5)" :loading="loadingUsage" :loaded="historyLoaded" @retry="loadRecent" /></template>
         </PearlUserDashboard>
@@ -52,6 +52,7 @@ import Icon from '@/components/icons/Icon.vue'
 import type { UsageLog, TrendDataPoint, ModelStat, PlatformQuotaItem } from '@/types'
 import { getMyPlatformQuotas } from '@/api/user'
 import { formatDateLocalInput } from '@/utils/format'
+import { LAST_24_HOURS_PRESET, getRolling24HoursRange, type ExactTimeWindow } from '@/utils/timeRange'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 
 const { t } = useI18n()
@@ -70,15 +71,41 @@ const recentUsage = ref<UsageLog[]>([])
 const platformQuotas = ref<PlatformQuotaItem[] | null>(null)
 const startDate = ref(formatDateLocalInput(new Date(Date.now() - 6 * 86400000)))
 const endDate = ref(formatDateLocalInput(new Date()))
+const datePreset = ref<string | null>('7days')
+const exactWindow = ref<ExactTimeWindow | null>(null)
 const granularity = ref('day')
 let chartRequest = 0
+
+function onUserDateRangeChange(range: { startDate: string; endDate: string; preset: string | null }) {
+  datePreset.value = range.preset
+  if (range.preset === LAST_24_HOURS_PRESET) {
+    const next = getRolling24HoursRange()
+    startDate.value = next.start
+    endDate.value = next.end
+    exactWindow.value = next.window
+    granularity.value = 'hour'
+  } else {
+    exactWindow.value = null
+  }
+  void loadCharts()
+}
 
 async function loadCharts() {
   const request = ++chartRequest
   loadingCharts.value = true
   chartsError.value = false
   try {
-    const range = { start_date: startDate.value, end_date: endDate.value }
+    if (datePreset.value === LAST_24_HOURS_PRESET) {
+      const next = getRolling24HoursRange()
+      startDate.value = next.start
+      endDate.value = next.end
+      exactWindow.value = next.window
+    }
+    const range = {
+      start_date: startDate.value,
+      end_date: endDate.value,
+      ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : {}),
+    }
     const [trend, models] = await Promise.all([
       usageAPI.getDashboardTrend({ ...range, granularity: granularity.value === 'hour' ? 'hour' : 'day' }),
       usageAPI.getDashboardModels(range)

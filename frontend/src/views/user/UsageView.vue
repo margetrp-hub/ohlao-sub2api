@@ -3,7 +3,7 @@
     <PearlUsageSurface class="composition-page usage-view space-y-4" :data-theme-surface="activeThemeId">
       <header class="composition-section composition-wide usage-command-header">
         <div class="usage-command-copy"><span class="pearl-usage-eyebrow">WORKSPACE / USAGE</span><h1>{{ t('usage.title') }}</h1><button type="button" class="usage-records-jump" aria-controls="usage-detail-records" @click="jumpToRecords">{{ t('usage.jumpToRecords') }} ↓</button></div>
-        <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
+        <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" v-model:preset="datePreset" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
       </header>
       <section class="pearl-usage-analytics composition-section" aria-label="使用记录分析">
         <PearlUsageMetrics :stats="usageStats" :loading="endpointStatsLoading" :error="statsError" @retry="loadStats()" />
@@ -226,6 +226,7 @@ import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
+import { LAST_24_HOURS_PRESET, getRolling24HoursRange, type ExactTimeWindow } from '@/utils/timeRange'
 import type {
   ApiKey,
   EndpointStat,
@@ -327,25 +328,18 @@ let statsDataKey = ''
 let errorReqSeq = 0
 let modelStatsReqSeq = 0
 
-const formatLocalDate = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-
-const getLast24HoursRangeDates = () => {
-  const end = new Date()
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
-  return { start: formatLocalDate(start), end: formatLocalDate(end) }
-}
-
 const getGranularityForRange = (start: string, end: string): 'day' | 'hour' => {
   const startTime = new Date(`${start}T00:00:00`).getTime()
   const endTime = new Date(`${end}T00:00:00`).getTime()
   return Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24)) <= 1 ? 'hour' : 'day'
 }
 
-const defaultRange = getLast24HoursRangeDates()
+const defaultRange = getRolling24HoursRange()
 const startDate = ref(defaultRange.start)
 const endDate = ref(defaultRange.end)
-const granularity = ref<'day' | 'hour'>(getGranularityForRange(startDate.value, endDate.value))
+const datePreset = ref<string | null>(LAST_24_HOURS_PRESET)
+const exactWindow = ref<ExactTimeWindow | null>(defaultRange.window)
+const granularity = ref<'day' | 'hour'>('hour')
 
 const modelDistributionMetric = ref<DistributionMetric>('actual_cost')
 const groupDistributionMetric = ref<DistributionMetric>('actual_cost')
@@ -433,6 +427,7 @@ const normalizedFilters = computed<UsageQueryParams>(() => {
     ...filters.value,
     start_date: startDate.value,
     end_date: endDate.value,
+    ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : { start_time: undefined, end_time: undefined }),
     stream: legacyStream === null ? undefined : legacyStream,
   }
 })
@@ -576,7 +571,18 @@ const applyFilters = () => {
   resetErrorRows()
 }
 
+const syncRolling24HoursWindow = () => {
+  if (datePreset.value !== LAST_24_HOURS_PRESET) return
+  const next = getRolling24HoursRange()
+  startDate.value = next.start
+  endDate.value = next.end
+  filters.value.start_date = next.start
+  filters.value.end_date = next.end
+  exactWindow.value = next.window
+}
+
 const refreshData = () => {
+  syncRolling24HoursWindow()
   void loadLogs()
   void loadStats()
   void loadModelStats()
@@ -585,18 +591,20 @@ const refreshData = () => {
 }
 
 const resetFilters = () => {
-  const range = getLast24HoursRangeDates()
-  startDate.value = range.start
-  endDate.value = range.end
+  const next = getRolling24HoursRange()
+  startDate.value = next.start
+  endDate.value = next.end
+  datePreset.value = LAST_24_HOURS_PRESET
+  exactWindow.value = next.window
   filters.value = {
-    start_date: range.start,
-    end_date: range.end,
+    start_date: next.start,
+    end_date: next.end,
     request_type: undefined,
     native_compaction_v2: null,
     billing_type: null,
     billing_mode: null,
   }
-  granularity.value = getGranularityForRange(range.start, range.end)
+  granularity.value = 'hour'
   applyFilters()
   if (activeTab.value === 'errors') {
     errorFilter.value = { model: '', category: '', api_key_id: null, status_code: null }
@@ -605,11 +613,23 @@ const resetFilters = () => {
 }
 
 const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
-  startDate.value = range.startDate
-  endDate.value = range.endDate
-  filters.value.start_date = range.startDate
-  filters.value.end_date = range.endDate
-  granularity.value = getGranularityForRange(range.startDate, range.endDate)
+  datePreset.value = range.preset
+  if (range.preset === LAST_24_HOURS_PRESET) {
+    const next = getRolling24HoursRange()
+    startDate.value = next.start
+    endDate.value = next.end
+    filters.value.start_date = next.start
+    filters.value.end_date = next.end
+    exactWindow.value = next.window
+    granularity.value = 'hour'
+  } else {
+    startDate.value = range.startDate
+    endDate.value = range.endDate
+    filters.value.start_date = range.startDate
+    filters.value.end_date = range.endDate
+    exactWindow.value = null
+    granularity.value = getGranularityForRange(range.startDate, range.endDate)
+  }
   applyFilters()
 }
 
@@ -910,6 +930,7 @@ const loadErrors = async () => {
       page_size: errorPageSize.value,
       start_date: startDate.value,
       end_date: endDate.value,
+      ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : {}),
       model: (errorFilter.value.model ?? '').trim() || undefined,
       category: errorFilter.value.category || undefined,
       api_key_id: errorFilter.value.api_key_id ?? undefined,

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/usagestats"
@@ -216,4 +217,37 @@ func TestAdminUsageStatsInvalidStream(t *testing.T) {
 	router.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestAdminUsageListAndStatsExactRolling24hTimestamps(t *testing.T) {
+	repo := &adminUsageRepoCapture{}
+	router := newAdminUsageRequestTypeTestRouter(repo)
+
+	startStr := "2026-12-09T10:35:00Z"
+	endStr := "2026-12-10T10:35:00Z"
+	expectedStart := time.Date(2026, 12, 9, 10, 35, 0, 0, time.UTC)
+	expectedEnd := time.Date(2026, 12, 10, 10, 35, 0, 0, time.UTC)
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/usage?start_date=2026-12-09&end_date=2026-12-10&start_time="+startStr+"&end_time="+endStr+"&timezone=UTC", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NotNil(t, repo.listFilters.StartTime)
+	require.NotNil(t, repo.listFilters.EndTime)
+	require.True(t, repo.listFilters.StartTime.Equal(expectedStart))
+	require.True(t, repo.listFilters.EndTime.Equal(expectedEnd))
+
+	req = httptest.NewRequest(http.MethodGet, "/admin/usage/stats?nocache=1&start_date=2026-12-09&end_date=2026-12-10&start_time="+startStr+"&end_time="+endStr+"&timezone=UTC", nil)
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NotNil(t, repo.statsFilters.StartTime)
+	require.NotNil(t, repo.statsFilters.EndTime)
+	require.True(t, repo.statsFilters.StartTime.Equal(expectedStart))
+	require.True(t, repo.statsFilters.EndTime.Equal(expectedEnd))
+
+	badReq := httptest.NewRequest(http.MethodGet, "/admin/usage/stats?start_time="+endStr+"&end_time="+startStr, nil)
+	badRec := httptest.NewRecorder()
+	router.ServeHTTP(badRec, badReq)
+	require.Equal(t, http.StatusBadRequest, badRec.Code)
 }

@@ -32,6 +32,7 @@
                 <DateRangePicker
                   v-model:start-date="startDate"
                   v-model:end-date="endDate"
+                  v-model:preset="datePreset"
                   @change="onDateRangeChange"
                 />
               </div>
@@ -110,6 +111,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAdminOverview from '@/ui/pearl/components/overview/PearlAdminOverview.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
+import { LAST_24_HOURS_PRESET, getRolling24HoursRange, type ExactTimeWindow } from '@/utils/timeRange'
 import Select from '@/components/common/Select.vue'
 import PearlUsageCharts from '@/ui/pearl/components/usage/PearlUsageCharts.vue'
 import PearlSpendingRanking from '@/ui/pearl/components/overview/PearlSpendingRanking.vue'
@@ -169,25 +171,13 @@ let usersTrendLoadSeq = 0
 let rankingLoadSeq = 0
 const rankingLimit = 12
 
-// Helper function to format date in local timezone
-const formatLocalDate = (date: Date): string => {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-const getLast24HoursRangeDates = (): { start: string; end: string } => {
-  const end = new Date()
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
-  return {
-    start: formatLocalDate(start),
-    end: formatLocalDate(end)
-  }
-}
-
 // Date range
 const granularity = ref<'day' | 'hour'>('hour')
-const defaultRange = getLast24HoursRangeDates()
+const defaultRange = getRolling24HoursRange()
 const startDate = ref(defaultRange.start)
 const endDate = ref(defaultRange.end)
+const datePreset = ref<string | null>(LAST_24_HOURS_PRESET)
+const exactWindow = ref<ExactTimeWindow | null>(defaultRange.window)
 
 // Granularity options for Select component
 const granularityOptions = computed(() => [
@@ -368,7 +358,8 @@ const goToUserUsage = (item: Pick<UserSpendingRankingItem, 'user_id'>) => {
     query: {
       user_id: String(item.user_id),
       start_date: startDate.value,
-      end_date: endDate.value
+      end_date: endDate.value,
+      ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time, preset: LAST_24_HOURS_PRESET } : {})
     }
   })
 }
@@ -379,6 +370,18 @@ const onDateRangeChange = (range: {
   endDate: string
   preset: string | null
 }) => {
+  datePreset.value = range.preset
+  if (range.preset === LAST_24_HOURS_PRESET) {
+    const next = getRolling24HoursRange()
+    startDate.value = next.start
+    endDate.value = next.end
+    exactWindow.value = next.window
+    granularity.value = 'hour'
+    loadChartData()
+    return
+  }
+
+  exactWindow.value = null
   // Auto-select granularity based on date range
   const start = new Date(range.startDate)
   const end = new Date(range.endDate)
@@ -408,6 +411,7 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
     const response = await adminAPI.dashboard.getSnapshotV2({
       start_date: startDate.value,
       end_date: endDate.value,
+      ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : {}),
       granularity: granularity.value,
       include_stats: includeStats,
       include_trend: true,
@@ -453,6 +457,7 @@ const loadUsersTrend = async () => {
     const response = await adminAPI.dashboard.getUserUsageTrend({
       start_date: startDate.value,
       end_date: endDate.value,
+      ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : {}),
       granularity: granularity.value,
       limit: 12,
       metric: userTrendMetric.value
@@ -479,6 +484,7 @@ const loadUserSpendingRanking = async () => {
     const response = await adminAPI.dashboard.getUserSpendingRanking({
       start_date: startDate.value,
       end_date: endDate.value,
+      ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : {}),
       limit: rankingLimit
     })
     if (currentSeq !== rankingLoadSeq) return
@@ -502,6 +508,12 @@ const loadUserSpendingRanking = async () => {
 }
 
 const loadDashboardStats = async () => {
+  if (datePreset.value === LAST_24_HOURS_PRESET) {
+    const next = getRolling24HoursRange()
+    startDate.value = next.start
+    endDate.value = next.end
+    exactWindow.value = next.window
+  }
   await Promise.all([
     loadDashboardSnapshot(true),
     loadUsersTrend(),

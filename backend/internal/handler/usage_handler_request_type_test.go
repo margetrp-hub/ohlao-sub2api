@@ -366,3 +366,28 @@ func TestUserUsageSnapshotRejectsInvalidIncludeFlags(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code, query)
 	}
 }
+
+func TestUserUsageExactRolling24hTimestamps(t *testing.T) {
+	repo := &userUsageRepoCapture{}
+	router := newUserUsageRequestTypeTestRouter(repo)
+
+	startStr := "2026-12-09T10:35:00Z"
+	endStr := "2026-12-10T10:35:00Z"
+	expectedStart := time.Date(2026, 12, 9, 10, 35, 0, 0, time.UTC)
+	expectedEnd := time.Date(2026, 12, 10, 10, 35, 0, 0, time.UTC)
+
+	req := httptest.NewRequest(http.MethodGet, "/usage/stats?start_date=2026-12-09&end_date=2026-12-10&start_time="+startStr+"&end_time="+endStr+"&timezone=UTC", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NotNil(t, repo.statsFilters.StartTime)
+	require.NotNil(t, repo.statsFilters.EndTime)
+	require.True(t, repo.statsFilters.StartTime.Equal(expectedStart))
+	require.True(t, repo.statsFilters.EndTime.Equal(expectedEnd))
+
+	req = httptest.NewRequest(http.MethodGet, "/usage/dashboard/snapshot-v2?include_trend=true&include_model_stats=false&include_group_stats=false&start_time="+startStr+"&end_time="+endStr+"&timezone=UTC", nil)
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Contains(t, rec.Body.String(), `"end_date":"2026-12-10"`)
+}

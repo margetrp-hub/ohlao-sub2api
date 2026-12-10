@@ -10,10 +10,13 @@ import {
   RangeCalendarHeadCell, RangeCalendarCell, RangeCalendarCellTrigger,
 } from 'reka-ui'
 
-const props = defineProps<{ startDate: string; endDate: string }>()
+const props = withDefaults(defineProps<{ startDate: string; endDate: string; preset?: string | null }>(), {
+  preset: undefined,
+})
 const emit = defineEmits<{
   'update:startDate': [value: string]
   'update:endDate': [value: string]
+  'update:preset': [value: string | null]
   change: [value: { startDate: string; endDate: string; preset: string | null }]
 }>()
 const { t, locale } = useI18n()
@@ -38,16 +41,45 @@ const presetDefs = [
   { value: 'thisMonth', key: 'dates.thisMonth', range: () => ({ start: currentDay().set({ day: 1 }), end: currentDay() }) },
   { value: 'lastMonth', key: 'dates.lastMonth', range: () => ({ start: currentDay().subtract({ months: 1 }).set({ day: 1 }), end: currentDay().set({ day: 1 }).subtract({ days: 1 }) }) },
 ]
-function matchPreset(start: string, end: string) {
-  return presetDefs.find(p => { const r = p.range(); return r.start.toString() === start && r.end.toString() === end })
+function matchPreset(start: string, end: string, includeRolling24h = true) {
+  return presetDefs.find(p => {
+    if (!includeRolling24h && p.value === 'last24Hours') return false
+    const r = p.range()
+    return r.start.toString() === start && r.end.toString() === end
+  })
 }
-const activePreset = computed(() => matchPreset(draft.value.start?.toString() || '', draft.value.end?.toString() || '')?.value)
+function resolveAppliedPreset() {
+  if (props.preset !== undefined) {
+    if (!props.preset) return undefined
+    return presetDefs.find(p => p.value === props.preset)
+  }
+  return matchPreset(props.startDate, props.endDate, true)
+}
+const draftPreset = ref<string | null | undefined>(props.preset)
+const activePreset = computed(() => {
+  const start = draft.value.start?.toString() || ''
+  const end = draft.value.end?.toString() || ''
+  if (draftPreset.value !== undefined) {
+    if (!draftPreset.value) return undefined
+    const explicit = presetDefs.find(p => p.value === draftPreset.value)
+    if (explicit) {
+      const r = explicit.range()
+      if (r.start.toString() === start && r.end.toString() === end) return explicit.value
+    }
+    return matchPreset(start, end, false)?.value
+  }
+  return matchPreset(start, end, true)?.value
+})
 const displayValue = computed(() => {
-  const preset = matchPreset(props.startDate, props.endDate)
+  const preset = resolveAppliedPreset()
   return preset ? t(preset.key) : `${props.startDate || '—'} — ${props.endDate || '—'}`
 })
 const valid = computed(() => Boolean(draft.value.start && draft.value.end && draft.value.start.compare(draft.value.end) <= 0 && draft.value.end.compare(maxDate.value) <= 0))
-function resetDraft() { draft.value = { start: date(props.startDate), end: date(props.endDate) }; month.value = draft.value.end || currentDay() }
+function resetDraft() {
+  draft.value = { start: date(props.startDate), end: date(props.endDate) }
+  draftPreset.value = props.preset
+  month.value = draft.value.end || currentDay()
+}
 function changeOpen(value: boolean) {
   if (value) {
     calendarToday.value = today(getLocalTimeZone())
@@ -59,15 +91,29 @@ function changeOpen(value: boolean) {
   portalTarget.value = document.getElementById('theme-overlay-root') || document.body
   open.value = value
 }
-watch(() => [props.startDate, props.endDate], resetDraft)
-function selectPreset(preset: typeof presetDefs[number]) { draft.value = preset.range(); month.value = draft.value.end! }
-function updateDate(key: 'start' | 'end', event: Event) { draft.value = { ...draft.value, [key]: date((event.target as HTMLInputElement).value) } }
+watch(() => [props.startDate, props.endDate, props.preset], resetDraft)
+function selectPreset(preset: typeof presetDefs[number]) { draft.value = preset.range(); draftPreset.value = preset.value; month.value = draft.value.end! }
+function onCalendarUpdate(next: Range) {
+  draft.value = next
+  const start = next.start?.toString() || ''
+  const end = next.end?.toString() || ''
+  draftPreset.value = matchPreset(start, end, false)?.value ?? null
+}
+function updateDate(key: 'start' | 'end', event: Event) {
+  const next = { ...draft.value, [key]: date((event.target as HTMLInputElement).value) }
+  draft.value = next
+  const start = next.start?.toString() || ''
+  const end = next.end?.toString() || ''
+  draftPreset.value = matchPreset(start, end, false)?.value ?? null
+}
 function apply() {
   if (!valid.value) return
   const startDate = draft.value.start!.toString(), endDate = draft.value.end!.toString()
+  const preset = activePreset.value || null
   emit('update:startDate', startDate)
   emit('update:endDate', endDate)
-  emit('change', { startDate, endDate, preset: activePreset.value || null })
+  emit('update:preset', preset)
+  emit('change', { startDate, endDate, preset })
   open.value = false
 }
 </script>
@@ -86,7 +132,7 @@ function apply() {
             </button>
           </div>
           <div class="pearl-range-calendar">
-            <RangeCalendarRoot v-slot="{ grid, weekDays }" v-model="draft" v-model:placeholder="month" :locale="locale === 'zh' ? 'zh-CN' : locale" :max-value="maxDate" :week-starts-on="1" fixed-weeks>
+            <RangeCalendarRoot v-slot="{ grid, weekDays }" :model-value="draft" v-model:placeholder="month" :locale="locale === 'zh' ? 'zh-CN' : locale" :max-value="maxDate" :week-starts-on="1" fixed-weeks @update:model-value="onCalendarUpdate">
               <RangeCalendarHeader class="pearl-range-heading">
                 <RangeCalendarPrev class="pearl-range-arrow" :aria-label="locale.startsWith('zh') ? '上个月' : 'Previous month'"><ChevronLeft :size="16" /></RangeCalendarPrev>
                 <RangeCalendarHeading />

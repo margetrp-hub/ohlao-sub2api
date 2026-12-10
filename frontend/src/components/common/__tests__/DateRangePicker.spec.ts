@@ -97,4 +97,28 @@ describe('DateRangePicker', () => {
     ])
     wrapper.unmount()
   })
+
+  it('distinguishes manual two-day calendar range (preset=null) from rolling last24Hours', () => {
+    const now = new Date()
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+    const start = formatLocalDate(yesterday)
+    const end = formatLocalDate(now)
+
+    const wrapper = mount(DateRangePicker, {
+      props: {
+        startDate: start,
+        endDate: end,
+        preset: null
+      },
+      global: {
+        stubs: {
+          Icon: true
+        }
+      }
+    })
+
+    expect(wrapper.text()).toContain(`${start} — ${end}`)
+    expect(wrapper.text()).not.toContain('Last 24 Hours')
+    wrapper.unmount()
+  })
 })

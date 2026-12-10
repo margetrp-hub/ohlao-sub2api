@@ -18,9 +18,20 @@ import (
 )
 
 type userUsageFilters struct {
-	Filters   usagestats.UsageLogFilters
-	StartTime time.Time
-	EndTime   time.Time
+	Filters      usagestats.UsageLogFilters
+	StartTime    time.Time
+	EndTime      time.Time
+	ExactEndTime bool
+}
+
+func (f *userUsageFilters) EndDateString() string {
+	if f == nil || f.EndTime.IsZero() {
+		return ""
+	}
+	if f.ExactEndTime {
+		return f.EndTime.Format("2006-01-02")
+	}
+	return f.EndTime.Add(-24 * time.Hour).Format("2006-01-02")
 }
 
 type userModelStat struct {
@@ -205,10 +216,21 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 	now := timezone.NowInUserLocation(userTZ)
 	var startTime, endTime time.Time
 	var startPtr, endPtr *time.Time
+	exactEndTime := false
+	startTimeStr := strings.TrimSpace(c.Query("start_time"))
+	endTimeStr := strings.TrimSpace(c.Query("end_time"))
 	startDateStr := strings.TrimSpace(c.Query("start_date"))
 	endDateStr := strings.TrimSpace(c.Query("end_date"))
 
-	if startDateStr != "" {
+	if startTimeStr != "" {
+		t, err := timezone.ParseTimestampInUserLocation(startTimeStr, userTZ)
+		if err != nil {
+			response.BadRequest(c, "Invalid start_time format, use RFC3339")
+			return nil, false
+		}
+		startTime = t
+		startPtr = &startTime
+	} else if startDateStr != "" {
 		t, err := timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
 		if err != nil {
 			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD")
@@ -217,7 +239,16 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 		startTime = t
 		startPtr = &startTime
 	}
-	if endDateStr != "" {
+	if endTimeStr != "" {
+		t, err := timezone.ParseTimestampInUserLocation(endTimeStr, userTZ)
+		if err != nil {
+			response.BadRequest(c, "Invalid end_time format, use RFC3339")
+			return nil, false
+		}
+		endTime = t
+		endPtr = &endTime
+		exactEndTime = true
+	} else if endDateStr != "" {
 		t, err := timezone.ParseInUserLocation("2006-01-02", endDateStr, userTZ)
 		if err != nil {
 			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD")
@@ -227,11 +258,18 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 		endPtr = &endTime
 	}
 
+	if startPtr != nil && endPtr != nil && startPtr.After(*endPtr) {
+		response.BadRequest(c, "Invalid time range: start_time must be <= end_time")
+		return nil, false
+	}
+
 	if requireRange {
 		if startPtr == nil {
 			switch c.DefaultQuery("period", "") {
 			case "today":
 				startTime = timezone.StartOfDayInUserLocation(now, userTZ)
+			case "24h":
+				startTime = now.Add(-24 * time.Hour)
 			case "week":
 				startTime = now.AddDate(0, 0, -7)
 			case "month":
@@ -244,6 +282,7 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 		if endPtr == nil {
 			if strings.TrimSpace(c.Query("period")) != "" {
 				endTime = now
+				exactEndTime = true
 			} else {
 				endTime = timezone.StartOfDayInUserLocation(now.AddDate(0, 0, 1), userTZ)
 			}
@@ -266,8 +305,9 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 			StartTime:          startPtr,
 			EndTime:            endPtr,
 		},
-		StartTime: derefTime(startPtr),
-		EndTime:   derefTime(endPtr),
+		StartTime:    derefTime(startPtr),
+		EndTime:      derefTime(endPtr),
+		ExactEndTime: exactEndTime,
 	}, true
 }
 
@@ -336,7 +376,14 @@ func (h *UsageHandler) ListErrors(c *gin.Context) {
 
 	// Date range (half-open [start, end)), reuse usage-list semantics.
 	userTZ := c.Query("timezone")
-	if startDateStr := c.Query("start_date"); startDateStr != "" {
+	if startTimeStr := strings.TrimSpace(c.Query("start_time")); startTimeStr != "" {
+		t, err := timezone.ParseTimestampInUserLocation(startTimeStr, userTZ)
+		if err != nil {
+			response.BadRequest(c, "Invalid start_time format, use RFC3339")
+			return
+		}
+		filter.StartTime = &t
+	} else if startDateStr := c.Query("start_date"); startDateStr != "" {
 		t, err := timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
 		if err != nil {
 			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD")
@@ -344,7 +391,14 @@ func (h *UsageHandler) ListErrors(c *gin.Context) {
 		}
 		filter.StartTime = &t
 	}
-	if endDateStr := c.Query("end_date"); endDateStr != "" {
+	if endTimeStr := strings.TrimSpace(c.Query("end_time")); endTimeStr != "" {
+		t, err := timezone.ParseTimestampInUserLocation(endTimeStr, userTZ)
+		if err != nil {
+			response.BadRequest(c, "Invalid end_time format, use RFC3339")
+			return
+		}
+		filter.EndTime = &t
+	} else if endDateStr := c.Query("end_date"); endDateStr != "" {
 		t, err := timezone.ParseInUserLocation("2006-01-02", endDateStr, userTZ)
 		if err != nil {
 			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD")
@@ -352,6 +406,10 @@ func (h *UsageHandler) ListErrors(c *gin.Context) {
 		}
 		t = t.AddDate(0, 0, 1)
 		filter.EndTime = &t
+	}
+	if filter.StartTime != nil && filter.EndTime != nil && filter.StartTime.After(*filter.EndTime) {
+		response.BadRequest(c, "Invalid time range: start_time must be <= end_time")
+		return
 	}
 
 	filter.Model = strings.TrimSpace(c.Query("model"))
@@ -539,7 +597,7 @@ func (h *UsageHandler) DashboardTrend(c *gin.Context) {
 	response.Success(c, gin.H{
 		"trend":       trend,
 		"start_date":  parsed.StartTime.Format("2006-01-02"),
-		"end_date":    parsed.EndTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":    parsed.EndDateString(),
 		"granularity": granularity,
 	})
 }
@@ -567,7 +625,7 @@ func (h *UsageHandler) DashboardModels(c *gin.Context) {
 	response.Success(c, gin.H{
 		"models":     userModelStatsFromUsageStats(stats),
 		"start_date": parsed.StartTime.Format("2006-01-02"),
-		"end_date":   parsed.EndTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":   parsed.EndDateString(),
 	})
 }
 
@@ -599,7 +657,7 @@ func (h *UsageHandler) DashboardSnapshotV2(c *gin.Context) {
 	resp := gin.H{
 		"generated_at": time.Now().UTC().Format(time.RFC3339),
 		"start_date":   parsed.StartTime.Format("2006-01-02"),
-		"end_date":     parsed.EndTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":     parsed.EndDateString(),
 		"granularity":  granularity,
 	}
 
