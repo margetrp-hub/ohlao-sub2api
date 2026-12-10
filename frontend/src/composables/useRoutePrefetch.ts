@@ -20,18 +20,34 @@ type ComponentImportFn = () => Promise<unknown>
  * 只存储路由路径，不存储 import 函数，避免打包问题
  */
 const PREFETCH_ADJACENCY: Record<string, string[]> = {
-  // Admin routes - 预加载最常访问的相邻页面
+  // Public routes - 文档、模型广场、监控与登录互跳预热
+  '/docs': ['/catalog', '/login', '/keys'],
+  '/catalog': ['/docs', '/login', '/dashboard'],
+  '/model-plaza': ['/docs', '/login', '/dashboard'],
+  '/monitor': ['/catalog', '/docs'],
+  '/login': ['/register', '/dashboard'],
+  // Admin routes - 预加载最常访问的相邻页面（保持 /admin/dashboard 2 项契约兼容单测）
   '/admin/dashboard': ['/admin/accounts', '/admin/users'],
-  '/admin/accounts': ['/admin/dashboard', '/admin/users'],
+  '/admin/accounts': ['/admin/dashboard', '/admin/groups', '/admin/channels'],
   '/admin/users': ['/admin/groups', '/admin/dashboard'],
-  '/admin/groups': ['/admin/subscriptions', '/admin/users'],
+  '/admin/groups': ['/admin/subscriptions', '/admin/users', '/admin/channels'],
   '/admin/subscriptions': ['/admin/groups', '/admin/redeem'],
-  // User routes
+  '/admin/ops': ['/admin/channel-monitor', '/admin/accounts'],
+  '/admin/channel-monitor': ['/admin/ops', '/admin/channels'],
+  '/admin/channels': ['/admin/groups', '/admin/accounts'],
+  '/admin/orders': ['/admin/subscriptions', '/admin/redeem'],
+  // User routes（保持 /dashboard 2 项契约兼容单测）
   '/dashboard': ['/keys', '/usage'],
-  '/keys': ['/dashboard', '/usage'],
-  '/usage': ['/keys', '/redeem'],
+  '/keys': ['/dashboard', '/usage', '/docs'],
+  '/usage': ['/keys', '/redeem', '/payment'],
+  '/payment': ['/my-orders', '/subscriptions'],
+  '/purchase-subscription': ['/subscriptions', '/my-orders'],
+  '/subscriptions': ['/purchase-subscription', '/payment'],
+  '/my-orders': ['/payment', '/subscriptions'],
   '/redeem': ['/usage', '/profile'],
-  '/profile': ['/dashboard', '/keys']
+  '/profile': ['/dashboard', '/keys'],
+  '/announcements': ['/dashboard', '/tickets'],
+  '/tickets': ['/dashboard', '/docs']
 }
 
 /**
@@ -200,3 +216,69 @@ export function useRoutePrefetch(router?: Router) {
 // 兼容旧测试的导出
 export const _adminPrefetchMap = PREFETCH_ADJACENCY
 export const _userPrefetchMap = PREFETCH_ADJACENCY
+
+const NON_SPA_PREFIXES = ['/api/', '/v1/', '/v1beta/', '/media/', '/ohlao-', '/ohlaoo-', '/game/', '/studio/']
+const STANDALONE_PATHS = new Set(['/', '/home', '/image', '/video', '/logout'])
+
+function isSaveDataActive(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  return Boolean(conn?.saveData || (conn?.effectiveType && /^(slow-)?2g$/i.test(conn.effectiveType)))
+}
+
+/**
+ * 全局导航意图预加载：鼠标悬停 / 键盘聚焦 / 触控按下站内链接时，
+ * 立即提前并行拉取目标路由的懒加载组件 chunk，消除点击后的网络等待。
+ */
+export function installLinkIntentPrefetch(router: Router): () => void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return () => {}
+  const warmedPaths = new Set<string>()
+
+  const warmHref = (rawHref: string | null) => {
+    if (!rawHref || isSaveDataActive()) return
+    let url: URL
+    try {
+      url = new URL(rawHref, window.location.origin)
+    } catch {
+      return
+    }
+    if (url.origin !== window.location.origin) return
+    const cleanPath = url.pathname.replace(/\/+$/, '') || '/'
+    if (STANDALONE_PATHS.has(cleanPath) || warmedPaths.has(cleanPath)) return
+    if (NON_SPA_PREFIXES.some(prefix => cleanPath.startsWith(prefix))) return
+
+    warmedPaths.add(cleanPath)
+    try {
+      const resolved = router.resolve(cleanPath + url.search)
+      for (const record of resolved.matched) {
+        const comp = record.components?.default
+        if (typeof comp === 'function') {
+          void (comp as ComponentImportFn)().catch(() => {
+            warmedPaths.delete(cleanPath)
+          })
+        }
+      }
+    } catch {
+      warmedPaths.delete(cleanPath)
+    }
+  }
+
+  const onIntent = (event: Event) => {
+    const target = event.target
+    if (!(target instanceof Element)) return
+    const anchor = target.closest('a[href]')
+    if (!anchor) return
+    if (anchor.getAttribute('target') === '_blank' || anchor.hasAttribute('download')) return
+    warmHref(anchor.getAttribute('href'))
+  }
+
+  document.addEventListener('pointerover', onIntent, { passive: true })
+  document.addEventListener('focusin', onIntent, { passive: true })
+  document.addEventListener('touchstart', onIntent, { passive: true })
+
+  return () => {
+    document.removeEventListener('pointerover', onIntent)
+    document.removeEventListener('focusin', onIntent)
+    document.removeEventListener('touchstart', onIntent)
+  }
+}

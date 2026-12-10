@@ -142,7 +142,7 @@ export const PEARL_DEFAULT_FONT_PX = 15
 const PEARL_DESIGN_FONT_PX = 13
 export const pearlFontSize = ref(100)
 export const pearlFontPixels = computed(() => Number((PEARL_DEFAULT_FONT_PX * pearlFontSize.value / 100).toFixed(2)))
-export const pearlDark = ref(true)
+export const pearlDark = ref(false)
 export const pearlDensity = ref<PearlDensity>('comfortable')
 export const pearlDecoration = ref<PearlDecoration>('auto')
 export const pearlFont = ref<PearlFontStyle>('geist')
@@ -153,12 +153,31 @@ const PALETTE_AUTO_DEFAULT_KEY = 'ohlao:pearl:palette-site-default'
 const MODE_AUTO_DEFAULT_KEY = 'ohlao:pearl:mode-site-default'
 
 let visibilityBound = false
+let systemSchemeBound = false
 function syncMotionVisibility() {
   document.documentElement.dataset.pearlMotionPaused = String(document.visibilityState === 'hidden')
 }
 function read(key: string) { try { return localStorage.getItem(key) } catch { return null } }
 function save(key: string, value: string) { try { localStorage.setItem(key, value) } catch { /* Preferences still work for this session. */ } }
 function removeKey(key: string) { try { localStorage.removeItem(key) } catch { /* ignore */ } }
+
+function readSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  try {
+    return Boolean(window.matchMedia('(prefers-color-scheme: dark)')?.matches)
+  } catch {
+    return false
+  }
+}
+
+function hasExplicitThemeOverride(): boolean {
+  const saved = read('theme')
+  if (saved !== 'light' && saved !== 'dark') return false
+  if (read(MODE_CUSTOM_KEY) === '1') return true
+  // Legacy sessions wrote theme='dark' + MODE_AUTO_DEFAULT_KEY='1' automatically even when the user
+  // never touched the theme control. Treat non-auto-flagged 'theme' (e.g. set on homepage) as explicit.
+  return read(MODE_AUTO_DEFAULT_KEY) !== '1'
+}
 
 interface InjectedThemeDefaults {
   is_subsite?: boolean
@@ -187,8 +206,19 @@ export function getSiteDefaultDark(override?: { isSubsite?: boolean; mode?: stri
   const cfg = readInjectedSubsiteTheme()
   const isSubsite = override?.isSubsite ?? Boolean(cfg.is_subsite)
   const raw = String((override?.mode !== undefined ? override.mode : cfg.subsite_default_theme_mode) ?? '').toLowerCase()
-  if (isSubsite && raw === 'light') return false
-  return true
+  if (isSubsite) {
+    if (raw === 'light') return false
+    if (raw === 'dark') return true
+  }
+  return readSystemPrefersDark()
+}
+
+function syncDocumentColorSchemeMeta(isDark: boolean, explicit: boolean) {
+  if (typeof document === 'undefined') return
+  const cs = document.querySelector('meta[name="color-scheme"]')
+  if (cs) cs.setAttribute('content', explicit ? (isDark ? 'dark' : 'light') : 'light dark')
+  const tc = document.querySelector('meta[name="theme-color"]')
+  if (tc) tc.setAttribute('content', isDark ? '#121411' : '#f1efe8')
 }
 
 function applyAppearance() {
@@ -213,6 +243,7 @@ function applyAppearance() {
   const family = pearlFontFamilies[pearlFont.value]
   root.style.setProperty('--font-sans', family)
   root.style.setProperty('--font-display', family)
+  syncDocumentColorSchemeMeta(pearlDark.value, hasExplicitThemeOverride())
 }
 
 export function setPearlPalette(value: string, event?: MouseEvent) {
@@ -274,7 +305,13 @@ export function resetPearlAppearance() {
   pearlDecoration.value = 'auto'
   pearlFont.value = 'geist'
   save('ohlao:pearl:palette', defaultPalette)
-  save('theme', defaultDark ? 'dark' : 'light')
+  const cfg = readInjectedSubsiteTheme()
+  if (cfg.is_subsite && cfg.subsite_default_theme_mode) {
+    save('theme', defaultDark ? 'dark' : 'light')
+  } else {
+    // Return to system-following mode without pinning 'theme' in localStorage so homepage and docs stay aligned.
+    removeKey('theme')
+  }
   removeKey(PALETTE_CUSTOM_KEY)
   removeKey(MODE_CUSTOM_KEY)
   save(PALETTE_AUTO_DEFAULT_KEY, '1')
@@ -327,17 +364,46 @@ export function initializePearlAppearance() {
   pearlDecoration.value = resolvePearlDecoration(read('ohlao:pearl:decoration'))
   pearlFont.value = resolvePearlFont(read('ohlao:pearl:font'))
   setPearlFontSize(Number(read('ohlao:pearl:font-size') || 100))
-  if (savedTheme === 'light' || savedTheme === 'dark') {
-    pearlDark.value = savedTheme !== 'light'
+  if (hasExplicitThemeOverride() && (savedTheme === 'light' || savedTheme === 'dark')) {
+    pearlDark.value = savedTheme === 'dark'
   } else {
     pearlDark.value = getSiteDefaultDark()
     save(MODE_AUTO_DEFAULT_KEY, '1')
+    const cfg = readInjectedSubsiteTheme()
+    if (cfg.is_subsite && cfg.subsite_default_theme_mode) {
+      save('theme', pearlDark.value ? 'dark' : 'light')
+    } else if (read(MODE_CUSTOM_KEY) !== '1') {
+      // Clear any stale auto-forced 'dark' value so system/homepage light preference is never hijacked.
+      removeKey('theme')
+    }
   }
-  save('theme', pearlDark.value ? 'dark' : 'light')
   applyAppearance()
   syncMotionVisibility()
   if (!visibilityBound) {
     document.addEventListener('visibilitychange', syncMotionVisibility)
     visibilityBound = true
+  }
+  if (!systemSchemeBound && typeof window !== 'undefined') {
+    systemSchemeBound = true
+    try {
+      const mql = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
+      mql?.addEventListener?.('change', (e) => {
+        if (!hasExplicitThemeOverride()) {
+          pearlDark.value = Boolean(e.matches)
+          applyAppearance()
+        }
+      })
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'theme' || e.key === MODE_CUSTOM_KEY || e.key === null) {
+          const nextSaved = read('theme')
+          if (nextSaved === 'light' || nextSaved === 'dark') {
+            pearlDark.value = nextSaved === 'dark'
+          } else {
+            pearlDark.value = getSiteDefaultDark()
+          }
+          applyAppearance()
+        }
+      })
+    } catch { /* ignore unsupported matchMedia listener */ }
   }
 }

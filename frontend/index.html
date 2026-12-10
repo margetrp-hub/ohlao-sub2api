@@ -4,7 +4,41 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f1efe8" />
     <title>Sub2API - AI API Gateway</title>
+    <script nonce="__CSP_NONCE_VALUE__">
+      (() => {
+        try {
+          const cfg = window.__APP_CONFIG__ || {};
+          const saved = localStorage.getItem('theme');
+          const custom = localStorage.getItem('ohlao:pearl:mode-custom') === '1';
+          const autoFlag = localStorage.getItem('ohlao:pearl:mode-site-default') === '1';
+          const hasExplicit = (saved === 'dark' || saved === 'light') && (custom || !autoFlag);
+          const subMode = cfg.is_subsite ? String(cfg.subsite_default_theme_mode || '').toLowerCase() : '';
+          const isDark = hasExplicit
+            ? saved === 'dark'
+            : subMode === 'dark'
+              ? true
+              : subMode === 'light'
+                ? false
+                : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          const root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          root.dataset.theme = isDark ? 'dark' : 'light';
+          root.dataset.uiMode = isDark ? 'dark' : 'light';
+          const cs = document.querySelector('meta[name="color-scheme"]');
+          if (cs) cs.setAttribute('content', hasExplicit ? (isDark ? 'dark' : 'light') : 'light dark');
+          const tc = document.querySelector('meta[name="theme-color"]');
+          if (tc) tc.setAttribute('content', isDark ? '#121411' : '#f1efe8');
+        } catch {}
+      })();
+    </script>
+    <style>
+      html { color-scheme: light dark; background: #f4f5f8; color: #16181d; }
+      html.dark, html[data-theme="dark"] { color-scheme: dark; background: #111317; color: #eceef4; }
+      html[data-theme="light"] { color-scheme: light; }
+    </style>
   </head>
   <body>
     <div id="app"></div>

@@ -103,10 +103,18 @@ function preloadAuthEntry(): Plugin {
           visit(entry.fileName)
           return Array.from(files).map(file => '/'+file)
         }
-        const routes = Object.fromEntries(['Login', 'Register', 'ForgotPassword', 'ResetPassword'].map(name => [
+        const authRoutes = Object.fromEntries(['Login', 'Register', 'ForgotPassword', 'ResetPassword'].map(name => [
           '/'+name.replace(/[A-Z]/g, (letter, index) => (index ? '-' : '')+letter.toLowerCase()),
           [...collect('/src/ui/pearl/components/header/PearlAuthLayout.vue'), ...collect('/src/views/auth/'+name+'View.vue')]
         ]))
+        const publicRoutes: Record<string, string[]> = {
+          '/docs': collect('/src/ui/public/PublicDocs.vue'),
+          '/catalog': collect('/src/views/ModelPlazaView.vue'),
+          '/model-plaza': collect('/src/views/ModelPlazaView.vue'),
+          '/monitor': collect('/src/views/user/ChannelStatusView.vue'),
+          '/key-usage': collect('/src/views/KeyUsageView.vue'),
+        }
+        const routes = { ...authRoutes, ...publicRoutes }
         const assets = {
           main: collect('/src/main.ts'),
           workspace: collect('/src/components/layout/PearlWorkspaceShell.vue'),

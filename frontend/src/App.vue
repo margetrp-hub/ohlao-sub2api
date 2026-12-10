@@ -4,6 +4,7 @@ import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, watch } fro
 import { useI18n } from 'vue-i18n'
 import { ConfigProvider } from 'reka-ui'
 import Toast from '@/components/common/Toast.vue'
+import BackToTopButton from '@/components/common/BackToTopButton.vue'
 import NavigationProgress from '@/ui/pearl/motion/PearlNavigationProgress.vue'
 import PearlRouteOutlet from '@/components/layout/PearlRouteOutlet.vue'
 import { useUserDashboardStore } from '@/stores/userDashboard'
@@ -224,6 +225,7 @@ onMounted(async () => {
     <NavigationProgress />
     <PearlRouteOutlet />
     <Toast />
+    <BackToTopButton />
     <AnnouncementPopup v-if="announcementStore.currentPopup" />
     <AdminComplianceDialog v-if="adminComplianceStore.shouldShow" />
     <AITroupeMascotDock v-if="shouldMountAITroupe" />

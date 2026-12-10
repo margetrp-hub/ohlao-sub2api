@@ -119,14 +119,28 @@ describe('Pearl interactive appearance transitions', () => {
     expect(root.dataset.pearlAppearanceMotion).toBeUndefined()
   })
 
-  it('starts in liquid-glass and dark mode even when the OS is light', () => {
+  it('follows the OS color scheme by default and heals legacy auto-forced dark mode when navigating from homepage to docs', () => {
     localStorage.clear()
     root.classList.remove('dark')
     initializePearlAppearance()
     expect(root.dataset.palette).toBe('liquid-glass')
-    expect(root.dataset.theme).toBe('dark')
+    expect(root.dataset.theme).toBe('light')
+    expect(localStorage.getItem('theme')).toBeNull()
     expect(pearlFontPixels.value).toBe(15)
     expect(root.dataset.pearlAppearanceMotion).toBeUndefined()
+
+    // Simulate legacy session that previously auto-wrote theme='dark' + mode-site-default='1' without user choice
+    localStorage.setItem('theme', 'dark')
+    localStorage.setItem('ohlao:pearl:mode-site-default', '1')
+    localStorage.removeItem('ohlao:pearl:mode-custom')
+    initializePearlAppearance()
+    expect(root.dataset.theme).toBe('light')
+    expect(localStorage.getItem('theme')).toBeNull()
+
+    // When OS prefers dark and no override is stored, follow dark scheme automatically
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }))
+    initializePearlAppearance()
+    expect(root.dataset.theme).toBe('dark')
   })
 
   it('keeps explicit light and color preferences and pauses hidden decoration', () => {

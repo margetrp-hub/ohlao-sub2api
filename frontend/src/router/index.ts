@@ -9,7 +9,7 @@ import { useAppStore } from '@/stores/app'
 import { useAdminComplianceStore } from '@/stores/adminCompliance'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
-import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
+import { useRoutePrefetch, installLinkIntentPrefetch } from '@/composables/useRoutePrefetch'
 import { checkBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { checkSubsiteWorkspaceAccess, loadSubsiteApplicationStatus } from '@/composables/useSubsiteWorkspaceAccess'
 import { getSetupStatus } from '@/api/setup'
@@ -1349,6 +1349,7 @@ router.afterEach((to, _from, failure) => {
   // 懒初始化预加载（首次导航时创建，传入 router 实例）
   if (!routePrefetch) {
     routePrefetch = useRoutePrefetch(router)
+    installLinkIntentPrefetch(router)
   }
   // 触发路由预加载（在浏览器空闲时执行）
   routePrefetch.triggerPrefetch(to)
