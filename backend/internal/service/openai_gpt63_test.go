@@ -52,7 +52,7 @@ func TestCodexGPT63PartialGroupMetadataNarrowsFallback(t *testing.T) {
 	limited := Account{ID: 2, Type: AccountTypeAPIKey, Platform: PlatformOpenAI}
 	reasoning := true
 	limited.SetUpstreamModelMetadataSnapshot(UpstreamModelMetadataSnapshot{Models: map[string]UpstreamModelMetadata{
-		slug: {ID: slug, Reasoning: &reasoning, SupportedReasoningLevels: []string{"high"}, InputModalities: []string{"text"}},
+		slug: {ID: slug, Reasoning: &reasoning, SupportedReasoningLevels: []string{"high"}, InputModalities: []string{"text"}, ContextWindow: 64_000},
 	}})
 	for _, accounts := range [][]Account{{limited}, {limited, peer}, {peer, limited}} {
 		body, err := buildCodexModelsManifestForAccounts(PlatformOpenAI, []string{slug}, accounts, nil, nil, true)
@@ -62,6 +62,79 @@ func TestCodexGPT63PartialGroupMetadataNarrowsFallback(t *testing.T) {
 		require.Equal(t, false, model["supports_image_detail_original"])
 		require.Equal(t, []string{"high"}, effortsFromManifestModel(t, model))
 		require.Equal(t, "high", model["default_reasoning_level"])
+		require.EqualValues(t, 64_000, model["context_window"])
+		require.EqualValues(t, 64_000, model["max_context_window"])
+	}
+}
+
+func TestCodexGPT63ReasoningFlagWithoutLevels(t *testing.T) {
+	const slug = "gpt-6.3-astra"
+	account := newCodexModelsAPIKeyTestAccount("https://relay.example/v1")
+	account.Credentials["model_mapping"] = map[string]any{"coder": slug}
+	source := []byte(`{"data":[{"id":"coder","reasoning":true,"default_reasoning_level":"high"}]}`)
+	response := &OpenAIModelsResponse{Body: source, upstreamSourceBody: source, convertedFromOpenAIModelList: true}
+	require.NoError(t, (&OpenAIGatewayService{}).CompleteAPIKeyCodexModelsManifestForClient(response, account))
+	model := decodeCodexManifestModels(t, response.Body)[0]
+	require.Equal(t, []string{"low", "medium", "high", "xhigh", "max", "ultra"}, effortsFromManifestModel(t, model))
+	require.Equal(t, "high", model["default_reasoning_level"])
+
+	account.SetUpstreamModelMetadataSnapshot(UpstreamModelMetadataSnapshot{Models: map[string]UpstreamModelMetadata{
+		slug: {Reasoning: new(true), SupportedReasoningLevels: []string{"medium", "high"}},
+	}})
+	require.NoError(t, (&OpenAIGatewayService{}).CompleteAPIKeyCodexModelsManifestForClient(response, account))
+	model = decodeCodexManifestModels(t, response.Body)[0]
+	require.Equal(t, []string{"medium", "high"}, effortsFromManifestModel(t, model))
+	require.Equal(t, "high", model["default_reasoning_level"])
+}
+
+func TestCodexGPT63PartialGroupReasoning(t *testing.T) {
+	const slug = "gpt-6.3-astra"
+	account := func(id int64, levels ...string) Account {
+		a := Account{ID: id, Type: AccountTypeAPIKey, Platform: PlatformOpenAI}
+		a.SetUpstreamModelMetadataSnapshot(UpstreamModelMetadataSnapshot{Models: map[string]UpstreamModelMetadata{
+			slug: {Reasoning: new(true), SupportedReasoningLevels: levels},
+		}})
+		return a
+	}
+	for _, tt := range []struct {
+		name     string
+		accounts []Account
+		want     []string
+		def      any
+	}{
+		{"flag only", []Account{account(1)}, []string{"low", "medium", "high", "xhigh", "max", "ultra"}, "low"},
+		{"narrow peer", []Account{account(1), account(2, "high")}, []string{"high"}, "high"},
+		{"disjoint peers", []Account{account(1, "medium"), account(2, "high")}, []string{}, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			body, err := buildCodexModelsManifestForAccounts(PlatformOpenAI, []string{slug}, tt.accounts, nil, nil, true)
+			require.NoError(t, err)
+			model := decodeCodexManifestModels(t, body)[0]
+			require.Equal(t, tt.want, effortsFromManifestModel(t, model))
+			require.Equal(t, tt.def, model["default_reasoning_level"])
+		})
+	}
+}
+
+func TestCodexGPT63MissingPeerWindowCannotWidenBounds(t *testing.T) {
+	const slug = "gpt-6.3-astra"
+	peer := Account{ID: 1, Type: AccountTypeAPIKey, Platform: PlatformOpenAI}
+	for _, tt := range []struct{ window, maximum, wantWindow, wantMaximum int64 }{
+		{64_000, 128_000, 64_000, 128_000},
+		{512_000, 1_000_000, 272_000, 872_000},
+		{256_000, 96_000, 96_000, 96_000},
+	} {
+		limited := Account{ID: 2, Type: AccountTypeAPIKey, Platform: PlatformOpenAI}
+		limited.SetUpstreamModelMetadataSnapshot(UpstreamModelMetadataSnapshot{Models: map[string]UpstreamModelMetadata{
+			slug: {ContextWindow: tt.window, MaxContextWindow: tt.maximum},
+		}})
+		for _, accounts := range [][]Account{{limited, peer}, {peer, limited}} {
+			body, err := buildCodexModelsManifestForAccounts(PlatformOpenAI, []string{slug}, accounts, nil, nil, true)
+			require.NoError(t, err)
+			model := decodeCodexManifestModels(t, body)[0]
+			require.EqualValues(t, tt.wantWindow, model["context_window"])
+			require.EqualValues(t, tt.wantMaximum, model["max_context_window"])
+		}
 	}
 }
 

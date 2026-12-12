@@ -2468,6 +2468,7 @@ func applySyncedAPIKeyCodexModelMetadata(body []byte, account *Account) ([]byte,
 		if !ok {
 			continue
 		}
+		metadata.ID = lookupModel
 		if lookupModel != slug {
 			metadata.DisplayName = ""
 			metadata.Description = ""

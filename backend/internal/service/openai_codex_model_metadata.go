@@ -284,6 +284,7 @@ func groupCodexModelMetadata(
 	candidates := make([]UpstreamModelMetadata, 0)
 	missingMetadata := false
 	hasReasoningDeclaration := false
+	hasWindowDeclaration := false
 	audioInput := true
 	for i := range accounts {
 		account := &accounts[i]
@@ -311,6 +312,7 @@ func groupCodexModelMetadata(
 		metadata, ok := account.GetUpstreamModelMetadata(lookupModel)
 		metadata.ID = lookupModel
 		hasReasoningDeclaration = hasReasoningDeclaration || metadata.Reasoning != nil
+		hasWindowDeclaration = hasWindowDeclaration || metadata.ContextWindow > 0 || metadata.MaxContextWindow > 0
 		audioInput = audioInput && accountCodexModelSupportsAudioInput(account, lookupModel, metadata.InputModalities)
 		if !ok {
 			if explicitTargetsConflict {
@@ -327,23 +329,10 @@ func groupCodexModelMetadata(
 	if len(candidates) == 0 {
 		return codexModelMetadataOverride{}, false
 	}
-	if hasReasoningDeclaration {
-		// A peer with no snapshot may use a known GPT fallback, but must not
-		// erase a narrower declaration on another route to the same alias.
-		for i := range candidates {
-			candidate := &candidates[i]
-			if candidate.Reasoning != nil || !isOpenAICodexReasoningGPTModel(candidate.ID) {
-				continue
-			}
-			defaults := newConfiguredCodexModelDescriptor(candidate.ID)
-			candidate.Reasoning = new(true)
-			if defaults.DefaultReasoningLevel != nil {
-				candidate.DefaultReasoningLevel = *defaults.DefaultReasoningLevel
-			}
-			for _, level := range defaults.SupportedReasoningLevels {
-				candidate.SupportedReasoningLevels = append(candidate.SupportedReasoningLevels, level.Effort)
-			}
-		}
+	// Fill omissions per target before intersecting. Falling back on the public
+	// alias afterwards can erase a narrower declaration on a different route.
+	for i := range candidates {
+		fillCodexCandidateDefaults(&candidates[i], hasReasoningDeclaration, hasWindowDeclaration)
 	}
 	metadata := intersectUpstreamModelMetadata(modelID, candidates)
 	if missingMetadata {
@@ -356,6 +345,33 @@ func groupCodexModelMetadata(
 	}
 	metadata.audioInput = audioInput
 	return metadata, true
+}
+
+func fillCodexCandidateDefaults(candidate *UpstreamModelMetadata, reasoning, window bool) {
+	// A bare reasoning=true says nothing about the effort list. Explicitly
+	// disabled reasoning and declared effort lists always win.
+	reasoning = reasoning && (candidate.Reasoning == nil || *candidate.Reasoning) &&
+		len(candidate.SupportedReasoningLevels) == 0 && isOpenAICodexReasoningGPTModel(candidate.ID)
+	window = window && candidate.ContextWindow <= 0
+	if !reasoning && !window {
+		return
+	}
+	defaults := newConfiguredCodexModelDescriptor(candidate.ID)
+	if reasoning {
+		candidate.Reasoning = new(true)
+		for _, level := range defaults.SupportedReasoningLevels {
+			candidate.SupportedReasoningLevels = append(candidate.SupportedReasoningLevels, level.Effort)
+		}
+		if defaults.DefaultReasoningLevel != nil && !stringSliceContains(candidate.SupportedReasoningLevels, normalizeReasoningLevel(candidate.DefaultReasoningLevel)) {
+			candidate.DefaultReasoningLevel = *defaults.DefaultReasoningLevel
+		}
+	}
+	if window {
+		candidate.ContextWindow = defaults.ContextWindow
+		if candidate.MaxContextWindow <= 0 {
+			candidate.MaxContextWindow = defaults.MaxContextWindow
+		}
+	}
 }
 
 func accountCodexModelSupportsAudioInput(account *Account, modelID string, modalities []string) bool {
@@ -556,6 +572,7 @@ func applyUpstreamModelMetadataToCodexDescriptor(
 			Description: configuredCodexReasoningLevelDescription("none"),
 		}}
 	} else if metadata.Reasoning != nil && *metadata.Reasoning {
+		fillCodexCandidateDefaults(&metadata.UpstreamModelMetadata, true, false)
 		levels := normalizeReasoningLevels(metadata.SupportedReasoningLevels)
 		if len(levels) == 0 {
 			descriptor.DefaultReasoningLevel = nil
