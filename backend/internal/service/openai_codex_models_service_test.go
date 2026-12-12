@@ -3910,6 +3910,18 @@ func TestGPT6SolLunaCatalogKeepsAuthoritativeCapabilities(t *testing.T) {
 	}
 }
 
+func TestGPT63AstraOfflineCodexCatalogAdvertisesFixedEfforts(t *testing.T) {
+	body, err := BuildCodexModelsManifest([]string{"gpt-6.3-astra", "gpt-6.3-unverified"})
+	require.NoError(t, err)
+	models := decodeCodexManifestModels(t, body)
+	require.Len(t, models, 2)
+	require.Equal(t, "gpt-6.3-astra", models[0]["slug"])
+	require.Equal(t, "GPT-6.3 Astra", models[0]["display_name"])
+	require.Equal(t, "low", models[0]["default_reasoning_level"])
+	require.Equal(t, []string{"low", "medium", "high", "xhigh", "max"}, effortsFromManifestModel(t, models[0]))
+	require.Equal(t, []string{"none"}, effortsFromManifestModel(t, models[1]))
+}
+
 func TestGPT61SolOfflineCodexCatalog(t *testing.T) {
 	body, err := BuildCodexModelsManifest([]string{"gpt-6.1-sol"})
 	require.NoError(t, err)
