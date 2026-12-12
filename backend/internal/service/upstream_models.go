@@ -223,7 +223,15 @@ func (s *AccountTestService) FetchUpstreamSupportedModels(ctx context.Context, a
 // snapshot. When no model is complete, the existing account snapshot is left
 // untouched.
 func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, account *Account) (*UpstreamModelCatalog, error) {
-	fetched, err := s.fetchUpstreamModelListWithObservation(ctx, account)
+	return s.syncUpstreamModelCatalog(ctx, account, false)
+}
+
+func (s *AccountTestService) syncUpstreamModelCatalog(ctx context.Context, account *Account, automatic bool) (*UpstreamModelCatalog, error) {
+	fetched, err := s.fetchUpstreamModelCatalog(ctx, account, automatic)
+	// Only manual discovery may use configured IDs when the live endpoint fails.
+	if automatic && err != nil {
+		return nil, err
+	}
 	var (
 		models          []string
 		body            []byte
@@ -282,7 +290,29 @@ func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, accou
 	// Capability enrichment also covers concrete model_mapping targets. Admins may
 	// whitelist models that the live /models list omitted; those still need registry
 	// metadata so Codex catalogs can advertise reasoning and modalities.
-	enrichIDs := dedupeAndSortModelIDs(append(append([]string{}, models...), configuredUpstreamModelsForCapabilitySync(account)...))
+	enrichIDs := configuredUpstreamModelsForCapabilitySync(account)
+	if automatic {
+		// Only refresh mapped targets explicitly listed by this provider.
+		// An ID-only response must not replace a good snapshot with registry defaults.
+		live := make(map[string]struct{}, len(models))
+		for _, id := range models {
+			live[id] = struct{}{}
+		}
+		previous := account.GetUpstreamModelMetadataSnapshot()
+		targets := enrichIDs[:0]
+		for _, id := range enrichIDs {
+			if _, ok := live[id]; !ok {
+				continue
+			}
+			if previous != nil && upstreamModelMetadataIsComplete(previous.Models[id]) && !upstreamModelMetadataIsComplete(catalog.Metadata[id]) {
+				continue
+			}
+			targets = append(targets, id)
+		}
+		enrichIDs = targets
+	} else {
+		enrichIDs = dedupeAndSortModelIDs(append(enrichIDs, models...))
+	}
 	// Dedicated image/video generators are not Codex agent catalog entries and often
 	// omit context windows in public registries. Keep them out of completeness checks
 	// so they do not mask successful agent-model capability sync.
@@ -309,12 +339,22 @@ func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, accou
 	}
 
 	completeMetadata := completeUpstreamModelMetadataSubset(capabilityIDs, catalog.Metadata)
+	refreshedModels := len(completeMetadata)
 	persistedCapabilities := false
 	if len(completeMetadata) > 0 && account != nil && account.ID > 0 && s.accountRepo != nil {
+		if automatic {
+			current, err := s.accountRepo.GetByID(ctx, account.ID)
+			if err != nil {
+				return nil, newUpstreamModelSyncInternalError("Failed to reload account for model refresh", err)
+			}
+			if !sameModelRefreshTarget(account, current) {
+				return catalog, nil
+			}
+		}
 		// Retain known metadata only for models still listed or explicitly mapped.
 		if previous := account.GetUpstreamModelMetadataSnapshot(); previous != nil {
 			retainedModels := capabilityIDs
-			if !liveListAvailable {
+			if automatic || !liveListAvailable {
 				retainedModels = append([]string(nil), capabilityIDs...)
 				for modelID := range previous.Models {
 					retainedModels = append(retainedModels, modelID)
@@ -346,6 +386,10 @@ func (s *AccountTestService) SyncUpstreamModelCatalog(ctx context.Context, accou
 		}
 		account.SetUpstreamModelMetadataSnapshot(snapshot)
 		persistedCapabilities = true
+		if automatic {
+			slog.Info("upstream model capabilities refreshed", "account_id", account.ID,
+				"refreshed_models", refreshedModels, "source", source)
+		}
 	}
 
 	if upstreamCatalogNeedsRegistry(capabilityIDs, catalog.Metadata) {
@@ -795,8 +839,12 @@ func (s *AccountTestService) fetchUpstreamModelList(ctx context.Context, account
 }
 
 func (s *AccountTestService) fetchUpstreamModelListWithObservation(ctx context.Context, account *Account) (*upstreamModelListFetchResult, error) {
+	return s.fetchUpstreamModelCatalog(ctx, account, false)
+}
+
+func (s *AccountTestService) fetchUpstreamModelCatalog(ctx context.Context, account *Account, automatic bool) (*upstreamModelListFetchResult, error) {
 	started := time.Now().UTC()
-	models, body, req, err := s.fetchUpstreamModelListRequest(ctx, account)
+	models, body, req, err := s.fetchUpstreamModelListRequest(ctx, account, automatic)
 	result := &upstreamModelListFetchResult{Models: models, Body: body}
 	if account != nil && account.IsGrok() {
 		observation := buildGrokCatalogObservation(account, req, started, models, err)
@@ -805,7 +853,7 @@ func (s *AccountTestService) fetchUpstreamModelListWithObservation(ctx context.C
 	return result, err
 }
 
-func (s *AccountTestService) fetchUpstreamModelListRequest(ctx context.Context, account *Account) ([]string, []byte, *http.Request, error) {
+func (s *AccountTestService) fetchUpstreamModelListRequest(ctx context.Context, account *Account, automatic bool) ([]string, []byte, *http.Request, error) {
 	if s == nil {
 		return nil, nil, nil, newUpstreamModelSyncConfigError("Account test service is not configured", nil)
 	}
@@ -830,6 +878,16 @@ func (s *AccountTestService) fetchUpstreamModelListRequest(ctx context.Context, 
 	req, err := s.buildUpstreamModelsRequest(ctx, account)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if automatic && account.IsOpenAIApiKey() && !isOfficialOpenAIModelsBaseURL(req.URL.String()) {
+		// Compatible gateways often return IDs only unless Codex requests a manifest.
+		identity := resolveCodexOutboundIdentity("")
+		query := req.URL.Query()
+		query.Set("client_version", CodexCanonicalClientVersion())
+		req.URL.RawQuery = query.Encode()
+		req.Header.Set("Originator", identity.originator)
+		req.Header.Set("User-Agent", identity.userAgent)
+		req.Header.Set("Version", identity.version)
 	}
 
 	body, err := s.readUpstreamModelsResponse(req, account)
@@ -1722,7 +1780,7 @@ func normalizeReasoningLevel(level string) string {
 		return "none"
 	case "extra-high", "extra_high":
 		return "xhigh"
-	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra":
+	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent":
 		return level
 	default:
 		return ""

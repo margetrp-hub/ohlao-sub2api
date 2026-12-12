@@ -19,6 +19,61 @@ var codexToolCapabilityFields = []string{
 	"multi_agent_reasoning_effort", "multi_agent_version",
 }
 
+// PrepareCodexClientResponse applies client compatibility before validating
+// the ETag. Persistent is a Codex workflow (wire effort "disabled"), not a
+// general API effort. Keep it only when advertised and understood by the client.
+func (m *OpenAIModelsResponse) PrepareCodexClientResponse(version, ifNoneMatch string) error {
+	if m.NotModified {
+		return nil
+	}
+	if bytes.Contains(m.Body, []byte(`"persistent"`)) && CompareVersions(NormalizeCodexClientVersion(version), "0.177.0") < 0 {
+		body := m.Body
+		for i, model := range gjson.GetBytes(m.Body, "models").Array() {
+			levels := model.Get("supported_reasoning_levels").Array()
+			kept := make([]json.RawMessage, 0, len(levels))
+			var fallback any
+			for _, level := range levels {
+				effort := level.Get("effort").String()
+				if level.Type == gjson.String {
+					effort = level.String()
+				}
+				if effort == "persistent" {
+					continue
+				}
+				if fallback == nil && effort != "" {
+					fallback = effort
+				}
+				kept = append(kept, json.RawMessage(level.Raw))
+			}
+			path := fmt.Sprintf("models.%d.", i)
+			var err error
+			if len(kept) != len(levels) {
+				body, err = sjson.SetBytes(body, path+"supported_reasoning_levels", kept)
+				if err != nil {
+					return err
+				}
+			}
+			for _, field := range []string{"default_reasoning_level", "multi_agent_reasoning_effort"} {
+				if model.Get(field).String() == "persistent" {
+					body, err = sjson.SetBytes(body, path+field, fallback)
+					if err != nil {
+						return err
+					}
+				}
+			}
+		}
+		if !bytes.Equal(m.Body, body) {
+			m.Body = body
+			m.ETag = codexModelsManifestBodyETag(body)
+		}
+	}
+	if codexModelsManifestETagMatches(ifNoneMatch, m.ETag) {
+		m.Body = nil
+		m.NotModified = true
+	}
+	return nil
+}
+
 func applyCodexToolCapabilities(dst, src map[string]json.RawMessage, overwrite bool) bool {
 	changed := false
 	for _, field := range codexToolCapabilityFields {
@@ -228,6 +283,7 @@ func groupCodexModelMetadata(
 	publicAlias := upstreamModel != modelID
 	candidates := make([]UpstreamModelMetadata, 0)
 	missingMetadata := false
+	hasReasoningDeclaration := false
 	audioInput := true
 	for i := range accounts {
 		account := &accounts[i]
@@ -253,6 +309,8 @@ func groupCodexModelMetadata(
 			publicAlias = true
 		}
 		metadata, ok := account.GetUpstreamModelMetadata(lookupModel)
+		metadata.ID = lookupModel
+		hasReasoningDeclaration = hasReasoningDeclaration || metadata.Reasoning != nil
 		audioInput = audioInput && accountCodexModelSupportsAudioInput(account, lookupModel, metadata.InputModalities)
 		if !ok {
 			if explicitTargetsConflict {
@@ -269,11 +327,28 @@ func groupCodexModelMetadata(
 	if len(candidates) == 0 {
 		return codexModelMetadataOverride{}, false
 	}
+	if hasReasoningDeclaration {
+		// A peer with no snapshot may use a known GPT fallback, but must not
+		// erase a narrower declaration on another route to the same alias.
+		for i := range candidates {
+			candidate := &candidates[i]
+			if candidate.Reasoning != nil || !isOpenAICodexReasoningGPTModel(candidate.ID) {
+				continue
+			}
+			defaults := newConfiguredCodexModelDescriptor(candidate.ID)
+			candidate.Reasoning = new(true)
+			if defaults.DefaultReasoningLevel != nil {
+				candidate.DefaultReasoningLevel = *defaults.DefaultReasoningLevel
+			}
+			for _, level := range defaults.SupportedReasoningLevels {
+				candidate.SupportedReasoningLevels = append(candidate.SupportedReasoningLevels, level.Effort)
+			}
+		}
+	}
 	metadata := intersectUpstreamModelMetadata(modelID, candidates)
 	if missingMetadata {
-		metadata = codexModelMetadataOverride{UpstreamModelMetadata: UpstreamModelMetadata{
-			CodexToolCapabilities: metadata.CodexToolCapabilities,
-		}}
+		metadata.DisplayName = ""
+		metadata.Description = ""
 	}
 	if publicAlias {
 		metadata.DisplayName = modelID
@@ -533,6 +608,8 @@ func configuredCodexReasoningLevelDescription(level string) string {
 		return "Maximum reasoning depth for complex tasks"
 	case "ultra":
 		return "Maximum reasoning with automatic task delegation"
+	case "persistent":
+		return "Continue working on long-running tasks"
 	default:
 		return "Reasoning effort supported by the upstream model"
 	}

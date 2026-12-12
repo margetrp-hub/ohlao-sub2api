@@ -38,7 +38,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		return
 	}
 
-	ifNoneMatch := c.GetHeader("If-None-Match")
+	// Revalidate only after the final client-version compatibility pass.
 	// 固定账号分支：开启后只用选定账号拉取 manifest，不经过调度器；
 	// 全部不可用/全部失败时按 FallbackToScheduler 决定回退调度器或返回错误。
 	if apiKey.Group.Platform == service.PlatformOpenAI &&
@@ -64,7 +64,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		} else {
 			// 让 ops 错误日志携带实际拉取成功的首个固定账号。
 			setOpsSelectedAccount(c, pinnedAccount.ID, pinnedAccount.Platform)
-			if err := h.gatewayService.MergeGroupConfiguredCodexModels(c.Request.Context(), apiKey.Group, pinnedManifest, ifNoneMatch); err != nil {
+			if err := h.gatewayService.MergeGroupConfiguredCodexModels(c.Request.Context(), apiKey.Group, pinnedManifest, ""); err != nil {
 				h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to build Codex models manifest")
 				return
 			}
@@ -80,7 +80,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 		configuredManifest, configured, err := h.gatewayService.BuildGroupConfiguredCodexModelsManifest(
 			c.Request.Context(),
 			apiKey.Group,
-			ifNoneMatch,
+			"",
 		)
 		if err != nil {
 			if c.Request.Context().Err() != nil {
@@ -160,7 +160,7 @@ func (h *OpenAIGatewayHandler) CodexModels(c *gin.Context) {
 			h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to apply model mappings")
 			return
 		}
-		if err := h.gatewayService.MergeGroupConfiguredCodexModels(c.Request.Context(), apiKey.Group, manifest, ifNoneMatch); err != nil {
+		if err := h.gatewayService.MergeGroupConfiguredCodexModels(c.Request.Context(), apiKey.Group, manifest, ""); err != nil {
 			h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to build Codex models manifest")
 			return
 		}
@@ -188,7 +188,7 @@ func (h *OpenAIGatewayHandler) writeLocalCodexModelsFallback(c *gin.Context, gro
 	manifest, configured, err := h.gatewayService.BuildLocalCodexModelsFallbackManifest(
 		c.Request.Context(),
 		group,
-		c.GetHeader("If-None-Match"),
+		"",
 	)
 	if err != nil {
 		reqLog.Warn("openai.codex_models_local_fallback_failed", zap.Error(err), zap.NamedError("upstream_error", upstreamErr))
@@ -208,6 +208,10 @@ func (h *OpenAIGatewayHandler) writeLocalCodexModelsFallback(c *gin.Context, gro
 // so codex.response.metadata events can be translated to it, and writes the
 // manifest response.
 func (h *OpenAIGatewayHandler) writeCodexModelsResponse(c *gin.Context, group *service.Group, manifest *service.OpenAIModelsResponse) {
+	if err := manifest.PrepareCodexClientResponse(c.Query("client_version"), c.GetHeader("If-None-Match")); err != nil {
+		h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to prepare Codex models manifest")
+		return
+	}
 	if group != nil && h.gatewayService != nil {
 		h.gatewayService.RecordCodexModelsManifestETag(group.ID, manifest)
 	}

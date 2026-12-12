@@ -66,6 +66,7 @@ func TestNormalizeOpenAIReasoningEffortForMaxCapableModels(t *testing.T) {
 	}{
 		{name: "Astra 保留 max", raw: "max", model: "gpt-6-astra", want: "max"},
 		{name: "GPT-6.3 Astra 保留 max", raw: "max", model: "gpt-6.3-astra", want: "max"},
+		{name: "GPT-6.3 非已知模型保持原策略", raw: "max", model: "gpt-6.3-unverified", want: "xhigh"},
 		{name: "Sol 保留 max", raw: "max", model: "gpt-5.6-sol", want: "max"},
 		{name: "Terra 保留 max", raw: "max", model: "openai/gpt-5.6-terra", want: "max"},
 		{name: "Luna 后缀保留 max", raw: "max", model: "gpt-5.6-luna-2026-07-09", want: "max"},

@@ -315,7 +315,7 @@ func TestAstraCodexToolCapabilitiesPreserveLiveNullAndFalse(t *testing.T) {
 		`{"data":[{"id":"gpt-6-astra","supports_search_tool":false,"apply_patch_tool_type":null,"tool_mode":null}]}`,
 	} {
 		converted := convertOpenAIModelListToCodexManifestForAccount([]byte(source), account)
-		body, err := applySyncedAPIKeyCodexModelMetadata(converted, account, source[2:6] == "data")
+		body, err := applySyncedAPIKeyCodexModelMetadata(converted, account)
 		require.NoError(t, err)
 		body, err = completeAPIKeyCodexModelsManifestMetadata(body, true, account)
 		require.NoError(t, err)

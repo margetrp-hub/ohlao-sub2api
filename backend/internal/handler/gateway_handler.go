@@ -1572,14 +1572,12 @@ func (h *GatewayHandler) CodexModels(c *gin.Context) {
 		h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to build Codex models manifest")
 		return
 	}
-	etag := service.CodexModelsManifestETag(body)
-	c.Header("ETag", etag)
-	if service.CodexModelsManifestETagMatches(c.GetHeader("If-None-Match"), etag) {
-		c.Status(http.StatusNotModified)
-		c.Writer.WriteHeaderNow()
+	manifest := &service.OpenAIModelsResponse{Body: body, ETag: service.CodexModelsManifestETag(body)}
+	if err := manifest.PrepareCodexClientResponse(c.Query("client_version"), c.GetHeader("If-None-Match")); err != nil {
+		h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to prepare Codex models manifest")
 		return
 	}
-	c.Data(http.StatusOK, "application/json", body)
+	writeOpenAIModelsResponse(c, manifest)
 }
 
 func (h *GatewayHandler) codexModelIDsForGroup(ctx context.Context, group *service.Group, platformOverride string) []string {

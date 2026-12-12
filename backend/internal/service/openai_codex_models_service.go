@@ -525,12 +525,18 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		descriptor.DisplayName = openaiCodexDisplayName(modelID)
 		isGPT63Astra := isOpenAIGPT63AstraModel(modelID)
 		if isGPT63Astra {
+			// openai/codex rust-v0.177.3 models.json. Audio, service tiers and
+			// subscription-only features require evidence from the serving route.
 			descriptor.DisplayName = "GPT-6.3 Astra"
+			descriptor.InputModalities = []string{"text", "image"}
+			descriptor.SupportsImageDetailOriginal = true
+			descriptor.ContextWindow = 272_000
+			descriptor.MaxContextWindow = 872_000
 		}
 		descriptor.Description = "OpenAI GPT coding model routed through Sub2API."
 		descriptor.SupportsParallelToolCalls = true
 		descriptor.ServiceTiers = configuredCodexServiceTiersForModel(modelID)
-		if isGPT63Astra || isOpenAICodexReasoningGPTModel(modelID) {
+		if isOpenAICodexReasoningGPTModel(modelID) {
 			defaultReasoningLevel := "medium"
 			if isGPT63Astra || getNormalizedCodexModel(modelID) == "gpt-5.6-sol" || openai.IsGPT61SolModelSpelling(modelID) {
 				defaultReasoningLevel = "low"
@@ -544,12 +550,14 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 			if isOpenAIGPT56Model(modelID) || openai.IsGPT6SolOrLunaModelSpelling(modelID) || openai.IsGPT61SolModelSpelling(modelID) {
 				descriptor.MaxContextWindow = configuredCodexGPT56MaxContext
 			}
-			if isOpenAIGPT6AstraModel(modelID) {
+			if isOpenAIGPT6AstraModel(modelID) || isGPT63Astra {
 				// Codex resolves the Ultra workflow to this effort before inference.
 				// openai/codex a9896da3: codex-rs/models-manager/models.json.
 				multiAgentEffort := "xhigh"
 				descriptor.MultiAgentReasoningEffort = &multiAgentEffort
 				descriptor.MultiAgentVersion = "v2"
+			}
+			if isOpenAIGPT6AstraModel(modelID) {
 				descriptor.ContextWindow = configuredCodexGPT6AstraContext
 				descriptor.MaxContextWindow = configuredCodexGPT6AstraContext
 			}
@@ -689,15 +697,13 @@ func configuredCodexGPTReasoningLevels(modelID string) []configuredCodexReasonin
 		{Effort: "xhigh", Description: "Extra-high reasoning depth for difficult tasks"},
 	}
 	normalized := getNormalizedCodexModel(modelID)
-	// GPT-6.3 Astra has five fixed levels in the Responses API. Codex-only
-	// orchestration modes require the upstream catalog and capability metadata.
 	if isOpenAIGPT56Model(modelID) || isOpenAIGPT6Model(modelID) || isOpenAIGPT63AstraModel(modelID) {
 		levels = append(levels, configuredCodexReasoningLevel{
 			Effort:      "max",
 			Description: "Maximum reasoning depth for complex tasks",
 		})
 	}
-	if isOpenAIGPT6AstraModel(modelID) || openai.IsGPT61SolModelSpelling(modelID) || normalized == "gpt-5.6-sol" || normalized == "gpt-5.6-terra" {
+	if isOpenAIGPT6AstraModel(modelID) || isOpenAIGPT63AstraModel(modelID) || openai.IsGPT61SolModelSpelling(modelID) || normalized == "gpt-5.6-sol" || normalized == "gpt-5.6-terra" {
 		levels = append(levels, configuredCodexReasoningLevel{
 			Effort:      "ultra",
 			Description: "Maximum reasoning with automatic task delegation",
@@ -757,12 +763,12 @@ func isOpenAICodexGPTModel(modelID string) bool {
 
 func isOpenAICodexReasoningGPTModel(modelID string) bool {
 	normalized := canonicalizeOpenAIModelAliasSpelling(modelID)
-	return isOpenAIGPT6Model(normalized) || strings.HasPrefix(normalized, "gpt-5")
+	return isOpenAIGPT6Model(normalized) || isOpenAIGPT63AstraModel(normalized) || strings.HasPrefix(normalized, "gpt-5")
 }
 
 func isOpenAICodexImageInputModel(modelID string) bool {
 	normalized := canonicalizeOpenAIModelAliasSpelling(modelID)
-	return isOpenAIGPT6Model(normalized) ||
+	return isOpenAIGPT6Model(normalized) || isOpenAIGPT63AstraModel(normalized) ||
 		strings.HasPrefix(normalized, "gpt-5") ||
 		strings.HasPrefix(normalized, "gpt-4o") ||
 		strings.HasPrefix(normalized, "gpt-4.1") ||
@@ -1052,6 +1058,13 @@ func buildCodexModelsManifest(
 			// Apply the capability-derived modality after upstream metadata so
 			// a stale official Astra snapshot cannot downgrade the catalog.
 			descriptor.InputModalities = []string{"text", "image"}
+		} else if _, hasCandidates := modelMetadata[modelID]; hasCandidates && imageInputModels != nil && len(modelMetadata[modelID].InputModalities) == 0 && isOpenAICodexImageInputModel(metadataModelID) {
+			// A bundled vision descriptor must not override a failed group
+			// intersection when one serving account has no metadata.
+			descriptor.InputModalities = []string{"text"}
+		}
+		if !slices.Contains(descriptor.InputModalities, "image") {
+			descriptor.SupportsImageDetailOriginal = false
 		}
 		descriptor.InputModalities = codexAudioInputModalities(descriptor.InputModalities, modelMetadata[modelID].audioInput)
 		if metadataModelID != modelID {
@@ -2219,6 +2232,7 @@ func CodexModelsManifestETag(body []byte) string {
 }
 
 var apiKeyCodexModelsWithoutResponsesLite = map[string]struct{}{
+	"gpt-6.3-astra": {},
 	"gpt-6.2-sol":   {},
 	"gpt-6.2-astra": {},
 	"gpt-6.1-terra": {},
@@ -2313,14 +2327,20 @@ func convertOpenAIModelListToCodexManifestForAccount(body []byte, account *Accou
 	if !ok {
 		return body
 	}
-	var entries []map[string]json.RawMessage
+	var entries []json.RawMessage
 	if err := json.Unmarshal(data, &entries); err != nil {
 		return body
 	}
 	modelIDs := make([]string, 0, len(entries))
 	modelMetadata := make(map[string]codexModelMetadataOverride, len(entries))
 	metadataModels := make(map[string]string, len(entries))
-	for _, entry := range entries {
+	imageInputModels := make(map[string]bool, len(entries))
+	snapshot := account.GetUpstreamModelMetadataSnapshot()
+	for _, raw := range entries {
+		var entry map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &entry); err != nil {
+			continue
+		}
 		var id string
 		if err := json.Unmarshal(entry["id"], &id); err != nil {
 			continue
@@ -2337,30 +2357,30 @@ func convertOpenAIModelListToCodexManifestForAccount(body []byte, account *Accou
 		metadataModels[id] = capabilityModel
 		capabilities := accountCodexToolCapabilities(account, capabilityModel)
 		applyCodexToolCapabilities(capabilities, entry, true)
-		var modalities []string
-		_ = json.Unmarshal(entry["input_modalities"], &modalities)
-		if len(modalities) == 0 {
-			var declared modelsDevModalities
-			_ = json.Unmarshal(entry["modalities"], &declared)
-			modalities = declared.Input
+		// Use the same parser as account sync. A live declaration, including
+		// text-only or reasoning=false, takes precedence over a stale snapshot.
+		var live upstreamModelCapabilityEntry
+		_ = json.Unmarshal(raw, &live)
+		metadata := upstreamMetadataFromCapabilityEntry(capabilityModel, live)
+		if len(metadata.InputModalities) > 0 {
+			imageInputModels[id] = accountDeclaresImageInputModel(account, capabilityModel) ||
+				slices.Contains(metadata.InputModalities, "image")
+		} else if account == nil {
+			imageInputModels[id] = isOpenAICodexImageInputModel(capabilityModel)
+		} else {
+			imageInputModels[id] = accountCodexModelSupportsImageInput(account, capabilityModel)
 		}
-		if len(modalities) == 0 && account != nil {
-			synced, _ := account.GetUpstreamModelMetadata(capabilityModel)
-			modalities = synced.InputModalities
+		if snapshot != nil {
+			metadata, _ = mergeUpstreamModelMetadata(metadata, snapshot.Models[capabilityModel])
 		}
+		metadata.CodexToolCapabilities = capabilities
 		modelMetadata[id] = codexModelMetadataOverride{
-			UpstreamModelMetadata: UpstreamModelMetadata{CodexToolCapabilities: capabilities},
-			audioInput:            accountCodexModelSupportsAudioInput(account, capabilityModel, normalizeCodexInputModalities(modalities)),
+			UpstreamModelMetadata: metadata,
+			audioInput:            accountCodexModelSupportsAudioInput(account, capabilityModel, metadata.InputModalities),
 		}
 	}
 	if len(modelIDs) == 0 {
 		return body
-	}
-	imageInputModels := make(map[string]bool, len(modelIDs))
-	for _, modelID := range modelIDs {
-		if accountCodexModelSupportsImageInput(account, modelID) {
-			imageInputModels[modelID] = true
-		}
 	}
 	searchToolModels := make(map[string]bool, len(modelIDs))
 	if shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
@@ -2393,9 +2413,12 @@ func (s *OpenAIGatewayService) CompleteAPIKeyCodexModelsManifestForClient(manife
 		}
 	}
 	var err error
-	body, err = applySyncedAPIKeyCodexModelMetadata(body, account, manifest.convertedFromOpenAIModelList)
-	if err != nil {
-		return err
+	if !manifest.convertedFromOpenAIModelList {
+		// Standard lists already merged the current snapshot during conversion.
+		body, err = applySyncedAPIKeyCodexModelMetadata(body, account)
+		if err != nil {
+			return err
+		}
 	}
 	body, err = completeAPIKeyCodexModelsManifestMetadata(
 		body,
@@ -2414,7 +2437,7 @@ func (s *OpenAIGatewayService) CompleteAPIKeyCodexModelsManifestForClient(manife
 	return nil
 }
 
-func applySyncedAPIKeyCodexModelMetadata(body []byte, account *Account, overwriteLocalDefaults bool) ([]byte, error) {
+func applySyncedAPIKeyCodexModelMetadata(body []byte, account *Account) ([]byte, error) {
 	snapshot := account.GetUpstreamModelMetadataSnapshot()
 	if snapshot == nil || len(snapshot.Models) == 0 {
 		return body, nil
@@ -2481,7 +2504,6 @@ func applySyncedAPIKeyCodexModelMetadata(body []byte, account *Account, overwrit
 			fields = append(fields, "context_window", "max_context_window")
 		}
 
-		// List conversion has already applied live fields over account capabilities.
 		modelChanged := applyCodexToolCapabilities(model, metadata.CodexToolCapabilities, false)
 		for _, field := range fields {
 			value, exists := syncedFields[field]
@@ -2490,7 +2512,7 @@ func applySyncedAPIKeyCodexModelMetadata(body []byte, account *Account, overwrit
 			}
 			current, currentExists := model[field]
 			current = bytes.TrimSpace(current)
-			if !overwriteLocalDefaults && currentExists && len(current) > 0 && !bytes.Equal(current, []byte("null")) {
+			if currentExists && len(current) > 0 && !bytes.Equal(current, []byte("null")) {
 				continue
 			}
 			if bytes.Equal(current, bytes.TrimSpace(value)) {
@@ -2569,22 +2591,36 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			continue
 		}
 
+		capabilityModel := slug
+		if account != nil {
+			capabilityModel = account.GetMappedModel(slug)
+		}
 		completeDescriptor := completeAll || isDeepSeekCodexModel(slug)
-		forceOfficialImage := officialOpenAI && isOpenAICodexImageInputModel(slug)
+		var declaredModalities []string
+		_ = json.Unmarshal(model["input_modalities"], &declaredModalities)
+		forceOfficialImage := officialOpenAI && isOpenAICodexImageInputModel(capabilityModel) &&
+			(len(declaredModalities) == 0 || isOpenAIGPT6AstraModel(capabilityModel))
 		if !completeDescriptor && !forceOfficialImage {
 			continue
 		}
 
-		descriptor := newConfiguredCodexModelDescriptor(slug)
+		descriptor := newConfiguredCodexModelDescriptor(capabilityModel)
+		if capabilityModel != slug {
+			descriptor.Slug = slug
+			descriptor.DisplayName = slug
+			descriptor.Description = configuredCodexCustomDescription
+		}
 		// A subscription descriptor alone cannot establish audio support for an API key.
 		descriptor.InputModalities = codexAudioInputModalities(descriptor.InputModalities, false)
 		descriptor.SupportsSearchTool = shouldForwardOpenAIResponsesViaRawChatCompletions(account)
-		if accountCodexModelSupportsImageInput(account, slug) {
+		if accountCodexModelSupportsImageInput(account, capabilityModel) {
 			descriptor.InputModalities = []string{"text", "image"}
 		}
 		if forceOfficialImage {
 			descriptor.InputModalities = []string{"text", "image"}
 			descriptor.SupportsImageDetailOriginal = true
+		} else if len(declaredModalities) > 0 && !slices.Contains(declaredModalities, "image") {
+			descriptor.SupportsImageDetailOriginal = false
 		}
 		defaultBody, err := json.Marshal(descriptor)
 		if err != nil {
@@ -2595,10 +2631,6 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			return nil, fmt.Errorf("decode default model %q: %w", slug, err)
 		}
 
-		capabilityModel := slug
-		if account != nil {
-			capabilityModel = account.GetMappedModel(slug)
-		}
 		capabilities := accountCodexToolCapabilities(account, capabilityModel)
 		modelChanged := applyCodexToolCapabilities(model, capabilities, false)
 		if completeDescriptor {
