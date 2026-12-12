@@ -64,17 +64,17 @@ func TestListEffectiveSubsiteRatesForUser_SeparatesSubsiteAndCustomRates(t *test
 	cols := []string{
 		"id", "name", "platform", "raw_base_rate", "subsite_discount_rate", "max_markup_ratio",
 		"enabled", "display_name", "description", "has_custom_display_name", "has_custom_description",
-		"sgc_rate", "ugr_rate", "sort_order",
+		"pricing_mode", "markup_value", "sgc_rate", "ugr_rate", "sort_order",
 	}
 	mock.ExpectQuery("SELECT g.id, g.name, g.platform").
 		WithArgs(int64(2), int64(2001)).
 		WillReturnRows(sqlmock.NewRows(cols).
 			// Group 109: 普通分站用户无专属价，分站售价 0.06，平台底价 0.045
-			AddRow(int64(109), "ChatGPT 特价", "openai", 0.045, 1.0, 3.0, true, "特价专线", "分站描述", true, true, 0.06, nil, 1).
+			AddRow(int64(109), "ChatGPT 特价", "openai", 0.045, 1.0, 3.0, true, "特价专线", "分站描述", true, true, "fixed", 0.0, 0.06, nil, 1).
 			// Group 110: VIP 专属价 0.05，分站标准售价 0.08，平台底价 0.045
-			AddRow(int64(110), "Claude Pro", "anthropic", 0.045, 1.0, 3.0, true, "Claude Pro", "平台描述", false, false, 0.08, 0.05, 2).
+			AddRow(int64(110), "Claude Pro", "anthropic", 0.045, 1.0, 3.0, true, "Claude Pro", "平台描述", false, false, "fixed", 0.0, 0.08, 0.05, 2).
 			// Group 111: 已下架但曾有分站配置，保留 RateMultiplier=0.09 供旧 Key 隔离，Enabled=false
-			AddRow(int64(111), "旧分组", "openai", 0.045, 1.0, 3.0, false, "分站旧分组", "", true, false, 0.09, nil, 3))
+			AddRow(int64(111), "旧分组", "openai", 0.045, 1.0, 3.0, false, "分站旧分组", "", true, false, "fixed", 0.0, 0.09, nil, 3))
 
 	got, err := repo.ListEffectiveSubsiteRatesForUser(context.Background(), 2, 2001)
 	require.NoError(t, err)
@@ -82,6 +82,7 @@ func TestListEffectiveSubsiteRatesForUser_SeparatesSubsiteAndCustomRates(t *test
 
 	g109 := got[109]
 	require.True(t, g109.Enabled)
+	require.Equal(t, service.SubsitePricingModeFixed, g109.PricingMode)
 	require.InDelta(t, 0.06, g109.RateMultiplier, 1e-9)
 	require.Nil(t, g109.UserRateMultiplier)
 	require.InDelta(t, 0.06, g109.EffectiveRateMultiplier, 1e-9)
@@ -112,18 +113,21 @@ func TestResolveSubsiteGroupPricing_ReadsCustomFlags(t *testing.T) {
 	repo := &subsiteRepository{db: db}
 	cols := []string{
 		"id", "owner_user_id", "status", "max_markup_ratio", "commission_freeze_days",
+		"rebate_mode", "invite_rebate_enabled", "invite_rebate_rate_percent",
 		"subsite_distributable", "raw_base_rate", "subsite_discount_rate", "enabled",
 		"display_name", "description", "has_custom_display_name", "has_custom_description",
-		"sgc_rate", "ugr_rate",
+		"pricing_mode", "markup_value", "sgc_rate", "ugr_rate",
 	}
 	mock.ExpectQuery("SELECT s.id, s.owner_user_id, s.status").
 		WithArgs(int64(2), int64(2001), int64(109)).
 		WillReturnRows(sqlmock.NewRows(cols).
-			AddRow(int64(2), int64(20), "active", 3.0, 7, true, 0.045, 1.0, true, "特价专线", "分站说明", true, true, 0.06, nil))
+			AddRow(int64(2), int64(20), "active", 3.0, 7, "spread_only", nil, nil, true, 0.045, 1.0, true, "特价专线", "分站说明", true, true, "fixed", 0.0, 0.06, nil))
 
 	res, err := repo.ResolveSubsiteGroupPricing(context.Background(), 2, 2001, 109)
 	require.NoError(t, err)
 	require.NotNil(t, res)
+	require.Equal(t, service.SubsitePricingModeFixed, res.PricingMode)
+	require.Equal(t, "spread_only", res.RebateMode)
 	require.InDelta(t, 0.06, res.SubsiteRate, 1e-9)
 	require.InDelta(t, 0.06, res.EffectiveRate, 1e-9)
 	require.True(t, res.HasCustomDisplayName)

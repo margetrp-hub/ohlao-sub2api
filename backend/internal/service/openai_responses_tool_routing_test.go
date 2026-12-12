@@ -17,7 +17,7 @@ func TestOpenAIResponsesToolRouting_AccountMappingAndToolHistory(t *testing.T) {
 		`{"input":[{"type":"custom_tool_call_output","call_id":"call_1","output":"ok"}]}`,
 		`{"input":[{"type":"function_call_output","call_id":"call_1","output":"ok"}]}`,
 	} {
-		for _, model := range []string{"gpt-6.1-sol", "gpt-6.1-terra"} {
+		for _, model := range []string{"gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.3-astra", "gpt-6.3-astra-2026-12-11"} {
 			t.Run(model+body, func(t *testing.T) {
 				ctx := WithOpenAIResponsesToolRequirements(context.Background(), []byte(body))
 				account := &Account{Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
@@ -38,9 +38,17 @@ func TestOpenAIResponsesToolRouting_AccountMappingAndToolHistory(t *testing.T) {
 	require.True(t, openAIAccountSupportsResponsesTools(ctx, account, "gpt-5.4", false))
 	ctx = WithOpenAIResponsesToolRequirements(ctx, []byte(`{"input":[{"role":"user","content":"hello"}],"tools":[]}`))
 	require.True(t, openAIAccountSupportsResponsesTools(ctx, account, "gpt-6.1-sol", false))
+	require.True(t, openAIAccountSupportsResponsesTools(ctx, account, "gpt-6.3-astra", false))
 }
 
 func TestOpenAIResponsesToolRouting_SelectionStickyFailoverAndRecheck(t *testing.T) {
+	for _, model := range []string{"gpt-6.1-sol", "gpt-6.3-astra"} {
+		t.Run(model, func(t *testing.T) { checkResponsesToolSelection(t, model) })
+	}
+}
+
+func checkResponsesToolSelection(t *testing.T, model string) {
+	t.Helper()
 	for _, advanced := range []string{"false", "true"} {
 		for _, previous := range []string{"", "resp_tools_stale"} {
 			t.Run(fmt.Sprintf("advanced=%s/previous=%s", advanced, previous), func(t *testing.T) {
@@ -66,7 +74,7 @@ func TestOpenAIResponsesToolRouting_SelectionStickyFailoverAndRecheck(t *testing
 					require.NoError(t, svc.getOpenAIWSStateStore().BindResponseAccount(ctx, groupID, previous, 6063, time.Hour))
 				}
 				selectAccount := func(excluded map[int64]struct{}) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
-					return svc.SelectAccountWithSchedulerForCapability(ctx, &groupID, previous, "tools-session", "gpt-6.1-sol", excluded,
+					return svc.SelectAccountWithSchedulerForCapability(ctx, &groupID, previous, "tools-session", model, excluded,
 						OpenAIUpstreamTransportAny, OpenAIEndpointCapabilityChatCompletions, false, false, false)
 				}
 				selection, decision, err := selectAccount(nil)
@@ -84,7 +92,7 @@ func TestOpenAIResponsesToolRouting_SelectionStickyFailoverAndRecheck(t *testing
 				// A formerly native sticky account is rejected on the final database check after a settings change.
 				accounts[1].Extra = map[string]any{"openai_responses_supported": false}
 				require.Nil(t, svc.recheckSelectedOpenAIAccountFromDB(ctx, &accounts[1], &groupID, PlatformOpenAI,
-					"gpt-6.1-sol", false, OpenAIEndpointCapabilityChatCompletions))
+					model, false, OpenAIEndpointCapabilityChatCompletions))
 			})
 		}
 	}

@@ -135,9 +135,9 @@ func TestFinalizeRefundFailedRestoresHeldDeductionOnce(t *testing.T) {
 
 	wallet := &refundHoldWallet{}
 	svc := &PaymentService{entClient: client, userRepo: wallet.repo(order.UserID)}
-	plan := svc.refundFinalizePlan(order)
 	detail, err := svc.latestRefundPendingDetail(ctx, order.ID)
 	require.NoError(t, err)
+	plan := svc.refundFinalizePlan(order, detail)
 	detail.applyTo(plan)
 
 	first, err := svc.finalizeRefundFailed(ctx, plan, context.DeadlineExceeded)
