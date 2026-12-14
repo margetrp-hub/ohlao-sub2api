@@ -6,6 +6,7 @@
       <div class="balance-form-field"><label for="balance-notes">{{ t('admin.users.notes') }}</label><textarea id="balance-notes" v-model="form.notes" :disabled="submitting" rows="3" class="input" /></div>
       <div v-if="form.amount > 0" class="balance-form-preview"><span>{{ t('admin.users.newBalance') }}</span><strong>{{ '$' + formatBalance(calculateNewBalance()) }}</strong></div>
       <button type="button" :disabled="submitting" class="balance-form-history" @click="$emit('history')">{{ t('admin.users.balanceHistory') }}<span aria-hidden="true">↗</span></button>
+      <button type="button" :disabled="submitting" class="balance-form-history" @click="$emit('orders')">{{ t('admin.users.viewRechargeOrders') }}<span aria-hidden="true">↗</span></button>
     </form>
     <template #footer><div class="balance-form-actions"><button type="button" :disabled="submitting" class="btn btn-secondary" @click="$emit('close')">{{ t(backToHistory ? 'common.back' : 'common.cancel') }}</button><button type="submit" form="balance-form" :disabled="submitting || !form.amount" class="btn" :class="operation === 'add' ? 'btn-primary' : 'btn-danger'">{{ submitting ? t('common.saving') : t('common.confirm') }}</button></div></template>
   </BaseDialog>
@@ -21,7 +22,7 @@ import type { AdminUser } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 
 const props = defineProps<{ show: boolean, user: AdminUser | null, operation: 'add' | 'subtract'; backToHistory?: boolean }>()
-const emit = defineEmits(['close', 'success', 'history']); const { t } = useI18n(); const appStore = useAppStore()
+const emit = defineEmits(['close', 'success', 'history', 'orders']); const { t } = useI18n(); const appStore = useAppStore()
 
 const submitting = ref(false); const form = reactive({ amount: 0, notes: '' })
 watch([() => props.user?.id, () => props.operation], () => { form.amount = 0; form.notes = '' }, { immediate: true })

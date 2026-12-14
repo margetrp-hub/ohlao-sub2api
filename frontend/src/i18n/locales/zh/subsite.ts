@@ -385,6 +385,7 @@ export default {
       reviewNotePlaceholder: '拒绝时必填原因；同意时可填写核实备注',
       reviewDeadlineLabel: '初审截止',
       reviewSuccess: '退款初审意见已提交',
+      refundTicketGuidance: '客户咨询在线充值退款时，请引导客户提交工单并附上订单号。分站在工单中核实和沟通后，再处理本页的退款初审；实际退款由主站按原支付渠道办理，请勿线下转账或用回收余额代退。',
     },
     wallet: {
       available: '可用分润余额',

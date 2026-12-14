@@ -1,17 +1,17 @@
 <template>
   <SubsiteWorkspaceLayout :page-title="t('nav.subsiteFinance')" @refresh="refreshAll">
     <div v-if="overview" class="space-y-5">
-      <div class="pearl-segment-switch" role="tablist">
-        <button type="button" :aria-pressed="subTab === 'wallet'" @click="switchSubTab('wallet')">
+      <div class="pearl-segment-switch max-w-full overflow-x-auto" role="tablist">
+        <button type="button" class="shrink-0" :aria-pressed="subTab === 'wallet'" @click="switchSubTab('wallet')">
           {{ t('subsite.workspace.tabs.wallet') }}
         </button>
-        <button type="button" :aria-pressed="subTab === 'redeemCodes'" @click="switchSubTab('redeemCodes')">
+        <button type="button" class="shrink-0" :aria-pressed="subTab === 'redeemCodes'" @click="switchSubTab('redeemCodes')">
           {{ t('subsite.workspace.tabs.redeemCodes') }}
         </button>
-        <button type="button" :aria-pressed="subTab === 'bonusCodes'" @click="switchSubTab('bonusCodes')">
+        <button type="button" class="shrink-0" :aria-pressed="subTab === 'bonusCodes'" @click="switchSubTab('bonusCodes')">
           {{ t('subsite.workspace.tabs.bonusCodes') }}
         </button>
-        <button type="button" :aria-pressed="subTab === 'orders'" @click="switchSubTab('orders')">
+        <button type="button" class="shrink-0" :aria-pressed="subTab === 'orders'" @click="switchSubTab('orders')">
           {{ t('subsite.workspace.tabs.orders') }}
         </button>
       </div>
@@ -512,6 +512,9 @@
 
       <!-- Sub-tab 4: Downstream Orders -->
       <section v-else class="space-y-4">
+        <div class="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-sm text-[var(--muted)]">
+          {{ t('subsite.workspace.orders.refundTicketGuidance') }}
+        </div>
         <div class="pearl-account-surface flex flex-wrap items-center gap-2 p-4">
           <select v-model="orderStatusFilter" class="input w-44" @change="loadOrders(1)">
             <option value="">{{ t('subsite.common.all') }}</option>
@@ -644,6 +647,9 @@
           <div>{{ t('payment.admin.refundRequestedAmount') }}: <strong>{{ formatCurrency(reviewOrderTarget.refund_requested_amount || reviewOrderTarget.amount) }}</strong></div>
           <div v-if="reviewOrderTarget.refund_request_reason">{{ t('payment.admin.refundRequestReason') }}: {{ reviewOrderTarget.refund_request_reason }}</div>
         </div>
+        <p class="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-xs text-[var(--muted)]">
+          {{ t('subsite.workspace.orders.refundTicketGuidance') }}
+        </p>
         <p class="text-xs text-[var(--muted)]">
           {{ reviewAction === 'approve' ? t('subsite.workspace.orders.reviewActionApprove') : t('subsite.workspace.orders.reviewActionReject') }}
         </p>

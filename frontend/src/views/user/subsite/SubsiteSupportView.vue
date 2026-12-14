@@ -1,14 +1,14 @@
 <template>
   <SubsiteWorkspaceLayout :page-title="t('nav.subsiteSupport')" @refresh="refreshAll">
     <div v-if="overview" class="space-y-4">
-      <div class="pearl-segment-switch" role="tablist">
-        <button type="button" :aria-pressed="subTab === 'announcements'" @click="switchSubTab('announcements')">
+      <div class="pearl-segment-switch max-w-full overflow-x-auto" role="tablist">
+        <button type="button" class="shrink-0" :aria-pressed="subTab === 'announcements'" @click="switchSubTab('announcements')">
           {{ t('subsite.workspace.tabs.announcements') }}
         </button>
-        <button type="button" :aria-pressed="subTab === 'tickets'" @click="switchSubTab('tickets')">
+        <button type="button" class="shrink-0" :aria-pressed="subTab === 'tickets'" @click="switchSubTab('tickets')">
           {{ t('tickets.workspace.tabLabel') }}
         </button>
-        <button type="button" :aria-pressed="subTab === 'audit'" @click="switchSubTab('audit')">
+        <button type="button" class="shrink-0" :aria-pressed="subTab === 'audit'" @click="switchSubTab('audit')">
           {{ t('subsite.workspace.tabs.audit') }}
         </button>
       </div>

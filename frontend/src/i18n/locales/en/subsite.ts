@@ -385,6 +385,7 @@ export default {
       reviewNotePlaceholder: 'Required when rejecting; optional verification note when approving',
       reviewDeadlineLabel: 'Review Deadline',
       reviewSuccess: 'Refund review submitted',
+      refundTicketGuidance: 'For online top-up refund questions, ask the customer to submit a support ticket with the order number. Verify and discuss the request in the ticket before reviewing it here. The main site processes approved refunds through the original payment channel. Do not issue an offline transfer or use balance reclaim as a substitute.',
     },
     wallet: {
       available: 'Available Commission',

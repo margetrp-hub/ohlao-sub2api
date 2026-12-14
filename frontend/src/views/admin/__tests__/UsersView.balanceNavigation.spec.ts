@@ -26,6 +26,9 @@ const {
   getBatchUserAttributes: vi.fn()
 }))
 
+const pushRoute = vi.hoisted(() => vi.fn())
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: pushRoute }) }))
+
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     users: {
@@ -181,6 +184,8 @@ describe('UsersView balance dialog navigation', () => {
     await flushPromises()
     expect(history.props('show')).toBe(false)
     expect(balance.props('show')).toBe(true)
+    balance.vm.$emit('orders')
+    expect(pushRoute).toHaveBeenCalledWith({ path: '/admin/orders', query: { user_id: '42' } })
     expect(balance.props('backToHistory')).toBe(true)
     balance.vm.$emit('history')
     await flushPromises()

@@ -731,6 +731,7 @@ export default {
       // 余额变动记录
       balanceHistory: '充值记录',
       balanceHistoryTip: '点击查看充值记录',
+      viewRechargeOrders: '查看该用户充值订单',
       columnAlwaysVisible: '该列固定显示，不可隐藏',
       // 平台用量明细（悬浮显示）
       platformBreakdown: '按平台拆分',

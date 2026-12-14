@@ -27,6 +27,26 @@ func TestAffiliateRecordQueriesUseLedgerAuditFields(t *testing.T) {
 	require.NotContains(t, content, `"current_balance": "u.balance"`)
 }
 
+func TestAffiliateInviteeTotalsSubtractRefundReversals(t *testing.T) {
+	source, err := os.ReadFile("affiliate_repo.go")
+	require.NoError(t, err)
+	content := string(source)
+
+	for _, functionName := range []string{
+		"func (r *affiliateRepository) ListInvitees(",
+		"func (r *affiliateRepository) ListAffiliateInviteRecords(",
+	} {
+		start := strings.Index(content, functionName)
+		require.NotEqual(t, -1, start, "missing query function %s", functionName)
+		end := strings.Index(content[start:], "\n}\n")
+		require.NotEqual(t, -1, end, "unterminated query function %s", functionName)
+		query := content[start : start+end]
+		require.Contains(t, query, "WHEN ual.action = 'accrue' THEN ual.amount")
+		require.Contains(t, query, "WHEN ual.action = 'reverse' THEN -ual.amount")
+		require.Contains(t, query, "ual.action IN ('accrue', 'reverse')")
+	}
+}
+
 // TestAffiliateRebateRecordsQueryKeepsNonOrderAccruals 锁定返利记录列出全部
 // accrue 流水：订单与被邀请人均为 LEFT JOIN，且不按 source_order_id 过滤，
 // 兑换码、管理员充值来源的返利才会出现在明细里。

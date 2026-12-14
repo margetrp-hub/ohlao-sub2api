@@ -540,6 +540,7 @@ export default {
       weeks: 'weeks',
       months: 'months',
       searchOrders: 'Search orders...',
+      filteringByUser: 'Showing orders for user #{id}',
       allStatuses: 'All Statuses',
       allPaymentTypes: 'All Payment Types',
       allOrderTypes: 'All Order Types',

@@ -14,6 +14,12 @@
           <Select v-model="orderFilters.order_type" :options="orderTypeFilterOptions" class="pearl-admin-select" @change="loadOrders" />
           <Select v-model="orderFilters.subsite_review_status" :options="reviewStatusFilterOptions" class="pearl-admin-select" @change="loadOrders" />
         </div>
+        <div v-if="userIdFilter" class="mt-3 flex flex-wrap items-center gap-2 text-xs" role="status">
+          <span class="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-1 text-[var(--muted)]">
+            {{ t('payment.admin.filteringByUser', { id: userIdFilter }) }}
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" @click="clearUserFilter">{{ t('common.clear') }}</button>
+        </div>
       </template>
       <template #table>
         <OrderTable class="pearl-admin-orders-table" :orders="orders" :loading="ordersLoading" show-user>
@@ -155,6 +161,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { adminPaymentAPI } from '@/api/admin/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
@@ -181,11 +188,14 @@ interface AuditLog {
 }
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const appStore = useAppStore()
 
 const ordersLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
 const orderSearch = ref('')
+const userIdFilter = ref<number | null>(null)
 const orderFilters = reactive({ status: '', payment_type: '', order_type: '', subsite_review_status: '' })
 const orderPagination = reactive({ page: 1, page_size: 20, total: 0 })
 const selectedOrder = ref<PaymentOrder | null>(null)
@@ -218,6 +228,7 @@ async function loadOrders() {
       keyword: orderSearch.value || undefined, status: orderFilters.status || undefined,
       payment_type: orderFilters.payment_type || undefined, order_type: orderFilters.order_type || undefined,
       subsite_review_status: orderFilters.subsite_review_status || undefined,
+      user_id: userIdFilter.value || undefined,
     })
     orders.value = res.data.items || []
     orderPagination.total = res.data.total || 0
@@ -228,6 +239,15 @@ async function loadOrders() {
 
 function handleOrderPageChange(page: number) { orderPagination.page = page; loadOrders() }
 function handleOrderPageSizeChange(size: number) { orderPagination.page_size = size; orderPagination.page = 1; loadOrders() }
+
+function clearUserFilter() {
+  userIdFilter.value = null
+  const query = { ...route.query }
+  delete query.user_id
+  void router.replace({ path: route.path, query })
+  orderPagination.page = 1
+  void loadOrders()
+}
 
 const statusFilterOptions = computed(() => [
   { value: '', label: t('payment.admin.allStatuses') },
@@ -389,5 +409,10 @@ async function handleQueryRefund(order: PaymentOrder) {
 
 function formatDateTime(dateStr: string): string { return formatOrderDateTime(dateStr) }
 
-onMounted(() => loadOrders())
+onMounted(() => {
+  const rawUserId = Array.isArray(route.query.user_id) ? route.query.user_id[0] : route.query.user_id
+  const parsedUserId = Number(rawUserId)
+  userIdFilter.value = Number.isSafeInteger(parsedUserId) && parsedUserId > 0 ? parsedUserId : null
+  void loadOrders()
+})
 </script>

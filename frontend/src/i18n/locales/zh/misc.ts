@@ -564,6 +564,7 @@ export default {
       weeks: '周',
       months: '月',
       searchOrders: '搜索订单...',
+      filteringByUser: '正在筛选用户 #{id} 的订单',
       allStatuses: '全部状态',
       allPaymentTypes: '全部支付方式',
       allOrderTypes: '全部订单类型',

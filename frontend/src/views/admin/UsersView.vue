@@ -733,7 +733,7 @@
     />
     <UserApiKeysModal :show="showApiKeysModal" :user="viewingUser" @close="closeApiKeysModal" />
     <UserAllowedGroupsModal :show="showAllowedGroupsModal" :user="allowedGroupsUser" @close="closeAllowedGroupsModal" @success="loadUsers" />
-    <UserBalanceModal :show="showBalanceModal && !showBalanceHistoryModal" :user="balanceUser" :operation="balanceOperation" :back-to-history="balanceReturnToHistory" @close="closeBalanceModal" @success="handleBalanceUpdated" @history="openHistoryFromBalance" />
+    <UserBalanceModal :show="showBalanceModal && !showBalanceHistoryModal" :user="balanceUser" :operation="balanceOperation" :back-to-history="balanceReturnToHistory" @close="closeBalanceModal" @success="handleBalanceUpdated" @history="openHistoryFromBalance" @orders="openOrdersFromBalance" />
     <UserBalanceHistoryModal :show="showBalanceHistoryModal" :user="balanceHistoryUser" :return-to-balance="historyReturnToBalance" @close="closeBalanceHistoryModal" @deposit="handleDepositFromHistory" @withdraw="handleWithdrawFromHistory" />
     <GroupReplaceModal :show="showGroupReplaceModal" :user="groupReplaceUser" :old-group="groupReplaceOldGroup" :all-groups="allGroups" @close="closeGroupReplaceModal" @success="loadUsers" />
     <UserAttributesConfigModal :show="showAttributesModal" @close="handleAttributesModalClose" />
@@ -743,6 +743,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { readSessionSnapshot, writeSessionSnapshot } from '@/composables/useTableLoader'
@@ -751,6 +752,7 @@ import { formatDateTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
+const router = useRouter()
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, AdminGroup, UserAttributeDefinition } from '@/types'
 import type { BatchUserUsageStats } from '@/api/admin/dashboard'
@@ -1834,6 +1836,11 @@ const closeBalanceHistoryModal = () => {
 
 const openHistoryFromBalance = () => {
   if (balanceUser.value) handleBalanceHistory(balanceUser.value)
+}
+
+const openOrdersFromBalance = () => {
+  if (!balanceUser.value) return
+  void router.push({ path: '/admin/orders', query: { user_id: String(balanceUser.value.id) } })
 }
 
 const handleBalanceUpdated = (updatedUser: AdminUser) => {

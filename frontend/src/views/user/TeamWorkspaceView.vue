@@ -258,12 +258,13 @@
           </div>
 
           <!-- Workspace Tabs -->
-          <div class="pearl-segment-switch" role="tablist">
+          <div class="pearl-segment-switch max-w-full overflow-x-auto" role="tablist">
             <button
               v-for="tab in availableTabs"
               :key="tab.id"
               type="button"
               :aria-pressed="activeTab === tab.id"
+              class="shrink-0"
               @click="activeTab = tab.id"
             >
               {{ tab.label }}
@@ -449,12 +450,13 @@
           <!-- Tab 3: Usage Ranking & CSV Export -->
           <section v-else-if="activeTab === 'usage'" class="space-y-4">
             <div class="pearl-account-surface flex flex-wrap items-center justify-between gap-3 p-4">
-              <div class="pearl-segment-switch" role="tablist">
+              <div class="pearl-segment-switch max-w-full overflow-x-auto" role="tablist">
                 <button
                   v-for="p in usagePeriods"
                   :key="p.id"
                   type="button"
                   :aria-pressed="usagePeriod === p.id"
+                  class="shrink-0"
                   @click="changeUsagePeriod(p.id)"
                 >
                   {{ p.label }}
