@@ -143,6 +143,7 @@ backend/cmd/server/server
 deploy/docker-compose.override.yml
 .gocache/
 vite.config.js
+!apps/studio/vite.config.js
 docs/*
 !docs/agent-resource-safety.md
 !docs/moego-json-batching.md
