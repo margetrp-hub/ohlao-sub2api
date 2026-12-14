@@ -18,12 +18,14 @@ type stubOwnerSubsiteRepo struct {
 }
 
 func (s *stubOwnerSubsiteRepo) GetSubsiteByOwnerUserID(_ context.Context, ownerUserID int64) (*service.Subsite, error) {
+	// Mirror the production repository: a user without an owned subsite yields
+	// ErrSubsiteNotFound (not a nil, nil result), which the middleware must map to 403.
 	if s.byOwner == nil {
 		return nil, service.ErrSubsiteNotFound
 	}
 	sub, ok := s.byOwner[ownerUserID]
 	if !ok || sub == nil {
-		return nil, nil
+		return nil, service.ErrSubsiteNotFound
 	}
 	cp := *sub
 	return &cp, nil

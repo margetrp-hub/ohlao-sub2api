@@ -1959,6 +1959,22 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 		return nil, ErrTokenRevoked
 	}
 
+	// 会话级/用户级吊销检查：登出（单会话）或全量撤销后，旧 refresh token 不得再换取新 access token。
+	if revStore, ok := s.refreshTokenCache.(RefreshGraceAndRevocationStore); ok {
+		if cutoff, rErr := revStore.GetUserRevokedBefore(ctx, data.UserID); rErr == nil && cutoff > 0 &&
+			isTimestampBeforeRevocation(data.CreatedAt.Unix(), data.CreatedAt.UnixNano(), cutoff) {
+			_ = s.refreshTokenCache.DeleteTokenFamily(ctx, data.FamilyID)
+			return nil, ErrTokenRevoked
+		}
+		if data.FamilyID != "" {
+			if cutoff, rErr := revStore.GetSessionRevokedBefore(ctx, data.FamilyID); rErr == nil && cutoff > 0 &&
+				isTimestampBeforeRevocation(data.CreatedAt.Unix(), data.CreatedAt.UnixNano(), cutoff) {
+				_ = s.refreshTokenCache.DeleteTokenFamily(ctx, data.FamilyID)
+				return nil, ErrTokenRevoked
+			}
+		}
+	}
+
 	// 会话绑定检查：IP/UA 任一变化即撤销整个会话家族。
 	// data.BindingHash 为空表示功能开启前签发的旧会话，放行并在轮转时补齐绑定。
 	if s.settingService != nil && s.settingService.IsSessionBindingEnabled(ctx) && data.BindingHash != "" {
@@ -2063,6 +2079,64 @@ func (s *AuthService) RevokeSessionFamily(ctx context.Context, familyID string) 
 	return s.refreshTokenCache.DeleteTokenFamily(ctx, familyID)
 }
 
+// revocationTTL 返回覆盖 access token 剩余有效期的吊销标记 TTL。
+func (s *AuthService) revocationTTL() time.Duration {
+	ttl := 25 * time.Hour
+	if s == nil {
+		return ttl
+	}
+	if exp := time.Duration(s.GetAccessTokenExpiresIn())*time.Second + time.Hour; exp > ttl {
+		ttl = exp
+	}
+	return ttl
+}
+
+// RevokeSessionTokens 撤销单个会话（sid/token family）：
+//   - 写入会话级 JWT 吊销截止时间，使该会话已签发的 access token 立即失效；
+//   - 删除该会话家族的全部 refresh token。
+//
+// 其他设备的会话不受影响。登出（单会话）使用本方法；全部设备登出使用 RevokeAllUserTokens。
+func (s *AuthService) RevokeSessionTokens(ctx context.Context, sessionID string) error {
+	sessionID = strings.TrimSpace(sessionID)
+	if s == nil || s.refreshTokenCache == nil || sessionID == "" {
+		return nil
+	}
+	var firstErr error
+	if revStore, ok := s.refreshTokenCache.(RefreshGraceAndRevocationStore); ok {
+		if err := revStore.SetSessionRevokedBefore(ctx, sessionID, s.nextRevocationEventNano(), s.revocationTTL()); err != nil {
+			logger.LegacyPrintf("service.auth", "[Auth] Failed to record session JWT revocation for %s: %v", sessionID, err)
+			firstErr = err
+		}
+	}
+	if err := s.refreshTokenCache.DeleteTokenFamily(ctx, sessionID); err != nil {
+		logger.LegacyPrintf("service.auth", "[Auth] Failed to revoke refresh token family %s: %v", sessionID, err)
+		if firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}
+
+// RevokeSessionByRefreshToken 由 refresh token 反查会话家族并撤销该会话
+// （access token + 该家族所有 refresh token）。无法反查时至少删除该 token 本身。
+func (s *AuthService) RevokeSessionByRefreshToken(ctx context.Context, refreshToken string) error {
+	if s == nil || s.refreshTokenCache == nil {
+		return nil
+	}
+	refreshToken = strings.TrimSpace(refreshToken)
+	if !strings.HasPrefix(refreshToken, refreshTokenPrefix) {
+		return ErrRefreshTokenInvalid
+	}
+	tokenHash := hashToken(refreshToken)
+	if data, err := s.refreshTokenCache.GetRefreshToken(ctx, tokenHash); err == nil && data != nil && data.FamilyID != "" {
+		if revErr := s.RevokeSessionTokens(ctx, data.FamilyID); revErr != nil {
+			return revErr
+		}
+		return nil
+	}
+	return s.refreshTokenCache.DeleteRefreshToken(ctx, tokenHash)
+}
+
 // RevokeAllUserSessions 撤销用户的所有会话（所有Refresh Token）
 // 用于密码更改或用户主动登出所有设备
 func (s *AuthService) RevokeAllUserSessions(ctx context.Context, userID int64) error {
@@ -2108,7 +2182,8 @@ func (s *AuthService) RevokeAllUserTokens(ctx context.Context, userID int64) err
 }
 
 // IsTokenRevokedForUser checks whether an access token was issued strictly before
-// the user's latest session revocation cutoff timestamp.
+// the user's latest revocation cutoff timestamp — either a user-wide cutoff
+// (password change / revoke-all-sessions) or a single-session cutoff (logout).
 func (s *AuthService) IsTokenRevokedForUser(ctx context.Context, claims *JWTClaims) bool {
 	if s == nil || s.refreshTokenCache == nil || claims == nil || claims.IssuedAt == nil {
 		return false
@@ -2117,11 +2192,19 @@ func (s *AuthService) IsTokenRevokedForUser(ctx context.Context, claims *JWTClai
 	if !ok {
 		return false
 	}
-	revokedBefore, err := revStore.GetUserRevokedBefore(ctx, claims.UserID)
-	if err != nil || revokedBefore <= 0 {
-		return false
+	if revokedBefore, err := revStore.GetUserRevokedBefore(ctx, claims.UserID); err == nil && revokedBefore > 0 {
+		if isTimestampBeforeRevocation(claims.IssuedAt.Unix(), claims.IssuedAtNano, revokedBefore) {
+			return true
+		}
 	}
-	return isTimestampBeforeRevocation(claims.IssuedAt.Unix(), claims.IssuedAtNano, revokedBefore)
+	if claims.SessionID != "" {
+		if revokedBefore, err := revStore.GetSessionRevokedBefore(ctx, claims.SessionID); err == nil && revokedBefore > 0 {
+			if isTimestampBeforeRevocation(claims.IssuedAt.Unix(), claims.IssuedAtNano, revokedBefore) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 const revocationNanoThreshold int64 = 1_000_000_000_000_000

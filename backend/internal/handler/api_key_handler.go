@@ -265,6 +265,17 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 		return
 	}
 
+	// 与 GET 保持一致：非本人 Key 一律按不存在处理（404），避免暴露 Key 是否存在。
+	existingKey, err := h.apiKeyService.GetByID(c.Request.Context(), keyID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if existingKey.UserID != subject.UserID {
+		response.NotFound(c, "API key not found")
+		return
+	}
+
 	var req UpdateAPIKeyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
@@ -336,6 +347,17 @@ func (h *APIKeyHandler) Delete(c *gin.Context) {
 	keyID, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		response.BadRequest(c, "Invalid key ID")
+		return
+	}
+
+	// 与 GET/Update 保持一致：非本人 Key 返回 404。
+	existingKey, err := h.apiKeyService.GetByID(c.Request.Context(), keyID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if existingKey.UserID != subject.UserID {
+		response.NotFound(c, "API key not found")
 		return
 	}
 

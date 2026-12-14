@@ -93,12 +93,10 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 
 	providers, err := h.paymentService.GetWebhookProviders(c.Request.Context(), providerKey, outTradeNo)
 	if err != nil {
+		// 未配置/无法唯一确定该支付渠道的校验 provider：直接拒绝，不再以 2xx 假装成功。
+		// （只有“验签通过但订单不存在”的场景才按可选重试语义 ACK 2xx，见下方 ErrOrderNotFound。）
 		slog.Warn("[Payment Webhook] provider not found", "provider", providerKey, "outTradeNo", outTradeNo, "error", err)
-		if providerKey == payment.TypeWxpay {
-			c.String(http.StatusBadRequest, "verify failed")
-			return
-		}
-		writeSuccessResponse(c, providerKey)
+		c.String(http.StatusBadRequest, "verify failed")
 		return
 	}
 

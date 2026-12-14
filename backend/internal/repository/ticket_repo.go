@@ -1224,8 +1224,19 @@ func (r *ticketRepository) UpsertInvoiceProfile(ctx context.Context, userID int6
 }
 
 func (r *ticketRepository) DeleteInvoiceProfile(ctx context.Context, userID, profileID int64) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM user_invoice_profiles WHERE id = $1 AND user_id = $2`, profileID, userID)
-	return err
+	res, err := r.db.ExecContext(ctx, `DELETE FROM user_invoice_profiles WHERE id = $1 AND user_id = $2`, profileID, userID)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		// 不存在或不属于当前用户：统一按 404 处理，避免误导性的 deleted:true 响应。
+		return service.ErrInvoiceProfileNotFound
+	}
+	return nil
 }
 
 func (r *ticketRepository) GetUserBalance(ctx context.Context, userID int64) (float64, error) {

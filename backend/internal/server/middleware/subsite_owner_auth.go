@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -41,6 +42,12 @@ func SubsiteOwnerAuth(subsiteSvc *service.SubsiteService) gin.HandlerFunc {
 
 		subsite, err := subsiteSvc.GetOwnerSubsite(c.Request.Context(), subject.UserID)
 		if err != nil {
+			// 非分站长（没有自己的分站）属于正常的无权限场景，应按 403 处理，
+			// 而不是 500；仅真正的查询故障才返回 500。
+			if errors.Is(err, service.ErrSubsiteNotFound) {
+				AbortWithError(c, http.StatusForbidden, "SUBSITE_OWNER_REQUIRED", "Subsite owner access required")
+				return
+			}
 			AbortWithError(c, http.StatusInternalServerError, "SUBSITE_LOOKUP_FAILED", "Failed to resolve owned subsite")
 			return
 		}

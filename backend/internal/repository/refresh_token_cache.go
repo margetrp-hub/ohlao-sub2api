@@ -25,11 +25,12 @@ var consumeRefreshTokenScript = redis.NewScript(`
 `)
 
 const (
-	refreshTokenKeyPrefix   = "refresh_token:"
-	refreshGraceKeyPrefix   = "refresh_grace:"
-	userRevokedBeforePrefix = "user:revoked_before:"
-	userRefreshTokensPrefix = "user_refresh_tokens:"
-	tokenFamilyPrefix       = "token_family:"
+	refreshTokenKeyPrefix     = "refresh_token:"
+	refreshGraceKeyPrefix     = "refresh_grace:"
+	userRevokedBeforePrefix   = "user:revoked_before:"
+	sessionRevokedBeforePrefix = "session:revoked_before:"
+	userRefreshTokensPrefix   = "user_refresh_tokens:"
+	tokenFamilyPrefix         = "token_family:"
 )
 
 // refreshTokenKey generates the Redis key for a refresh token.
@@ -229,6 +230,31 @@ func (c *refreshTokenCache) GetUserRevokedBefore(ctx context.Context, userID int
 		return 0, nil
 	}
 	val, err := c.rdb.Get(ctx, fmt.Sprintf("%s%d", userRevokedBeforePrefix, userID)).Result()
+	if err != nil {
+		if err == redis.Nil {
+			return 0, nil
+		}
+		return 0, err
+	}
+	ts, err := strconv.ParseInt(val, 10, 64)
+	if err != nil {
+		return 0, nil
+	}
+	return ts, nil
+}
+
+func (c *refreshTokenCache) SetSessionRevokedBefore(ctx context.Context, sessionID string, unixSec int64, ttl time.Duration) error {
+	if c == nil || c.rdb == nil || ttl <= 0 || sessionID == "" {
+		return nil
+	}
+	return c.rdb.Set(ctx, sessionRevokedBeforePrefix+sessionID, unixSec, ttl).Err()
+}
+
+func (c *refreshTokenCache) GetSessionRevokedBefore(ctx context.Context, sessionID string) (int64, error) {
+	if c == nil || c.rdb == nil || sessionID == "" {
+		return 0, nil
+	}
+	val, err := c.rdb.Get(ctx, sessionRevokedBeforePrefix+sessionID).Result()
 	if err != nil {
 		if err == redis.Nil {
 			return 0, nil

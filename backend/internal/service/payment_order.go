@@ -22,6 +22,11 @@ import (
 
 // --- Order Creation ---
 
+// hardMaxOrderAmount is an absolute safety ceiling for a single recharge order.
+// Even when the admin leaves payment_max_amount at 0 (unlimited), absurd amounts
+// (e.g. 1e15) must never reach the payment provider or the ledger.
+const hardMaxOrderAmount = 100000.0
+
 func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest) (*CreateOrderResponse, error) {
 	if req.OrderType == "" {
 		req.OrderType = payment.OrderTypeBalance
@@ -154,6 +159,10 @@ func (s *PaymentService) validateOrderInput(ctx context.Context, req CreateOrder
 	}
 	if math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount <= 0 {
 		return nil, infraerrors.BadRequest("INVALID_AMOUNT", "amount must be a positive number")
+	}
+	if req.Amount > hardMaxOrderAmount {
+		return nil, infraerrors.BadRequest("INVALID_AMOUNT", "amount exceeds the maximum allowed single order").
+			WithMetadata(map[string]string{"max": fmt.Sprintf("%.2f", hardMaxOrderAmount)})
 	}
 	if (cfg.MinAmount > 0 && req.Amount < cfg.MinAmount) || (cfg.MaxAmount > 0 && req.Amount > cfg.MaxAmount) {
 		return nil, infraerrors.BadRequest("INVALID_AMOUNT", "amount out of range").

@@ -77,6 +77,7 @@ var (
 	ErrTicketAlreadyEscalated      = infraerrors.BadRequest("TICKET_ALREADY_ESCALATED", "ticket has already been escalated to platform admin")
 	ErrTicketInvoiceOrderInvalid   = infraerrors.BadRequest("TICKET_INVOICE_ORDER_INVALID", "invalid or non-invoiceable payment order")
 	ErrTicketInvoiceAlreadyApplied = infraerrors.Conflict("TICKET_INVOICE_ALREADY_APPLIED", "selected order has already been applied for invoice")
+	ErrInvoiceProfileNotFound      = infraerrors.NotFound("INVOICE_PROFILE_NOT_FOUND", "invoice profile not found")
 )
 
 type TicketAttachment struct {

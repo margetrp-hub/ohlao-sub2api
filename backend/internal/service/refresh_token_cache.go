@@ -97,4 +97,9 @@ type RefreshGraceAndRevocationStore interface {
 	GetRefreshGrace(ctx context.Context, tokenHash string) (*RefreshGraceEntry, error)
 	SetUserRevokedBefore(ctx context.Context, userID int64, unixSec int64, ttl time.Duration) error
 	GetUserRevokedBefore(ctx context.Context, userID int64) (int64, error)
+	// SetSessionRevokedBefore records the single-session revocation cutoff
+	// (nanosecond timestamp, same encoding as SetUserRevokedBefore) so a logout
+	// can invalidate only that session's access tokens.
+	SetSessionRevokedBefore(ctx context.Context, sessionID string, unixSec int64, ttl time.Duration) error
+	GetSessionRevokedBefore(ctx context.Context, sessionID string) (int64, error)
 }

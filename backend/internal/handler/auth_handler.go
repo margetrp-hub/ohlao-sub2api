@@ -740,10 +740,28 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	var req LogoutRequest
 	// 允许空请求体（向后兼容）
 	_ = c.ShouldBindJSON(&req)
+	ctx := c.Request.Context()
 
-	// 如果提供了Refresh Token，撤销它
+	// 单会话登出：撤销当前会话的 access token（会话级 JWT 吊销）与其 refresh token 家族。
+	// 优先用 Bearer access token 中的 sid 定位会话；若客户端只提交 refresh token，
+	// 则由 refresh token 反查其 family 后同样撤销。空请求体登出不触碰任何会话（向后兼容）。
+	sessionID := ""
+	if authHeader := strings.TrimSpace(c.GetHeader("Authorization")); authHeader != "" {
+		parts := strings.SplitN(authHeader, " ", 2)
+		if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+			if claims, _ := h.authService.ValidateToken(strings.TrimSpace(parts[1])); claims != nil {
+				sessionID = strings.TrimSpace(claims.SessionID)
+			}
+		}
+	}
+	if sessionID != "" {
+		if err := h.authService.RevokeSessionTokens(ctx, sessionID); err != nil {
+			slog.Debug("failed to revoke session tokens", "error", err)
+			// 不影响登出流程
+		}
+	}
 	if req.RefreshToken != "" {
-		if err := h.authService.RevokeRefreshToken(c.Request.Context(), req.RefreshToken); err != nil {
+		if err := h.authService.RevokeSessionByRefreshToken(ctx, req.RefreshToken); err != nil {
 			slog.Debug("failed to revoke refresh token", "error", err)
 			// 不影响登出流程
 		}
