@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
@@ -80,4 +81,24 @@ func (g *Group) openAIUltrafastForModel(model string) *GroupOpenAIUltrafastConfi
 		}
 	}
 	return nil
+}
+
+type openAIUltrafastRouteKey struct{}
+
+// A forced UltraFast model with an exact account route must use the same
+// providers as its Codex manifest. Wildcards remain ordinary preferences.
+func withOpenAIUltrafastRoute(ctx context.Context, groupID *int64, model string) context.Context {
+	if groupID == nil || model == "" {
+		return ctx
+	}
+	group, _ := ctx.Value(ctxkey.Group).(*Group)
+	if !IsGroupContextValid(group) || group.ID != *groupID || group.Platform != PlatformOpenAI || !group.ModelRoutingEnabled {
+		return ctx
+	}
+	model = strings.TrimSpace(model)
+	ids := group.ModelRouting[model]
+	if len(ids) == 0 || group.openAIUltrafastForModel(model) == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, openAIUltrafastRouteKey{}, ids)
 }

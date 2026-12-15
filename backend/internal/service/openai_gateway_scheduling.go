@@ -371,6 +371,11 @@ func openAISchedulingModelSupported(ctx context.Context, account *Account, reque
 	if account == nil || requestedModel == "" {
 		return true
 	}
+	if ids, _ := ctx.Value(openAIUltrafastRouteKey{}).([]int64); len(ids) > 0 {
+		if !containsInt64(ids, account.ID) || resolveOpenAIAccountUpstreamModelForRequest(account, requestedModel, requireCompact) != strings.TrimSpace(requestedModel) {
+			return false
+		}
+	}
 	claimModel := requestedModel
 	if openAICompositePoolActive(ctx) {
 		if publicModel, ok := RequestedPublicModelFromContext(ctx); ok && publicModel != "" {
@@ -993,6 +998,7 @@ func resolveOpenAIErrorSchedulingModel(billingModel, upstreamModel string) strin
 }
 
 func (s *OpenAIGatewayService) selectAccountForModelWithExclusions(ctx context.Context, groupID *int64, platform string, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}, requireCompact bool, stickyAccountID int64, requiredCapability OpenAIEndpointCapability, preferLowUpstreamRate bool) (*Account, error) {
+	ctx = withOpenAIUltrafastRoute(ctx, groupID, requestedModel)
 	account, _, err := s.selectAccountForModelWithExclusionsStickyHit(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, stickyAccountID, requiredCapability, preferLowUpstreamRate)
 	return account, err
 }
@@ -1232,6 +1238,7 @@ func (s *OpenAIGatewayService) isBetterAccount(candidate, current *Account) bool
 
 // SelectAccountWithLoadAwareness selects an account with load-awareness and wait plan.
 func (s *OpenAIGatewayService) SelectAccountWithLoadAwareness(ctx context.Context, groupID *int64, sessionHash string, requestedModel string, excludedIDs map[int64]struct{}) (*AccountSelectionResult, error) {
+	ctx = withOpenAIUltrafastRoute(ctx, groupID, requestedModel)
 	ctx = s.withOpenAIQuotaAutoPauseContext(ctx)
 	ctx = s.withOpenAIGroupPrivacyRequirement(ctx, groupID)
 	// 分组利润控制：legacy 公共入口同样装门，保证不经

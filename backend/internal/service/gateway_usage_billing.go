@@ -1106,8 +1106,11 @@ func (s *GatewayService) recordUsageMultipliersWithSubsite(ctx context.Context, 
 		imageMultiplier = resolveImageRateMultiplier(effectiveKey, baseMultiplier)
 	}
 	if isSubsiteDistribution {
-		// P0-5：分站分销用户禁用主站独立生图倍率覆盖，统一按分站售价结算，杜绝底价穿透与倒贴分润。
-		imageMultiplier = baseMultiplier * membershipDiscount(effectiveKey)
+		// 分站售价是计费底线；主站独立生图倍率更高时仍需保留，避免分站按低价展示而按低价结算导致倒贴。
+		floor := baseMultiplier * membershipDiscount(effectiveKey)
+		if imageMultiplier < floor {
+			imageMultiplier = floor
+		}
 	}
 	return multiplier, imageMultiplier, pricingAt, subsiteRes
 }

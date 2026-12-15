@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 )
 
@@ -232,9 +232,9 @@ func (s *SubsiteService) BindNewUserToSubsite(ctx context.Context, userID, subsi
 }
 
 // ValidateLoginTenant enforces site login & request tenant isolation:
-// 1. On a subsite domain: only active subsite downstream users or the subsite owner may access.
-// 2. On the main-site domain: downstream users bound to a subsite (users.subsite_id > 0) may not
-//    log in or present a JWT on the main site (admins and subsite owners have subsite_id = NULL).
+//  1. On a subsite domain: only active subsite downstream users or the subsite owner may access.
+//  2. On the main-site domain: downstream users bound to a subsite (users.subsite_id > 0) may not
+//     log in or present a JWT on the main site (admins and subsite owners have subsite_id = NULL).
 func (s *SubsiteService) ValidateLoginTenant(ctx context.Context, user *User) error {
 	if s == nil || user == nil || user.ID <= 0 {
 		return nil
@@ -757,8 +757,8 @@ func ApplySubsiteGroupView(g *Group, view SubsiteGroupConfigView) {
 }
 
 // ApplySubsitePlazaGroupView applies subsite-level presentation to a model-plaza group.
-// Subsite distribution bills image/video strictly using the subsite group rate multiplier,
-// so main-site independent media rates are hidden and disabled in subsite plaza views.
+// The subsite rate is the billing floor. A higher main-site independent media rate must
+// remain visible so the plaza price matches the amount charged by the gateway.
 func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
 	if g == nil {
 		return
@@ -766,10 +766,16 @@ func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
 	g.Name, g.Description, g.I18n, g.RateMultiplier = applySubsitePresentation(
 		g.Name, g.Description, g.I18n, g.RateMultiplier, view,
 	)
-	g.ImageRateIndependent = false
-	g.ImageRateMultiplier = 0
-	g.VideoRateIndependent = false
-	g.VideoRateMultiplier = 0
+	imageIndependent := g.ImageRateIndependent && g.ImageRateMultiplier > g.RateMultiplier
+	videoIndependent := g.VideoRateIndependent && g.VideoRateMultiplier > g.RateMultiplier
+	if !imageIndependent {
+		g.ImageRateIndependent = false
+		g.ImageRateMultiplier = 0
+	}
+	if !videoIndependent {
+		g.VideoRateIndependent = false
+		g.VideoRateMultiplier = 0
+	}
 	g.PeakRateEnabled = false
 	g.PeakRateMultiplier = 1
 }
@@ -996,9 +1002,9 @@ func CalculateSpreadWithRebateCap(billedAmount, platformBaseRate, effectiveRate,
 }
 
 // OnMainGroupUpdated propagates main-site group rate/status changes to all subsites:
-// 1. On main-site price increase, optionally auto-shifts fixed-mode subsite rates upward
-//    to preserve owner margin for subsites with auto_follow_main_price_increase = true.
-// 2. Always broadcasts cluster cache invalidation so pricing changes take effect immediately.
+//  1. On main-site price increase, optionally auto-shifts fixed-mode subsite rates upward
+//     to preserve owner margin for subsites with auto_follow_main_price_increase = true.
+//  2. Always broadcasts cluster cache invalidation so pricing changes take effect immediately.
 func (s *SubsiteService) OnMainGroupUpdated(ctx context.Context, groupID int64, oldRate, newRate float64, oldStatus, newStatus string) {
 	if s == nil || s.repo == nil || groupID <= 0 {
 		return
@@ -1027,9 +1033,9 @@ func (s *SubsiteService) OnMainGroupUpdated(ctx context.Context, groupID int64, 
 
 // ResolveOwnerMainGroupDiscountFactor returns the safe effective discount factor (in (0, 1])
 // when a subsite owner calls a main-site group directly:
-// - Non-distributable groups do not receive partner wholesale discount (returns 1.0).
-// - Distributable groups enforce floor >= EffectiveSubsiteBaseRate(max(groupRate, minRate), discount)
-//   so subsite_min_rate_multiplier cannot be bypassed by owner self-consumption.
+//   - Non-distributable groups do not receive partner wholesale discount (returns 1.0).
+//   - Distributable groups enforce floor >= EffectiveSubsiteBaseRate(max(groupRate, minRate), discount)
+//     so subsite_min_rate_multiplier cannot be bypassed by owner self-consumption.
 func (s *SubsiteService) ResolveOwnerMainGroupDiscountFactor(ctx context.Context, groupID int64, groupRate, rawDiscount float64) float64 {
 	if s == nil || s.repo == nil || groupID <= 0 || groupRate <= 0 || rawDiscount >= 1.0 || rawDiscount <= 0 {
 		return 1.0

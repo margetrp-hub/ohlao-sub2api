@@ -354,10 +354,15 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		}
 	}
 	if isSubsiteDistribution {
-		// P0-5：分站分销用户禁用主站独立图片/视频倍率覆盖，统一按分站售价结算。
+		// 分站售价是图片/视频计费底线；主站独立媒体倍率更高时仍需保留，避免倒贴。
 		discount := membershipDiscount(effectiveKey)
-		imageMultiplier = baseMultiplier * discount
-		videoMultiplier = baseMultiplier * discount
+		floor := baseMultiplier * discount
+		if imageMultiplier < floor {
+			imageMultiplier = floor
+		}
+		if videoMultiplier < floor {
+			videoMultiplier = floor
+		}
 	}
 	webSearchMultiplier := baseMultiplier * membershipDiscount(effectiveKey)
 

@@ -771,31 +771,62 @@ func (r *subsiteRepository) ThawDueCommissionsAtomic(ctx context.Context, subsit
 		return 0, 0, walletErr
 	}
 
-	var thawedCount int64
-	var thawedAmount float64
-	if err := tx.QueryRowContext(ctx, `
-		WITH due AS (
-			SELECT id, GREATEST(0, spread_amount - reversed_amount) AS net_amount
-			FROM subsite_commission_ledger
-			WHERE subsite_id = $1 AND status = 'frozen' AND thaw_at IS NOT NULL AND thaw_at <= NOW()
-			FOR UPDATE SKIP LOCKED
-		),
-		upd AS (
-			UPDATE subsite_commission_ledger l
-			SET status = 'thawed', thawed_at = NOW()
-			FROM due
-			WHERE l.id = due.id
-			RETURNING due.net_amount
-		)
-		SELECT COUNT(*), COALESCE(SUM(net_amount), 0) FROM upd
-	`, subsiteID).Scan(&thawedCount, &thawedAmount); err != nil {
+	type dueCommission struct {
+		id        int64
+		netAmount float64
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id, GREATEST(0, spread_amount - reversed_amount)::float8
+		FROM subsite_commission_ledger
+		WHERE subsite_id = $1 AND status = 'frozen' AND thaw_at IS NOT NULL AND thaw_at <= NOW()
+		ORDER BY created_at ASC, id ASC
+		FOR UPDATE SKIP LOCKED
+	`, subsiteID)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+
+	due := make([]dueCommission, 0)
+	for rows.Next() {
+		var item dueCommission
+		if err := rows.Scan(&item.id, &item.netAmount); err != nil {
+			return 0, 0, err
+		}
+		item.netAmount = service.QuantizeUsageBillingAmount(item.netAmount)
+		if item.netAmount > 0 {
+			due = append(due, item)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return 0, 0, err
+	}
+	if err := rows.Close(); err != nil {
 		return 0, 0, err
 	}
 
+	// A prior refund/reclaim may have reduced the wallet below the sum of due
+	// ledger rows. Only thaw rows fully covered by the remaining frozen wallet;
+	// leave the rest frozen so a later run can retry without resurrecting funds.
+	var thawedCount int64
 	effectiveThaw := 0.0
-	if thawedCount > 0 && thawedAmount > 0 {
-		thawedAmount = service.QuantizeUsageBillingAmount(thawedAmount)
-		effectiveThaw = service.QuantizeUsageBillingAmount(math.Min(thawedAmount, math.Max(0, currentFrozen)))
+	for _, item := range due {
+		if currentFrozen+1e-9 < item.netAmount {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE subsite_commission_ledger
+			SET status = 'thawed', thawed_at = NOW()
+			WHERE id = $1 AND status = 'frozen'
+		`, item.id); err != nil {
+			return 0, 0, err
+		}
+		currentFrozen = service.QuantizeUsageBillingAmount(currentFrozen - item.netAmount)
+		effectiveThaw = service.QuantizeUsageBillingAmount(effectiveThaw + item.netAmount)
+		thawedCount++
+	}
+
+	if thawedCount > 0 && effectiveThaw > 0 {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE subsite_wallets
 			SET frozen_commission = GREATEST(0, frozen_commission - $2),
@@ -803,7 +834,7 @@ func (r *subsiteRepository) ThawDueCommissionsAtomic(ctx context.Context, subsit
 			    debt_balance = GREATEST(0, debt_balance - $3),
 			    updated_at = NOW()
 			WHERE subsite_id = $1
-		`, subsiteID, thawedAmount, effectiveThaw); err != nil {
+		`, subsiteID, effectiveThaw, effectiveThaw); err != nil {
 			return 0, 0, err
 		}
 	}

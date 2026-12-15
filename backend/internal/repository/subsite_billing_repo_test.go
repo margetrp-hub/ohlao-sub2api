@@ -55,6 +55,40 @@ func TestRecordSubsiteRechargeStatsAtomic_IdempotentClaim(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
+func TestThawDueCommissionsAtomic_LeavesUnfundedDueRowsFrozen(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	repo := &subsiteRepository{db: db}
+	mock.ExpectBegin()
+	mock.ExpectQuery("SELECT status FROM subsites").
+		WithArgs(int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow(service.SubsiteStatusActive))
+	mock.ExpectQuery("SELECT frozen_commission::float8").
+		WithArgs(int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"frozen_commission"}).AddRow(5.0))
+	mock.ExpectQuery("SELECT id, GREATEST\\(0, spread_amount - reversed_amount\\)::float8").
+		WithArgs(int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "net_amount"}).
+			AddRow(int64(101), 7.0).
+			AddRow(int64(102), 3.0))
+	// The 7-unit row remains frozen; only the fully covered 3-unit row transitions.
+	mock.ExpectExec("UPDATE subsite_commission_ledger").
+		WithArgs(int64(102)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE subsite_wallets").
+		WithArgs(int64(10), 3.0, 3.0).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	count, amount, err := repo.ThawDueCommissionsAtomic(context.Background(), 10)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+	require.InDelta(t, 3.0, amount, 1e-9)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestListEffectiveSubsiteRatesForUser_SeparatesSubsiteAndCustomRates(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)

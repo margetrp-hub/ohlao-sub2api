@@ -101,27 +101,38 @@ func TestFilterSubsiteSubscriptionPassItems(t *testing.T) {
 	require.Equal(t, "p_bal", filteredPrizes[0].ID)
 }
 
-func TestSubsitePlazaHidesIndependentMediaRates(t *testing.T) {
-	g := PlazaGroup{
-		ID:                   1,
-		Name:                 "Main Image",
-		RateMultiplier:       1.0,
-		ImageRateIndependent: true,
-		VideoRateIndependent: true,
-		PeakRateEnabled:      true,
-		PeakRateMultiplier:   0.5,
-	}
-	view := SubsiteGroupConfigView{
-		GroupID:        1,
-		DisplayName:    "Subsite Image",
-		RateMultiplier: 1.8,
-	}
-	ApplySubsitePlazaGroupView(&g, view)
-	require.Equal(t, "Subsite Image", g.Name)
-	require.InDelta(t, 1.8, g.RateMultiplier, 1e-6)
-	require.False(t, g.ImageRateIndependent)
-	require.False(t, g.VideoRateIndependent)
-	require.False(t, g.PeakRateEnabled)
+func TestSubsitePlazaMediaRatesRespectSubsiteFloor(t *testing.T) {
+	t.Run("higher main media rates remain visible", func(t *testing.T) {
+		g := PlazaGroup{
+			ID: 1, Name: "Main Image", RateMultiplier: 1.0,
+			ImageRateIndependent: true, ImageRateMultiplier: 2.0,
+			VideoRateIndependent: true, VideoRateMultiplier: 1.9,
+			PeakRateEnabled: true, PeakRateMultiplier: 0.5,
+		}
+		ApplySubsitePlazaGroupView(&g, SubsiteGroupConfigView{
+			GroupID: 1, DisplayName: "Subsite Image", RateMultiplier: 1.8,
+		})
+		require.Equal(t, "Subsite Image", g.Name)
+		require.InDelta(t, 1.8, g.RateMultiplier, 1e-6)
+		require.True(t, g.ImageRateIndependent)
+		require.InDelta(t, 2.0, g.ImageRateMultiplier, 1e-6)
+		require.True(t, g.VideoRateIndependent)
+		require.InDelta(t, 1.9, g.VideoRateMultiplier, 1e-6)
+		require.False(t, g.PeakRateEnabled)
+	})
+
+	t.Run("lower main media rates fall back to subsite rate", func(t *testing.T) {
+		g := PlazaGroup{
+			ID: 1, RateMultiplier: 1.0,
+			ImageRateIndependent: true, ImageRateMultiplier: 1.25,
+			VideoRateIndependent: true, VideoRateMultiplier: 1.5,
+		}
+		ApplySubsitePlazaGroupView(&g, SubsiteGroupConfigView{GroupID: 1, RateMultiplier: 1.8})
+		require.False(t, g.ImageRateIndependent)
+		require.Zero(t, g.ImageRateMultiplier)
+		require.False(t, g.VideoRateIndependent)
+		require.Zero(t, g.VideoRateMultiplier)
+	})
 }
 
 func TestComputeAlreadyRefundedForPartialRefunds(t *testing.T) {
