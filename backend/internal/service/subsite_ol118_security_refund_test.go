@@ -118,7 +118,8 @@ func TestSubsitePlazaMediaRatesRespectSubsiteFloor(t *testing.T) {
 		require.InDelta(t, 2.0, g.ImageRateMultiplier, 1e-6)
 		require.True(t, g.VideoRateIndependent)
 		require.InDelta(t, 1.9, g.VideoRateMultiplier, 1e-6)
-		require.False(t, g.PeakRateEnabled)
+		require.True(t, g.PeakRateEnabled)
+		require.InDelta(t, 0.5, g.PeakRateMultiplier, 1e-6)
 	})
 
 	t.Run("lower main media rates fall back to subsite rate", func(t *testing.T) {

@@ -39,6 +39,14 @@ type SubsiteGroupConfigView struct {
 	RateMultiplier          float64  `json:"rate_multiplier"`
 	FloorBreached           bool     `json:"floor_breached"`
 	SortOrder               int      `json:"sort_order"`
+	ImageRateIndependent    bool     `json:"image_rate_independent"`
+	ImageRateMultiplier     float64  `json:"image_rate_multiplier"`
+	VideoRateIndependent    bool     `json:"video_rate_independent"`
+	VideoRateMultiplier     float64  `json:"video_rate_multiplier"`
+	PeakRateEnabled         bool     `json:"peak_rate_enabled"`
+	PeakStart               string   `json:"peak_start"`
+	PeakEnd                 string   `json:"peak_end"`
+	PeakRateMultiplier      float64  `json:"peak_rate_multiplier"`
 	HasCustomDisplayName    bool     `json:"-"`
 	HasCustomDescription    bool     `json:"-"`
 	UserRateMultiplier      *float64 `json:"-"`
@@ -335,19 +343,35 @@ func (s *SubsiteService) AdminBatchUpdateGroupDistribution(
 	return s.repo.ListAdminDistributableGroups(ctx)
 }
 
-func (s *SubsiteService) AdminThawSubsiteCommissions(ctx context.Context, subsiteID, adminID int64, ip string) (int64, float64, error) {
+func (s *SubsiteService) AdminThawSubsiteCommissions(ctx context.Context, subsiteID, adminID int64, force bool, note, ip string) (int64, float64, error) {
 	if s == nil || s.repo == nil || subsiteID <= 0 {
 		return 0, 0, ErrSubsiteInvalidInput
 	}
-	cnt, amt, err := s.repo.ThawDueCommissionsAtomic(ctx, subsiteID)
+	var cnt int64
+	var amt float64
+	var err error
+	if force {
+		cnt, amt, err = s.repo.ForceThawCommissionsAtomic(ctx, subsiteID)
+	} else {
+		cnt, amt, err = s.repo.ThawDueCommissionsAtomic(ctx, subsiteID)
+	}
 	if err != nil {
 		return 0, 0, err
 	}
 	if cnt > 0 {
-		s.recordAudit(ctx, subsiteID, adminID, "admin.commission.thaw", "subsite", fmt.Sprintf("%d", subsiteID), map[string]any{
+		action := "admin.commission.thaw"
+		if force {
+			action = "admin.commission.force_thaw"
+		}
+		meta := map[string]any{
 			"count":  cnt,
 			"amount": amt,
-		}, ip)
+			"force":  force,
+		}
+		if cleanNote := SanitizeSubsitePlainText(note, 300); cleanNote != "" {
+			meta["note"] = cleanNote
+		}
+		s.recordAudit(ctx, subsiteID, adminID, action, "subsite", fmt.Sprintf("%d", subsiteID), meta, ip)
 	}
 	return cnt, amt, nil
 }
@@ -747,6 +771,7 @@ func stripGroupI18nOverrides(src GroupI18n, stripName, stripDesc bool) GroupI18n
 // ApplySubsiteGroupView applies subsite-level presentation (display name, description,
 // and standard subsite selling rate) to g without ever leaking the main-site base rate
 // or mixing user-specific VIP overrides into the base group rate.
+// Main-site peak/off-peak schedules remain visible because subsite traffic follows them.
 func ApplySubsiteGroupView(g *Group, view SubsiteGroupConfigView) {
 	if g == nil {
 		return
@@ -754,11 +779,14 @@ func ApplySubsiteGroupView(g *Group, view SubsiteGroupConfigView) {
 	g.Name, g.Description, g.I18n, g.RateMultiplier = applySubsitePresentation(
 		g.Name, g.Description, g.I18n, g.RateMultiplier, view,
 	)
+	effectiveFloor := math.Max(g.RateMultiplier, effectiveRateFromSubsiteView(view))
+	g.ImageRateIndependent, g.ImageRateMultiplier, g.VideoRateIndependent, g.VideoRateMultiplier =
+		alignSubsiteMediaRates(effectiveFloor, g.ImageRateIndependent, g.ImageRateMultiplier, g.VideoRateIndependent, g.VideoRateMultiplier)
 }
 
 // ApplySubsitePlazaGroupView applies subsite-level presentation to a model-plaza group.
-// The subsite rate is the billing floor. A higher main-site independent media rate must
-// remain visible so the plaza price matches the amount charged by the gateway.
+// The subsite rate is the billing floor. Higher main-site independent media rates and
+// main-site peak/off-peak schedules remain visible so the plaza matches gateway billing.
 func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
 	if g == nil {
 		return
@@ -766,18 +794,93 @@ func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
 	g.Name, g.Description, g.I18n, g.RateMultiplier = applySubsitePresentation(
 		g.Name, g.Description, g.I18n, g.RateMultiplier, view,
 	)
-	imageIndependent := g.ImageRateIndependent && g.ImageRateMultiplier > g.RateMultiplier
-	videoIndependent := g.VideoRateIndependent && g.VideoRateMultiplier > g.RateMultiplier
-	if !imageIndependent {
-		g.ImageRateIndependent = false
-		g.ImageRateMultiplier = 0
+	effectiveFloor := math.Max(g.RateMultiplier, effectiveRateFromSubsiteView(view))
+	g.ImageRateIndependent, g.ImageRateMultiplier, g.VideoRateIndependent, g.VideoRateMultiplier =
+		alignSubsiteMediaRates(effectiveFloor, g.ImageRateIndependent, g.ImageRateMultiplier, g.VideoRateIndependent, g.VideoRateMultiplier)
+}
+
+func alignSubsiteMediaRates(
+	subsiteFloor float64,
+	imgInd bool,
+	imgRate float64,
+	vidInd bool,
+	vidRate float64,
+) (bool, float64, bool, float64) {
+	if !imgInd || imgRate <= subsiteFloor {
+		imgInd = false
+		imgRate = 0
 	}
-	if !videoIndependent {
-		g.VideoRateIndependent = false
-		g.VideoRateMultiplier = 0
+	if !vidInd || vidRate <= subsiteFloor {
+		vidInd = false
+		vidRate = 0
 	}
-	g.PeakRateEnabled = false
-	g.PeakRateMultiplier = 1
+	return imgInd, imgRate, vidInd, vidRate
+}
+
+// subsiteCommissionSnapshotForBilling aligns the commission rate snapshot with the actual
+// billing mode used for the request. When a main-site independent image/video rate applies,
+// platformBaseRate becomes max(mainMediaRate, subsiteRes.PlatformBaseRate) and effectiveRate
+// becomes the actual charged media multiplier so subsite owners never draw text-rate spread
+// out of main-site media floors.
+func subsiteCommissionSnapshotForBilling(
+	res *SubsiteBillingResolution,
+	group *Group,
+	billingMode string,
+	actualMediaRate float64,
+) *SubsiteBillingResolution {
+	if res == nil || group == nil {
+		return res
+	}
+	var mainMediaRate float64
+	switch billingMode {
+	case string(BillingModeImage):
+		if !group.ImageRateIndependent {
+			return res
+		}
+		mainMediaRate = group.ImageRateMultiplier
+	case string(BillingModeVideo):
+		if !group.VideoRateIndependent {
+			return res
+		}
+		mainMediaRate = group.VideoRateMultiplier
+	default:
+		return res
+	}
+	if actualMediaRate <= 0 {
+		return res
+	}
+	cp := *res
+	cp.PlatformBaseRate = math.Max(mainMediaRate, res.PlatformBaseRate)
+	cp.EffectiveRate = actualMediaRate
+	return &cp
+}
+
+// ResolveProfitControlDownstreamRate returns the platform's net realized downstream multiplier
+// for a subsite distribution request so profit control gates account for partner wholesale
+// discounts and hybrid invite rebates rather than assuming main-site retail rates.
+func (s *SubsiteService) ResolveProfitControlDownstreamRate(ctx context.Context, userID, groupID int64, groupDefaultMultiplier float64) (float64, bool) {
+	if s == nil || s.repo == nil || userID <= 0 || groupID <= 0 {
+		return groupDefaultMultiplier, false
+	}
+	_, res, isSub := s.ResolveUserEffectiveGroupRate(ctx, userID, groupID, groupDefaultMultiplier)
+	if !isSub {
+		return groupDefaultMultiplier, false
+	}
+	if !subsiteResolutionAllowsCustomRate(res) {
+		return groupDefaultMultiplier, true
+	}
+	netRate := res.PlatformBaseRate
+	if netRate <= 0 {
+		netRate = groupDefaultMultiplier
+	}
+	rebatePct := s.resolveEffectiveInviteRebateRatePercentForBilling(ctx, res.SubsiteID, res, nil)
+	if rebatePct > 0 && res.EffectiveRate > 0 {
+		afterRebate := res.EffectiveRate * math.Max(0, 1.0-rebatePct/100.0)
+		if afterRebate < netRate {
+			netRate = afterRebate
+		}
+	}
+	return math.Max(0, netRate), true
 }
 
 func applySubsitePresentation(
@@ -1026,9 +1129,9 @@ func (s *SubsiteService) OnMainGroupUpdated(ctx context.Context, groupID int64, 
 			}
 		}
 	}
-	if math.Abs(newRate-oldRate) > 1e-9 || oldStatus != newStatus {
-		s.invalidateClusterCaches(ctx)
-	}
+	// Always broadcast cluster cache invalidation when a main group is updated so changes to
+	// media rates, peak settings, distribution flags, or names take effect immediately.
+	s.invalidateClusterCaches(ctx)
 }
 
 // ResolveOwnerMainGroupDiscountFactor returns the safe effective discount factor (in (0, 1])

@@ -251,9 +251,9 @@
                       {{ t('subsite.admin.actions.close') }}
                     </button>
                     <button
-                      v-if="(item.wallet?.frozen_commission ?? 0) > 0"
+                      v-if="(item.wallet?.frozen_commission ?? 0) > 0 && item.status !== 'closed'"
                       class="btn btn-secondary px-2 py-1 text-xs"
-                      @click="thawSubsiteItem(item)"
+                      @click="openThawDialog(item)"
                     >
                       {{ t('subsite.admin.actions.thaw') }}
                     </button>
@@ -925,6 +925,64 @@
       </template>
     </BaseDialog>
 
+    <!-- Admin Thaw Commissions Dialog -->
+    <BaseDialog
+      :show="showThawDialog"
+      :title="`${t('subsite.admin.dialogs.thawTitle')} · #${thawTarget?.id ?? ''}`"
+      @close="showThawDialog = false"
+    >
+      <div v-if="thawTarget" class="space-y-3">
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-xs">
+          <div class="font-medium text-[var(--text)]">{{ thawTarget.site_name }}</div>
+          <div class="mt-1.5 flex flex-wrap gap-3 font-mono text-[var(--muted)]">
+            <span>{{ t('subsite.admin.dialogs.thawFrozenAmount') }}: <strong class="text-amber-500">{{ formatCurrency(thawTarget.wallet?.frozen_commission ?? 0) }}</strong></span>
+            <span>{{ t('subsite.admin.dialogs.thawAvailableAmount') }}: <strong class="text-[var(--text)]">{{ formatCurrency(thawTarget.wallet?.available_commission ?? 0) }}</strong></span>
+            <span v-if="(thawTarget.wallet?.debt_balance ?? 0) > 0" class="text-red-500">
+              {{ t('subsite.admin.columns.debtBadge', { amount: formatCurrency(thawTarget.wallet?.debt_balance ?? 0) }) }}
+            </span>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <label class="block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.thawModeLabel') }}</label>
+          <label
+            class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-xs transition-colors"
+            :class="thawForm.force ? 'border-amber-500/60 bg-amber-500/10' : 'border-[var(--border)] bg-[var(--surface)]'"
+          >
+            <input v-model="thawForm.force" type="radio" :value="true" class="mt-0.5" />
+            <div>
+              <div class="font-medium text-[var(--text)]">{{ t('subsite.admin.dialogs.thawModeForce') }}</div>
+              <div class="mt-0.5 text-[var(--muted)]">{{ t('subsite.admin.dialogs.thawModeForceHint') }}</div>
+            </div>
+          </label>
+          <label
+            class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-xs transition-colors"
+            :class="!thawForm.force ? 'border-[var(--primary)] bg-[var(--surface-soft)]' : 'border-[var(--border)] bg-[var(--surface)]'"
+          >
+            <input v-model="thawForm.force" type="radio" :value="false" class="mt-0.5" />
+            <div>
+              <div class="font-medium text-[var(--text)]">{{ t('subsite.admin.dialogs.thawModeDueOnly') }}</div>
+              <div class="mt-0.5 text-[var(--muted)]">{{ t('subsite.admin.dialogs.thawModeDueOnlyHint') }}</div>
+            </div>
+          </label>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.dialogs.thawNoteLabel') }}</label>
+          <input
+            v-model="thawForm.note"
+            type="text"
+            class="input w-full"
+            :placeholder="t('subsite.admin.dialogs.thawNotePlaceholder')"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn btn-secondary" @click="showThawDialog = false">{{ t('subsite.common.cancel') }}</button>
+        <button class="btn btn-primary" :disabled="saving" @click="submitThawSubsite">
+          {{ thawForm.force ? t('subsite.admin.dialogs.thawConfirmForce') : t('subsite.admin.dialogs.thawConfirmDue') }}
+        </button>
+      </template>
+    </BaseDialog>
+
     <!-- Admin Wallet Adjust Dialog -->
     <BaseDialog :show="showAdjustWalletDialog" :title="`${t('subsite.admin.dialogs.adjustTitle')} · #${adjustTargetId}`" @close="showAdjustWalletDialog = false">
       <div class="space-y-3">
@@ -1006,6 +1064,13 @@ const awaitingOnly = ref(false)
 const applications = ref<SubsiteApplicationItem[]>([])
 const appSearch = ref('')
 const appStatus = ref('pending')
+
+const showThawDialog = ref(false)
+const thawTarget = ref<SubsiteItem | null>(null)
+const thawForm = reactive({
+  force: true,
+  note: '',
+})
 
 const showAdjustWalletDialog = ref(false)
 const adjustTargetId = ref(0)
@@ -1470,13 +1535,29 @@ async function saveAllDirtyGroups(): Promise<void> {
   }
 }
 
-async function thawSubsiteItem(item: SubsiteItem): Promise<void> {
+function openThawDialog(item: SubsiteItem): void {
+  thawTarget.value = item
+  thawForm.force = true
+  thawForm.note = ''
+  showThawDialog.value = true
+}
+
+async function submitThawSubsite(): Promise<void> {
+  if (!thawTarget.value) return
+  saving.value = true
   try {
-    const res = await adminSubsitesAPI.thawCommissions(item.id)
-    appStore.showSuccess(t('subsite.admin.groups.thawDone', { count: res.thawed_count, amount: formatCurrency(res.thawed_amount) }))
-    await loadSubsites(1)
+    const res = await adminSubsitesAPI.thawCommissions(thawTarget.value.id, {
+      force: thawForm.force,
+      note: thawForm.note.trim() || undefined,
+    })
+    const key = res.force ? 'subsite.admin.groups.forceThawDone' : 'subsite.admin.groups.thawDone'
+    appStore.showSuccess(t(key, { count: res.thawed_count, amount: formatCurrency(res.thawed_amount) }))
+    showThawDialog.value = false
+    await loadSubsites(subsitesPage.value)
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to thaw commissions'))
+  } finally {
+    saving.value = false
   }
 }
 

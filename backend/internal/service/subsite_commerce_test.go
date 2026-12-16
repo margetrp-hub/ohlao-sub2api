@@ -115,6 +115,10 @@ func (r *stubCommerceSubsiteRepo) ThawDueCommissionsAtomic(_ context.Context, _ 
 	return 0, 0, nil
 }
 
+func (r *stubCommerceSubsiteRepo) ForceThawCommissionsAtomic(_ context.Context, _ int64) (int64, float64, error) {
+	return 0, 0, nil
+}
+
 func (r *stubCommerceSubsiteRepo) GetAnnouncementSubsiteMap(_ context.Context, ids []int64) (map[int64]int64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

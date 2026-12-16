@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -1092,10 +1093,21 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 			}
 		}
 		groupMultiplier = effectiveGroupMultiplier
-		// P0-5/P0-6：仅对主站用户应用主站独立生图倍率；分站分销用户统一按分站售价倍率结算。
-		if !isSubsiteUser && group.ImageRateIndependent {
-			groupMultiplier = group.ImageRateMultiplier
-			imageRateIndependent = true
+		if group.ImageRateIndependent {
+			if isSubsiteUser {
+				// 与实时网关同口径：分站售价为底线，主站独立生图倍率更高时须保留，
+				// 并同步将分润快照收口到真实媒体底价，防止低倍率生图倒贴及按文本差价倒抽佣金。
+				mediaEff := math.Max(effectiveGroupMultiplier, group.ImageRateMultiplier)
+				groupMultiplier = mediaEff
+				if snapshotSubsiteBaseRate != nil {
+					mediaBase := math.Max(*snapshotSubsiteBaseRate, group.ImageRateMultiplier)
+					snapshotSubsiteBaseRate = &mediaBase
+				}
+				snapshotSubsiteEffRate = &mediaEff
+			} else {
+				groupMultiplier = group.ImageRateMultiplier
+				imageRateIndependent = true
+			}
 		}
 		if groupMultiplier < 0 {
 			groupMultiplier = 0

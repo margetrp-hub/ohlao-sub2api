@@ -38,11 +38,23 @@ func (s *GatewayService) withGatewayProfitControlGate(ctx context.Context, group
 	}
 
 	downstream := billingGroup.RateMultiplier
+	isSubsiteDist := false
 	if userID, _ := ctx.Value(ctxkey.UserID).(int64); userID > 0 {
-		downstream = s.ResolveUserGroupRateMultiplier(ctx, userID, billingGroup.ID, billingGroup.RateMultiplier)
+		if s.subsiteService != nil && !billingGroup.IsSelfOperated() {
+			if netRate, isSub := s.subsiteService.ResolveProfitControlDownstreamRate(ctx, userID, billingGroup.ID, billingGroup.RateMultiplier); isSub {
+				downstream = netRate
+				isSubsiteDist = true
+			} else {
+				downstream = s.ResolveUserGroupRateMultiplier(ctx, userID, billingGroup.ID, billingGroup.RateMultiplier)
+			}
+		} else {
+			downstream = s.ResolveUserGroupRateMultiplier(ctx, userID, billingGroup.ID, billingGroup.RateMultiplier)
+		}
 	}
 	downstream *= billingGroup.PeakMultiplierAt(pricingAt)
-	downstream *= requestMembershipDiscount(ctx)
+	if !isSubsiteDist {
+		downstream *= requestMembershipDiscount(ctx)
+	}
 	threshold := clampProfitControlThreshold(downstream * (1 - group.ProfitMinMargin - group.ProfitSafetyBuffer))
 
 	gate := &openAIProfitControlGate{

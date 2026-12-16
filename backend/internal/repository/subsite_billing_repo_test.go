@@ -89,6 +89,62 @@ func TestThawDueCommissionsAtomic_LeavesUnfundedDueRowsFrozen(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
+func TestForceThawCommissionsAtomic_ReleasesImmatureWithinWalletCap(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	repo := &subsiteRepository{db: db}
+	mock.ExpectBegin()
+	mock.ExpectQuery("SELECT status FROM subsites").
+		WithArgs(int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow(service.SubsiteStatusActive))
+	mock.ExpectQuery("SELECT frozen_commission::float8").
+		WithArgs(int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"frozen_commission"}).AddRow(6.5))
+	mock.ExpectQuery("SELECT id, GREATEST\\(0, spread_amount - reversed_amount\\)::float8\\s+FROM subsite_commission_ledger\\s+WHERE subsite_id = \\$1 AND status = 'frozen'\\s+ORDER BY").
+		WithArgs(int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "net_amount"}).
+			AddRow(int64(201), 4.0).
+			AddRow(int64(202), 5.0). // exceeds remaining 2.5 -> stays frozen
+			AddRow(int64(203), 2.5))
+	mock.ExpectExec("UPDATE subsite_commission_ledger").
+		WithArgs(int64(201)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE subsite_commission_ledger").
+		WithArgs(int64(203)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE subsite_wallets").
+		WithArgs(int64(10), 6.5, 6.5).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	count, amount, err := repo.ForceThawCommissionsAtomic(context.Background(), 10)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, count)
+	require.InDelta(t, 6.5, amount, 1e-9)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestForceThawCommissionsAtomic_SkipsClosedSubsite(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	repo := &subsiteRepository{db: db}
+	mock.ExpectBegin()
+	mock.ExpectQuery("SELECT status FROM subsites").
+		WithArgs(int64(11)).
+		WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow(service.SubsiteStatusClosed))
+	mock.ExpectRollback()
+
+	count, amount, err := repo.ForceThawCommissionsAtomic(context.Background(), 11)
+	require.NoError(t, err)
+	require.Zero(t, count)
+	require.Zero(t, amount)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestListEffectiveSubsiteRatesForUser_SeparatesSubsiteAndCustomRates(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)

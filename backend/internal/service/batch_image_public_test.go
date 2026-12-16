@@ -1006,3 +1006,97 @@ func (r *publicBatchImageUserGroupRateRepo) GetByUserAndGroup(_ context.Context,
 
 var _ BatchImageGroupPricingRepository = (*publicBatchImageGroupRepo)(nil)
 var _ BatchImageUserGroupRateRepository = (*publicBatchImageUserGroupRateRepo)(nil)
+
+func TestBatchImageSubsiteIndependentImageRateFloorAndSpread(t *testing.T) {
+	ctx := context.Background()
+	groupID := int64(119)
+
+	t.Run("subsite rate below main image floor clamps up and snaps zero spread", func(t *testing.T) {
+		svc, repo, _, _, _ := newTestBatchImagePublicService(true)
+		svc.GroupRepo = &publicBatchImageGroupRepo{groups: map[int64]*Group{
+			groupID: {
+				ID:                           groupID,
+				Platform:                     PlatformGemini,
+				Status:                       StatusActive,
+				RateMultiplier:               1.00,
+				AllowImageGeneration:         true,
+				AllowBatchImageGeneration:    true,
+				ImageRateIndependent:         true,
+				ImageRateMultiplier:          1.25,
+				BatchImageDiscountMultiplier: 1.0,
+				BatchImageHoldMultiplier:     1.0,
+			},
+		}}
+		subRepo := &stubM2SubsiteRepo{
+			userSubsite: map[int64]int64{11: 2},
+			pricing: map[string]*SubsiteBillingResolution{
+				subsiteRateKey(2, 11, groupID): {
+					SubsiteID:        2,
+					OwnerUserID:      1113,
+					SubsiteStatus:    SubsiteStatusActive,
+					Distributable:    true,
+					GroupEnabled:     true,
+					PlatformBaseRate: 1.00,
+					SubsiteRate:      1.10,
+					EffectiveRate:    1.10,
+				},
+			},
+		}
+		svc.SubsiteService = NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+		got, err := svc.Submit(ctx, BatchImageOwner{UserID: 11, APIKeyID: 22, GroupID: &groupID}, validBatchImageSubmitRequest(), "")
+		require.NoError(t, err)
+		job := repo.jobs[got.ID]
+		require.NotNil(t, job)
+		require.InDelta(t, 1.25, job.GroupRateMultiplier, 1e-9)
+		require.False(t, job.ImageRateIndependent)
+		require.NotNil(t, job.SubsitePlatformBaseRate)
+		require.NotNil(t, job.SubsiteEffectiveRate)
+		require.InDelta(t, 1.25, *job.SubsitePlatformBaseRate, 1e-9)
+		require.InDelta(t, 1.25, *job.SubsiteEffectiveRate, 1e-9)
+	})
+
+	t.Run("subsite rate above main image floor charges subsite rate and snaps media floor", func(t *testing.T) {
+		svc, repo, _, _, _ := newTestBatchImagePublicService(true)
+		svc.GroupRepo = &publicBatchImageGroupRepo{groups: map[int64]*Group{
+			groupID: {
+				ID:                           groupID,
+				Platform:                     PlatformGemini,
+				Status:                       StatusActive,
+				RateMultiplier:               1.00,
+				AllowImageGeneration:         true,
+				AllowBatchImageGeneration:    true,
+				ImageRateIndependent:         true,
+				ImageRateMultiplier:          1.25,
+				BatchImageDiscountMultiplier: 1.0,
+				BatchImageHoldMultiplier:     1.0,
+			},
+		}}
+		subRepo := &stubM2SubsiteRepo{
+			userSubsite: map[int64]int64{11: 2},
+			pricing: map[string]*SubsiteBillingResolution{
+				subsiteRateKey(2, 11, groupID): {
+					SubsiteID:        2,
+					OwnerUserID:      1113,
+					SubsiteStatus:    SubsiteStatusActive,
+					Distributable:    true,
+					GroupEnabled:     true,
+					PlatformBaseRate: 1.00,
+					SubsiteRate:      1.50,
+					EffectiveRate:    1.50,
+				},
+			},
+		}
+		svc.SubsiteService = NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+		got, err := svc.Submit(ctx, BatchImageOwner{UserID: 11, APIKeyID: 22, GroupID: &groupID}, validBatchImageSubmitRequest(), "")
+		require.NoError(t, err)
+		job := repo.jobs[got.ID]
+		require.NotNil(t, job)
+		require.InDelta(t, 1.50, job.GroupRateMultiplier, 1e-9)
+		require.NotNil(t, job.SubsitePlatformBaseRate)
+		require.NotNil(t, job.SubsiteEffectiveRate)
+		require.InDelta(t, 1.25, *job.SubsitePlatformBaseRate, 1e-9)
+		require.InDelta(t, 1.50, *job.SubsiteEffectiveRate, 1e-9)
+	})
+}

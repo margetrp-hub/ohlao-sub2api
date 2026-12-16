@@ -118,6 +118,14 @@ export interface SubsiteGroupConfigView {
   rate_multiplier: number
   floor_breached?: boolean
   sort_order: number
+  image_rate_independent?: boolean
+  image_rate_multiplier?: number
+  video_rate_independent?: boolean
+  video_rate_multiplier?: number
+  peak_rate_enabled?: boolean
+  peak_start?: string
+  peak_end?: string
+  peak_rate_multiplier?: number
 }
 
 export interface SubsiteDownstreamUserItem {

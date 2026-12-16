@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"errors"
+	"io"
 	"strconv"
 	"strings"
 
@@ -569,14 +571,28 @@ func (h *SubsiteHandler) ListCommissionLedger(c *gin.Context) {
 	response.Paginated(c, items, pg.Total, pg.Page, pg.PageSize)
 }
 
-// ThawCommissions immediately releases matured frozen commissions for a subsite.
+type thawSubsiteCommissionsRequest struct {
+	Force bool   `json:"force"`
+	Note  string `json:"note"`
+}
+
+// ThawCommissions releases frozen commissions for a subsite.
+// When payload sets {"force": true}, super-admin can immediately thaw all frozen entries
+// including immature ones (still strictly capped by current wallet frozen_commission).
 // POST /api/v1/admin/subsites/:id/thaw
 func (h *SubsiteHandler) ThawCommissions(c *gin.Context) {
 	subsiteID, ok := parseSubsiteIDParam(c, "id")
 	if !ok {
 		return
 	}
-	cnt, amt, err := h.subsiteService.AdminThawSubsiteCommissions(c.Request.Context(), subsiteID, currentAdminActorID(c), ip.GetClientIP(c))
+	var req thawSubsiteCommissionsRequest
+	if c.Request.Body != nil && c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+			response.BadRequest(c, "Invalid thaw payload: "+err.Error())
+			return
+		}
+	}
+	cnt, amt, err := h.subsiteService.AdminThawSubsiteCommissions(c.Request.Context(), subsiteID, currentAdminActorID(c), req.Force, req.Note, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -584,6 +600,7 @@ func (h *SubsiteHandler) ThawCommissions(c *gin.Context) {
 	response.Success(c, gin.H{
 		"thawed_count":  cnt,
 		"thawed_amount": amt,
+		"force":         req.Force,
 	})
 }
 

@@ -296,7 +296,15 @@ func (r *subsiteRepository) ListSubsiteGroupConfigs(ctx context.Context, subsite
 		       COALESCE(sgc.pricing_mode, 'fixed'),
 		       COALESCE(sgc.markup_value, 0)::float8,
 		       sgc.rate_multiplier,
-		       COALESCE(sgc.sort_order, 0)
+		       COALESCE(sgc.sort_order, 0),
+		       COALESCE(g.image_rate_independent, FALSE),
+		       COALESCE(g.image_rate_multiplier, 1.0)::float8,
+		       COALESCE(g.video_rate_independent, FALSE),
+		       COALESCE(g.video_rate_multiplier, 1.0)::float8,
+		       COALESCE(g.peak_rate_enabled, FALSE),
+		       COALESCE(g.peak_start, ''),
+		       COALESCE(g.peak_end, ''),
+		       COALESCE(g.peak_rate_multiplier, 1.0)::float8
 		FROM groups g
 		JOIN subsites s ON s.id = $1
 		LEFT JOIN subsite_group_configs sgc ON sgc.subsite_id = s.id AND sgc.group_id = g.id
@@ -319,6 +327,9 @@ func (r *subsiteRepository) ListSubsiteGroupConfigs(ctx context.Context, subsite
 			&rawBaseRate, &discountRate, &maxMarkup,
 			&view.Enabled, &view.DisplayName, &view.Description,
 			&view.PricingMode, &view.MarkupValue, &sgcRate, &view.SortOrder,
+			&view.ImageRateIndependent, &view.ImageRateMultiplier,
+			&view.VideoRateIndependent, &view.VideoRateMultiplier,
+			&view.PeakRateEnabled, &view.PeakStart, &view.PeakEnd, &view.PeakRateMultiplier,
 		); err != nil {
 			return nil, err
 		}
@@ -740,6 +751,14 @@ func (r *subsiteRepository) ListSubsiteIDsWithDueCommissions(ctx context.Context
 }
 
 func (r *subsiteRepository) ThawDueCommissionsAtomic(ctx context.Context, subsiteID int64) (int64, float64, error) {
+	return r.thawCommissionsAtomic(ctx, subsiteID, false)
+}
+
+func (r *subsiteRepository) ForceThawCommissionsAtomic(ctx context.Context, subsiteID int64) (int64, float64, error) {
+	return r.thawCommissionsAtomic(ctx, subsiteID, true)
+}
+
+func (r *subsiteRepository) thawCommissionsAtomic(ctx context.Context, subsiteID int64, forceAll bool) (int64, float64, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, 0, err
@@ -753,7 +772,11 @@ func (r *subsiteRepository) ThawDueCommissionsAtomic(ctx context.Context, subsit
 		}
 		return 0, 0, err
 	}
-	if status != service.SubsiteStatusActive {
+	if forceAll {
+		if status == service.SubsiteStatusClosed {
+			return 0, 0, nil
+		}
+	} else if status != service.SubsiteStatusActive {
 		return 0, 0, nil
 	}
 
@@ -775,13 +798,23 @@ func (r *subsiteRepository) ThawDueCommissionsAtomic(ctx context.Context, subsit
 		id        int64
 		netAmount float64
 	}
-	rows, err := tx.QueryContext(ctx, `
+	query := `
 		SELECT id, GREATEST(0, spread_amount - reversed_amount)::float8
 		FROM subsite_commission_ledger
 		WHERE subsite_id = $1 AND status = 'frozen' AND thaw_at IS NOT NULL AND thaw_at <= NOW()
 		ORDER BY created_at ASC, id ASC
 		FOR UPDATE SKIP LOCKED
-	`, subsiteID)
+	`
+	if forceAll {
+		query = `
+			SELECT id, GREATEST(0, spread_amount - reversed_amount)::float8
+			FROM subsite_commission_ledger
+			WHERE subsite_id = $1 AND status = 'frozen'
+			ORDER BY created_at ASC, id ASC
+			FOR UPDATE SKIP LOCKED
+		`
+	}
+	rows, err := tx.QueryContext(ctx, query, subsiteID)
 	if err != nil {
 		return 0, 0, err
 	}

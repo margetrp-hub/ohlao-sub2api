@@ -354,7 +354,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		}
 	}
 	if isSubsiteDistribution {
-		// 分站售价是图片/视频计费底线；主站独立媒体倍率更高时仍需保留，避免倒贴。
+		// 分站文本倍率跟随主站高低峰；图片/视频按次计费以分站售价为底线、主站独立媒体倍率更高时保留。
 		discount := membershipDiscount(effectiveKey)
 		floor := baseMultiplier * discount
 		if imageMultiplier < floor {
@@ -680,6 +680,13 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		return nil
 	}
 
+	commissionSnap := subsiteRes
+	if isVideoUsage && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+		commissionSnap = subsiteCommissionSnapshotForBilling(subsiteRes, apiKey.Group, string(BillingModeVideo), videoMultiplier)
+	} else if (result.ImageCount > 0 || (cost != nil && cost.BillingMode == string(BillingModeImage))) && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+		commissionSnap = subsiteCommissionSnapshotForBilling(subsiteRes, apiKey.Group, string(BillingModeImage), imageMultiplier)
+	}
+
 	soSnap, _ := SubsiteSelfOperatedSnapshotFromContext(ctx)
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
 		Cost:                       cost,
@@ -695,7 +702,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
 		IsSelfOperatedBonusOnly:    resolveSelfOperatedBonusOnlyFlag(apiKey, soSnap),
 		SubsiteSelfOperatedSnap:    soSnap,
-		SubsiteCommissionSnap:      subsiteRes,
+		SubsiteCommissionSnap:      commissionSnap,
 	}, s.billingDeps(), s.usageBillingRepo)
 
 	if billingErr != nil {

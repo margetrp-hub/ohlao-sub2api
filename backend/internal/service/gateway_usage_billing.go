@@ -1022,6 +1022,11 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		return nil
 	}
 
+	commissionSnap := subsiteRes
+	if (result.ImageCount > 0 || (cost != nil && cost.BillingMode == string(BillingModeImage))) && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+		commissionSnap = subsiteCommissionSnapshotForBilling(subsiteRes, apiKey.Group, string(BillingModeImage), imageMultiplier)
+	}
+
 	requestID := usageLog.RequestID
 	soSnap, _ := SubsiteSelfOperatedSnapshotFromContext(ctx)
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
@@ -1038,7 +1043,7 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
 		IsSelfOperatedBonusOnly:    resolveSelfOperatedBonusOnlyFlag(apiKey, soSnap),
 		SubsiteSelfOperatedSnap:    soSnap,
-		SubsiteCommissionSnap:      subsiteRes,
+		SubsiteCommissionSnap:      commissionSnap,
 	}, s.billingDeps(), s.usageBillingRepo)
 
 	if billingErr != nil {
@@ -1106,7 +1111,7 @@ func (s *GatewayService) recordUsageMultipliersWithSubsite(ctx context.Context, 
 		imageMultiplier = resolveImageRateMultiplier(effectiveKey, baseMultiplier)
 	}
 	if isSubsiteDistribution {
-		// 分站售价是计费底线；主站独立生图倍率更高时仍需保留，避免分站按低价展示而按低价结算导致倒贴。
+		// 分站文本倍率跟随主站高低峰；图片按次计费以分站售价为底线、主站独立生图倍率更高时保留。
 		floor := baseMultiplier * membershipDiscount(effectiveKey)
 		if imageMultiplier < floor {
 			imageMultiplier = floor

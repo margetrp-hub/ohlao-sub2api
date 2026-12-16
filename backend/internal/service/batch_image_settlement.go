@@ -305,20 +305,24 @@ func (s *BatchImageSettlementService) recordSubsiteCommission(ctx context.Contex
 		job.SubsitePlatformBaseRate != nil && *job.SubsitePlatformBaseRate > 0 &&
 		job.SubsiteEffectiveRate != nil && *job.SubsiteEffectiveRate > 0 {
 		freezeDays := SubsiteDefaultCommissionFreezeDays
+		var inviteRebatePct *float64
 		if sub, err := s.SubsiteService.repo.GetSubsiteByID(ctx, *job.SubsiteID); err == nil && sub != nil {
 			freezeDays = sub.CommissionFreezeDays
+			v := s.SubsiteService.EffectiveInviteRebateRatePercent(ctx, sub)
+			inviteRebatePct = &v
 		}
 		s.SubsiteService.RecordUsageCommission(ctx, SubsiteUsageCommissionInput{
-			RequestID:                reqID,
-			UserID:                   job.UserID,
-			GroupID:                  *job.GroupID,
-			BilledAmount:             actualCost,
-			TotalTokens:              0,
-			OccurredAt:               occurredAt,
-			SnapshotSubsiteID:        *job.SubsiteID,
-			SnapshotPlatformBaseRate: *job.SubsitePlatformBaseRate,
-			SnapshotEffectiveRate:    *job.SubsiteEffectiveRate,
-			SnapshotFreezeDays:       freezeDays,
+			RequestID:                       reqID,
+			UserID:                          job.UserID,
+			GroupID:                         *job.GroupID,
+			BilledAmount:                    actualCost,
+			TotalTokens:                     0,
+			OccurredAt:                      occurredAt,
+			SnapshotSubsiteID:               *job.SubsiteID,
+			SnapshotPlatformBaseRate:        *job.SubsitePlatformBaseRate,
+			SnapshotEffectiveRate:           *job.SubsiteEffectiveRate,
+			SnapshotFreezeDays:              freezeDays,
+			SnapshotInviteRebateRatePercent: inviteRebatePct,
 		})
 		return
 	}

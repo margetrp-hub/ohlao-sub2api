@@ -150,6 +150,13 @@ func (s *stubM2SubsiteRepo) ThawDueCommissionsAtomic(_ context.Context, _ int64)
 	return 0, 0, nil
 }
 
+func (s *stubM2SubsiteRepo) ForceThawCommissionsAtomic(_ context.Context, _ int64) (int64, float64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.thawCalls++
+	return 0, 0, nil
+}
+
 func (s *stubM2SubsiteRepo) TransferCommissionToBalanceAtomic(_ context.Context, _ int64, _ int64, amount, dailyLimit float64, _ string, _ string) (*SubsiteWallet, float64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

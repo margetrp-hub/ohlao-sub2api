@@ -494,6 +494,7 @@ type SubsiteRepository interface {
 
 	RecordUsageCommissionAtomic(ctx context.Context, subsiteID int64, input SubsiteUsageCommissionInput, platformCost, spreadAmount float64, freezeDays int) (bool, error)
 	ThawDueCommissionsAtomic(ctx context.Context, subsiteID int64) (int64, float64, error)
+	ForceThawCommissionsAtomic(ctx context.Context, subsiteID int64) (int64, float64, error)
 	ListSubsiteIDsWithDueCommissions(ctx context.Context, limit int) ([]int64, error)
 	GetTodayTransferredAmount(ctx context.Context, subsiteID int64) (float64, error)
 	TransferCommissionToBalanceAtomic(ctx context.Context, subsiteID, ownerUserID int64, amount, dailyLimit float64, refID, note string) (*SubsiteWallet, float64, error)

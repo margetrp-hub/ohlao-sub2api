@@ -435,9 +435,11 @@ export async function listCommissionLedger(
 
 export async function thawCommissions(
   subsiteId: number,
-): Promise<{ thawed_count: number; thawed_amount: number }> {
-  const { data } = await apiClient.post<{ thawed_count: number; thawed_amount: number }>(
+  payload: { force?: boolean; note?: string } = {},
+): Promise<{ thawed_count: number; thawed_amount: number; force?: boolean }> {
+  const { data } = await apiClient.post<{ thawed_count: number; thawed_amount: number; force?: boolean }>(
     `/admin/subsites/${subsiteId}/thaw`,
+    payload,
   )
   return data
 }

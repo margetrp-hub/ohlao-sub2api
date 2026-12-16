@@ -173,6 +173,35 @@
               <p class="text-xs text-[var(--muted)]">
                 {{ grp.platform }} · {{ t('subsite.workspace.groups.floorLabel') }}: {{ grp.platform_base_rate }}x · {{ t('subsite.workspace.groups.capLabel') }}: {{ grp.max_allowed_rate }}x
               </p>
+              <div
+                v-if="grp.image_rate_independent || grp.video_rate_independent || grp.peak_rate_enabled"
+                class="mt-1.5 flex flex-wrap items-center gap-1.5"
+              >
+                <span
+                  v-if="grp.image_rate_independent"
+                  class="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400"
+                >
+                  {{ t('subsite.workspace.groups.independentImageRateBadge', { rate: grp.image_rate_multiplier }) }}
+                </span>
+                <span
+                  v-if="grp.video_rate_independent"
+                  class="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400"
+                >
+                  {{ t('subsite.workspace.groups.independentVideoRateBadge', { rate: grp.video_rate_multiplier }) }}
+                </span>
+                <span
+                  v-if="grp.peak_rate_enabled"
+                  class="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-600 dark:text-sky-400"
+                >
+                  {{
+                    t('subsite.workspace.groups.peakRateFollowBadge', {
+                      start: grp.peak_start || '--:--',
+                      end: grp.peak_end || '--:--',
+                      rate: grp.peak_rate_multiplier ?? 1,
+                    })
+                  }}
+                </span>
+              </div>
             </div>
             <div class="flex items-center gap-2.5 text-sm">
               <Toggle
