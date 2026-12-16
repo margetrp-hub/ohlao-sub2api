@@ -143,9 +143,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 22px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border-radius: 14px;
   border: 1px solid var(--ql-hairline-strong, var(--sh-border, rgba(23, 24, 22, 0.14)));
   background: var(--ql-panel, var(--sh-surface, #fcfbf8));
@@ -155,14 +155,14 @@
 .oh-doc-cat-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 13px;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
   border-radius: 9px;
   border: 1px solid var(--ql-hairline, var(--sh-border, rgba(23, 24, 22, 0.1)));
   background: var(--ql-soft, var(--sh-surface-soft, #efede6));
   color: var(--ql-ink-soft, var(--sh-muted, #52564f));
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;

@@ -182,7 +182,7 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
               </template>
             </li>
           </ol>
-          <div v-if="section.table" class="oh-doc-table-wrap" role="region" :aria-label="section.title" tabindex="0"><table><caption class="sr-only">{{ section.title }}</caption><thead><tr><th v-for="heading in section.table.headers" :key="heading" scope="col">{{ heading }}</th></tr></thead><tbody><tr v-for="(row, rowIndex) in section.table.rows" :key="rowIndex"><td v-for="(cell, cellIndex) in row" :key="cellIndex">{{ cell }}</td></tr></tbody></table></div>
+          <div v-if="section.table" class="oh-doc-table-wrap" role="region" :aria-label="section.title" tabindex="0"><table><caption class="sr-only">{{ section.title }}</caption><thead><tr><th v-for="heading in section.table.headers" :key="heading" scope="col">{{ heading }}</th></tr></thead><tbody><tr v-for="(row, rowIndex) in section.table.rows" :key="rowIndex"><td v-for="(cell, cellIndex) in row" :key="cellIndex"><template v-for="(seg, sIdx) in splitInlineCode(cell)" :key="sIdx"><code v-if="seg.code" class="oh-doc-inline-code">{{ seg.text }}</code><template v-else>{{ seg.text }}</template></template></td></tr></tbody></table></div>
           <DocCodeBlock v-if="section.code" :examples="section.code" />
           <div v-if="section.downloads?.length" class="oh-doc-downloads">
             <a v-for="(dl, dlIndex) in section.downloads" :key="dl.href" class="oh-doc-download-btn" :class="{ 'is-primary': dlIndex === 0 }" :href="dl.href" :download="dl.filename || undefined">
