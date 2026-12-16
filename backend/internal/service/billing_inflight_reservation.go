@@ -384,9 +384,13 @@ func (s *BillingCacheService) reserveInflight(ctx context.Context, user *User, g
 		}
 		var ownerFeeSubsite int64
 		if feeLoader, ok := s.subsiteBonusLoader.(interface {
-			EstimateSelfOperatedBonusOwnerFeeFunding(ctx context.Context, subsiteID int64, estimatedBilled float64) (float64, float64, bool, error)
+			EstimateSelfOperatedBonusOwnerFeeFunding(ctx context.Context, subsiteID int64, estimatedBilled, estimatedBaseCost float64) (float64, float64, bool, error)
 		}); ok && feeLoader != nil {
-			ownerAvail, feeEst, hasDebt, fErr := feeLoader.EstimateSelfOperatedBonusOwnerFeeFunding(ctx, *group.SubsiteID, estimate)
+			baseCostEst := estimate
+			if group.RateMultiplier > 0 {
+				baseCostEst = estimate / group.RateMultiplier
+			}
+			ownerAvail, feeEst, hasDebt, fErr := feeLoader.EstimateSelfOperatedBonusOwnerFeeFunding(ctx, *group.SubsiteID, estimate, baseCostEst)
 			if fErr != nil {
 				logger.LegacyPrintf("service.billing_cache", "Warning: inflight subsite owner fee funding read failed for subsite %d: %v", *group.SubsiteID, fErr)
 			} else if hasDebt {
@@ -611,9 +615,30 @@ func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey) (text, 
 			}
 		}
 	}
-	text, image = computePeakAwareMultipliers(apiKey, rate, requestGroupPricingAt(ctx, timezone.Now()))
-	discount := membershipDiscount(apiKey)
-	video = resolveVideoRateMultiplier(apiKey, rate) * discount
+	effectiveKey := apiKey
+	if !isSubsiteDist && apiKey != nil && apiKey.GroupID != nil && apiKey.Group != nil &&
+		!apiKey.Group.IsSelfOperated() && apiKey.Membership != nil && isSubsiteOwnerMembership(apiKey.Membership) && d.subsite != nil {
+		safeDisc := d.subsite.ResolveOwnerMainGroupDiscountFactor(ctx, *apiKey.GroupID, rate, apiKey.Membership.Discount)
+		if math.Abs(safeDisc-apiKey.Membership.Discount) > 1e-9 {
+			keyCopy := *apiKey
+			memCopy := *apiKey.Membership
+			memCopy.Discount = safeDisc
+			keyCopy.Membership = &memCopy
+			effectiveKey = &keyCopy
+		}
+	}
+	text, image = computePeakAwareMultipliers(effectiveKey, rate, requestGroupPricingAt(ctx, timezone.Now()))
+	discount := membershipDiscount(effectiveKey)
+	video = resolveVideoRateMultiplier(effectiveKey, rate) * discount
+	if !isSubsiteDist && effectiveKey != nil && effectiveKey.Group != nil &&
+		effectiveKey.Membership != nil && isSubsiteOwnerMembership(effectiveKey.Membership) {
+		if effectiveKey.Group.ImageRateIndependent {
+			image = resolveImageRateMultiplier(effectiveKey, rate)
+		}
+		if effectiveKey.Group.VideoRateIndependent {
+			video = resolveVideoRateMultiplier(effectiveKey, rate)
+		}
+	}
 	if isSubsiteDist {
 		floor := rate * discount
 		if image < floor {

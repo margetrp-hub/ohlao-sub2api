@@ -647,7 +647,10 @@ func (s *SubsiteService) RecordOrderRebateIfApplicable(ctx context.Context, orde
 // EffectiveInviteRebateRatePercent returns the effective recharge rebate percent (0-100)
 // for a hybrid subsite with invite rebate enabled, or 0 otherwise.
 func (s *SubsiteService) EffectiveInviteRebateRatePercent(ctx context.Context, sub *Subsite) float64 {
-	if s == nil || sub == nil || sub.Status != SubsiteStatusActive || sub.RebateMode != SubsiteRebateModeHybrid || !sub.IsInviteRebateEnabled() {
+	if s == nil || sub == nil || sub.Status != SubsiteStatusActive ||
+		sub.RebateMode != SubsiteRebateModeHybrid ||
+		NormalizeSubsitePaymentMode(sub.PaymentMode) == SubsitePaymentModeRedeemOnly ||
+		!sub.IsInviteRebateEnabled() {
 		return 0
 	}
 	var ratePercent float64

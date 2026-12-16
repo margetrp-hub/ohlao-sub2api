@@ -12,6 +12,10 @@ export type KeyGroupOption = {
   peakStart: string
   peakEnd: string
   peakRateMultiplier: number
+  imageRateIndependent?: boolean
+  imageRateMultiplier?: number
+  videoRateIndependent?: boolean
+  videoRateMultiplier?: number
   subscriptionType: SubscriptionType
   isActivity?: boolean
   isSelfOperated?: boolean

@@ -1022,8 +1022,10 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		return nil
 	}
 
+	appliedImageRate := (result.ImageCount > 0 && (cost == nil || cost.BillingMode != string(BillingModeToken))) ||
+		((result.ImageCount > 0 || result.Usage.ImageOutputTokens > 0) && apiKey.Group != nil && apiKey.Group.ImageRateIndependent && imageMultiplier > multiplier)
 	commissionSnap := subsiteRes
-	if (result.ImageCount > 0 || (cost != nil && cost.BillingMode == string(BillingModeImage))) && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+	if appliedImageRate {
 		commissionSnap = subsiteCommissionSnapshotForBilling(subsiteRes, apiKey.Group, string(BillingModeImage), imageMultiplier)
 	}
 
@@ -1266,9 +1268,14 @@ func (s *GatewayService) calculateRecordUsageCost(
 	// 分组按张计费开关只对专用图片端点生效，混合请求仍按 token 计费。
 	if result.ImageCount > 0 {
 		if !imageCountBillingApplies(apiKey, result.ImageEndpoint) {
-			if resolved := s.resolveChannelPricing(ctx, billingModel, apiKey); resolved != nil && resolved.Mode == BillingModeToken {
+			if resolved := s.resolveChannelPricing(ctx, billingModel, apiKey); resolved != nil && resolved.Mode == BillingModeToken && !usageTokensZero(result.Usage.billingUsageTokens()) {
 				// resolved 来自分组价或渠道价，是管理员配置的最终价，不叠加上游端点价格倍数。
-				return s.calculateTokenCost(ctx, result, apiKey, billingModel, multiplier, pricingAt)
+				// 若分组开启了更高的独立生图倍率，token 路径生图同样不得低于独立生图倍率。
+				tokMult := multiplier
+				if apiKey != nil && apiKey.Group != nil && apiKey.Group.ImageRateIndependent && imageMultiplier > tokMult {
+					tokMult = imageMultiplier
+				}
+				return s.calculateTokenCost(ctx, result, apiKey, billingModel, tokMult, pricingAt)
 			}
 		}
 		return s.calculateImageCost(ctx, result, apiKey, billingModel, imageMultiplier)
@@ -1298,7 +1305,11 @@ func (s *GatewayService) calculateRecordUsageCost(
 	if isCacheStorageOnlyResult(result) {
 		tokenCost = &CostBreakdown{}
 	} else {
-		tokenCost = s.calculateTokenCost(ctx, result, apiKey, billingModel, multiplier, pricingAt)
+		tokMult := multiplier
+		if result.Usage.ImageOutputTokens > 0 && apiKey != nil && apiKey.Group != nil && apiKey.Group.ImageRateIndependent && imageMultiplier > tokMult {
+			tokMult = imageMultiplier
+		}
+		tokenCost = s.calculateTokenCost(ctx, result, apiKey, billingModel, tokMult, pricingAt)
 		if s.upstreamPriceFactorApplies(ctx, result, apiKey, billingModel) {
 			applyUpstreamPriceFactor(tokenCost, result)
 		}
@@ -1698,7 +1709,8 @@ func (s *GatewayService) buildRecordUsageLog(
 		SubscriptionID:           optionalSubscriptionID(subscription),
 		CreatedAt:                time.Now(),
 	}
-	if result.ImageCount > 0 && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+	if (result.ImageCount > 0 && (cost == nil || cost.BillingMode != string(BillingModeToken))) ||
+		((result.ImageCount > 0 || result.Usage.ImageOutputTokens > 0) && apiKey != nil && apiKey.Group != nil && apiKey.Group.ImageRateIndependent && imageMultiplier > multiplier) {
 		usageLog.RateMultiplier = imageMultiplier
 	}
 	if cost != nil {

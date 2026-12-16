@@ -155,12 +155,29 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 			}
 			subsiteViews = views
 			useSubsiteIsolation = true
-		}
-		userRates, err = h.apiKeyService.GetUserGroupRates(c.Request.Context(), subject.UserID)
-		if err != nil {
-			// 专属倍率仅是展示增强，失败降级为分组默认倍率。
-			slog.Warn("model_plaza_user_rates_failed", "error", err, "user_id", subject.UserID)
+			userRates, err = h.apiKeyService.GetUserGroupRates(c.Request.Context(), subject.UserID)
+			if err != nil {
+				slog.Warn("model_plaza_user_rates_failed", "error", err, "user_id", subject.UserID)
+				userRates = nil
+			}
+		} else if tenant, isTenantSub := service.SubsiteTenantFromContext(c.Request.Context()); isTenantSub && tenant != nil && tenant.ID > 0 {
+			// 站长本人或主站账号登录自己/他人分站域名查看模型广场时，强制套用该分站定价视图，
+			// 且不叠加主站 userRates，避免分站域下泄露主站零售/VIP 底价。
+			views, subErr := h.apiKeyService.GetSubsiteGroupViewsForSubsite(c.Request.Context(), tenant.ID)
+			if subErr != nil {
+				response.ErrorFrom(c, subErr)
+				return
+			}
+			subsiteViews = views
+			useSubsiteIsolation = true
 			userRates = nil
+		} else {
+			userRates, err = h.apiKeyService.GetUserGroupRates(c.Request.Context(), subject.UserID)
+			if err != nil {
+				// 专属倍率仅是展示增强，失败降级为分组默认倍率。
+				slog.Warn("model_plaza_user_rates_failed", "error", err, "user_id", subject.UserID)
+				userRates = nil
+			}
 		}
 	} else if tenant, isSub := service.SubsiteTenantFromContext(c.Request.Context()); isSub && tenant != nil && tenant.ID > 0 && h.apiKeyService != nil {
 		views, subErr := h.apiKeyService.GetSubsiteGroupViewsForSubsite(c.Request.Context(), tenant.ID)

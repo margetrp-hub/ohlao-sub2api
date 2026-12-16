@@ -225,3 +225,31 @@ func TestResolveSubsiteGroupPricing_ReadsCustomFlags(t *testing.T) {
 	require.Equal(t, "特价专线", res.DisplayName)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestOL15_ConsumeFrozenCommissionLedgerTx_PreservesOtherUsersReversedAmount(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	mock.ExpectBegin()
+	// Two frozen rows belonging to other users (e.g. User B: 10.0, User C: 8.0), debiting 14.0 total:
+	// - Row 301 (10.0) is fully absorbed -> transitions to status='settled' WITHOUT touching reversed_amount.
+	// - Row 302 (8.0) is partially absorbed (4.0) -> remains 'frozen' WITHOUT touching reversed_amount.
+	mock.ExpectQuery("SELECT id, spread_amount::float8, reversed_amount::float8\\s+FROM subsite_commission_ledger").
+		WithArgs(int64(2)).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "spread_amount", "reversed_amount"}).
+			AddRow(int64(301), 10.0, 0.0).
+			AddRow(int64(302), 8.0, 0.0))
+	mock.ExpectExec("UPDATE subsite_commission_ledger\\s+SET status = 'settled', thawed_at = COALESCE\\(thawed_at, NOW\\(\\)\\)\\s+WHERE id = \\$1").
+		WithArgs(int64(301)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	tx, err := db.Begin()
+	require.NoError(t, err)
+	consumed, err := consumeFrozenCommissionLedgerTx(context.Background(), tx, 2, 14.0)
+	require.NoError(t, err)
+	require.InDelta(t, 14.0, consumed, 1e-9)
+	require.NoError(t, tx.Commit())
+	require.NoError(t, mock.ExpectationsWereMet())
+}

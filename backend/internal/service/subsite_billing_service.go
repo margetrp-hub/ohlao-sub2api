@@ -183,6 +183,14 @@ type subsiteAutoPriceFollowRepo interface {
 	SyncFixedSubsitePricesOnMainRateIncrease(ctx context.Context, groupID int64, oldMainRate, newMainRate float64) ([]SubsiteAutoPriceFollowChange, error)
 }
 
+type subsiteDistributionFloorFollowRepo interface {
+	SyncFixedSubsitePricesOnDistributionFloorIncrease(ctx context.Context, groupID int64, oldRawFloor, newRawFloor float64) ([]SubsiteAutoPriceFollowChange, error)
+}
+
+type subsiteNonStandardDistributionCleanupRepo interface {
+	ClearGroupDistributionIfNonStandard(ctx context.Context, groupID int64) error
+}
+
 type subsiteMainGroupDistributionReader interface {
 	GetMainGroupDistributionFloor(ctx context.Context, groupID int64) (distributable bool, rawBaseRate float64, found bool, err error)
 }
@@ -302,9 +310,20 @@ func (s *SubsiteService) AdminUpdateGroupDistribution(
 			return nil, ErrSubsiteRateOutOfRange
 		}
 	}
+	var oldFloor float64
+	var hadOldFloor bool
+	if reader, ok := s.repo.(subsiteMainGroupDistributionReader); ok {
+		if _, rawFloor, found, fErr := reader.GetMainGroupDistributionFloor(ctx, groupID); fErr == nil && found {
+			oldFloor = rawFloor
+			hadOldFloor = true
+		}
+	}
 	updated, err := s.repo.UpdateGroupDistribution(ctx, groupID, distributable, minRate)
 	if err != nil {
 		return nil, err
+	}
+	if hadOldFloor && updated != nil && updated.EffectiveBaseRate > oldFloor+1e-9 {
+		s.syncSubsitePricesOnDistributionFloorIncrease(ctx, groupID, oldFloor, updated.EffectiveBaseRate)
 	}
 	s.invalidateClusterCaches(ctx)
 	_ = adminID
@@ -332,9 +351,22 @@ func (s *SubsiteService) AdminBatchUpdateGroupDistribution(
 			}
 		}
 	}
+	reader, hasReader := s.repo.(subsiteMainGroupDistributionReader)
 	for i := range items {
-		if _, err := s.repo.UpdateGroupDistribution(ctx, items[i].GroupID, items[i].SubsiteDistributable, items[i].SubsiteMinRateMultiplier); err != nil {
+		var oldFloor float64
+		var hadOldFloor bool
+		if hasReader {
+			if _, rawFloor, found, fErr := reader.GetMainGroupDistributionFloor(ctx, items[i].GroupID); fErr == nil && found {
+				oldFloor = rawFloor
+				hadOldFloor = true
+			}
+		}
+		updated, err := s.repo.UpdateGroupDistribution(ctx, items[i].GroupID, items[i].SubsiteDistributable, items[i].SubsiteMinRateMultiplier)
+		if err != nil {
 			return nil, err
+		}
+		if hadOldFloor && updated != nil && updated.EffectiveBaseRate > oldFloor+1e-9 {
+			s.syncSubsitePricesOnDistributionFloorIncrease(ctx, items[i].GroupID, oldFloor, updated.EffectiveBaseRate)
 		}
 	}
 	s.invalidateClusterCaches(ctx)
@@ -779,14 +811,18 @@ func ApplySubsiteGroupView(g *Group, view SubsiteGroupConfigView) {
 	g.Name, g.Description, g.I18n, g.RateMultiplier = applySubsitePresentation(
 		g.Name, g.Description, g.I18n, g.RateMultiplier, view,
 	)
-	effectiveFloor := math.Max(g.RateMultiplier, effectiveRateFromSubsiteView(view))
+	effectiveFloor := effectiveRateFromSubsiteView(view)
+	if effectiveFloor <= 0 {
+		effectiveFloor = g.RateMultiplier
+	}
 	g.ImageRateIndependent, g.ImageRateMultiplier, g.VideoRateIndependent, g.VideoRateMultiplier =
 		alignSubsiteMediaRates(effectiveFloor, g.ImageRateIndependent, g.ImageRateMultiplier, g.VideoRateIndependent, g.VideoRateMultiplier)
 }
 
 // ApplySubsitePlazaGroupView applies subsite-level presentation to a model-plaza group.
-// The subsite rate is the billing floor. Higher main-site independent media rates and
-// main-site peak/off-peak schedules remain visible so the plaza matches gateway billing.
+// The user's effective subsite rate (including VIP overrides) is the billing floor. Higher
+// main-site independent media rates and main-site peak/off-peak schedules remain visible so
+// the plaza matches gateway billing.
 func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
 	if g == nil {
 		return
@@ -794,7 +830,10 @@ func ApplySubsitePlazaGroupView(g *PlazaGroup, view SubsiteGroupConfigView) {
 	g.Name, g.Description, g.I18n, g.RateMultiplier = applySubsitePresentation(
 		g.Name, g.Description, g.I18n, g.RateMultiplier, view,
 	)
-	effectiveFloor := math.Max(g.RateMultiplier, effectiveRateFromSubsiteView(view))
+	effectiveFloor := effectiveRateFromSubsiteView(view)
+	if effectiveFloor <= 0 {
+		effectiveFloor = g.RateMultiplier
+	}
 	g.ImageRateIndependent, g.ImageRateMultiplier, g.VideoRateIndependent, g.VideoRateMultiplier =
 		alignSubsiteMediaRates(effectiveFloor, g.ImageRateIndependent, g.ImageRateMultiplier, g.VideoRateIndependent, g.VideoRateMultiplier)
 }
@@ -1129,9 +1168,37 @@ func (s *SubsiteService) OnMainGroupUpdated(ctx context.Context, groupID int64, 
 			}
 		}
 	}
+	if cleanupRepo, ok := s.repo.(subsiteNonStandardDistributionCleanupRepo); ok {
+		if err := cleanupRepo.ClearGroupDistributionIfNonStandard(ctx, groupID); err != nil {
+			logger.LegacyPrintf("service.subsite", "ClearGroupDistributionIfNonStandard failed: group=%d err=%v", groupID, err)
+		}
+	}
 	// Always broadcast cluster cache invalidation when a main group is updated so changes to
 	// media rates, peak settings, distribution flags, or names take effect immediately.
 	s.invalidateClusterCaches(ctx)
+}
+
+func (s *SubsiteService) syncSubsitePricesOnDistributionFloorIncrease(ctx context.Context, groupID int64, oldRawFloor, newRawFloor float64) {
+	if s == nil || s.repo == nil || groupID <= 0 || newRawFloor <= oldRawFloor+1e-9 {
+		return
+	}
+	followRepo, ok := s.repo.(subsiteDistributionFloorFollowRepo)
+	if !ok {
+		return
+	}
+	changes, err := followRepo.SyncFixedSubsitePricesOnDistributionFloorIncrease(ctx, groupID, oldRawFloor, newRawFloor)
+	if err != nil {
+		logger.LegacyPrintf("service.subsite", "SyncFixedSubsitePricesOnDistributionFloorIncrease failed: group=%d err=%v", groupID, err)
+		return
+	}
+	for _, ch := range changes {
+		s.recordAudit(ctx, ch.SubsiteID, 0, "system.group.auto_price_follow", "group", fmt.Sprintf("%d", groupID), map[string]any{
+			"main_old_floor": oldRawFloor,
+			"main_new_floor": newRawFloor,
+			"old_rate":       ch.OldRate,
+			"new_rate":       ch.NewRate,
+		}, "")
+	}
 }
 
 // ResolveOwnerMainGroupDiscountFactor returns the safe effective discount factor (in (0, 1])

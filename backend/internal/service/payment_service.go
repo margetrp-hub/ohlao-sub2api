@@ -136,6 +136,7 @@ type RefundPlan struct {
 	DeductBalance        bool
 	DeductionType        string
 	BalanceToDeduct      float64
+	PriorBalanceDeducted float64
 	HoldBalanceConsumed  float64
 	ExtraBalanceDeducted float64
 	ExcessHoldToRelease  float64

@@ -48,9 +48,10 @@ const (
 	SubsiteMinDiscountRate            = 0.50
 	SubsiteMaxDiscountRate            = 1.00
 
-	SubsiteMaxMonetaryAmount   = 1e9
-	SubsiteMaxRateMultiplier   = 1000.0
-	subsiteMaxDBRateMultiplier = 999999.0
+	SubsiteMaxMonetaryAmount              = 1e9
+	SubsiteMaxRateMultiplier              = 1000.0
+	SubsiteMinSelfOperatedRateMultiplier  = 0.01
+	subsiteMaxDBRateMultiplier            = 999999.0
 
 	SubsiteApplicationStatusPending  = "pending"
 	SubsiteApplicationStatusApproved = "approved"

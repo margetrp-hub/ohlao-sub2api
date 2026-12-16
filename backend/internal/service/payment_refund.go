@@ -753,6 +753,7 @@ func (s *PaymentService) ExecuteRefund(ctx context.Context, p *RefundPlan) (*Ref
 			p.BalanceToDeduct = roundRefund2(p.HoldBalanceConsumed + p.ExtraBalanceDeducted)
 		} else {
 			slog.Warn("skipping balance deduction on retry (previous rollback failed)", "orderID", p.OrderID)
+			p.PriorBalanceDeducted = roundRefund2(extraToDeduct)
 			p.ExtraBalanceDeducted = 0
 			p.BalanceToDeduct = p.HoldBalanceConsumed
 		}
@@ -902,6 +903,7 @@ func (s *PaymentService) QueryAndFinalizeRefund(ctx context.Context, oid int64) 
 	case pendingDetail.DeductionHeld:
 		pendingDetail.applyTo(plan)
 	case !pendingDetail.DeductionRollbackOK:
+		plan.PriorBalanceDeducted = roundRefund2(plan.BalanceToDeduct)
 		plan.BalanceToDeduct = 0
 		plan.SubDaysToDeduct = 0
 	case o.OrderType == payment.OrderTypeSubscription:

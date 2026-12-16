@@ -219,6 +219,7 @@ func (r *subsiteRepository) GetMainGroupDistributionFloor(ctx context.Context, g
 		       GREATEST(COALESCE(subsite_min_rate_multiplier, 0), rate_multiplier)::float8
 		FROM groups
 		WHERE id = $1 AND deleted_at IS NULL AND subsite_id IS NULL
+		  AND status = 'active' AND subscription_type = 'standard'
 	`, groupID).Scan(&distributable, &rawBase)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, 0, false, nil
@@ -227,6 +228,22 @@ func (r *subsiteRepository) GetMainGroupDistributionFloor(ctx context.Context, g
 		return false, 0, false, err
 	}
 	return distributable, rawBase, true, nil
+}
+
+func (r *subsiteRepository) ClearGroupDistributionIfNonStandard(ctx context.Context, groupID int64) error {
+	if groupID <= 0 {
+		return nil
+	}
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE groups
+		SET subsite_distributable = FALSE,
+		    updated_at = NOW()
+		WHERE id = $1
+		  AND subsite_id IS NULL
+		  AND subscription_type <> 'standard'
+		  AND subsite_distributable = TRUE
+	`, groupID)
+	return err
 }
 
 func (r *subsiteRepository) SyncFixedSubsitePricesOnMainRateIncrease(
@@ -281,7 +298,132 @@ func (r *subsiteRepository) SyncFixedSubsitePricesOnMainRateIncrease(
 		}
 		changes = append(changes, ch)
 	}
-	return changes, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Also shift per-user VIP group rates upward by the same floor delta so VIP users
+	// do not fall below the new platform wholesale floor and cause zero/negative spread.
+	_, _ = r.db.ExecContext(ctx, `
+		WITH target AS (
+			SELECT ugr.subsite_id,
+			       ugr.user_id,
+			       ugr.rate_multiplier::float8 AS old_rate,
+			       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), $2::numeric)::float8 * COALESCE(s.discount_rate, 1.0)::float8 AS old_floor,
+			       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), $3::numeric)::float8 * COALESCE(s.discount_rate, 1.0)::float8 AS new_floor,
+			       GREATEST(COALESCE(g.subsite_min_rate_multiplier, 0), $3::numeric)::float8 * GREATEST(1.0, s.max_markup_ratio)::float8 AS max_allowed
+			FROM subsite_user_group_rates ugr
+			JOIN subsites s ON s.id = ugr.subsite_id
+			JOIN groups g ON g.id = ugr.group_id AND g.deleted_at IS NULL
+			WHERE ugr.group_id = $1
+			  AND s.status = 'active'
+			  AND COALESCE(s.auto_follow_main_price_increase, TRUE) = TRUE
+			  AND ugr.rate_multiplier > 0
+		),
+		calc AS (
+			SELECT subsite_id,
+			       user_id,
+			       ROUND(LEAST(max_allowed, GREATEST(new_floor, old_rate + GREATEST(0, new_floor - old_floor)))::numeric, 6)::float8 AS new_rate
+			FROM target
+			WHERE new_floor > old_floor + 1e-9
+		)
+		UPDATE subsite_user_group_rates ugr
+		SET rate_multiplier = calc.new_rate,
+		    updated_at = NOW()
+		FROM calc
+		WHERE ugr.subsite_id = calc.subsite_id
+		  AND ugr.user_id = calc.user_id
+		  AND ugr.group_id = $1
+		  AND ABS(ugr.rate_multiplier::float8 - calc.new_rate) > 1e-6
+	`, groupID, oldMainRate, newMainRate)
+	return changes, nil
+}
+
+func (r *subsiteRepository) SyncFixedSubsitePricesOnDistributionFloorIncrease(
+	ctx context.Context,
+	groupID int64,
+	oldRawFloor, newRawFloor float64,
+) ([]service.SubsiteAutoPriceFollowChange, error) {
+	if groupID <= 0 || newRawFloor <= oldRawFloor+1e-9 {
+		return nil, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		WITH target AS (
+			SELECT sgc.subsite_id,
+			       sgc.rate_multiplier::float8 AS old_rate,
+			       $2::float8 * COALESCE(s.discount_rate, 1.0)::float8 AS old_floor,
+			       $3::float8 * COALESCE(s.discount_rate, 1.0)::float8 AS new_floor,
+			       $3::float8 * GREATEST(1.0, s.max_markup_ratio)::float8 AS max_allowed
+			FROM subsite_group_configs sgc
+			JOIN subsites s ON s.id = sgc.subsite_id
+			WHERE sgc.group_id = $1
+			  AND s.status = 'active'
+			  AND COALESCE(s.auto_follow_main_price_increase, TRUE) = TRUE
+			  AND COALESCE(sgc.pricing_mode, 'fixed') = 'fixed'
+			  AND sgc.rate_multiplier > 0
+		),
+		calc AS (
+			SELECT subsite_id,
+			       old_rate,
+			       ROUND(LEAST(max_allowed, GREATEST(new_floor, old_rate + GREATEST(0, new_floor - old_floor)))::numeric, 6)::float8 AS new_rate
+			FROM target
+			WHERE new_floor > old_floor + 1e-9
+		)
+		UPDATE subsite_group_configs sgc
+		SET rate_multiplier = calc.new_rate,
+		    updated_at = NOW()
+		FROM calc
+		WHERE sgc.subsite_id = calc.subsite_id
+		  AND sgc.group_id = $1
+		  AND ABS(sgc.rate_multiplier::float8 - calc.new_rate) > 1e-6
+		RETURNING calc.subsite_id, calc.old_rate, calc.new_rate
+	`, groupID, oldRawFloor, newRawFloor)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var changes []service.SubsiteAutoPriceFollowChange
+	for rows.Next() {
+		var ch service.SubsiteAutoPriceFollowChange
+		if scanErr := rows.Scan(&ch.SubsiteID, &ch.OldRate, &ch.NewRate); scanErr != nil {
+			return nil, scanErr
+		}
+		changes = append(changes, ch)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	_, _ = r.db.ExecContext(ctx, `
+		WITH target AS (
+			SELECT ugr.subsite_id,
+			       ugr.user_id,
+			       ugr.rate_multiplier::float8 AS old_rate,
+			       $2::float8 * COALESCE(s.discount_rate, 1.0)::float8 AS old_floor,
+			       $3::float8 * COALESCE(s.discount_rate, 1.0)::float8 AS new_floor,
+			       $3::float8 * GREATEST(1.0, s.max_markup_ratio)::float8 AS max_allowed
+			FROM subsite_user_group_rates ugr
+			JOIN subsites s ON s.id = ugr.subsite_id
+			WHERE ugr.group_id = $1
+			  AND s.status = 'active'
+			  AND COALESCE(s.auto_follow_main_price_increase, TRUE) = TRUE
+			  AND ugr.rate_multiplier > 0
+		),
+		calc AS (
+			SELECT subsite_id,
+			       user_id,
+			       ROUND(LEAST(max_allowed, GREATEST(new_floor, old_rate + GREATEST(0, new_floor - old_floor)))::numeric, 6)::float8 AS new_rate
+			FROM target
+			WHERE new_floor > old_floor + 1e-9
+		)
+		UPDATE subsite_user_group_rates ugr
+		SET rate_multiplier = calc.new_rate,
+		    updated_at = NOW()
+		FROM calc
+		WHERE ugr.subsite_id = calc.subsite_id
+		  AND ugr.user_id = calc.user_id
+		  AND ugr.group_id = $1
+		  AND ABS(ugr.rate_multiplier::float8 - calc.new_rate) > 1e-6
+	`, groupID, oldRawFloor, newRawFloor)
+	return changes, nil
 }
 
 func (r *subsiteRepository) ListSubsiteGroupConfigs(ctx context.Context, subsiteID int64) ([]service.SubsiteGroupConfigView, error) {

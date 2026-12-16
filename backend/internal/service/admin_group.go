@@ -783,6 +783,12 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if err != nil {
 		return nil, err
 	}
+	if group.IsSelfOperated() {
+		return nil, infraerrors.BadRequest(
+			"SELF_OPERATED_GROUP_MANAGED_BY_SUBSITE",
+			"self-operated subsite groups cannot be modified from the main-site group editor",
+		)
+	}
 	if err := s.validateSimpleModeGroupAccess(group); err != nil {
 		return nil, err
 	}

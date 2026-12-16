@@ -1350,10 +1350,9 @@ func (r *subsiteSelfOperatedRepository) SettleSelfOperatedBonusUsageAtomic(
 		bonusCharged = bonusBefore
 	}
 	bonusCharged = service.QuantizeUsageBillingAmount(bonusCharged)
-	// Align owner service fee proportionally when bonus balance truncates billed amount.
-	if input.BilledAmount > 0 && bonusCharged < input.BilledAmount && ownerFee > 0 {
-		ownerFee = service.QuantizeUsageBillingAmount(ownerFee * (bonusCharged / input.BilledAmount))
-	}
+	// Do not shrink ownerFee when user bonus balance truncates bonusCharged:
+	// the upstream request has already been served through the platform gateway, so the owner
+	// must still pay the full platform base-cost service fee floor.
 	bonusAfter := service.QuantizeUsageBillingAmount(math.Max(0, bonusBefore-bonusCharged))
 
 	var groupPtr *int64

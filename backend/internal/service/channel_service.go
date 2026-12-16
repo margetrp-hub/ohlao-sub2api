@@ -1083,6 +1083,17 @@ func (s *ChannelService) checkGroupConflicts(ctx context.Context, channelID int6
 	if len(groupIDs) == 0 {
 		return nil
 	}
+	if s.groupRepo != nil {
+		for _, gid := range groupIDs {
+			grp, gErr := s.groupRepo.GetByIDLite(ctx, gid)
+			if gErr == nil && grp != nil && grp.IsSelfOperated() {
+				return infraerrors.BadRequest(
+					"SELF_OPERATED_GROUP_NOT_BINDABLE",
+					"self-operated subsite groups cannot be bound to main-site channels",
+				)
+			}
+		}
+	}
 	conflicting, err := s.repo.GetGroupsInOtherChannels(ctx, channelID, groupIDs)
 	if err != nil {
 		return fmt.Errorf("check group conflicts: %w", err)

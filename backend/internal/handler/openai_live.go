@@ -253,9 +253,13 @@ func (h *OpenAIGatewayHandler) LiveSideband(c *gin.Context) {
 }
 
 func liveEnabledForAPIKey(apiKey *service.APIKey) bool {
-	return apiKey != nil &&
-		apiKey.Group != nil &&
-		!apiKey.Group.IsSelfOperated() &&
-		(apiKey.Group.Platform == service.PlatformOpenAI || apiKey.Group.Platform == service.PlatformComposite) &&
+	if apiKey == nil || apiKey.Group == nil || apiKey.Group.IsSelfOperated() {
+		return false
+	}
+	// OpenAI Live 尚未接入实际扣费闭环（finalizeLiveCall 记账为 0），严禁向分站分销用户开放白嫖。
+	if apiKey.User != nil && apiKey.User.SubsiteID != nil && *apiKey.User.SubsiteID > 0 {
+		return false
+	}
+	return (apiKey.Group.Platform == service.PlatformOpenAI || apiKey.Group.Platform == service.PlatformComposite) &&
 		apiKey.Group.AllowLive
 }

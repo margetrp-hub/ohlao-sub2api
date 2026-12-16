@@ -593,6 +593,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		NativeCompactionV2:       input.NativeCompactionV2,
 	}
 	isVideoUsage := isGrokVideoUsageResult(result, billingModels)
+	isSeedanceVideo := isSeedanceVideoUsageResult(result, billingModels)
 	if isVideoUsage {
 		usageLog.VideoCount = result.VideoCount
 		usageLog.VideoResolution = optionalTrimmedStringPtr(NormalizeVideoBillingResolutionOrDefault(result.VideoResolution))
@@ -610,9 +611,14 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		usageLog.ActualCost = cost.ActualCost
 		usageLog.LongContextBillingApplied = cost.LongContextBillingApplied
 	}
-	if isVideoUsage && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+	appliedVideoRate := (isVideoUsage && (cost == nil || cost.BillingMode != string(BillingModeToken))) ||
+		(isSeedanceVideo && apiKey.Group != nil && apiKey.Group.VideoRateIndependent)
+	appliedImageRate := !appliedVideoRate &&
+		((result.ImageCount > 0 && (cost == nil || cost.BillingMode != string(BillingModeToken))) ||
+			((result.ImageCount > 0 || tokens.ImageOutputTokens > 0) && apiKey.Group != nil && apiKey.Group.ImageRateIndependent && imageMultiplier > multiplier))
+	if appliedVideoRate {
 		usageLog.RateMultiplier = videoMultiplier
-	} else if result.ImageCount > 0 && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+	} else if appliedImageRate {
 		usageLog.RateMultiplier = imageMultiplier
 	} else {
 		usageLog.RateMultiplier = multiplier
@@ -681,9 +687,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	}
 
 	commissionSnap := subsiteRes
-	if isVideoUsage && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+	if appliedVideoRate {
 		commissionSnap = subsiteCommissionSnapshotForBilling(subsiteRes, apiKey.Group, string(BillingModeVideo), videoMultiplier)
-	} else if (result.ImageCount > 0 || (cost != nil && cost.BillingMode == string(BillingModeImage))) && (cost == nil || cost.BillingMode != string(BillingModeToken)) {
+	} else if appliedImageRate {
 		commissionSnap = subsiteCommissionSnapshotForBilling(subsiteRes, apiKey.Group, string(BillingModeImage), imageMultiplier)
 	}
 
@@ -783,7 +789,9 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 		return s.billingService.CalculateWebSearchCost(result.WebSearchCalls, webSearchPricePerCallFromAPIKey(apiKey), webSearchMultiplier), nil
 	}
 	if isGrokVideoUsageResult(result, billingModels) {
-		if resolved := s.resolveOpenAIChannelPricing(ctx, billingModel, apiKey); resolved == nil || resolved.Mode != BillingModeToken {
+		resolved := s.resolveOpenAIChannelPricing(ctx, billingModel, apiKey)
+		// 若渠道/分组为 token 价卡但上游未返回任何 token（如命中通配 "*" 卡），禁止落入 $0 计费。
+		if resolved == nil || resolved.Mode != BillingModeToken || usageTokensZero(tokens) {
 			return s.calculateOpenAIVideoCost(ctx, billingModel, apiKey, result, videoMultiplier), nil
 		}
 	}
@@ -804,16 +812,28 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 
 	if result != nil && result.ImageCount > 0 {
 		// 分组显式开启按张计费且来自图片端点时强制走图片计费；否则渠道 token 定价优先。
-		// 混合的 Responses/Chat/WS 请求即使产出了图片，也不能因开关丢失文本 token 费用。
+		// 混合的 Responses/Chat/WS 请求即使产出了图片，也不能因开关丢失文本 token 费用；
+		// 但若上游无 token 返回（如命中通配 "*" token 卡），必须回退按张计费，防止免费出图。
 		if imageCountBillingApplies(apiKey, result.ImageEndpoint) {
 			return s.calculateOpenAIImageCost(ctx, billingModel, apiKey, result, imageMultiplier), nil
 		}
-		if resolved := s.resolveOpenAIChannelPricing(ctx, billingModel, apiKey); resolved == nil || resolved.Mode != BillingModeToken {
+		resolved := s.resolveOpenAIChannelPricing(ctx, billingModel, apiKey)
+		if resolved == nil || resolved.Mode != BillingModeToken || usageTokensZero(tokens) {
 			return s.calculateOpenAIImageCost(ctx, billingModel, apiKey, result, imageMultiplier), nil
 		}
 	}
 
 	// Token path (optional search surcharge is additive — never replaces token cost).
+	// 若 Seedance 视频走 token 结算且分组开启了独立视频倍率，或生图请求（含混合端点/token 模式生图）
+	// 开启了更高的独立生图倍率，必须套用对应的独立媒体倍率，防止被低文本倍率绕过击穿。
+	effectiveTokenRate := multiplier
+	if isSeedanceVideoUsageResult(result, billingModels) && apiKey != nil && apiKey.Group != nil && apiKey.Group.VideoRateIndependent {
+		effectiveTokenRate = videoMultiplier
+	} else if result != nil && (result.ImageCount > 0 || tokens.ImageOutputTokens > 0) &&
+		apiKey != nil && apiKey.Group != nil && apiKey.Group.ImageRateIndependent && imageMultiplier > effectiveTokenRate {
+		effectiveTokenRate = imageMultiplier
+	}
+
 	var tokenCost *CostBreakdown
 	var lastErr error
 	if len(billingModels) > 0 && billingModel != "" {
@@ -826,7 +846,7 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 				ctx,
 				apiKey,
 				candidate,
-				multiplier,
+				effectiveTokenRate,
 				pricingAt,
 				tokens,
 				serviceTier,
@@ -888,6 +908,37 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 
 func isGrokVideoBillingModel(model string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "grok-imagine-video")
+}
+
+func usageTokensZero(t UsageTokens) bool {
+	return t.InputTokens <= 0 &&
+		t.OutputTokens <= 0 &&
+		t.CacheCreationTokens <= 0 &&
+		t.CacheReadTokens <= 0 &&
+		t.CacheCreation5mTokens <= 0 &&
+		t.CacheCreation1hTokens <= 0 &&
+		t.CacheCreation30mTokens <= 0 &&
+		t.CacheCreation12hTokens <= 0 &&
+		t.ImageInputTokens <= 0 &&
+		t.ImageCacheReadTokens <= 0 &&
+		t.ImageOutputTokens <= 0
+}
+
+func isSeedanceVideoUsageResult(result *OpenAIForwardResult, billingModels []string) bool {
+	if result == nil {
+		return false
+	}
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(result.ResponseID)), "seedance:") {
+		return true
+	}
+	candidates := append([]string{}, billingModels...)
+	candidates = append(candidates, result.BillingModel, result.Model, result.UpstreamModel)
+	for _, c := range candidates {
+		if strings.Contains(strings.ToLower(strings.TrimSpace(c)), "seedance") {
+			return true
+		}
+	}
+	return false
 }
 
 func isGrokVideoUsageResult(result *OpenAIForwardResult, billingModels []string) bool {

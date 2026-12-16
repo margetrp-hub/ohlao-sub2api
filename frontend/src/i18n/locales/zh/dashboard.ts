@@ -674,6 +674,8 @@ export default {
     publicTooltip: '对所有用户公开的分组',
     selfOperatedBonus: '自营 · 赠金专用',
     selfOperatedBalance: '自营 · 主站余额',
+    imageRateBadge: '生图 {rate}x',
+    videoRateBadge: '视频 {rate}x',
     columns: {
       name: '渠道名',
       description: '描述',

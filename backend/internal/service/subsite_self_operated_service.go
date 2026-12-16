@@ -342,11 +342,12 @@ func (s *SubsiteSelfOperatedService) resolveEffectiveFeeRates(ctx context.Contex
 		if subsite.SelfOperatedBonusBaseFeeRate != nil {
 			bonusBaseFeeRate = *subsite.SelfOperatedBonusBaseFeeRate
 		}
-		// P0-4 防套利：hybrid 充值返佣与自营 balance_only 分成叠加时，平台有效扣点不得低于充值返佣比例，
-		// 否则站长可通过“小号充值拿返佣 + 自营 mock 上游拿 96% 分成”无风险净套利。
+		// P0-4 防套利：hybrid 充值返佣与自营 balance_only 分成叠加时，平台需在基础自营服务费之上
+		// 叠加充值返佣比例（balanceFeeRate + rebateRate），否则站长已先拿 R% 充值返佣，若仅取 max(4%, R%)
+		// 会让平台实收服务费被返佣吃穿（甚至归零）。
 		if s != nil && s.subsiteSvc != nil {
-			if rebateRate := s.subsiteSvc.EffectiveInviteRebateRatePercent(ctx, subsite) / 100.0; rebateRate > balanceFeeRate {
-				balanceFeeRate = math.Min(1.0, rebateRate)
+			if rebateRate := s.subsiteSvc.EffectiveInviteRebateRatePercent(ctx, subsite) / 100.0; rebateRate > 0 {
+				balanceFeeRate = math.Min(1.0, balanceFeeRate+rebateRate)
 			}
 		}
 	}
@@ -500,7 +501,7 @@ func (s *SubsiteSelfOperatedService) IsSelfOperatedGroupAvailableForUser(ctx con
 func (s *SubsiteSelfOperatedService) EstimateSelfOperatedBonusOwnerFeeFunding(
 	ctx context.Context,
 	subsiteID int64,
-	estimatedBilled float64,
+	estimatedBilled, estimatedBaseCost float64,
 ) (availableFunds float64, estimatedFee float64, hasDebt bool, err error) {
 	if s == nil || s.selfRepo == nil || subsiteID <= 0 {
 		return 0, 0, false, nil
@@ -526,11 +527,12 @@ func (s *SubsiteSelfOperatedService) EstimateSelfOperatedBonusOwnerFeeFunding(
 		return 0, 0, true, nil
 	}
 	balFeeRate, bonusFeeRate := s.resolveEffectiveFeeRates(ctx, sub)
-	maxRate := math.Max(balFeeRate, bonusFeeRate)
-	if maxRate <= 0 {
-		maxRate = SubsiteDefaultSelfOperatedBalanceFeeRate
-	}
-	feeEst := QuantizeUsageBillingAmount(math.Max(0, estimatedBilled) * maxRate)
+	feeEst := ComputeSelfOperatedBonusOwnerFee(
+		math.Max(0, estimatedBaseCost),
+		math.Max(0, estimatedBilled),
+		bonusFeeRate,
+		balFeeRate,
+	)
 	return math.Max(0, funding.TotalAvailableForFee), feeEst, false, nil
 }
 
@@ -1317,10 +1319,10 @@ func (s *SubsiteSelfOperatedService) CreateOwnerGroup(
 		return nil, err
 	}
 	rate := input.RateMultiplier
-	if rate <= 0 {
+	if rate == 0 {
 		rate = 1.0
 	}
-	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate > SubsiteMaxRateMultiplier {
+	if math.IsNaN(rate) || math.IsInf(rate, 0) || rate < SubsiteMinSelfOperatedRateMultiplier || rate > SubsiteMaxRateMultiplier {
 		return nil, ErrSubsiteRateOutOfRange
 	}
 	subID := subsite.ID
@@ -1380,7 +1382,7 @@ func (s *SubsiteSelfOperatedService) UpdateOwnerGroup(
 		input.Status = &st
 	}
 	if input.RateMultiplier != nil {
-		if math.IsNaN(*input.RateMultiplier) || math.IsInf(*input.RateMultiplier, 0) || *input.RateMultiplier <= 0 || *input.RateMultiplier > SubsiteMaxRateMultiplier {
+		if math.IsNaN(*input.RateMultiplier) || math.IsInf(*input.RateMultiplier, 0) || *input.RateMultiplier < SubsiteMinSelfOperatedRateMultiplier || *input.RateMultiplier > SubsiteMaxRateMultiplier {
 			return nil, ErrSubsiteRateOutOfRange
 		}
 		v := QuantizeUsageBillingAmount(*input.RateMultiplier)

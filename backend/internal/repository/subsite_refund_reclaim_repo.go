@@ -15,8 +15,12 @@ import (
 )
 
 // consumeFrozenCommissionLedgerTx marks up to `amount` of currently frozen commission ledger rows
-// as reversed (incrementing reversed_amount and transitioning fully reversed rows to 'reversed')
-// so that later ThawDueCommissionsAtomic runs never resurrect clawed-back or admin-debited frozen funds.
+// as settled (without mutating reversed_amount) when fully absorbed by cross-user clawbacks or
+// admin frozen debits. This guarantees two invariants simultaneously:
+//  1. Later ThawDueCommissionsAtomic / ForceThawCommissionsAtomic runs never resurrect clawed-back
+//     or admin-debited frozen funds (partially covered rows stay protected by the wallet-cap guard).
+//  2. The original user's un-reversed spread (`spread_amount > reversed_amount`) remains intact so
+//     if that user later triggers their own force-refund, full clawback/debt recovery still applies.
 func consumeFrozenCommissionLedgerTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -71,18 +75,18 @@ func consumeFrozenCommissionLedgerTx(
 		if take <= 0 {
 			continue
 		}
-		newRev := service.QuantizeUsageBillingAmount(r.reversedAmt + take)
-		newStatus := "frozen"
-		if newRev+1e-9 >= r.spread {
-			newRev = r.spread
-			newStatus = "reversed"
-		}
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE subsite_commission_ledger
-			SET reversed_amount = $2, status = $3
-			WHERE id = $1
-		`, r.id, newRev, newStatus); err != nil {
-			return consumed, err
+		// Only transition rows fully absorbed by the cross-user/admin debit to 'settled' so they
+		// cannot thaw later; never increment reversed_amount on another user's ledger row.
+		// Partially absorbed rows remain 'frozen' and are bounded by subsite_wallets.frozen_commission
+		// during thaw.
+		if take+1e-9 >= avail {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE subsite_commission_ledger
+				SET status = 'settled', thawed_at = COALESCE(thawed_at, NOW())
+				WHERE id = $1
+			`, r.id); err != nil {
+				return consumed, err
+			}
 		}
 		consumed = service.QuantizeUsageBillingAmount(consumed + take)
 		rem = service.QuantizeUsageBillingAmount(math.Max(0, rem-take))

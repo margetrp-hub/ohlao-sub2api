@@ -97,6 +97,7 @@ func (s *PaymentService) reverseSubsiteRebateOnRefund(ctx context.Context, p *Re
 	if totalRefund <= 0 {
 		totalRefund = p.RefundAmount
 	}
+	effectiveBalanceDeducted := roundRefund2(p.BalanceToDeduct + p.PriorBalanceDeducted)
 	err := runRebateReversalWithRetries(ctx, func() error {
 		_, rErr := s.subsiteService.HandleOrderRefundedCascade(ctx, SubsiteOrderRefundReversalInput{
 			OrderID:              p.OrderID,
@@ -104,7 +105,7 @@ func (s *PaymentService) reverseSubsiteRebateOnRefund(ctx context.Context, p *Re
 			OrderAmount:          p.Order.Amount,
 			TotalRefundAmount:    totalRefund,
 			DeltaRefundAmount:    p.RefundAmount,
-			DeltaBalanceDeducted: p.BalanceToDeduct,
+			DeltaBalanceDeducted: effectiveBalanceDeducted,
 			OrderPaidAt:          p.Order.PaidAt,
 			RefundSeq:            p.RefundSeq,
 			Reason:               p.Reason,
@@ -120,7 +121,7 @@ func (s *PaymentService) reverseSubsiteRebateOnRefund(ctx context.Context, p *Re
 		"orderAmount":     p.Order.Amount,
 		"refundAmount":    p.RefundAmount,
 		"totalRefund":     totalRefund,
-		"balanceDeducted": p.BalanceToDeduct,
+		"balanceDeducted": effectiveBalanceDeducted,
 		"refundSeq":       p.RefundSeq,
 		"error":           psErrMsg(err),
 	})

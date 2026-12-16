@@ -669,6 +669,8 @@ export default {
     publicTooltip: 'Groups open to all users',
     selfOperatedBonus: 'Self-Op · Bonus Only',
     selfOperatedBalance: 'Self-Op · Balance Only',
+    imageRateBadge: 'Image {rate}x',
+    videoRateBadge: 'Video {rate}x',
     columns: {
       name: 'Channel',
       description: 'Description',

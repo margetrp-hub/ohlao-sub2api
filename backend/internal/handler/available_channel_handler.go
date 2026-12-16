@@ -58,6 +58,10 @@ type userAvailableGroup struct {
 	Platform                string  `json:"platform"`
 	SubscriptionType        string  `json:"subscription_type"`
 	RateMultiplier          float64 `json:"rate_multiplier"`
+	ImageRateIndependent    bool    `json:"image_rate_independent,omitempty"`
+	ImageRateMultiplier     float64 `json:"image_rate_multiplier,omitempty"`
+	VideoRateIndependent    bool    `json:"video_rate_independent,omitempty"`
+	VideoRateMultiplier     float64 `json:"video_rate_multiplier,omitempty"`
 	PeakRateEnabled         bool    `json:"peak_rate_enabled"`
 	PeakStart               string  `json:"peak_start"`
 	PeakEnd                 string  `json:"peak_end"`
@@ -215,6 +219,10 @@ func buildSelfOperatedAvailableChannel(userGroups []service.Group, acceptLanguag
 			Platform:                platform,
 			SubscriptionType:        g.SubscriptionType,
 			RateMultiplier:          g.RateMultiplier,
+			ImageRateIndependent:    g.ImageRateIndependent,
+			ImageRateMultiplier:     g.ImageRateMultiplier,
+			VideoRateIndependent:    g.VideoRateIndependent,
+			VideoRateMultiplier:     g.VideoRateMultiplier,
 			PeakRateEnabled:         g.PeakRateEnabled,
 			PeakStart:               g.PeakStart,
 			PeakEnd:                 g.PeakEnd,
@@ -281,6 +289,10 @@ func applyUserAvailableGroupPresentation(groups []userAvailableGroup, userGroupM
 		if ug.RateMultiplier > 0 {
 			groups[i].RateMultiplier = ug.RateMultiplier
 		}
+		groups[i].ImageRateIndependent = ug.ImageRateIndependent
+		groups[i].ImageRateMultiplier = ug.ImageRateMultiplier
+		groups[i].VideoRateIndependent = ug.VideoRateIndependent
+		groups[i].VideoRateMultiplier = ug.VideoRateMultiplier
 	}
 }
 
@@ -366,17 +378,21 @@ func filterUserVisibleGroups(
 			continue
 		}
 		visible = append(visible, userAvailableGroup{
-			ID:                 g.ID,
-			Name:               g.Name,
-			i18n:               g.I18n,
-			Platform:           g.Platform,
-			SubscriptionType:   g.SubscriptionType,
-			RateMultiplier:     g.RateMultiplier,
-			PeakRateEnabled:    g.PeakRateEnabled,
-			PeakStart:          g.PeakStart,
-			PeakEnd:            g.PeakEnd,
-			PeakRateMultiplier: g.PeakRateMultiplier,
-			IsExclusive:        g.IsExclusive,
+			ID:                   g.ID,
+			Name:                 g.Name,
+			i18n:                 g.I18n,
+			Platform:             g.Platform,
+			SubscriptionType:     g.SubscriptionType,
+			RateMultiplier:       g.RateMultiplier,
+			ImageRateIndependent: g.ImageRateIndependent,
+			ImageRateMultiplier:  g.ImageRateMultiplier,
+			VideoRateIndependent: g.VideoRateIndependent,
+			VideoRateMultiplier:  g.VideoRateMultiplier,
+			PeakRateEnabled:      g.PeakRateEnabled,
+			PeakStart:            g.PeakStart,
+			PeakEnd:              g.PeakEnd,
+			PeakRateMultiplier:   g.PeakRateMultiplier,
+			IsExclusive:          g.IsExclusive,
 		})
 	}
 	return visible

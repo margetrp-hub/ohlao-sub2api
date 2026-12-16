@@ -120,6 +120,18 @@
                     <Icon name="clock" size="xs" class="h-3 w-3" />
                     {{ peakRateLabel(g) }}
                   </span>
+                  <span
+                    v-if="g.image_rate_independent && (g.image_rate_multiplier ?? 0) > 0"
+                    class="inline-flex items-center rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-900/20 dark:text-sky-300"
+                  >
+                    {{ t('availableChannels.imageRateBadge', { rate: g.image_rate_multiplier }) }}
+                  </span>
+                  <span
+                    v-if="g.video_rate_independent && (g.video_rate_multiplier ?? 0) > 0"
+                    class="inline-flex items-center rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/20 dark:text-violet-300"
+                  >
+                    {{ t('availableChannels.videoRateBadge', { rate: g.video_rate_multiplier }) }}
+                  </span>
                 </div>
               </div>
               <div
@@ -160,6 +172,18 @@
                   >
                     <Icon name="clock" size="xs" class="h-3 w-3" />
                     {{ peakRateLabel(g) }}
+                  </span>
+                  <span
+                    v-if="g.image_rate_independent && (g.image_rate_multiplier ?? 0) > 0"
+                    class="inline-flex items-center rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-900/20 dark:text-sky-300"
+                  >
+                    {{ t('availableChannels.imageRateBadge', { rate: g.image_rate_multiplier }) }}
+                  </span>
+                  <span
+                    v-if="g.video_rate_independent && (g.video_rate_multiplier ?? 0) > 0"
+                    class="inline-flex items-center rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/20 dark:text-violet-300"
+                  >
+                    {{ t('availableChannels.videoRateBadge', { rate: g.video_rate_multiplier }) }}
                   </span>
                 </div>
               </div>
@@ -275,6 +299,18 @@
                         <Icon name="clock" size="xs" class="h-3 w-3" />
                         {{ peakRateLabel(g) }}
                       </span>
+                      <span
+                        v-if="g.image_rate_independent && (g.image_rate_multiplier ?? 0) > 0"
+                        class="inline-flex items-center rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-900/20 dark:text-sky-300"
+                      >
+                        {{ t('availableChannels.imageRateBadge', { rate: g.image_rate_multiplier }) }}
+                      </span>
+                      <span
+                        v-if="g.video_rate_independent && (g.video_rate_multiplier ?? 0) > 0"
+                        class="inline-flex items-center rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/20 dark:text-violet-300"
+                      >
+                        {{ t('availableChannels.videoRateBadge', { rate: g.video_rate_multiplier }) }}
+                      </span>
                     </div>
                   </div>
                   <div
@@ -316,6 +352,18 @@
                       >
                         <Icon name="clock" size="xs" class="h-3 w-3" />
                         {{ peakRateLabel(g) }}
+                      </span>
+                      <span
+                        v-if="g.image_rate_independent && (g.image_rate_multiplier ?? 0) > 0"
+                        class="inline-flex items-center rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-900/20 dark:text-sky-300"
+                      >
+                        {{ t('availableChannels.imageRateBadge', { rate: g.image_rate_multiplier }) }}
+                      </span>
+                      <span
+                        v-if="g.video_rate_independent && (g.video_rate_multiplier ?? 0) > 0"
+                        class="inline-flex items-center rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/20 dark:text-violet-300"
+                      >
+                        {{ t('availableChannels.videoRateBadge', { rate: g.video_rate_multiplier }) }}
                       </span>
                     </div>
                   </div>
