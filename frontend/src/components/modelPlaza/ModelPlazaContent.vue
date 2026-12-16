@@ -56,10 +56,53 @@
       <template v-if="modelCards.length > 0">
         <div class="plaza-results-heading">
           <p>{{ t('modelPlaza.cards.modelCount', { count: modelCards.length, groups: filteredGroups.length }) }}</p>
-          <p v-if="!isBrandedJourney">{{ t('modelPlaza.cards.comparisonHint') }}</p>
+          <div class="plaza-results-controls">
+            <button
+              v-if="viewMode === 'list' && hasMultiGroupCards"
+              type="button"
+              class="plaza-view-toggle-btn"
+              :aria-pressed="expandAllGroups"
+              @click="expandAllGroups = !expandAllGroups"
+            >
+              {{ expandAllGroups ? '仅看最优档' : '展开全部分组' }}
+            </button>
+            <div v-if="journey" class="plaza-view-switch" role="group" aria-label="切换展示方式">
+              <button
+                type="button"
+                class="plaza-view-switch-btn"
+                :aria-pressed="viewMode === 'list'"
+                @click="viewMode = 'list'"
+              >
+                <List :size="13" />
+                <span>列表对比</span>
+              </button>
+              <button
+                type="button"
+                class="plaza-view-switch-btn"
+                :aria-pressed="viewMode === 'card'"
+                @click="viewMode = 'card'"
+              >
+                <LayoutGrid :size="13" />
+                <span>卡片</span>
+              </button>
+            </div>
+            <p v-if="!isBrandedJourney">{{ t('modelPlaza.cards.comparisonHint') }}</p>
+          </div>
         </div>
         <div class="plaza-browse-layout" :class="{ 'plaza-has-selection': selectedCard }">
-          <div class="plaza-model-grid">
+          <PlazaModelComparisonTable
+            v-if="viewMode === 'list'"
+            :cards="modelCards.slice(0, visibleCount)"
+            :external-comparison="externalComparison"
+            :comparison-keys="comparisonKeys"
+            :selected-name="selectedName"
+            :detail-id="externalComparison ? 'pearl-model-comparison' : detailId"
+            :expand-all="expandAllGroups"
+            @select="(card, event) => externalComparison ? $emit('compare', card) : openComparison(card.name, event)"
+            @inspect="(card, event) => $emit('inspect', card, event)"
+            @connect="connectOffer"
+          />
+          <div v-else class="plaza-model-grid">
             <PlazaModelCard v-for="(card, index) in modelCards.slice(0, visibleCount)" :key="card.name" :card="card" :compact="journey" :hide-rate-note="isBrandedJourney" :sequence="isBrandedJourney ? index + 1 : undefined" :selected="externalComparison ? card.offers.every(offer => comparisonKeys.includes(offer.key)) : selectedName === card.name" :detail-id="externalComparison ? 'pearl-model-comparison' : detailId" :add-to-comparison="externalComparison" @select="externalComparison ? $emit('compare', card) : openComparison(card.name, $event)" @inspect="$emit('inspect', card, $event)" />
           </div>
           <aside v-if="selectedCard" :id="detailId" ref="comparisonPanel" tabindex="-1" class="plaza-comparison-panel" :aria-label="t('modelJourney.comparisonFor', { model: selectedCard.name })" @keydown.esc.stop="closeComparison">
@@ -69,7 +112,7 @@
           </aside>
         </div>
         <div v-if="visibleCount < modelCards.length" class="flex justify-center">
-          <component :is="journey ? OhlAction : 'button'" type="button" variant="secondary" :class="journey ? '' : 'btn btn-secondary'" @click="visibleCount += 24">{{ t('modelPlaza.cards.moreModels') }}</component>
+          <component :is="journey ? OhlAction : 'button'" type="button" variant="secondary" class="plaza-more-models-btn" :class="journey ? '' : 'btn btn-secondary'" @click="visibleCount += 24">{{ t('modelPlaza.cards.moreModels') }}</component>
         </div>
       </template>
       <div
@@ -91,10 +134,12 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import { LayoutGrid, List } from '@lucide/vue'
 import Icon from '@/components/icons/Icon.vue'
 import OhlAction from '@/components/theme/OhlAction.vue'
 import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaModelCard from './PlazaModelCard.vue'
+import PlazaModelComparisonTable from './PlazaModelComparisonTable.vue'
 import { aggregateModelCards, modelRate, type ModelCard, type ModelOffer } from './modelCards'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
 import { useAuthStore } from '@/stores/auth'
@@ -123,6 +168,8 @@ const selectedGroupId = ref<number | 'all'>('all')
 const selectedRate = ref<number | 'all'>('all')
 const searchQuery = ref('')
 const visibleCount = ref(24)
+const viewMode = ref<'list' | 'card'>(props.journey ? 'list' : 'card')
+const expandAllGroups = ref(false)
 const selectedName = ref<string | null>(null)
 const comparisonPanel = ref<HTMLElement | null>(null)
 const detailId = 'plaza-offer-comparison'
@@ -216,6 +263,7 @@ const filteredGroups = computed(() => {
 })
 
 const modelCards = computed(() => aggregateModelCards(filteredGroups.value))
+const hasMultiGroupCards = computed(() => modelCards.value.some((card) => card.offers.length > 1))
 const selectedCard = computed(() => props.journey ? modelCards.value.find((card) => card.name === selectedName.value) : undefined)
 watch(modelCards, (cards) => { if (!cards.some((card) => card.name === selectedName.value)) selectedName.value = null })
 watch([selectedPlatform, selectedGroupId, selectedRate, searchQuery], () => { visibleCount.value = 24; selectedName.value = null })
@@ -237,8 +285,14 @@ watch([selectedPlatform, selectedGroupId, selectedRate, searchQuery], () => { vi
 @media (max-width: 760px) { .plaza-browse-layout.plaza-has-selection { grid-template-columns: minmax(0, 1fr); } .plaza-comparison-panel { position: static; grid-row: 1; } }
 
 .plaza-model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 18px; align-items: start; }
-.plaza-results-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; font-size: 12px; color: var(--theme-text-secondary, #64748b); }
+.plaza-results-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; font-size: 12px; color: var(--theme-text-secondary, #64748b); }
 .plaza-results-heading p:first-child { font-weight: 650; }
+.plaza-results-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plaza-view-toggle-btn { padding: 5px 10px; border: 1px solid var(--theme-border, #e2e8f0); border-radius: 8px; background: var(--theme-surface, #fff); color: var(--theme-text-secondary, #64748b); font-size: 11.5px; font-weight: 550; cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease; }
+.plaza-view-toggle-btn:hover, .plaza-view-toggle-btn[aria-pressed='true'] { border-color: var(--theme-accent, #0b66e4); color: var(--theme-accent, #0b66e4); background: color-mix(in srgb, var(--theme-accent, #0b66e4) 8%, var(--theme-surface, #fff)); }
+.plaza-view-switch { display: inline-flex; padding: 2px; border: 1px solid var(--theme-border, #e2e8f0); border-radius: 9px; background: var(--theme-surface-soft, #f8fafc); gap: 2px; }
+.plaza-view-switch-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--theme-text-secondary, #64748b); font-size: 11.5px; font-weight: 550; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
+.plaza-view-switch-btn[aria-pressed='true'] { background: var(--theme-surface, #fff); color: var(--theme-text, #111827); font-weight: 620; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
 .dark .plaza-results-heading { color: var(--theme-text-secondary, #b6c2d3); }
 .plaza-description {
   line-height: 1.7;

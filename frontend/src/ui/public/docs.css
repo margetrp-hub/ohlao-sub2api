@@ -21,3 +21,119 @@
 .oh-doc-download-text strong{font-weight:600;line-height:1.3}
 .oh-doc-download-text small{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;opacity:.82}
 @media(prefers-reduced-motion:reduce){.oh-doc-sidebar nav a,.oh-doc-endpoint-tabs button,.oh-doc-base-copy,.oh-doc-download-btn{transition:none}.oh-doc-sidebar nav a:hover,.oh-doc-base-copy:hover,.oh-doc-download-btn:hover{transform:none}}
+
+/* Unified Subsite Docs styling: harmonizes with subsite home theme & AI-Design-System palette */
+.oh-site.is-subsite-shell .oh-doc-sidebar {
+  border-radius: var(--sh-radius-panel, 16px);
+  border: var(--sh-border-width, 1px) solid var(--sh-border);
+  background: var(--sh-surface);
+  box-shadow: var(--sh-shadow);
+  top: 86px;
+  max-height: calc(100dvh - 106px);
+}
+.oh-site.is-subsite-shell .oh-doc-toc {
+  top: 86px;
+  max-height: calc(100dvh - 106px);
+}
+.oh-site.is-subsite-shell .oh-doc-search {
+  border-bottom-color: var(--sh-border);
+}
+.oh-site.is-subsite-shell .oh-doc-sidebar nav a {
+  border-radius: 8px;
+  border-left: 0;
+  color: var(--sh-muted);
+}
+.oh-site.is-subsite-shell .oh-doc-sidebar nav a:hover {
+  color: var(--sh-text);
+  background: var(--sh-surface-soft);
+}
+.oh-site.is-subsite-shell .oh-doc-sidebar nav a[aria-current='page'] {
+  background: var(--sh-accent-soft);
+  color: var(--sh-accent);
+  font-weight: 600;
+}
+.oh-site.is-subsite-shell .oh-doc-article {
+  border-radius: var(--sh-radius-panel, 16px);
+  border: var(--sh-border-width, 1px) solid var(--sh-border);
+  background: var(--sh-surface);
+  box-shadow: var(--sh-shadow);
+}
+.oh-site.is-subsite-shell .oh-doc-heading {
+  border-bottom-color: var(--sh-border);
+}
+.oh-site.is-subsite-shell .oh-doc-base {
+  border-radius: var(--sh-radius-control, 10px);
+  border: 1px solid color-mix(in srgb, var(--sh-accent) 26%, var(--sh-border));
+  background: color-mix(in srgb, var(--sh-accent) 7%, var(--sh-surface-soft));
+  color: var(--sh-text);
+}
+.oh-site.is-subsite-shell .oh-doc-base span {
+  color: var(--sh-accent);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.oh-site.is-subsite-shell .oh-doc-base code {
+  color: var(--sh-text);
+  font-weight: 550;
+}
+.oh-site.is-subsite-shell .oh-doc-base-copy {
+  border-color: var(--sh-border);
+  background: var(--sh-surface);
+  color: var(--sh-text);
+}
+.oh-site.is-subsite-shell .oh-doc-base-copy:hover {
+  border-color: color-mix(in srgb, var(--sh-accent) 45%, var(--sh-border));
+  color: var(--sh-accent);
+}
+.oh-site.is-subsite-shell .oh-doc-code {
+  border-radius: var(--sh-radius-control, 10px);
+  border-color: color-mix(in srgb, var(--sh-border) 80%, #1e293b);
+  overflow: hidden;
+}
+.oh-site.is-subsite-shell .oh-doc-code-tabs button[aria-pressed='true'] {
+  background: var(--sh-accent);
+  color: #ffffff;
+  border-radius: 6px;
+}
+.oh-site.is-subsite-shell .oh-doc-table-wrap {
+  border-radius: var(--sh-radius-control, 10px);
+  border-color: var(--sh-border);
+}
+.oh-site.is-subsite-shell .oh-doc-table-wrap th {
+  background: var(--sh-surface-soft);
+  color: var(--sh-text);
+}
+.oh-site.is-subsite-shell .oh-doc-table-wrap td {
+  border-top-color: var(--sh-border);
+}
+.oh-site.is-subsite-shell .oh-doc-links a {
+  border-bottom-color: var(--sh-accent);
+  color: var(--sh-accent);
+}
+.oh-site.is-subsite-shell .oh-doc-pagination {
+  border-top-color: var(--sh-border);
+}
+.oh-site.is-subsite-shell .oh-doc-download-btn {
+  border-radius: var(--sh-radius-control, 10px);
+  border: 1px solid var(--sh-border);
+  box-shadow: none;
+  background: var(--sh-surface-soft);
+  color: var(--sh-text);
+}
+.oh-site.is-subsite-shell .oh-doc-download-btn.is-primary {
+  background: var(--sh-accent);
+  border-color: var(--sh-accent);
+  color: #ffffff;
+}
+.oh-site.is-subsite-shell .oh-doc-locale-note {
+  border-left-color: var(--sh-accent);
+  background: var(--sh-accent-soft);
+  border-radius: 0 8px 8px 0;
+}
+.oh-site.is-subsite-shell .oh-doc-mobile button,
+.oh-site.is-subsite-shell .oh-doc-mobile select {
+  border-radius: var(--sh-radius-control, 10px);
+  border-color: var(--sh-border);
+  background: var(--sh-surface);
+  color: var(--sh-text);
+}

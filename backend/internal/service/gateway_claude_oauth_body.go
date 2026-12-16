@@ -344,7 +344,7 @@ func (s *GatewayService) buildOAuthMetadataUserID(parsed *ParsedRequest, account
 
 	// session_id 用"会话级稳定种子"派生（账号 + 客户端区分因子 + 首条 user 文本）：
 	// 随对话在尾部追加 messages 时保持不变，贴近真实 CC 进程级稳定的 session_id。
-	// 不复用 GenerateSessionHash —— 后者是粘性路由键、按设计逐轮变化（见其测试）。
+	// 不复用 GenerateSessionHash —— 后者是粘性路由键，取材（请求上下文 + 首条消息）与此处不同。
 	var firstUserText string
 	if parsed.Body != nil {
 		firstUserText = extractFirstUserText(parsed.Body.Bytes())
@@ -488,7 +488,7 @@ func (s *GatewayService) buildOAuthMetadataUserIDFromBody(
 // 无法恢复该值，这里用"会话内不变的锚点"近似：账号 ID + 客户端区分因子 + 首条 user 消息文本。
 // 对话在尾部追加 messages 时这三者都不变，因此 generateSessionUUID(seed) 跨轮稳定。
 //
-// 注意：粘性路由键 GenerateSessionHash 按设计逐轮变化（见其测试），本函数与之独立、互不影响。
+// 注意：粘性路由键 GenerateSessionHash 的取材与本函数不同，本函数与之独立、互不影响。
 // accountID 恒存在，故 seed 永不为空 —— 输出始终是确定性 UUID，而非随机值。
 func buildStableSessionSeed(accountID int64, clientDiscriminator, firstUserText string) string {
 	var b strings.Builder
@@ -1250,37 +1250,40 @@ func injectAnthropicCacheControlTTL1h(body []byte) []byte {
 // its full, partial-from and partial-up-to variants, and no other prompt it sends.
 const claudeCodeCompactPreamble = "CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.\n\n"
 
-// isClaudeCodeCompactionRequest reports whether the last user message is a compact
-// prompt. When auto-compaction fires during a tool loop the prompt arrives as a text
-// block merged into the user message that carries the tool_result.
+// isClaudeCodeCompactionRequest checks the last user message and any system
+// messages after it. During a tool loop the compact prompt can be merged with
+// the tool_result or sent separately in a trailing system message.
 func isClaudeCodeCompactionRequest(body []byte) bool {
-	return claudeLastUserTextHasPrefix(body, claudeCodeCompactPreamble)
-}
-
-// claudeLastUserTextHasPrefix reports whether a text block (or the string content) of
-// the last user message starts with any of prefixes.
-func claudeLastUserTextHasPrefix(body []byte, prefixes ...string) bool {
-	hasPrefix := func(s string) bool {
-		for _, p := range prefixes {
-			if strings.HasPrefix(s, p) {
-				return true
-			}
-		}
-		return false
-	}
-	var last gjson.Result
+	var closing []gjson.Result
 	gjson.GetBytes(body, "messages").ForEach(func(_, msg gjson.Result) bool {
-		if msg.Get("role").String() == "user" {
-			last = msg.Get("content")
+		switch msg.Get("role").String() {
+		case "user":
+			closing = append(closing[:0], msg.Get("content"))
+		case "system":
+			if len(closing) > 0 {
+				content := msg.Get("content")
+				if content.Type == gjson.String || content.IsArray() {
+					closing = append(closing, content)
+				}
+			}
 		}
 		return true
 	})
-	if last.Type == gjson.String {
-		return hasPrefix(last.Str)
+	for _, content := range closing {
+		if claudeContentHasCompactPrompt(content) {
+			return true
+		}
+	}
+	return false
+}
+
+func claudeContentHasCompactPrompt(content gjson.Result) bool {
+	if content.Type == gjson.String {
+		return strings.HasPrefix(content.Str, claudeCodeCompactPreamble)
 	}
 	found := false
-	last.ForEach(func(_, block gjson.Result) bool {
-		found = block.Get("type").String() == "text" && hasPrefix(block.Get("text").String())
+	content.ForEach(func(_, block gjson.Result) bool {
+		found = block.Get("type").String() == "text" && strings.HasPrefix(block.Get("text").String(), claudeCodeCompactPreamble)
 		return !found
 	})
 	return found
