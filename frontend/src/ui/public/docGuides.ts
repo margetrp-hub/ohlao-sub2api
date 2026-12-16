@@ -452,6 +452,40 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
       verify,
     ] },
     ...assistantPage,
+    { id: 'mobile-clients', category: '手机端', title: '手机端 App 接入（iOS / Android）', description: 'Kelivo、RikkaHub、OpenCat、ChatBox Mobile 与 Pal Chat 等移动端客户端的一站式 Base URL 与模型配置指南。', sections: [
+      section('overview', '推荐客户端与协议速查', [
+        '手机端聊天 App 普遍支持自定义 OpenAI / Anthropic / Gemini 兼容服务商。使用本站一把应用密钥即可同时在多款手机客户端与桌面端共享余额和分组权限。',
+      ], {
+        table: {
+          headers: ['客户端', '平台', '推荐协议', 'Base URL 填法'],
+          rows: [
+            ['Kelivo', 'iOS / Android', 'OpenAI / Anthropic / Gemini', 'OpenAI 填 `' + base + '/v1`；Anthropic 填 `' + base + '`'],
+            ['RikkaHub', 'Android', 'OpenAI / Anthropic / Gemini', '按对应协议填入 `' + base + '/v1` 或 `' + base + '`'],
+            ['OpenCat', 'iOS / macOS', 'OpenAI / Claude', '自定义 Host 填 `' + base + '/v1` 并手动拉取或添加模型 ID'],
+            ['ChatBox Mobile', 'iOS / Android', 'OpenAI Compatible / Claude', 'API 域名填 `' + base + '/v1`，粘贴本站应用密钥'],
+            ['Pal Chat', 'iOS', 'OpenAI Compatible', '在 Custom Provider 填入 `' + base + '/v1` 与 API Key'],
+          ],
+        },
+      }),
+      section('steps', '三步完成手机端接入', [], {
+        steps: [
+          '在控制台「API 密钥」为手机端单独创建一个密钥（例如命名为 `mobile-daily`），绑定常用对话与多模态分组，方便随时单独停用或查看用量。',
+          '打开手机端 App 的「模型服务商 / 自定义接口」设置，选择对应协议并填写 Base URL（OpenAI 协议填 `' + base + '/v1`，Anthropic 原生协议填 `' + base + '`），粘贴刚创建的密钥。',
+          '点击「获取模型列表」或手动填入模型广场中的精确模型 ID，先发一条简短消息并在控制台「使用记录」确认命中分组与响应速度。',
+        ],
+      }),
+      section('tips', '移动端实用建议', [
+        '若客户端自带「自动补全 `/v1`」开关，请核对预览请求路径确保最终为 `' + base + '/v1/chat/completions` 或 `' + base + '/v1/messages`，避免出现重复路径。',
+        '移动网络切换（Wi-Fi ↔ 5G）时流式回复偶发中断属于正常现象，本站服务端已做连接容错，重新发起即可，切勿在短时间内连续重复提交图像或视频生成任务。',
+      ], {
+        links: [
+          { label: '去控制台创建手机端密钥', to: '/keys' },
+          { label: '查看模型广场与精确模型 ID', to: '/catalog' },
+          link('Agent 与全端配置指南', 'agent-setup'),
+        ],
+      }),
+      verify,
+    ] },
     { id: 'cherry-studio', category: '工具教程', title: 'Cherry Studio', description: '添加本站服务商、同步模型并开始对话。', sections: [
       section('setup', '添加服务商', [], { steps: [
         '进入设置 → 模型服务，添加自定义服务商，名称可填“OH LAO”。',

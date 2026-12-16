@@ -238,7 +238,7 @@ export const LEGACY_PALETTE_MAP: Readonly<Record<string, PearlPalette>> = {
   'yellow-violet': 'black-gold',
   workspace: 'cobalt',
   warm: 'vermilion',
-  default: 'liquid-glass',
+  default: 'vermilion',
 }
 
 export const LEGACY_FONT_MAP: Readonly<Record<string, PearlFontStyle>> = {
@@ -248,14 +248,14 @@ export const LEGACY_FONT_MAP: Readonly<Record<string, PearlFontStyle>> = {
 }
 
 export function resolvePearlPalette(value?: string | null): PearlPalette {
-  if (!value) return 'liquid-glass'
+  if (!value) return 'vermilion'
   if (pearlPalettes.some((p) => p.id === value)) return value as PearlPalette
-  return LEGACY_PALETTE_MAP[value] ?? 'liquid-glass'
+  return LEGACY_PALETTE_MAP[value] ?? 'vermilion'
 }
 
 export function resolvePearlDesign(value?: string | null): PearlDesign {
   if (value && CANONICAL_DESIGN_SET.has(value)) return value as PearlDesign
-  return 'glass'
+  return 'atelier'
 }
 
 export function resolvePearlDensity(value?: string | null): PearlDensity {
@@ -283,8 +283,8 @@ export function resolvePearlFont(value?: string | null): PearlFontStyle {
   return LEGACY_FONT_MAP[value] ?? 'geist'
 }
 
-export const pearlPalette = ref<PearlPalette>('liquid-glass')
-export const pearlDesign = ref<PearlDesign>('glass')
+export const pearlPalette = ref<PearlPalette>('vermilion')
+export const pearlDesign = ref<PearlDesign>('atelier')
 export const pearlPack = ref<string>('')
 export const PEARL_DEFAULT_FONT_PX = 15
 const PEARL_DESIGN_FONT_PX = 13
@@ -347,7 +347,7 @@ export function getSiteDefaultPalette(override?: { isSubsite?: boolean; palette?
   const isSubsite = override?.isSubsite ?? Boolean(cfg.is_subsite)
   const raw = override?.palette !== undefined ? override.palette : cfg.subsite_default_theme_palette
   if (isSubsite && isKnownPearlPalette(raw)) return raw
-  return 'liquid-glass'
+  return 'vermilion'
 }
 
 export function getSiteDefaultDark(override?: { isSubsite?: boolean; mode?: string | null }): boolean {
@@ -425,6 +425,8 @@ export function setPearlDesign(value: string, event?: MouseEvent) {
   pearlDesign.value = next
   pearlPack.value = ''
   save('ohlao:pearl:design', next)
+  save(PALETTE_CUSTOM_KEY, '1')
+  removeKey(PALETTE_AUTO_DEFAULT_KEY)
   removeKey('ohlao:pearl:pack')
   if (event && previous === next) return
   transitionPearlAppearance(applyAppearance, event)
@@ -501,14 +503,14 @@ export function resetPearlAppearance() {
   const defaultPalette = getSiteDefaultPalette()
   const defaultDark = getSiteDefaultDark()
   pearlPalette.value = defaultPalette
-  pearlDesign.value = 'glass'
+  pearlDesign.value = 'atelier'
   pearlPack.value = ''
   pearlDark.value = defaultDark
   pearlDensity.value = 'comfortable'
   pearlDecoration.value = 'auto'
   pearlFont.value = 'geist'
   save('ohlao:pearl:palette', defaultPalette)
-  save('ohlao:pearl:design', 'glass')
+  save('ohlao:pearl:design', 'atelier')
   removeKey('ohlao:pearl:pack')
   const cfg = readInjectedSubsiteTheme()
   if (cfg.is_subsite && cfg.subsite_default_theme_mode) {
@@ -553,19 +555,26 @@ export function applySiteDefaultAppearanceIfUnset(isSubsite: boolean, palette?: 
 
 export function initializePearlAppearance() {
   const savedPalette = read('ohlao:pearl:palette')
+  const savedDesign = read('ohlao:pearl:design')
   const savedTheme = read('theme')
+  const paletteCustom = read(PALETTE_CUSTOM_KEY) === '1'
+  const paletteAutoDefault = read(PALETTE_AUTO_DEFAULT_KEY) === '1'
+  const shouldAdoptSiteDefault =
+    !savedPalette || (!paletteCustom && paletteAutoDefault && savedPalette === 'liquid-glass')
   document.documentElement.dataset.uiTheme = 'pearl'
   document.documentElement.classList.remove('ohlao-theme-active')
   // The accepted material is now Pearl itself; old preview choices have no effect.
   delete document.documentElement.dataset.pearlMaterial
-  if (savedPalette) {
-    pearlPalette.value = resolvePearlPalette(savedPalette)
-  } else {
+  if (shouldAdoptSiteDefault) {
     pearlPalette.value = getSiteDefaultPalette()
+    pearlDesign.value = 'atelier'
     save(PALETTE_AUTO_DEFAULT_KEY, '1')
+    save('ohlao:pearl:design', 'atelier')
+  } else {
+    pearlPalette.value = resolvePearlPalette(savedPalette)
+    pearlDesign.value = resolvePearlDesign(savedDesign)
   }
   save('ohlao:pearl:palette', pearlPalette.value)
-  pearlDesign.value = resolvePearlDesign(read('ohlao:pearl:design'))
   pearlPack.value = read('ohlao:pearl:pack') || ''
   pearlDensity.value = resolvePearlDensity(read('ohlao:pearl:density'))
   pearlDecoration.value = resolvePearlDecoration(read('ohlao:pearl:decoration'))

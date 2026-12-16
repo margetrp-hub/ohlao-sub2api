@@ -444,7 +444,11 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
   color: var(--ql-signal);
   font-size: 26px;
   font-weight: 400;
-  margin-left: -4px;
+  margin-left: 1px;
+}
+
+.oh-site.oh-site-main-ql .oh-paper-corner {
+  opacity: 0.34;
 }
 
 .oh-site.oh-site-main-ql .oh-site-brand-sep {
@@ -519,6 +523,66 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
   flex: none;
 }
 
+.oh-site.oh-site-main-ql .oh-site-preferences {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-site.oh-site-main-ql .ql-theme-switch,
+.oh-site.oh-site-main-ql .ql-lang-switch {
+  display: inline-grid;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--ql-hairline-strong);
+  background: var(--ql-panel);
+  color: var(--ql-ink-soft);
+  box-shadow: var(--ql-shadow-sm);
+  overflow: hidden;
+}
+
+.oh-site.oh-site-main-ql .ql-theme-switch {
+  grid-template-columns: repeat(3, 28px);
+}
+
+.oh-site.oh-site-main-ql .ql-lang-switch {
+  grid-template-columns: 28px 34px;
+  font-family: var(--ql-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.oh-site.oh-site-main-ql .ql-theme-switch button,
+.oh-site.oh-site-main-ql .ql-lang-switch button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  color: var(--ql-ink-soft);
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--ql-hairline);
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.oh-site.oh-site-main-ql .ql-theme-switch button:last-child,
+.oh-site.oh-site-main-ql .ql-lang-switch button:last-child {
+  border-right: 0;
+}
+
+.oh-site.oh-site-main-ql .ql-theme-switch button:hover,
+.oh-site.oh-site-main-ql .ql-lang-switch button:hover {
+  color: var(--ql-ink);
+  background: var(--ql-soft);
+}
+
+.oh-site.oh-site-main-ql .ql-theme-switch button.is-active,
+.oh-site.oh-site-main-ql .ql-lang-switch button.is-active {
+  background: var(--ql-ink);
+  color: var(--ql-panel);
+}
+
 .oh-site.oh-site-main-ql .oh-site-console-ghost {
   border: 0;
   padding: 6px 10px;
@@ -580,7 +644,7 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
 
 .oh-site.oh-site-main-ql .oh-site-footer {
   margin-top: clamp(32px, 4vw, 56px);
-  padding-top: 22px;
+  padding: 22px 72px 8px 0;
   border-top: 1px solid var(--ql-hairline);
   font-family: var(--ql-mono);
   font-size: 10.5px;
@@ -592,7 +656,7 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px 16px;
   font-family: inherit;
   font-size: 12px;
   letter-spacing: 0;
@@ -605,6 +669,24 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
 
 .oh-site.oh-site-main-ql .oh-site-footer-links a:hover {
   color: var(--ql-signal);
+}
+
+.oh-site.oh-site-main-ql .oh-site-github-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--ql-hairline-strong);
+  background: var(--ql-panel);
+  color: var(--ql-ink) !important;
+  transition: border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.oh-site.oh-site-main-ql .oh-site-github-icon:hover {
+  border-color: var(--ql-ink);
+  color: var(--ql-signal) !important;
+  transform: translateY(-1px);
 }
 
 /* Harmonize Main-Site Model Plaza (/catalog) to Quiet-Luxury Alabaster & Hairlines */

@@ -79,9 +79,10 @@ describe('Pearl interactive appearance transitions', () => {
     ['yellow-violet', 'black-gold'],
     ['workspace', 'cobalt'],
     ['warm', 'vermilion'],
-    ['default', 'liquid-glass'],
+    ['default', 'vermilion'],
   ])('migrates legacy palette %s smoothly to %s', (legacy, next) => {
     localStorage.setItem('ohlao:pearl:palette', legacy)
+    localStorage.setItem('ohlao:pearl:palette-custom', '1')
     initializePearlAppearance()
     expect(root.dataset.palette).toBe(next)
     expect(pearlPalette.value).toBe(next)
@@ -118,11 +119,19 @@ describe('Pearl interactive appearance transitions', () => {
     localStorage.clear()
     root.classList.remove('dark')
     initializePearlAppearance()
-    expect(root.dataset.palette).toBe('liquid-glass')
+    expect(root.dataset.palette).toBe('vermilion')
+    expect(pearlDesign.value).toBe('atelier')
     expect(root.dataset.theme).toBe('light')
     expect(localStorage.getItem('theme')).toBeNull()
     expect(pearlFontPixels.value).toBe(15)
     expect(root.dataset.pearlAppearanceMotion).toBeUndefined()
+
+    // Auto-defaulted legacy sessions upgrade to vermilion, while manual choices stay preserved.
+    localStorage.setItem('ohlao:pearl:palette', 'liquid-glass')
+    localStorage.setItem('ohlao:pearl:palette-site-default', '1')
+    localStorage.removeItem('ohlao:pearl:palette-custom')
+    initializePearlAppearance()
+    expect(root.dataset.palette).toBe('vermilion')
 
     // Simulate legacy session that previously auto-wrote theme='dark' + mode-site-default='1' without user choice
     localStorage.setItem('theme', 'dark')
@@ -141,6 +150,7 @@ describe('Pearl interactive appearance transitions', () => {
   it('keeps explicit light and color preferences and pauses hidden decoration', () => {
     localStorage.setItem('theme', 'light')
     localStorage.setItem('ohlao:pearl:palette', 'liquid-glass')
+    localStorage.setItem('ohlao:pearl:palette-custom', '1')
     initializePearlAppearance()
     expect(root.dataset.theme).toBe('light')
     expect(root.dataset.palette).toBe('liquid-glass')
@@ -207,7 +217,7 @@ describe('Pearl interactive appearance transitions', () => {
     setPearlPalette('unknown')
     setPearlFontSize(Number.NaN)
     setPearlDark(true)
-    expect(root.dataset.palette).toBe('liquid-glass')
+    expect(root.dataset.palette).toBe('vermilion')
     expect(Number(root.style.getPropertyValue('--font-scale')) * 13).toBeCloseTo(15)
     expect(root.dataset.theme).toBe('dark')
   })

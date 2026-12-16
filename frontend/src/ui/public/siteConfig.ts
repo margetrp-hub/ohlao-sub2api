@@ -21,12 +21,13 @@ export const defaultSiteConfig: SiteConfig = {
   schemaVersion: 1, template: 'editorial', brand: { name: '', logo: '' },
   hero: { eyebrow: 'ONE CONNECTION / MORE POSSIBILITIES', title: '让想法，', emphasis: '从这里接通。', description: '文本、图像与视频，从一个 API 入口开始。选择适合你的模型与分组，把时间留给创造。' },
   navigation: [
+    { label: '首页', href: '/' },
     { label: '模型广场', href: '/catalog' },
-    { label: '开发文档', href: '/docs' },
-    { label: '桌面助手', href: '/docs?page=ohlao-assistant' },
     { label: 'AI 生图', href: '/image/' },
     { label: 'AI 视频', href: '/video/' },
-    { label: 'Agent 接入', href: '/docs?page=agent-setup' }
+    { label: '桌面助手', href: '/docs?page=ohlao-assistant' },
+    { label: 'Agent 接入', href: '/docs?page=agent-setup' },
+    { label: '文档', href: '/docs' }
   ],
   sections: ['capabilities', 'workflow', 'faq'],
   media: { enabled: true, video: '', poster: '' },
@@ -62,7 +63,7 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
     schemaVersion: 1, template: r.template === 'minimal' ? 'minimal' : 'editorial',
     brand: { name: text(r.brand?.name, '', 60), logo: safeSiteLink(r.brand?.logo) },
     hero: { eyebrow: text(r.hero?.eyebrow, d.hero.eyebrow, 80), title: text(r.hero?.title, d.hero.title, 100), emphasis: text(r.hero?.emphasis, d.hero.emphasis, 100), description: text(r.hero?.description, d.hero.description) },
-    navigation: Array.isArray(r.navigation) ? r.navigation.slice(0, 6).flatMap((item: any) => {
+    navigation: Array.isArray(r.navigation) ? r.navigation.slice(0, 8).flatMap((item: any) => {
       const href = safeSiteLink(item?.href), label = text(item?.label, '', 30)
       return href && label ? [{ href, label }] : []
     }) : d.navigation,

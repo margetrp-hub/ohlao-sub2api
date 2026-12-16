@@ -125,7 +125,7 @@ function preloadAuthEntry(): Plugin {
         return html.replace('</head>', `<script nonce="__CSP_NONCE_VALUE__">
 {const assets=${JSON.stringify(assets)};const path=location.pathname.replace(/\\/+$/,'')||'/';const route=assets.routes[path];
 const list=route?(()=>{const saved=localStorage.getItem('sub2api_locale');const locale=saved==='zh'||saved==='en'?saved:navigator.language.toLowerCase().startsWith('zh')?'zh':'en';return [...assets.main,...route,...assets[locale]]})():[...assets.main,...assets.workspace];
-for(const href of new Set(list)){const link=document.createElement('link');link.href=href;link.rel=href.endsWith('.css')?'stylesheet':'modulepreload';link.crossOrigin='';document.head.append(link)}}}
+for(const href of new Set(list)){const link=document.createElement('link');link.href=href;link.rel=href.endsWith('.css')?'stylesheet':'modulepreload';link.crossOrigin='';document.head.append(link)}}
 </script></head>`)
       }
     }

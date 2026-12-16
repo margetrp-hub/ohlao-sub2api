@@ -217,8 +217,10 @@ onBeforeUnmount(finishEntrance)
 @media(min-width:381px) and (max-width:560px){.pearl-auth-website{width:34px;padding-inline:0}.pearl-auth-website>span{display:none}}
 @media(pointer:coarse){.pearl-auth-preferences>.relative>button{min-width:40px;min-height:44px}.pearl-auth-website{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.pearl-auth-website{transition:none}.pearl-auth-form-region{animation:none}}
-html:root[data-ui-theme=pearl]:has(.pearl-auth-shell){--auth-input-surface:#f5f8fd}
-html:root[data-ui-theme=pearl][data-theme=dark]:has(.pearl-auth-shell){--auth-input-surface:#161e2e}
+html:root[data-ui-theme=pearl]:has(.pearl-auth-shell){--auth-input-surface:#f7f2e7}
+html:root[data-ui-theme=pearl][data-theme=dark]:has(.pearl-auth-shell){--auth-input-surface:#27201b}
+html:root[data-ui-theme=pearl][data-palette=vermilion]:has(.pearl-auth-shell){--auth-input-surface:#f7f2e7}
+html:root[data-ui-theme=pearl][data-palette=vermilion][data-theme=dark]:has(.pearl-auth-shell){--auth-input-surface:#27201b}
 html:root[data-ui-theme=pearl][data-palette=black-gold]:has(.pearl-auth-shell){--auth-input-surface:#f7f4ee}
 html:root[data-ui-theme=pearl][data-palette=black-gold][data-theme=dark]:has(.pearl-auth-shell){--auth-input-surface:#1a1711}
 html:root[data-ui-theme=pearl][data-palette=liquid-glass]:has(.pearl-auth-shell){--auth-input-surface:#f5f8fd}
