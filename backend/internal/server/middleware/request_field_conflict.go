@@ -57,6 +57,13 @@ func RejectConflictingRequestFields() gin.HandlerFunc {
 		}
 		requestmodel.ResetRequestBody(c.Request, body)
 
+		if ExceedsJSONNestingDepth(body, DefaultMaxGatewayJSONDepth) {
+			MarkIngressRejected(c, IngressRejectJSONDepthExceeded)
+			writeGatewayInvalidRequest(c, http.StatusBadRequest, fmt.Sprintf("Request JSON exceeds maximum nesting depth (%d)", DefaultMaxGatewayJSONDepth))
+			c.Abort()
+			return
+		}
+
 		field, conflict := requestmodel.ConflictingField(c.GetHeader("Content-Type"), body)
 		if !conflict {
 			c.Next()

@@ -1146,6 +1146,7 @@ func (s *GatewayService) handleStreamingResponse(ctx context.Context, resp *http
 		if clientDisconnected {
 			return
 		}
+		block = sanitizeAnthropicMessagesUsageSSEBlock(block)
 		if _, werr := io.WriteString(w, reverseToolNamesIfPresentString(c, block)); werr != nil {
 			markDisconnected()
 			return
@@ -1160,6 +1161,7 @@ func (s *GatewayService) handleStreamingResponse(ctx context.Context, resp *http
 		if clientDisconnected {
 			return
 		}
+		ev = sanitizeAnthropicMessagesUsageSSEData(ev)
 		if _, werr := io.WriteString(w, prefix); werr != nil {
 			markDisconnected()
 			return
@@ -1685,6 +1687,7 @@ func (s *GatewayService) handleNonStreamingResponse(ctx context.Context, resp *h
 	}
 
 	body = reverseToolNamesIfPresent(c, body)
+	body = sanitizeAnthropicMessagesUsageJSON(body)
 
 	// 写入响应
 	c.Data(resp.StatusCode, contentType, body)

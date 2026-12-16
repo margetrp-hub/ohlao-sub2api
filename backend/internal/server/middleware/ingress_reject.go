@@ -31,6 +31,8 @@ const (
 	IngressRejectModelNotAllowed        IngressRejectReason = "model_not_allowed"
 	// IngressRejectConflictingRequestFields：请求体同名字段重复声明（GHSA-p3r4-jcm3-2hph）。
 	IngressRejectConflictingRequestFields IngressRejectReason = "conflicting_request_fields"
+	// IngressRejectJSONDepthExceeded：请求体 JSON 嵌套层数超限（防递归栈溢出 DoS）。
+	IngressRejectJSONDepthExceeded IngressRejectReason = "json_depth_exceeded"
 )
 
 const ingressRejectReasonContextKey = "ingress_reject_reason"

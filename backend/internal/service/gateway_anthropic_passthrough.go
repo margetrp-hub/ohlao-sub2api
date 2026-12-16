@@ -624,6 +624,7 @@ func (s *GatewayService) handleStreamingResponseAnthropicAPIKeyPassthrough(
 					line = "data: " + rewritten
 				}
 			}
+			line = sanitizeAnthropicMessagesUsageSSELine(line)
 
 			chunks, frameTerminal := frameBuf.FeedLine(line)
 			if frameTerminal {
@@ -904,6 +905,7 @@ func (s *GatewayService) handleNonStreamingResponseAnthropicAPIKeyPassthrough(
 	}
 	body = restoreCompositeClientModel(ctx, body)
 	body = reverseToolNamesIfPresent(c, body)
+	body = sanitizeAnthropicMessagesUsageJSON(body)
 	c.Data(resp.StatusCode, contentType, body)
 	return usage, nil
 }
