@@ -82,9 +82,10 @@ function syncFrameTheme() {
   const doc = document.documentElement
   const scheme = doc.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
   const palette = doc.getAttribute('data-palette') || 'black-gold'
+  const design = doc.getAttribute('data-ui-design') || 'glass'
   const uiTheme = doc.getAttribute('data-ui-theme') || 'pearl'
-  const decoration = doc.getAttribute('data-decoration') || 'auto'
-  const font = doc.getAttribute('data-font') || 'geist'
+  const decoration = doc.getAttribute('data-pearl-decoration') || doc.getAttribute('data-ui-decoration') || 'auto'
+  const font = doc.getAttribute('data-pearl-font') || doc.getAttribute('data-ui-font') || 'geist'
   const fontSize = doc.style.fontSize || ''
   win.postMessage(
     {
@@ -92,6 +93,7 @@ function syncFrameTheme() {
       theme: scheme,
       scheme,
       palette,
+      design,
       uiTheme,
       decoration,
       font,
@@ -105,7 +107,7 @@ onMounted(() => {
   themeObserver = new MutationObserver(syncFrameTheme)
   themeObserver.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme', 'data-ui-theme', 'data-palette', 'data-decoration', 'data-font', 'style'],
+    attributeFilter: ['data-theme', 'data-ui-theme', 'data-ui-design', 'data-palette', 'data-pearl-decoration', 'data-ui-decoration', 'data-pearl-font', 'data-ui-font', 'style'],
   })
 })
 watch([destination, kind, () => auth.user?.id], openApplication, { immediate: true })

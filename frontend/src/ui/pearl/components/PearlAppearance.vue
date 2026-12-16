@@ -7,12 +7,13 @@ import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka
 import {
   UiAppearancePicker,
   type AppearanceBundleOption,
-  type AppearancePaletteOption,
+  type AppearanceDecorationOption,
 } from '@ai-design-system/ui/core'
 import { useAppStore } from '@/stores/app'
 import {
-  pearlPalettes,
   pearlPalette,
+  pearlDesign,
+  pearlPack,
   pearlFontSize,
   pearlFontPixels,
   pearlDark,
@@ -20,8 +21,10 @@ import {
   pearlDecoration,
   pearlFont,
   pearlDecorations,
+  applyPearlBundle,
   resetPearlAppearance,
   setPearlPalette,
+  setPearlDesign,
   setPearlFontSize,
   setPearlDark,
   setPearlDensity,
@@ -57,6 +60,7 @@ function handleResetAppearance() {
   const prev = {
     dark: pearlDark.value,
     palette: pearlPalette.value,
+    design: pearlDesign.value,
     fontSize: pearlFontSize.value,
     density: pearlDensity.value,
     decoration: pearlDecoration.value,
@@ -71,6 +75,7 @@ function handleResetAppearance() {
       onClick: () => {
         setPearlDark(prev.dark)
         setPearlPalette(prev.palette)
+        setPearlDesign(prev.design)
         setPearlFontSize(prev.fontSize)
         setPearlDensity(prev.density)
         setPearlDecoration(prev.decoration)
@@ -87,15 +92,7 @@ const fontPresets = [
   { value: 120, label: '大号', labelEn: 'Large' },
 ] as const
 
-const pickerPalettes = computed<AppearancePaletteOption[]>(() =>
-  pearlPalettes.map((p) => ({
-    value: p.id,
-    label: isEn.value ? p.nameEn : p.name,
-    swatch: p.swatch,
-  })),
-)
-
-const pickerDesigns = computed(() =>
+const pickerDecorations = computed<AppearanceDecorationOption[]>(() =>
   pearlDecorations.map((d) => ({
     value: d.value,
     label: isEn.value ? d.labelEn : d.label,
@@ -103,69 +100,10 @@ const pickerDesigns = computed(() =>
   })),
 )
 
-const pickerBundles = computed<AppearanceBundleOption[]>(() => [
-  {
-    id: 'bundle-liquid-glass',
-    label: isEn.value ? 'Glacier Glass · Light' : '液态琉璃 · 冰川',
-    description: '冰川液态玻璃与悬浮胶囊岛屿',
-    design: 'fluted',
-    palette: 'liquid-glass',
-    mode: 'light',
-    swatches: ['#eef3fa', '#0b66e4'],
-  },
-  {
-    id: 'bundle-black-gold',
-    label: isEn.value ? 'Obsidian Gold · Dark' : '黑金奢曜 · 陶瓷',
-    description: '深邃黑曜玻璃配香槟流光金',
-    design: 'brushed',
-    palette: 'black-gold',
-    mode: 'dark',
-    swatches: ['#080705', '#dcc080'],
-  },
-  {
-    id: 'bundle-vermilion',
-    label: isEn.value ? 'Washi Vermilion' : '和纸朱印 · 宣纸',
-    description: '温润宣纸底色与朱砂印泥点睛',
-    design: 'paper',
-    palette: 'vermilion',
-    mode: 'light',
-    swatches: ['#f4efe4', '#b83828'],
-  },
-  {
-    id: 'bundle-industrial',
-    label: isEn.value ? 'Industrial Command' : '废土工业 · 网格',
-    description: '24px 工程坐标网格与右侧指挥台',
-    design: 'grid',
-    palette: 'wasteland-industrial',
-    mode: 'dark',
-    swatches: ['#0b0e12', '#f59e0b'],
-  },
-  {
-    id: 'bundle-mineral',
-    label: isEn.value ? 'Mineral Slate' : '烟岚石青 · 纸韵',
-    description: '矿物石青配温润纸面留白',
-    design: 'paper',
-    palette: 'mineral',
-    mode: 'light',
-    swatches: ['#f3f1ec', '#355a66'],
-  },
-  {
-    id: 'bundle-swiss',
-    label: isEn.value ? 'Swiss Minimal' : '瑞士极简 · 线框',
-    description: '居中编辑室与纯净 1px 墨线',
-    design: 'auto',
-    palette: 'neutral-black',
-    mode: 'light',
-    swatches: ['#f7f7f9', '#111115'],
-  },
-])
-
 const pickerFontPx = computed(() => Math.round(pearlFontPixels.value))
 
 function onSelectBundle(bundle: AppearanceBundleOption) {
-  setPearlPalette(bundle.palette)
-  setPearlDark(bundle.mode === 'dark')
-  setPearlDecoration(bundle.design)
+  applyPearlBundle(bundle)
 }
 
 function onPickerFontSize(nextPx: number) {
@@ -213,24 +151,26 @@ watch(() => route?.fullPath, () => { fontOpen.value = false; paletteOpen.value =
       <PopoverPortal><PopoverContent class="pearl-ui pearl-popover pearl-appearance-popover" align="end" :side-offset="10" :collision-padding="12">
         <UiAppearancePicker
           inline
-          :title="isEn ? 'Appearance' : '外观中心'"
+          :locale="isEn ? 'en-US' : 'zh-CN'"
           :mode="pearlDark ? 'dark' : 'light'"
           :palette="pearlPalette"
-          :design="pearlDecoration"
+          :design="pearlDesign"
+          :pack="pearlPack || undefined"
+          :decoration="pearlDecoration"
+          :decorations="pickerDecorations"
           :font="pearlFont"
           :font-size="pickerFontPx"
           :min-font-size="14"
           :max-font-size="18"
           :default-font-size="15"
           :density="pearlDensity"
-          :bundles="pickerBundles"
-          :palettes="pickerPalettes"
-          :designs="pickerDesigns"
+          adaptive-preview
           show-reset
           @update:mode="setPearlDark($event === 'dark')"
           @select-bundle="onSelectBundle"
           @update:palette="setPearlPalette($event)"
-          @update:design="setPearlDecoration($event)"
+          @update:design="setPearlDesign($event)"
+          @update:decoration="setPearlDecoration($event)"
           @update:font="setPearlFont($event)"
           @update:font-size="onPickerFontSize($event)"
           @update:density="setPearlDensity($event)"

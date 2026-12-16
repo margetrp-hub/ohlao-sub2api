@@ -3,24 +3,58 @@ import type { AppTab, PaletteId, RankingPeriod, ThemeMode } from "../types";
 
 const VALID_THEMES = new Set<ThemeMode>(["light", "dark", "pearl", "ocean"]);
 const VALID_PALETTES = new Set<PaletteId>([
-  "black-gold",
+  "ios",
+  "google",
+  "glacier",
   "liquid-glass",
+  "cobalt",
+  "bento",
+  "obsidian",
+  "black-gold",
   "wasteland-industrial",
   "neutral-black",
+  "nexus",
+  "pop",
   "vermilion",
   "mineral",
-  "cobalt",
+  "jade",
   "iris",
+  "dream-pink",
+  "powder-blue",
+]);
+const VALID_DESIGNS = new Set<string>([
+  "base",
+  "ios",
+  "material",
+  "glass",
+  "geist",
+  "carbon",
+  "atelier",
+  "astryx",
+  "brutal",
+  "nexus",
+  "bento",
+  "obsidian",
 ]);
 const PALETTE_DESIGN_MAP: Record<PaletteId, string> = {
-  "black-gold": "atelier",
+  ios: "ios",
+  google: "material",
+  glacier: "glass",
   "liquid-glass": "glass",
-  "wasteland-industrial": "astryx",
-  "neutral-black": "carbon",
-  vermilion: "atelier",
-  mineral: "atelier",
   cobalt: "base",
+  bento: "bento",
+  obsidian: "obsidian",
+  "black-gold": "glass",
+  "wasteland-industrial": "carbon",
+  "neutral-black": "geist",
+  nexus: "nexus",
+  pop: "brutal",
+  vermilion: "astryx",
+  mineral: "atelier",
+  jade: "atelier",
   iris: "geist",
+  "dream-pink": "atelier",
+  "powder-blue": "glass",
 };
 const VALID_TABS = new Set<AppTab>(["office", "workstation", "lottery"]);
 const VALID_PERIODS = new Set<RankingPeriod>(["today", "week", "month"]);
@@ -148,6 +182,7 @@ export function applyThemeToDocument(
   tokens?: Record<string, string>,
   palette?: PaletteId,
   schemeOverride?: "light" | "dark",
+  designOverride?: string,
 ): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -155,17 +190,23 @@ export function applyThemeToDocument(
   const isDark =
     schemeOverride === "dark" ||
     (!schemeOverride && (theme === "dark" || theme === "ocean"));
+  const resolvedDesign =
+    designOverride && VALID_DESIGNS.has(designOverride)
+      ? designOverride
+      : (PALETTE_DESIGN_MAP[resolvedPalette] ?? "glass");
 
+  root.classList.add("ui-theme");
   root.dataset.uiTheme = "pearl";
   root.dataset.theme = theme;
   root.dataset.uiMode = isDark ? "dark" : "light";
-  root.dataset.uiDesign = PALETTE_DESIGN_MAP[resolvedPalette] ?? "atelier";
+  root.dataset.uiDesign = resolvedDesign;
   if (isDark) {
     root.dataset.hostScheme = "dark";
   } else {
     delete root.dataset.hostScheme;
   }
   root.dataset.palette = resolvedPalette;
+  root.dataset.uiPalette = resolvedPalette;
 
   for (const key of INLINE_THEME_KEYS) {
     root.style.removeProperty(key);
@@ -189,11 +230,12 @@ export function syncHostThemeFromParent(): ThemeMode | null {
     const scheme: "light" | "dark" = pDoc.getAttribute("data-theme") === "dark" ? "dark" : "light";
     const uiTheme = pDoc.getAttribute("data-ui-theme") ?? "";
     const paletteAttr = pDoc.getAttribute("data-palette") ?? "";
+    const designAttr = pDoc.getAttribute("data-ui-design") ?? "";
     const palette = paletteAttr ? normalizePalette(paletteAttr) : readDocumentPalette();
     const mode: ThemeMode =
       scheme === "dark" ? "dark" : uiTheme === "pearl" ? "pearl" : "light";
 
-    applyThemeToDocument(mode, undefined, palette, scheme);
+    applyThemeToDocument(mode, undefined, palette, scheme, designAttr || undefined);
     return mode;
   } catch {
     return null;
@@ -302,9 +344,10 @@ export function listenHostTheme(
     nextPalette?: PaletteId,
     tokens?: Record<string, string>,
     scheme?: "light" | "dark",
+    design?: string,
   ) => {
     withThemeTransition(() => {
-      applyThemeToDocument(next, tokens, nextPalette, scheme);
+      applyThemeToDocument(next, tokens, nextPalette, scheme, design);
       const parentTheme = syncHostThemeFromParent();
       onThemeChange(parentTheme ?? next, readDocumentPalette());
     });
@@ -316,6 +359,7 @@ export function listenHostTheme(
       theme?: string;
       scheme?: string;
       palette?: string;
+      design?: string;
       decoration?: string;
       font?: string;
       fontSize?: string;
@@ -328,7 +372,7 @@ export function listenHostTheme(
     if (data.decoration) document.documentElement.dataset.decoration = data.decoration;
     if (data.font) document.documentElement.dataset.font = data.font;
     if (data.fontSize) document.documentElement.style.fontSize = data.fontSize;
-    triggerSync(next, nextPalette, data.tokens, scheme);
+    triggerSync(next, nextPalette, data.tokens, scheme, data.design);
   };
   window.addEventListener("message", onMessage);
 
@@ -354,7 +398,7 @@ export function listenHostTheme(
       });
       parentObserver.observe(pDoc, {
         attributes: true,
-        attributeFilter: ["data-theme", "data-ui-theme", "data-palette", "class", "style"],
+        attributeFilter: ["data-theme", "data-ui-theme", "data-ui-design", "data-palette", "class", "style"],
       });
     } catch {
       // Cross-origin frame relies on postMessage updates.

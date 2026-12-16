@@ -1,19 +1,57 @@
 import { computed, ref } from 'vue'
+import {
+  DEFAULT_DESIGNS,
+  DEFAULT_FONTS,
+  applyAppearanceToRoot,
+  type AppearanceBundleOption,
+} from '@ai-design-system/ui/core'
 import { transitionPearlAppearance } from './appearance-motion'
 
 export type PearlPalette =
-  | 'black-gold'
+  | 'ios'
+  | 'google'
+  | 'glacier'
   | 'liquid-glass'
+  | 'cobalt'
+  | 'bento'
+  | 'obsidian'
+  | 'black-gold'
   | 'wasteland-industrial'
   | 'neutral-black'
+  | 'nexus'
+  | 'pop'
   | 'vermilion'
   | 'mineral'
-  | 'cobalt'
+  | 'jade'
   | 'iris'
+  | 'dream-pink'
+  | 'powder-blue'
+
+export type PearlDesign =
+  | 'base'
+  | 'ios'
+  | 'material'
+  | 'glass'
+  | 'geist'
+  | 'carbon'
+  | 'atelier'
+  | 'astryx'
+  | 'brutal'
+  | 'nexus'
+  | 'bento'
+  | 'obsidian'
 
 export type PearlDensity = 'comfortable' | 'compact'
-export type PearlDecoration = 'auto' | 'paper' | 'brushed' | 'grid' | 'fluted' | 'halftone' | 'none'
-export type PearlFontStyle = 'geist' | 'system' | 'editorial' | 'mono'
+export type PearlDecoration = 'auto' | 'none' | 'gradient' | 'paper' | 'brushed' | 'grid' | 'fluted' | 'halftone'
+export type PearlFontStyle =
+  | 'geist'
+  | 'system'
+  | 'manrope'
+  | 'noto-sans'
+  | 'noto-serif'
+  | 'wenkai'
+  | 'space-grotesk'
+  | 'plex-mono'
 
 export interface PearlPaletteDefinition {
   id: PearlPalette
@@ -26,12 +64,28 @@ export interface PearlPaletteDefinition {
 
 export const pearlPalettes: readonly PearlPaletteDefinition[] = [
   {
-    id: 'black-gold',
-    name: '黑金奢曜',
-    nameEn: 'Obsidian Gold',
-    layoutHint: '经典左栏 · 鎏金陶瓷',
-    layoutHintEn: 'Classic sidebar · warm gold',
-    swatch: 'linear-gradient(135deg,#181510 42%,#d6b879)'
+    id: 'ios',
+    name: '晴空蓝',
+    nameEn: 'Sky Blue',
+    layoutHint: '原生液态折射 · 晴空亮蓝',
+    layoutHintEn: 'Liquid optics · sky blue',
+    swatch: 'linear-gradient(135deg,#e6eefb 46%,#007aff 54%)',
+  },
+  {
+    id: 'google',
+    name: '彩阶蓝',
+    nameEn: 'Tonal Blue',
+    layoutHint: 'Material 3 彩阶 · 柔和浮层',
+    layoutHintEn: 'Material 3 tonal · soft elevation',
+    swatch: 'linear-gradient(135deg,#eef3fc 46%,#0b57d0 54%)',
+  },
+  {
+    id: 'glacier',
+    name: '冰川蓝',
+    nameEn: 'Glacier Frost',
+    layoutHint: '冷调霜透磨砂 · 冰晶棱线',
+    layoutHintEn: 'Frost glass · glacier edge',
+    swatch: 'linear-gradient(135deg,#eef5fc 46%,#0e63e5 54%)',
   },
   {
     id: 'liquid-glass',
@@ -39,39 +93,7 @@ export const pearlPalettes: readonly PearlPaletteDefinition[] = [
     nameEn: 'Liquid Glass',
     layoutHint: '冰川液态玻璃 · 悬浮岛屿',
     layoutHintEn: 'Glacier Liquid Glass · floating islands',
-    swatch: 'linear-gradient(135deg,#e8f3ff 0%,#7dd3fc 46%,#0b66e4 100%)'
-  },
-  {
-    id: 'wasteland-industrial',
-    name: '废土工业',
-    nameEn: 'Industrial Command',
-    layoutHint: '右侧指挥台 · 工程网格',
-    layoutHintEn: 'Right command rail · grid',
-    swatch: 'linear-gradient(135deg,#1d2228 48%,#f59e0b 52%)'
-  },
-  {
-    id: 'neutral-black',
-    name: '瑞士极简',
-    nameEn: 'Swiss Minimal',
-    layoutHint: '居中编辑室 · 纯净线框',
-    layoutHintEn: 'Centered editorial · crisp hairlines',
-    swatch: 'linear-gradient(135deg,#0c0c0e 50%,#f4f4f6 50%)'
-  },
-  {
-    id: 'vermilion',
-    name: '和纸朱印',
-    nameEn: 'Washi Vermilion',
-    layoutHint: '温润宣纸 · 朱砂印泥',
-    layoutHintEn: 'Warm paper · vermilion ink',
-    swatch: 'linear-gradient(135deg,#f4efe4 48%,#b83828 52%)'
-  },
-  {
-    id: 'mineral',
-    name: '烟岚石青',
-    nameEn: 'Mineral Slate',
-    layoutHint: '矿物石青 · 雅致留白',
-    layoutHintEn: 'Mineral teal · serene parchment',
-    swatch: 'linear-gradient(135deg,#f3f1ec 48%,#355a66 52%)'
+    swatch: 'linear-gradient(135deg,#e8f3ff 0%,#7dd3fc 46%,#0b66e4 100%)',
   },
   {
     id: 'cobalt',
@@ -79,7 +101,87 @@ export const pearlPalettes: readonly PearlPaletteDefinition[] = [
     nameEn: 'Cobalt Workbench',
     layoutHint: '高密工作台 · 皇家钴蓝',
     layoutHintEn: 'High-density rail · cobalt',
-    swatch: 'linear-gradient(135deg,#f4f6fc 48%,#355ae8 52%)'
+    swatch: 'linear-gradient(135deg,#f4f6fc 48%,#355ae8 52%)',
+  },
+  {
+    id: 'bento',
+    name: '便当暖白',
+    nameEn: 'Bento Warm',
+    layoutHint: '暖白圆角便当 · 柔影卡片',
+    layoutHintEn: 'Warm bento cards · soft shadow',
+    swatch: 'linear-gradient(135deg,#f8f7f4 46%,#4f46e5 54%)',
+  },
+  {
+    id: 'obsidian',
+    name: '曜石极光',
+    nameEn: 'Obsidian Aurora',
+    layoutHint: '纯黑终端面 · 极光紫描边',
+    layoutHintEn: 'Obsidian console · aurora glow',
+    swatch: 'linear-gradient(135deg,#0c0c12 46%,#a78bfa 54%)',
+  },
+  {
+    id: 'black-gold',
+    name: '黑金奢曜',
+    nameEn: 'Obsidian Gold',
+    layoutHint: '经典左栏 · 鎏金陶瓷',
+    layoutHintEn: 'Classic sidebar · warm gold',
+    swatch: 'linear-gradient(135deg,#181510 42%,#d6b879)',
+  },
+  {
+    id: 'wasteland-industrial',
+    name: '废土工业',
+    nameEn: 'Industrial Command',
+    layoutHint: '右侧指挥台 · 工程网格',
+    layoutHintEn: 'Right command rail · grid',
+    swatch: 'linear-gradient(135deg,#1d2228 48%,#f59e0b 52%)',
+  },
+  {
+    id: 'neutral-black',
+    name: '瑞士极简',
+    nameEn: 'Swiss Minimal',
+    layoutHint: '居中编辑室 · 纯净线框',
+    layoutHintEn: 'Centered editorial · crisp hairlines',
+    swatch: 'linear-gradient(135deg,#0c0c0e 50%,#f4f4f6 50%)',
+  },
+  {
+    id: 'nexus',
+    name: '玄枢炭墨',
+    nameEn: 'Nexus Charcoal',
+    layoutHint: '浅灰石面 · 玄炭经营中台',
+    layoutHintEn: 'Stone canvas · charcoal ops',
+    swatch: 'linear-gradient(135deg,#f4f4f2 46%,#282828 54%)',
+  },
+  {
+    id: 'pop',
+    name: '波普撞色',
+    nameEn: 'Pop Contrast',
+    layoutHint: '纯黑粗描边 · 亮黄撞色',
+    layoutHintEn: 'Hard ink border · vivid pop',
+    swatch: 'linear-gradient(135deg,#fffef6 46%,#ffd400 54%)',
+  },
+  {
+    id: 'vermilion',
+    name: '和纸朱印',
+    nameEn: 'Washi Vermilion',
+    layoutHint: '温润宣纸 · 朱砂印泥',
+    layoutHintEn: 'Warm paper · vermilion ink',
+    swatch: 'linear-gradient(135deg,#f4efe4 48%,#b83828 52%)',
+  },
+  {
+    id: 'mineral',
+    name: '烟岚石青',
+    nameEn: 'Mineral Slate',
+    layoutHint: '矿物石青 · 雅致留白',
+    layoutHintEn: 'Mineral teal · serene parchment',
+    swatch: 'linear-gradient(135deg,#f3f1ec 48%,#355a66 52%)',
+  },
+  {
+    id: 'jade',
+    name: '翡翠绿',
+    nameEn: 'Jade Green',
+    layoutHint: '温润翠玉 · 静谧长读',
+    layoutHintEn: 'Serene jade · balanced focus',
+    swatch: 'linear-gradient(135deg,#eef6f2 46%,#35765d 54%)',
   },
   {
     id: 'iris',
@@ -87,12 +189,30 @@ export const pearlPalettes: readonly PearlPaletteDefinition[] = [
     nameEn: 'Iris Studio',
     layoutHint: '数字光场 · 柔雾暮紫',
     layoutHintEn: 'Digital halo · muted iris',
-    swatch: 'linear-gradient(135deg,#f6f5f9 48%,#675bb2 52%)'
-  }
+    swatch: 'linear-gradient(135deg,#f6f5f9 48%,#675bb2 52%)',
+  },
+  {
+    id: 'dream-pink',
+    name: '梦境粉',
+    nameEn: 'Dream Rose',
+    layoutHint: '柔雾玫粉 · 轻盈光感',
+    layoutHintEn: 'Soft rose · luminous surface',
+    swatch: 'linear-gradient(135deg,#fdf2f7 46%,#c84b82 54%)',
+  },
+  {
+    id: 'powder-blue',
+    name: '粉末天青',
+    nameEn: 'Powder Blue',
+    layoutHint: '清透粉青 · 舒朗面板',
+    layoutHintEn: 'Powder azure · airy panels',
+    swatch: 'linear-gradient(135deg,#eef5fb 46%,#2b6cb0 54%)',
+  },
 ] as const
 
 export const pearlDecorations = [
   { value: 'auto', label: '智能匹配', labelEn: 'Auto', description: '随外观语言自动切换材质' },
+  { value: 'none', label: '纯净平面', labelEn: 'Clean', description: '无额外背景肌理装饰' },
+  { value: 'gradient', label: '渐变光晕', labelEn: 'Gradient', description: '柔和氛围色域光晕' },
   { value: 'paper', label: '宣纸肌理', labelEn: 'Paper', description: '温润细密纸张纤维感' },
   { value: 'brushed', label: '拉丝金属', labelEn: 'Brushed', description: '横向拉丝金属光影纹理' },
   { value: 'grid', label: '工程坐标', labelEn: 'Grid', description: '24px 精密辅助坐标网格' },
@@ -100,25 +220,42 @@ export const pearlDecorations = [
   { value: 'halftone', label: '光学点阵', labelEn: 'Halftone', description: '半调数字微点阵工作面' },
 ] as const
 
+const CANONICAL_DESIGN_SET = new Set<string>(DEFAULT_DESIGNS.map((d) => d.value))
+const CANONICAL_FONT_SET = new Set<string>(DEFAULT_FONTS.map((f) => f.value))
+
 export const pearlFontFamilies: Readonly<Record<PearlFontStyle, string>> = {
   geist: "'Geist Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei UI', sans-serif",
   system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', sans-serif",
-  editorial: "Georgia, 'Noto Serif SC', 'Songti SC', 'STSong', serif",
-  mono: "'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace",
+  manrope: "'Manrope Variable', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', sans-serif",
+  'noto-sans': "'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif",
+  'noto-serif': "Georgia, 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', 'STSong', serif",
+  wenkai: "'LXGW WenKai', 'Noto Serif SC Variable', 'Songti SC', serif",
+  'space-grotesk': "'Space Grotesk Variable', 'Geist Variable', 'PingFang SC', 'Noto Sans SC', sans-serif",
+  'plex-mono': "'IBM Plex Mono', 'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace",
 }
 
 export const LEGACY_PALETTE_MAP: Readonly<Record<string, PearlPalette>> = {
-  'powder-blue': 'liquid-glass',
-  'dream-pink': 'liquid-glass',
   'yellow-violet': 'black-gold',
-  'jade': 'wasteland-industrial',
-  'glacier': 'liquid-glass',
+  workspace: 'cobalt',
+  warm: 'vermilion',
+  default: 'liquid-glass',
+}
+
+export const LEGACY_FONT_MAP: Readonly<Record<string, PearlFontStyle>> = {
+  editorial: 'noto-serif',
+  mono: 'plex-mono',
+  fraunces: 'noto-serif',
 }
 
 export function resolvePearlPalette(value?: string | null): PearlPalette {
   if (!value) return 'liquid-glass'
-  if (pearlPalettes.some(p => p.id === value)) return value as PearlPalette
+  if (pearlPalettes.some((p) => p.id === value)) return value as PearlPalette
   return LEGACY_PALETTE_MAP[value] ?? 'liquid-glass'
+}
+
+export function resolvePearlDesign(value?: string | null): PearlDesign {
+  if (value && CANONICAL_DESIGN_SET.has(value)) return value as PearlDesign
+  return 'glass'
 }
 
 export function resolvePearlDensity(value?: string | null): PearlDensity {
@@ -126,18 +263,29 @@ export function resolvePearlDensity(value?: string | null): PearlDensity {
 }
 
 export function resolvePearlDecoration(value?: string | null): PearlDecoration {
-  if (value === 'paper' || value === 'brushed' || value === 'grid' || value === 'fluted' || value === 'halftone' || value === 'none') {
+  if (
+    value === 'none' ||
+    value === 'gradient' ||
+    value === 'paper' ||
+    value === 'brushed' ||
+    value === 'grid' ||
+    value === 'fluted' ||
+    value === 'halftone'
+  ) {
     return value
   }
   return 'auto'
 }
 
 export function resolvePearlFont(value?: string | null): PearlFontStyle {
-  if (value === 'system' || value === 'editorial' || value === 'mono') return value
-  return 'geist'
+  if (!value) return 'geist'
+  if (CANONICAL_FONT_SET.has(value)) return value as PearlFontStyle
+  return LEGACY_FONT_MAP[value] ?? 'geist'
 }
 
 export const pearlPalette = ref<PearlPalette>('liquid-glass')
+export const pearlDesign = ref<PearlDesign>('glass')
+export const pearlPack = ref<string>('')
 export const PEARL_DEFAULT_FONT_PX = 15
 const PEARL_DESIGN_FONT_PX = 13
 export const pearlFontSize = ref(100)
@@ -224,6 +372,19 @@ function syncDocumentColorSchemeMeta(isDark: boolean, explicit: boolean) {
 function applyAppearance() {
   const root = document.documentElement
   root.classList.add('ui-theme')
+  applyAppearanceToRoot(
+    {
+      mode: pearlDark.value ? 'dark' : 'light',
+      design: pearlDesign.value,
+      palette: pearlPalette.value,
+      density: pearlDensity.value,
+      font: pearlFont.value,
+      decoration: pearlDecoration.value === 'auto' ? undefined : pearlDecoration.value,
+      pack: pearlPack.value || null,
+    },
+    root,
+    { themeColor: pearlDark.value ? '#121411' : '#f1efe8' },
+  )
   root.dataset.uiTheme = 'pearl'
   root.dataset.palette = pearlPalette.value
   root.dataset.uiPalette = pearlPalette.value
@@ -249,10 +410,50 @@ function applyAppearance() {
 export function setPearlPalette(value: string, event?: MouseEvent) {
   const previous = pearlPalette.value
   pearlPalette.value = resolvePearlPalette(value)
+  pearlPack.value = ''
   save('ohlao:pearl:palette', pearlPalette.value)
   save(PALETTE_CUSTOM_KEY, '1')
   removeKey(PALETTE_AUTO_DEFAULT_KEY)
+  removeKey('ohlao:pearl:pack')
   if (event && previous === pearlPalette.value) return
+  transitionPearlAppearance(applyAppearance, event)
+}
+
+export function setPearlDesign(value: string, event?: MouseEvent) {
+  const next = resolvePearlDesign(value)
+  const previous = pearlDesign.value
+  pearlDesign.value = next
+  pearlPack.value = ''
+  save('ohlao:pearl:design', next)
+  removeKey('ohlao:pearl:pack')
+  if (event && previous === next) return
+  transitionPearlAppearance(applyAppearance, event)
+}
+
+export function applyPearlBundle(bundle: AppearanceBundleOption, event?: MouseEvent) {
+  pearlPalette.value = resolvePearlPalette(bundle.palette)
+  pearlDesign.value = resolvePearlDesign(bundle.design)
+  pearlDark.value = bundle.mode === 'dark'
+  if (bundle.decoration) {
+    pearlDecoration.value = resolvePearlDecoration(bundle.decoration)
+  } else {
+    pearlDecoration.value = 'auto'
+  }
+  if (bundle.font) {
+    pearlFont.value = resolvePearlFont(bundle.font)
+  }
+  pearlPack.value = bundle.packId || bundle.id || ''
+  save('ohlao:pearl:palette', pearlPalette.value)
+  save('ohlao:pearl:design', pearlDesign.value)
+  save('ohlao:pearl:decoration', pearlDecoration.value)
+  save('ohlao:pearl:font', pearlFont.value)
+  if (pearlPack.value) save('ohlao:pearl:pack', pearlPack.value)
+  else removeKey('ohlao:pearl:pack')
+  save('theme', pearlDark.value ? 'dark' : 'light')
+  save(PALETTE_CUSTOM_KEY, '1')
+  save(MODE_CUSTOM_KEY, '1')
+  removeKey(PALETTE_AUTO_DEFAULT_KEY)
+  removeKey(MODE_AUTO_DEFAULT_KEY)
   transitionPearlAppearance(applyAppearance, event)
 }
 
@@ -300,11 +501,15 @@ export function resetPearlAppearance() {
   const defaultPalette = getSiteDefaultPalette()
   const defaultDark = getSiteDefaultDark()
   pearlPalette.value = defaultPalette
+  pearlDesign.value = 'glass'
+  pearlPack.value = ''
   pearlDark.value = defaultDark
   pearlDensity.value = 'comfortable'
   pearlDecoration.value = 'auto'
   pearlFont.value = 'geist'
   save('ohlao:pearl:palette', defaultPalette)
+  save('ohlao:pearl:design', 'glass')
+  removeKey('ohlao:pearl:pack')
   const cfg = readInjectedSubsiteTheme()
   if (cfg.is_subsite && cfg.subsite_default_theme_mode) {
     save('theme', defaultDark ? 'dark' : 'light')
@@ -360,6 +565,8 @@ export function initializePearlAppearance() {
     save(PALETTE_AUTO_DEFAULT_KEY, '1')
   }
   save('ohlao:pearl:palette', pearlPalette.value)
+  pearlDesign.value = resolvePearlDesign(read('ohlao:pearl:design'))
+  pearlPack.value = read('ohlao:pearl:pack') || ''
   pearlDensity.value = resolvePearlDensity(read('ohlao:pearl:density'))
   pearlDecoration.value = resolvePearlDecoration(read('ohlao:pearl:decoration'))
   pearlFont.value = resolvePearlFont(read('ohlao:pearl:font'))

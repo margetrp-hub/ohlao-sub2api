@@ -17,12 +17,13 @@ function syncFrameTheme() {
   const theme = resolveTheme()
   const scheme = doc.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
   const palette = doc.getAttribute('data-palette') || 'black-gold'
+  const design = doc.getAttribute('data-ui-design') || 'glass'
   const uiTheme = doc.getAttribute('data-ui-theme') || 'pearl'
-  const decoration = doc.getAttribute('data-decoration') || 'auto'
-  const font = doc.getAttribute('data-font') || 'geist'
+  const decoration = doc.getAttribute('data-pearl-decoration') || doc.getAttribute('data-ui-decoration') || 'auto'
+  const font = doc.getAttribute('data-pearl-font') || doc.getAttribute('data-ui-font') || 'geist'
   const fontSize = doc.style.fontSize || ''
   win.postMessage(
-    { type: 'ohlao:theme-sync', theme, scheme, palette, uiTheme, decoration, font, fontSize },
+    { type: 'ohlao:theme-sync', theme, scheme, palette, design, uiTheme, decoration, font, fontSize },
     window.location.origin,
   )
 }
@@ -43,7 +44,7 @@ function onFrameMessage(event: MessageEvent) {
 onMounted(() => {
   window.addEventListener('message', onFrameMessage)
   themeObserver = new MutationObserver(syncFrameTheme)
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-ui-theme', 'data-palette', 'data-decoration', 'data-font', 'style'] })
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-ui-theme', 'data-ui-design', 'data-palette', 'data-pearl-decoration', 'data-ui-decoration', 'data-pearl-font', 'data-ui-font', 'style'] })
 })
 onBeforeUnmount(() => {
   window.removeEventListener('message', onFrameMessage)

@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import PearlAppearance from '../components/PearlAppearance.vue'
-import { initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize, resetPearlAppearance, applySiteDefaultAppearanceIfUnset } from '../appearance'
+import { initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlDesign, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize, resetPearlAppearance, applySiteDefaultAppearanceIfUnset } from '../appearance'
 
 const root = document.documentElement
 const click = () => new MouseEvent('click', { detail: 1, clientX: 145, clientY: 32 })
@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('Pearl interactive appearance transitions', () => {
-  it('offers eight distinct style families, bundles and preserves the active form during style changes', async () => {
+  it('offers canonical v1.21 theme packs, 18 palettes and preserves the active form during style changes', async () => {
     initializePearlAppearance()
     wrapper = mount({
       components: { PearlAppearance },
@@ -41,32 +41,27 @@ describe('Pearl interactive appearance transitions', () => {
     await flushPromises()
     expect(document.querySelector('.pearl-materials')).toBeNull()
     const palettes = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-palette-card')]
-    expect(palettes.map(option => option.querySelector('.ui-ap-card-name')?.textContent?.trim())).toEqual([
-      '黑金奢曜',
-      '液态琉璃',
-      '废土工业',
-      '瑞士极简',
-      '和纸朱印',
-      '烟岚石青',
-      '深海钴蓝',
-      '暮紫星云',
-    ])
-    await new DOMWrapper(palettes[1]).trigger('click')
+    expect(palettes).toHaveLength(18)
+    const liquidChoice = palettes.find((option) => option.querySelector('.ui-ap-card-name')?.textContent?.trim() === '液态琉璃')!
+    const vermilionChoice = palettes.find((option) => option.querySelector('.ui-ap-card-name')?.textContent?.trim() === '和纸朱印')!
+    await new DOMWrapper(liquidChoice).trigger('click')
     expect(root.dataset.palette).toBe('liquid-glass')
     expect(wrapper.get('input').element).toBe(originalInput)
     expect((originalInput as HTMLInputElement).value).toBe('preserved group filter')
     expect(pearlFontPixels.value).toBe(15)
     initializePearlAppearance()
     expect(root.dataset.palette).toBe('liquid-glass')
-    await new DOMWrapper(palettes[4]).trigger('click')
+    await new DOMWrapper(vermilionChoice).trigger('click')
     expect(root.dataset.palette).toBe('vermilion')
     expect(localStorage.getItem('ohlao:pearl:palette')).toBe('vermilion')
 
     const bundles = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card')]
-    expect(bundles.length).toBeGreaterThanOrEqual(4)
-    await new DOMWrapper(bundles[1]).trigger('click')
+    expect(bundles).toHaveLength(12)
+    const frostGoldBundle = bundles.find((item) => item.textContent?.includes('黑金奢曜'))!
+    await new DOMWrapper(frostGoldBundle).trigger('click')
     expect(root.dataset.palette).toBe('black-gold')
     expect(root.dataset.theme).toBe('dark')
+    expect(pearlDesign.value).toBe('glass')
     expect(pearlDecoration.value).toBe('brushed')
     expect(root.dataset.pearlDecoration).toBe('brushed')
 
@@ -81,10 +76,10 @@ describe('Pearl interactive appearance transitions', () => {
   })
 
   it.each([
-    ['powder-blue', 'liquid-glass'],
-    ['dream-pink', 'liquid-glass'],
     ['yellow-violet', 'black-gold'],
-    ['jade', 'wasteland-industrial']
+    ['workspace', 'cobalt'],
+    ['warm', 'vermilion'],
+    ['default', 'liquid-glass'],
   ])('migrates legacy palette %s smoothly to %s', (legacy, next) => {
     localStorage.setItem('ohlao:pearl:palette', legacy)
     initializePearlAppearance()

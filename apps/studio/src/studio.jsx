@@ -145,7 +145,11 @@ function StudioApp() {
       if (nextScheme) {
         setTheme(nextScheme);
       }
-      if (data.palette) document.documentElement.dataset.palette = data.palette;
+      if (data.palette) {
+        document.documentElement.dataset.palette = data.palette;
+        document.documentElement.dataset.uiPalette = data.palette;
+      }
+      if (data.design) document.documentElement.dataset.uiDesign = data.design;
       if (data.uiTheme) document.documentElement.dataset.uiTheme = data.uiTheme;
       if (data.decoration) document.documentElement.dataset.decoration = data.decoration;
       if (data.font) document.documentElement.dataset.font = data.font;

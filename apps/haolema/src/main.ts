@@ -1,4 +1,5 @@
 import "@ai-design-system/styles/tokens.css";
+import "@ai-design-system/styles/languages.css";
 import "@ai-design-system/styles/effects.css";
 import "./styles/theme.css";
 import "./styles/app.css";

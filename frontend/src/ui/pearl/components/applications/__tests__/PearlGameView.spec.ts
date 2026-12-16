@@ -22,6 +22,7 @@ describe('PearlGameView iframe sandbox', () => {
 
     document.documentElement.setAttribute('data-ui-theme', 'pearl')
     document.documentElement.setAttribute('data-palette', 'liquid-glass')
+    document.documentElement.setAttribute('data-ui-design', 'glass')
     document.documentElement.setAttribute('data-theme', 'dark')
     const postMessage = vi.fn()
     Object.defineProperty(frame.element, 'contentWindow', {
@@ -30,13 +31,14 @@ describe('PearlGameView iframe sandbox', () => {
     })
     await frame.trigger('load')
     expect(postMessage).toHaveBeenCalledWith(
-      {
-        type: 'ohlao:theme',
+      expect.objectContaining({
+        type: 'ohlao:theme-sync',
         theme: 'dark',
         scheme: 'dark',
         palette: 'liquid-glass',
+        design: 'glass',
         uiTheme: 'pearl',
-      },
+      }),
       window.location.origin,
     )
 

@@ -1,13 +1,23 @@
 export type ThemeMode = "light" | "dark" | "pearl" | "ocean";
 export type PaletteId =
-  | "black-gold"
+  | "ios"
+  | "google"
+  | "glacier"
   | "liquid-glass"
+  | "cobalt"
+  | "bento"
+  | "obsidian"
+  | "black-gold"
   | "wasteland-industrial"
   | "neutral-black"
+  | "nexus"
+  | "pop"
   | "vermilion"
   | "mineral"
-  | "cobalt"
-  | "iris";
+  | "jade"
+  | "iris"
+  | "dream-pink"
+  | "powder-blue";
 export type AppTab = "office" | "workstation" | "lottery";
 export type RankingPeriod = "today" | "week" | "month";
 export type HorseMode = "working" | "gaming" | "sleep" | "overdrive";

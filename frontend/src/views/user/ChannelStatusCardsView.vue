@@ -1181,7 +1181,7 @@ function resolveMultiplier(row: MonitorMatrixRow): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 function formatMultiplier(value: number) {
-  return `${new Intl.NumberFormat(locale.value || undefined, { maximumFractionDigits: 3 }).format(value)}x`
+  return `${new Intl.NumberFormat(locale.value || undefined, { maximumFractionDigits: 4 }).format(value)}x`
 }
 async function loadGroupRates(force = false) {
   if (groupRatesLoaded.value && !force) return

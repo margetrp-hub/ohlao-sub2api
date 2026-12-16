@@ -388,14 +388,24 @@ func NormalizeSubsiteHomeTheme(raw string) string {
 // Empty string means follow platform default.
 func NormalizeSubsiteDefaultThemePalette(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "black-gold",
+	case "ios",
+		"google",
+		"glacier",
 		"liquid-glass",
+		"cobalt",
+		"bento",
+		"obsidian",
+		"black-gold",
 		"wasteland-industrial",
 		"neutral-black",
+		"nexus",
+		"pop",
 		"vermilion",
 		"mineral",
-		"cobalt",
-		"iris":
+		"jade",
+		"iris",
+		"dream-pink",
+		"powder-blue":
 		return strings.ToLower(strings.TrimSpace(raw))
 	default:
 		return ""

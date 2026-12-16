@@ -1,5 +1,6 @@
 @import '@ai-design-system/styles/tokens.css';
 @import '@ai-design-system/styles/core.css';
+@import '@ai-design-system/styles/languages.css';
 @import '@ai-design-system/styles/effects.css';
 @import './palettes.css';
 @import './tailwind-palette.css';
@@ -32,18 +33,7 @@ html[data-ui-theme='pearl'] {
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
   --panel-inset: 18px; --content-inset: 22px; --section-gap: 14px;
   --radius-panel: 14px; --radius-control: 11px;
-  /* @ai-design-system/ui & effects 双向 Token 桥接 */
-  --ui-canvas: var(--canvas);
-  --ui-surface: var(--surface);
-  --ui-raised: var(--surface);
-  --ui-soft: var(--surface-soft);
-  --ui-text: var(--text);
-  --ui-muted: var(--muted);
-  --ui-border: var(--border);
-  --ui-input-border: var(--border);
-  --ui-accent: var(--accent);
-  --ui-on-accent: var(--on-accent, #ffffff);
-  --ui-accent-soft: var(--accent-soft);
+  /* @ai-design-system/ui 通用几何与字体桥接（颜色桥接限定于 Pearl 8 组原生色板，避免与新标准色板产生 var() 环） */
   --ui-radius: min(var(--radius-control, 10px), 10px);
   --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
   --ui-shadow: var(--panel-shadow);
@@ -61,6 +51,15 @@ html[data-ui-theme='pearl'] {
   scrollbar-gutter: stable;
 }
 :root.ui-theme[data-ui-theme='pearl'][data-palette][data-theme] {
+  --ui-radius: min(var(--radius-control, 10px), 10px);
+  --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
+  --ui-shadow: var(--panel-shadow);
+  --ui-overlay-shadow: var(--shadow, 0 18px 48px rgba(15, 23, 42, 0.24));
+  --ui-inset: var(--panel-inset);
+  --ui-font-sans: var(--font-sans);
+  --ui-font-mono: var(--font-mono);
+}
+:root.ui-theme[data-ui-theme='pearl']:is([data-palette='black-gold'], [data-palette='liquid-glass'], [data-palette='wasteland-industrial'], [data-palette='neutral-black'], [data-palette='vermilion'], [data-palette='mineral'], [data-palette='cobalt'], [data-palette='iris'])[data-theme] {
   --ui-canvas: var(--canvas);
   --ui-surface: var(--surface);
   --ui-raised: color-mix(in srgb, var(--surface) 78%, var(--surface-soft));
@@ -72,13 +71,6 @@ html[data-ui-theme='pearl'] {
   --ui-accent: var(--accent);
   --ui-on-accent: var(--on-accent, #ffffff);
   --ui-accent-soft: var(--accent-soft);
-  --ui-radius: min(var(--radius-control, 10px), 10px);
-  --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
-  --ui-shadow: var(--panel-shadow);
-  --ui-overlay-shadow: var(--shadow, 0 18px 48px rgba(15, 23, 42, 0.24));
-  --ui-inset: var(--panel-inset);
-  --ui-font-sans: var(--font-sans);
-  --ui-font-mono: var(--font-mono);
 }
 html[data-ui-theme='pearl'].dark { --glass-highlight: #ffffff12; }
 html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text); }

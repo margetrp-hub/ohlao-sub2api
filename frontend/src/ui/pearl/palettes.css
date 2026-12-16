@@ -579,6 +579,51 @@
   --palette-pair: linear-gradient(125deg, #14121c 49%, #c4b9ee 51%);
 }
 
+/* Canonical AI-Design-System v1.21 palettes forward bridge (non-legacy Pearl palettes) */
+:root[data-ui-theme="pearl"][data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"])) {
+  --material-canvas: var(--ui-canvas);
+  --material-surface: var(--ui-surface);
+  --material-soft: var(--ui-soft);
+  --material-border: var(--ui-border);
+  --material-field: var(--ui-raised, var(--ui-surface));
+  --material-text: var(--ui-text);
+  --material-muted: var(--ui-muted);
+  --canvas: var(--ui-canvas);
+  --surface: var(--ui-surface);
+  --surface-soft: var(--ui-soft);
+  --border: var(--ui-border);
+  --text: var(--ui-text);
+  --muted: var(--ui-muted);
+  --accent: var(--ui-accent);
+  --on-accent: var(--ui-on-accent, #ffffff);
+  --accent-soft: var(--ui-accent-soft);
+  --glow-primary: var(--ui-accent);
+  --glow-secondary: color-mix(in srgb, var(--ui-accent) 44%, var(--ui-surface));
+  --danger: var(--ui-danger, #d9384a);
+  --warning: var(--ui-warning, #b86b08);
+  --success: var(--ui-success, #0d8a64);
+  --info: var(--ui-accent);
+  --overlay: color-mix(in srgb, var(--ui-text) 24%, transparent);
+  --shadow: var(--ui-shadow, 0 14px 36px -18px rgba(15, 23, 42, .14));
+  --page-wash: none;
+  --featured-surface: var(--ui-surface);
+  --wallet-surface: linear-gradient(150deg, color-mix(in srgb, var(--ui-accent) 78%, #0f172a), color-mix(in srgb, var(--ui-accent) 52%, #090d16));
+  --wallet-text: #ffffff;
+  --wallet-muted: rgba(240, 245, 255, .86);
+  --wallet-border: color-mix(in srgb, var(--ui-accent) 36%, rgba(255, 255, 255, .36));
+  --wallet-button-bg: #ffffff;
+  --wallet-button-text: color-mix(in srgb, var(--ui-accent) 74%, #0f172a);
+  --palette-pair: linear-gradient(125deg, var(--ui-canvas) 49%, var(--ui-accent) 51%);
+}
+
+:root[data-ui-theme="pearl"][data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"]))[data-theme="dark"] {
+  --overlay: rgba(8, 10, 18, .74);
+  --shadow: 0 20px 44px -16px rgba(0, 0, 0, .66);
+  --wallet-surface: linear-gradient(150deg, color-mix(in srgb, var(--ui-accent) 32%, #111827), color-mix(in srgb, var(--ui-accent) 18%, #090c14));
+  --wallet-button-bg: var(--ui-accent);
+  --wallet-button-text: var(--ui-on-accent, #0f172a);
+}
+
 :root[data-ui-theme="pearl"][data-palette] .main-shell {
   background-color: var(--canvas);
   background-image: var(--page-wash);

@@ -3,7 +3,7 @@ vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import UiThemeSwitcher from '../UiThemeSwitcher.vue'
 import {
-  initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlFontPixels, pearlFontSize, pearlPalette,
+  initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlDesign, pearlFontPixels, pearlFontSize, pearlPalette,
   resetPearlAppearance, setPearlFontSize, setPearlPalette,
 } from '@/ui/pearl/appearance'
 
@@ -27,29 +27,23 @@ afterEach(() => {
 })
 
 describe('unified Pearl appearance controls', () => {
-  it('offers eight style families with layout bundles and persists the selected style', async () => {
+  it('offers canonical v1.21 theme packs, 18 palettes, 12 designs and decoration chips', async () => {
     const wrapper = render()
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
+    const bundles = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card'))
+    expect(bundles).toHaveLength(12)
     const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-palette-card'))
-    expect(choices).toHaveLength(8)
-    expect(choices.map(item => item.querySelector('.ui-ap-card-name')?.textContent?.trim())).toEqual([
-      '黑金奢曜',
-      '液态琉璃',
-      '废土工业',
-      '瑞士极简',
-      '和纸朱印',
-      '烟岚石青',
-      '深海钴蓝',
-      '暮紫星云',
-    ])
-    await new DOMWrapper(choices[2]).trigger('click')
+    expect(choices).toHaveLength(18)
+    const wastelandChoice = choices.find((item) => item.querySelector('.ui-ap-card-name')?.textContent?.trim() === '废土工业')!
+    const vermilionChoice = choices.find((item) => item.querySelector('.ui-ap-card-name')?.textContent?.trim() === '和纸朱印')!
+    await new DOMWrapper(wastelandChoice).trigger('click')
     expect(pearlPalette.value).toBe('wasteland-industrial')
     expect(localStorage.getItem('ohlao:pearl:palette')).toBe('wasteland-industrial')
     expect(document.documentElement.dataset.palette).toBe('wasteland-industrial')
     expect(document.documentElement.dataset.uiTheme).toBe('pearl')
-    expect(choices[2].getAttribute('aria-pressed')).toBe('true')
-    await new DOMWrapper(choices[4]).trigger('click')
+    expect(wastelandChoice.getAttribute('aria-pressed')).toBe('true')
+    await new DOMWrapper(vermilionChoice).trigger('click')
     expect(pearlPalette.value).toBe('vermilion')
     expect(document.documentElement.dataset.palette).toBe('vermilion')
     expect(document.querySelectorAll('[data-theme-choice]')).toHaveLength(0)
@@ -58,8 +52,14 @@ describe('unified Pearl appearance controls', () => {
     await new DOMWrapper(tabs[1]).trigger('click')
     await flushPromises()
     const designs = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-design-grid .ui-ap-card'))
-    expect(designs.length).toBeGreaterThanOrEqual(6)
+    expect(designs).toHaveLength(12)
     await new DOMWrapper(designs[1]).trigger('click')
+    expect(pearlDesign.value).toBe('ios')
+    expect(document.documentElement.dataset.uiDesign).toBe('ios')
+    const decorations = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-decoration-grid .ui-ap-decoration-chip'))
+    expect(decorations.length).toBeGreaterThanOrEqual(6)
+    const paperChip = decorations.find((item) => item.querySelector('.ui-ap-card-name')?.textContent?.trim() === '宣纸肌理')!
+    await new DOMWrapper(paperChip).trigger('click')
     expect(pearlDecoration.value).toBe('paper')
     const densities = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-density-grid .ui-ap-card'))
     await new DOMWrapper(densities[1]).trigger('click')
@@ -116,7 +116,9 @@ describe('unified Pearl appearance controls', () => {
     expect(pearlFontSize.value).toBe(120)
     setPearlFontSize(20)
     expect(pearlFontSize.value).toBe(90)
+    expect(() => setPearlPalette('yellow-violet')).not.toThrow()
+    expect(document.documentElement.dataset.palette).toBe('black-gold')
     expect(() => setPearlPalette('jade')).not.toThrow()
-    expect(document.documentElement.dataset.palette).toBe('wasteland-industrial')
+    expect(document.documentElement.dataset.palette).toBe('jade')
   })
 })

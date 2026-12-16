@@ -670,6 +670,31 @@ html[data-theme="ocean"] {
   --hlm-hero-accent: #ffffff;
 }
 
+/* Canonical AI-Design-System v1.21 palettes forward bridge (non-legacy Pearl palettes) */
+:root[data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"])) {
+  --hlm-bg: var(--ui-canvas);
+  --hlm-surface: var(--ui-surface);
+  --hlm-surface-muted: var(--ui-soft);
+  --hlm-border: var(--ui-border);
+  --hlm-text: var(--ui-text);
+  --hlm-text-muted: var(--ui-muted);
+  --hlm-primary: var(--ui-accent);
+  --hlm-primary-fg: var(--ui-on-accent, #ffffff);
+  --hlm-primary-soft: var(--ui-accent-soft);
+  --hlm-panel-bg: var(--ui-surface);
+  --hlm-header-bg: var(--ui-raised, var(--ui-surface));
+  --hlm-panel-border: var(--ui-border);
+  --hlm-btn-primary-bg: var(--ui-accent);
+  --hlm-hero-bg: linear-gradient(135deg, color-mix(in srgb, var(--ui-accent) 82%, #0f172a), var(--ui-accent) 60%, color-mix(in srgb, var(--ui-accent) 56%, #090d16));
+  --hlm-hero-text: #ffffff;
+  --hlm-hero-muted: rgba(240, 245, 255, 0.86);
+  --hlm-hero-accent: #ffffff;
+}
+
+:root[data-palette]:not(:is([data-palette="black-gold"], [data-palette="liquid-glass"], [data-palette="wasteland-industrial"], [data-palette="neutral-black"], [data-palette="vermilion"], [data-palette="mineral"], [data-palette="cobalt"], [data-palette="iris"]))[data-theme="dark"] {
+  --hlm-hero-bg: linear-gradient(135deg, color-mix(in srgb, var(--ui-accent) 36%, #0f172a), color-mix(in srgb, var(--ui-accent) 22%, #111827) 60%, #090c14);
+}
+
 html[data-host-scheme="dark"] {
   color-scheme: dark;
 }

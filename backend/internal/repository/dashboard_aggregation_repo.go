@@ -365,8 +365,8 @@ func (r *dashboardAggregationRepository) upsertHourlyAggregates(ctx context.Cont
 				COALESCE(SUM(ul.output_tokens), 0) AS output_tokens,
 				COALESCE(SUM(ul.cache_creation_tokens), 0) AS cache_creation_tokens,
 				COALESCE(SUM(ul.cache_read_tokens), 0) AS cache_read_tokens,
-				COALESCE(SUM(CASE WHEN COALESCE(g.subsite_funding_mode, '') = 'bonus_only' THEN 0 ELSE ul.total_cost END), 0) AS total_cost,
-				COALESCE(SUM(CASE WHEN COALESCE(g.subsite_funding_mode, '') = 'bonus_only' THEN 0 ELSE ul.actual_cost END), 0) AS actual_cost,
+				COALESCE(SUM(CASE WHEN COALESCE(g.self_operated_funding_mode, '') = 'bonus_only' THEN 0 ELSE ul.total_cost END), 0) AS total_cost,
+				COALESCE(SUM(CASE WHEN COALESCE(g.self_operated_funding_mode, '') = 'bonus_only' THEN 0 ELSE ul.actual_cost END), 0) AS actual_cost,
 				COALESCE(SUM(CASE WHEN g.subsite_id IS NOT NULL THEN 0 ELSE COALESCE(ul.account_stats_cost, ul.total_cost) * COALESCE(ul.account_rate_multiplier, 1) END), 0) AS account_cost,
 				COALESCE(SUM(COALESCE(ul.duration_ms, 0)), 0) AS total_duration_ms
 			FROM usage_logs ul

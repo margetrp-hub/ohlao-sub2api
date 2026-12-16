@@ -146,7 +146,7 @@ func (s *DashboardAggregationService) TriggerBackfill(start, end time.Time) erro
 		ctx, cancel := context.WithTimeout(context.Background(), defaultDashboardAggregationBackfillTimeout)
 		defer cancel()
 		if err := s.backfillRange(ctx, start, end); err != nil {
-			logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 回填失败: %v", err)
+			slog.Error("[DashboardAggregation] 回填失败", "error", err)
 		}
 	}()
 	return nil
@@ -177,12 +177,12 @@ func (s *DashboardAggregationService) TriggerRecomputeRange(start, end time.Time
 				return
 			}
 			if !errors.Is(err, errDashboardAggregationRunning) {
-				logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 重新计算失败: %v", err)
+				slog.Error("[DashboardAggregation] 重新计算失败", "error", err)
 				return
 			}
 			time.Sleep(5 * time.Second)
 		}
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 重新计算放弃: 聚合作业持续占用")
+		slog.Warn("[DashboardAggregation] 重新计算放弃: 聚合作业持续占用")
 	}()
 	return nil
 }
@@ -198,7 +198,7 @@ func (s *DashboardAggregationService) recomputeRecentDays() {
 	ctx, cancel := context.WithTimeout(context.Background(), defaultDashboardAggregationBackfillTimeout)
 	defer cancel()
 	if err := s.backfillRange(ctx, start, now); err != nil {
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 启动重算失败: %v", err)
+		slog.Error("[DashboardAggregation] 启动重算失败", "error", err)
 		return
 	}
 }
@@ -243,7 +243,7 @@ func (s *DashboardAggregationService) runScheduledAggregation() {
 	now := time.Now().UTC()
 	last, err := s.repo.GetAggregationWatermark(ctx)
 	if err != nil {
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 读取水位失败: %v", err)
+		slog.Warn("[DashboardAggregation] 读取水位失败", "error", err)
 		last = time.Unix(0, 0).UTC()
 	}
 
@@ -261,13 +261,13 @@ func (s *DashboardAggregationService) runScheduledAggregation() {
 	}
 
 	if err := s.aggregateRange(ctx, start, now); err != nil {
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 聚合失败: %v", err)
+		slog.Error("[DashboardAggregation] 聚合失败", "error", err)
 		return
 	}
 
 	updateErr := s.repo.UpdateAggregationWatermark(ctx, now)
 	if updateErr != nil {
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 更新水位失败: %v", updateErr)
+		slog.Warn("[DashboardAggregation] 更新水位失败", "error", updateErr)
 	}
 	slog.Debug("[DashboardAggregation] 聚合完成",
 		"start", start.Format(time.RFC3339),
@@ -283,7 +283,7 @@ func (s *DashboardAggregationService) runScheduledGroupUsageSync() {
 	ctx, cancel := context.WithTimeout(context.Background(), defaultDashboardAggregationTimeout)
 	defer cancel()
 	if err := s.syncGroupUsageRollups(ctx, time.Now().UTC()); err != nil {
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 分组用量日汇总失败: %v", err)
+		slog.Warn("[DashboardAggregation] 分组用量日汇总失败", "error", err)
 	}
 }
 
@@ -296,7 +296,7 @@ func (s *DashboardAggregationService) runStartupGroupUsageSync() {
 	}
 	defer release()
 	if err := s.syncGroupUsageRollups(ctx, time.Now().UTC()); err != nil {
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 启动分组用量回填失败: %v", err)
+		slog.Warn("[DashboardAggregation] 启动分组用量回填失败", "error", err)
 	}
 }
 
@@ -335,7 +335,7 @@ func (s *DashboardAggregationService) backfillRange(ctx context.Context, start, 
 
 	updateErr := s.repo.UpdateAggregationWatermark(ctx, endUTC)
 	if updateErr != nil {
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 更新水位失败: %v", updateErr)
+		slog.Warn("[DashboardAggregation] 更新水位失败", "error", updateErr)
 	}
 	logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 回填聚合完成 (start=%s end=%s duration=%s watermark_updated=%t)",
 		startUTC.Format(time.RFC3339),
@@ -353,7 +353,7 @@ func (s *DashboardAggregationService) aggregateRange(ctx context.Context, start,
 		return nil
 	}
 	if err := s.repo.EnsureUsageLogsPartitions(ctx, end); err != nil {
-		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] 分区检查失败: %v", err)
+		slog.Warn("[DashboardAggregation] 分区检查失败", "error", err)
 	}
 	return s.repo.AggregateRange(ctx, start, end)
 }

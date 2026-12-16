@@ -550,7 +550,7 @@ func querySubsiteUserReclaimBreakdown(
 			WHERE ul.user_id = $2
 			  AND ul.billing_type = 0
 			  AND ul.actual_cost > 0
-			  AND COALESCE(g.subsite_funding_mode, '') <> 'bonus_only'
+			  AND COALESCE(g.self_operated_funding_mode, '') <> 'bonus_only'
 		) ev
 		ORDER BY ts ASC, prio ASC
 	`, subsiteID, targetUserID)
