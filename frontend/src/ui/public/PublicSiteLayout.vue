@@ -50,12 +50,34 @@ const consoleHref = computed(() =>
   auth.isAuthenticated ? (auth.isAdmin ? '/admin/dashboard' : '/dashboard') : '/login',
 )
 const isModelsRoute = computed(() => route.path === '/catalog' || route.path === '/model-plaza')
+const isAssistantDocsRoute = computed(() => route.path === '/docs' && route.query.page === 'ohlao-assistant')
 const isAgentDocsRoute = computed(() => route.path === '/docs' && route.query.page === 'agent-setup')
-const isGeneralDocsRoute = computed(() => route.path === '/docs' && route.query.page !== 'agent-setup')
+const isGeneralDocsRoute = computed(
+  () => route.path === '/docs' && route.query.page !== 'agent-setup' && route.query.page !== 'ohlao-assistant',
+)
+
+const isMainNavActive = (href: string) => {
+  if (href === '/catalog') return isModelsRoute.value
+  if (href === '/docs') return isGeneralDocsRoute.value
+  if (href === '/docs?page=ohlao-assistant') return isAssistantDocsRoute.value
+  if (href === '/docs?page=agent-setup') return isAgentDocsRoute.value
+  const clean = href.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
+  return route.path.replace(/\/+$/, '') === clean
+}
 
 onMounted(() => {
   if (isSubsite.value && appStore && !appStore.publicSettingsLoaded) {
     void appStore.fetchPublicSettings().catch(() => {})
+  }
+  if (!isSubsite.value && typeof document !== 'undefined') {
+    const id = 'ohlao-editorial-fonts'
+    if (!document.getElementById(id)) {
+      const link = document.createElement('link')
+      link.id = id
+      link.rel = 'stylesheet'
+      link.href = '/ohlao-home-assets/fonts-local-v3.css'
+      document.head.appendChild(link)
+    }
   }
 })
 
@@ -166,27 +188,75 @@ const isStandaloneEntry = (href: string) => {
     </div>
   </div>
 
-  <!-- Main Site Editorial Public Shell -->
-  <div v-else class="oh-site pearl-ui" :data-template="config.template">
+  <!-- Main Site Quiet-Luxury Editorial Public Shell (unified with /, /image/, /video/) -->
+  <div v-else class="oh-site pearl-ui oh-site-main-ql" :data-template="config.template">
     <PaperGrid :interactive="config.background.interactive" :brand="name" />
-    <div class="oh-site-shell">
-      <header class="oh-site-header">
-        <a href="/" class="oh-site-brand" @click="menu = false"><img v-if="logo" :src="logo" alt="" width="28" height="28" />{{ name }}<b>*</b></a>
-        <span v-if="label" class="oh-site-route">{{ label }}</span>
-        <nav class="oh-site-nav" :class="{ 'is-open': menu }" :aria-label="isZh ? '官网导航' : 'Site navigation'">
-          <template v-for="link in config.navigation" :key="link.href">
-            <a v-if="isStandaloneEntry(link.href)" :href="link.href" @click="menu = false">{{ link.label }}</a>
-            <RouterLink v-else-if="internal(link.href)" :to="link.href" @click="menu = false">{{ link.label }}</RouterLink>
-            <a v-else :href="link.href" rel="noopener noreferrer">{{ link.label }}<ArrowUpRight :size="12" /></a>
-          </template>
-          <div class="oh-site-mobile-prefs"><LocaleSwitcher /><PearlAppearance /></div>
-        </nav>
+    <header class="oh-site-header">
+      <div class="oh-site-brand-group">
+        <a href="/" class="oh-site-brand" @click="menu = false">
+          <img v-if="logo" :src="logo" alt="" width="24" height="24" />
+          <span>{{ name === 'Sub2API' ? 'OHLAO' : name }}</span>
+          <b class="oh-site-dot">.</b>
+        </a>
+        <span class="oh-site-brand-sep" aria-hidden="true" />
+        <span class="oh-site-route">{{ label || 'MULTI-PROTOCOL GATEWAY' }}</span>
+      </div>
+      <nav class="oh-site-nav" :class="{ 'is-open': menu }" :aria-label="isZh ? '官网导航' : 'Site navigation'">
+        <template v-for="link in config.navigation" :key="link.href">
+          <a
+            v-if="isStandaloneEntry(link.href)"
+            :href="link.href"
+            :class="{ 'is-active': isMainNavActive(link.href) }"
+            @click="menu = false"
+          >
+            {{ link.label }}
+          </a>
+          <RouterLink
+            v-else-if="internal(link.href)"
+            :to="link.href"
+            :class="{ 'is-active': isMainNavActive(link.href) }"
+            @click="menu = false"
+          >
+            {{ link.label }}
+          </RouterLink>
+          <a v-else :href="link.href" rel="noopener noreferrer">
+            {{ link.label }}<ArrowUpRight :size="12" />
+          </a>
+        </template>
+        <div class="oh-site-mobile-prefs"><LocaleSwitcher /><PearlAppearance /></div>
+      </nav>
+      <div class="oh-site-header-actions">
         <div class="oh-site-preferences"><LocaleSwitcher /><PearlAppearance compact /></div>
-        <RouterLink class="oh-site-console" :to="consoleHref">{{ auth.isAuthenticated ? (isZh ? '控制台' : 'Console') : (isZh ? '登录' : 'Sign in') }}<ArrowUpRight :size="14" /></RouterLink>
-        <button class="oh-site-menu" :aria-expanded="menu" :aria-label="isZh ? '展开官网导航' : 'Toggle navigation'" @click="menu = !menu"><X v-if="menu" :size="20" /><Menu v-else :size="20" /></button>
-      </header>
+        <RouterLink class="oh-site-console oh-site-console-ghost" :to="consoleHref">
+          {{ auth.isAuthenticated ? (isZh ? '控制台' : 'Console') : (isZh ? '登录' : 'Sign in') }}
+        </RouterLink>
+        <RouterLink v-if="!auth.isAuthenticated" class="oh-site-console-primary" to="/register">
+          {{ isZh ? '开始使用' : 'Get Started' }}
+        </RouterLink>
+        <button
+          class="oh-site-menu"
+          :aria-expanded="menu"
+          :aria-label="isZh ? '展开官网导航' : 'Toggle navigation'"
+          @click="menu = !menu"
+        >
+          <X v-if="menu" :size="18" />
+          <Menu v-else :size="18" />
+        </button>
+      </div>
+    </header>
+    <div class="oh-site-shell">
       <main class="oh-site-main"><slot /></main>
-      <footer class="oh-site-footer"><a href="/">{{ name }} / {{ new Date().getFullYear() }}</a><span>{{ config.footer }}</span><RouterLink to="/docs">{{ isZh ? '开发文档' : 'Docs' }} <ArrowUpRight :size="14" /></RouterLink></footer>
+      <footer class="oh-site-footer">
+        <a href="/">{{ name === 'Sub2API' ? 'OHLAO' : name }} · {{ new Date().getFullYear() }}</a>
+        <span>{{ config.footer }}</span>
+        <div class="oh-site-footer-links">
+          <a href="/">{{ isZh ? '首页' : 'Home' }}</a>
+          <RouterLink to="/catalog">{{ isZh ? '模型广场' : 'Models' }}</RouterLink>
+          <RouterLink to="/docs">{{ isZh ? '开发文档' : 'Docs' }}</RouterLink>
+          <a href="/image/">{{ isZh ? 'AI 生图' : 'Image' }}</a>
+          <a href="/video/">{{ isZh ? 'AI 视频' : 'Video' }}</a>
+        </div>
+      </footer>
     </div>
   </div>
 </template>

@@ -89,7 +89,9 @@ describe('PublicSiteLayout subsite theme unification', () => {
     })
 
     expect(wrapper.find('.oh-site.is-subsite-shell').exists()).toBe(false)
+    expect(wrapper.find('.oh-site.oh-site-main-ql').exists()).toBe(true)
     expect(wrapper.find('.oh-site-header').exists()).toBe(true)
+    expect(wrapper.findAll('.oh-site-nav a').length).toBe(6)
     wrapper.unmount()
   })
 })

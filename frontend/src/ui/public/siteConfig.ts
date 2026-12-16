@@ -20,7 +20,14 @@ export interface SiteConfig {
 export const defaultSiteConfig: SiteConfig = {
   schemaVersion: 1, template: 'editorial', brand: { name: '', logo: '' },
   hero: { eyebrow: 'ONE CONNECTION / MORE POSSIBILITIES', title: '让想法，', emphasis: '从这里接通。', description: '文本、图像与视频，从一个 API 入口开始。选择适合你的模型与分组，把时间留给创造。' },
-  navigation: [{ label: '首页', href: '/' }, { label: '模型', href: '/catalog' }, { label: '文档', href: '/docs' }],
+  navigation: [
+    { label: '模型广场', href: '/catalog' },
+    { label: '开发文档', href: '/docs' },
+    { label: '桌面助手', href: '/docs?page=ohlao-assistant' },
+    { label: 'AI 生图', href: '/image/' },
+    { label: 'AI 视频', href: '/video/' },
+    { label: 'Agent 接入', href: '/docs?page=agent-setup' }
+  ],
   sections: ['capabilities', 'workflow', 'faq'],
   media: { enabled: true, video: '', poster: '' },
   background: { interactive: true }, footer: 'BUILD SOMETHING THAT MATTERS.',
@@ -35,7 +42,7 @@ export const defaultSiteConfig: SiteConfig = {
     { title: '开始调用', text: '复制示例，替换 Base URL、模型 ID 和环境变量。', href: '/docs?page=quick-start' }
   ],
   faq: [
-    { question: '如何开始使用？', answer: '一个订阅，解锁 GPT-4o、Claude、Gemini 全部主流模型。完全兼容 OpenAI SDK，一行代码即可接入。' },
+    { question: '如何开始使用？', answer: '一把 API 密钥原生直连 Claude、GPT、Gemini、Grok、DeepSeek、GLM、Kimi 等全系主流模型，完整透传原生协议，一行配置即可接入。' },
     { question: '如何控制成本？', answer: '固定月费、无限调用，成本始终可控。模型广场展示当前模型与分组价格，具体套餐内容在充值 / 订阅中查看；余额与使用记录在控制台查看。' },
     { question: '可以直接使用现有客户端吗？', answer: '支持自定义地址和密钥的兼容客户端可以接入。控制台连接指引提供配置，文档也包含 Codex 与 Claude Code 接入说明。' }
   ]
