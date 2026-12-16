@@ -340,7 +340,7 @@ describe('user KeysView column settings', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
 
     try {
-      const importButton = getButtonByText(wrapper, 'keys.importToCcSwitch')
+      const importButton = getButtonByText(wrapper, messages['keys.importToCcSwitch'])
       await importButton.trigger('click')
       expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
@@ -956,12 +956,12 @@ describe('user KeysView column settings', () => {
 
     it('classifies all configured platforms and retains the complete table filter', async () => {
       const wrapper = await openCreate()
-      expect(wrapper.findAll('input[name="key-provider"]')).toHaveLength(platforms.length)
+      expect(wrapper.findAll('input[name="key-provider"]')).toHaveLength(8)
       expect(optionIds(wrapper)).toEqual([1])
       await chooseProvider(wrapper, 'openai')
       expect(optionIds(wrapper)).toEqual([2])
-      await chooseProvider(wrapper, 'deepseek')
-      expect(optionIds(wrapper)).toEqual([5])
+      await chooseProvider(wrapper, 'domestic')
+      expect(optionIds(wrapper)).toEqual([3, 4, 5, 6])
       await chooseProvider(wrapper, 'grok')
       expect(optionIds(wrapper)).toEqual([8])
       expect(wrapper.findAllComponents({ name: 'Select' })[0].props('options')).toHaveLength(13)
@@ -971,7 +971,7 @@ describe('user KeysView column settings', () => {
       const wrapper = await openCreate()
       await wrapper.get('[data-tour="key-form-name"]').setValue('My key')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 1)
-      await chooseProvider(wrapper, 'deepseek')
+      await chooseProvider(wrapper, 'domestic')
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
       await wrapper.get('#key-form').trigger('submit')
       expect(keysAPI.create).not.toHaveBeenCalled()
@@ -988,7 +988,8 @@ describe('user KeysView column settings', () => {
     it('lists only configured available platforms and selects the available one', async () => {
       getAvailableGroups.mockResolvedValue([availableGroups[5]])
       const wrapper = await openCreate()
-      expect(wrapper.get<HTMLInputElement>('input[value="minimax"]').element.checked).toBe(true)
+      expect(wrapper.get<HTMLInputElement>('input[value="domestic"]').element.checked).toBe(true)
+      expect(wrapper.find('input[value="minimax"]').exists()).toBe(false)
       expect(wrapper.find('input[value="anthropic"]').exists()).toBe(false)
       expect(optionIds(wrapper)).toEqual([6])
     })
@@ -1013,7 +1014,7 @@ describe('user KeysView column settings', () => {
 
     it('resets provider and group when reopening create, and preserves edit options', async () => {
       const wrapper = await openCreate()
-      await chooseProvider(wrapper, 'deepseek')
+      await chooseProvider(wrapper, 'domestic')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 5)
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
       await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')

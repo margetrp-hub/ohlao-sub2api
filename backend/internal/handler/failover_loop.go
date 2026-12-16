@@ -147,10 +147,10 @@ func sameAccountRetryDeadlineAllows(failoverErr *service.UpstreamFailoverError) 
 	return failoverErr == nil || failoverErr.SameAccountRetryDeadline.IsZero() || time.Now().Before(failoverErr.SameAccountRetryDeadline)
 }
 
-// sameAccountRetryDeadlineBound reports whether the same-account retry budget is
-// bounded by the OAuth 429 deadline window rather than the pool-mode retry
-// count. sameAccountRetryAllowed ignores the count in that case on purpose: the
-// window, not a counter, decides how many attempts fit.
+// sameAccountRetryDeadlineBound reports whether the same-account retry budget
+// carries a deadline window without an error-specific SameAccountRetryMax.
+// In sameAccountRetryAllowed, the deadline acts as an additional time limit
+// while the retry count remains capped at min(retryLimit, maxSameAccountRetries).
 //
 // Like sameAccountRetryLogLimit it describes the budget shape only: it is meant
 // to be called once sameAccountRetryAllowed has accepted the attempt, so it does
@@ -161,34 +161,36 @@ func sameAccountRetryDeadlineBound(failoverErr *service.UpstreamFailoverError) b
 		!failoverErr.SameAccountRetryDeadline.IsZero()
 }
 
-// sameAccountRetryLogLimit reports the retry cap that actually applies, so the
-// structured retry logs never print a retry_count above the retry_limit they
-// report (see #9245). A deadline-bound budget has no count cap: it is logged as
-// -1 (0 already means same-account retries are disabled) and the remaining
-// window is carried by sameAccountRetryBudgetRemaining.
+// sameAccountRetryLogLimit reports the retry count cap that actually applies in
+// sameAccountRetryAllowed, so structured retry logs never print a retry_count
+// above the reported retry_limit (see #9245). Deadline-bound errors remain
+// capped at min(retryLimit, maxSameAccountRetries) (0 means retries are
+// disabled), while the remaining time window is carried by
+// sameAccountRetryBudgetRemaining.
 func sameAccountRetryLogLimit(failoverErr *service.UpstreamFailoverError, retryLimit int) int {
-	if sameAccountRetryDeadlineBound(failoverErr) {
-		return -1
-	}
-	if failoverErr == nil || failoverErr.SameAccountRetryMax <= 0 {
+	if retryLimit <= 0 || failoverErr == nil {
 		return retryLimit
 	}
-	if retryLimit <= 0 {
+	if failoverErr.SameAccountRetryMax > 0 {
+		if failoverErr.SameAccountRetryMax < retryLimit {
+			return failoverErr.SameAccountRetryMax
+		}
 		return retryLimit
 	}
-	if failoverErr.SameAccountRetryMax < retryLimit {
-		return failoverErr.SameAccountRetryMax
+	if sameAccountRetryDeadlineBound(failoverErr) && retryLimit > maxSameAccountRetries {
+		return maxSameAccountRetries
 	}
 	return retryLimit
 }
 
 // sameAccountRetryBudgetRemaining reports how much of the deadline-bound
-// same-account retry budget is left. It is zero for count-bound budgets and for
-// windows that already elapsed, matching sameAccountRetryDeadlineAllows.
+// same-account retry window is left. It is zero for errors without a deadline
+// window (or with an error-specific SameAccountRetryMax) and for windows that
+// already elapsed, matching sameAccountRetryDeadlineAllows.
 //
 // The log field is emitted unconditionally so the event schema stays fixed for
-// log pipelines; read 0 together with retry_limit=-1 as "window already spent"
-// and with a positive retry_limit as "count-bound budget".
+// log pipelines; deadline-bound errors also remain subject to the count cap
+// reported by sameAccountRetryLogLimit (min(retryLimit, maxSameAccountRetries)).
 func sameAccountRetryBudgetRemaining(failoverErr *service.UpstreamFailoverError) time.Duration {
 	if !sameAccountRetryDeadlineBound(failoverErr) {
 		return 0

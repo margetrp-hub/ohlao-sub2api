@@ -61,9 +61,9 @@ func TestGrantSubscriptionPassTx_NewExtendResetAndSuspended(t *testing.T) {
 		client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 
 		exp := time.Now().Add(24 * time.Hour).UTC()
-		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\) FROM users WHERE id=\$1`).
+		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\), subsite_id FROM users WHERE id=\$1`).
 			WithArgs(int64(7)).
-			WillReturnRows(sqlmock.NewRows([]string{"disabled"}).AddRow(false))
+			WillReturnRows(sqlmock.NewRows([]string{"disabled", "subsite_id"}).AddRow(false, nil))
 		mock.ExpectQuery(`SELECT name, COALESCE\(subscription_type,''\), COALESCE\(status,''\) FROM groups WHERE id=\$1`).
 			WithArgs(int64(136)).
 			WillReturnRows(sqlmock.NewRows([]string{"name", "sub_type", "status"}).AddRow("活动专属", SubscriptionTypeSubscription, StatusActive))
@@ -89,9 +89,9 @@ func TestGrantSubscriptionPassTx_NewExtendResetAndSuspended(t *testing.T) {
 
 		curExp := time.Now().Add(5 * time.Hour).UTC()
 		newExp := curExp.Add(12 * time.Hour)
-		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\) FROM users WHERE id=\$1`).
+		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\), subsite_id FROM users WHERE id=\$1`).
 			WithArgs(int64(7)).
-			WillReturnRows(sqlmock.NewRows([]string{"disabled"}).AddRow(false))
+			WillReturnRows(sqlmock.NewRows([]string{"disabled", "subsite_id"}).AddRow(false, nil))
 		mock.ExpectQuery(`SELECT name, COALESCE\(subscription_type,''\), COALESCE\(status,''\) FROM groups WHERE id=\$1`).
 			WithArgs(int64(136)).
 			WillReturnRows(sqlmock.NewRows([]string{"name", "sub_type", "status"}).AddRow("活动专属", SubscriptionTypeSubscription, StatusActive))
@@ -116,9 +116,9 @@ func TestGrantSubscriptionPassTx_NewExtendResetAndSuspended(t *testing.T) {
 
 		expiredAt := time.Now().Add(-2 * time.Hour).UTC()
 		newExp := time.Now().Add(24 * time.Hour).UTC()
-		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\) FROM users WHERE id=\$1`).
+		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\), subsite_id FROM users WHERE id=\$1`).
 			WithArgs(int64(7)).
-			WillReturnRows(sqlmock.NewRows([]string{"disabled"}).AddRow(false))
+			WillReturnRows(sqlmock.NewRows([]string{"disabled", "subsite_id"}).AddRow(false, nil))
 		mock.ExpectQuery(`SELECT name, COALESCE\(subscription_type,''\), COALESCE\(status,''\) FROM groups WHERE id=\$1`).
 			WithArgs(int64(136)).
 			WillReturnRows(sqlmock.NewRows([]string{"name", "sub_type", "status"}).AddRow("活动专属", SubscriptionTypeSubscription, StatusActive))
@@ -141,9 +141,9 @@ func TestGrantSubscriptionPassTx_NewExtendResetAndSuspended(t *testing.T) {
 		defer func() { _ = db.Close() }()
 		client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 
-		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\) FROM users WHERE id=\$1`).
+		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\), subsite_id FROM users WHERE id=\$1`).
 			WithArgs(int64(7)).
-			WillReturnRows(sqlmock.NewRows([]string{"disabled"}).AddRow(false))
+			WillReturnRows(sqlmock.NewRows([]string{"disabled", "subsite_id"}).AddRow(false, nil))
 		mock.ExpectQuery(`SELECT name, COALESCE\(subscription_type,''\), COALESCE\(status,''\) FROM groups WHERE id=\$1`).
 			WithArgs(int64(173)).
 			WillReturnRows(sqlmock.NewRows([]string{"name", "sub_type", "status"}).AddRow("普通分组", SubscriptionTypeStandard, StatusActive))
@@ -152,9 +152,9 @@ func TestGrantSubscriptionPassTx_NewExtendResetAndSuspended(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "订阅制分组")
 
-		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\) FROM users WHERE id=\$1`).
+		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\), subsite_id FROM users WHERE id=\$1`).
 			WithArgs(int64(7)).
-			WillReturnRows(sqlmock.NewRows([]string{"disabled"}).AddRow(false))
+			WillReturnRows(sqlmock.NewRows([]string{"disabled", "subsite_id"}).AddRow(false, nil))
 		mock.ExpectQuery(`SELECT name, COALESCE\(subscription_type,''\), COALESCE\(status,''\) FROM groups WHERE id=\$1`).
 			WithArgs(int64(136)).
 			WillReturnRows(sqlmock.NewRows([]string{"name", "sub_type", "status"}).AddRow("活动专属", SubscriptionTypeSubscription, StatusActive))
@@ -165,6 +165,22 @@ func TestGrantSubscriptionPassTx_NewExtendResetAndSuspended(t *testing.T) {
 		_, _, err = grantSubscriptionPassTx(context.Background(), client, 7, 136, 12, "test")
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "暂停")
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("rejects subsite user", func(t *testing.T) {
+		db, mock, err := sqlmock.New()
+		require.NoError(t, err)
+		defer func() { _ = db.Close() }()
+		client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+
+		mock.ExpectQuery(`SELECT COALESCE\(status<>'active' OR deleted_at IS NOT NULL, false\), subsite_id FROM users WHERE id=\$1`).
+			WithArgs(int64(7)).
+			WillReturnRows(sqlmock.NewRows([]string{"disabled", "subsite_id"}).AddRow(false, int64(2)))
+
+		_, _, err = grantSubscriptionPassTx(context.Background(), client, 7, 136, 12, "test")
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "分站账号")
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }

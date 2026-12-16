@@ -122,19 +122,21 @@ func TestEffectiveSameAccountRetryLimitHonorsErrorCapAndDisabledAccount(t *testi
 }
 
 // TestSameAccountRetryLogLimitMatchesEnforcedBudget is the #9245 regression:
-// an OAuth 429 transient error carries a deadline window, and
-// sameAccountRetryAllowed then ignores the pool-mode retry count. Logging that
-// count as retry_limit produced lines such as retry_limit=3 retry_count=80,
-// which read as a bug in bug reports and made incident triage ambiguous.
+// ensure sameAccountRetryLogLimit matches the retry cap actually enforced by
+// sameAccountRetryAllowed, including deadline-bound errors whose count cap is
+// clamped to maxSameAccountRetries.
 func TestSameAccountRetryLogLimitMatchesEnforcedBudget(t *testing.T) {
-	t.Run("deadline bound budget reports no count cap", func(t *testing.T) {
+	t.Run("deadline bound budget reports enforced hard count cap", func(t *testing.T) {
 		err := &service.UpstreamFailoverError{
 			RetryableOnSameAccount:   true,
 			SameAccountRetryDeadline: time.Now().Add(2 * time.Minute),
 		}
-		require.Equal(t, -1, sameAccountRetryLogLimit(err, maxSameAccountRetries))
-		// The reported limit must not contradict the enforced budget.
-		require.True(t, sameAccountRetryAllowed(err, 80, maxSameAccountRetries))
+		require.Equal(t, maxSameAccountRetries, sameAccountRetryLogLimit(err, maxSameAccountRetries))
+		require.Equal(t, maxSameAccountRetries, sameAccountRetryLogLimit(err, 100))
+		require.Equal(t, 2, sameAccountRetryLogLimit(err, 2))
+		// The reported limit must match the enforced count cap in sameAccountRetryAllowed.
+		require.True(t, sameAccountRetryAllowed(err, maxSameAccountRetries-1, 100))
+		require.False(t, sameAccountRetryAllowed(err, maxSameAccountRetries, 100))
 		require.Greater(t, sameAccountRetryBudgetRemaining(err), time.Minute)
 	})
 
@@ -181,8 +183,9 @@ func TestSameAccountRetryLogLimitMatchesEnforcedBudget(t *testing.T) {
 }
 
 // TestHandleFailoverErrorLogsEffectiveRetryBudget pins the log wiring itself:
-// the failover actor reports a deadline-bound budget as unbounded (-1) and
-// carries the remaining window, instead of echoing the pool-mode count (#9245).
+// the failover actor reports the enforced hard count cap for a deadline-bound
+// budget (instead of echoing a larger raw pool-mode count) and carries the
+// remaining window (#9245).
 func TestHandleFailoverErrorLogsEffectiveRetryBudget(t *testing.T) {
 	core, observed := observer.New(zap.WarnLevel)
 	ctx := logger.IntoContext(context.Background(), zap.New(core))
@@ -193,7 +196,7 @@ func TestHandleFailoverErrorLogsEffectiveRetryBudget(t *testing.T) {
 	err.SameAccountRetryDeadline = time.Now().Add(time.Minute)
 	err.SameAccountRetryDelay = time.Nanosecond
 
-	fs.HandleFailoverError(ctx, mock, 100, "openai", maxSameAccountRetries, err)
+	fs.HandleFailoverError(ctx, mock, 100, "openai", 100, err)
 
 	entries := observed.FilterMessage("gateway.failover_same_account_retry").All()
 	require.Len(t, entries, 1)
@@ -208,7 +211,7 @@ func TestHandleFailoverErrorLogsEffectiveRetryBudget(t *testing.T) {
 			budgetRemaining = field.Integer
 		}
 	}
-	require.Equal(t, int64(-1), retryMax, "a deadline-bound budget must not report the pool-mode count")
+	require.Equal(t, int64(maxSameAccountRetries), retryMax, "a deadline-bound budget must report the enforced hard count cap instead of the raw pool-mode count")
 	require.Equal(t, int64(1), retryCount)
 	require.Greater(t, budgetRemaining, int64(0))
 	require.Zero(t, fs.SwitchCount)
