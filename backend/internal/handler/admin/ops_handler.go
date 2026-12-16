@@ -415,16 +415,25 @@ func (h *OpsHandler) ListRequestErrorUpstreamErrors(c *gin.Context) {
 	// If client asks for details, expand each upstream error log to include upstream response fields.
 	includeDetail := strings.TrimSpace(c.Query("include_detail"))
 	if includeDetail == "1" || strings.EqualFold(includeDetail, "true") || strings.EqualFold(includeDetail, "yes") {
-		details := make([]*service.OpsErrorLogDetail, 0, len(result.Errors))
+		ids := make([]int64, 0, len(result.Errors))
+		for _, item := range result.Errors {
+			if item != nil && item.ID > 0 {
+				ids = append(ids, item.ID)
+			}
+		}
+		detailMap, err := h.opsService.GetErrorLogsByIDs(c.Request.Context(), ids)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		details := make([]*service.OpsErrorLogDetail, 0, len(ids))
 		for _, item := range result.Errors {
 			if item == nil {
 				continue
 			}
-			d, err := h.opsService.GetErrorLogByID(c.Request.Context(), item.ID)
-			if err != nil || d == nil {
-				continue
+			if d, ok := detailMap[item.ID]; ok && d != nil {
+				details = append(details, d)
 			}
-			details = append(details, d)
 		}
 		response.Paginated(c, details, int64(result.Total), result.Page, result.PageSize)
 		return

@@ -598,6 +598,229 @@ LIMIT 1`
 	return &out, nil
 }
 
+func (r *opsRepository) GetErrorLogsByIDs(ctx context.Context, ids []int64) (map[int64]*service.OpsErrorLogDetail, error) {
+	result := make(map[int64]*service.OpsErrorLogDetail, len(ids))
+	if r == nil || r.db == nil {
+		return nil, fmt.Errorf("nil ops repository")
+	}
+	validIDs := make([]int64, 0, len(ids))
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		validIDs = append(validIDs, id)
+	}
+	if len(validIDs) == 0 {
+		return result, nil
+	}
+
+	q := `
+SELECT
+  e.id,
+  e.created_at,
+  e.error_phase,
+  e.error_type,
+  COALESCE(e.error_owner, ''),
+  COALESCE(e.error_source, ''),
+  e.severity,
+  COALESCE(e.upstream_status_code, e.status_code, 0),
+  COALESCE(e.platform, ''),
+  COALESCE(e.model, ''),
+  COALESCE(e.resolved, false),
+  e.resolved_at,
+  e.resolved_by_user_id,
+  COALESCE(e.client_request_id, ''),
+  COALESCE(e.request_id, ''),
+  COALESCE(e.error_message, ''),
+  COALESCE(e.error_body, ''),
+  e.upstream_status_code,
+  COALESCE(e.upstream_error_message, ''),
+  COALESCE(e.upstream_error_detail, ''),
+  COALESCE(e.upstream_errors::text, ''),
+  e.is_business_limited,
+  e.user_id,
+  COALESCE(u.email, ''),
+  e.api_key_id,
+  e.account_id,
+  COALESCE(a.name, ''),
+  e.group_id,
+  COALESCE(g.name, ''),
+  CASE WHEN e.client_ip IS NULL THEN NULL ELSE host(e.client_ip) END,
+  COALESCE(e.request_path, ''),
+  e.stream,
+  COALESCE(e.inbound_endpoint, ''),
+  COALESCE(e.upstream_endpoint, ''),
+  COALESCE(e.requested_model, ''),
+  COALESCE(e.upstream_model, ''),
+  e.request_type,
+  COALESCE(e.user_agent, ''),
+  e.auth_latency_ms,
+  e.routing_latency_ms,
+  e.upstream_latency_ms,
+  e.response_latency_ms,
+  e.time_to_first_token_ms,
+  COALESCE(e.api_key_prefix, ''),
+  COALESCE(ak.name, ''),
+  ak.deleted_at
+FROM ops_error_logs e
+LEFT JOIN users u ON e.user_id = u.id
+LEFT JOIN accounts a ON e.account_id = a.id
+LEFT JOIN groups g ON e.group_id = g.id
+LEFT JOIN api_keys ak ON ak.id = e.api_key_id
+WHERE e.id = ANY($1)`
+
+	rows, err := r.db.QueryContext(ctx, q, pq.Array(validIDs))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var out service.OpsErrorLogDetail
+		var statusCode sql.NullInt64
+		var upstreamStatusCode sql.NullInt64
+		var resolvedAt sql.NullTime
+		var resolvedBy sql.NullInt64
+		var clientIP sql.NullString
+		var userID sql.NullInt64
+		var apiKeyID sql.NullInt64
+		var accountID sql.NullInt64
+		var groupID sql.NullInt64
+		var authLatency sql.NullInt64
+		var routingLatency sql.NullInt64
+		var upstreamLatency sql.NullInt64
+		var responseLatency sql.NullInt64
+		var ttft sql.NullInt64
+		var requestType sql.NullInt64
+		var detailAPIKeyName string
+		var detailAPIKeyDeletedAt sql.NullTime
+
+		if err := rows.Scan(
+			&out.ID,
+			&out.CreatedAt,
+			&out.Phase,
+			&out.Type,
+			&out.Owner,
+			&out.Source,
+			&out.Severity,
+			&statusCode,
+			&out.Platform,
+			&out.Model,
+			&out.Resolved,
+			&resolvedAt,
+			&resolvedBy,
+			&out.ClientRequestID,
+			&out.RequestID,
+			&out.Message,
+			&out.ErrorBody,
+			&upstreamStatusCode,
+			&out.UpstreamErrorMessage,
+			&out.UpstreamErrorDetail,
+			&out.UpstreamErrors,
+			&out.IsBusinessLimited,
+			&userID,
+			&out.UserEmail,
+			&apiKeyID,
+			&accountID,
+			&out.AccountName,
+			&groupID,
+			&out.GroupName,
+			&clientIP,
+			&out.RequestPath,
+			&out.Stream,
+			&out.InboundEndpoint,
+			&out.UpstreamEndpoint,
+			&out.RequestedModel,
+			&out.UpstreamModel,
+			&requestType,
+			&out.UserAgent,
+			&authLatency,
+			&routingLatency,
+			&upstreamLatency,
+			&responseLatency,
+			&ttft,
+			&out.APIKeyPrefix,
+			&detailAPIKeyName,
+			&detailAPIKeyDeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		out.StatusCode = int(statusCode.Int64)
+		if resolvedAt.Valid {
+			t := resolvedAt.Time
+			out.ResolvedAt = &t
+		}
+		if resolvedBy.Valid {
+			v := resolvedBy.Int64
+			out.ResolvedByUserID = &v
+		}
+		if clientIP.Valid {
+			s := clientIP.String
+			out.ClientIP = &s
+		}
+		if upstreamStatusCode.Valid {
+			v := int(upstreamStatusCode.Int64)
+			out.UpstreamStatusCode = &v
+		}
+		if userID.Valid {
+			v := userID.Int64
+			out.UserID = &v
+		}
+		if apiKeyID.Valid {
+			v := apiKeyID.Int64
+			out.APIKeyID = &v
+		}
+		if accountID.Valid {
+			v := accountID.Int64
+			out.AccountID = &v
+		}
+		if groupID.Valid {
+			v := groupID.Int64
+			out.GroupID = &v
+		}
+		if authLatency.Valid {
+			v := authLatency.Int64
+			out.AuthLatencyMs = &v
+		}
+		if routingLatency.Valid {
+			v := routingLatency.Int64
+			out.RoutingLatencyMs = &v
+		}
+		if upstreamLatency.Valid {
+			v := upstreamLatency.Int64
+			out.UpstreamLatencyMs = &v
+		}
+		if responseLatency.Valid {
+			v := responseLatency.Int64
+			out.ResponseLatencyMs = &v
+		}
+		if ttft.Valid {
+			v := ttft.Int64
+			out.TimeToFirstTokenMs = &v
+		}
+		if requestType.Valid {
+			v := int16(requestType.Int64)
+			out.RequestType = &v
+		}
+		out.APIKeyName = detailAPIKeyName
+		out.APIKeyDeleted = detailAPIKeyDeletedAt.Valid
+		out.UpstreamErrors = strings.TrimSpace(out.UpstreamErrors)
+		if out.UpstreamErrors == "null" {
+			out.UpstreamErrors = ""
+		}
+		result[out.ID] = &out
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 func (r *opsRepository) UpdateErrorResolution(ctx context.Context, errorID int64, resolved bool, resolvedByUserID *int64, resolvedAt *time.Time) error {
 	if r == nil || r.db == nil {
 		return fmt.Errorf("nil ops repository")

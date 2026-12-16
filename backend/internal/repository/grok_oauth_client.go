@@ -282,7 +282,11 @@ func solveTurnstile(ctx context.Context) (string, error) {
 		return "", infraerrors.Newf(http.StatusBadGateway, "GROK_OAUTH_CAPTCHA_FAILED", "build captcha create request failed: %v", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	httpClient, clientErr := sharedhttp.GetClient(sharedhttp.Options{Timeout: 30 * time.Second})
+	if clientErr != nil {
+		httpClient = &http.Client{Timeout: 30 * time.Second}
+	}
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return "", infraerrors.Newf(http.StatusBadGateway, "GROK_OAUTH_CAPTCHA_FAILED", "create captcha task failed: %v", err)
 	}
@@ -314,7 +318,7 @@ func solveTurnstile(ctx context.Context) (string, error) {
 			continue
 		}
 		req.Header.Set("Content-Type", "application/json")
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := httpClient.Do(req)
 		if err != nil {
 			continue
 		}

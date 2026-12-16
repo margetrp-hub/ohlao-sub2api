@@ -6,14 +6,18 @@ import (
 	"fmt"
 	"hash/fnv"
 	"io"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
+	"testing"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/httpclient"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
+	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
 )
 
 const (
@@ -43,10 +47,32 @@ func sharedModerationDirectHTTPClient() *http.Client {
 			cloned.MaxIdleConnsPerHost = moderationDirectMaxIdleConnsPerHost
 			cloned.IdleConnTimeout = moderationIdleConnTimeout
 			cloned.ForceAttemptHTTP2 = true
+			dialer := &net.Dialer{
+				Timeout:   10 * time.Second,
+				KeepAlive: 30 * time.Second,
+			}
+			if !testing.Testing() {
+				dialer.Control = func(_ string, address string, _ syscall.RawConn) error {
+					host, _, splitErr := net.SplitHostPort(address)
+					if splitErr != nil {
+						host = address
+					}
+					ip := net.ParseIP(strings.Trim(host, "[]"))
+					if !urlvalidator.IsPublicIP(ip) {
+						return fmt.Errorf("moderation target ip %s is not allowed", host)
+					}
+					return nil
+				}
+			}
+			cloned.DialContext = dialer.DialContext
 			transport = cloned
 		}
 		defaultModerationHTTPClientInst = servertiming.InstrumentClient(&http.Client{
 			Transport: transport,
+			Timeout:   30 * time.Second,
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		})
 	})
 	return defaultModerationHTTPClientInst

@@ -1,15 +1,15 @@
 <template>
   <section
     v-if="loaded && overview"
-    class="rounded-3xl bg-white shadow-sm ring-1 ring-gray-900/5 transition-all dark:bg-dark-800 dark:ring-dark-700"
+    class="rounded-3xl bg-[var(--surface)] shadow-sm ring-1 ring-[var(--border)] transition-all"
   >
     <!-- 在 OPS 中被折叠隐藏时的极薄一行恢复栏 -->
     <div
       v-if="!overview.config.show_in_ops"
-      class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs text-gray-500 dark:text-dark-400"
+      class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs text-[var(--muted)]"
     >
       <div class="flex items-center gap-2">
-        <Icon name="shield" size="xs" class="text-gray-400" />
+        <Icon name="shield" size="xs" class="text-[var(--muted)]" />
         <span>
           {{
             isZh
@@ -22,7 +22,7 @@
           :class="
             overview.config.enabled
               ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-              : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-300'
+              : 'bg-[var(--surface-soft)] text-[var(--muted)]'
           "
         >
           {{ overview.config.enabled ? (isZh ? '后台巡检已开' : 'Auto ON') : (isZh ? '后台巡检已关' : 'Auto OFF') }}
@@ -40,7 +40,7 @@
         </button>
         <router-link
           to="/admin/channels/monitor?tab=degrade"
-          class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-dark-300 dark:hover:bg-dark-700"
+          class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
         >
           {{ isZh ? '前往完整面板' : 'Open Panel' }}
           <Icon name="arrowRight" size="xs" />
@@ -60,11 +60,11 @@
           </span>
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+              <h3 class="text-sm font-semibold text-[var(--text)]">
                 {{ isZh ? 'GPT 分组降智动态监控' : 'GPT Group Quality Probe' }}
               </h3>
               <span
-                class="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-dark-700 dark:text-dark-300"
+                class="inline-flex items-center gap-1 rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]"
               >
                 <Icon name="lock" size="xs" />
                 {{ isZh ? '仅管理员私有' : 'Admin Only' }}
@@ -78,18 +78,18 @@
               </span>
               <span
                 v-else
-                class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-dark-700 dark:text-dark-400"
+                class="inline-flex items-center rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]"
               >
                 {{ isZh ? '自动巡检已关闭 · 零后台消耗' : 'Paused · 0 background cost' }}
               </span>
             </div>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+            <p class="mt-0.5 text-xs text-[var(--muted)]">
               {{
                 isZh
                   ? `模型 ${overview.config.model} · 4 维随机防背题探针（逻辑/算术/代码/协议）`
                   : `Model ${overview.config.model} · 4D crypto-random anti-memorization probe`
               }}
-              <span v-if="overview.summary.last_run_at" class="ml-1.5 text-gray-400 dark:text-dark-500">
+              <span v-if="overview.summary.last_run_at" class="ml-1.5 text-[var(--muted)]">
                 · {{ isZh ? '上次检测' : 'Last run' }} {{ formatRelative(overview.summary.last_run_at) }}
               </span>
             </p>
@@ -97,7 +97,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <label class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50/80 px-2.5 py-1 text-xs text-gray-700 dark:border-dark-600 dark:bg-dark-700/60 dark:text-dark-200">
+          <label class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs text-[var(--text)]">
             <span>{{ isZh ? '巡检开关' : 'Auto' }}</span>
             <Toggle
               :model-value="overview.config.enabled"
@@ -131,7 +131,7 @@
           </router-link>
           <button
             type="button"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-dark-200"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
             :title="isZh ? '在 OPS 看板收起此模块' : 'Hide from OPS'"
             :disabled="saving"
             @click="toggleShowInOps(false)"
@@ -144,37 +144,37 @@
       <!-- 摘要统计 + 各分组绿黄红胶囊（仅在开启或已有检测历史时展示） -->
       <div
         v-if="overview.config.enabled || hasAnyResult"
-        class="mt-3.5 border-t border-gray-100 pt-3.5 dark:border-dark-700"
+        class="mt-3.5 border-t border-[var(--border)] pt-3.5"
       >
         <div class="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
           <div class="flex items-center gap-1.5">
-            <span class="text-gray-500 dark:text-dark-400">{{ isZh ? '监控分组' : 'Groups' }}</span>
-            <strong class="font-semibold tabular-nums text-gray-900 dark:text-white">
+            <span class="text-[var(--muted)]">{{ isZh ? '监控分组' : 'Groups' }}</span>
+            <strong class="font-semibold tabular-nums text-[var(--text)]">
               {{ overview.summary.monitored_groups }}
             </strong>
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="text-gray-500 dark:text-dark-400">{{ isZh ? '满血通过' : 'Healthy' }}</span>
+            <span class="text-[var(--muted)]">{{ isZh ? '满血通过' : 'Healthy' }}</span>
             <strong class="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               {{ overview.summary.healthy_groups }}
             </strong>
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="text-gray-500 dark:text-dark-400">{{ isZh ? '波动/降智/异常' : 'Alerts' }}</span>
+            <span class="text-[var(--muted)]">{{ isZh ? '波动/降智/异常' : 'Alerts' }}</span>
             <strong
               class="font-semibold tabular-nums"
               :class="
                 alertCount > 0
                   ? 'text-red-600 dark:text-red-400'
-                  : 'text-gray-700 dark:text-dark-300'
+                  : 'text-[var(--text)]'
               "
             >
               {{ alertCount }}
             </strong>
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="text-gray-500 dark:text-dark-400">{{ isZh ? '动态均分' : 'Avg IQ' }}</span>
-            <strong class="font-semibold tabular-nums text-gray-900 dark:text-white">
+            <span class="text-[var(--muted)]">{{ isZh ? '动态均分' : 'Avg IQ' }}</span>
+            <strong class="font-semibold tabular-nums text-[var(--text)]">
               {{ hasAnyResult ? `${overview.summary.avg_score.toFixed(1)} / 100` : '--' }}
             </strong>
           </div>
@@ -189,7 +189,7 @@
             :class="pillClass(grp.latest?.status)"
           >
             <span class="h-2 w-2 shrink-0 rounded-full" :class="dotClass(grp.latest?.status)" />
-            <span class="max-w-[140px] truncate font-medium text-gray-900 dark:text-white">
+            <span class="max-w-[140px] truncate font-medium text-[var(--text)]">
               {{ grp.group_name }}
             </span>
             <span class="font-semibold tabular-nums" :class="scoreClass(grp.latest?.status)">
@@ -211,7 +211,7 @@
             </span>
           </router-link>
         </div>
-        <p v-else class="text-xs text-gray-400 dark:text-dark-500">
+        <p v-else class="text-xs text-[var(--muted)]">
           {{ isZh ? '当前暂无可调度的活跃 OpenAI/GPT 分组。' : 'No active OpenAI/GPT groups available yet.' }}
         </p>
       </div>
@@ -258,7 +258,7 @@ const alertCount = computed(() => {
 const headerIconTone = computed(() => {
   const s = overview.value?.summary
   if (!s || !overview.value?.config.enabled) {
-    return 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-300'
+    return 'bg-[var(--surface-soft)] text-[var(--muted)]'
   }
   if (s.suspected_groups > 0 || s.error_groups > 0) {
     return 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400'
@@ -351,7 +351,7 @@ function pillClass(status?: GPTDegradeStatus): string {
     case 'error':
       return 'border-red-200/90 bg-red-50/70 dark:border-red-800/50 dark:bg-red-950/20'
     default:
-      return 'border-gray-200 bg-gray-50/60 dark:border-dark-600 dark:bg-dark-700/40'
+      return 'border-[var(--border)] bg-[var(--surface-soft)]'
   }
 }
 
@@ -365,7 +365,7 @@ function dotClass(status?: GPTDegradeStatus): string {
     case 'error':
       return 'bg-red-500'
     default:
-      return 'bg-gray-300 dark:bg-dark-500'
+      return 'bg-[var(--border)]'
   }
 }
 
@@ -379,7 +379,7 @@ function scoreClass(status?: GPTDegradeStatus): string {
     case 'error':
       return 'text-red-700 dark:text-red-300'
     default:
-      return 'text-gray-400 dark:text-dark-400'
+      return 'text-[var(--muted)]'
   }
 }
 

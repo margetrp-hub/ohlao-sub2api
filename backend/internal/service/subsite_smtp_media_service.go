@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
 	"github.com/google/uuid"
 )
 
@@ -91,7 +92,7 @@ func validateSubsiteSMTPHost(rawHost string) (string, error) {
 		return "", infraerrors.BadRequest("SUBSITE_SMTP_INVALID", "SMTP 服务器地址不能为空")
 	}
 	if ipAddr, err := netip.ParseAddr(lower); err == nil {
-		if !isPublicUnicastIP(net.IP(ipAddr.AsSlice())) {
+		if !urlvalidator.IsPublicIP(net.IP(ipAddr.AsSlice())) {
 			return "", infraerrors.BadRequest("SUBSITE_SMTP_INVALID", "不允许使用内网、回环或保留 IP 作为 SMTP 服务器")
 		}
 		return lower, nil
@@ -279,13 +280,14 @@ func (s *SubsiteService) ResolveDraftSMTPConfig(subsite *Subsite, input SubsiteS
 	}
 
 	return &SMTPConfig{
-		Host:     host,
-		Port:     port,
-		Username: username,
-		Password: password,
-		From:     from,
-		FromName: fromName,
-		UseTLS:   useTLS,
+		Host:             host,
+		Port:             port,
+		Username:         username,
+		Password:         password,
+		From:             from,
+		FromName:         fromName,
+		UseTLS:           useTLS,
+		RestrictPublicIP: true,
 	}, nil
 }
 
@@ -344,13 +346,14 @@ func (s *SubsiteService) ResolveSubsiteSMTPConfig(ctx context.Context, subsiteID
 		port = 587
 	}
 	cfg := &SMTPConfig{
-		Host:     strings.TrimSpace(sub.SMTPHost),
-		Port:     port,
-		Username: strings.TrimSpace(sub.SMTPUsername),
-		Password: pwd,
-		From:     from,
-		FromName: fromName,
-		UseTLS:   sub.SMTPUseTLS,
+		Host:             strings.TrimSpace(sub.SMTPHost),
+		Port:             port,
+		Username:         strings.TrimSpace(sub.SMTPUsername),
+		Password:         pwd,
+		From:             from,
+		FromName:         fromName,
+		UseTLS:           sub.SMTPUseTLS,
+		RestrictPublicIP: true,
 	}
 	if s.smtpCache != nil && s.smtpCacheGen.Load() == gen {
 		cp := *cfg

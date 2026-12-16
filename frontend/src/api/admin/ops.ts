@@ -567,7 +567,12 @@ export function subscribeQPS(onMessage: (data: any) => void, options: SubscribeQ
 
   const scheduleReconnect = () => {
     if (!shouldReconnect) return
-    if (hasConnectedOnce && reconnectAttempts >= maxReconnectAttempts) return
+    if (reconnectAttempts >= maxReconnectAttempts) {
+      shouldReconnect = false
+      clearReconnectTimer()
+      setStatus('closed')
+      return
+    }
 
     // If we're offline, wait for the browser to come back online.
     if (typeof navigator !== 'undefined' && 'onLine' in navigator && !navigator.onLine) {
@@ -600,7 +605,7 @@ export function subscribeQPS(onMessage: (data: any) => void, options: SubscribeQ
     if (!shouldReconnect) return
     if (isConnecting) return
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return
-    if (hasConnectedOnce && reconnectAttempts >= maxReconnectAttempts) return
+    if (reconnectAttempts >= maxReconnectAttempts) return
 
     isConnecting = true
     setStatus(hasConnectedOnce ? 'reconnecting' : 'connecting')

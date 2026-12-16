@@ -17,11 +17,14 @@ type snapshotCacheEntry struct {
 	ExpiresAt time.Time
 }
 
+const defaultSnapshotCacheMaxEntries = 256
+
 type snapshotCache struct {
-	mu    sync.RWMutex
-	ttl   time.Duration
-	items map[string]snapshotCacheEntry
-	sf    singleflight.Group
+	mu         sync.RWMutex
+	ttl        time.Duration
+	maxEntries int
+	items      map[string]snapshotCacheEntry
+	sf         singleflight.Group
 }
 
 type snapshotCacheLoadResult struct {
@@ -34,8 +37,9 @@ func newSnapshotCache(ttl time.Duration) *snapshotCache {
 		ttl = 30 * time.Second
 	}
 	return &snapshotCache{
-		ttl:   ttl,
-		items: make(map[string]snapshotCacheEntry),
+		ttl:        ttl,
+		maxEntries: defaultSnapshotCacheMaxEntries,
+		items:      make(map[string]snapshotCacheEntry),
 	}
 }
 
@@ -73,6 +77,28 @@ func (c *snapshotCache) Set(key string, payload any) snapshotCacheEntry {
 		return entry
 	}
 	c.mu.Lock()
+	now := time.Now()
+	if _, exists := c.items[key]; !exists && c.maxEntries > 0 && len(c.items) >= c.maxEntries {
+		for k, v := range c.items {
+			if now.After(v.ExpiresAt) {
+				delete(c.items, k)
+			}
+		}
+		for len(c.items) >= c.maxEntries {
+			var oldestKey string
+			var oldestExp time.Time
+			for k, v := range c.items {
+				if oldestKey == "" || v.ExpiresAt.Before(oldestExp) {
+					oldestKey = k
+					oldestExp = v.ExpiresAt
+				}
+			}
+			if oldestKey == "" {
+				break
+			}
+			delete(c.items, oldestKey)
+		}
+	}
 	c.items[key] = entry
 	c.mu.Unlock()
 	return entry

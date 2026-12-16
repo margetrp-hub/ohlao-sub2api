@@ -474,7 +474,9 @@ func batchImageDefaultHTTPClient() *http.Client {
 		ResponseHeaderTimeout: 60 * time.Second,
 	})
 	if err != nil {
-		return http.DefaultClient
+		return &http.Client{
+			Timeout: 120 * time.Second,
+		}
 	}
 	return client
 }

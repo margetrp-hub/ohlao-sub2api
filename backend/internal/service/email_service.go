@@ -19,9 +19,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/util/urlvalidator"
 )
 
 var (
@@ -96,13 +98,14 @@ const (
 
 // SMTPConfig SMTP配置
 type SMTPConfig struct {
-	Host     string
-	Port     int
-	Username string
-	Password string
-	From     string
-	FromName string
-	UseTLS   bool
+	Host             string
+	Port             int
+	Username         string
+	Password         string
+	From             string
+	FromName         string
+	UseTLS           bool
+	RestrictPublicIP bool
 }
 
 type SubsiteSMTPResolverFunc func(ctx context.Context, subsiteID int64) (*SMTPConfig, bool, error)
@@ -364,6 +367,25 @@ func smtpTLSConfig(host string) *tls.Config {
 func (s *EmailService) connectSMTP(config *SMTPConfig) (*smtp.Client, error) {
 	addr := fmt.Sprintf("%s:%d", config.Host, config.Port)
 	dialer := &net.Dialer{Timeout: smtpDialTimeout}
+	if config.RestrictPublicIP {
+		resolveCtx, cancel := context.WithTimeout(context.Background(), smtpDialTimeout)
+		_, err := urlvalidator.ResolveAndValidatePublicIPs(resolveCtx, config.Host)
+		cancel()
+		if err != nil {
+			return nil, fmt.Errorf("smtp host validation failed: %w", err)
+		}
+		dialer.Control = func(_ string, address string, _ syscall.RawConn) error {
+			host, _, splitErr := net.SplitHostPort(address)
+			if splitErr != nil {
+				host = address
+			}
+			ip := net.ParseIP(strings.Trim(host, "[]"))
+			if !urlvalidator.IsPublicIP(ip) {
+				return fmt.Errorf("smtp target ip %s is not allowed", host)
+			}
+			return nil
+		}
+	}
 	tlsConfig := smtpTLSConfig(config.Host)
 
 	if config.UseTLS {

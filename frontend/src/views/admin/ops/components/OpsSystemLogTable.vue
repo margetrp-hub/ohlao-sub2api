@@ -97,7 +97,7 @@ const levelBadgeClass = (level: string) => {
   const v = String(level || '').toLowerCase()
   if (v === 'error' || v === 'fatal') return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
   if (v === 'warn' || v === 'warning') return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-  if (v === 'debug') return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+  if (v === 'debug') return 'bg-[var(--surface-soft)] text-[var(--text)]'
   return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
 }
 
@@ -411,15 +411,15 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-sm dark:border-dark-700 dark:bg-dark-900/60">
+  <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-sm">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
       <div>
-        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.systemLogs.title') }}</h3>
-        <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.description') }}</p>
+        <h3 class="text-sm font-bold text-[var(--text)]">{{ t('admin.ops.systemLogs.title') }}</h3>
+        <p class="mt-0.5 text-xs text-[var(--muted)]">{{ t('admin.ops.systemLogs.description') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="rounded-md bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.queue') }} {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
-        <span class="rounded-md bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.written') }} {{ health.written_count }}</span>
+        <span class="rounded-md bg-[var(--surface-soft)] px-2 py-1 text-[var(--text)]">{{ t('admin.ops.systemLogs.queue') }} {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
+        <span class="rounded-md bg-[var(--surface-soft)] px-2 py-1 text-[var(--text)]">{{ t('admin.ops.systemLogs.written') }} {{ health.written_count }}</span>
         <span class="rounded-md bg-amber-100 px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{{ t('admin.ops.systemLogs.dropped') }} {{ health.dropped_count }}</span>
         <span class="rounded-md bg-red-100 px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ t('admin.ops.systemLogs.failed') }} {{ health.write_failed_count }}</span>
         <button type="button" class="pearl-log-settings-toggle" data-testid="log-settings-toggle" :aria-expanded="runtimeSettingsVisible" aria-controls="pearl-log-settings-panel" :disabled="runtimeSaving || runtimeConfigDirty" @click="runtimeSettingsOpen = !runtimeSettingsOpen">
@@ -435,19 +435,19 @@ onMounted(async () => {
     </div>
 
     <div class="mb-2.5 flex flex-wrap items-end gap-2.5">
-      <label class="w-full text-xs text-gray-600 dark:text-gray-300 sm:w-28">
+      <label class="w-full text-xs text-[var(--muted)] sm:w-28">
         {{ t('admin.ops.systemLogs.timeRange') }}
         <Select v-model="filters.time_range" class="mt-1" :options="timeRangeOptions" />
       </label>
-      <label class="w-full text-xs text-gray-600 dark:text-gray-300 sm:w-32">
+      <label class="w-full text-xs text-[var(--muted)] sm:w-32">
         {{ t('admin.ops.systemLogs.level') }}
         <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" />
       </label>
-      <label class="min-w-[150px] flex-1 text-xs text-gray-600 dark:text-gray-300">
+      <label class="min-w-[150px] flex-1 text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.component') }}
         <input v-model="filters.component" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.componentPlaceholder')" @keyup.enter="applyFilters" />
       </label>
-      <label class="min-w-[180px] flex-[1.3] text-xs text-gray-600 dark:text-gray-300">
+      <label class="min-w-[180px] flex-[1.3] text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.keyword') }}
         <input v-model="filters.q" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" @keyup.enter="applyFilters" />
       </label>
@@ -474,81 +474,81 @@ onMounted(async () => {
     </div>
 
     <div v-show="showAdvancedFilters" data-testid="system-logs-advanced-filters" class="mb-3 grid grid-cols-2 gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)]/50 p-3 sm:grid-cols-3 lg:grid-cols-5">
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.startTime') }}
         <input v-model="filters.start_time" type="datetime-local" class="input mt-1" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.endTime') }}
         <input v-model="filters.end_time" type="datetime-local" class="input mt-1" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.host') }}
         <input v-model="filters.host" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         request_id
         <input v-model="filters.request_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         client_request_id
         <input v-model="filters.client_request_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         user_id
         <input v-model="filters.user_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.keyId') }}
         <input v-model="filters.api_key_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         account_id
         <input v-model="filters.account_id" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.platform') }}
         <input v-model="filters.platform" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
+      <label class="text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.model') }}
         <input v-model="filters.model" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-700">
-      <div v-if="loading" class="px-4 py-8 text-center text-sm text-gray-500">{{ t('common.loading') }}</div>
-      <div v-else-if="!hasData" class="px-4 py-8 text-center text-sm text-gray-500">{{ t('admin.ops.systemLogs.empty') }}</div>
-      <div v-else-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
+    <div class="overflow-hidden rounded-xl border border-[var(--border)]">
+      <div v-if="loading" class="px-4 py-8 text-center text-sm text-[var(--muted)]">{{ t('common.loading') }}</div>
+      <div v-else-if="!hasData" class="px-4 py-8 text-center text-sm text-[var(--muted)]">{{ t('admin.ops.systemLogs.empty') }}</div>
+      <div v-else-if="!isDesktopViewport" class="divide-y divide-[var(--border)]">
         <div v-for="row in logs" :key="row.id" class="space-y-1.5 p-3">
           <div class="flex items-center justify-between gap-2">
             <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold" :class="levelBadgeClass(row.level)">
               {{ row.level }}
             </span>
-            <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatTime(row.created_at) }}</span>
+            <span class="text-xs text-[var(--muted)]">{{ formatTime(row.created_at) }}</span>
           </div>
-          <div v-if="row.host" class="truncate text-xs text-gray-500 dark:text-gray-400" :title="row.host">
+          <div v-if="row.host" class="truncate text-xs text-[var(--muted)]" :title="row.host">
             {{ row.host }}
           </div>
-          <div class="whitespace-normal break-all text-xs text-gray-700 dark:text-gray-300">
+          <div class="whitespace-normal break-all text-xs text-[var(--text)]">
             {{ formatSystemLogDetail(row) }}
           </div>
         </div>
       </div>
       <div v-else class="overflow-auto">
-        <table class="min-w-full table-fixed divide-y divide-gray-200 dark:divide-dark-700">
-          <thead class="bg-gray-50 dark:bg-dark-900">
+        <table class="min-w-full table-fixed divide-y divide-[var(--border)]">
+          <thead class="bg-[var(--surface-soft)]">
             <tr>
-              <th class="w-[170px] px-3 py-2 text-left text-[11px] font-semibold text-gray-500">{{ t('admin.ops.systemLogs.time') }}</th>
-              <th class="w-[160px] px-3 py-2 text-left text-[11px] font-semibold text-gray-500">{{ t('admin.ops.systemLogs.host') }}</th>
-              <th class="w-[80px] px-3 py-2 text-left text-[11px] font-semibold text-gray-500">{{ t('admin.ops.systemLogs.level') }}</th>
-              <th class="px-3 py-2 text-left text-[11px] font-semibold text-gray-500">{{ t('admin.ops.systemLogs.logDetails') }}</th>
+              <th class="w-[170px] px-3 py-2 text-left text-[11px] font-semibold text-[var(--muted)]">{{ t('admin.ops.systemLogs.time') }}</th>
+              <th class="w-[160px] px-3 py-2 text-left text-[11px] font-semibold text-[var(--muted)]">{{ t('admin.ops.systemLogs.host') }}</th>
+              <th class="w-[80px] px-3 py-2 text-left text-[11px] font-semibold text-[var(--muted)]">{{ t('admin.ops.systemLogs.level') }}</th>
+              <th class="px-3 py-2 text-left text-[11px] font-semibold text-[var(--muted)]">{{ t('admin.ops.systemLogs.logDetails') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-dark-800">
+          <tbody class="divide-y divide-[var(--border)]">
             <tr v-for="row in logs" :key="row.id" class="align-top">
-              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300">{{ formatTime(row.created_at) }}</td>
-              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300">
+              <td class="px-3 py-2 text-xs text-[var(--text)]">{{ formatTime(row.created_at) }}</td>
+              <td class="px-3 py-2 text-xs text-[var(--text)]">
                 <span class="block truncate" :title="row.host || '-'">{{ row.host || '-' }}</span>
               </td>
               <td class="px-3 py-2 text-xs">
@@ -556,7 +556,7 @@ onMounted(async () => {
                   {{ row.level }}
                 </span>
               </td>
-              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300 whitespace-normal break-all">
+              <td class="px-3 py-2 text-xs text-[var(--text)] whitespace-normal break-all">
                 {{ formatSystemLogDetail(row) }}
               </td>
             </tr>

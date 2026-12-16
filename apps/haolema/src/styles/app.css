@@ -296,7 +296,7 @@ button:disabled {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #0a0907;
+  background: var(--hlm-bg);
 }
 
 .office-canvas-wrap {
@@ -323,7 +323,7 @@ button:disabled {
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--hlm-panel-border);
-  background: color-mix(in srgb, var(--hlm-panel-bg) 94%, #0f172a);
+  background: color-mix(in srgb, var(--hlm-panel-bg) 94%, var(--hlm-bg));
   backdrop-filter: blur(12px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
   color: var(--hlm-text);
@@ -1212,7 +1212,7 @@ button:disabled {
   grid-template-rows: auto minmax(0, 1fr) auto;
   border-radius: 14px;
   border: 1px solid var(--hlm-border);
-  background: #0d0b08;
+  background: var(--hlm-bg);
   overflow: hidden;
 }
 
@@ -1274,7 +1274,7 @@ button:disabled {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #090806;
+  background: var(--hlm-bg);
 }
 
 .practice-pixi-host {
@@ -1303,7 +1303,7 @@ button:disabled {
   display: grid;
   place-items: center;
   background: rgba(10, 9, 7, 0.78);
-  color: #f4edde;
+  color: var(--hlm-text);
   font-size: 13px;
 }
 

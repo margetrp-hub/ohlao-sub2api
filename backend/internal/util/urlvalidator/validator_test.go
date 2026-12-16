@@ -1,6 +1,9 @@
 package urlvalidator
 
-import "testing"
+import (
+	"net"
+	"testing"
+)
 
 func TestValidateURLFormat(t *testing.T) {
 	if _, err := ValidateURLFormat("", false); err == nil {
@@ -88,5 +91,31 @@ func TestIsBlockedHost(t *testing.T) {
 		if IsBlockedHost(host) {
 			t.Fatalf("expected %q to be allowed", host)
 		}
+	}
+}
+
+func TestIsPublicIPAndModerationLoopbackRejection(t *testing.T) {
+	for _, raw := range []string{
+		"0.0.0.0",
+		"127.0.0.1",
+		"10.0.0.1",
+		"100.64.41.43",
+		"192.0.2.1",
+		"198.18.0.1",
+		"198.51.100.1",
+		"203.0.113.1",
+		"::ffff:127.0.0.1",
+	} {
+		if IsPublicIP(net.ParseIP(raw)) {
+			t.Fatalf("expected %q to be rejected as non-public", raw)
+		}
+	}
+	for _, raw := range []string{"8.8.8.8", "2606:4700:4700::1111"} {
+		if !IsPublicIP(net.ParseIP(raw)) {
+			t.Fatalf("expected %q to be allowed as public", raw)
+		}
+	}
+	if _, err := ValidateHTTPURL("http://127.0.0.1:8080/v1", true, ValidationOptions{AllowPrivate: false}); err == nil {
+		t.Fatalf("expected loopback moderation URL to be rejected when AllowPrivate is false")
 	}
 }

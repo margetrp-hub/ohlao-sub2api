@@ -765,6 +765,27 @@ func (s *OpsService) GetErrorLogByID(ctx context.Context, id int64) (*OpsErrorLo
 	return detail, nil
 }
 
+func (s *OpsService) GetErrorLogsByIDs(ctx context.Context, ids []int64) (map[int64]*OpsErrorLogDetail, error) {
+	if err := s.RequireMonitoringEnabled(ctx); err != nil {
+		return nil, err
+	}
+	if s.opsRepo == nil {
+		return map[int64]*OpsErrorLogDetail{}, nil
+	}
+	details, err := s.opsRepo.GetErrorLogsByIDs(ctx, ids)
+	if err != nil {
+		return nil, infraerrors.InternalServer("OPS_ERROR_LOAD_FAILED", "Failed to load ops error logs").WithCause(err)
+	}
+	for _, detail := range details {
+		if detail != nil && strings.TrimSpace(detail.UpstreamErrors) != "" {
+			if normalized, normalizeErr := normalizeOpsUpstreamErrorsJSON(detail.UpstreamErrors); normalizeErr == nil {
+				detail.UpstreamErrors = normalized
+			}
+		}
+	}
+	return details, nil
+}
+
 // GetUserErrorRequestDetail 返回某用户自己某条错误请求的脱敏详情(含 error_body)。
 // 安全:强制按用户归属校验;非本人记录一律返回 NotFound(不泄露存在性)。
 func (s *OpsService) GetUserErrorRequestDetail(ctx context.Context, userID, id int64) (*UserErrorRequestDetail, error) {

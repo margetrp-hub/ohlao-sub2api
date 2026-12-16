@@ -27,18 +27,29 @@ func NewDeferredService(accountRepo AccountRepository, timingWheel *TimingWheelS
 
 // Start starts the deferred service
 func (s *DeferredService) Start() {
+	if s == nil || s.timingWheel == nil {
+		return
+	}
 	s.timingWheel.ScheduleRecurring("deferred:last_used", s.interval, s.flushLastUsed)
 	log.Printf("[DeferredService] Started (interval: %v)", s.interval)
 }
 
 // Stop stops the deferred service
 func (s *DeferredService) Stop() {
-	s.timingWheel.Cancel("deferred:last_used")
+	if s == nil {
+		return
+	}
+	if s.timingWheel != nil {
+		s.timingWheel.Cancel("deferred:last_used")
+	}
 	s.flushLastUsed()
 	log.Printf("[DeferredService] Service stopped")
 }
 
 func (s *DeferredService) ScheduleLastUsedUpdate(accountID int64) {
+	if s == nil || accountID <= 0 {
+		return
+	}
 	s.lastUsedUpdates.Store(accountID, time.Now())
 }
 

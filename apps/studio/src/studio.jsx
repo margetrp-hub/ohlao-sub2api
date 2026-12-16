@@ -138,10 +138,18 @@ function StudioApp() {
     const onHostTheme = (event) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data;
-      if (!data || data.type !== 'ohlao:theme') return;
-      if (data.theme === 'dark' || data.theme === 'light') {
-        setTheme(data.theme);
+      if (!data || (data.type !== 'ohlao:theme-sync' && data.type !== 'ohlao:theme')) return;
+      const nextScheme = data.scheme === 'dark' || data.theme === 'dark'
+        ? 'dark'
+        : (data.scheme === 'light' || data.theme === 'light' ? 'light' : null);
+      if (nextScheme) {
+        setTheme(nextScheme);
       }
+      if (data.palette) document.documentElement.dataset.palette = data.palette;
+      if (data.uiTheme) document.documentElement.dataset.uiTheme = data.uiTheme;
+      if (data.decoration) document.documentElement.dataset.decoration = data.decoration;
+      if (data.font) document.documentElement.dataset.font = data.font;
+      if (data.fontSize) document.documentElement.style.fontSize = data.fontSize;
     };
     window.addEventListener('message', onHostTheme);
     return () => window.removeEventListener('message', onHostTheme);

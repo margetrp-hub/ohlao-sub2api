@@ -63,12 +63,20 @@ func (h *SubsiteHandler) isAuthorizedTLSAskCaller(c *gin.Context) bool {
 	if c == nil || c.Request == nil {
 		return false
 	}
+	edgeSecret := ""
 	if h != nil && h.cfg != nil {
-		edgeSecret := strings.TrimSpace(h.cfg.Subsite.EdgeSecret)
+		edgeSecret = strings.TrimSpace(h.cfg.Subsite.EdgeSecret)
+	}
+	if edgeSecret != "" {
 		reqSecret := strings.TrimSpace(c.GetHeader(middleware2.HeaderSubsiteEdgeSecret))
-		if edgeSecret != "" && reqSecret != "" && subtle.ConstantTimeCompare([]byte(reqSecret), []byte(edgeSecret)) == 1 {
-			return true
-		}
+		return reqSecret != "" && subtle.ConstantTimeCompare([]byte(reqSecret), []byte(edgeSecret)) == 1
+	}
+	// When no edge secret is configured, reject proxied requests (Caddy/Nginx set forwarding headers)
+	// so external clients routed through a local reverse proxy cannot spoof loopback access.
+	if strings.TrimSpace(c.GetHeader("X-Forwarded-For")) != "" ||
+		strings.TrimSpace(c.GetHeader("X-Real-IP")) != "" ||
+		strings.TrimSpace(c.GetHeader("Forwarded")) != "" {
+		return false
 	}
 	remoteIP := extractRemoteAddrIP(c.Request.RemoteAddr)
 	if remoteIP == nil {

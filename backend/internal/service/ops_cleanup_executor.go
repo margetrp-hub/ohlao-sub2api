@@ -131,28 +131,39 @@ WHERE id IN (SELECT id FROM batch)
 	return total, nil
 }
 
-// truncateOpsTable 用 TRUNCATE TABLE 清空指定表，先 SELECT COUNT(*) 取得清空前行数用于 heartbeat。
+// truncateOpsTable 分批删除指定表全部行，避免 TRUNCATE TABLE 持有 ACCESS EXCLUSIVE 锁阻塞读写。
 func truncateOpsTable(ctx context.Context, db *sql.DB, table string) (int64, error) {
 	if db == nil {
 		return 0, nil
 	}
-	var count int64
-	if err := db.QueryRowContext(ctx, fmt.Sprintf("SELECT COUNT(*) FROM %s", table)).Scan(&count); err != nil {
-		if isMissingRelationError(err) {
-			return 0, nil
+	q := fmt.Sprintf(`
+WITH batch AS (
+  SELECT id FROM %s
+  ORDER BY id
+  LIMIT $1
+)
+DELETE FROM %s
+WHERE id IN (SELECT id FROM batch)
+`, table, table)
+	var total int64
+	for {
+		res, err := db.ExecContext(ctx, q, opsCleanupBatchSize)
+		if err != nil {
+			if isMissingRelationError(err) {
+				return total, nil
+			}
+			return total, fmt.Errorf("batch clear %s: %w", table, err)
 		}
-		return 0, fmt.Errorf("count %s: %w", table, err)
-	}
-	if count == 0 {
-		return 0, nil
-	}
-	if _, err := db.ExecContext(ctx, fmt.Sprintf("TRUNCATE TABLE %s", table)); err != nil {
-		if isMissingRelationError(err) {
-			return 0, nil
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return total, err
 		}
-		return 0, fmt.Errorf("truncate %s: %w", table, err)
+		total += affected
+		if affected == 0 {
+			break
+		}
 	}
-	return count, nil
+	return total, nil
 }
 
 func isMissingRelationError(err error) bool {

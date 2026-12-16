@@ -323,7 +323,24 @@ func (h *OpsHandler) QPSWSHandler(c *gin.Context) {
 
 	// If realtime monitoring is disabled, prefer a successful WS upgrade followed by a clean close
 	// with a deterministic close code. This prevents clients from spinning on 404/1006 reconnect loops.
+	// Enforce connection limits before upgrading even when disabled to prevent handshake abuse.
 	if !h.opsService.IsRealtimeMonitoringEnabled(c.Request.Context()) {
+		if !tryAcquireOpsWSTotalSlot(opsWSLimits.MaxConns) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "too many connections"})
+			return
+		}
+		defer func() {
+			if wsConnCount.Add(-1) == 0 {
+				scheduleQPSWSIdleStop()
+			}
+		}()
+		if opsWSLimits.MaxConnsPerIP > 0 && clientIP != "" {
+			if !tryAcquireOpsWSIPSlot(clientIP, opsWSLimits.MaxConnsPerIP) {
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": "too many connections"})
+				return
+			}
+			defer releaseOpsWSIPSlot(clientIP)
+		}
 		conn, err := upgrader.Upgrade(c.Writer, c.Request, servermiddleware.ServerTimingResponseHeader(c))
 		if err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "ops realtime monitoring is disabled"})

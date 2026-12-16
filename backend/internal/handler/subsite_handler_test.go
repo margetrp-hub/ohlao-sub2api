@@ -106,12 +106,49 @@ func TestSubsiteHandler_TLSAskGate(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, w.Code)
 	})
 
-	t.Run("loopback with verified active domain succeeds", func(t *testing.T) {
+	t.Run("loopback without edge secret is forbidden when edge secret configured", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/internal/subsites/tls-ask?domain=ok.partner.com", nil)
 		req.RemoteAddr = "127.0.0.1:54321"
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
+		require.Equal(t, http.StatusForbidden, w.Code)
+	})
+
+	t.Run("valid edge secret with verified active domain succeeds", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/internal/subsites/tls-ask?domain=ok.partner.com", nil)
+		req.RemoteAddr = "198.51.100.10:5555"
+		req.Header.Set(middleware2.HeaderSubsiteEdgeSecret, cfg.Subsite.EdgeSecret)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
 		require.Equal(t, http.StatusOK, w.Code)
+	})
+
+	t.Run("loopback without forwarding headers succeeds when edge secret unset", func(t *testing.T) {
+		unsetCfg := &config.Config{
+			Subsite: config.SubsiteConfig{
+				CnameTarget: "edge.main.example.com",
+			},
+		}
+		unsetSvc := service.NewSubsiteService(repo, nil, unsetCfg, nil)
+		unsetSvc.SetDNSResolver(&stubHandlerDNS{
+			cnames: map[string]string{"ok.partner.com": "edge.main.example.com."},
+		})
+		unsetHandler := NewSubsiteHandler(unsetSvc, unsetCfg)
+		unsetRouter := gin.New()
+		unsetRouter.GET("/internal/subsites/tls-ask", unsetHandler.TLSAsk)
+
+		req := httptest.NewRequest(http.MethodGet, "/internal/subsites/tls-ask?domain=ok.partner.com", nil)
+		req.RemoteAddr = "127.0.0.1:54321"
+		w := httptest.NewRecorder()
+		unsetRouter.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code)
+
+		proxiedReq := httptest.NewRequest(http.MethodGet, "/internal/subsites/tls-ask?domain=ok.partner.com", nil)
+		proxiedReq.RemoteAddr = "127.0.0.1:54321"
+		proxiedReq.Header.Set("X-Forwarded-For", "203.0.113.5")
+		w2 := httptest.NewRecorder()
+		unsetRouter.ServeHTTP(w2, proxiedReq)
+		require.Equal(t, http.StatusForbidden, w2.Code)
 	})
 
 	t.Run("valid edge secret with suspended subsite is denied", func(t *testing.T) {

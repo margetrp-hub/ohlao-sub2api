@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ArrowUpRight, LoaderCircle, RefreshCw, X } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
@@ -76,8 +76,43 @@ function cancelAuthorization() {
   status.value = 'failed'
   error.value = failureCopy.AUTHORIZATION_CANCELLED
 }
+function syncFrameTheme() {
+  const win = frame.value?.contentWindow
+  if (!win) return
+  const doc = document.documentElement
+  const scheme = doc.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+  const palette = doc.getAttribute('data-palette') || 'black-gold'
+  const uiTheme = doc.getAttribute('data-ui-theme') || 'pearl'
+  const decoration = doc.getAttribute('data-decoration') || 'auto'
+  const font = doc.getAttribute('data-font') || 'geist'
+  const fontSize = doc.style.fontSize || ''
+  win.postMessage(
+    {
+      type: 'ohlao:theme-sync',
+      theme: scheme,
+      scheme,
+      palette,
+      uiTheme,
+      decoration,
+      font,
+      fontSize,
+    },
+    window.location.origin,
+  )
+}
+let themeObserver: MutationObserver | undefined
+onMounted(() => {
+  themeObserver = new MutationObserver(syncFrameTheme)
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'data-ui-theme', 'data-palette', 'data-decoration', 'data-font', 'style'],
+  })
+})
 watch([destination, kind, () => auth.user?.id], openApplication, { immediate: true })
-onBeforeUnmount(cancel)
+onBeforeUnmount(() => {
+  cancel()
+  themeObserver?.disconnect()
+})
 </script>
 
 <template>
@@ -92,7 +127,7 @@ onBeforeUnmount(cancel)
       <div v-if="!destination" class="application-error" role="alert">应用地址不可用，请联系管理员检查配置。</div>
       <div v-if="error" class="application-error" role="alert"><span>{{ error }}</span><button type="button" class="btn btn-secondary" @click="openApplication"><RefreshCw :size="14" />重试</button></div>
       <section v-if="frameSrc" class="application-frame pearl-account-surface">
-        <iframe :key="frameSrc" ref="frame" :src="frameSrc" :title="item!.label" allow="fullscreen; clipboard-write" referrerpolicy="no-referrer" />
+        <iframe :key="frameSrc" ref="frame" :src="frameSrc" :title="item!.label" allow="fullscreen; clipboard-write" referrerpolicy="no-referrer" @load="syncFrameTheme" />
       </section>
     </PearlAccountPage>
   </AppLayout>
