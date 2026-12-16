@@ -24,7 +24,7 @@
           <h2 class="text-base font-semibold text-[var(--text)]">{{ t('subsite.workspace.tabs.brand') }}</h2>
         </div>
 
-        <div class="grid max-w-2xl gap-4">
+        <div class="grid max-w-4xl gap-5">
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
               <label for="subsite-brand-site-name" class="mb-1 block text-xs text-[var(--muted)]">
@@ -153,53 +153,184 @@
             />
           </div>
 
-          <div>
-            <label for="subsite-brand-home-theme" class="mb-1 block text-xs text-[var(--muted)]">
-              {{ t('subsite.workspace.brand.homeThemeLabel') }}
-            </label>
-            <select id="subsite-brand-home-theme" v-model="brandForm.home_theme" class="input w-full" :disabled="isReadOnly">
-              <option value="flagship">{{ t('subsite.workspace.brand.homeThemeFlagship') }}</option>
-              <option value="classic">{{ t('subsite.workspace.brand.homeThemeClassic') }}</option>
-              <option value="custom">{{ t('subsite.workspace.brand.homeThemeCustom') }}</option>
-            </select>
-          </div>
-
-          <div v-if="brandForm.home_theme === 'custom'">
-            <label for="subsite-brand-home-custom-url" class="mb-1 block text-xs text-[var(--muted)]">
-              {{ t('subsite.workspace.brand.homeCustomUrlLabel') }}
-            </label>
-            <input
-              id="subsite-brand-home-custom-url"
-              v-model="brandForm.home_custom_url"
-              type="url"
-              class="input w-full"
-              :placeholder="t('subsite.workspace.brand.homeCustomUrlPlaceholder')"
-              :disabled="isReadOnly"
-            />
-            <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.homeCustomUrlHint') }}</p>
-          </div>
-
-          <div>
-            <div class="grid gap-4 sm:grid-cols-2">
+          <!-- Visual Theme Studio: Homepage Template + 18-Palette Swatch Picker + Default Mode -->
+          <div class="space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
               <div>
-                <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.defaultThemePaletteLabel') }}</label>
-                <select v-model="brandForm.default_theme_palette" class="input w-full" :disabled="isReadOnly">
-                  <option value="">{{ t('subsite.workspace.brand.defaultThemeFollowSystem') }}</option>
-                  <option v-for="p in pearlPalettes" :key="p.id" :value="p.id">
-                    {{ isZhLocale ? p.name : p.nameEn }}
-                  </option>
-                </select>
+                <h3 class="text-sm font-semibold text-[var(--text)]">
+                  {{ t('subsite.workspace.brand.defaultThemeSectionTitle') }}
+                </h3>
+                <p class="mt-0.5 text-xs text-[var(--muted)]">
+                  {{ t('subsite.workspace.brand.homeThemeDesc') }}
+                </p>
               </div>
-              <div>
-                <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.defaultThemeModeLabel') }}</label>
-                <select v-model="brandForm.default_theme_mode" class="input w-full" :disabled="isReadOnly">
-                  <option value="">{{ t('subsite.workspace.brand.defaultThemeModeSystem') }}</option>
-                  <option value="dark">{{ t('subsite.workspace.brand.defaultThemeModeDark') }}</option>
-                  <option value="light">{{ t('subsite.workspace.brand.defaultThemeModeLight') }}</option>
-                </select>
+              <a
+                v-if="primaryActiveDomainUrl"
+                :href="primaryActiveDomainUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-secondary px-3 py-1.5 text-xs"
+              >
+                <ExternalLink :size="13" />
+                <span>{{ t('subsite.workspace.brand.homePreviewBtn') }}</span>
+              </a>
+            </div>
+
+            <!-- 1. Homepage Template Visual Cards -->
+            <div>
+              <label class="mb-2 block text-xs font-medium text-[var(--text)]">
+                {{ t('subsite.workspace.brand.homeThemeLabel') }}
+              </label>
+              <div
+                role="radiogroup"
+                :aria-label="t('subsite.workspace.brand.homeThemeLabel')"
+                class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+              >
+                <button
+                  v-for="tpl in homeThemeOptions"
+                  :key="tpl.id"
+                  type="button"
+                  role="radio"
+                  :aria-checked="brandForm.home_theme === tpl.id"
+                  :data-testid="`home-theme-card-${tpl.id}`"
+                  :disabled="isReadOnly"
+                  class="group relative flex flex-col gap-2 rounded-xl border p-3 text-left transition"
+                  :class="
+                    brandForm.home_theme === tpl.id
+                      ? 'border-[var(--accent)] bg-[var(--surface)] ring-2 ring-[color:var(--accent)]/20'
+                      : 'border-[var(--border)] bg-[var(--surface)]/75 hover:border-[var(--accent)]/45'
+                  "
+                  @click="brandForm.home_theme = tpl.id"
+                >
+                  <!-- Mini wireframe preview -->
+                  <div
+                    class="relative h-14 w-full overflow-hidden rounded-lg border border-[var(--border)] p-2"
+                    :class="tpl.previewBg"
+                  >
+                    <div class="flex items-center justify-between">
+                      <span class="h-1.5 w-8 rounded-full opacity-70" :style="{ background: activePreviewSwatchAccent }" />
+                      <span class="h-1.5 w-4 rounded-full bg-current opacity-25" />
+                    </div>
+                    <div v-if="tpl.id === 'classic'" class="mt-2.5 flex flex-col items-center gap-1">
+                      <span class="h-2 w-16 rounded-full bg-current opacity-75" />
+                      <span class="h-1.5 w-20 rounded-full bg-current opacity-30" />
+                    </div>
+                    <div v-else-if="tpl.id === 'custom'" class="mt-2.5 flex items-center justify-center gap-1.5 opacity-60">
+                      <ExternalLink :size="14" />
+                      <span class="font-mono text-[9px]">https://...</span>
+                    </div>
+                    <div v-else class="mt-2 grid grid-cols-2 gap-1.5">
+                      <div class="space-y-1">
+                        <span class="block h-2 w-10 rounded-sm bg-current opacity-75" />
+                        <span class="block h-1.5 w-12 rounded-sm bg-current opacity-30" />
+                      </div>
+                      <div class="h-6 rounded border border-current/20 bg-current/5" />
+                    </div>
+                  </div>
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-xs font-semibold text-[var(--text)]">{{ tpl.title }}</p>
+                      <p class="mt-0.5 text-[11px] leading-snug text-[var(--muted)]">{{ tpl.desc }}</p>
+                    </div>
+                    <span
+                      v-if="brandForm.home_theme === tpl.id"
+                      class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white"
+                    >
+                      <Check :size="11" />
+                    </span>
+                  </div>
+                </button>
               </div>
             </div>
-            <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.defaultThemeHint') }}</p>
+
+            <div v-if="brandForm.home_theme === 'custom'">
+              <label for="subsite-brand-home-custom-url" class="mb-1 block text-xs text-[var(--muted)]">
+                {{ t('subsite.workspace.brand.homeCustomUrlLabel') }}
+              </label>
+              <input
+                id="subsite-brand-home-custom-url"
+                v-model="brandForm.home_custom_url"
+                type="url"
+                class="input w-full"
+                :placeholder="t('subsite.workspace.brand.homeCustomUrlPlaceholder')"
+                :disabled="isReadOnly"
+              />
+              <p class="mt-1 text-xs text-[var(--muted)]">{{ t('subsite.workspace.brand.homeCustomUrlHint') }}</p>
+            </div>
+
+            <!-- 2. Site Default Palette Swatches (All 18 AI-Design-System v1.21.0 Palettes) -->
+            <div>
+              <label class="mb-2 block text-xs font-medium text-[var(--text)]">
+                {{ t('subsite.workspace.brand.defaultThemePaletteLabel') }}
+              </label>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                <button
+                  type="button"
+                  :disabled="isReadOnly"
+                  class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition"
+                  :class="
+                    brandForm.default_theme_palette === ''
+                      ? 'border-[var(--accent)] bg-[var(--surface)] font-semibold text-[var(--text)] ring-2 ring-[color:var(--accent)]/20'
+                      : 'border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:border-[var(--accent)]/45 hover:text-[var(--text)]'
+                  "
+                  @click="brandForm.default_theme_palette = ''"
+                >
+                  <span
+                    class="h-5 w-5 shrink-0 rounded-full border border-[var(--border)]"
+                    style="background: linear-gradient(135deg, #e8f3ff 0%, #7dd3fc 50%, #0b66e4 100%);"
+                  />
+                  <span class="min-w-0 flex-1 truncate">{{ t('subsite.workspace.brand.defaultThemeFollowSystem') }}</span>
+                  <Check v-if="brandForm.default_theme_palette === ''" :size="13" class="shrink-0 text-[var(--accent)]" />
+                </button>
+                <button
+                  v-for="p in pearlPalettes"
+                  :key="p.id"
+                  type="button"
+                  :disabled="isReadOnly"
+                  :data-testid="`subsite-palette-${p.id}`"
+                  class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs transition"
+                  :class="
+                    brandForm.default_theme_palette === p.id
+                      ? 'border-[var(--accent)] bg-[var(--surface)] font-semibold text-[var(--text)] ring-2 ring-[color:var(--accent)]/20'
+                      : 'border-[var(--border)] bg-[var(--surface)]/70 text-[var(--muted)] hover:border-[var(--accent)]/45 hover:text-[var(--text)]'
+                  "
+                  @click="brandForm.default_theme_palette = p.id"
+                >
+                  <span
+                    class="h-5 w-5 shrink-0 rounded-full border border-black/15"
+                    :style="{ background: p.swatch }"
+                  />
+                  <span class="min-w-0 flex-1 truncate">{{ isZhLocale ? p.name : p.nameEn }}</span>
+                  <Check v-if="brandForm.default_theme_palette === p.id" :size="13" class="shrink-0 text-[var(--accent)]" />
+                </button>
+              </div>
+            </div>
+
+            <!-- 3. Default Light / Dark / System Mode Segmented Switch -->
+            <div>
+              <label class="mb-2 block text-xs font-medium text-[var(--text)]">
+                {{ t('subsite.workspace.brand.defaultThemeModeLabel') }}
+              </label>
+              <div class="inline-flex flex-wrap gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1">
+                <button
+                  v-for="modeOpt in defaultModeOptions"
+                  :key="modeOpt.value || 'system'"
+                  type="button"
+                  :disabled="isReadOnly"
+                  class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                  :class="
+                    brandForm.default_theme_mode === modeOpt.value
+                      ? 'bg-[var(--accent)] text-white shadow-sm'
+                      : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]'
+                  "
+                  @click="brandForm.default_theme_mode = modeOpt.value"
+                >
+                  <component :is="modeOpt.icon" :size="13" />
+                  <span>{{ modeOpt.label }}</span>
+                </button>
+              </div>
+              <p class="mt-2 text-xs leading-relaxed text-[var(--muted)]">{{ t('subsite.workspace.brand.defaultThemeHint') }}</p>
+            </div>
           </div>
 
           <div>
@@ -664,7 +795,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Copy, Image as ImageIcon, Mail, Plus, Send, Trash2, Upload } from '@lucide/vue'
+import { Check, Copy, ExternalLink, Image as ImageIcon, Mail, Monitor, Moon, Plus, Send, Sun, Trash2, Upload } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
@@ -705,7 +836,7 @@ const brandForm = reactive({
   logo_url: '',
   contact_url: '',
   footer_text: '',
-  home_theme: 'flagship' as 'flagship' | 'classic' | 'custom',
+  home_theme: 'flagship' as 'flagship' | 'classic' | 'terminal' | 'editorial' | 'custom',
   home_custom_url: '',
   default_theme_palette: '',
   default_theme_mode: '' as '' | 'dark' | 'light',
@@ -740,6 +871,56 @@ const smtpForm = reactive({
   use_tls: true,
 })
 
+const homeThemeOptions = computed(() => [
+  {
+    id: 'flagship' as const,
+    title: t('subsite.workspace.brand.homeThemeCardFlagshipTitle'),
+    desc: t('subsite.workspace.brand.homeThemeCardFlagshipDesc'),
+    previewBg: 'bg-gradient-to-br from-sky-500/10 via-[var(--surface)] to-blue-500/10 text-[var(--text)]',
+  },
+  {
+    id: 'classic' as const,
+    title: t('subsite.workspace.brand.homeThemeCardClassicTitle'),
+    desc: t('subsite.workspace.brand.homeThemeCardClassicDesc'),
+    previewBg: 'bg-[var(--surface)] text-[var(--text)]',
+  },
+  {
+    id: 'terminal' as const,
+    title: t('subsite.workspace.brand.homeThemeCardTerminalTitle'),
+    desc: t('subsite.workspace.brand.homeThemeCardTerminalDesc'),
+    previewBg: 'bg-zinc-900 text-zinc-100',
+  },
+  {
+    id: 'editorial' as const,
+    title: t('subsite.workspace.brand.homeThemeCardEditorialTitle'),
+    desc: t('subsite.workspace.brand.homeThemeCardEditorialDesc'),
+    previewBg: 'bg-[#f4f1ea] text-[#1a1c19]',
+  },
+  {
+    id: 'custom' as const,
+    title: t('subsite.workspace.brand.homeThemeCardCustomTitle'),
+    desc: t('subsite.workspace.brand.homeThemeCardCustomDesc'),
+    previewBg: 'bg-[var(--surface-soft)] text-[var(--muted)]',
+  },
+])
+
+const defaultModeOptions = computed(() => [
+  { value: '' as const, label: t('subsite.workspace.brand.defaultThemeModeSystem'), icon: Monitor },
+  { value: 'light' as const, label: t('subsite.workspace.brand.defaultThemeModeLight'), icon: Sun },
+  { value: 'dark' as const, label: t('subsite.workspace.brand.defaultThemeModeDark'), icon: Moon },
+])
+
+const activePreviewSwatchAccent = computed(() => {
+  const matched = pearlPalettes.find((p) => p.id === brandForm.default_theme_palette)
+  return matched?.swatch || 'linear-gradient(135deg,#e8f3ff 0%,#0b66e4 100%)'
+})
+
+const primaryActiveDomainUrl = computed(() => {
+  const list = overview.value?.domains || []
+  const primary = list.find((d) => d.is_primary && d.status === 'active') || list.find((d) => d.status === 'active')
+  return primary?.domain ? `https://${primary.domain}` : ''
+})
+
 const hasValidLogoPreview = computed(
   () => Boolean(brandForm.logo_url.trim()) && isValidSubsiteLogoURL(brandForm.logo_url),
 )
@@ -753,7 +934,10 @@ function syncBrandForm(): void {
   brandForm.contact_url = data.subsite.contact_url || ''
   brandForm.footer_text = data.subsite.footer_text || ''
   brandForm.home_theme =
-    data.subsite.home_theme === 'classic' || data.subsite.home_theme === 'custom'
+    data.subsite.home_theme === 'classic' ||
+    data.subsite.home_theme === 'terminal' ||
+    data.subsite.home_theme === 'editorial' ||
+    data.subsite.home_theme === 'custom'
       ? data.subsite.home_theme
       : 'flagship'
   brandForm.home_custom_url = data.subsite.home_custom_url || ''

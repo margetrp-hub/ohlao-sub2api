@@ -1,7 +1,7 @@
 <template>
   <div class="plaza-filter-bar space-y-3">
     <div class="plaza-mobile-filters">
-      <label>
+      <label v-if="platforms.length > 1">
         <span>{{ t('modelPlaza.filters.platformLabel') }}</span>
         <select class="plaza-mobile-select" :aria-label="t('modelPlaza.filters.platformLabel')" :value="platform" @change="$emit('update:platform', ($event.target as HTMLSelectElement).value)">
           <option value="all">{{ t('modelPlaza.filters.all') }}</option>
@@ -23,8 +23,8 @@
         </select>
       </label>
     </div>
-    <!-- 一级:平台 -->
-    <div class="plaza-desktop-filter flex items-start gap-2">
+    <!-- 一级:平台(仅在多平台视图展示，避免单平台内重复选择) -->
+    <div v-if="platforms.length > 1" class="plaza-desktop-filter flex items-start gap-2">
       <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
         {{ t('modelPlaza.filters.platformLabel') }}
       </span>

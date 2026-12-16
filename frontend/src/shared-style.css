@@ -94,6 +94,14 @@
     @apply rounded-xl p-2.5;
   }
 
+  .btn.btn-icon {
+    @apply p-0;
+  }
+
+  .btn-icon > svg {
+    @apply shrink-0;
+  }
+
   /* ============ 输入框样式 ============ */
   .input {
     @apply w-full rounded-xl px-4 py-2.5 text-sm;

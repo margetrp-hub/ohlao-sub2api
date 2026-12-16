@@ -206,12 +206,12 @@ async function logout() { await auth.logout(); await router.push('/login') }
         <button
           v-if="admin && sections.length > 1"
           type="button"
-          class="pearl-nav-caption pearl-sidebar-label flex w-full items-center justify-between text-left transition hover:text-[var(--text)]"
+          class="pearl-nav-caption pearl-nav-caption-btn pearl-sidebar-label"
           :aria-expanded="!isSectionCollapsed(section.id)"
           @click="toggleSection(section.id)"
         >
           <span>{{ section.label }}</span>
-          <ChevronDown :size="12" class="transition-transform duration-150" :class="isSectionCollapsed(section.id) ? '-rotate-90 opacity-60' : 'opacity-60'" />
+          <ChevronDown :size="12" class="pearl-nav-section-chevron" :class="isSectionCollapsed(section.id) ? 'is-collapsed' : ''" />
         </button>
         <span v-else class="pearl-nav-caption pearl-sidebar-label">{{ section.label }}</span>
         <div v-show="!isSectionCollapsed(section.id)" v-for="group in section.groups" :key="group.id" class="pearl-nav-group" :data-group="groupKey(section.id, group)">
@@ -281,27 +281,31 @@ async function logout() { await auth.logout(); await router.push('/login') }
 </template>
 
 <style>
-.pearl-nav-group-trigger[data-active='true']{color:var(--accent)}
-.pearl-nav-group-chevron{margin-left:auto;transition:transform .28s cubic-bezier(.22,1,.36,1)}
+.pearl-nav-caption-btn{cursor:pointer;background:transparent;border:0;text-align:left;transition:color .2s ease,background-color .2s ease}
+.pearl-nav-caption-btn:hover{color:var(--text);background:color-mix(in srgb,var(--surface) 64%,transparent)}
+.pearl-nav-section-chevron{flex:none;opacity:.65;transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.pearl-nav-section-chevron.is-collapsed{transform:rotate(-90deg)}
+.pearl-nav-group-trigger[data-active='true']{color:var(--accent);font-weight:560}
+.pearl-nav-group-chevron{margin-left:auto;opacity:.65;transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.pearl-nav-group-trigger:hover .pearl-nav-group-chevron,.pearl-nav-group-trigger[data-state='open'] .pearl-nav-group-chevron{opacity:.95}
 .pearl-nav-group-trigger[data-state='open'] .pearl-nav-group-chevron{transform:rotate(180deg)}
-.pearl-nav-children{display:grid;grid-template-rows:0fr;margin-left:18px;padding-left:8px;border-left:1px solid var(--border);transition:grid-template-rows .32s cubic-bezier(.22,1,.36,1),opacity .3s ease;opacity:0}
+.pearl-nav-children{display:grid;grid-template-rows:0fr;margin:2px 0 4px 17px;padding-left:10px;border-left:1.5px solid color-mix(in srgb,var(--border) 82%,transparent);transition:grid-template-rows .28s cubic-bezier(.22,1,.36,1),opacity .24s ease;opacity:0}
 html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-template-rows,opacity!important}
-.pearl-nav-links{min-height:0;overflow:hidden}
+.pearl-nav-links{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .pearl-nav-children[data-state='open']{grid-template-rows:1fr;opacity:1}
-.pearl-nav-children .pearl-nav-item{font-size:12px;min-height:36px;padding-inline:9px}
-.pearl-nav-children .pearl-nav-icon{width:16px;height:16px}
-.pearl-nav-collapsed .pearl-nav-children{margin-left:0;padding-left:0;border-left:0}
+.pearl-nav-children .pearl-nav-item{font-size:12.5px;min-height:33px;padding:5px 10px;border-radius:8px}
+.pearl-nav-children .pearl-nav-icon{width:15px;height:15px}
+.pearl-nav-collapsed .pearl-nav-children{margin:0;padding-left:0;border-left:0}
 .pearl-nav-collapsed .pearl-nav-children .pearl-nav-icon{width:18px;height:18px}
-.pearl-nav-collapsed .pearl-sidebar .pearl-nav-item:hover:not([aria-current='page']){transform:none}
+.pearl-nav-collapsed .pearl-sidebar .pearl-nav-item[aria-current='page']::after{display:none}
 .pearl-nav-collapsed .pearl-sidebar .pearl-profile{border-radius:10px}
-.pearl-sidebar .pearl-nav-item{transition:background-color .26s ease,color .26s ease,transform .28s cubic-bezier(.22,1,.36,1)}
-.pearl-sidebar .pearl-nav-item:hover:not([aria-current='page']){transform:translateX(2px)}
-.pearl-sidebar .pearl-nav-item .pearl-nav-icon{transition:transform .28s cubic-bezier(.22,1,.36,1),color .26s ease}
-.pearl-sidebar .pearl-nav-item:hover .pearl-nav-icon{transform:scale(1.07)}
-@media(prefers-reduced-motion:reduce){.pearl-nav-children,.pearl-nav-group-chevron,.pearl-sidebar .pearl-nav-item,.pearl-sidebar .pearl-nav-item .pearl-nav-icon{transition-duration:0s}.pearl-sidebar .pearl-nav-item:hover:not([aria-current='page']),.pearl-sidebar .pearl-nav-item:hover .pearl-nav-icon{transform:none}}
+.pearl-sidebar .pearl-nav-item{transition:background-color .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
+.pearl-sidebar .pearl-nav-item .pearl-nav-icon{opacity:.82;transition:transform .22s cubic-bezier(.22,1,.36,1),color .2s ease,opacity .2s ease}
+.pearl-sidebar .pearl-nav-item:hover .pearl-nav-icon,.pearl-sidebar .pearl-nav-item[aria-current='page'] .pearl-nav-icon{opacity:1}
+@media(prefers-reduced-motion:reduce){.pearl-nav-children,.pearl-nav-group-chevron,.pearl-nav-section-chevron,.pearl-sidebar .pearl-nav-item,.pearl-sidebar .pearl-nav-item .pearl-nav-icon{transition-duration:0s}}
 /* The profile content is teleported to body, outside the sidebar scope. */
-.pearl-sidebar .pearl-profile{color:var(--text);border-radius:0 0 8px 8px;transition:background-color .26s ease,color .26s ease}
-.pearl-sidebar .pearl-profile:hover,.pearl-sidebar .pearl-profile[data-state='open']{background:var(--surface);color:var(--text)}
+.pearl-sidebar .pearl-profile{color:var(--text);transition:background-color .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
+.pearl-sidebar .pearl-profile:hover,.pearl-sidebar .pearl-profile[data-state='open']{background:var(--surface);border-color:color-mix(in srgb,var(--accent) 26%,var(--border));color:var(--text)}
 .pearl-profile-menu.pearl-popover{width:238px;max-width:calc(100vw - 24px);background:var(--surface);color:var(--text);border-color:var(--border);box-shadow:inset 0 1px 0 var(--glass-highlight),0 14px 36px color-mix(in srgb,var(--text) 14%,transparent)}
 .pearl-profile-menu .pearl-profile-identity{margin:0 1px 5px;padding:9px 8px 12px;color:var(--muted);border-color:var(--border)}
 .pearl-profile-menu .pearl-menu-item{min-height:38px;color:var(--text)}

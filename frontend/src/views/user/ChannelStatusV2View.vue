@@ -55,13 +55,14 @@
           <div class="pearl-service-actions">
             <ChannelMonitorViewSwitch current="matrix" />
             <button
-              class="btn btn-secondary btn-icon flex h-9 w-9 items-center justify-center rounded-lg"
+              class="btn btn-secondary btn-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg !p-0"
               type="button"
               :title="t('common.refresh')"
+              :aria-label="t('common.refresh')"
               :disabled="loading"
               @click="reload(false)"
             >
-              <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
+              <Icon name="refresh" size="sm" class="shrink-0" :class="loading ? 'animate-spin' : ''" />
             </button>
           </div>
         </header>

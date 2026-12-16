@@ -385,12 +385,12 @@
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item[aria-current='page'] {
-  border-radius: var(--radius-control, 8px);
+  border-radius: var(--radius-control, 9px);
   background: var(--lg-pill-active-bg);
   border-color: var(--lg-pill-active-border);
   color: var(--lg-pill-active-text);
   font-weight: 600;
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 3px 10px -4px color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item[aria-current='page'] .pearl-nav-icon {
@@ -620,9 +620,10 @@
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile {
-  border-top-color: var(--lg-rail-border);
-  border-radius: 16px;
-  padding: 10px;
+  border: 1px solid var(--lg-rail-border);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border-radius: 12px;
+  padding: 8px 10px;
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile:hover,

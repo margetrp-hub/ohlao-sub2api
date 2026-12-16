@@ -29,7 +29,7 @@ export interface SubsiteBrandUpdatePayload {
   logo_url?: string
   contact_url?: string
   footer_text?: string
-  home_theme?: 'flagship' | 'classic' | 'custom'
+  home_theme?: 'flagship' | 'classic' | 'terminal' | 'editorial' | 'custom'
   home_custom_url?: string
   default_theme_palette?: string
   default_theme_mode?: 'dark' | 'light' | ''

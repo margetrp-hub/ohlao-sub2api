@@ -108,12 +108,13 @@
             <ChannelMonitorViewSwitch current="cards" />
             <button
               type="button"
-              class="btn btn-secondary btn-icon inline-flex h-9 w-9 items-center justify-center rounded-lg disabled:opacity-50"
+              class="btn btn-secondary btn-icon inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg !p-0 disabled:opacity-50"
               :title="t('common.refresh')"
+              :aria-label="t('common.refresh')"
               :disabled="loading || refreshing"
               @click="handleRefreshAll()"
             >
-              <Icon name="refresh" size="sm" :class="loading || refreshing ? 'animate-spin' : ''" />
+              <Icon name="refresh" size="sm" class="shrink-0" :class="loading || refreshing ? 'animate-spin' : ''" />
             </button>
           </div>
         </header>
@@ -321,22 +322,33 @@
         <button type="button" class="btn btn-secondary" :disabled="loading || refreshing" @click="reload(false)">{{ t('common.tryAgain') }}</button>
       </section>
 
-      <div v-if="cards.length" class="composition-section monitor-history-legend flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500 dark:text-gray-400">
-        <span v-for="state in healthStates" :key="state" class="inline-flex items-center gap-1.5">
-          <span class="status-dot" :class="`health-${state}`" aria-hidden="true"></span>{{ t(`channelMonitorV2.history.status.${state}`) }}
-        </span>
-        <span class="inline-flex items-center gap-1.5" :title="isZh ? '该时段暂无新请求时，以柔和半透明柱延续最近一次真实观测状态' : 'Intervals with no new traffic softly carry forward the last real observed state'">
-          <span class="status-dot health-healthy opacity-50" aria-hidden="true"></span>{{ isZh ? '无新流量（延续近期实测）' : 'Idle (last known)' }}
-        </span>
-        <details class="ml-auto w-full sm:w-auto">
-          <summary class="cursor-pointer select-none text-[11px] font-medium text-[var(--accent)]">
-            {{ isZh ? '统计口径与可用性说明' : 'Methodology & notice' }}
-          </summary>
-          <div class="mt-2 space-y-1 text-xs">
-            <p>{{ t('channelMonitorV2.history.explanation', { warning: formatPercent(1 - outcomeThresholds.warning), critical: formatPercent(1 - outcomeThresholds.critical) }) }}</p>
-            <p class="font-medium text-gray-700 dark:text-gray-200">{{ t('channelMonitorV2.history.availabilityUnverified') }}</p>
+      <div v-if="cards.length" class="composition-section monitor-history-legend text-xs text-gray-500 dark:text-gray-400">
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span v-for="state in healthStates" :key="state" class="inline-flex items-center gap-1.5">
+              <span class="status-dot" :class="`health-${state}`" aria-hidden="true"></span>{{ t(`channelMonitorV2.history.status.${state}`) }}
+            </span>
+            <span class="inline-flex items-center gap-1.5" :title="isZh ? '该时段暂无新请求时，以柔和半透明柱延续最近一次真实观测状态' : 'Intervals with no new traffic softly carry forward the last real observed state'">
+              <span class="status-dot health-healthy opacity-50" aria-hidden="true"></span>{{ isZh ? '无新流量（延续近期实测）' : 'Idle (last known)' }}
+            </span>
           </div>
-        </details>
+          <button
+            type="button"
+            class="monitor-legend-toggle inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] transition-opacity hover:opacity-80"
+            :aria-expanded="legendNoteOpen"
+            @click="legendNoteOpen = !legendNoteOpen"
+          >
+            <Icon name="chevronDown" size="xs" class="shrink-0 transition-transform duration-150" :class="legendNoteOpen ? 'rotate-180' : ''" />
+            <span>{{ isZh ? '统计口径与可用性说明' : 'Methodology & notice' }}</span>
+          </button>
+        </div>
+        <div
+          v-show="legendNoteOpen"
+          class="mt-2.5 space-y-1 border-t border-[var(--border)] pt-2.5 text-left text-xs leading-relaxed"
+        >
+          <p>{{ t('channelMonitorV2.history.explanation', { warning: formatPercent(1 - outcomeThresholds.warning), critical: formatPercent(1 - outcomeThresholds.critical) }) }}</p>
+          <p class="font-medium text-gray-700 dark:text-gray-200">{{ t('channelMonitorV2.history.availabilityUnverified') }}</p>
+        </div>
       </div>
 
       <section v-if="loading && !cards.length" class="composition-section composition-wide space-y-3" role="status" :aria-label="t('common.loading')">
@@ -730,6 +742,7 @@ const groupDefaultRates = ref<Record<number, number>>({})
 const userGroupRates = ref<Record<number, number>>({})
 const groupRatesLoaded = ref(false)
 const globalChartMode = ref<CardChartMode>('bars')
+const legendNoteOpen = ref(false)
 const speedProbing = ref(false)
 const speedResult = ref<SpeedProbeResult | null>(null)
 const speedError = ref<string | null>(null)

@@ -368,15 +368,21 @@ type SubsiteBrandUpdateInput struct {
 }
 
 const (
-	SubsiteHomeThemeFlagship = "flagship"
-	SubsiteHomeThemeClassic  = "classic"
-	SubsiteHomeThemeCustom   = "custom"
+	SubsiteHomeThemeFlagship  = "flagship"
+	SubsiteHomeThemeClassic   = "classic"
+	SubsiteHomeThemeTerminal  = "terminal"
+	SubsiteHomeThemeEditorial = "editorial"
+	SubsiteHomeThemeCustom    = "custom"
 )
 
 func NormalizeSubsiteHomeTheme(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case SubsiteHomeThemeClassic:
 		return SubsiteHomeThemeClassic
+	case SubsiteHomeThemeTerminal:
+		return SubsiteHomeThemeTerminal
+	case SubsiteHomeThemeEditorial:
+		return SubsiteHomeThemeEditorial
 	case SubsiteHomeThemeCustom:
 		return SubsiteHomeThemeCustom
 	default:

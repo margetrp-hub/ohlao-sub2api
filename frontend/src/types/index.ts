@@ -309,7 +309,7 @@ export interface PublicSettings {
   subsite_footer_text?: string
   subsite_show_main_announcements?: boolean
   subsite_self_apply_enabled?: boolean
-  subsite_home_theme?: 'flagship' | 'classic' | 'custom'
+  subsite_home_theme?: 'flagship' | 'classic' | 'terminal' | 'editorial' | 'custom'
   subsite_home_custom_url?: string
   subsite_default_theme_palette?: string
   subsite_default_theme_mode?: 'dark' | 'light' | ''
