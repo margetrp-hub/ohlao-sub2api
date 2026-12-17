@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+
+if [ -x /usr/bin/plutil ]; then
+    exec /usr/bin/plutil "$@"
+fi
+
+if [ "${1:-}" != "-extract" ] || [ $# -lt 3 ]; then
+    printf 'fake plutil only supports: plutil -extract <keypath> <json|raw> [-o -] [-]\n' >&2
+    exit 1
+fi
+
+keypath=$2
+fmt=$3
+
+exec python3 -c '
+import json, sys
+
+keypath, fmt = sys.argv[1], sys.argv[2]
+data = json.load(sys.stdin)
+cur = data
+for part in keypath.split("."):
+    if isinstance(cur, list):
+        cur = cur[int(part)]
+    elif isinstance(cur, dict) and part in cur:
+        cur = cur[part]
+    else:
+        sys.exit(1)
+
+if fmt == "json":
+    sys.stdout.write(json.dumps(cur))
+elif fmt == "raw":
+    if isinstance(cur, bool):
+        sys.stdout.write("true" if cur else "false")
+    elif isinstance(cur, (dict, list)):
+        sys.stdout.write(json.dumps(cur))
+    else:
+        sys.stdout.write(str(cur))
+else:
+    sys.exit(1)
+' "${keypath}" "${fmt}"
