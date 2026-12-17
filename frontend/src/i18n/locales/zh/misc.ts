@@ -66,7 +66,7 @@ export default {
 
   // Recharge / Subscription Page
   purchase: {
-    title: '充值/订阅',
+    title: '充值/兑换',
     description: '通过内嵌页面完成充值/订阅',
     rechargeDescription: '通过内嵌页面完成充值',
     subscriptionDescription: '通过内嵌页面完成订阅',
@@ -317,7 +317,7 @@ export default {
 
   // Payment System
   payment: {
-    title: '充值/订阅',
+    title: '充值/兑换',
     amountLabel: '充值金额',
     paymentAmount: '支付金额',
     creditedBalance: '到账余额',
@@ -449,6 +449,8 @@ export default {
     noActiveSubscription: '暂无有效订阅',
     tabTopUp: '充值',
     tabSubscribe: '订阅',
+    tabRedeem: '兑换',
+    tabBackupRecharge: '在线充值（备用）',
     noPlans: '暂无可用订阅套餐',
     notAvailable: '充值功能暂未开放',
     billingUnavailable: '充值与订阅均暂未开放，请联系管理员。',

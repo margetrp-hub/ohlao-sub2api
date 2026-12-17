@@ -67,7 +67,7 @@ export default {
 
   // Recharge / Subscription Page
   purchase: {
-    title: 'Recharge / Subscription',
+    title: 'Recharge / Redeem',
     description: 'Recharge balance or purchase subscription via the embedded page',
     rechargeDescription: 'Recharge balance via the embedded page',
     subscriptionDescription: 'Purchase subscription via the embedded page',
@@ -293,7 +293,7 @@ export default {
 
   // Payment System
   payment: {
-    title: 'Recharge / Subscription',
+    title: 'Recharge / Redeem',
     amountLabel: 'Amount',
     paymentAmount: 'Payment Amount',
     creditedBalance: 'Credited Balance',
@@ -425,6 +425,8 @@ export default {
     noActiveSubscription: 'No active subscription',
     tabTopUp: 'Top Up',
     tabSubscribe: 'Subscribe',
+    tabRedeem: 'Redeem',
+    tabBackupRecharge: 'Online Recharge (Backup)',
     noPlans: 'No subscription plans available',
     notAvailable: 'Top-up is currently unavailable',
     billingUnavailable: 'Neither top-up nor subscriptions are currently available. Please contact the administrator.',

@@ -137,7 +137,7 @@ onBeforeUnmount(() => { viewGeneration++ })
           <p v-else-if="!subscriptionStore.loaded && !subscriptionStore.loading && !subscriptionError" class="pearl-account-empty">{{ copy.unknown }}</p>
           <RouterLink class="pearl-account-subscription-link" to="/subscriptions" @click="navigate">{{ copy.all }}<ArrowUpRight :size="12" /></RouterLink>
         </div>
-        <div class="pearl-account-actions"><RouterLink class="pearl-account-action" to="/usage" @click="navigate">{{ copy.usage }}<ArrowUpRight :size="14" /></RouterLink><RouterLink v-if="rechargeEnabled" class="pearl-account-action pearl-account-action-primary" to="/purchase" @click="navigate">{{ copy.recharge }}<ArrowUpRight :size="14" /></RouterLink><RouterLink v-if="!authStore.isSimpleMode" class="pearl-account-redemption" to="/redeem" @click="navigate">{{ copy.redemption }}<ArrowUpRight :size="12" /></RouterLink></div>
+        <div class="pearl-account-actions"><RouterLink class="pearl-account-action" to="/usage" @click="navigate">{{ copy.usage }}<ArrowUpRight :size="14" /></RouterLink><RouterLink v-if="rechargeEnabled" class="pearl-account-action pearl-account-action-primary" to="/purchase" @click="navigate">{{ copy.recharge }}<ArrowUpRight :size="14" /></RouterLink><RouterLink v-if="!authStore.isSimpleMode" class="pearl-account-redemption" :to="rechargeEnabled ? '/purchase?tab=redeem' : '/redeem'" @click="navigate">{{ copy.redemption }}<ArrowUpRight :size="12" /></RouterLink></div>
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>

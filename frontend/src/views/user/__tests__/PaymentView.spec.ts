@@ -922,11 +922,32 @@ describe('PaymentView subscription feature flag', () => {
     expect(wrapper.findAllComponents(SubscriptionPlanCard)).toHaveLength(2)
   })
 
-  it('drops the subscribe tab, hides the switcher and ignores ?tab=subscription when subscriptions are disabled', async () => {
+  it('renders 4-button switcher including Redeem tab and external backup recharge link opening in new tab', async () => {
+    appStoreState.setPublicSettings({
+      subscription_enabled: true,
+      custom_menu_items: [
+        { id: 'backup-1', label: '在线充值（备用）', url: 'https://catfk.com/shop/ohlao', visibility: 'user', sort_order: 0 },
+      ],
+    })
+    const wrapper = await mountSubscriptionPlanList(1)
+    const buttons = wrapper.findAll('.pearl-checkout-tabs button').map((button) => button.text().trim())
+    expect(buttons).toEqual(['payment.tabTopUp', 'payment.tabSubscribe', 'payment.tabRedeem'])
+    const externalLink = wrapper.get('.pearl-checkout-tabs a.pearl-checkout-tab-external')
+    expect(externalLink.text()).toContain('在线充值（备用）')
+    expect(externalLink.attributes('href')).toBe('https://catfk.com/shop/ohlao')
+    expect(externalLink.attributes('target')).toBe('_blank')
+    expect(externalLink.attributes('rel')).toContain('noopener')
+    await wrapper.findAll('.pearl-checkout-tabs button')[2].trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'RedeemPanel' }).exists() || wrapper.html().includes('redeem-panel-stub')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('drops the subscribe tab and ignores ?tab=subscription when subscriptions are disabled', async () => {
     appStoreState.setPublicSettings({ subscription_enabled: false })
     const wrapper = await mountSubscriptionPlanList(2)
 
-    expect(tabLabels(wrapper)).toEqual([])
+    expect(tabLabels(wrapper)).toEqual(['payment.tabTopUp'])
     expect(wrapper.findAllComponents(SubscriptionPlanCard)).toHaveLength(0)
     expect(wrapper.text()).toContain('payment.rechargeAccount')
   })
@@ -950,7 +971,7 @@ describe('PaymentView subscription feature flag', () => {
     appStoreState.setPublicSettings({ subscription_enabled: false })
     await flushPromises()
 
-    expect(tabLabels(wrapper)).toEqual([])
+    expect(tabLabels(wrapper)).toEqual(['payment.tabTopUp'])
     expect(wrapper.findAllComponents(SubscriptionPlanCard)).toHaveLength(0)
     expect(wrapper.text()).toContain('payment.rechargeAccount')
     wrapper.unmount()

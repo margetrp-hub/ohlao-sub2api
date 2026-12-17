@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeWorkspaceItem, customWorkspace, filterWorkspaceGroups, groupWorkspaceItems, isEmbeddedGameMenu, pearlNavigationGroups, workspaceForPath, workspaceRouteKey, type WorkspaceNavItem } from '../workspace-navigation'
+import { activeWorkspaceItem, customWorkspace, filterWorkspaceGroups, groupWorkspaceItems, isEmbeddedGameMenu, pearlNavigationGroups, resolveBackupRechargeLinks, workspaceForPath, workspaceRouteKey, type WorkspaceNavItem } from '../workspace-navigation'
 import { resolveCompanionIntent } from '../companion'
 
 const item = (path: string, label = path): WorkspaceNavItem => ({ path, label, icon: null })
@@ -102,10 +102,14 @@ describe('station assistant intents', () => {
 })
 
 describe('Pearl sidebar composition', () => {
-  it('keeps customer cashback history independently navigable in the rewards group', () => {
-    const entries = [item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录')]
+  it('merges haolema and customer cashback entries into Activity Center', () => {
+    const entries = [item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录'), item('/activities/game', '薅乐马中心')]
     const groups = pearlNavigationGroups(entries, false)
-    expect(groups).toEqual([{ id: 'activities-menu', label: '邀请返利', items: entries }])
+    expect(groups).toEqual([{
+      id: 'activities-menu',
+      label: '活动中心',
+      items: [item('/activities/game', '薅乐马中心'), item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录')],
+    }])
     expect(activeWorkspaceItem(entries, '/affiliate/rebates')?.path).toBe('/affiliate/rebates')
   })
   it('keeps invitation, rebate and withdrawal records in one permission-filtered group', () => {
@@ -129,37 +133,41 @@ describe('Pearl sidebar composition', () => {
     expect(pearlNavigationGroups([item('/admin/settings')], true)).toEqual([{ id: 'system', items: [item('/admin/settings')] }])
   })
 
-  it('puts creation after overview, usage and API keys while preserving custom destinations', () => {
+  it('orders user sidebar as purchase, dashboard, keys, usage, model hub, then creation', () => {
     const video = { ...item('/custom/existing-video-id', '视频'), workspace: customWorkspace({ url: 'https://example.invalid/video/', label: '视频' }, false) }
-    const groups = pearlNavigationGroups([item('/monitor'), video, item('/keys'), item('/usage'), item('/dashboard'), item('/batch-image'), item('/model-plaza')], false)
-    expect(groups.flatMap(group => group.items.map(entry => entry.path))).toEqual(['/dashboard', '/usage', '/keys', '/custom/existing-video-id', '/batch-image', '/monitor', '/model-plaza'])
+    const groups = pearlNavigationGroups([item('/monitor'), video, item('/keys'), item('/usage'), item('/dashboard'), item('/purchase', '充值/兑换'), item('/batch-image'), item('/model-plaza')], false)
+    expect(groups.flatMap(group => group.items.map(entry => entry.path))).toEqual(['/purchase', '/dashboard', '/keys', '/usage', '/monitor', '/model-plaza', '/custom/existing-video-id', '/batch-image'])
+    expect(groups.find(group => group.id === 'models-menu')?.label).toBe('模型中心')
     expect(groups.find(group => group.id === 'creation')?.items).toContain(video)
   })
 
-  it('keeps purchase, backup recharge, redeem, haolema, subsite and tickets flat while folding subscriptions and orders', () => {
-    const backup = { ...item('/custom/opaque-payment-id', '在线充值（备用）'), workspace: customWorkspace({ url: 'https://configured.example.invalid/payment/start', label: '在线充值（备用）' }, false), audience: 'user' as const }
-    const purchase = item('/purchase', '充值/订阅')
+  it('merges recharge, backup recharge and redeem into first purchase entry while grouping Activity Center and Model Hub', () => {
+    const backup = { ...item('/custom/opaque-payment-id', '在线充值（备用）'), workspace: customWorkspace({ url: 'https://configured.example.invalid/payment/start', label: '在线充值（备用）' }, false), externalUrl: 'https://configured.example.invalid/payment/start', audience: 'user' as const }
+    const purchase = item('/purchase', '充值/兑换')
     const shop = { ...item('/custom/shop', '商城'), workspace: 'purchase' }
-    const entries = [backup, purchase, item('/redeem'), item('/subscriptions'), item('/orders'), item('/tickets'), item('/activities/haolema', '薅乐马中心'), item('/subsite-admin', '分站工作台'), item('/subsite-apply', '申请开通分站'), item('/model-plaza'), item('/available-channels'), item('/monitor'), shop, backup]
+    const entries = [backup, purchase, item('/redeem'), item('/dashboard', '个人总览'), item('/keys', 'API 密钥'), item('/usage', '使用记录'), item('/subscriptions'), item('/orders'), item('/tickets'), item('/activities/haolema', '薅乐马中心'), item('/affiliate', '邀请返利'), item('/affiliate/rebates', '返现记录'), item('/subsite-admin', '分站工作台'), item('/subsite-apply', '申请开通分站'), item('/model-plaza'), item('/available-channels'), item('/monitor'), shop, backup]
     const groups = pearlNavigationGroups(entries, false)
-    expect(groups.find(group => group.id === 'tickets')?.label).toBeUndefined()
-    expect(groups.find(group => group.id === 'tickets')?.items.map(entry => entry.path)).toEqual(['/tickets'])
+    expect(groups.slice(0, 5).map(group => group.id)).toEqual(['purchase', 'overview', 'keys', 'usage', 'models-menu'])
     expect(groups.find(group => group.id === 'purchase')?.label).toBeUndefined()
     expect(groups.find(group => group.id === 'purchase')?.items.map(entry => entry.path)).toEqual([
       '/purchase',
-      '/custom/opaque-payment-id',
-      '/redeem',
       '/custom/shop',
     ])
-    expect(groups.find(group => group.id === 'activities-direct')?.label).toBeUndefined()
-    expect(groups.find(group => group.id === 'activities-direct')?.items.map(entry => entry.path)).toEqual(['/activities/haolema'])
-    expect(groups.find(group => group.id === 'subsites')?.label).toBeUndefined()
-    expect(groups.find(group => group.id === 'subsites')?.items.map(entry => entry.path)).toEqual(['/subsite-admin', '/subsite-apply'])
-    expect(groups.find(group => group.label === '模型与渠道')?.items.map(entry => entry.path)).toEqual(['/model-plaza', '/available-channels', '/monitor'])
+    expect(groups.find(group => group.id === 'models-menu')?.label).toBe('模型中心')
+    expect(groups.find(group => group.id === 'models-menu')?.items.map(entry => entry.path)).toEqual(['/model-plaza', '/available-channels', '/monitor'])
+    expect(groups.find(group => group.id === 'activities-menu')?.label).toBe('活动中心')
+    expect(groups.find(group => group.id === 'activities-menu')?.items.map(entry => entry.path)).toEqual(['/activities/haolema', '/affiliate', '/affiliate/rebates'])
     expect(groups.find(group => group.label === '订阅与订单')?.items.map(entry => entry.path)).toEqual(['/subscriptions', '/orders'])
-    expect(groups.flatMap(group => group.items).filter(entry => entry.path === backup.path)).toEqual([backup])
+    expect(groups.find(group => group.id === 'tickets')?.items.map(entry => entry.path)).toEqual(['/tickets'])
+    expect(groups.find(group => group.id === 'subsites')?.items.map(entry => entry.path)).toEqual(['/subsite-admin', '/subsite-apply'])
     expect(pearlNavigationGroups([backup], false).flatMap(group => group.items)).toEqual([backup])
     expect(pearlNavigationGroups([backup], true)).toEqual([])
+    expect(resolveBackupRechargeLinks({
+      custom_menu_items: [
+        { id: '1', label: '在线充值（备用）', url: 'https://catfk.com/shop/ohlao', visibility: 'user', sort_order: 0 },
+        { id: '2', label: '智商检测', url: 'https://manxue.ai/', visibility: 'user', sort_order: 1 },
+      ],
+    })).toEqual([{ id: 'custom-1', label: '在线充值（备用）', url: 'https://catfk.com/shop/ohlao' }])
   })
 
   it('groups split subsite workspace pages into collapsible subsite-menu while keeping account items separate', () => {

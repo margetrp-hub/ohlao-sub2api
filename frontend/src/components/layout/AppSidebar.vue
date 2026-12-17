@@ -29,6 +29,7 @@ interface NavItem {
   iconSvg?: string
   audience?: 'admin' | 'user'
   workspace?: string
+  externalUrl?: string
   hideInSimpleMode?: boolean
   children?: NavItem[]
   /**
@@ -120,7 +121,7 @@ const flagGame = makeSidebarFlag(FeatureFlags.game)
 function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   const items: NavItem[] = []
   if (withDashboard) {
-    items.push({ path: '/dashboard', label: t('nav.dashboard'), icon: DashboardIcon })
+    items.push({ path: '/dashboard', label: t('workspaceNavigation.myOverview'), icon: DashboardIcon })
   }
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
@@ -161,6 +162,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
       iconSvg: item.icon_svg,
       audience: 'user',
       workspace: customWorkspace(item, false),
+      externalUrl: sanitizeUrl(item.url || '') || undefined,
     })),
   )
   return items

@@ -230,7 +230,7 @@ export default {
     logout: 'Logout',
     github: 'GitHub',
     mySubscriptions: 'My Subscriptions',
-    buySubscription: 'Recharge / Subscription',
+    buySubscription: 'Recharge / Redeem',
     recharge: 'Recharge',
     subscribe: 'Subscription',
     docs: 'Docs',

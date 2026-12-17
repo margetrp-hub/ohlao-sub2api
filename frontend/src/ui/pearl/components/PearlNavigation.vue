@@ -39,11 +39,12 @@ watch(() => route.fullPath, () => {
   app.setMobileOpen(false)
 })
 const hasKeysAccess = computed(() => props.items.some(item => item.path === '/keys'))
-const activeItem = computed(() => activeWorkspaceItem(props.items, route.path, route.query.view))
 const sections = computed(() => [
   ...(props.admin ? [{ id: 'admin', label: isZh.value ? '运营管理' : 'Operations', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'admin'), true, isZh.value) }] : []),
   { id: 'user', label: isZh.value ? '工作空间' : 'Workspace', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'user' && i.path !== '/profile'), false, isZh.value) }
 ])
+const visibleNavItems = computed(() => sections.value.flatMap(section => section.groups.flatMap(group => group.items)))
+const activeItem = computed(() => activeWorkspaceItem(visibleNavItems.value, route.path, route.query.view))
 const expandedGroups = ref<Record<string, boolean>>({})
 const collapsedSections = ref<Record<string, boolean>>({})
 const SECTION_COLLAPSE_STORAGE_KEY = 'pearl-nav-collapsed-sections'

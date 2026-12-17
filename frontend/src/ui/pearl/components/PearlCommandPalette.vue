@@ -252,13 +252,14 @@ const commands = computed<CommandItem[]>(() => {
     {
       id: 'intent-redeem-code',
       label: zh ? '兑换余额卡密 / CDK' : 'Redeem Balance Code',
-      hint: zh ? '意图直达 · /redeem' : 'Intent · /redeem',
+      hint: zh ? '意图直达 · 充值/兑换' : 'Intent · Redeem',
       group: 'intent',
       keywords: 'redeem cdk code coupon 卡密 兑换 兑换码 激活',
       icon: Wallet,
       run: () => {
         open.value = false
-        if (currentPath === '/redeem') emitIntent('focus-redeem')
+        if (currentPath === '/redeem' || currentPath === '/purchase') emitIntent('focus-redeem')
+        else if (app.cachedPublicSettings?.payment_enabled !== false) void router.push({ path: '/purchase', query: { tab: 'redeem', focus: 'code' } })
         else void router.push({ path: '/redeem', query: { focus: 'code' } })
       },
     },

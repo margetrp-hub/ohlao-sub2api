@@ -121,15 +121,15 @@ describe('Pearl navigation groups', () => {
     expect(payments.get('a[aria-current="page"]').attributes('href')).toBe('/admin/orders/plans')
   })
 
-  it('keeps the configured recharge destination directly accessible at top level without duplication', async () => {
-    const { view } = await openNavigation('/custom/payment-existing')
+  it('merges backup recharge and redeem into first purchase entry and orders top four user items', async () => {
+    const { view } = await openNavigation('/redeem')
     const sidebar = view.get('.pearl-sidebar')
     const purchase = sidebar.get('[data-group="user:purchase"]')
     expect(purchase.find('button.pearl-nav-group-trigger').exists()).toBe(false)
-    expect(sidebar.findAll('a[href="/custom/payment-existing"]')).toHaveLength(1)
-    expect(purchase.get('a[aria-current="page"]').text()).toContain('在线充值（备用）')
+    expect(sidebar.findAll('a[href="/custom/payment-existing"]')).toHaveLength(0)
+    expect(purchase.get('a[aria-current="page"]').attributes('href')).toBe('/purchase')
     const personal = sidebar.findAll('.pearl-nav-section')[1]
-    expect(personal.findAll('a').slice(0, 4).map(link => link.attributes('href'))).toEqual(['/dashboard', '/usage', '/keys', '/batch-image'])
+    expect(personal.findAll('a').slice(0, 4).map(link => link.attributes('href'))).toEqual(['/purchase', '/dashboard', '/keys', '/usage'])
   })
 
   it('uses the same expandable groups on mobile and closes navigation after selecting a child', async () => {

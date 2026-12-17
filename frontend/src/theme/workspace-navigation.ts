@@ -1,3 +1,5 @@
+import { sanitizeUrl } from '@/utils/url'
+
 export interface WorkspaceNavItem {
   path: string
   label: string
@@ -5,6 +7,13 @@ export interface WorkspaceNavItem {
   iconSvg?: string
   audience?: 'admin' | 'user'
   workspace?: string
+  externalUrl?: string
+}
+
+export interface BackupRechargeLink {
+  id: string
+  label: string
+  url: string
 }
 
 export interface WorkspaceGroup {
@@ -19,6 +28,50 @@ export interface PearlNavigationGroup extends WorkspaceGroup {
 
 const ADMIN_GROUPS = ['overview', 'resources', 'billing', 'operations', 'system', 'applications']
 const USER_GROUPS = ['overview', 'access', 'creation', 'purchase', 'activities', 'account', 'applications']
+
+export function isBackupRechargeCustomItem(item: { url?: string; label: string }): boolean {
+  const safeUrl = sanitizeUrl(item.url || '')
+  if (!safeUrl || !/^https?:\/\//i.test(safeUrl)) return false
+  if (customWorkspace(item, false) !== 'purchase') return false
+  return /充值|备用|支付|套餐|\b(recharge|top[ -]?up|payment|checkout|billing|purchase)\b/i.test(item.label)
+}
+
+export function isBackupRechargeNavItem(item: Pick<WorkspaceNavItem, 'path' | 'label' | 'workspace' | 'externalUrl'>): boolean {
+  if (/^https?:\/\//i.test(item.path)) return true
+  if (item.externalUrl && isBackupRechargeCustomItem({ url: item.externalUrl, label: item.label })) return true
+  return item.path.startsWith('/custom/') && /充值|备用|\b(recharge|top[ -]?up)\b/i.test(item.label)
+}
+
+export function resolveBackupRechargeLinks(
+  settings: {
+    custom_menu_items?: Array<{ id: string; label: string; url?: string; visibility?: string; sort_order?: number }>
+    purchase_subscription_enabled?: boolean
+    purchase_subscription_url?: string
+  } | null | undefined,
+  isSubsite = false,
+  fallbackLabel = '在线充值（备用）',
+): BackupRechargeLink[] {
+  const out: BackupRechargeLink[] = []
+  const seenUrls = new Set<string>()
+  const customItems = [...(settings?.custom_menu_items ?? [])]
+    .filter(item => item.visibility === 'user')
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  for (const item of customItems) {
+    if (!isBackupRechargeCustomItem(item)) continue
+    const safeUrl = sanitizeUrl(item.url || '')
+    if (!safeUrl || seenUrls.has(safeUrl)) continue
+    seenUrls.add(safeUrl)
+    out.push({ id: `custom-${item.id}`, label: item.label, url: safeUrl })
+  }
+  if (isSubsite && settings?.purchase_subscription_enabled) {
+    const safeExternal = sanitizeUrl(settings.purchase_subscription_url || '')
+    if (safeExternal && /^https?:\/\//i.test(safeExternal) && !seenUrls.has(safeExternal)) {
+      seenUrls.add(safeExternal)
+      out.push({ id: 'subsite-backup-purchase', label: fallbackLabel, url: safeExternal })
+    }
+  }
+  return out
+}
 
 export function isEmbeddedGameMenu(item: { label: string; url?: string }): boolean {
   if (/活动游戏|activity\s*game/i.test(item.label)) return true
@@ -89,6 +142,10 @@ export function groupWorkspaceItems(items: WorkspaceNavItem[], admin: boolean): 
 }
 
 export function activeWorkspaceItem(items: WorkspaceNavItem[], path: string, _view?: unknown): WorkspaceNavItem | undefined {
+  if (path === '/redeem' && !items.some(item => item.path === '/redeem')) {
+    const purchase = items.find(item => item.path === '/purchase')
+    if (purchase) return purchase
+  }
   return items.filter(item => {
     if (item.path === '/monitor/cards') return false
     if (item.path === '/monitor') return path === '/monitor' || path === '/monitor/cards'
@@ -143,12 +200,17 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
     return result
   }
 
-  // 用户侧栏收敛布局（按实际高频使用偏好排布）：
-  // 1) 核心高频一级直达（不折叠）：仪表盘、使用记录、API 密钥、创作台/批量生图、充值/订阅、在线充值(备用/外链)、兑换、薅乐马中心、工单中心、分站工作台/申请开通分站；
-  // 2) 次高频业务域按需折叠（>=2 项折叠）：模型与渠道、订阅与订单（我的订阅/我的订单）、邀请返利；
-  // 3) 底部组织与扩展外链（>=3 项时折叠，否则单行平铺）。
-  const overview = [...(groups.find(group => group.id === 'overview')?.items || [])]
-    .sort((a, b) => Number(b.path === '/dashboard') - Number(a.path === '/dashboard'))
+  // 用户侧栏收敛布局（按实际高频使用顺序排布）：
+  // 1) 充值/兑换（合并原 充值/订阅 + 在线充值(备用) + 兑换，点击进入 4 按钮统一切换页）；
+  // 2) 个人总览（/dashboard）；
+  // 3) API 密钥（/keys）；
+  // 4) 使用记录（/usage）；
+  // 5) 模型中心（原 模型与渠道，折叠收纳 模型广场/可用渠道/渠道状态）；
+  // 6) 创作台/生图、活动中心（合并 薅乐马中心 + 邀请返利 + 返现记录）、订阅与订单、工单、分站、组织与工具。
+  const overviewAll = groups.find(group => group.id === 'overview')?.items || []
+  const dashboardItems = overviewAll.filter(item => item.path === '/dashboard')
+  const usageItems = overviewAll.filter(item => item.path === '/usage')
+  const otherOverviewItems = overviewAll.filter(item => item.path !== '/dashboard' && item.path !== '/usage')
   const accessAll = groups.find(group => group.id === 'access')?.items || []
   const creation = groups.find(group => group.id === 'creation')?.items || []
   const purchaseRaw = groups.find(group => group.id === 'purchase')?.items || []
@@ -156,32 +218,67 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
   const accountRaw = groups.find(group => group.id === 'account')?.items || []
   const appsRaw = groups.find(group => group.id === 'applications')?.items || []
 
-  push('overview', overview)
+  const hasUnifiedPurchase = purchaseRaw.some(item => item.path === '/purchase')
+  const purchaseDirect = [...purchaseRaw]
+    .filter(item => {
+      if (!hasUnifiedPurchase) return true
+      if (item.path === '/redeem') return false
+      if (isBackupRechargeNavItem(item)) return false
+      return true
+    })
+    .sort((a, b) => {
+      const rank = (entry: WorkspaceNavItem) => {
+        if (entry.path === '/purchase') return 0
+        if (isBackupRechargeNavItem(entry)) return 1
+        if (entry.path === '/redeem') return 2
+        return 10
+      }
+      return rank(a) - rank(b)
+    })
+  // 1. 充值/兑换
+  push('purchase', purchaseDirect)
+  // 2. 个人总览
+  push('overview', [...dashboardItems, ...otherOverviewItems])
+  // 3. API 密钥
   push('keys', accessAll.filter(item => item.path === '/keys'))
+  // 4. 使用记录
+  push('usage', usageItems)
+  // 5. 模型中心（原 模型与渠道）
+  const modelChannels = accessAll.filter(item => item.path !== '/keys')
+  if (modelChannels.length >= 2) {
+    push('models-menu', modelChannels, isZh ? '模型中心' : 'Model Hub')
+  } else {
+    push('access', modelChannels)
+  }
+
   push('creation', creation)
+
+  // 活动中心（合并 薅乐马中心 + 邀请返利 + 返现记录）
+  const activityRank = (item: WorkspaceNavItem) => {
+    if (item.path === '/activities/game' || item.path === '/activities/haolema') return 0
+    if (item.path === '/affiliate') return 1
+    if (item.path === '/affiliate/rebates') return 2
+    return 10
+  }
+  const activitiesOrdered = [...activitiesRaw].sort((a, b) => activityRank(a) - activityRank(b))
+  if (activitiesOrdered.length >= 2) {
+    push('activities-menu', activitiesOrdered, isZh ? '活动中心' : 'Activity Center')
+  } else {
+    push('activities', activitiesOrdered)
+  }
+
+  const billingPaths = new Set(['/subscriptions', '/orders'])
+  const subscriptionsAndOrders = accountRaw.filter(
+    item => billingPaths.has(item.path) || item.workspace === 'billing',
+  )
+  if (subscriptionsAndOrders.length >= 2) {
+    push('billing-menu', subscriptionsAndOrders, isZh ? '订阅与订单' : 'Subscriptions & Orders')
+  } else {
+    push('subscriptions-orders', subscriptionsAndOrders)
+  }
 
   const tickets = accountRaw.filter(item => item.path === '/tickets')
   push('tickets', tickets)
-
-  const purchaseDirect = [...purchaseRaw].sort((a, b) => {
-    const isExternalA = /^https?:\/\//i.test(a.path)
-    const isExternalB = /^https?:\/\//i.test(b.path)
-    const isBackupA = isExternalA || (a.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(a.label))
-    const isBackupB = isExternalB || (b.path.startsWith('/custom/') && /充值|\b(recharge|top[ -]?up)\b/i.test(b.label))
-    const rank = (entry: WorkspaceNavItem, isBackup: boolean) => {
-      if (entry.path === '/purchase') return 0
-      if (isBackup) return 1
-      if (entry.path === '/redeem') return 2
-      return 10
-    }
-    return rank(a, isBackupA) - rank(b, isBackupB)
-  })
-  push('purchase', purchaseDirect)
-
-  const haolemaDirect = activitiesRaw.filter(
-    item => item.path === '/activities/game' || item.path === '/activities/haolema',
-  )
-  push('activities-direct', haolemaDirect)
 
   const isSubsiteWorkspacePath = (path: string) =>
     path === '/subsite-admin' || path.startsWith('/subsite-admin/')
@@ -195,32 +292,6 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
   }
 
   const subsitePaths = new Set(['/subsite-apply'])
-  const modelChannels = accessAll.filter(item => item.path !== '/keys')
-  if (modelChannels.length >= 2) {
-    push('models-menu', modelChannels, isZh ? '模型与渠道' : 'Models & Channels')
-  } else {
-    push('access', modelChannels)
-  }
-
-  const billingPaths = new Set(['/subscriptions', '/orders'])
-  const subscriptionsAndOrders = accountRaw.filter(
-    item => billingPaths.has(item.path) || item.workspace === 'billing',
-  )
-  if (subscriptionsAndOrders.length >= 2) {
-    push('billing-menu', subscriptionsAndOrders, isZh ? '订阅与订单' : 'Subscriptions & Orders')
-  } else {
-    push('subscriptions-orders', subscriptionsAndOrders)
-  }
-
-  const affiliateItems = activitiesRaw.filter(
-    item => item.path !== '/activities/game' && item.path !== '/activities/haolema',
-  )
-  if (affiliateItems.length >= 2) {
-    push('activities-menu', affiliateItems, isZh ? '邀请返利' : 'Affiliate')
-  } else {
-    push('activities', affiliateItems)
-  }
-
   const remainingAccount = accountRaw.filter(
     item =>
       item.path !== '/tickets' &&

@@ -1,8 +1,29 @@
 <template>
   <AppLayout>
-    <PearlAccountPage class="pearl-checkout-page" :title="tabs.length === 1 ? tabs[0].label : t('payment.title')">
-      <template #actions><a href="/orders" class="btn btn-secondary"><ReceiptText :size="15" />{{ t('nav.myOrders') }}</a></template>
-      <div v-if="loading" class="pearl-checkout-loading pearl-breath-loader" :class="{ 'is-visible': showBreathLoader }" role="status" :aria-label="t('common.loading')">
+    <PearlAccountPage class="pearl-checkout-page" :title="tabs.length === 1 && !backupRechargeLinks.length ? tabs[0].label : t('payment.title')">
+      <template #actions><a href="/orders" class="btn btn-secondary" @click.prevent="router.push('/orders')"><ReceiptText :size="15" />{{ t('nav.myOrders') }}</a></template>
+      <div v-if="(tabs.length > 1 || backupRechargeLinks.length > 0) && paymentPhase === 'select' && !selectedPlan" class="pearl-checkout-tabs">
+        <button v-for="tab in tabs" :key="tab.key" type="button" :aria-pressed="activeTab === tab.key" @click="selectTab(tab.key)">
+          <Wallet v-if="tab.key === 'recharge'" :size="16" />
+          <Layers3 v-else-if="tab.key === 'subscription'" :size="16" />
+          <Gift v-else :size="16" />
+          {{ tab.label }}
+        </button>
+        <a
+          v-for="link in backupRechargeLinks"
+          :key="link.id"
+          :href="link.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="pearl-checkout-tab-external"
+        >
+          <ShoppingBag :size="15" />
+          <span>{{ link.label }}</span>
+          <ArrowUpRight :size="13" class="pearl-checkout-tab-external-arrow" />
+        </a>
+      </div>
+      <RedeemPanel v-if="activeTab === 'redeem' && paymentPhase === 'select' && !selectedPlan" />
+      <div v-else-if="loading" class="pearl-checkout-loading pearl-breath-loader" :class="{ 'is-visible': showBreathLoader }" role="status" :aria-label="t('common.loading')">
         <div class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></div>
         <span>{{ t('common.loading') }}</span>
       </div>
@@ -10,11 +31,6 @@
         <CircleAlert :size="20" /><div><strong>{{ t('common.loadFailed') }}</strong><p>{{ checkoutLoadError }}</p></div><button type="button" class="btn btn-secondary" @click="loadCheckout">{{ t('common.retry') }}</button>
       </div>
       <template v-else>
-        <div v-if="tabs.length > 1 && paymentPhase === 'select' && !selectedPlan" class="pearl-checkout-tabs">
-          <button v-for="tab in tabs" :key="tab.key" type="button" :aria-pressed="activeTab === tab.key" @click="activeTab = tab.key">
-            <Wallet v-if="tab.key === 'recharge'" :size="16" /><Layers3 v-else :size="16" />{{ tab.label }}
-          </button>
-        </div>
         <PaymentStatusPanel v-if="paymentPhase === 'paying'"
           :order-id="paymentState.orderId" :amount="paymentState.amount" :pay-amount="paymentState.payAmount"
           :qr-code="paymentState.qrCode" :expires-at="paymentState.expiresAt" :payment-type="paymentState.paymentType"
@@ -24,9 +40,9 @@
         <template v-else>
           <div v-if="errorMessage" class="pearl-checkout-error" role="alert" data-testid="checkout-order-error">
             <CircleAlert :size="20" /><div><strong>{{ errorMessage }}</strong><p v-if="errorHintMessage">{{ errorHintMessage }}</p></div>
-            <a href="/orders" class="btn btn-secondary">{{ t('nav.myOrders') }}</a>
+            <a href="/orders" class="btn btn-secondary" @click.prevent="router.push('/orders')">{{ t('nav.myOrders') }}</a>
           </div>
-          <div v-if="tabs.length === 0" class="pearl-checkout-empty"><Wallet :size="26" /><p>{{ t('payment.billingUnavailable') }}</p></div>
+          <div v-if="billingTabs.length === 0" class="pearl-checkout-empty"><Wallet :size="26" /><p>{{ t('payment.billingUnavailable') }}</p></div>
           <template v-else-if="activeTab === 'recharge'">
             <section class="pearl-checkout-account" data-pearl-spotlight>
               <div class="pearl-checkout-account-label"><span class="pearl-checkout-account-icon"><Wallet :size="22" /></span><div><p>{{ t('payment.rechargeAccount') }}</p><strong>{{ user?.username || user?.email || '—' }}</strong></div></div>
@@ -188,8 +204,10 @@ import {
 import { platformLabel } from '@/utils/platformColors'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
 import PaymentStatusPanel from '@/components/payment/PaymentStatusPanel.vue'
+import RedeemPanel from '@/components/user/RedeemPanel.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import { ArrowUpRight, ChevronDown, CircleAlert, CreditCard, Layers3, LoaderCircle, ReceiptText, Wallet } from '@lucide/vue'
+import { ArrowUpRight, ChevronDown, CircleAlert, CreditCard, Gift, Layers3, LoaderCircle, ReceiptText, ShoppingBag, Wallet } from '@lucide/vue'
+import { resolveBackupRechargeLinks } from '@/theme/workspace-navigation'
 import '@/ui/pearl/components/payment/payment.css'
 import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import { planValiditySuffix as validitySuffixOf } from '@/components/payment/validity'
@@ -231,7 +249,7 @@ const checkoutLoadError = ref('')
 const submitting = ref(false)
 const errorMessage = ref('')
 const errorHintMessage = ref('')
-const activeTab = ref<'recharge' | 'subscription'>('recharge')
+const activeTab = ref<'recharge' | 'subscription' | 'redeem'>('recharge')
 const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
@@ -438,24 +456,56 @@ const renderedBonusNotice = computed(() => {
   return DOMPurify.sanitize(marked.parse(raw, { async: false, gfm: true, breaks: true }))
 })
 
-// 订阅功能开关（public settings 的 subscription_enabled，opt-out）。关闭后购买页只保留充值：
-// 不再渲染「订阅」tab，只剩单个 tab 时顶部切换器也随之隐藏。
+// 订阅功能开关（public settings 的 subscription_enabled，opt-out）。
 const subscriptionEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
+const redeemEnabled = computed(() => !authStore.isSimpleMode)
 
-const tabs = computed(() => {
+const billingTabs = computed(() => {
   const result: { key: 'recharge' | 'subscription'; label: string }[] = []
   if (!checkout.value.balance_disabled) result.push({ key: 'recharge', label: t('payment.tabTopUp') })
   if (subscriptionEnabled.value) result.push({ key: 'subscription', label: t('payment.tabSubscribe') })
   return result
 })
 
-// tab 列表随 checkout（balance_disabled）与订阅开关变化。当前 tab 不在列表里时收敛到第一个可用 tab，
-// 两个方向都覆盖：关闭订阅 → 回到充值；仅订阅站点重新打开订阅 → 进入订阅。列表为空时模板展示不可用提示。
-watch(tabs, (available) => {
+const tabs = computed(() => {
+  const result: { key: 'recharge' | 'subscription' | 'redeem'; label: string }[] = [...billingTabs.value]
+  if (redeemEnabled.value) result.push({ key: 'redeem', label: t('payment.tabRedeem') })
+  return result
+})
+
+const backupRechargeLinks = computed(() =>
+  resolveBackupRechargeLinks(
+    appStore.cachedPublicSettings,
+    Boolean(appStore.isSubsite),
+    t('payment.tabBackupRecharge'),
+  ),
+)
+
+function selectTab(key: 'recharge' | 'subscription' | 'redeem') {
+  activeTab.value = key
+  if (key !== 'subscription') selectedPlan.value = null
+}
+
+// tab 列表随 checkout（balance_disabled）与订阅开关变化。当前 tab 不在列表里时收敛到第一个可用 billing tab，
+// 两个方向都覆盖：关闭订阅 → 回到充值；仅订阅站点重新打开订阅 → 进入订阅。保留用户主动切入的「兑换」tab。
+watch(billingTabs, (available) => {
+  if (activeTab.value === 'redeem' && redeemEnabled.value) return
   if (available.some((tab) => tab.key === activeTab.value)) return
   const leavingSubscription = activeTab.value === 'subscription'
   activeTab.value = available[0]?.key ?? 'recharge'
   if (leavingSubscription) selectedPlan.value = null
+})
+
+watch(() => route.query.tab, (tabQuery) => {
+  if (tabQuery === 'redeem' && redeemEnabled.value) {
+    activeTab.value = 'redeem'
+    selectedPlan.value = null
+  } else if (tabQuery === 'subscription' && subscriptionEnabled.value) {
+    activeTab.value = 'subscription'
+  } else if (tabQuery === 'recharge' && !checkout.value.balance_disabled) {
+    activeTab.value = 'recharge'
+    selectedPlan.value = null
+  }
 })
 
 const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
@@ -1106,7 +1156,9 @@ async function loadCheckout() {
     await resumeWechatPaymentFromQuery()
     // balance_disabled → the tabs watcher above moves activeTab to the subscription tab (when enabled).
     // Handle renewal navigation: ?tab=subscription&group=123 (ignored when subscriptions are disabled)
-    if (route.query.tab === 'subscription' && subscriptionEnabled.value) {
+    if (route.query.tab === 'redeem' && redeemEnabled.value) {
+      activeTab.value = 'redeem'
+    } else if (route.query.tab === 'subscription' && subscriptionEnabled.value) {
       activeTab.value = 'subscription'
       if (route.query.group) {
         const groupId = Number(route.query.group)
@@ -1141,9 +1193,14 @@ function onPaymentIntent(event: Event) {
   if (detail?.action === 'select-amount' && typeof detail.amount === 'number' && detail.amount > 0) {
     activeTab.value = 'recharge'
     amount.value = detail.amount
+  } else if (detail?.action === 'focus-redeem' && redeemEnabled.value) {
+    activeTab.value = 'redeem'
   }
 }
 onMounted(() => {
+  if (route.query.tab === 'redeem' && redeemEnabled.value) {
+    activeTab.value = 'redeem'
+  }
   void loadCheckout()
   window.addEventListener('pearl:intent', onPaymentIntent)
 })
