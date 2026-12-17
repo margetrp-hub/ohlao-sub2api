@@ -10,7 +10,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
+defineOptions({ name: 'ModelPlazaView' })
 import { useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PublicSiteLayout from '@/ui/public/PublicSiteLayout.vue'
@@ -46,6 +47,11 @@ async function load() {
 
 onMounted(() => {
   void appStore.fetchPublicSettings()
+})
+onActivated(() => {
+  if (loadFailed.value && !loading.value) {
+    void load()
+  }
 })
 watch([() => authStore.isAuthenticated, () => authStore.user?.id], () => {
   controller?.abort()

@@ -23,8 +23,8 @@ export const defaultSiteConfig: SiteConfig = {
   navigation: [
     { label: '首页', href: '/' },
     { label: '模型广场', href: '/catalog' },
-    { label: 'AI 生图', href: '/image/' },
-    { label: 'AI 视频', href: '/video/' },
+    { label: 'AI 生图', href: '/image' },
+    { label: 'AI 视频', href: '/video' },
     { label: '桌面助手', href: '/docs?page=ohlao-assistant' },
     { label: 'Agent 接入', href: '/docs?page=agent-setup' },
     { label: '文档', href: '/docs' }

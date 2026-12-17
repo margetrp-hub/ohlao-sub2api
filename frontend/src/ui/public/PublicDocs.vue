@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+defineOptions({ name: 'PublicDocs' })
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getActivePinia } from 'pinia'
@@ -83,6 +84,7 @@ const groups = computed(() => {
   return [...new Set(found.map(p => p.category))].map(category => ({ category, pages: found.filter(p => p.category === category) }))
 })
 watch(requested, async (nextId) => {
+  if (route.path !== '/docs') return
   menuOpen.value = false
   if (activeTab.value !== 'all') {
     const cur = DOC_TABS.find((t) => t.key === activeTab.value)

@@ -57,8 +57,20 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/ui/public/PublicDocs.vue'),
     meta: { requiresAuth: false, title: '开发文档' }
   },
-  { path: '/image', redirect: '/docs?page=image-generation' },
-  { path: '/video', redirect: '/docs?page=video-generation' },
+  {
+    path: '/image',
+    alias: '/image/',
+    name: 'PublicImage',
+    component: () => import('@/ui/public/PublicImagePage.vue'),
+    meta: { requiresAuth: false, title: 'AI 生图' }
+  },
+  {
+    path: '/video',
+    alias: '/video/',
+    name: 'PublicVideo',
+    component: () => import('@/ui/public/PublicVideoPage.vue'),
+    meta: { requiresAuth: false, title: 'AI 视频' }
+  },
   {
     path: '/login',
     name: 'Login',

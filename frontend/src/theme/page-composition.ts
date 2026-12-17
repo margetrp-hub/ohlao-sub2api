@@ -1,6 +1,7 @@
 /** Structural roles shared by the Pearl workspace and route-level layouts. */
 export const pageFamilies = {
   Home: 'result', Setup: 'setup', NotFound: 'result', PublicDocs: 'document',
+  PublicImage: 'document', PublicVideo: 'document',
   Login: 'auth', Register: 'auth', EmailVerify: 'auth', ForgotPassword: 'auth', ResetPassword: 'auth',
   OAuthCallback: 'result', LinuxDoOAuthCallback: 'auth', WeChatOAuthCallback: 'auth',
   WeChatPaymentOAuthCallback: 'result', DingTalkOAuthCallback: 'auth',

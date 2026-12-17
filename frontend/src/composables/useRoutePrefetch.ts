@@ -20,10 +20,12 @@ type ComponentImportFn = () => Promise<unknown>
  * 只存储路由路径，不存储 import 函数，避免打包问题
  */
 const PREFETCH_ADJACENCY: Record<string, string[]> = {
-  // Public routes - 文档、模型广场、监控与登录互跳预热
-  '/docs': ['/catalog', '/login', '/keys'],
-  '/catalog': ['/docs', '/login', '/dashboard'],
-  '/model-plaza': ['/docs', '/login', '/dashboard'],
+  // Public routes - 文档、模型广场、AI 生图/视频、监控与登录互跳预热
+  '/docs': ['/catalog', '/image', '/video', '/login'],
+  '/catalog': ['/docs', '/image', '/video', '/login'],
+  '/model-plaza': ['/docs', '/image', '/video', '/dashboard'],
+  '/image': ['/video', '/catalog', '/docs'],
+  '/video': ['/image', '/catalog', '/docs'],
   '/monitor': ['/catalog', '/docs'],
   '/login': ['/register', '/dashboard'],
   // Admin routes - 预加载最常访问的相邻页面（保持 /admin/dashboard 2 项契约兼容单测）
@@ -218,7 +220,7 @@ export const _adminPrefetchMap = PREFETCH_ADJACENCY
 export const _userPrefetchMap = PREFETCH_ADJACENCY
 
 const NON_SPA_PREFIXES = ['/api/', '/v1/', '/v1beta/', '/media/', '/ohlao-', '/ohlaoo-', '/game/', '/studio/']
-const STANDALONE_PATHS = new Set(['/', '/home', '/image', '/video', '/logout'])
+const STANDALONE_PATHS = new Set(['/', '/home', '/logout'])
 
 function isSaveDataActive(): boolean {
   if (typeof navigator === 'undefined') return false

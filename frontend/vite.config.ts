@@ -111,6 +111,8 @@ function preloadAuthEntry(): Plugin {
           '/docs': collect('/src/ui/public/PublicDocs.vue'),
           '/catalog': collect('/src/views/ModelPlazaView.vue'),
           '/model-plaza': collect('/src/views/ModelPlazaView.vue'),
+          '/image': collect('/src/ui/public/PublicImagePage.vue'),
+          '/video': collect('/src/ui/public/PublicVideoPage.vue'),
           '/monitor': collect('/src/views/user/ChannelStatusView.vue'),
           '/key-usage': collect('/src/views/KeyUsageView.vue'),
         }

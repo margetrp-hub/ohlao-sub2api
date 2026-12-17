@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { getActivePinia } from 'pinia'
@@ -12,8 +12,13 @@ import PearlAppearance from '@/ui/pearl/components/PearlAppearance.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import PaperGrid from './PaperGrid.vue'
 import { usePublicSite } from './siteConfig'
+import { PUBLIC_SITE_SHELL_PROVIDED } from './publicShellContext'
 import './public-site.css'
 defineProps<{ label?: string }>()
+const insidePublicShell = inject(PUBLIC_SITE_SHELL_PROVIDED, false)
+if (!insidePublicShell) {
+  provide(PUBLIC_SITE_SHELL_PROVIDED, true)
+}
 const { locale } = useI18n()
 const route = useRoute()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
@@ -101,31 +106,48 @@ const handleStorageSync = () => {
   mainThemePref.value = readMainThemePreference()
 }
 
+const normalizeInternalPath = (href: string) => {
+  if (!href.startsWith('/') || href.startsWith('//')) return href
+  const [rawPath, rest] = href.split(/(?=[?#])/)
+  const cleanPath = rawPath.replace(/\/+$/, '') || '/'
+  return rest ? `${cleanPath}${rest}` : cleanPath
+}
+
 const mainNavLabel = (link: { label: string; href: string }) => {
   if (isZh.value) return link.label
+  const normalized = normalizeInternalPath(link.href)
   const enMap: Record<string, string> = {
     '/': 'Home',
     '/catalog': 'Models',
-    '/image/': 'Image',
-    '/video/': 'Video',
+    '/image': 'Image',
+    '/video': 'Video',
     '/docs?page=ohlao-assistant': 'Desktop App',
     '/docs?page=agent-setup': 'Agents',
     '/docs': 'Docs',
   }
-  return enMap[link.href] || link.label
+  return enMap[normalized] || link.label
 }
 
 const isMainNavActive = (href: string) => {
-  if (href === '/') return route.path === '/'
-  if (href === '/catalog') return isModelsRoute.value
-  if (href === '/docs') return isGeneralDocsRoute.value
-  if (href === '/docs?page=ohlao-assistant') return isAssistantDocsRoute.value
-  if (href === '/docs?page=agent-setup') return isAgentDocsRoute.value
-  const clean = href.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
+  const normalized = normalizeInternalPath(href)
+  if (normalized === '/') return route.path === '/'
+  if (normalized === '/catalog') return isModelsRoute.value
+  if (normalized === '/docs') return isGeneralDocsRoute.value
+  if (normalized === '/docs?page=ohlao-assistant') return isAssistantDocsRoute.value
+  if (normalized === '/docs?page=agent-setup') return isAgentDocsRoute.value
+  const clean = normalized.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
   return route.path.replace(/\/+$/, '') === clean
 }
 
+watch(
+  () => route.fullPath,
+  () => {
+    menu.value = false
+  },
+)
+
 onMounted(() => {
+  if (insidePublicShell) return
   if (isSubsite.value && appStore && !appStore.publicSettingsLoaded) {
     void appStore.fetchPublicSettings().catch(() => {})
   }
@@ -144,13 +166,14 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  if (insidePublicShell) return
   if (typeof window !== 'undefined') {
     window.removeEventListener('storage', handleStorageSync)
   }
 })
 
 const internal = (href: string) => href.startsWith('/') && !href.startsWith('//')
-const standaloneEntries = new Set(['/', '/home', '/image', '/video'])
+const standaloneEntries = new Set(['/', '/home'])
 const isStandaloneEntry = (href: string) => {
   if (!internal(href)) return false
   const clean = href.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
@@ -167,9 +190,12 @@ const mainHref = (href: string) =>
 const shouldUseFullReload = (href: string) => isStandaloneEntry(href) || isLegacyMainHost()
 </script>
 <template>
+  <!-- Transparent pass-through when already inside PearlRouteOutlet's persistent public shell -->
+  <slot v-if="insidePublicShell" />
+
   <!-- Unified Subsite Public Shell: inherits stationmaster's home theme & AI-Design-System palette -->
   <div
-    v-if="isSubsite"
+    v-else-if="isSubsite"
     class="oh-site pearl-ui is-subsite-shell"
     :data-home-theme="subsiteHomeTheme"
     :data-template="subsiteHomeTheme === 'editorial' ? 'editorial' : 'minimal'"
@@ -288,7 +314,7 @@ const shouldUseFullReload = (href: string) => isStandaloneEntry(href) || isLegac
           </a>
           <RouterLink
             v-else-if="internal(link.href)"
-            :to="link.href"
+            :to="normalizeInternalPath(link.href)"
             :class="{ 'is-active': isMainNavActive(link.href) }"
             @click="menu = false"
           >
@@ -348,8 +374,10 @@ const shouldUseFullReload = (href: string) => isStandaloneEntry(href) || isLegac
           <a :href="mainHref('/')">{{ isZh ? '首页' : 'Home' }}</a>
           <a v-if="isLegacyMainHost()" :href="mainHref('/catalog')">{{ isZh ? '模型广场' : 'Models' }}</a>
           <RouterLink v-else to="/catalog">{{ isZh ? '模型广场' : 'Models' }}</RouterLink>
-          <a :href="mainHref('/image/')">{{ isZh ? 'AI 生图' : 'Image' }}</a>
-          <a :href="mainHref('/video/')">{{ isZh ? 'AI 视频' : 'Video' }}</a>
+          <a v-if="isLegacyMainHost()" :href="mainHref('/image')">{{ isZh ? 'AI 生图' : 'Image' }}</a>
+          <RouterLink v-else to="/image">{{ isZh ? 'AI 生图' : 'Image' }}</RouterLink>
+          <a v-if="isLegacyMainHost()" :href="mainHref('/video')">{{ isZh ? 'AI 视频' : 'Video' }}</a>
+          <RouterLink v-else to="/video">{{ isZh ? 'AI 视频' : 'Video' }}</RouterLink>
           <a v-if="isLegacyMainHost()" :href="mainHref('/docs?page=ohlao-assistant')">{{ isZh ? '桌面助手' : 'Desktop App' }}</a>
           <RouterLink v-else to="/docs?page=ohlao-assistant">{{ isZh ? '桌面助手' : 'Desktop App' }}</RouterLink>
           <a v-if="isLegacyMainHost()" :href="mainHref('/docs?page=agent-setup')">{{ isZh ? 'Agent 接入' : 'Agents' }}</a>

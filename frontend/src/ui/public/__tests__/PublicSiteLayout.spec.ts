@@ -80,7 +80,7 @@ describe('PublicSiteLayout subsite theme unification', () => {
       slots: { default: '<div class="slot-body">Docs</div>' },
       global: {
         stubs: {
-          RouterLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
+          RouterLink: { props: ['to'], template: '<a data-spa-link="true" :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
           LocaleSwitcher: true,
           PearlAppearance: true,
           PaperGrid: true,
@@ -92,8 +92,49 @@ describe('PublicSiteLayout subsite theme unification', () => {
     expect(wrapper.find('.oh-site.oh-site-main-ql').exists()).toBe(true)
     expect(wrapper.find('.oh-site-header').exists()).toBe(true)
     expect(wrapper.findAll('.oh-site-nav a').length).toBe(7)
+    // 模型广场、AI 生图、AI 视频、桌面助手、Agent 接入、文档 must all be internal SPA RouterLinks (only 首页 reloads to standalone landing page).
+    const spaNavHrefs = wrapper.findAll('.oh-site-nav a[data-spa-link="true"]').map((el) => el.attributes('href'))
+    expect(spaNavHrefs).toEqual(['/catalog', '/image', '/video', '/docs?page=ohlao-assistant', '/docs?page=agent-setup', '/docs'])
     expect(wrapper.find('.ql-theme-switch').exists()).toBe(true)
     expect(wrapper.find('.ql-lang-switch').exists()).toBe(true)
     wrapper.unmount()
+  })
+
+  it('acts as a transparent pass-through when already mounted inside a persistent PublicSiteLayout shell', () => {
+    const wrapper = mount(PublicSiteLayout, {
+      props: { label: 'IMAGE · 02' },
+      slots: { default: '<div class="inner-content">Image Page</div>' },
+      global: {
+        provide: {
+          // Verify nested PublicSiteLayout renders only one header when nested inside an outer PublicSiteLayout
+        },
+        stubs: {
+          RouterLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
+          LocaleSwitcher: true,
+          PearlAppearance: true,
+          PaperGrid: true,
+        },
+      },
+    })
+    const nested = mount(
+      {
+        components: { PublicSiteLayout },
+        template: '<PublicSiteLayout label="OUTER"><PublicSiteLayout label="INNER"><div class="inner-page">Hello</div></PublicSiteLayout></PublicSiteLayout>',
+      },
+      {
+        global: {
+          stubs: {
+            RouterLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : to.path"><slot /></a>' },
+            LocaleSwitcher: true,
+            PearlAppearance: true,
+            PaperGrid: true,
+          },
+        },
+      },
+    )
+    expect(nested.findAll('.oh-site-header')).toHaveLength(1)
+    expect(nested.find('.inner-page').text()).toBe('Hello')
+    wrapper.unmount()
+    nested.unmount()
   })
 })

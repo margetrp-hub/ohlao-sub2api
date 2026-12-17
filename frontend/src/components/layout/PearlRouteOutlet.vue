@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const WorkspaceShell = defineAsyncComponent(() => import('./PearlWorkspaceShell.vue'))
 const AuthShell = defineAsyncComponent(() => import('@/ui/pearl/components/header/PearlAuthLayout.vue'))
+const PublicShell = defineAsyncComponent(() => import('@/ui/public/PublicSiteLayout.vue'))
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -15,6 +16,23 @@ const inWorkspace = computed(() => auth.isAuthenticated && (
   route.name === 'ChannelStatus' ||
   route.name === 'AirwallexPayment' || (route.name === 'StripePayment' && !route.query.method)
 ))
+const inPublicShell = computed(() => !inWorkspace.value && (
+  route.name === 'PublicDocs' ||
+  route.name === 'PublicImage' ||
+  route.name === 'PublicVideo' ||
+  route.name === 'ModelPlaza'
+))
+const publicShellLabel = computed(() => {
+  if (route.name === 'ModelPlaza') return 'MODELS · 01'
+  if (route.name === 'PublicImage') return 'IMAGE · 02'
+  if (route.name === 'PublicVideo') return 'VIDEO · 03'
+  if (route.name === 'PublicDocs') {
+    if (route.query.page === 'ohlao-assistant') return 'ASSISTANT · 04'
+    if (route.query.page === 'agent-setup') return 'AGENTS · 05'
+    return 'DOCS · 06'
+  }
+  return ''
+})
 // Identity changes must never retain another user's navigation or account UI.
 const identity = computed(() => `${auth.user?.id}:${auth.user?.role}`)
 // Session expiry or a role downgrade can happen without a navigation. Never
@@ -34,6 +52,13 @@ watch(denied, blocked => {
       </RouterView>
     </WorkspaceShell>
     <AuthShell v-else-if="route.meta.authLayout" :route-key="route.path" />
+    <PublicShell v-else-if="inPublicShell" :label="publicShellLabel">
+      <RouterView v-slot="{ Component }">
+        <KeepAlive :include="['PublicDocs', 'ModelPlazaView', 'PublicImagePage', 'PublicVideoPage']">
+          <component :is="Component" v-if="Component" />
+        </KeepAlive>
+      </RouterView>
+    </PublicShell>
     <RouterView v-else />
   </template>
 </template>
