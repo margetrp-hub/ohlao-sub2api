@@ -308,6 +308,7 @@ export default {
     loginFailed: 'Login failed. Please check your credentials and try again.',
     errors: {
       EMAIL_BLOCKED: 'This email address is not allowed. Please use a different one.',
+      EMAIL_PLUS_ALIAS_NOT_ALLOWED: 'Plus (+) aliases are not supported for Gmail or Outlook addresses. Please use your primary email address.',
       EMAIL_EXISTS: 'This email is already registered. Please sign in or reset your password.',
       SUBSITE_EMAIL_OCCUPIED: 'This email is already in use on another site and cannot be reused here. Please register with a different email.',
       SUBSITE_ACCOUNT_MISMATCH: 'This account does not belong to this site. Please check the URL or register with a different email.',

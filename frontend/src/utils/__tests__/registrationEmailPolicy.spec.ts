@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatRegistrationEmailSuffixWhitelistForMessage,
+  isRegistrationEmailPlusAliasRestricted,
   isRegistrationEmailSuffixAllowed,
   isRegistrationEmailSuffixDomainValid,
   normalizeRegistrationEmailSuffixDomain,
@@ -77,6 +78,33 @@ describe('registrationEmailPolicy utils', () => {
     expect(isRegistrationEmailSuffixDomainValid('*.foo')).toBe(false)
     expect(isRegistrationEmailSuffixDomainValid('*')).toBe(false)
     expect(isRegistrationEmailSuffixDomainValid('*.@')).toBe(false)
+  })
+
+  it('isRegistrationEmailPlusAliasRestricted blocks Gmail and Outlook plus aliases only', () => {
+    for (const blocked of [
+      'user+tag@gmail.com',
+      'User+Tag@GMAIL.COM.',
+      'user+tag@googlemail.com',
+      'user+tag@outlook.com',
+      'user+tag@hotmail.com',
+      'user+tag@live.com',
+      'user+tag@msn.com',
+      '+tag@gmail.com',
+      'user+@outlook.com',
+    ]) {
+      expect(isRegistrationEmailPlusAliasRestricted(blocked)).toBe(true)
+    }
+    for (const allowed of [
+      'user@gmail.com',
+      'user.name@gmail.com',
+      'user@outlook.com',
+      'user+tag@qq.com',
+      'user+tag@icloud.com',
+      'user+tag@example.com',
+      'not-an-email',
+    ]) {
+      expect(isRegistrationEmailPlusAliasRestricted(allowed)).toBe(false)
+    }
   })
 
   it('isRegistrationEmailSuffixAllowed allows any email when whitelist is empty', () => {

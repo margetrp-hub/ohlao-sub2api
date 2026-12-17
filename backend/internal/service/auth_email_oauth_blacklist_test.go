@@ -58,3 +58,29 @@ func TestLoginOrRegisterVerifiedEmailOAuth_BlacklistedNewEmailRejected(t *testin
 	require.NoError(t, err)
 	require.Zero(t, count)
 }
+
+func TestLoginOrRegisterVerifiedEmailOAuth_PlusAliasRejectedOnSignupOnly(t *testing.T) {
+	svc, _, client := newAuthServiceForEmailBindWithRefreshCache(t, map[string]string{
+		service.SettingKeyRegistrationEnabled: "true",
+	}, nil, nil, newEmailBindRefreshTokenCacheStub())
+	ctx := context.Background()
+
+	_, _, err := svc.LoginOrRegisterVerifiedEmailOAuth(ctx, service.EmailOAuthIdentityInput{
+		ProviderType:    "google",
+		ProviderSubject: "google-plus-new",
+		Email:           "fresh+tag@gmail.com",
+		EmailVerified:   true,
+	})
+	require.ErrorIs(t, err, service.ErrEmailPlusAliasNotAllowed)
+
+	existing := createEmailBindTestUser(t, client, "legacy+kept@gmail.com", "legacy", "hash")
+	tokens, user, err := svc.LoginOrRegisterVerifiedEmailOAuth(ctx, service.EmailOAuthIdentityInput{
+		ProviderType:    "google",
+		ProviderSubject: "google-plus-existing",
+		Email:           "legacy+kept@gmail.com",
+		EmailVerified:   true,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, tokens)
+	require.Equal(t, existing.ID, user.ID)
+}

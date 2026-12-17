@@ -63,6 +63,7 @@ import { buildAuthErrorMessage } from '@/utils/authError'
 import { extractApiErrorCode } from '@/utils/apiError'
 import {
   formatRegistrationEmailSuffixWhitelistForMessage,
+  isRegistrationEmailPlusAliasRestricted,
   isRegistrationEmailSuffixAllowed,
   normalizeRegistrationEmailSuffixWhitelist
 } from '@/utils/registrationEmailPolicy'
@@ -400,6 +401,11 @@ async function sendCode(): Promise<void> {
   let captchaProofUsed = false
 
   try {
+    if (isRegistrationEmailPlusAliasRestricted(email.value)) {
+      errorMessage.value = t('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED')
+      appStore.showError(errorMessage.value)
+      return
+    }
     if (!shouldBypassRegistrationEmailPolicy() && !isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)) {
       errorMessage.value = buildEmailSuffixNotAllowedMessage()
       appStore.showError(errorMessage.value)
@@ -528,6 +534,12 @@ async function handleVerify(): Promise<void> {
   errorMessage.value = ''
 
   if (!validateForm()) {
+    return
+  }
+
+  if (isRegistrationEmailPlusAliasRestricted(email.value)) {
+    errorMessage.value = t('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED')
+    appStore.showError(errorMessage.value)
     return
   }
 
@@ -672,6 +684,9 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
   }
   if (code === 'EMAIL_BLOCKED') {
     return t('auth.errors.EMAIL_BLOCKED')
+  }
+  if (code === 'EMAIL_PLUS_ALIAS_NOT_ALLOWED') {
+    return t('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED')
   }
   if (code === 'SUBSITE_EMAIL_OCCUPIED') {
     return t('auth.errors.SUBSITE_EMAIL_OCCUPIED')

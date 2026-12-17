@@ -212,6 +212,7 @@ import {
 } from '@/api/user'
 import Icon from '@/components/icons/Icon.vue'
 import { useAppStore, useAuthStore } from '@/stores'
+import { isRegistrationEmailPlusAliasRestricted } from '@/utils/registrationEmailPolicy'
 import type { User, UserAuthBindingStatus, UserAuthProvider } from '@/types'
 
 type BindableProvider = Exclude<UserAuthProvider, 'email'>
@@ -604,6 +605,10 @@ function validateEmailBindingForm(requireCode: boolean): boolean {
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailBindingForm.email)) {
     appStore.showError(t('auth.invalidEmail'))
+    return false
+  }
+  if (isRegistrationEmailPlusAliasRestricted(emailBindingForm.email)) {
+    appStore.showError(t('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED'))
     return false
   }
   if (requireCode && !emailBindingForm.verifyCode) {

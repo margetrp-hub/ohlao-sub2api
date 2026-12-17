@@ -60,3 +60,42 @@ func TestAuthService_ValidateRegistrationEmailPolicy_BlacklistedEmailRejected(t 
 	require.ErrorIs(t, svc.validateRegistrationEmailPolicy(context.Background(), "bindtarget@gmail.com"), ErrEmailBlocked)
 	require.NoError(t, svc.validateRegistrationEmailPolicy(context.Background(), "someone@gmail.com"))
 }
+
+func TestAuthService_PlusAliasRestrictedForGmailAndOutlook(t *testing.T) {
+	repo := &userRepoStub{nextID: 12}
+	svc := newAuthService(repo, map[string]string{
+		SettingKeyRegistrationEnabled:                 "true",
+		SettingKeyRegistrationEmailSuffixWhitelist:    `["@gmail.com","@outlook.com","@hotmail.com","@qq.com"]`,
+		SettingKeyRegistrationEmailDomainQuotaEnabled: "true",
+	}, nil, nil)
+
+	ctx := context.Background()
+	for _, blocked := range []string{
+		"alice+tag@gmail.com",
+		"alice+tag@googlemail.com",
+		"alice+tag@outlook.com",
+		"alice+tag@hotmail.com",
+		"alice+tag@live.com",
+		"alice+tag@msn.com",
+		"Alice+Tag@OUTLOOK.COM.",
+	} {
+		_, _, err := svc.Register(ctx, blocked, "password")
+		require.ErrorIs(t, err, ErrEmailPlusAliasNotAllowed, blocked)
+		require.Equal(t, "EMAIL_PLUS_ALIAS_NOT_ALLOWED", infraerrors.FromError(err).Reason, blocked)
+		require.ErrorIs(t, svc.SendVerifyCode(ctx, blocked), ErrEmailPlusAliasNotAllowed, blocked)
+		_, err = svc.SendVerifyCodeAsync(ctx, blocked)
+		require.ErrorIs(t, err, ErrEmailPlusAliasNotAllowed, blocked)
+		require.ErrorIs(t, svc.validateRegistrationEmailPolicy(ctx, blocked), ErrEmailPlusAliasNotAllowed, blocked)
+	}
+	require.Empty(t, repo.created)
+
+	for _, allowed := range []string{
+		"alice.smith@gmail.com",
+		"alice@outlook.com",
+		"alice+tag@qq.com",
+	} {
+		_, user, err := svc.Register(ctx, allowed, "password")
+		require.NoError(t, err, allowed)
+		require.Equal(t, allowed, user.Email)
+	}
+}

@@ -37,6 +37,26 @@ var gmailFamilyDomains = map[string]struct{}{
 	"googlemail.com": {},
 }
 
+var outlookFamilyDomains = map[string]struct{}{
+	"outlook.com": {},
+	"hotmail.com": {},
+	"live.com":    {},
+	"msn.com":     {},
+}
+
+// IsRegistrationEmailPlusAliasRestricted reports whether email uses a "+" alias
+// on Gmail or Outlook consumer domains. Those aliases are rejected for new
+// registration, verification code sending, and email binding to curb bulk
+// alias signups while keeping existing accounts able to log in and reset
+// passwords.
+func IsRegistrationEmailPlusAliasRestricted(email string) bool {
+	local, domain, ok := splitEmailForAliasDedup(email)
+	if !ok || !strings.ContainsRune(local, '+') {
+		return false
+	}
+	return isGmailFamilyDomain(domain) || isOutlookFamilyDomain(domain)
+}
+
 // NormalizeEmailForAliasDedup returns the canonical "inbox identity" of an
 // email. Malformed input is returned lowercased/trimmed unchanged; format
 // validation is the caller's responsibility.
@@ -123,6 +143,11 @@ func stripEmailLocalDots(local string) string {
 
 func isGmailFamilyDomain(domain string) bool {
 	_, ok := gmailFamilyDomains[domain]
+	return ok
+}
+
+func isOutlookFamilyDomain(domain string) bool {
+	_, ok := outlookFamilyDomains[domain]
 	return ok
 }
 

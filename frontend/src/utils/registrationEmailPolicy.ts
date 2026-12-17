@@ -6,6 +6,14 @@ const EMAIL_SUFFIX_WILDCARD_PREFIX = '*.'
 const EMAIL_SUFFIX_MESSAGE_VISIBLE_LIMIT = 5
 const EMAIL_SUFFIX_DOMAIN_PATTERN =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
+const PLUS_ALIAS_RESTRICTED_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'msn.com',
+])
 
 // normalizeRegistrationEmailSuffixDomain converts raw input into a canonical domain token.
 // Exact domains are returned without "@"; wildcard domains keep the "*." prefix.
@@ -78,6 +86,20 @@ function extractRegistrationEmailDomain(email: string): string {
     return ''
   }
   return raw.slice(atIndex + 1)
+}
+
+export function isRegistrationEmailPlusAliasRestricted(email: string): boolean {
+  const raw = String(email || '').trim().toLowerCase()
+  const atIndex = raw.indexOf('@')
+  if (atIndex <= 0 || atIndex >= raw.length - 1 || raw.indexOf('@', atIndex + 1) !== -1) {
+    return false
+  }
+  const local = raw.slice(0, atIndex)
+  const domain = raw.slice(atIndex + 1).replace(/\.+$/, '')
+  if (!domain || !local.includes('+')) {
+    return false
+  }
+  return PLUS_ALIAS_RESTRICTED_DOMAINS.has(domain)
 }
 
 export function isRegistrationEmailSuffixAllowed(

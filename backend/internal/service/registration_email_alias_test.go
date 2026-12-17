@@ -162,3 +162,31 @@ func TestExistsByEmailOrAlias(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func TestIsRegistrationEmailPlusAliasRestricted(t *testing.T) {
+	cases := []struct {
+		email string
+		want  bool
+	}{
+		{"user+tag@gmail.com", true},
+		{"User+Tag@GMAIL.COM.", true},
+		{"user+tag@googlemail.com", true},
+		{"lingsebers24+19r1y95fid@outlook.com", true},
+		{"user+tag@hotmail.com", true},
+		{"user+tag@live.com", true},
+		{"user+tag@msn.com", true},
+		{"+leading@gmail.com", true},
+		{"trailing+@outlook.com", true},
+		{"user@gmail.com", false},
+		{"user.name@gmail.com", false},
+		{"user@outlook.com", false},
+		{"user@hotmail.com", false},
+		{"user+tag@qq.com", false},
+		{"user+tag@icloud.com", false},
+		{"user+tag@example.com", false},
+		{"not-an-email", false},
+	}
+	for _, tc := range cases {
+		require.Equal(t, tc.want, IsRegistrationEmailPlusAliasRestricted(tc.email), tc.email)
+	}
+}

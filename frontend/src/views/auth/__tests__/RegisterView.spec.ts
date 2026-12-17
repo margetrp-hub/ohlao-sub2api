@@ -331,4 +331,25 @@ describe('RegisterView', () => {
     )
     expect(showErrorMock).not.toHaveBeenCalled()
   })
+
+  it('rejects Gmail and Outlook plus aliases locally even when domain quota is enabled', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings,
+      turnstile_enabled: false,
+      registration_email_suffix_whitelist: ['gmail.com', 'outlook.com'],
+      registration_email_domain_quota_enabled: true
+    })
+
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('#email').setValue('alice+bulk123@outlook.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(showErrorMock).toHaveBeenCalledWith('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED')
+    expect(wrapper.get('#email').classes()).toContain('input-error')
+  })
 })

@@ -237,14 +237,14 @@ func TestAuthServiceBindEmailIdentity_RejectsAliasOfExistingEmailOnAnotherUser(t
 	)
 	createEmailBindTestUser(t, client, "zck.ioio123@gmail.com", "inbox-owner", "hash")
 
-	err := svc.SendEmailIdentityBindCode(ctx, sourceUser.ID, "zckioio123+new@gmail.com")
+	err := svc.SendEmailIdentityBindCode(ctx, sourceUser.ID, "zckioio123@gmail.com")
 	require.ErrorIs(t, err, service.ErrEmailExists)
 	require.Empty(t, cache.setEmails)
 
 	updatedUser, err := svc.BindEmailIdentity(
 		ctx,
 		sourceUser.ID,
-		"zckioio123+new@gmail.com",
+		"zckioio123@gmail.com",
 		"123456",
 		"new-password",
 	)
@@ -288,12 +288,12 @@ func TestAuthServiceBindEmailIdentity_AllowsOnlyOneConcurrentAliasVariant(t *tes
 	results := make(chan error, 2)
 	go func() {
 		<-start
-		_, err := svc.BindEmailIdentity(ctx, first.ID, "inbox-"+unique+"+one@gmail.com", "123456", "new-password")
+		_, err := svc.BindEmailIdentity(ctx, first.ID, "inbox-"+unique+"+one@example.com", "123456", "new-password")
 		results <- err
 	}()
 	go func() {
 		<-start
-		_, err := svc.BindEmailIdentity(ctx, second.ID, "inbox-"+unique+"+two@gmail.com", "123456", "new-password")
+		_, err := svc.BindEmailIdentity(ctx, second.ID, "inbox-"+unique+"+two@example.com", "123456", "new-password")
 		results <- err
 	}()
 	close(start)
@@ -315,8 +315,8 @@ func TestAuthServiceBindEmailIdentity_AllowsOnlyOneConcurrentAliasVariant(t *tes
 
 	boundCount, err := client.User.Query().
 		Where(dbuser.EmailIn(
-			"inbox-"+unique+"+one@gmail.com",
-			"inbox-"+unique+"+two@gmail.com",
+			"inbox-"+unique+"+one@example.com",
+			"inbox-"+unique+"+two@example.com",
 		)).
 		Count(ctx)
 	require.NoError(t, err)
@@ -336,13 +336,13 @@ func TestAuthServiceBindEmailIdentity_RejectsNewAliasWhenAnotherUserSharesCurren
 	ctx := context.Background()
 	hashedPassword, err := svc.HashPassword("current-password")
 	require.NoError(t, err)
-	currentUser := createEmailBindTestUser(t, client, "inbox+own@gmail.com", "current", hashedPassword)
-	createEmailBindTestUser(t, client, "inbox+legacy@gmail.com", "legacy", "hash")
+	currentUser := createEmailBindTestUser(t, client, "inbox+own@example.com", "current", hashedPassword)
+	createEmailBindTestUser(t, client, "inbox+legacy@example.com", "legacy", "hash")
 
 	updatedUser, err := svc.BindEmailIdentity(
 		ctx,
 		currentUser.ID,
-		"inbox+new@gmail.com",
+		"inbox+new@example.com",
 		"123456",
 		"current-password",
 	)
@@ -351,7 +351,33 @@ func TestAuthServiceBindEmailIdentity_RejectsNewAliasWhenAnotherUserSharesCurren
 
 	storedUser, err := client.User.Get(ctx, currentUser.ID)
 	require.NoError(t, err)
-	require.Equal(t, "inbox+own@gmail.com", storedUser.Email)
+	require.Equal(t, "inbox+own@example.com", storedUser.Email)
+}
+
+func TestAuthServiceBindEmailIdentity_RejectsGmailAndOutlookPlusAlias(t *testing.T) {
+	cache := &emailBindCacheStub{
+		data: &service.VerificationCodeData{
+			Code:      "123456",
+			CreatedAt: time.Now().UTC(),
+			ExpiresAt: time.Now().UTC().Add(10 * time.Minute),
+		},
+	}
+	svc, _, client := newAuthServiceForEmailBind(t, nil, cache, nil)
+	ctx := context.Background()
+	user := createEmailBindTestUser(
+		t,
+		client,
+		"plus-bind"+service.OIDCConnectSyntheticEmailDomain,
+		"plus-bind",
+		"old-hash",
+	)
+
+	for _, blocked := range []string{"user+alias@gmail.com", "user+alias@outlook.com"} {
+		require.ErrorIs(t, svc.SendEmailIdentityBindCode(ctx, user.ID, blocked), service.ErrEmailPlusAliasNotAllowed, blocked)
+		_, err := svc.BindEmailIdentity(ctx, user.ID, blocked, "123456", "new-password")
+		require.ErrorIs(t, err, service.ErrEmailPlusAliasNotAllowed, blocked)
+	}
+	require.Empty(t, cache.setEmails)
 }
 
 func TestAuthServiceBindEmailIdentity_RollsBackWhenFirstBindDefaultsFail(t *testing.T) {

@@ -308,6 +308,7 @@ export default {
     loginFailed: '登录失败，请检查您的凭据后重试。',
     errors: {
       EMAIL_BLOCKED: '该邮箱不允许注册，请更换其他邮箱。',
+      EMAIL_PLUS_ALIAS_NOT_ALLOWED: 'Gmail / Outlook 邮箱暂不支持使用含 + 的别名，请使用原始邮箱地址。',
       EMAIL_EXISTS: '该邮箱已注册，请直接前往登录或找回密码。',
       SUBSITE_EMAIL_OCCUPIED: '该邮箱已被其他站点占用，本站暂不支持复用，请更换其他邮箱重新注册。',
       SUBSITE_ACCOUNT_MISMATCH: '当前账号不属于本站，请确认登录地址或更换邮箱注册。',

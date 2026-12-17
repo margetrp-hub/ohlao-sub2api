@@ -89,6 +89,7 @@ import { buildAuthErrorMessage } from '@/utils/authError'
 import { extractApiErrorCode, extractI18nErrorMessage } from '@/utils/apiError'
 import {
   formatRegistrationEmailSuffixWhitelistForMessage,
+  isRegistrationEmailPlusAliasRestricted,
   isRegistrationEmailSuffixAllowed,
   normalizeRegistrationEmailSuffixWhitelist
 } from '@/utils/registrationEmailPolicy'
@@ -622,6 +623,9 @@ function validateForm(): boolean {
   } else if (!validateEmail(formData.email)) {
     errors.email = t('auth.invalidEmail')
     isValid = false
+  } else if (isRegistrationEmailPlusAliasRestricted(formData.email)) {
+    errors.email = t('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED')
+    isValid = false
   } else if (
     !emailDomainQuotaEnabled.value &&
     !isRegistrationEmailSuffixAllowed(formData.email, registrationEmailSuffixWhitelist.value)
@@ -791,6 +795,9 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
   }
   if (code === 'EMAIL_BLOCKED') {
     return t('auth.errors.EMAIL_BLOCKED')
+  }
+  if (code === 'EMAIL_PLUS_ALIAS_NOT_ALLOWED') {
+    return t('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED')
   }
   if (code === 'SUBSITE_EMAIL_OCCUPIED') {
     return t('auth.errors.SUBSITE_EMAIL_OCCUPIED')

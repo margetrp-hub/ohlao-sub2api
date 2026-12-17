@@ -458,6 +458,39 @@ describe('EmailVerifyView', () => {
     expect(showErrorMock).toHaveBeenCalledWith('auth.emailSuffixNotAllowedWithAllowed')
   })
 
+  it('blocks sending a verification code for Gmail and Outlook plus aliases even when quota is enabled', async () => {
+    getPublicSettingsMock.mockResolvedValue({
+      turnstile_enabled: false,
+      turnstile_site_key: '',
+      site_name: 'Sub2API',
+      registration_email_suffix_whitelist: ['gmail.com', 'outlook.com'],
+      registration_email_domain_quota_enabled: true,
+    })
+    sessionStorage.setItem(
+      'register_data',
+      JSON.stringify({
+        email: 'alice+bulk123@gmail.com',
+        password: 'secret-123',
+      })
+    )
+
+    mount(EmailVerifyView, {
+      global: {
+        stubs: {
+          AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
+          Icon: true,
+          TurnstileWidget: true,
+          transition: false,
+        },
+      },
+    })
+
+    await flushPromises()
+
+    expect(sendVerifyCodeMock).not.toHaveBeenCalled()
+    expect(showErrorMock).toHaveBeenCalledWith('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED')
+  })
+
   it('uses the pending oauth verify-code endpoint when auth store only carries the pending provider', async () => {
     authStoreState.pendingAuthSession = {
       token: '',

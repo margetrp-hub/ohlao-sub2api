@@ -40,6 +40,7 @@ var (
 	ErrRefreshTokenReused           = infraerrors.Unauthorized("REFRESH_TOKEN_REUSED", "refresh token has been reused")
 	ErrEmailVerifyRequired          = infraerrors.BadRequest("EMAIL_VERIFY_REQUIRED", "email verification is required")
 	ErrEmailSuffixNotAllowed        = infraerrors.BadRequest("EMAIL_SUFFIX_NOT_ALLOWED", "email suffix is not allowed")
+	ErrEmailPlusAliasNotAllowed     = infraerrors.BadRequest("EMAIL_PLUS_ALIAS_NOT_ALLOWED", "plus (+) aliases are not allowed for Gmail or Outlook addresses")
 	ErrEmailDomainRegistrationLimit = infraerrors.BadRequest(
 		"EMAIL_DOMAIN_REGISTRATION_LIMIT",
 		"this email domain cannot register another account; use a mainstream email or contact support to add the enterprise domain",
@@ -1277,13 +1278,21 @@ func inferLegacySignupSource(email string) string {
 	}
 }
 
-// validateRegistrationEmailPolicy 校验邮箱能否用于新建账号或绑定为账号邮箱：精确黑名单与域名白名单。
-func (s *AuthService) validateRegistrationEmailPolicy(ctx context.Context, email string) error {
-	if s.settingService == nil {
-		return nil
-	}
-	if s.settingService.IsRegistrationEmailBlacklisted(ctx, email) {
+// validateRegistrationEmailBasePolicy 校验精确黑名单与受限域（Gmail/Outlook）的 "+" 别名限制。
+func (s *AuthService) validateRegistrationEmailBasePolicy(ctx context.Context, email string) error {
+	if s.settingService != nil && s.settingService.IsRegistrationEmailBlacklisted(ctx, email) {
 		return ErrEmailBlocked
+	}
+	if IsRegistrationEmailPlusAliasRestricted(email) {
+		return ErrEmailPlusAliasNotAllowed
+	}
+	return nil
+}
+
+// validateRegistrationEmailPolicy 校验邮箱能否用于新建账号或绑定为账号邮箱：精确黑名单、受限域 + 别名限制与域名白名单。
+func (s *AuthService) validateRegistrationEmailPolicy(ctx context.Context, email string) error {
+	if err := s.validateRegistrationEmailBasePolicy(ctx, email); err != nil {
+		return err
 	}
 	return s.validateRegistrationEmailSuffixPolicy(ctx, email)
 }
@@ -1300,15 +1309,15 @@ func (s *AuthService) validateRegistrationEmailSuffixPolicy(ctx context.Context,
 	return nil
 }
 
-// validateRegistrationEmailQuota 精确黑名单命中直接拒绝；保留白名单为空时的全放行行为；
+// validateRegistrationEmailQuota 精确黑名单命中与受限域 "+" 别名直接拒绝；保留白名单为空时的全放行行为；
 // 配置白名单后，非白名单域名默认直接拒绝（严格白名单模式）；仅当域名限量注册开关开启时，
 // 非白名单域名每个最多允许一个账户。
 func (s *AuthService) validateRegistrationEmailQuota(ctx context.Context, email string) error {
+	if err := s.validateRegistrationEmailBasePolicy(ctx, email); err != nil {
+		return err
+	}
 	if s.settingService == nil {
 		return nil
-	}
-	if s.settingService.IsRegistrationEmailBlacklisted(ctx, email) {
-		return ErrEmailBlocked
 	}
 	whitelist := s.settingService.GetRegistrationEmailSuffixWhitelist(ctx)
 	if !IsRegistrationEmailSuffixLimited(email, whitelist) {
