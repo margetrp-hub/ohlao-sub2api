@@ -2,7 +2,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, PanelLeftOpen, PanelLeftClose } from '@lucide/vue'
+import { PanelLeftOpen, PanelLeftClose } from '@lucide/vue'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -35,22 +35,6 @@ const pageMeta = computed(() => workspaceHeader?.pageMeta.value ?? null)
 const isPageDocked = computed(() => Boolean(pageMeta.value))
 const hasPageActions = computed(() => Boolean(pageMeta.value?.hasActions))
 
-const routeSection = computed(() => {
-  const path = route.path || ''
-  if (path.startsWith('/admin/channels/')) return isZh.value ? '渠道管理' : 'Channels'
-  if (path.startsWith('/admin/orders') || ['/admin/redeem', '/admin/promo-codes'].includes(path)) {
-    return isZh.value ? '支付管理' : 'Billing'
-  }
-  if (['/admin/risk-control', '/admin/prompt-audit', '/admin/audit-logs'].includes(path)) {
-    return isZh.value ? '审计管理' : 'Audit'
-  }
-  if (path.startsWith('/admin/affiliates/')) return isZh.value ? '邀请返现' : 'Affiliates'
-  if (path.startsWith('/admin/')) return isZh.value ? '运营管理' : 'Operations'
-  if (path.startsWith('/subsite-admin/')) return isZh.value ? '分站工作台' : 'Subsite'
-  if (path.startsWith('/affiliate')) return isZh.value ? '邀请返现' : 'Affiliates'
-  return isZh.value ? '工作空间' : 'Workspace'
-})
-
 const routeTitle = computed(() => {
   if (route.name === 'CustomPage' && typeof route.params.id === 'string') {
     const customItems = [
@@ -68,11 +52,6 @@ const routeTitle = computed(() => {
     if (translated && translated !== titleKey) return translated
   }
   return typeof route.meta.title === 'string' ? route.meta.title : ''
-})
-
-const breadcrumbSection = computed(() => {
-  const explicit = pageMeta.value?.section?.trim()
-  return explicit || routeSection.value
 })
 
 const breadcrumbTitle = computed(() => {
@@ -101,8 +80,6 @@ const breadcrumbCount = computed<string | null>(() => {
         <PanelLeftOpen :size="19" />
       </button>
       <nav v-if="breadcrumbTitle" class="pearl-breadcrumb" :aria-label="isZh ? '当前位置' : 'Breadcrumb'">
-        <span v-if="breadcrumbSection" class="pearl-breadcrumb-section">{{ breadcrumbSection }}</span>
-        <ChevronRight v-if="breadcrumbSection" :size="13" class="pearl-breadcrumb-sep" aria-hidden="true" />
         <component :is="isPageDocked ? 'h1' : 'span'" class="pearl-breadcrumb-title">{{ breadcrumbTitle }}</component>
         <span v-if="breadcrumbCount !== null" class="pearl-breadcrumb-count">{{ breadcrumbCount }}</span>
       </nav>

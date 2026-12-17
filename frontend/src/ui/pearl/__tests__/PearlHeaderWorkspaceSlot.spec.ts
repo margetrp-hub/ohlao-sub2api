@@ -82,7 +82,7 @@ describe('PearlHeader workspace slot docking', () => {
     const header = wrapper.get('header.pearl-header')
     expect(header.classes()).toContain('has-page-actions')
     expect(header.get('h1.pearl-breadcrumb-title').text()).toBe('用户管理')
-    expect(header.get('.pearl-breadcrumb-section').text()).toBe('运营管理')
+    expect(header.find('.pearl-breadcrumb-section').exists()).toBe(false)
     expect(header.get('.pearl-breadcrumb-count').text()).toBe('1,112')
     expect(header.find('.pearl-header-page-actions [data-testid="create-user"]').exists()).toBe(true)
     expect(header.get('.stub-weather').classes()).toContain('is-compact')

@@ -351,11 +351,11 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		AliyunCaptchaPrefix:                 settings[SettingKeyAliyunCaptchaPrefix],
 		AliyunCaptchaRegion:                 normalizeAliyunCaptchaRegion(settings[SettingKeyAliyunCaptchaRegion]),
 		SiteName:                            s.getStringOrDefault(settings, SettingKeySiteName, "Sub2API"),
-		SiteLogo:                            settings[SettingKeySiteLogo],
+		SiteLogo:                            normalizeLegacyMainSiteAssetURL(settings[SettingKeySiteLogo]),
 		SiteSubtitle:                        s.getStringOrDefault(settings, SettingKeySiteSubtitle, "Subscription to API Conversion Platform"),
 		APIBaseURL:                          settings[SettingKeyAPIBaseURL],
 		ContactInfo:                         settings[SettingKeyContactInfo],
-		DocURL:                              settings[SettingKeyDocURL],
+		DocURL:                              normalizeLegacyMainSiteDocURL(settings[SettingKeyDocURL]),
 		HomeContent:                         settings[SettingKeyHomeContent],
 		CompactHomeEnabled:                  settings[SettingKeyCompactHomeEnabled] == "true",
 		HideCcsImportButton:                 settings[SettingKeyHideCcsImportButton] == "true",
@@ -781,6 +781,33 @@ type PublicSettingsInjectionPayload struct {
 	SubsitePaymentMode            string  `json:"subsite_payment_mode,omitempty"`
 	SubsiteShowMainAnnouncements  bool    `json:"subsite_show_main_announcements"`
 	SubsiteSelfApplyEnabled       bool    `json:"subsite_self_apply_enabled"`
+}
+
+func normalizeLegacyMainSiteAssetURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	for _, prefix := range []string{"https://ohlao.cfd/", "http://ohlao.cfd/", "https://www.ohlao.cfd/", "http://www.ohlao.cfd/"} {
+		if strings.HasPrefix(strings.ToLower(trimmed), prefix) {
+			return "/" + strings.TrimPrefix(trimmed[len(prefix):], "/")
+		}
+	}
+	return trimmed
+}
+
+func normalizeLegacyMainSiteDocURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	lower := strings.ToLower(trimmed)
+	for _, prefix := range []string{"https://ohlao.cfd/docs", "http://ohlao.cfd/docs", "https://www.ohlao.cfd/docs", "http://www.ohlao.cfd/docs"} {
+		if strings.HasPrefix(lower, prefix) {
+			return "/docs" + trimmed[len(prefix):]
+		}
+	}
+	return trimmed
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.

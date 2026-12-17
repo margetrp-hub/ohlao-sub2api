@@ -323,16 +323,16 @@ async function logout() { await auth.logout(); await router.push('/login') }
       <DropdownMenuRoot v-model:open="profileOpen">
         <PearlTooltip :text="`${profile} · ${memberBadge.label}`" :side="tooltipSide" :delay="0" :disabled="!isCollapsed || profileOpen">
           <DropdownMenuTrigger class="pearl-profile" :aria-label="`${profile}，${memberBadge.label}，个人菜单`">
-            <span class="pearl-avatar" :data-tier="memberBadge.tone"><component :is="memberBadge.icon" :size="16" /></span>
-            <span class="pearl-sidebar-label">
+            <span class="pearl-avatar" :data-tier="memberBadge.tone"><UserRound :size="16" /></span>
+            <span class="pearl-sidebar-label pearl-profile-meta">
               <strong>{{ profile }}</strong>
               <span class="pearl-member-pill" :data-tier="memberBadge.tone">
-                <component :is="memberBadge.icon" :size="10.5" aria-hidden="true" />
+                <component :is="memberBadge.icon" :size="11" aria-hidden="true" />
                 <span>{{ memberBadge.label }}</span>
                 <em v-if="memberBadge.code">{{ memberBadge.code }}</em>
               </span>
             </span>
-            <ChevronDown class="pearl-sidebar-label" :size="14" />
+            <ChevronDown class="pearl-profile-chevron pearl-sidebar-label" :size="13" />
           </DropdownMenuTrigger>
         </PearlTooltip>
         <DropdownMenuPortal>
@@ -412,7 +412,7 @@ html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-templat
 .pearl-profile-menu .pearl-profile-logout[data-highlighted]{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--surface))}
 .pearl-member-pill{display:inline-flex;align-items:center;gap:4px;max-width:100%;margin-top:3px;padding:1.5px 6px 1.5px 5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tier-color,var(--accent)) 36%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--tier-color,var(--accent)) 16%,var(--surface)),color-mix(in srgb,var(--tier-color,var(--accent)) 7%,var(--surface)));color:var(--tier-ink,var(--tier-color,var(--accent)));font-size:10.5px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden}
 .pearl-member-pill>svg{flex:none}
-.pearl-member-pill>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pearl-member-pill>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pearl-member-pill>em{font-style:normal;font-family:var(--font-mono);font-size:9.5px;font-weight:700;letter-spacing:.03em;padding:0 4px;border-radius:999px;background:color-mix(in srgb,var(--tier-color,var(--accent)) 18%,transparent);flex:none}
 .pearl-member-pill[data-tier='v1'],.pearl-avatar[data-tier='v1']{--tier-color:#64748b;--tier-ink:#475569}
 .pearl-member-pill[data-tier='v2'],.pearl-avatar[data-tier='v2']{--tier-color:#b46936;--tier-ink:#9a5222}
