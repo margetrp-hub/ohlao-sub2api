@@ -274,19 +274,19 @@ func (s *OpenAIGatewayService) handleResponsesBufferedFromNativeAnthropic(
 
 	if failure := streamStatus.failure(); failure != nil {
 		_ = resp.Body.Close()
-		if !isClientRequestCanceled(nil, c) {
+		if !isGinClientCanceled(c) {
 			writeResponsesError(c, http.StatusBadGateway, "server_error", failure.message)
 		}
 		return &OpenAIForwardResult{
 			RequestID: requestID, UpstreamHeaders: resp.Header, Usage: claudeUsageToOpenAIUsage(&usage),
 			Model: originalModel, BillingModel: billingModel, UpstreamModel: upstreamModel,
 			UpstreamEndpoint: "/v1/messages", ReasoningEffort: reasoningEffort, Duration: time.Since(startTime),
-			ClientDisconnect: isClientRequestCanceled(nil, c),
+			ClientDisconnect: isGinClientCanceled(c),
 		}, failure.err
 	}
 
 	if finalResp == nil {
-		if !isClientRequestCanceled(nil, c) {
+		if !isGinClientCanceled(c) {
 			writeResponsesError(c, http.StatusBadGateway, "server_error", "Upstream stream ended without a response")
 		}
 		return nil, fmt.Errorf("upstream stream ended without response")
@@ -294,7 +294,7 @@ func (s *OpenAIGatewayService) handleResponsesBufferedFromNativeAnthropic(
 
 	normalizeAnthropicEventUsageForResponses(&apicompat.AnthropicStreamEvent{Message: finalResp}, usage)
 
-	clientDisconnect := isClientRequestCanceled(nil, c)
+	clientDisconnect := isGinClientCanceled(c)
 	if !clientDisconnect {
 		if isClaude55SignedThinkingModel(upstreamModel) {
 			finalResp.Model = upstreamModel
@@ -348,7 +348,7 @@ func (s *OpenAIGatewayService) handleResponsesStreamingFromNativeAnthropic(
 ) (*OpenAIForwardResult, error) {
 	requestID := resp.Header.Get("x-request-id")
 
-	clientDisconnected := isClientRequestCanceled(nil, c)
+	clientDisconnected := isGinClientCanceled(c)
 	if !clientDisconnected {
 		if s.responseHeaderFilter != nil {
 			responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)

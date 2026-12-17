@@ -390,7 +390,7 @@ type GrokVideoPendingBilling struct {
 	UpstreamModel        string `json:"upstream_model,omitempty"`
 	VideoResolution      string `json:"video_resolution,omitempty"`
 	VideoDurationSeconds int    `json:"video_duration_seconds,omitempty"`
-	OriginalModel string `json:"original_model,omitempty"`
+	OriginalModel        string `json:"original_model,omitempty"`
 	// Membership snapshot captured at POST creation time so async GET completion billing
 	// preserves user/owner tier discounts even when GET endpoints skip membership injection.
 	MembershipDiscount *float64 `json:"membership_discount,omitempty"`

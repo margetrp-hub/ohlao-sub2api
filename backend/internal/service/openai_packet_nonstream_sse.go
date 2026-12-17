@@ -79,7 +79,7 @@ func extractChatMessageTextFromRaw(raw json.RawMessage) string {
 		var sb strings.Builder
 		for _, part := range parts {
 			if part.Text != "" {
-				sb.WriteString(part.Text)
+				_, _ = sb.WriteString(part.Text)
 			}
 		}
 		return sb.String()

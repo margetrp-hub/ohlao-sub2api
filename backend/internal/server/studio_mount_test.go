@@ -23,8 +23,10 @@ func (s *studioMountSettingRepoStub) GetValue(_ context.Context, key string) (st
 	}
 	return "", service.ErrSettingNotFound
 }
-func (s *studioMountSettingRepoStub) Set(context.Context, string, string) error   { return nil }
-func (s *studioMountSettingRepoStub) SetMultiple(context.Context, map[string]string) error { return nil }
+func (s *studioMountSettingRepoStub) Set(context.Context, string, string) error { return nil }
+func (s *studioMountSettingRepoStub) SetMultiple(context.Context, map[string]string) error {
+	return nil
+}
 func (s *studioMountSettingRepoStub) Get(context.Context, string) (*service.Setting, error) {
 	return nil, service.ErrSettingNotFound
 }

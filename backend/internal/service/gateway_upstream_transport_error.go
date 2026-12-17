@@ -21,6 +21,10 @@ const gatewayTransportErrorTempUnschedDuration = 10 * time.Minute
 // failover is ultimately exhausted.
 var gatewayTransportFailoverBody = []byte(`{"type":"error","error":{"type":"upstream_error","message":"Upstream request failed"}}`)
 
+func isGinClientCanceled(c *gin.Context) bool {
+	return isClientRequestCanceled(context.Background(), c)
+}
+
 func isClientRequestCanceled(ctx context.Context, c *gin.Context) bool {
 	if ctx != nil && ctx.Err() != nil {
 		return true

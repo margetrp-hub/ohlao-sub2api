@@ -369,8 +369,8 @@ type UpdateSettingsRequest struct {
 	SubsiteEnabled *bool `json:"subsite_enabled"`
 
 	// 工单系统与邮件提醒开关
-	TicketEnabled            *bool    `json:"ticket_enabled"`
-	TicketEmailNotifyEnabled *bool    `json:"ticket_email_notify_enabled"`
+	TicketEnabled                *bool    `json:"ticket_enabled"`
+	TicketEmailNotifyEnabled     *bool    `json:"ticket_email_notify_enabled"`
 	TicketMinBalance             *float64 `json:"ticket_min_balance"`
 	TeamEnabled                  *bool    `json:"team_enabled"`
 	StudioEnabled                *bool    `json:"studio_enabled"`
@@ -2517,8 +2517,8 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		AffiliateEnabled: updatedSettings.AffiliateEnabled,
 		SubsiteEnabled:   updatedSettings.SubsiteEnabled,
 
-		TicketEnabled:            updatedSettings.TicketEnabled,
-		TicketEmailNotifyEnabled: updatedSettings.TicketEmailNotifyEnabled,
+		TicketEnabled:                updatedSettings.TicketEnabled,
+		TicketEmailNotifyEnabled:     updatedSettings.TicketEmailNotifyEnabled,
 		TicketMinBalance:             updatedSettings.TicketMinBalance,
 		TeamEnabled:                  updatedSettings.TeamEnabled,
 		StudioEnabled:                updatedSettings.StudioEnabled,

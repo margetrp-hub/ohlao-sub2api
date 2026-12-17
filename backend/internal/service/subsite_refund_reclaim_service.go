@@ -25,16 +25,16 @@ type SubsiteOrderRefundReversalInput struct {
 
 // SubsiteOrderRefundReversalResult captures the 4-level cascade deduction breakdown.
 type SubsiteOrderRefundReversalResult struct {
-	SubsiteID             int64   `json:"subsite_id"`
-	OwnerUserID           int64   `json:"owner_user_id"`
-	RebateReversed        float64 `json:"rebate_reversed"`
-	UsageSpreadReversed   float64 `json:"usage_spread_reversed"`
-	SelfOperatedReversed  float64 `json:"self_operated_reversed"`
-	TotalReversed         float64 `json:"total_reversed"`
-	DeductedFrozen        float64 `json:"deducted_frozen"`
-	DeductedAvailable     float64 `json:"deducted_available"`
-	DeductedOwnerBalance  float64 `json:"deducted_owner_balance"`
-	AddedDebt             float64 `json:"added_debt"`
+	SubsiteID            int64   `json:"subsite_id"`
+	OwnerUserID          int64   `json:"owner_user_id"`
+	RebateReversed       float64 `json:"rebate_reversed"`
+	UsageSpreadReversed  float64 `json:"usage_spread_reversed"`
+	SelfOperatedReversed float64 `json:"self_operated_reversed"`
+	TotalReversed        float64 `json:"total_reversed"`
+	DeductedFrozen       float64 `json:"deducted_frozen"`
+	DeductedAvailable    float64 `json:"deducted_available"`
+	DeductedOwnerBalance float64 `json:"deducted_owner_balance"`
+	AddedDebt            float64 `json:"added_debt"`
 }
 
 // SubsiteUserReclaimableView summarizes how much balance and bonus the subsite owner may reclaim from a downstream user.
@@ -54,14 +54,14 @@ type SubsiteUserReclaimableView struct {
 
 // SubsiteBalanceReclaimResult reports the atomic outcome of reclaiming owner-issued balance.
 type SubsiteBalanceReclaimResult struct {
-	TargetUserID       int64          `json:"target_user_id"`
-	ReclaimedAmount    float64        `json:"reclaimed_amount"`
-	ReturnedToWallet   float64        `json:"returned_to_wallet"`
-	ReturnedToBalance  float64        `json:"returned_to_balance"`
-	DebtRepaid         float64        `json:"debt_repaid"`
-	NewTargetBalance   float64        `json:"new_target_balance"`
-	NewOwnerBalance    float64        `json:"new_owner_balance"`
-	Wallet             *SubsiteWallet `json:"wallet,omitempty"`
+	TargetUserID      int64          `json:"target_user_id"`
+	ReclaimedAmount   float64        `json:"reclaimed_amount"`
+	ReturnedToWallet  float64        `json:"returned_to_wallet"`
+	ReturnedToBalance float64        `json:"returned_to_balance"`
+	DebtRepaid        float64        `json:"debt_repaid"`
+	NewTargetBalance  float64        `json:"new_target_balance"`
+	NewOwnerBalance   float64        `json:"new_owner_balance"`
+	Wallet            *SubsiteWallet `json:"wallet,omitempty"`
 }
 
 // SubsiteBonusReclaimResult reports the atomic outcome of reclaiming zero-cost bonus balance (no real money returned).

@@ -38,7 +38,7 @@ func TestPublicTelemetryHandlerPingAndOverview(t *testing.T) {
 	if err := json.Unmarshal(wPing.Body.Bytes(), &pingBody); err != nil {
 		t.Fatalf("invalid ping json: %v", err)
 	}
-	if pingBody["code"].(float64) != 0 {
+	if code, ok := pingBody["code"].(float64); !ok || code != 0 {
 		t.Fatalf("unexpected ping response: %+v", pingBody)
 	}
 }

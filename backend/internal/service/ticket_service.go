@@ -66,18 +66,18 @@ const (
 )
 
 var (
-	ErrTicketDisabled              = infraerrors.Forbidden("TICKET_DISABLED", "support ticket system is currently disabled")
-	ErrTicketNotFound              = infraerrors.NotFound("TICKET_NOT_FOUND", "support ticket not found")
-	ErrTicketForbidden             = infraerrors.Forbidden("TICKET_FORBIDDEN", "no permission to access this ticket")
-	ErrTicketInvalidInput          = infraerrors.BadRequest("TICKET_INVALID_INPUT", "invalid support ticket input")
+	ErrTicketDisabled                = infraerrors.Forbidden("TICKET_DISABLED", "support ticket system is currently disabled")
+	ErrTicketNotFound                = infraerrors.NotFound("TICKET_NOT_FOUND", "support ticket not found")
+	ErrTicketForbidden               = infraerrors.Forbidden("TICKET_FORBIDDEN", "no permission to access this ticket")
+	ErrTicketInvalidInput            = infraerrors.BadRequest("TICKET_INVALID_INPUT", "invalid support ticket input")
 	ErrTicketAttachmentInvalid       = infraerrors.BadRequest("TICKET_ATTACHMENT_INVALID", "invalid attachment (only PNG/JPG/WebP/GIF/PDF supported)")
 	ErrTicketAttachmentMissing       = infraerrors.NotFound("TICKET_ATTACHMENT_NOT_FOUND", "ticket attachment not found")
 	ErrTicketAttachmentLimitExceeded = infraerrors.BadRequest("TICKET_ATTACHMENT_LIMIT", "too many pending unattached files")
 	ErrTicketClosed                  = infraerrors.BadRequest("TICKET_CLOSED", "closed ticket cannot be modified")
-	ErrTicketAlreadyEscalated      = infraerrors.BadRequest("TICKET_ALREADY_ESCALATED", "ticket has already been escalated to platform admin")
-	ErrTicketInvoiceOrderInvalid   = infraerrors.BadRequest("TICKET_INVOICE_ORDER_INVALID", "invalid or non-invoiceable payment order")
-	ErrTicketInvoiceAlreadyApplied = infraerrors.Conflict("TICKET_INVOICE_ALREADY_APPLIED", "selected order has already been applied for invoice")
-	ErrInvoiceProfileNotFound      = infraerrors.NotFound("INVOICE_PROFILE_NOT_FOUND", "invoice profile not found")
+	ErrTicketAlreadyEscalated        = infraerrors.BadRequest("TICKET_ALREADY_ESCALATED", "ticket has already been escalated to platform admin")
+	ErrTicketInvoiceOrderInvalid     = infraerrors.BadRequest("TICKET_INVOICE_ORDER_INVALID", "invalid or non-invoiceable payment order")
+	ErrTicketInvoiceAlreadyApplied   = infraerrors.Conflict("TICKET_INVOICE_ALREADY_APPLIED", "selected order has already been applied for invoice")
+	ErrInvoiceProfileNotFound        = infraerrors.NotFound("INVOICE_PROFILE_NOT_FOUND", "invoice profile not found")
 )
 
 type TicketAttachment struct {
@@ -1370,7 +1370,10 @@ func (s *TicketService) withSubsiteMailContext(ctx context.Context, subsiteID *i
 	return ctx
 }
 
-func (s *TicketService) sendMailAsync(ctx context.Context, buildFn func(notifyCtx context.Context) []struct{ to, subject, body string; mailCtx context.Context }) {
+func (s *TicketService) sendMailAsync(ctx context.Context, buildFn func(notifyCtx context.Context) []struct {
+	to, subject, body string
+	mailCtx           context.Context
+}) {
 	if s == nil || s.emailSvc == nil || !s.isEmailNotifyEnabled(ctx) {
 		return
 	}
@@ -1426,7 +1429,10 @@ func buildTicketEmailHTML(siteName, heading, ticketNo, ticketSubject, summary, c
 }
 
 func (s *TicketService) notifyOnUserActivityAsync(ctx context.Context, ticketID int64, ticketNo, ticketSubject, body string, isNew bool) {
-	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string; mailCtx context.Context } {
+	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct {
+		to, subject, body string
+		mailCtx           context.Context
+	} {
 		tgt, adminEmails, err := s.repo.GetNotificationTargets(notifyCtx, ticketID)
 		if err != nil || tgt == nil {
 			return nil
@@ -1442,7 +1448,7 @@ func (s *TicketService) notifyOnUserActivityAsync(ctx context.Context, ticketID 
 		}
 		ticket, _ := s.repo.GetTicketByID(notifyCtx, ticketID, false)
 		recipients := adminEmails
-		mailCtx := notifyCtx
+		var mailCtx context.Context
 		if ticket != nil && ticket.HandlerScope == TicketHandlerScopeSubsiteOwner && strings.TrimSpace(tgt.SubsiteOwnerMail) != "" {
 			recipients = []string{strings.TrimSpace(tgt.SubsiteOwnerMail)}
 			mailCtx = s.withSubsiteMailContext(notifyCtx, tgt.SubsiteID)
@@ -1454,16 +1460,25 @@ func (s *TicketService) notifyOnUserActivityAsync(ctx context.Context, ticketID 
 		}
 		mailSubject := fmt.Sprintf("[%s] %s：%s (%s)", siteName, actionLabel, ticketSubject, ticketNo)
 		mailBody := buildTicketEmailHTML(siteName, actionLabel, ticketNo, ticketSubject, preview, staffURL, "前往处理工单")
-		out := make([]struct{ to, subject, body string; mailCtx context.Context }, 0, len(recipients))
+		out := make([]struct {
+			to, subject, body string
+			mailCtx           context.Context
+		}, 0, len(recipients))
 		for _, to := range recipients {
-			out = append(out, struct{ to, subject, body string; mailCtx context.Context }{to: to, subject: mailSubject, body: mailBody, mailCtx: mailCtx})
+			out = append(out, struct {
+				to, subject, body string
+				mailCtx           context.Context
+			}{to: to, subject: mailSubject, body: mailBody, mailCtx: mailCtx})
 		}
 		return out
 	})
 }
 
 func (s *TicketService) notifyUserOnStaffReplyAsync(ctx context.Context, ticketID int64, ticketNo, ticketSubject, body, nextStatus string) {
-	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string; mailCtx context.Context } {
+	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct {
+		to, subject, body string
+		mailCtx           context.Context
+	} {
 		tgt, _, err := s.repo.GetNotificationTargets(notifyCtx, ticketID)
 		if err != nil || tgt == nil || strings.TrimSpace(tgt.UserEmail) == "" {
 			return nil
@@ -1480,12 +1495,18 @@ func (s *TicketService) notifyUserOnStaffReplyAsync(ctx context.Context, ticketI
 		}
 		mailSubject := fmt.Sprintf("[%s] %s：%s (%s)", siteName, heading, ticketSubject, ticketNo)
 		mailBody := buildTicketEmailHTML(siteName, heading, ticketNo, ticketSubject, preview, userURL, "查看工单详情")
-		return []struct{ to, subject, body string; mailCtx context.Context }{{to: tgt.UserEmail, subject: mailSubject, body: mailBody, mailCtx: mailCtx}}
+		return []struct {
+			to, subject, body string
+			mailCtx           context.Context
+		}{{to: tgt.UserEmail, subject: mailSubject, body: mailBody, mailCtx: mailCtx}}
 	})
 }
 
 func (s *TicketService) notifyAdminsEscalatedAsync(ctx context.Context, ticketID int64, ticketNo, ticketSubject, note string) {
-	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct{ to, subject, body string; mailCtx context.Context } {
+	s.sendMailAsync(ctx, func(notifyCtx context.Context) []struct {
+		to, subject, body string
+		mailCtx           context.Context
+	} {
 		tgt, adminEmails, err := s.repo.GetNotificationTargets(notifyCtx, ticketID)
 		if err != nil || tgt == nil {
 			return nil
@@ -1505,9 +1526,15 @@ func (s *TicketService) notifyAdminsEscalatedAsync(ctx context.Context, ticketID
 		summary := fmt.Sprintf("分站「%s」已将工单转交主站管理员处理。\n转交说明：%s", tgt.SubsiteName, note)
 		mailSubject := fmt.Sprintf("[%s] 分站转交工单：%s (%s)", mainSiteName, ticketSubject, ticketNo)
 		mailBody := buildTicketEmailHTML(mainSiteName, "收到分站转交工单", ticketNo, ticketSubject, summary, adminURL, "前往平台工单台")
-		out := make([]struct{ to, subject, body string; mailCtx context.Context }, 0, len(adminEmails))
+		out := make([]struct {
+			to, subject, body string
+			mailCtx           context.Context
+		}, 0, len(adminEmails))
 		for _, to := range adminEmails {
-			out = append(out, struct{ to, subject, body string; mailCtx context.Context }{to: to, subject: mailSubject, body: mailBody, mailCtx: mainCtx})
+			out = append(out, struct {
+				to, subject, body string
+				mailCtx           context.Context
+			}{to: to, subject: mailSubject, body: mailBody, mailCtx: mainCtx})
 		}
 		return out
 	})

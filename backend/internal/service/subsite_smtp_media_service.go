@@ -26,9 +26,9 @@ const (
 )
 
 var (
-	subsiteSMTPHostRe    = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`)
-	subsiteMediaNameRe   = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(jpg|png|webp|mp4|webm)$`)
-	subsiteSMTPEmailRe   = regexp.MustCompile(`^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$`)
+	subsiteSMTPHostRe       = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`)
+	subsiteMediaNameRe      = regexp.MustCompile(`^[a-zA-Z0-9_-]+\.(jpg|png|webp|mp4|webm)$`)
+	subsiteSMTPEmailRe      = regexp.MustCompile(`^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$`)
 	ErrSubsiteMediaTooLarge = infraerrors.BadRequest("SUBSITE_MEDIA_TOO_LARGE", "上传文件超过大小限制（图片最大 8MB，视频最大 25MB）")
 	ErrSubsiteMediaInvalid  = infraerrors.BadRequest("SUBSITE_MEDIA_INVALID", "仅支持上传 JPG、PNG、WebP 图片或 MP4、WebM 视频")
 	ErrSubsiteSMTPInvalid   = infraerrors.BadRequest("SUBSITE_SMTP_INVALID", "分站 SMTP 配置参数无效")

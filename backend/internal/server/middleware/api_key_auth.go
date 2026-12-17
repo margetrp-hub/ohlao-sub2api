@@ -501,11 +501,6 @@ func abortIfAPIKeyGroupNotAllowed(c *gin.Context, apiKey *service.APIKey, apiKey
 	return true
 }
 
-func validateAPIKeyGroupAllowed(apiKey *service.APIKey) bool {
-	allowed, _ := validateAPIKeyGroupAllowedWithService(context.Background(), apiKey, nil)
-	return allowed
-}
-
 func validateAPIKeyGroupAllowedWithService(ctx context.Context, apiKey *service.APIKey, apiKeyService *service.APIKeyService) (bool, bool) {
 	if apiKeyService != nil {
 		return apiKeyService.ValidateAPIKeyGroupAllowedRuntime(ctx, apiKey)

@@ -70,10 +70,10 @@ type cfAPIError struct {
 }
 
 type cfAPIEnvelope[T any] struct {
-	Success    bool           `json:"success"`
-	Errors     []cfAPIError   `json:"errors"`
-	Result     T              `json:"result"`
-	ResultInfo *cfResultInfo  `json:"result_info,omitempty"`
+	Success    bool          `json:"success"`
+	Errors     []cfAPIError  `json:"errors"`
+	Result     T             `json:"result"`
+	ResultInfo *cfResultInfo `json:"result_info,omitempty"`
 }
 
 type cfResultInfo struct {
@@ -86,15 +86,15 @@ type cfResultInfo struct {
 
 // CloudflareSyncResult 描述一次与 Cloudflare 同步的结果统计。
 type CloudflareSyncResult struct {
-	Direction     string   `json:"direction"`
-	Success       bool     `json:"success"`
-	PulledBlocks  int      `json:"pulled_blocks"`
-	PushedBlocks  int      `json:"pushed_blocks"`
-	PushedAllows  int      `json:"pushed_allows"`
-	DeletedRules  int      `json:"deleted_rules"`
-	Warnings      []string `json:"warnings"`
-	Message       string   `json:"message"`
-	SyncedAt      string   `json:"synced_at"`
+	Direction    string   `json:"direction"`
+	Success      bool     `json:"success"`
+	PulledBlocks int      `json:"pulled_blocks"`
+	PushedBlocks int      `json:"pushed_blocks"`
+	PushedAllows int      `json:"pushed_allows"`
+	DeletedRules int      `json:"deleted_rules"`
+	Warnings     []string `json:"warnings"`
+	Message      string   `json:"message"`
+	SyncedAt     string   `json:"synced_at"`
 }
 
 func (c *CloudflareIPSyncClient) doRequest(ctx context.Context, method, zoneID, token, subPath string, query url.Values, reqBody any, out any) error {

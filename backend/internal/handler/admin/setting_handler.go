@@ -423,8 +423,8 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		AffiliateEnabled: settings.AffiliateEnabled,
 		SubsiteEnabled:   settings.SubsiteEnabled,
 
-		TicketEnabled:            settings.TicketEnabled,
-		TicketEmailNotifyEnabled: settings.TicketEmailNotifyEnabled,
+		TicketEnabled:                settings.TicketEnabled,
+		TicketEmailNotifyEnabled:     settings.TicketEmailNotifyEnabled,
 		TicketMinBalance:             settings.TicketMinBalance,
 		TeamEnabled:                  settings.TeamEnabled,
 		StudioEnabled:                settings.StudioEnabled,

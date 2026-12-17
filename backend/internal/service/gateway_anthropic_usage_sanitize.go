@@ -14,13 +14,6 @@ var (
 	anthropicUsageTriggerClaudeCache   = []byte(`"claude_cache_creation_`)
 	anthropicUsageTriggerUsageSemantic = []byte(`"usage_semantic"`)
 	anthropicUsageTriggerUsageSource   = []byte(`"usage_source"`)
-	anthropicUsageStripDirectKeys      = []string{
-		"billing_usage",
-		"usage_semantic",
-		"usage_source",
-		"claude_cache_creation_5_m_tokens",
-		"claude_cache_creation_1_h_tokens",
-	}
 )
 
 func anthropicUsagePayloadMayNeedSanitization(payload []byte) bool {

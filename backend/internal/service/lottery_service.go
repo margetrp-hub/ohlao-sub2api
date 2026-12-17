@@ -139,19 +139,19 @@ type LotteryDrawResponse struct {
 }
 
 type LotteryDrawsAdminView struct {
-	Items               []LotteryDrawRecord `json:"items"`
-	Total               int64               `json:"total"`
-	TodayDay            string              `json:"today_day"`
-	TodayDrawCount      int64               `json:"today_draw_count"`
-	TodayBudgetUSD      float64             `json:"today_budget_usd"`
-	DailyBudgetUSD      float64             `json:"daily_budget_usd"`
-	RemainingBudgetUSD  float64             `json:"remaining_budget_usd"`
-	BudgetUsagePercent  float64             `json:"budget_usage_percent"`
-	Last7dDrawCount     int64               `json:"last_7d_draw_count"`
-	Last7dActiveUsers   int64               `json:"last_7d_active_users"`
-	Last7dRewardUSD     float64             `json:"last_7d_reward_usd"`
-	Last7dPlayerSpendUSD float64            `json:"last_7d_player_spend_usd"`
-	Last7dROIMultiple   float64             `json:"last_7d_roi_multiple"`
+	Items                []LotteryDrawRecord `json:"items"`
+	Total                int64               `json:"total"`
+	TodayDay             string              `json:"today_day"`
+	TodayDrawCount       int64               `json:"today_draw_count"`
+	TodayBudgetUSD       float64             `json:"today_budget_usd"`
+	DailyBudgetUSD       float64             `json:"daily_budget_usd"`
+	RemainingBudgetUSD   float64             `json:"remaining_budget_usd"`
+	BudgetUsagePercent   float64             `json:"budget_usage_percent"`
+	Last7dDrawCount      int64               `json:"last_7d_draw_count"`
+	Last7dActiveUsers    int64               `json:"last_7d_active_users"`
+	Last7dRewardUSD      float64             `json:"last_7d_reward_usd"`
+	Last7dPlayerSpendUSD float64             `json:"last_7d_player_spend_usd"`
+	Last7dROIMultiple    float64             `json:"last_7d_roi_multiple"`
 }
 
 type LotteryWinnerBroadcast struct {

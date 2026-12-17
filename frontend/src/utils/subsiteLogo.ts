@@ -41,6 +41,7 @@ export function validateSubsiteLogoFile(file: {
 export function isValidSubsiteLogoURL(raw: string): boolean {
   const trimmed = raw.trim()
   if (!trimmed) return true
+  // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001F\u007F]/.test(trimmed)) return false
 
   const lower = trimmed.toLowerCase()

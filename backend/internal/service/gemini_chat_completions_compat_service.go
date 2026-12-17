@@ -524,7 +524,7 @@ func (s *GeminiMessagesCompatService) handleOpenAINonStreamingResponseFromGemini
 ) (*ClaudeUsage, error) {
 	respBody, err := ReadUpstreamResponseBody(resp.Body, s.cfg, c, openAITooLargeError)
 	if err != nil {
-		if isClientRequestCanceled(nil, c) {
+		if isGinClientCanceled(c) {
 			return nil, context.Canceled
 		}
 		return nil, err

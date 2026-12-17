@@ -21,6 +21,7 @@ func RegisterAgentSetupRoutes(r *gin.Engine, settingService *service.SettingServ
 		c.Data(http.StatusOK, "text/markdown; charset=utf-8", []byte(md))
 	}
 	r.GET("/agent-setup/prompt.md", handler)
+	r.HEAD("/agent-setup/prompt.md", handler)
 }
 
 func resolveAgentSetupSiteContext(c *gin.Context, settingService *service.SettingService) (siteName, siteOrigin, apiBase string, isSubsite bool) {
@@ -38,7 +39,6 @@ func resolveAgentSetupSiteContext(c *gin.Context, settingService *service.Settin
 	}
 
 	if tenant, ok := middleware.GetSubsiteTenantFromContext(c); ok && tenant != nil {
-		isSubsite = true
 		siteName = strings.TrimSpace(tenant.SiteName)
 		if siteName == "" {
 			siteName = "AI API Gateway"
@@ -85,66 +85,66 @@ func buildAgentSetupPromptMarkdown(siteName, siteOrigin, apiBase string, isSubsi
 	fmt.Fprintf(&b, "> 你正在协助用户将本地编程工具（Claude Code、OpenAI Codex CLI、Gemini CLI、OpenCode、Cursor、Cline、Python/Node SDK 等）接入 **%s**。\n", siteName)
 	fmt.Fprintf(&b, "> 请严格按以下步骤执行：先查实时模型与分组状态，再安全备份原配置，写入配置并完成一次最小化实测。\n\n")
 
-	b.WriteString("## 0. 安全与防破坏护栏（必须遵守）\n\n")
-	b.WriteString("1. **绝不泄露完整密钥**：输出日志或回复时，只展示 API Key 后 4 位（如 `sk-...xxxx`），禁止在聊天或日志中回显完整密钥。\n")
-	b.WriteString("2. **先备份再修改**：改动任何现有本地配置文件前，先生成 `.bak-agent` 备份，保留用户原有注释与无关配置项。\n")
+	_, _ = b.WriteString("## 0. 安全与防破坏护栏（必须遵守）\n\n")
+	_, _ = b.WriteString("1. **绝不泄露完整密钥**：输出日志或回复时，只展示 API Key 后 4 位（如 `sk-...xxxx`），禁止在聊天或日志中回显完整密钥。\n")
+	_, _ = b.WriteString("2. **先备份再修改**：改动任何现有本地配置文件前，先生成 `.bak-agent` 备份，保留用户原有注释与无关配置项。\n")
 	fmt.Fprintf(&b, "3. **确认用户密钥**：若对话中尚未提供 `sk-...` API Key，先请用户在 `%s/keys` 创建或复制对应分组的密钥后再写入配置。\n\n", siteOrigin)
 
-	b.WriteString("## 1. 实时状态与模型目录查询\n\n")
-	b.WriteString("先查询平台实时在线的模型、分组与计费倍率（无需凭据），避免猜测已下线或拼写错误的模型 ID：\n\n")
-	b.WriteString("```bash\n")
+	_, _ = b.WriteString("## 1. 实时状态与模型目录查询\n\n")
+	_, _ = b.WriteString("先查询平台实时在线的模型、分组与计费倍率（无需凭据），避免猜测已下线或拼写错误的模型 ID：\n\n")
+	_, _ = b.WriteString("```bash\n")
 	fmt.Fprintf(&b, "# 1) 查询实时模型广场（公开接口）\ncurl -fsS \"%s/api/v1/model-plaza\"\n\n", siteOrigin)
 	fmt.Fprintf(&b, "# 2) 拿到用户 API Key 后，验证该 Key 实际可用模型列表\ncurl -fsS \"%s/v1/models\" \\\n  -H \"Authorization: Bearer $API_KEY\"\n", apiBase)
-	b.WriteString("```\n\n")
+	_, _ = b.WriteString("```\n\n")
 
-	b.WriteString("## 2. 原生协议与端点矩阵\n\n")
-	b.WriteString("| 协议 / 客户端 | Base URL | 鉴权方式 |\n")
-	b.WriteString("| --- | --- | --- |\n")
+	_, _ = b.WriteString("## 2. 原生协议与端点矩阵\n\n")
+	_, _ = b.WriteString("| 协议 / 客户端 | Base URL | 鉴权方式 |\n")
+	_, _ = b.WriteString("| --- | --- | --- |\n")
 	fmt.Fprintf(&b, "| **OpenAI Chat / 通用 SDK** | `%s/v1` | `Authorization: Bearer <API_KEY>` |\n", apiBase)
 	fmt.Fprintf(&b, "| **OpenAI Responses / Codex CLI** | `%s/v1` (`wire_api = \"responses\"`) | `Authorization: Bearer <API_KEY>` |\n", apiBase)
 	fmt.Fprintf(&b, "| **Anthropic Messages / Claude Code** | `%s`（SDK 自动拼 `/v1/messages`） | `x-api-key: <API_KEY>` 或 `ANTHROPIC_AUTH_TOKEN` |\n", apiBase)
 	fmt.Fprintf(&b, "| **Google Gemini 原生 / Gemini CLI** | `%s`（`/v1beta/models/...`） | `x-goog-api-key: <API_KEY>` |\n\n", apiBase)
 
-	b.WriteString("## 3. 检测并配置用户本机工具\n\n")
-	b.WriteString("先检查用户当前系统已安装的工具（`claude`、`codex`、`gemini`、`opencode` 等），询问或按用户意图配置对应工具：\n\n")
+	_, _ = b.WriteString("## 3. 检测并配置用户本机工具\n\n")
+	_, _ = b.WriteString("先检查用户当前系统已安装的工具（`claude`、`codex`、`gemini`、`opencode` 等），询问或按用户意图配置对应工具：\n\n")
 
-	b.WriteString("### 3.1 Claude Code (`~/.claude/settings.json`)\n\n")
-	b.WriteString("合并写入 `env` 字段（保留原有其他配置）：\n\n")
-	b.WriteString("```json\n{\n  \"env\": {\n")
+	_, _ = b.WriteString("### 3.1 Claude Code (`~/.claude/settings.json`)\n\n")
+	_, _ = b.WriteString("合并写入 `env` 字段（保留原有其他配置）：\n\n")
+	_, _ = b.WriteString("```json\n{\n  \"env\": {\n")
 	fmt.Fprintf(&b, "    \"ANTHROPIC_BASE_URL\": \"%s\",\n", apiBase)
-	b.WriteString("    \"ANTHROPIC_AUTH_TOKEN\": \"<USER_API_KEY>\"\n  }\n}\n```\n\n")
+	_, _ = b.WriteString("    \"ANTHROPIC_AUTH_TOKEN\": \"<USER_API_KEY>\"\n  }\n}\n```\n\n")
 
-	b.WriteString("### 3.2 OpenAI Codex CLI (`~/.codex/config.toml` & `~/.codex/auth.json`)\n\n")
-	b.WriteString("```toml\nmodel_provider = \"gateway\"\n\n[model_providers.gateway]\n")
+	_, _ = b.WriteString("### 3.2 OpenAI Codex CLI (`~/.codex/config.toml` & `~/.codex/auth.json`)\n\n")
+	_, _ = b.WriteString("```toml\nmodel_provider = \"gateway\"\n\n[model_providers.gateway]\n")
 	fmt.Fprintf(&b, "name = \"%s\"\n", siteName)
 	fmt.Fprintf(&b, "base_url = \"%s/v1\"\n", apiBase)
-	b.WriteString("wire_api = \"responses\"\nrequires_openai_auth = true\n```\n\n")
-	b.WriteString("在 `~/.codex/auth.json` 中写入：\n\n")
-	b.WriteString("```json\n{\n  \"OPENAI_API_KEY\": \"<USER_API_KEY>\"\n}\n```\n\n")
+	_, _ = b.WriteString("wire_api = \"responses\"\nrequires_openai_auth = true\n```\n\n")
+	_, _ = b.WriteString("在 `~/.codex/auth.json` 中写入：\n\n")
+	_, _ = b.WriteString("```json\n{\n  \"OPENAI_API_KEY\": \"<USER_API_KEY>\"\n}\n```\n\n")
 
-	b.WriteString("### 3.3 Gemini CLI (`~/.gemini/.env`)\n\n")
-	b.WriteString("```dotenv\n")
+	_, _ = b.WriteString("### 3.3 Gemini CLI (`~/.gemini/.env`)\n\n")
+	_, _ = b.WriteString("```dotenv\n")
 	fmt.Fprintf(&b, "GOOGLE_GEMINI_BASE_URL=%s\n", apiBase)
-	b.WriteString("GEMINI_API_KEY=<USER_API_KEY>\n```\n\n")
+	_, _ = b.WriteString("GEMINI_API_KEY=<USER_API_KEY>\n```\n\n")
 
-	b.WriteString("### 3.4 OpenAI 兼容客户端（Cursor / Cline / OpenCode / Python SDK）\n\n")
-	b.WriteString("```python\nfrom openai import OpenAI\n\nclient = OpenAI(\n")
+	_, _ = b.WriteString("### 3.4 OpenAI 兼容客户端（Cursor / Cline / OpenCode / Python SDK）\n\n")
+	_, _ = b.WriteString("```python\nfrom openai import OpenAI\n\nclient = OpenAI(\n")
 	fmt.Fprintf(&b, "    base_url=\"%s/v1\",\n", apiBase)
-	b.WriteString("    api_key=\"<USER_API_KEY>\",\n)\n```\n\n")
+	_, _ = b.WriteString("    api_key=\"<USER_API_KEY>\",\n)\n```\n\n")
 
 	if !isSubsite {
-		b.WriteString("### 3.5 可选：OHLAO 桌面助手（8 端一键图形化托管）\n\n")
+		_, _ = b.WriteString("### 3.5 可选：OHLAO 桌面助手（8 端一键图形化托管）\n\n")
 		fmt.Fprintf(&b, "如果用户同时使用多款工具（Claude Code / Codex / Gemini CLI / OpenCode / Antigravity / Cursor / Magpie / Pi），可推荐下载免安装绿色桌面助手，支持本机 DPAPI/Keychain 加密多 Key 池、延迟测速与一键无损切回官方：\n- 文档与下载页：`%s/docs?page=ohlao-assistant`\n\n", siteOrigin)
 	}
 
-	b.WriteString("## 4. 必做：最小化连通性实测\n\n")
-	b.WriteString("写入配置后，务必用真实密钥跑 1 条极小对话验证连通性，并汇报 HTTP 状态码、模型 ID 与延迟：\n\n")
-	b.WriteString("```bash\n")
+	_, _ = b.WriteString("## 4. 必做：最小化连通性实测\n\n")
+	_, _ = b.WriteString("写入配置后，务必用真实密钥跑 1 条极小对话验证连通性，并汇报 HTTP 状态码、模型 ID 与延迟：\n\n")
+	_, _ = b.WriteString("```bash\n")
 	fmt.Fprintf(&b, "curl -fsS \"%s/v1/chat/completions\" \\\n", apiBase)
-	b.WriteString("  -H \"Content-Type: application/json\" \\\n")
-	b.WriteString("  -H \"Authorization: Bearer $API_KEY\" \\\n")
-	b.WriteString("  -d '{\"model\":\"<ACTIVE_MODEL_ID>\",\"max_tokens\":16,\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}'\n")
-	b.WriteString("```\n\n")
+	_, _ = b.WriteString("  -H \"Content-Type: application/json\" \\\n")
+	_, _ = b.WriteString("  -H \"Authorization: Bearer $API_KEY\" \\\n")
+	_, _ = b.WriteString("  -d '{\"model\":\"<ACTIVE_MODEL_ID>\",\"max_tokens\":16,\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}'\n")
+	_, _ = b.WriteString("```\n\n")
 	fmt.Fprintf(&b, "更多图文接入说明请参考：`%s/docs?page=agent-setup`\n", siteOrigin)
 
 	return b.String()

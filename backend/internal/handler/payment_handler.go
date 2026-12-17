@@ -763,10 +763,6 @@ func (h *PaymentHandler) loadOrderRefundMetaMap(ctx context.Context, orders []*d
 	return h.paymentService.GetOrderRefundMetaMap(ctx, ids)
 }
 
-func sanitizePaymentOrdersForResponse(orders []*dbent.PaymentOrder) []PaymentOrderResult {
-	return sanitizePaymentOrdersForResponseWithMeta(orders, nil)
-}
-
 func sanitizePaymentOrdersForResponseWithMeta(orders []*dbent.PaymentOrder, metaMap map[int64]*service.PaymentOrderRefundMeta) []PaymentOrderResult {
 	out := make([]PaymentOrderResult, 0, len(orders))
 	for _, order := range orders {

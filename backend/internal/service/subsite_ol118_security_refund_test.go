@@ -211,7 +211,7 @@ func TestSubsiteTicketEscalatedReadOnlyAndStaffURL(t *testing.T) {
 	require.False(t, isSubsiteOwnerViewableTicket(invoice, 10))
 
 	ts := &TicketService{
-		cfg: &config.Config{Server: config.ServerConfig{FrontendURL: "https://ohlao.cfd"}},
+		cfg: &config.Config{Server: config.ServerConfig{FrontendURL: "https://main.example.com"}},
 	}
 	_, userURL, staffURL := ts.brandForTarget(context.Background(), &TicketNotificationTarget{
 		SubsiteID:     &sid,
@@ -220,7 +220,7 @@ func TestSubsiteTicketEscalatedReadOnlyAndStaffURL(t *testing.T) {
 		HandlerScope:  TicketHandlerScopeAdmin,
 	})
 	require.Equal(t, "https://sub10.example.com/tickets", userURL)
-	require.Equal(t, "https://ohlao.cfd/admin/tickets", staffURL)
+	require.Equal(t, "https://main.example.com/admin/tickets", staffURL)
 
 	_, _, ownerStaffURL := ts.brandForTarget(context.Background(), &TicketNotificationTarget{
 		SubsiteID:     &sid,
@@ -228,5 +228,5 @@ func TestSubsiteTicketEscalatedReadOnlyAndStaffURL(t *testing.T) {
 		SubsiteDomain: "sub10.example.com",
 		HandlerScope:  TicketHandlerScopeSubsiteOwner,
 	})
-	require.Equal(t, "https://ohlao.cfd/subsite-admin", ownerStaffURL)
+	require.Equal(t, "https://main.example.com/subsite-admin", ownerStaffURL)
 }

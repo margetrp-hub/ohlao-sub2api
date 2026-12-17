@@ -16,6 +16,8 @@
   ```bash
   node scripts/sync-embedded-apps.mjs --studio ../image-sub2api-studio --haolema ../sub2api-horse-arena
   ```
+  - 注：`--haolema` 仅同步 `public/assets/*` 美术资源，不会覆盖 `apps/haolema/src/`（`apps/haolema/src/` 为模块化 SPA 正本，`sub2api-horse-arena` 为独立旧版源码与素材源）。
+  - 注：`--studio` 会同步前端源码（保留 `server-go/` 与嵌入侧样式）；`OL.1.23` 的嵌入式精简顶栏/侧栏、宿主主题 token 同步与同源 `auth_token` 免跳登录交换已同步回写 `image-agent-studio` 上游 `main`。
 - 重新构建并打包进 `backend/internal/web/dist/{studio,game}`：
   ```bash
   cd frontend && pnpm run build

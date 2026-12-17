@@ -107,7 +107,7 @@ function scrollToTop() {
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const behavior: ScrollBehavior = prefersReduced ? 'auto' : 'smooth'
+  const behavior: 'auto' | 'smooth' = prefersReduced ? 'auto' : 'smooth'
   const { target } = resolveScrollMetrics()
   if (target) {
     target.scrollTo({ top: 0, behavior })

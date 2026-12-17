@@ -230,11 +230,11 @@ func (s *PaymentService) upsertAuditLogDetached(ctx context.Context, oid int64, 
 }
 
 type subsiteRebateFailureAuditDetail struct {
-	OrderAmount     float64 `json:"orderAmount"`
-	RefundAmount    float64 `json:"refundAmount"`
-	TotalRefund     float64 `json:"totalRefund"`
+	OrderAmount     float64  `json:"orderAmount"`
+	RefundAmount    float64  `json:"refundAmount"`
+	TotalRefund     float64  `json:"totalRefund"`
 	BalanceDeducted *float64 `json:"balanceDeducted"`
-	RefundSeq       int     `json:"refundSeq"`
+	RefundSeq       int      `json:"refundSeq"`
 }
 
 // RetryFailedSubsiteRebateReversals 重试最近冲回失败且尚未恢复的分站返利。

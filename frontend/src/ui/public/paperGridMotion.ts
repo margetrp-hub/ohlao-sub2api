@@ -10,8 +10,8 @@ export function mountPaperGrid(root: HTMLElement, surface: HTMLElement, interact
 const tiles = new Map<string, { element: HTMLElement; energy: number; target: number; delay: number }>()
 
 let raf = 0, clear: ReturnType<typeof setTimeout> | undefined
-let media: MediaQueryList | undefined
-let finePointer: MediaQueryList | undefined
+const media = matchMedia('(prefers-reduced-motion: no-preference)')
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)')
 let enabled = false
 let pointer: { x: number; y: number } | null = null
 let dirty = false, previous = 0
@@ -99,8 +99,6 @@ function update() {
   if (!enabled || !finePointer?.matches) reset()
 }
 
-  media = matchMedia('(prefers-reduced-motion: no-preference)')
-  finePointer = matchMedia('(hover: hover) and (pointer: fine)')
   update(); media.addEventListener('change', update)
   finePointer.addEventListener('change', update)
   window.addEventListener('pointermove', move, { passive: true })

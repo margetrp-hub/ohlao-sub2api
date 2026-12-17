@@ -794,16 +794,6 @@ func (s *PaymentService) clearRefundHoldAmountBestEffort(ctx context.Context, cl
 	}
 }
 
-func (s *PaymentService) filterAdminOrdersBySubsite(q *dbent.PaymentOrderQuery, p OrderListParams) *dbent.PaymentOrderQuery {
-	if p.SubsiteID != nil && *p.SubsiteID > 0 {
-		sid := *p.SubsiteID
-		q = q.Where(paymentorder.IDIn(s.queryOrderIDsBySubsiteFilter(context.Background(), sid, p.SubsiteReviewStatus)...))
-	} else if strings.TrimSpace(p.SubsiteReviewStatus) != "" {
-		q = q.Where(paymentorder.IDIn(s.queryOrderIDsBySubsiteFilter(context.Background(), 0, p.SubsiteReviewStatus)...))
-	}
-	return q
-}
-
 func (s *PaymentService) queryOrderIDsBySubsiteFilter(ctx context.Context, subsiteID int64, reviewStatus string) []int64 {
 	if s == nil || s.entClient == nil {
 		return nil
@@ -819,7 +809,6 @@ func (s *PaymentService) queryOrderIDsBySubsiteFilter(ctx context.Context, subsi
 	if st := strings.TrimSpace(reviewStatus); st != "" {
 		where = append(where, fmt.Sprintf("subsite_review_status = $%d", idx))
 		args = append(args, st)
-		idx++
 	}
 	if len(where) == 0 {
 		return nil

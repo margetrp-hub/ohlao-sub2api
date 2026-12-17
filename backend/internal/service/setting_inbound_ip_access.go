@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
-	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
 const (
@@ -582,7 +582,8 @@ func (s *SettingService) getCompiledInboundIPAccessCached(ctx context.Context) *
 			return &compiledInboundIPAccess{settings: def}, nil
 		}
 		s.storeInboundIPAccessCache(*settings, entries, inboundIPAccessCacheTTL)
-		return s.inboundIPAccessCache.Load().(*compiledInboundIPAccess), nil
+		compiled, _ := s.inboundIPAccessCache.Load().(*compiledInboundIPAccess)
+		return compiled, nil
 	})
 	if compiled, ok := res.(*compiledInboundIPAccess); ok && compiled != nil {
 		return compiled
@@ -965,9 +966,10 @@ func (s *SettingService) SubmitUserIPWhitelist(ctx context.Context, user *User, 
 		if e.IP == normIP && (e.Status == UserIPWhitelistStatusApproved || e.Status == UserIPWhitelistStatusPending) {
 			return nil, infraerrors.BadRequest("DUPLICATE_WHITELIST_IP", fmt.Sprintf("IP %s 已在您的白名单或审核队列中", normIP))
 		}
-		if e.Status == UserIPWhitelistStatusApproved {
+		switch e.Status {
+		case UserIPWhitelistStatusApproved:
 			approvedCount++
-		} else if e.Status == UserIPWhitelistStatusPending {
+		case UserIPWhitelistStatusPending:
 			pendingCount++
 		}
 	}
@@ -1120,12 +1122,13 @@ func (s *SettingService) ReviewUserIPWhitelistEntry(ctx context.Context, adminUs
 	deletedRuleIDs := make([]string, 0, 1)
 	var resultEntry *UserIPWhitelistEntry
 
-	if act == "delete" {
+	switch act {
+	case "delete":
 		if entries[targetIdx].CFRuleID != "" {
 			deletedRuleIDs = append(deletedRuleIDs, entries[targetIdx].CFRuleID)
 		}
 		entries = append(entries[:targetIdx], entries[targetIdx+1:]...)
-	} else if act == "approve" {
+	case "approve":
 		entries[targetIdx].Status = UserIPWhitelistStatusApproved
 		entries[targetIdx].AutoApproved = false
 		entries[targetIdx].RejectReason = ""
@@ -1133,7 +1136,7 @@ func (s *SettingService) ReviewUserIPWhitelistEntry(ctx context.Context, adminUs
 		entries[targetIdx].ReviewedBy = adminUserID
 		copyE := entries[targetIdx]
 		resultEntry = &copyE
-	} else {
+	default:
 		if entries[targetIdx].CFRuleID != "" {
 			deletedRuleIDs = append(deletedRuleIDs, entries[targetIdx].CFRuleID)
 			entries[targetIdx].CFRuleID = ""

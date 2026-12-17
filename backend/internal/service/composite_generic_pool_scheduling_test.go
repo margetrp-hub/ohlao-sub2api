@@ -555,6 +555,7 @@ func newForwardTestContext() (*gin.Context, *httptest.ResponseRecorder) {
 func newForwardTestService(allowInsecureHTTP bool) *GatewayService {
 	cfg := &config.Config{}
 	cfg.Security.URLAllowlist.AllowInsecureHTTP = allowInsecureHTTP
+	cfg.Security.URLAllowlist.AllowPrivateHosts = true
 	return &GatewayService{cfg: cfg}
 }
 

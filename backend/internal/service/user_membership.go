@@ -178,7 +178,7 @@ func (s *UsageService) GetUserMembership(ctx context.Context, userID int64) (*Us
 			Threshold: 0,
 			Discount:  1.0,
 		}
-		if isSubsiteOwner && !(subsiteID.Valid && subsiteID.Int64 > 0) {
+		if isSubsiteOwner && (!subsiteID.Valid || subsiteID.Int64 <= 0) {
 			disc := 1.0
 			if subsiteOwnerDiscount.Valid && subsiteOwnerDiscount.Float64 > 0 && subsiteOwnerDiscount.Float64 <= 1.0 {
 				disc = NormalizeSubsiteDiscountRate(subsiteOwnerDiscount.Float64)

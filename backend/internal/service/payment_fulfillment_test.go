@@ -1366,10 +1366,10 @@ func TestEnsurePaymentRedeemCodeSubsiteBindsSubsiteID(t *testing.T) {
 
 	rows, err := client.QueryContext(ctx, `SELECT COALESCE(subsite_id, 0) FROM redeem_codes WHERE id = ?`, rc.ID)
 	require.NoError(t, err)
-	defer func() { _ = rows.Close() }()
 	require.True(t, rows.Next())
 	var boundSubsiteID int64
 	require.NoError(t, rows.Scan(&boundSubsiteID))
+	require.NoError(t, rows.Close())
 	require.Equal(t, int64(2), boundSubsiteID, "subsite payment order must stamp subsite_id onto its PAY-* redeem code")
 
 	// Main-site order (subsite_id IS NULL) must leave redeem_codes.subsite_id untouched (NULL).

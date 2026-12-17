@@ -25,12 +25,12 @@ var consumeRefreshTokenScript = redis.NewScript(`
 `)
 
 const (
-	refreshTokenKeyPrefix     = "refresh_token:"
-	refreshGraceKeyPrefix     = "refresh_grace:"
-	userRevokedBeforePrefix   = "user:revoked_before:"
+	refreshTokenKeyPrefix      = "refresh_token:"
+	refreshGraceKeyPrefix      = "refresh_grace:"
+	userRevokedBeforePrefix    = "user:revoked_before:"
 	sessionRevokedBeforePrefix = "session:revoked_before:"
-	userRefreshTokensPrefix   = "user_refresh_tokens:"
-	tokenFamilyPrefix         = "token_family:"
+	userRefreshTokensPrefix    = "user_refresh_tokens:"
+	tokenFamilyPrefix          = "token_family:"
 )
 
 // refreshTokenKey generates the Redis key for a refresh token.

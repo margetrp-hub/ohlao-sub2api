@@ -31,15 +31,35 @@ func (f *fakeTelemetryRows) Scan(dest ...any) error {
 	for i := range dest {
 		switch d := dest[i].(type) {
 		case *int64:
-			*d = row[i].(int64)
+			v, ok := row[i].(int64)
+			if !ok {
+				return fmt.Errorf("scan col %d: expected int64, got %T", i, row[i])
+			}
+			*d = v
 		case *int:
-			*d = row[i].(int)
+			v, ok := row[i].(int)
+			if !ok {
+				return fmt.Errorf("scan col %d: expected int, got %T", i, row[i])
+			}
+			*d = v
 		case *string:
-			*d = row[i].(string)
+			v, ok := row[i].(string)
+			if !ok {
+				return fmt.Errorf("scan col %d: expected string, got %T", i, row[i])
+			}
+			*d = v
 		case *bool:
-			*d = row[i].(bool)
+			v, ok := row[i].(bool)
+			if !ok {
+				return fmt.Errorf("scan col %d: expected bool, got %T", i, row[i])
+			}
+			*d = v
 		case *time.Time:
-			*d = row[i].(time.Time)
+			v, ok := row[i].(time.Time)
+			if !ok {
+				return fmt.Errorf("scan col %d: expected time.Time, got %T", i, row[i])
+			}
+			*d = v
 		default:
 			return fmt.Errorf("unsupported scan dest %T", dest[i])
 		}

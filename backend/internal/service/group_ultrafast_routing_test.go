@@ -16,17 +16,17 @@ import (
 func TestOpenAIUltrafastExactRoute(t *testing.T) {
 	const sol, astra, other = "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"
 	group := &Group{ID: 91, Platform: PlatformOpenAI, Hydrated: true, Status: StatusActive,
-		OpenAIUltrafast: GroupOpenAIUltrafastConfig{Enabled: true, Models: []string{sol, astra}, Multiplier: 1},
+		OpenAIUltrafast:     GroupOpenAIUltrafastConfig{Enabled: true, Models: []string{sol, astra}, Multiplier: 1},
 		ModelRoutingEnabled: true, ModelRouting: map[string][]int64{sol: {2}, astra: {2}},
 	}
 	ctx := context.WithValue(context.Background(), ctxkey.Group, group)
 	ordinary := Account{ID: 1, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
 		Status: StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{group.ID, 92},
-		Extra: map[string]any{"openai_responses_supported": true},
+		Extra:       map[string]any{"openai_responses_supported": true},
 		Credentials: map[string]any{"base_url": "https://ordinary.example/v1", "model_mapping": map[string]any{sol: sol, astra: astra, other: other}}}
 	dedicated := Account{ID: 2, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Priority: 20,
 		Status: StatusActive, Schedulable: true, Concurrency: 1, GroupIDs: []int64{group.ID},
-		Extra: map[string]any{"openai_responses_supported": true},
+		Extra:       map[string]any{"openai_responses_supported": true},
 		Credentials: map[string]any{"base_url": "https://dedicated.example/v1", "model_mapping": map[string]any{sol: sol, astra: astra}}}
 	metadata := map[string]UpstreamModelMetadata{}
 	for _, model := range []string{sol, astra} {

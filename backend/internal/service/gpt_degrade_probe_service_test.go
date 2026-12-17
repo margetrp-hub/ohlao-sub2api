@@ -24,10 +24,10 @@ func (f *fakeGPTDegradeGroupLister) GetAllGroupsByPlatform(_ context.Context, pl
 }
 
 type fakeGPTDegradeExecutor struct {
-	mu       sync.Mutex
-	accounts map[int64][]Account
+	mu        sync.Mutex
+	accounts  map[int64][]Account
 	responder func(acc *Account, modelID, prompt, effort string) (*OpenAIDiagnosticResult, error)
-	calls    int
+	calls     int
 }
 
 func (f *fakeGPTDegradeExecutor) ListSchedulableOpenAIAccountsByGroup(_ context.Context, groupID int64) ([]Account, error) {

@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/Wei-Shaw/sub2api/internal/config"
-	dbent "github.com/Wei-Shaw/sub2api/ent"
-	"github.com/stretchr/testify/require"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/DATA-DOG/go-sqlmock"
+	dbent "github.com/Wei-Shaw/sub2api/ent"
+	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/stretchr/testify/require"
 )
 
 type stubAuthInvalidator struct {
@@ -23,8 +23,8 @@ type stubAuthInvalidator struct {
 	userIDs []int64
 }
 
-func (s *stubAuthInvalidator) InvalidateAuthCacheByKey(context.Context, string)     {}
-func (s *stubAuthInvalidator) InvalidateAuthCacheByGroupID(context.Context, int64)  {}
+func (s *stubAuthInvalidator) InvalidateAuthCacheByKey(context.Context, string)    {}
+func (s *stubAuthInvalidator) InvalidateAuthCacheByGroupID(context.Context, int64) {}
 func (s *stubAuthInvalidator) InvalidateAuthCacheByUserID(_ context.Context, uid int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -175,11 +175,11 @@ func (l *stubTeamQuotaLoader) GetTeamMemberQuotaByAPIKeyID(_ context.Context, _ 
 
 type stubTeamBillingCache struct {
 	BillingCache
-	mu          sync.Mutex
-	mappings    map[int64][2]int64
-	notTeam     map[int64]bool
-	quotas      map[[2]int64]*TeamMemberQuotaSnapshot
-	scopeInUse  map[string]map[string]float64
+	mu         sync.Mutex
+	mappings   map[int64][2]int64
+	notTeam    map[int64]bool
+	quotas     map[[2]int64]*TeamMemberQuotaSnapshot
+	scopeInUse map[string]map[string]float64
 }
 
 func newStubTeamBillingCache() *stubTeamBillingCache {

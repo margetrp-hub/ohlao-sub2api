@@ -39,31 +39,31 @@ type DailyQuestItem struct {
 }
 
 type PracticeLeaderboardRow struct {
-	Rank     int    `json:"rank"`
-	UserID   int64  `json:"userId"`
-	Name     string `json:"name"`
-	Score    int    `json:"score"`
-	Self     bool   `json:"self,omitempty"`
+	Rank   int    `json:"rank"`
+	UserID int64  `json:"userId"`
+	Name   string `json:"name"`
+	Score  int    `json:"score"`
+	Self   bool   `json:"self,omitempty"`
 }
 
 type GameEngagementView struct {
-	Day                    string                   `json:"day"`
-	WeekKey                string                   `json:"weekKey"`
-	Quests                 []DailyQuestItem         `json:"quests"`
-	CompletedQuestCount    int                      `json:"completedQuestCount"`
-	TotalQuestCount        int                      `json:"totalQuestCount"`
-	MyPracticeBest         int                      `json:"myPracticeBest"`
-	MyPracticeWeekBest     int                      `json:"myPracticeWeekBest"`
-	PracticeLeaderboard    []PracticeLeaderboardRow `json:"practiceLeaderboard"`
-	KudosGivenToday        bool                     `json:"kudosGivenToday"`
-	KudosTargetUserID      *int64                   `json:"kudosTargetUserId,omitempty"`
-	StationKudos           map[int64]int64          `json:"stationKudos"`
-	RedeemEnabled          bool                     `json:"redeemEnabled"`
-	RedeemAvailable        bool                     `json:"redeemAvailable"`
-	RedeemDailyLimit       int                      `json:"redeemDailyLimit"`
-	RedeemTodayCount       int                      `json:"redeemTodayCount"`
-	RedeemRemainingToday   int                      `json:"redeemRemainingToday"`
-	RedeemItems            []PointsRedeemItemConfig `json:"redeemItems"`
+	Day                  string                   `json:"day"`
+	WeekKey              string                   `json:"weekKey"`
+	Quests               []DailyQuestItem         `json:"quests"`
+	CompletedQuestCount  int                      `json:"completedQuestCount"`
+	TotalQuestCount      int                      `json:"totalQuestCount"`
+	MyPracticeBest       int                      `json:"myPracticeBest"`
+	MyPracticeWeekBest   int                      `json:"myPracticeWeekBest"`
+	PracticeLeaderboard  []PracticeLeaderboardRow `json:"practiceLeaderboard"`
+	KudosGivenToday      bool                     `json:"kudosGivenToday"`
+	KudosTargetUserID    *int64                   `json:"kudosTargetUserId,omitempty"`
+	StationKudos         map[int64]int64          `json:"stationKudos"`
+	RedeemEnabled        bool                     `json:"redeemEnabled"`
+	RedeemAvailable      bool                     `json:"redeemAvailable"`
+	RedeemDailyLimit     int                      `json:"redeemDailyLimit"`
+	RedeemTodayCount     int                      `json:"redeemTodayCount"`
+	RedeemRemainingToday int                      `json:"redeemRemainingToday"`
+	RedeemItems          []PointsRedeemItemConfig `json:"redeemItems"`
 }
 
 type QuestActionResponse struct {

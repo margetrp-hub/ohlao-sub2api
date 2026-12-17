@@ -119,7 +119,7 @@ func (s *AntigravityGatewayService) handleGeminiStreamingResponse(c *gin.Context
 	if upstreamResponseModelObserverFromContext(c) == nil {
 		beginUpstreamResponseModelObservation(c)
 	}
-	preDisconnected := isClientRequestCanceled(nil, c)
+	preDisconnected := isGinClientCanceled(c)
 	var flusher http.Flusher
 	if !preDisconnected {
 		c.Status(resp.StatusCode)
@@ -540,7 +540,7 @@ returnResponse:
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal response: %w", err)
 	}
-	preDisconnected := isClientRequestCanceled(nil, c)
+	preDisconnected := isGinClientCanceled(c)
 	if !preDisconnected {
 		c.Data(http.StatusOK, "application/json", respBody)
 	}
@@ -984,7 +984,7 @@ func (s *AntigravityGatewayService) handleClaudeStreamToNonStreaming(c *gin.Cont
 			return nil, err
 		}
 
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || isClientRequestCanceled(nil, c) {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || isGinClientCanceled(c) {
 			return nil, context.Canceled
 		}
 
@@ -1000,7 +1000,7 @@ func (s *AntigravityGatewayService) handleClaudeStreamToNonStreaming(c *gin.Cont
 
 		return nil, s.writeClaudeError(c, http.StatusBadGateway, errType, errMsg)
 	}
-	preDisconnected := isClientRequestCanceled(nil, c)
+	preDisconnected := isGinClientCanceled(c)
 	if !preDisconnected {
 		c.Data(http.StatusOK, "application/json", claudeResp)
 	}
@@ -1025,7 +1025,7 @@ func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context
 // 每读到一行上游 SSE 先交给 observeLine，由调用方记录它需要的上游信息。
 // opts 与非流式 antigravity.TransformGeminiToClaudeWithOptions 的选项含义相同；零值不改变输出。
 func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time.Time, originalModel string, cfg *config.Config, observeLine func(line string), opts antigravity.ResponseTransformOptions) (*antigravityStreamResult, error) {
-	preDisconnected := isClientRequestCanceled(nil, c)
+	preDisconnected := isGinClientCanceled(c)
 	var flusher http.Flusher
 	if !preDisconnected {
 		c.Header("Content-Type", "text/event-stream")

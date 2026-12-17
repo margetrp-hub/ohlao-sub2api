@@ -1935,10 +1935,6 @@ func (s *GeminiMessagesCompatService) recordGeminiNativeUpstreamError(c *gin.Con
 	return upstreamMsg
 }
 
-func sleepGeminiBackoff(attempt int) {
-	_ = sleepGeminiBackoffWithContext(nil, attempt)
-}
-
 func sleepGeminiBackoffWithContext(ctx context.Context, attempt int) bool {
 	delay := geminiRetryBaseDelay * time.Duration(1<<uint(attempt-1))
 	if delay > geminiRetryMaxDelay {
@@ -2230,7 +2226,7 @@ type geminiStreamResult struct {
 func (s *GeminiMessagesCompatService) handleNonStreamingResponse(c *gin.Context, resp *http.Response, originalModel string, renderWithAntigravity bool) (*ClaudeUsage, error) {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
-		if isClientRequestCanceled(nil, c) {
+		if isGinClientCanceled(c) {
 			return nil, context.Canceled
 		}
 		return nil, s.writeClaudeError(c, http.StatusBadGateway, "upstream_error", "Failed to read upstream response")
@@ -2238,7 +2234,7 @@ func (s *GeminiMessagesCompatService) handleNonStreamingResponse(c *gin.Context,
 
 	unwrappedBody, err := unwrapGeminiResponse(body)
 	if err != nil {
-		if isClientRequestCanceled(nil, c) {
+		if isGinClientCanceled(c) {
 			return nil, context.Canceled
 		}
 		return nil, s.writeClaudeError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
@@ -2265,14 +2261,14 @@ func (s *GeminiMessagesCompatService) handleNonStreamingResponse(c *gin.Context,
 
 	var geminiResp map[string]any
 	if err := json.Unmarshal(unwrappedBody, &geminiResp); err != nil {
-		if isClientRequestCanceled(nil, c) {
+		if isGinClientCanceled(c) {
 			return nil, context.Canceled
 		}
 		return nil, s.writeClaudeError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
 	}
 
 	claudeResp, usage := convertGeminiToClaudeMessage(geminiResp, originalModel, unwrappedBody, false)
-	if !isClientRequestCanceled(nil, c) {
+	if !isGinClientCanceled(c) {
 		c.JSON(http.StatusOK, claudeResp)
 	}
 
@@ -2331,7 +2327,7 @@ func (s *GeminiMessagesCompatService) handleStreamingResponseWithAntigravity(c *
 }
 
 func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, resp *http.Response, startTime time.Time, originalModel string) (*geminiStreamResult, error) {
-	clientDisconnect := isClientRequestCanceled(nil, c)
+	clientDisconnect := isGinClientCanceled(c)
 	var flusher http.Flusher
 	if clientDisconnect {
 		logger.LegacyPrintf("service.gemini_messages_compat", "[GeminiAPI] Client disconnected before first byte during messages stream, draining upstream silently for billing")
@@ -2718,17 +2714,9 @@ func (s *GeminiMessagesCompatService) handleStreamingResponse(c *gin.Context, re
 	return &geminiStreamResult{
 		usage:            &usage,
 		firstTokenMs:     firstTokenMs,
-		clientDisconnect: clientDisconnect || isClientRequestCanceled(nil, c),
+		clientDisconnect: clientDisconnect || isGinClientCanceled(c),
 		finished:         finishReason != "",
 	}, nil
-}
-
-func writeSSE(w io.Writer, event string, data any) {
-	if event != "" {
-		_, _ = fmt.Fprintf(w, "event: %s\n", event)
-	}
-	b, _ := json.Marshal(data)
-	_, _ = fmt.Fprintf(w, "data: %s\n\n", string(b))
 }
 
 func randomHex(nBytes int) string {
@@ -3063,7 +3051,7 @@ func (s *GeminiMessagesCompatService) handleNativeNonStreamingResponse(c *gin.Co
 
 	respBody, err := ReadUpstreamResponseBody(resp.Body, s.cfg, c, openAITooLargeError)
 	if err != nil {
-		if isClientRequestCanceled(nil, c) {
+		if isGinClientCanceled(c) {
 			return nil, context.Canceled
 		}
 		return nil, err
@@ -3087,7 +3075,7 @@ func (s *GeminiMessagesCompatService) handleNativeNonStreamingResponse(c *gin.Co
 		s.markGeminiEmptyResponse(c, account, false, upstreamRequestID)
 	}
 
-	if !isClientRequestCanceled(nil, c) {
+	if !isGinClientCanceled(c) {
 		responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 
 		contentType := resp.Header.Get("Content-Type")
@@ -3114,7 +3102,7 @@ func (s *GeminiMessagesCompatService) handleNativeStreamingResponse(c *gin.Conte
 		logger.LegacyPrintf("service.gemini_messages_compat", "[GeminiAPI] ====================================================")
 	}
 
-	clientDisconnect := isClientRequestCanceled(nil, c)
+	clientDisconnect := isGinClientCanceled(c)
 	var flusher http.Flusher
 	if clientDisconnect {
 		logger.LegacyPrintf("service.gemini_messages_compat", "[GeminiAPI] Client disconnected before first byte during native stream (account=%d), draining upstream silently for billing", account.ID)
@@ -3249,7 +3237,7 @@ func (s *GeminiMessagesCompatService) handleNativeStreamingResponse(c *gin.Conte
 	return &geminiNativeStreamResult{
 		usage:            usage,
 		firstTokenMs:     firstTokenMs,
-		clientDisconnect: clientDisconnect || isClientRequestCanceled(nil, c),
+		clientDisconnect: clientDisconnect || isGinClientCanceled(c),
 		finished:         finished,
 	}, nil
 }

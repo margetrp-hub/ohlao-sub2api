@@ -768,9 +768,10 @@ func (d inflightEstimateDeps) estimateOne(ctx context.Context, apiKey *APIKey, m
 	default:
 		if perRequestMode {
 			rate := textRate
-			if resolved.Mode == BillingModeImage {
+			switch resolved.Mode {
+			case BillingModeImage:
 				rate = imageRate
-			} else if resolved.Mode == BillingModeVideo {
+			case BillingModeVideo:
 				rate = videoRate
 			}
 			cost = maxPerRequestPrice(resolved) * float64(units) * rate

@@ -41,25 +41,25 @@ func (h *SubsiteAdminHandler) SetPaymentService(paymentService *service.PaymentS
 }
 
 type updateSubsiteBrandingRequest struct {
-	SiteName              *string  `json:"site_name"`
-	SiteSubtitle          *string  `json:"site_subtitle"`
-	LogoURL               *string  `json:"logo_url"`
-	ContactURL            *string  `json:"contact_url"`
-	FooterText            *string  `json:"footer_text"`
-	HomeTheme             *string  `json:"home_theme"`
-	HomeCustomURL         *string  `json:"home_custom_url"`
-	DefaultThemePalette   *string  `json:"default_theme_palette"`
-	DefaultThemeMode      *string  `json:"default_theme_mode"`
-	TicketMinBalance      *float64 `json:"ticket_min_balance"`
-	ModelPlazaDescription *string  `json:"model_plaza_description"`
+	SiteName                    *string  `json:"site_name"`
+	SiteSubtitle                *string  `json:"site_subtitle"`
+	LogoURL                     *string  `json:"logo_url"`
+	ContactURL                  *string  `json:"contact_url"`
+	FooterText                  *string  `json:"footer_text"`
+	HomeTheme                   *string  `json:"home_theme"`
+	HomeCustomURL               *string  `json:"home_custom_url"`
+	DefaultThemePalette         *string  `json:"default_theme_palette"`
+	DefaultThemeMode            *string  `json:"default_theme_mode"`
+	TicketMinBalance            *float64 `json:"ticket_min_balance"`
+	ModelPlazaDescription       *string  `json:"model_plaza_description"`
 	ShowMainAnnouncements       *bool    `json:"show_main_announcements"`
 	AutoFollowMainPriceIncrease *bool    `json:"auto_follow_main_price_increase"`
 	StudioEnabled               *bool    `json:"studio_enabled"`
-	GameEnabled           *bool    `json:"game_enabled"`
-	LoginMediaURL         *string  `json:"login_media_url"`
-	LoginMediaType        *string  `json:"login_media_type"`
-	PaymentMode           *string  `json:"payment_mode"`
-	ExternalPurchaseURL   *string  `json:"external_purchase_url"`
+	GameEnabled                 *bool    `json:"game_enabled"`
+	LoginMediaURL               *string  `json:"login_media_url"`
+	LoginMediaType              *string  `json:"login_media_type"`
+	PaymentMode                 *string  `json:"payment_mode"`
+	ExternalPurchaseURL         *string  `json:"external_purchase_url"`
 }
 
 type addSubsiteDomainRequest struct {
@@ -116,25 +116,25 @@ func (h *SubsiteAdminHandler) UpdateBranding(c *gin.Context) {
 		return
 	}
 	updated, err := h.subsiteService.UpdateOwnerBranding(c.Request.Context(), subsite, actorID, service.SubsiteBrandUpdateInput{
-		SiteName:              req.SiteName,
-		SiteSubtitle:          req.SiteSubtitle,
-		LogoURL:               req.LogoURL,
-		ContactURL:            req.ContactURL,
-		FooterText:            req.FooterText,
-		HomeTheme:             req.HomeTheme,
-		HomeCustomURL:         req.HomeCustomURL,
-		DefaultThemePalette:   req.DefaultThemePalette,
-		DefaultThemeMode:      req.DefaultThemeMode,
-		TicketMinBalance:      req.TicketMinBalance,
-		ModelPlazaDescription: req.ModelPlazaDescription,
+		SiteName:                    req.SiteName,
+		SiteSubtitle:                req.SiteSubtitle,
+		LogoURL:                     req.LogoURL,
+		ContactURL:                  req.ContactURL,
+		FooterText:                  req.FooterText,
+		HomeTheme:                   req.HomeTheme,
+		HomeCustomURL:               req.HomeCustomURL,
+		DefaultThemePalette:         req.DefaultThemePalette,
+		DefaultThemeMode:            req.DefaultThemeMode,
+		TicketMinBalance:            req.TicketMinBalance,
+		ModelPlazaDescription:       req.ModelPlazaDescription,
 		ShowMainAnnouncements:       req.ShowMainAnnouncements,
 		AutoFollowMainPriceIncrease: req.AutoFollowMainPriceIncrease,
 		StudioEnabled:               req.StudioEnabled,
-		GameEnabled:           req.GameEnabled,
-		LoginMediaURL:         req.LoginMediaURL,
-		LoginMediaType:        req.LoginMediaType,
-		PaymentMode:           req.PaymentMode,
-		ExternalPurchaseURL:   req.ExternalPurchaseURL,
+		GameEnabled:                 req.GameEnabled,
+		LoginMediaURL:               req.LoginMediaURL,
+		LoginMediaType:              req.LoginMediaType,
+		PaymentMode:                 req.PaymentMode,
+		ExternalPurchaseURL:         req.ExternalPurchaseURL,
 	}, ip.GetClientIP(c))
 	if err != nil {
 		response.ErrorFrom(c, err)

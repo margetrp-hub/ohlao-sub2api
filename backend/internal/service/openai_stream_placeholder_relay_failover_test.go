@@ -408,4 +408,3 @@ func TestOpenAIPassthroughStreamHJMNestedPlaceholdersThenResponseFailedFailsOver
 	require.True(t, errors.As(err, &failoverErr), "expected UpstreamFailoverError, got %T: %v", err, err)
 	require.True(t, failoverErr.ShouldRetryNextAccount())
 }
-

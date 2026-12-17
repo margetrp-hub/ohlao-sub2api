@@ -49,8 +49,8 @@ const (
 
 	// 单次请求跨多次 failover 切号的首字/响应头累计总预算上限（远低于客户端 599s 超时），
 	// 每次切号至少保留 30s 尝试窗口。
-	openAIFirstOutputTotalBudgetSeconds  = 360
-	openAIFirstOutputRetryFloorSeconds   = 30
+	openAIFirstOutputTotalBudgetSeconds = 360
+	openAIFirstOutputRetryFloorSeconds  = 30
 
 	openAIFirstOutputRequestBodyBytesContextKey = "openai_first_output_request_body_bytes"
 	openAIFirstOutputBudgetOriginContextKey     = "openai_first_output_budget_origin"

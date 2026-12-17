@@ -296,7 +296,7 @@ func TestBuildSelfOperatedAvailableChannel(t *testing.T) {
 
 	ch, ok := buildSelfOperatedAvailableChannel(groups, "zh-CN")
 	require.True(t, ok)
-	require.Equal(t, "分站自营通道", ch.Name)
+	require.Equal(t, "专属高速通道", ch.Name)
 	require.Len(t, ch.Platforms, 2)
 	require.Equal(t, service.PlatformAnthropic, ch.Platforms[0].Platform)
 	require.Equal(t, service.SubsiteFundingModeBonusOnly, ch.Platforms[0].Groups[0].SelfOperatedFundingMode)
@@ -308,5 +308,5 @@ func TestBuildSelfOperatedAvailableChannel(t *testing.T) {
 
 	chEn, ok := buildSelfOperatedAvailableChannel(groups, "en-US")
 	require.True(t, ok)
-	require.Equal(t, "Subsite Self-Operated Channels", chEn.Name)
+	require.Equal(t, "Dedicated High-Speed Channels", chEn.Name)
 }

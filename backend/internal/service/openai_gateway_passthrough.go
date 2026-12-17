@@ -2959,7 +2959,7 @@ func (s *OpenAIGatewayService) handlePassthroughSSEToJSON(resp *http.Response, c
 	bodyText := string(body)
 	terminalType, terminalPayload, terminalOK := extractOpenAISSETerminalEvent(bodyText)
 	if terminalOK && (terminalType == "response.failed" || terminalType == "error") {
-		if isClientRequestCanceled(nil, c) {
+		if isGinClientCanceled(c) {
 			usage := s.parseSSEUsageFromBody(bodyText)
 			return &openaiNonStreamingResultPassthrough{
 				OpenAIUsage: usage,
@@ -3018,8 +3018,8 @@ func (s *OpenAIGatewayService) handlePassthroughSSEToJSON(resp *http.Response, c
 		body = []byte(bodyText)
 	}
 
-	logOpenAISuccessMissingUsage(c.Request.Context(), c, account, resp, usage, terminalType, isClientRequestCanceled(nil, c))
-	if !isClientRequestCanceled(nil, c) {
+	logOpenAISuccessMissingUsage(c.Request.Context(), c, account, resp, usage, terminalType, isGinClientCanceled(c))
+	if !isGinClientCanceled(c) {
 		writeOpenAIPassthroughResponseHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 
 		contentType := "application/json; charset=utf-8"

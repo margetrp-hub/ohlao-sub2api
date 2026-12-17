@@ -434,10 +434,6 @@ func formatSubsiteRateOutOfRangeError(groupName string, minBaseRate, capBaseRate
 	)
 }
 
-func validateSubsiteMarkupRate(baseRate, maxMarkup, candidate float64) error {
-	return validateSubsiteMarkupRateWithCap(baseRate, baseRate, maxMarkup, candidate)
-}
-
 func validateSubsiteMarkupRateWithCap(minBaseRate, capBaseRate, maxMarkup, candidate float64) error {
 	if minBaseRate <= 0 || capBaseRate <= 0 || math.IsNaN(candidate) || math.IsInf(candidate, 0) {
 		return ErrSubsiteRateOutOfRange

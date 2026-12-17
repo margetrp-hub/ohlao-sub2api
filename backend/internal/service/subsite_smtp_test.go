@@ -400,10 +400,10 @@ func TestEmailServiceSubsiteSMTPPriorityIsolationAndFallback(t *testing.T) {
 		Event:          NotificationEmailEventBalanceRechargeSuccess,
 		Locale:         "zh",
 		Variables: map[string]string{
-			"amount":          "$10.00",
-			"new_balance":     "$20.00",
-			"order_no":        "ORD-001",
-			"payment_method":  "Alipay",
+			"amount":         "$10.00",
+			"new_balance":    "$20.00",
+			"order_no":       "ORD-001",
+			"payment_method": "Alipay",
 		},
 	})
 	require.NoError(t, err)
@@ -474,9 +474,9 @@ func TestSubsiteRedeemOnlyBlocksOrderAndControlsPublicSettings(t *testing.T) {
 
 	settingRepo := &smtpSubsiteSettingRepoStub{
 		values: map[string]string{
-			SettingPaymentEnabled:                "true",
-			SettingKeySiteName:                   "OH LAO",
-			SettingKeyPurchaseSubscriptionURL:    "https://main.example/shop",
+			SettingPaymentEnabled:                 "true",
+			SettingKeySiteName:                    "OH LAO",
+			SettingKeyPurchaseSubscriptionURL:     "https://main.example/shop",
 			SettingKeyBalanceLowNotifyRechargeURL: "https://main.example/",
 		},
 	}

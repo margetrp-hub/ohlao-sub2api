@@ -105,6 +105,7 @@ func TestBatchImagePublicService_Submit(t *testing.T) {
 			groupID: {
 				ID:                           groupID,
 				Platform:                     PlatformGemini,
+				Status:                       StatusActive,
 				RateMultiplier:               2.0,
 				AllowImageGeneration:         true,
 				AllowBatchImageGeneration:    true,
@@ -118,7 +119,8 @@ func TestBatchImagePublicService_Submit(t *testing.T) {
 
 		got, err := svc.Submit(ctx, BatchImageOwner{UserID: 11, APIKeyID: 22, GroupID: &groupID}, validBatchImageSubmitRequest(), "")
 		require.NoError(t, err)
-		require.InDelta(t, 0.25, got.EstimatedCost, 1e-12)
+		// P1-7：accountRate 仅落成本快照，不乘入用户售价与预扣金额。
+		require.InDelta(t, 0.2, got.EstimatedCost, 1e-12)
 
 		job := repo.jobs[got.ID]
 		require.InDelta(t, 0.25, job.BaseUnitPrice, 1e-12)
@@ -128,9 +130,9 @@ func TestBatchImagePublicService_Submit(t *testing.T) {
 		// 配置的 hold(0.6) < discount(0.8) 属于会导致结算死锁的脏数据，
 		// 快照时被钳制为 discount，保证 holdAmount >= 实际成本上限。
 		require.InDelta(t, 0.8, job.HoldMultiplier, 1e-12)
-		require.InDelta(t, 0.125, job.BillableUnitPrice, 1e-12)
-		require.InDelta(t, 0.125, job.HoldUnitPrice, 1e-12)
-		require.InDelta(t, 0.25, *job.HoldAmount, 1e-12)
+		require.InDelta(t, 0.1, job.BillableUnitPrice, 1e-12)
+		require.InDelta(t, 0.1, job.HoldUnitPrice, 1e-12)
+		require.InDelta(t, 0.2, *job.HoldAmount, 1e-12)
 	})
 
 	t.Run("uses configured group 1k image price for batch image base price", func(t *testing.T) {
@@ -141,6 +143,7 @@ func TestBatchImagePublicService_Submit(t *testing.T) {
 			groupID: {
 				ID:                           groupID,
 				Platform:                     PlatformGemini,
+				Status:                       StatusActive,
 				RateMultiplier:               1.0,
 				AllowImageGeneration:         true,
 				AllowBatchImageGeneration:    true,
@@ -515,6 +518,7 @@ func TestBatchImagePublicService_ListModels(t *testing.T) {
 			groupID: {
 				ID:                           groupID,
 				Platform:                     PlatformGemini,
+				Status:                       StatusActive,
 				RateMultiplier:               1,
 				AllowImageGeneration:         true,
 				AllowBatchImageGeneration:    true,

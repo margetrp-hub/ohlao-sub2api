@@ -244,11 +244,11 @@ func TestOL15_SelfOperatedHybridFeeStacksRebateAndRedeemOnlyZeroRebate(t *testin
 	rebate2 := 2.0
 	balFee4 := 0.04
 	hybridOnline := &Subsite{
-		ID:                      1,
-		Status:                  SubsiteStatusActive,
-		RebateMode:              SubsiteRebateModeHybrid,
+		ID:                         1,
+		Status:                     SubsiteStatusActive,
+		RebateMode:                 SubsiteRebateModeHybrid,
 		PaymentMode:                SubsitePaymentModePlatform,
-		InviteRebateRatePercent: &rebate2,
+		InviteRebateRatePercent:    &rebate2,
 		SelfOperatedBalanceFeeRate: &balFee4,
 	}
 	require.InDelta(t, 2.0, subSvc.EffectiveInviteRebateRatePercent(ctx, hybridOnline), 1e-9)

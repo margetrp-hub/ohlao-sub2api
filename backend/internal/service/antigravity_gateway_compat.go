@@ -632,7 +632,7 @@ func (s *AntigravityGatewayService) handleChatCompletionsNonStreamingFromAntigra
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
 	}
 	responsesResponse := apicompat.AnthropicToResponsesResponse(&anthropicResponse)
-	preDisconnected := isClientRequestCanceled(nil, c)
+	preDisconnected := isClientRequestCanceled(context.Background(), c)
 	if !preDisconnected {
 		c.JSON(http.StatusOK, apicompat.ResponsesToChatCompletions(responsesResponse, originalModel))
 	} else if result != nil {
@@ -655,7 +655,7 @@ func (s *AntigravityGatewayService) handleResponsesNonStreamingFromAntigravity(
 	if json.Unmarshal(claudeResponse, &anthropicResponse) != nil {
 		return nil, s.writeAntigravityCompatError(c, http.StatusBadGateway, "upstream_error", "Failed to parse upstream response")
 	}
-	preDisconnected := isClientRequestCanceled(nil, c)
+	preDisconnected := isClientRequestCanceled(context.Background(), c)
 	if !preDisconnected {
 		c.JSON(http.StatusOK, apicompat.AnthropicToResponsesResponse(&anthropicResponse))
 	} else if result != nil {

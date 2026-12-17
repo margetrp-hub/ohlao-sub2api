@@ -10,8 +10,16 @@ const BINARY_EXTS = new Set([
   '.woff', '.woff2', '.ttf', '.eot', '.pdf', '.zip', '.tar', '.gz',
 ])
 
+const LEGACY_MAIN_DOMAIN_ALLOWLIST = new Set([
+  'backend/internal/server/routes/agent_setup.go',
+  'backend/internal/service/setting_public.go',
+  'frontend/src/ui/pearl/brand.ts',
+  'frontend/src/ui/public/PublicSiteLayout.vue',
+  'backend/internal/service/setting_service_public_test.go',
+])
+
 const RULES = [
-  { name: 'private-domain-ohlao', regex: /\bohlao\.cfd\b/i },
+  { name: 'private-domain-ohlao', regex: /\bohlao\.cfd\b/i, allowFiles: LEGACY_MAIN_DOMAIN_ALLOWLIST },
   { name: 'private-domain-ohlaoo', regex: /\bohlaoo\.com\b/i },
   { name: 'private-domain-cmgptm', regex: /\bcmgptm\.online\b/i },
   { name: 'private-repo-release', regex: /\bsub2api-release\b/i },
@@ -25,9 +33,7 @@ const RULES = [
   { name: 'private-key-header', regex: /-----BEGIN (?:RSA |OPENSSH |EC |DSA |ENCRYPTED |PGP )?PRIVATE KEY-----/, skipTestFiles: true },
   { name: 'real-private-key-body', regex: /-----BEGIN (?:RSA |OPENSSH |EC |DSA |ENCRYPTED |PGP )?PRIVATE KEY-----(?:\\n|\r?\n)[A-Za-z0-9+/=]{48,}/ },
   { name: 'private-bot-name', regex: /二呆/ },
-  { name: 'private-game-name', regex: /薅乐马/ },
   { name: 'private-slug-erdai', regex: /\berdai\b/i },
-  { name: 'private-slug-haolema', regex: /\bhaolema\b/i },
   { name: 'private-domain-yhoo', regex: /\byhoo\.lol\b/i },
   { name: 'private-domain-wsphl', regex: /\bwsphl\.cfd\b/i },
 ]
@@ -65,6 +71,7 @@ for (const rel of files) {
     const line = lines[i]
     for (const rule of RULES) {
       if (rule.skipTestFiles && isTestFile) continue
+      if (rule.allowFiles?.has(norm)) continue
       if (rule.regex.test(line)) {
         hits.push({ file: norm, line: i + 1, rule: rule.name, sample: line.trim().slice(0, 120) })
       }

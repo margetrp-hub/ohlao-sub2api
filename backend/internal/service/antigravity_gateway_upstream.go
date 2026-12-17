@@ -260,7 +260,7 @@ func (s *AntigravityGatewayService) streamUpstreamResponse(c *gin.Context, resp 
 
 	flusher, _ := c.Writer.(http.Flusher)
 	cw := newAntigravityClientWriter(c.Writer, flusher, "antigravity upstream")
-	if isClientRequestCanceled(nil, c) {
+	if isGinClientCanceled(c) {
 		cw.markDisconnected()
 	}
 

@@ -41,24 +41,24 @@ const (
 )
 
 var (
-	ErrTeamDisabled          = infraerrors.Forbidden("TEAM_DISABLED", "enterprise team feature is currently disabled")
-	ErrTeamSelfApplyDisabled = infraerrors.Forbidden("TEAM_SELF_APPLY_DISABLED", "enterprise team self-application is disabled")
-	ErrTeamNotFound          = infraerrors.NotFound("TEAM_NOT_FOUND", "enterprise team not found")
-	ErrTeamForbidden         = infraerrors.Forbidden("TEAM_FORBIDDEN", "no permission to access or manage this team")
-	ErrTeamInvalidInput      = infraerrors.BadRequest("TEAM_INVALID_INPUT", "invalid enterprise team input")
-	ErrTeamAlreadyOwner      = infraerrors.Conflict("TEAM_ALREADY_OWNER", "user already owns an enterprise team")
-	ErrTeamAppPending        = infraerrors.Conflict("TEAM_APPLICATION_PENDING", "you already have a pending team application")
-	ErrTeamSubsiteConflict   = infraerrors.Forbidden("TEAM_SUBSITE_CONFLICT", "subsite accounts cannot open an enterprise team")
-	ErrTeamInsufficientFunds = infraerrors.BadRequest("TEAM_INSUFFICIENT_BALANCE", "insufficient balance to pay team setup fee")
-	ErrTeamMemberExists      = infraerrors.Conflict("TEAM_MEMBER_EXISTS", "user is already a member of this team")
-	ErrTeamMemberLimit       = infraerrors.BadRequest("TEAM_MEMBER_LIMIT", "team member count has reached the limit")
-	ErrTeamUserNotFound                 = infraerrors.NotFound("TEAM_USER_NOT_FOUND", "target user email not found")
-	ErrTeamAppNotFound                  = infraerrors.NotFound("TEAM_APP_NOT_FOUND", "team application not found")
-	ErrTeamAppAlreadyHandled            = infraerrors.BadRequest("TEAM_APP_ALREADY_HANDLED", "application has already been reviewed")
-	ErrTeamKeyLimit                     = infraerrors.BadRequest("TEAM_KEY_LIMIT", "member team API key limit reached")
-	ErrTeamMemberDailyQuotaExceeded     = infraerrors.TooManyRequests("TEAM_MEMBER_DAILY_QUOTA_EXCEEDED", "team member daily usage quota exceeded")
-	ErrTeamMemberMonthlyQuotaExceeded   = infraerrors.TooManyRequests("TEAM_MEMBER_MONTHLY_QUOTA_EXCEEDED", "team member monthly usage quota exceeded")
-	ErrTeamMemberDisabled               = infraerrors.Forbidden("TEAM_MEMBER_DISABLED", "enterprise team or member is inactive")
+	ErrTeamDisabled                   = infraerrors.Forbidden("TEAM_DISABLED", "enterprise team feature is currently disabled")
+	ErrTeamSelfApplyDisabled          = infraerrors.Forbidden("TEAM_SELF_APPLY_DISABLED", "enterprise team self-application is disabled")
+	ErrTeamNotFound                   = infraerrors.NotFound("TEAM_NOT_FOUND", "enterprise team not found")
+	ErrTeamForbidden                  = infraerrors.Forbidden("TEAM_FORBIDDEN", "no permission to access or manage this team")
+	ErrTeamInvalidInput               = infraerrors.BadRequest("TEAM_INVALID_INPUT", "invalid enterprise team input")
+	ErrTeamAlreadyOwner               = infraerrors.Conflict("TEAM_ALREADY_OWNER", "user already owns an enterprise team")
+	ErrTeamAppPending                 = infraerrors.Conflict("TEAM_APPLICATION_PENDING", "you already have a pending team application")
+	ErrTeamSubsiteConflict            = infraerrors.Forbidden("TEAM_SUBSITE_CONFLICT", "subsite accounts cannot open an enterprise team")
+	ErrTeamInsufficientFunds          = infraerrors.BadRequest("TEAM_INSUFFICIENT_BALANCE", "insufficient balance to pay team setup fee")
+	ErrTeamMemberExists               = infraerrors.Conflict("TEAM_MEMBER_EXISTS", "user is already a member of this team")
+	ErrTeamMemberLimit                = infraerrors.BadRequest("TEAM_MEMBER_LIMIT", "team member count has reached the limit")
+	ErrTeamUserNotFound               = infraerrors.NotFound("TEAM_USER_NOT_FOUND", "target user email not found")
+	ErrTeamAppNotFound                = infraerrors.NotFound("TEAM_APP_NOT_FOUND", "team application not found")
+	ErrTeamAppAlreadyHandled          = infraerrors.BadRequest("TEAM_APP_ALREADY_HANDLED", "application has already been reviewed")
+	ErrTeamKeyLimit                   = infraerrors.BadRequest("TEAM_KEY_LIMIT", "member team API key limit reached")
+	ErrTeamMemberDailyQuotaExceeded   = infraerrors.TooManyRequests("TEAM_MEMBER_DAILY_QUOTA_EXCEEDED", "team member daily usage quota exceeded")
+	ErrTeamMemberMonthlyQuotaExceeded = infraerrors.TooManyRequests("TEAM_MEMBER_MONTHLY_QUOTA_EXCEEDED", "team member monthly usage quota exceeded")
+	ErrTeamMemberDisabled             = infraerrors.Forbidden("TEAM_MEMBER_DISABLED", "enterprise team or member is inactive")
 )
 
 type EnterpriseTeam struct {
@@ -185,16 +185,16 @@ type TeamWorkspaceView struct {
 }
 
 type TeamUserSnapshot struct {
-	UserID              int64
-	Email               string
-	Balance             float64
-	TotalRecharged      float64
-	IsSubsiteUser       bool
-	IsSubsiteOwner      bool
+	UserID               int64
+	Email                string
+	Balance              float64
+	TotalRecharged       float64
+	IsSubsiteUser        bool
+	IsSubsiteOwner       bool
 	HasPendingSubsiteApp bool
-	IsTeamMember        bool
-	HasTeam             bool
-	HasPendingApp       bool
+	IsTeamMember         bool
+	HasTeam              bool
+	HasPendingApp        bool
 }
 
 type TeamMemberQuotaSnapshot struct {

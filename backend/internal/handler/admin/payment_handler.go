@@ -129,29 +129,29 @@ func (h *PaymentHandler) RetryFulfillment(c *gin.Context) {
 }
 
 type AdminPaymentOrderResult struct {
-	ID                  int64      `json:"id"`
-	UserID              int64      `json:"user_id"`
-	UserEmail           string     `json:"user_email,omitempty"`
-	UserName            string     `json:"user_name,omitempty"`
-	UserNotes           *string    `json:"user_notes,omitempty"`
-	Amount              float64    `json:"amount"`
-	PayAmount           float64    `json:"pay_amount"`
-	FeeRate             float64    `json:"fee_rate"`
-	BonusAmount         float64    `json:"bonus_amount"`
-	Currency            string     `json:"currency"`
-	RechargeCode        string     `json:"recharge_code,omitempty"`
-	OutTradeNo          string     `json:"out_trade_no"`
-	PaymentType         string     `json:"payment_type"`
-	PaymentTradeNo      string     `json:"payment_trade_no,omitempty"`
-	PayURL              *string    `json:"pay_url,omitempty"`
-	QRCode              *string    `json:"qr_code,omitempty"`
-	QRCodeImg           *string    `json:"qr_code_img,omitempty"`
-	OrderType           string     `json:"order_type"`
-	PlanID              *int64     `json:"plan_id,omitempty"`
-	SubscriptionGroupID *int64     `json:"subscription_group_id,omitempty"`
-	SubscriptionDays    *int       `json:"subscription_days,omitempty"`
-	ProviderInstanceID  *string    `json:"provider_instance_id,omitempty"`
-	ProviderKey         *string    `json:"provider_key,omitempty"`
+	ID                      int64      `json:"id"`
+	UserID                  int64      `json:"user_id"`
+	UserEmail               string     `json:"user_email,omitempty"`
+	UserName                string     `json:"user_name,omitempty"`
+	UserNotes               *string    `json:"user_notes,omitempty"`
+	Amount                  float64    `json:"amount"`
+	PayAmount               float64    `json:"pay_amount"`
+	FeeRate                 float64    `json:"fee_rate"`
+	BonusAmount             float64    `json:"bonus_amount"`
+	Currency                string     `json:"currency"`
+	RechargeCode            string     `json:"recharge_code,omitempty"`
+	OutTradeNo              string     `json:"out_trade_no"`
+	PaymentType             string     `json:"payment_type"`
+	PaymentTradeNo          string     `json:"payment_trade_no,omitempty"`
+	PayURL                  *string    `json:"pay_url,omitempty"`
+	QRCode                  *string    `json:"qr_code,omitempty"`
+	QRCodeImg               *string    `json:"qr_code_img,omitempty"`
+	OrderType               string     `json:"order_type"`
+	PlanID                  *int64     `json:"plan_id,omitempty"`
+	SubscriptionGroupID     *int64     `json:"subscription_group_id,omitempty"`
+	SubscriptionDays        *int       `json:"subscription_days,omitempty"`
+	ProviderInstanceID      *string    `json:"provider_instance_id,omitempty"`
+	ProviderKey             *string    `json:"provider_key,omitempty"`
 	Status                  string     `json:"status"`
 	RefundAmount            float64    `json:"refund_amount"`
 	RefundReason            *string    `json:"refund_reason,omitempty"`
@@ -198,10 +198,6 @@ func (h *PaymentHandler) loadAdminOrderRefundMetaMap(ctx context.Context, orders
 	return h.paymentService.GetOrderRefundMetaMap(ctx, ids)
 }
 
-func sanitizeAdminPaymentOrdersForResponse(orders []*dbent.PaymentOrder) []*AdminPaymentOrderResult {
-	return sanitizeAdminPaymentOrdersForResponseWithMeta(orders, nil)
-}
-
 func sanitizeAdminPaymentOrdersForResponseWithMeta(orders []*dbent.PaymentOrder, metaMap map[int64]*service.PaymentOrderRefundMeta) []*AdminPaymentOrderResult {
 	out := make([]*AdminPaymentOrderResult, 0, len(orders))
 	for _, order := range orders {
@@ -214,10 +210,6 @@ func sanitizeAdminPaymentOrdersForResponseWithMeta(orders []*dbent.PaymentOrder,
 		}
 	}
 	return out
-}
-
-func sanitizeAdminPaymentOrderForResponse(order *dbent.PaymentOrder) *AdminPaymentOrderResult {
-	return sanitizeAdminPaymentOrderForResponseWithMeta(order, nil)
 }
 
 func sanitizeAdminPaymentOrderForResponseWithMeta(order *dbent.PaymentOrder, meta *service.PaymentOrderRefundMeta) *AdminPaymentOrderResult {

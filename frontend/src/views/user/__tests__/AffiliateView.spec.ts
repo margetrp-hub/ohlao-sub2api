@@ -82,7 +82,7 @@ describe('AffiliateView', () => {
     expect(values[1].text()).toBe(inviteLink)
     expect(values[1].attributes('title')).toBe(inviteLink)
 
-    const copyButtons = wrapper.findAll('button').filter((button) =>
+    const copyButtons = wrapper.findAll('.pearl-affiliate-code-fields button').filter((button) =>
       ['affiliate.copyCode', 'affiliate.copyLink'].includes(button.text()),
     )
     expect(copyButtons).toHaveLength(2)

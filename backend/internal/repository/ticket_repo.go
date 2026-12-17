@@ -543,13 +543,11 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 			if filter.ExcludeCategory != "" {
 				statWhere = append(statWhere, fmt.Sprintf("st.category <> $%d", sIdx))
 				statArgs = append(statArgs, filter.ExcludeCategory)
-				sIdx++
 			}
 			unreadExpr = "COALESCE(SUM(CASE WHEN st.staff_unread AND st.handler_scope = 'subsite_owner' THEN 1 ELSE 0 END), 0)"
 		} else if filter.Scope == service.TicketHandlerScopeAdmin || filter.Scope == service.TicketHandlerScopeSubsiteOwner {
 			statWhere = append(statWhere, fmt.Sprintf("st.handler_scope = $%d", sIdx))
 			statArgs = append(statArgs, filter.Scope)
-			sIdx++
 		}
 		statSQL := ""
 		if len(statWhere) > 0 {

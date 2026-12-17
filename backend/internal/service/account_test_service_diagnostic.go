@@ -268,14 +268,13 @@ func createOpenAIDiagnosticResponsesPayload(modelID string, prompt string, isOAu
 func parseOpenAIResponsesDiagnosticStream(body io.Reader, startedAt time.Time, out *OpenAIDiagnosticResult) error {
 	reader := bufio.NewReader(body)
 	var textBuilder strings.Builder
-	seenCompleted := false
 
 	for {
 		line, err := reader.ReadString('\n')
 		if err != nil {
 			if err == io.EOF {
 				out.Text = textBuilder.String()
-				if seenCompleted || strings.TrimSpace(out.Text) != "" {
+				if strings.TrimSpace(out.Text) != "" {
 					return nil
 				}
 				return fmt.Errorf("stream ended before response.completed")
@@ -291,7 +290,7 @@ func parseOpenAIResponsesDiagnosticStream(body io.Reader, startedAt time.Time, o
 		jsonStr := sseDataPrefix.ReplaceAllString(line, "")
 		if jsonStr == "[DONE]" {
 			out.Text = textBuilder.String()
-			if seenCompleted || strings.TrimSpace(out.Text) != "" {
+			if strings.TrimSpace(out.Text) != "" {
 				return nil
 			}
 			return fmt.Errorf("stream ended before response.completed")
@@ -309,10 +308,9 @@ func parseOpenAIResponsesDiagnosticStream(body io.Reader, startedAt time.Time, o
 				if out.TTFTMs == 0 {
 					out.TTFTMs = time.Since(startedAt).Milliseconds()
 				}
-				textBuilder.WriteString(delta)
+				_, _ = textBuilder.WriteString(delta)
 			}
 		case "response.completed", "response.done":
-			seenCompleted = true
 			if respObj, ok := evt["response"].(map[string]any); ok {
 				if m, ok := respObj["model"].(string); ok && strings.TrimSpace(m) != "" {
 					out.ResponseModel = strings.TrimSpace(m)
@@ -327,7 +325,7 @@ func parseOpenAIResponsesDiagnosticStream(body io.Reader, startedAt time.Time, o
 				// 若 delta 缺失但 completed 带完整 output，做兜底提取
 				if textBuilder.Len() == 0 {
 					if fallbackText := extractResponsesOutputText(respObj); fallbackText != "" {
-						textBuilder.WriteString(fallbackText)
+						_, _ = textBuilder.WriteString(fallbackText)
 					}
 				}
 			}
@@ -409,7 +407,7 @@ func parseOpenAIChatCompletionsDiagnosticStream(body io.Reader, startedAt time.T
 						if out.TTFTMs == 0 {
 							out.TTFTMs = time.Since(startedAt).Milliseconds()
 						}
-						textBuilder.WriteString(content)
+						_, _ = textBuilder.WriteString(content)
 					}
 				}
 			}
@@ -438,7 +436,7 @@ func extractResponsesOutputText(respObj map[string]any) string {
 				continue
 			}
 			if txt, ok := cm["text"].(string); ok && txt != "" {
-				sb.WriteString(txt)
+				_, _ = sb.WriteString(txt)
 			}
 		}
 	}

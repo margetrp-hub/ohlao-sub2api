@@ -346,25 +346,25 @@ type SubsitePolicyUpdateInput struct {
 }
 
 type SubsiteBrandUpdateInput struct {
-	SiteName              *string
-	SiteSubtitle          *string
-	LogoURL               *string
-	ContactURL            *string
-	FooterText            *string
-	HomeTheme             *string
-	HomeCustomURL         *string
-	DefaultThemePalette   *string
-	DefaultThemeMode      *string
-	TicketMinBalance      *float64
-	ModelPlazaDescription *string
+	SiteName                    *string
+	SiteSubtitle                *string
+	LogoURL                     *string
+	ContactURL                  *string
+	FooterText                  *string
+	HomeTheme                   *string
+	HomeCustomURL               *string
+	DefaultThemePalette         *string
+	DefaultThemeMode            *string
+	TicketMinBalance            *float64
+	ModelPlazaDescription       *string
 	ShowMainAnnouncements       *bool
 	AutoFollowMainPriceIncrease *bool
 	StudioEnabled               *bool
-	GameEnabled           *bool
-	LoginMediaURL         *string
-	LoginMediaType        *string
-	PaymentMode           *string
-	ExternalPurchaseURL   *string
+	GameEnabled                 *bool
+	LoginMediaURL               *string
+	LoginMediaType              *string
+	PaymentMode                 *string
+	ExternalPurchaseURL         *string
 }
 
 const (

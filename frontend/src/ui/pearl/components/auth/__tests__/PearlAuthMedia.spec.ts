@@ -131,7 +131,8 @@ describe('Pearl authentication media', () => {
   })
 
   it('uses watermark-free subsite default image instead of main-site video on subsites', async () => {
-    ;(window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__ = { is_subsite: true }
+    const win = window as { __APP_CONFIG__?: Record<string, unknown> }
+    win.__APP_CONFIG__ = { is_subsite: true }
     const wrapper = await setup()
     expect(wrapper.find('video').exists()).toBe(false)
     expect(wrapper.get('.login-scene-poster').attributes('src')).toContain('subsite-default.webp')
@@ -139,7 +140,8 @@ describe('Pearl authentication media', () => {
   })
 
   it('renders custom subsite image or video and blocks svg urls', async () => {
-    ;(window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__ = {
+    const win = window as { __APP_CONFIG__?: Record<string, unknown> }
+    win.__APP_CONFIG__ = {
       is_subsite: true,
       subsite_login_media_url: 'https://cdn.example.com/custom-bg.png',
       subsite_login_media_type: 'image',

@@ -385,7 +385,7 @@ func (s *GatewayService) handleCCBufferedFromAnthropic(
 	streamStatus.readErr = scanner.Err()
 	if failure := streamStatus.failure(); failure != nil {
 		_ = resp.Body.Close()
-		if !isClientRequestCanceled(nil, c) {
+		if !isGinClientCanceled(c) {
 			writeGatewayCCError(c, http.StatusBadGateway, "server_error", failure.message)
 		}
 		return &ForwardResult{
@@ -394,12 +394,12 @@ func (s *GatewayService) handleCCBufferedFromAnthropic(
 			UpstreamResponseServiceTier:   observer.ServiceTier(),
 			RequestID:                     requestID, UpstreamHeaders: resp.Header, Usage: usage,
 			Model: originalModel, UpstreamModel: mappedModel, ReasoningEffort: reasoningEffort,
-			Duration: time.Since(startTime), ClientDisconnect: isClientRequestCanceled(nil, c),
+			Duration: time.Since(startTime), ClientDisconnect: isGinClientCanceled(c),
 		}, failure.err
 	}
 
 	if finalResp == nil {
-		if !isClientRequestCanceled(nil, c) {
+		if !isGinClientCanceled(c) {
 			writeGatewayCCError(c, http.StatusBadGateway, "server_error", "Upstream stream ended without a response")
 		}
 		return nil, fmt.Errorf("upstream stream ended without response")
@@ -408,7 +408,7 @@ func (s *GatewayService) handleCCBufferedFromAnthropic(
 	// Update usage from accumulated delta
 	normalizeAnthropicEventUsageForResponses(&apicompat.AnthropicStreamEvent{Message: finalResp}, usage)
 
-	if isClientRequestCanceled(nil, c) {
+	if isGinClientCanceled(c) {
 		return &ForwardResult{
 			UpstreamResponseModel:         observer.Model(),
 			UpstreamResponseModelConflict: observer.Conflict(),
@@ -475,7 +475,7 @@ func (s *GatewayService) handleCCStreamingFromAnthropic(
 	observer := beginUpstreamResponseModelObservation(c)
 	requestID := resp.Header.Get("x-request-id")
 
-	preDisconnected := isClientRequestCanceled(nil, c)
+	preDisconnected := isGinClientCanceled(c)
 	if !preDisconnected {
 		if s.responseHeaderFilter != nil {
 			responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)

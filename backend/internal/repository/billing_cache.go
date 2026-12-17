@@ -23,8 +23,8 @@ const (
 	subCacheInvalidateChannel    = "subscription:cache:invalidate"
 	subsiteCacheInvalidateChan   = "subsite:cache:invalidate"
 	billingCacheTTL              = 5 * time.Minute
-	billingCacheJitter        = 30 * time.Second
-	rateLimitCacheTTL         = 7 * 24 * time.Hour // 7 days matches the longest window
+	billingCacheJitter           = 30 * time.Second
+	rateLimitCacheTTL            = 7 * 24 * time.Hour // 7 days matches the longest window
 
 	// Rate limit window durations — must match service.RateLimitWindow* constants.
 	rateLimitWindow5h = 5 * time.Hour

@@ -837,9 +837,9 @@ func buildLogicConstraintProbe() dynamicProbeCase {
 		nonce,
 		names[2], names[0], names[3], names[1], // 故意打乱枚举顺序
 		names[2], names[0], names[2], names[0], // 3楼与1楼隔1层且3>1
-		names[3], names[2],                     // 4楼紧邻3楼上方 -> 强制确定 1=names[0], 3=names[2], 4=names[3], 2=names[1]
-		names[1],                               // 2楼不在1也不在4
-		names[0], 1,                            // 锚定1楼避免歧义
+		names[3], names[2], // 4楼紧邻3楼上方 -> 强制确定 1=names[0], 3=names[2], 4=names[3], 2=names[1]
+		names[1],    // 2楼不在1也不在4
+		names[0], 1, // 锚定1楼避免歧义
 		askFloor,
 	)
 
@@ -1046,7 +1046,7 @@ func extractAnswerTag(text string) string {
 	matches := answerTagRe.FindAllStringSubmatch(text, -1)
 	if len(matches) > 0 {
 		val := strings.TrimSpace(matches[len(matches)-1][1])
-		val = strings.Trim(val, " \t.`*\"'。.")
+		val = strings.Trim(val, " \t.`*\"'。")
 		return val
 	}
 	return lastNonEmptyLine(text)

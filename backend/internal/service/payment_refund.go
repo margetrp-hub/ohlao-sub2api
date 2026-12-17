@@ -291,8 +291,7 @@ func (s *PaymentService) RequestRefundWithAmount(ctx context.Context, oid, uid i
 	if math.IsNaN(requestedAmt) || math.IsInf(requestedAmt, 0) || requestedAmt < 0 {
 		return infraerrors.BadRequest("INVALID_AMOUNT", "invalid refund amount")
 	}
-	o, err := s.validateRefundRequest(ctx, oid, uid)
-	if err != nil {
+	if _, err := s.validateRefundRequest(ctx, oid, uid); err != nil {
 		return err
 	}
 	if err := s.ensureOrderNotInvoiceLocked(ctx, oid); err != nil {
@@ -315,7 +314,7 @@ func (s *PaymentService) RequestRefundWithAmount(ctx context.Context, oid, uid i
 	if err := s.lockPaymentOrderRowForUpdate(txCtx, txClient, oid); err != nil {
 		return fmt.Errorf("lock payment order for refund request: %w", err)
 	}
-	o, err = txClient.PaymentOrder.Get(txCtx, oid)
+	o, err := txClient.PaymentOrder.Get(txCtx, oid)
 	if err != nil {
 		return infraerrors.NotFound("NOT_FOUND", "order not found")
 	}

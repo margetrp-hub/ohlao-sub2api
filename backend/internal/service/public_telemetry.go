@@ -571,12 +571,12 @@ func isGoogleGeminiIncident(serviceName, desc string, products []struct {
 	Title string `json:"title"`
 }) bool {
 	var b strings.Builder
-	b.WriteString(strings.ToLower(serviceName))
-	b.WriteByte(' ')
-	b.WriteString(strings.ToLower(desc))
+	_, _ = b.WriteString(strings.ToLower(serviceName))
+	_ = b.WriteByte(' ')
+	_, _ = b.WriteString(strings.ToLower(desc))
 	for _, p := range products {
-		b.WriteByte(' ')
-		b.WriteString(strings.ToLower(p.Title))
+		_ = b.WriteByte(' ')
+		_, _ = b.WriteString(strings.ToLower(p.Title))
 	}
 	haystack := b.String()
 	for _, kw := range []string{"gemini", "vertex", "generative", "ai platform", "ai studio", "cloud ai"} {
@@ -695,7 +695,10 @@ func (s *PublicTelemetryService) GetOverview(ctx context.Context) (*PublicTeleme
 	if err != nil {
 		return nil, err
 	}
-	ov := v.(*PublicTelemetryOverview)
+	ov, ok := v.(*PublicTelemetryOverview)
+	if !ok {
+		return nil, fmt.Errorf("unexpected telemetry overview type %T", v)
+	}
 	copyVal := *ov
 	return &copyVal, nil
 }

@@ -2705,13 +2705,6 @@ type openAIWSTurnBillingAPIKeys struct {
 	lookupErrors map[int]error
 }
 
-// begin 在 BeforeTurn 重装利润门前调用：后续 turn 重取计费分组并按 turn 记下，
-// 返回换入该分组的上下文供本 turn 的利润门使用。
-func (k *openAIWSTurnBillingAPIKeys) begin(ctx context.Context, apiKeyService *service.APIKeyService, turn int, conn *service.APIKey) context.Context {
-	turnCtx, _, _ := k.beginWithLatest(ctx, apiKeyService, turn, conn)
-	return turnCtx
-}
-
 func (k *openAIWSTurnBillingAPIKeys) beginWithLatest(ctx context.Context, apiKeyService *service.APIKeyService, turn int, conn *service.APIKey) (context.Context, *service.APIKey, error) {
 	k.mu.Lock()
 	if existing, ok := k.keys[turn]; ok {
@@ -4010,7 +4003,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				// 同步预捕获（task 闭包由 worker 池异步执行，届时 mark 已清除）。
 				defer func() {
 					clearCyberPolicyAttemptState(c, !cyberBlockPendingAfterFailover)
-					if !(turn == 1 && isTurnFailover) {
+					if turn != 1 || !isTurnFailover {
 						turnInflight.releaseHold(turn)
 					}
 				}()
@@ -4979,10 +4972,6 @@ var openAIWSUserSlotWait = 60 * time.Second
 // acquired is false without an error when the wait timed out, the wait queue
 // is full or the connection context ended; callers close the connection with
 // StatusTryAgainLater as before.
-func (h *OpenAIGatewayHandler) acquireOpenAIWSUserSlot(ctx context.Context, subject middleware2.AuthSubject, apiKeyID int64) (func(), bool, error) {
-	return h.acquireOpenAIWSUserSlotWithLimit(ctx, subject, apiKeyID, 0)
-}
-
 func (h *OpenAIGatewayHandler) acquireOpenAIWSUserSlotWithLimit(ctx context.Context, subject middleware2.AuthSubject, apiKeyID int64, apiKeyMaxConcurrency int) (func(), bool, error) {
 	releaseFunc, err := h.concurrencyHelper.AcquireUserSlotForAPIKeyWithWaitAndLimit(ctx, subject.UserID, subject.Concurrency, apiKeyID, apiKeyMaxConcurrency, openAIWSUserSlotWait)
 	if err == nil {

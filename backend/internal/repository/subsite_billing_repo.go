@@ -960,7 +960,7 @@ func (r *subsiteRepository) thawCommissionsAtomic(ctx context.Context, subsiteID
 	if err != nil {
 		return 0, 0, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	due := make([]dueCommission, 0)
 	for rows.Next() {
