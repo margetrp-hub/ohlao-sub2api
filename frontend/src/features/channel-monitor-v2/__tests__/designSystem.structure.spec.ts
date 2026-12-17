@@ -100,7 +100,7 @@ describe('channel-monitor-v2 design system structure', () => {
     const src = read('views/admin/ChannelMonitorView.vue')
     expect(src).toContain('page-header')
     expect(src).toContain('page-title')
-    expect(src).toContain('class="tabs')
+    expect(src).toMatch(/class="[^"]*\btabs\b/)
     expect(src).toContain('tab-active')
     expect(src).toContain('MonitorSettingsPanel')
   })
