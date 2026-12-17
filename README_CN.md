@@ -4,9 +4,9 @@
 
 # OHLao Sub2API
 
-[![Go](https://img.shields.io/badge/Go-1.25+-00ADD8.svg)](https://go.dev/)
+[![Go](https://img.shields.io/badge/Go-1.27+-00ADD8.svg)](https://go.dev/)
 [![Vue](https://img.shields.io/badge/Vue-3.5+-4FC08D.svg)](https://vuejs.org/)
-[![Design: OHLao Craft UI](https://img.shields.io/badge/Design-OHLao_Craft_UI-111827.svg)](#这个分支新增了什么)
+[![Design: OHLao Craft UI v1.23](https://img.shields.io/badge/Design-OHLao_Craft_UI_v1.23-111827.svg)](#这个分支新增了什么)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)](https://www.postgresql.org/)
 [![Redis](https://img.shields.io/badge/Redis-7+-DC382D.svg)](https://redis.io/)
 [![License](https://img.shields.io/badge/License-LGPL--3.0-blue.svg)](LICENSE)
@@ -17,7 +17,7 @@
 
 本仓库当前已合并上游 **[`Wei-Shaw/sub2api`（`v0.2.29`）](https://github.com/Wei-Shaw/sub2api)**，并持续维护二开功能：**多租户分站白标、三方工单与发票抬头簿、企业团队共享池、独立计费隔离和 OHLao Craft UI**。
 
-[English](README.md) | 简体中文 | [部署手册](deploy/README.md) | [安全策略](.github/SECURITY.md)
+[English](README.md) | 简体中文 | [更新日志](CHANGELOG.md) | [部署手册](deploy/README.md) | [安全策略](.github/SECURITY.md)
 
 </div>
 
@@ -25,9 +25,10 @@
 
 ## 这个分支新增了什么
 
-1. **OHLao Craft UI 设计系统**
-   - Pearl 是共用的界面框架与外壳，当前提供 **8 种配色、明暗模式、装饰样式、字体与字号、紧凑/舒适密度**等外观选项。配色是同一界面框架中的选项，不代表独立应用壳。
-   - 管理端和账户工作台使用响应式布局，长列表按需加载；白标门户首页（`PaperGrid`）和交互式 API 文档（`/docs`）可读取站点设置。
+1. **OHLao Craft UI 设计系统（`AI-Design-System v1.23.0`）**
+   - Pearl 控制台提供 **4 套结构与材质真正差异化的精选主题**（`温润纸墨`、`液态玻璃`、`黑金奢曜`、`极简工程`）+ **6 颗独立点缀色** + **3 种字体 / 4 档字号 / 2 档密度**，顶栏统一 `[🎨] + [浅色 | 深色 | 跟随系统]` 三态切换。其中「黑金奢曜」在浅色模式下预览仍锁定曜石黑金并支持一键切入深色模式。
+   - **统一公共门户与交互文档**：`/catalog`（模型广场，含官方价 vs 折扣价对比表）、`/docs`（`1680px` 三栏宽屏文档 + 顶部 8 分类栏 + 右侧吸顶 TOC）、`/image`、`/video` 共用持久化 `PublicSiteLayout`（分段胶囊顶栏 + 当前页朱砂红点 + 实心 `控制台 ↗`），支持无刷新 SPA 切页与 Pinia 缓存。
+   - **单页业务中心与顶栏收口**：用户侧栏前五项收敛为 `充值/兑换 → 个人总览 → API 密钥 → 使用记录 → 模型中心`；新增 4 按钮统一切换的 **充值/兑换（`/purchase`）** 与 4 Tab **活动中心（`/activities`：每日签到 / 薅乐马大厅 / 邀请返利 / 返现记录）**；全站用户端与管理端页面操作按钮统一收拢至顶栏。
 
 2. **多租户分站白标系统（Subsite M1–M4）**
    - 支持普通用户在线申请开通分站、绑定独立自定义域名（附带 [`Caddyfile.subsite.example`](deploy/caddy/Caddyfile.subsite.example) 与 [`subsite-stream-sni-plan-b.conf.example`](deploy/nginx/subsite-stream-sni-plan-b.conf.example) 按需签发 TLS 证书）。
@@ -43,9 +44,17 @@
    - **个人余额 / 订阅套餐 / 企业团队 / 分站返佣**按各自规则独立结算，不跨轨叠加。
 
 5. **商业化运营增强**
-   - **六档累计消费会员折扣**（在请求受理与异步结算阶段完整保留折扣快照）、**分组级 UltraFast 倍率策略**、**模型广场实时比价**、**渠道健康监控 V2** 与站内每日签到积分账户。
+   - **六档累计消费会员折扣**（在请求受理与异步结算阶段完整保留折扣快照，侧栏直接展示专属等级徽章）、**分组级 UltraFast 倍率策略**、**模型广场实时比价**、**渠道健康监控 V2**，以及收编进「活动中心」的每日签到、积分兑换与外部账号绑定。
 
-6. **法币与 USDT（`EPUSDT`）零侵入支付对接**
+6. **内置纯 Go `AI 创作台` 与 `OH! 薅乐马`（分站感知 & 主题联动）**
+   - 单文件二进制内嵌 **[`image-agent-studio`](https://github.com/margetrp-hub/image-agent-studio)**（纯 Go `/studio-api` 进程内网关传输，可选锁定个人供应商）与 **[`sub2api-horse-arena`](https://github.com/margetrp-hub/sub2api-horse-arena)**（消费返积分、预算守门幸运转盘、分站级平台授权与站长开关）。
+   - 嵌入态均已去除重复品牌头、主题/语言开关与退出按钮，首帧即实时同步宿主 4 套结构主题的计算 CSS 变量；「AI 创作台」支持同源 `auth_token` 自动换取 `/studio-api/auth/embedded` 会话（刷新与全屏 `↗` 不回跳登录页），「薅乐马」积分入口直跳宿主「每日签到」Tab。
+
+7. **网关安全、缓存与快捷接入增强**
+   - 内置 **Base URL `/v1` 路径别名容错中间件**、**JSON 深度 DoS 防护**、**Anthropic usage 净化**、**SSRF `urlvalidator` 校验**与分站 `tls-ask` `EdgeSecret` 严格校验，并强化 OPS 观测与在途缓存上限。
+   - 集成 Prompt 缓存与流式修复、显式 `sticky_mode`（`session` / `turn` / `off`）、高倍率回退确认，以及 API 密钥页 `ohlao://connect` 与 `magpie://import` 快捷导入。
+
+8. **法币与 USDT（`EPUSDT`）零侵入支付对接**
    - 原生支持支付宝、微信支付、Stripe、Airwallex 与 EasyPay V1 协议（可搭配轻量 Go 支付宝经营码引擎如 `alimpay-go`）。
    - 通过后台 EasyPay 实例 `customMethods`（例如映射 `usdt_trc20` → `usdt.trc20`），即可零改动挂载独立容器部署的 **[`GMWalletApp/epusdt`](https://github.com/GMWalletApp/epusdt)**（AGPL-3.0 协议与本仓物理隔离，不污染主站进程与重启周期）。
 
@@ -80,16 +89,20 @@
 
 ## 本地源码构建
 
-环境要求：**Go 1.25+**、**Node.js 22+**、**pnpm 9+**。
+环境要求：**Go 1.27+**、**Node.js 22+**、**pnpm 9+**。
 
 ```bash
-# 1. 构建前端静态资源（产出至 backend/internal/web/dist）
+# 1. 构建主前端静态资源（产出至 backend/internal/web/dist）
 cd frontend
 pnpm install --frozen-lockfile
 pnpm run build
 
-# 2. 编译包含内嵌前端的单文件纯 Go 二进制
-cd ../backend
+# 2. 构建并嵌入 AI 创作台（/studio/）与 薅乐马（/game/）（必须在主前端构建之后执行）
+cd ..
+node scripts/build-embedded-apps.mjs
+
+# 3. 编译包含纯 Go Studio 运行时与内嵌前端的单文件二进制
+cd backend
 CGO_ENABLED=0 go build -tags embed -trimpath -o ../sub2api ./cmd/server
 ```
 
@@ -97,5 +110,5 @@ CGO_ENABLED=0 go build -tags embed -trimpath -o ../sub2api ./cmd/server
 
 ## 致谢与开源协议
 
-- 感谢上游项目 **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** 提供的稳定网关与账本底座（本仓基于 `v0.2.26` 继承上游提交历史演进）。
+- 感谢上游项目 **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** 提供的稳定网关与账本底座（本仓基于上游 `v0.2.29` 持续演进）。
 - 本项目遵循 **[GNU Lesser General Public License v3.0 (LGPL-3.0)](LICENSE)** 开源协议。
