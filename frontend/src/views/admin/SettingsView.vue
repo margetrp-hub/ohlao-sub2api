@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div class="pearl-settings min-w-0 w-full space-y-4">
-      <header class="pearl-section-heading"><h1>{{ t('admin.settings.title') }}</h1><span>{{ t(`admin.settings.tabs.${activeTab}`) }}</span></header>
+      <header v-if="!isHeaderDocked" class="pearl-section-heading"><h1>{{ t('admin.settings.title') }}</h1><span>{{ t(`admin.settings.tabs.${activeTab}`) }}</span></header>
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div
@@ -9128,6 +9128,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, defineAsyncComponent, onMounted, watch } from "vue";
+import { useWorkspaceHeaderSlot } from "@/ui/pearl/workspaceHeader";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
@@ -9281,6 +9282,12 @@ function resolveInitialSettingsTab(): SettingsTab {
   return q && validSettingsTabs.has(q) ? q : "general";
 }
 const activeTab = ref<SettingsTab>(resolveInitialSettingsTab());
+const { isDocked: isHeaderDocked } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t("admin.settings.title"),
+  count: t(`admin.settings.tabs.${activeTab.value}`),
+  hasActions: false,
+}));
 const backupTabMounted = ref(activeTab.value === "backup");
 const settingsTabs = [
   { key: "general" as SettingsTab, icon: "home" as const },

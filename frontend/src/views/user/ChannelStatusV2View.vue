@@ -10,18 +10,20 @@
       <section
         class="pearl-service-shell"
       >
-        <header class="pearl-service-header">
+        <header class="pearl-service-header" :class="{ 'is-docked': isHeaderDocked }">
           <div class="min-w-0">
-            <p class="pearl-service-eyebrow">CHANNEL HEALTH</p>
-            <h1 class="pearl-service-title inline-flex flex-wrap items-center gap-2.5">
-              <span>{{ t('nav.channelStatus') }}</span>
-              <PearlLiveBars
-                :bars="5"
-                speed="normal"
-                :tone="loadError ? 'warning' : 'accent'"
-              />
-            </h1>
-            <div class="page-description mt-1.5 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+            <template v-if="!isHeaderDocked">
+              <p class="pearl-service-eyebrow">CHANNEL HEALTH</p>
+              <h1 class="pearl-service-title inline-flex flex-wrap items-center gap-2.5">
+                <span>{{ t('nav.channelStatus') }}</span>
+                <PearlLiveBars
+                  :bars="5"
+                  speed="normal"
+                  :tone="loadError ? 'warning' : 'accent'"
+                />
+              </h1>
+            </template>
+            <div class="page-description flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400" :class="{ 'mt-1.5': !isHeaderDocked }">
               <span class="relative flex h-2 w-2 shrink-0">
                 <span
                   class="relative inline-flex h-2 w-2 rounded-full"
@@ -52,19 +54,21 @@
             </div>
           </div>
           <!-- OHLAO_CHANNEL_MONITOR_VIEW_BUTTON -->
-          <div class="pearl-service-actions">
-            <ChannelMonitorViewSwitch current="matrix" />
-            <button
-              class="btn btn-secondary btn-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg !p-0"
-              type="button"
-              :title="t('common.refresh')"
-              :aria-label="t('common.refresh')"
-              :disabled="loading"
-              @click="reload(false)"
-            >
-              <Icon name="refresh" size="sm" class="shrink-0" :class="loading ? 'animate-spin' : ''" />
-            </button>
-          </div>
+          <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+            <div class="pearl-service-actions">
+              <ChannelMonitorViewSwitch current="matrix" />
+              <button
+                class="btn btn-secondary btn-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg !p-0"
+                type="button"
+                :title="t('common.refresh')"
+                :aria-label="t('common.refresh')"
+                :disabled="loading"
+                @click="reload(false)"
+              >
+                <Icon name="refresh" size="sm" class="shrink-0" :class="loading ? 'animate-spin' : ''" />
+              </button>
+            </div>
+          </Teleport>
         </header>
 
         <!-- First-upgrade silent backfill: show until 30d product window is covered -->
@@ -486,6 +490,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -543,6 +548,11 @@ const authStore = useAuthStore()
 const appStore = useAppStore()
 const { t, te, locale } = useI18n()
 const isGuestView = computed(() => authStore.isAuthenticated === false)
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: !isGuestView.value,
+  title: t('nav.channelStatus'),
+  hasActions: true,
+}))
 const isAuthenticated = computed(() => !isGuestView.value)
 const isAdmin = computed(() => authStore.isAdmin)
 const apiMode = computed<api.MonitorApiMode>(() =>

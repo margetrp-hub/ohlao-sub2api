@@ -1,9 +1,11 @@
 <template>
   <AppLayout>
     <PearlUsageSurface class="composition-page space-y-4">
-      <header class="composition-section composition-wide usage-command-header">
-        <div class="usage-command-copy"><span class="pearl-usage-eyebrow">OPERATIONS / USAGE</span><h1>{{ t('usage.title') }}</h1></div>
-        <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" v-model:preset="datePreset" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
+      <header v-show="!isHeaderDocked" class="composition-section composition-wide usage-command-header">
+        <div v-if="!isHeaderDocked" class="usage-command-copy"><span class="pearl-usage-eyebrow">OPERATIONS / USAGE</span><h1>{{ t('usage.title') }}</h1></div>
+        <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+          <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" v-model:preset="datePreset" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
+        </Teleport>
       </header>
       <section class="pearl-usage-analytics composition-section" aria-label="使用记录分析">
         <PearlUsageMetrics :stats="usageStats" :loading="endpointStatsLoading" :error="statsError" admin @retry="loadStats(true)" />
@@ -158,6 +160,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { saveAs } from 'file-saver'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'; import { adminAPI } from '@/api/admin'; import { adminUsageAPI } from '@/api/admin/usage'
@@ -183,6 +186,11 @@ import Icon from '@/components/icons/Icon.vue'
 import type { AdminUsageLog, TrendDataPoint, ModelStat, GroupStat, EndpointStat, AdminUser } from '@/types'; import type { AdminUsageStatsResponse, AdminUsageQueryParams } from '@/api/admin/usage'
 
 const { t } = useI18n()
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t('usage.title'),
+  hasActions: true,
+}))
 const appStore = useAppStore()
 const statsError = ref(false)
 const modelStatsError = ref(false)

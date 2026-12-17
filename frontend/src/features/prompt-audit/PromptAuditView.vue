@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div class="composition-page pearl-governance mx-auto max-w-[1600px]" :class="activeTab === 'config' && draft ? 'pb-28' : 'pb-8'">
-      <header class="composition-section composition-wide mb-6 flex flex-wrap items-end justify-between gap-4">
+      <header v-if="!isHeaderDocked" class="composition-section composition-wide mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{{ t('nav.securityAudit') }}</p>
           <h1 class="mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{{ t('admin.promptAudit.title') }}</h1>
@@ -19,22 +19,24 @@
       </div>
 
       <template v-else>
-        <div class="composition-section mb-4" role="tablist" :aria-label="t('admin.promptAudit.title')">
-          <div class="tabs inline-flex">
-            <button
-              v-for="tab in pageTabs"
-              :key="tab.id"
-              type="button"
-              role="tab"
-              class="tab"
-              :class="{ 'tab-active': activeTab === tab.id }"
-              :aria-selected="activeTab === tab.id"
-              :data-test="`tab-${tab.id}`"
-              @click="activeTab = tab.id"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
+        <div v-show="!isHeaderDocked" class="composition-section mb-4" role="tablist" :aria-label="t('admin.promptAudit.title')">
+          <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+            <div class="pearl-header-tabs tabs inline-flex" role="tablist" :aria-label="t('admin.promptAudit.title')">
+              <button
+                v-for="tab in pageTabs"
+                :key="tab.id"
+                type="button"
+                role="tab"
+                class="tab"
+                :class="{ 'tab-active': activeTab === tab.id }"
+                :aria-selected="activeTab === tab.id"
+                :data-test="`tab-${tab.id}`"
+                @click="activeTab = tab.id"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+          </Teleport>
         </div>
 
         <section class="composition-section card px-4 sm:px-6 lg:px-8">
@@ -146,6 +148,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useAppStore } from '@/stores/app'
@@ -181,6 +184,12 @@ const pageTabs = computed(() => [
 ])
 const serverConfig = ref<PromptAuditDraft | null>(null)
 const draft = ref<PromptAuditDraft | null>(null)
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t('admin.promptAudit.title'),
+  count: draft.value ? `v${draft.value.config_version}` : null,
+  hasActions: true,
+}))
 const runtime = ref<PromptAuditRuntime | null>(null)
 const groups = ref<PromptAuditGroup[]>([])
 const events = reactive<PromptEventPage>({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })

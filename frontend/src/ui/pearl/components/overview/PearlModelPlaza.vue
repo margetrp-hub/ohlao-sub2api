@@ -1,12 +1,14 @@
 <template>
   <section ref="plazaRoot" class="pearl-model-plaza" :aria-busy="loading">
-    <header class="plaza-heading">
-      <div><p class="eyebrow">MODEL LIBRARY</p><h1 ref="pageTitle" tabindex="-1" class="inline-flex items-center gap-1.5">{{ selected ? selected.label : t('modelPlaza.title') }}<PearlHint align="left" title="透明计费公式" text="实际扣费 = 官方基准单价 × 所在分组倍率 × 个人/会员折扣；缓存命中 Token 按更低折后价实时结算。" label="查看计费倍率公式" /></h1></div>
-      <div class="plaza-heading-actions">
-      <button v-if="comparisonEntries.length" type="button" class="back-button comparison-jump" @click="focusComparison"><Layers3 :size="14" />比价 {{ comparisonEntries.length }}</button>
-      <button v-if="selected" ref="backButton" type="button" class="back-button" @click="backToPlatforms"><ArrowLeft :size="15" />全部平台</button>
-      <label v-else class="platform-search"><Search :size="15" /><input v-model="search" data-search-input type="search" placeholder="搜索平台、模型或分组 (/)" aria-label="搜索平台、模型或分组" /></label>
-      </div>
+    <header v-show="!isHeaderDocked" class="plaza-heading">
+      <div v-if="!isHeaderDocked"><p class="eyebrow">MODEL LIBRARY</p><h1 ref="pageTitle" tabindex="-1" class="inline-flex items-center gap-1.5">{{ selected ? selected.label : t('modelPlaza.title') }}<PearlHint align="left" title="透明计费公式" text="实际扣费 = 官方基准单价 × 所在分组倍率 × 个人/会员折扣；缓存命中 Token 按更低折后价实时结算。" label="查看计费倍率公式" /></h1></div>
+      <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+        <div class="plaza-heading-actions">
+        <button v-if="comparisonEntries.length" type="button" class="back-button comparison-jump" @click="focusComparison"><Layers3 :size="14" />比价 {{ comparisonEntries.length }}</button>
+        <button v-if="selected" ref="backButton" type="button" class="back-button" @click="backToPlatforms"><ArrowLeft :size="15" />全部平台</button>
+        <label v-else class="platform-search"><Search :size="15" /><input v-model="search" data-search-input type="search" placeholder="搜索平台、模型或分组 (/)" aria-label="搜索平台、模型或分组" /></label>
+        </div>
+      </Teleport>
     </header>
     <div v-if="response && (loading || error)" class="plaza-update-state" :role="error ? 'alert' : 'status'">
       <span>{{ t(error ? 'modelPlaza.loadFailed' : 'common.refreshing') }}</span>
@@ -85,6 +87,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { ArrowLeft, ArrowUpRight, ChevronRight, Layers3, RotateCw, Search, X } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
@@ -120,6 +123,11 @@ const pageTitle = ref<HTMLElement | null>(null)
 const allPlatforms = computed(() => modelPlatformGroups(props.response))
 const platforms = computed(() => modelPlatformGroups(props.response, search.value))
 const selected = computed(() => allPlatforms.value.find(platform => platform.key === selectedKey.value))
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: selected.value ? selected.value.label : t('modelPlaza.title'),
+  hasActions: true,
+}))
 const selectedResponse = computed(() => ({ description: props.response?.description ?? '', groups: selected.value?.groups ?? [] }))
 const descriptionHtml = computed(() => props.response?.description?.trim() ? DOMPurify.sanitize(marked.parse(props.response.description) as string) : '')
 function previewModelScore(name: string): number {

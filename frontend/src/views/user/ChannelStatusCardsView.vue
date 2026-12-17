@@ -30,10 +30,10 @@
       <section
         class="pearl-service-shell channel-monitor-cards-shell is-compact-shell"
       >
-        <header class="pearl-service-header channel-monitor-cards-toolbar">
+        <header class="pearl-service-header channel-monitor-cards-toolbar" :class="{ 'is-docked': isHeaderDocked }">
           <div class="toolbar-title-group min-w-0">
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <h1 class="pearl-service-title inline-flex flex-wrap items-center gap-2">
+              <h1 v-if="!isHeaderDocked" class="pearl-service-title inline-flex flex-wrap items-center gap-2">
                 <span>{{ t('nav.channelStatus') }}</span>
                 <PearlLiveBars
                   :bars="4"
@@ -62,61 +62,63 @@
           <!-- 游客公开态无全局顶栏，内嵌短小动态 AI 天气胶囊；登录态已常驻全站顶栏 -->
           <PearlWeatherBadge v-if="isGuestView" />
 
-          <div class="pearl-service-actions">
-            <div class="global-chart-switch" role="group" :aria-label="isZh ? '全局历史图表模式' : 'Global history chart mode'">
+          <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+            <div class="pearl-service-actions">
+              <div class="global-chart-switch" role="group" :aria-label="isZh ? '全局历史图表模式' : 'Global history chart mode'">
+                <button
+                  type="button"
+                  class="global-chart-btn"
+                  :class="{ 'is-active': globalChartMode === 'bars' }"
+                  @click="globalChartMode = 'bars'"
+                >
+                  {{ isZh ? '柱条' : 'Bars' }}
+                </button>
+                <button
+                  type="button"
+                  class="global-chart-btn"
+                  :class="{ 'is-active': globalChartMode === 'ttft' }"
+                  @click="globalChartMode = 'ttft'"
+                >
+                  TTFT
+                </button>
+                <button
+                  v-if="showThroughput"
+                  type="button"
+                  class="global-chart-btn"
+                  :class="{ 'is-active': globalChartMode === 'tps' }"
+                  @click="globalChartMode = 'tps'"
+                >
+                  TPS
+                </button>
+              </div>
               <button
                 type="button"
-                class="global-chart-btn"
-                :class="{ 'is-active': globalChartMode === 'bars' }"
-                @click="globalChartMode = 'bars'"
+                class="speed-probe-btn"
+                :disabled="speedProbing"
+                @click="handleRunSpeedProbe"
               >
-                {{ isZh ? '柱条' : 'Bars' }}
+                <span aria-hidden="true">⚡</span>
+                <span>
+                  {{
+                    speedProbing
+                      ? (isZh ? '测速中…' : 'Testing…')
+                      : (isZh ? '测测我的网速' : 'Ping Speed')
+                  }}
+                </span>
               </button>
+              <ChannelMonitorViewSwitch current="cards" />
               <button
                 type="button"
-                class="global-chart-btn"
-                :class="{ 'is-active': globalChartMode === 'ttft' }"
-                @click="globalChartMode = 'ttft'"
+                class="btn btn-secondary btn-icon inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg !p-0 disabled:opacity-50"
+                :title="t('common.refresh')"
+                :aria-label="t('common.refresh')"
+                :disabled="loading || refreshing"
+                @click="handleRefreshAll()"
               >
-                TTFT
-              </button>
-              <button
-                v-if="showThroughput"
-                type="button"
-                class="global-chart-btn"
-                :class="{ 'is-active': globalChartMode === 'tps' }"
-                @click="globalChartMode = 'tps'"
-              >
-                TPS
+                <Icon name="refresh" size="sm" class="shrink-0" :class="loading || refreshing ? 'animate-spin' : ''" />
               </button>
             </div>
-            <button
-              type="button"
-              class="speed-probe-btn"
-              :disabled="speedProbing"
-              @click="handleRunSpeedProbe"
-            >
-              <span aria-hidden="true">⚡</span>
-              <span>
-                {{
-                  speedProbing
-                    ? (isZh ? '测速中…' : 'Testing…')
-                    : (isZh ? '测测我的网速' : 'Ping Speed')
-                }}
-              </span>
-            </button>
-            <ChannelMonitorViewSwitch current="cards" />
-            <button
-              type="button"
-              class="btn btn-secondary btn-icon inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg !p-0 disabled:opacity-50"
-              :title="t('common.refresh')"
-              :aria-label="t('common.refresh')"
-              :disabled="loading || refreshing"
-              @click="handleRefreshAll()"
-            >
-              <Icon name="refresh" size="sm" class="shrink-0" :class="loading || refreshing ? 'animate-spin' : ''" />
-            </button>
-          </div>
+          </Teleport>
         </header>
 
         <!-- 一键真实 RTT 测速结果展开条（3 轮 /api/v1/public/telemetry/ping + 欧皇段位评级） -->
@@ -643,6 +645,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PublicSiteLayout from '@/ui/public/PublicSiteLayout.vue'
 import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurface.vue'
@@ -711,6 +714,11 @@ const PLATFORM_ORDER = ['openai', 'anthropic', 'gemini', 'grok', 'deepseek', 'ki
 
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: !isGuestView.value,
+  title: t('nav.channelStatus'),
+  hasActions: true,
+}))
 const authStore = useAuthStore()
 const { overview: telemetryOverview, refresh: refreshTelemetryOverview } = usePublicTelemetryHealth()
 

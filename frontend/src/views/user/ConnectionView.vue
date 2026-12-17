@@ -1,9 +1,11 @@
 <template>
   <AppLayout>
     <div class="connection-studio" data-composition="pearl">
-      <header class="connection-heading">
-        <div><p class="connection-eyebrow">{{ t('connection.eyebrow') }}</p><h1>{{ t('connection.title') }}</h1><p>{{ t('connection.intro') }}</p></div>
-        <RouterLink to="/model-plaza" class="connection-link"><Icon name="arrowLeft" size="sm" />{{ t('connection.back') }}</RouterLink>
+      <header v-show="!isHeaderDocked" class="connection-heading">
+        <div v-if="!isHeaderDocked"><p class="connection-eyebrow">{{ t('connection.eyebrow') }}</p><h1>{{ t('connection.title') }}</h1><p>{{ t('connection.intro') }}</p></div>
+        <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+          <RouterLink to="/model-plaza" class="connection-link"><Icon name="arrowLeft" size="sm" />{{ t('connection.back') }}</RouterLink>
+        </Teleport>
       </header>
       <div v-if="loading" role="status" class="pearl-breath-loader" :class="{ 'is-visible': showBreathLoader }" :aria-label="t('connection.loading')">
         <div class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></div>
@@ -131,6 +133,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
@@ -146,6 +149,11 @@ import type { ApiKey, Group, UsageLog } from '@/types'
 
 const UseKeyModal = defineAsyncComponent(() => import('@/components/keys/UseKeyModal.vue'))
 const { t, locale } = useI18n()
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t('connection.title'),
+  hasActions: true,
+}))
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const route = useRoute()
 const appStore = useAppStore()

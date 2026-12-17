@@ -2,59 +2,64 @@
   <AppLayout>
     <div class="composition-page w-full min-w-0 space-y-6 pb-8">
       <header
+        v-show="!isHeaderDocked"
         class="pearl-account-surface page-header mb-0 p-5 sm:p-6"
       >
-        <h1 class="page-title flex items-center gap-2 text-[22px] font-semibold tracking-tight text-[var(--text)]">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-            <Icon name="chart" size="sm" />
-          </span>
-          {{ t('admin.channelMonitor.title') }}
-        </h1>
-        <p class="page-description mt-1.5 text-xs text-[var(--muted)]">
-          {{
-            isV1Mode
-              ? t('channelMonitorV2.admin.descriptionV1')
-              : t('channelMonitorV2.admin.descriptionV2')
-          }}
-        </p>
+        <template v-if="!isHeaderDocked">
+          <h1 class="page-title flex items-center gap-2 text-[22px] font-semibold tracking-tight text-[var(--text)]">
+            <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <Icon name="chart" size="sm" />
+            </span>
+            {{ t('admin.channelMonitor.title') }}
+          </h1>
+          <p class="page-description mt-1.5 text-xs text-[var(--muted)]">
+            {{
+              isV1Mode
+                ? t('channelMonitorV2.admin.descriptionV1')
+                : t('channelMonitorV2.admin.descriptionV2')
+            }}
+          </p>
+        </template>
         <div class="mt-4 border-t border-gray-100 pt-4 dark:border-dark-700">
-          <div
-            class="tabs inline-flex w-full max-w-2xl flex-wrap sm:w-auto"
-            role="tablist"
-            :aria-label="t('channelMonitorV2.admin.tabAria')"
-          >
-            <button
-              type="button"
-              role="tab"
-              class="tab flex-1 sm:flex-none"
-              :class="adminMonitorTab === 'v2' ? 'tab-active' : ''"
-              :aria-selected="adminMonitorTab === 'v2'"
-              @click="selectMonitorTab('v2')"
+          <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+            <div
+              class="pearl-header-tabs tabs inline-flex w-full max-w-2xl flex-wrap sm:w-auto"
+              role="tablist"
+              :aria-label="t('channelMonitorV2.admin.tabAria')"
             >
-              {{ t('channelMonitorV2.admin.tabV2') }}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="tab inline-flex flex-1 items-center justify-center gap-1.5 sm:flex-none"
-              :class="adminMonitorTab === 'degrade' ? 'tab-active' : ''"
-              :aria-selected="adminMonitorTab === 'degrade'"
-              @click="selectMonitorTab('degrade')"
-            >
-              <Icon name="sparkles" size="xs" />
-              {{ isZh ? 'GPT 降智动态检测' : 'GPT Quality Probe' }}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="tab flex-1 sm:flex-none"
-              :class="adminMonitorTab === 'legacy' ? 'tab-active' : ''"
-              :aria-selected="adminMonitorTab === 'legacy'"
-              @click="selectMonitorTab('legacy')"
-            >
-              {{ isV1Mode ? t('channelMonitorV2.admin.tabV1Active') : t('channelMonitorV2.admin.tabV1History') }}
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                class="tab flex-1 sm:flex-none"
+                :class="adminMonitorTab === 'v2' ? 'tab-active' : ''"
+                :aria-selected="adminMonitorTab === 'v2'"
+                @click="selectMonitorTab('v2')"
+              >
+                {{ t('channelMonitorV2.admin.tabV2') }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="tab inline-flex flex-1 items-center justify-center gap-1.5 sm:flex-none"
+                :class="adminMonitorTab === 'degrade' ? 'tab-active' : ''"
+                :aria-selected="adminMonitorTab === 'degrade'"
+                @click="selectMonitorTab('degrade')"
+              >
+                <Icon name="sparkles" size="xs" />
+                {{ isZh ? 'GPT 降智动态检测' : 'GPT Quality Probe' }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="tab flex-1 sm:flex-none"
+                :class="adminMonitorTab === 'legacy' ? 'tab-active' : ''"
+                :aria-selected="adminMonitorTab === 'legacy'"
+                @click="selectMonitorTab('legacy')"
+              >
+                {{ isV1Mode ? t('channelMonitorV2.admin.tabV1Active') : t('channelMonitorV2.admin.tabV1History') }}
+              </button>
+            </div>
+          </Teleport>
         </div>
       </header>
 
@@ -185,6 +190,7 @@
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api/admin'
@@ -230,6 +236,11 @@ function resolveInitialMonitorTab(): AdminMonitorTab {
   return isChannelMonitorV1Mode() ? 'legacy' : 'v2'
 }
 const adminMonitorTab = ref<AdminMonitorTab>(resolveInitialMonitorTab())
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t('admin.channelMonitor.title'),
+  hasActions: true,
+}))
 
 function selectMonitorTab(tab: AdminMonitorTab) {
   adminMonitorTab.value = tab

@@ -1,13 +1,13 @@
 <template>
   <section class="pearl-admin-overview">
-    <header class="overview-heading">
-      <div class="overview-title-block">
+    <header v-show="!isDocked" class="overview-heading">
+      <div v-if="!isDocked" class="overview-title-block">
         <p class="eyebrow">OPERATIONS OVERVIEW</p>
         <h1>{{ t('admin.dashboard.title') }}</h1>
       </div>
       <div class="overview-heading-right">
         <span
-          v-if="snapshotAt || stats.stats_updated_at"
+          v-if="!isDocked && (snapshotAt || stats.stats_updated_at)"
           class="snapshot-time"
           :class="{ stale: snapshotError || stats.stats_stale }"
           :title="`当前范围的数据快照；汇总统计更新于 ${formatDate(stats.stats_updated_at)}`"
@@ -17,18 +17,20 @@
           <span v-if="snapshotError">· 刷新失败</span>
           <span v-else-if="stats.stats_stale">· 统计更新中</span>
         </span>
-        <nav class="ops-action-strip" aria-label="快捷运维状态">
-          <RouterLink to="/admin/accounts" class="ops-pill" :class="{ 'is-alert': (stats.error_accounts ?? 0) > 0 }">
-            <span class="pearl-live-dot" :class="{ 'is-danger': (stats.error_accounts ?? 0) > 0 }" aria-hidden="true" />
-            <span v-if="(stats.error_accounts ?? 0) > 0">{{ stats.error_accounts }} {{ isZh ? '个异常账号待处理' : 'error accounts' }}</span>
-            <span v-else>{{ isZh ? '账号池状态平稳' : 'Accounts healthy' }}</span>
-            <ArrowUpRight :size="12" />
-          </RouterLink>
-          <RouterLink to="/admin/account-health" class="ops-pill"><ShieldAlert :size="13" />{{ isZh ? '账号健康诊断' : 'Account Health' }}</RouterLink>
-          <RouterLink to="/admin/ops" class="ops-pill"><Activity :size="13" />{{ isZh ? 'OPS 实时监控' : 'OPS Monitor' }}</RouterLink>
-          <RouterLink to="/admin/groups" class="ops-pill"><Layers3 :size="13" />{{ isZh ? '分组与定价' : 'Groups & Pricing' }}</RouterLink>
-          <RouterLink v-if="showBatchImage" to="/batch-image" class="ops-pill"><Sparkles :size="13" />{{ t('admin.dashboard.batchImage') }}</RouterLink>
-        </nav>
+        <Teleport :to="actionsTarget || 'body'" :disabled="!isDocked">
+          <nav class="ops-action-strip" aria-label="快捷运维状态">
+            <RouterLink to="/admin/accounts" class="ops-pill" :class="{ 'is-alert': (stats.error_accounts ?? 0) > 0 }">
+              <span class="pearl-live-dot" :class="{ 'is-danger': (stats.error_accounts ?? 0) > 0 }" aria-hidden="true" />
+              <span v-if="(stats.error_accounts ?? 0) > 0">{{ stats.error_accounts }} {{ isZh ? '个异常账号待处理' : 'error accounts' }}</span>
+              <span v-else>{{ isZh ? '账号池状态平稳' : 'Accounts healthy' }}</span>
+              <ArrowUpRight :size="12" />
+            </RouterLink>
+            <RouterLink to="/admin/account-health" class="ops-pill"><ShieldAlert :size="13" />{{ isZh ? '账号健康诊断' : 'Account Health' }}</RouterLink>
+            <RouterLink to="/admin/ops" class="ops-pill"><Activity :size="13" />{{ isZh ? 'OPS 实时监控' : 'OPS Monitor' }}</RouterLink>
+            <RouterLink to="/admin/groups" class="ops-pill"><Layers3 :size="13" />{{ isZh ? '分组与定价' : 'Groups & Pricing' }}</RouterLink>
+            <RouterLink v-if="showBatchImage" to="/batch-image" class="ops-pill"><Sparkles :size="13" />{{ t('admin.dashboard.batchImage') }}</RouterLink>
+          </nav>
+        </Teleport>
       </div>
     </header>
     <div class="overview-grid pearl-stagger">
@@ -82,12 +84,18 @@ import { formatDate } from '@/utils/format'
 import { compactNumber } from '../usage/usageAnalytics'
 import { UiDitherCanvas } from '@ai-design-system/ui/effects'
 import { pearlPalette } from '@/ui/pearl/appearance'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import type { DashboardStats } from '@/types'
 
 const props = defineProps<{ stats: DashboardStats; snapshotAt?: string; snapshotError?: boolean; showBatchImage?: boolean; trendSpark?: number[] }>()
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const period = ref<'today' | 'total'>('today')
+const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t('admin.dashboard.title'),
+  hasActions: true,
+}))
 const canRenderCanvas = typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent || '')
 const PALETTE_DITHER_COLOR: Record<string, string> = {
   'black-gold': '#d6b879',

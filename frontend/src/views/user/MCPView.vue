@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <PearlSupportSurface>
-    <header class="pearl-service-heading"><div><p class="pearl-service-eyebrow">CONNECTED APPS</p><h1>{{ isZh ? 'MCP 接入' : 'MCP Access' }}</h1></div></header>
+    <header v-if="!isHeaderDocked" class="pearl-service-heading"><div><p class="pearl-service-eyebrow">CONNECTED APPS</p><h1>{{ isZh ? 'MCP 接入' : 'MCP Access' }}</h1></div></header>
     <div class="pearl-mcp-grid">
       <section class="card pearl-mcp-connection p-5 sm:p-6" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
         <div class="flex items-start gap-3">
@@ -100,6 +100,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { mcpAPI, type MCPGrant } from '@/api/mcp'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { Icon } from '@/components/icons'
@@ -112,6 +113,11 @@ import { formatDate } from '@/utils/format'
 
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const { isDocked: isHeaderDocked } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: isZh.value ? 'MCP 接入' : 'MCP Access',
+  hasActions: false,
+}))
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const endpoint = ref('')

@@ -1,8 +1,10 @@
 <template>
   <div class="pearl-workspace">
-    <header class="workspace-heading">
-      <div><p class="eyebrow">{{ t('workbench.title') }}</p><h1>{{ headline }}</h1></div>
-      <RouterLink :to="plazaEnabled ? '/keys/connect' : '/keys'" class="connect-action" data-pearl-action="primary"><Code2 :size="15" />{{ t(plazaEnabled ? 'workbench.connect' : 'workbench.manageKeys') }}<ArrowUpRight :size="14" /></RouterLink>
+    <header v-show="!isDocked" class="workspace-heading">
+      <div v-if="!isDocked"><p class="eyebrow">{{ t('workbench.title') }}</p><h1>{{ headline }}</h1></div>
+      <Teleport :to="actionsTarget || 'body'" :disabled="!isDocked">
+        <RouterLink :to="plazaEnabled ? '/keys/connect' : '/keys'" class="connect-action" data-pearl-action="primary"><Code2 :size="15" />{{ t(plazaEnabled ? 'workbench.connect' : 'workbench.manageKeys') }}<ArrowUpRight :size="14" /></RouterLink>
+      </Teleport>
     </header>
     <UiGlowBorder class="workspace-quickbar-glow" :duration="8">
       <div class="workspace-quickbar" data-pearl-spotlight>
@@ -170,6 +172,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import { listMyBonusLedger, listMyBonusWallets, type SubsiteBonusLedgerItem, type SubsiteBonusWalletView } from '@/api/subsiteAdmin'
 import { UiDitherCanvas, UiGlowBorder } from '@ai-design-system/ui/effects'
 import { pearlPalette } from '@/ui/pearl/appearance'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import type { UserDashboardStats } from '@/api/usage'
 import type { GroupPlatform, PlatformQuotaItem, UsageLog } from '@/types'
 
@@ -197,6 +200,11 @@ const headline = computed(() => {
   if (isZh.value) return name ? `${name}，欢迎回到工作台` : '开发者工作台'
   return name ? `Welcome back, ${name}` : 'Developer Workbench'
 })
+const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: headline.value,
+  hasActions: true,
+}))
 const gatewayBaseUrl = computed(() => {
   const configured = String(appStore.cachedPublicSettings?.api_base_url || appStore.apiBaseUrl || '').trim()
   if (configured) return `${configured.replace(/\/+$/, '').replace(/\/v1$/, '')}/v1`

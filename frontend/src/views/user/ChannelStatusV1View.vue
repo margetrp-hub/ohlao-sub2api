@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <PearlSupportSurface>
-    <header class="pearl-service-heading"><div><p class="pearl-service-eyebrow">CHANNEL HEALTH</p><h1>{{ t('nav.channelStatus') }}</h1></div></header>
+    <header v-if="!isHeaderDocked" class="pearl-service-heading"><div><p class="pearl-service-eyebrow">CHANNEL HEALTH</p><h1>{{ t('nav.channelStatus') }}</h1></div></header>
     <MonitorHero
       :overall-status="overallStatus"
       :interval-seconds="DEFAULT_INTERVAL_SECONDS"
@@ -34,6 +34,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import {
@@ -54,6 +55,11 @@ import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL } from '@/constants/channe
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 
 const { t } = useI18n()
+const { isDocked: isHeaderDocked } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t('nav.channelStatus'),
+  hasActions: false,
+}))
 const appStore = useAppStore()
 
 // ── State ──

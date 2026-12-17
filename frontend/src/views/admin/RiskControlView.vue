@@ -6,21 +6,23 @@
       </div>
 
       <template v-else>
-        <div class="composition-section flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
+        <div v-show="!isHeaderDocked" class="composition-section flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div v-if="!isHeaderDocked">
             <h1 class="text-[22px] font-semibold tracking-tight text-[var(--text)]">{{ t('admin.riskControl.title') }}</h1>
             <p class="mt-1 text-xs text-[var(--muted)]">{{ t('admin.riskControl.description') }}</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="btn btn-secondary inline-flex items-center gap-2" :disabled="statusLoading" @click="loadStatus(false)">
-              <Icon name="refresh" size="sm" :class="statusLoading ? 'animate-spin' : ''" />
-              {{ t('admin.riskControl.refreshStatus') }}
-            </button>
-            <button type="button" class="btn btn-primary inline-flex items-center gap-2" @click="openSettings">
-              <Icon name="cog" size="sm" />
-              {{ t('admin.riskControl.openSettings') }}
-            </button>
-          </div>
+          <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="btn btn-secondary inline-flex items-center gap-2" :disabled="statusLoading" @click="loadStatus(false)">
+                <Icon name="refresh" size="sm" :class="statusLoading ? 'animate-spin' : ''" />
+                {{ t('admin.riskControl.refreshStatus') }}
+              </button>
+              <button type="button" class="btn btn-primary inline-flex items-center gap-2" @click="openSettings">
+                <Icon name="cog" size="sm" />
+                {{ t('admin.riskControl.openSettings') }}
+              </button>
+            </div>
+          </Teleport>
         </div>
 
         <p class="composition-section composition-wide text-sm text-gray-600 dark:text-gray-300" data-test="active-audit-engine">
@@ -1183,6 +1185,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -1262,6 +1265,11 @@ const riskThresholdDefaults: Record<string, number> = {
 const riskThresholdCategories = Object.keys(riskThresholdDefaults)
 
 const { t } = useI18n()
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t('admin.riskControl.title'),
+  hasActions: true,
+}))
 const appStore = useAppStore()
 const defaultBlockMessage = () => t('admin.riskControl.defaultBlockMessage')
 

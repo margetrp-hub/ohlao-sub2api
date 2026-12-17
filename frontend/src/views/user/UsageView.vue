@@ -1,9 +1,15 @@
 <template>
   <AppLayout>
     <PearlUsageSurface class="composition-page usage-view space-y-4" :data-theme-surface="activeThemeId">
-      <header class="composition-section composition-wide usage-command-header">
-        <div class="usage-command-copy"><span class="pearl-usage-eyebrow">WORKSPACE / USAGE</span><h1>{{ t('usage.title') }}</h1><button type="button" class="usage-records-jump" aria-controls="usage-detail-records" @click="jumpToRecords">{{ t('usage.jumpToRecords') }} ↓</button></div>
-        <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" v-model:preset="datePreset" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
+      <header v-show="!isHeaderDocked" class="composition-section composition-wide usage-command-header">
+        <div v-if="!isHeaderDocked" class="usage-command-copy"><span class="pearl-usage-eyebrow">WORKSPACE / USAGE</span><h1>{{ t('usage.title') }}</h1><button type="button" class="usage-records-jump" aria-controls="usage-detail-records" @click="jumpToRecords">{{ t('usage.jumpToRecords') }} ↓</button></div>
+        <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+          <div class="usage-command-actions">
+            <button v-if="isHeaderDocked" type="button" class="usage-records-jump" aria-controls="usage-detail-records" @click="jumpToRecords">{{ t('usage.jumpToRecords') }} ↓</button>
+            <DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" v-model:preset="datePreset" @change="onDateRangeChange" />
+            <div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div>
+          </div>
+        </Teleport>
       </header>
       <section class="pearl-usage-analytics composition-section" aria-label="使用记录分析">
         <PearlUsageMetrics :stats="usageStats" :loading="endpointStatsLoading" :error="statsError" @retry="loadStats()" />
@@ -209,6 +215,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
@@ -244,6 +251,11 @@ import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 import { useUiTheme } from '@/theme/ui-theme-registry'
 
 const { t, locale } = useI18n()
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: t('usage.title'),
+  hasActions: true,
+}))
 const appStore = useAppStore()
 const statsError = ref(false)
 const modelStatsError = ref(false)

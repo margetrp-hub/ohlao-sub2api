@@ -2,6 +2,7 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import Select from '@/ui/pearl/components/primitives/PearlSelect.vue'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
@@ -55,6 +56,11 @@ const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
+const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: !props.fullscreen,
+  title: t('admin.ops.title'),
+  hasActions: true,
+}))
 const adminSettingsStore = useAdminSettingsStore()
 
 const realtimeWindow = ref<RealtimeWindow>('1min')
@@ -824,8 +830,8 @@ const latencyRows = computed(() => [
 
 <template>
   <section class="pearl-ops-overview" :class="{ 'is-fullscreen': fullscreen }" :aria-busy="loading">
-    <header class="po-heading">
-      <div class="po-title-block"><p class="po-eyebrow">OPERATIONS</p><div class="po-title-row"><h1>{{ t('admin.ops.title') }}</h1><p class="po-updated"><span class="po-status-dot" :class="{ 'is-loading': loading }" />{{ loading ? t('admin.ops.loadingText') : lastUpdated ? t('admin.ops.ready') : t('common.unknown') }}<span v-if="lastUpdated">· {{ lastUpdated.toLocaleTimeString() }}</span><span v-if="autoRefreshEnabled">{{ t('admin.ops.autoRefreshRemaining', { seconds: autoRefreshCountdown }) }}</span></p></div></div>
+    <header class="po-heading" :class="{ 'is-docked': isHeaderDocked }">
+      <div class="po-title-block"><p v-if="!isHeaderDocked" class="po-eyebrow">OPERATIONS</p><div class="po-title-row"><h1 v-if="!isHeaderDocked">{{ t('admin.ops.title') }}</h1><p class="po-updated"><span class="po-status-dot" :class="{ 'is-loading': loading }" />{{ loading ? t('admin.ops.loadingText') : lastUpdated ? t('admin.ops.ready') : t('common.unknown') }}<span v-if="lastUpdated">· {{ lastUpdated.toLocaleTimeString() }}</span><span v-if="autoRefreshEnabled">{{ t('admin.ops.autoRefreshRemaining', { seconds: autoRefreshCountdown }) }}</span></p></div></div>
       <div class="po-controls">
         <div v-if="!fullscreen" class="po-toolbar">
           <span class="po-filter-label"><ListFilter :size="15" />{{ t('common.filter') }}</span>
@@ -834,18 +840,20 @@ const latencyRows = computed(() => [
           <Select :model-value="timeRange" :options="timeRangeOptions" :aria-label="t('admin.ops.timeRange.custom')" @update:model-value="handleTimeRangeChange" />
           <span v-if="groupsFailed" class="po-inline-error">{{ t('common.loadFailed') }}<button type="button" @click="loadGroups">{{ t('common.retry') }}</button></span>
         </div>
-        <div class="po-actions">
-          <PearlTooltip :text="t('common.refresh')" side="bottom">
-            <button type="button" class="po-icon-button" :disabled="loading" :aria-label="t('common.refresh')" @click="handleToolbarRefresh"><RefreshCw :size="16" :class="{ 'po-spin': loading }" /></button>
-          </PearlTooltip>
-          <template v-if="!fullscreen">
-            <button type="button" class="po-button" @click="emit('openAlertRules')"><Bell :size="15" /><span>{{ t('admin.ops.alertRules.manage') }}</span></button>
-            <button type="button" class="po-button" @click="emit('openSettings')"><Settings2 :size="15" /><span>{{ t('common.settings') }}</span></button>
-          </template>
-          <PearlTooltip :text="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" side="bottom">
-            <button type="button" class="po-icon-button" :aria-label="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" @click="fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')"><Minimize2 v-if="fullscreen" :size="16" /><Maximize2 v-else :size="16" /></button>
-          </PearlTooltip>
-        </div>
+        <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
+          <div class="po-actions">
+            <PearlTooltip :text="t('common.refresh')" side="bottom">
+              <button type="button" class="po-icon-button" :disabled="loading" :aria-label="t('common.refresh')" @click="handleToolbarRefresh"><RefreshCw :size="16" :class="{ 'po-spin': loading }" /></button>
+            </PearlTooltip>
+            <template v-if="!fullscreen">
+              <button type="button" class="po-button" @click="emit('openAlertRules')"><Bell :size="15" /><span>{{ t('admin.ops.alertRules.manage') }}</span></button>
+              <button type="button" class="po-button" @click="emit('openSettings')"><Settings2 :size="15" /><span>{{ t('common.settings') }}</span></button>
+            </template>
+            <PearlTooltip :text="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" side="bottom">
+              <button type="button" class="po-icon-button" :aria-label="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" @click="fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')"><Minimize2 v-if="fullscreen" :size="16" /><Maximize2 v-else :size="16" /></button>
+            </PearlTooltip>
+          </div>
+        </Teleport>
       </div>
     </header>
 
