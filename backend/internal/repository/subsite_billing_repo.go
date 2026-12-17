@@ -254,7 +254,13 @@ func (r *subsiteRepository) SyncFixedSubsitePricesOnMainRateIncrease(
 	if groupID <= 0 || newMainRate <= oldMainRate+1e-9 {
 		return nil, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, `
 		WITH target AS (
 			SELECT sgc.subsite_id,
 			       sgc.rate_multiplier::float8 AS old_rate,
@@ -289,21 +295,25 @@ func (r *subsiteRepository) SyncFixedSubsitePricesOnMainRateIncrease(
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	var changes []service.SubsiteAutoPriceFollowChange
 	for rows.Next() {
 		var ch service.SubsiteAutoPriceFollowChange
 		if scanErr := rows.Scan(&ch.SubsiteID, &ch.OldRate, &ch.NewRate); scanErr != nil {
+			_ = rows.Close()
 			return nil, scanErr
 		}
 		changes = append(changes, ch)
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 	// Also shift per-user VIP group rates upward by the same floor delta so VIP users
 	// do not fall below the new platform wholesale floor and cause zero/negative spread.
-	_, _ = r.db.ExecContext(ctx, `
+	if _, err := tx.ExecContext(ctx, `
 		WITH target AS (
 			SELECT ugr.subsite_id,
 			       ugr.user_id,
@@ -334,7 +344,12 @@ func (r *subsiteRepository) SyncFixedSubsitePricesOnMainRateIncrease(
 		  AND ugr.user_id = calc.user_id
 		  AND ugr.group_id = $1
 		  AND ABS(ugr.rate_multiplier::float8 - calc.new_rate) > 1e-6
-	`, groupID, oldMainRate, newMainRate)
+	`, groupID, oldMainRate, newMainRate); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
 	return changes, nil
 }
 
@@ -346,7 +361,13 @@ func (r *subsiteRepository) SyncFixedSubsitePricesOnDistributionFloorIncrease(
 	if groupID <= 0 || newRawFloor <= oldRawFloor+1e-9 {
 		return nil, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, `
 		WITH target AS (
 			SELECT sgc.subsite_id,
 			       sgc.rate_multiplier::float8 AS old_rate,
@@ -380,19 +401,23 @@ func (r *subsiteRepository) SyncFixedSubsitePricesOnDistributionFloorIncrease(
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	var changes []service.SubsiteAutoPriceFollowChange
 	for rows.Next() {
 		var ch service.SubsiteAutoPriceFollowChange
 		if scanErr := rows.Scan(&ch.SubsiteID, &ch.OldRate, &ch.NewRate); scanErr != nil {
+			_ = rows.Close()
 			return nil, scanErr
 		}
 		changes = append(changes, ch)
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
 		return nil, err
 	}
-	_, _ = r.db.ExecContext(ctx, `
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `
 		WITH target AS (
 			SELECT ugr.subsite_id,
 			       ugr.user_id,
@@ -422,7 +447,12 @@ func (r *subsiteRepository) SyncFixedSubsitePricesOnDistributionFloorIncrease(
 		  AND ugr.user_id = calc.user_id
 		  AND ugr.group_id = $1
 		  AND ABS(ugr.rate_multiplier::float8 - calc.new_rate) > 1e-6
-	`, groupID, oldRawFloor, newRawFloor)
+	`, groupID, oldRawFloor, newRawFloor); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
 	return changes, nil
 }
 

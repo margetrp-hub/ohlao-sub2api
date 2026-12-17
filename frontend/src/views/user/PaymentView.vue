@@ -22,7 +22,11 @@
           <ArrowUpRight :size="13" class="pearl-checkout-tab-external-arrow" />
         </a>
       </div>
-      <RedeemPanel v-if="activeTab === 'redeem' && paymentPhase === 'select' && !selectedPlan" />
+      <RedeemPanel
+        v-if="activeTab === 'redeem' && paymentPhase === 'select' && !selectedPlan"
+        ref="redeemPanelRef"
+        :auto-focus="redeemAutoFocus"
+      />
       <div v-else-if="loading" class="pearl-checkout-loading pearl-breath-loader" :class="{ 'is-visible': showBreathLoader }" role="status" :aria-label="t('common.loading')">
         <div class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></div>
         <span>{{ t('common.loading') }}</span>
@@ -250,6 +254,8 @@ const submitting = ref(false)
 const errorMessage = ref('')
 const errorHintMessage = ref('')
 const activeTab = ref<'recharge' | 'subscription' | 'redeem'>('recharge')
+const redeemPanelRef = ref<{ focusCodeInput?: () => void } | null>(null)
+const redeemAutoFocus = ref(false)
 const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
@@ -484,6 +490,23 @@ const backupRechargeLinks = computed(() =>
 function selectTab(key: 'recharge' | 'subscription' | 'redeem') {
   activeTab.value = key
   if (key !== 'subscription') selectedPlan.value = null
+  if (key !== 'redeem') redeemAutoFocus.value = false
+}
+
+function focusRedeemCodeInput() {
+  redeemAutoFocus.value = true
+  void nextTick(() => {
+    if (activeTab.value === 'redeem' && paymentPhase.value === 'select' && !selectedPlan.value) {
+      redeemPanelRef.value?.focusCodeInput?.()
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => {
+          if (activeTab.value === 'redeem' && paymentPhase.value === 'select' && !selectedPlan.value) {
+            redeemPanelRef.value?.focusCodeInput?.()
+          }
+        })
+      }
+    }
+  })
 }
 
 // tab 列表随 checkout（balance_disabled）与订阅开关变化。当前 tab 不在列表里时收敛到第一个可用 billing tab，
@@ -496,17 +519,21 @@ watch(billingTabs, (available) => {
   if (leavingSubscription) selectedPlan.value = null
 })
 
-watch(() => route.query.tab, (tabQuery) => {
-  if (tabQuery === 'redeem' && redeemEnabled.value) {
-    activeTab.value = 'redeem'
-    selectedPlan.value = null
-  } else if (tabQuery === 'subscription' && subscriptionEnabled.value) {
-    activeTab.value = 'subscription'
-  } else if (tabQuery === 'recharge' && !checkout.value.balance_disabled) {
-    activeTab.value = 'recharge'
-    selectedPlan.value = null
-  }
-})
+watch(
+  () => [route.query.tab, route.query.focus] as const,
+  ([tabQuery, focusQuery]) => {
+    if (tabQuery === 'redeem' && redeemEnabled.value) {
+      selectTab('redeem')
+      if (focusQuery === 'code') {
+        focusRedeemCodeInput()
+      }
+    } else if (tabQuery === 'subscription' && subscriptionEnabled.value) {
+      selectTab('subscription')
+    } else if (tabQuery === 'recharge' && !checkout.value.balance_disabled) {
+      selectTab('recharge')
+    }
+  },
+)
 
 const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
@@ -1157,7 +1184,10 @@ async function loadCheckout() {
     // balance_disabled → the tabs watcher above moves activeTab to the subscription tab (when enabled).
     // Handle renewal navigation: ?tab=subscription&group=123 (ignored when subscriptions are disabled)
     if (route.query.tab === 'redeem' && redeemEnabled.value) {
-      activeTab.value = 'redeem'
+      selectTab('redeem')
+      if (route.query.focus === 'code') {
+        focusRedeemCodeInput()
+      }
     } else if (route.query.tab === 'subscription' && subscriptionEnabled.value) {
       activeTab.value = 'subscription'
       if (route.query.group) {
@@ -1191,15 +1221,19 @@ async function loadCheckout() {
 function onPaymentIntent(event: Event) {
   const detail = (event as CustomEvent<{ action?: string; amount?: number }>).detail
   if (detail?.action === 'select-amount' && typeof detail.amount === 'number' && detail.amount > 0) {
-    activeTab.value = 'recharge'
+    selectTab('recharge')
     amount.value = detail.amount
   } else if (detail?.action === 'focus-redeem' && redeemEnabled.value) {
-    activeTab.value = 'redeem'
+    selectTab('redeem')
+    focusRedeemCodeInput()
   }
 }
 onMounted(() => {
   if (route.query.tab === 'redeem' && redeemEnabled.value) {
-    activeTab.value = 'redeem'
+    selectTab('redeem')
+    if (route.query.focus === 'code') {
+      focusRedeemCodeInput()
+    }
   }
   void loadCheckout()
   window.addEventListener('pearl:intent', onPaymentIntent)

@@ -509,8 +509,24 @@ watch(activeIndex, async () => {
   listRef.value?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
 })
 
+let suppressCloseAutoFocus = false
+
+function runCommand(item?: CommandItem) {
+  if (!item) return
+  suppressCloseAutoFocus = true
+  item.run()
+}
+
+function onDialogCloseAutoFocus(event: Event) {
+  if (suppressCloseAutoFocus) {
+    event.preventDefault()
+    suppressCloseAutoFocus = false
+  }
+}
+
 watch(open, async isOpen => {
   if (!isOpen) return
+  suppressCloseAutoFocus = false
   query.value = ''
   activeIndex.value = 0
   showAllAppearance.value = false
@@ -539,7 +555,7 @@ function onPaletteKeydown(event: KeyboardEvent) {
     if (filtered.value.length) activeIndex.value = (activeIndex.value - 1 + filtered.value.length) % filtered.value.length
   } else if (event.key === 'Enter') {
     event.preventDefault()
-    filtered.value[activeIndex.value]?.run()
+    runCommand(filtered.value[activeIndex.value])
   }
 }
 </script>
@@ -548,7 +564,7 @@ function onPaletteKeydown(event: KeyboardEvent) {
   <DialogRoot v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="pearl-cmd-overlay" />
-      <DialogContent class="pearl-ui pearl-cmd-dialog" :aria-describedby="undefined">
+      <DialogContent class="pearl-ui pearl-cmd-dialog" :aria-describedby="undefined" @close-auto-focus="onDialogCloseAutoFocus">
         <DialogTitle class="sr-only">{{ isZh ? '快捷命令与页面跳转' : 'Quick command palette' }}</DialogTitle>
         <div class="pearl-cmd-input-row">
           <Search :size="16" class="pearl-cmd-search-icon" aria-hidden="true" />
@@ -582,7 +598,7 @@ function onPaletteKeydown(event: KeyboardEvent) {
               :aria-selected="entry.flatIndex === activeIndex"
               :data-active="entry.flatIndex === activeIndex || undefined"
               @mouseenter="activeIndex = entry.flatIndex"
-              @click="entry.item.run()"
+              @click="runCommand(entry.item)"
             >
               <span class="pearl-cmd-item-icon"><component :is="entry.item.icon" :size="16" /></span>
               <span class="pearl-cmd-item-copy">

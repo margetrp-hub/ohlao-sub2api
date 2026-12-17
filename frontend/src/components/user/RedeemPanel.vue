@@ -29,6 +29,7 @@
                 </div>
                 <input
                   id="code"
+                  ref="codeInputRef"
                   v-model="redeemCode"
                   type="text"
                   required
@@ -345,7 +346,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -355,6 +356,10 @@ import { listMyBonusWallets, type SubsiteBonusWalletView } from '@/api/subsiteAd
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
 
+const props = defineProps<{
+  autoFocus?: boolean
+}>()
+
 const { t } = useI18n()
 const authStore = useAuthStore()
 const appStore = useAppStore()
@@ -362,6 +367,7 @@ const subscriptionStore = useSubscriptionStore()
 
 const user = computed(() => authStore.user)
 
+const codeInputRef = ref<HTMLInputElement | null>(null)
 const redeemCode = ref('')
 const submitting = ref(false)
 const redeemResult = ref<{
@@ -512,11 +518,24 @@ const handleRedeem = async () => {
 
 function focusCodeInput() {
   void nextTick(() => {
-    const input = document.getElementById('code') as HTMLInputElement | null
+    const input = codeInputRef.value ?? (document.getElementById('code') as HTMLInputElement | null)
     input?.focus()
     input?.select()
   })
 }
+
+defineExpose({
+  focusCodeInput,
+})
+
+watch(
+  () => props.autoFocus,
+  (shouldFocus) => {
+    if (shouldFocus) {
+      focusCodeInput()
+    }
+  },
+)
 
 function onRedeemIntent(event: Event) {
   const detail = (event as CustomEvent<{ action?: string }>).detail
@@ -529,7 +548,9 @@ onMounted(async () => {
   fetchHistory()
   void loadBonusWallets()
   window.addEventListener('pearl:intent', onRedeemIntent)
-  if (typeof window !== 'undefined') {
+  if (props.autoFocus) {
+    focusCodeInput()
+  } else if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search)
     if (params.get('focus') === 'code') {
       focusCodeInput()

@@ -1058,4 +1058,67 @@ describe('PaymentView security and channel fee alignment', () => {
     expect(wrapper.find('.pearl-checkout-help-image').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('auto-focuses redeem input when entering redeem from command palette intent on /purchase', async () => {
+    getCheckoutInfo.mockResolvedValue(checkoutInfoFixture())
+    const focusCodeInput = vi.fn()
+    const wrapper = shallowMount(PaymentView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          PearlAccountPage: { template: '<div><slot /></div>' },
+          BaseDialog: true,
+          RedeemPanel: {
+            name: 'RedeemPanel',
+            props: ['autoFocus'],
+            setup() {
+              return { focusCodeInput }
+            },
+            template: '<div data-testid="redeem-panel" :data-auto-focus="String(Boolean(autoFocus))" />',
+          },
+        },
+      },
+    })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="redeem-panel"]').exists()).toBe(false)
+
+    window.dispatchEvent(new CustomEvent('pearl:intent', { detail: { action: 'focus-redeem' } }))
+    await flushPromises()
+
+    const panel = wrapper.find('[data-testid="redeem-panel"]')
+    expect(panel.exists()).toBe(true)
+    expect(panel.attributes('data-auto-focus')).toBe('true')
+    expect(focusCodeInput).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('auto-focuses redeem input when arriving via ?tab=redeem&focus=code query', async () => {
+    routeState.query = { tab: 'redeem', focus: 'code' }
+    getCheckoutInfo.mockResolvedValue(checkoutInfoFixture())
+    const focusCodeInput = vi.fn()
+    const wrapper = shallowMount(PaymentView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          PearlAccountPage: { template: '<div><slot /></div>' },
+          BaseDialog: true,
+          RedeemPanel: {
+            name: 'RedeemPanel',
+            props: ['autoFocus'],
+            setup() {
+              return { focusCodeInput }
+            },
+            template: '<div data-testid="redeem-panel" :data-auto-focus="String(Boolean(autoFocus))" />',
+          },
+        },
+      },
+    })
+    await flushPromises()
+
+    const panel = wrapper.find('[data-testid="redeem-panel"]')
+    expect(panel.exists()).toBe(true)
+    expect(panel.attributes('data-auto-focus')).toBe('true')
+    expect(focusCodeInput).toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })

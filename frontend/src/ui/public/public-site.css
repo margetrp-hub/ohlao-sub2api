@@ -470,11 +470,13 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
 .oh-site.oh-site-main-ql .oh-site-nav {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 11px;
+  gap: 2px;
+  height: 34px;
+  padding: 2px;
+  border-radius: 8px;
   border: 1px solid var(--ql-hairline-strong);
-  background: color-mix(in srgb, var(--ql-soft) 72%, var(--ql-panel));
+  background: var(--ql-panel);
+  box-shadow: var(--ql-shadow-sm);
   margin-inline: auto;
   margin-left: auto;
 }
@@ -483,16 +485,19 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 30px;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-height: 28px;
   padding: 0 11px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1;
   color: var(--ql-ink-soft);
   white-space: nowrap;
   box-shadow: none;
-  transition: color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+  transition: color 160ms ease, background-color 160ms ease;
 }
 
 .oh-site.oh-site-main-ql .oh-site-nav a::after {
@@ -501,24 +506,15 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
 
 .oh-site.oh-site-main-ql .oh-site-nav a:hover {
   color: var(--ql-ink);
-  background: color-mix(in srgb, var(--ql-panel) 78%, transparent);
+  background: var(--ql-soft);
 }
 
-.oh-site.oh-site-main-ql .oh-site-nav a.is-active {
-  color: var(--ql-ink);
-  background: var(--ql-panel);
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgb(23 24 22 / 0.1), inset 0 0 0 1px var(--ql-hairline-strong);
-}
-
-.oh-site.oh-site-main-ql .oh-site-nav a.is-active::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  flex: none;
-  background: var(--ql-signal);
-  box-shadow: 0 0 0 3px var(--ql-signal-soft);
+.oh-site.oh-site-main-ql .oh-site-nav a.is-active,
+.oh-site.oh-site-main-ql .oh-site-nav a.is-active:hover {
+  color: var(--ql-panel);
+  background: var(--ql-ink);
+  font-weight: 500;
+  box-shadow: none;
 }
 
 .oh-site.oh-site-main-ql .oh-site-header-actions {
@@ -537,13 +533,15 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
 .oh-site.oh-site-main-ql .ql-theme-switch,
 .oh-site.oh-site-main-ql .ql-lang-switch {
   display: inline-grid;
-  height: 30px;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding: 2px;
   border-radius: 8px;
   border: 1px solid var(--ql-hairline-strong);
   background: var(--ql-panel);
   color: var(--ql-ink-soft);
   box-shadow: var(--ql-shadow-sm);
-  overflow: hidden;
 }
 
 .oh-site.oh-site-main-ql .ql-theme-switch {
@@ -562,18 +560,14 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
   display: grid;
   place-items: center;
   min-width: 0;
+  height: 28px;
   padding: 0;
+  border-radius: 6px;
   color: var(--ql-ink-soft);
   background: transparent;
   border: 0;
-  border-right: 1px solid var(--ql-hairline);
   cursor: pointer;
   transition: color 160ms ease, background-color 160ms ease;
-}
-
-.oh-site.oh-site-main-ql .ql-theme-switch button:last-child,
-.oh-site.oh-site-main-ql .ql-lang-switch button:last-child {
-  border-right: 0;
 }
 
 .oh-site.oh-site-main-ql .ql-theme-switch button:hover,
@@ -583,7 +577,9 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
 }
 
 .oh-site.oh-site-main-ql .ql-theme-switch button.is-active,
-.oh-site.oh-site-main-ql .ql-lang-switch button.is-active {
+.oh-site.oh-site-main-ql .ql-lang-switch button.is-active,
+.oh-site.oh-site-main-ql .ql-theme-switch button.is-active:hover,
+.oh-site.oh-site-main-ql .ql-lang-switch button.is-active:hover {
   background: var(--ql-ink);
   color: var(--ql-panel);
 }
@@ -741,10 +737,13 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
     left: 0;
     right: 0;
     top: 100%;
+    height: auto;
     flex-direction: column;
     align-items: stretch;
     gap: 2px;
     padding: 12px clamp(20px, 4vw, 56px) 16px;
+    border: 0;
+    border-radius: 0;
     border-bottom: 1px solid var(--ql-hairline-strong);
     background: var(--ql-panel);
     box-shadow: var(--ql-shadow-card);
@@ -753,7 +752,10 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
     display: flex;
   }
   .oh-site.oh-site-main-ql .oh-site-nav a {
-    padding: 9px 0;
+    justify-content: flex-start;
+    height: auto;
+    min-height: 36px;
+    padding: 8px 12px;
   }
 }
 

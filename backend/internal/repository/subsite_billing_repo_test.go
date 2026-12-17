@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -251,5 +252,101 @@ func TestOL15_ConsumeFrozenCommissionLedgerTx_PreservesOtherUsersReversedAmount(
 	require.NoError(t, err)
 	require.InDelta(t, 14.0, consumed, 1e-9)
 	require.NoError(t, tx.Commit())
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestSyncFixedSubsitePricesOnMainRateIncrease_RollsBackOnUserRateError(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	repo := &subsiteRepository{db: db}
+	dbErr := errors.New("deadlock updating subsite_user_group_rates")
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("UPDATE subsite_group_configs sgc").
+		WithArgs(int64(10), 0.10, 0.12).
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id", "old_rate", "new_rate"}).
+			AddRow(int64(2), 0.15, 0.17))
+	mock.ExpectExec("UPDATE subsite_user_group_rates ugr").
+		WithArgs(int64(10), 0.10, 0.12).
+		WillReturnError(dbErr)
+	mock.ExpectRollback()
+
+	changes, err := repo.SyncFixedSubsitePricesOnMainRateIncrease(context.Background(), 10, 0.10, 0.12)
+	require.ErrorIs(t, err, dbErr)
+	require.Nil(t, changes)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestSyncFixedSubsitePricesOnMainRateIncrease_CommitsBothUpdatesAtomically(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	repo := &subsiteRepository{db: db}
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("UPDATE subsite_group_configs sgc").
+		WithArgs(int64(10), 0.10, 0.12).
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id", "old_rate", "new_rate"}).
+			AddRow(int64(2), 0.15, 0.17))
+	mock.ExpectExec("UPDATE subsite_user_group_rates ugr").
+		WithArgs(int64(10), 0.10, 0.12).
+		WillReturnResult(sqlmock.NewResult(0, 3))
+	mock.ExpectCommit()
+
+	changes, err := repo.SyncFixedSubsitePricesOnMainRateIncrease(context.Background(), 10, 0.10, 0.12)
+	require.NoError(t, err)
+	require.Len(t, changes, 1)
+	require.Equal(t, int64(2), changes[0].SubsiteID)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestSyncFixedSubsitePricesOnDistributionFloorIncrease_RollsBackOnUserRateError(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	repo := &subsiteRepository{db: db}
+	dbErr := errors.New("connection reset updating subsite_user_group_rates")
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("UPDATE subsite_group_configs sgc").
+		WithArgs(int64(10), 0.10, 0.15).
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id", "old_rate", "new_rate"}).
+			AddRow(int64(3), 0.14, 0.19))
+	mock.ExpectExec("UPDATE subsite_user_group_rates ugr").
+		WithArgs(int64(10), 0.10, 0.15).
+		WillReturnError(dbErr)
+	mock.ExpectRollback()
+
+	changes, err := repo.SyncFixedSubsitePricesOnDistributionFloorIncrease(context.Background(), 10, 0.10, 0.15)
+	require.ErrorIs(t, err, dbErr)
+	require.Nil(t, changes)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestSyncFixedSubsitePricesOnDistributionFloorIncrease_CommitsBothUpdatesAtomically(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+
+	repo := &subsiteRepository{db: db}
+
+	mock.ExpectBegin()
+	mock.ExpectQuery("UPDATE subsite_group_configs sgc").
+		WithArgs(int64(10), 0.10, 0.15).
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id", "old_rate", "new_rate"}).
+			AddRow(int64(3), 0.14, 0.19))
+	mock.ExpectExec("UPDATE subsite_user_group_rates ugr").
+		WithArgs(int64(10), 0.10, 0.15).
+		WillReturnResult(sqlmock.NewResult(0, 2))
+	mock.ExpectCommit()
+
+	changes, err := repo.SyncFixedSubsitePricesOnDistributionFloorIncrease(context.Background(), 10, 0.10, 0.15)
+	require.NoError(t, err)
+	require.Len(t, changes, 1)
+	require.Equal(t, int64(3), changes[0].SubsiteID)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
