@@ -348,12 +348,22 @@ const shouldUseFullReload = (href: string) => isStandaloneEntry(href) || isLegac
             <button type="button" :class="{ 'is-active': !isZh }" :aria-pressed="!isZh" @click="setMainLanguage('en')">EN</button>
           </div>
         </div>
-        <RouterLink class="oh-site-console oh-site-console-ghost" :to="consoleHref">
-          {{ auth.isAuthenticated ? (isZh ? '控制台' : 'Console') : (isZh ? '登录' : 'Sign in') }}
+        <RouterLink
+          v-if="auth.isAuthenticated"
+          class="oh-site-console oh-site-console-primary"
+          :to="consoleHref"
+        >
+          <span>{{ isZh ? '控制台' : 'Console' }}</span>
+          <ArrowUpRight :size="14" />
         </RouterLink>
-        <RouterLink v-if="!auth.isAuthenticated" class="oh-site-console-primary" to="/register">
-          {{ isZh ? '开始使用' : 'Get Started' }}
-        </RouterLink>
+        <template v-else>
+          <RouterLink class="oh-site-console oh-site-console-ghost" :to="consoleHref">
+            {{ isZh ? '登录' : 'Sign in' }}
+          </RouterLink>
+          <RouterLink class="oh-site-console-primary" to="/register">
+            {{ isZh ? '开始使用' : 'Get Started' }}
+          </RouterLink>
+        </template>
         <button
           class="oh-site-menu"
           :aria-expanded="menu"

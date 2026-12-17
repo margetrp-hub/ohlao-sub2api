@@ -14,7 +14,7 @@ body,
   overflow: hidden;
   background: var(--hlm-bg);
   color: var(--hlm-text);
-  font-family: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  font-family: var(--hlm-font-sans, "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   color-scheme: light;
@@ -106,6 +106,35 @@ button:disabled {
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.playfield-scene-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--hlm-text);
+}
+
+.playfield-scene-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--hlm-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hlm-primary) 18%, transparent);
+  flex-shrink: 0;
+}
+
+html[data-embedded="1"] .game-shell {
+  padding: 8px;
+  gap: 10px;
+}
+
+html[data-embedded="1"] .playfield-header {
+  min-height: 44px;
+  padding: 6px 12px;
 }
 
 .playfield-mark {

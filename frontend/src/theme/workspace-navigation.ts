@@ -110,7 +110,7 @@ export function workspaceForPath(path: string, admin: boolean): string {
     if (path.startsWith('/keys/') || ['/keys', '/available-channels', '/monitor', '/monitor/cards'].includes(path)) return 'access'
     if (['/purchase', '/redeem'].includes(path)) return 'purchase'
     if (['/subscriptions', '/orders', '/subsite-apply', '/tickets', '/team'].includes(path) || path === '/subsite-admin' || path.startsWith('/subsite-admin/')) return 'account'
-    if (path === '/activities/checkin' || path === '/activities/game' || path === '/activities/haolema' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
+    if (path === '/activities' || path === '/activities/checkin' || path === '/activities/game' || path === '/activities/haolema' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
     return path === '/profile' ? 'account' : 'applications'
   }
   if (['/admin/dashboard', '/admin/ops', '/admin/usage'].includes(path)) return 'overview'
@@ -145,6 +145,11 @@ export function activeWorkspaceItem(items: WorkspaceNavItem[], path: string, _vi
   if (path === '/redeem' && !items.some(item => item.path === '/redeem')) {
     const purchase = items.find(item => item.path === '/purchase')
     if (purchase) return purchase
+  }
+  const activityPaths = ['/activities/checkin', '/activities/game', '/activities/haolema', '/affiliate', '/affiliate/rebates']
+  if (activityPaths.includes(path) && !items.some(item => item.path === path)) {
+    const activityCenter = items.find(item => item.path === '/activities')
+    if (activityCenter) return activityCenter
   }
   return items.filter(item => {
     if (item.path === '/monitor/cards') return false
@@ -253,15 +258,21 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
 
   push('creation', creation)
 
-  // 活动中心（合并 每日签到 + 薅乐马中心 + 邀请返利 + 返现记录）
+  // 活动中心（存在统一 /activities 入口时合并为单个顶层按钮，内部 4 Tab 切换每日签到/薅乐马大厅/邀请返利/返现记录）
+  const hasUnifiedActivities = activitiesRaw.some(item => item.path === '/activities')
+  const activitySubPaths = new Set(['/activities/checkin', '/activities/game', '/activities/haolema', '/affiliate', '/affiliate/rebates'])
   const activityRank = (item: WorkspaceNavItem) => {
+    if (item.path === '/activities') return -1
     if (item.path === '/activities/checkin') return 0
     if (item.path === '/activities/game' || item.path === '/activities/haolema') return 1
     if (item.path === '/affiliate') return 2
     if (item.path === '/affiliate/rebates') return 3
     return 10
   }
-  const activitiesOrdered = [...activitiesRaw].sort((a, b) => activityRank(a) - activityRank(b))
+  const activitiesFiltered = hasUnifiedActivities
+    ? activitiesRaw.filter(item => !activitySubPaths.has(item.path))
+    : activitiesRaw
+  const activitiesOrdered = [...activitiesFiltered].sort((a, b) => activityRank(a) - activityRank(b))
   if (activitiesOrdered.length >= 2) {
     push('activities-menu', activitiesOrdered, isZh ? '活动中心' : 'Activity Center')
   } else {

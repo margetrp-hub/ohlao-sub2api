@@ -6,7 +6,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import { authorizeApplicationFrame } from '@/ui/pearl/lib/authorizedApplication'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const auth = useAuthStore()
 
 const frame = ref<HTMLIFrameElement | null>(null)
@@ -30,17 +30,86 @@ function resolveStudioTheme(): 'light' | 'dark' {
     : 'light'
 }
 
+function readHostStudioTokens(): Record<string, string> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return {}
+  const cs = window.getComputedStyle(document.documentElement)
+  const pick = (name: string) => cs.getPropertyValue(name).trim()
+  const tokens: Record<string, string> = {}
+  const bg = pick('--canvas')
+  const surface = pick('--surface')
+  const soft = pick('--surface-soft')
+  const border = pick('--border')
+  const text = pick('--text')
+  const muted = pick('--muted')
+  const accent = pick('--accent')
+  const onAccent = pick('--on-accent')
+  const accentSoft = pick('--accent-soft')
+  const radiusPanel = pick('--radius-panel')
+  const radiusCtrl = pick('--radius-control')
+  const fontSans = pick('--font-sans')
+  if (bg) {
+    tokens['--studio-bg'] = bg
+    tokens['--ias-bg'] = bg
+    tokens['--studio-stage-bg'] = bg
+  }
+  if (surface) {
+    tokens['--studio-surface'] = surface
+    tokens['--studio-surface-strong'] = surface
+    tokens['--ias-surface'] = surface
+  }
+  if (soft) {
+    tokens['--studio-surface-soft'] = soft
+    tokens['--studio-surface-hover'] = soft
+  }
+  if (border) {
+    tokens['--studio-border'] = border
+    tokens['--studio-border-strong'] = border
+    tokens['--ias-line'] = border
+  }
+  if (text) {
+    tokens['--studio-text'] = text
+    tokens['--studio-text-strong'] = text
+    tokens['--ias-ink'] = text
+  }
+  if (muted) {
+    tokens['--studio-muted'] = muted
+    tokens['--ias-copy'] = muted
+  }
+  if (accent) {
+    tokens['--studio-primary'] = accent
+    tokens['--studio-primary-strong'] = accent
+    tokens['--studio-cta-bg'] = accent
+    tokens['--studio-cta-hover'] = accent
+    tokens['--studio-accent'] = accent
+    tokens['--studio-info'] = accent
+    tokens['--ias-accent'] = accent
+  }
+  if (onAccent) tokens['--studio-on-primary'] = onAccent
+  if (accentSoft) tokens['--studio-accent-soft'] = accentSoft
+  if (radiusPanel) tokens['--studio-radius-panel'] = radiusPanel
+  if (radiusCtrl) tokens['--studio-radius-control'] = radiusCtrl
+  if (fontSans) tokens['--studio-font-sans'] = fontSans
+  return tokens
+}
+
 function syncStudioTheme(): void {
   const win = frame.value?.contentWindow
   if (!win) return
   const doc = document.documentElement
+  const scheme = resolveStudioTheme()
   win.postMessage(
     {
       type: 'ohlao:theme',
-      theme: resolveStudioTheme(),
-      palette: doc.getAttribute('data-palette') || 'liquid-glass',
-      scheme: resolveStudioTheme(),
+      theme: scheme,
+      palette: doc.getAttribute('data-palette') || 'vermilion',
+      design: doc.getAttribute('data-ui-design') || 'astryx',
+      pack: doc.getAttribute('data-ui-pack') || '',
+      decoration: doc.getAttribute('data-pearl-decoration') || doc.getAttribute('data-ui-decoration') || 'auto',
+      font: doc.getAttribute('data-pearl-font') || doc.getAttribute('data-ui-font') || 'geist',
+      locale: String(locale.value || 'zh-CN'),
+      scheme,
       embedded: true,
+      tokens: readHostStudioTokens(),
     },
     window.location.origin,
   )
@@ -51,6 +120,9 @@ function onFrameMessage(event: MessageEvent): void {
   const payload = event.data as { type?: string } | null
   if (payload?.type === 'ohlao:balance-updated') {
     void auth.refreshUser?.().catch(() => undefined)
+  } else if (payload?.type === 'ohlao:studio:auth-required') {
+    status.value = 'failed'
+    error.value = t('admin.settings.features.studioGame.authFailed')
   }
 }
 
@@ -104,9 +176,23 @@ onMounted(() => {
   themeObserver = new MutationObserver(syncStudioTheme)
   themeObserver.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme', 'class', 'data-ui-theme', 'data-palette'],
+    attributeFilter: [
+      'data-theme',
+      'class',
+      'data-ui-theme',
+      'data-ui-design',
+      'data-ui-pack',
+      'data-palette',
+      'data-pearl-decoration',
+      'data-ui-decoration',
+      'data-pearl-font',
+      'data-ui-font',
+      'style',
+    ],
   })
 })
+
+watch(() => locale.value, syncStudioTheme)
 
 watch(() => auth.user?.id, openStudio, { immediate: true })
 onBeforeUnmount(() => {
@@ -191,9 +277,10 @@ onBeforeUnmount(() => {
 .studio-frame-wrap {
   position: relative;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-panel, 14px);
   border: 1px solid var(--border);
   background: var(--surface);
+  box-shadow: var(--panel-shadow);
 }
 .studio-floating-status {
   position: absolute;

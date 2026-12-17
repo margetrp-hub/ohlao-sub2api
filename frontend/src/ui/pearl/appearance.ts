@@ -409,8 +409,12 @@ function applyAppearance() {
   }
   root.dataset.pearlFont = pearlFont.value
   const family = pearlFontFamilies[pearlFont.value]
+  const displayFamily =
+    pearlDesign.value === 'astryx' && pearlFont.value !== 'plex-mono'
+      ? pearlFontFamilies['noto-serif']
+      : family
   root.style.setProperty('--font-sans', family)
-  root.style.setProperty('--font-display', family)
+  root.style.setProperty('--font-display', displayFamily)
   syncDocumentColorSchemeMeta(pearlDark.value, hasExplicitThemeOverride())
 }
 

@@ -27,6 +27,7 @@ import {
 import {
   bootstrapRuntime,
   listenHostTheme,
+  navigateHostTab,
   notifyHostBalanceUpdated,
 } from "./core/runtime";
 import { soundEngine } from "./core/sound";
@@ -164,6 +165,15 @@ function openWheelModal(): void {
 
 let bossEggClaiming = false;
 
+function openPointsDestination(): void {
+  if (boot.embedded) {
+    navigateHostTab("checkin");
+    return;
+  }
+  store.setState({ wheelOpen: false, pointsDrawerOpen: true });
+  void refreshPoints();
+}
+
 function switchTab(next: Exclude<AppTab, "lottery">): void {
   soundEngine.playClick();
   if (store.getState().activeTab !== next) {
@@ -215,10 +225,7 @@ const officeView = new OfficeView(officePane, {
   },
   onNavigateTab: (tab) => switchTab(tab),
   onOpenWheel: () => openWheelModal(),
-  onOpenPoints: () => {
-    store.setState({ pointsDrawerOpen: true });
-    void refreshPoints();
-  },
+  onOpenPoints: () => openPointsDestination(),
 });
 
 const workstationView = new WorkstationView(workstationPane, {
@@ -258,10 +265,7 @@ const lotteryView = new LotteryView(lotteryMount, {
       return null;
     }
   },
-  onOpenPoints: () => {
-    store.setState({ wheelOpen: false, pointsDrawerOpen: true });
-    void refreshPoints();
-  },
+  onOpenPoints: () => openPointsDestination(),
   onClose: () => store.setState({ wheelOpen: false }),
   onRedeem: async (itemId) => {
     store.setState({ redeemBusyId: itemId, lotteryError: "" });
@@ -293,6 +297,10 @@ const topNav = new TopNav(navMount, {
   onOpenWheel: () => openWheelModal(),
   onTogglePoints: () => {
     soundEngine.playClick();
+    if (boot.embedded) {
+      navigateHostTab("checkin");
+      return;
+    }
     const open = !store.getState().pointsDrawerOpen;
     store.setState({ pointsDrawerOpen: open });
     if (open) void refreshPoints();
@@ -334,8 +342,7 @@ const sidebar = new RankingSidebar(sidebarMount, {
   onOpenWheel: () => openWheelModal(),
   onOpenPoints: () => {
     soundEngine.playClick();
-    store.setState({ pointsDrawerOpen: true });
-    void refreshPoints();
+    openPointsDestination();
   },
   onQuickCheckin: () => {
     soundEngine.playClick();
@@ -399,14 +406,22 @@ store.subscribe((state) => {
   if (state.activeTab === "workstation") workstationView.render(state);
 });
 
-listenHostTheme((theme, palette) => {
-  const cur = store.getState();
-  store.setState({
-    theme,
-    palette: palette ?? cur.palette,
-    themeRevision: cur.themeRevision + 1,
-  });
-});
+listenHostTheme(
+  (theme, palette) => {
+    const cur = store.getState();
+    store.setState({
+      theme,
+      palette: palette ?? cur.palette,
+      themeRevision: cur.themeRevision + 1,
+    });
+  },
+  () => {
+    void refreshRanking(store.getState().period);
+    void refreshPoints();
+    void refreshEngagement();
+    void refreshLottery();
+  },
+);
 
 void refreshRanking(boot.period);
 void refreshPoints();

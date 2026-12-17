@@ -111,6 +111,18 @@ describe('Pearl sidebar composition', () => {
       items: [item('/activities/checkin', '每日签到'), item('/activities/game', '薅乐马中心'), item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录')],
     }])
     expect(activeWorkspaceItem(entries, '/affiliate/rebates')?.path).toBe('/affiliate/rebates')
+
+    // When unified /activities entry is present, collapse sub-entries into one single top-level link.
+    const unifiedEntries = [item('/activities', '活动中心'), ...entries]
+    const unifiedGroups = pearlNavigationGroups(unifiedEntries, false)
+    expect(unifiedGroups).toEqual([{
+      id: 'activities',
+      items: [item('/activities', '活动中心')],
+    }])
+    const collapsedItems = unifiedGroups.flatMap(g => g.items)
+    expect(activeWorkspaceItem(collapsedItems, '/activities/game')?.path).toBe('/activities')
+    expect(activeWorkspaceItem(collapsedItems, '/affiliate')?.path).toBe('/activities')
+    expect(activeWorkspaceItem(collapsedItems, '/affiliate/rebates')?.path).toBe('/activities')
   })
   it('keeps invitation, rebate and withdrawal records in one permission-filtered group', () => {
     const paths = ['/admin/affiliates/transfers', '/admin/orders', '/admin/affiliates/rebates', '/admin/affiliates/invites', '/admin/settings']

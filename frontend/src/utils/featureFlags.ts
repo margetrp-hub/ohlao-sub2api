@@ -271,6 +271,7 @@ export const RESTRICTED_ROUTE_RULES: readonly RestrictedRouteRule[] = [
   { prefixes: ['/model-plaza', '/catalog'], flag: FeatureFlags.modelPlaza, hideInSimpleMode: true },
   { prefixes: ['/studio'], flag: FeatureFlags.studio, hideInSimpleMode: true },
   { prefixes: ['/activities/game', '/activities/haolema'], flag: FeatureFlags.game, hideInSimpleMode: true },
+  { prefixes: ['/activities'], hideInSimpleMode: true },
   { prefixes: ['/batch-image', '/docs/batch-image'], hideInSimpleMode: true },
   { prefixes: ['/usage'], hideInSimpleMode: true },
   { prefixes: ['/available-channels'], flag: FeatureFlags.availableChannels, hideInSimpleMode: true },

@@ -75,6 +75,13 @@ const INLINE_THEME_KEYS = [
   "--hlm-danger",
   "--hlm-shadow",
   "--hlm-overlay",
+  "--hlm-radius-panel",
+  "--hlm-radius-ctrl",
+  "--hlm-panel-bg",
+  "--hlm-header-bg",
+  "--hlm-panel-border",
+  "--hlm-panel-shadow",
+  "--hlm-font-sans",
 ] as const;
 
 let runtimeToken = "";
@@ -166,6 +173,11 @@ export function bootstrapRuntime(): {
 
   document.documentElement.dataset.uiTheme = "pearl";
   document.documentElement.dataset.palette = palette;
+  if (embedded) {
+    document.documentElement.dataset.embedded = "1";
+  } else {
+    delete document.documentElement.dataset.embedded;
+  }
   applyThemeToDocument(theme);
   const synced = embedded ? syncHostThemeFromParent() : null;
   return {
@@ -220,8 +232,40 @@ export function applyThemeToDocument(
   }
 }
 
+function readParentComputedTokens(pDoc: HTMLElement): Record<string, string> {
+  const tokens: Record<string, string> = {};
+  try {
+    const cs = window.parent.getComputedStyle(pDoc);
+    const pick = (name: string) => cs.getPropertyValue(name).trim();
+    const map: Array<[string, string]> = [
+      ["--hlm-bg", "--canvas"],
+      ["--hlm-surface", "--surface"],
+      ["--hlm-surface-muted", "--surface-soft"],
+      ["--hlm-field", "--surface-soft"],
+      ["--hlm-border", "--border"],
+      ["--hlm-text", "--text"],
+      ["--hlm-text-muted", "--muted"],
+      ["--hlm-primary", "--accent"],
+      ["--hlm-primary-fg", "--on-accent"],
+      ["--hlm-primary-soft", "--accent-soft"],
+      ["--hlm-accent", "--accent"],
+      ["--hlm-radius-panel", "--radius-panel"],
+      ["--hlm-radius-ctrl", "--radius-control"],
+      ["--hlm-panel-shadow", "--panel-shadow"],
+      ["--hlm-font-sans", "--font-sans"],
+    ];
+    for (const [targetKey, sourceKey] of map) {
+      const val = pick(sourceKey);
+      if (val) tokens[targetKey] = val;
+    }
+  } catch {
+    // Cross-origin parent relies on postMessage tokens.
+  }
+  return tokens;
+}
+
 /**
- * 同源嵌入时直接从父窗口继承 OH LAO Pearl 完整色板与深浅色标识，交由 theme.css 四大外观家族完整接管视觉语言。
+ * 同源嵌入时直接从父窗口继承 OH LAO Pearl 完整色板、计算变量与深浅色标识，实现 4 套结构主题实时同步。
  */
 export function syncHostThemeFromParent(): ThemeMode | null {
   if (typeof window === "undefined" || window.parent === window) return null;
@@ -231,11 +275,15 @@ export function syncHostThemeFromParent(): ThemeMode | null {
     const uiTheme = pDoc.getAttribute("data-ui-theme") ?? "";
     const paletteAttr = pDoc.getAttribute("data-palette") ?? "";
     const designAttr = pDoc.getAttribute("data-ui-design") ?? "";
+    const packAttr = pDoc.getAttribute("data-ui-pack") ?? "";
     const palette = paletteAttr ? normalizePalette(paletteAttr) : readDocumentPalette();
     const mode: ThemeMode =
       scheme === "dark" ? "dark" : uiTheme === "pearl" ? "pearl" : "light";
+    const tokens = readParentComputedTokens(pDoc);
+    if (packAttr) document.documentElement.dataset.uiPack = packAttr;
+    else delete document.documentElement.dataset.uiPack;
 
-    applyThemeToDocument(mode, undefined, palette, scheme, designAttr || undefined);
+    applyThemeToDocument(mode, tokens, palette, scheme, designAttr || undefined);
     return mode;
   } catch {
     return null;
@@ -304,13 +352,22 @@ export function notifyHostBalanceUpdated(): void {
   window.parent.postMessage({ type: "ohlao:balance-updated" }, window.location.origin);
 }
 
-export function navigateHost(path: "/studio" | "/purchase" | "/keys" | "/profile"): void {
+export function navigateHost(path: "/studio" | "/purchase" | "/keys" | "/profile" | "/activities"): void {
   if (typeof window === "undefined") return;
   if (window.parent !== window) {
     window.parent.postMessage({ type: "ohlao:navigate", path }, window.location.origin);
     return;
   }
   window.location.assign(path);
+}
+
+export function navigateHostTab(tab: "checkin" | "game" | "affiliate" | "rebates"): void {
+  if (typeof window === "undefined") return;
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: "ohlao:navigate-tab", tab }, window.location.origin);
+    return;
+  }
+  window.location.assign(`/activities?tab=${encodeURIComponent(tab)}`);
 }
 
 export function getAuthHeader(): string {
@@ -337,6 +394,7 @@ export function buildAuthHeaders(jsonBody = false): Record<string, string> {
 
 export function listenHostTheme(
   onThemeChange: (theme: ThemeMode, palette?: PaletteId) => void,
+  onAuthSync?: () => void,
 ): () => void {
   if (typeof window === "undefined") return () => {};
   const triggerSync = (
@@ -347,28 +405,44 @@ export function listenHostTheme(
     design?: string,
   ) => {
     withThemeTransition(() => {
-      applyThemeToDocument(next, tokens, nextPalette, scheme, design);
-      const parentTheme = syncHostThemeFromParent();
-      onThemeChange(parentTheme ?? next, readDocumentPalette());
+      if (tokens && Object.keys(tokens).length > 0) {
+        applyThemeToDocument(next, tokens, nextPalette, scheme, design);
+        onThemeChange(next, readDocumentPalette());
+      } else {
+        applyThemeToDocument(next, undefined, nextPalette, scheme, design);
+        const parentTheme = syncHostThemeFromParent();
+        onThemeChange(parentTheme ?? next, readDocumentPalette());
+      }
     });
   };
   const onMessage = (event: MessageEvent) => {
     if (event.origin !== window.location.origin) return;
     const data = event.data as {
       type?: string;
+      token?: string;
       theme?: string;
       scheme?: string;
       palette?: string;
       design?: string;
+      pack?: string;
       decoration?: string;
       font?: string;
       fontSize?: string;
       tokens?: Record<string, string>;
     } | null;
-    if (!data || (data.type !== "ohlao:theme-sync" && data.type !== "ohlao:theme" && data.type !== "theme")) return;
+    if (!data) return;
+    if (data.type === "ohlao:auth-sync" && typeof data.token === "string" && data.token.trim()) {
+      const prev = runtimeToken;
+      runtimeToken = data.token.trim();
+      if (runtimeToken !== prev) onAuthSync?.();
+      return;
+    }
+    if (data.type !== "ohlao:theme-sync" && data.type !== "ohlao:theme" && data.type !== "theme") return;
     const next = normalizeTheme(data.theme);
     const nextPalette = data.palette ? normalizePalette(data.palette) : undefined;
     const scheme = data.scheme === "dark" ? "dark" : data.scheme === "light" ? "light" : undefined;
+    if (data.pack) document.documentElement.dataset.uiPack = data.pack;
+    else delete document.documentElement.dataset.uiPack;
     if (data.decoration) document.documentElement.dataset.decoration = data.decoration;
     if (data.font) document.documentElement.dataset.font = data.font;
     if (data.fontSize) document.documentElement.style.fontSize = data.fontSize;

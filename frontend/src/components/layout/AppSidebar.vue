@@ -141,6 +141,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     })(),
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
+    { path: '/activities', label: t('nav.activityCenter'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/affiliate/rebates', label: t('nav.cashbackHistory'), icon: OrderIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/activities/checkin', label: t('nav.dailyCheckin'), icon: CalendarCheckIcon, hideInSimpleMode: true },

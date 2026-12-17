@@ -17,7 +17,8 @@ import {
   type PointsRedeemResult,
 } from '@/api/points'
 import { useAppStore } from '@/stores/app'
-const props = defineProps<{ userId?: number }>()
+const props = withDefaults(defineProps<{ userId?: number; embedded?: boolean }>(), { embedded: false })
+const emit = defineEmits<{ 'open-game': [] }>()
 const { locale } = useI18n()
 const appStore = useAppStore()
 const text = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
@@ -119,7 +120,7 @@ onBeforeUnmount(() => { alive = false; generation++ })
     <div class="points-grid">
       <div class="points-panel points-panel-balance" data-pearl-spotlight>
         <div class="points-balance"><div><small>{{ text('可用积分', 'Available points') }}</small><strong>{{ account ? account.balance.toLocaleString() : '—' }}</strong></div><button v-if="needsAccount" type="button" class="btn btn-primary" :disabled="busy" @click="act('register')">{{ text('开通积分', 'Open account') }}</button><button v-else-if="account" type="button" class="btn btn-secondary" :disabled="busy || account.checkedIn || !account.checkInEnabled" @click="act('checkin')"><Check v-if="account.checkedIn" :size="15" />{{ account.checkedIn ? text('今日已签到', 'Checked in') : account.checkInEnabled ? text('签到 +', 'Check in +') + account.checkInPoints : text('签到暂未开放', 'Check-in closed') }}</button></div>
-        <div class="points-balance-links"><button v-if="account" type="button" class="points-text" :aria-expanded="history" @click="history = !history">{{ text('积分明细', 'Points history') }}</button><a href="/activities/game" class="points-text points-game-link">{{ text('前往幸运转盘抽奖 →', 'Go to Lucky Wheel →') }}</a></div>
+        <div class="points-balance-links"><button v-if="account" type="button" class="points-text" :aria-expanded="history" @click="history = !history">{{ text('积分明细', 'Points history') }}</button><button v-if="embedded" type="button" class="points-text points-game-link" @click="emit('open-game')">{{ text('前往幸运转盘抽奖 →', 'Go to Lucky Wheel →') }}</button><a v-else href="/activities?tab=game" class="points-text points-game-link">{{ text('前往幸运转盘抽奖 →', 'Go to Lucky Wheel →') }}</a></div>
         <div v-if="history && account" class="points-history"><p v-if="!account.entries.length" class="points-empty">{{ text('暂无积分记录', 'No entries yet') }}</p><ol v-else><li v-for="entry in account.entries" :key="entry.id"><div><span>{{ entryLabel(entry.type) }}</span><small>{{ new Date(entry.createdAt).toLocaleString() }}</small></div><strong>{{ entry.points > 0 ? '+' : '' }}{{ entry.points.toLocaleString() }}</strong></li></ol><nav><button type="button" :disabled="busy || account.offset === 0" @click="refresh(Math.max(0, account.offset - account.limit))">{{ text('上一页', 'Previous') }}</button><button type="button" :disabled="busy || !account.hasMore" @click="refresh(account.offset + account.limit)">{{ text('下一页', 'Next') }}</button></nav></div>
       </div>
       <div class="points-panel points-panel-bindings" data-pearl-spotlight>

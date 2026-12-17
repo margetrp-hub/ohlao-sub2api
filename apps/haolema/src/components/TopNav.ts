@@ -53,14 +53,23 @@ export class TopNav {
 
     if (!this.mounted) {
       this.mounted = true;
-      this.mount.innerHTML = `
+      const brandMarkup = state.embedded
+        ? `
+        <div class="playfield-scene-meta">
+          <span class="playfield-scene-dot" aria-hidden="true"></span>
+          <span data-scene-label>${sceneLabel}</span>
+        </div>`
+        : `
         <div class="playfield-brand">
           <span class="playfield-mark" aria-hidden="true">OH!</span>
           <div class="playfield-title-meta">
             <strong>OH! 薅乐马</strong>
             <span data-scene-label>${sceneLabel}</span>
           </div>
-        </div>
+        </div>`;
+      const pointsTitle = state.embedded ? "前往「每日签到」积分中心" : "打开积分账本与签到";
+      this.mount.innerHTML = `
+        ${brandMarkup}
         <div class="stage-toolbar" role="toolbar" aria-label="场景与互动">
           <div class="ui-segmented" role="group" aria-label="视角切换" data-nav-segment>
             <button type="button" class="seg-btn" data-nav-tab="office" aria-pressed="true">
@@ -78,7 +87,7 @@ export class TopNav {
             <span>幸运转盘</span>
           </button>
 
-          <button type="button" class="tool-btn" data-toggle-points title="打开积分账本与签到">
+          <button type="button" class="tool-btn" data-toggle-points title="${pointsTitle}">
             ${icon(Coins, 14)}
             <span class="nav-pts-wrap" data-nav-pts-wrap>${renderSlotCounterHtml("nav-pts", ptsBal, { suffix: " PTS" })}</span>
             <i class="tool-dot" data-nav-checkin-dot aria-label="今日待签到" hidden></i>

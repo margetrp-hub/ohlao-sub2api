@@ -26,16 +26,19 @@ export function Topbar({
   onThemeToggle,
   workspaces,
   studioBackUrl,
-  imageGenerationRouteLabel
+  imageGenerationRouteLabel,
+  embedded = false
 }) {
   return (
     <header className="studioTopbar">
       <div className="topbarBrandGroup">
-        <a className="brandLockup" href={assetPath(studioBackUrl)} aria-label={t('app.back', '返回画廊')} title={t('app.back', '返回画廊')}>
-          <ArrowLeft className="brandBackIcon" size={18} />
-          <WandSparkles size={21} />
-          <span>{t('app.brand', '创作工作台')}</span>
-        </a>
+        {!embedded ? (
+          <a className="brandLockup" href={assetPath(studioBackUrl)} aria-label={t('app.back', '返回画廊')} title={t('app.back', '返回画廊')}>
+            <ArrowLeft className="brandBackIcon" size={18} />
+            <WandSparkles size={21} />
+            <span>{t('app.brand', '创作工作台')}</span>
+          </a>
+        ) : null}
         <nav className="workspaceNav" aria-label={t('topbar.navAria', '创作工作区')}>
           {workspaces.map((item) => (
             <button
@@ -60,26 +63,28 @@ export function Topbar({
             ? t('single.serverGeneration', '图片生成')
             : workspaceConnectionLabel(activeWorkspace, imageGenerationRouteLabel, t)}</strong>
         </button>
-        {isAuthenticated ? (
-          <>
-            <button type="button" className="iconButton themeButton" onClick={onThemeToggle} aria-label={theme === 'dark' ? t('topbar.light', '切换浅色') : t('topbar.dark', '切换深色')}>
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button type="button" className="iconButton" onClick={onLogout} aria-label={t('topbar.logout', '退出')}>
-              <LogOut size={18} />
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="iconButton themeButton" onClick={onThemeToggle} aria-label={theme === 'dark' ? t('topbar.light', '切换浅色') : t('topbar.dark', '切换深色')}>
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button type="button" className="topbarLogin" onClick={onLogin}>
-              <KeyRound size={16} />
-              {t('topbar.login', '登录')}
-            </button>
-          </>
-        )}
+        {!embedded ? (
+          isAuthenticated ? (
+            <>
+              <button type="button" className="iconButton themeButton" onClick={onThemeToggle} aria-label={theme === 'dark' ? t('topbar.light', '切换浅色') : t('topbar.dark', '切换深色')}>
+                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
+              <button type="button" className="iconButton" onClick={onLogout} aria-label={t('topbar.logout', '退出')}>
+                <LogOut size={18} />
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="iconButton themeButton" onClick={onThemeToggle} aria-label={theme === 'dark' ? t('topbar.light', '切换浅色') : t('topbar.dark', '切换深色')}>
+                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
+              <button type="button" className="topbarLogin" onClick={onLogin}>
+                <KeyRound size={16} />
+                {t('topbar.login', '登录')}
+              </button>
+            </>
+          )
+        ) : null}
       </div>
     </header>
   );
