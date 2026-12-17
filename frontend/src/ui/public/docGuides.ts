@@ -273,15 +273,38 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
           ['Pi', '~/.pi/agent/models.json', '完整写入多协议模型配置、支持拉取模型与一键移除'],
         ]),
       }),
-      section('quickstart-steps', '三步快速上手', [
+      section('quickstart-steps', '三步快速上手（支持官网一键直连与托盘快切）', [
         '所有 API Key 均在本地加密保存（Windows DPAPI / macOS Keychain + AES-256-GCM），不会同步到外部云端。',
+        '新版助手支持 `ohlao://connect` 快捷协议（带官方域名白名单与弹窗二次确认）：运行一次桌面端后，直接在控制台「API 密钥」列表点击「一键直连助手」即可自动入库并下发所选客户端，无需手动复制粘贴。',
+        '常驻系统托盘后，左键单击托盘图标即可打开「快捷控制台」：实时查看余额、今日缓存命中率、一键切换省钱 / 稳定 / 极速场景 Profile，以及对各端分组做显式确认热切。',
       ], {
         steps: [
-          '解压下载的 ZIP 包并运行 `OHLAO 助手`（Windows 双击 `.exe`，macOS 运行 `.app`），右上角可自动测速优选节点或手动锁定固定节点。',
-          '在「本端绑定凭证」点击「+ 添加 KEY」，粘贴本站创建的 API Key；可管理多个 KEY 并实时查看钱包余额，也可为单一工具单独绑定密钥。',
-          '在左侧边栏选择需要接入的工具，按需勾选协议或模型后点击底部「一键写入」，重启对应 CLI 或编辑器即可使用。',
+          '解压下载的 ZIP 包并运行 `OHLAO 助手`（Windows 双击 `.exe`，macOS 运行 `.app`），程序会自动注册 `ohlao://` 协议并常驻托盘。',
+          '在控制台「API 密钥」页点击「一键直连助手」自动导入，或在助手内点击「+ 添加 KEY」粘贴本站创建的 API Key。',
+          '在左侧边栏选择需要接入的工具（或打开顶栏「⚡ 快捷」面板 / 「🩺 体检」排除环境变量冲突），点击写入后重启对应 CLI 即可使用。',
         ],
         links: [{ label: '创建 API 密钥', to: '/keys' }, { label: '模型广场选型', to: '/catalog' }],
+      }),
+      section('cli-doctor', 'Linux / SSH / 极客 CLI 与一键体检（ohlao doctor）', [
+        '桌面助手同源内置极轻 CLI，可在服务器、WSL 或任意终端直接诊断环境变量冲突、查实时余额与缓存率，以及按单会话隔离环境变量启动 Agent（零污染全局配置文件）：',
+      ], {
+        code: [
+          {
+            label: '一行安装与常用命令',
+            code: [
+              '# macOS / Linux / WSL 一行安装',
+              'curl -fsSL https://craft.ohlaoai.com/install.sh | sh',
+              '',
+              '# Windows PowerShell 一行安装',
+              'irm https://craft.ohlaoai.com/install.ps1 | iex',
+              '',
+              '# 常用排障与隔离启动命令',
+              'ohlao doctor                     # 一键检查 8 端环境变量冲突、代理与节点 RTT',
+              'ohlao quota                      # 终端查看全部已保存 KEY 余额与今日缓存率',
+              'ohlao claude --key "极速组"       # 仅当前窗口使用指定分组 KEY，不改全局配置',
+            ].join('\n'),
+          },
+        ],
       }),
       section('multi-protocol', '多协议分流（OpenCode / DSH / Pi）', [
         'OpenCode、DSH 与 Pi 统一支持 5 种协议切换，满足不同模型家族对原生端点的要求：',
@@ -293,8 +316,8 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
         '在助手的「Claude Code」页面点击「拉取模型」选择目标 GPT 模型，然后点击「填全槽位」，助手会自动将主模型及 Opus / Sonnet / Haiku / SmallFast 4 个子槽位变量统一映射至该模型并写入 `~/.claude/settings.json`，避免子任务意外请求未映射的 Claude 默认名。',
         '如果分组仅开放标准 OpenAI / Responses 协议，也可以通过助手接入「Magpie」后在本地由 Magpie 承担协议转换。',
       ], { links: [link('Claude Code 接入说明', 'claude-code')] }),
-      section('magpie-import', 'Magpie 一键加入', [
-        '在助手的「Magpie」页面点击「一键加入 Magpie」，程序会通过系统 `magpie://import` 协议直接唤起桌面版 Magpie 确认导入；若已在 CLI 环境下安装 `magpie`，也可使用同页提供的「CLI 静默写入」与「移除配置」按钮管理条目，全程不直接覆盖或破坏原有数据库文件。',
+      section('magpie-import', 'Magpie 3 秒一键导入', [
+        '在控制台「API 密钥」列表点击「导入到 Magpie」（或在 OHLAO 助手的「Magpie」页面点击「一键加入 Magpie」），会通过官方 `magpie://import` 协议一次性自动写入 Chat、Responses、Anthropic 与 Gemini v1beta 四路协议及 `/v1/usage` 余额地址，全程不覆盖你的其他供应商配置。',
       ]),
       verify,
     ],

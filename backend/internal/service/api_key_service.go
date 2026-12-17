@@ -92,6 +92,8 @@ type APIKeyUpdateFields struct {
 	IPRules bool
 	// MaxConcurrency 覆盖 max_concurrency。
 	MaxConcurrency bool
+	// StickyMode 覆盖 sticky_mode（session / turn / off）。
+	StickyMode bool
 }
 
 // IsEmpty 报告该次 Update 是否不写任何列。
@@ -245,6 +247,7 @@ type CreateAPIKeyRequest struct {
 	RateLimit1d    float64 `json:"rate_limit_1d"`
 	RateLimit7d    float64 `json:"rate_limit_7d"`
 	MaxConcurrency int     `json:"max_concurrency"`
+	StickyMode     string  `json:"sticky_mode"`
 }
 
 // UpdateAPIKeyRequest 更新API Key请求
@@ -269,6 +272,15 @@ type UpdateAPIKeyRequest struct {
 	RateLimit7d         *float64 `json:"rate_limit_7d"`
 	ResetRateLimitUsage *bool    `json:"reset_rate_limit_usage"` // Reset all usage counters to 0
 	MaxConcurrency      *int     `json:"max_concurrency"`        // 0 = unlimited
+	StickyMode          *string  `json:"sticky_mode"`            // session | turn | off
+}
+
+func validateAPIKeyStickyMode(raw string) (string, error) {
+	mode, ok := NormalizeStickyMode(raw)
+	if !ok {
+		return "", infraerrors.BadRequest("API_KEY_STICKY_MODE_INVALID", "sticky_mode must be one of session, turn, off")
+	}
+	return mode, nil
 }
 
 func validateAPIKeyConcurrencyLimit(v int) error {
@@ -294,6 +306,9 @@ func validateCreateAPIKeyRequest(req CreateAPIKeyRequest) error {
 	if err := validateAPIKeyConcurrencyLimit(req.MaxConcurrency); err != nil {
 		return err
 	}
+	if _, err := validateAPIKeyStickyMode(req.StickyMode); err != nil {
+		return err
+	}
 	if req.ExpiresInDays != nil && *req.ExpiresInDays <= 0 {
 		return infraerrors.BadRequest("API_KEY_EXPIRY_INVALID", "expires_in_days must be greater than zero")
 	}
@@ -310,6 +325,11 @@ func validateUpdateAPIKeyRequest(req UpdateAPIKeyRequest) error {
 	}
 	if req.MaxConcurrency != nil {
 		if err := validateAPIKeyConcurrencyLimit(*req.MaxConcurrency); err != nil {
+			return err
+		}
+	}
+	if req.StickyMode != nil {
+		if _, err := validateAPIKeyStickyMode(*req.StickyMode); err != nil {
 			return err
 		}
 	}
@@ -728,6 +748,7 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 		return nil, err
 	}
 
+	normSticky, _ := NormalizeStickyMode(req.StickyMode)
 	// 创建API Key记录
 	apiKey := &APIKey{
 		UserID:               userID,
@@ -745,6 +766,7 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 		RateLimit1d:          req.RateLimit1d,
 		RateLimit7d:          req.RateLimit7d,
 		MaxConcurrency:       req.MaxConcurrency,
+		StickyMode:           normSticky,
 	}
 
 	// Set expiration time if specified
@@ -1113,6 +1135,14 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 	if req.MaxConcurrency != nil {
 		apiKey.MaxConcurrency = *req.MaxConcurrency
 		fields.MaxConcurrency = true
+	}
+	if req.StickyMode != nil {
+		normSticky, err := validateAPIKeyStickyMode(*req.StickyMode)
+		if err != nil {
+			return nil, err
+		}
+		apiKey.StickyMode = normSticky
+		fields.StickyMode = true
 	}
 	resetRateLimit := req.ResetRateLimitUsage != nil && *req.ResetRateLimitUsage
 	if resetRateLimit {

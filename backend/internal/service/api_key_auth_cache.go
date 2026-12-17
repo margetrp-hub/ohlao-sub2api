@@ -29,6 +29,7 @@ type APIKeyAuthSnapshot struct {
 	RateLimit1d    float64 `json:"rate_limit_1d"`
 	RateLimit7d    float64 `json:"rate_limit_7d"`
 	MaxConcurrency int     `json:"max_concurrency"`
+	StickyMode     string  `json:"sticky_mode,omitempty"`
 }
 
 // APIKeyAuthUserSnapshot 用户快照

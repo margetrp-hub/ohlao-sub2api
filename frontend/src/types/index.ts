@@ -800,6 +800,8 @@ export interface CompositeRouteDecision {
   reason?: string
 }
 
+export type ApiKeyStickyMode = 'session' | 'turn' | 'off'
+
 export interface ApiKey {
   id: number
   user_id: number
@@ -820,6 +822,7 @@ export interface ApiKey {
   updated_at: string
   current_concurrency: number
   max_concurrency?: number
+  sticky_mode?: ApiKeyStickyMode
   group?: Group
   rate_limit_5h: number
   rate_limit_1d: number
@@ -846,6 +849,7 @@ export interface CreateApiKeyRequest {
   quota?: number // Quota limit in USD (0 = unlimited)
   expires_in_days?: number // Days until expiry (null = never expires)
   max_concurrency?: number // 0 = unlimited
+  sticky_mode?: ApiKeyStickyMode
   rate_limit_5h?: number
   rate_limit_1d?: number
   rate_limit_7d?: number
@@ -862,6 +866,7 @@ export interface UpdateApiKeyRequest {
   quota?: number // Quota limit in USD (null = no change, 0 = unlimited)
   expires_at?: string | null // Expiration time (null = no change)
   max_concurrency?: number // 0 = unlimited
+  sticky_mode?: ApiKeyStickyMode
   reset_quota?: boolean // Reset quota_used to 0
   rate_limit_5h?: number
   rate_limit_1d?: number

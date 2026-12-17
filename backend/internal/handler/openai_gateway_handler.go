@@ -701,7 +701,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	defer inflightRelease()
 
 	// Generate session hash (header first; fallback to prompt_cache_key)
-	sessionHash := h.gatewayService.GenerateSessionHash(c, sessionHashBody)
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHash(c, sessionHashBody))
 	if h.rejectIfCyberSessionBlocked(c, apiKey, sessionHashBody, reqModel, cyberBlockFormatResponses) {
 		return
 	}
@@ -1527,7 +1527,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	}
 	defer inflightDone()
 
-	sessionHash := h.gatewayService.GenerateSessionHash(c, body)
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHash(c, body))
 	promptCacheKey := h.gatewayService.ExtractSessionID(c, body)
 	sessionHash, promptCacheKey = resolveOpenAIMessagesMetadataSession(c, sessionHash, promptCacheKey, reqModel, body)
 	if h.rejectIfCyberSessionBlocked(c, apiKey, body, reqModel, cyberBlockFormatAnthropic) {
@@ -3506,11 +3506,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		return nil
 	}
 
-	sessionHash := h.gatewayService.GenerateSessionHashWithFallback(
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHashWithFallback(
 		c,
 		firstMessage,
 		openAIWSIngressFallbackSessionSeed(subject.UserID, apiKey.ID, apiKey.GroupID),
-	)
+	))
 	ctx = service.WithOpenAIGuardianParentAffinity(ctx, c, firstMessage, reqModel)
 	maxAccountSwitches := h.maxAccountSwitches
 	switchCount := 0

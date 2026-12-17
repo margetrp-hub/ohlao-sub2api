@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 31 // v31: include per-API-key max_concurrency in auth snapshot
+const apiKeyAuthSnapshotVersion = 32 // v32: include per-API-key sticky_mode in auth snapshot
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -353,6 +353,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 		RateLimit1d:          apiKey.RateLimit1d,
 		RateLimit7d:          apiKey.RateLimit7d,
 		MaxConcurrency:       apiKey.MaxConcurrency,
+		StickyMode:           apiKey.EffectiveStickyMode(),
 		User: APIKeyAuthUserSnapshot{
 			ID:                         apiKey.User.ID,
 			Status:                     apiKey.User.Status,
@@ -472,6 +473,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 		RateLimit1d:          snapshot.RateLimit1d,
 		RateLimit7d:          snapshot.RateLimit7d,
 		MaxConcurrency:       snapshot.MaxConcurrency,
+		StickyMode:           snapshot.StickyMode,
 		User: &User{
 			ID:                          snapshot.User.ID,
 			Status:                      snapshot.User.Status,

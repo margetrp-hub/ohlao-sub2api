@@ -307,7 +307,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 		UserAgent: c.GetHeader("User-Agent"),
 		APIKeyID:  apiKey.ID,
 	}
-	sessionHash := h.gatewayService.GenerateSessionHash(parsedReq)
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHash(parsedReq))
 
 	// [DEBUG-STICKY] 打印会话 hash 生成结果
 	reqLog.Info("sticky.session_hash_generated",
@@ -2577,7 +2577,7 @@ func (h *GatewayHandler) CountTokens(c *gin.Context) {
 		UserAgent: c.GetHeader("User-Agent"),
 		APIKeyID:  apiKey.ID,
 	}
-	sessionHash := h.gatewayService.GenerateSessionHash(parsedReq)
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHash(parsedReq))
 
 	// 选择支持该模型的账号。池请求（B1：generic CountTokens 最小池化）选中纯
 	// OpenAI 族账号时该账号不可计数：跳过（记入排除集重选）而不是对

@@ -679,6 +679,8 @@ describe('user KeysView column settings', () => {
 
     expect(buttons.map((button) => button.attributes('data-action'))).toEqual([
       'use',
+      'ohlao-connect',
+      'magpie-import',
       'import',
       'disable',
       'edit',
@@ -686,6 +688,8 @@ describe('user KeysView column settings', () => {
     ])
     expect(buttons.map((button) => button.attributes('title'))).toEqual([
       'Use',
+      'keys.connectToAssistant',
+      'keys.importToMagpie',
       'Import',
       'Disable',
       'Edit',
@@ -693,7 +697,7 @@ describe('user KeysView column settings', () => {
     ])
 
     const labels = actions.findAll('.key-action-label')
-    expect(labels).toHaveLength(5)
+    expect(labels).toHaveLength(7)
     expect(labels.every((label) => label.classes().includes('lg:sr-only'))).toBe(true)
     expect(labels.every((label) => label.element.tagName === 'SPAN')).toBe(true)
   })
@@ -812,6 +816,11 @@ describe('user KeysView column settings', () => {
       expect(keysAPI.create).not.toHaveBeenCalled()
       expect(wrapper.get('.pearl-key-fallback [role="alert"]').text()).toBe('keys.autoGroup.required')
       await wrapper.get('[data-testid="key-fallback-candidate-72"]').setValue(true)
+      // Selecting a higher-rate backup group (2x > 1x) must require explicit user acknowledgement
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      expect(wrapper.get('.pearl-key-fallback [role="alert"]').text()).toBe('keys.autoGroup.higherRateRequired')
+      await wrapper.get('[data-testid="key-fallback-higher-rate-confirm"]').setValue(true)
       const created = { ...createApiKey(), name: 'Fallback key', group_id: 71, group_fallback_enabled: true, fallback_group_ids: [72] }
       vi.mocked(keysAPI.create).mockResolvedValue(created)
       listKeys.mockResolvedValue({ items: [created], total: 1, page: 1, page_size: 20, pages: 1 })
@@ -845,6 +854,35 @@ describe('user KeysView column settings', () => {
       wrapper.unmount()
     })
 
+    it('supports explicit sticky_mode selection (turn/off) and one-click OHLAO Assistant + Magpie import buttons', async () => {
+      const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+      const key = { ...createApiKey(), name: 'Fast Key', group_id: 81, group: { id: 81, name: 'GPT Fast', platform: 'openai' } as any }
+      listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+      const wrapper = await mountView()
+
+      // Main site exposes both one-click OHLAO Assistant connect and Magpie import
+      await wrapper.get('button[data-action="ohlao-connect"]').trigger('click')
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/^ohlao:\/\/connect\?/), '_self')
+      await wrapper.get('button[data-action="magpie-import"]').trigger('click')
+      expect(open).toHaveBeenCalledWith(expect.stringMatching(/^magpie:\/\/import\?/), '_self')
+
+      // Creating a key with explicit sticky_mode=turn submits sticky_mode
+      await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Batch Key')
+      await setPrimary(wrapper, 71)
+      await wrapper.get('[data-testid="key-sticky-mode-turn"]').trigger('click')
+      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), name: 'Batch Key', group_id: 71, sticky_mode: 'turn' })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(vi.mocked(keysAPI.create).mock.calls[0][8]).toEqual({
+        group_fallback_enabled: false,
+        fallback_group_ids: [],
+        sticky_mode: 'turn'
+      })
+      open.mockRestore()
+      wrapper.unmount()
+    })
+
     it('allows a name-only edit with a stale candidate without rewriting fallback settings', async () => {
       const { wrapper, key } = await openEdit({ fallback_group_ids: [999] })
       updateKey.mockResolvedValue({ ...key, name: 'Renamed key' })
@@ -863,6 +901,7 @@ describe('user KeysView column settings', () => {
       const { wrapper, key } = await openEdit({ group_fallback_enabled: false, fallback_group_ids: [] })
       await wrapper.get('[data-testid="key-fallback-toggle"]').trigger('click')
       await wrapper.get('[data-testid="key-fallback-candidate-72"]').setValue(true)
+      await wrapper.get('[data-testid="key-fallback-higher-rate-confirm"]').setValue(true)
       updateKey.mockRejectedValueOnce({ response: { data: { detail: 'Save temporarily unavailable' } } })
       await wrapper.get('#key-form').trigger('submit')
       await flushPromises()

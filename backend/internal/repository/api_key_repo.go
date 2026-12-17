@@ -77,6 +77,11 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 				return updateErr
 			}
 		}
+		if mode := key.EffectiveStickyMode(); mode != service.StickyModeSession {
+			if updateErr := r.updateStickyMode(ctx, key.ID, mode); updateErr != nil {
+				return updateErr
+			}
+		}
 	}
 	return translatePersistenceError(err, nil, service.ErrAPIKeyExists)
 }
@@ -95,6 +100,7 @@ func (r *apiKeyRepository) GetByID(ctx context.Context, id int64) (*service.APIK
 	}
 	out := apiKeyEntityToService(m)
 	r.attachMaxConcurrency(ctx, out)
+	r.attachStickyMode(ctx, out)
 	return out, nil
 }
 
@@ -135,6 +141,7 @@ func (r *apiKeyRepository) GetByKey(ctx context.Context, key string) (*service.A
 	}
 	out := apiKeyEntityToService(m)
 	r.attachMaxConcurrency(ctx, out)
+	r.attachStickyMode(ctx, out)
 	return out, nil
 }
 
@@ -261,6 +268,7 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 	}
 	out := apiKeyEntityToService(m)
 	r.attachMaxConcurrency(ctx, out)
+	r.attachStickyMode(ctx, out)
 	return out, nil
 }
 
@@ -273,9 +281,17 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 	now := time.Now()
 	entFields := fields
 	entFields.MaxConcurrency = false
+	entFields.StickyMode = false
 	if entFields.IsEmpty() {
-		if err := r.updateMaxConcurrencyChecked(ctx, key.ID, key.MaxConcurrency, now); err != nil {
-			return err
+		if fields.MaxConcurrency {
+			if err := r.updateMaxConcurrencyChecked(ctx, key.ID, key.MaxConcurrency, now); err != nil {
+				return err
+			}
+		}
+		if fields.StickyMode {
+			if err := r.updateStickyModeChecked(ctx, key.ID, key.EffectiveStickyMode(), now); err != nil {
+				return err
+			}
 		}
 		key.UpdatedAt = now
 		return nil
@@ -378,6 +394,11 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 	}
 	if fields.MaxConcurrency {
 		if err := r.updateMaxConcurrency(ctx, key.ID, key.MaxConcurrency); err != nil {
+			return err
+		}
+	}
+	if fields.StickyMode {
+		if err := r.updateStickyMode(ctx, key.ID, key.EffectiveStickyMode()); err != nil {
 			return err
 		}
 	}
@@ -527,6 +548,7 @@ func (r *apiKeyRepository) ListByUserID(ctx context.Context, userID int64, param
 		return nil, nil, err
 	}
 	r.attachMaxConcurrencySlice(ctx, outKeys)
+	r.attachStickyModeSlice(ctx, outKeys)
 
 	return outKeys, paginationResultFromTotal(int64(total), params), nil
 }
@@ -548,6 +570,7 @@ func (r *apiKeyRepository) ListAllByUserID(ctx context.Context, userID int64, fi
 		return nil, err
 	}
 	r.attachMaxConcurrencySlice(ctx, outKeys)
+	r.attachStickyModeSlice(ctx, outKeys)
 	return outKeys, nil
 }
 
@@ -690,6 +713,7 @@ func (r *apiKeyRepository) ListByGroupID(ctx context.Context, groupID int64, par
 		outKeys = append(outKeys, *apiKeyEntityToService(keys[i]))
 	}
 	r.attachMaxConcurrencySlice(ctx, outKeys)
+	r.attachStickyModeSlice(ctx, outKeys)
 
 	return outKeys, paginationResultFromTotal(int64(total), params), nil
 }
@@ -762,6 +786,7 @@ func (r *apiKeyRepository) SearchAPIKeys(ctx context.Context, userID int64, keyw
 		outKeys = append(outKeys, *apiKeyEntityToService(keys[i]))
 	}
 	r.attachMaxConcurrencySlice(ctx, outKeys)
+	r.attachStickyModeSlice(ctx, outKeys)
 	return outKeys, nil
 }
 
@@ -877,6 +902,120 @@ func isMissingMaxConcurrencyColErr(err error) bool {
 	}
 	msg := strings.ToLower(err.Error())
 	return strings.Contains(msg, "max_concurrency") && (strings.Contains(msg, "no such column") || strings.Contains(msg, "does not exist"))
+}
+
+func (r *apiKeyRepository) updateStickyMode(ctx context.Context, id int64, stickyMode string) error {
+	if r == nil || r.sql == nil || id <= 0 {
+		return nil
+	}
+	query := "UPDATE api_keys SET sticky_mode = $1 WHERE id = $2 AND deleted_at IS NULL"
+	if r.isSQLiteDialect() {
+		query = "UPDATE api_keys SET sticky_mode = ? WHERE id = ? AND deleted_at IS NULL"
+	}
+	_, err := r.sql.ExecContext(ctx, query, stickyMode, id)
+	if err != nil && isMissingStickyModeColErr(err) {
+		return nil
+	}
+	return err
+}
+
+func (r *apiKeyRepository) updateStickyModeChecked(ctx context.Context, id int64, stickyMode string, now time.Time) error {
+	if r == nil || r.sql == nil || id <= 0 {
+		return nil
+	}
+	query := "UPDATE api_keys SET sticky_mode = $1, updated_at = $2 WHERE id = $3 AND deleted_at IS NULL"
+	if r.isSQLiteDialect() {
+		query = "UPDATE api_keys SET sticky_mode = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL"
+	}
+	res, err := r.sql.ExecContext(ctx, query, stickyMode, now, id)
+	if err != nil {
+		if isMissingStickyModeColErr(err) {
+			return nil
+		}
+		return err
+	}
+	if affected, aerr := res.RowsAffected(); aerr == nil && affected == 0 {
+		return service.ErrAPIKeyNotFound
+	}
+	return nil
+}
+
+func (r *apiKeyRepository) attachStickyMode(ctx context.Context, keys ...*service.APIKey) {
+	if r == nil || r.sql == nil || len(keys) == 0 {
+		return
+	}
+	for _, k := range keys {
+		if k == nil || k.ID <= 0 {
+			continue
+		}
+		query := "SELECT sticky_mode FROM api_keys WHERE id = $1"
+		if r.isSQLiteDialect() {
+			query = "SELECT sticky_mode FROM api_keys WHERE id = ?"
+		}
+		var mode string
+		if err := scanSingleRow(ctx, r.sql, query, []any{k.ID}, &mode); err == nil {
+			if norm, ok := service.NormalizeStickyMode(mode); ok {
+				k.StickyMode = norm
+			}
+		}
+	}
+}
+
+func (r *apiKeyRepository) attachStickyModeSlice(ctx context.Context, keys []service.APIKey) {
+	if r == nil || r.sql == nil || len(keys) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(keys))
+	for i := range keys {
+		if keys[i].ID > 0 {
+			ids = append(ids, keys[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	var query string
+	var args []any
+	if r.isSQLiteDialect() {
+		placeholders := make([]string, len(ids))
+		args = make([]any, len(ids))
+		for i, id := range ids {
+			placeholders[i] = "?"
+			args[i] = id
+		}
+		query = fmt.Sprintf("SELECT id, sticky_mode FROM api_keys WHERE id IN (%s)", strings.Join(placeholders, ","))
+	} else {
+		query = "SELECT id, sticky_mode FROM api_keys WHERE id = ANY($1)"
+		args = []any{pq.Array(ids)}
+	}
+	rows, err := r.sql.QueryContext(ctx, query, args...)
+	if err != nil {
+		return
+	}
+	defer func() { _ = rows.Close() }()
+	byID := make(map[int64]string, len(ids))
+	for rows.Next() {
+		var id int64
+		var mode string
+		if err := rows.Scan(&id, &mode); err == nil {
+			if norm, ok := service.NormalizeStickyMode(mode); ok {
+				byID[id] = norm
+			}
+		}
+	}
+	for i := range keys {
+		if v, ok := byID[keys[i].ID]; ok {
+			keys[i].StickyMode = v
+		}
+	}
+}
+
+func isMissingStickyModeColErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "sticky_mode") && (strings.Contains(msg, "no such column") || strings.Contains(msg, "does not exist"))
 }
 
 // ClearGroupIDByGroupID 将指定分组的所有 API Key 的 group_id 设为 nil

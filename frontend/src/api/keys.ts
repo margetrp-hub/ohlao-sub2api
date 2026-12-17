@@ -66,7 +66,7 @@ export async function create(
   quota?: number,
   expiresInDays?: number,
   rateLimitData?: { rate_limit_5h?: number; rate_limit_1d?: number; rate_limit_7d?: number },
-  groupFallback?: Pick<CreateApiKeyRequest, 'group_fallback_enabled' | 'fallback_group_ids' | 'max_concurrency'>
+  groupFallback?: Pick<CreateApiKeyRequest, 'group_fallback_enabled' | 'fallback_group_ids' | 'max_concurrency' | 'sticky_mode'>
 ): Promise<ApiKey> {
   const payload: CreateApiKeyRequest = { name }
   if (groupId !== undefined) {
@@ -100,6 +100,7 @@ export async function create(
   if (groupFallback?.group_fallback_enabled !== undefined) payload.group_fallback_enabled = groupFallback.group_fallback_enabled
   if (groupFallback?.fallback_group_ids !== undefined) payload.fallback_group_ids = [...groupFallback.fallback_group_ids]
   if (groupFallback?.max_concurrency !== undefined && groupFallback.max_concurrency > 0) payload.max_concurrency = groupFallback.max_concurrency
+  if (groupFallback?.sticky_mode) payload.sticky_mode = groupFallback.sticky_mode
 
   const { data } = await apiClient.post<ApiKey>('/keys', payload)
   return data

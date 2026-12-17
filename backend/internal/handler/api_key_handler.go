@@ -47,6 +47,7 @@ type CreateAPIKeyRequest struct {
 	RateLimit1d    *float64 `json:"rate_limit_1d"`
 	RateLimit7d    *float64 `json:"rate_limit_7d"`
 	MaxConcurrency *int     `json:"max_concurrency"`
+	StickyMode     *string  `json:"sticky_mode"`
 }
 
 // UpdateAPIKeyRequest represents the update API key request payload
@@ -68,6 +69,7 @@ type UpdateAPIKeyRequest struct {
 	RateLimit7d         *float64 `json:"rate_limit_7d"`
 	ResetRateLimitUsage *bool    `json:"reset_rate_limit_usage"` // 重置限速用量
 	MaxConcurrency      *int     `json:"max_concurrency"`        // 并发上限（0 = 无限制）
+	StickyMode          *string  `json:"sticky_mode"`            // session | turn | off
 }
 
 func validAPIKeyLimit(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 }
@@ -91,6 +93,11 @@ func validateAPIKeyCreateRequest(req CreateAPIKeyRequest) error {
 	if req.MaxConcurrency != nil && (*req.MaxConcurrency < 0 || *req.MaxConcurrency > 10000) {
 		return errors.New("invalid max_concurrency")
 	}
+	if req.StickyMode != nil {
+		if _, ok := service.NormalizeStickyMode(*req.StickyMode); !ok {
+			return errors.New("invalid sticky_mode")
+		}
+	}
 	return nil
 }
 
@@ -109,6 +116,11 @@ func validateAPIKeyUpdateRequest(req UpdateAPIKeyRequest) error {
 	}
 	if req.MaxConcurrency != nil && (*req.MaxConcurrency < 0 || *req.MaxConcurrency > 10000) {
 		return errors.New("invalid max_concurrency")
+	}
+	if req.StickyMode != nil {
+		if _, ok := service.NormalizeStickyMode(*req.StickyMode); !ok {
+			return errors.New("invalid sticky_mode")
+		}
 	}
 	return nil
 }
@@ -237,6 +249,9 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 	if req.MaxConcurrency != nil {
 		svcReq.MaxConcurrency = *req.MaxConcurrency
 	}
+	if req.StickyMode != nil {
+		svcReq.StickyMode = *req.StickyMode
+	}
 
 	executeUserIdempotentJSON(c, "user.api_keys.create", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
 		key, err := h.apiKeyService.Create(ctx, subject.UserID, svcReq)
@@ -298,6 +313,7 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 		RateLimit7d:          req.RateLimit7d,
 		ResetRateLimitUsage:  req.ResetRateLimitUsage,
 		MaxConcurrency:       req.MaxConcurrency,
+		StickyMode:           req.StickyMode,
 	}
 	if req.Name != "" {
 		svcReq.Name = &req.Name

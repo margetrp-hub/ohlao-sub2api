@@ -81,6 +81,8 @@ type APIKey struct {
 	CurrentConcurrency int `json:"current_concurrency"`
 	// MaxConcurrency is the concurrent request limit for this API key (0 = unlimited).
 	MaxConcurrency int `json:"max_concurrency"`
+	// StickyMode controls explicit session stickiness: session (default) | turn | off.
+	StickyMode string `json:"sticky_mode"`
 
 	// Rate limit fields
 	RateLimit5h   float64    `json:"rate_limit_5h"`

@@ -453,6 +453,27 @@
                 <Icon name="terminal" size="sm" />
                 <span class="key-action-label text-xs lg:sr-only">{{ t('keys.useKey') }}</span>
               </button>
+              <!-- Direct Connect OHLAO Assistant Button (main site only) -->
+              <button
+                v-if="!publicSettings?.is_subsite"
+                @click="connectToOhlaoAssistant(row)"
+                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400"
+                data-action="ohlao-connect"
+                :title="t('keys.connectToAssistant')"
+              >
+                <Icon name="bolt" size="sm" />
+                <span class="key-action-label text-xs lg:sr-only">{{ t('keys.connectToAssistant') }}</span>
+              </button>
+              <!-- Import to Magpie Button -->
+              <button
+                @click="importToMagpie(row)"
+                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/20 dark:hover:text-indigo-400"
+                data-action="magpie-import"
+                :title="t('keys.importToMagpie')"
+              >
+                <Icon name="link" size="sm" />
+                <span class="key-action-label text-xs lg:sr-only">{{ t('keys.importToMagpie') }}</span>
+              </button>
               <!-- Import to CC Switch Button -->
               <button
                 v-if="!publicSettings?.hide_ccs_import_button"
@@ -693,8 +714,9 @@
         </div>
 
         <KeyGroupFallback :enabled="formData.group_fallback_enabled" :selected-ids="formData.fallback_group_ids" :groups="groupOptions" :primary-id="formData.group_id"
+          :higher-rate-confirmed="higherRateFallbackConfirmed"
           :disabled="submitting" :loading="groupsLoading" :error="fallbackError || formSaveError" :notice="fallbackChangeNotice"
-          @update:enabled="setFallbackEnabled" @update:selected-ids="setFallbackIds" />
+          @update:enabled="setFallbackEnabled" @update:selected-ids="setFallbackIds" @update:higher-rate-confirmed="setHigherRateConfirmed" />
 
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal" class="space-y-3">
@@ -869,6 +891,29 @@
           <p class="input-hint">
             {{ isZh ? '限制同一时间该 Key 最多并行发起的请求数，防止单一脚本跑死把整个账号并发槽位占满。' : 'Caps concurrent in-flight requests for this key (0–10000, 0 means unlimited).' }}
           </p>
+        </div>
+
+        <!-- Explicit Sticky Routing Mode Section -->
+        <div>
+          <label class="input-label">{{ t('keys.stickyMode.title') }}</label>
+          <div class="grid grid-cols-3 gap-2" role="radiogroup" :aria-label="t('keys.stickyMode.title')">
+            <button
+              v-for="mode in (['session', 'turn', 'off'] as const)"
+              :key="mode"
+              type="button"
+              :data-testid="'key-sticky-mode-' + mode"
+              @click="formData.sticky_mode = mode"
+              :class="[
+                'rounded-lg border px-2.5 py-2 text-left transition-colors',
+                formData.sticky_mode === mode
+                  ? 'border-primary-500 bg-primary-50/70 text-primary-700 dark:bg-primary-900/25 dark:text-primary-300'
+                  : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300'
+              ]"
+            >
+              <div class="text-xs font-semibold">{{ t(`keys.stickyMode.${mode}`) }}</div>
+              <div class="mt-0.5 text-[11px] opacity-75">{{ t(`keys.stickyMode.${mode}Desc`) }}</div>
+            </button>
+          </div>
         </div>
 
         <!-- Rate Limit Section -->
@@ -1303,6 +1348,10 @@ import {
   buildCcSwitchImportDeeplink,
   type CcSwitchClientType
 } from '@/utils/ccswitchImport'
+import {
+  buildMagpieImportDeeplink,
+  buildOhlaoConnectDeeplink
+} from '@/utils/clientConnectImport'
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1520,6 +1569,7 @@ const groupMenuError = ref('')
 const fallbackError = ref('')
 const formSaveError = ref('')
 const fallbackChangeNotice = ref('')
+const higherRateFallbackConfirmed = ref(false)
 const publicSettings = ref<PublicSettings | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 
@@ -1538,6 +1588,7 @@ const formData = ref({
   enable_quota: false,
   quota: null as number | null,
   max_concurrency: null as number | null,
+  sticky_mode: 'session' as 'session' | 'turn' | 'off',
   // Rate limit settings
   enable_rate_limit: false,
   rate_limit_5h: null as number | null,
@@ -1649,14 +1700,37 @@ const setPrimaryGroup = (value: string | number | boolean | null) => {
 
 const setFallbackEnabled = (value: boolean) => {
   formData.value.group_fallback_enabled = value
+  if (!value) higherRateFallbackConfirmed.value = false
   fallbackError.value = ''
   formSaveError.value = ''
 }
 
 const setFallbackIds = (ids: number[]) => {
-  formData.value.fallback_group_ids = [...new Set(ids)]
+  const next = [...new Set(ids)]
+  const prev = new Set(formData.value.fallback_group_ids)
+  if (next.some(id => !prev.has(id))) {
+    higherRateFallbackConfirmed.value = false
+  }
+  formData.value.fallback_group_ids = next
   fallbackError.value = ''
   formSaveError.value = ''
+}
+
+const setHigherRateConfirmed = (value: boolean) => {
+  higherRateFallbackConfirmed.value = value
+  fallbackError.value = ''
+  formSaveError.value = ''
+}
+
+const hasHigherRateFallbackSelected = () => {
+  if (!formData.value.group_fallback_enabled || formData.value.group_id === null) return false
+  const primary = groupOptions.value.find(g => g.value === formData.value.group_id)
+  if (!primary) return false
+  const primaryRate = primary.userRate ?? primary.rate
+  return formData.value.fallback_group_ids.some(id => {
+    const g = groupOptions.value.find(item => item.value === id)
+    return !!g && (g.userRate ?? g.rate) > primaryRate + 1e-9
+  })
 }
 
 const selectCreateProvider = (provider: string) => {
@@ -1732,6 +1806,7 @@ const editKey = (key: ApiKey) => {
   fallbackError.value = ''
   formSaveError.value = ''
   fallbackChangeNotice.value = ''
+  higherRateFallbackConfirmed.value = !!(key.group_fallback_enabled && (key.fallback_group_ids?.length ?? 0) > 0)
   selectedKey.value = key
   createProvider.value = resolvePlatformCategory(key.group?.platform || groups.value.find(group => group.id === key.group_id)?.platform)
   const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
@@ -1750,6 +1825,7 @@ const editKey = (key: ApiKey) => {
     enable_quota: key.quota > 0,
     quota: key.quota > 0 ? key.quota : null,
     max_concurrency: key.max_concurrency && key.max_concurrency > 0 ? key.max_concurrency : null,
+    sticky_mode: (key.sticky_mode || 'session') as 'session' | 'turn' | 'off',
     enable_rate_limit: (key.rate_limit_5h > 0) || (key.rate_limit_1d > 0) || (key.rate_limit_7d > 0),
     rate_limit_5h: key.rate_limit_5h || null,
     rate_limit_1d: key.rate_limit_1d || null,
@@ -1881,6 +1957,10 @@ const handleSubmit = async () => {
       fallbackError.value = t('keys.autoGroup.invalid')
       return
     }
+    if (hasHigherRateFallbackSelected() && !higherRateFallbackConfirmed.value) {
+      fallbackError.value = t('keys.autoGroup.higherRateRequired')
+      return
+    }
   }
 
   // Validate custom key if enabled
@@ -1952,6 +2032,10 @@ const handleSubmit = async () => {
       if (maxConcurrency !== (selectedKey.value.max_concurrency ?? 0)) {
         updates.max_concurrency = maxConcurrency
       }
+      const prevSticky = selectedKey.value.sticky_mode || 'session'
+      if (formData.value.sticky_mode !== prevSticky) {
+        updates.sticky_mode = formData.value.sticky_mode
+      }
       if (fallbackEnabledChanged) updates.group_fallback_enabled = formData.value.group_fallback_enabled
       if (fallbackIdsChanged) updates.fallback_group_ids = [...formData.value.fallback_group_ids]
       if (shouldSubmitEditStatus(selectedKey.value, formData.value.status)) {
@@ -1961,12 +2045,15 @@ const handleSubmit = async () => {
       appStore.showSuccess(t('keys.keyUpdatedSuccess'))
     } else {
       const customKey = formData.value.use_custom_key ? formData.value.custom_key : undefined
-      const createExtra: Pick<CreateApiKeyRequest, 'group_fallback_enabled' | 'fallback_group_ids' | 'max_concurrency'> = {
+      const createExtra: Pick<CreateApiKeyRequest, 'group_fallback_enabled' | 'fallback_group_ids' | 'max_concurrency' | 'sticky_mode'> = {
         group_fallback_enabled: formData.value.group_fallback_enabled,
         fallback_group_ids: [...formData.value.fallback_group_ids]
       }
       if (maxConcurrency > 0) {
         createExtra.max_concurrency = maxConcurrency
+      }
+      if (formData.value.sticky_mode !== 'session') {
+        createExtra.sticky_mode = formData.value.sticky_mode
       }
       await keysAPI.create(
         formData.value.name,
@@ -2054,6 +2141,7 @@ const closeModals = () => {
   fallbackError.value = ''
   formSaveError.value = ''
   fallbackChangeNotice.value = ''
+  higherRateFallbackConfirmed.value = false
   formData.value = {
     name: '',
     group_id: null,
@@ -2068,6 +2156,7 @@ const closeModals = () => {
     enable_quota: false,
     quota: null,
     max_concurrency: null,
+    sticky_mode: 'session',
     enable_rate_limit: false,
     rate_limit_5h: null,
     rate_limit_1d: null,
@@ -2152,6 +2241,49 @@ const importToCcswitch = (row: ApiKey) => {
   }
 
   executeCcsImport(row, platform === 'gemini' ? 'gemini' : 'claude')
+}
+
+const connectToOhlaoAssistant = (row: ApiKey) => {
+  const baseUrl = publicSettings.value?.api_base_url || window.location.origin
+  const label = [row.group?.name, row.name].filter(Boolean).join(' · ') || row.name
+  const deeplink = buildOhlaoConnectDeeplink({
+    baseUrl,
+    apiKey: row.key,
+    label,
+    platform: row.group?.platform || null
+  })
+  try {
+    window.open(deeplink, '_self')
+    setTimeout(() => {
+      if (document.hasFocus()) {
+        appStore.showError(t('keys.assistantNotInstalled'))
+      }
+    }, 150)
+  } catch {
+    appStore.showError(t('keys.assistantNotInstalled'))
+  }
+}
+
+const importToMagpie = (row: ApiKey) => {
+  const baseUrl = publicSettings.value?.api_base_url || window.location.origin
+  const siteName = (publicSettings.value?.site_name || '').trim() || 'OHLAO'
+  const deeplink = buildMagpieImportDeeplink({
+    baseUrl,
+    websiteUrl: window.location.origin,
+    apiKey: row.key,
+    providerName: siteName,
+    providerId: publicSettings.value?.is_subsite ? undefined : 'ohlao'
+  })
+  try {
+    window.open(deeplink, '_self')
+    setTimeout(() => {
+      if (document.hasFocus()) {
+        appStore.showError(t('keys.magpieNotInstalled'))
+      }
+    }, 150)
+  } catch {
+    appStore.showError(t('keys.magpieNotInstalled'))
+  }
 }
 
 const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {

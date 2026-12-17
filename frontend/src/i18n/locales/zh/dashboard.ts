@@ -96,6 +96,18 @@ export default {
       removeUnavailable: '移除不可用分组 #{id}', summary: '自动 · {count} 个备用',
       required: '至少选择一个备用分组', invalid: '备用分组必须可用、属于同一平台，且不能包含主分组。',
       removed: '已从草稿移除不适用的备用分组：{groups}。保存后生效。',
+      higherRateBadge: '高于主分组倍率',
+      higherRateConfirm: '我已知晓：触发高倍率备用分组（最高 {maxRate}×，高于主分组 {primaryRate}×）时，将按目标分组实际倍率计费。',
+      higherRateRequired: '你勾选了倍率高于主分组的备用分组，请先勾选下方倍率知情确认框再保存。',
+    },
+    stickyMode: {
+      title: '会话粘性档位（缓存与并发均衡）',
+      session: '会话粘性（默认）',
+      sessionDesc: '保 Prompt Cache 命中率',
+      turn: '轮次打散',
+      turnDesc: '60 秒短窗，防单号限流',
+      off: '关闭粘性',
+      offDesc: '批处理/压测纯轮询',
     },
     title: 'API 密钥',
     description: '管理您的 API 密钥和访问令牌',
@@ -146,6 +158,8 @@ export default {
     copyToClipboard: '复制到剪贴板',
     copied: '已复制！',
     importToCcSwitch: '导入到 CCS',
+    connectToAssistant: '一键直连助手',
+    importToMagpie: '导入到 Magpie',
     enable: '启用',
     disable: '禁用',
     nameLabel: '名称',
@@ -319,6 +333,10 @@ export default {
     ipRestrictionEnabled: '已配置 IP 限制',
     ccSwitchNotInstalled:
       'CC-Switch 未安装或协议处理程序未注册。请先安装 CC-Switch 或手动复制 API 密钥。',
+    assistantNotInstalled:
+      '未检测到 OHLAO 助手或 ohlao:// 协议尚未注册。请先打开一次最新版 OHLAO 助手（或前往文档页下载）。',
+    magpieNotInstalled:
+      '未检测到 Magpie 桌面端或 magpie:// 协议未注册。请先安装 Magpie 或手动复制 API 密钥。',
     ccsClientSelect: {
       title: '选择客户端',
       description: '请选择您要导入到 CC-Switch 的客户端类型：',

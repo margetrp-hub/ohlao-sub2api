@@ -165,7 +165,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	}
 	defer inflightRelease()
 
-	sessionHash := h.gatewayService.GenerateSessionHash(c, body)
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHash(c, body))
 	promptCacheKey := h.gatewayService.ExtractSessionID(c, body)
 
 	maxAccountSwitches := h.maxAccountSwitches

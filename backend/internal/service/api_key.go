@@ -1,10 +1,51 @@
 package service
 
 import (
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 )
+
+// API Key sticky routing modes
+const (
+	StickyModeSession = "session" // 默认：完整会话粘性，最大化 Prompt Cache 命中率
+	StickyModeTurn    = "turn"    // 轮次粘性：60 秒短窗口，同轮工具调用保缓存、跨轮/批处理自动打散
+	StickyModeOff     = "off"     // 关闭粘性：每次请求按实时负载独立选号，不读写粘性缓存
+)
+
+// NormalizeStickyMode 校验并归一化粘性档位；空字符串默认归一为 session。
+func NormalizeStickyMode(raw string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", StickyModeSession:
+		return StickyModeSession, true
+	case StickyModeTurn:
+		return StickyModeTurn, true
+	case StickyModeOff:
+		return StickyModeOff, true
+	default:
+		return "", false
+	}
+}
+
+// ApplyAPIKeyStickyMode 按 API Key 配置的显式粘性档位变换 sessionHash。
+func ApplyAPIKeyStickyMode(apiKey *APIKey, rawSessionHash string, now time.Time) string {
+	if rawSessionHash == "" || apiKey == nil {
+		return rawSessionHash
+	}
+	switch apiKey.EffectiveStickyMode() {
+	case StickyModeOff:
+		return ""
+	case StickyModeTurn:
+		if now.IsZero() {
+			now = time.Now()
+		}
+		return rawSessionHash + ":t:" + strconv.FormatInt(now.Unix()/60, 10)
+	default:
+		return rawSessionHash
+	}
+}
 
 // API Key status constants
 const (
@@ -49,7 +90,8 @@ type APIKey struct {
 	User                *User
 	Group               *Group
 	CurrentConcurrency  int
-	MaxConcurrency      int // Concurrent request limit for this API key (0 = unlimited)
+	MaxConcurrency      int    // Concurrent request limit for this API key (0 = unlimited)
+	StickyMode          string // session (default) | turn | off
 
 	// Quota fields
 	Quota     float64    // Quota limit in USD (0 = unlimited)
@@ -70,6 +112,17 @@ type APIKey struct {
 
 func (k *APIKey) IsActive() bool {
 	return k.Status == StatusActive
+}
+
+// EffectiveStickyMode 返回归一化后的显式粘性档位（默认 session）。
+func (k *APIKey) EffectiveStickyMode() string {
+	if k == nil {
+		return StickyModeSession
+	}
+	if mode, ok := NormalizeStickyMode(k.StickyMode); ok {
+		return mode
+	}
+	return StickyModeSession
 }
 
 // HasRateLimits returns true if any rate limit window is configured
