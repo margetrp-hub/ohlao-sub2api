@@ -1,5 +1,5 @@
 <template>
-  <div class="plaza-content space-y-5" :class="{ 'plaza-external-comparison': externalComparison }" data-composition="pearl">
+  <div class="plaza-content space-y-3.5" :class="{ 'plaza-external-comparison': externalComparison }" data-composition="pearl">
     <!-- 页头(独立形态下展示标题;后台形态 AppHeader 已有页面标题) -->
     <div v-if="!embedded">
       <h1 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-3xl">{{ t('modelPlaza.title') }}</h1>
@@ -8,14 +8,14 @@
 
     <!-- 全局价格说明(管理员配置,Markdown) -->
     <div
-      v-if="descriptionHtml"
-      class="plaza-description rounded-2xl border border-gray-100 bg-white px-5 py-4 text-sm shadow-card dark:border-dark-700/50 dark:bg-dark-800/50"
+      v-if="descriptionHtml && !hideDescription"
+      class="plaza-description rounded-xl border border-gray-100 bg-white px-4 py-2.5 text-xs shadow-card dark:border-dark-700/50 dark:bg-dark-800/50"
       v-html="descriptionHtml"
     ></div>
 
     <!-- 未登录提示 -->
     <p
-      v-if="!isAuthenticated"
+      v-if="!isAuthenticated && !hideAnonymousHint"
       class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-dark-500"
     >
       <Icon name="infoCircle" size="xs" class="h-3.5 w-3.5" />
@@ -152,8 +152,10 @@ const props = withDefaults(defineProps<{
   embedded?: boolean
   journey?: boolean
   externalComparison?: boolean
+  hideDescription?: boolean
+  hideAnonymousHint?: boolean
   comparisonKeys?: string[]
-}>(), { journey: true, externalComparison: false, comparisonKeys: () => [] })
+}>(), { journey: true, externalComparison: false, hideDescription: false, hideAnonymousHint: false, comparisonKeys: () => [] })
 
 defineEmits<{ retry: []; compare: [card: ModelCard]; inspect: [card: ModelCard, event: MouseEvent] }>()
 

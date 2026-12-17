@@ -1,5 +1,5 @@
 <template>
-  <div class="plaza-filter-bar space-y-3">
+  <div class="plaza-filter-bar plaza-filter-card">
     <div class="plaza-mobile-filters">
       <label v-if="platforms.length > 1">
         <span>{{ t('modelPlaza.filters.platformLabel') }}</span>
@@ -24,17 +24,17 @@
       </label>
     </div>
     <!-- 一级:平台(仅在多平台视图展示，避免单平台内重复选择) -->
-    <div v-if="platforms.length > 1" class="plaza-desktop-filter flex items-start gap-2">
-      <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
+    <div v-if="platforms.length > 1" class="plaza-desktop-filter plaza-filter-row">
+      <span class="plaza-filter-label">
         {{ t('modelPlaza.filters.platformLabel') }}
       </span>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
         <button
           v-for="p in ['all', ...platforms]"
           :key="`platform-${p}`"
           type="button"
           :aria-pressed="platform === p"
-          class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+          class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
           :class="p === 'all' ? chipClass(platform === 'all') : platform === p ? 'chip-tinted-active' : 'chip-tinted'"
           :style="p === 'all' ? undefined : { '--chip-accent': platformAccentColor(p) }"
           :disabled="p !== 'all' && !platformEnabled(p)"
@@ -47,14 +47,14 @@
     </div>
 
     <!-- 二级:分组(按所属平台着色,当前组合下无结果的置灰) -->
-    <div class="plaza-desktop-filter flex items-start gap-2">
-      <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
+    <div class="plaza-desktop-filter plaza-filter-row">
+      <span class="plaza-filter-label">
         {{ t('modelPlaza.filters.groupLabel') }}
       </span>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
-          class="rounded-lg px-3 py-1.5 text-sm font-medium transition"
+          class="rounded-lg px-2.5 py-1 text-xs font-medium transition"
           :class="chipClass(groupId === 'all')"
           :aria-pressed="groupId === 'all'"
           @click="$emit('update:groupId', 'all')"
@@ -66,7 +66,7 @@
           :key="`group-${g.id}`"
           type="button"
           :aria-pressed="groupId === g.id"
-          class="rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+          class="rounded-lg px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
           :class="groupId === g.id ? 'chip-tinted-active' : 'chip-tinted'"
           :style="{ '--chip-accent': platformAccentColor(g.platform) }"
           :disabled="!groupEnabled(g)"
@@ -77,42 +77,38 @@
       </div>
     </div>
 
-    <!-- 三级:倍率(当前组合下不存在的置灰) -->
-    <div class="plaza-desktop-filter flex items-start gap-2">
-      <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
-        {{ t('modelPlaza.filters.rateLabel') }}
-      </span>
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          class="rounded-lg px-3 py-1.5 text-sm font-medium transition"
-          :class="chipClass(rate === 'all')"
-          :aria-pressed="rate === 'all'"
-          @click="$emit('update:rate', 'all')"
-        >
-          {{ t('modelPlaza.filters.all') }}
-        </button>
-        <button
-          v-for="r in rates"
-          :key="`rate-${r}`"
-          type="button"
-          :aria-pressed="rate === r"
-          class="rounded-lg px-3 py-1.5 font-mono text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
-          :class="chipClass(rate === r)"
-          :disabled="!rateEnabled(r)"
-          @click="$emit('update:rate', r)"
-        >
-          {{ r }}x
-        </button>
+    <!-- 三级+四级合并同一行:左侧倍率筛选 + 右侧模型名搜索 -->
+    <div class="plaza-rate-search-row">
+      <div class="plaza-desktop-filter plaza-filter-row min-w-0 flex-1">
+        <span class="plaza-filter-label">
+          {{ t('modelPlaza.filters.rateLabel') }}
+        </span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            class="rounded-lg px-2.5 py-1 text-xs font-medium transition"
+            :class="chipClass(rate === 'all')"
+            :aria-pressed="rate === 'all'"
+            @click="$emit('update:rate', 'all')"
+          >
+            {{ t('modelPlaza.filters.all') }}
+          </button>
+          <button
+            v-for="r in rates"
+            :key="`rate-${r}`"
+            type="button"
+            :aria-pressed="rate === r"
+            class="rounded-lg px-2.5 py-1 font-mono text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:grayscale"
+            :class="chipClass(rate === r)"
+            :disabled="!rateEnabled(r)"
+            @click="$emit('update:rate', r)"
+          >
+            {{ r }}x
+          </button>
+        </div>
       </div>
-    </div>
 
-    <!-- 四级:模型名搜索(纯前端过滤) -->
-    <div class="flex flex-wrap items-start gap-2">
-      <span class="w-10 shrink-0 pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-dark-500">
-        {{ t('modelPlaza.filters.modelLabel') }}
-      </span>
-      <div class="relative w-full sm:w-72">
+      <div class="plaza-search-inline">
         <Icon
           name="search"
           size="sm"
@@ -122,7 +118,7 @@
           :value="search"
           type="text"
           :placeholder="t('modelPlaza.filters.searchPlaceholder')"
-          class="input rounded-lg py-1.5 pl-9 pr-9"
+          class="input rounded-lg py-1.5 pl-9 pr-8 text-xs"
           @input="$emit('update:search', ($event.target as HTMLInputElement).value)"
         />
         <button
@@ -214,6 +210,45 @@ function chipClass(active: boolean): string {
 </script>
 
 <style scoped>
+.plaza-filter-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--theme-border, var(--border, #e2e8f0));
+  border-radius: 14px;
+  background: var(--theme-surface, var(--surface, #fff));
+}
+.plaza-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.plaza-filter-label {
+  width: 34px;
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--theme-text-secondary, var(--muted, #64748b));
+}
+.plaza-rate-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--theme-border, var(--border, #e2e8f0)) 72%, transparent);
+}
+.plaza-search-inline {
+  position: relative;
+  width: min(260px, 100%);
+  flex: none;
+}
+@media (max-width: 639px) {
+  .plaza-rate-search-row { padding-top: 0; border-top: 0; }
+  .plaza-search-inline { width: 100%; }
+}
 .plaza-mobile-filters { display: none; }
 @media (max-width: 639px) {
   .plaza-desktop-filter { display: none; }
