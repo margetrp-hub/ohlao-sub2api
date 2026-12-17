@@ -53,10 +53,10 @@ watch(denied, blocked => {
     </WorkspaceShell>
     <AuthShell v-else-if="route.meta.authLayout" :route-key="route.path" />
     <PublicShell v-else-if="inPublicShell" :label="publicShellLabel">
-      <RouterView v-slot="{ Component }">
-        <KeepAlive :include="['PublicDocs', 'ModelPlazaView', 'PublicImagePage', 'PublicVideoPage']">
-          <component :is="Component" v-if="Component" />
-        </KeepAlive>
+      <RouterView v-slot="{ Component, route: currentRoute }">
+        <div v-if="Component" :key="currentRoute.path" class="pearl-route-stage">
+          <component :is="Component" />
+        </div>
       </RouterView>
     </PublicShell>
     <RouterView v-else />

@@ -190,8 +190,8 @@ const mainHref = (href: string) =>
 const shouldUseFullReload = (href: string) => isStandaloneEntry(href) || isLegacyMainHost()
 </script>
 <template>
-  <!-- Transparent pass-through when already inside PearlRouteOutlet's persistent public shell -->
-  <slot v-if="insidePublicShell" />
+  <!-- Transparent single-root pass-through when already inside PearlRouteOutlet's persistent public shell -->
+  <div v-if="insidePublicShell" class="oh-site-passthrough"><slot /></div>
 
   <!-- Unified Subsite Public Shell: inherits stationmaster's home theme & AI-Design-System palette -->
   <div
