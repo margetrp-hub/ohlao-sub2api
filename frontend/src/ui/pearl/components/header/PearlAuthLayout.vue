@@ -156,7 +156,7 @@ onBeforeUnmount(finishEntrance)
       </a>
       <div class="pearl-auth-preferences">
         <a :href="websiteUrl" class="pearl-auth-website" :aria-label="websiteLabel" :title="websiteLabel"><span>{{ websiteLabel }}</span><ArrowUpRight :size="14" aria-hidden="true" /></a>
-        <LocaleSwitcher /><PearlAppearance compact />
+        <PearlAppearance compact /><LocaleSwitcher segmented />
       </div>
     </header>
     <main class="pearl-auth-frame">
@@ -186,7 +186,7 @@ onBeforeUnmount(finishEntrance)
 .pearl-auth-wordmark>img,.pearl-auth-logo-fallback{flex:none;width:28px;height:28px;object-fit:contain}
 .pearl-auth-wordmark>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pearl-auth-logo-fallback{display:grid;place-items:center;color:inherit}
-.pearl-auth-preferences{display:flex;align-items:center;gap:4px;flex:none}
+.pearl-auth-preferences{display:flex;align-items:center;gap:8px;flex:none}
 .pearl-auth-preferences>.relative>button{min-width:34px;min-height:34px;border-radius:8px;color:var(--muted)}
 .pearl-auth-website{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 10px;margin-right:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);text-decoration:none;font-size:.75rem;white-space:nowrap;transition:background .16s}
 .pearl-auth-website>svg{flex:none}

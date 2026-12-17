@@ -2,7 +2,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, PanelLeftOpen, PanelLeftClose, Search } from '@lucide/vue'
+import { ChevronRight, PanelLeftOpen, PanelLeftClose } from '@lucide/vue'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -15,7 +15,6 @@ import PearlAccountOverview from './header/PearlAccountOverview.vue'
 import PearlWeatherBadge from './header/PearlWeatherBadge.vue'
 import PearlTooltip from './primitives/PearlTooltip.vue'
 
-const emit = defineEmits<{ openCommand: [] }>()
 const app = useAppStore()
 const auth = useAuthStore()
 const adminSettings = useAdminSettingsStore()
@@ -111,16 +110,9 @@ const breadcrumbCount = computed<string | null>(() => {
     </div>
     <div ref="actionsEl" class="pearl-header-page-actions" />
     <div class="pearl-header-tools">
-      <PearlTooltip v-if="auth.user" :text="isZh ? '快捷命令与页面跳转 (Ctrl+K)' : 'Quick command palette (Ctrl+K)'" side="bottom">
-        <button type="button" class="pearl-cmd-trigger" :class="{ 'is-compact': hasPageActions }" :aria-label="isZh ? '快捷命令与页面跳转 (Ctrl+K)' : 'Quick command palette (Ctrl+K)'" @click="emit('openCommand')">
-          <Search :size="13" aria-hidden="true" />
-          <span v-if="!hasPageActions" class="pearl-cmd-label hidden xl:inline">{{ isZh ? '快捷跳转' : 'Jump to…' }}</span>
-          <kbd class="hidden sm:inline">⌘K</kbd>
-        </button>
-      </PearlTooltip>
       <PearlAnnouncementCenter v-if="auth.user" class="pearl-header-announcements" />
-      <PearlAccountOverview v-if="auth.user" />
+      <PearlAppearance class="pearl-header-appearance" />
+      <PearlAccountOverview v-if="auth.user" class="pearl-header-balance" />
     </div>
-    <PearlAppearance class="pearl-header-appearance" />
   </header>
 </template>

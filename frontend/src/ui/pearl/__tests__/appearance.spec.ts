@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('Pearl interactive appearance transitions', () => {
-  it('offers canonical v1.21 theme packs, 18 palettes and preserves the active form during style changes', async () => {
+  it('offers slimmed v1.22 curated 4 theme packs, 6 accent dots, zero tabs, and preserves the active form during style changes', async () => {
     initializePearlAppearance()
     wrapper = mount({
       components: { PearlAppearance },
@@ -40,23 +40,24 @@ describe('Pearl interactive appearance transitions', () => {
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
     expect(document.querySelector('.pearl-materials')).toBeNull()
-    const palettes = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-palette-card')]
-    expect(palettes).toHaveLength(18)
-    const liquidChoice = palettes.find((option) => option.querySelector('.ui-ap-card-name')?.textContent?.trim() === '液态琉璃')!
-    const vermilionChoice = palettes.find((option) => option.querySelector('.ui-ap-card-name')?.textContent?.trim() === '和纸朱印')!
-    await new DOMWrapper(liquidChoice).trigger('click')
-    expect(root.dataset.palette).toBe('liquid-glass')
+    expect(document.querySelector('[role="tablist"]')).toBeNull()
+    const swatches = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-swatch-dot')]
+    expect(swatches).toHaveLength(6)
+    const skyChoice = swatches.find((option) => option.getAttribute('aria-label') === '晴空蓝')!
+    const vermilionChoice = swatches.find((option) => option.getAttribute('aria-label') === '朱砂红')!
+    await new DOMWrapper(skyChoice).trigger('click')
+    expect(root.dataset.palette).toBe('ios')
     expect(wrapper.get('input').element).toBe(originalInput)
     expect((originalInput as HTMLInputElement).value).toBe('preserved group filter')
     expect(pearlFontPixels.value).toBe(15)
     initializePearlAppearance()
-    expect(root.dataset.palette).toBe('liquid-glass')
+    expect(root.dataset.palette).toBe('ios')
     await new DOMWrapper(vermilionChoice).trigger('click')
     expect(root.dataset.palette).toBe('vermilion')
     expect(localStorage.getItem('ohlao:pearl:palette')).toBe('vermilion')
 
     const bundles = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card')]
-    expect(bundles).toHaveLength(12)
+    expect(bundles).toHaveLength(4)
     const frostGoldBundle = bundles.find((item) => item.textContent?.includes('黑金奢曜'))!
     await new DOMWrapper(frostGoldBundle).trigger('click')
     expect(root.dataset.palette).toBe('black-gold')
@@ -65,14 +66,18 @@ describe('Pearl interactive appearance transitions', () => {
     expect(pearlDecoration.value).toBe('brushed')
     expect(root.dataset.pearlDecoration).toBe('brushed')
 
-    const tabs = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-tab')]
-    await new DOMWrapper(tabs[1]).trigger('click')
-    await flushPromises()
-    const densities = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-density-grid .ui-ap-card')]
-    expect(densities).toHaveLength(2)
-    await new DOMWrapper(densities[1]).trigger('click')
+    const densityBtns = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="信息密度"] .ui-ap-seg-btn')]
+    expect(densityBtns).toHaveLength(2)
+    await new DOMWrapper(densityBtns[1]).trigger('click')
     expect(pearlDensity.value).toBe('compact')
     expect(root.dataset.pearlDensity).toBe('compact')
+
+    // Topbar 3-state mode segmented pill syncs light / dark / system
+    const modeBtns = wrapper.findAll('.pearl-mode-segment-btn')
+    expect(modeBtns).toHaveLength(3)
+    await modeBtns[0].trigger('click')
+    expect(root.dataset.theme).toBe('light')
+    expect(root.dataset.themePreference).toBe('light')
   })
 
   it.each([
@@ -205,15 +210,15 @@ describe('Pearl interactive appearance transitions', () => {
   it('keeps the real theme control active during consecutive opposite clicks', async () => {
     vi.useFakeTimers()
     wrapper = mount(PearlAppearance, { attachTo: document.body })
-    const button = wrapper.get('.pearl-theme-toggle')
-    ;(button.element as HTMLButtonElement).focus()
-    await button.trigger('click')
-    expect(button.attributes('aria-label')).toBe('切换浅色')
+    const lightBtn = wrapper.get('[aria-label="浅色模式"]')
+    const darkBtn = wrapper.get('[aria-label="深色模式"]')
+    ;(darkBtn.element as HTMLButtonElement).focus()
+    await darkBtn.trigger('click')
+    expect(darkBtn.attributes('aria-pressed')).toBe('true')
     expect(root.dataset.theme).toBe('dark')
-    await button.trigger('click')
-    expect(button.attributes('aria-label')).toBe('切换深色')
-    expect(button.attributes('disabled')).toBeUndefined()
-    expect(document.activeElement).toBe(button.element)
+    await lightBtn.trigger('click')
+    expect(lightBtn.attributes('aria-pressed')).toBe('true')
+    expect(lightBtn.attributes('disabled')).toBeUndefined()
     expect(root.dataset.theme).toBe('light')
     expect(localStorage.getItem('theme')).toBe('light')
     vi.advanceTimersByTime(900)

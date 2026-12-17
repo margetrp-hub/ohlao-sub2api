@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import {
+  ALL_FONTS,
   DEFAULT_DESIGNS,
-  DEFAULT_FONTS,
   applyAppearanceToRoot,
   type AppearanceBundleOption,
 } from '@ai-design-system/ui/core'
@@ -221,7 +221,7 @@ export const pearlDecorations = [
 ] as const
 
 const CANONICAL_DESIGN_SET = new Set<string>(DEFAULT_DESIGNS.map((d) => d.value))
-const CANONICAL_FONT_SET = new Set<string>(DEFAULT_FONTS.map((f) => f.value))
+const CANONICAL_FONT_SET = new Set<string>(ALL_FONTS.map((f) => f.value))
 
 export const pearlFontFamilies: Readonly<Record<PearlFontStyle, string>> = {
   geist: "'Geist Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei UI', sans-serif",
@@ -290,7 +290,9 @@ export const PEARL_DEFAULT_FONT_PX = 15
 const PEARL_DESIGN_FONT_PX = 13
 export const pearlFontSize = ref(100)
 export const pearlFontPixels = computed(() => Number((PEARL_DEFAULT_FONT_PX * pearlFontSize.value / 100).toFixed(2)))
+export type PearlModePreference = 'light' | 'dark' | 'system'
 export const pearlDark = ref(false)
+export const pearlModePreference = ref<PearlModePreference>('system')
 export const pearlDensity = ref<PearlDensity>('comfortable')
 export const pearlDecoration = ref<PearlDecoration>('paper')
 export const pearlFont = ref<PearlFontStyle>('geist')
@@ -395,6 +397,7 @@ function applyAppearance() {
   root.classList.toggle('dark', pearlDark.value)
   root.dataset.theme = pearlDark.value ? 'dark' : 'light'
   root.dataset.uiMode = pearlDark.value ? 'dark' : 'light'
+  root.dataset.themePreference = pearlModePreference.value
   root.dataset.uiDensity = pearlDensity.value
   root.dataset.pearlDensity = pearlDensity.value
   if (pearlDecoration.value === 'auto') {
@@ -442,6 +445,7 @@ export function applyPearlBundle(bundle: AppearanceBundleOption, event?: MouseEv
   pearlPalette.value = resolvePearlPalette(bundle.palette)
   pearlDesign.value = resolvePearlDesign(bundle.design)
   pearlDark.value = bundle.mode === 'dark'
+  pearlModePreference.value = bundle.mode === 'dark' ? 'dark' : 'light'
   if (bundle.decoration) {
     pearlDecoration.value = resolvePearlDecoration(bundle.decoration)
   } else {
@@ -475,11 +479,32 @@ export function setPearlFontSize(value: number) {
 
 export function setPearlDark(value: boolean, event?: MouseEvent) {
   const previous = pearlDark.value
+  const prevPref = pearlModePreference.value
   pearlDark.value = value
+  pearlModePreference.value = value ? 'dark' : 'light'
   save('theme', value ? 'dark' : 'light')
   save(MODE_CUSTOM_KEY, '1')
   removeKey(MODE_AUTO_DEFAULT_KEY)
-  if (event && previous === value) return
+  if (event && previous === value && prevPref === pearlModePreference.value) return
+  transitionPearlAppearance(applyAppearance, event)
+}
+
+export function setPearlModePreference(pref: PearlModePreference, event?: MouseEvent) {
+  const prevDark = pearlDark.value
+  const prevPref = pearlModePreference.value
+  pearlModePreference.value = pref
+  if (pref === 'system') {
+    pearlDark.value = readSystemPrefersDark()
+    removeKey('theme')
+    removeKey(MODE_CUSTOM_KEY)
+    save(MODE_AUTO_DEFAULT_KEY, '1')
+  } else {
+    pearlDark.value = pref === 'dark'
+    save('theme', pref)
+    save(MODE_CUSTOM_KEY, '1')
+    removeKey(MODE_AUTO_DEFAULT_KEY)
+  }
+  if (event && prevDark === pearlDark.value && prevPref === pref) return
   transitionPearlAppearance(applyAppearance, event)
 }
 
@@ -524,9 +549,11 @@ export function resetPearlAppearance() {
   else removeKey('ohlao:pearl:pack')
   const cfg = readInjectedSubsiteTheme()
   if (cfg.is_subsite && cfg.subsite_default_theme_mode) {
+    pearlModePreference.value = defaultDark ? 'dark' : 'light'
     save('theme', defaultDark ? 'dark' : 'light')
   } else {
     // Return to system-following mode without pinning 'theme' in localStorage so homepage and docs stay aligned.
+    pearlModePreference.value = 'system'
     removeKey('theme')
   }
   removeKey(PALETTE_CUSTOM_KEY)
@@ -618,15 +645,20 @@ export function initializePearlAppearance() {
   setPearlFontSize(Number(read('ohlao:pearl:font-size') || 100))
   if (hasExplicitThemeOverride() && (savedTheme === 'light' || savedTheme === 'dark')) {
     pearlDark.value = savedTheme === 'dark'
+    pearlModePreference.value = savedTheme
   } else {
     pearlDark.value = getSiteDefaultDark()
     save(MODE_AUTO_DEFAULT_KEY, '1')
     const cfg = readInjectedSubsiteTheme()
     if (cfg.is_subsite && cfg.subsite_default_theme_mode) {
+      pearlModePreference.value = pearlDark.value ? 'dark' : 'light'
       save('theme', pearlDark.value ? 'dark' : 'light')
-    } else if (read(MODE_CUSTOM_KEY) !== '1') {
-      // Clear any stale auto-forced 'dark' value so system/homepage light preference is never hijacked.
-      removeKey('theme')
+    } else {
+      pearlModePreference.value = 'system'
+      if (read(MODE_CUSTOM_KEY) !== '1') {
+        // Clear any stale auto-forced 'dark' value so system/homepage light preference is never hijacked.
+        removeKey('theme')
+      }
     }
   }
   applyAppearance()
@@ -650,8 +682,10 @@ export function initializePearlAppearance() {
           const nextSaved = read('theme')
           if (nextSaved === 'light' || nextSaved === 'dark') {
             pearlDark.value = nextSaved === 'dark'
+            pearlModePreference.value = nextSaved
           } else {
             pearlDark.value = getSiteDefaultDark()
+            pearlModePreference.value = 'system'
           }
           applyAppearance()
         }

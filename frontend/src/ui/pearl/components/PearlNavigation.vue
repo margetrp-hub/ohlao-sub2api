@@ -6,8 +6,9 @@ const prefetchedPaths = new Set<string>()
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Layers3, ChevronDown, ChevronRight, UserRound, KeyRound, LogOut, X, BookOpen, Languages, ShieldCheck, CreditCard, Network, Gift, Globe } from '@lucide/vue'
+import { Award, Layers3, ChevronDown, ChevronRight, Crown, Gem, Medal, Search, Shield, Sparkles, UserRound, KeyRound, LogOut, X, BookOpen, Languages, ShieldCheck, CreditCard, Network, Gift, Globe } from '@lucide/vue'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogClose, DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from 'reka-ui'
+import { getMembership, type UserMembership } from '@/api/membership'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
@@ -19,7 +20,7 @@ import { pearlNavigationGroups, activeWorkspaceItem, workspaceAudience, type Wor
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 const props = defineProps<{ items: WorkspaceNavItem[]; admin: boolean; homePath: string }>()
-const emit = defineEmits<{ navigate: [path: string] }>()
+const emit = defineEmits<{ navigate: [path: string]; openCommand: [] }>()
 const app = useAppStore()
 const auth = useAuthStore()
 const route = useRoute()
@@ -83,7 +84,74 @@ watch([activeItem, sections], ([active, currentSections]) => {
     }
   }
 }, { immediate: true })
-const docs = computed(() => sanitizeUrl(app.cachedPublicSettings?.doc_url || '') || '/docs')
+const docs = computed(() => {
+  const raw = sanitizeUrl(app.cachedPublicSettings?.doc_url || '')
+  if (!raw) return '/docs'
+  if (/^https?:\/\/(?:www\.)?ohlao\.cfd\/docs\/?(?:[?#].*)?$/i.test(raw)) {
+    return raw.replace(/^https?:\/\/(?:www\.)?ohlao\.cfd/i, '')
+  }
+  return raw
+})
+
+const membership = ref<UserMembership | null>(null)
+let membershipAbort: AbortController | null = null
+async function loadMembershipBadge(userId?: number) {
+  membershipAbort?.abort()
+  membershipAbort = null
+  if (!userId || userId <= 0) {
+    membership.value = null
+    return
+  }
+  const ctrl = new AbortController()
+  membershipAbort = ctrl
+  try {
+    const res = await getMembership(ctrl.signal)
+    if (!ctrl.signal.aborted) membership.value = res
+  } catch {
+    // Graceful fallback to default tier badge when offline or in isolated tests
+  }
+}
+watch(() => auth.user?.id, (uid) => { void loadMembershipBadge(uid) }, { immediate: true })
+
+const TIER_ICONS = [Award, Medal, Shield, Crown, Gem, Sparkles] as const
+const TIER_TONES = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'] as const
+const memberBadge = computed(() => {
+  const m = membership.value
+  if (m?.tier) {
+    const tier = m.tier
+    const isDedicated = (m.tiers?.length ?? 0) === 1
+    if (isDedicated) {
+      const isOwner = tier.name.includes('站长')
+      return {
+        label: tier.name,
+        code: isOwner ? 'PRO' : 'TEAM',
+        tone: isOwner ? 'owner' : 'team',
+        icon: isOwner ? Crown : Gem,
+      }
+    }
+    const idx = Math.max(0, Math.min(TIER_ICONS.length - 1, tier.level ?? 0))
+    return {
+      label: tier.name,
+      code: `V${(tier.level ?? 0) + 1}`,
+      tone: TIER_TONES[idx],
+      icon: TIER_ICONS[idx],
+    }
+  }
+  if (props.admin) {
+    return {
+      label: isZh.value ? '管理员' : 'Admin',
+      code: 'ADMIN',
+      tone: 'v5',
+      icon: Crown,
+    }
+  }
+  return {
+    label: isZh.value ? '普通会员' : 'Member',
+    code: 'V1',
+    tone: 'v1',
+    icon: Award,
+  }
+})
 const desktopNav = ref<HTMLElement | null>(null)
 const mobileNav = ref<HTMLElement | null>(null)
 function rememberScroll(event: Event) {
@@ -178,6 +246,7 @@ onMounted(() => {
   }, 1500)
 })
 onBeforeUnmount(() => {
+  membershipAbort?.abort()
   revealSequence++; revealObservers.forEach(observer => observer.disconnect())
   if (adminWarmTimer !== null) { window.clearTimeout(adminWarmTimer); adminWarmTimer = null }
   if (adminWarmIdleId !== null && typeof (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback === 'function') {
@@ -200,6 +269,20 @@ async function logout() { await auth.logout(); await router.push('/login') }
         <RouterLink class="pearl-brand" :to="homePath" :aria-label="app.siteName" @mouseenter="prefetchRoute(homePath)" @focus="prefetchRoute(homePath)" @click="navigate(homePath)"><img v-if="logo && !logoFailed" :src="logo" :alt="app.siteName" @error="logoFailed = true" /><span v-else class="pearl-brand-emblem"><PearlBrandMark /></span><span class="pearl-sidebar-label">{{ app.siteName }}</span></RouterLink>
       </PearlTooltip>
       <VersionBadge v-if="admin" :version="app.siteVersion" class="pearl-brand-version pearl-sidebar-label" />
+    </div>
+    <div v-if="auth.user" class="pearl-sidebar-quick">
+      <PearlTooltip :text="isZh ? '快捷命令与页面跳转 (Ctrl+K)' : 'Quick command palette (Ctrl+K)'" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
+        <button
+          type="button"
+          class="pearl-sidebar-cmd"
+          :aria-label="isZh ? '快捷命令与页面跳转 (Ctrl+K)' : 'Quick command palette (Ctrl+K)'"
+          @click="emit('openCommand')"
+        >
+          <Search :size="14" class="pearl-sidebar-cmd-icon" aria-hidden="true" />
+          <span class="pearl-sidebar-label pearl-sidebar-cmd-text">{{ isZh ? '快捷跳转' : 'Jump to…' }}</span>
+          <kbd class="pearl-sidebar-label pearl-sidebar-cmd-kbd">⌘K</kbd>
+        </button>
+      </PearlTooltip>
     </div>
     <nav ref="desktopNav" class="pearl-nav-scroll" @scroll.passive="rememberScroll" @transitionend="afterNavigationExpansion">
       <section v-for="section in sections" :key="section.id" class="pearl-nav-section">
@@ -238,8 +321,19 @@ async function logout() { await auth.logout(); await router.push('/login') }
         <a class="pearl-nav-item" :href="docs" :aria-label="isCollapsed ? t('nav.docs') : undefined" target="_blank" rel="noopener noreferrer"><BookOpen :size="17" /><span class="pearl-sidebar-label">{{ t('nav.docs') }}</span></a>
       </PearlTooltip>
       <DropdownMenuRoot v-model:open="profileOpen">
-        <PearlTooltip :text="profile" :side="tooltipSide" :delay="0" :disabled="!isCollapsed || profileOpen">
-          <DropdownMenuTrigger class="pearl-profile" :aria-label="`${profile}，个人菜单`"><span class="pearl-avatar"><UserRound :size="18" /></span><span class="pearl-sidebar-label"><strong>{{ profile }}</strong><small>{{ t('nav.profile') }}</small></span><ChevronDown class="pearl-sidebar-label" :size="14" /></DropdownMenuTrigger>
+        <PearlTooltip :text="`${profile} · ${memberBadge.label}`" :side="tooltipSide" :delay="0" :disabled="!isCollapsed || profileOpen">
+          <DropdownMenuTrigger class="pearl-profile" :aria-label="`${profile}，${memberBadge.label}，个人菜单`">
+            <span class="pearl-avatar" :data-tier="memberBadge.tone"><component :is="memberBadge.icon" :size="16" /></span>
+            <span class="pearl-sidebar-label">
+              <strong>{{ profile }}</strong>
+              <span class="pearl-member-pill" :data-tier="memberBadge.tone">
+                <component :is="memberBadge.icon" :size="10.5" aria-hidden="true" />
+                <span>{{ memberBadge.label }}</span>
+                <em v-if="memberBadge.code">{{ memberBadge.code }}</em>
+              </span>
+            </span>
+            <ChevronDown class="pearl-sidebar-label" :size="14" />
+          </DropdownMenuTrigger>
         </PearlTooltip>
         <DropdownMenuPortal>
           <DropdownMenuContent class="pearl-ui pearl-popover pearl-profile-menu" side="top" align="start" :side-offset="10" :collision-padding="12">
@@ -316,4 +410,25 @@ html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-templat
 .pearl-profile-menu .pearl-profile-locale-label{font-size:12.5px;color:var(--text);margin-right:auto}
 .pearl-profile-menu .pearl-profile-separator{height:1px;margin:6px 1px;background:var(--border)}
 .pearl-profile-menu .pearl-profile-logout[data-highlighted]{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--surface))}
+.pearl-member-pill{display:inline-flex;align-items:center;gap:4px;max-width:100%;margin-top:3px;padding:1.5px 6px 1.5px 5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tier-color,var(--accent)) 36%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--tier-color,var(--accent)) 16%,var(--surface)),color-mix(in srgb,var(--tier-color,var(--accent)) 7%,var(--surface)));color:var(--tier-ink,var(--tier-color,var(--accent)));font-size:10.5px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden}
+.pearl-member-pill>svg{flex:none}
+.pearl-member-pill>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pearl-member-pill>em{font-style:normal;font-family:var(--font-mono);font-size:9.5px;font-weight:700;letter-spacing:.03em;padding:0 4px;border-radius:999px;background:color-mix(in srgb,var(--tier-color,var(--accent)) 18%,transparent);flex:none}
+.pearl-member-pill[data-tier='v1'],.pearl-avatar[data-tier='v1']{--tier-color:#64748b;--tier-ink:#475569}
+.pearl-member-pill[data-tier='v2'],.pearl-avatar[data-tier='v2']{--tier-color:#b46936;--tier-ink:#9a5222}
+.pearl-member-pill[data-tier='v3'],.pearl-avatar[data-tier='v3']{--tier-color:#6b7d93;--tier-ink:#435368}
+.pearl-member-pill[data-tier='v4'],.pearl-avatar[data-tier='v4']{--tier-color:#c48f1f;--tier-ink:#9c6e0e}
+.pearl-member-pill[data-tier='v5'],.pearl-avatar[data-tier='v5']{--tier-color:#2563eb;--tier-ink:#1d4ed8}
+.pearl-member-pill[data-tier='v6'],.pearl-avatar[data-tier='v6']{--tier-color:#7c3aed;--tier-ink:#6d28d9}
+.pearl-member-pill[data-tier='owner'],.pearl-avatar[data-tier='owner']{--tier-color:#c89328;--tier-ink:#9b6c11}
+.pearl-member-pill[data-tier='team'],.pearl-avatar[data-tier='team']{--tier-color:#0f766e;--tier-ink:#0f766e}
+html.dark .pearl-member-pill[data-tier='v1'],html.dark .pearl-avatar[data-tier='v1']{--tier-color:#94a3b8;--tier-ink:#cbd5e1}
+html.dark .pearl-member-pill[data-tier='v2'],html.dark .pearl-avatar[data-tier='v2']{--tier-color:#d98b55;--tier-ink:#f2b487}
+html.dark .pearl-member-pill[data-tier='v3'],html.dark .pearl-avatar[data-tier='v3']{--tier-color:#9bb0c9;--tier-ink:#d4e2f2}
+html.dark .pearl-member-pill[data-tier='v4'],html.dark .pearl-avatar[data-tier='v4']{--tier-color:#e2b857;--tier-ink:#f4d483}
+html.dark .pearl-member-pill[data-tier='v5'],html.dark .pearl-avatar[data-tier='v5']{--tier-color:#60a5fa;--tier-ink:#93c5fd}
+html.dark .pearl-member-pill[data-tier='v6'],html.dark .pearl-avatar[data-tier='v6']{--tier-color:#a78bfa;--tier-ink:#ddd6fe}
+html.dark .pearl-member-pill[data-tier='owner'],html.dark .pearl-avatar[data-tier='owner']{--tier-color:#e5be63;--tier-ink:#f6d990}
+html.dark .pearl-member-pill[data-tier='team'],html.dark .pearl-avatar[data-tier='team']{--tier-color:#2dd4bf;--tier-ink:#5eead4}
+.pearl-avatar[data-tier]{background:linear-gradient(135deg,color-mix(in srgb,var(--tier-color,var(--accent)) 22%,var(--surface)),color-mix(in srgb,var(--tier-color,var(--accent)) 10%,var(--surface)));color:var(--tier-ink,var(--tier-color,var(--accent)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tier-color,var(--accent)) 32%,transparent)}
 </style>

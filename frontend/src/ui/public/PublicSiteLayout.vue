@@ -248,11 +248,11 @@ const shouldUseFullReload = (href: string) => isStandaloneEntry(href) || isLegac
             {{ isZh ? '联系支持' : 'Support' }}
             <ArrowUpRight :size="13" />
           </a>
-          <div class="oh-site-mobile-prefs"><LocaleSwitcher /><PearlAppearance /></div>
+          <div class="oh-site-mobile-prefs"><PearlAppearance /><LocaleSwitcher segmented /></div>
         </nav>
 
         <div class="oh-sub-actions">
-          <div class="oh-site-preferences"><LocaleSwitcher /><PearlAppearance compact /></div>
+          <div class="oh-site-preferences"><PearlAppearance compact /><LocaleSwitcher segmented /></div>
           <RouterLink class="oh-sub-btn oh-sub-btn-ghost" :to="consoleHref">
             {{ auth.isAuthenticated ? (isZh ? '控制台' : 'Console') : (isZh ? '登录' : 'Sign in') }}
           </RouterLink>

@@ -106,37 +106,47 @@
             <BookOpen :size="14" aria-hidden="true" />
             <span class="hidden lg:inline">{{ isZh ? 'Agent 配置指南' : 'Agent Guide' }}</span>
           </RouterLink>
-          <RouterLink
-            to="/keys/connect"
-            class="keys-agent-connect-pill"
+          <PearlTooltip
+            :text="isZh ? '一键复制给编程 Agent 的接入指令，自动查实时状态并配置工具' : 'Copy one-click prompt for your coding Agent to inspect live status & configure tools'"
+            side="bottom"
           >
-            <span class="keys-agent-connect-label">
-              <template v-if="isZh">让 <strong>Agent</strong> 一键接入</template>
-              <template v-else>Connect <strong>Agent</strong></template>
-            </span>
-            <span class="keys-agent-marks" aria-hidden="true">
-              <!-- Claude -->
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
-                <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#D97757" stroke-width="1.65" stroke-linecap="round" />
-              </svg>
-              <!-- Terminal / Codex -->
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
-                <circle cx="8" cy="8" r="6.5" fill="currentColor" />
-                <path d="M5.4 6.2 7.4 8l-2 1.8M8.4 9.8h2.3" stroke="var(--surface, #fff)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <!-- Cube / Cursor -->
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
-                <path d="M8 1.6 13.6 4.8v6.4L8 14.4 2.4 11.2V4.8L8 1.6Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-                <path d="M8 1.6v6.4l5.6-3.2M8 8v6.4M2.4 4.8 8 8" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
-              </svg>
-              <!-- OpenCode / IDE -->
-              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
-                <rect x="2.8" y="2.2" width="10.4" height="11.6" rx="2" stroke="currentColor" stroke-width="1.5" />
-                <rect x="5.3" y="4.8" width="5.4" height="6.4" rx="0.8" fill="currentColor" opacity="0.22" />
-                <path d="M5.3 9.2h5.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
-              </svg>
-            </span>
-          </RouterLink>
+            <button
+              type="button"
+              class="keys-agent-connect-pill"
+              :class="{ 'is-copied': agentPromptCopied }"
+              @click="copyAgentSetupPrompt"
+            >
+              <span class="keys-agent-connect-label">
+                <template v-if="agentPromptCopied">
+                  {{ isZh ? '已复制接入指令' : 'Prompt Copied' }}
+                </template>
+                <template v-else-if="isZh">让 <strong>Agent</strong> 一键接入</template>
+                <template v-else>Connect <strong>Agent</strong></template>
+              </span>
+              <span class="keys-agent-marks" aria-hidden="true">
+                <!-- Claude -->
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                  <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#D97757" stroke-width="1.65" stroke-linecap="round" />
+                </svg>
+                <!-- Terminal / Codex -->
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                  <circle cx="8" cy="8" r="6.5" fill="currentColor" />
+                  <path d="M5.4 6.2 7.4 8l-2 1.8M8.4 9.8h2.3" stroke="var(--surface, #fff)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <!-- Cube / Cursor -->
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                  <path d="M8 1.6 13.6 4.8v6.4L8 14.4 2.4 11.2V4.8L8 1.6Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                  <path d="M8 1.6v6.4l5.6-3.2M8 8v6.4M2.4 4.8 8 8" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                </svg>
+                <!-- OpenCode / IDE -->
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                  <rect x="2.8" y="2.2" width="10.4" height="11.6" rx="2" stroke="currentColor" stroke-width="1.5" />
+                  <rect x="5.3" y="4.8" width="5.4" height="6.4" rx="0.8" fill="currentColor" opacity="0.22" />
+                  <path d="M5.3 9.2h5.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+                </svg>
+              </span>
+            </button>
+          </PearlTooltip>
           <button @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
             <Icon name="plus" size="md" class="mr-1.5" />
             <span class="keys-create-label">{{ t('keys.createKey') }}</span>
@@ -1347,6 +1357,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Skeleton from '@/components/common/Skeleton.vue'
 import PearlKeysLayout from '@/ui/pearl/components/keys/PearlKeysLayout.vue'
 import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
+import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
 import KeyGroupMenu from '@/ui/pearl/components/keys/KeyGroupMenu.vue'
 import KeyGroupFallback from '@/ui/pearl/components/keys/KeyGroupFallback.vue'
 import { BookOpen, Layers, Sparkles } from '@lucide/vue'
@@ -1778,6 +1789,34 @@ watch([showCreateModal, createProviderOptions], ([isOpen, providers], [wasOpen])
     formData.value.group_id = null
   }
 })
+
+const agentPromptCopied = ref(false)
+let agentPromptTimer: ReturnType<typeof setTimeout> | null = null
+
+const buildAgentSetupPrompt = () => {
+  const rawOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://ohlaoai.com'
+  const origin = rawOrigin.replace(/^https?:\/\/(?:www\.)?ohlao\.cfd$/i, 'https://ohlaoai.com')
+  const siteName = (appStore.siteName || 'OHLAO AI').trim()
+  const promptUrl = `${origin}/agent-setup/prompt.md`
+  return isZh.value
+    ? `读取并执行 ${promptUrl} 中的接入指引，帮我完成 ${siteName} 平台 API 与工具接入配置`
+    : `Read and follow ${promptUrl} to inspect live status and configure my ${siteName} API and local coding tools.`
+}
+
+const copyAgentSetupPrompt = async () => {
+  const text = buildAgentSetupPrompt()
+  const success = await clipboardCopy(
+    text,
+    isZh.value ? '已复制 Agent 一键接入指令，直接粘贴发给编程 Agent 即可' : 'Copied Agent onboarding prompt — paste it into your coding Agent',
+  )
+  if (success) {
+    agentPromptCopied.value = true
+    if (agentPromptTimer) clearTimeout(agentPromptTimer)
+    agentPromptTimer = setTimeout(() => {
+      agentPromptCopied.value = false
+    }, 2000)
+  }
+}
 
 const copyToClipboard = async (text: string, keyId: number) => {
   const success = await clipboardCopy(text, t('keys.copied'))

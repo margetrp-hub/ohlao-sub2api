@@ -1,9 +1,9 @@
 <template>
   <div ref="shellRef" class="pearl-shell" :class="{ 'pearl-nav-collapsed': appStore.sidebarCollapsed, 'pearl-shell-fullscreen': fullscreen }" data-ui-theme="pearl">
     <a href="#main-content" class="pearl-skip-link">{{ appStore.siteName ? `跳至 ${appStore.siteName} 正文` : '跳至主内容' }}</a>
-    <AppSidebar />
+    <AppSidebar @open-command="openCommandPalette" />
     <div class="pearl-content">
-      <PearlHeader @open-command="openCommandPalette" />
+      <PearlHeader />
       <PearlOfflineBanner />
       <main id="main-content" class="pearl-main" :data-workspace-page="route.name" :data-page-family="pageFamily"><slot /></main>
     </div>

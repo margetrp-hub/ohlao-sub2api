@@ -1,5 +1,5 @@
 <template>
-  <PearlNavigation :items="studioItems" :admin="isAdmin" :home-path="homePath" @navigate="handleMenuItemClick" />
+  <PearlNavigation :items="studioItems" :admin="isAdmin" :home-path="homePath" @navigate="handleMenuItemClick" @open-command="emit('openCommand')" />
 </template>
 
 <script setup lang="ts">
@@ -60,6 +60,7 @@ function applyFeatureFlags(items: NavItem[]): NavItem[] {
   return out
 }
 
+const emit = defineEmits<{ openCommand: [] }>()
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()

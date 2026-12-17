@@ -2,12 +2,11 @@
 import { computed, getCurrentInstance, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { CaseSensitive, Palette, RotateCcw, Sun, Moon } from '@lucide/vue'
+import { Monitor, Moon, Palette, Sun } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui'
 import {
   UiAppearancePicker,
   type AppearanceBundleOption,
-  type AppearanceDecorationOption,
 } from '@ai-design-system/ui/core'
 import { useAppStore } from '@/stores/app'
 import {
@@ -17,16 +16,17 @@ import {
   pearlFontSize,
   pearlFontPixels,
   pearlDark,
+  pearlModePreference,
   pearlDensity,
   pearlDecoration,
   pearlFont,
-  pearlDecorations,
   applyPearlBundle,
   resetPearlAppearance,
   setPearlPalette,
   setPearlDesign,
   setPearlFontSize,
   setPearlDark,
+  setPearlModePreference,
   setPearlDensity,
   setPearlDecoration,
   setPearlFont,
@@ -49,7 +49,6 @@ try {
 } catch {
   // 单元测试未安装 Pinia 时静默降级，不阻断外观切换
 }
-const fontOpen = ref(false)
 const paletteOpen = ref(false)
 const isEn = computed(() => {
   if (localeRef) return String(localeRef.value || '').toLowerCase().startsWith('en')
@@ -59,6 +58,7 @@ const isEn = computed(() => {
 function handleResetAppearance() {
   const prev = {
     dark: pearlDark.value,
+    modePref: pearlModePreference.value,
     palette: pearlPalette.value,
     design: pearlDesign.value,
     fontSize: pearlFontSize.value,
@@ -73,7 +73,7 @@ function handleResetAppearance() {
     {
       label: isEn.value ? 'Undo' : '撤销',
       onClick: () => {
-        setPearlDark(prev.dark)
+        setPearlModePreference(prev.modePref)
         setPearlPalette(prev.palette)
         setPearlDesign(prev.design)
         setPearlFontSize(prev.fontSize)
@@ -84,21 +84,6 @@ function handleResetAppearance() {
     },
   )
 }
-
-const fontPresets = [
-  { value: 95, label: '紧凑', labelEn: 'Compact' },
-  { value: 100, label: '标准', labelEn: 'Default' },
-  { value: 110, label: '舒朗', labelEn: 'Comfort' },
-  { value: 120, label: '大号', labelEn: 'Large' },
-] as const
-
-const pickerDecorations = computed<AppearanceDecorationOption[]>(() =>
-  pearlDecorations.map((d) => ({
-    value: d.value,
-    label: isEn.value ? d.labelEn : d.label,
-    description: d.description,
-  })),
-)
 
 const pickerFontPx = computed(() => Math.round(pearlFontPixels.value))
 
@@ -111,84 +96,133 @@ function onPickerFontSize(nextPx: number) {
   setPearlFontSize(pct)
 }
 
-watch(() => route?.fullPath, () => { fontOpen.value = false; paletteOpen.value = false })
+watch(() => route?.fullPath, () => { paletteOpen.value = false })
 </script>
 
 <template>
   <div class="pearl-appearance">
-    <PopoverRoot v-if="!compact" v-model:open="fontOpen">
-      <PearlTooltip :text="isEn ? 'Font size' : '字体大小'" side="bottom" :disabled="fontOpen">
-        <PopoverTrigger class="pearl-icon-button" :aria-label="isEn ? `Adjust font size (${pearlFontPixels}px)` : `调整字体大小，当前 ${pearlFontPixels}px（${pearlFontSize}%）`"><CaseSensitive :size="19" /></PopoverTrigger>
-      </PearlTooltip>
-      <PopoverPortal><PopoverContent class="pearl-ui pearl-popover pearl-font-popover" align="end" :side-offset="10" :collision-padding="12">
-        <div class="pearl-popover-heading"><strong>{{ isEn ? 'Font size' : '字体大小' }}</strong><output for="pearl-font-size">{{ pearlFontPixels }}px</output></div>
-        <input id="pearl-font-size" type="range" min="90" max="120" step="5" :value="pearlFontSize" :aria-label="isEn ? 'Font size' : '字体大小'" :aria-valuetext="`${pearlFontPixels}px（${pearlFontSize}%）`" @input="setPearlFontSize(Number(($event.target as HTMLInputElement).value))" />
-        <div class="pearl-range-labels"><span>90%</span><span>120%</span></div>
-        <div class="pearl-font-presets" role="group" :aria-label="isEn ? 'Font presets' : '快捷字号档位'">
-          <button
-            v-for="preset in fontPresets"
-            :key="preset.value"
-            type="button"
-            class="pearl-font-preset"
-            :aria-pressed="pearlFontSize === preset.value"
-            @click="setPearlFontSize(preset.value)"
-          >
-            <span>{{ isEn ? preset.labelEn : preset.label }}</span>
-            <small>{{ preset.value }}%</small>
-          </button>
-        </div>
-        <div class="pearl-font-preview" aria-hidden="true">
-          <span>Aa {{ isEn ? 'Typography' : '排印清晰度' }}</span>
-          <code>$41,529.12</code>
-        </div>
-        <button class="pearl-text-button" :disabled="pearlFontSize === 100" @click="setPearlFontSize(100)"><RotateCcw :size="13" />{{ isEn ? 'Reset · 15px' : '恢复默认 · 15px' }}</button>
-      </PopoverContent></PopoverPortal>
-    </PopoverRoot>
     <PopoverRoot v-if="!compact" v-model:open="paletteOpen">
-      <PearlTooltip :text="isEn ? 'Appearance' : '外观与配色'" side="bottom" :disabled="paletteOpen">
-        <PopoverTrigger class="pearl-icon-button" :aria-label="isEn ? 'Switch color palette' : '切换配色'"><Palette :size="18" /></PopoverTrigger>
+      <PearlTooltip :text="isEn ? 'Appearance & theme' : '外观与主题'" side="bottom" :disabled="paletteOpen">
+        <PopoverTrigger class="pearl-icon-button" :aria-label="isEn ? 'Switch color palette' : '切换配色'">
+          <Palette :size="17" />
+        </PopoverTrigger>
       </PearlTooltip>
-      <PopoverPortal><PopoverContent class="pearl-ui pearl-popover pearl-appearance-popover" align="end" :side-offset="10" :collision-padding="12">
-        <UiAppearancePicker
-          inline
-          :locale="isEn ? 'en-US' : 'zh-CN'"
-          :mode="pearlDark ? 'dark' : 'light'"
-          :palette="pearlPalette"
-          :design="pearlDesign"
-          :pack="pearlPack || undefined"
-          :decoration="pearlDecoration"
-          :decorations="pickerDecorations"
-          :font="pearlFont"
-          :font-size="pickerFontPx"
-          :min-font-size="14"
-          :max-font-size="18"
-          :default-font-size="15"
-          :density="pearlDensity"
-          adaptive-preview
-          show-reset
-          @update:mode="setPearlDark($event === 'dark')"
-          @select-bundle="onSelectBundle"
-          @update:palette="setPearlPalette($event)"
-          @update:design="setPearlDesign($event)"
-          @update:decoration="setPearlDecoration($event)"
-          @update:font="setPearlFont($event)"
-          @update:font-size="onPickerFontSize($event)"
-          @update:density="setPearlDensity($event)"
-          @reset="handleResetAppearance()"
-        />
-      </PopoverContent></PopoverPortal>
+      <PopoverPortal>
+        <PopoverContent class="pearl-ui pearl-popover pearl-appearance-popover" align="end" :side-offset="10" :collision-padding="12">
+          <UiAppearancePicker
+            inline
+            hide-mode
+            :locale="isEn ? 'en-US' : 'zh-CN'"
+            :mode="pearlDark ? 'dark' : 'light'"
+            :mode-preference="pearlModePreference"
+            allow-system-mode
+            :palette="pearlPalette"
+            :design="pearlDesign"
+            :pack="pearlPack || undefined"
+            :decoration="pearlDecoration"
+            :font="pearlFont"
+            :font-size="pickerFontPx"
+            :min-font-size="14"
+            :max-font-size="17"
+            :default-font-size="15"
+            :density="pearlDensity"
+            adaptive-preview
+            show-reset
+            @update:mode="setPearlDark($event === 'dark')"
+            @update:mode-preference="setPearlModePreference($event)"
+            @select-bundle="onSelectBundle"
+            @update:palette="setPearlPalette($event)"
+            @update:design="setPearlDesign($event)"
+            @update:decoration="setPearlDecoration($event)"
+            @update:font="setPearlFont($event)"
+            @update:font-size="onPickerFontSize($event)"
+            @update:density="setPearlDensity($event)"
+            @reset="handleResetAppearance()"
+          />
+        </PopoverContent>
+      </PopoverPortal>
     </PopoverRoot>
-    <PearlTooltip :text="isEn ? (pearlDark ? 'Switch to light' : 'Switch to dark') : (pearlDark ? '切换浅色' : '切换深色')" side="bottom">
-      <button type="button" class="pearl-icon-button pearl-theme-toggle" :aria-label="isEn ? (pearlDark ? 'Switch to light' : 'Switch to dark') : (pearlDark ? '切换浅色' : '切换深色')" :aria-pressed="pearlDark" @click="setPearlDark(!pearlDark, $event)">
-        <span class="pearl-mode-icon" :class="{ 'pearl-mode-dark': pearlDark }" aria-hidden="true"><Sun :size="18" class="pearl-mode-sun" /><Moon :size="18" class="pearl-mode-moon" /></span>
+
+    <div
+      class="pearl-mode-segment"
+      role="group"
+      :aria-label="isEn ? 'Page theme mode' : '明暗外观'"
+    >
+      <button
+        type="button"
+        class="pearl-mode-segment-btn"
+        :class="{ 'is-active': pearlModePreference === 'light' }"
+        :aria-pressed="pearlModePreference === 'light'"
+        :aria-label="isEn ? 'Light mode' : '浅色模式'"
+        :title="isEn ? 'Light mode' : '浅色模式'"
+        @click="setPearlModePreference('light', $event)"
+      >
+        <Sun :size="13" aria-hidden="true" />
       </button>
-    </PearlTooltip>
+      <button
+        type="button"
+        class="pearl-mode-segment-btn"
+        :class="{ 'is-active': pearlModePreference === 'dark' }"
+        :aria-pressed="pearlModePreference === 'dark'"
+        :aria-label="isEn ? 'Dark mode' : '深色模式'"
+        :title="isEn ? 'Dark mode' : '深色模式'"
+        @click="setPearlModePreference('dark', $event)"
+      >
+        <Moon :size="13" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="pearl-mode-segment-btn"
+        :class="{ 'is-active': pearlModePreference === 'system' }"
+        :aria-pressed="pearlModePreference === 'system'"
+        :aria-label="isEn ? 'Follow system' : '跟随系统'"
+        :title="isEn ? 'Follow system' : '跟随系统'"
+        @click="setPearlModePreference('system', $event)"
+      >
+        <Monitor :size="13" aria-hidden="true" />
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.pearl-appearance { gap: 2px; }
-.pearl-appearance > .pearl-icon-button { width: 34px; height: 34px; min-height: 34px; border-radius: 8px; }
-.pearl-theme-toggle > svg { flex: none; }
-@media (pointer: coarse) { .pearl-appearance > .pearl-icon-button { width: 44px; height: 44px; min-height: 44px; } }
+.pearl-appearance { display: inline-flex; align-items: center; gap: 6px; }
+.pearl-appearance > .pearl-icon-button { width: 32px; height: 32px; min-height: 32px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+.pearl-appearance > .pearl-icon-button:hover,
+.pearl-appearance > .pearl-icon-button[data-state='open'] { color: var(--text); border-color: color-mix(in srgb, var(--accent) 32%, var(--border)); }
+.pearl-mode-segment {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 2px;
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.45));
+}
+.pearl-mode-segment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.pearl-mode-segment-btn:hover { color: var(--text); }
+.pearl-mode-segment-btn.is-active {
+  background: var(--text);
+  color: var(--surface);
+}
+@media (pointer: coarse) {
+  .pearl-appearance > .pearl-icon-button { width: 38px; height: 38px; min-height: 38px; }
+  .pearl-mode-segment { height: 38px; }
+  .pearl-mode-segment-btn { width: 32px; height: 32px; }
+}
 </style>

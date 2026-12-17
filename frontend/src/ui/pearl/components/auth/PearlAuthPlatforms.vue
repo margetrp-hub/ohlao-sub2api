@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useDocumentVisibility, useMediaQuery } from '@vueuse/core'
-import { Pause, Play } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 
@@ -9,12 +8,8 @@ const { locale } = useI18n()
 const chinese = computed(() => locale.value.startsWith('zh'))
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
 const visibility = useDocumentVisibility()
-const paused = ref(false)
-const stopped = computed(() => paused.value || visibility.value !== 'visible')
+const stopped = computed(() => visibility.value !== 'visible')
 const label = computed(() => chinese.value ? '模型平台' : 'Model platforms')
-const toggleLabel = computed(() => chinese.value
-  ? (paused.value ? '继续模型卡片滚动' : '暂停模型卡片滚动')
-  : (paused.value ? 'Resume model cards' : 'Pause model cards'))
 const platforms = ref([
   { id: 'openai', name: 'OpenAI', model: 'GPT-6.2 · Codex', glow: '#34d399' },
   { id: 'anthropic', name: 'Anthropic', model: 'Claude 4.8 / Fable 5.2', glow: '#f59e0b' },
@@ -83,10 +78,6 @@ onMounted(async () => {
   <div class="pearl-auth-platforms" :data-paused="stopped" :data-reduced="reduced">
     <div class="pearl-auth-platforms-heading">
       <span>{{ label }}</span>
-      <button v-if="!reduced" type="button" :aria-label="toggleLabel" :title="toggleLabel" :aria-pressed="paused" @click="paused = !paused">
-        <Play v-if="paused" :size="13" aria-hidden="true" />
-        <Pause v-else :size="13" aria-hidden="true" />
-      </button>
     </div>
     <div class="pearl-auth-platforms-window" :tabindex="reduced ? 0 : undefined" :aria-label="reduced ? label : undefined" :role="reduced ? 'region' : undefined">
       <div class="pearl-auth-platforms-track">

@@ -1,5 +1,19 @@
 <template>
-  <div v-if="props.inline" class="pearl-locale-segment" role="group" :aria-label="currentLocale?.name || 'Language'">
+  <div v-if="props.segmented" class="pearl-locale-pill" role="group" :aria-label="currentLocale?.name || 'Language'">
+    <button
+      v-for="item in availableLocales"
+      :key="item.code"
+      type="button"
+      :disabled="switching"
+      :aria-pressed="item.code === currentLocaleCode"
+      class="pearl-locale-pill-btn"
+      :class="{ 'is-active': item.code === currentLocaleCode }"
+      @click="selectLocale(item.code)"
+    >
+      {{ item.code.startsWith('zh') ? '中' : 'EN' }}
+    </button>
+  </div>
+  <div v-else-if="props.inline" class="pearl-locale-segment" role="group" :aria-label="currentLocale?.name || 'Language'">
     <button
       v-for="item in availableLocales"
       :key="item.code"
@@ -63,7 +77,7 @@ import { useAppStore } from '@/stores/app'
 import Icon from '@/components/icons/Icon.vue'
 import { setLocale, availableLocales } from '@/i18n'
 
-const props = withDefaults(defineProps<{ inline?: boolean }>(), { inline: false })
+const props = withDefaults(defineProps<{ inline?: boolean; segmented?: boolean }>(), { inline: false, segmented: false })
 const { locale, t } = useI18n()
 const route = useRoute()
 let appStore: ReturnType<typeof useAppStore> | null = null
@@ -160,5 +174,45 @@ onBeforeUnmount(() => {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
   font-weight: 600;
+}
+
+.pearl-locale-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 2px;
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.45));
+}
+
+.pearl-locale-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.pearl-locale-pill-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.pearl-locale-pill-btn.is-active {
+  background: var(--text);
+  color: var(--surface);
 }
 </style>

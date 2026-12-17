@@ -135,8 +135,9 @@ func registerRoutes(
 	redisClient *redis.Client,
 	usageService *service.UsageService,
 ) {
-	// 通用路由（健康检查、状态等）
+	// 通用路由（健康检查、状态、Agent 接入指引等）
 	routes.RegisterCommonRoutes(r)
+	routes.RegisterAgentSetupRoutes(r, settingService)
 	if h != nil && h.Subsite != nil {
 		r.GET("/internal/subsites/tls-ask", h.Subsite.TLSAsk)
 	}
