@@ -255,7 +255,7 @@ export function resolvePearlPalette(value?: string | null): PearlPalette {
 
 export function resolvePearlDesign(value?: string | null): PearlDesign {
   if (value && CANONICAL_DESIGN_SET.has(value)) return value as PearlDesign
-  return 'atelier'
+  return 'astryx'
 }
 
 export function resolvePearlDensity(value?: string | null): PearlDensity {
@@ -284,21 +284,25 @@ export function resolvePearlFont(value?: string | null): PearlFontStyle {
 }
 
 export const pearlPalette = ref<PearlPalette>('vermilion')
-export const pearlDesign = ref<PearlDesign>('atelier')
-export const pearlPack = ref<string>('')
+export const pearlDesign = ref<PearlDesign>('astryx')
+export const pearlPack = ref<string>('paper')
 export const PEARL_DEFAULT_FONT_PX = 15
 const PEARL_DESIGN_FONT_PX = 13
 export const pearlFontSize = ref(100)
 export const pearlFontPixels = computed(() => Number((PEARL_DEFAULT_FONT_PX * pearlFontSize.value / 100).toFixed(2)))
 export const pearlDark = ref(false)
 export const pearlDensity = ref<PearlDensity>('comfortable')
-export const pearlDecoration = ref<PearlDecoration>('auto')
+export const pearlDecoration = ref<PearlDecoration>('paper')
 export const pearlFont = ref<PearlFontStyle>('geist')
 
 const PALETTE_CUSTOM_KEY = 'ohlao:pearl:palette-custom'
 const MODE_CUSTOM_KEY = 'ohlao:pearl:mode-custom'
 const PALETTE_AUTO_DEFAULT_KEY = 'ohlao:pearl:palette-site-default'
 const MODE_AUTO_DEFAULT_KEY = 'ohlao:pearl:mode-site-default'
+const DEFAULT_THEME_REV_KEY = 'ohlao:pearl:default-theme-rev'
+const SITE_DEFAULT_THEME_REV = 'paper-v1'
+const DEFAULT_SITE_DESIGN: PearlDesign = 'astryx'
+const DEFAULT_SITE_PACK = 'paper'
 
 let visibilityBound = false
 let systemSchemeBound = false
@@ -413,6 +417,7 @@ export function setPearlPalette(value: string, event?: MouseEvent) {
   pearlPack.value = ''
   save('ohlao:pearl:palette', pearlPalette.value)
   save(PALETTE_CUSTOM_KEY, '1')
+  save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   removeKey(PALETTE_AUTO_DEFAULT_KEY)
   removeKey('ohlao:pearl:pack')
   if (event && previous === pearlPalette.value) return
@@ -426,6 +431,7 @@ export function setPearlDesign(value: string, event?: MouseEvent) {
   pearlPack.value = ''
   save('ohlao:pearl:design', next)
   save(PALETTE_CUSTOM_KEY, '1')
+  save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   removeKey(PALETTE_AUTO_DEFAULT_KEY)
   removeKey('ohlao:pearl:pack')
   if (event && previous === next) return
@@ -454,6 +460,7 @@ export function applyPearlBundle(bundle: AppearanceBundleOption, event?: MouseEv
   save('theme', pearlDark.value ? 'dark' : 'light')
   save(PALETTE_CUSTOM_KEY, '1')
   save(MODE_CUSTOM_KEY, '1')
+  save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   removeKey(PALETTE_AUTO_DEFAULT_KEY)
   removeKey(MODE_AUTO_DEFAULT_KEY)
   transitionPearlAppearance(applyAppearance, event)
@@ -502,16 +509,19 @@ export function setPearlFont(value: string) {
 export function resetPearlAppearance() {
   const defaultPalette = getSiteDefaultPalette()
   const defaultDark = getSiteDefaultDark()
+  const defaultPack = defaultPalette === 'vermilion' ? DEFAULT_SITE_PACK : ''
+  const defaultDecoration: PearlDecoration = defaultPack === DEFAULT_SITE_PACK ? 'paper' : 'auto'
   pearlPalette.value = defaultPalette
-  pearlDesign.value = 'atelier'
-  pearlPack.value = ''
+  pearlDesign.value = DEFAULT_SITE_DESIGN
+  pearlPack.value = defaultPack
   pearlDark.value = defaultDark
   pearlDensity.value = 'comfortable'
-  pearlDecoration.value = 'auto'
+  pearlDecoration.value = defaultDecoration
   pearlFont.value = 'geist'
   save('ohlao:pearl:palette', defaultPalette)
-  save('ohlao:pearl:design', 'atelier')
-  removeKey('ohlao:pearl:pack')
+  save('ohlao:pearl:design', DEFAULT_SITE_DESIGN)
+  if (defaultPack) save('ohlao:pearl:pack', defaultPack)
+  else removeKey('ohlao:pearl:pack')
   const cfg = readInjectedSubsiteTheme()
   if (cfg.is_subsite && cfg.subsite_default_theme_mode) {
     save('theme', defaultDark ? 'dark' : 'light')
@@ -523,8 +533,9 @@ export function resetPearlAppearance() {
   removeKey(MODE_CUSTOM_KEY)
   save(PALETTE_AUTO_DEFAULT_KEY, '1')
   save(MODE_AUTO_DEFAULT_KEY, '1')
+  save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   save('ohlao:pearl:density', 'comfortable')
-  save('ohlao:pearl:decoration', 'auto')
+  save('ohlao:pearl:decoration', defaultDecoration)
   save('ohlao:pearl:font', 'geist')
   setPearlFontSize(100)
   applyAppearance()
@@ -537,8 +548,12 @@ export function applySiteDefaultAppearanceIfUnset(isSubsite: boolean, palette?: 
   const paletteCustom = read(PALETTE_CUSTOM_KEY) === '1'
   if (!paletteCustom && (!hasSavedPalette || paletteAuto)) {
     const targetPalette = getSiteDefaultPalette({ isSubsite, palette })
+    const targetPack = targetPalette === 'vermilion' ? DEFAULT_SITE_PACK : ''
     pearlPalette.value = targetPalette
+    pearlPack.value = targetPack
     save('ohlao:pearl:palette', targetPalette)
+    if (targetPack) save('ohlao:pearl:pack', targetPack)
+    else removeKey('ohlao:pearl:pack')
     save(PALETTE_AUTO_DEFAULT_KEY, '1')
   }
   const hasSavedMode = read('theme') === 'dark' || read('theme') === 'light'
@@ -554,30 +569,51 @@ export function applySiteDefaultAppearanceIfUnset(isSubsite: boolean, palette?: 
 }
 
 export function initializePearlAppearance() {
+  const cfg = readInjectedSubsiteTheme()
   const savedPalette = read('ohlao:pearl:palette')
   const savedDesign = read('ohlao:pearl:design')
+  const savedPack = read('ohlao:pearl:pack')
   const savedTheme = read('theme')
   const paletteCustom = read(PALETTE_CUSTOM_KEY) === '1'
-  const paletteAutoDefault = read(PALETTE_AUTO_DEFAULT_KEY) === '1'
-  const shouldAdoptSiteDefault =
-    !savedPalette || (!paletteCustom && paletteAutoDefault && savedPalette === 'liquid-glass')
+  const defaultRev = read(DEFAULT_THEME_REV_KEY)
+  const isLegacyDefaultPalette =
+    savedPalette === 'liquid-glass' ||
+    savedPalette === 'glacier' ||
+    (savedPalette === 'vermilion' &&
+      (!savedDesign || savedDesign === 'atelier' || savedDesign === 'glass' || savedPack !== DEFAULT_SITE_PACK))
+  const isLegacyAutoDefault = !paletteCustom && isLegacyDefaultPalette
+  const isLegacyFrostUpgrade =
+    defaultRev !== SITE_DEFAULT_THEME_REV &&
+    !cfg.is_subsite &&
+    (savedPack === 'frost' || (savedPalette === 'glacier' && (!savedDesign || savedDesign === 'glass')))
+  const shouldAdoptSiteDefault = !savedPalette || isLegacyAutoDefault || isLegacyFrostUpgrade
   document.documentElement.dataset.uiTheme = 'pearl'
   document.documentElement.classList.remove('ohlao-theme-active')
   // The accepted material is now Pearl itself; old preview choices have no effect.
   delete document.documentElement.dataset.pearlMaterial
   if (shouldAdoptSiteDefault) {
-    pearlPalette.value = getSiteDefaultPalette()
-    pearlDesign.value = 'atelier'
+    const defaultPalette = getSiteDefaultPalette()
+    const defaultPack = defaultPalette === 'vermilion' ? DEFAULT_SITE_PACK : ''
+    const defaultDecoration: PearlDecoration = defaultPack === DEFAULT_SITE_PACK ? 'paper' : 'auto'
+    pearlPalette.value = defaultPalette
+    pearlDesign.value = DEFAULT_SITE_DESIGN
+    pearlPack.value = defaultPack
+    pearlDecoration.value = defaultDecoration
+    removeKey(PALETTE_CUSTOM_KEY)
     save(PALETTE_AUTO_DEFAULT_KEY, '1')
-    save('ohlao:pearl:design', 'atelier')
+    save('ohlao:pearl:design', DEFAULT_SITE_DESIGN)
+    if (defaultPack) save('ohlao:pearl:pack', defaultPack)
+    else removeKey('ohlao:pearl:pack')
+    save('ohlao:pearl:decoration', defaultDecoration)
   } else {
     pearlPalette.value = resolvePearlPalette(savedPalette)
     pearlDesign.value = resolvePearlDesign(savedDesign)
+    pearlPack.value = savedPack || ''
+    pearlDecoration.value = resolvePearlDecoration(read('ohlao:pearl:decoration'))
   }
   save('ohlao:pearl:palette', pearlPalette.value)
-  pearlPack.value = read('ohlao:pearl:pack') || ''
+  save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   pearlDensity.value = resolvePearlDensity(read('ohlao:pearl:density'))
-  pearlDecoration.value = resolvePearlDecoration(read('ohlao:pearl:decoration'))
   pearlFont.value = resolvePearlFont(read('ohlao:pearl:font'))
   setPearlFontSize(Number(read('ohlao:pearl:font-size') || 100))
   if (hasExplicitThemeOverride() && (savedTheme === 'light' || savedTheme === 'dark')) {

@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import PearlAppearance from '../components/PearlAppearance.vue'
-import { initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlDesign, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize, resetPearlAppearance, applySiteDefaultAppearanceIfUnset } from '../appearance'
+import { initializePearlAppearance, pearlDark, pearlDensity, pearlDecoration, pearlDesign, pearlPack, pearlPalette, pearlFontSize, pearlFontPixels, setPearlDark, setPearlPalette, setPearlFontSize, resetPearlAppearance, applySiteDefaultAppearanceIfUnset } from '../appearance'
 
 const root = document.documentElement
 const click = () => new MouseEvent('click', { detail: 1, clientX: 145, clientY: 32 })
@@ -120,18 +120,44 @@ describe('Pearl interactive appearance transitions', () => {
     root.classList.remove('dark')
     initializePearlAppearance()
     expect(root.dataset.palette).toBe('vermilion')
-    expect(pearlDesign.value).toBe('atelier')
+    expect(pearlDesign.value).toBe('astryx')
+    expect(pearlPack.value).toBe('paper')
+    expect(pearlDecoration.value).toBe('paper')
     expect(root.dataset.theme).toBe('light')
     expect(localStorage.getItem('theme')).toBeNull()
     expect(pearlFontPixels.value).toBe(15)
     expect(root.dataset.pearlAppearanceMotion).toBeUndefined()
 
-    // Auto-defaulted legacy sessions upgrade to vermilion, while manual choices stay preserved.
+    // Auto-defaulted legacy sessions upgrade to vermilion + paper (温润纸墨), while manual choices stay preserved.
     localStorage.setItem('ohlao:pearl:palette', 'liquid-glass')
     localStorage.setItem('ohlao:pearl:palette-site-default', '1')
     localStorage.removeItem('ohlao:pearl:palette-custom')
     initializePearlAppearance()
     expect(root.dataset.palette).toBe('vermilion')
+    expect(pearlDesign.value).toBe('astryx')
+    expect(pearlPack.value).toBe('paper')
+
+    // Legacy 冰川琉璃 (frost / glacier) sessions from before paper-v1 upgrade once to 温润纸墨.
+    localStorage.setItem('ohlao:pearl:palette', 'glacier')
+    localStorage.setItem('ohlao:pearl:design', 'glass')
+    localStorage.setItem('ohlao:pearl:pack', 'frost')
+    localStorage.setItem('ohlao:pearl:palette-custom', '1')
+    localStorage.removeItem('ohlao:pearl:default-theme-rev')
+    initializePearlAppearance()
+    expect(root.dataset.palette).toBe('vermilion')
+    expect(pearlDesign.value).toBe('astryx')
+    expect(pearlPack.value).toBe('paper')
+    expect(localStorage.getItem('ohlao:pearl:default-theme-rev')).toBe('paper-v1')
+
+    // After paper-v1 upgrade, choosing 冰川琉璃 manually again is permanently preserved.
+    localStorage.setItem('ohlao:pearl:palette', 'glacier')
+    localStorage.setItem('ohlao:pearl:design', 'glass')
+    localStorage.setItem('ohlao:pearl:pack', 'frost')
+    localStorage.setItem('ohlao:pearl:palette-custom', '1')
+    initializePearlAppearance()
+    expect(root.dataset.palette).toBe('glacier')
+    expect(pearlDesign.value).toBe('glass')
+    expect(pearlPack.value).toBe('frost')
 
     // Simulate legacy session that previously auto-wrote theme='dark' + mode-site-default='1' without user choice
     localStorage.setItem('theme', 'dark')

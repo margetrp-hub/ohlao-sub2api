@@ -16,8 +16,8 @@ function syncFrameTheme() {
   const doc = document.documentElement
   const theme = resolveTheme()
   const scheme = doc.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
-  const palette = doc.getAttribute('data-palette') || 'black-gold'
-  const design = doc.getAttribute('data-ui-design') || 'glass'
+  const palette = doc.getAttribute('data-palette') || 'vermilion'
+  const design = doc.getAttribute('data-ui-design') || 'astryx'
   const uiTheme = doc.getAttribute('data-ui-theme') || 'pearl'
   const decoration = doc.getAttribute('data-pearl-decoration') || doc.getAttribute('data-ui-decoration') || 'auto'
   const font = doc.getAttribute('data-pearl-font') || doc.getAttribute('data-ui-font') || 'geist'
