@@ -460,7 +460,7 @@
   box-shadow: none;
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-primary, .connect-action) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-main, .pearl-header-page-actions) :is(.btn-primary, .connect-action) {
   background: var(--lg-cta-bg);
   border-color: var(--lg-cta-bg);
   color: var(--lg-cta-text);
@@ -556,14 +556,14 @@
 }
 
 /* Header controls match workspace geometry cleanly */
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-cmd-trigger, .pearl-ann-ticker, .pearl-account-trigger, .pearl-icon-button) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-cmd-trigger, .pearl-ann-trigger, .pearl-account-trigger, .pearl-icon-button) {
   border-radius: var(--radius-control, 8px);
   background: var(--lg-pill-bg);
   border-color: transparent;
   box-shadow: none;
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-cmd-trigger, .pearl-account-trigger, .pearl-icon-button):hover {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-cmd-trigger, .pearl-ann-trigger, .pearl-account-trigger, .pearl-icon-button):hover {
   background: var(--lg-pill-hover);
   box-shadow: none;
 }

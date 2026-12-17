@@ -14,6 +14,10 @@ export const useAnnouncementStore = defineStore('announcements', () => {
   const lastFetchTime = ref(0)
   const popupQueue = ref<UserAnnouncement[]>([])
   const currentPopup = ref<UserAnnouncement | null>(null)
+  const activeAnnouncement = ref<UserAnnouncement | null>(null)
+  const modalHostAvailable = ref(false)
+  const readingIds = ref<number[]>([])
+  const readFailedIds = ref<number[]>([])
   const loading = computed(() => fetching.value || markingAll.value)
   const unreadCount = computed(() => announcements.value.filter(item => !item.read_at).length)
 
@@ -41,6 +45,10 @@ export const useAnnouncementStore = defineStore('announcements', () => {
         const readAt = confirmedReadAt.get(item.id)
         return readAt ? { ...item, read_at: readAt } : item
       })
+      if (activeAnnouncement.value) {
+        const refreshed = announcements.value.find(item => item.id === activeAnnouncement.value?.id)
+        if (refreshed) activeAnnouncement.value = refreshed
+      }
       loaded.value = true
       enqueueNewPopups()
     } catch (err) {
@@ -91,18 +99,40 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     }
   }
 
+  function setModalHostAvailable(available: boolean) {
+    modalHostAvailable.value = available
+  }
+
+  function openAnnouncement(item: UserAnnouncement) {
+    const latest = announcements.value.find(announcement => announcement.id === item.id) ?? item
+    activeAnnouncement.value = latest
+    if (!latest.read_at) {
+      void markAsRead(latest.id)
+    }
+  }
+
+  function closeAnnouncement() {
+    activeAnnouncement.value = null
+  }
+
   function submitRead(id: number): Promise<boolean> {
     const existing = readRequests.get(id)
     if (existing) return existing
     const session = sessionGeneration
+    if (!readingIds.value.includes(id)) readingIds.value = [...readingIds.value, id]
+    readFailedIds.value = readFailedIds.value.filter(itemId => itemId !== id)
     // 乐观更新：先即时标记为已读，失败时精确回滚
     const item = announcements.value.find(announcement => announcement.id === id)
     const prevReadAt = item?.read_at
     const prevPopupReadAt = currentPopup.value?.id === id ? currentPopup.value.read_at : undefined
+    const prevActiveReadAt = activeAnnouncement.value?.id === id ? activeAnnouncement.value.read_at : undefined
     const optimisticReadAt = new Date().toISOString()
     if (item && !item.read_at) item.read_at = optimisticReadAt
     if (currentPopup.value?.id === id && !currentPopup.value.read_at) {
       currentPopup.value.read_at = optimisticReadAt
+    }
+    if (activeAnnouncement.value?.id === id && !activeAnnouncement.value.read_at) {
+      activeAnnouncement.value.read_at = optimisticReadAt
     }
 
     const request: Promise<boolean> = announcementsAPI.markRead(id).then(() => {
@@ -112,7 +142,9 @@ export const useAnnouncementStore = defineStore('announcements', () => {
       const latest = announcements.value.find(announcement => announcement.id === id)
       if (latest) latest.read_at = readAt
       if (currentPopup.value?.id === id) currentPopup.value.read_at = readAt
+      if (activeAnnouncement.value?.id === id) activeAnnouncement.value.read_at = readAt
       popupQueue.value = popupQueue.value.filter(announcement => announcement.id !== id)
+      readFailedIds.value = readFailedIds.value.filter(itemId => itemId !== id)
       return true
     }).catch((err) => {
       if (session === sessionGeneration) {
@@ -121,10 +153,19 @@ export const useAnnouncementStore = defineStore('announcements', () => {
         if (currentPopup.value?.id === id && prevPopupReadAt !== undefined && !confirmedReadAt.has(id)) {
           currentPopup.value.read_at = prevPopupReadAt
         }
+        if (activeAnnouncement.value?.id === id && !confirmedReadAt.has(id)) {
+          activeAnnouncement.value.read_at = prevActiveReadAt
+        }
+        if (!confirmedReadAt.has(id) && !readFailedIds.value.includes(id)) {
+          readFailedIds.value = [...readFailedIds.value, id]
+        }
       }
       throw err
     }).finally(() => {
       if (readRequests.get(id) === request) readRequests.delete(id)
+      if (session === sessionGeneration) {
+        readingIds.value = readingIds.value.filter(itemId => itemId !== id)
+      }
     })
     readRequests.set(id, request)
     return request
@@ -179,6 +220,9 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     bulkRequest = null
     popupQueue.value = []
     currentPopup.value = null
+    activeAnnouncement.value = null
+    readingIds.value = []
+    readFailedIds.value = []
     fetching.value = false
     markingAll.value = false
     loaded.value = false
@@ -191,9 +235,16 @@ export const useAnnouncementStore = defineStore('announcements', () => {
     loaded,
     error,
     currentPopup,
+    activeAnnouncement,
+    modalHostAvailable,
+    readingIds,
+    readFailedIds,
     unreadCount,
     fetchAnnouncements,
     dismissPopup,
+    setModalHostAvailable,
+    openAnnouncement,
+    closeAnnouncement,
     markAsRead,
     markAllAsRead,
     reset,

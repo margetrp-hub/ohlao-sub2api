@@ -7,6 +7,7 @@ import { useAppStore } from '@/stores/app'
 import { usePublicTelemetryHealth } from '@/composables/usePublicTelemetryHealth'
 import type { PublicTelemetryProviderRadar } from '@/api/publicTelemetry'
 
+const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 const app = useAppStore()
 const router = useRouter()
 const { locale } = useI18n()
@@ -302,7 +303,7 @@ onBeforeUnmount(() => {
       ref="triggerRef"
       type="button"
       class="pearl-weather-pill"
-      :class="`is-${currentSlide.code}`"
+      :class="[`is-${currentSlide.code}`, { 'is-compact': props.compact }]"
       :aria-expanded="open"
       :title="isZh ? '点击查看主流 AI 平台实时状态' : 'Click to inspect live AI provider status'"
       @mouseenter="hovered = true"
@@ -453,6 +454,15 @@ onBeforeUnmount(() => {
 .pearl-weather-pill:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   background: var(--surface);
+}
+
+.pearl-weather-pill.is-compact {
+  padding: 0 8px;
+  gap: 4px;
+}
+
+.pearl-weather-pill.is-compact .pearl-weather-label {
+  display: none;
 }
 
 .pearl-weather-pill.is-sunny,

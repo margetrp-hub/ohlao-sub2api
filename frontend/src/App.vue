@@ -32,6 +32,7 @@ const authStore = useAuthStore()
 const paymentStore = usePaymentStore()
 const subscriptionStore = useSubscriptionStore()
 const announcementStore = useAnnouncementStore()
+announcementStore.setModalHostAvailable(true)
 const adminComplianceStore = useAdminComplianceStore()
 const adminSettingsStore = useAdminSettingsStore()
 const userDashboardStore = useUserDashboardStore()
@@ -182,13 +183,17 @@ watch(
 )
 
 // Route change trigger (throttled by store)
-const removeAnnouncementRouteHook = router.afterEach((_to, _from, failure) => {
+const removeAnnouncementRouteHook = router.afterEach((to, from, failure) => {
+  if (!failure && to.path !== from.path) {
+    announcementStore.closeAnnouncement()
+  }
   if (!failure && authStore.isAuthenticated) {
     announcementStore.fetchAnnouncements()
   }
 })
 
 onBeforeUnmount(() => {
+  announcementStore.setModalHostAvailable(false)
   subscriptionStore.stopPolling()
   pageMotion.dispose()
   clearTimeout(announcementLoginTimer)
@@ -226,7 +231,7 @@ onMounted(async () => {
     <PearlRouteOutlet />
     <Toast />
     <BackToTopButton />
-    <AnnouncementPopup v-if="announcementStore.currentPopup" />
+    <AnnouncementPopup v-if="announcementStore.currentPopup || announcementStore.activeAnnouncement" />
     <AdminComplianceDialog v-if="adminComplianceStore.shouldShow" />
     <AITroupeMascotDock v-if="shouldMountAITroupe" />
   </ConfigProvider>

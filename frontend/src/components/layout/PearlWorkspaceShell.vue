@@ -32,6 +32,7 @@ import AppSidebar from './AppSidebar.vue'
 import PearlHeader from '@/ui/pearl/components/PearlHeader.vue'
 import PearlOfflineBanner from '@/ui/pearl/components/feedback/PearlOfflineBanner.vue'
 import { usePearlCraftEffects } from '@/ui/pearl/composables/usePearlCraftEffects'
+import { createWorkspaceHeaderController, workspaceHeaderKey } from '@/ui/pearl/workspaceHeader'
 import { workspaceShellKey } from './workspaceShell'
 const PearlCommandPalette = defineAsyncComponent(() => import('@/ui/pearl/components/PearlCommandPalette.vue'))
 const PearlShortcutsModal = defineAsyncComponent(() => import('@/ui/pearl/components/PearlShortcutsModal.vue'))
@@ -50,6 +51,7 @@ usePearlCraftEffects(shellRef)
 const pageFamily = computed(() => pageFamilyFor(String(route.name || '')))
 const { replayTour } = useOnboardingTour({ storageKey: authStore.isAdmin ? 'admin_guide' : 'user_guide', autoStart: true })
 provide(workspaceShellKey, { replayTour })
+provide(workspaceHeaderKey, createWorkspaceHeaderController())
 const onboardingStore = useOnboardingStore()
 function openCommandPalette() {
   commandPaletteMounted.value = true

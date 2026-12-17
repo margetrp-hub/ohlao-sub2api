@@ -1,17 +1,6 @@
 <template>
   <AppLayout>
     <PearlKeysLayout class="keys-page-layout" :title="t('keys.title')" :count="pagination.total">
-      <template #summary>
-        <div class="keys-summary-strip">
-          <span class="keys-summary-pill">
-            <span class="pearl-live-dot" aria-hidden="true" />
-            <span>{{ isZh ? `活跃 ${activeKeyCount} / ${apiKeys.length}` : `${activeKeyCount} / ${apiKeys.length} active` }}</span>
-          </span>
-          <a href="/keys/connect" class="keys-summary-pill keys-summary-link">
-            {{ isZh ? '接入配置' : 'Connect' }} →
-          </a>
-        </div>
-      </template>
       <template #filters>
         <div class="keys-filter-stack flex flex-col gap-3">
           <div class="keys-filter-row">
@@ -68,25 +57,26 @@
       </template>
 
       <template #actions>
-        <div class="keys-page-actions flex justify-end gap-3">
+        <div class="keys-page-actions flex items-center justify-end gap-2">
           <button
             @click="loadApiKeys"
             :disabled="loading"
-            class="btn btn-secondary"
+            class="btn btn-secondary keys-icon-btn"
             :title="t('common.refresh')"
+            :aria-label="t('common.refresh')"
           >
             <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
           </button>
           <div class="relative" ref="columnDropdownRef">
             <button
               @click="showColumnDropdown = !showColumnDropdown"
-              class="btn btn-secondary px-2 md:px-3"
+              class="btn btn-secondary keys-icon-btn"
               :title="t('keys.columnSettings')"
+              :aria-label="t('keys.columnSettings')"
             >
-              <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.6">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
               </svg>
-              <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
             </button>
             <div
               v-if="showColumnDropdown"
@@ -109,8 +99,46 @@
               </button>
             </div>
           </div>
+          <RouterLink
+            to="/docs?page=agent-setup"
+            class="btn btn-secondary keys-agent-guide-btn"
+          >
+            <BookOpen :size="14" aria-hidden="true" />
+            <span class="hidden lg:inline">{{ isZh ? 'Agent 配置指南' : 'Agent Guide' }}</span>
+          </RouterLink>
+          <RouterLink
+            to="/keys/connect"
+            class="keys-agent-connect-pill"
+          >
+            <span class="keys-agent-connect-label">
+              <template v-if="isZh">让 <strong>Agent</strong> 一键接入</template>
+              <template v-else>Connect <strong>Agent</strong></template>
+            </span>
+            <span class="keys-agent-marks" aria-hidden="true">
+              <!-- Claude -->
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#D97757" stroke-width="1.65" stroke-linecap="round" />
+              </svg>
+              <!-- Terminal / Codex -->
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                <circle cx="8" cy="8" r="6.5" fill="currentColor" />
+                <path d="M5.4 6.2 7.4 8l-2 1.8M8.4 9.8h2.3" stroke="var(--surface, #fff)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <!-- Cube / Cursor -->
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                <path d="M8 1.6 13.6 4.8v6.4L8 14.4 2.4 11.2V4.8L8 1.6Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                <path d="M8 1.6v6.4l5.6-3.2M8 8v6.4M2.4 4.8 8 8" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+              </svg>
+              <!-- OpenCode / IDE -->
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none">
+                <rect x="2.8" y="2.2" width="10.4" height="11.6" rx="2" stroke="currentColor" stroke-width="1.5" />
+                <rect x="5.3" y="4.8" width="5.4" height="6.4" rx="0.8" fill="currentColor" opacity="0.22" />
+                <path d="M5.3 9.2h5.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+              </svg>
+            </span>
+          </RouterLink>
           <button @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
-            <Icon name="plus" size="md" class="mr-2" />
+            <Icon name="plus" size="md" class="mr-1.5" />
             <span class="keys-create-label">{{ t('keys.createKey') }}</span>
           </button>
         </div>
@@ -1321,7 +1349,7 @@ import PearlKeysLayout from '@/ui/pearl/components/keys/PearlKeysLayout.vue'
 import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import KeyGroupMenu from '@/ui/pearl/components/keys/KeyGroupMenu.vue'
 import KeyGroupFallback from '@/ui/pearl/components/keys/KeyGroupFallback.vue'
-import { Layers, Sparkles } from '@lucide/vue'
+import { BookOpen, Layers, Sparkles } from '@lucide/vue'
 import { ACTIVITY_PLATFORM_KEY, DOMESTIC_PLATFORM_KEY, availablePlatforms, canSelectGroup, canUseAsFallbackGroup, groupsForPlatform, resolvePlatformCategory, type KeyGroupOption as GroupOption } from '@/ui/pearl/components/keys/groupOptions'
 import { platformMeta } from '@/ui/pearl/lib/platforms'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
@@ -1368,7 +1396,6 @@ const { apiKeys, selectedIds, inspectedKeyId, handleSelectionChange, filterSearc
   handlePageSizeChange, handleSort, loadApiKeys, loading, listReady, loadError, pagination,
   usageStats, usageLoading, usageFailed, retryUsage } = useKeyList()
 const inspectedKey = computed(() => apiKeys.value.find(key => key.id === inspectedKeyId.value))
-const activeKeyCount = computed(() => apiKeys.value.filter(key => key.status === 'active').length)
 
 function inspectKey(id: number) { inspectedKeyId.value = inspectedKeyId.value === id ? null : id }
 function handleEmptyAction() {
@@ -2385,7 +2412,7 @@ onUnmounted(() => {
 .key-form-tab[aria-selected='true']{background:var(--surface);color:var(--accent);font-weight:600;border-color:color-mix(in srgb,var(--accent) 28%,var(--border));box-shadow:0 1px 3px rgba(15,23,42,.08)}
 .key-form-tab[aria-selected='true']::after{content:'';position:absolute;inset:auto 18px 2px;border-block-end:2px solid var(--accent);border-radius:2px}
 .key-form-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-family:var(--font-mono);font-size:10.5px;font-weight:600}
-.keys-summary-strip{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}.keys-summary-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border,#dfe6e8);border-radius:999px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:11px;font-variant-numeric:tabular-nums}.keys-summary-link{color:var(--accent,#3c7a96);text-decoration:none;transition:border-color 240ms ease,background-color 240ms ease}.keys-summary-link:hover{border-color:var(--accent,#3c7a96);background:var(--accent-soft,#eef6f8)}
+.keys-icon-btn{width:30px;min-width:30px;padding:0!important;justify-content:center}.keys-agent-guide-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}.keys-agent-connect-pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1px solid var(--border,#dfe6e8);border-radius:999px;background:var(--surface,#fff);color:var(--text,#1f2937);font-size:12px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color 160ms ease,background-color 160ms ease,transform 160ms ease}.keys-agent-connect-pill:hover{border-color:color-mix(in srgb,var(--accent,#3c7a96) 45%,var(--border,#dfe6e8));background:var(--surface-soft,#f6f8f9);transform:translateY(-0.5px)}.keys-agent-connect-label strong{font-weight:650}.keys-agent-marks{display:inline-flex;align-items:center;gap:4px;color:var(--text,#1f2937)}
 .keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(table){width:100%;min-width:690px}.keys-data-table :deep(th){padding:11px 14px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:14px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:22%}.keys-data-table :deep([data-field='current_concurrency']){width:19%;min-width:140px}.keys-data-table :deep([data-field='group']){width:22%}.keys-data-table :deep([data-field='usage']){width:16%}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:140px;max-width:280px}.key-conc-quota-cell{display:grid;gap:4px;min-width:0;font-variant-numeric:tabular-nums}.key-conc-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.key-conc-label{font-size:11px;color:var(--muted,#8a979d);white-space:nowrap}.key-limits-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.key-limit-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap}.key-limit-chip strong{font-weight:560;color:var(--text,#3b5058)}.key-limit-name{opacity:.85}.key-limit-chip--warn{border-color:color-mix(in srgb,#d97706 38%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 10%,transparent);color:#b45309}.key-limit-chip--warn strong{color:#b45309}.key-limit-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}.key-limit-chip--danger strong{color:#dc2626}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:300px;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:grid;gap:4px;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;font-size:11px;border-radius:5px}.key-status-indicator:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
 .keys-workspace :deep(.key-inspector){flex:0 0 280px;min-width:0;padding:18px;border-left:1px solid var(--border,#e3eaec);background:var(--surface-soft,#f8fafb)}.keys-workspace :deep(.key-inline-detail){padding:16px;background:var(--surface-soft,#f8fafb);max-width:100%}.keys-workspace :deep(.key-detail-head){display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.keys-workspace :deep(.key-detail-head h2){font-size:13px;font-weight:600;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-fields){display:grid;gap:12px}.keys-workspace :deep(.key-detail-fields>div){display:grid;gap:4px}.keys-workspace :deep(.key-detail-fields dt){font-size:10px;color:var(--muted,#8c999f)}.keys-workspace :deep(.key-detail-fields dd){font-size:11px;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-actions){display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}.keys-workspace :deep(.key-detail-actions .btn){font-size:11px;padding:7px 9px;min-height:32px}.workspace-detail-enter-active,.workspace-detail-leave-active{transition:opacity 140ms ease}.workspace-detail-enter-from,.workspace-detail-leave-to{opacity:0}
 @container pearl-keys (max-width:700px){.keys-filter-row{grid-template-columns:1fr 1fr}.keys-search{grid-column:1/-1}.keys-data-table :deep(th),.keys-data-table :deep(td){padding-inline:11px}.keys-workspace{display:block}.keys-workspace :deep(.key-inspector){border-left:0;border-top:1px solid var(--border,#e3eaec)}}@media(prefers-reduced-motion:reduce){.workspace-detail-enter-active,.workspace-detail-leave-active{transition:none}}

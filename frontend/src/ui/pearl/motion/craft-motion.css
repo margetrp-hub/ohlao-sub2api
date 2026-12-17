@@ -197,6 +197,10 @@
   cursor: pointer;
   transition: border-color 280ms ease, background-color 280ms ease, color 280ms ease;
 }
+.pearl-cmd-trigger.is-compact {
+  padding: 0 8px;
+  gap: 5px;
+}
 .pearl-cmd-trigger > span {
   white-space: nowrap;
   flex-shrink: 0;

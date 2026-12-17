@@ -612,6 +612,7 @@ function formatUnit(value: number | null): string {
 .plaza-compare-row > th,
 .plaza-compare-row > td {
   padding: 13px 14px;
+  text-align: left;
   vertical-align: middle;
   border-bottom: 1px solid var(--pt-line);
   background: var(--pt-surface);
@@ -638,6 +639,7 @@ function formatUnit(value: number | null): string {
 .plaza-compare-subrow > th,
 .plaza-compare-subrow > td {
   padding: 10px 14px;
+  text-align: left;
   vertical-align: middle;
   border-bottom: 1px solid color-mix(in srgb, var(--pt-line) 75%, transparent);
   background: color-mix(in srgb, var(--pt-soft) 55%, var(--pt-surface));
@@ -654,6 +656,7 @@ function formatUnit(value: number | null): string {
 
 /* Model column */
 .cell-model {
+  text-align: left;
   font-weight: 500;
   min-width: 210px;
 }
@@ -675,8 +678,9 @@ function formatUnit(value: number | null): string {
 }
 
 .model-name-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
   max-width: 100%;
 }
@@ -758,6 +762,7 @@ function formatUnit(value: number | null): string {
 .group-cell-stack {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 5px;
 }
 
@@ -854,6 +859,7 @@ function formatUnit(value: number | null): string {
 .price-stack {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 3px;
 }
 

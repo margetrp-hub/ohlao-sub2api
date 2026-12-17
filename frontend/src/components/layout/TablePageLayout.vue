@@ -1,18 +1,30 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useSlots } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-defineProps<{ surfaceKind?: string; hideHeading?: boolean }>()
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
+
+const props = defineProps<{ surfaceKind?: string; hideHeading?: boolean }>()
+const slots = useSlots()
 const route = useRoute()
 const { t } = useI18n()
 const pageTitle = computed(() => route.meta.titleKey ? t(String(route.meta.titleKey)) : String(route.meta.title || ''))
+const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: !props.hideHeading,
+  title: pageTitle.value,
+  hasActions: Boolean(slots.actions),
+}))
 </script>
 
 <template>
   <section class="table-page-layout pearl-table-page" :data-table-surface="surfaceKind">
-    <header v-if="!hideHeading" class="pearl-table-heading">
-      <h1>{{ pageTitle }}</h1>
-      <div v-if="$slots.actions" class="pearl-table-actions"><slot name="actions" /></div>
+    <header v-if="!hideHeading" v-show="!isDocked" class="pearl-table-heading">
+      <h1 v-if="!isDocked">{{ pageTitle }}</h1>
+      <div v-if="$slots.actions" class="pearl-table-actions">
+        <Teleport :to="actionsTarget || 'body'" :disabled="!isDocked">
+          <slot name="actions" />
+        </Teleport>
+      </div>
     </header>
     <div v-if="$slots.summary" class="pearl-table-summary"><slot name="summary" /></div>
     <div class="pearl-table-surface">

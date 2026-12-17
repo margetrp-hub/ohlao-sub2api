@@ -1,14 +1,26 @@
 <script setup lang="ts">
-defineProps<{ title: string; count: number }>()
+import { useSlots } from 'vue'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
+
+const props = defineProps<{ title: string; count: number }>()
+const slots = useSlots()
+const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: props.title,
+  count: props.count,
+  hasActions: Boolean(slots.summary || slots.actions),
+}))
 </script>
 
 <template>
   <section class="pearl-keys-layout">
-    <header class="keys-heading">
-      <div><h1>{{ title }}</h1><span class="key-count">{{ count }}</span></div>
+    <header v-show="!isDocked" class="keys-heading">
+      <div v-if="!isDocked"><h1>{{ title }}</h1><span class="key-count">{{ count }}</span></div>
       <div class="keys-heading-right">
-        <slot name="summary" />
-        <slot name="actions" />
+        <Teleport :to="actionsTarget || 'body'" :disabled="!isDocked">
+          <slot name="summary" />
+          <slot name="actions" />
+        </Teleport>
       </div>
     </header>
     <div class="keys-surface"><div class="keys-filter-surface"><slot name="filters" /></div><slot name="table" /><footer><slot name="pagination" /></footer></div>

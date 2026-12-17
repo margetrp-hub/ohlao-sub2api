@@ -1,14 +1,30 @@
 <script setup lang="ts">
+import { useSlots } from 'vue'
 import { Activity, CircleCheck, Layers3, Pause, ShieldCheck, TriangleAlert, Users, Wallet } from '@lucide/vue'
+import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 
 export type ResourceMetric = { label: string; value: string | number; icon: 'active' | 'paused' | 'error' | 'platform' | 'users' | 'wallet' | 'shield'; tone?: 'success' | 'warning' | 'muted' }
-defineProps<{ title: string; total: number; pageCount: number; loading: boolean; metrics: ResourceMetric[]; kind?: string }>()
+const props = defineProps<{ title: string; total: number; pageCount: number; loading: boolean; metrics: ResourceMetric[]; kind?: string }>()
+const slots = useSlots()
 const icons = { active: CircleCheck, paused: Pause, error: TriangleAlert, platform: Layers3, users: Users, wallet: Wallet, shield: ShieldCheck }
+const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
+  enabled: true,
+  title: props.title,
+  count: props.total,
+  hasActions: Boolean(slots.actions),
+}))
 </script>
 
 <template>
   <section class="resource-workspace" :data-resource="kind">
-    <header class="resource-heading"><div class="resource-title"><h1>{{ title }}</h1><span>{{ total.toLocaleString() }}</span></div><div v-if="$slots.actions" class="resource-actions"><slot name="actions" /></div></header>
+    <header v-show="!isDocked" class="resource-heading">
+      <div v-if="!isDocked" class="resource-title"><h1>{{ title }}</h1><span>{{ total.toLocaleString() }}</span></div>
+      <div v-if="$slots.actions" class="resource-actions">
+        <Teleport :to="actionsTarget || 'body'" :disabled="!isDocked">
+          <slot name="actions" />
+        </Teleport>
+      </div>
+    </header>
     <div class="resource-control-surface" :class="{ 'resource-control-compact': ['users', 'channels', 'groups', 'account-health', 'proxies'].includes(kind || ''), 'resource-control-accounts': kind === 'accounts' }">
       <div class="resource-summary" :aria-busy="loading">
         <div class="resource-summary-scope"><Activity :size="15" /><span>本页 <strong>{{ pageCount }}</strong></span></div>
