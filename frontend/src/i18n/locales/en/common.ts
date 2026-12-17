@@ -214,6 +214,7 @@ export default {
     modelPlaza: 'Model Plaza',
     creativeStudio: 'AI Creative Studio',
     haolema: 'Haolema Arena',
+    dailyCheckin: 'Daily Check-In',
     subscriptions: 'Subscriptions',
     accounts: 'Accounts',
     plugins: 'Plugins',

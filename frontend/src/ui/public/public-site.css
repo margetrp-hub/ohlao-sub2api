@@ -51,7 +51,7 @@ html[data-theme=dark] .oh-site{--site-paper:#202729;--site-ink:#edf0e9;--site-li
 .oh-site.is-subsite-shell .oh-site-shell {
   position: relative;
   z-index: 2;
-  max-width: 1320px;
+  max-width: 1560px;
 }
 
 .oh-subsite-ambient {
@@ -400,7 +400,7 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql {
   justify-content: space-between;
   gap: 18px;
   min-height: 68px;
-  padding: 12px clamp(20px, 4vw, 56px);
+  padding: 12px clamp(18px, 2.2vw, 36px);
   border: 0;
   border-bottom: 1px solid var(--ql-hairline);
   border-radius: 0;
@@ -633,9 +633,9 @@ html[data-theme='dark'] .oh-site.oh-site-main-ql .oh-site-header {
 }
 
 .oh-site.oh-site-main-ql .oh-site-shell {
-  max-width: 1360px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: clamp(22px, 3vw, 38px) clamp(20px, 4vw, 56px) 48px;
+  padding: clamp(20px, 2.2vw, 32px) clamp(18px, 2.2vw, 36px) 48px;
 }
 
 .oh-site.oh-site-main-ql .oh-site-main {

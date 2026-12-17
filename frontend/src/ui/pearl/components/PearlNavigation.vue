@@ -33,6 +33,10 @@ const logoFailed = ref(false)
 watch(() => app.siteLogo, () => { logoFailed.value = false })
 const logo = computed(() => sanitizeUrl(app.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
 const profile = computed(() => auth.user?.username || auth.user?.email || t('nav.profile'))
+const avatarFailed = ref(false)
+watch(() => auth.user?.avatar_url, () => { avatarFailed.value = false })
+const avatarUrl = computed(() => sanitizeUrl(auth.user?.avatar_url?.trim() || '', { allowRelative: true, allowDataUrl: true }))
+const avatarInitial = computed(() => (profile.value.trim().charAt(0) || 'U').toUpperCase())
 const profileOpen = ref(false)
 watch(() => route.fullPath, () => {
   profileOpen.value = false
@@ -324,7 +328,10 @@ async function logout() { await auth.logout(); await router.push('/login') }
       <DropdownMenuRoot v-model:open="profileOpen">
         <PearlTooltip :text="`${profile} · ${memberBadge.label}`" :side="tooltipSide" :delay="0" :disabled="!isCollapsed || profileOpen">
           <DropdownMenuTrigger class="pearl-profile" :aria-label="`${profile}，${memberBadge.label}，个人菜单`">
-            <span class="pearl-avatar" :data-tier="memberBadge.tone"><UserRound :size="16" /></span>
+            <span class="pearl-avatar" :class="{ 'has-image': Boolean(avatarUrl && !avatarFailed) }">
+              <img v-if="avatarUrl && !avatarFailed" :src="avatarUrl" :alt="profile" @error="avatarFailed = true" />
+              <span v-else>{{ avatarInitial }}</span>
+            </span>
             <span class="pearl-sidebar-label pearl-profile-meta">
               <strong>{{ profile }}</strong>
               <span class="pearl-member-pill" :data-tier="memberBadge.tone">
@@ -371,7 +378,7 @@ async function logout() { await auth.logout(); await router.push('/login') }
         </div>
       </section>
     </nav>
-    <div class="pearl-mobile-profile"><RouterLink to="/profile" class="pearl-nav-item" @click="navigate('/profile')"><UserRound :size="18" /><span>{{ profile }}</span></RouterLink><button class="pearl-icon-button" aria-label="退出登录" @click="logout"><LogOut :size="18" /></button></div>
+    <div class="pearl-mobile-profile"><RouterLink to="/profile" class="pearl-nav-item" @click="navigate('/profile')"><span class="pearl-avatar pearl-avatar-sm" :class="{ 'has-image': Boolean(avatarUrl && !avatarFailed) }"><img v-if="avatarUrl && !avatarFailed" :src="avatarUrl" :alt="profile" @error="avatarFailed = true" /><span v-else>{{ avatarInitial }}</span></span><span>{{ profile }}</span></RouterLink><button class="pearl-icon-button" aria-label="退出登录" @click="logout"><LogOut :size="18" /></button></div>
   </DialogContent></DialogPortal></DialogRoot>
 </template>
 
@@ -415,21 +422,20 @@ html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-templat
 .pearl-member-pill>svg{flex:none}
 .pearl-member-pill>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pearl-member-pill>em{font-style:normal;font-family:var(--font-mono);font-size:9.5px;font-weight:700;letter-spacing:.03em;padding:0 4px;border-radius:999px;background:color-mix(in srgb,var(--tier-color,var(--accent)) 18%,transparent);flex:none}
-.pearl-member-pill[data-tier='v1'],.pearl-avatar[data-tier='v1']{--tier-color:#64748b;--tier-ink:#475569}
-.pearl-member-pill[data-tier='v2'],.pearl-avatar[data-tier='v2']{--tier-color:#b46936;--tier-ink:#9a5222}
-.pearl-member-pill[data-tier='v3'],.pearl-avatar[data-tier='v3']{--tier-color:#6b7d93;--tier-ink:#435368}
-.pearl-member-pill[data-tier='v4'],.pearl-avatar[data-tier='v4']{--tier-color:#c48f1f;--tier-ink:#9c6e0e}
-.pearl-member-pill[data-tier='v5'],.pearl-avatar[data-tier='v5']{--tier-color:#2563eb;--tier-ink:#1d4ed8}
-.pearl-member-pill[data-tier='v6'],.pearl-avatar[data-tier='v6']{--tier-color:#7c3aed;--tier-ink:#6d28d9}
-.pearl-member-pill[data-tier='owner'],.pearl-avatar[data-tier='owner']{--tier-color:#c89328;--tier-ink:#9b6c11}
-.pearl-member-pill[data-tier='team'],.pearl-avatar[data-tier='team']{--tier-color:#0f766e;--tier-ink:#0f766e}
-html.dark .pearl-member-pill[data-tier='v1'],html.dark .pearl-avatar[data-tier='v1']{--tier-color:#94a3b8;--tier-ink:#cbd5e1}
-html.dark .pearl-member-pill[data-tier='v2'],html.dark .pearl-avatar[data-tier='v2']{--tier-color:#d98b55;--tier-ink:#f2b487}
-html.dark .pearl-member-pill[data-tier='v3'],html.dark .pearl-avatar[data-tier='v3']{--tier-color:#9bb0c9;--tier-ink:#d4e2f2}
-html.dark .pearl-member-pill[data-tier='v4'],html.dark .pearl-avatar[data-tier='v4']{--tier-color:#e2b857;--tier-ink:#f4d483}
-html.dark .pearl-member-pill[data-tier='v5'],html.dark .pearl-avatar[data-tier='v5']{--tier-color:#60a5fa;--tier-ink:#93c5fd}
-html.dark .pearl-member-pill[data-tier='v6'],html.dark .pearl-avatar[data-tier='v6']{--tier-color:#a78bfa;--tier-ink:#ddd6fe}
-html.dark .pearl-member-pill[data-tier='owner'],html.dark .pearl-avatar[data-tier='owner']{--tier-color:#e5be63;--tier-ink:#f6d990}
-html.dark .pearl-member-pill[data-tier='team'],html.dark .pearl-avatar[data-tier='team']{--tier-color:#2dd4bf;--tier-ink:#5eead4}
-.pearl-avatar[data-tier]{background:linear-gradient(135deg,color-mix(in srgb,var(--tier-color,var(--accent)) 22%,var(--surface)),color-mix(in srgb,var(--tier-color,var(--accent)) 10%,var(--surface)));color:var(--tier-ink,var(--tier-color,var(--accent)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tier-color,var(--accent)) 32%,transparent)}
+.pearl-member-pill[data-tier='v1']{--tier-color:#64748b;--tier-ink:#475569}
+.pearl-member-pill[data-tier='v2']{--tier-color:#b46936;--tier-ink:#9a5222}
+.pearl-member-pill[data-tier='v3']{--tier-color:#6b7d93;--tier-ink:#435368}
+.pearl-member-pill[data-tier='v4']{--tier-color:#c48f1f;--tier-ink:#9c6e0e}
+.pearl-member-pill[data-tier='v5']{--tier-color:#2563eb;--tier-ink:#1d4ed8}
+.pearl-member-pill[data-tier='v6']{--tier-color:#7c3aed;--tier-ink:#6d28d9}
+.pearl-member-pill[data-tier='owner']{--tier-color:#c89328;--tier-ink:#9b6c11}
+.pearl-member-pill[data-tier='team']{--tier-color:#0f766e;--tier-ink:#0f766e}
+html.dark .pearl-member-pill[data-tier='v1']{--tier-color:#94a3b8;--tier-ink:#cbd5e1}
+html.dark .pearl-member-pill[data-tier='v2']{--tier-color:#d98b55;--tier-ink:#f2b487}
+html.dark .pearl-member-pill[data-tier='v3']{--tier-color:#9bb0c9;--tier-ink:#d4e2f2}
+html.dark .pearl-member-pill[data-tier='v4']{--tier-color:#e2b857;--tier-ink:#f4d483}
+html.dark .pearl-member-pill[data-tier='v5']{--tier-color:#60a5fa;--tier-ink:#93c5fd}
+html.dark .pearl-member-pill[data-tier='v6']{--tier-color:#a78bfa;--tier-ink:#ddd6fe}
+html.dark .pearl-member-pill[data-tier='owner']{--tier-color:#e5be63;--tier-ink:#f6d990}
+html.dark .pearl-member-pill[data-tier='team']{--tier-color:#2dd4bf;--tier-ink:#5eead4}
 </style>

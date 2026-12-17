@@ -127,35 +127,20 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
 
     <div class="oh-doc-mobile"><button :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">{{ menuOpen ? (isZh ? '收起文档目录' : 'Hide menu') : (isZh ? '文档目录' : 'Contents') }}</button><select :aria-label="isZh ? '选择文档' : 'Select doc'" :value="requested" @change="jump(($event.target as HTMLSelectElement).value)"><option v-for="p in pages" :key="p.id" :value="p.id">{{ p.title }}</option></select></div>
     <div class="oh-doc-layout">
-      <div class="oh-doc-rail">
-        <aside class="oh-doc-sidebar" :class="{ 'is-open': menuOpen }">
-          <label class="oh-doc-search">
-            <Search :size="14" />
-            <input v-model="query" :aria-label="isZh ? '搜索文档' : 'Search docs'" :placeholder="isZh ? '搜索文档主题、参数或客户端…' : 'Search docs, clients…'" type="search" />
-            <button v-if="query" type="button" class="oh-doc-search-clear" :aria-label="isZh ? '清空搜索' : 'Clear search'" @click="query = ''"><X :size="13" /></button>
-          </label>
-          <nav :aria-label="isZh ? '文档目录' : 'Documentation'">
-            <section v-for="group in groups" :key="group.category">
-              <h2>{{ group.category }}</h2>
-              <RouterLink v-for="p in group.pages" :key="p.id" :to="{ path: '/docs', query: { page: p.id } }" :aria-current="requested === p.id ? 'page' : undefined">{{ p.title }}</RouterLink>
-            </section>
-            <p v-if="!groups.length" class="oh-doc-no-results">{{ isZh ? '没有匹配的文档。' : 'No matching docs.' }}<button type="button" @click="query = ''">{{ isZh ? '清除搜索' : 'Clear' }}</button></p>
-          </nav>
-        </aside>
-        <aside v-if="page" class="oh-doc-toc">
-          <div class="oh-doc-toc-panel">
-            <span class="oh-doc-toc-title">{{ isZh ? '本页内容' : 'On this page' }}</span>
-            <div class="oh-doc-toc-list">
-              <a v-for="section in page.sections" :key="section.id" :href="`#${section.id}`">{{ section.title }}</a>
-            </div>
-          </div>
-          <div class="oh-doc-toc-card">
-            <p>{{ isZh ? '准备好开始调用了吗？' : 'Ready to start building?' }}</p>
-            <RouterLink to="/keys" class="oh-doc-toc-cta">{{ isZh ? '创建 API 密钥' : 'Create API Key' }} <ArrowUpRight :size="13" /></RouterLink>
-            <RouterLink to="/catalog" class="oh-doc-toc-sub">{{ isZh ? '浏览模型广场与倍率 →' : 'Explore models & rates →' }}</RouterLink>
-          </div>
-        </aside>
-      </div>
+      <aside class="oh-doc-sidebar" :class="{ 'is-open': menuOpen }">
+        <label class="oh-doc-search">
+          <Search :size="14" />
+          <input v-model="query" :aria-label="isZh ? '搜索文档' : 'Search docs'" :placeholder="isZh ? '搜索文档主题、参数或客户端…' : 'Search docs, clients…'" type="search" />
+          <button v-if="query" type="button" class="oh-doc-search-clear" :aria-label="isZh ? '清空搜索' : 'Clear search'" @click="query = ''"><X :size="13" /></button>
+        </label>
+        <nav :aria-label="isZh ? '文档目录' : 'Documentation'">
+          <section v-for="group in groups" :key="group.category">
+            <h2>{{ group.category }}</h2>
+            <RouterLink v-for="p in group.pages" :key="p.id" :to="{ path: '/docs', query: { page: p.id } }" :aria-current="requested === p.id ? 'page' : undefined">{{ p.title }}</RouterLink>
+          </section>
+          <p v-if="!groups.length" class="oh-doc-no-results">{{ isZh ? '没有匹配的文档。' : 'No matching docs.' }}<button type="button" @click="query = ''">{{ isZh ? '清除搜索' : 'Clear' }}</button></p>
+        </nav>
+      </aside>
       <article v-if="page" class="oh-doc-article">
         <header class="oh-doc-heading">
           <div class="oh-doc-meta-row">
@@ -223,6 +208,19 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
         </nav>
       </article>
       <article v-else class="oh-doc-article"><h1>{{ isZh ? '没有找到这篇文档' : 'Document not found' }}</h1><p>{{ isZh ? '链接可能已变更，请从目录选择。' : 'Choose a page from the directory.' }}</p><RouterLink class="oh-site-button" to="/docs?page=quick-start">{{ isZh ? '快速开始' : 'Quick start' }}</RouterLink></article>
+      <aside v-if="page" class="oh-doc-toc">
+        <div class="oh-doc-toc-panel">
+          <span class="oh-doc-toc-title">{{ isZh ? '本页内容' : 'On this page' }}</span>
+          <div class="oh-doc-toc-list">
+            <a v-for="section in page.sections" :key="section.id" :href="`#${section.id}`">{{ section.title }}</a>
+          </div>
+        </div>
+        <div class="oh-doc-toc-card">
+          <p>{{ isZh ? '准备好开始调用了吗？' : 'Ready to start building?' }}</p>
+          <RouterLink to="/keys" class="oh-doc-toc-cta">{{ isZh ? '创建 API 密钥' : 'Create API Key' }} <ArrowUpRight :size="13" /></RouterLink>
+          <RouterLink to="/catalog" class="oh-doc-toc-sub">{{ isZh ? '浏览模型广场与倍率 →' : 'Explore models & rates →' }}</RouterLink>
+        </div>
+      </aside>
     </div>
   </PublicSiteLayout>
 </template>

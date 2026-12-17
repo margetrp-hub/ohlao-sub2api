@@ -632,9 +632,9 @@
   color: var(--lg-rail-text);
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-avatar {
-  background: var(--accent-soft);
-  color: var(--accent);
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-avatar:not(.has-image) {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 82%, #000));
+  color: var(--accent-contrast, #fff);
 }
 
 @media (min-width: 1024px) {

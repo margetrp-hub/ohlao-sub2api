@@ -39,9 +39,6 @@
             </button>
           </nav>
           <div class="pearl-profile-cards">
-            <div v-show="activeSection === 'points'" id="profile-points" role="tabpanel" aria-labelledby="profile-tab-points">
-              <PearlPointsAccount :user-id="user?.id" />
-            </div>
             <section v-show="activeSection === 'password'" id="profile-password" role="tabpanel" aria-labelledby="profile-tab-password" class="pearl-profile-security-card">
               <ProfilePasswordForm />
             </section>
@@ -83,7 +80,6 @@ import { useI18n } from 'vue-i18n'
 import { Icon } from '@/components/icons'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
-import PearlPointsAccount from '@/ui/pearl/components/account/PearlPointsAccount.vue'
 import ProfileBalanceNotifyCard from '@/components/user/profile/ProfileBalanceNotifyCard.vue'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard.vue'
 import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.vue'
@@ -94,7 +90,7 @@ import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
-type ProfileSectionKey = 'points' | 'password' | 'totp' | 'passkey' | 'personal-keys' | 'notify'
+type ProfileSectionKey = 'password' | 'totp' | 'passkey' | 'personal-keys' | 'notify'
 
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
@@ -116,7 +112,6 @@ const passkeyEnabled = ref(false)
 
 const profileTabs = computed<Array<{ key: ProfileSectionKey; label: string }>>(() => {
   const tabs: Array<{ key: ProfileSectionKey; label: string }> = [
-    { key: 'points', label: isZh.value ? '会员积分与签到' : 'Points & Tier' },
     { key: 'password', label: isZh.value ? '登录密码' : 'Password' },
     { key: 'totp', label: isZh.value ? '两步验证 (TOTP)' : '2FA (TOTP)' },
     { key: 'passkey', label: isZh.value ? '通行密钥' : 'Passkey' },
@@ -129,10 +124,10 @@ const profileTabs = computed<Array<{ key: ProfileSectionKey; label: string }>>((
 })
 
 function resolveHashSection(): ProfileSectionKey {
-  if (typeof window === 'undefined') return 'points'
+  if (typeof window === 'undefined') return 'password'
   const hash = window.location.hash.replace(/^#profile-/, '') as ProfileSectionKey
-  const valid: ProfileSectionKey[] = ['points', 'password', 'totp', 'passkey', 'personal-keys', 'notify']
-  return valid.includes(hash) ? hash : 'points'
+  const valid: ProfileSectionKey[] = ['password', 'totp', 'passkey', 'personal-keys', 'notify']
+  return valid.includes(hash) ? hash : 'password'
 }
 
 const activeSection = ref<ProfileSectionKey>(resolveHashSection())

@@ -214,6 +214,7 @@ export default {
     modelPlaza: '模型广场',
     creativeStudio: 'AI 创作台',
     haolema: '薅乐马中心',
+    dailyCheckin: '每日签到',
     subscriptions: '订阅管理',
     accounts: '账号管理',
     plugins: '插件管理',

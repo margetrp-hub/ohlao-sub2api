@@ -11,7 +11,7 @@ import { LayoutDashboard as DashboardIcon, KeyRound as KeyIcon, Image as BatchIm
   WalletCards as RechargeSubscriptionIcon, Globe as GlobeIcon, Server as ServerIcon,
   Bell as BellIcon, Ticket as TicketIcon, Settings as CogIcon, Receipt as OrderIcon,
   ListOrdered as OrderListIcon, Radio as SignalIcon, ShieldCheck as ShieldIcon,
-  Tag as PriceTagIcon, Blocks as PluginIcon, Sparkles as StudioIcon, Gamepad2 as GameIcon } from '@lucide/vue'
+  Tag as PriceTagIcon, Blocks as PluginIcon, Sparkles as StudioIcon, Gamepad2 as GameIcon, CalendarCheck as CalendarCheckIcon } from '@lucide/vue'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import Icon from '@/components/icons/Icon.vue'
 import { FeatureFlags, isFeatureFlagEnabled, isRouteHiddenInSimpleMode, makeSidebarFlag } from '@/utils/featureFlags'
@@ -143,6 +143,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/affiliate/rebates', label: t('nav.cashbackHistory'), icon: OrderIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
+    { path: '/activities/checkin', label: t('nav.dailyCheckin'), icon: CalendarCheckIcon, hideInSimpleMode: true },
     { path: '/activities/game', label: t('nav.haolema'), icon: GameIcon, hideInSimpleMode: true, featureFlag: flagGame },
     { path: '/subsite-admin/overview', label: t('nav.subsiteOverview'), icon: GlobeIcon, hideInSimpleMode: true, featureFlag: flagSubsiteWorkspace },
     { path: '/subsite-admin/site', label: t('nav.subsiteSite'), icon: CogIcon, hideInSimpleMode: true, featureFlag: flagSubsiteWorkspace },

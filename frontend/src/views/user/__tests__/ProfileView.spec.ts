@@ -112,7 +112,6 @@ describe('ProfileView', () => {
           ProfileTotpCard: { template: '<div data-testid="profile-totp-card" />' },
           ProfilePasskeyCard: { template: '<div data-testid="profile-passkey-card" />' },
           ProfilePersonalKeysCard: { template: '<div data-testid="profile-personal-keys-card" />' },
-          PearlPointsAccount: { template: '<div data-testid="profile-points-account" />' },
           Icon: true
         }
       }
@@ -121,21 +120,22 @@ describe('ProfileView', () => {
     await flushPromises()
 
     const tablist = wrapper.get('[role="tablist"]')
-    const pointsTab = tablist.get('#profile-tab-points')
+    expect(tablist.find('#profile-tab-points').exists()).toBe(false)
     const passwordTab = tablist.get('#profile-tab-password')
-    const pointsPanel = wrapper.get('#profile-points')
+    const totpTab = tablist.get('#profile-tab-totp')
     const passwordPanel = wrapper.get('#profile-password')
+    const totpPanel = wrapper.get('#profile-totp')
 
-    expect(pointsTab.attributes('aria-selected')).toBe('true')
-    expect(passwordTab.attributes('aria-selected')).toBe('false')
-    expect(pointsPanel.attributes('style') || '').not.toContain('display: none')
-    expect(passwordPanel.attributes('style') || '').toContain('display: none')
-
-    await passwordTab.trigger('click')
-
-    expect(pointsTab.attributes('aria-selected')).toBe('false')
     expect(passwordTab.attributes('aria-selected')).toBe('true')
-    expect(pointsPanel.attributes('style') || '').toContain('display: none')
+    expect(totpTab.attributes('aria-selected')).toBe('false')
     expect(passwordPanel.attributes('style') || '').not.toContain('display: none')
+    expect(totpPanel.attributes('style') || '').toContain('display: none')
+
+    await totpTab.trigger('click')
+
+    expect(passwordTab.attributes('aria-selected')).toBe('false')
+    expect(totpTab.attributes('aria-selected')).toBe('true')
+    expect(passwordPanel.attributes('style') || '').toContain('display: none')
+    expect(totpPanel.attributes('style') || '').not.toContain('display: none')
   })
 })

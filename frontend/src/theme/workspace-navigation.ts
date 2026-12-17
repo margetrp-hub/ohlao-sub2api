@@ -110,7 +110,7 @@ export function workspaceForPath(path: string, admin: boolean): string {
     if (path.startsWith('/keys/') || ['/keys', '/available-channels', '/monitor', '/monitor/cards'].includes(path)) return 'access'
     if (['/purchase', '/redeem'].includes(path)) return 'purchase'
     if (['/subscriptions', '/orders', '/subsite-apply', '/tickets', '/team'].includes(path) || path === '/subsite-admin' || path.startsWith('/subsite-admin/')) return 'account'
-    if (path === '/activities/game' || path === '/activities/haolema' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
+    if (path === '/activities/checkin' || path === '/activities/game' || path === '/activities/haolema' || path === '/affiliate' || path.startsWith('/affiliate/')) return 'activities'
     return path === '/profile' ? 'account' : 'applications'
   }
   if (['/admin/dashboard', '/admin/ops', '/admin/usage'].includes(path)) return 'overview'
@@ -253,11 +253,12 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
 
   push('creation', creation)
 
-  // 活动中心（合并 薅乐马中心 + 邀请返利 + 返现记录）
+  // 活动中心（合并 每日签到 + 薅乐马中心 + 邀请返利 + 返现记录）
   const activityRank = (item: WorkspaceNavItem) => {
-    if (item.path === '/activities/game' || item.path === '/activities/haolema') return 0
-    if (item.path === '/affiliate') return 1
-    if (item.path === '/affiliate/rebates') return 2
+    if (item.path === '/activities/checkin') return 0
+    if (item.path === '/activities/game' || item.path === '/activities/haolema') return 1
+    if (item.path === '/affiliate') return 2
+    if (item.path === '/affiliate/rebates') return 3
     return 10
   }
   const activitiesOrdered = [...activitiesRaw].sort((a, b) => activityRank(a) - activityRank(b))

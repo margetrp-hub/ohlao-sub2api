@@ -102,13 +102,13 @@ describe('station assistant intents', () => {
 })
 
 describe('Pearl sidebar composition', () => {
-  it('merges haolema and customer cashback entries into Activity Center', () => {
-    const entries = [item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录'), item('/activities/game', '薅乐马中心')]
+  it('merges daily check-in, haolema and customer cashback entries into Activity Center', () => {
+    const entries = [item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录'), item('/activities/game', '薅乐马中心'), item('/activities/checkin', '每日签到')]
     const groups = pearlNavigationGroups(entries, false)
     expect(groups).toEqual([{
       id: 'activities-menu',
       label: '活动中心',
-      items: [item('/activities/game', '薅乐马中心'), item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录')],
+      items: [item('/activities/checkin', '每日签到'), item('/activities/game', '薅乐马中心'), item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录')],
     }])
     expect(activeWorkspaceItem(entries, '/affiliate/rebates')?.path).toBe('/affiliate/rebates')
   })
