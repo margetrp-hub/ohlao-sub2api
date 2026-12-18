@@ -27,61 +27,53 @@ afterEach(() => {
 })
 
 describe('unified Pearl appearance controls', () => {
-  it('offers canonical v1.21 theme packs, 18 palettes, 12 designs and decoration chips', async () => {
+  it('keeps mode outside the picker and preserves the selected design when changing accent', async () => {
     const wrapper = render()
+    expect(wrapper.findAll('.pearl-mode-segment-btn')).toHaveLength(3)
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
     const bundles = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card'))
-    expect(bundles).toHaveLength(12)
-    const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-palette-card'))
-    expect(choices).toHaveLength(18)
-    const wastelandChoice = choices.find((item) => item.querySelector('.ui-ap-card-name')?.textContent?.trim() === '废土工业')!
-    const vermilionChoice = choices.find((item) => item.querySelector('.ui-ap-card-name')?.textContent?.trim() === '和纸朱印')!
-    await new DOMWrapper(wastelandChoice).trigger('click')
-    expect(pearlPalette.value).toBe('wasteland-industrial')
-    expect(localStorage.getItem('ohlao:pearl:palette')).toBe('wasteland-industrial')
-    expect(document.documentElement.dataset.palette).toBe('wasteland-industrial')
-    expect(document.documentElement.dataset.uiTheme).toBe('pearl')
-    expect(wastelandChoice.getAttribute('aria-pressed')).toBe('true')
+    expect(bundles).toHaveLength(4)
+    const gold = bundles.find(item => item.textContent?.includes('黑金奢曜'))!
+    await new DOMWrapper(gold).trigger('click')
+    expect(pearlPalette.value).toBe('black-gold')
+    expect(pearlDesign.value).toBe('glass')
+    expect(pearlDecoration.value).toBe('brushed')
+    const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-swatch-dot'))
+    expect(choices).toHaveLength(6)
+    const vermilionChoice = choices.find(item => item.getAttribute('aria-label') === '朱砂红')!
     await new DOMWrapper(vermilionChoice).trigger('click')
+    expect(pearlDesign.value).toBe('glass')
+    expect(pearlDecoration.value).toBe('brushed')
+    expect(localStorage.getItem('ohlao:pearl:palette')).toBe('vermilion')
+    expect(document.documentElement.dataset.uiTheme).toBe('pearl')
+    expect(vermilionChoice.getAttribute('aria-pressed')).toBe('true')
     expect(pearlPalette.value).toBe('vermilion')
     expect(document.documentElement.dataset.palette).toBe('vermilion')
     expect(document.querySelectorAll('[data-theme-choice]')).toHaveLength(0)
 
-    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-tab'))
-    await new DOMWrapper(tabs[1]).trigger('click')
-    await flushPromises()
-    const designs = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-design-grid .ui-ap-card'))
-    expect(designs).toHaveLength(12)
-    await new DOMWrapper(designs[1]).trigger('click')
-    expect(pearlDesign.value).toBe('ios')
-    expect(document.documentElement.dataset.uiDesign).toBe('ios')
-    const decorations = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-decoration-grid .ui-ap-decoration-chip'))
-    expect(decorations.length).toBeGreaterThanOrEqual(6)
-    const paperChip = decorations.find((item) => item.querySelector('.ui-ap-card-name')?.textContent?.trim() === '宣纸肌理')!
-    await new DOMWrapper(paperChip).trigger('click')
-    expect(pearlDecoration.value).toBe('paper')
-    const densities = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-density-grid .ui-ap-card'))
+    expect(document.querySelector('.pearl-appearance-popover .pearl-mode-segment')).toBeNull()
+    const densities = Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label="信息密度"] .ui-ap-seg-btn'))
     await new DOMWrapper(densities[1]).trigger('click')
     expect(pearlDensity.value).toBe('compact')
   })
 
   it('changes only the font scale and provides a persisted reset', async () => {
     const wrapper = render()
-    await wrapper.get('[aria-label^="调整字体大小"]').trigger('click')
+    await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
-    const slider = document.querySelector<HTMLInputElement>('#pearl-font-size')!
-    await new DOMWrapper(slider).setValue('115')
+    const large = document.querySelector<HTMLButtonElement>('.ui-ap-seg-btn[title="17px"]')!
+    await new DOMWrapper(large).trigger('click')
     expect(pearlFontSize.value).toBe(115)
     expect(pearlFontPixels.value).toBe(17.25)
     expect(Number(document.documentElement.style.getPropertyValue('--font-scale'))).toBeCloseTo(17.25 / 13)
     expect(localStorage.getItem('ohlao:pearl:font-size')).toBe('115')
     expect(document.documentElement.style.getPropertyValue('zoom')).toBe('')
-    const reset = document.querySelector<HTMLButtonElement>('.pearl-font-popover .pearl-text-button')!
+    const reset = document.querySelector<HTMLButtonElement>('.ui-ap-reset-btn')!
     await new DOMWrapper(reset).trigger('click')
     expect(pearlFontSize.value).toBe(100)
     expect(localStorage.getItem('ohlao:pearl:font-size')).toBe('100')
-    expect(reset.disabled).toBe(true)
+    expect(document.querySelector('.ui-ap-seg-btn[title="15px"]')?.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('restores saved style and font size when the appearance initializes again', () => {
@@ -97,15 +89,18 @@ describe('unified Pearl appearance controls', () => {
 
   it('keeps light and dark appearance synchronized with the existing theme preference', async () => {
     const wrapper = render()
-    await wrapper.get('[aria-label="切换浅色"]').trigger('click')
+    await wrapper.get('[aria-label="浅色模式"]').trigger('click')
     expect(pearlDark.value).toBe(false)
     expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(document.documentElement.dataset.theme).toBe('light')
     expect(localStorage.getItem('theme')).toBe('light')
-    await wrapper.get('[aria-label="切换深色"]').trigger('click')
+    await wrapper.get('[aria-label="深色模式"]').trigger('click')
     expect(pearlDark.value).toBe(true)
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(localStorage.getItem('theme')).toBe('dark')
+    await wrapper.get('[aria-label="跟随系统"]').trigger('click')
+    expect(localStorage.getItem('theme')).toBeNull()
+    expect(document.documentElement.dataset.themePreference).toBe('system')
   })
 
   it('normalizes invalid font settings and migrates legacy palettes safely even when storage fails', () => {

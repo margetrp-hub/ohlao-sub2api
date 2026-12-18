@@ -79,6 +79,13 @@ onBeforeUnmount(() => {
 .pearl-toast-progress-track{height:2px;margin:0 12px;overflow:hidden;border-radius:2px;background:var(--surface-soft,#f4f7f8)}.pearl-toast-progress{width:100%;height:100%;background:var(--toast-color);opacity:.55;transform-origin:left;animation-name:pearl-toast-shrink;animation-timing-function:linear;animation-fill-mode:forwards}
 .pearl-toast-enter-active,.pearl-toast-leave-active{transition:opacity 160ms,transform 160ms cubic-bezier(.22,1,.36,1)}.pearl-toast-leave-active{pointer-events:none;transition-duration:120ms}.pearl-toast-enter-from,.pearl-toast-leave-to{opacity:0;transform:translateY(-10px) scale(.97)}
 @keyframes pearl-toast-shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion: no-preference) {
+  .pearl-toast-move { transition: transform 210ms var(--craft-spring, ease-out); }
+  .pearl-toast-enter-active .pearl-toast-icon { animation: toast-confirm 230ms var(--craft-spring, ease-out) both; }
+  .pearl-toast-close svg { transition: transform 145ms ease-out; }
+  .pearl-toast-close:active svg { transform: scale(.8); }
+}
+@keyframes toast-confirm { from { transform: scale(.65); opacity: 0; } 70% { transform: scale(1.12); } }
 @media(pointer:coarse){.pearl-toast-close::after{content:'';position:absolute;inset:-10px;min-width:44px;min-height:44px;margin:auto}}
 @media(prefers-reduced-motion:reduce){.pearl-toast-enter-active,.pearl-toast-leave-active,.pearl-toast-close{transition:none}.pearl-toast-enter-from,.pearl-toast-leave-to{transform:none}.pearl-toast-progress{animation:none}}
 </style>

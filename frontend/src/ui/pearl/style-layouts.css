@@ -1051,11 +1051,12 @@
   color: #ffffff;
 }
 :root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .period-switch {
+  --segment-fill: #ffffff;
   background: rgba(255, 255, 255, .10);
   border-color: rgba(255, 255, 255, .18);
 }
 :root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .period-switch button[aria-pressed='true'] {
-  background: #ffffff;
+  background: var(--segment-fill);
   color: #0e0e11;
 }
 :root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .billing-link {
@@ -1251,31 +1252,71 @@
   padding-block: 7px;
 }
 
-/* Dual-spring active indicator styling for all segmented controls */
-:root[data-ui-theme='pearl'] :is(.instrument-segmented-control, .pearl-segment-switch, .period-switch, .pearl-finance-periods, .pearl-payment-tabs)[data-indicator-ready='true'] {
+/* Dimensions are supplied by @ai-design-system/effects. Keep the native
+   pressed style until the group has a non-zero measurement. */
+:root[data-ui-theme='pearl'] [data-pearl-segment] {
   position: relative;
+  isolation: isolate;
+  --segment-inset: 3px;
+  --segment-radius: 7px;
+  --segment-fill: var(--surface);
+  --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
 }
-:root[data-ui-theme='pearl'] :is(.instrument-segmented-control, .pearl-segment-switch, .period-switch, .pearl-finance-periods, .pearl-payment-tabs)[data-indicator-ready='true']::before {
+:root[data-ui-theme='pearl'] [data-pearl-segment][data-indicator-ready='true']:not([data-multiline])::before {
   content: '';
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: var(--ui-indicator-left, 2px);
-  width: var(--ui-indicator-width, 0px);
-  opacity: var(--ui-indicator-opacity, 0);
-  border-radius: 6px;
-  background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
-  box-shadow: var(--pearl-edge), 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
+  inset-block: var(--segment-inset);
+  left: 0;
+  transform: translateX(var(--ui-tab-indicator-x));
+  width: var(--ui-tab-indicator-w);
+  opacity: var(--ui-tab-indicator-opacity);
+  border-radius: var(--segment-radius);
+  background: var(--segment-fill);
+  border: 1px solid var(--segment-stroke);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
   pointer-events: none;
-  z-index: 0;
+  z-index: -1;
 }
-:root[data-ui-theme='pearl'] :is(.instrument-segmented-control, .pearl-segment-switch, .period-switch, .pearl-finance-periods, .pearl-payment-tabs)[data-indicator-ready='true'] > button {
-  position: relative;
-  z-index: 1;
-  background: transparent;
-  box-shadow: none;
-  border-color: transparent;
+:root[data-ui-theme='pearl'] [data-pearl-segment][data-indicator-ready='true']:not([data-multiline]) > button:is([aria-pressed='true'], [aria-selected='true'], [data-active='true'], .tab-active) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+:root[data-ui-theme='pearl'] [data-pearl-segment] > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+:root[data-ui-theme='pearl'] [data-pearl-segment]:is(.period-switch, .chart-modes, .pearl-header-tabs) {
+  --segment-inset: 2px;
+  --segment-radius: 5px;
+}
+:root[data-ui-theme='pearl'] .pearl-checkout-tabs[data-pearl-segment] { --segment-inset: 4px; }
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-checkout-tabs[data-pearl-segment] { --segment-radius: 999px; }
+:root[data-ui-theme='pearl'] .distribution-source[data-pearl-segment] {
+  --segment-inset: 0px;
+  --segment-fill: var(--accent-soft);
+  --segment-stroke: transparent;
+}
+:root[data-ui-theme='pearl'] .usage-detail-tabs[data-pearl-segment] {
+  --segment-inset: 0px;
+  --segment-radius: 0px;
+  --segment-fill: linear-gradient(to top, var(--accent) 2px, var(--accent-soft) 2px);
+  --segment-stroke: transparent;
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods, .pearl-payment-tabs) {
+  --segment-fill: var(--lg-cta-bg);
+  --segment-stroke: transparent;
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.chart-modes, .usage-detail-tabs, .distribution-source) {
+  --segment-fill: var(--lg-pill-active-bg);
+  --segment-stroke: var(--lg-pill-active-border);
+  --segment-radius: 6px;
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .chart-modes[data-pearl-segment] { --segment-inset: 3px; }
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .usage-detail-tabs[data-pearl-segment] { --segment-inset: 10px; }
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .period-switch[data-pearl-segment] {
+  --segment-fill: var(--wallet-button-bg);
+  --segment-radius: 999px;
 }
 
 /* Align design-assets UiAppearancePicker cleanly inside PearlPopover */

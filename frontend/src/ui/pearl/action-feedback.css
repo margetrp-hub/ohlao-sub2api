@@ -94,8 +94,8 @@ html[data-ui-theme='pearl'] .btn-warning {
     .ohl-action, .po-button, .pearl-auth-button:not([data-variant='quiet']),
     [data-pearl-action='primary'], .po-primary
   ):not(:disabled, [aria-disabled='true'], [aria-busy='true']):hover {
-    --pearl-press-offset: 0px;
-    --pearl-press-depth: 1px;
+    --pearl-press-offset: -1px;
+    --pearl-press-depth: 2px;
     transform: translateY(var(--pearl-press-offset));
     box-shadow: var(--pearl-press-shadow);
   }
@@ -130,10 +130,6 @@ html[data-ui-theme='pearl'] :is(
   --pearl-press-depth: 0px;
   transform: translateY(var(--pearl-press-offset));
   box-shadow: var(--pearl-press-shadow);
-  transition-duration: 90ms;
-}
-html[data-ui-theme='pearl'] [data-pearl-action='card']:not(:disabled, [aria-disabled='true'], [aria-busy='true']):active {
-  transform: translateY(0) scale(.992);
   transition-duration: 90ms;
 }
 
@@ -172,6 +168,25 @@ html[data-ui-theme='pearl'] [data-pearl-action='card'] {
 html[data-ui-theme='pearl'] [data-pearl-glint]::after {
   content: none;
 }
+
+html[data-ui-theme='pearl'] .public-copy:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+html[data-ui-theme='pearl'] .public-copy:has(.lucide-check) {
+  color: var(--success, var(--sh-accent, var(--site-red)));
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ui-theme='pearl'] .public-copy { transition: color 140ms, background-color 160ms; }
+  html[data-ui-theme='pearl'] .public-copy:active svg { transform: scale(.86); }
+  html[data-ui-theme='pearl'] .public-copy .lucide-check { animation: pearl-copy-confirm 210ms ease-out; }
+  html[data-ui-theme='pearl'] :is(.pearl-dialog-close, .pearl-icon-button, .po-icon-button, .pearl-pagination button):enabled > svg {
+    transition: transform 180ms var(--craft-spring, ease-out);
+  }
+  html[data-ui-theme='pearl'] :is(.pearl-dialog-close, .pearl-icon-button, .po-icon-button, .pearl-pagination button):enabled:active > svg:not(.animate-spin) {
+    transform: scale(.86);
+    transition-duration: 70ms;
+  }
+}
+@keyframes pearl-copy-confirm { from { transform: scale(.65) rotate(-14deg); } 70% { transform: scale(1.12); } }
 
 html[data-ui-theme='pearl'] [data-pearl-action='card']:not(:disabled, [aria-disabled='true'], [aria-busy='true']):active {
   transform: none;

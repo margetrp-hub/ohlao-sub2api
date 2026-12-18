@@ -1,7 +1,7 @@
 <template>
-  <div class="relative w-full">
-    <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-      <Icon name="search" size="md" class="text-gray-400" />
+  <div class="pearl-search relative w-full">
+    <div class="pearl-search-icon pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+      <Icon name="search" size="md" />
     </div>
     <input
       ref="inputEl"
@@ -13,7 +13,7 @@
       :placeholder="placeholder"
       @focus="focused = true"
       @blur="focused = false"
-      @compositionstart="isComposing = true"
+      @compositionstart="startComposition"
       @compositionend="onCompositionEnd"
       @input="onInput"
       @keydown="onKeyDown"
@@ -22,7 +22,7 @@
       v-if="modelValue"
       type="button"
       aria-label="清空搜索"
-      class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-200"
+      class="pearl-search-clear absolute inset-y-0 right-0 flex w-9 items-center justify-center"
       @click="clearSearch"
     >
       <Icon name="x" size="sm" />
@@ -36,8 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useDebounceFn } from '@vueuse/core'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
 
 const props = withDefaults(defineProps<{
@@ -58,25 +57,46 @@ const inputEl = ref<HTMLInputElement | null>(null)
 const focused = ref(false)
 const isComposing = ref(false)
 
-const debouncedEmitSearch = useDebounceFn((value: string) => {
-  emit('search', value)
-}, props.debounceMs)
+let pending: ReturnType<typeof setTimeout> | undefined
+let pendingValue = ''
+
+function cancelSearch() {
+  clearTimeout(pending)
+  pending = undefined
+}
+
+function startComposition() {
+  cancelSearch()
+  isComposing.value = true
+}
+
+function queueSearch(value: string) {
+  cancelSearch()
+  pendingValue = value
+  emit('update:modelValue', value)
+  pending = setTimeout(() => {
+    pending = undefined
+    emit('search', value)
+  }, props.debounceMs)
+}
+
+watch(() => props.modelValue, value => {
+  if (value !== pendingValue) cancelSearch()
+})
+onBeforeUnmount(cancelSearch)
 
 function onInput(event: Event) {
   if (isComposing.value) return
-  const value = (event.target as HTMLInputElement).value
-  emit('update:modelValue', value)
-  debouncedEmitSearch(value)
+  queueSearch((event.target as HTMLInputElement).value)
 }
 
 function onCompositionEnd(event: CompositionEvent) {
   isComposing.value = false
-  const value = (event.target as HTMLInputElement).value
-  emit('update:modelValue', value)
-  debouncedEmitSearch(value)
+  queueSearch((event.target as HTMLInputElement).value)
 }
 
 function clearSearch() {
+  cancelSearch()
   emit('update:modelValue', '')
   emit('search', '')
   inputEl.value?.focus()
@@ -95,3 +115,15 @@ function onKeyDown(event: KeyboardEvent) {
   }
 }
 </script>
+
+<style scoped>
+.pearl-search-icon, .pearl-search-clear { color: var(--muted); transition: color 140ms ease; }
+.pearl-search:focus-within .pearl-search-icon { color: var(--accent); }
+.pearl-search-clear:hover { color: var(--text); }
+.pearl-search-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: var(--radius-control); }
+@media (prefers-reduced-motion: no-preference) {
+  .pearl-search-clear > * { animation: clear-in 160ms var(--craft-spring, ease-out); transition: transform 120ms; }
+  .pearl-search-clear:active > * { transform: scale(.82); }
+  @keyframes clear-in { from { opacity: 0; transform: scale(.7) rotate(-25deg); } }
+}
+</style>

@@ -217,7 +217,11 @@ function closeFocus(event: Event) {
 .pearl-select-trigger:disabled{opacity:.5;cursor:not-allowed}
 .pearl-select-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pearl-select-chevron{flex:none;color:var(--muted,#718096);transition:transform 140ms}
-.pearl-select-trigger[data-state=open] .pearl-select-chevron{transform:rotate(180deg)}
+.pearl-select-trigger[data-state=open] .pearl-select-chevron{transform:rotate(180deg);color:var(--accent)}
+.pearl-select:not([data-invalid]) .pearl-select-trigger[data-state=open] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 13%, transparent);
+}
 .pearl-select-trigger-clearable{padding-right:34px}
 .pearl-select-trigger-clearable .pearl-select-chevron{visibility:hidden}
 .pearl-select-clear{position:absolute;right:5px;top:50%;display:grid;place-items:center;width:27px;height:27px;transform:translateY(-50%);border:0;border-radius:6px;background:transparent;color:var(--muted,#718096);cursor:pointer}
@@ -239,7 +243,11 @@ function closeFocus(event: Event) {
 .pearl-select-options{max-height:min(310px,calc(var(--reka-popover-content-available-height) - 52px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:5px;outline:0}
 .pearl-select-option{display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:7px 9px;border-radius:7px;outline:0;cursor:pointer;transition:background 100ms,color 100ms}
 .pearl-select-option[data-highlighted]{background:var(--surface-soft,#f0f3f7)}
-.pearl-select-option[data-state=checked]{color:var(--accent,#526b95);background:var(--accent-soft,#edf2fa)}
+.pearl-select-option:is([data-state=checked],[aria-selected=true]){color:var(--accent,#526b95);background:var(--accent-soft,#edf2fa)}
+.pearl-select-option[data-highlighted]:not([data-disabled]) { box-shadow: inset 2px 0 var(--accent); }
+.pearl-select-search:focus-within { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); }
+.pearl-select-panel[data-side=top] { --pearl-select-offset: 4px; }
+.pearl-select-panel[data-state=closed] { pointer-events: none; }
 .pearl-select-option:focus-visible{outline:2px solid var(--accent,#526b95);outline-offset:-2px}
 .pearl-select-option[data-disabled]{opacity:.4;cursor:not-allowed}
 .pearl-select-option svg{flex:none}
@@ -247,7 +255,7 @@ function closeFocus(event: Event) {
 .pearl-select-group{padding:11px 9px 5px;color:var(--muted,#718096);font-size:12px;font-weight:550;letter-spacing:.04em}
 .pearl-select-empty{display:flex;align-items:center;justify-content:center;gap:8px;min-height:82px;padding:18px 12px;color:var(--muted,#718096);text-align:center}
 .pearl-select-spinner{flex:none;animation:pearl-select-spin 900ms linear infinite}
-@keyframes pearl-select-in{from{opacity:0;transform:translateY(-3px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes pearl-select-in{from{opacity:0;transform:translateY(var(--pearl-select-offset, -4px)) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes pearl-select-out{to{opacity:0;transform:scale(.99)}}
 @keyframes pearl-select-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.pearl-select-panel[data-state],.pearl-select-spinner{animation:none}.pearl-select-option{transition:none}}

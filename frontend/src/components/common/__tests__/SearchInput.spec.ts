@@ -46,4 +46,26 @@ describe('SearchInput composition', () => {
     await vi.advanceTimersByTimeAsync(500)
     expect(wrapper.emitted('search')).toBeUndefined()
   })
+
+  it.each(['button', 'Escape'])('cancels pending input after clearing with %s', async method => {
+    const wrapper = mountInput()
+    await wrapper.get('input').setValue('stale')
+    await wrapper.setProps({ modelValue: 'stale' })
+    if (method === 'button') await wrapper.get('button').trigger('click')
+    else await wrapper.get('input').trigger('keydown', { key: 'Escape' })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.emitted('search')).toEqual([['']])
+  })
+
+  it('drops queued searches on external replacement and IME composition', async () => {
+    const wrapper = mountInput()
+    const input = wrapper.get('input')
+    await input.setValue('first')
+    await wrapper.setProps({ modelValue: 'restored' })
+    await vi.advanceTimersByTimeAsync(500)
+    await input.setValue('prefix')
+    await input.trigger('compositionstart')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.emitted('search')).toBeUndefined()
+  })
 })

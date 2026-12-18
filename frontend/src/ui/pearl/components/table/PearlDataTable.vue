@@ -27,7 +27,7 @@
       <div v-if="mobilePaddingBottom > 0" :style="{ height: `${mobilePaddingBottom}px` }" aria-hidden="true" />
     </div>
   </div>
-  <div v-else ref="tableWrapperRef" class="pearl-table-scroll table-wrapper" :class="{ 'is-scrollable': isScrollable }" :data-virtual="shouldVirtualize || undefined" :data-selectable="selectable || undefined" :data-density="columns.length >= 10 ? 'dense' : 'normal'" :aria-busy="loading || refreshing" tabindex="0" aria-label="数据表格，可横向滚动">
+  <div v-else ref="tableWrapperRef" class="pearl-table-scroll table-wrapper" :class="{ 'is-scrollable': isScrollable, 'at-left': atLeft, 'at-right': atRight }" @scroll.passive="checkScrollable" :data-virtual="shouldVirtualize || undefined" :data-selectable="selectable || undefined" :data-density="columns.length >= 10 ? 'dense' : 'normal'" :aria-busy="loading || refreshing" tabindex="0" aria-label="数据表格，可横向滚动">
     <div v-if="error && data.length && !loading" class="pearl-table-error" role="alert">
       <span>{{ t('common.refreshFailed') }}</span>
       <button type="button" class="btn btn-secondary" :disabled="refreshing" @click="emit('retry')">{{ t('common.tryAgain') }}</button>
@@ -91,6 +91,8 @@ const emit = defineEmits<{
 const tableWrapperRef = ref<HTMLElement | null>(null)
 const tableRef = ref<HTMLTableElement | null>(null)
 const isScrollable = ref(false)
+const atLeft = ref(true)
+const atRight = ref(true)
 const lockedColumnWidths = ref<number[]>([])
 const lockedTableWidth = ref<number>(0)
 let columnLockFrame = 0
@@ -134,9 +136,12 @@ const observeElementRectNonZero = (
 
 // 检查是否可滚动
 const checkScrollable = () => {
-  if (tableWrapperRef.value) {
-    isScrollable.value = tableWrapperRef.value.scrollWidth > tableWrapperRef.value.clientWidth
-  }
+  const el = tableWrapperRef.value
+  if (!el) return
+  const range = el.scrollWidth - el.clientWidth
+  isScrollable.value = range > 1
+  atLeft.value = el.scrollLeft <= 1
+  atRight.value = el.scrollLeft >= range - 1
 }
 
 // 监听尺寸变化
@@ -844,6 +849,22 @@ defineExpose({
 </script>
 
 <style scoped>
+.pearl-table-scroll.at-left :is(.pearl-sticky-first, .pearl-sticky-name),
+.pearl-table-scroll.at-right .pearl-sticky-actions { box-shadow: none; }
+.pearl-table-heading[data-sortable=true]:is([aria-sort=ascending], [aria-sort=descending]) {
+  color: var(--accent);
+  border-bottom-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+}
+.pearl-table-body tr[data-index]:focus-within:not([data-selected], [data-inspected]) > td {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+.pearl-table-body tr:is([data-selected=true], [data-inspected=true]) > td:first-child,
+.pearl-record:is([data-selected=true], [data-inspected=true]) { box-shadow: inset 3px 0 var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .pearl-table-heading[data-sortable=true], .pearl-sort-pair svg { transition: color 140ms, opacity 140ms, transform 175ms var(--craft-spring, ease-out); }
+  .pearl-table-heading[aria-sort=ascending] .pearl-sort-pair [data-active] { transform: translateY(-1px); }
+  .pearl-table-heading[aria-sort=descending] .pearl-sort-pair [data-active] { transform: translateY(1px); }
+}
 .pearl-mobile-table:not([data-virtual]) .pearl-record { content-visibility: auto; contain-intrinsic-block-size: auto var(--pearl-record-height); }
 .pearl-mobile-table[data-virtual] .pearl-mobile-rows { overflow-anchor: none; }
 /* Dynamic card measurements must compensate scroll immediately. The site's
