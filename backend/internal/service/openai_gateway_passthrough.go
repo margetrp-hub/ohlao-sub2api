@@ -571,6 +571,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthrough(
 		forwardResult.ImageOutputSizes = imageOutputSizes
 		forwardResult.BillingModel = imageBillingModel
 	}
+	forwardResult.ClientDisconnect = reqStream && isGinClientCanceled(c)
 	return openAIResultWithPartialUsage(forwardResult, streamErr)
 }
 
@@ -2795,6 +2796,8 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 			break
 		}
 	}
+	// A downstream cancel during the final read must not cause a pre-output replay.
+	clientDisconnected = clientDisconnected || isGinClientCanceled(c)
 	ensureResponseFailedTerminal()
 	if err := documentScanner.Err(); err != nil {
 		if (sawDone || sawTerminalEvent) && !sawFailedEvent {
@@ -2835,6 +2838,9 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 	}
 	if sawFailedEvent {
 		return resultWithUsage(), fmt.Errorf("upstream response failed: %s", failedMessage)
+	}
+	if !sawDone && !sawTerminalEvent && isGinClientCanceled(c) {
+		return resultWithUsage(), c.Request.Context().Err()
 	}
 	if !clientDisconnected && !sawDone && !sawTerminalEvent && ctx.Err() == nil {
 		logger.FromContext(ctx).With(

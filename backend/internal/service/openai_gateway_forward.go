@@ -1497,6 +1497,7 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			forwardResult.SearchCount = searchCount
 		}
 		stampOpenAIResponsesUpstreamEndpoint(c, forwardResult)
+		forwardResult.ClientDisconnect = reqStream && isGinClientCanceled(c)
 		return openAIResultWithPartialUsage(forwardResult, streamErr)
 	}
 }

@@ -404,6 +404,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		lastDownstreamWriteAt = time.Now()
 	}
 	finalizeStream := func() (*openaiStreamingResult, error) {
+		clientDisconnected = clientDisconnected || isGinClientCanceled(c)
 		if stageFirstOutput && eventInProgress {
 			// EOF dispatches the final SSE event even without a trailing blank line.
 			completeGuardedEvent(true)
@@ -442,6 +443,9 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		}
 		flushPending("Client disconnected during final flush, returning collected usage")
 		if !sawTerminalEvent {
+			if isGinClientCanceled(c) {
+				return resultWithUsage(), c.Request.Context().Err()
+			}
 			if clientDisconnected {
 				return resultWithUsage(), nil
 			}
@@ -458,6 +462,7 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 		return resultWithUsage(), nil
 	}
 	handleScanErr := func(scanErr error) (*openaiStreamingResult, error, bool) {
+		clientDisconnected = clientDisconnected || isGinClientCanceled(c)
 		if scanErr == nil {
 			return nil, nil, false
 		}
