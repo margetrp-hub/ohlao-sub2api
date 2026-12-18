@@ -70,6 +70,33 @@ describe('public site configuration', () => {
     expect(agent.sections[0].links).toContainEqual(expect.objectContaining({ to: '/docs?page=codex' }))
     expect(agent.sections.find(s => s.id === 'desktop-matrix')?.table?.rows.find(r => r[0] === 'Codex')?.[2]).toBe(`${base}/v1`)
   })
+  it.each([false, true])('keeps phone setup in one guide and the tool index link-only (subsite: %s)', isSubsite => {
+    const base = isSubsite ? 'https://tenant.invalid' : 'https://gateway.invalid'
+    const pages = buildDocs(base, { isSubsite })
+    const agent = pages.find(p => p.id === 'agent-setup')!
+    const mobile = pages.find(p => p.id === 'mobile-clients')!
+    const index = pages.find(p => p.id === 'client-tools')!
+    expect(docSearchText(agent)).not.toMatch(/手机|chatbox|kelivo|\/config|模型提供商/)
+    expect(agent.sections.filter(s => s.table)).toHaveLength(1)
+    expect(mobile.sections.filter(s => s.steps)).toHaveLength(1)
+    expect(mobile.sections.find(s => s.id === 'steps')?.steps).toHaveLength(3)
+    const addresses = mobile.sections.find(s => s.id === 'overview')!.table!.rows
+    expect(addresses.find(row => row[0] === 'Gemini 原生')?.[1]).toBe(`${base}/v1beta`)
+    expect(docSearchText(mobile)).toContain('chatbox')
+    expect(index.sections.every(s => s.links?.length && !s.table && !s.steps && !s.code)).toBe(true)
+    const urls = index.sections.flatMap(s => s.links!.map(l => l.to))
+    expect(new Set(urls).size).toBe(urls.length)
+    expect(urls).toContain('/docs?page=mobile-clients')
+    expect(urls).toContain('/docs?page=agent-setup')
+    expect(urls.includes('/docs?page=ohlao-assistant')).toBe(!isSubsite)
+    for (const doc of pages) for (const section of doc.sections) for (const link of section.links || []) {
+      const url = new URL(link.to, base)
+      if (url.pathname !== '/docs') continue
+      const target = pages.find(p => p.id === url.searchParams.get('page'))
+      expect(target, link.to).toBeDefined()
+      if (url.hash) expect(target!.sections.some(s => '#' + s.id === url.hash), link.to).toBe(true)
+    }
+  })
   it('includes OHLAO assistant guide & download on main site and hides them on subsites', () => {
     const mainPages = buildDocs('https://gateway.invalid')
     const assistant = mainPages.find(p => p.id === 'ohlao-assistant')

@@ -4,8 +4,7 @@
   --sh-shadow:var(--ql-shadow-card); --page-height:calc(100svh - 74px);
   color:var(--site-ink); font-size:15px; line-height:1.6;
 }
-.oh-site:has(.sh-landing) {-webkit-user-select:none;user-select:none}
-.sh-landing :is(input,textarea,[contenteditable=true],.demo-chat p) {-webkit-user-select:text;user-select:text}
+.sh-landing .demo-chat p {-webkit-user-select:text;user-select:text}
 .main-landing :is(a,button) {cursor:pointer}
 .main-landing .home-lead h1>span {display:block}
 .home-ink,.home-lead h1 em {position:relative;display:inline-block}

@@ -12,14 +12,14 @@ export function introductionDocs(isSubsite = false): DocPage[] {
   const goalRows: string[][] = [
     ['第一次使用', '注册与找回密码 → API 密钥管理 → 第一次 API 调用'],
     ...(isSubsite ? [] : [['一键配置 8 大开发工具（Win / Mac）', '下载 OHLAO 助手 ZIP → 粘贴 API Key → 选择工具一键写入']]),
-    ['在现成工具里使用', 'Agent 与全端配置指南 → 对应客户端教程 → 使用记录'],
+    ['在现成工具里使用', '工具索引 → 对应客户端教程 → 使用记录'],
     ['开发自己的应用', '地址与身份验证 → 对应协议 → 流式输出 / 工具调用 → 错误与安全重试'],
     ['核对余额或优惠', '钱包、订阅与冻结金额 → 使用记录与缓存 → 会员等级与折扣'],
     ['关联外部账号或游戏', '积分与外部绑定 → 个人中心 → 站内活动'],
   ]
   const goalLinks = isSubsite
-    ? [link('快速开始', 'quick-start'), link('Agent 与全端配置', 'agent-setup'), link('工具教程', 'client-tools'), link('账号与找回', 'account')]
-    : [link('OHLAO 助手下载', 'ohlao-assistant'), link('Agent 与全端配置', 'agent-setup'), link('快速开始', 'quick-start'), link('工具教程', 'client-tools'), link('账号与找回', 'account')]
+    ? [link('快速开始', 'quick-start'), link('工具索引', 'client-tools'), link('账号与找回', 'account')]
+    : [link('OHLAO 助手下载', 'ohlao-assistant'), link('快速开始', 'quick-start'), link('工具索引', 'client-tools'), link('账号与找回', 'account')]
   return [{ id: 'introduction', category: '开始使用', title: '文档导览', description: '从控制台操作到工具接入，再到应用开发。', sections: [
     section('overview', '本站提供什么', [
       '本站为模型调用提供应用密钥、分组路由、用量记录和账户管理。你可以在支持自定义 API 的客户端中接入，也可以从自己的服务端直接调用。',
@@ -223,20 +223,12 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
     ['Model ID', '当前密钥可用的完整模型 ID'],
     ['组织 / 项目 ID', '一般留空，不填写本站邮箱或用户编号'],
   ]) })
-  const overviewRows: string[][] = [
-    ['Codex 直接接入', '桌面端在「模型提供商」添加网关，CLI 输入 `/config`', '支持 Responses 的分组、Base URL 和密钥环境变量'],
-    ...(isSubsite ? [] : [['桌面多端管理（Win / Mac）', 'OHLAO 助手支持 Antigravity、DSH、OpenCode、Claude Code、Codex、Gemini CLI、Magpie、Pi', 'ZIP 绿色免安装、本机加密、自动备份与一键切回官方']]),
-    ['Agent 全端配置中心', '电脑端 10+ 编程 Agent + 手机端 4 大聊天 App 协议矩阵与避坑', '按客户端查看 Base URL、一键导入与排错清单'],
-    ['编程助手', 'Codex、Claude Code、Gemini CLI、Cline、Roo Code、Cursor', '协议、工具调用、模型上下文能力'],
-    ['多协议终端与代理', 'OpenCode、OpenClaw、DSH、Pi、Magpie', '按模型家族分流多协议与目录同步'],
-    ['聊天与知识库（含手机端）', 'Cherry Studio、Chatbox、Kelivo、RikkaHub、Open WebUI', '聊天模型与向量模型分别配置，手机端直连免中转'],
-    ['自动化流程', 'Dify、n8n', '运行工作流的服务器能够访问本站'],
-    ['自己写程序', 'Python / Node.js SDK、cURL / Postman', '密钥只放可信的本机或服务端'],
-  ]
-  const overviewLinks = [
-    link('Agent 与全端配置指南', 'agent-setup'),
-    ...(isSubsite ? [] : [link('OHLAO 助手（Win / Mac 一键配置）', 'ohlao-assistant')]),
-    link('Codex', 'codex'), link('Claude Code', 'claude-code'), link('Gemini CLI', 'gemini-cli'), link('OpenCode / OpenClaw', 'opencode'), link('Cline', 'cline'), link('Roo Code', 'roo-code'), link('Cursor', 'cursor'), link('Cherry Studio', 'cherry-studio'), link('Chatbox', 'chatbox'), link('Open WebUI', 'open-webui'), link('Dify', 'dify'), link('n8n', 'n8n'), link('SDK 与调试', 'sdk-tools'),
+  const agents = [
+    { ...link('Codex', 'codex'), protocol: 'Responses', url: base + '/v1' },
+    { ...link('Claude Code', 'claude-code'), protocol: 'ANTHROPIC_BASE_URL', url: base },
+    { ...link('Gemini CLI', 'gemini-cli'), protocol: 'GOOGLE_GEMINI_BASE_URL', url: base },
+    ...[link('OpenCode / OpenClaw', 'opencode'), link('Cursor', 'cursor'), link('Cline', 'cline'), link('Roo Code', 'roo-code')]
+      .map(tool => ({ ...tool, protocol: 'OpenAI 兼容', url: base + '/v1' })),
   ]
   const assistantPage: DocPage[] = isSubsite ? [] : [{
     id: 'ohlao-assistant',
@@ -326,94 +318,44 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
     ],
   }]
   return [
-    { id: 'client-tools', category: '工具教程', title: '工具接入总览', description: '先选工具，再按协议配置；每类工具都有单独教程。', sections: [
-      section('choose', '按使用场景选入口', [], { table: table(['使用场景', '教程', '先确认'], overviewRows), links: overviewLinks }),
-      section('address', '地址不是所有工具都填一样', [], { table: table(['工具 / 字段', '本站地址'], [
-        ['OpenAI SDK、Cline、Roo Code、Open WebUI', base + '/v1'],
-        ['Codex 桌面端与 CLI（Responses 网关）', base + '/v1'],
-        ['Claude Code ANTHROPIC_BASE_URL', base],
-        ['Cherry Studio 旧版 API Host', base + '（核对下方最终路径预览）'],
-        ['直接 HTTP Chat 请求', base + '/v1/chat/completions'],
-        ['Gemini 原生请求', base + '/v1beta/models/YOUR_MODEL_ID:generateContent'],
-      ]) }),
-      section('scope', '接入前检查', [
-        '先用“第一次 API 调用”中的最小请求验证这把密钥。不同工具独立建密钥，方便限制和追踪费用。',
-        '以下菜单名可能随工具版本调整；以实际界面字段及最终请求路径为准。教程不表示本站已逐一验证每个第三方工具版本，也不替代第三方软件自身的安装和许可要求。',
-      ], { links: [link('第一次调用', 'quick-start'), link('密钥管理', 'api-keys')] }),
+    { id: 'client-tools', category: '开始使用', title: '工具索引', description: '按使用场景找到对应的接入教程。', sections: [
+      section('choose', '写代码', [], { links: [
+        link('编程 Agent 接入', 'agent-setup'),
+        ...(isSubsite ? [] : [link('用 OHLAO 助手管理多个工具', 'ohlao-assistant')]),
+      ] }),
+      section('chat', '在电脑或手机上对话', [], { links: [
+        link('Cherry Studio', 'cherry-studio'), link('Chatbox', 'chatbox'), link('手机聊天 App', 'mobile-clients'),
+      ] }),
+      section('workflow', '自托管与工作流', [], { links: [
+        link('Open WebUI', 'open-webui'), link('Dify', 'dify'), link('n8n', 'n8n'),
+      ] }),
+      section('scope', '开发与调试', [], { links: [
+        link('第一次 API 调用', 'quick-start'), link('地址与身份验证', 'authentication'), link('SDK、cURL 与 Postman', 'sdk-tools'),
+      ] }),
     ] },
-    { id: 'agent-setup', category: '工具教程', title: 'Agent 与全端配置指南', description: '桌面编程 Agent、多协议终端与手机端聊天 App 的一站式 Base URL 速查、一键导入与排错手册。', sections: [
-      section('desktop-workflow', '桌面端编程 Agent：4 步极简上手', [
-        '用 ChatGPT 账号登录 Codex 后，可在桌面端「设置 → 模型提供商」里添加网关，或在 CLI 会话中输入 `/config`。无需额外安装切换工具。',
-      ], {
-        steps: [
-          '在控制台「API 密钥」页新建一把专用密钥，按需绑定目标平台分组；希望一把密钥跨模型通配多款 Agent 时，可开启「自动分组 / 多平台路由」。',
-          isSubsite
-            ? '按客户端教程配置密钥。需要管理多个客户端时，可选择 CC Switch 或 Magpie 导入。'
-            : '按客户端教程配置密钥。需要管理多个客户端时，可用 OHLAO 助手，也可在密钥回执中选择「导入到 CCS」或使用 Magpie 导入。',
-          '按下方矩阵核对各客户端的 Base URL（注意区分根地址、/v1 与 /v1beta）与模型 ID，确认启用后保存配置。',
-          '在客户端新建会话，发送“只回复 OK”，随后在本站「使用记录」核对分组与实际扣费。',
-        ],
-        links: [
-          { label: '前往创建 API 密钥', to: '/keys' },
-          link('Codex 桌面端与 CLI 直连', 'codex'),
-          ...(isSubsite ? [] : [link('下载 OHLAO 助手（Win / Mac）', 'ohlao-assistant')]),
-          { label: '控制台连接指引', to: '/keys/connect' },
-          { label: '模型广场选型', to: '/model-plaza' },
-        ],
-      }),
-      section('desktop-matrix', '电脑端 10 大编程 Agent 协议与 Base URL 速查表', [
-        '不同 Agent 对路径补全规则不同：Anthropic 与 Gemini 原生客户端往往自行拼接版本路径，而 OpenAI 兼容与 Responses 客户端需要填写带 /v1 的地址。按表核对可避免 90% 的 404 与路径重复问题。',
-      ], {
-        table: table(['Agent / 客户端', '推荐分组与协议', '典型 Base URL', '接入要点'], [
-          ['Claude Code', 'Anthropic 分组 / 兼容调度分组（Messages）', base, 'ANTHROPIC_BASE_URL 填根地址，不要重复拼 /v1'],
-          ['Codex', '支持 Responses 的分组', base + '/v1', '桌面端「模型提供商」或 CLI `/config` → 添加网关 → API key。环境变量栏填变量名。'],
-          ['Gemini CLI', 'Gemini 分组（v1beta 原生）', base, '使用 GOOGLE_GEMINI_BASE_URL，原生走 /v1beta'],
-          ['Grok Build', 'Grok 分组（OpenAI 兼容）', base + '/v1', '端点补齐 /v1，优先用专有 Grok 分组密钥'],
-          ['OpenCode', '多协议 / 按模型家族自动分流', base + '/v1', '可同时拆分 Anthropic / Responses / Gemini / Chat 四路'],
-          ['Claude Desktop / MCP', 'Anthropic 分组（经路由托管）', base, '桌面对话与 MCP 工具统一经本地路由或开关转发'],
-          ['OpenClaw', '对应平台分组 / 自动分组', base + '/v1', '开源个人助手与网关，按模型协议填写对应端点'],
-          ['Hermes / Pi / DSH / Kimi / MiniMax / Antigravity / Oh My Pi', '按模型选分组 / 多协议分流', base + '/v1', '支持按模型家族分流；写入前保留原配置备份'],
-          ['Cursor', 'OpenAI 兼容分组', base + '/v1', 'Settings → Models 开启 Base URL 覆盖后填入'],
-          ['VS Code 扩展（Cline / Roo Code）', 'OpenAI Compatible 提供商', base + '/v1', 'Plan 与 Act 模式若分开配置需分别核对地址'],
+    { id: 'agent-setup', category: '工具教程', title: '编程 Agent 接入', description: '为编程工具创建专用密钥，确认分组支持所需的模型和协议。', sections: [
+      section('desktop-matrix', '工具与接入地址', [], {
+        table: table(['工具教程', '协议或配置项', 'Base URL'], [
+          ...agents.map(tool => [tool.label, tool.protocol, tool.url]),
+          ['Grok Build、Pi、DSH 等', '使用 OpenAI 兼容协议时', base + '/v1'],
         ]),
-        links: [link('Claude Code 详细教程', 'claude-code'), link('Codex 详细教程', 'codex'), link('Gemini CLI 详细教程', 'gemini-cli'), link('OpenCode / OpenClaw', 'opencode'), link('Cline', 'cline'), link('Cursor', 'cursor')],
+        links: agents.map(({ label, to }) => ({ label, to })),
       }),
-      section('magpie-ccs', '多端一键托管（Magpie 与 CC Switch 通用规范）', [
-        '使用 Magpie 一键导入（`magpie://import` 深链）时，可将本站四类原生端点一次性写入：Chat 与 Responses 指向 `' + base + '/v1`，Anthropic 指向 `' + base + '`，Gemini 指向 `' + base + '/v1beta`，之后 Claude Code、Codex、Gemini CLI、Pi 等桌面 Agent 即可共用密钥与原生协议。',
-        '使用 CC Switch 管理多供应商时，请先在「应用」页安装目标智能体并打开左侧显示开关；导入需要在新建密钥回执弹窗或「查看密钥」明文窗口中触发，启用卡片后务必关闭旧终端并重新打开新窗口。',
+      section('magpie-ccs', '管理多个工具', [
+        '使用 Magpie 时，先备份原配置，再通过 `magpie://import` 导入。可对照下方参数检查各协议的地址。',
+        '使用 CC Switch 时，先在「应用」中启用目标工具，再从密钥创建结果或「查看密钥」窗口导入。启用配置后，重新打开终端。',
       ], {
         code: [{
           label: 'Magpie 参数结构',
           code: `chat=${base}/v1\nresponses=${base}/v1\nanthropic=${base}\ngemini=${base}/v1beta\nwebsite=${base}\nkeys=${base}/keys`,
         }],
+        links: [...(isSubsite ? [] : [link('OHLAO 助手使用教程', 'ohlao-assistant')]), { label: '控制台连接指引', to: '/keys/connect' }],
       }),
-      section('mobile-quickstart', '手机端聊天 App：3 步直连（无需桌面切换器）', [
-        '手机端（iOS / Android / HarmonyOS）无需安装桌面切换工具，直接安装支持自带密钥（BYOK）的原生聊天 App，填入本站地址与 API Key 即可开聊。原生 App 在本地保存密钥并直连本站网关，比把密钥填进第三方网页更安全、延迟更低。',
-      ], {
-        steps: [
-          '在本站创建一把专用密钥，选用通用对话分组（注意避开标注“仅限 Claude Code 客户端”的专属分组，以免手机端返回 403）。',
-          '安装一款原生手机客户端：跨端首推 Chatbox；追求开源与 Responses / 提示缓存推荐 Kelivo；安卓端可选 RikkaHub；桌面同步用户可选 Cherry Studio Mobile；苹果全家桶（iPhone / iPad / Mac）还可选用支持 iCloud 同步的 OpenCat。',
-          '按下方 4×3 协议矩阵填写对应 Base URL 与密钥；Chatbox 用户请务必打开设置里的「改善网络兼容性」开关，拉取或填入模型 ID 后即可对话。',
-        ],
-      }),
-      section('mobile-matrix', '手机端 4×3 协议 Base URL 速查矩阵', [
-        '手机端最高频的两个坑：① Gemini 原生地址各家补全策略不同（Chatbox 自动拼 `/v1beta` 只能填裸域名，另外三款必须显式写 `/v1beta`，四款都绝对不能填 `/v1`）；② 绑错“仅限 Claude Code”的分组会触发 403。',
-      ], {
-        table: table(['手机客户端', 'OpenAI 兼容（推荐）', 'Claude 原生', 'Gemini 原生（重点核对）'], [
-          ['Chatbox（iOS / Android）', base + '/v1', base + '/v1', base + '（只填裸域名，客户端自动拼 /v1beta，严禁填 /v1 或 /v1beta）'],
-          ['Kelivo（iOS / Android / 鸿蒙）', base + '/v1', base + '/v1', base + '/v1beta（支持 Responses 与地址预览，严禁填 /v1）'],
-          ['RikkaHub（Android）', base + '/v1', base + '/v1', base + '/v1beta（不自动补全路径，末尾勿加 /，必须写 /v1beta）'],
-          ['Cherry Studio Mobile（iOS / Android）', base + '/v1', base + '/v1', base + '/v1beta（勿粘贴 /chat/completions 后缀，严禁填 /v1）'],
-          ['OpenCat（iOS / macOS）', base + '/v1', '—（优先走 OpenAI 兼容）', '—（按应用内自定义端点说明填写）'],
-        ]),
-      }),
-      section('troubleshooting', '高频排错与避坑 FAQ', [
-        '• 切换供应商或更新配置文件后，终端里仍报 401 或走旧地址：旧终端窗口可能残留之前手工 `export` / `$env:` 设定的环境变量（环境变量优先级高于配置文件）。请完全关闭旧终端并新开窗口后重试，同时核对密钥未过期且余额充足。',
-        '• 返回 403 Forbidden 或提示 Model is not available：排查账户余额、密钥独立额度/时间窗限制、IP 白名单、分组模型权限，以及是否误把通用客户端/手机 App 绑定到了“仅限 Claude Code”的专属分组。',
-        '• Chatbox 手机端「改善网络兼容性」是什么原理？安全吗？开启后请求改为通过原生网络层直接发往本站网关，绕过手机 WebView 的跨域（CORS）拦截，密钥不会经过任何第三方中继（仅原生客户端具备，不建议在第三方网页版粘贴密钥）。',
-        '• 点击深链（`ccswitch://` 或 `magpie://`）无反应：深链依赖系统已注册对应协议。Windows 便携版需先手动启动一次或改用安装版，浏览器弹出外部协议拦截提示时点击“始终允许”；也可直接展开手动配置项复制粘贴参数。',
-        '• 在客户端内安装 Codex / Gemini CLI 等基于 npm 的工具失败：先在终端运行 `node -v` 确认已安装受支持的 Node.js 版本并检查本机代理网络，确认正常后再重试安装。',
-      ], { links: [link('错误码与安全重试', 'errors'), link('使用记录与核对', 'usage-records')] }),
+      section('troubleshooting', '切换与导入排错', [
+        '仍在使用旧地址或返回 401 时，检查终端中残留的环境变量和密钥有效期。修改配置后重新打开终端。',
+        '点击 `ccswitch://` 或 `magpie://` 链接没有反应时，先启动对应应用，确认系统已注册该协议。也可以手动填写参数。',
+        '通过 npm 安装工具失败时，用 `node -v` 检查 Node.js 版本，再核对工具的版本要求和本机网络。',
+      ]),
       verify,
     ] },
     { id: 'gemini-cli', category: '工具教程', title: 'Gemini CLI 接入', description: '通过原生 v1beta 端点配置 ~/.gemini/.env 与 settings.json，与官方 OAuth 无损切换。', sections: [
@@ -467,7 +409,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
         }],
         links: [
           ...(isSubsite ? [] : [link('用 OHLAO 助手自动拉取并按家族分流', 'ohlao-assistant#multi-protocol')]),
-          link('Agent 与全端配置指南', 'agent-setup'),
+          link('编程工具地址速查', 'agent-setup#desktop-matrix'),
         ],
       }),
       section('openclaw', 'OpenClaw 与多端代理要点', [
@@ -477,38 +419,29 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
       verify,
     ] },
     ...assistantPage,
-    { id: 'mobile-clients', category: '手机端', title: '手机端 App 接入（iOS / Android）', description: 'Kelivo、RikkaHub、OpenCat、ChatBox Mobile 与 Pal Chat 等移动端客户端的一站式 Base URL 与模型配置指南。', sections: [
-      section('overview', '推荐客户端与协议速查', [
-        '手机端聊天 App 普遍支持自定义 OpenAI / Anthropic / Gemini 兼容服务商。使用本站一把应用密钥即可同时在多款手机客户端与桌面端共享余额和分组权限。',
-      ], {
-        table: {
-          headers: ['客户端', '平台', '推荐协议', 'Base URL 填法'],
-          rows: [
-            ['Kelivo', 'iOS / Android', 'OpenAI / Anthropic / Gemini', 'OpenAI 填 `' + base + '/v1`；Anthropic 填 `' + base + '`'],
-            ['RikkaHub', 'Android', 'OpenAI / Anthropic / Gemini', '按对应协议填入 `' + base + '/v1` 或 `' + base + '`'],
-            ['OpenCat', 'iOS / macOS', 'OpenAI / Claude', '自定义 Host 填 `' + base + '/v1` 并手动拉取或添加模型 ID'],
-            ['ChatBox Mobile', 'iOS / Android', 'OpenAI Compatible / Claude', 'API 域名填 `' + base + '/v1`，粘贴本站应用密钥'],
-            ['Pal Chat', 'iOS', 'OpenAI Compatible', '在 Custom Provider 填入 `' + base + '/v1` 与 API Key'],
-          ],
-        },
-      }),
-      section('steps', '三步完成手机端接入', [], {
+    { id: 'mobile-clients', category: '客户端', title: '手机聊天 App 接入', description: '在 iOS 或 Android 上使用自己的 API 密钥。可选用 Chatbox、Kelivo、RikkaHub、Cherry Studio Mobile、OpenCat 或 Pal Chat 等支持自定义服务商的客户端。', sections: [
+      section('steps', '添加服务商', [], {
         steps: [
-          '在控制台「API 密钥」为手机端单独创建一个密钥（例如命名为 `mobile-daily`），绑定常用对话与多模态分组，方便随时单独停用或查看用量。',
-          '打开手机端 App 的「模型服务商 / 自定义接口」设置，选择对应协议并填写 Base URL（OpenAI 协议填 `' + base + '/v1`，Anthropic 原生协议填 `' + base + '`），粘贴刚创建的密钥。',
-          '点击「获取模型列表」或手动填入模型广场中的精确模型 ID，先发一条简短消息并在控制台「使用记录」确认命中分组与响应速度。',
+          '创建一把手机专用密钥，选择支持普通对话的分组。仅限 Claude Code 的分组可能会返回 403。',
+          '在 App 中添加自定义服务商，选择分组支持的协议，按下表填写地址并粘贴密钥。',
+          '获取模型列表或手动输入完整的模型 ID，保存后在新会话中选中它。',
         ],
+        links: [{ label: '创建密钥', to: '/keys' }, { label: '查询模型 ID', to: '/catalog' }],
       }),
-      section('tips', '移动端实用建议', [
-        '若客户端自带「自动补全 `/v1`」开关，请核对预览请求路径确保最终为 `' + base + '/v1/chat/completions` 或 `' + base + '/v1/messages`，避免出现重复路径。',
-        '移动网络切换（Wi-Fi ↔ 5G）时流式回复偶发中断属于正常现象，本站服务端已做连接容错，重新发起即可，切勿在短时间内连续重复提交图像或视频生成任务。',
+      section('overview', '按协议填写地址', [
+        '先看 App 的请求路径预览。如果它会自动添加 `/v1` 或 `/v1beta`，只填根地址 `' + base + '`，确保版本号只出现一次。',
       ], {
-        links: [
-          { label: '去控制台创建手机端密钥', to: '/keys' },
-          { label: '查看模型广场与精确模型 ID', to: '/catalog' },
-          link('Agent 与全端配置指南', 'agent-setup'),
-        ],
+        table: table(['协议', '未自动添加版本号时的 Base URL', '最终路径示例'], [
+          ['OpenAI Chat', base + '/v1', '/v1/chat/completions'],
+          ['OpenAI Responses', base + '/v1', '/v1/responses'],
+          ['Anthropic Messages', base + '/v1', '/v1/messages'],
+          ['Gemini 原生', base + '/v1beta', '/v1beta/models/模型 ID:generateContent'],
+        ]),
       }),
+      section('tips', '手机端排错', [
+        'Chatbox 连接失败时，如果设置中有「改善网络兼容性」，可开启后再试。使用 Gemini 时，检查是否已自动添加 `/v1beta`。',
+        '切换 Wi-Fi 和移动网络后若回复中断，先检查使用记录和任务状态，避免重复提交生图或视频任务。',
+      ]),
       verify,
     ] },
     { id: 'cherry-studio', category: '工具教程', title: 'Cherry Studio', description: '添加本站服务商、同步模型并开始对话。', sections: [

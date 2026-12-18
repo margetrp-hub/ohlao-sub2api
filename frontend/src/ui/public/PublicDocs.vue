@@ -4,7 +4,7 @@ defineOptions({ name: 'PublicDocs' })
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getActivePinia } from 'pinia'
-import { Search, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, ChevronRight, Cpu, Download, Info, Laptop, List, Monitor, Smartphone, Terminal, Workflow, ShieldCheck, X } from '@lucide/vue'
+import { Search, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, ChevronRight, Cpu, Download, Info, Laptop, List, Monitor, Terminal, Workflow, ShieldCheck, X } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
 import PublicSiteLayout from './PublicSiteLayout.vue'
 import PublicCopy from './PublicCopy.vue'
@@ -22,24 +22,25 @@ const injectedIsSubsite = typeof window !== 'undefined' && Boolean((window as { 
 const isSubsite = computed(() => Boolean(appStore?.isSubsite ?? injectedIsSubsite))
 const { apiBase } = usePublicSite()
 const activeApiBase = computed(() => apiBase.value)
-const pages = computed(() => buildDocs(activeApiBase.value, { isSubsite: isSubsite.value }))
+const docsById = computed(() => new Map(buildDocs(activeApiBase.value, { isSubsite: isSubsite.value }).map(doc => [doc.id, doc])))
 const query = ref(''), menuOpen = ref(false)
 const requested = computed(() => typeof route.query.page === 'string' ? route.query.page : 'quick-start')
-const page = computed(() => pages.value.find(p => p.id === requested.value))
+const page = computed(() => docsById.value.get(requested.value))
 const index = computed(() => pages.value.findIndex(p => p.id === page.value?.id))
 const previous = computed(() => pages.value[index.value - 1]), next = computed(() => pages.value[index.value + 1])
 
-type DocTabKey = 'start' | 'desktop' | 'mobile' | 'agent' | 'workflow' | 'api' | 'account'
+type DocTabKey = 'start' | 'clients' | 'agent' | 'workflow' | 'api' | 'account'
 const DOC_TABS: Array<{ key: DocTabKey; zh: string; en: string; icon: typeof BookOpen; ids: string[] }> = [
-  { key: 'start', zh: '快速上手', en: 'Quickstart', icon: BookOpen, ids: ['introduction', 'quick-start', 'authentication', 'models'] },
-  { key: 'agent', zh: '编程工具', en: 'Agents & CLI', icon: Terminal, ids: ['codex', 'claude-code', 'gemini-cli', 'opencode', 'cursor', 'agent-setup'] },
-  { key: 'desktop', zh: '桌面端', en: 'Desktop', icon: Laptop, ids: ['ohlao-assistant', 'cherry-studio', 'chatbox', 'cline', 'roo-code', 'client-tools'] },
-  { key: 'mobile', zh: '手机端', en: 'Mobile', icon: Smartphone, ids: ['mobile-clients'] },
+  { key: 'start', zh: '快速上手', en: 'Quickstart', icon: BookOpen, ids: ['introduction', 'quick-start', 'authentication', 'models', 'client-tools'] },
+  { key: 'agent', zh: '编程工具', en: 'Agents & CLI', icon: Terminal, ids: ['agent-setup', 'codex', 'claude-code', 'gemini-cli', 'opencode', 'cursor', 'cline', 'roo-code'] },
+  { key: 'clients', zh: '客户端', en: 'Clients', icon: Laptop, ids: ['ohlao-assistant', 'cherry-studio', 'chatbox', 'mobile-clients'] },
   { key: 'workflow', zh: '工作流与自托管', en: 'Workflows', icon: Workflow, ids: ['open-webui', 'dify', 'n8n', 'sdk-tools'] },
   { key: 'api', zh: 'API 与多模态', en: 'APIs & Media', icon: Cpu, ids: ['chat-completions', 'responses', 'messages', 'gemini', 'streaming', 'tools', 'vision', 'structured-output', 'embeddings', 'image-generation', 'video-generation', 'voice'] },
   { key: 'account', zh: '站内与排错', en: 'Account & Debug', icon: ShieldCheck, ids: ['concepts', 'account', 'api-keys', 'wallet', 'usage-records', 'membership', 'points-guide', 'affiliate-guide', 'errors'] },
 ]
 
+// Keep the selector and previous/next links in sidebar order, including tenant-specific omissions.
+const pages = computed(() => DOC_TABS.flatMap(group => group.ids.flatMap(id => docsById.value.get(id) ?? [])))
 const clientMode = ref<'desktop' | 'cli'>('desktop')
 const documentText = computed(() => {
   const doc = page.value
@@ -53,19 +54,22 @@ const documentText = computed(() => {
   ].filter(Boolean).join('\n'))
   return [doc.title, doc.description, ...sections].join('\n\n')
 })
-const shortTitles: Record<string, string> = { codex: 'Codex', 'claude-code': 'Claude Code', 'gemini-cli': 'Gemini CLI', opencode: 'OpenCode / OpenClaw', 'agent-setup': 'Agent 配置指南' }
+const shortTitles: Record<string, string> = {
+  'agent-setup': 'Agent 接入速查', codex: 'Codex', 'claude-code': 'Claude Code', 'gemini-cli': 'Gemini CLI',
+  opencode: 'OpenCode / OpenClaw', 'ohlao-assistant': 'OHLAO 助手', 'mobile-clients': '手机聊天 App',
+  'sdk-tools': 'SDK 与调试', concepts: '常用术语', vision: '图片理解', embeddings: '向量与知识库',
+}
 const icons: Record<string,string> = { codex:'gpt', 'claude-code':'claude', 'gemini-cli':'gemini' }
 const activeGroup = computed(() => DOC_TABS.find(g => g.ids.includes(requested.value)))
-const expanded = ref(new Set<DocTabKey>(['start', activeGroup.value?.key || 'start']))
+const expanded = ref(new Set<DocTabKey>([activeGroup.value?.key || 'start']))
 const groups = computed(() => {
   const term = query.value.trim().toLowerCase()
-  const byId = new Map(pages.value.map(p => [p.id,p]))
   return DOC_TABS.map(group => ({
     ...group,
     open: !!term || expanded.value.has(group.key),
     pages: group.ids.flatMap(id => {
-      const item = byId.get(id)
-      return item && (!term || docSearchText(item).includes(term)) ? [item] : []
+      const item = docsById.value.get(id)
+      return item && (!term || shortTitles[id]?.toLowerCase().includes(term) || docSearchText(item).includes(term)) ? [item] : []
     }),
   })).filter(group => group.pages.length > 0)
 })
@@ -97,6 +101,25 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', shortcut)
   window.removeEventListener('scroll', updateToc)
 })
+const movedSections: Record<string, [string, string]> = {
+  'agent-setup#desktop-workflow': ['agent-setup', '#desktop-matrix'],
+  'agent-setup#mobile-quickstart': ['mobile-clients', '#steps'],
+  'agent-setup#mobile-matrix': ['mobile-clients', '#overview'],
+  'client-tools#address': ['authentication', '#address'],
+}
+watch(() => route.fullPath, async (_, __, onCleanup) => {
+  if (route.path !== '/docs' || !route.hash) return
+  const moved = movedSections[requested.value + route.hash]
+  if (moved) {
+    await router.replace({ path: '/docs', query: { ...route.query, page: moved[0] }, hash: moved[1] })
+    return
+  }
+  const id = route.hash.slice(1)
+  if (!page.value?.sections.some(section => section.id === id)) return
+  // The global router resets scroll on navigation. Align the section after that reset.
+  const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())
+  onCleanup(() => cancelAnimationFrame(frame))
+}, { immediate: true, flush: 'post' })
 watch(requested, async () => {
   if (route.path !== '/docs') return
   menuOpen.value = false
@@ -145,7 +168,7 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
       <article v-if="page" class="oh-doc-article">
         <header class="oh-doc-heading">
           <div class="oh-doc-meta-row">
-            <p>{{ isZh ? '开发文档' : 'Docs' }} <ChevronRight :size="13" /> {{ isZh ? activeGroup?.zh : activeGroup?.en }} <ChevronRight :size="13" /> {{ page.title }}</p>
+            <p>{{ isZh ? '开发文档' : 'Docs' }} <ChevronRight :size="13" /> {{ isZh ? activeGroup?.zh : activeGroup?.en }}</p>
             <PublicCopy :value="documentText" label="本页" />
           </div>
           <h1>{{ page.title }}</h1>
@@ -154,7 +177,7 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
             <button type="button" :aria-pressed="clientMode === 'desktop'" @click="clientMode = 'desktop'"><Monitor :size="16" />{{ isZh ? '桌面端' : 'Desktop' }}</button>
             <button type="button" :aria-pressed="clientMode === 'cli'" @click="clientMode = 'cli'"><Terminal :size="16" />{{ isZh ? '命令行 CLI' : 'CLI' }}</button>
           </div>
-          <div v-else class="oh-doc-base">
+          <div v-else-if="!['agent-setup', 'client-tools', 'mobile-clients', 'claude-code', 'gemini-cli', 'opencode', 'gemini'].includes(page.id)" class="oh-doc-base">
             <code>{{ activeApiBase }}/v1</code><PublicCopy :value="activeApiBase + '/v1'" label="Base URL" />
             <RouterLink to="/keys">{{ isZh ? '获取密钥' : 'API Keys' }}<ArrowUpRight :size="13" /></RouterLink>
           </div>
@@ -176,9 +199,26 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
               </template>
             </li>
           </ol>
-          <div v-if="section.table" class="oh-doc-table-wrap" role="region" :aria-label="section.title" tabindex="0"><table><caption class="sr-only">{{ section.title }}</caption><thead><tr><th v-for="heading in section.table.headers" :key="heading" scope="col">{{ heading }}</th></tr></thead><tbody><tr v-for="(row, rowIndex) in section.table.rows" :key="rowIndex"><td v-for="(cell, cellIndex) in row" :key="cellIndex"><template v-for="(seg, sIdx) in splitInlineCode(cell)" :key="sIdx"><code v-if="seg.code" class="oh-doc-inline-code">{{ seg.text }}</code><template v-else>{{ seg.text }}</template></template>
-              <PublicCopy v-if="page.id === 'codex' && section.id === 'gateway' && cellIndex === 1 && ['Base URL','环境变量'].includes(row[0])" compact :value="cell.replace(/`/g,'')" :label="row[0]" />
-            </td></tr></tbody></table></div>
+          <div v-if="section.table" class="oh-doc-table-wrap" :class="{ 'oh-doc-addresses': section.id === 'desktop-matrix' || (page.id === 'mobile-clients' && section.id === 'overview') }" role="region" :aria-label="section.title" tabindex="0">
+            <table>
+              <caption class="sr-only">{{ section.title }}</caption>
+              <thead><tr><th v-for="heading in section.table.headers" :key="heading" scope="col">{{ heading }}</th></tr></thead>
+              <tbody>
+                <tr v-for="(row, rowIndex) in section.table.rows" :key="rowIndex">
+                  <td v-for="(cell, cellIndex) in row" :key="cellIndex" :data-label="section.table.headers[cellIndex]">
+                    <RouterLink v-if="section.id === 'desktop-matrix' && cellIndex === 0 && section.links?.[rowIndex]" class="oh-doc-tool-link" :to="section.links[rowIndex].to">
+                      {{ cell }} <ArrowRight :size="13" />
+                    </RouterLink>
+                    <template v-else>
+                      <template v-for="(seg, sIdx) in splitInlineCode(cell)" :key="sIdx"><code v-if="seg.code" class="oh-doc-inline-code">{{ seg.text }}</code><template v-else>{{ seg.text }}</template></template>
+                      <PublicCopy v-if="cell === activeApiBase || cell === activeApiBase + '/v1' || cell === activeApiBase + '/v1beta'" compact :value="cell" label="Base URL" />
+                      <PublicCopy v-else-if="page.id === 'codex' && section.id === 'gateway' && cellIndex === 1 && ['Base URL','环境变量'].includes(row[0])" compact :value="cell.replace(/`/g,'')" :label="row[0]" />
+                    </template>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p v-if="page.id === 'codex' && section.id === 'gateway'" class="oh-doc-note"><Info :size="15" />环境变量栏只填变量名，请勿粘贴密钥原文。</p>
           <DocCodeBlock v-if="section.code" :examples="section.code" />
           <div v-if="section.downloads?.length" class="oh-doc-downloads">
@@ -187,7 +227,7 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
               <span class="oh-doc-download-text"><strong>{{ dl.label }}</strong><small v-if="dl.meta">{{ dl.meta }}</small></span>
             </a>
           </div>
-          <div v-if="section.links" class="oh-doc-links"><RouterLink v-for="link in section.links" :key="link.to" :to="link.to">{{ link.label }}<ArrowRight :size="14" /></RouterLink></div>
+          <div v-if="section.links && section.id !== 'desktop-matrix'" class="oh-doc-links"><RouterLink v-for="link in section.links" :key="link.to" :to="link.to">{{ link.label }}<ArrowRight :size="14" /></RouterLink></div>
           <div v-if="section.resources" class="oh-doc-resources"><a v-for="resource in section.resources" :key="resource.href" :href="resource.href" target="_blank" rel="noopener noreferrer">{{ resource.label }} ↗</a></div>
         </section>
         <nav class="oh-doc-pagination" :aria-label="isZh ? '文档翻页' : 'Doc pagination'">

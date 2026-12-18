@@ -308,7 +308,7 @@ onMounted(async () => {
           </dialog>
         </section>
         <section class="sh-bench" aria-label="接入工作台">
-          <header><h2>{{ zh ? '接入工作台' : 'Client setup' }}</h2><RouterLink to="/docs?page=agent-setup"><BookOpen :size="15" />{{ zh ? '完整教程' : 'All guides' }}<ArrowUpRight :size="14" /></RouterLink></header>
+          <header><h2>{{ zh ? '接入工作台' : 'Client setup' }}</h2><RouterLink to="/docs?page=client-tools"><BookOpen :size="15" />{{ zh ? '完整教程' : 'All guides' }}<ArrowUpRight :size="14" /></RouterLink></header>
           <div class="sh-client-tabs" role="group" :aria-label="zh ? '选择客户端' : 'Choose a client'">
             <button v-for="(option, i) in clients" :key="option.id" :aria-pressed="selected === i" type="button" @click="selected = i">
               <ModelIcon v-if="option.icon" :model="option.icon" size="17px" aria-hidden="true" />
