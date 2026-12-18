@@ -186,8 +186,9 @@
 .main-landing .chapter-no {display:inline-flex;align-items:center;gap:12px;font:italic 18px/1.2 var(--ql-serif);letter-spacing:0}
 .main-landing .chapter-no::after {content:'';width:30px;border-bottom:1px solid currentColor;opacity:.65}
 .main-landing .home-lead .sh-lead {min-height:3lh}
-@media(min-width:1000px){.main-landing .home-lead .sh-lead:lang(zh) {min-height:2lh}}
+@media(min-width:1240px){.main-landing .home-lead .sh-lead:lang(zh) {min-height:2lh}}
 @media(max-width:360px){
+  .main-landing .home-lead .sh-lead:lang(en) {min-height:4lh}
   .main-landing .home-lead .sh-cta-row {gap:12px}
   .main-landing .home-lead .sh-cta-row a {font-size:13px;gap:6px}
   .main-landing .home-lead .sh-cta-row .oh-site-button {padding-inline:14px}

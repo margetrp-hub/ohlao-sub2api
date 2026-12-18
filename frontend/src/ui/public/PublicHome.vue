@@ -93,7 +93,7 @@ const clients = [
   { id: 'codex', name: 'Codex', icon: 'gpt', protocol: 'Responses', title: '在 Codex 里添加网关', hint: '用 ChatGPT 账号登录 Codex，在「设置 → 模型提供商」中添加网关。选择 API key 验证，环境变量栏只填变量名。', env: 'SUB2API_API_KEY', versioned: true },
   { id: 'claude-code', name: 'Claude Code', icon: 'claude', protocol: 'Messages', title: '配置 Claude Code', hint: '将下方根地址设为 ANTHROPIC_BASE_URL，再用下面的环境变量保存密钥。重新打开终端，运行 claude。', env: 'ANTHROPIC_AUTH_TOKEN', versioned: false },
   { id: 'gemini-cli', name: 'Gemini CLI', icon: 'gemini', protocol: 'Gemini', title: '配置 Gemini CLI', hint: '将下方根地址设为 GOOGLE_GEMINI_BASE_URL，在本机设置密钥环境变量，然后运行 gemini。', env: 'GEMINI_API_KEY', versioned: false },
-  { id: 'opencode', name: 'OpenCode', icon: '', protocol: 'OpenAI', title: '在 OpenCode 里添加提供商', hint: '选择 OpenAI 兼容协议，将下方地址填入 options.baseURL，使用 {env:SUB2API_API_KEY} 引用本机密钥。', env: 'SUB2API_API_KEY', versioned: true },
+  { id: 'opencode', name: 'OpenCode', icon: '', protocol: 'OpenAI', title: '配置 OpenCode', hint: '选择 OpenAI 兼容协议，将下方地址填入 options.baseURL，使用 {env:SUB2API_API_KEY} 引用本机密钥。', env: 'SUB2API_API_KEY', versioned: true },
   { id: 'sdk-tools', name: 'SDK', icon: '', protocol: 'OpenAI', title: '连接 OpenAI SDK', hint: '将客户端的 baseURL（Python 中为 base_url）设为下方地址。在本机设置密钥，从环境变量读取并传给客户端。', env: 'SUB2API_API_KEY', versioned: true },
 ] as const
 const instructions = [
@@ -814,7 +814,15 @@ onMounted(async () => {
   .sh-bench footer {margin-top:18px;padding-top:16px}
   .sh-bench footer,.sh-bench footer a {font-size:12px}
 }
-@media(max-width:420px) { .sh-header .sh-btn-ghost.is-login {display:none} }
+@media(max-width:420px) {
+  .sh-header .sh-btn-ghost.is-login {display:none}
+  .sh-bench footer {align-items:flex-start;flex-direction:column}
+  .sh-field>div {min-height:54px;padding-inline:10px 6px}
+}
+@media(max-width:360px) {
+  .sh-intro:lang(en) .sh-task p {min-height:3lh}
+  .sh-field>div {min-height:58px}
+}
 @media(prefers-reduced-motion:reduce) {.sh-btn,.sh-nav-link {transition:none}.sh-btn-primary:hover {transform:none}}
 .sh-landing .sh-intro .sh-lead {text-wrap:balance}
 :global(html:is(.dark,[data-theme=dark]) .sh-landing .model-icon path[fill="#000000"]) {fill:currentColor}
