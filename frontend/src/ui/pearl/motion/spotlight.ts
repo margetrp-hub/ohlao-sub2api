@@ -13,13 +13,13 @@ const SPOTLIGHT_SELECTOR = [
   '.monitor-overview-ribbon',
   '.stat-card',
   '.workspace-metrics > div',
+  '.overview-grid > section',
   '.inventory-item',
   '.account-card',
-  '.workspace-quickbar',
 ].join(', ')
 
 export function installPearlSpotlight(root: HTMLElement | Document = document): () => void {
-  if (typeof window === 'undefined') return () => {}
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let rafId = 0
@@ -34,10 +34,11 @@ export function installPearlSpotlight(root: HTMLElement | Document = document): 
 
   function invalidateRect() {
     activeRect = null
+    lastCard = null
   }
 
   function onScroll() {
-    activeRect = null
+    invalidateRect()
     scrollMuteUntil = performance.now() + 120
   }
 
@@ -58,6 +59,7 @@ export function installPearlSpotlight(root: HTMLElement | Document = document): 
     if (!finePointer.matches || reducedMotion.matches || document.hidden) return
     if (performance.now() < scrollMuteUntil) return
     const e = event as PointerEvent
+    if (e.pointerType === 'touch') return
     const target = e.target as Element | null
     const card = target?.closest?.<HTMLElement>(SPOTLIGHT_SELECTOR) ?? null
     if (!card) {

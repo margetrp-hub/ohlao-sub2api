@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
+import { installPearlSpotlight } from '../motion/spotlight'
 import { usePearlCraftEffects } from '../composables/usePearlCraftEffects'
 
 let wrapper: ReturnType<typeof mount>
@@ -54,4 +55,30 @@ describe('Pearl segmented controls', () => {
     expect(existing.attributes('data-state')).toBe('foreign')
     expect(existing.attributes('data-pearl-segment')).toBeUndefined()
   })
+})
+
+it('tracks one hovered card per frame and ignores touch input', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: !query.includes('reduced-motion') }))
+  const card = document.createElement('div')
+  const stop = installPearlSpotlight(card)
+  card.className = 'wallet-card'
+  card.getBoundingClientRect = () => new DOMRect(30, 20, 260, 120)
+  wrapper.element.append(card)
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn))
+  const move = (clientX: number, pointerType: string) => {
+    const event = new MouseEvent('pointermove', { bubbles: true, clientX, clientY: 40 })
+    card.dispatchEvent(Object.assign(event, { pointerType }))
+  }
+  move(70, 'touch')
+  expect(frames).toHaveLength(0)
+  move(90, 'mouse')
+  move(120, 'mouse')
+  expect(frames).toHaveLength(1)
+  frames[0](16)
+  expect(card.style.getPropertyValue('--spot-x')).toBe('90px')
+  expect(card.style.getPropertyValue('--spot-y')).toBe('20px')
+  stop()
+  move(80, 'mouse')
+  expect(frames).toHaveLength(1)
 })

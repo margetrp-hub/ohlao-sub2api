@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useVisibleMotion } from '@/ui/pearl/composables/useVisibleMotion'
+
+const element = ref<HTMLElement | null>(null)
+const visible = useVisibleMotion(element)
 
 /**
  * Hardware-inspired minimal SVG micro visualization primitive:
@@ -21,32 +25,23 @@ const props = withDefaults(defineProps<{
   tone: 'accent',
 })
 
+const samples = computed(() => props.values.filter(v => Number.isFinite(v) && v >= 0))
 const spectrumColumns = computed(() => {
   const cols = 16
   const rows = 5
-  const src = (props.values ?? []).filter(v => Number.isFinite(v) && v >= 0)
-  const heights: number[] = []
-  if (src.length === 0) {
-    // Calm baseline curve when no trend series is present yet
-    const fallback = [1, 1, 2, 1, 2, 3, 2, 2, 3, 4, 3, 2, 3, 2, 2, 1]
-    for (let c = 0; c < cols; c++) heights.push(fallback[c])
-  } else {
-    const max = Math.max(...src, 1e-9)
-    for (let c = 0; c < cols; c++) {
-      const idx = Math.min(src.length - 1, Math.floor((c / cols) * src.length))
-      const norm = Math.max(0, Math.min(1, src[idx] / max))
-      heights.push(Math.max(1, Math.round(norm * rows)))
-    }
-  }
-  const dots: { key: string; cx: number; cy: number; state: 'peak' | 'on' | 'off' }[] = []
+  const src = samples.value
+  const max = Math.max(...src, 1e-9)
+  const dots: { key: string; col: number; cx: number; cy: number; state: 'peak' | 'on' | 'off' }[] = []
   for (let c = 0; c < cols; c++) {
-    const h = heights[c]
+    const value = src[Math.floor((c / cols) * src.length)] ?? 0
+    const h = value > 0 ? Math.max(1, Math.round(value / max * rows)) : 0
     for (let r = 0; r < rows; r++) {
       const levelFromBottom = rows - r
       const active = levelFromBottom <= h
       const isPeak = active && levelFromBottom === h
       dots.push({
         key: `${c}-${r}`,
+        col: c,
         cx: c * 2.2 + 1,
         cy: r * 1.9 + 1,
         state: isPeak ? 'peak' : active ? 'on' : 'off',
@@ -61,6 +56,10 @@ const clampedRatio = computed(() => {
   return Math.max(0, Math.min(1, v))
 })
 
+const moving = computed(() => visible.value && (props.mode === 'ruler'
+  ? clampedRatio.value > 0
+  : samples.value.some(value => value > 0)))
+
 const rulerTicks = computed(() => {
   const count = 24
   const activeLimit = Math.round(clampedRatio.value * count)
@@ -69,13 +68,18 @@ const rulerTicks = computed(() => {
     idx,
     x: idx * 4.2 + 2,
     active: idx < activeLimit,
-    ideal: idx === idealIdx,
+    ideal: clampedRatio.value > 0 && idx === idealIdx,
   }))
 })
 </script>
 
 <template>
-  <div class="pearl-micro-gauge" :class="[`tone-${tone}`, `mode-${mode}`]" aria-hidden="true">
+  <div
+    ref="element"
+    class="pearl-micro-gauge"
+    :class="[`tone-${tone}`, `mode-${mode}`, { 'is-moving': moving }]"
+    aria-hidden="true"
+  >
     <svg
       v-if="mode === 'spectrum'"
       class="gauge-svg gauge-spectrum"
@@ -89,6 +93,7 @@ const rulerTicks = computed(() => {
         :cy="d.cy"
         r="0.56"
         :class="`dot-${d.state}`"
+        :style="d.state === 'peak' ? { '--phase': `${d.col * 80}ms` } : undefined"
       />
     </svg>
     <svg
@@ -105,6 +110,7 @@ const rulerTicks = computed(() => {
         :y1="t.ideal ? 1.5 : 4"
         :y2="t.ideal ? 12.5 : 10.5"
         :class="{ 'is-active': t.active, 'is-ideal': t.ideal }"
+        :style="{ '--phase': `${t.idx * 16}ms` }"
       />
       <circle
         v-for="t in rulerTicks.filter(item => item.ideal)"
@@ -147,7 +153,7 @@ const rulerTicks = computed(() => {
   stroke-width: 1.45;
   stroke-linecap: round;
   opacity: 0.16;
-  transition: opacity 280ms ease;
+  transition: opacity 200ms ease var(--phase), stroke-width 160ms ease;
 }
 .gauge-ruler line.is-active { opacity: 0.82; }
 .gauge-ruler line.is-ideal { opacity: 0.95; stroke-width: 1.85; }
@@ -160,6 +166,33 @@ const rulerTicks = computed(() => {
   color: var(--muted);
   white-space: nowrap;
 }
+/* Only the highlights breathe. Column heights and lit ticks always reflect the samples. */
+@media (prefers-reduced-motion: no-preference) {
+  .is-moving .dot-peak {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: peak-wave 3.6s ease-in-out var(--phase) infinite;
+  }
+  .is-moving .gauge-ruler line {
+    transform-origin: center;
+    animation: tick-in 340ms var(--craft-spring, ease-out) var(--phase) backwards;
+  }
+  .is-moving .ideal-beacon {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: beacon 2.4s ease-in-out infinite;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .gauge-ruler:hover line.is-active { stroke-width: 1.85; opacity: 1; }
+  .gauge-spectrum:hover .dot-on { opacity: .82; }
+}
+@keyframes peak-wave {
+  0%, 30%, 100% { transform: scaleY(1); opacity: .86; }
+  12% { transform: scaleY(1.65); opacity: 1; }
+}
+@keyframes tick-in { from { transform: scaleY(.25); } }
+@keyframes beacon { 50% { transform: scale(1.28); opacity: .5; } }
 @media (prefers-reduced-motion: reduce) {
   .gauge-spectrum circle,
   .gauge-ruler line { transition: none; }

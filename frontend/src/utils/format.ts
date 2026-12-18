@@ -74,6 +74,13 @@ export function formatCurrency(amount: number | null | undefined, currency: stri
   }).format(amount)
 }
 
+/** Match the subsite ledger's NUMERIC(20,8) precision without padding whole cents. */
+export function formatCommission(amount: number | null | undefined): string {
+  return new Intl.NumberFormat(getLocale(), {
+    style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 8,
+  }).format(amount ?? 0)
+}
+
 /**
  * 格式化字节大小
  * @param bytes 字节数

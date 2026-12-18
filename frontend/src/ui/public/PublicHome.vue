@@ -23,7 +23,7 @@ import { resolveApiBase } from './siteConfig'
 import PublicCopy from './PublicCopy.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import PaperGrid from './PaperGrid.vue'
-import PublicStreamDemo from './PublicStreamDemo.vue'
+import PublicStreamDemo, { type DemoId } from './PublicStreamDemo.vue'
 import HomeProviderMarks from './HomeProviderMarks.vue'
 import PublicHomeChapters from './PublicHomeChapters.vue'
 import { assistantDownloads } from './docGuides'
@@ -58,7 +58,8 @@ const brandName = computed(() => appStore?.siteName || readInjectedPublicConfig(
 const brandSubtitle = computed(
   () =>
     appStore?.cachedPublicSettings?.site_subtitle ||
-    readInjectedPublicConfig().site_subtitle,
+    readInjectedPublicConfig().site_subtitle ||
+    (zh.value ? '从模型广场选好模型，接到每天都在用的开发工具里。每次调用的用量和费用，都能在控制台核对。' : 'Choose a model for the tools you already use. Track usage and cost per request in your console.'),
 )
 const brandLogo = computed(() => appStore?.siteLogo || readInjectedPublicConfig().site_logo || '')
 const footerText = computed(
@@ -94,7 +95,7 @@ const clients = [
   { id: 'gemini-cli', name: 'Gemini CLI', icon: 'gemini', protocol: 'Gemini', title: '配置 Gemini CLI', hint: '将下方根地址设为 GOOGLE_GEMINI_BASE_URL，在本机设置密钥环境变量，然后运行 gemini。', env: 'GEMINI_API_KEY', versioned: false },
   { id: 'opencode', name: 'OpenCode', icon: '', protocol: 'OpenAI', title: '在 OpenCode 里添加提供商', hint: '选择 OpenAI 兼容协议，将下方地址填入 options.baseURL，使用 {env:SUB2API_API_KEY} 引用本机密钥。', env: 'SUB2API_API_KEY', versioned: true },
   { id: 'sdk-tools', name: 'SDK', icon: '', protocol: 'OpenAI', title: '连接 OpenAI SDK', hint: '将客户端的 baseURL（Python 中为 base_url）设为下方地址。在本机设置密钥，从环境变量读取并传给客户端。', env: 'SUB2API_API_KEY', versioned: true },
-]
+] as const
 const instructions = [
   'Sign in with ChatGPT. In Settings → Model providers, add a gateway and choose API key authentication. Enter only the variable name.',
   'Set ANTHROPIC_BASE_URL to the address below and store the key in the indicated variable. Restart your terminal and run claude.',
@@ -105,7 +106,26 @@ const instructions = [
 const landing = ref<HTMLElement>()
 const workbench = ref<HTMLElement>()
 const marqueePaused = ref(false)
-const demoChange = ref(0)
+const demo = ref<DemoId>('code')
+const stories = {
+  code: {
+    zh: ['从第一行代码，', '到', '产品上线', '一把 API 密钥，连接 GPT、Claude 和 Gemini。在 Codex 里写代码，用熟悉的 SDK 把流式对话接进产品。'],
+    en: ['One API.', 'Build ', 'with AI', 'Connect GPT, Claude and Gemini with one key. Write code in Codex and add streaming replies to your app with your existing SDK.'],
+  },
+  chat: {
+    zh: ['让复杂的问题，', '变得', '好懂', '同一个问题，交给不同模型来回答。用流式对话边读边想，再追问一句，让它换个更贴近日常的例子。'],
+    en: ['One API.', 'Clear ', 'answers', 'Ask different models the same question. Read along as the answer streams in, then ask for an everyday example.'],
+  },
+  image: {
+    zh: ['把一座城，', '写进', '一张海报', '给出城市、地标和喜欢的年代。让模型把滨海湾的天际线画进字母，再用参考图调整构图和色彩。'],
+    en: ['One API.', 'A city ', 'in type', 'Name a city, its landmarks and an era. Draw the skyline inside the letters, then refine the palette with a reference image.'],
+  },
+  video: {
+    zh: ['让一帧夕阳，', '有了', '镜头感', '从一张图或一句话开始。让镜头缓缓穿过山门，给湖面添几道涟漪，再调一调光影和节奏。'],
+    en: ['One API.', 'Set it ', 'in motion', 'Begin with an image or a line of text. Guide the camera through a stone arch and let ripples catch the last light.'],
+  },
+}
+const story = computed(() => stories[demo.value][zh.value ? 'zh' : 'en'])
 let lastFlip = 0
 let lastWheel = 0
 let distance = 0
@@ -148,18 +168,45 @@ const downloads = ref<HTMLDialogElement>()
 const systems = ['Windows x64', 'macOS Apple Silicon', 'macOS Intel']
 const selected = ref(0)
 const client = computed(() => clients[selected.value])
+const firstTasks = {
+  codex: {
+    zh: ['读懂整个项目', '从启动入口出发，带我走一遍请求的处理流程。'],
+    en: ['Explore a repo', 'Trace a request through this project, starting at the entry point.'],
+  },
+  'claude-code': {
+    zh: ['找出报错的原因', '看看最近的改动，解释测试为什么失败，先别改代码。'],
+    en: ['Trace a failure', 'Review recent changes and explain the failing test without editing code.'],
+  },
+  'gemini-cli': {
+    zh: ['梳理项目文档', '根据 README 和配置文件，列出本地启动步骤。'],
+    en: ['Map the setup', 'Read the README and config files. List the local setup steps.'],
+  },
+  opencode: {
+    zh: ['补齐测试用例', '找出这个模块没覆盖的边界情况，给出三个测试用例。'],
+    en: ['Cover the gaps', 'Find untested edge cases in this module and suggest three tests.'],
+  },
+  'sdk-tools': {
+    zh: ['接入流式对话', '用 Python 写一个流式对话示例，逐段打印回复。'],
+    en: ['Stream a reply', 'Write a Python example that prints the answer as it streams in.'],
+  },
+}
+const task = computed(() => firstTasks[client.value.id][zh.value ? 'zh' : 'en'])
 const fields = computed(() => [
   { label: '服务地址', labelEn: 'Base URL', value: apiBase.value + (client.value.versioned ? '/v1' : '') },
   { label: '密钥环境变量', labelEn: 'Environment variable', value: client.value.env },
 ])
 
-const steps = computed(() => [
-  ['/catalog', zh.value ? '查看模型和价格' : 'Compare models and prices'],
-  ['/keys', zh.value ? '创建 API 密钥' : 'Create an API key'],
-  ['/docs?page=quick-start', zh.value ? '发送第一条请求' : 'Send your first request'],
+const steps = computed(() => zh.value ? [
+  ['/catalog', '查看模型和价格', '比较可用分组和计费方式，记下要调用的模型 ID。'],
+  ['/keys', '创建 API 密钥', '为密钥选择包含该模型的分组，将密钥保存在本机。'],
+  ['/docs?page=quick-start', '发送第一条请求', '用快速开始里的示例验证连接，再到使用记录里核对这次调用的费用。'],
+] : [
+  ['/catalog', 'Compare models and prices', 'Choose a group and note the exact model ID.'],
+  ['/keys', 'Create an API key', 'Select that group for your key and store the key locally.'],
+  ['/docs?page=quick-start', 'Send your first request', 'Use your model ID in the example and check the response.'],
 ])
 const questions = computed(() => zh.value ? [
-  ['服务地址要不要加 /v1？', `Codex 使用 ${apiBase.value}/v1。Claude Code 和 Gemini CLI 使用 ${apiBase.value}。`],
+  ['服务地址要不要加 /v1？', `Codex 使用 ${apiBase.value}/v1。Claude Code 和 Gemini CLI 使用 ${apiBase.value}。切换上方客户端即可复制对应地址。`],
   ['为什么找不到刚选的模型？', '检查模型 ID 是否与模型广场完全一致，再确认密钥绑定的分组包含该模型。'],
   ['如何确认一次调用的费用？', '在模型广场查看分组价格，调用完成后在控制台的使用记录里核对实际扣费。'],
 ] : [
@@ -219,8 +266,8 @@ onMounted(async () => {
           <p class="sh-lead">
             {{
               safeCustomUrl
-                ? '未自动跳转？请手动前往官网。'
-                : '官网地址无效或指向本站，请进入控制台。'
+                ? '若浏览器未自动跳转，请点击下方按钮前往站点外部官网，或直接进入 API 控制台。'
+                : '当前自定义跳转地址无效或指向本站域名，已为您安全回退至控制台入口。'
             }}
           </p>
           <div class="sh-cta-row">
@@ -247,19 +294,19 @@ onMounted(async () => {
       <section v-if="!isSubsite" class="home-cover">
         <div class="home-pitch">
           <div class="home-lead">
-            <p class="sh-kicker">{{ zh ? '多模型 API 网关' : 'Multi-model API gateway' }}</p>
-            <h1 :key="locale">
-              <span>{{ zh ? '一个接口，' : 'One API.' }}</span>
-              <span>{{ zh ? '接入' : 'Leading ' }}<span class="home-ink">{{ zh ? '主流模型' : 'models' }}<svg aria-hidden="true" viewBox="0 0 256 14" preserveAspectRatio="none"><path d="M2 11Q84 0 169 4T254 9Q148 3 2 13Z" /></svg></span><em :key="demoChange">{{ zh ? '。' : '.' }}</em></span>
+            <p class="sh-kicker"><span class="chapter-no" aria-hidden="true">01</span>{{ zh ? '多模型 API 网关' : 'Multi-model API gateway' }}</p>
+            <h1 :key="`${locale}-${demo}`" :class="{ 'home-en': !zh }">
+              <span>{{ story[0] }}</span>
+              <span>{{ story[1] }}<span class="home-ink">{{ story[2] }}<svg aria-hidden="true" viewBox="0 0 256 14" preserveAspectRatio="none"><path d="M2 11Q84 0 169 4T254 9Q148 3 2 13Z" /></svg></span><em>{{ zh ? '。' : '.' }}</em></span>
             </h1>
-            <p class="sh-lead">{{ zh ? '一把密钥，切换 GPT、Claude 和 Gemini。' : 'One key for GPT, Claude and Gemini.' }}</p>
+            <p :key="demo" class="sh-lead">{{ story[3] }}</p>
             <div class="sh-cta-row">
               <RouterLink class="oh-site-button" to="/keys">{{ zh ? (isAuthenticated ? '管理 API 密钥' : '创建 API 密钥') : 'API keys' }}<ArrowRight :size="17" /></RouterLink>
               <RouterLink to="/catalog">{{ zh ? '模型与价格' : 'Models & pricing' }}<ArrowUpRight :size="16" /></RouterLink>
             </div>
             <div class="home-endpoint"><code>{{ apiBase }}/v1</code><PublicCopy compact label="Base URL" :value="apiBase + '/v1'" /></div>
           </div>
-          <PublicStreamDemo :zh="zh" :api-base="apiBase" @select="demoChange++" />
+          <PublicStreamDemo :zh="zh" :api-base="apiBase" @select="demo = $event" />
         </div>
         <div class="home-providers">
           <RouterLink class="provider-track" to="/catalog" draggable="false" :aria-label="zh ? '浏览全部模型' : 'View all models'">
@@ -275,9 +322,16 @@ onMounted(async () => {
       </section>
       <div id="tools" ref="workbench" class="sh-stage">
         <section v-if="isSubsite" class="sh-intro">
-          <p class="sh-kicker">{{ brandName }} · {{ zh ? '模型服务' : 'Model services' }}</p>
-          <h1>{{ zh ? '在熟悉的工具里，' : 'Your tools.' }}<br><em>{{ zh ? '用上主流模型。' : 'More models.' }}</em></h1>
-          <p v-if="brandSubtitle" class="sh-lead">{{ brandSubtitle }}</p>
+          <p class="sh-kicker">{{ brandName }} · {{ zh ? '多模型 API' : 'Multi-model API' }}</p>
+          <h1 :key="client.id" :class="{ 'sh-en': !zh }">
+            <template v-if="zh">用 {{ client.name }}，<br><em>{{ task[0] }}。</em></template>
+            <template v-else>{{ task[0] }}<br><em>with {{ client.name }}.</em></template>
+          </h1>
+          <p class="sh-lead">{{ brandSubtitle }}</p>
+          <div :key="`${client.id}-${locale}`" class="sh-task">
+            <div><small>{{ zh ? '接入后，试着问' : 'Your first prompt' }}</small><p>{{ task[1] }}</p></div>
+            <PublicCopy compact :value="task[1]" :label="zh ? '示例提示词' : 'sample prompt'" />
+          </div>
           <div class="sh-cta-row">
             <RouterLink class="sh-btn sh-btn-primary sh-btn-lg" to="/keys">{{ zh ? (isAuthenticated ? '管理 API 密钥' : '创建 API 密钥') : 'API keys' }} <ArrowRight :size="17" /></RouterLink>
             <RouterLink class="sh-btn sh-btn-secondary sh-btn-lg" to="/docs"><BookOpen :size="16" />{{ zh ? '接入文档' : 'Docs' }}</RouterLink>
@@ -288,9 +342,9 @@ onMounted(async () => {
           </RouterLink>
         </section>
         <section v-else class="home-assistant">
-          <p class="sh-kicker">{{ zh ? '桌面助手' : 'Desktop app' }}</p>
-          <h2>{{ zh ? '配好一次，' : 'One setup.' }}<br>{{ zh ? '在多个工具里用。' : 'All your tools.' }}</h2>
-          <p class="sh-lead">{{ zh ? '自动备份原配置，随时可还原。' : 'Restore your original settings from an automatic backup.' }}</p>
+          <p class="sh-kicker"><span class="chapter-no" aria-hidden="true">02</span>{{ zh ? '桌面助手' : 'Desktop app' }}</p>
+          <h2>{{ zh ? '换个模型，' : 'Switch models.' }}<br>{{ zh ? '保留你的工作流。' : 'Keep your tools.' }}</h2>
+          <p class="sh-lead">{{ zh ? '从 Codex 到 Claude Code，桌面助手会为选中的客户端写入服务地址和密钥。原有配置先在本机备份，想切回去时随时还原。' : 'Pick your clients to configure their endpoints and keys. Restore the original settings from a local backup at any time.' }}</p>
           <div class="sh-cta-row">
             <button type="button" class="oh-site-button" aria-haspopup="dialog" @click="downloads?.showModal()"><Download :size="16" />{{ zh ? '下载桌面助手' : 'Download app' }}</button>
             <RouterLink to="/docs?page=ohlao-assistant">{{ zh ? '安装指南' : 'Install guide' }}<ArrowUpRight :size="16" /></RouterLink>
@@ -323,11 +377,11 @@ onMounted(async () => {
       <PublicHomeChapters v-if="!isSubsite" :zh="zh" :authenticated="isAuthenticated" />
       <section v-else class="sh-steps">
         <div><p class="sh-kicker">{{ zh ? '第一次调用' : 'Your first request' }}</p>
-          <h2>{{ zh ? '从选模型到收到回复' : 'From model to reply' }}</h2>
+          <h2>{{ zh ? '让第一条回复，出现在你的终端。' : 'See the first reply in your terminal.' }}</h2>
           <a class="sh-browse" href="#answers">{{ zh ? '接入时遇到问题？' : 'Need help?' }} <ArrowDown :size="15" /></a>
         </div>
         <div class="sh-path">
-          <RouterLink v-for="([path,title],index) in steps" :key="path" :to="path"><small>0{{ index + 1 }}</small><h3>{{ title }}</h3><ArrowUpRight :size="20" /></RouterLink>
+          <RouterLink v-for="([path,title,hint],index) in steps" :key="path" :to="path"><small>0{{ index + 1 }}</small><div><h3>{{ title }}</h3><p>{{ hint }}</p></div><ArrowUpRight :size="20" /></RouterLink>
         </div>
       </section>
       <section v-if="isSubsite" id="answers" class="sh-steps sh-answers">
@@ -679,7 +733,20 @@ onMounted(async () => {
 .sh-intro h1 {font:500 clamp(34px,4.05vw,62px)/1.34 'Noto Serif SC','Songti SC',SimSun,serif;letter-spacing:-.045em;margin:20px 0 24px}
 .sh-intro em {color:var(--sh-accent);font-style:normal}
 .sh-intro .sh-lead {max-width:24em;font-size:17px;line-height:1.95;text-wrap:balance}
-.sh-intro .sh-cta-row {margin:30px 0 36px;gap:14px}
+.sh-intro .sh-cta-row {margin:26px 0 30px;gap:14px}
+.sh-intro h1.sh-en {font-size:clamp(32px,3.4vw,52px)}
+.sh-task {display:flex;align-items:center;gap:12px;max-width:32em;margin-top:22px;padding-left:16px;border-left:2px solid color-mix(in srgb,var(--sh-accent) 55%,transparent);font-size:15px;line-height:1.65}
+.sh-task small {display:block;color:var(--sh-accent);font-weight:550;margin-bottom:3px}
+.sh-task p {-webkit-user-select:text;user-select:text}
+.sh-client-tabs button {position:relative}
+@media(prefers-reduced-motion:no-preference) {
+  .sh-task,.sh-settings,.sh-intro h1 {animation:sh-reveal .36s cubic-bezier(.18,.8,.21,1) both}
+  .sh-client-tabs button,.sh-answers svg {transition:color .22s,transform .22s,border-color .22s}
+  .sh-client-tabs button:active {transform:scale(.97)}
+  .sh-path a svg,.sh-browse svg:last-child {transition:transform .24s ease}
+  .sh-path a:is(:hover,:focus-visible) svg,.sh-browse:is(:hover,:focus-visible) svg:last-child {transform:translate(2px,-2px)}
+}
+@keyframes sh-reveal {from {opacity:0;transform:translateY(6px)}}
 .sh-intro .sh-btn {min-height:49px;padding:0 23px;gap:12px;font-size:15px}
 .sh-browse {width:fit-content;color:var(--sh-muted);font-size:14px;gap:14px}
 .sh-browse span {padding-left:15px;border-left:1px solid var(--sh-border)}
@@ -715,6 +782,8 @@ onMounted(async () => {
 @media(max-width:960px) {
   .sh-stage {grid-template-columns:100%;padding-block:44px 145px;justify-items:center;gap:32px}
   .sh-intro {text-align:center;padding-bottom:0}
+  .sh-task {font-size:14px;text-align:left;max-width:min(31em,100%);margin:18px auto 0;padding-left:12px;justify-content:space-between;gap:4px}
+  .sh-intro h1.sh-en {font-size:clamp(27px,6.8vw,46px)}
   .sh-intro h1 {font-size:clamp(33px,7vw,48px);margin:12px 0}
   .sh-bench {width:min(100%,640px)}
   .sh-browse,.sh-intro .sh-lead {margin:auto}
@@ -748,12 +817,12 @@ onMounted(async () => {
   .sh-client-tabs button {font-size:12px;padding:10px 0}
 }
 .sh-steps {padding:clamp(48px,6vw,96px) var(--inset);display:grid;grid-template-columns:.91fr 1fr;gap:4vw;border-top:1px solid var(--sh-border);scroll-margin-top:75px}
-.sh-steps h2 {font:500 clamp(32px,3vw,48px)/1.4 var(--ql-serif);margin:12px 0 22px;letter-spacing:-.04em}
+.sh-steps h2 {max-width:8.4em;text-wrap:balance;font:500 clamp(32px,3vw,48px)/1.4 var(--ql-serif);margin:12px 0 22px;letter-spacing:-.04em}
 .sh-path a,.sh-answers summary {display:flex;gap:20px;align-items:center;cursor:pointer;font-size:18px;font-weight:520;padding:24px 0}
 .sh-path a+ a,.sh-answers details+details {border-top:1px solid var(--sh-border)}
 .sh-path a:hover,.sh-answers summary:hover,.sh-path small {color:var(--sh-accent)}
 .sh-path small {font:italic 22px var(--ql-serif)}
-.sh-answers details p {font-size:15px;font-weight:400;line-height:1.9;margin-top:7px;color:var(--sh-muted);overflow-wrap:anywhere}
+.sh-path p,.sh-answers details p {font-size:15px;font-weight:400;line-height:1.9;margin-top:7px;color:var(--sh-muted);overflow-wrap:anywhere}
 .sh-path svg,.sh-answers svg {flex:none;margin-left:auto}
 .sh-answers summary {list-style:none}.sh-answers summary::-webkit-details-marker {display:none}
 .sh-answers details[open] svg {transform:rotate(45deg)}.sh-answers details p {margin:0 0 24px}

@@ -26,7 +26,7 @@ describe('Public website entry', () => {
     vi.unstubAllGlobals()
   })
 
-  it('mounts real PublicHome on root path without reload or replace loop', () => {
+  it('mounts real PublicHome on root path without reload or replace loop', async () => {
     const reload = vi.fn()
     const replace = vi.fn()
     vi.stubGlobal('location', {
@@ -53,9 +53,18 @@ describe('Public website entry', () => {
     expect(replace).not.toHaveBeenCalled()
     expect(wrapper.find('.oh-site.oh-site-main-ql').exists()).toBe(true)
     expect(wrapper.findAll('.home-chapter')).toHaveLength(3)
-    expect(wrapper.findAll('.gateway-links h3').map(link => link.text())).toEqual(['模型与价格', '渠道状态', '使用记录'])
-    expect(wrapper.find('.gateway-links p, .home-routes a p, .freedom-copy').exists()).toBe(false)
-    expect(wrapper.get('#philosophy .freedom-action').text()).toContain('开通 API 密钥')
+    expect(wrapper.findAll('.chapter-no').map(n => n.text())).toEqual(['01', '02', '03', '04', '05', '06'])
+    const demo = wrapper.getComponent({ name: 'PublicStreamDemo' })
+    for (const [mode, title] of [['chat', '好懂'], ['image', '一张海报'], ['video', '镜头感'], ['code', '产品上线']]) {
+      demo.vm.$emit('select', mode)
+      await wrapper.vm.$nextTick()
+      expect(wrapper.get('h1 .home-ink').text()).toBe(title)
+    }
+    expect(wrapper.findAll('.gateway-links h3').map(link => link.text())).toEqual(['调用前，看模型报价', '等待时，看通道状态', '收到回复，核对账单'])
+    expect(wrapper.findAll('.gateway-links p')).toHaveLength(3)
+    expect(wrapper.findAll('.home-routes a p')).toHaveLength(2)
+    expect(wrapper.findAll('#philosophy .freedom-copy p')).toHaveLength(3)
+    expect(wrapper.get('#philosophy .freedom-copy a').text()).toContain('开通 API 密钥')
     expect(wrapper.find('.oh-paper-grid').exists()).toBe(true)
     expect(wrapper.find('.pearl-public-redirect').exists()).toBe(false)
     wrapper.unmount()

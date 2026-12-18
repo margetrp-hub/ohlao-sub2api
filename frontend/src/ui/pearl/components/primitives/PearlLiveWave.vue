@@ -1,17 +1,11 @@
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, ref } from 'vue'
-import { useDocumentVisibility, useElementVisibility, usePreferredReducedMotion } from '@vueuse/core'
+import { computed, ref } from 'vue'
+import { useVisibleMotion } from '@/ui/pearl/composables/useVisibleMotion'
 const props = withDefaults(defineProps<{ value: number; running?: boolean; label: string }>(), { running: true })
 const element = ref<SVGSVGElement | null>(null)
-const visible = useElementVisibility(element)
-const reduced = usePreferredReducedMotion()
-const visibility = useDocumentVisibility()
-const active = ref(true)
+const visible = useVisibleMotion(element)
 const hasTraffic = computed(() => Number.isFinite(props.value) && props.value > 0)
-const moving = computed(() => hasTraffic.value && props.running && active.value && visible.value
-  && visibility.value === 'visible' && reduced.value !== 'reduce')
-onDeactivated(() => { active.value = false })
-onActivated(() => { active.value = true })
+const moving = computed(() => hasTraffic.value && props.running && visible.value)
 // An activity cue, independent of the measured reading. Two repeated periods
 // loop without per-frame Vue updates or invented historical samples.
 const wave = 'M0 20 C8 20 12 12 20 12 S32 27 40 27 S52 8 60 8 S72 24 80 24 S92 15 100 15 S112 29 120 29 S132 10 140 10 S152 24 160 24 S172 14 180 14 S192 20 200 20 C208 20 212 12 220 12 S232 27 240 27 S252 8 260 8 S272 24 280 24 S292 15 300 15 S312 29 320 29 S332 10 340 10 S352 24 360 24 S372 14 380 14 S392 20 400 20'

@@ -122,8 +122,8 @@ const rpmText = computed(() => {
 })
 const rpmLoadRatio = computed(() => {
   const v = props.stats?.rpm
-  if (!Number.isFinite(v) || v <= 0) return 0.14
-  return Math.max(0.14, Math.min(1, v / 120))
+  if (!Number.isFinite(v) || v <= 0) return 0
+  return Math.min(1, v / 120)
 })
 const dotInteger = (value?: number) => Number.isFinite(value) ? compactNumber(Number(value)).toUpperCase() : '—'
 const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactNumber(Number(value)).toUpperCase()}` : '—'

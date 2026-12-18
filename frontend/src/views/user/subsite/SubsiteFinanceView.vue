@@ -26,51 +26,65 @@
                 {{ t('subsite.workspace.wallet.thawBtn') }}
               </button>
             </div>
-            <dl class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+            <dl class="commission-values mt-3 grid gap-3 text-xs">
               <div class="rounded-lg bg-[var(--surface-soft)] p-3">
                 <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.available') }}</dt>
-                <dd class="mt-1 font-mono text-base font-semibold" style="color: var(--success);">
-                  {{ formatCurrency(overview.wallet?.available_commission ?? 0) }}
+                <dd class="mt-1 font-mono font-semibold" style="color: var(--success);">
+                  {{ formatCommission(overview.wallet?.available_commission ?? 0) }}
                 </dd>
               </div>
               <div class="rounded-lg bg-[var(--surface-soft)] p-3">
                 <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.frozen') }}</dt>
-                <dd class="mt-1 font-mono text-base font-semibold">{{ formatCurrency(overview.wallet?.frozen_commission ?? 0) }}</dd>
+                <dd class="mt-1 font-mono font-semibold">{{ formatCommission(overview.wallet?.frozen_commission ?? 0) }}</dd>
               </div>
               <div class="rounded-lg bg-[var(--surface-soft)] p-3">
                 <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.totalEarned') }}</dt>
-                <dd class="mt-1 font-mono font-semibold">{{ formatCurrency(overview.wallet?.total_earned ?? 0) }}</dd>
+                <dd class="mt-1 font-mono font-semibold">{{ formatCommission(overview.wallet?.total_earned ?? 0) }}</dd>
               </div>
               <div class="rounded-lg bg-[var(--surface-soft)] p-3">
                 <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.totalWithdrawn') }}</dt>
-                <dd class="mt-1 font-mono font-semibold">{{ formatCurrency(overview.wallet?.total_withdrawn ?? 0) }}</dd>
+                <dd class="mt-1 font-mono font-semibold">{{ formatCommission(overview.wallet?.total_withdrawn ?? 0) }}</dd>
               </div>
               <div class="rounded-lg bg-[var(--surface-soft)] p-3">
                 <dt class="text-[var(--muted)]">{{ t('subsite.workspace.wallet.totalServiceFees') }}</dt>
-                <dd class="mt-1 font-mono font-semibold">{{ formatCurrency(overview.wallet?.total_service_fees ?? 0) }}</dd>
+                <dd class="mt-1 font-mono font-semibold">{{ formatCommission(overview.wallet?.total_service_fees ?? 0) }}</dd>
               </div>
             </dl>
             <div
               v-if="(overview.wallet?.debt_balance ?? 0) > 0"
               class="pearl-callout pearl-callout--danger mt-3 p-2.5 text-xs"
             >
-              {{ t('subsite.workspace.wallet.debtNotice', { debt: formatCurrency(overview.wallet?.debt_balance ?? 0) }) }}
+              {{ t('subsite.workspace.wallet.debtNotice', { debt: formatCommission(overview.wallet?.debt_balance ?? 0) }) }}
             </div>
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
               <div>
                 <label for="wallet-transfer-amount" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.wallet.transferAmount') }}</label>
-                <input id="wallet-transfer-amount" v-model.number="transferForm.amount" type="number" min="0.01" step="1" class="input w-full" :disabled="isReadOnly" />
+                <div class="flex items-center gap-2">
+                  <input
+                    id="wallet-transfer-amount" v-model.trim="transferForm.amount"
+                    type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"
+                    class="input min-w-0 flex-1 font-mono tabular-nums" :disabled="transferLocked"
+                    :aria-invalid="!!transferError" :aria-describedby="transferError ? 'wallet-transfer-error' : undefined"
+                  />
+                  <button
+                    type="button" class="btn btn-secondary shrink-0" :disabled="transferLocked || available <= 0"
+                    @click="fillAll"
+                  >{{ t('subsite.workspace.wallet.transferAll') }}</button>
+                </div>
+                <p v-if="transferError" id="wallet-transfer-error" role="alert" class="mt-1 text-xs text-[var(--danger)]">
+                  {{ transferError }}
+                </p>
               </div>
               <div>
                 <label for="wallet-transfer-note" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.wallet.transferNote') }}</label>
-                <input id="wallet-transfer-note" v-model="transferForm.note" type="text" class="input w-full" :disabled="isReadOnly" />
+                <input id="wallet-transfer-note" v-model="transferForm.note" type="text" class="input w-full" :disabled="transferLocked" />
               </div>
             </div>
             <div class="mt-3">
               <button
                 type="button"
                 class="btn btn-primary"
-                :disabled="saving || isReadOnly || transferForm.amount <= 0"
+                :disabled="!canTransfer"
                 @click="submitTransfer"
               >
                 {{ t('subsite.workspace.wallet.transferBtn') }}
@@ -173,7 +187,7 @@
                   {{ row.source_type === 'sub_user_reclaim' ? '—' : formatCurrency(row.platform_cost) }}
                 </td>
                 <td class="px-4 py-3 font-mono text-xs" :style="{ color: row.spread_amount >= 0 ? 'var(--success)' : 'var(--warning)' }">
-                  {{ formatCurrency(row.spread_amount) }}
+                  {{ formatCommission(row.spread_amount) }}
                 </td>
                 <td class="px-4 py-3 text-xs">
                   <div>{{ ledgerStatusLabel(row.status) }}</div>
@@ -679,7 +693,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -695,8 +709,8 @@ import type { SubsiteCommissionLedgerItem } from '@/api/admin/subsites'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useClipboard } from '@/composables/useClipboard'
-import { extractApiErrorMessage } from '@/utils/apiError'
-import { formatCurrency, formatDateTime } from '@/utils/format'
+import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
+import { formatCommission, formatCurrency, formatDateTime } from '@/utils/format'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -724,7 +738,22 @@ const ledgerPage = ref(1)
 const ledgerPages = ref(1)
 const ledgerTotal = ref(0)
 const usageDaily = ref<SubsiteUsageDailyItem[]>([])
-const transferForm = reactive({ amount: 10, note: '' })
+const transferForm = reactive({ amount: '', note: '' })
+const available = computed(() => overview.value?.wallet?.available_commission ?? 0)
+const transferLocked = computed(() => saving.value || isReadOnly.value || (overview.value?.wallet?.debt_balance ?? 0) > 0)
+const transferError = computed(() => {
+  const { amount } = transferForm
+  if (!amount) return ''
+  if (!/^(?:\d+|\d*\.\d{1,8})$/.test(amount) || Number(amount) <= 0) return t('subsite.workspace.wallet.invalidAmount')
+  if (Number(amount) > available.value) return t('subsite.workspace.wallet.exceedsAvailable', { amount: formatCommission(available.value) })
+  return ''
+})
+const canTransfer = computed(() => !transferLocked.value && !!transferForm.amount && !transferError.value)
+
+function fillAll() {
+  // Preserve a fixed-point decimal even for the smallest wallet unit (1e-8).
+  transferForm.amount = available.value.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
+}
 
 async function fetchSubsiteUserOptions(query: string): Promise<UserEmailOption[]> {
   const res = await subsiteAdminAPI.listUsers({ page: 1, page_size: 8, search: query })
@@ -848,7 +877,7 @@ async function thawWallet(): Promise<void> {
   saving.value = true
   try {
     const res = await subsiteAdminAPI.thawDueCommissions()
-    appStore.showSuccess(t('subsite.workspace.wallet.thawDone', { count: res.thawed_count, amount: formatCurrency(res.thawed_amount) }))
+    appStore.showSuccess(t('subsite.workspace.wallet.thawDone', { count: res.thawed_count, amount: formatCommission(res.thawed_amount) }))
     await Promise.all([loadOverview(), loadWalletData()])
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to thaw commissions'))
@@ -858,15 +887,28 @@ async function thawWallet(): Promise<void> {
 }
 
 async function submitTransfer(): Promise<void> {
-  if (transferForm.amount <= 0) return
+  if (!canTransfer.value) return
   saving.value = true
   try {
-    const res = await subsiteAdminAPI.transferCommissionToBalance(transferForm.amount, transferForm.note)
-    appStore.showSuccess(t('subsite.workspace.wallet.transferSuccess', { balance: formatCurrency(res.new_user_balance) }))
+    const res = await subsiteAdminAPI.transferCommissionToBalance(Number(transferForm.amount), transferForm.note)
+    transferForm.amount = ''
     transferForm.note = ''
-    await Promise.all([loadOverview(), loadWalletData(), authStore.refreshUser().catch(() => undefined)])
+    if (overview.value) overview.value.wallet = res.wallet
+    appStore.showSuccess(t('subsite.workspace.wallet.transferSuccess', { balance: formatCommission(res.new_user_balance) }))
+    // A refresh failure must not be reported as a failed transfer or retried.
+    await Promise.all([
+      loadOverview(),
+      loadWalletData().catch(() => appStore.showError(t('subsite.workspace.wallet.refreshFailed'))),
+      authStore.refreshUser().catch(() => undefined),
+    ])
   } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, 'Transfer failed'))
+    if (extractApiErrorCode(err) === 'SUBSITE_INSUFFICIENT_BALANCE') {
+      transferForm.amount = ''
+      await loadOverview(false)
+      appStore.showError(t('subsite.workspace.wallet.balanceChanged'))
+    } else {
+      appStore.showError(extractApiErrorMessage(err, 'Transfer failed'))
+    }
   } finally {
     saving.value = false
   }
@@ -1020,3 +1062,14 @@ onMounted(() => {
   void refreshAll()
 })
 </script>
+
+<style scoped>
+.commission-values {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+}
+.commission-values > div { container-type: inline-size; }
+.commission-values dd {
+  font-size: clamp(12px, 11.8cqi, 16px);
+  overflow-wrap: anywhere;
+}
+</style>
