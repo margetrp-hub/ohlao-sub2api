@@ -420,6 +420,7 @@ export default {
     userBilled: '用户消费',
     accountBilled: '账号成本',
     accountCostShort: '成本',
+    standardCostShort: '标准',
     userSpendShort: '消费',
     accountCostBase: '账号计价基数',
     spendHint: '按当前筛选汇总余额消费和订阅用量。',

@@ -413,6 +413,7 @@ export default {
     userBilled: 'User spend',
     accountBilled: 'Account cost',
     accountCostShort: 'Cost',
+    standardCostShort: 'Standard',
     userSpendShort: 'Spend',
     accountCostBase: 'Account cost basis',
     spendHint: 'Balance charges and subscription usage matching the current filters.',
