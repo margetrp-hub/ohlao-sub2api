@@ -1,45 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { ArrowUpRight, Layers3, Route, ReceiptText } from '@lucide/vue'
-import { getPublicTelemetryStreamUrl } from '@/api/publicTelemetry'
 import { usePublicTelemetryHealth } from '@/composables/usePublicTelemetryHealth'
 
 const props = defineProps<{ zh: boolean }>()
 const { overview } = usePublicTelemetryHealth()
-const delta = ref({ tokens: 0, requests: 0 })
-watch(overview, () => { delta.value = { tokens: 0, requests: 0 } })
-let stream: EventSource | undefined
-function connect() {
-  stream?.close()
-  if (document.hidden || !window.EventSource) return
-  stream = new EventSource(getPublicTelemetryStreamUrl())
-  stream.addEventListener('token_tick', event => {
-    try {
-      const count = JSON.parse(event.data).total_tokens
-      if (Number.isFinite(count) && count >= 0) {
-        delta.value.tokens += count
-        delta.value.requests++
-      }
-    } catch { /* A malformed tick is superseded by the next overview. */ }
-  })
-}
-onMounted(() => {
-  connect()
-  document.addEventListener('visibilitychange', connect)
-})
-onBeforeUnmount(() => {
-  stream?.close()
-  document.removeEventListener('visibilitychange', connect)
-})
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 })
 const metrics = computed(() => {
   const data = overview.value
-  const match = data?.verification?.overall?.model_match_rate
+  const report = data?.verification?.overall
+  const percent = (value?: number) => value == null ? '—' : `${value.toFixed(1)}%`
   return [
-    [props.zh ? '累计服务 Tokens' : 'Tokens served', data ? compact.format(data.cumulative.total_tokens + delta.value.tokens) : '—'],
-    [props.zh ? '累计服务请求' : 'Requests served', data ? compact.format(data.cumulative.total_requests + delta.value.requests) : '—'],
-    [props.zh ? '模型匹配率' : 'Model match rate', match != null ? `${match.toFixed(2)}%` : '—'],
-    [props.zh ? '活跃通道池' : 'Active pools', data ? String(data.active_pool_count) : '—'],
+    [props.zh ? '请求成功率' : 'Success rate', percent(data?.success_rate)],
+    [props.zh ? '平均首字延迟' : 'First token', report?.avg_ttft_ms ? `${(report.avg_ttft_ms / 1000).toFixed(2)}s` : '—'],
+    [props.zh ? '模型匹配率' : 'Model match rate', percent(report?.model_match_rate)],
+    [props.zh ? '平均生成速度' : 'Generation speed', report?.avg_tps ? `${report.avg_tps.toFixed(1)} t/s` : '—'],
   ]
 })
 const features = computed(() => [

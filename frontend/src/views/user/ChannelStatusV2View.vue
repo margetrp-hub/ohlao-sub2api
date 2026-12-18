@@ -239,7 +239,7 @@
         />
         <MetricCell
           :label="t('channelMonitorV2.metrics.cacheRate')"
-          :value="formatPercent(snapshot.metrics.cache_rate)"
+          :value="formatObservedCache(snapshot.metrics, snapshot.health)"
           :detail="t('channelMonitorV2.metrics.cacheDetail')"
           :state="snapshot.health.cache || snapshot.health.overall"
         />
@@ -355,7 +355,7 @@
                     <small class="text-xs text-gray-400">{{ latencyDetail(row.metrics.ttft) }}</small>
                   </td>
                   <td v-if="showThroughput" :title="exactTps(row.metrics.tpm)">{{ formatTps(row.metrics.tpm) }}</td>
-                  <td>{{ formatPercent(row.metrics.cache_rate) }}</td>
+                  <td>{{ formatObservedCache(row.metrics, row.health) }}</td>
                   <td v-if="showThroughput">{{ formatRate(row.metrics.rpm) }}</td>
                 </tr>
               </tbody>
@@ -530,6 +530,7 @@ import {
   formatLatencyPrivacy,
   formatMonitorMs,
   formatMonitorPercent,
+  formatObservedCache,
   formatMonitorThroughput,
   formatMonitorTokensPerSecond,
   tokensPerSecondFromTpm,
@@ -801,7 +802,6 @@ onBeforeUnmount(() => {
 .pearl-status-matrix :deep(.text-2xl){font-family:var(--font-display);font-weight:600;letter-spacing:-.035em}
 .pearl-detail-panel{border:1px solid var(--border);border-radius:var(--radius-panel,16px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow)}
 .pearl-detail-tabs-bar{border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface-soft) 65%,var(--surface))}
-.oh-public-monitor{max-width:1440px;margin:0 auto;padding:18px clamp(14px,3vw,28px) 44px}
 .pearl-platform-pill{display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;border:1px solid var(--border);background:var(--surface-soft);font-family:var(--font-mono);font-size:10px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .pearl-error-row{border:1px solid var(--border);background:var(--surface-soft);transition:border-color .16s ease}
 .pearl-error-row:hover{border-color:color-mix(in srgb,var(--accent) 30%,var(--border))}

@@ -397,6 +397,9 @@ export function listenHostTheme(
   onAuthSync?: () => void,
 ): () => void {
   if (typeof window === "undefined") return () => {};
+  // In an iframe the parent owns the visual transition. Its message and DOM
+  // observer can both fire for a single change, cancelling nested transitions.
+  const applyHostTheme = window.parent === window ? withThemeTransition : (update: () => void) => update();
   const triggerSync = (
     next: ThemeMode,
     nextPalette?: PaletteId,
@@ -404,7 +407,7 @@ export function listenHostTheme(
     scheme?: "light" | "dark",
     design?: string,
   ) => {
-    withThemeTransition(() => {
+    applyHostTheme(() => {
       if (tokens && Object.keys(tokens).length > 0) {
         applyThemeToDocument(next, tokens, nextPalette, scheme, design);
         onThemeChange(next, readDocumentPalette());
@@ -453,7 +456,7 @@ export function listenHostTheme(
   const onStorage = (event: StorageEvent) => {
     if (event.key !== "ohlao:pearl:palette" && event.key !== "theme") return;
     const { theme, palette } = readStandaloneDefaults();
-    withThemeTransition(() => {
+    applyHostTheme(() => {
       applyThemeToDocument(theme, undefined, palette);
       onThemeChange(theme, palette);
     });
@@ -465,7 +468,7 @@ export function listenHostTheme(
     try {
       const pDoc = window.parent.document.documentElement;
       parentObserver = new MutationObserver(() => {
-        withThemeTransition(() => {
+        applyHostTheme(() => {
           const next = syncHostThemeFromParent();
           if (next) onThemeChange(next, readDocumentPalette());
         });

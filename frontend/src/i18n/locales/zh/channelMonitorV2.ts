@@ -6,7 +6,7 @@ export default {
     cardView: '卡片视图',
     matrixView: '详细视图',
     history: {
-      status: { healthy: '高成功率', warning: '部分失败', critical: '失败较多', unknown: '暂无可计算样本' },
+      status: { healthy: '高成功率', warning: '部分失败', critical: '失败较多', unknown: '待评估' },
       explanation: '卡片与时间条按筛选后成功率着色：绿 > {warning}，黄 > {critical} 且 ≤ {warning}，红 ≤ {critical}。筛选依据监控配置中排除的错误类别；灰色表示无法计算。时间条随新数据播放一次后固定。',
       availabilityUnverified: '这是历史统计，当前可用性未检测；具体模型能否调用还受账号调度、权限与上游状态影响。',
       window: '历史表现 · 近 {range}',
@@ -20,7 +20,7 @@ export default {
       scoreExplanation: '综合评分会排除配置的错误类别，并结合首字延迟、缓存等指标，与真实成功率不同；不能据此判断当前可用。',
       outcomeExplanation: '全部请求成功率保留所有已记录请求的结果；取消、鉴权和模型不匹配等错误仍计入，未按监控配置排除。',
       dimensionExplanation: '仅代表当前筛选维度与时间范围内的历史请求，不保证每个模型或用户相同。',
-      smallSample: '样本较少，仅反映已观察结果',
+      smallSample: '样本有限',
       privateSamples: '样本量未公开，无法判断样本是否充足',
       observedSamples: '按已记录请求统计',
       noSamples: '没有保留的成功或失败样本，或成功率数据缺失、不一致，无法计算筛选后成功率。',
@@ -35,11 +35,11 @@ export default {
     avgTtft: '平均首 Token',
     avgDuration: '平均总延迟',
     timeline: '时间片状态',
-    timelineMissing: '该时间片无数据',
+    timelineMissing: '待评估',
     timelineAria: '{name} 的时间片状态',
     // OHLAO_CHANNEL_MONITOR_MULTIPLIER_LOCALE
     multiplier: '倍率{value}',
-    status: { healthy: '健康', warning: '性能下降', critical: '告警', unknown: '无流量 / 样本不足' },
+    status: { healthy: '健康', warning: '性能下降', critical: '告警', unknown: '待评估' },
     updating: '正在更新数据',
     updatedTo: '更新至 {time}',
     partialCoverage: '部分历史覆盖',
@@ -98,7 +98,7 @@ export default {
     empty: { title: '没有可展示的数据', description: '尝试调整时间范围或筛选条件' },
     bucket: { minutes: '{count} 分钟粒度', hours: '{count} 小时粒度', days: '{count} 天粒度' },
     matrix: {
-      title: '历史表现趋势', description: '每个色块为该区间的统计评分，可能排除配置的错误类别；不是当前可用性检测。悬停查看真实成功率', wheelZoom: '在色块上滚轮放大（区间变窄、色块变宽）', wheelZoomX: '在色块上滚轮放大（区间变窄、色块变宽）', dimension: '渠道维度', emptyTitle: '当前筛选窗口没有矩阵数据', legendAria: '健康分数图例', bad: '差', good: '好', healthyLegend: '健康 (≥80)', warningLegend: '需关注 (50–79)', criticalLegend: '异常 (<50)', unknownLegend: '无流量 / 样本不足', noTraffic: '该区间无流量', noTrafficAt: '{time} · 无流量', scoreLine: '健康分 {score}', resetZoom: '重置缩放'
+      title: '历史表现趋势', description: '每个色块为该区间的统计评分，可能排除配置的错误类别；不是当前可用性检测。悬停查看真实成功率', wheelZoom: '在色块上滚轮放大（区间变窄、色块变宽）', wheelZoomX: '在色块上滚轮放大（区间变窄、色块变宽）', dimension: '渠道维度', emptyTitle: '当前筛选窗口没有矩阵数据', legendAria: '健康分数图例', bad: '差', good: '好', healthyLegend: '健康 (≥80)', warningLegend: '需关注 (50–79)', criticalLegend: '异常 (<50)', unknownLegend: '待评估', noTraffic: '待评估', noTrafficAt: '{time} · 待评估', scoreLine: '健康分 {score}', resetZoom: '重置缩放'
     },
     chart: {
       title: '历史表现趋势', description: '平滑趋势：错误率 · 首 Token P50 · 缓存率', emptyTitle: '当前筛选窗口没有趋势数据', errorLegend: '错误率（左轴 %）', cacheLegend: '缓存率（左轴 %）', ttftLegend: '首 Token P50（右轴）', errorDataset: '错误率趋势 %', cacheDataset: '缓存率趋势 %', ttftDataset: '首 Token 趋势 P50 (ms)', percentAxis: '比率 %', resetZoom: '重置缩放'

@@ -368,6 +368,26 @@ html[data-ui-theme='pearl'] {
   font-kerning: normal;
   hanging-punctuation: first last;
 }
+.pearl-main[data-workspace-page='AdminOrders'] {
+  padding-block-end: max(10px, env(safe-area-inset-bottom));
+}
+/* Use the space left by the actual header and filters, including when they wrap. */
+@media (min-width: 900px) and (min-height: 560px) {
+  .pearl-content:has(> .pearl-main[data-workspace-page='AdminOrders']) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  .pearl-main[data-workspace-page='AdminOrders'],
+  .pearl-main[data-workspace-page='AdminOrders'] :is(.pearl-route-stage, .pearl-table-page, .pearl-table-surface, .pearl-table-data) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .pearl-main[data-workspace-page='AdminOrders'] .pearl-admin-orders-table { max-height: none; }
+  .pearl-main[data-workspace-page='AdminOrders'] .pearl-table-pagination { padding-inline-end: 68px; }
+}
 .pearl-main {
   overflow-anchor: auto;
 }

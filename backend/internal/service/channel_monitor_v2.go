@@ -511,7 +511,7 @@ func (s *ChannelMonitorV2Service) Models(ctx context.Context, filter ChannelMoni
 	if !admin && list != nil {
 		hideTP := s.hideThroughputForViewer(ctx, admin)
 		for i := range list.Items {
-			redactChannelMonitorV2Metric(&list.Items[i].Metrics, hideTP)
+			redactMonitorObservation(&list.Items[i].Metrics, &list.Items[i].Health, hideTP)
 		}
 	}
 	return list, nil
@@ -532,10 +532,15 @@ func (s *ChannelMonitorV2Service) Matrix(ctx context.Context, filter ChannelMoni
 	if !admin && matrix != nil {
 		hideTP := s.hideThroughputForViewer(ctx, admin)
 		for i := range matrix.Items {
-			redactChannelMonitorV2Metric(&matrix.Items[i].Metrics, hideTP)
-			for j := range matrix.Items[i].Buckets {
-				redactChannelMonitorV2Metric(&matrix.Items[i].Buckets[j].Metrics, hideTP)
+			row := &matrix.Items[i]
+			redactMonitorObservation(&row.Metrics, &row.Health, hideTP)
+			visible := row.Buckets[:0]
+			for _, bucket := range row.Buckets {
+				if redactMonitorObservation(&bucket.Metrics, &bucket.Health, hideTP) {
+					visible = append(visible, bucket)
+				}
 			}
+			row.Buckets = visible
 		}
 	}
 	return matrix, nil
@@ -607,9 +612,9 @@ func redactChannelMonitorV2Snapshot(snap *ChannelMonitorV2Snapshot, hideThroughp
 	if snap == nil {
 		return
 	}
-	redactChannelMonitorV2Metric(&snap.Metrics, hideThroughput)
+	redactMonitorObservation(&snap.Metrics, &snap.Health, hideThroughput)
 	for i := range snap.Trend {
-		redactChannelMonitorV2Metric(&snap.Trend[i].Metrics, hideThroughput)
+		redactMonitorObservation(&snap.Trend[i].Metrics, &snap.Trend[i].Health, hideThroughput)
 	}
 	// Public snapshot only needs display thresholds + refresh cadence, not
 	// operational allow-lists (group_ids, model inventories, ignored categories).
@@ -628,6 +633,18 @@ func redactChannelMonitorV2PublicConfig(cfg *ChannelMonitorV2Config) {
 	for i := range cfg.Platforms {
 		cfg.Platforms[i].Models = nil
 	}
+}
+
+// Below the scoring floor even a percentage or a single latency may identify
+// one request. Keep the configured time window and dimensions, not the sample.
+func redactMonitorObservation(m *ChannelMonitorV2Metric, health *ChannelMonitorV2Health, hideThroughput bool) bool {
+	if hideThroughput && health.MinimumSample > 0 && m.RequestCount < health.MinimumSample {
+		*m = ChannelMonitorV2Metric{}
+		*health = ChannelMonitorV2Health{Overall: "unknown", ErrorRate: "unknown", TTFT: "unknown", Cache: "unknown", MinimumSample: health.MinimumSample, Thresholds: health.Thresholds}
+		return false
+	}
+	redactChannelMonitorV2Metric(m, hideThroughput)
+	return true
 }
 
 // redactChannelMonitorV2Metric zeros absolute volume counters while keeping rates

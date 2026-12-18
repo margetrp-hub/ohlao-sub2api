@@ -18,6 +18,8 @@
 .oh-site .oh-paper-glow {background:radial-gradient(ellipse at 68% 38%,#eeb07847,transparent 60%)}
 .oh-site-shell {max-width:1460px;padding:clamp(32px,4.25vw,68px) max(5%,18px) 36px;margin:auto;min-width:0}
 .oh-site-main {min-width:0}
+.oh-site-shell:has(.oh-public-monitor) {max-width:1740px;padding:clamp(14px,1.5vw,24px) clamp(14px,3.9vw,68px) 44px}
+@media(min-width:1180px){.oh-site-shell:has(.oh-public-monitor){padding-inline:68px}}
 .oh-site-footer,.oh-sub-footer {display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;align-items:center;margin-top:48px;padding:26px 0;border-top:1px solid var(--site-line);color:var(--site-muted);font-size:13px;overflow-wrap:anywhere}
 .oh-site-footer-links,.oh-sub-footer-links,.oh-sub-footer-brand {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .oh-site-footer a:hover,.oh-sub-footer a:hover {color:var(--site-red)}

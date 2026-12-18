@@ -1,27 +1,5 @@
 import { apiClient, buildApiUrl } from './client'
 
-export interface PublicTelemetryTick {
-  seq: number
-  ts: string
-  provider: string
-  model: string
-  total_tokens: number
-  output_tokens: number
-  ttft_ms: number
-  duration_ms: number
-  tps: number
-  cache_hit: boolean
-  ultrafast: boolean
-  verified: boolean
-}
-
-export interface PublicTelemetryCumulative {
-  total_tokens: number
-  total_requests: number
-  today_tokens: number
-  today_requests: number
-}
-
 export interface PublicTelemetryProviderRadar {
   provider: string
   display_name: string
@@ -34,9 +12,6 @@ export interface PublicTelemetryProviderRadar {
   avg_ttft_ms: number
   avg_tps: number
   cache_hit_rate: number
-  sample_count: number
-  error_count: number
-  upstream_error_count: number
   blame_verdict:
     | 'both_healthy'
     | 'official_issue_routed'
@@ -50,9 +25,6 @@ export interface PublicTelemetryProviderRadar {
 }
 
 export interface PublicTelemetryVerification {
-  sample_count: number
-  checked_count: number
-  mismatch_count: number
   model_match_rate: number
   cache_hit_rate: number
   ultrafast_rate: number
@@ -62,27 +34,14 @@ export interface PublicTelemetryVerification {
   verified: boolean
 }
 
-export interface PublicTelemetryGroupLastKnown {
-  last_active_at: string
-  success_rate: number
-  sample_count: number
-  avg_ttft_ms: number
-  avg_duration_ms: number
-  avg_tps: number
-  cache_rate: number
-  status: 'healthy' | 'warning' | 'critical' | string
-}
-
 export interface PublicTelemetryOverview {
   generated_at: string
+  success_rate?: number
   health_state: 'healthy' | 'degraded' | 'outage'
-  active_pool_count: number
   window_minutes: number
-  cumulative: PublicTelemetryCumulative
   providers: PublicTelemetryProviderRadar[]
   verification: Record<string, PublicTelemetryVerification>
   group_verification: Record<string, PublicTelemetryVerification>
-  group_last_known?: Record<string, PublicTelemetryGroupLastKnown>
 }
 
 export interface SpeedProbeResult {

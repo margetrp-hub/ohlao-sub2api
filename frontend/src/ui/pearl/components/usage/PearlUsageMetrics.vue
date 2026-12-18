@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RefreshCw } from '@lucide/vue'
+import { Box, Clock, FileText, CircleDollarSign, RefreshCw } from '@lucide/vue'
 import type { AdminUsageStatsResponse } from '@/api/admin/usage'
 import type { UsageStatsResponse } from '@/types'
 import PearlAnimatedNumber from '@/ui/pearl/components/primitives/PearlAnimatedNumber.vue'
@@ -15,7 +15,8 @@ const props = withDefaults(defineProps<{
   error?: boolean
 }>(), { admin: false, loading: false, error: false })
 defineEmits<{ retry: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const zh = computed(() => locale?.value?.startsWith('zh') ?? true)
 const metric = (key: keyof UsageStatsResponse & keyof AdminUsageStatsResponse) => finiteNumber(props.stats?.[key]) ?? NaN
 const rate = computed(() => cacheHitRate(props.stats?.total_input_tokens, props.stats?.total_cache_creation_tokens, props.stats?.total_cache_read_tokens))
 const accountCost = computed(() => props.admin && props.stats && 'total_account_cost' in props.stats ? finiteNumber(props.stats.total_account_cost) ?? NaN : NaN)
@@ -30,11 +31,6 @@ const costRows = computed(() => [
 const duration = computed(() => metric('average_duration_ms'))
 const durationUnit = computed(() => duration.value < 1000 ? 'ms' : 's')
 const durationValue = computed(() => durationUnit.value === 'ms' ? duration.value : duration.value / 1000)
-const avgCostPerReq = computed(() => {
-  const req = metric('total_requests')
-  const cost = spend.value
-  return Number.isFinite(req) && req > 0 && Number.isFinite(cost) ? cost / req : null
-})
 const avgTokensPerReq = computed(() => {
   const req = metric('total_requests')
   const tokens = metric('total_tokens')
@@ -45,8 +41,9 @@ const avgTokensPerReq = computed(() => {
 <template>
   <section class="pearl-usage-metrics" :aria-busy="loading" aria-label="用量汇总">
     <div v-if="error" class="metrics-error" role="alert"><span>{{ stats ? '用量汇总刷新失败' : '用量汇总加载失败' }}</span><button type="button" @click="$emit('retry')"><RefreshCw :size="12" />重试</button></div>
-    <div class="analytics-totals" :class="{ 'metrics-loading': loading }">
+    <div class="analytics-totals" :class="{ 'metrics-loading': loading, 'is-personal': !admin }">
       <div class="metric metric-primary">
+        <CircleDollarSign v-if="!admin" class="metric-icon" aria-hidden="true" />
         <span class="metric-label">
           {{ t('usage.totalCost') }}
           <UsageMetricPopover v-if="admin" :title="t('usage.costDetails')">
@@ -63,20 +60,26 @@ const avgTokensPerReq = computed(() => {
           <div><dt>{{ t('usage.accountCostShort') }}</dt><dd><PearlAnimatedNumber :value="accountCost" compact :precision="4" prefix="$" :duration="560" /></dd></div>
           <div><dt>{{ t('usage.standardCostShort') }}</dt><dd><PearlAnimatedNumber :value="standardCost" compact :precision="4" prefix="$" :duration="560" /></dd></div>
         </dl>
-        <span v-else-if="avgCostPerReq !== null" class="metric-sub">均次 ${{ avgCostPerReq.toFixed(4) }} / req</span>
+        <span v-else-if="Number.isFinite(standardCost)" class="metric-sub standard-price">
+          {{ t('usage.standardCostShort') }} <s v-if="standardCost > spend">{{ money(standardCost) }}</s><span v-else>{{ money(standardCost) }}</span>
+        </span>
       </div>
       <div class="metric metric-requests">
-        <span class="metric-label">请求次数</span>
-        <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_requests')" compact :duration="560" /></strong>
-        <span v-if="avgTokensPerReq !== null" class="metric-sub">均次 {{ compactNumber(avgTokensPerReq) }} Token</span>
+        <FileText v-if="!admin" class="metric-icon" aria-hidden="true" />
+        <span class="metric-label">{{ admin ? '请求次数' : (zh ? '总请求数' : 'Total requests') }}</span>
+        <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_requests')" :compact="admin" :duration="560" /></strong>
+        <span v-if="!admin" class="metric-sub">{{ zh ? '所选范围内' : 'Selected period' }}</span>
+        <span v-else-if="avgTokensPerReq !== null" class="metric-sub">均次 {{ compactNumber(avgTokensPerReq) }} Token</span>
       </div>
       <div class="metric metric-tokens">
-        <span class="metric-label">总 Token <UsageMetricPopover title="Token 明细"><dl><div><dt>输入</dt><dd>{{ compactNumber(metric('total_input_tokens')) }}</dd></div><div><dt>输出</dt><dd>{{ compactNumber(metric('total_output_tokens')) }}</dd></div><div><dt>缓存创建</dt><dd>{{ compactNumber(metric('total_cache_creation_tokens')) }}</dd></div><div><dt>缓存读取</dt><dd>{{ compactNumber(metric('total_cache_read_tokens')) }}</dd></div><div v-if="!admin"><dt>{{ t('usage.standardCost') }}</dt><dd>{{ money(stats?.total_cost) }}</dd></div></dl></UsageMetricPopover></span>
+        <Box v-if="!admin" class="metric-icon" aria-hidden="true" />
+        <span class="metric-label">总 Token <UsageMetricPopover title="Token 明细"><dl><div><dt>输入</dt><dd>{{ compactNumber(metric('total_input_tokens')) }}</dd></div><div><dt>输出</dt><dd>{{ compactNumber(metric('total_output_tokens')) }}</dd></div><div><dt>缓存创建</dt><dd>{{ compactNumber(metric('total_cache_creation_tokens')) }}</dd></div><div><dt>缓存读取</dt><dd>{{ compactNumber(metric('total_cache_read_tokens')) }}</dd></div></dl></UsageMetricPopover></span>
         <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_tokens')" compact :duration="560" /></strong>
         <div class="token-breakdown"><span class="token-input">输入 <PearlAnimatedNumber :value="metric('total_input_tokens')" compact :duration="440" /></span><span class="token-output">输出 <PearlAnimatedNumber :value="metric('total_output_tokens')" compact :duration="440" /></span><span class="token-cache">缓存 <PearlAnimatedNumber :value="metric('total_cache_tokens')" compact :duration="440" /></span></div>
         <span class="cache-rate">缓存命中率 <b><PearlAnimatedNumber :value="rate ?? NaN" :precision="1" :suffix="rate === null ? '' : '%'" :duration="440" /></b></span>
       </div>
       <div class="metric metric-duration">
+        <Clock v-if="!admin" class="metric-icon" aria-hidden="true" />
         <span class="metric-label">平均耗时</span>
         <strong class="metric-value"><PearlAnimatedNumber :value="durationValue" :precision="durationUnit === 'ms' ? 0 : 2" :suffix="Number.isFinite(durationValue) ? durationUnit : ''" :duration="560" /></strong>
       </div>
@@ -99,4 +102,31 @@ const avgTokensPerReq = computed(() => {
 @container usage-metrics (max-width:920px){.analytics-totals{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}.metric{padding-inline:0}.metric+.metric{border-left:0}.metric-value{font-size:28px}.metric-primary .metric-value{font-size:36px}}
 @container usage-metrics (max-width:490px){.analytics-totals{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}.metric-primary{grid-column:1/-1}.metric-primary .metric-value{font-size:clamp(28px,8.5cqi,40px)}.metric-requests{grid-column:1;grid-row:2}.metric-duration{grid-column:2;grid-row:2}.metric-tokens{grid-column:1/-1;grid-row:3}.metric-value{font-size:26px}.metric{gap:6px}}
 @media(max-width:500px){.pearl-usage-metrics{padding:20px 16px 0}}@media(prefers-reduced-motion:reduce){.analytics-totals{transition:none}}
+.is-personal .metric { position:relative; justify-content:flex-start; gap:3px; }
+.is-personal .metric-sub { margin-top:0; }
+.is-personal .metric-value { font-family:var(--font-sans); font-size:clamp(19px,1.65cqi,24px); font-weight:650; line-height:1.25; }
+.pearl-usage-metrics .analytics-totals.is-personal .metric-primary .metric-value { color:var(--success,#06815b); }
+.is-personal .standard-price { display:flex; gap:5px; flex-wrap:wrap; overflow-wrap:anywhere; }
+.metric-icon { display:none; }
+@container usage-metrics (width > 920px) {
+  .is-personal { grid-template-columns:1fr 1.5fr 1.18fr .92fr; }
+  .is-personal .metric-requests { order:-2; border-left:0; }
+  .is-personal .metric-tokens { order:-1; }
+  .is-personal .metric-primary { border-left:1px solid var(--pearl-divider,var(--border)); padding-left:14px; }
+}
+@container usage-metrics (width >= 1110px) {
+  .is-personal .metric { padding-inline-start:64px; }
+  .is-personal .metric-requests { padding-inline-start:50px; }
+  .metric-icon { position:absolute; display:block; left:14px; top:4px; width:38px; height:38px; padding:10px; border:1px solid var(--border); border-radius:50%; color:var(--muted); }
+  .metric-requests .metric-icon { left:0; }
+}
+@container usage-metrics (490px < width <= 920px) {
+  .is-personal .metric-requests { order:-2; }
+  .is-personal .metric-tokens { order:-1; }
+}
+@container usage-metrics (width <= 490px) {
+  .is-personal .metric-requests { grid-row:1; }
+  .is-personal .metric-duration { grid-row:1; }
+  .is-personal .metric-primary { grid-row:2; }
+}
 </style>

@@ -586,3 +586,20 @@ func TestChannelMonitorV2HealthTTFTAtTargetIsHealthy(t *testing.T) {
 	require.NotNil(t, h.TTFTScore)
 	require.InDelta(t, 100.0, *h.TTFTScore, 0.01)
 }
+
+func TestMonitorPrivateSparseWindow(t *testing.T) {
+	for _, n := range []int64{0, 1, 49, 50} {
+		m := ChannelMonitorV2Metric{RequestCount: n, SuccessRate: 0.875, CacheRate: 0.25, TokenCount: 999}
+		h := ChannelMonitorV2Health{MinimumSample: 50, Overall: "healthy"}
+		require.Equal(t, n >= 50, redactMonitorObservation(&m, &h, true))
+		require.Zero(t, m.RequestCount)
+		require.Zero(t, m.TokenCount)
+		if n < 50 {
+			require.Zero(t, m.SuccessRate)
+			require.Zero(t, m.CacheRate)
+			require.Equal(t, "unknown", h.Overall)
+		} else {
+			require.Equal(t, 0.25, m.CacheRate)
+		}
+	}
+}

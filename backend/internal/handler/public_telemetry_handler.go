@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -23,7 +24,7 @@ const (
 	publicMascotCacheControl            = "public, max-age=2592000, immutable"
 )
 
-// PublicTelemetryHandler 提供公开遥测、测速、原生 SSE 洪流与主站看板娘素材静态服务。
+// PublicTelemetryHandler 提供公开遥测、测速、聚合状态流与主站看板娘素材静态服务。
 type PublicTelemetryHandler struct {
 	telemetryService *service.PublicTelemetryService
 	mascotDir        string
@@ -66,7 +67,7 @@ func (h *PublicTelemetryHandler) Ping(c *gin.Context) {
 	})
 }
 
-// Overview 返回全站累计吞吐、甩锅雷达、AI 天气预报与真身协议验真指标。
+// Overview 返回聚合可用性、AI 天气和核验指标。
 // GET /api/v1/public/telemetry/overview
 func (h *PublicTelemetryHandler) Overview(c *gin.Context) {
 	if h == nil || h.telemetryService == nil {
@@ -82,23 +83,23 @@ func (h *PublicTelemetryHandler) Overview(c *gin.Context) {
 	response.Success(c, overview)
 }
 
-// Stream 提供严格脱敏的原生 SSE（text/event-stream）实时 Token 洪流。
+// Stream sends aggregate health on a fixed cadence, independent of user requests.
 // GET /api/v1/public/telemetry/stream
 func (h *PublicTelemetryHandler) Stream(c *gin.Context) {
 	if h == nil || h.telemetryService == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "telemetry stream unavailable"})
 		return
 	}
-	hub := h.telemetryService.Hub()
-	h.telemetryService.EnsureHubWarmed(c.Request.Context())
+	h.streamHealth(c, h.telemetryService.GetOverview)
+}
 
-	snapshot, ch, unsubscribe, ok := hub.Subscribe()
+func (h *PublicTelemetryHandler) streamHealth(c *gin.Context, overviewFor func(context.Context) (*service.PublicTelemetryOverview, error)) {
+	release, ok := h.telemetryService.Hub().ReserveHealthStream()
 	if !ok {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "too many live telemetry subscribers"})
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "telemetry stream at capacity"})
 		return
 	}
-	defer unsubscribe()
-
+	defer release()
 	flusher, canFlush := c.Writer.(http.Flusher)
 
 	c.Header("Content-Type", "text/event-stream; charset=utf-8")
@@ -121,31 +122,26 @@ func (h *PublicTelemetryHandler) Stream(c *gin.Context) {
 		return true
 	}
 
-	if !writeEvent("snapshot", gin.H{
-		"ticks":     snapshot,
-		"server_ts": time.Now().UTC().UnixMilli(),
-	}) {
+	ctx := c.Request.Context()
+	sendHealth := func() bool {
+		overview, err := overviewFor(ctx)
+		if err != nil {
+			return false
+		}
+		return writeEvent("health", gin.H{"state": overview.HealthState, "generated_at": overview.GeneratedAt})
+	}
+	if !sendHealth() {
 		return
 	}
-
 	heartbeat := time.NewTicker(publicTelemetrySSEHeartbeatInterval)
 	defer heartbeat.Stop()
-
-	ctx := c.Request.Context()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case tick := <-ch:
-			if !writeEvent("token_tick", tick) {
-				return
-			}
 		case <-heartbeat.C:
-			if _, err := fmt.Fprintf(c.Writer, ": ping %d\n\n", time.Now().UTC().Unix()); err != nil {
+			if !sendHealth() {
 				return
-			}
-			if canFlush {
-				flusher.Flush()
 			}
 		}
 	}

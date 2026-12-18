@@ -167,7 +167,8 @@ onBeforeUnmount(() => {
 .pearl-back-to-top {
   position: fixed;
   right: 20px;
-  bottom: 24px;
+  --return-inset: 24px;
+  bottom: clamp(calc(var(--return-inset) + env(safe-area-inset-bottom)), var(--ai-troupe-clearance, 0px), 100dvh - 56px);
   z-index: 64;
   width: 42px;
   height: 42px;
@@ -244,23 +245,16 @@ onBeforeUnmount(() => {
   z-index: 1;
 }
 
-:global(body:has(.ai-troupe-dock)) .pearl-back-to-top {
-  bottom: 80px;
-}
-
-:global(html:has(.game-frame)) .pearl-back-to-top {
+:global(html:has(.game-frame) .pearl-back-to-top) {
   display: none;
 }
 
 @media (max-width: 640px) {
   .pearl-back-to-top {
     right: 14px;
-    bottom: 18px;
+    --return-inset: 18px;
     width: 40px;
     height: 40px;
-  }
-  :global(body:has(.ai-troupe-dock)) .pearl-back-to-top {
-    bottom: 74px;
   }
 }
 

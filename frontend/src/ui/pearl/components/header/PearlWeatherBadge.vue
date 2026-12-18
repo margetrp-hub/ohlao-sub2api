@@ -37,14 +37,7 @@ let rotateTimer: number | null = null
 
 const providers = computed(() => overview.value?.providers ?? [])
 
-const aggregateRate = computed<number | null>(() => {
-  const list = providers.value.filter((p) => p.sample_count > 0)
-  if (!list.length) return null
-  const totalSamples = list.reduce((sum, p) => sum + p.sample_count, 0)
-  if (totalSamples <= 0) return null
-  const weighted = list.reduce((sum, p) => sum + p.local_success_rate * p.sample_count, 0)
-  return Number((weighted / totalSamples).toFixed(1))
-})
+const aggregateRate = computed(() => overview.value?.success_rate ?? null)
 
 const overallCode = computed<'sunny' | 'breeze' | 'cloudy' | 'storm' | 'calm'>(() => {
   const state = overview.value?.health_state
@@ -141,7 +134,7 @@ function shortProviderName(p: PublicTelemetryProviderRadar): string {
 }
 
 function providerTone(p: PublicTelemetryProviderRadar): 'healthy' | 'warning' | 'critical' | 'idle' {
-  if (p.sample_count <= 0) return 'idle'
+  if (p.local_status === 'idle') return 'idle'
   if (p.local_success_rate >= 97.5) return 'healthy'
   if (p.local_success_rate >= 90) return 'warning'
   return 'critical'
@@ -204,7 +197,7 @@ const slides = computed(() => {
     },
   ]
   for (const p of providers.value) {
-    if (p.sample_count <= 0) continue
+    if (p.local_status === 'idle') continue
     base.push({
       key: p.provider,
       code: p.weather_code,
@@ -382,7 +375,7 @@ onBeforeUnmount(() => {
                   </span>
                 </div>
                 <strong class="pearl-weather-card-rate" :class="`is-${providerTone(p)}`">
-                  {{ p.sample_count > 0 ? `${p.local_success_rate.toFixed(1)}%` : '--' }}
+                  {{ p.local_status !== 'idle' ? `${p.local_success_rate.toFixed(1)}%` : '--' }}
                 </strong>
               </div>
 
@@ -390,7 +383,7 @@ onBeforeUnmount(() => {
                 <span
                   class="pearl-weather-meter-fill"
                   :class="`is-${providerTone(p)}`"
-                  :style="{ width: p.sample_count > 0 ? barPercent(p.local_success_rate) : '0%' }"
+                  :style="{ width: p.local_status !== 'idle' ? barPercent(p.local_success_rate) : '0%' }"
                 />
               </div>
 
