@@ -387,7 +387,7 @@ describe('user KeysView column settings', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
 
     try {
-      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      await getButtonByText(wrapper, messages['keys.importToCcSwitch']).trigger('click')
       expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
       expect(open).not.toHaveBeenCalled()
       const dialogText = wrapper.get('[role="dialog"]').text()

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import type { AdminUsageQueryParams } from '@/api/admin/usage'
+import Select from '@/components/common/Select.vue'
 import UsageCleanupDialog from '../UsageCleanupDialog.vue'
 
 const { createCleanupTask } = vi.hoisted(() => ({ createCleanupTask: vi.fn() }))
@@ -10,6 +11,13 @@ vi.mock('@/api/admin/usage', () => ({
 }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: vi.fn() }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+// Pearl dialogs render through a portal. Keep both the form and confirmation
+// in the wrapper to exercise the actual form and the submitted filter values.
+const dialogStubs = {
+  BaseDialog: { props: ['show'], template: '<div v-if="show" role="dialog"><slot/><slot name="footer"/></div>' },
+  Pagination: true,
+  teleport: true
+}
 enableAutoUnmount(afterEach)
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -22,17 +30,27 @@ it('shows the active cleanup scope on open, after edits and on confirmation', as
       show: false, startDate: '2026-09-01', endDate: '2026-09-02',
       filters: { model: 'first-model', user_id: 11, api_key_id: 22, account_id: 33, group_id: 44 }
     },
-    global: { stubs: { teleport: true } }
+    global: { stubs: dialogStubs }
   })
   await wrapper.setProps({ show: true })
+  await flushPromises()
   const model = wrapper.get('.select-trigger')
   expect(model.text()).toBe('first-model')
   for (const id of ['#11', '#22', '#33', '#44']) expect(wrapper.text()).toContain(id)
 
   await wrapper.setProps({ modelOptions: ['second-model'] })
   expect(model.text()).toBe('first-model')
-  await model.trigger('click')
-  await wrapper.findAll('[role="option"]').find(option => option.text() === 'second-model')!.trigger('click')
+  // The popup is portalled outside the dialog. Select from the actual options
+  // and send the same events as the Pearl selector.
+  const chooseModel = async (label: string) => {
+    const select = wrapper.getComponent(Select)
+    const option = select.props('options').find(item => item.label === label)
+    expect(option).toBeDefined()
+    select.vm.$emit('update:modelValue', option!.value)
+    select.vm.$emit('change', option!.value)
+    await flushPromises()
+  }
+  await chooseModel('second-model')
   await wrapper.get('[aria-label="Clear user filter"]').trigger('click')
   expect(wrapper.text()).toContain('Asia/Tokyo')
   zone.mockReturnValue({ ...options, timeZone: 'Europe/Paris' })
@@ -53,8 +71,7 @@ it('shows the active cleanup scope on open, after edits and on confirmation', as
     show: true, startDate: '2026-08-31', endDate: '2026-09-03',
     filters: { user_id: 55, api_key_id: 66, account_id: 0, model: 'second-model' }
   })
-  await wrapper.get('.select-trigger').trigger('click')
-  await wrapper.findAll('[role="option"]').find(option => option.text() === 'admin.usage.allModels')!.trigger('click')
+  await chooseModel('admin.usage.allModels')
   await wrapper.get('button.btn-danger').trigger('click')
   const reopened = wrapper.findAll('[role="dialog"]')[1]
   for (const value of ['2026-08-31', '2026-09-03', 'Europe/Paris', 'admin.usage.allModels', '#55', '#66']) {
@@ -87,9 +104,10 @@ it.each<[AdminUsageQueryParams, string, boolean?]>([
   const filters = { model: 'test-model', user_id: 11, group_id: 44, ...types }
   const wrapper = mount(UsageCleanupDialog, {
     props: { show: false, startDate: '2026-09-01', endDate: '2026-09-02', filters },
-    global: { stubs: { teleport: true } }
+    global: { stubs: dialogStubs }
   })
   await wrapper.setProps({ show: true })
+  await flushPromises()
   const scope = `admin.usage.cleanup.range: 2026-09-01 – 2026-09-02 (${timezone})` +
     ' · usage.model: test-model · admin.usage.userFilter #11 · admin.usage.group #44' + suffix
   await wrapper.get('button.btn-danger').trigger('click')

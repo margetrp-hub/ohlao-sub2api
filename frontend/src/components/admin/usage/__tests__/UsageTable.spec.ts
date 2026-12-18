@@ -531,6 +531,7 @@ describe('admin UsageTable tooltip', () => {
   it('shows requested and forwarded reasoning effort separately when they differ', () => {
     const wrapper = mount(UsageTable, {
       props: {
+        showAdminRouting: true,
         data: [{
           request_id: 'req-admin-effort-1',
           model: 'gpt-5.4',

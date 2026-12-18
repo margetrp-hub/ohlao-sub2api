@@ -18,6 +18,7 @@ const DataTableStub = {
   emits: ['sort'],
   template: `<div><div v-for="row in data" :key="row.id">
     <slot name="cell-account" :row="row" />
+    <slot name="cell-reasoning_effort" :row="row" />
     <slot name="cell-scheduling_trace" :row="row" />
     <slot name="cell-upstream_request_id" :row="row" />
     <slot name="cell-group" :row="row" />
@@ -79,6 +80,14 @@ describe('Pearl usage records keep production accounting boundaries', () => {
     expect(detail.textContent).toContain('1,100')
     expect(detail.textContent).not.toContain('cacheCreation5mTokens')
     expect(detail.textContent).not.toContain('cacheCreation1hTokens')
+  })
+
+  it('only shows Persistent mapping to administrators even if passed an admin record', () => {
+    const record = { ...row, reasoning_effort: 'persistent', upstream_reasoning_effort: 'high' }
+    for (const admin of [false, true]) {
+      const cell = renderTable({ admin, record }).get('[data-testid="reasoning-effort-cell"]')
+      expect(cell.text()).toBe(admin ? 'Persistent↳High' : 'Persistent')
+    }
   })
 
   it('only renders account and scheduling details with explicit admin routing access', async () => {

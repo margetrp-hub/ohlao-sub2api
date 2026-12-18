@@ -9,7 +9,10 @@ describe('formatReasoningEffort', () => {
   it('title-cases known effort values', () => {
     expect(formatReasoningEffort('max')).toBe('Max')
     expect(formatReasoningEffort('x-high')).toBe('XHigh')
+    expect(formatReasoningEffort('persistent')).toBe('Persistent')
+    expect(formatReasoningEffort('PERSISTENT')).toBe('Persistent')
     expect(formatReasoningEffort(null)).toBe('-')
+    expect(formatReasoningEffortMapping('persistent', 'max')).toBe('Persistent → Max')
   })
 })
 

@@ -781,13 +781,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		c.Request = c.Request.WithContext(service.WithOpenAIImageSizeRouting(c.Request.Context(), imageSize))
 	}
 
-	// 分组利润控制：请求级装配定价上下文——pricingAt 固定本请求的
-	// D 与计费高峰因子，选号、槽位终检与全部 failover 重入共用同一门与阈值。
-	// 生图意图只影响能力路由与图片计费，不关门：混合 /v1/responses 请求的
-	// token 计费部分仍受利润门保护，独立图片/视频端点才在门外。
-	pricingCtx, pricingAt := h.gatewayService.WithOpenAIRequestPricingContext(c.Request.Context(), apiKey.GroupID)
-	c.Request = c.Request.WithContext(pricingCtx)
-
 	// No reserve lookups or body parsing on the healthy path. Track ambiguous
 	// acceptance across internal retries, including transport-level retries.
 	standbyAllowed := !videoRead && requestPlatform == service.PlatformOpenAI && previousResponseID == "" && !imageIntent && !nativeV2 && !legacyCompact && h.gatewayService.OpenAIStandbyConfigured(apiKey)
