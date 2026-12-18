@@ -42,6 +42,27 @@
             <section v-show="activeSection === 'password'" id="profile-password" role="tabpanel" aria-labelledby="profile-tab-password" class="pearl-profile-security-card">
               <ProfilePasswordForm />
             </section>
+            <section
+              v-show="activeSection === 'bindings'"
+              id="profile-bindings"
+              role="tabpanel"
+              aria-labelledby="profile-tab-bindings"
+              data-testid="profile-auth-bindings-panel"
+              class="pearl-profile-security-card pearl-profile-bindings-card"
+            >
+              <ProfileIdentityBindingsSection
+                :user="user"
+                :linuxdo-enabled="linuxdoOAuthEnabled"
+                :dingtalk-enabled="dingtalkOAuthEnabled"
+                :oidc-enabled="oidcOAuthEnabled"
+                :oidc-provider-name="oidcOAuthProviderName"
+                :wechat-enabled="wechatOAuthEnabled"
+                :wechat-open-enabled="wechatOAuthOpenEnabled"
+                :wechat-mp-enabled="wechatOAuthMPEnabled"
+                embedded
+                compact
+              />
+            </section>
             <section v-show="activeSection === 'totp'" id="profile-totp" role="tabpanel" aria-labelledby="profile-tab-totp" class="pearl-profile-security-card pearl-profile-totp">
               <ProfileTotpCard />
             </section>
@@ -81,6 +102,7 @@ import { Icon } from '@/components/icons'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import ProfileBalanceNotifyCard from '@/components/user/profile/ProfileBalanceNotifyCard.vue'
+import ProfileIdentityBindingsSection from '@/components/user/profile/ProfileIdentityBindingsSection.vue'
 import ProfileInfoCard from '@/components/user/profile/ProfileInfoCard.vue'
 import ProfilePasswordForm from '@/components/user/profile/ProfilePasswordForm.vue'
 import ProfileTotpCard from '@/components/user/profile/ProfileTotpCard.vue'
@@ -90,7 +112,7 @@ import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
-type ProfileSectionKey = 'password' | 'totp' | 'passkey' | 'personal-keys' | 'notify'
+type ProfileSectionKey = 'password' | 'bindings' | 'totp' | 'passkey' | 'personal-keys' | 'notify'
 
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
@@ -113,6 +135,7 @@ const passkeyEnabled = ref(false)
 const profileTabs = computed<Array<{ key: ProfileSectionKey; label: string }>>(() => {
   const tabs: Array<{ key: ProfileSectionKey; label: string }> = [
     { key: 'password', label: isZh.value ? '登录密码' : 'Password' },
+    { key: 'bindings', label: isZh.value ? '登录方式' : 'Sign-in methods' },
     { key: 'totp', label: isZh.value ? '两步验证 (TOTP)' : '2FA (TOTP)' },
     { key: 'passkey', label: isZh.value ? '通行密钥' : 'Passkey' },
     { key: 'personal-keys', label: isZh.value ? '个人接口密钥' : 'Personal Keys' },
@@ -126,7 +149,7 @@ const profileTabs = computed<Array<{ key: ProfileSectionKey; label: string }>>((
 function resolveHashSection(): ProfileSectionKey {
   if (typeof window === 'undefined') return 'password'
   const hash = window.location.hash.replace(/^#profile-/, '') as ProfileSectionKey
-  const valid: ProfileSectionKey[] = ['password', 'totp', 'passkey', 'personal-keys', 'notify']
+  const valid: ProfileSectionKey[] = ['password', 'bindings', 'totp', 'passkey', 'personal-keys', 'notify']
   return valid.includes(hash) ? hash : 'password'
 }
 
@@ -135,7 +158,7 @@ const activeSection = ref<ProfileSectionKey>(resolveHashSection())
 function selectSection(key: ProfileSectionKey) {
   activeSection.value = key
   if (typeof window !== 'undefined' && window.history?.replaceState) {
-    window.history.replaceState(null, '', `#profile-${key}`)
+    window.history.replaceState(window.history.state, '', `#profile-${key}`)
   }
 }
 
@@ -158,7 +181,7 @@ function handleProfileTabKeydown(event: KeyboardEvent, current: ProfileSectionKe
   event.preventDefault()
   const target = list[nextIdx]
   if (!target) return
-  activeSection.value = target.key
+  selectSection(target.key)
   window.requestAnimationFrame(() => {
     document.getElementById(`profile-tab-${target.key}`)?.focus()
   })
@@ -197,3 +220,12 @@ onMounted(async () => {
   await Promise.all([profileRefresh, settingsLoad])
 })
 </script>
+
+<style scoped>
+.pearl-profile-quicknav { flex-wrap: wrap; }
+.pearl-profile-quicknav button { flex: 1 0 auto; }
+.pearl-profile-bindings-card :deep(.space-y-4 > .space-y-4 > :nth-child(2)) { grid-column: 1 / -1; }
+@container pearl-profile-security (max-width: 640px) {
+  .pearl-profile-bindings-card :deep(.space-y-4 > .space-y-4) { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

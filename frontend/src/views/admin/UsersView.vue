@@ -278,7 +278,12 @@
           <template #cell-email="{ value, row }">
             <div class="resource-identity">
               <span class="resource-identity-mark user-avatar">{{ (value || '?').charAt(0).toUpperCase() }}</span>
-              <div class="resource-identity-copy"><span class="resource-identity-name">{{ value }}</span><span class="resource-identity-subtitle">#{{ row.id }}<template v-if="row.username"> · {{ row.username }}</template></span></div>
+              <div class="resource-identity-copy">
+                <span class="resource-identity-name">{{ value }}</span>
+                <span v-if="!isColumnVisible('id') || (row.username && !isColumnVisible('username'))" class="resource-identity-subtitle">
+                  {{ [!isColumnVisible('id') && `#${row.id}`, !isColumnVisible('username') && row.username].filter(Boolean).join(' · ') }}
+                </span>
+              </div>
             </div>
           </template>
 
@@ -384,19 +389,18 @@
 
           <template #cell-balance="{ value, row }">
             <div class="flex items-center gap-2">
-              <div class="group relative">
-                <button
-                  class="font-medium text-gray-900 underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-600 dark:text-white dark:decoration-dark-500 dark:hover:text-primary-400"
-                  @click="handleBalanceHistory(row)"
-                >
-                  ${{ value.toFixed(2) }}
-                </button>
-                <!-- Instant tooltip -->
-                <div class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs text-white opacity-0 shadow-lg transition-opacity duration-75 group-hover:opacity-100 dark:bg-dark-600">
-                  {{ t('admin.users.balanceHistoryTip') }}
-                  <div class="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-dark-600"></div>
-                </div>
-              </div>
+              <HelpTooltip :content="t('admin.users.balanceHistoryTip')" width-class="w-max !p-2 !leading-tight">
+                <template #trigger>
+                  <button
+                    type="button"
+                    class="font-medium text-gray-900 underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-600 dark:text-white dark:decoration-dark-500 dark:hover:text-primary-400"
+                    :aria-label="`$${value.toFixed(2)} · ${t('admin.users.balanceHistoryTip')}`"
+                    @click.stop="handleBalanceHistory(row)"
+                  >
+                    ${{ value.toFixed(2) }}
+                  </button>
+                </template>
+              </HelpTooltip>
               <button
                 @click.stop="handleDeposit(row)"
                 class="rounded px-2 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
@@ -750,6 +754,7 @@ import { readSessionSnapshot, writeSessionSnapshot } from '@/composables/useTabl
 import { useTableSelection } from '@/composables/useTableSelection'
 import { formatDateTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
+import HelpTooltip from '@/components/common/HelpTooltip.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -1514,7 +1519,7 @@ const buildUsersQueryParams = () => {
   return {
     role: filters.role as any,
     status: filters.status as any,
-    search: searchQuery.value || undefined,
+    search: searchQuery.value.trim() || undefined,
     group_name: filters.group || undefined,
     api_key_group_id: filters.apiKeyGroup ?? undefined,
     attributes: Object.keys(attrFilters).length > 0 ? attrFilters : undefined,

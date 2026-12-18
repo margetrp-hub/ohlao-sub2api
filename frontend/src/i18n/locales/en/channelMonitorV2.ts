@@ -6,7 +6,7 @@ export default {
     cardView: 'Card view',
     matrixView: 'Detailed view',
     history: {
-      status: { healthy: 'High success', warning: 'Some failures', critical: 'Many failures', unknown: 'No computable samples' },
+      status: { healthy: 'High success', warning: 'Some failures', critical: 'Many failures', unknown: 'Pending' },
       explanation: 'Cards and bars use filtered success: green > {warning}, amber > {critical} and ≤ {warning}, red ≤ {critical}. The monitor configuration defines excluded error categories; gray means the rate cannot be computed. Bars animate once on new data, then settle.',
       availabilityUnverified: 'These are historical statistics, not a live availability check. Model access still depends on scheduling, permissions and upstream state.',
       window: 'Historical outcomes · Last {range}',
@@ -20,7 +20,7 @@ export default {
       scoreExplanation: 'This score excludes configured error categories and combines latency and cache metrics. It differs from actual success and does not establish current availability.',
       outcomeExplanation: 'All-request success keeps every recorded outcome, including cancellations, authentication failures and model mismatches, without the monitor configuration exclusions.',
       dimensionExplanation: 'These observations cover the selected dimensions and range; individual models or users may differ.',
-      smallSample: 'Few samples; observed outcomes only',
+      smallSample: 'Limited sample',
       privateSamples: 'Sample volume is private; sufficiency is unknown',
       observedSamples: 'Based on recorded requests',
       noSamples: 'There are no retained success or failure samples, or the rates are missing or inconsistent. Filtered success cannot be computed.',
@@ -35,11 +35,11 @@ export default {
     avgTtft: 'Average first token',
     avgDuration: 'Average duration',
     timeline: 'Interval status',
-    timelineMissing: 'No data in this interval',
+    timelineMissing: 'Pending',
     timelineAria: '{name} interval status',
     // OHLAO_CHANNEL_MONITOR_MULTIPLIER_LOCALE
     multiplier: 'Multiplier {value}',
-    status: { healthy: 'Healthy', warning: 'Performance watch', critical: 'Alert', unknown: 'No traffic / insufficient samples' },
+    status: { healthy: 'Healthy', warning: 'Performance watch', critical: 'Alert', unknown: 'Pending' },
     updating: 'Updating data',
     updatedTo: 'Updated to {time}',
     partialCoverage: 'Partial historical coverage',
@@ -98,7 +98,7 @@ export default {
     empty: { title: 'No data to display', description: 'Try changing the time range or filters' },
     bucket: { minutes: '{count}-minute buckets', hours: '{count}-hour buckets', days: '{count}-day buckets' },
     matrix: {
-      title: 'Historical performance', description: 'Blocks show historical scores, which may exclude configured error categories. They do not test current availability. Hover for actual success rates', wheelZoom: 'Scroll over blocks to zoom in (narrower range, wider blocks)', wheelZoomX: 'Scroll over blocks to zoom in (narrower range, wider blocks)', dimension: 'Channel dimension', emptyTitle: 'No matrix data for the selected window', legendAria: 'Health score legend', bad: 'Bad', good: 'Good', healthyLegend: 'Healthy (≥80)', warningLegend: 'Watch (50–79)', criticalLegend: 'Critical (<50)', unknownLegend: 'No traffic / insufficient samples', noTraffic: 'No traffic in this interval', noTrafficAt: '{time} · no traffic', scoreLine: 'Health score {score}', resetZoom: 'Reset zoom'
+      title: 'Historical performance', description: 'Blocks show historical scores, which may exclude configured error categories. They do not test current availability. Hover for actual success rates', wheelZoom: 'Scroll over blocks to zoom in (narrower range, wider blocks)', wheelZoomX: 'Scroll over blocks to zoom in (narrower range, wider blocks)', dimension: 'Channel dimension', emptyTitle: 'No matrix data for the selected window', legendAria: 'Health score legend', bad: 'Bad', good: 'Good', healthyLegend: 'Healthy (≥80)', warningLegend: 'Watch (50–79)', criticalLegend: 'Critical (<50)', unknownLegend: 'Pending', noTraffic: 'Pending', noTrafficAt: '{time} · Pending', scoreLine: 'Health score {score}', resetZoom: 'Reset zoom'
     },
     chart: {
       title: 'Historical performance', description: 'Smoothed trend: error rate · first token P50 · cache rate', emptyTitle: 'No trend data for the selected window', errorLegend: 'Error rate (left axis %)', cacheLegend: 'Cache rate (left axis %)', ttftLegend: 'First token P50 (right axis)', errorDataset: 'Error rate trend %', cacheDataset: 'Cache rate trend %', ttftDataset: 'First token trend P50 (ms)', percentAxis: 'Rate %', resetZoom: 'Reset zoom'

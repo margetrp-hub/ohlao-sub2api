@@ -54,7 +54,7 @@
 .freedom-copy>div+div::before {position:absolute;inset:0 auto 0 -6.8%;content:'';border-left:1px solid var(--site-line)}
 .freedom-copy a {display:inline-flex;align-items:center;gap:6px;color:var(--site-red);font-size:14px;font-weight:550;margin-top:8px}
 .freedom-copy a:hover {text-decoration:underline}
-@media(min-width:1101px) and (max-height:810px){
+@media(min-width:961px) and (max-height:810px){
   .main-landing .home-chapter {--chapter-gap:18px;padding-block:22px}
   .home-chapter h2 {font-size:44px}.about-story h2 {font-size:42px;margin-bottom:12px}
   .home-freedom .chapter-frame {height:35vh}.about-story .chapter-frame {margin-bottom:10px}

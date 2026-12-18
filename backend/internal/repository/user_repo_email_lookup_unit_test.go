@@ -225,3 +225,29 @@ func TestUserRepositoryCreateSerializesNormalizedEmailConflictsUnderConcurrency(
 	require.NoError(t, err)
 	require.Equal(t, 1, count)
 }
+
+func TestUserSearchByIDAndText(t *testing.T) {
+	_, client := newUserEntRepo(t)
+	ctx := context.Background()
+	for _, email := range []string{"2@example.test", "match@example.test"} {
+		_, err := client.User.Create().SetEmail(email).SetPasswordHash("test").Save(ctx)
+		require.NoError(t, err)
+	}
+	for _, tc := range []struct {
+		search   string
+		expected []int64
+	}{
+		{"2", []int64{2, 1}}, {"#2", []int64{2}}, {"#002", []int64{2}},
+		{"#999", nil}, {"#922337203685415808", nil}, {"MaTcH@", []int64{2}},
+	} {
+		q := applyUserSearch(client.User.Query(), tc.search)
+		count, err := q.Clone().Count(ctx)
+		require.NoError(t, err)
+		require.Equal(t, len(tc.expected), count, tc.search)
+		for page, want := range tc.expected {
+			ids, err := q.Clone().Order(dbent.Asc("id")).Limit(1).Offset(page).IDs(ctx)
+			require.NoError(t, err)
+			require.Equal(t, []int64{want}, ids, tc.search)
+		}
+	}
+}

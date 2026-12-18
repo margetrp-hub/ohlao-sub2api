@@ -19,6 +19,8 @@
         v-if="collapsed"
         type="button"
         class="ai-troupe-collapsed-pill"
+        :class="{ 'is-compact': isCompactPage(route?.path) }"
+        :aria-label="`呼出 ${currentPersona.name}`"
         :title="`呼出 ${currentPersona.name}（可拖动位置）`"
         @pointerdown="startDrag"
         @click="handleExpandClick"
@@ -366,7 +368,8 @@ const videoRef = ref<HTMLVideoElement | null>(null)
 const theaterVideoRef = ref<HTMLVideoElement | null>(null)
 
 const selectedId = ref<AITroupeMemberId>(loadSavedMember())
-const isPublicReadingPage = (path?: string) => /^\/(?:home|docs|catalog|image|video)?\/?$/.test(path ?? '')
+const isCompactPage = (path?: string) => /^\/(?:monitor(?:\/cards)?|profile|admin\/(?:users|orders))\/?$/.test(path ?? '')
+const isPublicReadingPage = (path?: string) => isCompactPage(path) || /^\/(?:home|docs|catalog|image|video)?\/?$/.test(path ?? '')
 const collapsed = ref<boolean>(isPublicReadingPage(route?.path) || loadSavedCollapsed())
 watch(() => route?.path, (path, previous) => {
   if (isPublicReadingPage(path)) collapsed.value = true
@@ -919,8 +922,22 @@ function handleMatrixModeEvent(event: Event) {
   triggerBubblePop()
 }
 
+// The dock is teleported and can be dragged. Reserve only the part that crosses the return button.
+let dockObserver: ResizeObserver | undefined
+function updateDockClearance() {
+  const rect = dockRef.value?.getBoundingClientRect()
+  if (!rect) return
+  const edge = 76 // 20px inset, 42px button and breathing room
+  const overlaps = rect.right > window.innerWidth - edge && rect.bottom > window.innerHeight - edge
+  const gap = collapsed.value ? 12 : 24
+  const inset = overlaps ? Math.ceil(window.innerHeight - rect.top + gap) : 0
+  document.documentElement.style.setProperty('--ai-troupe-clearance', `${inset}px`)
+}
+watch(position, updateDockClearance, { flush: 'post' })
+
 function handleWindowResize() {
   clampPositionToViewport()
+  updateDockClearance()
 }
 
 watch(activeVideoUrl, () => {
@@ -964,6 +981,11 @@ if (route) {
 }
 
 onMounted(() => {
+  if (dockRef.value && typeof ResizeObserver !== 'undefined') {
+    dockObserver = new ResizeObserver(updateDockClearance)
+    dockObserver.observe(dockRef.value)
+  }
+  updateDockClearance()
   window.addEventListener('pointermove', handleWindowPointerMove, { passive: true })
   window.addEventListener('pointerup', handleWindowPointerUp, { passive: true })
   window.addEventListener('pointercancel', handleWindowPointerUp, { passive: true })
@@ -996,6 +1018,8 @@ watch(activeVideoUrl, () => {
 })
 
 onBeforeUnmount(() => {
+  dockObserver?.disconnect()
+  document.documentElement.style.removeProperty('--ai-troupe-clearance')
   window.removeEventListener('pointermove', handleWindowPointerMove)
   window.removeEventListener('pointerup', handleWindowPointerUp)
   window.removeEventListener('pointercancel', handleWindowPointerUp)
@@ -1040,6 +1064,20 @@ onBeforeUnmount(() => {
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ai-troupe-collapsed-pill.is-compact {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  padding: 5px;
+}
+.ai-troupe-collapsed-pill.is-compact .ai-troupe-collapsed-text { display: none; }
+.ai-troupe-collapsed-pill.is-compact .ai-troupe-status-dot {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  outline: 2px solid var(--surface, #fff);
 }
 
 .ai-troupe-collapsed-pill:hover {

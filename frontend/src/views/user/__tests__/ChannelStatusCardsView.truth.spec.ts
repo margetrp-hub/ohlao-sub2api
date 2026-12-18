@@ -61,6 +61,19 @@ beforeEach(() => {
 afterEach(() => mounted.splice(0).forEach(wrapper => wrapper.unmount()))
 
 describe('channel cards show observed health without cosmetic green defaults', () => {
+  it('does not backfill empty windows from another time or platform', async () => {
+    const row = rows()[0]
+    row.metrics = { ...metrics(), success_rate: 0, cache_rate: 0 }
+    row.health = health('unknown')
+    row.buckets = []
+    api.getMatrix.mockResolvedValue({ coverage, items: [row] })
+    const wrapper = await setup()
+    expect(wrapper.get('.monitor-status-badge').classes()).toContain('monitor-status-unknown')
+    expect(wrapper.find('.monitor-verify-pill').exists()).toBe(false)
+    expect(wrapper.findAll('.timeline-cell')).toHaveLength(0)
+    expect(wrapper.get('.monitor-pending-band').exists()).toBe(true)
+    expect(wrapper.get('.monitor-telemetry-strip').text()).not.toContain('0%')
+  })
   it('keeps MiniMax readable and missing TTFT neutral in card status and history', async () => {
     const missing = { ...health('healthy', 90), ttft: 'critical' as const, ttft_score: null }
     api.getMatrix.mockResolvedValue({ coverage, items: [{ ...rows()[0], platform: 'minimax', metrics: metrics(), health: missing, buckets: [{ bucket_start: '2026-09-09T00:15:00Z', metrics: metrics(), health: missing }] }] })
@@ -106,7 +119,8 @@ describe('channel cards show observed health without cosmetic green defaults', (
     const tooltip = wrapper.findAll('.timeline-cell').at(-1)!.attributes('title')
     expect(tooltip).toContain('channelMonitorV2.history.filteredSuccessRateValue 95.9%')
     expect(tooltip).toContain('channelMonitorV2.history.allRequestSuccessRateValue 30.8%')
-    expect(tooltip).toContain('channelMonitorV2.history.filteredExplanation')
+    expect(tooltip).not.toContain('channelMonitorV2.history.filteredExplanation')
+    expect(tooltip).not.toContain('channelMonitorV2.history.dimensionExplanation')
     expect(wrapper.findAll('.timeline-bar').at(-1)!.classes()).toContain('health-healthy')
     actual[0].metrics = { ...metrics(), request_count: 300, success_requests: 0, error_requests: 300, success_rate: 0, error_rate: 1 }
     api.getMatrix.mockResolvedValue({ coverage, items: actual })

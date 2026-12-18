@@ -97,23 +97,6 @@
       </aside>
       <div v-if="$slots.settings" class="pearl-profile-settings">
         <slot name="settings" />
-        <section
-          data-testid="profile-auth-bindings-panel"
-          class="pearl-profile-bindings-card card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
-        >
-          <ProfileIdentityBindingsSection
-            :user="user"
-            :linuxdo-enabled="linuxdoEnabled"
-            :dingtalk-enabled="dingtalkEnabled"
-            :oidc-enabled="oidcEnabled"
-            :oidc-provider-name="oidcProviderName"
-            :wechat-enabled="wechatEnabled"
-            :wechat-open-enabled="wechatOpenEnabled"
-            :wechat-mp-enabled="wechatMpEnabled"
-            embedded
-            compact
-          />
-        </section>
       </div>
     </div>
   </div>

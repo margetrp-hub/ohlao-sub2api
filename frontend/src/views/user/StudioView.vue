@@ -121,6 +121,7 @@ function onFrameMessage(event: MessageEvent): void {
   if (payload?.type === 'ohlao:balance-updated') {
     void auth.refreshUser?.().catch(() => undefined)
   } else if (payload?.type === 'ohlao:studio:auth-required') {
+    frameSrc.value = ''
     status.value = 'failed'
     error.value = t('admin.settings.features.studioGame.authFailed')
   }
@@ -130,13 +131,13 @@ function cancel(): void {
   generation += 1
   launch?.cancel()
   launch = undefined
+  frameSrc.value = ''
   status.value = 'idle'
   error.value = ''
 }
 
 async function openStudio(): Promise<void> {
   cancel()
-  frameSrc.value = ''
   const current = generation
   status.value = 'pending'
   try {
@@ -154,6 +155,7 @@ async function openStudio(): Promise<void> {
   } catch (reason) {
     if (current !== generation) return
     const code = reason instanceof Error ? reason.message : ''
+    frameSrc.value = ''
     status.value = 'failed'
     if (code === 'LOGIN_EXPIRED') {
       error.value = t('admin.settings.features.studioGame.loginExpired')

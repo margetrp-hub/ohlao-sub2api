@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { getActivePinia } from 'pinia'
 import {
   ArrowRight,
@@ -19,6 +19,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
 import PublicSiteLayout from './PublicSiteLayout.vue'
+import { useHomePaging } from './useHomePaging'
 import { resolveApiBase } from './siteConfig'
 import PublicCopy from './PublicCopy.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
@@ -104,7 +105,7 @@ const instructions = [
   'Set baseURL (base_url in Python). Read the key from your environment and pass it to your client.',
 ]
 const landing = ref<HTMLElement>()
-const workbench = ref<HTMLElement>()
+const showWorkbench = useHomePaging(landing)
 const marqueePaused = ref(false)
 const demo = ref<DemoId>('code')
 const stories = {
@@ -126,44 +127,6 @@ const stories = {
   },
 }
 const story = computed(() => stories[demo.value][zh.value ? 'zh' : 'en'])
-let lastFlip = 0
-let lastWheel = 0
-let distance = 0
-// One deliberate desktop gesture per section. Keep native scrolling in long or nested content.
-function flipPage(event: WheelEvent) {
-  const root = landing.value
-  if (!root || event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey || event.shiftKey ||
-      Math.abs(event.deltaY) <= Math.abs(event.deltaX) || document.querySelector('dialog[open], [aria-modal="true"]') ||
-      !window.matchMedia('(min-width:1101px) and (min-height:680px) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches) return
-  const target = event.target as HTMLElement
-  if (target.closest('input, textarea, select, [contenteditable], video, .ai-troupe-dock')) return
-  const scrollable = target.closest('.demo-code, .demo-chat')
-  const dir = Math.sign(event.deltaY)
-  if (scrollable && (dir > 0 ? scrollable.scrollTop + scrollable.clientHeight < scrollable.scrollHeight - 1 : scrollable.scrollTop > 1)) return
-  const now = performance.now()
-  const idle = now - lastWheel > 160
-  lastWheel = now
-  if (lastFlip && (now - lastFlip < 550 || !idle && now - lastFlip < 1000)) {
-    event.preventDefault()
-    return
-  }
-  const top = document.querySelector('.gateway-bar')?.getBoundingClientRect().height ?? 74
-  const end = Math.max(0, document.documentElement.scrollHeight - innerHeight)
-  const points = Array.from(root.children, item => Math.min(end, Math.max(0, item.getBoundingClientRect().top + scrollY - top)))
-  if (end - points[points.length - 1] > 48) points.push(end)
-  else points[points.length - 1] = end
-  const next = dir > 0 ? points.find(y => y > scrollY + 4) : points.reverse().find(y => y < scrollY - 4)
-  if (next == null || Math.abs(next - scrollY) > innerHeight + 50) return
-  event.preventDefault()
-  if (idle || Math.sign(distance) !== dir) distance = 0
-  distance += event.deltaY * (event.deltaMode === 0 ? 1 : 32)
-  if (Math.abs(distance) < 28) return
-  lastFlip = now
-  distance = 0
-  window.scrollTo({ top: next, behavior: 'smooth' })
-}
-onMounted(() => window.addEventListener('wheel', flipPage, { passive: false }))
-onBeforeUnmount(() => window.removeEventListener('wheel', flipPage))
 const downloads = ref<HTMLDialogElement>()
 const systems = ['Windows x64', 'macOS Apple Silicon', 'macOS Intel']
 const selected = ref(0)
@@ -318,9 +281,9 @@ onMounted(async () => {
             <Play v-if="marqueePaused" :size="15" /><Pause v-else :size="15" />
           </button>
         </div>
-        <button type="button" class="home-next" @click="workbench?.scrollIntoView({ behavior: 'auto' })">{{ zh ? '向下滚动' : 'Scroll to explore' }} <ArrowDown :size="14" /></button>
+        <button type="button" class="home-next" @click="showWorkbench">{{ zh ? '向下滚动' : 'Scroll to explore' }} <ArrowDown :size="14" /></button>
       </section>
-      <div id="tools" ref="workbench" class="sh-stage">
+      <div id="tools" class="sh-stage">
         <section v-if="isSubsite" class="sh-intro" :lang="zh ? 'zh' : 'en'">
           <p class="sh-kicker">{{ brandName }} · {{ zh ? '多模型 API' : 'Multi-model API' }}</p>
           <h1 :key="client.id">
@@ -832,6 +795,21 @@ onMounted(async () => {
   .sh-client-tabs button {font-size:12px;padding:10px 0}
 }
 .sh-steps {padding:clamp(48px,6vw,96px) var(--inset);display:grid;grid-template-columns:.91fr 1fr;gap:4vw;border-top:1px solid var(--sh-border);scroll-margin-top:75px}
+@media(min-width:961px){
+  .sh-landing:not(.main-landing) {--chapter-height:calc(100svh - 74px)}
+  .sh-landing:not(.main-landing) :is(.sh-stage,.sh-steps) {min-height:var(--chapter-height);align-content:center}
+  .sh-landing:not(.main-landing) .sh-answers {min-height:calc(var(--chapter-height) - 76px)}
+}
+@media(min-width:961px) and (max-width:1100px){
+  .sh-landing:not(.main-landing) {--chapter-height:calc(100svh - 64px)}
+}
+@media(min-width:961px) and (max-height:820px){
+  .sh-landing:not(.main-landing) .sh-stage {padding-block:22px clamp(56px,calc(100svh - 600px),132px)}
+  .sh-landing:not(.main-landing) .sh-bench {padding-block:16px}
+  .sh-landing:not(.main-landing) .sh-client-tabs {margin:8px 0 14px}
+  .sh-landing:not(.main-landing) .sh-field {margin-block:12px}
+  .sh-landing:not(.main-landing) .sh-bench footer {margin-top:16px;padding-top:14px}
+}
 .sh-steps h2 {max-width:8.4em;text-wrap:balance;font:500 clamp(32px,3vw,48px)/1.4 var(--ql-serif);margin:12px 0 22px;letter-spacing:-.04em}
 .sh-path a,.sh-answers summary {display:flex;gap:20px;align-items:center;cursor:pointer;font-size:18px;font-weight:520;padding:24px 0}
 .sh-path a+ a,.sh-answers details+details {border-top:1px solid var(--sh-border)}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -536,6 +537,31 @@ func (r *userRepository) List(ctx context.Context, params pagination.PaginationP
 	return r.ListWithFilters(ctx, params, service.UserListFilters{})
 }
 
+// A copied #ID is exact. Bare numbers also match e-mail prefixes and notes,
+// but the matching ID must stay on the first page regardless of sort order.
+func applyUserSearch(q *dbent.UserQuery, search string) *dbent.UserQuery {
+	digits, explicit := strings.CutPrefix(search, "#")
+	id, err := strconv.ParseUint(digits, 10, 63)
+	text := dbuser.Or(
+		dbuser.EmailContainsFold(search),
+		dbuser.UsernameContainsFold(search),
+		dbuser.NotesContainsFold(search),
+		dbuser.HasAPIKeysWith(apikey.KeyContainsFold(search)),
+	)
+	if err != nil || id == 0 {
+		return q.Where(text)
+	}
+	exact := dbuser.IDEQ(int64(id))
+	if explicit {
+		return q.Where(exact)
+	}
+	return q.Where(dbuser.Or(exact, text)).Order(func(s *entsql.Selector) {
+		s.OrderExpr(entsql.ExprFunc(func(b *entsql.Builder) {
+			b.WriteString("CASE WHEN ").Ident(s.C(dbuser.FieldID)).WriteString(" = ").Arg(int64(id)).WriteString(" THEN 0 ELSE 1 END")
+		}))
+	})
+}
+
 func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, filters service.UserListFilters) ([]service.User, *pagination.PaginationResult, error) {
 	// SkipSoftDelete 仅作用于 User 身份解析（下方 Count/All）；订阅、分组等关联实体沿用原始 ctx，避免穿透到这些同样带软删除的实体而带出已删除行。
 	userCtx := ctx
@@ -564,15 +590,8 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 			q = q.Where(dbuser.RoleEQ(filters.Role))
 		}
 	}
-	if filters.Search != "" {
-		q = q.Where(
-			dbuser.Or(
-				dbuser.EmailContainsFold(filters.Search),
-				dbuser.UsernameContainsFold(filters.Search),
-				dbuser.NotesContainsFold(filters.Search),
-				dbuser.HasAPIKeysWith(apikey.KeyContainsFold(filters.Search)),
-			),
-		)
+	if search := strings.TrimSpace(filters.Search); search != "" {
+		q = applyUserSearch(q, search)
 	}
 
 	if filters.GroupName != "" {

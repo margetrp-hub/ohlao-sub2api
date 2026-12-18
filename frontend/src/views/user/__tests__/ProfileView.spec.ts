@@ -79,6 +79,7 @@ describe('ProfileView', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           StatCard: { template: '<div class="stat-card" />' },
+          ProfileIdentityBindingsSection: true,
           ProfileInfoCard: { template: '<div data-testid="profile-info-card"><slot name="support" /><slot name="settings" /></div>' },
           ProfileBalanceNotifyCard: { template: '<div data-testid="profile-balance-notify-card" />' },
           ProfilePasswordForm: { template: '<div data-testid="profile-password-form" />' },
@@ -106,6 +107,7 @@ describe('ProfileView', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           StatCard: { template: '<div class="stat-card" />' },
+          ProfileIdentityBindingsSection: true,
           ProfileInfoCard: { template: '<div data-testid="profile-info-card"><slot name="support" /><slot name="settings" /></div>' },
           ProfileBalanceNotifyCard: { template: '<div data-testid="profile-balance-notify-card" />' },
           ProfilePasswordForm: { template: '<div data-testid="profile-password-form" />' },
@@ -137,5 +139,11 @@ describe('ProfileView', () => {
     expect(totpTab.attributes('aria-selected')).toBe('true')
     expect(passwordPanel.attributes('style') || '').toContain('display: none')
     expect(totpPanel.attributes('style') || '').not.toContain('display: none')
+    const methods = wrapper.get('#profile-bindings')
+    expect(methods.attributes('style')).toContain('display: none')
+    await wrapper.get('#profile-tab-bindings').trigger('click')
+    expect(methods.attributes('style') || '').not.toContain('display: none')
+    expect(totpPanel.attributes('style')).toContain('display: none')
+    expect(window.location.hash).toBe('#profile-bindings')
   })
 })

@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -45,42 +44,33 @@ func TestPublicTelemetryHandlerPingAndOverview(t *testing.T) {
 
 func TestPublicTelemetryHandlerStreamNativeSSE(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	hub := service.NewPublicTelemetryHub(8, 8)
-	hub.SeedHistory([]service.PublicTelemetryTick{
-		{Model: "claude-opus-4-6", Provider: "anthropic", TotalTokens: 1200, Verified: true},
-	})
+	hub := service.NewPublicTelemetryHub(1, 8)
 	svc := service.NewPublicTelemetryServiceFromEnt(nil, hub)
 	h := NewPublicTelemetryHandlerWithService(svc, "")
-
-	r := gin.New()
-	r.GET("/api/v1/public/telemetry/stream", h.Stream)
-
 	ctx, cancel := context.WithCancel(context.Background())
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/public/telemetry/stream", nil).WithContext(ctx)
-	w := httptest.NewRecorder()
-
-	done := make(chan struct{})
-	go func() {
-		r.ServeHTTP(w, req)
-		close(done)
-	}()
-
-	time.Sleep(40 * time.Millisecond)
-	hub.Publish(service.PublicTelemetryTick{
-		Model:        "gpt-5.4",
-		Provider:     "openai",
-		TotalTokens:  2400,
-		OutputTokens: 320,
-		UltraFast:    true,
-		Verified:     true,
+	defer cancel()
+	r := gin.New()
+	r.GET("/stream", func(c *gin.Context) {
+		h.streamHealth(c, func(context.Context) (*service.PublicTelemetryOverview, error) {
+			if _, ok := hub.ReserveHealthStream(); ok {
+				t.Fatal("concurrent health stream should be denied")
+			}
+			hub.Publish(service.PublicTelemetryTick{Model: "gpt-5.4", TotalTokens: 2400})
+			cancel()
+			return &service.PublicTelemetryOverview{HealthState: "healthy", Cumulative: service.PublicTelemetryCumulative{TotalTokens: 2400}}, nil
+		})
 	})
-	time.Sleep(40 * time.Millisecond)
-	cancel()
-
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		t.Fatalf("SSE handler did not exit cleanly after context cancel")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/stream", nil).WithContext(ctx))
+	release, ok := hub.ReserveHealthStream()
+	if !ok {
+		t.Fatal("stream did not release capacity")
+	}
+	defer release()
+	full := httptest.NewRecorder()
+	r.ServeHTTP(full, httptest.NewRequest(http.MethodGet, "/stream", nil))
+	if full.Code != http.StatusTooManyRequests {
+		t.Fatalf("stream limit returned %d", full.Code)
 	}
 
 	if w.Code != http.StatusOK {
@@ -93,11 +83,34 @@ func TestPublicTelemetryHandlerStreamNativeSSE(t *testing.T) {
 		t.Fatalf("expected X-Accel-Buffering: no, got %q", w.Header().Get("X-Accel-Buffering"))
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, "event: snapshot\n") || !strings.Contains(body, "claude-opus-4-6") {
-		t.Fatalf("expected snapshot event with seeded tick, got: %s", body)
+	if !strings.Contains(body, "event: health\n") || !strings.Contains(body, `"state"`) {
+		t.Fatalf("missing status event: %s", body)
 	}
-	if !strings.Contains(body, "event: token_tick\n") || !strings.Contains(body, "gpt-5.4") {
-		t.Fatalf("expected live token_tick event, got: %s", body)
+	for _, field := range []string{"token_tick", "snapshot", "total_tokens", "seq", "claude-opus", "gpt-5.4"} {
+		if strings.Contains(body, field) {
+			t.Fatalf("private telemetry %q in public stream", field)
+		}
+	}
+}
+
+func TestTelemetryDoesNotPublishVolume(t *testing.T) {
+	report := service.PublicTelemetryVerification{SampleCount: 17, CheckedCount: 16, MismatchCount: 1, ModelMatchRate: 93.75}
+	data, err := json.Marshal(service.PublicTelemetryOverview{
+		Providers:         []service.PublicTelemetryProviderRadar{{SampleCount: 42, ErrorCount: 4, UpstreamErrorCount: 3}},
+		GroupVerification: map[string]service.PublicTelemetryVerification{"1": report},
+		GroupLastKnown:    map[string]service.PublicTelemetryGroupLastKnown{"1": {LastActiveAt: "yesterday"}},
+		Cumulative:        service.PublicTelemetryCumulative{TotalRequests: 99, TodayTokens: 888},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"_count", "cumulative", "last_active_at", "group_last_known", "total_requests", "today_tokens"} {
+		if strings.Contains(string(data), key) {
+			t.Errorf("unexpected public metric %s", key)
+		}
+	}
+	if !strings.Contains(string(data), `"model_match_rate":93.75`) {
+		t.Error("lost aggregate rate")
 	}
 }
 

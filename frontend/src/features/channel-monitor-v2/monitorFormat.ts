@@ -57,6 +57,13 @@ export function formatMonitorTokensPerSecond(tpm: number | null | undefined): st
 }
 
 
+// Cache is token-weighted. The server scores it only once the request
+// threshold and token denominator are met, even if volumes are redacted.
+export function formatObservedCache(metrics: MonitorMetric, health: MonitorHealth) {
+  return health.cache_score == null || !Number.isFinite(metrics.cache_rate)
+    ? '—' : formatMonitorPercent(metrics.cache_rate)
+}
+
 export function formatMonitorPercent(value: number, locale = monitorIntlLocale()): string {
   return `${new Intl.NumberFormat(locale, {
     minimumFractionDigits: value < 0.01 ? 2 : 1,

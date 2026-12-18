@@ -92,6 +92,18 @@ describe('Pearl usage analytics real accounting', () => {
     }
   })
 
+  it('shows exact personal request counts and only crosses out a discounted standard price', async () => {
+    const values = { ...stats, total_requests: 12345, total_actual_cost: 123.4567, total_cost: 12000.0001 }
+    const user = mount(PearlUsageMetrics, { props: { stats: values } })
+    expect(user.get('.metric-requests .animated-number-accessible').text()).toBe('12,345')
+    expect(user.get('.metric-primary .animated-number-accessible').text()).toBe('$123.4567')
+    expect(user.get('.standard-price s').text()).toBe('$12,000.0001')
+    for (const amount of [values.total_actual_cost, 0]) {
+      await user.setProps({ stats: { ...values, total_cost: amount } })
+      expect(user.find('.standard-price s').exists()).toBe(false)
+    }
+  })
+
   it('separates user spend, account cost and standard charge without leaking admin data', async () => {
     const user = mount(PearlUsageMetrics, { props: { stats } })
     expect(user.get('.metric-primary .animated-number-accessible').text()).toBe('$3')

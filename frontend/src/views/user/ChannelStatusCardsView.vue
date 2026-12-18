@@ -229,27 +229,9 @@
             <span class="ribbon-metric-sub">{{ overviewStats.attention > 0 ? (isZh ? '建议排查' : 'Needs check') : (isZh ? '运行平稳' : 'All steady') }}</span>
           </div>
           <div class="ribbon-metric-cell">
-            <span class="ribbon-metric-label">
-              {{
-                hasCumulativeStats
-                  ? (isZh ? '全站累计服务总量' : 'Cumulative Total')
-                  : t('channelMonitorV2.metrics.cacheRate')
-              }}
-            </span>
-            <strong class="ribbon-metric-value">
-              {{
-                hasCumulativeStats
-                  ? formatCompactTokens(telemetryOverview!.cumulative.total_tokens)
-                  : overviewStats.avgCacheRate
-              }}
-            </strong>
-            <span class="ribbon-metric-sub">
-              <template v-if="hasCumulativeStats">
-                {{ formatCompactRequests(telemetryOverview!.cumulative.total_requests) }}
-                · {{ t('channelMonitorV2.metrics.cacheRate') }} {{ overviewStats.avgCacheRate }}
-              </template>
-              <template v-else>{{ bucketLabel }}</template>
-            </span>
+            <span class="ribbon-metric-label">{{ t('channelMonitorV2.metrics.cacheRate') }}</span>
+            <strong class="ribbon-metric-value">{{ snapshot?.metrics ? formatObservedCache(snapshot.metrics, snapshot.health) : '—' }}</strong>
+            <span class="ribbon-metric-sub">{{ t(`channelMonitorV2.ranges.${loadedRange}`) }}</span>
           </div>
         </div>
         <div class="ribbon-health-bar" aria-hidden="true">
@@ -274,9 +256,6 @@
               {{ isZh ? '每 60s 同步官方状态页' : '60s official sync' }}
             </span>
           </div>
-          <span v-if="telemetryOverview?.active_pool_count" class="telemetry-pool-pill">
-            {{ isZh ? `活跃通道池 ${telemetryOverview.active_pool_count}` : `${telemetryOverview.active_pool_count} Active Pools` }}
-          </span>
         </div>
 
         <div class="unified-provider-grid">
@@ -311,7 +290,7 @@
                 <i class="radar-dot" aria-hidden="true" />
                 <span>
                   {{ isZh ? '本站' : 'Local' }} ·
-                  {{ item.sample_count > 0 ? `${item.local_success_rate.toFixed(1)}%` : localStatusShort(item.local_status) }}
+                  {{ item.local_status !== 'idle' ? `${item.local_success_rate.toFixed(1)}%` : localStatusShort(item.local_status) }}
                 </span>
               </span>
             </div>
@@ -326,12 +305,10 @@
 
       <div v-if="cards.length" class="composition-section monitor-history-legend text-xs text-gray-500 dark:text-gray-400">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div class="monitor-legend-states flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <span v-for="state in healthStates" :key="state" class="inline-flex items-center gap-1.5">
               <span class="status-dot" :class="`health-${state}`" aria-hidden="true"></span>{{ t(`channelMonitorV2.history.status.${state}`) }}
-            </span>
-            <span class="inline-flex items-center gap-1.5" :title="isZh ? '该时段暂无新请求时，以柔和半透明柱延续最近一次真实观测状态' : 'Intervals with no new traffic softly carry forward the last real observed state'">
-              <span class="status-dot health-healthy opacity-50" aria-hidden="true"></span>{{ isZh ? '无新流量（延续近期实测）' : 'Idle (last known)' }}
+              <b class="tabular-nums">{{ overviewStats[state] }}</b>
             </span>
           </div>
           <button
@@ -349,6 +326,8 @@
           class="mt-2.5 space-y-1 border-t border-[var(--border)] pt-2.5 text-left text-xs leading-relaxed"
         >
           <p>{{ t('channelMonitorV2.history.explanation', { warning: formatPercent(1 - outcomeThresholds.warning), critical: formatPercent(1 - outcomeThresholds.critical) }) }}</p>
+          <p>{{ t('channelMonitorV2.history.filteredExplanation') }}</p>
+          <p>{{ isZh ? '缓存率按所选时段的输入 Token 加权。未达到统计门槛时显示「待评估」，不沿用历史状态。' : 'Cache rate is weighted by input tokens over the selected period. Pending intervals do not inherit previous results.' }}</p>
           <p class="font-medium text-gray-700 dark:text-gray-200">{{ t('channelMonitorV2.history.availabilityUnverified') }}</p>
         </div>
       </div>
@@ -383,8 +362,8 @@
               :data-status="cardDisplayStatus(card.row)"
             >
               <div class="monitor-card-head">
-                <div class="min-w-0 flex-1">
-                  <h2 class="truncate text-base font-bold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
+                <div class="monitor-card-identity min-w-0 flex-1">
+                  <h2 class="text-base font-bold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
                   <div class="monitor-card-meta-row mt-1 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                     <p class="min-w-0 truncate" :title="card.subtitle">{{ card.subtitle }}</p>
                     <span
@@ -398,7 +377,7 @@
                       type="button"
                       class="monitor-verify-pill"
                       :class="resolveCardVerification(card.row)!.verified ? 'is-verified' : 'is-attention'"
-                      :title="isZh ? '协议硬特征一致 · 点击查看近 1 小时被动验真报告' : 'Protocol verified · Click for passive verification report'"
+                      :title="isZh ? '查看核验报告' : 'Verification report'"
                       @click="openVerificationModal(card)"
                     >
                       <span>{{ resolveCardVerification(card.row)!.verified ? '✓' : '!' }}</span>
@@ -415,27 +394,27 @@
                 <div class="monitor-card-status-col">
                   <span
                     class="shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold inline-flex items-center gap-1"
-                    :class="[`monitor-status-badge monitor-status-${cardDisplayStatus(card.row)}`, { 'is-last-known': Boolean(resolveCardLastKnown(card.row)) }]"
+                    :class="`monitor-status-badge monitor-status-${cardDisplayStatus(card.row)}`"
                     :title="cardStatusTooltip(card.row)"
                   >
                     <i class="status-badge-dot" aria-hidden="true" />
                     {{ cardStatusBadgeText(card.row) }}
                   </span>
-                  <span class="monitor-window-tag">{{ cardWindowLabel(card.row) }}</span>
+                  <span class="monitor-window-tag">{{ t('channelMonitorV2.history.window', { range: t(`channelMonitorV2.ranges.${loadedRange}`) }) }}</span>
                 </div>
               </div>
 
               <div class="monitor-rate-panel">
                 <div class="monitor-rate-cell" :title="cardStatusTooltip(card.row)">
                   <p class="monitor-rate-label">{{ t('channelMonitorV2.history.filteredSuccessRate') }}</p>
-                  <p class="mt-1 text-2xl font-black tracking-tight" :class="[`monitor-value-${cardDisplayStatus(card.row)}`, { 'opacity-80': Boolean(resolveCardLastKnown(card.row)) }]">
-                    {{ cardFilteredSuccessDisplay(card.row) }}
+                  <p class="mt-1 text-2xl font-black tracking-tight" :class="`monitor-value-${cardDisplayStatus(card.row)}`">
+                    {{ filteredSuccessRate(card.row.metrics, card.row.health) }}
                   </p>
                 </div>
-                <div class="monitor-rate-cell monitor-rate-cell-observed" :title="resolveCardLastKnown(card.row) ? cardStatusTooltip(card.row) : t('channelMonitorV2.history.outcomeExplanation')">
+                <div class="monitor-rate-cell monitor-rate-cell-observed" :title="t('channelMonitorV2.history.outcomeExplanation')">
                   <p class="monitor-rate-label">{{ t('channelMonitorV2.history.allRequestSuccessRate') }}</p>
-                  <p class="monitor-observed-value mt-1 text-2xl font-bold tracking-tight text-gray-900 dark:text-white" :class="{ 'opacity-80': Boolean(resolveCardLastKnown(card.row)) }">
-                    {{ cardAllSuccessDisplay(card.row) }}
+                  <p class="monitor-observed-value mt-1 text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+                    {{ successRate(card.row.metrics, card.row.health) }}
                   </p>
                 </div>
               </div>
@@ -446,19 +425,19 @@
               >
                 <div class="min-w-0">
                   <p class="metric-label">{{ t('channelMonitorV2.avgTtft') }}</p>
-                  <p class="metric-value">{{ cardTtftDisplay(card.row) }}</p>
+                  <p class="metric-value">{{ formatMs(card.row.metrics.ttft.avg_ms) }}</p>
                 </div>
                 <div class="min-w-0">
                   <p class="metric-label">{{ t('channelMonitorV2.avgDuration') }}</p>
-                  <p class="metric-value">{{ cardDurationDisplay(card.row) }}</p>
+                  <p class="metric-value">{{ formatMs(card.row.metrics.duration.avg_ms) }}</p>
                 </div>
                 <div v-if="showThroughput" class="min-w-0">
                   <p class="metric-label">{{ t('channelMonitorV2.metrics.tps') }}</p>
-                  <p class="metric-value">{{ cardTpsDisplay(card.row) }}</p>
+                  <p class="metric-value">{{ formatTps(card.row.metrics.tpm) }}</p>
                 </div>
                 <div class="min-w-0">
                   <p class="metric-label">{{ t('channelMonitorV2.metrics.cacheRate') }}</p>
-                  <p class="metric-value">{{ cardCacheDisplay(card.row) }}</p>
+                  <p class="metric-value">{{ formatObservedCache(card.row.metrics, card.row.health) }}</p>
                 </div>
               </div>
 
@@ -468,9 +447,11 @@
                   <span class="monitor-bucket-pill tabular-nums shrink-0">{{ bucketLabel }}</span>
                 </div>
 
-                <!-- 默认保留原历史状态柱条（100% 兼容既有契约）；空白时段以半透明诚实延续前序/近期真实观测 -->
+                <div v-if="!card.row.buckets.length" class="monitor-pending-band">
+                  {{ t('channelMonitorV2.history.status.unknown') }}
+                </div>
                 <div
-                  v-if="globalChartMode === 'bars'"
+                  v-else-if="globalChartMode === 'bars'"
                   class="timeline-grid"
                   :style="{ '--timeline-count': timelineDisplaySlots(card.row).length }"
                   :aria-label="t('channelMonitorV2.timelineAria', { name: card.title })"
@@ -481,12 +462,12 @@
                     class="timeline-cell"
                     :style="{ '--timeline-index': index }"
                     :title="slot.tooltip"
-                    :tabindex="slot.bucket || slot.carried ? 0 : undefined"
+                    :tabindex="slot.bucket ? 0 : undefined"
                   >
                     <span
                       :key="card.timelineKey"
                       class="timeline-bar"
-                      :class="[`health-${slot.displayStatus}`, { 'is-carry-forward': slot.carried }]"
+                      :class="`health-${slot.displayStatus}`"
                       :style="{ height: monitorBarHeight(slot.displayStatus) }"
                       aria-hidden="true"
                     ></span>
@@ -513,7 +494,7 @@
                     </span>
                   </template>
                   <span v-else class="sparkline-empty">
-                    {{ isZh ? '当前时间窗口暂无足够采样点' : 'Insufficient samples in window' }}
+                    {{ t('channelMonitorV2.history.status.unknown') }}
                   </span>
                 </div>
 
@@ -546,7 +527,7 @@
         </div>
       </section>
 
-      <!-- 底部原生 SSE 匿名「Token 洪流」实时示波器 -->
+      <!-- Fixed-interval aggregate status, independent of request timing. -->
       <MonitorSseOscilloscope />
 
       <!-- 隐藏黑客帝国极客模式（键入 ↑↑↓↓←→←→BA 激活，ESC 退出） -->
@@ -588,28 +569,18 @@
                     : (isZh ? '! 监测到少量响应模型声明偏差，建议关注' : '! Model Declaration Variance Detected')
                 }}
               </strong>
-              <span>
-                {{
-                  isZh
-                    ? `统计范围：近 ${telemetryOverview?.window_minutes || 60} 分钟真实请求（${verificationDialog.report.sample_count.toLocaleString()} 条）`
-                    : `Observed over last ${telemetryOverview?.window_minutes || 60}m (${verificationDialog.report.sample_count.toLocaleString()} requests)`
-                }}
-              </span>
+              <span>{{ isZh ? `近 ${telemetryOverview?.window_minutes || 60} 分钟` : `Last ${telemetryOverview?.window_minutes || 60} min` }}</span>
             </div>
 
             <div class="verify-metrics-grid">
               <div class="verify-metric-box">
                 <span>{{ isZh ? '模型指纹一致率' : 'Model Match Rate' }}</span>
                 <strong>{{ verificationDialog.report.model_match_rate.toFixed(2) }}%</strong>
-                <small>
-                  {{ isZh ? '核验样本' : 'Checked' }}: {{ verificationDialog.report.checked_count.toLocaleString() }}
-                  / {{ isZh ? '偏差' : 'Mismatch' }}: {{ verificationDialog.report.mismatch_count }}
-                </small>
               </div>
               <div class="verify-metric-box">
                 <span>{{ isZh ? 'Prompt Cache 命中率' : 'Prompt Cache Hit' }}</span>
                 <strong>{{ verificationDialog.report.cache_hit_rate.toFixed(1) }}%</strong>
-                <small>{{ isZh ? '真实读取缓存占比' : 'Requests with cache_read > 0' }}</small>
+                <small>{{ isZh ? '读取缓存的请求占比' : 'Requests with cache_read > 0' }}</small>
               </div>
               <div class="verify-metric-box">
                 <span>{{ isZh ? 'UltraFast / Priority 比例' : 'UltraFast / Priority' }}</span>
@@ -617,7 +588,7 @@
                 <small>{{ isZh ? '高速服务档位生效占比' : 'Priority / fast service tier share' }}</small>
               </div>
               <div class="verify-metric-box">
-                <span>{{ isZh ? '非截断完整输出率' : 'Complete Output Rate' }}</span>
+                <span>{{ isZh ? '非空输出率' : 'Non-empty outputs' }}</span>
                 <strong>{{ verificationDialog.report.stream_complete_rate.toFixed(1) }}%</strong>
                 <small>
                   TTFT {{ verificationDialog.report.avg_ttft_ms > 0 ? formatMs(verificationDialog.report.avg_ttft_ms) : '-' }}
@@ -626,13 +597,6 @@
               </div>
             </div>
 
-            <p class="verify-modal-footnote">
-              {{
-                isZh
-                  ? '说明：以上数据全部由网关在真实用户请求链路中被动采集并聚合（检验上游返回模型声明、缓存读取令牌、服务档位与完整吐字），不消耗额外探针费用，杜绝伪造结果。'
-                  : 'All indicators are passively aggregated from live gateway usage logs (upstream model declaration, cache read tokens, service tier, and non-empty completions).'
-              }}
-            </p>
           </div>
         </div>
       </div>
@@ -672,7 +636,6 @@ import { monitorDataKey } from '@/features/channel-monitor-v2/useMonitorData'
 import { usePublicTelemetryHealth } from '@/composables/usePublicTelemetryHealth'
 import {
   runSpeedProbe,
-  type PublicTelemetryGroupLastKnown,
   type PublicTelemetryVerification,
   type SpeedProbeResult,
 } from '@/api/publicTelemetry'
@@ -689,7 +652,7 @@ import type {
   MonitorRange,
 } from '@/api/channelMonitorV2'
 import {
-  formatLatencyPrivacy,
+  formatObservedCache,
   formatMonitorMs,
   formatMonitorPercent,
   formatMonitorTokensPerSecond,
@@ -764,11 +727,6 @@ const coverage = computed(() => snapshot.value?.coverage || null)
 const dataIsStale = computed(() => monitorDataIsStale(coverage.value, snapshot.value?.config?.refresh_interval_seconds, lastCheckedAt.value))
 const outcomeThresholds = computed(() => monitorOutcomeThresholds(snapshot.value?.config?.health_thresholds || matrixRows.value[0]?.health.thresholds))
 
-const hasCumulativeStats = computed(() => {
-  const c = telemetryOverview.value?.cumulative
-  return Boolean(c && (c.total_tokens > 0 || c.total_requests > 0))
-})
-
 const telemetryProviders = computed(() => telemetryOverview.value?.providers || [])
 
 const cards = computed<CardView[]>(() => {
@@ -822,19 +780,12 @@ const overviewStats = computed(() => {
   let warning = 0
   let critical = 0
   let unknown = 0
-  let cacheSum = 0
-  let cacheCount = 0
   for (const card of list) {
     const status = outcomeStatus(card.row.metrics, card.row.health)
     if (status === 'healthy') healthy++
     else if (status === 'warning') warning++
     else if (status === 'critical') critical++
     else unknown++
-    const rate = card.row.metrics?.cache_rate
-    if (typeof rate === 'number' && Number.isFinite(rate)) {
-      cacheSum += rate
-      cacheCount++
-    }
   }
   const pct = (count: number) => (total > 0 ? Math.round((count / total) * 1000) / 10 : 0)
   return {
@@ -845,7 +796,6 @@ const overviewStats = computed(() => {
     unknown,
     attention: warning + critical,
     healthyRatio: total > 0 ? `${Math.round((healthy / total) * 100)}%` : '0%',
-    avgCacheRate: cacheCount > 0 ? formatMonitorPercent(cacheSum / cacheCount) : '-',
     healthyPct: pct(healthy),
     warningPct: pct(warning),
     criticalPct: pct(critical),
@@ -939,164 +889,33 @@ function normalizePlatformKey(raw: string): string {
   return 'other'
 }
 
-function resolveCardLastKnown(row: MonitorMatrixRow): PublicTelemetryGroupLastKnown | null {
-  if (outcomeStatus(row.metrics, row.health) !== 'unknown') return null
-  const gid = Number(row.group_id)
-  if (!Number.isInteger(gid) || gid <= 0) return null
-  const lk = telemetryOverview.value?.group_last_known?.[String(gid)]
-  if (!lk || lk.sample_count <= 0) return null
-  return lk
-}
-
-function normalizeLastKnownStatus(status: string): HealthState {
-  if (status === 'healthy' || status === 'warning' || status === 'critical') return status
-  return 'healthy'
-}
-
 function cardDisplayStatus(row: MonitorMatrixRow): HealthState {
-  const observed = outcomeStatus(row.metrics, row.health)
-  if (observed !== 'unknown') return observed
-  const lk = resolveCardLastKnown(row)
-  return lk ? normalizeLastKnownStatus(lk.status) : 'unknown'
+  return outcomeStatus(row.metrics, row.health)
 }
 
 function cardStatusBadgeText(row: MonitorMatrixRow): string {
-  const observed = outcomeStatus(row.metrics, row.health)
-  if (observed !== 'unknown') {
-    return t(`channelMonitorV2.history.status.${observed}`)
-  }
-  const lk = resolveCardLastKnown(row)
-  if (!lk) return t('channelMonitorV2.history.status.unknown')
-  const st = normalizeLastKnownStatus(lk.status)
-  if (!isZh.value) {
-    if (st === 'healthy') return 'Last OK'
-    if (st === 'warning') return 'Last Warn'
-    return 'Last Issue'
-  }
-  if (st === 'healthy') return '近期正常'
-  if (st === 'warning') return '近期波动'
-  return '近期异常'
-}
-
-function cardWindowLabel(row: MonitorMatrixRow): string {
-  const lk = resolveCardLastKnown(row)
-  if (lk) {
-    return isZh.value
-      ? `近期实测 · ${formatTime(lk.last_active_at)}`
-      : `Last active · ${formatTime(lk.last_active_at)}`
-  }
-  return t('channelMonitorV2.history.window', { range: t(`channelMonitorV2.ranges.${loadedRange.value}`) })
+  return t(`channelMonitorV2.history.status.${cardDisplayStatus(row)}`)
 }
 
 function cardStatusTooltip(row: MonitorMatrixRow): string {
-  const lk = resolveCardLastKnown(row)
-  if (lk) {
-    return isZh.value
-      ? `当前窗口暂无新请求 · 延续最近一次真实观测（${formatTime(lk.last_active_at)}，${lk.sample_count.toLocaleString()} 次请求，成功率 ${lk.success_rate.toFixed(1)}%）`
-      : `No new traffic in selected window · Showing last real observation (${formatTime(lk.last_active_at)}, ${lk.sample_count} reqs, ${lk.success_rate.toFixed(1)}%)`
-  }
-  return outcomeTooltip(row.metrics, row.health)
+  if (cardDisplayStatus(row) === 'unknown') return cardStatusBadgeText(row)
+  return t('channelMonitorV2.history.filteredSuccessRateValue', { value: filteredSuccessRate(row.metrics, row.health) })
 }
 
-function cardFilteredSuccessDisplay(row: MonitorMatrixRow): string {
-  const lk = resolveCardLastKnown(row)
-  if (lk) return `${lk.success_rate.toFixed(1)}%`
-  return filteredSuccessRate(row.metrics, row.health)
-}
-
-function cardAllSuccessDisplay(row: MonitorMatrixRow): string {
-  const lk = resolveCardLastKnown(row)
-  if (lk) return `${lk.success_rate.toFixed(1)}%`
-  return successRate(row.metrics, row.health)
-}
-
-function cardTtftDisplay(row: MonitorMatrixRow): string {
-  const lk = resolveCardLastKnown(row)
-  if (lk && lk.avg_ttft_ms > 0) return formatMs(lk.avg_ttft_ms)
-  return formatMs(row.metrics.ttft.avg_ms)
-}
-
-function cardDurationDisplay(row: MonitorMatrixRow): string {
-  const lk = resolveCardLastKnown(row)
-  if (lk && lk.avg_duration_ms > 0) return formatMs(lk.avg_duration_ms)
-  return formatMs(row.metrics.duration.avg_ms)
-}
-
-function cardTpsDisplay(row: MonitorMatrixRow): string {
-  const lk = resolveCardLastKnown(row)
-  if (lk && lk.avg_tps > 0) return lk.avg_tps >= 1000 ? `${(lk.avg_tps / 1000).toFixed(1)}K` : lk.avg_tps.toFixed(1)
-  return formatTps(row.metrics.tpm)
-}
-
-function cardCacheDisplay(row: MonitorMatrixRow): string {
-  const lk = resolveCardLastKnown(row)
-  if (lk) return `${lk.cache_rate.toFixed(1)}%`
-  return formatPercent(row.metrics.cache_rate)
-}
-
-type TimelineDisplaySlot = TimelineSlot & {
-  displayStatus: HealthState
-  carried: boolean
-  tooltip: string
-}
-
-function timelineDisplaySlots(row: MonitorMatrixRow): TimelineDisplaySlot[] {
-  const rawSlots = timelineSlots(row.buckets)
-  const gid = Number(row.group_id)
-  const lastKnown = Number.isInteger(gid) && gid > 0 ? telemetryOverview.value?.group_last_known?.[String(gid)] : undefined
-  const fallbackStatus: HealthState | null =
-    lastKnown && lastKnown.sample_count > 0 ? normalizeLastKnownStatus(lastKnown.status) : null
-
-  let carryStatus: HealthState | null = fallbackStatus
-  return rawSlots.map((slot) => {
-    if (slot.bucket) {
-      const st = outcomeStatus(slot.bucket.metrics, slot.bucket.health)
-      if (st !== 'unknown') {
-        carryStatus = st
-      }
-      return {
-        ...slot,
-        displayStatus: st,
-        carried: false,
-        tooltip: bucketTooltip(slot.bucket),
-      }
-    }
-    if (carryStatus) {
-      const timeLabel = !slot.key.startsWith('empty-') ? formatTime(slot.key) : ''
-      const carryNote = isZh.value
-        ? `${timeLabel ? `${timeLabel} · ` : ''}该时段暂无新请求（延续近期真实观测：${t(`channelMonitorV2.history.status.${carryStatus}`)}）`
-        : `${timeLabel ? `${timeLabel} · ` : ''}No new requests (carried from last real observation: ${t(`channelMonitorV2.history.status.${carryStatus}`)})`
-      return {
-        ...slot,
-        displayStatus: carryStatus,
-        carried: true,
-        tooltip: carryNote,
-      }
-    }
-    return {
-      ...slot,
-      displayStatus: 'unknown',
-      carried: false,
-      tooltip: t('channelMonitorV2.timelineMissing'),
-    }
-  })
+function timelineDisplaySlots(row: MonitorMatrixRow) {
+  return timelineSlots(row.buckets).map(slot => ({
+    ...slot,
+    displayStatus: outcomeStatus(slot.bucket?.metrics, slot.bucket?.health),
+    tooltip: slot.bucket ? bucketTooltip(slot.bucket) : t('channelMonitorV2.history.status.unknown'),
+  }))
 }
 
 function resolveCardVerification(row: MonitorMatrixRow): PublicTelemetryVerification | null {
   const ov = telemetryOverview.value
-  if (!ov) return null
-  if (row.group_id != null && Number(row.group_id) > 0) {
-    const groupVer = ov.group_verification?.[String(row.group_id)]
-    if (groupVer && groupVer.sample_count > 0) {
-      return groupVer
-    }
-  }
-  const pKey = normalizePlatformKey(row.platform)
-  const platVer = ov.verification?.[pKey]
-  if (platVer && platVer.sample_count > 0) {
-    return platVer
-  }
-  return null
+  if (!ov || row.model || cardDisplayStatus(row) === 'unknown') return null
+  if (row.group_id) return ov.group_verification?.[String(row.group_id)] ?? null
+  const key = normalizePlatformKey(row.platform)
+  return key === 'other' ? null : ov.verification?.[key] ?? null
 }
 
 function openVerificationModal(card: CardView) {
@@ -1159,27 +978,6 @@ function buildCardSparkline(buckets: MonitorMatrixBucket[], mode: 'ttft' | 'tps'
       : `avg ${(values.reduce((a, b) => a + b, 0) / values.length).toFixed(1)} tok/s`
 
   return { hasData: true, linePath, areaPath, summaryLabel }
-}
-
-function formatCompactTokens(tokens: number): string {
-  if (!Number.isFinite(tokens) || tokens <= 0) return '0 Tokens'
-  if (tokens >= 1_000_000_000_000) return `${(tokens / 1_000_000_000_000).toFixed(2)}T Tokens`
-  if (tokens >= 1_000_000_000) return `${(tokens / 1_000_000_000).toFixed(2)}B Tokens`
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M Tokens`
-  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}K Tokens`
-  return `${tokens.toLocaleString()} Tokens`
-}
-
-function formatCompactRequests(reqs: number): string {
-  if (!Number.isFinite(reqs) || reqs <= 0) return isZh.value ? '0 次调用' : '0 reqs'
-  if (isZh.value) {
-    if (reqs >= 100_000_000) return `累计 ${(reqs / 100_000_000).toFixed(2)} 亿次`
-    if (reqs >= 10_000) return `累计 ${(reqs / 10_000).toFixed(1)} 万次`
-    return `累计 ${reqs.toLocaleString()} 次`
-  }
-  if (reqs >= 1_000_000) return `${(reqs / 1_000_000).toFixed(2)}M reqs`
-  if (reqs >= 1_000) return `${(reqs / 1_000).toFixed(1)}K reqs`
-  return `${reqs.toLocaleString()} reqs`
 }
 
 function setRange(value: MonitorRange) { filter.value.range = value }
@@ -1283,21 +1081,18 @@ function formatTime(value: string) {
 function outcomeStatus(metrics?: MonitorMetric, health?: MonitorHealth) {
   return monitorOutcomeStatus(metrics, health, { warning_error_rate: outcomeThresholds.value.warning, critical_error_rate: outcomeThresholds.value.critical })
 }
-function outcomeTooltip(metrics: MonitorMetric, health: MonitorHealth) {
-  if (outcomeStatus(metrics, health) === 'unknown') return t('channelMonitorV2.history.noSamples')
-  const sample = metrics.request_count > 0 && metrics.request_count < health.minimum_sample
-    ? 'smallSample' : metrics.request_count === 0 ? 'privateSamples' : 'observedSamples'
-  return [t('channelMonitorV2.history.filteredExplanation'), t(`channelMonitorV2.history.${sample}`), t('channelMonitorV2.history.dimensionExplanation')].join(' · ')
-}
-function bucketTooltip(bucket: MonitorMatrixBucket) {
-  return [
-    formatTime(bucket.bucket_start),
-    t(`channelMonitorV2.history.status.${outcomeStatus(bucket.metrics, bucket.health)}`),
-    t('channelMonitorV2.history.filteredSuccessRateValue', { value: filteredSuccessRate(bucket.metrics, bucket.health) }),
-    t('channelMonitorV2.history.allRequestSuccessRateValue', { value: successRate(bucket.metrics, bucket.health) }),
-    t('channelMonitorV2.metrics.ttftValue', { value: formatLatencyPrivacy(bucket.metrics.ttft.p50_ms, bucket.metrics.ttft.p90_ms, bucket.metrics.ttft.avg_ms, bucket.metrics.ttft.p95_ms) }),
-    outcomeTooltip(bucket.metrics, bucket.health),
-  ].join(' · ')
+function bucketTooltip({ bucket_start, metrics, health }: MonitorMatrixBucket) {
+  const status = outcomeStatus(metrics, health)
+  const parts = [formatTime(bucket_start), t(`channelMonitorV2.history.status.${status}`)]
+  if (status === 'unknown') return parts.join(' · ')
+  const filtered = filteredSuccessRate(metrics, health)
+  const all = successRate(metrics, health)
+  parts.push(t('channelMonitorV2.history.filteredSuccessRateValue', { value: filtered }))
+  if (filtered !== all) parts.push(t('channelMonitorV2.history.allRequestSuccessRateValue', { value: all }))
+  const latency = metrics.ttft.avg_ms ?? metrics.ttft.p50_ms
+  if (latency != null) parts.push(t('channelMonitorV2.metrics.ttftValue', { value: formatMs(latency) }))
+  if (metrics.request_count > 0 && metrics.request_count < health.minimum_sample) parts.push(t('channelMonitorV2.history.smallSample'))
+  return parts.join(' · ')
 }
 
 onMounted(() => { void loadGroupRates() })
@@ -1306,7 +1101,21 @@ onMounted(() => { void loadGroupRates() })
 <style scoped>
 .channel-status-cards-page{min-width:0;max-width:100%;overflow-x:clip}
 .is-compact-shell .channel-monitor-cards-toolbar{padding-top:11px;padding-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
-.toolbar-title-group{flex:0 0 auto}
+.toolbar-title-group{flex:0 1 auto}
+.channel-monitor-cards-toolbar .pearl-service-actions{margin-inline-start:auto;max-width:100%;flex-wrap:wrap}
+.channel-monitor-cards-shell .pearl-service-filters{flex-wrap:wrap;row-gap:8px}
+.channel-monitor-cards-shell .pearl-service-filters :deep(.filter-menu){flex:1 0 7.25rem}
+.channel-monitor-cards-shell .pearl-service-filters :deep(.select-value){max-width:none}
+@media(max-width:760px){
+  .channel-monitor-cards-toolbar .pearl-service-actions{margin-inline-start:0;width:100%;justify-content:space-between}
+  .channel-monitor-cards-toolbar .pearl-service-actions :deep(.tabs){max-width:100%}
+  .channel-monitor-cards-toolbar .pearl-service-actions :deep(.tab){min-height:34px;padding:5px 8px!important}
+  .channel-monitor-cards-shell .pearl-service-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .channel-monitor-cards-shell .pearl-service-filters>*{min-width:0;width:100%}
+  .channel-monitor-cards-shell .pearl-service-filters>.btn{grid-column:1/-1;min-height:28px}
+  .channel-monitor-cards-shell .pearl-service-filters .tabs{grid-column:1/-1;justify-content:space-around}
+  .channel-monitor-cards-shell .pearl-service-filters .tabs+.hidden{display:none}
+}
 .global-chart-switch{display:inline-flex;align-items:center;height:36px;padding:3px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);gap:2px}
 .global-chart-btn{border:0;background:transparent;color:var(--muted);font-family:var(--font-mono);font-size:11px;font-weight:650;height:28px;padding:0 9px;border-radius:7px;cursor:pointer;transition:background-color .15s ease,color .15s ease}
 .global-chart-btn:hover{color:var(--text)}
@@ -1325,12 +1134,19 @@ onMounted(() => { void loadGroupRates() })
 .speed-probe-close:hover{color:var(--text);background:color-mix(in srgb,var(--border) 40%,transparent)}
 
 .monitor-overview-ribbon{border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow);overflow:hidden}
-.ribbon-metrics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.ribbon-metrics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.45fr)}
 .ribbon-metric-cell{display:flex;flex-direction:column;gap:2px;padding:13px 18px;min-width:0}
 .ribbon-metric-cell+.ribbon-metric-cell{border-left:1px solid var(--border)}
 .ribbon-metric-label{font-size:11px;color:var(--muted)}
 .ribbon-metric-value{font-family:var(--font-display);font-size:21px;font-weight:620;letter-spacing:-.03em;line-height:1.2;font-variant-numeric:tabular-nums lining-nums}
 .ribbon-metric-sub{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:960px){
+  .ribbon-metrics-grid .ribbon-metric-cell{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;padding:14px 18px}
+  .ribbon-metric-label{grid-column:1/-1}
+  .ribbon-metric-value{font-size:24px;white-space:nowrap}
+  .ribbon-metric-cell:last-child .ribbon-metric-sub{white-space:normal;text-align:right;text-wrap:balance}
+}
+@media(max-width:959px){.ribbon-metric-cell{padding:12px}.ribbon-metric-sub{white-space:normal}}
 .ribbon-health-bar{display:flex;height:4px;width:100%;background:var(--surface-soft);overflow:hidden}
 .ribbon-health-bar>span{display:block;height:100%;transition:width .35s ease}
 
@@ -1368,19 +1184,38 @@ a.unified-track-item:hover{text-decoration:underline}
 .unified-weather-line{margin:0;font-size:11.5px;line-height:1.35;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .monitor-history-legend{line-height:1.6;padding:10px 14px;border:1px solid var(--border);border-radius:11px;background:var(--surface-soft)}
+.monitor-legend-states{flex:1 1 auto;justify-content:space-between}
+.monitor-legend-states b{font-family:var(--font-mono);font-weight:600;color:var(--text)}
+.monitor-legend-toggle{margin-inline-start:auto}
+@media(min-width:1100px){.monitor-history-legend>div:first-child{column-gap:clamp(24px,5vw,88px)}}
+@media(max-width:760px){.monitor-legend-states{justify-content:flex-start}}
 .platform-section-header{display:flex;align-items:center;gap:10px;padding-inline:2px}
 .platform-icon-well{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;border:1px solid var(--border);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight)}
 .platform-section-title{margin:0;font-family:var(--font-display);font-size:14.5px;font-weight:620;letter-spacing:-.02em;color:var(--text)}
 .platform-count-pill{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 7px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .platform-section-rule{flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent)}
-.channel-status-cards-page .platform-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+.channel-status-cards-page .platform-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,355px),1fr));gap:16px}
 .pearl-monitor-card{position:relative;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--radius-panel,15px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow);overflow:hidden;min-width:0;transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease}
-.monitor-card-meta-row{flex-wrap:nowrap;overflow:hidden}
+.monitor-card-meta-row{flex-wrap:wrap}
+.monitor-card-identity h2{overflow-wrap:anywhere;white-space:normal}
+/* Cards in a single visual row share title, metadata, rates, telemetry and history tracks. */
+@supports (grid-template-rows:subgrid){
+  .platform-card-grid>article.pearl-monitor-card{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0}
+  .pearl-monitor-card .monitor-card-head{
+    display:grid;grid-row:span 2;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr) auto;
+    gap:4px 10px;align-items:start;
+  }
+  .monitor-card-head :is(.monitor-card-identity,.monitor-card-status-col){display:contents}
+  .monitor-card-head .monitor-card-meta-row{grid-area:2/1;margin:0;align-self:start}
+  .monitor-card-head .monitor-status-badge{grid-area:1/2;justify-self:end}
+  .monitor-card-head .monitor-window-tag{grid-area:2/2;place-self:start end}
+  .pearl-monitor-card .monitor-timeline-box{margin-top:0}
+}
 .pearl-monitor-card::before{content:'';position:absolute;inset:0 0 auto 0;height:2.5px;background:var(--border);opacity:.9}
 .pearl-monitor-card[data-status='healthy']::before{background:linear-gradient(90deg,#16a34a,#22c55e 70%,transparent)}
 .pearl-monitor-card[data-status='warning']::before{background:linear-gradient(90deg,#d97706,#f59e0b 70%,transparent)}
 .pearl-monitor-card[data-status='critical']::before{background:linear-gradient(90deg,#dc2626,#ef4444 70%,transparent)}
-.pearl-monitor-card[data-status='unknown']::before{background:linear-gradient(90deg,#9ca3af,transparent)}
+.pearl-monitor-card[data-status='unknown']::before{background:linear-gradient(90deg,#6592c4,transparent)}
 .pearl-monitor-card:hover{border-color:color-mix(in srgb,var(--accent) 34%,var(--border));transform:translateY(-2px);box-shadow:inset 0 1px 0 var(--glass-highlight),0 10px 26px -14px rgba(15,23,42,.18)}
 .monitor-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 13px}
 .pearl-monitor-card h2{font-family:var(--font-display);font-size:15.5px;font-weight:620;letter-spacing:-.02em}
@@ -1420,12 +1255,13 @@ a.unified-track-item:hover{text-decoration:underline}
 .monitor-status-healthy{border-color:color-mix(in srgb,var(--theme-success,#16a34a) 42%,transparent);background:color-mix(in srgb,var(--theme-success,#16a34a) 14%,transparent);color:var(--theme-success,#15803d)}
 .monitor-status-warning{border-color:color-mix(in srgb,var(--theme-warning,#d97706) 46%,transparent);background:color-mix(in srgb,var(--theme-warning,#d97706) 15%,transparent);color:var(--theme-warning,#b45309)}
 .monitor-status-critical{border-color:color-mix(in srgb,var(--theme-danger,#dc2626) 48%,transparent);background:color-mix(in srgb,var(--theme-danger,#dc2626) 15%,transparent);color:var(--theme-danger,#b91c1c)}
-.monitor-status-unknown{border-color:var(--theme-border,#e5e7eb);background:var(--theme-surface-soft,#f9fafb);color:var(--theme-text-muted,#6b7280)}
+.monitor-status-unknown{color:var(--info,#447bb4);border-color:color-mix(in srgb,currentColor 26%,transparent);background:color-mix(in srgb,currentColor 7%,transparent)}
+.monitor-pending-band{height:1.75rem;display:grid;place-items:center;border-radius:5px;font-size:11px;letter-spacing:.04em;color:var(--muted);background:repeating-linear-gradient(125deg,transparent 0 5px,color-mix(in srgb,#6592c4 9%,transparent) 5px 7px)}
 .monitor-value-healthy{color:var(--theme-success,#16a34a)}
 .monitor-value-warning{color:var(--theme-warning,#d97706)}
 .monitor-value-critical{color:var(--theme-danger,#dc2626)}
 .monitor-value-unknown{color:var(--theme-text-muted,#6b7280)}
-.health-healthy{background:#22c55e}.health-warning{background:#f59e0b}.health-critical{background:#ef4444}.health-unknown{background:#9ca3af}
+.health-healthy{background:#22c55e}.health-warning{background:#f59e0b}.health-critical{background:#ef4444}.health-unknown{background:#6592c4}
 .metric-label{color:var(--muted);font-size:10.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .metric-value{margin-top:.15rem;color:var(--text);font-family:var(--font-mono);font-size:12.5px;font-weight:600;line-height:1.25rem;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .timeline-grid{display:grid;grid-template-columns:repeat(var(--timeline-count,18),minmax(0,1fr));gap:.2rem;height:1.75rem}
@@ -1435,9 +1271,7 @@ a.unified-track-item:hover{text-decoration:underline}
 .timeline-bar:not(.health-unknown){animation:timeline-rise 800ms ease-in-out both;animation-delay:calc(var(--timeline-index) * 22ms + var(--timeline-phase,0ms))}
 .monitor-card:nth-child(3n+2){--timeline-phase:70ms}
 .monitor-card:nth-child(3n){--timeline-phase:140ms}
-.timeline-bar.is-carry-forward{opacity:.48;filter:saturate(.82)}
-.timeline-bar.health-unknown{background:#9ca3af;opacity:.55}
-.monitor-status-badge.is-last-known{opacity:.86}
+.timeline-bar.health-unknown{background:#6592c4;opacity:.55}
 
 /* 真身验钞机弹窗 */
 .verify-modal-backdrop{position:fixed;inset:0;z-index:110;display:grid;place-items:center;padding:18px;background:rgba(2,6,23,.65);backdrop-filter:blur(8px)}
@@ -1456,8 +1290,6 @@ a.unified-track-item:hover{text-decoration:underline}
 .verify-metric-box>span{font-size:11px;color:var(--muted)}
 .verify-metric-box>strong{font-family:var(--font-mono);font-size:18px;font-weight:700;color:var(--text)}
 .verify-metric-box>small{font-size:10.5px;color:var(--muted)}
-.verify-modal-footnote{margin:0;font-size:11px;line-height:1.5;color:var(--muted)}
-.oh-public-monitor{max-width:1440px;margin:0 auto;padding:18px clamp(14px,3vw,28px) 44px}
 .guest-monitor-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 26%,var(--border));background:color-mix(in srgb,var(--accent) 6%,var(--surface));font-size:12px;color:var(--text)}
 .guest-monitor-copy{display:inline-flex;align-items:center;gap:8px;min-width:0;line-height:1.45}
 .guest-monitor-actions{display:inline-flex;align-items:center;gap:8px;flex-shrink:0}
@@ -1466,6 +1298,8 @@ a.unified-track-item:hover{text-decoration:underline}
 @keyframes timeline-rise{0%{transform:scaleY(.3)}40%{transform:scaleY(1)}65%{transform:scaleY(.65)}100%{transform:scaleY(1)}}
 @media(max-width:760px){
   .ribbon-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ribbon-metric-value{font-size:clamp(16px,4.8vw,21px)}
+  .ribbon-metric-cell:last-child .ribbon-metric-value{font-size:clamp(14px,4vw,20px)}
   .ribbon-metric-cell:nth-child(3){border-left:0}
   .ribbon-metric-cell:nth-child(n+3){border-top:1px solid var(--border)}
   .verify-metrics-grid{grid-template-columns:1fr}

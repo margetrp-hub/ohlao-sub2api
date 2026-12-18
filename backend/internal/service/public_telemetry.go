@@ -69,9 +69,9 @@ type PublicTelemetryProviderRadar struct {
 	AvgTTFTMs           int     `json:"avg_ttft_ms"`
 	AvgTPS              float64 `json:"avg_tps"`
 	CacheHitRate        float64 `json:"cache_hit_rate"`
-	SampleCount         int64   `json:"sample_count"`
-	ErrorCount          int64   `json:"error_count"`
-	UpstreamErrorCount  int64   `json:"upstream_error_count"`
+	SampleCount         int64   `json:"-"`
+	ErrorCount          int64   `json:"-"`
+	UpstreamErrorCount  int64   `json:"-"`
 	BlameVerdict        string  `json:"blame_verdict"` // both_healthy | official_issue_routed | official_issue_impacted | local_degraded | idle
 	WeatherCode         string  `json:"weather_code"`  // sunny | breeze | cloudy | storm | calm
 	WeatherSummary      string  `json:"weather_summary"`
@@ -80,9 +80,9 @@ type PublicTelemetryProviderRadar struct {
 
 // PublicTelemetryVerification 协议硬特征被动验真报告。
 type PublicTelemetryVerification struct {
-	SampleCount        int64   `json:"sample_count"`
-	CheckedCount       int64   `json:"checked_count"`
-	MismatchCount      int64   `json:"mismatch_count"`
+	SampleCount        int64   `json:"-"`
+	CheckedCount       int64   `json:"-"`
+	MismatchCount      int64   `json:"-"`
 	ModelMatchRate     float64 `json:"model_match_rate"`
 	CacheHitRate       float64 `json:"cache_hit_rate"`
 	UltraFastRate      float64 `json:"ultrafast_rate"`
@@ -97,7 +97,7 @@ type PublicTelemetryVerification struct {
 type PublicTelemetryGroupLastKnown struct {
 	LastActiveAt  string  `json:"last_active_at"`
 	SuccessRate   float64 `json:"success_rate"`
-	SampleCount   int64   `json:"sample_count"`
+	SampleCount   int64   `json:"-"`
 	AvgTTFTMs     int     `json:"avg_ttft_ms"`
 	AvgDurationMs int     `json:"avg_duration_ms"`
 	AvgTPS        float64 `json:"avg_tps"`
@@ -107,26 +107,29 @@ type PublicTelemetryGroupLastKnown struct {
 
 // PublicTelemetryOverview /api/v1/public/telemetry/overview 响应体。
 type PublicTelemetryOverview struct {
+	// Calculated before removing the per-provider weights from public JSON.
+	SuccessRate       *float64                                 `json:"success_rate,omitempty"`
 	GeneratedAt       string                                   `json:"generated_at"`
 	HealthState       string                                   `json:"health_state"` // healthy | degraded | outage
-	ActivePoolCount   int                                      `json:"active_pool_count"`
+	ActivePoolCount   int                                      `json:"-"`
 	WindowMinutes     int                                      `json:"window_minutes"`
-	Cumulative        PublicTelemetryCumulative                `json:"cumulative"`
+	Cumulative        PublicTelemetryCumulative                `json:"-"`
 	Providers         []PublicTelemetryProviderRadar           `json:"providers"`
 	Verification      map[string]PublicTelemetryVerification   `json:"verification"`
 	GroupVerification map[string]PublicTelemetryVerification   `json:"group_verification"`
-	GroupLastKnown    map[string]PublicTelemetryGroupLastKnown `json:"group_last_known"`
+	GroupLastKnown    map[string]PublicTelemetryGroupLastKnown `json:"-"`
 }
 
 // PublicTelemetryHub 负责全站公开 SSE 实时广播与环形历史缓冲。
 type PublicTelemetryHub struct {
-	mu         sync.RWMutex
-	clients    map[chan PublicTelemetryTick]struct{}
-	history    []PublicTelemetryTick
-	maxClients int
-	historyCap int
-	seq        atomic.Int64
-	seeded     atomic.Bool
+	mu            sync.RWMutex
+	clients       map[chan PublicTelemetryTick]struct{}
+	history       []PublicTelemetryTick
+	maxClients    int
+	healthStreams int
+	historyCap    int
+	seq           atomic.Int64
+	seeded        atomic.Bool
 }
 
 var defaultPublicTelemetryHub = NewPublicTelemetryHub(publicTelemetryMaxSSEClients, publicTelemetryHistoryCapacity)
@@ -277,13 +280,31 @@ func (h *PublicTelemetryHub) HistoryCount() int {
 	return n
 }
 
+// ReserveHealthStream shares the SSE capacity without subscribing to usage events.
+func (h *PublicTelemetryHub) ReserveHealthStream() (release func(), ok bool) {
+	if h == nil {
+		return nil, false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.clients)+h.healthStreams >= h.maxClients {
+		return nil, false
+	}
+	h.healthStreams++
+	return sync.OnceFunc(func() {
+		h.mu.Lock()
+		h.healthStreams--
+		h.mu.Unlock()
+	}), true
+}
+
 // Subscribe 注册一个新的 SSE 客户端，返回当前历史快照与事件通道。
 func (h *PublicTelemetryHub) Subscribe() (snapshot []PublicTelemetryTick, ch chan PublicTelemetryTick, unsubscribe func(), ok bool) {
 	if h == nil {
 		return nil, nil, func() {}, false
 	}
 	h.mu.Lock()
-	if len(h.clients) >= h.maxClients {
+	if len(h.clients)+h.healthStreams >= h.maxClients {
 		h.mu.Unlock()
 		return nil, nil, func() {}, false
 	}
@@ -852,7 +873,9 @@ func (s *PublicTelemetryService) computeOverview(ctx context.Context) (*PublicTe
 		if !ok && k == "other" {
 			continue
 		}
-		verOut[k] = finalizeVerification(row)
+		if publicVerificationReady(row) {
+			verOut[k] = finalizeVerification(row)
+		}
 		overallRaw.SampleCount += row.SampleCount
 		overallRaw.CheckedCount += row.CheckedCount
 		overallRaw.MismatchCount += row.MismatchCount
@@ -864,17 +887,30 @@ func (s *PublicTelemetryService) computeOverview(ctx context.Context) (*PublicTe
 		overallRaw.OutputTokensSum += row.OutputTokensSum
 		overallRaw.DurationMsSum += row.DurationMsSum
 	}
-	verOut["overall"] = finalizeVerification(overallRaw)
+	if publicVerificationReady(overallRaw) {
+		verOut["overall"] = finalizeVerification(overallRaw)
+	}
 
 	groupVerOut := make(map[string]PublicTelemetryVerification, len(verByGroup))
 	for gid, row := range verByGroup {
-		if gid <= 0 {
+		if gid <= 0 || !publicVerificationReady(row) {
 			continue
 		}
 		groupVerOut[fmt.Sprintf("%d", gid)] = finalizeVerification(row)
 	}
 
+	var successRate *float64
+	var weighted, weight float64
+	for _, radar := range radars {
+		weighted += radar.LocalSuccessRate * float64(radar.SampleCount)
+		weight += float64(radar.SampleCount)
+	}
+	if weight > 0 {
+		rate := round1(weighted / weight)
+		successRate = &rate
+	}
 	return &PublicTelemetryOverview{
+		SuccessRate:       successRate,
 		GeneratedAt:       now.Format(time.RFC3339),
 		HealthState:       healthState,
 		ActivePoolCount:   activePools,
@@ -1374,6 +1410,12 @@ func mergeVerificationRaw(a, b verificationRawRow) verificationRawRow {
 	a.OutputTokensSum += b.OutputTokensSum
 	a.DurationMsSum += b.DurationMsSum
 	return a
+}
+
+// Small cohorts expose individual outcomes through percentages. Unchecked
+// responses do not establish that a model matches its declaration.
+func publicVerificationReady(r verificationRawRow) bool {
+	return r.CheckedCount >= DefaultChannelMonitorV2HealthThresholds().MinimumSample
 }
 
 func finalizeVerification(r verificationRawRow) PublicTelemetryVerification {
