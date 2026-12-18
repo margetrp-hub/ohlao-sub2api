@@ -122,14 +122,14 @@ describe('Pearl usage analytics real accounting', () => {
     expect(admin.findAll('.metric-cost .animated-number-accessible').map(item => item.text())).toEqual(['—', '—'])
   })
 
-  it('shows powers of ten only for large or otherwise invisible nonzero admin amounts', async () => {
+  it('abbreviates admin amounts with K/M/B while preserving cents, tiny charges and exact details', async () => {
     const values = { ...stats, total_actual_cost: 1000, total_account_cost: 0.00000001234, total_cost: 7819.0574 }
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     try {
       const wrapper = mount(PearlUsageMetrics, { attachTo: document.body, props: { stats: values, admin: true } })
       const amounts = () => wrapper.findAll('.metric-primary .animated-number-content').map(el => el.text().replace(/\s/g, ''))
       await flushPromises()
-      expect(amounts()).toEqual(['$1.0000×10³', '$1.2340×10⁻⁸', '$7.8191×10³'])
+      expect(amounts()).toEqual(['$1K', '$0.00000001234', '$7.82K'])
       const original = ['$1,000', '$0.00000001234', '$7,819.0574']
       expect(wrapper.findAll('.metric-primary .animated-number').map(el => el.attributes('title'))).toEqual(original)
       expect(wrapper.findAll('.metric-primary .animated-number-accessible').map(el => el.text())).toEqual(original)
@@ -137,6 +137,10 @@ describe('Pearl usage analytics real accounting', () => {
       await trigger.trigger('click')
       await vi.waitFor(() => expect(Array.from(document.querySelectorAll('.cost-definitions strong'), el => el.textContent)).toEqual(original))
       await trigger.trigger('keydown', { key: 'Escape' })
+      await wrapper.setProps({ stats: { ...stats, total_actual_cost: 689.2471, total_account_cost: 953.24339081, total_cost: 7819.0574 } })
+      expect(amounts()).toEqual(['$689.2471', '$953.2434', '$7.82K'])
+      await wrapper.setProps({ stats: { ...stats, total_actual_cost: 1250000, total_account_cost: 2000000000, total_cost: 1000 } })
+      expect(amounts()).toEqual(['$1.25M', '$2B', '$1K'])
       await wrapper.setProps({ stats: { ...stats, total_actual_cost: 999.9999, total_account_cost: 0, total_cost: 0.00005 } })
       expect(amounts()).toEqual(['$999.9999', '$0.0000', '$0.0001'])
       await wrapper.setProps({ stats: null })

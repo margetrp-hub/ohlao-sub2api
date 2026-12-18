@@ -21,11 +21,6 @@ const rate = computed(() => cacheHitRate(props.stats?.total_input_tokens, props.
 const accountCost = computed(() => props.admin && props.stats && 'total_account_cost' in props.stats ? finiteNumber(props.stats.total_account_cost) ?? NaN : NaN)
 const spend = computed(() => metric('total_actual_cost'))
 const standardCost = computed(() => metric('total_cost'))
-// Keep ordinary USD values readable, including the smallest amount that rounds up at four decimals.
-function scientificCost(value: number) {
-  const amount = Math.abs(value)
-  return props.admin && Number.isFinite(amount) && (amount >= 1000 || (amount > 0 && amount < 0.00005))
-}
 const exactAmount = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 17 })
 const costDefinitions = computed(() => [
   { label: t('usage.userBilled'), hint: t('usage.spendHint'), value: spend.value },
@@ -58,16 +53,16 @@ const avgTokensPerReq = computed(() => {
             <dl class="cost-definitions">
               <div v-for="item in costDefinitions" :key="item.label">
                 <dt>{{ item.label }}</dt>
-                <dd><strong v-if="scientificCost(item.value)">${{ exactAmount.format(item.value) }}</strong>{{ item.hint }}</dd>
+                <dd><strong v-if="Number.isFinite(item.value)">${{ exactAmount.format(item.value) }}</strong>{{ item.hint }}</dd>
               </div>
             </dl>
             <p class="pearl-usage-popover-note">{{ t('usage.upstreamChargeHint') }}</p>
           </UsageMetricPopover>
         </span>
-        <strong class="metric-value"><PearlAnimatedNumber :value="spend" :scientific="scientificCost(spend)" :precision="4" prefix="$" :duration="560" /></strong>
+        <strong class="metric-value"><PearlAnimatedNumber :value="spend" :compact="admin" :precision="4" prefix="$" :duration="560" /></strong>
         <dl v-if="admin" class="metric-cost">
-          <div><dt>{{ t('usage.accountCostShort') }}</dt><dd><PearlAnimatedNumber :value="accountCost" :scientific="scientificCost(accountCost)" :precision="4" prefix="$" :duration="560" /></dd></div>
-          <div><dt>{{ t('usage.standardCostShort') }}</dt><dd><PearlAnimatedNumber :value="standardCost" :scientific="scientificCost(standardCost)" :precision="4" prefix="$" :duration="560" /></dd></div>
+          <div><dt>{{ t('usage.accountCostShort') }}</dt><dd><PearlAnimatedNumber :value="accountCost" compact :precision="4" prefix="$" :duration="560" /></dd></div>
+          <div><dt>{{ t('usage.standardCostShort') }}</dt><dd><PearlAnimatedNumber :value="standardCost" compact :precision="4" prefix="$" :duration="560" /></dd></div>
         </dl>
         <span v-else class="metric-sub">{{ avgCostPerReq !== null ? `均次 $${avgCostPerReq.toFixed(4)} / req` : '当前周期消费 · USD' }}</span>
       </div>
