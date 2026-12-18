@@ -203,8 +203,8 @@ const mainHref = (href: string) =>
         <span v-else class="oh-sub-brand-mark" aria-hidden="true">{{ name.slice(0, 1).toUpperCase() }}</span>
         <span class="oh-sub-brand-name">{{ name }}</span>
       </RouterLink>
-      <a v-else-if="isLegacyMainHost()" :href="mainHref('/')" class="gate-word"><i aria-hidden="true" />OH LAO AI<span>.</span></a>
-      <RouterLink v-else to="/" class="gate-word" @click="menu = false"><i aria-hidden="true" />OH LAO AI<span>.</span></RouterLink>
+      <a v-else-if="isLegacyMainHost()" :href="mainHref('/')" class="gate-word">OH LAO AI<span>.</span></a>
+      <RouterLink v-else to="/" class="gate-word" @click="menu = false">OH LAO AI<span>.</span></RouterLink>
       <nav :class="[isSubsite ? 'oh-sub-nav' : 'oh-site-nav', { 'is-open': menu }]" :aria-label="isZh ? '主导航' : 'Navigation'">
         <template v-for="link in navigation" :key="link.href">
           <a

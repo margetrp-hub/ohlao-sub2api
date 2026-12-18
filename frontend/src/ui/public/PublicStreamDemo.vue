@@ -4,6 +4,7 @@ import { ArrowUpRight, CodeXml, Image, MessageCircle, Pause, Play, RotateCcw, Vi
 import PublicCopy from './PublicCopy.vue'
 
 const props = defineProps<{ zh: boolean; apiBase: string }>()
+const emit = defineEmits<{ select: [] }>()
 const demos = [
   { id: 'code', icon: CodeXml, title: ['AI 编程', 'Code'], link: '/docs?page=codex', cta: ['接入 Codex', 'Set up Codex'], prompt: ['用 Python 写一个流式对话，边生成边打印。', 'Write a Python script that prints the reply as it streams.'] },
   { id: 'chat', icon: MessageCircle, title: ['AI 对话', 'Chat'], link: '/docs?page=chat-completions', cta: ['对话接口', 'Chat API'], prompt: ['为什么流式回复看起来更快？用生活里的例子讲讲。', 'Why do streaming replies feel faster? Give me an everyday example.'] },
@@ -82,6 +83,7 @@ function restart() {
   syncPlayback()
 }
 function select(i: number) {
+  if (selected.value !== i) emit('select')
   selected.value = i
   restart()
 }

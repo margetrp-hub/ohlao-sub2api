@@ -8,6 +8,8 @@ import {
   Braces,
   SquareTerminal,
   ArrowDown,
+  Pause,
+  Play,
   ShieldCheck,
   Download,
   X,
@@ -22,7 +24,8 @@ import PublicCopy from './PublicCopy.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import PaperGrid from './PaperGrid.vue'
 import PublicStreamDemo from './PublicStreamDemo.vue'
-import PublicGatewayOverview from './PublicGatewayOverview.vue'
+import HomeProviderMarks from './HomeProviderMarks.vue'
+import PublicHomeChapters from './PublicHomeChapters.vue'
 import { assistantDownloads } from './docGuides'
 import './public-site.css'
 import './main-landing.css'
@@ -102,6 +105,8 @@ const instructions = [
 ]
 const landing = ref<HTMLElement>()
 const workbench = ref<HTMLElement>()
+const marqueePaused = ref(false)
+const demoChange = ref(0)
 let lastFlip = 0
 let lastWheel = 0
 let distance = 0
@@ -142,7 +147,6 @@ onMounted(() => window.addEventListener('wheel', flipPage, { passive: false }))
 onBeforeUnmount(() => window.removeEventListener('wheel', flipPage))
 const downloads = ref<HTMLDialogElement>()
 const systems = ['Windows x64', 'macOS Apple Silicon', 'macOS Intel']
-const providers = [['claude', 'Claude'], ['gpt', 'OpenAI'], ['gemini', 'Gemini'], ['grok', 'Grok'], ['deepseek', 'DeepSeek'], ['kimi', 'Kimi']]
 const selected = ref(0)
 const client = computed(() => clients[selected.value])
 const fields = computed(() => [
@@ -179,6 +183,19 @@ onMounted(async () => {
   }
   if (isSubsite.value && homeTheme.value === 'custom' && safeCustomUrl.value) {
     window.location.replace(safeCustomUrl.value)
+    return
+  }
+  // The initial navigation finishes before the app mounts. Resolve old homepage links after layout.
+  const hash = window.location.hash
+  if (hash && landing.value) {
+    const target = document.getElementById(hash.slice(1))
+    if (!target || !landing.value.contains(target)) return
+    await document.fonts.ready
+    requestAnimationFrame(() => {
+      if (!target.isConnected || location.hash !== hash) return
+      const header = document.querySelector('.gateway-bar')?.getBoundingClientRect().height ?? 0
+      window.scrollTo({ top: target.getBoundingClientRect().top + scrollY - header, behavior: 'instant' })
+    })
   }
 })
 </script>
@@ -237,7 +254,10 @@ onMounted(async () => {
         <div class="home-pitch">
           <div class="home-lead">
             <p class="sh-kicker">{{ zh ? '多模型 API 网关' : 'Multi-model API gateway' }}</p>
-            <h1>{{ zh ? '一个接口，' : 'One API.' }}<br>{{ zh ? '接入主流模型' : 'Leading models' }}<em>{{ zh ? '。' : '.' }}</em></h1>
+            <h1 :key="locale">
+              <span>{{ zh ? '一个接口，' : 'One API.' }}</span>
+              <span>{{ zh ? '接入' : 'Leading ' }}<span class="home-ink">{{ zh ? '主流模型' : 'models' }}<svg aria-hidden="true" viewBox="0 0 256 14" preserveAspectRatio="none"><path d="M2 11Q84 0 169 4T254 9Q148 3 2 13Z" /></svg></span><em :key="demoChange">{{ zh ? '。' : '.' }}</em></span>
+            </h1>
             <p class="sh-lead">{{ zh ? '用一把 API 密钥连接 GPT、Claude 和 Gemini，在熟悉的工具里写代码、对话、生成图像和视频。' : 'Connect GPT, Claude and Gemini with one API key. Write code, chat and create images or video in your own tools.' }}</p>
             <div class="sh-cta-row">
               <RouterLink class="oh-site-button" to="/keys">{{ zh ? (isAuthenticated ? '管理 API 密钥' : '创建 API 密钥') : 'API keys' }}<ArrowRight :size="17" /></RouterLink>
@@ -245,11 +265,18 @@ onMounted(async () => {
             </div>
             <div class="home-endpoint"><code>{{ apiBase }}/v1</code><PublicCopy compact label="Base URL" :value="apiBase + '/v1'" /></div>
           </div>
-          <PublicStreamDemo :zh="zh" :api-base="apiBase" />
+          <PublicStreamDemo :zh="zh" :api-base="apiBase" @select="demoChange++" />
         </div>
-        <RouterLink class="home-providers" to="/catalog" :aria-label="zh ? '浏览全部模型' : 'View all models'">
-          <span v-for="[id, name] in providers" :key="id"><ModelIcon :model="id" size="1.3em" />{{ name }}</span>
-        </RouterLink>
+        <div class="home-providers">
+          <RouterLink class="provider-track" to="/catalog" draggable="false" :aria-label="zh ? '浏览全部模型' : 'View all models'">
+            <div v-for="copy in 2" :key="copy" class="provider-group" :class="{ paused: marqueePaused }" :aria-hidden="copy === 2">
+              <HomeProviderMarks :copy="copy" />
+            </div>
+          </RouterLink>
+          <button type="button" :aria-label="marqueePaused ? (zh ? '继续滚动模型' : 'Resume model carousel') : (zh ? '暂停滚动模型' : 'Pause model carousel')" @click="marqueePaused = !marqueePaused">
+            <Play v-if="marqueePaused" :size="15" /><Pause v-else :size="15" />
+          </button>
+        </div>
         <button type="button" class="home-next" @click="workbench?.scrollIntoView({ behavior: 'auto' })">{{ zh ? '向下滚动' : 'Scroll to explore' }} <ArrowDown :size="14" /></button>
       </section>
       <div id="tools" ref="workbench" class="sh-stage">
@@ -299,7 +326,7 @@ onMounted(async () => {
           <footer><span><ShieldCheck :size="16" />{{ zh ? '请将密钥保存在本机。' : 'Store your key locally.' }}</span><RouterLink :to="'/docs?page=' + client.id">{{ client.name }} {{ zh ? '接入指南' : 'guide' }}<ArrowRight :size="15" /></RouterLink></footer>
         </section>
       </div>
-      <PublicGatewayOverview v-if="!isSubsite" :zh="zh" />
+      <PublicHomeChapters v-if="!isSubsite" :zh="zh" :authenticated="isAuthenticated" />
       <section v-else class="sh-steps">
         <div><p class="sh-kicker">{{ zh ? '第一次调用' : 'Your first request' }}</p>
           <h2>{{ zh ? '从选模型到收到回复' : 'From model to reply' }}</h2>
