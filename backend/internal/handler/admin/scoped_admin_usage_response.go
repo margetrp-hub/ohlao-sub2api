@@ -8,7 +8,7 @@ import (
 )
 
 // scopedAdminUsageLogResponse 仅公开该次请求的用量、计费快照和请求元数据。
-// 关联资源只返回 ID；新增通用 DTO 字段不会自动获得受限密钥的读取权限。
+// 上游账号、渠道及调度关联标识仅完整管理员可读；新增通用 DTO 字段不会自动获得受限密钥的读取权限。
 func scopedAdminUsageLogResponse(record *service.UsageLog) gin.H {
 	if record == nil {
 		return nil
@@ -21,7 +21,6 @@ func scopedAdminUsageLogResponse(record *service.UsageLog) gin.H {
 		"id":                           usage.ID,
 		"user_id":                      usage.UserID,
 		"api_key_id":                   usage.APIKeyID,
-		"account_id":                   usage.AccountID,
 		"request_id":                   usage.RequestID,
 		"model":                        usage.Model,
 		"service_tier":                 usage.ServiceTier,
@@ -72,9 +71,7 @@ func scopedAdminUsageLogResponse(record *service.UsageLog) gin.H {
 		"upstream_reasoning_effort":    usage.UpstreamReasoningEffort,
 		"upstream_response_model":      usage.UpstreamResponseModel,
 		"upstream_model_mismatch":      usage.UpstreamModelMismatch,
-		"channel_id":                   usage.ChannelID,
 		"model_mapping_chain":          usage.ModelMappingChain,
-		"upstream_request_id":          usage.UpstreamRequestID,
 		"billing_tier":                 usage.BillingTier,
 		"account_rate_multiplier":      usage.AccountRateMultiplier,
 		"account_stats_cost":           usage.AccountStatsCost,

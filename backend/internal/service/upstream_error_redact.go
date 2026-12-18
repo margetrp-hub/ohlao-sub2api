@@ -9,6 +9,17 @@ import (
 
 const maxClientUpstreamErrorBytes = 512
 
+// A relay can include routing metadata in text or nested JSON errors. Keep
+// the complete diagnostic in ops, but don't echo an account trail to clients.
+var upstreamRoutingDiagnostic = regexp.MustCompile(`(?i)\b(?:(?:(?:upstream|previous|selected|bound|from|to|sticky)[_ -]?)?account[_ -]?(?:ids?|name)|(?:account[_ -]?)?switch[_ -]?count|attempt[_ -]?accounts|scheduling[_ -]?trace|upstream[_ -]?errors|sticky[_ -]?(?:hit|reason))\b["'\s]*[:=#]|\baccount\s*#\s*[0-9]+|(?:上游账号|上游账户|切换账号|换号)[：:#\s]*[0-9]+`)
+
+func hideUpstreamRoutingDiagnostic(raw, fallback string) string {
+	if upstreamRoutingDiagnostic.MatchString(raw) {
+		return fallback
+	}
+	return raw
+}
+
 var allowedPublicUpstreamDocHosts = map[string]struct{}{
 	"platform.openai.com":  {},
 	"help.openai.com":      {},
@@ -42,7 +53,7 @@ func RedactUpstreamErrorForClient(message string) string {
 	if trimmed == "" {
 		return ""
 	}
-	cleaned := SanitizeUpstreamErrorMessage(trimmed)
+	cleaned := SanitizeUpstreamErrorMessage(hideUpstreamRoutingDiagnostic(trimmed, "Upstream request failed"))
 
 	cleaned = upstreamURLPattern.ReplaceAllStringFunc(cleaned, func(raw string) string {
 		trimmedURL := strings.TrimRight(raw, ".,;:!?")

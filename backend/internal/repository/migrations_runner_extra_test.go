@@ -94,6 +94,15 @@ func TestIsMigrationChecksumCompatible_AdditionalCases(t *testing.T) {
 	require.True(t, isMigrationChecksumCompatible(name, accepted, rule.fileChecksum))
 }
 
+func TestAffinityMigrationOnlyAcceptsPublishedLineEndings(t *testing.T) {
+	const name = "282_usage_log_scheduling_trace.sql"
+	const lf = "6428113da3d3ea618ea1f36b1b2387666a7c72a9dbcdec17c720342fd1172073"
+	const crlf = "f21f463b67531819a3a4f8bf41f16a89a52a51c47072440194386a942dd958a3"
+	require.True(t, isMigrationChecksumCompatible(name, crlf, lf))
+	require.False(t, isMigrationChecksumCompatible(name, "unknown", lf))
+	require.False(t, isMigrationChecksumCompatible(name, crlf, "unknown"))
+}
+
 func TestMigrationChecksumCompatibilityRules_CoverEditedUpgradeCompatibilityMigrations(t *testing.T) {
 	for _, name := range []string{
 		"109_auth_identity_compat_backfill.sql",

@@ -26,6 +26,7 @@ type openAISessionRootFields struct {
 	response           gjson.Result
 	promptCacheKey     gjson.Result
 	previousResponseID gjson.Result
+	clientMetadata     gjson.Result
 	model              gjson.Result
 	tools              gjson.Result
 	functions          gjson.Result
@@ -75,8 +76,9 @@ func scanOpenAISessionRootFields(body []byte) (fields openAISessionRootFields, d
 		instructionsBit
 		messagesBit
 		inputBit
+		metadataBit
 		allSessionRootBits = typeBit | responseBit | promptCacheKeyBit | previousResponseIDBit |
-			modelBit | toolsBit | functionsBit | instructionsBit | messagesBit | inputBit
+			modelBit | toolsBit | functionsBit | instructionsBit | messagesBit | inputBit | metadataBit
 	)
 
 	var seen uint16
@@ -107,6 +109,11 @@ func scanOpenAISessionRootFields(body []byte) (fields openAISessionRootFields, d
 			if seen&promptCacheKeyBit == 0 {
 				fields.promptCacheKey = value
 				seen |= promptCacheKeyBit
+			}
+		case "client_metadata":
+			if seen&metadataBit == 0 {
+				fields.clientMetadata = value
+				seen |= metadataBit
 			}
 		case "previous_response_id":
 			if seen&previousResponseIDBit == 0 {
@@ -285,14 +292,20 @@ func writeOpenAIContentSessionSeedFromFields(w io.Writer, fields openAISessionRo
 // deriveOpenAIBodySessionHashes 在单遍零拷贝顶层扫描中提取显式 body 会话键或流式计算内容兜底哈希，
 // 与 explicitOpenAIRequestSessionID + deriveOpenAIContentSessionSeed + deriveOpenAISessionHashes 字节等价。
 func deriveOpenAIBodySessionHashes(body []byte, isGrok bool) (currentHash string, legacyHash string) {
+	currentHash, legacyHash, _ = deriveOpenAIBodySessionWithSource(body, isGrok, nil)
+	return currentHash, legacyHash
+}
+
+func deriveOpenAIBodySessionWithSource(body []byte, isGrok bool, threadHint func(gjson.Result) string) (currentHash, legacyHash, source string) {
 	fields, directRoot, ok := scanOpenAISessionRootFields(body)
 	if !ok {
-		return "", ""
+		return "", "", "none"
 	}
 	lowerModel := strings.ToLower(strings.TrimSpace(fields.model.String()))
 
 	// 1. 显式 prompt_cache_key（兼容 WS response.* 包装信封）；仅在无非空白前导字节时生效，与 openAIRequestPayloadView 一致。
 	var explicitID string
+	source = "prompt_cache_key"
 	if directRoot {
 		eventType := strings.ToLower(strings.TrimSpace(fields.eventType.String()))
 		if strings.HasPrefix(eventType, "response.") && fields.response.Exists() && fields.response.IsObject() {
@@ -306,7 +319,17 @@ func deriveOpenAIBodySessionHashes(body []byte, isGrok bool) (currentHash string
 	if explicitID == "" && isGrok {
 		if prevID := strings.TrimSpace(fields.previousResponseID.String()); prevID != "" &&
 			ClassifyOpenAIPreviousResponseIDKind(prevID) == OpenAIPreviousResponseIDKindResponseID {
+			source = "previous_response_id"
 			explicitID = "grok-prev-resp:" + prevID
+		}
+	}
+
+	// A stable thread can survive a rewritten system prefix or compacted history.
+	// Explicit headers and the client cache key retain precedence.
+	if explicitID == "" && !isGrok && directRoot && threadHint != nil {
+		if thread := threadHint(fields.clientMetadata); thread != "" {
+			explicitID = "codex-thread:v1:" + thread
+			source = "thread"
 		}
 	}
 
@@ -314,7 +337,8 @@ func deriveOpenAIBodySessionHashes(body []byte, isGrok bool) (currentHash string
 		if isGrok {
 			explicitID = grokStickyAffinitySeedWithModel(explicitID, lowerModel)
 		}
-		return deriveOpenAISessionHashes(explicitID)
+		currentHash, legacyHash = deriveOpenAISessionHashes(explicitID)
+		return
 	}
 
 	// 3. 内容兜底：直接流式写入 xxhash + sha256，避免对大内联图片做 Unmarshal/Marshal 与大串拼接。
@@ -329,17 +353,18 @@ func deriveOpenAIBodySessionHashes(body []byte, isGrok bool) (currentHash string
 	if !streamOK {
 		seed := deriveOpenAIContentSessionSeedFallbackFromFields(fields)
 		if seed == "" {
-			return "", ""
+			return "", "", "none"
 		}
 		if isGrok {
 			seed = grokStickyAffinitySeedWithModel(seed, lowerModel)
 		}
-		return deriveOpenAISessionHashes(seed)
+		currentHash, legacyHash = deriveOpenAISessionHashes(seed)
+		return currentHash, legacyHash, "content"
 	}
 	if !wrote {
-		return "", ""
+		return "", "", "none"
 	}
-	return fmt.Sprintf("%016x", xxh.Sum64()), hex.EncodeToString(sh.Sum(nil))
+	return fmt.Sprintf("%016x", xxh.Sum64()), hex.EncodeToString(sh.Sum(nil)), "content"
 }
 
 func grokStickyAffinitySeedWithModel(sessionID, lowerModel string) string {

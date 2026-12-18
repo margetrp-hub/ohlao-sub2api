@@ -88,6 +88,7 @@ func newUserUsageRequestTypeTestRouter(repo *userUsageRepoCapture) *gin.Engine {
 		c.Next()
 	})
 	router.GET("/usage", handler.List)
+	router.GET("/usage/:id", handler.GetByID)
 	router.GET("/usage/stats", handler.Stats)
 	router.GET("/usage/dashboard/models", handler.DashboardModels)
 	router.GET("/usage/dashboard/snapshot-v2", handler.DashboardSnapshotV2)
@@ -390,4 +391,31 @@ func TestUserUsageExactRolling24hTimestamps(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), `"end_date":"2026-12-10"`)
+}
+
+func (s *userUsageRepoCapture) GetByID(_ context.Context, _ int64) (*service.UsageLog, error) {
+	return &s.listRows[0], nil
+}
+
+func TestUserUsageLogRoutingPrivacy(t *testing.T) {
+	upstream, session := "private-upstream", "public-session"
+	channel := int64(21)
+	repo := &userUsageRepoCapture{listRows: []service.UsageLog{{
+		ID: 12, UserID: 42, APIKeyID: 8, AccountID: 11, RequestID: "public-request", SessionID: &session,
+		ChannelID: &channel, UpstreamRequestID: &upstream, Account: &service.Account{ID: 11, Name: "private-owner"},
+		SchedulingTrace: &service.SchedulingTrace{ID: "private-trace", Reason: "retry", BoundAccountID: 10, AttemptAccounts: []int64{10, 11}},
+	}}}
+	router := newUserUsageRequestTypeTestRouter(repo)
+	for _, path := range []string{"/usage?account_id=11&scheduling_id=private-trace&cache_quality_by=account", "/usage/12"} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		for _, key := range []string{"private-", `"account"`, "account_id", "channel_id", "upstream_request_id", "scheduling_trace", "attempt_accounts", "retry", "switches"} {
+			require.NotContains(t, rec.Body.String(), key)
+		}
+		require.Contains(t, rec.Body.String(), "public-request")
+		require.Contains(t, rec.Body.String(), "public-session")
+	}
+	require.Zero(t, repo.listFilters.AccountID)
+	require.Empty(t, repo.listFilters.SchedulingID)
 }

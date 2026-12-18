@@ -22,6 +22,7 @@ import (
 
 // OpenAIRecordUsageInput input for recording usage
 type OpenAIRecordUsageInput struct {
+	SchedulingTrace    *SchedulingTrace
 	Result             *OpenAIForwardResult
 	APIKey             *APIKey
 	User               *User
@@ -294,6 +295,13 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	}
 	if !isGrokVideoUsageResult(result, nil) {
 		ApplyOpenAIImageBillingResolution(result)
+	}
+	var trace *SchedulingTrace
+	if input.SchedulingTrace != nil && (s.AffinityEnabled(apiKey) || s.observeAllKeys()) {
+		snapshot := *input.SchedulingTrace
+		snapshot.SentTier = traceTier(optionalStringValue(result.ServiceTier))
+		snapshot.ObservedTier = traceTier(result.UpstreamResponseServiceTier)
+		trace = &snapshot
 	}
 	logServiceTierBillingDowngrade("service.openai_gateway", account, result.RequestID, ApplyOpenAIServiceTierBillingResolution(billingAccount, result))
 
@@ -661,6 +669,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 
 	// 添加 SessionID（客户端显式会话标识；缺失/无效时保持 nil）
 	usageLog.SessionID = optionalTrimmedStringPtr(input.SessionID)
+	usageLog.SchedulingTrace = trace
 
 	if apiKey.GroupID != nil {
 		usageLog.GroupID = apiKey.GroupID

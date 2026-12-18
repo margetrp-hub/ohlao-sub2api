@@ -17,6 +17,9 @@ const DataTableStub = {
   props: ['data'],
   emits: ['sort'],
   template: `<div><div v-for="row in data" :key="row.id">
+    <slot name="cell-account" :row="row" />
+    <slot name="cell-scheduling_trace" :row="row" />
+    <slot name="cell-upstream_request_id" :row="row" />
     <slot name="cell-group" :row="row" />
     <slot name="cell-tokens" :row="row" />
     <slot name="cell-cost" :row="row" />
@@ -42,7 +45,7 @@ function renderTable(options: { admin?: boolean; record?: AdminUsageLog } = {}) 
     attachTo: document.body,
     props: {
       data: [options.record || row], columns: [{ key: 'tokens', label: 'Tokens' }],
-      showAccountBilling: options.admin ?? false, showUpstreamEndpoint: options.admin ?? false,
+      showAdminRouting: options.admin, showAccountBilling: options.admin ?? false, showUpstreamEndpoint: options.admin ?? false,
     },
     global: { stubs: { DataTable: DataTableStub, Icon: true, PlatformIcon: true, EmptyState: true, IpGeoCell: true } },
   })
@@ -76,6 +79,19 @@ describe('Pearl usage records keep production accounting boundaries', () => {
     expect(detail.textContent).toContain('1,100')
     expect(detail.textContent).not.toContain('cacheCreation5mTokens')
     expect(detail.textContent).not.toContain('cacheCreation1hTokens')
+  })
+
+  it('only renders account and scheduling details with explicit admin routing access', async () => {
+    const record = { ...row, account_id: 77331, account: { id: 77331, name: 'internal-owner' }, upstream_request_id: 'internal-upstream',
+      scheduling_trace: { id: '112233445566778899aabbcc', source: 'header', hit: false, started_at: '2026-12-01T00:00:00Z', queue_ms: 2, selection_ms: 1 } }
+    const customer = renderTable({ record })
+    const admin = renderTable({ admin: true, record })
+    for (const field of ['112233445566', 'internal-owner', 'internal-upstream', '77331', 'admin.usage.affinity.miss']) {
+      expect(customer.html()).not.toContain(field)
+      expect(admin.text()).toContain(field)
+    }
+    await admin.get('button[title="112233445566778899aabbcc"]').trigger('click')
+    expect(admin.emitted('sessionClick')?.[0]).toEqual([record])
   })
 
   it('opens exact customer charges without exposing account billing or upstream endpoints', async () => {

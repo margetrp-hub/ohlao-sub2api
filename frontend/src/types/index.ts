@@ -1940,7 +1940,6 @@ export interface UsageLog {
   id: number
   user_id: number
   api_key_id: number
-  account_id: number | null
   request_id: string
   model: string
   /** Final response model; only present for user rows when the channel enables expose_response_model. */
@@ -2016,7 +2015,25 @@ export interface UsageLogAccountSummary {
   name: string
 }
 
+export interface SchedulingTrace {
+  id?: string
+  source: string
+  layer?: string
+  reason?: string
+  bound_account_id?: number
+  hit?: boolean
+  attempt_accounts?: number[]
+  sent_tier?: string
+  observed_tier?: string
+  queue_ms?: number
+  selection_ms: number
+  headers_ms?: number
+  started_at: string
+}
+
 export interface AdminUsageLog extends UsageLog {
+  account_id?: number | null
+  scheduling_trace?: SchedulingTrace
   upstream_model?: string | null
   upstream_reasoning_effort?: string | null
   upstream_response_model?: string | null

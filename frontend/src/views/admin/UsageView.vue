@@ -56,6 +56,9 @@
 
         <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" class="border-b border-gray-100 dark:border-dark-700/50" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
           <template #after-reset>
+            <button v-if="activeTab === 'usage'" class="btn btn-secondary" type="button" @click="affinityView = 'quality'">
+              {{ t('admin.usage.affinity.quality') }}
+            </button>
             <div v-if="activeTab !== 'ranking'" class="relative" ref="columnDropdownRef">
               <button
                 data-testid="usage-column-settings"
@@ -95,6 +98,7 @@
 
         <div v-show="activeTab === 'usage'" class="overflow-hidden rounded-b-2xl">
           <UsageTable
+            show-admin-routing
             flat
             :data="usageLogs"
             :loading="loading && !logsReady"
@@ -107,6 +111,7 @@
             :default-sort-order="'desc'"
             @sort="handleSort"
             @userClick="handleUserClick"
+            @session-click="affinityView = $event"
             @ipGeoBatchFailed="handleIpGeoBatchFailed"
           />
           <Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
@@ -140,6 +145,7 @@
       <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="'request'" />
     </PearlUsageSurface>
   </AppLayout>
+  <UsageAffinityDialog v-if="affinityView" :view="affinityView" :filters="filters" @close="affinityView = null" />
   <UsageExportProgress :show="exportProgress.show" :progress="exportProgress.progress" :current="exportProgress.current" :total="exportProgress.total" :estimated-time="exportProgress.estimatedTime" @cancel="cancelExport" />
   <UsageCleanupDialog
     :show="cleanupDialogVisible"
@@ -170,6 +176,7 @@ import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import { LAST_24_HOURS_PRESET, getRolling24HoursRange, type ExactTimeWindow } from '@/utils/timeRange'
 import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
+import UsageAffinityDialog from '@/components/admin/usage/UsageAffinityDialog.vue'
 import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import UsageTable from '@/ui/pearl/components/usage/PearlUsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
 import PearlUsageSurface from '@/ui/pearl/components/usage/PearlUsageSurface.vue'
@@ -279,6 +286,7 @@ const defaultRange = getRolling24HoursRange()
 const startDate = ref(defaultRange.start); const endDate = ref(defaultRange.end)
 const datePreset = ref<string | null>(LAST_24_HOURS_PRESET)
 const exactWindow = ref<ExactTimeWindow | null>(defaultRange.window)
+const affinityView = ref<AdminUsageLog | 'quality' | null>(null)
 const filters = ref<AdminUsageQueryParams>({ user_id: undefined, model: undefined, group_id: undefined, request_type: undefined, native_compaction_v2: null, billing_type: null, start_date: startDate.value, end_date: endDate.value, start_time: exactWindow.value?.start_time, end_time: exactWindow.value?.end_time })
 const pagination = reactive({ page: 1, page_size: getPersistedPageSize(), total: 0 })
 const sortState = reactive({
@@ -421,7 +429,9 @@ const loadLogs = async () => {
     usageLogs.value = res.items
     pagination.total = res.total
     logsReady.value = true
-    writeSessionSnapshot('admin:usage:logs', { items: res.items, total: res.total }, scope)
+    // Do not retain per-request routing traces in the table snapshot.
+    const items = res.items.map(item => ({ ...item, scheduling_trace: undefined }))
+    writeSessionSnapshot('admin:usage:logs', { items, total: res.total }, scope)
   } catch (error: any) {
     if (c.signal.aborted || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') return
     logsError.value = true
@@ -708,18 +718,20 @@ const exportToExcel = async () => {
 
 // Column visibility
 const ALWAYS_VISIBLE = ['user', 'created_at']
-const DEFAULT_HIDDEN_COLUMNS = ['reasoning_effort', 'request_id', 'upstream_request_id', 'user_agent']
+const DEFAULT_HIDDEN_COLUMNS = ['reasoning_effort', 'request_id', 'upstream_request_id', 'user_agent', 'scheduling_trace']
 const HIDDEN_COLUMNS_KEY = 'usage-hidden-columns'
 const HIDDEN_COLUMNS_VERSION_KEY = 'usage-hidden-columns-version'
 // 隐藏列版本链：每级只把当级新增列加入隐藏集，不重置用户已显式打开的列。
 const HIDDEN_COLUMNS_PREV_VERSION = 'request-id-hidden-by-default'
-const HIDDEN_COLUMNS_CURRENT_VERSION = 'upstream-request-id-hidden-by-default'
+const HIDDEN_COLUMNS_UPSTREAM_VERSION = 'upstream-request-id-hidden-by-default'
+const HIDDEN_COLUMNS_CURRENT_VERSION = 'scheduling-trace-hidden-by-default'
 
 const allColumns = computed(() => [
   { key: 'user', label: t('admin.usage.user'), sortable: false },
   { key: 'username', label: t('admin.usage.username'), sortable: false },
   { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
   { key: 'account', label: t('admin.usage.account'), sortable: false },
+  { key: 'scheduling_trace', label: t('admin.usage.affinity.session'), sortable: false },
   { key: 'model', label: t('usage.model'), sortable: true },
   { key: 'reasoning_effort', label: t('usage.reasoningEffort'), sortable: false },
   { key: 'endpoint', label: t('usage.endpoint'), sortable: false },
@@ -841,10 +853,11 @@ const loadSavedColumns = () => {
       })
       const savedVersion = localStorage.getItem(HIDDEN_COLUMNS_VERSION_KEY)
       if (savedVersion !== HIDDEN_COLUMNS_CURRENT_VERSION) {
-        if (savedVersion !== HIDDEN_COLUMNS_PREV_VERSION) {
-          hiddenColumns.add('request_id')
+        if (savedVersion !== HIDDEN_COLUMNS_UPSTREAM_VERSION) {
+          if (savedVersion !== HIDDEN_COLUMNS_PREV_VERSION) hiddenColumns.add('request_id')
+          hiddenColumns.add('upstream_request_id')
         }
-        hiddenColumns.add('upstream_request_id')
+        hiddenColumns.add('scheduling_trace')
         localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify([...hiddenColumns]))
         localStorage.setItem(HIDDEN_COLUMNS_VERSION_KEY, HIDDEN_COLUMNS_CURRENT_VERSION)
       }

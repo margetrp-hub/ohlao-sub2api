@@ -620,7 +620,6 @@ type UsageLog struct {
 	ID        int64  `json:"id"`
 	UserID    int64  `json:"user_id"`
 	APIKeyID  int64  `json:"api_key_id"`
-	AccountID int64  `json:"account_id"`
 	RequestID string `json:"request_id"`
 	Model     string `json:"model"`
 	// ResponseModel is the final model that actually answered the request. It is
@@ -710,6 +709,8 @@ type UsageLog struct {
 
 // AdminUsageLog 是管理员接口使用的 usage log DTO（包含管理员字段）。
 type AdminUsageLog struct {
+	AccountID       int64                    `json:"account_id"`
+	SchedulingTrace *service.SchedulingTrace `json:"scheduling_trace,omitempty"`
 	UsageLog
 
 	// UpstreamModel is the actual model sent to the upstream provider after mapping.

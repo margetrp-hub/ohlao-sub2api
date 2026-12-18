@@ -335,3 +335,29 @@ func TestOpenAIStreamReadErrorMarksConnectionResetOnlyBeforeOutput(t *testing.T)
 		})
 	}
 }
+
+// A second HTTP rejection must not erase uncertainty about the first send.
+func TestOpenAIStandbyBlockedAfterResetThenRejection(t *testing.T) {
+	for _, streamReset := range []bool{false, true} {
+		ctx := WithGroupFallbackSafety(context.Background())
+		upstream := &openAIResetRetryUpstream{errors: []error{syscall.ECONNRESET, nil}, responses: []*http.Response{nil, {
+			StatusCode: http.StatusTooManyRequests, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"type":"rate_limit_error","message":"rate limited"}}`)),
+		}}}
+		if streamReset {
+			upstream.errors[0] = nil
+			upstream.responses[0] = openAIResetRetryStreamResponse("stream-reset", &openAIStreamReadThenErrorCloser{reader: strings.NewReader(""), err: syscall.ECONNRESET})
+		}
+		c, _, body, svc := newOpenAIResetRetryForward(t, upstream, ctx)
+		account := affinityRelayAccount(22)
+		account.Credentials = map[string]any{"api_key": "test-only"}
+		account.Status = StatusActive
+		account.Schedulable = true
+		_, err := svc.Forward(ctx, c, account, body)
+		var failure *UpstreamFailoverError
+		require.ErrorAs(t, err, &failure)
+		require.Len(t, upstream.requests, 2)
+		require.Equal(t, http.StatusTooManyRequests, failure.StatusCode)
+		require.True(t, failure.AllowsGroupFallback())
+		require.True(t, GroupFallbackAcceptanceUnknown(ctx), "previous send remains ambiguous, stream reset=%t", streamReset)
+	}
+}

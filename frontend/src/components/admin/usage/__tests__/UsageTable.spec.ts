@@ -808,6 +808,7 @@ describe('admin UsageTable request ID column', () => {
     const wrapper = mount(UsageTable, {
       props: {
         data: [{ ...baseImageRow, request_id: '', upstream_request_id: '20260903082826779695' }],
+        showAdminRouting: true,
         loading: false,
         columns: [{ key: 'upstream_request_id', label: 'Upstream ID' }],
       },

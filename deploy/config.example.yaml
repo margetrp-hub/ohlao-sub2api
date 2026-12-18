@@ -473,8 +473,21 @@ gateway:
   openai_scheduler:
     # 是否允许 session_hash sticky 在账号健康度恶化时临时逃逸；false 可一键回退旧行为
     sticky_escape_enabled: true
-    # TTFT EWMA 超过该阈值（毫秒）时跳过 sticky，默认 15s，避免轻微抖动就逃逸
-    sticky_escape_ttft_ms: 15000
+    # 新会话首字择优。空列表覆盖全部分组，TTFT 权重为 0 时不启用。
+    fast_start_group_ids: []
+    # 仅为支持 Responses 的 API Key 上游补隔离会话头。补正文键另需验证中转协议和模型，保留客户端原键。
+    outbound_cache_identity: false
+    # 单账号 FAST 组应急容量，默认关闭。仅在调度无候选且主号明确故障时按顺序尝试抢槽。
+    # 不写 Key、组关联或粘性。主备组均需有权使用、模型映射一致，仍按原组结算。
+    standby_group_id: 0
+    standby_primary_account_id: 0
+    standby_pool_group_id: 0
+    standby_account_ids: []
+    # 可选的客户端 API Key ID 灰度范围，限制新会话择优、线程兜底、成功回写及内部轨迹。空列表覆盖全部 Key。
+    affinity_api_key_ids: []
+    # 仅扩展诊断范围，不改变调度、会话绑定、缓存键或请求头。不会保存正文或前缀摘要。
+    observe_all_keys: false
+    # 单纯首字延迟不触发粘性逃逸，旧配置 sticky_escape_ttft_ms 已忽略。
     # 错误率 EWMA 超过该阈值时跳过 sticky，默认 0.5，仅在明显降级时触发
     sticky_escape_error_rate: 0.5
   # OpenAI HTTP upstream protocol strategy.

@@ -18,7 +18,7 @@
     </div>
     <div class="overflow-auto">
       <DataTable
-        :columns="columns"
+        :columns="visibleColumns"
         :data="data"
         :loading="loading"
         :refreshing="refreshing"
@@ -56,8 +56,16 @@
           <span class="text-sm text-gray-900 dark:text-white">{{ row.api_key?.name || '-' }}</span>
         </template>
 
+        <template #cell-scheduling_trace="{ row }">
+          <button v-if="showAdminRouting && row.scheduling_trace?.id" type="button" class="flex flex-col items-start gap-0.5 text-xs text-primary-600 dark:text-primary-400" :title="row.scheduling_trace.id" @click="$emit('sessionClick', row)">
+            <span class="font-mono underline decoration-dashed underline-offset-2">{{ row.scheduling_trace.id.slice(0, 12) }}</span>
+            <span class="text-gray-500 dark:text-gray-400">{{ row.scheduling_trace.hit == null ? '—' : t(row.scheduling_trace.hit ? 'admin.usage.affinity.hit' : 'admin.usage.affinity.miss') }} · #{{ row.account_id }}</span>
+          </button>
+          <span v-else class="text-gray-400">—</span>
+        </template>
+
         <template #cell-account="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">{{ row.account?.name || '-' }}</span>
+          <span class="text-sm text-gray-900 dark:text-white">{{ showAdminRouting ? row.account?.name || '-' : '-' }}</span>
         </template>
 
         <template #cell-model="{ row }">
@@ -346,7 +354,7 @@
         </template>
 
         <template #cell-upstream_request_id="{ row }">
-          <div v-if="row.upstream_request_id" class="flex max-w-[160px] items-center gap-1.5">
+          <div v-if="showAdminRouting && row.upstream_request_id" class="flex max-w-[160px] items-center gap-1.5">
             <span class="truncate font-mono text-xs text-gray-500 dark:text-gray-400" :title="row.upstream_request_id">
               {{ row.upstream_request_id }}
             </span>
@@ -437,6 +445,7 @@ interface Props {
   defaultSortKey?: string
   defaultSortOrder?: 'asc' | 'desc'
   showAccountBilling?: boolean
+  showAdminRouting?: boolean
   showUpstreamEndpoint?: boolean
   /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   flat?: boolean
@@ -448,11 +457,13 @@ const props = withDefaults(defineProps<Props>(), {
   defaultSortKey: '',
   defaultSortOrder: 'asc',
   showAccountBilling: true,
+  showAdminRouting: false,
   showUpstreamEndpoint: true,
   flat: false
 })
 const emit = defineEmits<{
   retry: []
+  sessionClick: [row: AdminUsageLog]
   userClick: [userID: number, email?: string]
   sort: [key: string, order: 'asc' | 'desc']
   ipGeoBatchFailed: []
@@ -464,6 +475,9 @@ const showAccountBilling = props.showAccountBilling
 const showUpstreamEndpoint = props.showUpstreamEndpoint
 const ipGeoBatchLoading = ref(false)
 
+const visibleColumns = computed(() => props.showAdminRouting
+  ? props.columns
+  : props.columns.filter(({ key }) => !['account', 'scheduling_trace', 'upstream_request_id'].includes(key)))
 const showIpGeoToolbar = computed(() => props.columns.some((col) => col.key === 'ip_address'))
 
 const hasReasoningEffortMapping = (row: AdminUsageLog): boolean => {

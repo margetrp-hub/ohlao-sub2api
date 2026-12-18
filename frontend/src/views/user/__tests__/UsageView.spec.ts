@@ -121,6 +121,9 @@ const chartStub = { template: '<div />' }
 const usageLog = {
   id: 1,
   request_id: 'req-user-export',
+  account_id: 77331,
+  account: { id: 77331, name: 'internal-owner' },
+  scheduling_trace: { id: 'internal-session', reason: 'retry', attempt_accounts: [77330, 77331] },
   actual_cost: 0.092883,
   total_cost: 0.092883,
   rate_multiplier: 1,
@@ -538,6 +541,9 @@ describe('user UsageView', () => {
     expect(csvContent).not.toContain('Upstream Endpoint')
     expect(csvContent).not.toContain('account_cost')
     expect(csvContent).not.toContain('account_rate_multiplier')
+    expect(csvContent).not.toMatch(/internal-|77331|attempt_accounts|scheduling_trace/)
+    const keys = wrapper.findComponent(UsageTable).props('columns').map((column: { key: string }) => column.key)
+    for (const key of ['account', 'account_id', 'scheduling_trace', 'upstream_request_id']) expect(keys).not.toContain(key)
 
     window.URL.createObjectURL = originalCreateObjectURL
     window.URL.revokeObjectURL = originalRevokeObjectURL

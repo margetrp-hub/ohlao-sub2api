@@ -153,7 +153,8 @@ func (s *OpenAIGatewayService) GenerateExplicitSessionHash(c *gin.Context, body 
 //  4. Header: x-conversation-id (CodeBuddy)
 //  5. Header: x-grok-conv-id (Grok groups only)
 //  6. Body:   prompt_cache_key
-//  7. Body:   content-based fallback (model + system + tools + first user message)
+//  7. HTTP Responses only: stable thread ID in headers or client_metadata
+//  8. Body:   content-based fallback (model + system + tools + first user message)
 //
 // Grok sticky affinity is intentionally separate from the upstream
 // prompt_cache_key identity (resolveGrokCacheIdentity): sticky pins an OAuth
@@ -162,8 +163,15 @@ func (s *OpenAIGatewayService) GenerateExplicitSessionHash(c *gin.Context, body 
 // sticky seed with the client-requested model so switching models does not
 // inherit a stale account binding (grok2api affinityKey pattern).
 func (s *OpenAIGatewayService) GenerateSessionHash(c *gin.Context, body []byte) string {
+	hash, _ := s.GenerateSessionHashWithSource(c, body)
+	return hash
+}
+
+// GenerateSessionHashWithSource reports which branch actually produced the key
+// without traversing potentially large request bodies a second time.
+func (s *OpenAIGatewayService) GenerateSessionHashWithSource(c *gin.Context, body []byte) (string, string) {
 	if c == nil {
-		return ""
+		return "", "none"
 	}
 
 	isGrok := isGrokRequestContext(c)
@@ -177,18 +185,37 @@ func (s *OpenAIGatewayService) GenerateSessionHash(c *gin.Context, body []byte) 
 		}
 		currentHash, legacyHash := deriveOpenAISessionHashes(sessionID)
 		attachOpenAILegacySessionHashToGin(c, legacyHash)
-		return currentHash
+		return currentHash, "header"
 	}
 	if len(body) == 0 {
-		return ""
+		return "", "none"
 	}
 
-	currentHash, legacyHash := deriveOpenAIBodySessionHashes(body, isGrok)
+	var threadHint func(gjson.Result) string
+	keyValue, _ := c.Get("api_key")
+	key, _ := keyValue.(*APIKey)
+	if !isGrok && s.AffinityEnabled(key) && c.Request != nil && c.Request.URL != nil && c.Request.Method == "POST" && strings.HasSuffix(strings.TrimRight(c.Request.URL.Path, "/"), "/responses") {
+		threadHint = func(metadata gjson.Result) string {
+			if id := sanitizeSessionID(c.GetHeader(openAIWSThreadIDHeader)); id != "" {
+				return id
+			}
+			if id := sanitizeSessionID(codexTurnMetadataThreadID(c.GetHeader(openAIWSTurnMetadataHeader))); id != "" {
+				return id
+			}
+			if id := metadata.Get("thread_id"); id.Type == gjson.String {
+				if thread := sanitizeSessionID(id.String()); thread != "" {
+					return thread
+				}
+			}
+			return sanitizeSessionID(codexTurnMetadataThreadID(metadata.Get(openAIWSTurnMetadataHeader).String()))
+		}
+	}
+	currentHash, legacyHash, source := deriveOpenAIBodySessionWithSource(body, isGrok, threadHint)
 	if currentHash == "" {
-		return ""
+		return "", "none"
 	}
 	attachOpenAILegacySessionHashToGin(c, legacyHash)
-	return currentHash
+	return currentHash, source
 }
 
 // grokStickyAffinitySeed scopes sticky routing by model without changing the
@@ -212,19 +239,18 @@ func grokStickyAffinitySeed(sessionID string, body []byte) string {
 // 当未携带 session_id/conversation_id/prompt_cache_key 时，使用 fallbackSeed 生成稳定哈希。
 // 该方法用于 WS ingress，避免会话信号缺失时发生跨账号漂移。
 func (s *OpenAIGatewayService) GenerateSessionHashWithFallback(c *gin.Context, body []byte, fallbackSeed string) string {
-	sessionHash := s.GenerateSessionHash(c, body)
-	if sessionHash != "" {
-		return sessionHash
-	}
+	hash, _ := s.GenerateSessionHashWithFallbackSource(c, body, fallbackSeed)
+	return hash
+}
 
-	seed := strings.TrimSpace(fallbackSeed)
-	if seed == "" {
-		return ""
+func (s *OpenAIGatewayService) GenerateSessionHashWithFallbackSource(c *gin.Context, body []byte, fallbackSeed string) (string, string) {
+	hash, source := s.GenerateSessionHashWithSource(c, body)
+	if hash != "" || strings.TrimSpace(fallbackSeed) == "" {
+		return hash, source
 	}
-
-	currentHash, legacyHash := deriveOpenAISessionHashes(seed)
+	currentHash, legacyHash := deriveOpenAISessionHashes(fallbackSeed)
 	attachOpenAILegacySessionHashToGin(c, legacyHash)
-	return currentHash
+	return currentHash, "connection_fallback"
 }
 
 func resolveOpenAIUpstreamOriginator(c *gin.Context, isOfficialClient bool) string {
@@ -241,7 +267,7 @@ func resolveOpenAIUpstreamOriginator(c *gin.Context, isOfficialClient bool) stri
 
 // BindStickySession sets session -> account binding with standard TTL.
 func (s *OpenAIGatewayService) BindStickySession(ctx context.Context, groupID *int64, sessionHash string, accountID int64) error {
-	if sessionHash == "" || accountID <= 0 {
+	if deferOpenAIBinding(ctx) || sessionHash == "" || accountID <= 0 {
 		return nil
 	}
 	ttl := openaiStickySessionTTL

@@ -182,3 +182,22 @@ func TestToUserErrorRequestDetail_Nil(t *testing.T) {
 		t.Errorf("expected nil for nil input, got %+v", out)
 	}
 }
+
+func TestUserErrorRequestHidesUpstreamRoutingDiagnostics(t *testing.T) {
+	for _, diagnostic := range []string{
+		`{"error":{"account_id":11,"message":"failed"}}`,
+		`{"account_id" : 123}`,
+		`{"scheduling_trace":{"bound_account_id":10,"attempt_accounts":[10,11]}}`,
+		`upstreamAccountId=11`, `switch_count: 1`, `account #11`, `上游账号 #11`,
+	} {
+		src := &OpsErrorLogDetail{OpsErrorLog: OpsErrorLog{Message: diagnostic, AccountName: "internal", StatusCode: 502}, ErrorBody: diagnostic}
+		detail := ToUserErrorRequestDetail(src)
+		if detail.ErrorBody != "" || detail.Message != "Upstream request failed" || detail.StatusCode != 502 || src.ErrorBody != diagnostic || RedactUpstreamErrorForClient(diagnostic) != "Upstream request failed" {
+			t.Fatalf("unexpected user error projection for %q: %+v", diagnostic, detail)
+		}
+	}
+	const safe = `{"error":{"message":"missing required field account_id"},"request_id":"req-123"}`
+	if got := ToUserErrorRequestDetail(&OpsErrorLogDetail{ErrorBody: safe}); got.ErrorBody != safe {
+		t.Fatal("non-routing error changed")
+	}
+}
