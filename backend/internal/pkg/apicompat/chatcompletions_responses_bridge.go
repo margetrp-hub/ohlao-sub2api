@@ -1649,6 +1649,8 @@ type ChatCompletionsToResponsesStreamState struct {
 	ToolItemIDs         map[int]string
 	ToolOutputIndex     map[int]int
 	toolArgumentBuffers map[int]*strings.Builder
+	toolOrder           []int // first appearance, independent of sparse upstream indices
+	nextFreeToolSlot    int
 
 	// CustomTools 是客户端请求中 custom/freeform 工具的名字集合（见
 	// CustomToolNames）。命中的调用按 custom_tool_call 生命周期下发，codex 才能
@@ -1735,18 +1737,21 @@ func (state *ChatCompletionsToResponsesStreamState) ValidateToolCallArguments() 
 // with its own id, in its own chunk; defaulting to 0 merged those calls into
 // one invalid JSON argument string. Without an index, a delta continues the
 // last call when it has no id or repeats that call's id, and otherwise opens
-// the next slot (slots stay contiguous, as closeChatToolItems expects).
+// the next free slot. Explicit upstream indices need not be contiguous.
 func chatToolCallSlot(state *ChatCompletionsToResponsesStreamState, toolCall ChatToolCall) int {
 	if toolCall.Index != nil {
 		return *toolCall.Index
 	}
-	last := len(state.ToolCalls) - 1
-	if last >= 0 {
+	if n := len(state.toolOrder); n > 0 {
+		last := state.toolOrder[n-1]
 		if prev := state.ToolCalls[last]; prev != nil && (toolCall.ID == "" || toolCall.ID == prev.ID) {
 			return last
 		}
 	}
-	return len(state.ToolCalls)
+	for state.ToolCalls[state.nextFreeToolSlot] != nil {
+		state.nextFreeToolSlot++
+	}
+	return state.nextFreeToolSlot
 }
 
 func (state *ChatCompletionsToResponsesStreamState) allocOutputIndex() int {
@@ -1852,6 +1857,7 @@ func ChatCompletionsChunkToResponsesEvents(
 				// producing a doubled, invalid JSON like {"a":1}{"a":1}.
 				copyCall.Function.Arguments = ""
 				state.ToolCalls[idx] = &copyCall
+				state.toolOrder = append(state.toolOrder, idx)
 				stored = &copyCall
 				state.ToolItemIDs[idx] = generateItemID()
 				state.ToolOutputIndex[idx] = state.allocOutputIndex()
@@ -1948,7 +1954,8 @@ func FinalizeChatCompletionsResponsesStream(state *ChatCompletionsToResponsesStr
 	// tool call only after function_call_arguments.done + output_item.done for
 	// that item; without them the call never completes and the session wedges.
 	// Mirrors cc-switch's finalize_tools.
-	events = append(events, closeChatToolItems(state)...)
+	toolEvents := closeChatToolItems(state)
+	events = append(events, toolEvents...)
 
 	// 终止事件名必须与 response.status 一致：被 max_tokens 截断的流以
 	// response.incomplete 收尾（与 Anthropic→Responses 转换器及原生上游一致），
@@ -1971,7 +1978,7 @@ func FinalizeChatCompletionsResponsesStream(state *ChatCompletionsToResponsesStr
 			Model:             state.Model,
 			Status:            status,
 			ServiceTier:       state.ServiceTier,
-			Output:            state.chatOutput(),
+			Output:            state.chatOutput(toolEvents),
 			Usage:             state.Usage,
 			IncompleteDetails: incompleteDetails,
 		},
@@ -2185,7 +2192,7 @@ func closeChatToolItems(state *ChatCompletionsToResponsesStreamState) []Response
 		return nil
 	}
 	var events []ResponsesStreamEvent
-	for i := 0; i < len(state.ToolCalls); i++ {
+	for _, i := range state.toolOrder {
 		toolCall, ok := state.ToolCalls[i]
 		if !ok || toolCall == nil {
 			continue
@@ -2289,82 +2296,36 @@ func (state *ChatCompletionsToResponsesStreamState) refusalItem(status string) R
 	}
 }
 
-func (state *ChatCompletionsToResponsesStreamState) chatOutput() []ResponsesOutput {
-	var outputs []ResponsesOutput
-	if state.Reasoning.Len() > 0 {
-		outputs = append(outputs, ResponsesOutput{
-			Type: "reasoning",
-			ID:   generateItemID(),
-			Summary: []ResponsesSummary{{
-				Type: "summary_text",
-				Text: state.Reasoning.String(),
-			}},
-		})
+// Reuse the exact tool items sent in output_item.done. Output indices are
+// allocated locally when a message, refusal, reasoning item or tool opens.
+func (state *ChatCompletionsToResponsesStreamState) chatOutput(toolEvents []ResponsesStreamEvent) []ResponsesOutput {
+	outputs := make([]ResponsesOutput, state.nextOutputIndex)
+	for i := range toolEvents {
+		event := &toolEvents[i]
+		if event.Type == "response.output_item.done" {
+			outputs[event.OutputIndex] = *event.Item
+		}
 	}
-	refusalBeforeText := state.RefusalItemID != "" &&
-		(state.MessageItemID == "" || state.RefusalIndex < state.MessageIndex)
-	if refusalBeforeText {
-		outputs = append(outputs, state.refusalItem("completed"))
+	if state.ReasoningItemID != "" {
+		outputs[state.ReasoningIndex] = ResponsesOutput{
+			Type: "reasoning", ID: state.ReasoningItemID, Status: "completed",
+			Summary: []ResponsesSummary{{Type: "summary_text", Text: state.Reasoning.String()}},
+		}
+	}
+	if state.RefusalItemID != "" {
+		outputs[state.RefusalIndex] = state.refusalItem("completed")
 	}
 	if state.MessageItemID != "" || (state.RefusalItemID == "" && len(state.ToolCalls) == 0) {
-		outputs = append(outputs, ResponsesOutput{
-			Type: "message",
-			ID:   nonEmpty(state.MessageItemID, generateItemID()),
-			Role: "assistant",
-			Content: []ResponsesContentPart{{
-				Type: "output_text",
-				Text: state.Text.String(),
-			}},
-			Status: "completed",
-		})
-	}
-	if state.RefusalItemID != "" && !refusalBeforeText {
-		outputs = append(outputs, state.refusalItem("completed"))
-	}
-
-	for i := 0; i < len(state.ToolCalls); i++ {
-		toolCall, ok := state.ToolCalls[i]
-		if !ok || toolCall == nil {
-			continue
+		id, index := state.MessageItemID, state.MessageIndex
+		if id == "" {
+			// Preserve the empty final message for blank reasoning-only streams.
+			id, index = generateItemID(), len(outputs)
+			outputs = append(outputs, ResponsesOutput{})
 		}
-		arguments := toolCall.Function.Arguments
-		if strings.TrimSpace(arguments) == "" {
-			arguments = "{}"
+		outputs[index] = ResponsesOutput{
+			Type: "message", ID: id, Role: "assistant", Status: "completed",
+			Content: []ResponsesContentPart{{Type: "output_text", Text: state.Text.String()}},
 		}
-		if state.toolIsCustom[i] {
-			outputs = append(outputs, ResponsesOutput{
-				Type:   "custom_tool_call",
-				ID:     generateItemID(),
-				CallID: toolCall.ID,
-				Name:   customNameForStreamTool(state, toolCall.Function.Name),
-				Input:  extractCustomToolCallInput(arguments),
-				Status: "completed",
-			})
-			continue
-		}
-		if state.toolIsToolSearch[i] {
-			outputs = append(outputs, ResponsesOutput{
-				Type:      "tool_search_call",
-				ID:        generateItemID(),
-				CallID:    toolCall.ID,
-				Arguments: arguments,
-				Status:    "completed",
-			})
-			continue
-		}
-		name, namespace := toolCall.Function.Name, ""
-		if ns, ok := state.toolNamespace[i]; ok {
-			name, namespace = ns.Name, ns.Namespace
-		}
-		outputs = append(outputs, ResponsesOutput{
-			Type:      "function_call",
-			ID:        generateItemID(),
-			CallID:    toolCall.ID,
-			Name:      name,
-			Namespace: namespace,
-			Arguments: arguments,
-			Status:    "completed",
-		})
 	}
 	return outputs
 }
