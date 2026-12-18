@@ -157,8 +157,8 @@ describe('AccountUsageCell', () => {
     })
     await flushPromises()
     expect(wrapper.text()).toContain('56 req')
-    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A $2.63')
-    expect(wrapper.find('[title="usage.userBilled"]').text()).toBe('· U $0.00')
+    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('usage.accountCostShort $2.63')
+    expect(wrapper.find('[title="usage.userBilled"]').text()).toBe('· usage.userSpendShort $0.00')
     wrapper.unmount()
   })
 
@@ -173,7 +173,7 @@ describe('AccountUsageCell', () => {
     })
     await flushPromises()
     expect(wrapper.text()).toContain('0 req')
-    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A $0.00')
+    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('usage.accountCostShort $0.00')
     expect(wrapper.find('[title="usage.userBilled"]').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -1562,8 +1562,8 @@ describe('AccountUsageCell', () => {
 
 		expect(wrapper.text()).toContain('1.0M req')
 		expect(wrapper.text()).toContain('1.0B')
-		expect(wrapper.text()).toContain('A $12.35')
-		expect(wrapper.text()).toContain('U $6.79')
+		expect(wrapper.text()).toContain('usage.accountCostShort $12.35')
+		expect(wrapper.text()).toContain('usage.userSpendShort $6.79')
 
 		const badges = wrapper.findAll('span[title]')
 		expect(badges.some(node => node.attributes('title') === 'usage.accountBilled')).toBe(true)
@@ -2254,8 +2254,8 @@ describe('AccountUsageCell', () => {
 
 		expect(wrapper.text()).toContain('0 req')
 		expect(wrapper.text()).toContain('0')
-		expect(wrapper.text()).toContain('A $0.00')
-		expect(wrapper.text()).toContain('U $0.00')
+		expect(wrapper.text()).toContain('usage.accountCostShort $0.00')
+		expect(wrapper.text()).toContain('usage.userSpendShort $0.00')
 		expect(wrapper.text()).toContain('vertex')
 		expect(wrapper.text()).not.toContain('admin.accounts.gemini.quotaPolicy.title')
 		expect(wrapper.text()).not.toContain('admin.accounts.gemini.rateLimit.unlimited')
@@ -2290,7 +2290,7 @@ describe('AccountUsageCell', () => {
 
     await flushPromises()
 
-    expect(wrapper.text()).toContain('A $0.42')
+    expect(wrapper.text()).toContain('usage.accountCostShort $0.42')
     expect(wrapper.findAll('usage-progress-bar-stub')).toHaveLength(0)
     expect(getUsage).not.toHaveBeenCalled()
   })
@@ -2368,8 +2368,8 @@ describe('AccountUsageCell', () => {
     expect(text).not.toContain('relay.example.com')
     expect(wrapper.find('account-quota-info-stub').exists()).toBe(false)
     expect(text).toContain('123 req')
-    expect(text).toContain('A $1.79')
-    expect(text).toContain('U $0.00')
+    expect(text).toContain('usage.accountCostShort $1.79')
+    expect(text).toContain('usage.userSpendShort $0.00')
     const bars = wrapper.findAll('usage-progress-bar-stub')
     expect(bars.map((bar) => bar.attributes('label'))).toEqual(['1d'])
     expect(text).not.toContain('admin.accounts.gemini.quotaPolicy.title')

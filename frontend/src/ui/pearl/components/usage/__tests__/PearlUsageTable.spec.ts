@@ -85,6 +85,8 @@ describe('Pearl usage records keep production accounting boundaries', () => {
     expect(detail.querySelector('.pearl-usage-popover-description')).toBeNull()
     expect(detail.textContent).not.toContain('usage.accountMultiplier')
     expect(detail.textContent).not.toContain('usage.accountBilled')
+    expect(detail.textContent).not.toContain('usage.accountCostBase')
+    expect(wrapper.find('.usage-account-cost').exists()).toBe(false)
     expect(detail.textContent).not.toContain('$8.64000000')
     expect(wrapper.text()).not.toContain('/internal/provider-path')
   })
@@ -92,9 +94,20 @@ describe('Pearl usage records keep production accounting boundaries', () => {
   it('keeps the existing administrator account billing formula', async () => {
     const wrapper = renderTable({ admin: true })
     const detail = await openDetail(wrapper, 'usage.costDetails')
+    expect(wrapper.get('.usage-account-cost').text()).toBe('usage.accountBilled $8.640000')
+    expect(detail.textContent).toContain('usage.accountCostBase')
+    expect(detail.textContent).toContain('$2.88000000')
     expect(detail.textContent).toContain('usage.accountBilled')
     expect(detail.textContent).toContain('$8.64000000')
     expect(wrapper.text()).toContain('/internal/provider-path')
+  })
+
+  it.each([1, 0])('keeps user spend unchanged for an account cost multiplier of %s', async multiplier => {
+    const wrapper = renderTable({ admin: true, record: { ...row, account_stats_cost: null, account_rate_multiplier: multiplier } })
+    const detail = await openDetail(wrapper, 'usage.costDetails')
+    expect(detail.textContent).not.toContain('usage.accountCostBase')
+    expect(wrapper.get('.usage-account-cost').text()).toBe(`usage.accountBilled $${(.04 * multiplier).toFixed(6)}`)
+    expect(detail.textContent).toContain('$0.12345678')
   })
 
   it('adds independent cache quantities once, preserving TTL breakdowns', async () => {

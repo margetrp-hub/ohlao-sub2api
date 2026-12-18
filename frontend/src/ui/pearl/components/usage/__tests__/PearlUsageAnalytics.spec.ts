@@ -1,5 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { config, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createI18n } from 'vue-i18n'
+import zh from '@/i18n/locales/zh/dashboard'
 import PearlUsageMetrics from '../PearlUsageMetrics.vue'
 import PearlUsageCharts from '../PearlUsageCharts.vue'
 import PearlAnalyticsCarousel from '../PearlAnalyticsCarousel.vue'
@@ -16,6 +18,11 @@ vi.mock('chart.js/auto', () => ({ default: class {
   draw() {} stop() {} destroy() { destroyChart() }
 } }))
 enableAutoUnmount(afterEach)
+beforeAll(() => {
+  const previous = config.global.plugins
+  config.global.plugins = [...previous, createI18n({ legacy: false, locale: 'zh', messages: { zh } })]
+  return () => { config.global.plugins = previous }
+})
 beforeEach(() => { vi.clearAllMocks(); getUserBreakdown.mockResolvedValue({ users: [] }) })
 const stats = { total_requests: 6, total_actual_cost: 3, total_cost: 999, total_account_cost: 1.25, total_tokens: 1050, total_input_tokens: 100, total_output_tokens: 50, total_cache_tokens: 900, total_cache_creation_tokens: 50, total_cache_read_tokens: 850, average_duration_ms: 2500 }
 const model = { model: 'test-model', requests: 6, total_tokens: 1050, input_tokens: 100, output_tokens: 50, cache_creation_tokens: 50, cache_read_tokens: 850, cost: 999, actual_cost: 3, account_cost: 1.25 }
@@ -85,14 +92,32 @@ describe('Pearl usage analytics real accounting', () => {
     }
   })
 
-  it('shows actual customer deductions and keeps upstream cost admin-only', () => {
+  it('separates user spend, account cost and standard charge without leaking admin data', async () => {
     const user = mount(PearlUsageMetrics, { props: { stats } })
     expect(user.get('.metric-primary .animated-number-accessible').text()).toBe('$3')
     expect(user.find('.metric-cost').exists()).toBe(false)
+    expect(user.find('.metric-primary button').exists()).toBe(false)
+    expect(user.text()).not.toContain('账号成本')
     expect(user.get('.metric-duration .animated-number-accessible').text()).toBe('2.5s')
     expect(user.get('.cache-rate .animated-number-accessible').text()).toBe('85%')
-    const admin = mount(PearlUsageMetrics, { props: { stats, admin: true } })
-    expect(admin.get('.metric-cost .animated-number-accessible').text()).toBe('$1.25')
+    const admin = mount(PearlUsageMetrics, { attachTo: document.body, props: { stats, admin: true } })
+    expect(admin.get('.metric-primary .metric-value .animated-number-accessible').text()).toBe('$3')
+    expect(admin.findAll('.metric-cost dt').map(item => item.text())).toEqual(['账号成本', '标准计费'])
+    expect(admin.findAll('.metric-cost .animated-number-accessible').map(item => item.text())).toEqual(['$1.25', '$999'])
+    expect(admin.text()).not.toContain('上游成本')
+    const trigger = admin.get('[aria-label="费用明细"]')
+    await trigger.trigger('click')
+    await vi.waitFor(() => expect(document.querySelector('.cost-definitions')).not.toBeNull())
+    const detail = document.querySelector('.pearl-usage-popover')?.textContent
+    expect(detail).toContain('余额消费和订阅用量')
+    expect(detail).toContain('账号成本倍率')
+    expect(detail).toContain('上游实际扣费由 OPS 单独采集')
+    await trigger.trigger('keydown', { key: 'Escape' })
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    await admin.setProps({ stats: { ...stats, total_account_cost: 0 } })
+    expect(admin.get('.metric-cost .animated-number-accessible').text()).toBe('$0')
+    await admin.setProps({ stats: null })
+    expect(admin.findAll('.metric-cost .animated-number-accessible').map(item => item.text())).toEqual(['—', '—'])
   })
 
   it('keeps missing stats unknown and exposes a working failed-load retry', async () => {
@@ -121,6 +146,7 @@ describe('Pearl usage analytics real accounting', () => {
     const config = chartConfig.mock.calls.at(-1)?.[0]
     expect(config.data.datasets[0].data).toEqual([3])
     expect(config.data.datasets[0].label).toBe('费用')
+    expect(wrapper.get('.distribution-amount').attributes('title')).not.toContain('账号成本')
     expect(wrapper.text()).not.toContain('999')
     expect(wrapper.find('.distribution-source').exists()).toBe(false)
     expect(wrapper.find('.distribution-label').element.tagName).toBe('SPAN')
@@ -198,6 +224,11 @@ describe('Pearl usage analytics real accounting', () => {
   it('keeps admin breakdown filters and recovers a failed request', async () => {
     getUserBreakdown.mockRejectedValueOnce(new Error('temporary'))
     const wrapper = mount(PearlUsageCharts, { props: { ...chartProps, admin: true, filters: { user_id: 42, api_key_id: 7 } }, global: { stubs: dialogStubs } })
+    await flushPromises()
+    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets[0]).toMatchObject({ label: '用户消费', data: [3] })
+    expect(wrapper.get('.chart-legend').text()).toContain('用户消费')
+    expect(wrapper.get('.analytics-sr-only thead').text()).toContain('用户消费')
+    expect(wrapper.get('.distribution-amount').attributes('title')).toContain('用户消费 $3.0000 · 账号成本 $1.2500')
     await wrapper.get('button.distribution-label').trigger('click')
     await flushPromises()
     expect(getUserBreakdown).toHaveBeenCalledWith({ user_id: 42, api_key_id: 7, start_date: '2026-11-09', end_date: '2026-11-09', model: 'test-model', model_source: 'requested' })
@@ -205,7 +236,11 @@ describe('Pearl usage analytics real accounting', () => {
     getUserBreakdown.mockResolvedValueOnce({ users: [{ user_id: 42, email: 'test@example.test', requests: 6, total_tokens: 1050, actual_cost: 3, account_cost: 1.25 }] })
     await wrapper.get('.pearl-breakdown-content [role="alert"] button').trigger('click')
     await flushPromises()
-    expect(wrapper.get('.pearl-breakdown-table').text()).toContain('$1.2500')
+    expect(wrapper.findAll('.pearl-breakdown-table th').slice(-2).map(cell => cell.text())).toEqual(['用户消费', '账号成本'])
+    expect(wrapper.findAll('.pearl-breakdown-table td').slice(-2).map(cell => cell.text())).toEqual(['$3.0000', '$1.2500'])
+    await wrapper.setProps({ showCosts: false })
+    expect(wrapper.get('.pearl-breakdown-table').text()).not.toContain('$')
+    expect(wrapper.get('.distribution-amount').attributes('title')).not.toContain('$')
     await wrapper.get('.pearl-breakdown-table button').trigger('click')
     expect(wrapper.emitted('userClick')).toEqual([[42]])
   })

@@ -904,6 +904,26 @@ describe('admin UsageView Excel export', () => {
 		expect(saveAs).toHaveBeenCalledTimes(1)
 	})
 
+  it('exports the cost basis separately from user spend, preserving zero and custom account prices', async () => {
+    exportList.mockResolvedValueOnce({
+      items: [
+        { total_cost: 4, actual_cost: 1, account_stats_cost: 2.5, account_rate_multiplier: .5 },
+        { total_cost: 4, actual_cost: 1, account_stats_cost: 0, account_rate_multiplier: 1 },
+        { total_cost: 4, actual_cost: 1, account_stats_cost: null, account_rate_multiplier: 0 },
+      ], total: 3,
+    })
+    const wrapper = mountRouteFilteredUsageView()
+    await (wrapper.vm as any).exportToExcel()
+    const headers = aoaToSheet.mock.calls[0][0][0]
+    expect(headers.at(-1)).toBe('usage.accountCostBase')
+    const columns = ['usage.original', 'usage.userBilled', 'usage.accountBilled', 'usage.accountCostBase'].map(key => headers.indexOf(key))
+    expect(sheetAddAoa.mock.calls[0][1].map(row => columns.map(index => row[index]))).toEqual([
+      ['4.000000', '1.000000', '1.250000', 2.5],
+      ['4.000000', '1.000000', '0.000000', 0],
+      ['4.000000', '1.000000', '0.000000', 4],
+    ])
+  })
+
 	it('exports numeric cost components for image and text-only requests', async () => {
 		exportList.mockResolvedValueOnce({
 			items: [

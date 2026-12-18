@@ -41,9 +41,12 @@
           <path d="M-20 140 C 80 75, 175 165, 275 85 T 390 25" fill="none" stroke="currentColor" stroke-width="1" />
           <circle cx="315" cy="48" r="32" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 4" />
         </svg>
-        <header><span class="summary-icon"><Wallet :size="18" /></span><h2>{{ period === 'today' ? (isZh ? '今日扣费' : 'Today spend') : (isZh ? '累计扣费' : 'Total spend') }}</h2><div class="period-switch" role="group" aria-label="账务范围"><button type="button" :aria-pressed="period === 'today'" @click="period = 'today'">{{ isZh ? '今日' : 'Today' }}</button><button type="button" :aria-pressed="period === 'total'" @click="period = 'total'">{{ isZh ? '累计' : 'Total' }}</button></div></header>
+        <header><span class="summary-icon"><Wallet :size="18" /></span><h2>{{ period === 'today' ? t('admin.dashboard.todayCost') : t('admin.dashboard.totalCost') }}</h2><div class="period-switch" role="group" aria-label="账务范围"><button type="button" :aria-pressed="period === 'today'" @click="period = 'today'">{{ isZh ? '今日' : 'Today' }}</button><button type="button" :aria-pressed="period === 'total'" @click="period = 'total'">{{ isZh ? '累计' : 'Total' }}</button></div></header>
         <p class="billing-label">{{ t('admin.dashboard.actual') }}</p><p class="billing-value"><PearlAnimatedNumber :value="(period === 'today' ? stats.today_actual_cost : stats.total_actual_cost) ?? NaN" prefix="$" :precision="4" :duration="560" /></p>
-        <dl class="billing-detail"><div><dt>{{ t('admin.dashboard.accountCost') }}</dt><dd>${{ money(period === 'today' ? stats.today_account_cost : stats.total_account_cost) }}</dd></div><div><dt>{{ t('admin.dashboard.standard') }}</dt><dd>${{ money(period === 'today' ? stats.today_cost : stats.total_cost) }}</dd></div></dl>
+        <dl class="billing-detail">
+          <div><dt>{{ t('admin.dashboard.accountCost') }}</dt><dd>{{ money(period === 'today' ? stats.today_account_cost : stats.total_account_cost) }}</dd></div>
+          <div><dt>{{ t('admin.dashboard.standard') }}</dt><dd>{{ money(period === 'today' ? stats.today_cost : stats.total_cost) }}</dd></div>
+        </dl>
         <RouterLink to="/admin/usage" class="billing-link">{{ t('nav.usage') }}<ArrowUpRight :size="14" /></RouterLink>
       </section>
       <section class="traffic-summary">
@@ -109,7 +112,7 @@ const PALETTE_DITHER_COLOR: Record<string, string> = {
 }
 const ditherColor = computed(() => PALETTE_DITHER_COLOR[pearlPalette.value] ?? '#38bdf8')
 const number = (value: number) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 1 }) : '—'
-const money = (value: number) => Number.isFinite(value) ? value.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : '—'
+const money = (value: number) => Number.isFinite(value) ? `$${value.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}` : '—'
 const formatDurationMs = (value: number) => Number.isFinite(value) && value >= 0 ? value < 1000 ? `${value.toFixed(0)} ms` : `${(value / 1000).toFixed(2)} s` : '—'
 const rpmText = computed(() => {
   const v = props.stats?.rpm

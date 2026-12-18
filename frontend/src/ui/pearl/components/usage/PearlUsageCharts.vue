@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Chart from 'chart.js/auto'
 import type { ChartConfiguration } from 'chart.js'
 import { ChartColumn, ChartLine, ChartNoAxesCombined, Layers, Network, Shapes, X } from '@lucide/vue'
@@ -47,12 +48,14 @@ const props = withDefaults(defineProps<{
   loading: false, modelLoading: false, endpointLoading: false, error: false, modelError: false, endpointError: false, admin: false, showCosts: true, showSources: true, distributionKinds: () => ['model', 'group', 'endpoint'], filters: () => ({})
 })
 const emit = defineEmits<{ retry: [kind: 'trend' | 'model' | 'endpoint']; userClick: [id: number] }>()
+const { t } = useI18n()
+const spendLabel = computed(() => props.admin ? t('usage.userBilled') : '费用')
 const modelSource = defineModel<ModelSource>('modelSource', { default: 'requested' })
 const endpointSource = defineModel<EndpointSource>('endpointSource', { default: 'inbound' })
 const modelMetric = defineModel<Metric>('modelMetric', { default: 'actual_cost' })
 const groupMetric = defineModel<Metric>('groupMetric', { default: 'actual_cost' })
 const endpointMetric = defineModel<Metric>('endpointMetric', { default: 'actual_cost' })
-const trendPages = computed(() => [...(props.showCosts ? [{ id: 'charge', title: '费用趋势', icon: ChartNoAxesCombined }] : []), { id: 'tokens', title: 'Token 趋势', icon: Layers }])
+const trendPages = computed(() => [...(props.showCosts ? [{ id: 'charge', title: props.admin ? t('usage.spendTrend') : '费用趋势', icon: ChartNoAxesCombined }] : []), { id: 'tokens', title: 'Token 趋势', icon: Layers }])
 const distributionPages = computed(() => [{ id: 'model', title: '模型分布', icon: Shapes }, { id: 'group', title: '分组分布', icon: Layers }, { id: 'endpoint', title: '端点分布', icon: Network }].filter(page => props.distributionKinds.includes(page.id as DistributionKind)))
 const trendIndex = ref(0)
 const distributionIndex = ref(0)
@@ -69,6 +72,14 @@ const currentLoading = computed(() => distributionKind.value === 'model' ? props
 const currentError = computed(() => distributionKind.value === 'model' ? props.modelError : distributionKind.value === 'group' ? props.error : props.endpointError)
 const modelRows = computed(() => props.admin && modelSource.value === 'upstream' ? props.upstreamModelStats : props.admin && modelSource.value === 'mapping' ? props.mappingModelStats : props.modelStats)
 const endpointRows = computed(() => props.admin && endpointSource.value === 'upstream' ? props.upstreamEndpointStats : props.admin && endpointSource.value === 'path' ? props.endpointPathStats : props.endpointStats)
+function distributionTitle(item: DistributionItem) {
+  const parts = [`${item.requests.toLocaleString()} 次请求`]
+  if (props.showCosts) {
+    parts.push(`${spendLabel.value} ${money(item.cost)}`)
+    if (props.admin && item.accountCost !== null) parts.push(`${t('usage.accountCost')} ${money(item.accountCost)}`)
+  }
+  return parts.join(' · ')
+}
 const distribution = computed<DistributionItem[]>(() => {
   const metricKey = currentMetric.value === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   const items = distributionKind.value === 'model'
@@ -146,7 +157,7 @@ async function renderChart(animate = true) {
         { key: 'cache_creation_tokens', label: '缓存创建', color: paletteColors[7] || '#ad7738', dashed: true },
         { key: 'cache_read_tokens', label: '缓存读取', color: paletteColors[1] || '#267582', dashed: true }
       ]
-    : [{ key: 'actual_cost', label: props.admin ? '客户扣费' : '费用', color: accent }]
+    : [{ key: 'actual_cost', label: spendLabel.value, color: accent }]
   const tooltipBg = safeColorAlpha(surface, dark ? 0.92 : 0.96, dark ? 'rgba(18, 24, 38, 0.94)' : 'rgba(255, 255, 255, 0.96)')
   const gridLineColor = safeColorAlpha(border, dark ? 0.34 : 0.52, dark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.08)')
   const config: ChartConfiguration<'line' | 'bar', (number | null)[], string> = {
@@ -201,7 +212,7 @@ async function renderChart(animate = true) {
         }
       } },
       scales: {
-        x: { border: { display: false }, grid: { display: false }, ticks: { color: muted, maxRotation: 0, maxTicksLimit: 5, font: { size: 11, family: fontSans }, padding: 8 } },
+        x: { border: { display: false }, grid: { display: false }, ticks: { color: muted, maxRotation: 0, maxTicksLimit: 5, autoSkipPadding: 18, font: { size: 11, family: fontSans }, padding: 8 } },
         y: { beginAtZero: true, border: { display: false, dash: [3, 4] }, grid: { color: gridLineColor, drawTicks: false }, ticks: { color: muted, maxTicksLimit: 4, padding: 8, font: { size: 11, family: fontSans }, callback: value => tokens ? compactNumber(Number(value)) : `$${Number(value).toLocaleString('en-US', { maximumFractionDigits: 4 })}` } },
         ...(tokens ? { cacheRate: { type: 'linear' as const, position: 'right' as const, min: 0, max: 100, border: { display: false }, grid: { drawOnChartArea: false, drawTicks: false }, ticks: { color: rateColor, stepSize: 50, padding: 5, font: { size: 11, family: fontSans }, callback: (value: string | number) => `${value}%` } } } : {})
       }
@@ -240,7 +251,7 @@ function refreshPalette() {
   })
 }
 function pause() { active = false; renderVersion++; cancelAnimationFrame(paletteFrame); paletteFrame = 0; destroyChart() }
-watch([() => props.trendData, () => props.loading, () => props.error, trendIndex, tokenTrend, chartMode], () => { void renderChart() })
+watch([() => props.trendData, () => props.loading, () => props.error, trendIndex, tokenTrend, chartMode, spendLabel], () => { void renderChart() })
 onMounted(() => {
   active = true
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -300,14 +311,22 @@ function inspectUser(id: number) { breakdownOpen.value = false; emit('userClick'
             <div class="chart-legend-series"><span><i />输入</span><span><i class="legend-output" />输出</span><span><i class="legend-creation" />缓存创建</span><span><i class="legend-cache" />缓存读取</span><span><i class="legend-rate" />缓存率</span></div>
             <span class="trend-cache-rate">缓存率 <b>{{ trendCacheRate }}</b><UsageMetricPopover title="当前范围缓存率" :description="cacheHitRateFormula"><dl><div><dt>按输入 Token 总量加权</dt><dd>{{ trendCacheRate }}</dd></div></dl><p class="cache-rate-calculation">{{ cacheHitRateCalculation(...trendCacheTotals) }}</p></UsageMetricPopover></span>
           </template>
-          <span v-else>{{ admin ? '客户实际扣费' : '实际扣费' }}</span>
+          <span v-else>{{ spendLabel }}</span>
         </div>
         <div class="analytics-canvas"><canvas ref="canvas" role="img" :aria-label="`${trendPage.title}，${trendData.length} 个时间段。详细数据见图表数据表。`" /></div>
-        <table class="analytics-sr-only"><caption>图表数据表：{{ trendPage.title }}</caption><thead><tr><th>时间</th><template v-if="tokenTrend"><th>输入</th><th>输出</th><th>缓存创建</th><th>缓存读取</th><th>缓存率</th></template><th v-else>实际扣费</th></tr></thead><tbody><tr v-for="(row, index) in trendData" :key="`${row.date}-${index}`"><th>{{ row.date }}</th><template v-if="tokenTrend"><td>{{ row.input_tokens }}</td><td>{{ row.output_tokens }}</td><td>{{ row.cache_creation_tokens }}</td><td>{{ row.cache_read_tokens }}</td><td>{{ formatCacheHitRate(row.input_tokens, row.cache_creation_tokens, row.cache_read_tokens) }}</td></template><td v-else>{{ money(row.actual_cost) }}</td></tr></tbody></table>
+        <table class="analytics-sr-only"><caption>图表数据表：{{ trendPage.title }}</caption><thead><tr><th>时间</th><template v-if="tokenTrend"><th>输入</th><th>输出</th><th>缓存创建</th><th>缓存读取</th><th>缓存率</th></template><th v-else>{{ spendLabel }}</th></tr></thead><tbody><tr v-for="(row, index) in trendData" :key="`${row.date}-${index}`"><th>{{ row.date }}</th><template v-if="tokenTrend"><td>{{ row.input_tokens }}</td><td>{{ row.output_tokens }}</td><td>{{ row.cache_creation_tokens }}</td><td>{{ row.cache_read_tokens }}</td><td>{{ formatCacheHitRate(row.input_tokens, row.cache_creation_tokens, row.cache_read_tokens) }}</td></template><td v-else>{{ money(row.actual_cost) }}</td></tr></tbody></table>
       </template>
     </PearlAnalyticsCarousel>
     <PearlAnalyticsCarousel v-model="distributionIndex" :pages="distributionPages" label="分布分析" class="distribution-column">
-      <template #actions><div v-if="showCosts" class="chart-modes metric-modes" role="group" aria-label="分布指标"><button type="button" :aria-pressed="currentMetric === 'actual_cost'" @click="currentMetric = 'actual_cost'">费用</button><button type="button" :aria-pressed="currentMetric === 'tokens'" @click="currentMetric = 'tokens'">Token</button></div></template>
+      <template #actions>
+        <div v-if="showCosts" class="chart-modes metric-modes" role="group" aria-label="分布指标">
+          <button type="button" :aria-label="spendLabel" :title="spendLabel" :aria-pressed="currentMetric === 'actual_cost'" @click="currentMetric = 'actual_cost'">
+            <span class="spend-label">{{ spendLabel }}</span>
+            <span class="spend-label-short">{{ admin ? t('usage.userSpendShort') : spendLabel }}</span>
+          </button>
+          <button type="button" :aria-pressed="currentMetric === 'tokens'" @click="currentMetric = 'tokens'">Token</button>
+        </div>
+      </template>
       <div v-if="admin && showSources && distributionKind !== 'group'" class="distribution-source">
         <template v-if="distributionKind === 'model'"><button v-for="option in [{ id: 'requested', label: '请求模型' }, { id: 'upstream', label: '上游模型' }, { id: 'mapping', label: '映射模型' }]" :key="option.id" type="button" :aria-pressed="modelSource === option.id" @click="modelSource = option.id as ModelSource">{{ option.label }}</button></template>
         <template v-else-if="distributionKind === 'endpoint'"><button v-for="option in [{ id: 'inbound', label: '请求入口' }, { id: 'upstream', label: '上游端点' }, { id: 'path', label: '请求路径' }]" :key="option.id" type="button" :aria-pressed="endpointSource === option.id" @click="endpointSource = option.id as EndpointSource">{{ option.label }}</button></template>
@@ -317,13 +336,19 @@ function inspectUser(id: number) { breakdownOpen.value = false; emit('userClick'
       <div v-else-if="!distribution.length" class="analytics-empty"><component :is="distributionPages[distributionIndex].icon" :size="25" :stroke-width="1.3" /><strong>暂无分布数据</strong><span>当前筛选范围没有记录</span></div>
       <div v-else class="distribution-list" :class="{ 'with-source': admin && showSources && distributionKind !== 'group' }" tabindex="0" aria-label="分布排行">
         <div v-for="(item, index) in distribution" :key="`${distributionKind}-${item.id}`" class="distribution-row" :style="{ '--row-order': Math.min(index, 8) }">
-          <div class="distribution-row-copy"><span class="distribution-rank">{{ String(index + 1).padStart(2, '0') }}</span><button v-if="admin" type="button" class="distribution-label" :title="item.label" @click="openBreakdown(item)">{{ item.label }}</button><span v-else class="distribution-label" :title="item.label">{{ item.label }}</span><span class="distribution-amount" :title="`${item.requests.toLocaleString()} 次请求 · ${showCosts ? money(item.cost) : ''}${admin && showCosts && item.accountCost !== null ? ` · 上游成本 ${money(item.accountCost)}` : ''}`">{{ currentMetric === 'actual_cost' ? money(item.value) : compactNumber(item.value ?? NaN) }}</span><span class="distribution-share">{{ (item.share * 100).toFixed(1) }}%</span></div>
+          <div class="distribution-row-copy">
+            <span class="distribution-rank">{{ String(index + 1).padStart(2, '0') }}</span>
+            <button v-if="admin" type="button" class="distribution-label" :title="item.label" @click="openBreakdown(item)">{{ item.label }}</button>
+            <span v-else class="distribution-label" :title="item.label">{{ item.label }}</span>
+            <span class="distribution-amount" :title="distributionTitle(item)">{{ currentMetric === 'actual_cost' ? money(item.value) : compactNumber(item.value ?? NaN) }}</span>
+            <span class="distribution-share">{{ (item.share * 100).toFixed(1) }}%</span>
+          </div>
           <div class="distribution-track" aria-hidden="true"><span :style="{ width: `${item.share * 100}%` }" /></div>
         </div>
       </div>
     </PearlAnalyticsCarousel>
   </div>
-  <DialogRoot v-if="admin" v-model:open="breakdownOpen"><DialogPortal><DialogOverlay class="pearl-analytics-overlay" /><DialogContent class="pearl-analytics-dialog"><header><div><DialogTitle>用户用量明细</DialogTitle><DialogDescription>{{ breakdownTarget?.label }} · {{ startDate }} — {{ endDate }}</DialogDescription></div><DialogClose aria-label="关闭用户用量明细"><X :size="18" /></DialogClose></header><div class="pearl-breakdown-content"><div v-if="breakdownLoading" class="analytics-empty" role="status">正在加载用户明细…</div><div v-else-if="breakdownError" class="analytics-empty" role="alert"><strong>用户明细加载失败</strong><button type="button" @click="loadBreakdown">重新加载</button></div><div v-else-if="!breakdownItems.length" class="analytics-empty">该范围暂无用户明细</div><div v-else class="pearl-breakdown-table"><table><thead><tr><th>用户</th><th>请求</th><th>Token</th><th>实际扣费</th><th>上游成本</th></tr></thead><tbody><tr v-for="item in breakdownItems" :key="item.user_id"><td><button type="button" @click="inspectUser(item.user_id)">{{ item.email || `#${item.user_id}` }}</button></td><td>{{ compactNumber(item.requests) }}</td><td>{{ compactNumber(item.total_tokens) }}</td><td>{{ money(item.actual_cost) }}</td><td>{{ money(item.account_cost) }}</td></tr></tbody></table></div></div></DialogContent></DialogPortal></DialogRoot>
+  <DialogRoot v-if="admin" v-model:open="breakdownOpen"><DialogPortal><DialogOverlay class="pearl-analytics-overlay" /><DialogContent class="pearl-analytics-dialog"><header><div><DialogTitle>用户用量明细</DialogTitle><DialogDescription>{{ breakdownTarget?.label }} · {{ startDate }} — {{ endDate }}</DialogDescription></div><DialogClose aria-label="关闭用户用量明细"><X :size="18" /></DialogClose></header><div class="pearl-breakdown-content"><div v-if="breakdownLoading" class="analytics-empty" role="status">正在加载用户明细…</div><div v-else-if="breakdownError" class="analytics-empty" role="alert"><strong>用户明细加载失败</strong><button type="button" @click="loadBreakdown">重新加载</button></div><div v-else-if="!breakdownItems.length" class="analytics-empty">该范围暂无用户明细</div><div v-else class="pearl-breakdown-table"><table><thead><tr><th>用户</th><th>请求</th><th>Token</th><template v-if="showCosts"><th>{{ spendLabel }}</th><th>{{ t('usage.accountCost') }}</th></template></tr></thead><tbody><tr v-for="item in breakdownItems" :key="item.user_id"><td><button type="button" @click="inspectUser(item.user_id)">{{ item.email || `#${item.user_id}` }}</button></td><td>{{ compactNumber(item.requests) }}</td><td>{{ compactNumber(item.total_tokens) }}</td><template v-if="showCosts"><td>{{ money(item.actual_cost) }}</td><td>{{ money(item.account_cost) }}</td></template></tr></tbody></table></div></div></DialogContent></DialogPortal></DialogRoot>
 </template>
 
 <style scoped>
@@ -333,6 +358,8 @@ function inspectUser(id: number) { breakdownOpen.value = false; emit('userClick'
 .pearl-usage-charts>.analytics-carousel{padding:12px 16px 4px;border:1px solid var(--border);border-radius:13px;background:var(--surface);box-shadow:var(--panel-shadow)}
 .trend-column :deep(.carousel-slide){display:flex;flex-direction:column}
 .chart-legend-series{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;min-width:0}.chart-legend-series>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.chart-legend .trend-cache-rate{margin-left:auto;gap:5px;font-size:12.5px}.trend-cache-rate b{color:var(--token-cache);font-weight:560;font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums}.cache-rate-calculation{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.spend-label-short{display:none}
+@container analytics-carousel (max-width:280px){.metric-modes button{padding-inline:4px}.spend-label{display:none}.spend-label-short{display:inline}}
 @container pearl-usage (max-width:850px){.pearl-usage-charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:1050px){.pearl-usage-charts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:500px){.pearl-usage-charts{padding:12px 16px 10px}.pearl-usage-charts>.analytics-carousel{padding-inline:14px}.distribution-rank{display:none}.distribution-track{margin-left:0}.distribution-share{min-width:35px}.distribution-row-copy{gap:6px}.chart-legend>span{gap:3px}}

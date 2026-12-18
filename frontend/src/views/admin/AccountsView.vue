@@ -360,6 +360,14 @@
               </div>
             </div>
           </template>
+          <template #header-rate_multiplier="{ column }">
+            <div class="flex items-center gap-1">
+              <span>{{ column.label }}</span>
+              <span @click.stop>
+                <HelpTooltip :content="t('admin.accounts.billingRateMultiplierHint')" width-class="w-80" />
+              </span>
+            </div>
+          </template>
           <template #cell-rate_multiplier="{ row }">
             <span class="inline-flex items-center gap-1 text-sm font-mono text-gray-700 dark:text-gray-300">
               <span>{{ formatMultiplier(row.rate_multiplier ?? 1) }}x</span>

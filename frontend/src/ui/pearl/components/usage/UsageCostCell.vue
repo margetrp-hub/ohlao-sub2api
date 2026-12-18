@@ -11,8 +11,7 @@ import UsageMetricPopover from './UsageMetricPopover.vue'
 defineProps<{ row: AdminUsageLog; showAccountBilling: boolean }>()
 const { t, locale } = useI18n()
 const money = (value: number | null | undefined, digits: number) => value == null ? '—' : '$' + value.toFixed(digits)
-/** Compute the account-billed cost for display: (account_stats_cost ?? total_cost) * rate_multiplier */
-function accountBilled(row: { total_cost?: number | null; account_stats_cost?: number | null; account_rate_multiplier?: number | null }): number {
+function accountCost(row: { total_cost?: number | null; account_stats_cost?: number | null; account_rate_multiplier?: number | null }): number {
   const base = row.account_stats_cost != null ? row.account_stats_cost : (row.total_cost ?? 0)
   const result = base * (row.account_rate_multiplier ?? 1)
   return Number.isNaN(result) ? 0 : result
@@ -132,25 +131,29 @@ function accountBilled(row: { total_cost?: number | null; account_stats_cost?: n
       <span class="text-gray-400">{{ t('usage.userBilled') }}</span>
       <span class="usage-charge-amount">{{ money(row.actual_cost, 8) }}</span>
     </div>
-    <!-- Account billing (separated from user billing) -->
-    <template v-if="showAccountBilling">
-      <div class="flex items-center justify-between gap-6 border-t border-gray-700 pt-1.5">
+    <div v-if="showAccountBilling" class="space-y-1 border-t border-gray-700 pt-1.5">
+      <div v-if="row.account_stats_cost != null && row.account_stats_cost !== row.total_cost" class="flex items-center justify-between gap-6">
+        <span class="text-gray-400">{{ t('usage.accountCostBase') }}</span>
+        <span class="font-medium text-white">{{ money(row.account_stats_cost, 8) }}</span>
+      </div>
+      <div class="flex items-center justify-between gap-6">
         <span class="text-gray-400">{{ t('usage.accountMultiplier') }}</span>
         <span class="font-semibold text-blue-400">{{ formatMultiplier(row.account_rate_multiplier ?? 1) }}x</span>
       </div>
       <div class="flex items-center justify-between gap-6">
         <span class="text-gray-400">{{ t('usage.accountBilled') }}</span>
-        <span class="font-semibold text-green-400">
-          ${{ accountBilled(row).toFixed(8) }}
+        <span class="font-semibold text-white">
+          ${{ accountCost(row).toFixed(8) }}
         </span>
       </div>
-    </template>
+    </div>
   </div>
     </UsageMetricPopover>
-    <div v-if="showAccountBilling && row.account_rate_multiplier != null" class="mt-0.5 text-[11px] text-orange-500 dark:text-orange-400">A ${{ accountBilled(row).toFixed(6) }}</div>
+    <div v-if="showAccountBilling && row.account_rate_multiplier != null" class="usage-account-cost">{{ t('usage.accountBilled') }} ${{ accountCost(row).toFixed(6) }}</div>
   </div>
 </template>
 
 <style scoped>
 .usage-charge-amount{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.usage-account-cost{margin-top:2px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 </style>
