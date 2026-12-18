@@ -12,22 +12,20 @@
           <button type="button" class="pearl-kpi-card text-left transition hover:border-[var(--accent)]" :class="saleFilter === '' ? 'is-accent' : ''" @click="saleFilter = ''">
             <span>{{ isZh ? '全部套餐' : 'Total Plans' }}</span>
             <strong>{{ plans.length }}</strong>
-            <small>{{ isZh ? '点击查看全部套餐' : 'Show all plans' }}</small>
           </button>
           <button type="button" class="pearl-kpi-card is-success text-left transition hover:border-[var(--accent)]" @click="saleFilter = saleFilter === 'for_sale' ? '' : 'for_sale'">
             <span>{{ t('payment.admin.forSale') }}</span>
             <strong>{{ planSummary.forSale }}</strong>
-            <small>{{ isZh ? '前台用户可直接购买' : 'Visible in checkout' }}</small>
           </button>
           <button type="button" class="pearl-kpi-card text-left transition hover:border-[var(--accent)]" @click="saleFilter = saleFilter === 'off_sale' ? '' : 'off_sale'">
             <span>{{ isZh ? '已下架' : 'Off Sale' }}</span>
             <strong>{{ planSummary.offSale }}</strong>
-            <small>{{ isZh ? '暂停新购，不影响老订阅' : 'Hidden from storefront' }}</small>
+            <small>{{ isZh ? '已有订阅仍有效' : 'Existing subscriptions stay active' }}</small>
           </button>
           <div class="pearl-kpi-card" :class="planSummary.missingGroup > 0 ? 'is-danger' : ''">
             <span>{{ t('payment.admin.groupMissing') }}</span>
             <strong>{{ planSummary.missingGroup }}</strong>
-            <small>{{ planSummary.missingGroup > 0 ? (isZh ? '请尽快重新绑定有效分组' : 'Rebind missing group') : (isZh ? '全部分组绑定正常' : 'All groups valid') }}</small>
+            <small v-if="planSummary.missingGroup > 0">{{ isZh ? '需重新绑定分组' : 'Rebind missing groups' }}</small>
           </div>
         </div>
       </template>

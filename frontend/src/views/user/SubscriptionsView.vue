@@ -46,8 +46,8 @@
         <p class="max-w-md text-xs leading-relaxed text-[var(--muted)]">
           {{
             isZh
-              ? '订阅套餐按周期享有独立配额，开通后即可在 API Keys 页面一键绑定对应分组并开始调用。'
-              : 'Subscriptions grant dedicated periodic quota. Once activated, bind the group to an API key to start calling.'
+              ? '开通后，请将订阅分组绑定至 API 密钥。'
+              : 'Link the subscription group to an API key after activation.'
           }}
         </p>
         <div class="pearl-empty-cta-actions">

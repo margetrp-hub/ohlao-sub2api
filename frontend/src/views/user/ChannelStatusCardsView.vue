@@ -13,8 +13,8 @@
           <span>
             {{
               isZh
-                ? '公开实时监控 · 正在查看全站公开分组运行指标，登录后可解锁专属分组、个人倍率与调用明细'
-                : 'Public Live Status · Viewing public groups in read-only mode. Sign in for private groups and personal rates.'
+                ? '公开分组 · 登录查看专属分组与倍率'
+                : 'Public groups · Sign in for private groups and rates.'
             }}
           </span>
         </div>

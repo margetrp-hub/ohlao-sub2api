@@ -107,7 +107,7 @@
             <span class="hidden lg:inline">{{ isZh ? 'Agent 配置指南' : 'Agent Guide' }}</span>
           </RouterLink>
           <PearlTooltip
-            :text="isZh ? '一键复制给编程 Agent 的接入指令，自动查实时状态并配置工具' : 'Copy one-click prompt for your coding Agent to inspect live status & configure tools'"
+            :text="isZh ? '复制 Agent 接入指令' : 'Copy Agent setup prompt'"
             side="bottom"
           >
             <button
@@ -924,11 +924,8 @@
             max="10000"
             step="1"
             class="input"
-            :placeholder="isZh ? '0（不限制，推荐单机脚本设 3~10）' : '0 (unlimited)'"
+            :placeholder="isZh ? '0' : '0 (unlimited)'"
           />
-          <p class="input-hint">
-            {{ isZh ? '限制同一时间该 Key 最多并行发起的请求数，防止单一脚本跑死把整个账号并发槽位占满。' : 'Caps concurrent in-flight requests for this key (0–10000, 0 means unlimited).' }}
-          </p>
         </div>
 
         <!-- Explicit Sticky Routing Mode Section -->

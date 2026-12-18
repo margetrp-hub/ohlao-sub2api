@@ -40,7 +40,6 @@
       </template>
 
       <div class="space-y-4">
-        <p class="text-sm text-[var(--muted)]">{{ t('tickets.user.subtitle') }}</p>
 
         <div
           v-if="appStore.ticketEnabled && isBelowMinBalance"

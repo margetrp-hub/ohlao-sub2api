@@ -303,7 +303,7 @@ function inspectUser(id: number) { breakdownOpen.value = false; emit('userClick'
       <template #actions><div class="chart-modes" role="group" aria-label="图表样式"><button type="button" :aria-pressed="chartMode === 'line'" aria-label="折线图" @click="chartMode = 'line'"><ChartLine :size="14" /></button><button type="button" :aria-pressed="chartMode === 'bar'" aria-label="柱状图" @click="chartMode = 'bar'"><ChartColumn :size="14" /></button></div></template>
       <div v-if="loading" class="analytics-loading" role="status" aria-label="正在加载趋势"><span v-for="n in 4" :key="n" /></div>
       <div v-else-if="error" class="analytics-empty" role="alert"><strong>趋势加载失败</strong><button type="button" @click="emit('retry', 'trend')">重新加载</button></div>
-      <div v-else-if="!trendHasValues" class="analytics-empty"><component :is="trendPage.icon" :size="25" :stroke-width="1.3" /><strong>暂无趋势数据</strong><span>调整日期或筛选条件后查看</span></div>
+      <div v-else-if="!trendHasValues" class="analytics-empty"><component :is="trendPage.icon" :size="25" :stroke-width="1.3" /><strong>暂无趋势数据</strong></div>
       <template v-else>
         <div class="chart-legend">
           <PearlLiveBars :bars="5" speed="normal" />
@@ -333,7 +333,7 @@ function inspectUser(id: number) { breakdownOpen.value = false; emit('userClick'
       </div>
       <div v-if="currentLoading" class="analytics-loading" role="status" aria-label="正在加载分布"><span v-for="n in 4" :key="n" /></div>
       <div v-else-if="currentError" class="analytics-empty" role="alert"><strong>分布加载失败</strong><button type="button" @click="retryDistribution">重新加载</button></div>
-      <div v-else-if="!distribution.length" class="analytics-empty"><component :is="distributionPages[distributionIndex].icon" :size="25" :stroke-width="1.3" /><strong>暂无分布数据</strong><span>当前筛选范围没有记录</span></div>
+      <div v-else-if="!distribution.length" class="analytics-empty"><component :is="distributionPages[distributionIndex].icon" :size="25" :stroke-width="1.3" /><strong>暂无分布数据</strong></div>
       <div v-else class="distribution-list" :class="{ 'with-source': admin && showSources && distributionKind !== 'group' }" tabindex="0" aria-label="分布排行">
         <div v-for="(item, index) in distribution" :key="`${distributionKind}-${item.id}`" class="distribution-row" :style="{ '--row-order': Math.min(index, 8) }">
           <div class="distribution-row-copy">

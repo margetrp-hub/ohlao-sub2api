@@ -6,7 +6,6 @@
 .oh-media-copy .oh-media-kicker:before {content:'';display:inline-block;width:32px;margin-right:14px;vertical-align:middle;border-top:1px solid}
 .oh-media-copy h1 {font:500 clamp(46px,4.65vw,74px)/1.23 var(--ql-serif);letter-spacing:-.055em;margin:20px 0 24px}
 .oh-media-copy h1 em {color:var(--site-red);display:inline-block;font-style:normal;transform:skew(-6deg)}
-.oh-media-copy .oh-media-intro {font-size:clamp(15px,1.15vw,18px);line-height:1.94;color:var(--site-muted);max-width:30em;text-wrap:pretty}
 .oh-media-actions,.oh-media-actions a,.oh-media-switch-links,.oh-media-switch-link,.oh-media-bar-left {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .oh-media-actions {margin-top:30px;gap:14px;font-size:15px}
 .oh-media-actions .oh-media-btn-primary,.oh-media-actions .oh-media-btn-secondary {min-height:47px;padding:0 18px;border-radius:10px;font-weight:550;transition:transform .2s}
@@ -22,9 +21,8 @@
 .oh-media-card {padding-inline:9%}.oh-media-card:first-child {padding-left:0}.oh-media-card:last-child {padding-right:0}
 .oh-media-card+.oh-media-card {border-left:1px solid var(--site-line)}
 .oh-media-card-top {display:flex;justify-content:space-between;color:var(--site-red);font:italic 21px var(--ql-serif)}
-.oh-media-card h2 {font:500 26px/1.4 var(--ql-serif);margin:20px 0 8px}
-.oh-media-card p {font-size:15px;line-height:1.9;color:var(--site-muted)}
+.oh-media-card h2 {font:500 26px/1.4 var(--ql-serif);margin:16px 0 0}
 .oh-media-switch-links {gap:24px;justify-content:space-between;font-size:15px}
 .oh-media-switch-links a:hover,.oh-media-actions a.oh-media-back-link:hover {color:var(--site-red)}
-@media(max-width:920px){.oh-media-hero,.oh-media-hero.is-video {grid-template-columns:minmax(0,1fr);gap:28px}.oh-media-frame {order:2}.oh-media-copy{padding:0}.oh-media-copy .oh-media-intro{max-width:none}}
+@media(max-width:920px){.oh-media-hero,.oh-media-hero.is-video {grid-template-columns:minmax(0,1fr);gap:28px}.oh-media-frame {order:2}.oh-media-copy{padding:0}}
 @media(max-width:700px){.oh-media-grid {grid-template-columns:1fr;margin:20px 0}.oh-media-card {padding:20px 0}.oh-media-card+.oh-media-card {border-left:0;border-top:1px solid var(--site-line)}.oh-media-card h2 {margin-top:8px}.oh-media-actions {gap:10px;font-size:14px}.oh-media-actions .oh-media-btn-primary,.oh-media-actions .oh-media-btn-secondary {padding-inline:13px;min-height:44px}.oh-media-copy h1{font-size:clamp(40px,10vw,55px)}.oh-media-bar-left {gap:12px}.oh-media-frame{border-radius:12px}.oh-media-switch-links{gap:16px}}

@@ -18,7 +18,6 @@
         <div class="pearl-kpi-card" :class="orderSummary.pendingCount > 0 ? 'is-warning' : ''">
           <span>{{ isZh ? '待支付 / 处理中' : 'Pending / Active' }}</span>
           <strong>{{ orderSummary.pendingCount }}</strong>
-          <small>{{ isZh ? '点击查看进度可继续支付' : 'Open progress to resume' }}</small>
         </div>
         <div class="pearl-kpi-card" :class="orderSummary.refundCount > 0 ? 'is-accent' : ''">
           <span>{{ isZh ? '退款相关订单' : 'Refund Activity' }}</span>

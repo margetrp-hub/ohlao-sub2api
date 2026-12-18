@@ -59,7 +59,11 @@ describe('connection flow boundaries', () => {
     await wrapper.get('[data-test="connect-group"]').setValue(12)
     resolve({ ok: true, json: async () => ({ data: [{ id: 'model-a' }] }) }); await flushPromises()
     expect(wrapper.text()).not.toContain('connection.listed')
-    expect(wrapper.find('.connection-config').exists()).toBe(false)
+    expect(wrapper.get('.connection-preview-banner').text()).toContain('YOUR_API_KEY')
+    expect(wrapper.get('.connection-config').text()).not.toContain(key.key)
+    expect(wrapper.find('[data-test="check-catalog"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="run-smoke-test"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('connection.copySecret')
   })
   it('cannot create a key while the initial key list is in flight', async () => {
     mocks.list.mockImplementation(() => new Promise(() => {}))

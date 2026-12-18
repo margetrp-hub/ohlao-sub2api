@@ -66,7 +66,6 @@ const sections = computed(() =>
   <BaseDialog
     :show="open"
     :title="isZh ? '键盘快捷键速查' : 'Keyboard Shortcuts'"
-    :subtitle="isZh ? '全站支持键盘优先导航，输入框聚焦时自动静默避免误触' : 'Keyboard-first navigation, automatically paused while typing in inputs'"
     width="normal"
     :close-on-click-outside="true"
     @close="open = false"

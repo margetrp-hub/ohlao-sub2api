@@ -2,7 +2,7 @@
   <AppLayout>
     <div class="connection-studio" data-composition="pearl">
       <header v-show="!isHeaderDocked" class="connection-heading">
-        <div v-if="!isHeaderDocked"><p class="connection-eyebrow">{{ t('connection.eyebrow') }}</p><h1>{{ t('connection.title') }}</h1><p>{{ t('connection.intro') }}</p></div>
+        <div v-if="!isHeaderDocked"><p class="connection-eyebrow">{{ t('connection.eyebrow') }}</p><h1>{{ t('connection.title') }}</h1></div>
         <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
           <div class="connection-header-actions">
             <RouterLink to="/model-plaza" class="connection-link"><Icon name="arrowLeft" size="sm" />{{ t('connection.back') }}</RouterLink>
@@ -73,7 +73,7 @@
             <p v-if="!base" role="alert" class="connection-notice">{{ t('connection.invalidEndpoint') }}</p>
             <template v-else>
               <div v-if="!selectedKey" class="connection-preview-banner" role="status">
-                <span>{{ isZh ? '当前为配置模板预览（已使用占位符 YOUR_API_KEY）；在上方「02 选择接入密钥」选定或新建密钥后，即可一键复制真实密钥命令并发送实测请求。' : 'Template preview using YOUR_API_KEY. Select or create a key in Step 02 above to unlock one-click secret injection and live connectivity tests.' }}</span>
+                <span>{{ isZh ? '模板使用 YOUR_API_KEY，选好密钥后可复制和测试。' : 'Preview uses YOUR_API_KEY. Select a key to copy credentials and test.' }}</span>
               </div>
               <fieldset class="connection-methods"><legend>{{ t('connection.client') }}</legend><label v-for="method in clients" :key="method"><input v-model="client" type="radio" name="connection-client" :value="method" />{{ method === 'codex' ? 'Codex' : method === 'claude' ? 'Claude Code' : t('connection.api') }}</label></fieldset>
               <p class="connection-caption">{{ t(client === 'api' ? 'connection.apiNote' : 'connection.configNote') }}</p>
@@ -85,7 +85,7 @@
                 <button class="connection-link" @click="showClientGuide = true">{{ t('connection.otherClients') }}<Icon name="arrowRight" size="xs" /></button>
                 <div class="connection-terminal-quick">
                   <p class="connection-caption">
-                    {{ isZh ? '傻瓜式一键命令（预览已脱敏，点击复制时自动写入您的真实密钥，粘贴到终端回车即配好）：' : 'One-click terminal setup (secret injected on copy):' }}
+                    {{ isZh ? '复制的命令包含真实密钥，请勿分享。' : 'Copied commands include your key. Keep them private.' }}
                   </p>
                   <div class="connection-terminal-actions">
                     <button type="button" class="btn btn-secondary" @click="copyTerminalCommand('powershell')">

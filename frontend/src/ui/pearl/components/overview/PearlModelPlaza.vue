@@ -4,7 +4,7 @@
       <div v-if="!isHeaderDocked" class="plaza-heading-main">
         <p class="eyebrow">MODEL LIBRARY</p>
         <div class="plaza-title-row">
-          <h1 ref="pageTitle" tabindex="-1" class="inline-flex items-center gap-1.5">{{ selected ? selected.label : t('modelPlaza.title') }}<PearlHint align="left" title="透明计费公式" text="实际扣费 = 官方基准单价 × 所在分组倍率 × 个人/会员折扣；缓存命中 Token 按更低折后价实时结算。" label="查看计费倍率公式" /></h1>
+          <h1 ref="pageTitle" tabindex="-1" class="inline-flex items-center gap-1.5">{{ selected ? selected.label : t('modelPlaza.title') }}<PearlHint align="left" title="计费倍率" text="基准价 × 分组倍率 × 个人或会员折扣。缓存命中享折扣。" label="查看计费倍率公式" /></h1>
           <span v-if="selected" class="plaza-count-pill">{{ selected.modelCount }} 个模型 · {{ selected.groups.length }} 个分组</span>
         </div>
       </div>
@@ -56,7 +56,7 @@
       <p v-if="!authStore.isAuthenticated" class="anonymous-hint">{{ t('modelPlaza.anonymousHint') }}</p>
       <section v-if="quickMatches.length" class="quick-match-section" aria-label="即时匹配模型">
         <div class="quick-match-heading">
-          <span>跨平台直接命中 <b>{{ quickMatches.length }}</b> 个模型</span>
+          <span>匹配 <b>{{ quickMatches.length }}</b> 个模型</span>
           <button type="button" class="quick-match-clear" @click="search = ''">清除搜索</button>
         </div>
         <div class="quick-match-grid pearl-stagger">

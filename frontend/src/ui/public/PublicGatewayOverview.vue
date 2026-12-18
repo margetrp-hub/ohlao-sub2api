@@ -43,9 +43,9 @@ const metrics = computed(() => {
   ]
 })
 const features = computed(() => [
-  { icon: Layers3, to: '/catalog', title: props.zh ? '统一网关' : 'Unified gateway', text: props.zh ? '按平台、模型和分组比较价格，选择适合项目的接口。' : 'Compare models, groups and prices for your project.' },
-  { icon: Route, to: '/monitor', title: props.zh ? '高可用路由' : 'Resilient routing', text: props.zh ? '查看通道状态、首字延迟和输出速度。' : 'Inspect channel health, first-token latency and output speed.' },
-  { icon: ReceiptText, to: '/usage', title: props.zh ? '透明计费' : 'Transparent billing', text: props.zh ? '按请求核对输入、输出、缓存用量和实际扣费。' : 'Review input, output, cache usage and charges per request.' },
+  { icon: Layers3, to: '/catalog', title: props.zh ? '模型与价格' : 'Models & pricing' },
+  { icon: Route, to: '/monitor', title: props.zh ? '渠道状态' : 'Channel status' },
+  { icon: ReceiptText, to: '/usage', title: props.zh ? '使用记录' : 'Usage history' },
 ])
 </script>
 <template>
@@ -56,7 +56,7 @@ const features = computed(() => [
     </div>
     <div class="gateway-links">
       <RouterLink v-for="feature in features" :key="feature.to" :to="feature.to">
-        <component :is="feature.icon" :size="24" /><div><h3>{{ feature.title }}</h3><p>{{ feature.text }}</p></div><ArrowUpRight :size="18" />
+        <component :is="feature.icon" :size="24" /><h3>{{ feature.title }}</h3><ArrowUpRight :size="18" />
       </RouterLink>
     </div>
     <RouterLink class="gateway-counts" to="/monitor"><span v-for="[label, value] in metrics" :key="label"><strong>{{ value }}</strong>{{ label }}</span></RouterLink>

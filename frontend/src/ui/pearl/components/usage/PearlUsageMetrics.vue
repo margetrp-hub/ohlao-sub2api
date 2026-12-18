@@ -22,10 +22,10 @@ const accountCost = computed(() => props.admin && props.stats && 'total_account_
 const spend = computed(() => metric('total_actual_cost'))
 const standardCost = computed(() => metric('total_cost'))
 const exactAmount = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 17 })
-const costDefinitions = computed(() => [
-  { label: t('usage.userBilled'), hint: t('usage.spendHint'), value: spend.value },
-  { label: t('usage.accountCost'), hint: t('usage.accountCostHint'), value: accountCost.value },
-  { label: t('usage.standardCost'), hint: t('usage.standardCostHint'), value: standardCost.value },
+const costRows = computed(() => [
+  { label: t('usage.userBilled'), value: spend.value },
+  { label: t('usage.accountCost'), value: accountCost.value },
+  { label: t('usage.standardCost'), value: standardCost.value },
 ])
 const duration = computed(() => metric('average_duration_ms'))
 const durationUnit = computed(() => duration.value < 1000 ? 'ms' : 's')
@@ -50,13 +50,12 @@ const avgTokensPerReq = computed(() => {
         <span class="metric-label">
           {{ t('usage.totalCost') }}
           <UsageMetricPopover v-if="admin" :title="t('usage.costDetails')">
-            <dl class="cost-definitions">
-              <div v-for="item in costDefinitions" :key="item.label">
+            <dl class="cost-rows">
+              <div v-for="item in costRows" :key="item.label">
                 <dt>{{ item.label }}</dt>
-                <dd><strong v-if="Number.isFinite(item.value)">${{ exactAmount.format(item.value) }}</strong>{{ item.hint }}</dd>
+                <dd>{{ Number.isFinite(item.value) ? `$${exactAmount.format(item.value)}` : '—' }}</dd>
               </div>
             </dl>
-            <p class="pearl-usage-popover-note">{{ t('usage.upstreamChargeHint') }}</p>
           </UsageMetricPopover>
         </span>
         <strong class="metric-value"><PearlAnimatedNumber :value="spend" :compact="admin" :precision="4" prefix="$" :duration="560" /></strong>
@@ -64,12 +63,12 @@ const avgTokensPerReq = computed(() => {
           <div><dt>{{ t('usage.accountCostShort') }}</dt><dd><PearlAnimatedNumber :value="accountCost" compact :precision="4" prefix="$" :duration="560" /></dd></div>
           <div><dt>{{ t('usage.standardCostShort') }}</dt><dd><PearlAnimatedNumber :value="standardCost" compact :precision="4" prefix="$" :duration="560" /></dd></div>
         </dl>
-        <span v-else class="metric-sub">{{ avgCostPerReq !== null ? `均次 $${avgCostPerReq.toFixed(4)} / req` : '当前周期消费 · USD' }}</span>
+        <span v-else-if="avgCostPerReq !== null" class="metric-sub">均次 ${{ avgCostPerReq.toFixed(4) }} / req</span>
       </div>
       <div class="metric metric-requests">
         <span class="metric-label">请求次数</span>
         <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_requests')" compact :duration="560" /></strong>
-        <span class="metric-sub">{{ avgTokensPerReq !== null ? `均次 ${compactNumber(avgTokensPerReq)} Token` : '当前筛选请求汇总' }}</span>
+        <span v-if="avgTokensPerReq !== null" class="metric-sub">均次 {{ compactNumber(avgTokensPerReq) }} Token</span>
       </div>
       <div class="metric metric-tokens">
         <span class="metric-label">总 Token <UsageMetricPopover title="Token 明细"><dl><div><dt>输入</dt><dd>{{ compactNumber(metric('total_input_tokens')) }}</dd></div><div><dt>输出</dt><dd>{{ compactNumber(metric('total_output_tokens')) }}</dd></div><div><dt>缓存创建</dt><dd>{{ compactNumber(metric('total_cache_creation_tokens')) }}</dd></div><div><dt>缓存读取</dt><dd>{{ compactNumber(metric('total_cache_read_tokens')) }}</dd></div><div v-if="!admin"><dt>{{ t('usage.standardCost') }}</dt><dd>{{ money(stats?.total_cost) }}</dd></div></dl></UsageMetricPopover></span>
@@ -80,7 +79,6 @@ const avgTokensPerReq = computed(() => {
       <div class="metric metric-duration">
         <span class="metric-label">平均耗时</span>
         <strong class="metric-value"><PearlAnimatedNumber :value="durationValue" :precision="durationUnit === 'ms' ? 0 : 2" :suffix="Number.isFinite(durationValue) ? durationUnit : ''" :duration="560" /></strong>
-        <span class="metric-sub">{{ Number.isFinite(durationValue) ? '端到端平均响应延迟' : '暂无响应样本' }}</span>
       </div>
     </div>
   </section>
@@ -95,9 +93,8 @@ const avgTokensPerReq = computed(() => {
 .metric-cost dd{margin:0;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--text)}
 .metric-cost>div+div{position:relative}
 .metric-cost>div+div::before{content:'·';position:absolute;inset-inline-end:100%;width:12px;text-align:center}
-.cost-definitions dt{flex:none}
-.cost-definitions dd{flex:1;min-width:0;text-align:start}
-.cost-definitions dd strong{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cost-rows dt{flex:none}
+.cost-rows dd{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 @container usage-metrics (920px < width <= 1050px){.analytics-totals:has(.metric-cost){grid-template-columns:minmax(0,1.32fr) minmax(0,.89fr) minmax(0,1.4fr) minmax(0,.89fr)}}
 @container usage-metrics (max-width:920px){.analytics-totals{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}.metric{padding-inline:0}.metric+.metric{border-left:0}.metric-value{font-size:28px}.metric-primary .metric-value{font-size:36px}}
 @container usage-metrics (max-width:490px){.analytics-totals{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}.metric-primary{grid-column:1/-1}.metric-primary .metric-value{font-size:clamp(28px,8.5cqi,40px)}.metric-requests{grid-column:1;grid-row:2}.metric-duration{grid-column:2;grid-row:2}.metric-tokens{grid-column:1/-1;grid-row:3}.metric-value{font-size:26px}.metric{gap:6px}}

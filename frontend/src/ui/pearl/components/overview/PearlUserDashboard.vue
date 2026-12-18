@@ -29,7 +29,6 @@
     <section v-if="contextAction" class="workspace-intent-banner" :data-tone="contextAction.tone" role="region" :aria-label="contextAction.title">
       <div class="intent-banner-copy">
         <strong>{{ contextAction.title }}</strong>
-        <p>{{ contextAction.desc }}</p>
       </div>
       <RouterLink :to="contextAction.to" class="btn btn-primary btn-sm intent-banner-cta">
         <span>{{ contextAction.cta }}</span>
@@ -39,8 +38,8 @@
     <dl class="workspace-metrics pearl-stagger" :class="{ 'simple-mode': authStore.isSimpleMode }">
       <div class="metric-with-gauge"><dt><Activity :size="14" />{{ t('dashboard.todayRequests') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_requests ?? NaN" :duration="560" /></dd><small>{{ t('common.total') }} {{ stats?.total_requests.toLocaleString() ?? '—' }}</small><PearlMicroGauge class="metric-micro-gauge" mode="spectrum" :values="recentActivitySpark" /></div>
       <div><dt><Layers3 :size="14" />{{ t('dashboard.todayTokens') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_tokens ?? NaN" compact :duration="560" /></dd><small :title="stats?.total_tokens.toLocaleString()">{{ t('dashboard.totalTokens') }} {{ compactNumber(stats?.total_tokens ?? NaN) }}</small></div>
-      <div v-if="!authStore.isSimpleMode"><dt><Wallet :size="14" />{{ t('dashboard.todayCost') }}<PearlHint :title="isZh ? '实际扣费口径' : 'Actual Cost Formula'" :text="isZh ? '实际扣费 = 模型官方基准价 × 所在分组倍率 × 个人/会员折扣；缓存命中 token 按折后价自动减免。' : 'Actual cost = official list price × group multiplier × tier discount, with prompt cache savings applied.'" :label="isZh ? '查看实际扣费说明' : 'Explain actual cost'" /></dt><dd><PearlAnimatedNumber :value="stats?.today_actual_cost ?? NaN" prefix="$" :precision="4" :duration="560" /></dd><small>{{ t('dashboard.actual') }} · USD</small></div>
-      <div class="metric-with-gauge"><dt><Gauge :size="14" />{{ t('dashboard.performance') }}<PearlHint align="right" :title="isZh ? '实时吞吐速率' : 'Live Throughput'" :text="isZh ? 'RPM 为近 1 分钟每分钟请求次数，TPM 为每分钟消耗 Token 总量，用于衡量当前调用活跃度。' : 'RPM tracks requests per minute and TPM tracks tokens per minute over the recent window.'" :label="isZh ? '查看 RPM/TPM 说明' : 'Explain RPM and TPM'" /></dt><dd class="metric-dot-dd"><PearlDotNumber :value="userRpmText" size="md" tone="accent" :aria-label="`RPM ${userRpmText}`" /><span>RPM</span></dd><small :title="stats?.tpm.toLocaleString()">{{ compactNumber(stats?.tpm ?? NaN) }} TPM</small><PearlMicroGauge class="metric-micro-gauge" mode="ruler" :ratio="userRpmRatio" :ideal-ratio="0.7" /></div>
+      <div v-if="!authStore.isSimpleMode"><dt><Wallet :size="14" />{{ t('dashboard.todayCost') }}<PearlHint :title="isZh ? '实际扣费' : 'Actual cost'" :text="isZh ? '基准价 × 分组倍率 × 个人或会员折扣。缓存命中享折扣。' : 'List price × group rate × discount. Cache rates apply.'" :label="isZh ? '查看实际扣费说明' : 'Explain actual cost'" /></dt><dd><PearlAnimatedNumber :value="stats?.today_actual_cost ?? NaN" prefix="$" :precision="4" :duration="560" /></dd><small>{{ t('dashboard.actual') }} · USD</small></div>
+      <div class="metric-with-gauge"><dt><Gauge :size="14" />{{ t('dashboard.performance') }}<PearlHint align="right" :title="isZh ? '吞吐量' : 'Live Throughput'" :text="isZh ? '每分钟请求数（RPM）和 Token 数（TPM）。' : 'Requests (RPM) and tokens (TPM) per minute.'" :label="isZh ? '查看 RPM/TPM 说明' : 'Explain RPM and TPM'" /></dt><dd class="metric-dot-dd"><PearlDotNumber :value="userRpmText" size="md" tone="accent" :aria-label="`RPM ${userRpmText}`" /><span>RPM</span></dd><small :title="stats?.tpm.toLocaleString()">{{ compactNumber(stats?.tpm ?? NaN) }} TPM</small><PearlMicroGauge class="metric-micro-gauge" mode="ruler" :ratio="userRpmRatio" :ideal-ratio="0.7" /></div>
     </dl>
     <div class="workspace-overview">
       <div class="workspace-primary">
@@ -88,7 +87,7 @@
         </section>
         <section class="account-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ t('workbench.account') }}</h2><KeyRound :size="15" /></div>
-          <dl class="account-facts"><div><dt>{{ t('dashboard.apiKeys') }}</dt><dd>{{ stats?.active_api_keys ?? '—' }} / {{ stats?.total_api_keys ?? '—' }}</dd></div><div><dt class="inline-flex items-center gap-1">{{ t('workbench.concurrency') }}<PearlHint align="right" :text="isZh ? '允许同时进行中的最大在飞请求数，超限时新请求会返回 429 并提示稍后重试。' : 'Maximum concurrent in-flight requests allowed before 429 throttling applies.'" :label="isZh ? '查看并发说明' : 'Explain concurrency'" /></dt><dd>{{ user?.concurrency ?? '—' }}</dd></div><div><dt class="inline-flex items-center gap-1">{{ t('workbench.rpm') }}<PearlHint align="right" :text="isZh ? '账户级每分钟最大请求数限制；显示“无限制”表示仅受上游渠道实时容量约束。' : 'Account-level requests-per-minute cap; Unlimited means no extra account throttle.'" :label="isZh ? '查看 RPM 限制说明' : 'Explain RPM limit'" /></dt><dd>{{ user?.rpm_limit || t('workbench.unlimited') }}</dd></div></dl>
+          <dl class="account-facts"><div><dt>{{ t('dashboard.apiKeys') }}</dt><dd>{{ stats?.active_api_keys ?? '—' }} / {{ stats?.total_api_keys ?? '—' }}</dd></div><div><dt class="inline-flex items-center gap-1">{{ t('workbench.concurrency') }}<PearlHint align="right" :text="isZh ? '并发超限时返回 429。' : 'Excess requests return 429.'" :label="isZh ? '查看并发说明' : 'Explain concurrency'" /></dt><dd>{{ user?.concurrency ?? '—' }}</dd></div><div><dt class="inline-flex items-center gap-1">{{ t('workbench.rpm') }}<PearlHint align="right" :text="isZh ? '不限时仍受渠道容量限制。' : 'Channel limits still apply.'" :label="isZh ? '查看 RPM 限制说明' : 'Explain RPM limit'" /></dt><dd>{{ user?.rpm_limit || t('workbench.unlimited') }}</dd></div></dl>
           <RouterLink to="/keys" class="section-link">{{ t('workbench.manageKeys') }}<ArrowUpRight :size="13" /></RouterLink>
         </section>
         <section v-if="!authStore.isSimpleMode" class="account-card subscriptions-card" data-pearl-spotlight>
@@ -252,9 +251,8 @@ const contextAction = computed(() => {
   if (props.stats && props.stats.active_api_keys === 0) {
     return {
       tone: 'accent',
-      title: isZh.value ? '还没有启用中的 API 密钥' : 'No active API key yet',
-      desc: isZh.value ? '3 秒生成首枚密钥即可将上方接口地址接入 Claude Code / Codex / OpenAI SDK。' : 'Create your first API key to start calling models right away.',
-      cta: isZh.value ? '立即创建首枚密钥' : 'Create First Key',
+      title: isZh.value ? '暂无可用密钥' : 'No active API key yet',
+      cta: isZh.value ? '创建密钥' : 'Create key',
       to: '/keys?action=create',
     }
   }
@@ -263,8 +261,7 @@ const contextAction = computed(() => {
   if (!authStore.isSimpleMode && typeof bal === 'number' && bal < 2 && !hasSubs && appStore.cachedPublicSettings?.payment_enabled !== false) {
     return {
       tone: 'warning',
-      title: isZh.value ? `当前可用余额偏低（$${bal.toFixed(2)}）` : `Low available balance ($${bal.toFixed(2)})`,
-      desc: isZh.value ? '建议提前补充余额，避免高并发调用或长上下文任务中途因余额不足中断。' : 'Top up ahead of time so active requests are not interrupted.',
+      title: isZh.value ? `余额偏低（$${bal.toFixed(2)}）` : `Low available balance ($${bal.toFixed(2)})`,
       cta: isZh.value ? '快速充值 ¥100' : 'Quick Top Up',
       to: '/purchase?amount=100',
     }
@@ -320,7 +317,6 @@ onMounted(() => {
 .workspace-intent-banner[data-tone='warning']{border-color:color-mix(in srgb,var(--warning,#d97706) 36%,var(--border));background:color-mix(in srgb,var(--warning,#d97706) 8%,var(--surface))}
 .intent-banner-copy{min-width:0}
 .intent-banner-copy strong{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
-.intent-banner-copy p{margin:2px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
 .intent-banner-cta{flex:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 @media(max-width:640px){.workspace-intent-banner{flex-direction:column;align-items:flex-start}}
 .workspace-heading,.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}

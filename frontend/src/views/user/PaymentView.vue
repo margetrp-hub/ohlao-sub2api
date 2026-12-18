@@ -88,20 +88,6 @@
                     <div v-if="checkout.help_text" class="markdown-body" v-html="renderedHelpText" />
                   </div>
                 </details>
-                <div v-else class="pearl-checkout-reassurance">
-                  <div>
-                    <strong>{{ isZh ? '实时自动到账' : 'Instant Credit' }}</strong>
-                    <span>{{ isZh ? '支付成功后秒级计入账户余额，立即可调模型' : 'Balance updates seconds after payment completes' }}</span>
-                  </div>
-                  <div>
-                    <strong>{{ isZh ? '余额长期有效' : 'Never Expires' }}</strong>
-                    <span>{{ isZh ? '充值余额不设过期时间，按实际调用量精准计费' : 'Top-up credit never expires and bills by actual usage' }}</span>
-                  </div>
-                  <div>
-                    <strong>{{ isZh ? '订单全程可溯' : 'Full Order Trail' }}</strong>
-                    <span>{{ isZh ? '可在“我的订单”随时查进度、核对明细与申请售后' : 'Track status and history anytime in My Orders' }}</span>
-                  </div>
-                </div>
               </aside>
             </div>
           </template>
@@ -223,7 +209,6 @@ import { sanitizeUrl } from '@/utils/url'
 
 const i18n = useI18n()
 const { t } = i18n
-const isZh = computed(() => !i18n.locale?.value || String(i18n.locale.value).startsWith('zh'))
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()

@@ -58,8 +58,7 @@ const brandName = computed(() => appStore?.siteName || readInjectedPublicConfig(
 const brandSubtitle = computed(
   () =>
     appStore?.cachedPublicSettings?.site_subtitle ||
-    readInjectedPublicConfig().site_subtitle ||
-    '一把 API 密钥就能接入多种模型。选好客户端，复制对应的配置即可开始。',
+    readInjectedPublicConfig().site_subtitle,
 )
 const brandLogo = computed(() => appStore?.siteLogo || readInjectedPublicConfig().site_logo || '')
 const footerText = computed(
@@ -154,18 +153,13 @@ const fields = computed(() => [
   { label: '密钥环境变量', labelEn: 'Environment variable', value: client.value.env },
 ])
 
-// Subsites configured with a custom external homepage redirect on mount.
-const steps = computed(() => zh.value ? [
-  ['/catalog', '查看模型和价格', '比较可用分组和计费方式，记下要调用的模型 ID。'],
-  ['/keys', '创建 API 密钥', '为密钥选择包含该模型的分组，将密钥保存在本机。'],
-  ['/docs?page=quick-start', '发送第一条请求', '把示例中的模型 ID 换成你的选择，运行示例并查看回复。'],
-] : [
-  ['/catalog', 'Compare models and prices', 'Choose a group and note the exact model ID.'],
-  ['/keys', 'Create an API key', 'Select that group for your key and store the key locally.'],
-  ['/docs?page=quick-start', 'Send your first request', 'Use your model ID in the example and check the response.'],
+const steps = computed(() => [
+  ['/catalog', zh.value ? '查看模型和价格' : 'Compare models and prices'],
+  ['/keys', zh.value ? '创建 API 密钥' : 'Create an API key'],
+  ['/docs?page=quick-start', zh.value ? '发送第一条请求' : 'Send your first request'],
 ])
 const questions = computed(() => zh.value ? [
-  ['服务地址要不要加 /v1？', `Codex 使用 ${apiBase.value}/v1。Claude Code 和 Gemini CLI 使用 ${apiBase.value}。切换上方客户端即可复制对应地址。`],
+  ['服务地址要不要加 /v1？', `Codex 使用 ${apiBase.value}/v1。Claude Code 和 Gemini CLI 使用 ${apiBase.value}。`],
   ['为什么找不到刚选的模型？', '检查模型 ID 是否与模型广场完全一致，再确认密钥绑定的分组包含该模型。'],
   ['如何确认一次调用的费用？', '在模型广场查看分组价格，调用完成后在控制台的使用记录里核对实际扣费。'],
 ] : [
@@ -225,8 +219,8 @@ onMounted(async () => {
           <p class="sh-lead">
             {{
               safeCustomUrl
-                ? '若浏览器未自动跳转，请点击下方按钮前往站点外部官网，或直接进入 API 控制台。'
-                : '当前自定义跳转地址无效或指向本站域名，已为您安全回退至控制台入口。'
+                ? '未自动跳转？请手动前往官网。'
+                : '官网地址无效或指向本站，请进入控制台。'
             }}
           </p>
           <div class="sh-cta-row">
@@ -258,7 +252,7 @@ onMounted(async () => {
               <span>{{ zh ? '一个接口，' : 'One API.' }}</span>
               <span>{{ zh ? '接入' : 'Leading ' }}<span class="home-ink">{{ zh ? '主流模型' : 'models' }}<svg aria-hidden="true" viewBox="0 0 256 14" preserveAspectRatio="none"><path d="M2 11Q84 0 169 4T254 9Q148 3 2 13Z" /></svg></span><em :key="demoChange">{{ zh ? '。' : '.' }}</em></span>
             </h1>
-            <p class="sh-lead">{{ zh ? '用一把 API 密钥连接 GPT、Claude 和 Gemini，在熟悉的工具里写代码、对话、生成图像和视频。' : 'Connect GPT, Claude and Gemini with one API key. Write code, chat and create images or video in your own tools.' }}</p>
+            <p class="sh-lead">{{ zh ? '一把密钥，切换 GPT、Claude 和 Gemini。' : 'One key for GPT, Claude and Gemini.' }}</p>
             <div class="sh-cta-row">
               <RouterLink class="oh-site-button" to="/keys">{{ zh ? (isAuthenticated ? '管理 API 密钥' : '创建 API 密钥') : 'API keys' }}<ArrowRight :size="17" /></RouterLink>
               <RouterLink to="/catalog">{{ zh ? '模型与价格' : 'Models & pricing' }}<ArrowUpRight :size="16" /></RouterLink>
@@ -283,7 +277,7 @@ onMounted(async () => {
         <section v-if="isSubsite" class="sh-intro">
           <p class="sh-kicker">{{ brandName }} · {{ zh ? '模型服务' : 'Model services' }}</p>
           <h1>{{ zh ? '在熟悉的工具里，' : 'Your tools.' }}<br><em>{{ zh ? '用上主流模型。' : 'More models.' }}</em></h1>
-          <p class="sh-lead">{{ brandSubtitle }}</p>
+          <p v-if="brandSubtitle" class="sh-lead">{{ brandSubtitle }}</p>
           <div class="sh-cta-row">
             <RouterLink class="sh-btn sh-btn-primary sh-btn-lg" to="/keys">{{ zh ? (isAuthenticated ? '管理 API 密钥' : '创建 API 密钥') : 'API keys' }} <ArrowRight :size="17" /></RouterLink>
             <RouterLink class="sh-btn sh-btn-secondary sh-btn-lg" to="/docs"><BookOpen :size="16" />{{ zh ? '接入文档' : 'Docs' }}</RouterLink>
@@ -296,7 +290,7 @@ onMounted(async () => {
         <section v-else class="home-assistant">
           <p class="sh-kicker">{{ zh ? '桌面助手' : 'Desktop app' }}</p>
           <h2>{{ zh ? '配好一次，' : 'One setup.' }}<br>{{ zh ? '在多个工具里用。' : 'All your tools.' }}</h2>
-          <p class="sh-lead">{{ zh ? '选择客户端，助手会写入对应的地址和密钥。原配置自动备份，随时可以还原。' : 'Pick your clients to configure their endpoints and keys. Restore the original settings from a local backup at any time.' }}</p>
+          <p class="sh-lead">{{ zh ? '自动备份原配置，随时可还原。' : 'Restore your original settings from an automatic backup.' }}</p>
           <div class="sh-cta-row">
             <button type="button" class="oh-site-button" aria-haspopup="dialog" @click="downloads?.showModal()"><Download :size="16" />{{ zh ? '下载桌面助手' : 'Download app' }}</button>
             <RouterLink to="/docs?page=ohlao-assistant">{{ zh ? '安装指南' : 'Install guide' }}<ArrowUpRight :size="16" /></RouterLink>
@@ -333,7 +327,7 @@ onMounted(async () => {
           <a class="sh-browse" href="#answers">{{ zh ? '接入时遇到问题？' : 'Need help?' }} <ArrowDown :size="15" /></a>
         </div>
         <div class="sh-path">
-          <RouterLink v-for="([path,title,hint],index) in steps" :key="path" :to="path"><small>0{{ index + 1 }}</small><div><h3>{{ title }}</h3><p>{{ hint }}</p></div><ArrowUpRight :size="20" /></RouterLink>
+          <RouterLink v-for="([path,title],index) in steps" :key="path" :to="path"><small>0{{ index + 1 }}</small><h3>{{ title }}</h3><ArrowUpRight :size="20" /></RouterLink>
         </div>
       </section>
       <section v-if="isSubsite" id="answers" class="sh-steps sh-answers">
@@ -759,7 +753,7 @@ onMounted(async () => {
 .sh-path a+ a,.sh-answers details+details {border-top:1px solid var(--sh-border)}
 .sh-path a:hover,.sh-answers summary:hover,.sh-path small {color:var(--sh-accent)}
 .sh-path small {font:italic 22px var(--ql-serif)}
-.sh-path p,.sh-answers details p {font-size:15px;font-weight:400;line-height:1.9;margin-top:7px;color:var(--sh-muted);overflow-wrap:anywhere}
+.sh-answers details p {font-size:15px;font-weight:400;line-height:1.9;margin-top:7px;color:var(--sh-muted);overflow-wrap:anywhere}
 .sh-path svg,.sh-answers svg {flex:none;margin-left:auto}
 .sh-answers summary {list-style:none}.sh-answers summary::-webkit-details-marker {display:none}
 .sh-answers details[open] svg {transform:rotate(45deg)}.sh-answers details p {margin:0 0 24px}

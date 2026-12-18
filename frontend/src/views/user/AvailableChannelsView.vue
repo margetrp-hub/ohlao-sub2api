@@ -19,22 +19,18 @@
         <div class="pearl-kpi-card is-accent">
           <span>{{ isZh ? '可用渠道' : 'Channels' }}</span>
           <strong>{{ channelStats.channels }}</strong>
-          <small>{{ isZh ? '当前账号已开放路由' : 'Enabled for your account' }}</small>
         </div>
         <div class="pearl-kpi-card">
           <span>{{ isZh ? '覆盖平台' : 'Platforms' }}</span>
           <strong>{{ channelStats.platforms }}</strong>
-          <small>{{ isZh ? '支持按平台一键筛选' : 'Filterable by provider' }}</small>
         </div>
         <div class="pearl-kpi-card">
           <span>{{ isZh ? '关联分组' : 'Groups' }}</span>
           <strong>{{ channelStats.groups }}</strong>
-          <small>{{ isZh ? '含默认与专属倍率' : 'With effective rates' }}</small>
         </div>
         <div class="pearl-kpi-card is-success">
           <span>{{ isZh ? '支持模型' : 'Models' }}</span>
           <strong>{{ channelStats.models }}</strong>
-          <small>{{ isZh ? '点击模型名可查看计价' : 'Click chips for pricing' }}</small>
         </div>
       </section>
 
