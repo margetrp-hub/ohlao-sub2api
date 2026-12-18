@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+const { locale } = useI18n()
+const en = computed(() => String(locale.value).startsWith('en'))
 import { Check, Copy } from '@lucide/vue'
 const props = defineProps<{ value: string; label: string; compact?: boolean }>()
 const state = ref<'idle' | 'done' | 'failed'>('idle')
@@ -15,9 +18,9 @@ async function copy() {
 onBeforeUnmount(() => clearTimeout(timer))
 </script>
 <template>
-  <button class="public-copy" type="button" :aria-label="'复制' + label" :title="'复制' + label" @click="copy">
+  <button class="public-copy" type="button" :aria-label="(en ? 'Copy ' : '复制') + label" :title="(en ? 'Copy ' : '复制') + label" @click="copy">
     <Check v-if="state === 'done'" :size="15" /><Copy v-else :size="15" />
-    <span aria-live="polite" :class="{ 'sr-only': compact && state !== 'failed' }">{{ state === 'done' ? '已复制' : state === 'failed' ? '请手动复制' : label === '本页' ? '复制本页' : '复制' }}</span>
+    <span aria-live="polite" :class="{ 'sr-only': compact && state !== 'failed' }">{{ en ? (state === 'done' ? 'Copied' : state === 'failed' ? 'Copy manually' : 'Copy') : state === 'done' ? '已复制' : state === 'failed' ? '请手动复制' : label === '本页' ? '复制本页' : '复制' }}</span>
   </button>
 </template>
 <style scoped>

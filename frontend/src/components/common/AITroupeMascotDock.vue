@@ -366,10 +366,11 @@ const videoRef = ref<HTMLVideoElement | null>(null)
 const theaterVideoRef = ref<HTMLVideoElement | null>(null)
 
 const selectedId = ref<AITroupeMemberId>(loadSavedMember())
-const collapsed = ref<boolean>(route?.path === '/docs' || loadSavedCollapsed())
+const isPublicReadingPage = (path?: string) => /^\/(?:home|docs|catalog|image|video)?\/?$/.test(path ?? '')
+const collapsed = ref<boolean>(isPublicReadingPage(route?.path) || loadSavedCollapsed())
 watch(() => route?.path, (path, previous) => {
-  if (path === '/docs') collapsed.value = true
-  else if (previous === '/docs') collapsed.value = loadSavedCollapsed()
+  if (isPublicReadingPage(path)) collapsed.value = true
+  else if (isPublicReadingPage(previous)) collapsed.value = loadSavedCollapsed()
 })
 const unlockedSecretIds = ref<Set<AITroupeMemberId>>(loadSavedUnlocked())
 const position = ref<{ x: number; y: number } | null>(loadSavedPosition())

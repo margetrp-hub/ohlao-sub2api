@@ -67,7 +67,9 @@ describe('PublicSiteLayout subsite theme unification', () => {
 
     expect(wrapper.find('.oh-site.is-subsite-shell').exists()).toBe(true)
     expect(wrapper.get('.oh-site.is-subsite-shell').attributes('data-home-theme')).toBe('terminal')
-    expect(wrapper.find('.oh-sub-header').exists()).toBe(true)
+    expect(wrapper.find('.oh-sub-header.gateway-bar').exists()).toBe(true)
+    expect(wrapper.get('.oh-sub-nav .is-active').text()).toBe('开发文档')
+    expect(wrapper.findAll('.oh-sub-nav a')).toHaveLength(4)
     expect(wrapper.find('.oh-site-header').exists()).toBe(false)
     expect(wrapper.get('.oh-sub-brand-name').text()).toBe('xmarch.xyz')
     wrapper.unmount()
@@ -90,13 +92,31 @@ describe('PublicSiteLayout subsite theme unification', () => {
 
     expect(wrapper.find('.oh-site.is-subsite-shell').exists()).toBe(false)
     expect(wrapper.find('.oh-site.oh-site-main-ql').exists()).toBe(true)
-    expect(wrapper.find('.oh-site-header').exists()).toBe(true)
+    expect(wrapper.find('.oh-site-header.gateway-bar').exists()).toBe(true)
+    expect(wrapper.get('.oh-site-nav .is-active').text()).toBe('文档')
     expect(wrapper.findAll('.oh-site-nav a').length).toBe(7)
-    // 模型广场、AI 生图、AI 视频、桌面助手、Agent 接入、文档 must all be internal SPA RouterLinks (only 首页 reloads to standalone landing page).
+    // Keep all seven destinations in the persistent public shell.
     const spaNavHrefs = wrapper.findAll('.oh-site-nav a[data-spa-link="true"]').map((el) => el.attributes('href'))
-    expect(spaNavHrefs).toEqual(['/catalog', '/image', '/video', '/docs?page=ohlao-assistant', '/docs?page=agent-setup', '/docs'])
+    expect(spaNavHrefs).toEqual(['/', '/catalog', '/image', '/video', '/docs?page=ohlao-assistant', '/docs?page=agent-setup', '/docs'])
     expect(wrapper.find('.ql-theme-switch').exists()).toBe(true)
     expect(wrapper.find('.ql-lang-switch').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['/catalog', '', '模型广场'], ['/image/', '', 'AI 生图'], ['/video', '', 'AI 视频'],
+    ['/docs', 'agent-setup', 'Agent 接入'], ['/docs', 'ohlao-assistant', '桌面助手'], ['/docs', 'codex', '文档'],
+  ])('keeps one active link at %s %s and closes the mobile menu on Escape', async (path, page, label) => {
+    routeState.path = path
+    routeState.query = { page }
+    const wrapper = mount(PublicSiteLayout, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, PaperGrid: true } },
+    })
+    expect(wrapper.findAll('.gateway-bar nav a.is-active').map(a => a.text())).toEqual([label])
+    await wrapper.get('.gate-menu').trigger('click')
+    expect(wrapper.get('nav').classes()).toContain('is-open')
+    await wrapper.get('header').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.get('.gate-menu').attributes('aria-expanded')).toBe('false')
     wrapper.unmount()
   })
 

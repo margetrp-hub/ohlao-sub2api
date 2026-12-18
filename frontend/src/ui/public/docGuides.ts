@@ -209,6 +209,13 @@ export function workspaceDocs(): DocPage[] {
   ]
 }
 
+export const assistantDownloads = [
+  { label: '下载 Windows 64 位（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.0.0-win-x64.zip', meta: '绿色免安装 · 约 6.5 MB' },
+  { label: '下载 macOS Apple Silicon M 系列（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.0.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 5.9 MB' },
+  { label: '下载 macOS Intel（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.0.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 6.2 MB' },
+  { label: '查看 / 下载 SHA-256 校验文件', href: '/downloads/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
+]
+
 export function toolDocs(base: string, isSubsite = false): DocPage[] {
   const address = section('fields', '本站连接参数', [], { table: table(['字段', '填写内容'], [
     ['API Key', '本站为此工具创建的专用密钥'],
@@ -241,12 +248,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
         '统一采用 ZIP 压缩包分发，减小下载体积并降低浏览器误拦风险；解压即用，无需安装额外运行库。支持 Windows 10/11 64 位及 macOS 12+（Apple Silicon M 系列芯片与 Intel 芯片）。',
         '所有安装包均在下方提供官方 SHA-256 校验文件，下载后可用 `certutil -hashfile <文件> SHA256`（Windows）或 `shasum -a 256 <文件>`（macOS）核对一致性。',
       ], {
-        downloads: [
-          { label: '下载 Windows 64 位（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.0.0-win-x64.zip', meta: '绿色免安装 · 约 6.5 MB' },
-          { label: '下载 macOS Apple Silicon M 系列（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.0.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 5.9 MB' },
-          { label: '下载 macOS Intel（v2.0.0 ZIP）', href: '/downloads/OHLAO-Assistant-v2.0.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.0.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 6.2 MB' },
-          { label: '查看 / 下载 SHA-256 校验文件', href: '/downloads/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
-        ],
+        downloads: assistantDownloads,
       }),
       section('first-run-and-security', '首次打开放行与安全架构', [
         '由于本工具为独立编译、未购置商业代码签名证书 / Apple 商业公证，系统首次运行时会出现常见拦截提示（不代表程序存在病毒，可先核对上方 SHA-256）：',

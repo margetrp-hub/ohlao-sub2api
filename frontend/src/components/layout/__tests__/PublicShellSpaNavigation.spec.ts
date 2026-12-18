@@ -49,6 +49,7 @@ describe('PearlRouteOutlet persistent public shell SPA transitions', () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
+        { path: '/', name: 'Home', component: defineComponent({ template: '<div class="stub-home" />' }) },
         { path: '/docs', name: 'PublicDocs', component: StubDocs },
         { path: '/catalog', name: 'ModelPlaza', component: StubPlaza },
         { path: '/image', alias: '/image/', name: 'PublicImage', component: PublicImagePage },
@@ -77,8 +78,11 @@ describe('PearlRouteOutlet persistent public shell SPA transitions', () => {
     const initialHeader = wrapper.get('.oh-site-header').element
     expect(wrapper.find('.stub-docs-page').exists()).toBe(true)
 
-    // Switch to Model Plaza (/catalog)
-    await router.push('/catalog')
+    await wrapper.get('.gateway-bar nav a[href="/"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.stub-home').exists()).toBe(true)
+    expect(wrapper.get('.oh-site-header').element).toBe(initialHeader)
+    await wrapper.get('.gateway-bar nav a[href="/catalog"]').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('.oh-site-header')).toHaveLength(1)
     expect(wrapper.get('.oh-site-header').element).toBe(initialHeader)

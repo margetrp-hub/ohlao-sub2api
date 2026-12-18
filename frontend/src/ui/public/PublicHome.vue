@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getActivePinia } from 'pinia'
 import {
   ArrowRight,
@@ -7,18 +7,25 @@ import {
   BookOpen,
   Braces,
   SquareTerminal,
-  Menu,
+  ArrowDown,
   ShieldCheck,
+  Download,
   X,
+  Plus,
 } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import PearlAppearance from '@/ui/pearl/components/PearlAppearance.vue'
+import { useI18n } from 'vue-i18n'
+import PublicSiteLayout from './PublicSiteLayout.vue'
 import { resolveApiBase } from './siteConfig'
 import PublicCopy from './PublicCopy.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import PaperGrid from './PaperGrid.vue'
+import PublicStreamDemo from './PublicStreamDemo.vue'
+import PublicGatewayOverview from './PublicGatewayOverview.vue'
+import { assistantDownloads } from './docGuides'
 import './public-site.css'
+import './main-landing.css'
 
 type SubsiteHomeTheme = 'flagship' | 'classic' | 'terminal' | 'editorial' | 'custom'
 
@@ -52,7 +59,6 @@ const brandSubtitle = computed(
     '一把 API 密钥就能接入多种模型。选好客户端，复制对应的配置即可开始。',
 )
 const brandLogo = computed(() => appStore?.siteLogo || readInjectedPublicConfig().site_logo || '')
-const contactInfo = computed(() => appStore?.contactInfo || readInjectedPublicConfig().contact_info || '')
 const footerText = computed(
   () =>
     appStore?.subsiteFooterText ||
@@ -77,7 +83,8 @@ const safeCustomUrl = computed(() => {
   }
 })
 const isAuthenticated = computed(() => Boolean(authStore?.isAuthenticated))
-const mobileMenuOpen = ref(false)
+const { locale } = useI18n()
+const zh = computed(() => !String(locale.value).startsWith('en'))
 const apiBase = computed(() => resolveApiBase(appStore?.apiBaseUrl || readInjectedPublicConfig().api_base_url || '', window.location.origin))
 const clients = [
   { id: 'codex', name: 'Codex', icon: 'gpt', protocol: 'Responses', title: '在 Codex 里添加网关', hint: '用 ChatGPT 账号登录 Codex，在「设置 → 模型提供商」中添加网关。选择 API key 验证，环境变量栏只填变量名。', env: 'SUB2API_API_KEY', versioned: true },
@@ -86,6 +93,56 @@ const clients = [
   { id: 'opencode', name: 'OpenCode', icon: '', protocol: 'OpenAI', title: '在 OpenCode 里添加提供商', hint: '选择 OpenAI 兼容协议，将下方地址填入 options.baseURL，使用 {env:SUB2API_API_KEY} 引用本机密钥。', env: 'SUB2API_API_KEY', versioned: true },
   { id: 'sdk-tools', name: 'SDK', icon: '', protocol: 'OpenAI', title: '连接 OpenAI SDK', hint: '将客户端的 baseURL（Python 中为 base_url）设为下方地址。在本机设置密钥，从环境变量读取并传给客户端。', env: 'SUB2API_API_KEY', versioned: true },
 ]
+const instructions = [
+  'Sign in with ChatGPT. In Settings → Model providers, add a gateway and choose API key authentication. Enter only the variable name.',
+  'Set ANTHROPIC_BASE_URL to the address below and store the key in the indicated variable. Restart your terminal and run claude.',
+  'Set GOOGLE_GEMINI_BASE_URL to the address below and store your key in the indicated variable. Run gemini.',
+  'Select the OpenAI-compatible provider, set options.baseURL and reference your key with {env:SUB2API_API_KEY}.',
+  'Set baseURL (base_url in Python). Read the key from your environment and pass it to your client.',
+]
+const landing = ref<HTMLElement>()
+const workbench = ref<HTMLElement>()
+let lastFlip = 0
+let lastWheel = 0
+let distance = 0
+// One deliberate desktop gesture per section. Keep native scrolling in long or nested content.
+function flipPage(event: WheelEvent) {
+  const root = landing.value
+  if (!root || event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey || event.shiftKey ||
+      Math.abs(event.deltaY) <= Math.abs(event.deltaX) || document.querySelector('dialog[open], [aria-modal="true"]') ||
+      !window.matchMedia('(min-width:1101px) and (min-height:680px) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches) return
+  const target = event.target as HTMLElement
+  if (target.closest('input, textarea, select, [contenteditable], video, .ai-troupe-dock')) return
+  const scrollable = target.closest('.demo-code, .demo-chat')
+  const dir = Math.sign(event.deltaY)
+  if (scrollable && (dir > 0 ? scrollable.scrollTop + scrollable.clientHeight < scrollable.scrollHeight - 1 : scrollable.scrollTop > 1)) return
+  const now = performance.now()
+  const idle = now - lastWheel > 160
+  lastWheel = now
+  if (lastFlip && (now - lastFlip < 550 || !idle && now - lastFlip < 1000)) {
+    event.preventDefault()
+    return
+  }
+  const top = document.querySelector('.gateway-bar')?.getBoundingClientRect().height ?? 74
+  const end = Math.max(0, document.documentElement.scrollHeight - innerHeight)
+  const points = Array.from(root.children, item => Math.min(end, Math.max(0, item.getBoundingClientRect().top + scrollY - top)))
+  if (end - points[points.length - 1] > 48) points.push(end)
+  else points[points.length - 1] = end
+  const next = dir > 0 ? points.find(y => y > scrollY + 4) : points.reverse().find(y => y < scrollY - 4)
+  if (next == null || Math.abs(next - scrollY) > innerHeight + 50) return
+  event.preventDefault()
+  if (idle || Math.sign(distance) !== dir) distance = 0
+  distance += event.deltaY * (event.deltaMode === 0 ? 1 : 32)
+  if (Math.abs(distance) < 28) return
+  lastFlip = now
+  distance = 0
+  window.scrollTo({ top: next, behavior: 'smooth' })
+}
+onMounted(() => window.addEventListener('wheel', flipPage, { passive: false }))
+onBeforeUnmount(() => window.removeEventListener('wheel', flipPage))
+const downloads = ref<HTMLDialogElement>()
+const systems = ['Windows x64', 'macOS Apple Silicon', 'macOS Intel']
+const providers = [['claude', 'Claude'], ['gpt', 'OpenAI'], ['gemini', 'Gemini'], ['grok', 'Grok'], ['deepseek', 'DeepSeek'], ['kimi', 'Kimi']]
 const selected = ref(0)
 const client = computed(() => clients[selected.value])
 const fields = computed(() => [
@@ -94,6 +151,24 @@ const fields = computed(() => [
 ])
 
 // Subsites configured with a custom external homepage redirect on mount.
+const steps = computed(() => zh.value ? [
+  ['/catalog', '查看模型和价格', '比较可用分组和计费方式，记下要调用的模型 ID。'],
+  ['/keys', '创建 API 密钥', '为密钥选择包含该模型的分组，将密钥保存在本机。'],
+  ['/docs?page=quick-start', '发送第一条请求', '把示例中的模型 ID 换成你的选择，运行示例并查看回复。'],
+] : [
+  ['/catalog', 'Compare models and prices', 'Choose a group and note the exact model ID.'],
+  ['/keys', 'Create an API key', 'Select that group for your key and store the key locally.'],
+  ['/docs?page=quick-start', 'Send your first request', 'Use your model ID in the example and check the response.'],
+])
+const questions = computed(() => zh.value ? [
+  ['服务地址要不要加 /v1？', `Codex 使用 ${apiBase.value}/v1。Claude Code 和 Gemini CLI 使用 ${apiBase.value}。切换上方客户端即可复制对应地址。`],
+  ['为什么找不到刚选的模型？', '检查模型 ID 是否与模型广场完全一致，再确认密钥绑定的分组包含该模型。'],
+  ['如何确认一次调用的费用？', '在模型广场查看分组价格，调用完成后在控制台的使用记录里核对实际扣费。'],
+] : [
+  ['Should I include /v1?', `Use ${apiBase.value}/v1 for Codex and ${apiBase.value} for Claude Code and Gemini CLI.`],
+  ['Why is the model unavailable?', 'Check the exact model ID and whether the group assigned to your key includes it.'],
+  ['Where can I see the cost?', 'Compare prices in Models and check actual charges in the usage history of your console.'],
+])
 onMounted(async () => {
   if (appStore && !appStore.publicSettingsLoaded) {
     try {
@@ -156,111 +231,90 @@ onMounted(async () => {
     </div>
   </div>
 
-  <!-- Built-in Themes: flagship | classic | terminal | editorial -->
-  <div
-    v-else
-    class="oh-site pearl-ui subsite-home sh-root sh-landing"
-    :data-home-theme="homeTheme"
-    :data-template="homeTheme === 'editorial' ? 'editorial' : 'minimal'"
-  >
-    <PaperGrid :interactive="homeTheme === 'editorial'" :brand="brandName" />
-
-
-    <div class="sh-container">
-      <header class="sh-header">
-        <a href="/" class="sh-brand">
-          <img v-if="brandLogo" :src="brandLogo" alt="" width="30" height="30" class="sh-brand-logo" />
-          <span v-else class="sh-brand-mark" aria-hidden="true">{{ brandName.slice(0, 1).toUpperCase() }}</span>
-          <span class="sh-brand-name">{{ brandName }}</span>
-
-        </a>
-
-        <nav class="sh-nav" :class="{ 'is-open': mobileMenuOpen }" aria-label="站点导航">
-          <a href="/model-plaza" class="sh-nav-link" @click="mobileMenuOpen = false">模型广场</a>
-          <a href="/docs" class="sh-nav-link" @click="mobileMenuOpen = false">开发文档</a>
-          <a v-if="!isAuthenticated" class="sh-nav-link sh-mobile-login" href="/login">登录</a>
-          <a href="/docs?page=agent-setup" class="sh-nav-link" @click="mobileMenuOpen = false">Agent 配置</a>
-          <a
-            v-if="contactInfo && contactInfo.startsWith('http')"
-            :href="contactInfo"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="sh-nav-link"
-            @click="mobileMenuOpen = false"
-          >
-            联系支持
-            <ArrowUpRight :size="13" />
-          </a>
-        </nav>
-
-        <div class="sh-header-actions">
-          <PearlAppearance compact />
-          <a class="sh-btn sh-btn-ghost" :class="{ 'is-login': !isAuthenticated }" :href="isAuthenticated ? '/dashboard' : '/login'">
-            {{ isAuthenticated ? '控制台' : '登录' }}
-          </a>
-          <a v-if="!isAuthenticated" class="sh-btn sh-btn-primary" href="/register">
-            免费注册
-            <ArrowRight :size="14" />
-          </a>
-          <button
-            type="button"
-            class="sh-menu-btn"
-            :aria-expanded="mobileMenuOpen"
-            aria-label="切换导航菜单"
-            @click="mobileMenuOpen = !mobileMenuOpen"
-          >
-            <X v-if="mobileMenuOpen" :size="18" />
-            <Menu v-else :size="18" />
-          </button>
+  <PublicSiteLayout v-else>
+    <div ref="landing" class="sh-landing" :class="{ 'main-landing': !isSubsite }" :data-home-theme="isSubsite ? homeTheme : 'main'">
+      <section v-if="!isSubsite" class="home-cover">
+        <div class="home-pitch">
+          <div class="home-lead">
+            <p class="sh-kicker">{{ zh ? '多模型 API 网关' : 'Multi-model API gateway' }}</p>
+            <h1>{{ zh ? '一个接口，' : 'One API.' }}<br>{{ zh ? '接入主流模型' : 'Leading models' }}<em>{{ zh ? '。' : '.' }}</em></h1>
+            <p class="sh-lead">{{ zh ? '用一把 API 密钥连接 GPT、Claude 和 Gemini，在熟悉的工具里写代码、对话、生成图像和视频。' : 'Connect GPT, Claude and Gemini with one API key. Write code, chat and create images or video in your own tools.' }}</p>
+            <div class="sh-cta-row">
+              <RouterLink class="oh-site-button" to="/keys">{{ zh ? (isAuthenticated ? '管理 API 密钥' : '创建 API 密钥') : 'API keys' }}<ArrowRight :size="17" /></RouterLink>
+              <RouterLink to="/catalog">{{ zh ? '模型与价格' : 'Models & pricing' }}<ArrowUpRight :size="16" /></RouterLink>
+            </div>
+            <div class="home-endpoint"><code>{{ apiBase }}/v1</code><PublicCopy compact label="Base URL" :value="apiBase + '/v1'" /></div>
+          </div>
+          <PublicStreamDemo :zh="zh" :api-base="apiBase" />
         </div>
-      </header>
-
-      <main class="sh-stage">
-        <section class="sh-intro">
-          <p class="sh-kicker">{{ brandName }} 模型服务</p>
-          <h1>在熟悉的工具里，<br><em>用上主流模型。</em></h1>
+        <RouterLink class="home-providers" to="/catalog" :aria-label="zh ? '浏览全部模型' : 'View all models'">
+          <span v-for="[id, name] in providers" :key="id"><ModelIcon :model="id" size="1.3em" />{{ name }}</span>
+        </RouterLink>
+        <button type="button" class="home-next" @click="workbench?.scrollIntoView({ behavior: 'auto' })">{{ zh ? '向下滚动' : 'Scroll to explore' }} <ArrowDown :size="14" /></button>
+      </section>
+      <div id="tools" ref="workbench" class="sh-stage">
+        <section v-if="isSubsite" class="sh-intro">
+          <p class="sh-kicker">{{ brandName }} · {{ zh ? '模型服务' : 'Model services' }}</p>
+          <h1>{{ zh ? '在熟悉的工具里，' : 'Your tools.' }}<br><em>{{ zh ? '用上主流模型。' : 'More models.' }}</em></h1>
           <p class="sh-lead">{{ brandSubtitle }}</p>
           <div class="sh-cta-row">
-            <a class="sh-btn sh-btn-primary sh-btn-lg" href="/keys">{{ isAuthenticated ? '管理 API 密钥' : '创建 API 密钥' }} <ArrowRight :size="17" /></a>
-            <a class="sh-btn sh-btn-secondary sh-btn-lg" href="/docs"><BookOpen :size="16" />接入文档</a>
+            <RouterLink class="sh-btn sh-btn-primary sh-btn-lg" to="/keys">{{ zh ? (isAuthenticated ? '管理 API 密钥' : '创建 API 密钥') : 'API keys' }} <ArrowRight :size="17" /></RouterLink>
+            <RouterLink class="sh-btn sh-btn-secondary sh-btn-lg" to="/docs"><BookOpen :size="16" />{{ zh ? '接入文档' : 'Docs' }}</RouterLink>
           </div>
-          <a class="sh-browse" href="/model-plaza">
+          <RouterLink class="sh-browse" to="/catalog">
             <ModelIcon v-for="id in ['gpt','claude','gemini','deepseek','grok']" :key="id" :model="id" size="21px" aria-hidden="true" />
-            <span>浏览模型与价格</span><ArrowUpRight :size="14" />
-          </a>
+            <span>{{ zh ? '浏览模型与价格' : 'Models and pricing' }}</span><ArrowUpRight :size="14" />
+          </RouterLink>
+        </section>
+        <section v-else class="home-assistant">
+          <p class="sh-kicker">{{ zh ? '桌面助手' : 'Desktop app' }}</p>
+          <h2>{{ zh ? '配好一次，' : 'One setup.' }}<br>{{ zh ? '在多个工具里用。' : 'All your tools.' }}</h2>
+          <p class="sh-lead">{{ zh ? '选择客户端，助手会写入对应的地址和密钥。原配置自动备份，随时可以还原。' : 'Pick your clients to configure their endpoints and keys. Restore the original settings from a local backup at any time.' }}</p>
+          <div class="sh-cta-row">
+            <button type="button" class="oh-site-button" aria-haspopup="dialog" @click="downloads?.showModal()"><Download :size="16" />{{ zh ? '下载桌面助手' : 'Download app' }}</button>
+            <RouterLink to="/docs?page=ohlao-assistant">{{ zh ? '安装指南' : 'Install guide' }}<ArrowUpRight :size="16" /></RouterLink>
+          </div>
+          <dialog ref="downloads" class="home-downloads" aria-labelledby="download-title" @click.self="downloads?.close()">
+            <div><header><h3 id="download-title">{{ zh ? '选择系统版本' : 'Choose your platform' }}</h3><button type="button" :aria-label="zh ? '关闭' : 'Close'" @click="downloads?.close()"><X :size="18" /></button></header>
+              <a v-for="(dl, i) in assistantDownloads.filter(item => item.filename.endsWith('.zip'))" :key="dl.href" :href="dl.href" :download="dl.filename">{{ systems[i] }}<small>ZIP</small><Download :size="16" /></a>
+            </div>
+          </dialog>
         </section>
         <section class="sh-bench" aria-label="接入工作台">
-          <header><h2>接入工作台</h2><a href="/docs?page=agent-setup"><BookOpen :size="15" />完整教程<ArrowUpRight :size="14" /></a></header>
-          <div class="sh-client-tabs" role="group" aria-label="选择客户端">
+          <header><h2>{{ zh ? '接入工作台' : 'Client setup' }}</h2><RouterLink to="/docs?page=agent-setup"><BookOpen :size="15" />{{ zh ? '完整教程' : 'All guides' }}<ArrowUpRight :size="14" /></RouterLink></header>
+          <div class="sh-client-tabs" role="group" :aria-label="zh ? '选择客户端' : 'Choose a client'">
             <button v-for="(option, i) in clients" :key="option.id" :aria-pressed="selected === i" type="button" @click="selected = i">
               <ModelIcon v-if="option.icon" :model="option.icon" size="17px" aria-hidden="true" />
               <SquareTerminal v-else-if="option.id === 'opencode'" :size="16" /><Braces v-else :size="16" />{{ option.name }}
             </button>
           </div>
           <div :key="client.id" class="sh-settings">
-            <h3>{{ client.title }} <small>{{ client.protocol }}</small></h3>
-            <p>{{ client.hint }}</p>
+            <h3>{{ zh ? client.title : client.name }} <small>{{ client.protocol }}</small></h3>
+            <p>{{ zh ? client.hint : instructions[selected] }}</p>
             <div v-for="field in fields" :key="field.label" class="sh-field">
-              <strong>{{ field.label }} <span>{{ field.labelEn }}</span></strong>
-              <div><code>{{ field.value }}</code><PublicCopy :value="field.value" :label="field.label" /></div>
+              <strong>{{ zh ? field.label : field.labelEn }} <span v-if="zh">{{ field.labelEn }}</span></strong>
+              <div><code>{{ field.value }}</code><PublicCopy :value="field.value" :label="zh ? field.label : field.labelEn" /></div>
             </div>
           </div>
-          <footer><span><ShieldCheck :size="16" />请将密钥保存在本机。</span><a :href="'/docs?page=' + client.id">{{ client.name }} 接入指南<ArrowRight :size="15" /></a></footer>
+          <footer><span><ShieldCheck :size="16" />{{ zh ? '请将密钥保存在本机。' : 'Store your key locally.' }}</span><RouterLink :to="'/docs?page=' + client.id">{{ client.name }} {{ zh ? '接入指南' : 'guide' }}<ArrowRight :size="15" /></RouterLink></footer>
         </section>
-      </main>
-      <footer class="sh-footer">
-        <div class="sh-footer-brand">
-          <span>{{ footerText }}{{ contactInfo && !contactInfo.startsWith('http') ? ` · ${contactInfo}` : '' }}</span>
+      </div>
+      <PublicGatewayOverview v-if="!isSubsite" :zh="zh" />
+      <section v-else class="sh-steps">
+        <div><p class="sh-kicker">{{ zh ? '第一次调用' : 'Your first request' }}</p>
+          <h2>{{ zh ? '从选模型到收到回复' : 'From model to reply' }}</h2>
+          <a class="sh-browse" href="#answers">{{ zh ? '接入时遇到问题？' : 'Need help?' }} <ArrowDown :size="15" /></a>
         </div>
-        <div class="sh-footer-links">
-          <a href="/model-plaza">模型广场</a>
-          <a href="/docs">开发文档</a>
-          <a v-if="/^https?:\/\//i.test(contactInfo)" :href="contactInfo" rel="noopener noreferrer">联系支持 ↗</a>
-          <a :href="isAuthenticated ? '/dashboard' : '/login'">{{ isAuthenticated ? '控制台' : '登录' }}</a>
+        <div class="sh-path">
+          <RouterLink v-for="([path,title,hint],index) in steps" :key="path" :to="path"><small>0{{ index + 1 }}</small><div><h3>{{ title }}</h3><p>{{ hint }}</p></div><ArrowUpRight :size="20" /></RouterLink>
         </div>
-      </footer>
+      </section>
+      <section v-if="isSubsite" id="answers" class="sh-steps sh-answers">
+        <h2>{{ zh ? '接入问答' : 'Connection FAQ' }}</h2>
+        <div><details v-for="[title,answer] in questions" :key="title"><summary>{{ title }}<Plus :size="18" /></summary><p>{{ answer }}</p></details></div>
+      </section>
     </div>
-  </div>
+  </PublicSiteLayout>
 </template>
 
 <style scoped>
@@ -590,23 +644,8 @@ onMounted(async () => {
     display: flex;
 }
 }
-.sh-landing {padding:0; --sh-radius-panel:18px;--sh-radius-control:9px}
-.sh-landing:is([data-home-theme=flagship],[data-home-theme=editorial]) {
-  --sh-bg:#faf5eb;--sh-text:#302922;--sh-muted:#705f50;--sh-accent:#ac4129;--sh-surface:#fffcf7;--sh-surface-soft:#f8f3eb;--sh-border:#e5d8c7;
-  background:radial-gradient(ellipse at 34% 81%,#f9c28952,transparent 51%),radial-gradient(ellipse at 90% 14%,#fbe6cb70,transparent 50%),var(--sh-bg);
-}
-:global(html:is(.dark,[data-theme=dark]) .sh-landing:is([data-home-theme=flagship],[data-home-theme=editorial])) {
-  --sh-bg:#191814;--sh-text:#f4eee5;--sh-muted:#c9bcae;--sh-accent:#f09a77;--sh-surface:#26231f;--sh-surface-soft:#302c25;--sh-border:#493f36;
-  background:radial-gradient(ellipse at 35% 78%,#9f542530,transparent 52%),var(--sh-bg);
-}
-.sh-landing .sh-container {max-width:none;display:flex;flex-direction:column;min-height:100dvh;--inset:max(calc((100vw - 1296px) / 2),4vw)}
-.sh-landing .sh-header,.sh-landing .sh-footer {padding-inline:var(--inset);border-radius:0;background:color-mix(in srgb,var(--sh-surface) 65%,transparent);box-shadow:none;margin:0}
-.sh-landing .sh-header {top:0;min-height:76px;border-width:0 0 1px;justify-content:space-between}
-.sh-landing .sh-footer {padding-block:24px;overflow-wrap:anywhere}
-.sh-landing .sh-nav {margin:0} @media(min-width:421px){.sh-mobile-login{display:none}}
-.sh-landing .sh-nav-link {font-size:14px;color:var(--sh-text)}
-.sh-landing .sh-brand-name {font:600 22px/1.4 'Noto Serif SC','Songti SC',SimSun,serif;max-width:19vw}
-.sh-landing .sh-brand-mark,.sh-landing .sh-brand-logo {width:36px;height:36px}
+.sh-landing {--inset:max(calc((100% - 1296px)/2),4vw);--sh-radius-panel:18px;--sh-radius-control:9px}
+.sh-landing .sh-stage {background:radial-gradient(ellipse at 34% 81%,#f9a64b23,transparent 51%)}
 .sh-landing .sh-btn-primary,.sh-landing .sh-brand-mark {color:white;background:#ae442c}
 .sh-landing .sh-btn-primary:hover {background:#92351e}
 .sh-stage {position:relative;isolation:isolate;flex:1;display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1fr);gap:4vw;align-items:center;padding:clamp(36px,5vw,86px) var(--inset) clamp(148px,12vw,240px)}
@@ -664,15 +703,6 @@ onMounted(async () => {
   .sh-landing .sh-stage:before {background-size:max(100%,860px) auto!important}
 }
 @media(max-width:780px) {
-  .sh-landing .sh-header {min-height:60px;gap:6px}
-  .sh-landing .sh-header-actions {gap:4px}
-  .sh-landing .sh-brand {flex:1}
-  .sh-landing .sh-brand-name {font-size:17px;max-width:none}
-  .sh-landing .sh-brand-logo,.sh-landing .sh-brand-mark {height:29px;width:29px}
-  .sh-landing .sh-header .sh-btn {padding-inline:8px;font-size:12px}
-  .sh-header-actions .sh-btn svg {display:none}
-  .sh-landing .sh-nav {align-items:start}
-  .sh-landing .sh-footer {padding-block:18px}
   .sh-bench {padding:19px 16px}
   .sh-stage {padding-top:32px;gap:25px}
   .sh-kicker,.sh-browse {font-size:12px}
@@ -696,4 +726,15 @@ onMounted(async () => {
   .sh-client-tabs {flex-wrap:wrap;justify-content:flex-start;gap:0 15px}
   .sh-client-tabs button {font-size:12px;padding:10px 0}
 }
+.sh-steps {padding:clamp(48px,6vw,96px) var(--inset);display:grid;grid-template-columns:.91fr 1fr;gap:4vw;border-top:1px solid var(--sh-border);scroll-margin-top:75px}
+.sh-steps h2 {font:500 clamp(32px,3vw,48px)/1.4 var(--ql-serif);margin:12px 0 22px;letter-spacing:-.04em}
+.sh-path a,.sh-answers summary {display:flex;gap:20px;align-items:center;cursor:pointer;font-size:18px;font-weight:520;padding:24px 0}
+.sh-path a+ a,.sh-answers details+details {border-top:1px solid var(--sh-border)}
+.sh-path a:hover,.sh-answers summary:hover,.sh-path small {color:var(--sh-accent)}
+.sh-path small {font:italic 22px var(--ql-serif)}
+.sh-path p,.sh-answers details p {font-size:15px;font-weight:400;line-height:1.9;margin-top:7px;color:var(--sh-muted);overflow-wrap:anywhere}
+.sh-path svg,.sh-answers svg {flex:none;margin-left:auto}
+.sh-answers summary {list-style:none}.sh-answers summary::-webkit-details-marker {display:none}
+.sh-answers details[open] svg {transform:rotate(45deg)}.sh-answers details p {margin:0 0 24px}
+@media(max-width:900px){.sh-steps {grid-template-columns:100%;gap:12px}.sh-steps h2{margin:8px 0 12px}.sh-steps .sh-kicker {justify-content:flex-start}.sh-steps .sh-browse{margin:0}.sh-path a,.sh-answers summary{font-size:16px;gap:12px}}
 </style>

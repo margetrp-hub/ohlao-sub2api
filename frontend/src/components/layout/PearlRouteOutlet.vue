@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
 const WorkspaceShell = defineAsyncComponent(() => import('./PearlWorkspaceShell.vue'))
 const AuthShell = defineAsyncComponent(() => import('@/ui/pearl/components/header/PearlAuthLayout.vue'))
 const PublicShell = defineAsyncComponent(() => import('@/ui/public/PublicSiteLayout.vue'))
+const app = useAppStore()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -17,6 +19,7 @@ const inWorkspace = computed(() => auth.isAuthenticated && (
   route.name === 'AirwallexPayment' || (route.name === 'StripePayment' && !route.query.method)
 ))
 const inPublicShell = computed(() => !inWorkspace.value && (
+  (route.name === 'Home' && !(app.isSubsite && app.subsiteHomeTheme === 'custom')) ||
   route.name === 'PublicDocs' ||
   route.name === 'PublicImage' ||
   route.name === 'PublicVideo' ||
@@ -54,7 +57,7 @@ watch(denied, blocked => {
     <AuthShell v-else-if="route.meta.authLayout" :route-key="route.path" />
     <PublicShell v-else-if="inPublicShell" :label="publicShellLabel">
       <RouterView v-slot="{ Component, route: currentRoute }">
-        <div v-if="Component" :key="currentRoute.path" class="pearl-route-stage">
+        <div v-if="Component" :key="currentRoute.path" class="oh-public-content">
           <component :is="Component" />
         </div>
       </RouterView>

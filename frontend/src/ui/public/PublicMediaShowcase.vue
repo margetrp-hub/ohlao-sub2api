@@ -25,6 +25,7 @@ const VIDEO_POSTER_SRC = '/media/ohlao-generative-media-grok-poster-20260824.jpg
 const { locale } = useI18n()
 const auth = useAuthStore()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const playPreview = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
 const isImage = computed(() => props.kind === 'image')
 const startHref = computed(() => (auth.isAuthenticated ? '/studio' : '/register'))
 const docsHref = computed(() =>
@@ -94,26 +95,23 @@ const cards = computed(() =>
   <PublicSiteLayout :label="layoutLabel">
     <div class="oh-media-page" :class="isImage ? 'is-image' : 'is-video'">
       <section class="oh-media-hero" :class="isImage ? 'is-image' : 'is-video'">
-        <span class="oh-media-route-num" aria-hidden="true">{{ isImage ? '01' : '02' }}</span>
-
         <!-- Video layout puts media frame on left -->
         <div v-if="!isImage" class="oh-media-frame">
           <video
             :src="VIDEO_SAMPLE_SRC"
             :poster="VIDEO_POSTER_SRC"
-            autoplay
+            :autoplay="playPreview"
+            controls
+            :aria-label="isZh ? '山间湖面短片示例' : 'Mountain lake video example'"
             muted
             loop
             playsinline
             preload="metadata"
           />
-          <div class="oh-media-video-grid" aria-hidden="true" />
-          <span class="oh-media-stamp">VIDEO<br />GENERATION<br /><b>RUNNING</b></span>
-          <span class="oh-media-caption">TEXT / IMAGE <b>→</b> MOTION / STORY</span>
         </div>
 
         <div class="oh-media-copy">
-          <p class="oh-media-kicker">{{ isImage ? 'TEXT / IMAGE / EDIT' : 'TEXT / IMAGE / MOTION' }}</p>
+          <p class="oh-media-kicker">{{ isImage ? '02  /  IMAGE' : '03  /  FILM' }}</p>
           <h1 v-if="isImage">
             <template v-if="isZh">把想法<br /><em>展开成画面。</em></template>
             <template v-else>Turn ideas<br /><em>into images.</em></template>
@@ -126,14 +124,14 @@ const cards = computed(() =>
             <template v-if="isImage">
               {{
                 isZh
-                  ? '一张参考图，一句描述，或者一块需要修正的区域。统一端点直出高清画面，让生成能力直接进入你的工作流。'
+                  ? '写下主体、光线和构图，生成第一张图。也可以上传参考图，保留构图，只修改指定区域。'
                   : 'Start with a reference, a prompt or a region that needs correction. Bring generation directly into your workflow.'
               }}
             </template>
             <template v-else>
               {{
                 isZh
-                  ? '从描述到镜头，从静止到叙事。统一入口处理生成任务，模型路线与异步任务状态清楚分开。'
+                  ? '描述人物和镜头运动，或上传一张起始画面。提交任务后，可按任务 ID 查询进度并下载成片。'
                   : 'Move from prompt to shot and from still image to story. Keep model routes and task states clear in one workflow.'
               }}
             </template>
@@ -156,28 +154,12 @@ const cards = computed(() =>
               <BookOpen :size="15" />
               {{ isZh ? '接口文档' : 'API Docs' }}
             </RouterLink>
-            <a class="oh-media-back-link" href="/">
+            <RouterLink class="oh-media-back-link" to="/">
               <ArrowLeft :size="15" />
               {{ isZh ? '返回首页' : 'Home' }}
-            </a>
+            </RouterLink>
           </div>
 
-          <div class="oh-media-meta">
-            <template v-if="isImage">
-              <span>OUTPUT</span>
-              <strong>STILL / 01</strong>
-              <span>ENDPOINT</span>
-              <strong>/v1/images/generations</strong>
-              <span>STATUS</span>
-              <strong class="is-live">READY</strong>
-            </template>
-            <template v-else>
-              <span>ROUTES</span>
-              <strong>GROK / VEO / KLING</strong>
-              <span>QUEUE</span>
-              <strong class="is-live">ASYNC READY</strong>
-            </template>
-          </div>
         </div>
 
         <!-- Image layout puts media frame on right -->
@@ -187,8 +169,6 @@ const cards = computed(() =>
             :alt="isZh ? 'AI 生成的新加坡未来城市视觉' : 'AI generated futuristic Singapore cityscape'"
             loading="eager"
           />
-          <span class="oh-media-stamp">IMAGE<br />GENERATION<br /><b>READY</b></span>
-          <span class="oh-media-caption">SINGAPORE / FUTURE CITY / 2048</span>
         </div>
       </section>
 
@@ -203,12 +183,12 @@ const cards = computed(() =>
                     ? '生成工具箱'
                     : 'Image toolkit'
                   : isZh
-                    ? '一段视频，三步完成'
-                    : 'Three steps to a finished clip'
+                    ? '视频创作方式'
+                    : 'Video tools'
               }}
             </strong>
           </div>
-          <small>{{ isImage ? '3 MODES / 1 API' : 'ASYNC / TRACKABLE' }}</small>
+
         </div>
 
         <div class="oh-media-grid">
@@ -219,13 +199,13 @@ const cards = computed(() =>
             </div>
             <h2>{{ item.title }}</h2>
             <p>{{ item.text }}</p>
-            <span class="oh-media-card-state">READY / {{ item.code }}</span>
+
           </article>
         </div>
       </section>
 
       <div class="oh-media-switch-bar">
-        <span class="oh-media-switch-note">GENERATIVE MEDIA · {{ isImage ? 'ROUTE 01 / IMAGE' : 'ROUTE 02 / VIDEO' }}</span>
+
         <div class="oh-media-switch-links">
           <RouterLink to="/catalog" class="oh-media-switch-link">
             {{ isZh ? '浏览模型广场与实时倍率' : 'Browse Model Plaza' }}
@@ -235,11 +215,11 @@ const cards = computed(() =>
             {{
               isImage
                 ? isZh
-                  ? '下一条路线：AI 视频'
-                  : 'Next Route: AI Video'
+                  ? '看视频示例'
+                  : 'Watch a video'
                 : isZh
-                  ? '上一条路线：AI 生图'
-                  : 'Previous Route: AI Image'
+                  ? '看生图示例'
+                  : 'See an image'
             }}
             <ArrowUpRight :size="14" />
           </RouterLink>
