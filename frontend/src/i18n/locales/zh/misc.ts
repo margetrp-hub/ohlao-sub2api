@@ -428,6 +428,7 @@ export default {
       appealSubmitted: '已提交平台申诉，等待主站管理员仲裁',
     },
     result: {
+      title: '支付结果',
       success: '支付成功',
       subscriptionSuccess: '订阅成功',
       processing: '支付处理中',
