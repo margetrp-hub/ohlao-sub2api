@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { getActivePinia } from 'pinia'
@@ -26,6 +26,36 @@ const appStore = activePinia ? useAppStore() : null
 const { config, name, logo } = usePublicSite()
 const auth = useAuthStore()
 const menu = ref(false)
+const header = ref<HTMLElement>()
+const menuButton = ref<HTMLButtonElement>()
+function toggleMenu(event: MouseEvent) {
+  menu.value = !menu.value
+  if (menu.value && !event.detail) {
+    void nextTick(() => header.value?.querySelector<HTMLAnchorElement>('nav a')?.focus())
+  }
+}
+function dismissMenu(event: KeyboardEvent) {
+  if (!menu.value) return
+  event.preventDefault()
+  menu.value = false
+  menuButton.value?.focus()
+}
+watch(menu, (open, _, onCleanup) => {
+  if (!open) return
+  const closeOutside = (event: Event) => {
+    if (!header.value?.contains(event.target as Node)) menu.value = false
+  }
+  const desktop = window.matchMedia?.('(min-width: 1101px)')
+  const closeMenu = () => { menu.value = false }
+  desktop?.addEventListener('change', closeMenu)
+  document.addEventListener('pointerdown', closeOutside)
+  document.addEventListener('focusin', closeOutside)
+  onCleanup(() => {
+    desktop?.removeEventListener('change', closeMenu)
+    document.removeEventListener('pointerdown', closeOutside)
+    document.removeEventListener('focusin', closeOutside)
+  })
+})
 
 interface InjectedSubsiteShellConfig {
   is_subsite?: boolean
@@ -197,7 +227,7 @@ const mainHref = (href: string) =>
     :data-home-theme="isSubsite ? subsiteHomeTheme : undefined"
     :data-template="isSubsite ? (subsiteHomeTheme === 'editorial' ? 'editorial' : 'minimal') : config.template">
     <PaperGrid :interactive="isSubsite ? subsiteHomeTheme === 'editorial' : config.background.interactive" :brand="name" />
-    <header class="gateway-bar" :class="isSubsite ? 'oh-sub-header' : 'oh-site-header'" @keydown.esc="menu = false">
+    <header ref="header" class="gateway-bar" :class="isSubsite ? 'oh-sub-header' : 'oh-site-header'" @keydown.esc="dismissMenu">
       <RouterLink v-if="isSubsite" to="/" class="oh-sub-brand" @click="menu = false">
         <img v-if="logo" :src="logo" alt="" width="34" height="34" class="oh-sub-brand-logo" />
         <span v-else class="oh-sub-brand-mark" aria-hidden="true">{{ name.slice(0, 1).toUpperCase() }}</span>
@@ -205,7 +235,7 @@ const mainHref = (href: string) =>
       </RouterLink>
       <a v-else-if="isLegacyMainHost()" :href="mainHref('/')" class="gate-word">OH LAO AI<span>.</span></a>
       <RouterLink v-else to="/" class="gate-word" @click="menu = false">OH LAO AI<span>.</span></RouterLink>
-      <nav :class="[isSubsite ? 'oh-sub-nav' : 'oh-site-nav', { 'is-open': menu }]" :aria-label="isZh ? '主导航' : 'Navigation'">
+      <nav id="public-navigation" :class="[isSubsite ? 'oh-sub-nav' : 'oh-site-nav', { 'is-open': menu }]" :aria-label="isZh ? '主导航' : 'Navigation'">
         <template v-for="link in navigation" :key="link.href">
           <a
             v-if="isLegacyMainHost() && internal(link.href)"
@@ -267,10 +297,10 @@ const mainHref = (href: string) =>
           </RouterLink>
         </template>
         <button
-          class="gate-menu" type="button"
+          ref="menuButton" class="gate-menu" type="button" aria-controls="public-navigation"
           :aria-expanded="menu"
-          :aria-label="isZh ? '展开官网导航' : 'Toggle navigation'"
-          @click="menu = !menu"
+          :aria-label="isZh ? (menu ? '收起官网导航' : '展开官网导航') : (menu ? 'Close navigation' : 'Open navigation')"
+          @click="toggleMenu"
         >
           <X v-if="menu" :size="20" />
           <Menu v-else :size="20" />

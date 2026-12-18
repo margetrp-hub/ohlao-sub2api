@@ -3,6 +3,15 @@
 .oh-site:has(.sh-landing,.oh-media-page),.oh-site .gateway-bar {-webkit-user-select:none;user-select:none}
 .oh-site :is(input,textarea,[contenteditable=true]) {-webkit-user-select:text;user-select:text}
 .oh-site :is(a,button,input,select):focus-visible {outline:2px solid var(--site-red);outline-offset:4px}
+@media (prefers-reduced-motion:no-preference) {
+  .oh-site .gateway-bar :is(nav a,.gate-tools a,button),.oh-site .public-copy {transition:color .16s,background-color .16s,translate .12s}
+  .oh-site .gateway-bar :is(nav a,.gate-tools a,button):active,.oh-site .public-copy:active {translate:0 1px}
+  .oh-site :is(.public-copy,.oh-doc-copy)[data-state=done] svg {animation:oh-copy-check .2s ease-out}
+  @media (max-width:1100px) {.oh-site .gateway-bar nav.is-open {animation:oh-nav-enter .16s ease-out}}
+}
+@keyframes oh-copy-check {from {transform:scale(.72);opacity:.3}}
+@keyframes oh-nav-enter {from {transform:translateY(-5px);opacity:0}}
+@media (prefers-reduced-motion:reduce) {.oh-site .gateway-bar :is(a,button) {transition:none}}
 .oh-site :is(h1,h2,h3,p) {margin:0}
 .oh-site .oh-paper-grid {background-color:transparent;opacity:.32;background-size:40px 40px}
 .oh-site .oh-paper-corner,.oh-site .oh-paper-ambient {display:none}

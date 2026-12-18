@@ -120,6 +120,33 @@ describe('PublicSiteLayout subsite theme unification', () => {
     wrapper.unmount()
   })
 
+  it('returns keyboard focus on Escape and closes on outside pointer or focus', async () => {
+    const wrapper = mount(PublicSiteLayout, {
+      attachTo: document.body,
+      slots: { default: '<button id="outside">Docs</button>' },
+      global: { stubs: { RouterLink: { template: '<a href="/"><slot /></a>' }, PaperGrid: true } },
+    })
+    try {
+      const toggle = wrapper.get('.gate-menu')
+      const first = wrapper.get('nav a')
+      const outside = wrapper.get('#outside')
+      expect(toggle.attributes('aria-controls')).toBe(wrapper.get('nav').attributes('id'))
+      await toggle.trigger('click')
+      await wrapper.vm.$nextTick()
+      expect(document.activeElement).toBe(first.element)
+      await first.trigger('keydown', { key: 'Escape' })
+      expect(document.activeElement).toBe(toggle.element)
+      for (const event of ['pointerdown', 'focusin']) {
+        await toggle.trigger('click')
+        expect(toggle.attributes('aria-expanded')).toBe('true')
+        await outside.trigger(event)
+        expect(toggle.attributes('aria-expanded')).toBe('false')
+      }
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('acts as a transparent pass-through when already mounted inside a persistent PublicSiteLayout shell', () => {
     const wrapper = mount(PublicSiteLayout, {
       props: { label: 'IMAGE · 02' },

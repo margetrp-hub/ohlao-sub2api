@@ -4,7 +4,7 @@ defineOptions({ name: 'PublicDocs' })
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getActivePinia } from 'pinia'
-import { Search, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronDown, ChevronRight, Cpu, Download, Info, Laptop, List, Monitor, Terminal, Workflow, ShieldCheck, X } from '@lucide/vue'
+import { Search, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronRight, Cpu, Download, Info, Laptop, List, Monitor, Terminal, Workflow, ShieldCheck, X } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
 import PublicSiteLayout from './PublicSiteLayout.vue'
 import PublicCopy from './PublicCopy.vue'
@@ -78,19 +78,63 @@ function toggle(key: DocTabKey) {
   else expanded.value.add(key)
 }
 const search = ref<HTMLInputElement>()
+const sidebar = ref<HTMLElement>()
+const menuButton = ref<HTMLButtonElement>()
+const resultCount = computed(() => {
+  const count = groups.value.reduce((total, group) => total + group.pages.length, 0)
+  return isZh.value ? `找到 ${count} 篇文档` : `${count} ${count === 1 ? 'match' : 'matches'}`
+})
+const title = ref<HTMLHeadingElement>()
+function clearSearch() {
+  query.value = ''
+  search.value?.focus()
+}
+function navigateResults(event: KeyboardEvent) {
+  if (!query.value.trim() || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (!['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
+  const links = Array.from(sidebar.value?.querySelectorAll<HTMLAnchorElement>('.oh-doc-items a') ?? [])
+  const index = links.indexOf(event.target as HTMLAnchorElement)
+  if (!links.length || (index < 0 && event.target !== search.value)) return
+  if (event.key === 'Enter') {
+    if (index >= 0) return
+    event.preventDefault()
+    const term = query.value.trim().toLowerCase()
+    const match = links.find(link => link.textContent?.trim().toLowerCase() === term) ?? links[0]
+    match.click()
+    return
+  }
+  event.preventDefault()
+  const next = index < 0 && event.key === 'ArrowUp' ? links.length - 1 : index + (event.key === 'ArrowDown' ? 1 : -1)
+  const target = links[next] || search.value
+  target?.focus()
+}
+function selectDocument(event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return
+  menuOpen.value = false
+  query.value = ''
+  if (!event.detail) requestAnimationFrame(() => title.value?.focus({ preventScroll: true }))
+}
 function shortcut(event: KeyboardEvent) {
-  if (event.key === 'Escape') { menuOpen.value = false; query.value = ''; search.value?.blur() }
+  if (event.isComposing || event.defaultPrevented) return
+  if (event.key === 'Escape' && (menuOpen.value || sidebar.value?.contains(document.activeElement))) {
+    event.preventDefault()
+    query.value = ''
+    menuOpen.value = false
+    if (menuButton.value?.offsetWidth) menuButton.value.focus()
+    else search.value?.focus()
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
-    menuOpen.value = true
-    void nextTick(() => search.value?.focus())
+    menuOpen.value = Boolean(menuButton.value?.offsetWidth)
+    void nextTick(() => { search.value?.focus(); search.value?.select() })
   }
 }
 const sectionId = ref('')
 function updateToc() {
   const list = page.value?.sections || []
   const current = list.filter(s => (document.getElementById(s.id)?.getBoundingClientRect().top ?? Infinity) <= 135).at(-1)
-  sectionId.value = (current || list[0])?.id || ''
+  const bottom = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+  sectionId.value = (bottom ? list.at(-1) : current || list[0])?.id || ''
 }
 onMounted(() => {
   document.addEventListener('keydown', shortcut)
@@ -141,28 +185,31 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
 </script>
 <template>
   <PublicSiteLayout label="DOCS · 04">
-    <div class="oh-doc-mobile"><button :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">{{ menuOpen ? (isZh ? '收起文档目录' : 'Hide menu') : (isZh ? '文档目录' : 'Contents') }}</button><select :aria-label="isZh ? '选择文档' : 'Select doc'" :value="requested" @change="jump(($event.target as HTMLSelectElement).value)"><option v-for="p in pages" :key="p.id" :value="p.id">{{ p.title }}</option></select></div>
+    <div class="oh-doc-mobile"><button ref="menuButton" aria-controls="docs-directory" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">{{ menuOpen ? (isZh ? '收起文档目录' : 'Hide menu') : (isZh ? '文档目录' : 'Contents') }}</button><select :aria-label="isZh ? '选择文档' : 'Select doc'" :value="requested" @change="jump(($event.target as HTMLSelectElement).value)"><option v-for="p in pages" :key="p.id" :value="p.id">{{ p.title }}</option></select></div>
     <div class="oh-doc-layout">
-      <aside class="oh-doc-sidebar" :class="{ 'is-open': menuOpen }">
-        <label class="oh-doc-search">
+      <aside id="docs-directory" ref="sidebar" class="oh-doc-sidebar" @keydown="navigateResults" :class="{ 'is-open': menuOpen }">
+        <div class="oh-doc-search">
           <Search :size="14" />
-          <input ref="search" v-model="query" :aria-label="isZh ? '搜索文档' : 'Search docs'" :placeholder="isZh ? '搜索文档' : 'Search docs'" type="search" />
+          <input ref="search" v-model="query" aria-controls="docs-results" :aria-label="isZh ? '搜索文档' : 'Search docs'" :placeholder="isZh ? '搜索文档' : 'Search docs'" type="search" />
           <kbd v-if="!query">Ctrl K</kbd>
-          <button v-if="query" type="button" class="oh-doc-search-clear" :aria-label="isZh ? '清空搜索' : 'Clear search'" @click="query = ''"><X :size="13" /></button>
-        </label>
-        <nav :aria-label="isZh ? '文档目录' : 'Documentation'">
+          <button v-if="query" type="button" class="oh-doc-search-clear" :aria-label="isZh ? '清空搜索' : 'Clear search'" @click="clearSearch"><X :size="13" /></button>
+        </div>
+        <p class="oh-doc-results-count" role="status">{{ query.trim() ? resultCount : '' }}</p>
+        <nav id="docs-results" :aria-label="isZh ? '文档目录' : 'Documentation'">
           <section v-for="group in groups" :key="group.key">
-            <button type="button" class="oh-doc-group" :aria-expanded="group.open" :disabled="!!query.trim()" @click="toggle(group.key)">
+            <button type="button" class="oh-doc-group" :aria-controls="`docs-group-${group.key}`" :aria-expanded="group.open" :disabled="!!query.trim()" @click="toggle(group.key)">
               <component :is="group.icon" :size="16" />{{ isZh ? group.zh : group.en }}
-              <ChevronDown v-if="group.open" :size="14" /><ChevronRight v-else :size="14" />
+              <ChevronRight :size="14" />
             </button>
-            <div v-show="group.open" class="oh-doc-items">
-              <RouterLink v-for="p in group.pages" :key="p.id" :to="{ path: '/docs', query: { page: p.id } }" :aria-current="requested === p.id ? 'page' : undefined" @click="menuOpen = false">
-                <ModelIcon v-if="icons[p.id]" :model="icons[p.id]" size="16px" />{{ shortTitles[p.id] || p.title }}
-              </RouterLink>
+            <div :id="`docs-group-${group.key}`" class="oh-doc-disclosure" :inert="!group.open">
+              <div class="oh-doc-items">
+                <RouterLink v-for="p in group.pages" :key="p.id" :to="{ path: '/docs', query: { page: p.id } }" :aria-current="requested === p.id ? 'page' : undefined" @click="selectDocument">
+                  <ModelIcon v-if="icons[p.id]" :model="icons[p.id]" size="16px" />{{ shortTitles[p.id] || p.title }}
+                </RouterLink>
+              </div>
             </div>
           </section>
-          <p v-if="!groups.length" class="oh-doc-no-results">{{ isZh ? '没有匹配的文档。' : 'No matching docs.' }}<button type="button" @click="query = ''">{{ isZh ? '清除搜索' : 'Clear' }}</button></p>
+          <p v-if="!groups.length" class="oh-doc-no-results">{{ isZh ? '试试工具名或协议名。' : 'Try a tool or protocol name.' }}<button type="button" @click="clearSearch">{{ isZh ? '清除搜索' : 'Clear' }}</button></p>
         </nav>
       </aside>
       <article v-if="page" class="oh-doc-article">
@@ -171,7 +218,7 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
             <p>{{ isZh ? '开发文档' : 'Docs' }} <ChevronRight :size="13" /> {{ isZh ? activeGroup?.zh : activeGroup?.en }}</p>
             <PublicCopy :value="documentText" label="本页" />
           </div>
-          <h1>{{ page.title }}</h1>
+          <h1 ref="title" tabindex="-1">{{ page.title }}</h1>
           <p class="oh-doc-lead">{{ page.description }}</p>
           <div v-if="page.id === 'codex'" class="oh-doc-platform" role="group" aria-label="Codex 客户端">
             <button type="button" :aria-pressed="clientMode === 'desktop'" @click="clientMode = 'desktop'"><Monitor :size="16" />{{ isZh ? '桌面端' : 'Desktop' }}</button>
