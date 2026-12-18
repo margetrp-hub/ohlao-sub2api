@@ -45,13 +45,13 @@
 
         <!-- KPI Strip -->
         <div class="pearl-workspace-kpis mb-4">
-          <div class="pearl-wallet-card p-5">
+          <div class="pearl-wallet-card commission-card p-5">
             <p class="pearl-wallet-muted text-xs">{{ t('subsite.workspace.overview.availableWallet') }}</p>
             <p class="pearl-account-number mt-1">
-              {{ formatCurrency(overview.wallet?.available_commission ?? 0) }}
+              {{ formatCommission(overview.wallet?.available_commission ?? 0) }}
             </p>
             <p class="pearl-wallet-muted mt-1 font-mono text-xs">
-              {{ t('subsite.workspace.wallet.frozen') }}: {{ formatCurrency(overview.wallet?.frozen_commission ?? 0) }}
+              {{ t('subsite.workspace.wallet.frozen') }}: {{ formatCommission(overview.wallet?.frozen_commission ?? 0) }}
             </p>
           </div>
           <div class="pearl-account-surface p-5">
@@ -108,7 +108,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import { useAppStore } from '@/stores/app'
-import { formatCurrency } from '@/utils/format'
+import { formatCommission } from '@/utils/format'
 
 defineProps<{
   pageTitle?: string
@@ -134,3 +134,11 @@ const navItems = computed(() => [
   { to: '/subsite-admin/support', label: t('nav.subsiteSupport') },
 ])
 </script>
+
+<style scoped>
+.commission-card { container-type: inline-size; }
+.commission-card .pearl-account-number {
+  font-size: clamp(16px, 13cqi, 32px);
+  overflow-wrap: anywhere;
+}
+</style>

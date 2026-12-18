@@ -1,12 +1,12 @@
 <template>
-  <span class="pearl-live-bars" :data-tone="tone" :data-speed="speed" aria-hidden="true">
+  <span ref="element" class="pearl-live-bars" :class="{ 'is-moving': moving }" :data-tone="tone" :data-speed="speed" aria-hidden="true">
     <i
       v-for="idx in bars"
       :key="idx"
       class="pearl-live-bar"
       :style="{
         '--bar-h': `${BAR_HEIGHTS[(idx - 1) % BAR_HEIGHTS.length]}px`,
-        '--bar-delay': `${((idx - 1) * 0.16).toFixed(2)}s`,
+        '--bar-delay': `${((idx - 1) * -0.16).toFixed(2)}s`,
         '--bar-dur': `${BASE_DURATION + ((idx - 1) % 3) * 0.18}s`,
       }"
     />
@@ -14,7 +14,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useVisibleMotion } from '@/ui/pearl/composables/useVisibleMotion'
+
+const element = ref<HTMLElement | null>(null)
+const moving = useVisibleMotion(element)
 
 const props = withDefaults(
   defineProps<{
@@ -64,13 +68,14 @@ const BASE_DURATION = computed(() => (props.speed === 'fast' ? 0.78 : props.spee
   border-radius: 999px;
   background: linear-gradient(180deg, currentColor, color-mix(in srgb, currentColor 38%, transparent));
   transform-origin: bottom center;
+  animation: pearl-live-bar-dance var(--bar-dur, 1.15s) ease-in-out var(--bar-delay, 0s) infinite paused;
+}
+.is-moving .pearl-live-bar {
+  animation-play-state: running;
 }
 @keyframes pearl-live-bar-dance {
   0%, 100% { transform: scaleY(0.32); opacity: 0.52; }
   50% { transform: scaleY(1); opacity: 1; }
-}
-:global(:root[data-pearl-motion-paused='true']) .pearl-live-bar {
-  animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
   .pearl-live-bar {

@@ -12,10 +12,10 @@
           <span class="pearl-live-dot" aria-hidden="true" />
           <span class="quickbar-label">{{ isZh ? 'API 接入地址' : 'API Base URL' }}</span>
           <code>{{ gatewayBaseUrl }}</code>
-          <button type="button" class="quickbar-copy" :aria-label="isZh ? '复制 API 接入地址' : 'Copy API Base URL'" @click="copyBaseUrl">
+          <button type="button" class="quickbar-copy" :class="{ 'is-copied': copiedBase }" :aria-label="isZh ? '复制 API 接入地址' : 'Copy API Base URL'" @click="copyBaseUrl">
             <Check v-if="copiedBase" :size="13" class="pearl-pop-check" />
             <Copy v-else :size="13" />
-            <span>{{ copiedBase ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制' : 'Copy') }}</span>
+            <span aria-live="polite">{{ copiedBase ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制' : 'Copy') }}</span>
           </button>
         </div>
         <div class="quickbar-links">
@@ -149,7 +149,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Activity, ArrowRight, ArrowUpRight, Check, Clock3, Code2, Compass, Copy, Gauge, KeyRound, Layers3, Sparkles, Wallet } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
@@ -211,12 +211,18 @@ const gatewayBaseUrl = computed(() => {
   return `${origin.replace(/\/+$/, '')}/v1`
 })
 const copiedBase = ref(false)
+let copyTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(copyTimer))
 async function copyBaseUrl() {
   try {
-    await navigator.clipboard?.writeText(gatewayBaseUrl.value)
+    await navigator.clipboard.writeText(gatewayBaseUrl.value)
+    clearTimeout(copyTimer)
     copiedBase.value = true
-    window.setTimeout(() => { copiedBase.value = false }, 1800)
-  } catch { /* ignore clipboard errors in restricted frames */ }
+    copyTimer = setTimeout(() => { copiedBase.value = false }, 1800)
+  } catch {
+    copiedBase.value = false
+    appStore.showError(isZh.value ? '复制失败，请手动复制地址' : 'Copy failed. Select the address to copy it manually.')
+  }
 }
 const plazaEnabled = computed(() => appStore.cachedPublicSettings?.model_plaza_enabled !== false)
 const availableChannelsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.availableChannels))
@@ -233,12 +239,12 @@ const userRpmText = computed(() => {
 })
 const userRpmRatio = computed(() => {
   const v = props.stats?.rpm
-  if (!Number.isFinite(v) || Number(v) <= 0) return 0.14
-  return Math.max(0.14, Math.min(1, Number(v) / 60))
+  if (!Number.isFinite(v) || Number(v) <= 0) return 0
+  return Math.min(1, Number(v) / 60)
 })
 const recentActivitySpark = computed(() =>
   (props.recentUsage ?? []).slice(0, 16).reverse().map((row) =>
-    Number((row.input_tokens || 0) + (row.output_tokens || 0) + (row.cache_read_tokens || 0) + (row.cache_creation_tokens || 0) || row.actual_cost || 1),
+    Number((row.input_tokens || 0) + (row.output_tokens || 0) + (row.cache_read_tokens || 0) + (row.cache_creation_tokens || 0)),
   ),
 )
 const bonusWallets = ref<SubsiteBonusWalletView[]>([])
@@ -329,11 +335,19 @@ onMounted(() => {
 .quickbar-endpoint{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
 .quickbar-label{font-size:12.5px;color:var(--muted);white-space:nowrap}
 .quickbar-endpoint code{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;line-height:1.4;color:var(--text);padding:3px 8px;border-radius:7px;background:var(--pearl-field,var(--surface-soft));border:1px solid var(--border);overflow-wrap:anywhere}
-.quickbar-copy{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--border));border-radius:7px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:500;cursor:pointer;transition:background .3s ease,transform .32s cubic-bezier(.22,1,.36,1)}
+.quickbar-copy{display:inline-flex;min-width:calc(3em + 39px);justify-content:center;align-items:center;gap:5px;padding:4px 9px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--border));border-radius:7px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:500;cursor:pointer;transition:background .3s ease,transform .32s cubic-bezier(.22,1,.36,1)}
 .quickbar-copy:hover{background:color-mix(in srgb,var(--accent) 20%,var(--surface));transform:translateY(-1px)}
 .quickbar-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .quickbar-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--border);border-radius:8px;background:var(--pearl-field,var(--surface-soft));color:var(--text);font-size:12.5px;transition:border-color .3s ease,color .3s ease,transform .32s cubic-bezier(.22,1,.36,1)}
 .quickbar-chip:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));color:var(--accent);transform:translateY(-1px)}
+.quickbar-copy.is-copied{background:var(--success-soft,color-mix(in srgb,var(--success) 10%,transparent));color:var(--success);border-color:color-mix(in srgb,var(--success) 32%,var(--border))}
+.quickbar-copy:focus-visible,.quickbar-chip:focus-visible,.wallet-action:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  .quickbar-copy,.quickbar-chip{transition-duration:160ms}
+  .quickbar-copy:active,.quickbar-chip:active{transform:translateY(1px);transition-duration:90ms}
+  .wallet-action>svg{transition:transform 180ms var(--craft-spring)}
+  .wallet-action:is(:hover,:focus-visible)>svg{transform:translateX(3px)}
+}
 .workspace-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight);overflow:hidden}
 .workspace-metrics>div{display:flex;flex-direction:column;min-width:0;padding:13px 16px}
 .workspace-metrics>div+div{border-left:1px solid var(--border)}

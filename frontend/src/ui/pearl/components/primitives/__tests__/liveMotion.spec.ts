@@ -3,6 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 import PearlRollingNumber from '../PearlRollingNumber.vue'
 import PearlLiveWave from '../PearlLiveWave.vue'
+import PearlLiveBars from '../PearlLiveBars.vue'
+import PearlMicroGauge from '../PearlMicroGauge.vue'
 
 const reduced = ref('no-preference')
 const visibility = ref('visible')
@@ -78,5 +80,40 @@ describe('interruptible observed motion', () => {
     await wrapper.setProps({ value: 4 })
     expect(wrapper.attributes('data-state')).toBe('moving')
     wrapper.unmount(); expect(pending.size).toBe(0)
+  })
+})
+
+describe('dashboard instruments', () => {
+  it('pauses the meter and balance bars offscreen, in the background and with reduced motion', async () => {
+    const bars = mount(PearlLiveBars, { props: { bars: 4, tone: 'wallet' } })
+    const meter = mount(PearlMicroGauge, { props: { mode: 'spectrum', values: [0, 4] } })
+    wrappers.push(bars, meter)
+    const moving = () => [bars, meter].map(item => item.classes('is-moving'))
+    expect(moving()).toEqual([true, true])
+    expect(bars.findAll('.pearl-live-bar')).toHaveLength(4)
+    expect(meter.findAll('.dot-peak')).toHaveLength(8)
+    inView.value = false; await nextTick()
+    expect(moving()).toEqual([false, false])
+    inView.value = true; visibility.value = 'hidden'; await nextTick()
+    expect(moving()).toEqual([false, false])
+    visibility.value = 'visible'; reduced.value = 'reduce'; await nextTick()
+    expect(moving()).toEqual([false, false])
+    reduced.value = 'no-preference'; await nextTick()
+    expect(moving()).toEqual([true, true])
+    expect(pending.size).toBe(0)
+  })
+
+  it('never animates invented traffic and follows the latest reading', async () => {
+    const meter = mount(PearlMicroGauge, { props: { mode: 'spectrum' } })
+    wrappers.push(meter)
+    expect(meter.findAll('.dot-peak, .dot-on')).toHaveLength(0)
+    await meter.setProps({ values: [0, -1, NaN] })
+    expect(meter.classes('is-moving')).toBe(false)
+    await meter.setProps({ mode: 'ruler', ratio: 0.5 })
+    expect(meter.findAll('.is-active')).toHaveLength(12)
+    expect(meter.classes('is-moving')).toBe(true)
+    await meter.setProps({ ratio: 0 })
+    expect(meter.findAll('.is-active, .ideal-beacon')).toHaveLength(0)
+    expect(meter.classes('is-moving')).toBe(false)
   })
 })

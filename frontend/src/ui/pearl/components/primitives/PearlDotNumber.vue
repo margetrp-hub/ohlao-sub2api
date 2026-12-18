@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed } from 'vue'
 
 /**
  * 5x7 SVG dot-matrix number with deterministic per-dot diff stagger.
@@ -74,48 +74,19 @@ const matrix = computed(() => {
   return { totalCols, onSet }
 })
 
-const prevOnSet = ref<Set<string>>(new Set(matrix.value.onSet))
-const changedKeys = ref<Set<string>>(new Set())
-let settleTimer: ReturnType<typeof setTimeout> | null = null
-
-watch(
-  () => matrix.value.onSet,
-  (nextSet) => {
-    const diff = new Set<string>()
-    for (const k of nextSet) {
-      if (!prevOnSet.value.has(k)) diff.add(k)
-    }
-    for (const k of prevOnSet.value) {
-      if (!nextSet.has(k)) diff.add(k)
-    }
-    changedKeys.value = diff
-    if (settleTimer) clearTimeout(settleTimer)
-    settleTimer = setTimeout(() => {
-      prevOnSet.value = new Set(nextSet)
-      changedKeys.value = new Set()
-    }, 580)
-  },
-)
-
-onBeforeUnmount(() => {
-  if (settleTimer) clearTimeout(settleTimer)
-})
-
 const dots = computed(() => {
   const cols = matrix.value.totalCols
   const onSet = matrix.value.onSet
-  const diff = changedKeys.value
   const list: { key: string; cx: number; cy: number; on: boolean; delayMs: number }[] = []
   for (let r = 0; r < 7; r++) {
     for (let c = 0; c < cols; c++) {
       const key = `${r}-${c}`
-      const isChanged = diff.has(key)
       list.push({
         key,
         cx: c + 0.5,
         cy: r + 0.5,
         on: onSet.has(key),
-        delayMs: isChanged ? ((r * 17 + c * 31) % 7) * 28 : 0,
+        delayMs: ((r * 17 + c * 31) % 7) * 28,
       })
     }
   }
@@ -142,7 +113,7 @@ const dots = computed(() => {
         :cy="dot.cy"
         r="0.37"
         :class="dot.on ? 'is-on' : 'is-off'"
-        :style="dot.delayMs ? { transitionDelay: `${dot.delayMs}ms` } : undefined"
+        :style="{ '--dot-delay': `${dot.delayMs}ms` }"
       />
     </svg>
     <span class="sr-only">{{ displayText }}</span>
@@ -171,7 +142,9 @@ const dots = computed(() => {
 .pearl-dot-svg circle {
   transform-box: fill-box;
   transform-origin: center;
+  /* Unchanged coordinates have no property delta and never start a transition. */
   transition: opacity 380ms ease, transform 380ms cubic-bezier(.16, 1, .3, 1);
+  transition-delay: var(--dot-delay);
 }
 .pearl-dot-svg circle.is-on {
   opacity: 1;
@@ -181,6 +154,16 @@ const dots = computed(() => {
   opacity: 0.13;
   transform: scale(0.76);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .pearl-dot-svg { animation: dot-reveal 420ms var(--craft-spring, ease-out); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pearl-dot-number:hover .is-on {
+    animation: dot-glint 360ms ease-out var(--dot-delay);
+  }
+}
+@keyframes dot-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes dot-glint { 45% { scale: 1.24; } }
 @media (prefers-reduced-motion: reduce) {
   .pearl-dot-svg circle {
     transition: none;

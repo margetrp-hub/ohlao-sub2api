@@ -164,9 +164,22 @@ html[data-ui-theme='pearl'] [data-pearl-action='card'] {
   transition: transform 220ms var(--pearl-action-ease), box-shadow 220ms var(--pearl-action-ease), border-color 180ms ease;
 }
 
-/* Accent sweep disabled to keep controls matte and glare-free. */
-html[data-ui-theme='pearl'] [data-pearl-glint]::after {
-  content: none;
+/* A single glint follows intent, without an idle sweep across the wallet. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-ui-theme='pearl'] [data-pearl-glint] { position: relative; overflow: hidden; }
+  html[data-ui-theme='pearl'] [data-pearl-glint]::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 28%, color-mix(in srgb, currentColor 16%, transparent), transparent 72%);
+    transform: translateX(-100%);
+  }
+  html[data-ui-theme='pearl'] .wallet-card:is(:hover, :focus-within) [data-pearl-glint='icon']::after,
+  html[data-ui-theme='pearl'] [data-pearl-glint='action']:is(:hover, :focus-visible)::after {
+    animation: pearl-glint-pass 520ms ease-out;
+  }
+  @keyframes pearl-glint-pass { to { transform: translateX(100%); } }
 }
 
 html[data-ui-theme='pearl'] .public-copy:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
