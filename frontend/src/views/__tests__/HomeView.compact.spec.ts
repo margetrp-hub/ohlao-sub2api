@@ -6,7 +6,8 @@ import { ref } from 'vue'
 import HomeView from '../HomeView.vue'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ path: '/', query: {} }) }))
-vi.mock('@/stores/app', () => ({ useAppStore: () => ({ isSubsite: false, publicSettingsLoaded: true }) }))
+const site = vi.hoisted(() => ({ isSubsite: false, publicSettingsLoaded: true, cachedPublicSettings: { site_subtitle: '' } }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => site }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAuthenticated: false, isAdmin: false }) }))
 vi.mock('@/composables/usePublicTelemetryHealth', () => ({ usePublicTelemetryHealth: () => ({ overview: ref(null) }) }))
 
@@ -55,7 +56,7 @@ describe('Public website entry', () => {
     expect(wrapper.findAll('.home-chapter')).toHaveLength(3)
     expect(wrapper.findAll('.chapter-no').map(n => n.text())).toEqual(['01', '02', '03', '04', '05', '06'])
     const demo = wrapper.getComponent({ name: 'PublicStreamDemo' })
-    for (const [mode, title] of [['chat', '好懂'], ['image', '一张海报'], ['video', '镜头感'], ['code', '产品上线']]) {
+    for (const [mode, title] of [['chat', '明白'], ['image', '一张海报'], ['video', '运镜'], ['code', '产品上线']]) {
       demo.vm.$emit('select', mode)
       await wrapper.vm.$nextTick()
       expect(wrapper.get('h1 .home-ink').text()).toBe(title)
@@ -69,5 +70,34 @@ describe('Public website entry', () => {
     expect(wrapper.find('.pearl-public-redirect').exists()).toBe(false)
     wrapper.unmount()
     vi.unstubAllGlobals()
+  })
+
+  it('keeps the site subtitle and offers a distinct first task for each client', async () => {
+    site.isSubsite = true
+    site.cachedPublicSettings.site_subtitle = '山海工作室'
+    const wrapper = mount(HomeView, {
+      global: {
+        plugins: [createPinia(), createI18n({ legacy: false, locale: 'zh' })],
+        stubs: { RouterLink: RouterLinkStub, PublicSiteLayout: { template: '<slot />' }, PublicCopy: true },
+      },
+    })
+    try {
+      const tasks = new Set<string>()
+      for (const tab of wrapper.findAll('.sh-client-tabs button')) {
+        await tab.trigger('click')
+        expect(wrapper.get('.sh-intro h1').text()).toContain(tab.text())
+        expect(wrapper.get('.sh-intro .sh-lead').text()).toBe('山海工作室')
+        expect(wrapper.findAll('.sh-hints [aria-hidden="false"]')).toHaveLength(1)
+        const prompt = wrapper.get('.sh-task p').text()
+        expect(wrapper.get('.sh-task public-copy-stub').attributes('value')).toBe(prompt)
+        tasks.add(prompt)
+      }
+      expect(tasks.size).toBe(5)
+      expect(wrapper.find('.main-landing').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      site.isSubsite = false
+      site.cachedPublicSettings.site_subtitle = ''
+    }
   })
 })

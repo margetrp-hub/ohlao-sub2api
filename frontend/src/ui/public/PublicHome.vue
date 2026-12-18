@@ -113,7 +113,7 @@ const stories = {
     en: ['One API.', 'Build ', 'with AI', 'Connect GPT, Claude and Gemini with one key. Write code in Codex and add streaming replies to your app with your existing SDK.'],
   },
   chat: {
-    zh: ['让复杂的问题，', '变得', '好懂', '同一个问题，交给不同模型来回答。用流式对话边读边想，再追问一句，让它换个更贴近日常的例子。'],
+    zh: ['把复杂的问题，', '聊个', '明白', '同一个问题，交给不同模型来回答。用流式对话边读边想，再追问一句，让它换个更贴近日常的例子。'],
     en: ['One API.', 'Clear ', 'answers', 'Ask different models the same question. Read along as the answer streams in, then ask for an everyday example.'],
   },
   image: {
@@ -121,7 +121,7 @@ const stories = {
     en: ['One API.', 'A city ', 'in type', 'Name a city, its landmarks and an era. Draw the skyline inside the letters, then refine the palette with a reference image.'],
   },
   video: {
-    zh: ['让一帧夕阳，', '有了', '镜头感', '从一张图或一句话开始。让镜头缓缓穿过山门，给湖面添几道涟漪，再调一调光影和节奏。'],
+    zh: ['给一帧夕阳，', '添一段', '运镜', '从一张图或一句话开始。让镜头缓缓穿过山门，给湖面添几道涟漪，再调一调光影和节奏。'],
     en: ['One API.', 'Set it ', 'in motion', 'Begin with an image or a line of text. Guide the camera through a stone arch and let ripples catch the last light.'],
   },
 }
@@ -170,7 +170,7 @@ const selected = ref(0)
 const client = computed(() => clients[selected.value])
 const firstTasks = {
   codex: {
-    zh: ['读懂整个项目', '从启动入口出发，带我走一遍请求的处理流程。'],
+    zh: ['读懂整个项目', '从项目入口开始，追踪一条请求的处理流程。'],
     en: ['Explore a repo', 'Trace a request through this project, starting at the entry point.'],
   },
   'claude-code': {
@@ -299,7 +299,7 @@ onMounted(async () => {
               <span>{{ story[0] }}</span>
               <span>{{ story[1] }}<span class="home-ink">{{ story[2] }}<svg aria-hidden="true" viewBox="0 0 256 14" preserveAspectRatio="none"><path d="M2 11Q84 0 169 4T254 9Q148 3 2 13Z" /></svg></span><em>{{ zh ? '。' : '.' }}</em></span>
             </h1>
-            <p :key="demo" class="sh-lead">{{ story[3] }}</p>
+            <p :key="demo" class="sh-lead" :lang="zh ? 'zh' : 'en'">{{ story[3] }}</p>
             <div class="sh-cta-row">
               <RouterLink class="oh-site-button" to="/keys">{{ zh ? (isAuthenticated ? '管理 API 密钥' : '创建 API 密钥') : 'API keys' }}<ArrowRight :size="17" /></RouterLink>
               <RouterLink to="/catalog">{{ zh ? '模型与价格' : 'Models & pricing' }}<ArrowUpRight :size="16" /></RouterLink>
@@ -321,15 +321,15 @@ onMounted(async () => {
         <button type="button" class="home-next" @click="workbench?.scrollIntoView({ behavior: 'auto' })">{{ zh ? '向下滚动' : 'Scroll to explore' }} <ArrowDown :size="14" /></button>
       </section>
       <div id="tools" ref="workbench" class="sh-stage">
-        <section v-if="isSubsite" class="sh-intro">
+        <section v-if="isSubsite" class="sh-intro" :lang="zh ? 'zh' : 'en'">
           <p class="sh-kicker">{{ brandName }} · {{ zh ? '多模型 API' : 'Multi-model API' }}</p>
-          <h1 :key="client.id" :class="{ 'sh-en': !zh }">
+          <h1 :key="client.id">
             <template v-if="zh">用 {{ client.name }}，<br><em>{{ task[0] }}。</em></template>
-            <template v-else>{{ task[0] }}<br><em>with {{ client.name }}.</em></template>
+            <template v-else>{{ task[0] }}<br><em>with {{ client.id === 'sdk-tools' ? 'an SDK' : client.name }}.</em></template>
           </h1>
           <p class="sh-lead">{{ brandSubtitle }}</p>
           <div :key="`${client.id}-${locale}`" class="sh-task">
-            <div><small>{{ zh ? '接入后，试着问' : 'Your first prompt' }}</small><p>{{ task[1] }}</p></div>
+            <div><small>{{ zh ? '接入后试试这句' : 'Your first prompt' }}</small><p>{{ task[1] }}</p></div>
             <PublicCopy compact :value="task[1]" :label="zh ? '示例提示词' : 'sample prompt'" />
           </div>
           <div class="sh-cta-row">
@@ -355,7 +355,7 @@ onMounted(async () => {
             </div>
           </dialog>
         </section>
-        <section class="sh-bench" aria-label="接入工作台">
+        <section class="sh-bench" :aria-label="zh ? '接入工作台' : 'Client setup'">
           <header><h2>{{ zh ? '接入工作台' : 'Client setup' }}</h2><RouterLink to="/docs?page=client-tools"><BookOpen :size="15" />{{ zh ? '完整教程' : 'All guides' }}<ArrowUpRight :size="14" /></RouterLink></header>
           <div class="sh-client-tabs" role="group" :aria-label="zh ? '选择客户端' : 'Choose a client'">
             <button v-for="(option, i) in clients" :key="option.id" :aria-pressed="selected === i" type="button" @click="selected = i">
@@ -365,7 +365,10 @@ onMounted(async () => {
           </div>
           <div :key="client.id" class="sh-settings">
             <h3>{{ zh ? client.title : client.name }} <small>{{ client.protocol }}</small></h3>
-            <p>{{ zh ? client.hint : instructions[selected] }}</p>
+            <!-- Let the longest localized hint reserve space at the current width. -->
+            <p class="sh-hints">
+              <span v-for="(option, i) in clients" :key="option.id" :aria-hidden="i !== selected">{{ zh ? option.hint : instructions[i] }}</span>
+            </p>
             <div v-for="field in fields" :key="field.label" class="sh-field">
               <strong>{{ zh ? field.label : field.labelEn }} <span v-if="zh">{{ field.labelEn }}</span></strong>
               <div><code>{{ field.value }}</code><PublicCopy :value="field.value" :label="zh ? field.label : field.labelEn" /></div>
@@ -377,7 +380,7 @@ onMounted(async () => {
       <PublicHomeChapters v-if="!isSubsite" :zh="zh" :authenticated="isAuthenticated" />
       <section v-else class="sh-steps">
         <div><p class="sh-kicker">{{ zh ? '第一次调用' : 'Your first request' }}</p>
-          <h2>{{ zh ? '让第一条回复，出现在你的终端。' : 'See the first reply in your terminal.' }}</h2>
+          <h2>{{ zh ? '在终端里，收到第一条回复。' : 'See the first reply in your terminal.' }}</h2>
           <a class="sh-browse" href="#answers">{{ zh ? '接入时遇到问题？' : 'Need help?' }} <ArrowDown :size="15" /></a>
         </div>
         <div class="sh-path">
@@ -734,11 +737,13 @@ onMounted(async () => {
 .sh-intro em {color:var(--sh-accent);font-style:normal}
 .sh-intro .sh-lead {max-width:24em;font-size:17px;line-height:1.95;text-wrap:balance}
 .sh-intro .sh-cta-row {margin:26px 0 30px;gap:14px}
-.sh-intro h1.sh-en {font-size:clamp(32px,3.4vw,52px)}
+.sh-intro:lang(en) h1 {font-size:clamp(32px,3.4vw,52px)}
 .sh-task {display:flex;align-items:center;gap:12px;max-width:32em;margin-top:22px;padding-left:16px;border-left:2px solid color-mix(in srgb,var(--sh-accent) 55%,transparent);font-size:15px;line-height:1.65}
 .sh-task small {display:block;color:var(--sh-accent);font-weight:550;margin-bottom:3px}
 .sh-task p {-webkit-user-select:text;user-select:text}
-.sh-client-tabs button {position:relative}
+.sh-intro:lang(en) .sh-task p {min-height:2lh}
+@media(max-width:1199px){.sh-task p {min-height:2lh}}
+@media(min-width:481px) and (max-width:960px){.sh-intro:lang(zh) .sh-task p {min-height:1lh}}
 @media(prefers-reduced-motion:no-preference) {
   .sh-task,.sh-settings,.sh-intro h1 {animation:sh-reveal .36s cubic-bezier(.18,.8,.21,1) both}
   .sh-client-tabs button,.sh-answers svg {transition:color .22s,transform .22s,border-color .22s}
@@ -759,7 +764,9 @@ onMounted(async () => {
 .sh-client-tabs button[aria-pressed=true] {color:var(--sh-accent);border-color:currentColor}
 .sh-settings h3 {font-size:18px;font-weight:590}
 .sh-settings small {padding:3px 7px;border-radius:5px;background:var(--sh-surface-soft);font:12px ui-monospace,monospace;color:var(--sh-muted)}
-.sh-settings p {margin:10px 0 22px;font-size:15px;line-height:1.86;color:var(--sh-muted);overflow-wrap:anywhere;min-height:3.72em}
+.sh-settings .sh-hints {display:grid;margin:10px 0 22px;font-size:15px;line-height:1.86;color:var(--sh-muted);overflow-wrap:anywhere}
+.sh-hints span {grid-area:1/1}
+.sh-hints [aria-hidden=true] {visibility:hidden}
 .sh-field {margin:18px 0;font-size:14px}
 .sh-field strong {font-weight:570}
 .sh-field strong span {font-size:13px;color:var(--sh-muted);font-weight:400;margin-left:7px}
@@ -783,8 +790,8 @@ onMounted(async () => {
   .sh-stage {grid-template-columns:100%;padding-block:44px 145px;justify-items:center;gap:32px}
   .sh-intro {text-align:center;padding-bottom:0}
   .sh-task {font-size:14px;text-align:left;max-width:min(31em,100%);margin:18px auto 0;padding-left:12px;justify-content:space-between;gap:4px}
-  .sh-intro h1.sh-en {font-size:clamp(27px,6.8vw,46px)}
-  .sh-intro h1 {font-size:clamp(33px,7vw,48px);margin:12px 0}
+  .sh-intro:lang(en) h1 {font-size:clamp(27px,6.8vw,46px)}
+  .sh-intro h1 {font-size:clamp(min(8.7vw,33px),7vw,48px);margin:12px 0}
   .sh-bench {width:min(100%,640px)}
   .sh-browse,.sh-intro .sh-lead {margin:auto}
   .sh-intro .sh-cta-row {justify-content:center;margin:20px 0}
@@ -802,14 +809,14 @@ onMounted(async () => {
   .sh-bench h2 {font-size:18px}
   .sh-client-tabs {margin:6px 0 17px;gap:20px;scrollbar-width:none}
   .sh-settings h3 {font-size:16px}
-  .sh-settings p,.sh-field code {font-size:13px}
+  .sh-settings .sh-hints,.sh-field code {font-size:13px}
   .sh-field>div {padding-left:10px}
   .sh-bench footer {margin-top:18px;padding-top:16px}
   .sh-bench footer,.sh-bench footer a {font-size:12px}
 }
 @media(max-width:420px) { .sh-header .sh-btn-ghost.is-login {display:none} }
 @media(prefers-reduced-motion:reduce) {.sh-btn,.sh-nav-link {transition:none}.sh-btn-primary:hover {transform:none}}
-.sh-landing .sh-intro .sh-lead {text-wrap:pretty}
+.sh-landing .sh-intro .sh-lead {text-wrap:balance}
 :global(html:is(.dark,[data-theme=dark]) .sh-landing .model-icon path[fill="#000000"]) {fill:currentColor}
 @media(max-width:780px) {
   .sh-intro .sh-lead {max-width:100%}
