@@ -2,30 +2,28 @@
 import { computed, onMounted, ref } from 'vue'
 import { getActivePinia } from 'pinia'
 import {
-  Activity,
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  Check,
-  Copy,
-  KeyRound,
-  Layers3,
+  Braces,
+  SquareTerminal,
   Menu,
   ShieldCheck,
-  Sparkles,
-  Terminal,
   X,
 } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import PearlAppearance from '@/ui/pearl/components/PearlAppearance.vue'
+import { resolveApiBase } from './siteConfig'
+import PublicCopy from './PublicCopy.vue'
+import ModelIcon from '@/components/common/ModelIcon.vue'
 import PaperGrid from './PaperGrid.vue'
 import './public-site.css'
 
 type SubsiteHomeTheme = 'flagship' | 'classic' | 'terminal' | 'editorial' | 'custom'
-type SnippetTab = 'curl' | 'openai' | 'claude' | 'codex'
 
 interface InjectedPublicConfig {
+  api_base_url?: string
   is_subsite?: boolean
   site_name?: string
   site_subtitle?: string
@@ -51,7 +49,7 @@ const brandSubtitle = computed(
   () =>
     appStore?.cachedPublicSettings?.site_subtitle ||
     readInjectedPublicConfig().site_subtitle ||
-    '统一接入主流大模型 API，提供高可用多池路由、全原生协议透传与实时透明计费控制台。',
+    '一把 API 密钥就能接入多种模型。选好客户端，复制对应的配置即可开始。',
 )
 const brandLogo = computed(() => appStore?.siteLogo || readInjectedPublicConfig().site_logo || '')
 const contactInfo = computed(() => appStore?.contactInfo || readInjectedPublicConfig().contact_info || '')
@@ -78,111 +76,22 @@ const safeCustomUrl = computed(() => {
     return ''
   }
 })
-const currentOrigin = computed(() => {
-  if (typeof window === 'undefined') return 'https://api.example.com'
-  return window.location.origin
-})
 const isAuthenticated = computed(() => Boolean(authStore?.isAuthenticated))
 const mobileMenuOpen = ref(false)
-const activeSnippet = ref<SnippetTab>('curl')
-const copied = ref(false)
-
-const snippetTabs: ReadonlyArray<{ id: SnippetTab; label: string; endpoint: string }> = [
-  { id: 'curl', label: 'cURL', endpoint: 'POST /v1/chat/completions' },
-  { id: 'openai', label: 'OpenAI SDK', endpoint: 'baseURL: /v1' },
-  { id: 'claude', label: 'Claude Code', endpoint: 'ANTHROPIC_BASE_URL' },
-  { id: 'codex', label: 'Codex CLI', endpoint: 'wire_api = "responses"' },
+const apiBase = computed(() => resolveApiBase(appStore?.apiBaseUrl || readInjectedPublicConfig().api_base_url || '', window.location.origin))
+const clients = [
+  { id: 'codex', name: 'Codex', icon: 'gpt', protocol: 'Responses', title: '在 Codex 里添加网关', hint: '用 ChatGPT 账号登录 Codex，在「设置 → 模型提供商」中添加网关。选择 API key 验证，环境变量栏只填变量名。', env: 'SUB2API_API_KEY', versioned: true },
+  { id: 'claude-code', name: 'Claude Code', icon: 'claude', protocol: 'Messages', title: '配置 Claude Code', hint: '将下方根地址设为 ANTHROPIC_BASE_URL，再用下面的环境变量保存密钥。重新打开终端，运行 claude。', env: 'ANTHROPIC_AUTH_TOKEN', versioned: false },
+  { id: 'gemini-cli', name: 'Gemini CLI', icon: 'gemini', protocol: 'Gemini', title: '配置 Gemini CLI', hint: '将下方根地址设为 GOOGLE_GEMINI_BASE_URL，在本机设置密钥环境变量，然后运行 gemini。', env: 'GEMINI_API_KEY', versioned: false },
+  { id: 'opencode', name: 'OpenCode', icon: '', protocol: 'OpenAI', title: '在 OpenCode 里添加提供商', hint: '选择 OpenAI 兼容协议，将下方地址填入 options.baseURL，使用 {env:SUB2API_API_KEY} 引用本机密钥。', env: 'SUB2API_API_KEY', versioned: true },
+  { id: 'sdk-tools', name: 'SDK', icon: '', protocol: 'OpenAI', title: '连接 OpenAI SDK', hint: '将客户端的 baseURL（Python 中为 base_url）设为下方地址。在本机设置密钥，从环境变量读取并传给客户端。', env: 'SUB2API_API_KEY', versioned: true },
 ]
-
-const currentSnippetEndpoint = computed(
-  () => snippetTabs.find((tab) => tab.id === activeSnippet.value)?.endpoint ?? 'POST /v1/chat/completions',
-)
-
-const currentSnippetCode = computed(() => {
-  const origin = currentOrigin.value
-  const name = brandName.value
-  if (activeSnippet.value === 'openai') {
-    return `import OpenAI from "openai";
-
-const client = new OpenAI({
-  apiKey: process.env.API_KEY,
-  baseURL: "${origin}/v1",
-});
-
-const res = await client.chat.completions.create({
-  model: "claude-sonnet-4-5",
-  messages: [{ role: "user", content: "Hello ${name}" }],
-});`
-  }
-  if (activeSnippet.value === 'claude') {
-    return `export ANTHROPIC_BASE_URL="${origin}"
-export ANTHROPIC_AUTH_TOKEN="sk-your-key"
-export ANTHROPIC_MODEL="claude-sonnet-4-5"
-
-claude`
-  }
-  if (activeSnippet.value === 'codex') {
-    return `# ~/.codex/config.toml
-model_provider = "gateway"
-model = "gpt-5.4"
-
-[model_providers.gateway]
-base_url = "${origin}/v1"
-wire_api = "responses"
-env_key = "API_KEY"`
-  }
-  return `curl -X POST "${origin}/v1/chat/completions" \\
-  -H "Authorization: Bearer sk-your-key" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": "claude-sonnet-4-5",
-    "messages": [
-      {"role": "user", "content": "Hello ${name}"}
-    ]
-  }'`
-})
-
-const ecosystemClients = [
-  { name: 'Claude Code', meta: 'Anthropic Messages' },
-  { name: 'Codex CLI', meta: 'OpenAI Responses' },
-  { name: 'Gemini CLI', meta: 'Gemini v1beta' },
-  { name: 'OpenCode', meta: 'Multi-Protocol' },
-  { name: 'Cursor / Cline', meta: 'IDE Agent' },
-  { name: 'Cherry Studio', meta: 'Desktop & Mobile' },
-  { name: 'Chatbox / Kelivo', meta: 'Mobile BYOK' },
-  { name: 'Dify / n8n', meta: 'Workflow SDK' },
-] as const
-
-const workflowSteps = [
-  {
-    step: '01',
-    title: '创建应用密钥',
-    desc: '注册并进入控制台，按业务场景创建专用 API Key，绑定所需平台分组或开启自动分组调度。',
-  },
-  {
-    step: '02',
-    title: '替换 Base URL',
-    desc: '将客户端或 SDK 的网关地址指向本站域名，保持原有代码与工具链习惯，零改造成本切换。',
-  },
-  {
-    step: '03',
-    title: '实时观测用量',
-    desc: '毫秒级记录每次请求的模型、缓存命中率、分组倍率与实际扣费，账目清晰可追溯。',
-  },
-] as const
-
-async function copySnippet() {
-  if (typeof navigator === 'undefined' || !navigator.clipboard) return
-  try {
-    await navigator.clipboard.writeText(currentSnippetCode.value)
-    copied.value = true
-    window.setTimeout(() => {
-      copied.value = false
-    }, 1800)
-  } catch {
-    // Ignore clipboard rejection in restricted contexts.
-  }
-}
+const selected = ref(0)
+const client = computed(() => clients[selected.value])
+const fields = computed(() => [
+  { label: '服务地址', labelEn: 'Base URL', value: apiBase.value + (client.value.versioned ? '/v1' : '') },
+  { label: '密钥环境变量', labelEn: 'Environment variable', value: client.value.env },
+])
 
 // Subsites configured with a custom external homepage redirect on mount.
 onMounted(async () => {
@@ -250,12 +159,12 @@ onMounted(async () => {
   <!-- Built-in Themes: flagship | classic | terminal | editorial -->
   <div
     v-else
-    class="oh-site pearl-ui subsite-home sh-root"
+    class="oh-site pearl-ui subsite-home sh-root sh-landing"
     :data-home-theme="homeTheme"
     :data-template="homeTheme === 'editorial' ? 'editorial' : 'minimal'"
   >
     <PaperGrid :interactive="homeTheme === 'editorial'" :brand="brandName" />
-    <div class="sh-ambient" aria-hidden="true" />
+
 
     <div class="sh-container">
       <header class="sh-header">
@@ -263,12 +172,13 @@ onMounted(async () => {
           <img v-if="brandLogo" :src="brandLogo" alt="" width="30" height="30" class="sh-brand-logo" />
           <span v-else class="sh-brand-mark" aria-hidden="true">{{ brandName.slice(0, 1).toUpperCase() }}</span>
           <span class="sh-brand-name">{{ brandName }}</span>
-          <span class="sh-brand-tag">API Gateway</span>
+
         </a>
 
         <nav class="sh-nav" :class="{ 'is-open': mobileMenuOpen }" aria-label="站点导航">
           <a href="/model-plaza" class="sh-nav-link" @click="mobileMenuOpen = false">模型广场</a>
           <a href="/docs" class="sh-nav-link" @click="mobileMenuOpen = false">开发文档</a>
+          <a v-if="!isAuthenticated" class="sh-nav-link sh-mobile-login" href="/login">登录</a>
           <a href="/docs?page=agent-setup" class="sh-nav-link" @click="mobileMenuOpen = false">Agent 配置</a>
           <a
             v-if="contactInfo && contactInfo.startsWith('http')"
@@ -285,7 +195,7 @@ onMounted(async () => {
 
         <div class="sh-header-actions">
           <PearlAppearance compact />
-          <a class="sh-btn sh-btn-ghost" :href="isAuthenticated ? '/dashboard' : '/login'">
+          <a class="sh-btn sh-btn-ghost" :class="{ 'is-login': !isAuthenticated }" :href="isAuthenticated ? '/dashboard' : '/login'">
             {{ isAuthenticated ? '控制台' : '登录' }}
           </a>
           <a v-if="!isAuthenticated" class="sh-btn sh-btn-primary" href="/register">
@@ -305,177 +215,47 @@ onMounted(async () => {
         </div>
       </header>
 
-      <main class="sh-main">
-        <!-- Hero -->
-        <section class="sh-hero" :class="{ 'is-centered': homeTheme === 'classic' }">
-          <div class="sh-hero-copy">
-            <div class="sh-badge">
-              <Sparkles v-if="homeTheme !== 'terminal'" :size="13" />
-              <Terminal v-else :size="13" />
-              <span>{{ brandName }} · UNIFIED AI GATEWAY</span>
-            </div>
-
-            <h1 class="sh-headline">
-              一个接口，<span>直连全球主流大模型</span>
-            </h1>
-
-            <p class="sh-lead">{{ brandSubtitle }}</p>
-
-            <div class="sh-cta-row">
-              <a class="sh-btn sh-btn-primary sh-btn-lg" :href="isAuthenticated ? '/dashboard' : '/register'">
-                {{ isAuthenticated ? '进入控制台' : '免费注册获取 Key' }}
-                <ArrowRight :size="15" />
-              </a>
-              <a class="sh-btn sh-btn-secondary sh-btn-lg" :href="isAuthenticated ? '/model-plaza' : '/docs?page=agent-setup'">
-                <BookOpen :size="15" />
-                {{ isAuthenticated ? '查看模型与报价' : '查看接入与 Agent 文档' }}
-              </a>
-            </div>
-
-            <dl class="sh-trust-metrics">
-              <div>
-                <dt>主流模型生态</dt>
-                <dd>8+ 平台</dd>
-              </div>
-              <div>
-                <dt>原生协议透传</dt>
-                <dd>OpenAI · Claude · Gemini</dd>
-              </div>
-              <div>
-                <dt>高可用保障</dt>
-                <dd>多池容灾调度</dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- Interactive Multi-Protocol Workbench -->
-          <div class="sh-workbench" aria-label="快速接入示例">
-            <div class="sh-workbench-bar">
-              <div class="sh-workbench-tabs" role="tablist" aria-label="接入协议示例">
-                <button
-                  v-for="tab in snippetTabs"
-                  :key="tab.id"
-                  type="button"
-                  role="tab"
-                  class="sh-workbench-tab"
-                  :aria-selected="activeSnippet === tab.id"
-                  @click="activeSnippet = tab.id"
-                >
-                  {{ tab.label }}
-                </button>
-              </div>
-              <button type="button" class="sh-copy-btn" @click="copySnippet">
-                <Check v-if="copied" :size="13" />
-                <Copy v-else :size="13" />
-                <span>{{ copied ? '已复制' : '复制' }}</span>
-              </button>
-            </div>
-
-            <div class="sh-workbench-meta">
-              <span class="sh-status-dot" aria-hidden="true" />
-              <code>{{ currentSnippetEndpoint }}</code>
-              <span class="sh-workbench-origin">{{ currentOrigin }}</span>
-            </div>
-
-            <pre class="sh-workbench-code"><code>{{ currentSnippetCode }}</code></pre>
-
-            <div class="sh-workbench-foot">
-              <span>原生流式 SSE &amp; Prompt 缓存透传</span>
-              <a href="/docs">完整 API 参考 <ArrowUpRight :size="12" /></a>
-            </div>
-          </div>
-        </section>
-
-        <!-- Clean Static Client & Protocol Ecosystem Strip -->
-        <section class="sh-ecosystem" aria-label="兼容客户端与协议生态">
-          <div class="sh-section-label">
-            <span>ECOSYSTEM</span>
-            <p>即插即用兼容主流编程 Agent、聊天客户端与自动化工作流</p>
-          </div>
-          <div class="sh-ecosystem-grid">
-            <div v-for="client in ecosystemClients" :key="client.name" class="sh-eco-pill">
-              <strong>{{ client.name }}</strong>
-              <span>{{ client.meta }}</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- Capabilities Bento -->
-        <section class="sh-section">
-          <header class="sh-section-head">
-            <span class="sh-section-kicker">01 // CAPABILITIES</span>
-            <h2>为工程效率与稳定生产而构建</h2>
-          </header>
-          <div class="sh-bento">
-            <article class="sh-card">
-              <div class="sh-card-icon"><Layers3 :size="18" /></div>
-              <h3>统一全原生协议接口</h3>
-              <p>一把 API Key 无缝覆盖 OpenAI Chat / Responses、Anthropic Messages 与 Gemini v1beta，原有 SDK 与开发工具零代码改造直连。</p>
-              <a href="/docs?page=agent-setup" class="sh-card-link">查看全端 Agent 接入指南 <ArrowRight :size="14" /></a>
-            </article>
-
-            <article class="sh-card">
-              <div class="sh-card-icon"><Activity :size="18" /></div>
-              <h3>透明倍率与毫秒级审计</h3>
-              <p>模型广场直出官方基准单价与分组折后倍率，控制台逐条呈现输入输出、缓存命中与首字耗时，每笔开销清晰可核对。</p>
-              <a href="/model-plaza" class="sh-card-link">浏览模型广场与实时报价 <ArrowRight :size="14" /></a>
-            </article>
-
-            <article class="sh-card">
-              <div class="sh-card-icon"><ShieldCheck :size="18" /></div>
-              <h3>独立密钥管控与专属支持</h3>
-              <p>按项目签发隔离密钥，支持独立额度上限、有效期与自动分组容灾；内置工单支持与在线充值流转，随时直达 {{ brandName }} 支持团队。</p>
-              <a :href="isAuthenticated ? '/tickets' : '/register'" class="sh-card-link">
-                {{ isAuthenticated ? '前往工单支持中心' : '立即注册开通体验' }}
-                <ArrowRight :size="14" />
-              </a>
-            </article>
-          </div>
-        </section>
-
-        <!-- 3-Step Integration Rail -->
-        <section class="sh-section">
-          <header class="sh-section-head">
-            <span class="sh-section-kicker">02 // QUICK START</span>
-            <h2>三步完成首通调用</h2>
-          </header>
-          <div class="sh-steps">
-            <article v-for="item in workflowSteps" :key="item.step" class="sh-step-card">
-              <span class="sh-step-idx">{{ item.step }}</span>
-              <h3>{{ item.title }}</h3>
-              <p>{{ item.desc }}</p>
-            </article>
-          </div>
-        </section>
-
-        <!-- Final CTA Band -->
-        <section class="sh-cta-band">
-          <div class="sh-cta-band-copy">
-            <span class="sh-section-kicker">GET STARTED</span>
-            <h2>准备好接入 {{ brandName }} 了吗？</h2>
-            <p>创建你的第一把应用密钥，即刻体验稳定的全球大模型聚合路由。</p>
-          </div>
+      <main class="sh-stage">
+        <section class="sh-intro">
+          <p class="sh-kicker">{{ brandName }} 模型服务</p>
+          <h1>在熟悉的工具里，<br><em>用上主流模型。</em></h1>
+          <p class="sh-lead">{{ brandSubtitle }}</p>
           <div class="sh-cta-row">
-            <a class="sh-btn sh-btn-primary sh-btn-lg" :href="isAuthenticated ? '/keys' : '/register'">
-              <KeyRound :size="15" />
-              {{ isAuthenticated ? '管理 API 密钥' : '立即免费注册' }}
-            </a>
-            <a class="sh-btn sh-btn-secondary sh-btn-lg" href="/docs">
-              阅读开发文档
-            </a>
+            <a class="sh-btn sh-btn-primary sh-btn-lg" href="/keys">{{ isAuthenticated ? '管理 API 密钥' : '创建 API 密钥' }} <ArrowRight :size="17" /></a>
+            <a class="sh-btn sh-btn-secondary sh-btn-lg" href="/docs"><BookOpen :size="16" />接入文档</a>
           </div>
+          <a class="sh-browse" href="/model-plaza">
+            <ModelIcon v-for="id in ['gpt','claude','gemini','deepseek','grok']" :key="id" :model="id" size="21px" aria-hidden="true" />
+            <span>浏览模型与价格</span><ArrowUpRight :size="14" />
+          </a>
+        </section>
+        <section class="sh-bench" aria-label="接入工作台">
+          <header><h2>接入工作台</h2><a href="/docs?page=agent-setup"><BookOpen :size="15" />完整教程<ArrowUpRight :size="14" /></a></header>
+          <div class="sh-client-tabs" role="group" aria-label="选择客户端">
+            <button v-for="(option, i) in clients" :key="option.id" :aria-pressed="selected === i" type="button" @click="selected = i">
+              <ModelIcon v-if="option.icon" :model="option.icon" size="17px" aria-hidden="true" />
+              <SquareTerminal v-else-if="option.id === 'opencode'" :size="16" /><Braces v-else :size="16" />{{ option.name }}
+            </button>
+          </div>
+          <div :key="client.id" class="sh-settings">
+            <h3>{{ client.title }} <small>{{ client.protocol }}</small></h3>
+            <p>{{ client.hint }}</p>
+            <div v-for="field in fields" :key="field.label" class="sh-field">
+              <strong>{{ field.label }} <span>{{ field.labelEn }}</span></strong>
+              <div><code>{{ field.value }}</code><PublicCopy :value="field.value" :label="field.label" /></div>
+            </div>
+          </div>
+          <footer><span><ShieldCheck :size="16" />请将密钥保存在本机。</span><a :href="'/docs?page=' + client.id">{{ client.name }} 接入指南<ArrowRight :size="15" /></a></footer>
         </section>
       </main>
-
       <footer class="sh-footer">
         <div class="sh-footer-brand">
-          <strong>{{ brandName }}</strong>
           <span>{{ footerText }}{{ contactInfo && !contactInfo.startsWith('http') ? ` · ${contactInfo}` : '' }}</span>
         </div>
         <div class="sh-footer-links">
           <a href="/model-plaza">模型广场</a>
           <a href="/docs">开发文档</a>
-          <a href="/docs?page=agent-setup">Agent 配置</a>
+          <a v-if="/^https?:\/\//i.test(contactInfo)" :href="contactInfo" rel="noopener noreferrer">联系支持 ↗</a>
           <a :href="isAuthenticated ? '/dashboard' : '/login'">{{ isAuthenticated ? '控制台' : '登录' }}</a>
         </div>
       </footer>
@@ -710,85 +490,6 @@ onMounted(async () => {
   gap: clamp(28px, 4vw, 52px);
 }
 
-/* Hero */
-.sh-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: clamp(24px, 4vw, 48px);
-  align-items: center;
-  padding: clamp(24px, 4vw, 46px);
-  border: var(--sh-border-width) solid var(--sh-border);
-  border-radius: calc(var(--sh-radius-panel) + 4px);
-  background: var(--sh-surface);
-  box-shadow: var(--sh-shadow);
-}
-
-.sh-hero.is-centered {
-  grid-template-columns: minmax(0, 1fr);
-  text-align: center;
-  max-width: 980px;
-  margin-inline: auto;
-  width: 100%;
-}
-
-.sh-hero.is-centered .sh-hero-copy {
-  align-items: center;
-}
-
-.sh-hero.is-centered .sh-lead {
-  max-width: 56ch;
-}
-
-.sh-hero.is-centered .sh-trust-metrics {
-  max-width: 680px;
-  width: 100%;
-}
-
-.sh-hero.is-centered .sh-workbench {
-  text-align: left;
-  max-width: 760px;
-  margin-inline: auto;
-  width: 100%;
-}
-
-.sh-hero-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 20px;
-  min-width: 0;
-}
-
-.sh-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--sh-accent) 26%, var(--sh-border));
-  background: var(--sh-accent-soft);
-  color: var(--sh-accent);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.sh-headline {
-  font-family: var(--font-display, var(--font-sans));
-  font-size: clamp(2.1rem, 4.1vw, 3.45rem);
-  font-weight: 680;
-  line-height: 1.12;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-
-.sh-headline span {
-  display: block;
-  margin-top: 4px;
-  color: var(--sh-accent);
-}
-
 .sh-lead {
   max-width: 48ch;
   color: var(--sh-muted);
@@ -804,373 +505,6 @@ onMounted(async () => {
   gap: 12px;
 }
 
-.sh-trust-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  width: 100%;
-  margin: 8px 0 0;
-  padding-top: 18px;
-  border-top: 1px solid var(--sh-border);
-}
-
-.sh-trust-metrics dt {
-  font-size: 11.5px;
-  color: var(--sh-muted);
-  margin-bottom: 4px;
-}
-
-.sh-trust-metrics dd {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 630;
-  color: var(--sh-text);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Workbench */
-.sh-workbench {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border: var(--sh-border-width) solid var(--sh-border);
-  border-radius: var(--sh-radius-panel);
-  background: var(--sh-surface-soft);
-  overflow: hidden;
-}
-
-.sh-workbench-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--sh-border);
-  background: color-mix(in srgb, var(--sh-surface) 84%, var(--sh-surface-soft));
-}
-
-.sh-workbench-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.sh-workbench-tab {
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--sh-muted);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11.5px;
-  font-weight: 560;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
-}
-
-.sh-workbench-tab:hover {
-  color: var(--sh-text);
-}
-
-.sh-workbench-tab[aria-selected='true'] {
-  background: var(--sh-surface);
-  border-color: var(--sh-border);
-  color: var(--sh-accent);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--sh-text) 8%, transparent);
-}
-
-.sh-copy-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 7px;
-  border: 1px solid var(--sh-border);
-  background: var(--sh-surface);
-  color: var(--sh-muted);
-  font-size: 11.5px;
-  cursor: pointer;
-  flex: none;
-}
-
-.sh-copy-btn:hover {
-  color: var(--sh-text);
-  border-color: color-mix(in srgb, var(--sh-accent) 40%, var(--sh-border));
-}
-
-.sh-workbench-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
-  border-bottom: 1px solid color-mix(in srgb, var(--sh-border) 75%, transparent);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  color: var(--sh-muted);
-}
-
-.sh-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #16a34a;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
-  flex: none;
-}
-
-.sh-workbench-origin {
-  margin-left: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.78;
-}
-
-.sh-workbench-code {
-  margin: 0;
-  padding: 18px 16px;
-  min-height: 210px;
-  overflow-x: auto;
-  background: var(--sh-surface);
-  color: var(--sh-text);
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 12.5px;
-  line-height: 1.68;
-}
-
-.sh-workbench-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--sh-border);
-  font-size: 12px;
-  color: var(--sh-muted);
-}
-
-.sh-workbench-foot a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--sh-accent);
-  font-weight: 560;
-  text-decoration: none;
-}
-
-/* Ecosystem Strip */
-.sh-ecosystem {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px 24px;
-  border: var(--sh-border-width) solid var(--sh-border);
-  border-radius: var(--sh-radius-panel);
-  background: var(--sh-surface);
-}
-
-.sh-section-label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.sh-section-label span,
-.sh-section-kicker {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  color: var(--sh-accent);
-}
-
-.sh-section-label p {
-  font-size: 13px;
-  color: var(--sh-muted);
-}
-
-.sh-ecosystem-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.sh-eco-pill {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 11px 13px;
-  border: 1px solid var(--sh-border);
-  border-radius: 10px;
-  background: var(--sh-surface-soft);
-}
-
-.sh-eco-pill strong {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--sh-text);
-}
-
-.sh-eco-pill span {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  color: var(--sh-muted);
-}
-
-/* Sections */
-.sh-section {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.sh-section-head {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.sh-section-head h2 {
-  font-family: var(--font-display, var(--font-sans));
-  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
-  font-weight: 650;
-  letter-spacing: -0.03em;
-}
-
-.sh-bento {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.sh-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 24px;
-  border: var(--sh-border-width) solid var(--sh-border);
-  border-radius: var(--sh-radius-panel);
-  background: var(--sh-surface);
-  transition: border-color 180ms ease, transform 180ms ease;
-}
-
-.sh-card:hover {
-  border-color: color-mix(in srgb, var(--sh-accent) 36%, var(--sh-border));
-  transform: translateY(-2px);
-}
-
-.sh-card-icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--sh-accent-soft);
-  color: var(--sh-accent);
-  border: 1px solid color-mix(in srgb, var(--sh-accent) 22%, transparent);
-}
-
-.sh-card h3 {
-  font-size: 16.5px;
-  font-weight: 630;
-  letter-spacing: -0.02em;
-}
-
-.sh-card p {
-  font-size: 13.5px;
-  line-height: 1.72;
-  color: var(--sh-muted);
-}
-
-.sh-card-link {
-  margin-top: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-top: 6px;
-  font-size: 13px;
-  font-weight: 580;
-  color: var(--sh-accent);
-  text-decoration: none;
-}
-
-.sh-card-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-/* Steps */
-.sh-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.sh-step-card {
-  padding: 22px 24px;
-  border: var(--sh-border-width) solid var(--sh-border);
-  border-radius: var(--sh-radius-panel);
-  background: var(--sh-surface);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sh-step-idx {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--sh-accent);
-}
-
-.sh-step-card h3 {
-  font-size: 15.5px;
-  font-weight: 620;
-}
-
-.sh-step-card p {
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--sh-muted);
-}
-
-/* Final CTA Band */
-.sh-cta-band {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: clamp(24px, 3.6vw, 36px);
-  border: var(--sh-border-width) solid color-mix(in srgb, var(--sh-accent) 26%, var(--sh-border));
-  border-radius: calc(var(--sh-radius-panel) + 2px);
-  background: linear-gradient(125deg, color-mix(in srgb, var(--sh-accent) 9%, var(--sh-surface)), var(--sh-surface));
-}
-
-.sh-cta-band-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.sh-cta-band-copy h2 {
-  font-family: var(--font-display, var(--font-sans));
-  font-size: clamp(1.3rem, 2.2vw, 1.75rem);
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
-
-.sh-cta-band-copy p {
-  font-size: 13.5px;
-  color: var(--sh-muted);
-}
-
-/* Redirect fallback card */
 .sh-redirect-card {
   max-width: 680px;
   margin: 40px auto;
@@ -1229,89 +563,6 @@ onMounted(async () => {
 .sh-footer-links a:hover {
   color: var(--sh-text);
 }
-
-/* ===========================================================
-   TEMPLATE PERSONALITIES (data-home-theme)
-   =========================================================== */
-
-/* 2. Classic — Swiss Minimal Editorial */
-.sh-root[data-home-theme='classic'] .sh-ambient {
-  display: none;
-}
-
-.sh-root[data-home-theme='classic'] .sh-header,
-.sh-root[data-home-theme='classic'] .sh-hero,
-.sh-root[data-home-theme='classic'] .sh-ecosystem,
-.sh-root[data-home-theme='classic'] .sh-card,
-.sh-root[data-home-theme='classic'] .sh-step-card,
-.sh-root[data-home-theme='classic'] .sh-cta-band {
-  box-shadow: none;
-  border-radius: 12px;
-}
-
-/* 3. Terminal — Precision Developer Console */
-.sh-root[data-home-theme='terminal'] {
-  --sh-radius-panel: 8px;
-  --sh-radius-control: 6px;
-}
-
-.sh-root[data-home-theme='terminal'] .sh-root-grid,
-.sh-root[data-home-theme='terminal'] .sh-hero,
-.sh-root[data-home-theme='terminal'] .sh-card,
-.sh-root[data-home-theme='terminal'] .sh-step-card {
-  background-image: radial-gradient(color-mix(in srgb, var(--sh-border) 90%, transparent) 1px, transparent 1px);
-  background-size: 20px 20px;
-}
-
-.sh-root[data-home-theme='terminal'] .sh-headline,
-.sh-root[data-home-theme='terminal'] .sh-section-head h2 {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  letter-spacing: -0.04em;
-}
-
-.sh-root[data-home-theme='terminal'] .sh-workbench-code {
-  background: color-mix(in srgb, var(--sh-bg) 70%, var(--sh-surface));
-}
-
-/* 4. Editorial — Refined Warm Paper Craft */
-.sh-root[data-home-theme='editorial'] {
-  --sh-border-width: 1.5px;
-  --sh-radius-panel: 4px;
-  --sh-radius-control: 4px;
-  --sh-border: color-mix(in srgb, var(--sh-text) 78%, transparent);
-  --sh-shadow: 5px 5px 0 color-mix(in srgb, var(--sh-text) 85%, transparent);
-}
-
-.sh-root[data-home-theme='editorial'] :deep(.oh-paper-grid) {
-  opacity: 0.72;
-}
-
-.sh-root[data-home-theme='editorial'] .sh-header,
-.sh-root[data-home-theme='editorial'] .sh-card,
-.sh-root[data-home-theme='editorial'] .sh-ecosystem,
-.sh-root[data-home-theme='editorial'] .sh-step-card,
-.sh-root[data-home-theme='editorial'] .sh-cta-band {
-  box-shadow: 4px 4px 0 color-mix(in srgb, var(--sh-text) 82%, transparent);
-}
-
-.sh-root[data-home-theme='editorial'] .sh-btn-primary {
-  border-color: color-mix(in srgb, var(--sh-text) 85%, transparent);
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--sh-text) 85%, transparent);
-}
-
-@media (max-width: 1024px) {
-  .sh-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sh-ecosystem-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .sh-bento,
-  .sh-steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 780px) {
   .sh-header {
     flex-wrap: wrap;
@@ -1337,22 +588,112 @@ onMounted(async () => {
   }
   .sh-nav.is-open {
     display: flex;
-  }
-  .sh-trust-metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .sh-btn,
-  .sh-card,
-  .sh-nav-link,
-  .sh-workbench-tab {
-    transition: none;
-  }
-  .sh-btn-primary:hover,
-  .sh-card:hover {
-    transform: none;
-  }
+}
+.sh-landing {padding:0; --sh-radius-panel:18px;--sh-radius-control:9px}
+.sh-landing:is([data-home-theme=flagship],[data-home-theme=editorial]) {
+  --sh-bg:#faf5eb;--sh-text:#302922;--sh-muted:#705f50;--sh-accent:#ac4129;--sh-surface:#fffcf7;--sh-surface-soft:#f8f3eb;--sh-border:#e5d8c7;
+  background:radial-gradient(ellipse at 34% 81%,#f9c28952,transparent 51%),radial-gradient(ellipse at 90% 14%,#fbe6cb70,transparent 50%),var(--sh-bg);
+}
+:global(html:is(.dark,[data-theme=dark]) .sh-landing:is([data-home-theme=flagship],[data-home-theme=editorial])) {
+  --sh-bg:#191814;--sh-text:#f4eee5;--sh-muted:#c9bcae;--sh-accent:#f09a77;--sh-surface:#26231f;--sh-surface-soft:#302c25;--sh-border:#493f36;
+  background:radial-gradient(ellipse at 35% 78%,#9f542530,transparent 52%),var(--sh-bg);
+}
+.sh-landing .sh-container {max-width:none;display:flex;flex-direction:column;min-height:100dvh;--inset:max(calc((100vw - 1296px) / 2),4vw)}
+.sh-landing .sh-header,.sh-landing .sh-footer {padding-inline:var(--inset);border-radius:0;background:color-mix(in srgb,var(--sh-surface) 65%,transparent);box-shadow:none;margin:0}
+.sh-landing .sh-header {top:0;min-height:76px;border-width:0 0 1px;justify-content:space-between}
+.sh-landing .sh-footer {padding-block:24px;overflow-wrap:anywhere}
+.sh-landing .sh-nav {margin:0} @media(min-width:421px){.sh-mobile-login{display:none}}
+.sh-landing .sh-nav-link {font-size:14px;color:var(--sh-text)}
+.sh-landing .sh-brand-name {font:600 22px/1.4 'Noto Serif SC','Songti SC',SimSun,serif;max-width:19vw}
+.sh-landing .sh-brand-mark,.sh-landing .sh-brand-logo {width:36px;height:36px}
+.sh-landing .sh-btn-primary,.sh-landing .sh-brand-mark {color:white;background:#ae442c}
+.sh-landing .sh-btn-primary:hover {background:#92351e}
+.sh-stage {position:relative;isolation:isolate;flex:1;display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1fr);gap:4vw;align-items:center;padding:clamp(36px,5vw,86px) var(--inset) clamp(148px,12vw,240px)}
+.sh-landing:is([data-home-theme=flagship],[data-home-theme=editorial]) .sh-stage:before {content:'';position:absolute;inset:0;background:url('./lake.webp') center bottom/100% auto no-repeat;pointer-events:none;z-index:-1}
+:global(html:is(.dark,[data-theme=dark]) .sh-landing .sh-stage:before) {opacity:.58;filter:brightness(.76)}
+.sh-kicker,.sh-browse,.sh-bench :is(header,footer,h3,a,button),.sh-field>div,.sh-bench footer span,.sh-client-tabs {display:flex;align-items:center;gap:7px}
+.sh-intro {min-width:0;overflow-wrap:anywhere;padding-bottom:24px}
+.sh-kicker {color:var(--sh-accent);font-size:14px;letter-spacing:.06em;font-weight:550;gap:14px}
+.sh-kicker:before {content:'';width:30px;border-top:1px solid;flex:none}
+.sh-intro h1 {font:500 clamp(34px,4.05vw,62px)/1.34 'Noto Serif SC','Songti SC',SimSun,serif;letter-spacing:-.045em;margin:20px 0 24px}
+.sh-intro em {color:var(--sh-accent);font-style:normal}
+.sh-intro .sh-lead {max-width:24em;font-size:17px;line-height:1.95;text-wrap:balance}
+.sh-intro .sh-cta-row {margin:30px 0 36px;gap:14px}
+.sh-intro .sh-btn {min-height:49px;padding:0 23px;gap:12px;font-size:15px}
+.sh-browse {width:fit-content;color:var(--sh-muted);font-size:14px;gap:14px}
+.sh-browse span {padding-left:15px;border-left:1px solid var(--sh-border)}
+.sh-bench {min-width:0;border:1px solid var(--sh-border);border-radius:var(--sh-radius-panel);background:var(--sh-surface);padding:clamp(20px,2.1vw,34px) clamp(20px,2.1vw,34px) 22px;box-shadow:0 20px 55px -24px #6439112b,0 2px 5px #57270106,inset 0 1px 0 #fff3}
+.sh-bench :is(header,footer,h3),.sh-field>div,.sh-client-tabs {justify-content:space-between}
+.sh-bench h2 {font-weight:630;font-size:22px}
+.sh-bench header a,.sh-bench footer {font-size:13px;color:var(--sh-muted)}
+.sh-client-tabs {gap:12px;margin:16px 0 26px;border-bottom:1px solid var(--sh-border);overflow:auto;scrollbar-width:thin}
+.sh-client-tabs button {white-space:nowrap;flex:none;font-size:14px;cursor:pointer;font-weight:500;color:var(--sh-muted);padding:14px 0;border-bottom:2px solid transparent}
+.sh-client-tabs button[aria-pressed=true] {color:var(--sh-accent);border-color:currentColor}
+.sh-settings h3 {font-size:18px;font-weight:590}
+.sh-settings small {padding:3px 7px;border-radius:5px;background:var(--sh-surface-soft);font:12px ui-monospace,monospace;color:var(--sh-muted)}
+.sh-settings p {margin:10px 0 22px;font-size:15px;line-height:1.86;color:var(--sh-muted);overflow-wrap:anywhere;min-height:3.72em}
+.sh-field {margin:18px 0;font-size:14px}
+.sh-field strong {font-weight:570}
+.sh-field strong span {font-size:13px;color:var(--sh-muted);font-weight:400;margin-left:7px}
+.sh-field>div {margin-top:9px;min-height:50px;padding:4px 10px 4px 16px;background:var(--sh-surface-soft);border:1px solid var(--sh-border);border-radius:var(--sh-radius-control)}
+.sh-field code {font:14px/1.55 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+.sh-bench footer {margin-top:27px;padding-top:20px;border-top:1px solid var(--sh-border);flex-wrap:wrap}
+.sh-bench footer a,.sh-bench header a:hover,.sh-browse:hover,.sh-client-tabs button:hover {color:var(--sh-accent)}
+.sh-bench footer a {font-size:14px;font-weight:550}
+.sh-landing[data-home-theme=terminal] {--sh-radius-panel:6px;--sh-radius-control:4px}
+.sh-landing[data-home-theme=terminal] .sh-intro h1 {font-family:monospace}
+.sh-landing:is([data-home-theme=terminal],[data-home-theme=classic]) :is(.sh-btn-primary,.sh-brand-mark) {background:var(--sh-accent)}
+.sh-landing:is([data-home-theme=terminal],[data-home-theme=classic]) .sh-stage {padding-bottom:6vw}
+.sh-landing[data-home-theme=editorial] {--sh-radius-panel:6px;--sh-radius-control:4px}
+@media(max-width:1120px) {
+  .sh-stage {grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:3vw}
+  .sh-intro h1 {font-size:3.9vw}
+  .sh-client-tabs button {font-size:13px;gap:4px}
+  .sh-browse {gap:9px}
+}
+@media(max-width:960px) {
+  .sh-stage {grid-template-columns:100%;padding-block:44px 145px;justify-items:center;gap:32px}
+  .sh-intro {text-align:center;padding-bottom:0}
+  .sh-intro h1 {font-size:clamp(33px,7vw,48px);margin:12px 0}
+  .sh-bench {width:min(100%,640px)}
+  .sh-browse,.sh-intro .sh-lead {margin:auto}
+  .sh-intro .sh-cta-row {justify-content:center;margin:20px 0}
+  .sh-kicker {justify-content:center}
+  .sh-kicker:before {display:none}
+  .sh-landing .sh-stage:before {background-size:max(100%,860px) auto!important}
+}
+@media(max-width:780px) {
+  .sh-landing .sh-header {min-height:60px;gap:6px}
+  .sh-landing .sh-header-actions {gap:4px}
+  .sh-landing .sh-brand {flex:1}
+  .sh-landing .sh-brand-name {font-size:17px;max-width:none}
+  .sh-landing .sh-brand-logo,.sh-landing .sh-brand-mark {height:29px;width:29px}
+  .sh-landing .sh-header .sh-btn {padding-inline:8px;font-size:12px}
+  .sh-header-actions .sh-btn svg {display:none}
+  .sh-landing .sh-nav {align-items:start}
+  .sh-landing .sh-footer {padding-block:18px}
+  .sh-bench {padding:19px 16px}
+  .sh-stage {padding-top:32px;gap:25px}
+  .sh-kicker,.sh-browse {font-size:12px}
+  .sh-intro .sh-lead {font-size:14px;line-height:1.8;max-width:19em}
+  .sh-intro .sh-btn {font-size:13px;min-height:43px;padding-inline:15px;gap:7px}
+  .sh-intro .sh-cta-row {gap:9px;margin:18px 0}
+  .sh-bench h2 {font-size:18px}
+  .sh-client-tabs {margin:6px 0 17px;gap:20px;scrollbar-width:none}
+  .sh-settings h3 {font-size:16px}
+  .sh-settings p,.sh-field code {font-size:13px}
+  .sh-field>div {padding-left:10px}
+  .sh-bench footer {margin-top:18px;padding-top:16px}
+  .sh-bench footer,.sh-bench footer a {font-size:12px}
+}
+@media(max-width:420px) { .sh-header .sh-btn-ghost.is-login {display:none} }
+@media(prefers-reduced-motion:reduce) {.sh-btn,.sh-nav-link {transition:none}.sh-btn-primary:hover {transform:none}}
+.sh-landing .sh-intro .sh-lead {text-wrap:pretty}
+:global(html:is(.dark,[data-theme=dark]) .sh-landing .model-icon path[fill="#000000"]) {fill:currentColor}
+@media(max-width:780px) {
+  .sh-intro .sh-lead {max-width:100%}
+  .sh-client-tabs {flex-wrap:wrap;justify-content:flex-start;gap:0 15px}
+  .sh-client-tabs button {font-size:12px;padding:10px 0}
 }
 </style>

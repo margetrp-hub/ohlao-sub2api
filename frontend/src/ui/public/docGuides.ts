@@ -217,7 +217,8 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
     ['组织 / 项目 ID', '一般留空，不填写本站邮箱或用户编号'],
   ]) })
   const overviewRows: string[][] = [
-    ...(isSubsite ? [] : [['桌面一键接入（推荐 Win / Mac）', 'OHLAO 助手：支持 Antigravity、DSH、OpenCode、Claude Code、Codex、Gemini CLI、Magpie、Pi', 'ZIP 绿色免安装、本机加密、自动备份与一键切回官方']]),
+    ['Codex 直接接入', '桌面端在「模型提供商」添加网关，CLI 输入 `/config`', '支持 Responses 的分组、Base URL 和密钥环境变量'],
+    ...(isSubsite ? [] : [['桌面多端管理（Win / Mac）', 'OHLAO 助手支持 Antigravity、DSH、OpenCode、Claude Code、Codex、Gemini CLI、Magpie、Pi', 'ZIP 绿色免安装、本机加密、自动备份与一键切回官方']]),
     ['Agent 全端配置中心', '电脑端 10+ 编程 Agent + 手机端 4 大聊天 App 协议矩阵与避坑', '按客户端查看 Base URL、一键导入与排错清单'],
     ['编程助手', 'Codex、Claude Code、Gemini CLI、Cline、Roo Code、Cursor', '协议、工具调用、模型上下文能力'],
     ['多协议终端与代理', 'OpenCode、OpenClaw、DSH、Pi、Magpie', '按模型家族分流多协议与目录同步'],
@@ -327,7 +328,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
       section('choose', '按使用场景选入口', [], { table: table(['使用场景', '教程', '先确认'], overviewRows), links: overviewLinks }),
       section('address', '地址不是所有工具都填一样', [], { table: table(['工具 / 字段', '本站地址'], [
         ['OpenAI SDK、Cline、Roo Code、Open WebUI', base + '/v1'],
-        ['Codex Responses 提供商', base + '/v1'],
+        ['Codex 桌面端与 CLI（Responses 网关）', base + '/v1'],
         ['Claude Code ANTHROPIC_BASE_URL', base],
         ['Cherry Studio 旧版 API Host', base + '（核对下方最终路径预览）'],
         ['直接 HTTP Chat 请求', base + '/v1/chat/completions'],
@@ -340,20 +341,19 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
     ] },
     { id: 'agent-setup', category: '工具教程', title: 'Agent 与全端配置指南', description: '桌面编程 Agent、多协议终端与手机端聊天 App 的一站式 Base URL 速查、一键导入与排错手册。', sections: [
       section('desktop-workflow', '桌面端编程 Agent：4 步极简上手', [
-        isSubsite
-          ? '无论是终端编程 Agent（Claude Code、Codex、Gemini CLI、OpenCode、Grok Build）还是桌面编辑器（Cursor、VS Code 扩展、Claude Desktop），都可以按以下 4 步完成接入，也可配合 CC Switch 或 Magpie 一键托管多款客户端。'
-          : 'Windows 与 macOS 用户可优先使用本站 OHLAO 助手一键写入 8 大客户端；若习惯使用 CC Switch 或 Magpie 管理多供应商，同样支持按以下 4 步快速导入并随时切换。',
+        '用 ChatGPT 账号登录 Codex 后，可在桌面端「设置 → 模型提供商」里添加网关，或在 CLI 会话中输入 `/config`。无需额外安装切换工具。',
       ], {
         steps: [
           '在控制台「API 密钥」页新建一把专用密钥，按需绑定目标平台分组；希望一把密钥跨模型通配多款 Agent 时，可开启「自动分组 / 多平台路由」。',
           isSubsite
-            ? '在新建密钥回执弹窗或操作菜单中复制密钥，或在客户端 / CC Switch / Magpie 中选择导入。'
-            : '主站用户可打开 OHLAO 助手粘贴密钥一键写入，也可在新建密钥回执弹窗点「导入到 CCS」或使用 Magpie 一键导入。',
+            ? '按客户端教程配置密钥。需要管理多个客户端时，可选择 CC Switch 或 Magpie 导入。'
+            : '按客户端教程配置密钥。需要管理多个客户端时，可用 OHLAO 助手，也可在密钥回执中选择「导入到 CCS」或使用 Magpie 导入。',
           '按下方矩阵核对各客户端的 Base URL（注意区分根地址、/v1 与 /v1beta）与模型 ID，确认启用后保存配置。',
-          '务必新开一个终端窗口启动对应 Agent，发送“只回复 OK”完成首通验证，随后在本站「使用记录」核对分组与实际扣费。',
+          '在客户端新建会话，发送“只回复 OK”，随后在本站「使用记录」核对分组与实际扣费。',
         ],
         links: [
           { label: '前往创建 API 密钥', to: '/keys' },
+          link('Codex 桌面端与 CLI 直连', 'codex'),
           ...(isSubsite ? [] : [link('下载 OHLAO 助手（Win / Mac）', 'ohlao-assistant')]),
           { label: '控制台连接指引', to: '/keys/connect' },
           { label: '模型广场选型', to: '/model-plaza' },
@@ -364,7 +364,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
       ], {
         table: table(['Agent / 客户端', '推荐分组与协议', '典型 Base URL', '接入要点'], [
           ['Claude Code', 'Anthropic 分组 / 兼容调度分组（Messages）', base, 'ANTHROPIC_BASE_URL 填根地址，不要重复拼 /v1'],
-          ['Codex', 'OpenAI 分组（Responses）', base + '/v1', 'config.toml 配置 wire_api = "responses" 与 env_key'],
+          ['Codex', '支持 Responses 的分组', base + '/v1', '桌面端「模型提供商」或 CLI `/config` → 添加网关 → API key。环境变量栏填变量名。'],
           ['Gemini CLI', 'Gemini 分组（v1beta 原生）', base, '使用 GOOGLE_GEMINI_BASE_URL，原生走 /v1beta'],
           ['Grok Build', 'Grok 分组（OpenAI 兼容）', base + '/v1', '端点补齐 /v1，优先用专有 Grok 分组密钥'],
           ['OpenCode', '多协议 / 按模型家族自动分流', base + '/v1', '可同时拆分 Anthropic / Responses / Gemini / Chat 四路'],

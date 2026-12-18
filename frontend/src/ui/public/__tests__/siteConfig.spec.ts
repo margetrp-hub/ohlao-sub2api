@@ -45,6 +45,31 @@ describe('public site configuration', () => {
     expect(docSearchText(pages.find(p => p.id === 'wallet')!)).toContain('冻结金额')
     expect(docSearchText(pages.find(p => p.id === 'points-guide')!)).toContain('10 分钟')
   })
+  it.each([false, true])('guides Codex users through native gateway setup before manual configuration (subsite: %s)', isSubsite => {
+    const base = isSubsite ? 'https://tenant.invalid' : 'https://gateway.invalid'
+    const pages = buildDocs(base, { isSubsite })
+    const codex = pages.find(p => p.id === 'codex')!
+    const instructions = codex.sections.find(s => s.id === 'gateway')!.byClient!
+    expect(instructions.desktop).toContain('模型提供商')
+    expect(instructions.desktop).not.toContain('/config')
+    expect(instructions.cli).toContain('/config')
+    const native = docSearchText({ ...codex, sections: codex.sections.slice(0, 2) })
+    expect(native).toContain('chatgpt')
+    expect(native).toContain('model providers')
+    expect(native).toContain('add a gateway')
+    expect(native).toContain('/config')
+    expect(native).toContain(`${base}/v1`)
+    expect(native).toContain('sub2api_api_key')
+    const manual = codex.sections.find(s => s.id === 'config')!.code![0].code
+    expect(manual).toContain(`base_url = "${base}/v1"`)
+    expect(manual).toContain('wire_api = "responses"')
+    expect(manual).toContain('env_key = "SUB2API_API_KEY"')
+    expect(codex.sections.some(s => s.links?.some(l => l.to === '/usage'))).toBe(true)
+    expect(codex.sections.some(s => s.links?.some(l => l.to === '/docs?page=ohlao-assistant'))).toBe(!isSubsite)
+    const agent = pages.find(p => p.id === 'agent-setup')!
+    expect(agent.sections[0].links).toContainEqual(expect.objectContaining({ to: '/docs?page=codex' }))
+    expect(agent.sections.find(s => s.id === 'desktop-matrix')?.table?.rows.find(r => r[0] === 'Codex')?.[2]).toBe(`${base}/v1`)
+  })
   it('includes OHLAO assistant guide & download on main site and hides them on subsites', () => {
     const mainPages = buildDocs('https://gateway.invalid')
     const assistant = mainPages.find(p => p.id === 'ohlao-assistant')

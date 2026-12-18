@@ -5,6 +5,7 @@ export interface DocSection {
   id: string
   title: string
   text: string[]
+  byClient?: { desktop: string; cli: string }
   steps?: string[]
   table?: { headers: string[]; rows: string[][] }
   code?: DocCode[]
@@ -15,7 +16,7 @@ export interface DocSection {
 export interface DocPage { id: string; category: string; title: string; description: string; sections: DocSection[] }
 export function docSearchText(page: DocPage): string {
   return [page.title, page.description, ...page.sections.flatMap(s => [
-    s.title, ...s.text, ...(s.steps || []), ...(s.table?.headers || []), ...(s.table?.rows.flat() || []),
+    s.title, ...s.text, ...(s.byClient ? Object.values(s.byClient) : []), ...(s.steps || []), ...(s.table?.headers || []), ...(s.table?.rows.flat() || []),
     ...(s.downloads?.flatMap(d => [d.label, d.meta || '']) || []),
     ...(s.links?.map(l => l.label) || []),
   ])].join(' ').toLowerCase()
@@ -92,11 +93,35 @@ export function buildDocs(base: string, options?: { isSubsite?: boolean }): DocP
       section('result', '读取内容', ['从 candidates 中读取 content.parts；同时处理文本、其他内容块、结束原因及安全阻断。空候选项不等同网络失败，不应无条件重试。'])
     ] },
     ...toolDocs(base, isSubsite),
-    { id: 'codex', category: '工具教程', title: 'Codex 接入', description: '配置 Responses 提供商，验证实际模型与调用来源。', sections: [
-      { ...section('connect', '连接指引', isSubsite ? ['优先进入控制台连接指引，选择与你当前密钥一致的平台和模型。下面与本站配置生成器使用相同的提供商结构。'] : ['优先进入控制台连接指引，选择与你当前密钥一致的平台和模型。Windows 与 macOS 用户也可直接使用 OHLAO 助手一键写入保注释的 config.toml 与 auth.json。下面与本站配置生成器使用相同的提供商结构。']), links: isSubsite ? [{ label: '打开连接指引', to: '/keys/connect' }] : [{ label: '下载 OHLAO 助手一键接入', to: '/docs?page=ohlao-assistant' }, { label: '打开连接指引', to: '/keys/connect' }] },
-      { ...section('config', '提供商配置', ['在用户目录的 .codex/config.toml（自定义 CODEX_HOME 时使用对应目录）中合并下方配置，保留已有项目设置。这份示例从 SUB2API_API_KEY 环境变量读取本站密钥。', '不要把同一配置里原来的 requires_openai_auth=true 与本示例混用；控制台生成的登录凭据方式与这里的环境变量方式选择一种即可。'], code(`model_provider = "sub2api"\nmodel = "${model}"\n\n[model_providers.sub2api]\nname = "Sub2API"\nbase_url = ${JSON.stringify(base + '/v1')}\nwire_api = "responses"\nenv_key = "SUB2API_API_KEY"`, 'TOML')), resources: [{ label: 'Codex 官方配置说明', href: 'https://developers.openai.com/codex/config-reference/' }] },
-      { ...section('launch', '启动与第一次任务', ['先把本站密钥写入当前终端的 SUB2API_API_KEY 环境变量，再从该终端启动 Codex；桌面客户端需要在其进程能够读取该变量的环境中启动。', '先在小型测试项目中要求它“概述当前目录，不修改文件”，核对本站使用记录后，再开启需要写文件或运行命令的任务。']), steps: ['确认 model 是当前分组可用的 Responses 模型 ID。', '启动客户端，核对当前提供商，不要误用已有的其他登录会话。', '完成一个简短任务，在本站按密钥查看模型、分组和费用。'] },
-      section('check', '连接后检查', ['先执行一个简短任务并核对使用记录中的模型与分组。若返回不支持的端点，检查分组协议，不要只重复更换密钥。客户端版本与配置格式发生变化时，以客户端文档和控制台生成结果为准。'])
+    { id: 'codex', category: '工具教程', title: 'Codex 接入', description: '直接在 Codex 中添加第三方网关，无需安装切换工具或手动编辑配置文件。', sections: [
+      { ...section('connect', '准备 API 密钥', [
+        '先用 ChatGPT 账号登录 Codex。为 Codex 创建一把本站 API 密钥，选择支持 Responses 的分组。在本机设置环境变量 `SUB2API_API_KEY`，值为这把密钥。重新启动 Codex，让它读取新变量。',
+      ]), links: [{ label: '创建 API 密钥', to: '/keys' }, { label: '查看可用模型', to: '/catalog' }] },
+      { ...section('gateway', '添加网关', []), byClient: {
+        desktop: '桌面端打开「设置 → 模型提供商（Model providers）」，点击「添加网关（Add a gateway）」。如果入口在「设置 → 高级（Advanced）」，请在该页添加网关。',
+        cli: '使用终端时，在 Codex CLI 会话中输入 `/config`，选择「Add a gateway」。',
+      }, table: { headers: ['字段', '填写内容'], rows: [
+        ['网关名称', isSubsite ? '自定义名称，便于区分提供商' : 'OH LAO AI'],
+        ['Base URL', `${base}/v1`],
+        ['身份验证', 'API key'],
+        ['环境变量', '`SUB2API_API_KEY`'],
+      ] }, resources: [{ label: 'OpenAI 官方网关接入指南', href: 'https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=api-key' }] },
+      { ...section('launch', '验证接入', []), steps: [
+        '保存网关并新建会话。桌面端在模型选择器中选取该网关下的模型，CLI 可用 `/model` 选择。若 CLI 提示重启，先退出并重新打开 Codex。',
+        '发送“只回复 OK”，等待完整回复。切换提供商后，旧会话可能仍使用原来的模型。',
+        '打开本站「使用记录」，按时间和专用密钥核对模型、分组与费用。只看到模型列表还不能确认生成请求已走本站。',
+      ], links: [{ label: '核对使用记录', to: '/usage' }] },
+      section('check', '常见问题', [
+        '找不到入口时，先检查 Codex 版本和工作区策略。若管理员限制了第三方提供商，请联系管理员确认。',
+        '提示缺少密钥时，确认 Codex 进程能读取该变量。在终端临时设置的变量仅对该终端及其子进程生效，桌面端可能读不到。',
+        '返回 404 时，核对 Base URL 只包含一段 `/v1`，无需追加 `/responses`。看不到目标模型时，检查密钥分组与模型权限。',
+      ]),
+      { ...section('config', isSubsite ? '手动配置（可选）' : '手动配置或使用助手（可选）', [
+        '已通过网关向导接入的用户可跳过本节。手动配置时，将示例合并到 `~/.codex/config.toml`。如设置了 `CODEX_HOME`，请使用该目录下的 `config.toml`。',
+        '将 `YOUR_MODEL_ID` 换成当前分组可用的 Responses 模型 ID。保留原有项目设置，将前两项放在首个表头之前，已有同名项请修改原值。`env_key` 使用上面的变量名，同一提供商不要同时设置 `requires_openai_auth = true`。',
+      ], code(`model_provider = "sub2api"\nmodel = "${model}"\n\n[model_providers.sub2api]\nname = "Sub2API"\nbase_url = ${JSON.stringify(base + '/v1')}\nwire_api = "responses"\nenv_key = "SUB2API_API_KEY"`, 'TOML')),
+        links: [{ label: '控制台连接指引', to: '/keys/connect' }, ...(isSubsite ? [] : [{ label: '用 OHLAO 助手配置多端', to: '/docs?page=ohlao-assistant' }])],
+        resources: [{ label: 'Codex 官方配置说明', href: 'https://developers.openai.com/codex/config-reference/' }] },
     ] },
     { id: 'claude-code', category: '工具教程', title: 'Claude Code 接入', description: '配置根地址与应用密钥，选择 Messages 兼容分组。', sections: [protocols,
       { ...section('environment', '环境变量', isSubsite ? ['先配置当前终端的 SUB2API_API_KEY，再设置下列变量。ANTHROPIC_BASE_URL 不重复追加 /v1；模型须为分组支持的 Claude 模型或已启用 Messages 调度的模型。'] : ['先配置当前终端的 SUB2API_API_KEY，再设置下列变量（Windows / macOS 用户也可使用 OHLAO 助手一键写入 ~/.claude/settings.json 并支持一键无损切回官方账号）。ANTHROPIC_BASE_URL 不重复追加 /v1。'], [{ label: 'macOS / Linux', code: `export ANTHROPIC_BASE_URL=${JSON.stringify(base)}\nexport ANTHROPIC_AUTH_TOKEN="$SUB2API_API_KEY"\nexport ANTHROPIC_MODEL="${model}"\nclaude` }, { label: 'PowerShell', code: `$env:ANTHROPIC_BASE_URL = ${JSON.stringify(base)}\n$env:ANTHROPIC_AUTH_TOKEN = $env:SUB2API_API_KEY\n$env:ANTHROPIC_MODEL = "${model}"\nclaude` }]), resources: [{ label: 'Claude Code 网关配置说明', href: 'https://code.claude.com/docs/en/llm-gateway' }] },
