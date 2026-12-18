@@ -2,6 +2,7 @@
 // Keep formatter construction off the animation frame path shared by dense tables.
 const integerFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const compactFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const significantFormatter = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 17 })
 const exactFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 })
 </script>
 
@@ -15,11 +16,15 @@ const compactNumber = value => {
   return integerFormatter.format(value)
 }
 
-const props = defineProps({ value: { type: Number, required: true }, precision: { type: Number, default: 0 }, compact: Boolean, duration: { type: Number, default: 900 }, prefix: { type: String, default: '' }, suffix: { type: String, default: '' } })
+const props = defineProps({ value: { type: Number, required: true }, precision: { type: Number, default: 0 }, compact: Boolean, scientific: Boolean, duration: { type: Number, default: 900 }, prefix: { type: String, default: '' }, suffix: { type: String, default: '' } })
 const displayed = ref(0)
 const previous = ref(props.value)
 const digits = computed(() => Math.max(0, Math.min(12, Math.trunc(props.precision) || 0)))
-const numberFormatter = computed(() => new Intl.NumberFormat('en-US', { minimumFractionDigits: digits.value, maximumFractionDigits: digits.value }))
+const numberFormatter = computed(() => new Intl.NumberFormat('en-US', {
+  notation: props.scientific ? 'scientific' : 'standard',
+  minimumFractionDigits: digits.value,
+  maximumFractionDigits: digits.value,
+}))
 let frame = 0
 let active = false
 let disposed = false
@@ -32,6 +37,12 @@ function format(value) {
 }
 function parts(value) {
   const formatted = format(value)
+  if (props.scientific && formatted.includes('E')) {
+    const [mantissa, exponent] = formatted.split('E')
+    const [integer, fraction] = mantissa.split('.')
+    const power = exponent.replace(/[-0-9]/g, digit => digit === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)])
+    return { integer, fraction: fraction ? `.${fraction}` : '', unit: `\u202f×\u202f10${power}` }
+  }
   const match = formatted.match(/^(-?[\d,]+)(?:\.(\d+))?([KMB]?)$/)
   return match ? { integer: match[1], fraction: match[2] ? `.${match[2]}` : '', unit: match[3] || '' } : { integer: formatted, fraction: '', unit: '' }
 }
@@ -46,7 +57,11 @@ const reserveParts = computed(() => {
   }
   return values.map(parts)
 })
-const exactText = computed(() => Number.isFinite(props.value) ? `${props.prefix}${exactFormatter.format(props.value)}${props.suffix}` : '—')
+const exactText = computed(() => {
+  if (!Number.isFinite(props.value)) return '—'
+  const amount = props.scientific ? significantFormatter.format(props.value) : exactFormatter.format(props.value)
+  return `${props.prefix}${amount}${props.suffix}`
+})
 
 function stop() { cancelAnimationFrame(frame); frame = 0 }
 function settle() { stop(); displayed.value = props.value }
