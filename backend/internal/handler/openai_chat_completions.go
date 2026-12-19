@@ -135,7 +135,6 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	routingStart := time.Now()
 
 	userReleaseFunc, acquired := h.acquireResponsesUserSlot(c, subject.UserID, subject.Concurrency, reqStream, &streamStarted, reqLog)
-	queueMs := time.Since(routingStart).Milliseconds()
 	if !acquired {
 		return
 	}
@@ -166,14 +165,8 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 	}
 	defer inflightRelease()
 
-	rawHash, source := h.gatewayService.GenerateSessionHashWithSource(c, body)
-	sessionHash := applyGatewayStickyMode(c, apiKey, rawHash)
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHash(c, body))
 	promptCacheKey := h.gatewayService.ExtractSessionID(c, body)
-	trace := service.NewSchedulingTrace(apiKey, sessionHash, source, requestStart)
-	trace.QueueMs = &queueMs
-	if service.PlatformFromAPIKey(apiKey) == service.PlatformOpenAI && apiKey.EffectiveStickyMode() == service.StickyModeSession && h.gatewayService.AffinityEnabled(apiKey) {
-		c.Request = c.Request.WithContext(h.gatewayService.WithDeferredOpenAIBinding(c.Request.Context(), sessionHash))
-	}
 
 	maxAccountSwitches := h.maxAccountSwitches
 	switchCount := 0
@@ -257,6 +250,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		}
 		sessionHash = ensureOpenAIPoolModeSessionHash(sessionHash, account)
 		reqLog.Debug("openai_chat_completions.account_selected", zap.Int64("account_id", account.ID), zap.String("account_name", account.Name))
+		_ = scheduleDecision
 		setOpsSelectedAccount(c, account.ID, account.Platform)
 
 		// composite 账号池请求的组 effort 策略在账号选定后按账号平台补齐；
@@ -309,9 +303,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			}
 		}
 
-		slotStart := time.Now()
 		accountReleaseFunc, slotResult := h.acquireResponsesAccountSlot(c, apiKey.GroupID, sessionHash, selection, reqStream, &streamStarted, reqLog)
-		queueMs += time.Since(slotStart).Milliseconds()
 		if slotResult == openAISlotAcquireProfitVetoed {
 			// 利润终检否决：排除该账号重新选号；否决次数达上限则按无可用账号终止。
 			if !recordOpenAIProfitVeto(failedAccountIDs, account.ID, &profitVetoCount) {
@@ -324,8 +316,6 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			return
 		}
 
-		trace.Selected(scheduleDecision, account.ID)
-		c.Set(service.OpsUpstreamLatencyMsKey, nil) // A replay must not inherit an earlier attempt’s header wait.
 		service.SetOpsLatencyMs(c, service.OpsRoutingLatencyMsKey, time.Since(routingStart).Milliseconds())
 		forwardStart := time.Now()
 
@@ -360,11 +350,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil, cyberBlockBodyChat, clientRequestedUsageFields(c, attemptPolicy.Mapping, reqModel, ""), service.HashUsageRequestPayload(body))
 
 		forwardDurationMs := time.Since(forwardStart).Milliseconds()
-		upstreamLatencyMs, hasHeaders := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
-		trace.HeadersMs = nil
-		if hasHeaders {
-			trace.HeadersMs = &upstreamLatencyMs
-		}
+		upstreamLatencyMs, _ := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
 		responseLatencyMs := forwardDurationMs
 		if upstreamLatencyMs > 0 && forwardDurationMs > upstreamLatencyMs {
 			responseLatencyMs = forwardDurationMs - upstreamLatencyMs
@@ -407,7 +393,6 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 					APIKeyService:      h.apiKeyService,
 					QuotaPlatform:      quotaPlatform,
 					SessionID:          sessionID,
-					SchedulingTrace:    trace,
 					ChannelUsageFields: channelUsageFields,
 					PricingAt:          pricingAt,
 					CyberBlocked:       cyberBlocked,
@@ -525,13 +510,6 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, reqModel, false, result), true, result.FirstTokenMs)
 		} else {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, reqModel, false, result), true, nil)
-		}
-
-		if err == nil && result != nil && !result.ClientDisconnect && result.SucceededForScheduling() {
-			bindCtx := service.ContextWithSelectionProfitGate(c.Request.Context(), selection)
-			if bindErr := h.gatewayService.CommitOpenAIBinding(bindCtx, apiKey.GroupID, sessionHash, account.ID, scheduleDecision, failedAccountIDs); bindErr != nil {
-				reqLog.Warn("openai.commit_sticky_failed", zap.Error(bindErr))
-			}
 		}
 
 		submitChatUsage(result)

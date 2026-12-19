@@ -100,11 +100,11 @@ func TestGrokVideoStickySelectionIgnoresHealthEscape(t *testing.T) {
 	selection, escaped, err := scheduler.selectBySessionHash(context.Background(), req)
 	require.NoError(t, err)
 	require.Nil(t, selection)
-	require.Equal(t, "error_rate", escaped)
+	require.True(t, escaped)
 	req.DisableStickyEscape = true
 	selection, escaped, err = scheduler.selectBySessionHash(context.Background(), req)
 	require.NoError(t, err)
-	require.Empty(t, escaped)
+	require.False(t, escaped)
 	require.True(t, selection.Acquired)
 	selection.ReleaseFunc()
 }

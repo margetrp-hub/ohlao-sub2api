@@ -1531,23 +1531,9 @@ func (w GatewayOpenAIWSSchedulerScoreWeights) IsValid() bool {
 
 // GatewayOpenAISchedulerConfig OpenAI 高级调度器配置。
 type GatewayOpenAISchedulerConfig struct {
-	// Empty enables cold-start optimization for all groups with a nonzero TTFT weight.
-	FastStartGroupIDs []int64 `mapstructure:"fast_start_group_ids"`
-	// Enable isolated session headers on Responses-capable API keys. Synthetic
-	// body keys also require a verified Sub2API protocol and supported model.
-	OutboundCacheIdentity bool `mapstructure:"outbound_cache_identity"`
-	// Operator-assigned standby capacity. No change to key or group membership.
-	StandbyGroupID          int64   `mapstructure:"standby_group_id"`
-	StandbyPrimaryAccountID int64   `mapstructure:"standby_primary_account_id"`
-	StandbyPoolGroupID      int64   `mapstructure:"standby_pool_group_id"`
-	StandbyAccountIDs       []int64 `mapstructure:"standby_account_ids"`
-	// Optional canary for new session handling, trace storage and cold-start promotion.
-	AffinityAPIKeyIDs []int64 `mapstructure:"affinity_api_key_ids"`
-	// Record bounded diagnostics independently of routing, binding and outbound identity.
-	ObserveAllKeys bool `mapstructure:"observe_all_keys"`
 	// StickyEscapeEnabled: 是否允许 session_hash sticky 在账号健康度劣化时临时逃逸
 	StickyEscapeEnabled bool `mapstructure:"sticky_escape_enabled"`
-	// Deprecated: 仅兼容旧配置，慢首字不再触发粘性逃逸。
+	// StickyEscapeTTFTMs: TTFT EWMA 超过该阈值时跳过 sticky
 	StickyEscapeTTFTMs int `mapstructure:"sticky_escape_ttft_ms"`
 	// StickyEscapeErrorRate: 错误率 EWMA 超过该阈值时跳过 sticky
 	StickyEscapeErrorRate float64 `mapstructure:"sticky_escape_error_rate"`
@@ -2029,6 +2015,9 @@ func load(allowMissingJWTSecret bool) (*Config, error) {
 		slog.Info("gateway.request_body_memory_budget_bytes auto-sized from memory limit",
 			"budget_bytes", cfg.Gateway.RequestBodyMemoryBudgetBytes,
 			"memory_limit_bytes", memoryLimit)
+	}
+	if cfg.Gateway.OpenAIScheduler.StickyEscapeTTFTMs == 0 {
+		cfg.Gateway.OpenAIScheduler.StickyEscapeTTFTMs = 15000
 	}
 	if cfg.Gateway.OpenAIScheduler.StickyEscapeErrorRate == 0 {
 		cfg.Gateway.OpenAIScheduler.StickyEscapeErrorRate = 0.5
@@ -2840,14 +2829,6 @@ func setEnvReachableDefaults() {
 	// Registering false would make IsSet always report true and permanently
 	// disable sticky escape, so register the effective default instead. An
 	// explicit false in config or env still wins.
-	viper.SetDefault("gateway.openai_scheduler.fast_start_group_ids", []int64{})
-	viper.SetDefault("gateway.openai_scheduler.outbound_cache_identity", false)
-	viper.SetDefault("gateway.openai_scheduler.standby_group_id", 0)
-	viper.SetDefault("gateway.openai_scheduler.standby_primary_account_id", 0)
-	viper.SetDefault("gateway.openai_scheduler.standby_pool_group_id", 0)
-	viper.SetDefault("gateway.openai_scheduler.standby_account_ids", []int64{})
-	viper.SetDefault("gateway.openai_scheduler.affinity_api_key_ids", []int64{})
-	viper.SetDefault("gateway.openai_scheduler.observe_all_keys", false)
 	viper.SetDefault("gateway.openai_scheduler.sticky_escape_enabled", true)
 	viper.SetDefault("gateway.openai_scheduler.sticky_escape_error_rate", 0.0)
 	viper.SetDefault("gateway.openai_scheduler.sticky_escape_ttft_ms", 0)
@@ -3834,6 +3815,9 @@ func (c *Config) Validate() error {
 	}
 	if totalWeightSum := weights.TotalWeightSum(); math.IsNaN(totalWeightSum) || math.IsInf(totalWeightSum, 0) {
 		return fmt.Errorf("gateway.openai_ws.scheduler_score_weights total-weight sum must be finite")
+	}
+	if c.Gateway.OpenAIScheduler.StickyEscapeTTFTMs <= 0 {
+		return fmt.Errorf("gateway.openai_scheduler.sticky_escape_ttft_ms must be positive")
 	}
 	if c.Gateway.OpenAIScheduler.StickyEscapeErrorRate < 0 || c.Gateway.OpenAIScheduler.StickyEscapeErrorRate > 1 {
 		return fmt.Errorf("gateway.openai_scheduler.sticky_escape_error_rate must be between 0 and 1")

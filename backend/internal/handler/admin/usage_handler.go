@@ -2,14 +2,12 @@ package admin
 
 import (
 	"context"
-	"encoding/hex"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
@@ -94,10 +92,6 @@ func (h *UsageHandler) List(c *gin.Context) {
 	}
 
 	if accountIDStr := c.Query("account_id"); accountIDStr != "" {
-		if adminaccess.RestrictedFromContext(c.Request.Context()) != nil {
-			response.Forbidden(c, "Full administrator access required")
-			return
-		}
 		id, err := strconv.ParseInt(accountIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid account_id")
@@ -231,41 +225,7 @@ func (h *UsageHandler) List(c *gin.Context) {
 		ExactTotal:            exactTotal,
 	}
 
-	ctx := c.Request.Context()
-	traceID, by := c.Query("scheduling_id"), c.Query("cache_quality_by")
-	if traceID != "" || by != "" {
-		if adminaccess.RestrictedFromContext(ctx) != nil {
-			response.Forbidden(c, "Full administrator access required")
-			return
-		}
-		if startTime == nil || endTime == nil || !startTime.Before(*endTime) || endTime.Sub(*startTime) > 31*24*time.Hour+time.Hour {
-			response.BadRequest(c, "Select a time range of at most 31 days")
-			return
-		}
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, 10*time.Second)
-		defer cancel()
-		if traceID != "" {
-			if _, err := hex.DecodeString(traceID); err != nil || len(traceID) != 24 || userID <= 0 || apiKeyID <= 0 || by != "" {
-				response.BadRequest(c, "Invalid scheduling scope")
-				return
-			}
-			filters.SchedulingID = traceID
-		} else {
-			if by != "user" && by != "group" && by != "channel" && by != "account" {
-				response.BadRequest(c, "Invalid cache quality dimension")
-				return
-			}
-			report, err := h.usageService.CacheQuality(ctx, filters, by)
-			if err != nil {
-				response.ErrorFrom(c, err)
-				return
-			}
-			response.Success(c, report)
-			return
-		}
-	}
-	records, result, err := h.usageService.ListWithFilters(ctx, params, filters)
+	records, result, err := h.usageService.ListWithFilters(c.Request.Context(), params, filters)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -298,10 +258,6 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	}
 
 	if accountIDStr := c.Query("account_id"); accountIDStr != "" {
-		if adminaccess.RestrictedFromContext(c.Request.Context()) != nil {
-			response.Forbidden(c, "Full administrator access required")
-			return
-		}
 		id, err := strconv.ParseInt(accountIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid account_id")

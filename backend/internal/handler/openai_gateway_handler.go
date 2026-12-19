@@ -673,7 +673,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	routingStart := time.Now()
 
 	userReleaseFunc, acquired := h.acquireResponsesUserSlot(c, subject.UserID, subject.Concurrency, reqStream, &streamStarted, reqLog)
-	queueMs := time.Since(routingStart).Milliseconds()
 	if !acquired {
 		return
 	}
@@ -722,26 +721,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 	defer inflightRelease()
 
 	// Generate session hash (header first; fallback to prompt_cache_key)
-	rawHash, source := h.gatewayService.GenerateSessionHashWithSource(c, sessionHashBody)
-	sessionHash := applyGatewayStickyMode(c, apiKey, rawHash)
-	trace := service.NewSchedulingTrace(apiKey, sessionHash, source, requestStart)
-	trace.QueueMs = &queueMs
-	if service.PlatformFromAPIKey(apiKey) == service.PlatformOpenAI && apiKey.EffectiveStickyMode() == service.StickyModeSession && h.gatewayService.AffinityEnabled(apiKey) {
-		c.Request = c.Request.WithContext(h.gatewayService.WithDeferredOpenAIBinding(c.Request.Context(), sessionHash))
-	}
-	if reqStream && requestPlatform == service.PlatformOpenAI && !nativeV2 && !legacyCompact && !imageIntent {
-		effort := ingressFields.ReasoningEffort
-		if effort == "" {
-			effort = ingressFields.ReasoningEffortTop
-		}
-		if effort == "" {
-			effort = ingressFields.OutputConfigEffort
-		}
-		c.Request = c.Request.WithContext(h.gatewayService.WithOpenAIFastStart(c.Request.Context(), apiKey, forwardModel, effort, ingressFields.ServiceTier.String(), len(body)))
-	}
-	if requestPlatform == service.PlatformOpenAI && !nativeV2 && !legacyCompact && !imageIntent {
-		h.gatewayService.SetOpenAIOutboundAffinity(c, apiKey, sessionHash, source, sessionHashBody)
-	}
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHash(c, sessionHashBody))
 	if h.rejectIfCyberSessionBlocked(c, apiKey, sessionHashBody, reqModel, cyberBlockFormatResponses) {
 		return
 	}
@@ -781,13 +761,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		c.Request = c.Request.WithContext(service.WithOpenAIImageSizeRouting(c.Request.Context(), imageSize))
 	}
 
-	// No reserve lookups or body parsing on the healthy path. Track ambiguous
-	// acceptance across internal retries, including transport-level retries.
-	standbyAllowed := !videoRead && requestPlatform == service.PlatformOpenAI && previousResponseID == "" && !imageIntent && !nativeV2 && !legacyCompact && h.gatewayService.OpenAIStandbyConfigured(apiKey)
-	if standbyAllowed {
-		c.Request = c.Request.WithContext(service.WithGroupFallbackSafety(c.Request.Context()))
-	}
-	standbyUsed := false
 	// composite 账号池 per-attempt 平台策略状态：被配额/渠道限制拒绝的平台记入
 	// deniedPlatforms，重选时以 filtered candidate ctx 传 selector 做整平台 mask；
 	// 原请求 ctx 的候选池 immutable，不把选中账号写回。非池请求恒不生效。
@@ -829,14 +802,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			!imageIntent,
 			requestPlatform,
 		)
-		if standbyAllowed && errors.Is(err, service.ErrNoAvailableAccounts) && !streamStarted && openAIStandbyReplaySafe(c, body) {
-			if reserve, decision := h.gatewayService.SelectOpenAIStandby(selectionCtx, h.apiKeyService, apiKey, forwardModel, failedAccountIDs, lastFailoverErr); reserve != nil {
-				decision.LatencyMs += scheduleDecision.LatencyMs
-				decision.BoundAccountID = scheduleDecision.BoundAccountID
-				selection, scheduleDecision, err = reserve, decision, nil
-				standbyUsed, standbyAllowed = true, false
-			}
-		}
 		if err != nil {
 			if failoverClientGone(c) {
 				reqLog.Info("openai.account_select_aborted_client_disconnected", zap.Error(err))
@@ -1042,13 +1007,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			}
 		}
 
-		slotStart := time.Now()
-		slotHash := sessionHash
-		if standbyUsed {
-			slotHash = ""
-		}
-		accountReleaseFunc, slotResult := h.acquireResponsesAccountSlot(c, apiKey.GroupID, slotHash, selection, reqStream, &streamStarted, reqLog)
-		queueMs += time.Since(slotStart).Milliseconds()
+		accountReleaseFunc, slotResult := h.acquireResponsesAccountSlot(c, apiKey.GroupID, sessionHash, selection, reqStream, &streamStarted, reqLog)
 		if slotResult == openAISlotAcquireProfitVetoed {
 			// 利润终检否决：排除该账号重新选号，全池耗尽由下一轮选号报错；
 			// 否决次数达上限则直接终止，避免排队抢槽后才终检的延迟放大。
@@ -1063,8 +1022,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		}
 
 		// Forward request
-		trace.Selected(scheduleDecision, account.ID)
-		c.Set(service.OpsUpstreamLatencyMsKey, nil) // A replay must not inherit an earlier attempt’s header wait.
 		service.SetOpsLatencyMs(c, service.OpsRoutingLatencyMsKey, time.Since(routingStart).Milliseconds())
 		forwardStart := time.Now()
 		// 用扣除非语义心跳字节的口径快照：心跳注释不构成语义响应，
@@ -1115,11 +1072,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil && result == nil, sessionHashBody, clientRequestedUsageFields(c, attemptPolicy.Mapping, reqModel, ""), getRequestPayloadHash())
 		}
 		forwardDurationMs := time.Since(forwardStart).Milliseconds()
-		upstreamLatencyMs, hasHeaders := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
-		trace.HeadersMs = nil
-		if hasHeaders {
-			trace.HeadersMs = &upstreamLatencyMs
-		}
+		upstreamLatencyMs, _ := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
 		responseLatencyMs := forwardDurationMs
 		if upstreamLatencyMs > 0 && forwardDurationMs > upstreamLatencyMs {
 			responseLatencyMs = forwardDurationMs - upstreamLatencyMs
@@ -1164,7 +1117,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					APIKeyService:      h.apiKeyService,
 					QuotaPlatform:      quotaPlatform,
 					SessionID:          sessionID,
-					SchedulingTrace:    trace,
 					ChannelUsageFields: channelUsageFields,
 					PricingAt:          pricingAt,
 					CyberBlocked:       cyberBlocked,
@@ -1208,9 +1160,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				var failoverErr *service.UpstreamFailoverError
 				if errors.As(err, &failoverErr) {
 					observeGroupFallbackError(c.Request.Context(), failoverErr)
-					if result != nil || !failoverErr.AllowsGroupFallback() {
-						standbyAllowed = false
-					}
 					if failoverClientGone(c) {
 						reqLog.Info("openai.failover_aborted_client_disconnected",
 							zap.Int64("account_id", account.ID),
@@ -1232,7 +1181,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					if failoverErr.ShouldReportAccountScheduleFailure() {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, forwardModel, requireCompact, nil), false, nil, err)
 					}
-					if standbyUsed || !failoverErr.ShouldRetryNextAccount() {
+					if !failoverErr.ShouldRetryNextAccount() {
 						h.gatewayService.ObserveOpenAIAccountCircuitFailure(c.Request.Context(), account, err)
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
@@ -1348,15 +1297,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		}
 
 		// 使用量记录通过有界 worker 池提交，避免请求热路径创建无界 goroutine。
-		if err == nil && result != nil && !result.ClientDisconnect && result.SucceededForScheduling() {
-			h.gatewayService.CommitOpenAIPrefix(c, trace, account.ID)
-			h.gatewayService.ObserveOpenAIFastStart(c.Request.Context(), account.ID, result)
-			bindCtx := service.ContextWithSelectionProfitGate(c.Request.Context(), selection)
-			if bindErr := h.gatewayService.CommitOpenAIBinding(bindCtx, apiKey.GroupID, sessionHash, account.ID, scheduleDecision, failedAccountIDs); bindErr != nil {
-				reqLog.Warn("openai.commit_sticky_failed", zap.Error(bindErr))
-			}
-		}
-
 		submitResponsesUsage(result)
 		reqLog.Debug("openai.request_completed",
 			zap.Int64("account_id", account.ID),
@@ -1364,16 +1304,6 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		)
 		return
 	}
-}
-
-func openAIStandbyReplaySafe(c *gin.Context, body []byte) bool {
-	if c.Writer.Written() || c.Request.Context().Err() != nil || service.GroupFallbackAcceptanceUnknown(c.Request.Context()) {
-		return false
-	}
-	if attempt := groupAttempt(c.Request.Context()); attempt != nil && (attempt.unsafe || attempt.usage.Load()) {
-		return false
-	}
-	return !groupFallbackHasBoundResource(body)
 }
 
 func shouldSkipOpenAIAccountFailureReport(c *gin.Context, err error) bool {
@@ -1639,7 +1569,6 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	routingStart := time.Now()
 
 	userReleaseFunc, acquired := h.acquireResponsesUserSlot(c, subject.UserID, subject.Concurrency, reqStream, &streamStarted, reqLog)
-	queueMs := time.Since(routingStart).Milliseconds()
 	if !acquired {
 		return
 	}
@@ -1669,19 +1598,9 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 	}
 	defer inflightDone()
 
-	rawHash, source := h.gatewayService.GenerateSessionHashWithSource(c, body)
-	sessionHash := applyGatewayStickyMode(c, apiKey, rawHash)
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHash(c, body))
 	promptCacheKey := h.gatewayService.ExtractSessionID(c, body)
-	priorHash := sessionHash
 	sessionHash, promptCacheKey = resolveOpenAIMessagesMetadataSession(c, sessionHash, promptCacheKey, reqModel, body)
-	if priorHash != sessionHash {
-		source = "metadata"
-	}
-	trace := service.NewSchedulingTrace(apiKey, sessionHash, source, requestStart)
-	trace.QueueMs = &queueMs
-	if service.PlatformFromAPIKey(apiKey) == service.PlatformOpenAI && apiKey.EffectiveStickyMode() == service.StickyModeSession && h.gatewayService.AffinityEnabled(apiKey) {
-		c.Request = c.Request.WithContext(h.gatewayService.WithDeferredOpenAIBinding(c.Request.Context(), sessionHash))
-	}
 	if h.rejectIfCyberSessionBlocked(c, apiKey, body, reqModel, cyberBlockFormatAnthropic) {
 		return
 	}
@@ -1774,6 +1693,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		}
 		sessionHash = ensureOpenAIPoolModeSessionHash(sessionHash, account)
 		reqLog.Debug("openai_messages.account_selected", zap.Int64("account_id", account.ID), zap.String("account_name", account.Name))
+		_ = scheduleDecision
 		setOpsSelectedAccount(c, account.ID, account.Platform)
 
 		// composite 账号池 per-attempt 平台策略：对实际选中平台补做 user×platform
@@ -1809,9 +1729,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			}
 		}
 
-		slotStart := time.Now()
 		accountReleaseFunc, slotResult := h.acquireResponsesAccountSlot(c, apiKey.GroupID, sessionHash, selection, reqStream, &streamStarted, reqLog)
-		queueMs += time.Since(slotStart).Milliseconds()
 		if slotResult == openAISlotAcquireProfitVetoed {
 			// 利润终检否决：排除该账号重新选号，全池耗尽由下一轮选号报错；
 			// 否决次数达上限则直接终止，避免排队抢槽后才终检的延迟放大。
@@ -1825,8 +1743,6 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			return
 		}
 
-		trace.Selected(scheduleDecision, account.ID)
-		c.Set(service.OpsUpstreamLatencyMsKey, nil) // A replay must not inherit an earlier attempt’s header wait.
 		service.SetOpsLatencyMs(c, service.OpsRoutingLatencyMsKey, time.Since(routingStart).Milliseconds())
 		forwardStart := time.Now()
 
@@ -1855,11 +1771,7 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 		}
 		h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil, cyberBlockBodyMsg, clientRequestedUsageFields(c, attemptPolicyMsg.Mapping, reqModel, ""), service.HashUsageRequestPayload(body))
 		forwardDurationMs := time.Since(forwardStart).Milliseconds()
-		upstreamLatencyMs, hasHeaders := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
-		trace.HeadersMs = nil
-		if hasHeaders {
-			trace.HeadersMs = &upstreamLatencyMs
-		}
+		upstreamLatencyMs, _ := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
 		responseLatencyMs := forwardDurationMs
 		if upstreamLatencyMs > 0 && forwardDurationMs > upstreamLatencyMs {
 			responseLatencyMs = forwardDurationMs - upstreamLatencyMs
@@ -1905,7 +1817,6 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 					APIKeyService:      h.apiKeyService,
 					QuotaPlatform:      quotaPlatform,
 					SessionID:          sessionID,
-					SchedulingTrace:    trace,
 					ChannelUsageFields: channelUsageFields,
 					PricingAt:          pricingAt,
 					CyberBlocked:       cyberBlocked,
@@ -2030,13 +1941,6 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, currentRoutingModel, false, result), true, result.FirstTokenMs)
 		} else {
 			h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, currentRoutingModel, false, result), true, nil)
-		}
-
-		if err == nil && result != nil && !result.ClientDisconnect && result.SucceededForScheduling() {
-			bindCtx := service.ContextWithSelectionProfitGate(c.Request.Context(), selection)
-			if bindErr := h.gatewayService.CommitOpenAIBinding(bindCtx, apiKey.GroupID, sessionHash, account.ID, scheduleDecision, failedAccountIDs); bindErr != nil {
-				reqLog.Warn("openai.commit_sticky_failed", zap.Error(bindErr))
-			}
 		}
 
 		submitMessagesUsage(result)
@@ -3672,16 +3576,11 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		return nil
 	}
 
-	rawHash, source := h.gatewayService.GenerateSessionHashWithFallbackSource(
+	sessionHash := applyGatewayStickyMode(c, apiKey, h.gatewayService.GenerateSessionHashWithFallback(
 		c,
 		firstMessage,
 		openAIWSIngressFallbackSessionSeed(subject.UserID, apiKey.ID, apiKey.GroupID),
-	)
-	sessionHash := applyGatewayStickyMode(c, apiKey, rawHash)
-	wsTrace := service.NewSchedulingTrace(apiKey, sessionHash, source, time.Now())
-	if service.PlatformFromAPIKey(apiKey) == service.PlatformOpenAI && apiKey.EffectiveStickyMode() == service.StickyModeSession && h.gatewayService.AffinityEnabled(apiKey) {
-		ctx = h.gatewayService.WithDeferredOpenAIBinding(ctx, sessionHash)
-	}
+	))
 	ctx = service.WithOpenAIGuardianParentAffinity(ctx, c, firstMessage, reqModel)
 	maxAccountSwitches := h.maxAccountSwitches
 	switchCount := 0
@@ -3934,7 +3833,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		// captured by the previous failover account before credential lookup.
 		setOpsSelectedAccount(c, account.ID, account.Platform)
 		currentAccountRelease = wrapReleaseOnDone(ctx, accountReleaseFunc)
-		wsTrace.Selected(scheduleDecision, account.ID)
 		if err := h.gatewayService.BindStickySessionAfterProfitAdmission(ctx, apiKey.GroupID, sessionHash, account.ID); err != nil {
 			reqLog.Warn("openai.websocket_bind_sticky_session_after_profit_admission_failed", zap.Int64("account_id", account.ID), zap.Error(err))
 		}
@@ -4256,12 +4154,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				sessionID := service.ExtractClientSessionID(c)
 				turnRecordPricingAt := turnPricing.currentOr(turnStart)
 				turnBillingAPIKey := turnBillingAPIKeys.forTurn(turn, apiKey)
-				turnTrace := wsTrace.ForWebSocketTurn(turn, turnStart, turnBillingAPIKey, sessionHash, account.ID)
-				if turnErr == nil && !result.ClientDisconnect && result.SucceededForScheduling() {
-					if bindErr := h.gatewayService.CommitOpenAIBinding(ctx, apiKey.GroupID, sessionHash, account.ID, scheduleDecision, failedAccountIDs); bindErr != nil {
-						reqLog.Warn("openai.websocket_commit_sticky_failed", zap.Error(bindErr))
-					}
-				}
 				cyberBlocked := service.GetOpsCyberPolicy(c) != nil
 				nativeV2 := service.HasCompactionTriggerInInput(cyberBlockBody)
 				h.submitOpenAIUsageRecordTask(taskParentCtx, result, func(taskCtx context.Context) {
@@ -4279,7 +4171,6 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 						APIKeyService:      h.apiKeyService,
 						QuotaPlatform:      quotaPlatform,
 						SessionID:          sessionID,
-						SchedulingTrace:    turnTrace,
 						ChannelUsageFields: turnUsageFields,
 						NativeCompactionV2: nativeV2,
 						PricingAt:          turnRecordPricingAt,

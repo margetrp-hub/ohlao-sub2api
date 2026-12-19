@@ -636,6 +636,9 @@ func TestLoadDefaultOpenAIWSConfig(t *testing.T) {
 	if !cfg.Gateway.OpenAIScheduler.StickyEscapeEnabled {
 		t.Fatalf("Gateway.OpenAIScheduler.StickyEscapeEnabled = false, want true")
 	}
+	if cfg.Gateway.OpenAIScheduler.StickyEscapeTTFTMs != 15000 {
+		t.Fatalf("Gateway.OpenAIScheduler.StickyEscapeTTFTMs = %d, want 15000", cfg.Gateway.OpenAIScheduler.StickyEscapeTTFTMs)
+	}
 	if cfg.Gateway.OpenAIScheduler.StickyEscapeErrorRate != 0.5 {
 		t.Fatalf("Gateway.OpenAIScheduler.StickyEscapeErrorRate = %v, want 0.5", cfg.Gateway.OpenAIScheduler.StickyEscapeErrorRate)
 	}
@@ -727,28 +730,6 @@ func TestLoadOpenAIWSClientFirstMessageTimeoutFromEnv(t *testing.T) {
 	cfg, err := Load()
 	require.NoError(t, err)
 	require.Equal(t, 120, cfg.Gateway.OpenAIWS.ClientFirstMessageTimeoutSeconds)
-}
-
-func TestLoadOpenAIAffinityCanaryFromEnv(t *testing.T) {
-	resetViperWithJWTSecret(t)
-	t.Setenv("GATEWAY_OPENAI_SCHEDULER_FAST_START_GROUP_IDS", "17")
-	t.Setenv("GATEWAY_OPENAI_SCHEDULER_OUTBOUND_CACHE_IDENTITY", "true")
-	t.Setenv("GATEWAY_OPENAI_SCHEDULER_STANDBY_GROUP_ID", "17")
-	t.Setenv("GATEWAY_OPENAI_SCHEDULER_STANDBY_PRIMARY_ACCOUNT_ID", "23")
-	t.Setenv("GATEWAY_OPENAI_SCHEDULER_STANDBY_POOL_GROUP_ID", "18")
-	t.Setenv("GATEWAY_OPENAI_SCHEDULER_STANDBY_ACCOUNT_IDS", "24,25")
-	t.Setenv("GATEWAY_OPENAI_SCHEDULER_AFFINITY_API_KEY_IDS", "31")
-	t.Setenv("GATEWAY_OPENAI_SCHEDULER_OBSERVE_ALL_KEYS", "true")
-	cfg, err := Load()
-	require.NoError(t, err)
-	require.Equal(t, []int64{17}, cfg.Gateway.OpenAIScheduler.FastStartGroupIDs)
-	require.True(t, cfg.Gateway.OpenAIScheduler.OutboundCacheIdentity)
-	require.EqualValues(t, 17, cfg.Gateway.OpenAIScheduler.StandbyGroupID)
-	require.EqualValues(t, 23, cfg.Gateway.OpenAIScheduler.StandbyPrimaryAccountID)
-	require.EqualValues(t, 18, cfg.Gateway.OpenAIScheduler.StandbyPoolGroupID)
-	require.Equal(t, []int64{24, 25}, cfg.Gateway.OpenAIScheduler.StandbyAccountIDs)
-	require.Equal(t, []int64{31}, cfg.Gateway.OpenAIScheduler.AffinityAPIKeyIDs)
-	require.True(t, cfg.Gateway.OpenAIScheduler.ObserveAllKeys)
 }
 
 func TestLoadOpenAIWSForceHTTPFromEnv(t *testing.T) {
@@ -2609,6 +2590,11 @@ func TestValidateConfig_OpenAIWSRules(t *testing.T) {
 				c.Gateway.OpenAIWS.SchedulerScoreWeights.TTFT = 0
 			},
 			wantErr: "gateway.openai_ws.scheduler_score_weights must not all be zero",
+		},
+		{
+			name:    "sticky_escape_ttft_ms 必须为正数",
+			mutate:  func(c *Config) { c.Gateway.OpenAIScheduler.StickyEscapeTTFTMs = 0 },
+			wantErr: "gateway.openai_scheduler.sticky_escape_ttft_ms",
 		},
 		{
 			name:    "sticky_escape_error_rate 不能小于 0",

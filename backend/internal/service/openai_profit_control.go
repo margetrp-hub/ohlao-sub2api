@@ -271,11 +271,6 @@ func (s *OpenAIGatewayService) resolveOpenAIProfitControlGate(ctx context.Contex
 	if !isSubsiteDist {
 		downstream *= requestMembershipDiscount(ctx)
 	}
-	// FreeOpenAIFast 开启时，主站对 Priority(2x) 请求仅按 1x Standard 计费，
-	// 利润门须按 2x 上游成本折算有效下游倍率，防止放行隐性倒挂的高价账号。
-	if billingGroup.FreeOpenAIFast && billingGroup.ForceOpenAIFast {
-		downstream /= 2.0
-	}
 
 	deduction := group.ProfitMinMargin + group.ProfitSafetyBuffer
 	threshold := clampProfitControlThreshold(downstream * (1 - deduction))
@@ -373,7 +368,7 @@ func (s *OpenAIGatewayService) bindOpenAIStickySessionDuringSelection(ctx contex
 // remains sticky and becomes eligible again automatically after its rate
 // recovers.
 func (s *OpenAIGatewayService) BindStickySessionAfterProfitAdmission(ctx context.Context, groupID *int64, sessionHash string, accountID int64) error {
-	if deferOpenAIBinding(ctx) || sessionHash == "" || accountID <= 0 {
+	if sessionHash == "" || accountID <= 0 {
 		return nil
 	}
 	if preserveOpenAIGuardianParentBinding(ctx, sessionHash) {

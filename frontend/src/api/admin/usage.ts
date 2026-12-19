@@ -80,31 +80,7 @@ export interface CreateUsageCleanupTaskRequest {
   timezone?: string
 }
 
-export type QualityDimension = 'user' | 'group' | 'channel' | 'account'
-export interface CacheQualityRow {
-  id: number
-  total: number
-  tracked: number
-  decisions: number
-  hits: number
-  pairs: number
-  switches: number
-  before_read: number
-  before_input: number
-  after_read: number
-  after_input: number
-  uncached_cost: number
-}
-
-export async function cacheQuality(params: AdminUsageQueryParams, by: QualityDimension, signal: AbortSignal) {
-  const { data } = await apiClient.get<{ rows: CacheQualityRow[]; sample_limited: boolean }>('/admin/usage', {
-    params: { ...params, cache_quality_by: by }, signal
-  })
-  return data
-}
-
 export interface AdminUsageQueryParams extends UsageQueryParams {
-  scheduling_id?: string
   user_id?: number
   exact_total?: boolean
   billing_mode?: string

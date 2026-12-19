@@ -3050,7 +3050,6 @@ func TestOpenAIGatewayServiceRecordUsage_ServiceTierDowngradedByUpstreamResponse
 	usage := OpenAIUsage{InputTokens: 100, OutputTokens: 50}
 
 	err := svc.RecordUsage(context.Background(), &OpenAIRecordUsageInput{
-		SchedulingTrace: &SchedulingTrace{ID: "00112233445566778899aabb", Source: "header"},
 		Result: &OpenAIForwardResult{
 			RequestID:                   "resp_service_tier_downgraded",
 			ServiceTier:                 &serviceTier,
@@ -3068,9 +3067,6 @@ func TestOpenAIGatewayServiceRecordUsage_ServiceTierDowngradedByUpstreamResponse
 	require.NotNil(t, usageRepo.lastLog)
 	require.NotNil(t, usageRepo.lastLog.ServiceTier)
 	require.Equal(t, "default", *usageRepo.lastLog.ServiceTier, "usage log must record the tier actually billed")
-	require.NotNil(t, usageRepo.lastLog.SchedulingTrace)
-	require.Equal(t, "priority", usageRepo.lastLog.SchedulingTrace.SentTier)
-	require.Equal(t, "default", usageRepo.lastLog.SchedulingTrace.ObservedTier)
 
 	baseCost, calcErr := svc.billingService.CalculateCost("gpt-5.4", UsageTokens{InputTokens: 100, OutputTokens: 50}, 1.0)
 	require.NoError(t, calcErr)

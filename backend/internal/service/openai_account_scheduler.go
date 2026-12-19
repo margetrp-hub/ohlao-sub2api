@@ -73,7 +73,6 @@ type OpenAIAccountScheduleRequest struct {
 	Platform                string
 	SessionHash             string
 	StickyAccountID         int64
-	StickyLookupDone        bool
 	GuardianParentAccountID int64
 	StickyPreviousAccountID int64
 	StickyWeighted          bool
@@ -97,9 +96,6 @@ type OpenAIAccountScheduleRequest struct {
 }
 
 type OpenAIAccountScheduleDecision struct {
-	BoundAccountID      int64
-	StickyReason        string
-	PreserveBinding     bool
 	Layer               string
 	StickyPreviousHit   bool
 	StickySessionHit    bool
@@ -152,8 +148,6 @@ type openAIAccountLoadPlan struct {
 	topK                      int
 	loadSkew                  float64
 	includeOverflowFallback   bool
-	preferFastStart           bool
-	fastStartClass            fastStartClass
 }
 
 type openAIAccountLoadSelectionAttempt struct {
@@ -203,7 +197,6 @@ type openAIAccountRuntimeStats struct {
 type openAIAccountRuntimeStat struct {
 	errorRateEWMABits atomic.Uint64
 	ttftEWMABits      atomic.Uint64
-	fastStart         fastStartWindow
 }
 
 func newOpenAIAccountRuntimeStats() *openAIAccountRuntimeStats {
@@ -256,7 +249,7 @@ func (s *openAIAccountRuntimeStats) report(accountID int64, success bool, firstT
 	}
 	updateEWMAAtomic(&stat.errorRateEWMABits, errorSample, alpha)
 
-	if success && firstTokenMs != nil && *firstTokenMs > 0 {
+	if firstTokenMs != nil && *firstTokenMs > 0 {
 		ttft := float64(*firstTokenMs)
 		ttftBits := math.Float64bits(ttft)
 		for {
@@ -373,6 +366,7 @@ func (b *openAISelectionProbeBudget) wasAttempted(accountID int64) bool {
 
 type openAIStickyEscapeConfig struct {
 	enabled   bool
+	ttftMs    float64
 	errorRate float64
 }
 
@@ -449,8 +443,6 @@ func (s *defaultOpenAIAccountScheduler) Select(
 		req.RequirePrivacySet = true
 	}
 	ctx = withOpenAIImageSizeStickyAccount(withOpenAIImageSizeStickyAccount(ctx, req.StickyAccountID), req.StickyPreviousAccountID)
-	decision.BoundAccountID = req.StickyAccountID
-	decision.PreserveBinding = req.PreserveStickyBinding
 	start := time.Now()
 	// 命名返回值保证 defer 写入的耗时同时返回给调用方。
 	defer func() {
@@ -484,8 +476,7 @@ func (s *defaultOpenAIAccountScheduler) Select(
 	}
 
 	if !req.StickyWeighted {
-		selection, reason, err := s.selectBySessionHash(ctx, req)
-		decision.StickyReason = reason
+		selection, escapedSticky, err := s.selectBySessionHash(ctx, req)
 		if err != nil {
 			return nil, decision, err
 		}
@@ -496,8 +487,7 @@ func (s *defaultOpenAIAccountScheduler) Select(
 			decision.SelectedAccountType = selection.Account.Type
 			return selection, decision, nil
 		}
-		if reason == "error_rate" || reason == "concurrency_full" {
-			decision.PreserveBinding = true
+		if escapedSticky {
 			req.PreserveStickyBinding = true
 		}
 	}
@@ -528,31 +518,31 @@ func (s *defaultOpenAIAccountScheduler) Select(
 func (s *defaultOpenAIAccountScheduler) selectBySessionHash(
 	ctx context.Context,
 	req OpenAIAccountScheduleRequest,
-) (*AccountSelectionResult, string, error) {
+) (*AccountSelectionResult, bool, error) {
 	sessionHash := strings.TrimSpace(req.SessionHash)
 	if sessionHash == "" || s == nil || s.service == nil || s.service.cache == nil {
-		return nil, "", nil
+		return nil, false, nil
 	}
 
 	accountID := req.StickyAccountID
 	clearBinding := func() {
-		if !req.PreserveStickyBinding && !deferOpenAIBinding(ctx) {
+		if !req.PreserveStickyBinding {
 			_ = s.service.deleteStickySessionAccountID(ctx, req.GroupID, sessionHash)
 		}
 	}
-	if accountID <= 0 && !req.StickyLookupDone {
+	if accountID <= 0 {
 		var err error
 		accountID, err = s.service.getStickySessionAccountID(ctx, req.GroupID, sessionHash)
 		if err != nil || accountID <= 0 {
-			return nil, "", nil
+			return nil, false, nil
 		}
 	}
 	if accountID <= 0 {
-		return nil, "", nil
+		return nil, false, nil
 	}
 	if req.ExcludedIDs != nil {
 		if _, excluded := req.ExcludedIDs[accountID]; excluded {
-			return nil, "excluded", nil
+			return nil, false, nil
 		}
 	}
 	ctx = withOpenAIImageSizeStickyAccount(ctx, accountID)
@@ -560,48 +550,48 @@ func (s *defaultOpenAIAccountScheduler) selectBySessionHash(
 	account, err := s.service.getSchedulableAccount(ctx, accountID)
 	if err != nil || account == nil {
 		clearBinding()
-		return nil, "unavailable", nil
+		return nil, false, nil
 	}
 	// composite pool denied 平台：sticky 账号只是暂时排除——必须在
 	// shouldClearStickySession / recheck 等会 clearBinding 的分支之前跳过，
 	// 保留绑定回落其它候选。
 	if compositePoolPlatformDenied(ctx, account.Platform) {
-		return nil, "", nil
+		return nil, false, nil
 	}
 	if shouldClearStickySession(account, req.RequestedModel) || !openAISchedulingPlatformMatchesAccount(ctx, account, req.Platform) || !account.IsOpenAICompatible() || !account.IsSchedulable() {
 		clearBinding()
-		return nil, "unavailable", nil
+		return nil, false, nil
 	}
 	if !s.isAccountRequestCompatible(ctx, account, req) {
-		return nil, "incompatible", nil
+		return nil, false, nil
 	}
 	if !s.isAccountTransportCompatible(account, req.RequiredTransport) {
 		clearBinding()
-		return nil, "unavailable", nil
+		return nil, false, nil
 	}
 	account = s.service.recheckSelectedOpenAIAccountFromDB(ctx, account, req.GroupID, req.Platform, req.RequestedModel, req.RequireCompact, req.RequiredCapability)
 	if account == nil || !s.service.openAIAccountMatchesSchedulingGroup(account, req.GroupID) || !s.isAccountRequestCompatible(ctx, account, req) || !s.isAccountTransportCompatible(account, req.RequiredTransport) {
 		clearBinding()
-		return nil, "unavailable", nil
+		return nil, false, nil
 	}
 	// Free-tier soft gate: sticky session must not pin an over-quota free OAuth account.
 	// Admin QueryQuota / import probes do not use this path.
 	if account != nil && len(s.filterGrokFreeQuotaAccounts(ctx, []Account{*account})) == 0 {
 		clearBinding()
-		return nil, "unavailable", nil
+		return nil, false, nil
 	}
 	// Team+model cool: sticky must not pin a sibling under the same team 429 window.
 	now := time.Now()
 	upstreamModel := canonicalOpenAIAccountSchedulingModel(account, req.RequestedModel)
 	if account != nil && isGrokTeamModelRateLimited(account, upstreamModel, now) {
 		clearBinding()
-		return nil, "unavailable", nil
+		return nil, false, nil
 	}
 	if account != nil && isGrokModelQuotaBlocked(account.ID, upstreamModel, now) {
 		clearBinding()
-		return nil, "unavailable", nil
+		return nil, false, nil
 	}
-	escapeCfg := s.service.openAIStickyEscapeConfig(ctx)
+	escapeCfg := s.service.openAIStickyEscapeConfig()
 	if reason, errorRate, ttft, shouldEscape := s.shouldEscapeStickyAccount(accountID, escapeCfg); shouldEscape && !req.DisableStickyEscape {
 		slog.Info("sticky_escape_triggered",
 			"account_id", accountID,
@@ -609,21 +599,21 @@ func (s *defaultOpenAIAccountScheduler) selectBySessionHash(
 			"error_rate", errorRate,
 			"ttft", ttft,
 		)
-		return nil, reason, nil
+		return nil, true, nil
 	}
 	result, acquireErr := s.service.tryAcquireAccountSlot(ctx, accountID, account.Concurrency)
 	if acquireErr != nil && req.DisableStickyEscape {
-		return nil, "", acquireErr
+		return nil, false, acquireErr
 	}
 	if acquireErr == nil && result != nil && result.Acquired {
-		if !req.PreserveStickyBinding && !deferOpenAIBinding(ctx) {
+		if !req.PreserveStickyBinding {
 			_ = s.service.refreshStickySessionTTL(ctx, req.GroupID, sessionHash, s.service.openAIWSSessionStickyTTL())
 		}
 		return attachSelectionProfitGate(ctx, &AccountSelectionResult{
 			Account:     account,
 			Acquired:    true,
 			ReleaseFunc: result.ReleaseFunc,
-		}), "", nil
+		}), false, nil
 	}
 
 	cfg := s.service.schedulingConfig()
@@ -637,7 +627,7 @@ func (s *defaultOpenAIAccountScheduler) selectBySessionHash(
 				"error_rate", errorRate,
 				"ttft", ttft,
 			)
-			return nil, "concurrency_full", nil
+			return nil, true, nil
 		}
 		return attachSelectionProfitGate(ctx, &AccountSelectionResult{
 			Account: account,
@@ -647,9 +637,9 @@ func (s *defaultOpenAIAccountScheduler) selectBySessionHash(
 				Timeout:        cfg.StickySessionWaitTimeout,
 				MaxWaiting:     cfg.StickySessionMaxWaiting,
 			},
-		}), "", nil
+		}), false, nil
 	}
-	return nil, "", nil
+	return nil, false, nil
 }
 
 func openAIAccountSchedulingPriority(account *Account) int {
@@ -663,9 +653,10 @@ func (s *defaultOpenAIAccountScheduler) shouldEscapeStickyAccount(accountID int6
 	if !cfg.enabled || s == nil || s.stats == nil || accountID <= 0 {
 		return "", 0, 0, false
 	}
-	// A slow prefill is not evidence of failure. Keep warm sessions on their
-	// owner and use TTFT to rank unbound requests only.
-	errorRate, ttft, _ = s.stats.snapshot(accountID)
+	errorRate, ttft, hasTTFT := s.stats.snapshot(accountID)
+	if hasTTFT && ttft > cfg.ttftMs {
+		return "ttft", errorRate, ttft, true
+	}
 	if errorRate > cfg.errorRate {
 		return "error_rate", errorRate, ttft, true
 	}
@@ -964,12 +955,6 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAIAccountLoadPlan(
 	plan.loadSkew = calcLoadSkewByMoments(loadRateSum, loadRateSumSquares, len(candidates))
 
 	weights := s.service.openAIWSSchedulerWeightsForRequest(ctx)
-	fastStart, _ := ctx.Value(fastStartContextKey{}).(fastStartRequest)
-	class := fastStart.class
-	plan.fastStartClass = class
-	plan.preferFastStart = fastStart.promote && class.group == derefGroupID(req.GroupID) && class.model == req.RequestedModel && weights.TTFT > 0 &&
-		req.Platform == PlatformOpenAI && req.StickyAccountID == 0 && req.GuardianParentAccountID == 0 && !req.PreserveStickyBinding &&
-		req.StickyPreviousAccountID == 0 && req.PreviousResponseID == "" && len(req.ExcludedIDs) == 0 && !req.RequireCompact
 	now := time.Now()
 	upstreamCostFactors := map[int64]float64(nil)
 	if req.UseUpstreamTokenCost && weights.UpstreamCost > 0 {
@@ -1109,9 +1094,6 @@ func (s *defaultOpenAIAccountScheduler) buildOpenAISelectionOrder(
 		}
 		if len(primary) == 0 {
 			primary = buildOpenAIWeightedSelectionOrder(ranked, req)
-			if plan.preferFastStart {
-				s.stats.preferFastStart(primary, plan.fastStartClass, time.Now())
-			}
 		}
 		if !plan.includeOverflowFallback || groupTopK >= len(pool) {
 			return primary
@@ -2573,7 +2555,6 @@ func (s *OpenAIGatewayService) selectAccountWithSchedulerOnce(
 		Platform:                platform,
 		SessionHash:             sessionHash,
 		StickyAccountID:         stickyAccountID,
-		StickyLookupDone:        true,
 		GuardianParentAccountID: guardianParentAccountID,
 		StickyPreviousAccountID: stickyPreviousAccountID,
 		StickyWeighted:          stickyWeighted,
@@ -2732,22 +2713,33 @@ func (s *OpenAIGatewayService) openAIWSLBTopKForRequest(ctx context.Context) int
 	return base
 }
 
-func (s *OpenAIGatewayService) openAIStickyEscapeConfig(ctx context.Context) openAIStickyEscapeConfig {
+func (s *OpenAIGatewayService) openAIStickyEscapeConfig() openAIStickyEscapeConfig {
 	if s != nil && s.cfg != nil {
 		cfg := s.cfg.Gateway.OpenAIScheduler
 		enabled := cfg.StickyEscapeEnabled
-		if !enabled && cfg.StickyEscapeErrorRate == 0 {
+		if !enabled && cfg.StickyEscapeTTFTMs == 0 && cfg.StickyEscapeErrorRate == 0 {
 			enabled = true
 		}
+		ttftMs := float64(cfg.StickyEscapeTTFTMs)
+		if ttftMs <= 0 {
+			ttftMs = 15000
+		}
 		errorRate := cfg.StickyEscapeErrorRate
-		// Match the config loader's zero-value default, also for embedded configs.
-		if errorRate <= 0 || errorRate > 1 {
+		if errorRate < 0 || errorRate > 1 {
 			errorRate = 0.5
 		}
-		return openAIStickyEscapeConfig{enabled: enabled, errorRate: errorRate}
+		if errorRate == 0 && cfg.StickyEscapeTTFTMs == 0 && cfg.StickyEscapeErrorRate == 0 {
+			errorRate = 0.5
+		}
+		return openAIStickyEscapeConfig{
+			enabled:   enabled,
+			ttftMs:    ttftMs,
+			errorRate: errorRate,
+		}
 	}
 	return openAIStickyEscapeConfig{
 		enabled:   true,
+		ttftMs:    15000,
 		errorRate: 0.5,
 	}
 }
