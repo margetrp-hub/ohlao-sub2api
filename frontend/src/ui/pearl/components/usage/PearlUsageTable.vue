@@ -462,7 +462,7 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const copiedRequestId = ref<string | null>(null)
 const showAccountBilling = props.showAccountBilling
-const showAdminRouting = computed(() => props.showAdminRouting ?? props.showAccountBilling)
+const showAdminRouting = computed(() => props.showAdminRouting || props.showAccountBilling)
 const showUpstreamEndpoint = props.showUpstreamEndpoint
 const ipGeoBatchLoading = ref(false)
 

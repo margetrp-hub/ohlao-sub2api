@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
@@ -92,6 +93,10 @@ func (h *UsageHandler) List(c *gin.Context) {
 	}
 
 	if accountIDStr := c.Query("account_id"); accountIDStr != "" {
+		if adminaccess.RestrictedFromContext(c.Request.Context()) != nil {
+			response.Forbidden(c, "Full administrator access required")
+			return
+		}
 		id, err := strconv.ParseInt(accountIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid account_id")
@@ -258,6 +263,10 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	}
 
 	if accountIDStr := c.Query("account_id"); accountIDStr != "" {
+		if adminaccess.RestrictedFromContext(c.Request.Context()) != nil {
+			response.Forbidden(c, "Full administrator access required")
+			return
+		}
 		id, err := strconv.ParseInt(accountIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid account_id")

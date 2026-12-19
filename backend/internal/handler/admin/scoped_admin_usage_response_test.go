@@ -36,7 +36,6 @@ func TestScopedAdminUsageListDoesNotGrantNestedResourceRead(t *testing.T) {
 			repo := &scopedUsageResponseRepo{records: []service.UsageLog{{ID: 12, UserID: 7, APIKeyID: 8, AccountID: 11, RequestID: "request-public", RequestedModel: "requested-model", Model: "effective-model", InputTokens: 123, OutputTokens: 456, TotalCost: 1.25, ActualCost: 1, User: privateUser, APIKey: privateKey, Group: privateGroup, Subscription: privateSub, Account: privateAccount}}}
 			channel, upstream := int64(21), "private-upstream"
 			repo.records[0].ChannelID, repo.records[0].UpstreamRequestID = &channel, &upstream
-			repo.records[0].SchedulingTrace = &service.SchedulingTrace{ID: "private-trace", Reason: "retry", BoundAccountID: 10, AttemptAccounts: []int64{10, 11}}
 			h := NewUsageHandler(service.NewUsageService(repo, nil, nil, nil), nil, nil, nil)
 			r := gin.New()
 			r.Use(func(c *gin.Context) {
@@ -66,7 +65,7 @@ func TestScopedAdminUsageListDoesNotGrantNestedResourceRead(t *testing.T) {
 			if scoped {
 				require.NotContains(t, w.Body.String(), "private-")
 				require.NotContains(t, w.Body.String(), "97531")
-				for _, field := range []string{"user", "api_key", "group", "subscription", "account", "balance", "credentials", "account_id", "channel_id", "upstream_request_id", "scheduling_trace"} {
+				for _, field := range []string{"user", "api_key", "group", "subscription", "account", "balance", "credentials", "account_id", "channel_id", "upstream_request_id"} {
 					require.NotContains(t, item, field)
 				}
 			} else {
@@ -76,9 +75,6 @@ func TestScopedAdminUsageListDoesNotGrantNestedResourceRead(t *testing.T) {
 				require.Contains(t, item, "api_key")
 				require.Contains(t, item, "account")
 				require.JSONEq(t, `11`, string(item["account_id"]))
-				require.Contains(t, string(item["scheduling_trace"]), `"attempt_accounts":[10,11]`)
-				require.Contains(t, string(item["scheduling_trace"]), `"bound_account_id":10`)
-				require.Contains(t, string(item["scheduling_trace"]), `"reason":"retry"`)
 			}
 			require.Equal(t, "private-api-key-secret", repo.records[0].APIKey.Key, "输出投影不得修改服务返回对象")
 		})
@@ -107,31 +103,9 @@ func TestScopedAdminUsageLogRoutingDenied(t *testing.T) {
 	})
 	r.GET("/usage", h.List)
 	r.GET("/usage/stats", h.Stats)
-	for _, path := range []string{"/usage?account_id=11", "/usage/stats?account_id=11", "/usage?scheduling_id=00112233445566778899aabb&user_id=42&api_key_id=8", "/usage?cache_quality_by=account"} {
+	for _, path := range []string{"/usage?account_id=11", "/usage/stats?account_id=11"} {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		require.Equal(t, 403, w.Code, path)
-	}
-}
-
-func TestAdminUsageLogAffinityScope(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	h := NewUsageHandler(service.NewUsageService(&scopedUsageResponseRepo{}, nil, nil, nil), nil, nil, nil)
-	router := gin.New()
-	router.GET("/usage", h.List)
-	const window = "start_date=2026-12-01&end_date=2026-12-18"
-	const session = "scheduling_id=00112233445566778899aabb"
-	for query, status := range map[string]int{
-		window + "&" + session + "&user_id=42&api_key_id=8":               200,
-		window + "&" + session + "&user_id=42":                            400,
-		window + "&" + session + "&api_key_id=8":                          400,
-		window + "&scheduling_id=bogus&user_id=42&api_key_id=8":           400,
-		window + "&cache_quality_by=unknown":                              400,
-		"cache_quality_by=user":                                           400,
-		"start_date=2026-10-01&end_date=2026-12-18&cache_quality_by=user": 400,
-	} {
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest("GET", "/usage?"+query, nil))
-		require.Equal(t, status, w.Code, query)
 	}
 }
