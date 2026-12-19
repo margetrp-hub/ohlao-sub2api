@@ -16,19 +16,19 @@
         {{ ipGeoBatchLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
       </button>
     </div>
-    <div class="overflow-auto">
-      <DataTable
-        :columns="columns"
-        :data="data"
-        :loading="loading"
-        :refreshing="refreshing"
-        :error="error"
-        @retry="$emit('retry')"
-        :server-side-sort="serverSideSort"
-        :default-sort-key="defaultSortKey"
-        :default-sort-order="defaultSortOrder"
-        @sort="(key, order) => $emit('sort', key, order)"
-      >
+    <DataTable
+      :columns="columns"
+      :data="data"
+      :loading="loading"
+      :refreshing="refreshing"
+      :error="error"
+      :estimate-row-height="88"
+      @retry="$emit('retry')"
+      :server-side-sort="serverSideSort"
+      :default-sort-key="defaultSortKey"
+      :default-sort-order="defaultSortOrder"
+      @sort="(key, order) => $emit('sort', key, order)"
+    >
         <template #cell-user="{ row }">
           <div class="text-sm">
             <button
@@ -377,8 +377,7 @@
         </template>
 
         <template #empty><EmptyState :message="t('usage.noRecords')" /></template>
-      </DataTable>
-    </div>
+    </DataTable>
   </div>
 
 </template>

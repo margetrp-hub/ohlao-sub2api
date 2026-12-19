@@ -376,16 +376,14 @@ func (s *DashboardAggregationService) maybeCleanupRetention(ctx context.Context,
 	dailyCutoff := now.AddDate(0, 0, -s.cfg.Retention.DailyDays)
 	// usage_logs 按服务端配置时区整日保留，与分组日桶的日界对齐。
 	usageCutoff := GroupUsageTodayStart(now.AddDate(0, 0, -usageDays))
-	dedupDays := s.cfg.Retention.UsageBillingDedupDays
-	if dedupDays <= 0 {
-		dedupDays = 365
+	// CleanupUsageBillingDedup 仅将热表 usage_billing_dedup 归档迁入 usage_billing_dedup_archive
+	// （计费结算与防重同时查热表与 _archive，不丢失防重语义）；热表默认保留 14 天且不依赖 usageDays > 0。
+	const defaultUsageBillingDedupHotDays = 14
+	dedupHotDays := defaultUsageBillingDedupHotDays
+	if s.cfg.Retention.UsageBillingDedupDays > 0 && s.cfg.Retention.UsageBillingDedupDays < dedupHotDays {
+		dedupHotDays = s.cfg.Retention.UsageBillingDedupDays
 	}
-	dedupDays = max(dedupDays, usageDays)
-	// 计费去重记录的保留不短于 usage_logs。
-	dedupCutoff := now.AddDate(0, 0, -dedupDays)
-	if usageDays > 0 && dedupCutoff.After(usageCutoff) {
-		dedupCutoff = usageCutoff
-	}
+	dedupCutoff := GroupUsageTodayStart(now.AddDate(0, 0, -dedupHotDays))
 
 	var aggErr, usageErr, dedupErr error
 	if s.cfg.Enabled {
@@ -400,9 +398,7 @@ func (s *DashboardAggregationService) maybeCleanupRetention(ctx context.Context,
 	if usageErr != nil {
 		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] usage_logs 保留清理失败: %v", usageErr)
 	}
-	if usageDays > 0 {
-		dedupErr = s.repo.CleanupUsageBillingDedup(ctx, dedupCutoff)
-	}
+	dedupErr = s.repo.CleanupUsageBillingDedup(ctx, dedupCutoff)
 	if dedupErr != nil {
 		logger.LegacyPrintf("service.dashboard_aggregation", "[DashboardAggregation] usage_billing_dedup 保留清理失败: %v", dedupErr)
 	}

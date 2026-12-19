@@ -108,6 +108,8 @@ function preloadAuthEntry(): Plugin {
           [...collect('/src/ui/pearl/components/header/PearlAuthLayout.vue'), ...collect('/src/views/auth/'+name+'View.vue')]
         ]))
         const publicRoutes: Record<string, string[]> = {
+          '/': collect('/src/views/HomeView.vue'),
+          '/home': collect('/src/views/HomeView.vue'),
           '/docs': collect('/src/ui/public/PublicDocs.vue'),
           '/catalog': collect('/src/views/ModelPlazaView.vue'),
           '/model-plaza': collect('/src/views/ModelPlazaView.vue'),
@@ -171,9 +173,8 @@ export default defineConfig(({ mode }) => {
          * 分离第三方库并按功能合并应用代码，避免循环依赖
          */
         manualChunks(id: string) {
+          id = id.replace(/\\/g, '/')
           if (id.includes('node_modules')) {
-            // Keep the optional companion renderer out of the initial vendor payload.
-            if (id.includes('/three/')) return 'vendor-three'
             // Match package boundaries: /vue/ also matches @floating-ui/vue and
             // @lucide/vue, pulling UI dependencies back into the runtime chunk.
             if (

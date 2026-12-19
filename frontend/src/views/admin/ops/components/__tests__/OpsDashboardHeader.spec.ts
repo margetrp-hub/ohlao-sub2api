@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import OpsDashboardHeader from '../OpsDashboardHeader.vue'
+import OpsDashboardHeader from '@/ui/pearl/components/ops/PearlOpsOverview.vue'
 import type { OpsDashboardOverview } from '@/api/admin/ops'
 
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))

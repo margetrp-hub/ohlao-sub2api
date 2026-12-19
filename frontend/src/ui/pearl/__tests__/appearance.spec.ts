@@ -39,6 +39,7 @@ describe('Pearl interactive appearance transitions', () => {
     const originalInput = input.element
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
+    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-swatch-dot')).toHaveLength(6))
     expect(document.querySelector('.pearl-materials')).toBeNull()
     expect(document.querySelector('[role="tablist"]')).toBeNull()
     const swatches = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-swatch-dot')]

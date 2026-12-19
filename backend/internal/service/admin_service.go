@@ -737,6 +737,8 @@ type adminServiceImpl struct {
 	channelCacheInvalidator ChannelCacheInvalidator
 	// 主站分组调价/状态变更后联动分站定价缓存与固定价自动顺延
 	subsiteGroupHook SubsiteMainGroupUpdateHook
+	// 分组/账号模型映射或白名单变更后联动失效网关可用模型缓存与模型广场快照缓存
+	modelCatalogCacheInvalidator func(groupID *int64, platform string)
 }
 
 // SubsiteMainGroupUpdateHook 监听主站分组调价与状态变更，联动失效分站定价缓存并触发自动顺延保护。
@@ -747,6 +749,18 @@ type SubsiteMainGroupUpdateHook interface {
 func (s *adminServiceImpl) SetSubsiteGroupUpdateHook(hook SubsiteMainGroupUpdateHook) {
 	if s != nil {
 		s.subsiteGroupHook = hook
+	}
+}
+
+func (s *adminServiceImpl) SetModelCatalogCacheInvalidator(fn func(groupID *int64, platform string)) {
+	if s != nil {
+		s.modelCatalogCacheInvalidator = fn
+	}
+}
+
+func (s *adminServiceImpl) invalidateModelCatalogCaches(groupID *int64, platform string) {
+	if s != nil && s.modelCatalogCacheInvalidator != nil {
+		s.modelCatalogCacheInvalidator(groupID, platform)
 	}
 }
 
@@ -769,6 +783,7 @@ func (s *adminServiceImpl) invalidateOpenAIVideoOptInCache() {
 	if invalidator, ok := s.runtimeBlocker.(openAIVideoOptInCacheInvalidator); ok && invalidator != nil {
 		invalidator.InvalidateVideoOptInCache()
 	}
+	s.invalidateModelCatalogCaches(nil, "")
 }
 
 type adminRechargeAffiliateAccruer interface {

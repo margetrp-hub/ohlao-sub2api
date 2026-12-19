@@ -39,6 +39,11 @@ func (s *adminServiceImpl) ScopedAdminUpdateGroupModels(ctx context.Context, id 
 	if s.authCacheInvalidator != nil {
 		s.authCacheInvalidator.InvalidateAuthCacheByGroupID(ctx, id)
 	}
+	if updated != nil {
+		s.invalidateModelCatalogCaches(&id, updated.Platform)
+	} else {
+		s.invalidateModelCatalogCaches(&id, "")
+	}
 	return updated, nil
 }
 

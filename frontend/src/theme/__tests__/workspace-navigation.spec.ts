@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { activeWorkspaceItem, customWorkspace, filterWorkspaceGroups, groupWorkspaceItems, isEmbeddedGameMenu, pearlNavigationGroups, resolveBackupRechargeLinks, workspaceForPath, workspaceRouteKey, type WorkspaceNavItem } from '../workspace-navigation'
-import { resolveCompanionIntent } from '../companion'
 
 const item = (path: string, label = path): WorkspaceNavItem => ({ path, label, icon: null })
 describe('workspace destinations', () => {
@@ -93,11 +92,6 @@ describe('workspace destinations', () => {
     expect(filterWorkspaceGroups(groups, ' api keys ').flatMap(group => group.items)).toEqual([item('/keys', 'API Keys')])
     expect(filterWorkspaceGroups(groups, '订阅')).toHaveLength(1)
     expect(filterWorkspaceGroups(groups, 'unavailable')).toEqual([])
-  })
-})
-describe('station assistant intents', () => {
-  it.each([['查今日用量', 'usage'], ['Check API keys', 'keys'], ['查余额', 'balance'], ['show today tokens', 'usage'], ['monkey', 'help'], ['weather', 'help']])('routes %s to %s', (query, intent) => {
-    expect(resolveCompanionIntent(query)).toBe(intent)
   })
 })
 

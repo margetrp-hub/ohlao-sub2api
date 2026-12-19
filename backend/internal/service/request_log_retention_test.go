@@ -23,10 +23,10 @@ func TestRequestLogRetention_RuntimePolicy(t *testing.T) {
 	}{
 		{"legacy uses deployment", `{"retention_days":30}`, true, 90, true},
 		{"short window", `{"request_retention_days":7}`, true, 7, true},
-		{"long window extends dedup", `{"request_retention_days":730}`, true, 730, true},
-		{"forever skips request and dedup deletion", `{"request_retention_days":0}`, true, 0, false},
+		{"long window keeps 14d hot dedup archive", `{"request_retention_days":730}`, true, 730, true},
+		{"forever skips request deletion while archiving hot dedup", `{"request_retention_days":0}`, true, 0, false},
 		{"works without aggregation", `{"request_retention_days":14}`, false, 14, true},
-		{"legacy disabled stays disabled", `{"retention_days":30}`, false, 0, false},
+		{"legacy disabled skips request deletion while archiving hot dedup", `{"retention_days":30}`, false, 0, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			settings := newRuntimeSettingRepoStub()
@@ -39,18 +39,15 @@ func TestRequestLogRetention_RuntimePolicy(t *testing.T) {
 			svc.settingRepo = settings
 			now := time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC)
 			svc.maybeCleanupRetention(context.Background(), now)
+			wantDedupCutoff := GroupUsageTodayStart(now.AddDate(0, 0, -14))
+			require.Equal(t, 1, repo.cleanupDedupCalls)
+			require.Equal(t, wantDedupCutoff, repo.cleanupDedupCutoff)
 			if tt.wantCleanup {
 				require.Equal(t, 1, repo.cleanupUsageCalls)
 				wantUsageCutoff := GroupUsageTodayStart(now.AddDate(0, 0, -tt.wantDays))
-				wantDedupCutoff := now.AddDate(0, 0, -max(365, tt.wantDays))
-				if wantDedupCutoff.After(wantUsageCutoff) {
-					wantDedupCutoff = wantUsageCutoff
-				}
 				require.Equal(t, wantUsageCutoff, repo.cleanupUsageCutoff)
-				require.Equal(t, wantDedupCutoff, repo.cleanupDedupCutoff)
 			} else {
 				require.Zero(t, repo.cleanupUsageCalls)
-				require.Zero(t, repo.cleanupDedupCalls)
 			}
 			if !tt.enabled {
 				require.Zero(t, repo.cleanupAggregateCalls)
@@ -124,9 +121,9 @@ func TestRequestLogRetention_CutoffAlignsToConfiguredDayStart(t *testing.T) {
 		dedupDays int
 		wantDedup time.Time
 	}{
-		// 2026-09-15 20:00 +08 往前 90 天是 2026-06-17 20:00 +08，对齐到 2026-06-17 00:00 +08。
-		{"dedup longer than usage", 365, time.Date(2025, 9, 15, 12, 0, 0, 0, time.UTC)},
-		{"dedup equal to usage keeps whole days", 90, time.Date(2026, 6, 16, 16, 0, 0, 0, time.UTC)},
+		// 热表归档上限固定 14 天对齐日界：2026-09-15 20:00 +08 往前 14 天对齐到 2026-09-01 00:00 +08 (2026-08-31 16:00 UTC)。
+		{"default 365 caps hot archive at 14d day start", 365, time.Date(2026, 8, 31, 16, 0, 0, 0, time.UTC)},
+		{"explicit shorter hot window aligns to day start", 7, time.Date(2026, 9, 7, 16, 0, 0, 0, time.UTC)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &dashboardAggregationRepoTestStub{}

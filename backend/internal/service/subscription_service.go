@@ -2,11 +2,13 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"math/rand/v2"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -57,6 +59,11 @@ type SubscriptionService struct {
 
 	maintenanceQueue *SubscriptionMaintenanceQueue
 	now              func() time.Time
+
+	subInvalidationStart  sync.Once
+	subInvalidationStop   sync.Once
+	subInvalidationCancel context.CancelFunc
+	subInvalidationWG     sync.WaitGroup
 }
 
 // NewSubscriptionService 创建订阅服务
@@ -85,11 +92,12 @@ func (s *SubscriptionService) initMaintenanceQueue(cfg *config.Config) {
 	s.maintenanceQueue = NewSubscriptionMaintenanceQueue(mc.WorkerCount, mc.QueueSize)
 }
 
-// Stop stops the maintenance worker pool.
+// Stop stops the maintenance worker pool and background cache invalidation subscriber.
 func (s *SubscriptionService) Stop() {
 	if s == nil {
 		return
 	}
+	s.StopSubCacheInvalidationSubscriber()
 	if s.maintenanceQueue != nil {
 		s.maintenanceQueue.Stop()
 	}
@@ -161,16 +169,86 @@ func (s *SubscriptionService) invalidateSubCacheKeySync(key string) {
 	s.subCacheL1.Wait()
 }
 
-// StartSubCacheInvalidationSubscriber 启动跨实例订阅 L1 缓存失效订阅。
-func (s *SubscriptionService) StartSubCacheInvalidationSubscriber(ctx context.Context) {
-	if s.billingCacheService == nil || s.subCacheL1 == nil {
+func (s *SubscriptionService) clearSubCacheSync() {
+	if s == nil || s.subCacheL1 == nil {
 		return
 	}
-	if err := s.billingCacheService.SubscribeSubscriptionCacheInvalidation(ctx, func(cacheKey string) {
-		s.invalidateSubCacheKeySync(cacheKey)
-	}); err != nil {
-		log.Printf("Warning: failed to start subscription cache invalidation subscriber: %v", err)
+	s.subCacheL1.Clear()
+	s.subCacheL1.Wait()
+}
+
+const (
+	subCacheInvalidationRetryBase = time.Second
+	subCacheInvalidationRetryMax  = 30 * time.Second
+)
+
+// StartSubCacheInvalidationSubscriber 启动跨实例订阅 L1 缓存失效订阅（带退避重连与重连清缓存）。
+func (s *SubscriptionService) StartSubCacheInvalidationSubscriber(ctx context.Context) {
+	if s == nil || s.subCacheL1 == nil || !s.billingCacheService.CanSubscribeSubscriptionCacheInvalidation() {
+		return
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	s.subInvalidationStart.Do(func() {
+		runCtx, cancel := context.WithCancel(ctx)
+		s.subInvalidationCancel = cancel
+		s.subInvalidationWG.Add(1)
+		go func() {
+			defer s.subInvalidationWG.Done()
+			backoff := subCacheInvalidationRetryBase
+			hadFailure := false
+			for {
+				if runCtx.Err() != nil {
+					return
+				}
+				if hadFailure {
+					s.clearSubCacheSync()
+				}
+				startedAt := time.Now()
+				err := s.billingCacheService.SubscribeSubscriptionCacheInvalidation(runCtx, func(cacheKey string) {
+					if cacheKey == "" {
+						s.clearSubCacheSync()
+						return
+					}
+					s.invalidateSubCacheKeySync(cacheKey)
+				})
+				if runCtx.Err() != nil || errors.Is(err, context.Canceled) {
+					return
+				}
+				hadFailure = true
+				s.clearSubCacheSync()
+				if time.Since(startedAt) >= 10*time.Second {
+					backoff = subCacheInvalidationRetryBase
+				}
+				log.Printf("Warning: subscription cache invalidation subscriber disconnected (retrying in %s): %v", backoff, err)
+				timer := time.NewTimer(backoff)
+				select {
+				case <-runCtx.Done():
+					timer.Stop()
+					return
+				case <-timer.C:
+				}
+				backoff *= 2
+				if backoff > subCacheInvalidationRetryMax {
+					backoff = subCacheInvalidationRetryMax
+				}
+			}
+		}()
+	})
+}
+
+// StopSubCacheInvalidationSubscriber 停止订阅 L1 缓存失效后台订阅协程并等待退出。
+func (s *SubscriptionService) StopSubCacheInvalidationSubscriber() {
+	if s == nil {
+		return
+	}
+	s.subInvalidationStop.Do(func() {
+		if s.subInvalidationCancel != nil {
+			s.subInvalidationCancel()
+		}
+		s.subInvalidationWG.Wait()
+	})
 }
 
 func (s *SubscriptionService) invalidateSubscriptionCaches(userID, groupID int64) error {

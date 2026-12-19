@@ -182,10 +182,6 @@ func (r *paymentFulfillmentAffiliateRepoStub) ListAffiliateInviteRecords(context
 	panic("unexpected ListAffiliateInviteRecords call")
 }
 
-func (r *paymentFulfillmentAffiliateRepoStub) ListAffiliateRebateRecords(context.Context, AffiliateRecordFilter) ([]AffiliateRebateRecord, int64, error) {
-	panic("unexpected ListAffiliateRebateRecords call")
-}
-
 func (r *paymentFulfillmentAffiliateRepoStub) ListAffiliateRebatePage(context.Context, AffiliateRecordFilter) (*AffiliateRebatePage, error) {
 	panic("unexpected ListAffiliateRebatePage call")
 }

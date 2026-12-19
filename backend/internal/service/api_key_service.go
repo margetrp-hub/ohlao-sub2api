@@ -21,7 +21,6 @@ import (
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/dgraph-io/ristretto"
 	"golang.org/x/sync/singleflight"
 )
@@ -194,9 +193,6 @@ type APIKeyCache interface {
 	GetCreateAttemptCount(ctx context.Context, userID int64) (int, error)
 	IncrementCreateAttemptCount(ctx context.Context, userID int64) error
 	IncrementCreateCount(ctx context.Context, userID int64, window time.Duration) (int64, error)
-
-	IncrementDailyUsage(ctx context.Context, apiKey string) error
-	SetDailyUsageExpiry(ctx context.Context, apiKey string, ttl time.Duration) error
 
 	GetAuthCache(ctx context.Context, key string) (*APIKeyAuthCacheEntry, error)
 	SetAuthCache(ctx context.Context, key string, entry *APIKeyAuthCacheEntry, ttl time.Duration) error
@@ -1257,20 +1253,6 @@ func (s *APIKeyService) TouchLastUsed(ctx context.Context, keyID int64) error {
 		return nil, nil
 	})
 	return err
-}
-
-// IncrementUsage 增加API Key使用次数（可选：用于统计）
-func (s *APIKeyService) IncrementUsage(ctx context.Context, keyID int64) error {
-	// 使用Redis计数器
-	if s.cache != nil {
-		cacheKey := fmt.Sprintf("apikey:usage:%d:%s", keyID, timezone.Now().Format("2006-01-02"))
-		if err := s.cache.IncrementDailyUsage(ctx, cacheKey); err != nil {
-			return fmt.Errorf("increment usage: %w", err)
-		}
-		// 设置24小时过期
-		_ = s.cache.SetDailyUsageExpiry(ctx, cacheKey, 24*time.Hour)
-	}
-	return nil
 }
 
 // BillingGroupInfo contains the display text for the group bound to an API key.

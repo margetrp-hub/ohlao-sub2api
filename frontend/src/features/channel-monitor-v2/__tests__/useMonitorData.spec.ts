@@ -23,8 +23,8 @@ beforeEach(() => {
   api.getMatrix.mockResolvedValue({ items: [] })
 })
 afterEach(() => { wrapper?.unmount(); vi.useRealTimers(); vi.restoreAllMocks() })
-async function open(enabled = ref(true)) {
-  wrapper = mount(defineComponent({ setup() { data = useMonitorData(enabled); return () => null } }))
+async function open(enabled = ref(true), viewMode = ref<'cards' | 'matrix'>('matrix')) {
+  wrapper = mount(defineComponent({ setup() { data = useMonitorData(enabled, viewMode); return () => null } }))
   await flushPromises()
 }
 function visibility(value: boolean) { hidden = value; document.dispatchEvent(new Event('visibilitychange')) }
@@ -97,5 +97,19 @@ describe('monitor route data lifecycle', () => {
     expect(api.getSnapshot).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(1)
     expect(api.getSnapshot).toHaveBeenCalledTimes(3)
+  })
+  it('skips matrix requests in cards view and fetches matrix on switch', async () => {
+    const viewMode = ref<'cards' | 'matrix'>('cards')
+    await open(ref(true), viewMode)
+    expect(api.getSnapshot).toHaveBeenCalledTimes(1)
+    expect(api.getDimensions).toHaveBeenCalledTimes(1)
+    expect(api.getMatrix).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(api.getSnapshot).toHaveBeenCalledTimes(2)
+    expect(api.getDimensions).toHaveBeenCalledTimes(1)
+    expect(api.getMatrix).not.toHaveBeenCalled()
+    viewMode.value = 'matrix'
+    await flushPromises()
+    expect(api.getMatrix).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, getCurrentInstance, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { Monitor, Moon, Palette, Sun } from '@lucide/vue'
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui'
-import {
-  UiAppearancePicker,
-  type AppearanceBundleOption,
-} from '@ai-design-system/ui/core'
+import type { AppearanceBundleOption } from '@ai-design-system/tokens/appearance-presets'
 import { useAppStore } from '@/stores/app'
+
+const UiAppearancePicker = defineAsyncComponent(() =>
+  import('@ai-design-system/ui/core').then((m) => m.UiAppearancePicker),
+)
 import {
   pearlPalette,
   pearlDesign,

@@ -27,9 +27,6 @@ func (c StubConcurrencyCache) AcquireAccountSlot(_ context.Context, _ int64, _ i
 func (c StubConcurrencyCache) ReleaseAccountSlot(_ context.Context, _ int64, _ string) error {
 	return nil
 }
-func (c StubConcurrencyCache) GetAccountConcurrency(_ context.Context, _ int64) (int, error) {
-	return 0, nil
-}
 func (c StubConcurrencyCache) IncrementAccountWaitCount(_ context.Context, _ int64, _ int) (bool, error) {
 	return true, nil
 }
@@ -44,9 +41,6 @@ func (c StubConcurrencyCache) AcquireUserSlot(_ context.Context, _ int64, _ int,
 }
 func (c StubConcurrencyCache) ReleaseUserSlot(_ context.Context, _ int64, _ string) error {
 	return nil
-}
-func (c StubConcurrencyCache) GetUserConcurrency(_ context.Context, _ int64) (int, error) {
-	return 0, nil
 }
 func (c StubConcurrencyCache) IncrementWaitCount(_ context.Context, _ int64, _ int) (bool, error) {
 	return true, nil
@@ -72,9 +66,6 @@ func (c StubConcurrencyCache) GetAccountConcurrencyBatch(_ context.Context, acco
 		result[id] = 0
 	}
 	return result, nil
-}
-func (c StubConcurrencyCache) CleanupExpiredAccountSlots(_ context.Context, _ int64) error {
-	return nil
 }
 func (c StubConcurrencyCache) CleanupExpiredAccountSlotKeys(_ context.Context) error {
 	return nil
@@ -136,20 +127,11 @@ type StubSessionLimitCache struct{}
 func (c StubSessionLimitCache) RegisterSession(_ context.Context, _ int64, _ string, _ int, _ time.Duration) (bool, error) {
 	return true, nil
 }
-func (c StubSessionLimitCache) RefreshSession(_ context.Context, _ int64, _ string, _ time.Duration) error {
-	return nil
-}
 func (c StubSessionLimitCache) UnregisterSession(_ context.Context, _ int64, _ string) error {
 	return nil
 }
-func (c StubSessionLimitCache) GetActiveSessionCount(_ context.Context, _ int64) (int, error) {
-	return 0, nil
-}
 func (c StubSessionLimitCache) GetActiveSessionCountBatch(_ context.Context, _ []int64, _ map[int64]time.Duration) (map[int64]int, error) {
 	return nil, nil
-}
-func (c StubSessionLimitCache) IsSessionActive(_ context.Context, _ int64, _ string) (bool, error) {
-	return false, nil
 }
 func (c StubSessionLimitCache) GetWindowCost(_ context.Context, _ int64) (float64, bool, error) {
 	return 0, false, nil

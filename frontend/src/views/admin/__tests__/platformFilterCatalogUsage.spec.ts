@@ -20,12 +20,9 @@ describe('admin platform filters', () => {
   })
 
   it('uses the concrete platform catalog wherever concrete platforms are selected', () => {
-    expect(readSource('src/views/admin/ops/components/OpsDashboardHeader.vue'))
-      .toContain("export { default } from '@/ui/pearl/components/ops/PearlOpsOverview.vue'")
     for (const path of [
       'src/components/admin/account/AccountTableFilters.vue',
       'src/components/admin/ErrorPassthroughRulesModal.vue',
-      // OpsDashboardHeader.vue 现为兼容转导出，实际平台筛选在 PearlOpsOverview.vue
       'src/ui/pearl/components/ops/PearlOpsOverview.vue'
     ]) {
       const source = readSource(path)

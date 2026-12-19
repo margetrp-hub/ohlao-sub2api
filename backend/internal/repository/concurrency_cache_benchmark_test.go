@@ -48,9 +48,10 @@ func BenchmarkAccountConcurrency(b *testing.B) {
 			}
 			b.StartTimer()
 
+			accountIDs := []int64{accountID}
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
-				if _, err := cache.GetAccountConcurrency(ctx, accountID); err != nil {
+				if _, err := cache.GetAccountConcurrencyBatch(ctx, accountIDs); err != nil {
 					b.Fatalf("获取并发数量失败: %v", err)
 				}
 			}

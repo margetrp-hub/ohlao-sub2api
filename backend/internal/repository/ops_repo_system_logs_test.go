@@ -44,8 +44,23 @@ func TestBuildOpsSystemLogsWhere_WithClientRequestIDAndUserID(t *testing.T) {
 	if !contains(where, "l.host = $") {
 		t.Fatalf("where should include host condition: %s", where)
 	}
-	if !contains(where, "COALESCE(l.client_request_id,'') = $") {
-		t.Fatalf("where should include client_request_id condition: %s", where)
+	if !contains(where, "l.component = $") {
+		t.Fatalf("where should include index-friendly component condition: %s", where)
+	}
+	if !contains(where, "l.request_id = $") {
+		t.Fatalf("where should include index-friendly request_id condition: %s", where)
+	}
+	if !contains(where, "l.client_request_id = $") {
+		t.Fatalf("where should include index-friendly client_request_id condition: %s", where)
+	}
+	if !contains(where, "l.platform = $") {
+		t.Fatalf("where should include index-friendly platform condition: %s", where)
+	}
+	if !contains(where, "l.model = $") {
+		t.Fatalf("where should include index-friendly model condition: %s", where)
+	}
+	if contains(where, "COALESCE(l.client_request_id,'') =") || contains(where, "COALESCE(l.request_id,'') =") {
+		t.Fatalf("exact request_id/client_request_id filters must not wrap column in COALESCE: %s", where)
 	}
 	if !contains(where, "l.user_id = $") {
 		t.Fatalf("where should include user_id condition: %s", where)
@@ -88,8 +103,8 @@ func TestBuildOpsSystemLogsCleanupWhere_WithClientRequestIDAndUserID(t *testing.
 	if !contains(where, "l.host = $") {
 		t.Fatalf("where should include host condition: %s", where)
 	}
-	if !contains(where, "COALESCE(l.client_request_id,'') = $") {
-		t.Fatalf("where should include client_request_id condition: %s", where)
+	if !contains(where, "l.client_request_id = $") {
+		t.Fatalf("where should include index-friendly client_request_id condition: %s", where)
 	}
 	if !contains(where, "l.user_id = $") {
 		t.Fatalf("where should include user_id condition: %s", where)

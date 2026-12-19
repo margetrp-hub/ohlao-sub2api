@@ -234,10 +234,6 @@ func (h *ConcurrencyHelper) TryAcquireUserSlot(ctx context.Context, userID int64
 	return result.ReleaseFunc, true, nil
 }
 
-func (h *ConcurrencyHelper) TryAcquireUserSlotForAPIKey(ctx context.Context, userID int64, maxConcurrency int, apiKeyID int64) (func(), bool, error) {
-	return h.TryAcquireUserSlotForAPIKeyWithLimit(ctx, userID, maxConcurrency, apiKeyID, 0)
-}
-
 func (h *ConcurrencyHelper) TryAcquireUserSlotForAPIKeyWithLimit(ctx context.Context, userID int64, maxConcurrency int, apiKeyID int64, apiKeyMaxConcurrency int) (func(), bool, error) {
 	releaseFunc, acquired, err := h.TryAcquireUserSlot(ctx, userID, maxConcurrency)
 	if err != nil || !acquired {

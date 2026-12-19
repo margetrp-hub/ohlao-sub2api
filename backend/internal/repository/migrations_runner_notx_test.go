@@ -7,8 +7,23 @@ import (
 	"testing/fstest"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/Wei-Shaw/sub2api/migrations"
 	"github.com/stretchr/testify/require"
 )
+
+func TestValidateMigrationExecutionMode_Embedded283And284(t *testing.T) {
+	raw283, err := migrations.FS.ReadFile("283_ohlao_perf_and_index_cleanup_notx.sql")
+	require.NoError(t, err)
+	nonTx283, err := validateMigrationExecutionMode("283_ohlao_perf_and_index_cleanup_notx.sql", string(raw283))
+	require.NoError(t, err)
+	require.True(t, nonTx283)
+
+	raw284, err := migrations.FS.ReadFile("284_ohlao_usage_analytics_pushdown.sql")
+	require.NoError(t, err)
+	nonTx284, err := validateMigrationExecutionMode("284_ohlao_usage_analytics_pushdown.sql", string(raw284))
+	require.NoError(t, err)
+	require.False(t, nonTx284)
+}
 
 func TestValidateMigrationExecutionMode(t *testing.T) {
 	t.Run("事务迁移包含CONCURRENTLY会被拒绝", func(t *testing.T) {

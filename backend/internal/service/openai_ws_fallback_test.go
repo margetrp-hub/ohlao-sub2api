@@ -219,22 +219,6 @@ func TestOpsUpstreamWSProxyAttributionNeverReportsDirect(t *testing.T) {
 	require.Equal(t, "ws-proxy", name)
 }
 
-func TestOpenAIWSFallbackCooling(t *testing.T) {
-	svc := &OpenAIGatewayService{cfg: &config.Config{}}
-	svc.cfg.Gateway.OpenAIWS.FallbackCooldownSeconds = 1
-
-	require.False(t, svc.isOpenAIWSFallbackCooling(1))
-	svc.markOpenAIWSFallbackCooling(1, "upgrade_required")
-	require.True(t, svc.isOpenAIWSFallbackCooling(1))
-
-	svc.clearOpenAIWSFallbackCooling(1)
-	require.False(t, svc.isOpenAIWSFallbackCooling(1))
-
-	svc.markOpenAIWSFallbackCooling(2, "x")
-	time.Sleep(1200 * time.Millisecond)
-	require.False(t, svc.isOpenAIWSFallbackCooling(2))
-}
-
 func TestOpenAIWSRetryBackoff(t *testing.T) {
 	svc := &OpenAIGatewayService{cfg: &config.Config{}}
 	svc.cfg.Gateway.OpenAIWS.RetryBackoffInitialMS = 100

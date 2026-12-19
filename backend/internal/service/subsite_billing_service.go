@@ -1210,11 +1210,45 @@ func (s *SubsiteService) ResolveOwnerMainGroupDiscountFactor(ctx context.Context
 	if !ok {
 		return rawDiscount
 	}
-	distributable, rawFloor, found, err := reader.GetMainGroupDistributionFloor(ctx, groupID)
-	if err != nil || !found || !distributable {
+	cacheKey := fmt.Sprintf("floor:%d", groupID)
+	var entry cachedMainGroupFloorEntry
+	var hit bool
+	if s.pricingCache != nil {
+		if cached, found := s.pricingCache.Get(cacheKey); found {
+			if parsed, ok := cached.(cachedMainGroupFloorEntry); ok {
+				entry = parsed
+				hit = true
+			}
+		}
+	}
+	if !hit {
+		gen := s.pricingGen.Load()
+		val, err, _ := s.sf.Do("subsite:"+cacheKey, func() (any, error) {
+			lookupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			defer cancel()
+			distributable, rawFloor, found, repoErr := reader.GetMainGroupDistributionFloor(lookupCtx, groupID)
+			if repoErr != nil {
+				return cachedMainGroupFloorEntry{}, repoErr
+			}
+			loaded := cachedMainGroupFloorEntry{
+				distributable: distributable,
+				rawFloor:      rawFloor,
+				found:         found,
+			}
+			if s.pricingCache != nil && s.pricingGen.Load() == gen {
+				s.pricingCache.Set(cacheKey, loaded, subsitePricingCacheTTL)
+			}
+			return loaded, nil
+		})
+		if err != nil {
+			return 1.0
+		}
+		entry, _ = val.(cachedMainGroupFloorEntry)
+	}
+	if !entry.found || !entry.distributable {
 		return 1.0
 	}
-	effFloor := EffectiveSubsiteBaseRate(math.Max(groupRate, rawFloor), rawDiscount)
+	effFloor := EffectiveSubsiteBaseRate(math.Max(groupRate, entry.rawFloor), rawDiscount)
 	if effFloor >= groupRate {
 		return 1.0
 	}
@@ -1248,7 +1282,7 @@ func (s *SubsiteService) resolveEffectiveInviteRebateRatePercentForBilling(ctx c
 		return 0
 	}
 	if subsiteID > 0 && s.repo != nil {
-		if sub, err := s.repo.GetSubsiteByID(ctx, subsiteID); err == nil && sub != nil {
+		if sub, err := s.GetSubsiteByIDCached(ctx, subsiteID); err == nil && sub != nil {
 			return s.EffectiveInviteRebateRatePercent(ctx, sub)
 		}
 	}

@@ -19,7 +19,7 @@ import { PopoverContent } from 'reka-ui'
 
 import en from '@/i18n/locales/en/admin/resources'
 import zh from '@/i18n/locales/zh/admin/resources'
-import UsageTable from '../UsageTable.vue'
+import UsageTable from '@/ui/pearl/components/usage/PearlUsageTable.vue'
 
 let locale: 'en' | 'zh' = 'en'
 const localizedMessages: Record<'en' | 'zh', Record<string, string>> = {

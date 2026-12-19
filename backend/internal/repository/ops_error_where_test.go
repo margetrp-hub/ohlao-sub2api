@@ -151,3 +151,20 @@ func TestBuildOpsErrorLogsWhere_UserOwnershipIsDirectOnly(t *testing.T) {
 		t.Fatalf("user ownership must not depend on deleted-key attribution: %s", where)
 	}
 }
+
+func TestBuildOpsErrorLogsWhere_RequestIDExactAvoidsCoalesce(t *testing.T) {
+	filter := &service.OpsErrorLogFilter{
+		RequestID:       "req-abc",
+		ClientRequestID: "creq-xyz",
+	}
+	where, args := buildOpsErrorLogsWhere(filter)
+	if !strings.Contains(where, "e.request_id = $") || !strings.Contains(where, "e.client_request_id = $") {
+		t.Fatalf("expected direct indexed equality on request_id/client_request_id, got: %s", where)
+	}
+	if strings.Contains(where, "COALESCE(e.request_id") || strings.Contains(where, "COALESCE(e.client_request_id") {
+		t.Fatalf("exact request_id/client_request_id filter must not wrap column in COALESCE: %s", where)
+	}
+	if len(args) != 2 || args[0] != "req-abc" || args[1] != "creq-xyz" {
+		t.Fatalf("unexpected args: %v", args)
+	}
+}

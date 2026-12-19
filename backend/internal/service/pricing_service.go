@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -322,6 +323,22 @@ type LiteLLMRawEntry struct {
 	CacheStorageCostPerTokenPerHour     *float64 `json:"cache_storage_cost_per_token_per_hour"`
 }
 
+type pricingKeyEntry struct {
+	key      string
+	keyLower string
+	pricing  *LiteLLMModelPricing
+}
+
+type pricingCatalogIndex struct {
+	epoch          uint64
+	immutable      bool
+	sortedEntries  []pricingKeyEntry
+	baseNameIndex  map[string]*LiteLLMModelPricing
+	resolvedFull   sync.Map // modelLower -> *LiteLLMModelPricing (nil allowed)
+	resolvedIdent  sync.Map // modelLower -> *LiteLLMModelPricing (nil allowed)
+	fallbackLogged sync.Map // logKey -> struct{}
+}
+
 // PricingService 动态价格服务
 type PricingService struct {
 	cfg          *config.Config
@@ -333,6 +350,10 @@ type PricingService struct {
 	// fallback/override 文件在最近一次成功重建时的内容指纹，定时器据此判断是否
 	// 需要从本地目录缓存重建叠加层。
 	customFilesHash string
+
+	catalogEpoch   atomic.Uint64
+	catalogIdx     atomic.Pointer[pricingCatalogIndex]
+	adhocLogDedup  sync.Map
 
 	// 停止信号
 	stopCh chan struct{}
@@ -638,6 +659,7 @@ func (s *PricingService) reloadCustomPricingLayers() error {
 	warnDroppedLongContextLadders(s.pricingData, data)
 	s.pricingData = data
 	s.customFilesHash = fingerprint
+	s.rebuildCatalogIndexLocked(true)
 	s.mu.Unlock()
 
 	logger.LegacyPrintf("service.pricing", "[Pricing] Custom pricing files changed, reloaded %d models from %s", len(data), pricingFile)
@@ -707,6 +729,7 @@ func (s *PricingService) downloadPricingData() error {
 	s.lastUpdated = time.Now()
 	s.localHash = syncHash
 	s.customFilesHash = customFilesHash
+	s.rebuildCatalogIndexLocked(true)
 	s.mu.Unlock()
 
 	logger.LegacyPrintf("service.pricing", "[Pricing] Downloaded %d models successfully", len(data))
@@ -1153,6 +1176,7 @@ func (s *PricingService) loadPricingData(filePath string) error {
 	s.pricingData = pricingData
 	s.localHash = hashStr
 	s.customFilesHash = customFilesHash
+	s.rebuildCatalogIndexLocked(true)
 
 	info, _ := os.Stat(filePath)
 	if info != nil {
@@ -1285,41 +1309,134 @@ func (s *PricingService) validatePricingURL(raw string) (string, error) {
 	return normalized, nil
 }
 
+// CatalogEpoch 返回当前价格目录代数，供上层快照缓存感知价格目录重载。
+func (s *PricingService) CatalogEpoch() uint64 {
+	if s == nil {
+		return 0
+	}
+	return s.catalogEpoch.Load()
+}
+
+func (s *PricingService) rebuildCatalogIndexLocked(immutable bool) *pricingCatalogIndex {
+	epoch := s.catalogEpoch.Add(1)
+	entries := make([]pricingKeyEntry, 0, len(s.pricingData))
+	for k, p := range s.pricingData {
+		entries = append(entries, pricingKeyEntry{
+			key:      k,
+			keyLower: strings.ToLower(k),
+			pricing:  p,
+		})
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].keyLower != entries[j].keyLower {
+			return entries[i].keyLower < entries[j].keyLower
+		}
+		return entries[i].key < entries[j].key
+	})
+	baseIdx := make(map[string]*LiteLLMModelPricing, len(entries))
+	for _, e := range entries {
+		base := s.extractBaseName(e.keyLower)
+		if base == "" {
+			continue
+		}
+		if _, exists := baseIdx[base]; !exists {
+			baseIdx[base] = e.pricing
+		}
+	}
+	idx := &pricingCatalogIndex{
+		epoch:         epoch,
+		immutable:     immutable,
+		sortedEntries: entries,
+		baseNameIndex: baseIdx,
+	}
+	s.catalogIdx.Store(idx)
+	return idx
+}
+
+func (s *PricingService) logPricingFallbackOnce(idx *pricingCatalogIndex, logKey, msg string) {
+	if idx != nil && idx.immutable {
+		if _, loaded := idx.fallbackLogged.LoadOrStore(logKey, struct{}{}); loaded {
+			return
+		}
+	} else if s != nil {
+		if _, loaded := s.adhocLogDedup.LoadOrStore(logKey, struct{}{}); loaded {
+			return
+		}
+	}
+	logger.With(zap.String("component", "service.pricing")).Info(msg)
+}
+
+func (s *PricingService) sortedEntriesLocked(idx *pricingCatalogIndex) []pricingKeyEntry {
+	if idx != nil && idx.immutable {
+		return idx.sortedEntries
+	}
+	entries := make([]pricingKeyEntry, 0, len(s.pricingData))
+	for k, p := range s.pricingData {
+		entries = append(entries, pricingKeyEntry{
+			key:      k,
+			keyLower: strings.ToLower(k),
+			pricing:  p,
+		})
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].keyLower != entries[j].keyLower {
+			return entries[i].keyLower < entries[j].keyLower
+		}
+		return entries[i].key < entries[j].key
+	})
+	return entries
+}
+
 // GetModelPricing 获取模型价格（带模糊匹配）
 func (s *PricingService) GetModelPricing(modelName string) *LiteLLMModelPricing {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	if modelName == "" {
+	if s == nil || modelName == "" {
 		return nil
 	}
-
 	// 标准化模型名称（同时兼容 "models/xxx"、VertexAI 资源名等前缀）
 	modelLower := strings.ToLower(strings.TrimSpace(modelName))
+	if modelLower == "" {
+		return nil
+	}
+	if idx := s.catalogIdx.Load(); idx != nil && idx.immutable {
+		if cached, ok := idx.resolvedFull.Load(modelLower); ok {
+			p, _ := cached.(*LiteLLMModelPricing)
+			return p
+		}
+	}
+
+	s.mu.RLock()
+	idx := s.catalogIdx.Load()
+	if idx != nil && idx.immutable {
+		if cached, ok := idx.resolvedFull.Load(modelLower); ok {
+			s.mu.RUnlock()
+			p, _ := cached.(*LiteLLMModelPricing)
+			return p
+		}
+	}
 	lookupCandidates := s.buildModelLookupCandidates(modelLower)
 
+	var resolved *LiteLLMModelPricing
 	// 1~3. 确定性识别（精确名 / 已知拼写变体 / 去掉日期版本后缀）
-	if pricing := s.lookupIdentifiedModelPricingLocked(lookupCandidates); pricing != nil {
-		return pricing
+	if pricing := s.lookupIdentifiedModelPricingWithIndexLocked(lookupCandidates, idx); pricing != nil {
+		resolved = pricing
+	} else if pricing := s.matchByModelFamilyWithIndexLocked(lookupCandidates[0], idx); pricing != nil {
+		// 4. 基于模型系列匹配（Claude）
+		resolved = pricing
+	} else if strings.HasPrefix(lookupCandidates[0], "gpt-") && !strings.Contains(lookupCandidates[0], ":") {
+		// 5. OpenAI 模型回退策略
+		// 带 ":tag" 的名字（如 gpt-oss:<tag>、gpt-j:6b 等 Ollama/OpenRouter 变体）不属于官方
+		// OpenAI API 模型命名：不进本回退链 —— 否则 matchOpenAIModel 的末端 catch-all 会把未定价的
+		// 带 tag 模型落到 DefaultTestModel("gpt-5.4") 的价卡（$2.5/$15 per MTok）上静默误计并绕过
+		// ollama_cloud 无价门禁；合法基础模型带 ":tag"（如 gpt-5.4:latest、gpt-4o-mini:free）已在
+		// BillingService 剥 tag 二级确定性查价中命中。无 tag 的连字符形态如 Antigravity 的
+		// "gpt-oss-120b-medium" 不在排除内，保持进 OpenAI 链的既有行为。
+		resolved = s.matchOpenAIModelWithIndexLocked(lookupCandidates[0], idx)
 	}
-
-	// 4. 基于模型系列匹配（Claude）
-	if pricing := s.matchByModelFamily(lookupCandidates[0]); pricing != nil {
-		return pricing
+	if idx != nil && idx.immutable && s.catalogIdx.Load() == idx {
+		idx.resolvedFull.Store(modelLower, resolved)
 	}
-
-	// 5. OpenAI 模型回退策略
-	// 带 ":tag" 的名字（如 gpt-oss:<tag>、gpt-j:6b 等 Ollama/OpenRouter 变体）不属于官方
-	// OpenAI API 模型命名：不进本回退链 —— 否则 matchOpenAIModel 的末端 catch-all 会把未定价的
-	// 带 tag 模型落到 DefaultTestModel("gpt-5.4") 的价卡（$2.5/$15 per MTok）上静默误计并绕过
-	// ollama_cloud 无价门禁；合法基础模型带 ":tag"（如 gpt-5.4:latest、gpt-4o-mini:free）已在
-	// BillingService 剥 tag 二级确定性查价中命中。无 tag 的连字符形态如 Antigravity 的
-	// "gpt-oss-120b-medium" 不在排除内，保持进 OpenAI 链的既有行为。
-	if strings.HasPrefix(lookupCandidates[0], "gpt-") && !strings.Contains(lookupCandidates[0], ":") {
-		return s.matchOpenAIModel(lookupCandidates[0])
-	}
-
-	return nil
+	s.mu.RUnlock()
+	return resolved
 }
 
 // lookupIdentifiedModelPricingLocked 只做"确定性识别"的三步查找：精确键、已知拼写
@@ -1327,6 +1444,10 @@ func (s *PricingService) GetModelPricing(modelName string) *LiteLLMModelPricing 
 // matchOpenAIModel 这类按子串猜系列的兜底——那些兜底会给任意名字都返回一个价格。
 // 调用方必须持有 s.mu 读锁。
 func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []string) *LiteLLMModelPricing {
+	return s.lookupIdentifiedModelPricingWithIndexLocked(lookupCandidates, s.catalogIdx.Load())
+}
+
+func (s *PricingService) lookupIdentifiedModelPricingWithIndexLocked(lookupCandidates []string, idx *pricingCatalogIndex) *LiteLLMModelPricing {
 	if len(lookupCandidates) == 0 {
 		return nil
 	}
@@ -1359,10 +1480,12 @@ func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []s
 	if baseName == "" {
 		return nil
 	}
-	for key, pricing := range s.pricingData {
-		keyBase := s.extractBaseName(strings.ToLower(key))
-		if keyBase == baseName {
-			return pricing
+	if idx != nil && idx.immutable {
+		return idx.baseNameIndex[baseName]
+	}
+	for _, entry := range s.sortedEntriesLocked(nil) {
+		if s.extractBaseName(entry.keyLower) == baseName {
+			return entry.pricing
 		}
 	}
 
@@ -1376,14 +1499,32 @@ func (s *PricingService) GetIdentifiedModelPricing(modelName string) *LiteLLMMod
 	if s == nil {
 		return nil
 	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
 	modelLower := strings.ToLower(strings.TrimSpace(modelName))
 	if modelLower == "" {
 		return nil
 	}
-	return s.lookupIdentifiedModelPricingLocked(s.buildModelLookupCandidates(modelLower))
+	if idx := s.catalogIdx.Load(); idx != nil && idx.immutable {
+		if cached, ok := idx.resolvedIdent.Load(modelLower); ok {
+			p, _ := cached.(*LiteLLMModelPricing)
+			return p
+		}
+	}
+
+	s.mu.RLock()
+	idx := s.catalogIdx.Load()
+	if idx != nil && idx.immutable {
+		if cached, ok := idx.resolvedIdent.Load(modelLower); ok {
+			s.mu.RUnlock()
+			p, _ := cached.(*LiteLLMModelPricing)
+			return p
+		}
+	}
+	resolved := s.lookupIdentifiedModelPricingWithIndexLocked(s.buildModelLookupCandidates(modelLower), idx)
+	if idx != nil && idx.immutable && s.catalogIdx.Load() == idx {
+		idx.resolvedIdent.Store(modelLower, resolved)
+	}
+	s.mu.RUnlock()
+	return resolved
 }
 
 func (s *PricingService) buildModelLookupCandidates(modelLower string) []string {
@@ -1539,6 +1680,10 @@ func isBedrockVersionSegment(part string) bool {
 
 // matchByModelFamily 基于模型系列匹配
 func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
+	return s.matchByModelFamilyWithIndexLocked(model, s.catalogIdx.Load())
+}
+
+func (s *PricingService) matchByModelFamilyWithIndexLocked(model string, idx *pricingCatalogIndex) *LiteLLMModelPricing {
 	model = normalizeAntigravityClaudeTierAlias(model)
 	var claude52Model string
 	switch {
@@ -1668,15 +1813,15 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 	if lookups == nil {
 		lookups = matched.match
 	}
+	entries := s.sortedEntriesLocked(idx)
 	for _, pattern := range lookups {
-		for key, pricing := range s.pricingData {
-			keyLower := strings.ToLower(key)
-			if matched.name == "opus-5" && claude.IsOpus55(keyLower) {
+		for _, entry := range entries {
+			if matched.name == "opus-5" && claude.IsOpus55(entry.keyLower) {
 				continue
 			}
-			if strings.Contains(keyLower, pattern) {
-				logger.LegacyPrintf("service.pricing", "[Pricing] Fuzzy matched %s -> %s", model, key)
-				return pricing
+			if strings.Contains(entry.keyLower, pattern) {
+				s.logPricingFallbackOnce(idx, "family:"+model+"->"+entry.key, fmt.Sprintf("[Pricing] Fuzzy matched %s -> %s", model, entry.key))
+				return entry.pricing
 			}
 		}
 	}
@@ -1693,11 +1838,13 @@ func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
 // 5. gpt-5.4* -> 业务静态兜底价
 // 6. 最终回退到 DefaultTestModel (gpt-5.1-codex)
 func (s *PricingService) matchOpenAIModel(model string) *LiteLLMModelPricing {
+	return s.matchOpenAIModelWithIndexLocked(model, s.catalogIdx.Load())
+}
+
+func (s *PricingService) matchOpenAIModelWithIndexLocked(model string, idx *pricingCatalogIndex) *LiteLLMModelPricing {
 	if strings.HasPrefix(model, "gpt-5.3-codex-spark") {
 		if pricing, ok := s.pricingData["gpt-5.1-codex"]; ok {
-			logger.LegacyPrintf("service.pricing", "[Pricing][SparkBilling] %s -> %s billing", model, "gpt-5.1-codex")
-			logger.With(zap.String("component", "service.pricing")).
-				Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.1-codex"))
+			s.logPricingFallbackOnce(idx, "spark:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.1-codex"))
 			return pricing
 		}
 	}
@@ -1711,6 +1858,9 @@ func (s *PricingService) matchOpenAIModel(model string) *LiteLLMModelPricing {
 	if base := openai.GPT63ModelID(model); base != "" {
 		if pricing, ok := s.pricingData[base]; ok {
 			return pricing
+		}
+		if base == "gpt-6.3-sol" {
+			return openAIGPT61SolFallbackPricing // Same published Sol token rates ($2/$10 per 1M).
 		}
 		return openAIGPT62AstraFallbackPricing // Same published token rates ($8/$40 per 1M).
 	}
@@ -1744,81 +1894,66 @@ func (s *PricingService) matchOpenAIModel(model string) *LiteLLMModelPricing {
 
 	for _, variant := range variants {
 		if pricing, ok := s.pricingData[variant]; ok {
-			logger.With(zap.String("component", "service.pricing")).
-				Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, variant))
+			s.logPricingFallbackOnce(idx, "variant:"+model+"->"+variant, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, variant))
 			return pricing
 		}
 	}
 
 	if strings.HasPrefix(model, "gpt-5.3-codex") {
 		if pricing, ok := s.pricingData["gpt-5.2-codex"]; ok {
-			logger.With(zap.String("component", "service.pricing")).
-				Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.2-codex"))
+			s.logPricingFallbackOnce(idx, "codex53:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.2-codex"))
 			return pricing
 		}
 	}
 
 	if isOpenAIGPT6AstraModel(model) {
-		logger.With(zap.String("component", "service.pricing")).
-			Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-6-astra(static)"))
+		s.logPricingFallbackOnce(idx, "astra6:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-6-astra(static)"))
 		return openAIGPT6AstraFallbackPricing
 	}
 
 	if strings.HasPrefix(model, "gpt-5.6-sol") {
-		logger.With(zap.String("component", "service.pricing")).
-			Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.6-sol(static)"))
+		s.logPricingFallbackOnce(idx, "56sol:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.6-sol(static)"))
 		return openAIGPT56SolFallbackPricing
 	}
 	if strings.HasPrefix(model, "gpt-5.6-terra") {
-		logger.With(zap.String("component", "service.pricing")).
-			Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.6-terra(static)"))
+		s.logPricingFallbackOnce(idx, "56terra:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.6-terra(static)"))
 		return openAIGPT56TerraFallbackPricing
 	}
 	if strings.HasPrefix(model, "gpt-5.6-luna") {
-		logger.With(zap.String("component", "service.pricing")).
-			Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.6-luna(static)"))
+		s.logPricingFallbackOnce(idx, "56luna:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.6-luna(static)"))
 		return openAIGPT56LunaFallbackPricing
 	}
 
 	// GPT-5.5 回退到 GPT-5.4 定价
 	if strings.HasPrefix(model, "gpt-5.5") {
-		logger.With(zap.String("component", "service.pricing")).
-			Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.4(static)"))
+		s.logPricingFallbackOnce(idx, "55:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.4(static)"))
 		return openAIGPT54FallbackPricing
 	}
 
 	if strings.HasPrefix(model, "gpt-5.4-mini") {
-		logger.With(zap.String("component", "service.pricing")).
-			Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.4-mini(static)"))
+		s.logPricingFallbackOnce(idx, "54mini:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.4-mini(static)"))
 		return openAIGPT54MiniFallbackPricing
 	}
 
 	if strings.HasPrefix(model, "gpt-5.4-nano") {
-		logger.With(zap.String("component", "service.pricing")).
-			Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.4-nano(static)"))
+		s.logPricingFallbackOnce(idx, "54nano:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.4-nano(static)"))
 		return openAIGPT54NanoFallbackPricing
 	}
 
 	if strings.HasPrefix(model, "gpt-5.4") {
-		logger.With(zap.String("component", "service.pricing")).
-			Info(fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.4(static)"))
+		s.logPricingFallbackOnce(idx, "54:"+model, fmt.Sprintf("[Pricing] OpenAI fallback matched %s -> %s", model, "gpt-5.4(static)"))
 		return openAIGPT54FallbackPricing
 	}
 
 	// Remote price mirrors can lag new releases. Never bill GPT Image 2.5 / 2.6
 	// using the older image model's rates when its entry is absent.
-	if isGPTImage26Model(model) {
+	if isGPTImage26Model(model) || model == "gpt-image-2.5" || strings.HasPrefix(model, "gpt-image-2.5-") {
 		return openAIGPTImage25FallbackPricing
-	}
-	for _, imageModel := range []string{"gpt-image-2.5-flare", "gpt-image-2.5-sunburst"} {
-		if model == imageModel || model == imageModel+"-2026-09-08" {
-			return openAIGPTImage25FallbackPricing
-		}
 	}
 	if isOpenAIImageGenerationModel(model) {
 		for _, candidate := range []string{"gpt-image-2", "gpt-image-1.5", "gpt-image-1"} {
 			if pricing, ok := s.pricingData[candidate]; ok {
-				logger.LegacyPrintf("service.pricing", "[Pricing] OpenAI image fallback matched %s -> %s", model, candidate)
+				s.logPricingFallbackOnce(idx, "img:"+model+"->"+candidate, fmt.Sprintf("[Pricing] OpenAI image fallback matched %s -> %s", model, candidate))
 				return pricing
 			}
 		}
@@ -1828,7 +1963,7 @@ func (s *PricingService) matchOpenAIModel(model string) *LiteLLMModelPricing {
 	// 最终回退到 DefaultTestModel
 	defaultModel := strings.ToLower(openai.DefaultTestModel)
 	if pricing, ok := s.pricingData[defaultModel]; ok {
-		logger.LegacyPrintf("service.pricing", "[Pricing] OpenAI fallback to default model %s -> %s", model, defaultModel)
+		s.logPricingFallbackOnce(idx, "default:"+model+"->"+defaultModel, fmt.Sprintf("[Pricing] OpenAI fallback to default model %s -> %s", model, defaultModel))
 		return pricing
 	}
 

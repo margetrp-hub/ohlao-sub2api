@@ -6,7 +6,10 @@ import (
 	"compress/flate"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -587,9 +590,14 @@ func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID i
 	}
 	settings := s.resolvePoolSettings(isolation, accountConcurrency)
 	settings = s.applyProfilePoolSettings(settings, upstreamProfile)
-	// TLS 指纹客户端使用独立的缓存键，加 "tls:" 前缀
-	cacheKey := "tls:" + buildCacheKey(isolation, proxyKey, accountID, upstreamProtocolModeDefault)
-	poolKey := buildPoolKey(settings, upstreamProtocolModeDefault) + ":tls"
+	fpKey := tlsFingerprintProfileKey(profile)
+	upstreamProfileKey := string(upstreamProfile)
+	if upstreamProfileKey == "" {
+		upstreamProfileKey = string(service.HTTPUpstreamProfileDefault)
+	}
+	// TLS 指纹客户端使用独立的缓存键，包含指纹摘要与上游配置标识，避免多模板/随机指纹串池碰撞。
+	cacheKey := "tls:" + buildCacheKey(isolation, proxyKey, accountID, upstreamProtocolModeDefault) + "|fp:" + fpKey + "|up:" + upstreamProfileKey
+	poolKey := buildPoolKey(settings, upstreamProtocolModeDefault) + ":tls:" + fpKey + ":up:" + upstreamProfileKey
 
 	now := time.Now()
 	nowUnix := now.UnixNano()
@@ -1030,6 +1038,56 @@ func buildPoolKey(settings poolSettings, protocolMode string) string {
 	return base + "|proto:" + protocolMode
 }
 
+func tlsFingerprintProfileKey(profile *tlsfingerprint.Profile) string {
+	if profile == nil {
+		return "default"
+	}
+	h := sha256.New()
+	writeString := func(v string) {
+		var lenBuf [4]byte
+		binary.LittleEndian.PutUint32(lenBuf[:], uint32(len(v)))
+		_, _ = h.Write(lenBuf[:])
+		_, _ = h.Write([]byte(v))
+	}
+	writeUint16Slice := func(items []uint16) {
+		var lenBuf [4]byte
+		binary.LittleEndian.PutUint32(lenBuf[:], uint32(len(items)))
+		_, _ = h.Write(lenBuf[:])
+		var buf [2]byte
+		for _, v := range items {
+			binary.LittleEndian.PutUint16(buf[:], v)
+			_, _ = h.Write(buf[:])
+		}
+	}
+	writeStringSlice := func(items []string) {
+		var lenBuf [4]byte
+		binary.LittleEndian.PutUint32(lenBuf[:], uint32(len(items)))
+		_, _ = h.Write(lenBuf[:])
+		for _, v := range items {
+			writeString(v)
+		}
+	}
+
+	writeString(profile.Name)
+	if profile.EnableGREASE {
+		_, _ = h.Write([]byte{1})
+	} else {
+		_, _ = h.Write([]byte{0})
+	}
+	writeUint16Slice(profile.CipherSuites)
+	writeUint16Slice(profile.Curves)
+	writeUint16Slice(profile.PointFormats)
+	writeUint16Slice(profile.SignatureAlgorithms)
+	writeStringSlice(profile.ALPNProtocols)
+	writeUint16Slice(profile.SupportedVersions)
+	writeUint16Slice(profile.KeyShareGroups)
+	writeUint16Slice(profile.PSKModes)
+	writeUint16Slice(profile.Extensions)
+
+	sum := h.Sum(nil)
+	return hex.EncodeToString(sum[:16])
+}
+
 // buildCacheKey 构建客户端缓存键
 // 根据隔离策略决定缓存键的组成
 //
@@ -1452,6 +1510,7 @@ func buildUpstreamTransportWithValidation(settings poolSettings, proxyURL *url.U
 	transport := &http.Transport{
 		DialContext:           dialContext,
 		TLSHandshakeTimeout:   defaultUpstreamTLSHandshakeTimeout,
+		TLSClientConfig:       &tls.Config{ClientSessionCache: tls.NewLRUClientSessionCache(256)},
 		MaxIdleConns:          settings.maxIdleConns,
 		MaxIdleConnsPerHost:   settings.maxIdleConnsPerHost,
 		MaxConnsPerHost:       settings.maxConnsPerHost,
@@ -1636,7 +1695,7 @@ func decompressResponseBody(resp *http.Response) {
 			return
 		}
 
-		zr, err := zstd.NewReader(bufferedBody)
+		zr, err := zstd.NewReader(bufferedBody, zstd.WithDecoderConcurrency(1))
 		if err != nil {
 			slog.Warn("zstd_decompress_failed", "error", err)
 			return

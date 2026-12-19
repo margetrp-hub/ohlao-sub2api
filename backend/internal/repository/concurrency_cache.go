@@ -106,28 +106,6 @@ var (
 		return {0, now}
 	`)
 
-	// getCountScript 统计有序集合中的槽位数量并清理过期条目
-	// 使用 Redis TIME 命令获取服务器时间
-	// KEYS[1] = 普通槽位键，KEYS[2] = 对应 Live 槽位键
-	// ARGV[1] = TTL（秒）
-	getCountScript = redis.NewScript(`
-		-- Redis 3.2-4.x compat: opt into effects replication so redis.call('TIME')
-		-- replicates correctly. No-op on Redis 5.0+ (effects replication is default).
-		redis.replicate_commands()
-		local key = KEYS[1]
-		local liveKey = KEYS[2]
-		local ttl = tonumber(ARGV[1])
-
-		-- 使用 Redis 服务器时间
-		local timeResult = redis.call('TIME')
-		local now = tonumber(timeResult[1])
-		local expireBefore = now - ttl
-
-		redis.call('ZREMRANGEBYSCORE', key, '-inf', expireBefore)
-		redis.call('ZREMRANGEBYSCORE', liveKey, '-inf', now - 60)
-		return redis.call('ZCARD', key) + redis.call('ZCARD', liveKey)
-	`)
-
 	acquireLiveLeaseScript = redis.NewScript(`
 		redis.replicate_commands()
 		local accountRegular = KEYS[1]
@@ -337,27 +315,6 @@ var (
 			end
 			return 1
 		`)
-
-	// cleanupExpiredSlotsScript 清理单个账号/用户有序集合中过期槽位
-	// KEYS[1] = 有序集合键
-	// ARGV[1] = TTL（秒）
-	cleanupExpiredSlotsScript = redis.NewScript(`
-		-- Redis 3.2-4.x compat: opt into effects replication so redis.call('TIME')
-		-- replicates correctly. No-op on Redis 5.0+ (effects replication is default).
-		redis.replicate_commands()
-		local key = KEYS[1]
-		local ttl = tonumber(ARGV[1])
-		local timeResult = redis.call('TIME')
-		local now = tonumber(timeResult[1])
-		local expireBefore = now - ttl
-		redis.call('ZREMRANGEBYSCORE', key, '-inf', expireBefore)
-		if redis.call('ZCARD', key) == 0 then
-			redis.call('DEL', key)
-		else
-			redis.call('EXPIRE', key, ttl)
-		end
-		return 1
-	`)
 
 	// startupCleanupSlotScript 清理单个槽位 key 中非当前进程前缀的成员，避免 Redis Cluster CROSSSLOT。
 	// KEYS[1] 是有序集合键，ARGV[1] 是当前进程前缀，ARGV[2] 是槽位 TTL。
@@ -681,16 +638,6 @@ func (c *concurrencyCache) ReleaseAccountSlot(ctx context.Context, accountID int
 	return nil
 }
 
-func (c *concurrencyCache) GetAccountConcurrency(ctx context.Context, accountID int64) (int, error) {
-	key := accountSlotKey(accountID)
-	// 时间戳在 Lua 脚本内使用 Redis TIME 命令获取
-	result, err := getCountScript.Run(ctx, c.rdb, []string{key, liveAccountSlotKey(accountID)}, c.slotTTLSeconds).Int()
-	if err != nil {
-		return 0, err
-	}
-	return result, nil
-}
-
 func (c *concurrencyCache) GetAccountConcurrencyBatch(ctx context.Context, accountIDs []int64) (map[int64]int, error) {
 	if len(accountIDs) == 0 {
 		return map[int64]int{}, nil
@@ -756,16 +703,6 @@ func (c *concurrencyCache) ReleaseUserSlot(ctx context.Context, userID int64, re
 	// 释放后按 Redis 中剩余负载修正索引状态。
 	c.refreshUserActiveIndex(ctx, userID)
 	return nil
-}
-
-func (c *concurrencyCache) GetUserConcurrency(ctx context.Context, userID int64) (int, error) {
-	key := userSlotKey(userID)
-	// 时间戳在 Lua 脚本内使用 Redis TIME 命令获取
-	result, err := getCountScript.Run(ctx, c.rdb, []string{key, liveUserSlotKey(userID)}, c.slotTTLSeconds).Int()
-	if err != nil {
-		return 0, err
-	}
-	return result, nil
 }
 
 func (c *concurrencyCache) TrackAPIKeySlot(ctx context.Context, apiKeyID int64, requestID string) error {
@@ -1114,16 +1051,6 @@ func (c *concurrencyCache) GetUsersLoadBatch(ctx context.Context, users []servic
 	}
 
 	return loadMap, nil
-}
-
-func (c *concurrencyCache) CleanupExpiredAccountSlots(ctx context.Context, accountID int64) error {
-	key := accountSlotKey(accountID)
-	_, err := cleanupExpiredSlotsScript.Run(ctx, c.rdb, []string{key}, c.slotTTLSeconds).Result()
-	if err == nil {
-		// 单账号清理后同步索引，保持后台批量清理的候选集准确。
-		c.refreshAccountActiveIndex(ctx, accountID)
-	}
-	return err
 }
 
 // CleanupExpiredAccountSlotKeys 处理账号与用户两个活跃索引中已到期的候选。

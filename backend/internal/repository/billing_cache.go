@@ -266,37 +266,37 @@ func (c *billingCache) PublishSubscriptionCacheInvalidation(ctx context.Context,
 
 func (c *billingCache) SubscribeSubscriptionCacheInvalidation(ctx context.Context, handler func(cacheKey string)) error {
 	pubsub := c.rdb.Subscribe(ctx, subCacheInvalidateChannel)
-
-	_, err := pubsub.Receive(ctx)
-	if err != nil {
+	if _, err := pubsub.Receive(ctx); err != nil {
 		_ = pubsub.Close()
 		return fmt.Errorf("subscribe to subscription cache invalidation: %w", err)
 	}
-
-	go func() {
-		defer func() {
-			if err := pubsub.Close(); err != nil {
-				log.Printf("Warning: failed to close subscription cache invalidation pubsub: %v", err)
-			}
-		}()
-
-		ch := pubsub.Channel()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case msg, ok := <-ch:
-				if !ok {
-					return
-				}
-				if msg != nil {
-					handler(msg.Payload)
-				}
-			}
+	defer func() {
+		if err := pubsub.Close(); err != nil {
+			log.Printf("Warning: failed to close subscription cache invalidation pubsub: %v", err)
 		}
 	}()
 
-	return nil
+	ch := pubsub.ChannelWithSubscriptions()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case item, ok := <-ch:
+			if !ok {
+				return errors.New("subscription cache invalidation pubsub channel closed")
+			}
+			switch msg := item.(type) {
+			case *redis.Message:
+				if handler != nil {
+					handler(msg.Payload)
+				}
+			case *redis.Subscription:
+				if msg.Kind == "subscribe" && handler != nil {
+					handler("")
+				}
+			}
+		}
+	}
 }
 
 func (c *billingCache) GetAPIKeyRateLimit(ctx context.Context, keyID int64) (*service.APIKeyRateLimitCacheData, error) {
@@ -509,7 +509,7 @@ func (c *billingCache) DeleteUserPlatformQuotaCache(ctx context.Context, userID 
 // ARGV[3] = expected schema_version (Go 侧 UserPlatformQuotaCacheSchemaV1)
 // ARGV[4] = dirty set member（空串则不 SADD）
 // ARGV[5] = 脏集兜底 TTL 秒
-const updateUserPlatformQuotaUsageScript = `
+var updateUserPlatformQuotaUsageScript = redis.NewScript(`
 if redis.call("EXISTS", KEYS[1]) == 0 then
     return 0
 end
@@ -527,7 +527,7 @@ if ARGV[4] ~= "" then
     redis.call("EXPIRE", KEYS[2], ARGV[5])
 end
 return 1
-`
+`)
 
 // userPlatformQuotaDirtySetKey 返回脏集（dirty set）的 Redis key。
 // 使用与 userPlatformQuotaCacheKey 相同的前缀 "billing:"。
@@ -547,7 +547,7 @@ func (c *billingCache) IncrUserPlatformQuotaUsageCache(ctx context.Context, user
 	if markDirty {
 		member = userPlatformQuotaDirtyMember(userID, platform)
 	}
-	_, err := c.rdb.Eval(ctx, updateUserPlatformQuotaUsageScript,
+	_, err := updateUserPlatformQuotaUsageScript.Run(ctx, c.rdb,
 		[]string{userPlatformQuotaCacheKey(userID, platform), userPlatformQuotaDirtySetKey()},
 		strconv.FormatFloat(cost, 'f', -1, 64),
 		int(ttl.Seconds()),

@@ -61,6 +61,7 @@ type UsageService struct {
 	entClient                    *dbent.Client
 	authCacheInvalidator         APIKeyAuthCacheInvalidator
 	subscriptionCacheInvalidator func(ctx context.Context, userID, groupID int64)
+	membershipCache              userMembershipL1Cache
 }
 
 // NewUsageService 创建使用统计服务实例

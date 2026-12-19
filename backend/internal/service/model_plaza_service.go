@@ -4,8 +4,13 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"reflect"
 	"sort"
 	"strings"
+	"sync/atomic"
+	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // PlazaOfficialPricing 模型广场展示用的官方参考价（USD per token），与计费同源：
@@ -67,6 +72,19 @@ type PlazaGroup struct {
 	Models                    []PlazaModel
 }
 
+const modelPlazaCacheTTL = 10 * time.Second
+
+type cachedModelPlazaGroups struct {
+	groups          []PlazaGroup
+	expiresAt       time.Time
+	gen             uint64
+	pricingEpoch    uint64
+	channelCachePtr *channelCache
+	channelRepoID   uintptr
+	groupRepoID     uintptr
+	accountRepoID   uintptr
+}
+
 // ModelPlazaService 聚合模型广场数据。
 //
 // 模型枚举来自渠道配置；token 模型的展示单价与阶梯由 BillingService 的阶梯表
@@ -78,6 +96,10 @@ type ModelPlazaService struct {
 	billingService *BillingService
 	resolver       *ModelPricingResolver
 	accountRepo    AccountRepository
+
+	sf       singleflight.Group
+	cacheGen atomic.Uint64
+	cache    atomic.Pointer[cachedModelPlazaGroups]
 }
 
 // NewModelPlazaService 创建模型广场服务。
@@ -112,7 +134,168 @@ func NewModelPlazaService(
 //     组内模型按名称排序。
 //
 // 可见性过滤（专属分组）不在此层做，由 handler 按登录态裁剪。
+func (s *ModelPlazaService) InvalidateCache() {
+	if s == nil {
+		return
+	}
+	s.cacheGen.Add(1)
+	s.cache.Store(nil)
+}
+
+func (s *ModelPlazaService) currentPricingEpoch() uint64 {
+	if s == nil || s.pricingService == nil {
+		return 0
+	}
+	return s.pricingService.CatalogEpoch()
+}
+
+func (s *ModelPlazaService) currentChannelCachePtr() *channelCache {
+	if s == nil || s.resolver == nil || s.resolver.channelService == nil {
+		return nil
+	}
+	cached, _ := s.resolver.channelService.cache.Load().(*channelCache)
+	return cached
+}
+
+func repoPointerID(repo any) uintptr {
+	if repo == nil {
+		return 0
+	}
+	rv := reflect.ValueOf(repo)
+	if !rv.IsValid() {
+		return 0
+	}
+	if rv.Kind() == reflect.Pointer {
+		if rv.IsNil() {
+			return 0
+		}
+		return rv.Pointer()
+	}
+	return 1
+}
+
+func clonePlazaModel(src PlazaModel) PlazaModel {
+	out := src
+	if src.Pricing != nil {
+		cp := src.Pricing.Clone()
+		out.Pricing = &cp
+	}
+	if src.OfficialPricing != nil {
+		op := *src.OfficialPricing
+		if src.OfficialPricing.Intervals != nil {
+			op.Intervals = make([]PricingInterval, len(src.OfficialPricing.Intervals))
+			copy(op.Intervals, src.OfficialPricing.Intervals)
+		}
+		out.OfficialPricing = &op
+	}
+	if src.TimePricing != nil {
+		tp := *src.TimePricing
+		if src.TimePricing.Periods != nil {
+			tp.Periods = make([]TimePricingPeriod, len(src.TimePricing.Periods))
+			copy(tp.Periods, src.TimePricing.Periods)
+		}
+		out.TimePricing = &tp
+	}
+	if src.ReasoningEffortMultipliersByTier != nil {
+		byTier := make(map[string]map[string]float64, len(src.ReasoningEffortMultipliersByTier))
+		for k, v := range src.ReasoningEffortMultipliersByTier {
+			byTier[k] = maps.Clone(v)
+		}
+		out.ReasoningEffortMultipliersByTier = byTier
+	}
+	return out
+}
+
+func clonePlazaGroups(src []PlazaGroup) []PlazaGroup {
+	if src == nil {
+		return nil
+	}
+	out := make([]PlazaGroup, len(src))
+	for i := range src {
+		g := src[i]
+		if src[i].I18n != nil {
+			g.I18n = maps.Clone(src[i].I18n)
+		}
+		if len(src[i].Models) > 0 {
+			models := make([]PlazaModel, len(src[i].Models))
+			for j := range src[i].Models {
+				models[j] = clonePlazaModel(src[i].Models[j])
+			}
+			g.Models = models
+		}
+		out[i] = g
+	}
+	return out
+}
+
+func (s *ModelPlazaService) getValidCachedGroups(now time.Time) ([]PlazaGroup, bool) {
+	entry := s.cache.Load()
+	if entry == nil || !now.Before(entry.expiresAt) {
+		return nil, false
+	}
+	if entry.gen != s.cacheGen.Load() || entry.pricingEpoch != s.currentPricingEpoch() {
+		return nil, false
+	}
+	if entry.channelRepoID != repoPointerID(s.channelRepo) ||
+		entry.groupRepoID != repoPointerID(s.groupRepo) ||
+		entry.accountRepoID != repoPointerID(s.accountRepo) {
+		return nil, false
+	}
+	if s.resolver != nil && s.resolver.channelService != nil && entry.channelCachePtr != s.currentChannelCachePtr() {
+		return nil, false
+	}
+	return clonePlazaGroups(entry.groups), true
+}
+
 func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error) {
+	if s == nil {
+		return nil, nil
+	}
+	if cached, ok := s.getValidCachedGroups(time.Now()); ok {
+		return cached, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	val, err, _ := s.sf.Do("model_plaza:list_groups", func() (any, error) {
+		if cached, ok := s.getValidCachedGroups(time.Now()); ok {
+			return cached, nil
+		}
+		genBefore := s.cacheGen.Load()
+		chRepoID := repoPointerID(s.channelRepo)
+		grpRepoID := repoPointerID(s.groupRepo)
+		accRepoID := repoPointerID(s.accountRepo)
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		built, buildErr := s.buildPlazaGroups(loadCtx)
+		if buildErr != nil {
+			return nil, buildErr
+		}
+		if s.cacheGen.Load() == genBefore &&
+			repoPointerID(s.channelRepo) == chRepoID &&
+			repoPointerID(s.groupRepo) == grpRepoID &&
+			repoPointerID(s.accountRepo) == accRepoID {
+			s.cache.Store(&cachedModelPlazaGroups{
+				groups:          clonePlazaGroups(built),
+				expiresAt:       time.Now().Add(modelPlazaCacheTTL),
+				gen:             genBefore,
+				pricingEpoch:    s.currentPricingEpoch(),
+				channelCachePtr: s.currentChannelCachePtr(),
+				channelRepoID:   chRepoID,
+				groupRepoID:     grpRepoID,
+				accountRepoID:   accRepoID,
+			})
+		}
+		return built, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	groups, _ := val.([]PlazaGroup)
+	return clonePlazaGroups(groups), nil
+}
+
+func (s *ModelPlazaService) buildPlazaGroups(ctx context.Context) ([]PlazaGroup, error) {
 	channels, err := s.channelRepo.ListAll(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list channels: %w", err)

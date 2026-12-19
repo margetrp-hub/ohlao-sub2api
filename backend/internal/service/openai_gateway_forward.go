@@ -797,15 +797,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 			markDecodedModified()
 		}
 	}
-	if reqBody != nil || openAIResponsesInputMayNeedTruncation(body) {
-		decoded, decodeErr := ensureReqBody()
-		if decodeErr != nil {
-			return nil, decodeErr
-		}
-		if truncateOpenAIResponsesInputText(decoded) {
-			markDecodedModified()
-		}
-	}
 
 	if bodyModified {
 		if err := flushPatches(); err != nil {

@@ -13,9 +13,12 @@ import (
 )
 
 const (
-	errorPassthroughCacheKey  = "error_passthrough_rules"
-	errorPassthroughPubSubKey = "error_passthrough_rules_updated"
-	errorPassthroughCacheTTL  = 24 * time.Hour
+	errorPassthroughCacheKey      = "error_passthrough_rules"
+	errorPassthroughPubSubKey     = "error_passthrough_rules_updated"
+	errorPassthroughCacheTTL      = 24 * time.Hour
+	errorPassthroughSubRetryBase  = time.Second
+	errorPassthroughSubRetryMax   = 30 * time.Second
+	errorPassthroughReconcileWait = 3 * time.Second
 )
 
 type errorPassthroughCache struct {
@@ -100,29 +103,92 @@ func (c *errorPassthroughCache) NotifyUpdate(ctx context.Context) error {
 	return c.rdb.Publish(ctx, errorPassthroughPubSubKey, "refresh").Err()
 }
 
-// SubscribeUpdates 订阅缓存更新通知
+// SubscribeUpdates 订阅缓存更新通知（支持断线退避重连与重连后快照刷新）
 func (c *errorPassthroughCache) SubscribeUpdates(ctx context.Context, handler func()) {
+	if c == nil || c.rdb == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	go func() {
-		sub := c.rdb.Subscribe(ctx, errorPassthroughPubSubKey)
-		defer func() { _ = sub.Close() }()
-
-		ch := sub.Channel()
+		backoff := errorPassthroughSubRetryBase
+		hadFailure := false
 		for {
+			if ctx.Err() != nil {
+				return
+			}
+			startedAt := time.Now()
+			err := c.runSubscriptionSession(ctx, handler, hadFailure)
+			if ctx.Err() != nil {
+				return
+			}
+			hadFailure = true
+			if time.Since(startedAt) >= 10*time.Second {
+				backoff = errorPassthroughSubRetryBase
+			}
+			log.Printf("[ErrorPassthroughCache] Subscriber disconnected (retrying in %s): %v", backoff, err)
+			timer := time.NewTimer(backoff)
 			select {
 			case <-ctx.Done():
+				timer.Stop()
 				return
-			case msg := <-ch:
-				if msg == nil {
-					return
-				}
-				// 清除本地缓存，下次访问时会从 Redis 或数据库重新加载
-				c.localMu.Lock()
-				c.localCache = nil
-				c.localMu.Unlock()
-
-				// 调用处理函数
-				handler()
+			case <-timer.C:
+			}
+			backoff *= 2
+			if backoff > errorPassthroughSubRetryMax {
+				backoff = errorPassthroughSubRetryMax
 			}
 		}
 	}()
+}
+
+func (c *errorPassthroughCache) reconcileAfterReconnect(ctx context.Context, handler func()) {
+	c.localMu.Lock()
+	c.localCache = nil
+	c.localMu.Unlock()
+
+	delCtx, cancel := context.WithTimeout(ctx, errorPassthroughReconcileWait)
+	_ = c.rdb.Del(delCtx, errorPassthroughCacheKey).Err()
+	cancel()
+
+	if handler != nil {
+		handler()
+	}
+}
+
+func (c *errorPassthroughCache) runSubscriptionSession(ctx context.Context, handler func(), reconcileOnConnect bool) error {
+	sub := c.rdb.Subscribe(ctx, errorPassthroughPubSubKey)
+	defer func() { _ = sub.Close() }()
+	if _, err := sub.Receive(ctx); err != nil {
+		return err
+	}
+	if reconcileOnConnect {
+		c.reconcileAfterReconnect(ctx, handler)
+	}
+
+	ch := sub.ChannelWithSubscriptions()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case item, ok := <-ch:
+			if !ok {
+				return redis.ErrClosed
+			}
+			switch msg := item.(type) {
+			case *redis.Message:
+				c.localMu.Lock()
+				c.localCache = nil
+				c.localMu.Unlock()
+				if handler != nil {
+					handler()
+				}
+			case *redis.Subscription:
+				if msg.Kind == "subscribe" {
+					c.reconcileAfterReconnect(ctx, handler)
+				}
+			}
+		}
+	}
 }

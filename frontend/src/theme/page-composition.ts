@@ -8,7 +8,7 @@ export const pageFamilies = {
   'dingtalk-email-completion': 'auth', OIDCOAuthCallback: 'auth',
   LegalDocument: 'document', KeyUsage: 'lookup', ModelPlaza: 'catalogue',
   Dashboard: 'workbench', Connection: 'connection', MCP: 'connection', MCPOAuthAuthorize: 'auth', Keys: 'records', BatchImageGuide: 'records',
-  Usage: 'analytics', Redeem: 'wallet', Affiliate: 'analytics', CreativeStudio: 'embedded', Game: 'embedded', AffiliateRebates: 'records', UserAvailableChannels: 'records',
+  Usage: 'analytics', Redeem: 'wallet', ActivityCenter: 'collection', DailyCheckin: 'workbench', Affiliate: 'analytics', CreativeStudio: 'embedded', Game: 'embedded', AffiliateRebates: 'records', UserAvailableChannels: 'records',
   SubsiteAdmin: 'workbench',
   SubsiteOverview: 'workbench',
   SubsiteSite: 'workbench',

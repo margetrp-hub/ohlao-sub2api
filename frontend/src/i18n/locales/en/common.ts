@@ -1,18 +1,6 @@
 export default {
   profile: { authBindings: { bindSuccess: 'Account linked successfully' } },
   opsControls: { retentionSettings: 'Log retention settings', unsavedChanges: 'Unsaved' },
-  uiTheme: { label: 'Interface theme', 'sub2api-original': 'Sub2API original', 'space-relay': 'Space Relay', 'wasteland-industrial': 'Wasteland Industrial', 'cute-space': 'Anime Space', 'liquid-glass': 'Liquid Glass', light: 'Light mode', dark: 'Dark mode', restoreOriginal: 'Restore Sub2API original' },
-  companion: {
-    pauseMotion: 'Pause animation', resumeMotion: 'Resume animation',
-    'space-relay': 'Relay Mind', 'wasteland-industrial': 'Maintenance Engineer', 'cute-space': 'Star Navigator', 'sub2api-original': 'Workspace Assistant',
-    relayModel: 'Rotatable relay intelligence model', staticMode: 'Static view', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
-    greet: 'Say hello', expand: 'Open {name}', minimize: 'Minimize assistant', move: 'Move assistant', motion: 'Character motion', conversation: 'Assistant messages', currentAccount: 'Current account', you: 'You', clear: 'Clear messages',
-    queryUsage: 'Check usage', queryBalance: 'Check balance', queryKeys: 'Check API keys', message: 'Message', send: 'Send message', cancel: 'Cancel query',
-    loading: 'Checking', updatedAt: 'Checked at {time}', usageResult: "Here is today's usage.", balanceResult: 'Here is your available balance.', keysResult: 'Your key status is up to date.',
-    help: "I can check this account's usage, balance and API key status.", loadError: 'The query failed. Please try again.',
-    state: { idle: 'Standing by', attention: 'Listening', thinking: 'Checking', speaking: 'Replied', error: 'Query failed' },
-    welcome: { 'space-relay': 'Connection ready. What shall we check today?', 'wasteland-industrial': 'Tools ready. What needs checking today?', 'cute-space': "I'm here! Where shall we start today?" },
-  },
   workspaceNavigation: {
     quickAccess: 'Quick access',
     workspaces: 'Workspaces', pages: 'Workspace pages', overview: 'Overview', resources: 'Resources', access: 'Access',

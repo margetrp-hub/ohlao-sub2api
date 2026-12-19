@@ -107,6 +107,11 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		nil, // openAIAutoReset
 		nil, // promptAudit
 		nil, // pluginManager
+		service.NewSubsiteService(nil, nil, cfg, nil),
+		service.NewDeferredService(nil, nil, 0),
+		nil, // channelService
+		nil, // errorPassthroughService
+		nil, // tlsFingerprintProfileService
 	)
 
 	require.NotPanics(t, func() {

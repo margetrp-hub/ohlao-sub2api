@@ -495,6 +495,91 @@ func (s *SubsiteSelfOperatedService) IsSelfOperatedGroupAvailableForUser(ctx con
 	return userSubID == sub.ID, grp, nil
 }
 
+type cachedSelfOperatedGroupContext struct {
+	subsite *Subsite
+	group   *Group
+}
+
+func cloneSelfOperatedGroup(src *Group) *Group {
+	if src == nil {
+		return nil
+	}
+	cp := *src
+	if src.SubsiteID != nil {
+		sid := *src.SubsiteID
+		cp.SubsiteID = &sid
+	}
+	return &cp
+}
+
+func (s *SubsiteSelfOperatedService) resolveGroupSelfOperatedContextCached(ctx context.Context, groupID int64) (*Subsite, *Group, error) {
+	if s == nil || s.selfRepo == nil || groupID <= 0 {
+		return nil, nil, ErrGroupNotFound
+	}
+	if s.subsiteSvc == nil || s.subsiteSvc.pricingCache == nil {
+		return s.selfRepo.ResolveGroupSelfOperatedContext(ctx, groupID)
+	}
+	cacheKey := fmt.Sprintf("self_op:grp_ctx:%d", groupID)
+	if cached, hit := s.subsiteSvc.pricingCache.Get(cacheKey); hit {
+		if entry, ok := cached.(cachedSelfOperatedGroupContext); ok && entry.subsite != nil && entry.group != nil {
+			return cloneSubsite(entry.subsite), cloneSelfOperatedGroup(entry.group), nil
+		}
+	}
+	gen := s.subsiteSvc.pricingGen.Load()
+	val, err, _ := s.subsiteSvc.sf.Do("subsite:"+cacheKey, func() (any, error) {
+		lookupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		sub, grp, repoErr := s.selfRepo.ResolveGroupSelfOperatedContext(lookupCtx, groupID)
+		if repoErr != nil {
+			return cachedSelfOperatedGroupContext{}, repoErr
+		}
+		entry := cachedSelfOperatedGroupContext{
+			subsite: cloneSubsite(sub),
+			group:   cloneSelfOperatedGroup(grp),
+		}
+		if entry.subsite != nil && entry.group != nil && s.subsiteSvc.pricingGen.Load() == gen {
+			s.subsiteSvc.pricingCache.Set(cacheKey, entry, subsitePricingCacheTTL)
+		}
+		return entry, nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	entry, _ := val.(cachedSelfOperatedGroupContext)
+	return cloneSubsite(entry.subsite), cloneSelfOperatedGroup(entry.group), nil
+}
+
+func (s *SubsiteSelfOperatedService) getOwnerFeeFundingStatusCached(ctx context.Context, subsiteID, ownerUserID int64, allowShortHealthyCache bool) (*SubsiteSelfOperatedFeeFundingStatus, error) {
+	if !allowShortHealthyCache || s == nil || s.subsiteSvc == nil || s.subsiteSvc.pricingCache == nil {
+		return s.selfRepo.GetSelfOperatedOwnerFeeFundingStatus(ctx, subsiteID, ownerUserID)
+	}
+	cacheKey := fmt.Sprintf("self_op:owner_debt_ok:%d:%d", subsiteID, ownerUserID)
+	if cached, hit := s.subsiteSvc.pricingCache.Get(cacheKey); hit {
+		if st, ok := cached.(SubsiteSelfOperatedFeeFundingStatus); ok {
+			cp := st
+			return &cp, nil
+		}
+	}
+	gen := s.subsiteSvc.pricingGen.Load()
+	val, err, _ := s.subsiteSvc.sf.Do("subsite:"+cacheKey, func() (any, error) {
+		lookupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		st, repoErr := s.selfRepo.GetSelfOperatedOwnerFeeFundingStatus(lookupCtx, subsiteID, ownerUserID)
+		if repoErr != nil {
+			return nil, repoErr
+		}
+		if st != nil && st.DebtBalance <= 1e-9 && s.subsiteSvc.pricingGen.Load() == gen {
+			s.subsiteSvc.pricingCache.Set(cacheKey, *st, 3*time.Second)
+		}
+		return st, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	st, _ := val.(*SubsiteSelfOperatedFeeFundingStatus)
+	return st, nil
+}
+
 // EstimateSelfOperatedBonusOwnerFeeFunding 实现 SubsiteBonusOwnerFeeLoader，
 // 估算赠金自营通道本次请求在站长侧所需的平台服务费与站长当前可用资金/欠款状态，
 // 供并发准入阶段对站长侧服务费做在途预占，杜绝 $0.01 钱包并发穿透制造巨额坏账。
@@ -508,7 +593,7 @@ func (s *SubsiteSelfOperatedService) EstimateSelfOperatedBonusOwnerFeeFunding(
 	}
 	var sub *Subsite
 	if s.subsiteSvc != nil && s.subsiteSvc.repo != nil {
-		sub, err = s.subsiteSvc.repo.GetSubsiteByID(ctx, subsiteID)
+		sub, err = s.subsiteSvc.GetSubsiteByIDCached(ctx, subsiteID)
 		if err != nil {
 			return 0, 0, false, err
 		}
@@ -589,12 +674,12 @@ func (s *SubsiteSelfOperatedService) resolveGatewaySelfOperatedSnapshotInternal(
 	}
 	subsiteID := *grp.SubsiteID
 
-	subsite, latestGroup, err := s.selfRepo.ResolveGroupSelfOperatedContext(ctx, grp.ID)
+	subsite, latestGroup, err := s.resolveGroupSelfOperatedContextCached(ctx, grp.ID)
 	if err != nil {
 		if forPostSettlement && errors.Is(err, ErrGroupNotFound) {
 			// 后扣兜底：若分组在请求在途被站长软删，仍使用认证快照内的分组元数据完成已发生用量结算，防逃费。
 			if s.subsiteSvc != nil && s.subsiteSvc.repo != nil {
-				if sub, subErr := s.subsiteSvc.repo.GetSubsiteByID(ctx, subsiteID); subErr == nil && sub != nil {
+				if sub, subErr := s.subsiteSvc.GetSubsiteByIDCached(ctx, subsiteID); subErr == nil && sub != nil {
 					subsite = sub
 					latestGroup = grp
 					err = nil
@@ -655,7 +740,7 @@ func (s *SubsiteSelfOperatedService) resolveGatewaySelfOperatedSnapshotInternal(
 
 	if enforceFunding && fundingMode == SubsiteFundingModeBalanceOnly {
 		// P2-1：分站钱包存在未清偿欠款时，同步冻结自营余额通道，堵死欠款期继续对外营业逃逸。
-		funding, fErr := s.selfRepo.GetSelfOperatedOwnerFeeFundingStatus(ctx, subsite.ID, subsite.OwnerUserID)
+		funding, fErr := s.getOwnerFeeFundingStatusCached(ctx, subsite.ID, subsite.OwnerUserID, true)
 		if fErr != nil {
 			return nil, fErr
 		}
@@ -1343,6 +1428,7 @@ func (s *SubsiteSelfOperatedService) CreateOwnerGroup(
 		return nil, err
 	}
 	if s.subsiteSvc != nil {
+		s.subsiteSvc.invalidateClusterCaches(ctx)
 		s.subsiteSvc.recordAudit(ctx, subsite.ID, actorID, "owner.self_operated.group.create", "group", fmt.Sprintf("%d", created.ID), map[string]any{
 			"name":         created.Name,
 			"platform":     created.Platform,
@@ -1528,13 +1614,6 @@ func (s *SubsiteSelfOperatedService) RevokeBonusRedeemCode(ctx context.Context, 
 		s.subsiteSvc.recordAudit(ctx, subsite.ID, actorID, "owner.bonus_code.revoke", "redeem_code", fmt.Sprintf("%d", codeID), nil, ip)
 	}
 	return item, nil
-}
-
-func (s *SubsiteSelfOperatedService) GetUserBonusWallet(ctx context.Context, subsiteID, userID int64) (*SubsiteBonusWalletView, error) {
-	if s == nil || s.selfRepo == nil || subsiteID <= 0 || userID <= 0 {
-		return nil, ErrSubsiteNotFound
-	}
-	return s.selfRepo.GetSubsiteBonusWallet(ctx, subsiteID, userID)
 }
 
 func (s *SubsiteSelfOperatedService) ListUserBonusWallets(ctx context.Context, userID int64) ([]SubsiteBonusWalletView, error) {

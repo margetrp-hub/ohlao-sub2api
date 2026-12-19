@@ -247,11 +247,12 @@ type TeamRepository interface {
 }
 
 type TeamService struct {
-	repo         TeamRepository
-	settingRepo  SettingRepository
-	settingSvc   *SettingService
-	apiKeySvc    *APIKeyService
-	billingCache BillingCache
+	repo                       TeamRepository
+	settingRepo                SettingRepository
+	settingSvc                 *SettingService
+	apiKeySvc                  *APIKeyService
+	billingCache               BillingCache
+	membershipCacheInvalidator func(userID int64)
 }
 
 func NewTeamService(
@@ -267,6 +268,18 @@ func NewTeamService(
 		settingSvc:   settingSvc,
 		apiKeySvc:    apiKeySvc,
 		billingCache: billingCache,
+	}
+}
+
+func (s *TeamService) SetMembershipCacheInvalidator(fn func(userID int64)) {
+	if s != nil {
+		s.membershipCacheInvalidator = fn
+	}
+}
+
+func (s *TeamService) invalidateMembershipCache(userID int64) {
+	if s != nil && s.membershipCacheInvalidator != nil && userID > 0 {
+		s.membershipCacheInvalidator(userID)
 	}
 }
 
@@ -418,6 +431,9 @@ func (s *TeamService) SubmitApplication(ctx context.Context, userID int64, teamN
 	if fee > 0 && s.billingCache != nil {
 		_ = s.billingCache.InvalidateUserBalance(ctx, userID)
 	}
+	if team != nil {
+		s.invalidateMembershipCache(userID)
+	}
 	return app, team, nil
 }
 
@@ -452,6 +468,7 @@ func (s *TeamService) JoinByInviteCode(ctx context.Context, userID int64, invite
 	if _, err := s.repo.AddMemberAtomic(ctx, team.ID, userID, TeamRoleMember, 0, 0, ""); err != nil {
 		return nil, err
 	}
+	s.invalidateMembershipCache(userID)
 	return team, nil
 }
 
@@ -594,6 +611,20 @@ func (s *TeamService) UpdateTeamSettings(ctx context.Context, actorID, teamID in
 			s.apiKeySvc.InvalidateAuthCacheByKey(ctx, k)
 		}
 	}
+	invalidatedUsers := make(map[int64]struct{})
+	if members, mErr := s.repo.ListMembers(ctx, teamID); mErr == nil {
+		for _, m := range members {
+			s.invalidateMemberQuotaCache(ctx, teamID, m.UserID)
+			s.invalidateMembershipCache(m.UserID)
+			invalidatedUsers[m.UserID] = struct{}{}
+		}
+	}
+	if updated != nil && updated.OwnerUserID > 0 {
+		if _, seen := invalidatedUsers[updated.OwnerUserID]; !seen {
+			s.invalidateMemberQuotaCache(ctx, teamID, updated.OwnerUserID)
+			s.invalidateMembershipCache(updated.OwnerUserID)
+		}
+	}
 	return updated, nil
 }
 
@@ -634,7 +665,12 @@ func (s *TeamService) AddMemberByEmail(ctx context.Context, actorID, teamID int6
 	if dailyQuota < 0 || monthlyQuota < 0 || math.IsNaN(dailyQuota) || math.IsNaN(monthlyQuota) {
 		return nil, ErrTeamInvalidInput
 	}
-	return s.repo.AddMemberAtomic(ctx, teamID, targetUID, normRole, dailyQuota, monthlyQuota, SanitizeSubsitePlainText(note, 120))
+	added, err := s.repo.AddMemberAtomic(ctx, teamID, targetUID, normRole, dailyQuota, monthlyQuota, SanitizeSubsitePlainText(note, 120))
+	if err != nil {
+		return nil, err
+	}
+	s.invalidateMembershipCache(targetUID)
+	return added, nil
 }
 
 func (s *TeamService) UpdateMember(ctx context.Context, actorID, teamID, targetUserID int64, role, status *string, dailyQuota, monthlyQuota *float64, note *string) (*EnterpriseTeamMember, error) {
@@ -694,6 +730,7 @@ func (s *TeamService) UpdateMember(ctx context.Context, actorID, teamID, targetU
 		}
 	}
 	s.invalidateMemberQuotaCache(ctx, teamID, targetUserID)
+	s.invalidateMembershipCache(targetUserID)
 	return updated, nil
 }
 
@@ -728,6 +765,7 @@ func (s *TeamService) RemoveMember(ctx context.Context, actorID, teamID, targetU
 		}
 	}
 	s.invalidateMemberQuotaCache(ctx, teamID, targetUserID)
+	s.invalidateMembershipCache(targetUserID)
 	return nil
 }
 
@@ -833,7 +871,13 @@ func (s *TeamService) DeleteTeamKey(ctx context.Context, actorID, teamID, teamKe
 	if s.apiKeySvc == nil {
 		return ErrTeamInvalidInput
 	}
-	return s.apiKeySvc.Delete(ctx, tk.APIKeyID, team.OwnerUserID)
+	if err := s.apiKeySvc.Delete(ctx, tk.APIKeyID, team.OwnerUserID); err != nil {
+		return err
+	}
+	if tc, ok := s.billingCache.(TeamMemberQuotaCache); ok && s.billingCache != nil {
+		_ = tc.InvalidateAPIKeyTeamMapping(ctx, tk.APIKeyID)
+	}
+	return nil
 }
 
 func (s *TeamService) GetTeamUsageForExport(ctx context.Context, actorID, teamID int64, period string) (*EnterpriseTeam, []TeamMemberUsageStat, string, error) {
@@ -884,7 +928,12 @@ func (s *TeamService) AdminCreateTeam(ctx context.Context, ownerEmail, name, des
 	if snap.HasTeam {
 		return nil, ErrTeamAlreadyOwner
 	}
-	return s.repo.AdminCreateTeam(ctx, ownerUID, cleanName, SanitizeSubsitePlainText(desc, 500), discountRate, maxMembers, allowedGroupIDs, generateTeamInviteCode())
+	created, err := s.repo.AdminCreateTeam(ctx, ownerUID, cleanName, SanitizeSubsitePlainText(desc, 500), discountRate, maxMembers, allowedGroupIDs, generateTeamInviteCode())
+	if err != nil {
+		return nil, err
+	}
+	s.invalidateMembershipCache(ownerUID)
+	return created, nil
 }
 
 func (s *TeamService) AdminUpdateTeam(ctx context.Context, teamID int64, status *string, discountRate *float64, maxMembers *int, allowedGroupIDs *[]int64) (*EnterpriseTeam, error) {
@@ -901,6 +950,20 @@ func (s *TeamService) AdminUpdateTeam(ctx context.Context, teamID int64, status 
 	if s.apiKeySvc != nil {
 		for _, k := range keysToInvalidate {
 			s.apiKeySvc.InvalidateAuthCacheByKey(ctx, k)
+		}
+	}
+	invalidatedUsers := make(map[int64]struct{})
+	if members, mErr := s.repo.ListMembers(ctx, teamID); mErr == nil {
+		for _, m := range members {
+			s.invalidateMemberQuotaCache(ctx, teamID, m.UserID)
+			s.invalidateMembershipCache(m.UserID)
+			invalidatedUsers[m.UserID] = struct{}{}
+		}
+	}
+	if updated != nil && updated.OwnerUserID > 0 {
+		if _, seen := invalidatedUsers[updated.OwnerUserID]; !seen {
+			s.invalidateMemberQuotaCache(ctx, teamID, updated.OwnerUserID)
+			s.invalidateMembershipCache(updated.OwnerUserID)
 		}
 	}
 	return updated, nil
@@ -920,7 +983,14 @@ func (s *TeamService) AdminApproveApplication(ctx context.Context, appID, adminI
 	if maxMembers <= 0 {
 		maxMembers = TeamDefaultMaxMembers
 	}
-	return s.repo.AdminApproveApplicationAtomic(ctx, appID, adminID, SanitizeSubsitePlainText(note, 300), discountRate, maxMembers, allowedGroupIDs, generateTeamInviteCode())
+	app, team, err := s.repo.AdminApproveApplicationAtomic(ctx, appID, adminID, SanitizeSubsitePlainText(note, 300), discountRate, maxMembers, allowedGroupIDs, generateTeamInviteCode())
+	if err != nil {
+		return nil, nil, err
+	}
+	if team != nil {
+		s.invalidateMembershipCache(team.OwnerUserID)
+	}
+	return app, team, nil
 }
 
 func (s *TeamService) AdminRejectApplication(ctx context.Context, appID, adminID int64, note string) (*TeamApplication, error) {

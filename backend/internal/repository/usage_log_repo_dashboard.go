@@ -403,35 +403,50 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 		return nil, err
 	}
 
-	// 累计 Token 统计
-	totalStatsQuery := `
-		SELECT
-			COUNT(*) as total_requests,
-			COALESCE(SUM(input_tokens), 0) as total_input_tokens,
-			COALESCE(SUM(output_tokens), 0) as total_output_tokens,
-			COALESCE(SUM(cache_creation_tokens), 0) as total_cache_creation_tokens,
-			COALESCE(SUM(cache_read_tokens), 0) as total_cache_read_tokens,
-			COALESCE(SUM(total_cost), 0) as total_cost,
-			COALESCE(SUM(actual_cost), 0) as total_actual_cost,
-			COALESCE(AVG(duration_ms), 0) as avg_duration_ms
-		FROM usage_logs
-		WHERE user_id = $1
-	`
+	// 累计 Token 统计（通过 ohlao_usage_analytics 小时预聚合读取，先用 B-tree 极值探针精确收窄窗口以确保 SQL 函数内联与谓词下推）
+	var userMinAt, userMaxAt sql.NullTime
 	if err := scanSingleRow(
 		ctx,
 		r.sql,
-		totalStatsQuery,
+		"SELECT MIN(created_at), MAX(created_at) FROM usage_logs WHERE user_id = $1",
 		[]any{userID},
-		&stats.TotalRequests,
-		&stats.TotalInputTokens,
-		&stats.TotalOutputTokens,
-		&stats.TotalCacheCreationTokens,
-		&stats.TotalCacheReadTokens,
-		&stats.TotalCost,
-		&stats.TotalActualCost,
-		&stats.AverageDurationMs,
+		&userMinAt,
+		&userMaxAt,
 	); err != nil {
 		return nil, err
+	}
+	if userMinAt.Valid && userMaxAt.Valid {
+		rangeStart := userMinAt.Time.UTC()
+		rangeEnd := userMaxAt.Time.UTC().Add(time.Second)
+		totalStatsQuery := `
+			SELECT
+				COALESCE(SUM(ul.request_count), 0) as total_requests,
+				COALESCE(SUM(ul.input_tokens), 0) as total_input_tokens,
+				COALESCE(SUM(ul.output_tokens), 0) as total_output_tokens,
+				COALESCE(SUM(ul.cache_creation_tokens), 0) as total_cache_creation_tokens,
+				COALESCE(SUM(ul.cache_read_tokens), 0) as total_cache_read_tokens,
+				COALESCE(SUM(ul.total_cost), 0) as total_cost,
+				COALESCE(SUM(ul.actual_cost), 0) as total_actual_cost,
+				COALESCE(SUM(ul.duration_sum)::float8 / NULLIF(SUM(ul.duration_count), 0), 0) as avg_duration_ms
+			FROM ohlao_usage_analytics($1, $2) ul
+			WHERE ul.user_id = $3
+		`
+		if err := scanSingleRow(
+			ctx,
+			r.sql,
+			totalStatsQuery,
+			[]any{rangeStart, rangeEnd, userID},
+			&stats.TotalRequests,
+			&stats.TotalInputTokens,
+			&stats.TotalOutputTokens,
+			&stats.TotalCacheCreationTokens,
+			&stats.TotalCacheReadTokens,
+			&stats.TotalCost,
+			&stats.TotalActualCost,
+			&stats.AverageDurationMs,
+		); err != nil {
+			return nil, err
+		}
 	}
 	stats.TotalTokens = stats.TotalInputTokens + stats.TotalOutputTokens + stats.TotalCacheCreationTokens + stats.TotalCacheReadTokens
 
@@ -565,35 +580,50 @@ func (r *usageLogRepository) GetAPIKeyDashboardStats(ctx context.Context, apiKey
 	stats.TotalAPIKeys = 1
 	stats.ActiveAPIKeys = 1
 
-	// 累计 Token 统计
-	totalStatsQuery := `
-		SELECT
-			COUNT(*) as total_requests,
-			COALESCE(SUM(input_tokens), 0) as total_input_tokens,
-			COALESCE(SUM(output_tokens), 0) as total_output_tokens,
-			COALESCE(SUM(cache_creation_tokens), 0) as total_cache_creation_tokens,
-			COALESCE(SUM(cache_read_tokens), 0) as total_cache_read_tokens,
-			COALESCE(SUM(total_cost), 0) as total_cost,
-			COALESCE(SUM(actual_cost), 0) as total_actual_cost,
-			COALESCE(AVG(duration_ms), 0) as avg_duration_ms
-		FROM usage_logs
-		WHERE api_key_id = $1
-	`
+	// 累计 Token 统计（通过 ohlao_usage_analytics 小时预聚合读取，先用 B-tree 极值探针收窄窗口确保内联与索引下推）
+	var keyMinAt, keyMaxAt sql.NullTime
 	if err := scanSingleRow(
 		ctx,
 		r.sql,
-		totalStatsQuery,
+		"SELECT MIN(created_at), MAX(created_at) FROM usage_logs WHERE api_key_id = $1",
 		[]any{apiKeyID},
-		&stats.TotalRequests,
-		&stats.TotalInputTokens,
-		&stats.TotalOutputTokens,
-		&stats.TotalCacheCreationTokens,
-		&stats.TotalCacheReadTokens,
-		&stats.TotalCost,
-		&stats.TotalActualCost,
-		&stats.AverageDurationMs,
+		&keyMinAt,
+		&keyMaxAt,
 	); err != nil {
 		return nil, err
+	}
+	if keyMinAt.Valid && keyMaxAt.Valid {
+		rangeStart := keyMinAt.Time.UTC()
+		rangeEnd := keyMaxAt.Time.UTC().Add(time.Second)
+		totalStatsQuery := `
+			SELECT
+				COALESCE(SUM(ul.request_count), 0) as total_requests,
+				COALESCE(SUM(ul.input_tokens), 0) as total_input_tokens,
+				COALESCE(SUM(ul.output_tokens), 0) as total_output_tokens,
+				COALESCE(SUM(ul.cache_creation_tokens), 0) as total_cache_creation_tokens,
+				COALESCE(SUM(ul.cache_read_tokens), 0) as total_cache_read_tokens,
+				COALESCE(SUM(ul.total_cost), 0) as total_cost,
+				COALESCE(SUM(ul.actual_cost), 0) as total_actual_cost,
+				COALESCE(SUM(ul.duration_sum)::float8 / NULLIF(SUM(ul.duration_count), 0), 0) as avg_duration_ms
+			FROM ohlao_usage_analytics($1, $2) ul
+			WHERE ul.api_key_id = $3
+		`
+		if err := scanSingleRow(
+			ctx,
+			r.sql,
+			totalStatsQuery,
+			[]any{rangeStart, rangeEnd, apiKeyID},
+			&stats.TotalRequests,
+			&stats.TotalInputTokens,
+			&stats.TotalOutputTokens,
+			&stats.TotalCacheCreationTokens,
+			&stats.TotalCacheReadTokens,
+			&stats.TotalCost,
+			&stats.TotalActualCost,
+			&stats.AverageDurationMs,
+		); err != nil {
+			return nil, err
+		}
 	}
 	stats.TotalTokens = stats.TotalInputTokens + stats.TotalOutputTokens + stats.TotalCacheCreationTokens + stats.TotalCacheReadTokens
 

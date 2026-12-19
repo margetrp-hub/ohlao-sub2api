@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import TotpLoginModal from '@/components/auth/TotpLoginModal.vue'
+import TotpLoginModal from '@/ui/pearl/components/auth/PearlTotpDialog.vue'
 
 const { showErrorMock } = vi.hoisted(() => ({
   showErrorMock: vi.fn(),

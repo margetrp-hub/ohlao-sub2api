@@ -690,6 +690,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		group.AccountCount = int64(len(accountIDsToCopy))
 	}
 
+	s.invalidateModelCatalogCaches(&group.ID, group.Platform)
 	return group, nil
 }
 
@@ -1134,6 +1135,11 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if s.subsiteGroupHook != nil {
 		s.subsiteGroupHook.OnMainGroupUpdated(ctx, id, previousRateMultiplier, group.RateMultiplier, previousStatus, group.Status)
 	}
+	if group.Platform != previousPlatform {
+		s.invalidateModelCatalogCaches(&id, "")
+	} else {
+		s.invalidateModelCatalogCaches(&id, group.Platform)
+	}
 
 	// 如果指定了复制账号的源分组，同步绑定（替换当前分组的账号）
 	if len(input.CopyAccountsFromGroupIDs) > 0 {
@@ -1288,6 +1294,7 @@ func (s *adminServiceImpl) deleteGroup(ctx context.Context, id int64, requireEmp
 			s.authCacheInvalidator.InvalidateAuthCacheByKey(ctx, key)
 		}
 	}
+	s.invalidateModelCatalogCaches(&id, "")
 
 	return nil
 }

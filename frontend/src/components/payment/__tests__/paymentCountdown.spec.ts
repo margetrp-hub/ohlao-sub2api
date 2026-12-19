@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import PaymentQRDialog from '../PaymentQRDialog.vue'
 import PaymentStatusPanel from '../PaymentStatusPanel.vue'
 import PaymentQRCodeView from '@/views/user/PaymentQRCodeView.vue'
 
@@ -32,7 +31,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-async function open(kind: 'dialog' | 'panel' | 'page') {
+async function open(kind: 'panel' | 'page') {
   const props = { orderId: 42, qrCode: '', expiresAt: new Date(Date.now() + 120_000).toISOString(), paymentType: 'custom' }
   const global = { stubs: {
     Icon: true,
@@ -40,13 +39,10 @@ async function open(kind: 'dialog' | 'panel' | 'page') {
     BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
   } }
   if (kind === 'page') return mount(PaymentQRCodeView, { global })
-  if (kind === 'panel') return mount(PaymentStatusPanel, { props, global })
-  const wrapper = mount(PaymentQRDialog, { props: { ...props, show: false }, global })
-  await wrapper.setProps({ show: true })
-  return wrapper
+  return mount(PaymentStatusPanel, { props, global })
 }
 
-describe.each(['dialog', 'panel', 'page'] as const)('payment countdown: %s', (kind) => {
+describe.each(['panel', 'page'] as const)('payment countdown: %s', (kind) => {
   it('catches up after timers were suspended', async () => {
     const wrapper = await open(kind)
     expect(wrapper.text()).toContain('02:00')

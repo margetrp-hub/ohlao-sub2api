@@ -46,10 +46,6 @@ type OpenAIWSSessionPreemptionCache interface {
 	CompareAndDeleteOpenAIResponsesSessionWindow(ctx context.Context, groupID int64, sessionHash string, expected []byte) (bool, error)
 }
 
-func NewOpenAIWSSessionPreemptedError() error {
-	return errOpenAIWSSessionPreempted
-}
-
 type openAIWSSessionPreemptKey struct {
 	groupID     int64
 	apiKeyID    int64

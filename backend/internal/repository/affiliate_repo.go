@@ -657,14 +657,6 @@ LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 	return items, total, nil
 }
 
-func (r *affiliateRepository) ListAffiliateRebateRecords(ctx context.Context, filter service.AffiliateRecordFilter) ([]service.AffiliateRebateRecord, int64, error) {
-	page, err := r.ListAffiliateRebatePage(ctx, filter)
-	if err != nil {
-		return nil, 0, err
-	}
-	return page.Items, page.Total, nil
-}
-
 func (r *affiliateRepository) ListAffiliateRebatePage(ctx context.Context, filter service.AffiliateRecordFilter) (*service.AffiliateRebatePage, error) {
 	client := clientFromContext(ctx, r.client)
 	where, args := buildAffiliateRecordWhere(filter, "ual.created_at", []string{

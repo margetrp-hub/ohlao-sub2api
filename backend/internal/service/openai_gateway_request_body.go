@@ -2051,25 +2051,16 @@ func normalizeOpenAIResponsesCompatibilityBodyWithOptions(body []byte, account *
 	}
 	needsOrphanCleanup := account != nil && account.IsOpenAIOAuthLike() &&
 		openAIResponsesInputMayNeedOrphanCleanup(normalized)
-	if needsOrphanCleanup || openAIResponsesInputMayNeedTruncation(normalized) {
+	if needsOrphanCleanup {
 		var reqBody map[string]any
 		if err := decodeOpenAIJSONUseNumber(normalized, &reqBody); err != nil {
 			return body, false, fmt.Errorf("normalize websocket Responses body: %w", err)
 		}
-		mapChanged := false
-		if needsOrphanCleanup {
-			if input, ok := reqBody["input"].([]any); ok && sanitizeOpenAIResponsesOrphanToolOutputs(
-				reqBody,
-				input,
-				strings.TrimSpace(firstNonEmptyString(reqBody["previous_response_id"])) != "",
-			) {
-				mapChanged = true
-			}
-		}
-		if truncateOpenAIResponsesInputText(reqBody) {
-			mapChanged = true
-		}
-		if mapChanged {
+		if input, ok := reqBody["input"].([]any); ok && sanitizeOpenAIResponsesOrphanToolOutputs(
+			reqBody,
+			input,
+			strings.TrimSpace(firstNonEmptyString(reqBody["previous_response_id"])) != "",
+		) {
 			next, err := marshalOpenAIUpstreamJSON(reqBody)
 			if err != nil {
 				return body, false, fmt.Errorf("serialize normalized websocket Responses body: %w", err)

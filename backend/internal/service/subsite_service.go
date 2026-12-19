@@ -557,13 +557,25 @@ type cachedSubsitePricingEntry struct {
 	res   *SubsiteBillingResolution
 }
 
+type cachedSubsiteByIDEntry struct {
+	found   bool
+	subsite *Subsite
+}
+
+type cachedMainGroupFloorEntry struct {
+	distributable bool
+	rawFloor      float64
+	found         bool
+}
+
 type SubsiteService struct {
-	repo                    SubsiteRepository
-	settingRepo             SettingRepository
-	settingService          *SettingService
-	billingCache            *BillingCacheService
-	authCacheInvalidator    APIKeyAuthCacheInvalidator
-	cacheInvalidationPubSub SubsiteCacheInvalidationPubSub
+	repo                       SubsiteRepository
+	settingRepo                SettingRepository
+	settingService             *SettingService
+	billingCache               *BillingCacheService
+	authCacheInvalidator       APIKeyAuthCacheInvalidator
+	membershipCacheInvalidator func()
+	cacheInvalidationPubSub    SubsiteCacheInvalidationPubSub
 	cacheInstanceID         string
 	cfg                     *config.Config
 	dnsResolver             SubsiteDNSResolver
@@ -650,6 +662,12 @@ func (s *SubsiteService) SetAuthCacheInvalidator(invalidator APIKeyAuthCacheInva
 	}
 }
 
+func (s *SubsiteService) SetMembershipCacheInvalidator(invalidator func()) {
+	if s != nil {
+		s.membershipCacheInvalidator = invalidator
+	}
+}
+
 func (s *SubsiteService) SetCacheInvalidationPubSub(pubsub SubsiteCacheInvalidationPubSub) {
 	if s != nil {
 		s.cacheInvalidationPubSub = pubsub
@@ -689,6 +707,79 @@ func (s *SubsiteService) InvalidateLocalCaches() {
 	if s.smtpCache != nil {
 		s.smtpCache.Flush()
 	}
+	if s.membershipCacheInvalidator != nil {
+		s.membershipCacheInvalidator()
+	}
+}
+
+func cloneSubsite(src *Subsite) *Subsite {
+	if src == nil {
+		return nil
+	}
+	cp := *src
+	if src.InviteRebateEnabled != nil {
+		v := *src.InviteRebateEnabled
+		cp.InviteRebateEnabled = &v
+	}
+	if src.InviteRebateRatePercent != nil {
+		v := *src.InviteRebateRatePercent
+		cp.InviteRebateRatePercent = &v
+	}
+	if src.SelfOperatedBalanceFeeRate != nil {
+		v := *src.SelfOperatedBalanceFeeRate
+		cp.SelfOperatedBalanceFeeRate = &v
+	}
+	if src.SelfOperatedBonusBaseFeeRate != nil {
+		v := *src.SelfOperatedBonusBaseFeeRate
+		cp.SelfOperatedBonusBaseFeeRate = &v
+	}
+	return &cp
+}
+
+func (s *SubsiteService) GetSubsiteByIDCached(ctx context.Context, subsiteID int64) (*Subsite, error) {
+	if s == nil || s.repo == nil || subsiteID <= 0 {
+		return nil, ErrSubsiteNotFound
+	}
+	cacheKey := fmt.Sprintf("subsite_by_id:%d", subsiteID)
+	if s.tenantCache != nil {
+		if cached, hit := s.tenantCache.Get(cacheKey); hit {
+			if entry, ok := cached.(cachedSubsiteByIDEntry); ok {
+				if !entry.found || entry.subsite == nil {
+					return nil, ErrSubsiteNotFound
+				}
+				return cloneSubsite(entry.subsite), nil
+			}
+		}
+	}
+	gen := s.tenantCacheGen.Load()
+	val, err, _ := s.sf.Do("subsite:by_id:"+strconv.FormatInt(subsiteID, 10), func() (any, error) {
+		lookupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		sub, repoErr := s.repo.GetSubsiteByID(lookupCtx, subsiteID)
+		if repoErr != nil {
+			if errors.Is(repoErr, ErrSubsiteNotFound) && s.tenantCache != nil && s.tenantCacheGen.Load() == gen {
+				s.tenantCache.Set(cacheKey, cachedSubsiteByIDEntry{found: false}, subsiteTenantCacheNegativeTTL)
+			}
+			return nil, repoErr
+		}
+		entry := cachedSubsiteByIDEntry{found: sub != nil, subsite: cloneSubsite(sub)}
+		if s.tenantCache != nil && s.tenantCacheGen.Load() == gen {
+			ttl := subsiteTenantCachePositiveTTL
+			if !entry.found {
+				ttl = subsiteTenantCacheNegativeTTL
+			}
+			s.tenantCache.Set(cacheKey, entry, ttl)
+		}
+		return entry, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	entry, _ := val.(cachedSubsiteByIDEntry)
+	if !entry.found || entry.subsite == nil {
+		return nil, ErrSubsiteNotFound
+	}
+	return cloneSubsite(entry.subsite), nil
 }
 
 // invalidateClusterCaches 先清空本节点内存缓存，再通过 Redis Pub/Sub 广播失效全集群。
@@ -928,26 +1019,50 @@ func (s *SubsiteService) ResolveSelfOperatedGlobalConfig(ctx context.Context) Su
 	if s == nil || s.settingRepo == nil {
 		return cfg
 	}
-	vals, err := s.settingRepo.GetMultiple(ctx, []string{
-		SubsiteSettingKeySelfOperatedBalanceFeeRate,
-		SubsiteSettingKeySelfOperatedBonusBaseFeeRate,
-		SubsiteSettingKeySelfOperatedDefaultMaxAccount,
-		SubsiteSettingKeySelfOperatedDefaultMaxGroup,
+	const cacheKey = "self_op:global_cfg"
+	if s.pricingCache != nil {
+		if cached, hit := s.pricingCache.Get(cacheKey); hit {
+			if parsed, ok := cached.(SubsiteSelfOperatedGlobalConfig); ok {
+				return parsed
+			}
+		}
+	}
+	gen := s.pricingGen.Load()
+	val, err, _ := s.sf.Do("subsite:"+cacheKey, func() (any, error) {
+		lookupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		vals, repoErr := s.settingRepo.GetMultiple(lookupCtx, []string{
+			SubsiteSettingKeySelfOperatedBalanceFeeRate,
+			SubsiteSettingKeySelfOperatedBonusBaseFeeRate,
+			SubsiteSettingKeySelfOperatedDefaultMaxAccount,
+			SubsiteSettingKeySelfOperatedDefaultMaxGroup,
+		})
+		if repoErr != nil {
+			return cfg, repoErr
+		}
+		loaded := cfg
+		if v, pErr := strconv.ParseFloat(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedBalanceFeeRate]), 64); pErr == nil && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= SubsiteMaxSelfOperatedFeeRate {
+			loaded.BalanceFeeRate = math.Round(v*10000) / 10000
+		}
+		if v, pErr := strconv.ParseFloat(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedBonusBaseFeeRate]), 64); pErr == nil && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= SubsiteMaxSelfOperatedFeeRate {
+			loaded.BonusBaseFeeRate = math.Round(v*10000) / 10000
+		}
+		if v, pErr := strconv.Atoi(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedDefaultMaxAccount])); pErr == nil && v >= 0 && v <= SubsiteMaxSelfOperatedAccountsLimit {
+			loaded.DefaultMaxAccounts = v
+		}
+		if v, pErr := strconv.Atoi(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedDefaultMaxGroup])); pErr == nil && v >= 0 && v <= SubsiteMaxSelfOperatedGroupsLimit {
+			loaded.DefaultMaxGroups = v
+		}
+		if s.pricingCache != nil && s.pricingGen.Load() == gen {
+			s.pricingCache.Set(cacheKey, loaded, subsitePricingCacheTTL)
+		}
+		return loaded, nil
 	})
 	if err != nil {
 		return cfg
 	}
-	if v, err := strconv.ParseFloat(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedBalanceFeeRate]), 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= SubsiteMaxSelfOperatedFeeRate {
-		cfg.BalanceFeeRate = math.Round(v*10000) / 10000
-	}
-	if v, err := strconv.ParseFloat(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedBonusBaseFeeRate]), 64); err == nil && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= SubsiteMaxSelfOperatedFeeRate {
-		cfg.BonusBaseFeeRate = math.Round(v*10000) / 10000
-	}
-	if v, err := strconv.Atoi(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedDefaultMaxAccount])); err == nil && v >= 0 && v <= SubsiteMaxSelfOperatedAccountsLimit {
-		cfg.DefaultMaxAccounts = v
-	}
-	if v, err := strconv.Atoi(strings.TrimSpace(vals[SubsiteSettingKeySelfOperatedDefaultMaxGroup])); err == nil && v >= 0 && v <= SubsiteMaxSelfOperatedGroupsLimit {
-		cfg.DefaultMaxGroups = v
+	if parsed, ok := val.(SubsiteSelfOperatedGlobalConfig); ok {
+		return parsed
 	}
 	return cfg
 }
@@ -1057,6 +1172,7 @@ func (s *SubsiteService) UpdateAdminConfig(ctx context.Context, input SubsiteAdm
 		if s.settingService != nil {
 			s.settingService.NotifySettingsUpdated()
 		}
+		s.invalidateClusterCaches(ctx)
 	}
 	return s.GetAdminConfig(ctx)
 }
@@ -1870,7 +1986,8 @@ func (s *SubsiteService) CheckOwnerDomainHTTPS(ctx context.Context, subsite *Sub
 		res.Detail = err.Error()
 		return res, nil
 	}
-	client := s.getHTTPSProbeClient()
+	client, closeProbe := s.acquireHTTPSProbeClient()
+	defer closeProbe()
 	reqCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, "https://"+dom.Domain+"/api/v1/settings/public", nil)
@@ -1905,43 +2022,46 @@ func (s *SubsiteService) CheckOwnerDomainHTTPS(ctx context.Context, subsite *Sub
 	return res, nil
 }
 
-func (s *SubsiteService) getHTTPSProbeClient() *http.Client {
+func (s *SubsiteService) acquireHTTPSProbeClient() (*http.Client, func()) {
 	if s.httpsProbeClient != nil {
-		return s.httpsProbeClient
+		return s.httpsProbeClient, func() {}
 	}
 	dialer := &net.Dialer{Timeout: 4 * time.Second}
-	return &http.Client{
+	transport := &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil || len(ips) == 0 {
+				return nil, fmt.Errorf("dns lookup failed")
+			}
+			var selectedIP net.IP
+			for _, ip := range ips {
+				if !isPublicUnicastIP(ip.IP) {
+					return nil, fmt.Errorf("non-public IP blocked")
+				}
+				if selectedIP == nil && ip.IP != nil {
+					selectedIP = ip.IP
+				}
+			}
+			if selectedIP == nil {
+				return nil, fmt.Errorf("no valid public IP")
+			}
+			// Dial the validated IP directly to prevent DNS rebinding TOCTOU while keeping req Host/SNI intact.
+			return dialer.DialContext(ctx, network, net.JoinHostPort(selectedIP.String(), port))
+		},
+	}
+	client := &http.Client{
 		Timeout: 8 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
-		Transport: &http.Transport{
-			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-				host, port, err := net.SplitHostPort(addr)
-				if err != nil {
-					return nil, err
-				}
-				ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-				if err != nil || len(ips) == 0 {
-					return nil, fmt.Errorf("dns lookup failed")
-				}
-				var selectedIP net.IP
-				for _, ip := range ips {
-					if !isPublicUnicastIP(ip.IP) {
-						return nil, fmt.Errorf("non-public IP blocked")
-					}
-					if selectedIP == nil && ip.IP != nil {
-						selectedIP = ip.IP
-					}
-				}
-				if selectedIP == nil {
-					return nil, fmt.Errorf("no valid public IP")
-				}
-				// Dial the validated IP directly to prevent DNS rebinding TOCTOU while keeping req Host/SNI intact.
-				return dialer.DialContext(ctx, network, net.JoinHostPort(selectedIP.String(), port))
-			},
-		},
+		Transport: transport,
 	}
+	return client, transport.CloseIdleConnections
 }
 
 func (s *SubsiteService) SetPrimaryOwnerDomain(ctx context.Context, subsite *Subsite, domainID, actorID int64, ip string) (*SubsiteDomain, error) {

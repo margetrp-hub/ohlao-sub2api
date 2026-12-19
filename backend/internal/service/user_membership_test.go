@@ -16,7 +16,7 @@ func TestMembershipConsumptionThresholds(t *testing.T) {
 		{500, 2, 1500}, {1999.99, 2, .01}, {2000, 3, 3000}, {4999.99, 3, .01},
 		{5000, 4, 5000}, {9999.99, 4, .01}, {10000, 5, 0}, {100000, 5, 0},
 	} {
-		m := membershipForConsumption(tc.total)
+		m := membershipForTiers(tc.total, defaultMembershipTiers())
 		require.Equal(t, tc.level, m.Tier.Level)
 		require.InDelta(t, tc.remaining, m.Remaining, 1e-9)
 		require.GreaterOrEqual(t, m.Progress, 0.0)

@@ -7,7 +7,10 @@ vi.mock('@/stores/adminCompliance', () => ({ useAdminComplianceStore: () => ({})
 vi.mock('@/composables/useNavigationLoading', () => ({
   useNavigationLoadingState: () => ({ startNavigation: vi.fn(), endNavigation: vi.fn() })
 }))
-vi.mock('@/composables/useRoutePrefetch', () => ({ useRoutePrefetch: () => ({ triggerPrefetch: vi.fn() }) }))
+vi.mock('@/composables/useRoutePrefetch', () => ({
+  useRoutePrefetch: () => ({ triggerPrefetch: vi.fn() }),
+  installLinkIntentPrefetch: vi.fn(),
+}))
 vi.mock('@/views/auth/LoginView.vue', () => ({ default: { template: '<div>Login</div>' } }))
 vi.mock('@/router/title', () => ({ resolveRouteDocumentTitle: () => 'MCP OAuth' }))
 

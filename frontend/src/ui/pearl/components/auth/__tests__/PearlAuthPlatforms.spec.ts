@@ -20,20 +20,15 @@ describe('auth model platform cards', () => {
     expect(wrapper.find('img').exists()).toBe(false)
   })
 
-  it('keeps an explicit pause across hiding and returning to the page', async () => {
+  it('pauses motion automatically when hidden and resumes on return', async () => {
     wrapper = mount(PearlAuthPlatforms)
-    await wrapper.get('button').trigger('click')
-    expect(wrapper.get('button').attributes('aria-pressed')).toBe('true')
-    visibility.value = 'hidden'
-    await nextTick()
-    visibility.value = 'visible'
-    await nextTick()
-    expect(wrapper.attributes('data-paused')).toBe('true')
-    await wrapper.get('button').trigger('click')
     expect(wrapper.attributes('data-paused')).toBe('false')
     visibility.value = 'hidden'
     await nextTick()
     expect(wrapper.attributes('data-paused')).toBe('true')
+    visibility.value = 'visible'
+    await nextTick()
+    expect(wrapper.attributes('data-paused')).toBe('false')
   })
 
   it('reduces to one static keyboard-accessible row when motion is disabled', async () => {
@@ -41,11 +36,9 @@ describe('auth model platform cards', () => {
     reduced.value = true
     await nextTick()
     expect(wrapper.findAll('ul')).toHaveLength(1)
-    expect(wrapper.find('button').exists()).toBe(false)
     expect(wrapper.get('[role="region"]').attributes('tabindex')).toBe('0')
     reduced.value = false
     await nextTick()
     expect(wrapper.findAll('ul')).toHaveLength(2)
-    expect(wrapper.get('button').attributes('aria-pressed')).toBe('false')
   })
 })

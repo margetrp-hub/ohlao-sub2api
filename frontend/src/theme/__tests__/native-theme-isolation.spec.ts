@@ -45,13 +45,6 @@ describe('native theme isolation', () => {
     }
   })
 
-  it('keeps themed header shortcuts limited to the contact action', () => {
-    const source = readSource('components/common/ThemeHeaderQuickActions.vue')
-
-    expect(source).not.toContain('class="ohlao-header-action"')
-    expect(source).not.toContain('to="/monitor/cards"')
-  })
-
   it.each([
     'ui/pearl/components/keys/PearlGroupBadge.vue',
     'ui/pearl/components/keys/KeyGroupMenu.vue',

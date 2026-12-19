@@ -146,7 +146,8 @@ func TestSubsiteService_ClusterCachePubSubInvalidation(t *testing.T) {
 
 func TestSubsiteService_HTTPSProbeClient_BlocksPrivateAddresses(t *testing.T) {
 	svc := NewSubsiteService(nil, nil, &config.Config{}, nil)
-	client := svc.getHTTPSProbeClient()
+	client, closeProbe := svc.acquireHTTPSProbeClient()
+	defer closeProbe()
 	req, err := http.NewRequest(http.MethodGet, "https://127.0.0.1/api/v1/settings/public", nil)
 	require.NoError(t, err)
 	_, err = client.Do(req)

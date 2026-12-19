@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -167,8 +168,10 @@ type ChannelService struct {
 	pricingService       *PricingService // 用于「可用渠道」展示时回落到全局定价；可为 nil（测试场景）
 	cachePubSub          ChannelCachePubSub
 
-	cache   atomic.Value // *channelCache
-	cacheSF singleflight.Group
+	cache     atomic.Value // *channelCache
+	cacheSF   singleflight.Group
+	subCancel context.CancelFunc
+	stopOnce  sync.Once
 }
 
 // NewChannelService 创建渠道服务实例。
@@ -182,8 +185,22 @@ func NewChannelService(repo ChannelRepository, groupRepo GroupRepository, authCa
 		pricingService:       pricingService,
 		cachePubSub:          cachePubSub,
 	}
-	s.subscribeCacheUpdates(context.Background())
+	subCtx, cancel := context.WithCancel(context.Background())
+	s.subCancel = cancel
+	s.subscribeCacheUpdates(subCtx)
 	return s
+}
+
+// Stop stops background cache invalidation subscriptions.
+func (s *ChannelService) Stop() {
+	if s == nil {
+		return
+	}
+	s.stopOnce.Do(func() {
+		if s.subCancel != nil {
+			s.subCancel()
+		}
+	})
 }
 
 // loadCache 加载或返回缓存的渠道数据

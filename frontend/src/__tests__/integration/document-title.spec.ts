@@ -25,6 +25,8 @@ const stores = vi.hoisted(() => ({
   },
   announcements: {
     fetchAnnouncements: vi.fn().mockResolvedValue(undefined),
+    setModalHostAvailable: vi.fn(),
+    closeAnnouncement: vi.fn(),
     reset: vi.fn(),
   },
   adminCompliance: {
@@ -66,7 +68,6 @@ vi.mock('@/styles/ohlao-console-brutalist.css?inline', () => ({
 }))
 
 vi.mock('@/components/common/Toast.vue', () => ({ default: { render: () => null } }))
-vi.mock('@/components/common/NavigationProgress.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/common/AnnouncementPopup.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/components/admin/AdminComplianceDialog.vue', () => ({ default: { render: () => null } }))
 

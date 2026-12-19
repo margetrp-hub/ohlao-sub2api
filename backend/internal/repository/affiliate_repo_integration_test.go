@@ -781,16 +781,17 @@ func TestAffiliateRepository_ListAffiliateRebateRecords_IncludesNonOrderAccruals
 	require.NoError(t, err)
 	require.True(t, applied)
 
-	records, total, err := repo.ListAffiliateRebateRecords(txCtx, service.AffiliateRecordFilter{
+	page, err := repo.ListAffiliateRebatePage(txCtx, service.AffiliateRecordFilter{
 		Search:   invitee.Email,
 		Page:     1,
 		PageSize: 20,
 		SortDesc: true,
 	})
 	require.NoError(t, err)
-	require.EqualValues(t, 1, total)
-	require.Len(t, records, 1)
-	record := records[0]
+	require.NotNil(t, page)
+	require.EqualValues(t, 1, page.Total)
+	require.Len(t, page.Items, 1)
+	record := page.Items[0]
 	require.Nil(t, record.OrderID)
 	require.Nil(t, record.OrderAmount)
 	require.Nil(t, record.PayAmount)

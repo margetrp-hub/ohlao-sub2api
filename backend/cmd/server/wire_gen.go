@@ -311,6 +311,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	subsiteSelfOperatedService := service.NewSubsiteSelfOperatedService(subsiteSelfOperatedRepository, subsiteService, billingCacheService, apiKeyAuthCacheInvalidator)
 	billingCacheService.SetSubsiteBonusBalanceLoader(subsiteSelfOperatedService)
 	subsiteService.SetSecretEncryptor(secretEncryptor)
+	subsiteService.SetMembershipCacheInvalidator(usageService.InvalidateAllUserMemberships)
 	emailService.SetSubsiteSMTPResolver(subsiteService.ResolveSubsiteSMTPConfig)
 	notificationEmailService.SetSubsiteUserTenantResolver(subsiteService.ResolveActiveTenantByUserID)
 	balanceNotifyService.SetSubsiteUserTenantResolver(subsiteService.ResolveActiveTenantByUserID)
@@ -336,6 +337,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	ticketService.StartOrphanAttachmentCleanupLoop()
 	adminTicketHandler := admin.NewTicketHandler(ticketService)
 	teamService := service.NewTeamService(teamRepository, settingRepository, settingService, apiKeyService, billingCache)
+	teamService.SetMembershipCacheInvalidator(usageService.InvalidateUserMembership)
 	adminTeamHandler := admin.NewTeamHandler(teamService)
 	adminHandlers := handler.ProvideAdminHandlers(dashboardHandler, adminUserHandler, groupHandler, accountHandler, adminAnnouncementHandler, dataManagementHandler, backupHandler, oAuthHandler, openAIOAuthHandler, geminiOAuthHandler, antigravityOAuthHandler, grokOAuthHandler, cnProviderHandler, proxyHandler, adminRedeemHandler, promoHandler, settingHandler, opsHandler, systemHandler, adminSubscriptionHandler, adminUsageHandler, userAttributeHandler, errorPassthroughHandler, tlsFingerprintProfileHandler, pluginHandler, adminAPIKeyHandler, scheduledTestHandler, channelHandler, channelMonitorHandler, channelMonitorRequestTemplateHandler, contentModerationHandler, accountHealthHandler, promptAdminHandler, paymentHandler, affiliateHandler, complianceHandler, auditLogHandler, adminSubsiteHandler, adminTicketHandler, adminTeamHandler, upstreamBillingProbeService, ollamaCloudUsageService, openCodeGoUsageService, claudeResetCreditService)
 	usageRecordWorkerPool := service.NewUsageRecordWorkerPool(configConfig)
@@ -360,6 +362,14 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	paymentWebhookHandler := handler.NewPaymentWebhookHandler(paymentService, registry)
 	availableChannelHandler := handler.NewAvailableChannelHandler(channelService, apiKeyService, settingService)
 	modelPlazaService := service.NewModelPlazaService(channelRepository, groupRepository, pricingService, billingService, modelPricingResolver, accountRepository)
+	if catalogHookable, ok := adminService.(interface {
+		SetModelCatalogCacheInvalidator(func(groupID *int64, platform string))
+	}); ok {
+		catalogHookable.SetModelCatalogCacheInvalidator(func(groupID *int64, platform string) {
+			gatewayService.InvalidateAvailableModelsCache(groupID, platform)
+			modelPlazaService.InvalidateCache()
+		})
+	}
 	modelPlazaHandler := handler.NewModelPlazaHandler(modelPlazaService, apiKeyService, settingService)
 	imageTaskStore := repository.NewImageTaskStore(redisClient)
 	imageTaskService := service.ProvideImageTaskService(imageTaskStore, imageStorageSettingService)
@@ -415,15 +425,12 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	channelMonitorV2Aggregator := service.ProvideChannelMonitorV2Aggregator(channelMonitorV2Repository, db, settingService)
 	userPlatformQuotaUsageFlusher := service.ProvideUserPlatformQuotaUsageFlusher(configConfig, billingCache, serviceUserPlatformQuotaRepository, timingWheelService)
 	upstreamModelRefreshService := service.ProvideUpstreamModelRefreshService(accountTestService, leaderLockCache)
-	v := provideCleanup(client, redisClient, opsMetricsCollector, opsAggregationService, opsAlertEvaluatorService, opsCleanupService, opsScheduledReportService, opsSystemLogSink, opsService, opsIngressRejectAggregator, apiKeyService, authCacheInvalidationWorker, schedulerSnapshotService, tokenRefreshService, accountExpiryService, cnProviderBalanceCheckService, openAICodexVersionSyncService, claudeCodeVersionSyncService, proxyExpiryService, accountHealthService, subscriptionExpiryService, usageCleanupService, idempotencyCleanupService, geminiCachedContentService, batchImageCleanupService, batchImageWorkerRuntime, pricingService, emailQueueService, billingCacheService, usageRecordWorkerPool, usageBillingLaneCombiner, balanceNotifyService, digestSessionStore, subscriptionService, oAuthService, openAIOAuthService, geminiOAuthService, antigravityOAuthService, grokOAuthService, openAIGatewayService, scheduledTestRunnerService, backupService, paymentOrderExpiryService, channelMonitorRunner, channelMonitorV2Aggregator, userPlatformQuotaUsageFlusher, upstreamBillingProbeService, upstreamModelRefreshService, ollamaCloudUsageService, openCodeGoUsageService, auditLogService, openAIQuotaAutoResetService, promptService, pluginManager)
+	v := provideCleanup(client, redisClient, opsMetricsCollector, opsAggregationService, opsAlertEvaluatorService, opsCleanupService, opsScheduledReportService, opsSystemLogSink, opsService, opsIngressRejectAggregator, apiKeyService, authCacheInvalidationWorker, schedulerSnapshotService, tokenRefreshService, accountExpiryService, cnProviderBalanceCheckService, openAICodexVersionSyncService, claudeCodeVersionSyncService, proxyExpiryService, accountHealthService, subscriptionExpiryService, usageCleanupService, idempotencyCleanupService, geminiCachedContentService, batchImageCleanupService, batchImageWorkerRuntime, pricingService, emailQueueService, billingCacheService, usageRecordWorkerPool, usageBillingLaneCombiner, balanceNotifyService, digestSessionStore, subscriptionService, oAuthService, openAIOAuthService, geminiOAuthService, antigravityOAuthService, grokOAuthService, openAIGatewayService, scheduledTestRunnerService, backupService, paymentOrderExpiryService, channelMonitorRunner, channelMonitorV2Aggregator, userPlatformQuotaUsageFlusher, upstreamBillingProbeService, upstreamModelRefreshService, ollamaCloudUsageService, openCodeGoUsageService, auditLogService, openAIQuotaAutoResetService, promptService, pluginManager, subsiteService, deferredService, channelService, errorPassthroughService, tlsFingerprintProfileService)
 	application := &Application{
 		Server:        httpServer,
 		PromptAudit:   promptService,
 		PluginManager: pluginManager,
-		Cleanup: func() {
-			subsiteService.Stop()
-			v()
-		},
+		Cleanup:       v,
 	}
 	return application, nil
 }
@@ -510,6 +517,11 @@ func provideCleanup(
 	openAIAutoReset *service.OpenAIQuotaAutoResetService,
 	promptAudit *securityaudit.PromptService,
 	pluginManager *service.PluginManager,
+	subsiteService *service.SubsiteService,
+	deferredService *service.DeferredService,
+	channelService *service.ChannelService,
+	errorPassthroughService *service.ErrorPassthroughService,
+	tlsFingerprintProfileService *service.TLSFingerprintProfileService,
 ) func() {
 	return func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -804,6 +816,40 @@ func provideCleanup(
 			{"OpenCodeGoUsageService", func() error {
 				if opencodeGoUsage != nil {
 					opencodeGoUsage.Stop()
+				}
+				return nil
+			}},
+			{"SubsiteService", func() error {
+				if subsiteService != nil {
+					subsiteService.Stop()
+				}
+				return nil
+			}},
+			{"DeferredService", func() error {
+				if deferredService != nil {
+					deferredService.Stop()
+				}
+				return nil
+			}},
+			{"OpsErrorLogWorkers", func() error {
+				handler.StopOpsErrorLogWorkers()
+				return nil
+			}},
+			{"ChannelService", func() error {
+				if channelService != nil {
+					channelService.Stop()
+				}
+				return nil
+			}},
+			{"ErrorPassthroughService", func() error {
+				if errorPassthroughService != nil {
+					errorPassthroughService.Stop()
+				}
+				return nil
+			}},
+			{"TLSFingerprintProfileService", func() error {
+				if tlsFingerprintProfileService != nil {
+					tlsFingerprintProfileService.Stop()
 				}
 				return nil
 			}},

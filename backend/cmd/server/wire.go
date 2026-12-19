@@ -136,6 +136,11 @@ func provideCleanup(
 	openAIAutoReset *service.OpenAIQuotaAutoResetService,
 	promptAudit *securityaudit.PromptService,
 	pluginManager *service.PluginManager,
+	subsiteService *service.SubsiteService,
+	deferredService *service.DeferredService,
+	channelService *service.ChannelService,
+	errorPassthroughService *service.ErrorPassthroughService,
+	tlsFingerprintProfileService *service.TLSFingerprintProfileService,
 ) func() {
 	return func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -431,6 +436,40 @@ func provideCleanup(
 			{"OpenCodeGoUsageService", func() error {
 				if opencodeGoUsage != nil {
 					opencodeGoUsage.Stop()
+				}
+				return nil
+			}},
+			{"SubsiteService", func() error {
+				if subsiteService != nil {
+					subsiteService.Stop()
+				}
+				return nil
+			}},
+			{"DeferredService", func() error {
+				if deferredService != nil {
+					deferredService.Stop()
+				}
+				return nil
+			}},
+			{"OpsErrorLogWorkers", func() error {
+				handler.StopOpsErrorLogWorkers()
+				return nil
+			}},
+			{"ChannelService", func() error {
+				if channelService != nil {
+					channelService.Stop()
+				}
+				return nil
+			}},
+			{"ErrorPassthroughService", func() error {
+				if errorPassthroughService != nil {
+					errorPassthroughService.Stop()
+				}
+				return nil
+			}},
+			{"TLSFingerprintProfileService", func() error {
+				if tlsFingerprintProfileService != nil {
+					tlsFingerprintProfileService.Stop()
 				}
 				return nil
 			}},

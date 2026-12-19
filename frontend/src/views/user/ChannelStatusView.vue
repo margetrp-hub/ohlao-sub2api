@@ -17,7 +17,6 @@ import { monitorDataKey, useMonitorData } from '@/features/channel-monitor-v2/us
 
 const route = useRoute()
 const isV1 = computed(() => isChannelMonitorV1Mode())
-provide(monitorDataKey, useMonitorData(computed(() => !isV1.value)))
 const preferenceKey = 'channel-monitor-view'
 const preferredView = ref<'cards' | 'matrix'>('cards')
 try {
@@ -28,5 +27,6 @@ watch(() => route.query.view, value => {
   preferredView.value = value
   try { localStorage.setItem(preferenceKey, value) } catch { /* Keep the current session usable. */ }
 }, { immediate: true })
+provide(monitorDataKey, useMonitorData(computed(() => !isV1.value), preferredView))
 const isCardView = computed(() => !isV1.value && preferredView.value === 'cards')
 </script>

@@ -32,6 +32,7 @@ describe('unified Pearl appearance controls', () => {
     expect(wrapper.findAll('.pearl-mode-segment-btn')).toHaveLength(3)
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
+    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-bundle-grid .ui-ap-card')).toHaveLength(4))
     const bundles = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card'))
     expect(bundles).toHaveLength(4)
     const gold = bundles.find(item => item.textContent?.includes('黑金奢曜'))!
@@ -62,6 +63,7 @@ describe('unified Pearl appearance controls', () => {
     const wrapper = render()
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
+    await vi.waitFor(() => expect(document.querySelector('.ui-ap-seg-btn[title="17px"]')).not.toBeNull())
     const large = document.querySelector<HTMLButtonElement>('.ui-ap-seg-btn[title="17px"]')!
     await new DOMWrapper(large).trigger('click')
     expect(pearlFontSize.value).toBe(115)

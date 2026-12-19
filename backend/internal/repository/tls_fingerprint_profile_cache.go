@@ -13,9 +13,12 @@ import (
 )
 
 const (
-	tlsFPProfileCacheKey  = "tls_fingerprint_profiles"
-	tlsFPProfilePubSubKey = "tls_fingerprint_profiles_updated"
-	tlsFPProfileCacheTTL  = 24 * time.Hour
+	tlsFPProfileCacheKey      = "tls_fingerprint_profiles"
+	tlsFPProfilePubSubKey     = "tls_fingerprint_profiles_updated"
+	tlsFPProfileCacheTTL      = 24 * time.Hour
+	tlsFPProfileSubRetryBase  = time.Second
+	tlsFPProfileSubRetryMax   = 30 * time.Second
+	tlsFPProfileReconcileWait = 3 * time.Second
 )
 
 type tlsFingerprintProfileCache struct {
@@ -94,29 +97,94 @@ func (c *tlsFingerprintProfileCache) NotifyUpdate(ctx context.Context) error {
 	return c.rdb.Publish(ctx, tlsFPProfilePubSubKey, "refresh").Err()
 }
 
-// SubscribeUpdates 订阅缓存更新通知
+// SubscribeUpdates 订阅缓存更新通知（支持断线退避重连与重连后快照刷新）
 func (c *tlsFingerprintProfileCache) SubscribeUpdates(ctx context.Context, handler func()) {
+	if c == nil || c.rdb == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	go func() {
-		sub := c.rdb.Subscribe(ctx, tlsFPProfilePubSubKey)
-		defer func() { _ = sub.Close() }()
-
-		ch := sub.Channel()
+		backoff := tlsFPProfileSubRetryBase
+		hadFailure := false
 		for {
-			select {
-			case <-ctx.Done():
+			if ctx.Err() != nil {
 				slog.Debug("tls_fp_profile_cache_subscriber_stopped", "reason", "context_done")
 				return
-			case msg := <-ch:
-				if msg == nil {
-					slog.Warn("tls_fp_profile_cache_subscriber_stopped", "reason", "channel_closed")
-					return
-				}
-				c.localMu.Lock()
-				c.localCache = nil
-				c.localMu.Unlock()
-
-				handler()
+			}
+			startedAt := time.Now()
+			err := c.runSubscriptionSession(ctx, handler, hadFailure)
+			if ctx.Err() != nil {
+				slog.Debug("tls_fp_profile_cache_subscriber_stopped", "reason", "context_done")
+				return
+			}
+			hadFailure = true
+			if time.Since(startedAt) >= 10*time.Second {
+				backoff = tlsFPProfileSubRetryBase
+			}
+			slog.Warn("tls_fp_profile_cache_subscriber_retrying", "backoff", backoff, "error", err)
+			timer := time.NewTimer(backoff)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return
+			case <-timer.C:
+			}
+			backoff *= 2
+			if backoff > tlsFPProfileSubRetryMax {
+				backoff = tlsFPProfileSubRetryMax
 			}
 		}
 	}()
+}
+
+func (c *tlsFingerprintProfileCache) reconcileAfterReconnect(ctx context.Context, handler func()) {
+	c.localMu.Lock()
+	c.localCache = nil
+	c.localMu.Unlock()
+
+	delCtx, cancel := context.WithTimeout(ctx, tlsFPProfileReconcileWait)
+	_ = c.rdb.Del(delCtx, tlsFPProfileCacheKey).Err()
+	cancel()
+
+	if handler != nil {
+		handler()
+	}
+}
+
+func (c *tlsFingerprintProfileCache) runSubscriptionSession(ctx context.Context, handler func(), reconcileOnConnect bool) error {
+	sub := c.rdb.Subscribe(ctx, tlsFPProfilePubSubKey)
+	defer func() { _ = sub.Close() }()
+	if _, err := sub.Receive(ctx); err != nil {
+		return err
+	}
+	if reconcileOnConnect {
+		c.reconcileAfterReconnect(ctx, handler)
+	}
+
+	ch := sub.ChannelWithSubscriptions()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case item, ok := <-ch:
+			if !ok {
+				return redis.ErrClosed
+			}
+			switch msg := item.(type) {
+			case *redis.Message:
+				c.localMu.Lock()
+				c.localCache = nil
+				c.localMu.Unlock()
+				if handler != nil {
+					handler()
+				}
+			case *redis.Subscription:
+				if msg.Kind == "subscribe" {
+					c.reconcileAfterReconnect(ctx, handler)
+				}
+			}
+		}
+	}
 }

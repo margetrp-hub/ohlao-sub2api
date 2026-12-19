@@ -439,10 +439,6 @@ func (r *oauthEmailAffiliateRepoStub) ListAffiliateInviteRecords(context.Context
 	panic("unexpected ListAffiliateInviteRecords call")
 }
 
-func (r *oauthEmailAffiliateRepoStub) ListAffiliateRebateRecords(context.Context, service.AffiliateRecordFilter) ([]service.AffiliateRebateRecord, int64, error) {
-	panic("unexpected ListAffiliateRebateRecords call")
-}
-
 func (r *oauthEmailAffiliateRepoStub) ListAffiliateRebatePage(context.Context, service.AffiliateRecordFilter) (*service.AffiliateRebatePage, error) {
 	panic("unexpected ListAffiliateRebatePage call")
 }

@@ -1053,3 +1053,71 @@ func TestHTTPUpstreamPublicHostsOnlyValidatesEveryRedirectHop(t *testing.T) {
 	require.NoError(t, client.CheckRedirect(publicHop, via))
 	require.Error(t, client.CheckRedirect(publicHop, make([]*http.Request, 10)), "redirect chain stays capped")
 }
+
+func TestTLSFingerprintClientPool_IsolatesDistinctProfilesAndReusesIdentical(t *testing.T) {
+	cfg := &config.Config{
+		Gateway: config.GatewayConfig{
+			ConnectionPoolIsolation: config.ConnectionPoolIsolationProxy,
+		},
+	}
+	svc, ok := NewHTTPUpstream(cfg).(*httpUpstreamService)
+	require.True(t, ok)
+
+	profileNode := &tlsfingerprint.Profile{
+		Name:         "node-24",
+		EnableGREASE: false,
+		CipherSuites: []uint16{0x1301, 0x1302},
+	}
+	profileNodeClone := &tlsfingerprint.Profile{
+		Name:         "node-24",
+		EnableGREASE: false,
+		CipherSuites: []uint16{0x1301, 0x1302},
+	}
+	profileChrome := &tlsfingerprint.Profile{
+		Name:         "chrome-136",
+		EnableGREASE: true,
+		CipherSuites: []uint16{0x1301, 0x1302, 0x1303},
+	}
+
+	entryNode1, err := svc.getClientEntryWithTLS("http://127.0.0.1:8080", 1, 5, profileNode, service.HTTPUpstreamProfileDefault, false, true)
+	require.NoError(t, err)
+	entryNode2, err := svc.getClientEntryWithTLS("http://127.0.0.1:8080", 2, 5, profileNodeClone, service.HTTPUpstreamProfileDefault, false, true)
+	require.NoError(t, err)
+	require.Same(t, entryNode1, entryNode2, "identical TLS fingerprint profile on same proxy should share client")
+
+	entryChrome, err := svc.getClientEntryWithTLS("http://127.0.0.1:8080", 2, 5, profileChrome, service.HTTPUpstreamProfileDefault, false, true)
+	require.NoError(t, err)
+	require.NotSame(t, entryNode1, entryChrome, "distinct TLS fingerprint profiles must not collide in proxy pool")
+	require.NotEqual(t, entryNode1.poolKey, entryChrome.poolKey)
+
+	// Same account switching random TLS profiles must also get isolated entries.
+	acctCfg := &config.Config{
+		Gateway: config.GatewayConfig{
+			ConnectionPoolIsolation: config.ConnectionPoolIsolationAccountProxy,
+		},
+	}
+	acctSvc, ok := NewHTTPUpstream(acctCfg).(*httpUpstreamService)
+	require.True(t, ok)
+	randA, err := acctSvc.getClientEntryWithTLS("", 42, 5, profileNode, service.HTTPUpstreamProfileDefault, false, true)
+	require.NoError(t, err)
+	randB, err := acctSvc.getClientEntryWithTLS("", 42, 5, profileChrome, service.HTTPUpstreamProfileDefault, false, true)
+	require.NoError(t, err)
+	require.NotSame(t, randA, randB, "random TLS profiles on the same account must not overwrite or share transport")
+}
+
+func TestBuildUpstreamTransport_EnablesTLSClientSessionCache(t *testing.T) {
+	for _, mode := range []string{
+		upstreamProtocolModeDefault,
+		upstreamProtocolModeGrok,
+		upstreamProtocolModeOpenAIH1,
+		upstreamProtocolModeOpenAIH2,
+		upstreamProtocolModeLongStreamH2,
+	} {
+		t.Run(mode, func(t *testing.T) {
+			tr, err := buildUpstreamTransport(defaultPoolSettings(nil), nil, mode)
+			require.NoError(t, err)
+			require.NotNil(t, tr.TLSClientConfig)
+			require.NotNil(t, tr.TLSClientConfig.ClientSessionCache, "ClientSessionCache must be configured for TLS session resumption")
+		})
+	}
+}

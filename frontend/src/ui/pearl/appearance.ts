@@ -4,7 +4,7 @@ import {
   DEFAULT_DESIGNS,
   applyAppearanceToRoot,
   type AppearanceBundleOption,
-} from '@ai-design-system/ui/core'
+} from '@ai-design-system/tokens/appearance-presets'
 import { transitionPearlAppearance } from './appearance-motion'
 
 export type PearlPalette =

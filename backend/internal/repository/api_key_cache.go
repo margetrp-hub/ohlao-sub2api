@@ -74,14 +74,6 @@ func (c *apiKeyCache) IncrementCreateCount(ctx context.Context, userID int64, wi
 	return incr.Val(), nil
 }
 
-func (c *apiKeyCache) IncrementDailyUsage(ctx context.Context, apiKey string) error {
-	return c.rdb.Incr(ctx, apiKey).Err()
-}
-
-func (c *apiKeyCache) SetDailyUsageExpiry(ctx context.Context, apiKey string, ttl time.Duration) error {
-	return c.rdb.Expire(ctx, apiKey, ttl).Err()
-}
-
 func (c *apiKeyCache) GetAuthCache(ctx context.Context, key string) (*service.APIKeyAuthCacheEntry, error) {
 	val, err := c.rdb.Get(ctx, apiKeyAuthCacheKey(key)).Bytes()
 	if err != nil {

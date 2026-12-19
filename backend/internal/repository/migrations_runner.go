@@ -66,6 +66,7 @@ const usageLogsUpstreamRequestIDIndexMigration = "233_add_usage_log_upstream_req
 const usageLogsUpstreamRequestIDIndex = "idx_usage_logs_upstream_request_id"
 const usageLogsAPIKeyCostIndexMigration = "249_add_usage_logs_api_key_cost_index_notx.sql"
 const usageLogsAPIKeyCostIndex = "idx_usage_logs_api_key_created_cost"
+const ohlaoPerfAndIndexCleanupMigration = "283_ohlao_perf_and_index_cleanup_notx.sql"
 
 type migrationChecksumCompatibilityRule struct {
 	fileChecksum       string
@@ -317,6 +318,20 @@ func prepareNonTransactionalMigration(ctx context.Context, db migrationConnectio
 		return dropInvalidIndexIfPresent(ctx, db, usageLogsUpstreamRequestIDIndex)
 	case usageLogsAPIKeyCostIndexMigration:
 		return dropInvalidIndexIfPresent(ctx, db, usageLogsAPIKeyCostIndex)
+	case ohlaoPerfAndIndexCleanupMigration:
+		for _, indexName := range []string{
+			"idx_usage_analytics_hourly_api_key_time",
+			"idx_usage_analytics_hourly_group_time",
+			"idx_usage_analytics_hourly_account_time",
+			"idx_accounts_extra_active_path_gin",
+			"idx_cm_v2_errors_rollup_group_time",
+			"idx_usage_logs_created_at_user_id",
+		} {
+			if err := dropInvalidIndexIfPresent(ctx, db, indexName); err != nil {
+				return err
+			}
+		}
+		return nil
 	default:
 		return nil
 	}
@@ -528,8 +543,13 @@ func validateMigrationExecutionMode(name, content string) (bool, error) {
 		}
 
 		if strings.Contains(normalizedStmt, "CONCURRENTLY") {
-			isCreateIndex := strings.Contains(normalizedStmt, "CREATE") && strings.Contains(normalizedStmt, "INDEX")
-			isDropIndex := strings.Contains(normalizedStmt, "DROP") && strings.Contains(normalizedStmt, "INDEX")
+			fields := strings.Fields(normalizedStmt)
+			firstWord := ""
+			if len(fields) > 0 {
+				firstWord = fields[0]
+			}
+			isCreateIndex := firstWord == "CREATE" && strings.Contains(normalizedStmt, "INDEX")
+			isDropIndex := firstWord == "DROP" && strings.Contains(normalizedStmt, "INDEX")
 			if !isCreateIndex && !isDropIndex {
 				return false, errors.New("*_notx.sql currently only supports CREATE/DROP INDEX CONCURRENTLY statements")
 			}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { OpsDashboardOverview } from '@/api/admin/ops'
 import { flushPromises, mount, shallowMount } from '@vue/test-utils'
-import OpsDashboardHeader from '../OpsDashboardHeader.vue'
+import OpsDashboardHeader from '@/ui/pearl/components/ops/PearlOpsOverview.vue'
 import OpsRequestDetailsModal from '../OpsRequestDetailsModal.vue'
 import { resetAccountNameCacheForTests } from '../../utils/accountNameMap'
 

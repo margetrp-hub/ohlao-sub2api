@@ -47,6 +47,8 @@ type ErrorPassthroughService struct {
 	// 本地内存缓存，用于快速匹配
 	localCache   []*cachedPassthroughRule
 	localCacheMu sync.RWMutex
+	subCancel    context.CancelFunc
+	stopOnce     sync.Once
 }
 
 // cachedPassthroughRule 预计算的规则缓存，避免运行时重复 ToLower
@@ -80,14 +82,30 @@ func NewErrorPassthroughService(
 
 	// 订阅缓存更新通知
 	if cache != nil {
-		cache.SubscribeUpdates(ctx, func() {
-			if err := svc.refreshLocalCache(context.Background()); err != nil {
+		subCtx, cancel := context.WithCancel(context.Background())
+		svc.subCancel = cancel
+		cache.SubscribeUpdates(subCtx, func() {
+			refreshCtx, refreshCancel := svc.newCacheRefreshContext()
+			defer refreshCancel()
+			if err := svc.refreshLocalCache(refreshCtx); err != nil {
 				logger.LegacyPrintf("service.error_passthrough", "[ErrorPassthroughService] Failed to refresh cache on notification: %v", err)
 			}
 		})
 	}
 
 	return svc
+}
+
+// Stop 停止后台缓存更新订阅。
+func (s *ErrorPassthroughService) Stop() {
+	if s == nil {
+		return
+	}
+	s.stopOnce.Do(func() {
+		if s.subCancel != nil {
+			s.subCancel()
+		}
+	})
 }
 
 // List 获取所有规则

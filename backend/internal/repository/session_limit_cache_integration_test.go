@@ -47,9 +47,9 @@ func (s *SessionLimitCacheSuite) TestUnregisterSession_FreesSlotForNewSession() 
 	s.RequireNoError(err, "RegisterSession B after release")
 	s.True(allowed, "释放后新会话应立即可注册")
 
-	count, err := s.cache.GetActiveSessionCount(s.ctx, accountID)
-	s.RequireNoError(err, "GetActiveSessionCount")
-	s.Equal(1, count, "释放后活跃会话数应为 1（仅 B）")
+	counts, err := s.cache.GetActiveSessionCountBatch(s.ctx, []int64{accountID}, map[int64]time.Duration{accountID: idleTimeout})
+	s.RequireNoError(err, "GetActiveSessionCountBatch")
+	s.Equal(1, counts[accountID], "释放后活跃会话数应为 1（仅 B）")
 }
 
 // TestUnregisterSession_IdempotentAndMissing 验证释放操作幂等：
@@ -78,13 +78,22 @@ func (s *SessionLimitCacheSuite) TestUnregisterSession_OnlyTargetsSpecifiedSessi
 
 	s.RequireNoError(s.cache.UnregisterSession(s.ctx, accountID, "session-A"), "UnregisterSession A")
 
-	active, err := s.cache.IsSessionActive(s.ctx, accountID, "session-A")
-	s.RequireNoError(err, "IsSessionActive A")
-	s.False(active, "A 应已释放")
+	counts, err := s.cache.GetActiveSessionCountBatch(s.ctx, []int64{accountID}, map[int64]time.Duration{accountID: idleTimeout})
+	s.RequireNoError(err, "GetActiveSessionCountBatch")
+	s.Equal(1, counts[accountID], "释放 A 后活跃会话数应为 1（仅 B）")
 
-	active, err = s.cache.IsSessionActive(s.ctx, accountID, "session-B")
-	s.RequireNoError(err, "IsSessionActive B")
-	s.True(active, "B 不应受影响")
+	// B 仍在槽位中，因此再来一个新会话 C（加上 B 共 2 个）允许，第 3 个新会话 D 若 A 仍在则早就满了，此处验证 D 被拒而 B 本身幂等允许
+	allowed, err := s.cache.RegisterSession(s.ctx, accountID, "session-C", maxSessions, idleTimeout)
+	s.RequireNoError(err, "RegisterSession C")
+	s.True(allowed, "A 释放后应可注册第 2 个活跃会话 C")
+
+	allowed, err = s.cache.RegisterSession(s.ctx, accountID, "session-B", maxSessions, idleTimeout)
+	s.RequireNoError(err, "RegisterSession B refresh")
+	s.True(allowed, "B 仍活跃，刷新应成功")
+
+	allowed, err = s.cache.RegisterSession(s.ctx, accountID, "session-A", maxSessions, idleTimeout)
+	s.RequireNoError(err, "RegisterSession A after full")
+	s.False(allowed, "A 已被释放且当前槽位由 B+C 占满，A 作为新会话应被拒绝")
 }
 
 func TestSessionLimitCacheSuite(t *testing.T) {

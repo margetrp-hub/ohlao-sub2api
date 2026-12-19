@@ -142,8 +142,8 @@ export default defineConfig(({ mode }) => {
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
-          if (id.includes('react')) return 'vendor-react';
           if (id.includes('lucide-react') || id.includes('lucide')) return 'vendor-icons';
+          if (/[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
           return 'vendor';
         }
       }

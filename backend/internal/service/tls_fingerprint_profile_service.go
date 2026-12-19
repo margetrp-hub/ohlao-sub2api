@@ -37,6 +37,8 @@ type TLSFingerprintProfileService struct {
 	// 本地 ID→Profile 映射缓存，用于 DoWithTLS 热路径快速查找
 	localCache map[int64]*model.TLSFingerprintProfile
 	localMu    sync.RWMutex
+	subCancel  context.CancelFunc
+	stopOnce   sync.Once
 }
 
 // NewTLSFingerprintProfileService 创建 TLS 指纹模板服务
@@ -59,14 +61,30 @@ func NewTLSFingerprintProfileService(
 	}
 
 	if cache != nil {
-		cache.SubscribeUpdates(ctx, func() {
-			if err := svc.refreshLocalCache(context.Background()); err != nil {
+		subCtx, cancel := context.WithCancel(context.Background())
+		svc.subCancel = cancel
+		cache.SubscribeUpdates(subCtx, func() {
+			refreshCtx, refreshCancel := svc.newCacheRefreshContext()
+			defer refreshCancel()
+			if err := svc.refreshLocalCache(refreshCtx); err != nil {
 				logger.LegacyPrintf("service.tls_fp_profile", "[TLSFPProfileService] Failed to refresh cache on notification: %v", err)
 			}
 		})
 	}
 
 	return svc
+}
+
+// Stop 停止后台缓存更新订阅。
+func (s *TLSFingerprintProfileService) Stop() {
+	if s == nil {
+		return
+	}
+	s.stopOnce.Do(func() {
+		if s.subCancel != nil {
+			s.subCancel()
+		}
+	})
 }
 
 // --- CRUD ---

@@ -10,6 +10,11 @@ import ChannelMonitorView from '@/views/admin/ChannelMonitorView.vue'
 
 const { listMonitors } = vi.hoisted(() => ({ listMonitors: vi.fn() }))
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: {} }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}))
+
 vi.mock('@/utils/featureFlags', () => ({
   isChannelMonitorV1Mode: () => true,
   isChannelMonitorV2Mode: () => false,
@@ -40,7 +45,7 @@ vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
+    useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh-CN' } }),
   }
 })
 

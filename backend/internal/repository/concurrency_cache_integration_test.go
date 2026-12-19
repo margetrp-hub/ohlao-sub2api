@@ -149,15 +149,15 @@ func (s *ConcurrencyCacheSuite) TestAccountSlot_AcquireAndRelease() {
 	require.NoError(s.T(), err, "AcquireAccountSlot 3")
 	require.False(s.T(), ok, "expected third acquire to fail")
 
-	cur, err := s.cache.GetAccountConcurrency(s.ctx, accountID)
-	require.NoError(s.T(), err, "GetAccountConcurrency")
-	require.Equal(s.T(), 2, cur, "concurrency mismatch")
+	counts, err := s.cache.GetAccountConcurrencyBatch(s.ctx, []int64{accountID})
+	require.NoError(s.T(), err, "GetAccountConcurrencyBatch")
+	require.Equal(s.T(), 2, counts[accountID], "concurrency mismatch")
 
 	require.NoError(s.T(), s.cache.ReleaseAccountSlot(s.ctx, accountID, reqID1), "ReleaseAccountSlot")
 
-	cur, err = s.cache.GetAccountConcurrency(s.ctx, accountID)
-	require.NoError(s.T(), err, "GetAccountConcurrency after release")
-	require.Equal(s.T(), 1, cur, "expected 1 after release")
+	counts, err = s.cache.GetAccountConcurrencyBatch(s.ctx, []int64{accountID})
+	require.NoError(s.T(), err, "GetAccountConcurrencyBatch after release")
+	require.Equal(s.T(), 1, counts[accountID], "expected 1 after release")
 }
 
 func (s *ConcurrencyCacheSuite) TestAccountActiveIndex_AcquireAndRelease() {
@@ -244,9 +244,9 @@ func (s *ConcurrencyCacheSuite) TestAccountSlot_DuplicateReqID() {
 	require.NoError(s.T(), err)
 	require.True(s.T(), ok)
 
-	cur, err := s.cache.GetAccountConcurrency(s.ctx, accountID)
+	counts, err := s.cache.GetAccountConcurrencyBatch(s.ctx, []int64{accountID})
 	require.NoError(s.T(), err)
-	require.Equal(s.T(), 1, cur, "expected concurrency=1 (idempotent)")
+	require.Equal(s.T(), 1, counts[accountID], "expected concurrency=1 (idempotent)")
 }
 
 func (s *ConcurrencyCacheSuite) TestAccountSlot_ReleaseIdempotent() {
@@ -263,9 +263,9 @@ func (s *ConcurrencyCacheSuite) TestAccountSlot_ReleaseIdempotent() {
 	// Releasing non-existent should not error
 	require.NoError(s.T(), s.cache.ReleaseAccountSlot(s.ctx, accountID, "non-existent"), "ReleaseAccountSlot non-existent")
 
-	cur, err := s.cache.GetAccountConcurrency(s.ctx, accountID)
+	counts, err := s.cache.GetAccountConcurrencyBatch(s.ctx, []int64{accountID})
 	require.NoError(s.T(), err)
-	require.Equal(s.T(), 0, cur)
+	require.Equal(s.T(), 0, counts[accountID])
 }
 
 func (s *ConcurrencyCacheSuite) TestAccountSlot_MaxZero() {
@@ -289,17 +289,17 @@ func (s *ConcurrencyCacheSuite) TestUserSlot_AcquireAndRelease() {
 	require.NoError(s.T(), err, "AcquireUserSlot 2")
 	require.False(s.T(), ok, "expected second acquire to fail at max=1")
 
-	cur, err := s.cache.GetUserConcurrency(s.ctx, userID)
-	require.NoError(s.T(), err, "GetUserConcurrency")
-	require.Equal(s.T(), 1, cur, "expected concurrency=1")
+	loads, err := s.cache.GetUsersLoadBatch(s.ctx, []service.UserWithConcurrency{{ID: userID, MaxConcurrency: 1}})
+	require.NoError(s.T(), err, "GetUsersLoadBatch")
+	require.Equal(s.T(), 1, loads[userID].CurrentConcurrency, "expected concurrency=1")
 
 	require.NoError(s.T(), s.cache.ReleaseUserSlot(s.ctx, userID, reqID1), "ReleaseUserSlot")
 	// Releasing a non-existent slot should not error
 	require.NoError(s.T(), s.cache.ReleaseUserSlot(s.ctx, userID, "non-existent"), "ReleaseUserSlot non-existent")
 
-	cur, err = s.cache.GetUserConcurrency(s.ctx, userID)
-	require.NoError(s.T(), err, "GetUserConcurrency after release")
-	require.Equal(s.T(), 0, cur, "expected concurrency=0 after release")
+	loads, err = s.cache.GetUsersLoadBatch(s.ctx, []service.UserWithConcurrency{{ID: userID, MaxConcurrency: 1}})
+	require.NoError(s.T(), err, "GetUsersLoadBatch after release")
+	require.Equal(s.T(), 0, loads[userID].CurrentConcurrency, "expected concurrency=0 after release")
 }
 
 func (s *ConcurrencyCacheSuite) TestUserSlot_TTL() {
@@ -507,18 +507,17 @@ func (s *ConcurrencyCacheSuite) TestCleanupStaleProcessSlots() {
 	require.NoError(s.T(), err)
 }
 
-func (s *ConcurrencyCacheSuite) TestGetAccountConcurrency_Missing() {
-	// When no slots exist, GetAccountConcurrency should return 0
-	cur, err := s.cache.GetAccountConcurrency(s.ctx, 999)
+func (s *ConcurrencyCacheSuite) TestGetAccountConcurrencyBatch_Missing() {
+	counts, err := s.cache.GetAccountConcurrencyBatch(s.ctx, []int64{999})
 	require.NoError(s.T(), err)
-	require.Equal(s.T(), 0, cur)
+	require.Equal(s.T(), 0, counts[999])
 }
 
-func (s *ConcurrencyCacheSuite) TestGetUserConcurrency_Missing() {
-	// When no slots exist, GetUserConcurrency should return 0
-	cur, err := s.cache.GetUserConcurrency(s.ctx, 999)
+func (s *ConcurrencyCacheSuite) TestGetUsersLoadBatch_Missing() {
+	loads, err := s.cache.GetUsersLoadBatch(s.ctx, []service.UserWithConcurrency{{ID: 999, MaxConcurrency: 1}})
 	require.NoError(s.T(), err)
-	require.Equal(s.T(), 0, cur)
+	require.NotNil(s.T(), loads[999])
+	require.Equal(s.T(), 0, loads[999].CurrentConcurrency)
 }
 
 func (s *ConcurrencyCacheSuite) TestGetAccountsLoadBatch() {
@@ -587,71 +586,6 @@ func (s *ConcurrencyCacheSuite) TestGetAccountsLoadBatch_Empty() {
 	loadMap, err := s.cache.GetAccountsLoadBatch(s.ctx, []service.AccountWithConcurrency{})
 	require.NoError(s.T(), err)
 	require.Empty(s.T(), loadMap)
-}
-
-func (s *ConcurrencyCacheSuite) TestCleanupExpiredAccountSlots() {
-	accountID := int64(200)
-	slotKey := fmt.Sprintf("%s%d", accountSlotKeyPrefix, accountID)
-
-	// Acquire 3 slots
-	ok, err := s.cache.AcquireAccountSlot(s.ctx, accountID, 5, "req1")
-	require.NoError(s.T(), err)
-	require.True(s.T(), ok)
-	ok, err = s.cache.AcquireAccountSlot(s.ctx, accountID, 5, "req2")
-	require.NoError(s.T(), err)
-	require.True(s.T(), ok)
-	ok, err = s.cache.AcquireAccountSlot(s.ctx, accountID, 5, "req3")
-	require.NoError(s.T(), err)
-	require.True(s.T(), ok)
-
-	// Verify 3 slots exist
-	cur, err := s.cache.GetAccountConcurrency(s.ctx, accountID)
-	require.NoError(s.T(), err)
-	require.Equal(s.T(), 3, cur)
-
-	// Manually set old timestamps for req1 and req2 (simulate expired slots)
-	now := time.Now().Unix()
-	expiredTime := now - int64(testSlotTTL.Seconds()) - 10 // 10 seconds past TTL
-	err = s.rdb.ZAdd(s.ctx, slotKey, redis.Z{Score: float64(expiredTime), Member: "req1"}).Err()
-	require.NoError(s.T(), err)
-	err = s.rdb.ZAdd(s.ctx, slotKey, redis.Z{Score: float64(expiredTime), Member: "req2"}).Err()
-	require.NoError(s.T(), err)
-
-	// Run cleanup
-	err = s.cache.CleanupExpiredAccountSlots(s.ctx, accountID)
-	require.NoError(s.T(), err)
-
-	// Verify only 1 slot remains (req3)
-	cur, err = s.cache.GetAccountConcurrency(s.ctx, accountID)
-	require.NoError(s.T(), err)
-	require.Equal(s.T(), 1, cur)
-
-	// Verify req3 still exists
-	members, err := s.rdb.ZRange(s.ctx, slotKey, 0, -1).Result()
-	require.NoError(s.T(), err)
-	require.Len(s.T(), members, 1)
-	require.Equal(s.T(), "req3", members[0])
-}
-
-func (s *ConcurrencyCacheSuite) TestCleanupExpiredAccountSlots_NoExpired() {
-	accountID := int64(201)
-
-	// Acquire 2 fresh slots
-	ok, err := s.cache.AcquireAccountSlot(s.ctx, accountID, 5, "req1")
-	require.NoError(s.T(), err)
-	require.True(s.T(), ok)
-	ok, err = s.cache.AcquireAccountSlot(s.ctx, accountID, 5, "req2")
-	require.NoError(s.T(), err)
-	require.True(s.T(), ok)
-
-	// Run cleanup (should not remove anything)
-	err = s.cache.CleanupExpiredAccountSlots(s.ctx, accountID)
-	require.NoError(s.T(), err)
-
-	// Verify both slots still exist
-	cur, err := s.cache.GetAccountConcurrency(s.ctx, accountID)
-	require.NoError(s.T(), err)
-	require.Equal(s.T(), 2, cur)
 }
 
 func (s *ConcurrencyCacheSuite) TestCleanupExpiredAccountSlotKeys() {

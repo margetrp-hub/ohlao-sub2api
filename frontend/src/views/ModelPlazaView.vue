@@ -10,11 +10,12 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 defineOptions({ name: 'ModelPlazaView' })
 import { useRoute } from 'vue-router'
-import AppLayout from '@/components/layout/AppLayout.vue'
 import PublicSiteLayout from '@/ui/public/PublicSiteLayout.vue'
+
+const AppLayout = defineAsyncComponent(() => import('@/components/layout/AppLayout.vue').then((m) => m.default))
 import PearlModelPlaza from '@/ui/pearl/components/overview/PearlModelPlaza.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
 import { useAppStore } from '@/stores/app'

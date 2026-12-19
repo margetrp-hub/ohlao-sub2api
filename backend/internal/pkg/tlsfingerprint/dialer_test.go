@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -407,4 +408,71 @@ func fetchFingerprint(t *testing.T, profile *Profile) *TLSInfo {
 	}
 
 	return &fpResp.TLS
+}
+
+func startBlackholeTCPServer(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen tcp: %v", err)
+	}
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		close(done)
+		_ = ln.Close()
+	})
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				<-done
+				_ = c.Close()
+			}(conn)
+		}
+	}()
+	return ln.Addr().String()
+}
+
+func TestProxyDialers_RespectContextTimeoutOnStalledProxy(t *testing.T) {
+	blackholeAddr := startBlackholeTCPServer(t)
+	profile := &Profile{Name: "timeout-test"}
+
+	t.Run("http_proxy_connect_stalled", func(t *testing.T) {
+		proxyURL := mustParseURL("http://" + blackholeAddr)
+		d := NewHTTPProxyDialer(profile, proxyURL)
+		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+		defer cancel()
+
+		start := time.Now()
+		conn, err := d.DialTLSContext(ctx, "tcp", "example.com:443")
+		elapsed := time.Since(start)
+		if err == nil {
+			_ = conn.Close()
+			t.Fatal("expected timeout error from stalled HTTP proxy")
+		}
+		if elapsed > 2*time.Second {
+			t.Fatalf("HTTP proxy dial took %s, expected fast timeout", elapsed)
+		}
+	})
+
+	t.Run("socks5_proxy_handshake_stalled", func(t *testing.T) {
+		proxyURL := mustParseURL("socks5://" + blackholeAddr)
+		d := NewSOCKS5ProxyDialer(profile, proxyURL)
+		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+		defer cancel()
+
+		start := time.Now()
+		conn, err := d.DialTLSContext(ctx, "tcp", "example.com:443")
+		elapsed := time.Since(start)
+		if err == nil {
+			_ = conn.Close()
+			t.Fatal("expected timeout error from stalled SOCKS5 proxy")
+		}
+		if elapsed > 2*time.Second {
+			t.Fatalf("SOCKS5 proxy dial took %s, expected fast timeout", elapsed)
+		}
+	})
 }

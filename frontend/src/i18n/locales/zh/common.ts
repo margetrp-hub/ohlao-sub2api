@@ -1,18 +1,6 @@
 export default {
   profile: { authBindings: { bindSuccess: '账号绑定成功' } },
   opsControls: { retentionSettings: '日志保留设置', unsavedChanges: '未保存' },
-  uiTheme: { label: '界面主题', 'sub2api-original': 'Sub2API 原版', 'space-relay': '未来中继', 'wasteland-industrial': '废土工业', 'cute-space': '二次元空间', 'liquid-glass': '液态玻璃', light: '浅色模式', dark: '深色模式', restoreOriginal: '恢复 Sub2API 原版' },
-  companion: {
-    pauseMotion: '暂停动效', resumeMotion: '恢复动效',
-    'space-relay': '中继智脑', 'wasteland-industrial': '工程维护员', 'cute-space': '星空领航员', 'sub2api-original': '工作台助手',
-    relayModel: '可旋转的中继智脑模型', staticMode: '静态视图', zoomIn: '放大', zoomOut: '缩小', resetView: '复位视角',
-    greet: '打个招呼', expand: '展开{name}', minimize: '收起助手', move: '移动助手', motion: '角色动效', conversation: '助手消息', currentAccount: '当前账号', you: '我', clear: '清空消息',
-    queryUsage: '查今日用量', queryBalance: '查余额', queryKeys: '查 API 密钥', message: '输入消息', send: '发送消息', cancel: '取消查询',
-    loading: '正在查询', updatedAt: '查询时间 {time}', usageResult: '今日用量已更新。', balanceResult: '当前可用余额如下。', keysResult: '密钥状态已更新。',
-    help: '当前可查询本站账号的今日用量、余额和密钥状态。', loadError: '这次查询未能完成，请重试。',
-    state: { idle: '待命', attention: '正在聆听', thinking: '查询中', speaking: '已回复', error: '查询异常' },
-    welcome: { 'space-relay': '连接就绪。今天需要查询什么？', 'wasteland-industrial': '工具备齐了，今天检查哪一项？', 'cute-space': '我在这里！今天从哪里开始呢？' },
-  },
   workspaceNavigation: {
     quickAccess: '快捷访问',
     workspaces: '工作区', pages: '当前工作区功能', overview: '总览', resources: '资源', access: '接入',

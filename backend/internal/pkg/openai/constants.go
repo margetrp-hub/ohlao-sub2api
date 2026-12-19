@@ -198,6 +198,8 @@ func CanonicalizeOpenAIModelAliasSpelling(model string) string {
 func CodexBaseInstructionsForModel(model string) string {
 	canonical := CanonicalizeOpenAIModelAliasSpelling(model)
 	switch {
+	case GPT63ModelID(canonical) == "gpt-6.3-sol":
+		return codexInstructionsTemplate(CodexGPT62SolMetadata)
 	case GPT63ModelID(canonical) == "gpt-6.3-astra":
 		return codexInstructionsTemplate(CodexGPT63AstraMetadata)
 	case GPT62ModelID(canonical) == "gpt-6.2-sol":
@@ -268,17 +270,19 @@ func IsGPT6SolOrLunaModelSpelling(model string) bool {
 // resolves them client-side.
 func GPT63ModelID(model string) string {
 	canonical := CanonicalizeOpenAIModelAliasSpelling(model)
-	if canonical == "gpt-6.3-astra" {
-		return "gpt-6.3-astra"
-	}
-	suffix, ok := strings.CutPrefix(canonical, "gpt-6.3-astra-")
-	if ok {
-		switch suffix {
-		case "none", "minimal", "low", "medium", "high", "xhigh", "max", "openai-compact":
-			return "gpt-6.3-astra"
+	for _, base := range []string{"gpt-6.3-sol", "gpt-6.3-astra"} {
+		if canonical == base {
+			return base
 		}
-		if isGPT6DateSuffix(suffix) {
-			return "gpt-6.3-astra"
+		suffix, ok := strings.CutPrefix(canonical, base+"-")
+		if ok {
+			switch suffix {
+			case "none", "minimal", "low", "medium", "high", "xhigh", "max", "openai-compact":
+				return base
+			}
+			if isGPT6DateSuffix(suffix) {
+				return base
+			}
 		}
 	}
 	return ""

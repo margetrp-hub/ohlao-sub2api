@@ -8,7 +8,6 @@ const state = vi.hoisted(() => ({ auth: null as any, get: vi.fn() }))
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<div data-workspace><slot /></div>' } }))
 vi.mock('@/ui/public/PublicSiteLayout.vue', () => ({ default: { template: '<div class="plaza-public"><slot /></div>' } }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
-vi.mock('@/components/modelPlaza/PlazaNavBar.vue', () => ({ default: { template: '<header />' } }))
 vi.mock('@/ui/pearl/components/overview/PearlModelPlaza.vue', () => ({ default: { props: ['response', 'loading', 'error', 'embedded'], emits: ['retry'], template: '<div />' } }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => state.auth }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ fetchPublicSettings: vi.fn() }) }))
@@ -50,7 +49,7 @@ describe('model plaza layout', () => {
   })
   it('keeps logged-in direct links in the workspace without an embedded query', async () => {
     state.auth.isAuthenticated = true
-    const wrapper = mount(ModelPlazaView, { global: { stubs: { AppLayout: { template: '<div data-workspace><slot /></div>' }, PearlModelPlaza: true, PlazaNavBar: true, UiThemeSwitcher: true, RouterLink: true } } })
+    const wrapper = mount(ModelPlazaView, { global: { stubs: { AppLayout: { template: '<div data-workspace><slot /></div>' }, PearlModelPlaza: true, UiThemeSwitcher: true, RouterLink: true } } })
     await flushPromises()
     expect(wrapper.find('[data-workspace]').exists()).toBe(true)
     expect(wrapper.find('.plaza-public').exists()).toBe(false)

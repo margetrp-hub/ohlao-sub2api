@@ -11,7 +11,7 @@ import type { MonitorDimensions, MonitorFilter, MonitorMatrixGroupBy, MonitorMat
 export const monitorDataKey: InjectionKey<ReturnType<typeof useMonitorData>> = Symbol('channel-monitor-data')
 
 /** Owned by the monitor route; cards and matrix share one live snapshot and request lifecycle. */
-export function useMonitorData(enabled: Ref<boolean>) {
+export function useMonitorData(enabled: Ref<boolean>, viewMode: Ref<'cards' | 'matrix'> = ref('matrix')) {
   const route = useRoute()
   const router = useRouter()
   const { t } = useI18n()
@@ -40,6 +40,7 @@ export function useMonitorData(enabled: Ref<boolean>) {
   let sequence = 0
   let filterDirty = false
   let filterTimer: ReturnType<typeof setTimeout> | undefined
+  let loadedMatrixKey = ''
 
   const hasDimensionFilter = computed(() => filter.value.platforms.length + filter.value.groupIds.length + filter.value.models.length > 0)
   const selectedPlatforms = computed(() => new Set(filter.value.platforms))
@@ -59,7 +60,7 @@ export function useMonitorData(enabled: Ref<boolean>) {
   const polling = createVisiblePolling({
     intervalMs,
     isStale: () => !refreshing.value && (filterDirty || Date.now() - lastCheckedAt.value >= intervalMs()),
-    refresh: () => reload(true),
+    refresh: () => reload(true, false),
   })
 
   const apiMode = computed<api.MonitorApiMode>(() =>
@@ -72,7 +73,9 @@ export function useMonitorData(enabled: Ref<boolean>) {
     controller = request
     const id = ++sequence
     const mode = apiMode.value
+    const needMatrix = viewMode.value === 'matrix'
     const requested: MonitorFilter = { ...filter.value, platforms: [...filter.value.platforms], groupIds: [...filter.value.groupIds], models: [...filter.value.models] }
+    const targetMatrixKey = JSON.stringify([requested, groupBy.value, mode])
     refreshing.value = true
     if (!silent) loading.value = true
     lastCheckedAt.value = Date.now()
@@ -82,13 +85,18 @@ export function useMonitorData(enabled: Ref<boolean>) {
           ? api.getDimensions({ range: requested.range, platforms: [], groupIds: [], models: [] }, mode, request.signal)
           : Promise.resolve(dimensions.value),
         api.getSnapshot(requested, mode, request.signal),
-        api.getMatrix(requested, groupBy.value, mode, request.signal),
+        needMatrix
+          ? api.getMatrix(requested, groupBy.value, mode, request.signal)
+          : Promise.resolve(matrix.value),
       ])
       if (id !== sequence) return
       dimensions.value = nextDimensions
       dimensionsRange.value = requested.range
       snapshot.value = nextSnapshot
-      matrix.value = nextMatrix
+      if (needMatrix) {
+        matrix.value = nextMatrix
+        loadedMatrixKey = targetMatrixKey
+      }
       loadedRange.value = requested.range
       filterDirty = false
       loadError.value = false
@@ -135,6 +143,13 @@ export function useMonitorData(enabled: Ref<boolean>) {
     polling.stop()
     if (active) void reload(Boolean(snapshot.value))
     else { controller?.abort(); sequence++; refreshing.value = false; loading.value = false }
+  })
+  watch(viewMode, nextView => {
+    if (!enabled.value || nextView !== 'matrix') return
+    const currentKey = JSON.stringify([filter.value, groupBy.value, apiMode.value])
+    if (!matrix.value || loadedMatrixKey !== currentKey) {
+      void reload(Boolean(snapshot.value), false)
+    }
   })
   watch(apiMode, () => {
     if (enabled.value) void reload(false, true)
