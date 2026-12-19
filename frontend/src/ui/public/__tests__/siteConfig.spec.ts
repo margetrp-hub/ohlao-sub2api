@@ -102,13 +102,14 @@ describe('public site configuration', () => {
     const assistant = mainPages.find(p => p.id === 'ohlao-assistant')
     expect(assistant).toBeDefined()
     const dls = assistant?.sections[0].downloads || []
-    expect(dls.some(d => d.href === '/downloads/OHLAO-Assistant-v2.0.0-win-x64.zip')).toBe(true)
-    expect(dls.some(d => d.href === '/downloads/OHLAO-Assistant-v2.0.0-mac-arm64.zip')).toBe(true)
-    expect(dls.some(d => d.href === '/downloads/OHLAO-Assistant-v2.0.0-mac-x64.zip')).toBe(true)
+    expect(dls.some(d => d.href === 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.1.0-win-x64.zip')).toBe(true)
+    expect(dls.some(d => d.href === 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.1.0-mac-arm64.zip')).toBe(true)
+    expect(dls.some(d => d.href === 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.1.0-mac-x64.zip')).toBe(true)
     expect(docSearchText(assistant!)).toContain('magpie://import')
+    expect(docSearchText(assistant!)).toContain('ctrl+k')
 
     const subsitePages = buildDocs('https://subsite.invalid', { isSubsite: true })
     expect(subsitePages.some(p => p.id === 'ohlao-assistant')).toBe(false)
-    expect(JSON.stringify(subsitePages)).not.toContain('/downloads/')
+    expect(JSON.stringify(subsitePages)).not.toContain('OHLAO-Assistant-')
   })
 })
