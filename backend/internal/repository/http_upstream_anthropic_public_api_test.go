@@ -124,11 +124,21 @@ func TestHTTPUpstreamAnthropicPublicAPIProbeHeaders(t *testing.T) {
 			}
 			require.NotNil(t, actual, "must use the configured compatible base URL")
 			header := actual.header
-			for name := range header {
-				require.False(t, strings.HasPrefix(strings.ToLower(name), "x-stainless-"), "unexpected SDK identity header %s", name)
+			// Per upstream 328009bd1c, official api.anthropic.com uses standard probes while
+			// custom third-party Anthropic connection probes send Claude Code DefaultHeaders.
+			usesClaudeCodeProbe := tc.platform == service.PlatformAnthropic && !tc.models
+			if usesClaudeCodeProbe {
+				defaults := claude.DefaultHeaders()
+				require.Equal(t, defaults["X-Stainless-Runtime"], header.Get("X-Stainless-Runtime"))
+				require.Equal(t, defaults["X-App"], header.Get("X-App"))
+				require.Equal(t, defaults["Anthropic-Dangerous-Direct-Browser-Access"], header.Get("Anthropic-Dangerous-Direct-Browser-Access"))
+			} else {
+				for name := range header {
+					require.False(t, strings.HasPrefix(strings.ToLower(name), "x-stainless-"), "unexpected SDK identity header %s", name)
+				}
+				require.Empty(t, header.Get("X-App"))
+				require.Empty(t, header.Get("Anthropic-Dangerous-Direct-Browser-Access"))
 			}
-			require.Empty(t, header.Get("X-App"))
-			require.Empty(t, header.Get("Anthropic-Dangerous-Direct-Browser-Access"))
 			require.Equal(t, "2023-06-01", header.Get("Anthropic-Version"))
 			expectedBeta := claude.APIKeyBetaHeader
 			if tc.protocol == service.APIProtocolAnthropic {
@@ -138,6 +148,8 @@ func TestHTTPUpstreamAnthropicPublicAPIProbeHeaders(t *testing.T) {
 				require.Equal(t, "owned-gateway/1.0", header.Get("User-Agent"))
 				require.Equal(t, "test-workspace", header.Get("X-Workspace"))
 				expectedBeta = "configured-beta"
+			} else if usesClaudeCodeProbe {
+				require.Equal(t, claude.DefaultUserAgent(), header.Get("User-Agent"))
 			} else {
 				require.Equal(t, "Go-http-client/1.1", header.Get("User-Agent"))
 			}

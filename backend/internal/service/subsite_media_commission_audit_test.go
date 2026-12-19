@@ -268,7 +268,7 @@ func TestOL15_SelfOperatedHybridFeeStacksRebateAndRedeemOnlyZeroRebate(t *testin
 	require.InDelta(t, 0.04, effRedeemBalFee, 1e-9)
 }
 
-func TestOL15_ProfitControlDownstreamHalvesWhenFreeAndForceFast(t *testing.T) {
+func TestOL15_ProfitControlDoesNotHalveDownstreamWhenFreeAndForceFast(t *testing.T) {
 	gid := int64(50)
 	grp := &Group{
 		ID:                   gid,
@@ -285,9 +285,9 @@ func TestOL15_ProfitControlDownstreamHalvesWhenFreeAndForceFast(t *testing.T) {
 	svc := &OpenAIGatewayService{}
 	gate := svc.resolveOpenAIProfitControlGate(ctx, &gid)
 	require.NotNil(t, gate)
-	// Without Free+Force halving threshold would be 0.40 * 0.90 = 0.36;
-	// with halving (2x Priority cost absorbed by main site) threshold is 0.20 * 0.90 = 0.18.
-	require.InDelta(t, 0.18, gate.threshold, 1e-9)
+	// Align with stock Wei-Shaw/sub2api: downstream rate is never halved for FreeOpenAIFast
+	// (threshold = 0.40 * (1 - 0.10) = 0.36; real supplier cost lives in ohlao-ops).
+	require.InDelta(t, 0.36, gate.threshold, 1e-9)
 }
 
 func TestOL15_UsageHelpersAndOwnerInflightStripMediaDiscount(t *testing.T) {

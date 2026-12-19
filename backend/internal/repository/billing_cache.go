@@ -780,26 +780,23 @@ func (c *billingCache) SubscribeSubsiteCacheInvalidation(ctx context.Context, ha
 		_ = pubsub.Close()
 		return fmt.Errorf("subscribe to subsite cache invalidation: %w", err)
 	}
-	go func() {
-		defer func() {
-			if err := pubsub.Close(); err != nil {
-				log.Printf("Warning: failed to close subsite cache invalidation pubsub: %v", err)
-			}
-		}()
-		ch := pubsub.Channel()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case msg, ok := <-ch:
-				if !ok {
-					return
-				}
-				if msg != nil {
-					handler(msg.Payload)
-				}
-			}
+	defer func() {
+		if err := pubsub.Close(); err != nil {
+			log.Printf("Warning: failed to close subsite cache invalidation pubsub: %v", err)
 		}
 	}()
-	return nil
+	ch := pubsub.Channel()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case msg, ok := <-ch:
+			if !ok {
+				return errors.New("subsite cache invalidation pubsub channel closed")
+			}
+			if msg != nil && handler != nil {
+				handler(msg.Payload)
+			}
+		}
+	}
 }

@@ -725,6 +725,7 @@ func (s *SubsiteService) StartCacheInvalidationSubscriber(ctx context.Context) {
 			defer s.cacheInvalidationWG.Done()
 			backoff := time.Second
 			for {
+				startedAt := time.Now()
 				err := s.cacheInvalidationPubSub.SubscribeSubsiteCacheInvalidation(subCtx, func(payload string) {
 					if payload != "" && payload == s.cacheInstanceID {
 						return
@@ -733,6 +734,9 @@ func (s *SubsiteService) StartCacheInvalidationSubscriber(ctx context.Context) {
 				})
 				if subCtx.Err() != nil {
 					return
+				}
+				if time.Since(startedAt) >= 10*time.Second {
+					backoff = time.Second
 				}
 				if err != nil {
 					logger.LegacyPrintf("service.subsite", "Warning: subsite cache invalidation subscriber error; retrying: %v", err)

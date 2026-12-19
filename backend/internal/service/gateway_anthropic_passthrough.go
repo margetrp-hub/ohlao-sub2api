@@ -98,7 +98,7 @@ func (s *GatewayService) forwardAnthropicAPIKeyPassthroughWithInput(
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
+		upstreamCtx, releaseUpstreamCtx := detachStreamUpstreamContext(ctx, input.RequestStream)
 		upstreamReq, wireBody, err := s.buildUpstreamRequestAnthropicAPIKeyPassthrough(upstreamCtx, c, account, input.Body, token)
 		releaseUpstreamCtx()
 		if err != nil {
