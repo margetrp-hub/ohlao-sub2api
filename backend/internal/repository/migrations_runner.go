@@ -67,6 +67,7 @@ const usageLogsUpstreamRequestIDIndex = "idx_usage_logs_upstream_request_id"
 const usageLogsAPIKeyCostIndexMigration = "249_add_usage_logs_api_key_cost_index_notx.sql"
 const usageLogsAPIKeyCostIndex = "idx_usage_logs_api_key_created_cost"
 const ohlaoPerfAndIndexCleanupMigration = "283_ohlao_perf_and_index_cleanup_notx.sql"
+const ohlaoRestoreEffectiveUpstreamModelIndexMigration = "285_restore_effective_upstream_model_index_notx.sql"
 
 type migrationChecksumCompatibilityRule struct {
 	fileChecksum       string
@@ -332,6 +333,8 @@ func prepareNonTransactionalMigration(ctx context.Context, db migrationConnectio
 			}
 		}
 		return nil
+	case ohlaoRestoreEffectiveUpstreamModelIndexMigration:
+		return dropInvalidIndexIfPresent(ctx, db, usageLogsEffectiveUpstreamModelIndex)
 	default:
 		return nil
 	}
