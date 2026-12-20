@@ -180,22 +180,64 @@
       @close="showUserRatesDialog = false"
     >
       <div class="space-y-4">
-        <div class="flex flex-wrap items-end gap-2">
-          <div class="min-w-[180px] flex-1">
-            <label for="user-rate-group" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.selectGroup') }}</label>
-            <select id="user-rate-group" v-model.number="rateForm.group_id" class="input w-full">
-              <option v-for="g in ownerGroups" :key="g.group_id" :value="g.group_id">
-                {{ g.display_name || g.group_name }} ({{ g.platform_base_rate }}x - {{ g.max_allowed_rate }}x)
-              </option>
-            </select>
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-[180px] flex-1">
+              <label for="user-rate-group" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.selectGroup') }}</label>
+              <select
+                id="user-rate-group"
+                v-model.number="rateForm.group_id"
+                class="input w-full"
+                @change="onRateGroupChange"
+              >
+                <option v-for="g in ownerGroups" :key="g.group_id" :value="g.group_id">
+                  {{ g.display_name || g.group_name }} ({{ g.platform_base_rate }}x - {{ g.max_allowed_rate }}x)
+                </option>
+              </select>
+            </div>
+            <div class="w-36">
+              <label for="user-rate-val" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.rateInput') }}</label>
+              <input
+                id="user-rate-val"
+                v-model.number="rateForm.rate_multiplier"
+                type="number"
+                :min="selectedRateGroup?.platform_base_rate ?? 0.001"
+                :max="selectedRateGroup?.max_allowed_rate || undefined"
+                step="0.001"
+                class="input w-full"
+                :class="{ 'border-red-500 focus:border-red-500': isCustomRateInvalid }"
+              />
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary"
+              :disabled="saving || isReadOnly || !rateForm.group_id || isCustomRateInvalid"
+              @click="saveUserCustomRate"
+            >
+              {{ t('subsite.workspace.users.setRate') }}
+            </button>
           </div>
-          <div class="w-36">
-            <label for="user-rate-val" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.users.rateInput') }}</label>
-            <input id="user-rate-val" v-model.number="rateForm.rate_multiplier" type="number" min="0.001" step="0.001" class="input w-full" />
-          </div>
-          <button type="button" class="btn btn-primary" :disabled="saving || isReadOnly || !rateForm.group_id" @click="saveUserCustomRate">
-            {{ t('subsite.workspace.users.setRate') }}
-          </button>
+          <p v-if="selectedRateGroup" class="text-xs text-[var(--muted)]" data-testid="user-rate-l1-hint">
+            {{
+              t('subsite.workspace.users.currentL1RateHint', {
+                subsite: selectedRateGroup.rate_multiplier,
+                min: selectedRateGroup.platform_base_rate,
+                max: selectedRateGroup.max_allowed_rate,
+              })
+            }}
+          </p>
+          <p
+            v-if="selectedRateGroup && isCustomRateInvalid"
+            class="text-xs text-red-600 dark:text-red-400"
+            data-testid="user-rate-validation-error"
+          >
+            {{
+              t('subsite.workspace.users.customRateOutOfRange', {
+                min: selectedRateGroup.platform_base_rate,
+                max: selectedRateGroup.max_allowed_rate,
+              })
+            }}
+          </p>
         </div>
 
         <div v-if="!userRatesList.length" class="py-6 text-center text-sm text-[var(--muted)]">
@@ -464,6 +506,28 @@ const showUserRatesDialog = ref(false)
 const activeTargetUser = ref<SubsiteDownstreamUserItem | null>(null)
 const userRatesList = ref<SubsiteUserGroupRateItem[]>([])
 const rateForm = reactive({ group_id: 0, rate_multiplier: 1.5 })
+const selectedRateGroup = computed(() => ownerGroups.value.find((g) => g.group_id === rateForm.group_id) ?? null)
+const isCustomRateInvalid = computed(() => {
+  const grp = selectedRateGroup.value
+  if (!grp) return false
+  const val = Number(rateForm.rate_multiplier)
+  if (!Number.isFinite(val) || val <= 0) return true
+  if (val + 1e-9 < Number(grp.platform_base_rate)) return true
+  if (Number(grp.max_allowed_rate) > 0 && val - 1e-9 > Number(grp.max_allowed_rate)) return true
+  return false
+})
+
+function onRateGroupChange(): void {
+  const existing = userRatesList.value.find((r) => r.group_id === rateForm.group_id)
+  if (existing) {
+    rateForm.rate_multiplier = existing.rate_multiplier
+    return
+  }
+  const grp = selectedRateGroup.value
+  if (grp) {
+    rateForm.rate_multiplier = grp.rate_multiplier
+  }
+}
 
 async function fetchSubsiteUserOptions(query: string): Promise<UserEmailOption[]> {
   const res = await subsiteAdminAPI.listUsers({ page: 1, page_size: 8, search: query })
@@ -537,15 +601,17 @@ async function openUserRatesDialog(u: SubsiteDownstreamUserItem): Promise<void> 
   if (!ownerGroups.value.length) {
     ownerGroups.value = await subsiteAdminAPI.listGroups()
   }
-  if (ownerGroups.value.length && !rateForm.group_id) {
-    rateForm.group_id = ownerGroups.value[0].group_id
-    rateForm.rate_multiplier = ownerGroups.value[0].rate_multiplier
-  }
   userRatesList.value = await subsiteAdminAPI.listUserGroupRates(u.id)
+  if (ownerGroups.value.length) {
+    if (!rateForm.group_id || !ownerGroups.value.some((g) => g.group_id === rateForm.group_id)) {
+      rateForm.group_id = ownerGroups.value[0].group_id
+    }
+    onRateGroupChange()
+  }
 }
 
 async function saveUserCustomRate(): Promise<void> {
-  if (!activeTargetUser.value || !rateForm.group_id) return
+  if (!activeTargetUser.value || !rateForm.group_id || isCustomRateInvalid.value) return
   saving.value = true
   try {
     await subsiteAdminAPI.setUserGroupRate(activeTargetUser.value.id, rateForm.group_id, rateForm.rate_multiplier)
@@ -660,13 +726,24 @@ async function submitReclaimBalance(): Promise<void> {
       amount: reclaimBalanceForm.amount,
       reason: reclaimBalanceForm.reason.trim(),
     })
-    appStore.showSuccess(
-      t('subsite.workspace.users.reclaimBalanceSuccess', {
-        amount: formatCurrency(res.reclaimed_amount),
-        wallet: formatCurrency(res.returned_to_wallet),
-        balance: formatCurrency(res.returned_to_balance),
-      }),
-    )
+    if ((res.debt_repaid ?? 0) > 0) {
+      appStore.showSuccess(
+        t('subsite.workspace.users.reclaimBalanceSuccessWithDebt', {
+          amount: formatCurrency(res.reclaimed_amount),
+          debt: formatCurrency(res.debt_repaid),
+          wallet: formatCurrency(res.returned_to_wallet),
+          balance: formatCurrency(res.returned_to_balance),
+        }),
+      )
+    } else {
+      appStore.showSuccess(
+        t('subsite.workspace.users.reclaimBalanceSuccess', {
+          amount: formatCurrency(res.reclaimed_amount),
+          wallet: formatCurrency(res.returned_to_wallet),
+          balance: formatCurrency(res.returned_to_balance),
+        }),
+      )
+    }
     showReclaimBalanceDialog.value = false
     await Promise.all([
       loadOverview(),

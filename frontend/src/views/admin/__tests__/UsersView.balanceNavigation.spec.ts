@@ -27,7 +27,7 @@ const {
 }))
 
 const pushRoute = vi.hoisted(() => vi.fn())
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: pushRoute }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: pushRoute }), useRoute: () => ({ query: {} }) }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {

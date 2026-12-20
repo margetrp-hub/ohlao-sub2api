@@ -300,6 +300,114 @@ func (r *teamRepository) ListTeamsByUser(ctx context.Context, userID int64) ([]s
 	return out, rows.Err()
 }
 
+func (r *teamRepository) ListPendingInvitationsByUser(ctx context.Context, userID int64) ([]service.EnterpriseTeamInvitation, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT
+			t.id, t.name, COALESCE(u.email, ''),
+			m.role, m.daily_quota, m.monthly_quota, m.note, m.joined_at
+		FROM enterprise_team_members m
+		JOIN enterprise_teams t ON t.id = m.team_id
+		JOIN users u ON u.id = t.owner_user_id
+		WHERE m.user_id = $1
+		  AND m.status = 'invited'
+		  AND t.status = 'active'
+		ORDER BY m.joined_at DESC, m.id DESC
+	`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := make([]service.EnterpriseTeamInvitation, 0, 4)
+	for rows.Next() {
+		var inv service.EnterpriseTeamInvitation
+		if err := rows.Scan(
+			&inv.TeamID, &inv.TeamName, &inv.OwnerEmail,
+			&inv.Role, &inv.DailyQuota, &inv.MonthlyQuota, &inv.Note, &inv.InvitedAt,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, inv)
+	}
+	return out, rows.Err()
+}
+
+func (r *teamRepository) AcceptInvitationAtomic(ctx context.Context, teamID, userID int64) (*service.EnterpriseTeam, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := lockUserAndCheckSubsiteConflictTx(ctx, tx, userID); err != nil {
+		return nil, err
+	}
+
+	var teamStatus string
+	var maxMembers int
+	if err := tx.QueryRowContext(ctx, `SELECT status, max_members FROM enterprise_teams WHERE id = $1 FOR UPDATE`, teamID).Scan(&teamStatus, &maxMembers); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrTeamNotFound
+		}
+		return nil, err
+	}
+	if teamStatus != service.TeamStatusActive {
+		return nil, service.ErrTeamForbidden
+	}
+
+	var existingStatus string
+	if err := tx.QueryRowContext(ctx, `SELECT status FROM enterprise_team_members WHERE team_id = $1 AND user_id = $2 FOR UPDATE`, teamID, userID).Scan(&existingStatus); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, service.ErrTeamNotFound
+		}
+		return nil, err
+	}
+	if existingStatus == service.TeamMemberStatusActive {
+		return nil, service.ErrTeamMemberExists
+	}
+	if existingStatus != service.TeamMemberStatusInvited {
+		return nil, service.ErrTeamForbidden
+	}
+
+	var activeCount int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM enterprise_team_members WHERE team_id = $1 AND status = 'active'`, teamID).Scan(&activeCount); err != nil {
+		return nil, err
+	}
+	if activeCount >= maxMembers {
+		return nil, service.ErrTeamMemberLimit
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE enterprise_team_members
+		SET status = 'active', joined_at = NOW(), updated_at = NOW()
+		WHERE team_id = $1 AND user_id = $2 AND status = 'invited'
+	`, teamID, userID); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return r.GetTeamByID(ctx, teamID)
+}
+
+func (r *teamRepository) DeclineInvitation(ctx context.Context, teamID, userID int64) error {
+	res, err := r.db.ExecContext(ctx, `
+		DELETE FROM enterprise_team_members
+		WHERE team_id = $1 AND user_id = $2 AND status = 'invited'
+	`, teamID, userID)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return service.ErrTeamNotFound
+	}
+	return nil
+}
+
 func (r *teamRepository) GetTeamByID(ctx context.Context, teamID int64) (*service.EnterpriseTeam, error) {
 	row := r.db.QueryRowContext(ctx, selectTeamBase+`
 		FROM enterprise_teams t

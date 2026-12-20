@@ -3,7 +3,7 @@
     <div class="health-workspace space-y-4">
       <ResourceWorkspace :title="t('admin.accountHealth.title')" :total="items.length" :page-count="items.length" :loading="loading" :metrics="resourceMetrics" kind="account-health">
         <template #actions>
-          <button type="button" class="btn btn-secondary" :disabled="loading" @click="loadAll(true)"><Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />{{ t('common.refresh') }}</button>
+          <button type="button" class="btn btn-secondary" :disabled="loading" :title="loading ? t('common.loading') : t('common.refresh')" @click="loadAll(true)"><Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />{{ t('common.refresh') }}</button>
           <button type="button" class="btn btn-secondary" @click="showSettings = true"><Icon name="cog" size="sm" />{{ t('admin.accountHealth.settings') }}</button>
         </template>
         <template #filters>
@@ -79,7 +79,7 @@
                 <div class="health-score"><strong>{{ item.score ?? '—' }}</strong><span>{{ item.score == null ? copy.insufficient : copy.observedScore }}</span></div>
                 <dl><div><dt>{{ t('admin.accountHealth.errRate') }}</dt><dd>{{ pct(item.err_rate) }}</dd></div><div><dt>{{ copy.requests }}</dt><dd>{{ item.total }} <small>/ {{ item.errors }} {{ copy.failures }}</small></dd></div><div><dt>{{ copy.duration }}</dt><dd>{{ item.avg_latency_ms == null ? '—' : `${item.avg_latency_ms.toLocaleString()} ms` }}</dd></div></dl>
               </div>
-              <footer class="health-account-footer"><span>{{ copy.observation }}: {{ stateLabel(item.observation_state) }}</span><button type="button" class="btn btn-sm btn-secondary" :disabled="busyID != null || isStale || item.stale || (!item.isolated && item.blocked_reasons.includes('cooldown'))" @click="mutate(item)">{{ busyID === item.account_id ? t('common.loading') : item.isolated ? copy.releaseOwn : t('admin.accountHealth.isolate') }}</button></footer>
+              <footer class="health-account-footer"><span>{{ copy.observation }}: {{ stateLabel(item.observation_state) }}</span><button type="button" class="btn btn-sm btn-secondary" :disabled="busyID != null || isStale || item.stale || (!item.isolated && item.blocked_reasons.includes('cooldown'))" :title="mutateDisabledReason(item)" @click="mutate(item)">{{ busyID === item.account_id ? t('common.loading') : item.isolated ? copy.releaseOwn : t('admin.accountHealth.isolate') }}</button></footer>
             </article>
           </div>
         </template>
@@ -88,11 +88,11 @@
       <BaseDialog :show="showSettings" :title="t('admin.accountHealth.settings')" width="normal" @close="showSettings = false">
         <div class="health-settings">
           <label class="health-setting-toggle"><Toggle v-model="form.enabled" /><span>{{ copy.observeEnabled }}</span></label>
-          <label class="health-setting-toggle"><Toggle v-model="form.auto_isolate" :disabled="!form.enabled" /><span>{{ t('admin.accountHealth.enableAuto') }}</span></label>
+          <label class="health-setting-toggle" :title="!form.enabled ? t('admin.accountHealth.disabledAutoRequiresObserve') : undefined"><Toggle v-model="form.auto_isolate" :disabled="!form.enabled" /><span>{{ t('admin.accountHealth.enableAuto') }}</span></label>
           <p class="health-caption">{{ copy.autoNote }}</p>
           <div class="health-setting-fields"><label v-for="field in fields" :key="field.key"><span class="input-label">{{ field.label }}</span><input v-model.number="form[field.key]" type="number" :min="field.min" :max="field.max" :step="field.step" class="input" /></label></div>
         </div>
-        <template #footer><div class="health-actions"><button type="button" class="btn btn-secondary" @click="showSettings = false">{{ t('common.cancel') }}</button><button type="button" class="btn btn-primary" :disabled="saving" @click="saveSettings">{{ t(saving ? 'common.saving' : 'common.save') }}</button></div></template>
+        <template #footer><div class="health-actions"><button type="button" class="btn btn-secondary" @click="showSettings = false">{{ t('common.cancel') }}</button><button type="button" class="btn btn-primary" :disabled="saving" :title="saving ? t('common.saving') : undefined" @click="saveSettings">{{ t(saving ? 'common.saving' : 'common.save') }}</button></div></template>
       </BaseDialog>
     </div>
   </AppLayout>
@@ -177,6 +177,12 @@ const formatTime = (value: string) => new Date(value).toLocaleTimeString(locale.
 const stateLabel = (state: string) => copy.value.states[state] ?? state
 const reasonLabel = (reason: string) => copy.value.reasons[reason] ?? reason
 const displayState = (item: AccountHealthSnapshot) => isStale.value || item.stale ? 'stale' : item.state
+const mutateDisabledReason = (item: AccountHealthSnapshot): string | undefined => {
+  if (busyID.value != null) return t('admin.accountHealth.disabledBusy')
+  if (isStale.value || item.stale) return t('admin.accountHealth.disabledStale')
+  if (!item.isolated && item.blocked_reasons.includes('cooldown')) return t('admin.accountHealth.disabledCooldown')
+  return undefined
+}
 
 let poll: ReturnType<typeof setTimeout> | undefined
 let clock: ReturnType<typeof setInterval> | undefined

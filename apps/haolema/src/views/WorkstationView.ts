@@ -40,6 +40,7 @@ export class WorkstationView {
   private lastBanksCount = 0;
   private lastBoardSig = "";
   private pointerDownSlacking = false;
+  private modalOpen = false;
   private keysPressed = { left: false, right: false };
   private pointerNormX: number | null = null;
 
@@ -71,6 +72,18 @@ export class WorkstationView {
   }
 
   render(state: Readonly<AppState>): void {
+    const nextModalOpen = Boolean(
+      state.pointsDrawerOpen || state.wheelOpen || state.lotteryModalOpen,
+    );
+    if (nextModalOpen && !this.modalOpen) {
+      this.keysPressed.left = false;
+      this.keysPressed.right = false;
+      if (this.pointerDownSlacking) {
+        this.pointerDownSlacking = false;
+        this.setSlacking(false);
+      }
+    }
+    this.modalOpen = nextModalOpen;
     if (!this.mounted) {
       this.mounted = true;
       this.renderShell();
@@ -144,10 +157,10 @@ export class WorkstationView {
         <div class="ws-card">
           <div class="ws-arcade-topbar">
             <div class="ws-mode-switch" role="tablist" aria-label="练兵场玩法">
-              <button type="button" class="ws-mode-btn is-active" data-arcade-mode="stealth">
+              <button type="button" role="tab" aria-selected="true" class="ws-mode-btn is-active" data-arcade-mode="stealth">
                 ${icon(Coffee, 14)} <span>个人工位摸鱼</span>
               </button>
-              <button type="button" class="ws-mode-btn" data-arcade-mode="runner">
+              <button type="button" role="tab" aria-selected="false" class="ws-mode-btn" data-arcade-mode="runner">
                 ${icon(Zap, 14)} <span>马仔接币冲刺</span>
               </button>
             </div>
@@ -382,7 +395,9 @@ export class WorkstationView {
 
   private syncModeUI(): void {
     this.mount.querySelectorAll<HTMLButtonElement>("[data-arcade-mode]").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.arcadeMode === this.mode);
+      const selected = btn.dataset.arcadeMode === this.mode;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-selected", selected ? "true" : "false");
     });
     const practiceHost = this.mount.querySelector<HTMLElement>("[data-practice-stage]");
     const runnerCanvas = this.mount.querySelector<HTMLCanvasElement>("[data-runner-canvas]");
@@ -713,8 +728,14 @@ export class WorkstationView {
     }
   }
 
+  private isOverlayModalOpen(): boolean {
+    if (this.modalOpen) return true;
+    if (typeof document === "undefined") return false;
+    return Boolean(document.querySelector(".points-drawer, dialog[open]"));
+  }
+
   private readonly onKeyDown = (e: KeyboardEvent): void => {
-    if (!this.active) return;
+    if (!this.active || this.isOverlayModalOpen()) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
 
@@ -744,6 +765,11 @@ export class WorkstationView {
   };
 
   private readonly onKeyUp = (e: KeyboardEvent): void => {
+    if (this.isOverlayModalOpen()) {
+      this.keysPressed.left = false;
+      this.keysPressed.right = false;
+      return;
+    }
     if (this.mode === "stealth") {
       if (e.code === "Space" && this.stealthRound && this.inputMode === "hold") {
         this.setSlacking(false);

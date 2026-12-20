@@ -30,10 +30,11 @@
             <button
               type="button"
               class="btn btn-primary btn-sm shrink-0"
-              :disabled="redeemBusyId !== '' || !redeemCatalog?.redeemAvailable || (redeemCatalog?.redeemRemainingToday ?? 0) <= 0 || (redeemCatalog?.balance ?? 0) < item.cost_points"
+              :title="passRedeemButtonTitle(item)"
+              :disabled="redeemBusyId !== '' || Boolean(passRedeemDisabledReason(item))"
               @click="handleRedeemPass(item.id)"
             >
-              {{ redeemBusyId === item.id ? (isZh ? '兑换中…' : 'Redeeming…') : `${item.cost_points} ${isZh ? '积分兑换' : 'pts'}` }}
+              {{ redeemBusyId === item.id ? (isZh ? '兑换中…' : 'Redeeming…') : passRedeemDisabledReason(item) || `${item.cost_points} ${isZh ? '积分兑换' : 'pts'}` }}
             </button>
           </div>
         </div>
@@ -149,8 +150,10 @@ import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
+import { useSubscriptionStore } from '@/stores/subscriptions'
 import subscriptionsAPI from '@/api/subscriptions'
-import { getPointsRedeemCatalog, redeemPointsItem, type PointsRedeemCatalog } from '@/api/points'
+import { getPointsRedeemCatalog, redeemPointsItem, type PointsRedeemCatalog, type PointsRedeemItem } from '@/api/points'
 import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
@@ -180,6 +183,8 @@ const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const router = useRouter()
 const appStore = useAppStore()
+const authStore = useAuthStore()
+const subscriptionStore = useSubscriptionStore()
 
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)
@@ -223,6 +228,24 @@ async function loadSubscriptions() {
   }
 }
 
+function passRedeemDisabledReason(item: PointsRedeemItem): string {
+  if (!redeemCatalog.value?.redeemAvailable) return isZh.value ? '暂不可兑换' : 'Temporarily unavailable'
+  if ((redeemCatalog.value.redeemRemainingToday ?? 0) <= 0) return isZh.value ? '今日次数已用完' : 'Daily limit reached'
+  if ((redeemCatalog.value.balance ?? 0) < item.cost_points) return isZh.value ? '积分不足' : 'Insufficient points'
+  return ''
+}
+
+function passRedeemButtonTitle(item: PointsRedeemItem): string | undefined {
+  const reason = passRedeemDisabledReason(item)
+  if (!reason) return undefined
+  if ((redeemCatalog.value?.balance ?? 0) < item.cost_points) {
+    return isZh.value
+      ? `需要 ${item.cost_points} 积分，当前可用 ${redeemCatalog.value?.balance ?? 0} 积分`
+      : `Requires ${item.cost_points} pts (available: ${redeemCatalog.value?.balance ?? 0})`
+  }
+  return reason
+}
+
 async function handleRedeemPass(itemId: string) {
   if (redeemBusyId.value) return
   redeemBusyId.value = itemId
@@ -233,6 +256,8 @@ async function handleRedeemPass(itemId: string) {
         ? `兑换成功！已开通「${res.groupName || ''}」+${res.durationHours || 0} 小时`
         : `Redeemed ${res.groupName || ''} +${res.durationHours || 0}h`,
     )
+    void authStore.refreshUser().catch(() => {})
+    void subscriptionStore.fetchActiveSubscriptions(true).catch(() => {})
     await loadSubscriptions()
   } catch (err) {
     appStore.showError((err as { message?: string })?.message || t('common.error'))

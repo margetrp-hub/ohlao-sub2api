@@ -52,8 +52,15 @@
         <button @click="$emit('toggle-schedulable', false)" class="btn btn-warning btn-sm">{{ t('admin.accounts.bulkActions.disableScheduling') }}</button>
         <button @click="$emit('edit-selected')" class="btn btn-primary btn-sm">{{ t('admin.accounts.bulkActions.edit') }}</button>
       </template>
-      <button @click="$emit('edit-filtered')" class="btn btn-primary btn-sm">
-        {{ t('admin.accounts.bulkEdit.submit') }}
+      <button
+        type="button"
+        data-testid="bulk-edit-filtered-btn"
+        :disabled="!hasActiveFilters || totalResults === 0"
+        :title="!hasActiveFilters ? t('admin.accounts.bulkEdit.editFilteredRequiresFilter') : undefined"
+        @click="$emit('edit-filtered')"
+        class="btn btn-secondary btn-sm disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {{ t('admin.accounts.bulkEdit.editFilteredAll', { total: totalResults }) }}
       </button>
     </div>
   </div>
@@ -67,6 +74,7 @@ defineProps<{
   totalResults: number
   selectingAll: boolean
   allResultsSelected: boolean
+  hasActiveFilters?: boolean
 }>()
 
 defineEmits([

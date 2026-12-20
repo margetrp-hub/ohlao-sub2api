@@ -30,6 +30,8 @@ export default {
       createSuccess: 'Ticket submitted. Updates will also be sent via email.',
       replySuccess: 'Reply sent',
       closeSuccess: 'Ticket closed',
+      submitHintMissingSubject: 'Please enter a ticket subject',
+      submitHintMissingBody: 'Please describe the issue',
     },
     admin: {
       title: 'Support Tickets',
@@ -192,6 +194,10 @@ export default {
       profileSavedSuccess: 'Invoice profile saved',
       profileDeletedSuccess: 'Invoice profile deleted',
       profileNeedTitleEmail: 'Please fill in invoice title, recipient email, and tax ID (for company invoices)',
+      submitHintMissingOrders: 'Select at least 1 eligible order to invoice',
+      submitHintMissingTitle: 'Please enter an invoice title',
+      submitHintInvalidEmail: 'Please enter a valid recipient email',
+      submitHintMissingTaxId: 'Taxpayer ID is required for company invoices',
       defaultBadge: 'Default',
       orderTypes: {
         balance: 'Balance Top-up',

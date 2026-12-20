@@ -643,7 +643,7 @@
       presentation="modal"
       @close="closeModals"
     >
-      <form id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
+      <form id="key-form" novalidate @submit.prevent="handleSubmit" class="space-y-5">
         <!-- 分页切换：把 600 行超长表单清晰拆为「基础与路由」「安全与限额」两大块 -->
         <div
           class="key-form-tabs"
@@ -813,6 +813,7 @@
           </div>
           <div v-if="formData.use_custom_key">
             <input
+              id="key-form-custom-key"
               v-model="formData.custom_key"
               type="text"
               class="input font-mono"
@@ -2079,18 +2080,32 @@ const confirmDelete = (key: ApiKey) => {
   void handleDelete()
 }
 
+const focusBasicValidationTarget = async (selector: string) => {
+  keyFormTab.value = 'basic'
+  await nextTick()
+  const el = document.querySelector<HTMLElement>(selector)
+  el?.focus()
+}
+
 const handleSubmit = async () => {
   fallbackError.value = ''
   formSaveError.value = ''
+  if (!formData.value.name.trim()) {
+    appStore.showError(t('keys.nameRequired'))
+    await focusBasicValidationTarget('#key-form-name')
+    return
+  }
   // Validate group_id is required
   if (formData.value.group_id === null) {
     appStore.showError(t('keys.groupRequired'))
+    await focusBasicValidationTarget('#key-form-group, [data-tour="key-form-group"] button, [data-tour="key-form-group"] input')
     return
   }
 
   const unchangedEditGroup = showEditModal.value && selectedKey.value?.group_id === formData.value.group_id
   if (!unchangedEditGroup && !canSelectGroup(groupOptions.value, createProvider.value, formData.value.group_id)) {
-    appStore.showError('请选择当前平台下的可用分组。')
+    appStore.showError(isZh.value ? '请选择当前平台下的可用分组。' : 'Please select an available group for the current provider.')
+    await focusBasicValidationTarget('#key-form-group, [data-tour="key-form-group"] button, [data-tour="key-form-group"] input')
     return
   }
 
@@ -2102,14 +2117,20 @@ const handleSubmit = async () => {
   if (validateFallbacks) {
     if (formData.value.group_fallback_enabled && formData.value.fallback_group_ids.length === 0) {
       fallbackError.value = t('keys.autoGroup.required')
+      appStore.showError(fallbackError.value)
+      keyFormTab.value = 'basic'
       return
     }
     if (formData.value.fallback_group_ids.some(id => !canUseAsFallbackGroup(groupOptions.value, formData.value.group_id, id))) {
       fallbackError.value = t('keys.autoGroup.invalid')
+      appStore.showError(fallbackError.value)
+      keyFormTab.value = 'basic'
       return
     }
     if (hasHigherRateFallbackSelected() && !higherRateFallbackConfirmed.value) {
       fallbackError.value = t('keys.autoGroup.higherRateRequired')
+      appStore.showError(fallbackError.value)
+      keyFormTab.value = 'basic'
       return
     }
   }
@@ -2118,10 +2139,12 @@ const handleSubmit = async () => {
   if (!showEditModal.value && formData.value.use_custom_key) {
     if (!formData.value.custom_key) {
       appStore.showError(t('keys.customKeyRequired'))
+      await focusBasicValidationTarget('#key-form-custom-key')
       return
     }
     if (customKeyError.value) {
       appStore.showError(customKeyError.value)
+      await focusBasicValidationTarget('#key-form-custom-key')
       return
     }
   }

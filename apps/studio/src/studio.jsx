@@ -50,6 +50,7 @@ import {
 } from './studio/runtime/studioShared.js';
 import { useStudioAuthAndProviders } from './studio/hooks/useStudioAuthAndProviders.js';
 import { useStudioLibraryAndHistory } from './studio/hooks/useStudioLibraryAndHistory.js';
+import { navigateStudioHost } from './studio/util/hostBridge.js';
 
 const GalleryWorkspacePanel = React.lazy(() => import('./studio/components/galleryWorkspace.jsx').then((module) => ({
   default: module.GalleryWorkspacePanel
@@ -147,6 +148,14 @@ const explicitEmbeddedAuth = (STUDIO_STANDALONE || STUDIO_GATEWAY_PROXY) && isEm
 const sameOriginAutoAuth = !explicitEmbeddedAuth && hasSameOriginGatewaySession();
 const authorizingStudioEntry = explicitEmbeddedAuth || sameOriginAutoAuth;
 
+function resolveInitialWorkspace(initialCurrentSession) {
+  if (typeof window !== 'undefined') {
+    const requestedMode = String(new URLSearchParams(window.location.search).get('mode') || '').trim().toLowerCase();
+    if (requestedMode === 'video' || requestedMode === 'image') return requestedMode;
+  }
+  return initialCurrentSession?.mode === 'video' ? 'video' : 'image';
+}
+
 function StudioApp() {
   const authorizingOnEntry = authorizingStudioEntry;
   const initialSession = useMemo(() => (authorizingOnEntry ? null : loadSession()), [authorizingOnEntry]);
@@ -163,7 +172,7 @@ function StudioApp() {
   const [theme, setTheme] = useState(() => initialParentTheme || loadTheme());
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
-  const [activeWorkspace, setActiveWorkspace] = useState(() => (initialCurrentSession?.mode === 'video' ? 'video' : 'image'));
+  const [activeWorkspace, setActiveWorkspace] = useState(() => resolveInitialWorkspace(initialCurrentSession));
   const [canvasFocusSignal, setCanvasFocusSignal] = useState(0);
 
   const localRuntimeDetected = !STUDIO_STANDALONE && !STUDIO_GATEWAY_PROXY && typeof document !== 'undefined' && (
@@ -304,6 +313,7 @@ function StudioApp() {
       modelsStatus: auth.modelsStatus,
       usageSummary: auth.usageSummary,
       isAuthenticated: Boolean(auth.session?.accessToken),
+      gatewayKeyMissing: auth.gatewayKeyMissing,
       canClientGenerationFallback: canUseClientGenerationFallback()
     },
     onboardingState: {
@@ -384,11 +394,31 @@ function StudioApp() {
 
   return (
     <main>
-      {STUDIO_GATEWAY_PROXY && auth.bootError ? (
+      {STUDIO_GATEWAY_PROXY && auth.gatewayKeyMissing ? (
+        <div className="libraryLockNotice studioRecoveryNotice" role="alert">
+          <KeyRound size={15} />
+          <span>{t('statusMessages.gatewayKeyMissing', '当前账号还没有可用的 API Key，创建后即可开始生图与视频创作。')}</span>
+          <button
+            type="button"
+            className="studioRecoveryPrimaryBtn"
+            onClick={() => navigateStudioHost('/keys?action=create')}
+          >
+            {t('auth.createApiKey', '去创建 API Key')}
+          </button>
+        </div>
+      ) : STUDIO_GATEWAY_PROXY && auth.bootError ? (
         <div className="libraryLockNotice" role="alert">
           <span>{auth.bootError.startsWith('GATEWAY_') ? t('auth.gatewayReconnectNotice', '网关连接失效或暂时不可用，请检查凭据后重新连接。') : auth.bootError}</span>
           {auth.session?.gatewaySiteUrl ? <a href={auth.session.gatewaySiteUrl} target="_blank" rel="noopener noreferrer">{t('auth.openGateway', '打开网关')}</a> : null}
-          <button type="button" onClick={() => { window.location.href = getLoginUrl(); }}>{t('auth.reconnect', '重新连接')}</button>
+          <button
+            type="button"
+            onClick={() => {
+              if (isStudioEmbedded) navigateStudioHost('/login');
+              else window.location.href = getLoginUrl();
+            }}
+          >
+            {t('auth.reconnect', '重新连接')}
+          </button>
         </div>
       ) : null}
       {isLibraryLocked ? (

@@ -18,8 +18,8 @@
       data-testid="account-priority-decrement"
       @click="step(-1)"
     >
-      <svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-        <path d="M2.5 6h7" />
+      <svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 9.5V2.5M3 5.5L6 2.5L9 5.5" />
       </svg>
     </button>
 
@@ -34,8 +34,8 @@
       data-testid="account-priority-input"
       @keydown.enter.prevent="commitInput"
       @keydown.esc.prevent="cancelInput"
-      @keydown.up.prevent="nudgeInput(1)"
-      @keydown.down.prevent="nudgeInput(-1)"
+      @keydown.up.prevent="nudgeInput(-1)"
+      @keydown.down.prevent="nudgeInput(1)"
       @blur="commitInput"
     />
     <button
@@ -66,8 +66,8 @@
       data-testid="account-priority-increment"
       @click="step(1)"
     >
-      <svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-        <path d="M2.5 6h7M6 2.5v7" />
+      <svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 2.5V9.5M3 6.5L6 9.5L9 6.5" />
       </svg>
     </button>
   </div>

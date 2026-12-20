@@ -106,6 +106,7 @@ export function useDeskGenerationEngine({
     setVideoTask,
     setPrompt,
     setStatus,
+    setLastError,
     setProgress,
     setTiming,
     setMessage,
@@ -134,6 +135,7 @@ export function useDeskGenerationEngine({
       setResults,
       setResultBatchMeta,
       setStatus,
+      setLastError,
       setProgress,
       setTiming,
       setMessage
@@ -416,6 +418,7 @@ export function useDeskGenerationEngine({
 
     showComposerForGeneration();
     setStatus('loading');
+    setLastError?.(null);
     setResultBatchMeta(generationMeta);
     setProgress({ stage: 'request', percent: 8, completed: 0, total: activeCount });
     setTiming({
@@ -460,6 +463,7 @@ export function useDeskGenerationEngine({
       const displayError = timeoutReached && error?.name === 'AbortError'
         ? Object.assign(new Error('GENERATION_TIMEOUT'), { code: 'GENERATION_TIMEOUT' })
         : error;
+      setLastError?.(displayError);
       setProgress((current) => ({ ...current, stage: timeoutReached || timingState.firstByteAt ? 'pending_review' : 'failed', percent: current.percent || 0 }));
       setMessage(generationErrorMessage(displayError, t));
       onImageRoundFailed?.({ reason: displayError?.code === 'GENERATION_STOPPED' ? 'stopped' : 'error', error: displayError });

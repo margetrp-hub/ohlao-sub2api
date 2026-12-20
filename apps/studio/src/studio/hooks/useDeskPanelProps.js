@@ -42,7 +42,7 @@ export function buildDeskPanelProps({
 }) {
   const {
     activeWorkspace, selectedCase, apiKey, providerSettings, providerProfiles = [],
-    activeProviderProfileId = '', onSelectProvider, onOpenSettings, onOpenWorkspace,
+    activeProviderProfileId = '', gatewayKeyMissing = false, onSelectProvider, onOpenSettings, onOpenWorkspace,
     skipSingleConfirm, setSkipSingleConfirm, t
   } = props;
   const {
@@ -66,7 +66,7 @@ export function buildDeskPanelProps({
     videoModel, setVideoModel, videoAspect, setVideoAspect, videoDuration, setVideoDuration,
     videoFps, setVideoFps, videoMotion, setVideoMotion, videoStyle, setVideoStyle,
     videoQuality, setVideoQuality, negativePrompt, setNegativePrompt,
-    videoReferenceFiles, videoReferencePreviews, status, setStatus, message, setMessage,
+    videoReferenceFiles, videoReferencePreviews, status, setStatus, lastError = null, message, setMessage,
     results, videoResults, videoTask, setPreviewImage, setPreviewVideo,
     progress, timing, composerNow, promptSuggestion, assistantMessages, activeRecipeId, caseResolving,
     referenceItems, setReferenceItems, referencePreviews, referenceDropActive, setReferenceDropActive,
@@ -242,7 +242,7 @@ export function buildDeskPanelProps({
       setCustomSize, videoAspect, setVideoAspect, videoDuration, setVideoDuration
     },
     generationState: {
-      isGenerating, progress, status, message, timing, stopGeneration, openRegenerateDialog,
+      isGenerating, progress, status, lastError, message, timing, stopGeneration, openRegenerateDialog,
       composerNow, caseResolving, generationActionClass, generationActionDisabled,
       compactGenerationActionIcon, generationActionLabel, handleGenerateAction, autoTune
     },
@@ -274,7 +274,7 @@ export function buildDeskPanelProps({
       removeVideoReferenceImage, removeReferenceImage
     },
     providerState: {
-      providerProfiles, activeProviderProfileId, onSelectProvider, onOpenSettings,
+      providerProfiles, activeProviderProfileId, gatewayKeyMissing, onSelectProvider, onOpenSettings,
       providerSettings, apiKey, hasVideoModels, videoModel, setVideoModel, videoModelOptions,
       model, setModel, imageModelOptions, currentImageProvider
     },
@@ -290,7 +290,7 @@ export function buildDeskPanelProps({
     },
     generationState: {
       handleGenerateAction, generationActionClass, generationActionDisabled,
-      generationActionIcon, generationActionLabel, isGenerating, message, timing,
+      generationActionIcon, generationActionLabel, isGenerating, lastError, message, timing,
       progress, status, stopGeneration, autoTune
     },
     resultState: {

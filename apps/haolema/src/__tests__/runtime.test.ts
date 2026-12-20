@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatTokens, normalizePalette, normalizePeriod, normalizeTab, normalizeTheme } from "../core/runtime";
+import {
+  ALLOWED_GAME_ROUTES,
+  formatTokens,
+  normalizePalette,
+  normalizePeriod,
+  normalizeTab,
+  normalizeTheme,
+} from "../core/runtime";
 import { formatLotteryReason } from "../views/LotteryView";
 
 describe("runtime helpers", () => {
@@ -45,5 +52,11 @@ describe("runtime helpers", () => {
     expect(formatLotteryReason("some_unknown_code")).toContain("试玩休眠");
     expect(formatLotteryReason("今日全站奖池已达预算上限")).toBe("今日全站奖池已达预算上限");
     expect(formatLotteryReason("")).toContain("试玩休眠");
+  });
+
+  it("includes /login in ALLOWED_GAME_ROUTES for logged-out CTA navigation", () => {
+    expect(ALLOWED_GAME_ROUTES.has("/login")).toBe(true);
+    expect(ALLOWED_GAME_ROUTES.has("/studio")).toBe(true);
+    expect(ALLOWED_GAME_ROUTES.has("/purchase")).toBe(true);
   });
 });

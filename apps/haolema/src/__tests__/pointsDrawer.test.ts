@@ -129,4 +129,84 @@ describe("PointsDrawer keydown listener hygiene", () => {
     drawer.destroy();
     expect(listeners.size).toBe(0);
   });
+
+  it("shows login CTA instead of fake activation card when authRequired, surfaces direct redeem, and traps Tab focus", () => {
+    const listeners = new Set<(evt: KeyboardEvent) => void>();
+    const btnFirst = {
+      focus: vi.fn(),
+      hasAttribute: () => false,
+      getAttribute: () => null,
+    };
+    const btnLast = {
+      focus: vi.fn(),
+      hasAttribute: () => false,
+      getAttribute: () => null,
+    };
+    const fakeDialog = {
+      contains: (node: unknown) => node === btnFirst || node === btnLast,
+      querySelectorAll: vi.fn(() => [btnFirst, btnLast]),
+    };
+
+    class FakeHTMLElement {
+      innerHTML = "";
+      isConnected = true;
+      tagName = "DIV";
+      focus = vi.fn();
+      addEventListener = vi.fn();
+      querySelector = vi.fn((sel: string) => (sel === ".points-drawer" ? fakeDialog : null));
+      querySelectorAll = vi.fn(() => []);
+    }
+
+    globalThis.HTMLElement = FakeHTMLElement as unknown as typeof HTMLElement;
+    const createSvgStub = (): Record<string, unknown> => ({
+      setAttribute: vi.fn(),
+      appendChild: vi.fn(),
+      outerHTML: "<svg></svg>",
+    });
+    globalThis.document = {
+      activeElement: btnLast,
+      createElementNS: vi.fn(() => createSvgStub()),
+    } as unknown as Document;
+    globalThis.window = {
+      addEventListener: vi.fn((type: string, fn: (evt: KeyboardEvent) => void) => {
+        if (type === "keydown") listeners.add(fn);
+      }),
+      removeEventListener: vi.fn((type: string, fn: (evt: KeyboardEvent) => void) => {
+        if (type === "keydown") listeners.delete(fn);
+      }),
+    } as unknown as Window & typeof globalThis;
+
+    const mount = new FakeHTMLElement() as unknown as HTMLElement;
+    const drawer = new PointsDrawer(mount, {
+      onClose: vi.fn(),
+      onActivate: vi.fn(),
+      onCheckin: vi.fn(),
+      onOpenRedeem: vi.fn(),
+    });
+
+    // Logged-out (authRequired: true, points: null) must NOT show fake activation prompt
+    drawer.render(createBaseState({ pointsDrawerOpen: true, authRequired: true, points: null }));
+    expect(mount.innerHTML).toContain("前往登录");
+    expect(mount.innerHTML).not.toContain("尚未开通积分账户");
+
+    // Logged-in with active account surfaces direct points redemption CTA
+    drawer.render(createBaseState({ pointsDrawerOpen: true, authRequired: false }));
+    expect(mount.innerHTML).toContain("积分直兑余额 / 通行证");
+    expect(mount.innerHTML).toContain("前往积分直兑");
+
+    // Tab wraps from last -> first; Shift+Tab wraps from first -> last
+    const handler = Array.from(listeners)[0];
+    const preventTab = vi.fn();
+    handler({ key: "Tab", shiftKey: false, isComposing: false, keyCode: 9, preventDefault: preventTab } as unknown as KeyboardEvent);
+    expect(preventTab).toHaveBeenCalledTimes(1);
+    expect(btnFirst.focus).toHaveBeenCalledTimes(1);
+
+    (globalThis.document as unknown as { activeElement: unknown }).activeElement = btnFirst;
+    const preventShiftTab = vi.fn();
+    handler({ key: "Tab", shiftKey: true, isComposing: false, keyCode: 9, preventDefault: preventShiftTab } as unknown as KeyboardEvent);
+    expect(preventShiftTab).toHaveBeenCalledTimes(1);
+    expect(btnLast.focus).toHaveBeenCalledTimes(1);
+
+    drawer.destroy();
+  });
 });

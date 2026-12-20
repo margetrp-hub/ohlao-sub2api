@@ -124,6 +124,55 @@ func (h *TeamHandler) ListMyTeams(c *gin.Context) {
 	response.Success(c, gin.H{"items": items})
 }
 
+// ListMyInvitations GET /api/v1/teams/invitations
+func (h *TeamHandler) ListMyInvitations(c *gin.Context) {
+	subject, ok := requireJWTSessionSubject(c)
+	if !ok {
+		return
+	}
+	items, err := h.teamService.ListPendingInvitationsByUser(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"items": items})
+}
+
+// AcceptInvitation POST /api/v1/teams/:id/invitations/accept
+func (h *TeamHandler) AcceptInvitation(c *gin.Context) {
+	subject, ok := requireJWTSessionSubject(c)
+	if !ok {
+		return
+	}
+	teamID, ok := parsePositiveIDParam(c, "id")
+	if !ok {
+		return
+	}
+	team, err := h.teamService.AcceptInvitation(c.Request.Context(), subject.UserID, teamID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, team)
+}
+
+// DeclineInvitation POST /api/v1/teams/:id/invitations/decline
+func (h *TeamHandler) DeclineInvitation(c *gin.Context) {
+	subject, ok := requireJWTSessionSubject(c)
+	if !ok {
+		return
+	}
+	teamID, ok := parsePositiveIDParam(c, "id")
+	if !ok {
+		return
+	}
+	if err := h.teamService.DeclineInvitation(c.Request.Context(), subject.UserID, teamID); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"declined": true})
+}
+
 // GetWorkspace GET /api/v1/teams/:id
 func (h *TeamHandler) GetWorkspace(c *gin.Context) {
 	subject, ok := requireJWTSessionSubject(c)

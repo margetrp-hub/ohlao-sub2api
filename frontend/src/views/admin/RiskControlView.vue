@@ -409,7 +409,7 @@
         </div>
       </template>
 
-      <BaseDialog :show="settingsOpen" :title="t('admin.riskControl.settingsTitle')" width="extra-wide" @close="settingsOpen = false">
+      <BaseDialog :show="settingsOpen" :title="t('admin.riskControl.settingsTitle')" width="extra-wide" @close="requestCloseSettings">
         <div class="space-y-6">
           <div class="flex gap-2 overflow-x-auto border-b border-gray-100 pb-3 dark:border-dark-700">
             <button
@@ -435,7 +435,7 @@
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.mode') }}</label>
-                <Select v-model="configForm.mode" :options="modeOptions" />
+                <Select v-model="configForm.mode" data-test="risk-mode-select" :options="modeOptions" />
                 <p class="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ modeDescription(configForm.mode) }}</p>
               </div>
               <div>
@@ -1104,8 +1104,8 @@
 
         <template #footer>
           <div class="flex justify-end gap-2">
-            <button type="button" class="btn btn-secondary" @click="settingsOpen = false">{{ t('common.cancel') }}</button>
-            <button type="button" class="btn btn-primary inline-flex items-center gap-2" :disabled="saving" @click="saveConfig">
+            <button type="button" class="btn btn-secondary" @click="requestCloseSettings">{{ t('common.cancel') }}</button>
+            <button type="button" class="btn btn-primary inline-flex items-center gap-2" :disabled="saving" @click="() => saveConfig()">
               <Icon v-if="saving" name="refresh" size="sm" class="animate-spin" />
               <Icon v-else name="check" size="sm" />
               {{ saving ? t('common.saving') : t('admin.riskControl.saveConfig') }}
@@ -1186,6 +1186,30 @@
         :danger="true"
         @confirm="confirmClearFlaggedHashes"
         @cancel="showClearFlaggedConfirm = false"
+      />
+
+      <ConfirmDialog
+        data-testid="risk-settings-discard-confirm"
+        :show="showDiscardSettingsConfirm"
+        :title="t('admin.riskControl.unsavedCloseTitle')"
+        :message="t('admin.riskControl.unsavedCloseMessage')"
+        :confirm-text="t('common.discardChanges')"
+        :cancel-text="t('common.continueEditing')"
+        :danger="true"
+        @confirm="confirmDiscardSettings"
+        @cancel="showDiscardSettingsConfirm = false"
+      />
+
+      <ConfirmDialog
+        data-testid="risk-high-risk-save-confirm"
+        :show="showHighRiskSaveConfirm"
+        :title="t('admin.riskControl.highRiskConfirmTitle')"
+        :message="highRiskConfirmMessage"
+        :confirm-text="t('admin.riskControl.saveConfig')"
+        :cancel-text="t('common.cancel')"
+        :danger="true"
+        @confirm="confirmHighRiskSave"
+        @cancel="showHighRiskSaveConfirm = false"
       />
     </div>
   </AppLayout>
@@ -1292,6 +1316,16 @@ const hashActionLoading = ref(false)
 const showClearFlaggedConfirm = ref(false)
 const unbanningUserID = ref<number | null>(null)
 const settingsOpen = ref(false)
+const showDiscardSettingsConfirm = ref(false)
+const showHighRiskSaveConfirm = ref(false)
+const highRiskConfirmMessage = ref('')
+const settingsInitialSnapshot = ref('')
+const lastAppliedConfig = ref<ContentModerationConfig | null>(null)
+const savedHighRiskSnapshot = ref<{ enabled: boolean; mode: ModerationMode; auto_ban_enabled: boolean }>({
+  enabled: false,
+  mode: 'off',
+  auto_ban_enabled: false,
+})
 const activeSettingsTab = ref<SettingsTab>('basic')
 const groupSearch = ref('')
 const flaggedHashInput = ref('')
@@ -1900,6 +1934,123 @@ function applyConfig(config: ContentModerationConfig) {
   const { pendingDeletes, ...fields } = structuredClone(toRaw(engineDrafts.value[configForm.engine]!))
   Object.assign(configForm, fields)
   pendingDeleteApiKeyHashes.value = [...pendingDeletes]
+  lastAppliedConfig.value = JSON.parse(JSON.stringify(config)) as ContentModerationConfig
+  savedHighRiskSnapshot.value = {
+    enabled: Boolean(config.enabled),
+    mode: config.mode,
+    auto_ban_enabled: Boolean(config.auto_ban_enabled ?? true),
+  }
+  settingsInitialSnapshot.value = serializeRiskConfigState()
+}
+
+function serializeRiskConfigState(): string {
+  const currentDraft = captureEngineDraft()
+  const drafts = {
+    ...engineDrafts.value,
+    [configForm.engine]: currentDraft,
+  }
+  const normalizedDrafts = Object.fromEntries(
+    Object.entries(drafts)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([eng, d]) => [
+        eng,
+        d
+          ? {
+              base_url: d.base_url,
+              model: d.model,
+              proxy_id: d.proxy_id,
+              api_keys_text: d.api_keys_text,
+              api_keys_mode: d.api_keys_mode,
+              clear_api_key: d.clear_api_key,
+              timeout_ms: d.timeout_ms,
+              retry_count: d.retry_count,
+              thresholds: d.thresholds,
+              pendingDeletes: [...d.pendingDeletes].sort(),
+            }
+          : null,
+      ]),
+  )
+  return JSON.stringify({
+    engine: configForm.engine,
+    enabled: configForm.enabled,
+    mode: configForm.mode,
+    sample_rate: configForm.sample_rate,
+    all_groups: configForm.all_groups,
+    group_ids: [...configForm.group_ids].sort((a, b) => a - b),
+    excluded_account_ids: configForm.excluded_accounts.map((a) => a.id).sort((a, b) => a - b),
+    record_non_hits: configForm.record_non_hits,
+    worker_count: configForm.worker_count,
+    queue_size: configForm.queue_size,
+    block_status: configForm.block_status,
+    block_message: configForm.block_message,
+    email_on_hit: configForm.email_on_hit,
+    auto_ban_enabled: configForm.auto_ban_enabled,
+    cyber_policy_exclude_from_ban_count: configForm.cyber_policy_exclude_from_ban_count,
+    ban_threshold: configForm.ban_threshold,
+    violation_window_hours: configForm.violation_window_hours,
+    hit_retention_days: configForm.hit_retention_days,
+    non_hit_retention_days: configForm.non_hit_retention_days,
+    pre_hash_check_enabled: configForm.pre_hash_check_enabled,
+    blocked_keywords_text: configForm.blocked_keywords_text,
+    keyword_blocking_mode: configForm.keyword_blocking_mode,
+    model_filter_type: configForm.model_filter_type,
+    model_filter_models: [...configForm.model_filter_models].sort(),
+    drafts: normalizedDrafts,
+  })
+}
+
+const isSettingsDirty = computed(
+  () => settingsOpen.value && settingsInitialSnapshot.value !== '' && serializeRiskConfigState() !== settingsInitialSnapshot.value,
+)
+
+function collectHighRiskSaveReasons(): string[] {
+  const reasons: string[] = []
+  const prev = savedHighRiskSnapshot.value
+  if (configForm.enabled && configForm.mode === 'pre_block' && (!prev.enabled || prev.mode !== 'pre_block')) {
+    reasons.push(t('admin.riskControl.highRiskPreBlock'))
+  }
+  if (configForm.enabled && configForm.auto_ban_enabled && (!prev.enabled || !prev.auto_ban_enabled)) {
+    reasons.push(t('admin.riskControl.highRiskAutoBan'))
+  }
+  const allDrafts = Object.values({
+    ...engineDrafts.value,
+    [configForm.engine]: captureEngineDraft(),
+  })
+  const hasReplaceKeys = allDrafts.some(
+    (d) => d && !d.clear_api_key && d.api_keys_mode === 'replace' && parseApiKeys(d.api_keys_text).length > 0,
+  )
+  if (hasReplaceKeys) {
+    reasons.push(t('admin.riskControl.highRiskReplaceKeys'))
+  }
+  const hasClearOrDeleteKeys = allDrafts.some(
+    (d) => d && (d.clear_api_key || d.pendingDeletes.length > 0),
+  )
+  if (hasClearOrDeleteKeys) {
+    reasons.push(t('admin.riskControl.highRiskClearKeys'))
+  }
+  return reasons
+}
+
+function requestCloseSettings() {
+  if (saving.value) return
+  if (isSettingsDirty.value) {
+    showDiscardSettingsConfirm.value = true
+    return
+  }
+  settingsOpen.value = false
+}
+
+function confirmDiscardSettings() {
+  showDiscardSettingsConfirm.value = false
+  if (lastAppliedConfig.value) {
+    applyConfig(lastAppliedConfig.value)
+  }
+  settingsOpen.value = false
+}
+
+function confirmHighRiskSave() {
+  showHighRiskSaveConfirm.value = false
+  void executeSaveConfig()
 }
 
 async function loadAll() {
@@ -1947,13 +2098,35 @@ async function loadStatus(silent = true) {
 }
 
 async function saveConfig() {
+  const modelFilterPayload = buildModelFilterPayload()
+  if (modelFilterPayload.type !== 'all' && modelFilterPayload.models.length === 0) {
+    appStore.showError(t('admin.riskControl.modelFilterModelsRequired'))
+    return
+  }
+  const keys = parseApiKeys(configForm.api_keys_text)
+  if (!configForm.clear_api_key && configForm.api_keys_mode === 'replace' && keys.length === 0) {
+    appStore.showError(t('admin.riskControl.apiKeysReplaceNoInput'))
+    return
+  }
+
+  const highRiskReasons = collectHighRiskSaveReasons()
+  if (highRiskReasons.length > 0) {
+    highRiskConfirmMessage.value = t('admin.riskControl.highRiskConfirmMessage', {
+      items: highRiskReasons.join('；'),
+    })
+    showHighRiskSaveConfirm.value = true
+    return
+  }
+
+  await executeSaveConfig()
+}
+
+async function executeSaveConfig() {
+  const modelFilterPayload = buildModelFilterPayload()
+  const keys = parseApiKeys(configForm.api_keys_text)
+
   saving.value = true
   try {
-    const modelFilterPayload = buildModelFilterPayload()
-    if (modelFilterPayload.type !== 'all' && modelFilterPayload.models.length === 0) {
-      appStore.showError(t('admin.riskControl.modelFilterModelsRequired'))
-      return
-    }
     const payload: UpdateContentModerationConfig = {
       engine: configForm.engine,
       enabled: configForm.enabled,
@@ -1986,11 +2159,6 @@ async function saveConfig() {
       blocked_keywords: blockedKeywordList.value,
       keyword_blocking_mode: configForm.keyword_blocking_mode,
       model_filter: modelFilterPayload,
-    }
-    const keys = parseApiKeys(configForm.api_keys_text)
-    if (!payload.clear_api_key && configForm.api_keys_mode === 'replace' && keys.length === 0) {
-      appStore.showError(t('admin.riskControl.apiKeysReplaceNoInput'))
-      return
     }
     if (keys.length > 0) {
       payload.api_keys = keys
@@ -2111,6 +2279,7 @@ async function confirmClearFlaggedHashes() {
 
 function openSettings() {
   activeSettingsTab.value = 'basic'
+  settingsInitialSnapshot.value = serializeRiskConfigState()
   settingsOpen.value = true
 }
 

@@ -306,6 +306,9 @@ const applyRouteQueryFilters = () => {
   const queryEndTime = getSingleQueryValue(route.query.end_time)
   const queryPreset = getSingleQueryValue(route.query.preset)
   const queryUserId = getNumericQueryValue(route.query.user_id)
+  const queryAccountId = getNumericQueryValue(route.query.account_id)
+  const queryGroupId = getNumericQueryValue(route.query.group_id)
+  const queryModel = getSingleQueryValue(route.query.model)
 
   if (queryStartDate) {
     startDate.value = queryStartDate
@@ -324,11 +327,27 @@ const applyRouteQueryFilters = () => {
   filters.value = {
     ...filters.value,
     user_id: queryUserId,
+    account_id: queryAccountId,
+    group_id: queryGroupId,
+    model: queryModel,
     start_date: startDate.value,
     end_date: endDate.value,
     ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : { start_time: undefined, end_time: undefined }),
   }
   granularity.value = datePreset.value === LAST_24_HOURS_PRESET ? 'hour' : getGranularityForRange(startDate.value, endDate.value)
+}
+
+const loadRouteAccountFilterLabel = async () => {
+  const requestedAccountId = filters.value.account_id
+  if (!requestedAccountId) return
+  try {
+    const account = await adminAPI.accounts?.getById?.(requestedAccountId)
+    if (filters.value.account_id !== requestedAccountId) return
+    usageFiltersRef.value?.setAccountKeyword?.(account?.name || `#${requestedAccountId}`)
+  } catch {
+    if (filters.value.account_id !== requestedAccountId) return
+    usageFiltersRef.value?.setAccountKeyword?.(`#${requestedAccountId}`)
+  }
 }
 
 const loadRouteUserFilterLabel = async () => {
@@ -947,6 +966,7 @@ const handleColumnClickOutside = (event: MouseEvent) => {
 onMounted(() => {
   applyRouteQueryFilters()
   void loadRouteUserFilterLabel()
+  void loadRouteAccountFilterLabel()
   loadLogs()
   loadStats()
   loadModelStats(modelDistributionSource.value, true)

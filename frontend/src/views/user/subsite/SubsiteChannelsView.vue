@@ -5,21 +5,21 @@
         <button
           type="button"
           :aria-pressed="subTab === 'distribution'"
-          @click="switchSubTab('distribution')"
+          @click="requestSwitchSubTab('distribution')"
         >
           {{ t('subsite.workspace.channels.distributionTab') }}
         </button>
         <button
           type="button"
           :aria-pressed="subTab === 'selfGroups'"
-          @click="switchSubTab('selfGroups')"
+          @click="requestSwitchSubTab('selfGroups')"
         >
           {{ t('subsite.workspace.channels.selfGroupsTab') }}
         </button>
         <button
           type="button"
           :aria-pressed="subTab === 'selfAccounts'"
-          @click="switchSubTab('selfAccounts')"
+          @click="requestSwitchSubTab('selfAccounts')"
         >
           {{ t('subsite.workspace.channels.selfAccountsTab') }}
         </button>
@@ -52,6 +52,7 @@
                 type="button"
                 class="btn btn-secondary px-3 py-1.5 text-xs"
                 :disabled="saving || isReadOnly || !filteredOwnerGroups.length"
+                :title="batchDistributionDisabledReason"
                 @click="batchToggleOwnerGroups(filteredOwnerGroups, true)"
               >
                 {{ t('subsite.workspace.groups.enableFiltered') }}
@@ -60,6 +61,7 @@
                 type="button"
                 class="btn btn-secondary px-3 py-1.5 text-xs"
                 :disabled="saving || isReadOnly || !filteredOwnerGroups.length"
+                :title="batchDistributionDisabledReason"
                 @click="batchToggleOwnerGroups(filteredOwnerGroups, false)"
               >
                 {{ t('subsite.workspace.groups.disableFiltered') }}
@@ -69,6 +71,7 @@
                 type="button"
                 class="btn btn-primary px-3 py-1.5 text-xs"
                 :disabled="saving || isReadOnly"
+                :title="isReadOnly ? t('subsite.workspace.channels.disabledReadOnly') : undefined"
                 @click="saveAllDirtyOwnerGroups"
               >
                 {{ t('subsite.workspace.groups.saveAllDirty', { count: dirtyOwnerGroups.length }) }}
@@ -142,6 +145,7 @@
                 type="button"
                 class="btn btn-secondary px-3 py-1.5 text-xs"
                 :disabled="saving || isReadOnly || !filteredOwnerGroups.length"
+                :title="batchDistributionDisabledReason"
                 @click="applyBulkPricingToFiltered"
               >
                 {{ t('subsite.workspace.groups.applyPricingToFiltered') }}
@@ -295,7 +299,13 @@
             </div>
           </div>
           <div class="mt-3 flex justify-end">
-            <button type="button" class="btn btn-primary px-3 py-1.5 text-xs" :disabled="saving || isReadOnly || isGroupRateInvalid(grp)" @click="saveOwnerGroup(grp)">
+            <button
+              type="button"
+              class="btn btn-primary px-3 py-1.5 text-xs"
+              :disabled="saving || isReadOnly || isGroupRateInvalid(grp)"
+              :title="groupSaveDisabledReason(grp)"
+              @click="saveOwnerGroup(grp)"
+            >
               {{ t('subsite.common.save') }}
             </button>
           </div>
@@ -322,6 +332,7 @@
             type="button"
             class="btn btn-primary px-3 py-1.5 text-xs"
             :disabled="saving || isReadOnly || selfOperatedDisabled || groupQuotaFull"
+            :title="createSelfGroupDisabledReason"
             @click="openSelfGroupDialog()"
           >
             <Plus :size="14" />
@@ -396,6 +407,7 @@
                       type="button"
                       class="btn btn-secondary px-2.5 py-1 text-xs"
                       :disabled="isReadOnly || selfOperatedDisabled"
+                      :title="selfOperatedActionDisabledReason"
                       @click="openBindAccountsDialog(g)"
                     >
                       {{ t('subsite.workspace.selfOperated.bindAccountsBtn') }}
@@ -404,6 +416,7 @@
                       type="button"
                       class="btn btn-secondary px-2.5 py-1 text-xs"
                       :disabled="isReadOnly || selfOperatedDisabled"
+                      :title="selfOperatedActionDisabledReason"
                       @click="openSelfGroupDialog(g)"
                     >
                       {{ t('subsite.common.edit') }}
@@ -413,6 +426,7 @@
                       class="btn btn-secondary px-2.5 py-1 text-xs"
                       style="color: var(--danger);"
                       :disabled="isReadOnly || selfOperatedDisabled"
+                      :title="selfOperatedActionDisabledReason"
                       @click="removeSelfGroup(g)"
                     >
                       {{ t('subsite.common.delete') }}
@@ -457,6 +471,7 @@
             type="button"
             class="btn btn-primary px-3 py-1.5 text-xs"
             :disabled="saving || isReadOnly || selfOperatedDisabled || accountQuotaFull"
+            :title="createSelfAccountDisabledReason"
             @click="openSelfAccountDialog()"
           >
             <Plus :size="14" />
@@ -514,6 +529,7 @@
                       type="button"
                       class="btn btn-secondary px-2.5 py-1 text-xs"
                       :disabled="isReadOnly || selfOperatedDisabled"
+                      :title="selfOperatedActionDisabledReason"
                       @click="openSelfAccountDialog(acc)"
                     >
                       {{ t('subsite.common.edit') }}
@@ -523,6 +539,7 @@
                       class="btn btn-secondary px-2.5 py-1 text-xs"
                       style="color: var(--danger);"
                       :disabled="isReadOnly || selfOperatedDisabled"
+                      :title="selfOperatedActionDisabledReason"
                       @click="removeSelfAccount(acc)"
                     >
                       {{ t('subsite.common.delete') }}
@@ -583,7 +600,13 @@
       </div>
       <template #footer>
         <button type="button" class="btn btn-secondary" @click="showGroupDialog = false">{{ t('subsite.common.cancel') }}</button>
-        <button type="button" class="btn btn-primary" :disabled="saving || !groupForm.name.trim()" @click="submitSelfGroup">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="saving || !groupForm.name.trim()"
+          :title="!groupForm.name.trim() ? t('subsite.workspace.channels.disabledNameRequired') : undefined"
+          @click="handleSubmitSelfGroupClick"
+        >
           {{ t('subsite.common.save') }}
         </button>
       </template>
@@ -654,6 +677,7 @@
           <div>
             <label for="so-acc-priority" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.priorityLabel') }}</label>
             <input id="so-acc-priority" v-model.number="accountForm.priority" type="number" min="0" max="1000" class="input w-full" />
+            <p class="mt-1 text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.priorityHint') }}</p>
           </div>
           <div>
             <label for="so-acc-conc" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.concurrencyLabel') }}</label>
@@ -662,6 +686,7 @@
           <div>
             <label for="so-acc-rate" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.upstreamRateLabel') }}</label>
             <input id="so-acc-rate" v-model.number="accountForm.rate_multiplier" type="number" min="0.01" max="100" step="0.05" class="input w-full" />
+            <p class="mt-1 text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.upstreamRateHint') }}</p>
           </div>
         </div>
 
@@ -688,27 +713,27 @@
 
           <template v-if="accountForm.type === 'apikey' || accountForm.type === 'upstream'">
             <div>
-              <label for="so-acc-base-url" class="mb-1 block text-xs text-[var(--muted)]">Base URL</label>
+              <label for="so-acc-base-url" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credBaseUrlLabel') }}</label>
               <input id="so-acc-base-url" v-model="accountForm.base_url" type="url" class="input w-full font-mono text-xs" placeholder="https://api.example.com" />
             </div>
             <div>
-              <label for="so-acc-api-key" class="mb-1 block text-xs text-[var(--muted)]">API Key</label>
+              <label for="so-acc-api-key" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credApiKeyLabel') }}</label>
               <input id="so-acc-api-key" v-model="accountForm.api_key" type="password" autocomplete="off" class="input w-full font-mono text-xs" placeholder="sk-..." />
             </div>
           </template>
 
           <template v-else-if="accountForm.type === 'oauth' || accountForm.type === 'setup-token'">
             <div>
-              <label for="so-acc-access-token" class="mb-1 block text-xs text-[var(--muted)]">Access Token / Setup Token</label>
+              <label for="so-acc-access-token" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credAccessTokenLabel') }}</label>
               <input id="so-acc-access-token" v-model="accountForm.access_token" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
               <div>
-                <label for="so-acc-refresh-token" class="mb-1 block text-xs text-[var(--muted)]">Refresh Token</label>
+                <label for="so-acc-refresh-token" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credRefreshTokenLabel') }}</label>
                 <input id="so-acc-refresh-token" v-model="accountForm.refresh_token" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
               </div>
               <div>
-                <label for="so-acc-session-key" class="mb-1 block text-xs text-[var(--muted)]">Session Key (optional)</label>
+                <label for="so-acc-session-key" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credSessionKeyLabel') }}</label>
                 <input id="so-acc-session-key" v-model="accountForm.session_key" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
               </div>
             </div>
@@ -717,31 +742,31 @@
           <template v-else-if="accountForm.type === 'bedrock'">
             <div class="grid gap-3 sm:grid-cols-2">
               <div>
-                <label for="so-acc-region" class="mb-1 block text-xs text-[var(--muted)]">AWS Region</label>
+                <label for="so-acc-region" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credAwsRegionLabel') }}</label>
                 <input id="so-acc-region" v-model="accountForm.region" type="text" class="input w-full font-mono text-xs" placeholder="us-east-1" />
               </div>
               <div>
-                <label for="so-acc-auth-mode" class="mb-1 block text-xs text-[var(--muted)]">Auth Mode</label>
+                <label for="so-acc-auth-mode" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credAuthModeLabel') }}</label>
                 <select id="so-acc-auth-mode" v-model="accountForm.auth_mode" class="input w-full text-xs">
                   <option value="aksk">AK / SK</option>
-                  <option value="apikey">Bedrock API Key</option>
+                  <option value="apikey">{{ t('subsite.workspace.selfOperated.credBedrockApiKeyLabel') }}</option>
                 </select>
               </div>
             </div>
             <template v-if="accountForm.auth_mode === 'apikey'">
               <div>
-                <label for="so-acc-bedrock-apikey" class="mb-1 block text-xs text-[var(--muted)]">Bedrock API Key</label>
+                <label for="so-acc-bedrock-apikey" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credBedrockApiKeyLabel') }}</label>
                 <input id="so-acc-bedrock-apikey" v-model="accountForm.api_key" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
               </div>
             </template>
             <template v-else>
               <div class="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label for="so-acc-ak" class="mb-1 block text-xs text-[var(--muted)]">Access Key ID</label>
+                  <label for="so-acc-ak" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credAccessKeyIdLabel') }}</label>
                   <input id="so-acc-ak" v-model="accountForm.access_key_id" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
                 </div>
                 <div>
-                  <label for="so-acc-sk" class="mb-1 block text-xs text-[var(--muted)]">Secret Access Key</label>
+                  <label for="so-acc-sk" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.selfOperated.credSecretAccessKeyLabel') }}</label>
                   <input id="so-acc-sk" v-model="accountForm.secret_access_key" type="password" autocomplete="off" class="input w-full font-mono text-xs" />
                 </div>
               </div>
@@ -756,7 +781,13 @@
       </div>
       <template #footer>
         <button type="button" class="btn btn-secondary" @click="showAccountDialog = false">{{ t('subsite.common.cancel') }}</button>
-        <button type="button" class="btn btn-primary" :disabled="saving || !accountForm.name.trim()" @click="submitSelfAccount">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="saving || !accountForm.name.trim()"
+          :title="!accountForm.name.trim() ? t('subsite.workspace.channels.disabledNameRequired') : undefined"
+          @click="submitSelfAccount"
+        >
           {{ t('subsite.common.save') }}
         </button>
       </template>
@@ -782,6 +813,30 @@
       :danger="true"
       @confirm="confirmRemoveSelfAccount"
       @cancel="pendingDeleteAccount = null"
+    />
+
+    <ConfirmDialog
+      data-testid="funding-mode-flip-confirm"
+      :show="showFundingModeFlipConfirm"
+      :title="t('subsite.workspace.selfOperated.fundingModeFlipTitle')"
+      :message="fundingModeFlipMessage"
+      :confirm-text="t('subsite.common.confirm')"
+      :cancel-text="t('subsite.common.cancel')"
+      :danger="true"
+      @confirm="confirmFundingModeFlip"
+      @cancel="showFundingModeFlipConfirm = false"
+    />
+
+    <ConfirmDialog
+      data-testid="unsaved-tab-switch-confirm"
+      :show="Boolean(pendingTabSwitch)"
+      :title="t('subsite.workspace.channels.unsavedSwitchTitle')"
+      :message="t('subsite.workspace.channels.unsavedSwitchMessage', { count: dirtyOwnerGroups.length })"
+      :confirm-text="t('subsite.common.confirm')"
+      :cancel-text="t('subsite.common.cancel')"
+      :danger="true"
+      @confirm="confirmSwitchSubTab"
+      @cancel="pendingTabSwitch = null"
     />
   </SubsiteWorkspaceLayout>
 </template>
@@ -826,6 +881,9 @@ const tabLoading = ref(false)
 const saving = ref(false)
 const pendingDeleteGroup = ref<SubsiteSelfOperatedGroupItem | null>(null)
 const pendingDeleteAccount = ref<SubsiteSelfOperatedAccountItem | null>(null)
+const pendingTabSwitch = ref<ChannelsSubTab | null>(null)
+const showFundingModeFlipConfirm = ref(false)
+const originalGroupFundingMode = ref<SelfOperatedFundingMode>('balance_only')
 
 // Distribution Groups (L1)
 const ownerGroups = ref<SubsiteGroupConfigView[]>([])
@@ -860,6 +918,42 @@ const groupQuotaFull = computed(
 )
 const accountQuotaFull = computed(
   () => Boolean(selfOperatedOverview.value && selfOperatedAccounts.value.length >= selfOperatedOverview.value.max_accounts),
+)
+const batchDistributionDisabledReason = computed<string | undefined>(() => {
+  if (isReadOnly.value) return t('subsite.workspace.channels.disabledReadOnly')
+  if (!filteredOwnerGroups.value.length) return t('subsite.workspace.channels.disabledNoMatchingGroups')
+  return undefined
+})
+const selfOperatedActionDisabledReason = computed<string | undefined>(() => {
+  if (isReadOnly.value) return t('subsite.workspace.channels.disabledReadOnly')
+  if (selfOperatedDisabled.value) return t('subsite.workspace.selfOperated.disabledNotice')
+  return undefined
+})
+const createSelfGroupDisabledReason = computed<string | undefined>(() => {
+  if (selfOperatedActionDisabledReason.value) return selfOperatedActionDisabledReason.value
+  if (groupQuotaFull.value) return t('subsite.workspace.channels.disabledGroupQuotaFull')
+  return undefined
+})
+const createSelfAccountDisabledReason = computed<string | undefined>(() => {
+  if (selfOperatedActionDisabledReason.value) return selfOperatedActionDisabledReason.value
+  if (accountQuotaFull.value) return t('subsite.workspace.channels.disabledAccountQuotaFull')
+  return undefined
+})
+function groupSaveDisabledReason(grp: SubsiteGroupConfigView): string | undefined {
+  if (isReadOnly.value) return t('subsite.workspace.channels.disabledReadOnly')
+  if (isGroupRateInvalid(grp)) return t('subsite.workspace.channels.disabledRateInvalid')
+  return undefined
+}
+const fundingModeLabel = (mode: SelfOperatedFundingMode): string =>
+  mode === 'bonus_only'
+    ? t('subsite.workspace.selfOperated.modeBonusOnly')
+    : t('subsite.workspace.selfOperated.modeBalanceOnly')
+const fundingModeFlipMessage = computed(() =>
+  t('subsite.workspace.selfOperated.fundingModeFlipMessage', {
+    name: groupForm.name.trim(),
+    from: fundingModeLabel(originalGroupFundingMode.value),
+    to: fundingModeLabel(groupForm.self_operated_funding_mode),
+  }),
 )
 
 // Dialog states
@@ -1150,6 +1244,23 @@ async function loadSelfAccounts(): Promise<void> {
   selfOperatedAccounts.value = res.items || []
 }
 
+function requestSwitchSubTab(tab: ChannelsSubTab): void {
+  if (tab === subTab.value) return
+  if (subTab.value === 'distribution' && dirtyOwnerGroups.value.length > 0) {
+    pendingTabSwitch.value = tab
+    return
+  }
+  void switchSubTab(tab)
+}
+
+function confirmSwitchSubTab(): void {
+  const target = pendingTabSwitch.value
+  pendingTabSwitch.value = null
+  if (target) {
+    void switchSubTab(target)
+  }
+}
+
 async function switchSubTab(tab: ChannelsSubTab): Promise<void> {
   subTab.value = tab
   const globalRouter = appInstance?.appContext.config.globalProperties.$router as
@@ -1314,8 +1425,10 @@ function openSelfGroupDialog(group?: SubsiteSelfOperatedGroupItem): void {
     groupForm.description = group.description || ''
     groupForm.platform = group.platform
     groupForm.rate_multiplier = group.rate_multiplier
-    groupForm.self_operated_funding_mode =
+    const mode: SelfOperatedFundingMode =
       group.self_operated_funding_mode === 'bonus_only' ? 'bonus_only' : 'balance_only'
+    groupForm.self_operated_funding_mode = mode
+    originalGroupFundingMode.value = mode
     groupForm.status = group.status || 'active'
   } else {
     editingGroupId.value = null
@@ -1324,9 +1437,26 @@ function openSelfGroupDialog(group?: SubsiteSelfOperatedGroupItem): void {
     groupForm.platform = 'anthropic'
     groupForm.rate_multiplier = 1
     groupForm.self_operated_funding_mode = 'balance_only'
+    originalGroupFundingMode.value = 'balance_only'
     groupForm.status = 'active'
   }
   showGroupDialog.value = true
+}
+
+function handleSubmitSelfGroupClick(): void {
+  if (
+    editingGroupId.value &&
+    originalGroupFundingMode.value !== groupForm.self_operated_funding_mode
+  ) {
+    showFundingModeFlipConfirm.value = true
+    return
+  }
+  void submitSelfGroup()
+}
+
+function confirmFundingModeFlip(): void {
+  showFundingModeFlipConfirm.value = false
+  void submitSelfGroup()
 }
 
 async function submitSelfGroup(): Promise<void> {

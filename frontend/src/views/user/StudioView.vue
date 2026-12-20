@@ -1,13 +1,33 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, LoaderCircle, RefreshCw, X } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import { authorizeApplicationFrame } from '@/ui/pearl/lib/authorizedApplication'
 
 const { t, locale } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
+
+const ALLOWED_STUDIO_NAV_PATHS = new Set(['/keys', '/purchase', '/login', '/usage'])
+
+function resolveAllowedStudioRoute(rawPath: unknown): string | null {
+  if (typeof rawPath !== 'string') return null
+  const trimmed = rawPath.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null
+  try {
+    const parsed = new URL(trimmed, window.location.origin)
+    if (parsed.origin !== window.location.origin) return null
+    const cleanPath = parsed.pathname.replace(/\/+$/, '') || '/'
+    if (!ALLOWED_STUDIO_NAV_PATHS.has(cleanPath)) return null
+    return `${cleanPath}${parsed.search}${parsed.hash}`
+  } catch {
+    return null
+  }
+}
 
 const frame = ref<HTMLIFrameElement | null>(null)
 const frameSrc = ref('')
@@ -18,8 +38,16 @@ let generation = 0
 let themeObserver: MutationObserver | undefined
 
 const studioDestination = computed(() => {
-  if (typeof window === 'undefined') return '/studio/studio.html'
-  return new URL('/studio/studio.html', window.location.origin).toString()
+  const rawMode = String(Array.isArray(route.query.mode) ? route.query.mode[0] : route.query.mode ?? '')
+    .trim()
+    .toLowerCase()
+  const modeParam = rawMode === 'video' || rawMode === 'image' ? rawMode : ''
+  if (typeof window === 'undefined') {
+    return modeParam ? `/studio/studio.html?mode=${modeParam}` : '/studio/studio.html'
+  }
+  const url = new URL('/studio/studio.html', window.location.origin)
+  if (modeParam) url.searchParams.set('mode', modeParam)
+  return url.toString()
 })
 
 function resolveStudioTheme(): 'light' | 'dark' {
@@ -117,9 +145,12 @@ function syncStudioTheme(): void {
 
 function onFrameMessage(event: MessageEvent): void {
   if (event.origin !== window.location.origin || event.source !== frame.value?.contentWindow) return
-  const payload = event.data as { type?: string } | null
+  const payload = event.data as { type?: string; path?: string } | null
   if (payload?.type === 'ohlao:balance-updated') {
     void auth.refreshUser?.().catch(() => undefined)
+  } else if (payload?.type === 'ohlao:navigate') {
+    const safeRoute = resolveAllowedStudioRoute(payload.path)
+    if (safeRoute) void router.push(safeRoute)
   } else if (payload?.type === 'ohlao:studio:auth-required') {
     frameSrc.value = ''
     status.value = 'failed'
@@ -196,7 +227,7 @@ onMounted(() => {
 
 watch(() => locale.value, syncStudioTheme)
 
-watch(() => auth.user?.id, openStudio, { immediate: true })
+watch([() => auth.user?.id, studioDestination], openStudio, { immediate: true })
 onBeforeUnmount(() => {
   window.removeEventListener('message', onFrameMessage)
   themeObserver?.disconnect()
@@ -311,7 +342,7 @@ onBeforeUnmount(() => {
 }
 .studio-floating-actions {
   position: absolute;
-  top: 9px;
+  top: 11px;
   right: 12px;
   z-index: 6;
   display: inline-flex;

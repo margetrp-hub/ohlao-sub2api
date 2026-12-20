@@ -84,7 +84,7 @@ const ERROR_RULES = [
     match: ({ code, message, name }) => name === 'TypeError' || code.includes('gateway_dispatch_failed') || message.includes('failed to fetch') || message.includes('fetch failed') || message.includes('network') || message.includes('origin_not_allowed') || message.includes('cors'),
     userMessage: '网络或来源配置异常',
     technicalReason: 'The Workbench service could not reach the gateway, or the request was blocked by origin/CORS configuration.',
-    nextAction: '检查网关 URL、STUDIO_ALLOWED_ORIGINS、防火墙和反向代理配置。'
+    nextAction: '请检查网络连接或接口地址后重试。'
   },
   {
     category: ERROR_CATEGORIES.UPSTREAM,

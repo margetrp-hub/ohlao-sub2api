@@ -8,7 +8,7 @@
         <QrCode v-else :size="22" />
       </span>
       <div><p>{{ t('payment.orders.orderNo') }}</p><strong>{{ displayOrderNumber }}</strong></div>
-      <a href="/orders" class="pearl-payment-history-link">{{ t('nav.myOrders') }}<ArrowUpRight :size="14" /></a>
+      <RouterLink to="/orders" class="pearl-payment-history-link">{{ t('nav.myOrders') }}<ArrowUpRight :size="14" /></RouterLink>
     </header>
     <div class="pearl-payment-receipt-body">
       <template v-if="outcome">

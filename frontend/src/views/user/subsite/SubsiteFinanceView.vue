@@ -186,8 +186,25 @@
                 <td class="px-4 py-3 font-mono text-xs">
                   {{ row.source_type === 'sub_user_reclaim' ? '—' : formatCurrency(row.platform_cost) }}
                 </td>
-                <td class="px-4 py-3 font-mono text-xs" :style="{ color: row.spread_amount >= 0 ? 'var(--success)' : 'var(--warning)' }">
-                  {{ formatCommission(row.spread_amount) }}
+                <td class="px-4 py-3 font-mono text-xs">
+                  <div :style="{ color: row.spread_amount >= 0 ? 'var(--success)' : 'var(--warning)' }">
+                    {{ formatCommission(row.spread_amount) }}
+                  </div>
+                  <div
+                    v-if="(row.reversed_amount ?? 0) > 0 || (row.absorbed_amount ?? 0) > 0"
+                    class="mt-0.5 space-y-0.5 text-[11px] text-[var(--muted)]"
+                    data-testid="ledger-deduction-breakdown"
+                  >
+                    <div v-if="(row.reversed_amount ?? 0) > 0" class="text-red-600 dark:text-red-400">
+                      {{ t('subsite.workspace.wallet.ledgerReversedShort', { amount: formatCommission(row.reversed_amount ?? 0) }) }}
+                    </div>
+                    <div v-if="(row.absorbed_amount ?? 0) > 0" class="text-amber-600 dark:text-amber-400">
+                      {{ t('subsite.workspace.wallet.ledgerAbsorbedShort', { amount: formatCommission(row.absorbed_amount ?? 0) }) }}
+                    </div>
+                    <div v-if="row.spread_amount > 0">
+                      {{ t('subsite.workspace.wallet.ledgerNetThawableShort', { amount: formatCommission(netThawableAmount(row)) }) }}
+                    </div>
+                  </div>
                 </td>
                 <td class="px-4 py-3 text-xs">
                   <div>{{ ledgerStatusLabel(row.status) }}</div>
@@ -251,9 +268,12 @@
             <div>
               <label for="rc-funding" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.fundingLabel') }}</label>
               <select id="rc-funding" v-model="redeemForm.funding_source" class="input w-full" :disabled="isReadOnly">
-                <option value="wallet">{{ t('subsite.workspace.redeem.fundingWallet') }}</option>
-                <option value="balance">{{ t('subsite.workspace.redeem.fundingBalance') }}</option>
+                <option value="wallet">{{ t('subsite.workspace.redeem.fundingWallet') }} ({{ formatCurrency(available) }})</option>
+                <option value="balance">{{ t('subsite.workspace.redeem.fundingBalance') }} ({{ formatCurrency(ownerMainBalance) }})</option>
               </select>
+              <p class="mt-1 text-[11px] text-[var(--muted)]">
+                {{ t('subsite.workspace.redeem.fundingSourceBalanceHint', { balance: formatCurrency(selectedRedeemFundingBalance) }) }}
+              </p>
             </div>
             <div>
               <label for="rc-exp" class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.workspace.redeem.expiresDaysLabel') }}</label>
@@ -264,12 +284,31 @@
               <input id="rc-notes" v-model="redeemForm.notes" type="text" class="input w-full" :disabled="isReadOnly" />
             </div>
           </div>
+          <div
+            v-if="redeemForm.funding_source === 'wallet' && (overview.wallet?.debt_balance ?? 0) > 0"
+            class="pearl-callout pearl-callout--danger mt-3 p-2.5 text-xs"
+            data-testid="redeem-funding-debt-warning"
+          >
+            {{ t('subsite.workspace.redeem.fundingDebtWarning', { debt: formatCommission(overview.wallet?.debt_balance ?? 0) }) }}
+          </div>
+          <p
+            v-else-if="isRedeemFundingInsufficient"
+            class="mt-2 text-xs text-red-600 dark:text-red-400"
+            data-testid="redeem-funding-insufficient"
+          >
+            {{ t('subsite.workspace.redeem.fundingSourceInsufficient', { cost: formatCurrency(redeemBatchTotalCost) }) }}
+          </p>
           <div class="mt-3 flex flex-wrap items-center gap-3">
-            <button type="button" class="btn btn-primary" :disabled="saving || isReadOnly" @click="submitIssueRedeemCodes">
+            <button
+              type="button"
+              class="btn btn-primary"
+              :disabled="saving || isReadOnly || isRedeemFundingInsufficient || (redeemForm.funding_source === 'wallet' && (overview.wallet?.debt_balance ?? 0) > 0)"
+              @click="submitIssueRedeemCodes"
+            >
               {{ t('subsite.workspace.redeem.issueBtn') }}
             </button>
             <span class="font-mono text-xs text-[var(--muted)]">
-              = {{ formatCurrency((redeemForm.count || 0) * (redeemForm.value || 0)) }}
+              = {{ formatCurrency(redeemBatchTotalCost) }}
             </span>
           </div>
 
@@ -501,7 +540,7 @@
                     :disabled="saving || isReadOnly"
                     @click="handleRevokeBonusCode(bc)"
                   >
-                    {{ t('subsite.workspace.redeem.revokeBtn') }}
+                    {{ t('subsite.workspace.bonusCodes.revokeBtn') }}
                   </button>
                 </td>
               </tr>
@@ -659,6 +698,12 @@
         <div class="rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-xs space-y-1">
           <div><strong>{{ reviewOrderTarget.out_trade_no }}</strong> · {{ reviewOrderTarget.user_email }}</div>
           <div>{{ t('payment.admin.refundRequestedAmount') }}: <strong>{{ formatCurrency(reviewOrderTarget.refund_requested_amount || reviewOrderTarget.amount) }}</strong></div>
+          <div v-if="(reviewOrderTarget.refund_fee_amount ?? 0) > 0" class="text-amber-700 dark:text-amber-300" data-testid="review-refund-fee">
+            {{ t('subsite.workspace.orders.reviewRefundFee', { amount: formatCurrency(reviewOrderTarget.refund_fee_amount ?? 0) }) }}
+          </div>
+          <div v-if="(reviewOrderTarget.rebate_amount ?? 0) > 0" class="text-red-600 dark:text-red-400" data-testid="review-rebate-clawback">
+            {{ t('subsite.workspace.orders.reviewRebateClawback', { amount: formatCurrency(reviewOrderTarget.rebate_amount) }) }}
+          </div>
           <div v-if="reviewOrderTarget.refund_request_reason">{{ t('payment.admin.refundRequestReason') }}: {{ reviewOrderTarget.refund_request_reason }}</div>
         </div>
         <p class="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-xs text-[var(--muted)]">
@@ -693,7 +738,13 @@
     <ConfirmDialog
       :show="Boolean(pendingRevokeCode)"
       :title="t('subsite.common.confirm')"
-      :message="pendingRevokeCode ? t('subsite.workspace.redeem.revokeConfirm', { code: pendingRevokeCode.code }) : ''"
+      :message="
+        pendingRevokeCode
+          ? pendingRevokeCode.kind === 'bonus'
+            ? t('subsite.workspace.bonusCodes.revokeConfirm', { code: pendingRevokeCode.code })
+            : t('subsite.workspace.redeem.revokeConfirm', { code: pendingRevokeCode.code })
+          : ''
+      "
       :confirm-text="t('subsite.common.confirm')"
       :cancel-text="t('subsite.common.cancel')"
       :danger="true"
@@ -749,6 +800,13 @@ function resolveInitialFinanceTab(): FinanceSubTab {
   if (raw === 'wallet' || raw === 'redeemCodes' || raw === 'bonusCodes' || raw === 'orders') return raw
   return 'wallet'
 }
+function resolveInitialOrderSearch(): string {
+  const raw =
+    (appInstance?.appContext.config.globalProperties.$route as { query?: Record<string, unknown> } | undefined)?.query?.search ??
+    (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('search') : null)
+  const val = Array.isArray(raw) ? raw[0] : raw
+  return typeof val === 'string' ? val.trim() : ''
+}
 const subTab = ref<FinanceSubTab>(resolveInitialFinanceTab())
 const pendingRevokeCode = ref<{ kind: 'redeem' | 'bonus'; item: SubsiteRedeemCodeItem; code: string } | null>(null)
 const saving = ref(false)
@@ -761,6 +819,11 @@ const ledgerTotal = ref(0)
 const usageDaily = ref<SubsiteUsageDailyItem[]>([])
 const transferForm = reactive({ amount: '', note: '' })
 const available = computed(() => overview.value?.wallet?.available_commission ?? 0)
+const ownerMainBalance = computed(() => Number(authStore.user?.balance ?? 0))
+
+function netThawableAmount(row: SubsiteCommissionLedgerItem): number {
+  return Math.max(0, Number(row.spread_amount || 0) - Number(row.reversed_amount || 0) - Number(row.absorbed_amount || 0))
+}
 const transferLocked = computed(() => saving.value || isReadOnly.value || (overview.value?.wallet?.debt_balance ?? 0) > 0)
 const transferError = computed(() => {
   const { amount } = transferForm
@@ -801,6 +864,13 @@ const redeemForm = reactive({
   expires_in_days: 30,
   notes: '',
 })
+const redeemBatchTotalCost = computed(() => Math.max(0, (Number(redeemForm.count) || 0) * (Number(redeemForm.value) || 0)))
+const selectedRedeemFundingBalance = computed(() =>
+  redeemForm.funding_source === 'balance' ? ownerMainBalance.value : available.value,
+)
+const isRedeemFundingInsufficient = computed(
+  () => redeemBatchTotalCost.value > 0 && redeemBatchTotalCost.value > selectedRedeemFundingBalance.value + 0.0001,
+)
 
 const bonusCodes = ref<SubsiteRedeemCodeItem[]>([])
 const bonusSummary = ref<SubsiteRedeemCodeSummary>({ total_count: 0, unused_count: 0, used_count: 0, unused_face_amount: 0 })
@@ -819,7 +889,7 @@ const bonusForm = reactive({
 
 const ownerOrders = ref<SubsiteOrderItem[]>([])
 const orderStatusFilter = ref('')
-const orderSearch = ref('')
+const orderSearch = ref(resolveInitialOrderSearch())
 const ordersPage = ref(1)
 const ordersPages = ref(1)
 const ordersTotal = ref(0)
@@ -986,7 +1056,7 @@ async function confirmRevokeCode(): Promise<void> {
       await Promise.all([loadOverview(), loadRedeemCodes(redeemPage.value), authStore.refreshUser().catch(() => undefined)])
     } else {
       await subsiteAdminAPI.revokeBonusCode(pending.item.id)
-      appStore.showSuccess(t('subsite.workspace.redeem.revokedSuccess'))
+      appStore.showSuccess(t('subsite.workspace.bonusCodes.revokedSuccess'))
       await loadBonusCodes(bonusPage.value)
     }
   } catch (err) {

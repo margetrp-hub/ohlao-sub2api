@@ -41,9 +41,13 @@ const publicSettings = {
   google_oauth_enabled: false
 }
 
+const routeState = vi.hoisted(() => ({
+  query: {} as Record<string, string>
+}))
+
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: pushMock }),
-  useRoute: () => ({ query: {} })
+  useRoute: () => routeState
 }))
 
 vi.mock('vue-i18n', () => ({
@@ -351,5 +355,60 @@ describe('RegisterView', () => {
     expect(registerMock).not.toHaveBeenCalled()
     expect(showErrorMock).toHaveBeenCalledWith('auth.errors.EMAIL_PLUS_ALIAS_NOT_ALLOWED')
     expect(wrapper.get('#email').classes()).toContain('input-error')
+  })
+
+  it('preserves safe relative redirect across login link, email verification storage, and direct registration', async () => {
+    routeState.query = { redirect: '/keys/connect?model=gpt-5' }
+    getPublicSettingsMock.mockResolvedValue({
+      ...publicSettings,
+      turnstile_enabled: false,
+      email_verify_enabled: true
+    })
+    const wrapper = mount(RegisterView, {
+      global: {
+        stubs: {
+          AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
+          Icon: true,
+          TurnstileWidget: true,
+          LoginAgreementPrompt: true,
+          EmailOAuthButtons: true,
+          LinuxDoOAuthSection: true,
+          WechatOAuthSection: true,
+          OidcOAuthSection: true,
+          RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+          transition: false
+        }
+      }
+    })
+    await flushPromises()
+    expect(wrapper.get('a[data-to]').attributes('data-to')).toBe(
+      JSON.stringify({ path: '/login', query: { redirect: '/keys/connect?model=gpt-5' } })
+    )
+
+    await wrapper.get('#email').setValue('newuser@example.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    const saved = JSON.parse(sessionStorage.getItem('register_data') || '{}')
+    expect(saved.pending_redirect).toBe('/keys/connect?model=gpt-5')
+    expect(pushMock).toHaveBeenCalledWith('/email-verify')
+
+    pushMock.mockReset()
+    registerMock.mockResolvedValueOnce(undefined)
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings,
+      turnstile_enabled: false,
+      email_verify_enabled: false
+    })
+    const wrapperDirect = mountRegister()
+    await flushPromises()
+    await wrapperDirect.get('#email').setValue('direct@example.com')
+    await wrapperDirect.get('#password').setValue('secret-123')
+    await wrapperDirect.get('#confirmPassword').setValue('secret-123')
+    await wrapperDirect.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(pushMock).toHaveBeenCalledWith('/keys/connect?model=gpt-5')
+    routeState.query = {}
   })
 })

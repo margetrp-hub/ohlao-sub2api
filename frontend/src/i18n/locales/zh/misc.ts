@@ -442,6 +442,7 @@ export default {
       failed: '支付失败',
       backToRecharge: '返回充值',
       viewOrders: '查看订单',
+      connectNow: '立即接入',
     },
     currentBalance: '当前余额',
     groupFallback: '分组 #{id}',

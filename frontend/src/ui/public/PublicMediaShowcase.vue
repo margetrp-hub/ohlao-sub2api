@@ -27,7 +27,9 @@ const auth = useAuthStore()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const playPreview = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
 const isImage = computed(() => props.kind === 'image')
-const startHref = computed(() => (auth.isAuthenticated ? '/studio' : '/register'))
+const startHref = computed(() =>
+  auth.isAuthenticated ? (isImage.value ? '/studio' : '/studio?mode=video') : '/register',
+)
 const docsHref = computed(() =>
   isImage.value ? { path: '/docs', query: { page: 'image-generation' } } : { path: '/docs', query: { page: 'video-generation' } },
 )
@@ -109,9 +111,13 @@ const cards = computed(() =>
                   ? isZh
                     ? '开始生成'
                     : 'Start Creating'
-                  : isZh
-                    ? '开始接入'
-                    : 'Start Building'
+                  : auth.isAuthenticated
+                    ? isZh
+                      ? '开始生成视频'
+                      : 'Generate Video'
+                    : isZh
+                      ? '开始接入'
+                      : 'Start Building'
               }}
               <ArrowUpRight :size="16" />
             </RouterLink>

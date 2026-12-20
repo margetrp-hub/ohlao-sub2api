@@ -112,7 +112,7 @@ describe('AccountStatusIndicator', () => {
     expect(wrapper.text()).not.toContain(model)
   })
 
-  it('Grok 账号额度限流时显示自动恢复时间而非临时不可调度', () => {
+  it('Grok 账号额度限流时显示自动恢复时间并保留次级临时不可调度状态不遮蔽', () => {
     const wrapper = mount(AccountStatusIndicator, {
       props: {
         account: makeAccount({
@@ -134,7 +134,31 @@ describe('AccountStatusIndicator', () => {
 
     expect(wrapper.find('.badge-warning').text()).toBe('admin.accounts.status.rateLimited')
     expect(wrapper.text()).toContain('admin.accounts.status.rateLimitedAutoResume')
-    expect(wrapper.text()).not.toContain('admin.accounts.status.tempUnschedulable')
+    expect(wrapper.find('[data-testid="account-status-temp-unsched-badge"]').exists()).toBe(true)
+  })
+
+  it('限流或过载状态不遮蔽底层 error 异常标记', () => {
+    const wrapper = mount(AccountStatusIndicator, {
+      props: {
+        account: makeAccount({
+          id: 6,
+          name: 'err-and-rate-limited',
+          status: 'error',
+          error_message: 'invalid_api_key',
+          rate_limited_at: '2026-07-11T12:00:00Z',
+          rate_limit_reset_at: '2099-07-11T13:00:00Z'
+        })
+      },
+      global: {
+        stubs: {
+          Icon: true
+        }
+      }
+    })
+
+    expect(wrapper.find('.badge-warning').text()).toBe('admin.accounts.status.rateLimited')
+    expect(wrapper.find('[data-testid="account-status-error-badge"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-status-error-badge"]').text()).toBe('admin.accounts.status.error')
   })
 
   it('模型限流 + overages 启用 + 无 AICredits key → 显示 ⚡ (credits_active)', () => {

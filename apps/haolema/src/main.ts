@@ -89,6 +89,16 @@ function showNotice(message: string): void {
   }, 3400);
 }
 
+function isAuthError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 401 || err.code.toLowerCase() === "unauthorized");
+}
+
+function isFeatureDisabledError(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return false;
+  const code = err.code.toLowerCase();
+  return err.status === 403 || code === "game_disabled" || code === "feature_disabled";
+}
+
 async function refreshRanking(period: RankingPeriod): Promise<void> {
   store.setState({ rankingLoading: true, rankingError: "" });
   try {
@@ -100,11 +110,31 @@ async function refreshRanking(period: RankingPeriod): Promise<void> {
       ranking: snap,
       rankingLoading: false,
       selectedRank: currentSelected,
+      featureDisabled: false,
+      featureDisabledMessage: "",
+      ...(snap.currentUser ? { authRequired: false } : {}),
     });
   } catch (err) {
+    if (isAuthError(err)) {
+      store.setState({
+        rankingLoading: false,
+        rankingError: "",
+        authRequired: true,
+      });
+      return;
+    }
+    if (isFeatureDisabledError(err)) {
+      store.setState({
+        rankingLoading: false,
+        rankingError: "",
+        featureDisabled: true,
+        featureDisabledMessage: err instanceof ApiError && err.message ? err.message : "当前站点暂未开启互动娱乐大厅",
+      });
+      return;
+    }
     store.setState({
       rankingLoading: false,
-      rankingError: err instanceof ApiError ? err.message : "排行榜加载失败，请先登录或稍后重试",
+      rankingError: err instanceof ApiError ? err.message : "排行榜加载失败，请稍后重试",
     });
   }
 }
@@ -113,8 +143,33 @@ async function refreshPoints(): Promise<void> {
   store.setState({ pointsLoading: true, pointsError: "" });
   try {
     const points = await fetchPointsAccount();
-    store.setState({ points, pointsLoading: false });
+    store.setState({
+      points,
+      pointsLoading: false,
+      authRequired: false,
+      featureDisabled: false,
+      featureDisabledMessage: "",
+    });
   } catch (err) {
+    if (isAuthError(err)) {
+      store.setState({
+        points: null,
+        pointsLoading: false,
+        pointsError: "",
+        authRequired: true,
+      });
+      return;
+    }
+    if (isFeatureDisabledError(err)) {
+      store.setState({
+        points: null,
+        pointsLoading: false,
+        pointsError: "",
+        featureDisabled: true,
+        featureDisabledMessage: err instanceof ApiError && err.message ? err.message : "当前站点暂未开启积分活动",
+      });
+      return;
+    }
     store.setState({
       pointsLoading: false,
       pointsError: err instanceof ApiError ? err.message : "积分状态暂不可用",
@@ -126,8 +181,33 @@ async function refreshEngagement(): Promise<void> {
   store.setState({ engagementLoading: true, engagementError: "" });
   try {
     const engagement = await fetchGameEngagement();
-    store.setState({ engagement, engagementLoading: false });
+    store.setState({
+      engagement,
+      engagementLoading: false,
+      authRequired: false,
+      featureDisabled: false,
+      featureDisabledMessage: "",
+    });
   } catch (err) {
+    if (isAuthError(err)) {
+      store.setState({
+        engagement: null,
+        engagementLoading: false,
+        engagementError: "",
+        authRequired: true,
+      });
+      return;
+    }
+    if (isFeatureDisabledError(err)) {
+      store.setState({
+        engagement: null,
+        engagementLoading: false,
+        engagementError: "",
+        featureDisabled: true,
+        featureDisabledMessage: err instanceof ApiError && err.message ? err.message : "当前站点暂未开启互动活动",
+      });
+      return;
+    }
     store.setState({
       engagementLoading: false,
       engagementError: err instanceof ApiError ? err.message : "互动状态暂不可用",
@@ -148,8 +228,32 @@ async function refreshLottery(): Promise<void> {
       lotteryHistory: hist.items,
       winners,
       lotteryLoading: false,
+      authRequired: false,
+      featureDisabled: false,
+      featureDisabledMessage: "",
     });
   } catch (err) {
+    if (isAuthError(err)) {
+      store.setState({
+        lotteryState: null,
+        lotteryHistory: [],
+        lotteryLoading: false,
+        lotteryError: "",
+        authRequired: true,
+      });
+      return;
+    }
+    if (isFeatureDisabledError(err)) {
+      store.setState({
+        lotteryState: null,
+        lotteryHistory: [],
+        lotteryLoading: false,
+        lotteryError: "",
+        featureDisabled: true,
+        featureDisabledMessage: err instanceof ApiError && err.message ? err.message : "当前站点暂未开启幸运转盘",
+      });
+      return;
+    }
     store.setState({
       lotteryLoading: false,
       lotteryError: err instanceof ApiError ? err.message : "抽奖池暂不可用",
@@ -377,6 +481,11 @@ const drawer = new PointsDrawer(drawerMount, {
   onCheckin: () => {
     void handleCheckin();
   },
+  onOpenRedeem: () => {
+    store.setState({ pointsDrawerOpen: false });
+    lotteryView.setSubTab("redeem");
+    openWheelModal();
+  },
 });
 
 let renderedTab: AppTab | null = null;
@@ -416,6 +525,11 @@ listenHostTheme(
     });
   },
   () => {
+    store.setState({
+      authRequired: false,
+      featureDisabled: false,
+      featureDisabledMessage: "",
+    });
     void refreshRanking(store.getState().period);
     void refreshPoints();
     void refreshEngagement();

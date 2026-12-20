@@ -42,6 +42,13 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+async function confirmFilteredBulkEdit(wrapper: ReturnType<typeof mountModal>) {
+  const dialog = wrapper.findComponent('[data-testid="bulk-edit-filtered-confirm"]')
+  expect(dialog.props('show')).toBe(true)
+  dialog.vm.$emit('confirm')
+  await flushPromises()
+}
+
 function mountModal(extraProps: Record<string, unknown> = {}) {
   return mount(BulkEditAccountModal, {
     props: {
@@ -700,6 +707,8 @@ describe('BulkEditAccountModal', () => {
     await wrapper.get('[data-testid="bulk-edit-openai-long-context-billing-toggle"]').trigger('click')
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+    await confirmFilteredBulkEdit(wrapper)
 
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
       filters: { platform: 'openai', type: 'oauth', status: 'active' },
@@ -846,6 +855,7 @@ describe('BulkEditAccountModal', () => {
     await wrapper.get('#bulk-edit-upstream-billing-auto-probe-enabled').setValue(true)
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
+    await confirmFilteredBulkEdit(wrapper)
 
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledTimes(1)
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
@@ -877,6 +887,7 @@ describe('BulkEditAccountModal', () => {
     await inputs[1].setValue('gpt-5.4-openai-compact')
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
+    await confirmFilteredBulkEdit(wrapper)
 
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledTimes(1)
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
@@ -1001,6 +1012,7 @@ describe('BulkEditAccountModal', () => {
     await wrapper.get('#bulk-edit-openai-passthrough-model-filter-enabled').setValue(true)
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
+    await confirmFilteredBulkEdit(wrapper)
 
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
       filters: { platform: 'openai', status: 'active' },
@@ -1061,6 +1073,7 @@ describe('BulkEditAccountModal', () => {
     await wrapper.get('#bulk-edit-status-enabled').setValue(true)
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
+    await confirmFilteredBulkEdit(wrapper)
 
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
       filters: { status: 'active' },
@@ -1090,6 +1103,7 @@ describe('BulkEditAccountModal', () => {
     await wrapper.get('#bulk-edit-status-enabled').setValue(true)
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
+    await confirmFilteredBulkEdit(wrapper)
 
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledTimes(1)
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
@@ -1257,6 +1271,7 @@ describe('BulkEditAccountModal', () => {
       .trigger('click')
     await filteredWrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
+    await confirmFilteredBulkEdit(filteredWrapper)
 
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
       filters: {
@@ -1295,6 +1310,7 @@ describe('BulkEditAccountModal', () => {
     await filteredWrapper.get('#bulk-edit-status-enabled').setValue(true)
     await filteredWrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
     await flushPromises()
+    await confirmFilteredBulkEdit(filteredWrapper)
 
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledTimes(1)
     expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledWith({
@@ -1305,6 +1321,41 @@ describe('BulkEditAccountModal', () => {
       status: 'active'
     })
     filteredWrapper.unmount()
+  })
+
+  it('shows destructive overwrite hints for proxy/groups/models and gates filtered submit behind confirmation', async () => {
+    const wrapper = mountModal({
+      accountIds: [],
+      target: {
+        mode: 'filtered',
+        filters: { platform: 'openai', status: 'active' },
+        previewCount: 42,
+        selectedPlatforms: ['openai'],
+        selectedTypes: ['apikey']
+      }
+    })
+
+    await wrapper.get('#bulk-edit-proxy-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-groups-enabled').setValue(true)
+    expect(wrapper.text()).toContain('admin.accounts.bulkEdit.proxyOverwriteWarning')
+    expect(wrapper.text()).toContain('admin.accounts.bulkEdit.groupsOverwriteWarning')
+
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+
+    const dialog = wrapper.findComponent('[data-testid="bulk-edit-filtered-confirm"]')
+    expect(dialog.props('show')).toBe(true)
+    dialog.vm.$emit('cancel')
+    await flushPromises()
+    expect(adminAPI.accounts.bulkUpdate).not.toHaveBeenCalled()
+    expect(dialog.props('show')).toBe(false)
+
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    await confirmFilteredBulkEdit(wrapper)
+    expect(adminAPI.accounts.bulkUpdate).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 
   it('OpenAI OAuth 批量编辑应支持设置 codex_video_read_bridge 三态并仅对纯 OAuth 可见', async () => {

@@ -47,7 +47,7 @@ export function CanvasComposerSection({
     setCustomSize, videoAspect, setVideoAspect, videoDuration, setVideoDuration
   } = paramState;
   const {
-    isGenerating, progress, status, message, timing, stopGeneration, openRegenerateDialog,
+    isGenerating, progress, status, lastError, message, timing, stopGeneration, openRegenerateDialog,
     composerNow, caseResolving, generationActionClass, generationActionDisabled,
     compactGenerationActionIcon, generationActionLabel, handleGenerateAction, autoTune
   } = generationState;
@@ -107,6 +107,7 @@ export function CanvasComposerSection({
           <ComposerLiveStatus
             progress={progress}
             status={status}
+            lastError={lastError}
             message={message}
             timing={timing}
             modelLabel={mode === 'video' ? videoModel : model}

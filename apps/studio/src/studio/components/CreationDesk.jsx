@@ -69,7 +69,7 @@ export function CreationDesk({ sessionState, libraryState, providerState, onboar
     videoFps, setVideoFps, videoMotion, setVideoMotion, videoStyle, setVideoStyle,
     videoQuality, setVideoQuality, negativePrompt, setNegativePrompt,
     videoReferenceFiles, setVideoReferenceFiles, setVideoReferencePreviews,
-    status, setStatus, message, setMessage, results, setResults, videoResults, setVideoResults,
+    status, setStatus, lastError, setLastError, message, setMessage, results, setResults, videoResults, setVideoResults,
     resultBatchMeta, setResultBatchMeta, setVideoTask, setPreviewImage, setPreviewVideo,
     progress, setProgress, timing, setTiming, promptSuggestion, setPromptSuggestion,
     assistantMessages, setAssistantMessages, setActiveRecipeId, caseResolving, setCaseResolving,
@@ -286,7 +286,7 @@ export function CreationDesk({ sessionState, libraryState, providerState, onboar
       setMaxConcurrency, commitGenerationQueue, applyGenerationTaskSnapshot, appendCanvasNodes,
       selectedCanvasReferenceFiles: canvasNodeActions.selectedCanvasReferenceFiles,
       composedGenerationPrompt, draftParameters, videoDraftParameters, showComposerForGeneration,
-      setResults, setVideoResults, setResultBatchMeta, setVideoTask, setPrompt, setStatus,
+      setResults, setVideoResults, setResultBatchMeta, setVideoTask, setPrompt, setStatus, setLastError,
       setProgress, setTiming, setMessage, onRequireLogin, onOpenSettings, onProfileRefresh, onHistoryAdd,
       onImageRoundComplete: autoTune.onImageRoundComplete,
       onImageRoundFailed: autoTune.onImageRoundFailed

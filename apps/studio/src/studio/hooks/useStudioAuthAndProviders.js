@@ -84,6 +84,7 @@ export function useStudioAuthAndProviders({
   }));
   const [apiKey, setApiKey] = useState(null);
   const [keys, setKeys] = useState([]);
+  const [keysLoaded, setKeysLoaded] = useState(false);
   const [firstRunOpen, setFirstRunOpen] = useState(false);
   const [firstRunRequest, setFirstRunRequest] = useState(null);
   const [bootError, setBootError] = useState('');
@@ -405,6 +406,7 @@ export function useStudioAuthAndProviders({
     setProfile(null);
     setApiKey(null);
     setKeys([]);
+    setKeysLoaded(false);
     onResetLibraryForLogout?.();
     setModelOptions({ image: [], responses: [], video: [] });
     setModelsStatus('idle');
@@ -508,8 +510,12 @@ export function useStudioAuthAndProviders({
   }, []);
 
   useEffect(() => {
-    if (!session?.accessToken) return;
+    if (!session?.accessToken) {
+      setKeysLoaded(false);
+      return;
+    }
     let active = true;
+    setKeysLoaded(false);
     const nextClient = createGatewayClient({ session, providerSettings });
     setClient(nextClient);
     Promise.all([
@@ -523,14 +529,18 @@ export function useStudioAuthAndProviders({
       setProfile(nextProfile);
       setApiKey(nextKey);
       setKeys(nextKeys.length ? nextKeys : nextKey ? [nextKey] : []);
+      setKeysLoaded(true);
       setCreditsEnabled(STUDIO_STANDALONE && standaloneConfig?.credits?.enabled === true);
       if (standaloneConfig) setBillingConfig(standaloneConfig);
       setProviderConnections(nextProviderConnections);
       setBootError(STUDIO_GATEWAY_PROXY && !nextKey
-        ? t('statusMessages.gatewayKeyMissing', '网关中没有可用的推理 Key，请在网关创建后重新连接。')
+        ? t('statusMessages.gatewayKeyMissing', '当前账号还没有可用的 API Key，创建后即可开始生图与视频创作。')
         : '');
     }).catch((error) => {
-      if (active) setBootError(error.message);
+      if (active) {
+        setKeysLoaded(true);
+        setBootError(error.message);
+      }
     });
     return () => { active = false; };
   }, [session?.accessToken]);
@@ -578,6 +588,14 @@ export function useStudioAuthAndProviders({
     providerSettings.videoModel
   ]);
 
+  const gatewayKeyMissing = Boolean(
+    STUDIO_GATEWAY_PROXY
+    && session?.accessToken
+    && keysLoaded
+    && !apiKey
+    && !keys.length
+  );
+
   return {
     session,
     profile,
@@ -591,6 +609,7 @@ export function useStudioAuthAndProviders({
     client,
     apiKey,
     keys,
+    gatewayKeyMissing,
     platformCatalog,
     workspaceProviderProfiles,
     workspaceProviderId,

@@ -115,11 +115,24 @@ export function useSubsiteWorkspace() {
 
   function orderStatusLabel(status: string): string {
     const s = (status || '').toUpperCase()
-    if (s === 'COMPLETED') return t('subsite.workspace.orders.statusCompleted')
-    if (s === 'PENDING') return t('subsite.workspace.orders.statusPending')
-    if (s === 'REFUNDED') return t('subsite.workspace.orders.statusRefunded')
-    if (s === 'PARTIALLY_REFUNDED') return t('subsite.workspace.orders.statusPartiallyRefunded')
-    return status
+    const statusMap: Record<string, string> = {
+      PENDING: 'payment.status.pending',
+      PAID: 'payment.status.paid',
+      RECHARGING: 'payment.status.recharging',
+      COMPLETED: 'payment.status.completed',
+      EXPIRED: 'payment.status.expired',
+      CANCELLED: 'payment.status.cancelled',
+      CANCELED: 'payment.status.cancelled',
+      FAILED: 'payment.status.failed',
+      REFUND_REQUESTED: 'payment.status.refund_requested',
+      REFUNDING: 'payment.status.refunding',
+      REFUND_PENDING: 'payment.status.refund_pending',
+      REFUNDED: 'payment.status.refunded',
+      PARTIALLY_REFUNDED: 'payment.status.partially_refunded',
+      REFUND_FAILED: 'payment.status.refund_failed',
+    }
+    const key = statusMap[s]
+    return key ? t(key) : status
   }
 
   function orderTypeLabel(orderType: string): string {

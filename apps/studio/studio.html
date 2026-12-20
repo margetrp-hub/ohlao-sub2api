@@ -12,6 +12,41 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Image Agent Studio</title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var theme = "";
+        try {
+          if (window.self !== window.top) {
+            root.dataset.studioEmbedded = "1";
+            var pDoc = window.parent.document && window.parent.document.documentElement;
+            if (pDoc) {
+              var pTheme = pDoc.getAttribute("data-theme");
+              if (pTheme === "dark" || pDoc.classList.contains("dark")) theme = "dark";
+              else if (pTheme === "light") theme = "light";
+            }
+          }
+        } catch (e) {}
+        if (!theme) {
+          try {
+            var stored = window.localStorage.getItem("theme")
+              || window.localStorage.getItem("image-sub2api-studio:theme:v1")
+              || window.localStorage.getItem("ohlaoo-studio:theme:v1");
+            if (stored === "dark" || stored === "light") theme = stored;
+          } catch (e) {}
+        }
+        if (!theme) {
+          try {
+            theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+          } catch (e) {
+            theme = "dark";
+          }
+        }
+        root.dataset.theme = theme;
+        root.dataset.iasTheme = theme;
+        root.style.colorScheme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="studio-root"></div>

@@ -19,6 +19,9 @@ export interface AppState {
   palette: PaletteId;
   themeRevision: number;
   embedded: boolean;
+  authRequired: boolean;
+  featureDisabled: boolean;
+  featureDisabledMessage: string;
   ranking: RankingSnapshot | null;
   rankingLoading: boolean;
   rankingError: string;
@@ -55,6 +58,9 @@ export function createStore(initial: Partial<AppState> = {}) {
     palette: "black-gold",
     themeRevision: 0,
     embedded: false,
+    authRequired: false,
+    featureDisabled: false,
+    featureDisabledMessage: "",
     ranking: null,
     rankingLoading: false,
     rankingError: "",

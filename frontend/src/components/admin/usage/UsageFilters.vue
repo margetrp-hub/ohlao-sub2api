@@ -293,10 +293,16 @@ const toggleAdvancedFilters = () => {
   if (!showAdvancedFilters.value) showAccountDropdown.value = false
 }
 
-const modelOptions = computed<SelectOption[]>(() => [
-  { value: null, label: t('admin.usage.allModels') },
-  ...(props.modelOptions ?? []).map((m) => ({ value: m, label: m })),
-])
+const modelOptions = computed<SelectOption[]>(() => {
+  const items = new Set<string>(props.modelOptions ?? [])
+  if (typeof filters.value.model === 'string' && filters.value.model.trim()) {
+    items.add(filters.value.model.trim())
+  }
+  return [
+    { value: null, label: t('admin.usage.allModels') },
+    ...Array.from(items).sort().map((m) => ({ value: m, label: m })),
+  ]
+})
 const groupOptions = ref<SelectOption[]>([{ value: null, label: t('admin.usage.allGroups') }])
 
 const requestTypeOptions = ref<SelectOption[]>([
@@ -573,9 +579,18 @@ const setUserKeyword = (email: string) => {
   showUserDropdown.value = false
 }
 
+const setAccountKeyword = (label: string) => {
+  accountKeyword.value = label
+  accountResults.value = []
+  showAccountDropdown.value = false
+  if (label) {
+    showAdvancedFilters.value = true
+  }
+}
+
 const getUserSearchRevision = () => userSearchSequence
 
-defineExpose({ getUserSearchRevision, setUserKeyword })
+defineExpose({ getUserSearchRevision, setUserKeyword, setAccountKeyword })
 </script>
 
 <style scoped>

@@ -694,6 +694,16 @@
                 {{ t('admin.users.balanceHistory') }}
               </button>
 
+              <!-- View Usage -->
+              <RouterLink
+                :to="{ path: '/admin/usage', query: { user_id: String(user.id) } }"
+                @click="closeActionMenu()"
+                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+              >
+                <Icon name="chart" size="sm" class="text-gray-400" :stroke-width="2" />
+                {{ t('admin.users.viewUsage') }}
+              </RouterLink>
+
               <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
 
               <!-- Delete (not for admin) -->
@@ -747,7 +757,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { readSessionSnapshot, writeSessionSnapshot } from '@/composables/useTableLoader'
@@ -757,6 +767,7 @@ import Icon from '@/components/icons/Icon.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, AdminGroup, UserAttributeDefinition } from '@/types'
@@ -1913,6 +1924,11 @@ const handleScroll = () => {
 
 onMounted(async () => {
   loadSavedFilters()
+  const rawRouteSearch = route?.query?.search
+  const routeSearch = Array.isArray(rawRouteSearch) ? rawRouteSearch[0] : rawRouteSearch
+  if (typeof routeSearch === 'string' && routeSearch.trim()) {
+    searchQuery.value = routeSearch.trim()
+  }
   loadSavedColumns()
   void loadAttributeDefinitions()
   loadUsers()

@@ -9,10 +9,15 @@ import {
   WandSparkles,
   X
 } from 'lucide-react';
-import { STUDIO_STANDALONE } from '../../aiGatewayClient.js';
+import { STUDIO_GATEWAY_PROXY, STUDIO_STANDALONE } from '../../aiGatewayClient.js';
 import '../../styles/studio.motion-polish.css';
 import { clampCountForProvider, STARTER_PROMPT_PRESETS } from '../providers/index.js';
-import { providerLabel } from '../util/providerSettings.js';
+import { providerLabel, usesGatewayAccount } from '../util/providerSettings.js';
+import {
+  isInsufficientBalanceError,
+  isSingleGatewayProxyMode,
+  navigateStudioHost
+} from '../util/hostBridge.js';
 import { compact } from '../util/formatters.js';
 import { MODERATION, normalizeCount, normalizeSize } from '../util/imageOptions.js';
 import { OUTPUT_FORMAT_LABELS } from '../util/resultFiles.js';
@@ -63,7 +68,7 @@ export function SingleGenerationWorkspace({
     removeVideoReferenceImage, removeReferenceImage
   } = referenceState;
   const {
-    providerProfiles, activeProviderProfileId, onSelectProvider, onOpenSettings,
+    providerProfiles, activeProviderProfileId, gatewayKeyMissing = false, onSelectProvider, onOpenSettings,
     providerSettings, apiKey, hasVideoModels, videoModel, setVideoModel, videoModelOptions,
     model, setModel, imageModelOptions, currentImageProvider
   } = providerState;
@@ -79,7 +84,7 @@ export function SingleGenerationWorkspace({
   } = paramState;
   const {
     handleGenerateAction, generationActionClass, generationActionDisabled,
-    generationActionIcon, generationActionLabel, isGenerating, message, timing,
+    generationActionIcon, generationActionLabel, isGenerating, lastError = null, message, timing,
     progress, status, stopGeneration, autoTune
   } = generationState;
   const {
@@ -87,9 +92,20 @@ export function SingleGenerationWorkspace({
     setPreviewVideo, setPreviewImage, handleShareResult, results, compareBeforeUrl,
     openCompareForResult, handleExtendResultToCanvas, onCritiqueResult
   } = resultState;
+  const hideProviderSelector = isSingleGatewayProxyMode(providerProfiles, providerSettings);
+  const showGatewayKeyCta = Boolean(
+    STUDIO_GATEWAY_PROXY
+    && gatewayKeyMissing
+    && usesGatewayAccount(providerSettings)
+  );
+  const showRechargeCta = Boolean(
+    status === 'error'
+    && isInsufficientBalanceError(lastError, message)
+  );
   const showStatusPanel = Boolean(
     isGenerating
     || message
+    || showRechargeCta
     || (timing && (timing.startedAt || timing.completedAt || timing.firstByteAt))
   );
 
@@ -263,22 +279,24 @@ export function SingleGenerationWorkspace({
                 </div>
               ) : null}
             </div>
-            <div className="singleFieldGrid">
-              <label className="singleField">
-                <span>{t('settings.provider', '供应商')}</span>
-                {providerProfiles.length ? (
-                  <select value={activeProviderProfileId} onChange={(event) => onSelectProvider?.(event.target.value)}>
-                    {providerProfiles.map((profile) => <option key={profile.id} value={profile.id} disabled={profile.disabled}>{profile.name}</option>)}
-                  </select>
-                ) : (
-                  <button type="button" className="singleKeyButton" onClick={onOpenSettings}>
-                    {STUDIO_STANDALONE ? <Server size={14} /> : <KeyRound size={14} />}
-                    <strong>{STUDIO_STANDALONE && !['manual', 'platform'].includes(providerSettings.apiKeySource)
-                      ? t('settings.studioManagedProvider', '服务端托管')
-                      : providerLabel(providerSettings, apiKey, t)}</strong>
-                  </button>
-                )}
-              </label>
+            <div className={`singleFieldGrid ${hideProviderSelector ? 'singleFieldGrid--single' : ''}`}>
+              {!hideProviderSelector ? (
+                <label className="singleField">
+                  <span>{t('settings.provider', '供应商')}</span>
+                  {providerProfiles.length ? (
+                    <select value={activeProviderProfileId} onChange={(event) => onSelectProvider?.(event.target.value)}>
+                      {providerProfiles.map((profile) => <option key={profile.id} value={profile.id} disabled={profile.disabled}>{profile.name}</option>)}
+                    </select>
+                  ) : (
+                    <button type="button" className="singleKeyButton" onClick={onOpenSettings}>
+                      {STUDIO_STANDALONE ? <Server size={14} /> : <KeyRound size={14} />}
+                      <strong>{STUDIO_STANDALONE && !['manual', 'platform'].includes(providerSettings.apiKeySource)
+                        ? t('settings.studioManagedProvider', '服务端托管')
+                        : providerLabel(providerSettings, apiKey, t)}</strong>
+                    </button>
+                  )}
+                </label>
+              ) : null}
               {isVideoSingleMode ? (
                 <label className="singleField">
                   <span>{t('params.videoModel', '视频模型')}</span>
@@ -443,6 +461,19 @@ export function SingleGenerationWorkspace({
             {!isVideoSingleMode ? (
               <AutoTuneControlBar compact autoTune={autoTune} t={t} />
             ) : null}
+            {showGatewayKeyCta ? (
+              <div className="studioRecoveryBanner" role="status">
+                <span>{t('statusMessages.gatewayKeyMissing', '当前账号还没有可用的 API Key，创建后即可开始生图与视频创作。')}</span>
+                <button
+                  type="button"
+                  className="studioRecoveryCta"
+                  onClick={() => navigateStudioHost('/keys?action=create')}
+                >
+                  <KeyRound size={14} />
+                  <span>{t('auth.createApiKey', '去创建 API Key')}</span>
+                </button>
+              </div>
+            ) : null}
             <div className="singleActionBar">
               <button type="button" onClick={optimizeCurrentPrompt} disabled={optimizingPrompt}>
                 {optimizingPrompt ? <LoaderCircle className="spin" size={18} /> : <WandSparkles size={18} />}
@@ -476,6 +507,17 @@ export function SingleGenerationWorkspace({
               <ProgressBar progress={progress} active={status === 'loading' || status === 'success' || progress.stage === 'failed' || progress.stage === 'pending_review'} t={t} />
               <GenerationTimingPanel timing={timing} t={t} />
               {message ? <p className={`singleStatusLine ${status}`}>{message}</p> : null}
+              {showRechargeCta ? (
+                <div className="studioRecoveryActions">
+                  <button
+                    type="button"
+                    className="studioRecoveryCta"
+                    onClick={() => navigateStudioHost('/purchase')}
+                  >
+                    {t('errors.goRecharge', '去充值余额')}
+                  </button>
+                </div>
+              ) : null}
             </section>
           ) : null}
         </div>

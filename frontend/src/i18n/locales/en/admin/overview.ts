@@ -726,6 +726,7 @@ export default {
       useDepositWithdrawButtons: 'Please use deposit/withdraw buttons to adjust balance',
       // Balance History
       balanceHistory: 'Recharge History',
+      viewUsage: 'View Usage',
       balanceHistoryTip: 'Click to open recharge history',
       viewRechargeOrders: 'View user recharge orders',
       columnAlwaysVisible: 'This column is always visible',
@@ -1072,9 +1073,16 @@ export default {
         composite: 'Composite',
       },
       deleteConfirm:
-        "Are you sure you want to delete '{name}'? All associated API keys will no longer belong to any group.",
+        "Are you sure you want to delete '{name}'? {count} bound account(s) will be detached, and all associated API keys will no longer belong to any group.",
       deleteConfirmSubscription:
-        "Are you sure you want to delete subscription group '{name}'? This will invalidate all API keys bound to this subscription and delete all related subscription records. This action cannot be undone.",
+        "Are you sure you want to delete subscription group '{name}'? {count} account(s) are bound; this will invalidate all API keys bound to this subscription and delete all related subscription records. This action cannot be undone.",
+      editImpact: {
+        title: 'Change Impact Preview',
+        accountCountNote: '{count} bound account(s) will be affected immediately after saving.',
+        exclusiveChanged: 'Exclusivity changed ({from} → {to}): affects scheduling and group visibility for users without explicit access.',
+        statusChanged: 'Status changed ({from} → {to}): disabling immediately blocks requests and subsite distribution on this group.',
+        rateMultiplierChanged: 'Rate multiplier changed ({from}x → {to}x): immediately affects downstream user billing and subsite floor/markup pricing.'
+      },
       subscription: {
         title: 'Subscription Settings',
         type: 'Billing Type',

@@ -2,9 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, pushMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, pushMock, currentRouteState } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
-  pushMock: vi.fn()
+  pushMock: vi.fn(),
+  currentRouteState: { value: { query: {} as Record<string, string>, fullPath: '/login' } }
 }))
 
 const publicSettings = {
@@ -33,7 +34,7 @@ const publicSettings = {
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     push: pushMock,
-    currentRoute: { value: { query: {} } }
+    currentRoute: currentRouteState
   })
 }))
 
@@ -116,5 +117,54 @@ describe('LoginView registration entry', () => {
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('auth.signUp')
+  })
+
+  it('preserves safe relative redirect when linking to register and drops unsafe protocol-relative redirects', async () => {
+    currentRouteState.value.query = { redirect: '/keys/connect?model=claude-sonnet' }
+    const wrapper = mount(LoginView, {
+      global: {
+        stubs: {
+          AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
+          DingTalkOAuthSection: true,
+          EmailOAuthButtons: true,
+          Icon: true,
+          LinuxDoOAuthSection: true,
+          LoginAgreementPrompt: true,
+          OidcOAuthSection: true,
+          RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+          TotpLoginModal: true,
+          TurnstileWidget: true,
+          WechatOAuthSection: true,
+          transition: false
+        }
+      }
+    })
+    await flushPromises()
+    expect(wrapper.get('a[data-to]').attributes('data-to')).toBe(
+      JSON.stringify({ path: '/register', query: { redirect: '/keys/connect?model=claude-sonnet' } })
+    )
+
+    currentRouteState.value.query = { redirect: '//evil.example.com/phish' }
+    const wrapperUnsafe = mount(LoginView, {
+      global: {
+        stubs: {
+          AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
+          DingTalkOAuthSection: true,
+          EmailOAuthButtons: true,
+          Icon: true,
+          LinuxDoOAuthSection: true,
+          LoginAgreementPrompt: true,
+          OidcOAuthSection: true,
+          RouterLink: { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' },
+          TotpLoginModal: true,
+          TurnstileWidget: true,
+          WechatOAuthSection: true,
+          transition: false
+        }
+      }
+    })
+    await flushPromises()
+    expect(wrapperUnsafe.get('a[data-to]').attributes('data-to')).toBe(JSON.stringify('/register'))
+    currentRouteState.value.query = {}
   })
 })

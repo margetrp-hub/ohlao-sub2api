@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const emit = defineEmits<{
@@ -8,6 +9,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const authStore = useAuthStore()
 const frame = ref<HTMLIFrameElement | null>(null)
 const frameSrc = computed(() => (props.embedded ? '/game/?embed=1' : '/game/'))
 
@@ -51,10 +53,8 @@ function syncFrameAuth() {
   const win = frame.value?.contentWindow
   if (!win) return
   try {
-    const token = window.localStorage.getItem('auth_token') || ''
-    if (token) {
-      win.postMessage({ type: 'ohlao:auth-sync', token }, window.location.origin)
-    }
+    const token = authStore.token || (authStore.isAuthenticated ? window.localStorage.getItem('auth_token') || '' : '')
+    win.postMessage({ type: 'ohlao:auth-sync', token }, window.location.origin)
   } catch {
     // Ignore storage read restrictions.
   }
@@ -99,8 +99,12 @@ function onFrameLoad() {
 }
 
 let themeObserver: MutationObserver | undefined
-const ALLOWED_GAME_ROUTES = new Set(['/studio', '/purchase', '/keys', '/profile', '/activities'])
+const ALLOWED_GAME_ROUTES = new Set(['/studio', '/purchase', '/keys', '/profile', '/activities', '/login'])
 const ALLOWED_TABS = new Set(['checkin', 'game', 'affiliate', 'rebates'])
+
+watch(() => authStore.token, () => {
+  syncFrameAuth()
+})
 
 function onFrameMessage(event: MessageEvent) {
   if (event.origin !== window.location.origin || event.source !== frame.value?.contentWindow) return

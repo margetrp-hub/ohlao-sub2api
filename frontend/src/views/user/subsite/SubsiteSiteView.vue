@@ -5,6 +5,12 @@
       <nav class="pearl-profile-quicknav" role="tablist" :aria-label="t('nav.subsiteSite')">
         <button type="button" role="tab" :aria-selected="siteTab === 'brand'" @click="selectSiteTab('brand')">
           {{ t('subsite.workspace.tabs.brand') }}
+          <span
+            v-if="brandDirty"
+            class="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500"
+            :title="t('subsite.workspace.brand.unsavedBadge')"
+            aria-hidden="true"
+          />
         </button>
         <button type="button" role="tab" :aria-selected="siteTab === 'domains'" @click="selectSiteTab('domains')">
           {{ t('subsite.workspace.domains.cnameGuideTitle') }}
@@ -14,7 +20,13 @@
         </button>
         <button type="button" role="tab" :aria-selected="siteTab === 'smtp'" @click="selectSiteTab('smtp')">
           {{ t('subsite.workspace.brand.smtpCardTitle') }}
-          <span v-if="smtpForm.enabled" class="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+          <span
+            v-if="smtpDirty"
+            class="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500"
+            :title="t('subsite.workspace.brand.unsavedBadge')"
+            aria-hidden="true"
+          />
+          <span v-else-if="smtpForm.enabled" class="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
         </button>
       </nav>
 
@@ -164,16 +176,24 @@
                   {{ t('subsite.workspace.brand.homeThemeDesc') }}
                 </p>
               </div>
-              <a
-                v-if="primaryActiveDomainUrl"
-                :href="primaryActiveDomainUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="btn btn-secondary px-3 py-1.5 text-xs"
-              >
-                <ExternalLink :size="13" />
-                <span>{{ t('subsite.workspace.brand.homePreviewBtn') }}</span>
-              </a>
+              <div v-if="primaryActiveDomainUrl" class="flex flex-wrap items-center gap-2">
+                <span
+                  v-if="brandDirty"
+                  data-testid="brand-unsaved-preview-cue"
+                  class="rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+                >
+                  {{ t('subsite.workspace.brand.unsavedPreviewHint') }}
+                </span>
+                <a
+                  :href="primaryActiveDomainUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-secondary px-3 py-1.5 text-xs"
+                >
+                  <ExternalLink :size="13" />
+                  <span>{{ t('subsite.workspace.brand.homePreviewBtn') }}</span>
+                </a>
+              </div>
             </div>
 
             <!-- 1. Homepage Template Visual Cards -->
@@ -732,6 +752,36 @@
                     </div>
                     <p class="text-[11px] text-[var(--muted)]">{{ t('subsite.workspace.domains.txtPrefixTip') }}</p>
                   </div>
+                  <div
+                    v-if="domainDiagnostics[dom.id] || dom.cert_last_error"
+                    data-testid="domain-diagnostic-strip"
+                    class="mt-2 space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-2 text-xs"
+                  >
+                    <div
+                      v-if="domainDiagnostics[dom.id]"
+                      class="flex flex-wrap items-start gap-1.5"
+                      :class="
+                        domainDiagnostics[dom.id].ok
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-300'
+                      "
+                    >
+                      <span class="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[10px] uppercase dark:bg-white/10">
+                        {{ domainDiagnostics[dom.id].kind }}
+                      </span>
+                      <span class="min-w-0 flex-1 break-words">{{ domainDiagnostics[dom.id].message }}</span>
+                      <span class="shrink-0 font-mono text-[10px] opacity-75">
+                        {{ t('subsite.workspace.domains.diagCheckLabel') }} {{ domainDiagnostics[dom.id].checkedAt }}
+                      </span>
+                    </div>
+                    <div
+                      v-if="dom.cert_last_error"
+                      class="break-words text-red-600 dark:text-red-400"
+                    >
+                      <span class="font-medium">{{ t('subsite.workspace.domains.diagCertErrorLabel') }}:</span>
+                      <span class="ml-1 font-mono text-[11px]">{{ dom.cert_last_error }}</span>
+                    </div>
+                  </div>
                 </td>
                 <td class="px-4 py-3 text-xs">{{ domainStatusLabel(dom.status) }}</td>
                 <td class="px-4 py-3 text-xs">{{ certStatusLabel(dom.cert_status) }}</td>
@@ -740,7 +790,7 @@
                   <div class="flex flex-wrap justify-end gap-1.5">
                     <button
                       type="button"
-                      class="btn btn-primary px-2.5 py-1 text-xs"
+                      :class="dom.dns_verified_at ? 'btn btn-secondary px-2.5 py-1 text-xs' : 'btn btn-primary px-2.5 py-1 text-xs'"
                       :disabled="busyDomainId === dom.id || isReadOnly"
                       @click="verifyDNS(dom)"
                     >
@@ -865,6 +915,20 @@ const uploadingLoginMedia = ref(false)
 const smtpSaving = ref(false)
 const smtpTesting = ref(false)
 const smtpTestEmail = ref('')
+const formsInitialized = ref(false)
+const brandBaseline = ref('')
+const smtpBaseline = ref('')
+const domainDiagnostics = reactive<
+  Record<number, { kind: 'txt' | 'cname' | 'https'; ok: boolean; message: string; checkedAt: string }>
+>({})
+
+function recordDomainDiagnostic(domainId: number, kind: 'txt' | 'cname' | 'https', ok: boolean, message: string): void {
+  const now = new Date()
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mm = String(now.getMinutes()).padStart(2, '0')
+  const ss = String(now.getSeconds()).padStart(2, '0')
+  domainDiagnostics[domainId] = { kind, ok, message, checkedAt: `${hh}:${mm}:${ss}` }
+}
 
 const brandForm = reactive({
   site_name: '',
@@ -961,7 +1025,47 @@ const hasValidLogoPreview = computed(
   () => Boolean(brandForm.logo_url.trim()) && isValidSubsiteLogoURL(brandForm.logo_url),
 )
 
-function syncBrandForm(): void {
+function serializeBrandForm(): string {
+  return JSON.stringify({
+    site_name: brandForm.site_name,
+    site_subtitle: brandForm.site_subtitle,
+    logo_url: brandForm.logo_url,
+    contact_url: brandForm.contact_url,
+    footer_text: brandForm.footer_text,
+    home_theme: brandForm.home_theme,
+    home_custom_url: brandForm.home_custom_url,
+    default_theme_palette: brandForm.default_theme_palette,
+    default_theme_mode: brandForm.default_theme_mode,
+    ticket_min_balance: Number(brandForm.ticket_min_balance ?? 0) || 0,
+    model_plaza_description: brandForm.model_plaza_description,
+    show_main_announcements: Boolean(brandForm.show_main_announcements),
+    studio_enabled: Boolean(brandForm.studio_enabled),
+    game_enabled: Boolean(brandForm.game_enabled),
+    login_media_url: brandForm.login_media_url,
+    login_media_type: brandForm.login_media_type,
+    payment_mode: brandForm.payment_mode,
+    external_purchase_url: brandForm.external_purchase_url,
+  })
+}
+
+function serializeSmtpForm(): string {
+  return JSON.stringify({
+    enabled: Boolean(smtpForm.enabled),
+    host: smtpForm.host,
+    port: Number(smtpForm.port) || 465,
+    username: smtpForm.username,
+    password: smtpForm.password,
+    clear_password: Boolean(smtpForm.clear_password),
+    from_email: smtpForm.from_email,
+    from_name: smtpForm.from_name,
+    use_tls: Boolean(smtpForm.use_tls),
+  })
+}
+
+const brandDirty = computed(() => formsInitialized.value && brandBaseline.value !== '' && serializeBrandForm() !== brandBaseline.value)
+const smtpDirty = computed(() => formsInitialized.value && smtpBaseline.value !== '' && serializeSmtpForm() !== smtpBaseline.value)
+
+function syncBrandOnly(): void {
   const data = overview.value
   if (!data) return
   brandForm.site_name = data.subsite.site_name || ''
@@ -994,7 +1098,12 @@ function syncBrandForm(): void {
       : ''
   brandForm.payment_mode = data.subsite.payment_mode === 'redeem_only' ? 'redeem_only' : 'platform'
   brandForm.external_purchase_url = data.subsite.external_purchase_url || ''
+  brandBaseline.value = serializeBrandForm()
+}
 
+function syncSmtpOnly(): void {
+  const data = overview.value
+  if (!data) return
   smtpForm.enabled = Boolean(data.subsite.smtp_enabled)
   smtpForm.host = data.subsite.smtp_host || ''
   smtpForm.port = Number(data.subsite.smtp_port) > 0 ? Number(data.subsite.smtp_port) : 465
@@ -1007,15 +1116,41 @@ function syncBrandForm(): void {
   if (!smtpTestEmail.value && authStore.user?.email) {
     smtpTestEmail.value = authStore.user.email
   }
+  smtpBaseline.value = serializeSmtpForm()
 }
 
-watch(overview, () => {
-  syncBrandForm()
+function syncBrandForm(): void {
+  if (!overview.value) return
+  syncBrandOnly()
+  syncSmtpOnly()
+  formsInitialized.value = true
+}
+
+function patchBrandBaselineFields(patch: Partial<{ login_media_url: string; login_media_type: '' | 'image' | 'video' }>): void {
+  if (!brandBaseline.value) return
+  try {
+    const parsed = JSON.parse(brandBaseline.value) as Record<string, unknown>
+    Object.assign(parsed, patch)
+    brandBaseline.value = JSON.stringify(parsed)
+  } catch {
+    // ignore malformed baseline
+  }
+}
+
+watch(overview, (next) => {
+  if (next && !formsInitialized.value) {
+    syncBrandForm()
+  }
 })
 
 async function loadAndSync(): Promise<void> {
   await loadOverview()
-  syncBrandForm()
+  if (!formsInitialized.value) {
+    syncBrandForm()
+  } else {
+    if (!brandDirty.value) syncBrandOnly()
+    if (!smtpDirty.value) syncSmtpOnly()
+  }
 }
 
 function triggerLogoFilePicker(): void {
@@ -1075,7 +1210,8 @@ async function saveBranding(): Promise<void> {
       ticket_min_balance: Math.max(0, Math.round((Number(brandForm.ticket_min_balance) || 0) * 100) / 100),
     })
     appStore.showSuccess(t('subsite.workspace.brand.saveSuccess'))
-    await loadAndSync()
+    await loadOverview(false)
+    syncBrandOnly()
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to save branding'))
   } finally {
@@ -1094,13 +1230,19 @@ async function handleLoginMediaFileChange(ev: Event): Promise<void> {
   uploadingLoginMedia.value = true
   try {
     const updated = await subsiteAdminAPI.uploadLoginMedia(file)
-    brandForm.login_media_url = updated.login_media_url || ''
-    brandForm.login_media_type =
+    const nextUrl = updated.login_media_url || ''
+    const nextType: '' | 'image' | 'video' =
       updated.login_media_type === 'image' || updated.login_media_type === 'video'
         ? updated.login_media_type
         : ''
+    brandForm.login_media_url = nextUrl
+    brandForm.login_media_type = nextType
+    if (overview.value) {
+      overview.value.subsite.login_media_url = nextUrl
+      overview.value.subsite.login_media_type = nextType
+    }
+    patchBrandBaselineFields({ login_media_url: nextUrl, login_media_type: nextType })
     appStore.showSuccess(t('subsite.workspace.brand.loginMediaUploaded'))
-    await loadAndSync()
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to upload login media'))
   } finally {
@@ -1115,8 +1257,12 @@ async function handleDeleteLoginMedia(): Promise<void> {
     await subsiteAdminAPI.deleteLoginMedia()
     brandForm.login_media_url = ''
     brandForm.login_media_type = ''
+    if (overview.value) {
+      overview.value.subsite.login_media_url = ''
+      overview.value.subsite.login_media_type = ''
+    }
+    patchBrandBaselineFields({ login_media_url: '', login_media_type: '' })
     appStore.showSuccess(t('subsite.workspace.brand.loginMediaDeleted'))
-    await loadAndSync()
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to delete login media'))
   } finally {
@@ -1139,7 +1285,8 @@ async function saveSMTPConfig(): Promise<void> {
       use_tls: smtpForm.use_tls,
     })
     appStore.showSuccess(t('subsite.workspace.brand.smtpSaved'))
-    await loadAndSync()
+    await loadOverview(false)
+    syncSmtpOnly()
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to save SMTP config'))
   } finally {
@@ -1207,7 +1354,7 @@ async function handleAddDomain(): Promise<void> {
     await subsiteAdminAPI.addDomain(domain)
     newDomainInput.value = ''
     appStore.showSuccess(t('subsite.workspace.domains.addedSuccess'))
-    await loadAndSync()
+    await loadOverview(false)
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to add domain'))
   } finally {
@@ -1220,27 +1367,33 @@ async function verifyDNS(dom: SubsiteDomain): Promise<void> {
   try {
     const res = await subsiteAdminAPI.verifyDomainDNS(dom.id)
     if (res.verified) {
-      appStore.showSuccess(t('subsite.workspace.domains.verifiedOk', { method: res.method || 'txt+cname' }))
-      await loadAndSync()
+      const msg = t('subsite.workspace.domains.verifiedOk', { method: res.method || 'txt+cname' })
+      recordDomainDiagnostic(dom.id, 'txt', true, msg)
+      appStore.showSuccess(msg)
+      await loadOverview(false)
     } else if (res.txt_verified === false || (res.txt_verified == null && Boolean(dom.verify_token))) {
-      appStore.showWarning(
-        t('subsite.workspace.domains.verifiedMissingTxt', {
-          host: res.txt_host || `_ohlao-verify.${dom.domain}`,
-          value: res.txt_value || `ohlao-verify=${dom.verify_token || ''}`,
-        }),
-      )
+      const msg = t('subsite.workspace.domains.verifiedMissingTxt', {
+        host: res.txt_host || `_ohlao-verify.${dom.domain}`,
+        value: res.txt_value || `ohlao-verify=${dom.verify_token || ''}`,
+      })
+      recordDomainDiagnostic(dom.id, 'txt', false, msg)
+      appStore.showWarning(msg)
     } else if (res.txt_verified === true) {
-      appStore.showWarning(
-        t('subsite.workspace.domains.verifiedRoutingPending', {
-          target: res.cname_target || overview.value?.cname_target || 'CNAME',
-          resolved: res.resolved_target || '-',
-        }),
-      )
+      const msg = t('subsite.workspace.domains.verifiedRoutingPending', {
+        target: res.cname_target || overview.value?.cname_target || 'CNAME',
+        resolved: res.resolved_target || '-',
+      })
+      recordDomainDiagnostic(dom.id, 'txt', false, msg)
+      appStore.showWarning(msg)
     } else {
-      appStore.showWarning(t('subsite.workspace.domains.verifiedPending', { target: overview.value?.cname_target || 'CNAME' }))
+      const msg = t('subsite.workspace.domains.verifiedPending', { target: overview.value?.cname_target || 'CNAME' })
+      recordDomainDiagnostic(dom.id, 'txt', false, msg)
+      appStore.showWarning(msg)
     }
   } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, 'DNS verification failed'))
+    const msg = extractApiErrorMessage(err, 'DNS verification failed')
+    recordDomainDiagnostic(dom.id, 'txt', false, msg)
+    appStore.showError(msg)
   } finally {
     busyDomainId.value = null
   }
@@ -1251,12 +1404,18 @@ async function checkCNAME(dom: SubsiteDomain): Promise<void> {
   try {
     const res = await subsiteAdminAPI.checkDomainCNAME(dom.id)
     if (res.matched) {
-      appStore.showSuccess(t('subsite.workspace.domains.cnameMatched', { method: res.match_method || 'cname', resolved: res.resolved_target || res.cname_target }))
+      const msg = t('subsite.workspace.domains.cnameMatched', { method: res.match_method || 'cname', resolved: res.resolved_target || res.cname_target })
+      recordDomainDiagnostic(dom.id, 'cname', true, msg)
+      appStore.showSuccess(msg)
     } else {
-      appStore.showWarning(t('subsite.workspace.domains.cnameNotMatched', { target: res.cname_target || '-', resolved: res.resolved_target || res.detail || '-' }))
+      const msg = t('subsite.workspace.domains.cnameNotMatched', { target: res.cname_target || '-', resolved: res.resolved_target || res.detail || '-' })
+      recordDomainDiagnostic(dom.id, 'cname', false, msg)
+      appStore.showWarning(msg)
     }
   } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, 'CNAME check failed'))
+    const msg = extractApiErrorMessage(err, 'CNAME check failed')
+    recordDomainDiagnostic(dom.id, 'cname', false, msg)
+    appStore.showError(msg)
   } finally {
     busyDomainId.value = null
   }
@@ -1267,13 +1426,19 @@ async function checkHTTPS(dom: SubsiteDomain): Promise<void> {
   try {
     const res = await subsiteAdminAPI.checkDomainHTTPS(dom.id)
     if (res.reachable) {
-      appStore.showSuccess(t('subsite.workspace.domains.httpsReachable', { code: res.status_code ?? 200 }))
+      const msg = t('subsite.workspace.domains.httpsReachable', { code: res.status_code ?? 200 })
+      recordDomainDiagnostic(dom.id, 'https', true, msg)
+      appStore.showSuccess(msg)
     } else {
-      appStore.showWarning(t('subsite.workspace.domains.httpsNotReady', { detail: res.detail || res.error_code || 'error' }))
+      const msg = t('subsite.workspace.domains.httpsNotReady', { detail: res.detail || res.error_code || 'error' })
+      recordDomainDiagnostic(dom.id, 'https', false, msg)
+      appStore.showWarning(msg)
     }
-    await loadAndSync()
+    await loadOverview(false)
   } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, 'HTTPS probe failed'))
+    const msg = extractApiErrorMessage(err, 'HTTPS probe failed')
+    recordDomainDiagnostic(dom.id, 'https', false, msg)
+    appStore.showError(msg)
   } finally {
     busyDomainId.value = null
   }
@@ -1283,7 +1448,7 @@ async function setPrimary(dom: SubsiteDomain): Promise<void> {
   try {
     await subsiteAdminAPI.setPrimaryDomain(dom.id)
     appStore.showSuccess(t('subsite.workspace.domains.setPrimarySuccess'))
-    await loadAndSync()
+    await loadOverview(false)
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to set primary domain'))
   }
@@ -1299,8 +1464,9 @@ async function confirmRemoveDomain(): Promise<void> {
   pendingDeleteDomain.value = null
   try {
     await subsiteAdminAPI.deleteDomain(dom.id)
+    delete domainDiagnostics[dom.id]
     appStore.showSuccess(t('subsite.workspace.domains.deletedSuccess'))
-    await loadAndSync()
+    await loadOverview(false)
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to delete domain'))
   }

@@ -89,4 +89,15 @@ describe('AccountPriorityCell', () => {
     expect(wrapper.emitted('error')).toHaveLength(1)
     expect(wrapper.emitted('updated')).toBeUndefined()
   })
+
+  it('aligns ArrowUp to raise priority (-1) and ArrowDown to lower priority (+1)', async () => {
+    const wrapper = mountCell(account({ priority: 5 }))
+    await wrapper.get('[data-testid="account-priority-value"]').trigger('click')
+    const input = wrapper.get('[data-testid="account-priority-input"]')
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    expect((input.element as HTMLInputElement).value).toBe('4')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect((input.element as HTMLInputElement).value).toBe('6')
+  })
 })

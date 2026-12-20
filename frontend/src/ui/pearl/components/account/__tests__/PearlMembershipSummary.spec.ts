@@ -7,7 +7,7 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: { value: 'zh-CN' } }) }))
 const tiers = [0,100,500,2000,5000,10000].map((threshold, level) => ({threshold,level,name:['普通会员','青铜会员','白银会员','黄金会员','钻石会员','星耀会员'][level]}))
 const value = {currency:'USD',total_consumption:0,tier:tiers[0],next_tier:tiers[1],remaining:100,progress:0,tiers,history_complete:false,history_from:'2026-10-12T00:00:00Z',as_of:'2026-11-11T00:00:00Z'}
 const wrappers: ReturnType<typeof mount>[] = []
-const open = () => { const wrapper = mount(PearlMembershipSummary,{props:{userId:7},global:{stubs:{PearlRollingNumber:{props:['value','prefix'],template:'<span>{{ prefix }}{{ value }}</span>'}}}});wrappers.push(wrapper);return wrapper }
+const open = () => { const wrapper = mount(PearlMembershipSummary,{props:{userId:7},global:{stubs:{RouterLink:{props:['to'],template:'<a :href="to"><slot /></a>'},PearlRollingNumber:{props:['value','prefix'],template:'<span>{{ prefix }}{{ value }}</span>'}}}});wrappers.push(wrapper);return wrapper }
 afterEach(()=>{ wrappers.splice(0).forEach(w=>w.unmount());vi.clearAllMocks() })
 describe('membership facts and recovery',()=>{
   it('does not invent a level on error and recovers through the visible retry',async()=>{

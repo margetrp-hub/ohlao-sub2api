@@ -29,7 +29,8 @@
     <template v-if="!loading" #actions>
       <button v-if="lookupAvailable && !isTerminal" type="button" class="btn btn-primary" data-testid="result-refresh-status" :disabled="refreshing" @click="refreshStatus(true)"><RefreshCw :size="15" :class="{ 'pearl-payment-spinner': refreshing }" aria-hidden="true" />{{ t('common.refresh') }}</button>
       <button type="button" class="btn btn-secondary" @click="router.push('/purchase')"><ArrowLeft :size="15" aria-hidden="true" />{{ t('payment.result.backToRecharge') }}</button>
-      <button type="button" class="btn btn-primary" @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}<ArrowUpRight :size="15" aria-hidden="true" /></button>
+      <button type="button" :class="['btn', isSuccess ? 'btn-secondary' : 'btn-primary']" data-testid="result-view-orders" @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}<ArrowUpRight :size="15" aria-hidden="true" /></button>
+      <button v-if="isSuccess" type="button" class="btn btn-primary" data-testid="result-connect-now" @click="router.push(connectDestination)">{{ t('payment.result.connectNow') }}<ArrowUpRight :size="15" aria-hidden="true" /></button>
     </template>
   </PearlPaymentPage>
 </template>
@@ -118,6 +119,14 @@ const localeCode = computed(() => {
 
 const isSuccess = computed(() => {
   return isSuccessStatus(order.value?.status)
+})
+
+const isSubscriptionOrder = computed(() => {
+  return Boolean(order.value && 'order_type' in order.value && order.value.order_type === 'subscription')
+})
+
+const connectDestination = computed(() => {
+  return isSubscriptionOrder.value ? '/keys?action=create' : '/keys/connect'
 })
 
 const isPending = computed(() => {

@@ -633,4 +633,63 @@ describe('admin RiskControlView', () => {
     )
     wrapper.unmount()
   })
+
+  it('prompts before discarding unsaved settings edits and gates newly enabling high-risk options behind ConfirmDialog', async () => {
+    getConfig.mockResolvedValue({
+      ...baseConfig(),
+      enabled: true,
+      mode: 'observe',
+      auto_ban_enabled: false,
+    })
+    updateConfig.mockImplementation(async (payload: UpdateContentModerationConfig) => ({
+      ...baseConfig(),
+      enabled: payload.enabled ?? true,
+      mode: payload.mode ?? 'pre_block',
+      auto_ban_enabled: payload.auto_ban_enabled ?? false,
+    }))
+
+    const wrapper = mount(RiskControlView, {
+      global: {
+        stubs: {
+          AppLayout: AppLayoutStub,
+          BaseDialog: BaseDialogStub,
+          ConfirmDialog: true,
+          Icon: true,
+          Select: true,
+          Toggle: true,
+          Pagination: true,
+          ModelWhitelistSelector: ModelWhitelistSelectorStub,
+          ProxySelector: true,
+        },
+      },
+    })
+
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    await findButtonByText(wrapper, 'admin.riskControl.tabs.riskThresholds').trigger('click')
+    await wrapper.get('[data-test="risk-threshold-sexual"]').setValue('75')
+
+    // Closing with unsaved edits opens discard confirm instead of silently closing
+    await findButtonByText(wrapper, 'common.cancel').trigger('click')
+    const discardDialog = wrapper.findComponent('[data-testid="risk-settings-discard-confirm"]')
+    expect(discardDialog.props('show')).toBe(true)
+    discardDialog.vm.$emit('cancel')
+    await flushPromises()
+    expect(discardDialog.props('show')).toBe(false)
+
+    // Switching mode to pre_block triggers high-risk save confirm before updateConfig
+    await findButtonByText(wrapper, 'admin.riskControl.tabs.basic').trigger('click')
+    wrapper.findComponent('[data-test="risk-mode-select"]').vm.$emit('update:modelValue', 'pre_block')
+    await flushPromises()
+    await findButtonByText(wrapper, 'admin.riskControl.saveConfig').trigger('click')
+    await flushPromises()
+    expect(updateConfig).not.toHaveBeenCalled()
+
+    const highRiskDialog = wrapper.findComponent('[data-testid="risk-high-risk-save-confirm"]')
+    expect(highRiskDialog.props('show')).toBe(true)
+    highRiskDialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(updateConfig).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
 })

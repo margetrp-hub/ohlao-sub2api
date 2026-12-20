@@ -77,7 +77,7 @@
               <PearlHint
                 align="right"
                 :title="isZh ? '冻结金额说明' : 'Frozen balance'"
-                :text="isZh ? '正在进行的请求预占或待结算任务锁定金额，完成后自动释放回可用余额。' : 'Temporarily reserved by in-flight requests or pending jobs; released back automatically upon completion.'"
+                :text="isZh ? '包含正在进行的 API 请求预占额度，以及退款审核期间暂锁的余额；请求结算或审核结束后自动处理。' : 'Includes temporary holds for in-flight API requests and funds locked during pending refund reviews; settled automatically once complete.'"
                 :label="isZh ? '查看冻结金额说明' : 'Explain frozen balance'"
               />
             </dt>
@@ -117,7 +117,8 @@
           <nav class="ecosystem-links">
             <RouterLink v-if="gameEnabled" to="/activities/game" class="ecosystem-link"><span>{{ isZh ? '深夜网吧 · 幸运转盘' : 'Netbar · Lucky Wheel' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink v-if="studioEnabled" to="/studio" class="ecosystem-link"><span>{{ isZh ? 'AI 创作工坊' : 'AI Studio' }}</span><ArrowUpRight :size="13" /></RouterLink>
-            <RouterLink to="/profile" class="ecosystem-link"><span>{{ isZh ? '会员等级与积分签到' : 'Membership & Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink to="/profile" class="ecosystem-link"><span>{{ isZh ? '会员等级' : 'Membership Tier' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink to="/activities/checkin" class="ecosystem-link"><span>{{ isZh ? '每日签到与积分' : 'Daily Check-in & Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/redeem" class="ecosystem-link"><span>{{ isZh ? '兑换码 / 卡密激活' : 'Redeem Code' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/docs" class="ecosystem-link"><span>{{ isZh ? '接入指南与 SDK 示例' : 'API Docs & SDKs' }}</span><ArrowUpRight :size="13" /></RouterLink>
           </nav>

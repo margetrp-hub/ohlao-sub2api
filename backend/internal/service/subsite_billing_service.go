@@ -99,23 +99,25 @@ type SubsiteUserGroupRateItem struct {
 }
 
 type SubsiteCommissionLedgerItem struct {
-	ID           int64      `json:"id"`
-	SubsiteID    int64      `json:"subsite_id"`
-	SourceType   string     `json:"source_type"`
-	SourceRefID  string     `json:"source_ref_id"`
-	UserID       *int64     `json:"user_id,omitempty"`
-	UserEmail    string     `json:"user_email,omitempty"`
-	GroupID      *int64     `json:"group_id,omitempty"`
-	OrderID      *int64     `json:"order_id,omitempty"`
-	FundingScope string     `json:"funding_scope"`
-	BilledAmount float64    `json:"billed_amount"`
-	PlatformCost float64    `json:"platform_cost"`
-	SpreadAmount float64    `json:"spread_amount"`
-	Status       string     `json:"status"`
-	ThawAt       *time.Time `json:"thaw_at,omitempty"`
-	ThawedAt     *time.Time `json:"thawed_at,omitempty"`
-	Note         string     `json:"note"`
-	CreatedAt    time.Time  `json:"created_at"`
+	ID             int64      `json:"id"`
+	SubsiteID      int64      `json:"subsite_id"`
+	SourceType     string     `json:"source_type"`
+	SourceRefID    string     `json:"source_ref_id"`
+	UserID         *int64     `json:"user_id,omitempty"`
+	UserEmail      string     `json:"user_email,omitempty"`
+	GroupID        *int64     `json:"group_id,omitempty"`
+	OrderID        *int64     `json:"order_id,omitempty"`
+	FundingScope   string     `json:"funding_scope"`
+	BilledAmount   float64    `json:"billed_amount"`
+	PlatformCost   float64    `json:"platform_cost"`
+	SpreadAmount   float64    `json:"spread_amount"`
+	ReversedAmount float64    `json:"reversed_amount"`
+	AbsorbedAmount float64    `json:"absorbed_amount"`
+	Status         string     `json:"status"`
+	ThawAt         *time.Time `json:"thaw_at,omitempty"`
+	ThawedAt       *time.Time `json:"thawed_at,omitempty"`
+	Note           string     `json:"note"`
+	CreatedAt      time.Time  `json:"created_at"`
 }
 
 type SubsiteCommissionLedgerFilter struct {

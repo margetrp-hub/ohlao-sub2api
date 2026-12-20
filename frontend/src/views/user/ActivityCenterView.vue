@@ -101,9 +101,13 @@ watch(
 
 function selectTab(next: ActivityTab) {
   if (!tabs.value.some(item => item.key === next)) return
+  const currentQueryTab = resolveTabFromQuery(route.query.tab)
   activeTab.value = next
   const nextQuery = next === 'checkin' ? {} : { tab: next }
-  void router.replace({ path: '/activities', query: nextQuery }).catch(() => undefined)
+  if (currentQueryTab === next && (next === 'checkin' ? !route.query.tab : route.query.tab === next)) {
+    return
+  }
+  void router.push({ path: '/activities', query: nextQuery }).catch(() => undefined)
 }
 </script>
 

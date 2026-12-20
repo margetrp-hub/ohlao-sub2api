@@ -7,7 +7,8 @@ import '../../styles/studio.provider-settings-sync.css';
 import '../../styles/studio.provider-library.css';
 import '../../styles/studio.provider-connections.css';
 
-import { getConfiguredBaseUrls, STUDIO_STANDALONE } from '../../aiGatewayClient';
+import { getConfiguredBaseUrls, STUDIO_GATEWAY_PROXY, STUDIO_STANDALONE } from '../../aiGatewayClient';
+import { isSingleGatewayProxyMode, navigateStudioHost } from '../util/hostBridge.js';
 import {
   DEFAULT_IMAGE_PROVIDER_ID,
   DEFAULT_MANUAL_IMAGE_PROVIDER_ID,
@@ -156,7 +157,11 @@ export function SettingsPanel({
   const [bindingBusy, setBindingBusy] = useState(false);
   const [bindingFeedback, setBindingFeedback] = useState('');
   const [activePresetId, setActivePresetId] = useState('');
+  const [showExternalProviders, setShowExternalProviders] = useState(false);
   const [connectionTestState, setConnectionTestState] = useState({ status: 'idle', latencyMs: 0, modelCount: 0, error: '' });
+
+  const singleGatewayMode = isSingleGatewayProxyMode(providerProfiles, providerSettings);
+  const directGatewayView = Boolean(singleGatewayMode && !showExternalProviders && !editing);
 
   const activeId = activeProviderProfileId || providerSettings.providerProfileId || providerProfiles[0]?.id || '';
   const selectedProfile = providerProfiles.find((profile) => profile.id === selectedProfileId) || null;
@@ -224,6 +229,7 @@ export function SettingsPanel({
     setBindingBusy(false);
     setBindingFeedback('');
     setActivePresetId('');
+    setShowExternalProviders(false);
     setConnectionTestState({ status: 'idle', latencyMs: 0, modelCount: 0, error: '' });
   }, [open]);
 
@@ -484,15 +490,130 @@ export function SettingsPanel({
               ? selectedProfile
                 ? t('settings.providerEditor', '编辑供应商')
                 : t('settings.providerEditorNew', '新增供应商')
-              : STUDIO_STANDALONE
-                ? t('settings.serviceTitle', '生成服务')
-                : t('settings.title', '连接')}</h2>
+              : directGatewayView
+                ? t('settings.gatewayConnectionTitle', 'API Key 与模型设置')
+                : STUDIO_STANDALONE
+                  ? t('settings.serviceTitle', '生成服务')
+                  : t('settings.title', '连接')}</h2>
           </div>
           <button type="button" className="iconButton" onClick={onClose} aria-label={t('settings.close', '关闭')} title={t('settings.close', '关闭')}><X size={17} /></button>
         </div>
 
-        {!editing && STUDIO_STANDALONE && platformCatalog ? <PlatformProviderPicker {...platformCatalog} selectedId={providerSettings.apiKeySource === 'platform' ? providerSettings.platformProviderId : ''} onSelect={onSelectPlatformProvider} onRefresh={platformCatalog.refresh} t={t} /> : null}
-        {!editing ? <section className="providerLibrary" aria-label={t('settings.libraryTitle', '供应商库')}>
+        {directGatewayView ? (
+          <section className="providerLibrary settingsGatewayDirect" aria-label={t('settings.gatewayConnectionTitle', 'API Key 与模型设置')}>
+            <div className="keyList">
+              {isAuthenticated ? keys.map((item) => (
+                <button type="button" className={item.id === apiKey?.id ? 'active' : ''} key={item.id} onClick={() => onSelectKey(item)}>
+                  <KeyRound size={16} />
+                  <span>{item.name}</span>
+                  <em>{apiKeyDisplay(item)} · {apiKeyMeta(item)}</em>
+                </button>
+              )) : (
+                <button type="button" className="loginInlineButton" onClick={onLogin}>
+                  <KeyRound size={16} />
+                  {t('settings.login', '登录')}
+                </button>
+              )}
+              {isAuthenticated && !keys.length ? (
+                <div className="settingsEmpty studioRecoveryBanner">
+                  <span>{t('statusMessages.gatewayKeyMissing', '当前账号还没有可用的 API Key，创建后即可开始生图与视频创作。')}</span>
+                  <button
+                    type="button"
+                    className="studioRecoveryCta"
+                    onClick={() => {
+                      onClose();
+                      navigateStudioHost('/keys?action=create');
+                    }}
+                  >
+                    <KeyRound size={14} />
+                    <span>{t('auth.createApiKey', '去创建 API Key')}</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
+            <div className={`settingsModelSync ${modelsStatus}`}>
+              <div className="settingsModelSyncText">
+                <span>{modelSyncLabel}</span>
+                <em>{t('settings.modelsSyncMeta', '图片 {image} · 对话 {responses} · 视频 {video}', {
+                  image: modelOptions.image?.length || 0,
+                  responses: modelOptions.responses?.length || 0,
+                  video: modelOptions.video?.length || 0
+                })}</em>
+                {modelSyncError ? <small className="settingsModelSyncError" title={modelSyncErrorDetails}>{modelSyncErrorLabel} · {modelSyncErrorDetails}</small> : null}
+                {connectionTestState.status === 'ok' ? (
+                  <small className="settingsConnectionTestOk">
+                    {t('settings.testConnectionSuccess', '连通正常 · {latency}ms · {count} 个可用模型', {
+                      latency: connectionTestState.latencyMs,
+                      count: connectionTestState.modelCount
+                    })}
+                  </small>
+                ) : connectionTestState.status === 'error' ? (
+                  <small className="settingsModelSyncError">
+                    {t('settings.testConnectionFailed', '连接测试失败: {reason}', { reason: connectionTestState.error })}
+                  </small>
+                ) : null}
+              </div>
+              <div className="settingsModelSyncActions">
+                {onTestActiveConnection ? (
+                  <button
+                    type="button"
+                    className="settingsModelSyncButton"
+                    disabled={!apiKey || connectionTestState.status === 'testing'}
+                    onClick={async () => {
+                      setConnectionTestState({ status: 'testing', latencyMs: 0, modelCount: 0, error: '' });
+                      try {
+                        const result = await onTestActiveConnection();
+                        setConnectionTestState({
+                          status: 'ok',
+                          latencyMs: Number(result?.latencyMs || 0),
+                          modelCount: Number(result?.modelCount || 0),
+                          error: ''
+                        });
+                      } catch (error) {
+                        setConnectionTestState({
+                          status: 'error',
+                          latencyMs: 0,
+                          modelCount: 0,
+                          error: error?.message || 'REQUEST_FAILED'
+                        });
+                      }
+                    }}
+                  >
+                    <Check size={14} />
+                    <span>{connectionTestState.status === 'testing' ? t('settings.testingConnection', '测试中') : t('settings.testConnection', '测试连接')}</span>
+                  </button>
+                ) : null}
+                {onSyncModels ? (
+                  <button
+                    type="button"
+                    className="settingsModelSyncButton"
+                    onClick={() => onSyncModels()}
+                    disabled={!apiKey || modelsStatus === 'loading'}
+                    aria-label={t('settings.modelsSyncNowAria', '同步模型')}
+                  >
+                    <RefreshCw size={14} />
+                    <span>{t('settings.modelsSyncNow', '同步')}</span>
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="settingsGatewayDirectFooter">
+              <button
+                type="button"
+                className="secondaryAction"
+                onClick={() => setShowExternalProviders(true)}
+              >
+                <Plus size={14} />
+                <span>{t('settings.manageExternalProviders', '管理外部供应商 / 自定义接口')}</span>
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {!editing && !directGatewayView && STUDIO_STANDALONE && platformCatalog ? <PlatformProviderPicker {...platformCatalog} selectedId={providerSettings.apiKeySource === 'platform' ? providerSettings.platformProviderId : ''} onSelect={onSelectPlatformProvider} onRefresh={platformCatalog.refresh} t={t} /> : null}
+        {!editing && !directGatewayView ? <section className="providerLibrary" aria-label={t('settings.libraryTitle', '供应商库')}>
           <div className="providerLibraryHead">
             <div>
               <strong>{t('settings.libraryTitle', '供应商库')}</strong>
@@ -675,7 +796,24 @@ export function SettingsPanel({
                 {t('settings.login', '登录')}
               </button>
             )}
-            {isAuthenticated && !keys.length ? <div className="settingsEmpty">{t('settings.noKey', '暂无可用 Key')}</div> : null}
+            {isAuthenticated && !keys.length ? (
+              STUDIO_GATEWAY_PROXY ? (
+                <div className="settingsEmpty studioRecoveryBanner">
+                  <span>{t('statusMessages.gatewayKeyMissing', '当前账号还没有可用的 API Key，创建后即可开始生图与视频创作。')}</span>
+                  <button
+                    type="button"
+                    className="studioRecoveryCta"
+                    onClick={() => {
+                      onClose();
+                      navigateStudioHost('/keys?action=create');
+                    }}
+                  >
+                    <KeyRound size={14} />
+                    <span>{t('auth.createApiKey', '去创建 API Key')}</span>
+                  </button>
+                </div>
+              ) : <div className="settingsEmpty">{t('settings.noKey', '暂无可用 Key')}</div>
+            ) : null}
           </div>
         ) : (
           <div className="manualFields providerCredentialFields">

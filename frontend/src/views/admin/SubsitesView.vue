@@ -375,7 +375,7 @@
                 <button
                   class="btn btn-secondary px-3 py-1.5 text-xs"
                   :disabled="saving || !filteredDistributableGroups.length"
-                  @click="batchToggleGroups(filteredDistributableGroups, false)"
+                  @click="requestBatchDisableGroups(filteredDistributableGroups, t('subsite.admin.groups.filteredListScope'))"
                 >
                   {{ t('subsite.admin.groups.disableFiltered') }}
                 </button>
@@ -459,7 +459,7 @@
                           type="button"
                           class="btn btn-secondary px-2.5 py-1 text-xs"
                           :disabled="saving"
-                          @click="batchToggleGroups(sec.items, false)"
+                          @click="requestBatchDisableGroups(sec.items, sec.label)"
                         >
                           {{ t('subsite.admin.groups.disablePlatform') }}
                         </button>
@@ -890,7 +890,7 @@
           <div>
             <div class="font-mono text-sm font-medium">{{ dom.domain }}</div>
             <div class="mt-0.5 text-xs text-[var(--muted)]">
-              {{ statusLabel(dom.status) }} · DNS {{ dom.dns_verified_at ? '✓' : '—' }} · Cert: {{ dom.cert_status }}
+              {{ statusLabel(dom.status) }} · DNS {{ dom.dns_verified_at ? '✓' : '—' }} · {{ t('subsite.workspace.domains.certCol') }}: {{ certStatusLabel(dom.cert_status) }}
             </div>
           </div>
           <div class="flex gap-1.5">
@@ -911,6 +911,31 @@
     <!-- Reason Confirmation Dialog -->
     <BaseDialog :show="showReasonDialog" :title="reasonDialogTitle" @close="showReasonDialog = false">
       <div class="space-y-3">
+        <div
+          v-if="reasonAction === 'close' && reasonTargetSubsite"
+          data-testid="close-subsite-blast-radius"
+          class="space-y-1.5 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300"
+        >
+          <p class="font-semibold">
+            {{ t('subsite.admin.dialogs.closeBlastRadiusTitle') }} · #{{ reasonTargetSubsite.id }} {{ reasonTargetSubsite.site_name }}
+          </p>
+          <ul class="list-disc space-y-0.5 pl-4">
+            <li>{{ t('subsite.admin.dialogs.closeBlastRadiusUsers', { count: reasonTargetSubsite.user_count ?? 0 }) }}</li>
+            <li>{{ t('subsite.admin.dialogs.closeBlastRadiusDomains', { active: activeDomainCount(reasonTargetSubsite), total: (reasonTargetSubsite.domains || []).length }) }}</li>
+            <li>
+              {{
+                t('subsite.admin.dialogs.closeBlastRadiusWallet', {
+                  available: formatCurrency(reasonTargetSubsite.wallet?.available_commission ?? 0),
+                  frozen: formatCurrency(reasonTargetSubsite.wallet?.frozen_commission ?? 0),
+                })
+              }}
+            </li>
+            <li v-if="(reasonTargetSubsite.wallet?.debt_balance ?? 0) > 0">
+              {{ t('subsite.admin.dialogs.closeBlastRadiusDebt', { debt: formatCurrency(reasonTargetSubsite.wallet?.debt_balance ?? 0) }) }}
+            </li>
+          </ul>
+          <p class="pt-1 opacity-90">{{ t('subsite.admin.dialogs.closeBlastRadiusWarning') }}</p>
+        </div>
         <p v-if="reasonAction === 'reject_app'" class="text-xs" style="color: var(--warning);">
           {{ t('subsite.admin.dialogs.rejectTip') }}
         </p>
@@ -921,9 +946,34 @@
       </div>
       <template #footer>
         <button class="btn btn-secondary" @click="showReasonDialog = false">{{ t('subsite.common.cancel') }}</button>
-        <button class="btn btn-primary" :disabled="saving || !reasonText.trim()" @click="submitReasonAction">{{ t('subsite.common.confirm') }}</button>
+        <button
+          :class="reasonAction === 'close' ? 'btn btn-danger' : 'btn btn-primary'"
+          :disabled="saving || !reasonText.trim()"
+          @click="submitReasonAction"
+        >
+          {{ t('subsite.common.confirm') }}
+        </button>
       </template>
     </BaseDialog>
+
+    <ConfirmDialog
+      data-testid="batch-disable-groups-confirm"
+      :show="Boolean(pendingBatchDisableGroups)"
+      :title="t('subsite.admin.groups.batchDisableConfirmTitle')"
+      :message="
+        pendingBatchDisableGroups
+          ? t('subsite.admin.groups.batchDisableConfirmMessage', {
+              scope: pendingBatchDisableGroups.scopeLabel,
+              count: pendingBatchDisableGroups.targets.length,
+            })
+          : ''
+      "
+      :confirm-text="t('subsite.common.confirm')"
+      :cancel-text="t('subsite.common.cancel')"
+      :danger="true"
+      @confirm="confirmBatchDisableGroups"
+      @cancel="pendingBatchDisableGroups = null"
+    />
 
     <!-- Admin Thaw Commissions Dialog -->
     <BaseDialog
@@ -1022,6 +1072,7 @@ import { Plus, RefreshCw } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import UserEmailAutocomplete, { type UserEmailOption } from '@/components/common/UserEmailAutocomplete.vue'
 import * as adminUsersAPI from '@/api/admin/users'
@@ -1281,6 +1332,8 @@ const showReasonDialog = ref(false)
 const reasonAction = ref<'suspend' | 'close' | 'reject_app'>('suspend')
 const reasonTargetId = ref(0)
 const reasonText = ref('')
+const pendingBatchDisableGroups = ref<{ targets: EditableDistributableGroup[]; scopeLabel: string } | null>(null)
+const reasonTargetSubsite = computed(() => subsites.value.find(s => s.id === reasonTargetId.value) ?? null)
 
 const tabs = computed(() => [
   { id: 'subsites' as const, label: t('subsite.admin.tabs.subsites') },
@@ -1322,6 +1375,16 @@ function statusLabel(status: string): string {
     case 'revoked': return t('subsite.common.revoked')
     case 'approved': return t('subsite.common.approved')
     case 'rejected': return t('subsite.common.rejected')
+    default: return status
+  }
+}
+
+function certStatusLabel(status: string): string {
+  switch (status) {
+    case 'active': return t('subsite.common.active')
+    case 'pending_dns': return t('subsite.common.pendingDns')
+    case 'pending_cert': return t('subsite.workspace.domains.certPending')
+    case 'error': return t('subsite.workspace.domains.certError')
     default: return status
   }
 }
@@ -1492,6 +1555,18 @@ async function saveGroupDist(grp: EditableDistributableGroup): Promise<void> {
   } finally {
     saving.value = false
   }
+}
+
+function requestBatchDisableGroups(targets: EditableDistributableGroup[], scopeLabel: string): void {
+  if (!targets.length) return
+  pendingBatchDisableGroups.value = { targets: [...targets], scopeLabel }
+}
+
+async function confirmBatchDisableGroups(): Promise<void> {
+  const pending = pendingBatchDisableGroups.value
+  if (!pending) return
+  pendingBatchDisableGroups.value = null
+  await batchToggleGroups(pending.targets, false)
 }
 
 async function batchToggleGroups(targets: EditableDistributableGroup[], distributable: boolean): Promise<void> {

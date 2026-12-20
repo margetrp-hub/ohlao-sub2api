@@ -128,7 +128,7 @@
               <div v-if="checkout.plans.length === 0" class="pearl-checkout-empty"><Layers3 :size="26" /><p>{{ t('payment.noPlans') }}</p></div>
               <div v-else ref="planList" class="pearl-purchase-plans" tabindex="-1"><SubscriptionPlanCard v-for="plan in checkout.plans" :key="plan.id" :plan="plan" :active-subscriptions="activeSubscriptions" @select="selectPlan" /></div>
               <section v-if="activeSubscriptions.length" class="pearl-purchase-active">
-                <header class="pearl-checkout-section-heading"><h2>{{ t('payment.activeSubscription') }}</h2><a href="/subscriptions">{{ t('userSubscriptions.title') }}<ArrowUpRight :size="14" /></a></header>
+                <header class="pearl-checkout-section-heading"><h2>{{ t('payment.activeSubscription') }}</h2><RouterLink to="/subscriptions">{{ t('userSubscriptions.title') }}<ArrowUpRight :size="14" /></RouterLink></header>
                 <div v-for="sub in activeSubscriptions" :key="sub.id" class="pearl-purchase-active-row">
                   <div><strong>{{ sub.group?.name || t('payment.groupFallback', { id: sub.group_id }) }}</strong><span class="pearl-purchase-platform">{{ platformLabel(sub.group?.platform || '') }}</span>
                     <p>{{ t('payment.planCard.rate') }}: ×{{ sub.group?.rate_multiplier ?? 1 }}<span v-if="subscriptionHasPeakRate(sub)"> · {{ t('payment.planCard.peakRate') }}: {{ subscriptionPeakRateLabel(sub) }}</span><span v-if="sub.group?.daily_limit_usd == null && sub.group?.weekly_limit_usd == null && sub.group?.monthly_limit_usd == null"> · {{ t('payment.planCard.quota') }}: {{ t('payment.planCard.unlimited') }}</span></p>

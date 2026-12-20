@@ -1,5 +1,5 @@
 import { ArrowRight, CheckCircle2, Coins, Disc3, RefreshCw, Trophy, User } from "lucide";
-import { formatTokens, resolveCanvasThemePalette } from "../core/runtime";
+import { formatTokens, navigateHost, resolveCanvasThemePalette } from "../core/runtime";
 import type { AppState } from "../core/store";
 import type { RankingPeriod } from "../types";
 import {
@@ -47,6 +47,9 @@ export class RankingSidebar {
       state.selectedRank,
       state.rankingLoading,
       state.rankingError,
+      state.authRequired,
+      state.featureDisabled,
+      state.featureDisabledMessage,
       state.pointsLoading,
       state.bossHits,
       state.palette,
@@ -177,6 +180,11 @@ export class RankingSidebar {
       });
       this.mount.querySelector("[data-sidebar-checkin]")?.addEventListener("click", () => {
         const curState = this.latestState;
+        if (curState?.authRequired) {
+          navigateHost("/login");
+          return;
+        }
+        if (curState?.featureDisabled) return;
         const ptsObj = curState?.points;
         const canQuick = Boolean(
           ptsObj && !ptsObj.needsActivation && ptsObj.checkInEnabled && !ptsObj.checkedIn,
@@ -185,6 +193,12 @@ export class RankingSidebar {
           this.handlers.onQuickCheckin();
         } else {
           this.handlers.onOpenPoints();
+        }
+      });
+      this.mount.addEventListener("click", (evt) => {
+        const loginTrigger = (evt.target as HTMLElement | null)?.closest<HTMLElement>("[data-go-login]");
+        if (loginTrigger) {
+          navigateHost("/login");
         }
       });
       this.mount.querySelector("[data-open-wheel]")?.addEventListener("click", () => {
@@ -224,7 +238,20 @@ export class RankingSidebar {
 
     const syncSrcEl = this.mount.querySelector<HTMLElement>("[data-sync-source]");
     if (syncSrcEl) {
-      syncSrcEl.textContent = `Sub2API · ${state.rankingError ? "同步异常" : "已同步"}`;
+      const sourceBadge = syncSrcEl.closest<HTMLElement>(".source-loaded");
+      if (state.authRequired) {
+        syncSrcEl.textContent = "未登录";
+        sourceBadge?.classList.add("is-calm");
+      } else if (state.featureDisabled) {
+        syncSrcEl.textContent = "站点未开启";
+        sourceBadge?.classList.add("is-calm");
+      } else if (state.rankingError) {
+        syncSrcEl.textContent = "Sub2API · 同步异常";
+        sourceBadge?.classList.remove("is-calm");
+      } else {
+        syncSrcEl.textContent = "Sub2API · 已同步";
+        sourceBadge?.classList.remove("is-calm");
+      }
     }
 
     const syncCountEl = this.mount.querySelector<HTMLElement>("[data-board-sync]");
@@ -240,8 +267,22 @@ export class RankingSidebar {
 
     const errEl = this.mount.querySelector<HTMLElement>("[data-ranking-err]");
     if (errEl) {
-      errEl.hidden = !state.rankingError;
-      errEl.textContent = state.rankingError || "";
+      if (state.authRequired) {
+        errEl.hidden = false;
+        errEl.className = "sidebar-notice is-info";
+        errEl.innerHTML = `<span>登录后查看实时排位与个人积分</span><button type="button" class="sidebar-login-btn" data-go-login>前往登录</button>`;
+      } else if (state.featureDisabled) {
+        errEl.hidden = false;
+        errEl.className = "sidebar-notice is-info";
+        errEl.textContent = state.featureDisabledMessage || "当前站点暂未开启互动娱乐大厅";
+      } else if (state.rankingError) {
+        errEl.hidden = false;
+        errEl.className = "sidebar-notice is-warn";
+        errEl.textContent = state.rankingError;
+      } else {
+        errEl.hidden = true;
+        errEl.textContent = "";
+      }
     }
 
     const listEl = this.mount.querySelector<HTMLElement>("[data-board-list]");
@@ -279,6 +320,7 @@ export class RankingSidebar {
 
     const idEl = this.mount.querySelector<HTMLElement>("[data-board-identity]");
     if (idEl) {
+      const showLoginBtn = state.authRequired || !cur;
       idEl.innerHTML = `
         ${icon(User, 15)}
         <div>
@@ -288,10 +330,16 @@ export class RankingSidebar {
               ? cur.rank
                 ? `当前第 ${cur.rank} 名${cur.inTop ? " · TOP 10" : ""}`
                 : "暂未进入 TOP 10"
-              : "登录后实时同步排位"
+              : state.featureDisabled
+                ? "当前站点未开启大厅"
+                : "登录后实时同步排位与积分"
           }</span>
         </div>
-        <b>${cur ? formatTokens(cur.tokens) : "-"}</b>
+        ${
+          showLoginBtn && !state.featureDisabled
+            ? `<button type="button" class="identity-login-btn" data-go-login>前往登录</button>`
+            : `<b>${cur ? formatTokens(cur.tokens) : "-"}</b>`
+        }
       `;
     }
 
@@ -304,26 +352,37 @@ export class RankingSidebar {
       syncSlotCounter(counter, p?.balance ?? 0);
     }
 
-    const checkinLabel = !p || p.needsActivation
-      ? "开通积分"
-      : !p.checkInEnabled
-        ? "积分账本"
-        : p.checkedIn
-          ? "已签到"
-          : `签到 +${p.checkInPoints}`;
+    const checkinLabel = state.authRequired
+      ? "前往登录"
+      : state.featureDisabled
+        ? "未开启"
+        : !p
+          ? state.pointsLoading
+            ? "同步中"
+            : "积分账本"
+          : p.needsActivation === true
+            ? "开通积分"
+            : !p.checkInEnabled
+              ? "积分账本"
+              : p.checkedIn
+                ? "已签到"
+                : `签到 +${p.checkInPoints}`;
 
     const checkinBtn = this.mount.querySelector<HTMLButtonElement>("[data-sidebar-checkin]");
     if (checkinBtn) {
       checkinBtn.classList.toggle("is-done", Boolean(p?.checkedIn));
-      checkinBtn.disabled = Boolean(state.pointsLoading);
+      checkinBtn.disabled = Boolean(state.pointsLoading || state.featureDisabled);
       const labelSpan = checkinBtn.querySelector<HTMLElement>("[data-checkin-label]");
       if (labelSpan) labelSpan.textContent = checkinLabel;
     }
 
-    const wheelSub =
-      ls && ls.enabled && ls.available
-        ? `余 ${ls.remainingDraws} 次`
-        : "试玩 / 兑换";
+    const wheelSub = state.authRequired
+      ? "登录后解锁"
+      : state.featureDisabled
+        ? "站点未开启"
+        : ls && ls.enabled && ls.available
+          ? `余 ${ls.remainingDraws} 次`
+          : "试玩 / 兑换";
     const wheelSubEl = this.mount.querySelector<HTMLElement>("[data-wheel-sub]");
     if (wheelSubEl) wheelSubEl.textContent = wheelSub;
   }

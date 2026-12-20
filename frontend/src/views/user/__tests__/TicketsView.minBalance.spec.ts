@@ -155,4 +155,12 @@ describe('TicketsView minimum balance gate', () => {
     const btnUnlimited = wrapperUnlimited.findAll('button').find((b) => b.text().includes('提交工单'))
     expect(btnUnlimited?.attributes('disabled')).toBeUndefined()
   })
+
+  it('renders a concise missing-field hint next to the disabled submit button', async () => {
+    ticketMinBalanceRef.value = 0
+    userBalanceRef.value = 50
+    const wrapper = mountTicketsView()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="ticket-create-disabled-hint"]').text()).toContain('请先填写工单主题')
+  })
 })

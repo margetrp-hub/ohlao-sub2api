@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
+import { getActivePinia } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { Link2, Copy, RefreshCw, Coins, Unlink, Check, Sparkles } from '@lucide/vue'
 import {
@@ -14,13 +15,19 @@ import {
   type PointsAccount,
   type PointsIdentity,
   type PointsRedeemCatalog,
+  type PointsRedeemItem,
   type PointsRedeemResult,
 } from '@/api/points'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
+import { useSubscriptionStore } from '@/stores/subscriptions'
 const props = withDefaults(defineProps<{ userId?: number; embedded?: boolean }>(), { embedded: false })
 const emit = defineEmits<{ 'open-game': [] }>()
 const { locale } = useI18n()
 const appStore = useAppStore()
+const activePinia = getActivePinia()
+const authStore = activePinia ? useAuthStore() : null
+const subscriptionStore = activePinia ? useSubscriptionStore() : null
 const text = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const account = ref<PointsAccount | null>(null), bindings = ref<PointsIdentity[]>([])
 const catalog = ref<PointsRedeemCatalog | null>(null), redeemBusyId = ref<string>(''), lastRedeem = ref<PointsRedeemResult | null>(null)
@@ -86,12 +93,28 @@ async function redeemItem(itemId: string) {
     }
     if (res.kind === 'subscription_pass') {
       appStore.showSuccess(text(`兑换成功！已开通 ${res.groupName || ''} +${res.durationHours || 0} 小时`, `Redeemed ${res.groupName || ''} +${res.durationHours || 0}h`))
+      void subscriptionStore?.fetchActiveSubscriptions?.(true).catch(() => {})
     } else {
       appStore.showSuccess(text(`兑换成功！+$${res.rewardUsd.toFixed(2)} 已入账`, `Redeemed +$${res.rewardUsd.toFixed(2)}`))
     }
+    void authStore?.refreshUser?.().catch(() => {})
     void refresh()
   } catch (e) { if (alive && current === generation) error.value = message(e) }
   finally { if (alive && current === generation) redeemBusyId.value = '' }
+}
+function redeemDisabledReason(item: PointsRedeemItem): string {
+  if (!catalog.value?.redeemAvailable) return text('暂不可兑换', 'Temporarily unavailable')
+  if (catalog.value.redeemRemainingToday <= 0) return text('今日次数已用完', 'Daily limit reached')
+  if (!account.value || account.value.balance < item.cost_points) return text('积分不足', 'Insufficient points')
+  return ''
+}
+function redeemButtonTitle(item: PointsRedeemItem): string | undefined {
+  const reason = redeemDisabledReason(item)
+  if (!reason) return undefined
+  if (!account.value || account.value.balance < item.cost_points) {
+    return text(`需要 ${item.cost_points} 积分，当前可用 ${account.value?.balance ?? 0} 积分`, `Requires ${item.cost_points} pts (available: ${account.value?.balance ?? 0})`)
+  }
+  return reason
 }
 async function act(kind: 'register' | 'checkin' | 'code' | 'revoke') {
   if (busy.value || !props.userId) return
@@ -120,7 +143,7 @@ onBeforeUnmount(() => { alive = false; generation++ })
     <div class="points-grid">
       <div class="points-panel points-panel-balance" data-pearl-spotlight>
         <div class="points-balance"><div><small>{{ text('可用积分', 'Available points') }}</small><strong>{{ account ? account.balance.toLocaleString() : '—' }}</strong></div><button v-if="needsAccount" type="button" class="btn btn-primary" :disabled="busy" @click="act('register')">{{ text('开通积分', 'Open account') }}</button><button v-else-if="account" type="button" class="btn btn-secondary" :disabled="busy || account.checkedIn || !account.checkInEnabled" @click="act('checkin')"><Check v-if="account.checkedIn" :size="15" />{{ account.checkedIn ? text('今日已签到', 'Checked in') : account.checkInEnabled ? text('签到 +', 'Check in +') + account.checkInPoints : text('签到暂未开放', 'Check-in closed') }}</button></div>
-        <div class="points-balance-links"><button v-if="account" type="button" class="points-text" :aria-expanded="history" @click="history = !history">{{ text('积分明细', 'Points history') }}</button><button v-if="embedded" type="button" class="points-text points-game-link" @click="emit('open-game')">{{ text('前往幸运转盘抽奖 →', 'Go to Lucky Wheel →') }}</button><a v-else href="/activities?tab=game" class="points-text points-game-link">{{ text('前往幸运转盘抽奖 →', 'Go to Lucky Wheel →') }}</a></div>
+        <div class="points-balance-links"><button v-if="account" type="button" class="points-text" :aria-expanded="history" @click="history = !history">{{ text('积分明细', 'Points history') }}</button><button v-if="embedded" type="button" class="points-text points-game-link" @click="emit('open-game')">{{ text('前往幸运转盘抽奖 →', 'Go to Lucky Wheel →') }}</button><RouterLink v-else to="/activities?tab=game" class="points-text points-game-link">{{ text('前往幸运转盘抽奖 →', 'Go to Lucky Wheel →') }}</RouterLink></div>
         <div v-if="history && account" class="points-history"><p v-if="!account.entries.length" class="points-empty">{{ text('暂无积分记录', 'No entries yet') }}</p><ol v-else><li v-for="entry in account.entries" :key="entry.id"><div><span>{{ entryLabel(entry.type) }}</span><small>{{ new Date(entry.createdAt).toLocaleString() }}</small></div><strong>{{ entry.points > 0 ? '+' : '' }}{{ entry.points.toLocaleString() }}</strong></li></ol><nav><button type="button" :disabled="busy || account.offset === 0" @click="refresh(Math.max(0, account.offset - account.limit))">{{ text('上一页', 'Previous') }}</button><button type="button" :disabled="busy || !account.hasMore" @click="refresh(account.offset + account.limit)">{{ text('下一页', 'Next') }}</button></nav></div>
       </div>
       <div class="points-panel points-panel-bindings" data-pearl-spotlight>
@@ -140,7 +163,7 @@ onBeforeUnmount(() => { alive = false; generation++ })
       </div>
       <div v-if="lastRedeem && lastRedeem.kind === 'subscription_pass'" class="points-redeem-banner">
         <span>{{ text(`已解锁「${lastRedeem.groupName || ''}」至 ${lastRedeem.grantedExpiresAt ? new Date(lastRedeem.grantedExpiresAt).toLocaleString() : ''}`, `Unlocked ${lastRedeem.groupName || ''}`) }}</span>
-        <div class="points-redeem-links"><a href="/keys">{{ text('去绑定 API Key →', 'Bind API Key →') }}</a><a href="/subscriptions">{{ text('我的订阅 →', 'My subscriptions →') }}</a></div>
+        <div class="points-redeem-links"><RouterLink to="/keys">{{ text('去绑定 API Key →', 'Bind API Key →') }}</RouterLink><RouterLink to="/subscriptions">{{ text('我的订阅 →', 'My subscriptions →') }}</RouterLink></div>
       </div>
       <div class="points-redeem-grid">
         <div v-for="item in catalog.items" :key="item.id" class="points-redeem-item">
@@ -154,10 +177,11 @@ onBeforeUnmount(() => { alive = false; generation++ })
           <button
             type="button"
             class="btn btn-primary points-redeem-btn"
-            :disabled="busy || !!redeemBusyId || !catalog.redeemAvailable || catalog.redeemRemainingToday <= 0 || !account || account.balance < item.cost_points"
+            :title="redeemButtonTitle(item)"
+            :disabled="busy || !!redeemBusyId || Boolean(redeemDisabledReason(item))"
             @click="redeemItem(item.id)"
           >
-            {{ redeemBusyId === item.id ? text('兑换中…', 'Redeeming…') : text(`${item.cost_points} 积分兑换`, `${item.cost_points} pts`) }}
+            {{ redeemBusyId === item.id ? text('兑换中…', 'Redeeming…') : redeemDisabledReason(item) || text(`${item.cost_points} 积分兑换`, `${item.cost_points} pts`) }}
           </button>
         </div>
       </div>

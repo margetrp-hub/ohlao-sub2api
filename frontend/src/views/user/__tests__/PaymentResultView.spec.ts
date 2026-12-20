@@ -622,4 +622,26 @@ describe('PaymentResultView', () => {
     expect(wrapper.text()).toContain('payment.methods.alipay')
     expect(wrapper.text()).not.toContain('payment.methods.alipay_direct')
   })
+
+  it('renders connect-now as primary CTA for successful balance and subscription orders', async () => {
+    routeState.query = { resume_token: 'resume-bal' }
+    resolveOrderPublicByResumeToken.mockResolvedValueOnce({ data: orderFactory('COMPLETED') })
+    const w1 = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
+    await flushPromises()
+    const connectBtn1 = w1.get('[data-testid="result-connect-now"]')
+    expect(connectBtn1.classes()).toContain('btn-primary')
+    expect(w1.get('[data-testid="result-view-orders"]').classes()).toContain('btn-secondary')
+    await connectBtn1.trigger('click')
+    expect(routerPush).toHaveBeenCalledWith('/keys/connect')
+
+    routerPush.mockReset()
+    routeState.query = { resume_token: 'resume-sub' }
+    resolveOrderPublicByResumeToken.mockResolvedValueOnce({
+      data: { ...orderFactory('COMPLETED'), order_type: 'subscription' },
+    })
+    const w2 = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
+    await flushPromises()
+    await w2.get('[data-testid="result-connect-now"]').trigger('click')
+    expect(routerPush).toHaveBeenCalledWith('/keys?action=create')
+  })
 })

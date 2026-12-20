@@ -107,8 +107,11 @@ export function useDeskSessionSync({
     }
     if (localUpdated && localUpdated > remoteUpdated && hasMeaningfulSessionContent(localSession)) return;
     appliedRemoteSessionRef.current = remoteSessionMarker;
-    currentSessionRef.current = remoteSession;
-    applySessionSnapshot(remoteSession);
+    const effectiveRemoteSession = activeWorkspace === 'video' && remoteSession.mode !== 'video'
+      ? { ...remoteSession, mode: 'video' }
+      : remoteSession;
+    currentSessionRef.current = effectiveRemoteSession;
+    applySessionSnapshot(effectiveRemoteSession);
   }, [remoteSession]);
 
   useEffect(() => {

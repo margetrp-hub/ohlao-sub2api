@@ -56,7 +56,7 @@
         </div>
       </div>
     </div>
-    <template #footer><p>{{ t('auth.alreadyHaveAccount') }}<router-link to="/login">{{ t('auth.signIn') }}</router-link></p></template>
+    <template #footer><p>{{ t('auth.alreadyHaveAccount') }}<router-link :to="loginLinkTo">{{ t('auth.signIn') }}</router-link></p></template>
   </AuthLayout>
 </template>
 
@@ -107,6 +107,19 @@ const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
 const appStore = useAppStore()
+
+function resolveSafeRedirect(raw: unknown): string {
+  const val = Array.isArray(raw) ? raw[0] : raw
+  if (typeof val !== 'string') return ''
+  const trimmed = val.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return ''
+  return trimmed
+}
+
+const safeRedirect = computed(() => resolveSafeRedirect(route.query?.redirect))
+const loginLinkTo = computed(() =>
+  safeRedirect.value ? { path: '/login', query: { redirect: safeRedirect.value } } : '/login'
+)
 
 // ==================== State ====================
 
@@ -746,7 +759,8 @@ async function handleRegister(): Promise<void> {
           tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined,
           promo_code: formData.promo_code || undefined,
           invitation_code: formData.invitation_code || undefined,
-          ...(affCode ? { aff_code: affCode } : {})
+          ...(affCode ? { aff_code: affCode } : {}),
+          ...(safeRedirect.value ? { pending_redirect: safeRedirect.value } : {})
         })
       )
 
@@ -772,8 +786,8 @@ async function handleRegister(): Promise<void> {
     // Show success toast
     appStore.showSuccess(t('auth.accountCreatedSuccess', { siteName: siteName.value }))
 
-    // Redirect to dashboard
-    await router.push('/dashboard')
+    // Redirect to intended destination or dashboard
+    await router.push(safeRedirect.value || '/dashboard')
   } catch (error: unknown) {
     // Handle registration error
     errorMessage.value = buildRegistrationErrorMessage(error, t('auth.registrationFailed'))

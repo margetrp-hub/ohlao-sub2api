@@ -182,6 +182,7 @@
           :total-results="pagination.total"
           :selecting-all="selectingAllResults"
           :all-results-selected="allResultsSelected"
+          :has-active-filters="hasActiveAccountFilters"
           @delete="handleBulkDelete"
           @reset-status="handleBulkResetStatus"
           @refresh-token="handleBulkRefreshToken"
@@ -399,6 +400,14 @@
               @probe="handleProbeUpstreamBilling(row)"
             />
           </template>
+          <template #header-priority="{ column }">
+            <div class="flex items-center gap-1">
+              <span>{{ column.label }}</span>
+              <span @click.stop>
+                <HelpTooltip :content="t('admin.accounts.priorityColumnHint')" width-class="w-72" />
+              </span>
+            </div>
+          </template>
           <template #cell-priority="{ row }">
             <AccountPriorityCell
               :account="row"
@@ -521,6 +530,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted, toRaw, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -580,6 +590,7 @@ import { formatMultiplier } from '@/utils/formatters'
 import type { Account, AccountListItem, AccountPlatform, AccountSchedulerGroupScore, AccountType, AccountUsageInfo, Proxy as AccountProxy, AdminGroup, WindowStats, ClaudeModel, UpstreamBillingProbeSnapshot } from '@/types'
 
 const { t, locale } = useI18n()
+const route = useRoute()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const appStore = useAppStore()
 const authStore = useAuthStore()
@@ -1196,6 +1207,17 @@ if (
     todayStatsByAccountId.value = cachedTodayStats
   }
 }
+
+const hasActiveAccountFilters = computed(() =>
+  Boolean(
+    params.platform ||
+    params.type ||
+    params.status ||
+    params.privacy_mode ||
+    params.group ||
+    String(params.search || '').trim()
+  )
+)
 
 const resourceMetrics = computed<ResourceMetric[]>(() => [
   { label: '调度开启', value: accounts.value.filter(account => account.schedulable).length, icon: 'active', tone: 'success' },
@@ -2767,6 +2789,18 @@ onMounted(async () => {
       desktopViewportMediaQuery.addEventListener('change', desktopViewportListener)
     } else {
       desktopViewportMediaQuery.addListener(desktopViewportListener)
+    }
+  }
+
+  const routeQuery = route?.query
+  if (routeQuery) {
+    const rawSearch = Array.isArray(routeQuery.search) ? routeQuery.search[0] : routeQuery.search
+    if (typeof rawSearch === 'string' && rawSearch.trim()) {
+      params.search = rawSearch.trim()
+    }
+    const rawGroup = Array.isArray(routeQuery.group) ? routeQuery.group[0] : routeQuery.group
+    if (typeof rawGroup === 'string' && rawGroup.trim()) {
+      params.group = rawGroup.trim()
     }
   }
 

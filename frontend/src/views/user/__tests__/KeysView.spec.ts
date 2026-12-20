@@ -1112,11 +1112,25 @@ describe('user KeysView column settings', () => {
 
     it('rejects a stale or cross-platform group when creating a key', async () => {
       const wrapper = await openCreate()
+      await wrapper.get('#key-form-name').setValue('Cross-Platform Test Key')
       await chooseProvider(wrapper, 'openai')
       groupSelect(wrapper).vm.$emit('update:modelValue', 5)
       await wrapper.get('#key-form').trigger('submit')
       expect(keysAPI.create).not.toHaveBeenCalled()
       expect(showError).toHaveBeenCalledWith('请选择当前平台下的可用分组。')
+      wrapper.unmount()
+    })
+
+    it('switches back to the basic tab and shows error when submitting from limits tab with empty name', async () => {
+      const wrapper = await openCreate()
+      const tabs = wrapper.findAll('button[role="tab"]')
+      await tabs[1].trigger('click')
+      expect(tabs[1].attributes('aria-selected')).toBe('true')
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      expect(showError).toHaveBeenCalledWith('keys.nameRequired')
+      expect(tabs[0].attributes('aria-selected')).toBe('true')
       wrapper.unmount()
     })
 

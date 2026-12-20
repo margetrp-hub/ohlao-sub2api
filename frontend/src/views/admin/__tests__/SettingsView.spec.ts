@@ -36,6 +36,7 @@ const {
   adminSettingsFetch,
   showError,
   showSuccess,
+  showWarning,
 } = vi.hoisted(() => ({
   getSettings: vi.fn(),
   updateSettings: vi.fn(),
@@ -77,6 +78,7 @@ const {
   adminSettingsFetch: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
+  showWarning: vi.fn(),
 }));
 
 const localeRef = vi.hoisted(() => ({ value: "zh-CN" }));
@@ -124,7 +126,7 @@ vi.mock("@/stores", () => ({
   useAppStore: () => ({
     showError,
     showSuccess,
-    showWarning: vi.fn(),
+    showWarning,
     showInfo: vi.fn(),
     fetchPublicSettings,
   }),
@@ -2161,5 +2163,42 @@ describe("admin SettingsView platform quota matrix", () => {
     const quotas = payload["default_platform_quotas"] as Record<string, Record<string, unknown>>;
     // 不管输入是什么，提交值应为 null（而非 "" 或 NaN）
     expect(quotas["anthropic"]?.["daily"]).toBe(null);
+  });
+
+  it("独立保存卡片渲染标记，并在存在未保存独立卡片时于底部保存浮标给出提示且支持快速搜索筛选", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+
+    // 9 张独立保存卡片均带有「独立保存」徽标
+    expect(wrapper.findAll('[data-testid="independent-save-badge"]').length).toBe(9);
+    expect(wrapper.find('[data-testid="independent-dirty-dock-warning"]').exists()).toBe(false);
+
+    // 切到网关服务并修改上游账单探测间隔（不点卡片独立保存）
+    await wrapper.get("#settings-tab-gateway").trigger("click");
+    const intervalInput = wrapper.get('[data-testid="upstream-billing-probe-interval"]');
+    await intervalInput.setValue("45");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="independent-dirty-dock-warning"]').exists()).toBe(true);
+
+    // 点击底部主保存按钮时，应提醒存在未独立保存的卡片
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(showWarning).toHaveBeenCalledWith(
+      "admin.settings.savedWithIndependentDirtyWarning",
+      6000,
+    );
+
+    // 独立保存该卡片后，未保存警告自动消失
+    await wrapper.get('[data-testid="upstream-billing-probe-save"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="independent-dirty-dock-warning"]').exists()).toBe(false);
+
+    // 顶部快速搜索应能跨标签过滤并列出匹配卡片，同时自动切换到匹配标签
+    const searchInput = wrapper.get('[data-testid="settings-quick-search-input"]');
+    await searchInput.setValue("emailTabDisabledTitle");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="settings-quick-search-results"]').exists()).toBe(true);
+    expect(wrapper.get("#settings-tab-email").attributes("aria-selected")).toBe("true");
   });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Clock, Redo2, X } from 'lucide-react';
+import { isInsufficientBalanceError, navigateStudioHost } from '../util/hostBridge.js';
 
 function useActiveElapsedNow(active, externalNow) {
   const [localNow, setLocalNow] = useState(() => Date.now());
@@ -166,6 +167,7 @@ export function GenerationTimingPanel({ timing, t = (key, fallback) => fallback 
 export function ComposerLiveStatus({
   progress,
   status,
+  lastError = null,
   message,
   timing,
   modelLabel,
@@ -215,6 +217,7 @@ export function ComposerLiveStatus({
           ? t('composer.liveFailedHint', 'This generation did not return a usable result')
           : t('composer.liveIdleHint', 'Waiting for the next generation');
   const showErrorDetail = Boolean((isFailed || isReview) && message);
+  const showRechargeCta = Boolean(isFailed && isInsufficientBalanceError(lastError, message));
   return (
     <div className={`composerLiveStatus ${status} ${activeWaiting ? 'isRunning' : ''} ${slowWaiting ? 'isSlowWaiting' : ''} ${isReview ? 'needsReview' : ''}`} aria-live="polite">
       <div className="composerLiveMain">
@@ -256,10 +259,21 @@ export function ComposerLiveStatus({
             <span>{t('composer.stopWaiting', 'Stop waiting')}</span>
           </button>
         ) : isFailed || isReview ? (
-          <button type="button" className="composerRetryAction" onClick={onRetry}>
-            <Redo2 size={14} />
-            <span>{isReview ? t('composer.confirmRegenerate', '确认重新生成') : t('composer.regenerate', '重新生成')}</span>
-          </button>
+          <>
+            {showRechargeCta ? (
+              <button
+                type="button"
+                className="studioRecoveryCta"
+                onClick={() => navigateStudioHost('/purchase')}
+              >
+                {t('errors.goRecharge', '去充值余额')}
+              </button>
+            ) : null}
+            <button type="button" className="composerRetryAction" onClick={onRetry}>
+              <Redo2 size={14} />
+              <span>{isReview ? t('composer.confirmRegenerate', '确认重新生成') : t('composer.regenerate', '重新生成')}</span>
+            </button>
+          </>
         ) : null}
       </div>
     </div>

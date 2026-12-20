@@ -54,6 +54,7 @@ export function buildCreationDeskProps({
       modelsStatus: providerState.modelsStatus,
       usageSummary: providerState.usageSummary ?? null,
       isAuthenticated: Boolean(providerState.isAuthenticated),
+      gatewayKeyMissing: Boolean(providerState.gatewayKeyMissing),
       canClientGenerationFallback: Boolean(providerState.canClientGenerationFallback)
     },
     onboardingState: {

@@ -196,12 +196,13 @@
                     >
                       {{ t('tickets.workspace.alreadyEscalated') }}
                     </span>
-                    <span
+                    <RouterLink
                       v-if="activeSubsiteTicket.related_order_no"
-                      class="rounded bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[11px] text-[var(--text)]"
+                      :to="{ path: '/subsite-admin/finance', query: { tab: 'orders', search: activeSubsiteTicket.related_order_no } }"
+                      class="rounded bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[11px] text-[var(--accent)] underline decoration-dotted underline-offset-2 transition hover:bg-[var(--accent-soft)]"
                     >
                       {{ t('payment.orders.orderNo') }}: {{ activeSubsiteTicket.related_order_no }}
-                    </span>
+                    </RouterLink>
                   </div>
                   <h4 class="mt-1 text-base font-semibold text-[var(--text)]">{{ activeSubsiteTicket.subject }}</h4>
                 </div>

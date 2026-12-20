@@ -19,7 +19,7 @@
         v-if="collapsed"
         type="button"
         class="ai-troupe-collapsed-pill"
-        :class="{ 'is-compact': isCompactPage(route?.path) }"
+        :class="{ 'is-compact': isCompactDock }"
         :aria-label="`呼出 ${currentPersona.name}`"
         :title="`呼出 ${currentPersona.name}（可拖动位置）`"
         @pointerdown="startDrag"
@@ -368,11 +368,18 @@ const videoRef = ref<HTMLVideoElement | null>(null)
 const theaterVideoRef = ref<HTMLVideoElement | null>(null)
 
 const selectedId = ref<AITroupeMemberId>(loadSavedMember())
+const isAuthPage = (path?: string) => /^\/(?:login|register|forgot-password|reset-password|email-verify)\/?$/.test(path ?? '')
 const isCompactPage = (path?: string) => /^\/(?:monitor(?:\/cards)?|profile|admin\/(?:users|orders))\/?$/.test(path ?? '')
-const isPublicReadingPage = (path?: string) => isCompactPage(path) || /^\/(?:home|docs|catalog|image|video)?\/?$/.test(path ?? '')
-const collapsed = ref<boolean>(isPublicReadingPage(route?.path) || loadSavedCollapsed())
+const isPublicReadingPage = (path?: string) =>
+  isCompactPage(path) ||
+  isAuthPage(path) ||
+  /^\/(?:home|docs|catalog|model-plaza|image|video)?\/?$/.test(path ?? '')
+const isMobileViewport = () => typeof window !== 'undefined' && window.innerWidth <= 640
+const mobileViewport = ref<boolean>(isMobileViewport())
+const isCompactDock = computed(() => isCompactPage(route?.path) || isAuthPage(route?.path) || mobileViewport.value)
+const collapsed = ref<boolean>(isPublicReadingPage(route?.path) || mobileViewport.value || loadSavedCollapsed())
 watch(() => route?.path, (path, previous) => {
-  if (isPublicReadingPage(path)) collapsed.value = true
+  if (isPublicReadingPage(path) || mobileViewport.value) collapsed.value = true
   else if (isPublicReadingPage(previous)) collapsed.value = loadSavedCollapsed()
 })
 const unlockedSecretIds = ref<Set<AITroupeMemberId>>(loadSavedUnlocked())
@@ -388,10 +395,7 @@ watch(selectedId, () => {
 })
 const authVideoDelayPassed = ref(false)
 let authVideoDelayTimer: ReturnType<typeof setTimeout> | null = null
-const isAuthVideoRoute = computed(() => {
-  const p = route?.path || ''
-  return p === '/login' || p === '/register' || p === '/forgot-password' || p === '/reset-password'
-})
+const isAuthVideoRoute = computed(() => isAuthPage(route?.path))
 // 登录/注册页自带主视觉视频，延迟 1.2s 再启动看板娘循环视频避免双视频抢占首帧解码（静态立绘 50ms 瞬显）
 const videoAllowed = computed(() => !isAuthVideoRoute.value || authVideoDelayPassed.value)
 const clickBounce = ref(false)
@@ -493,6 +497,12 @@ const cloudWrapStyle = computed(() => {
 
 const dockStyle = computed(() => {
   if (!position.value) {
+    if (mobileViewport.value && isAuthPage(route?.path)) {
+      return {
+        right: '12px',
+        bottom: 'max(12px, env(safe-area-inset-bottom))',
+      }
+    }
     return {
       right: `${EDGE_MARGIN_PX + 6}px`,
       bottom: `${EDGE_MARGIN_PX + 6}px`,
@@ -936,6 +946,11 @@ function updateDockClearance() {
 watch(position, updateDockClearance, { flush: 'post' })
 
 function handleWindowResize() {
+  const wasMobile = mobileViewport.value
+  mobileViewport.value = isMobileViewport()
+  if (!wasMobile && mobileViewport.value) {
+    collapsed.value = true
+  }
   clampPositionToViewport()
   updateDockClearance()
 }

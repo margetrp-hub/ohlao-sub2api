@@ -128,7 +128,30 @@
       </div>
     </BaseDialog>
 
-    <AdminRefundDialog :show="showRefundDialog" :order="selectedOrder" :submitting="refundSubmitting" :require-force="refundRequireForce" :warning="refundWarning" @confirm="handleRefund" @cancel="closeRefundDialog" />
+    <AdminRefundDialog :show="showRefundDialog" :order="selectedOrder" :user-balance="refundUserBalance" :submitting="refundSubmitting" :require-force="refundRequireForce" :warning="refundWarning" @confirm="handleRefund" @cancel="closeRefundDialog" />
+
+    <ConfirmDialog
+      data-testid="cancel-order-confirm"
+      :show="Boolean(pendingCancelOrder)"
+      :title="t('admin.orders.cancelConfirmTitle')"
+      :message="pendingCancelOrder ? t('admin.orders.cancelConfirmMessage', { id: pendingCancelOrder.id, orderNo: pendingCancelOrder.out_trade_no }) : ''"
+      :confirm-text="t('payment.orders.cancel')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      @confirm="confirmCancelOrder"
+      @cancel="pendingCancelOrder = null"
+    />
+
+    <ConfirmDialog
+      data-testid="retry-order-confirm"
+      :show="Boolean(pendingRetryOrder)"
+      :title="t('admin.orders.retryConfirmTitle')"
+      :message="pendingRetryOrder ? t('admin.orders.retryConfirmMessage', { id: pendingRetryOrder.id, orderNo: pendingRetryOrder.out_trade_no, amount: `${creditedAmountSymbol}${pendingRetryOrder.amount.toFixed(2)}` }) : ''"
+      :confirm-text="t('payment.admin.retry')"
+      :cancel-text="t('common.cancel')"
+      @confirm="confirmRetryOrder"
+      @cancel="pendingRetryOrder = null"
+    />
 
     <!-- Reject Refund Request Dialog -->
     <BaseDialog :show="showRejectRefundDialog" :title="t('payment.admin.rejectRefundTitle')" @close="showRejectRefundDialog = false">
@@ -164,6 +187,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { adminPaymentAPI } from '@/api/admin/payment'
+import { adminAPI } from '@/api/admin'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { formatOrderDateTime } from '@/components/payment/orderUtils'
 import type { PaymentOrder } from '@/types/payment'
@@ -172,6 +196,7 @@ import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import '@/ui/pearl/components/account/admin-pages.css'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import AdminRefundDialog from '@/components/admin/payment/AdminRefundDialog.vue'
@@ -204,6 +229,10 @@ const showRefundDialog = ref(false)
 const showRejectRefundDialog = ref(false)
 const rejectRefundReason = ref('')
 const refundSubmitting = ref(false)
+const refundUserBalance = ref<number | null>(null)
+let refundBalanceReqSeq = 0
+const pendingCancelOrder = ref<PaymentOrder | null>(null)
+const pendingRetryOrder = ref<PaymentOrder | null>(null)
 const refundRequireForce = ref(false)
 const refundWarning = ref('')
 const refundQueryingIds = ref(new Set<number>())
@@ -308,25 +337,52 @@ async function showOrderDetail(order: PaymentOrder) {
   } catch (_err: unknown) { /* keep cached order data */ }
 }
 
-async function handleCancelOrder(order: PaymentOrder) {
+function handleCancelOrder(order: PaymentOrder) {
+  pendingCancelOrder.value = order
+}
+
+async function confirmCancelOrder() {
+  const order = pendingCancelOrder.value
+  if (!order) return
+  pendingCancelOrder.value = null
   try { await adminPaymentAPI.cancelOrder(order.id); appStore.showSuccess(t('payment.admin.orderCancelled')); loadOrders() }
   catch (err: unknown) { appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
 }
 
-async function handleRetryOrder(order: PaymentOrder) {
+function handleRetryOrder(order: PaymentOrder) {
+  pendingRetryOrder.value = order
+}
+
+async function confirmRetryOrder() {
+  const order = pendingRetryOrder.value
+  if (!order) return
+  pendingRetryOrder.value = null
   try { await adminPaymentAPI.retryRecharge(order.id); appStore.showSuccess(t('payment.admin.retrySuccess')); loadOrders() }
   catch (err: unknown) { appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))) }
 }
 
-function openRefundDialog(order: PaymentOrder) {
+async function openRefundDialog(order: PaymentOrder) {
   selectedOrder.value = order
+  refundUserBalance.value = null
   refundRequireForce.value = false
   refundWarning.value = ''
   showRefundDialog.value = true
+  const seq = ++refundBalanceReqSeq
+  if (!order.user_id) return
+  try {
+    const user = await adminAPI.users.getById(order.user_id)
+    if (seq !== refundBalanceReqSeq || !showRefundDialog.value || selectedOrder.value?.id !== order.id) return
+    const bal = Number(user?.balance)
+    refundUserBalance.value = Number.isFinite(bal) ? bal : null
+  } catch {
+    // Graceful fallback: keep userBalance null if user lookup fails
+  }
 }
 
 function closeRefundDialog() {
+  refundBalanceReqSeq += 1
   showRefundDialog.value = false
+  refundUserBalance.value = null
   refundRequireForce.value = false
   refundWarning.value = ''
 }

@@ -78,7 +78,9 @@ export function useCreationDeskState({
   const restoredSession = sessionSnapshot || currentSessionRef.current;
   const sessionCreatedAtRef = useRef(restoredSession?.createdAt || new Date().toISOString());
   const initialParameters = restoredSession?.parameters || draftRef.current || {};
-  const restoredMode = restoredSession?.mode || (activeWorkspace === 'video' ? 'video' : 'image');
+  const restoredMode = activeWorkspace === 'video'
+    ? 'video'
+    : (restoredSession?.mode && restoredSession.mode !== 'video' ? restoredSession.mode : 'image');
   const generationRef = useRef({ id: 0, controller: null });
   const batchTaskResultsRef = useRef(new Map());
   const maskEditorRef = useRef(null);
@@ -129,6 +131,7 @@ export function useCreationDeskState({
     || (Array.isArray(restoredSession?.canvasNodes) && restoredSession.canvasNodes.length)
   );
   const [status, setStatus] = useState(restoredWasGenerating ? restoredHasServerJob ? 'loading' : 'error' : 'idle');
+  const [lastError, setLastError] = useState(null);
   const [message, setMessage] = useState(restoredWasGenerating
     ? restoredHasServerJob
       ? t('statusMessages.restoredServerSync', '检测到服务端仍有生成任务，正在继续同步状态；刷新页面不会丢失队列。')
@@ -400,7 +403,7 @@ export function useCreationDeskState({
     videoFps, setVideoFps, videoMotion, setVideoMotion, videoStyle, setVideoStyle,
     videoQuality, setVideoQuality, negativePrompt, setNegativePrompt,
     videoReferenceFiles, setVideoReferenceFiles, videoReferencePreviews, setVideoReferencePreviews,
-    status, setStatus, message, setMessage, results, setResults, videoResults, setVideoResults,
+    status, setStatus, lastError, setLastError, message, setMessage, results, setResults, videoResults, setVideoResults,
     resultBatchMeta, setResultBatchMeta, videoTask, setVideoTask, previewImage, setPreviewImage,
     previewVideo, setPreviewVideo, progress, setProgress, timing, setTiming,
     composerNow, promptSuggestion, setPromptSuggestion, assistantMessages, setAssistantMessages,

@@ -194,6 +194,8 @@ export interface SubsiteCommissionLedgerItem {
   billed_amount: number
   platform_cost: number
   spread_amount: number
+  reversed_amount?: number
+  absorbed_amount?: number
   status: string
   thaw_at?: string | null
   thawed_at?: string | null

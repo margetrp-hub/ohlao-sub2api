@@ -2,7 +2,7 @@ import { apiClient } from './client'
 
 export type TeamStatus = 'pending' | 'active' | 'suspended' | 'closed'
 export type TeamRole = 'owner' | 'admin' | 'member'
-export type TeamMemberStatus = 'active' | 'disabled'
+export type TeamMemberStatus = 'active' | 'invited' | 'disabled'
 export type TeamUsagePeriod = 'today' | 'month' | '30d'
 
 export interface EnterpriseTeam {
@@ -44,6 +44,17 @@ export interface EnterpriseTeamMember {
   key_count: number
   joined_at: string
   updated_at: string
+}
+
+export interface EnterpriseTeamInvitation {
+  team_id: number
+  team_name: string
+  owner_email?: string
+  role: TeamRole | string
+  daily_quota: number
+  monthly_quota: number
+  note?: string
+  invited_at: string
 }
 
 export interface EnterpriseTeamKey {
@@ -147,6 +158,20 @@ export async function listMyTeams(): Promise<EnterpriseTeam[]> {
   return data?.items || []
 }
 
+export async function listMyInvitations(): Promise<EnterpriseTeamInvitation[]> {
+  const { data } = await apiClient.get<{ items: EnterpriseTeamInvitation[] }>('/teams/invitations')
+  return data?.items || []
+}
+
+export async function acceptInvitation(teamId: number): Promise<EnterpriseTeam> {
+  const { data } = await apiClient.post<EnterpriseTeam>(`/teams/${teamId}/invitations/accept`)
+  return data
+}
+
+export async function declineInvitation(teamId: number): Promise<void> {
+  await apiClient.post(`/teams/${teamId}/invitations/decline`)
+}
+
 export async function getTeamWorkspace(
   teamId: number,
   period: TeamUsagePeriod = 'month',
@@ -231,6 +256,9 @@ export const teamsAPI = {
   submitApplication,
   joinByInviteCode,
   listMyTeams,
+  listMyInvitations,
+  acceptInvitation,
+  declineInvitation,
   getTeamWorkspace,
   updateTeamSettings,
   regenerateInviteCode,

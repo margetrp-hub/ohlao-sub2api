@@ -718,6 +718,13 @@
           </button>
         </template>
         <template v-else>
+          <span
+            v-if="createDisabledReason"
+            data-testid="ticket-create-disabled-hint"
+            class="mr-auto text-xs text-[var(--muted)]"
+          >
+            {{ createDisabledReason }}
+          </span>
           <button class="btn btn-secondary" @click="showCreateModal = false">
             {{ t('tickets.common.cancel') }}
           </button>
@@ -949,6 +956,25 @@ const canSubmitCreate = computed(() => {
     return false
   }
   return invoiceForm.order_ids.length > 0
+})
+
+const createDisabledReason = computed(() => {
+  if (submitting.value || isBelowMinBalance.value) return ''
+  if (createForm.category !== 'invoice') {
+    if (!createForm.subject.trim()) return t('tickets.user.submitHintMissingSubject')
+    if (!createForm.body.trim()) return t('tickets.user.submitHintMissingBody')
+    return ''
+  }
+  if (invoiceForm.order_ids.length === 0) return t('tickets.invoice.submitHintMissingOrders')
+  if (!invoiceForm.title.trim()) return t('tickets.invoice.submitHintMissingTitle')
+  if (!invoiceForm.receive_email.trim() || !invoiceForm.receive_email.includes('@')) {
+    return t('tickets.invoice.submitHintInvalidEmail')
+  }
+  if (invoiceForm.invoice_type !== 'personal_normal' && !invoiceForm.tax_id.trim()) {
+    return t('tickets.invoice.submitHintMissingTaxId')
+  }
+  if (invoiceFeeInvalid.value) return t('tickets.invoice.feeAmountInvalid')
+  return ''
 })
 
 function orderTypeLabel(raw: string): string {

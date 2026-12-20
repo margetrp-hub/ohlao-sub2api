@@ -7,7 +7,11 @@ const mocks = vi.hoisted(() => ({ authorize: vi.fn(), auth: {} as any, app: {} a
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => mocks.app }))
 vi.mock('@/stores/adminSettings', () => ({ useAdminSettingsStore: () => ({ customMenuItems: [] }) }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 'studio' } }) }))
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 'studio' }, query: {} }), useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-i18n', () => ({
+  createI18n: () => ({ global: { t: (k: string) => k, locale: { value: 'zh' } } }),
+  useI18n: () => ({ locale: { value: 'zh' }, t: (k: string) => k }),
+}))
 vi.mock('@/theme/workspace-navigation', () => ({ customWorkspace: () => 'creation', isEmbeddedGameMenu: () => false }))
 vi.mock('../../../lib/authorizedApplication', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../lib/authorizedApplication')>()
@@ -33,7 +37,7 @@ beforeEach(() => {
     PearlGameView: true,
   } } })
 })
-afterEach(() => { wrapper.unmount(); vi.restoreAllMocks() })
+afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks() })
 
 describe('Studio frame lifecycle', () => {
   it('authorizes the bundled Studio on the active Sub origin', () => {

@@ -116,7 +116,8 @@
         />
         <input
           :value="search"
-          type="text"
+          data-search-input
+          type="search"
           :placeholder="t('modelPlaza.filters.searchPlaceholder')"
           class="input rounded-lg py-1.5 pl-9 pr-8 text-xs"
           @input="$emit('update:search', ($event.target as HTMLInputElement).value)"
@@ -205,7 +206,7 @@ function rateEnabled(r: number): boolean {
 function chipClass(active: boolean): string {
   return active
     ? 'bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-sm shadow-primary-500/30'
-    : 'bg-white text-gray-600 ring-1 ring-inset ring-gray-200 enabled:hover:bg-gray-50 enabled:hover:text-gray-900 enabled:hover:ring-gray-300 dark:bg-dark-800/60 dark:text-dark-300 dark:ring-dark-700 dark:enabled:hover:bg-dark-800 dark:enabled:hover:text-white'
+    : 'chip-neutral'
 }
 </script>
 
@@ -262,6 +263,17 @@ function chipClass(active: boolean): string {
 }
 /* 平台/分组 chip 的配色统一从 --chip-accent(平台主色)派生,新增平台无需扩展样式。
    激活态与非激活态在模板上互斥挂载,避免选择器优先级互相覆盖。 */
+.chip-neutral {
+  background: var(--theme-surface-soft, var(--surface-soft));
+  color: var(--theme-text-secondary, var(--muted));
+  box-shadow: inset 0 0 0 1px var(--theme-border, var(--border));
+}
+
+.chip-neutral:not(:disabled):hover {
+  background: color-mix(in srgb, var(--theme-surface-soft, var(--surface-soft)) 65%, var(--theme-surface, var(--surface)));
+  color: var(--theme-text, var(--text));
+}
+
 .chip-tinted {
   color: var(--chip-accent);
   color: color-mix(in srgb, var(--chip-accent) 78%, black);

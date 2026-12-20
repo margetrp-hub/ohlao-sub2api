@@ -815,6 +815,45 @@ html[data-embedded="1"] .playfield-header {
   font-size: 11px;
 }
 
+.sidebar-notice.is-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-color: var(--hlm-border);
+  background: var(--hlm-surface-muted);
+  color: var(--hlm-text-muted);
+}
+
+.sidebar-login-btn,
+.identity-login-btn {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--hlm-primary);
+  background: var(--hlm-primary);
+  color: var(--hlm-primary-fg);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.source-loaded.is-calm {
+  color: var(--hlm-text-muted);
+}
+
+.source-loaded.is-calm i {
+  background: var(--hlm-text-muted);
+  box-shadow: none;
+}
+
+.lottery-badge.is-auth {
+  border-color: var(--hlm-border);
+  background: var(--hlm-surface-muted);
+  color: var(--hlm-text-muted);
+}
+
 .board-list {
   list-style: none;
   min-height: 0;
@@ -2343,6 +2382,7 @@ kbd {
 
 .activation-card,
 .balance-hero,
+.redeem-summary-card,
 .rebate-card {
   padding: 14px;
   border-radius: 14px;

@@ -108,7 +108,7 @@ describe('Pearl auth business recovery', () => {
       await wrapper.get('form').trigger('submit')
       await flushPromises()
       expect(action).toHaveBeenCalledOnce()
-      if (name === 'register') expect(state.push).toHaveBeenCalledWith('/dashboard')
+      if (name === 'register') expect(state.push).toHaveBeenCalledWith('/usage?period=24h')
       else expect(wrapper.find('.pearl-auth-success').exists()).toBe(true)
     })
 

@@ -190,6 +190,13 @@ watch(validationToastMessage, (value, previousValue) => {
 
 // ==================== Lifecycle ====================
 
+function resolveSafeRedirect(raw: unknown): string {
+  if (typeof raw !== 'string') return ''
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return ''
+  return trimmed
+}
+
 onMounted(async () => {
   const activePendingSession = authStore.pendingAuthSession as PendingAuthSessionSummary | null
 
@@ -209,7 +216,7 @@ onMounted(async () => {
       pendingAuthToken.value = registerData.pending_auth_token || activePendingSession?.token || ''
       pendingAuthTokenField.value = registerData.pending_auth_token_field || activePendingSession?.token_field || 'pending_auth_token'
       pendingProvider.value = registerData.pending_provider || activePendingSession?.provider || ''
-      pendingRedirect.value = registerData.pending_redirect || activePendingSession?.redirect || ''
+      pendingRedirect.value = resolveSafeRedirect(registerData.pending_redirect || activePendingSession?.redirect)
       pendingAdoptionDecision.value = registerData.pending_adoption_decision
         ? {
             adoptDisplayName: registerData.pending_adoption_decision.adopt_display_name === true,
@@ -224,7 +231,7 @@ onMounted(async () => {
     pendingAuthToken.value = activePendingSession.token
     pendingAuthTokenField.value = activePendingSession.token_field
     pendingProvider.value = activePendingSession.provider
-    pendingRedirect.value = activePendingSession.redirect || ''
+    pendingRedirect.value = resolveSafeRedirect(activePendingSession.redirect)
   }
 
   // Load public settings
@@ -626,8 +633,8 @@ async function handleVerify(): Promise<void> {
     // Show success toast
     appStore.showSuccess(t('auth.accountCreatedSuccess', { siteName: siteName.value }))
 
-    // Redirect to dashboard
-    await router.push(pendingRedirect.value || '/dashboard')
+    // Redirect to intended destination or dashboard
+    await router.push(resolveSafeRedirect(pendingRedirect.value) || '/dashboard')
   } catch (error: unknown) {
     const code = extractApiErrorCode(error)
     if (code === 'EMAIL_EXISTS' || code === 'SUBSITE_EMAIL_OCCUPIED') {
@@ -647,18 +654,20 @@ async function handleVerify(): Promise<void> {
 }
 
 function handleBack(): void {
+  const redirect = resolveSafeRedirect(pendingRedirect.value)
   // Clear session data
   sessionStorage.removeItem('register_data')
   authStore.clearPendingRegistrationPassword?.()
 
   // Go back to registration
-  router.push('/register')
+  router.push(redirect ? { path: '/register', query: { redirect } } : '/register')
 }
 
 function handleGoLogin(): void {
+  const redirect = resolveSafeRedirect(pendingRedirect.value)
   sessionStorage.removeItem('register_data')
   authStore.clearPendingRegistrationPassword?.()
-  router.push('/login')
+  router.push(redirect ? { path: '/login', query: { redirect } } : '/login')
 }
 
 function buildEmailSuffixNotAllowedMessage(): string {

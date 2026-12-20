@@ -106,7 +106,13 @@ export async function setLocale(locale: string, scope: LocaleScope = 'full'): Pr
 
   await loadLocaleMessages(locale, scope)
   i18n.global.locale.value = locale
-  localStorage.setItem(LOCALE_KEY, locale)
+  try {
+    localStorage.setItem(LOCALE_KEY, locale)
+    localStorage.setItem('ohlao-language', locale)
+    localStorage.setItem('image-sub2api-studio-language', locale === 'en' ? 'en' : 'zh-CN')
+  } catch {
+    // Ignore storage write restrictions.
+  }
   document.documentElement.setAttribute('lang', locale)
 }
 

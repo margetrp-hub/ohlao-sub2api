@@ -730,6 +730,7 @@ export default {
       useDepositWithdrawButtons: '请使用充值/退款按钮调整余额',
       // 余额变动记录
       balanceHistory: '充值记录',
+      viewUsage: '查看用量',
       balanceHistoryTip: '点击查看充值记录',
       viewRechargeOrders: '查看该用户充值订单',
       columnAlwaysVisible: '该列固定显示，不可隐藏',
@@ -868,9 +869,16 @@ export default {
       sortOrderHint: '拖拽分组调整显示顺序，排在前面的分组会优先显示',
       sortOrderUpdated: '排序已更新',
       failedToUpdateSortOrder: '更新排序失败',
-      deleteConfirm: "确定要删除分组 '{name}' 吗？所有关联的 API 密钥将不再属于任何分组。",
+      deleteConfirm: "确定要删除分组 '{name}' 吗？当前绑定 {count} 个账号，所有关联的 API 密钥将不再属于任何分组。",
       deleteConfirmSubscription:
-        "确定要删除订阅分组 '{name}' 吗？此操作会让所有绑定此订阅的用户的 API Key 失效，并删除所有相关的订阅记录。此操作无法撤销。",
+        "确定要删除订阅分组 '{name}' 吗？当前绑定 {count} 个账号，此操作会让所有绑定此订阅的用户的 API Key 失效，并删除所有相关的订阅记录。此操作无法撤销。",
+      editImpact: {
+        title: '高风险变更影响预览',
+        accountCountNote: '当前分组绑定了 {count} 个账号，变更将在保存后立即生效。',
+        exclusiveChanged: '可见性/专属状态变更（{from} → {to}）：可能影响未单独授权用户的调度与分组可见性。',
+        statusChanged: '分组状态变更（{from} → {to}）：停用后绑定该分组的请求与分站分发将立即受阻。',
+        rateMultiplierChanged: '费率倍数变更（{from}x → {to}x）：将立即影响下游用户计费与分站基准底价/溢价核算。'
+      },
       columns: {
         name: '名称',
         id: 'ID',

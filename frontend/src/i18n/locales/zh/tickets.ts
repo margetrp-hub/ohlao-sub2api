@@ -30,6 +30,8 @@ export default {
       createSuccess: '工单已提交，受理后将通过邮件同步回复动态',
       replySuccess: '回复已发送',
       closeSuccess: '工单已关闭',
+      submitHintMissingSubject: '请先填写工单主题',
+      submitHintMissingBody: '请先填写问题描述',
     },
     admin: {
       title: '工单管理',
@@ -192,6 +194,10 @@ export default {
       profileSavedSuccess: '常用开票抬头已保存',
       profileDeletedSuccess: '常用开票抬头已删除',
       profileNeedTitleEmail: '请先填写发票抬头与接收邮箱（企业发票需填写税号）',
+      submitHintMissingOrders: '请至少选择 1 笔可开票订单',
+      submitHintMissingTitle: '请先填写发票抬头',
+      submitHintInvalidEmail: '请填写有效的电子发票接收邮箱',
+      submitHintMissingTaxId: '企业发票需填写纳税人识别号 / 税号',
       defaultBadge: '默认',
       orderTypes: {
         balance: '余额充值',

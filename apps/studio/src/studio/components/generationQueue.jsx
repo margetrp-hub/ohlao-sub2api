@@ -1,7 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, GripVertical, Redo2, Trash2, X } from 'lucide-react';
 import { StudioModal, CopyTextButton } from './studioModal.jsx';
-import { generationErrorDetail, generationErrorMessage, serverJobMessage } from '../util/generationJobs.js';
+import {
+  canRetryGenerationQueueTask,
+  generationErrorDetail,
+  generationErrorMessage,
+  serverJobMessage
+} from '../util/generationJobs.js';
+import { isInsufficientBalanceError, navigateStudioHost } from '../util/hostBridge.js';
 
 const QUEUE_DOCK_STORAGE_KEY = 'image-agent-studio:generation-queue-dock:v1';
 
@@ -164,7 +170,7 @@ export const GenerationQueueDock = React.memo(function GenerationQueueDock({
 
   const renderQueueItems = () => queueItems.slice(0, 6).map((item, index) => {
     const canCancel = item.status === 'queued' || item.status === 'running';
-    const canRetry = item.status === 'failed' && !item.remote && item.restorable !== false;
+    const canRetry = canRetryGenerationQueueTask(item);
     const canAcknowledge = item.status === 'failed'
       || item.status === 'unknown'
       || item.status === 'canceled'
@@ -181,9 +187,9 @@ export const GenerationQueueDock = React.memo(function GenerationQueueDock({
         className="canvasQueueErrorSummary"
         onClick={() => setExpandedErrorId(item.id)}
         aria-haspopup="dialog"
-        title={t('composer.viewErrorDetail', '查看错误详情')}
+        title={summary}
       >
-        {t('composer.viewErrorDetail', '查看详情')}
+        {summary}
       </button>
     ) : <p>{summary}</p>;
     return (
@@ -299,6 +305,18 @@ export const GenerationQueueDock = React.memo(function GenerationQueueDock({
     <StudioModal open={Boolean(errorItem)} onClose={() => setExpandedErrorId(null)} title={t('composer.viewErrorDetail', '查看错误详情')} className="studioErrorDialog">
       <header>
         <strong>{t('composer.viewErrorDetail', '查看错误详情')}</strong>
+        {errorItem && isInsufficientBalanceError(errorItem.error, errorText) ? (
+          <button
+            type="button"
+            className="studioRecoveryCta"
+            onClick={() => {
+              setExpandedErrorId(null);
+              navigateStudioHost('/purchase');
+            }}
+          >
+            {t('errors.goRecharge', '去充值余额')}
+          </button>
+        ) : null}
         <CopyTextButton text={errorText} t={t} />
         <button type="button" className="studioModalClose" onClick={() => setExpandedErrorId(null)} aria-label={t('settings.close', '关闭')}><X size={18} /></button>
       </header>

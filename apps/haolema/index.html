@@ -4,6 +4,47 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OH! 薅乐马 - 互动娱乐大厅</title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var theme = "";
+        var palette = "";
+        try {
+          if (window.parent && window.parent !== window) {
+            var pDoc = window.parent.document && window.parent.document.documentElement;
+            if (pDoc) {
+              var pTheme = pDoc.getAttribute("data-theme");
+              if (pTheme === "dark" || pDoc.classList.contains("dark")) theme = "dark";
+              else if (pTheme === "light") theme = "light";
+              palette = pDoc.getAttribute("data-palette") || "";
+            }
+          }
+        } catch (e) {}
+        if (!theme) {
+          try {
+            var saved = window.localStorage.getItem("theme");
+            if (saved === "dark" || saved === "light") theme = saved;
+            if (!palette) palette = window.localStorage.getItem("ohlao:pearl:palette") || "";
+          } catch (e) {}
+        }
+        if (!theme) {
+          try {
+            theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          } catch (e) {
+            theme = "light";
+          }
+        }
+        root.dataset.theme = theme;
+        root.dataset.uiMode = theme === "dark" ? "dark" : "light";
+        if (theme === "dark") root.dataset.hostScheme = "dark";
+        else delete root.dataset.hostScheme;
+        if (palette) {
+          root.dataset.palette = palette;
+          root.dataset.uiPalette = palette;
+        }
+        root.style.colorScheme = theme === "dark" ? "dark" : "light";
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

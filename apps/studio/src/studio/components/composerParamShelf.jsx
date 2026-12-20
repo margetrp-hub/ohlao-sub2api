@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, SlidersHorizontal, Video } from 'lucide-react';
+import { isSingleGatewayProxyMode } from '../util/hostBridge.js';
 
 export const ComposerParamShelf = React.memo(function ComposerParamShelf({
   activeWorkspace,
@@ -84,7 +85,7 @@ export const ComposerParamShelf = React.memo(function ComposerParamShelf({
             <ArrowDown size={13} />
           </button>
           <div className="composerParamLane primary">
-            {providerProfiles.length ? (
+            {providerProfiles.length && !isSingleGatewayProxyMode(providerProfiles) ? (
               <label className="composerParamField composerParamGroup composerProviderParamGroup">
                 <span>{t('settings.provider', '供应商')}</span>
                 <select value={activeProviderProfileId} onChange={(event) => onProviderChange?.(event.target.value)}>

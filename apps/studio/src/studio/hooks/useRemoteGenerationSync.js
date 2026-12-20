@@ -40,6 +40,7 @@ export function useRemoteGenerationSync({
     setResults,
     setResultBatchMeta,
     setStatus,
+    setLastError,
     setProgress,
     setTiming,
     setMessage
@@ -162,6 +163,7 @@ export function useRemoteGenerationSync({
           if (interruptedJob && !recoveredJobIdsRef.current.has(interruptedJob.id)) {
             clearRemoteGenerationJob(interruptedJob.id, queueStatusFromServerJob(interruptedJob));
             setStatus('error');
+            setLastError?.(interruptedJob?.error || null);
             setProgress(serverJobProgress(interruptedJob, interruptedJob.count));
             setMessage(serverJobMessage(interruptedJob, t));
           }
@@ -179,10 +181,12 @@ export function useRemoteGenerationSync({
           if (cancelled || !finalJob) return;
           if (finalJob.status === 'succeeded') {
             await attachServerJobResult(historyClient, finalJob);
+            setLastError?.(null);
             clearRemoteGenerationJob(finalJob.id, 'done');
           } else {
             syncRemoteGenerationJob(finalJob);
             setStatus('error');
+            setLastError?.(finalJob?.error || null);
             setMessage(serverJobMessage(finalJob, t));
           }
         } finally {

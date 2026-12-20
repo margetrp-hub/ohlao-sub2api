@@ -387,6 +387,13 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
+        <p
+          class="mb-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+          data-testid="bulk-edit-model-restriction-overwrite-warning"
+        >
+          <Icon name="exclamationTriangle" size="xs" class="mt-0.5 flex-shrink-0" />
+          <span>{{ t('admin.accounts.bulkEdit.modelRestrictionOverwriteWarning') }}</span>
+        </p>
 
         <div
           id="bulk-edit-model-restriction-body"
@@ -822,6 +829,13 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
+        <p
+          class="mb-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+          data-testid="bulk-edit-proxy-overwrite-warning"
+        >
+          <Icon name="exclamationTriangle" size="xs" class="mt-0.5 flex-shrink-0" />
+          <span>{{ t('admin.accounts.bulkEdit.proxyOverwriteWarning') }}</span>
+        </p>
         <div id="bulk-edit-proxy-body" :class="!enableProxy && 'pointer-events-none opacity-50'">
           <ProxySelector
             v-model="proxyId"
@@ -1580,6 +1594,13 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
+        <p
+          class="mb-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
+          data-testid="bulk-edit-groups-overwrite-warning"
+        >
+          <Icon name="exclamationTriangle" size="xs" class="mt-0.5 flex-shrink-0" />
+          <span>{{ t('admin.accounts.bulkEdit.groupsOverwriteWarning') }}</span>
+        </p>
         <div id="bulk-edit-groups" :class="!enableGroups && 'pointer-events-none opacity-50'">
           <GroupSelector
             v-model="groupIds"
@@ -1638,6 +1659,18 @@
     :danger="true"
     @confirm="handleMixedChannelConfirm"
     @cancel="handleMixedChannelCancel"
+  />
+
+  <ConfirmDialog
+    data-testid="bulk-edit-filtered-confirm"
+    :show="showFilteredConfirm"
+    :title="t('admin.accounts.bulkEdit.filteredConfirmTitle')"
+    :message="filteredConfirmMessage"
+    :confirm-text="t('admin.accounts.bulkEdit.submit')"
+    :cancel-text="t('common.cancel')"
+    :danger="true"
+    @confirm="handleFilteredConfirm"
+    @cancel="handleFilteredCancel"
   />
 </template>
 
@@ -1857,6 +1890,8 @@ const submitting = ref(false)
 const showMixedChannelWarning = ref(false)
 const mixedChannelWarningMessage = ref('')
 const pendingUpdatesForConfirm = ref<Record<string, unknown> | null>(null)
+const showFilteredConfirm = ref(false)
+const pendingFilteredUpdates = ref<Record<string, unknown> | null>(null)
 const baseUrl = ref('')
 const modelRestrictionMode = ref<'whitelist' | 'mapping'>('whitelist')
 const allowedModels = ref<string[]>([])
@@ -2395,11 +2430,78 @@ const canPreCheck = () =>
   targetSelectedPlatforms.value.length === 1 &&
   (targetSelectedPlatforms.value[0] === 'antigravity' || targetSelectedPlatforms.value[0] === 'anthropic')
 
+const enabledFieldSummary = computed(() => {
+  const items: string[] = []
+  if (enableGroups.value) {
+    items.push(
+      groupIds.value.length === 0
+        ? t('admin.accounts.bulkEdit.filteredConfirmClearGroups')
+        : t('nav.groups')
+    )
+  }
+  if (enableProxy.value) {
+    items.push(
+      proxyId.value === null
+        ? t('admin.accounts.bulkEdit.filteredConfirmClearProxy')
+        : t('admin.accounts.proxy')
+    )
+  }
+  if (enableModelRestriction.value && !isOpenAIModelRestrictionDisabled.value) {
+    const isEmptyRestriction =
+      modelRestrictionMode.value === 'whitelist'
+        ? allowedModels.value.length === 0
+        : !buildModelMappingObject()
+    items.push(
+      isEmptyRestriction
+        ? t('admin.accounts.bulkEdit.filteredConfirmClearModels')
+        : t('admin.accounts.modelRestriction')
+    )
+  }
+  if (enableBaseUrl.value) items.push(t('admin.accounts.baseUrl'))
+  if (enableStatus.value) items.push(t('common.status'))
+  if (enableRateMultiplier.value) items.push(t('admin.accounts.billingRateMultiplier'))
+  if (enableConcurrency.value) items.push(t('admin.accounts.concurrency'))
+  if (enableLoadFactor.value) items.push(t('admin.accounts.loadFactor'))
+  if (enablePriority.value) items.push(t('admin.accounts.priority'))
+  if (enableCustomErrorCodes.value) items.push(t('admin.accounts.customErrorCodes'))
+  if (enableInterceptWarmup.value) items.push(t('admin.accounts.interceptWarmupRequests'))
+  if (enableHeaderOverride.value) items.push(t('admin.accounts.headerOverride.title'))
+  if (enableOpenAIPassthrough.value && allOpenAIPassthroughCapable.value) items.push(t('admin.accounts.openai.oauthPassthrough'))
+  if (enableOpenAIPassthroughModelFilter.value && allOpenAIPassthroughCapable.value) items.push(t('admin.accounts.openai.passthroughModelFilter'))
+  if (enableOpenAIFlattenNamespaces.value && allOpenAIOAuthOnly.value) items.push(t('admin.accounts.openai.flattenNamespaces'))
+  if (enableOpenAILongContextBilling.value && allOpenAIPassthroughCapable.value) items.push(t('admin.accounts.openai.longContextBilling'))
+  if (enableOpenAIIgnoreDefaultServiceTierDowngrade.value && allOpenAIAPIKey.value) items.push(t('admin.accounts.openai.ignoreDefaultServiceTierDowngrade'))
+  if (enableOpenAIImageSizeTiers.value && allOpenAIPassthroughCapable.value) items.push(t('admin.accounts.openai.imageSizeTiers'))
+  if (enableOpenAIEndpointCapabilities.value && allOpenAIAPIKey.value) items.push(t('admin.accounts.openai.endpointCapabilities'))
+  if (enableOpenAIResponsesMode.value && allOpenAIAPIKey.value) items.push(t('admin.accounts.openai.responsesMode'))
+  if (enableOpenAIWSMode.value && allOpenAIOAuth.value) items.push(t('admin.accounts.openai.wsMode'))
+  if (enableOpenAIAPIKeyWSMode.value && allOpenAIAPIKey.value) items.push(t('admin.accounts.openai.wsMode'))
+  if (enableUpstreamBillingAutoProbe.value && allBillingProbeCapable.value) items.push(t('admin.accounts.upstreamBilling.autoProbe'))
+  if (enableCodexCLIOnly.value && allOpenAIOAuth.value) items.push(t('admin.accounts.openai.codexCLIOnly'))
+  if (enableCodexCLIOnlyAppServer.value && allOpenAIOAuth.value) items.push(t('admin.accounts.openai.codexCLIOnlyAppServer'))
+  if (enableCodexVideoReadBridge.value && allOpenAIOAuthOnly.value) items.push(t('admin.accounts.openai.codexVideoReadBridge'))
+  if (enableCodexFingerprintMode.value && allOpenAIOAuth.value) items.push(t('admin.accounts.openai.codexFingerprintMode'))
+  if (enableOpenAICompactMode.value && allOpenAIPassthroughCapable.value) items.push(t('admin.accounts.openai.compactMode'))
+  if (enableOpenAICompactModelMapping.value && allOpenAIPassthroughCapable.value) items.push(t('admin.accounts.openai.compactModelMapping'))
+  if (enableRpmLimit.value && allAnthropicOAuthOrSetupToken.value) items.push(t('admin.accounts.quotaControl.rpmLimit.label'))
+  if (userMsgQueueMode.value !== null && allAnthropicOAuthOrSetupToken.value) items.push(t('admin.accounts.quotaControl.rpmLimit.userMsgQueue'))
+  return items
+})
+
+const filteredConfirmMessage = computed(() =>
+  t('admin.accounts.bulkEdit.filteredConfirmMessage', {
+    count: targetPreviewCount.value,
+    fields: enabledFieldSummary.value.join('、')
+  })
+)
+
 const handleClose = () => {
   showMixedChannelWarning.value = false
   mixedChannelWarningMessage.value = ''
   pendingUpdatesForConfirm.value = null
   mixedChannelConfirmed.value = false
+  showFilteredConfirm.value = false
+  pendingFilteredUpdates.value = null
   emit('close')
 }
 
@@ -2499,10 +2601,34 @@ const handleSubmit = async () => {
     return
   }
 
+  if (targetMode.value === 'filtered') {
+    pendingFilteredUpdates.value = built
+    showFilteredConfirm.value = true
+    return
+  }
+
+  await continueAfterFilteredConfirm(built)
+}
+
+const continueAfterFilteredConfirm = async (built: Record<string, unknown>) => {
   const canContinue = await preCheckMixedChannelRisk(built)
   if (!canContinue) return
 
   await submitBulkUpdate(built)
+}
+
+const handleFilteredConfirm = async () => {
+  showFilteredConfirm.value = false
+  const updates = pendingFilteredUpdates.value
+  pendingFilteredUpdates.value = null
+  if (updates) {
+    await continueAfterFilteredConfirm(updates)
+  }
+}
+
+const handleFilteredCancel = () => {
+  showFilteredConfirm.value = false
+  pendingFilteredUpdates.value = null
 }
 
 const submitBulkUpdate = async (baseUpdates: Record<string, unknown>) => {
@@ -2663,6 +2789,8 @@ watch(
       mixedChannelWarningMessage.value = ''
       pendingUpdatesForConfirm.value = null
       mixedChannelConfirmed.value = false
+      showFilteredConfirm.value = false
+      pendingFilteredUpdates.value = null
     }
   }
 )

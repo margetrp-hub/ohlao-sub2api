@@ -146,8 +146,9 @@
                   <p class="font-medium text-[var(--text)]">{{ app.team_name }}</p>
                   <p class="text-xs text-[var(--muted)]">{{ app.user_email || `#${app.user_id}` }}</p>
                 </td>
-                <td class="px-4 py-3 font-mono text-xs">
-                  {{ app.qualification_type }} · ${{ app.fee_amount.toFixed(2) }}
+                <td class="px-4 py-3 text-xs">
+                  <span>{{ qualificationTypeLabel(app.qualification_type) }}</span>
+                  <span class="font-mono"> · ${{ app.fee_amount.toFixed(2) }}</span>
                 </td>
                 <td class="px-4 py-3 max-w-xs truncate text-xs text-[var(--muted)]">
                   {{ app.apply_reason || '-' }}
@@ -565,6 +566,22 @@ async function saveConfig(): Promise<void> {
     appStore.showError(extractApiErrorMessage(err, 'Failed to save config'))
   } finally {
     submitting.value = false
+  }
+}
+
+function qualificationTypeLabel(type: string): string {
+  switch ((type || '').toLowerCase()) {
+    case 'recharge':
+    case 'cumulative_recharge':
+      return t('admin.teams.qualificationTypes.cumulativeRecharge')
+    case 'balance_fee':
+    case 'fee':
+      return t('admin.teams.qualificationTypes.balanceFee')
+    case 'admin':
+    case 'admin_direct':
+      return t('admin.teams.qualificationTypes.adminDirect')
+    default:
+      return type || '—'
   }
 }
 

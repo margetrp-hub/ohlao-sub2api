@@ -12,6 +12,81 @@ html[data-studio-embedded="1"] .studioTopbar {
   height: 46px;
 }
 
+html[data-studio-embedded="1"] .studioLayout .creationDesk .workbenchTopControls {
+  padding-right: 92px;
+}
+
+html[data-studio-embedded="1"] .galleryWorkspacePanel .galleryWorkspaceHead {
+  padding-right: 92px !important;
+}
+
+@media (max-width: 760px) {
+  html[data-studio-embedded="1"] .studioLayout .creationDesk .workbenchTopControls {
+    padding: 6px 92px 6px 8px !important;
+  }
+
+  html[data-studio-embedded="1"] .galleryWorkspacePanel .galleryWorkspaceHead {
+    padding-right: 88px !important;
+  }
+}
+
+.singleFieldGrid.singleFieldGrid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.studioRecoveryBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 9px 11px;
+  border-radius: var(--studio-radius-control, 10px);
+  border: 1px solid color-mix(in srgb, var(--studio-primary) 34%, var(--studio-border));
+  background: color-mix(in srgb, var(--studio-primary) 8%, var(--studio-surface-soft));
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--studio-text);
+}
+
+.studioRecoveryActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.studioRecoveryCta,
+.studioRecoveryPrimaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: var(--studio-radius-control, 8px);
+  border: 1px solid var(--studio-primary);
+  background: var(--studio-primary);
+  color: var(--studio-on-primary, var(--studio-surface-strong));
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settingsGatewayDirect {
+  display: grid;
+  gap: 14px;
+}
+
+.settingsGatewayDirectFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid var(--studio-border);
+}
+
 html[data-studio-embedded="1"] .railNewSessionRow {
   display: flex;
   align-items: center;

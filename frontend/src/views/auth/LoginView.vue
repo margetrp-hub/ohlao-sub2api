@@ -55,7 +55,7 @@
       </div>
     </div>
     <template v-if="!backendModeEnabled && publicSettingsLoaded && registrationEnabled" #footer>
-      <p>{{ t('auth.dontHaveAccount') }}<router-link to="/register">{{ t('auth.signUp') }}</router-link></p>
+      <p>{{ t('auth.dontHaveAccount') }}<router-link :to="registerLinkTo">{{ t('auth.signUp') }}</router-link></p>
     </template>
   </AuthLayout>
   <TotpLoginModal v-if="show2FAModal" ref="totpModalRef" :temp-token="totpTempToken" :user-email-masked="totpUserEmailMasked" @verify="handle2FAVerify" @cancel="handle2FACancel" />
@@ -103,6 +103,19 @@ const signInButtonLabel = computed(() => locale.value.startsWith('zh') ? [...t('
 const router = useRouter()
 const authStore = useAuthStore()
 const appStore = useAppStore()
+
+function resolveSafeRedirect(raw: unknown): string {
+  const val = Array.isArray(raw) ? raw[0] : raw
+  if (typeof val !== 'string') return ''
+  const trimmed = val.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return ''
+  return trimmed
+}
+
+const safeRedirect = computed(() => resolveSafeRedirect(router.currentRoute.value.query?.redirect))
+const registerLinkTo = computed(() =>
+  safeRedirect.value ? { path: '/register', query: { redirect: safeRedirect.value } } : '/register'
+)
 // ==================== State ====================
 
 const isLoading = ref<boolean>(false)
@@ -389,7 +402,7 @@ function validateForm(): boolean {
 const authLayout = ref<InstanceType<typeof AuthLayout>>()
 async function navigateAfterLogin(): Promise<void> {
   const loginPath = router.currentRoute.value.fullPath
-  const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
+  const redirectTo = safeRedirect.value || '/dashboard'
   // Download the destination while its door opens; navigation still owns guards.
   void prefetchWorkspaceRoute(router, redirectTo)
   try {

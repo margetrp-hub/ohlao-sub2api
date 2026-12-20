@@ -1912,6 +1912,23 @@
         @submit.prevent="handleUpdateGroup"
         class="space-y-5"
       >
+        <div
+          v-if="editGroupImpactNotices.length > 0"
+          data-testid="edit-group-impact-banner"
+          class="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
+          role="status"
+        >
+          <div class="flex items-start gap-2">
+            <Icon name="exclamationTriangle" size="sm" class="mt-0.5 flex-shrink-0 text-amber-500" />
+            <div class="space-y-1">
+              <p class="font-semibold">{{ t("admin.groups.editImpact.title") }}</p>
+              <p>{{ t("admin.groups.editImpact.accountCountNote", { count: editingGroup.account_count ?? 0 }) }}</p>
+              <ul class="list-disc space-y-0.5 pl-4">
+                <li v-for="(notice, idx) in editGroupImpactNotices" :key="idx">{{ notice }}</li>
+              </ul>
+            </div>
+          </div>
+        </div>
         <div>
           <label for="edit-group-name" class="input-label">
             {{ t("admin.groups.form.name") }}
@@ -5401,17 +5418,57 @@ const resetDisabledBatchImagePricing = (
   }
 };
 
+// 编辑分组高风险字段变更影响预览
+const editGroupImpactNotices = computed<string[]>(() => {
+  const orig = editingGroup.value;
+  if (!orig) return [];
+  const notices: string[] = [];
+  if (editForm.is_exclusive !== orig.is_exclusive) {
+    notices.push(
+      t("admin.groups.editImpact.exclusiveChanged", {
+        from: orig.is_exclusive ? t("admin.groups.exclusive") : t("admin.groups.public"),
+        to: editForm.is_exclusive ? t("admin.groups.exclusive") : t("admin.groups.public"),
+      }),
+    );
+  }
+  if (editForm.status !== orig.status) {
+    notices.push(
+      t("admin.groups.editImpact.statusChanged", {
+        from: orig.status === "active" ? t("common.active") : t("common.inactive"),
+        to: editForm.status === "active" ? t("common.active") : t("common.inactive"),
+      }),
+    );
+  }
+  if (
+    Number.isFinite(Number(editForm.rate_multiplier)) &&
+    Math.abs(Number(editForm.rate_multiplier) - Number(orig.rate_multiplier)) > 1e-9
+  ) {
+    notices.push(
+      t("admin.groups.editImpact.rateMultiplierChanged", {
+        from: orig.rate_multiplier,
+        to: editForm.rate_multiplier,
+      }),
+    );
+  }
+  return notices;
+});
+
 // 根据分组类型返回不同的删除确认消息
 const deleteConfirmMessage = computed(() => {
   if (!deletingGroup.value) {
     return "";
   }
+  const count = deletingGroup.value.account_count ?? 0;
   if (deletingGroup.value.subscription_type === "subscription") {
     return t("admin.groups.deleteConfirmSubscription", {
       name: deletingGroup.value.name,
+      count,
     });
   }
-  return t("admin.groups.deleteConfirm", { name: deletingGroup.value.name });
+  return t("admin.groups.deleteConfirm", {
+    name: deletingGroup.value.name,
+    count,
+  });
 });
 
 const loadLiveCapability = async () => {

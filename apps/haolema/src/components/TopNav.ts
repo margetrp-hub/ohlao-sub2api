@@ -39,6 +39,8 @@ export class TopNav {
     const renderKey = [
       activeScene,
       state.wheelOpen ? "w1" : "w0",
+      state.authRequired ? "a1" : "a0",
+      state.featureDisabled ? "f1" : "f0",
       ptsBal,
       p?.needsActivation ? "na" : "ok",
       hasCheckinDot ? "dot" : "nd",
@@ -137,7 +139,11 @@ export class TopNav {
 
     const ptsWrap = this.mount.querySelector<HTMLElement>("[data-nav-pts-wrap]");
     if (ptsWrap) {
-      if (p?.needsActivation) {
+      if (state.authRequired) {
+        ptsWrap.innerHTML = `<span>${escapeHTML("未登录")}</span>`;
+      } else if (state.featureDisabled) {
+        ptsWrap.innerHTML = `<span>${escapeHTML("未开启")}</span>`;
+      } else if (p?.needsActivation === true) {
         ptsWrap.innerHTML = `<span>${escapeHTML("开通积分")}</span>`;
       } else {
         const counter = ptsWrap.querySelector<HTMLElement>("[data-slot-id='nav-pts']");

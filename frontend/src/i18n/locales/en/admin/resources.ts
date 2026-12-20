@@ -653,7 +653,26 @@ export default {
       isolateSuccess: 'Account isolated for 24 hours',
       resumeSuccess: 'Account resumed',
       isolateFailed: 'Failed to isolate account',
-      resumeFailed: 'Failed to resume account'
+      resumeFailed: 'Failed to resume account',
+      disabledBusy: 'Another account state update is in progress',
+      disabledStale: 'Observation data is incomplete or stale; refresh before taking action',
+      disabledCooldown: 'Account is already in temporary cooldown',
+      disabledAutoRequiresObserve: 'Enable observation first before enabling automatic isolation'
+    },
+
+    orders: {
+      cancelConfirmTitle: 'Confirm Cancel Order',
+      cancelConfirmMessage: 'Cancel pending order #{id} ({orderNo})? The user will no longer be able to pay this order.',
+      retryConfirmTitle: 'Confirm Retry Fulfillment',
+      retryConfirmMessage: 'Retry recharge fulfillment for failed order #{id} ({orderNo}, amount {amount})? Please verify payment was received first.'
+    },
+
+    teams: {
+      qualificationTypes: {
+        cumulativeRecharge: 'Cumulative Recharge',
+        balanceFee: 'Balance Fee',
+        adminDirect: 'Admin Provisioned'
+      }
     },
 
     // Ops Monitoring

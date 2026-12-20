@@ -73,6 +73,15 @@ export class LotteryView {
     },
   ) {}
 
+  setSubTab(tab: WheelSubTab): void {
+    if (this.subTab === tab) return;
+    this.subTab = tab;
+    this.lastRailKey = "";
+    if (this.mounted && this.latestState) {
+      this.renderRail(this.latestState);
+    }
+  }
+
   render(state: Readonly<AppState>): void {
     this.latestState = state;
     if (!this.mounted) {
@@ -275,8 +284,16 @@ export class LotteryView {
 
     const badge = this.mount.querySelector<HTMLElement>("[data-wheel-badge]");
     if (badge) {
-      badge.className = `lottery-badge ${available ? "is-open" : "is-closed"}`;
-      badge.textContent = available ? "真实额度奖池开启中" : "试玩模式 / 奖池休眠";
+      if (state.authRequired) {
+        badge.className = "lottery-badge is-auth";
+        badge.textContent = "未登录 · 试玩预览";
+      } else if (state.featureDisabled) {
+        badge.className = "lottery-badge is-closed";
+        badge.textContent = "当前站点未开启";
+      } else {
+        badge.className = `lottery-badge ${available ? "is-open" : "is-closed"}`;
+        badge.textContent = available ? "真实额度奖池开启中" : "试玩模式 / 奖池休眠";
+      }
     }
 
     const demoBtn = this.mount.querySelector<HTMLButtonElement>("[data-wheel-demo]");
@@ -290,6 +307,9 @@ export class LotteryView {
       this.demoMode,
       this.demoResultText,
       this.subTab,
+      state.authRequired,
+      state.featureDisabled,
+      state.featureDisabledMessage,
       state.lotteryLoading,
       state.lotteryError,
       state.redeemBusyId,
@@ -499,22 +519,33 @@ export class LotteryView {
       </div>
 
       ${
-        state.points?.needsActivation
-          ? `<div class="lottery-notice is-warn">
+        state.authRequired
+          ? `<div class="lottery-notice is-info">
               ${icon(Coins, 15)}
-              <span>尚未开通积分账户，开通后即可每日签到与抽奖。</span>
-              <button type="button" class="link-btn" data-open-pts>立即开通</button>
+              <span>当前未登录，可先免费试玩；登录后即可使用积分抽奖与直兑。</span>
+              <button type="button" class="link-btn" data-go-login>前往登录</button>
             </div>`
-          : !available
+          : state.featureDisabled
             ? `<div class="lottery-notice is-info">
                 ${icon(ShieldAlert, 15)}
-                <span>${escapeHTML(formatLotteryReason(ls?.reason))}</span>
+                <span>${escapeHTML(state.featureDisabledMessage || "当前站点未开启幸运转盘与积分直兑功能。")}</span>
               </div>`
-            : ""
+            : !state.authRequired && state.points?.needsActivation === true
+              ? `<div class="lottery-notice is-warn">
+                  ${icon(Coins, 15)}
+                  <span>尚未开通积分账户，开通后即可每日签到与抽奖。</span>
+                  <button type="button" class="link-btn" data-open-pts>立即开通</button>
+                </div>`
+              : !available
+                ? `<div class="lottery-notice is-info">
+                    ${icon(ShieldAlert, 15)}
+                    <span>${escapeHTML(formatLotteryReason(ls?.reason))}</span>
+                  </div>`
+                : ""
       }
 
       ${
-        state.lotteryError
+        state.lotteryError && !state.authRequired && !state.featureDisabled
           ? `<div class="lottery-notice is-warn">${icon(ShieldAlert, 15)} <span>${escapeHTML(
               state.lotteryError,
             )}</span></div>`
@@ -537,16 +568,16 @@ export class LotteryView {
       </div>
 
       <div class="wheel-sub-section">
-        <div class="wheel-sub-tabs" role="tablist">
-          <button type="button" class="wheel-sub-tab ${this.subTab === "pool" ? "is-active" : ""}" data-wheel-sub="pool">奖池概率</button>
-          <button type="button" class="wheel-sub-tab ${this.subTab === "redeem" ? "is-active" : ""}" data-wheel-sub="redeem">
+        <div class="wheel-sub-tabs" role="tablist" aria-label="奖池与积分直兑">
+          <button type="button" role="tab" aria-selected="${this.subTab === "pool" ? "true" : "false"}" class="wheel-sub-tab ${this.subTab === "pool" ? "is-active" : ""}" data-wheel-sub="pool">奖池概率</button>
+          <button type="button" role="tab" aria-selected="${this.subTab === "redeem" ? "true" : "false"}" class="wheel-sub-tab ${this.subTab === "redeem" ? "is-active" : ""}" data-wheel-sub="redeem">
             ${icon(Coins, 12)} 积分直兑
           </button>
-          <button type="button" class="wheel-sub-tab ${this.subTab === "history" ? "is-active" : ""}" data-wheel-sub="history">
+          <button type="button" role="tab" aria-selected="${this.subTab === "history" ? "true" : "false"}" class="wheel-sub-tab ${this.subTab === "history" ? "is-active" : ""}" data-wheel-sub="history">
             ${icon(History, 12)} 近期记录
           </button>
         </div>
-        <div class="wheel-sub-body">${subBodyHtml}</div>
+        <div class="wheel-sub-body" role="tabpanel">${subBodyHtml}</div>
       </div>
     `;
 
@@ -577,6 +608,11 @@ export class LotteryView {
 
     rail.querySelector("[data-open-pts]")?.addEventListener("click", () => {
       this.handlers.onOpenPoints();
+    });
+
+    rail.querySelector("[data-go-login]")?.addEventListener("click", () => {
+      this.handlers.onClose();
+      navigateHost("/login");
     });
 
     rail.querySelector("[data-modal-studio]")?.addEventListener("click", () => {

@@ -13,6 +13,18 @@
               {{ tm.name }}
             </option>
           </select>
+          <button
+            v-if="workspace && workspace.my_member.role !== 'owner'"
+            type="button"
+            class="btn btn-secondary"
+            style="color: var(--danger);"
+            :disabled="submitting"
+            data-testid="leave-team-btn"
+            @click="showLeaveConfirm = true"
+          >
+            <LogOut :size="15" />
+            <span>{{ t('team.workspace.leaveTeam') }}</span>
+          </button>
           <button class="btn btn-secondary" :disabled="loading" @click="reloadAll">
             <RefreshCw :size="15" :class="{ 'animate-spin': loading }" />
             <span>{{ t('team.workspace.refresh') }}</span>
@@ -21,6 +33,67 @@
       </template>
 
       <div class="space-y-4">
+        <!-- Pending Team Invitations Banner (visible regardless of existing team membership) -->
+        <section
+          v-if="pendingInvitations.length > 0"
+          data-testid="pending-invitations-banner"
+          class="pearl-callout pearl-callout--accent space-y-3 p-4"
+        >
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--text)]">
+              {{ t('team.workspace.invitations.title') }}
+            </h2>
+            <p class="mt-0.5 text-xs text-[var(--muted)]">
+              {{ t('team.workspace.invitations.subtitle') }}
+            </p>
+          </div>
+          <div class="space-y-2">
+            <div
+              v-for="inv in pendingInvitations"
+              :key="inv.team_id"
+              class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
+            >
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <strong class="text-sm font-semibold text-[var(--text)]">{{ inv.team_name }}</strong>
+                  <span class="badge badge-primary rounded-full px-2 py-0.5 text-xs font-medium">
+                    {{ t(`team.roles.${inv.role}`, inv.role) }}
+                  </span>
+                </div>
+                <p class="text-xs text-[var(--muted)]">
+                  {{ t('team.workspace.invitations.quotaLabel') }}:
+                  <span class="font-mono text-[var(--text)]">
+                    {{ inv.daily_quota > 0 ? `$${inv.daily_quota.toFixed(2)}` : t('team.workspace.members.unlimited') }}
+                    /
+                    {{ inv.monthly_quota > 0 ? `$${inv.monthly_quota.toFixed(2)}` : t('team.workspace.members.unlimited') }}
+                  </span>
+                  <span v-if="inv.note"> · {{ inv.note }}</span>
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  :disabled="submitting"
+                  :data-testid="`accept-invitation-${inv.team_id}`"
+                  @click="handleAcceptInvitation(inv)"
+                >
+                  {{ t('team.workspace.invitations.acceptBtn') }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  :disabled="submitting"
+                  :data-testid="`decline-invitation-${inv.team_id}`"
+                  @click="handleDeclineInvitation(inv)"
+                >
+                  {{ t('team.workspace.invitations.declineBtn') }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <div v-if="loading && !workspace && myTeams.length === 0" class="pearl-account-surface flex items-center justify-center py-14">
           <span class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
         </div>
@@ -241,7 +314,7 @@
               </span>
             </div>
 
-            <div class="pearl-account-surface p-5">
+            <div v-if="canManage && workspace.team.invite_code" class="pearl-account-surface p-5">
               <p class="text-xs text-[var(--muted)]">{{ t('team.workspace.inviteCodeLabel') }}</p>
               <div class="mt-1.5 flex items-center gap-2">
                 <code class="rounded-lg border border-[var(--border)] bg-[var(--surface-inset)] px-2.5 py-1 font-mono text-sm font-semibold text-[var(--text)]">
@@ -252,7 +325,6 @@
                 </button>
               </div>
               <button
-                v-if="canManage"
                 type="button"
                 class="mt-2 text-xs hover:underline"
                 style="color: var(--accent);"
@@ -413,7 +485,7 @@
               <h3 class="mb-3 text-sm font-semibold text-[var(--text)]">{{ t('team.workspace.keys.issueTitle') }}</h3>
               <div class="grid grid-cols-1 gap-2 sm:grid-cols-4">
                 <select v-if="canManage" v-model.number="createKeyForm.member_user_id" class="input">
-                  <option v-for="m in workspace.members" :key="m.user_id" :value="m.user_id">
+                  <option v-for="m in activeMembers" :key="m.user_id" :value="m.user_id">
                     {{ m.email }} ({{ t(`team.roles.${m.role}`) }})
                   </option>
                 </select>
@@ -463,7 +535,7 @@
                         class="badge rounded-full px-2 py-0.5 text-xs font-medium"
                         :class="tk.status === 'active' ? 'badge-success' : ''"
                       >
-                        {{ tk.status }}
+                        {{ t(`team.statuses.${tk.status}`, tk.status) }}
                       </span>
                     </td>
                     <td class="px-4 py-3 text-right">
@@ -643,18 +715,32 @@
         </button>
       </template>
     </BaseDialog>
+
+    <!-- Voluntary Leave Team Confirm -->
+    <ConfirmDialog
+      :show="showLeaveConfirm"
+      :title="t('team.workspace.leaveConfirmTitle')"
+      :message="t('team.workspace.leaveConfirmDesc', { name: workspace?.team.name || '' })"
+      :confirm-text="t('team.workspace.leaveTeam')"
+      :cancel-text="t('common.cancel')"
+      danger
+      @confirm="confirmLeaveTeam"
+      @cancel="showLeaveConfirm = false"
+    />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Copy, Download, Edit3, KeyRound, Plus, RefreshCw, Trash2 } from '@lucide/vue'
+import { Copy, Download, Edit3, KeyRound, LogOut, Plus, RefreshCw, Trash2 } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import teamsAPI, {
   type EnterpriseTeam,
+  type EnterpriseTeamInvitation,
   type EnterpriseTeamKey,
   type EnterpriseTeamMember,
   type TeamQualificationStatus,
@@ -670,6 +756,8 @@ const appStore = useAppStore()
 const loading = ref(false)
 const submitting = ref(false)
 const myTeams = ref<EnterpriseTeam[]>([])
+const pendingInvitations = ref<EnterpriseTeamInvitation[]>([])
+const showLeaveConfirm = ref(false)
 const selectedTeamId = ref<number>(0)
 const qualification = ref<TeamQualificationStatus | null>(null)
 const workspace = ref<TeamWorkspaceView | null>(null)
@@ -714,6 +802,10 @@ const canManage = computed(() => {
   return role === 'owner' || role === 'admin'
 })
 
+const activeMembers = computed(() =>
+  (workspace.value?.members || []).filter((m) => m.status === 'active'),
+)
+
 const availableTabs = computed(() => {
   const base: Array<{ id: 'overview' | 'keys' | 'usage' | 'settings'; label: string }> = [
     { id: 'overview', label: t('team.workspace.tabs.overview') },
@@ -741,8 +833,13 @@ function teamStatusClass(status: string): string {
 async function reloadAll(): Promise<void> {
   loading.value = true
   try {
-    const teams = await teamsAPI.listMyTeams()
+    const invitationsReq =
+      typeof teamsAPI.listMyInvitations === 'function'
+        ? teamsAPI.listMyInvitations().catch(() => [] as EnterpriseTeamInvitation[])
+        : Promise.resolve([] as EnterpriseTeamInvitation[])
+    const [teams, invitations] = await Promise.all([teamsAPI.listMyTeams(), invitationsReq])
     myTeams.value = teams
+    pendingInvitations.value = invitations
     if (teams.length === 0) {
       workspace.value = null
       selectedTeamId.value = 0
@@ -768,13 +865,62 @@ async function loadWorkspace(): Promise<void> {
     workspace.value = view
     settingsForm.name = view.team.name
     settingsForm.description = view.team.description || ''
-    if (!createKeyForm.member_user_id && view.my_member) {
-      createKeyForm.member_user_id = view.my_member.user_id
+    const activeList = (view.members || []).filter((m) => m.status === 'active')
+    if (!activeList.some((m) => m.user_id === createKeyForm.member_user_id)) {
+      if (view.my_member && view.my_member.status === 'active') {
+        createKeyForm.member_user_id = view.my_member.user_id
+      } else {
+        createKeyForm.member_user_id = activeList[0]?.user_id || 0
+      }
     }
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load team workspace'))
   } finally {
     loading.value = false
+  }
+}
+
+async function handleAcceptInvitation(inv: EnterpriseTeamInvitation): Promise<void> {
+  submitting.value = true
+  try {
+    const joined = await teamsAPI.acceptInvitation(inv.team_id)
+    selectedTeamId.value = joined.id
+    appStore.showSuccess(t('team.workspace.invitations.acceptSuccess'))
+    await reloadAll()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to accept invitation'))
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function handleDeclineInvitation(inv: EnterpriseTeamInvitation): Promise<void> {
+  submitting.value = true
+  try {
+    await teamsAPI.declineInvitation(inv.team_id)
+    appStore.showSuccess(t('team.workspace.invitations.declineSuccess'))
+    await reloadAll()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to decline invitation'))
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function confirmLeaveTeam(): Promise<void> {
+  if (!workspace.value || workspace.value.my_member.role === 'owner') return
+  submitting.value = true
+  try {
+    await teamsAPI.removeMember(workspace.value.team.id, workspace.value.my_member.user_id)
+    showLeaveConfirm.value = false
+    workspace.value = null
+    selectedTeamId.value = 0
+    appStore.showSuccess(t('team.workspace.leaveSuccess'))
+    await reloadAll()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, 'Failed to leave team'))
+  } finally {
+    submitting.value = false
   }
 }
 

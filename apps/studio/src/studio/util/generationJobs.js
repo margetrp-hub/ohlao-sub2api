@@ -169,6 +169,22 @@ export function appendGenerationQueueTask(queue, task, limit = GENERATION_QUEUE_
   return limitGenerationQueueItems([...source, task], limit);
 }
 
+export function canRetryGenerationQueueTask(item) {
+  if (!item || item.status !== 'failed') return false;
+  if (!item.remote) return item.restorable !== false;
+  const hasPrompt = Boolean(String(item.prompt || item.rawPrompt || '').trim());
+  const mode = String(item.mode || '').trim();
+  const hasModel = Boolean(mode === 'video' ? (item.videoModel || item.model) : item.model);
+  if (!hasPrompt || !mode || !hasModel) return false;
+  if (mode === 'mask' && !item.maskFile) return false;
+  if (mode === 'edit') {
+    const hasRefs = Array.isArray(item.referenceItems) && item.referenceItems.some((ref) => ref?.file);
+    const hasCanvas = Boolean(item.selectedCanvasNodeSnapshot?.url && item.selectedCanvasNodeSnapshot?.kind !== 'video');
+    if (!hasRefs && !hasCanvas) return false;
+  }
+  return true;
+}
+
 export function retryGenerationQueueTask(queue, id, {
   createId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
   now = Date.now(),
@@ -178,18 +194,27 @@ export function retryGenerationQueueTask(queue, id, {
   const source = Array.isArray(queue) ? queue : [];
   const target = source.find((item) => item?.id === id);
   if (!target) return { queue: source, target: null, retryTask: null, blocked: true };
-  if (target.remote || target.restorable === false) {
+  if (!canRetryGenerationQueueTask(target)) {
     return { queue: source, target, retryTask: null, blocked: true };
   }
   const retryTask = {
     ...target,
     id: createId(),
+    serverJobId: '',
+    remote: false,
+    restorable: true,
     status: 'queued',
+    error: null,
+    requestIds: [],
+    resultUrls: [],
+    completed: 0,
+    stage: '',
     createdAt: now,
     startedAt: null,
     completedAt: null,
     restored: false,
-    summary: target.prompt || target.summary || fallbackSummary
+    videoModel: target.videoModel || (target.mode === 'video' ? target.model : ''),
+    summary: target.prompt || target.rawPrompt || target.summary || fallbackSummary
   };
   return {
     queue: limitGenerationQueueItems([
@@ -214,34 +239,56 @@ export function upsertRemoteGenerationJobTask(queue, job, {
   if (existingTask?.status === 'canceled' && isActiveServerJobStatus(job.status)) return source;
   const inheritedPrompt = job.generationPrompt || job.request?.generationPrompt || job.prompt || existingTask?.prompt || existingTask?.summary || '';
   const requestIds = Array.isArray(job.requestIds) ? job.requestIds.filter(Boolean).slice(0, 8) : [];
+  const mode = job.mode || existingTask?.mode || 'image';
+  const model = job.model || existingTask?.model || defaultModel;
   const remoteTask = {
     id: `remote-${job.id}`,
     serverJobId: job.id,
     remote: true,
     status: queueStatusFromServerJob(job),
-    createdAt: Date.parse(job.createdAt || '') || now,
-    startedAt: Date.parse(job.startedAt || '') || null,
+    createdAt: Date.parse(job.createdAt || '') || existingTask?.createdAt || now,
+    startedAt: Date.parse(job.startedAt || '') || existingTask?.startedAt || null,
     completedAt: Date.parse(job.completedAt || '') || null,
-    mode: job.mode || 'image',
-    providerId: job.providerId || job.providerFamily || '',
-    providerFamily: job.providerFamily || job.providerId || '',
-    apiKeySource: job.apiKeySource || '',
-    providerLabel: job.providerLabel || '',
+    mode,
+    providerId: job.providerId || job.providerFamily || existingTask?.providerId || '',
+    providerFamily: job.providerFamily || job.providerId || existingTask?.providerFamily || '',
+    apiKeySource: job.apiKeySource || existingTask?.apiKeySource || '',
+    providerLabel: job.providerLabel || existingTask?.providerLabel || '',
     prompt: inheritedPrompt,
     rawPrompt: job.rawPrompt || job.request?.rawPrompt || existingTask?.rawPrompt || '',
     workflow: job.workflow || job.request?.workflow || existingTask?.workflow || null,
-    model: job.model || defaultModel,
-    size: job.size || 'auto',
-    quality: job.quality || 'auto',
-    count: job.count || 1,
+    model,
+    videoModel: mode === 'video' ? (job.videoModel || existingTask?.videoModel || model) : (existingTask?.videoModel || ''),
+    aspect: job.aspect || existingTask?.aspect || '',
+    aspectRatio: job.aspectRatio || existingTask?.aspectRatio || '',
+    customSize: job.customSize || existingTask?.customSize || '',
+    size: job.size || existingTask?.size || 'auto',
+    quality: job.quality || existingTask?.quality || 'auto',
+    resolutionTier: job.resolutionTier || existingTask?.resolutionTier || '',
+    outputFormat: job.outputFormat || existingTask?.outputFormat || '',
+    moderation: job.moderation || existingTask?.moderation || '',
+    videoAspect: job.videoAspect || existingTask?.videoAspect || '',
+    videoDuration: job.videoDuration || job.duration || existingTask?.videoDuration || '',
+    videoFps: job.videoFps || job.fps || existingTask?.videoFps || '',
+    videoMotion: job.videoMotion || existingTask?.videoMotion || '',
+    videoStyle: job.videoStyle || existingTask?.videoStyle || '',
+    videoQuality: job.videoQuality || existingTask?.videoQuality || '',
+    negativePrompt: job.negativePrompt || existingTask?.negativePrompt || '',
+    referenceItems: existingTask?.referenceItems || [],
+    videoReferenceFiles: existingTask?.videoReferenceFiles || [],
+    maskFile: existingTask?.maskFile || null,
+    selectedCanvasNodeSnapshot: existingTask?.selectedCanvasNodeSnapshot || null,
+    preservePrompt: existingTask?.preservePrompt || false,
+    fromAutoTune: existingTask?.fromAutoTune || false,
+    count: job.count || existingTask?.count || 1,
     stage: job.stage || job.status || '',
     completed: Number(job.completed || 0),
     total: Number(job.total || job.count || 1),
     resultUrls: Array.isArray(job.resultUrls) ? job.resultUrls.filter(Boolean).slice(0, 10) : [],
     requestIds,
     error: normalizeServerJobError(job),
-    selectedCanvasNodeId: job.parentCanvasNodeId || '',
-    fingerprint: job.fingerprint || '',
+    selectedCanvasNodeId: job.parentCanvasNodeId || existingTask?.selectedCanvasNodeId || '',
+    fingerprint: job.fingerprint || existingTask?.fingerprint || '',
     summary: inheritedPrompt || job.error?.message || `${fallbackSummary} ${job.id}`,
     restorable: false
   };
@@ -314,13 +361,13 @@ export function generationErrorMessage(error, t = defaultTranslate, compactText 
     return t('errors.stopped', '已停止本页等待。若请求已经到达上游，仍可能继续处理或产生扣费；请先查看当前画布/历史图库，确认没有新结果后再重试。');
   }
   if (error?.code === 'SERVICE_QUEUE_UNAVAILABLE' || lowered.includes('service_queue_unavailable')) {
-    return t('errors.serviceQueueUnavailable', '服务端生成队列暂不可用，这次没有切换到浏览器直连。请检查 /studio-api/generation-jobs、history/session 服务和来源白名单后再试。');
+    return t('errors.serviceQueueUnavailable', '生成服务暂时不可用，请稍后重试。');
   }
   if (error?.code === 'GENERATION_TIMEOUT' || error?.code === 'JOB_TIMEOUT' || lowered.includes('generation_timeout') || lowered.includes('job_timeout') || lowered.includes('timed out') || lowered.includes('timeout')) {
     return `${t('errors.timeout', '前端等待超时，这次页面已结束等待；这不代表上游已经取消。本次请求可能仍在处理、排队或已经扣费，请稍后查看历史图库/当前画布，再决定是否重试。')}${requestSuffix}`;
   }
   if (lowered.includes('origin_not_allowed') || lowered.includes('origin not allowed')) {
-    return t('errors.originNotAllowed', '生成请求被创作台服务拦截：当前页面来源没有加入 STUDIO_ALLOWED_ORIGINS 白名单。请更新并重启 history/session 服务，或把当前访问地址加入允许来源后再试。');
+    return t('errors.originNotAllowed', '当前访问地址暂未获授权调用生成服务，请刷新页面或通过主站入口重新进入。');
   }
   if (
     error?.code === 'GATEWAY_DISPATCH_FAILED'

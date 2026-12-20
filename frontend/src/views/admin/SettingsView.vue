@@ -10,7 +10,7 @@
       </div>
 
       <!-- Settings Form -->
-      <form v-else @submit.prevent="saveSettings" class="space-y-4" novalidate>
+      <form v-else ref="settingsFormRef" @submit.prevent="saveSettings" class="space-y-4" novalidate>
         <!-- Tab Navigation -->
         <div class="settings-tabs-shell">
           <div class="settings-tabs-toolbar">
@@ -42,14 +42,84 @@
                   <span class="settings-tab-label">{{
                     t(`admin.settings.tabs.${tab.key}`)
                   }}</span>
+                  <span
+                    v-if="dirtyIndependentCountByTab[tab.key]"
+                    class="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-100 px-1 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
+                    :title="t('admin.settings.independentDirtyNotice', { count: dirtyIndependentCountByTab[tab.key] })"
+                  >
+                    {{ dirtyIndependentCountByTab[tab.key] }}
+                  </span>
                 </button>
               </div>
             </nav>
           </div>
         </div>
 
+        <!-- Quick Settings Filter / Search -->
+        <div
+          class="rounded-2xl border border-gray-200/80 bg-white/90 px-4 py-3 shadow-sm dark:border-dark-700 dark:bg-dark-800/85"
+          data-testid="settings-quick-search-bar"
+        >
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="relative min-w-[220px] flex-1">
+              <Icon
+                name="search"
+                size="sm"
+                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              />
+              <input
+                v-model="quickSearchQuery"
+                type="search"
+                class="input w-full pl-9 pr-8 text-sm"
+                :placeholder="t('admin.settings.quickSearchPlaceholder')"
+                data-testid="settings-quick-search-input"
+              />
+              <button
+                v-if="quickSearchQuery.trim()"
+                type="button"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                :aria-label="t('admin.settings.quickSearchClear')"
+                :title="t('admin.settings.quickSearchClear')"
+                data-testid="settings-quick-search-clear"
+                @click="quickSearchQuery = ''"
+              >
+                <Icon name="x" size="xs" />
+              </button>
+            </div>
+            <div
+              v-if="quickSearchQuery.trim()"
+              class="text-xs font-medium text-gray-500 dark:text-gray-400"
+              data-testid="settings-quick-search-summary"
+            >
+              <span v-if="quickSearchMatches.length > 0">
+                {{ t("admin.settings.quickSearchMatches", { count: quickSearchMatches.length }) }}
+              </span>
+              <span v-else class="text-amber-600 dark:text-amber-400">
+                {{ t("admin.settings.quickSearchNoResults") }}
+              </span>
+            </div>
+          </div>
+          <div
+            v-if="quickSearchQuery.trim() && quickSearchMatches.length > 0"
+            class="mt-2.5 flex flex-wrap items-center gap-1.5"
+            data-testid="settings-quick-search-results"
+          >
+            <button
+              v-for="(match, idx) in quickSearchMatches.slice(0, 10)"
+              :key="`${match.tab}-${idx}-${match.title}`"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50/70 px-2.5 py-1 text-xs font-medium text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-800/70 dark:bg-primary-900/25 dark:text-primary-200 dark:hover:bg-primary-900/45"
+              @click="jumpToSearchMatch(match)"
+            >
+              <span class="opacity-70">{{ t(`admin.settings.tabs.${match.tab}`) }}</span>
+              <span>·</span>
+              <span>{{ match.title }}</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Tab: Security — Admin API Key -->
-        <div v-show="activeTab === 'security'" class="space-y-6">
+        <div v-show="activeTab === 'security'" data-settings-tab="security" class="space-y-6">
           <AdminAccessKeysSettings />
           <!-- Existing legacy keys can be rotated or deleted, never created. -->
           <details v-if="adminApiKeyExists" class="card" data-testid="legacy-admin-key">
@@ -166,15 +236,40 @@
         <!-- /Tab: Security — Admin API Key -->
 
         <!-- Tab: Gateway -->
-        <div v-show="activeTab === 'gateway'" class="space-y-6">
+        <div v-show="activeTab === 'gateway'" data-settings-tab="gateway" class="space-y-6">
           <!-- Overload Cooldown (529) Settings -->
-          <div class="card">
+          <div
+            id="settings-card-overload-cooldown"
+            data-independent-save="overloadCooldown"
+            :class="[
+              'card',
+              isIndependentCardDirty('overloadCooldown') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+          >
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
             >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.overloadCooldown.title") }}
-              </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  {{ t("admin.settings.overloadCooldown.title") }}
+                </h2>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('overloadCooldown')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
+              </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.overloadCooldown.description") }}
               </p>
@@ -269,13 +364,38 @@
           </div>
 
           <!-- Rate Limit Cooldown (429) Settings -->
-          <div class="card">
+          <div
+            id="settings-card-rate-limit-429"
+            data-independent-save="rateLimit429Cooldown"
+            :class="[
+              'card',
+              isIndependentCardDirty('rateLimit429Cooldown') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+          >
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
             >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.rateLimit429Cooldown.title") }}
-              </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  {{ t("admin.settings.rateLimit429Cooldown.title") }}
+                </h2>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('rateLimit429Cooldown')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
+              </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.rateLimit429Cooldown.description") }}
               </p>
@@ -376,13 +496,38 @@
           </div>
 
           <!-- Stream Timeout Settings -->
-          <div class="card">
+          <div
+            id="settings-card-stream-timeout"
+            data-independent-save="streamTimeout"
+            :class="[
+              'card',
+              isIndependentCardDirty('streamTimeout') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+          >
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
             >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.streamTimeout.title") }}
-              </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  {{ t("admin.settings.streamTimeout.title") }}
+                </h2>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('streamTimeout')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
+              </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.streamTimeout.description") }}
               </p>
@@ -556,13 +701,38 @@
           </div>
 
           <!-- Request Rectifier Settings -->
-          <div class="card">
+          <div
+            id="settings-card-rectifier"
+            data-independent-save="rectifier"
+            :class="[
+              'card',
+              isIndependentCardDirty('rectifier') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+          >
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
             >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.rectifier.title") }}
-              </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  {{ t("admin.settings.rectifier.title") }}
+                </h2>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('rectifier')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
+              </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.rectifier.description") }}
               </p>
@@ -755,13 +925,38 @@
             </div>
           </div>
           <!-- Beta Policy Settings -->
-          <div class="card">
+          <div
+            id="settings-card-beta-policy"
+            data-independent-save="betaPolicy"
+            :class="[
+              'card',
+              isIndependentCardDirty('betaPolicy') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+          >
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
             >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.betaPolicy.title") }}
-              </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  {{ t("admin.settings.betaPolicy.title") }}
+                </h2>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('betaPolicy')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
+              </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.betaPolicy.description") }}
               </p>
@@ -1386,7 +1581,7 @@
         <!-- /Tab: Gateway -->
 
         <!-- Tab: Security — Registration, Turnstile, LinuxDo -->
-        <div v-show="activeTab === 'security'" class="space-y-6">
+        <div v-show="activeTab === 'security'" data-settings-tab="security" class="space-y-6">
           <!-- Registration Settings -->
           <div class="card">
             <div
@@ -1809,19 +2004,44 @@
           </div>
 
           <!-- Panel API Rate Limit Settings -->
-          <div class="card">
+          <div
+            id="settings-card-panel-rate-limit"
+            data-independent-save="panelRateLimit"
+            :class="[
+              'card',
+              isIndependentCardDirty('panelRateLimit') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+          >
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
             >
-              <div class="flex items-center gap-2">
-                <Icon
-                  name="shield"
-                  size="md"
-                  class="text-primary-500"
-                />
-                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                  {{ t("admin.settings.panelRateLimit.title") }}
-                </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <Icon
+                    name="shield"
+                    size="md"
+                    class="text-primary-500"
+                  />
+                  <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                    {{ t("admin.settings.panelRateLimit.title") }}
+                  </h2>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('panelRateLimit')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
               </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.panelRateLimit.description") }}
@@ -3793,7 +4013,7 @@
         <!-- /Tab: Security — Registration, Turnstile, LinuxDo, OIDC -->
 
         <!-- Tab: Users -->
-        <div v-show="activeTab === 'users'" class="space-y-6">
+        <div v-show="activeTab === 'users'" data-settings-tab="users" class="space-y-6">
           <PearlMembershipSettings v-if="activeTab === 'users'" />
           <!-- Default Settings -->
           <div class="card">
@@ -4410,7 +4630,7 @@
         <!-- /Tab: Users -->
 
         <!-- Tab: Gateway — Claude Code, Scheduling -->
-        <div v-show="activeTab === 'gateway'" class="space-y-6">
+        <div v-show="activeTab === 'gateway'" data-settings-tab="gateway" class="space-y-6">
           <!-- Claude Code Settings -->
           <div class="card">
             <div
@@ -4712,13 +4932,39 @@
           </div>
 
           <!-- Upstream Billing Probe Settings -->
-          <div class="card" data-testid="upstream-billing-probe-settings">
+          <div
+            id="settings-card-upstream-billing-probe"
+            data-independent-save="upstreamBillingProbe"
+            :class="[
+              'card',
+              isIndependentCardDirty('upstreamBillingProbe') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+            data-testid="upstream-billing-probe-settings"
+          >
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
             >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.upstreamBillingProbe.title") }}
-              </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  {{ t("admin.settings.upstreamBillingProbe.title") }}
+                </h2>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('upstreamBillingProbe')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
+              </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.upstreamBillingProbe.description") }}
               </p>
@@ -4798,11 +5044,37 @@
           </div>
 
           <!-- Ollama Cloud Usage Settings -->
-          <div class="card" data-testid="ollama-cloud-usage-global-settings">
+          <div
+            id="settings-card-ollama-cloud-usage"
+            data-independent-save="ollamaCloudUsage"
+            :class="[
+              'card',
+              isIndependentCardDirty('ollamaCloudUsage') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+            data-testid="ollama-cloud-usage-global-settings"
+          >
             <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.ollamaCloudUsage.title") }}
-              </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  {{ t("admin.settings.ollamaCloudUsage.title") }}
+                </h2>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('ollamaCloudUsage')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
+              </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.ollamaCloudUsage.description") }}
               </p>
@@ -4882,11 +5154,37 @@
           </div>
 
           <!-- OpenCode Go Usage Settings -->
-          <div class="card" data-testid="opencode-go-usage-global-settings">
+          <div
+            id="settings-card-opencode-go-usage"
+            data-independent-save="opencodeGoUsage"
+            :class="[
+              'card',
+              isIndependentCardDirty('opencodeGoUsage') &&
+                'ring-1 ring-amber-400/70 dark:ring-amber-500/60',
+            ]"
+            data-testid="opencode-go-usage-global-settings"
+          >
             <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.opencodeGoUsage.title") }}
-              </h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  {{ t("admin.settings.opencodeGoUsage.title") }}
+                </h2>
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-900/30 dark:text-sky-300"
+                    data-testid="independent-save-badge"
+                  >
+                    {{ t("admin.settings.independentSaveBadge") }}
+                  </span>
+                  <span
+                    v-if="isIndependentCardDirty('opencodeGoUsage')"
+                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300"
+                    data-testid="independent-unsaved-badge"
+                  >
+                    {{ t("admin.settings.independentSaveUnsavedBadge") }}
+                  </span>
+                </div>
+              </div>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.opencodeGoUsage.description") }}
               </p>
@@ -6369,7 +6667,7 @@
         <!-- /Tab: Gateway — Claude Code, Scheduling -->
 
         <!-- Tab: General -->
-        <div v-show="activeTab === 'general'" class="space-y-6">
+        <div v-show="activeTab === 'general'" data-settings-tab="general" class="space-y-6">
           <!-- Site Settings -->
           <div class="card">
             <div
@@ -6943,7 +7241,7 @@
 	        <!-- /Tab: General -->
 
 	        <!-- Tab: Login Agreement -->
-	        <div v-show="activeTab === 'agreement'" class="space-y-6">
+	        <div v-show="activeTab === 'agreement'" data-settings-tab="agreement" class="space-y-6">
 	          <div class="card">
 	            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
 	              <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -7145,7 +7443,7 @@
         <!-- /Tab: Login Agreement -->
 
 	        <!-- Tab: Features (功能开关) -->
-        <div v-show="activeTab === 'features'" class="space-y-6">
+        <div v-show="activeTab === 'features'" data-settings-tab="features" class="space-y-6">
 
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -8066,7 +8364,7 @@
 
         <!-- Tab: Email -->
         <!-- Tab: Payment -->
-        <div v-show="activeTab === 'payment'" class="space-y-6">
+        <div v-show="activeTab === 'payment'" data-settings-tab="payment" class="space-y-6">
           <!-- Payment System Settings -->
           <div class="card">
             <div
@@ -8625,7 +8923,7 @@
           />
         </div>
 
-        <div v-show="activeTab === 'email'" class="space-y-6">
+        <div v-show="activeTab === 'email'" data-settings-tab="email" class="space-y-6">
           <!-- Email disabled hint - show when email_verify_enabled is off -->
           <div v-if="!form.email_verify_enabled" class="card">
             <div class="p-6">
@@ -9055,6 +9353,28 @@
 
         <!-- Save dock — sticky so long tabs never require scrolling to the end -->
         <div v-show="activeTab !== 'backup'" class="settings-save-dock">
+          <div
+            v-if="dirtyIndependentCards.length > 0"
+            class="flex flex-wrap items-center gap-2 rounded-full border border-amber-200 bg-amber-50/95 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200"
+            data-testid="independent-dirty-dock-warning"
+          >
+            <Icon name="exclamationTriangle" size="xs" class="shrink-0 text-amber-500" />
+            <span>
+              {{
+                t("admin.settings.independentDirtyNotice", {
+                  count: dirtyIndependentCards.length,
+                })
+              }}
+            </span>
+            <button
+              type="button"
+              class="font-semibold underline decoration-amber-400 underline-offset-2 hover:text-amber-950 dark:hover:text-amber-100"
+              data-testid="independent-dirty-jump-btn"
+              @click="jumpToIndependentCard(dirtyIndependentCards[0])"
+            >
+              {{ t("admin.settings.independentDirtyJump") }}
+            </button>
+          </div>
           <button
             type="submit"
             :disabled="saving || loadFailed"
@@ -9127,7 +9447,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, defineAsyncComponent, onMounted, watch } from "vue";
+import { ref, reactive, computed, defineAsyncComponent, nextTick, onMounted, watch } from "vue";
 import { useWorkspaceHeaderSlot } from "@/ui/pearl/workspaceHeader";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
@@ -9466,6 +9786,260 @@ const betaPolicyForm = reactive({
     fallback_action?: "pass" | "filter" | "block";
     fallback_error_message?: string;
   }>,
+});
+
+type IndependentCardKey =
+  | "overloadCooldown"
+  | "rateLimit429Cooldown"
+  | "streamTimeout"
+  | "rectifier"
+  | "betaPolicy"
+  | "panelRateLimit"
+  | "upstreamBillingProbe"
+  | "ollamaCloudUsage"
+  | "opencodeGoUsage";
+
+const independentCardMeta: Record<
+  IndependentCardKey,
+  { id: string; tab: SettingsTab; titleKey: string }
+> = {
+  overloadCooldown: {
+    id: "settings-card-overload-cooldown",
+    tab: "gateway",
+    titleKey: "admin.settings.overloadCooldown.title",
+  },
+  rateLimit429Cooldown: {
+    id: "settings-card-rate-limit-429",
+    tab: "gateway",
+    titleKey: "admin.settings.rateLimit429Cooldown.title",
+  },
+  streamTimeout: {
+    id: "settings-card-stream-timeout",
+    tab: "gateway",
+    titleKey: "admin.settings.streamTimeout.title",
+  },
+  rectifier: {
+    id: "settings-card-rectifier",
+    tab: "gateway",
+    titleKey: "admin.settings.rectifier.title",
+  },
+  betaPolicy: {
+    id: "settings-card-beta-policy",
+    tab: "gateway",
+    titleKey: "admin.settings.betaPolicy.title",
+  },
+  panelRateLimit: {
+    id: "settings-card-panel-rate-limit",
+    tab: "security",
+    titleKey: "admin.settings.panelRateLimit.title",
+  },
+  upstreamBillingProbe: {
+    id: "settings-card-upstream-billing-probe",
+    tab: "gateway",
+    titleKey: "admin.settings.upstreamBillingProbe.title",
+  },
+  ollamaCloudUsage: {
+    id: "settings-card-ollama-cloud-usage",
+    tab: "gateway",
+    titleKey: "admin.settings.ollamaCloudUsage.title",
+  },
+  opencodeGoUsage: {
+    id: "settings-card-opencode-go-usage",
+    tab: "gateway",
+    titleKey: "admin.settings.opencodeGoUsage.title",
+  },
+};
+
+const independentBaselines = reactive<Record<IndependentCardKey, string | null>>({
+  overloadCooldown: null,
+  rateLimit429Cooldown: null,
+  streamTimeout: null,
+  rectifier: null,
+  betaPolicy: null,
+  panelRateLimit: null,
+  upstreamBillingProbe: null,
+  ollamaCloudUsage: null,
+  opencodeGoUsage: null,
+});
+
+function serializeIndependentCard(key: IndependentCardKey): string {
+  switch (key) {
+    case "overloadCooldown":
+      return JSON.stringify({
+        enabled: Boolean(overloadCooldownForm.enabled),
+        cooldown_minutes: Number(overloadCooldownForm.cooldown_minutes),
+      });
+    case "rateLimit429Cooldown":
+      return JSON.stringify({
+        enabled: Boolean(rateLimit429CooldownForm.enabled),
+        cooldown_seconds: Number(rateLimit429CooldownForm.cooldown_seconds),
+      });
+    case "streamTimeout":
+      return JSON.stringify({
+        enabled: Boolean(streamTimeoutForm.enabled),
+        action: streamTimeoutForm.action,
+        temp_unsched_minutes: Number(streamTimeoutForm.temp_unsched_minutes),
+        threshold_count: Number(streamTimeoutForm.threshold_count),
+        threshold_window_minutes: Number(streamTimeoutForm.threshold_window_minutes),
+      });
+    case "rectifier":
+      return JSON.stringify({
+        enabled: Boolean(rectifierForm.enabled),
+        thinking_signature_enabled: Boolean(rectifierForm.thinking_signature_enabled),
+        thinking_budget_enabled: Boolean(rectifierForm.thinking_budget_enabled),
+        apikey_signature_enabled: Boolean(rectifierForm.apikey_signature_enabled),
+        apikey_signature_patterns: Array.isArray(rectifierForm.apikey_signature_patterns)
+          ? [...rectifierForm.apikey_signature_patterns]
+          : [],
+      });
+    case "betaPolicy":
+      return JSON.stringify({
+        rules: Array.isArray(betaPolicyForm.rules) ? betaPolicyForm.rules : [],
+      });
+    case "panelRateLimit":
+      return JSON.stringify({
+        enabled: Boolean(panelRateLimitForm.enabled),
+        user_rpm: Number(panelRateLimitForm.user_rpm),
+        heavy_rpm: Number(panelRateLimitForm.heavy_rpm),
+        exempt_admin: Boolean(panelRateLimitForm.exempt_admin),
+        public_ip_rpm: Number(panelRateLimitForm.public_ip_rpm),
+      });
+    case "upstreamBillingProbe":
+      return JSON.stringify({
+        enabled: Boolean(upstreamBillingProbeForm.enabled),
+        interval_minutes: Number(upstreamBillingProbeForm.interval_minutes),
+      });
+    case "ollamaCloudUsage":
+      return JSON.stringify({
+        enabled: Boolean(ollamaCloudUsageForm.enabled),
+        interval_minutes: Number(ollamaCloudUsageForm.interval_minutes),
+        debounce_minutes: Number(ollamaCloudUsageForm.debounce_minutes),
+      });
+    case "opencodeGoUsage":
+      return JSON.stringify({
+        enabled: Boolean(opencodeGoUsageForm.enabled),
+        interval_minutes: Number(opencodeGoUsageForm.interval_minutes),
+        debounce_minutes: Number(opencodeGoUsageForm.debounce_minutes),
+      });
+  }
+}
+
+function snapshotIndependentBaseline(key: IndependentCardKey): void {
+  independentBaselines[key] = serializeIndependentCard(key);
+}
+
+function isIndependentCardDirty(key: IndependentCardKey): boolean {
+  const baseline = independentBaselines[key];
+  if (baseline === null) return false;
+  return serializeIndependentCard(key) !== baseline;
+}
+
+const dirtyIndependentCards = computed(() =>
+  (Object.keys(independentCardMeta) as IndependentCardKey[])
+    .filter((key) => isIndependentCardDirty(key))
+    .map((key) => ({
+      key,
+      id: independentCardMeta[key].id,
+      tab: independentCardMeta[key].tab,
+      title: t(independentCardMeta[key].titleKey),
+    })),
+);
+
+const dirtyIndependentCountByTab = computed<Partial<Record<SettingsTab, number>>>(() => {
+  const counts: Partial<Record<SettingsTab, number>> = {};
+  for (const item of dirtyIndependentCards.value) {
+    counts[item.tab] = (counts[item.tab] || 0) + 1;
+  }
+  return counts;
+});
+
+function jumpToIndependentCard(card: { id: string; tab: SettingsTab }): void {
+  if (quickSearchQuery.value.trim()) {
+    quickSearchQuery.value = "";
+  }
+  selectSettingsTab(card.tab);
+  void nextTick(() => {
+    document
+      .getElementById(card.id)
+      ?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  });
+}
+
+// Client-side quick search across setting cards
+interface QuickSearchMatch {
+  tab: SettingsTab;
+  title: string;
+  element: HTMLElement;
+}
+
+const settingsFormRef = ref<HTMLFormElement | null>(null);
+const quickSearchQuery = ref("");
+const quickSearchMatches = ref<QuickSearchMatch[]>([]);
+
+function applyQuickSearchFilter(autoSwitchTab = false): void {
+  const root = settingsFormRef.value;
+  if (!root) {
+    quickSearchMatches.value = [];
+    return;
+  }
+  const normalized = quickSearchQuery.value.trim().toLowerCase();
+  const tokens = normalized ? normalized.split(/\s+/).filter(Boolean) : [];
+  const matches: QuickSearchMatch[] = [];
+  const containers = root.querySelectorAll<HTMLElement>("[data-settings-tab]");
+  containers.forEach((container) => {
+    const tab = container.getAttribute("data-settings-tab") as SettingsTab | null;
+    if (!tab) return;
+    const cards = Array.from(container.querySelectorAll<HTMLElement>(".card")).filter(
+      (card) => !card.parentElement?.closest(".card"),
+    );
+    cards.forEach((card) => {
+      if (tokens.length === 0) {
+        card.classList.remove(
+          "settings-card-search-hidden",
+          "settings-card-search-match",
+        );
+        return;
+      }
+      const text = (card.textContent || "").toLowerCase();
+      const matched = tokens.every((token) => text.includes(token));
+      card.classList.toggle("settings-card-search-hidden", !matched);
+      card.classList.toggle("settings-card-search-match", matched);
+      if (matched) {
+        const headingEl = card.querySelector<HTMLElement>("h2, h3, summary");
+        const title = (headingEl?.textContent || tab).trim();
+        matches.push({ tab, title, element: card });
+      }
+    });
+  });
+  quickSearchMatches.value = matches;
+  if (
+    autoSwitchTab &&
+    matches.length > 0 &&
+    !matches.some((item) => item.tab === activeTab.value)
+  ) {
+    selectSettingsTab(matches[0].tab);
+  }
+}
+
+function jumpToSearchMatch(match: QuickSearchMatch): void {
+  selectSettingsTab(match.tab);
+  void nextTick(() => {
+    match.element.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  });
+}
+
+watch(quickSearchQuery, () => {
+  void nextTick(() => {
+    applyQuickSearchFilter(true);
+  });
+});
+
+watch(loading, (isLoading) => {
+  if (!isLoading && quickSearchQuery.value.trim()) {
+    void nextTick(() => {
+      applyQuickSearchFilter(true);
+    });
+  }
 });
 
 // OpenAI Fast/Flex Policy 状态
@@ -12143,7 +12717,20 @@ async function saveSettings() {
     await appStore.fetchPublicSettings(true);
     await adminSettingsStore.fetch(true);
     if (wsOk) {
-      appStore.showSuccess(t("admin.settings.settingsSaved"));
+      const dirtyCards = dirtyIndependentCards.value;
+      if (dirtyCards.length > 0) {
+        const warningMsg = t("admin.settings.savedWithIndependentDirtyWarning", {
+          count: dirtyCards.length,
+          cards: dirtyCards.map((item) => item.title).join("、"),
+        });
+        if (typeof appStore.showWarning === "function") {
+          appStore.showWarning(warningMsg, 6000);
+        } else {
+          appStore.showSuccess(warningMsg);
+        }
+      } else {
+        appStore.showSuccess(t("admin.settings.settingsSaved"));
+      }
     }
   } catch (error: unknown) {
     // 用户取消 step-up 验证：静默返回，不弹错误
@@ -12306,6 +12893,7 @@ async function loadUpstreamBillingProbeSettings() {
   } catch (_error: unknown) {
     // Keep defaults when this optional setting cannot be loaded.
   } finally {
+    snapshotIndependentBaseline("upstreamBillingProbe");
     upstreamBillingProbeLoading.value = false;
   }
 }
@@ -12317,6 +12905,7 @@ async function saveUpstreamBillingProbeSettings() {
       ...upstreamBillingProbeForm,
     });
     Object.assign(upstreamBillingProbeForm, updated);
+    snapshotIndependentBaseline("upstreamBillingProbe");
     appStore.showSuccess(t("admin.settings.upstreamBillingProbe.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -12340,6 +12929,7 @@ async function loadOllamaCloudUsageSettings() {
   } catch (_error: unknown) {
     // Keep the fail-safe disabled defaults when this optional setting cannot be loaded.
   } finally {
+    snapshotIndependentBaseline("ollamaCloudUsage");
     ollamaCloudUsageLoading.value = false;
   }
 }
@@ -12351,6 +12941,7 @@ async function saveOllamaCloudUsageSettings() {
       ...ollamaCloudUsageForm,
     });
     Object.assign(ollamaCloudUsageForm, updated);
+    snapshotIndependentBaseline("ollamaCloudUsage");
     appStore.showSuccess(t("admin.settings.ollamaCloudUsage.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -12371,6 +12962,7 @@ async function loadOpenCodeGoUsageSettings() {
   } catch (_error: unknown) {
     // Keep the fail-safe disabled defaults when this optional setting cannot be loaded.
   } finally {
+    snapshotIndependentBaseline("opencodeGoUsage");
     opencodeGoUsageLoading.value = false;
   }
 }
@@ -12382,6 +12974,7 @@ async function saveOpenCodeGoUsageSettings() {
       ...opencodeGoUsageForm,
     });
     Object.assign(opencodeGoUsageForm, updated);
+    snapshotIndependentBaseline("opencodeGoUsage");
     appStore.showSuccess(t("admin.settings.opencodeGoUsage.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -12401,6 +12994,7 @@ async function loadOverloadCooldownSettings() {
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
   } finally {
+    snapshotIndependentBaseline("overloadCooldown");
     overloadCooldownLoading.value = false;
   }
 }
@@ -12413,6 +13007,7 @@ async function saveOverloadCooldownSettings() {
       cooldown_minutes: overloadCooldownForm.cooldown_minutes,
     });
     Object.assign(overloadCooldownForm, updated);
+    snapshotIndependentBaseline("overloadCooldown");
     appStore.showSuccess(t("admin.settings.overloadCooldown.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -12435,6 +13030,7 @@ async function loadPanelRateLimitSettings() {
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
   } finally {
+    snapshotIndependentBaseline("panelRateLimit");
     panelRateLimitLoading.value = false;
   }
 }
@@ -12450,6 +13046,7 @@ async function savePanelRateLimitSettings() {
       public_ip_rpm: panelRateLimitForm.public_ip_rpm,
     });
     Object.assign(panelRateLimitForm, updated);
+    snapshotIndependentBaseline("panelRateLimit");
     appStore.showSuccess(t("admin.settings.panelRateLimit.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -12472,6 +13069,7 @@ async function loadRateLimit429CooldownSettings() {
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
   } finally {
+    snapshotIndependentBaseline("rateLimit429Cooldown");
     rateLimit429CooldownLoading.value = false;
   }
 }
@@ -12484,6 +13082,7 @@ async function saveRateLimit429CooldownSettings() {
       cooldown_seconds: rateLimit429CooldownForm.cooldown_seconds,
     });
     Object.assign(rateLimit429CooldownForm, updated);
+    snapshotIndependentBaseline("rateLimit429Cooldown");
     appStore.showSuccess(t("admin.settings.rateLimit429Cooldown.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -12506,6 +13105,7 @@ async function loadStreamTimeoutSettings() {
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
   } finally {
+    snapshotIndependentBaseline("streamTimeout");
     streamTimeoutLoading.value = false;
   }
 }
@@ -12521,6 +13121,7 @@ async function saveStreamTimeoutSettings() {
       threshold_window_minutes: streamTimeoutForm.threshold_window_minutes,
     });
     Object.assign(streamTimeoutForm, updated);
+    snapshotIndependentBaseline("streamTimeout");
     appStore.showSuccess(t("admin.settings.streamTimeout.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -12547,6 +13148,7 @@ async function loadRectifierSettings() {
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
   } finally {
+    snapshotIndependentBaseline("rectifier");
     rectifierLoading.value = false;
   }
 }
@@ -12567,6 +13169,7 @@ async function saveRectifierSettings() {
     if (!Array.isArray(rectifierForm.apikey_signature_patterns)) {
       rectifierForm.apikey_signature_patterns = [];
     }
+    snapshotIndependentBaseline("rectifier");
     appStore.showSuccess(t("admin.settings.rectifier.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -12657,10 +13260,11 @@ async function loadBetaPolicySettings() {
   betaPolicyLoading.value = true;
   try {
     const settings = await adminAPI.settings.getBetaPolicySettings();
-    betaPolicyForm.rules = settings.rules;
+    betaPolicyForm.rules = Array.isArray(settings?.rules) ? settings.rules : [];
   } catch (_error: unknown) {
     // Silent fail - settings will use defaults
   } finally {
+    snapshotIndependentBaseline("betaPolicy");
     betaPolicyLoading.value = false;
   }
 }
@@ -12765,7 +13369,8 @@ async function saveBetaPolicySettings() {
     const updated = await adminAPI.settings.updateBetaPolicySettings({
       rules: cleanedRules,
     });
-    betaPolicyForm.rules = updated.rules;
+    betaPolicyForm.rules = Array.isArray(updated?.rules) ? updated.rules : [];
+    snapshotIndependentBaseline("betaPolicy");
     appStore.showSuccess(t("admin.settings.betaPolicy.saved"));
   } catch (error: unknown) {
     appStore.showError(
@@ -13622,7 +14227,7 @@ watch(
 
 /* ============ 系统设置 保存浮标 ============ */
 .settings-save-dock {
-  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-full border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl transition-all duration-200;
+  @apply sticky bottom-3 z-20 ml-auto flex w-fit flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl transition-all duration-200 sm:rounded-full;
   box-shadow:
     0 12px 30px color-mix(in srgb, var(--accent, #0f172a) 16%, transparent),
     0 1px 0 rgb(255 255 255 / 0.9) inset;
@@ -13630,6 +14235,13 @@ watch(
 </style>
 
 <style>
+.settings-card-search-hidden {
+  display: none !important;
+}
+
+.settings-card-search-match {
+  box-shadow: 0 0 0 2px rgb(99 102 241 / 0.45);
+}
 /* Dark-mode overrides for the settings tabs shell. Kept in an UNSCOPED block
    because Vue's scoped-CSS compiler was dropping the `:global(.dark) ...`
    rules in the production build, leaving inactive tabs unreadable on dark. */

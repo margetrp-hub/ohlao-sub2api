@@ -24,6 +24,7 @@ import { fileToDataUrl } from '../util/mask.js';
 import { providerLabel, usesGatewayAccount } from '../util/providerSettings.js';
 import { IMAGE_REFERENCE_LIMIT } from '../util/reference.js';
 import { revokeBlobUrls } from '../util/studioHelpers.js';
+import { notifyStudioBalanceUpdated } from '../util/hostBridge.js';
 import { progressText } from '../components/generationStatus.jsx';
 
 export async function runDeskVideoGeneration({
@@ -148,6 +149,7 @@ export async function runDeskVideoGeneration({
     if (!isCurrentRequest()) return false;
     if (!finalJob || finalJob.status !== 'succeeded') {
       if (finalJob?.id) syncRemoteGenerationJob(finalJob);
+      notifyStudioBalanceUpdated();
       const error = new Error(finalJob?.error?.message || 'GENERATION_JOB_FAILED');
       error.status = finalJob?.error?.status;
       error.code = finalJob?.status === 'unknown' ? 'GENERATION_JOB_UNKNOWN' : finalJob?.error?.code;
@@ -281,6 +283,7 @@ export async function runDeskVideoGeneration({
     } : null
   });
   if (usesGatewayAccount(providerSettings) || usesPlatformProvider) onProfileRefresh();
+  notifyStudioBalanceUpdated();
   return true;
 }
 
@@ -428,6 +431,7 @@ export async function runDeskImageGeneration({
       if (!isCurrentRequest()) return false;
       if (!finalJob || finalJob.status !== 'succeeded') {
         if (finalJob?.id) syncRemoteGenerationJob(finalJob);
+        notifyStudioBalanceUpdated();
         const error = new Error(finalJob?.error?.message || 'GENERATION_JOB_FAILED');
         error.status = finalJob?.error?.status;
         error.code = finalJob?.status === 'unknown' ? 'GENERATION_JOB_UNKNOWN' : finalJob?.error?.code;
@@ -566,6 +570,7 @@ export async function runDeskImageGeneration({
     } : null
   });
   if (usesGatewayAccount(providerSettings) || usesPlatformProvider) onProfileRefresh();
+  notifyStudioBalanceUpdated();
   try {
     onImageRoundComplete?.({
       urls,

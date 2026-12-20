@@ -650,7 +650,26 @@ export default {
       isolateSuccess: '账号已隔离 24 小时',
       resumeSuccess: '账号已恢复',
       isolateFailed: '隔离账号失败',
-      resumeFailed: '恢复账号失败'
+      resumeFailed: '恢复账号失败',
+      disabledBusy: '正在处理其他账号状态变更，请稍候',
+      disabledStale: '观测数据不完整或已过期，请先刷新后再操作',
+      disabledCooldown: '该账号当前已处于临时冷却中，无需重复隔离',
+      disabledAutoRequiresObserve: '请先开启「启用持续观察」后再启用自动隔离'
+    },
+
+    orders: {
+      cancelConfirmTitle: '确认取消订单',
+      cancelConfirmMessage: '确定要取消待支付订单 #{id}（{orderNo}）吗？取消后用户将无法继续支付该订单。',
+      retryConfirmTitle: '确认重试入账',
+      retryConfirmMessage: '确定要对失败订单 #{id}（{orderNo}，金额 {amount}）重新执行充值入账吗？请先确认支付通道已实际收款。'
+    },
+
+    teams: {
+      qualificationTypes: {
+        cumulativeRecharge: '累计充值达标',
+        balanceFee: '余额付费开团',
+        adminDirect: '后台直建'
+      }
     },
 
     // Ops Monitoring

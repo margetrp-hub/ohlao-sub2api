@@ -19,6 +19,14 @@
               <Icon name="chart" size="sm" class="text-indigo-500" />
               {{ t('admin.accounts.viewStats') }}
             </button>
+            <RouterLink
+              :to="{ path: '/admin/usage', query: { account_id: String(account.id) } }"
+              @click="$emit('close')"
+              class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-dark-700"
+            >
+              <Icon name="chartBar" size="sm" class="text-primary-500" />
+              {{ t('admin.accounts.viewUsage') }}
+            </RouterLink>
             <button @click="$emit('schedule', account); $emit('close')" class="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-dark-700">
               <Icon name="clock" size="sm" class="text-orange-500" />
               {{ t('admin.scheduledTests.schedule') }}

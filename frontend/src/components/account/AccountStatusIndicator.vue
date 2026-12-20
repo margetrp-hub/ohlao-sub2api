@@ -1,8 +1,36 @@
 <template>
   <div class="account-status">
     <div class="account-status-summary">
-      <span v-if="isRateLimited" class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
-      <span v-else-if="isOverloaded" class="badge text-xs badge-danger">{{ t('admin.accounts.status.overloaded') }}</span>
+      <template v-if="isRateLimited || isOverloaded">
+        <span v-if="isRateLimited" class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
+        <span v-if="isOverloaded" class="badge text-xs badge-danger">{{ t('admin.accounts.status.overloaded') }}</span>
+        <span
+          v-if="hasError"
+          class="badge text-xs badge-danger"
+          data-testid="account-status-error-badge"
+        >{{ t('admin.accounts.status.error') }}</span>
+        <button
+          v-if="isTempUnschedulable"
+          type="button"
+          class="badge text-xs badge-warning cursor-pointer"
+          data-testid="account-status-temp-unsched-badge"
+          :title="t('admin.accounts.status.viewTempUnschedDetails')"
+          @click="handleTempUnschedClick"
+        >{{ t('admin.accounts.status.tempUnschedulable') }}</button>
+      </template>
+      <template v-else-if="hasError && isTempUnschedulable">
+        <span
+          class="badge text-xs badge-danger"
+          data-testid="account-status-error-badge"
+        >{{ t('admin.accounts.status.error') }}</span>
+        <button
+          type="button"
+          class="badge text-xs badge-warning cursor-pointer"
+          data-testid="account-status-temp-unsched-badge"
+          :title="t('admin.accounts.status.viewTempUnschedDetails')"
+          @click="handleTempUnschedClick"
+        >{{ t('admin.accounts.status.tempUnschedulable') }}</button>
+      </template>
       <button
         v-else-if="isTempUnschedulable"
         type="button"
@@ -324,7 +352,7 @@ const handleTempUnschedClick = () => {
 
 <style scoped>
 .account-status{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;max-width:100%}
-.account-status-summary{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}
+.account-status-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}
 .account-status-summary>.badge{flex:none}
 .account-status-recovery{display:block;min-width:0;max-width:100%;font-size:11px;line-height:1.5;text-align:left;white-space:normal;overflow-wrap:anywhere;color:var(--muted,#64748b);font-variant-numeric:tabular-nums}
 .account-status-models{min-width:0;max-width:100%}

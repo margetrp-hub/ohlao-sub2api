@@ -1211,6 +1211,7 @@ func (r *subsiteRepository) ListCommissionLedger(
 		SELECT l.id, l.subsite_id, l.source_type, l.source_ref_id, l.user_id,
 		       COALESCE(u.email,''), l.group_id, l.order_id, l.funding_scope,
 		       l.billed_amount, l.platform_cost, l.spread_amount,
+		       COALESCE(l.reversed_amount, 0)::float8, COALESCE(l.absorbed_amount, 0)::float8,
 		       l.status, l.thaw_at, l.thawed_at, l.note, l.created_at
 		FROM subsite_commission_ledger l
 		LEFT JOIN users u ON u.id = l.user_id
@@ -1235,6 +1236,7 @@ func (r *subsiteRepository) ListCommissionLedger(
 			&item.ID, &item.SubsiteID, &item.SourceType, &item.SourceRefID,
 			&uid, &item.UserEmail, &gid, &oid, &item.FundingScope,
 			&item.BilledAmount, &item.PlatformCost, &item.SpreadAmount,
+			&item.ReversedAmount, &item.AbsorbedAmount,
 			&item.Status, &thawAt, &thawedAt, &item.Note, &item.CreatedAt,
 		); err != nil {
 			return nil, nil, err

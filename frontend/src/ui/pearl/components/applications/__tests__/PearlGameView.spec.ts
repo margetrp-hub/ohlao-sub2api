@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import PearlGameView from '../PearlGameView.vue'
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
 
 describe('PearlGameView iframe sandbox', () => {
   it('applies minimal sandbox and strict referrer policy on the embedded game frame', async () => {

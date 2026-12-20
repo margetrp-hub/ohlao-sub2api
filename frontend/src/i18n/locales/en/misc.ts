@@ -418,6 +418,7 @@ export default {
       failed: 'Payment Failed',
       backToRecharge: 'Back to Recharge',
       viewOrders: 'View Orders',
+      connectNow: 'Connect Now',
     },
     currentBalance: 'Current Balance',
     groupFallback: 'Group #{id}',

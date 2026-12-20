@@ -34,7 +34,7 @@ export function useDeskViewModels({
   const {
     activeWorkspace, selectedCase, apiKey, providerSettings, providerProfiles = [],
     activeProviderProfileId = '', onSelectProvider, modelOptions, modelsStatus, usageSummary,
-    isAuthenticated, onOpenSettings, onOpenMissingConnection, onOpenWorkspace, onShareResult, language, t
+    isAuthenticated, gatewayKeyMissing = false, onOpenSettings, onOpenMissingConnection, onOpenWorkspace, onShareResult, language, t
   } = props;
   const {
     switchWorkflowMode, switchWorkflowView, composerFolded, toggleComposerFold, foldComposerPanel,
@@ -59,7 +59,7 @@ export function useDeskViewModels({
     videoModel, setVideoModel, videoAspect, setVideoAspect, videoDuration, setVideoDuration,
     videoFps, setVideoFps, videoMotion, setVideoMotion, videoStyle, setVideoStyle,
     videoQuality, setVideoQuality, negativePrompt, setNegativePrompt,
-    videoReferenceFiles, videoReferencePreviews, status, setStatus, message, setMessage,
+    videoReferenceFiles, videoReferencePreviews, status, setStatus, lastError, message, setMessage,
     results, videoResults, videoTask, previewImage, setPreviewImage, previewVideo, setPreviewVideo,
     progress, timing, composerNow, promptSuggestion, assistantMessages, activeRecipeId, caseResolving,
     referenceItems, setReferenceItems, referencePreviews, referenceDropActive, setReferenceDropActive,
@@ -503,7 +503,7 @@ export function useDeskViewModels({
       videoModel, setVideoModel, videoAspect, setVideoAspect, videoDuration, setVideoDuration,
       videoFps, setVideoFps, videoMotion, setVideoMotion, videoStyle, setVideoStyle,
       videoQuality, setVideoQuality, negativePrompt, setNegativePrompt,
-      videoReferenceFiles, videoReferencePreviews, status, setStatus, message, setMessage,
+      videoReferenceFiles, videoReferencePreviews, status, setStatus, lastError, message, setMessage,
       results, videoResults, videoTask, setPreviewImage, setPreviewVideo,
       progress, timing, composerNow, promptSuggestion, assistantMessages, activeRecipeId, caseResolving,
       referenceItems, setReferenceItems, referencePreviews, referenceDropActive, setReferenceDropActive,
@@ -522,7 +522,7 @@ export function useDeskViewModels({
     },
     props: {
       activeWorkspace, selectedCase, apiKey, providerSettings, providerProfiles,
-      activeProviderProfileId, onSelectProvider, onOpenSettings, onOpenWorkspace,
+      activeProviderProfileId, gatewayKeyMissing, onSelectProvider, onOpenSettings, onOpenWorkspace,
       skipSingleConfirm, setSkipSingleConfirm, t
     },
     actions: {

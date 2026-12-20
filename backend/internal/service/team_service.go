@@ -103,6 +103,17 @@ type EnterpriseTeamMember struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+type EnterpriseTeamInvitation struct {
+	TeamID       int64     `json:"team_id"`
+	TeamName     string    `json:"team_name"`
+	OwnerEmail   string    `json:"owner_email,omitempty"`
+	Role         string    `json:"role"`
+	DailyQuota   float64   `json:"daily_quota"`
+	MonthlyQuota float64   `json:"monthly_quota"`
+	Note         string    `json:"note,omitempty"`
+	InvitedAt    time.Time `json:"invited_at"`
+}
+
 type EnterpriseTeamKey struct {
 	ID             int64      `json:"id"`
 	TeamID         int64      `json:"team_id"`
@@ -231,6 +242,9 @@ type TeamRepository interface {
 	CreateApplicationAtomic(ctx context.Context, userID int64, teamName, reason, qualType string, feeAmount float64, autoApprove bool, maxMembers int, inviteCode string) (*TeamApplication, *EnterpriseTeam, error)
 
 	ListTeamsByUser(ctx context.Context, userID int64) ([]EnterpriseTeam, error)
+	ListPendingInvitationsByUser(ctx context.Context, userID int64) ([]EnterpriseTeamInvitation, error)
+	AcceptInvitationAtomic(ctx context.Context, teamID, userID int64) (*EnterpriseTeam, error)
+	DeclineInvitation(ctx context.Context, teamID, userID int64) error
 	GetTeamByID(ctx context.Context, teamID int64) (*EnterpriseTeam, error)
 	GetTeamByInviteCode(ctx context.Context, code string) (*EnterpriseTeam, error)
 	GetMember(ctx context.Context, teamID, userID int64) (*EnterpriseTeamMember, error)
@@ -495,6 +509,77 @@ func (s *TeamService) ListMyTeams(ctx context.Context, userID int64) ([]Enterpri
 		return []EnterpriseTeam{}, nil
 	}
 	return s.repo.ListTeamsByUser(ctx, userID)
+}
+
+func (s *TeamService) ListPendingInvitationsByUser(ctx context.Context, userID int64) ([]EnterpriseTeamInvitation, error) {
+	if s == nil || s.repo == nil || userID <= 0 {
+		return nil, ErrTeamInvalidInput
+	}
+	if !s.IsEnabled(ctx) {
+		return []EnterpriseTeamInvitation{}, nil
+	}
+	return s.repo.ListPendingInvitationsByUser(ctx, userID)
+}
+
+func (s *TeamService) AcceptInvitation(ctx context.Context, userID, teamID int64) (*EnterpriseTeam, error) {
+	if s == nil || s.repo == nil || userID <= 0 || teamID <= 0 {
+		return nil, ErrTeamInvalidInput
+	}
+	if !s.IsEnabled(ctx) {
+		return nil, ErrTeamDisabled
+	}
+	team, err := s.repo.GetTeamByID(ctx, teamID)
+	if err != nil {
+		return nil, err
+	}
+	if team.Status != TeamStatusActive {
+		return nil, ErrTeamForbidden
+	}
+	snap, err := s.repo.GetUserSnapshot(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if snap.IsSubsiteUser || snap.IsSubsiteOwner || snap.HasPendingSubsiteApp {
+		return nil, ErrTeamSubsiteConflict
+	}
+	existing, err := s.repo.GetMember(ctx, teamID, userID)
+	if err != nil {
+		return nil, ErrTeamNotFound
+	}
+	if existing.Status == TeamMemberStatusActive {
+		return nil, ErrTeamMemberExists
+	}
+	if existing.Status != TeamMemberStatusInvited {
+		return nil, ErrTeamForbidden
+	}
+	acceptedTeam, err := s.repo.AcceptInvitationAtomic(ctx, teamID, userID)
+	if err != nil {
+		return nil, err
+	}
+	s.invalidateMemberQuotaCache(ctx, teamID, userID)
+	s.invalidateMembershipCache(userID)
+	return acceptedTeam, nil
+}
+
+func (s *TeamService) DeclineInvitation(ctx context.Context, userID, teamID int64) error {
+	if s == nil || s.repo == nil || userID <= 0 || teamID <= 0 {
+		return ErrTeamInvalidInput
+	}
+	if !s.IsEnabled(ctx) {
+		return ErrTeamDisabled
+	}
+	existing, err := s.repo.GetMember(ctx, teamID, userID)
+	if err != nil {
+		return ErrTeamNotFound
+	}
+	if existing.Status != TeamMemberStatusInvited {
+		return ErrTeamForbidden
+	}
+	if err := s.repo.DeclineInvitation(ctx, teamID, userID); err != nil {
+		return err
+	}
+	s.invalidateMembershipCache(userID)
+	return nil
 }
 
 func resolveTeamUsageWindow(period string, now time.Time) (string, time.Time, time.Time) {

@@ -352,8 +352,20 @@ export function notifyHostBalanceUpdated(): void {
   window.parent.postMessage({ type: "ohlao:balance-updated" }, window.location.origin);
 }
 
-export function navigateHost(path: "/studio" | "/purchase" | "/keys" | "/profile" | "/activities"): void {
+export type AllowedGameRoute = "/studio" | "/purchase" | "/keys" | "/profile" | "/activities" | "/login";
+
+export const ALLOWED_GAME_ROUTES: ReadonlySet<string> = new Set<AllowedGameRoute>([
+  "/studio",
+  "/purchase",
+  "/keys",
+  "/profile",
+  "/activities",
+  "/login",
+]);
+
+export function navigateHost(path: AllowedGameRoute): void {
   if (typeof window === "undefined") return;
+  if (!ALLOWED_GAME_ROUTES.has(path)) return;
   if (window.parent !== window) {
     window.parent.postMessage({ type: "ohlao:navigate", path }, window.location.origin);
     return;
@@ -434,7 +446,7 @@ export function listenHostTheme(
       tokens?: Record<string, string>;
     } | null;
     if (!data) return;
-    if (data.type === "ohlao:auth-sync" && typeof data.token === "string" && data.token.trim()) {
+    if (data.type === "ohlao:auth-sync" && typeof data.token === "string") {
       const prev = runtimeToken;
       runtimeToken = data.token.trim();
       if (runtimeToken !== prev) onAuthSync?.();
