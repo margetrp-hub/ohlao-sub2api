@@ -210,9 +210,9 @@ export function workspaceDocs(): DocPage[] {
 }
 
 export const assistantDownloads = [
-  { label: '下载 Windows 64 位（v2.2.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.2.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.2.0-win-x64.zip', meta: '绿色免安装 · 约 7.5 MB' },
-  { label: '下载 macOS Apple Silicon M 系列（v2.2.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.2.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.2.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 6.9 MB' },
-  { label: '下载 macOS Intel（v2.2.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.2.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.2.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.2 MB' },
+  { label: '下载 Windows 64 位（v2.3.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.3.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.3.0-win-x64.zip', meta: '绿色免安装 · 约 7.7 MB' },
+  { label: '下载 macOS Apple Silicon M 系列（v2.3.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.3.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.3.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.1 MB' },
+  { label: '下载 macOS Intel（v2.3.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.3.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.3.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.4 MB' },
   { label: '查看 / 下载 SHA-256 校验文件', href: 'https://craft.ohlaoai.com/media/releases/assistant/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
 ]
 
@@ -233,8 +233,8 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
   const assistantPage: DocPage[] = isSubsite ? [] : [{
     id: 'ohlao-assistant',
     category: '工具教程',
-    title: 'OHLAO 助手 v2.2（Win / Mac 一键多端 · 云端建 KEY · 全终端 DIY）',
-    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工作台，内置官方账号登录与云端一键建 KEY/改分组、13 套开源与 Craft 主题库（含 Windows Terminal）、全终端 DIY 与创意工坊直连、8 端上下文洞察、会话接力与 Ctrl+K 命令面板。',
+    title: 'OHLAO 助手 v2.3（Win / Mac 一键多端 · 全终端 DIY 工坊 · 缓存回放 · 一键自愈）',
+    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工作台与多平台 CLI，内置官方账号云端建 KEY、13 套主题与音效/提示符/6 人选角全终端 DIY、单会话缓存掉线回放、零密钥环境快照、独立桌宠事件联动及 ohlao doctor --fix 一键可逆自愈。',
     sections: [
       section('download', '获取客户端（ZIP 绿色免安装）', [
         '统一采用 ZIP 压缩包分发，减小下载体积并降低浏览器误拦风险；解压即用，无需安装额外运行库。支持 Windows 10/11 64 位及 macOS 12+（Apple Silicon M 系列芯片与 Intel 芯片）。',
@@ -285,29 +285,36 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
       ], {
         code: [
           {
-            label: '一行安装与常用命令',
+            label: '一行安装、包管理器与常用命令（内置强制 SHA-256 校验）',
             code: [
-              '# macOS / Linux / WSL 一行安装',
+              '# macOS / Linux / WSL 一行安装（自动拉取 SHA256SUMS.txt 强制核验）',
               'curl -fsSL https://craft.ohlaoai.com/install.sh | sh',
               '',
-              '# Windows PowerShell 一行安装',
+              '# Windows PowerShell 一行安装（自动强制 SHA-256 校验 + .old 无损热更）',
               'irm https://craft.ohlaoai.com/install.ps1 | iex',
               '',
-              '# 常用排障、状态栏、换肤与隔离启动命令',
-              'ohlao doctor                     # 一键检查 8 端环境变量冲突、代理与节点 RTT（支持 --markdown 脱敏导出）',
+              '# 包管理器清单直装（WinGet v1.6 / Scoop / Homebrew，见仓库 packaging/ 目录）',
+              'winget install --manifest .\\packaging\\winget   # Windows WinGet 本地/自定义源安装',
+              'scoop install .\\packaging\\scoop\\ohlao-assistant.json',
+              'brew install --formula ./packaging/homebrew/ohlao.rb',
+              '',
+              '# 常用排障自愈、快照分享、状态栏、换肤与隔离启动命令',
+              'ohlao doctor --fix               # 一键可逆自愈 5 类环境变量冲突/死代理/BOM/乱码/旧钩子',
+              'ohlao profile export --uri       # 导出零密钥环境快照（.ohlao-profile.json 或 ohlao:// 深链）',
               'ohlao quota                      # 终端查看全部已保存 KEY 余额与今日缓存率',
               'ohlao statusline                 # 输出 <10ms 实时彩色终端状态栏（分组倍率 · 缓存率 · 余额）',
-              'ohlao skin --list                # 查看并一键同步 5 套 Craft 旗舰皮肤至全端（--restore 无损还原）',
+              'ohlao banner                     # 渲染当前主题与 6 人天团专属终端 ASCII 欢迎徽章',
+              'ohlao skin --list                # 同步 13 套主题与 PowerShell/Starship/Oh-My-Posh 提示符配色',
               'ohlao claude --key "极速组"       # 仅当前窗口使用指定分组 KEY，不改全局配置',
             ].join('\n'),
           },
         ],
       }),
-      section('v21-insights-and-craft', 'v2.2 进阶工作台：账号云端建 KEY、13 套主题 DIY 工坊、上下文洞察与会话接力', [
+      section('v21-insights-and-craft', 'v2.3 进阶工作台：6 人选角与深度终端 DIY、单会话缓存回放、零密钥快照与一键自愈', [
         '官方账号直连与云端密钥/分组实时管理：在助手顶栏直接登录本站账号（支持邮箱密码、2FA TOTP 与个人令牌），无需切网页即可新建指定分组 KEY 并自动加密写入本机、实时调整任意云端 KEY 分组（涨倍率自动二次确认）。',
-        '13 套开源 + Craft 主题库与全终端 DIY 创意工坊：内置 5 套 Craft 旗舰与 8 套开源经典主题（Catppuccin、Tokyo Night、Dracula、Nord 等，原生同步 Windows Terminal 16 色与 OpenCode/Pi/Claude/DSH），支持自定义强调色、字体连字、4 风格×8 模块 StatusLine、开机动画（Boot Splash），并直连创意工坊助手专区一键安装或脱敏投稿。',
-        '跨 8 端「上下文洞察」与跨工具「会话接力包」：纯本地只读聚合 8 端会话数据（零内容上报），联动真实结算账本展示 6 宫格 KPI、实付/原价对照、双轴趋势、热力矩阵、Token/耗时双环与四维排行，自动揪出高消耗低缓存（< 65%）元凶，并支持一键脱敏导出跨工具「接力包」粘贴至新 Agent 无缝续跑。',
-        '单色线框视觉净化、键盘优先与无损撤销：随时按下 `Ctrl+K` / `⌘K`（或 Windows 全局热键 `Ctrl+Shift+O`）秒呼命令面板；可逆操作配备底部 5 秒倒计时 `Ctrl+Z` 无损撤销条，指挥舱支持全端配置快照 1 秒备份回滚。',
+        '13 套主题库、6 人天团选角开机动画与深度终端 DIY：内置 5 套 Craft 旗舰与 8 套开源经典主题（同步 Windows Terminal 16 色与 PowerShell / Starship / Oh-My-Posh 无损提示符引擎），支持 6 位核心角色斜切街机选角过场、零黑框原生事件音效包、CLI 欢迎横幅与独立桌宠 SSE 事件联动，并直连创意工坊助手专区一键安装或脱敏投稿。',
+        '跨 8 端「上下文洞察」与单会话「缓存掉线回放」：纯本地只读聚合 8 端会话数据（零内容上报），支持点击任意会话下钻回放逐轮 Prompt Cache 命中曲线、5 类掉线归因（切模型 / 提示词或工具变更 / 压缩 / TTL 过期）、Top 10 膨胀工具排行与可执行省钱建议，并一键导出脱敏「会话接力包」。',
+        '零密钥环境快照（`.ohlao-profile.json`）、`Ctrl+K` 命令面板与 `ohlao doctor --fix` 可逆自愈：随时按 `Ctrl+K` / `⌘K`（或 `Ctrl+Shift+O`）秒呼全局命令面板；支持一键导出零密钥开发环境快照（经多层正则密钥与本机路径门禁校验，导入强制 Dry-Run 差异预览并自动创建时光机备份，支持 `Ctrl+Z` / `ohlao profile undo` 跨进程撤销），体检中心一键修复残留环境变量冲突、死代理与失效钩子。',
       ]),
       section('multi-protocol', '多协议分流（OpenCode / DSH / Pi）', [
         'OpenCode、DSH 与 Pi 统一支持 5 种协议切换，满足不同模型家族对原生端点的要求：',
