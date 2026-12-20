@@ -520,10 +520,6 @@ func (w *Wxpay) QueryRefund(ctx context.Context, req payment.RefundQueryRequest)
 	return &payment.RefundResponse{RefundID: outRefundNo, Status: status}, nil
 }
 
-func wxpayRefundID(orderID, amount string) string {
-	return wxpayRefundIDWithSeq(orderID, amount, 1)
-}
-
 func wxpayRefundIDWithSeq(orderID, amount string, seq int) string {
 	orderID = strings.TrimSpace(orderID)
 	if orderID == "" {
