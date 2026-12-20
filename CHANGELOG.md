@@ -2,6 +2,11 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.30-OL.1.11] - 2026-12-20
+
+### API 密钥表格热修复
+- **修复「最近活动」与「并发 / 额度」紧缩列溢出遮挡**：移除 `width: 1%` 单元格内 `display: grid; min-width: 0` 导致列宽退化为表头宽度的 intrinsic sizing 缺陷，改为 `display: flex; width: max-content`，彻底解决 `+ 加白` 按钮被相邻「用量」列遮挡及 `并发 0 / 不限` 折行问题。
+
 ## [v0.2.30-OL.1.10] - 2026-12-20
 
 ### API 密钥体验升级：弹窗倍率补齐与 7 列黄金信息密度
