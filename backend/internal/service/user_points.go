@@ -152,25 +152,12 @@ func isUndefinedTableErr(err error) bool {
 	return errors.As(err, &pqErr) && pqErr != nil && string(pqErr.Code) == "42P01"
 }
 
-func pointsConsumptionAccrualTableExists(ctx context.Context, db *dbent.Client) (bool, error) {
-	var reg sql.NullString
-	err := pointsOne(ctx, db, `SELECT to_regclass('user_points_consumption_accrual')::text`, nil, &reg)
-	if err != nil {
-		return false, err
-	}
-	return reg.Valid && reg.String != "", nil
-}
-
 func readUserPendingConsumptionMicrosTx(ctx context.Context, db *dbent.Client, userID int64) (int64, error) {
 	if userID <= 0 {
 		return 0, nil
 	}
-	exists, err := pointsConsumptionAccrualTableExists(ctx, db)
-	if err != nil || !exists {
-		return 0, err
-	}
 	var pending int64
-	err = pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1`, []any{userID}, &pending)
+	err := pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1`, []any{userID}, &pending)
 	if errors.Is(err, sql.ErrNoRows) || isUndefinedTableErr(err) {
 		return 0, nil
 	}
@@ -197,12 +184,8 @@ func settlePendingConsumptionPointsTx(ctx context.Context, db *dbent.Client, use
 	if userID <= 0 || accountID == "" {
 		return 0, 0, nil
 	}
-	exists, err := pointsConsumptionAccrualTableExists(ctx, db)
-	if err != nil || !exists {
-		return 0, 0, err
-	}
 	var pending int64
-	err = pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1 FOR UPDATE`, []any{userID}, &pending)
+	err := pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1 FOR UPDATE`, []any{userID}, &pending)
 	if errors.Is(err, sql.ErrNoRows) || isUndefinedTableErr(err) {
 		return 0, 0, nil
 	}

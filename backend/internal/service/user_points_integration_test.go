@@ -28,7 +28,7 @@ func TestUnifiedPointsPostgres(t *testing.T) {
 	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(12)
 	ctx := context.Background()
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS users(id BIGINT PRIMARY KEY,status text NOT NULL DEFAULT 'active',subsite_id BIGINT,deleted_at timestamptz); CREATE TABLE IF NOT EXISTS settings(key text PRIMARY KEY,value text,updated_at timestamptz DEFAULT now()); CREATE TABLE IF NOT EXISTS subsites(id BIGINT PRIMARY KEY,owner_user_id BIGINT,status text NOT NULL DEFAULT 'active',allow_game BOOLEAN NOT NULL DEFAULT true,game_enabled BOOLEAN NOT NULL DEFAULT true);`)
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS users(id BIGINT PRIMARY KEY,status text NOT NULL DEFAULT 'active',subsite_id BIGINT,deleted_at timestamptz); CREATE TABLE IF NOT EXISTS settings(key text PRIMARY KEY,value text,updated_at timestamptz DEFAULT now()); CREATE TABLE IF NOT EXISTS subsites(id BIGINT PRIMARY KEY,owner_user_id BIGINT,status text NOT NULL DEFAULT 'active',allow_game BOOLEAN NOT NULL DEFAULT true,game_enabled BOOLEAN NOT NULL DEFAULT true); CREATE TABLE IF NOT EXISTS user_points_consumption_accrual(user_id BIGINT PRIMARY KEY,pending_micros BIGINT NOT NULL DEFAULT 0,total_rewarded_points BIGINT NOT NULL DEFAULT 0,updated_at timestamptz DEFAULT now());`)
 	require.NoError(t, err)
 	raw, err := os.ReadFile("../../migrations/255_ohlao_points.sql")
 	require.NoError(t, err)
