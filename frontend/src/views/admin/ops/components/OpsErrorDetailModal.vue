@@ -92,7 +92,7 @@
         <div class="rounded-xl bg-[var(--surface-soft)] p-4">
           <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{{ t('admin.ops.errorDetail.status') }}</div>
           <div class="mt-1">
-            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-black ring-1 ring-inset shadow-sm', statusClass]">
+            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset shadow-sm', statusClass]">
               {{ detail.status_code }}
             </span>
           </div>
@@ -101,7 +101,7 @@
         <div class="rounded-xl bg-[var(--surface-soft)] p-4">
           <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{{ t('admin.ops.errorDetail.upstreamStatus') }}</div>
           <div class="mt-1">
-            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-black ring-1 ring-inset shadow-sm', upstreamStatusClass]">
+            <span :class="['inline-flex items-center rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-inset shadow-sm', upstreamStatusClass]">
               {{ detail.upstream_status_code ?? '—' }}
             </span>
           </div>
@@ -131,7 +131,7 @@
       </div>
 
       <div v-if="rootCauseMessage" class="rounded-xl bg-amber-50 p-6 dark:bg-amber-900/10">
-        <h3 class="text-sm font-black uppercase tracking-wider text-amber-900 dark:text-amber-200">{{ t('admin.ops.errorDetail.rootCause') }}</h3>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-900 dark:text-amber-200">{{ t('admin.ops.errorDetail.rootCause') }}</h3>
         <div class="mt-3 break-words text-sm font-medium text-amber-900 dark:text-amber-100">{{ rootCauseMessage }}</div>
       </div>
 
@@ -141,7 +141,7 @@
         class="rounded-xl bg-[var(--surface-soft)] p-6"
         data-testid="error-detail-reported-headers"
       >
-        <h3 class="text-sm font-black uppercase tracking-wider text-[var(--text)]">{{ t('admin.ops.errorDetail.reportedHeaders.title') }}</h3>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-[var(--text)]">{{ t('admin.ops.errorDetail.reportedHeaders.title') }}</h3>
         <p class="mt-1 text-xs text-[var(--muted)]">{{ t('admin.ops.errorDetail.reportedHeaders.hint') }}</p>
         <div class="mt-4 space-y-3">
           <div
@@ -179,7 +179,7 @@
       </div>
 
       <div class="rounded-xl bg-[var(--surface-soft)] p-6">
-        <h3 class="text-sm font-black uppercase tracking-wider text-[var(--text)]">{{ t('admin.ops.errorDetail.diagnosticPayloads') }}</h3>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-[var(--text)]">{{ t('admin.ops.errorDetail.diagnosticPayloads') }}</h3>
         <div v-if="!diagnosticPayloadSections.length" class="mt-4 text-sm text-[var(--muted)]">{{ t('common.noData') }}</div>
         <div v-else class="mt-4 space-y-4">
           <div v-for="section in diagnosticPayloadSections" :key="section.key">
@@ -192,7 +192,7 @@
       <!-- Upstream errors list (only for request errors) -->
       <div v-if="showUpstreamList" class="rounded-xl bg-[var(--surface-soft)] p-6">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-black uppercase tracking-wider text-[var(--text)]">{{ t('admin.ops.errorDetails.upstreamErrors') }}</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-[var(--text)]">{{ t('admin.ops.errorDetails.upstreamErrors') }}</h3>
           <div class="text-xs text-[var(--muted)]" v-if="correlatedUpstreamLoading">{{ t('common.loading') }}</div>
         </div>
 
@@ -207,7 +207,7 @@
             class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-black text-[var(--text)]">
+              <div class="text-xs font-semibold text-[var(--text)]">
                 #{{ idx + 1 }}
                 <span v-if="ev.type" class="ml-2 rounded-md bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--text)]">{{ ev.type }}</span>
               </div>

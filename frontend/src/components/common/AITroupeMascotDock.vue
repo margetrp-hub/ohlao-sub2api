@@ -1348,7 +1348,7 @@ onBeforeUnmount(() => {
     color-mix(in oklab, var(--persona-accent, #ff70a6) 84%, #1e1b4b)
   );
   color: #ffffff;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 36px;
   letter-spacing: -0.02em;
   line-height: 1;

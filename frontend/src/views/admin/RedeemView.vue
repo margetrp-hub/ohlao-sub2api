@@ -586,7 +586,7 @@
             <button
               @click="copyGeneratedCodes"
               :class="[
-                'btn flex items-center gap-2 transition-all',
+                'btn flex items-center gap-2 transition-[color,background-color,border-color,transform,opacity]',
                 copiedAll ? 'btn-success' : 'btn-secondary'
               ]"
             >

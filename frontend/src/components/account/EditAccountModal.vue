@@ -84,7 +84,7 @@
               type="button"
               @click="editOpenCodeAccountMode = 'zen'"
               :class="[
-                'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
                 editOpenCodeAccountMode === 'zen'
                   ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
                   : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
@@ -107,7 +107,7 @@
               type="button"
               @click="editOpenCodeAccountMode = 'go'"
               :class="[
-                'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
                 editOpenCodeAccountMode === 'go'
                   ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
                   : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
@@ -137,7 +137,7 @@
               :key="mode"
               type="button"
               :class="[
-                'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
+                'rounded-lg border-2 px-3 py-1.5 text-xs transition-[color,background-color,border-color,transform,opacity]',
                 editAccountMode === mode
                   ? 'border-primary-500 bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                   : 'border-gray-200 text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:text-gray-300 dark:hover:border-gray-600'
@@ -170,7 +170,7 @@
               :key="opt.value"
               type="button"
               :class="[
-                'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
+                'rounded-lg border-2 px-3 py-1.5 text-xs transition-[color,background-color,border-color,transform,opacity]',
                 editAccountMode === opt.value
                   ? 'border-primary-500 bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                   : 'border-gray-200 text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:text-gray-300 dark:hover:border-gray-600'
@@ -191,7 +191,7 @@
               :key="opt.value"
               type="button"
               :class="[
-                'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
+                'rounded-lg border-2 px-3 py-1.5 text-xs transition-[color,background-color,border-color,transform,opacity]',
                 editApiProtocol === opt.value
                   ? 'border-primary-500 bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
                   : 'border-gray-200 text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:text-gray-300 dark:hover:border-gray-600'
@@ -300,7 +300,7 @@
                         : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
                     ]
                   : [
-                      'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
+                      'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                       modelRestrictionMode === 'whitelist'
                         ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -334,7 +334,7 @@
                         : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
                     ]
                   : [
-                      'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
+                      'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                       modelRestrictionMode === 'mapping'
                         ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -924,7 +924,7 @@
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
                   ]
                 : [
-                    'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
+                    'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                     modelRestrictionMode === 'whitelist'
                       ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -944,7 +944,7 @@
                       : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
                   ]
                 : [
-                    'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
+                    'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                     modelRestrictionMode === 'mapping'
                       ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -1191,7 +1191,7 @@
               type="button"
               @click="modelRestrictionMode = 'whitelist'"
               :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
+                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'whitelist'
                   ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -1216,7 +1216,7 @@
               type="button"
               @click="modelRestrictionMode = 'mapping'"
               :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
+                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'mapping'
                   ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -1439,7 +1439,7 @@
               type="button"
               @click="modelRestrictionMode = 'whitelist'"
               :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
+                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'whitelist'
                   ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -1451,7 +1451,7 @@
               type="button"
               @click="modelRestrictionMode = 'mapping'"
               :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
+                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'mapping'
                   ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -1802,7 +1802,7 @@
                       :data-testid="`temp-unsched-scope-${option.value}`"
                       @click="rule.scope = option.value"
                       :class="[
-                        'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
+                        'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
                         rule.scope === option.value
                           ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
                           : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
@@ -2138,7 +2138,7 @@
                 :data-testid="`codex-image-tool-${option.value}`"
                 @click="codexImageToolMode = option.value"
                 :class="[
-                  'group flex min-h-[62px] items-start gap-2 rounded-md border px-3 py-2 text-left transition-all',
+                  'group flex min-h-[62px] items-start gap-2 rounded-md border px-3 py-2 text-left transition-[color,background-color,border-color,transform,opacity]',
                   codexImageToolMode === option.value
                     ? option.selectedCardClass
                     : 'border-transparent bg-transparent text-slate-600 hover:border-gray-200 hover:bg-gray-50 dark:text-slate-300 dark:hover:border-dark-500 dark:hover:bg-dark-700'
@@ -2198,7 +2198,7 @@
                 :data-testid="`codex-video-read-bridge-${option.value}`"
                 @click="codexVideoReadBridgeMode = option.value"
                 :class="[
-                  'group flex min-h-[62px] min-w-0 items-start gap-2 rounded-md border px-3 py-2 text-left transition-all',
+                  'group flex min-h-[62px] min-w-0 items-start gap-2 rounded-md border px-3 py-2 text-left transition-[color,background-color,border-color,transform,opacity]',
                   codexVideoReadBridgeMode === option.value
                     ? option.selectedCardClass
                     : 'border-transparent bg-transparent text-slate-600 hover:border-gray-200 hover:bg-gray-50 dark:text-slate-300 dark:hover:border-dark-500 dark:hover:bg-dark-700'
@@ -3241,7 +3241,7 @@
                   type="button"
                   @click="rpmStrategy = 'tiered'"
                   :class="[
-                    'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+                    'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                     rpmStrategy === 'tiered'
                       ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
@@ -3256,7 +3256,7 @@
                   type="button"
                   @click="rpmStrategy = 'sticky_exempt'"
                   :class="[
-                    'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+                    'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                     rpmStrategy === 'sticky_exempt'
                       ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'

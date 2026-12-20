@@ -6486,7 +6486,7 @@
                         style="height: 6px"
                       >
                         <div
-                          class="h-full rounded-full transition-all"
+                          class="h-full rounded-full transition-[color,background-color,border-color,transform,opacity]"
                           :class="
                             quotaPercentage(provider) > 90
                               ? 'bg-red-500'
@@ -8829,7 +8829,7 @@
                       type="button"
                       @click="togglePaymentType(pt.value)"
                       :class="[
-                        'rounded-lg border px-3 py-1.5 text-sm font-medium transition-all',
+                        'rounded-lg border px-3 py-1.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                         isPaymentTypeEnabled(pt.value)
                           ? 'border-primary-500 bg-primary-500 text-white shadow-sm'
                           : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400 hover:bg-gray-50 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300 dark:hover:border-dark-500',
@@ -9310,7 +9310,7 @@
                         class="sr-only peer"
                       />
                       <div
-                        class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:after:border-gray-500 peer-checked:bg-primary-600"
+                        class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-[color,background-color,border-color,transform,opacity] dark:after:border-gray-500 peer-checked:bg-primary-600"
                       ></div>
                     </label>
                     <input
@@ -14227,7 +14227,7 @@ watch(
 
 /* ============ 系统设置 保存浮标 ============ */
 .settings-save-dock {
-  @apply sticky bottom-3 z-20 ml-auto flex w-fit flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl transition-all duration-200 sm:rounded-full;
+  @apply sticky bottom-3 z-20 ml-auto flex w-fit flex-wrap items-center justify-end gap-2.5 rounded-2xl border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl transition-[color,background-color,border-color,transform,opacity] duration-200 sm:rounded-full;
   box-shadow:
     0 12px 30px color-mix(in srgb, var(--accent, #0f172a) 16%, transparent),
     0 1px 0 rgb(255 255 255 / 0.9) inset;

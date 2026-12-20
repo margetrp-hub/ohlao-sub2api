@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="loaded && overview"
-    class="rounded-3xl bg-[var(--surface)] shadow-sm ring-1 ring-[var(--border)] transition-all"
+    class="rounded-3xl bg-[var(--surface)] shadow-sm ring-1 ring-[var(--border)] transition-[color,background-color,border-color,transform,opacity]"
   >
     <!-- 在 OPS 中被折叠隐藏时的极薄一行恢复栏 -->
     <div

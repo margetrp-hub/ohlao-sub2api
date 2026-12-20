@@ -383,7 +383,7 @@ onMounted(loadAll)
             </div>
             <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
               <div
-                class="h-full rounded-full transition-all"
+                class="h-full rounded-full transition-[color,background-color,border-color,transform,opacity]"
                 :class="(drawsView.budget_usage_percent ?? 0) >= 85 ? 'bg-red-500' : 'bg-emerald-500'"
                 :style="{ width: `${Math.min(100, Math.max(0, drawsView.budget_usage_percent ?? 0))}%` }"
               />

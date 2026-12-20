@@ -236,7 +236,7 @@ watch(
               <input
                 v-model="q"
                 type="text"
-                class="w-full rounded-lg border-[var(--border)] bg-[var(--surface-soft)] py-1.5 pl-9 pr-3 text-xs font-medium text-[var(--text)] transition-all focus:border-blue-500 focus:bg-[var(--surface)] focus:ring-2 focus:ring-blue-500/10"
+                class="w-full rounded-lg border-[var(--border)] bg-[var(--surface-soft)] py-1.5 pl-9 pr-3 text-xs font-medium text-[var(--text)] transition-[color,background-color,border-color,transform,opacity] focus:border-blue-500 focus:bg-[var(--surface)] focus:ring-2 focus:ring-blue-500/10"
                 :placeholder="t('admin.ops.errorDetails.searchPlaceholder')"
               />
             </div>

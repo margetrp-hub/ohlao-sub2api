@@ -407,7 +407,7 @@
               <div class="monitor-rate-panel">
                 <div class="monitor-rate-cell" :title="cardStatusTooltip(card.row)">
                   <p class="monitor-rate-label">{{ t('channelMonitorV2.history.filteredSuccessRate') }}</p>
-                  <p class="mt-1 text-2xl font-black tracking-tight" :class="`monitor-value-${cardDisplayStatus(card.row)}`">
+                  <p class="mt-1 text-2xl font-semibold tracking-tight" :class="`monitor-value-${cardDisplayStatus(card.row)}`">
                     {{ filteredSuccessRate(card.row.metrics, card.row.health) }}
                   </p>
                 </div>

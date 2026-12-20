@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
 .matrix-breach-title {
   margin: 8px 0 6px;
   font-size: 19px;
-  font-weight: 800;
+  font-weight: 600;
   color: #00ff41;
   letter-spacing: 0.08em;
   text-shadow: 0 0 14px rgba(0, 255, 65, 0.75);

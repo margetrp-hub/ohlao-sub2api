@@ -9,8 +9,17 @@ const connection = (navigator as Navigator & {
 }).connection
 let observer: IntersectionObserver | undefined
 let visible = false
+let playTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearPlayTimer() {
+  if (playTimer !== undefined) {
+    clearTimeout(playTimer)
+    playTimer = undefined
+  }
+}
 
 function release() {
+  clearPlayTimer()
   const video = film.value
   if (!video?.hasAttribute('src')) return
   video.pause()
@@ -23,9 +32,17 @@ function sync() {
   if (motion.matches || connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType || '')) {
     release()
   } else if (visible && !document.hidden) {
-    if (!video.hasAttribute('src')) video.src = props.src
-    video.play().catch(() => { /* Keep the poster if autoplay is unavailable. */ })
+    // Defer MP4 decode/play slightly until chapter page-turn animation settles so
+    // hardware video init never stutters mid-scroll while the poster stays crisp.
+    clearPlayTimer()
+    playTimer = setTimeout(() => {
+      playTimer = undefined
+      if (!visible || document.hidden || !film.value) return
+      if (!film.value.hasAttribute('src')) film.value.src = props.src
+      film.value.play().catch(() => { /* Keep the poster if autoplay is unavailable. */ })
+    }, 220)
   } else {
+    clearPlayTimer()
     video.pause()
   }
 }

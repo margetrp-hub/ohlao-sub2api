@@ -237,7 +237,7 @@ onBeforeUnmount(() => {
   stroke: var(--accent, #df4936);
   stroke-width: 2.2;
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.12s linear;
+  transition: stroke-dashoffset 0.12s var(--ui-ease-out);
 }
 
 .pearl-btt-icon {

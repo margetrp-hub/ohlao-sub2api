@@ -104,9 +104,9 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   font-weight: 550;
-  color: var(--accent, #4338ca);
-  background: color-mix(in srgb, var(--accent, #6366f1) 11%, var(--surface-soft, #f8fafc));
-  border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 20%, var(--border, #e2e8f0));
+  color: var(--ui-accent, var(--accent, #2563eb));
+  background: color-mix(in srgb, var(--ui-accent, var(--accent, #2563eb)) 11%, var(--ui-soft, var(--surface-soft, #f8fafc)));
+  border: 1px solid color-mix(in srgb, var(--ui-accent, var(--accent, #2563eb)) 20%, var(--ui-border, var(--border, #e2e8f0)));
 }
 
 .markdown-body pre {
@@ -267,7 +267,7 @@
 }
 
 :is(.markdown-body, .pearl-ann-markdown) .is-violet .ann-pill {
-  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  background: var(--ui-category-violet-fg, #675bb2);
 }
 
 :is(.markdown-body, .pearl-ann-markdown) .ann-kicker {

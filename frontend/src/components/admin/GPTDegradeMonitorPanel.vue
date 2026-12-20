@@ -377,7 +377,7 @@
         <article
           v-for="grp in overview.groups"
           :key="grp.group_id"
-          class="flex flex-col justify-between rounded-3xl bg-white p-5 shadow-sm ring-1 transition-all dark:bg-dark-800"
+          class="flex flex-col justify-between rounded-3xl bg-white p-5 shadow-sm ring-1 transition-[color,background-color,border-color,transform,opacity] dark:bg-dark-800"
           :class="cardRingClass(grp.latest?.status)"
         >
           <div>
@@ -429,7 +429,7 @@
                 <div>
                   <div class="flex items-baseline gap-2">
                     <span
-                      class="text-3xl font-extrabold tracking-tight tabular-nums"
+                      class="text-3xl font-semibold tracking-tight tabular-nums"
                       :class="scoreTextClass(grp.latest.status)"
                     >
                       {{ grp.latest.status === 'error' ? 'ERR' : grp.latest.score }}
@@ -552,7 +552,7 @@
                   <div
                     v-for="item in recentHistory(grp.history)"
                     :key="item.run_id"
-                    class="flex-1 rounded-sm transition-all"
+                    class="flex-1 rounded-sm transition-[color,background-color,border-color,transform,opacity]"
                     :class="barToneClass(item.status)"
                     :style="{ height: `${Math.max(16, item.status === 'error' ? 24 : item.score)}%` }"
                     :title="`${formatTime(item.checked_at)} · ${item.score}/100 · ${statusLabel(item.status)} · reasoning ${item.total_reasoning_tokens} tok`"
