@@ -210,9 +210,9 @@ export function workspaceDocs(): DocPage[] {
 }
 
 export const assistantDownloads = [
-  { label: '下载 Windows 64 位（v2.1.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.1.1-win-x64.zip', filename: 'OHLAO-Assistant-v2.1.1-win-x64.zip', meta: '绿色免安装 · 约 7.5 MB' },
-  { label: '下载 macOS Apple Silicon M 系列（v2.1.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.1.1-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.1.1-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 6.9 MB' },
-  { label: '下载 macOS Intel（v2.1.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.1.1-mac-x64.zip', filename: 'OHLAO-Assistant-v2.1.1-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.2 MB' },
+  { label: '下载 Windows 64 位（v2.2.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.2.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.2.0-win-x64.zip', meta: '绿色免安装 · 约 7.5 MB' },
+  { label: '下载 macOS Apple Silicon M 系列（v2.2.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.2.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.2.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 6.9 MB' },
+  { label: '下载 macOS Intel（v2.2.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.2.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.2.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.2 MB' },
   { label: '查看 / 下载 SHA-256 校验文件', href: 'https://craft.ohlaoai.com/media/releases/assistant/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
 ]
 
@@ -233,8 +233,8 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
   const assistantPage: DocPage[] = isSubsite ? [] : [{
     id: 'ohlao-assistant',
     category: '工具教程',
-    title: 'OHLAO 助手 v2.1（Win / Mac 一键多端与上下文洞察）',
-    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工作台，一键接入 8 大编程与终端工具，内置跨 8 端本地上下文洞察、跨工具会话接力、低缓存诊断、5 套 Craft 全端换肤、记忆回灌、终端状态栏与 Ctrl+K 全局命令面板。',
+    title: 'OHLAO 助手 v2.2（Win / Mac 一键多端 · 云端建 KEY · 全终端 DIY）',
+    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工作台，内置官方账号登录与云端一键建 KEY/改分组、13 套开源与 Craft 主题库（含 Windows Terminal）、全终端 DIY 与创意工坊直连、8 端上下文洞察、会话接力与 Ctrl+K 命令面板。',
     sections: [
       section('download', '获取客户端（ZIP 绿色免安装）', [
         '统一采用 ZIP 压缩包分发，减小下载体积并降低浏览器误拦风险；解压即用，无需安装额外运行库。支持 Windows 10/11 64 位及 macOS 12+（Apple Silicon M 系列芯片与 Intel 芯片）。',
@@ -303,11 +303,11 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
           },
         ],
       }),
-      section('v21-insights-and-craft', 'v2.1 进阶工作台：上下文洞察、跨工具接力、全端换肤与命令面板', [
-        '跨 8 端「上下文洞察」与低缓存诊断：纯本地只读聚合 Antigravity、Claude Code、Codex、Gemini CLI、OpenCode、DSH、Magpie、Pi 会话数据（零会话内容上报），联动真实结算账本展示 6 宫格 KPI、实付/原价节省对照、双轴趋势、热力矩阵、Token/耗时双环（含 tok/s）与项目/技能/工具/命令四维排行，并自动识别高消耗低缓存（< 65%）或膨胀上下文（>= 160k）元凶会话。',
-        '跨工具「会话接力包」一键导出：在洞察会话列表中点击「🔄 接力包」，自动在本地脱敏提取原会话的用户需求时间线、已修改文件清单与最后进展，复制为结构化接力 Prompt，可零上下文损耗粘贴至任意新 Agent 续跑。',
-        '5 套 Craft 全端换肤与压缩防失忆（Rehydrate）：内置液态玻璃、便当柔影、彩阶 M3、霜降黑金、曜石极光 5 套旗舰外观一键同步全端并支持随时无损还原；提供上下文压缩后关键记忆自动回灌钩子（Rehydrate）与 Claude Code 原生实时终端状态栏（`ohlao statusline`）。',
-        '键盘优先与无损撤销体验：随时按下 `Ctrl+K` / `⌘K`（或 Windows 全局热键 `Ctrl+Shift+O`）呼出命令面板模糊检索直达任意视图、平台、皮肤与快捷意图；删快照、清筛选、切省钱预设等可逆操作均配备底部 5 秒倒计时 `Ctrl+Z` 无损撤销条，指挥舱支持全端配置快照 1 秒备份回滚。',
+      section('v21-insights-and-craft', 'v2.2 进阶工作台：账号云端建 KEY、13 套主题 DIY 工坊、上下文洞察与会话接力', [
+        '官方账号直连与云端密钥/分组实时管理：在助手顶栏直接登录本站账号（支持邮箱密码、2FA TOTP 与个人令牌），无需切网页即可新建指定分组 KEY 并自动加密写入本机、实时调整任意云端 KEY 分组（涨倍率自动二次确认）。',
+        '13 套开源 + Craft 主题库与全终端 DIY 创意工坊：内置 5 套 Craft 旗舰与 8 套开源经典主题（Catppuccin、Tokyo Night、Dracula、Nord 等，原生同步 Windows Terminal 16 色与 OpenCode/Pi/Claude/DSH），支持自定义强调色、字体连字、4 风格×8 模块 StatusLine、开机动画（Boot Splash），并直连创意工坊助手专区一键安装或脱敏投稿。',
+        '跨 8 端「上下文洞察」与跨工具「会话接力包」：纯本地只读聚合 8 端会话数据（零内容上报），联动真实结算账本展示 6 宫格 KPI、实付/原价对照、双轴趋势、热力矩阵、Token/耗时双环与四维排行，自动揪出高消耗低缓存（< 65%）元凶，并支持一键脱敏导出跨工具「接力包」粘贴至新 Agent 无缝续跑。',
+        '单色线框视觉净化、键盘优先与无损撤销：随时按下 `Ctrl+K` / `⌘K`（或 Windows 全局热键 `Ctrl+Shift+O`）秒呼命令面板；可逆操作配备底部 5 秒倒计时 `Ctrl+Z` 无损撤销条，指挥舱支持全端配置快照 1 秒备份回滚。',
       ]),
       section('multi-protocol', '多协议分流（OpenCode / DSH / Pi）', [
         'OpenCode、DSH 与 Pi 统一支持 5 种协议切换，满足不同模型家族对原生端点的要求：',
