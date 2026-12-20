@@ -198,6 +198,12 @@ const DataTableStub = {
           <slot name="cell-usage" :row="row" />
         </div>
         <div
+          v-if="columns.some((col) => col.key === 'last_used_at')"
+          data-test="last-used-at"
+        >
+          <slot name="cell-last_used_at" :value="row.last_used_at" :row="row" />
+        </div>
+        <div
           v-if="columns.some((col) => col.key === 'last_used_ip')"
           data-test="last-used-ip"
         >
@@ -213,7 +219,12 @@ const SelectStub = {
   name: 'Select',
   props: ['modelValue', 'options'],
   emits: ['update:modelValue'],
-  template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"></select>',
+  computed: {
+    selectedOption(): any {
+      return (this.options || []).find((opt: any) => opt?.value === this.modelValue) ?? null
+    },
+  },
+  template: '<div><div data-test="select-selected"><slot name="selected" :option="selectedOption" /></div><select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"></select></div>',
 }
 
 const SearchInputStub = {
@@ -462,12 +473,12 @@ describe('user KeysView column settings', () => {
       'name',
       'current_concurrency',
       'group',
+      'last_used_at',
       'usage',
       'status',
       'actions',
     ])
     expect(visibleColumnKeys(wrapper)).not.toContain('rate_limit')
-    expect(visibleColumnKeys(wrapper)).not.toContain('last_used_at')
     expect(visibleColumnKeys(wrapper)).not.toContain('last_used_ip')
     expect(visibleColumnKeys(wrapper)).not.toContain('id')
   })
@@ -484,17 +495,17 @@ describe('user KeysView column settings', () => {
   it('keeps the same compact columns for retired theme preferences', async () => {
     setUiTheme('space-relay')
     const wrapper = await mountView()
-    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'current_concurrency', 'group', 'usage', 'status', 'actions'])
+    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'current_concurrency', 'group', 'last_used_at', 'usage', 'status', 'actions'])
     expect(localStorage.getItem('api-key-hidden-columns')).toBeNull()
     setUiTheme('sub2api-original')
     await nextTick()
-    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'current_concurrency', 'group', 'usage', 'status', 'actions'])
+    expect(visibleColumnKeys(wrapper)).toEqual(['name', 'current_concurrency', 'group', 'last_used_at', 'usage', 'status', 'actions'])
     wrapper.unmount()
   })
 
   it('honors saved columns in every workspace theme', async () => {
     localStorage.setItem('api-key-hidden-columns', JSON.stringify(['usage']))
-    localStorage.setItem('api-key-column-settings-version', '4')
+    localStorage.setItem('api-key-column-settings-version', '5')
     setUiTheme('wasteland-industrial')
     const wrapper = await mountView()
     expect(visibleColumnKeys(wrapper)).toContain('current_concurrency')
@@ -606,9 +617,9 @@ describe('user KeysView column settings', () => {
 
     expect(visibleColumnKeys(wrapper)).toContain('rate_limit')
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
-      JSON.stringify(['id', 'last_used_at', 'last_used_ip', 'key', 'expires_at', 'created_at'])
+      JSON.stringify(['id', 'last_used_ip', 'key', 'expires_at', 'created_at'])
     )
-    expect(localStorage.getItem('api-key-column-settings-version')).toBe('4')
+    expect(localStorage.getItem('api-key-column-settings-version')).toBe('5')
   })
 
   it('shows the API key ID column when toggled', async () => {
@@ -641,8 +652,8 @@ describe('user KeysView column settings', () => {
     expect(wrapper.get('[data-test="last-used-ip"]').text()).toBe('203.0.113.10')
   })
 
-  it('restores column preferences from localStorage on mount and unhides concurrency/limits on v4 upgrade', async () => {
-    localStorage.setItem('api-key-hidden-columns', JSON.stringify(['group', 'created_at', 'current_concurrency']))
+  it('restores column preferences from localStorage on mount and unhides concurrency/limits and recent activity on v5 upgrade', async () => {
+    localStorage.setItem('api-key-hidden-columns', JSON.stringify(['group', 'created_at', 'current_concurrency', 'last_used_at']))
     localStorage.setItem('api-key-column-settings-version', '1')
 
     const wrapper = await mountView()
@@ -651,17 +662,17 @@ describe('user KeysView column settings', () => {
       'name',
       'key',
       'current_concurrency',
+      'last_used_at',
       'usage',
       'rate_limit',
       'expires_at',
       'status',
-      'last_used_at',
       'actions',
     ])
     expect(localStorage.getItem('api-key-hidden-columns')).toBe(
       JSON.stringify(['group', 'created_at', 'last_used_ip', 'id'])
     )
-    expect(localStorage.getItem('api-key-column-settings-version')).toBe('4')
+    expect(localStorage.getItem('api-key-column-settings-version')).toBe('5')
   })
 
   it('does not include always-visible columns in the toggleable menu', async () => {
@@ -1264,6 +1275,58 @@ describe('user KeysView column settings', () => {
       const wrapper = await mountView()
       expect(wrapper.findAll('[data-testid="key-ip-whitelist-risk"]')).toHaveLength(1)
       expect(wrapper.findAll('[data-testid="key-ip-whitelist-protected"]')).toHaveLength(1)
+      wrapper.unmount()
+    })
+
+    it('renders selected group rate multiplier and peak/media tags inside the modal selector', async () => {
+      getAvailableGroups.mockResolvedValue([
+        {
+          id: 9,
+          name: 'DeepSeek 官Key',
+          platform: 'deepseek',
+          rate_multiplier: 0.4,
+          subscription_type: 'standard',
+          peak_rate_enabled: true,
+          peak_start: '14:00',
+          peak_end: '18:00',
+          peak_rate_multiplier: 1.5,
+        },
+      ])
+      const wrapper = await mountView()
+      await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
+      wrapper.findComponent('[data-tour="key-form-group"]').vm.$emit('update:modelValue', 9)
+      await nextTick()
+
+      const selectedSlot = wrapper.get('[data-tour="key-form-group"] [data-test="select-selected"]')
+      expect(selectedSlot.text()).toContain('DeepSeek 官Key')
+      expect(selectedSlot.text()).toContain('0.4×')
+      expect(wrapper.find('[data-testid="key-form-selected-peak"]').exists()).toBe(true)
+      wrapper.unmount()
+    })
+
+    it('shows recent activity with last_used_ip and supports 1-click quick whitelist addition', async () => {
+      const targetKey: ApiKey = {
+        ...createApiKey(),
+        id: 7,
+        name: 'Server Key',
+        ip_whitelist: [],
+        last_used_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+        last_used_ip: '203.0.113.55',
+      }
+      listKeys.mockResolvedValueOnce({ items: [targetKey], total: 1, page: 1, page_size: 20, pages: 1 })
+      updateKey.mockResolvedValueOnce({ ...targetKey, ip_whitelist: ['203.0.113.55'] })
+
+      const wrapper = await mountView()
+      const activity = wrapper.get('[data-test="last-used-at"]')
+      expect(activity.text()).toContain('203.0.113.55')
+      expect(wrapper.find('[data-testid="key-ip-whitelist-risk"]').exists()).toBe(true)
+
+      await activity.get('[data-testid="key-quick-whitelist-ip"]').trigger('click')
+      await flushPromises()
+
+      expect(updateKey).toHaveBeenCalledWith(7, { ip_whitelist: ['203.0.113.55'] })
+      expect(wrapper.find('[data-testid="key-ip-whitelist-protected"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="key-quick-whitelist-ip"]').exists()).toBe(false)
       wrapper.unmount()
     })
   })

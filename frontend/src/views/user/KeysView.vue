@@ -297,7 +297,12 @@
                 </svg>
               </button>
             </KeyGroupMenu>
-            <button v-if="row.group_fallback_enabled" type="button" class="key-fallback-summary" data-testid="key-fallback-summary" @click="editKey(row)">{{ t('keys.autoGroup.summary', { count: row.fallback_group_ids?.length || 0 }) }}</button>
+            <div v-if="hasRowGroupMeta(row)" class="key-group-meta-row">
+              <button v-if="row.group_fallback_enabled" type="button" class="key-fallback-summary" data-testid="key-fallback-summary" @click="editKey(row)">{{ t('keys.autoGroup.summary', { count: row.fallback_group_ids?.length || 0 }) }}</button>
+              <span v-if="rowPeakRateLabel(row)" data-testid="key-peak-rate-chip" class="key-meta-chip key-meta-chip--peak">{{ rowPeakRateLabel(row) }}</span>
+              <span v-if="rowStickyLabel(row)" data-testid="key-sticky-chip" class="key-meta-chip">{{ rowStickyLabel(row) }}</span>
+              <span v-if="rowExpiryMeta(row)" data-testid="key-expiry-chip" :class="['key-meta-chip', rowExpiryMeta(row)!.toneClass]" :title="formatDateTime(row.expires_at!)">{{ rowExpiryMeta(row)!.label }}</span>
+            </div>
           </template>
 
           <template #cell-current_concurrency="{ value, row }">
@@ -479,11 +484,31 @@
             </span>
           </template>
 
-          <template #cell-last_used_at="{ value }">
-            <span v-if="value" class="text-sm text-gray-500 dark:text-dark-400">
-              {{ formatDateTime(value) }}
-            </span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+          <template #cell-last_used_at="{ value, row }">
+            <div class="key-activity-cell" data-test="key-recent-activity">
+              <span
+                v-if="value"
+                class="key-activity-time"
+                :title="formatDateTime(value)"
+              >
+                {{ formatRelativeActivityTime(value) }}
+              </span>
+              <span v-else class="key-activity-empty">{{ t('keys.neverUsed') }}</span>
+              <div v-if="row.last_used_ip && !isColumnVisible('last_used_ip')" class="key-activity-ip-row">
+                <code class="key-activity-ip">{{ row.last_used_ip }}</code>
+                <button
+                  v-if="canQuickWhitelistIp(row)"
+                  type="button"
+                  data-testid="key-quick-whitelist-ip"
+                  class="key-quick-whitelist-btn"
+                  :disabled="quickWhitelistingKeyId === row.id"
+                  :title="t('keys.quickWhitelistTooltip', { ip: row.last_used_ip })"
+                  @click.stop="quickWhitelistLastIp(row)"
+                >
+                  {{ t('keys.quickWhitelistBtn') }}
+                </button>
+              </div>
+            </div>
           </template>
 
           <template #cell-last_used_ip="{ value }">
@@ -765,14 +790,31 @@
             data-tour="key-form-group"
           >
             <template #selected="{ option }">
-              <PearlGroupBadge
-                v-if="option"
-                :group-id="(option as unknown as GroupOption).value"
-                :name="(option as unknown as GroupOption).label"
-                :platform="(option as unknown as GroupOption).platform"
-                :is-self-operated="(option as unknown as GroupOption).isSelfOperated"
-                :self-operated-funding-mode="(option as unknown as GroupOption).selfOperatedFundingMode"
-              />
+              <div v-if="option" class="key-form-selected-group">
+                <PearlGroupBadge
+                  :group-id="(option as unknown as GroupOption).value"
+                  :name="(option as unknown as GroupOption).label"
+                  :platform="(option as unknown as GroupOption).platform"
+                  :rate="(option as unknown as GroupOption).rate"
+                  :user-rate="(option as unknown as GroupOption).userRate"
+                  :is-self-operated="(option as unknown as GroupOption).isSelfOperated"
+                  :self-operated-funding-mode="(option as unknown as GroupOption).selfOperatedFundingMode"
+                />
+                <span
+                  v-if="selectedOptionPeakSummary(option as unknown as GroupOption)"
+                  data-testid="key-form-selected-peak"
+                  class="key-form-group-meta key-form-group-meta--peak"
+                >
+                  {{ selectedOptionPeakSummary(option as unknown as GroupOption) }}
+                </span>
+                <span
+                  v-if="selectedOptionMediaSummary(option as unknown as GroupOption)"
+                  data-testid="key-form-selected-media"
+                  class="key-form-group-meta"
+                >
+                  {{ selectedOptionMediaSummary(option as unknown as GroupOption) }}
+                </span>
+              </div>
               <span v-else class="text-gray-400">{{ t('keys.selectGroup') }}</span>
             </template>
             <template #option="{ option, selected }">
@@ -1416,7 +1458,8 @@ import KeyGroupFallback from '@/ui/pearl/components/keys/KeyGroupFallback.vue'
 import { AlertTriangle, BookOpen, Layers, MoreHorizontal, Sparkles } from '@lucide/vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { getMyIPWhitelist } from '@/api/user/ipWhitelist'
-import { findInvalidIPPatterns, parseIPList } from '@/utils/ipPattern'
+import { findInvalidIPPatterns, isValidIPPattern, parseIPList } from '@/utils/ipPattern'
+import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { ACTIVITY_PLATFORM_KEY, DOMESTIC_PLATFORM_KEY, availablePlatforms, canSelectGroup, canUseAsFallbackGroup, groupsForPlatform, resolvePlatformCategory, type KeyGroupOption as GroupOption } from '@/ui/pearl/components/keys/groupOptions'
 import { platformMeta } from '@/ui/pearl/lib/platforms'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
@@ -1462,6 +1505,7 @@ const openActionMenuAnchor = ref<HTMLElement | null>(null)
 const pendingCreateGroupId = ref<number | null>(null)
 const currentClientIp = ref('')
 const ipWhitelistError = ref('')
+const quickWhitelistingKeyId = ref<number | null>(null)
 
 function toggleRowActionMenu(keyId: number, event?: MouseEvent) {
   if (openActionMenuKeyId.value === keyId) {
@@ -1557,28 +1601,145 @@ const allColumns = computed<Column[]>(() => [
   { key: 'key', label: t('keys.apiKey'), sortable: false },
   { key: 'current_concurrency', label: t('keys.concurrencyAndQuota'), sortable: true },
   { key: 'group', label: t('keys.group'), sortable: false },
+  { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
   { key: 'usage', label: t('keys.usage'), sortable: false },
   { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
   { key: 'expires_at', label: t('keys.expiresAt'), sortable: true },
   { key: 'status', label: t('common.status'), sortable: true },
-  { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
   { key: 'last_used_ip', label: t('keys.lastUsedIP'), sortable: false },
   { key: 'created_at', label: t('keys.created'), sortable: true },
   { key: 'actions', label: t('common.actions'), sortable: false }
 ])
 
 const ALWAYS_VISIBLE_COLUMNS = new Set(['name', 'actions'])
-const DEFAULT_HIDDEN_COLUMNS = ['id', 'rate_limit', 'last_used_at', 'last_used_ip']
+const DEFAULT_HIDDEN_COLUMNS = ['id', 'rate_limit', 'last_used_ip']
 const WORKSPACE_HIDDEN_COLUMNS = new Set([...DEFAULT_HIDDEN_COLUMNS, 'key', 'expires_at', 'created_at'])
 const HIDDEN_COLUMNS_KEY = 'api-key-hidden-columns'
 const COLUMN_SETTINGS_VERSION_KEY = 'api-key-column-settings-version'
-const COLUMN_SETTINGS_VERSION = 4
+const COLUMN_SETTINGS_VERSION = 5
 const VERSION_NEW_HIDDEN_COLUMNS: Record<number, string[]> = {
   2: ['last_used_ip'],
   3: ['id']
 }
 const VERSION_NEW_VISIBLE_COLUMNS: Record<number, string[]> = {
-  4: ['current_concurrency']
+  4: ['current_concurrency'],
+  5: ['last_used_at']
+}
+
+const serverTzLabel = computed(() =>
+  serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset)
+)
+
+function selectedOptionPeakSummary(option: GroupOption): string {
+  if (!option.peakRateEnabled || !option.peakStart || !option.peakEnd) return ''
+  const win = formatPeakRateWindow(
+    {
+      peak_rate_enabled: option.peakRateEnabled,
+      peak_start: option.peakStart,
+      peak_end: option.peakEnd,
+      peak_rate_multiplier: option.peakRateMultiplier,
+    },
+    serverTzLabel.value
+  )
+  return win ? t('keys.peakRateTag', { window: win }) : ''
+}
+
+function selectedOptionMediaSummary(option: GroupOption): string {
+  const parts: string[] = []
+  if (option.imageRateIndependent && (option.imageRateMultiplier ?? 0) > 0) {
+    parts.push(isZh.value ? `生图 ${option.imageRateMultiplier}×` : `Image ${option.imageRateMultiplier}×`)
+  }
+  if (option.videoRateIndependent && (option.videoRateMultiplier ?? 0) > 0) {
+    parts.push(isZh.value ? `视频 ${option.videoRateMultiplier}×` : `Video ${option.videoRateMultiplier}×`)
+  }
+  return parts.join(' · ')
+}
+
+function rowPeakRateLabel(row: ApiKey): string {
+  const g = row.group
+  if (!g?.peak_rate_enabled || !g.peak_start || !g.peak_end) return ''
+  const win = formatPeakRateWindow(g, serverTzLabel.value)
+  return win ? t('keys.peakRateTag', { window: win }) : ''
+}
+
+function rowStickyLabel(row: ApiKey): string {
+  if (row.sticky_mode === 'turn') return t('keys.stickyTurnShort')
+  if (row.sticky_mode === 'off') return t('keys.stickyOffShort')
+  return ''
+}
+
+function rowExpiryMeta(row: ApiKey): { label: string; toneClass: string } | null {
+  if (!row.expires_at || isColumnVisible('expires_at')) return null
+  const diffMs = new Date(row.expires_at).getTime() - now.value.getTime()
+  if (!Number.isFinite(diffMs)) return null
+  if (diffMs <= 0) {
+    return { label: t('keys.expiredShort'), toneClass: 'key-meta-chip--danger' }
+  }
+  const days = Math.ceil(diffMs / 86400000)
+  if (days <= 1) {
+    return { label: t('keys.expiresToday'), toneClass: 'key-meta-chip--warn' }
+  }
+  return {
+    label: t('keys.expiresInDaysShort', { days }),
+    toneClass: days <= 7 ? 'key-meta-chip--warn' : '',
+  }
+}
+
+function hasRowGroupMeta(row: ApiKey): boolean {
+  return Boolean(
+    row.group_fallback_enabled ||
+    rowPeakRateLabel(row) ||
+    rowStickyLabel(row) ||
+    rowExpiryMeta(row)
+  )
+}
+
+function formatRelativeActivityTime(isoDate: string): string {
+  const ts = new Date(isoDate).getTime()
+  if (!Number.isFinite(ts)) return formatDateTime(isoDate)
+  const diffSec = Math.max(0, Math.floor((now.value.getTime() - ts) / 1000))
+  if (diffSec < 60) return t('keys.justNow')
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return t('keys.minutesAgo', { n: diffMin })
+  const diffHours = Math.floor(diffMin / 60)
+  if (diffHours < 24) return t('keys.hoursAgo', { n: diffHours })
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays < 30) return t('keys.daysAgo', { n: diffDays })
+  return formatDateTime(isoDate)
+}
+
+function canQuickWhitelistIp(row: ApiKey): boolean {
+  const ip = row.last_used_ip?.trim()
+  if (!ip || !isValidIPPattern(ip)) return false
+  return !(row.ip_whitelist || []).includes(ip)
+}
+
+async function quickWhitelistLastIp(row: ApiKey) {
+  const ip = row.last_used_ip?.trim()
+  if (!ip || !isValidIPPattern(ip) || quickWhitelistingKeyId.value !== null) return
+  const prevWhitelist = [...(row.ip_whitelist || [])]
+  if (prevWhitelist.includes(ip)) return
+  const nextWhitelist = [...prevWhitelist, ip]
+  const idx = apiKeys.value.findIndex((item) => item.id === row.id)
+  quickWhitelistingKeyId.value = row.id
+  if (idx >= 0) {
+    apiKeys.value[idx] = { ...apiKeys.value[idx], ip_whitelist: nextWhitelist }
+  }
+  try {
+    const updated = await keysAPI.update(row.id, { ip_whitelist: nextWhitelist })
+    const latestIdx = apiKeys.value.findIndex((item) => item.id === row.id)
+    if (latestIdx >= 0) {
+      apiKeys.value[latestIdx] = updated ?? { ...apiKeys.value[latestIdx], ip_whitelist: nextWhitelist }
+    }
+    appStore.showSuccess(t('keys.quickWhitelistSuccess', { ip }))
+  } catch {
+    if (idx >= 0) {
+      apiKeys.value[idx] = { ...apiKeys.value[idx], ip_whitelist: prevWhitelist }
+    }
+    appStore.showError(t('keys.quickWhitelistFailed'))
+  } finally {
+    quickWhitelistingKeyId.value = null
+  }
 }
 
 const toggleableColumns = computed(() =>
@@ -2772,7 +2933,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.key-fallback-summary{display:block;max-width:100%;margin-top:5px;padding:3px 6px;border:1px solid var(--border);border-radius:5px;color:var(--accent);background:var(--accent-soft);font-size:10px;line-height:1.5;white-space:normal;text-align:left}.key-fallback-summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.key-fallback-summary{display:inline-flex;align-items:center;max-width:100%;padding:1px 6px;border:1px solid var(--border);border-radius:4px;color:var(--accent);background:var(--accent-soft);font-size:10.5px;line-height:1.45;white-space:nowrap;text-align:left}.key-fallback-summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.key-form-selected-group{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}.key-form-group-meta{display:inline-flex;align-items:center;padding:2px 6px;border:1px solid var(--border,#dfe6e8);border-radius:5px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:11px;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums}.key-form-group-meta--peak{border-color:color-mix(in srgb,#d97706 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 12%,transparent);color:#b45309}:global(.dark) .key-form-group-meta--peak{border-color:rgba(245,158,11,.42);background:rgba(245,158,11,.15);color:#fcd34d}
+.key-group-meta-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}.key-meta-chip{display:inline-flex;align-items:center;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap;font-variant-numeric:tabular-nums}.key-meta-chip--peak,.key-meta-chip--warn{border-color:color-mix(in srgb,#d97706 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 12%,transparent);color:#b45309}.key-meta-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}:global(.dark) .key-meta-chip--peak,:global(.dark) .key-meta-chip--warn{border-color:rgba(245,158,11,.42);background:rgba(245,158,11,.15);color:#fcd34d}:global(.dark) .key-meta-chip--danger{border-color:rgba(239,68,68,.42);background:rgba(239,68,68,.15);color:#fca5a5}
+.key-activity-cell{display:grid;gap:3px;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}.key-activity-time{font-size:12px;font-weight:500;color:var(--text,#34434a)}.key-activity-empty{font-size:11.5px;color:var(--muted,#91a0a7)}.key-activity-ip-row{display:inline-flex;align-items:center;gap:5px;min-width:0}.key-activity-ip{font-family:var(--font-mono,monospace);font-size:11px;color:var(--muted,#7a8a92)}.key-quick-whitelist-btn{display:inline-flex;align-items:center;padding:0 5px;border:1px solid color-mix(in srgb,var(--accent,#3c7a96) 38%,var(--border,#dfe6e8));border-radius:4px;background:color-mix(in srgb,var(--accent,#3c7a96) 10%,transparent);color:var(--accent,#3c7a96);font-size:10px;font-weight:560;line-height:1.5;white-space:nowrap;transition:background-color 140ms ease,border-color 140ms ease}.key-quick-whitelist-btn:hover:not(:disabled){background:color-mix(in srgb,var(--accent,#3c7a96) 20%,transparent)}.key-quick-whitelist-btn:disabled{opacity:.5;cursor:wait}
 .keys-data-table.data-table-mobile{padding:12px;gap:0}.keys-data-table :deep(.data-table-mobile-card){margin-top:0;border:0;border-radius:0;border-bottom:1px solid var(--border,#e3eaec);padding:14px 2px;background:transparent}.keys-data-table :deep(.data-table-mobile-card:last-child){border-bottom:0}.keys-data-table :deep(.data-table-mobile-label){font-size:10px;white-space:nowrap;text-transform:none;letter-spacing:0}.keys-data-table :deep(.data-table-mobile-actions .key-actions){justify-content:flex-end}.keys-data-table :deep(.data-table-mobile-actions .key-action-button){width:40px;height:40px;min-height:40px}.keys-data-table :deep(.data-table-mobile-value .key-group-control){max-width:100%}.keys-data-table :deep(.data-table-mobile-value .key-identity){min-width:0;max-width:100%}
 .key-group-rate{flex:none;font-size:10px;font-variant-numeric:tabular-nums;color:var(--muted,#8a979d)}
 .key-form-group-option{display:grid;width:100%;min-width:0;gap:6px}.key-form-group-option>.pearl-group-badge{justify-self:start}.key-form-group-option :deep(.groupOptionItemBadge){display:none}
@@ -2783,7 +2947,7 @@ onUnmounted(() => {
 .key-form-tab[aria-selected='true']::after{content:'';position:absolute;inset:auto 18px 2px;border-block-end:2px solid var(--accent);border-radius:2px}
 .key-form-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-family:var(--font-mono);font-size:10.5px;font-weight:600}
 .keys-icon-btn{width:30px;min-width:30px;padding:0!important;justify-content:center}.keys-agent-guide-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}.keys-agent-connect-pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1px solid var(--border,#dfe6e8);border-radius:999px;background:var(--surface,#fff);color:var(--text,#1f2937);font-size:12px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color 160ms ease,background-color 160ms ease,transform 160ms ease}.keys-agent-connect-pill:hover{border-color:color-mix(in srgb,var(--accent,#3c7a96) 45%,var(--border,#dfe6e8));background:var(--surface-soft,#f6f8f9);transform:translateY(-0.5px)}.keys-agent-connect-label strong{font-weight:650}.keys-agent-marks{display:inline-flex;align-items:center;gap:4px;color:var(--text,#1f2937)}
-.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(.pearl-table),.keys-data-table :deep(table){width:100%;min-width:0}.keys-data-table :deep(th){padding:10px 12px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:12px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:auto}.keys-data-table :deep([data-field='current_concurrency']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='group']){width:auto}.keys-data-table :deep([data-field='usage']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:0;max-width:300px}.key-ip-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:550;line-height:1.45;white-space:nowrap;transition:background-color 140ms ease,border-color 140ms ease}.key-ip-badge--safe{border:1px solid color-mix(in srgb,var(--accent,#3c7a96) 32%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--accent,#3c7a96) 10%,transparent);color:var(--accent,#3c7a96)}.key-ip-badge--safe:hover{background:color-mix(in srgb,var(--accent,#3c7a96) 18%,transparent)}.key-ip-badge--risk{border:1px solid color-mix(in srgb,#d97706 46%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 14%,transparent);color:#b45309}.key-ip-badge--risk:hover{background:color-mix(in srgb,#f59e0b 24%,transparent)}:global(.dark) .key-ip-badge--risk{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.16);color:#fcd34d}:global(.dark) .key-ip-badge--risk:hover{background:rgba(245,158,11,.26)}.key-conc-quota-cell{display:grid;gap:4px;min-width:0;font-variant-numeric:tabular-nums}.key-conc-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.key-conc-label{font-size:11px;color:var(--muted,#8a979d);white-space:nowrap}.key-limits-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.key-limit-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap}.key-limit-chip strong{font-weight:560;color:var(--text,#3b5058)}.key-limit-name{opacity:.85}.key-limit-chip--warn{border-color:color-mix(in srgb,#d97706 38%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 10%,transparent);color:#b45309}.key-limit-chip--warn strong{color:#b45309}.key-limit-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}.key-limit-chip--danger strong{color:#dc2626}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:280px;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:grid;gap:4px;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;font-size:11px;border-radius:5px}.key-status-indicator:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
+.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(.pearl-table),.keys-data-table :deep(table){width:100%;min-width:0}.keys-data-table :deep(th){padding:10px 12px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:12px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:auto}.keys-data-table :deep([data-field='current_concurrency']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='group']){width:auto}.keys-data-table :deep([data-field='last_used_at']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='usage']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:0;max-width:340px}.key-ip-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:550;line-height:1.45;white-space:nowrap;transition:background-color 140ms ease,border-color 140ms ease}.key-ip-badge--safe{border:1px solid color-mix(in srgb,var(--accent,#3c7a96) 32%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--accent,#3c7a96) 10%,transparent);color:var(--accent,#3c7a96)}.key-ip-badge--safe:hover{background:color-mix(in srgb,var(--accent,#3c7a96) 18%,transparent)}.key-ip-badge--risk{border:1px solid color-mix(in srgb,#d97706 46%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 14%,transparent);color:#b45309}.key-ip-badge--risk:hover{background:color-mix(in srgb,#f59e0b 24%,transparent)}:global(.dark) .key-ip-badge--risk{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.16);color:#fcd34d}:global(.dark) .key-ip-badge--risk:hover{background:rgba(245,158,11,.26)}.key-conc-quota-cell{display:grid;gap:4px;min-width:0;font-variant-numeric:tabular-nums}.key-conc-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}.key-conc-label{font-size:11px;color:var(--muted,#8a979d);white-space:nowrap}.key-limits-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.key-limit-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap}.key-limit-chip strong{font-weight:560;color:var(--text,#3b5058)}.key-limit-name{opacity:.85}.key-limit-chip--warn{border-color:color-mix(in srgb,#d97706 38%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 10%,transparent);color:#b45309}.key-limit-chip--warn strong{color:#b45309}.key-limit-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}.key-limit-chip--danger strong{color:#dc2626}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:100%;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:grid;gap:4px;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;font-size:11px;border-radius:5px}.key-status-indicator:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
 .keys-workspace :deep(.key-inspector){flex:0 0 280px;min-width:0;padding:18px;border-left:1px solid var(--border,#e3eaec);background:var(--surface-soft,#f8fafb)}.keys-workspace :deep(.key-inline-detail){padding:16px;background:var(--surface-soft,#f8fafb);max-width:100%}.keys-workspace :deep(.key-detail-head){display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.keys-workspace :deep(.key-detail-head h2){font-size:13px;font-weight:600;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-fields){display:grid;gap:12px}.keys-workspace :deep(.key-detail-fields>div){display:grid;gap:4px}.keys-workspace :deep(.key-detail-fields dt){font-size:10px;color:var(--muted,#8c999f)}.keys-workspace :deep(.key-detail-fields dd){font-size:11px;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-actions){display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}.keys-workspace :deep(.key-detail-actions .btn){font-size:11px;padding:7px 9px;min-height:32px}.workspace-detail-enter-active,.workspace-detail-leave-active{transition:opacity 140ms ease}.workspace-detail-enter-from,.workspace-detail-leave-to{opacity:0}
 @container pearl-keys (max-width:700px){.keys-filter-row{grid-template-columns:1fr 1fr}.keys-search{grid-column:1/-1}.keys-data-table :deep(th),.keys-data-table :deep(td){padding-inline:11px}.keys-workspace{display:block}.keys-workspace :deep(.key-inspector){border-left:0;border-top:1px solid var(--border,#e3eaec)}}@media(prefers-reduced-motion:reduce){.workspace-detail-enter-active,.workspace-detail-leave-active{transition:none}}
 </style>
