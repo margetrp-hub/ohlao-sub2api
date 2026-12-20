@@ -73,7 +73,6 @@ export function useMonitorData(enabled: Ref<boolean>, viewMode: Ref<'cards' | 'm
     controller = request
     const id = ++sequence
     const mode = apiMode.value
-    const needMatrix = viewMode.value === 'matrix'
     const requested: MonitorFilter = { ...filter.value, platforms: [...filter.value.platforms], groupIds: [...filter.value.groupIds], models: [...filter.value.models] }
     const targetMatrixKey = JSON.stringify([requested, groupBy.value, mode])
     refreshing.value = true
@@ -85,18 +84,14 @@ export function useMonitorData(enabled: Ref<boolean>, viewMode: Ref<'cards' | 'm
           ? api.getDimensions({ range: requested.range, platforms: [], groupIds: [], models: [] }, mode, request.signal)
           : Promise.resolve(dimensions.value),
         api.getSnapshot(requested, mode, request.signal),
-        needMatrix
-          ? api.getMatrix(requested, groupBy.value, mode, request.signal)
-          : Promise.resolve(matrix.value),
+        api.getMatrix(requested, groupBy.value, mode, request.signal),
       ])
       if (id !== sequence) return
       dimensions.value = nextDimensions
       dimensionsRange.value = requested.range
       snapshot.value = nextSnapshot
-      if (needMatrix) {
-        matrix.value = nextMatrix
-        loadedMatrixKey = targetMatrixKey
-      }
+      matrix.value = nextMatrix
+      loadedMatrixKey = targetMatrixKey
       loadedRange.value = requested.range
       filterDirty = false
       loadError.value = false
@@ -144,8 +139,8 @@ export function useMonitorData(enabled: Ref<boolean>, viewMode: Ref<'cards' | 'm
     if (active) void reload(Boolean(snapshot.value))
     else { controller?.abort(); sequence++; refreshing.value = false; loading.value = false }
   })
-  watch(viewMode, nextView => {
-    if (!enabled.value || nextView !== 'matrix') return
+  watch(viewMode, () => {
+    if (!enabled.value) return
     const currentKey = JSON.stringify([filter.value, groupBy.value, apiMode.value])
     if (!matrix.value || loadedMatrixKey !== currentKey) {
       void reload(Boolean(snapshot.value), false)

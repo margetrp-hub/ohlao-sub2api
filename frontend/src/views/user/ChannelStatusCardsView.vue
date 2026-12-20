@@ -517,10 +517,10 @@
             <button v-if="hasDimensionFilter" type="button" class="btn btn-secondary btn-sm" @click="clearDimensions">
               {{ t('channelMonitorV2.clearFilters') }}
             </button>
-            <RouterLink to="/catalog" class="btn btn-primary btn-sm">
+            <RouterLink :to="isGuestView ? '/catalog' : '/model-plaza'" class="btn btn-primary btn-sm">
               {{ isZh ? '浏览模型广场与分组' : 'Browse Model Plaza' }}
             </RouterLink>
-            <RouterLink to="/keys" class="btn btn-ghost btn-sm">
+            <RouterLink :to="isGuestView ? '/login?redirect=/keys' : '/keys'" class="btn btn-ghost btn-sm">
               {{ isZh ? '管理 API 密钥' : 'Manage API Keys' }}
             </RouterLink>
           </div>
@@ -677,16 +677,16 @@ const PLATFORM_ORDER = ['openai', 'anthropic', 'gemini', 'grok', 'deepseek', 'ki
 
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const authStore = useAuthStore()
+const isGuestView = computed(() => authStore.isAuthenticated === false)
 const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWorkspaceHeaderSlot(() => ({
   enabled: !isGuestView.value,
   title: t('nav.channelStatus'),
   hasActions: true,
 }))
-const authStore = useAuthStore()
 const { overview: telemetryOverview, refresh: refreshTelemetryOverview } = usePublicTelemetryHealth()
 
 const healthStates: HealthState[] = ['healthy', 'warning', 'critical', 'unknown']
-const isGuestView = computed(() => authStore.isAuthenticated === false)
 const isAdmin = computed(() => authStore.isAdmin)
 const showThroughput = computed(() => isAdmin.value || !isChannelMonitorThroughputHidden())
 
@@ -1101,6 +1101,7 @@ onMounted(() => { void loadGroupRates() })
 <style scoped>
 .channel-status-cards-page{min-width:0;max-width:100%;overflow-x:clip}
 .is-compact-shell .channel-monitor-cards-toolbar{padding-top:11px;padding-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.is-compact-shell .channel-monitor-cards-toolbar.is-docked{padding-top:8px;padding-bottom:8px;min-height:0}
 .toolbar-title-group{flex:0 1 auto}
 .channel-monitor-cards-toolbar .pearl-service-actions{margin-inline-start:auto;max-width:100%;flex-wrap:wrap}
 .channel-monitor-cards-shell .pearl-service-filters{flex-wrap:wrap;row-gap:8px}

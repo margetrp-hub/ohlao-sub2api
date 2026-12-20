@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, type Ref } from 'vue'
+import type { Ref } from 'vue'
 
 // A tall chapter needs its own reading stops before we can turn to the next one.
 export function chapterStops(tops: number[], viewport: number, end: number) {
@@ -18,112 +18,17 @@ export function chapterStops(tops: number[], viewport: number, end: number) {
 }
 
 export function useHomePaging(landing: Ref<HTMLElement | undefined>) {
-  let frame = 0
-  let lastWheel = 0
-  let distance = 0
-  let direction = 0
-  let lastTurn = -Infinity
-  let lastDirection = 0
-  let fading: HTMLElement[] = []
-
-  function cancel() {
-    if (frame) cancelAnimationFrame(frame)
-    frame = 0
-    direction = 0
-    distance = 0
-    for (const el of fading) el.style.removeProperty('opacity')
-    fading = []
-  }
-
-  function turn(dir: number, direct = false) {
+  // Let the browser's native compositor-threaded wheel/trackpad scrolling run
+  // unobstructed without non-passive wheel hijacking or chapter opacity flashes.
+  // Only the explicit "Scroll to explore" button jumps smoothly to section 2.
+  return () => {
     const root = landing.value
-    if (!root || !root.children.length) return
+    const target = root?.children[1] as HTMLElement | undefined
+    if (!target) return
     const header = document.querySelector('.gateway-bar')?.getBoundingClientRect().height ?? 0
-    const viewport = window.innerHeight - header
     const end = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-    const start = window.scrollY
-    const chapters = Array.from(root.children, el => {
-      const rect = el.getBoundingClientRect()
-      return { el: el as HTMLElement, top: start + rect.top - header, height: rect.height }
-    })
-    const points = chapterStops(chapters.map(c => c.top), viewport, end)
-    const next = direct ? Math.min(end, chapters[1]?.top ?? end)
-      : (dir > 0 ? points : points.reverse()).find(y => (y - start) * dir > 4)
-    if (next == null) return
-    // Preserve intermediate alpha on a reversal instead of flashing both pages at full opacity.
-    const interrupted = new Map(fading.map(el => [el, Number(el.style.opacity)]))
-    cancel()
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      window.scrollTo({ top: next, behavior: 'instant' })
-      return
-    }
-    // Only fade chapters crossing the viewport edge. A stop within a long chapter stays readable.
-    const visible = (top: number, height: number, y: number) => Math.min(top + height, y + viewport) - Math.max(top, y)
-    const transitions = chapters.flatMap(({ el, top, height }) => {
-      const from = visible(top, height, start)
-      const to = visible(top, height, next)
-      if (Math.max(from, to) < 8 || (Math.min(from, to) > 8 && !interrupted.has(el))) return []
-      const initial = interrupted.get(el) ?? (from > 8 ? 1 : 0.08)
-      return [{ el, initial, final: to > 8 ? 1 : 0.08 }]
-    })
-    fading = transitions.map(({ el }) => el)
-    direction = dir
-    const delta = next - start
-    const duration = Math.min(660, 320 + Math.abs(delta) * 0.55)
-    for (const { el, initial } of transitions) el.style.opacity = String(initial)
-    const began = performance.now()
-    function tick(now: number) {
-      const t = Math.min(1, Math.max(0, (now - began) / duration))
-      const progress = t * t * (3 - 2 * t)
-      window.scrollTo({ top: start + delta * progress, behavior: 'instant' })
-      for (const { el, initial, final } of transitions) {
-        el.style.opacity = String(initial + (final - initial) * progress)
-      }
-      if (t < 1) frame = requestAnimationFrame(tick)
-      else cancel()
-    }
-    frame = requestAnimationFrame(tick)
+    const top = Math.min(end, Math.max(0, window.scrollY + target.getBoundingClientRect().top - header))
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    window.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' })
   }
-
-  function wheel(event: WheelEvent) {
-    if (!landing.value || event.defaultPrevented || !event.cancelable || event.ctrlKey || event.metaKey || event.shiftKey ||
-      Math.abs(event.deltaY) <= Math.abs(event.deltaX) || !(event.target instanceof Element) ||
-      event.target.closest('input, textarea, select, [contenteditable], video[controls], .ai-troupe-dock, nav.is-open') ||
-      document.querySelector('dialog[open], [aria-modal="true"]') ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const dir = Math.sign(event.deltaY)
-    const now = performance.now()
-    const idle = now - lastWheel > 160
-    lastWheel = now
-    // Trackpad momentum can outlive the animation. A fresh or reversed gesture wins.
-    if ((frame && dir === direction) || (!idle && dir === lastDirection && now - lastTurn < 1050)) {
-      event.preventDefault()
-      return
-    }
-    const nested = event.target.closest('.demo-code, .demo-chat')
-    if (nested && (dir > 0 ? nested.scrollTop + nested.clientHeight < nested.scrollHeight - 1 : nested.scrollTop > 1)) return
-    event.preventDefault()
-    if (idle || Math.sign(distance) !== dir) distance = 0
-    distance += event.deltaY * (event.deltaMode === 0 ? 1 : 32)
-    if (Math.abs(distance) < 24) return
-    distance = 0
-    lastTurn = now
-    lastDirection = dir
-    turn(dir)
-  }
-
-  onMounted(() => {
-    window.addEventListener('wheel', wheel, { passive: false })
-    window.addEventListener('pointerdown', cancel, true)
-    window.addEventListener('keydown', cancel)
-    window.addEventListener('resize', cancel)
-  })
-  onBeforeUnmount(() => {
-    cancel()
-    window.removeEventListener('wheel', wheel)
-    window.removeEventListener('pointerdown', cancel, true)
-    window.removeEventListener('keydown', cancel)
-    window.removeEventListener('resize', cancel)
-  })
-  return () => turn(1, true)
 }

@@ -1393,8 +1393,9 @@
     radial-gradient(ellipse 56% 48% at 88% 12%, rgba(56, 189, 248, 0.20), transparent 60%),
     radial-gradient(ellipse 52% 44% at 72% 90%, rgba(129, 140, 248, 0.16), transparent 62%),
     linear-gradient(160deg, #e9f2fc 0%, #f3f7fe 50%, #ebf1fb 100%);
-  --ios-glass: rgba(255, 255, 255, 0.72);
-  --ios-glass-strong: rgba(255, 255, 255, 0.84);
+  --ios-glass: rgba(255, 255, 255, 0.78);
+  --ios-glass-card: rgba(255, 255, 255, 0.86);
+  --ios-glass-strong: rgba(255, 255, 255, 0.92);
   --ios-rim: rgba(255, 255, 255, 0.88);
   --ios-border: rgba(15, 34, 66, 0.11);
   --panel-shadow:
@@ -1408,8 +1409,9 @@
     radial-gradient(ellipse 54% 46% at 88% 14%, rgba(56, 189, 248, 0.16), transparent 58%),
     radial-gradient(ellipse 54% 48% at 68% 92%, rgba(99, 102, 241, 0.18), transparent 62%),
     linear-gradient(160deg, #070d1a 0%, #0b1426 52%, #080f1d 100%);
-  --ios-glass: rgba(18, 27, 45, 0.68);
-  --ios-glass-strong: rgba(20, 30, 50, 0.82);
+  --ios-glass: rgba(18, 27, 45, 0.78);
+  --ios-glass-card: rgba(18, 27, 45, 0.86);
+  --ios-glass-strong: rgba(20, 30, 50, 0.92);
   --ios-rim: rgba(255, 255, 255, 0.16);
   --ios-border: rgba(148, 184, 232, 0.18);
   --panel-shadow:
@@ -1427,6 +1429,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  contain: strict;
   background-image: var(--ios-aurora);
   transform: translateZ(0);
 }
@@ -1434,16 +1437,17 @@
   background: transparent;
 }
 :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-header {
-  background: var(--ios-glass);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  background: var(--ios-glass-strong);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   border-bottom-color: var(--ios-border);
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.28);
+  transform: translateZ(0);
 }
 :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-sidebar {
-  background: var(--ios-glass);
-  backdrop-filter: blur(24px) saturate(185%);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  background: var(--ios-glass-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-right-color: var(--ios-border);
   box-shadow: inset 0 1px 0 var(--ios-rim), 0 14px 36px -16px rgba(15, 34, 66, 0.16);
 }
@@ -1491,9 +1495,10 @@
   .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-monitor-card,
   .pearl-subscription-card, .studio-frame-wrap
 ) {
-  background: var(--ios-glass);
-  backdrop-filter: blur(20px) saturate(175%);
-  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  background: var(--ios-glass-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  contain: layout style;
   border-color: var(--ios-border);
   border-radius: var(--radius-panel);
   box-shadow: var(--panel-shadow);
@@ -1509,8 +1514,8 @@
 }
 :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-popover {
   background: var(--ios-glass-strong);
-  backdrop-filter: blur(24px) saturate(185%);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   border-color: var(--ios-border);
   border-radius: 20px;
 }

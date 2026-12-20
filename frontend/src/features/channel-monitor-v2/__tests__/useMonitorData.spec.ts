@@ -98,18 +98,18 @@ describe('monitor route data lifecycle', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(api.getSnapshot).toHaveBeenCalledTimes(3)
   })
-  it('skips matrix requests in cards view and fetches matrix on switch', async () => {
+  it('fetches matrix in cards view and reuses cached matrix when switching to matrix view', async () => {
     const viewMode = ref<'cards' | 'matrix'>('cards')
     await open(ref(true), viewMode)
     expect(api.getSnapshot).toHaveBeenCalledTimes(1)
     expect(api.getDimensions).toHaveBeenCalledTimes(1)
-    expect(api.getMatrix).not.toHaveBeenCalled()
+    expect(api.getMatrix).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(api.getSnapshot).toHaveBeenCalledTimes(2)
     expect(api.getDimensions).toHaveBeenCalledTimes(1)
-    expect(api.getMatrix).not.toHaveBeenCalled()
+    expect(api.getMatrix).toHaveBeenCalledTimes(2)
     viewMode.value = 'matrix'
     await flushPromises()
-    expect(api.getMatrix).toHaveBeenCalledTimes(1)
+    expect(api.getMatrix).toHaveBeenCalledTimes(2)
   })
 })

@@ -7,9 +7,8 @@ interface NavigationLoading {
   endNavigation: () => void
 }
 
-// Clean architectural prism sheen replaces the old radial ink-wash blotch while
-// keeping compositor-only transforms and full route-motion test compatibility.
-const prismSheen = 'linear-gradient(112deg, transparent 40%, color-mix(in srgb, var(--accent) 16%, transparent) 49%, color-mix(in srgb, #ffffff 34%, transparent) 50%, color-mix(in srgb, var(--accent) 12%, transparent) 51%, transparent 60%)'
+// Keep route transition subtle and glare-free (no bright white sheen wash over cards).
+const prismSheen = 'linear-gradient(112deg, transparent 44%, color-mix(in srgb, var(--accent) 8%, transparent) 50%, transparent 56%)'
 
 /** The existing delayed loading state belongs to navigation, never page API requests. */
 export function installPearlNavigationFeedback(router: Router, loading: NavigationLoading) {
@@ -114,17 +113,16 @@ export function installPearlPageMotion(router: Router) {
         }
       }, 360)
       animation = surface.animate([
-        { opacity: 0.72 },
+        { opacity: 0.94 },
         { opacity: 1 },
       ], {
-        duration: 160,
+        duration: 90,
         easing: 'cubic-bezier(.22,1,.36,1)',
       })
       bloomAnimation = bloom.animate([
-        { transform: 'translateX(-18%) scaleX(0.92)', opacity: .07 },
-        { transform: 'translateX(4%) scaleX(1.04)', opacity: .04, offset: .55 },
-        { transform: 'translateX(24%) scaleX(1.1)', opacity: 0 },
-      ], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' })
+        { transform: 'translateX(-12%) scaleX(0.96)', opacity: .018 },
+        { transform: 'translateX(12%) scaleX(1.04)', opacity: 0 },
+      ], { duration: 140, easing: 'cubic-bezier(.22,1,.36,1)' })
       const currentAnimation = animation
       void currentAnimation.finished.catch(() => {}).then(() => {
         if (animation !== currentAnimation) return

@@ -3,8 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, provide, ref } from 'vue'
 import type { MonitorHealth, MonitorMatrixRow, MonitorMetric } from '@/api/channelMonitorV2'
 import ChannelStatusCardsView from '../ChannelStatusCardsView.vue'
+import { createWorkspaceHeaderController, workspaceHeaderKey } from '@/ui/pearl/workspaceHeader'
 import { monitorDataKey, useMonitorData } from '@/features/channel-monitor-v2/useMonitorData'
-const MonitorEntry = defineComponent({ setup() { provide(monitorDataKey, useMonitorData(ref(true))); return () => h(ChannelStatusCardsView) } })
+const MonitorEntry = defineComponent({ setup() { provide(monitorDataKey, useMonitorData(ref(true), ref('cards'))); return () => h(ChannelStatusCardsView) } })
 
 const api = vi.hoisted(() => ({ getDimensions: vi.fn(), getSnapshot: vi.fn(), getMatrix: vi.fn() }))
 const groupRates = vi.hoisted(() => ({ getAvailable: vi.fn(), getUserGroupRates: vi.fn() }))
@@ -311,5 +312,37 @@ describe('channel cards show observed health without cosmetic green defaults', (
     const wrapper = await setup()
     expect(wrapper.get('[role="alert"]').text()).toContain('channelMonitorV2.refreshFailedEmpty')
     expect(wrapper.text()).not.toContain('channelMonitorV2.empty.title')
+  })
+
+  it('docks cleanly inside WorkspaceShell without TDZ errors and links authenticated empty state to /model-plaza', async () => {
+    api.getMatrix.mockResolvedValue({ coverage, items: [] })
+    const actionsHost = document.createElement('div')
+    document.body.appendChild(actionsHost)
+    const headerController = createWorkspaceHeaderController()
+    headerController.setActionsTarget(actionsHost)
+    const DockedEntry = defineComponent({
+      setup() {
+        provide(workspaceHeaderKey, headerController)
+        provide(monitorDataKey, useMonitorData(ref(true), ref('cards')))
+        return () => h(ChannelStatusCardsView)
+      },
+    })
+    const wrapper = mount(DockedEntry, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<main><slot /></main>' },
+          RouterLink: { props: ['to'], template: '<a :href="typeof to === \'string\' ? to : JSON.stringify(to)"><slot /></a>' },
+          Icon: true, LoadingSpinner: true, Select: true, FilterMultiSelect: true, ChannelMonitorViewSwitch: true,
+        },
+      },
+    })
+    mounted.push(wrapper)
+    await flushPromises()
+    expect(headerController.pageMeta.value?.title).toBe('nav.channelStatus')
+    expect(actionsHost.querySelector('.pearl-service-actions')).not.toBeNull()
+    const links = wrapper.findAll('a').map((a) => a.attributes('href'))
+    expect(links).toContain('/model-plaza')
+    expect(links).not.toContain('/catalog')
+    actionsHost.remove()
   })
 })

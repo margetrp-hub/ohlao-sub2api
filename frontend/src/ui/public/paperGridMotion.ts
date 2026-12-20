@@ -15,6 +15,10 @@ const finePointer = matchMedia('(hover: hover) and (pointer: fine)')
 let enabled = false
 let pointer: { x: number; y: number } | null = null
 let dirty = false, previous = 0
+let cachedBounds: { left: number; top: number } | null = null
+let scrollMuteUntil = 0
+function invalidateBounds() { cachedBounds = null }
+function onScroll() { scrollMuteUntil = performance.now() + 140 }
 function reset() {
   if (raf) cancelAnimationFrame(raf)
   if (clear) clearTimeout(clear)
@@ -85,8 +89,12 @@ function animate(now: number) {
 }
 function move(event: PointerEvent) {
   if (!enabled || !finePointer?.matches || event.pointerType === 'touch') return
-  const bounds = root.getBoundingClientRect()
-  pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+  if (scrollMuteUntil && performance.now() < scrollMuteUntil) return
+  if (!cachedBounds) {
+    const rect = root.getBoundingClientRect()
+    cachedBounds = { left: rect.left, top: rect.top }
+  }
+  pointer = { x: event.clientX - cachedBounds.left, y: event.clientY - cachedBounds.top }
   dirty = true
   root?.classList.add('is-hovering')
   if (clear) clearTimeout(clear)
@@ -102,6 +110,8 @@ function update() {
   update(); media.addEventListener('change', update)
   finePointer.addEventListener('change', update)
   window.addEventListener('pointermove', move, { passive: true })
+  window.addEventListener('scroll', onScroll, { passive: true, capture: true })
+  window.addEventListener('resize', invalidateBounds, { passive: true })
   window.addEventListener('blur', settle)
   document.addEventListener('pointerleave', settle)
   document.addEventListener('visibilitychange', update)
@@ -111,7 +121,10 @@ return {
   reset()
   media?.removeEventListener('change', update)
   finePointer?.removeEventListener('change', update)
-  window.removeEventListener('pointermove', move); window.removeEventListener('blur', settle)
+  window.removeEventListener('pointermove', move)
+  window.removeEventListener('scroll', onScroll, true)
+  window.removeEventListener('resize', invalidateBounds)
+  window.removeEventListener('blur', settle)
   document.removeEventListener('pointerleave', settle); document.removeEventListener('visibilitychange', update)
   }
 }
