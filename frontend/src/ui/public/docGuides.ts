@@ -210,9 +210,9 @@ export function workspaceDocs(): DocPage[] {
 }
 
 export const assistantDownloads = [
-  { label: '下载 Windows 64 位（v2.4.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.4.0-win-x64.zip', meta: '绿色免安装 · 约 8.1 MB' },
-  { label: '下载 macOS Apple Silicon M 系列（v2.4.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.4.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.5 MB' },
-  { label: '下载 macOS Intel（v2.4.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.4.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.8 MB' },
+  { label: '下载 Windows 64 位（v2.4.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.1-win-x64.zip', filename: 'OHLAO-Assistant-v2.4.1-win-x64.zip', meta: '绿色免安装 · 约 8.1 MB' },
+  { label: '下载 macOS Apple Silicon M 系列（v2.4.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.1-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.4.1-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.5 MB' },
+  { label: '下载 macOS Intel（v2.4.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.1-mac-x64.zip', filename: 'OHLAO-Assistant-v2.4.1-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.9 MB' },
   { label: '查看 / 下载 SHA-256 校验文件', href: 'https://craft.ohlaoai.com/media/releases/assistant/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
 ]
 
