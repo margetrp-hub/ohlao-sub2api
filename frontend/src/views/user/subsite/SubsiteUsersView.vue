@@ -35,8 +35,33 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--border)]">
-            <tr v-if="!ownerUsers.length">
-              <td colspan="6" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+            <template v-if="usersLoading && !ownerUsers.length">
+              <tr v-for="n in 5" :key="n" class="animate-pulse">
+                <td class="px-4 py-3.5"><div class="h-4 w-44 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                <td class="px-4 py-3.5"><div class="h-3.5 w-14 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                <td class="px-4 py-3.5"><div class="h-3.5 w-24 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                <td class="px-4 py-3.5"><div class="h-3.5 w-16 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                <td class="px-4 py-3.5"><div class="h-3.5 w-8 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                <td class="px-4 py-3.5 text-right"><div class="ml-auto h-7 w-28 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+              </tr>
+            </template>
+            <tr v-else-if="!ownerUsers.length">
+              <td colspan="6" class="px-4 py-10 text-center">
+                <p class="text-sm text-[var(--muted)]">{{ t('subsite.common.empty') }}</p>
+                <div class="mt-3 flex justify-center gap-2">
+                  <button
+                    v-if="userSearch.trim()"
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    @click="userSearch = ''; loadOwnerUsers(1)"
+                  >
+                    {{ t('common.reset') }}
+                  </button>
+                  <RouterLink v-else to="/subsite-admin/site?tab=domains" class="btn btn-secondary btn-sm">
+                    {{ t('nav.subsiteSite') }}
+                  </RouterLink>
+                </div>
+              </td>
             </tr>
             <tr v-for="u in ownerUsers" :key="u.id">
               <td class="px-4 py-3">
@@ -52,54 +77,79 @@
               </td>
               <td class="px-4 py-3 font-mono text-xs">{{ u.custom_rate_count }}</td>
               <td class="px-4 py-3 text-right">
-                <div class="flex justify-end gap-1.5">
+                <div class="flex items-center justify-end gap-1.5">
                   <button type="button" class="btn btn-secondary px-2.5 py-1 text-xs" @click="openUserRatesDialog(u)">
                     {{ t('subsite.workspace.users.customRates') }}
                   </button>
-                  <button
-                    type="button"
-                    class="btn btn-secondary px-2.5 py-1 text-xs"
-                    :disabled="isReadOnly"
-                    @click="openUserTransferDialog(u)"
-                  >
-                    {{ t('subsite.workspace.users.transferBtn') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-secondary px-2.5 py-1 text-xs"
-                    :disabled="isReadOnly"
-                    @click="openReclaimBalanceDialog(u)"
-                  >
-                    {{ t('subsite.workspace.users.reclaimBalanceBtn') }}
-                  </button>
-                  <button
-                    v-if="(u.bonus_balance ?? 0) > 0"
-                    type="button"
-                    class="btn btn-secondary px-2.5 py-1 text-xs"
-                    :disabled="isReadOnly"
-                    @click="openReclaimBonusDialog(u)"
-                  >
-                    {{ t('subsite.workspace.users.reclaimBonusBtn') }}
-                  </button>
-                  <button
-                    v-if="u.status === 'active'"
-                    type="button"
-                    class="btn btn-secondary px-2.5 py-1 text-xs"
-                    style="color: var(--danger);"
-                    :disabled="isReadOnly"
-                    @click="toggleUserStatus(u, 'disabled')"
-                  >
-                    {{ t('subsite.workspace.users.disableUser') }}
-                  </button>
-                  <button
-                    v-else
-                    type="button"
-                    class="btn btn-primary px-2.5 py-1 text-xs"
-                    :disabled="isReadOnly"
-                    @click="toggleUserStatus(u, 'active')"
-                  >
-                    {{ t('subsite.workspace.users.enableUser') }}
-                  </button>
+                  <div class="relative subsite-user-menu-root">
+                    <button
+                      type="button"
+                      class="btn btn-secondary px-2 py-1 text-xs"
+                      :aria-expanded="openUserMenuId === u.id"
+                      :aria-label="t('subsite.common.actions')"
+                      @click.stop="toggleUserMenu(u.id)"
+                    >
+                      <MoreHorizontal :size="14" />
+                    </button>
+                    <div
+                      v-if="openUserMenuId === u.id"
+                      role="menu"
+                      class="absolute right-0 top-full z-40 mt-1 w-40 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 text-left shadow-lg"
+                      @click.stop
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
+                        :disabled="isReadOnly"
+                        @click="openUserMenuId = null; openUserTransferDialog(u)"
+                      >
+                        {{ t('subsite.workspace.users.transferBtn') }}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
+                        :disabled="isReadOnly"
+                        @click="openUserMenuId = null; openReclaimBalanceDialog(u)"
+                      >
+                        {{ t('subsite.workspace.users.reclaimBalanceBtn') }}
+                      </button>
+                      <button
+                        v-if="(u.bonus_balance ?? 0) > 0"
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
+                        :disabled="isReadOnly"
+                        @click="openUserMenuId = null; openReclaimBonusDialog(u)"
+                      >
+                        {{ t('subsite.workspace.users.reclaimBonusBtn') }}
+                      </button>
+                      <div class="my-1 border-t border-[var(--border)]" />
+                      <button
+                        v-if="u.status === 'active'"
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
+                        style="color: var(--danger);"
+                        :disabled="isReadOnly"
+                        @click="openUserMenuId = null; toggleUserStatus(u, 'disabled')"
+                      >
+                        {{ t('subsite.workspace.users.disableUser') }}
+                      </button>
+                      <button
+                        v-else
+                        type="button"
+                        role="menuitem"
+                        class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
+                        style="color: var(--accent);"
+                        :disabled="isReadOnly"
+                        @click="openUserMenuId = null; toggleUserStatus(u, 'active')"
+                      >
+                        {{ t('subsite.workspace.users.enableUser') }}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </td>
             </tr>
@@ -322,8 +372,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { MoreHorizontal } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import UserEmailAutocomplete, { type UserEmailOption } from '@/components/common/UserEmailAutocomplete.vue'
@@ -342,15 +393,47 @@ import { formatCurrency } from '@/utils/format'
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+const appInstance = getCurrentInstance()
 const { overview, isReadOnly, loadOverview, userStatusLabel } = useSubsiteWorkspace()
 
 const saving = ref(false)
+const usersLoading = ref(false)
+const openUserMenuId = ref<number | null>(null)
 const ownerUsers = ref<SubsiteDownstreamUserItem[]>([])
 const ownerGroups = ref<SubsiteGroupConfigView[]>([])
-const userSearch = ref('')
-const usersPage = ref(1)
+const initialQuery = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')
+const userSearch = ref(initialQuery.get('q') || '')
+const usersPage = ref(Math.max(1, Number(initialQuery.get('page')) || 1))
 const usersPages = ref(1)
 const usersTotal = ref(0)
+
+function toggleUserMenu(id: number): void {
+  openUserMenuId.value = openUserMenuId.value === id ? null : id
+}
+
+function onDocumentClick(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null
+  if (!target?.closest('.subsite-user-menu-root')) {
+    openUserMenuId.value = null
+  }
+}
+
+function syncUsersQuery(page: number, q: string): void {
+  const globalRouter = appInstance?.appContext.config.globalProperties.$router as
+    | { replace?: (loc: { query: Record<string, string | undefined> }) => Promise<unknown> }
+    | undefined
+  const globalRoute = appInstance?.appContext.config.globalProperties.$route as
+    | { query?: Record<string, unknown> }
+    | undefined
+  const nextQuery: Record<string, string | undefined> = {
+    ...((globalRoute?.query as Record<string, string | undefined>) || {}),
+    page: page > 1 ? String(page) : undefined,
+    q: q.trim() || undefined,
+  }
+  if (typeof globalRouter?.replace === 'function') {
+    void globalRouter.replace({ query: nextQuery }).catch(() => undefined)
+  }
+}
 
 const showUserTransferDialog = ref(false)
 const transferTargetUser = ref<SubsiteDownstreamUserItem | null>(null)
@@ -394,29 +477,56 @@ async function fetchSubsiteUserOptions(query: string): Promise<UserEmailOption[]
 
 async function loadOwnerUsers(page = 1): Promise<void> {
   const targetPage = Math.max(1, page)
-  const res = await subsiteAdminAPI.listUsers({ page: targetPage, page_size: 20, search: userSearch.value.trim() })
-  ownerUsers.value = res.items || []
-  usersTotal.value = res.total || 0
-  usersPage.value = res.page || targetPage
-  usersPages.value = Math.max(1, res.pages || Math.ceil((res.total || 0) / 20))
+  usersLoading.value = true
+  try {
+    const res = await subsiteAdminAPI.listUsers({ page: targetPage, page_size: 20, search: userSearch.value.trim() })
+    ownerUsers.value = res.items || []
+    usersTotal.value = res.total || 0
+    usersPage.value = res.page || targetPage
+    usersPages.value = Math.max(1, res.pages || Math.ceil((res.total || 0) / 20))
+    syncUsersQuery(usersPage.value, userSearch.value)
+  } finally {
+    usersLoading.value = false
+  }
 }
 
 async function refreshAll(): Promise<void> {
   await loadOverview()
   if (overview.value) {
     await Promise.all([
-      loadOwnerUsers(1),
+      loadOwnerUsers(usersPage.value),
       ownerGroups.value.length ? Promise.resolve() : subsiteAdminAPI.listGroups().then((g) => { ownerGroups.value = g }),
     ])
   }
 }
 
 async function toggleUserStatus(u: SubsiteDownstreamUserItem, status: 'active' | 'disabled'): Promise<void> {
+  const prevStatus = u.status
+  // 0ms 乐观更新：保留当前分页，支持 ⌘Z 撤销与失败回滚
+  u.status = status
   try {
     await subsiteAdminAPI.updateUserStatus(u.id, status)
-    appStore.showSuccess(t('subsite.workspace.users.statusUpdated'))
-    await loadOwnerUsers(1)
+    if (typeof appStore.showUndoToast === 'function') {
+      appStore.showUndoToast({
+        type: 'success',
+        message: t('subsite.workspace.users.statusUpdated'),
+        duration: 5000,
+        onUndo: async () => {
+          const revertTo = prevStatus === 'active' ? 'active' : 'disabled'
+          u.status = revertTo
+          try {
+            await subsiteAdminAPI.updateUserStatus(u.id, revertTo)
+          } catch (err) {
+            u.status = status
+            appStore.showError(extractApiErrorMessage(err, 'Failed to revert user status'))
+          }
+        },
+      })
+    } else {
+      appStore.showSuccess(t('subsite.workspace.users.statusUpdated'))
+    }
   } catch (err) {
+    u.status = prevStatus
     appStore.showError(extractApiErrorMessage(err, 'Failed to update user status'))
   }
 }
@@ -441,7 +551,7 @@ async function saveUserCustomRate(): Promise<void> {
     await subsiteAdminAPI.setUserGroupRate(activeTargetUser.value.id, rateForm.group_id, rateForm.rate_multiplier)
     appStore.showSuccess(t('subsite.workspace.users.rateUpdated'))
     userRatesList.value = await subsiteAdminAPI.listUserGroupRates(activeTargetUser.value.id)
-    await loadOwnerUsers(1)
+    activeTargetUser.value.custom_rate_count = userRatesList.value.length
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to set custom rate'))
   } finally {
@@ -450,13 +560,39 @@ async function saveUserCustomRate(): Promise<void> {
 }
 
 async function removeUserCustomRate(groupId: number): Promise<void> {
-  if (!activeTargetUser.value) return
+  const targetUser = activeTargetUser.value
+  if (!targetUser) return
+  const prevList = [...userRatesList.value]
+  const removed = prevList.find((item) => item.group_id === groupId)
+  const prevCount = targetUser.custom_rate_count
+  // 0ms 乐观删除：不重跳第 1 页，支持一键撤销与失败回滚
+  userRatesList.value = prevList.filter((item) => item.group_id !== groupId)
+  targetUser.custom_rate_count = Math.max(0, userRatesList.value.length)
   try {
-    await subsiteAdminAPI.deleteUserGroupRate(activeTargetUser.value.id, groupId)
-    appStore.showSuccess(t('subsite.workspace.users.rateRemoved'))
-    userRatesList.value = await subsiteAdminAPI.listUserGroupRates(activeTargetUser.value.id)
-    await loadOwnerUsers(1)
+    await subsiteAdminAPI.deleteUserGroupRate(targetUser.id, groupId)
+    if (removed && typeof appStore.showUndoToast === 'function') {
+      appStore.showUndoToast({
+        type: 'success',
+        message: t('subsite.workspace.users.rateRemoved'),
+        duration: 5000,
+        onUndo: async () => {
+          userRatesList.value = prevList
+          targetUser.custom_rate_count = prevCount
+          try {
+            await subsiteAdminAPI.setUserGroupRate(targetUser.id, removed.group_id, removed.rate_multiplier)
+          } catch (err) {
+            userRatesList.value = prevList.filter((item) => item.group_id !== groupId)
+            targetUser.custom_rate_count = Math.max(0, userRatesList.value.length)
+            appStore.showError(extractApiErrorMessage(err, 'Failed to restore custom rate'))
+          }
+        },
+      })
+    } else {
+      appStore.showSuccess(t('subsite.workspace.users.rateRemoved'))
+    }
   } catch (err) {
+    userRatesList.value = prevList
+    targetUser.custom_rate_count = prevCount
     appStore.showError(extractApiErrorMessage(err, 'Failed to delete custom rate'))
   }
 }
@@ -577,6 +713,11 @@ async function submitReclaimBonus(): Promise<void> {
 }
 
 onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
   void refreshAll()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
 })
 </script>

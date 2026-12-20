@@ -748,6 +748,15 @@
         </div>
       </template>
     </BaseDialog>
+
+    <ConfirmDialog
+      :show="showCancelConfirmDialog"
+      :title="t('common.cancel')"
+      :message="batchImageText('cancelConfirm')"
+      :danger="true"
+      @confirm="confirmCancelSelected"
+      @cancel="showCancelConfirmDialog = false"
+    />
       </PearlSupportSurface>
   </AppLayout>
 </template>
@@ -760,6 +769,7 @@ import PearlSupportSurface from '@/ui/pearl/components/overview/PearlSupportSurf
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -896,6 +906,7 @@ const loadingJobs = ref(false)
 const submitting = ref(false)
 const refreshing = ref(false)
 const cancelling = ref(false)
+const showCancelConfirmDialog = ref(false)
 const downloading = ref(false)
 const downloadingBatchId = ref('')
 const retryingBatchId = ref('')
@@ -1773,7 +1784,14 @@ async function cancelSelected() {
   if (!currentJob.value) return
   const key = keyForSelectedBatch() || requireApiKey()
   if (!key) return
-  if (!window.confirm(batchImageText('cancelConfirm'))) return
+  showCancelConfirmDialog.value = true
+}
+
+async function confirmCancelSelected() {
+  showCancelConfirmDialog.value = false
+  if (!currentJob.value) return
+  const key = keyForSelectedBatch() || requireApiKey()
+  if (!key) return
   cancelling.value = true
   try {
     const job = await cancelBatchImageJob(key.key, currentJob.value.id)
@@ -1909,38 +1927,86 @@ async function deleteJob(job: BatchImageJobRow) {
   closeMoreMenu()
   const key = apiKeyForJob(job)
   if (!key) return
-  if (!window.confirm(batchImageText('deleteConfirm'))) return
-  deletingBatchId.value = job.id
-  try {
-    await deleteBatchImageJobRecord(key.key, job.id)
-    removeJobFromList(job.id)
+  const prevJobs = [...batchJobs.value]
+  const prevSelected = new Set(selectedJobIds.value)
+  removeJobFromList(job.id)
+
+  const commitDelete = async () => {
+    deletingBatchId.value = job.id
+    try {
+      await deleteBatchImageJobRecord(key.key, job.id)
+    } catch (error: any) {
+      batchJobs.value = prevJobs
+      selectedJobIds.value = prevSelected
+      appStore.showError(batchImageErrorMessage(error, batchImageText('deleteFailed')))
+    } finally {
+      deletingBatchId.value = ''
+    }
+  }
+
+  if (typeof appStore.showUndoToast === 'function') {
+    appStore.showUndoToast({
+      type: 'warning',
+      message: batchImageText('deleted'),
+      duration: 5000,
+      onUndo: () => {
+        batchJobs.value = prevJobs
+        selectedJobIds.value = prevSelected
+      },
+      onCommit: () => {
+        void commitDelete()
+      },
+    })
+  } else {
+    await commitDelete()
     appStore.showSuccess(batchImageText('deleted'))
-  } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('deleteFailed')))
-  } finally {
-    deletingBatchId.value = ''
   }
 }
 
 async function deleteSelectedJobs() {
   const rows = selectedRows.value.filter(job => canDeleteRecord(job))
   if (bulkDeleting.value || rows.length === 0) return
-  if (!window.confirm(batchImageText('deleteSelectedConfirm'))) return
-  bulkDeleting.value = true
-  try {
-    for (const row of rows) {
-      const key = apiKeyForJob(row)
-      if (!key) continue
-      deletingBatchId.value = row.id
-      await deleteBatchImageJobRecord(key.key, row.id)
-      removeJobFromList(row.id)
+  const prevJobs = [...batchJobs.value]
+  const prevSelected = new Set(selectedJobIds.value)
+  for (const row of rows) {
+    removeJobFromList(row.id)
+  }
+
+  const commitDeleteAll = async () => {
+    bulkDeleting.value = true
+    try {
+      for (const row of rows) {
+        const key = apiKeyForJob(row)
+        if (!key) continue
+        deletingBatchId.value = row.id
+        await deleteBatchImageJobRecord(key.key, row.id)
+      }
+    } catch (error: any) {
+      batchJobs.value = prevJobs
+      selectedJobIds.value = prevSelected
+      appStore.showError(batchImageErrorMessage(error, batchImageText('deleteFailed')))
+    } finally {
+      bulkDeleting.value = false
+      deletingBatchId.value = ''
     }
+  }
+
+  if (typeof appStore.showUndoToast === 'function') {
+    appStore.showUndoToast({
+      type: 'warning',
+      message: batchImageText('deleted'),
+      duration: 5000,
+      onUndo: () => {
+        batchJobs.value = prevJobs
+        selectedJobIds.value = prevSelected
+      },
+      onCommit: () => {
+        void commitDeleteAll()
+      },
+    })
+  } else {
+    await commitDeleteAll()
     appStore.showSuccess(batchImageText('deleted'))
-  } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('deleteFailed')))
-  } finally {
-    bulkDeleting.value = false
-    deletingBatchId.value = ''
   }
 }
 
@@ -2610,9 +2676,9 @@ onMounted(() => {
   }, 60 * 60 * 1000)
   document.addEventListener('click', closeMoreMenu)
   window.addEventListener('resize', closeMoreMenu)
-  window.addEventListener('scroll', closeMoreMenu, true)
+  window.addEventListener('scroll', closeMoreMenu, { capture: true, passive: true })
   window.addEventListener('resize', closePromptPopover)
-  window.addEventListener('scroll', closePromptPopover, true)
+  window.addEventListener('scroll', closePromptPopover, { capture: true, passive: true })
 })
 
 watch(

@@ -2166,18 +2166,40 @@ const normalizeBulkSchedulableResult = (
     hasCounts: hasExplicitCounts
   }
 }
+const restoreSchedulableSnapshot = (snapshot: Map<number, boolean>, targetIds?: number[]) => {
+  const idSet = targetIds ? new Set(targetIds) : null
+  accounts.value = accounts.value.map((account) => {
+    if (!snapshot.has(account.id)) return account
+    if (idSet && !idSet.has(account.id)) return account
+    return { ...account, schedulable: snapshot.get(account.id)! }
+  })
+}
 const handleBulkToggleSchedulable = async (schedulable: boolean) => {
   const accountIds = [...selIds.value]
+  if (accountIds.length === 0) return
+  const prevSnapshot = new Map<number, boolean>()
+  const idSet = new Set(accountIds)
+  for (const account of accounts.value) {
+    if (idSet.has(account.id)) prevSnapshot.set(account.id, account.schedulable)
+  }
+  // 0ms 乐观更新，部分/全部失败时按原快照精准回滚
+  updateSchedulableInList(accountIds, schedulable)
   try {
     const result = await adminAPI.accounts.bulkUpdate(accountIds, { schedulable })
     const { successIds, failedIds, successCount, failedCount, hasIds, hasCounts } = normalizeBulkSchedulableResult(result, accountIds)
     if (!hasIds && !hasCounts) {
+      restoreSchedulableSnapshot(prevSnapshot)
       appStore.showError(t('admin.accounts.bulkSchedulableResultUnknown'))
       setSelectedIds(accountIds)
       load().catch((error) => {
         console.error('Failed to refresh accounts:', error)
       })
       return
+    }
+    if (failedIds.length > 0) {
+      restoreSchedulableSnapshot(prevSnapshot, failedIds)
+    } else if (failedCount > 0 && !hasIds) {
+      restoreSchedulableSnapshot(prevSnapshot)
     }
     if (successIds.length > 0) {
       updateSchedulableInList(successIds, schedulable)
@@ -2186,7 +2208,27 @@ const handleBulkToggleSchedulable = async (schedulable: boolean) => {
       const message = schedulable
         ? t('admin.accounts.bulkSchedulableEnabled', { count: successCount })
         : t('admin.accounts.bulkSchedulableDisabled', { count: successCount })
-      appStore.showSuccess(message)
+      const revertIds = successIds.length > 0 ? successIds : accountIds
+      const changedIds = revertIds.filter((id) => prevSnapshot.has(id) && prevSnapshot.get(id) !== schedulable)
+      if (changedIds.length > 0 && typeof appStore.showUndoToast === 'function') {
+        appStore.showUndoToast({
+          type: 'success',
+          message,
+          duration: 5000,
+          onUndo: async () => {
+            restoreSchedulableSnapshot(prevSnapshot, changedIds)
+            try {
+              await adminAPI.accounts.bulkUpdate(changedIds, { schedulable: !schedulable })
+              enterAutoRefreshSilentWindow()
+            } catch {
+              updateSchedulableInList(changedIds, schedulable)
+              appStore.showError(t('common.error'))
+            }
+          }
+        })
+      } else {
+        appStore.showSuccess(message)
+      }
     }
     if (failedCount > 0) {
       const message = hasCounts || hasIds
@@ -2199,6 +2241,7 @@ const handleBulkToggleSchedulable = async (schedulable: boolean) => {
       else setSelectedIds(accountIds)
     }
   } catch (error) {
+    restoreSchedulableSnapshot(prevSnapshot)
     console.error('Failed to bulk toggle schedulable:', error)
     appStore.showError(t('common.error'))
   }
@@ -2748,7 +2791,7 @@ onMounted(async () => {
   if (metaTasks.length > 0) {
     await Promise.allSettled(metaTasks)
   }
-  window.addEventListener('scroll', handleScroll, true)
+  window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
   window.addEventListener('resize', handleViewportResize)
   document.addEventListener('click', handleClickOutside)
 

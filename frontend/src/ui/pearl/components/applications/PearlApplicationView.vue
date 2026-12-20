@@ -8,7 +8,7 @@ import { useAdminSettingsStore } from '@/stores/adminSettings'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '../account/PearlAccountPage.vue'
 import { customWorkspace, isEmbeddedGameMenu } from '@/theme/workspace-navigation'
-import { authorizeApplicationFrame } from '../../lib/authorizedApplication'
+import { authorizeApplicationFrame, isTrustedEmbeddedOrigin } from '../../lib/authorizedApplication'
 import PearlGameView from './PearlGameView.vue'
 
 const CustomContentPage = defineAsyncComponent(() => import('@/views/user/CustomPageView.vue'))
@@ -56,7 +56,7 @@ async function openApplication() {
   cancel()
   frameSrc.value = ''
   if (!destination.value || !kind.value) return
-  if (kind.value !== 'studio') { frameSrc.value = destination.value; return }
+  if (kind.value !== 'studio' || !isTrustedEmbeddedOrigin(destination.value)) { frameSrc.value = destination.value; return }
   const current = generation
   status.value = 'pending'
   try {

@@ -119,6 +119,8 @@ const failed = ref(false)
 const pdfBusy = ref(false)
 const objectUrl = ref('')
 const lightboxOpen = ref(false)
+let loadVersion = 0
+let unmounted = false
 
 const isPdf = computed(() => {
   return (
@@ -143,10 +145,19 @@ function revoke() {
 
 async function ensurePdfObjectUrl(): Promise<string> {
   if (objectUrl.value) return objectUrl.value
+  const version = loadVersion
   const rawBlob = await fetchTicketAttachmentBlob(props.attachment.id, props.ticketId, props.scope)
+  if (unmounted || version !== loadVersion) {
+    throw new Error('Attachment request cancelled')
+  }
   const pdfBlob =
     rawBlob.type === 'application/pdf' ? rawBlob : new Blob([rawBlob], { type: 'application/pdf' })
   const url = URL.createObjectURL(pdfBlob)
+  if (unmounted || version !== loadVersion) {
+    URL.revokeObjectURL(url)
+    throw new Error('Attachment request cancelled')
+  }
+  revoke()
   objectUrl.value = url
   return url
 }
@@ -196,6 +207,7 @@ async function downloadPdf(): Promise<void> {
 }
 
 async function load() {
+  const version = ++loadVersion
   revoke()
   if (isPdf.value) {
     loading.value = false
@@ -206,15 +218,29 @@ async function load() {
   failed.value = false
   try {
     const blob = await fetchTicketAttachmentBlob(props.attachment.id, props.ticketId, props.scope)
-    objectUrl.value = URL.createObjectURL(blob)
+    if (unmounted || version !== loadVersion) return
+    const nextUrl = URL.createObjectURL(blob)
+    if (unmounted || version !== loadVersion) {
+      URL.revokeObjectURL(nextUrl)
+      return
+    }
+    revoke()
+    objectUrl.value = nextUrl
   } catch {
+    if (unmounted || version !== loadVersion) return
     failed.value = true
   } finally {
-    loading.value = false
+    if (!unmounted && version === loadVersion) {
+      loading.value = false
+    }
   }
 }
 
 onMounted(load)
-watch(() => [props.attachment.id, props.ticketId], load)
-onBeforeUnmount(revoke)
+watch(() => [props.attachment.id, props.ticketId, props.scope], load)
+onBeforeUnmount(() => {
+  unmounted = true
+  loadVersion += 1
+  revoke()
+})
 </script>

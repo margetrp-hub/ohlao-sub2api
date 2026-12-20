@@ -689,14 +689,26 @@
         </button>
       </template>
     </BaseDialog>
+
+    <ConfirmDialog
+      :show="Boolean(pendingRevokeCode)"
+      :title="t('subsite.common.confirm')"
+      :message="pendingRevokeCode ? t('subsite.workspace.redeem.revokeConfirm', { code: pendingRevokeCode.code }) : ''"
+      :confirm-text="t('subsite.common.confirm')"
+      :cancel-text="t('subsite.common.cancel')"
+      :danger="true"
+      @confirm="confirmRevokeCode"
+      @cancel="pendingRevokeCode = null"
+    />
   </SubsiteWorkspaceLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, getCurrentInstance, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import UserEmailAutocomplete, { type UserEmailOption } from '@/components/common/UserEmailAutocomplete.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import subsiteAdminAPI, {
@@ -729,7 +741,16 @@ const {
 } = useSubsiteWorkspace()
 
 type FinanceSubTab = 'wallet' | 'redeemCodes' | 'bonusCodes' | 'orders'
-const subTab = ref<FinanceSubTab>('wallet')
+const appInstance = getCurrentInstance()
+function resolveInitialFinanceTab(): FinanceSubTab {
+  const raw =
+    (appInstance?.appContext.config.globalProperties.$route as { query?: Record<string, unknown> } | undefined)?.query?.tab ??
+    (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null)
+  if (raw === 'wallet' || raw === 'redeemCodes' || raw === 'bonusCodes' || raw === 'orders') return raw
+  return 'wallet'
+}
+const subTab = ref<FinanceSubTab>(resolveInitialFinanceTab())
+const pendingRevokeCode = ref<{ kind: 'redeem' | 'bonus'; item: SubsiteRedeemCodeItem; code: string } | null>(null)
 const saving = ref(false)
 
 const ledgerItems = ref<SubsiteCommissionLedgerItem[]>([])
@@ -949,13 +970,25 @@ async function submitIssueRedeemCodes(): Promise<void> {
   }
 }
 
-async function handleRevokeCode(rc: SubsiteRedeemCodeItem): Promise<void> {
-  if (!window.confirm(t('subsite.workspace.redeem.revokeConfirm', { code: rc.code }))) return
+function handleRevokeCode(rc: SubsiteRedeemCodeItem): void {
+  pendingRevokeCode.value = { kind: 'redeem', item: rc, code: rc.code }
+}
+
+async function confirmRevokeCode(): Promise<void> {
+  const pending = pendingRevokeCode.value
+  if (!pending) return
+  pendingRevokeCode.value = null
   saving.value = true
   try {
-    await subsiteAdminAPI.revokeRedeemCode(rc.id)
-    appStore.showSuccess(t('subsite.workspace.redeem.revokedSuccess'))
-    await Promise.all([loadOverview(), loadRedeemCodes(1), authStore.refreshUser().catch(() => undefined)])
+    if (pending.kind === 'redeem') {
+      await subsiteAdminAPI.revokeRedeemCode(pending.item.id)
+      appStore.showSuccess(t('subsite.workspace.redeem.revokedSuccess'))
+      await Promise.all([loadOverview(), loadRedeemCodes(redeemPage.value), authStore.refreshUser().catch(() => undefined)])
+    } else {
+      await subsiteAdminAPI.revokeBonusCode(pending.item.id)
+      appStore.showSuccess(t('subsite.workspace.redeem.revokedSuccess'))
+      await loadBonusCodes(bonusPage.value)
+    }
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to revoke code'))
   } finally {
@@ -1001,18 +1034,8 @@ async function submitIssueBonusCodes(): Promise<void> {
   }
 }
 
-async function handleRevokeBonusCode(bc: SubsiteRedeemCodeItem): Promise<void> {
-  if (!window.confirm(t('subsite.workspace.redeem.revokeConfirm', { code: bc.code }))) return
-  saving.value = true
-  try {
-    await subsiteAdminAPI.revokeBonusCode(bc.id)
-    appStore.showSuccess(t('subsite.workspace.redeem.revokedSuccess'))
-    await loadBonusCodes(1)
-  } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, 'Failed to revoke bonus code'))
-  } finally {
-    saving.value = false
-  }
+function handleRevokeBonusCode(bc: SubsiteRedeemCodeItem): void {
+  pendingRevokeCode.value = { kind: 'bonus', item: bc, code: bc.code }
 }
 
 async function copyAllMintedCodes(list: SubsiteRedeemCodeItem[]): Promise<void> {
@@ -1040,6 +1063,17 @@ async function loadOrders(page = 1): Promise<void> {
 
 async function switchSubTab(tab: FinanceSubTab): Promise<void> {
   subTab.value = tab
+  const globalRouter = appInstance?.appContext.config.globalProperties.$router as
+    | { replace?: (loc: { query: Record<string, string | undefined> }) => Promise<unknown> }
+    | undefined
+  const globalRoute = appInstance?.appContext.config.globalProperties.$route as
+    | { query?: Record<string, unknown> }
+    | undefined
+  if (typeof globalRouter?.replace === 'function') {
+    void globalRouter
+      .replace({ query: { ...((globalRoute?.query as Record<string, string | undefined>) || {}), tab } })
+      .catch(() => undefined)
+  }
   if (tab === 'wallet') {
     await loadWalletData()
   } else if (tab === 'redeemCodes') {

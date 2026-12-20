@@ -81,16 +81,17 @@ var (
 )
 
 type TicketAttachment struct {
-	ID               int64     `json:"id"`
-	TicketID         *int64    `json:"ticket_id,omitempty"`
-	MessageID        *int64    `json:"message_id,omitempty"`
-	UploaderUserID   int64     `json:"uploader_user_id"`
-	OriginalFilename string    `json:"original_filename"`
-	StorageKey       string    `json:"-"`
-	MimeType         string    `json:"mime_type"`
-	SizeBytes        int64     `json:"size_bytes"`
-	IsInternalNote   bool      `json:"-"`
-	CreatedAt        time.Time `json:"created_at"`
+	ID                int64     `json:"id"`
+	TicketID          *int64    `json:"ticket_id,omitempty"`
+	MessageID         *int64    `json:"message_id,omitempty"`
+	UploaderUserID    int64     `json:"uploader_user_id"`
+	OriginalFilename  string    `json:"original_filename"`
+	StorageKey        string    `json:"-"`
+	MimeType          string    `json:"mime_type"`
+	SizeBytes         int64     `json:"size_bytes"`
+	IsInternalNote    bool      `json:"-"`
+	MessageSenderRole string    `json:"-"`
+	CreatedAt         time.Time `json:"created_at"`
 }
 
 type TicketMessage struct {
@@ -296,6 +297,7 @@ type TicketRepository interface {
 	UpsertInvoiceProfile(ctx context.Context, userID int64, profile InvoiceProfile) (*InvoiceProfile, error)
 	DeleteInvoiceProfile(ctx context.Context, userID, profileID int64) error
 	GetUserBalance(ctx context.Context, userID int64) (float64, error)
+	HasUserPaymentOrderByNo(ctx context.Context, userID int64, orderNo string) (bool, error)
 }
 
 type TicketService struct {
@@ -731,9 +733,17 @@ func (s *TicketService) CreateUserTicket(ctx context.Context, input CreateTicket
 		}
 	}
 
-	// 携带关联订单号的退款/订单申诉工单豁免最低余额门槛，避免余额已清零或预冻结的付费用户无法维权
-	exemptMinBalance := strings.TrimSpace(input.RelatedOrderNo) != ""
+	// 仅在关联订单号经核验确属本人所有时才豁免最低余额门槛，避免伪造任意非空字符串绕过门槛
+	relatedOrderNo := SanitizeSubsitePlainText(input.RelatedOrderNo, 100)
+	exemptMinBalance := false
 	minBalance := s.ResolveEffectiveMinBalance(ctx, subsiteID)
+	if minBalance > 0 && relatedOrderNo != "" {
+		ownsOrder, err := s.repo.HasUserPaymentOrderByNo(ctx, input.UserID, relatedOrderNo)
+		if err != nil {
+			return nil, err
+		}
+		exemptMinBalance = ownsOrder
+	}
 	if minBalance > 0 && !exemptMinBalance {
 		balance, err := s.repo.GetUserBalance(ctx, input.UserID)
 		if err != nil {
@@ -871,7 +881,10 @@ func (s *TicketService) ReplyAsUser(ctx context.Context, userID, ticketID int64,
 	}
 
 	nextStatus := ticket.Status
-	if ticket.Status == TicketStatusWaitingUser || ticket.Status == TicketStatusResolved {
+	if ticket.Category == TicketCategoryInvoice && (ticket.Status == TicketStatusResolved || ticket.ResolvedAt != nil) {
+		// 已开票/已解决的发票工单禁止用户回复后回退为 open，防止后续关单误释放开票订单锁
+		nextStatus = TicketStatusResolved
+	} else if ticket.Status == TicketStatusWaitingUser || ticket.Status == TicketStatusResolved {
 		nextStatus = TicketStatusOpen
 	}
 	f, tVal := false, true
@@ -942,12 +955,23 @@ func (s *TicketService) GetSubsiteTicket(ctx context.Context, subsiteID, ticketI
 	if s == nil || s.repo == nil || subsiteID <= 0 || ticketID <= 0 {
 		return nil, ErrTicketInvalidInput
 	}
-	ticket, err := s.repo.GetTicketByID(ctx, ticketID, false)
+	ticket, err := s.repo.GetTicketByID(ctx, ticketID, true)
 	if err != nil {
 		return nil, err
 	}
 	if !isSubsiteOwnerViewableTicket(ticket, subsiteID) {
 		return nil, ErrTicketForbidden
+	}
+	// 分站站长可查看自己及系统写入的内部备注，但仍隔离主站管理员的内部备注。
+	if len(ticket.Messages) > 0 {
+		filtered := make([]TicketMessage, 0, len(ticket.Messages))
+		for _, m := range ticket.Messages {
+			if m.IsInternalNote && m.SenderRole == TicketRoleAdmin {
+				continue
+			}
+			filtered = append(filtered, m)
+		}
+		ticket.Messages = filtered
 	}
 	if ticket.HandlerScope == TicketHandlerScopeSubsiteOwner && ticket.StaffUnread {
 		if err := s.repo.MarkTicketRead(ctx, ticketID, false, true); err == nil {
@@ -1194,12 +1218,11 @@ func (s *TicketService) OpenAttachment(ctx context.Context, viewerUserID int64, 
 		}
 	}
 
-	if !viewerIsAdmin && att.IsInternalNote {
-		return nil, "", ErrTicketForbidden
-	}
-
 	authorized := false
 	if att.TicketID == nil {
+		if att.IsInternalNote && !viewerIsAdmin {
+			return nil, "", ErrTicketForbidden
+		}
 		authorized = viewerIsAdmin || att.UploaderUserID == viewerUserID
 	} else if viewerIsAdmin {
 		authorized = true
@@ -1208,7 +1231,12 @@ func (s *TicketService) OpenAttachment(ctx context.Context, viewerUserID int64, 
 		if err != nil {
 			return nil, "", err
 		}
-		if ticket.UserID == viewerUserID {
+		if att.IsInternalNote {
+			// 内部备注附件对普通用户一律隐藏；分站站长仅可访问所属分站工单中非主站管理员所写内部备注的附件。
+			if ownedSubsiteID > 0 && isSubsiteOwnerViewableTicket(ticket, ownedSubsiteID) && att.MessageSenderRole != TicketRoleAdmin {
+				authorized = true
+			}
+		} else if ticket.UserID == viewerUserID {
 			authorized = true
 		} else if ownedSubsiteID > 0 && isSubsiteOwnerViewableTicket(ticket, ownedSubsiteID) {
 			authorized = true

@@ -192,10 +192,11 @@ type RefundRequest struct {
 // RefundQueryRequest contains identifiers needed to query a previously
 // requested refund.
 type RefundQueryRequest struct {
-	TradeNo  string
-	OrderID  string
-	RefundID string
-	Amount   string
+	TradeNo   string
+	OrderID   string
+	RefundID  string
+	Amount    string
+	RefundSeq int // 1-based refund sequence matching RefundRequest.RefundSeq
 	// RequestedAt 为退款进入 pending 的时间；零值表示未知。
 	RequestedAt time.Time
 }

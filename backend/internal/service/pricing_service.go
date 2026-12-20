@@ -351,9 +351,9 @@ type PricingService struct {
 	// 需要从本地目录缓存重建叠加层。
 	customFilesHash string
 
-	catalogEpoch   atomic.Uint64
-	catalogIdx     atomic.Pointer[pricingCatalogIndex]
-	adhocLogDedup  sync.Map
+	catalogEpoch  atomic.Uint64
+	catalogIdx    atomic.Pointer[pricingCatalogIndex]
+	adhocLogDedup sync.Map
 
 	// 停止信号
 	stopCh chan struct{}
@@ -1439,14 +1439,6 @@ func (s *PricingService) GetModelPricing(modelName string) *LiteLLMModelPricing 
 	return resolved
 }
 
-// lookupIdentifiedModelPricingLocked 只做"确定性识别"的三步查找：精确键、已知拼写
-// 变体、去掉日期/版本后缀后的同名条目。它刻意不包含 matchByModelFamily /
-// matchOpenAIModel 这类按子串猜系列的兜底——那些兜底会给任意名字都返回一个价格。
-// 调用方必须持有 s.mu 读锁。
-func (s *PricingService) lookupIdentifiedModelPricingLocked(lookupCandidates []string) *LiteLLMModelPricing {
-	return s.lookupIdentifiedModelPricingWithIndexLocked(lookupCandidates, s.catalogIdx.Load())
-}
-
 func (s *PricingService) lookupIdentifiedModelPricingWithIndexLocked(lookupCandidates []string, idx *pricingCatalogIndex) *LiteLLMModelPricing {
 	if len(lookupCandidates) == 0 {
 		return nil
@@ -1676,11 +1668,6 @@ func isBedrockVersionSegment(part string) bool {
 		return false
 	}
 	return isNumeric(part[1:colon]) && isNumeric(part[colon+1:])
-}
-
-// matchByModelFamily 基于模型系列匹配
-func (s *PricingService) matchByModelFamily(model string) *LiteLLMModelPricing {
-	return s.matchByModelFamilyWithIndexLocked(model, s.catalogIdx.Load())
 }
 
 func (s *PricingService) matchByModelFamilyWithIndexLocked(model string, idx *pricingCatalogIndex) *LiteLLMModelPricing {

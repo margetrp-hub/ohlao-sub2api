@@ -61,6 +61,7 @@ type BatchImageSettlementService struct {
 	APIKeyRepo     APIKeyRepository
 	SubsiteService *SubsiteService
 	Pricing        BatchImagePricingResolver
+	BillingCache   *BillingCacheService
 	AuthCache      APIKeyAuthCacheInvalidator
 	Config         *config.Config
 }
@@ -159,6 +160,9 @@ func (s *BatchImageSettlementService) Settle(ctx context.Context, batchID string
 		return nil, err
 	}
 	s.invalidateAuthCache(ctx, job.UserID)
+	if s.BillingCache != nil && job.APIKeyID != nil && *job.APIKeyID > 0 && actualCost > 0 {
+		s.BillingCache.IncrementTeamMemberUsage(ctx, *job.APIKeyID, actualCost)
+	}
 
 	now := time.Now()
 	outputExpiresAt := now.Add(s.outputRetentionAfterTerminal())
@@ -348,8 +352,14 @@ func (s *BatchImageSettlementService) recordSubsiteCommission(ctx context.Contex
 }
 
 func (s *BatchImageSettlementService) invalidateAuthCache(ctx context.Context, userID int64) {
-	if s != nil && s.AuthCache != nil && userID > 0 {
+	if s == nil || userID <= 0 {
+		return
+	}
+	if s.AuthCache != nil {
 		s.AuthCache.InvalidateAuthCacheByUserID(ctx, userID)
+	}
+	if s.BillingCache != nil {
+		_ = s.BillingCache.InvalidateUserBalance(ctx, userID)
 	}
 }
 

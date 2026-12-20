@@ -2,7 +2,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { PanelLeftOpen, PanelLeftClose } from '@lucide/vue'
+import { PanelLeftOpen, PanelLeftClose, Search } from '@lucide/vue'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -15,6 +15,7 @@ import PearlAccountOverview from './header/PearlAccountOverview.vue'
 import PearlWeatherBadge from './header/PearlWeatherBadge.vue'
 import PearlTooltip from './primitives/PearlTooltip.vue'
 
+const emit = defineEmits<{ 'open-command': [] }>()
 const app = useAppStore()
 const auth = useAuthStore()
 const adminSettings = useAdminSettingsStore()
@@ -87,9 +88,65 @@ const breadcrumbCount = computed<string | null>(() => {
     </div>
     <div ref="actionsEl" class="pearl-header-page-actions" />
     <div class="pearl-header-tools">
+      <button
+        type="button"
+        class="pearl-header-cmd-capsule"
+        data-testid="pearl-header-command-trigger"
+        :aria-label="isZh ? '打开快捷命令面板 (⌘K)' : 'Open command palette (⌘K)'"
+        @click="emit('open-command')"
+      >
+        <Search :size="13" aria-hidden="true" />
+        <span class="pearl-header-cmd-label">{{ isZh ? '快捷命令' : 'Commands' }}</span>
+        <kbd>⌘K</kbd>
+      </button>
       <PearlAnnouncementCenter v-if="auth.user" class="pearl-header-announcements" />
       <PearlAppearance class="pearl-header-appearance" />
       <PearlAccountOverview v-if="auth.user" class="pearl-header-balance" />
     </div>
   </header>
 </template>
+
+<style scoped>
+.pearl-header-cmd-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+.pearl-header-cmd-capsule:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text);
+  background: var(--surface);
+}
+.pearl-header-cmd-capsule:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pearl-header-cmd-capsule kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 550;
+}
+@media (max-width: 900px) {
+  .pearl-header-cmd-label {
+    display: none;
+  }
+}
+</style>

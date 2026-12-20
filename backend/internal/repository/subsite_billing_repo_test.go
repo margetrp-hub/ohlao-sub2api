@@ -23,8 +23,8 @@ func TestTransferCommissionToBalanceAtomic_SharedDailyLimit(t *testing.T) {
 		WithArgs(int64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"subsite_id", "frozen_commission", "available_commission",
-			"total_earned", "total_withdrawn", "debt_balance", "updated_at",
-		}).AddRow(int64(1), 0.0, 200.0, 200.0, 0.0, 0.0, time.Now().UTC()))
+			"total_earned", "total_withdrawn", "total_service_fees", "debt_balance", "updated_at",
+		}).AddRow(int64(1), 0.0, 200.0, 200.0, 0.0, 0.0, 0.0, time.Now().UTC()))
 
 	// 当日已通过 sub_user_transfer 转出 80，再转 30 到余额应触发日限额 100 拦截
 	mock.ExpectQuery(`source_type IN \('transfer_to_balance', 'sub_user_transfer'\)`).
@@ -69,7 +69,7 @@ func TestThawDueCommissionsAtomic_LeavesUnfundedDueRowsFrozen(t *testing.T) {
 	mock.ExpectQuery("SELECT frozen_commission::float8").
 		WithArgs(int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{"frozen_commission"}).AddRow(5.0))
-	mock.ExpectQuery("SELECT id, GREATEST\\(0, spread_amount - reversed_amount\\)::float8").
+	mock.ExpectQuery("SELECT id, GREATEST\\(0, spread_amount - reversed_amount - COALESCE\\(absorbed_amount, 0\\)\\)::float8").
 		WithArgs(int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "net_amount"}).
 			AddRow(int64(101), 7.0).
@@ -103,7 +103,7 @@ func TestForceThawCommissionsAtomic_ReleasesImmatureWithinWalletCap(t *testing.T
 	mock.ExpectQuery("SELECT frozen_commission::float8").
 		WithArgs(int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{"frozen_commission"}).AddRow(6.5))
-	mock.ExpectQuery("SELECT id, GREATEST\\(0, spread_amount - reversed_amount\\)::float8\\s+FROM subsite_commission_ledger\\s+WHERE subsite_id = \\$1 AND status = 'frozen'\\s+ORDER BY").
+	mock.ExpectQuery("SELECT id, GREATEST\\(0, spread_amount - reversed_amount - COALESCE\\(absorbed_amount, 0\\)\\)::float8\\s+FROM subsite_commission_ledger\\s+WHERE subsite_id = \\$1 AND status = 'frozen'\\s+ORDER BY").
 		WithArgs(int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "net_amount"}).
 			AddRow(int64(201), 4.0).
@@ -234,15 +234,18 @@ func TestOL15_ConsumeFrozenCommissionLedgerTx_PreservesOtherUsersReversedAmount(
 
 	mock.ExpectBegin()
 	// Two frozen rows belonging to other users (e.g. User B: 10.0, User C: 8.0), debiting 14.0 total:
-	// - Row 301 (10.0) is fully absorbed -> transitions to status='settled' WITHOUT touching reversed_amount.
-	// - Row 302 (8.0) is partially absorbed (4.0) -> remains 'frozen' WITHOUT touching reversed_amount.
-	mock.ExpectQuery("SELECT id, spread_amount::float8, reversed_amount::float8\\s+FROM subsite_commission_ledger").
+	// - Row 301 (10.0) is fully absorbed -> transitions to status='settled' with absorbed_amount=10.0 WITHOUT touching reversed_amount.
+	// - Row 302 (8.0) is partially absorbed (4.0) -> remains 'frozen' with absorbed_amount=4.0 WITHOUT touching reversed_amount.
+	mock.ExpectQuery("SELECT id, spread_amount::float8, reversed_amount::float8, COALESCE\\(absorbed_amount, 0\\)::float8\\s+FROM subsite_commission_ledger").
 		WithArgs(int64(2)).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "spread_amount", "reversed_amount"}).
-			AddRow(int64(301), 10.0, 0.0).
-			AddRow(int64(302), 8.0, 0.0))
-	mock.ExpectExec("UPDATE subsite_commission_ledger\\s+SET status = 'settled', thawed_at = COALESCE\\(thawed_at, NOW\\(\\)\\)\\s+WHERE id = \\$1").
-		WithArgs(int64(301)).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "spread_amount", "reversed_amount", "absorbed_amount"}).
+			AddRow(int64(301), 10.0, 0.0, 0.0).
+			AddRow(int64(302), 8.0, 0.0, 0.0))
+	mock.ExpectExec("UPDATE subsite_commission_ledger\\s+SET absorbed_amount = \\$2, status = 'settled', thawed_at = COALESCE\\(thawed_at, NOW\\(\\)\\)\\s+WHERE id = \\$1").
+		WithArgs(int64(301), 10.0).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE subsite_commission_ledger\\s+SET absorbed_amount = \\$2\\s+WHERE id = \\$1").
+		WithArgs(int64(302), 4.0).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 

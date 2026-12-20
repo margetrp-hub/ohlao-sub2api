@@ -94,6 +94,7 @@ type BatchImagePublicService struct {
 	ProviderRegistry  *BatchImageProviderRegistry
 	Pricing           BatchImagePricingResolver
 	BillingRepo       UsageBillingRepository
+	BillingCache      *BillingCacheService
 	AuthCache         APIKeyAuthCacheInvalidator
 	Config            *config.Config
 }
@@ -270,6 +271,11 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 	accountID := account.ID
 	holdID := BatchImageHoldRequestID(batchID)
 	holdAmount := pricingSnapshot.HoldAmount
+	if s.BillingCache != nil && owner.APIKeyID > 0 {
+		if err := s.BillingCache.CheckTeamMemberQuotaForCost(ctx, owner.APIKeyID, holdAmount); err != nil {
+			return nil, err
+		}
+	}
 	job, err := s.Repo.CreateBatchImageJob(ctx, CreateBatchImageJobParams{
 		BatchID:                 batchID,
 		UserID:                  owner.UserID,
@@ -1194,9 +1200,21 @@ func batchMembershipLevel(owner BatchImageOwner) *int {
 	return &l
 }
 
+func (s *BatchImagePublicService) SetBillingCache(cache *BillingCacheService) {
+	if s != nil {
+		s.BillingCache = cache
+	}
+}
+
 func (s *BatchImagePublicService) invalidateAuthCache(ctx context.Context, userID int64) {
-	if s != nil && s.AuthCache != nil && userID > 0 {
+	if s == nil || userID <= 0 {
+		return
+	}
+	if s.AuthCache != nil {
 		s.AuthCache.InvalidateAuthCacheByUserID(ctx, userID)
+	}
+	if s.BillingCache != nil {
+		_ = s.BillingCache.InvalidateUserBalance(ctx, userID)
 	}
 }
 

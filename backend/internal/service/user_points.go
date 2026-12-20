@@ -152,12 +152,25 @@ func isUndefinedTableErr(err error) bool {
 	return errors.As(err, &pqErr) && pqErr != nil && string(pqErr.Code) == "42P01"
 }
 
+func pointsConsumptionAccrualTableExists(ctx context.Context, db *dbent.Client) (bool, error) {
+	var reg sql.NullString
+	err := pointsOne(ctx, db, `SELECT to_regclass('user_points_consumption_accrual')::text`, nil, &reg)
+	if err != nil {
+		return false, err
+	}
+	return reg.Valid && reg.String != "", nil
+}
+
 func readUserPendingConsumptionMicrosTx(ctx context.Context, db *dbent.Client, userID int64) (int64, error) {
 	if userID <= 0 {
 		return 0, nil
 	}
+	exists, err := pointsConsumptionAccrualTableExists(ctx, db)
+	if err != nil || !exists {
+		return 0, err
+	}
 	var pending int64
-	err := pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1`, []any{userID}, &pending)
+	err = pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1`, []any{userID}, &pending)
 	if errors.Is(err, sql.ErrNoRows) || isUndefinedTableErr(err) {
 		return 0, nil
 	}
@@ -184,8 +197,12 @@ func settlePendingConsumptionPointsTx(ctx context.Context, db *dbent.Client, use
 	if userID <= 0 || accountID == "" {
 		return 0, 0, nil
 	}
+	exists, err := pointsConsumptionAccrualTableExists(ctx, db)
+	if err != nil || !exists {
+		return 0, 0, err
+	}
 	var pending int64
-	err := pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1 FOR UPDATE`, []any{userID}, &pending)
+	err = pointsOne(ctx, db, `SELECT pending_micros FROM user_points_consumption_accrual WHERE user_id=$1 FOR UPDATE`, []any{userID}, &pending)
 	if errors.Is(err, sql.ErrNoRows) || isUndefinedTableErr(err) {
 		return 0, 0, nil
 	}
@@ -587,6 +604,34 @@ func (s *UsageService) BindPointsIdentity(ctx context.Context, code string, iden
 			return infraerrors.Conflict("IDENTITY_ALREADY_BOUND", "此账号已绑定其他用户，请先从原账号解除绑定")
 		}
 		if source != "" && source != target {
+			// Acquire account advisory locks and row locks in deterministic sorted order to serialize
+			// against concurrent ReservePointsOrder / ResolvePointsOrder operations.
+			firstAcct, secondAcct := source, target
+			if firstAcct > secondAcct {
+				firstAcct, secondAcct = secondAcct, firstAcct
+			}
+			for _, acctID := range []string{firstAcct, secondAcct} {
+				if err = acquirePointsAdvisoryLock(ctx, db, pointsAccountLockKey(acctID)); err != nil {
+					return err
+				}
+			}
+			for _, acctID := range []string{firstAcct, secondAcct} {
+				var mergedInto sql.NullString
+				if err = pointsOne(ctx, db, `SELECT merged_into FROM user_points_accounts WHERE id=$1 FOR UPDATE`, []any{acctID}, &mergedInto); err != nil {
+					return err
+				}
+				if mergedInto.Valid && mergedInto.String != "" {
+					return infraerrors.Conflict("POINTS_ACCOUNT_MERGED", "积分账号已发生合并，请重试")
+				}
+			}
+			var reservedOrders int64
+			if err = pointsOne(ctx, db, `SELECT COUNT(*) FROM user_points_orders WHERE account_id=$1 AND status='reserved'`, []any{source}, &reservedOrders); err != nil {
+				return err
+			}
+			if reservedOrders > 0 {
+				return infraerrors.Conflict("POINTS_PENDING_ORDERS", "源积分账号存在处理中的订单，请等待订单完成后再绑定")
+			}
+
 			// Enforce daily check-in cap across merged identities: skip check-in entries
 			// whose day already has a check-in credit on the target account.
 			if _, err = db.ExecContext(ctx, `
@@ -616,8 +661,12 @@ func (s *UsageService) BindPointsIdentity(ctx context.Context, code string, iden
 			if _, err = db.ExecContext(ctx, `UPDATE user_points_accounts SET merged_into=$1 WHERE id=$2`, target, source); err != nil {
 				return err
 			}
-			if _, err = pointsBalance(ctx, db, target); err != nil {
+			bal, err := pointsBalance(ctx, db, target)
+			if err != nil {
 				return err
+			}
+			if bal < 0 {
+				return infraerrors.Conflict("POINTS_MERGE_NEGATIVE_BALANCE", "合并后可用积分不足，无法完成绑定")
 			}
 		}
 		if _, err = db.ExecContext(ctx, `INSERT INTO user_points_identities(transport,instance,subject,account_id) VALUES($1,$2,$3,$4) ON CONFLICT(transport,instance,subject) DO UPDATE SET account_id=EXCLUDED.account_id`, identity.Transport, identity.Instance, identity.Subject, target); err != nil {

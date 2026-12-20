@@ -185,6 +185,10 @@ func (s *SubsiteService) UpdateOwnerSMTPConfig(ctx context.Context, subsite *Sub
 		}
 	}
 
+	sameSMTPTarget := strings.EqualFold(cleanHost, strings.TrimSpace(subsite.SMTPHost)) &&
+		port == subsite.SMTPPort &&
+		username == strings.TrimSpace(subsite.SMTPUsername)
+
 	var passwordEncrypted *string
 	if input.ClearPassword {
 		empty := ""
@@ -195,6 +199,10 @@ func (s *SubsiteService) UpdateOwnerSMTPConfig(ctx context.Context, subsite *Sub
 			return nil, err
 		}
 		passwordEncrypted = &enc
+	} else if !sameSMTPTarget && strings.TrimSpace(subsite.SMTPPasswordEncrypted) != "" {
+		// 更换 SMTP 主机/端口/用户名且未提供新密码时清空旧凭据，防止通过改 host 窃取已存密码。
+		empty := ""
+		passwordEncrypted = &empty
 	}
 
 	repoInput := SubsiteSMTPUpdateInput{
@@ -253,7 +261,10 @@ func (s *SubsiteService) ResolveDraftSMTPConfig(subsite *Subsite, input SubsiteS
 		username = strings.TrimSpace(subsite.SMTPUsername)
 	}
 	password := strings.TrimSpace(input.Password)
-	if password == "" && strings.TrimSpace(subsite.SMTPPasswordEncrypted) != "" {
+	sameSMTPTarget := strings.EqualFold(host, strings.TrimSpace(subsite.SMTPHost)) &&
+		port == subsite.SMTPPort &&
+		username == strings.TrimSpace(subsite.SMTPUsername)
+	if password == "" && sameSMTPTarget && strings.TrimSpace(subsite.SMTPPasswordEncrypted) != "" {
 		dec, err := s.decryptSubsiteSMTPPassword(subsite.SMTPPasswordEncrypted)
 		if err != nil {
 			return nil, err

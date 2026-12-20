@@ -147,6 +147,7 @@ export const useAppStore = defineStore('app', () => {
     optionsOrAction?: Toast['action'] | {
       title?: string
       action?: Toast['action']
+      actions?: Toast['actions']
       onExpire?: Toast['onExpire']
       undoable?: boolean
     }
@@ -156,7 +157,8 @@ export const useAppStore = defineStore('app', () => {
         ? { action: optionsOrAction }
         : optionsOrAction
     const id = `toast-${++toastIdCounter}`
-    const effectiveDuration = duration ?? (options?.action ? 5200 : undefined)
+    const hasActions = Boolean(options?.action || (options?.actions && options.actions.length > 0))
+    const effectiveDuration = duration ?? (hasActions ? 5200 : undefined)
     const toast: Toast = {
       id,
       type,
@@ -165,6 +167,7 @@ export const useAppStore = defineStore('app', () => {
       duration: effectiveDuration,
       startTime: effectiveDuration !== undefined ? Date.now() : undefined,
       action: options?.action,
+      actions: options?.actions,
       onExpire: options?.onExpire,
       undoable: options?.undoable
     }
@@ -189,14 +192,20 @@ export const useAppStore = defineStore('app', () => {
     message: string
     title?: string
     duration?: number
-    actionLabel: string
-    onAction: () => void | Promise<void>
+    actionLabel?: string
+    onAction?: () => void | Promise<void>
+    actions?: Toast['actions']
     onExpire?: () => void | Promise<void>
     undoable?: boolean
   }): string {
+    const primaryAction =
+      options.actionLabel && options.onAction
+        ? { label: options.actionLabel, onClick: options.onAction }
+        : undefined
     return showToast(options.type ?? 'info', options.message, options.duration ?? 5000, {
       title: options.title,
-      action: { label: options.actionLabel, onClick: options.onAction },
+      action: primaryAction,
+      actions: options.actions,
       onExpire: options.onExpire,
       undoable: options.undoable
     })
@@ -224,10 +233,12 @@ export const useAppStore = defineStore('app', () => {
     })
   }
 
-  function triggerToastAction(id: string): void {
+  function triggerToastAction(id: string, actionIndex = 0): void {
     const toast = toasts.value.find((t) => t.id === id)
-    if (!toast?.action) return
-    const action = toast.action
+    if (!toast) return
+    const actionList = toast.actions?.length ? toast.actions : toast.action ? [toast.action] : []
+    const action = actionList[actionIndex]
+    if (!action) return
     hideToast(id, { expire: false })
     void Promise.resolve(action.onClick()).catch((err) => {
       console.error('Toast action failed:', err)

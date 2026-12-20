@@ -684,17 +684,46 @@ async function refreshPreview() {
 
 async function restoreOfficial() {
   if (!selectedEvent.value || !selectedLocale.value) return;
-  if (!window.confirm(t("admin.settings.emailTemplates.restoreConfirm"))) return;
+  const targetEvent = selectedEvent.value;
+  const targetLocale = selectedLocale.value;
+  const prevSubject = subject.value;
+  const prevHtml = html.value;
 
   restoring.value = true;
   try {
     const template = await adminAPI.settings.restoreOfficialEmailTemplate(
-      selectedEvent.value,
-      selectedLocale.value,
+      targetEvent,
+      targetLocale,
     );
     applyTemplate(template);
     await refreshPreview();
-    appStore.showSuccess(t("admin.settings.emailTemplates.restoreSuccess"));
+    if (typeof appStore.showUndoToast === "function") {
+      appStore.showUndoToast({
+        type: "success",
+        message: t("admin.settings.emailTemplates.restoreSuccess"),
+        duration: 6000,
+        onUndo: async () => {
+          restoring.value = true;
+          try {
+            const reverted = await adminAPI.settings.updateEmailTemplate(
+              targetEvent,
+              targetLocale,
+              { subject: prevSubject, html: prevHtml },
+            );
+            if (selectedEvent.value === targetEvent && selectedLocale.value === targetLocale) {
+              applyTemplate(reverted);
+              await refreshPreview();
+            }
+          } catch (err: unknown) {
+            appStore.showError(extractApiErrorMessage(err, t("common.error")));
+          } finally {
+            restoring.value = false;
+          }
+        },
+      });
+    } else {
+      appStore.showSuccess(t("admin.settings.emailTemplates.restoreSuccess"));
+    }
   } catch (err: unknown) {
     appStore.showError(extractApiErrorMessage(err, t("common.error")));
   } finally {

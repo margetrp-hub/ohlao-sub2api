@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { authorizeApplicationFrame } from './authorizedApplication'
+import { authorizeApplicationFrame, isTrustedEmbeddedOrigin } from './authorizedApplication'
 
-const destination = 'https://studio.example.invalid/studio/'
+const destination = new URL('/studio/', window.location.origin).toString()
 let frame: Window
 let postMessage: ReturnType<typeof vi.fn>
 let activeUrl: string
@@ -76,5 +76,11 @@ describe('direct Studio frame authorization', () => {
     message('ohlao:studio:ready')
     message('ohlao:studio:result', { data: { type: 'ohlao:studio:result', state: new URL(retry.url).searchParams.get('state'), ok: false } })
     await failed
+  })
+  it('blocks untrusted external origins from receiving auth tokens', () => {
+    expect(isTrustedEmbeddedOrigin('https://evil.example.invalid/studio/')).toBe(false)
+    expect(isTrustedEmbeddedOrigin('/studio/studio.html')).toBe(true)
+    expect(() => authorizeApplicationFrame('https://evil.example.invalid/studio/', () => 'private-session', () => frame)).toThrow('UNTRUSTED_DESTINATION')
+    expect(postMessage).not.toHaveBeenCalled()
   })
 })

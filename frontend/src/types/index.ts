@@ -545,6 +545,7 @@ export interface Toast {
   duration?: number // in milliseconds, undefined means no auto-dismiss
   startTime?: number // timestamp when toast was created, for progress bar
   action?: ToastAction
+  actions?: ToastAction[]
   onExpire?: () => void | Promise<void>
   undoable?: boolean
 }

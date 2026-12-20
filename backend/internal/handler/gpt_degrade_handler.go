@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
@@ -10,6 +11,22 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 )
+
+var (
+	gptDegradeProbeMu  sync.Mutex
+	gptDegradeProbeSvc *service.GPTDegradeProbeService
+)
+
+// StopAdminGPTDegradeProbeService stops the background GPT degrade probe scheduler registered on router setup.
+func StopAdminGPTDegradeProbeService() {
+	gptDegradeProbeMu.Lock()
+	svc := gptDegradeProbeSvc
+	gptDegradeProbeSvc = nil
+	gptDegradeProbeMu.Unlock()
+	if svc != nil {
+		svc.Stop()
+	}
+}
 
 // AdminGPTDegradeHandler 仅面向管理员提供私有 GPT 分组降智动态监控接口（不对外暴露）。
 type AdminGPTDegradeHandler struct {
@@ -91,6 +108,13 @@ func RegisterAdminGPTDegradeRoutes(
 	}
 	accountHandler := adminHandlers.Admin.Account
 	svc := service.NewGPTDegradeProbeService(dataDir, accountHandler.AdminService(), accountHandler.AccountTestService())
+	gptDegradeProbeMu.Lock()
+	prev := gptDegradeProbeSvc
+	gptDegradeProbeSvc = svc
+	gptDegradeProbeMu.Unlock()
+	if prev != nil && prev != svc {
+		prev.Stop()
+	}
 	h := NewAdminGPTDegradeHandler(svc)
 
 	admin := v1.Group("/admin/gpt-degrade")

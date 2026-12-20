@@ -494,7 +494,7 @@ func (w *Wxpay) QueryRefund(ctx context.Context, req payment.RefundQueryRequest)
 	}
 	outRefundNo := strings.TrimSpace(req.RefundID)
 	if outRefundNo == "" {
-		outRefundNo = wxpayRefundID(req.OrderID, req.Amount)
+		outRefundNo = wxpayRefundIDWithSeq(req.OrderID, req.Amount, req.RefundSeq)
 	}
 	if outRefundNo == "" {
 		return nil, fmt.Errorf("wxpay query refund: missing refund id")

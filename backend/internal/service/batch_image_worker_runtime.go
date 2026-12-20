@@ -31,6 +31,7 @@ func ProvideBatchImageWorkerRuntime(
 	usageLogRepo UsageLogRepository,
 	pricing *BatchImageModelPricingResolver,
 	authCache APIKeyAuthCacheInvalidator,
+	billingCache *BillingCacheService,
 	cfg *config.Config,
 ) *BatchImageWorkerRuntime {
 	processor := &BatchImagePipelineProcessor{
@@ -39,11 +40,13 @@ func ProvideBatchImageWorkerRuntime(
 			ProviderRegistry: NewBatchImageProviderRegistryFromConfig(cfg),
 			AccountResolver:  &BatchImageAccountRepositoryResolver{Repo: accountRepo},
 			BillingRepo:      billingRepo,
+			BillingCache:     billingCache,
 			AuthCache:        authCache,
 		},
 		SettlementService: &BatchImageSettlementService{
 			Repo:           repo,
 			BillingRepo:    billingRepo,
+			BillingCache:   billingCache,
 			UsageLogRepo:   usageLogRepo,
 			APIKeyRepo:     apiKeyRepo,
 			SubsiteService: subsiteService,
@@ -54,12 +57,13 @@ func ProvideBatchImageWorkerRuntime(
 	}
 	runtime := NewBatchImageWorkerRuntime(NewBatchImageWorker(queue, processor, NewBatchImageWorkerOptionsFromConfig(cfg)), cfg)
 	runtime.billingRecovery = &BatchImageBillingRecoveryService{
-		Repo:       repo,
-		Billing:    billingRepo,
-		AuthCache:  authCache,
-		Queue:      queue,
-		StaleAfter: NewBatchImageWorkerOptionsFromConfig(cfg).StaleActiveAfter,
-		Limit:      NewBatchImageWorkerOptionsFromConfig(cfg).RecoverLimit,
+		Repo:         repo,
+		Billing:      billingRepo,
+		BillingCache: billingCache,
+		AuthCache:    authCache,
+		Queue:        queue,
+		StaleAfter:   NewBatchImageWorkerOptionsFromConfig(cfg).StaleActiveAfter,
+		Limit:        NewBatchImageWorkerOptionsFromConfig(cfg).RecoverLimit,
 	}
 	runtime.Start()
 	return runtime

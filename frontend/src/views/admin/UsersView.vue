@@ -1699,12 +1699,40 @@ const closeEditModal = () => {
 }
 
 const handleToggleStatus = async (user: AdminUser) => {
-  const newStatus = user.status === 'active' ? 'disabled' : 'active'
+  const prevStatus = user.status
+  const newStatus = prevStatus === 'active' ? 'disabled' : 'active'
+  const optimisticRow = users.value.find((u) => u.id === user.id)
+  if (optimisticRow) {
+    optimisticRow.status = newStatus
+  }
   try {
     const updated = await adminAPI.users.toggleStatus(user.id, newStatus)
-    appStore.showSuccess(
-      newStatus === 'active' ? t('admin.users.userEnabled') : t('admin.users.userDisabled')
-    )
+    const msg = newStatus === 'active' ? t('admin.users.userEnabled') : t('admin.users.userDisabled')
+    if (typeof appStore.showUndoToast === 'function') {
+      appStore.showUndoToast({
+        type: 'success',
+        message: msg,
+        duration: 5000,
+        onUndo: async () => {
+          const targetRow = users.value.find((u) => u.id === user.id)
+          if (targetRow) targetRow.status = prevStatus
+          try {
+            const reverted = await adminAPI.users.toggleStatus(user.id, prevStatus)
+            const synced = users.value.find((u) => u.id === user.id)
+            if (synced) {
+              synced.status = reverted.status
+              synced.updated_at = reverted.updated_at
+            }
+          } catch (revertError: any) {
+            const synced = users.value.find((u) => u.id === user.id)
+            if (synced) synced.status = updated.status
+            appStore.showError(revertError?.response?.data?.detail || t('admin.users.failedToToggle'))
+          }
+        }
+      })
+    } else {
+      appStore.showSuccess(msg)
+    }
     if (loading.value) {
       // 与本次更新并发的列表请求可能读到更新前的状态，重新拉取保证一致。
       loadUsers()
@@ -1717,6 +1745,10 @@ const handleToggleStatus = async (user: AdminUser) => {
       row.updated_at = updated.updated_at
     }
   } catch (error: any) {
+    const row = users.value.find((u) => u.id === user.id)
+    if (row) {
+      row.status = prevStatus
+    }
     appStore.showError(error.response?.data?.detail || t('admin.users.failedToToggle'))
     console.error('Error toggling user status:', error)
   }
@@ -1891,7 +1923,7 @@ onMounted(async () => {
     loadAllGroupsForApiKeyFilter()
   }
   document.addEventListener('click', handleClickOutside)
-  window.addEventListener('scroll', handleScroll, true)
+  window.addEventListener('scroll', handleScroll, { capture: true, passive: true })
 })
 
 onUnmounted(() => {

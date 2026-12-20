@@ -576,12 +576,12 @@ type SubsiteService struct {
 	authCacheInvalidator       APIKeyAuthCacheInvalidator
 	membershipCacheInvalidator func()
 	cacheInvalidationPubSub    SubsiteCacheInvalidationPubSub
-	cacheInstanceID         string
-	cfg                     *config.Config
-	dnsResolver             SubsiteDNSResolver
-	tlsRateLimiter          SubsiteTLSRateLimiter
-	encryptor               SecretEncryptor
-	mediaDir                string
+	cacheInstanceID            string
+	cfg                        *config.Config
+	dnsResolver                SubsiteDNSResolver
+	tlsRateLimiter             SubsiteTLSRateLimiter
+	encryptor                  SecretEncryptor
+	mediaDir                   string
 
 	tenantCache    *gocache.Cache
 	tenantCacheGen atomic.Int64

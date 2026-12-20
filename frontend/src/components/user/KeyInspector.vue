@@ -17,13 +17,16 @@
       <div><dt>{{ t('keys.ipWhitelist') }}</dt><dd>{{ apiKey.ip_whitelist?.join(', ') || '-' }}</dd></div>
     </dl>
     <div class="key-detail-actions">
-      <button type="button" class="btn btn-secondary" @click="$emit('copy', apiKey)"><Icon :name="copied ? 'check' : 'clipboard'" size="sm" class="mr-2" />{{ t(copied ? 'keys.copied' : 'keys.copyToClipboard') }}</button>
-      <button type="button" class="btn btn-primary" @click="$emit('edit', apiKey)"><Icon name="edit" size="sm" class="mr-2" />{{ t('common.edit') }}</button>
+      <button type="button" class="btn btn-primary" @click="$emit('use', apiKey)"><Icon name="terminal" size="sm" class="mr-1.5" />{{ isZh ? '接入终端' : 'Configure Terminal' }}</button>
+      <button type="button" class="btn btn-secondary" @click="$emit('usage', apiKey)"><Icon name="chart" size="sm" class="mr-1.5" />{{ isZh ? '查看用量' : 'View Usage' }}</button>
+      <button type="button" class="btn btn-secondary" @click="$emit('copy', apiKey)"><Icon :name="copied ? 'check' : 'clipboard'" size="sm" class="mr-1.5" />{{ t(copied ? 'keys.copied' : 'keys.copyToClipboard') }}</button>
+      <button type="button" class="btn btn-secondary" @click="$emit('edit', apiKey)"><Icon name="edit" size="sm" class="mr-1.5" />{{ t('common.edit') }}</button>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
@@ -31,6 +34,7 @@ import { maskApiKey } from '@/utils/maskApiKey'
 import type { ApiKey } from '@/types'
 
 defineProps<{ apiKey: ApiKey; inline?: boolean; copied?: boolean }>()
-defineEmits<{ close: []; copy: [key: ApiKey]; edit: [key: ApiKey] }>()
-const { t } = useI18n()
+defineEmits<{ close: []; copy: [key: ApiKey]; edit: [key: ApiKey]; use: [key: ApiKey]; usage: [key: ApiKey] }>()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 </script>

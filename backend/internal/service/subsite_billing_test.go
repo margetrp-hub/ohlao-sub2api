@@ -402,14 +402,30 @@ func TestUserMembership_ThreeTrackIsolation(t *testing.T) {
 	require.Equal(t, 0, mOwner.Tier.Level)
 	require.InDelta(t, 1.0, mOwner.Tier.Discount, 1e-10)
 
-	// Track 2: Enterprise team owner uses team protocol discount (0.88) overriding C2C 0.80.
+	// Track 2a: Enterprise team owner with team discount (0.75) better than C2C (0.80) uses 0.75.
 	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(802)).
-		WillReturnRows(sqlmock.NewRows(cols).AddRow(3000.0, true, now, now, string(tiersJSON), nil, false, 0.88))
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(3000.0, true, now, now, string(tiersJSON), nil, false, 0.75))
 	mTeam, err := usageSvc.GetUserMembership(context.Background(), 802)
 	require.NoError(t, err)
 	require.Equal(t, 0, mTeam.Tier.Level)
 	require.Equal(t, "企业团队", mTeam.Tier.Name)
-	require.InDelta(t, 0.88, mTeam.Tier.Discount, 1e-10)
+	require.InDelta(t, 0.75, mTeam.Tier.Discount, 1e-10)
+
+	// Track 2b: Enterprise team owner with weaker team discount (0.88) keeps better personal VIP discount (0.80).
+	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(804)).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(3000.0, true, now, now, string(tiersJSON), nil, false, 0.88))
+	mTeamKeepPersonal, err := usageSvc.GetUserMembership(context.Background(), 804)
+	require.NoError(t, err)
+	require.Equal(t, "企业团队", mTeamKeepPersonal.Tier.Name)
+	require.InDelta(t, 0.80, mTeamKeepPersonal.Tier.Discount, 1e-10)
+
+	// Track 2c: Team with default 1.0 discount never clobbers personal VIP discount (0.80).
+	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(805)).
+		WillReturnRows(sqlmock.NewRows(cols).AddRow(3000.0, true, now, now, string(tiersJSON), nil, false, 1.0))
+	mTeamDefault, err := usageSvc.GetUserMembership(context.Background(), 805)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, mTeamDefault.Tier.Level, 3)
+	require.InDelta(t, 0.80, mTeamDefault.Tier.Discount, 1e-10)
 
 	// Track 3: Regular main-site C2C user keeps C2C tier discount (0.80).
 	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(803)).

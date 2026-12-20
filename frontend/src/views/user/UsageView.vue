@@ -214,6 +214,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { useAppStore } from '@/stores/app'
@@ -257,6 +258,7 @@ const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWork
   hasActions: true,
 }))
 const appStore = useAppStore()
+const route = useRoute()
 const statsError = ref(false)
 const modelStatsError = ref(false)
 const chartsError = ref(false)
@@ -988,18 +990,80 @@ const switchToErrors = () => {
   if (errorRows.value.length === 0) void loadErrors()
 }
 
+function hydrateFiltersFromQuery(rawQuery?: Record<string, unknown>) {
+  const getParam = (key: string): string | null => {
+    if (rawQuery && key in rawQuery) {
+      const val = rawQuery[key]
+      if (Array.isArray(val)) return val[0] != null ? String(val[0]) : null
+      return val != null ? String(val) : null
+    }
+    if (!rawQuery && typeof window !== 'undefined' && window.location.search) {
+      return new URLSearchParams(window.location.search).get(key)
+    }
+    return null
+  }
+  const apiKeyIdRaw = getParam('api_key_id')
+  if (apiKeyIdRaw) {
+    const parsed = Number(apiKeyIdRaw)
+    if (Number.isInteger(parsed) && parsed > 0) {
+      filters.value.api_key_id = parsed
+      errorFilter.value.api_key_id = parsed
+    }
+  }
+  const groupIdRaw = getParam('group_id')
+  if (groupIdRaw) {
+    const parsed = Number(groupIdRaw)
+    if (Number.isInteger(parsed) && parsed > 0) {
+      filters.value.group_id = parsed
+    }
+  }
+  const modelRaw = getParam('model')
+  if (modelRaw && modelRaw.trim()) {
+    filters.value.model = modelRaw.trim()
+    errorFilter.value.model = modelRaw.trim()
+  }
+  const tabRaw = getParam('tab')
+  if (tabRaw === 'errors') {
+    activeTab.value = 'errors'
+  }
+}
+
+function onUsageSoftRefresh(event: Event) {
+  if (event.type === 'pearl:intent' && (event as CustomEvent<{ action?: string }>).detail?.action !== 'refresh') return
+  event.preventDefault()
+  refreshData()
+  if (activeTab.value === 'errors') void loadErrors()
+}
+
+if (route) {
+  watch(
+    () => [route.query.api_key_id, route.query.group_id, route.query.model, route.query.tab],
+    () => {
+      hydrateFiltersFromQuery(route.query as Record<string, unknown>)
+      refreshData()
+      if (activeTab.value === 'errors') void loadErrors()
+    },
+  )
+}
+
 onMounted(() => {
   loadSavedColumns()
   loadSavedErrColumns()
+  hydrateFiltersFromQuery(route?.query as Record<string, unknown> | undefined)
   document.addEventListener('click', handleColumnClickOutside)
+  window.addEventListener('pearl:refresh', onUsageSoftRefresh)
+  window.addEventListener('pearl:intent', onUsageSoftRefresh)
   void loadFilterOptions()
   refreshData()
+  if (activeTab.value === 'errors') void loadErrors()
 })
 
 onUnmounted(() => {
   ++errorReqSeq
   abortController?.abort()
   document.removeEventListener('click', handleColumnClickOutside)
+  window.removeEventListener('pearl:refresh', onUsageSoftRefresh)
+  window.removeEventListener('pearl:intent', onUsageSoftRefresh)
 })
 
 watch(endpointDistributionSource, () => {

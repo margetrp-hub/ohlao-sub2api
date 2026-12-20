@@ -357,7 +357,7 @@
                 <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                   <div
                     :class="[
-                      'h-full rounded-full transition-all',
+                      'h-full rounded-full transition-[width] duration-200',
                       row.usage_5h >= row.rate_limit_5h ? 'bg-red-500' :
                       row.usage_5h >= row.rate_limit_5h * 0.8 ? 'bg-yellow-500' :
                       'bg-emerald-500'
@@ -385,7 +385,7 @@
                 <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                   <div
                     :class="[
-                      'h-full rounded-full transition-all',
+                      'h-full rounded-full transition-[width] duration-200',
                       row.usage_1d >= row.rate_limit_1d ? 'bg-red-500' :
                       row.usage_1d >= row.rate_limit_1d * 0.8 ? 'bg-yellow-500' :
                       'bg-emerald-500'
@@ -413,7 +413,7 @@
                 <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                   <div
                     :class="[
-                      'h-full rounded-full transition-all',
+                      'h-full rounded-full transition-[width] duration-200',
                       row.usage_7d >= row.rate_limit_7d ? 'bg-red-500' :
                       row.usage_7d >= row.rate_limit_7d * 0.8 ? 'bg-yellow-500' :
                       'bg-emerald-500'
@@ -480,85 +480,120 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="key-actions flex items-center gap-1" data-actions-layout="responsive">
-              <!-- Use Key Button -->
+            <div class="key-actions flex items-center gap-1.5" data-actions-layout="responsive">
+              <!-- Primary Action: Configure / Use Key -->
               <button
+                type="button"
                 @click="openUseKeyModal(row)"
-                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
+                class="key-primary-action-btn inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 transition-colors hover:border-primary-400 hover:bg-primary-50 hover:text-primary-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-primary-500 dark:hover:bg-primary-900/20 dark:hover:text-primary-300"
                 data-action="use"
                 :title="t('keys.useKey')"
               >
-                <Icon name="terminal" size="sm" />
-                <span class="key-action-label text-xs lg:sr-only">{{ t('keys.useKey') }}</span>
+                <Icon name="terminal" size="xs" />
+                <span>{{ isZh ? '接入配置' : t('keys.useKey') }}</span>
               </button>
-              <!-- Direct Connect OHLAO Assistant Button (main site only) -->
+              <!-- Toggle Status Switch Button -->
               <button
-                v-if="!publicSettings?.is_subsite"
-                @click="connectToOhlaoAssistant(row)"
-                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400"
-                data-action="ohlao-connect"
-                :title="t('keys.connectToAssistant')"
-              >
-                <Icon name="bolt" size="sm" />
-                <span class="key-action-label text-xs lg:sr-only">{{ t('keys.connectToAssistant') }}</span>
-              </button>
-              <!-- Import to Magpie Button -->
-              <button
-                @click="importToMagpie(row)"
-                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/20 dark:hover:text-indigo-400"
-                data-action="magpie-import"
-                :title="t('keys.importToMagpie')"
-              >
-                <Icon name="link" size="sm" />
-                <span class="key-action-label text-xs lg:sr-only">{{ t('keys.importToMagpie') }}</span>
-              </button>
-              <!-- Import to CC Switch Button -->
-              <button
-                v-if="!publicSettings?.hide_ccs_import_button"
-                @click="importToCcswitch(row)"
-                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-                data-action="import"
-                :title="t('keys.importToCcSwitch')"
-              >
-                <Icon name="upload" size="sm" />
-                <span class="key-action-label text-xs lg:sr-only">{{ t('keys.importToCcSwitch') }}</span>
-              </button>
-              <!-- Toggle Status Button -->
-              <button
+                type="button"
                 @click="toggleKeyStatus(row)"
                 :class="[
-                  'key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors',
+                  'key-action-button flex items-center justify-center rounded-lg p-1.5 transition-colors',
                   row.status === 'active'
-                    ? 'text-gray-500 hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
-                    : 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
+                    ? 'text-emerald-600 hover:bg-yellow-50 hover:text-yellow-600 dark:text-emerald-400 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
+                    : 'text-gray-400 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
                 ]"
                 :data-action="row.status === 'active' ? 'disable' : 'enable'"
+                :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
                 :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
               >
                 <Icon v-if="row.status === 'active'" name="ban" size="sm" />
                 <Icon v-else name="checkCircle" size="sm" />
-                <span class="key-action-label text-xs lg:sr-only">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
               </button>
-              <!-- Edit Button -->
-              <button
-                @click="editKey(row)"
-                class="key-action-button flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
-                data-action="edit"
-                :title="t('common.edit')"
-              >
-                <Icon name="edit" size="sm" />
-                <span class="key-action-label text-xs lg:sr-only">{{ t('common.edit') }}</span>
-              </button>
-              <!-- Delete Button -->
-              <button
-                @click="confirmDelete(row)"
-                class="key-action-button key-action-button--danger flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                data-action="delete"
-                :title="t('common.delete')"
-              >
-                <Icon name="trash" size="sm" />
-                <span class="key-action-label text-xs lg:sr-only">{{ t('common.delete') }}</span>
-              </button>
+              <!-- Progressive Disclosure: More Actions Menu -->
+              <div class="relative key-more-menu-root">
+                <button
+                  type="button"
+                  class="key-action-button flex items-center justify-center rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-700 dark:hover:text-white"
+                  data-action="more"
+                  :aria-expanded="openActionMenuKeyId === row.id"
+                  :aria-label="isZh ? '更多操作' : 'More actions'"
+                  :title="isZh ? '更多操作' : 'More actions'"
+                  @click.stop="toggleRowActionMenu(row.id)"
+                >
+                  <MoreHorizontal :size="15" />
+                </button>
+                <div
+                  v-if="openActionMenuKeyId === row.id"
+                  role="menu"
+                  class="key-row-dropdown absolute right-0 top-full z-40 mt-1 w-48 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  @click.stop
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-action="edit"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
+                    @click="closeRowActionMenu(); editKey(row)"
+                  >
+                    <Icon name="edit" size="xs" />
+                    <span>{{ t('common.edit') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-action="usage"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
+                    @click="closeRowActionMenu(); openKeyUsage(row)"
+                  >
+                    <Icon name="chart" size="xs" />
+                    <span>{{ isZh ? '查看用量' : 'View Usage' }}</span>
+                  </button>
+                  <div class="my-1 border-t border-gray-100 dark:border-dark-700" />
+                  <button
+                    v-if="!publicSettings?.is_subsite"
+                    type="button"
+                    role="menuitem"
+                    data-action="ohlao-connect"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:text-gray-200 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-300"
+                    @click="closeRowActionMenu(); connectToOhlaoAssistant(row)"
+                  >
+                    <Icon name="bolt" size="xs" />
+                    <span>{{ t('keys.connectToAssistant') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-action="magpie-import"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-indigo-50 hover:text-indigo-700 dark:text-gray-200 dark:hover:bg-indigo-900/20 dark:hover:text-indigo-300"
+                    @click="closeRowActionMenu(); importToMagpie(row)"
+                  >
+                    <Icon name="link" size="xs" />
+                    <span>{{ t('keys.importToMagpie') }}</span>
+                  </button>
+                  <button
+                    v-if="!publicSettings?.hide_ccs_import_button"
+                    type="button"
+                    role="menuitem"
+                    data-action="import"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-blue-50 hover:text-blue-700 dark:text-gray-200 dark:hover:bg-blue-900/20 dark:hover:text-blue-300"
+                    @click="closeRowActionMenu(); importToCcswitch(row)"
+                  >
+                    <Icon name="upload" size="xs" />
+                    <span>{{ t('keys.importToCcSwitch') }}</span>
+                  </button>
+                  <div class="my-1 border-t border-gray-100 dark:border-dark-700" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-action="delete"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                    @click="closeRowActionMenu(); confirmDelete(row)"
+                  >
+                    <Icon name="trash" size="xs" />
+                    <span>{{ t('common.delete') }}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </template>
 
@@ -577,13 +612,13 @@
           </template>
           <template #expanded-row="{ row }">
             <KeyInspector :api-key="row" inline :copied="copiedKeyId === row.id"
-              @close="inspectedKeyId = null" @copy="copyToClipboard($event.key, $event.id)" @edit="editKey" />
+              @close="inspectedKeyId = null" @copy="copyToClipboard($event.key, $event.id)" @edit="editKey" @use="openUseKeyModal" @usage="openKeyUsage" />
           </template>
         </DataTable>
         <Transition name="workspace-detail">
           <KeyInspector v-if="!inlineDetails && inspectedKey" :api-key="inspectedKey"
             :copied="copiedKeyId === inspectedKey.id" @close="inspectedKeyId = null"
-            @copy="copyToClipboard($event.key, $event.id)" @edit="editKey" />
+            @copy="copyToClipboard($event.key, $event.id)" @edit="editKey" @use="openUseKeyModal" @usage="openKeyUsage" />
         </Transition>
         </div>
       </template>
@@ -1009,7 +1044,7 @@
                 <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                   <div
                     :class="[
-                      'h-full rounded-full transition-all',
+                      'h-full rounded-full transition-[width] duration-200',
                       selectedKey.usage_5h >= selectedKey.rate_limit_5h ? 'bg-red-500' :
                       selectedKey.usage_5h >= selectedKey.rate_limit_5h * 0.8 ? 'bg-yellow-500' :
                       'bg-green-500'
@@ -1055,7 +1090,7 @@
                 <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                   <div
                     :class="[
-                      'h-full rounded-full transition-all',
+                      'h-full rounded-full transition-[width] duration-200',
                       selectedKey.usage_1d >= selectedKey.rate_limit_1d ? 'bg-red-500' :
                       selectedKey.usage_1d >= selectedKey.rate_limit_1d * 0.8 ? 'bg-yellow-500' :
                       'bg-green-500'
@@ -1101,7 +1136,7 @@
                 <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
                   <div
                     :class="[
-                      'h-full rounded-full transition-all',
+                      'h-full rounded-full transition-[width] duration-200',
                       selectedKey.usage_7d >= selectedKey.rate_limit_7d ? 'bg-red-500' :
                       selectedKey.usage_7d >= selectedKey.rate_limit_7d * 0.8 ? 'bg-yellow-500' :
                       'bg-green-500'
@@ -1251,42 +1286,6 @@
       @updated="handleBulkUpdated"
     />
 
-    <!-- Delete Confirmation Dialog -->
-    <ConfirmDialog
-      :show="showDeleteDialog"
-      :title="t('keys.deleteKey')"
-      :message="t('keys.deleteConfirmMessage', { name: selectedKey?.name })"
-      :confirm-text="t('common.delete')"
-      :cancel-text="t('common.cancel')"
-      :danger="true"
-      @confirm="handleDelete"
-      @cancel="showDeleteDialog = false"
-    />
-
-    <!-- Reset Quota Confirmation Dialog -->
-    <ConfirmDialog
-      :show="showResetQuotaDialog"
-      :title="t('keys.resetQuotaTitle')"
-      :message="t('keys.resetQuotaConfirmMessage', { name: selectedKey?.name, used: selectedKey?.quota_used?.toFixed(4) })"
-      :confirm-text="t('keys.reset')"
-      :cancel-text="t('common.cancel')"
-      :danger="true"
-      @confirm="resetQuotaUsed"
-      @cancel="showResetQuotaDialog = false"
-    />
-
-    <!-- Reset Rate Limit Confirmation Dialog -->
-    <ConfirmDialog
-      :show="showResetRateLimitDialog"
-      :title="t('keys.resetRateLimitTitle')"
-      :message="t('keys.resetRateLimitConfirmMessage', { name: selectedKey?.name })"
-      :confirm-text="t('keys.reset')"
-      :cancel-text="t('common.cancel')"
-      :danger="true"
-      @confirm="resetRateLimitUsage"
-      @cancel="showResetRateLimitDialog = false"
-    />
-
     <!-- Use Key Modal -->
     <UseKeyModal
       :show="showUseKeyModal"
@@ -1295,7 +1294,15 @@
       :platform="selectedKey?.group?.platform || null"
       :claude-code-only="selectedKey?.group?.claude_code_only || false"
       :allow-messages-dispatch="selectedKey?.group?.allow_messages_dispatch || false"
+      :can-bind-group="Boolean(selectedKey)"
+      :show-launchers="Boolean(selectedKey)"
+      :is-subsite="Boolean(publicSettings?.is_subsite)"
+      :hide-ccs-import="Boolean(publicSettings?.hide_ccs_import_button)"
       @close="closeUseKeyModal"
+      @bind-group="handleBindGroupFromUseModal"
+      @launch-assistant="selectedKey && connectToOhlaoAssistant(selectedKey)"
+      @launch-magpie="selectedKey && importToMagpie(selectedKey)"
+      @launch-ccswitch="selectedKey && importToCcswitch(selectedKey)"
     />
 
     <!-- CC Switch import options -->
@@ -1315,7 +1322,7 @@
             :key="option.clientType"
             type="button"
             @click="handleCcsClientSelect(option.clientType)"
-            class="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-gray-200 dark:border-dark-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all"
+            class="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-gray-200 dark:border-dark-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
           >
             <Icon :name="option.icon" size="xl" class="text-gray-600 dark:text-gray-400" />
             <span class="font-medium text-gray-900 dark:text-white">{{
@@ -1341,6 +1348,7 @@
 
 <script setup lang="ts">
 	import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+	import { useRoute, useRouter } from 'vue-router'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
@@ -1357,14 +1365,13 @@ import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
 import KeyGroupMenu from '@/ui/pearl/components/keys/KeyGroupMenu.vue'
 import KeyGroupFallback from '@/ui/pearl/components/keys/KeyGroupFallback.vue'
-import { BookOpen, Layers, Sparkles } from '@lucide/vue'
+import { BookOpen, Layers, MoreHorizontal, Sparkles } from '@lucide/vue'
 import { ACTIVITY_PLATFORM_KEY, DOMESTIC_PLATFORM_KEY, availablePlatforms, canSelectGroup, canUseAsFallbackGroup, groupsForPlatform, resolvePlatformCategory, type KeyGroupOption as GroupOption } from '@/ui/pearl/components/keys/groupOptions'
 import { platformMeta } from '@/ui/pearl/lib/platforms'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'
 	import Pagination from '@/components/common/Pagination.vue'
 	import BaseDialog from '@/components/common/BaseDialog.vue'
-	import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 	import EmptyState from '@/components/common/EmptyState.vue'
 	import Select from '@/components/common/Select.vue'
 	import SearchInput from '@/components/common/SearchInput.vue'
@@ -1397,6 +1404,25 @@ const formatDateTimeLocal = (isoDate: string): string => {
 }
 
 const appStore = useAppStore()
+const route = useRoute()
+const router = useRouter()
+const openActionMenuKeyId = ref<number | null>(null)
+const pendingCreateGroupId = ref<number | null>(null)
+
+function toggleRowActionMenu(keyId: number) {
+  openActionMenuKeyId.value = openActionMenuKeyId.value === keyId ? null : keyId
+}
+function closeRowActionMenu() {
+  openActionMenuKeyId.value = null
+}
+function openKeyUsage(key: ApiKey) {
+  const target = { path: '/usage', query: { api_key_id: String(key.id) } }
+  if (router?.push) {
+    void router.push(target)
+  } else if (typeof window !== 'undefined') {
+    window.location.assign(`/usage?api_key_id=${encodeURIComponent(String(key.id))}`)
+  }
+}
 const desktopWorkspace = useMediaQuery('(min-width: 1024px)')
 const inlineDetails = computed(() => !desktopWorkspace.value)
 const { apiKeys, selectedIds, inspectedKeyId, handleSelectionChange, filterSearch, filterGroupId,
@@ -1580,9 +1606,6 @@ const activeKeyLimitPolicyCount = computed(() => {
   if (formData.value.enable_expiration) n++
   return n
 })
-const showDeleteDialog = ref(false)
-const showResetQuotaDialog = ref(false)
-const showResetRateLimitDialog = ref(false)
 const showUseKeyModal = ref(false)
 const showColumnDropdown = ref(false)
 const pendingCcsRow = ref<ApiKey | null>(null)
@@ -1788,9 +1811,19 @@ const selectCreateProvider = (provider: string) => {
   clearIncompatibleFallbacks(null, provider)
 }
 
-// Also handles groups arriving after the create dialog has already opened.
-watch([showCreateModal, createProviderOptions], ([isOpen, providers], [wasOpen]) => {
+// Also handles groups arriving after the create dialog has already opened,
+// as well as ?action=create&group_id= prefill.
+watch([showCreateModal, createProviderOptions, groups], ([isOpen, providers], [wasOpen]) => {
   if (!isOpen) return
+  if (pendingCreateGroupId.value !== null) {
+    const prefilled = groups.value.find((group) => group.id === pendingCreateGroupId.value)
+    if (prefilled) {
+      createProvider.value = resolvePlatformCategory(prefilled.platform)
+      formData.value.group_id = prefilled.id
+      pendingCreateGroupId.value = null
+      return
+    }
+  }
   if (!wasOpen || !providers.some((provider) => provider.key === createProvider.value)) {
     createProvider.value = providers[0]?.key ?? null
   }
@@ -1875,6 +1908,12 @@ const openUseKeyModal = (key: ApiKey) => {
 const closeUseKeyModal = () => {
   showUseKeyModal.value = false
   selectedKey.value = null
+}
+
+const handleBindGroupFromUseModal = () => {
+  const target = selectedKey.value
+  showUseKeyModal.value = false
+  if (target) editKey(target)
 }
 
 const editKey = (key: ApiKey) => {
@@ -1975,16 +2014,50 @@ const changeGroup = async (key: ApiKey, newGroupId: number, platform: string) =>
     groupSelectorKeyId.value = null
     return
   }
+  const index = apiKeys.value.findIndex(item => item.id === key.id)
+  const prevRow = index >= 0 ? { ...apiKeys.value[index] } : null
+  const prevGroupId = key.group_id
+  const targetGroup = groups.value.find(group => group.id === newGroupId)
   updatingGroupKeyId.value = key.id
   groupMenuError.value = ''
+  // 乐观更新：0ms 切换列表中的分组显示，失败自动回滚
+  if (index >= 0) {
+    apiKeys.value[index] = {
+      ...apiKeys.value[index],
+      group_id: newGroupId,
+      group: targetGroup ? { ...targetGroup } : apiKeys.value[index].group,
+    }
+  }
   try {
     const updated = await keysAPI.update(key.id, { group_id: newGroupId })
-    const index = apiKeys.value.findIndex(item => item.id === key.id)
-    if (index >= 0) apiKeys.value[index] = updated
+    const latestIndex = apiKeys.value.findIndex(item => item.id === key.id)
+    if (latestIndex >= 0) apiKeys.value[latestIndex] = updated
     groupSelectorKeyId.value = null
-    appStore.showSuccess(t('keys.groupChangedSuccess'))
-    await loadApiKeys()
+    if (typeof appStore.showUndoToast === 'function' && prevGroupId !== null) {
+      appStore.showUndoToast({
+        type: 'success',
+        message: t('keys.groupChangedSuccess'),
+        duration: 5000,
+        onUndo: async () => {
+          const revertIndex = apiKeys.value.findIndex(item => item.id === key.id)
+          if (revertIndex >= 0 && prevRow) apiKeys.value[revertIndex] = prevRow
+          try {
+            const reverted = await keysAPI.update(key.id, { group_id: prevGroupId })
+            const idx = apiKeys.value.findIndex(item => item.id === key.id)
+            if (idx >= 0) apiKeys.value[idx] = reverted
+            appStore.showInfo(isZh.value ? '已撤销分组切换' : 'Group change undone')
+          } catch {
+            if (revertIndex >= 0) apiKeys.value[revertIndex] = updated
+            appStore.showError(t('keys.failedToChangeGroup'))
+          }
+        },
+      })
+    } else {
+      appStore.showSuccess(t('keys.groupChangedSuccess'))
+    }
   } catch (error) {
+    if (index >= 0 && prevRow) apiKeys.value[index] = prevRow
+    groupSelectorKeyId.value = key.id
     groupMenuError.value = `${t('keys.failedToChangeGroup')}。原选择已保留，可重试或刷新核对。`
   } finally {
     updatingGroupKeyId.value = null
@@ -1996,11 +2069,14 @@ const closeColumnDropdown = (event: MouseEvent) => {
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
     showColumnDropdown.value = false
   }
+  if (!target.closest('.key-more-menu-root')) {
+    openActionMenuKeyId.value = null
+  }
 }
 
 const confirmDelete = (key: ApiKey) => {
   selectedKey.value = key
-  showDeleteDialog.value = true
+  void handleDelete()
 }
 
 const handleSubmit = async () => {
@@ -2130,7 +2206,7 @@ const handleSubmit = async () => {
       if (formData.value.sticky_mode !== 'session') {
         createExtra.sticky_mode = formData.value.sticky_mode
       }
-      await keysAPI.create(
+      const createdKey = await keysAPI.create(
         formData.value.name,
         formData.value.group_id,
         customKey,
@@ -2141,7 +2217,25 @@ const handleSubmit = async () => {
         rateLimitData,
         createExtra
       )
-      appStore.showSuccess(t('keys.keyCreatedSuccess'))
+      if (createdKey && typeof appStore.showActionToast === 'function') {
+        appStore.showActionToast({
+          type: 'success',
+          message: t('keys.keyCreatedSuccess'),
+          duration: 7000,
+          actions: [
+            {
+              label: isZh.value ? '复制密钥' : 'Copy Key',
+              onClick: () => copyToClipboard(createdKey.key, createdKey.id),
+            },
+            {
+              label: isZh.value ? '一键配置终端' : 'Configure Terminal',
+              onClick: () => openUseKeyModal(createdKey),
+            },
+          ],
+        })
+      } else {
+        appStore.showSuccess(t('keys.keyCreatedSuccess'))
+      }
       // Only advance tour if active, on submit step, and creation succeeded
       if (onboardingStore.isCurrentStep('[data-tour="key-form-submit"]')) {
         onboardingStore.nextStep(500)
@@ -2169,7 +2263,6 @@ const handleDelete = async () => {
   const target = selectedKey.value
   const index = apiKeys.value.findIndex(item => item.id === target.id)
   const snapshotTotal = pagination.total
-  showDeleteDialog.value = false
   selectedKey.value = null
 
   // 撤销优于确认 + 乐观更新：先立即从列表移除，5 秒倒计时内可零损耗撤销，到期后静默提交删除
@@ -2186,26 +2279,37 @@ const handleDelete = async () => {
     }
   }
 
-  appStore.showUndoToast({
-    type: 'warning',
-    message: isZh.value
-      ? `已移除密钥「${target.name}」（5 秒内可撤销）`
-      : `Removed key "${target.name}" (undo within 5s)`,
-    duration: 5000,
-    onUndo: () => {
-      restoreKey()
-      appStore.showInfo(isZh.value ? `已恢复密钥「${target.name}」` : `Restored key "${target.name}"`)
-    },
-    onCommit: async () => {
-      try {
-        await keysAPI.delete(target.id)
-      } catch (error: any) {
+  if (typeof appStore.showUndoToast === 'function') {
+    appStore.showUndoToast({
+      type: 'warning',
+      message: isZh.value
+        ? `已移除密钥「${target.name}」（5 秒内可撤销，⌘Z）`
+        : `Removed key "${target.name}" (undo within 5s, ⌘Z)`,
+      duration: 5000,
+      onUndo: () => {
         restoreKey()
-        const errorMsg = error?.message || t('keys.failedToDelete')
-        appStore.showError(errorMsg)
-      }
-    },
-  })
+        appStore.showInfo(isZh.value ? `已恢复密钥「${target.name}」` : `Restored key "${target.name}"`)
+      },
+      onCommit: async () => {
+        try {
+          await keysAPI.delete(target.id)
+        } catch (error: any) {
+          restoreKey()
+          const errorMsg = error?.message || t('keys.failedToDelete')
+          appStore.showError(errorMsg)
+        }
+      },
+    })
+  } else {
+    try {
+      await keysAPI.delete(target.id)
+      appStore.showSuccess(t('keys.keyDeletedSuccess'))
+    } catch (error: any) {
+      restoreKey()
+      const errorMsg = error?.message || t('keys.failedToDelete')
+      appStore.showError(errorMsg)
+    }
+  }
 }
 
 const closeModals = () => {
@@ -2242,9 +2346,9 @@ const closeModals = () => {
   }
 }
 
-// Show reset quota confirmation dialog
+// Optimistically reset quota used without blocking modal
 const confirmResetQuota = () => {
-  showResetQuotaDialog.value = true
+  void resetQuotaUsed()
 }
 
 // Set expiration date based on quick select days
@@ -2255,53 +2359,90 @@ const setExpirationDays = (days: number) => {
   formData.value.expiration_date = formatDateTimeLocal(expDate.toISOString())
 }
 
-// Reset quota used for an API key
+// Reset quota used for an API key (0ms optimistic update with rollback on error)
 const resetQuotaUsed = async () => {
   const key = selectedKey.value
   if (!key) return
-  showResetQuotaDialog.value = false
+  const prevQuotaUsed = key.quota_used
+  const prevStatus = key.status
+  const prevFormStatus = formData.value.status
+  const listRow = apiKeys.value.find(item => item.id === key.id)
+  key.quota_used = 0
+  if (listRow) listRow.quota_used = 0
+  if (key.status === 'quota_exhausted') {
+    key.status = 'active'
+    if (listRow) listRow.status = 'active'
+    formData.value.status = 'active'
+  }
   try {
     const updatedKey = await keysAPI.update(key.id, { reset_quota: true })
     appStore.showSuccess(t('keys.quotaResetSuccess'))
     key.quota_used = updatedKey.quota_used
-    if (key.status !== updatedKey.status) {
+    if (listRow) {
+      listRow.quota_used = updatedKey.quota_used
+      listRow.status = updatedKey.status
+    }
+    if (prevStatus !== updatedKey.status) {
       key.status = updatedKey.status
       if (selectedKey.value?.id === key.id) {
         formData.value.status = updatedKey.status === 'active' ? 'active' : 'inactive'
       }
+    } else if (selectedKey.value?.id === key.id) {
+      formData.value.status = prevFormStatus
     }
   } catch (error: any) {
+    key.quota_used = prevQuotaUsed
+    key.status = prevStatus
+    if (listRow) {
+      listRow.quota_used = prevQuotaUsed
+      listRow.status = prevStatus
+    }
+    if (selectedKey.value?.id === key.id) {
+      formData.value.status = prevFormStatus
+    }
     const errorMsg = error.response?.data?.detail || t('keys.failedToResetQuota')
     appStore.showError(errorMsg)
   }
 }
 
-// Show reset rate limit confirmation dialog (from edit modal)
+// Optimistically reset rate limit counters without blocking danger modal
 const confirmResetRateLimit = () => {
-  showResetRateLimitDialog.value = true
+  void resetRateLimitUsage()
 }
 
-// Show reset rate limit confirmation dialog (from table row)
+// Optimistically reset rate limit counters from table row
 const confirmResetRateLimitFromTable = (row: ApiKey) => {
   selectedKey.value = row
-  showResetRateLimitDialog.value = true
+  void resetRateLimitUsage()
 }
 
-// Reset rate limit usage for an API key
+// Reset rate limit usage for an API key (0ms optimistic update + rollback on error)
 const resetRateLimitUsage = async () => {
-  if (!selectedKey.value) return
-  showResetRateLimitDialog.value = false
+  const key = selectedKey.value
+  if (!key) return
+  const listRow = apiKeys.value.find(k => k.id === key.id)
+  const snapshot = {
+    usage_5h: key.usage_5h,
+    usage_1d: key.usage_1d,
+    usage_7d: key.usage_7d,
+    window_5h_start: key.window_5h_start,
+    window_1d_start: key.window_1d_start,
+    window_7d_start: key.window_7d_start,
+  }
+  key.usage_5h = 0
+  key.usage_1d = 0
+  key.usage_7d = 0
+  if (listRow) {
+    listRow.usage_5h = 0
+    listRow.usage_1d = 0
+    listRow.usage_7d = 0
+  }
   try {
-    await keysAPI.update(selectedKey.value.id, { reset_rate_limit_usage: true })
+    await keysAPI.update(key.id, { reset_rate_limit_usage: true })
     appStore.showSuccess(t('keys.rateLimitResetSuccess'))
-    // Refresh key data
-    await loadApiKeys()
-    // Update the editing key with fresh data
-    const refreshedKey = apiKeys.value.find(k => k.id === selectedKey.value!.id)
-    if (refreshedKey) {
-      selectedKey.value = refreshedKey
-    }
   } catch (error: any) {
+    Object.assign(key, snapshot)
+    if (listRow) Object.assign(listRow, snapshot)
     const errorMsg = error.response?.data?.detail || t('keys.failedToResetRateLimit')
     appStore.showError(errorMsg)
   }
@@ -2413,10 +2554,50 @@ function formatResetTime(resetAt: string | null): string {
   return `${mins}m`
 }
 
+function applyCreateIntentFromQuery(action?: string | null, groupIdRaw?: string | null) {
+  if (action !== 'create') return
+  const parsedGroupId = groupIdRaw ? Number(groupIdRaw) : NaN
+  if (Number.isInteger(parsedGroupId) && parsedGroupId > 0) {
+    pendingCreateGroupId.value = parsedGroupId
+  }
+  showCreateModal.value = true
+  if (router?.replace && route?.query) {
+    const nextQuery = { ...route.query }
+    delete nextQuery.action
+    delete nextQuery.group_id
+    void router.replace({ query: nextQuery }).catch(() => undefined)
+  } else if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search)
+    params.delete('action')
+    params.delete('group_id')
+    const qs = params.toString()
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`)
+  }
+}
+
+watch(
+  () => [route?.query?.action, route?.query?.group_id],
+  ([action, groupId]) => {
+    const act = Array.isArray(action) ? action[0] : action
+    const gid = Array.isArray(groupId) ? groupId[0] : groupId
+    if (act === 'create') {
+      applyCreateIntentFromQuery(act, gid)
+    }
+  },
+)
+
 function onPearlIntent(event: Event) {
+  if (event.type === 'pearl:refresh') {
+    event.preventDefault()
+    void loadApiKeys()
+    return
+  }
   const detail = (event as CustomEvent<{ action?: string }>).detail
   if (detail?.action === 'create-key') {
     showCreateModal.value = true
+  } else if (detail?.action === 'refresh') {
+    event.preventDefault()
+    void loadApiKeys()
   }
 }
 
@@ -2428,16 +2609,21 @@ onMounted(() => {
   loadPublicSettings()
   document.addEventListener('click', closeColumnDropdown)
   window.addEventListener('pearl:intent', onPearlIntent)
+  window.addEventListener('pearl:refresh', onPearlIntent)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
 
-  // 意图驱动路由参数：/keys?action=create 自动打开新建弹窗
-  if (typeof window !== 'undefined') {
+  // 意图驱动路由参数：/keys?action=create&group_id=... 自动打开新建弹窗并预填分组
+  const routeAction = route?.query?.action
+  const routeGroupId = route?.query?.group_id
+  if (routeAction === 'create') {
+    applyCreateIntentFromQuery(
+      String(routeAction),
+      typeof routeGroupId === 'string' ? routeGroupId : Array.isArray(routeGroupId) ? routeGroupId[0] : null,
+    )
+  } else if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search)
     if (params.get('action') === 'create') {
-      showCreateModal.value = true
-      params.delete('action')
-      const qs = params.toString()
-      window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`)
+      applyCreateIntentFromQuery(params.get('action'), params.get('group_id'))
     }
   }
 })
@@ -2445,6 +2631,7 @@ onMounted(() => {
 onUnmounted(() => {
   document.removeEventListener('click', closeColumnDropdown)
   window.removeEventListener('pearl:intent', onPearlIntent)
+  window.removeEventListener('pearl:refresh', onPearlIntent)
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>

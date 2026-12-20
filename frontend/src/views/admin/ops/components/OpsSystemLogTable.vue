@@ -7,6 +7,7 @@ import PearlLogSettings from '@/ui/pearl/components/ops/PearlLogSettings.vue'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -42,6 +43,7 @@ const health = ref<OpsSystemLogSinkHealth>({
 const runtimeLoading = ref(false)
 const runtimeConfigLoaded = ref(false)
 const runtimeSaving = ref(false)
+const pendingLogConfirm = ref<'reset_runtime' | 'cleanup_logs' | null>(null)
 const runtimeSettingsOpen = ref(false)
 const runtimeSavedSnapshot = ref('')
 const runtimeConfig = reactive<OpsRuntimeLogConfig>({
@@ -275,10 +277,13 @@ const saveRuntimeConfig = async () => {
   }
 }
 
-const resetRuntimeConfig = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.resetRuntimeConfigConfirm'))
-  if (!ok) return
+const resetRuntimeConfig = () => {
+  pendingLogConfirm.value = 'reset_runtime'
+}
 
+const executeResetRuntimeConfig = async () => {
+  const prevConfig: OpsRuntimeLogConfig = { ...runtimeConfig }
+  const hadLoadedConfig = runtimeConfigLoaded.value
   runtimeSaving.value = true
   try {
     const saved = await opsAPI.resetRuntimeLogConfig()
@@ -292,8 +297,30 @@ const resetRuntimeConfig = async () => {
     runtimeConfig.retention_days = saved.retention_days
     runtimeConfig.request_retention_days = saved.request_retention_days ?? 90
     runtimeSavedSnapshot.value = JSON.stringify(runtimeConfig)
-    appStore.showSuccess(t('admin.ops.systemLogs.runtimeConfigReset'))
     runtimeConfigLoaded.value = true
+    if (hadLoadedConfig && typeof appStore.showUndoToast === 'function') {
+      appStore.showUndoToast({
+        type: 'success',
+        message: t('admin.ops.systemLogs.runtimeConfigReset'),
+        duration: 6000,
+        onUndo: async () => {
+          runtimeSaving.value = true
+          try {
+            const restored = await opsAPI.updateRuntimeLogConfig({ ...prevConfig })
+            Object.assign(runtimeConfig, restored, {
+              request_retention_days: restored.request_retention_days ?? 90,
+            })
+            runtimeSavedSnapshot.value = JSON.stringify(runtimeConfig)
+          } catch (err: any) {
+            appStore.showError(err?.response?.data?.detail || t('admin.ops.systemLogs.runtimeConfigSaveFailed'))
+          } finally {
+            runtimeSaving.value = false
+          }
+        },
+      })
+    } else {
+      appStore.showSuccess(t('admin.ops.systemLogs.runtimeConfigReset'))
+    }
     await fetchHealth()
   } catch (err: any) {
     console.error('[OpsSystemLogTable] Failed to reset runtime log config', err)
@@ -303,9 +330,11 @@ const resetRuntimeConfig = async () => {
   }
 }
 
-const cleanupCurrentFilter = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.cleanupConfirm'))
-  if (!ok) return
+const cleanupCurrentFilter = () => {
+  pendingLogConfirm.value = 'cleanup_logs'
+}
+
+const executeCleanupCurrentFilter = async () => {
   try {
     const payload = {
       start_time: toRFC3339(filters.start_time),
@@ -333,6 +362,16 @@ const cleanupCurrentFilter = async () => {
         OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED: t('admin.ops.systemLogs.cleanupFilterRequired')
       })
     )
+  }
+}
+
+const confirmPendingLogAction = async () => {
+  const action = pendingLogConfirm.value
+  pendingLogConfirm.value = null
+  if (action === 'reset_runtime') {
+    await executeResetRuntimeConfig()
+  } else if (action === 'cleanup_logs') {
+    await executeCleanupCurrentFilter()
   }
 }
 
@@ -571,6 +610,19 @@ onMounted(async () => {
         @update:page-size="onPageSizeChange"
       />
     </div>
+
+    <ConfirmDialog
+      :show="pendingLogConfirm !== null"
+      :title="pendingLogConfirm === 'cleanup_logs' ? t('admin.ops.systemLogs.cleanCurrentFilters') : t('common.confirm')"
+      :message="
+        pendingLogConfirm === 'cleanup_logs'
+          ? t('admin.ops.systemLogs.cleanupConfirm')
+          : t('admin.ops.systemLogs.resetRuntimeConfigConfirm')
+      "
+      :danger="pendingLogConfirm === 'cleanup_logs'"
+      @confirm="confirmPendingLogAction"
+      @cancel="pendingLogConfirm = null"
+    />
   </section>
 </template>
 

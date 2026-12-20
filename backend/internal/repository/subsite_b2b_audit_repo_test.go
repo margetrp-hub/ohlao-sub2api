@@ -18,11 +18,21 @@ func TestSubsiteRepo_PartialRefundIncrementalReversal(t *testing.T) {
 	repo := &subsiteRepository{db: db}
 
 	// Simulate second partial refund: order=100, origSpread=10, previously reversed=4.0, new cumulative refund=70 -> delta=3.0
+	// Canonical lock order: subsite_wallets MUST be locked BEFORE subsite_commission_ledger FOR UPDATE.
 	mock.ExpectBegin()
-	mock.ExpectQuery("SELECT id, subsite_id, user_id, spread_amount, reversed_amount, status").
+	mock.ExpectQuery("SELECT subsite_id\\s+FROM subsite_commission_ledger").
 		WithArgs("order:55").
-		WillReturnRows(sqlmock.NewRows([]string{"id", "subsite_id", "user_id", "spread_amount", "reversed_amount", "status"}).
-			AddRow(int64(1), int64(10), int64(200), 10.0, 4.0, "settled"))
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id"}).AddRow(int64(10)))
+	mock.ExpectExec("INSERT INTO subsite_wallets").
+		WithArgs(int64(10)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery("SELECT subsite_id FROM subsite_wallets WHERE subsite_id = \\$1 FOR UPDATE").
+		WithArgs(int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id"}).AddRow(int64(10)))
+	mock.ExpectQuery("SELECT id, subsite_id, user_id, spread_amount, reversed_amount, COALESCE\\(absorbed_amount, 0\\)::float8, status").
+		WithArgs("order:55").
+		WillReturnRows(sqlmock.NewRows([]string{"id", "subsite_id", "user_id", "spread_amount", "reversed_amount", "absorbed_amount", "status"}).
+			AddRow(int64(1), int64(10), int64(200), 10.0, 4.0, 0.0, "settled"))
 	mock.ExpectQuery("INSERT INTO subsite_commission_ledger").
 		WithArgs(int64(10), "order_refund:55:rev:7.0000", sqlmock.AnyArg(), int64(55), 70.0, -3.0, "partial refund 2").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(99)))
@@ -61,8 +71,8 @@ func TestSubsiteRepo_WalletRedeemIssueChecksDailyTransferLimit(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectQuery("SELECT subsite_id, frozen_commission, available_commission").
 		WithArgs(int64(10)).
-		WillReturnRows(sqlmock.NewRows([]string{"subsite_id", "frozen_commission", "available_commission", "total_earned", "total_withdrawn", "debt_balance", "updated_at"}).
-			AddRow(int64(10), 0.0, 500.0, 500.0, 0.0, 0.0, now))
+		WillReturnRows(sqlmock.NewRows([]string{"subsite_id", "frozen_commission", "available_commission", "total_earned", "total_withdrawn", "total_service_fees", "debt_balance", "updated_at"}).
+			AddRow(int64(10), 0.0, 500.0, 500.0, 0.0, 0.0, 0.0, now))
 	mock.ExpectQuery("SELECT daily_transfer_limit FROM subsites").
 		WithArgs(int64(10)).
 		WillReturnRows(sqlmock.NewRows([]string{"daily_transfer_limit"}).AddRow(100.0))
@@ -124,9 +134,9 @@ func TestTeamRepo_UpdateMember_BlocksOwnerEscalation(t *testing.T) {
 
 	ownerRole := service.TeamRoleOwner
 	mock.ExpectBegin()
-	mock.ExpectQuery("SELECT role FROM enterprise_team_members WHERE team_id = \\$1 AND user_id = \\$2 FOR UPDATE").
+	mock.ExpectQuery("SELECT role, status FROM enterprise_team_members WHERE team_id = \\$1 AND user_id = \\$2 FOR UPDATE").
 		WithArgs(int64(1), int64(88)).
-		WillReturnRows(sqlmock.NewRows([]string{"role"}).AddRow(service.TeamRoleAdmin))
+		WillReturnRows(sqlmock.NewRows([]string{"role", "status"}).AddRow(service.TeamRoleAdmin, service.TeamMemberStatusActive))
 	mock.ExpectRollback()
 
 	_, _, err = repo.UpdateMemberAndSyncKeys(ctx, 1, 88, &ownerRole, nil, nil, nil, nil)

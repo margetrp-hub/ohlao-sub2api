@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -390,6 +391,16 @@ func (s *SubsiteService) ValidateRedeemCodeForUser(ctx context.Context, codeID, 
 	}
 	if userSubsiteID <= 0 || userSubsiteID != *codeSubsiteID {
 		return codeSubsiteID, ErrSubsiteRedeemCodeMismatch
+	}
+	sub, err := s.repo.GetSubsiteByID(ctx, *codeSubsiteID)
+	if err != nil {
+		if errors.Is(err, ErrSubsiteNotFound) {
+			return codeSubsiteID, ErrSubsiteInactive
+		}
+		return codeSubsiteID, err
+	}
+	if sub == nil || sub.Status != SubsiteStatusActive {
+		return codeSubsiteID, ErrSubsiteInactive
 	}
 	return codeSubsiteID, nil
 }

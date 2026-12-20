@@ -81,7 +81,7 @@
           <button
             type="button"
             class="pearl-kpi-card text-left transition hover:border-[var(--accent)]"
-            :class="ticketSummary.waitingUser > 0 ? 'is-warning' : ''"
+            :class="[ticketSummary.waitingUser > 0 ? 'is-warning' : '', filters.status === 'waiting_user' ? 'is-accent' : '']"
             @click="quickFilterTicketStatus('waiting_user')"
           >
             <span>{{ t('tickets.statuses.waiting_user') }}</span>
@@ -91,7 +91,8 @@
           <button
             type="button"
             class="pearl-kpi-card text-left transition hover:border-[var(--accent)]"
-            @click="quickFilterTicketStatus('in_progress')"
+            :class="filters.status === 'active' ? 'is-accent' : ''"
+            @click="quickFilterTicketStatus('active')"
           >
             <span>{{ t('tickets.statuses.in_progress') }}</span>
             <strong>{{ ticketSummary.active }}</strong>
@@ -100,7 +101,8 @@
           <button
             type="button"
             class="pearl-kpi-card is-success text-left transition hover:border-[var(--accent)]"
-            @click="quickFilterTicketStatus('resolved')"
+            :class="filters.status === 'resolved_group' ? 'is-accent' : ''"
+            @click="quickFilterTicketStatus('resolved_group')"
           >
             <span>{{ t('tickets.statuses.resolved') }}</span>
             <strong>{{ ticketSummary.resolved }}</strong>
@@ -122,9 +124,11 @@
             </div>
             <select v-model="filters.status" class="input w-40" @change="loadTickets(1)">
               <option value="">{{ t('tickets.statuses.all') }}</option>
+              <option value="active">{{ t('tickets.statuses.open') }} / {{ t('tickets.statuses.in_progress') }}</option>
               <option value="open">{{ t('tickets.statuses.open') }}</option>
               <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
               <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
+              <option value="resolved_group">{{ t('tickets.statuses.resolved') }} / {{ t('tickets.statuses.closed') }}</option>
               <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
               <option value="closed">{{ t('tickets.statuses.closed') }}</option>
             </select>
@@ -819,17 +823,41 @@ const filters = reactive({
   category: '',
 })
 
-const ticketSummary = computed(() => {
-  let waitingUser = 0
-  let active = 0
-  let resolved = 0
-  for (const item of tickets.value) {
-    if (item.status === 'waiting_user') waitingUser += 1
-    else if (item.status === 'open' || item.status === 'in_progress') active += 1
-    else if (item.status === 'resolved' || item.status === 'closed') resolved += 1
-  }
-  return { total: tickets.value.length, waitingUser, active, resolved }
+const ticketSummary = reactive({
+  total: 0,
+  waitingUser: 0,
+  active: 0,
+  resolved: 0,
 })
+let summaryRequestVersion = 0
+
+function applyServerSummary(summary: { total: number; open: number; in_progress: number; waiting_user: number; resolved: number; closed: number }): void {
+  ticketSummary.total = summary.total ?? 0
+  ticketSummary.waitingUser = summary.waiting_user ?? 0
+  ticketSummary.active = (summary.open ?? 0) + (summary.in_progress ?? 0)
+  ticketSummary.resolved = (summary.resolved ?? 0) + (summary.closed ?? 0)
+}
+
+async function refreshGlobalSummaryBuckets(total: number, category?: string, search?: string): Promise<void> {
+  const version = ++summaryRequestVersion
+  try {
+    const base = { page: 1, page_size: 1, category, search }
+    const [waitingRes, openRes, progressRes, resolvedRes, closedRes] = await Promise.all([
+      ticketsAPI.listMyTickets({ ...base, status: 'waiting_user' }),
+      ticketsAPI.listMyTickets({ ...base, status: 'open' }),
+      ticketsAPI.listMyTickets({ ...base, status: 'in_progress' }),
+      ticketsAPI.listMyTickets({ ...base, status: 'resolved' }),
+      ticketsAPI.listMyTickets({ ...base, status: 'closed' }),
+    ])
+    if (version !== summaryRequestVersion) return
+    ticketSummary.total = total
+    ticketSummary.waitingUser = waitingRes.total ?? 0
+    ticketSummary.active = (openRes.total ?? 0) + (progressRes.total ?? 0)
+    ticketSummary.resolved = (resolvedRes.total ?? 0) + (closedRes.total ?? 0)
+  } catch {
+    // Keep last known counts if bucket refresh fails
+  }
+}
 
 function quickFilterTicketStatus(status: string): void {
   filters.status = filters.status === status ? '' : status
@@ -1117,15 +1145,71 @@ async function loadTickets(page = 1): Promise<void> {
   loading.value = true
   currentPage.value = page
   try {
-    const res = await ticketsAPI.listMyTickets({
-      page,
-      page_size: 20,
-      status: filters.status || undefined,
-      category: filters.category || undefined,
-      search: filters.search.trim() || undefined,
-    })
-    tickets.value = res.items || []
-    totalPages.value = Math.max(1, res.pages || 1)
+    const category = filters.category || undefined
+    const search = filters.search.trim() || undefined
+
+    if (filters.status === 'active' || filters.status === 'resolved_group') {
+      const statuses = filters.status === 'active' ? (['open', 'in_progress'] as const) : (['resolved', 'closed'] as const)
+      const [firstRes, secondRes] = await Promise.all(
+        statuses.map((st) =>
+          ticketsAPI.listMyTickets({
+            page: 1,
+            page_size: 50,
+            status: st,
+            category,
+            search,
+          }),
+        ),
+      )
+      const mergedMap = new Map<number, SupportTicket>()
+      for (const item of [...(firstRes.items || []), ...(secondRes.items || [])]) {
+        mergedMap.set(item.id, item)
+      }
+      tickets.value = [...mergedMap.values()].sort(
+        (a, b) => Date.parse(b.updated_at || b.created_at) - Date.parse(a.updated_at || a.created_at),
+      )
+      totalPages.value = 1
+      if (firstRes.summary) {
+        applyServerSummary(firstRes.summary)
+      } else if (!category && !search) {
+        const groupTotal = (firstRes.total ?? firstRes.items?.length ?? 0) + (secondRes.total ?? secondRes.items?.length ?? 0)
+        if (filters.status === 'active') ticketSummary.active = groupTotal
+        else ticketSummary.resolved = groupTotal
+      }
+    } else {
+      const res = await ticketsAPI.listMyTickets({
+        page,
+        page_size: 20,
+        status: filters.status || undefined,
+        category,
+        search,
+      })
+      tickets.value = res.items || []
+      totalPages.value = Math.max(1, res.pages || 1)
+      if (res.summary) {
+        applyServerSummary(res.summary)
+      } else if (!filters.status) {
+        const serverTotal = typeof res.total === 'number' ? res.total : tickets.value.length
+        if (serverTotal <= tickets.value.length) {
+          let waitingUser = 0
+          let active = 0
+          let resolved = 0
+          for (const item of tickets.value) {
+            if (item.status === 'waiting_user') waitingUser += 1
+            else if (item.status === 'open' || item.status === 'in_progress') active += 1
+            else if (item.status === 'resolved' || item.status === 'closed') resolved += 1
+          }
+          ticketSummary.total = serverTotal
+          ticketSummary.waitingUser = waitingUser
+          ticketSummary.active = active
+          ticketSummary.resolved = resolved
+        } else {
+          ticketSummary.total = serverTotal
+          void refreshGlobalSummaryBuckets(serverTotal, category, search)
+        }
+      }
+    }
+
     if (!activeTicket.value && tickets.value.length > 0) {
       await selectTicket(tickets.value[0].id)
     } else if (activeTicket.value) {

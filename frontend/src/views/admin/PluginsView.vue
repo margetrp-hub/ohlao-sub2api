@@ -281,6 +281,23 @@
         </div>
       </BaseDialog>
 
+      <ConfirmDialog
+        :show="pendingPluginConfirm !== null"
+        :title="
+          pendingPluginConfirm?.kind === 'uninstall'
+            ? t('admin.plugins.uninstall')
+            : t('admin.plugins.enable')
+        "
+        :message="
+          pendingPluginConfirm?.kind === 'uninstall'
+            ? t('admin.plugins.confirmUninstall')
+            : t('admin.plugins.confirmUntested')
+        "
+        :danger="pendingPluginConfirm?.kind === 'uninstall'"
+        @confirm="confirmPendingPluginAction"
+        @cancel="pendingPluginConfirm = null"
+      />
+
       <TotpStepUpDialog :controller="pluginStepUp" />
     </div>
   </AppLayout>
@@ -299,6 +316,7 @@ import {
 import { useAppStore } from "@/stores";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
+import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import Icon from "@/components/icons/Icon.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import {
@@ -331,6 +349,10 @@ const resourceMetrics = computed<ResourceMetric[]>(() => [
 const loading = ref(false);
 const uploading = ref(false);
 const busyID = ref<number | null>(null);
+const pendingPluginConfirm = ref<{
+  kind: "enable_untested" | "uninstall";
+  plugin: PluginInstallation;
+} | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const rolloutValues = ref<Record<number, number>>({});
 const configPlugin = ref<PluginInstallation | null>(null);
@@ -416,12 +438,10 @@ function setRollout(id: number, event: Event): void {
   rolloutValues.value[id] = Math.min(100, Math.max(1, value));
 }
 
-async function enablePlugin(plugin: PluginInstallation): Promise<void> {
-  let acceptUntested = false;
-  if (!plugin.compatibility.tested) {
-    acceptUntested = window.confirm(t("admin.plugins.confirmUntested"));
-    if (!acceptUntested) return;
-  }
+async function executeEnablePlugin(
+  plugin: PluginInstallation,
+  acceptUntested: boolean,
+): Promise<void> {
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() =>
@@ -440,22 +460,61 @@ async function enablePlugin(plugin: PluginInstallation): Promise<void> {
   }
 }
 
+async function enablePlugin(plugin: PluginInstallation): Promise<void> {
+  if (!plugin.compatibility.tested) {
+    pendingPluginConfirm.value = { kind: "enable_untested", plugin };
+    return;
+  }
+  await executeEnablePlugin(plugin, false);
+}
+
 async function disablePlugin(plugin: PluginInstallation): Promise<void> {
-  if (!window.confirm(t("admin.plugins.confirmDisable"))) return;
+  const prevState = plugin.state;
+  const prevBindings = plugin.bindings.map((b) => ({ ...b }));
+  const prevRollout = rolloutValues.value[plugin.id] || currentRollout(plugin);
+  const acceptUntested = !plugin.compatibility.tested;
+
+  // 0ms 乐观禁用 + 撤销 Toast，失败精准回滚
+  plugin.state = "disabled";
+  plugin.bindings = plugin.bindings.map((b) => ({ ...b, enabled: false }));
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() => adminAPI.plugins.disable(plugin.id));
-    appStore.showSuccess(t("admin.plugins.disableSuccess"));
     await loadPlugins();
+    if (typeof appStore.showUndoToast === "function") {
+      appStore.showUndoToast({
+        type: "success",
+        message: t("admin.plugins.disableSuccess"),
+        duration: 5000,
+        onUndo: async () => {
+          busyID.value = plugin.id;
+          try {
+            await pluginStepUp.run(() =>
+              adminAPI.plugins.enable(plugin.id, prevRollout, acceptUntested),
+            );
+            await loadPlugins();
+          } catch (error: unknown) {
+            reportSensitiveActionError(error);
+          } finally {
+            busyID.value = null;
+          }
+        },
+      });
+    } else {
+      appStore.showSuccess(t("admin.plugins.disableSuccess"));
+    }
   } catch (error: unknown) {
+    plugin.state = prevState;
+    plugin.bindings = prevBindings;
     reportSensitiveActionError(error);
   } finally {
     busyID.value = null;
   }
 }
 
-async function uninstallPlugin(plugin: PluginInstallation): Promise<void> {
-  if (!window.confirm(t("admin.plugins.confirmUninstall"))) return;
+async function executeUninstallPlugin(
+  plugin: PluginInstallation,
+): Promise<void> {
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() => adminAPI.plugins.remove(plugin.id));
@@ -465,6 +524,21 @@ async function uninstallPlugin(plugin: PluginInstallation): Promise<void> {
     reportSensitiveActionError(error);
   } finally {
     busyID.value = null;
+  }
+}
+
+function uninstallPlugin(plugin: PluginInstallation): void {
+  pendingPluginConfirm.value = { kind: "uninstall", plugin };
+}
+
+async function confirmPendingPluginAction(): Promise<void> {
+  const pending = pendingPluginConfirm.value;
+  pendingPluginConfirm.value = null;
+  if (!pending) return;
+  if (pending.kind === "enable_untested") {
+    await executeEnablePlugin(pending.plugin, true);
+  } else {
+    await executeUninstallPlugin(pending.plugin);
   }
 }
 

@@ -22,6 +22,9 @@ const ENTRY_TYPE_LABELS: Record<string, string> = {
 
 export class PointsDrawer {
   private lastKey = "";
+  private isOpen = false;
+  private opener: HTMLElement | null = null;
+  private keydownHandler: ((evt: KeyboardEvent) => void) | null = null;
 
   constructor(
     private readonly mount: HTMLElement,
@@ -31,6 +34,21 @@ export class PointsDrawer {
       onCheckin: () => void;
     },
   ) {}
+
+  private detachKeydown(): void {
+    if (this.keydownHandler) {
+      window.removeEventListener("keydown", this.keydownHandler);
+      this.keydownHandler = null;
+    }
+  }
+
+  destroy(): void {
+    this.detachKeydown();
+    this.opener = null;
+    this.isOpen = false;
+    this.lastKey = "";
+    this.mount.innerHTML = "";
+  }
 
   render(state: Readonly<AppState>): void {
     const p = state.points;
@@ -50,8 +68,17 @@ export class PointsDrawer {
     this.lastKey = renderKey;
 
     if (!state.pointsDrawerOpen) {
+      this.detachKeydown();
+      this.isOpen = false;
+      this.opener = null;
       this.mount.innerHTML = "";
       return;
+    }
+
+    const justOpened = !this.isOpen;
+    if (justOpened) {
+      this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      this.isOpen = true;
     }
 
     const pendingMicros = p?.pendingConsumptionMicros ?? 0;
@@ -183,7 +210,15 @@ export class PointsDrawer {
       </div>
     `;
 
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.detachKeydown();
+    const closeAndRestore = () => {
+      this.detachKeydown();
+      this.isOpen = false;
+      const opener = this.opener;
+      this.opener = null;
+      this.handlers.onClose();
+      if (opener && opener.isConnected) opener.focus();
+    };
     const onKeyDown = (evt: KeyboardEvent) => {
       if (evt.isComposing || evt.keyCode === 229) return;
       if (evt.key === "Escape") {
@@ -191,11 +226,7 @@ export class PointsDrawer {
         closeAndRestore();
       }
     };
-    const closeAndRestore = () => {
-      window.removeEventListener("keydown", onKeyDown);
-      this.handlers.onClose();
-      if (opener && opener.isConnected) opener.focus();
-    };
+    this.keydownHandler = onKeyDown;
     window.addEventListener("keydown", onKeyDown);
 
     this.mount.querySelectorAll<HTMLElement>("[data-close-drawer]").forEach((el) => {
@@ -205,8 +236,10 @@ export class PointsDrawer {
         }
       });
     });
-    const firstFocusable = this.mount.querySelector<HTMLElement>('button[data-close-drawer], button, [tabindex]:not([tabindex="-1"])');
-    firstFocusable?.focus();
+    if (justOpened) {
+      const firstFocusable = this.mount.querySelector<HTMLElement>('button[data-close-drawer], button, [tabindex]:not([tabindex="-1"])');
+      firstFocusable?.focus();
+    }
     this.mount.querySelector("[data-activate-points]")?.addEventListener("click", () => {
       this.handlers.onActivate();
     });

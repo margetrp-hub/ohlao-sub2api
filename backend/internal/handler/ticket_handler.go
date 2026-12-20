@@ -496,7 +496,9 @@ func (h *TicketHandler) DownloadSubsiteAttachment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	att, fullPath, err := h.ticketService.OpenAttachment(c.Request.Context(), actorID, false, subsite.ID, ticketID, attID)
+	role, _ := middleware2.GetUserRoleFromContext(c)
+	isAdmin := strings.EqualFold(role, service.RoleAdmin)
+	att, fullPath, err := h.ticketService.OpenAttachment(c.Request.Context(), actorID, isAdmin, subsite.ID, ticketID, attID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

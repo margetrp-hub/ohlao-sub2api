@@ -161,8 +161,17 @@ func (s *UserPersonalAPIKeyService) Create(
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-	if err := s.repo.Create(ctx, entity); err != nil {
-		return nil, err
+	type personalAPIKeyCappedCreator interface {
+		CreateWithLimit(ctx context.Context, key *UserPersonalAPIKey, maxKeys int) error
+	}
+	if capped, ok := s.repo.(personalAPIKeyCappedCreator); ok {
+		if err := capped.CreateWithLimit(ctx, entity, MaxPersonalAPIKeysPerUser); err != nil {
+			return nil, err
+		}
+	} else {
+		if err := s.repo.Create(ctx, entity); err != nil {
+			return nil, err
+		}
 	}
 	return &UserPersonalAPIKeyCreateResult{
 		Key:          entity,

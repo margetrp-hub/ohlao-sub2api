@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/Wei-Shaw/sub2api/internal/web"
 	"github.com/gin-gonic/gin"
@@ -57,9 +59,25 @@ func (t *ginInProcessTransport) RoundTrip(req *http.Request) (*http.Response, er
 	if !allowed || strings.HasPrefix(p, "/studio-api") || strings.HasPrefix(p, "/internal/") || strings.HasPrefix(p, "/api/v1/admin/") {
 		return nil, fmt.Errorf("in-process path disallowed: %s", p)
 	}
-	cloned := req.Clone(req.Context())
+	outerBinding := service.SessionBindingFromContext(req.Context())
+	innerCtx := req.Context()
+	if outerBinding != nil {
+		innerCtx = middleware2.WithInProcessSessionBindingPreserve(innerCtx)
+	}
+	cloned := req.Clone(innerCtx)
 	cloned.RequestURI = ""
-	if cloned.RemoteAddr == "" {
+	if outerBinding != nil && strings.TrimSpace(outerBinding.IP) != "" {
+		clientIP := strings.TrimSpace(outerBinding.IP)
+		cloned.RemoteAddr = net.JoinHostPort(clientIP, "0")
+		cloned.Header.Del("X-Forwarded-For")
+		cloned.Header.Del("X-Real-IP")
+		cloned.Header.Del("CF-Connecting-IP")
+		cloned.Header.Set("X-Real-IP", clientIP)
+		cloned.Header.Set("X-Forwarded-For", clientIP)
+		if outerBinding.UserAgent != "" {
+			cloned.Header.Set("User-Agent", outerBinding.UserAgent)
+		}
+	} else if cloned.RemoteAddr == "" {
 		cloned.RemoteAddr = "127.0.0.1:0"
 	}
 	rec := httptest.NewRecorder()

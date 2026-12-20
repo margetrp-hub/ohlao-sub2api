@@ -256,7 +256,44 @@ func TestSubsiteSMTPConfigEncryptionValidationAndResolution(t *testing.T) {
 	require.NotContains(t, string(rawJSON), "secret-pass-123")
 	require.NotContains(t, string(rawJSON), "enc:")
 
-	// 3. Updating without password preserves existing encrypted secret.
+	// 3. Updating non-target fields (same host/port/username) without password preserves existing encrypted secret.
+	updated, err = svc.UpdateOwnerSMTPConfig(ctx, updated, 1001, SubsiteSMTPUpdateInput{
+		Enabled:   true,
+		Host:      "smtp.alpha.example.com",
+		Port:      465,
+		Username:  "mailer@alpha.example.com",
+		FromEmail: "mailer@alpha.example.com",
+		FromName:  "Alpha Mail",
+		UseTLS:    true,
+	}, "1.2.3.4")
+	require.NoError(t, err)
+	require.Equal(t, "enc:cipher:secret-pass-123", repo.subsites[11].SMTPPasswordEncrypted)
+
+	cfg, ok, err := svc.ResolveSubsiteSMTPConfig(ctx, 11)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, "smtp.alpha.example.com", cfg.Host)
+	require.Equal(t, 465, cfg.Port)
+	require.Equal(t, "secret-pass-123", cfg.Password)
+
+	// 3b. ResolveDraftSMTPConfig must NOT reuse stored password if host, port, or username changes.
+	draftSame, err := svc.ResolveDraftSMTPConfig(updated, SubsiteSMTPTestInput{
+		Host: "smtp.alpha.example.com", Port: 465, Username: "mailer@alpha.example.com",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "secret-pass-123", draftSame.Password)
+
+	for _, tc := range []SubsiteSMTPTestInput{
+		{Host: "attacker.example.com", Port: 465, Username: "mailer@alpha.example.com"},
+		{Host: "smtp.alpha.example.com", Port: 587, Username: "mailer@alpha.example.com"},
+		{Host: "smtp.alpha.example.com", Port: 465, Username: "other@alpha.example.com"},
+	} {
+		draftDiff, draftErr := svc.ResolveDraftSMTPConfig(updated, tc)
+		require.NoError(t, draftErr)
+		require.Empty(t, draftDiff.Password, "must not leak stored SMTP password when target changes: %+v", tc)
+	}
+
+	// 3c. UpdateOwnerSMTPConfig changing host/port without new password clears stored secret.
 	updated, err = svc.UpdateOwnerSMTPConfig(ctx, updated, 1001, SubsiteSMTPUpdateInput{
 		Enabled:   true,
 		Host:      "smtp.alpha.example.com",
@@ -267,14 +304,21 @@ func TestSubsiteSMTPConfigEncryptionValidationAndResolution(t *testing.T) {
 		UseTLS:    false,
 	}, "1.2.3.4")
 	require.NoError(t, err)
-	require.Equal(t, "enc:cipher:secret-pass-123", repo.subsites[11].SMTPPasswordEncrypted)
+	require.Empty(t, repo.subsites[11].SMTPPasswordEncrypted)
+	require.False(t, updated.SMTPPasswordConfigured)
 
-	cfg, ok, err := svc.ResolveSubsiteSMTPConfig(ctx, 11)
+	// Re-seed password for clear_password verification below.
+	updated, err = svc.UpdateOwnerSMTPConfig(ctx, updated, 1001, SubsiteSMTPUpdateInput{
+		Enabled:   true,
+		Host:      "smtp.alpha.example.com",
+		Port:      587,
+		Username:  "mailer@alpha.example.com",
+		Password:  "secret-pass-123",
+		FromEmail: "mailer@alpha.example.com",
+		UseTLS:    true,
+	}, "1.2.3.4")
 	require.NoError(t, err)
-	require.True(t, ok)
-	require.Equal(t, "smtp.alpha.example.com", cfg.Host)
-	require.Equal(t, 587, cfg.Port)
-	require.Equal(t, "secret-pass-123", cfg.Password)
+	require.Equal(t, "enc:cipher:secret-pass-123", repo.subsites[11].SMTPPasswordEncrypted)
 
 	// 4. clear_password wipes secret.
 	updated, err = svc.UpdateOwnerSMTPConfig(ctx, updated, 1001, SubsiteSMTPUpdateInput{

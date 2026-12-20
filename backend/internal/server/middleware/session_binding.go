@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -9,6 +10,25 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+type inProcessSessionBindingKey struct{}
+
+// WithInProcessSessionBindingPreserve 标记内部进程内传输请求（如嵌入式 Studio 转发）
+// 应沿用外层已校验的 SessionBinding，避免内层 SessionBindingContext 用 127.0.0.1 覆盖。
+func WithInProcessSessionBindingPreserve(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, inProcessSessionBindingKey{}, true)
+}
+
+func isInProcessSessionBindingPreserved(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	v, _ := ctx.Value(inProcessSessionBindingKey{}).(bool)
+	return v
+}
 
 // SessionBindingContext 全局中间件：将请求的客户端 IP 与 User-Agent 注入
 // request context，供 token 签发路径（登录 / 刷新 / OAuth 回调）读取并写入会话绑定，
@@ -19,6 +39,15 @@ func SessionBindingContext(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		forwardedIPSettings := cfg.ForwardedClientIPSettings()
 		ip.SetForwardedIPSettings(c, forwardedIPSettings.TrustForwardedIP, forwardedIPSettings.Headers)
+		if isInProcessSessionBindingPreserved(c.Request.Context()) {
+			if existing := service.SessionBindingFromContext(c.Request.Context()); existing != nil {
+				if existing.UserAgent != "" {
+					c.Request.Header.Set("User-Agent", existing.UserAgent)
+				}
+				c.Next()
+				return
+			}
+		}
 		userAgent := normalizePersistentText(c.Request.UserAgent(), maxPersistentUserAgentBytes)
 		c.Request.Header.Set("User-Agent", userAgent)
 		binding := &service.SessionBinding{

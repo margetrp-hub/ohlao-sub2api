@@ -54,7 +54,7 @@ describe('unified Pearl appearance controls', () => {
     expect(document.querySelectorAll('[data-theme-choice]')).toHaveLength(0)
 
     expect(document.querySelector('.pearl-appearance-popover .pearl-mode-segment')).toBeNull()
-    const densities = Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label="信息密度"] .ui-ap-seg-btn'))
+    const densities = Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label="密度"] .ui-ap-seg-btn'))
     await new DOMWrapper(densities[1]).trigger('click')
     expect(pearlDensity.value).toBe('compact')
   })

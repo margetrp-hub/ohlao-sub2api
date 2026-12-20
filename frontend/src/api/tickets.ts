@@ -167,8 +167,8 @@ export async function listMyTickets(params?: {
   status?: string
   category?: string
   search?: string
-}): Promise<PaginatedResponse<SupportTicket>> {
-  const { data } = await apiClient.get<PaginatedResponse<SupportTicket>>('/tickets', { params })
+}): Promise<PaginatedResponse<SupportTicket> & { summary?: TicketSummary }> {
+  const { data } = await apiClient.get<PaginatedResponse<SupportTicket> & { summary?: TicketSummary }>('/tickets', { params })
   return data
 }
 

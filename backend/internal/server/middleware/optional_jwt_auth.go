@@ -21,7 +21,7 @@ func NewOptionalJWTAuthMiddleware(
 ) OptionalJWTAuthMiddleware {
 	strict := jwtAuth(authService, userService, userService, settingService, auditService)
 	return OptionalJWTAuthMiddleware(func(c *gin.Context) {
-		if strings.TrimSpace(c.GetHeader("Authorization")) == "" {
+		if _, hasPersonalKey := extractPersonalAPIKeyToken(c); !hasPersonalKey && strings.TrimSpace(c.GetHeader("Authorization")) == "" {
 			c.Next()
 			return
 		}

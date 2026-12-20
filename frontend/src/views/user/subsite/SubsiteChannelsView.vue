@@ -348,8 +348,24 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border)]">
-              <tr v-if="!selfOperatedGroups.length">
-                <td colspan="7" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              <template v-if="tabLoading && !selfOperatedGroups.length">
+                <tr v-for="n in 3" :key="n" class="animate-pulse">
+                  <td colspan="7" class="px-4 py-3.5"><div class="h-4 w-full rounded bg-gray-200/70 dark:bg-dark-700" /></td>
+                </tr>
+              </template>
+              <tr v-else-if="!selfOperatedGroups.length">
+                <td colspan="7" class="px-4 py-10 text-center">
+                  <p class="text-sm text-[var(--muted)]">{{ t('subsite.common.empty') }}</p>
+                  <button
+                    v-if="!selfOperatedDisabled && !isReadOnly && !groupQuotaFull"
+                    type="button"
+                    class="btn btn-primary btn-sm mt-3"
+                    @click="openSelfGroupDialog()"
+                  >
+                    <Plus :size="14" />
+                    <span>{{ t('subsite.workspace.selfOperated.createGroupBtn') }}</span>
+                  </button>
+                </td>
               </tr>
               <tr v-for="g in selfOperatedGroups" :key="g.id">
                 <td class="px-4 py-3">
@@ -745,15 +761,38 @@
         </button>
       </template>
     </BaseDialog>
+
+    <ConfirmDialog
+      :show="Boolean(pendingDeleteGroup)"
+      :title="t('subsite.common.delete')"
+      :message="pendingDeleteGroup ? t('subsite.workspace.selfOperated.deleteGroupConfirm', { name: pendingDeleteGroup.name }) : ''"
+      :confirm-text="t('subsite.common.delete')"
+      :cancel-text="t('subsite.common.cancel')"
+      :danger="true"
+      @confirm="confirmRemoveSelfGroup"
+      @cancel="pendingDeleteGroup = null"
+    />
+
+    <ConfirmDialog
+      :show="Boolean(pendingDeleteAccount)"
+      :title="t('subsite.common.delete')"
+      :message="pendingDeleteAccount ? t('subsite.workspace.selfOperated.deleteAccountConfirm', { name: pendingDeleteAccount.name }) : ''"
+      :confirm-text="t('subsite.common.delete')"
+      :cancel-text="t('subsite.common.cancel')"
+      :danger="true"
+      @confirm="confirmRemoveSelfAccount"
+      @cancel="pendingDeleteAccount = null"
+    />
   </SubsiteWorkspaceLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, getCurrentInstance, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import subsiteAdminAPI, {
@@ -774,8 +813,19 @@ const appStore = useAppStore()
 const { overview, selfOperatedOverview, isReadOnly, loadOverview } = useSubsiteWorkspace()
 
 type ChannelsSubTab = 'distribution' | 'selfGroups' | 'selfAccounts'
-const subTab = ref<ChannelsSubTab>('distribution')
+const appInstance = getCurrentInstance()
+function resolveInitialChannelTab(): ChannelsSubTab {
+  const raw =
+    (appInstance?.appContext.config.globalProperties.$route as { query?: Record<string, unknown> } | undefined)?.query?.tab ??
+    (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null)
+  if (raw === 'selfGroups' || raw === 'selfAccounts' || raw === 'distribution') return raw
+  return 'distribution'
+}
+const subTab = ref<ChannelsSubTab>(resolveInitialChannelTab())
+const tabLoading = ref(false)
 const saving = ref(false)
+const pendingDeleteGroup = ref<SubsiteSelfOperatedGroupItem | null>(null)
+const pendingDeleteAccount = ref<SubsiteSelfOperatedAccountItem | null>(null)
 
 // Distribution Groups (L1)
 const ownerGroups = ref<SubsiteGroupConfigView[]>([])
@@ -975,13 +1025,33 @@ function applyBulkPricingToFiltered(): void {
 }
 
 async function toggleAutoFollowMainIncrease(enabled: boolean): Promise<void> {
-  if (isReadOnly.value || autoFollowSaving.value) return
+  if (isReadOnly.value || autoFollowSaving.value || !overview.value) return
+  const prev = Boolean(overview.value.subsite.auto_follow_main_price_increase)
+  // 0ms 乐观切换 + 撤销与失败回滚
+  overview.value.subsite.auto_follow_main_price_increase = enabled
   autoFollowSaving.value = true
   try {
     await subsiteAdminAPI.updateBrand({ auto_follow_main_price_increase: enabled })
-    await loadOverview()
-    appStore.showSuccess(t('subsite.workspace.groups.autoFollowSaved'))
+    if (typeof appStore.showUndoToast === 'function') {
+      appStore.showUndoToast({
+        type: 'success',
+        message: t('subsite.workspace.groups.autoFollowSaved'),
+        duration: 5000,
+        onUndo: async () => {
+          if (overview.value) overview.value.subsite.auto_follow_main_price_increase = prev
+          try {
+            await subsiteAdminAPI.updateBrand({ auto_follow_main_price_increase: prev })
+          } catch (err) {
+            if (overview.value) overview.value.subsite.auto_follow_main_price_increase = enabled
+            appStore.showError(extractApiErrorMessage(err, 'Failed to revert auto-follow setting'))
+          }
+        },
+      })
+    } else {
+      appStore.showSuccess(t('subsite.workspace.groups.autoFollowSaved'))
+    }
   } catch (err) {
+    if (overview.value) overview.value.subsite.auto_follow_main_price_increase = prev
     appStore.showError(extractApiErrorMessage(err, 'Failed to update auto-follow setting'))
   } finally {
     autoFollowSaving.value = false
@@ -1082,6 +1152,18 @@ async function loadSelfAccounts(): Promise<void> {
 
 async function switchSubTab(tab: ChannelsSubTab): Promise<void> {
   subTab.value = tab
+  const globalRouter = appInstance?.appContext.config.globalProperties.$router as
+    | { replace?: (loc: { query: Record<string, string | undefined> }) => Promise<unknown> }
+    | undefined
+  const globalRoute = appInstance?.appContext.config.globalProperties.$route as
+    | { query?: Record<string, unknown> }
+    | undefined
+  if (typeof globalRouter?.replace === 'function') {
+    void globalRouter
+      .replace({ query: { ...((globalRoute?.query as Record<string, string | undefined>) || {}), tab } })
+      .catch(() => undefined)
+  }
+  tabLoading.value = true
   try {
     if (tab === 'distribution') {
       await loadDistributionGroups()
@@ -1092,6 +1174,8 @@ async function switchSubTab(tab: ChannelsSubTab): Promise<void> {
     }
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load channel data'))
+  } finally {
+    tabLoading.value = false
   }
 }
 
@@ -1275,13 +1359,22 @@ async function submitSelfGroup(): Promise<void> {
   }
 }
 
-async function removeSelfGroup(g: SubsiteSelfOperatedGroupItem): Promise<void> {
-  if (!window.confirm(t('subsite.workspace.selfOperated.deleteGroupConfirm', { name: g.name }))) return
+function removeSelfGroup(g: SubsiteSelfOperatedGroupItem): void {
+  pendingDeleteGroup.value = g
+}
+
+async function confirmRemoveSelfGroup(): Promise<void> {
+  const g = pendingDeleteGroup.value
+  if (!g) return
+  pendingDeleteGroup.value = null
+  const prevGroups = [...selfOperatedGroups.value]
+  selfOperatedGroups.value = prevGroups.filter((item) => item.id !== g.id)
   try {
     await subsiteAdminAPI.deleteSelfOperatedGroup(g.id)
     appStore.showSuccess(t('subsite.workspace.selfOperated.groupDeleted'))
-    await Promise.all([loadSelfGroups(), loadOverview()])
+    await loadOverview()
   } catch (err) {
+    selfOperatedGroups.value = prevGroups
     appStore.showError(extractApiErrorMessage(err, 'Failed to delete self-operated group'))
   }
 }
@@ -1421,13 +1514,22 @@ async function submitSelfAccount(): Promise<void> {
   }
 }
 
-async function removeSelfAccount(acc: SubsiteSelfOperatedAccountItem): Promise<void> {
-  if (!window.confirm(t('subsite.workspace.selfOperated.deleteAccountConfirm', { name: acc.name }))) return
+function removeSelfAccount(acc: SubsiteSelfOperatedAccountItem): void {
+  pendingDeleteAccount.value = acc
+}
+
+async function confirmRemoveSelfAccount(): Promise<void> {
+  const acc = pendingDeleteAccount.value
+  if (!acc) return
+  pendingDeleteAccount.value = null
+  const prevAccounts = [...selfOperatedAccounts.value]
+  selfOperatedAccounts.value = prevAccounts.filter((item) => item.id !== acc.id)
   try {
     await subsiteAdminAPI.deleteSelfOperatedAccount(acc.id)
     appStore.showSuccess(t('subsite.workspace.selfOperated.accountDeleted'))
-    await Promise.all([loadSelfAccounts(), loadOverview()])
+    await loadOverview()
   } catch (err) {
+    selfOperatedAccounts.value = prevAccounts
     appStore.showError(extractApiErrorMessage(err, 'Failed to delete self-operated account'))
   }
 }

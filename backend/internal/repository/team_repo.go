@@ -429,6 +429,62 @@ func (r *teamRepository) AddMemberAtomic(ctx context.Context, teamID, userID int
 	if err := tx.QueryRowContext(ctx, `SELECT max_members FROM enterprise_teams WHERE id = $1 FOR UPDATE`, teamID).Scan(&maxMembers); err != nil {
 		return nil, err
 	}
+	var existingStatus string
+	err = tx.QueryRowContext(ctx, `SELECT status FROM enterprise_team_members WHERE team_id = $1 AND user_id = $2 FOR UPDATE`, teamID, userID).Scan(&existingStatus)
+	if err == nil {
+		if existingStatus == service.TeamMemberStatusInvited {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE enterprise_team_members
+				SET status = 'active', joined_at = NOW(), updated_at = NOW()
+				WHERE team_id = $1 AND user_id = $2
+			`, teamID, userID); err != nil {
+				return nil, err
+			}
+			if err := tx.Commit(); err != nil {
+				return nil, err
+			}
+			return r.GetMember(ctx, teamID, userID)
+		}
+		return nil, service.ErrTeamMemberExists
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM enterprise_team_members WHERE team_id = $1`, teamID).Scan(&curCount); err != nil {
+		return nil, err
+	}
+	if curCount >= maxMembers {
+		return nil, service.ErrTeamMemberLimit
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO enterprise_team_members (team_id, user_id, role, status, daily_quota, monthly_quota, note)
+		VALUES ($1, $2, $3, 'active', $4, $5, $6)
+	`, teamID, userID, role, dailyQuota, monthlyQuota, note); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return r.GetMember(ctx, teamID, userID)
+}
+
+func (r *teamRepository) InviteMemberAtomic(ctx context.Context, teamID, userID int64, role string, dailyQuota, monthlyQuota float64, note string) (*service.EnterpriseTeamMember, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := lockUserAndCheckSubsiteConflictTx(ctx, tx, userID); err != nil {
+		return nil, err
+	}
+
+	var maxMembers, curCount int
+	if err := tx.QueryRowContext(ctx, `SELECT max_members FROM enterprise_teams WHERE id = $1 FOR UPDATE`, teamID).Scan(&maxMembers); err != nil {
+		return nil, err
+	}
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM enterprise_team_members WHERE team_id = $1`, teamID).Scan(&curCount); err != nil {
 		return nil, err
 	}
@@ -446,7 +502,7 @@ func (r *teamRepository) AddMemberAtomic(ctx context.Context, teamID, userID int
 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO enterprise_team_members (team_id, user_id, role, status, daily_quota, monthly_quota, note)
-		VALUES ($1, $2, $3, 'active', $4, $5, $6)
+		VALUES ($1, $2, $3, 'invited', $4, $5, $6)
 	`, teamID, userID, role, dailyQuota, monthlyQuota, note); err != nil {
 		return nil, err
 	}
@@ -463,14 +519,17 @@ func (r *teamRepository) UpdateMemberAndSyncKeys(ctx context.Context, teamID, me
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var existingRole string
+	var existingRole, existingStatus string
 	if err := tx.QueryRowContext(ctx, `
-		SELECT role FROM enterprise_team_members WHERE team_id = $1 AND user_id = $2 FOR UPDATE
-	`, teamID, memberUserID).Scan(&existingRole); err != nil {
+		SELECT role, status FROM enterprise_team_members WHERE team_id = $1 AND user_id = $2 FOR UPDATE
+	`, teamID, memberUserID).Scan(&existingRole, &existingStatus); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil, service.ErrTeamNotFound
 		}
 		return nil, nil, err
+	}
+	if existingStatus == service.TeamMemberStatusInvited && status != nil && strings.EqualFold(strings.TrimSpace(*status), service.TeamMemberStatusActive) {
+		return nil, nil, service.ErrTeamForbidden
 	}
 
 	sets := []string{"updated_at = NOW()"}
@@ -697,11 +756,68 @@ func (r *teamRepository) CountMemberKeys(ctx context.Context, teamID, memberUser
 }
 
 func (r *teamRepository) BindTeamKey(ctx context.Context, teamID, memberUserID, apiKeyID int64, keyName string) error {
-	_, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var memberStatus string
+	if err := tx.QueryRowContext(ctx, `
+		SELECT status FROM enterprise_team_members WHERE team_id = $1 AND user_id = $2 FOR UPDATE
+	`, teamID, memberUserID).Scan(&memberStatus); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return service.ErrTeamForbidden
+		}
+		return err
+	}
+	if memberStatus != service.TeamMemberStatusActive {
+		return service.ErrTeamForbidden
+	}
+	var cnt int64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM enterprise_team_keys tk
+		JOIN api_keys k ON k.id = tk.api_key_id
+		WHERE tk.team_id = $1 AND tk.member_user_id = $2 AND k.deleted_at IS NULL
+	`, teamID, memberUserID).Scan(&cnt); err != nil {
+		return err
+	}
+	if cnt >= service.TeamMaxKeysPerMember {
+		return service.ErrTeamKeyLimit
+	}
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO enterprise_team_keys (team_id, member_user_id, api_key_id, key_name)
 		VALUES ($1, $2, $3, $4)
-	`, teamID, memberUserID, apiKeyID, keyName)
-	return err
+	`, teamID, memberUserID, apiKeyID, keyName); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *teamRepository) GetTeamKeyBindingPolicy(ctx context.Context, apiKeyID int64) (*service.TeamKeyBindingPolicy, error) {
+	if apiKeyID <= 0 {
+		return nil, nil
+	}
+	var p service.TeamKeyBindingPolicy
+	var allowed pq.Int64Array
+	err := r.db.QueryRowContext(ctx, `
+		SELECT t.id, t.status, m.status, t.allowed_group_ids
+		FROM enterprise_team_keys tk
+		JOIN enterprise_teams t ON t.id = tk.team_id
+		JOIN enterprise_team_members m ON m.team_id = tk.team_id AND m.user_id = tk.member_user_id
+		WHERE tk.api_key_id = $1
+		LIMIT 1
+	`, apiKeyID).Scan(&p.TeamID, &p.TeamStatus, &p.MemberStatus, &allowed)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if len(allowed) > 0 {
+		p.AllowedGroupIDs = []int64(allowed)
+	}
+	return &p, nil
 }
 
 func (r *teamRepository) GetTeamKeyByID(ctx context.Context, teamID, teamKeyID int64) (*service.EnterpriseTeamKey, error) {
@@ -985,6 +1101,17 @@ func (r *teamRepository) AdminUpdateTeam(ctx context.Context, teamID int64, stat
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	var oldStatus string
+	var oldAllowed pq.Int64Array
+	if err := tx.QueryRowContext(ctx, `
+		SELECT status, allowed_group_ids FROM enterprise_teams WHERE id = $1 FOR UPDATE
+	`, teamID).Scan(&oldStatus, &oldAllowed); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, service.ErrTeamNotFound
+		}
+		return nil, nil, err
+	}
+
 	sets := []string{"updated_at = NOW()"}
 	args := make([]any, 0, 5)
 	idx := 1
@@ -1014,7 +1141,30 @@ func (r *teamRepository) AdminUpdateTeam(ctx context.Context, teamID int64, stat
 		return nil, nil, err
 	}
 
+	finalStatus := oldStatus
+	if status != nil {
+		finalStatus = *status
+	}
+	finalAllowed := []int64(oldAllowed)
+	if allowedGroupIDs != nil {
+		finalAllowed = *allowedGroupIDs
+	}
+
 	var keysToInvalidate []string
+	appendReturnedKeys := func(rows *sql.Rows) error {
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var rawKey string
+			if scanErr := rows.Scan(&rawKey); scanErr != nil {
+				return scanErr
+			}
+			if rawKey != "" {
+				keysToInvalidate = append(keysToInvalidate, rawKey)
+			}
+		}
+		return rows.Err()
+	}
+
 	if status != nil && (*status == service.TeamStatusSuspended || *status == service.TeamStatusClosed) {
 		kRows, err := tx.QueryContext(ctx, `
 			UPDATE api_keys k
@@ -1023,14 +1173,72 @@ func (r *teamRepository) AdminUpdateTeam(ctx context.Context, teamID int64, stat
 			WHERE tk.api_key_id = k.id AND tk.team_id = $1 AND k.deleted_at IS NULL
 			RETURNING k.key
 		`, teamID)
-		if err == nil {
-			for kRows.Next() {
-				var rawKey string
-				if scanErr := kRows.Scan(&rawKey); scanErr == nil && rawKey != "" {
-					keysToInvalidate = append(keysToInvalidate, rawKey)
-				}
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := appendReturnedKeys(kRows); err != nil {
+			return nil, nil, err
+		}
+	} else {
+		if allowedGroupIDs != nil && len(*allowedGroupIDs) > 0 {
+			kRows, err := tx.QueryContext(ctx, `
+				UPDATE api_keys k
+				SET status = 'disabled', updated_at = NOW()
+				FROM enterprise_team_keys tk
+				WHERE tk.api_key_id = k.id
+				  AND tk.team_id = $1
+				  AND k.deleted_at IS NULL
+				  AND k.status = 'active'
+				  AND (k.group_id IS NULL OR NOT (k.group_id = ANY($2)))
+				RETURNING k.key
+			`, teamID, pq.Array(*allowedGroupIDs))
+			if err != nil {
+				return nil, nil, err
 			}
-			_ = kRows.Close()
+			if err := appendReturnedKeys(kRows); err != nil {
+				return nil, nil, err
+			}
+		}
+		if oldStatus == service.TeamStatusSuspended && finalStatus == service.TeamStatusActive {
+			var (
+				kRows *sql.Rows
+				qErr  error
+			)
+			if len(finalAllowed) > 0 {
+				kRows, qErr = tx.QueryContext(ctx, `
+					UPDATE api_keys k
+					SET status = 'active', updated_at = NOW()
+					FROM enterprise_team_keys tk
+					JOIN enterprise_team_members m ON m.team_id = tk.team_id AND m.user_id = tk.member_user_id
+					WHERE tk.api_key_id = k.id
+					  AND tk.team_id = $1
+					  AND m.status = 'active'
+					  AND k.deleted_at IS NULL
+					  AND k.status = 'disabled'
+					  AND k.group_id IS NOT NULL
+					  AND k.group_id = ANY($2)
+					RETURNING k.key
+				`, teamID, pq.Array(finalAllowed))
+			} else {
+				kRows, qErr = tx.QueryContext(ctx, `
+					UPDATE api_keys k
+					SET status = 'active', updated_at = NOW()
+					FROM enterprise_team_keys tk
+					JOIN enterprise_team_members m ON m.team_id = tk.team_id AND m.user_id = tk.member_user_id
+					WHERE tk.api_key_id = k.id
+					  AND tk.team_id = $1
+					  AND m.status = 'active'
+					  AND k.deleted_at IS NULL
+					  AND k.status = 'disabled'
+					RETURNING k.key
+				`, teamID)
+			}
+			if qErr != nil {
+				return nil, nil, qErr
+			}
+			if err := appendReturnedKeys(kRows); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
 	if err := tx.Commit(); err != nil {

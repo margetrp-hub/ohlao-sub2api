@@ -3,7 +3,7 @@
     <a href="#main-content" class="pearl-skip-link">{{ appStore.siteName ? `跳至 ${appStore.siteName} 正文` : '跳至主内容' }}</a>
     <AppSidebar @open-command="openCommandPalette" />
     <div class="pearl-content">
-      <PearlHeader />
+      <PearlHeader @open-command="openCommandPalette" />
       <PearlOfflineBanner />
       <main id="main-content" class="pearl-main" :data-workspace-page="route.name" :data-page-family="pageFamily"><slot /></main>
     </div>

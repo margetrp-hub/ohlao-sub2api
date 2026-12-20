@@ -365,13 +365,13 @@ func (r *subsiteRepository) IssueSubsiteRedeemCodesAtomic(
 
 	var w service.SubsiteWallet
 	if err := tx.QueryRowContext(ctx, `
-		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		FROM subsite_wallets
 		WHERE subsite_id = $1
 		FOR UPDATE
 	`, subsiteID).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		return nil, nil, err
 	}
@@ -412,10 +412,10 @@ func (r *subsiteRepository) IssueSubsiteRedeemCodesAtomic(
 			    total_withdrawn = total_withdrawn + $2,
 			    updated_at = NOW()
 			WHERE subsite_id = $1 AND available_commission >= $2
-			RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+			RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		`, subsiteID, totalCost).Scan(
 			&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-			&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+			&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 		); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, nil, service.ErrSubsiteInsufficientBalance
@@ -515,11 +515,11 @@ func (r *subsiteRepository) RevokeSubsiteRedeemCodeAtomic(
 	}
 	var w service.SubsiteWallet
 	if err := tx.QueryRowContext(ctx, `
-		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		FROM subsite_wallets WHERE subsite_id = $1 FOR UPDATE
 	`, subsiteID).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		return nil, nil, "", err
 	}
@@ -572,10 +572,10 @@ func (r *subsiteRepository) RevokeSubsiteRedeemCodeAtomic(
 				UPDATE subsite_wallets
 				SET debt_balance = $2, updated_at = NOW()
 				WHERE subsite_id = $1
-				RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+				RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 			`, subsiteID, w.DebtBalance).Scan(
 				&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-				&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+				&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 			); err != nil {
 				return nil, nil, "", err
 			}
@@ -597,10 +597,10 @@ func (r *subsiteRepository) RevokeSubsiteRedeemCodeAtomic(
 			    total_withdrawn = GREATEST(0, total_withdrawn - $2),
 			    updated_at = NOW()
 			WHERE subsite_id = $1
-			RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+			RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		`, subsiteID, refundAmt).Scan(
 			&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-			&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+			&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 		); err != nil {
 			return nil, nil, "", err
 		}
@@ -812,16 +812,45 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var ledgerID, subsiteID int64
-	var userID sql.NullInt64
-	var origSpread, reversedAmt float64
-	var origStatus string
+	var subsiteID int64
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, subsite_id, user_id, spread_amount, reversed_amount, status
+		SELECT subsite_id
 		FROM subsite_commission_ledger
 		WHERE source_type = 'invite_rebate' AND source_ref_id = $1
+		LIMIT 1
+	`, fmt.Sprintf("order:%d", orderID)).Scan(&subsiteID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, nil
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+
+	// Canonical lock order: lock subsite_wallets FIRST before locking subsite_commission_ledger.
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO subsite_wallets (subsite_id, updated_at) VALUES ($1, NOW())
+		ON CONFLICT (subsite_id) DO NOTHING
+	`, subsiteID); err != nil {
+		return 0, 0, err
+	}
+	var lockedSubsiteID int64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT subsite_id FROM subsite_wallets WHERE subsite_id = $1 FOR UPDATE
+	`, subsiteID).Scan(&lockedSubsiteID); err != nil {
+		return 0, 0, err
+	}
+
+	var ledgerID int64
+	var userID sql.NullInt64
+	var origSpread, reversedAmt, absorbedAmt float64
+	var origStatus string
+	err = tx.QueryRowContext(ctx, `
+		SELECT id, subsite_id, user_id, spread_amount, reversed_amount, COALESCE(absorbed_amount, 0)::float8, status
+		FROM subsite_commission_ledger
+		WHERE source_type = 'invite_rebate' AND source_ref_id = $1
+		ORDER BY id ASC
 		FOR UPDATE
-	`, fmt.Sprintf("order:%d", orderID)).Scan(&ledgerID, &subsiteID, &userID, &origSpread, &reversedAmt, &origStatus)
+	`, fmt.Sprintf("order:%d", orderID)).Scan(&ledgerID, &subsiteID, &userID, &origSpread, &reversedAmt, &absorbedAmt, &origStatus)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, 0, nil
 	}
@@ -868,7 +897,7 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 		return 0, 0, err
 	}
 	newOrigStatus := origStatus
-	if origStatus == "frozen" && newReversed+1e-9 >= origSpread {
+	if origStatus == "frozen" && newReversed+absorbedAmt+1e-9 >= origSpread {
 		newOrigStatus = "reversed"
 	}
 	if _, err := tx.ExecContext(ctx, `
@@ -881,7 +910,8 @@ func (r *subsiteRepository) ReverseOrderRebateOnRefundAtomic(
 
 	alreadyReversedFrozen := 0.0
 	if origStatus == "frozen" {
-		alreadyReversedFrozen = targetReverse
+		unabsorbed := service.QuantizeUsageBillingAmount(math.Max(0, origSpread-reversedAmt-absorbedAmt))
+		alreadyReversedFrozen = service.QuantizeUsageBillingAmount(math.Min(targetReverse, unabsorbed))
 	}
 	if _, _, _, _, _, err := deductSubsiteWalletCascadeTx(ctx, tx, subsiteID, targetReverse, alreadyReversedFrozen); err != nil {
 		return 0, 0, err
@@ -1012,13 +1042,13 @@ func (r *subsiteRepository) TransferCommissionToSubUserAtomic(
 	// Canonical lock order: lock subsite_wallets BEFORE locking users to prevent deadlocks.
 	var w service.SubsiteWallet
 	if err := tx.QueryRowContext(ctx, `
-		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		FROM subsite_wallets
 		WHERE subsite_id = $1
 		FOR UPDATE
 	`, subsiteID).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, 0, service.ErrSubsiteInsufficientBalance
@@ -1072,10 +1102,10 @@ func (r *subsiteRepository) TransferCommissionToSubUserAtomic(
 		    total_withdrawn = total_withdrawn + $2,
 		    updated_at = NOW()
 		WHERE subsite_id = $1 AND available_commission >= $2
-		RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 	`, subsiteID, amount).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		return nil, 0, err
 	}
@@ -1132,13 +1162,13 @@ func (r *subsiteRepository) TransferBalanceToSubUserAtomic(
 	}
 	var w service.SubsiteWallet
 	if err := tx.QueryRowContext(ctx, `
-		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		FROM subsite_wallets
 		WHERE subsite_id = $1
 		FOR UPDATE
 	`, subsiteID).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		return nil, 0, 0, err
 	}
@@ -1253,13 +1283,13 @@ func (r *subsiteRepository) AdminAdjustSubsiteWalletAtomic(
 
 	var w service.SubsiteWallet
 	if err := tx.QueryRowContext(ctx, `
-		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		FROM subsite_wallets
 		WHERE subsite_id = $1
 		FOR UPDATE
 	`, subsiteID).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, service.ErrSubsiteNotFound
@@ -1312,10 +1342,10 @@ func (r *subsiteRepository) AdminAdjustSubsiteWalletAtomic(
 		    debt_balance = $5,
 		    updated_at = NOW()
 		WHERE subsite_id = $1
-		RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 	`, subsiteID, w.FrozenCommission, w.AvailableCommission, w.TotalEarned, w.DebtBalance).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		return nil, err
 	}

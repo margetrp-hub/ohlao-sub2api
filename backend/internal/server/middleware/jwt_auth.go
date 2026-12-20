@@ -38,7 +38,7 @@ func jwtAuth(
 ) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if personalToken, ok := extractPersonalAPIKeyToken(c); ok {
-			handlePersonalAPIKeyAuth(c, personalToken)
+			handlePersonalAPIKeyAuth(c, personalToken, authService)
 			return
 		}
 
@@ -107,16 +107,7 @@ func jwtAuth(
 		}
 
 		// 站点租户隔离校验：防止跨域名复用 JWT（分站下级访问主站，或主站/他站用户访问分站）
-		if err := authService.ValidateRequestTenant(c.Request.Context(), user); err != nil {
-			if errors.Is(err, service.ErrSubsiteInactive) {
-				AbortWithError(c, 403, "SUBSITE_INACTIVE", "Subsite is not active")
-				return
-			}
-			if errors.Is(err, service.ErrSubsiteAccountMismatch) {
-				AbortWithError(c, 403, "SUBSITE_ACCOUNT_MISMATCH", "Account does not belong to this site")
-				return
-			}
-			AbortWithError(c, 500, "INTERNAL_ERROR", "Failed to validate tenant")
+		if !validateRequestTenantOrAbort(c, authService, user) {
 			return
 		}
 
@@ -133,6 +124,26 @@ func jwtAuth(
 
 		c.Next()
 	}
+}
+
+// validateRequestTenantOrAbort enforces site-domain tenant isolation for authenticated user requests.
+func validateRequestTenantOrAbort(c *gin.Context, authService *service.AuthService, user *service.User) bool {
+	if authService == nil {
+		return true
+	}
+	if err := authService.ValidateRequestTenant(c.Request.Context(), user); err != nil {
+		if errors.Is(err, service.ErrSubsiteInactive) {
+			AbortWithError(c, 403, "SUBSITE_INACTIVE", "Subsite is not active")
+			return false
+		}
+		if errors.Is(err, service.ErrSubsiteAccountMismatch) {
+			AbortWithError(c, 403, "SUBSITE_ACCOUNT_MISMATCH", "Account does not belong to this site")
+			return false
+		}
+		AbortWithError(c, 500, "INTERNAL_ERROR", "Failed to validate tenant")
+		return false
+	}
+	return true
 }
 
 // Deprecated: prefer GetAuthSubjectFromContext in auth_subject.go.

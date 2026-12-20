@@ -574,8 +574,10 @@ func (s *SettingService) getCompiledInboundIPAccessCached(ctx context.Context) *
 		entries, err2 := s.ListUserIPWhitelistEntries(dbCtx)
 		if err1 != nil || err2 != nil {
 			if prior, ok := s.inboundIPAccessCache.Load().(*compiledInboundIPAccess); ok && prior != nil {
-				s.storeInboundIPAccessCache(prior.settings, nil, inboundIPAccessErrorTTL)
-				return prior, nil
+				refreshed := *prior
+				refreshed.expiresAt = time.Now().Add(inboundIPAccessErrorTTL).UnixNano()
+				s.inboundIPAccessCache.Store(&refreshed)
+				return &refreshed, nil
 			}
 			def := *DefaultInboundIPAccessSettings(s.cfg)
 			s.storeInboundIPAccessCache(def, nil, inboundIPAccessErrorTTL)
@@ -1065,7 +1067,7 @@ func (s *SettingService) DeleteUserIPWhitelist(ctx context.Context, userID int64
 		return infraerrors.NotFound("WHITELIST_ENTRY_NOT_FOUND", "未找到对应的白名单记录")
 	}
 
-	if settings.Cloudflare.Enabled && settings.SelfService.SyncWhitelistToCloudflare && removed.CFRuleID != "" {
+	if settings.Cloudflare.Enabled && settings.SelfService.SyncWhitelistToCloudflare && shouldDeleteUserWhitelistCFRule(settings, kept, removed.IP, removed.CFRuleID) {
 		deletedIDs := []string{removed.CFRuleID}
 		_, _, res := syncInboundIPAccessWithCloudflare(ctx, s.cloudflareSyncClient, settings, kept, "push", deletedIDs)
 		settings.Cloudflare.LastSyncedAt = res.SyncedAt
@@ -1124,10 +1126,12 @@ func (s *SettingService) ReviewUserIPWhitelistEntry(ctx context.Context, adminUs
 
 	switch act {
 	case "delete":
-		if entries[targetIdx].CFRuleID != "" {
-			deletedRuleIDs = append(deletedRuleIDs, entries[targetIdx].CFRuleID)
-		}
+		removedIP := entries[targetIdx].IP
+		removedRuleID := entries[targetIdx].CFRuleID
 		entries = append(entries[:targetIdx], entries[targetIdx+1:]...)
+		if shouldDeleteUserWhitelistCFRule(settings, entries, removedIP, removedRuleID) {
+			deletedRuleIDs = append(deletedRuleIDs, removedRuleID)
+		}
 	case "approve":
 		entries[targetIdx].Status = UserIPWhitelistStatusApproved
 		entries[targetIdx].AutoApproved = false
@@ -1137,14 +1141,16 @@ func (s *SettingService) ReviewUserIPWhitelistEntry(ctx context.Context, adminUs
 		copyE := entries[targetIdx]
 		resultEntry = &copyE
 	default:
-		if entries[targetIdx].CFRuleID != "" {
-			deletedRuleIDs = append(deletedRuleIDs, entries[targetIdx].CFRuleID)
-			entries[targetIdx].CFRuleID = ""
-		}
+		removedIP := entries[targetIdx].IP
+		removedRuleID := entries[targetIdx].CFRuleID
+		entries[targetIdx].CFRuleID = ""
 		entries[targetIdx].Status = UserIPWhitelistStatusRejected
 		entries[targetIdx].RejectReason = sanitizeCFNotes(rejectReason)
 		entries[targetIdx].ReviewedAt = nowStr
 		entries[targetIdx].ReviewedBy = adminUserID
+		if shouldDeleteUserWhitelistCFRule(settings, entries, removedIP, removedRuleID) {
+			deletedRuleIDs = append(deletedRuleIDs, removedRuleID)
+		}
 		copyE := entries[targetIdx]
 		resultEntry = &copyE
 	}
@@ -1170,4 +1176,34 @@ func (s *SettingService) ReviewUserIPWhitelistEntry(ctx context.Context, adminUs
 	}
 	s.storeInboundIPAccessCache(*settings, entries, inboundIPAccessCacheTTL)
 	return resultEntry, nil
+}
+
+// shouldDeleteUserWhitelistCFRule 仅当被移除条目的 CF Rule ID 非空，且该归一化 IP 不再属于
+// 管理员 TrustedIPs 且无任何其他已批准用户条目共享该 IP 或同一 CF Rule ID 时才允许删除 CF 规则。
+func shouldDeleteUserWhitelistCFRule(settings *InboundIPAccessSettings, remaining []UserIPWhitelistEntry, removedIP, cfRuleID string) bool {
+	if strings.TrimSpace(cfRuleID) == "" {
+		return false
+	}
+	normRemoved, normErr := validateInboundRuleTarget(removedIP, false)
+	if settings != nil && normErr == nil {
+		for _, trusted := range settings.TrustedIPs {
+			if normTrusted, err := validateInboundRuleTarget(trusted, true); err == nil && normTrusted == normRemoved {
+				return false
+			}
+		}
+	}
+	for _, e := range remaining {
+		if e.Status != UserIPWhitelistStatusApproved {
+			continue
+		}
+		if e.CFRuleID != "" && e.CFRuleID == cfRuleID {
+			return false
+		}
+		if normErr == nil {
+			if normEntry, err := validateInboundRuleTarget(e.IP, false); err == nil && normEntry == normRemoved {
+				return false
+			}
+		}
+	}
+	return true
 }

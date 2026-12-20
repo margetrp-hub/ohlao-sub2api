@@ -70,8 +70,20 @@
           </svg>
           <div class="wallet-heading"><span class="wallet-icon" data-pearl-glint="icon" aria-hidden="true"><Wallet :size="18" :stroke-width="1.6" /></span><span>{{ t('dashboard.balance') }}</span><PearlLiveBars :bars="4" tone="wallet" speed="calm" /><small>USD</small></div>
           <p class="wallet-value"><span>$</span><b class="wallet-number"><PearlAnimatedNumber :value="user?.balance ?? NaN" :precision="2" :duration="560" /></b></p>
-          <dl v-if="user?.frozen_balance != null" class="wallet-frozen"><dt><Clock3 :size="13" />{{ isZh ? '冻结金额' : 'Frozen' }}</dt><dd>${{ user.frozen_balance.toFixed(2) }}</dd></dl>
-          <RouterLink to="/purchase" class="wallet-action" data-pearl-action="primary" data-pearl-glint="action"><span class="wallet-action-label">{{ t('dashboard.redeemCode') }}</span><ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+          <dl v-if="(user?.frozen_balance ?? 0) > 0" class="wallet-frozen">
+            <dt class="inline-flex items-center gap-1">
+              <Clock3 :size="13" />
+              <span>{{ isZh ? '冻结金额' : 'Frozen' }}</span>
+              <PearlHint
+                align="right"
+                :title="isZh ? '冻结金额说明' : 'Frozen balance'"
+                :text="isZh ? '正在进行的请求预占或待结算任务锁定金额，完成后自动释放回可用余额。' : 'Temporarily reserved by in-flight requests or pending jobs; released back automatically upon completion.'"
+                :label="isZh ? '查看冻结金额说明' : 'Explain frozen balance'"
+              />
+            </dt>
+            <dd>${{ (user?.frozen_balance ?? 0).toFixed(2) }}</dd>
+          </dl>
+          <RouterLink :to="walletAction.to" class="wallet-action" data-pearl-action="primary" data-pearl-glint="action"><span class="wallet-action-label">{{ walletAction.label }}</span><ArrowRight :size="15" aria-hidden="true" /></RouterLink>
         </section>
         <section v-if="!authStore.isSimpleMode && bonusWallets.length" class="account-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ isZh ? '分站赠金钱包' : 'Subsite Bonus Wallets' }}</h2><Wallet :size="15" /></div>
@@ -225,6 +237,12 @@ async function copyBaseUrl() {
   }
 }
 const plazaEnabled = computed(() => appStore.cachedPublicSettings?.model_plaza_enabled !== false)
+const paymentEnabled = computed(() => appStore.cachedPublicSettings?.payment_enabled !== false)
+const walletAction = computed(() =>
+  paymentEnabled.value
+    ? { to: '/purchase', label: isZh.value ? '充值余额' : 'Top Up Balance' }
+    : { to: '/redeem', label: t('dashboard.redeemCode') },
+)
 const availableChannelsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.availableChannels))
 const channelMonitorEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.channelMonitor))
 const gameEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.game) && !appStore.isSubsite)

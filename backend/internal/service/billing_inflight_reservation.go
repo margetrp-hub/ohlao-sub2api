@@ -619,7 +619,18 @@ func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey) (text, 
 	if apiKey != nil && apiKey.GroupID != nil && apiKey.Group != nil {
 		rate = apiKey.Group.RateMultiplier
 		if apiKey.User != nil {
-			if d.subsite != nil && !apiKey.Group.IsSelfOperated() {
+			if frozen, ok := requestGroupPricingFor(ctx, apiKey.User.ID, *apiKey.GroupID); ok {
+				rate = frozen.BaseMultiplier
+				if !apiKey.Group.IsSelfOperated() {
+					if frozen.SubsiteBilling != nil {
+						isSubsiteDist = true
+					} else if d.subsite != nil {
+						if _, _, isSub := d.subsite.ResolveUserEffectiveGroupRate(ctx, apiKey.User.ID, *apiKey.GroupID, rate); isSub {
+							isSubsiteDist = true
+						}
+					}
+				}
+			} else if d.subsite != nil && !apiKey.Group.IsSelfOperated() {
 				if subRate, _, isSub := d.subsite.ResolveUserEffectiveGroupRate(ctx, apiKey.User.ID, *apiKey.GroupID, rate); isSub {
 					rate = subRate
 					isSubsiteDist = true

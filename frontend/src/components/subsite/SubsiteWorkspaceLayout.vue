@@ -16,8 +16,18 @@
         </div>
       </template>
 
-      <div v-if="loading && !overview && !notOwner" class="flex justify-center py-14" role="status">
-        <span class="h-7 w-7 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+      <div v-if="loading && !overview && !notOwner" class="space-y-4" role="status" :aria-label="t('subsite.common.loading')">
+        <div class="pearl-workspace-kpis">
+          <div v-for="n in 4" :key="n" class="pearl-account-surface space-y-2.5 p-5 animate-pulse">
+            <div class="h-3 w-20 rounded bg-gray-200/80 dark:bg-dark-700" />
+            <div class="h-6 w-28 rounded bg-gray-200/80 dark:bg-dark-700" />
+            <div class="h-3 w-24 rounded bg-gray-200/60 dark:bg-dark-700/70" />
+          </div>
+        </div>
+        <div class="pearl-account-surface space-y-3 p-5 animate-pulse">
+          <div class="h-4 w-44 rounded bg-gray-200/80 dark:bg-dark-700" />
+          <div class="h-24 w-full rounded-xl bg-gray-200/60 dark:bg-dark-700/60" />
+        </div>
       </div>
 
       <!-- Not Owner Empty State -->
@@ -100,7 +110,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { Globe, RefreshCw } from '@lucide/vue'
@@ -124,6 +134,22 @@ const appStore = useAppStore()
 const { loading, notOwner, overview, subsiteStatusLabel } = useSubsiteWorkspace()
 
 const currentPath = computed(() => route?.path || '/subsite-admin/overview')
+
+function onSubsiteSoftRefresh(event: Event) {
+  if (event.type === 'pearl:intent' && (event as CustomEvent<{ action?: string }>).detail?.action !== 'refresh') return
+  event.preventDefault()
+  emit('refresh')
+}
+
+onMounted(() => {
+  window.addEventListener('pearl:refresh', onSubsiteSoftRefresh)
+  window.addEventListener('pearl:intent', onSubsiteSoftRefresh)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pearl:refresh', onSubsiteSoftRefresh)
+  window.removeEventListener('pearl:intent', onSubsiteSoftRefresh)
+})
 
 const navItems = computed(() => [
   { to: '/subsite-admin/overview', label: t('nav.subsiteOverview') },

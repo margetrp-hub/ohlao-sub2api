@@ -8,17 +8,19 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
-// consumeFrozenCommissionLedgerTx marks up to `amount` of currently frozen commission ledger rows
-// as settled (without mutating reversed_amount) when fully absorbed by cross-user clawbacks or
-// admin frozen debits. This guarantees two invariants simultaneously:
+// consumeFrozenCommissionLedgerTx records absorbed_amount up to `amount` on currently frozen
+// commission ledger rows (and transitions fully absorbed rows to 'settled' without mutating
+// reversed_amount) during cross-user clawbacks or admin frozen debits. This guarantees three invariants:
 //  1. Later ThawDueCommissionsAtomic / ForceThawCommissionsAtomic runs never resurrect clawed-back
-//     or admin-debited frozen funds (partially covered rows stay protected by the wallet-cap guard).
+//     or admin-debited frozen funds, AND partially absorbed rows thaw their exact remaining net amount
+//     without stranding remaining frozen_commission or letting newer T+7 rows thaw prematurely.
 //  2. The original user's un-reversed spread (`spread_amount > reversed_amount`) remains intact so
 //     if that user later triggers their own force-refund, full clawback/debt recovery still applies.
 func consumeFrozenCommissionLedgerTx(
@@ -35,13 +37,14 @@ func consumeFrozenCommissionLedgerTx(
 		id          int64
 		spread      float64
 		reversedAmt float64
+		absorbedAmt float64
 	}
 	rows, err := tx.QueryContext(ctx, `
-		SELECT id, spread_amount::float8, reversed_amount::float8
+		SELECT id, spread_amount::float8, reversed_amount::float8, COALESCE(absorbed_amount, 0)::float8
 		FROM subsite_commission_ledger
 		WHERE subsite_id = $1
 		  AND status = 'frozen'
-		  AND spread_amount > reversed_amount
+		  AND spread_amount > reversed_amount + COALESCE(absorbed_amount, 0)
 		ORDER BY created_at ASC, id ASC
 		FOR UPDATE
 	`, subsiteID)
@@ -51,7 +54,7 @@ func consumeFrozenCommissionLedgerTx(
 	var list []frozenRow
 	for rows.Next() {
 		var r frozenRow
-		if scanErr := rows.Scan(&r.id, &r.spread, &r.reversedAmt); scanErr != nil {
+		if scanErr := rows.Scan(&r.id, &r.spread, &r.reversedAmt, &r.absorbedAmt); scanErr != nil {
 			_ = rows.Close()
 			return 0, scanErr
 		}
@@ -67,7 +70,7 @@ func consumeFrozenCommissionLedgerTx(
 		if rem <= 1e-9 {
 			break
 		}
-		avail := service.QuantizeUsageBillingAmount(math.Max(0, r.spread-r.reversedAmt))
+		avail := service.QuantizeUsageBillingAmount(math.Max(0, r.spread-r.reversedAmt-r.absorbedAmt))
 		if avail <= 1e-9 {
 			continue
 		}
@@ -75,16 +78,24 @@ func consumeFrozenCommissionLedgerTx(
 		if take <= 0 {
 			continue
 		}
-		// Only transition rows fully absorbed by the cross-user/admin debit to 'settled' so they
-		// cannot thaw later; never increment reversed_amount on another user's ledger row.
-		// Partially absorbed rows remain 'frozen' and are bounded by subsite_wallets.frozen_commission
-		// during thaw.
+		newAbsorbed := service.QuantizeUsageBillingAmount(r.absorbedAmt + take)
+		// Never increment reversed_amount on another user's ledger row.
+		// Fully absorbed rows transition to 'settled'; partially absorbed rows persist absorbed_amount
+		// so thawCommissionsAtomic thaws exactly GREATEST(0, spread - reversed - absorbed).
 		if take+1e-9 >= avail {
 			if _, err := tx.ExecContext(ctx, `
 				UPDATE subsite_commission_ledger
-				SET status = 'settled', thawed_at = COALESCE(thawed_at, NOW())
+				SET absorbed_amount = $2, status = 'settled', thawed_at = COALESCE(thawed_at, NOW())
 				WHERE id = $1
-			`, r.id); err != nil {
+			`, r.id, newAbsorbed); err != nil {
+				return consumed, err
+			}
+		} else {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE subsite_commission_ledger
+				SET absorbed_amount = $2
+				WHERE id = $1
+			`, r.id, newAbsorbed); err != nil {
 				return consumed, err
 			}
 		}
@@ -219,17 +230,33 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 	res := &service.SubsiteOrderRefundReversalResult{SubsiteID: sid}
 	var alreadyReversedFrozen float64
 
+	// Canonical lock order: lock subsite_wallets FIRST before locking any subsite_commission_ledger
+	// rows to avoid AB-BA deadlocks with thawCommissionsAtomic and wallet adjustment transactions.
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO subsite_wallets (subsite_id, updated_at) VALUES ($1, NOW())
+		ON CONFLICT (subsite_id) DO NOTHING
+	`, sid); err != nil {
+		return nil, err
+	}
+	var lockedWalletSubsiteID int64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT subsite_id FROM subsite_wallets WHERE subsite_id = $1 FOR UPDATE
+	`, sid).Scan(&lockedWalletSubsiteID); err != nil {
+		return nil, err
+	}
+
 	// Step 1: Reverse invite_rebate proportionally to cumulative refunded amount
 	var rebateLedgerID int64
 	var rebateUserID sql.NullInt64
-	var origSpread, reversedAmt float64
+	var origSpread, reversedAmt, rebateAbsorbedAmt float64
 	var origStatus string
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, user_id, spread_amount, reversed_amount, status
+		SELECT id, user_id, spread_amount, reversed_amount, COALESCE(absorbed_amount, 0)::float8, status
 		FROM subsite_commission_ledger
 		WHERE source_type = 'invite_rebate' AND source_ref_id = $1
+		ORDER BY id ASC
 		FOR UPDATE
-	`, fmt.Sprintf("order:%d", input.OrderID)).Scan(&rebateLedgerID, &rebateUserID, &origSpread, &reversedAmt, &origStatus)
+	`, fmt.Sprintf("order:%d", input.OrderID)).Scan(&rebateLedgerID, &rebateUserID, &origSpread, &reversedAmt, &rebateAbsorbedAmt, &origStatus)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -259,7 +286,7 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 				}
 				if insErr == nil {
 					newOrigStatus := origStatus
-					if origStatus == "frozen" && newReversed+1e-9 >= origSpread {
+					if origStatus == "frozen" && newReversed+rebateAbsorbedAmt+1e-9 >= origSpread {
 						newOrigStatus = "reversed"
 					}
 					if _, err := tx.ExecContext(ctx, `
@@ -271,7 +298,8 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 					}
 					res.RebateReversed = targetDelta
 					if origStatus == "frozen" {
-						alreadyReversedFrozen = service.QuantizeUsageBillingAmount(alreadyReversedFrozen + targetDelta)
+						unabsorbed := service.QuantizeUsageBillingAmount(math.Max(0, origSpread-reversedAmt-rebateAbsorbedAmt))
+						alreadyReversedFrozen = service.QuantizeUsageBillingAmount(alreadyReversedFrozen + math.Min(targetDelta, unabsorbed))
 					}
 				}
 			}
@@ -293,25 +321,27 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 			WHERE source_type = 'refund_reversal' AND source_ref_id = $1
 		`, usageRevRef).Scan(&existingRev)
 		if errors.Is(checkErr, sql.ErrNoRows) {
-			// Scan all un-reversed usage & self-operated commissions for this user on this subsite
-			// in reverse chronological order (no OrderPaidAt cutoff, closing the multi-order pre-consume bypass).
+			// Lock all un-reversed usage & self-operated commissions in deterministic id ASC order
+			// (matching thaw/consume lock order), then process in reverse chronological order.
 			type ledgerRow struct {
 				id           int64
 				sourceType   string
 				billedAmount float64
 				spreadAmount float64
 				reversedAmt  float64
+				absorbedAmt  float64
 				status       string
+				createdAt    time.Time
 			}
 			rows, qErr := tx.QueryContext(ctx, `
-				SELECT id, source_type, billed_amount::float8, spread_amount::float8, reversed_amount::float8, status
+				SELECT id, source_type, billed_amount::float8, spread_amount::float8, reversed_amount::float8, COALESCE(absorbed_amount, 0)::float8, status, created_at
 				FROM subsite_commission_ledger
 				WHERE subsite_id = $1
 				  AND user_id = $2
 				  AND source_type IN ('usage', 'batch_image', 'ws', 'tool', 'self_operated_usage')
 				  AND spread_amount > reversed_amount
 				  AND billed_amount > 0
-				ORDER BY created_at DESC, id DESC
+				ORDER BY id ASC
 				FOR UPDATE
 			`, sid, input.UserID)
 			if qErr != nil {
@@ -320,13 +350,22 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 			var candidates []ledgerRow
 			for rows.Next() {
 				var lr ledgerRow
-				if err := rows.Scan(&lr.id, &lr.sourceType, &lr.billedAmount, &lr.spreadAmount, &lr.reversedAmt, &lr.status); err != nil {
+				if err := rows.Scan(&lr.id, &lr.sourceType, &lr.billedAmount, &lr.spreadAmount, &lr.reversedAmt, &lr.absorbedAmt, &lr.status, &lr.createdAt); err != nil {
 					_ = rows.Close()
 					return nil, err
 				}
 				candidates = append(candidates, lr)
 			}
 			_ = rows.Close()
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
+			sort.Slice(candidates, func(i, j int) bool {
+				if !candidates[i].createdAt.Equal(candidates[j].createdAt) {
+					return candidates[i].createdAt.After(candidates[j].createdAt)
+				}
+				return candidates[i].id > candidates[j].id
+			})
 
 			remCover := uncollected
 			var spreadRevTotal, selfOpRevTotal float64
@@ -358,7 +397,7 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 				}
 				newRev := service.QuantizeUsageBillingAmount(c.reversedAmt + revThis)
 				newSt := c.status
-				if c.status == "frozen" && newRev+1e-9 >= c.spreadAmount {
+				if c.status == "frozen" && newRev+c.absorbedAmt+1e-9 >= c.spreadAmount {
 					newSt = "reversed"
 				}
 				if _, err := tx.ExecContext(ctx, `
@@ -374,7 +413,8 @@ func (r *subsiteRepository) ReverseOrderRefundCascadeAtomic(
 					spreadRevTotal = service.QuantizeUsageBillingAmount(spreadRevTotal + revThis)
 				}
 				if c.status == "frozen" {
-					alreadyReversedFrozen = service.QuantizeUsageBillingAmount(alreadyReversedFrozen + revThis)
+					unabsorbed := service.QuantizeUsageBillingAmount(math.Max(0, c.spreadAmount-c.reversedAmt-c.absorbedAmt))
+					alreadyReversedFrozen = service.QuantizeUsageBillingAmount(alreadyReversedFrozen + math.Min(revThis, unabsorbed))
 				}
 			}
 
@@ -664,11 +704,11 @@ func (r *subsiteRepository) ReclaimSubsiteUserBalanceAtomic(
 	}
 	var w service.SubsiteWallet
 	if err := tx.QueryRowContext(ctx, `
-		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		FROM subsite_wallets WHERE subsite_id = $1 FOR UPDATE
 	`, subsiteID).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		return nil, err
 	}
@@ -756,10 +796,10 @@ func (r *subsiteRepository) ReclaimSubsiteUserBalanceAtomic(
 			    debt_balance = $4,
 			    updated_at = NOW()
 			WHERE subsite_id = $1
-			RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+			RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		`, subsiteID, w.AvailableCommission, w.TotalWithdrawn, w.DebtBalance).Scan(
 			&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-			&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+			&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

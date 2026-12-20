@@ -92,6 +92,8 @@ export function useStudioAuthAndProviders({
   const [modelSyncError, setModelSyncError] = useState(null);
   const [usageSummary, setUsageSummary] = useState('');
   const [embeddedAuthStatus, setEmbeddedAuthStatus] = useState(() => (authorizingOnEntry ? 'pending' : 'idle'));
+  const embeddedAuthStatusRef = useRef(embeddedAuthStatus);
+  embeddedAuthStatusRef.current = embeddedAuthStatus;
   const lastModelSyncAtRef = useRef(0);
   const modelsStatusRef = useRef(modelsStatus);
   modelsStatusRef.current = modelsStatus;
@@ -483,8 +485,11 @@ export function useStudioAuthAndProviders({
   syncProviderModelsRef.current = syncProviderModels;
 
   useEffect(() => {
-    hydrateSession({ keepExisting: true });
+    if (embeddedAuthStatusRef.current !== 'pending') {
+      hydrateSession({ keepExisting: true });
+    }
     const sync = (event) => {
+      if (embeddedAuthStatusRef.current === 'pending') return;
       hydrateSession({ keepExisting: true });
       if (event?.type === 'visibilitychange' && document.visibilityState !== 'visible') return;
       const stale = Date.now() - lastModelSyncAtRef.current >= 15000;

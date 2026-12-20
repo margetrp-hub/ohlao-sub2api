@@ -69,8 +69,15 @@
               <span v-for="offer in card.offers.slice(0, 3)" :key="offer.key" class="quick-match-tag">{{ offer.group.name }} · {{ offer.rate }}×</span>
             </div>
             <div class="quick-match-actions">
+              <button
+                v-if="card.offers.length"
+                type="button"
+                class="quick-match-btn is-primary"
+                :disabled="loading || error"
+                @click="connectOffer(card.offers[0])"
+              >立即接入</button>
               <button type="button" class="quick-match-btn" @click="addComparison(card)">加入比价</button>
-              <button type="button" class="quick-match-btn is-primary" @click="openDetails(card, $event)">查看详情</button>
+              <button type="button" class="quick-match-btn" @click="openDetails(card, $event)">查看详情</button>
             </div>
           </article>
         </div>
@@ -95,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { ArrowLeft, ArrowUpRight, ChevronRight, Layers3, RotateCw, Search, X } from '@lucide/vue'
@@ -109,6 +116,7 @@ import PlazaModelCard from '@/components/modelPlaza/PlazaModelCard.vue'
 import { aggregateModelCards, type ModelCard, type ModelOffer } from '@/components/modelPlaza/modelCards'
 import PearlModelComparison, { type ModelComparisonEntry } from './PearlModelComparison.vue'
 import PearlHint from '@/ui/pearl/components/primitives/PearlHint.vue'
+import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import type { ModelPlazaResponse } from '@/api/modelPlaza'
 import type { GroupPlatform } from '@/types'
@@ -118,14 +126,29 @@ import { platformMeta } from '@/ui/pearl/lib/platforms'
 const props = defineProps<{ response: ModelPlazaResponse | null; loading: boolean; error?: boolean; embedded?: boolean; journey?: boolean }>()
 defineEmits<{ retry: [] }>()
 const { t } = useI18n()
+const appStore = useAppStore()
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
 watch(() => route.query.q, value => {
-  if (typeof value === 'string') search.value = value
+  if (typeof value === 'string' && value !== search.value) search.value = value
+  else if (value === undefined && search.value && route.query.platform === undefined) search.value = ''
 })
-const selectedKey = ref<string | null>(null)
+const selectedKey = ref<string | null>(typeof route.query.platform === 'string' ? route.query.platform : null)
+watch(() => route.query.platform, value => {
+  const next = typeof value === 'string' && value.trim() ? value.trim() : null
+  if (next !== selectedKey.value) selectedKey.value = next
+})
+function syncPlazaQuery(updates: Record<string, string | undefined>) {
+  if (typeof router.replace !== 'function') return
+  const nextQuery: Record<string, unknown> = { ...route.query }
+  for (const [k, v] of Object.entries(updates)) {
+    if (v) nextQuery[k] = v
+    else delete nextQuery[k]
+  }
+  void router.replace({ query: nextQuery as Record<string, string> }).catch(() => undefined)
+}
 const backButton = ref<HTMLButtonElement | null>(null)
 const platformButtons = ref<HTMLButtonElement[]>([])
 const plazaRoot = ref<HTMLElement | null>(null)
@@ -159,18 +182,43 @@ function previewModels(platform: (typeof allPlatforms.value)[number]): string[] 
     .slice(0, 3)
     .map(item => item.name)
 }
-watch(allPlatforms, list => { if (!list.some(platform => platform.key === selectedKey.value)) selectedKey.value = null })
+watch(allPlatforms, list => {
+  if (list.length > 0 && selectedKey.value && !list.some(platform => platform.key === selectedKey.value)) {
+    selectedKey.value = null
+  }
+})
 async function openPlatform(key: string, focusBack = true) {
   selectedKey.value = key
+  syncPlazaQuery({ platform: key })
   await nextTick()
   if (focusBack) backButton.value?.focus({ preventScroll: true })
 }
 async function backToPlatforms() {
   const previousKey = selectedKey.value
   selectedKey.value = null
+  syncPlazaQuery({ platform: undefined })
   await nextTick()
   platformButtons.value.find(button => button.dataset.platform === previousKey)?.focus({ preventScroll: true })
 }
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return Boolean(target.closest('[contenteditable="true"], [role="textbox"], [role="combobox"]'))
+}
+function onPlazaShortcut(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
+  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+  if (event.key !== '/' || isEditableElement(event.target)) return
+  const input = (plazaRoot.value || document).querySelector<HTMLInputElement>('input[data-search-input], input[type="search"]')
+  if (!input || input.disabled) return
+  event.preventDefault()
+  input.focus({ preventScroll: false })
+  input.select()
+}
+onMounted(() => window.addEventListener('keydown', onPlazaShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', onPlazaShortcut))
 
 // Selection is independent of platform/filter navigation. Prices always resolve from the current API response.
 const comparisonSelections = ref<Omit<ModelComparisonEntry, 'offer'>[]>([])
@@ -211,7 +259,16 @@ async function removeComparison(key: string) {
   else pageTitle.value?.focus({ preventScroll: true })
 }
 async function clearComparison() {
+  const previous = [...comparisonSelections.value]
   comparisonSelections.value = []
+  if (previous.length > 0 && typeof appStore.showUndoToast === 'function') {
+    appStore.showUndoToast({
+      message: `已清空 ${previous.length} 项比价模型`,
+      onUndo: () => {
+        comparisonSelections.value = previous
+      },
+    })
+  }
   await nextTick()
   pageTitle.value?.focus({ preventScroll: true })
 }

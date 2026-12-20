@@ -44,14 +44,17 @@ onBeforeUnmount(() => {
               <p v-if="toast.title" class="pearl-toast-title">{{ toast.title }}</p>
               <p class="pearl-toast-message">{{ toast.message }}</p>
             </div>
-            <button
-              v-if="toast.action"
-              type="button"
-              class="pearl-toast-action"
-              @click="appStore.triggerToastAction(toast.id)"
-            >
-              {{ toast.action.label }}
-            </button>
+            <div v-if="toast.actions?.length || toast.action" class="pearl-toast-actions">
+              <button
+                v-for="(act, idx) in (toast.actions?.length ? toast.actions : toast.action ? [toast.action] : [])"
+                :key="`${toast.id}-act-${idx}`"
+                type="button"
+                class="pearl-toast-action"
+                @click="appStore.triggerToastAction(toast.id, idx)"
+              >
+                {{ act.label }}
+              </button>
+            </div>
             <button type="button" class="pearl-toast-close" :aria-label="t('common.close')" @click="appStore.hideToast(toast.id)"><X :size="14" aria-hidden="true" /></button>
           </div>
           <div v-if="toast.duration" class="pearl-toast-progress-track" aria-hidden="true">
@@ -71,6 +74,7 @@ onBeforeUnmount(() => {
 .pearl-toast-body{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:11px 11px 11px 15px}
 .pearl-toast-icon{display:flex;align-items:center;justify-content:center;flex:none;width:16px;height:21px;color:var(--toast-color)}.pearl-toast-icon svg{stroke-width:1.7}
 .pearl-toast-copy{flex:1;min-width:0;padding-top:1px}.pearl-toast-copy p{margin:0;font-size:13px;line-height:20px;overflow-wrap:anywhere}.pearl-toast-title{font-weight:550}.pearl-toast-title+.pearl-toast-message{margin-top:3px;color:var(--muted,#65737c)}
+.pearl-toast-actions{display:flex;align-items:center;gap:6px;flex:none;align-self:center;flex-wrap:wrap}
 .pearl-toast-action{flex:none;align-self:center;min-height:28px;padding:0 10px;border:1px solid color-mix(in srgb,var(--toast-color) 32%,var(--border,#dce5e9));border-radius:7px;background:color-mix(in srgb,var(--toast-color) 10%,var(--surface,#fff));color:var(--toast-color);font-size:12.5px;font-weight:580;white-space:nowrap;cursor:pointer;transition:background-color 120ms,border-color 120ms,transform 100ms}
 .pearl-toast-action:hover{background:color-mix(in srgb,var(--toast-color) 18%,var(--surface,#fff));border-color:color-mix(in srgb,var(--toast-color) 55%,var(--border,#dce5e9))}
 .pearl-toast-action:active{transform:scale(.97)}

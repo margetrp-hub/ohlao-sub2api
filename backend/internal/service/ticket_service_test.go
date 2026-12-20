@@ -32,6 +32,7 @@ type stubTicketRepo struct {
 	adminEmails    []string
 	userEmails     map[int64]string
 	userBalances   map[int64]float64
+	ownedOrderNos  map[int64]map[string]bool
 }
 
 func newStubTicketRepo() *stubTicketRepo {
@@ -52,7 +53,8 @@ func newStubTicketRepo() *stubTicketRepo {
 			100: "mainuser@example.com",
 			200: "subuser@example.com",
 		},
-		userBalances: make(map[int64]float64),
+		userBalances:  make(map[int64]float64),
+		ownedOrderNos: make(map[int64]map[string]bool),
 	}
 }
 
@@ -246,14 +248,18 @@ func (r *stubTicketRepo) AddReplyAtomic(_ context.Context, input TicketReplyInpu
 		att.TicketID = &tid
 		att.MessageID = &mid
 		att.IsInternalNote = input.IsInternalNote
+		att.MessageSenderRole = input.SenderRole
 		msg.Attachments = append(msg.Attachments, *att)
 	}
 	oldStatus := t.Status
 	t.Messages = append(t.Messages, msg)
 	if input.NextStatus != "" {
 		t.Status = input.NextStatus
+		if input.NextStatus == TicketStatusResolved && t.ResolvedAt == nil {
+			t.ResolvedAt = &now
+		}
 	}
-	if t.Category == TicketCategoryInvoice && oldStatus != TicketStatusResolved && input.NextStatus == TicketStatusClosed && t.Invoice != nil {
+	if t.Category == TicketCategoryInvoice && oldStatus != TicketStatusResolved && t.ResolvedAt == nil && input.NextStatus == TicketStatusClosed && t.Invoice != nil {
 		for _, oid := range t.Invoice.OrderIDs {
 			delete(r.invoicedOrders, oid)
 		}
@@ -281,11 +287,15 @@ func (r *stubTicketRepo) UpdateTicketStatusOrPriority(_ context.Context, id int6
 	oldStatus := t.Status
 	if status != nil {
 		t.Status = *status
+		if *status == TicketStatusResolved && t.ResolvedAt == nil {
+			now := time.Now().UTC()
+			t.ResolvedAt = &now
+		}
 	}
 	if priority != nil {
 		t.Priority = *priority
 	}
-	if t.Category == TicketCategoryInvoice && oldStatus != TicketStatusResolved && status != nil && *status == TicketStatusClosed && t.Invoice != nil {
+	if t.Category == TicketCategoryInvoice && oldStatus != TicketStatusResolved && t.ResolvedAt == nil && status != nil && *status == TicketStatusClosed && t.Invoice != nil {
 		for _, oid := range t.Invoice.OrderIDs {
 			delete(r.invoicedOrders, oid)
 		}
@@ -493,6 +503,15 @@ func (r *stubTicketRepo) GetUserBalance(_ context.Context, userID int64) (float6
 		return bal, nil
 	}
 	return 100.0, nil
+}
+
+func (r *stubTicketRepo) HasUserPaymentOrderByNo(_ context.Context, userID int64, orderNo string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if orders, ok := r.ownedOrderNos[userID]; ok {
+		return orders[strings.TrimSpace(orderNo)], nil
+	}
+	return false, nil
 }
 
 type stubTicketEmailSender struct {

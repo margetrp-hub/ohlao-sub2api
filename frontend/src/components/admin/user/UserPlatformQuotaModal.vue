@@ -112,6 +112,15 @@
       </div>
     </template>
   </BaseDialog>
+
+  <ConfirmDialog
+    :show="pendingReset !== null"
+    :title="t('admin.users.platformQuota.reset.button')"
+    :message="pendingReset?.message || ''"
+    :danger="true"
+    @confirm="confirmReset"
+    @cancel="pendingReset = null"
+  />
 </template>
 
 <script setup lang="ts">
@@ -122,6 +131,7 @@ import { adminAPI } from '@/api/admin'
 import { platformQuotaPlatforms } from '@/api/admin/users'
 import type { AdminUser, PlatformQuotaItem, PlatformQuotaPlatform, PlatformQuotaWindow } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 
 const props = defineProps<{ show: boolean; user: AdminUser | null }>()
 const emit = defineEmits(['close', 'success'])
@@ -146,6 +156,12 @@ const hasActiveSubscription = computed(() =>
 const loading = ref(false)
 const submitting = ref(false)
 const resetting = reactive<Record<string, boolean>>({})
+const pendingReset = ref<{
+  platform: PlatformQuotaPlatform
+  quotaWindow: PlatformQuotaWindow
+  windowLabel: string
+  message: string
+} | null>(null)
 const quotas = ref<QuotaRow[]>([])
 // 已保存且至少配置了一档限额的平台。只有这些平台在后端有配额记录，重置用量窗口才有对象。
 const savedConfigured = ref<Set<PlatformQuotaPlatform>>(new Set())
@@ -235,14 +251,34 @@ watch(
 )
 
 function onClearAll() {
-  // 二次确认：一键清空全部平台的 daily/weekly/monthly 限额属于高风险批量操作，
-  // 误点后所有平台变为"无限额"，且本地无 undo 机制（需要逐个手动重填或取消保存）。
-  const confirmed = window.confirm(t('admin.users.platformQuota.clearAllConfirm'))
-  if (!confirmed) return
+  // 0ms 乐观清空本地草稿限额，并通过 5s 可撤销 Toast（支持 ⌘Z）恢复原值
+  const prevLimits = quotas.value.map((row) => ({
+    platform: row.platform,
+    daily_limit_usd: row.daily_limit_usd,
+    weekly_limit_usd: row.weekly_limit_usd,
+    monthly_limit_usd: row.monthly_limit_usd,
+  }))
   for (const row of quotas.value) {
     row.daily_limit_usd = null
     row.weekly_limit_usd = null
     row.monthly_limit_usd = null
+  }
+  if (typeof appStore.showUndoToast === 'function') {
+    appStore.showUndoToast({
+      type: 'info',
+      message: t('admin.users.platformQuota.clearAll'),
+      duration: 5000,
+      onUndo: () => {
+        const byPlatform = new Map(prevLimits.map((item) => [item.platform, item]))
+        for (const row of quotas.value) {
+          const prev = byPlatform.get(row.platform)
+          if (!prev) continue
+          row.daily_limit_usd = prev.daily_limit_usd
+          row.weekly_limit_usd = prev.weekly_limit_usd
+          row.monthly_limit_usd = prev.monthly_limit_usd
+        }
+      },
+    })
   }
 }
 
@@ -290,13 +326,22 @@ function normalizeLimit(v: number | null | undefined): number | null {
   return null
 }
 
-async function onReset(platform: PlatformQuotaPlatform, quotaWindow: PlatformQuotaWindow) {
+function onReset(platform: PlatformQuotaPlatform, quotaWindow: PlatformQuotaWindow) {
   if (!props.user) return
   const windowLabel = t(`admin.users.platformQuota.window${quotaWindow.charAt(0).toUpperCase() + quotaWindow.slice(1)}`)
-  const confirmed = window.confirm(
-    t('admin.users.platformQuota.reset.confirm', { platform, window: windowLabel })
-  )
-  if (!confirmed) return
+  pendingReset.value = {
+    platform,
+    quotaWindow,
+    windowLabel,
+    message: t('admin.users.platformQuota.reset.confirm', { platform, window: windowLabel }),
+  }
+}
+
+async function confirmReset() {
+  const pending = pendingReset.value
+  pendingReset.value = null
+  if (!props.user || !pending) return
+  const { platform, quotaWindow, windowLabel } = pending
   const key = `${platform}.${quotaWindow}`
   resetting[key] = true
   try {

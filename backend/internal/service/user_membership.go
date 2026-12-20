@@ -287,14 +287,14 @@ func (s *UsageService) queryUserMembershipFromDB(ctx context.Context, userID int
 		       `+settingsExpr+`,
 		       u.subsite_id,
 		       EXISTS (SELECT 1 FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed') AS is_subsite_owner,
-		       (SELECT CASE WHEN et.status = 'active' THEN et.discount_rate::float8 ELSE 1.0::float8 END FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status <> 'closed' ORDER BY (et.status = 'active') DESC, et.id ASC LIMIT 1) AS team_discount,
+		       (SELECT et.discount_rate::float8 FROM enterprise_teams et WHERE et.owner_user_id = u.id AND et.status = 'active' AND et.discount_rate < 1.0 ORDER BY et.discount_rate ASC, et.id ASC LIMIT 1) AS team_discount,
 		       (SELECT CASE WHEN sub.status = 'active' THEN COALESCE(sub.discount_rate, 1.0000)::float8 ELSE 1.0::float8 END
 		        FROM subsites sub WHERE sub.owner_user_id = u.id AND sub.status <> 'closed'
 		        ORDER BY (sub.status = 'active') DESC, sub.id ASC LIMIT 1) AS subsite_owner_discount,
 		       EXISTS (
 		           SELECT 1 FROM enterprise_team_members etm
 		           JOIN enterprise_teams et ON et.id = etm.team_id
-		           WHERE etm.user_id = u.id AND etm.status = 'active' AND et.status <> 'closed'
+		           WHERE etm.user_id = u.id AND etm.role <> 'owner' AND etm.status = 'active' AND et.status <> 'closed'
 		       ) AS is_team_member
 		FROM users u CROSS JOIN user_consumption_state s
 		LEFT JOIN user_consumption_totals t ON t.user_id = u.id
@@ -377,12 +377,17 @@ func (s *UsageService) queryUserMembershipFromDB(ctx context.Context, userID int
 			AsOf:             asOf,
 		}, rows.Err()
 	}
-	if teamDiscount.Valid && teamDiscount.Float64 > 0 && teamDiscount.Float64 <= 1.0 {
+	if teamDiscount.Valid && teamDiscount.Float64 > 0 && teamDiscount.Float64 < 1.0 {
+		personal := membershipForTiers(total, tiers)
+		effectiveDiscount := teamDiscount.Float64
+		if personal.Tier.Discount > 0 && personal.Tier.Discount < effectiveDiscount {
+			effectiveDiscount = personal.Tier.Discount
+		}
 		teamTier := MembershipTier{
 			Level:     0,
 			Name:      "企业团队",
 			Threshold: 0,
-			Discount:  teamDiscount.Float64,
+			Discount:  effectiveDiscount,
 		}
 		return &UserMembership{
 			Currency:         "USD",

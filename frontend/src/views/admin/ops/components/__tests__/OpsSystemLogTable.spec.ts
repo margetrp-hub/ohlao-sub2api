@@ -81,7 +81,6 @@ const sinkHealth = {
 describe('OpsSystemLogTable host support', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     mockListSystemLogs.mockResolvedValue({
       items: [
         {
@@ -110,6 +109,7 @@ describe('OpsSystemLogTable host support', () => {
         stubs: {
           Select: SelectStub,
           Pagination: PaginationStub,
+          Teleport: { template: '<div><slot /></div>' },
         },
       },
     })
@@ -131,6 +131,7 @@ describe('OpsSystemLogTable host support', () => {
     const cleanupButton = wrapper.findAll('button').find((button) => button.text() === 'admin.ops.systemLogs.cleanCurrentFilters')
     expect(cleanupButton).toBeDefined()
     await cleanupButton!.trigger('click')
+    await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
     await flushPromises()
 
     expect(mockCleanupSystemLogs).toHaveBeenCalledWith(expect.objectContaining({ host: 'api-node-2' }))
@@ -166,7 +167,7 @@ describe('OpsSystemLogTable host support', () => {
 describe('rolling log retention settings', () => {
   const mountTable = () => mount(OpsSystemLogTable, {
     attachTo: document.body,
-    global: { stubs: { Select: SelectStub, Pagination: PaginationStub } }
+    global: { stubs: { Select: SelectStub, Pagination: PaginationStub, Teleport: { template: '<div><slot /></div>' } } }
   })
   const saveButton = (wrapper: ReturnType<typeof mountTable>) => wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.saveAndApply')!
 
@@ -293,31 +294,32 @@ describe('rolling log retention settings', () => {
   })
 
   it('keeps reset cancellable and recovers from reset failure', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
     mockResetRuntimeLogConfig.mockRejectedValueOnce(new Error('temporary')).mockResolvedValueOnce(runtimeConfig)
     const wrapper = mountTable()
     await flushPromises()
     const reset = wrapper.get('.pearl-log-reset')
     await wrapper.findAll('.pearl-log-retention input')[0]!.setValue('14')
     await reset.trigger('click')
+    await wrapper.get('[data-testid="confirm-dialog-cancel"]').trigger('click')
     expect(mockResetRuntimeLogConfig).not.toHaveBeenCalled()
     await reset.trigger('click')
+    await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
     await flushPromises()
     expect(mockShowError).toHaveBeenCalledWith('admin.ops.systemLogs.runtimeConfigResetFailed')
     expect((wrapper.findAll('.pearl-log-retention input')[0]!.element as HTMLInputElement).valueAsNumber).toBe(14)
     await reset.trigger('click')
+    await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
     await flushPromises()
     expect((wrapper.findAll('.pearl-log-retention input')[0]!.element as HTMLInputElement).valueAsNumber).toBe(30)
-    expect(confirm).toHaveBeenCalled()
   })
 
   it('makes a successful reset usable after the initial config load failed', async () => {
     mockGetRuntimeLogConfig.mockRejectedValueOnce(new Error('temporary'))
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountTable()
     await flushPromises()
     expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
     await wrapper.get('.pearl-log-reset').trigger('click')
+    await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('.pearl-log-retry').exists()).toBe(false)
     expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()

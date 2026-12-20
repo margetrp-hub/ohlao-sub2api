@@ -15,7 +15,8 @@ export interface UserMembership {
 export async function getMembership(signal?: AbortSignal): Promise<UserMembership> {
   const { data } = await apiClient.get<UserMembership>('/user/membership', { signal })
   if (data.currency !== 'USD' || !Number.isFinite(data.total_consumption) || data.total_consumption < 0
-    || !data.tier || !Number.isFinite(data.progress) || !Array.isArray(data.tiers) || data.tiers.length !== 6) throw new Error('Invalid membership data')
+    || !data.tier || !Number.isFinite(data.progress) || !Array.isArray(data.tiers)
+    || (data.tiers.length !== 6 && data.tiers.length !== 1)) throw new Error('Invalid membership data')
   return data
 }
 export const getMembershipSettings = async () => (await apiClient.get<{ tiers: MembershipTier[] }>('/admin/settings/membership')).data.tiers

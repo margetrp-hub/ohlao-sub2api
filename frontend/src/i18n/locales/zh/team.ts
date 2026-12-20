@@ -119,6 +119,7 @@ export default {
     },
     statuses: {
       pending: '待激活',
+      invited: '待确认',
       active: '正常',
       suspended: '已暂停',
       closed: '已关闭',

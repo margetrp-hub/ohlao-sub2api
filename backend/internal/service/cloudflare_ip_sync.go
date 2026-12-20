@@ -429,9 +429,13 @@ func syncInboundIPAccessWithCloudflare(
 					}
 				}
 				if existing, ok := byModeValue["whitelist|"+normVal]; ok {
-					if entries[i].CFRuleID != existing.ID {
-						entries[i].CFRuleID = existing.ID
-						entriesChanged = true
+					// 仅认领由用户自助白名单同步创建的规则 ID，绝不认领管理员/外部手工规则，
+					// 避免普通用户删除自己的白名单条目时误删管理员或外部 CF 放行规则。
+					if strings.Contains(existing.Notes, cfTagSub2APIUserWhitelist) {
+						if entries[i].CFRuleID != existing.ID {
+							entries[i].CFRuleID = existing.ID
+							entriesChanged = true
+						}
 					}
 					continue
 				}

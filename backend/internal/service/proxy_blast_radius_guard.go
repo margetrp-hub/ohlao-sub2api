@@ -105,7 +105,10 @@ func (g *ProxyBlastRadiusGuard) ObserveAuthError(
 		return 0
 	}
 
-	candidates, err := store.ListByPlatform(ctx, key.platform)
+	guardCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+
+	candidates, err := store.ListByPlatform(guardCtx, key.platform)
 	if err != nil {
 		slog.Warn("proxy_blast_guard_list_failed", "proxy_id", key.proxyID, "platform", key.platform, "error", err)
 		return 0
@@ -127,7 +130,7 @@ func (g *ProxyBlastRadiusGuard) ObserveAuthError(
 		if cand.TempUnschedulableUntil != nil && !cand.TempUnschedulableUntil.Before(until) {
 			continue
 		}
-		if err := store.SetTempUnschedulable(ctx, cand.ID, until, proxyBlastProtectionReasonPrefix); err != nil {
+		if err := store.SetTempUnschedulable(guardCtx, cand.ID, until, proxyBlastProtectionReasonPrefix); err != nil {
 			slog.Warn("proxy_blast_guard_protect_failed", "account_id", cand.ID, "proxy_id", key.proxyID, "error", err)
 			continue
 		}

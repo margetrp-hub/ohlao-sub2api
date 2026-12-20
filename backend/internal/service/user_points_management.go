@@ -72,8 +72,12 @@ func (s *UsageService) ReservePointsOrder(ctx context.Context, in PointsOrder) (
 			}
 		}
 		var ownerID sql.NullInt64
-		if err = pointsOne(ctx, db, `SELECT user_id FROM user_points_accounts WHERE id=$1`, []any{id}, &ownerID); err != nil {
+		var mergedInto sql.NullString
+		if err = pointsOne(ctx, db, `SELECT user_id, merged_into FROM user_points_accounts WHERE id=$1 FOR UPDATE`, []any{id}, &ownerID, &mergedInto); err != nil {
 			return err
+		}
+		if mergedInto.Valid && mergedInto.String != "" {
+			return infraerrors.Conflict("POINTS_ACCOUNT_MERGED", "积分账号已发生合并，请重试")
 		}
 		if ownerID.Valid && ownerID.Int64 > 0 {
 			if err = acquirePointsAdvisoryLock(ctx, db, pointsUserLockKey(ownerID.Int64)); err != nil {

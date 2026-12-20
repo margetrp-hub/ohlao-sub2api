@@ -7,6 +7,7 @@ import {
   MessageSquare, Moon, Palette, Plus, RefreshCw, Search, Server, Settings, ShieldAlert, Sparkles, Sun, Users, Wallet, X
 } from '@lucide/vue'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { findZeroResultSuggestions } from '@ai-design-system/effects'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useAnnouncementStore } from '@/stores/announcements'
@@ -210,14 +211,24 @@ const commands = computed<CommandItem[]>(() => {
   }
   contextItems.push({
     id: 'ctx-reload-page',
-    label: zh ? '刷新当前页面数据' : 'Reload Current Page',
+    label: zh ? '刷新当前页面数据' : 'Refresh Current View Data',
     hint: currentPath,
     group: 'context',
     keywords: 'refresh reload sync 刷新 重载 同步',
     icon: RefreshCw,
     run: () => {
       open.value = false
-      window.location.reload()
+      const refreshEvent = new CustomEvent('pearl:refresh', { cancelable: true, detail: { path: currentPath } })
+      const handledRefresh = !window.dispatchEvent(refreshEvent)
+      const intentEvent = new CustomEvent('pearl:intent', { cancelable: true, detail: { action: 'refresh', path: currentPath } })
+      const handledIntent = !window.dispatchEvent(intentEvent)
+      if (!handledRefresh && !handledIntent) {
+        void Promise.allSettled([
+          app.fetchPublicSettings(true),
+          auth.isAuthenticated ? auth.refreshUser?.() : Promise.resolve(),
+        ])
+        app.showInfo(zh ? '已同步当前工作区数据' : 'Workspace data synced')
+      }
     },
   })
 
@@ -341,12 +352,12 @@ const commands = computed<CommandItem[]>(() => {
     { id: 'user-dash', label: zh ? '个人工作台' : 'User Dashboard', hint: '/dashboard', group: 'user', keywords: 'dashboard home workbench 工作台 总览 首页', icon: Gauge, run: go('/dashboard') },
     { id: 'user-keys', label: zh ? 'API 密钥管理' : 'API Keys', hint: '/keys', group: 'user', keywords: 'keys token api 密钥 接入', icon: KeyRound, run: go('/keys') },
     ...(app.cachedPublicSettings?.model_plaza_enabled !== false
-      ? [{ id: 'user-plaza', label: zh ? '模型广场与比价' : 'Model Plaza', hint: '/model-plaza', group: 'user' as const, keywords: 'models plaza pricing catalog 模型 广场 价格 比价', icon: Sparkles, run: go('/model-plaza') }]
+      ? [{ id: 'user-plaza', label: zh ? '模型广场与比价' : 'Model Plaza', hint: '/model-plaza', group: 'user' as const, keywords: '/model-plaza models plaza pricing catalog 模型 广场 价格 比价', icon: Sparkles, run: go('/model-plaza') }]
       : []),
     ...(app.cachedPublicSettings?.channel_monitor_enabled !== false
-      ? [{ id: 'user-monitor', label: zh ? '渠道健康监控' : 'Channel Monitor', hint: '/monitor', group: 'user' as const, keywords: 'monitor channel status 渠道 监控 状态', icon: Activity, run: go('/monitor') }]
+      ? [{ id: 'user-monitor', label: zh ? '渠道健康监控' : 'Channel Monitor', hint: '/monitor', group: 'user' as const, keywords: '/monitor monitor channel status 渠道 监控 状态', icon: Activity, run: go('/monitor') }]
       : []),
-    { id: 'user-usage', label: zh ? '我的使用记录' : 'My Usage', hint: '/usage', group: 'user', keywords: 'usage history tokens 用量 明细 消耗', icon: Layers3, run: go('/usage') },
+    { id: 'user-usage', label: zh ? '我的使用记录' : 'My Usage', hint: '/usage', group: 'user', keywords: '/usage usage history tokens 用量 明细 消耗', icon: Layers3, run: go('/usage') },
     ...(app.cachedPublicSettings?.payment_enabled !== false
       ? [{ id: 'user-purchase', label: zh ? (app.isSubsite ? '余额充值' : '余额充值 / 订阅') : (app.isSubsite ? 'Top Up Balance' : 'Top Up & Plans'), hint: '/purchase', group: 'user' as const, keywords: 'purchase recharge billing topup 充值 购买 订阅 钱包', icon: CreditCard, run: go('/purchase') }]
       : []),
@@ -367,7 +378,7 @@ const commands = computed<CommandItem[]>(() => {
       ? [
           ...(canUseSubsiteWorkspace.value
             ? [
-                { id: 'user-subsite-admin', label: zh ? '分站工作台 · 总览' : 'Subsite Console · Overview', hint: '/subsite-admin/overview', group: 'user' as const, keywords: 'subsite domain brand console 分站 工作台 总览 自营', icon: Globe, run: go('/subsite-admin/overview') },
+                { id: 'user-subsite-admin', label: zh ? '分站工作台 · 总览' : 'Subsite Console · Overview', hint: '/subsite-admin', group: 'user' as const, keywords: '/subsite-admin /subsite-admin/overview subsite domain brand console 分站 工作台 总览 自营', icon: Globe, run: go('/subsite-admin/overview') },
                 { id: 'user-subsite-site', label: zh ? '分站 · 品牌与域名' : 'Subsite · Brand & Domains', hint: '/subsite-admin/site', group: 'user' as const, keywords: 'subsite logo brand domain 分站 品牌 logo 域名', icon: Globe, run: go('/subsite-admin/site') },
                 { id: 'user-subsite-channels', label: zh ? '分站 · 渠道与自营' : 'Subsite · Channels & Self-Operated', hint: '/subsite-admin/channels', group: 'user' as const, keywords: 'subsite channels self-operated 分站 渠道 自营', icon: Server, run: go('/subsite-admin/channels') },
                 { id: 'user-subsite-users', label: zh ? '分站 · 下级用户' : 'Subsite · Downstream Users', hint: '/subsite-admin/users', group: 'user' as const, keywords: 'subsite users bonus 分站 用户 改价 赠金', icon: Users, run: go('/subsite-admin/users') },
@@ -472,6 +483,28 @@ const filtered = computed(() => {
       },
     }))
   return [...modelMatches, ...baseMatches]
+})
+
+const zeroResultSuggestions = computed<CommandItem[]>(() => {
+  const raw = query.value.trim()
+  if (!raw || filtered.value.length > 0) return []
+  const modelItems: CommandItem[] = liveModels.value.map(m => ({
+    id: `plaza-suggest-${m.model}`,
+    label: m.model,
+    hint: [m.platform, m.minRate, isZh.value ? '直达报价' : 'Plaza quote'].filter(Boolean).join(' · '),
+    group: 'model' as const,
+    keywords: `${m.model} ${m.platform}`,
+    icon: Sparkles,
+    run: () => {
+      open.value = false
+      void router.push({ path: '/model-plaza', query: { q: m.model } })
+    },
+  }))
+  return findZeroResultSuggestions(raw, [...commands.value, ...modelItems], {
+    limit: 4,
+    minScore: 0.24,
+    getText: item => [item.label, item.hint, item.keywords],
+  })
 })
 
 const GROUP_LABELS: Record<CommandGroup, { zh: string; en: string }> = {
@@ -618,6 +651,21 @@ function onPaletteKeydown(event: KeyboardEvent) {
           </button>
           <div v-if="!filtered.length" class="pearl-cmd-empty">
             <p>{{ isZh ? `未找到与“${query.trim()}”匹配的页面、模型或命令` : `No matching results for "${query.trim()}"` }}</p>
+            <div v-if="zeroResultSuggestions.length" class="pearl-cmd-suggestions">
+              <span class="pearl-cmd-suggestions-label">{{ isZh ? '猜你想找' : 'Did you mean' }}</span>
+              <div class="pearl-cmd-suggestions-list">
+                <button
+                  v-for="suggestion in zeroResultSuggestions"
+                  :key="suggestion.id"
+                  type="button"
+                  class="pearl-cmd-suggestion-chip"
+                  @click="runCommand(suggestion)"
+                >
+                  <component :is="suggestion.icon" :size="13" aria-hidden="true" />
+                  <span>{{ suggestion.label }}</span>
+                </button>
+              </div>
+            </div>
             <div class="pearl-cmd-rescue-row">
               <button type="button" class="pearl-cmd-rescue-btn" @click="query = ''">{{ isZh ? '清空搜索查看全部入口' : 'Clear search' }}</button>
             </div>
@@ -773,6 +821,28 @@ function onPaletteKeydown(event: KeyboardEvent) {
 .pearl-cmd-arrow { color: var(--accent); flex: none; }
 .pearl-cmd-empty { padding: 24px 12px; text-align: center; color: var(--muted); font-size: 13px; }
 .pearl-cmd-empty p { margin: 0 0 10px; }
+.pearl-cmd-suggestions { display: grid; gap: 8px; margin: 0 auto 14px; max-width: 440px; }
+.pearl-cmd-suggestions-label { font-size: 11.5px; color: var(--muted); }
+.pearl-cmd-suggestions-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.pearl-cmd-suggestion-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.pearl-cmd-suggestion-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+}
 .pearl-cmd-rescue-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .pearl-cmd-rescue-btn {
   min-height: 32px;

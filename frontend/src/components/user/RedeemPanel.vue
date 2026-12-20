@@ -139,6 +139,14 @@
                       >
                     </p>
                   </div>
+                  <div class="mt-4 flex flex-wrap items-center gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" @click="navigateTo('/keys/connect')">
+                      {{ isZh ? '立即接入' : 'Start Connecting' }}
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" @click="navigateTo('/keys')">
+                      {{ isZh ? '管理 API 密钥' : 'Manage API Keys' }}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -185,23 +193,43 @@
         </h2>
       </div>
       <div class="pearl-redeem-history-body">
-        <!-- Loading State -->
-        <div v-if="loadingHistory" class="flex items-center justify-center py-8">
-          <svg class="h-6 w-6 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
+        <!-- Loading State (geometry-matched skeleton) -->
+        <div v-if="loadingHistory && history.length === 0" class="space-y-3 py-2" role="status" :aria-label="t('common.loading')">
+          <div
+            v-for="n in 4"
+            :key="n"
+            class="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 animate-pulse"
+          >
+            <div class="flex items-center gap-3">
+              <div class="h-8 w-8 rounded-lg bg-gray-200/80 dark:bg-dark-700" />
+              <div class="space-y-1.5">
+                <div class="h-3.5 w-32 rounded bg-gray-200/80 dark:bg-dark-700" />
+                <div class="h-3 w-24 rounded bg-gray-200/60 dark:bg-dark-700/70" />
+              </div>
+            </div>
+            <div class="space-y-1.5 text-right">
+              <div class="ml-auto h-3.5 w-16 rounded bg-gray-200/80 dark:bg-dark-700" />
+              <div class="ml-auto h-3 w-20 rounded bg-gray-200/60 dark:bg-dark-700/70" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Error State with inline retry -->
+        <div v-else-if="historyError && history.length === 0" class="empty-state py-8" role="alert">
+          <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-500 dark:bg-red-900/20 dark:text-red-400">
+            <Icon name="exclamationCircle" size="lg" />
+          </div>
+          <p class="text-sm text-gray-700 dark:text-gray-300">
+            {{ t('redeem.historyLoadFailed') }}
+          </p>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm mt-3"
+            :disabled="loadingHistory"
+            @click="fetchHistory(historyPage)"
+          >
+            {{ isZh ? '重试' : 'Retry' }}
+          </button>
         </div>
 
         <!-- History List -->
@@ -310,7 +338,7 @@
             {{ t('redeem.historyWillAppear') }}
           </p>
         </div>
-        <div class="pearl-redeem-pagination">
+        <div v-if="historyTotal > 0 || !historyLoaded" class="pearl-redeem-pagination">
           <span>{{ t('common.total') }}: {{ historyTotal }} {{ t('pagination.results') }}</span>
           <div class="pearl-redeem-pagination-right">
             <label>
@@ -346,7 +374,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
+import { ref, computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -360,7 +388,18 @@ const props = defineProps<{
   autoFocus?: boolean
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const currentInstance = getCurrentInstance()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+
+function navigateTo(path: string): void {
+  const router = currentInstance?.appContext.config.globalProperties.$router
+  if (router && typeof router.push === 'function') {
+    void router.push(path)
+  } else if (typeof window !== 'undefined') {
+    window.location.assign(path)
+  }
+}
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const subscriptionStore = useSubscriptionStore()
@@ -393,6 +432,8 @@ async function loadBonusWallets(): Promise<void> {
 
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
+const historyLoaded = ref(false)
+const historyError = ref(false)
 const historyPage = ref(1)
 const historyPageSize = ref(7)
 const historyTotal = ref(0)
@@ -447,6 +488,7 @@ const fetchHistory = async (page = 1) => {
   const request = ++historyRequest
   const pageSize = historyPageSize.value
   loadingHistory.value = true
+  historyError.value = false
   try {
     const result = await redeemAPI.getHistory(page, pageSize)
     if (request !== historyRequest) return
@@ -458,10 +500,14 @@ const fetchHistory = async (page = 1) => {
   } catch (error) {
     if (request !== historyRequest) return
     historyPageSize.value = loadedHistoryPageSize
+    historyError.value = true
     appStore.showError(t('redeem.historyLoadFailed'))
     console.error('Failed to fetch history:', error)
   } finally {
-    if (request === historyRequest) loadingHistory.value = false
+    if (request === historyRequest) {
+      loadingHistory.value = false
+      historyLoaded.value = true
+    }
   }
 }
 
@@ -580,7 +626,7 @@ onBeforeUnmount(() => {
 @container pearl-account-page (max-width:660px){.pearl-redeem-guide{flex-direction:column;gap:7px;padding:13px 15px}.pearl-redeem-guide ul{display:grid;gap:3px}}
 .fade-enter-active,
 .fade-leave-active {
-  transition: all 0.3s ease;
+  transition: opacity 0.22s ease, transform 0.22s ease;
 }
 
 .fade-enter-from,

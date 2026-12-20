@@ -119,6 +119,7 @@ export default {
     },
     statuses: {
       pending: 'Pending',
+      invited: 'Invited',
       active: 'Active',
       suspended: 'Suspended',
       closed: 'Closed',

@@ -36,7 +36,7 @@ var allowedPublicUpstreamDocHosts = map[string]struct{}{
 }
 
 var (
-	upstreamURLPattern       = regexp.MustCompile(`https?://[^\s"'<>\]\)]+`)
+	upstreamURLPattern       = regexp.MustCompile(`(?i)(?:https?|wss?)://[^\s"'<>\]\)]+`)
 	upstreamIPPortPattern    = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}:\d{1,5}\b`)
 	upstreamBearerPattern    = regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._\-]{12,}`)
 	upstreamOpenAIKeyPattern = regexp.MustCompile(`\bsk-[A-Za-z0-9_\-]{12,}\b`)

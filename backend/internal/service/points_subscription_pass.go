@@ -188,6 +188,10 @@ func isActiveSubsiteOwnerTx(ctx context.Context, db *dbent.Client, userID int64)
 	if db == nil || userID <= 0 {
 		return false
 	}
+	var reg sql.NullString
+	if err := pointsOne(ctx, db, `SELECT to_regclass('subsites')::text`, nil, &reg); err != nil || !reg.Valid || reg.String == "" {
+		return false
+	}
 	var isOwner bool
 	if err := pointsOne(ctx, db, `SELECT EXISTS(SELECT 1 FROM subsites WHERE owner_user_id=$1 AND status='active')`, []any{userID}, &isOwner); err != nil {
 		return false

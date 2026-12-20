@@ -7,22 +7,70 @@
   >
     <div class="space-y-4">
       <!-- No Group Assigned Warning -->
-      <div v-if="!platform" class="flex items-start gap-3 p-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800">
-        <svg class="w-5 h-5 text-yellow-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-        </svg>
-        <div>
-          <p class="text-sm font-medium text-yellow-800 dark:text-yellow-200">
-            {{ t('keys.useKeyModal.noGroupTitle') }}
-          </p>
-          <p class="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
-            {{ t('keys.useKeyModal.noGroupDescription') }}
-          </p>
+      <div v-if="!platform" class="flex flex-wrap items-start justify-between gap-3 p-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800">
+        <div class="flex items-start gap-3">
+          <svg class="w-5 h-5 text-yellow-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+          <div>
+            <p class="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+              {{ t('keys.useKeyModal.noGroupTitle') }}
+            </p>
+            <p class="text-sm text-yellow-700 dark:text-yellow-300 mt-1">
+              {{ t('keys.useKeyModal.noGroupDescription') }}
+            </p>
+          </div>
         </div>
+        <button
+          v-if="canBindGroup"
+          type="button"
+          data-testid="use-key-bind-group-cta"
+          class="btn btn-primary btn-sm shrink-0"
+          @click="emit('bind-group')"
+        >
+          {{ isZh ? '绑定分组' : 'Bind Group' }}
+        </button>
       </div>
 
       <!-- Platform-specific content -->
       <template v-else>
+        <!-- Client One-Click Launchers (moved from row buttons for progressive disclosure) -->
+        <div
+          v-if="showLaunchers"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50/80 px-3.5 py-2.5 dark:border-dark-700 dark:bg-dark-800/60"
+        >
+          <span class="text-xs font-medium text-gray-600 dark:text-gray-300">
+            {{ isZh ? '桌面客户端一键导入' : 'One-Click Client Launchers' }}
+          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="!isSubsite"
+              type="button"
+              class="btn btn-secondary btn-xs inline-flex items-center gap-1.5"
+              @click="emit('launch-assistant')"
+            >
+              <Icon name="bolt" size="xs" />
+              <span>{{ t('keys.connectToAssistant') }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary btn-xs inline-flex items-center gap-1.5"
+              @click="emit('launch-magpie')"
+            >
+              <Icon name="link" size="xs" />
+              <span>{{ t('keys.importToMagpie') }}</span>
+            </button>
+            <button
+              v-if="!hideCcsImport"
+              type="button"
+              class="btn btn-secondary btn-xs inline-flex items-center gap-1.5"
+              @click="emit('launch-ccswitch')"
+            >
+              <Icon name="upload" size="xs" />
+              <span>{{ t('keys.importToCcSwitch') }}</span>
+            </button>
+          </div>
+        </div>
         <!-- Description -->
         <p class="text-sm text-gray-600 dark:text-gray-400">
           {{ platformDescription }}
@@ -290,10 +338,18 @@ interface Props {
   platform: GroupPlatform | null
   claudeCodeOnly?: boolean
   allowMessagesDispatch?: boolean
+  canBindGroup?: boolean
+  showLaunchers?: boolean
+  isSubsite?: boolean
+  hideCcsImport?: boolean
 }
 
 interface Emits {
   (e: 'close'): void
+  (e: 'bind-group'): void
+  (e: 'launch-assistant'): void
+  (e: 'launch-magpie'): void
+  (e: 'launch-ccswitch'): void
 }
 
 interface TabConfig {
@@ -312,7 +368,8 @@ interface FileConfig {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
 const copiedIndex = ref<number | null>(null)

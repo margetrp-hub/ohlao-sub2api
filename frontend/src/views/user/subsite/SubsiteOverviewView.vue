@@ -23,7 +23,10 @@
                   : t('subsite.workspace.selfOperated.disabledBadge')
               }}
             </span>
-            <RouterLink to="/subsite-admin/channels" class="btn btn-primary px-3 py-1.5 text-xs">
+            <RouterLink
+              :to="selfOperatedOverview?.self_operated_enabled ? '/subsite-admin/channels?tab=selfGroups' : '/subsite-admin/channels'"
+              class="btn btn-primary px-3 py-1.5 text-xs"
+            >
               {{ t('subsite.workspace.selfOperated.manageChannelsBtn') }}
             </RouterLink>
           </div>
@@ -116,8 +119,22 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border)]">
-              <tr v-if="!usageDaily.length">
-                <td colspan="5" class="py-6 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              <template v-if="usageLoading && !usageDaily.length">
+                <tr v-for="n in 4" :key="n" class="animate-pulse">
+                  <td class="py-2.5 pr-3"><div class="h-3.5 w-20 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                  <td class="py-2.5 pr-3"><div class="h-3.5 w-12 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                  <td class="py-2.5 pr-3"><div class="h-3.5 w-16 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                  <td class="py-2.5 pr-3"><div class="h-3.5 w-16 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                  <td class="py-2.5"><div class="h-3.5 w-10 rounded bg-gray-200/80 dark:bg-dark-700" /></td>
+                </tr>
+              </template>
+              <tr v-else-if="!usageDaily.length">
+                <td colspan="5" class="py-8 text-center">
+                  <p class="text-xs text-[var(--muted)]">{{ t('subsite.common.empty') }}</p>
+                  <RouterLink to="/subsite-admin/channels?tab=selfGroups" class="btn btn-secondary btn-xs mt-3">
+                    {{ t('subsite.workspace.selfOperated.manageChannelsBtn') }}
+                  </RouterLink>
+                </td>
               </tr>
               <tr v-for="d in usageDaily" :key="d.bucket_date">
                 <td class="py-2 pr-3 font-mono">{{ d.bucket_date }}</td>
@@ -145,6 +162,7 @@ import { formatCurrency } from '@/utils/format'
 const { t } = useI18n()
 const { overview, selfOperatedOverview, loadOverview } = useSubsiteWorkspace()
 const usageDaily = ref<SubsiteUsageDailyItem[]>([])
+const usageLoading = ref(false)
 
 function formatPercent(rate: number): string {
   const pct = (Number(rate || 0) * 100).toFixed(2).replace(/\.?0+$/, '')
@@ -181,10 +199,13 @@ const quickCards = computed(() => [
 
 async function loadDailyUsage(): Promise<void> {
   if (typeof subsiteAdminAPI.getUsageSummary !== 'function') return
+  usageLoading.value = true
   try {
     usageDaily.value = (await subsiteAdminAPI.getUsageSummary(14)) || []
   } catch {
     usageDaily.value = []
+  } finally {
+    usageLoading.value = false
   }
 }
 

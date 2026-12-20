@@ -61,6 +61,72 @@ INSERT INTO user_personal_api_keys (
 	return err
 }
 
+// CreateWithLimit atomically enforces the per-user active personal API key cap under a user row lock.
+func (r *userPersonalAPIKeyRepository) CreateWithLimit(ctx context.Context, key *service.UserPersonalAPIKey, maxKeys int) error {
+	if r == nil || r.db == nil {
+		return errors.New("user personal api key repository db is nil")
+	}
+	if key == nil {
+		return service.ErrPersonalAPIKeyInvalidInput
+	}
+	scopesJSON, err := marshalStringSliceJSON(key.Scopes)
+	if err != nil {
+		return err
+	}
+	allowedIPsJSON, err := marshalStringSliceJSON(key.AllowedIPs)
+	if err != nil {
+		return err
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var lockedUID int64
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, key.UserID).Scan(&lockedUID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return service.ErrUserNotFound
+		}
+		return err
+	}
+	if maxKeys > 0 {
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM user_personal_api_keys WHERE user_id = $1 AND revoked_at IS NULL`, key.UserID).Scan(&count); err != nil {
+			return err
+		}
+		if count >= maxKeys {
+			return service.ErrPersonalAPIKeyLimitExceeded
+		}
+	}
+
+	const q = `
+INSERT INTO user_personal_api_keys (
+	id, user_id, name, description, key_prefix, key_hash,
+	scopes, allowed_ips, enabled, expires_at, created_at, updated_at
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
+	if _, err := tx.ExecContext(
+		ctx,
+		q,
+		key.ID,
+		key.UserID,
+		key.Name,
+		key.Description,
+		key.KeyPrefix,
+		key.KeyHash,
+		scopesJSON,
+		allowedIPsJSON,
+		key.Enabled,
+		nullableTime(key.ExpiresAt),
+		key.CreatedAt.UTC(),
+		key.UpdatedAt.UTC(),
+	); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (r *userPersonalAPIKeyRepository) GetByID(ctx context.Context, id string) (*service.UserPersonalAPIKey, error) {
 	if r == nil || r.db == nil || strings.TrimSpace(id) == "" {
 		return nil, service.ErrPersonalAPIKeyNotFound

@@ -106,7 +106,7 @@ func extractPersonalAPIKeyToken(c *gin.Context) (string, bool) {
 	return "", false
 }
 
-func handlePersonalAPIKeyAuth(c *gin.Context, rawToken string) {
+func handlePersonalAPIKeyAuth(c *gin.Context, rawToken string, authService *service.AuthService) {
 	auth, rdb, cfg := getPersonalAPIKeyAuthDeps()
 	// 保留外层 SessionBindingContext 注入的上下文标记；未挂载时按配置的转发 IP 开关回退。
 	clientIP := ip.GetSecurityClientIP(c, cfg.TrustForwardedIPForAPIKeyACL())
@@ -152,6 +152,11 @@ func handlePersonalAPIKeyAuth(c *gin.Context, rawToken string) {
 	}
 	if !res.Key.HasScope(requiredScope) {
 		AbortWithError(c, http.StatusForbidden, "INSUFFICIENT_SCOPE", "Personal API key lacks required scope: "+requiredScope)
+		return
+	}
+
+	// 站点租户隔离校验：防止个人 API 密钥跨分站/主站或向停用分站复用
+	if !validateRequestTenantOrAbort(c, authService, res.User) {
 		return
 	}
 

@@ -52,7 +52,7 @@
             <p v-else-if="!eligibleKeys.length" class="connection-muted">{{ t('connection.noKeys') }}</p>
             <p class="connection-caption">{{ t('connection.keyNote') }}</p>
             <button v-if="keyPage < keyPages" class="connection-link" :disabled="keysLoading" @click="loadKeys(true)">{{ t('connection.moreKeys') }}</button>
-            <details v-if="canCreate" class="connection-create">
+            <details v-if="canCreate" class="connection-create" :open="createExpanded" @toggle="createExpanded = ($event.target as HTMLDetailsElement).open">
               <summary>{{ t('connection.create') }}<Icon name="plus" size="sm" /></summary>
               <form @submit.prevent="createKey">
                 <label>{{ t('connection.name') }}<input v-model="keyName" required maxlength="100" :placeholder="t('connection.namePlaceholder')" :disabled="creating" /></label>
@@ -176,7 +176,7 @@ const showBreathLoader = useDelayedLoading(loading, 220)
 const plaza = ref<ModelPlazaResponse | null>(null), groups = ref<Group[]>([])
 const modelName = ref(''), groupId = ref(0), keyId = ref(0)
 const keys = ref<ApiKey[]>([]), keysLoading = ref(false), keysError = ref(false), keyPage = ref(0), keyPages = ref(0)
-const keyName = ref(''), creating = ref(false), createError = ref(false)
+const keyName = ref(''), creating = ref(false), createError = ref(false), createExpanded = ref(false)
 const client = ref<ConnectionClient>('api'), showClientGuide = ref(false), copiedFile = ref(-1), copiedCmd = ref<'' | 'powershell' | 'bash'>(''), copiedAgentPrompt = ref(false)
 const catalog = ref<CatalogResult | null>(null), checking = ref(false), checkError = ref('')
 const smokeLoading = ref(false), smokeResult = ref<ConnectionSmokeResult | null>(null), smokeError = ref('')
@@ -223,7 +223,7 @@ watch(modelName, () => {
 })
 watch(offer, value => { if (value) missingSelection.value = false })
 watch(groupId, () => {
-  keyId.value = 0; keys.value = []; keyPage.value = 0; keyPages.value = 0; createError.value = false
+  keyId.value = 0; keys.value = []; keyPage.value = 0; keyPages.value = 0; createError.value = false; createExpanded.value = false
   keyRequest++
   if (groupId.value) void loadKeys(false)
 })
@@ -266,6 +266,21 @@ async function loadKeys(more: boolean) {
     if (request !== keyRequest) return
     keys.value = more ? [...keys.value, ...result.items] : result.items
     keyPage.value = page; keyPages.value = result.pages
+    if (!more) {
+      const matching = keys.value.filter(k => usableKey(k, group))
+      if (matching.length > 0) {
+        if (!matching.some(k => k.id === keyId.value)) {
+          keyId.value = matching[0].id
+        }
+        createExpanded.value = false
+      } else if (canCreate.value) {
+        createExpanded.value = true
+        const groupLabel = availableGroup.value?.name || offer.value?.group.name || ''
+        if (!keyName.value.trim() && groupLabel) {
+          keyName.value = `${groupLabel} Key`
+        }
+      }
+    }
   } catch { if (request === keyRequest) keysError.value = true }
   finally { if (request === keyRequest) keysLoading.value = false }
 }
@@ -278,7 +293,7 @@ async function createKey() {
     if (group !== groupId.value) return
     keyRequest++; keysLoading.value = false
     keys.value = [key, ...keys.value.filter(item => item.id !== key.id)]
-    keyId.value = key.id; keyName.value = ''
+    keyId.value = key.id; keyName.value = ''; createExpanded.value = false
   } catch { createError.value = true }
   finally { creating.value = false }
 }

@@ -316,7 +316,7 @@
       </div>
       <template #footer>
         <button class="btn btn-secondary" @click="rejectingApp = null">{{ t('common.cancel') }}</button>
-        <button class="btn" style="background: var(--danger); color: #fff;" :disabled="submitting" @click="handleRejectApp">
+        <button class="btn btn-danger" :disabled="submitting" @click="handleRejectApp">
           {{ t('team.admin.rejectModal.submit') }}
         </button>
       </template>

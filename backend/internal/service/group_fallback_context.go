@@ -55,6 +55,7 @@ type RequestGroupPricing struct {
 	UserID, GroupID int64
 	BaseMultiplier  float64
 	PricingAt       time.Time
+	SubsiteBilling  *SubsiteBillingResolution
 }
 
 func WithRequestGroupPricing(ctx context.Context, pricing RequestGroupPricing) context.Context {
@@ -69,9 +70,17 @@ func RequestGroupPricingFromContext(ctx context.Context) (RequestGroupPricing, b
 	return pricing, ok
 }
 
-func requestGroupRate(ctx context.Context, userID, groupID int64) (float64, bool) {
+func requestGroupPricingFor(ctx context.Context, userID, groupID int64) (RequestGroupPricing, bool) {
 	pricing, ok := RequestGroupPricingFromContext(ctx)
-	return pricing.BaseMultiplier, ok && pricing.UserID == userID && pricing.GroupID == groupID
+	if !ok || pricing.UserID != userID || pricing.GroupID != groupID {
+		return RequestGroupPricing{}, false
+	}
+	return pricing, true
+}
+
+func requestGroupRate(ctx context.Context, userID, groupID int64) (float64, bool) {
+	pricing, ok := requestGroupPricingFor(ctx, userID, groupID)
+	return pricing.BaseMultiplier, ok
 }
 
 func requestGroupPricingAt(ctx context.Context, fallback time.Time) time.Time {

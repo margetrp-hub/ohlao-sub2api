@@ -150,7 +150,7 @@ const diagnosis = computed(() => {
       title: zh ? '模型名称不匹配当前分组支持范围' : 'Model unsupported by selected group',
       advice: zh ? '建议到「快速接入向导」确认该分组支持的模型名和客户端配置。' : 'Verify supported model names in Connection Studio.',
       actionLabel: zh ? '去核对接入配置' : 'Open Connection Studio',
-      route: '/connection'
+      route: '/keys/connect'
     }
   }
   if (code >= 500) {

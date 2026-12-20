@@ -52,6 +52,7 @@ type BatchImageProviderProcessor struct {
 	AccountResolver  BatchImageAccountResolver
 	Indexer          *BatchImageResultIndexer
 	BillingRepo      UsageBillingRepository
+	BillingCache     *BillingCacheService
 	AuthCache        APIKeyAuthCacheInvalidator
 	DefaultRequeue   time.Duration
 }
@@ -240,6 +241,9 @@ func (p *BatchImageProviderProcessor) releaseTerminalHold(ctx context.Context, j
 	}
 	if p.AuthCache != nil && job.UserID > 0 {
 		p.AuthCache.InvalidateAuthCacheByUserID(ctx, job.UserID)
+	}
+	if p.BillingCache != nil && job.UserID > 0 {
+		_ = p.BillingCache.InvalidateUserBalance(ctx, job.UserID)
 	}
 	return nil
 }

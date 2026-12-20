@@ -408,25 +408,38 @@ func (s *AffiliateService) AccrueInviteRebateForOrder(ctx context.Context, invit
 		return 0, nil
 	}
 
-	// 单人上限检查：精确截断到剩余额度
-	if s.settingService != nil {
-		if perInviteeCap := s.settingService.GetAffiliateRebatePerInviteeCap(ctx); perInviteeCap > 0 {
-			existing, err := s.repo.GetAccruedRebateFromInvitee(ctx, *inviteeSummary.InviterID, inviteeUserID)
-			if err != nil {
-				return 0, err
-			}
-			if existing >= perInviteeCap {
-				return 0, nil
-			}
-			if remaining := perInviteeCap - existing; rebate > remaining {
-				rebate = roundTo(remaining, 8)
-			}
-		}
-	}
-
+	// 单人上限检查：优先由仓储在 FOR UPDATE 事务内原子截断；降级到旧仓储接口时保留预检。
+	var perInviteeCap float64
 	var freezeHours int
 	if s.settingService != nil {
+		perInviteeCap = s.settingService.GetAffiliateRebatePerInviteeCap(ctx)
 		freezeHours = s.settingService.GetAffiliateRebateFreezeHours(ctx)
+	}
+	type affiliateCappedAccrualRepo interface {
+		AccrueQuotaWithCap(ctx context.Context, inviterID, inviteeUserID int64, amount, perInviteeCap float64, freezeHours int, sourceOrderID *int64) (float64, bool, error)
+	}
+	if cappedRepo, ok := s.repo.(affiliateCappedAccrualRepo); ok {
+		accrued, applied, err := cappedRepo.AccrueQuotaWithCap(ctx, *inviteeSummary.InviterID, inviteeUserID, rebate, perInviteeCap, freezeHours, sourceOrderID)
+		if err != nil {
+			return 0, err
+		}
+		if !applied {
+			return 0, nil
+		}
+		return accrued, nil
+	}
+
+	if perInviteeCap > 0 {
+		existing, err := s.repo.GetAccruedRebateFromInvitee(ctx, *inviteeSummary.InviterID, inviteeUserID)
+		if err != nil {
+			return 0, err
+		}
+		if existing >= perInviteeCap {
+			return 0, nil
+		}
+		if remaining := perInviteeCap - existing; rebate > remaining {
+			rebate = roundTo(remaining, 8)
+		}
 	}
 
 	applied, err := s.repo.AccrueQuota(ctx, *inviteeSummary.InviterID, inviteeUserID, rebate, freezeHours, sourceOrderID)

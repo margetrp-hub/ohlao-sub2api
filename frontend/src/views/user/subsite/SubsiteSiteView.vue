@@ -3,16 +3,16 @@
     <div v-if="overview" class="space-y-5">
       <!-- 拆分为 3 个独立子面板：品牌外观 / 自定义域名 / 独立 SMTP，彻底消除超长竖排滚屏 -->
       <nav class="pearl-profile-quicknav" role="tablist" :aria-label="t('nav.subsiteSite')">
-        <button type="button" role="tab" :aria-selected="siteTab === 'brand'" @click="siteTab = 'brand'">
+        <button type="button" role="tab" :aria-selected="siteTab === 'brand'" @click="selectSiteTab('brand')">
           {{ t('subsite.workspace.tabs.brand') }}
         </button>
-        <button type="button" role="tab" :aria-selected="siteTab === 'domains'" @click="siteTab = 'domains'">
+        <button type="button" role="tab" :aria-selected="siteTab === 'domains'" @click="selectSiteTab('domains')">
           {{ t('subsite.workspace.domains.cnameGuideTitle') }}
           <span v-if="overview.domains?.length" class="ml-1.5 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--accent)]">
             {{ overview.domains.length }}
           </span>
         </button>
-        <button type="button" role="tab" :aria-selected="siteTab === 'smtp'" @click="siteTab = 'smtp'">
+        <button type="button" role="tab" :aria-selected="siteTab === 'smtp'" @click="selectSiteTab('smtp')">
           {{ t('subsite.workspace.brand.smtpCardTitle') }}
           <span v-if="smtpForm.enabled" class="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
         </button>
@@ -789,14 +789,26 @@
         </div>
       </section>
     </div>
+
+    <ConfirmDialog
+      :show="Boolean(pendingDeleteDomain)"
+      :title="t('subsite.common.delete')"
+      :message="pendingDeleteDomain ? t('subsite.workspace.domains.deleteConfirm', { domain: pendingDeleteDomain.domain }) : ''"
+      :confirm-text="t('subsite.common.delete')"
+      :cancel-text="t('subsite.common.cancel')"
+      :danger="true"
+      @confirm="confirmRemoveDomain"
+      @cancel="pendingDeleteDomain = null"
+    />
   </SubsiteWorkspaceLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, getCurrentInstance, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Copy, ExternalLink, Image as ImageIcon, Mail, Monitor, Moon, Plus, Send, Sun, Trash2, Upload } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import subsiteAdminAPI from '@/api/subsiteAdmin'
@@ -819,8 +831,32 @@ const authStore = useAuthStore()
 const { copyToClipboard } = useClipboard()
 const { overview, isReadOnly, loadOverview, domainStatusLabel, certStatusLabel } = useSubsiteWorkspace()
 
+const appInstance = getCurrentInstance()
+function resolveInitialSiteTab(): 'brand' | 'domains' | 'smtp' {
+  const raw =
+    (appInstance?.appContext.config.globalProperties.$route as { query?: Record<string, unknown> } | undefined)?.query?.tab ??
+    (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null)
+  if (raw === 'brand' || raw === 'domains' || raw === 'smtp') return raw
+  return 'brand'
+}
 const saving = ref(false)
-const siteTab = ref<'brand' | 'domains' | 'smtp'>('brand')
+const siteTab = ref<'brand' | 'domains' | 'smtp'>(resolveInitialSiteTab())
+const pendingDeleteDomain = ref<SubsiteDomain | null>(null)
+
+function selectSiteTab(tab: 'brand' | 'domains' | 'smtp'): void {
+  siteTab.value = tab
+  const globalRouter = appInstance?.appContext.config.globalProperties.$router as
+    | { replace?: (loc: { query: Record<string, string | undefined> }) => Promise<unknown> }
+    | undefined
+  const globalRoute = appInstance?.appContext.config.globalProperties.$route as
+    | { query?: Record<string, unknown> }
+    | undefined
+  if (typeof globalRouter?.replace === 'function') {
+    void globalRouter
+      .replace({ query: { ...((globalRoute?.query as Record<string, string | undefined>) || {}), tab } })
+      .catch(() => undefined)
+  }
+}
 const newDomainInput = ref('')
 const busyDomainId = ref<number | null>(null)
 const logoFileInputRef = ref<HTMLInputElement | null>(null)
@@ -1253,8 +1289,14 @@ async function setPrimary(dom: SubsiteDomain): Promise<void> {
   }
 }
 
-async function removeDomain(dom: SubsiteDomain): Promise<void> {
-  if (!window.confirm(t('subsite.workspace.domains.deleteConfirm', { domain: dom.domain }))) return
+function removeDomain(dom: SubsiteDomain): void {
+  pendingDeleteDomain.value = dom
+}
+
+async function confirmRemoveDomain(): Promise<void> {
+  const dom = pendingDeleteDomain.value
+  if (!dom) return
+  pendingDeleteDomain.value = null
   try {
     await subsiteAdminAPI.deleteDomain(dom.id)
     appStore.showSuccess(t('subsite.workspace.domains.deletedSuccess'))

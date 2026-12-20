@@ -63,8 +63,16 @@ async function load(force = false) {
   }
 }
 
+function onSoftRefresh(event: Event) {
+  if (event.type === 'pearl:intent' && (event as CustomEvent<{ action?: string }>).detail?.action !== 'refresh') return
+  event.preventDefault()
+  void load(true)
+}
+
 onMounted(() => {
   void appStore.fetchPublicSettings()
+  window.addEventListener('pearl:refresh', onSoftRefresh)
+  window.addEventListener('pearl:intent', onSoftRefresh)
 })
 watch([() => authStore.isAuthenticated, () => authStore.user?.id], () => {
   controller?.abort()
@@ -79,5 +87,9 @@ watch([() => authStore.isAuthenticated, () => authStore.user?.id], () => {
   data.value = null
   void load()
 }, { immediate: true })
-onUnmounted(() => controller?.abort())
+onUnmounted(() => {
+  window.removeEventListener('pearl:refresh', onSoftRefresh)
+  window.removeEventListener('pearl:intent', onSoftRefresh)
+  controller?.abort()
+})
 </script>

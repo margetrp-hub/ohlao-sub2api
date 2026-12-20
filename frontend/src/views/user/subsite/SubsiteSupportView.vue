@@ -49,8 +49,26 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border)]">
-              <tr v-if="!announcements.length">
-                <td colspan="5" class="px-4 py-8 text-center text-[var(--muted)]">{{ t('subsite.common.empty') }}</td>
+              <template v-if="announcementsLoading && !announcements.length">
+                <tr v-for="n in 3" :key="`ann-sk-${n}`">
+                  <td colspan="5" class="px-4 py-3">
+                    <div class="h-4 w-full animate-pulse rounded bg-[var(--surface-soft)]" />
+                  </td>
+                </tr>
+              </template>
+              <tr v-else-if="!announcements.length">
+                <td colspan="5" class="px-4 py-8 text-center text-[var(--muted)]">
+                  <p>{{ t('subsite.common.empty') }}</p>
+                  <button
+                    v-if="!isReadOnly"
+                    type="button"
+                    class="btn btn-primary btn-sm mt-3 inline-flex items-center gap-1"
+                    @click="openAnnouncementDialog()"
+                  >
+                    <Plus :size="14" />
+                    <span>{{ t('subsite.workspace.announcements.createBtn') }}</span>
+                  </button>
+                </td>
               </tr>
               <tr v-for="ann in announcements" :key="ann.id">
                 <td class="px-4 py-3">
@@ -452,7 +470,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { getCurrentInstance, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { LockKeyhole, MessageSquare, Plus, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
@@ -470,11 +488,22 @@ import { formatDateTime } from '@/utils/format'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const currentInstance = getCurrentInstance()
 const { overview, isReadOnly, loadOverview, announcementStatusLabel, announcementNotifyLabel } = useSubsiteWorkspace()
 
 type SupportSubTab = 'announcements' | 'tickets' | 'audit'
-const subTab = ref<SupportSubTab>('announcements')
+const VALID_SUPPORT_TABS: SupportSubTab[] = ['announcements', 'tickets', 'audit']
+function readInitialSupportTab(): SupportSubTab {
+  const qTab = currentInstance?.appContext.config.globalProperties.$route?.query?.tab
+  const raw = Array.isArray(qTab) ? qTab[0] : qTab
+  if (typeof raw === 'string' && VALID_SUPPORT_TABS.includes(raw as SupportSubTab)) {
+    return raw as SupportSubTab
+  }
+  return 'announcements'
+}
+const subTab = ref<SupportSubTab>(readInitialSupportTab())
 const saving = ref(false)
+const announcementsLoading = ref(false)
 
 const announcements = ref<SubsiteAnnouncementItem[]>([])
 const showAnnouncementDialog = ref(false)
@@ -522,8 +551,13 @@ function ticketStatusClass(status: TicketStatus): string {
 }
 
 async function loadAnnouncements(page = 1): Promise<void> {
-  const res = await subsiteAdminAPI.listAnnouncements({ page, page_size: 30 })
-  announcements.value = res.items || []
+  announcementsLoading.value = true
+  try {
+    const res = await subsiteAdminAPI.listAnnouncements({ page, page_size: 30 })
+    announcements.value = res.items || []
+  } finally {
+    announcementsLoading.value = false
+  }
 }
 
 function openAnnouncementDialog(ann?: SubsiteAnnouncementItem): void {
@@ -568,13 +602,33 @@ async function submitAnnouncement(): Promise<void> {
 }
 
 async function removeAnnouncement(ann: SubsiteAnnouncementItem): Promise<void> {
-  if (!window.confirm(t('subsite.workspace.announcements.deleteConfirm', { title: ann.title }))) return
-  try {
-    await subsiteAdminAPI.deleteAnnouncement(ann.id)
+  const prevAnnouncements = [...announcements.value]
+  announcements.value = announcements.value.filter((item) => item.id !== ann.id)
+
+  const commitDelete = async () => {
+    try {
+      await subsiteAdminAPI.deleteAnnouncement(ann.id)
+    } catch (err) {
+      announcements.value = prevAnnouncements
+      appStore.showError(extractApiErrorMessage(err, 'Failed to delete announcement'))
+    }
+  }
+
+  if (typeof appStore.showUndoToast === 'function') {
+    appStore.showUndoToast({
+      type: 'warning',
+      message: t('subsite.workspace.announcements.deleted'),
+      duration: 5000,
+      onUndo: () => {
+        announcements.value = prevAnnouncements
+      },
+      onCommit: () => {
+        void commitDelete()
+      },
+    })
+  } else {
+    await commitDelete()
     appStore.showSuccess(t('subsite.workspace.announcements.deleted'))
-    await loadAnnouncements()
-  } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, 'Failed to delete announcement'))
   }
 }
 
@@ -681,6 +735,14 @@ async function loadAuditLogs(): Promise<void> {
 
 async function switchSubTab(tab: SupportSubTab): Promise<void> {
   subTab.value = tab
+  const router = currentInstance?.appContext.config.globalProperties.$router
+  const route = currentInstance?.appContext.config.globalProperties.$route
+  if (router && typeof router.replace === 'function') {
+    const nextQuery = { ...(route?.query || {}) }
+    if (tab === 'announcements') delete nextQuery.tab
+    else nextQuery.tab = tab
+    void router.replace({ query: nextQuery }).catch(() => {})
+  }
   if (tab === 'announcements') {
     await loadAnnouncements()
   } else if (tab === 'tickets') {

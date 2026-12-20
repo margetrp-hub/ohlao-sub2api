@@ -187,7 +187,7 @@
                   <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ queueUsagePercent }}</span>
                 </div>
                 <div class="mt-4 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
-                  <div class="h-full rounded-full bg-primary-500 transition-all duration-300" :style="queueUsageStyle"></div>
+                  <div class="h-full rounded-full bg-primary-500 transition-[width] duration-300" :style="queueUsageStyle"></div>
                 </div>
               </div>
 
@@ -1178,6 +1178,15 @@
           </div>
         </template>
       </BaseDialog>
+
+      <ConfirmDialog
+        :show="showClearFlaggedConfirm"
+        :title="t('common.delete')"
+        :message="t('admin.riskControl.clearFlaggedHashesConfirm')"
+        :danger="true"
+        @confirm="confirmClearFlaggedHashes"
+        @cancel="showClearFlaggedConfirm = false"
+      />
     </div>
   </AppLayout>
 </template>
@@ -1188,6 +1197,7 @@ import { useI18n } from 'vue-i18n'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -1279,6 +1289,7 @@ const logsLoading = ref(false)
 const statusLoading = ref(false)
 const apiKeyTesting = ref(false)
 const hashActionLoading = ref(false)
+const showClearFlaggedConfirm = ref(false)
 const unbanningUserID = ref<number | null>(null)
 const settingsOpen = ref(false)
 const activeSettingsTab = ref<SettingsTab>('basic')
@@ -2078,10 +2089,14 @@ async function deleteFlaggedHash() {
   }
 }
 
-async function clearFlaggedHashes() {
+function clearFlaggedHashes() {
   if (hashActionLoading.value) return
-  const confirmed = window.confirm(t('admin.riskControl.clearFlaggedHashesConfirm'))
-  if (!confirmed) return
+  showClearFlaggedConfirm.value = true
+}
+
+async function confirmClearFlaggedHashes() {
+  showClearFlaggedConfirm.value = false
+  if (hashActionLoading.value) return
   hashActionLoading.value = true
   try {
     const result = await adminAPI.riskControl.clearFlaggedHashes()

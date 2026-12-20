@@ -129,13 +129,13 @@ func (s *OpenAIGatewayService) RecordCyberPolicyUsageLog(ctx context.Context, in
 
 // ResolveUserGroupRateMultiplier resolves the same cached multiplier used by OpenAI usage billing.
 func (s *OpenAIGatewayService) ResolveUserGroupRateMultiplier(ctx context.Context, userID, groupID int64, groupDefaultMultiplier float64) float64 {
+	if rate, ok := requestGroupRate(ctx, userID, groupID); ok {
+		return rate
+	}
 	if s != nil && s.subsiteService != nil {
 		if rate, _, isSub := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, userID, groupID, groupDefaultMultiplier); isSub {
 			return rate
 		}
-	}
-	if rate, ok := requestGroupRate(ctx, userID, groupID); ok {
-		return rate
 	}
 	if s == nil {
 		return groupDefaultMultiplier
@@ -321,7 +321,24 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	var subsiteRes *SubsiteBillingResolution
 	isSubsiteDistribution := false
 	if apiKey.GroupID != nil && apiKey.Group != nil {
-		if s.subsiteService != nil && !apiKey.Group.IsSelfOperated() {
+		if frozen, ok := requestGroupPricingFor(ctx, user.ID, *apiKey.GroupID); ok {
+			multiplier = frozen.BaseMultiplier
+			if !apiKey.Group.IsSelfOperated() {
+				if frozen.SubsiteBilling != nil {
+					resCopy := *frozen.SubsiteBilling
+					resCopy.EffectiveRate = frozen.BaseMultiplier
+					subsiteRes = &resCopy
+					isSubsiteDistribution = true
+				} else if s.subsiteService != nil {
+					if _, res, isSub := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier); isSub && res != nil {
+						resCopy := *res
+						resCopy.EffectiveRate = frozen.BaseMultiplier
+						subsiteRes = &resCopy
+						isSubsiteDistribution = true
+					}
+				}
+			}
+		} else if s.subsiteService != nil && !apiKey.Group.IsSelfOperated() {
 			if subRate, res, isSub := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier); isSub {
 				multiplier = subRate
 				subsiteRes = res

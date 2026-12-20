@@ -351,6 +351,7 @@ type APIKeyService struct {
 	cache                      APIKeyCache
 	rateLimitCacheInvalid      RateLimitCacheInvalidator // optional: invalidate Redis rate limit cache
 	teamQuotaChecker           teamMemberQuotaChecker    // optional: enforce enterprise team member quota
+	teamKeyPolicyLoader        TeamKeyPolicyLoader       // optional: enforce enterprise team AllowedGroupIDs & activation guard on PUT /api/v1/keys/:id
 	concurrencyService         *ConcurrencyService
 	subsiteService             *SubsiteService
 	subsiteSelfOperatedService *SubsiteSelfOperatedService
@@ -431,6 +432,26 @@ func (s *APIKeyService) SetRateLimitCacheInvalidator(inv RateLimitCacheInvalidat
 // SetTeamQuotaChecker sets the optional enterprise team member quota checker.
 func (s *APIKeyService) SetTeamQuotaChecker(checker teamMemberQuotaChecker) {
 	s.teamQuotaChecker = checker
+}
+
+// SetTeamKeyPolicyLoader sets the optional enterprise team key policy loader.
+func (s *APIKeyService) SetTeamKeyPolicyLoader(loader TeamKeyPolicyLoader) {
+	s.teamKeyPolicyLoader = loader
+}
+
+func isGroupAllowedByTeamPolicy(allowed []int64, groupID *int64) bool {
+	if len(allowed) == 0 {
+		return true
+	}
+	if groupID == nil {
+		return false
+	}
+	for _, id := range allowed {
+		if id == *groupID {
+			return true
+		}
+	}
+	return false
 }
 
 // CheckTeamMemberQuota checks aggregated team member daily/monthly quota for the given API key.
@@ -1020,6 +1041,27 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 		}
 	}
 
+	var teamPolicy *TeamKeyBindingPolicy
+	if s.teamKeyPolicyLoader != nil {
+		teamPolicy, err = s.teamKeyPolicyLoader.GetTeamKeyBindingPolicy(ctx, apiKey.ID)
+		if err != nil {
+			return nil, fmt.Errorf("get team key binding policy: %w", err)
+		}
+		if teamPolicy != nil {
+			if req.GroupID != nil && !isGroupAllowedByTeamPolicy(teamPolicy.AllowedGroupIDs, req.GroupID) {
+				return nil, ErrGroupNotAllowed
+			}
+			if req.FallbackGroupIDs != nil && len(teamPolicy.AllowedGroupIDs) > 0 {
+				for _, fgid := range *req.FallbackGroupIDs {
+					gid := fgid
+					if !isGroupAllowedByTeamPolicy(teamPolicy.AllowedGroupIDs, &gid) {
+						return nil, ErrGroupNotAllowed
+					}
+				}
+			}
+		}
+	}
+
 	if err := s.validateGroupFallbackUpdate(ctx, apiKey, userID, req); err != nil {
 		return nil, err
 	}
@@ -1154,6 +1196,15 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 	// 上面的自动复活分支可能改了 status，这里统一登记。
 	if apiKey.Status != originalStatus {
 		fields.Status = true
+	}
+	// 企业团队绑定的 Key 在团队/成员非激活状态或目标分组不在团队白名单时，禁止手动或自动重新激活。
+	if teamPolicy != nil && apiKey.Status == StatusActive && (originalStatus != StatusActive || (req.Status != nil && *req.Status == StatusActive)) {
+		if teamPolicy.TeamStatus != TeamStatusActive || teamPolicy.MemberStatus != TeamMemberStatusActive {
+			return nil, ErrTeamForbidden
+		}
+		if !isGroupAllowedByTeamPolicy(teamPolicy.AllowedGroupIDs, apiKey.GroupID) {
+			return nil, ErrGroupNotAllowed
+		}
 	}
 
 	if err := s.apiKeyRepo.Update(ctx, apiKey, fields); err != nil {

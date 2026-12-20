@@ -168,6 +168,7 @@ func APIKeyGroupFallback(resolver groupFallbackResolver, prepare func(*gin.Conte
 			ctx = service.WithRequestGroupPricing(ctx, service.RequestGroupPricing{
 				UserID: candidate.APIKey.UserID, GroupID: candidate.Group.ID,
 				BaseMultiplier: candidate.BaseRateMultiplier, PricingAt: pricingAt,
+				SubsiteBilling: candidate.SubsiteBilling,
 			})
 			c.Request = original.Clone(ctx)
 			requestmodel.ResetRequestBody(c.Request, body)

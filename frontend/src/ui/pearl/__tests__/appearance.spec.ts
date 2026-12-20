@@ -67,7 +67,7 @@ describe('Pearl interactive appearance transitions', () => {
     expect(pearlDecoration.value).toBe('brushed')
     expect(root.dataset.pearlDecoration).toBe('brushed')
 
-    const densityBtns = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="信息密度"] .ui-ap-seg-btn')]
+    const densityBtns = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="密度"] .ui-ap-seg-btn')]
     expect(densityBtns).toHaveLength(2)
     await new DOMWrapper(densityBtns[1]).trigger('click')
     expect(pearlDensity.value).toBe('compact')

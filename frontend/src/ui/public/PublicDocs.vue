@@ -114,8 +114,15 @@ function selectDocument(event: MouseEvent) {
   query.value = ''
   if (!event.detail) requestAnimationFrame(() => title.value?.focus({ preventScroll: true }))
 }
+function isDocEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return Boolean(target.closest('[contenteditable="true"], [role="textbox"], [role="combobox"]'))
+}
 function shortcut(event: KeyboardEvent) {
-  if (event.isComposing || event.defaultPrevented) return
+  if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
   if (event.key === 'Escape' && (menuOpen.value || sidebar.value?.contains(document.activeElement))) {
     event.preventDefault()
     query.value = ''
@@ -124,6 +131,12 @@ function shortcut(event: KeyboardEvent) {
     else search.value?.focus()
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    menuOpen.value = Boolean(menuButton.value?.offsetWidth)
+    void nextTick(() => { search.value?.focus(); search.value?.select() })
+    return
+  }
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !isDocEditableTarget(event.target)) {
     event.preventDefault()
     menuOpen.value = Boolean(menuButton.value?.offsetWidth)
     void nextTick(() => { search.value?.focus(); search.value?.select() })

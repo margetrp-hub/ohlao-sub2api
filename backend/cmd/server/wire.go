@@ -309,6 +309,10 @@ func provideCleanup(
 				}
 				return nil
 			}},
+			{"GPTDegradeProbeService", func() error {
+				handler.StopAdminGPTDegradeProbeService()
+				return nil
+			}},
 			{"TokenRefreshService", func() error {
 				tokenRefresh.Stop()
 				return nil

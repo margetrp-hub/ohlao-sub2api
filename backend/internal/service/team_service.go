@@ -26,6 +26,7 @@ const (
 
 	TeamMemberStatusActive   = "active"
 	TeamMemberStatusDisabled = "disabled"
+	TeamMemberStatusInvited  = "invited"
 
 	TeamAppStatusPending  = "pending"
 	TeamAppStatusApproved = "approved"
@@ -212,6 +213,18 @@ type TeamMemberQuotaLoader interface {
 	GetTeamMemberQuotaByAPIKeyID(ctx context.Context, apiKeyID int64, now time.Time) (*TeamMemberQuotaSnapshot, error)
 }
 
+// TeamKeyBindingPolicy describes team constraints enforced when modifying a team-bound API key.
+type TeamKeyBindingPolicy struct {
+	TeamID          int64
+	TeamStatus      string
+	MemberStatus    string
+	AllowedGroupIDs []int64
+}
+
+type TeamKeyPolicyLoader interface {
+	GetTeamKeyBindingPolicy(ctx context.Context, apiKeyID int64) (*TeamKeyBindingPolicy, error)
+}
+
 type TeamRepository interface {
 	GetUserSnapshot(ctx context.Context, userID int64) (*TeamUserSnapshot, error)
 	GetLatestApplication(ctx context.Context, userID int64) (*TeamApplication, error)
@@ -224,6 +237,7 @@ type TeamRepository interface {
 	ListMembers(ctx context.Context, teamID int64) ([]EnterpriseTeamMember, error)
 	FindUserByEmail(ctx context.Context, email string) (int64, string, error)
 	AddMemberAtomic(ctx context.Context, teamID, userID int64, role string, dailyQuota, monthlyQuota float64, note string) (*EnterpriseTeamMember, error)
+	InviteMemberAtomic(ctx context.Context, teamID, userID int64, role string, dailyQuota, monthlyQuota float64, note string) (*EnterpriseTeamMember, error)
 	UpdateMemberAndSyncKeys(ctx context.Context, teamID, memberUserID int64, role, status *string, dailyQuota, monthlyQuota *float64, note *string) (*EnterpriseTeamMember, []string, error)
 	RemoveMemberAndCollectKeys(ctx context.Context, teamID, memberUserID int64) ([]string, error)
 
@@ -232,6 +246,7 @@ type TeamRepository interface {
 	BindTeamKey(ctx context.Context, teamID, memberUserID, apiKeyID int64, keyName string) error
 	GetTeamKeyByID(ctx context.Context, teamID, teamKeyID int64) (*EnterpriseTeamKey, error)
 	GetTeamMemberQuotaByAPIKeyID(ctx context.Context, apiKeyID int64, now time.Time) (*TeamMemberQuotaSnapshot, error)
+	GetTeamKeyBindingPolicy(ctx context.Context, apiKeyID int64) (*TeamKeyBindingPolicy, error)
 
 	UpdateTeamInfo(ctx context.Context, teamID int64, name, desc *string, allowedGroupIDs *[]int64) (*EnterpriseTeam, []string, error)
 	RegenerateInviteCode(ctx context.Context, teamID int64, newCode string) (string, error)
@@ -462,7 +477,7 @@ func (s *TeamService) JoinByInviteCode(ctx context.Context, userID int64, invite
 	if snap.IsSubsiteUser || snap.IsSubsiteOwner || snap.HasPendingSubsiteApp {
 		return nil, ErrTeamSubsiteConflict
 	}
-	if existing, _ := s.repo.GetMember(ctx, team.ID, userID); existing != nil {
+	if existing, _ := s.repo.GetMember(ctx, team.ID, userID); existing != nil && existing.Status != TeamMemberStatusInvited {
 		return nil, ErrTeamMemberExists
 	}
 	if _, err := s.repo.AddMemberAtomic(ctx, team.ID, userID, TeamRoleMember, 0, 0, ""); err != nil {
@@ -665,11 +680,12 @@ func (s *TeamService) AddMemberByEmail(ctx context.Context, actorID, teamID int6
 	if dailyQuota < 0 || monthlyQuota < 0 || math.IsNaN(dailyQuota) || math.IsNaN(monthlyQuota) {
 		return nil, ErrTeamInvalidInput
 	}
-	added, err := s.repo.AddMemberAtomic(ctx, teamID, targetUID, normRole, dailyQuota, monthlyQuota, SanitizeSubsitePlainText(note, 120))
+	// 通过邮箱添加成员默认落入 'invited' 待确认状态，避免未经目标用户同意强行剥夺其 C2C VIP/返利资格；
+	// 目标用户使用团队邀请码加入后自动激活，也可随时主动退出。
+	added, err := s.repo.InviteMemberAtomic(ctx, teamID, targetUID, normRole, dailyQuota, monthlyQuota, SanitizeSubsitePlainText(note, 120))
 	if err != nil {
 		return nil, err
 	}
-	s.invalidateMembershipCache(targetUID)
 	return added, nil
 }
 
@@ -684,6 +700,9 @@ func (s *TeamService) UpdateMember(ctx context.Context, actorID, teamID, targetU
 	target, err := s.repo.GetMember(ctx, teamID, targetUserID)
 	if err != nil {
 		return nil, ErrTeamNotFound
+	}
+	if target.Status == TeamMemberStatusInvited && status != nil && strings.EqualFold(strings.TrimSpace(*status), TeamMemberStatusActive) {
+		return nil, ErrTeamForbidden
 	}
 	if target.Role == TeamRoleOwner {
 		if role != nil && *role != TeamRoleOwner {
@@ -735,9 +754,28 @@ func (s *TeamService) UpdateMember(ctx context.Context, actorID, teamID, targetU
 }
 
 func (s *TeamService) RemoveMember(ctx context.Context, actorID, teamID, targetUserID int64) error {
-	team, me, err := s.requireTeamMember(ctx, actorID, teamID, true)
-	if err != nil {
-		return err
+	if s == nil || s.repo == nil || actorID <= 0 || teamID <= 0 || targetUserID <= 0 {
+		return ErrTeamInvalidInput
+	}
+	if !s.IsEnabled(ctx) {
+		return ErrTeamDisabled
+	}
+	isSelfLeave := actorID == targetUserID
+	var (
+		team *EnterpriseTeam
+		me   *EnterpriseTeamMember
+		err  error
+	)
+	if isSelfLeave {
+		team, err = s.repo.GetTeamByID(ctx, teamID)
+		if err != nil {
+			return err
+		}
+	} else {
+		team, me, err = s.requireTeamMember(ctx, actorID, teamID, true)
+		if err != nil {
+			return err
+		}
 	}
 	if targetUserID == team.OwnerUserID {
 		return ErrTeamForbidden
@@ -749,7 +787,7 @@ func (s *TeamService) RemoveMember(ctx context.Context, actorID, teamID, targetU
 	if target.Role == TeamRoleOwner {
 		return ErrTeamForbidden
 	}
-	if me.Role == TeamRoleAdmin && target.Role != TeamRoleMember {
+	if !isSelfLeave && me.Role == TeamRoleAdmin && target.Role != TeamRoleMember {
 		return ErrTeamForbidden
 	}
 	rawKeys, err := s.repo.RemoveMemberAndCollectKeys(ctx, teamID, targetUserID)
@@ -937,6 +975,15 @@ func (s *TeamService) AdminCreateTeam(ctx context.Context, ownerEmail, name, des
 }
 
 func (s *TeamService) AdminUpdateTeam(ctx context.Context, teamID int64, status *string, discountRate *float64, maxMembers *int, allowedGroupIDs *[]int64) (*EnterpriseTeam, error) {
+	if status != nil {
+		normStatus := strings.ToLower(strings.TrimSpace(*status))
+		switch normStatus {
+		case TeamStatusPending, TeamStatusActive, TeamStatusSuspended, TeamStatusClosed:
+			status = &normStatus
+		default:
+			return nil, ErrTeamInvalidInput
+		}
+	}
 	if discountRate != nil && (*discountRate < 0.5 || *discountRate > 1.0) {
 		return nil, ErrTeamInvalidInput
 	}

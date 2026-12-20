@@ -3041,6 +3041,25 @@ func validateOpenAIWSTurnAuthorization(ctx context.Context, apiKeyService *servi
 	if checkKey.GroupID == nil || checkKey.Group == nil || strings.EqualFold(checkKey.Group.Status, "deleted") || !checkKey.Group.IsActive() {
 		return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key group is unavailable", nil)
 	}
+	// Align BeforeTurn eligibility/reservation group with the connection's billing group
+	// (matching adoptOpenAIWSTurnBillingGroup used by AfterTurn) so moving a key mid-connection
+	// cannot create a BeforeTurn/AfterTurn split-brain (e.g. bonus_only bypass), while preserving
+	// upstream's connection-scoped group contract and inheriting connKey.Membership.
+	effectiveKey := checkKey
+	groupSwitched := connKey != nil && connKey.GroupID != nil && connKey.Group != nil &&
+		(checkKey.GroupID == nil || *checkKey.GroupID != *connKey.GroupID)
+	needMembership := checkKey.Membership == nil && connKey != nil && connKey.Membership != nil
+	if groupSwitched || needMembership {
+		keyCopy := *checkKey
+		if groupSwitched {
+			keyCopy.GroupID = connKey.GroupID
+			keyCopy.Group = connKey.Group
+		}
+		if needMembership {
+			keyCopy.Membership = connKey.Membership
+		}
+		effectiveKey = &keyCopy
+	}
 	if apiKeyService != nil {
 		if allowed, subsiteUnavailable := apiKeyService.ValidateAPIKeyGroupAllowedRuntime(ctx, checkKey); !allowed {
 			if subsiteUnavailable {
@@ -3048,8 +3067,16 @@ func validateOpenAIWSTurnAuthorization(ctx context.Context, apiKeyService *servi
 			}
 			return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key group is not allowed for this user", nil)
 		}
+		if groupSwitched {
+			if allowed, subsiteUnavailable := apiKeyService.ValidateAPIKeyGroupAllowedRuntime(ctx, effectiveKey); !allowed {
+				if subsiteUnavailable {
+					return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "subsite group is no longer available", nil)
+				}
+				return nil, service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "api key group is not allowed for this user", nil)
+			}
+		}
 	}
-	return checkKey, nil
+	return effectiveKey, nil
 }
 
 // handleOpenAIProfitVetoExhausted 在利润否决预算耗尽时写出错误响应。

@@ -21,6 +21,7 @@ type APIKeyGroupFallbackCandidate struct {
 	Subscription            *UserSubscription
 	BaseRateMultiplier      float64
 	EffectiveRateMultiplier float64
+	SubsiteBilling          *SubsiteBillingResolution
 }
 
 func invalidGroupFallback(message string) error {
@@ -210,17 +211,19 @@ func (s *APIKeyService) ResolveGroupFallbackCandidates(ctx context.Context, key 
 	}
 	makeCandidate := func(group *Group, subscription *UserSubscription) (APIKeyGroupFallbackCandidate, bool) {
 		base := group.RateMultiplier
+		var subsiteBilling *SubsiteBillingResolution
 		if group.IsSelfOperated() {
 			base = group.RateMultiplier
 		} else if isSubsiteUser && !group.IsSubscriptionType() {
-			if subRate, exists := subsiteRates[group.ID]; exists {
-				base = subRate
-			} else {
-				effectiveRate, res, _ := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, user.ID, group.ID, group.RateMultiplier)
+			effectiveRate, res, isSub := s.subsiteService.ResolveUserEffectiveGroupRate(ctx, user.ID, group.ID, group.RateMultiplier)
+			if isSub {
 				if !subsiteResolutionAllowsCustomRate(res) {
 					return APIKeyGroupFallbackCandidate{}, false
 				}
 				base = effectiveRate
+				subsiteBilling = res
+			} else if subRate, exists := subsiteRates[group.ID]; exists {
+				base = subRate
 			}
 		} else if override, exists := rates[group.ID]; exists {
 			base = override
@@ -238,7 +241,14 @@ func (s *APIKeyService) ResolveGroupFallbackCandidates(ctx context.Context, key 
 		candidateUser.UserGroupRPMOverrideGroupID = 0
 		clone.GroupID, clone.Group, clone.User = &groupID, group, &candidateUser
 		clone.FallbackGroupIDs = append([]int64{}, key.FallbackGroupIDs...)
-		return APIKeyGroupFallbackCandidate{APIKey: &clone, Group: group, Subscription: subscription, BaseRateMultiplier: base, EffectiveRateMultiplier: effective}, true
+		return APIKeyGroupFallbackCandidate{
+			APIKey:                  &clone,
+			Group:                   group,
+			Subscription:            subscription,
+			BaseRateMultiplier:      base,
+			EffectiveRateMultiplier: effective,
+			SubsiteBilling:          subsiteBilling,
+		}, true
 	}
 	first, valid := makeCandidate(primary, primarySubscription)
 	if !valid {

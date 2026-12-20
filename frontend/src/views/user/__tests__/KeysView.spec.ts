@@ -340,6 +340,7 @@ describe('user KeysView column settings', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
 
     try {
+      await wrapper.get('button[data-action="more"]').trigger('click')
       const importButton = getButtonByText(wrapper, messages['keys.importToCcSwitch'])
       await importButton.trigger('click')
       expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
@@ -347,7 +348,8 @@ describe('user KeysView column settings', () => {
       expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
       expect(open).not.toHaveBeenCalled()
 
-      await importButton.trigger('click')
+      await wrapper.get('button[data-action="more"]').trigger('click')
+      await getButtonByText(wrapper, messages['keys.importToCcSwitch']).trigger('click')
       await getButtonByText(wrapper, `keys.ccsClientSelect.${choice}`).trigger('click')
       expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
       expect(open).toHaveBeenCalledTimes(1)
@@ -387,6 +389,7 @@ describe('user KeysView column settings', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
 
     try {
+      await wrapper.get('button[data-action="more"]').trigger('click')
       await getButtonByText(wrapper, messages['keys.importToCcSwitch']).trigger('click')
       expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
       expect(open).not.toHaveBeenCalled()
@@ -429,6 +432,7 @@ describe('user KeysView column settings', () => {
     listKeys.mockResolvedValueOnce({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
     updateKey.mockResolvedValue({ ...key, status, quota_used: 0 })
     const wrapper = await mountView()
+    await wrapper.get('button[data-action="more"]').trigger('click')
     await wrapper.get('button[data-action="edit"]').trigger('click')
     await wrapper.get('[data-tour="key-form-name"]').setValue('Unsaved name')
     const statusSelect = wrapper.findAllComponents({ name: 'Select' })
@@ -436,9 +440,6 @@ describe('user KeysView column settings', () => {
         select.props('options')[0].value === 'active')!
     statusSelect.vm.$emit('update:modelValue', 'inactive')
     await wrapper.get('button[title="keys.resetQuotaUsed"]').trigger('click')
-    const confirmation = wrapper.findAllComponents({ name: 'ConfirmDialog' })
-      .find((dialog) => dialog.props('title') === 'keys.resetQuotaTitle')!
-    confirmation.vm.$emit('confirm')
     await flushPromises()
 
     expect(updateKey).toHaveBeenNthCalledWith(1, key.id, { reset_quota: true })
@@ -718,34 +719,26 @@ describe('user KeysView column settings', () => {
     limitedWrapper.unmount()
   })
 
-  it('exposes icon-only desktop actions with labels available on mobile', async () => {
+  it('collapses row actions into primary actions plus a progressive-disclosure dropdown menu', async () => {
     const wrapper = await mountView()
     const actions = wrapper.get('[data-test="key-actions"]')
-    const buttons = actions.findAll('.key-action-button')
 
-    expect(buttons.map((button) => button.attributes('data-action'))).toEqual([
-      'use',
+    expect(actions.find('button[data-action="use"]').exists()).toBe(true)
+    expect(actions.find('button[data-action="disable"]').exists()).toBe(true)
+    expect(actions.find('button[data-action="more"]').exists()).toBe(true)
+    expect(actions.find('button[data-action="edit"]').exists()).toBe(false)
+    expect(actions.find('button[data-action="delete"]').exists()).toBe(false)
+
+    await actions.get('button[data-action="more"]').trigger('click')
+    const menuItems = actions.findAll('[role="menuitem"]')
+    expect(menuItems.map((button) => button.attributes('data-action'))).toEqual([
+      'edit',
+      'usage',
       'ohlao-connect',
       'magpie-import',
       'import',
-      'disable',
-      'edit',
       'delete',
     ])
-    expect(buttons.map((button) => button.attributes('title'))).toEqual([
-      'Use',
-      'keys.connectToAssistant',
-      'keys.importToMagpie',
-      'Import',
-      'Disable',
-      'Edit',
-      'Delete',
-    ])
-
-    const labels = actions.findAll('.key-action-label')
-    expect(labels).toHaveLength(7)
-    expect(labels.every((label) => label.classes().includes('lg:sr-only'))).toBe(true)
-    expect(labels.every((label) => label.element.tagName === 'SPAN')).toBe(true)
   })
 
   it('marks current concurrency as sortable', async () => {
@@ -818,6 +811,7 @@ describe('user KeysView column settings', () => {
       const key = { ...createApiKey(), group_id: 71, group_fallback_enabled: true, fallback_group_ids: [72], ...overrides }
       listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
       const wrapper = await mountView()
+      await wrapper.get('button[data-action="more"]').trigger('click')
       await wrapper.get('button[data-action="edit"]').trigger('click')
       return { wrapper, key }
     }
@@ -906,9 +900,11 @@ describe('user KeysView column settings', () => {
       listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
       const wrapper = await mountView()
 
-      // Main site exposes both one-click OHLAO Assistant connect and Magpie import
+      // Main site exposes both one-click OHLAO Assistant connect and Magpie import inside the More menu
+      await wrapper.get('button[data-action="more"]').trigger('click')
       await wrapper.get('button[data-action="ohlao-connect"]').trigger('click')
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/^ohlao:\/\/connect\?/), '_self')
+      await wrapper.get('button[data-action="more"]').trigger('click')
       await wrapper.get('button[data-action="magpie-import"]').trigger('click')
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/^magpie:\/\/import\?/), '_self')
 
@@ -1106,6 +1102,7 @@ describe('user KeysView column settings', () => {
       expect(optionIds(wrapper)).toEqual([1])
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
+      await wrapper.get('button[data-action="more"]').trigger('click')
       await wrapper.get('button[data-action="edit"]').trigger('click')
       expect(wrapper.find('[data-tour="key-form-provider"]').exists()).toBe(true)
       expect(optionIds(wrapper)).toEqual([])

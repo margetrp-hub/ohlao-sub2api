@@ -68,6 +68,9 @@ func TestOL122_ValidateRedeemCodeForUser_BidirectionalIsolation(t *testing.T) {
 			10: nil,       // main-site user
 			20: &subsite2, // subsite #2 downstream user
 		},
+		subsites: map[int64]*Subsite{
+			2: {ID: 2, Status: SubsiteStatusActive},
+		},
 	}
 	svc := &SubsiteService{repo: repo}
 
@@ -89,6 +92,11 @@ func TestOL122_ValidateRedeemCodeForUser_BidirectionalIsolation(t *testing.T) {
 	// Main user redeeming subsite code -> BLOCKED
 	_, err = svc.ValidateRedeemCodeForUser(context.Background(), 200, 10)
 	require.ErrorIs(t, err, ErrSubsiteRedeemCodeMismatch)
+
+	// Suspended/inactive subsite code -> BLOCKED with ErrSubsiteInactive
+	repo.subsites[2].Status = SubsiteStatusSuspended
+	_, err = svc.ValidateRedeemCodeForUser(context.Background(), 200, 20)
+	require.ErrorIs(t, err, ErrSubsiteInactive)
 }
 
 func TestOL122_APIKeyRuntimeBlocksNilGroupForSubsiteUser(t *testing.T) {
@@ -180,6 +188,7 @@ type subsiteRepoStub struct {
 	SubsiteRepository
 	codeSubsiteIDs map[int64]*int64
 	userSubsiteIDs map[int64]*int64
+	subsites       map[int64]*Subsite
 }
 
 func (s *subsiteRepoStub) GetRedeemCodeSubsiteID(_ context.Context, codeID int64) (*int64, error) {
@@ -188,4 +197,13 @@ func (s *subsiteRepoStub) GetRedeemCodeSubsiteID(_ context.Context, codeID int64
 
 func (s *subsiteRepoStub) GetUserSubsiteID(_ context.Context, userID int64) (*int64, error) {
 	return s.userSubsiteIDs[userID], nil
+}
+
+func (s *subsiteRepoStub) GetSubsiteByID(_ context.Context, id int64) (*Subsite, error) {
+	if s.subsites != nil {
+		if sub, ok := s.subsites[id]; ok {
+			return sub, nil
+		}
+	}
+	return nil, ErrSubsiteNotFound
 }

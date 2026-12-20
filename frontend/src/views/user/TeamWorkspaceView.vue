@@ -368,7 +368,13 @@
                     <td class="px-4 py-3">
                       <span
                         class="badge rounded-full px-2 py-0.5 text-xs font-medium"
-                        :class="m.status === 'active' ? 'badge-success' : 'badge-danger'"
+                        :class="
+                          m.status === 'active'
+                            ? 'badge-success'
+                            : m.status === 'invited'
+                              ? 'badge-warning'
+                              : 'badge-danger'
+                        "
                       >
                         {{ t(`team.statuses.${m.status}`) }}
                       </span>
@@ -570,7 +576,14 @@
           </div>
           <div>
             <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('team.workspace.members.colStatus') }}</label>
-            <select v-model="editMemberForm.status" class="input w-full" :disabled="editingMember?.role === 'owner'">
+            <select
+              v-model="editMemberForm.status"
+              class="input w-full"
+              :disabled="editingMember?.role === 'owner' || editingMember?.status === 'invited'"
+            >
+              <option v-if="editingMember?.status === 'invited'" value="invited">
+                {{ t('team.statuses.invited') }}
+              </option>
               <option value="active">{{ t('team.statuses.active') }}</option>
               <option value="disabled">{{ t('team.statuses.disabled') }}</option>
             </select>
@@ -608,7 +621,7 @@
       </p>
       <template #footer>
         <button class="btn btn-secondary" @click="pendingRemoveMember = null">{{ t('common.cancel') }}</button>
-        <button class="btn" style="background: var(--danger); color: #fff;" :disabled="submitting" @click="confirmRemoveMember">
+        <button class="btn btn-danger" :disabled="submitting" @click="confirmRemoveMember">
           {{ t('common.delete') }}
         </button>
       </template>
@@ -625,7 +638,7 @@
       </p>
       <template #footer>
         <button class="btn btn-secondary" @click="pendingRevokeKey = null">{{ t('common.cancel') }}</button>
-        <button class="btn" style="background: var(--danger); color: #fff;" :disabled="submitting" @click="confirmRevokeKey">
+        <button class="btn btn-danger" :disabled="submitting" @click="confirmRevokeKey">
           {{ t('team.workspace.keys.revokeBtn') }}
         </button>
       </template>
@@ -859,7 +872,10 @@ async function handleSaveMember(): Promise<void> {
   try {
     await teamsAPI.updateMember(workspace.value.team.id, editingMember.value.user_id, {
       role: editingMember.value.role === 'owner' ? undefined : editMemberForm.role,
-      status: editingMember.value.role === 'owner' ? undefined : editMemberForm.status,
+      status:
+        editingMember.value.role === 'owner' || editingMember.value.status === 'invited'
+          ? undefined
+          : editMemberForm.status,
       daily_quota: Number(editMemberForm.daily_quota) || 0,
       monthly_quota: Number(editMemberForm.monthly_quota) || 0,
       note: editMemberForm.note.trim(),

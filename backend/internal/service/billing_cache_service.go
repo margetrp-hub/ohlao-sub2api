@@ -1644,6 +1644,11 @@ func checkTeamMemberQuotaSnapshot(snap *TeamMemberQuotaSnapshot, extraPending, i
 
 // CheckTeamMemberQuota 实时校验企业团队成员在当前自然日/自然月跨全部团队 Key（含已软删）的聚合消费限额。
 func (s *BillingCacheService) CheckTeamMemberQuota(ctx context.Context, apiKeyID int64) error {
+	return s.CheckTeamMemberQuotaForCost(ctx, apiKeyID, 0)
+}
+
+// CheckTeamMemberQuotaForCost 在校验团队成员限额时一并计入本次待预扣/消费金额 extraCost（如批量生图 HoldAmount）。
+func (s *BillingCacheService) CheckTeamMemberQuotaForCost(ctx context.Context, apiKeyID int64, extraCost float64) error {
 	if s == nil || s.teamQuotaLoader == nil || apiKeyID <= 0 {
 		return nil
 	}
@@ -1660,7 +1665,7 @@ func (s *BillingCacheService) CheckTeamMemberQuota(ctx context.Context, apiKeyID
 			inflightPending = p
 		}
 	}
-	return checkTeamMemberQuotaSnapshot(snap, 0, inflightPending)
+	return checkTeamMemberQuotaSnapshot(snap, extraCost, inflightPending)
 }
 
 func (s *BillingCacheService) loadTeamMemberQuotaSnapshot(ctx context.Context, apiKeyID int64) (*TeamMemberQuotaSnapshot, error) {

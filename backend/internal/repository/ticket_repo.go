@@ -157,6 +157,22 @@ func (r *ticketRepository) CreateTicketAtomic(ctx context.Context, ticket *servi
 			return nil, err
 		}
 		for _, lo := range lockedOrders {
+			var issuedOrActive int
+			if err := tx.QueryRowContext(ctx, `
+				SELECT COUNT(*)
+				FROM support_ticket_invoice_orders tio
+				JOIN support_tickets st ON st.id = tio.ticket_id
+				WHERE tio.payment_order_id = $1
+				  AND (
+				    tio.status = 'active'
+				    OR (st.category = 'invoice' AND (st.status = 'resolved' OR st.resolved_at IS NOT NULL))
+				  )
+			`, lo.ID).Scan(&issuedOrActive); err != nil {
+				return nil, err
+			}
+			if issuedOrActive > 0 {
+				return nil, service.ErrTicketInvoiceAlreadyApplied
+			}
 			var paidAtPtr *time.Time
 			if lo.PaidAt.Valid {
 				v := lo.PaidAt.Time
@@ -665,9 +681,10 @@ func (r *ticketRepository) AddReplyAtomic(ctx context.Context, input service.Tic
 	defer func() { _ = tx.Rollback() }()
 
 	var category, oldStatus string
+	var resolvedAt sql.NullTime
 	if err := tx.QueryRowContext(ctx, `
-		SELECT category, status FROM support_tickets WHERE id = $1 FOR UPDATE
-	`, input.TicketID).Scan(&category, &oldStatus); err != nil {
+		SELECT category, status, resolved_at FROM support_tickets WHERE id = $1 FOR UPDATE
+	`, input.TicketID).Scan(&category, &oldStatus, &resolvedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, service.ErrTicketNotFound
 		}
@@ -730,6 +747,7 @@ func (r *ticketRepository) AddReplyAtomic(ctx context.Context, input service.Tic
 
 	if category == service.TicketCategoryInvoice &&
 		oldStatus != service.TicketStatusResolved &&
+		!resolvedAt.Valid &&
 		input.NextStatus == service.TicketStatusClosed {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE support_ticket_invoice_orders
@@ -774,9 +792,10 @@ func (r *ticketRepository) UpdateTicketStatusOrPriority(ctx context.Context, id 
 	defer func() { _ = tx.Rollback() }()
 
 	var category, oldStatus string
+	var resolvedAt sql.NullTime
 	if err := tx.QueryRowContext(ctx, `
-		SELECT category, status FROM support_tickets WHERE id = $1 FOR UPDATE
-	`, id).Scan(&category, &oldStatus); err != nil {
+		SELECT category, status, resolved_at FROM support_tickets WHERE id = $1 FOR UPDATE
+	`, id).Scan(&category, &oldStatus, &resolvedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, service.ErrTicketNotFound
 		}
@@ -817,6 +836,7 @@ func (r *ticketRepository) UpdateTicketStatusOrPriority(ctx context.Context, id 
 
 	if category == service.TicketCategoryInvoice &&
 		oldStatus != service.TicketStatusResolved &&
+		!resolvedAt.Valid &&
 		status != nil && *status == service.TicketStatusClosed {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE support_ticket_invoice_orders
@@ -895,13 +915,13 @@ func (r *ticketRepository) GetAttachmentByID(ctx context.Context, id int64) (*se
 	var tid, mid sql.NullInt64
 	err := r.db.QueryRowContext(ctx, `
 		SELECT a.id, a.ticket_id, a.message_id, a.uploader_user_id, a.original_filename, a.storage_key, a.mime_type, a.size_bytes,
-		       COALESCE(m.is_internal_note, FALSE), a.created_at
+		       COALESCE(m.is_internal_note, FALSE), COALESCE(m.sender_role, ''), a.created_at
 		FROM support_ticket_attachments a
 		LEFT JOIN support_ticket_messages m ON m.id = a.message_id
 		WHERE a.id = $1
 	`, id).Scan(
 		&att.ID, &tid, &mid, &att.UploaderUserID, &att.OriginalFilename,
-		&att.StorageKey, &att.MimeType, &att.SizeBytes, &att.IsInternalNote, &att.CreatedAt,
+		&att.StorageKey, &att.MimeType, &att.SizeBytes, &att.IsInternalNote, &att.MessageSenderRole, &att.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -969,7 +989,7 @@ func (r *ticketRepository) HasActiveOrIssuedInvoiceForOrder(ctx context.Context,
 		WHERE tio.payment_order_id = $1
 		  AND (
 		    tio.status = 'active'
-		    OR (st.category = 'invoice' AND st.status = 'resolved')
+		    OR (st.category = 'invoice' AND (st.status = 'resolved' OR st.resolved_at IS NOT NULL))
 		  )
 		ORDER BY tio.id DESC
 		LIMIT 1
@@ -1051,13 +1071,21 @@ func (r *ticketRepository) ListInvoiceableOrders(ctx context.Context, userID int
 			ROUND((po.pay_amount - po.refund_amount)::numeric, 2) AS invoiceable_amount,
 			po.paid_at,
 			po.created_at,
-			(tio.id IS NOT NULL) AS already_invoiced,
-			COALESCE(st.ticket_no, '')
+			(inv.ticket_no IS NOT NULL) AS already_invoiced,
+			COALESCE(inv.ticket_no, '')
 		FROM payment_orders po
-		LEFT JOIN support_ticket_invoice_orders tio
-			ON tio.payment_order_id = po.id AND tio.status = 'active'
-		LEFT JOIN support_tickets st
-			ON st.id = tio.ticket_id
+		LEFT JOIN LATERAL (
+			SELECT st.ticket_no
+			FROM support_ticket_invoice_orders tio
+			JOIN support_tickets st ON st.id = tio.ticket_id
+			WHERE tio.payment_order_id = po.id
+			  AND (
+			    tio.status = 'active'
+			    OR (st.category = 'invoice' AND (st.status = 'resolved' OR st.resolved_at IS NOT NULL))
+			  )
+			ORDER BY tio.id DESC
+			LIMIT 1
+		) inv ON TRUE
 		WHERE po.user_id = $1
 		  AND UPPER(po.status) IN ('COMPLETED', 'PAID')
 		  AND GREATEST(po.pay_amount - po.refund_amount, 0) > 0
@@ -1244,4 +1272,24 @@ func (r *ticketRepository) GetUserBalance(ctx context.Context, userID int64) (fl
 		return 0, err
 	}
 	return balance, nil
+}
+
+func (r *ticketRepository) HasUserPaymentOrderByNo(ctx context.Context, userID int64, orderNo string) (bool, error) {
+	trimmed := strings.TrimSpace(orderNo)
+	if userID <= 0 || trimmed == "" {
+		return false, nil
+	}
+	var exists bool
+	err := r.db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM payment_orders
+			WHERE user_id = $1
+			  AND (
+				out_trade_no = $2
+				OR (out_trade_no = '' AND ('ORD-' || id::text) = $2)
+				OR (payment_trade_no <> '' AND payment_trade_no = $2)
+			  )
+		)
+	`, userID, trimmed).Scan(&exists)
+	return exists, err
 }

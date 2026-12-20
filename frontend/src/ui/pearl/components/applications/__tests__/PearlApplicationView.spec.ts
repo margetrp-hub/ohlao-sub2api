@@ -9,7 +9,10 @@ vi.mock('@/stores/app', () => ({ useAppStore: () => mocks.app }))
 vi.mock('@/stores/adminSettings', () => ({ useAdminSettingsStore: () => ({ customMenuItems: [] }) }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 'studio' } }) }))
 vi.mock('@/theme/workspace-navigation', () => ({ customWorkspace: () => 'creation', isEmbeddedGameMenu: () => false }))
-vi.mock('../../../lib/authorizedApplication', () => ({ authorizeApplicationFrame: mocks.authorize }))
+vi.mock('../../../lib/authorizedApplication', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../lib/authorizedApplication')>()
+  return { ...actual, authorizeApplicationFrame: mocks.authorize }
+})
 
 let wrapper: ReturnType<typeof mount>
 let attempts: { resolve: () => void; reject: (error: Error) => void; cancel: ReturnType<typeof vi.fn> }[]
@@ -65,5 +68,15 @@ describe('Studio frame lifecycle', () => {
     attempts[2].resolve(); await flushPromises()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.get('iframe').attributes('src')).toContain('state=3')
+  })
+
+  it('never passes auth token to untrusted cross-origin custom menu URLs', async () => {
+    mocks.authorize.mockClear()
+    mocks.app.cachedPublicSettings = {
+      custom_menu_items: [{ id: 'studio', label: '外部创作工具', url: 'https://thirdparty.example.invalid/editor' }],
+    }
+    await flushPromises()
+    expect(mocks.authorize).not.toHaveBeenCalled()
+    expect(wrapper.get('iframe').attributes('src')).toBe('https://thirdparty.example.invalid/editor')
   })
 })

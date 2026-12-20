@@ -87,6 +87,14 @@
       </div>
     </template>
   </BaseDialog>
+
+  <ConfirmDialog
+    :show="pendingConfirm !== null"
+    :title="t('admin.users.bulkLimits.title')"
+    :message="pendingConfirm?.message || ''"
+    @confirm="confirmSubmit"
+    @cancel="pendingConfirm = null"
+  />
 </template>
 
 <script setup lang="ts">
@@ -97,6 +105,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import type { BatchUpdateUserLimitsRequest } from '@/api/admin/users'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 
 const props = defineProps<{
@@ -116,6 +125,7 @@ const enableRPMLimit = ref(false)
 const concurrencyValue = ref<string | number>('')
 const rpmLimitValue = ref<string | number>('')
 const submitting = ref(false)
+const pendingConfirm = ref<{ request: BatchUpdateUserLimitsRequest; message: string } | null>(null)
 const MAX_BATCH_USER_IDS = 500
 
 const parseLimit = (value: string | number): number | null | undefined => {
@@ -154,6 +164,7 @@ const reset = () => {
   concurrencyValue.value = ''
   rpmLimitValue.value = ''
   submitting.value = false
+  pendingConfirm.value = null
 }
 
 watch(
@@ -186,17 +197,23 @@ const handleSubmit = async () => {
     )
   }
 
-  const confirmed = window.confirm(
-    t('admin.users.bulkLimits.confirm', {
+  pendingConfirm.value = {
+    request,
+    message: t('admin.users.bulkLimits.confirm', {
       count: props.selectedIds.length,
       fields: fields.join(', ')
     })
-  )
-  if (!confirmed) return
+  }
+}
+
+const confirmSubmit = async () => {
+  const pending = pendingConfirm.value
+  pendingConfirm.value = null
+  if (!pending) return
 
   submitting.value = true
   try {
-    const result = await adminAPI.users.batchUpdateLimits(request)
+    const result = await adminAPI.users.batchUpdateLimits(pending.request)
     appStore.showSuccess(
       t('admin.users.bulkLimits.success', { count: result.affected })
     )

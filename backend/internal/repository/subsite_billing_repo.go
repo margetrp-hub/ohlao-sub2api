@@ -971,7 +971,7 @@ func (r *subsiteRepository) thawCommissionsAtomic(ctx context.Context, subsiteID
 		netAmount float64
 	}
 	query := `
-		SELECT id, GREATEST(0, spread_amount - reversed_amount)::float8
+		SELECT id, GREATEST(0, spread_amount - reversed_amount - COALESCE(absorbed_amount, 0))::float8
 		FROM subsite_commission_ledger
 		WHERE subsite_id = $1 AND status = 'frozen' AND thaw_at IS NOT NULL AND thaw_at <= NOW()
 		ORDER BY created_at ASC, id ASC
@@ -979,7 +979,7 @@ func (r *subsiteRepository) thawCommissionsAtomic(ctx context.Context, subsiteID
 	`
 	if forceAll {
 		query = `
-			SELECT id, GREATEST(0, spread_amount - reversed_amount)::float8
+			SELECT id, GREATEST(0, spread_amount - reversed_amount - COALESCE(absorbed_amount, 0))::float8
 			FROM subsite_commission_ledger
 			WHERE subsite_id = $1 AND status = 'frozen'
 			ORDER BY created_at ASC, id ASC
@@ -1079,13 +1079,13 @@ func (r *subsiteRepository) TransferCommissionToBalanceAtomic(
 
 	var w service.SubsiteWallet
 	err = tx.QueryRowContext(ctx, `
-		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		SELECT subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 		FROM subsite_wallets
 		WHERE subsite_id = $1
 		FOR UPDATE
 	`, subsiteID).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, 0, service.ErrSubsiteInsufficientBalance
@@ -1125,10 +1125,10 @@ func (r *subsiteRepository) TransferCommissionToBalanceAtomic(
 		    total_withdrawn = total_withdrawn + $2,
 		    updated_at = NOW()
 		WHERE subsite_id = $1 AND available_commission >= $2
-		RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, debt_balance, updated_at
+		RETURNING subsite_id, frozen_commission, available_commission, total_earned, total_withdrawn, COALESCE(total_service_fees, 0)::float8, debt_balance, updated_at
 	`, subsiteID, amount).Scan(
 		&w.SubsiteID, &w.FrozenCommission, &w.AvailableCommission,
-		&w.TotalEarned, &w.TotalWithdrawn, &w.DebtBalance, &w.UpdatedAt,
+		&w.TotalEarned, &w.TotalWithdrawn, &w.TotalServiceFees, &w.DebtBalance, &w.UpdatedAt,
 	); err != nil {
 		return nil, 0, err
 	}

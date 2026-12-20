@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { Router } from 'vue-router'
+import { isUndoHotkeyEvent } from '@ai-design-system/effects'
 
 export interface GlobalShortcutsOptions {
   router: Router
@@ -57,6 +58,7 @@ export function useGlobalShortcuts(options: GlobalShortcutsOptions) {
   }
 
   function onKeydown(event: KeyboardEvent) {
+    if (event.isComposing || event.keyCode === 229) return
     const key = event.key
     const lower = key.toLowerCase()
 
@@ -69,11 +71,9 @@ export function useGlobalShortcuts(options: GlobalShortcutsOptions) {
     }
 
     // Cmd/Ctrl + Z outside text inputs: undo latest undoable toast
-    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && lower === 'z') {
-      if (!isEditableTarget(event.target) && options.onUndoLatest?.()) {
-        event.preventDefault()
-        return
-      }
+    if (isUndoHotkeyEvent(event) && options.onUndoLatest?.()) {
+      event.preventDefault()
+      return
     }
 
     if (event.metaKey || event.ctrlKey || event.altKey) return

@@ -109,10 +109,7 @@ func isHoneypotPath(lowerPath string) bool {
 }
 
 func resolveHoneypotClientIP(c *gin.Context) string {
-	ipStr := strings.TrimSpace(ippkg.GetSecurityClientIP(c, false))
-	if ipStr == "" && c != nil {
-		ipStr = strings.TrimSpace(c.ClientIP())
-	}
+	ipStr := strings.TrimSpace(ippkg.GetTrustedClientIP(c))
 	if host, _, err := net.SplitHostPort(ipStr); err == nil {
 		ipStr = host
 	}
