@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { UiCraftCard } from '@ai-design-system/ui/core'
 import Select from '@/components/common/Select.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { opsAPI, type OpsOpenAITokenStatsResponse, type OpsOpenAITokenStatsTimeRange } from '@/api/admin/ops'
@@ -158,7 +159,8 @@ function onNextPage() {
 </script>
 
 <template>
-  <section class="card p-4 md:p-5">
+  <UiCraftCard surface="porcelain" feel="fluid">
+    <section class="p-4 md:p-5">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-sm font-bold text-[var(--text)]">
         {{ t('admin.ops.openaiTokenStats.title') }}
@@ -280,5 +282,6 @@ function onNextPage() {
         {{ t('admin.ops.openaiTokenStats.totalModels', { total }) }}
       </div>
     </div>
-  </section>
+    </section>
+  </UiCraftCard>
 </template>

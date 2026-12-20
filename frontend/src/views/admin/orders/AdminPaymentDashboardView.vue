@@ -21,74 +21,55 @@
             <div><strong v-for="[currency, amount] in sortedAmounts(stats.today_amount)" :key="currency">{{ formatMoney(currency, amount) }}</strong><strong v-if="!Object.keys(stats.today_amount).length">—</strong></div>
             <p>{{ stats.today_count }} {{ t('payment.admin.orders') }}</p>
           </section>
-          <dl class="pearl-finance-support">
-            <div><dt>{{ t('payment.admin.totalRevenue') }}</dt><dd><strong v-for="[currency, amount] in sortedAmounts(stats.total_amount)" :key="currency">{{ formatMoney(currency, amount) }}</strong><strong v-if="!Object.keys(stats.total_amount).length">—</strong><small>{{ stats.total_count }} {{ t('payment.admin.orders') }}</small></dd></div>
-            <div><dt>{{ t('payment.admin.avgAmount') }}</dt><dd><strong v-for="[currency, amount] in sortedAmounts(stats.avg_amount)" :key="currency">{{ formatMoney(currency, amount) }}</strong><strong v-if="!Object.keys(stats.avg_amount).length">—</strong></dd></div>
-          </dl>
-          <section class="pearl-finance-pie-card">
-            <header class="pearl-finance-pie-head">
-              <h2>{{ t('payment.admin.paymentDistribution') }}</h2>
-            </header>
-            <div v-if="!paymentPieSlices.length" class="pearl-finance-empty" style="min-height: 92px; padding: 8px;">{{ t('payment.admin.noData') }}</div>
-            <div v-else class="pearl-finance-pie-body">
-              <div class="pearl-finance-donut" :aria-label="t('payment.admin.paymentDistribution')">
-                <svg viewBox="0 0 100 100" aria-hidden="true">
-                  <circle cx="50" cy="50" r="38" fill="none" stroke="var(--surface-soft)" stroke-width="14" />
-                  <circle
-                    v-for="slice in paymentPieSlices"
-                    :key="slice.type"
-                    cx="50"
-                    cy="50"
-                    r="38"
-                    fill="none"
-                    :stroke="slice.hex"
-                    stroke-width="14"
-                    :stroke-dasharray="`${slice.dash} ${PIE_CIRCUMFERENCE}`"
-                    :stroke-dashoffset="-slice.offset"
-                  />
-                </svg>
-                <div class="pearl-finance-donut-center">
-                  <strong>{{ totalMethodOrders }}</strong>
-                  <span>{{ t('payment.admin.orders') }}</span>
-                </div>
+          <UiCraftCard surface="porcelain" feel="fluid" class="h-full">
+            <dl class="pearl-finance-support pearl-finance-card-inner">
+              <div><dt>{{ t('payment.admin.totalRevenue') }}</dt><dd><strong v-for="[currency, amount] in sortedAmounts(stats.total_amount)" :key="currency">{{ formatMoney(currency, amount) }}</strong><strong v-if="!Object.keys(stats.total_amount).length">—</strong><small>{{ stats.total_count }} {{ t('payment.admin.orders') }}</small></dd></div>
+              <div><dt>{{ t('payment.admin.avgAmount') }}</dt><dd><strong v-for="[currency, amount] in sortedAmounts(stats.avg_amount)" :key="currency">{{ formatMoney(currency, amount) }}</strong><strong v-if="!Object.keys(stats.avg_amount).length">—</strong></dd></div>
+            </dl>
+          </UiCraftCard>
+          <UiCraftCard surface="porcelain" feel="fluid" class="h-full">
+            <section class="pearl-finance-pie-card pearl-finance-card-inner">
+              <header class="pearl-finance-pie-head">
+                <h2>{{ t('payment.admin.paymentDistribution') }}</h2>
+              </header>
+              <div v-if="!paymentRingSlices.length" class="pearl-finance-empty" style="min-height: 92px; padding: 8px;">{{ t('payment.admin.noData') }}</div>
+              <div v-else class="pearl-finance-ring-stage" :aria-label="t('payment.admin.paymentDistribution')">
+                <UiKineticRing
+                  :slices="paymentRingSlices"
+                  :center-label="t('payment.admin.orders')"
+                  :center-value="String(totalMethodOrders)"
+                  :center-sub="topMethodShareLabel"
+                  :format-value="formatRingSliceValue"
+                  feel="fluid"
+                />
               </div>
-              <div class="pearl-finance-pie-legend">
-                <div v-for="slice in paymentPieSlices" :key="slice.type" class="pearl-finance-pie-item">
-                  <div class="pearl-finance-pie-label">
-                    <i :style="{ backgroundColor: slice.hex }" aria-hidden="true" />
-                    <span>{{ t('payment.methods.' + slice.type, slice.type) }}</span>
-                  </div>
-                  <div class="pearl-finance-pie-val">
-                    <strong>{{ slice.amountLabel }}</strong>
-                    <small>{{ slice.pct }}% · {{ slice.count }}</small>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+            </section>
+          </UiCraftCard>
         </div>
         <DailyRevenueChart class="pearl-finance-chart" :data="stats.daily_series || []" />
         <div class="pearl-finance-details">
-          <section class="pearl-account-surface">
-            <header class="pearl-account-section-heading">
-              <h2>{{ t('payment.admin.topUsers') }}</h2>
-              <span v-if="stats.total_count">{{ stats.total_count }} {{ t('payment.admin.orders') }}</span>
-            </header>
-            <div v-if="!hasTopUsers(stats.top_users)" class="pearl-finance-empty">{{ t('payment.admin.noData') }}</div>
-            <div v-else class="pearl-finance-leaderboard">
-              <div v-for="[currency, users] in sortedTopUsers(stats.top_users)" :key="currency">
-                <p class="pearl-finance-currency">{{ currency }}</p>
-                <div v-for="(user, idx) in users" :key="user.user_id" class="pearl-finance-ranking-row">
-                  <span>{{ String(idx + 1).padStart(2, '0') }}</span>
-                  <p>{{ user.email }}</p>
-                  <div class="pearl-finance-ranking-bar" aria-hidden="true">
-                    <i :style="{ width: `${topUserBarWidth(users, user.amount)}%` }" />
+          <UiCraftCard surface="porcelain" feel="fluid">
+            <section class="pearl-finance-leaderboard-card">
+              <header class="pearl-account-section-heading">
+                <h2>{{ t('payment.admin.topUsers') }}</h2>
+                <span v-if="stats.total_count">{{ stats.total_count }} {{ t('payment.admin.orders') }}</span>
+              </header>
+              <div v-if="!hasTopUsers(stats.top_users)" class="pearl-finance-empty">{{ t('payment.admin.noData') }}</div>
+              <div v-else class="pearl-finance-leaderboard">
+                <div v-for="[currency, users] in sortedTopUsers(stats.top_users)" :key="currency">
+                  <p class="pearl-finance-currency">{{ currency }}</p>
+                  <div v-for="(user, idx) in users" :key="user.user_id" class="pearl-finance-ranking-row">
+                    <span>{{ String(idx + 1).padStart(2, '0') }}</span>
+                    <p>{{ user.email }}</p>
+                    <div class="pearl-finance-ranking-bar" aria-hidden="true">
+                      <i :style="{ width: `${topUserBarWidth(users, user.amount)}%` }" />
+                    </div>
+                    <strong>{{ formatMoney(currency, user.amount) }}</strong>
                   </div>
-                  <strong>{{ formatMoney(currency, user.amount) }}</strong>
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
+          </UiCraftCard>
         </div>
       </template>
     </PearlAccountPage>
@@ -98,6 +79,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiCraftCard, UiKineticRing } from '@ai-design-system/ui/core'
 import { useAppStore } from '@/stores/app'
 import { adminPaymentAPI } from '@/api/admin/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
@@ -118,51 +100,60 @@ const loading = ref(false)
 const loadError = ref('')
 const stats = ref<DashboardStats | null>(null)
 
-const PIE_CIRCUMFERENCE = 2 * Math.PI * 38
+type PaymentTone = 'accent' | 'success' | 'blue' | 'teal' | 'amber' | 'rose'
 
-function methodHex(type: string, idx: number): string {
-  const c: Record<string, string> = {
-    alipay: '#2563eb',
-    wxpay: '#16a34a',
-    alipay_direct: '#3b82f6',
-    wxpay_direct: '#22c55e',
-    stripe: '#7c3aed',
-    airwallex: '#0ea5e9',
-    usdt: '#14b8a6',
+function methodTone(type: string, idx: number): PaymentTone {
+  const map: Record<string, PaymentTone> = {
+    alipay: 'accent',
+    wxpay: 'success',
+    alipay_direct: 'blue',
+    wxpay_direct: 'teal',
+    stripe: 'rose',
+    airwallex: 'amber',
+    usdt: 'teal',
   }
-  const fallback = ['#2563eb', '#16a34a', '#7c3aed', '#f59e0b', '#ec4899', '#64748b']
-  return c[type] || fallback[idx % fallback.length]
+  const fallback: PaymentTone[] = ['accent', 'success', 'blue', 'amber', 'rose', 'teal']
+  return map[type] || fallback[idx % fallback.length]
 }
 
 const totalMethodOrders = computed(() =>
   (stats.value?.payment_methods ?? []).reduce((sum, m) => sum + (m.count || 0), 0)
 )
 
-const paymentPieSlices = computed(() => {
+const paymentRingMeta = computed(() => {
   const list = stats.value?.payment_methods ?? []
-  if (!list.length) return []
+  if (!list.length) return { slices: [], topShare: '', hasAmount: false }
   const totals = list.map((m) => Object.values(m.amount || {}).reduce((s, v) => s + Number(v || 0), 0))
   const grandAmount = totals.reduce((s, v) => s + v, 0)
   const grandCount = list.reduce((s, m) => s + (m.count || 0), 0)
-  let acc = 0
-  return list.map((m, idx) => {
-    const ratio = grandAmount > 0 ? totals[idx] / grandAmount : grandCount > 0 ? (m.count || 0) / grandCount : 0
-    const dash = Math.max(0, ratio * PIE_CIRCUMFERENCE)
-    const offset = acc
-    acc += dash
-    const pairs = sortedAmounts(m.amount || {})
-    const amountLabel = pairs.length ? pairs.map(([cur, amt]) => formatMoney(cur, amt)).join(' / ') : '—'
-    return {
-      type: m.type,
-      count: m.count || 0,
-      pct: Math.round(ratio * 100),
-      dash,
-      offset,
-      hex: methodHex(m.type, idx),
-      amountLabel,
-    }
-  })
+  const hasAmount = grandAmount > 0
+  const slices = list
+    .map((m, idx) => {
+      const value = hasAmount ? totals[idx] : (m.count || 0)
+      const pairs = sortedAmounts(m.amount || {})
+      const formattedValue = pairs.length ? pairs.map(([cur, amt]) => formatMoney(cur, amt)).join(' / ') : String(m.count || 0)
+      return {
+        id: m.type,
+        label: t('payment.methods.' + m.type, m.type),
+        value,
+        formattedValue,
+        tone: methodTone(m.type, idx),
+      }
+    })
+    .filter((item) => item.value > 0)
+    .sort((a, b) => b.value - a.value)
+  const denom = hasAmount ? grandAmount : grandCount
+  const topShare = slices.length && denom > 0 ? `${((slices[0].value / denom) * 100).toFixed(1)}%` : ''
+  return { slices, topShare, hasAmount }
 })
+
+const paymentRingSlices = computed(() => paymentRingMeta.value.slices)
+const topMethodShareLabel = computed(() => paymentRingMeta.value.topShare)
+
+function formatRingSliceValue(val: number): string {
+  if (!paymentRingMeta.value.hasAmount) return String(Math.round(val))
+  return val >= 1000 ? `${(val / 1000).toFixed(1)}K` : val.toFixed(2)
+}
 
 function topUserBarWidth(users: TopUserPaymentStats[], amount: number): number {
   const max = users.reduce((m, u) => Math.max(m, u.amount || 0), 0)
@@ -203,3 +194,52 @@ async function loadDashboard() {
 watch(days, () => loadDashboard())
 onMounted(() => loadDashboard())
 </script>
+
+<style scoped>
+.pearl-finance-card-inner {
+  height: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pearl-finance-leaderboard-card {
+  min-width: 0;
+}
+.pearl-finance-ring-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.pearl-finance-ring-stage :deep(.ui-kring) {
+  width: 100%;
+  flex-wrap: nowrap;
+  gap: 12px;
+  align-items: center;
+}
+.pearl-finance-ring-stage :deep(.ui-kring-visual) {
+  width: 118px;
+  height: 118px;
+  flex: none;
+}
+.pearl-finance-ring-stage :deep(.ui-kring-center) {
+  padding: 16px;
+}
+.pearl-finance-ring-stage :deep(.ui-kring-center-val) {
+  font-size: 1.05rem;
+}
+.pearl-finance-ring-stage :deep(.ui-kring-legend) {
+  flex: 1;
+  min-width: 0;
+}
+.pearl-finance-ring-stage :deep(.ui-kring-row) {
+  padding: 4px 6px;
+  font-size: 11.5px;
+}
+@media (max-width: 560px) {
+  .pearl-finance-ring-stage :deep(.ui-kring) {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+</style>

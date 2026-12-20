@@ -141,16 +141,26 @@
 :root[data-ui-theme='pearl'][data-palette] :is(.btn-secondary, .ohl-action-secondary):hover { background: var(--surface-soft); }
 
 /* Shared reading planes inherit the same material across workspace page families & portaled dialogs. */
-:root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .session-card, .workspace-metrics) {
+:root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .session-card, .workspace-metrics, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
   border-color: var(--border);
   border-radius: var(--radius-panel);
   background-color: var(--surface);
-  box-shadow: var(--panel-shadow);
+  box-shadow: var(--pearl-edge), var(--panel-shadow);
+  transition: border-color 180ms ease, box-shadow 220ms ease, background-color 180ms ease;
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.bg-white, .dark\:bg-dark-800):not(.btn, .badge, .pearl-chip, .pearl-segment-switch button, .instrument-segmented-control button) {
+:root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .session-card, .workspace-metrics, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card):hover {
+  transform: none;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) .bg-white:not(.btn, .badge, .pearl-chip, .pearl-segment-switch button, .instrument-segmented-control button, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {
   background-color: var(--surface);
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.bg-gray-50, .bg-gray-100, .dark\:bg-dark-900, .dark\:bg-dark-800\/50):not(.btn, .badge, .pearl-chip) {
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) .dark\:bg-dark-800:not(.btn, .badge, .pearl-chip, .pearl-segment-switch button, .instrument-segmented-control button, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {
+  background-color: var(--surface);
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.bg-gray-50, .bg-gray-100):not(.btn, .badge, .pearl-chip, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {
+  background-color: var(--surface-inset);
+}
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.dark\:bg-dark-900, .dark\:bg-dark-800\/50):not(.btn, .badge, .pearl-chip, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {
   background-color: var(--surface-inset);
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) :is(.border-gray-100, .border-gray-200, .dark\:border-dark-700, .dark\:border-dark-600) {
@@ -262,6 +272,15 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--pearl-edge), var(--panel-shadow);
+  transition: border-color 180ms ease, box-shadow 220ms ease;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  transform: none;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-kpi-head {
   display: flex;
@@ -542,7 +561,7 @@
 :root[data-ui-theme='pearl'][data-palette] .cache-rate b { color: var(--token-cache); font-weight: 550; }
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-charts .analytics-carousel {
   border-radius: var(--radius-well, 9px);
-  background: var(--pearl-reading);
+  background: transparent;
   box-shadow: none;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-surface .card {

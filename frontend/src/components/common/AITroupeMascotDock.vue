@@ -1071,8 +1071,10 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
   background: color-mix(in srgb, var(--surface, #ffffff) 92%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  contain: layout style;
+  transform: translateZ(0);
   box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.32), inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.5));
   color: var(--text, #0f172a);
   font-size: 12.5px;
@@ -1397,8 +1399,9 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
   background: color-mix(in srgb, var(--surface, #ffffff) 88%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  contain: layout style;
   box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.35), inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.5));
   transform: translateX(-50%) translateY(6px);
   opacity: 0;
@@ -1468,8 +1471,9 @@ onBeforeUnmount(() => {
   border-radius: 16px;
   border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
   background: color-mix(in srgb, var(--surface, #ffffff) 96%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  contain: layout style;
   box-shadow: 0 22px 48px -18px rgba(15, 23, 42, 0.35), inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.45));
   color: var(--text, #0f172a);
   overflow: hidden;

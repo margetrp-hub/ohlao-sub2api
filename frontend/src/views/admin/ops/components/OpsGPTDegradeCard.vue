@@ -1,8 +1,6 @@
 <template>
-  <section
-    v-if="loaded && overview"
-    class="rounded-3xl bg-[var(--surface)] shadow-sm ring-1 ring-[var(--border)] transition-[color,background-color,border-color,transform,opacity]"
-  >
+  <UiCraftCard v-if="loaded && overview" surface="porcelain" feel="fluid">
+    <section class="min-w-0">
     <!-- 在 OPS 中被折叠隐藏时的极薄一行恢复栏 -->
     <div
       v-if="!overview.config.show_in_ops"
@@ -216,12 +214,14 @@
         </p>
       </div>
     </div>
-  </section>
+    </section>
+  </UiCraftCard>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiCraftCard } from '@ai-design-system/ui/core'
 import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { useAppStore } from '@/stores/app'

@@ -164,71 +164,60 @@
 
           <!-- Ring Cards Grid -->
           <div v-if="ringItems.length > 0" :class="ringGridClass">
-            <div
+            <UiCraftCard
               v-for="(ring, i) in ringItems"
               :key="i"
-              class="fade-up rounded-2xl border border-gray-200 bg-white/90 p-8 backdrop-blur-sm transition-[color,background-color,border-color,transform,opacity] duration-300 hover:shadow-lg dark:border-dark-700 dark:bg-dark-900/90"
+              surface="porcelain"
+              feel="fluid"
+              class="fade-up"
               :class="`fade-up-delay-${Math.min(i + 1, 4)}`"
             >
-              <div class="flex items-center justify-between mb-6">
-                <h3 class="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-dark-400">
-                  {{ ring.title }}
-                </h3>
-                <!-- Clock icon -->
-                <svg v-if="ring.iconType === 'clock'" class="w-5 h-5 text-gray-400 dark:text-dark-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                </svg>
-                <!-- Calendar icon -->
-                <svg v-else-if="ring.iconType === 'calendar'" class="w-5 h-5 text-gray-400 dark:text-dark-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-                </svg>
-                <!-- Dollar icon -->
-                <svg v-else class="w-5 h-5 text-gray-400 dark:text-dark-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-                </svg>
-              </div>
-              <div class="flex justify-center">
-                <div class="relative">
-                  <svg class="w-44 h-44" viewBox="0 0 160 160">
-                    <circle cx="80" cy="80" r="68" fill="none" :stroke="ringTrackColor" stroke-width="10"/>
-                    <circle
-                      class="progress-ring"
-                      cx="80" cy="80" r="68" fill="none"
-                      :stroke="`url(#ring-grad-${i})`"
-                      stroke-width="10" stroke-linecap="round"
-                      :stroke-dasharray="CIRCUMFERENCE.toFixed(2)"
-                      :stroke-dashoffset="getRingOffset(ring)"
-                    />
-                    <defs>
-                      <linearGradient :id="`ring-grad-${i}`" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" :stop-color="RING_GRADIENTS[i % 4].from"/>
-                        <stop offset="100%" :stop-color="RING_GRADIENTS[i % 4].to"/>
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                  <div class="absolute inset-0 flex flex-col items-center justify-center">
-                    <template v-if="ring.isBalance">
-                      <span class="text-2xl font-bold tabular-nums" :style="{ color: RING_GRADIENTS[i % 4].from }">
-                        {{ ring.amount }}
-                      </span>
-                    </template>
-                    <template v-else>
-                      <span class="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">
-                        {{ displayPcts[i] ?? 0 }}%
-                      </span>
-                      <span class="text-xs text-gray-500 dark:text-dark-400 mt-0.5">{{ t('keyUsage.used') }}</span>
-                      <span
-                        class="text-sm font-semibold mt-1 tabular-nums"
-                        :style="{ color: RING_GRADIENTS[i % 4].from }"
-                      >{{ ring.amount }}</span>
-                      <p v-if="ring.resetAt && formatResetTime(ring.resetAt)" class="text-xs text-gray-400 dark:text-gray-500 mt-0.5 tabular-nums">
-                        ⟳ {{ formatResetTime(ring.resetAt) }}
-                      </p>
-                    </template>
+              <div class="flex h-full flex-col p-6 sm:p-7">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                  <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                    {{ ring.title }}
+                  </h3>
+                  <div class="flex items-center gap-2">
+                    <span
+                      v-if="!ring.isBalance"
+                      class="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[var(--text)]"
+                    >
+                      {{ displayPcts[i] ?? 0 }}%
+                    </span>
+                    <!-- Clock icon -->
+                    <svg v-if="ring.iconType === 'clock'" class="h-4 w-4 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    <!-- Calendar icon -->
+                    <svg v-else-if="ring.iconType === 'calendar'" class="h-4 w-4 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                    </svg>
+                    <!-- Dollar icon -->
+                    <svg v-else class="h-4 w-4 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                  </div>
+                </div>
+                <div class="key-usage-ring-stage flex flex-1 flex-col items-center justify-center">
+                  <UiKineticRing
+                    :slices="getKineticRingSlices(ring, i)"
+                    :center-label="ring.isBalance ? t('keyUsage.walletBalance') : t('keyUsage.used')"
+                    :center-value="ring.isBalance ? ring.amount : `${displayPcts[i] ?? 0}%`"
+                    :center-sub="ring.isBalance ? '' : ring.amount"
+                    :format-value="(v) => `${Math.round(v)}%`"
+                    feel="fluid"
+                  />
+                  <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
+                    <span class="font-mono font-semibold tabular-nums text-[var(--accent)]">
+                      <UiRollingNumber :value="ring.amount" />
+                    </span>
+                    <p v-if="ring.resetAt && formatResetTime(ring.resetAt)" class="font-mono text-[11px] tabular-nums text-[var(--muted)]">
+                      ⟳ {{ formatResetTime(ring.resetAt) }}
+                    </p>
                   </div>
                 </div>
               </div>
-            </div>
+            </UiCraftCard>
           </div>
 
           <!-- Detail Card -->
@@ -409,6 +398,7 @@
 import { PUBLIC_WEBSITE_URL } from '@/ui/pearl/brand'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiCraftCard, UiKineticRing, UiRollingNumber } from '@ai-design-system/ui/core'
 import { useAppStore } from '@/stores'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
@@ -508,19 +498,11 @@ function setDailyUsageDays(days: 7 | 30 | 90) {
 
 // ==================== Ring Animation ====================
 
-const CIRCUMFERENCE = 2 * Math.PI * 68
-const RING_GRADIENTS = [
-  { from: 'var(--accent)', to: 'var(--glow-primary, var(--accent))' },
-  { from: 'var(--success)', to: 'var(--glow-secondary, var(--success))' },
-  { from: 'var(--info)', to: 'var(--accent)' },
-  { from: 'var(--warning)', to: 'var(--glow-secondary, var(--warning))' },
-]
+const RING_TONES = ['accent', 'success', 'blue', 'amber'] as const
 
 let unmounted = false
 const ringAnimated = ref(false)
 const displayPcts = ref<number[]>([])
-
-const ringTrackColor = computed(() => 'var(--surface-soft)')
 
 interface RingItem {
   title: string
@@ -531,10 +513,17 @@ interface RingItem {
   resetAt?: string | null
 }
 
-function getRingOffset(ring: RingItem): number {
-  if (!ringAnimated.value) return CIRCUMFERENCE
-  if (ring.isBalance) return 0
-  return CIRCUMFERENCE - (Math.min(ring.pct, 100) / 100) * CIRCUMFERENCE
+function getKineticRingSlices(ring: RingItem, index: number) {
+  if (ring.isBalance) {
+    return [{ id: 'balance', label: ring.title, value: 100, tone: 'success' as const }]
+  }
+  const pct = Math.max(0, Math.min(100, ringAnimated.value ? (displayPcts.value[index] ?? 0) : 0))
+  const remaining = Math.max(0, 100 - pct)
+  const tone = pct >= 90 ? ('danger' as const) : pct >= 75 ? ('warning' as const) : RING_TONES[index % RING_TONES.length]
+  return [
+    { id: 'used', label: t('keyUsage.used'), value: pct, tone },
+    { id: 'remaining', label: t('keyUsage.remainingQuota'), value: remaining, color: 'var(--surface-soft)' },
+  ]
 }
 
 function triggerRingAnimation(items: RingItem[]) {
@@ -966,11 +955,22 @@ onUnmounted(() => {
   background-color: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
-/* Ring animation */
-.progress-ring {
-  transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1);
-  transform: rotate(-90deg);
-  transform-origin: 50% 50%;
+/* Kinetic ring layout inside KeyUsageView cards */
+.key-usage-ring-stage :deep(.ui-kring) {
+  justify-content: center;
+}
+.key-usage-ring-stage :deep(.ui-kring-visual) {
+  width: 172px;
+  height: 172px;
+}
+.key-usage-ring-stage :deep(.ui-kring-center) {
+  padding: 22px;
+}
+.key-usage-ring-stage :deep(.ui-kring-center-val) {
+  font-size: 1.55rem;
+}
+.key-usage-ring-stage :deep(.ui-kring-legend) {
+  display: none;
 }
 
 /* Skeleton loading */

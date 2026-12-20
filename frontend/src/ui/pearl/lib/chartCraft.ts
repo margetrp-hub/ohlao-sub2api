@@ -6,8 +6,8 @@ import { color } from 'chart.js/helpers'
 
 const PALETTE_SETS = {
   'liquid-glass': {
-    light: ['#0b66e4', '#0891b2', '#6366f1', '#0d8a64', '#2563eb', '#7c3aed', '#0284c7', '#b86b08', '#d9384a', '#4f46e5', '#0f766e', '#0369a1'],
-    dark: ['#38a3ff', '#22d3ee', '#818cf8', '#34d399', '#60a5fa', '#a78bfa', '#38bdf8', '#fbbf24', '#fb7185', '#c084fc', '#2dd4bf', '#93c5fd'],
+    light: ['#18181b', '#0b66e4', '#52525b', '#0d8a64', '#b86b08', '#d9384a', '#0284c7', '#64748b', '#0f766e', '#0369a1', '#334155', '#92400e'],
+    dark: ['#f4f4f6', '#38a3ff', '#94a3b8', '#34d399', '#fbbf24', '#fb7185', '#38bdf8', '#cbd5e1', '#2dd4bf', '#60a5fa', '#71717a', '#f59e0b'],
   },
   'black-gold': {
     light: ['#8f6a20', '#2c745c', '#4b6891', '#b56840', '#7c5b9f', '#267582', '#ad7738', '#9c4c5b', '#527f71', '#6e5c87', '#3f6a8a', '#8c7442'],
@@ -45,9 +45,9 @@ export function createFineDoughnutDataset(data: number[], colors: string[]) {
     data,
     backgroundColor: colors,
     borderWidth: 0,
-    borderRadius: data.length > 1 ? 999 : 0,
-    spacing: data.length > 1 ? 4 : 0,
-    hoverOffset: 6,
+    borderRadius: data.length > 1 ? 3 : 0,
+    spacing: data.length > 1 ? 2 : 0,
+    hoverOffset: 3,
   }
 }
 

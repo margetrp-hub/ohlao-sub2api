@@ -178,8 +178,9 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--surface, #ffffff) 88%, transparent);
   color: var(--text, #191c19);
   box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  contain: layout style;
   display: inline-grid;
   place-items: center;
   cursor: pointer;

@@ -34,8 +34,8 @@
 .pearl-support-surface :deep(.tab-active){background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.08)}
 
 /* Refined MetricCell cards & monitor tables */
-.pearl-support-surface :deep(.stat-card){border:1px solid var(--border) !important;border-radius:var(--radius-panel,14px) !important;background:var(--surface) !important;box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow) !important;padding:16px 18px !important;transition:border-color .18s ease,transform .18s ease}
-.pearl-support-surface :deep(.stat-card:hover){border-color:color-mix(in srgb,var(--accent) 30%,var(--border)) !important;transform:translateY(-1px)}
+.pearl-support-surface :deep(.stat-card){border:1px solid var(--border) !important;border-radius:var(--radius-panel,14px) !important;background:var(--surface) !important;box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow) !important;padding:16px 18px !important;transition:border-color .18s ease,box-shadow .18s ease}
+.pearl-support-surface :deep(.stat-card:hover){border-color:color-mix(in srgb,var(--accent) 30%,var(--border)) !important}
 .pearl-support-surface :deep(.stat-card .stat-value){font-family:var(--font-display);font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums lining-nums}
 .pearl-support-surface :deep(.monitor-table){width:100%;border-collapse:separate;border-spacing:0}
 .pearl-support-surface :deep(.monitor-table th){padding:10px 14px;font-size:12.5px;font-weight:600;letter-spacing:.03em;color:var(--muted);background:var(--surface-soft);border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}

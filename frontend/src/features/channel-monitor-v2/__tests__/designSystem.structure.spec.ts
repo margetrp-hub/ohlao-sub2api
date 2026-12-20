@@ -71,11 +71,12 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain('rounded-3xl')
   })
 
-  it('MonitorTrendChart uses Ops chart shell tokens', () => {
+  it('MonitorTrendChart uses Ops porcelain chart shell tokens', () => {
     const src = read('features/channel-monitor-v2/MonitorTrendChart.vue')
-    expect(src).toContain('class="card')
-    expect(src).toContain('rounded-3xl')
-    expect(src).toContain('ring-1 ring-gray-900/5')
+    expect(src).toContain('UiCraftCard')
+    expect(src).toContain('surface="porcelain"')
+    expect(src).toContain('UiTrendChart')
+    expect(src).toContain('curve="smooth"')
     expect(src).toContain('EmptyState')
     expect(src).toContain('min-h-[360px]')
   })

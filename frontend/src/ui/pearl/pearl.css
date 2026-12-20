@@ -2,6 +2,7 @@
 @import '@ai-design-system/styles/core.css';
 @import '@ai-design-system/styles/languages.css';
 @import '@ai-design-system/styles/effects.css';
+@import '@ai-design-system/styles/kinetic.css';
 @import './palettes.css';
 @import './tailwind-palette.css';
 @import './workspace-pages.css';
@@ -71,6 +72,9 @@ html[data-ui-theme='pearl'] {
   --ui-accent: var(--accent);
   --ui-on-accent: var(--on-accent, #ffffff);
   --ui-accent-soft: var(--accent-soft);
+  --ui-success: var(--success);
+  --ui-warning: var(--warning);
+  --ui-danger: var(--danger);
 }
 html[data-ui-theme='pearl'].dark { --glass-highlight: #ffffff12; }
 html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text); }

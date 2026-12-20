@@ -1,25 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  Filler,
-  Legend,
-  LineElement,
-  LinearScale,
-  PointElement,
-  Title,
-  Tooltip
-} from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { UiCraftCard, UiLiveSpreadChart } from '@ai-design-system/ui/core'
 import type { OpsThroughputTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-
-ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
 
 interface Props {
   points: OpsThroughputTrendPoint[]
@@ -31,120 +18,118 @@ interface Props {
 const props = defineProps<Props>()
 const { t } = useI18n()
 
-const isDarkMode = computed(() => document.documentElement.classList.contains('dark'))
-const colors = computed(() => ({
-  teal: '#14b8a6',
-  tealAlpha: '#14b8a620',
-  grid: isDarkMode.value ? '#374151' : '#f3f4f6',
-  text: isDarkMode.value ? '#9ca3af' : '#6b7280'
-}))
-
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
 
-const chartData = computed(() => {
-  if (!props.points.length || totalRequests.value <= 0) return null
-  return {
-    labels: props.points.map((p) => formatHistoryLabel(p.bucket_start, props.timeRange)),
-    datasets: [
-      {
-        label: t('admin.ops.switchRate'),
-        data: props.points.map((p) => {
-          const requests = p.request_count ?? 0
-          const switches = p.switch_count ?? 0
-          if (requests <= 0) return 0
-          return switches / requests
-        }),
-        borderColor: colors.value.teal,
-        backgroundColor: colors.value.tealAlpha,
-        fill: true,
-        tension: 0.35,
-        pointRadius: 0,
-        pointHitRadius: 10
-      }
-    ]
-  }
+const rateData = computed(() =>
+  props.points.map((p) => {
+    const requests = p.request_count ?? 0
+    const switches = p.switch_count ?? 0
+    if (requests <= 0) return 0
+    return Number((switches / requests).toFixed(3))
+  })
+)
+
+const medianBaseline = computed(() => {
+  if (!rateData.value.length) return 0
+  const sorted = [...rateData.value].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  const raw = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+  return Number(raw.toFixed(3))
 })
+
+const peakRate = computed(() =>
+  rateData.value.length ? Math.max(...rateData.value) : 0
+)
+
+const spreadPoints = computed(() =>
+  props.points.map((p, idx) => ({
+    label: formatHistoryLabel(p.bucket_start, props.timeRange),
+    primary: rateData.value[idx] ?? 0,
+    secondary: medianBaseline.value,
+    meta: `${p.request_count ?? 0} req`,
+  }))
+)
 
 const state = computed<ChartState>(() => {
-  if (chartData.value) return 'ready'
+  if (props.points.length && totalRequests.value > 0) return 'ready'
   if (props.loading) return 'loading'
   return 'empty'
-})
-
-const options = computed(() => {
-  const c = colors.value
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { intersect: false, mode: 'index' as const },
-    plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 10 } }
-      },
-      tooltip: {
-        backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
-        titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
-        bodyColor: isDarkMode.value ? '#d1d5db' : '#4b5563',
-        borderColor: c.grid,
-        borderWidth: 1,
-        padding: 10,
-        displayColors: true,
-        callbacks: {
-          label: (context: any) => {
-            const value = typeof context?.parsed?.y === 'number' ? context.parsed.y : 0
-            return `${t('admin.ops.switchRate')}: ${value.toFixed(3)}`
-          }
-        }
-      }
-    },
-    scales: {
-      x: {
-        type: 'category' as const,
-        grid: { display: false },
-        ticks: {
-          color: c.text,
-          font: { size: 10 },
-          maxTicksLimit: 8,
-          autoSkip: true,
-          autoSkipPadding: 10
-        }
-      },
-      y: {
-        type: 'linear' as const,
-        display: true,
-        position: 'left' as const,
-        grid: { color: c.grid, borderDash: [4, 4] },
-        ticks: {
-          color: c.text,
-          font: { size: 10 },
-          callback: (value: any) => Number(value).toFixed(3)
-        }
-      }
-    }
-  }
 })
 </script>
 
 <template>
-  <div class="flex h-full flex-col rounded-3xl bg-[var(--surface)] p-6 shadow-sm ring-1 ring-[var(--border)]">
-    <div class="mb-4 flex shrink-0 items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
-        <svg class="h-4 w-4 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h10M7 12h6m-6 5h3" />
-        </svg>
-        {{ t('admin.ops.switchRateTrend') }}
-        <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.switchRateTrend')" />
-      </h3>
-    </div>
+  <UiCraftCard surface="porcelain" feel="fluid" class="h-full">
+    <div class="flex h-full min-w-0 flex-col p-5">
+      <div class="mb-3 flex shrink-0 items-center justify-between gap-2.5 border-b border-[color-mix(in_srgb,var(--border)_72%,transparent)] pb-3">
+        <h3 class="flex min-w-0 items-center gap-2 text-[13px] font-medium tracking-[-0.01em] text-[var(--text)]">
+          <svg class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 7h10M7 12h6m-6 5h3" />
+          </svg>
+          <span class="truncate">{{ t('admin.ops.switchRateTrend') }}</span>
+          <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.switchRateTrend')" />
+        </h3>
+        <span
+          v-if="state === 'ready'"
+          class="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-[var(--muted)]"
+        >
+          {{ props.timeRange }}
+        </span>
+      </div>
 
-    <div class="min-h-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-[var(--muted)]">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
+      <div class="ops-switch-spread flex min-h-0 flex-1 flex-col justify-between pt-0.5">
+        <UiLiveSpreadChart
+          v-if="state === 'ready'"
+          :points="spreadPoints"
+          :primary-label="t('admin.ops.switchRate')"
+          secondary-label="P50"
+          diff-label="Δ P50"
+          :summary-tag="`${t('admin.ops.peak')} ${peakRate.toFixed(2)}`"
+          :format-value="(v) => v.toFixed(3)"
+          :format-axis="(v) => v.toFixed(2)"
+          :height="380"
+          feel="fluid"
+        />
+        <div v-else class="flex h-full items-center justify-center">
+          <div v-if="state === 'loading'" class="animate-pulse text-xs text-[var(--muted)]">{{ t('common.loading') }}</div>
+          <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
+        </div>
       </div>
     </div>
-  </div>
+  </UiCraftCard>
 </template>
+
+<style scoped>
+/* Anomaly polarity: above-average switch spikes glow amber-warning; calm valleys stay emerald. */
+.ops-switch-spread {
+  --ui-success: var(--warning);
+  --ui-danger: var(--success);
+}
+.ops-switch-spread :deep(.ui-spread-header) {
+  gap: 8px;
+}
+.ops-switch-spread :deep(.ui-spread-readouts) {
+  gap: 14px;
+}
+.ops-switch-spread :deep(.ui-spread-readout-lbl) {
+  font-size: 10.5px;
+}
+.ops-switch-spread :deep(.ui-spread-readout-val) {
+  font-size: 1.05rem;
+}
+.ops-switch-spread :deep(.ui-stacked-deck-badge) {
+  font-size: 10.5px;
+  padding: 2px 7px;
+}
+.ops-switch-spread :deep(.ui-k-btn) {
+  font-size: 10.5px;
+  padding: 3px 8px !important;
+}
+.ops-switch-spread :deep(.ui-spread-chart) {
+  height: 100%;
+  justify-content: space-between;
+}
+.ops-switch-spread :deep(.ui-spread-svg text) {
+  font-size: 16px;
+  fill: color-mix(in srgb, var(--text) 62%, var(--muted));
+}
+</style>

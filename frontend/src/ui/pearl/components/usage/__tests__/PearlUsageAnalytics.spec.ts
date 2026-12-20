@@ -2,21 +2,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { config, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import zh from '@/i18n/locales/zh/dashboard'
+import { UiCraftCard, UiKineticRing, UiMetricBarChart, UiTrendChart } from '@ai-design-system/ui/core'
 import PearlUsageMetrics from '../PearlUsageMetrics.vue'
 import PearlUsageCharts from '../PearlUsageCharts.vue'
 import PearlAnalyticsCarousel from '../PearlAnalyticsCarousel.vue'
 import { cacheHitRate, cacheHitRateCalculation, formatCacheHitRate } from '../usageAnalytics'
-import type { ChartConfiguration } from 'chart.js'
 
-const { getUserBreakdown, chartConfig, destroyChart, chartCreated, chartUpdated } = vi.hoisted(() => ({ getUserBreakdown: vi.fn(), chartConfig: vi.fn(), destroyChart: vi.fn(), chartCreated: vi.fn(), chartUpdated: vi.fn() }))
+const { getUserBreakdown } = vi.hoisted(() => ({ getUserBreakdown: vi.fn() }))
 vi.mock('@/api/admin/dashboard', () => ({ getUserBreakdown }))
-vi.mock('chart.js/auto', () => ({ default: class {
-  data: ChartConfiguration['data']
-  options: ChartConfiguration['options']
-  constructor(public canvas: HTMLCanvasElement, public config: ChartConfiguration) { this.data = config.data; this.options = config.options; chartCreated(); chartConfig(config) }
-  update(mode: string) { chartUpdated(mode); chartConfig({ ...this.config, data: this.data, options: this.options }) }
-  draw() {} stop() {} destroy() { destroyChart() }
-} }))
 enableAutoUnmount(afterEach)
 beforeAll(() => {
   const previous = config.global.plugins
@@ -32,38 +25,29 @@ const slotStub = { template: '<div><slot /></div>' }
 const dialogStubs = { DialogRoot: { props: ['open'], template: '<div v-if="open"><slot /></div>' }, DialogPortal: slotStub, DialogContent: slotStub, DialogOverlay: true, DialogTitle: slotStub, DialogDescription: slotStub, DialogClose: slotStub }
 
 describe('Pearl usage analytics real accounting', () => {
-  it('reuses the chart across palette and data updates, and replaces it only for a chart-mode change', async () => {
+  it('renders porcelain craft panels with UiTrendChart and UiKineticRing, updates reactively, and switches to bar mode', async () => {
     const wrapper = mount(PearlUsageCharts, { props: chartProps })
     await flushPromises()
-    const canvas = wrapper.get('canvas').element
-    expect(chartCreated).toHaveBeenCalledTimes(1)
-    const previousTheme = document.documentElement.dataset.theme
-    document.documentElement.dataset.theme = previousTheme === 'dark' ? 'light' : 'dark'
-    await vi.waitFor(() => expect(chartUpdated).toHaveBeenLastCalledWith('none'))
-    expect(wrapper.get('canvas').element).toBe(canvas)
-    expect(chartCreated).toHaveBeenCalledTimes(1)
-    expect(destroyChart).not.toHaveBeenCalled()
+    expect(wrapper.findAllComponents(UiCraftCard)).toHaveLength(2)
+    const trendChart = wrapper.findComponent(UiTrendChart)
+    expect(trendChart.exists()).toBe(true)
+    expect(trendChart.props('curve')).toBe('smooth')
+    expect(trendChart.props('series')[0].data).toEqual([3])
+    expect(wrapper.findComponent(UiKineticRing).exists()).toBe(true)
     await wrapper.setProps({ trendData: [{ ...trend, actual_cost: 7 }] })
     await flushPromises()
-    expect(chartCreated).toHaveBeenCalledTimes(1)
-    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets[0].data).toEqual([7])
+    expect(wrapper.findComponent(UiTrendChart).props('series')[0].data).toEqual([7])
     await wrapper.get('[aria-label="柱状图"]').trigger('click')
     await flushPromises()
-    expect(chartCreated).toHaveBeenCalledTimes(2)
-    expect(destroyChart).toHaveBeenCalledTimes(1)
+    expect(wrapper.findComponent(UiTrendChart).exists()).toBe(false)
+    expect(wrapper.findComponent(UiMetricBarChart).exists()).toBe(true)
+    expect(wrapper.findComponent(UiMetricBarChart).props('items')[0].value).toBe(7)
     wrapper.unmount()
-    expect(destroyChart).toHaveBeenCalledTimes(2)
-    if (previousTheme === undefined) delete document.documentElement.dataset.theme
-    else document.documentElement.dataset.theme = previousTheme
   })
 
-  it('defers theme color measurement until after paint and cancels it on unmount', async () => {
+  it('uses CSS tokens without synchronous style reads when palette attributes change', async () => {
     const wrapper = mount(PearlUsageCharts, { props: chartProps })
     await flushPromises()
-    const frames = new Map<number, FrameRequestCallback>()
-    let nextFrame = 0
-    const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.set(++nextFrame, callback); return nextFrame })
-    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => { frames.delete(id) })
     const style = vi.spyOn(window, 'getComputedStyle')
     const before = document.documentElement.dataset.palette
     try {
@@ -72,21 +56,11 @@ describe('Pearl usage analytics real accounting', () => {
       document.documentElement.dataset.palette = 'neutral-black'
       await flushPromises()
       expect(style).not.toHaveBeenCalled()
-      expect(frames.size).toBe(1)
-      const paint = () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback(0)) }
-      paint()
-      expect(style).not.toHaveBeenCalled()
-      paint()
-      await flushPromises()
-      expect(style).toHaveBeenCalledTimes(1)
-      expect(chartCreated).toHaveBeenCalledTimes(1)
-      document.documentElement.dataset.palette = 'black-gold'
-      await flushPromises()
-      wrapper.unmount()
-      expect(frames.size).toBe(0)
+      expect(wrapper.find('.ui-trend-svg').exists()).toBe(true)
+      expect(wrapper.find('.ui-kring-svg').exists()).toBe(true)
     } finally {
       wrapper.unmount()
-      request.mockRestore(); cancel.mockRestore(); style.mockRestore()
+      style.mockRestore()
       if (before === undefined) delete document.documentElement.dataset.palette
       else document.documentElement.dataset.palette = before
     }
@@ -185,9 +159,9 @@ describe('Pearl usage analytics real accounting', () => {
   it('charts backend time buckets and actual cost without summing table pages', async () => {
     const wrapper = mount(PearlUsageCharts, { props: chartProps })
     await flushPromises()
-    const config = chartConfig.mock.calls.at(-1)?.[0]
-    expect(config.data.datasets[0].data).toEqual([3])
-    expect(config.data.datasets[0].label).toBe('费用')
+    const series = wrapper.findComponent(UiTrendChart).props('series')
+    expect(series[0].data).toEqual([3])
+    expect(series[0].label).toBe('费用')
     expect(wrapper.get('.distribution-amount').attributes('title')).not.toContain('账号成本')
     expect(wrapper.text()).not.toContain('999')
     expect(wrapper.find('.distribution-source').exists()).toBe(false)
@@ -196,8 +170,7 @@ describe('Pearl usage analytics real accounting', () => {
     expect(getUserBreakdown).not.toHaveBeenCalled()
     await wrapper.get('[aria-label="下一张趋势分析"]').trigger('click')
     await flushPromises()
-    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets.map((item: { data: number[] }) => item.data)).toEqual([[100], [50], [50], [850], [85]])
-    expect(destroyChart).toHaveBeenCalled()
+    expect(wrapper.findComponent(UiTrendChart).props('series').map((item: { data: number[] }) => item.data)).toEqual([[100], [50], [50], [850], [85]])
   })
 
   it.each([false, true])('weights the range cache rate by total input for admin=%s, with exact detail and bucket rates', async admin => {
@@ -207,15 +180,11 @@ describe('Pearl usage analytics real accounting', () => {
     })
     await flushPromises()
     expect(wrapper.get('.trend-cache-rate b').text()).toBe('9.5%')
-    const tooltip = chartConfig.mock.calls.at(-1)?.[0].options.plugins.tooltip.callbacks
-    const config = chartConfig.mock.calls.at(-1)![0]
-    const rate = config.data.datasets.at(-1)
-    expect(rate).toMatchObject({ label: '缓存率', type: 'line', yAxisID: 'cacheRate', data: [85, 100 / 9000 * 100] })
-    expect(config.options.scales.cacheRate).toMatchObject({ min: 0, max: 100, position: 'right' })
-    expect(tooltip.label({ dataset: rate, parsed: { y: 85 } })).toBe('缓存率  85%')
+    const rate = wrapper.findComponent(UiTrendChart).props('series').at(-1)
+    expect(rate).toMatchObject({ label: '缓存率', yAxis: 'right', unit: '%', data: [85, 100 / 9000 * 100] })
     await wrapper.get('[aria-label="柱状图"]').trigger('click')
     await flushPromises()
-    expect(chartConfig.mock.calls.at(-1)![0].data.datasets.at(-1)).toMatchObject({ type: 'line', yAxisID: 'cacheRate', borderWidth: 2.5 })
+    expect(wrapper.findComponent(UiMetricBarChart).exists()).toBe(true)
     await wrapper.get('[aria-label="当前范围缓存率"]').trigger('click')
     await flushPromises()
     await vi.waitFor(() => expect(document.querySelector('.pearl-usage-popover')).not.toBeNull())
@@ -229,10 +198,11 @@ describe('Pearl usage analytics real accounting', () => {
     const wrapper = mount(PearlUsageCharts, { props: { ...chartProps, showCosts: false, trendData: [trend, incomplete] } })
     await flushPromises()
     expect(wrapper.get('.trend-cache-rate b').text()).toBe('—')
-    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets.at(-1).data).toEqual([85, null])
+    expect(wrapper.findComponent(UiTrendChart).props('series').at(-1).data).toEqual([85, 0])
     await wrapper.setProps({ trendData: [{ ...trend, input_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0 }] })
     await flushPromises()
     expect(wrapper.get('.trend-cache-rate b').text()).toBe('—')
+    expect(wrapper.findComponent(UiTrendChart).props('series').some((s: { id?: string }) => s.id === 'cache_rate')).toBe(false)
     await wrapper.setProps({ trendData: [{ ...trend, input_tokens: 100, cache_creation_tokens: 0, cache_read_tokens: 0 }] })
     await flushPromises()
     expect(wrapper.get('.trend-cache-rate b').text()).toBe('0%')
@@ -250,7 +220,8 @@ describe('Pearl usage analytics real accounting', () => {
     expect(wrapper.emitted('retry')).toEqual([['trend'], ['model']])
     await wrapper.setProps({ error: false, modelError: false, trendData: [trend], modelStats: [model] })
     await flushPromises()
-    expect(wrapper.find('canvas').exists()).toBe(true)
+    expect(wrapper.find('.ui-trend-svg').exists()).toBe(true)
+    expect(wrapper.find('.ui-kring-svg').exists()).toBe(true)
     expect(wrapper.findAll('[role="alert"]')).toHaveLength(0)
   })
 
@@ -260,14 +231,14 @@ describe('Pearl usage analytics real accounting', () => {
     expect(wrapper.text()).not.toContain('费用')
     expect(wrapper.text()).not.toContain('$')
     expect(wrapper.text()).not.toContain('端点分布')
-    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets.map((item: { data: number[] }) => item.data)).toEqual([[100], [50], [50], [850], [85]])
+    expect(wrapper.findComponent(UiTrendChart).props('series').map((item: { data: number[] }) => item.data)).toEqual([[100], [50], [50], [850], [85]])
   })
 
   it('keeps admin breakdown filters and recovers a failed request', async () => {
     getUserBreakdown.mockRejectedValueOnce(new Error('temporary'))
     const wrapper = mount(PearlUsageCharts, { props: { ...chartProps, admin: true, filters: { user_id: 42, api_key_id: 7 } }, global: { stubs: dialogStubs } })
     await flushPromises()
-    expect(chartConfig.mock.calls.at(-1)?.[0].data.datasets[0]).toMatchObject({ label: '用户消费', data: [3] })
+    expect(wrapper.findComponent(UiTrendChart).props('series')[0]).toMatchObject({ label: '用户消费', data: [3] })
     expect(wrapper.get('.chart-legend').text()).toContain('用户消费')
     expect(wrapper.get('.analytics-sr-only thead').text()).toContain('用户消费')
     expect(wrapper.get('.distribution-amount').attributes('title')).toContain('用户消费 $3.0000 · 账号成本 $1.2500')

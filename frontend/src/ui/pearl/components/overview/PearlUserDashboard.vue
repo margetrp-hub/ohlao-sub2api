@@ -413,8 +413,8 @@ onMounted(() => {
 .ecosystem-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:8px;font-size:12px;color:var(--text);transition:background-color .3s ease,color .3s ease,transform .32s cubic-bezier(.22,1,.36,1)}
 .ecosystem-link:hover{background:var(--surface-soft);color:var(--accent);transform:translateX(2px)}
 .session-grid{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px}
-.session-card{display:flex;flex:1 1 190px;flex-direction:column;min-width:0;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface);transition:border-color 320ms cubic-bezier(.22,1,.36,1),transform 340ms cubic-bezier(.22,1,.36,1);box-shadow:inset 0 1px 0 var(--glass-highlight)}
-.session-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.session-card{display:flex;flex:1 1 190px;flex-direction:column;min-width:0;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface);transition:border-color 240ms cubic-bezier(.22,1,.36,1),box-shadow 240ms ease;box-shadow:inset 0 1px 0 var(--glass-highlight)}
+.session-card:hover{border-color:var(--accent);box-shadow:inset 0 1px 0 var(--glass-highlight),0 10px 24px -16px color-mix(in srgb,var(--accent) 28%,transparent)}
 .session-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
 .session-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surface-soft);color:var(--accent)}
 .session-card h3{font-size:14px;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.02em;margin:16px 0 10px}

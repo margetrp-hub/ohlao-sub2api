@@ -3,16 +3,13 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 import type { DashboardStats } from '@/types'
+import { UiTrendChart } from '@ai-design-system/ui/core'
 import DashboardView from '../DashboardView.vue'
 
 const { getSnapshotV2, getUserUsageTrend, getUserSpendingRanking } = vi.hoisted(() => ({
   getSnapshotV2: vi.fn(),
   getUserUsageTrend: vi.fn(),
   getUserSpendingRanking: vi.fn()
-}))
-
-vi.mock('vue-chartjs', () => ({
-  Line: { name: 'Line', props: ['data', 'options'], template: '<div class="line-chart" />' }
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -135,12 +132,14 @@ describe('admin DashboardView', () => {
     await wrapper.findAll('button').find(button => button.text() === 'admin.dashboard.actualSpending')!.trigger('click')
     expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'actual_cost', limit: 12 }))
     await flushPromises()
-    const chart = wrapper.findComponent({ name: 'Line' })
-    expect(chart.props('data').datasets[0].data).toEqual([5])
-    expect(chart.props('options').scales.y.ticks.callback(5)).toBe('$5.00')
+    const chart = wrapper.findComponent(UiTrendChart)
+    expect(chart.exists()).toBe(true)
+    expect(chart.props('curve')).toBe('smooth')
+    expect(chart.props('series')[0].data).toEqual([5])
+    expect(chart.props('series')[0].unit).toBe(' USD')
     resolveTokens({ trend: [{ date: '2026-01-01', user_id: 1, username: 'tokens', email: '', requests: 1, tokens: 100, cost: 1, actual_cost: 1 }] })
     await flushPromises()
-    expect(chart.props('data').datasets[0].data).toEqual([5])
+    expect(chart.props('series')[0].data).toEqual([5])
   })
 
   it('uses last 24 hours as default dashboard range', async () => {
@@ -153,8 +152,7 @@ describe('admin DashboardView', () => {
           DateRangePicker: true,
           Select: true,
           ModelDistributionChart: true,
-          TokenUsageTrend: true,
-          Line: true
+          TokenUsageTrend: true
         }
       }
     })

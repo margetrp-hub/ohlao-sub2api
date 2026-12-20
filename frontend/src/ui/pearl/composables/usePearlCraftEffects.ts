@@ -30,9 +30,8 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
   let stopScrollbars = () => {}
   let observer: MutationObserver | null = null
   const attachedSegments = new Map<HTMLElement, () => void>()
+  const NOISE_ANCESTOR_SELECTOR = 'svg, tbody, code, pre, .ui-rolling-num'
   let stopSpotlight = () => {}
-  let pendingNodes = new Set<HTMLElement>()
-  let scanFrame = 0
 
   const bindSegment = (el: HTMLElement) => {
     if (attachedSegments.has(el) || el.hasAttribute('data-state')) return
@@ -81,28 +80,6 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
     })
   }
 
-  const flushPendingScan = () => {
-    scanFrame = 0
-    const root = shellRef.value
-    if (!root) {
-      pendingNodes.clear()
-      return
-    }
-    const batch = pendingNodes
-    pendingNodes = new Set()
-    for (const node of batch) {
-      if (!root.contains(node)) continue
-      if (node.matches(SEGMENT_SELECTOR)) bindSegment(node)
-      node.querySelectorAll<HTMLElement>(SEGMENT_SELECTOR).forEach(bindSegment)
-    }
-    for (const [el, stop] of attachedSegments.entries()) {
-      if (!root.contains(el)) {
-        stop()
-        attachedSegments.delete(el)
-      }
-    }
-  }
-
   const scanSegments = (records?: MutationRecord[]) => {
     const root = shellRef.value
     if (!root) return
@@ -110,16 +87,30 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
       root.querySelectorAll<HTMLElement>(SEGMENT_SELECTOR).forEach(bindSegment)
       return
     }
-    // Coalesce route-commit DOM bursts into a single animation frame to prevent layout thrashing.
+    let hasRemovedNodes = false
     for (const record of records) {
+      if (record.removedNodes.length > 0) hasRemovedNodes = true
+      if (record.addedNodes.length === 0) continue
+      const target = record.target as Element | null
+      if (target?.closest?.(NOISE_ANCESTOR_SELECTOR)) continue
       for (const node of record.addedNodes) {
-        if (node instanceof HTMLElement) pendingNodes.add(node)
+        if (!(node instanceof HTMLElement)) continue
+        if (node.matches(SEGMENT_SELECTOR)) {
+          bindSegment(node)
+          continue
+        }
+        if (node.childElementCount === 0) continue
+        if (node.closest(NOISE_ANCESTOR_SELECTOR)) continue
+        node.querySelectorAll<HTMLElement>(SEGMENT_SELECTOR).forEach(bindSegment)
       }
     }
-    if (!scanFrame) {
-      scanFrame = typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
-        ? window.requestAnimationFrame(flushPendingScan)
-        : (flushPendingScan(), 0)
+    if (hasRemovedNodes && attachedSegments.size > 0) {
+      for (const [el, stop] of attachedSegments.entries()) {
+        if (!root.contains(el)) {
+          stop()
+          attachedSegments.delete(el)
+        }
+      }
     }
   }
 
@@ -136,11 +127,6 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
   })
 
   onBeforeUnmount(() => {
-    if (scanFrame && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
-      window.cancelAnimationFrame(scanFrame)
-      scanFrame = 0
-    }
-    pendingNodes.clear()
     stopScrollbars()
     observer?.disconnect()
     observer = null

@@ -1356,26 +1356,31 @@
 }
 
 /* ============================================================================
-   6. FOUR GENUINELY DISTINCT STRUCTURAL THEME WORLDS (v1.23.0)
-      Keyed on data-ui-design / data-ui-pack so each theme changes geometry,
+   6. TWELVE GENUINELY DISTINCT STRUCTURAL THEME WORLDS (v1.28.2)
+      Keyed on data-ui-design / data-ui-pack so EVERY theme changes geometry,
       surface material, backdrop atmosphere, typography, shadows & nav feel,
-      while letting the 6 accent color dots override accent independently.
+      while keeping zero card hover resize/jump and GPU-friendly compositing.
    ============================================================================ */
 
-/* --- 6A. 温润纸墨 (paper / astryx): Rice-paper editorial atelier + serif display + tactile stamp --- */
+/* --- 6A. 温润纸墨 (paper / astryx): Rice-paper editorial atelier + serif display + vermilion seal bookmark --- */
 :root[data-ui-theme='pearl'][data-ui-design='astryx'] {
-  --radius-panel: 14px;
-  --radius-well: 10px;
-  --radius-control: 9px;
+  --radius-panel: 16px;
+  --radius-well: 11px;
+  --radius-control: 8px;
   --panel-shadow: 0 2px 10px -4px rgba(82, 48, 30, 0.09), 0 1px 2px rgba(82, 48, 30, 0.04);
 }
 :root[data-ui-theme='pearl'][data-ui-design='astryx'][data-theme='dark'] {
-  --panel-shadow: inset 0 1px 0 rgba(242, 234, 220, 0.05), 0 8px 24px -12px rgba(0, 0, 0, 0.52);
+  --panel-shadow: inset 0 1px 0 rgba(242, 234, 220, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.54);
 }
 :root[data-ui-theme='pearl'][data-ui-design='astryx'] .pearl-main :is(h1, h2, .wallet-value, .billing-value),
 :root[data-ui-theme='pearl'][data-ui-design='astryx'] :is(.pearl-brand, .pearl-breadcrumb-title) {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
+}
+:root[data-ui-theme='pearl'][data-ui-design='astryx'] .pearl-nav-item[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  box-shadow: inset 2.5px 0 0 var(--accent), 0 1px 3px rgba(82, 48, 30, 0.06);
 }
 :root[data-ui-theme='pearl'][data-ui-design='astryx'] .pearl-main .btn-primary,
 :root[data-ui-theme='pearl'][data-ui-design='astryx'] .pearl-header-page-actions .btn-primary {
@@ -1520,10 +1525,49 @@
   border-radius: 20px;
 }
 
-/* --- 6C. 黑金奢曜 (frost-gold / black-gold): Obsidian velvet + 24K brushed gold rim & spotlight --- */
+/* --- 6C. 黑金奢曜 (frost-gold / black-gold): Champagne satin light atelier + Obsidian 24K dark velvet --- */
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) {
+  --radius-panel: 14px;
+  --radius-well: 10px;
+  --radius-control: 8px;
+  --bg-backdrop:
+    radial-gradient(ellipse 58% 42% at 88% 6%, rgba(196, 152, 64, 0.14), transparent 62%),
+    radial-gradient(ellipse 46% 36% at 10% 92%, rgba(180, 134, 48, 0.09), transparent 62%),
+    repeating-linear-gradient(135deg, rgba(168, 126, 44, 0.025) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, #f8f4eb 0%, #f1eadb 100%);
+  --bg-card-sheen: linear-gradient(180deg, #fffefb 0%, #fcf8ee 100%);
+  --panel-shadow:
+    inset 0 1px 0 rgba(255, 252, 240, 0.92),
+    0 10px 26px -14px rgba(72, 52, 16, 0.14),
+    0 0 0 1px rgba(180, 136, 46, 0.12);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) .pearl-header {
+  background: rgba(255, 253, 247, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom-color: rgba(180, 136, 46, 0.28);
+  transform: translateZ(0);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) .pearl-sidebar {
+  background: linear-gradient(180deg, #fffdf8 0%, #f7f1e3 100%);
+  border-right-color: rgba(180, 136, 46, 0.26);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) :is(.btn-primary, .pearl-header-page-actions .btn-primary) {
+  background: linear-gradient(135deg, #c69a38 0%, #996f18 100%);
+  color: #fffdf7;
+  border-color: rgba(196, 152, 64, 0.65);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 224, 0.42), 0 6px 18px -6px rgba(153, 111, 24, 0.36);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) .pearl-nav-item[aria-current='page'] {
+  background: linear-gradient(90deg, rgba(196, 152, 64, 0.16), rgba(196, 152, 64, 0.04));
+  border-color: rgba(180, 136, 46, 0.38);
+  color: #7c5611;
+  box-shadow: inset 2px 0 0 #b88928;
+}
 :root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] {
-  --radius-panel: 12px;
-  --radius-well: 9px;
+  --radius-panel: 14px;
+  --radius-well: 10px;
   --radius-control: 8px;
   --bg-backdrop:
     radial-gradient(ellipse 56% 42% at 88% 4%, rgba(226, 190, 104, 0.16), transparent 62%),
@@ -1538,9 +1582,10 @@
 }
 :root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] .pearl-header {
   background: rgba(14, 11, 8, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom-color: rgba(226, 190, 104, 0.26);
+  transform: translateZ(0);
 }
 :root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] .pearl-sidebar {
   background: linear-gradient(180deg, #120f0b 0%, #0c0a07 100%);
@@ -1627,4 +1672,223 @@
   font-family: var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* --- 6E. 霜降冰川 (frost / glass non-gold): Arctic fluted crystal bevel + translucent frosted topbar --- */
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) {
+  --radius-panel: 18px;
+  --radius-well: 12px;
+  --radius-control: 10px;
+  --frost-rim: rgba(125, 211, 252, 0.52);
+  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 12px 28px -14px rgba(14, 30, 54, 0.14);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold'])[data-theme='dark'] {
+  --frost-rim: rgba(125, 211, 252, 0.28);
+  --panel-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.16), 0 16px 36px -14px rgba(0, 0, 0, 0.62);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 64% 48% at 8% 6%, color-mix(in srgb, #38bdf8 18%, transparent), transparent 60%),
+    radial-gradient(ellipse 52% 42% at 92% 14%, color-mix(in srgb, #7dd3fc 14%, transparent), transparent 58%);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) .pearl-header {
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  border-bottom-color: var(--frost-rim);
+  transform: translateZ(0);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) .pearl-sidebar {
+  background: color-mix(in srgb, var(--surface) 86%, var(--canvas));
+  border-right-color: var(--frost-rim);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) .pearl-main :is(.card, .account-card, .pearl-account-surface, .pearl-table-surface, .resource-data-surface) {
+  border-color: var(--frost-rim);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+
+/* --- 6F. 废土工业 / 格构蓝图 (wasteland / carbon): Razor 2px corners + command stripe + engineering grid --- */
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] {
+  --radius-panel: 3px;
+  --radius-well: 2px;
+  --radius-control: 2px;
+  --radius-overlay: 4px;
+  --panel-shadow: 2px 2px 0 color-mix(in srgb, var(--border) 55%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 22%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] .pearl-header {
+  border-top: 2px solid var(--accent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] :is(.card, .btn, .input, .pearl-nav-item, .pearl-mode-segment, .pearl-mode-segment-btn) {
+  border-radius: 2px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] :is(.eyebrow, .pearl-nav-caption, .pearl-breadcrumb, .pearl-table-heading) {
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+}
+
+/* --- 6G. 彩阶质感 (tonal / material): Borderless M3 tonal surface layering + pill nav capsules --- */
+:root[data-ui-theme='pearl'][data-ui-design='material'] {
+  --radius-panel: 22px;
+  --radius-well: 16px;
+  --radius-control: 999px;
+  --radius-overlay: 24px;
+  --panel-shadow: 0 1px 3px color-mix(in srgb, var(--text) 6%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-sidebar {
+  background: var(--canvas);
+  border-right-color: transparent;
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-header {
+  background: var(--canvas);
+  border-bottom-color: transparent;
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-nav-item {
+  border-radius: 999px;
+  padding-inline: 14px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-nav-item[aria-current='page'] {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
+  border-color: transparent;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] :is(.btn, .pearl-mode-segment, .pearl-mode-segment-btn) {
+  border-radius: 999px;
+}
+
+/* --- 6H. 织光展陈 (atelier): Editorial gallery exhibition plaques + soft diffused aura --- */
+:root[data-ui-theme='pearl'][data-ui-design='atelier'] {
+  --radius-panel: 20px;
+  --radius-well: 14px;
+  --radius-control: 10px;
+  --panel-shadow: 0 1px 2px rgba(24, 20, 40, 0.04), 0 16px 36px -20px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='atelier'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 68% 44% at 86% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 64%),
+    radial-gradient(ellipse 46% 36% at 12% 96%, color-mix(in srgb, var(--glow-secondary, var(--accent)) 9%, transparent), transparent 64%);
+}
+:root[data-ui-theme='pearl'][data-ui-design='atelier'] .pearl-sidebar {
+  background: transparent;
+  border-right-color: color-mix(in srgb, var(--accent) 14%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-ui-design='atelier'] .pearl-main :is(h1, h2) {
+  font-weight: 480;
+  letter-spacing: -0.03em;
+}
+
+/* --- 6I. 波普粗野 (pop / brutal): 2px solid ink outlines + 4px hard zero-blur offset shadows --- */
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] {
+  --radius-panel: 10px;
+  --radius-well: 8px;
+  --radius-control: 6px;
+  --radius-overlay: 10px;
+  --brutal-ink: var(--border);
+  --panel-shadow: 4px 4px 0 var(--brutal-ink);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'][data-theme='dark'] {
+  --brutal-ink: var(--accent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] .pearl-sidebar {
+  border-right: 2px solid var(--brutal-ink);
+  background: var(--surface);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] .pearl-header {
+  border-bottom: 2px solid var(--brutal-ink);
+  background: var(--surface);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
+  border: 2px solid var(--brutal-ink);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] .pearl-nav-item[aria-current='page'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 2px solid var(--brutal-ink);
+  box-shadow: 2px 2px 0 var(--brutal-ink);
+  font-weight: 700;
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] :is(.btn, .input) {
+  border-width: 2px;
+  border-color: var(--brutal-ink);
+  box-shadow: 2px 2px 0 var(--brutal-ink);
+}
+
+/* --- 6J. 玄枢商业中台 (nexus): Stone & charcoal executive cockpit + crisp top-lit architectural cards --- */
+:root[data-ui-theme='pearl'][data-ui-design='nexus'] {
+  --radius-panel: 10px;
+  --radius-well: 8px;
+  --radius-control: 6px;
+  --panel-shadow: 0 1px 2px rgba(24, 26, 32, 0.05), 0 4px 14px -8px rgba(24, 26, 32, 0.07);
+}
+:root[data-ui-theme='pearl'][data-ui-design='nexus'] .pearl-sidebar {
+  background: var(--surface-soft);
+  border-right: 1px solid var(--border);
+}
+:root[data-ui-theme='pearl'][data-ui-design='nexus'] .pearl-nav-item[aria-current='page'] {
+  background: var(--surface);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 16%, var(--border));
+  box-shadow: 0 1px 3px rgba(24, 26, 32, 0.08);
+  font-weight: 600;
+}
+
+/* --- 6K. 便当柔影 (bento): Warm alabaster plush 22px SaaS bento tiles + soft diffused depth --- */
+:root[data-ui-theme='pearl'][data-ui-design='bento'] {
+  --radius-panel: 22px;
+  --radius-well: 16px;
+  --radius-control: 12px;
+  --radius-overlay: 22px;
+  --panel-shadow: 0 1px 2px rgba(28, 24, 18, 0.04), 0 14px 32px -14px rgba(28, 24, 18, 0.10);
+}
+:root[data-ui-theme='pearl'][data-ui-design='bento'] .pearl-sidebar {
+  background: var(--surface-soft);
+  border-right-color: color-mix(in srgb, var(--border) 75%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='bento'] .pearl-nav-item {
+  border-radius: 12px;
+}
+
+/* --- 6L. 曜石极光终端 (obsidian): OLED precision console + violet-cyan aurora hairline --- */
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] {
+  --radius-panel: 10px;
+  --radius-well: 8px;
+  --radius-control: 6px;
+  --panel-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--accent) 30%, #000000);
+}
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 62% 40% at 84% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+    radial-gradient(ellipse 42% 34% at 14% 92%, rgba(56, 189, 248, 0.08), transparent 62%);
+}
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] .pearl-nav-item[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 32%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] :is(.pearl-nav-caption, .eyebrow) {
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
 }

@@ -64,7 +64,7 @@
 .pearl-governance .tabs{display:flex;gap:5px;padding:5px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft);max-width:100%;overflow-x:auto}
 .pearl-governance .tab{padding:8px 13px;white-space:nowrap;font-size:12px;border-radius:7px}
 .pearl-governance .tab-active{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #00000008}
-@container pearl-ops (min-width:1150px){.pearl-ops-signals{grid-template-columns:minmax(240px,1fr) minmax(240px,1fr) minmax(320px,1.6fr)}.pearl-ops-signals > :last-child{grid-column:auto}.pearl-ops-analysis{grid-template-columns:1fr 1fr 1.25fr}.pearl-ops-analysis > :last-child{grid-column:auto}}
+@container pearl-ops (min-width:1080px){.pearl-ops-signals,.pearl-ops-analysis{grid-template-columns:minmax(270px,1fr) minmax(290px,1.05fr) minmax(350px,1.35fr)}.pearl-ops-signals > :last-child,.pearl-ops-analysis > :last-child{grid-column:auto}}
 @container pearl-ops (max-width:640px){.pearl-ops-signals,.pearl-ops-analysis{grid-template-columns:minmax(0,1fr)}.pearl-ops-signals > :last-child,.pearl-ops-analysis > :last-child{grid-column:auto}}
 html[data-ui-theme='pearl'] :is(.modal-content,.select-dropdown){background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 4px 12px rgba(0,0,0,.08),0 14px 36px -12px rgba(0,0,0,.24)}
 html[data-ui-theme='pearl'] .modal-content{border-radius:var(--radius-overlay,16px)}

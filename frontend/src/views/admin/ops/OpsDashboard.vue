@@ -910,17 +910,13 @@ watch(showSettingsDialog, async (show) => {
 .composition-page.pearl-ops{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
 .composition-page.pearl-ops>.composition-section{margin-block:0;min-width:0}
 .pearl-ops-signals,.pearl-ops-analysis{gap:20px;min-width:0}
-/* Use the existing chart viewport for all three cards; long concurrency lists scroll inside it. */
-.pearl-ops-signal{display:flex;min-width:0;min-height:0;height:360px}
-.pearl-ops-signal>:deep(div){flex:1;min-width:0;min-height:0;height:100%;padding:20px}
-.pearl-ops-analysis :deep(.pearl-ops-analysis-card){box-sizing:border-box;height:300px;min-height:0;min-width:0;padding:16px}
-.pearl-ops-analysis :deep(.pearl-ops-analysis-card>div:first-child){flex:none;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.pearl-ops-analysis :deep(.pearl-ops-analysis-card>div:first-child h3){min-width:0;font-size:12px;font-weight:550;line-height:1.5}
-.pearl-ops-analysis :deep(.pearl-ops-analysis-card>div:last-child){position:relative;min-height:0;min-width:0;flex:1}
+/* Let kinetic porcelain cards own their 1px luminous bevel & internal spacing without outer clipping. */
+.pearl-ops-signal{display:flex;min-width:0;min-height:368px;height:100%}
+.pearl-ops-signal>:deep(.ui-craft-card){flex:1;min-width:0;min-height:0;width:100%;height:100%}
+.pearl-ops-analysis :deep(.pearl-ops-analysis-card){box-sizing:border-box;min-height:336px;height:100%;min-width:0}
 .pearl-ops-analysis :deep(.empty-state){padding:12px;min-width:0}
 .pearl-ops-analysis :deep(.empty-state>div:first-child){width:42px;height:42px;margin-bottom:10px}
 .pearl-ops-analysis :deep(.empty-state-icon){width:24px;height:24px}
 .pearl-ops-analysis :deep(.empty-state-title){font-size:12px}
 .pearl-ops-analysis :deep(.empty-state-description){font-size:11px;line-height:1.5}
-@container pearl-ops (max-width:360px){.pearl-ops-analysis :deep(.pearl-ops-analysis-card){padding:14px}.pearl-ops-analysis :deep(.pearl-ops-analysis-card>div:first-child){gap:7px}}
 </style>

@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Chart as ChartJS, ArcElement, Legend, Tooltip } from 'chart.js'
-import { Doughnut } from 'vue-chartjs'
+import { UiCraftCard, UiKineticRing } from '@ai-design-system/ui/core'
 import type { OpsErrorDistributionResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { createFineDoughnutDataset, createFineDoughnutOptions } from '@/ui/pearl/lib/chartCraft'
-
-ChartJS.register(ArcElement, Tooltip, Legend)
 
 interface Props {
   data: OpsErrorDistributionResponse | null
@@ -21,15 +17,6 @@ const emit = defineEmits<{
   (e: 'openDetails'): void
 }>()
 const { t } = useI18n()
-
-const isDarkMode = computed(() => document.documentElement.classList.contains('dark'))
-const colors = computed(() => ({
-  blue: '#3b82f6',
-  red: '#ef4444',
-  orange: '#f59e0b',
-  gray: '#9ca3af',
-  text: isDarkMode.value ? '#9ca3af' : '#6b7280'
-}))
 
 const totalSlaErrors = computed(() =>
   (props.data?.items ?? []).reduce((total, item) => total + Number(item.sla || 0), 0)
@@ -44,9 +31,10 @@ const state = computed<ChartState>(() => {
 })
 
 interface ErrorCategory {
+  id: string
   label: string
   count: number
-  color: string
+  tone: 'accent' | 'amber' | 'danger' | 'muted'
 }
 
 const categories = computed<ErrorCategory[]>(() => {
@@ -69,109 +57,105 @@ const categories = computed<ErrorCategory[]>(() => {
   }
 
   const out: ErrorCategory[] = []
-  if (upstream > 0) out.push({ label: t('admin.ops.upstream'), count: upstream, color: colors.value.orange })
-  if (client > 0) out.push({ label: t('admin.ops.client'), count: client, color: colors.value.blue })
-  if (system > 0) out.push({ label: t('admin.ops.system'), count: system, color: colors.value.red })
-  if (other > 0) out.push({ label: t('admin.ops.other'), count: other, color: colors.value.gray })
-  return out
+  if (client > 0) out.push({ id: 'client', label: t('admin.ops.client'), count: client, tone: 'accent' })
+  if (upstream > 0) out.push({ id: 'upstream', label: t('admin.ops.upstream'), count: upstream, tone: 'amber' })
+  if (system > 0) out.push({ id: 'system', label: t('admin.ops.system'), count: system, tone: 'danger' })
+  if (other > 0) out.push({ id: 'other', label: t('admin.ops.other'), count: other, tone: 'muted' })
+  return out.sort((a, b) => b.count - a.count)
 })
 
-const topReason = computed(() => {
-  if (categories.value.length === 0) return null
-  return categories.value.reduce((prev, cur) => (cur.count > prev.count ? cur : prev))
+const topReason = computed(() => (categories.value.length ? categories.value[0] : null))
+
+const topShareLabel = computed(() => {
+  if (!topReason.value || totalSlaErrors.value <= 0) return ''
+  return `${((topReason.value.count / totalSlaErrors.value) * 100).toFixed(1)}%`
 })
 
-const chartData = computed(() => {
-  if (!hasData.value || categories.value.length === 0) return null
-  return {
-    labels: categories.value.map((c) => c.label),
-    datasets: [
-      createFineDoughnutDataset(
-        categories.value.map((c) => c.count),
-        categories.value.map((c) => c.color)
-      )
-    ]
-  }
-})
-
-const options = computed(() =>
-  createFineDoughnutOptions({
-    cutout: '76%',
-    formatTooltipLabel: (context: any) => `${context.label}: ${context.raw}`,
-  })
+const proportionItems = computed(() =>
+  categories.value.map((item) => ({
+    id: item.id,
+    label: item.label,
+    value: item.count,
+    tone: item.tone,
+  }))
 )
 </script>
 
 <template>
-  <div class="card flex h-full flex-col p-6">
-    <div class="mb-4 flex items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
-        <svg class="h-4 w-4 text-[var(--danger)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="1.65"
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-          />
-        </svg>
-        {{ t('admin.ops.errorDistribution') }}
-        <HelpTooltip :content="t('admin.ops.tooltips.errorDistribution')" />
-      </h3>
-      <button
-        type="button"
-        class="btn btn-secondary !min-h-0 px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
-        :disabled="state !== 'ready'"
-        :title="t('admin.ops.errorTrend')"
-        @click="emit('openDetails')"
-      >
-        {{ t('admin.ops.requestDetails.details') }}
-      </button>
-    </div>
-
-    <div class="relative min-h-0 flex-1">
-      <div v-if="state === 'ready' && chartData" class="ops-error-distribution-layout">
-        <div class="ops-error-distribution-plot">
-          <div class="pearl-fine-ring-wrap ops-error-distribution-canvas">
-            <svg class="pearl-ring-orbit" viewBox="0 0 180 180" aria-hidden="true">
-              <circle cx="90" cy="90" r="85" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="2 6" />
-              <circle cx="90" cy="5" r="2" fill="var(--danger, #e11d48)" opacity="0.65" />
-            </svg>
-            <Doughnut :data="chartData" :options="{ ...options, cutout: '76%' }" />
-            <div class="pearl-ring-center" aria-hidden="true">
-              <span>{{ topReason ? topReason.label : 'SLA' }}</span>
-              <strong>{{ totalSlaErrors }}</strong>
-            </div>
-          </div>
-        </div>
-        <div class="ops-error-distribution-legend">
-          <div v-if="topReason" class="ops-error-distribution-top">
-            {{ t('admin.ops.top') }}: <span :style="{ color: topReason.color }">{{ topReason.label }}</span>
-          </div>
-          <div class="ops-error-distribution-categories">
-            <div v-for="item in categories" :key="item.label" class="ops-error-distribution-category">
-              <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: item.color }"></span>
-              <span class="text-[var(--muted)]">{{ item.label }} {{ item.count }}</span>
-            </div>
-          </div>
-        </div>
+  <UiCraftCard surface="porcelain" feel="fluid" class="h-full">
+    <div class="flex h-full min-w-0 flex-col p-5">
+      <div class="mb-3 flex shrink-0 items-center justify-between gap-2.5 border-b border-[color-mix(in_srgb,var(--border)_72%,transparent)] pb-3">
+        <h3 class="flex min-w-0 items-center gap-2 text-[13px] font-medium tracking-[-0.01em] text-[var(--text)]">
+          <svg class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.75"
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+            />
+          </svg>
+          <span class="truncate">{{ t('admin.ops.errorDistribution') }}</span>
+          <HelpTooltip :content="t('admin.ops.tooltips.errorDistribution')" />
+        </h3>
+        <button
+          type="button"
+          class="btn btn-secondary !min-h-0 shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
+          :disabled="state !== 'ready'"
+          :title="t('admin.ops.errorTrend')"
+          @click="emit('openDetails')"
+        >
+          {{ t('admin.ops.requestDetails.details') }}
+        </button>
       </div>
 
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-[var(--muted)]">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
+      <div class="ops-ring-stage relative flex min-h-0 flex-1 flex-col justify-center">
+        <UiKineticRing
+          v-if="state === 'ready'"
+          :center-label="topReason ? topReason.label : 'SLA'"
+          :center-value="String(totalSlaErrors)"
+          :center-sub="topShareLabel"
+          :format-value="(v) => String(Math.round(v))"
+          :slices="proportionItems"
+          feel="fluid"
+        />
+
+        <div v-else class="flex h-full items-center justify-center">
+          <div v-if="state === 'loading'" class="animate-pulse text-xs text-[var(--muted)]">{{ t('common.loading') }}</div>
+          <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
+        </div>
       </div>
     </div>
-  </div>
+  </UiCraftCard>
 </template>
 
 <style scoped>
-.ops-error-distribution-layout{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;height:100%;min-height:0;min-width:0}
-.ops-error-distribution-plot{display:grid;place-items:center;min-height:0;min-width:0}
-.ops-error-distribution-canvas{position:relative;width:min(168px,100%);height:100%;max-height:168px;min-height:0}
-.ops-error-distribution-legend{display:grid;justify-items:center;gap:5px;min-width:0;color:var(--text,#374151);font-size:11px;line-height:1.5}
-.ops-error-distribution-top{font-weight:550;text-align:center;overflow-wrap:anywhere}
-.ops-error-distribution-categories{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;min-width:0;max-width:100%}
-.ops-error-distribution-category{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px;font-variant-numeric:tabular-nums}
-.ops-error-distribution-category>span:first-child{flex:none}
-.ops-error-distribution-category>span:last-child{color:var(--muted,#6b7280);overflow-wrap:anywhere}
+.ops-ring-stage :deep(.ui-kring) {
+  flex-wrap: nowrap;
+  gap: 12px;
+  align-items: center;
+}
+.ops-ring-stage :deep(.ui-kring-visual) {
+  width: 140px;
+  height: 140px;
+}
+.ops-ring-stage :deep(.ui-kring-center) {
+  padding: 20px;
+}
+.ops-ring-stage :deep(.ui-kring-center-val) {
+  font-size: 1.25rem;
+}
+.ops-ring-stage :deep(.ui-kring-legend) {
+  flex: 1;
+  min-width: 0;
+}
+.ops-ring-stage :deep(.ui-kring-row) {
+  padding: 5px 7px;
+  font-size: 11px;
+}
+@media (max-width: 640px) {
+  .ops-ring-stage :deep(.ui-kring) {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
 </style>

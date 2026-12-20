@@ -58,30 +58,39 @@
           <div class="pearl-people-grid">
             <PearlSpendingRanking :items="rankingItems" :total-actual-cost="rankingTotalActualCost" :total-requests="rankingTotalRequests" :total-tokens="rankingTotalTokens" :loading="rankingLoading" :error="rankingError" @retry="loadUserSpendingRanking" @select="goToUserUsage" />
           <!-- User Usage Trend (Full Width) -->
-          <div class="card p-3.5">
-            <div class="pearl-user-trend-header mb-2.5 flex items-center justify-between gap-3">
-              <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.dashboard.recentUsage') }} (Top 12)</h3>
-              <div class="pearl-segment-switch" role="group" :aria-label="t('admin.dashboard.recentUsage')">
-                <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
-                  :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
-                  {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
-                </button>
+          <UiCraftCard surface="porcelain" feel="fluid" class="pearl-user-trend-card h-full">
+            <div class="flex h-full min-w-0 flex-col p-4 sm:p-5">
+              <div class="pearl-user-trend-header mb-3 flex items-center justify-between gap-3 border-b border-[color-mix(in_srgb,var(--border)_72%,transparent)] pb-3">
+                <h3 class="text-[13px] font-medium tracking-[-0.01em] text-[var(--text)]">{{ t('admin.dashboard.recentUsage') }} (Top 12)</h3>
+                <div class="pearl-segment-switch" role="group" :aria-label="t('admin.dashboard.recentUsage')">
+                  <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
+                    :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
+                    {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
+                  </button>
+                </div>
+              </div>
+              <div class="pearl-user-trend-stage flex min-h-[260px] flex-1 flex-col justify-center">
+                <div v-if="userTrendLoading" class="flex h-full items-center justify-center">
+                  <LoadingSpinner size="md" />
+                </div>
+                <div v-else-if="userTrendError" class="pearl-trend-error" role="alert"><span>用户趋势加载失败</span><button type="button" class="btn btn-secondary" @click="loadUsersTrend">重新加载</button></div>
+                <UiTrendChart
+                  v-else-if="userTrendSeries.length"
+                  :labels="userTrendLabels"
+                  :series="userTrendSeries"
+                  :height="240"
+                  curve="smooth"
+                  :aria-label="t('admin.dashboard.recentUsage')"
+                />
+                <div
+                  v-else
+                  class="flex h-full items-center justify-center text-sm text-[var(--muted)]"
+                >
+                  {{ t('admin.dashboard.noDataAvailable') }}
+                </div>
               </div>
             </div>
-            <div class="h-64">
-              <div v-if="userTrendLoading" class="flex h-full items-center justify-center">
-                <LoadingSpinner size="md" />
-              </div>
-              <div v-else-if="userTrendError" class="pearl-trend-error" role="alert"><span>用户趋势加载失败</span><button type="button" class="btn btn-secondary" @click="loadUsersTrend">重新加载</button></div>
-              <Line v-else-if="userTrendChartData" :data="userTrendChartData" :options="lineOptions" />
-              <div
-                v-else
-                class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ t('admin.dashboard.noDataAvailable') }}
-              </div>
-            </div>
-          </div>
+          </UiCraftCard>
           </div>
         </div>
       </template>
@@ -115,30 +124,8 @@ import { LAST_24_HOURS_PRESET, getRolling24HoursRange, type ExactTimeWindow } fr
 import Select from '@/components/common/Select.vue'
 import PearlUsageCharts from '@/ui/pearl/components/usage/PearlUsageCharts.vue'
 import PearlSpendingRanking from '@/ui/pearl/components/overview/PearlSpendingRanking.vue'
+import { UiCraftCard, UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
-
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler
-} from 'chart.js'
-import { Line } from 'vue-chartjs'
-
-// Register Chart.js components
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler
-)
 
 const appStore = useAppStore()
 const router = useRouter()
@@ -185,81 +172,24 @@ const granularityOptions = computed(() => [
   { value: 'hour', label: t('admin.dashboard.hour') }
 ])
 
-// Dark mode detection
-const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
-})
-
-// Chart colors
-const chartColors = computed(() => ({
-  text: isDarkMode.value ? '#e5e7eb' : '#374151',
-  grid: isDarkMode.value ? '#374151' : '#e5e7eb'
-}))
-
-// Line chart options (for user trend chart)
-const lineOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
-  plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
-    },
-    tooltip: {
-      itemSort: (a: any, b: any) => {
-        const aValue = typeof a?.raw === 'number' ? a.raw : Number(a?.parsed?.y ?? 0)
-        const bValue = typeof b?.raw === 'number' ? b.raw : Number(b?.parsed?.y ?? 0)
-        return bValue - aValue
-      },
-      callbacks: {
-        label: (context: any) => {
-          return `${context.dataset.label}: ${formatUserTrendValue(Number(context.raw))}`
-        }
-      }
-    }
-  },
-  scales: {
-    x: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        }
-      }
-    },
-    y: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatUserTrendValue(Number(value))
-      }
-    }
-  }
-}))
+const USER_TREND_TONES = [
+  'accent',
+  'teal',
+  'amber',
+  'rose',
+  'blue',
+  'success',
+  'warning',
+  'danger',
+  'ink',
+  'slate',
+  'muted',
+  'soft',
+] as const
 
 // User trend chart data
-const userTrendChartData = computed(() => {
-  if (!userTrend.value?.length) return null
+const userTrendView = computed(() => {
+  if (!userTrend.value?.length) return { labels: [] as string[], series: [] as TrendSeries[] }
 
   const getDisplayName = (point: UserUsageTrendPoint): string => {
     const username = point.username?.trim()
@@ -289,68 +219,25 @@ const userTrendChartData = computed(() => {
   })
 
   const sortedDates = Array.from(allDates).sort()
-  const colors = [
-    '#3b82f6',
-    '#10b981',
-    '#f59e0b',
-    '#ef4444',
-    '#8b5cf6',
-    '#ec4899',
-    '#14b8a6',
-    '#f97316',
-    '#6366f1',
-    '#84cc16',
-    '#06b6d4',
-    '#a855f7'
-  ]
+  const unit = userTrendMetric.value === 'actual_cost' ? ' USD' : ''
 
-  const datasets = Array.from(userGroups.values()).map((group, idx) => ({
+  const series: TrendSeries[] = Array.from(userGroups.entries()).map(([userId, group], idx) => ({
+    id: `user-${userId}`,
     label: group.name,
     data: sortedDates.map((date) => group.data.get(date) || 0),
-    borderColor: colors[idx % colors.length],
-    backgroundColor: `${colors[idx % colors.length]}20`,
-    fill: false,
-    tension: 0.3
+    tone: USER_TREND_TONES[idx % USER_TREND_TONES.length],
+    area: idx === 0,
+    unit,
   }))
 
   return {
     labels: sortedDates,
-    datasets
+    series,
   }
 })
 
-// Format helpers
-const formatUserTrendValue = (value: number): string =>
-  userTrendMetric.value === 'tokens' ? formatTokens(value) : `$${formatCost(value)}`
-
-const formatTokens = (value: number | undefined): string => {
-  if (value === undefined || value === null) return '0'
-  if (value >= 1_000_000_000) {
-    return `${(value / 1_000_000_000).toFixed(2)}B`
-  } else if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(2)}M`
-  } else if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(2)}K`
-  }
-  return value.toLocaleString()
-}
-
-const toFiniteNumber = (value: unknown): number => {
-  const numberValue = Number(value)
-  return Number.isFinite(numberValue) ? numberValue : 0
-}
-
-const formatCost = (value: number | null | undefined): string => {
-  const safeValue = toFiniteNumber(value)
-  if (safeValue >= 1000) {
-    return (safeValue / 1000).toFixed(2) + 'K'
-  } else if (safeValue >= 1) {
-    return safeValue.toFixed(2)
-  } else if (safeValue >= 0.01) {
-    return safeValue.toFixed(3)
-  }
-  return safeValue.toFixed(4)
-}
+const userTrendLabels = computed(() => userTrendView.value.labels)
+const userTrendSeries = computed(() => userTrendView.value.series)
 
 const goToUserUsage = (item: Pick<UserSpendingRankingItem, 'user_id'>) => {
   void router.push({
@@ -556,5 +443,5 @@ onBeforeUnmount(() => { chartLoadSeq++; usersTrendLoadSeq++; rankingLoadSeq++ })
 .pearl-admin-dashboard{min-width:0;color:var(--text)}.pearl-admin-dashboard>.composition-section{min-width:0}:deep(.card){border-color:var(--border);border-radius:var(--radius-panel,16px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight)}:deep(.instrument-filter-panel){padding:11px 16px!important;border-radius:var(--radius-panel,16px);background:var(--surface-soft)}:deep(.dashboard-action-button){border:1px solid var(--border);border-radius:10px;background:var(--surface-soft)}:deep(.dashboard-action-icon){background:var(--accent-soft);color:var(--accent);border:1px solid var(--border)}:deep(.instrument-filter-panel>.flex){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center}:deep(.instrument-filter-panel>.flex>div){min-width:0}:deep(.instrument-filter-panel .ml-auto){margin-left:0;white-space:nowrap}@media(max-width:760px){:deep(.instrument-filter-panel>.flex){grid-template-columns:1fr auto}:deep(.instrument-filter-panel>.flex>div:first-child){grid-column:1/-1;flex-wrap:wrap}:deep(.instrument-filter-panel .ml-auto){grid-column:2;grid-row:2}}
 </style>
 <style scoped>
-.pearl-people-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:18px;align-items:stretch}.pearl-people-grid>*{min-width:0}.pearl-people-grid>.card{display:flex;flex-direction:column}.pearl-people-grid .h-64{min-height:280px;flex:1}.pearl-trend-error{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;min-height:180px;font-size:12px;color:var(--muted)}@media(max-width:1100px){.pearl-people-grid{grid-template-columns:minmax(0,1fr)}}
+.pearl-people-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:18px;align-items:stretch}.pearl-people-grid>*{min-width:0}.pearl-user-trend-stage :deep(.ui-trend-svg){max-height:260px}.pearl-trend-error{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;min-height:180px;font-size:12px;color:var(--muted)}@media(max-width:1100px){.pearl-people-grid{grid-template-columns:minmax(0,1fr)}}
 </style>

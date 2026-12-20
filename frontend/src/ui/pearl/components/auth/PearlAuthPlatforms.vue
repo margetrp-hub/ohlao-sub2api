@@ -95,16 +95,16 @@ onMounted(async () => {
 <style scoped>
 .pearl-auth-platforms{position:relative;z-index:2;min-width:0;padding-bottom:clamp(24px,3vw,42px);color:#fff}
 .pearl-auth-platforms-heading{display:flex;align-items:center;justify-content:space-between;min-height:36px;margin:0 clamp(28px,4vw,64px) 12px;color:#ffffffc8;font-size:.75rem;letter-spacing:.08em}
-.pearl-auth-platforms-heading button{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffffff30;border-radius:8px;background:#0e1b2680;color:#ffffffdf;backdrop-filter:blur(8px);transition:background .18s,border-color .18s,transform .18s}
-.pearl-auth-platforms-heading button:hover{background:#ffffff24;border-color:#ffffff55;transform:translateY(-1px)}
+.pearl-auth-platforms-heading button{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffffff30;border-radius:8px;background:#0e1b2680;color:#ffffffdf;backdrop-filter:blur(8px);transition:background .18s,border-color .18s}
+.pearl-auth-platforms-heading button:hover{background:#ffffff24;border-color:#ffffff55}
 .pearl-auth-platforms-heading button:focus-visible,.pearl-auth-platforms-window:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .pearl-auth-platforms-window{overflow:hidden;padding:6px 0;mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 .pearl-auth-platforms-track{display:flex;width:max-content;animation:pearl-auth-platform-drift 34s linear infinite;will-change:transform}
 .pearl-auth-platforms-window:hover .pearl-auth-platforms-track{animation-play-state:paused}
 .pearl-auth-platforms-group{display:flex;flex:none;gap:14px;margin:0;padding:0 14px 0 0;list-style:none}
-.pearl-auth-platform-card{position:relative;display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:196px;min-height:74px;padding:13px 18px 13px 14px;border:1px solid #ffffff28;border-radius:10px;background:linear-gradient(135deg,color-mix(in srgb,var(--card-glow,#d6b879) 14%,#101c28b8),#0c151ec4);box-shadow:inset 0 1px 0 #ffffff24,0 10px 24px -14px #00000099;backdrop-filter:blur(10px);transition:border-color .2s ease,transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s ease;overflow:hidden}
+.pearl-auth-platform-card{position:relative;display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:196px;min-height:74px;padding:13px 18px 13px 14px;border:1px solid #ffffff28;border-radius:10px;background:linear-gradient(135deg,color-mix(in srgb,var(--card-glow,#d6b879) 14%,#101c28b8),#0c151ec4);box-shadow:inset 0 1px 0 #ffffff24,0 10px 24px -14px #00000099;backdrop-filter:blur(10px);transition:border-color .2s ease,box-shadow .22s ease;overflow:hidden}
 .pearl-auth-platform-card::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--card-glow,#d6b879),transparent);opacity:.55;transition:opacity .2s ease}
-.pearl-auth-platform-card:hover{border-color:color-mix(in srgb,var(--card-glow,#d6b879) 70%,#fff);transform:translateY(-3px);box-shadow:inset 0 1px 0 #ffffff38,0 14px 30px -12px color-mix(in srgb,var(--card-glow,#d6b879) 35%,#000)}
+.pearl-auth-platform-card:hover{border-color:color-mix(in srgb,var(--card-glow,#d6b879) 70%,#fff);box-shadow:inset 0 1px 0 #ffffff38,0 14px 30px -12px color-mix(in srgb,var(--card-glow,#d6b879) 35%,#000)}
 .pearl-auth-platform-card:hover::before{opacity:1}
 .pearl-auth-platform-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--card-glow,#d6b879) 18%,#ffffff12);border:1px solid color-mix(in srgb,var(--card-glow,#d6b879) 42%,transparent);color:#fff}
 .pearl-auth-platform-text{display:grid;gap:3px;min-width:0}

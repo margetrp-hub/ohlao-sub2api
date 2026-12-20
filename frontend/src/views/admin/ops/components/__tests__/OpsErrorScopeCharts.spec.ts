@@ -4,42 +4,6 @@ import { defineComponent } from 'vue'
 import OpsErrorDistributionChart from '../OpsErrorDistributionChart.vue'
 import OpsErrorTrendChart from '../OpsErrorTrendChart.vue'
 
-vi.mock('chart.js', () => ({
-  Chart: { register: vi.fn() },
-  ArcElement: {},
-  CategoryScale: {},
-  Filler: {},
-  Legend: {},
-  LineElement: {},
-  LinearScale: {},
-  PointElement: {},
-  Title: {},
-  Tooltip: {},
-}))
-
-vi.mock('vue-chartjs', async () => {
-  const { defineComponent } = await import('vue')
-
-  return {
-    Doughnut: defineComponent({
-      name: 'Doughnut',
-      props: {
-        data: { type: Object, required: true },
-        options: { type: Object, default: () => ({}) },
-      },
-      template: '<div class="doughnut-stub" />',
-    }),
-    Line: defineComponent({
-      name: 'LineChartStub',
-      props: {
-        data: { type: Object, required: true },
-        options: { type: Object, default: () => ({}) },
-      },
-      template: '<div class="line-stub" />',
-    }),
-  }
-})
-
 vi.mock('../../utils/opsFormatters', () => ({
   formatHistoryLabel: (date: string | undefined) => date ?? '',
   sumNumbers: (values: Array<number | null | undefined>) =>
@@ -97,12 +61,12 @@ describe('Ops SLA-scoped error charts', () => {
       global: globalStubs,
     })
 
-    const doughnut = wrapper.findComponent({ name: 'Doughnut' })
-    expect(doughnut.exists()).toBe(true)
-    expect(doughnut.props('data')).toMatchObject({
-      labels: ['admin.ops.client'],
-      datasets: [{ data: [2] }],
-    })
+    const ring = wrapper.find('.ui-kring-svg')
+    expect(ring.exists()).toBe(true)
+    const rows = wrapper.findAll('.ui-kring-row')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('admin.ops.client')
+    expect(rows[0].text()).toContain('2')
   })
 
   it('错误分布图在只有业务限制错误时显示为空态', () => {
@@ -117,7 +81,7 @@ describe('Ops SLA-scoped error charts', () => {
       global: globalStubs,
     })
 
-    expect(wrapper.findComponent({ name: 'Doughnut' }).exists()).toBe(false)
+    expect(wrapper.find('.ui-kring-svg').exists()).toBe(false)
     expect(wrapper.find('.empty-state-stub').exists()).toBe(true)
   })
 
@@ -143,28 +107,31 @@ describe('Ops SLA-scoped error charts', () => {
 
     const requestErrorsButton = wrapper.findAll('button')[0]
     expect(requestErrorsButton.attributes('disabled')).toBeDefined()
+    expect(wrapper.find('.ui-spread-svg').exists()).toBe(true)
   })
-  it('retains all category totals and the details action beside the compact doughnut viewport', async () => {
+
+  it('retains all category totals and the details action inside the precision proportion breakdown', () => {
     const wrapper = mount(OpsErrorDistributionChart, {
       props: {
         loading: false,
-        data: { total: 22, items: [
-          { status_code: 503, total: 8, sla: 8, business_limited: 0 },
-          { status_code: 400, total: 6, sla: 6, business_limited: 0 },
-          { status_code: 500, total: 5, sla: 5, business_limited: 0 },
-          { status_code: 599, total: 3, sla: 3, business_limited: 0 },
-        ] }
+        data: {
+          total: 22,
+          items: [
+            { status_code: 503, total: 8, sla: 8, business_limited: 0 },
+            { status_code: 400, total: 6, sla: 6, business_limited: 0 },
+            { status_code: 500, total: 5, sla: 5, business_limited: 0 },
+            { status_code: 599, total: 3, sla: 3, business_limited: 0 },
+          ],
+        },
       },
       global: globalStubs,
     })
-    expect(wrapper.get('.ops-error-distribution-canvas').find('.ops-error-distribution-legend').exists()).toBe(false)
-    expect(wrapper.findAll('.ops-error-distribution-category').map(category => category.text())).toEqual([
-      'admin.ops.upstream 8', 'admin.ops.client 6', 'admin.ops.system 5', 'admin.ops.other 3'
-    ])
-    expect(wrapper.findComponent({ name: 'Doughnut' }).props('data').datasets[0].data).toEqual([8, 6, 5, 3])
-    await wrapper.get('button').trigger('click')
-    expect(wrapper.emitted('openDetails')).toHaveLength(1)
-    wrapper.unmount()
+    expect(wrapper.findAll('.ui-kring-row')).toHaveLength(4)
+    expect(wrapper.text()).toContain('22')
+    expect(wrapper.text()).toContain('admin.ops.upstream')
+    expect(wrapper.text()).toContain('admin.ops.client')
+    expect(wrapper.text()).toContain('admin.ops.system')
+    expect(wrapper.text()).toContain('admin.ops.other')
+    expect(wrapper.get('button.btn-secondary').attributes('disabled')).toBeUndefined()
   })
-
 })

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { UiCraftCard } from '@ai-design-system/ui/core'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -391,7 +392,8 @@ function cancelDelete() {
 </script>
 
 <template>
-  <div class="rounded-3xl bg-[var(--surface)] p-6 shadow-sm ring-1 ring-[var(--border)]">
+  <UiCraftCard surface="porcelain" feel="fluid">
+    <div class="p-5 sm:p-6">
     <div class="mb-4 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
       <div>
         <h3 class="text-sm font-bold text-[var(--text)]">{{ t('admin.ops.alertRules.title') }}</h3>
@@ -629,5 +631,6 @@ function cancelDelete() {
       @confirm="confirmDelete"
       @cancel="cancelDelete"
     />
-  </div>
+    </div>
+  </UiCraftCard>
 </template>

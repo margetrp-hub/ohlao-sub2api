@@ -281,16 +281,22 @@
           :health-mode="healthMode"
           :show-throughput="showThroughput"
         />
-        <div
+        <UiCraftCard
           v-else-if="loading"
-          class="card pearl-breath-loader flex min-h-[320px] items-center justify-center !rounded-3xl !border-0 text-sm shadow-sm ring-1 ring-gray-900/5 dark:ring-dark-700"
-          :class="{ 'is-visible': showBreathLoader }"
-          role="status"
-          :aria-label="t('common.loading')"
+          surface="porcelain"
+          feel="fluid"
+          class="min-h-[320px]"
         >
-          <div class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></div>
-          <span>{{ t('common.loading') }}</span>
-        </div>
+          <div
+            class="pearl-breath-loader flex min-h-[320px] items-center justify-center text-sm"
+            :class="{ 'is-visible': showBreathLoader }"
+            role="status"
+            :aria-label="t('common.loading')"
+          >
+            <div class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></div>
+            <span>{{ t('common.loading') }}</span>
+          </div>
+        </UiCraftCard>
       </div>
 
       <section v-if="loadError" class="composition-section composition-wide card flex flex-wrap items-center justify-between gap-3 border-amber-300 p-4" role="alert">
@@ -490,6 +496,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { UiCraftCard } from '@ai-design-system/ui/core'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
