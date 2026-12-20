@@ -68,9 +68,12 @@
                 </svg>
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
-              <div
-                v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+              <FloatingMenu
+                :open="showColumnDropdown"
+                :anchor="() => columnDropdownRef"
+                align="right"
+                menu-class="max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                @close="showColumnDropdown = false"
               >
                 <button
                   v-for="col in currentToggleableColumns"
@@ -88,7 +91,7 @@
                     :stroke-width="2"
                   />
                 </button>
-              </div>
+              </FloatingMenu>
             </div>
           </template>
         </UsageFilters>
@@ -184,6 +187,7 @@ import OpsErrorDetailModal from '@/views/admin/ops/components/OpsErrorDetailModa
 import { listErrorLogs } from '@/api/admin/ops'
 import type { OpsErrorLog } from '@/api/admin/ops'
 import Icon from '@/components/icons/Icon.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import type { AdminUsageLog, TrendDataPoint, ModelStat, GroupStat, EndpointStat, AdminUser } from '@/types'; import type { AdminUsageStatsResponse, AdminUsageQueryParams } from '@/api/admin/usage'
 
 const { t } = useI18n()

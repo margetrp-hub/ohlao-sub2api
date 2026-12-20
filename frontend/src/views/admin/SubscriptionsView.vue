@@ -23,9 +23,12 @@
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
               <!-- Dropdown menu -->
-              <div
-                v-if="showColumnDropdown"
-                class="absolute right-0 z-50 mt-2 w-48 origin-top-right rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
+              <FloatingMenu
+                :open="showColumnDropdown"
+                :anchor="() => columnDropdownRef"
+                align="right"
+                menu-class="w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
+                @close="showColumnDropdown = false"
               >
                 <div class="p-2">
                   <!-- User column mode selection -->
@@ -59,7 +62,7 @@
                     <Icon v-if="isColumnVisible(col.key)" name="check" size="sm" class="text-primary-500" />
                   </button>
                 </div>
-              </div>
+              </FloatingMenu>
             </div>
             <button
               @click="showGuideModal = true"
@@ -747,6 +750,7 @@ import Select from '@/components/common/Select.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import Icon from '@/components/icons/Icon.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import {
   getRemainingDurationParts,
   getRemainingExpiryDuration,

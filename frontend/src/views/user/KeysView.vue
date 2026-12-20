@@ -78,9 +78,12 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
               </svg>
             </button>
-            <div
-              v-if="showColumnDropdown"
-              class="pearl-popover-menu absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto py-1"
+            <FloatingMenu
+              :open="showColumnDropdown"
+              :anchor="() => columnDropdownRef"
+              align="right"
+              menu-class="pearl-popover-menu max-h-80 w-48 overflow-y-auto py-1"
+              @close="showColumnDropdown = false"
             >
               <button
                 v-for="col in toggleableColumns"
@@ -97,7 +100,7 @@
                   :stroke-width="2"
                 />
               </button>
-            </div>
+            </FloatingMenu>
           </div>
           <RouterLink
             to="/docs?page=agent-setup"
@@ -214,20 +217,35 @@
             <div class="key-identity">
               <span class="key-identity-mark"><Icon name="key" size="sm" /></span>
               <div class="key-identity-copy">
-              <div class="flex items-center gap-1.5">
-              <button type="button" class="key-name-button"
-                :aria-expanded="inspectedKeyId === row.id" @click="inspectKey(row.id)">
-                <Icon name="chevronRight" size="xs" />{{ value }}
-              </button>
-              <Icon
-                v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
-                name="shield"
-                size="sm"
-                class="text-blue-500"
-                :title="t('keys.ipRestrictionEnabled')"
-              />
-              </div>
-              <button v-if="!isColumnVisible('key')" type="button" class="key-inline-secret" :title="t('keys.copyToClipboard')" @click="copyToClipboard(row.key, row.id)"><code>{{ maskApiKey(row.key) }}</code><Icon :name="copiedKeyId === row.id ? 'check' : 'clipboard'" size="xs" /></button>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" class="key-name-button"
+                    :aria-expanded="inspectedKeyId === row.id" @click="inspectKey(row.id)">
+                    <Icon name="chevronRight" size="xs" />{{ value }}
+                  </button>
+                  <button
+                    v-if="row.ip_whitelist?.length > 0"
+                    type="button"
+                    data-testid="key-ip-whitelist-protected"
+                    class="key-ip-badge key-ip-badge--safe"
+                    :title="`${t('keys.ipWhitelist')}: ${row.ip_whitelist.join(', ')}`"
+                    @click.stop="editKey(row)"
+                  >
+                    <Icon name="shield" size="xs" />
+                    <span>{{ t('keys.ipWhitelistProtectedBadge', { count: row.ip_whitelist.length }) }}</span>
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    data-testid="key-ip-whitelist-risk"
+                    class="key-ip-badge key-ip-badge--risk"
+                    :title="t('keys.ipWhitelistRiskTooltip')"
+                    @click.stop="editKey(row)"
+                  >
+                    <AlertTriangle :size="11" aria-hidden="true" />
+                    <span>{{ t('keys.ipWhitelistRiskBadge') }}</span>
+                  </button>
+                </div>
+                <button v-if="!isColumnVisible('key')" type="button" class="key-inline-secret" :title="t('keys.copyToClipboard')" @click="copyToClipboard(row.key, row.id)"><code>{{ maskApiKey(row.key) }}</code><Icon :name="copiedKeyId === row.id ? 'check' : 'clipboard'" size="xs" /></button>
               </div>
             </div>
           </template>
@@ -518,15 +536,16 @@
                   :aria-expanded="openActionMenuKeyId === row.id"
                   :aria-label="isZh ? '更多操作' : 'More actions'"
                   :title="isZh ? '更多操作' : 'More actions'"
-                  @click.stop="toggleRowActionMenu(row.id)"
+                  @click.stop="toggleRowActionMenu(row.id, $event)"
                 >
                   <MoreHorizontal :size="15" />
                 </button>
-                <div
-                  v-if="openActionMenuKeyId === row.id"
-                  role="menu"
-                  class="key-row-dropdown absolute right-0 top-full z-40 mt-1 w-48 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                  @click.stop
+                <FloatingMenu
+                  :open="openActionMenuKeyId === row.id"
+                  :anchor="openActionMenuAnchor"
+                  align="right"
+                  menu-class="key-row-dropdown w-48 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  @close="closeRowActionMenu"
                 >
                   <button
                     type="button"
@@ -592,7 +611,7 @@
                     <Icon name="trash" size="xs" />
                     <span>{{ t('common.delete') }}</span>
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
             </div>
           </template>
@@ -791,6 +810,65 @@
           :disabled="submitting" :loading="groupsLoading" :error="fallbackError || formSaveError" :notice="fallbackChangeNotice"
           @update:enabled="setFallbackEnabled" @update:selected-ids="setFallbackIds" @update:higher-rate-confirmed="setHigherRateConfirmed" />
 
+        <!-- IP Whitelist Guard (default required, opt-out with explicit confirmation + amber risk warning) -->
+        <div class="key-ip-whitelist-card space-y-2.5 rounded-xl border border-gray-200 bg-gray-50/60 p-3.5 dark:border-dark-600 dark:bg-dark-800/50">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="key-form-ip-whitelist" class="input-label mb-0 inline-flex items-center gap-1.5">
+              <span>{{ t('keys.ipWhitelist') }}</span>
+              <span v-if="!formData.allow_any_ip" class="text-red-500" aria-hidden="true">*</span>
+            </label>
+            <button
+              v-if="currentClientIp"
+              type="button"
+              data-testid="key-form-fill-current-ip"
+              class="inline-flex items-center gap-1 rounded-md border border-primary-300/80 bg-primary-50/70 px-2 py-0.5 text-[11px] font-medium text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-500/40 dark:bg-primary-900/20 dark:text-primary-300 dark:hover:bg-primary-900/35"
+              @click="appendCurrentClientIp"
+            >
+              <span>+ {{ t('keys.ipWhitelistUseCurrentIp', { ip: currentClientIp }) }}</span>
+            </button>
+          </div>
+          <textarea
+            id="key-form-ip-whitelist"
+            v-model="formData.ip_whitelist"
+            data-testid="key-form-ip-whitelist"
+            rows="3"
+            :disabled="formData.allow_any_ip"
+            :required="!formData.allow_any_ip"
+            class="input font-mono text-sm disabled:cursor-not-allowed disabled:opacity-55"
+            :class="{ 'border-red-500 dark:border-red-500': ipWhitelistError && !formData.allow_any_ip }"
+            :placeholder="t('keys.ipWhitelistPlaceholder')"
+            @input="ipWhitelistError = ''"
+          />
+          <p v-if="ipWhitelistError && !formData.allow_any_ip" role="alert" data-testid="key-ip-whitelist-error" class="text-xs font-medium text-red-600 dark:text-red-400">
+            {{ ipWhitelistError }}
+          </p>
+          <p v-else class="input-hint mb-0">{{ t('keys.ipWhitelistHint') }}</p>
+
+          <label class="flex cursor-pointer items-start gap-2 pt-1 text-xs text-gray-700 dark:text-gray-300">
+            <input
+              v-model="formData.allow_any_ip"
+              type="checkbox"
+              data-testid="key-form-allow-any-ip"
+              class="mt-0.5 h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500 dark:border-dark-500"
+              @change="ipWhitelistError = ''"
+            />
+            <span class="leading-relaxed">{{ t('keys.ipWhitelistSkipConfirm') }}</span>
+          </label>
+
+          <div
+            v-if="formData.allow_any_ip"
+            role="alert"
+            data-testid="key-ip-risk-warning"
+            class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-500/45 dark:bg-amber-500/15 dark:text-amber-200"
+          >
+            <AlertTriangle :size="15" class="mt-0.5 flex-none text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <div class="space-y-0.5">
+              <div class="font-semibold">{{ t('keys.ipWhitelistRiskTitle') }}</div>
+              <p class="leading-relaxed opacity-90">{{ t('keys.ipWhitelistRiskDesc') }}</p>
+            </div>
+          </div>
+        </div>
+
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal" class="space-y-3">
           <div class="flex items-center justify-between">
@@ -836,49 +914,18 @@
         </div>
 
         <div v-show="keyFormTab === 'limits'" class="space-y-5">
-        <!-- IP Restriction Section -->
+        <!-- IP Blacklist Section (optional; IP Whitelist is now prominent on the primary tab) -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
-            <button
-              type="button"
-              @click="formData.enable_ip_restriction = !formData.enable_ip_restriction"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.enable_ip_restriction ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.enable_ip_restriction ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
-          </div>
-
-          <div v-if="formData.enable_ip_restriction" class="space-y-4 pt-2">
-            <div>
-              <label class="input-label">{{ t('keys.ipWhitelist') }}</label>
-              <textarea
-                v-model="formData.ip_whitelist"
-                rows="3"
-                class="input font-mono text-sm"
-                :placeholder="t('keys.ipWhitelistPlaceholder')"
-              />
-              <p class="input-hint">{{ t('keys.ipWhitelistHint') }}</p>
-            </div>
-
-            <div>
-              <label class="input-label">{{ t('keys.ipBlacklist') }}</label>
-              <textarea
-                v-model="formData.ip_blacklist"
-                rows="3"
-                class="input font-mono text-sm"
-                :placeholder="t('keys.ipBlacklistPlaceholder')"
-              />
-              <p class="input-hint">{{ t('keys.ipBlacklistHint') }}</p>
-            </div>
+          <div>
+            <label for="key-form-ip-blacklist" class="input-label">{{ t('keys.ipBlacklist') }}</label>
+            <textarea
+              id="key-form-ip-blacklist"
+              v-model="formData.ip_blacklist"
+              rows="3"
+              class="input font-mono text-sm"
+              :placeholder="t('keys.ipBlacklistPlaceholder')"
+            />
+            <p class="input-hint">{{ t('keys.ipBlacklistHint') }}</p>
           </div>
         </div>
 
@@ -1366,7 +1413,10 @@ import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
 import KeyGroupMenu from '@/ui/pearl/components/keys/KeyGroupMenu.vue'
 import KeyGroupFallback from '@/ui/pearl/components/keys/KeyGroupFallback.vue'
-import { BookOpen, Layers, MoreHorizontal, Sparkles } from '@lucide/vue'
+import { AlertTriangle, BookOpen, Layers, MoreHorizontal, Sparkles } from '@lucide/vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
+import { getMyIPWhitelist } from '@/api/user/ipWhitelist'
+import { findInvalidIPPatterns, parseIPList } from '@/utils/ipPattern'
 import { ACTIVITY_PLATFORM_KEY, DOMESTIC_PLATFORM_KEY, availablePlatforms, canSelectGroup, canUseAsFallbackGroup, groupsForPlatform, resolvePlatformCategory, type KeyGroupOption as GroupOption } from '@/ui/pearl/components/keys/groupOptions'
 import { platformMeta } from '@/ui/pearl/lib/platforms'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
@@ -1408,13 +1458,47 @@ const appStore = useAppStore()
 const route = useRoute()
 const router = useRouter()
 const openActionMenuKeyId = ref<number | null>(null)
+const openActionMenuAnchor = ref<HTMLElement | null>(null)
 const pendingCreateGroupId = ref<number | null>(null)
+const currentClientIp = ref('')
+const ipWhitelistError = ref('')
 
-function toggleRowActionMenu(keyId: number) {
-  openActionMenuKeyId.value = openActionMenuKeyId.value === keyId ? null : keyId
+function toggleRowActionMenu(keyId: number, event?: MouseEvent) {
+  if (openActionMenuKeyId.value === keyId) {
+    closeRowActionMenu()
+    return
+  }
+  openActionMenuKeyId.value = keyId
+  openActionMenuAnchor.value = (event?.currentTarget as HTMLElement | null) ?? null
 }
 function closeRowActionMenu() {
   openActionMenuKeyId.value = null
+  openActionMenuAnchor.value = null
+}
+async function loadCurrentClientIp() {
+  if (currentClientIp.value || typeof window === 'undefined') return
+  try {
+    if (!localStorage.getItem('auth_token')) return
+  } catch {
+    return
+  }
+  try {
+    const overview = await getMyIPWhitelist()
+    const ip = (overview?.current_client_ip || '').trim()
+    if (ip) currentClientIp.value = ip
+  } catch {
+    // Optional helper — silently ignore if unavailable
+  }
+}
+function appendCurrentClientIp() {
+  const ip = currentClientIp.value.trim()
+  if (!ip) return
+  const existing = parseIPList(formData.value.ip_whitelist)
+  if (!existing.includes(ip)) {
+    formData.value.ip_whitelist = [...existing, ip].join('\n')
+  }
+  formData.value.allow_any_ip = false
+  ipWhitelistError.value = ''
 }
 function openKeyUsage(key: ApiKey) {
   const target = { path: '/usage', query: { api_key_id: String(key.id) } }
@@ -1600,7 +1684,7 @@ const showEditModal = ref(false)
 const keyFormTab = ref<'basic' | 'limits'>('basic')
 const activeKeyLimitPolicyCount = computed(() => {
   let n = 0
-  if (formData.value.enable_ip_restriction) n++
+  if (parseIPList(formData.value.ip_blacklist).length > 0) n++
   if (formData.value.quota && formData.value.quota > 0) n++
   if (formData.value.max_concurrency && formData.value.max_concurrency > 0) n++
   if (formData.value.enable_rate_limit) n++
@@ -1652,7 +1736,7 @@ const formData = ref({
   status: 'active' as 'active' | 'inactive',
   use_custom_key: false,
   custom_key: '',
-  enable_ip_restriction: false,
+  allow_any_ip: false,
   ip_whitelist: '',
   ip_blacklist: '',
   // Quota settings (empty = unlimited)
@@ -1816,6 +1900,7 @@ const selectCreateProvider = (provider: string) => {
 // as well as ?action=create&group_id= prefill.
 watch([showCreateModal, createProviderOptions, groups], ([isOpen, providers], [wasOpen]) => {
   if (!isOpen) return
+  void loadCurrentClientIp()
   if (pendingCreateGroupId.value !== null) {
     const prefilled = groups.value.find((group) => group.id === pendingCreateGroupId.value)
     if (prefilled) {
@@ -1921,10 +2006,11 @@ const editKey = (key: ApiKey) => {
   fallbackError.value = ''
   formSaveError.value = ''
   fallbackChangeNotice.value = ''
+  ipWhitelistError.value = ''
   higherRateFallbackConfirmed.value = !!(key.group_fallback_enabled && (key.fallback_group_ids?.length ?? 0) > 0)
   selectedKey.value = key
   createProvider.value = resolvePlatformCategory(key.group?.platform || groups.value.find(group => group.id === key.group_id)?.platform)
-  const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
+  const hasWhitelist = (key.ip_whitelist?.length ?? 0) > 0
   const hasExpiration = !!key.expires_at
   formData.value = {
     name: key.name,
@@ -1934,7 +2020,7 @@ const editKey = (key: ApiKey) => {
     status: key.status === 'quota_exhausted' || key.status === 'expired' ? 'inactive' : key.status,
     use_custom_key: false,
     custom_key: '',
-    enable_ip_restriction: hasIPRestriction,
+    allow_any_ip: !hasWhitelist,
     ip_whitelist: (key.ip_whitelist || []).join('\n'),
     ip_blacklist: (key.ip_blacklist || []).join('\n'),
     enable_quota: key.quota > 0,
@@ -1950,6 +2036,7 @@ const editKey = (key: ApiKey) => {
     expiration_date: key.expires_at ? formatDateTimeLocal(key.expires_at) : ''
   }
   showEditModal.value = true
+  void loadCurrentClientIp()
 }
 
 const openAutomaticGroups = async (key: ApiKey) => {
@@ -2067,11 +2154,12 @@ const changeGroup = async (key: ApiKey, newGroupId: number, platform: string) =>
 
 const closeColumnDropdown = (event: MouseEvent) => {
   const target = event.target as HTMLElement
+  if (target?.closest('[data-floating-menu-panel]')) return
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
     showColumnDropdown.value = false
   }
   if (!target.closest('.key-more-menu-root')) {
-    openActionMenuKeyId.value = null
+    closeRowActionMenu()
   }
 }
 
@@ -2149,11 +2237,34 @@ const handleSubmit = async () => {
     }
   }
 
-  // Parse IP lists only if IP restriction is enabled
-  const parseIPList = (text: string): string[] =>
-    text.split('\n').map(ip => ip.trim()).filter(ip => ip.length > 0)
-  const ipWhitelist = formData.value.enable_ip_restriction ? parseIPList(formData.value.ip_whitelist) : []
-  const ipBlacklist = formData.value.enable_ip_restriction ? parseIPList(formData.value.ip_blacklist) : []
+  // Validate IP whitelist (default required unless user explicitly confirmed allow_any_ip)
+  ipWhitelistError.value = ''
+  const ipWhitelist = formData.value.allow_any_ip ? [] : parseIPList(formData.value.ip_whitelist)
+  if (!formData.value.allow_any_ip) {
+    if (ipWhitelist.length === 0) {
+      ipWhitelistError.value = t('keys.ipWhitelistRequired')
+      appStore.showError(ipWhitelistError.value)
+      await focusBasicValidationTarget('#key-form-ip-whitelist')
+      return
+    }
+    const invalidWhitelist = findInvalidIPPatterns(ipWhitelist)
+    if (invalidWhitelist.length > 0) {
+      ipWhitelistError.value = t('keys.ipWhitelistInvalid', { ips: invalidWhitelist.join(', ') })
+      appStore.showError(ipWhitelistError.value)
+      await focusBasicValidationTarget('#key-form-ip-whitelist')
+      return
+    }
+  }
+  const ipBlacklist = parseIPList(formData.value.ip_blacklist)
+  const invalidBlacklist = findInvalidIPPatterns(ipBlacklist)
+  if (invalidBlacklist.length > 0) {
+    const errMsg = t('keys.ipBlacklistInvalid', { ips: invalidBlacklist.join(', ') })
+    appStore.showError(errMsg)
+    keyFormTab.value = 'limits'
+    await nextTick()
+    document.querySelector<HTMLElement>('#key-form-ip-blacklist')?.focus()
+    return
+  }
 
   // Calculate quota value (null/empty/0 = unlimited, stored as 0)
   const quota = formData.value.quota && formData.value.quota > 0 ? formData.value.quota : 0
@@ -2343,6 +2454,7 @@ const closeModals = () => {
   fallbackError.value = ''
   formSaveError.value = ''
   fallbackChangeNotice.value = ''
+  ipWhitelistError.value = ''
   higherRateFallbackConfirmed.value = false
   formData.value = {
     name: '',
@@ -2352,7 +2464,7 @@ const closeModals = () => {
     status: 'active',
     use_custom_key: false,
     custom_key: '',
-    enable_ip_restriction: false,
+    allow_any_ip: false,
     ip_whitelist: '',
     ip_blacklist: '',
     enable_quota: false,
@@ -2671,7 +2783,7 @@ onUnmounted(() => {
 .key-form-tab[aria-selected='true']::after{content:'';position:absolute;inset:auto 18px 2px;border-block-end:2px solid var(--accent);border-radius:2px}
 .key-form-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-family:var(--font-mono);font-size:10.5px;font-weight:600}
 .keys-icon-btn{width:30px;min-width:30px;padding:0!important;justify-content:center}.keys-agent-guide-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}.keys-agent-connect-pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1px solid var(--border,#dfe6e8);border-radius:999px;background:var(--surface,#fff);color:var(--text,#1f2937);font-size:12px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color 160ms ease,background-color 160ms ease,transform 160ms ease}.keys-agent-connect-pill:hover{border-color:color-mix(in srgb,var(--accent,#3c7a96) 45%,var(--border,#dfe6e8));background:var(--surface-soft,#f6f8f9);transform:translateY(-0.5px)}.keys-agent-connect-label strong{font-weight:650}.keys-agent-marks{display:inline-flex;align-items:center;gap:4px;color:var(--text,#1f2937)}
-.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(table){width:100%;min-width:690px}.keys-data-table :deep(th){padding:11px 14px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:14px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:22%}.keys-data-table :deep([data-field='current_concurrency']){width:19%;min-width:140px}.keys-data-table :deep([data-field='group']){width:22%}.keys-data-table :deep([data-field='usage']){width:16%}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:140px;max-width:280px}.key-conc-quota-cell{display:grid;gap:4px;min-width:0;font-variant-numeric:tabular-nums}.key-conc-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.key-conc-label{font-size:11px;color:var(--muted,#8a979d);white-space:nowrap}.key-limits-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.key-limit-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap}.key-limit-chip strong{font-weight:560;color:var(--text,#3b5058)}.key-limit-name{opacity:.85}.key-limit-chip--warn{border-color:color-mix(in srgb,#d97706 38%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 10%,transparent);color:#b45309}.key-limit-chip--warn strong{color:#b45309}.key-limit-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}.key-limit-chip--danger strong{color:#dc2626}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:300px;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:grid;gap:4px;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;font-size:11px;border-radius:5px}.key-status-indicator:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
+.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(.pearl-table),.keys-data-table :deep(table){width:100%;min-width:0}.keys-data-table :deep(th){padding:10px 12px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:12px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:auto}.keys-data-table :deep([data-field='current_concurrency']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='group']){width:auto}.keys-data-table :deep([data-field='usage']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:0;max-width:300px}.key-ip-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:550;line-height:1.45;white-space:nowrap;transition:background-color 140ms ease,border-color 140ms ease}.key-ip-badge--safe{border:1px solid color-mix(in srgb,var(--accent,#3c7a96) 32%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--accent,#3c7a96) 10%,transparent);color:var(--accent,#3c7a96)}.key-ip-badge--safe:hover{background:color-mix(in srgb,var(--accent,#3c7a96) 18%,transparent)}.key-ip-badge--risk{border:1px solid color-mix(in srgb,#d97706 46%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 14%,transparent);color:#b45309}.key-ip-badge--risk:hover{background:color-mix(in srgb,#f59e0b 24%,transparent)}:global(.dark) .key-ip-badge--risk{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.16);color:#fcd34d}:global(.dark) .key-ip-badge--risk:hover{background:rgba(245,158,11,.26)}.key-conc-quota-cell{display:grid;gap:4px;min-width:0;font-variant-numeric:tabular-nums}.key-conc-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.key-conc-label{font-size:11px;color:var(--muted,#8a979d);white-space:nowrap}.key-limits-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.key-limit-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap}.key-limit-chip strong{font-weight:560;color:var(--text,#3b5058)}.key-limit-name{opacity:.85}.key-limit-chip--warn{border-color:color-mix(in srgb,#d97706 38%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 10%,transparent);color:#b45309}.key-limit-chip--warn strong{color:#b45309}.key-limit-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}.key-limit-chip--danger strong{color:#dc2626}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:280px;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:grid;gap:4px;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;font-size:11px;border-radius:5px}.key-status-indicator:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
 .keys-workspace :deep(.key-inspector){flex:0 0 280px;min-width:0;padding:18px;border-left:1px solid var(--border,#e3eaec);background:var(--surface-soft,#f8fafb)}.keys-workspace :deep(.key-inline-detail){padding:16px;background:var(--surface-soft,#f8fafb);max-width:100%}.keys-workspace :deep(.key-detail-head){display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.keys-workspace :deep(.key-detail-head h2){font-size:13px;font-weight:600;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-fields){display:grid;gap:12px}.keys-workspace :deep(.key-detail-fields>div){display:grid;gap:4px}.keys-workspace :deep(.key-detail-fields dt){font-size:10px;color:var(--muted,#8c999f)}.keys-workspace :deep(.key-detail-fields dd){font-size:11px;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-actions){display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}.keys-workspace :deep(.key-detail-actions .btn){font-size:11px;padding:7px 9px;min-height:32px}.workspace-detail-enter-active,.workspace-detail-leave-active{transition:opacity 140ms ease}.workspace-detail-enter-from,.workspace-detail-leave-to{opacity:0}
 @container pearl-keys (max-width:700px){.keys-filter-row{grid-template-columns:1fr 1fr}.keys-search{grid-column:1/-1}.keys-data-table :deep(th),.keys-data-table :deep(td){padding-inline:11px}.keys-workspace{display:block}.keys-workspace :deep(.key-inspector){border-left:0;border-top:1px solid var(--border,#e3eaec)}}@media(prefers-reduced-motion:reduce){.workspace-detail-enter-active,.workspace-detail-leave-active{transition:none}}
 </style>

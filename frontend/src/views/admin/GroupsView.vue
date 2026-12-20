@@ -70,9 +70,12 @@
                   t("admin.groups.columnSettings")
                 }}</span>
               </button>
-              <div
-                v-if="showColumnDropdown"
-                class="admin-groups-column-menu absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+              <FloatingMenu
+                :open="showColumnDropdown"
+                :anchor="() => columnDropdownRef"
+                align="right"
+                menu-class="admin-groups-column-menu max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                @close="showColumnDropdown = false"
               >
                 <button
                   v-for="col in toggleableColumns"
@@ -89,7 +92,7 @@
                     :stroke-width="2"
                   />
                 </button>
-              </div>
+              </FloatingMenu>
             </div>
             <button
               v-if="!authStore.isSimpleMode"
@@ -4098,6 +4101,7 @@ import GroupCapacityBadge from "@/components/common/GroupCapacityBadge.vue";
 import ReasoningEffortPolicyFields from "@/components/admin/group/ReasoningEffortPolicyFields.vue";
 import CodexManifestAccountsField from "@/components/admin/group/CodexManifestAccountsField.vue";
 import PricingEntryCard from "@/components/admin/channel/PricingEntryCard.vue";
+import FloatingMenu from "@/components/common/FloatingMenu.vue";
 import type { PricingFormEntry } from "@/components/admin/channel/types";
 import {
   apiIntervalsToForm,

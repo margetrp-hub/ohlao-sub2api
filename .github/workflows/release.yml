@@ -266,16 +266,74 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'skip' }}
         run: bash "$RUNNER_TEMP/release-tools/release-images.sh"
-      - name: Get annotated tag notes
+      - name: Get release notes from CHANGELOG, tag, or commits
         id: tag_message
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          TAG_MESSAGE=$(git tag -l --format='%(contents:body)' "$RELEASE_TAG")
-          DELIMITER="TAG_MESSAGE_$(openssl rand -hex 16)"
-          {
-            echo "message<<$DELIMITER"
-            echo "$TAG_MESSAGE"
-            echo "$DELIMITER"
-          } >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
+          import os, re, secrets, subprocess
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"].strip()
+          version = os.environ["RELEASE_VERSION"].strip()
+          repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+
+          def git(*args: str) -> str:
+              r = subprocess.run(["git", *args], capture_output=True, text=True)
+              return r.stdout.strip() if r.returncode == 0 else ""
+
+          def find_prev_tag(cur_tag: str) -> str:
+              tags = [t for t in git("tag", "--sort=-creatordate").splitlines() if t and t != cur_tag]
+              for t in tags:
+                  if subprocess.run(["git", "merge-base", "--is-ancestor", t, cur_tag]).returncode == 0:
+                      return t
+              return ""
+
+          def extract_from_changelog(cur_tag: str, cur_ver: str) -> str:
+              p = Path("CHANGELOG.md")
+              if not p.is_file():
+                  return ""
+              text = p.read_text(encoding="utf-8")
+              candidates = [cur_tag, cur_ver, f"v{cur_ver}"]
+              lines = text.splitlines()
+              start_idx = None
+              for i, line in enumerate(lines):
+                  m = re.match(r"^##\s+\[?([^\]]+?)\]?(?:\s+-\s+.*)?$", line.strip())
+                  if m and m.group(1).strip() in candidates:
+                      start_idx = i + 1
+                      break
+              if start_idx is None:
+                  return ""
+              body = []
+              for line in lines[start_idx:]:
+                  if line.startswith("## "):
+                      break
+                  body.append(line)
+              return "\n".join(body).strip()
+
+          notes = extract_from_changelog(tag, version)
+          if not notes:
+              tag_body = git("tag", "-l", "--format=%(contents:body)", tag)
+              tag_full = git("tag", "-l", "--format=%(contents)", tag)
+              candidate = tag_body or tag_full
+              if candidate and candidate.strip() not in {tag, version}:
+                  notes = candidate.strip()
+
+          prev_tag = find_prev_tag(tag)
+          if not notes:
+              rev_range = f"{prev_tag}..{tag}" if prev_tag else f"{tag}~10..{tag}"
+              commits = git("log", "--no-merges", "--pretty=format:- %s (%h)", rev_range)
+              if commits:
+                  notes = "### What's Changed\n\n" + commits
+
+          if prev_tag and repo and f"/compare/{prev_tag}...{tag}" not in notes:
+              notes = (notes + "\n\n" if notes else "") + f"**Full Changelog**: https://github.com/{repo}/compare/{prev_tag}...{tag}"
+
+          delimiter = "TAG_MESSAGE_" + secrets.token_hex(16)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"message<<{delimiter}\n{notes}\n{delimiter}\n")
+          PY
       - name: Prepare publication-only GoReleaser config
         run: |
           args=(publish --output "$RUNNER_TEMP/goreleaser.publisher.yaml")

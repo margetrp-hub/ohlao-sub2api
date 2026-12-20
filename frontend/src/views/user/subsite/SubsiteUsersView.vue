@@ -87,22 +87,23 @@
                       class="btn btn-secondary px-2 py-1 text-xs"
                       :aria-expanded="openUserMenuId === u.id"
                       :aria-label="t('subsite.common.actions')"
-                      @click.stop="toggleUserMenu(u.id)"
+                      @click.stop="toggleUserMenu(u.id, $event)"
                     >
                       <MoreHorizontal :size="14" />
                     </button>
-                    <div
-                      v-if="openUserMenuId === u.id"
-                      role="menu"
-                      class="absolute right-0 top-full z-40 mt-1 w-40 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 text-left shadow-lg"
-                      @click.stop
+                    <FloatingMenu
+                      :open="openUserMenuId === u.id"
+                      :anchor="openUserMenuAnchor"
+                      align="right"
+                      menu-class="w-40 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 text-left shadow-lg overflow-y-auto"
+                      @close="closeUserMenu"
                     >
                       <button
                         type="button"
                         role="menuitem"
                         class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
                         :disabled="isReadOnly"
-                        @click="openUserMenuId = null; openUserTransferDialog(u)"
+                        @click="closeUserMenu(); openUserTransferDialog(u)"
                       >
                         {{ t('subsite.workspace.users.transferBtn') }}
                       </button>
@@ -111,7 +112,7 @@
                         role="menuitem"
                         class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
                         :disabled="isReadOnly"
-                        @click="openUserMenuId = null; openReclaimBalanceDialog(u)"
+                        @click="closeUserMenu(); openReclaimBalanceDialog(u)"
                       >
                         {{ t('subsite.workspace.users.reclaimBalanceBtn') }}
                       </button>
@@ -121,7 +122,7 @@
                         role="menuitem"
                         class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs text-[var(--text)] transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
                         :disabled="isReadOnly"
-                        @click="openUserMenuId = null; openReclaimBonusDialog(u)"
+                        @click="closeUserMenu(); openReclaimBonusDialog(u)"
                       >
                         {{ t('subsite.workspace.users.reclaimBonusBtn') }}
                       </button>
@@ -133,7 +134,7 @@
                         class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
                         style="color: var(--danger);"
                         :disabled="isReadOnly"
-                        @click="openUserMenuId = null; toggleUserStatus(u, 'disabled')"
+                        @click="closeUserMenu(); toggleUserStatus(u, 'disabled')"
                       >
                         {{ t('subsite.workspace.users.disableUser') }}
                       </button>
@@ -144,11 +145,11 @@
                         class="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-50"
                         style="color: var(--accent);"
                         :disabled="isReadOnly"
-                        @click="openUserMenuId = null; toggleUserStatus(u, 'active')"
+                        @click="closeUserMenu(); toggleUserStatus(u, 'active')"
                       >
                         {{ t('subsite.workspace.users.enableUser') }}
                       </button>
-                    </div>
+                    </FloatingMenu>
                   </div>
                 </div>
               </td>
@@ -419,6 +420,7 @@ import { useI18n } from 'vue-i18n'
 import { MoreHorizontal } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import UserEmailAutocomplete, { type UserEmailOption } from '@/components/common/UserEmailAutocomplete.vue'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import subsiteAdminAPI, {
@@ -441,6 +443,7 @@ const { overview, isReadOnly, loadOverview, userStatusLabel } = useSubsiteWorksp
 const saving = ref(false)
 const usersLoading = ref(false)
 const openUserMenuId = ref<number | null>(null)
+const openUserMenuAnchor = ref<HTMLElement | null>(null)
 const ownerUsers = ref<SubsiteDownstreamUserItem[]>([])
 const ownerGroups = ref<SubsiteGroupConfigView[]>([])
 const initialQuery = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')
@@ -449,14 +452,24 @@ const usersPage = ref(Math.max(1, Number(initialQuery.get('page')) || 1))
 const usersPages = ref(1)
 const usersTotal = ref(0)
 
-function toggleUserMenu(id: number): void {
-  openUserMenuId.value = openUserMenuId.value === id ? null : id
+function toggleUserMenu(id: number, event?: MouseEvent): void {
+  if (openUserMenuId.value === id) {
+    closeUserMenu()
+    return
+  }
+  openUserMenuId.value = id
+  openUserMenuAnchor.value = (event?.currentTarget as HTMLElement | null) ?? null
+}
+
+function closeUserMenu(): void {
+  openUserMenuId.value = null
+  openUserMenuAnchor.value = null
 }
 
 function onDocumentClick(event: MouseEvent): void {
   const target = event.target as HTMLElement | null
-  if (!target?.closest('.subsite-user-menu-root')) {
-    openUserMenuId.value = null
+  if (!target?.closest('.subsite-user-menu-root') && !target?.closest('[data-floating-menu-panel]')) {
+    closeUserMenu()
   }
 }
 

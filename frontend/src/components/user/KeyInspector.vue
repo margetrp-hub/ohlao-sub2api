@@ -14,7 +14,18 @@
       <div><dt>{{ t('keys.created') }}</dt><dd>{{ formatDateTime(apiKey.created_at) }}</dd></div>
       <div><dt>{{ t('keys.lastUsedAt') }}</dt><dd>{{ apiKey.last_used_at ? formatDateTime(apiKey.last_used_at) : '-' }}</dd></div>
       <div><dt>{{ t('keys.expiresAt') }}</dt><dd>{{ apiKey.expires_at ? formatDateTime(apiKey.expires_at) : t('keys.noExpiration') }}</dd></div>
-      <div><dt>{{ t('keys.ipWhitelist') }}</dt><dd>{{ apiKey.ip_whitelist?.join(', ') || '-' }}</dd></div>
+      <div>
+        <dt>{{ t('keys.ipWhitelist') }}</dt>
+        <dd>
+          <span v-if="apiKey.ip_whitelist?.length" class="font-mono">{{ apiKey.ip_whitelist.join(', ') }}</span>
+          <span
+            v-else
+            class="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+          >
+            {{ t('keys.ipWhitelistNotConfiguredRisk') }}
+          </span>
+        </dd>
+      </div>
     </dl>
     <div class="key-detail-actions">
       <button type="button" class="btn btn-primary" @click="$emit('use', apiKey)"><Icon name="terminal" size="sm" class="mr-1.5" />{{ isZh ? '接入终端' : 'Configure Terminal' }}</button>

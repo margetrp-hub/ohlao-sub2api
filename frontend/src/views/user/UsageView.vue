@@ -138,9 +138,12 @@
                   <Icon name="grid" size="sm" />
                   <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
                 </button>
-                <div
-                  v-if="showColumnDropdown"
-                  class="pearl-popover-menu absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto py-1"
+                <FloatingMenu
+                  :open="showColumnDropdown"
+                  :anchor="() => columnDropdownRef"
+                  align="right"
+                  menu-class="pearl-popover-menu max-h-80 w-48 overflow-y-auto py-1"
+                  @close="showColumnDropdown = false"
                 >
                   <button
                     v-for="col in currentToggleableColumns"
@@ -153,7 +156,7 @@
                     <span>{{ col.label }}</span>
                     <Icon v-if="isCurrentColumnVisible(col.key)" name="check" size="sm" class="text-primary-500" />
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
               <button v-if="activeTab !== 'errors'" type="button" @click="exportToCSV" :disabled="exporting" class="btn btn-primary">
                 {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
@@ -248,6 +251,7 @@ import type {
   UserErrorRequest,
 } from '@/types'
 import type { Column } from '@/components/common/types'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 import { useUiTheme } from '@/theme/ui-theme-registry'
 

@@ -860,6 +860,7 @@ defineExpose({
 }
 .pearl-table-body tr:is([data-selected=true], [data-inspected=true]) > td:first-child,
 .pearl-record:is([data-selected=true], [data-inspected=true]) { box-shadow: inset 3px 0 var(--accent); }
+.pearl-table-body tr:has([aria-expanded='true']) > .pearl-sticky-cell { z-index: 35; }
 @media (prefers-reduced-motion: no-preference) {
   .pearl-table-heading[data-sortable=true], .pearl-sort-pair svg { transition: color 140ms, opacity 140ms, transform 175ms var(--craft-spring, ease-out); }
   .pearl-table-heading[aria-sort=ascending] .pearl-sort-pair [data-active] { transform: translateY(-1px); }

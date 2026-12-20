@@ -76,14 +76,17 @@
                   class="rounded p-0.5 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400"
                   :title="t('admin.proxies.copyProxyUrl')"
                   @click.stop="copyProxyUrl(row)"
-                  @contextmenu.prevent="toggleCopyMenu(row.id)"
+                  @contextmenu.prevent="toggleCopyMenu(row.id, $event)"
                 >
                   <Icon name="copy" size="sm" />
                 </button>
                 <!-- 右键展开格式选择菜单 -->
-                <div
-                  v-if="copyMenuProxyId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1 w-auto min-w-[180px] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-500 dark:bg-dark-700"
+                <FloatingMenu
+                  :open="copyMenuProxyId === row.id"
+                  :anchor="copyMenuAnchor"
+                  align="left"
+                  menu-class="w-auto min-w-[180px] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-500 dark:bg-dark-700"
+                  @close="closeCopyMenu"
                 >
                   <button
                     v-for="fmt in getCopyFormats(row)"
@@ -93,7 +96,7 @@
                   >
                     <span class="truncate font-mono text-gray-600 dark:text-gray-300">{{ fmt.label }}</span>
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
             </div>
           </template>
@@ -920,6 +923,7 @@ import { Globe2 } from '@lucide/vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ImportDataModal from '@/components/admin/proxy/ImportDataModal.vue'
@@ -985,6 +989,7 @@ const editStatusOptions = computed(() => [
 const proxies = ref<Proxy[]>([])
 const visiblePasswordIds = reactive(new Set<number>())
 const copyMenuProxyId = ref<number | null>(null)
+const copyMenuAnchor = ref<HTMLElement | null>(null)
 const loading = ref(false)
 const resourceMetrics = computed<ResourceMetric[]>(() => [
   { label: '启用代理', value: proxies.value.filter(proxy => proxy.status === 'active').length, icon: 'active', tone: 'success' },
@@ -2006,17 +2011,23 @@ function copyProxyUrl(row: any) {
   copyMenuProxyId.value = null
 }
 
-function toggleCopyMenu(id: number) {
-  copyMenuProxyId.value = copyMenuProxyId.value === id ? null : id
+function toggleCopyMenu(id: number, event?: MouseEvent) {
+  if (copyMenuProxyId.value === id) {
+    closeCopyMenu()
+    return
+  }
+  copyMenuProxyId.value = id
+  copyMenuAnchor.value = (event?.currentTarget as HTMLElement | null) ?? null
 }
 
 function copyFormat(value: string) {
   copyToClipboard(value, t('admin.proxies.urlCopied'))
-  copyMenuProxyId.value = null
+  closeCopyMenu()
 }
 
 function closeCopyMenu() {
   copyMenuProxyId.value = null
+  copyMenuAnchor.value = null
 }
 
 onMounted(() => {

@@ -561,6 +561,7 @@ describe('admin UsageView request ID column visibility', () => {
           GroupDistributionChart: true,
           EndpointDistributionChart: true,
           UserTokenRanking: true,
+          Teleport: true,
         },
       },
     })
@@ -606,6 +607,7 @@ describe('admin UsageView request ID column visibility', () => {
           GroupDistributionChart: true,
           EndpointDistributionChart: true,
           UserTokenRanking: true,
+          Teleport: true,
         },
       },
     })
@@ -647,6 +649,7 @@ describe('admin UsageView request ID column visibility', () => {
           GroupDistributionChart: true,
           EndpointDistributionChart: true,
           UserTokenRanking: true,
+          Teleport: true,
         },
       },
     })
@@ -710,6 +713,7 @@ describe('admin UsageView handleUserClick', () => {
           GroupDistributionChart: true,
           EndpointDistributionChart: true,
           UserTokenRanking: true,
+          Teleport: true,
         },
       },
     })

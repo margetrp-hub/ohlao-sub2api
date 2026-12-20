@@ -242,7 +242,7 @@
   border-color: var(--lg-rim-border);
   border-radius: var(--radius-panel);
   box-shadow: var(--lg-glass-shadow);
-  contain: layout style;
+  contain: style;
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .pearl-usage-charts > .analytics-carousel {
@@ -267,7 +267,7 @@
   border-color: var(--lg-rim-border);
   border-radius: var(--radius-panel);
   backdrop-filter: none;
-  contain: layout style;
+  contain: style;
   box-shadow: var(--lg-glass-shadow);
   overflow: hidden;
 }
@@ -1498,7 +1498,7 @@
   background: var(--ios-glass-card);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  contain: layout style;
+  contain: style;
   border-color: var(--ios-border);
   border-radius: var(--radius-panel);
   box-shadow: var(--panel-shadow);

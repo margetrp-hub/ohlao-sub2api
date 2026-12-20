@@ -149,9 +149,12 @@
                   <span class="hidden md:inline">{{ t('admin.users.filterSettings') }}</span>
                 </button>
                 <!-- Dropdown menu -->
-                <div
-                  v-if="showFilterDropdown"
-                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800 lg:left-auto lg:right-0"
+                <FloatingMenu
+                  :open="showFilterDropdown"
+                  :anchor="() => filterDropdownRef"
+                  align="right"
+                  menu-class="max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  @close="showFilterDropdown = false"
                 >
                   <!-- Built-in filters -->
                   <button
@@ -190,7 +193,7 @@
                       :stroke-width="2"
                     />
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
               <!-- Column Settings Dropdown -->
               <div class="relative" ref="columnDropdownRef">
@@ -205,9 +208,12 @@
                   <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
                 </button>
                 <!-- Dropdown menu -->
-                <div
-                  v-if="showColumnDropdown"
-                  class="absolute left-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800 lg:left-auto lg:right-0"
+                <FloatingMenu
+                  :open="showColumnDropdown"
+                  :anchor="() => columnDropdownRef"
+                  align="right"
+                  menu-class="max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  @close="showColumnDropdown = false"
                 >
                   <button
                     v-for="col in toggleableColumns"
@@ -231,7 +237,7 @@
                       :stroke-width="2"
                     />
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
               <!-- Attributes Config Button -->
               <button
@@ -441,7 +447,7 @@
                     : 'text-gray-400 dark:text-dark-500'"
                   :title="t('admin.users.sortBy')"
                   :data-test="`usage-sort-trigger-${usageKey}`"
-                  @click.stop="toggleUsageSortMenu(usageKey)"
+                  @click.stop="toggleUsageSortMenu(usageKey, $event)"
                 >
                   <span
                     v-if="usageSort && usageSort.key === usageKey"
@@ -465,9 +471,12 @@
                   </svg>
                 </button>
                 <!-- 弹出菜单：今日 / 近30天，点击进行三态循环切换。 -->
-                <div
-                  v-if="openUsageSortMenu === usageKey"
-                  class="absolute right-0 top-full z-50 mt-1 min-w-[120px] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                <FloatingMenu
+                  :open="openUsageSortMenu === usageKey"
+                  :anchor="openUsageSortAnchor"
+                  align="right"
+                  menu-class="min-w-[120px] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  @close="closeUsageSortMenu"
                 >
                   <button
                     v-for="metric in (['today', 'total'] as const)"
@@ -498,7 +507,7 @@
                   <div class="mt-1 border-t border-gray-100 px-3 py-1 text-[10px] normal-case tracking-normal text-gray-400 dark:border-dark-700 dark:text-dark-500">
                     {{ t('admin.users.sortAllMatchingUsers') }}
                   </div>
-                </div>
+                </FloatingMenu>
               </div>
             </div>
           </template>
@@ -765,6 +774,7 @@ import { useTableSelection } from '@/composables/useTableSelection'
 import { formatDateTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -1195,6 +1205,7 @@ type UsageSortState = { key: string; metric: UsageMetric; order: 'asc' | 'desc' 
 const USAGE_SORT_STORAGE_KEY = 'admin-users-usage-sort'
 // 列头排序按钮点击后弹出的"今日/近30天"选择菜单，同时只允许一个列展开。
 const openUsageSortMenu = ref<string | null>(null)
+const openUsageSortAnchor = ref<HTMLElement | null>(null)
 
 const loadInitialUsageSort = (): UsageSortState => {
   try {
@@ -1249,8 +1260,18 @@ const toggleUsageSort = (key: string, metric: UsageMetric) => {
 }
 
 // 点击图标本身不触发排序，仅开关菜单；首次排序由用户在菜单内选择 metric 触发（默认 desc，详见 toggleUsageSort）。
-const toggleUsageSortMenu = (key: string) => {
-  openUsageSortMenu.value = openUsageSortMenu.value === key ? null : key
+const toggleUsageSortMenu = (key: string, event?: MouseEvent) => {
+  if (openUsageSortMenu.value === key) {
+    closeUsageSortMenu()
+    return
+  }
+  openUsageSortMenu.value = key
+  openUsageSortAnchor.value = (event?.currentTarget as HTMLElement | null) ?? null
+}
+
+const closeUsageSortMenu = () => {
+  openUsageSortMenu.value = null
+  openUsageSortAnchor.value = null
 }
 
 const {
@@ -1468,8 +1489,12 @@ const handleClickOutside = (event: MouseEvent) => {
     showColumnDropdown.value = false
   }
   // Close usage sort dropdown when clicking outside any usage-sort-trigger
-  if (openUsageSortMenu.value !== null && !target.closest('.usage-sort-trigger')) {
-    openUsageSortMenu.value = null
+  if (
+    openUsageSortMenu.value !== null &&
+    !target.closest('.usage-sort-trigger') &&
+    !target.closest('[data-floating-menu-panel]')
+  ) {
+    closeUsageSortMenu()
   }
   // Close expanded group dropdown when clicking outside
 }

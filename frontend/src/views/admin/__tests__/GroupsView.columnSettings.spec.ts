@@ -210,6 +210,7 @@ const mountView = async () => {
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
         VueDraggable: { template: '<div><slot /></div>' },
+        Teleport: true,
       },
     },
   })

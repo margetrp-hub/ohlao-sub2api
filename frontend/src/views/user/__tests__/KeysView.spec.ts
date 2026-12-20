@@ -861,7 +861,8 @@ describe('user KeysView column settings', () => {
       expect(keysAPI.create).not.toHaveBeenCalled()
       expect(wrapper.get('.pearl-key-fallback [role="alert"]').text()).toBe('keys.autoGroup.higherRateRequired')
       await wrapper.get('[data-testid="key-fallback-higher-rate-confirm"]').setValue(true)
-      const created = { ...createApiKey(), name: 'Fallback key', group_id: 71, group_fallback_enabled: true, fallback_group_ids: [72] }
+      await wrapper.get('[data-testid="key-form-ip-whitelist"]').setValue('203.0.113.10')
+      const created = { ...createApiKey(), name: 'Fallback key', group_id: 71, group_fallback_enabled: true, fallback_group_ids: [72], ip_whitelist: ['203.0.113.10'] }
       vi.mocked(keysAPI.create).mockResolvedValue(created)
       listKeys.mockResolvedValue({ items: [created], total: 1, page: 1, page_size: 20, pages: 1 })
       await wrapper.get('#key-form').trigger('submit')
@@ -912,6 +913,7 @@ describe('user KeysView column settings', () => {
       await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
       await wrapper.get('[data-tour="key-form-name"]').setValue('Batch Key')
       await setPrimary(wrapper, 71)
+      await wrapper.get('[data-testid="key-form-allow-any-ip"]').setValue(true)
       await wrapper.get('[data-testid="key-sticky-mode-turn"]').trigger('click')
       vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), name: 'Batch Key', group_id: 71, sticky_mode: 'turn' })
       await wrapper.get('#key-form').trigger('submit')
@@ -1059,6 +1061,7 @@ describe('user KeysView column settings', () => {
       expect(showError).toHaveBeenCalledWith('keys.groupRequired')
 
       await groupSelect(wrapper).vm.$emit('update:modelValue', 5)
+      await wrapper.get('[data-testid="key-form-allow-any-ip"]').setValue(true)
       vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), group_id: 5 })
       await wrapper.get('#key-form').trigger('submit')
       await flushPromises()
@@ -1181,6 +1184,86 @@ describe('user KeysView column settings', () => {
       await flushPromises()
       expect(optionIds(wrapper)).toEqual([1])
       expect((wrapper.get('[data-tour="key-form-name"]').element as HTMLInputElement).value).toBe('Keep this draft')
+      wrapper.unmount()
+    })
+  })
+
+  describe('API key IP whitelist guard and risk badges', () => {
+    const availableGroups = [
+      { id: 1, name: 'OpenAI Fast', platform: 'openai', rate_multiplier: 1, subscription_type: 'standard' },
+    ]
+
+    beforeEach(() => {
+      getAvailableGroups.mockResolvedValue(availableGroups)
+    })
+
+    it('requires IP whitelist by default on create and rejects invalid IP patterns', async () => {
+      const wrapper = await mountView()
+      await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Guarded Key')
+      wrapper.findComponent('[data-tour="key-form-group"]').vm.$emit('update:modelValue', 1)
+      await nextTick()
+
+      // Empty IP whitelist is blocked by default when risk checkbox is unchecked
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      expect(wrapper.get('[data-testid="key-ip-whitelist-error"]').text()).toBe('keys.ipWhitelistRequired')
+
+      // Invalid IP format is rejected before submission
+      await wrapper.get('[data-testid="key-form-ip-whitelist"]').setValue('not-an-ip')
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      expect(wrapper.get('[data-testid="key-ip-whitelist-error"]').text()).toBe('keys.ipWhitelistInvalid')
+
+      // Valid IP/CIDR succeeds and sends ip_whitelist
+      await wrapper.get('[data-testid="key-form-ip-whitelist"]').setValue('203.0.113.10\n10.0.0.0/24')
+      vi.mocked(keysAPI.create).mockResolvedValue({
+        ...createApiKey(),
+        name: 'Guarded Key',
+        group_id: 1,
+        ip_whitelist: ['203.0.113.10', '10.0.0.0/24'],
+      })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(keysAPI.create).toHaveBeenCalledOnce()
+      expect(vi.mocked(keysAPI.create).mock.calls[0][3]).toEqual(['203.0.113.10', '10.0.0.0/24'])
+      wrapper.unmount()
+    })
+
+    it('allows skipping IP whitelist only after explicit risk confirmation and displays amber warning', async () => {
+      const wrapper = await mountView()
+      await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Open Key')
+      wrapper.findComponent('[data-tour="key-form-group"]').vm.$emit('update:modelValue', 1)
+      await nextTick()
+
+      expect(wrapper.find('[data-testid="key-ip-risk-warning"]').exists()).toBe(false)
+      await wrapper.get('[data-testid="key-form-allow-any-ip"]').setValue(true)
+      expect(wrapper.find('[data-testid="key-ip-risk-warning"]').exists()).toBe(true)
+      expect((wrapper.get('[data-testid="key-form-ip-whitelist"]').element as HTMLTextAreaElement).disabled).toBe(true)
+
+      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), name: 'Open Key', group_id: 1, ip_whitelist: [] })
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(keysAPI.create).toHaveBeenCalledOnce()
+      expect(vi.mocked(keysAPI.create).mock.calls[0][3]).toEqual([])
+      wrapper.unmount()
+    })
+
+    it('renders amber risk badge on keys without whitelist and protected badge on whitelisted keys', async () => {
+      listKeys.mockResolvedValueOnce({
+        items: [
+          { ...createApiKey(), id: 1, name: 'Unprotected Key', ip_whitelist: [] },
+          { ...createApiKey(), id: 2, name: 'Protected Key', ip_whitelist: ['198.51.100.2'] },
+        ],
+        total: 2,
+        page: 1,
+        page_size: 20,
+        pages: 1,
+      })
+      const wrapper = await mountView()
+      expect(wrapper.findAll('[data-testid="key-ip-whitelist-risk"]')).toHaveLength(1)
+      expect(wrapper.findAll('[data-testid="key-ip-whitelist-protected"]')).toHaveLength(1)
       wrapper.unmount()
     })
   })
