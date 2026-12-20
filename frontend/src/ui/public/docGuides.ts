@@ -210,9 +210,9 @@ export function workspaceDocs(): DocPage[] {
 }
 
 export const assistantDownloads = [
-  { label: '下载 Windows 64 位（v2.3.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.3.1-win-x64.zip', filename: 'OHLAO-Assistant-v2.3.1-win-x64.zip', meta: '绿色免安装 · 约 7.9 MB' },
-  { label: '下载 macOS Apple Silicon M 系列（v2.3.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.3.1-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.3.1-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.3 MB' },
-  { label: '下载 macOS Intel（v2.3.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.3.1-mac-x64.zip', filename: 'OHLAO-Assistant-v2.3.1-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.6 MB' },
+  { label: '下载 Windows 64 位（v2.4.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.4.0-win-x64.zip', meta: '绿色免安装 · 约 8.1 MB' },
+  { label: '下载 macOS Apple Silicon M 系列（v2.4.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.4.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.5 MB' },
+  { label: '下载 macOS Intel（v2.4.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.4.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.8 MB' },
   { label: '查看 / 下载 SHA-256 校验文件', href: 'https://craft.ohlaoai.com/media/releases/assistant/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
 ]
 
@@ -233,8 +233,8 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
   const assistantPage: DocPage[] = isSubsite ? [] : [{
     id: 'ohlao-assistant',
     category: '工具教程',
-    title: 'OHLAO 助手 v2.3（Win / Mac 一键多端 · 全终端 DIY 工坊 · 缓存回放 · 一键自愈）',
-    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工作台与多平台 CLI，内置官方账号云端建 KEY、13 套主题与音效/提示符/6 人选角全终端 DIY、单会话缓存掉线回放、零密钥环境快照、独立桌宠事件联动及 ohlao doctor --fix 一键可逆自愈。',
+    title: 'OHLAO 助手 v2.4（Win / Mac 客户端安装 · 连接配置 · 环境整理）',
+    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工具与命令行程序，支持 15 款桌面端与命令行工具直接下载安装及连接配置、手机端 App 扫码下载与连接参数指引、AI 环境与配置无损整理、会话用量统计与主题同步。',
     sections: [
       section('download', '获取客户端（ZIP 绿色免安装）', [
         '统一采用 ZIP 压缩包分发，减小下载体积并降低浏览器误拦风险；解压即用，无需安装额外运行库。支持 Windows 10/11 64 位及 macOS 12+（Apple Silicon M 系列芯片与 Intel 芯片）。',
@@ -310,11 +310,11 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
           },
         ],
       }),
-      section('v21-insights-and-craft', 'v2.3 进阶工作台：6 人选角与深度终端 DIY、单会话缓存回放、零密钥快照与一键自愈', [
-        '官方账号直连与云端密钥/分组实时管理：在助手顶栏直接登录本站账号（支持邮箱密码、2FA TOTP 与个人令牌），无需切网页即可新建指定分组 KEY 并自动加密写入本机、实时调整任意云端 KEY 分组（涨倍率自动二次确认）。',
-        '13 套主题库、6 人天团选角开机动画与深度终端 DIY：内置 5 套 Craft 旗舰与 8 套开源经典主题（同步 Windows Terminal 16 色与 PowerShell / Starship / Oh-My-Posh 无损提示符引擎），支持 6 位核心角色斜切街机选角过场、零黑框原生事件音效包、CLI 欢迎横幅与独立桌宠 SSE 事件联动，并直连创意工坊助手专区一键安装或脱敏投稿。',
-        '跨 8 端「上下文洞察」与单会话「缓存掉线回放」：纯本地只读聚合 8 端会话数据（零内容上报），支持点击任意会话下钻回放逐轮 Prompt Cache 命中曲线、5 类掉线归因（切模型 / 提示词或工具变更 / 压缩 / TTL 过期）、Top 10 膨胀工具排行与可执行省钱建议，并一键导出脱敏「会话接力包」。',
-        '零密钥环境快照（`.ohlao-profile.json`）、`Ctrl+K` 命令面板与 `ohlao doctor --fix` 可逆自愈：随时按 `Ctrl+K` / `⌘K`（或 `Ctrl+Shift+O`）秒呼全局命令面板；支持一键导出零密钥开发环境快照（经多层正则密钥与本机路径门禁校验，导入强制 Dry-Run 差异预览并自动创建时光机备份，支持 `Ctrl+Z` / `ohlao profile undo` 跨进程撤销），体检中心一键修复残留环境变量冲突、死代理与失效钩子。',
+      section('v21-insights-and-craft', 'v2.4 功能概览：15 款软件直接安装、手机端连接指引、环境整理与用量统计', [
+        '软件安装与连接配置：内置 15 款常用桌面对话软件、可视化编程工具与命令行智能体的官方下载安装渠道（缺运行环境时可自动配置便携版 Node.js LTS 并校验 SHA-256），安装后一键写入本站连接配置并发送测试问候验证连通性；同时提供手机端聊天 App 扫码下载与连接参数复制指引。',
+        'AI 环境无损整理与账号密钥管理：支持扫描散落的客户端目录与配置状态，将工作目录统一归档整理且不删除原文件（附 `.bak-ohlao` 原版备份）；顶栏可直接登录本站账号创建或切换分组密钥。',
+        '会话用量统计与缓存掉线回放：纯本地只读汇总各客户端会话用量（不上传对话正文），展示费用对照、缓存命中率曲线、单会话缓存掉线原因分析与高消耗工具统计，支持导出脱敏会话摘要方便跨工具续接。',
+        '无密钥配置备份、`Ctrl+K` 快捷搜索与环境检查（`ohlao doctor --fix`）：按 `Ctrl+K` / `⌘K`（或 `Ctrl+Shift+O`）打开快捷搜索面板；支持导出不含任何密钥的环境配置清单（导入前预览变更并自动创建可撤销备份），提供常见环境变量冲突、失效代理与旧钩子的可逆修复。',
       ]),
       section('multi-protocol', '多协议分流（OpenCode / DSH / Pi）', [
         'OpenCode、DSH 与 Pi 统一支持 5 种协议切换，满足不同模型家族对原生端点的要求：',
