@@ -10,52 +10,9 @@
         </div>
       </template>
 
-      <template #summary>
-        <!-- Summary Strip（置于筛选栏上方，支持点击快速切换状态） -->
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <button
-            type="button"
-            class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
-            :style="!filters.status && !filters.unread ? 'border-color: var(--accent);' : undefined"
-            @click="filterBySummaryCard('all')"
-          >
-            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsTotal') }}</p>
-            <p class="mt-1 text-xl font-semibold text-[var(--text)]">{{ summary.total }}</p>
-          </button>
-          <button
-            type="button"
-            class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
-            :style="filters.status === 'open' ? 'border-color: var(--warning);' : undefined"
-            @click="filterBySummaryCard('open')"
-          >
-            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsOpen') }}</p>
-            <p class="mt-1 text-xl font-semibold" style="color: var(--warning);">{{ summary.open }}</p>
-          </button>
-          <button
-            type="button"
-            class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
-            :style="filters.status === 'in_progress' ? 'border-color: var(--accent);' : undefined"
-            @click="filterBySummaryCard('in_progress')"
-          >
-            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsInProgress') }}</p>
-            <p class="mt-1 text-xl font-semibold" style="color: var(--accent);">{{ summary.in_progress }}</p>
-          </button>
-          <button
-            type="button"
-            data-testid="admin-tickets-filter-unread"
-            class="pearl-account-surface p-4 text-left transition hover:border-[var(--danger)]"
-            :style="filters.unread ? 'border-color: var(--danger);' : undefined"
-            @click="filterBySummaryCard('unread')"
-          >
-            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsUnread') }}</p>
-            <p class="mt-1 text-xl font-semibold" style="color: var(--danger);">{{ summary.unread }}</p>
-          </button>
-        </div>
-      </template>
-
       <template #filters>
         <div class="space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div class="pearl-segment-switch" role="tablist" data-testid="admin-tickets-scope-tabs">
               <button
                 v-for="tab in scopeTabs"
@@ -66,6 +23,63 @@
                 @click="changeScope(tab.value)"
               >
                 {{ tab.label }}
+              </button>
+            </div>
+
+            <!-- 紧凑统计胶囊（嵌入筛选栏中段，点击快捷筛选状态） -->
+            <div class="flex flex-wrap items-center gap-1.5" data-testid="admin-tickets-summary-pills">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                :class="
+                  !filters.status && !filters.unread
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
+                "
+                @click="filterBySummaryCard('all')"
+              >
+                <span>{{ t('tickets.admin.statsTotal') }}</span>
+                <strong class="font-semibold tabular-nums text-[var(--text)]">{{ summary.total }}</strong>
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                :class="
+                  filters.status === 'open'
+                    ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-200'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-amber-400 hover:text-[var(--text)]'
+                "
+                @click="filterBySummaryCard('open')"
+              >
+                <span>{{ t('tickets.admin.statsOpen') }}</span>
+                <strong class="font-semibold tabular-nums" style="color: var(--warning);">{{ summary.open }}</strong>
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                :class="
+                  filters.status === 'in_progress'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
+                "
+                @click="filterBySummaryCard('in_progress')"
+              >
+                <span>{{ t('tickets.admin.statsInProgress') }}</span>
+                <strong class="font-semibold tabular-nums" style="color: var(--accent);">{{ summary.in_progress }}</strong>
+              </button>
+              <button
+                type="button"
+                data-testid="admin-tickets-filter-unread"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                :class="
+                  filters.unread
+                    ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-600 dark:bg-rose-950/40 dark:text-rose-200'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-rose-400 hover:text-[var(--text)]'
+                "
+                @click="filterBySummaryCard('unread')"
+              >
+                <span>{{ t('tickets.admin.statsUnread') }}</span>
+                <strong class="font-semibold tabular-nums" style="color: var(--danger);">{{ summary.unread }}</strong>
               </button>
             </div>
 

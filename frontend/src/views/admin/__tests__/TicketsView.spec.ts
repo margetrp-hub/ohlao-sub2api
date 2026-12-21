@@ -136,7 +136,13 @@ describe('Admin TicketsView history tab separation', () => {
     expect(wrapper.find('[data-testid="admin-tickets-status-select"]').exists()).toBe(false)
     expect(getMock).toHaveBeenLastCalledWith(2)
 
-    // Clicking unread summary card while on history returns to active scope
+    // Compact summary pills live inline inside the filter toolbar (no separate oversized summary strip)
+    const summaryPills = wrapper.get('[data-testid="admin-tickets-summary-pills"]')
+    expect(summaryPills.text()).toContain('工单总数')
+    expect(summaryPills.text()).toContain('待处理')
+    expect(summaryPills.text()).toContain('未读消息')
+
+    // Clicking unread summary pill while on history returns to active scope
     await wrapper.get('[data-testid="admin-tickets-filter-unread"]').trigger('click')
     await flushPromises()
     expect(listMock).toHaveBeenLastCalledWith(
