@@ -108,6 +108,21 @@ const proportionItems = computed(() =>
         </button>
       </div>
 
+      <div v-if="state === 'ready'" class="mb-3 flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1">
+        <div class="flex flex-col">
+          <span class="text-[11px] text-[var(--muted)]">SLA 错误</span>
+          <strong class="font-mono text-[17px] font-semibold leading-tight tabular-nums text-[var(--text)]">{{ totalSlaErrors.toLocaleString() }}</strong>
+        </div>
+        <div v-if="topReason" class="flex flex-col">
+          <span class="text-[11px] text-[var(--muted)]">{{ topReason.label }}</span>
+          <strong class="font-mono text-[17px] font-semibold leading-tight tabular-nums text-[var(--accent)]">{{ topShareLabel }}</strong>
+        </div>
+        <div v-if="categories.length > 1" class="flex flex-col">
+          <span class="text-[11px] text-[var(--muted)]">{{ categories[1].label }}</span>
+          <strong class="font-mono text-[14px] font-medium leading-tight tabular-nums text-[var(--muted)]">{{ categories[1].count.toLocaleString() }}</strong>
+        </div>
+      </div>
+
       <div class="ops-ring-stage relative flex min-h-0 flex-1 flex-col justify-center">
         <UiKineticRing
           v-if="state === 'ready'"
@@ -131,26 +146,26 @@ const proportionItems = computed(() =>
 <style scoped>
 .ops-ring-stage :deep(.ui-kring) {
   flex-wrap: nowrap;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
 }
 .ops-ring-stage :deep(.ui-kring-visual) {
-  width: 140px;
-  height: 140px;
+  width: 152px;
+  height: 152px;
 }
 .ops-ring-stage :deep(.ui-kring-center) {
   padding: 20px;
 }
 .ops-ring-stage :deep(.ui-kring-center-val) {
-  font-size: 1.25rem;
+  font-size: 1.3rem;
 }
 .ops-ring-stage :deep(.ui-kring-legend) {
   flex: 1;
   min-width: 0;
 }
 .ops-ring-stage :deep(.ui-kring-row) {
-  padding: 5px 7px;
-  font-size: 11px;
+  padding: 7px 9px;
+  font-size: 11.5px;
 }
 @media (max-width: 640px) {
   .ops-ring-stage :deep(.ui-kring) {

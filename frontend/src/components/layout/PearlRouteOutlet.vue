@@ -21,6 +21,7 @@ const inWorkspace = computed(() => auth.isAuthenticated && (
 const inPublicShell = computed(() => !inWorkspace.value && (
   (route.name === 'Home' && !(app.isSubsite && app.subsiteHomeTheme === 'custom')) ||
   route.name === 'PublicDocs' ||
+  route.name === 'PublicDocsPage' ||
   route.name === 'PublicImage' ||
   route.name === 'PublicVideo' ||
   route.name === 'ModelPlaza'
@@ -29,9 +30,10 @@ const publicShellLabel = computed(() => {
   if (route.name === 'ModelPlaza') return 'MODELS · 01'
   if (route.name === 'PublicImage') return 'IMAGE · 02'
   if (route.name === 'PublicVideo') return 'VIDEO · 03'
-  if (route.name === 'PublicDocs') {
-    if (route.query.page === 'ohlao-assistant') return 'ASSISTANT · 04'
-    if (route.query.page === 'agent-setup') return 'AGENTS · 05'
+  if (route.name === 'PublicDocs' || route.name === 'PublicDocsPage') {
+    const slug = typeof route.params.slug === 'string' ? route.params.slug : route.query.page
+    if (slug === 'ohlao-assistant') return 'ASSISTANT · 04'
+    if (slug === 'agent-setup') return 'AGENTS · 05'
     return 'DOCS · 06'
   }
   return ''

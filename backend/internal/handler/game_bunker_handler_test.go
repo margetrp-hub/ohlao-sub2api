@@ -97,7 +97,7 @@ func (s *gameBunkerStub) BunkerForgeChip(_ context.Context, actor service.Bunker
 func (s *gameBunkerStub) BunkerRollGacha(_ context.Context, actor service.BunkerActor, _ int) (map[string]any, error) {
 	return s.record(actor, "gacha"), nil
 }
-func (s *gameBunkerStub) BunkerGreetAIVIP(_ context.Context, actor service.BunkerActor, id string, _, _ bool) (map[string]any, error) {
+func (s *gameBunkerStub) BunkerGreetAIVIP(_ context.Context, actor service.BunkerActor, id string, _, _ bool, _ int) (map[string]any, error) {
 	return s.record(actor, "vip_greet:"+id), nil
 }
 func (s *gameBunkerStub) BunkerGiftAIVIP(_ context.Context, actor service.BunkerActor, id string) (map[string]any, error) {

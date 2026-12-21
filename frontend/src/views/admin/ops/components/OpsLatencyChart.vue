@@ -85,6 +85,21 @@ const dominantPct = computed(() => {
         </span>
       </div>
 
+      <div v-if="state === 'ready' && waffleSlices.length > 0" class="mb-3 flex shrink-0 flex-wrap items-baseline gap-x-5 gap-y-1">
+        <div class="flex flex-col">
+          <span class="text-[11px] text-[var(--muted)]">{{ t('admin.ops.requests') }}</span>
+          <strong class="font-mono text-[17px] font-semibold leading-tight tabular-nums text-[var(--text)]">{{ totalRequests.toLocaleString() }}</strong>
+        </div>
+        <div v-if="dominantSlice" class="flex flex-col">
+          <span class="text-[11px] text-[var(--muted)]">{{ dominantSlice.label }}</span>
+          <strong class="font-mono text-[17px] font-semibold leading-tight tabular-nums text-[var(--accent)]">{{ dominantPct }}</strong>
+        </div>
+        <div class="flex flex-col">
+          <span class="text-[11px] text-[var(--muted)]">{{ waffleSlices.length }} 档分布</span>
+          <strong class="font-mono text-[13px] font-medium leading-tight tabular-nums text-[var(--muted)]">{{ dominantSlice ? dominantSlice.value.toLocaleString() : '—' }}</strong>
+        </div>
+      </div>
+
       <div class="ops-waffle-stage flex min-h-0 flex-1 flex-col justify-center">
         <UiMagneticWaffle
           v-if="state === 'ready' && waffleSlices.length > 0"
@@ -107,31 +122,31 @@ const dominantPct = computed(() => {
 <style scoped>
 .ops-waffle-stage :deep(.ui-waffle) {
   flex-wrap: nowrap;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
 }
 .ops-waffle-stage :deep(.ui-waffle-grid) {
-  width: 118px;
-  gap: 3px;
+  width: 136px;
+  gap: 3.5px;
   padding: 1px;
 }
 .ops-waffle-stage :deep(.ui-waffle-side) {
   flex: 1;
   min-width: 0;
-  gap: 6px;
+  gap: 7px;
 }
 .ops-waffle-stage :deep(.ui-waffle-hero) {
   padding-bottom: 5px;
 }
 .ops-waffle-stage :deep(.ui-waffle-hero-val) {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
 }
 .ops-waffle-stage :deep(.ui-waffle-cats) {
-  gap: 3.5px;
+  gap: 4.5px;
 }
 .ops-waffle-stage :deep(.ui-waffle-cat) {
-  padding: 4px 7px;
-  font-size: 10.5px;
+  padding: 5.5px 9px;
+  font-size: 11px;
   border-radius: 7px;
 }
 @media (max-width: 640px) {

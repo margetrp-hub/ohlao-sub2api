@@ -1,8 +1,8 @@
 <template>
   <div class="usage-console-table pearl-usage-table" :class="flat ? '' : 'card overflow-hidden'">
     <div
-      v-if="showIpGeoToolbar"
-      class="flex items-center justify-end gap-2 border-b border-gray-200 bg-[var(--surface-soft)]/40 px-4 py-1.5 text-xs dark:border-dark-700"
+      v-if="showIpGeoToolbar && (pendingIpCount > 0 || ipGeoBatchLoading)"
+      class="flex items-center justify-end gap-2 border-b border-gray-200 bg-[var(--surface-soft)]/40 px-5 py-1.5 text-xs dark:border-dark-700"
     >
       <span v-if="pendingIpCount > 0" class="text-xs text-gray-500 dark:text-gray-400">
         {{ t('usage.ipGeo.pending', { count: pendingIpCount }) }}
@@ -598,6 +598,8 @@ const hasFirstTokenMetric = (row: AdminUsageLog): boolean =>
 .pearl-usage-table :deep(td){font-variant-numeric:tabular-nums}.pearl-usage-table :deep(.table-header){background:var(--surface-soft,#f5f8fa)}
 .pearl-usage-table :deep(.table-header th){font-size:12.5px;font-weight:500;letter-spacing:.01em}
 .pearl-usage-table :deep(.table-header th),.pearl-usage-table :deep(td){border-color:var(--border,#dce6eb)}
+.pearl-usage-table :deep(th:first-child),.pearl-usage-table :deep(td:first-child){padding-left:20px}
+.pearl-usage-table :deep(th:last-child),.pearl-usage-table :deep(td:last-child){padding-right:20px}
 .dark .usage-token-input-icon{color:#9adabd}
 .dark .usage-token-output-icon{color:#d0b8ee}
 .dark .usage-token-cache-read{color:#91dce4}

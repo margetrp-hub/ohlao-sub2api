@@ -66,53 +66,63 @@
           </button>
         </div>
 
-        <!-- 工单状态摘要条（点击一键按状态筛选） -->
-        <section class="pearl-kpi-strip" :aria-label="t('tickets.user.title')">
-          <button
-            type="button"
-            class="pearl-kpi-card text-left transition hover:border-[var(--accent)]"
-            :class="filters.status === '' ? 'is-accent' : ''"
-            @click="quickFilterTicketStatus('')"
-          >
-            <span>{{ t('tickets.statuses.all') }}</span>
-            <strong>{{ ticketSummary.total }}</strong>
-            <small>{{ t('tickets.user.subtitle') }}</small>
-          </button>
-          <button
-            type="button"
-            class="pearl-kpi-card text-left transition hover:border-[var(--accent)]"
-            :class="[ticketSummary.waitingUser > 0 ? 'is-warning' : '', filters.status === 'waiting_user' ? 'is-accent' : '']"
-            @click="quickFilterTicketStatus('waiting_user')"
-          >
-            <span>{{ t('tickets.statuses.waiting_user') }}</span>
-            <strong>{{ ticketSummary.waitingUser }}</strong>
-            <small>{{ t('tickets.statuses.waiting_user') }}</small>
-          </button>
-          <button
-            type="button"
-            class="pearl-kpi-card text-left transition hover:border-[var(--accent)]"
-            :class="filters.status === 'active' ? 'is-accent' : ''"
-            @click="quickFilterTicketStatus('active')"
-          >
-            <span>{{ t('tickets.statuses.in_progress') }}</span>
-            <strong>{{ ticketSummary.active }}</strong>
-            <small>{{ t('tickets.statuses.open') }} / {{ t('tickets.statuses.in_progress') }}</small>
-          </button>
-          <button
-            type="button"
-            class="pearl-kpi-card is-success text-left transition hover:border-[var(--accent)]"
-            :class="filters.status === 'resolved_group' ? 'is-accent' : ''"
-            @click="quickFilterTicketStatus('resolved_group')"
-          >
-            <span>{{ t('tickets.statuses.resolved') }}</span>
-            <strong>{{ ticketSummary.resolved }}</strong>
-            <small>{{ t('tickets.statuses.resolved') }} / {{ t('tickets.statuses.closed') }}</small>
-          </button>
-        </section>
-
-        <!-- Filter Bar -->
+        <!-- Filter Bar（内置紧凑状态统计胶囊，不再单独占一行大卡片） -->
         <div class="pearl-account-surface space-y-2.5 p-3">
           <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5" data-testid="user-tickets-summary-pills" :aria-label="t('tickets.user.title')">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                :class="
+                  filters.status === ''
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
+                "
+                @click="quickFilterTicketStatus('')"
+              >
+                <span>{{ t('tickets.statuses.all') }}</span>
+                <strong class="font-semibold tabular-nums text-[var(--text)]">{{ ticketSummary.total }}</strong>
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                :class="
+                  filters.status === 'waiting_user'
+                    ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-200'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-amber-400 hover:text-[var(--text)]'
+                "
+                @click="quickFilterTicketStatus('waiting_user')"
+              >
+                <span>{{ t('tickets.statuses.waiting_user') }}</span>
+                <strong class="font-semibold tabular-nums" :style="ticketSummary.waitingUser > 0 ? 'color: var(--warning);' : undefined">{{ ticketSummary.waitingUser }}</strong>
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                :class="
+                  filters.status === 'active'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
+                "
+                @click="quickFilterTicketStatus('active')"
+              >
+                <span>{{ t('tickets.statuses.in_progress') }}</span>
+                <strong class="font-semibold tabular-nums" style="color: var(--accent);">{{ ticketSummary.active }}</strong>
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                :class="
+                  filters.status === 'resolved_group'
+                    ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-emerald-400 hover:text-[var(--text)]'
+                "
+                @click="quickFilterTicketStatus('resolved_group')"
+              >
+                <span>{{ t('tickets.statuses.resolved') }}</span>
+                <strong class="font-semibold tabular-nums" style="color: var(--success, #06815b);">{{ ticketSummary.resolved }}</strong>
+              </button>
+            </div>
             <div class="relative min-w-[200px] flex-1">
               <input
                 v-model="filters.search"

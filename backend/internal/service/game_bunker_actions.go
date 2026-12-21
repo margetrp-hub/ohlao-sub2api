@@ -1396,13 +1396,19 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 	return out, err
 }
 
-func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, vipID string, useInvite, isFavoriteModel bool) (map[string]any, error) {
+func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, vipID string, useInvite, isFavoriteModel bool, count int) (map[string]any, error) {
 	if err := bunkerValidateActor(actor); err != nil {
 		return nil, err
 	}
 	def, ok := bunkerFindVIP(vipID)
 	if !ok {
 		return nil, bunkerBadRequest("unknown_vip", "未知 AI 天团访客")
+	}
+	if !useInvite || count <= 0 {
+		count = 1
+	}
+	if count > 50 {
+		count = 50
 	}
 	now := time.Now()
 	day := bunkerShanghaiDayKey(now)
@@ -1413,11 +1419,16 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 			return err
 		}
 		daily := ensureBunkerDaily(rec.Blob, day)
+		actual := 1
 		if useInvite {
 			if rec.Blob.Bunker.VIPInvites < 1 {
 				return bunkerBadRequest("no_invites", "VIP 邀请函不足")
 			}
-			rec.Blob.Bunker.VIPInvites--
+			actual = count
+			if actual > rec.Blob.Bunker.VIPInvites {
+				actual = rec.Blob.Bunker.VIPInvites
+			}
+			rec.Blob.Bunker.VIPInvites -= actual
 		} else {
 			if daily.RandomVIPGreets >= BunkerMaxDailyRandomVIPGreets {
 				return bunkerBadRequest("vip_greet_daily_cap", fmt.Sprintf("今日偶遇接待已达上限（%d/%d），可使用邀请函继续接待", BunkerMaxDailyRandomVIPGreets, BunkerMaxDailyRandomVIPGreets))
@@ -1434,30 +1445,57 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 			affAdd = 40
 		}
 		mult := (1.0 + float64(bonuses.VIPBonusPct)/100.0) * favMult
-		pts := int64(math.Round(float64(def.RewardPoints) * mult))
+		pts := int64(math.Round(float64(def.RewardPoints)*mult)) * int64(actual)
 		bunkerAddPoints(rec, pts)
-		bunkerAddSeasonXP(rec, seasonXP)
-		rec.Blob.Bunker.VIPsMet[def.ID]++
-		rec.Blob.Bunker.VIPAffinity[def.ID] += affAdd
-		rec.Blob.Bunker.Stats.VIPsTotal++
+		bunkerAddSeasonXP(rec, seasonXP*actual)
+		rec.Blob.Bunker.VIPsMet[def.ID] += actual
+		rec.Blob.Bunker.VIPAffinity[def.ID] += affAdd * actual
+		rec.Blob.Bunker.Stats.VIPsTotal += actual
 
 		extra := ""
 		switch {
 		case def.Tickets > 0:
-			rec.Blob.Bunker.Gacha.Tickets += def.Tickets
-			extra = fmt.Sprintf("扭蛋币 +%d", def.Tickets)
+			totalTickets := def.Tickets * actual
+			rec.Blob.Bunker.Gacha.Tickets += totalTickets
+			extra = fmt.Sprintf("扭蛋币 +%d", totalTickets)
 		case def.Invites > 0:
-			rec.Blob.Bunker.VIPInvites += def.Invites
-			extra = fmt.Sprintf("VIP 邀请函 +%d", def.Invites)
+			if !useInvite {
+				rec.Blob.Bunker.VIPInvites += def.Invites
+				extra = fmt.Sprintf("VIP 邀请函 +%d", def.Invites)
+			} else {
+				bonusPts := int64(12 * actual)
+				bunkerAddPoints(rec, bonusPts)
+				pts += bonusPts
+				extra = fmt.Sprintf("粮仓补给 +%d 积分", bonusPts)
+			}
 		case def.GrantChip:
-			pick := bunkerPickRandomChip("R", "SR")
-			bunkerGrantChip(rec.Blob.Bunker, pick.ID)
-			extra = fmt.Sprintf("获赠芯片「%s」", pick.Name)
+			var lastChipName string
+			for i := 0; i < actual; i++ {
+				pick := bunkerPickRandomChip("R", "SR")
+				bunkerGrantChip(rec.Blob.Bunker, pick.ID)
+				lastChipName = pick.Name
+			}
+			if actual == 1 {
+				extra = fmt.Sprintf("获赠芯片「%s」", lastChipName)
+			} else {
+				extra = fmt.Sprintf("获赠 %d 枚随机芯片", actual)
+			}
 		case def.BuffPct > 0:
 			buffedPct := int(math.Round(float64(def.BuffPct) * (1.0 + float64(rec.Blob.Bunker.Relics["relic_troupe"])*0.1)))
 			rec.Blob.Bunker.ActiveVIPBuffPct = buffedPct
-			rec.Blob.Bunker.ActiveVIPBuffUntil = now.UnixMilli() + 10*60*1000
-			extra = fmt.Sprintf("全堡产速 +%d%%（10 分钟）", buffedPct)
+			baseMs := now.UnixMilli()
+			if rec.Blob.Bunker.ActiveVIPBuffUntil > baseMs {
+				baseMs = rec.Blob.Bunker.ActiveVIPBuffUntil
+			}
+			addMins := actual * 10
+			targetMs := baseMs + int64(addMins)*60*1000
+			maxMs := now.UnixMilli() + 12*60*60*1000
+			if targetMs > maxMs {
+				targetMs = maxMs
+			}
+			rec.Blob.Bunker.ActiveVIPBuffUntil = targetMs
+			remMins := int((targetMs - now.UnixMilli() + 59_999) / 60_000)
+			extra = fmt.Sprintf("全堡产速 +%d%%（累计 %d 分钟）", buffedPct, remMins)
 		}
 		if isFavoriteModel {
 			if extra != "" {
@@ -1476,6 +1514,7 @@ func (s *UsageService) BunkerGreetAIVIP(ctx context.Context, actor BunkerActor, 
 		out = map[string]any{
 			"vipId":         def.ID,
 			"name":          def.Name,
+			"invitedCount":  actual,
 			"awardedPoints": pts,
 			"extra":         extra,
 			"favoriteMatch": isFavoriteModel,

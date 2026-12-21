@@ -35,7 +35,7 @@ type gameBunker interface {
 	BunkerUpgradeChip(context.Context, service.BunkerActor, string) (map[string]any, error)
 	BunkerForgeChip(context.Context, service.BunkerActor, string) (map[string]any, error)
 	BunkerRollGacha(context.Context, service.BunkerActor, int) (map[string]any, error)
-	BunkerGreetAIVIP(context.Context, service.BunkerActor, string, bool, bool) (map[string]any, error)
+	BunkerGreetAIVIP(context.Context, service.BunkerActor, string, bool, bool, int) (map[string]any, error)
 	BunkerGiftAIVIP(context.Context, service.BunkerActor, string) (map[string]any, error)
 	BunkerSetAdvisorVIP(context.Context, service.BunkerActor, string) (map[string]any, error)
 	BunkerClaimStationMilestone(context.Context, service.BunkerActor, string, int64) (map[string]any, error)
@@ -447,12 +447,13 @@ func (h *GameHandler) BunkerVIPGreet(c *gin.Context) {
 		VIPID           string `json:"vipId"`
 		UseInvite       bool   `json:"useInvite"`
 		IsFavoriteModel bool   `json:"isFavoriteModel"`
+		Count           int    `json:"count"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		gameError(c, 400, "invalid_body", "参数格式无效")
 		return
 	}
-	res, err := h.bunker.BunkerGreetAIVIP(c.Request.Context(), actor, req.VIPID, req.UseInvite, req.IsFavoriteModel)
+	res, err := h.bunker.BunkerGreetAIVIP(c.Request.Context(), actor, req.VIPID, req.UseInvite, req.IsFavoriteModel, req.Count)
 	writeBunkerResponse(c, res, err, "接待 AI 天团失败")
 }
 

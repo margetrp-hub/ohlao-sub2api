@@ -30,26 +30,29 @@ const PREFETCH_ADJACENCY: Record<string, string[]> = {
   '/login': ['/register', '/dashboard'],
   // Admin routes - 预加载最常访问的相邻页面（保持 /admin/dashboard 2 项契约兼容单测）
   '/admin/dashboard': ['/admin/accounts', '/admin/users'],
-  '/admin/accounts': ['/admin/dashboard', '/admin/groups', '/admin/channels'],
-  '/admin/users': ['/admin/groups', '/admin/dashboard'],
+  '/admin/accounts': ['/admin/dashboard', '/admin/groups', '/admin/channels', '/admin/ops'],
+  '/admin/users': ['/admin/groups', '/admin/dashboard', '/admin/tickets', '/admin/usage'],
   '/admin/groups': ['/admin/subscriptions', '/admin/users', '/admin/channels'],
-  '/admin/subscriptions': ['/admin/groups', '/admin/redeem'],
-  '/admin/ops': ['/admin/channel-monitor', '/admin/accounts'],
-  '/admin/channel-monitor': ['/admin/ops', '/admin/channels'],
-  '/admin/channels': ['/admin/groups', '/admin/accounts'],
-  '/admin/orders': ['/admin/subscriptions', '/admin/redeem'],
+  '/admin/subscriptions': ['/admin/groups', '/admin/redeem', '/admin/orders'],
+  '/admin/ops': ['/admin/channels/monitor', '/admin/accounts', '/admin/usage', '/admin/tickets'],
+  '/admin/channels/monitor': ['/admin/ops', '/admin/channels', '/admin/accounts'],
+  '/admin/channels': ['/admin/groups', '/admin/accounts', '/admin/channels/monitor'],
+  '/admin/usage': ['/admin/ops', '/admin/users', '/admin/tickets'],
+  '/admin/tickets': ['/admin/users', '/admin/orders', '/admin/usage'],
+  '/admin/orders': ['/admin/subscriptions', '/admin/redeem', '/admin/tickets'],
+  '/admin/settings': ['/admin/dashboard', '/admin/announcements', '/admin/tickets'],
   // User routes（保持 /dashboard 2 项契约兼容单测）
   '/dashboard': ['/keys', '/usage'],
-  '/keys': ['/dashboard', '/usage', '/docs'],
-  '/usage': ['/keys', '/redeem', '/payment'],
-  '/payment': ['/my-orders', '/subscriptions'],
-  '/purchase-subscription': ['/subscriptions', '/my-orders'],
-  '/subscriptions': ['/purchase-subscription', '/payment'],
-  '/my-orders': ['/payment', '/subscriptions'],
-  '/redeem': ['/usage', '/profile'],
-  '/profile': ['/dashboard', '/keys'],
+  '/keys': ['/dashboard', '/usage', '/docs', '/tickets'],
+  '/usage': ['/keys', '/dashboard', '/purchase', '/tickets'],
+  '/purchase': ['/orders', '/subscriptions', '/redeem'],
+  '/subscriptions': ['/purchase', '/orders', '/usage'],
+  '/orders': ['/purchase', '/subscriptions', '/tickets'],
+  '/redeem': ['/usage', '/profile', '/purchase'],
+  '/profile': ['/dashboard', '/keys', '/tickets'],
+  '/activities/game': ['/activities/checkin', '/dashboard', '/usage'],
   '/announcements': ['/dashboard', '/tickets'],
-  '/tickets': ['/dashboard', '/docs']
+  '/tickets': ['/dashboard', '/usage', '/orders', '/docs']
 }
 
 /**
@@ -69,7 +72,7 @@ const scheduleIdleCallback = (
   }
   return setTimeout(() => {
     callback({ didTimeout: false, timeRemaining: () => 50 })
-  }, 1000)
+  }, 260)
 }
 
 const cancelScheduledCallback = (handle: IdleCallbackHandle): void => {
@@ -173,7 +176,7 @@ export function useRoutePrefetch(router?: Router) {
           })
         }
       },
-      { timeout: 2000 }
+      { timeout: 500 }
     )
   }
 
@@ -275,11 +278,13 @@ export function installLinkIntentPrefetch(router: Router): () => void {
   }
 
   document.addEventListener('pointerover', onIntent, { passive: true })
+  document.addEventListener('pointerdown', onIntent, { passive: true })
   document.addEventListener('focusin', onIntent, { passive: true })
   document.addEventListener('touchstart', onIntent, { passive: true })
 
   return () => {
     document.removeEventListener('pointerover', onIntent)
+    document.removeEventListener('pointerdown', onIntent)
     document.removeEventListener('focusin', onIntent)
     document.removeEventListener('touchstart', onIntent)
   }

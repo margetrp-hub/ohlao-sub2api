@@ -1,14 +1,21 @@
 <template>
   <div class="pearl-user-charts">
     <div class="charts-toolbar">
-      <DateRangePicker :start-date="startDate" :end-date="endDate" :preset="preset" @update:startDate="$emit('update:startDate', $event)" @update:endDate="$emit('update:endDate', $event)" @update:preset="$emit('update:preset', $event)" @change="$emit('dateRangeChange', $event)" />
-      <div class="charts-actions"><div class="granularity"><Select :model-value="granularity" :options="[{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]" @update:model-value="$emit('update:granularity', $event)" @change="$emit('granularityChange')" /></div><button type="button" class="refresh-button" :aria-label="t('common.refresh')" :disabled="loading" @click="$emit('refresh')"><RotateCw :size="15" :class="{ spinning: loading }" /></button></div>
+      <div class="charts-heading">
+        <h3>{{ isZh ? '用量趋势与模型分布' : 'Usage Trends & Model Mix' }}</h3>
+        <span class="charts-period">{{ startDate }} — {{ endDate }}</span>
+      </div>
+      <div class="charts-controls">
+        <DateRangePicker :start-date="startDate" :end-date="endDate" :preset="preset" @update:startDate="$emit('update:startDate', $event)" @update:endDate="$emit('update:endDate', $event)" @update:preset="$emit('update:preset', $event)" @change="$emit('dateRangeChange', $event)" />
+        <div class="charts-actions"><div class="granularity"><Select :model-value="granularity" :options="[{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]" @update:model-value="$emit('update:granularity', $event)" @change="$emit('granularityChange')" /></div><button type="button" class="refresh-button" :aria-label="t('common.refresh')" :disabled="loading" @click="$emit('refresh')"><RotateCw :size="15" :class="{ spinning: loading }" /></button></div>
+      </div>
     </div>
     <PearlUsageCharts separate-panels :trend-data="trend" :model-stats="models" :group-stats="[]" :endpoint-stats="[]" :distribution-kinds="['model']" :loading="loading" :model-loading="loading" :error="error" :model-error="error" :show-costs="!authStore.isSimpleMode" :start-date="startDate" :end-date="endDate" @retry="$emit('refresh')" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RotateCw } from '@lucide/vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
@@ -19,15 +26,19 @@ import type { TrendDataPoint, ModelStat } from '@/types'
 
 defineProps<{ loading: boolean; error?: boolean; startDate: string; endDate: string; preset?: string | null; granularity: string; trend: TrendDataPoint[]; models: ModelStat[] }>()
 defineEmits(['update:startDate', 'update:endDate', 'update:preset', 'update:granularity', 'dateRangeChange', 'granularityChange', 'refresh'])
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const authStore = useAuthStore()
 </script>
 
 <style scoped>
 .pearl-user-charts { display:grid; gap:12px; min-width:0; padding:14px; border:1px solid var(--border); border-radius:13px; background:var(--surface); box-shadow:inset 0 1px 0 var(--glass-highlight); container:pearl-usage / inline-size; }
-.charts-toolbar { display:grid; grid-template-columns:minmax(0,max-content) auto; justify-content:end; gap:9px; align-items:center; }
-.charts-toolbar>* { min-width:0; }
-.charts-toolbar>:first-child { justify-self:end; width:fit-content; max-width:min(260px,100%); }
+.charts-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 14px; }
+.charts-heading { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; min-width:0; }
+.charts-heading h3 { margin:0; font-size:13.5px; font-weight:600; letter-spacing:-.015em; color:var(--text); }
+.charts-period { font-size:11.5px; color:var(--muted); font-family:var(--font-mono,monospace); font-variant-numeric:tabular-nums; }
+.charts-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:9px; min-width:0; }
+.charts-controls>:first-child { width:fit-content; max-width:min(260px,100%); }
 .charts-actions { display:flex; align-items:center; gap:9px; white-space:nowrap; }
 .granularity { width:104px; flex-shrink:0; }
 .refresh-button { width:33px; height:33px; display:grid; place-items:center; border:1px solid var(--border); border-radius:8px; color:var(--muted); background:var(--surface); }

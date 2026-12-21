@@ -37,56 +37,50 @@
       </section>
 
       <div class="composition-section card overflow-hidden">
-        <div v-if="errorViewEnabled" class="flex items-center gap-2 border-b border-[var(--border)] px-6 pt-3">
-          <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
+        <div v-if="errorViewEnabled" class="flex items-center gap-5 border-b border-[var(--border)] px-5 pt-2.5">
+          <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
             {{ t('usage.tabs.usage') }}
           </button>
-          <button class="tab" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
+          <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
             {{ t('usage.tabs.errors') }}
           </button>
         </div>
 
-        <div class="border-b border-[var(--border)] px-4 py-3">
-          <div class="flex flex-wrap items-end justify-between gap-2.5">
-            <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-2.5">
-              <div class="w-full sm:w-auto sm:min-w-[220px]">
-                <label class="input-label">{{ t('usage.errors.keyName') }}</label>
-                <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
+        <div class="border-b border-[var(--border)] px-5 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-center gap-2">
+              <div class="w-full sm:w-44">
+                <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" :placeholder="t('usage.errors.keyName')" :aria-label="t('usage.errors.keyName')" @change="applyErrorFilters" />
               </div>
-              <div class="w-full sm:w-auto sm:min-w-[220px]">
-                <label class="input-label">{{ t('usage.errors.model') }}</label>
+              <div class="w-full sm:w-48">
                 <Select
                   v-model="errorFilter.model"
                   :options="errorModelOptions"
                   searchable
                   creatable
                   clearable
-                  :placeholder="t('usage.errors.modelPlaceholder')"
+                  :placeholder="t('usage.errors.model')"
+                  :aria-label="t('usage.errors.model')"
                   @change="applyErrorFilters"
                 />
               </div>
-              <div class="w-full sm:w-auto sm:min-w-[200px]">
-                <label class="input-label">{{ t('usage.errors.category') }}</label>
-                <Select v-model="errorFilter.category" :options="errorCategoryOptions" @change="applyErrorFilters" />
+              <div class="w-full sm:w-40">
+                <Select v-model="errorFilter.category" :options="errorCategoryOptions" :placeholder="t('usage.errors.category')" :aria-label="t('usage.errors.category')" @change="applyErrorFilters" />
               </div>
-              <div class="w-full sm:w-auto sm:min-w-[180px]">
-                <label class="input-label">{{ t('usage.errors.status') }}</label>
-                <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
+              <div class="w-full sm:w-36">
+                <Select v-model="errorFilter.status_code" :options="errorStatusOptions" :placeholder="t('usage.errors.status')" :aria-label="t('usage.errors.status')" @change="applyErrorFilters" />
               </div>
             </div>
             <div v-else class="flex flex-1 flex-col gap-2.5">
-              <div class="flex flex-wrap items-end gap-2.5">
-                <div class="w-full sm:w-auto sm:min-w-[220px]">
-                  <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
-                  <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="w-full sm:w-44">
+                  <Select v-model="filters.api_key_id" :options="apiKeyOptions" :placeholder="t('usage.apiKeyFilter')" :aria-label="t('usage.apiKeyFilter')" @change="applyFilters" />
                 </div>
-                <div class="w-full sm:w-auto sm:min-w-[220px]">
-                  <label class="input-label">{{ t('usage.model') }}</label>
-                  <Select v-model="filters.model" :options="modelOptions" searchable @change="applyFilters" />
+                <div class="w-full sm:w-48">
+                  <Select v-model="filters.model" :options="modelOptions" searchable :placeholder="t('usage.model')" :aria-label="t('usage.model')" @change="applyFilters" />
                 </div>
-                <div class="w-full sm:w-auto sm:min-w-[200px]">
-                  <label class="input-label">{{ t('admin.usage.group') }}</label>
-                  <Select v-model="filters.group_id" :options="groupOptions" searchable @change="applyFilters" />
+                <div class="w-full sm:w-44">
+                  <Select v-model="filters.group_id" :options="groupOptions" searchable :placeholder="t('admin.usage.group')" :aria-label="t('admin.usage.group')" @change="applyFilters" />
                 </div>
                 <button
                   type="button"
