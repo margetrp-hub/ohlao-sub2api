@@ -133,7 +133,7 @@
           <!-- Split Workspace -->
           <div class="pearl-split-desk">
             <!-- List Column -->
-            <div class="flex min-h-[520px] flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <div class="flex max-h-[680px] min-h-[120px] flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
               <div v-if="loading && tickets.length === 0" class="flex flex-1 items-center justify-center py-12">
                 <span class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
               </div>
@@ -199,7 +199,7 @@
             </div>
 
             <!-- Detail Column -->
-            <div class="flex min-h-[520px] flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div class="flex min-h-[280px] flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <div v-if="detailLoading" class="flex flex-1 items-center justify-center">
                 <span class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
               </div>
@@ -304,7 +304,7 @@
                 />
 
                 <!-- Messages -->
-                <div class="my-4 flex-1 space-y-3 overflow-y-auto pr-1" style="max-height: 430px;">
+                <div class="my-3 space-y-3 overflow-y-auto pr-1" style="min-height: 72px; max-height: 420px;">
                   <div
                     v-for="msg in activeTicket.messages || []"
                     :key="msg.id"

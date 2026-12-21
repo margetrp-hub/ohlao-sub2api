@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
@@ -140,5 +142,11 @@ describe('Admin TicketsView history tab separation', () => {
     expect(listMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ scope: 'active', unread: true }),
     )
+  })
+
+  it('defines pearl-split-desk and pearl-account-surface in globally imported workspace-pages.css', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/ui/pearl/workspace-pages.css'), 'utf8')
+    expect(css).toContain('.pearl-split-desk{display:grid;grid-template-columns:')
+    expect(css).toContain('.pearl-account-surface{')
   })
 })
