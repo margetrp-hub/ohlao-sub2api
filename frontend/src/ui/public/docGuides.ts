@@ -210,9 +210,9 @@ export function workspaceDocs(): DocPage[] {
 }
 
 export const assistantDownloads = [
-  { label: '下载 Windows 64 位（v2.4.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.1-win-x64.zip', filename: 'OHLAO-Assistant-v2.4.1-win-x64.zip', meta: '绿色免安装 · 约 8.1 MB' },
-  { label: '下载 macOS Apple Silicon M 系列（v2.4.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.1-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.4.1-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.5 MB' },
-  { label: '下载 macOS Intel（v2.4.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.4.1-mac-x64.zip', filename: 'OHLAO-Assistant-v2.4.1-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 7.9 MB' },
+  { label: '下载 Windows 64 位（v2.5.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.5.0-win-x64.zip', filename: 'OHLAO-Assistant-v2.5.0-win-x64.zip', meta: '绿色免安装 · 约 8.3 MB' },
+  { label: '下载 macOS Apple Silicon M 系列（v2.5.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.5.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.5.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.7 MB' },
+  { label: '下载 macOS Intel（v2.5.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.5.0-mac-x64.zip', filename: 'OHLAO-Assistant-v2.5.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 8.1 MB' },
   { label: '查看 / 下载 SHA-256 校验文件', href: 'https://craft.ohlaoai.com/media/releases/assistant/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
 ]
 
@@ -233,8 +233,8 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
   const assistantPage: DocPage[] = isSubsite ? [] : [{
     id: 'ohlao-assistant',
     category: '工具教程',
-    title: 'OHLAO 助手 v2.4（Win / Mac 客户端安装 · 连接配置 · 环境整理）',
-    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工具与命令行程序，支持 15 款桌面端与命令行工具直接下载安装及连接配置、手机端 App 扫码下载与连接参数指引、AI 环境与配置无损整理、会话用量统计与主题同步。',
+    title: 'OHLAO 助手 v2.5（Win / Mac · 19 端连接配置 · 24 项软件安装 · 成套主题下发）',
+    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工具与命令行程序，支持 19 款桌面端与终端客户端连接配置、24 项软件直接下载安装、成套主题按模块勾选下发、手机端扫码连接指引、AI 环境无损整理与会话用量统计。',
     sections: [
       section('download', '获取客户端（ZIP 绿色免安装）', [
         '统一采用 ZIP 压缩包分发，减小下载体积并降低浏览器误拦风险；解压即用，无需安装额外运行库。支持 Windows 10/11 64 位及 macOS 12+（Apple Silicon M 系列芯片与 Intel 芯片）。',
@@ -253,19 +253,16 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
           '在 macOS 上使用 Antigravity 通道写入垫片后，助手会自动调用系统 `codesign` 做本机临时重签；若系统提示权限受限，其余 7 大工具仍可 100% 独立使用。',
         ],
       }),
-      section('supported-clients', '支持的 8 大客户端', [
-        '客户端采用左侧边栏分端切换，所有工具均可共享全局默认 KEY 或单独绑定专用 KEY，并实时查询钱包余额与节点延迟。',
+      section('supported-clients', '支持的 19 款桌面与命令行客户端', [
+        '客户端按「桌面对话」「图形编程」「终端智能体」分类管理，所有工具均可共享全局默认 KEY 或单独绑定专用 KEY（亦支持通过 `ohlao://connect` 网页一键勾选多端批量下发），并实时查询钱包余额与节点延迟。',
         '首次写入任何本地配置前均会自动生成 `.bak-ohlao` 单份原版备份，随时点击“切换为官方账号”即可无损恢复或删除接入项。',
       ], {
         table: table(['客户端', '配置位置与机制', '核心特性'], [
-          ['Antigravity', '网关模式切换与本地扩展包目录', '支持三节点优选、加密多 KEY 池与扩展包一键托管'],
-          ['DSH', 'cordis.patch.yml（保留原注释与 !!js 标签）', '支持 5 种协议模式、实时拉取模型并一键回滚'],
-          ['OpenCode', '~/.config/opencode/opencode.json', '支持全协议按模型家族自动拆分及 4 种单协议模式'],
-          ['Claude Code', '~/.claude/settings.json', '支持 5 槽位环境变量映射（可配合服务端跑 GPT）'],
-          ['Codex', '~/.codex/config.toml & auth.json（保留注释）', '支持默认模型、model_catalog_url 同步与无损切回'],
-          ['Gemini CLI', '~/.gemini/.env & settings.json', '一键写入 v1beta 端点与鉴权，随时切回官方 OAuth'],
+          ['Antigravity / Cursor / VS Code / Zed', '网关模式、扩展配置或 `~/.config/zed/settings.json`', '支持节点优选、多 KEY 池与成套主题/桌面背景按需同步'],
+          ['Nisoo · 阿栖 / Cherry Studio / Chatbox', '本地供应商配置或 `cherrystudio://` 协议导入', '零基础桌面对话软件一键接入与 `.bak-ohlao` 无损还原'],
+          ['Claude Code / Codex / Gemini CLI', '`~/.claude/settings.json`、`~/.codex/`、`~/.gemini/`', '支持多槽位模型映射、保留注释写入与单窗口隔离启动'],
+          ['Qwen Code / Aider / OpenCode / DSH / Pi', '对应 JSON / YAML / `.aider.conf.yml` 配置文件', '支持多协议自动拆分、拉取可用模型列表与一键移除'],
           ['Magpie', 'magpie://import 一键唤起 + magpie import -y CLI', '官方推荐“一键加入”或 CLI 静默写入，不破坏原配置'],
-          ['Pi', '~/.pi/agent/models.json', '完整写入多协议模型配置、支持拉取模型与一键移除'],
         ]),
       }),
       section('quickstart-steps', '三步快速上手（支持官网一键直连与托盘快切）', [
@@ -310,10 +307,10 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
           },
         ],
       }),
-      section('v21-insights-and-craft', 'v2.4 功能概览：15 款软件直接安装、手机端连接指引、环境整理与用量统计', [
-        '软件安装与连接配置：内置 15 款常用桌面对话软件、可视化编程工具与命令行智能体的官方下载安装渠道（缺运行环境时可自动配置便携版 Node.js LTS 并校验 SHA-256），安装后一键写入本站连接配置并发送测试问候验证连通性；同时提供手机端聊天 App 扫码下载与连接参数复制指引。',
-        'AI 环境无损整理与账号密钥管理：支持扫描散落的客户端目录与配置状态，将工作目录统一归档整理且不删除原文件（附 `.bak-ohlao` 原版备份）；顶栏可直接登录本站账号创建或切换分组密钥。',
-        '会话用量统计与缓存掉线回放：纯本地只读汇总各客户端会话用量（不上传对话正文），展示费用对照、缓存命中率曲线、单会话缓存掉线原因分析与高消耗工具统计，支持导出脱敏会话摘要方便跨工具续接。',
+      section('v21-insights-and-craft', 'v2.5 功能概览：19 端接入、24 项直接安装、成套主题按模块下发与用量统计', [
+        '24 项软件安装与 19 端连接配置：内置常用桌面对话软件、图形编程工具与命令行智能体的官方下载安装渠道（缺运行环境时可自动配置便携版 Node.js LTS 并校验 SHA-256），安装后一键写入本站连接配置并发送测试问候验证连通性；同时提供手机端聊天 App 扫码下载与连接参数复制指引。',
+        '成套主题按模块下发与创意工坊直连（`https://craft.ohlaoai.com`）：支持按颜色、背景、开机画面、终端提示符、状态栏、音效等模块自由勾选目标客户端精细下发或单端独立还原，直连 `craft.ohlaoai.com` 助手与桌宠工坊一键安装或上传配置。',
+        'AI 环境无损整理与会话用量统计：支持扫描散落的客户端目录将工作区无损归集（附 `.bak-ohlao` 原版备份）；纯本地只读汇总各端会话用量、缓存命中曲线、单会话缓存掉线回放与高消耗工具排行，支持导出脱敏会话摘要。',
         '无密钥配置备份、`Ctrl+K` 快捷搜索与环境检查（`ohlao doctor --fix`）：按 `Ctrl+K` / `⌘K`（或 `Ctrl+Shift+O`）打开快捷搜索面板；支持导出不含任何密钥的环境配置清单（导入前预览变更并自动创建可撤销备份），提供常见环境变量冲突、失效代理与旧钩子的可逆修复。',
       ]),
       section('multi-protocol', '多协议分流（OpenCode / DSH / Pi）', [
