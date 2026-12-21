@@ -1,0 +1,676 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/gin-gonic/gin"
+)
+
+type gameBunker interface {
+	GetBunkerView(context.Context, service.BunkerActor, int64) (*service.BunkerView, error)
+	GetNeighborBunker(context.Context, service.BunkerActor, string, string) (*service.NeighborBunkerView, error)
+	BunkerCheckin(context.Context, service.BunkerActor) (map[string]any, error)
+	BunkerUnlockFloor(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerUpgradeFloor(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerUpgradeTech(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerCollectIdleYield(context.Context, service.BunkerActor) (map[string]any, error)
+	BunkerHandleEvent(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerStartExpedition(context.Context, service.BunkerActor, string, string) (map[string]any, error)
+	BunkerClaimExpedition(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerClaimSeasonReward(context.Context, service.BunkerActor, int) (map[string]any, error)
+	BunkerClaimAchievement(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerAscend(context.Context, service.BunkerActor) (map[string]any, error)
+	BunkerUpgradeRelic(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerRecruitCrew(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerAssignCrew(context.Context, service.BunkerActor, string, string) (map[string]any, error)
+	BunkerStarUpCrew(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerEquipChip(context.Context, service.BunkerActor, string, int, string) (map[string]any, error)
+	BunkerUpgradeChip(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerForgeChip(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerRollGacha(context.Context, service.BunkerActor, int) (map[string]any, error)
+	BunkerGreetAIVIP(context.Context, service.BunkerActor, string, bool, bool) (map[string]any, error)
+	BunkerGiftAIVIP(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerSetAdvisorVIP(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerClaimStationMilestone(context.Context, service.BunkerActor, string, int64) (map[string]any, error)
+	BunkerStartStressTest(context.Context, service.BunkerActor) (map[string]any, error)
+	BunkerBrewAlchemy(context.Context, service.BunkerActor, string, string, string) (map[string]any, error)
+	BunkerHelpNeighbor(context.Context, service.BunkerActor, string, string) (map[string]any, error)
+	BunkerContributeWonder(context.Context, service.BunkerActor, int64) (map[string]any, error)
+	BunkerClaimWonderTier(context.Context, service.BunkerActor, int, int64) (map[string]any, error)
+	BunkerGiveKudos(context.Context, service.BunkerActor, string) (map[string]any, error)
+	BunkerClaimBossEgg(context.Context, service.BunkerActor, int) (map[string]any, error)
+	BunkerSubmitPractice(context.Context, service.BunkerActor, int) (map[string]any, error)
+	BunkerUnlockOrEquipDecor(context.Context, service.BunkerActor, string, string) (map[string]any, error)
+}
+
+type gameWeeklyTokenProvider interface {
+	WeeklyTotalTokens(context.Context, *int64) int64
+}
+
+var (
+	reGameGuestID   = regexp.MustCompile(`^[a-zA-Z0-9_-]{6,36}$`)
+	reNonGuestChars = regexp.MustCompile(`[^a-zA-Z0-9_-]`)
+)
+
+type flexJSONString string
+
+func (s *flexJSONString) UnmarshalJSON(data []byte) error {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" || trimmed == "null" {
+		*s = ""
+		return nil
+	}
+	var str string
+	if err := json.Unmarshal(data, &str); err == nil {
+		*s = flexJSONString(strings.TrimSpace(str))
+		return nil
+	}
+	var num json.Number
+	if err := json.Unmarshal(data, &num); err == nil {
+		*s = flexJSONString(num.String())
+		return nil
+	}
+	return fmt.Errorf("expected string or number")
+}
+
+func extractValidGameGuest(c *gin.Context) string {
+	raw := strings.TrimSpace(c.GetHeader("X-Game-Guest"))
+	if raw == "" {
+		return ""
+	}
+	cleaned := reNonGuestChars.ReplaceAllString(raw, "")
+	if len(cleaned) > 36 {
+		cleaned = cleaned[:36]
+	}
+	if !reGameGuestID.MatchString(cleaned) {
+		return ""
+	}
+	return cleaned
+}
+
+func resolveBunkerActor(c *gin.Context) (service.BunkerActor, bool) {
+	subsiteID := currentGameSubsiteID(c)
+	if subject, ok := middleware.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 {
+		return service.BunkerActor{
+			Key:       fmt.Sprintf("u:%d", subject.UserID),
+			UserID:    subject.UserID,
+			SubsiteID: subsiteID,
+		}, true
+	}
+	if guest := extractValidGameGuest(c); guest != "" {
+		prefix := guest
+		if len(prefix) > 6 {
+			prefix = prefix[:6]
+		}
+		return service.BunkerActor{
+			Key:         "g:" + guest,
+			DisplayName: "堡主 " + prefix,
+			SubsiteID:   subsiteID,
+		}, true
+	}
+	return service.BunkerActor{}, false
+}
+
+func (h *GameHandler) resolveAuthoritativeStationTokens(c *gin.Context, fallback int64) int64 {
+	if provider, ok := h.ranking.(gameWeeklyTokenProvider); ok && provider != nil {
+		if live := provider.WeeklyTotalTokens(c.Request.Context(), currentGameSubsiteID(c)); live > 0 {
+			return live
+		}
+	}
+	if fallback < 0 {
+		return 0
+	}
+	return fallback
+}
+
+func (h *GameHandler) bunkerPostGuard(c *gin.Context) (service.BunkerActor, bool) {
+	if !h.checkGameFeatureEnabled(c) {
+		return service.BunkerActor{}, false
+	}
+	if h.bunker == nil {
+		gameError(c, 503, "bunker_unavailable", "地堡服务暂未就绪")
+		return service.BunkerActor{}, false
+	}
+	if !checkGameSameOrigin(c) {
+		return service.BunkerActor{}, false
+	}
+	actor, ok := resolveBunkerActor(c)
+	if !ok {
+		gameError(c, 401, "unauthorized", "请先登录或启用试玩档案")
+		return service.BunkerActor{}, false
+	}
+	return actor, true
+}
+
+func writeBunkerResponse(c *gin.Context, data any, err error, fallbackMsg string) {
+	if err != nil {
+		handleGamePostError(c, err, fallbackMsg)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(200, gin.H{"success": true, "data": data})
+}
+
+func (h *GameHandler) Capabilities(c *gin.Context) {
+	enabled := service.EffectiveGameEnabled(c.Request.Context(), h.settingService)
+	mode := "demo"
+	if enabled {
+		mode = "live"
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(200, gin.H{
+		"success": true,
+		"data": gin.H{
+			"contractVersion": "v1",
+			"provider":        "native",
+			"source":          "sub2api",
+			"configured":      enabled,
+			"mode":            mode,
+			"features": gin.H{
+				"ranking":     enabled,
+				"currentUser": enabled,
+				"points":      enabled && h.points != nil,
+				"engagement":  enabled,
+				"decor":       enabled && h.bunker != nil,
+				"bunker":      enabled && h.bunker != nil,
+				"lottery":     enabled && h.lottery != nil,
+			},
+		},
+	})
+}
+
+func (h *GameHandler) BunkerGet(c *gin.Context) {
+	if !h.checkGameFeatureEnabled(c) {
+		return
+	}
+	if h.bunker == nil {
+		gameError(c, 503, "bunker_unavailable", "地堡服务暂未就绪")
+		return
+	}
+	actor, ok := resolveBunkerActor(c)
+	if !ok {
+		gameError(c, 401, "unauthorized", "请先登录或启用试玩档案")
+		return
+	}
+	qTokens, _ := strconv.ParseInt(strings.TrimSpace(c.Query("stationTokens")), 10, 64)
+	stationTokens := h.resolveAuthoritativeStationTokens(c, qTokens)
+	view, err := h.bunker.GetBunkerView(c.Request.Context(), actor, stationTokens)
+	writeBunkerResponse(c, view, err, "地堡数据暂时不可用")
+}
+
+func (h *GameHandler) BunkerVisit(c *gin.Context) {
+	if !h.checkGameFeatureEnabled(c) {
+		return
+	}
+	if h.bunker == nil {
+		gameError(c, 503, "bunker_unavailable", "地堡服务暂未就绪")
+		return
+	}
+	actor, ok := resolveBunkerActor(c)
+	if !ok {
+		gameError(c, 401, "unauthorized", "请先登录或启用试玩档案")
+		return
+	}
+	targetUserID := strings.TrimSpace(c.Query("targetUserId"))
+	targetName := strings.TrimSpace(c.Query("targetName"))
+	view, err := h.bunker.GetNeighborBunker(c.Request.Context(), actor, targetUserID, targetName)
+	writeBunkerResponse(c, view, err, "无法访问该地堡")
+}
+
+func (h *GameHandler) BunkerCheckin(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.BunkerCheckin(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "开堡签到失败")
+}
+
+func (h *GameHandler) BunkerDecor(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ItemID string `json:"itemId"`
+		Action string `json:"action"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerUnlockOrEquipDecor(c.Request.Context(), actor, req.ItemID, req.Action)
+	writeBunkerResponse(c, res, err, "工位装扮操作失败")
+}
+
+func (h *GameHandler) BunkerUnlock(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		FloorID string `json:"floorId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerUnlockFloor(c.Request.Context(), actor, req.FloorID)
+	writeBunkerResponse(c, res, err, "楼层开挖失败")
+}
+
+func (h *GameHandler) BunkerUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		FloorID string `json:"floorId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerUpgradeFloor(c.Request.Context(), actor, req.FloorID)
+	writeBunkerResponse(c, res, err, "楼层升级失败")
+}
+
+func (h *GameHandler) BunkerTechUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		TechID string `json:"techId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerUpgradeTech(c.Request.Context(), actor, req.TechID)
+	writeBunkerResponse(c, res, err, "科技研发失败")
+}
+
+func (h *GameHandler) BunkerCollect(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.BunkerCollectIdleYield(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "收取离线产出失败")
+}
+
+func (h *GameHandler) BunkerEvent(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Kind string `json:"kind"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerHandleEvent(c.Request.Context(), actor, req.Kind)
+	writeBunkerResponse(c, res, err, "事件处理失败")
+}
+
+func (h *GameHandler) BunkerCrewRecruit(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		CrewID string `json:"crewId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerRecruitCrew(c.Request.Context(), actor, req.CrewID)
+	writeBunkerResponse(c, res, err, "招募小马失败")
+}
+
+func (h *GameHandler) BunkerCrewAssign(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		CrewID  string `json:"crewId"`
+		FloorID string `json:"floorId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerAssignCrew(c.Request.Context(), actor, req.CrewID, req.FloorID)
+	writeBunkerResponse(c, res, err, "派驻小马失败")
+}
+
+func (h *GameHandler) BunkerCrewStar(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		CrewID string `json:"crewId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerStarUpCrew(c.Request.Context(), actor, req.CrewID)
+	writeBunkerResponse(c, res, err, "小马升星失败")
+}
+
+func (h *GameHandler) BunkerChipEquip(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		FloorID   string `json:"floorId"`
+		SlotIndex int    `json:"slotIndex"`
+		ChipID    string `json:"chipId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerEquipChip(c.Request.Context(), actor, req.FloorID, req.SlotIndex, req.ChipID)
+	writeBunkerResponse(c, res, err, "芯片装卸失败")
+}
+
+func (h *GameHandler) BunkerChipUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ChipID string `json:"chipId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerUpgradeChip(c.Request.Context(), actor, req.ChipID)
+	writeBunkerResponse(c, res, err, "芯片强化失败")
+}
+
+func (h *GameHandler) BunkerChipForge(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ChipID string `json:"chipId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerForgeChip(c.Request.Context(), actor, req.ChipID)
+	writeBunkerResponse(c, res, err, "芯片重铸失败")
+}
+
+func (h *GameHandler) BunkerGachaRoll(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Count int `json:"count"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerRollGacha(c.Request.Context(), actor, req.Count)
+	writeBunkerResponse(c, res, err, "扭蛋抽卡失败")
+}
+
+func (h *GameHandler) BunkerVIPGreet(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		VIPID           string `json:"vipId"`
+		UseInvite       bool   `json:"useInvite"`
+		IsFavoriteModel bool   `json:"isFavoriteModel"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerGreetAIVIP(c.Request.Context(), actor, req.VIPID, req.UseInvite, req.IsFavoriteModel)
+	writeBunkerResponse(c, res, err, "接待 AI 天团失败")
+}
+
+func (h *GameHandler) BunkerVIPGift(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		VIPID string `json:"vipId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerGiftAIVIP(c.Request.Context(), actor, req.VIPID)
+	writeBunkerResponse(c, res, err, "特调饮品投喂失败")
+}
+
+func (h *GameHandler) BunkerVIPAdvisor(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		VIPID string `json:"vipId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerSetAdvisorVIP(c.Request.Context(), actor, req.VIPID)
+	writeBunkerResponse(c, res, err, "顾问签约操作失败")
+}
+
+func (h *GameHandler) BunkerMilestoneClaim(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		TierID        string `json:"tierId"`
+		StationTokens int64  `json:"stationTokens"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	stationTokens := h.resolveAuthoritativeStationTokens(c, req.StationTokens)
+	res, err := h.bunker.BunkerClaimStationMilestone(c.Request.Context(), actor, req.TierID, stationTokens)
+	writeBunkerResponse(c, res, err, "领取里程碑空投失败")
+}
+
+func (h *GameHandler) BunkerExpeditionStart(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		MissionID string `json:"missionId"`
+		CrewID    string `json:"crewId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerStartExpedition(c.Request.Context(), actor, req.MissionID, req.CrewID)
+	writeBunkerResponse(c, res, err, "远征派遣失败")
+}
+
+func (h *GameHandler) BunkerExpeditionClaim(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		ExpeditionID string `json:"expeditionId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerClaimExpedition(c.Request.Context(), actor, req.ExpeditionID)
+	writeBunkerResponse(c, res, err, "领取远征战利品失败")
+}
+
+func (h *GameHandler) BunkerSeasonClaim(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Level int `json:"level"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerClaimSeasonReward(c.Request.Context(), actor, req.Level)
+	writeBunkerResponse(c, res, err, "领取赛季通行证失败")
+}
+
+func (h *GameHandler) BunkerAchievementClaim(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		AchievementID string `json:"achievementId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerClaimAchievement(c.Request.Context(), actor, req.AchievementID)
+	writeBunkerResponse(c, res, err, "领取成就奖励失败")
+}
+
+func (h *GameHandler) BunkerAscend(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.BunkerAscend(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "地堡飞升失败")
+}
+
+func (h *GameHandler) BunkerRelicUpgrade(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		RelicID string `json:"relicId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerUpgradeRelic(c.Request.Context(), actor, req.RelicID)
+	writeBunkerResponse(c, res, err, "星核圣物强化失败")
+}
+
+func (h *GameHandler) BunkerStressTest(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	res, err := h.bunker.BunkerStartStressTest(c.Request.Context(), actor)
+	writeBunkerResponse(c, res, err, "压力测试启动失败")
+}
+
+func (h *GameHandler) BunkerAlchemyBrew(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Temp    string `json:"temp"`
+		Context string `json:"context"`
+		Batch   string `json:"batch"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerBrewAlchemy(c.Request.Context(), actor, req.Temp, req.Context, req.Batch)
+	writeBunkerResponse(c, res, err, "开炉炼丹失败")
+}
+
+func (h *GameHandler) BunkerVisitHelp(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		TargetUserID flexJSONString `json:"targetUserId"`
+		TargetName   string         `json:"targetName"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	res, err := h.bunker.BunkerHelpNeighbor(c.Request.Context(), actor, string(req.TargetUserID), req.TargetName)
+	writeBunkerResponse(c, res, err, "邻里互助失败")
+}
+
+func (h *GameHandler) BunkerWonderContribute(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		StationTokens int64 `json:"stationTokens"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	stationTokens := h.resolveAuthoritativeStationTokens(c, req.StationTokens)
+	res, err := h.bunker.BunkerContributeWonder(c.Request.Context(), actor, stationTokens)
+	writeBunkerResponse(c, res, err, "奇观共建投料失败")
+}
+
+func (h *GameHandler) BunkerWonderClaim(c *gin.Context) {
+	actor, ok := h.bunkerPostGuard(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Tier          int   `json:"tier"`
+		StationTokens int64 `json:"stationTokens"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		gameError(c, 400, "invalid_body", "参数格式无效")
+		return
+	}
+	stationTokens := h.resolveAuthoritativeStationTokens(c, req.StationTokens)
+	res, err := h.bunker.BunkerClaimWonderTier(c.Request.Context(), actor, req.Tier, stationTokens)
+	writeBunkerResponse(c, res, err, "领取奇观宝箱失败")
+}

@@ -44,6 +44,7 @@ type GameHandler struct {
 	points         gamePoints
 	lottery        gameLottery
 	engagement     gameEngagement
+	bunker         gameBunker
 	settingService *service.SettingService
 }
 
@@ -51,7 +52,7 @@ func NewGameHandler(usage *service.UsageService) *GameHandler {
 	if usage == nil {
 		return nil
 	}
-	return &GameHandler{ranking: service.NewGameService(usage), points: usage, lottery: usage, engagement: usage}
+	return &GameHandler{ranking: service.NewGameService(usage), points: usage, lottery: usage, engagement: usage, bunker: usage}
 }
 
 func (h *GameHandler) SetSettingService(settingService *service.SettingService) {
@@ -92,8 +93,10 @@ func (h *GameHandler) Ranking(c *gin.Context) {
 	if !h.checkGameFeatureEnabled(c) {
 		return
 	}
-	subject, ok := middleware.GetAuthSubjectFromContext(c)
-	if !ok {
+	var userID int64
+	if subject, ok := middleware.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 {
+		userID = subject.UserID
+	} else if extractValidGameGuest(c) == "" {
 		gameError(c, 401, "unauthorized", "请先登录")
 		return
 	}
@@ -107,9 +110,9 @@ func (h *GameHandler) Ranking(c *gin.Context) {
 	defer cancel()
 	var data service.GameSnapshot
 	if siteRanking, ok := h.ranking.(gameSiteSnapshots); ok {
-		data, err = siteRanking.SnapshotForSite(ctx, subject.UserID, currentGameSubsiteID(c), period, limit)
+		data, err = siteRanking.SnapshotForSite(ctx, userID, currentGameSubsiteID(c), period, limit)
 	} else {
-		data, err = h.ranking.Snapshot(ctx, subject.UserID, period, limit)
+		data, err = h.ranking.Snapshot(ctx, userID, period, limit)
 	}
 	if err != nil {
 		gameError(c, 503, "ranking_unavailable", "排行暂时不可用，请刷新重试")
@@ -343,6 +346,22 @@ func (h *GameHandler) SubmitPracticeScore(c *gin.Context) {
 	if !h.checkGameFeatureEnabled(c) {
 		return
 	}
+	if h.bunker != nil {
+		actor, ok := h.bunkerPostGuard(c)
+		if !ok {
+			return
+		}
+		var req struct {
+			Score int `json:"score"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			gameError(c, 400, "invalid_body", "参数格式无效")
+			return
+		}
+		res, err := h.bunker.BunkerSubmitPractice(c.Request.Context(), actor, req.Score)
+		writeBunkerResponse(c, res, err, "演练成绩提交失败")
+		return
+	}
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok {
 		gameError(c, 401, "unauthorized", "请先登录")
@@ -375,6 +394,22 @@ func (h *GameHandler) ClaimBossEgg(c *gin.Context) {
 	if !h.checkGameFeatureEnabled(c) {
 		return
 	}
+	if h.bunker != nil {
+		actor, ok := h.bunkerPostGuard(c)
+		if !ok {
+			return
+		}
+		var req struct {
+			Hits int `json:"hits"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			gameError(c, 400, "invalid_body", "参数格式无效")
+			return
+		}
+		res, err := h.bunker.BunkerClaimBossEgg(c.Request.Context(), actor, req.Hits)
+		writeBunkerResponse(c, res, err, "彩蛋奖励领取失败")
+		return
+	}
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok {
 		gameError(c, 401, "unauthorized", "请先登录")
@@ -405,6 +440,27 @@ func (h *GameHandler) ClaimBossEgg(c *gin.Context) {
 
 func (h *GameHandler) SendKudos(c *gin.Context) {
 	if !h.checkGameFeatureEnabled(c) {
+		return
+	}
+	if h.bunker != nil {
+		actor, ok := h.bunkerPostGuard(c)
+		if !ok {
+			return
+		}
+		var req struct {
+			TargetUserID      flexJSONString `json:"targetUserId"`
+			TargetUserIDSnake flexJSONString `json:"target_user_id"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			gameError(c, 400, "invalid_body", "参数格式无效")
+			return
+		}
+		target := string(req.TargetUserID)
+		if target == "" {
+			target = string(req.TargetUserIDSnake)
+		}
+		res, err := h.bunker.BunkerGiveKudos(c.Request.Context(), actor, target)
+		writeBunkerResponse(c, res, err, "请喝咖啡失败，请稍后重试")
 		return
 	}
 	subject, ok := middleware.GetAuthSubjectFromContext(c)

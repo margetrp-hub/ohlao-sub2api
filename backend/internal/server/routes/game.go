@@ -1,0 +1,96 @@
+package routes
+
+import (
+	"github.com/Wei-Shaw/sub2api/internal/handler"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/gin-gonic/gin"
+)
+
+// RegisterGameRoutes registers native /api/v1/game/* endpoints (capabilities, ranking,
+// bunker idle tycoon, engagement quests, points, and lottery).
+func RegisterGameRoutes(
+	v1 *gin.RouterGroup,
+	h *handler.Handlers,
+	jwtAuth middleware.JWTAuthMiddleware,
+	optionalJWT middleware.OptionalJWTAuthMiddleware,
+	auditLog middleware.AuditLogMiddleware,
+	settingService *service.SettingService,
+	panelRateLimiter *middleware.PanelRateLimiter,
+) {
+	if h == nil || h.Game == nil {
+		return
+	}
+
+	// Capabilities discovery is public without JWT parsing so stale browser tokens never block discovery.
+	pub := v1.Group("/game")
+	pub.Use(panelRateLimiter.PublicIP())
+	pub.Use(middleware.BackendModeUserGuard(settingService))
+	{
+		pub.GET("/capabilities", h.Game.Capabilities)
+	}
+
+	// Optional-JWT routes: authenticated Sub2API users (u:<id>) or guest profiles (X-Game-Guest -> g:<id>).
+	opt := v1.Group("/game")
+	opt.Use(panelRateLimiter.PublicIP())
+	opt.Use(gin.HandlerFunc(optionalJWT))
+	opt.Use(middleware.BackendModeUserGuard(settingService))
+	opt.Use(gin.HandlerFunc(auditLog))
+	{
+		opt.GET("/ranking", h.Game.Ranking)
+		opt.GET("/bunker", h.Game.BunkerGet)
+		opt.GET("/bunker/visit", h.Game.BunkerVisit)
+
+		opt.POST("/engagement/checkin", h.Game.BunkerCheckin)
+		opt.POST("/engagement/decor", h.Game.BunkerDecor)
+		opt.POST("/engagement/practice", h.Game.SubmitPracticeScore)
+		opt.POST("/engagement/boss-egg", h.Game.ClaimBossEgg)
+		opt.POST("/engagement/kudos", h.Game.SendKudos)
+
+		opt.POST("/bunker/unlock", h.Game.BunkerUnlock)
+		opt.POST("/bunker/upgrade", h.Game.BunkerUpgrade)
+		opt.POST("/bunker/tech/upgrade", h.Game.BunkerTechUpgrade)
+		opt.POST("/bunker/collect", h.Game.BunkerCollect)
+		opt.POST("/bunker/event", h.Game.BunkerEvent)
+		opt.POST("/bunker/crew/recruit", h.Game.BunkerCrewRecruit)
+		opt.POST("/bunker/crew/assign", h.Game.BunkerCrewAssign)
+		opt.POST("/bunker/crew/star", h.Game.BunkerCrewStar)
+		opt.POST("/bunker/chip/equip", h.Game.BunkerChipEquip)
+		opt.POST("/bunker/chip/upgrade", h.Game.BunkerChipUpgrade)
+		opt.POST("/bunker/chip/forge", h.Game.BunkerChipForge)
+		opt.POST("/bunker/gacha/roll", h.Game.BunkerGachaRoll)
+		opt.POST("/bunker/vip/greet", h.Game.BunkerVIPGreet)
+		opt.POST("/bunker/vip/gift", h.Game.BunkerVIPGift)
+		opt.POST("/bunker/vip/advisor", h.Game.BunkerVIPAdvisor)
+		opt.POST("/bunker/milestone/claim", h.Game.BunkerMilestoneClaim)
+		opt.POST("/bunker/expedition/start", h.Game.BunkerExpeditionStart)
+		opt.POST("/bunker/expedition/claim", h.Game.BunkerExpeditionClaim)
+		opt.POST("/bunker/season/claim", h.Game.BunkerSeasonClaim)
+		opt.POST("/bunker/achievement/claim", h.Game.BunkerAchievementClaim)
+		opt.POST("/bunker/ascend", h.Game.BunkerAscend)
+		opt.POST("/bunker/relic/upgrade", h.Game.BunkerRelicUpgrade)
+		opt.POST("/bunker/stress-test", h.Game.BunkerStressTest)
+		opt.POST("/bunker/alchemy/brew", h.Game.BunkerAlchemyBrew)
+		opt.POST("/bunker/visit/help", h.Game.BunkerVisitHelp)
+		opt.POST("/bunker/wonder/contribute", h.Game.BunkerWonderContribute)
+		opt.POST("/bunker/wonder/claim", h.Game.BunkerWonderClaim)
+	}
+
+	// Strictly JWT-authenticated routes: site points ledger, balance/pass redemption, lottery, legacy engagement view.
+	strict := v1.Group("/game")
+	strict.Use(gin.HandlerFunc(jwtAuth))
+	strict.Use(middleware.BackendModeUserGuard(settingService))
+	strict.Use(panelRateLimiter.Global())
+	strict.Use(gin.HandlerFunc(auditLog))
+	strict.Use(panelRateLimiter.Heavy())
+	{
+		strict.GET("/points/:action", h.Game.Points)
+		strict.POST("/points/:action", h.Game.Points)
+		strict.POST("/points/redeem", h.Game.RedeemPoints)
+		strict.GET("/lottery/state", h.Game.LotteryState)
+		strict.POST("/lottery/draw", h.Game.LotteryDraw)
+		strict.GET("/lottery/history", h.Game.LotteryHistory)
+		strict.GET("/lottery/winners", h.Game.LotteryWinners)
+		strict.GET("/engagement", h.Game.Engagement)
+	}
+}

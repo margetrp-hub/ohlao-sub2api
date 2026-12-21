@@ -25,22 +25,6 @@ func RegisterUserRoutes(
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
 	{
-		if h.Game != nil {
-			game := authenticated.Group("/game")
-			game.Use(panelRateLimiter.Heavy())
-			game.GET("/ranking", h.Game.Ranking)
-			game.GET("/points/:action", h.Game.Points)
-			game.POST("/points/:action", h.Game.Points)
-			game.GET("/lottery/state", h.Game.LotteryState)
-			game.POST("/lottery/draw", h.Game.LotteryDraw)
-			game.GET("/lottery/history", h.Game.LotteryHistory)
-			game.GET("/lottery/winners", h.Game.LotteryWinners)
-			game.GET("/engagement", h.Game.Engagement)
-			game.POST("/engagement/practice", h.Game.SubmitPracticeScore)
-			game.POST("/engagement/boss-egg", h.Game.ClaimBossEgg)
-			game.POST("/engagement/kudos", h.Game.SendKudos)
-			game.POST("/points/redeem", h.Game.RedeemPoints)
-		}
 		if h.Ticket != nil {
 			tickets := authenticated.Group("/tickets")
 			{

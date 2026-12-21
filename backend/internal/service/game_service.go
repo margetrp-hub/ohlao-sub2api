@@ -14,25 +14,31 @@ import (
 // GameRow is deliberately narrower than the administrator usage projection.
 // Email, prices, keys, balances and upstream identities never leave this boundary.
 type GameRow struct {
-	Rank     *int   `json:"rank"`
-	UserID   int64  `json:"user_id"`
-	Name     string `json:"name"`
-	Tokens   int64  `json:"tokens"`
-	Requests int64  `json:"requests"`
-	Mode     string `json:"mode"`
-	Listed   bool   `json:"listed"`
-	InTop    bool   `json:"in_top"`
+	Rank                *int   `json:"rank"`
+	UserID              int64  `json:"user_id"`
+	Name                string `json:"name"`
+	Tokens              int64  `json:"tokens"`
+	Requests            int64  `json:"requests"`
+	Mode                string `json:"mode"`
+	Listed              bool   `json:"listed"`
+	InTop               bool   `json:"in_top"`
+	TopModel            string `json:"top_model,omitempty"`
+	FavoriteVIPID       string `json:"favorite_vip_id,omitempty"`
+	FavoriteModelFamily string `json:"favorite_model_family,omitempty"`
 }
 
 type GameSnapshot struct {
-	Source               string    `json:"source"`
-	Period               string    `json:"period"`
-	GeneratedAt          time.Time `json:"generated_at"`
-	TotalTokens          int64     `json:"total_tokens"`
-	ActiveTopUsers       int       `json:"active_top_users"`
-	Top10ThresholdTokens int64     `json:"top10_threshold_tokens"`
-	Users                []GameRow `json:"users"`
-	CurrentUser          GameRow   `json:"current_user"`
+	Source                string    `json:"source"`
+	Period                string    `json:"period"`
+	GeneratedAt           time.Time `json:"generated_at"`
+	TotalTokens           int64     `json:"total_tokens"`
+	ActiveTopUsers        int       `json:"active_top_users"`
+	Top10ThresholdTokens  int64     `json:"top10_threshold_tokens"`
+	StationTopModel       string    `json:"station_top_model,omitempty"`
+	StationFavoriteVIPID  string    `json:"station_favorite_vip_id,omitempty"`
+	StationFavoriteFamily string    `json:"station_favorite_family,omitempty"`
+	Users                 []GameRow `json:"users"`
+	CurrentUser           GameRow   `json:"current_user"`
 }
 
 type gameUsageReader interface {
@@ -212,6 +218,12 @@ func (s *GameService) boardForSite(ctx context.Context, period string, subsiteID
 		users[row.UserID] = user
 	}
 	result := GameSnapshot{Source: "sub2api", Period: period, GeneratedAt: now, TotalTokens: totalTokens, Users: make([]GameRow, 0, len(users))}
+	if topModel := s.queryTopModel(ctx, 0, subsiteID, start, now); topModel != "" {
+		vipID, family := MapModelToSquadVIP(topModel)
+		result.StationTopModel = topModel
+		result.StationFavoriteVIPID = vipID
+		result.StationFavoriteFamily = family
+	}
 	for _, user := range users {
 		if user.Tokens > 0 {
 			result.Users = append(result.Users, user)
@@ -250,20 +262,30 @@ func (s *GameService) SnapshotForSite(ctx context.Context, userID int64, subsite
 	}
 	// Copy before tailoring: a user's current row must never enter the shared cache.
 	result.Users = append([]GameRow{}, result.Users...)
-	result.CurrentUser = GameRow{UserID: userID, Name: gameName("", userID), Mode: "sleep"}
-	for _, row := range result.Users {
-		if row.UserID == userID {
-			result.CurrentUser = row
-			break
+	if userID > 0 {
+		result.CurrentUser = GameRow{UserID: userID, Name: gameName("", userID), Mode: "sleep"}
+		for _, row := range result.Users {
+			if row.UserID == userID {
+				result.CurrentUser = row
+				break
+			}
 		}
-	}
-	if !result.CurrentUser.Listed {
 		start, _ := gameRange(result.Period, result.GeneratedAt)
-		stats, err := s.usage.GetStatsByUser(ctx, userID, start, result.GeneratedAt)
-		if err != nil {
-			return GameSnapshot{}, err
+		if !result.CurrentUser.Listed {
+			stats, err := s.usage.GetStatsByUser(ctx, userID, start, result.GeneratedAt)
+			if err != nil {
+				return GameSnapshot{}, err
+			}
+			result.CurrentUser.Tokens, result.CurrentUser.Requests = stats.TotalTokens, stats.TotalRequests
 		}
-		result.CurrentUser.Tokens, result.CurrentUser.Requests = stats.TotalTokens, stats.TotalRequests
+		if topModel := s.queryTopModel(ctx, userID, subsiteID, start, result.GeneratedAt); topModel != "" {
+			vipID, family := MapModelToSquadVIP(topModel)
+			result.CurrentUser.TopModel = topModel
+			result.CurrentUser.FavoriteVIPID = vipID
+			result.CurrentUser.FavoriteModelFamily = family
+		}
+	} else {
+		result.CurrentUser = GameRow{Mode: "sleep"}
 	}
 	if limit < len(result.Users) {
 		result.Users = result.Users[:limit]
@@ -281,4 +303,60 @@ func (s *GameService) SnapshotForSite(ctx context.Context, userID int64, subsite
 		}
 	}
 	return result, nil
+}
+
+// WeeklyTotalTokens returns authoritative station-wide weekly tokens from the cached board.
+func (s *GameService) WeeklyTotalTokens(ctx context.Context, subsiteID *int64) int64 {
+	if s == nil {
+		return 0
+	}
+	board, err := s.boardForSite(ctx, "week", subsiteID)
+	if err != nil {
+		return 0
+	}
+	return board.TotalTokens
+}
+
+func (s *GameService) queryTopModel(ctx context.Context, userID int64, subsiteID *int64, start, end time.Time) string {
+	if s == nil || s.usage == nil || s.usage.entClient == nil {
+		return ""
+	}
+	var q string
+	var args []any
+	switch {
+	case userID > 0:
+		q = `
+			SELECT u.model
+			FROM usage_logs u
+			WHERE u.user_id = $1 AND u.created_at >= $2 AND u.created_at < $3 AND u.model <> ''
+			GROUP BY u.model
+			ORDER BY COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) DESC
+			LIMIT 1`
+		args = []any{userID, start, end}
+	case subsiteID != nil && *subsiteID > 0:
+		q = `
+			SELECT u.model
+			FROM usage_logs u
+			JOIN users us ON us.id = u.user_id
+			WHERE us.subsite_id = $1 AND us.deleted_at IS NULL
+			  AND u.created_at >= $2 AND u.created_at < $3 AND u.model <> ''
+			GROUP BY u.model
+			ORDER BY COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) DESC
+			LIMIT 1`
+		args = []any{*subsiteID, start, end}
+	default:
+		q = `
+			SELECT u.model
+			FROM usage_logs u
+			WHERE u.created_at >= $1 AND u.created_at < $2 AND u.model <> ''
+			GROUP BY u.model
+			ORDER BY COALESCE(SUM(u.input_tokens + u.output_tokens + u.cache_creation_tokens + u.cache_read_tokens), 0) DESC
+			LIMIT 1`
+		args = []any{start, end}
+	}
+	var model string
+	if err := pointsOne(ctx, s.usage.entClient, q, args, &model); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(model)
 }

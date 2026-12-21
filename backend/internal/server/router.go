@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"log"
+	"log/slog"
 	"sync/atomic"
 	"time"
 
@@ -173,6 +174,18 @@ func registerRoutes(
 	// 注册各模块路由
 	routes.RegisterAuthRoutes(v1, h, jwtAuth, auditLog, redisClient, settingService, panelRateLimiter)
 	routes.RegisterUserRoutes(v1, h, jwtAuth, auditLog, settingService, panelRateLimiter)
+	routes.RegisterGameRoutes(v1, h, jwtAuth, optionalJWTAuth, auditLog, settingService, panelRateLimiter)
+	if usageService != nil {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if count, err := usageService.BootstrapBunkerImportFromEnv(ctx); err != nil {
+				slog.Warn("bunker legacy engagement bootstrap import failed", "error", err)
+			} else if count > 0 {
+				slog.Info("bunker legacy engagement snapshot imported into postgres", "profiles", count)
+			}
+		}()
+	}
 	v1.POST("/integrations/points-bridge", handler.PointsBridgeAuth(), h.Usage.PointsBridge)
 	routes.RegisterModelPlazaRoutes(v1, h, optionalJWTAuth, settingService, panelRateLimiter)
 	routes.RegisterAdminRoutes(v1, h, adminAuth, auditLog, stepUpAuth, settingService, panelRateLimiter)
