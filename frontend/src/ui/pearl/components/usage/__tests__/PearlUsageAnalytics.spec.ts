@@ -269,6 +269,41 @@ describe('Pearl usage analytics real accounting', () => {
     expect(wrapper.find('.pearl-breakdown-content').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('stale@example.test')
   })
+
+  it('formats hovered ring amounts compactly while adapting trend SVG height to wide containers', async () => {
+    const callbacks: ResizeObserverCallback[] = []
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) { callbacks.push(cb) }
+      observe() {}
+      disconnect() {}
+    }
+    const prevRO = globalThis.ResizeObserver
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver
+    try {
+      const wrapper = mount(PearlUsageCharts, {
+        props: {
+          ...chartProps,
+          separatePanels: true,
+          modelStats: [{ ...model, model: 'gemini-4-carbon-high', actual_cost: 14.264159 }],
+        },
+      })
+      await flushPromises()
+      const ring = wrapper.findComponent(UiKineticRing)
+      expect(ring.props('centerValue')).toBe('$14.26')
+      const formatValue = ring.props('formatValue') as (v: number) => string
+      expect(formatValue(14.264159)).toBe('$14.26')
+      expect(wrapper.get('.distribution-amount').text()).toBe('$14.264159')
+
+      callbacks.at(-1)?.([{ contentRect: { width: 820 } } as ResizeObserverEntry], {} as ResizeObserver)
+      await flushPromises()
+      const height = wrapper.findComponent(UiTrendChart).props('height') as number
+      expect(height).toBeGreaterThanOrEqual(100)
+      expect((820 * height) / 560).toBeLessThanOrEqual(184)
+      expect(wrapper.get('.analytics-canvas').attributes('style')).toContain('--trend-axis-font:')
+    } finally {
+      globalThis.ResizeObserver = prevRO
+    }
+  })
 })
 
 describe('Pearl analytics carousel', () => {
