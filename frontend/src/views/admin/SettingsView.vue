@@ -43,7 +43,13 @@
                     t(`admin.settings.tabs.${tab.key}`)
                   }}</span>
                   <span
-                    v-if="dirtyIndependentCountByTab[tab.key]"
+                    v-if="isQuickSearching && quickSearchCountByTab[tab.key]"
+                    class="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-100 px-1 text-[10px] font-semibold text-primary-700 dark:bg-primary-900/50 dark:text-primary-200"
+                  >
+                    {{ quickSearchCountByTab[tab.key] }}
+                  </span>
+                  <span
+                    v-else-if="dirtyIndependentCountByTab[tab.key]"
                     class="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-100 px-1 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"
                     :title="t('admin.settings.independentDirtyNotice', { count: dirtyIndependentCountByTab[tab.key] })"
                   >
@@ -100,12 +106,12 @@
             </div>
           </div>
           <div
-            v-if="quickSearchQuery.trim() && quickSearchMatches.length > 0"
+            v-if="isQuickSearching && quickSearchMatches.length > 0"
             class="mt-2.5 flex flex-wrap items-center gap-1.5"
             data-testid="settings-quick-search-results"
           >
             <button
-              v-for="(match, idx) in quickSearchMatches.slice(0, 10)"
+              v-for="(match, idx) in quickSearchMatches.slice(0, 16)"
               :key="`${match.tab}-${idx}-${match.title}`"
               type="button"
               class="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50/70 px-2.5 py-1 text-xs font-medium text-primary-700 transition-colors hover:bg-primary-100 dark:border-primary-800/70 dark:bg-primary-900/25 dark:text-primary-200 dark:hover:bg-primary-900/45"
@@ -118,8 +124,21 @@
           </div>
         </div>
 
+        <div
+          v-if="isQuickSearching && quickSearchMatches.length === 0"
+          data-testid="settings-quick-search-empty-card"
+          class="card flex flex-col items-center justify-center gap-3 p-10 text-center"
+        >
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            {{ t("admin.settings.quickSearchNoResults") }}
+          </p>
+          <button type="button" class="btn btn-secondary btn-sm" @click="quickSearchQuery = ''">
+            {{ t("admin.settings.quickSearchClear") }}
+          </button>
+        </div>
+
         <!-- Tab: Security — Admin API Key -->
-        <div v-show="activeTab === 'security'" data-settings-tab="security" class="space-y-6">
+        <div v-show="isSettingTabVisible('security')" data-settings-tab="security" class="space-y-6">
           <AdminAccessKeysSettings />
           <!-- Existing legacy keys can be rotated or deleted, never created. -->
           <details v-if="adminApiKeyExists" class="card" data-testid="legacy-admin-key">
@@ -236,7 +255,7 @@
         <!-- /Tab: Security — Admin API Key -->
 
         <!-- Tab: Gateway -->
-        <div v-show="activeTab === 'gateway'" data-settings-tab="gateway" class="space-y-6">
+        <div v-show="isSettingTabVisible('gateway')" data-settings-tab="gateway" class="space-y-6">
           <!-- Overload Cooldown (529) Settings -->
           <div
             id="settings-card-overload-cooldown"
@@ -1581,7 +1600,7 @@
         <!-- /Tab: Gateway -->
 
         <!-- Tab: Security — Registration, Turnstile, LinuxDo -->
-        <div v-show="activeTab === 'security'" data-settings-tab="security" class="space-y-6">
+        <div v-show="isSettingTabVisible('security')" data-settings-tab="security" class="space-y-6">
           <!-- Registration Settings -->
           <div class="card">
             <div
@@ -4013,8 +4032,25 @@
         <!-- /Tab: Security — Registration, Turnstile, LinuxDo, OIDC -->
 
         <!-- Tab: Users -->
-        <div v-show="activeTab === 'users'" data-settings-tab="users" class="space-y-6">
+        <div v-show="isSettingTabVisible('users')" data-settings-tab="users" class="space-y-6">
           <PearlMembershipSettings v-if="activeTab === 'users'" />
+          <div
+            v-else
+            class="card flex items-center justify-between gap-4 px-6 py-4"
+            data-settings-lazy-card="users"
+          >
+            <div>
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ localText("会员等级与专属权益", "Membership Tiers & Perks") }}
+              </h2>
+              <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                {{ localText("配置会员等级门槛、充值累进、消费倍率折扣与专属徽章（VIP / 钻石 / 皇冠）", "Configure membership levels, recharge thresholds, and rate discounts") }}
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm shrink-0" @click="selectSettingsTab('users', true)">
+              {{ localText("展开配置", "Open") }}
+            </button>
+          </div>
           <!-- Default Settings -->
           <div class="card">
             <div
@@ -4630,7 +4666,7 @@
         <!-- /Tab: Users -->
 
         <!-- Tab: Gateway — Claude Code, Scheduling -->
-        <div v-show="activeTab === 'gateway'" data-settings-tab="gateway" class="space-y-6">
+        <div v-show="isSettingTabVisible('gateway')" data-settings-tab="gateway" class="space-y-6">
           <!-- Claude Code Settings -->
           <div class="card">
             <div
@@ -6667,7 +6703,7 @@
         <!-- /Tab: Gateway — Claude Code, Scheduling -->
 
         <!-- Tab: General -->
-        <div v-show="activeTab === 'general'" data-settings-tab="general" class="space-y-6">
+        <div v-show="isSettingTabVisible('general')" data-settings-tab="general" class="space-y-6">
           <!-- Site Settings -->
           <div class="card">
             <div
@@ -7241,7 +7277,7 @@
 	        <!-- /Tab: General -->
 
 	        <!-- Tab: Login Agreement -->
-	        <div v-show="activeTab === 'agreement'" data-settings-tab="agreement" class="space-y-6">
+	        <div v-show="isSettingTabVisible('agreement')" data-settings-tab="agreement" class="space-y-6">
 	          <div class="card">
 	            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
 	              <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -7443,7 +7479,7 @@
         <!-- /Tab: Login Agreement -->
 
 	        <!-- Tab: Features (功能开关) -->
-        <div v-show="activeTab === 'features'" data-settings-tab="features" class="space-y-6">
+        <div v-show="isSettingTabVisible('features')" data-settings-tab="features" class="space-y-6">
 
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -7708,6 +7744,23 @@
         </div>
 
         <StudioGameLotterySettingsCard v-if="activeTab === 'features'" />
+        <div
+          v-else
+          class="card flex items-center justify-between gap-4 px-6 py-4"
+          data-settings-lazy-card="features"
+        >
+          <div>
+            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+              {{ localText("AI 创作台与好乐码抽奖配置", "Studio & Haolema Lottery Settings") }}
+            </h2>
+            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+              {{ localText("配置积分扭蛋机、转盘抽奖概率、奖池与游戏互动参数", "Configure points capsule lottery, wheel odds, and game parameters") }}
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm shrink-0" @click="selectSettingsTab('features', true)">
+            {{ localText("展开配置", "Open") }}
+          </button>
+        </div>
 
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -8364,7 +8417,7 @@
 
         <!-- Tab: Email -->
         <!-- Tab: Payment -->
-        <div v-show="activeTab === 'payment'" data-settings-tab="payment" class="space-y-6">
+        <div v-show="isSettingTabVisible('payment')" data-settings-tab="payment" class="space-y-6">
           <!-- Payment System Settings -->
           <div class="card">
             <div
@@ -8923,7 +8976,7 @@
           />
         </div>
 
-        <div v-show="activeTab === 'email'" data-settings-tab="email" class="space-y-6">
+        <div v-show="isSettingTabVisible('email')" data-settings-tab="email" class="space-y-6">
           <!-- Email disabled hint - show when email_verify_enabled is off -->
           <div v-if="!form.email_verify_enabled" class="card">
             <div class="p-6">
@@ -9347,8 +9400,25 @@
         <!-- /Tab: Email -->
 
         <!-- Tab: Backup -->
-        <div v-if="backupTabMounted" v-show="activeTab === 'backup'">
-          <BackupSettings />
+        <div v-show="isSettingTabVisible('backup')" data-settings-tab="backup" class="space-y-6">
+          <BackupSettings v-if="backupTabMounted" />
+          <div
+            v-else
+            class="card flex items-center justify-between gap-4 px-6 py-4"
+            data-settings-lazy-card="backup"
+          >
+            <div>
+              <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+                {{ localText("数据备份与归档恢复", "Database Backup & S3 Archive") }}
+              </h2>
+              <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                {{ localText("配置定时备份、S3 / R2 远程对象存储、日志归档与备份恢复", "Configure scheduled database backups, S3/R2 storage, and archive restore") }}
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm shrink-0" @click="selectSettingsTab('backup', true)">
+              {{ localText("展开配置", "Open") }}
+            </button>
+          </div>
         </div>
 
         <!-- Save dock — sticky so long tabs never require scrolling to the end -->
@@ -9447,7 +9517,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, defineAsyncComponent, nextTick, onMounted, watch } from "vue";
+import { ref, reactive, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, watch } from "vue";
 import { useWorkspaceHeaderSlot } from "@/ui/pearl/workspaceHeader";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
@@ -9630,13 +9700,24 @@ const settingsTabKeyboardActions = {
   End: "last",
 } as const;
 
-function selectSettingsTab(tab: SettingsTab): void {
+function selectSettingsTab(tab: SettingsTab, preserveSearch = false): void {
+  if (!preserveSearch && quickSearchQuery.value.trim() && !quickSearchMatchingTabs.value.has(tab)) {
+    quickSearchQuery.value = "";
+  }
   activeTab.value = tab;
   if (tab === "backup") {
     backupTabMounted.value = true;
   }
   if (route && router && route.query?.tab !== tab) {
     void router.replace({ query: { ...route.query, tab } });
+  }
+  if (preserveSearch || quickSearchQuery.value.trim()) {
+    const firstInTab = quickSearchMatches.value.find((m) => m.tab === tab);
+    if (firstInTab) {
+      void nextTick(() => {
+        firstInTab.element.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      });
+    }
   }
 }
 
@@ -9975,6 +10056,43 @@ interface QuickSearchMatch {
 const settingsFormRef = ref<HTMLFormElement | null>(null);
 const quickSearchQuery = ref("");
 const quickSearchMatches = ref<QuickSearchMatch[]>([]);
+const isQuickSearching = computed(() => quickSearchQuery.value.trim().length > 0);
+const quickSearchMatchingTabs = computed(() => {
+  const set = new Set<SettingsTab>();
+  for (const item of quickSearchMatches.value) {
+    set.add(item.tab);
+  }
+  return set;
+});
+const quickSearchCountByTab = computed<Partial<Record<SettingsTab, number>>>(() => {
+  const counts: Partial<Record<SettingsTab, number>> = {};
+  for (const item of quickSearchMatches.value) {
+    counts[item.tab] = (counts[item.tab] || 0) + 1;
+  }
+  return counts;
+});
+
+function isSettingTabVisible(tab: SettingsTab): boolean {
+  if (!isQuickSearching.value) {
+    return activeTab.value === tab;
+  }
+  return quickSearchMatchingTabs.value.has(tab);
+}
+
+function collectSearchableCardText(card: HTMLElement): string {
+  const chunks: string[] = [card.textContent || ""];
+  const fields = card.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+    "input, textarea, select",
+  );
+  fields.forEach((field) => {
+    if ("placeholder" in field && field.placeholder) chunks.push(field.placeholder);
+    const aria = field.getAttribute("aria-label");
+    if (aria) chunks.push(aria);
+    if (field instanceof HTMLInputElement && field.type === "password") return;
+    if (field.value) chunks.push(field.value);
+  });
+  return chunks.join(" ").toLowerCase();
+}
 
 function applyQuickSearchFilter(autoSwitchTab = false): void {
   const root = settingsFormRef.value;
@@ -9989,9 +10107,15 @@ function applyQuickSearchFilter(autoSwitchTab = false): void {
   containers.forEach((container) => {
     const tab = container.getAttribute("data-settings-tab") as SettingsTab | null;
     if (!tab) return;
-    const cards = Array.from(container.querySelectorAll<HTMLElement>(".card")).filter(
-      (card) => !card.parentElement?.closest(".card"),
+    const directBlocks = Array.from(container.children).filter(
+      (child): child is HTMLElement => child instanceof HTMLElement,
     );
+    const cards =
+      directBlocks.length > 0
+        ? directBlocks
+        : Array.from(container.querySelectorAll<HTMLElement>(".card")).filter(
+            (card) => !card.parentElement?.closest(".card"),
+          );
     cards.forEach((card) => {
       if (tokens.length === 0) {
         card.classList.remove(
@@ -10000,13 +10124,13 @@ function applyQuickSearchFilter(autoSwitchTab = false): void {
         );
         return;
       }
-      const text = (card.textContent || "").toLowerCase();
+      const text = collectSearchableCardText(card);
       const matched = tokens.every((token) => text.includes(token));
       card.classList.toggle("settings-card-search-hidden", !matched);
       card.classList.toggle("settings-card-search-match", matched);
       if (matched) {
-        const headingEl = card.querySelector<HTMLElement>("h2, h3, summary");
-        const title = (headingEl?.textContent || tab).trim();
+        const headingEl = card.querySelector<HTMLElement>("h2, h3, summary, h4");
+        const title = (headingEl?.textContent || t(`admin.settings.tabs.${tab}`)).trim();
         matches.push({ tab, title, element: card });
       }
     });
@@ -10017,21 +10141,52 @@ function applyQuickSearchFilter(autoSwitchTab = false): void {
     matches.length > 0 &&
     !matches.some((item) => item.tab === activeTab.value)
   ) {
-    selectSettingsTab(matches[0].tab);
+    selectSettingsTab(matches[0].tab, true);
   }
 }
 
 function jumpToSearchMatch(match: QuickSearchMatch): void {
-  selectSettingsTab(match.tab);
+  selectSettingsTab(match.tab, true);
   void nextTick(() => {
     match.element.scrollIntoView?.({ behavior: "smooth", block: "center" });
   });
 }
 
-watch(quickSearchQuery, () => {
+let searchMutationObserver: MutationObserver | null = null;
+let searchMutationRaf: number | null = null;
+function syncSearchMutationObserver(active: boolean): void {
+  if (searchMutationObserver) {
+    searchMutationObserver.disconnect();
+    searchMutationObserver = null;
+  }
+  if (searchMutationRaf !== null && typeof window !== "undefined") {
+    window.cancelAnimationFrame(searchMutationRaf);
+    searchMutationRaf = null;
+  }
+  if (!active || typeof MutationObserver === "undefined" || !settingsFormRef.value) {
+    return;
+  }
+  searchMutationObserver = new MutationObserver(() => {
+    if (!isQuickSearching.value || searchMutationRaf !== null) return;
+    searchMutationRaf = window.requestAnimationFrame(() => {
+      searchMutationRaf = null;
+      if (isQuickSearching.value) {
+        applyQuickSearchFilter(false);
+      }
+    });
+  });
+  searchMutationObserver.observe(settingsFormRef.value, { childList: true, subtree: true });
+}
+
+watch(quickSearchQuery, (val) => {
   void nextTick(() => {
     applyQuickSearchFilter(true);
+    syncSearchMutationObserver(Boolean(val.trim()));
   });
+});
+
+onBeforeUnmount(() => {
+  syncSearchMutationObserver(false);
 });
 
 watch(loading, (isLoading) => {
@@ -14241,8 +14396,12 @@ watch(
   display: none !important;
 }
 
+:root .pearl-settings .settings-card-search-match,
 .settings-card-search-match {
-  box-shadow: 0 0 0 2px rgb(99 102 241 / 0.45);
+  border-color: var(--accent, rgb(99 102 241)) !important;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent, rgb(99 102 241)) 32%, transparent),
+    var(--panel-shadow, none) !important;
 }
 /* Dark-mode overrides for the settings tabs shell. Kept in an UNSCOPED block
    because Vue's scoped-CSS compiler was dropping the `:global(.dark) ...`

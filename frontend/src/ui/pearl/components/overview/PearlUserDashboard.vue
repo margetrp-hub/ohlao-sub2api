@@ -115,10 +115,10 @@
         <section class="account-card quick-ecosystem-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ isZh ? '快捷入口' : 'Quick Links' }}</h2><Compass :size="15" /></div>
           <nav class="ecosystem-links">
-            <RouterLink v-if="gameEnabled" to="/activities/game" class="ecosystem-link"><span>{{ isZh ? '深夜网吧 · 幸运转盘' : 'Netbar · Lucky Wheel' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink v-if="gameEnabled" to="/activities/game" class="ecosystem-link"><span>{{ isZh ? '游戏中心' : 'Game Center' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink v-if="studioEnabled" to="/studio" class="ecosystem-link"><span>{{ isZh ? 'AI 创作工坊' : 'AI Studio' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/profile" class="ecosystem-link"><span>{{ isZh ? '会员等级' : 'Membership Tier' }}</span><ArrowUpRight :size="13" /></RouterLink>
-            <RouterLink to="/activities/checkin" class="ecosystem-link"><span>{{ isZh ? '每日签到与积分' : 'Daily Check-in & Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink to="/activities/checkin" class="ecosystem-link"><span>{{ isZh ? '签到积分' : 'Check-In Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/redeem" class="ecosystem-link"><span>{{ isZh ? '兑换码 / 卡密激活' : 'Redeem Code' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/docs" class="ecosystem-link"><span>{{ isZh ? '接入指南与 SDK 示例' : 'API Docs & SDKs' }}</span><ArrowUpRight :size="13" /></RouterLink>
           </nav>

@@ -7,13 +7,13 @@
       <section class="pearl-kpi-strip" :aria-label="isZh ? '订单概览' : 'Order summary'">
         <div class="pearl-kpi-card">
           <span>{{ isZh ? '历史订单总数' : 'Total Orders' }}</span>
-          <strong>{{ pagination.total }}</strong>
+          <strong>{{ orderSummary.totalCount }}</strong>
           <small>{{ isZh ? `本页展示 ${filteredOrders.length} 笔` : `Showing ${filteredOrders.length} on page` }}</small>
         </div>
-        <div class="pearl-kpi-card is-success">
-          <span>{{ isZh ? '本页已完成金额' : 'Completed (Page)' }}</span>
+        <div class="pearl-kpi-card is-success" data-testid="orders-kpi-completed">
+          <span>{{ isZh ? '累计已完成金额' : 'Total Completed' }}</span>
           <strong>${{ orderSummary.completedAmount.toFixed(2) }}</strong>
-          <small>{{ isZh ? `${orderSummary.completedCount} 笔已完成` : `${orderSummary.completedCount} completed` }}</small>
+          <small>{{ isZh ? `共 ${orderSummary.completedCount} 笔已完成` : `${orderSummary.completedCount} completed total` }}</small>
         </div>
         <div class="pearl-kpi-card" :class="orderSummary.pendingCount > 0 ? 'is-warning' : ''">
           <span>{{ isZh ? '待支付 / 处理中' : 'Pending / Active' }}</span>
@@ -204,7 +204,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 import { useAppStore } from '@/stores'
-import { paymentAPI, type UserRefundableSummary } from '@/api/payment'
+import { paymentAPI, type UserOrderSummary, type UserRefundableSummary } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { PaymentOrder } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -236,7 +236,17 @@ const filteredOrders = computed(() => {
     || String(o.status || '').toLowerCase().includes(q),
   )
 })
+const serverOrderSummary = ref<UserOrderSummary | null>(null)
 const orderSummary = computed(() => {
+  if (serverOrderSummary.value) {
+    return {
+      totalCount: serverOrderSummary.value.total_count ?? pagination.total,
+      completedCount: serverOrderSummary.value.completed_count ?? 0,
+      completedAmount: Number(serverOrderSummary.value.completed_amount) || 0,
+      pendingCount: serverOrderSummary.value.pending_count ?? 0,
+      refundCount: serverOrderSummary.value.refund_count ?? 0,
+    }
+  }
   let completedCount = 0
   let completedAmount = 0
   let pendingCount = 0
@@ -245,13 +255,16 @@ const orderSummary = computed(() => {
     if (o.status === 'COMPLETED') {
       completedCount += 1
       completedAmount += Number(o.amount) || 0
+    } else if (o.status === 'PARTIALLY_REFUNDED') {
+      completedCount += 1
+      completedAmount += Math.max(0, (Number(o.amount) || 0) - (Number(o.refund_amount) || 0))
     } else if (['PENDING', 'PAID', 'RECHARGING'].includes(o.status)) {
       pendingCount += 1
     } else if (o.status.includes('REFUND')) {
       refundCount += 1
     }
   }
-  return { completedCount, completedAmount, pendingCount, refundCount }
+  return { totalCount: pagination.total, completedCount, completedAmount, pendingCount, refundCount }
 })
 const refundEligibleProviders = ref<Set<string>>(new Set())
 const currentFilter = ref('')
@@ -298,6 +311,9 @@ async function fetchOrders() {
     if (request !== latestRequest) return
     orders.value = res.data.items || []
     pagination.total = res.data.total || 0
+    if (res.data.summary) {
+      serverOrderSummary.value = res.data.summary
+    }
   } catch (err: unknown) {
     if (request !== latestRequest) return
     loadError.value = extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))

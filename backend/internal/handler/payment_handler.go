@@ -401,7 +401,24 @@ func (h *PaymentHandler) GetMyOrders(c *gin.Context) {
 		return
 	}
 	metaMap := h.loadOrderRefundMetaMap(c.Request.Context(), orders)
-	response.Paginated(c, sanitizePaymentOrdersForResponseWithMeta(orders, metaMap), int64(total), page, pageSize)
+	summary, summaryErr := h.paymentService.GetUserOrderSummary(c.Request.Context(), subject.UserID)
+	if summaryErr != nil {
+		summary = nil
+	}
+	pages := 1
+	if pageSize > 0 {
+		if p := (total + pageSize - 1) / pageSize; p > 1 {
+			pages = p
+		}
+	}
+	response.Success(c, gin.H{
+		"items":     sanitizePaymentOrdersForResponseWithMeta(orders, metaMap),
+		"total":     int64(total),
+		"page":      page,
+		"page_size": pageSize,
+		"pages":     pages,
+		"summary":   summary,
+	})
 }
 
 // GetOrder returns a single order for the authenticated user.

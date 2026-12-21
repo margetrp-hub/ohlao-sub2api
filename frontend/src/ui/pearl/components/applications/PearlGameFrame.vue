@@ -153,11 +153,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section :class="embedded ? 'activity-game-frame' : 'game-frame'" aria-label="活动中心">
+  <section :class="embedded ? 'activity-game-frame' : 'game-frame'" aria-label="游戏中心">
     <iframe
       ref="frame"
       :src="frameSrc"
-      title="活动中心"
+      title="游戏中心"
       sandbox="allow-scripts allow-same-origin allow-forms"
       referrerpolicy="no-referrer"
       allow="clipboard-write"

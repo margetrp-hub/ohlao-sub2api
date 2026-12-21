@@ -32,6 +32,18 @@ export interface UserRefundableSummary {
   is_subsite_user: boolean
 }
 
+export interface UserOrderSummary {
+  total_count: number
+  completed_count: number
+  completed_amount: number
+  pending_count: number
+  refund_count: number
+}
+
+export interface MyOrdersResponse extends BasePaginationResponse<PaymentOrder> {
+  summary?: UserOrderSummary | null
+}
+
 export const paymentAPI = {
   /** Get payment configuration (enabled types, limits, etc.) */
   getConfig() {
@@ -60,7 +72,7 @@ export const paymentAPI = {
 
   /** Get current user's orders */
   getMyOrders(params?: { page?: number; page_size?: number; status?: string }) {
-    return apiClient.get<BasePaginationResponse<PaymentOrder>>('/payment/orders/my', { params })
+    return apiClient.get<MyOrdersResponse>('/payment/orders/my', { params })
   },
 
   /** Get a specific order by ID */

@@ -96,25 +96,38 @@ describe('workspace destinations', () => {
 })
 
 describe('Pearl sidebar composition', () => {
-  it('merges daily check-in, haolema and customer cashback entries into Activity Center', () => {
-    const entries = [item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录'), item('/activities/game', '薅乐马中心'), item('/activities/checkin', '每日签到')]
+  it('merges check-in points and cashback into Activity Center while keeping Game Center as a top-level sidebar item', () => {
+    const entries = [item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录'), item('/activities/game', '游戏中心'), item('/activities/checkin', '签到积分')]
     const groups = pearlNavigationGroups(entries, false)
-    expect(groups).toEqual([{
-      id: 'activities-menu',
-      label: '活动中心',
-      items: [item('/activities/checkin', '每日签到'), item('/activities/game', '薅乐马中心'), item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录')],
-    }])
+    expect(groups).toEqual([
+      {
+        id: 'activities-menu',
+        label: '活动中心',
+        items: [item('/activities/checkin', '签到积分'), item('/affiliate', '邀请返现'), item('/affiliate/rebates', '返现记录')],
+      },
+      {
+        id: 'game-center',
+        items: [item('/activities/game', '游戏中心')],
+      },
+    ])
     expect(activeWorkspaceItem(entries, '/affiliate/rebates')?.path).toBe('/affiliate/rebates')
 
-    // When unified /activities entry is present, collapse sub-entries into one single top-level link.
+    // When unified /activities entry is present, collapse check-in/affiliate under Activity Center and keep Game Center standalone.
     const unifiedEntries = [item('/activities', '活动中心'), ...entries]
     const unifiedGroups = pearlNavigationGroups(unifiedEntries, false)
-    expect(unifiedGroups).toEqual([{
-      id: 'activities',
-      items: [item('/activities', '活动中心')],
-    }])
+    expect(unifiedGroups).toEqual([
+      {
+        id: 'activities',
+        items: [item('/activities', '活动中心')],
+      },
+      {
+        id: 'game-center',
+        items: [item('/activities/game', '游戏中心')],
+      },
+    ])
     const collapsedItems = unifiedGroups.flatMap(g => g.items)
-    expect(activeWorkspaceItem(collapsedItems, '/activities/game')?.path).toBe('/activities')
+    expect(activeWorkspaceItem(collapsedItems, '/activities/game')?.path).toBe('/activities/game')
+    expect(activeWorkspaceItem(collapsedItems, '/activities/haolema')?.path).toBe('/activities/game')
     expect(activeWorkspaceItem(collapsedItems, '/affiliate')?.path).toBe('/activities')
     expect(activeWorkspaceItem(collapsedItems, '/affiliate/rebates')?.path).toBe('/activities')
   })
@@ -162,7 +175,8 @@ describe('Pearl sidebar composition', () => {
     expect(groups.find(group => group.id === 'models-menu')?.label).toBe('模型中心')
     expect(groups.find(group => group.id === 'models-menu')?.items.map(entry => entry.path)).toEqual(['/model-plaza', '/available-channels', '/monitor'])
     expect(groups.find(group => group.id === 'activities-menu')?.label).toBe('活动中心')
-    expect(groups.find(group => group.id === 'activities-menu')?.items.map(entry => entry.path)).toEqual(['/activities/haolema', '/affiliate', '/affiliate/rebates'])
+    expect(groups.find(group => group.id === 'activities-menu')?.items.map(entry => entry.path)).toEqual(['/affiliate', '/affiliate/rebates'])
+    expect(groups.find(group => group.id === 'game-center')?.items.map(entry => entry.path)).toEqual(['/activities/haolema'])
     expect(groups.find(group => group.label === '订阅与订单')?.items.map(entry => entry.path)).toEqual(['/subscriptions', '/orders'])
     expect(groups.find(group => group.id === 'tickets')?.items.map(entry => entry.path)).toEqual(['/tickets'])
     expect(groups.find(group => group.id === 'subsites')?.items.map(entry => entry.path)).toEqual(['/subsite-admin', '/subsite-apply'])

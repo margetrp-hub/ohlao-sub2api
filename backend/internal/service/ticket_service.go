@@ -53,6 +53,9 @@ const (
 	TicketHandlerScopeAdmin        = "admin"
 	TicketHandlerScopeSubsiteOwner = "subsite_owner"
 
+	TicketListScopeActive  = "active"
+	TicketListScopeHistory = "history"
+
 	TicketRoleUser         = "user"
 	TicketRoleSubsiteOwner = "subsite_owner"
 	TicketRoleAdmin        = "admin"
@@ -229,12 +232,13 @@ type TicketSummary struct {
 type TicketListFilter struct {
 	UserID          int64
 	SubsiteID       int64
-	Scope           string // "", "admin", "subsite_owner", "all"
+	Scope           string // "", "all", "active", "admin", "subsite_owner", "history"
 	Status          string
 	Category        string
 	ExcludeCategory string
 	Priority        string
 	Search          string
+	UnreadOnly      bool
 	IncludeStats    bool
 	Params          pagination.PaginationParams
 }
@@ -831,6 +835,47 @@ func (s *TicketService) CountUserUnreadTickets(ctx context.Context, userID int64
 	return s.repo.CountUserUnread(ctx, userID)
 }
 
+func sanitizeTicketForUser(ticket *SupportTicket) {
+	if ticket == nil {
+		return
+	}
+	ticket.EscalatedBy = nil
+	for i := range ticket.Messages {
+		if ticket.Messages[i].SenderRole != TicketRoleUser {
+			ticket.Messages[i].SenderUserID = 0
+			ticket.Messages[i].SenderName = ""
+			ticket.Messages[i].SenderEmail = ""
+			for j := range ticket.Messages[i].Attachments {
+				ticket.Messages[i].Attachments[j].UploaderUserID = 0
+			}
+		}
+	}
+}
+
+func sanitizeTicketForSubsiteOwner(ticket *SupportTicket) {
+	if ticket == nil {
+		return
+	}
+	if len(ticket.Messages) > 0 {
+		filtered := make([]TicketMessage, 0, len(ticket.Messages))
+		for _, m := range ticket.Messages {
+			if m.IsInternalNote && m.SenderRole == TicketRoleAdmin {
+				continue
+			}
+			if m.SenderRole == TicketRoleAdmin {
+				m.SenderUserID = 0
+				m.SenderName = ""
+				m.SenderEmail = ""
+				for j := range m.Attachments {
+					m.Attachments[j].UploaderUserID = 0
+				}
+			}
+			filtered = append(filtered, m)
+		}
+		ticket.Messages = filtered
+	}
+}
+
 func (s *TicketService) GetUserTicket(ctx context.Context, userID, ticketID int64) (*SupportTicket, error) {
 	if s == nil || s.repo == nil || userID <= 0 || ticketID <= 0 {
 		return nil, ErrTicketInvalidInput
@@ -847,6 +892,7 @@ func (s *TicketService) GetUserTicket(ctx context.Context, userID, ticketID int6
 			ticket.UserUnread = false
 		}
 	}
+	sanitizeTicketForUser(ticket)
 	return ticket, nil
 }
 
@@ -915,10 +961,16 @@ func (s *TicketService) CloseAsUser(ctx context.Context, userID, ticketID int64)
 		return nil, ErrTicketForbidden
 	}
 	if ticket.Status == TicketStatusClosed {
+		sanitizeTicketForUser(ticket)
 		return ticket, nil
 	}
 	closed := TicketStatusClosed
-	return s.repo.UpdateTicketStatusOrPriority(ctx, ticketID, &closed, nil)
+	updated, err := s.repo.UpdateTicketStatusOrPriority(ctx, ticketID, &closed, nil)
+	if err != nil {
+		return nil, err
+	}
+	sanitizeTicketForUser(updated)
+	return updated, nil
 }
 
 // --- Subsite Owner Operations ---
@@ -942,8 +994,11 @@ func (s *TicketService) ListSubsiteTickets(ctx context.Context, subsiteID int64,
 	}
 	filter.UserID = 0
 	filter.SubsiteID = subsiteID
-	// Allow subsite owner to see both active subsite_owner tickets and escalated admin tickets (read-only).
-	if filter.Scope != TicketHandlerScopeAdmin && filter.Scope != TicketHandlerScopeSubsiteOwner {
+	// Allow subsite owner to see active/history queues, subsite_owner queue, and escalated admin tickets (read-only).
+	filter.Scope = strings.ToLower(strings.TrimSpace(filter.Scope))
+	switch filter.Scope {
+	case TicketHandlerScopeAdmin, TicketHandlerScopeSubsiteOwner, TicketListScopeActive, TicketListScopeHistory:
+	default:
 		filter.Scope = ""
 	}
 	filter.ExcludeCategory = TicketCategoryInvoice
@@ -962,17 +1017,8 @@ func (s *TicketService) GetSubsiteTicket(ctx context.Context, subsiteID, ticketI
 	if !isSubsiteOwnerViewableTicket(ticket, subsiteID) {
 		return nil, ErrTicketForbidden
 	}
-	// 分站站长可查看自己及系统写入的内部备注，但仍隔离主站管理员的内部备注。
-	if len(ticket.Messages) > 0 {
-		filtered := make([]TicketMessage, 0, len(ticket.Messages))
-		for _, m := range ticket.Messages {
-			if m.IsInternalNote && m.SenderRole == TicketRoleAdmin {
-				continue
-			}
-			filtered = append(filtered, m)
-		}
-		ticket.Messages = filtered
-	}
+	// 分站站长可查看自己及系统写入的内部备注，但隔离主站管理员的内部备注与管理员账号标识。
+	sanitizeTicketForSubsiteOwner(ticket)
 	if ticket.HandlerScope == TicketHandlerScopeSubsiteOwner && ticket.StaffUnread {
 		if err := s.repo.MarkTicketRead(ctx, ticketID, false, true); err == nil {
 			ticket.StaffUnread = false
@@ -1055,7 +1101,12 @@ func (s *TicketService) UpdateSubsiteTicketStatus(ctx context.Context, subsiteID
 		return nil, ErrTicketForbidden
 	}
 	norm := strings.ToLower(strings.TrimSpace(status))
-	return s.repo.UpdateTicketStatusOrPriority(ctx, ticketID, &norm, nil)
+	updated, err := s.repo.UpdateTicketStatusOrPriority(ctx, ticketID, &norm, nil)
+	if err != nil {
+		return nil, err
+	}
+	sanitizeTicketForSubsiteOwner(updated)
+	return updated, nil
 }
 
 func (s *TicketService) EscalateToAdmin(ctx context.Context, subsiteID, ownerUserID, ticketID int64, note string) (*SupportTicket, error) {
@@ -1081,6 +1132,7 @@ func (s *TicketService) EscalateToAdmin(ctx context.Context, subsiteID, ownerUse
 		return nil, err
 	}
 	s.notifyAdminsEscalatedAsync(ctx, updated.ID, updated.TicketNo, updated.Subject, cleanNote)
+	sanitizeTicketForSubsiteOwner(updated)
 	return updated, nil
 }
 
@@ -1092,6 +1144,12 @@ func (s *TicketService) ListAdminTickets(ctx context.Context, filter TicketListF
 	}
 	filter.UserID = 0
 	filter.SubsiteID = 0
+	filter.Scope = strings.ToLower(strings.TrimSpace(filter.Scope))
+	switch filter.Scope {
+	case "", "all", TicketListScopeActive, TicketHandlerScopeAdmin, TicketHandlerScopeSubsiteOwner, TicketListScopeHistory:
+	default:
+		filter.Scope = ""
+	}
 	filter.IncludeStats = true
 	return s.repo.ListTickets(ctx, filter)
 }

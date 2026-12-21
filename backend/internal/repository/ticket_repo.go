@@ -495,12 +495,25 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 		argIdx++
 	}
 	switch filter.Scope {
+	case service.TicketListScopeHistory:
+		where = append(where, fmt.Sprintf("st.status = $%d", argIdx))
+		args = append(args, service.TicketStatusClosed)
+		argIdx++
+	case service.TicketListScopeActive:
+		where = append(where, fmt.Sprintf("st.status <> $%d", argIdx))
+		args = append(args, service.TicketStatusClosed)
+		argIdx++
 	case service.TicketHandlerScopeAdmin, service.TicketHandlerScopeSubsiteOwner:
 		where = append(where, fmt.Sprintf("st.handler_scope = $%d", argIdx))
 		args = append(args, filter.Scope)
 		argIdx++
+		if filter.Status != service.TicketStatusClosed {
+			where = append(where, fmt.Sprintf("st.status <> $%d", argIdx))
+			args = append(args, service.TicketStatusClosed)
+			argIdx++
+		}
 	}
-	if filter.Status != "" {
+	if filter.Status != "" && filter.Scope != service.TicketListScopeHistory {
 		where = append(where, fmt.Sprintf("st.status = $%d", argIdx))
 		args = append(args, filter.Status)
 		argIdx++
@@ -525,6 +538,13 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 		args = append(args, "%"+kw+"%")
 		argIdx++
 	}
+	if filter.UnreadOnly {
+		if filter.SubsiteID > 0 {
+			where = append(where, "st.staff_unread = TRUE AND st.handler_scope = 'subsite_owner'")
+		} else {
+			where = append(where, "st.staff_unread = TRUE")
+		}
+	}
 
 	whereSQL := ""
 	if len(where) > 0 {
@@ -543,10 +563,10 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 	var summary *service.TicketSummary
 	if filter.IncludeStats {
 		var sum service.TicketSummary
-		statWhere := make([]string, 0, 2)
-		statArgs := make([]any, 0, 2)
+		statWhere := make([]string, 0, 4)
+		statArgs := make([]any, 0, 4)
 		sIdx := 1
-		unreadExpr := "COALESCE(SUM(CASE WHEN st.staff_unread THEN 1 ELSE 0 END), 0)"
+		unreadExpr := "COALESCE(SUM(CASE WHEN st.staff_unread AND st.status <> 'closed' THEN 1 ELSE 0 END), 0)"
 		if filter.SubsiteID > 0 {
 			statWhere = append(statWhere, fmt.Sprintf("st.subsite_id = $%d", sIdx))
 			statArgs = append(statArgs, filter.SubsiteID)
@@ -559,11 +579,22 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 			if filter.ExcludeCategory != "" {
 				statWhere = append(statWhere, fmt.Sprintf("st.category <> $%d", sIdx))
 				statArgs = append(statArgs, filter.ExcludeCategory)
+				sIdx++
 			}
-			unreadExpr = "COALESCE(SUM(CASE WHEN st.staff_unread AND st.handler_scope = 'subsite_owner' THEN 1 ELSE 0 END), 0)"
+			unreadExpr = "COALESCE(SUM(CASE WHEN st.staff_unread AND st.handler_scope = 'subsite_owner' AND st.status <> 'closed' THEN 1 ELSE 0 END), 0)"
 		} else if filter.Scope == service.TicketHandlerScopeAdmin || filter.Scope == service.TicketHandlerScopeSubsiteOwner {
 			statWhere = append(statWhere, fmt.Sprintf("st.handler_scope = $%d", sIdx))
 			statArgs = append(statArgs, filter.Scope)
+			sIdx++
+		}
+		totalExpr := "COUNT(*)"
+		switch filter.Scope {
+		case service.TicketListScopeHistory:
+			statWhere = append(statWhere, fmt.Sprintf("st.status = $%d", sIdx))
+			statArgs = append(statArgs, service.TicketStatusClosed)
+			sIdx++
+		case service.TicketListScopeActive, service.TicketHandlerScopeAdmin, service.TicketHandlerScopeSubsiteOwner:
+			totalExpr = "COALESCE(SUM(CASE WHEN st.status <> 'closed' THEN 1 ELSE 0 END), 0)"
 		}
 		statSQL := ""
 		if len(statWhere) > 0 {
@@ -571,7 +602,7 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 		}
 		if err := r.db.QueryRowContext(ctx, fmt.Sprintf(`
 			SELECT
-				COUNT(*),
+				%s,
 				COALESCE(SUM(CASE WHEN st.status = 'open' THEN 1 ELSE 0 END), 0),
 				COALESCE(SUM(CASE WHEN st.status = 'in_progress' THEN 1 ELSE 0 END), 0),
 				COALESCE(SUM(CASE WHEN st.status = 'waiting_user' THEN 1 ELSE 0 END), 0),
@@ -579,7 +610,7 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 				COALESCE(SUM(CASE WHEN st.status = 'closed' THEN 1 ELSE 0 END), 0),
 				%s
 			FROM support_tickets st
-		`, unreadExpr)+statSQL, statArgs...).Scan(
+		`, totalExpr, unreadExpr)+statSQL, statArgs...).Scan(
 			&sum.Total, &sum.Open, &sum.InProgress, &sum.WaitingUser, &sum.Resolved, &sum.Closed, &sum.Unread,
 		); err != nil {
 			return nil, nil, nil, err
@@ -587,6 +618,12 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 		summary = &sum
 	}
 
+	orderBySQL := "st.updated_at DESC, st.id DESC"
+	if filter.Scope == service.TicketListScopeHistory {
+		orderBySQL = "COALESCE(st.closed_at, st.updated_at) DESC, st.id DESC"
+	} else if filter.IncludeStats {
+		orderBySQL = "CASE WHEN st.staff_unread THEN 0 WHEN st.status IN ('open', 'in_progress') THEN 1 WHEN st.status = 'waiting_user' THEN 2 ELSE 3 END ASC, st.updated_at DESC, st.id DESC"
+	}
 	limit := filter.Params.Limit()
 	offset := filter.Params.Offset()
 	queryArgs := append(append([]any{}, args...), limit, offset)
@@ -604,9 +641,9 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 		JOIN users u ON u.id = st.user_id
 		LEFT JOIN subsites s ON s.id = st.subsite_id
 		%s
-		ORDER BY st.updated_at DESC, st.id DESC
+		ORDER BY %s
 		LIMIT $%d OFFSET $%d
-	`, whereSQL, argIdx, argIdx+1), queryArgs...)
+	`, whereSQL, orderBySQL, argIdx, argIdx+1), queryArgs...)
 	if err != nil {
 		return nil, nil, nil, err
 	}

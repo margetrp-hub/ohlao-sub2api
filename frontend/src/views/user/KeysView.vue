@@ -524,7 +524,19 @@
 
           <template #cell-actions="{ row }">
             <div class="key-actions flex items-center gap-1.5" data-actions-layout="responsive">
-              <!-- Primary Action: Configure / Use Key -->
+              <!-- Primary Action: One-Click Assistant Connect (main site) -->
+              <button
+                v-if="!publicSettings?.is_subsite"
+                type="button"
+                @click="connectToOhlaoAssistant(row)"
+                class="key-primary-action-btn inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-xs font-medium text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-900/40"
+                data-action="ohlao-connect"
+                :title="t('keys.connectToAssistant')"
+              >
+                <Icon name="bolt" size="xs" />
+                <span>{{ isZh ? '一键接入' : t('keys.connectToAssistant') }}</span>
+              </button>
+              <!-- CLI / Client Manual Config -->
               <button
                 type="button"
                 @click="openUseKeyModal(row)"
@@ -533,26 +545,38 @@
                 :title="t('keys.useKey')"
               >
                 <Icon name="terminal" size="xs" />
-                <span>{{ isZh ? '接入配置' : t('keys.useKey') }}</span>
+                <span>{{ isZh ? 'CLI 配置' : t('keys.useKey') }}</span>
               </button>
-              <!-- Toggle Status Switch Button -->
+              <!-- Inline Edit Button -->
+              <button
+                type="button"
+                @click="editKey(row)"
+                class="key-inline-action-btn inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-700 transition-colors hover:border-primary-400 hover:bg-gray-50 hover:text-primary-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-primary-500 dark:hover:bg-dark-700 dark:hover:text-primary-300"
+                data-action="edit"
+                :title="t('common.edit')"
+              >
+                <Icon name="edit" size="xs" />
+                <span>{{ t('common.edit') }}</span>
+              </button>
+              <!-- Inline Toggle Status Button -->
               <button
                 type="button"
                 @click="toggleKeyStatus(row)"
                 :class="[
-                  'key-action-button flex items-center justify-center rounded-lg p-1.5 transition-colors',
+                  'key-inline-action-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors',
                   row.status === 'active'
-                    ? 'text-emerald-600 hover:bg-yellow-50 hover:text-yellow-600 dark:text-emerald-400 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
-                    : 'text-gray-400 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
+                    ? 'border-gray-200 bg-white text-amber-700 hover:border-amber-300 hover:bg-amber-50 dark:border-dark-600 dark:bg-dark-800 dark:text-amber-300 dark:hover:border-amber-500/60 dark:hover:bg-amber-900/20'
+                    : 'border-emerald-200 bg-emerald-50/60 text-emerald-700 hover:border-emerald-400 hover:bg-emerald-100/70 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-900/30'
                 ]"
                 :data-action="row.status === 'active' ? 'disable' : 'enable'"
                 :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
                 :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
               >
-                <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                <Icon v-else name="checkCircle" size="sm" />
+                <Icon v-if="row.status === 'active'" name="ban" size="xs" />
+                <Icon v-else name="checkCircle" size="xs" />
+                <span>{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
               </button>
-              <!-- Progressive Disclosure: More Actions Menu -->
+              <!-- Secondary Actions Menu (non-duplicated low-frequency operations) -->
               <div class="relative key-more-menu-root">
                 <button
                   type="button"
@@ -569,19 +593,9 @@
                   :open="openActionMenuKeyId === row.id"
                   :anchor="openActionMenuAnchor"
                   align="right"
-                  menu-class="key-row-dropdown w-48 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  menu-class="key-row-dropdown w-44 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-dark-600 dark:bg-dark-800"
                   @close="closeRowActionMenu"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-action="edit"
-                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
-                    @click="closeRowActionMenu(); editKey(row)"
-                  >
-                    <Icon name="edit" size="xs" />
-                    <span>{{ t('common.edit') }}</span>
-                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -591,18 +605,6 @@
                   >
                     <Icon name="chart" size="xs" />
                     <span>{{ isZh ? '查看用量' : 'View Usage' }}</span>
-                  </button>
-                  <div class="my-1 border-t border-gray-100 dark:border-dark-700" />
-                  <button
-                    v-if="!publicSettings?.is_subsite"
-                    type="button"
-                    role="menuitem"
-                    data-action="ohlao-connect"
-                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:text-gray-200 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-300"
-                    @click="closeRowActionMenu(); connectToOhlaoAssistant(row)"
-                  >
-                    <Icon name="bolt" size="xs" />
-                    <span>{{ t('keys.connectToAssistant') }}</span>
                   </button>
                   <button
                     type="button"
@@ -1385,7 +1387,7 @@
       :claude-code-only="selectedKey?.group?.claude_code_only || false"
       :allow-messages-dispatch="selectedKey?.group?.allow_messages_dispatch || false"
       :can-bind-group="Boolean(selectedKey)"
-      :show-launchers="Boolean(selectedKey)"
+      :show-launchers="false"
       :is-subsite="Boolean(publicSettings?.is_subsite)"
       :hide-ccs-import="Boolean(publicSettings?.hide_ccs_import_button)"
       @close="closeUseKeyModal"

@@ -16,7 +16,8 @@
           <button
             type="button"
             class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
-            @click="filters.status = ''; loadTickets(1)"
+            :style="!filters.status && !filters.unread ? 'border-color: var(--accent);' : undefined"
+            @click="filterBySummaryCard('all')"
           >
             <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsTotal') }}</p>
             <p class="mt-1 text-xl font-semibold text-[var(--text)]">{{ summary.total }}</p>
@@ -24,7 +25,8 @@
           <button
             type="button"
             class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
-            @click="filters.status = filters.status === 'open' ? '' : 'open'; loadTickets(1)"
+            :style="filters.status === 'open' ? 'border-color: var(--warning);' : undefined"
+            @click="filterBySummaryCard('open')"
           >
             <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsOpen') }}</p>
             <p class="mt-1 text-xl font-semibold" style="color: var(--warning);">{{ summary.open }}</p>
@@ -32,26 +34,34 @@
           <button
             type="button"
             class="pearl-account-surface p-4 text-left transition hover:border-[var(--accent)]"
-            @click="filters.status = filters.status === 'in_progress' ? '' : 'in_progress'; loadTickets(1)"
+            :style="filters.status === 'in_progress' ? 'border-color: var(--accent);' : undefined"
+            @click="filterBySummaryCard('in_progress')"
           >
             <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsInProgress') }}</p>
             <p class="mt-1 text-xl font-semibold" style="color: var(--accent);">{{ summary.in_progress }}</p>
           </button>
-          <div class="pearl-account-surface p-4">
+          <button
+            type="button"
+            data-testid="admin-tickets-filter-unread"
+            class="pearl-account-surface p-4 text-left transition hover:border-[var(--danger)]"
+            :style="filters.unread ? 'border-color: var(--danger);' : undefined"
+            @click="filterBySummaryCard('unread')"
+          >
             <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsUnread') }}</p>
             <p class="mt-1 text-xl font-semibold" style="color: var(--danger);">{{ summary.unread }}</p>
-          </div>
+          </button>
         </div>
       </template>
 
       <template #filters>
         <div class="space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="pearl-segment-switch" role="tablist">
+            <div class="pearl-segment-switch" role="tablist" data-testid="admin-tickets-scope-tabs">
               <button
                 v-for="tab in scopeTabs"
                 :key="tab.value"
                 type="button"
+                :data-scope="tab.value"
                 :aria-pressed="filters.scope === tab.value"
                 @click="changeScope(tab.value)"
               >
@@ -67,13 +77,18 @@
                 :placeholder="t('tickets.common.searchPlaceholder')"
                 @keyup.enter="loadTickets(1)"
               />
-              <select v-model="filters.status" class="input w-36" @change="loadTickets(1)">
+              <select
+                v-if="filters.scope !== 'history'"
+                v-model="filters.status"
+                data-testid="admin-tickets-status-select"
+                class="input w-36"
+                @change="loadTickets(1)"
+              >
                 <option value="">{{ t('tickets.statuses.all') }}</option>
                 <option value="open">{{ t('tickets.statuses.open') }}</option>
                 <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
                 <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
                 <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
-                <option value="closed">{{ t('tickets.statuses.closed') }}</option>
               </select>
             </div>
           </div>
@@ -125,7 +140,7 @@
 
               <div v-else-if="tickets.length === 0" class="flex flex-1 flex-col items-center justify-center p-6 text-center text-[var(--muted)]">
                 <MessageSquare :size="32" class="mb-2 opacity-50" />
-                <p class="text-sm">{{ t('tickets.user.empty') }}</p>
+                <p class="text-sm">{{ filters.scope === 'history' ? t('tickets.admin.emptyHistory') : t('tickets.user.empty') }}</p>
               </div>
 
               <div v-else class="divide-y divide-[var(--border)] overflow-y-auto">
@@ -211,13 +226,36 @@
                       </span>
                     </div>
                     <h3 class="text-base font-semibold text-[var(--text)]">{{ activeTicket.subject }}</h3>
-                    <div v-if="activeTicket.related_order_no || activeTicket.related_request_id" class="flex flex-wrap gap-3 text-xs text-[var(--muted)]">
-                      <span v-if="activeTicket.related_order_no">
-                        {{ t('tickets.fields.orderNo') }}: <code class="font-mono">{{ activeTicket.related_order_no }}</code>
-                      </span>
-                      <span v-if="activeTicket.related_request_id">
-                        {{ t('tickets.fields.requestId') }}: <code class="font-mono">{{ activeTicket.related_request_id }}</code>
-                      </span>
+                    <!-- 站长一键排障跳转栏 -->
+                    <div class="flex flex-wrap items-center gap-1.5 pt-1 text-xs" data-testid="admin-ticket-quick-triage">
+                      <RouterLink
+                        :to="{ path: '/admin/users', query: { search: activeTicket.user_email || String(activeTicket.user_id) } }"
+                        class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      >
+                        <span>{{ isZh ? '查用户 / 调余额' : 'Inspect User' }}</span>
+                      </RouterLink>
+                      <RouterLink
+                        :to="activeTicket.related_order_no
+                          ? { path: '/admin/orders', query: { search: activeTicket.related_order_no } }
+                          : { path: '/admin/orders', query: { user_id: String(activeTicket.user_id) } }"
+                        class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      >
+                        <span>{{ activeTicket.related_order_no ? `${isZh ? '查订单' : 'Order'}: ${activeTicket.related_order_no}` : (isZh ? '查该用户订单' : 'User Orders') }}</span>
+                      </RouterLink>
+                      <RouterLink
+                        :to="{ path: '/admin/usage', query: { search: activeTicket.related_request_id || activeTicket.user_email || '' } }"
+                        class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      >
+                        <span>{{ activeTicket.related_request_id ? `Req: ${activeTicket.related_request_id}` : (isZh ? '查调用日志' : 'Usage Logs') }}</span>
+                      </RouterLink>
+                      <button
+                        v-if="nextPendingTicket"
+                        type="button"
+                        class="inline-flex items-center gap-1 rounded-md border border-amber-300/70 bg-amber-50/70 px-2 py-0.5 font-medium text-amber-800 transition hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200"
+                        @click="selectTicket(nextPendingTicket.id)"
+                      >
+                        <span>{{ isZh ? '下一条待处理 →' : 'Next Pending →' }}</span>
+                      </button>
                     </div>
                   </div>
 
@@ -299,7 +337,7 @@
                       <div class="mb-1 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--muted)]">
                         <div class="flex items-center gap-2">
                           <span class="font-medium">{{ t(`tickets.roles.${msg.sender_role}`) }}</span>
-                          <span v-if="msg.sender_email">{{ msg.sender_email }}</span>
+                          <span v-if="msg.sender_role === 'user' && msg.sender_email">{{ msg.sender_email }}</span>
                           <span
                             v-if="msg.is_internal_note"
                             class="badge badge-warning rounded px-1.5 py-0.5 text-[10px] font-semibold"
@@ -342,32 +380,74 @@
                     </div>
                   </div>
 
+                  <div v-if="!replyForm.is_internal_note" class="flex flex-wrap items-center gap-1.5" data-testid="admin-ticket-quick-replies">
+                    <span class="text-[11px] text-[var(--muted)]">{{ isZh ? '快捷回复:' : 'Quick reply:' }}</span>
+                    <button
+                      v-for="tpl in quickReplyOptions"
+                      :key="tpl.id"
+                      type="button"
+                      class="rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-0.5 text-xs text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      @click="applyQuickReply(tpl)"
+                    >
+                      {{ isZh ? tpl.labelZh : tpl.labelEn }}
+                    </button>
+                  </div>
+
                   <textarea
+                    ref="replyTextareaRef"
                     v-model="replyForm.body"
                     rows="3"
                     class="input w-full"
-                    :placeholder="t('tickets.user.replyPlaceholder')"
+                    :placeholder="isZh ? `${t('tickets.user.replyPlaceholder')}（Ctrl+Enter 快速发送）` : `${t('tickets.user.replyPlaceholder')} (Ctrl+Enter to send)`"
+                    @keydown.ctrl.enter.prevent="submitReply()"
+                    @keydown.meta.enter.prevent="submitReply()"
                     @paste="replyUploaderRef?.handlePaste($event)"
                   />
                   <TicketScreenshotUploader ref="replyUploaderRef" v-model="replyAttachments" />
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      class="btn btn-secondary text-red-600 dark:text-red-400"
-                      :disabled="submitting"
-                      @click="changeTicketStatus('closed')"
-                    >
-                      <X :size="14" />
-                      <span>{{ t('tickets.admin.closeTicketNow') }}</span>
-                    </button>
-                    <button
-                      class="btn btn-primary"
-                      :disabled="submitting || (!replyForm.body.trim() && replyAttachments.length === 0)"
-                      @click="submitReply"
-                    >
-                      <Send :size="14" />
-                      <span>{{ t('tickets.user.sendReply') }}</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        class="btn btn-secondary text-red-600 dark:text-red-400"
+                        :disabled="submitting"
+                        @click="changeTicketStatus('closed')"
+                      >
+                        <X :size="14" />
+                        <span>{{ t('tickets.admin.closeTicketNow') }}</span>
+                      </button>
+                      <button
+                        v-if="activeTicket.status !== 'resolved'"
+                        type="button"
+                        class="btn btn-secondary"
+                        :disabled="submitting"
+                        @click="changeTicketStatus('resolved')"
+                      >
+                        <CheckCircle2 :size="14" />
+                        <span>{{ isZh ? '直接标记已解决' : 'Mark Resolved' }}</span>
+                      </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button
+                        v-if="!replyForm.is_internal_note"
+                        type="button"
+                        data-testid="admin-ticket-send-and-resolve"
+                        class="btn btn-secondary border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
+                        :disabled="submitting || (!replyForm.body.trim() && replyAttachments.length === 0)"
+                        @click="submitReply('resolved')"
+                      >
+                        <CheckCircle2 :size="14" />
+                        <span>{{ isZh ? '发送并已解决' : 'Send & Resolve' }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-primary"
+                        :disabled="submitting || (!replyForm.body.trim() && replyAttachments.length === 0)"
+                        @click="submitReply()"
+                      >
+                        <Send :size="14" />
+                        <span>{{ t('tickets.user.sendReply') }}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <div
@@ -399,9 +479,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { LockKeyhole, MessageSquare, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
+import { CheckCircle2, LockKeyhole, MessageSquare, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -409,6 +489,12 @@ import TicketAttachmentImage from '@/components/tickets/TicketAttachmentImage.vu
 import TicketInvoiceCard from '@/components/tickets/TicketInvoiceCard.vue'
 import TicketScreenshotUploader from '@/components/tickets/TicketScreenshotUploader.vue'
 import adminTicketsAPI from '@/api/admin/tickets'
+import {
+  getQuickRepliesForCategory,
+  pickNextActionableTicket,
+  pickPreferredInitialTicket,
+  type TicketQuickReplyTemplate,
+} from '@/constants/ticketQuickReplies'
 import type {
   SupportTicket,
   TicketAttachment,
@@ -421,7 +507,8 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const appStore = useAppStore()
 
 const loading = ref(false)
@@ -443,16 +530,18 @@ const summary = ref<TicketSummary>({
 })
 
 const filters = reactive({
-  scope: '',
+  scope: 'active',
   search: '',
   status: '',
   category: '',
+  unread: false,
 })
 
 const scopeTabs = computed(() => [
-  { value: '', label: t('tickets.admin.scopeAll') },
+  { value: 'active', label: t('tickets.admin.scopeActive') },
   { value: 'admin', label: t('tickets.admin.scopeAdmin') },
   { value: 'subsite_owner', label: t('tickets.admin.scopeSubsite') },
+  { value: 'history', label: t('tickets.admin.scopeHistory') },
 ])
 
 const categoryOptions: TicketCategory[] = [
@@ -478,6 +567,17 @@ watch(
 )
 const replyAttachments = ref<TicketAttachment[]>([])
 const replyUploaderRef = ref<InstanceType<typeof TicketScreenshotUploader> | null>(null)
+const replyTextareaRef = ref<HTMLTextAreaElement | null>(null)
+const quickReplyOptions = computed(() => getQuickRepliesForCategory(activeTicket.value?.category))
+const nextPendingTicket = computed(() => pickNextActionableTicket(tickets.value, activeTicket.value?.id))
+
+function applyQuickReply(tpl: TicketQuickReplyTemplate): void {
+  replyForm.body = isZh.value ? tpl.bodyZh : tpl.bodyEn
+  if (tpl.resolveOnApply && !replyForm.is_internal_note) {
+    replyForm.next_status = 'resolved'
+  }
+  void nextTick(() => replyTextareaRef.value?.focus())
+}
 
 function statusBadgeClass(status: TicketStatus): string {
   switch (status) {
@@ -493,8 +593,35 @@ function statusBadgeClass(status: TicketStatus): string {
   }
 }
 
+function filterBySummaryCard(target: 'all' | 'open' | 'in_progress' | 'unread'): void {
+  if (target === 'all') {
+    filters.status = ''
+    filters.unread = false
+    void loadTickets(1)
+    return
+  }
+  if (filters.scope === 'history') {
+    filters.scope = 'active'
+    activeTicket.value = null
+  }
+  if (target === 'unread') {
+    filters.unread = !filters.unread
+    if (filters.unread) filters.status = ''
+  } else {
+    filters.unread = false
+    filters.status = filters.status === target ? '' : target
+  }
+  void loadTickets(1)
+}
+
 async function changeScope(scope: string): Promise<void> {
+  if (filters.scope === scope) return
   filters.scope = scope
+  if (scope === 'history') {
+    filters.status = ''
+    filters.unread = false
+  }
+  activeTicket.value = null
   await loadTickets(1)
 }
 
@@ -514,12 +641,18 @@ async function loadTickets(page = 1): Promise<void> {
       status: filters.status || undefined,
       category: filters.category || undefined,
       search: filters.search.trim() || undefined,
+      unread: filters.unread || undefined,
     })
     tickets.value = res.items || []
     summary.value = res.summary || summary.value
     totalPages.value = Math.max(1, res.pages || 1)
+    if (tickets.value.length === 0 && page > 1) {
+      await loadTickets(page - 1)
+      return
+    }
     if (!activeTicket.value && tickets.value.length > 0) {
-      await selectTicket(tickets.value[0].id)
+      const preferred = pickPreferredInitialTicket(tickets.value)
+      if (preferred) await selectTicket(preferred.id)
     }
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load tickets'))
@@ -588,16 +721,17 @@ async function handleSaveInvoiceFee(feeAmount: number): Promise<void> {
   }
 }
 
-async function submitReply(): Promise<void> {
+async function submitReply(overrideStatus?: TicketStatus): Promise<void> {
   if (!activeTicket.value) return
   if (!replyForm.body.trim() && replyAttachments.value.length === 0) return
   submitting.value = true
   try {
+    const targetStatus = overrideStatus ?? (replyForm.next_status || undefined)
     await adminTicketsAPI.reply(activeTicket.value.id, {
       body: replyForm.body.trim(),
       is_internal_note: replyForm.is_internal_note,
       attachment_ids: replyAttachments.value.map((a) => a.id),
-      next_status: replyForm.next_status || undefined,
+      next_status: targetStatus,
     })
     replyForm.body = ''
     replyForm.is_internal_note = false

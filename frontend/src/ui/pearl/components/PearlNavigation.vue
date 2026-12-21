@@ -6,7 +6,7 @@ const prefetchedPaths = new Set<string>()
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Award, Layers3, ChevronDown, ChevronRight, Crown, Gem, Medal, Search, Shield, Sparkles, UserRound, KeyRound, LogOut, X, BookOpen, Languages, ShieldCheck, CreditCard, Network, Gift, Globe } from '@lucide/vue'
+import { Award, Layers3, ChevronDown, ChevronRight, Crown, Gem, Medal, Search, Shield, Sparkles, UserRound, KeyRound, LogOut, X, BookOpen, Languages, ShieldCheck, CreditCard, Network, Gift, Globe, Pin } from '@lucide/vue'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogClose, DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from 'reka-ui'
 import { getMembership, type UserMembership } from '@/api/membership'
 import { useAppStore } from '@/stores/app'
@@ -15,6 +15,8 @@ import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import VersionBadge from '@/components/common/VersionBadge.vue'
 import PearlBrandMark from '@/ui/pearl/components/brand/PearlBrandMark.vue'
 import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
+import { AI_TROUPE_PERSONAS, type AITroupeMemberId } from '@/constants/aiTroupePersonas'
+import { useAITroupePreferences } from '@/composables/useAITroupePreferences'
 import { pearlPalette } from '../appearance'
 import { pearlNavigationGroups, activeWorkspaceItem, workspaceAudience, type WorkspaceNavItem, type PearlNavigationGroup } from '@/theme/workspace-navigation'
 import { sanitizeSvg } from '@/utils/sanitize'
@@ -43,6 +45,17 @@ watch(() => route.fullPath, () => {
   app.setMobileOpen(false)
 })
 const hasKeysAccess = computed(() => props.items.some(item => item.path === '/keys'))
+const { mascotEnabled, pinnedMemberId, setEnabled: setMascotEnabled, setPinnedMember } = useAITroupePreferences()
+const canConfigureMascot = computed(() => {
+  const injected = typeof window !== 'undefined'
+    ? (window as unknown as { __APP_CONFIG__?: { is_subsite?: boolean } }).__APP_CONFIG__
+    : undefined
+  return !((app as { isSubsite?: boolean }).isSubsite || app.cachedPublicSettings?.is_subsite || injected?.is_subsite)
+})
+function handlePinnedPersonaChange(event: Event) {
+  const value = (event.target as HTMLSelectElement).value as AITroupeMemberId | ''
+  setPinnedMember(value)
+}
 const sections = computed(() => [
   ...(props.admin ? [{ id: 'admin', label: isZh.value ? '运营管理' : 'Operations', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'admin'), true, isZh.value) }] : []),
   { id: 'user', label: isZh.value ? '工作空间' : 'Workspace', groups: pearlNavigationGroups(props.items.filter(i => workspaceAudience(i) === 'user' && i.path !== '/profile'), false, isZh.value) }
@@ -349,6 +362,57 @@ async function logout() { await auth.logout(); await router.push('/login') }
             <DropdownMenuItem class="pearl-menu-item" @select="router.push('/profile')"><UserRound :size="16" />{{ t('nav.profile') }}</DropdownMenuItem>
             <DropdownMenuItem v-if="hasKeysAccess" class="pearl-menu-item" @select="router.push('/keys')"><KeyRound :size="16" />{{ t('nav.apiKeys') }}</DropdownMenuItem>
             <div class="pearl-profile-locale"><Languages :size="16" /><span class="pearl-profile-locale-label">{{ isZh ? '语言' : 'Language' }}</span><LocaleSwitcher inline /></div>
+            <template v-if="canConfigureMascot">
+              <div class="pearl-profile-locale" data-testid="profile-mascot-toggle-row" @pointerdown.stop @click.stop>
+                <Sparkles :size="16" />
+                <span class="pearl-profile-locale-label">{{ isZh ? '看板娘' : 'Mascot' }}</span>
+                <div class="pearl-mascot-segment" role="group" :aria-label="isZh ? '看板娘显示开关' : 'Mascot visibility'">
+                  <button
+                    type="button"
+                    data-testid="mascot-enable-btn"
+                    :aria-pressed="mascotEnabled"
+                    class="pearl-mascot-chip"
+                    :class="{ 'is-active': mascotEnabled }"
+                    @click.stop="setMascotEnabled(true)"
+                  >
+                    {{ isZh ? '显示' : 'On' }}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mascot-disable-btn"
+                    :aria-pressed="!mascotEnabled"
+                    class="pearl-mascot-chip"
+                    :class="{ 'is-active': !mascotEnabled }"
+                    @click.stop="setMascotEnabled(false)"
+                  >
+                    {{ isZh ? '关闭' : 'Off' }}
+                  </button>
+                </div>
+              </div>
+              <div
+                v-if="mascotEnabled"
+                class="pearl-profile-locale"
+                data-testid="profile-mascot-pin-row"
+                @pointerdown.stop
+                @click.stop
+                @keydown.stop
+              >
+                <Pin :size="16" />
+                <span class="pearl-profile-locale-label">{{ isZh ? '固定角色' : 'Pin Role' }}</span>
+                <select
+                  :value="pinnedMemberId"
+                  data-testid="mascot-pinned-select"
+                  class="pearl-mascot-select"
+                  :aria-label="isZh ? '固定看板娘角色' : 'Pin mascot character'"
+                  @change="handlePinnedPersonaChange"
+                >
+                  <option value="">{{ isZh ? '不固定' : 'Auto' }}</option>
+                  <option v-for="member in AI_TROUPE_PERSONAS" :key="member.id" :value="member.id">
+                    {{ member.name }}
+                  </option>
+                </select>
+              </div>
+            </template>
             <DropdownMenuSeparator class="pearl-profile-separator" />
             <DropdownMenuItem class="pearl-menu-item pearl-profile-logout" @select="logout"><LogOut :size="16" />{{ t('nav.logout') }}</DropdownMenuItem>
           </DropdownMenuContent>
@@ -408,14 +472,19 @@ html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-templat
 /* The profile content is teleported to body, outside the sidebar scope. */
 .pearl-sidebar .pearl-profile{color:var(--text);transition:background-color .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
 .pearl-sidebar .pearl-profile:hover,.pearl-sidebar .pearl-profile[data-state='open']{background:var(--surface);border-color:color-mix(in srgb,var(--accent) 26%,var(--border));color:var(--text)}
-.pearl-profile-menu.pearl-popover{width:238px;max-width:calc(100vw - 24px);background:var(--surface);color:var(--text);border-color:var(--border);box-shadow:inset 0 1px 0 var(--glass-highlight),0 14px 36px color-mix(in srgb,var(--text) 14%,transparent)}
+.pearl-profile-menu.pearl-popover{width:258px;max-width:calc(100vw - 24px);background:var(--surface);color:var(--text);border-color:var(--border);box-shadow:inset 0 1px 0 var(--glass-highlight),0 14px 36px color-mix(in srgb,var(--text) 14%,transparent)}
 .pearl-profile-menu .pearl-profile-identity{margin:0 1px 5px;padding:9px 8px 12px;color:var(--muted);border-color:var(--border)}
 .pearl-profile-menu .pearl-menu-item{min-height:38px;color:var(--text)}
 .pearl-profile-menu .pearl-menu-item>svg,.pearl-profile-menu .pearl-profile-locale>svg{color:var(--muted)}
 .pearl-profile-menu .pearl-menu-item[data-highlighted]{background:var(--accent-soft);color:var(--accent)}
 .pearl-profile-menu .pearl-menu-item[data-highlighted]>svg{color:currentColor}
 .pearl-profile-menu .pearl-profile-locale{display:flex;align-items:center;gap:9px;min-height:38px;padding:4px 9px;color:var(--text)}
-.pearl-profile-menu .pearl-profile-locale-label{font-size:12.5px;color:var(--text);margin-right:auto}
+.pearl-profile-menu .pearl-profile-locale-label{font-size:12.5px;color:var(--text);margin-right:auto;white-space:nowrap}
+.pearl-profile-menu .pearl-mascot-segment{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;background:var(--surface-soft);border:1px solid var(--border)}
+.pearl-profile-menu .pearl-mascot-chip{padding:3px 9px;border-radius:6px;border:1px solid transparent;font-size:11.5px;font-weight:500;color:var(--muted);background:transparent;cursor:pointer;transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+.pearl-profile-menu .pearl-mascot-chip.is-active{background:var(--surface);color:var(--text);font-weight:600;border-color:var(--border);box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.pearl-profile-menu .pearl-mascot-select{height:28px;max-width:112px;padding:0 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-size:12px;font-weight:500;cursor:pointer;outline:none}
+.pearl-profile-menu .pearl-mascot-select:focus{border-color:var(--accent)}
 .pearl-profile-menu .pearl-profile-separator{height:1px;margin:6px 1px;background:var(--border)}
 .pearl-profile-menu .pearl-profile-logout[data-highlighted]{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--surface))}
 .pearl-member-pill{display:inline-flex;align-items:center;gap:5px;max-width:100%;margin-top:4px;padding:2px 7px 2px 6px;border-radius:min(var(--radius-control,6px),7px);border:1px solid color-mix(in srgb,var(--tier-color,var(--accent)) 28%,var(--border));background:color-mix(in srgb,var(--tier-color,var(--accent)) 6.5%,var(--surface));color:var(--text);box-shadow:inset 0 1px 0 var(--glass-highlight,rgba(255,255,255,.65));font-size:10.5px;font-weight:550;line-height:1.35;white-space:nowrap;overflow:hidden}

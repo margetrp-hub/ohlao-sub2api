@@ -102,12 +102,69 @@
 
       <!-- Sub-tab 2: Subsite Tickets -->
       <section v-else-if="subTab === 'tickets'" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="subsite-ticket-summary">
+          <button
+            type="button"
+            class="pearl-account-surface p-3.5 text-left transition hover:border-[var(--accent)]"
+            :style="!ticketFilters.status && !ticketFilters.unread ? 'border-color: var(--accent);' : undefined"
+            @click="filterSubsiteTicketsBySummary('all')"
+          >
+            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsTotal') }}</p>
+            <p class="mt-1 text-lg font-semibold text-[var(--text)]">{{ subsiteTicketSummary.total }}</p>
+          </button>
+          <button
+            type="button"
+            class="pearl-account-surface p-3.5 text-left transition hover:border-[var(--accent)]"
+            :style="ticketFilters.status === 'open' ? 'border-color: var(--warning);' : undefined"
+            @click="filterSubsiteTicketsBySummary('open')"
+          >
+            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsOpen') }}</p>
+            <p class="mt-1 text-lg font-semibold" style="color: var(--warning);">{{ subsiteTicketSummary.open }}</p>
+          </button>
+          <button
+            type="button"
+            class="pearl-account-surface p-3.5 text-left transition hover:border-[var(--accent)]"
+            :style="ticketFilters.status === 'in_progress' ? 'border-color: var(--accent);' : undefined"
+            @click="filterSubsiteTicketsBySummary('in_progress')"
+          >
+            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsInProgress') }}</p>
+            <p class="mt-1 text-lg font-semibold" style="color: var(--accent);">{{ subsiteTicketSummary.in_progress }}</p>
+          </button>
+          <button
+            type="button"
+            class="pearl-account-surface p-3.5 text-left transition hover:border-[var(--danger)]"
+            :style="ticketFilters.unread ? 'border-color: var(--danger);' : undefined"
+            @click="filterSubsiteTicketsBySummary('unread')"
+          >
+            <p class="text-xs text-[var(--muted)]">{{ t('tickets.admin.statsUnread') }}</p>
+            <p class="mt-1 text-lg font-semibold" style="color: var(--danger);">{{ subsiteTicketSummary.unread }}</p>
+          </button>
+        </div>
+
         <div class="pearl-account-surface flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <h3 class="text-sm font-semibold text-[var(--text)]">{{ t('tickets.workspace.title') }}</h3>
             <p class="mt-0.5 text-xs text-[var(--muted)]">{{ t('tickets.workspace.subtitle') }}</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <div class="pearl-segment-switch" role="tablist" data-testid="subsite-tickets-scope-tabs">
+              <button
+                type="button"
+                data-scope="active"
+                :aria-pressed="ticketFilters.scope === 'active'"
+                @click="changeSubsiteTicketScope('active')"
+              >
+                {{ t('tickets.admin.scopeActive') }}
+              </button>
+              <button
+                type="button"
+                data-scope="history"
+                :aria-pressed="ticketFilters.scope === 'history'"
+                @click="changeSubsiteTicketScope('history')"
+              >
+                {{ t('tickets.admin.scopeHistory') }}
+              </button>
+            </div>
             <input
               v-model="ticketFilters.search"
               type="text"
@@ -115,13 +172,17 @@
               :placeholder="t('tickets.common.searchPlaceholder')"
               @keyup.enter="loadSubsiteTickets(1)"
             />
-            <select v-model="ticketFilters.status" class="input w-36" @change="loadSubsiteTickets(1)">
+            <select
+              v-if="ticketFilters.scope !== 'history'"
+              v-model="ticketFilters.status"
+              class="input w-36"
+              @change="loadSubsiteTickets(1)"
+            >
               <option value="">{{ t('tickets.statuses.all') }}</option>
               <option value="open">{{ t('tickets.statuses.open') }}</option>
               <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
               <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
               <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
-              <option value="closed">{{ t('tickets.statuses.closed') }}</option>
             </select>
             <button type="button" class="btn btn-secondary btn-sm" :disabled="ticketLoading" @click="loadSubsiteTickets(ticketPage)">
               <RefreshCw :size="14" :class="{ 'animate-spin': ticketLoading }" />
@@ -137,7 +198,7 @@
             </div>
             <div v-else-if="subsiteTickets.length === 0" class="flex flex-1 flex-col items-center justify-center p-6 text-center text-[var(--muted)]">
               <MessageSquare :size="30" class="mb-2 opacity-50" />
-              <p class="text-sm">{{ t('tickets.user.empty') }}</p>
+              <p class="text-sm">{{ ticketFilters.scope === 'history' ? t('tickets.admin.emptyHistory') : t('tickets.user.empty') }}</p>
             </div>
             <div v-else class="divide-y divide-[var(--border)] overflow-y-auto">
               <button
@@ -205,6 +266,28 @@
                     </RouterLink>
                   </div>
                   <h4 class="mt-1 text-base font-semibold text-[var(--text)]">{{ activeSubsiteTicket.subject }}</h4>
+                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs" data-testid="subsite-ticket-quick-triage">
+                    <RouterLink
+                      :to="{ path: '/subsite-admin/users', query: { q: activeSubsiteTicket.user_email || String(activeSubsiteTicket.user_id) } }"
+                      class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    >
+                      <span>{{ isZh ? '查分站用户 / 调账' : 'Inspect User' }}</span>
+                    </RouterLink>
+                    <RouterLink
+                      :to="{ path: '/subsite-admin/finance', query: { tab: 'orders', search: activeSubsiteTicket.related_order_no || activeSubsiteTicket.user_email || '' } }"
+                      class="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-medium text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    >
+                      <span>{{ activeSubsiteTicket.related_order_no ? `${isZh ? '查订单' : 'Order'}: ${activeSubsiteTicket.related_order_no}` : (isZh ? '查分站订单 / 审退款' : 'User Orders') }}</span>
+                    </RouterLink>
+                    <button
+                      v-if="nextPendingSubsiteTicket"
+                      type="button"
+                      class="inline-flex items-center gap-1 rounded-md border border-amber-300/70 bg-amber-50/70 px-2 py-0.5 font-medium text-amber-800 transition hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200"
+                      @click="selectSubsiteTicket(nextPendingSubsiteTicket.id)"
+                    >
+                      <span>{{ isZh ? '下一条待处理 →' : 'Next Pending →' }}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div v-if="activeSubsiteTicket.handler_scope === 'subsite_owner'" class="flex flex-wrap items-center gap-2">
@@ -304,33 +387,73 @@
                     <option value="closed">{{ t('tickets.statuses.closed') }}</option>
                   </select>
                 </div>
+                <div v-if="!ticketReplyForm.is_internal_note" class="flex flex-wrap items-center gap-1.5" data-testid="subsite-ticket-quick-replies">
+                  <span class="text-[11px] text-[var(--muted)]">{{ isZh ? '快捷回复:' : 'Quick reply:' }}</span>
+                  <button
+                    v-for="tpl in subsiteQuickReplyOptions"
+                    :key="tpl.id"
+                    type="button"
+                    class="rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-0.5 text-xs text-[var(--text)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    @click="applySubsiteQuickReply(tpl)"
+                  >
+                    {{ isZh ? tpl.labelZh : tpl.labelEn }}
+                  </button>
+                </div>
                 <textarea
+                  ref="subsiteReplyTextareaRef"
                   v-model="ticketReplyForm.body"
                   rows="3"
                   class="input w-full"
-                  :placeholder="t('tickets.user.replyPlaceholder')"
+                  :placeholder="isZh ? `${t('tickets.user.replyPlaceholder')}（Ctrl+Enter 快速发送）` : `${t('tickets.user.replyPlaceholder')} (Ctrl+Enter to send)`"
+                  @keydown.ctrl.enter.prevent="submitSubsiteTicketReply()"
+                  @keydown.meta.enter.prevent="submitSubsiteTicketReply()"
                   @paste="subsiteReplyUploaderRef?.handlePaste($event)"
                 />
                 <TicketScreenshotUploader ref="subsiteReplyUploaderRef" v-model="subsiteReplyAttachments" />
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    class="btn btn-secondary text-red-600 dark:text-red-400"
-                    :disabled="ticketSubmitting"
-                    @click="changeSubsiteTicketStatus('closed')"
-                  >
-                    <X :size="14" />
-                    <span>{{ t('tickets.admin.closeTicketNow') }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-primary"
-                    :disabled="ticketSubmitting || (!ticketReplyForm.body.trim() && subsiteReplyAttachments.length === 0)"
-                    @click="submitSubsiteTicketReply"
-                  >
-                    <Send :size="14" />
-                    <span>{{ t('tickets.user.sendReply') }}</span>
-                  </button>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      class="btn btn-secondary text-red-600 dark:text-red-400"
+                      :disabled="ticketSubmitting"
+                      @click="changeSubsiteTicketStatus('closed')"
+                    >
+                      <X :size="14" />
+                      <span>{{ t('tickets.admin.closeTicketNow') }}</span>
+                    </button>
+                    <button
+                      v-if="activeSubsiteTicket.status !== 'resolved'"
+                      type="button"
+                      class="btn btn-secondary"
+                      :disabled="ticketSubmitting"
+                      @click="changeSubsiteTicketStatus('resolved')"
+                    >
+                      <CheckCircle2 :size="14" />
+                      <span>{{ isZh ? '直接标记已解决' : 'Mark Resolved' }}</span>
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button
+                      v-if="!ticketReplyForm.is_internal_note"
+                      type="button"
+                      data-testid="subsite-ticket-send-and-resolve"
+                      class="btn btn-secondary border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950/30"
+                      :disabled="ticketSubmitting || (!ticketReplyForm.body.trim() && subsiteReplyAttachments.length === 0)"
+                      @click="submitSubsiteTicketReply('resolved')"
+                    >
+                      <CheckCircle2 :size="14" />
+                      <span>{{ isZh ? '发送并已解决' : 'Send & Resolve' }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      :disabled="ticketSubmitting || (!ticketReplyForm.body.trim() && subsiteReplyAttachments.length === 0)"
+                      @click="submitSubsiteTicketReply()"
+                    >
+                      <Send :size="14" />
+                      <span>{{ t('tickets.user.sendReply') }}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
               <div
@@ -471,23 +594,30 @@
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance, onMounted, reactive, ref, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { LockKeyhole, MessageSquare, Plus, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
+import { CheckCircle2, LockKeyhole, MessageSquare, Plus, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import TicketAttachmentImage from '@/components/tickets/TicketAttachmentImage.vue'
 import TicketScreenshotUploader from '@/components/tickets/TicketScreenshotUploader.vue'
-import type { SupportTicket, TicketAttachment, TicketStatus } from '@/api/tickets'
+import type { SupportTicket, TicketAttachment, TicketStatus, TicketSummary } from '@/api/tickets'
 import subsiteAdminAPI, { type SubsiteAnnouncementItem } from '@/api/subsiteAdmin'
+import {
+  getQuickRepliesForCategory,
+  pickNextActionableTicket,
+  pickPreferredInitialTicket,
+  type TicketQuickReplyTemplate,
+} from '@/constants/ticketQuickReplies'
 import type { SubsiteAuditLogItem } from '@/api/admin/subsites'
 import { useAppStore } from '@/stores/app'
 import { useSubsiteWorkspace } from '@/composables/useSubsiteWorkspace'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
 const appStore = useAppStore()
 const currentInstance = getCurrentInstance()
 const { overview, isReadOnly, loadOverview, announcementStatusLabel, announcementNotifyLabel } = useSubsiteWorkspace()
@@ -524,7 +654,27 @@ const ticketSubmitting = ref(false)
 const ticketPage = ref(1)
 const subsiteTickets = ref<SupportTicket[]>([])
 const activeSubsiteTicket = ref<SupportTicket | null>(null)
-const ticketFilters = reactive({ search: '', status: '' })
+const subsiteTicketSummary = ref<TicketSummary>({
+  total: 0,
+  open: 0,
+  in_progress: 0,
+  waiting_user: 0,
+  resolved: 0,
+  closed: 0,
+  unread: 0,
+})
+const ticketFilters = reactive({ scope: 'active', search: '', status: '', unread: false })
+const subsiteReplyTextareaRef = ref<HTMLTextAreaElement | null>(null)
+const subsiteQuickReplyOptions = computed(() => getQuickRepliesForCategory(activeSubsiteTicket.value?.category))
+const nextPendingSubsiteTicket = computed(() => pickNextActionableTicket(subsiteTickets.value, activeSubsiteTicket.value?.id))
+
+function applySubsiteQuickReply(tpl: TicketQuickReplyTemplate): void {
+  ticketReplyForm.body = isZh.value ? tpl.bodyZh : tpl.bodyEn
+  if (tpl.resolveOnApply && !ticketReplyForm.is_internal_note) {
+    ticketReplyForm.next_status = 'resolved'
+  }
+  void nextTick(() => subsiteReplyTextareaRef.value?.focus())
+}
 const ticketReplyForm = reactive({
   body: '',
   is_internal_note: false,
@@ -633,6 +783,38 @@ async function removeAnnouncement(ann: SubsiteAnnouncementItem): Promise<void> {
   }
 }
 
+function filterSubsiteTicketsBySummary(target: 'all' | 'open' | 'in_progress' | 'unread'): void {
+  if (target === 'all') {
+    ticketFilters.status = ''
+    ticketFilters.unread = false
+    void loadSubsiteTickets(1)
+    return
+  }
+  if (ticketFilters.scope === 'history') {
+    ticketFilters.scope = 'active'
+    activeSubsiteTicket.value = null
+  }
+  if (target === 'unread') {
+    ticketFilters.unread = !ticketFilters.unread
+    if (ticketFilters.unread) ticketFilters.status = ''
+  } else {
+    ticketFilters.unread = false
+    ticketFilters.status = ticketFilters.status === target ? '' : target
+  }
+  void loadSubsiteTickets(1)
+}
+
+async function changeSubsiteTicketScope(scope: 'active' | 'history'): Promise<void> {
+  if (ticketFilters.scope === scope) return
+  ticketFilters.scope = scope
+  if (scope === 'history') {
+    ticketFilters.status = ''
+    ticketFilters.unread = false
+  }
+  activeSubsiteTicket.value = null
+  await loadSubsiteTickets(1)
+}
+
 async function loadSubsiteTickets(page = 1): Promise<void> {
   ticketLoading.value = true
   ticketPage.value = page
@@ -640,12 +822,18 @@ async function loadSubsiteTickets(page = 1): Promise<void> {
     const res = await subsiteAdminAPI.listTickets({
       page,
       page_size: 20,
+      scope: ticketFilters.scope || undefined,
       status: ticketFilters.status || undefined,
       search: ticketFilters.search.trim() || undefined,
+      unread: ticketFilters.unread || undefined,
     })
     subsiteTickets.value = res.items || []
+    if (res.summary) {
+      subsiteTicketSummary.value = res.summary
+    }
     if (!activeSubsiteTicket.value && subsiteTickets.value.length > 0) {
-      await selectSubsiteTicket(subsiteTickets.value[0].id)
+      const preferred = pickPreferredInitialTicket(subsiteTickets.value)
+      if (preferred) await selectSubsiteTicket(preferred.id)
     }
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, 'Failed to load subsite tickets'))
@@ -685,16 +873,17 @@ async function changeSubsiteTicketStatus(status: TicketStatus): Promise<void> {
   }
 }
 
-async function submitSubsiteTicketReply(): Promise<void> {
+async function submitSubsiteTicketReply(overrideStatus?: TicketStatus): Promise<void> {
   if (!activeSubsiteTicket.value) return
   if (!ticketReplyForm.body.trim() && subsiteReplyAttachments.value.length === 0) return
   ticketSubmitting.value = true
   try {
+    const targetStatus = overrideStatus ?? (ticketReplyForm.next_status || undefined)
     await subsiteAdminAPI.replyTicket(activeSubsiteTicket.value.id, {
       body: ticketReplyForm.body.trim(),
       is_internal_note: ticketReplyForm.is_internal_note,
       attachment_ids: subsiteReplyAttachments.value.map((a) => a.id),
-      next_status: ticketReplyForm.next_status || undefined,
+      next_status: targetStatus,
     })
     ticketReplyForm.body = ''
     ticketReplyForm.is_internal_note = false

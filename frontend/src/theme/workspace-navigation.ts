@@ -146,7 +146,11 @@ export function activeWorkspaceItem(items: WorkspaceNavItem[], path: string, _vi
     const purchase = items.find(item => item.path === '/purchase')
     if (purchase) return purchase
   }
-  const activityPaths = ['/activities/checkin', '/activities/game', '/activities/haolema', '/affiliate', '/affiliate/rebates']
+  if (path === '/activities/haolema' && !items.some(item => item.path === path)) {
+    const gameCenter = items.find(item => item.path === '/activities/game')
+    if (gameCenter) return gameCenter
+  }
+  const activityPaths = ['/activities/checkin', '/affiliate', '/affiliate/rebates']
   if (activityPaths.includes(path) && !items.some(item => item.path === path)) {
     const activityCenter = items.find(item => item.path === '/activities')
     if (activityCenter) return activityCenter
@@ -258,26 +262,29 @@ export function pearlNavigationGroups(items: WorkspaceNavItem[], admin: boolean,
 
   push('creation', creation)
 
-  // 活动中心（存在统一 /activities 入口时合并为单个顶层按钮，内部 4 Tab 切换每日签到/薅乐马大厅/邀请返利/返现记录）
-  const hasUnifiedActivities = activitiesRaw.some(item => item.path === '/activities')
-  const activitySubPaths = new Set(['/activities/checkin', '/activities/game', '/activities/haolema', '/affiliate', '/affiliate/rebates'])
+  // 活动中心（/activities 内部 3 Tab：签到积分 / 邀请返利 / 返现记录）+ 独立顶层侧栏入口「游戏中心」（/activities/game）
+  const isGameCenterPath = (path: string) => path === '/activities/game' || path === '/activities/haolema'
+  const gameCenterItems = activitiesRaw.filter(item => isGameCenterPath(item.path))
+  const nonGameActivities = activitiesRaw.filter(item => !isGameCenterPath(item.path))
+  const hasUnifiedActivities = nonGameActivities.some(item => item.path === '/activities')
+  const activitySubPaths = new Set(['/activities/checkin', '/affiliate', '/affiliate/rebates'])
   const activityRank = (item: WorkspaceNavItem) => {
     if (item.path === '/activities') return -1
     if (item.path === '/activities/checkin') return 0
-    if (item.path === '/activities/game' || item.path === '/activities/haolema') return 1
     if (item.path === '/affiliate') return 2
     if (item.path === '/affiliate/rebates') return 3
     return 10
   }
   const activitiesFiltered = hasUnifiedActivities
-    ? activitiesRaw.filter(item => !activitySubPaths.has(item.path))
-    : activitiesRaw
+    ? nonGameActivities.filter(item => !activitySubPaths.has(item.path))
+    : nonGameActivities
   const activitiesOrdered = [...activitiesFiltered].sort((a, b) => activityRank(a) - activityRank(b))
   if (activitiesOrdered.length >= 2) {
     push('activities-menu', activitiesOrdered, isZh ? '活动中心' : 'Activity Center')
   } else {
     push('activities', activitiesOrdered)
   }
+  push('game-center', gameCenterItems)
 
   const billingPaths = new Set(['/subscriptions', '/orders'])
   const subscriptionsAndOrders = accountRaw.filter(

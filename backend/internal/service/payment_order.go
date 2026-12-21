@@ -906,6 +906,55 @@ func (s *PaymentService) GetOrderByID(ctx context.Context, orderID int64) (*dben
 	return o, nil
 }
 
+type UserOrderSummary struct {
+	TotalCount      int64   `json:"total_count"`
+	CompletedCount  int64   `json:"completed_count"`
+	CompletedAmount float64 `json:"completed_amount"`
+	PendingCount    int64   `json:"pending_count"`
+	RefundCount     int64   `json:"refund_count"`
+}
+
+func (s *PaymentService) GetUserOrderSummary(ctx context.Context, userID int64) (*UserOrderSummary, error) {
+	if s == nil || s.entClient == nil || userID <= 0 {
+		return &UserOrderSummary{}, nil
+	}
+	rows, err := s.entClient.QueryContext(ctx, `
+		SELECT
+			COUNT(*),
+			COALESCE(SUM(CASE WHEN status IN ('COMPLETED', 'PARTIALLY_REFUNDED') THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE
+				WHEN status = 'COMPLETED' THEN amount::float8
+				WHEN status = 'PARTIALLY_REFUNDED' THEN GREATEST(0, (amount - COALESCE(refund_amount, 0))::float8)
+				ELSE 0
+			END), 0),
+			COALESCE(SUM(CASE WHEN status IN ('PENDING', 'PAID', 'RECHARGING') THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN status LIKE '%REFUND%' THEN 1 ELSE 0 END), 0)
+		FROM payment_orders
+		WHERE user_id = $1
+	`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("query user order summary: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var sum UserOrderSummary
+	if rows.Next() {
+		if scanErr := rows.Scan(
+			&sum.TotalCount,
+			&sum.CompletedCount,
+			&sum.CompletedAmount,
+			&sum.PendingCount,
+			&sum.RefundCount,
+		); scanErr != nil {
+			return nil, fmt.Errorf("scan user order summary: %w", scanErr)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate user order summary: %w", err)
+	}
+	sum.CompletedAmount = math.Round(sum.CompletedAmount*100) / 100
+	return &sum, nil
+}
+
 func (s *PaymentService) GetUserOrders(ctx context.Context, userID int64, p OrderListParams) ([]*dbent.PaymentOrder, int, error) {
 	q := s.entClient.PaymentOrder.Query().Where(paymentorder.UserIDEQ(userID))
 	if p.Status != "" {

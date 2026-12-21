@@ -182,7 +182,28 @@ func (r *stubTicketRepo) ListTickets(_ context.Context, filter TicketListFilter)
 		if filter.SubsiteID > 0 && (t.SubsiteID == nil || *t.SubsiteID != filter.SubsiteID) {
 			continue
 		}
-		if filter.Scope != "" && filter.Scope != "all" && t.HandlerScope != filter.Scope {
+		switch filter.Scope {
+		case TicketListScopeHistory:
+			if t.Status != TicketStatusClosed {
+				continue
+			}
+		case TicketListScopeActive:
+			if t.Status == TicketStatusClosed {
+				continue
+			}
+		case TicketHandlerScopeAdmin, TicketHandlerScopeSubsiteOwner:
+			if t.HandlerScope != filter.Scope {
+				continue
+			}
+			if filter.Status != TicketStatusClosed && t.Status == TicketStatusClosed {
+				continue
+			}
+		default:
+			if filter.Scope != "" && filter.Scope != "all" && t.HandlerScope != filter.Scope {
+				continue
+			}
+		}
+		if filter.Status != "" && filter.Scope != TicketListScopeHistory && t.Status != filter.Status {
 			continue
 		}
 		if filter.ExcludeCategory != "" && t.Category == filter.ExcludeCategory {
@@ -1200,4 +1221,88 @@ func TestTicketService_InternalNoteCanCloseAndReleaseInvoice(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, TicketStatusClosed, gotSub2.Status)
 	require.False(t, gotSub2.UserUnread)
+}
+
+func TestTicketService_ListScopeSeparatesClosedIntoHistory(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	settingSvc := NewSettingService(&stubSubsiteSettingRepo{values: map[string]string{
+		SettingKeyTicketEnabled:            "true",
+		SettingKeyTicketEmailNotifyEnabled: "false",
+	}}, nil)
+	subRepo := newStubCommerceRepo()
+	subRepo.userSubsite[200] = 10
+	subSvc := NewSubsiteService(subRepo, nil, &config.Config{}, nil)
+
+	repo := newStubTicketRepo()
+	svc := NewTicketService(repo, settingSvc, nil, subSvc, &config.Config{})
+
+	openAdmin, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   100,
+		Subject:  "主站活跃工单",
+		Category: TicketCategoryBilling,
+		Body:     "进行中",
+	})
+	require.NoError(t, err)
+
+	closedAdmin, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   100,
+		Subject:  "主站已关闭工单",
+		Category: TicketCategoryOther,
+		Body:     "已完结",
+	})
+	require.NoError(t, err)
+	closed := TicketStatusClosed
+	_, err = svc.UpdateAdminTicket(ctx, closedAdmin.ID, &closed, nil)
+	require.NoError(t, err)
+
+	openSubsite, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "分站活跃工单",
+		Category: TicketCategoryAPIError,
+		Body:     "排查中",
+	})
+	require.NoError(t, err)
+
+	closedSubsite, err := svc.CreateUserTicket(ctx, CreateTicketInput{
+		UserID:   200,
+		Subject:  "分站已关闭工单",
+		Category: TicketCategoryOther,
+		Body:     "已关闭",
+	})
+	require.NoError(t, err)
+	_, err = svc.UpdateSubsiteTicketStatus(ctx, 10, closedSubsite.ID, TicketStatusClosed)
+	require.NoError(t, err)
+
+	adminQueue, _, _, err := svc.ListAdminTickets(ctx, TicketListFilter{Scope: TicketHandlerScopeAdmin})
+	require.NoError(t, err)
+	require.Len(t, adminQueue, 1)
+	require.Equal(t, openAdmin.ID, adminQueue[0].ID)
+
+	subsiteQueue, _, _, err := svc.ListAdminTickets(ctx, TicketListFilter{Scope: TicketHandlerScopeSubsiteOwner})
+	require.NoError(t, err)
+	require.Len(t, subsiteQueue, 1)
+	require.Equal(t, openSubsite.ID, subsiteQueue[0].ID)
+
+	activeAll, _, _, err := svc.ListAdminTickets(ctx, TicketListFilter{Scope: TicketListScopeActive})
+	require.NoError(t, err)
+	require.Len(t, activeAll, 2)
+
+	historyAll, _, _, err := svc.ListAdminTickets(ctx, TicketListFilter{Scope: TicketListScopeHistory})
+	require.NoError(t, err)
+	require.Len(t, historyAll, 2)
+	for _, item := range historyAll {
+		require.Equal(t, TicketStatusClosed, item.Status)
+	}
+
+	// Subsite owner active vs history tabs
+	subActive, _, _, err := svc.ListSubsiteTickets(ctx, 10, TicketListFilter{Scope: TicketListScopeActive})
+	require.NoError(t, err)
+	require.Len(t, subActive, 1)
+	require.Equal(t, openSubsite.ID, subActive[0].ID)
+
+	subHistory, _, _, err := svc.ListSubsiteTickets(ctx, 10, TicketListFilter{Scope: TicketListScopeHistory})
+	require.NoError(t, err)
+	require.Len(t, subHistory, 1)
+	require.Equal(t, closedSubsite.ID, subHistory[0].ID)
 }

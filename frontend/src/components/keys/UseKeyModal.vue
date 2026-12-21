@@ -193,17 +193,17 @@
               <Icon name="exclamationCircle" size="sm" class="flex-shrink-0" />
               {{ file.hint }}
             </p>
-            <div class="bg-gray-900 dark:bg-dark-900 rounded-xl overflow-hidden">
+            <div class="pearl-code-block rounded-xl overflow-hidden border border-slate-800 bg-slate-950 text-slate-100">
               <!-- Code Header -->
-              <div class="flex items-center justify-between px-4 py-2 bg-gray-800 dark:bg-dark-800 border-b border-gray-700 dark:border-dark-700">
-                <span class="min-w-0 truncate text-xs text-gray-400 font-mono">{{ file.path }}</span>
+              <div class="pearl-code-header flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800">
+                <span class="min-w-0 truncate text-xs text-slate-300 font-mono">{{ file.path }}</span>
                 <button
                   type="button"
                   @click="copyContent(file.content, index)"
                   class="flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg transition-colors"
                   :class="copiedIndex === index
-                    ? 'bg-green-500/20 text-green-400'
-                    : 'bg-gray-700 hover:bg-gray-600 text-gray-300 hover:text-white'"
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white'"
                 >
                   <svg v-if="copiedIndex === index" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
@@ -215,7 +215,7 @@
                 </button>
               </div>
               <!-- Code Content -->
-              <pre class="p-4 text-sm font-mono text-gray-100 overflow-x-auto"><code v-if="file.highlighted" v-html="file.highlighted"></code><code v-else v-text="file.content"></code></pre>
+              <pre class="pearl-code-pre p-4 text-sm font-mono text-slate-100 overflow-x-auto"><code v-if="file.highlighted" v-html="file.highlighted"></code><code v-else v-text="file.content"></code></pre>
             </div>
           </div>
         </div>
@@ -2169,3 +2169,19 @@ const copyContent = async (content: string, index: number) => {
   }
 }
 </script>
+
+<style scoped>
+.pearl-code-block {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+.pearl-code-header {
+  background-color: #1e293b;
+  border-bottom: 1px solid #334155;
+}
+.pearl-code-pre,
+.pearl-code-pre code {
+  color: #f1f5f9;
+  background: transparent;
+}
+</style>

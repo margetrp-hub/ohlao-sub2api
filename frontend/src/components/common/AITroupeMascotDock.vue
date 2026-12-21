@@ -189,16 +189,30 @@
             <header class="ai-troupe-picker-head">
               <div>
                 <p class="ai-troupe-picker-title">AI 天团</p>
-                <p class="ai-troupe-picker-sub">8 位成员全站陪伴值班</p>
+                <p class="ai-troupe-picker-sub">
+                  {{ pinnedMemberId ? `已固定：${currentPersona.name}` : '8 位成员全站陪伴值班' }}
+                </p>
               </div>
-              <button
-                type="button"
-                class="ai-troupe-picker-close"
-                aria-label="关闭选人面板"
-                @click="pickerOpen = false"
-              >
-                ✕
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="ai-troupe-pin-btn"
+                  :class="{ 'is-pinned': Boolean(pinnedMemberId) }"
+                  :aria-pressed="Boolean(pinnedMemberId)"
+                  :aria-label="pinnedMemberId ? '取消固定当前角色' : '固定当前角色'"
+                  @click="togglePinCurrentMember"
+                >
+                  {{ pinnedMemberId ? '已固定' : '固定角色' }}
+                </button>
+                <button
+                  type="button"
+                  class="ai-troupe-picker-close"
+                  aria-label="关闭选人面板"
+                  @click="pickerOpen = false"
+                >
+                  ✕
+                </button>
+              </div>
             </header>
 
             <div class="ai-troupe-picker-grid">
@@ -320,6 +334,7 @@ import { getMascotAssetUrl } from '@/api/publicTelemetry'
 import { usePublicTelemetryHealth } from '@/composables/usePublicTelemetryHealth'
 import { useAuthStore } from '@/stores/auth'
 import { useSubscriptionStore } from '@/stores/subscriptions'
+import { useAITroupePreferences } from '@/composables/useAITroupePreferences'
 import {
   AI_TROUPE_PERSONAS,
   AI_TROUPE_SECRET_CLICKS_REQUIRED,
@@ -338,7 +353,6 @@ import {
   type AITroupePersona,
 } from '@/constants/aiTroupePersonas'
 
-const STORAGE_MEMBER_KEY = 'ohlao_ai_troupe_member_v1'
 const STORAGE_COLLAPSED_KEY = 'ohlao_ai_troupe_collapsed_v1'
 const STORAGE_POS_KEY = 'ohlao_ai_troupe_pos_v1'
 const STORAGE_UNLOCKED_KEY = 'ohlao_ai_troupe_unlocked_v1'
@@ -367,9 +381,32 @@ const dockRef = ref<HTMLElement | null>(null)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const theaterVideoRef = ref<HTMLVideoElement | null>(null)
 
-const selectedId = ref<AITroupeMemberId>(loadSavedMember())
+const {
+  pinnedMemberId,
+  selectedMemberId: sharedSelectedMemberId,
+  syncFromStorage: syncPreferencesFromStorage,
+  setPinnedMember,
+  setSelectedMember,
+} = useAITroupePreferences()
+syncPreferencesFromStorage()
+
+const selectedId = ref<AITroupeMemberId>(sharedSelectedMemberId.value)
+watch(sharedSelectedMemberId, (nextId) => {
+  if (nextId && nextId !== selectedId.value) {
+    selectedId.value = nextId
+    videoFailed.value = false
+    videoReady.value = false
+    pokeCount = 0
+    lastPokeAt = 0
+    overclockMemberId.value = null
+    customBubbleLine.value = null
+    customBubbleAction.value = null
+    lineIndex.value = 0
+    triggerBubblePop()
+  }
+})
 const isAuthPage = (path?: string) => /^\/(?:login|register|forgot-password|reset-password|email-verify)\/?$/.test(path ?? '')
-const isCompactPage = (path?: string) => /^\/(?:monitor(?:\/cards)?|profile|admin\/(?:users|orders))\/?$/.test(path ?? '')
+const isCompactPage = (path?: string) => /^\/(?:monitor(?:\/cards)?|profile|tickets|subsite-admin(?:\/.*)?|admin\/(?:users|orders|tickets|settings))\/?$/.test(path ?? '')
 const isPublicReadingPage = (path?: string) =>
   isCompactPage(path) ||
   isAuthPage(path) ||
@@ -523,18 +560,6 @@ const pickerPlacementClass = computed(() => {
   const topSide = rect ? rect.top < 280 : false
   return [leftSide ? 'place-right' : 'place-left', topSide ? 'place-bottom' : 'place-top']
 })
-
-function loadSavedMember(): AITroupeMemberId {
-  try {
-    const raw = localStorage.getItem(STORAGE_MEMBER_KEY)
-    if (raw && AI_TROUPE_PERSONAS.some((p) => p.id === raw)) {
-      return raw as AITroupeMemberId
-    }
-  } catch {
-    // 忽略存储限制
-  }
-  return 'hajimi'
-}
 
 function loadSavedCollapsed(): boolean {
   try {
@@ -819,13 +844,17 @@ function selectMember(id: AITroupeMemberId) {
     customBubbleAction.value = null
     lineIndex.value = 0
     triggerBubblePop()
-    try {
-      localStorage.setItem(STORAGE_MEMBER_KEY, id)
-    } catch {
-      // 忽略存储限制
-    }
+    setSelectedMember(id)
   }
   pickerOpen.value = false
+}
+
+function togglePinCurrentMember() {
+  if (pinnedMemberId.value) {
+    setPinnedMember('')
+  } else {
+    setPinnedMember(selectedId.value)
+  }
 }
 
 function triggerBubblePop() {
@@ -1531,6 +1560,29 @@ onBeforeUnmount(() => {
 .ai-troupe-picker-close:hover {
   background: var(--surface-soft, rgba(148, 163, 184, 0.14));
   color: var(--text, #0f172a);
+}
+
+.ai-troupe-pin-btn {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
+  background: transparent;
+  color: var(--muted, #64748b);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.ai-troupe-pin-btn:hover {
+  border-color: var(--accent, #16a34a);
+  color: var(--text, #0f172a);
+}
+
+.ai-troupe-pin-btn.is-pinned {
+  border-color: color-mix(in srgb, var(--accent, #16a34a) 45%, transparent);
+  background: color-mix(in srgb, var(--accent, #16a34a) 14%, transparent);
+  color: var(--accent, #16a34a);
 }
 
 .ai-troupe-picker-grid {

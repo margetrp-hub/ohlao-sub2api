@@ -16,6 +16,7 @@ export const adminTicketsAPI = {
     category?: string
     priority?: string
     search?: string
+    unread?: boolean
   }): Promise<TicketListResult> {
     const { data } = await apiClient.get<TicketListResult>('/admin/tickets', { params })
     return data

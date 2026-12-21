@@ -18,6 +18,7 @@ import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
+import { useAITroupePreferences } from '@/composables/useAITroupePreferences'
 
 const AdminComplianceDialog = defineAsyncComponent(() => import('@/components/admin/AdminComplianceDialog.vue'))
 const AnnouncementPopup = defineAsyncComponent(() => import('@/components/common/AnnouncementPopup.vue'))
@@ -38,9 +39,13 @@ const adminSettingsStore = useAdminSettingsStore()
 const userDashboardStore = useUserDashboardStore()
 const { locale } = useI18n()
 const { activeThemeId } = useUiTheme()
+const { mascotEnabled } = useAITroupePreferences()
 
-// 全站主站挂载「AI 天团」看板娘；分站域名（无论通过注入配置还是公开设置识别）严格零挂载、零加载。
+// 全站主站挂载「AI 天团」看板娘；分站域名或用户主动关闭时严格零挂载、零加载。
 const shouldMountAITroupe = computed(() => {
+  if (!mascotEnabled.value) {
+    return false
+  }
   const injected =
     typeof window !== 'undefined'
       ? (window as unknown as { __APP_CONFIG__?: { is_subsite?: boolean } }).__APP_CONFIG__

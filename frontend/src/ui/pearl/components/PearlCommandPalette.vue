@@ -363,7 +363,7 @@ const commands = computed<CommandItem[]>(() => {
       : []),
     { id: 'user-redeem', label: zh ? '兑换码中心' : 'Redeem Code', hint: '/redeem', group: 'user', keywords: 'redeem cdk code 兑换码 卡密', icon: Wallet, run: go('/redeem') },
     ...(app.cachedPublicSettings?.game_enabled !== false
-      ? [{ id: 'user-game', label: zh ? '活动中心 · 深夜网吧与幸运转盘' : 'Activity Hub & Lucky Wheel', hint: '/activities/game', group: 'user' as const, keywords: 'game haolema wheel lottery 活动 网吧 薅乐马 转盘 抽奖 积分', icon: Sparkles, run: go('/activities/game') }]
+      ? [{ id: 'user-game', label: zh ? '游戏中心' : 'Game Center', hint: '/activities/game', group: 'user' as const, keywords: 'game haolema bunker 游戏中心 薅乐马 算力地堡 扭蛋', icon: Sparkles, run: go('/activities/game') }]
       : []),
     ...(app.cachedPublicSettings?.studio_enabled !== false
       ? [{ id: 'user-studio', label: zh ? 'AI 创作工坊' : 'AI Studio', hint: '/studio', group: 'user' as const, keywords: 'studio image video canvas 创作 工坊 画图 视频', icon: Palette, run: go('/studio') }]

@@ -661,6 +661,7 @@ export async function listTickets(params?: {
   category?: string
   priority?: string
   search?: string
+  unread?: boolean
 }): Promise<TicketListResult> {
   const { data } = await apiClient.get<TicketListResult>('/subsite-admin/tickets', { params })
   return data

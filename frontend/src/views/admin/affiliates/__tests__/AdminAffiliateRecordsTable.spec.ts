@@ -106,7 +106,7 @@ describe('AdminAffiliateRecordsTable', () => {
     await flushPromises()
 
     const row = wrapper.get('[data-test="row-0"]')
-    expect(row.get('[data-test="cell-order"]').text()).toBe('-')
+    expect(row.get('[data-test="cell-order"]').text()).toBe('兑换码 / 后台加款')
     expect(row.get('[data-test="cell-order_amount"]').text()).toBe('-')
     expect(row.get('[data-test="cell-pay_amount"]').text()).toBe('-')
     expect(row.get('[data-test="cell-payment_type"]').text()).toBe('-')

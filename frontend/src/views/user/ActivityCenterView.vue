@@ -13,7 +13,6 @@
           @click="selectTab(tab.key)"
         >
           <CalendarCheck v-if="tab.key === 'checkin'" :size="16" />
-          <Gamepad2 v-else-if="tab.key === 'game'" :size="16" />
           <Users v-else-if="tab.key === 'affiliate'" :size="16" />
           <ReceiptText v-else :size="16" />
           <span>{{ tab.label }}</span>
@@ -21,11 +20,7 @@
       </div>
 
       <section v-if="activeTab === 'checkin'" class="pearl-activity-panel" role="tabpanel">
-        <PearlPointsAccount :user-id="user?.id" embedded @open-game="selectTab('game')" />
-      </section>
-
-      <section v-else-if="activeTab === 'game'" class="pearl-activity-game-stage" role="tabpanel">
-        <PearlGameFrame embedded @navigate-tab="selectTab" />
+        <PearlPointsAccount :user-id="user?.id" embedded @open-game="openGameCenter" />
       </section>
 
       <section v-else-if="activeTab === 'affiliate'" class="pearl-activity-panel" role="tabpanel">
@@ -43,19 +38,18 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { CalendarCheck, Gamepad2, ReceiptText, Users } from '@lucide/vue'
+import { CalendarCheck, ReceiptText, Users } from '@lucide/vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AffiliatePanel from '@/components/user/AffiliatePanel.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import PearlAffiliateRebates from '@/ui/pearl/components/account/PearlAffiliateRebates.vue'
 import PearlPointsAccount from '@/ui/pearl/components/account/PearlPointsAccount.vue'
-import PearlGameFrame from '@/ui/pearl/components/applications/PearlGameFrame.vue'
 import '@/ui/pearl/components/payment/payment.css'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 
-type ActivityTab = 'checkin' | 'game' | 'affiliate' | 'rebates'
+type ActivityTab = 'checkin' | 'affiliate' | 'rebates'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -71,9 +65,6 @@ const tabs = computed<Array<{ key: ActivityTab; label: string }>>(() => {
   const list: Array<{ key: ActivityTab; label: string }> = [
     { key: 'checkin', label: t('nav.dailyCheckin') },
   ]
-  if (gameEnabled.value) {
-    list.push({ key: 'game', label: t('nav.haolemaHall') })
-  }
   if (affiliateEnabled.value) {
     list.push({ key: 'affiliate', label: t('nav.affiliate') })
     list.push({ key: 'rebates', label: t('nav.cashbackHistory') })
@@ -90,9 +81,18 @@ function resolveTabFromQuery(raw: unknown): ActivityTab {
 
 const activeTab = ref<ActivityTab>(resolveTabFromQuery(route.query.tab))
 
+function openGameCenter() {
+  void router.push('/activities/game').catch(() => undefined)
+}
+
 watch(
   [() => route.query.tab, tabs],
   () => {
+    const rawTab = String(Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab ?? '').trim().toLowerCase()
+    if (rawTab === 'game' && gameEnabled.value) {
+      void router.replace('/activities/game').catch(() => undefined)
+      return
+    }
     const next = resolveTabFromQuery(route.query.tab)
     if (activeTab.value !== next) activeTab.value = next
   },
@@ -117,21 +117,5 @@ function selectTab(next: ActivityTab) {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-}
-.pearl-activity-game-stage {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: clamp(560px, calc(100dvh - 182px), 920px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel, 14px);
-  overflow: hidden;
-  background: var(--surface);
-  box-shadow: var(--panel-shadow);
-}
-@media (max-width: 768px) {
-  .pearl-activity-game-stage {
-    height: clamp(460px, calc(100dvh - 210px), 760px);
-  }
 }
 </style>

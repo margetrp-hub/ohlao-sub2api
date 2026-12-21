@@ -11,7 +11,7 @@ const { locale } = useI18n()
 const copy = computed(() => locale.value.startsWith('zh') ? {
  title:'返现记录', start:'开始日期', end:'结束日期', reset:'清除日期', refresh:'刷新返现记录',
  range:'筛选范围', count:'笔', total:'返现合计', user:'被邀请人', amount:'返现金额', source:'来源',
- date:'返现时间', frozen:'冻结至', order:'订单充值', other:'非订单返利', deleted:'已删除用户',
+ date:'返现时间', frozen:'冻结至', order:'订单充值', other:'兑换码 / 赠款返利', deleted:'已删除用户',
  empty:'暂无返现记录', failed:'返现记录加载失败', retry:'重试', loading:'正在加载返现记录…',
 } : {
  title:'Cashback history', start:'Start date', end:'End date', reset:'Clear dates', refresh:'Refresh cashback history',

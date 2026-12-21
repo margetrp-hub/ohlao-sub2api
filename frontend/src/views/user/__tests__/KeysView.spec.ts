@@ -443,7 +443,6 @@ describe('user KeysView column settings', () => {
     listKeys.mockResolvedValueOnce({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
     updateKey.mockResolvedValue({ ...key, status, quota_used: 0 })
     const wrapper = await mountView()
-    await wrapper.get('button[data-action="more"]').trigger('click')
     await wrapper.get('button[data-action="edit"]').trigger('click')
     await wrapper.get('[data-tour="key-form-name"]').setValue('Unsaved name')
     const statusSelect = wrapper.findAllComponents({ name: 'Select' })
@@ -730,22 +729,21 @@ describe('user KeysView column settings', () => {
     limitedWrapper.unmount()
   })
 
-  it('collapses row actions into primary actions plus a progressive-disclosure dropdown menu', async () => {
+  it('exposes one-click connect, CLI config, edit, and disable inline while keeping secondary actions in dropdown', async () => {
     const wrapper = await mountView()
     const actions = wrapper.get('[data-test="key-actions"]')
 
+    expect(actions.find('button[data-action="ohlao-connect"]').exists()).toBe(true)
     expect(actions.find('button[data-action="use"]').exists()).toBe(true)
+    expect(actions.find('button[data-action="edit"]').exists()).toBe(true)
     expect(actions.find('button[data-action="disable"]').exists()).toBe(true)
     expect(actions.find('button[data-action="more"]').exists()).toBe(true)
-    expect(actions.find('button[data-action="edit"]').exists()).toBe(false)
     expect(actions.find('button[data-action="delete"]').exists()).toBe(false)
 
     await actions.get('button[data-action="more"]').trigger('click')
     const menuItems = actions.findAll('[role="menuitem"]')
     expect(menuItems.map((button) => button.attributes('data-action'))).toEqual([
-      'edit',
       'usage',
-      'ohlao-connect',
       'magpie-import',
       'import',
       'delete',
@@ -822,7 +820,6 @@ describe('user KeysView column settings', () => {
       const key = { ...createApiKey(), group_id: 71, group_fallback_enabled: true, fallback_group_ids: [72], ...overrides }
       listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
       const wrapper = await mountView()
-      await wrapper.get('button[data-action="more"]').trigger('click')
       await wrapper.get('button[data-action="edit"]').trigger('click')
       return { wrapper, key }
     }
@@ -912,8 +909,7 @@ describe('user KeysView column settings', () => {
       listKeys.mockResolvedValue({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
       const wrapper = await mountView()
 
-      // Main site exposes both one-click OHLAO Assistant connect and Magpie import inside the More menu
-      await wrapper.get('button[data-action="more"]').trigger('click')
+      // Main site exposes one-click OHLAO Assistant inline and Magpie import inside the More menu
       await wrapper.get('button[data-action="ohlao-connect"]').trigger('click')
       expect(open).toHaveBeenCalledWith(expect.stringMatching(/^ohlao:\/\/connect\?/), '_self')
       await wrapper.get('button[data-action="more"]').trigger('click')
@@ -1116,7 +1112,6 @@ describe('user KeysView column settings', () => {
       expect(optionIds(wrapper)).toEqual([1])
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
-      await wrapper.get('button[data-action="more"]').trigger('click')
       await wrapper.get('button[data-action="edit"]').trigger('click')
       expect(wrapper.find('[data-tour="key-form-provider"]').exists()).toBe(true)
       expect(optionIds(wrapper)).toEqual([])

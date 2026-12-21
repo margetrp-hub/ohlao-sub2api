@@ -373,13 +373,15 @@ func (h *TicketHandler) ListSubsiteTickets(c *gin.Context) {
 		return
 	}
 	page, pageSize := response.ParsePagination(c)
+	unreadRaw := strings.TrimSpace(c.Query("unread"))
 	items, summary, pg, err := h.ticketService.ListSubsiteTickets(c.Request.Context(), subsite.ID, service.TicketListFilter{
-		Scope:    strings.TrimSpace(c.Query("scope")),
-		Status:   strings.TrimSpace(c.Query("status")),
-		Category: strings.TrimSpace(c.Query("category")),
-		Priority: strings.TrimSpace(c.Query("priority")),
-		Search:   strings.TrimSpace(c.Query("search")),
-		Params:   pagination.PaginationParams{Page: page, PageSize: pageSize},
+		Scope:      strings.TrimSpace(c.Query("scope")),
+		Status:     strings.TrimSpace(c.Query("status")),
+		Category:   strings.TrimSpace(c.Query("category")),
+		Priority:   strings.TrimSpace(c.Query("priority")),
+		Search:     strings.TrimSpace(c.Query("search")),
+		UnreadOnly: unreadRaw == "1" || strings.EqualFold(unreadRaw, "true"),
+		Params:     pagination.PaginationParams{Page: page, PageSize: pageSize},
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)

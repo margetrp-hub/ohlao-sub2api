@@ -143,6 +143,26 @@ describe('order history actions and amounts', () => {
     await flushPromises()
     expect(wrapper.find('.order-load-error').exists()).toBe(false)
   })
+
+  it('displays all-time completed amount and counts from backend summary even when current page has zero completed orders', async () => {
+    api.getMyOrders.mockResolvedValueOnce({
+      data: {
+        items: [order],
+        total: 55,
+        summary: {
+          total_count: 55,
+          completed_count: 12,
+          completed_amount: 368.5,
+          pending_count: 1,
+          refund_count: 2,
+        },
+      },
+    })
+    const wrapper = await openOrders(1)
+    const completedCard = wrapper.get('[data-testid="orders-kpi-completed"]').text()
+    expect(completedCard).toContain('$368.50')
+    expect(completedCard).toContain('12')
+  })
 })
 
 describe('subscription quota facts', () => {

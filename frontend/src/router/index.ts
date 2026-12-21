@@ -359,7 +359,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'Daily Check-In',
+      title: 'Check-In Points',
       titleKey: 'nav.dailyCheckin'
     }
   },
@@ -371,7 +371,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'Haolema Arena',
+      title: 'Game Center',
       titleKey: 'nav.haolema'
     }
   },

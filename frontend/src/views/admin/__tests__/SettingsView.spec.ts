@@ -2194,11 +2194,20 @@ describe("admin SettingsView platform quota matrix", () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="independent-dirty-dock-warning"]').exists()).toBe(false);
 
-    // 顶部快速搜索应能跨标签过滤并列出匹配卡片，同时自动切换到匹配标签
+    // 顶部快速搜索应能跨标签过滤并列出匹配卡片，同时自动切换到匹配标签并高亮匹配卡片
     const searchInput = wrapper.get('[data-testid="settings-quick-search-input"]');
     await searchInput.setValue("emailTabDisabledTitle");
     await flushPromises();
     expect(wrapper.find('[data-testid="settings-quick-search-results"]').exists()).toBe(true);
     expect(wrapper.get("#settings-tab-email").attributes("aria-selected")).toBe("true");
+    expect(wrapper.findAll(".settings-card-search-match").length).toBeGreaterThan(0);
+
+    // 跨多个标签命中时，所有命中标签容器应同时展示供一屏浏览
+    await searchInput.setValue("admin.settings.");
+    await flushPromises();
+    const visibleTabs = wrapper
+      .findAll("[data-settings-tab]")
+      .filter((el) => (el.element as HTMLElement).style.display !== "none");
+    expect(visibleTabs.length).toBeGreaterThan(1);
   });
 });

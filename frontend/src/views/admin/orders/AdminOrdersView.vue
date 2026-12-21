@@ -469,6 +469,10 @@ onMounted(() => {
   const rawUserId = Array.isArray(route.query.user_id) ? route.query.user_id[0] : route.query.user_id
   const parsedUserId = Number(rawUserId)
   userIdFilter.value = Number.isSafeInteger(parsedUserId) && parsedUserId > 0 ? parsedUserId : null
+  const rawSearch = Array.isArray(route.query.search) ? route.query.search[0] : route.query.search
+  if (typeof rawSearch === 'string' && rawSearch.trim()) {
+    orderSearch.value = rawSearch.trim()
+  }
   void loadOrders()
 })
 </script>

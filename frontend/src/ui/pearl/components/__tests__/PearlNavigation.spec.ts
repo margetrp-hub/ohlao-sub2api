@@ -222,4 +222,27 @@ describe('Pearl navigation groups', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/profile')
   })
+
+  it('allows disabling the mascot and pinning a character from the personal menu', async () => {
+    localStorage.clear()
+    const { view } = await openNavigation('/dashboard')
+    await view.get('.pearl-profile').trigger('click', { button: 0 })
+    await flushPromises()
+    const menu = view.get('.pearl-profile-menu')
+
+    const select = menu.get<HTMLSelectElement>('[data-testid="mascot-pinned-select"]')
+    await select.setValue('cmei')
+    expect(localStorage.getItem('ohlao_ai_troupe_pinned_v1')).toBe('cmei')
+    expect(localStorage.getItem('ohlao_ai_troupe_member_v1')).toBe('cmei')
+
+    await menu.get('[data-testid="mascot-disable-btn"]').trigger('click')
+    await flushPromises()
+    expect(localStorage.getItem('ohlao_ai_troupe_enabled_v1')).toBe('0')
+    expect(menu.find('[data-testid="mascot-pinned-select"]').exists()).toBe(false)
+
+    await menu.get('[data-testid="mascot-enable-btn"]').trigger('click')
+    await flushPromises()
+    expect(localStorage.getItem('ohlao_ai_troupe_enabled_v1')).toBe('1')
+    expect(menu.find('[data-testid="mascot-pinned-select"]').exists()).toBe(true)
+  })
 })

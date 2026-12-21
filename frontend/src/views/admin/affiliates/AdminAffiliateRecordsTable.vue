@@ -70,7 +70,13 @@
             <span class="font-mono text-sm text-gray-700 dark:text-gray-300">{{ row.aff_code || '-' }}</span>
           </template>
           <template #cell-order="{ row }">
-            <span v-if="row.order_id == null" class="text-sm text-gray-400 dark:text-dark-500">-</span>
+            <span
+              v-if="row.order_id == null"
+              class="badge badge-gray whitespace-nowrap"
+              :title="rebateLabels.nonOrderHint"
+            >
+              {{ rebateLabels.nonOrderBadge }}
+            </span>
             <div v-else class="space-y-0.5">
               <div class="font-mono text-sm text-gray-900 dark:text-white">#{{ row.order_id }}</div>
               <div class="max-w-56 truncate text-sm text-gray-500 dark:text-dark-400">{{ row.out_trade_no }}</div>
@@ -197,7 +203,23 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-const rebateLabels = computed(() => locale.value.startsWith('zh') ? {range:'筛选范围',count:'笔',total:'返现合计',failed:'记录加载失败',retry:'重试'} : {range:'Filtered results',count:'records',total:'Total cashback',failed:'Could not load records',retry:'Retry'})
+const rebateLabels = computed(() => locale.value.startsWith('zh') ? {
+  range: '筛选范围',
+  count: '笔',
+  total: '返现合计',
+  failed: '记录加载失败',
+  retry: '重试',
+  nonOrderBadge: '兑换码 / 后台加款',
+  nonOrderHint: '被邀请人使用余额兑换码或管理员后台手动加款（开启计入返利时）触发的非订单返利，无在线支付订单',
+} : {
+  range: 'Filtered results',
+  count: 'records',
+  total: 'Total cashback',
+  failed: 'Could not load records',
+  retry: 'Retry',
+  nonOrderBadge: 'Redeem / Manual Credit',
+  nonOrderHint: 'Accrued from a balance redeem code or manual admin recharge rather than an online payment order',
+})
 const totalRebate = ref<number | null>(null)
 const loadError = ref(false)
 let recordsGeneration = 0
