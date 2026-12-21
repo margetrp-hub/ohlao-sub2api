@@ -97,7 +97,7 @@ describe('PublicSiteLayout subsite theme unification', () => {
     expect(wrapper.findAll('.oh-site-nav a').length).toBe(7)
     // Keep all seven destinations in the persistent public shell.
     const spaNavHrefs = wrapper.findAll('.oh-site-nav a[data-spa-link="true"]').map((el) => el.attributes('href'))
-    expect(spaNavHrefs).toEqual(['/', '/catalog', '/image', '/video', '/docs?page=ohlao-assistant', '/docs?page=agent-setup', '/docs'])
+    expect(spaNavHrefs).toEqual(['/', '/catalog', '/image', '/video', '/docs/ohlao-assistant', '/docs/agent-setup', '/docs'])
     expect(wrapper.find('.ql-theme-switch').exists()).toBe(true)
     expect(wrapper.find('.ql-lang-switch').exists()).toBe(true)
     wrapper.unmount()
@@ -105,6 +105,7 @@ describe('PublicSiteLayout subsite theme unification', () => {
 
   it.each([
     ['/catalog', '', '模型广场'], ['/image/', '', 'AI 生图'], ['/video', '', 'AI 视频'],
+    ['/docs/agent-setup', '', 'Agent 接入'], ['/docs/ohlao-assistant', '', '桌面助手'], ['/docs/codex', '', '文档'],
     ['/docs', 'agent-setup', 'Agent 接入'], ['/docs', 'ohlao-assistant', '桌面助手'], ['/docs', 'codex', '文档'],
   ])('keeps one active link at %s %s and closes the mobile menu on Escape', async (path, page, label) => {
     routeState.path = path

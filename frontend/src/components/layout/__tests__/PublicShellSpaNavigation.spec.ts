@@ -51,6 +51,7 @@ describe('PearlRouteOutlet persistent public shell SPA transitions', () => {
       routes: [
         { path: '/', name: 'Home', component: defineComponent({ template: '<div class="stub-home" />' }) },
         { path: '/docs', name: 'PublicDocs', component: StubDocs },
+        { path: '/docs/:slug', name: 'PublicDocsPage', component: StubDocs },
         { path: '/catalog', name: 'ModelPlaza', component: StubPlaza },
         { path: '/image', alias: '/image/', name: 'PublicImage', component: PublicImagePage },
         { path: '/video', alias: '/video/', name: 'PublicVideo', component: PublicVideoPage },

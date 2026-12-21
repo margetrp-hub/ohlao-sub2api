@@ -162,11 +162,11 @@ const fields = computed(() => [
 const steps = computed(() => zh.value ? [
   ['/catalog', '查看模型和价格', '比较可用分组和计费方式，记下要调用的模型 ID。'],
   ['/keys', '创建 API 密钥', '为密钥选择包含该模型的分组，将密钥保存在本机。'],
-  ['/docs?page=quick-start', '发送第一条请求', '用快速开始里的示例验证连接，再到使用记录里核对这次调用的费用。'],
+  ['/docs/quick-start', '发送第一条请求', '用快速开始里的示例验证连接，再到使用记录里核对这次调用的费用。'],
 ] : [
   ['/catalog', 'Compare models and prices', 'Choose a group and note the exact model ID.'],
   ['/keys', 'Create an API key', 'Select that group for your key and store the key locally.'],
-  ['/docs?page=quick-start', 'Send your first request', 'Use your model ID in the example and check the response.'],
+  ['/docs/quick-start', 'Send your first request', 'Use your model ID in the example and check the response.'],
 ])
 const questions = computed(() => zh.value ? [
   ['服务地址要不要加 /v1？', `Codex 使用 ${apiBase.value}/v1。Claude Code 和 Gemini CLI 使用 ${apiBase.value}。切换上方客户端即可复制对应地址。`],
@@ -310,7 +310,7 @@ onMounted(async () => {
           <p class="sh-lead">{{ zh ? '从 Codex 到 Claude Code，桌面助手会为选中的客户端写入服务地址和密钥。原有配置先在本机备份，想切回去时随时还原。' : 'Pick your clients to configure their endpoints and keys. Restore the original settings from a local backup at any time.' }}</p>
           <div class="sh-cta-row">
             <button type="button" class="oh-site-button" aria-haspopup="dialog" @click="downloads?.showModal()"><Download :size="16" />{{ zh ? '下载桌面助手' : 'Download app' }}</button>
-            <RouterLink to="/docs?page=ohlao-assistant">{{ zh ? '安装指南' : 'Install guide' }}<ArrowUpRight :size="16" /></RouterLink>
+            <RouterLink to="/docs/ohlao-assistant">{{ zh ? '安装指南' : 'Install guide' }}<ArrowUpRight :size="16" /></RouterLink>
           </div>
           <dialog ref="downloads" class="home-downloads" aria-labelledby="download-title" @click.self="downloads?.close()">
             <div><header><h3 id="download-title">{{ zh ? '选择系统版本' : 'Choose your platform' }}</h3><button type="button" :aria-label="zh ? '关闭' : 'Close'" @click="downloads?.close()"><X :size="18" /></button></header>
@@ -319,7 +319,7 @@ onMounted(async () => {
           </dialog>
         </section>
         <section class="sh-bench" :aria-label="zh ? '接入工作台' : 'Client setup'">
-          <header><h2>{{ zh ? '接入工作台' : 'Client setup' }}</h2><RouterLink to="/docs?page=client-tools"><BookOpen :size="15" />{{ zh ? '完整教程' : 'All guides' }}<ArrowUpRight :size="14" /></RouterLink></header>
+          <header><h2>{{ zh ? '接入工作台' : 'Client setup' }}</h2><RouterLink to="/docs/client-tools"><BookOpen :size="15" />{{ zh ? '完整教程' : 'All guides' }}<ArrowUpRight :size="14" /></RouterLink></header>
           <div class="sh-client-tabs" role="group" :aria-label="zh ? '选择客户端' : 'Choose a client'">
             <button v-for="(option, i) in clients" :key="option.id" :aria-pressed="selected === i" type="button" @click="selected = i">
               <ModelIcon v-if="option.icon" :model="option.icon" size="17px" aria-hidden="true" />
@@ -337,7 +337,7 @@ onMounted(async () => {
               <div><code>{{ field.value }}</code><PublicCopy :value="field.value" :label="zh ? field.label : field.labelEn" /></div>
             </div>
           </div>
-          <footer><span><ShieldCheck :size="16" />{{ zh ? '请将密钥保存在本机。' : 'Store your key locally.' }}</span><RouterLink :to="'/docs?page=' + client.id">{{ client.name }} {{ zh ? '接入指南' : 'guide' }}<ArrowRight :size="15" /></RouterLink></footer>
+          <footer><span><ShieldCheck :size="16" />{{ zh ? '请将密钥保存在本机。' : 'Store your key locally.' }}</span><RouterLink :to="'/docs/' + client.id">{{ client.name }} {{ zh ? '接入指南' : 'guide' }}<ArrowRight :size="15" /></RouterLink></footer>
         </section>
       </div>
       <PublicHomeChapters v-if="!isSubsite" :zh="zh" :authenticated="isAuthenticated" />

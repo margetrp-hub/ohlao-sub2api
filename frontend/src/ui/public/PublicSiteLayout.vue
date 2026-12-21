@@ -87,10 +87,22 @@ const consoleHref = computed(() =>
 )
 const currentPath = computed(() => route.path.replace(/\/+$/, '') || '/')
 const isModelsRoute = computed(() => currentPath.value === '/catalog' || currentPath.value === '/model-plaza')
-const isAssistantDocsRoute = computed(() => currentPath.value === '/docs' && route.query.page === 'ohlao-assistant')
-const isAgentDocsRoute = computed(() => currentPath.value === '/docs' && route.query.page === 'agent-setup')
+const activeDocSlug = computed(() => {
+  if (currentPath.value.startsWith('/docs/') && currentPath.value !== '/docs/batch-image') {
+    return currentPath.value.slice('/docs/'.length)
+  }
+  if (currentPath.value === '/docs' && typeof route.query.page === 'string') {
+    return route.query.page
+  }
+  return ''
+})
+const isAssistantDocsRoute = computed(() => activeDocSlug.value === 'ohlao-assistant')
+const isAgentDocsRoute = computed(() => activeDocSlug.value === 'agent-setup')
 const isGeneralDocsRoute = computed(
-  () => currentPath.value === '/docs' && route.query.page !== 'agent-setup' && route.query.page !== 'ohlao-assistant',
+  () =>
+    (currentPath.value === '/docs' || (currentPath.value.startsWith('/docs/') && currentPath.value !== '/docs/batch-image')) &&
+    !isAssistantDocsRoute.value &&
+    !isAgentDocsRoute.value,
 )
 
 type MainThemePreference = 'light' | 'dark' | 'system'
@@ -146,7 +158,7 @@ const normalizeInternalPath = (href: string) => {
 const navigation = computed(() => isSubsite.value ? [
   { label: '首页', href: '/' },
   { label: '模型广场', href: '/catalog' },
-  { label: 'Agent 接入', href: '/docs?page=agent-setup' },
+  { label: 'Agent 接入', href: '/docs/agent-setup' },
   { label: '开发文档', href: '/docs' },
 ] : config.value.navigation)
 const mainNavLabel = (link: { label: string; href: string }) => {
@@ -157,7 +169,9 @@ const mainNavLabel = (link: { label: string; href: string }) => {
     '/catalog': 'Models',
     '/image': 'Image',
     '/video': 'Video',
+    '/docs/ohlao-assistant': 'Desktop App',
     '/docs?page=ohlao-assistant': 'Desktop App',
+    '/docs/agent-setup': 'Agents',
     '/docs?page=agent-setup': 'Agents',
     '/docs': 'Docs',
   }
@@ -169,8 +183,8 @@ const isMainNavActive = (href: string) => {
   if (normalized === '/') return currentPath.value === '/' || currentPath.value === '/home'
   if (normalized === '/catalog') return isModelsRoute.value
   if (normalized === '/docs') return isGeneralDocsRoute.value
-  if (normalized === '/docs?page=ohlao-assistant') return isAssistantDocsRoute.value
-  if (normalized === '/docs?page=agent-setup') return isAgentDocsRoute.value
+  if (normalized === '/docs/ohlao-assistant' || normalized === '/docs?page=ohlao-assistant') return isAssistantDocsRoute.value
+  if (normalized === '/docs/agent-setup' || normalized === '/docs?page=agent-setup') return isAgentDocsRoute.value
   const clean = normalized.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
   return route.path.replace(/\/+$/, '') === clean
 }
@@ -318,7 +332,7 @@ const mainHref = (href: string) =>
           <RouterLink to="/">{{ isZh ? '首页' : 'Home' }}</RouterLink>
           <RouterLink to="/catalog">{{ isZh ? '模型广场' : 'Models' }}</RouterLink>
           <RouterLink to="/docs">{{ isZh ? '开发文档' : 'Docs' }}</RouterLink>
-          <RouterLink :to="{ path: '/docs', query: { page: 'agent-setup' } }">{{ isZh ? 'Agent 配置' : 'Agent Setup' }}</RouterLink>
+          <RouterLink to="/docs/agent-setup">{{ isZh ? 'Agent 配置' : 'Agent Setup' }}</RouterLink>
           <RouterLink :to="consoleHref">{{ auth.isAuthenticated ? (isZh ? '控制台' : 'Console') : (isZh ? '登录' : 'Sign in') }}</RouterLink>
         </div>
       </footer>
@@ -335,10 +349,10 @@ const mainHref = (href: string) =>
           <RouterLink v-else to="/image">{{ isZh ? 'AI 生图' : 'Image' }}</RouterLink>
           <a v-if="isLegacyMainHost()" :href="mainHref('/video')">{{ isZh ? 'AI 视频' : 'Video' }}</a>
           <RouterLink v-else to="/video">{{ isZh ? 'AI 视频' : 'Video' }}</RouterLink>
-          <a v-if="isLegacyMainHost()" :href="mainHref('/docs?page=ohlao-assistant')">{{ isZh ? '桌面助手' : 'Desktop App' }}</a>
-          <RouterLink v-else to="/docs?page=ohlao-assistant">{{ isZh ? '桌面助手' : 'Desktop App' }}</RouterLink>
-          <a v-if="isLegacyMainHost()" :href="mainHref('/docs?page=agent-setup')">{{ isZh ? 'Agent 接入' : 'Agents' }}</a>
-          <RouterLink v-else to="/docs?page=agent-setup">{{ isZh ? 'Agent 接入' : 'Agents' }}</RouterLink>
+          <a v-if="isLegacyMainHost()" :href="mainHref('/docs/ohlao-assistant')">{{ isZh ? '桌面助手' : 'Desktop App' }}</a>
+          <RouterLink v-else to="/docs/ohlao-assistant">{{ isZh ? '桌面助手' : 'Desktop App' }}</RouterLink>
+          <a v-if="isLegacyMainHost()" :href="mainHref('/docs/agent-setup')">{{ isZh ? 'Agent 接入' : 'Agents' }}</a>
+          <RouterLink v-else to="/docs/agent-setup">{{ isZh ? 'Agent 接入' : 'Agents' }}</RouterLink>
           <a v-if="isLegacyMainHost()" :href="mainHref('/docs')">{{ isZh ? '文档' : 'Docs' }}</a>
           <RouterLink v-else to="/docs">{{ isZh ? '文档' : 'Docs' }}</RouterLink>
           <a

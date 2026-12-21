@@ -25,8 +25,8 @@ export const defaultSiteConfig: SiteConfig = {
     { label: '模型广场', href: '/catalog' },
     { label: 'AI 生图', href: '/image' },
     { label: 'AI 视频', href: '/video' },
-    { label: '桌面助手', href: '/docs?page=ohlao-assistant' },
-    { label: 'Agent 接入', href: '/docs?page=agent-setup' },
+    { label: '桌面助手', href: '/docs/ohlao-assistant' },
+    { label: 'Agent 接入', href: '/docs/agent-setup' },
     { label: '文档', href: '/docs' }
   ],
   sections: ['capabilities', 'workflow', 'faq'],
@@ -40,7 +40,7 @@ export const defaultSiteConfig: SiteConfig = {
   steps: [
     { title: '选择模型', text: '在模型广场比较可用平台、分组和价格。', href: '/catalog' },
     { title: '创建密钥', text: '在控制台为应用创建 API Key，绑定适用分组。', href: '/keys' },
-    { title: '开始调用', text: '复制示例，替换 Base URL、模型 ID 和环境变量。', href: '/docs?page=quick-start' }
+    { title: '开始调用', text: '复制示例，替换 Base URL、模型 ID 和环境变量。', href: '/docs/quick-start' }
   ],
   faq: [
     { question: '如何开始使用？', answer: '一把 API 密钥原生直连 Claude、GPT、Gemini、Grok、DeepSeek、GLM、Kimi 等全系主流模型，完整透传原生协议，一行配置即可接入。' },

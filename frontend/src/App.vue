@@ -18,6 +18,7 @@ import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
+import { activePublicDocSeo, resolvePublicRouteSeo, syncDocumentSeoHead } from '@/utils/seoHead'
 import { useAITroupePreferences } from '@/composables/useAITroupePreferences'
 
 const AdminComplianceDialog = defineAsyncComponent(() => import('@/components/admin/AdminComplianceDialog.vue'))
@@ -71,8 +72,17 @@ function updateDocumentTitle() {
     ...(authStore.isAdmin ? adminSettingsStore.customMenuItems : []),
   ]
   const documentBrandName = resolveUiThemeBrandName(activeThemeId.value, appStore.siteName)
-  document.title = resolveRouteDocumentTitle(route, documentBrandName, customMenuItems, {
-    billingMode: resolveSiteBillingMode(appStore.cachedPublicSettings),
+  const isSubsite = Boolean(appStore.isSubsite || appStore.cachedPublicSettings?.is_subsite)
+  const publicSeo = resolvePublicRouteSeo(route, documentBrandName, isSubsite)
+  document.title =
+    publicSeo.robots === 'index, follow' && publicSeo.title
+      ? publicSeo.title
+      : resolveRouteDocumentTitle(route, documentBrandName, customMenuItems, {
+          billingMode: resolveSiteBillingMode(appStore.cachedPublicSettings),
+        })
+  syncDocumentSeoHead({
+    ...publicSeo,
+    title: document.title,
   })
 }
 
@@ -102,6 +112,7 @@ watch(
     () => adminSettingsStore.customMenuItems.length,
     () => locale.value,
     () => activeThemeId.value,
+    () => activePublicDocSeo.value,
   ],
   updateDocumentTitle,
   { immediate: true }

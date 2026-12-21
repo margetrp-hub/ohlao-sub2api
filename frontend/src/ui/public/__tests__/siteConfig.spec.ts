@@ -35,6 +35,7 @@ describe('public site configuration', () => {
       for (const link of section.links || []) {
         const target = new URL(link.to, 'https://site.invalid')
         if (target.pathname === '/docs') expect(ids.has(target.searchParams.get('page') || 'quick-start'), link.to).toBe(true)
+        if (target.pathname.startsWith('/docs/')) expect(ids.has(target.pathname.slice('/docs/'.length)), link.to).toBe(true)
       }
       for (const row of section.table?.rows || []) expect(row).toHaveLength(section.table!.headers.length)
       for (const resource of section.resources || []) expect(new URL(resource.href).protocol).toBe('https:')
@@ -65,9 +66,9 @@ describe('public site configuration', () => {
     expect(manual).toContain('wire_api = "responses"')
     expect(manual).toContain('env_key = "SUB2API_API_KEY"')
     expect(codex.sections.some(s => s.links?.some(l => l.to === '/usage'))).toBe(true)
-    expect(codex.sections.some(s => s.links?.some(l => l.to === '/docs?page=ohlao-assistant'))).toBe(!isSubsite)
+    expect(codex.sections.some(s => s.links?.some(l => l.to === '/docs/ohlao-assistant'))).toBe(!isSubsite)
     const agent = pages.find(p => p.id === 'agent-setup')!
-    expect(agent.sections[0].links).toContainEqual(expect.objectContaining({ to: '/docs?page=codex' }))
+    expect(agent.sections[0].links).toContainEqual(expect.objectContaining({ to: '/docs/codex' }))
     expect(agent.sections.find(s => s.id === 'desktop-matrix')?.table?.rows.find(r => r[0] === 'Codex')?.[2]).toBe(`${base}/v1`)
   })
   it.each([false, true])('keeps phone setup in one guide and the tool index link-only (subsite: %s)', isSubsite => {
@@ -86,13 +87,14 @@ describe('public site configuration', () => {
     expect(index.sections.every(s => s.links?.length && !s.table && !s.steps && !s.code)).toBe(true)
     const urls = index.sections.flatMap(s => s.links!.map(l => l.to))
     expect(new Set(urls).size).toBe(urls.length)
-    expect(urls).toContain('/docs?page=mobile-clients')
-    expect(urls).toContain('/docs?page=agent-setup')
-    expect(urls.includes('/docs?page=ohlao-assistant')).toBe(!isSubsite)
+    expect(urls).toContain('/docs/mobile-clients')
+    expect(urls).toContain('/docs/agent-setup')
+    expect(urls.includes('/docs/ohlao-assistant')).toBe(!isSubsite)
     for (const doc of pages) for (const section of doc.sections) for (const link of section.links || []) {
       const url = new URL(link.to, base)
-      if (url.pathname !== '/docs') continue
-      const target = pages.find(p => p.id === url.searchParams.get('page'))
+      const slug = url.pathname.startsWith('/docs/') ? url.pathname.slice('/docs/'.length) : url.pathname === '/docs' ? url.searchParams.get('page') : null
+      if (!slug) continue
+      const target = pages.find(p => p.id === slug)
       expect(target, link.to).toBeDefined()
       if (url.hash) expect(target!.sections.some(s => '#' + s.id === url.hash), link.to).toBe(true)
     }

@@ -12,6 +12,7 @@ import ModelIcon from '@/components/common/ModelIcon.vue'
 import DocCodeBlock from './DocCodeBlock.vue'
 import { usePublicSite } from './siteConfig'
 import { buildDocs, docSearchText } from './docs'
+import { setActivePublicDocSeo } from '@/utils/seoHead'
 import './docs.css'
 const route = useRoute(), router = useRouter()
 const { locale } = useI18n()
@@ -24,7 +25,17 @@ const { apiBase } = usePublicSite()
 const activeApiBase = computed(() => apiBase.value)
 const docsById = computed(() => new Map(buildDocs(activeApiBase.value, { isSubsite: isSubsite.value }).map(doc => [doc.id, doc])))
 const query = ref(''), menuOpen = ref(false)
-const requested = computed(() => typeof route.query.page === 'string' ? route.query.page : 'quick-start')
+const isDocsRoutePath = computed(() => {
+  const clean = route.path.replace(/\/+$/, '') || '/'
+  return clean === '/docs' || (clean.startsWith('/docs/') && clean !== '/docs/batch-image')
+})
+const explicitSlug = computed(() => {
+  const paramSlug = typeof route.params.slug === 'string' ? route.params.slug.trim() : ''
+  if (paramSlug) return paramSlug
+  const querySlug = typeof route.query.page === 'string' ? route.query.page.trim() : ''
+  return querySlug
+})
+const requested = computed(() => explicitSlug.value || 'quick-start')
 const page = computed(() => docsById.value.get(requested.value))
 const index = computed(() => pages.value.findIndex(p => p.id === page.value?.id))
 const previous = computed(() => pages.value[index.value - 1]), next = computed(() => pages.value[index.value + 1])
@@ -157,7 +168,23 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', shortcut)
   window.removeEventListener('scroll', updateToc)
+  setActivePublicDocSeo(null)
 })
+watch(
+  [explicitSlug, page],
+  ([slug, doc]) => {
+    if (!slug) {
+      setActivePublicDocSeo(null)
+      return
+    }
+    setActivePublicDocSeo(
+      doc
+        ? { slug: doc.id, title: doc.title, description: doc.description, found: true }
+        : { slug, title: '', description: '', found: false },
+    )
+  },
+  { immediate: true },
+)
 const movedSections: Record<string, [string, string]> = {
   'agent-setup#desktop-workflow': ['agent-setup', '#desktop-matrix'],
   'agent-setup#mobile-quickstart': ['mobile-clients', '#steps'],
@@ -165,10 +192,24 @@ const movedSections: Record<string, [string, string]> = {
   'client-tools#address': ['authentication', '#address'],
 }
 watch(() => route.fullPath, async (_, __, onCleanup) => {
-  if (route.path !== '/docs' || !route.hash) return
+  if (!isDocsRoutePath.value) return
+  // Upgrade legacy /docs?page=<slug> links cleanly to /docs/<slug> during SPA navigation.
+  if (route.path.replace(/\/+$/, '') === '/docs' && typeof route.query.page === 'string' && docsById.value.has(route.query.page)) {
+    const restQuery = { ...route.query }
+    delete restQuery.page
+    const targetSlug = route.query.page
+    const moved = route.hash ? movedSections[targetSlug + route.hash] : undefined
+    await router.replace({
+      path: `/docs/${moved ? moved[0] : targetSlug}`,
+      query: restQuery,
+      hash: moved ? moved[1] : route.hash,
+    })
+    return
+  }
+  if (!route.hash) return
   const moved = movedSections[requested.value + route.hash]
   if (moved) {
-    await router.replace({ path: '/docs', query: { ...route.query, page: moved[0] }, hash: moved[1] })
+    await router.replace({ path: `/docs/${moved[0]}`, query: route.query, hash: moved[1] })
     return
   }
   const id = route.hash.slice(1)
@@ -178,7 +219,7 @@ watch(() => route.fullPath, async (_, __, onCleanup) => {
   onCleanup(() => cancelAnimationFrame(frame))
 }, { immediate: true, flush: 'post' })
 watch(requested, async () => {
-  if (route.path !== '/docs') return
+  if (!isDocsRoutePath.value) return
   menuOpen.value = false
   query.value = ''
   if (activeGroup.value) expanded.value.add(activeGroup.value.key)
@@ -186,7 +227,7 @@ watch(requested, async () => {
   if (!route.hash) window.scrollTo(0, 0)
   updateToc()
 })
-function jump(id: string) { void router.push({ path: '/docs', query: { page: id } }) }
+function jump(id: string) { void router.push(`/docs/${id}`) }
 function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
   const parts = text.split(/(`[^`]+`)/g)
   return parts.filter(Boolean).map((part) =>
@@ -216,7 +257,7 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
             </button>
             <div :id="`docs-group-${group.key}`" class="oh-doc-disclosure" :inert="!group.open">
               <div class="oh-doc-items">
-                <RouterLink v-for="p in group.pages" :key="p.id" :to="{ path: '/docs', query: { page: p.id } }" :aria-current="requested === p.id ? 'page' : undefined" @click="selectDocument">
+                <RouterLink v-for="p in group.pages" :key="p.id" :to="`/docs/${p.id}`" :aria-current="requested === p.id ? 'page' : undefined" @click="selectDocument">
                   <ModelIcon v-if="icons[p.id]" :model="icons[p.id]" size="16px" />{{ shortTitles[p.id] || p.title }}
                 </RouterLink>
               </div>
@@ -291,18 +332,18 @@ function splitInlineCode(text: string): Array<{ text: string; code: boolean }> {
           <div v-if="section.resources" class="oh-doc-resources"><a v-for="resource in section.resources" :key="resource.href" :href="resource.href" target="_blank" rel="noopener noreferrer">{{ resource.label }} ↗</a></div>
         </section>
         <nav class="oh-doc-pagination" :aria-label="isZh ? '文档翻页' : 'Doc pagination'">
-          <RouterLink v-if="previous" class="oh-doc-page-card" :to="{ path:'/docs', query:{page:previous.id} }">
+          <RouterLink v-if="previous" class="oh-doc-page-card" :to="`/docs/${previous.id}`">
             <ArrowLeft :size="15" />
             <span><small>{{ isZh ? '上一篇' : 'Previous' }}</small><strong>{{ previous.title }}</strong></span>
           </RouterLink>
           <span v-else class="oh-doc-page-spacer" aria-hidden="true" />
-          <RouterLink v-if="next" class="oh-doc-page-card oh-doc-next" :to="{ path:'/docs', query:{page:next.id} }">
+          <RouterLink v-if="next" class="oh-doc-page-card oh-doc-next" :to="`/docs/${next.id}`">
             <span><small>{{ isZh ? '下一篇' : 'Next' }}</small><strong>{{ next.title }}</strong></span>
             <ArrowRight :size="15" />
           </RouterLink>
         </nav>
       </article>
-      <article v-else class="oh-doc-article"><h1>{{ isZh ? '没有找到这篇文档' : 'Document not found' }}</h1><p>{{ isZh ? '链接可能已变更，请从目录选择。' : 'Choose a page from the directory.' }}</p><RouterLink class="oh-site-button" to="/docs?page=quick-start">{{ isZh ? '快速开始' : 'Quick start' }}</RouterLink></article>
+      <article v-else class="oh-doc-article"><h1>{{ isZh ? '没有找到这篇文档' : 'Document not found' }}</h1><p>{{ isZh ? '链接可能已变更，请从目录选择。' : 'Choose a page from the directory.' }}</p><RouterLink class="oh-site-button" to="/docs/quick-start">{{ isZh ? '快速开始' : 'Quick start' }}</RouterLink></article>
       <aside v-if="page" class="oh-doc-toc">
         <div class="oh-doc-toc-panel">
           <span class="oh-doc-toc-title"><List :size="16" />{{ isZh ? '本页目录' : 'On this page' }}</span>

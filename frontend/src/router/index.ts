@@ -58,6 +58,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: false, title: '开发文档' }
   },
   {
+    path: '/docs/:slug',
+    name: 'PublicDocsPage',
+    component: () => import('@/ui/public/PublicDocs.vue'),
+    meta: { requiresAuth: false, title: '开发文档' }
+  },
+  {
     path: '/image',
     alias: '/image/',
     name: 'PublicImage',

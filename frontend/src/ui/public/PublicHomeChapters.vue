@@ -53,7 +53,7 @@ const providers = [
           <h3>{{ zh ? '原型阶段 · 比模型' : 'Prototype · Compare' }}<ArrowUpRight :size="17" /></h3>
           <p>{{ zh ? '挑一段真实需求，比较不同模型给出的方案和报价。' : 'Take a real brief and compare model responses and pricing.' }}</p>
         </RouterLink>
-        <RouterLink to="/docs?page=quick-start">
+        <RouterLink to="/docs/quick-start">
           <div class="chapter-frame"><PublicHomeFilm src="/media/ohlao-unlimited-stream-r69.mp4?v=20261217" poster="/media/ohlao-unlimited-stream-r69.webp?v=20261217" /></div>
           <h3>{{ zh ? '准备上线 · 验证接入' : 'Launch · Integrate' }}<ArrowUpRight :size="17" /></h3>
           <p>{{ zh ? '用项目里的 SDK 跑通第一条请求，确认返回格式和用量。' : 'Send a first request from your SDK and check the response and usage.' }}</p>

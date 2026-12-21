@@ -103,7 +103,7 @@
             </FloatingMenu>
           </div>
           <RouterLink
-            to="/docs?page=agent-setup"
+            to="/docs/agent-setup"
             class="btn btn-secondary keys-agent-guide-btn"
           >
             <BookOpen :size="14" aria-hidden="true" />

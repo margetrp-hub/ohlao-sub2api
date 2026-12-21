@@ -1,6 +1,6 @@
 import type { DocPage, DocSection } from './docs'
 
-const link = (label: string, id: string) => ({ label, to: '/docs?page=' + id })
+const link = (label: string, id: string) => ({ label, to: '/docs/' + id })
 const section = (id: string, title: string, text: string[], extra: Partial<DocSection> = {}): DocSection => ({ id, title, text, ...extra })
 const table = (headers: string[], rows: string[][]) => ({ headers, rows })
 const verify = section('verify', '验证是否真正接入', [

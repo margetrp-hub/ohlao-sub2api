@@ -5,8 +5,8 @@ import PublicCopy from './PublicCopy.vue'
 
 const props = defineProps<{ zh: boolean; apiBase: string }>()
 const demos = [
-  { id: 'code', icon: CodeXml, title: ['AI 编程', 'Code'], link: '/docs?page=codex', cta: ['接入 Codex', 'Set up Codex'], prompt: ['用 Python 写一个流式对话，边生成边打印。', 'Write a Python script that prints the reply as it streams.'] },
-  { id: 'chat', icon: MessageCircle, title: ['AI 对话', 'Chat'], link: '/docs?page=chat-completions', cta: ['对话接口', 'Chat API'], prompt: ['为什么流式回复看起来更快？用生活里的例子讲讲。', 'Why do streaming replies feel faster? Give me an everyday example.'] },
+  { id: 'code', icon: CodeXml, title: ['AI 编程', 'Code'], link: '/docs/codex', cta: ['接入 Codex', 'Set up Codex'], prompt: ['用 Python 写一个流式对话，边生成边打印。', 'Write a Python script that prints the reply as it streams.'] },
+  { id: 'chat', icon: MessageCircle, title: ['AI 对话', 'Chat'], link: '/docs/chat-completions', cta: ['对话接口', 'Chat API'], prompt: ['为什么流式回复看起来更快？用生活里的例子讲讲。', 'Why do streaming replies feel faster? Give me an everyday example.'] },
   { id: 'image', icon: Image, title: ['AI 生图', 'Image'], link: '/image', cta: ['探索生图', 'Explore images'], prompt: ['做一张复古新加坡海报，把地标画进 SINGAPORE 字母里。', 'Make a vintage poster with landmarks inside the letters of SINGAPORE.'] },
   { id: 'video', icon: Video, title: ['AI 视频', 'Video'], link: '/video', cta: ['探索视频', 'Explore video'], prompt: ['镜头缓慢推进，夕阳穿过山间石门，湖面泛起涟漪。', 'Push in slowly on a sunset through a stone arch above a rippling lake.'] },
 ] as const
