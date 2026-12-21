@@ -6,17 +6,91 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"html"
 	"mime"
 	"mime/quotedprintable"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
+)
+
+var (
+	emailStripBlockRe = regexp.MustCompile(`(?is)<(head|style|script)\b[^>]*>.*?</(?:head|style|script)>`)
+	emailAnchorRe     = regexp.MustCompile(`(?is)<a\b[^>]*href=["'](https?://[^"']+)["'][^>]*>(.*?)</a>`)
+	emailBlockBreakRe = regexp.MustCompile(`(?is)<\s*(?:br\s*/?|/(?:p|div|tr|li|h[1-6]|table))\s*>`)
+	emailCellSepRe    = regexp.MustCompile(`(?is)</\s*td\s*>`)
+	emailAnyTagRe     = regexp.MustCompile(`(?is)<[^>]+>`)
+	emailMultiSpaceRe = regexp.MustCompile(`[ \t]{2,}`)
+	emailMultiBlankRe = regexp.MustCompile(`\n{3,}`)
 )
 
 type smtpMessage struct {
 	envelopeFrom string
 	envelopeTo   string
 	data         []byte
+}
+
+func htmlToPlainText(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if !strings.Contains(trimmed, "<") {
+		return trimmed
+	}
+	s := emailStripBlockRe.ReplaceAllString(trimmed, "")
+	s = emailAnchorRe.ReplaceAllStringFunc(s, func(match string) string {
+		parts := emailAnchorRe.FindStringSubmatch(match)
+		if len(parts) < 3 {
+			return match
+		}
+		href := strings.TrimSpace(html.UnescapeString(parts[1]))
+		label := strings.TrimSpace(html.UnescapeString(emailAnyTagRe.ReplaceAllString(parts[2], "")))
+		if label == "" || strings.Contains(label, href) {
+			return href
+		}
+		return label + " (" + href + ")"
+	})
+	s = emailBlockBreakRe.ReplaceAllString(s, "\n")
+	s = emailCellSepRe.ReplaceAllString(s, "  ")
+	s = emailAnyTagRe.ReplaceAllString(s, "")
+	s = html.UnescapeString(s)
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	lines := strings.Split(s, "\n")
+	cleaned := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.TrimSpace(emailMultiSpaceRe.ReplaceAllString(line, " "))
+		cleaned = append(cleaned, line)
+	}
+	out := strings.TrimSpace(emailMultiBlankRe.ReplaceAllString(strings.Join(cleaned, "\n"), "\n\n"))
+	if out == "" {
+		return trimmed
+	}
+	return out
+}
+
+func generateMIMEBoundary() (string, error) {
+	buf := make([]byte, 12)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return "ohlao-alt-" + hex.EncodeToString(buf), nil
+}
+
+func writeQuotedPrintablePart(buf *bytes.Buffer, contentType, content string) error {
+	fmt.Fprintf(buf, "Content-Type: %s; charset=UTF-8\r\n", contentType)
+	buf.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	w := quotedprintable.NewWriter(buf)
+	if _, err := w.Write([]byte(content)); err != nil {
+		return fmt.Errorf("encode %s body: %w", contentType, err)
+	}
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("close %s body encoder: %w", contentType, err)
+	}
+	buf.WriteString("\r\n")
+	return nil
 }
 
 func buildSMTPMessage(config *SMTPConfig, to, subject, body string) (smtpMessage, error) {
@@ -36,6 +110,10 @@ func buildSMTPMessage(config *SMTPConfig, to, subject, body string) (smtpMessage
 	if err != nil {
 		return smtpMessage{}, fmt.Errorf("generate message ID: %w", err)
 	}
+	boundary, err := generateMIMEBoundary()
+	if err != nil {
+		return smtpMessage{}, fmt.Errorf("generate MIME boundary: %w", err)
+	}
 
 	fromName := sanitizeEmailHeader(config.FromName)
 	if strings.TrimSpace(fromName) == "" {
@@ -50,6 +128,7 @@ func buildSMTPMessage(config *SMTPConfig, to, subject, body string) (smtpMessage
 		Address: recipientAddress.Address,
 	}).String()
 	subjectHeader := mime.QEncoding.Encode("UTF-8", sanitizeEmailHeader(subject))
+	plainText := htmlToPlainText(body)
 
 	var message bytes.Buffer
 	fmt.Fprintf(&message, "From: %s\r\n", fromHeader)
@@ -57,17 +136,20 @@ func buildSMTPMessage(config *SMTPConfig, to, subject, body string) (smtpMessage
 	fmt.Fprintf(&message, "Date: %s\r\n", time.Now().UTC().Format(time.RFC1123Z))
 	fmt.Fprintf(&message, "Message-ID: %s\r\n", messageID)
 	fmt.Fprintf(&message, "Subject: %s\r\n", subjectHeader)
-	fmt.Fprint(&message, "MIME-Version: 1.0\r\n"+
-		"Content-Type: text/html; charset=UTF-8\r\n"+
-		"Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	message.WriteString("Auto-Submitted: auto-generated\r\n")
+	message.WriteString("X-Auto-Response-Suppress: All\r\n")
+	message.WriteString("MIME-Version: 1.0\r\n")
+	fmt.Fprintf(&message, "Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", boundary)
 
-	bodyWriter := quotedprintable.NewWriter(&message)
-	if _, err := bodyWriter.Write([]byte(body)); err != nil {
-		return smtpMessage{}, fmt.Errorf("encode email body: %w", err)
+	fmt.Fprintf(&message, "--%s\r\n", boundary)
+	if err := writeQuotedPrintablePart(&message, "text/plain", plainText); err != nil {
+		return smtpMessage{}, err
 	}
-	if err := bodyWriter.Close(); err != nil {
-		return smtpMessage{}, fmt.Errorf("close email body encoder: %w", err)
+	fmt.Fprintf(&message, "--%s\r\n", boundary)
+	if err := writeQuotedPrintablePart(&message, "text/html", body); err != nil {
+		return smtpMessage{}, err
 	}
+	fmt.Fprintf(&message, "--%s--\r\n", boundary)
 
 	return smtpMessage{
 		envelopeFrom: fromAddress.Address,

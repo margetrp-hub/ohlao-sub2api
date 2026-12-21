@@ -1496,22 +1496,28 @@ func buildTicketEmailHTML(siteName, heading, ticketNo, ticketSubject, summary, c
 	escSummary := html.EscapeString(summary)
 	var btnHTML string
 	if strings.HasPrefix(ctaURL, "https://") || strings.HasPrefix(ctaURL, "http://") {
-		btnHTML = fmt.Sprintf(`<p style="margin:20px 0 0;"><a href="%s" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:600;">%s</a></p>`,
-			html.EscapeString(ctaURL), html.EscapeString(ctaLabel))
+		btnHTML = xuanPaperButton("#b83227", html.EscapeString(ctaURL), html.EscapeString(ctaLabel))
 	}
-	return fmt.Sprintf(`<!DOCTYPE html>
-<html>
-<body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;">
-  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;">
-    <div style="font-size:13px;color:#64748b;margin-bottom:8px;">%s</div>
-    <h2 style="margin:0 0 12px;font-size:18px;color:#0f172a;">%s</h2>
-    <p style="margin:0 0 8px;font-size:14px;"><strong>工单号：</strong>%s</p>
-    <p style="margin:0 0 12px;font-size:14px;"><strong>主题：</strong>%s</p>
-    <div style="background:#f1f5f9;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.6;white-space:pre-wrap;">%s</div>
-    %s
-  </div>
-</body>
-</html>`, escSite, escHeading, escNo, escSubj, escSummary, btnHTML)
+	content := fmt.Sprintf(`<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;width:72px;">工单编号</td><td style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:600;color:#1f1b18;">%s</td></tr>
+      <tr><td style="color:#7c7267;vertical-align:top;">工单主题</td><td style="font-weight:600;color:#1f1b18;">%s</td></tr>
+    </table>
+  </td></tr>
+</table>
+<div style="margin:0 0 18px;background:#fffaf1;border:1px solid #ede4d5;border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.75;color:#433d37;white-space:pre-wrap;">%s</div>
+%s`, escNo, escSubj, escSummary, btnHTML)
+
+	return renderXuanPaperEmail(xuanPaperEmailSpec{
+		SiteName: escSite,
+		Locale:   notificationEmailLocaleChinese,
+		Accent:   "#b83227",
+		Badge:    "工单通知",
+		SealChar: "笺",
+		Title:    escHeading,
+		Content:  content,
+	})
 }
 
 func (s *TicketService) notifyOnUserActivityAsync(ctx context.Context, ticketID int64, ticketNo, ticketSubject, body string, isNew bool) {

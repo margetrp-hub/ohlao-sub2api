@@ -387,11 +387,12 @@ func (s *EmailService) connectSMTP(config *SMTPConfig) (*smtp.Client, error) {
 		}
 	}
 	tlsConfig := smtpTLSConfig(config.Host)
+	helloDomain := smtpHelloDomain(config)
 
 	if config.UseTLS {
 		conn, err := tls.DialWithDialer(dialer, "tcp", addr, tlsConfig)
 		if err == nil {
-			return newSMTPClient(conn, config.Host)
+			return newSMTPClient(conn, config.Host, helloDomain)
 		}
 		var recordErr tls.RecordHeaderError
 		if !errors.As(err, &recordErr) {
@@ -399,20 +400,20 @@ func (s *EmailService) connectSMTP(config *SMTPConfig) (*smtp.Client, error) {
 		}
 		// SMTP 服务器先发问候语：明文问候会让 TLS 握手立刻返回
 		// RecordHeaderError，据此可靠判定对端期望 STARTTLS。
-		return s.connectSMTPStartTLS(dialer, addr, config.Host, tlsConfig, true)
+		return s.connectSMTPStartTLS(dialer, addr, config.Host, helloDomain, tlsConfig, true)
 	}
 
-	return s.connectSMTPStartTLS(dialer, addr, config.Host, tlsConfig, false)
+	return s.connectSMTPStartTLS(dialer, addr, config.Host, helloDomain, tlsConfig, false)
 }
 
 // connectSMTPStartTLS 建立明文连接并按需升级 STARTTLS。
 // mandatory 为 true 时服务器必须支持 STARTTLS，否则报错。
-func (s *EmailService) connectSMTPStartTLS(dialer *net.Dialer, addr, host string, tlsConfig *tls.Config, mandatory bool) (*smtp.Client, error) {
+func (s *EmailService) connectSMTPStartTLS(dialer *net.Dialer, addr, host, helloDomain string, tlsConfig *tls.Config, mandatory bool) (*smtp.Client, error) {
 	conn, err := dialer.Dial("tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("smtp dial: %w", err)
 	}
-	client, err := newSMTPClient(conn, host)
+	client, err := newSMTPClient(conn, host, helloDomain)
 	if err != nil {
 		return nil, err
 	}
@@ -430,12 +431,42 @@ func (s *EmailService) connectSMTPStartTLS(dialer *net.Dialer, addr, host string
 	return client, nil
 }
 
-func newSMTPClient(conn net.Conn, host string) (*smtp.Client, error) {
+func smtpHelloDomain(config *SMTPConfig) string {
+	if config == nil {
+		return ""
+	}
+	candidate := ""
+	if addr, err := parseSMTPAddress(config.From, "from"); err == nil {
+		if at := strings.LastIndexByte(addr.Address, '@'); at >= 0 && at < len(addr.Address)-1 {
+			candidate = addr.Address[at+1:]
+		}
+	}
+	if candidate == "" {
+		candidate = config.Host
+	}
+	candidate = strings.TrimSpace(sanitizeEmailHeader(candidate))
+	candidate = strings.Trim(candidate, "[]<>")
+	if candidate == "" || strings.ContainsAny(candidate, " \t\r\n") {
+		return ""
+	}
+	if ip := net.ParseIP(candidate); ip != nil {
+		return ""
+	}
+	return candidate
+}
+
+func newSMTPClient(conn net.Conn, host, helloDomain string) (*smtp.Client, error) {
 	_ = conn.SetDeadline(time.Now().Add(smtpIOTimeout))
 	client, err := smtp.NewClient(conn, host)
 	if err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("new smtp client: %w", err)
+	}
+	if helloDomain != "" {
+		if err := client.Hello(helloDomain); err != nil {
+			_ = client.Close()
+			return nil, fmt.Errorf("smtp hello: %w", err)
+		}
 	}
 	return client, nil
 }
@@ -562,44 +593,26 @@ func verifyCodeWithAttempts(
 	return nil
 }
 
-// buildVerifyCodeEmailBody 构建验证码邮件HTML内容
+// buildVerifyCodeEmailBody 构建验证码邮件HTML内容（宣纸朱印纯内联版）
 func (s *EmailService) buildVerifyCodeEmailBody(code, siteName string) string {
-	return fmt.Sprintf(`
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px; }
-        .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-        .header { background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: white; padding: 30px; text-align: center; }
-        .header h1 { margin: 0; font-size: 24px; }
-        .content { padding: 40px 30px; text-align: center; }
-        .code { font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #333; background-color: #f8f9fa; padding: 20px 30px; border-radius: 8px; display: inline-block; margin: 20px 0; font-family: monospace; }
-        .info { color: #666; font-size: 14px; line-height: 1.6; margin-top: 20px; }
-        .footer { background-color: #f8f9fa; padding: 20px; text-align: center; color: #999; font-size: 12px; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <h1>%s</h1>
-        </div>
-        <div class="content">
-            <p style="font-size: 18px; color: #333;">Your verification code is:</p>
-            <div class="code">%s</div>
-            <div class="info">
-                <p>This code will expire in <strong>15 minutes</strong>.</p>
-                <p>If you did not request this code, please ignore this email.</p>
-            </div>
-        </div>
-        <div class="footer">
-            <p>This is an automated message, please do not reply.</p>
-        </div>
-    </div>
-</body>
-</html>
-`, html.EscapeString(siteName), code)
+	escSite := html.EscapeString(siteName)
+	escCode := html.EscapeString(code)
+	body := fmt.Sprintf(`<p style="margin:0 0 14px;font-size:14px;line-height:1.85;color:#433d37;">您好：</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.85;color:#433d37;">您正在 <strong style="color:#1f1b18;">%s</strong> 进行邮箱安全验证，请在页面中填入下方六位验证码：</p>
+%s
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">若非您本人发起的操作，可直接忽略此函，您的账户安全不会受到影响。</p>`,
+		escSite,
+		xuanPaperCodeBox("#b83227", "— 安全验证码 —", escCode, "15 分钟内有效，仅限本次使用，请勿转告他人"),
+	)
+	return renderXuanPaperEmail(xuanPaperEmailSpec{
+		SiteName: escSite,
+		Locale:   notificationEmailLocaleChinese,
+		Accent:   "#b83227",
+		Badge:    "安全验证",
+		SealChar: "验",
+		Title:    "邮箱安全验证",
+		Content:  body,
+	})
 }
 
 // TestSMTPConnectionWithConfig 使用指定配置测试SMTP连接。
@@ -742,50 +755,28 @@ func (s *EmailService) ConsumePasswordResetToken(ctx context.Context, email, tok
 	return nil
 }
 
-// buildPasswordResetEmailBody builds the HTML content for password reset email
+// buildPasswordResetEmailBody builds the HTML content for password reset email (宣纸朱印纯内联版)
 func (s *EmailService) buildPasswordResetEmailBody(resetURL, siteName string) string {
-	return fmt.Sprintf(`
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif; background-color: #f5f5f5; margin: 0; padding: 20px; }
-        .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-        .header { background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: white; padding: 30px; text-align: center; }
-        .header h1 { margin: 0; font-size: 24px; }
-        .content { padding: 40px 30px; text-align: center; }
-        .button { display: inline-block; background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: white; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: 600; margin: 20px 0; }
-        .button:hover { opacity: 0.9; }
-        .info { color: #666; font-size: 14px; line-height: 1.6; margin-top: 20px; }
-        .link-fallback { color: #666; font-size: 12px; word-break: break-all; margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 4px; }
-        .footer { background-color: #f8f9fa; padding: 20px; text-align: center; color: #999; font-size: 12px; }
-        .warning { color: #e74c3c; font-weight: 500; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <h1>%s</h1>
-        </div>
-        <div class="content">
-            <p style="font-size: 18px; color: #333;">密码重置请求</p>
-            <p style="color: #666;">您已请求重置密码。请点击下方按钮设置新密码：</p>
-            <a href="%s" class="button">重置密码</a>
-            <div class="info">
-                <p>此链接将在 <strong>30 分钟</strong>后失效。</p>
-                <p class="warning">如果您没有请求重置密码，请忽略此邮件。您的密码将保持不变。</p>
-            </div>
-            <div class="link-fallback">
-                <p>如果按钮无法点击，请复制以下链接到浏览器中打开：</p>
-                <p>%s</p>
-            </div>
-        </div>
-        <div class="footer">
-            <p>这是一封自动发送的邮件，请勿回复。</p>
-        </div>
-    </div>
-</body>
-</html>
-`, html.EscapeString(siteName), html.EscapeString(resetURL), html.EscapeString(resetURL))
+	escSite := html.EscapeString(siteName)
+	escURL := html.EscapeString(resetURL)
+	body := fmt.Sprintf(`<p style="margin:0 0 14px;font-size:14px;line-height:1.85;color:#433d37;">您好：</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.85;color:#433d37;">我们收到了重置您 <strong style="color:#1f1b18;">%s</strong> 登录密码的请求，请点击下方按钮重新设定密码：</p>
+%s
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 14px;font-size:12px;line-height:1.7;color:#7c7267;word-break:break-all;">若按钮无法直接打开，请复制以下链接至浏览器（30 分钟内有效）：<br><span style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">%s</span></td></tr>
+</table>
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">若非本人操作，忽略本函即可，您的原密码不会被修改。</p>`,
+		escSite,
+		xuanPaperButton("#b83227", escURL, "立即重置密码"),
+		escURL,
+	)
+	return renderXuanPaperEmail(xuanPaperEmailSpec{
+		SiteName: escSite,
+		Locale:   notificationEmailLocaleChinese,
+		Accent:   "#b83227",
+		Badge:    "账号安全",
+		SealChar: "安",
+		Title:    "重置登录密码",
+		Content:  body,
+	})
 }

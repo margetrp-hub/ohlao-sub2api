@@ -1185,272 +1185,345 @@ var notificationEmailOfficialTemplates = map[string]map[string]notificationEmail
 	NotificationEmailEventAuthVerifyCode: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Email verification code",
-			HTML: notificationEmailCard("#4f46e5", "Email verification code", `
-<p>Hello {{recipient_name}},</p>
-<p>Your verification code is:</p>
-<p style="font-size: 32px; font-weight: 700; letter-spacing: 8px; text-align: center;">{{verification_code}}</p>
-<p>This code expires in <strong>{{expires_in_minutes}}</strong> minutes.</p>
-<p>If you did not request this code, please ignore this email.</p>`),
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#b83227", "Security", "V", "Email Verification", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#433d37;">Please enter the 6-digit verification code below to verify your email address on <strong style="color:#1f1b18;">{{site_name}}</strong>:</p>
+`+xuanPaperCodeBox("#b83227", "VERIFICATION CODE", "{{verification_code}}", "Valid for {{expires_in_minutes}} minutes. Do not share this code with anyone.")+`
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">If you did not request this code, you can safely ignore this email.</p>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 邮箱验证码",
-			HTML: notificationEmailCard("#4f46e5", "邮箱验证码", `
-<p>{{recipient_name}}，您好：</p>
-<p>您的验证码是：</p>
-<p style="font-size: 32px; font-weight: 700; letter-spacing: 8px; text-align: center;">{{verification_code}}</p>
-<p>验证码将在 <strong>{{expires_in_minutes}}</strong> 分钟后失效。</p>
-<p>如果不是您本人操作，请忽略此邮件。</p>`),
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#b83227", "安全验证", "验", "邮箱安全验证", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.85;color:#433d37;">您正在 <strong style="color:#1f1b18;">{{site_name}}</strong> 进行邮箱安全验证，请在页面中填入下方六位验证码：</p>
+`+xuanPaperCodeBox("#a62c22", "〔 本次安全验证码 〕", "{{verification_code}}", "{{expires_in_minutes}} 分钟内有效，仅限本次使用，请勿转告他人")+`
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">若非您本人发起的操作，可直接忽略此函，您的账户安全不会受到影响。</p>`),
 		},
 	},
 	NotificationEmailEventAuthPasswordReset: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Password reset request",
-			HTML: notificationEmailCard("#7c3aed", "Password reset", `
-<p>Hello {{recipient_name}},</p>
-<p>We received a request to reset your password. Click the button below to set a new password.</p>
-<p><a class="button" href="{{reset_url}}">Reset password</a></p>
-<p>This link expires in <strong>{{expires_in_minutes}}</strong> minutes.</p>
-<p class="muted">If the button does not work, copy this link into your browser:<br>{{reset_url}}</p>
-<p>If you did not request this, you can safely ignore this email.</p>`),
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#b83227", "Account Security", "S", "Reset Your Password", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#433d37;">We received a request to reset your <strong style="color:#1f1b18;">{{site_name}}</strong> password. Click the button below to choose a new password:</p>
+`+xuanPaperButton("#b83227", "{{reset_url}}", "Reset Password")+`
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 14px;font-size:12px;line-height:1.7;color:#7c7267;word-break:break-all;">This link expires in <strong style="color:#1f1b18;">{{expires_in_minutes}}</strong> minutes. If the button does not work, copy this link into your browser:<br><span style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">{{reset_url}}</span></td></tr>
+</table>
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">If you did not request this, you can safely ignore this email and your password will remain unchanged.</p>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 密码重置请求",
-			HTML: notificationEmailCard("#7c3aed", "密码重置", `
-<p>{{recipient_name}}，您好：</p>
-<p>我们收到了您的密码重置请求，请点击下方按钮设置新密码。</p>
-<p><a class="button" href="{{reset_url}}">重置密码</a></p>
-<p>此链接将在 <strong>{{expires_in_minutes}}</strong> 分钟后失效。</p>
-<p class="muted">如果按钮无法点击，请复制以下链接到浏览器中打开：<br>{{reset_url}}</p>
-<p>如果不是您本人操作，请忽略此邮件。</p>`),
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#b83227", "账号安全", "安", "重置登录密码", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.85;color:#433d37;">我们收到了重置您 <strong style="color:#1f1b18;">{{site_name}}</strong> 登录密码的请求，请点击下方按钮重新设定密码：</p>
+`+xuanPaperButton("#b83227", "{{reset_url}}", "立即重置密码")+`
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 14px;font-size:12px;line-height:1.7;color:#7c7267;word-break:break-all;">此链接将在 <strong style="color:#1f1b18;">{{expires_in_minutes}}</strong> 分钟后失效。若按钮无法打开，请复制以下链接至浏览器：<br><span style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">{{reset_url}}</span></td></tr>
+</table>
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">若非本人操作，忽略本函即可，您的原密码不会被修改。</p>`),
 		},
 	},
 	NotificationEmailEventNotificationEmailVerifyCode: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Notification email verification code",
-			HTML: notificationEmailCard("#0ea5e9", "Notification email verification", `
-<p>Hello {{recipient_name}},</p>
-<p>You are adding this address as an extra notification email.</p>
-<p>Your verification code is:</p>
-<p style="font-size: 32px; font-weight: 700; letter-spacing: 8px; text-align: center;">{{verification_code}}</p>
-<p>This code expires in <strong>{{expires_in_minutes}}</strong> minutes.</p>
-<p>If you did not request this code, please ignore this email.</p>`),
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#275457", "Notification Email", "V", "Verify Notification Email", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#433d37;">You are adding this address as a notification email for <strong style="color:#1f1b18;">{{site_name}}</strong>. Enter the verification code below:</p>
+`+xuanPaperCodeBox("#275457", "VERIFICATION CODE", "{{verification_code}}", "Valid for {{expires_in_minutes}} minutes.")+`
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">If you did not request this, please ignore this email.</p>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 通知邮箱验证码",
-			HTML: notificationEmailCard("#0ea5e9", "通知邮箱验证", `
-<p>{{recipient_name}}，您好：</p>
-<p>您正在添加额外的通知邮箱，请输入以下验证码完成验证。</p>
-<p style="font-size: 32px; font-weight: 700; letter-spacing: 8px; text-align: center;">{{verification_code}}</p>
-<p>验证码将在 <strong>{{expires_in_minutes}}</strong> 分钟后失效。</p>
-<p>如果不是您本人操作，请忽略此邮件。</p>`),
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#275457", "邮箱绑定", "验", "通知邮箱安全验证", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.85;color:#433d37;">您正在将此地址绑定为 <strong style="color:#1f1b18;">{{site_name}}</strong> 的附加通知邮箱，请填入下方验证码完成确认：</p>
+`+xuanPaperCodeBox("#275457", "〔 通知邮箱验证码 〕", "{{verification_code}}", "{{expires_in_minutes}} 分钟内有效，请勿向他人泄露")+`
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">若非您本人操作，可直接忽略此函。</p>`),
 		},
 	},
 	NotificationEmailEventSubscriptionPurchaseSuccess: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Subscription purchase successful",
-			HTML: notificationEmailCard("#2563eb", "Subscription activated", `
-<p>Hello {{recipient_name}},</p>
-<p>Your subscription for <strong>{{subscription_group}}</strong> has been activated for <strong>{{subscription_days}}</strong> days.</p>
-<p>Expiry time: <strong>{{expiry_time}}</strong></p>
-<p>Order ID: {{order_id}}</p>`),
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#275457", "Subscription", "S", "Subscription Activated", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#433d37;">Your subscription on <strong style="color:#1f1b18;">{{site_name}}</strong> has been activated.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:14px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;line-height:2;">
+      <tr><td style="color:#7c7267;">Plan Group</td><td align="right" style="font-weight:600;color:#1f1b18;">{{subscription_group}}</td></tr>
+      <tr><td style="color:#7c7267;border-top:1px solid #ece3d2;padding-top:6px;">Duration</td><td align="right" style="font-weight:600;color:#1f1b18;border-top:1px solid #ece3d2;padding-top:6px;">{{subscription_days}} days</td></tr>
+      <tr><td style="color:#7c7267;">Expiry Time</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">{{expiry_time}}</td></tr>
+      <tr><td style="color:#7c7267;">Order ID</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">{{order_id}}</td></tr>
+    </table>
+  </td></tr>
+</table>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 订阅购买成功",
-			HTML: notificationEmailCard("#2563eb", "订阅已开通", `
-<p>{{recipient_name}}，您好：</p>
-<p>您的 <strong>{{subscription_group}}</strong> 订阅已成功开通，有效期 <strong>{{subscription_days}}</strong> 天。</p>
-<p>到期时间：<strong>{{expiry_time}}</strong></p>
-<p>订单号：{{order_id}}</p>`),
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#275457", "订阅凭单", "订", "订阅已成功开通", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.85;color:#433d37;">您在 <strong style="color:#1f1b18;">{{site_name}}</strong> 订购的分组套餐已开通生效，详情如下：</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:14px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;line-height:2.05;">
+      <tr><td style="color:#7c7267;">订阅分组</td><td align="right" style="font-weight:600;color:#1f1b18;">{{subscription_group}}</td></tr>
+      <tr><td style="color:#7c7267;border-top:1px solid #ece3d2;padding-top:6px;">有效时长</td><td align="right" style="font-weight:600;color:#275457;border-top:1px solid #ece3d2;padding-top:6px;">{{subscription_days}} 天</td></tr>
+      <tr><td style="color:#7c7267;">到期时间</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">{{expiry_time}}</td></tr>
+      <tr><td style="color:#7c7267;">订单编号</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">{{order_id}}</td></tr>
+    </table>
+  </td></tr>
+</table>`),
 		},
 	},
 	NotificationEmailEventSubscriptionExpiryReminder: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Subscription expires in {{days_remaining}} day(s)",
-			HTML: notificationEmailCard("#f97316", "Subscription expiry reminder", `
-<p>Hello {{recipient_name}},</p>
-<p>Your <strong>{{subscription_group}}</strong> subscription will expire in <strong>{{days_remaining}}</strong> day(s).</p>
-<p>Expiry time: <strong>{{expiry_time}}</strong></p>
-<p class="muted"><a href="{{unsubscribe_url}}">Unsubscribe from optional subscription reminders</a></p>`),
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#b45309", "Reminder", "R", "Subscription Expiry Reminder", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.8;color:#433d37;">Your <strong style="color:#1f1b18;">{{subscription_group}}</strong> subscription will expire in <strong style="color:#b45309;">{{days_remaining}}</strong> day(s).</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;font-size:13px;color:#433d37;">Expiry time: <strong style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#1f1b18;">{{expiry_time}}</strong></td></tr>
+</table>
+<p style="margin:0;font-size:12px;color:#7c7267;"><a href="{{unsubscribe_url}}" style="color:#7c7267;text-decoration:underline;">Unsubscribe from optional subscription reminders</a></p>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 订阅将在 {{days_remaining}} 天后到期",
-			HTML: notificationEmailCard("#f97316", "订阅到期提醒", `
-<p>{{recipient_name}}，您好：</p>
-<p>您的 <strong>{{subscription_group}}</strong> 订阅将在 <strong>{{days_remaining}}</strong> 天后到期。</p>
-<p>到期时间：<strong>{{expiry_time}}</strong></p>
-<p class="muted"><a href="{{unsubscribe_url}}">退订此类订阅提醒</a></p>`),
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#b45309", "续期提醒", "续", "订阅即将到期", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.85;color:#433d37;">您的 <strong style="color:#1f1b18;">{{subscription_group}}</strong> 订阅将在 <strong style="color:#b45309;">{{days_remaining}}</strong> 天后到期，如需继续使用请提前续期。</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;font-size:13px;color:#433d37;">到期时间：<strong style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#1f1b18;">{{expiry_time}}</strong></td></tr>
+</table>
+<p style="margin:0;font-size:12px;color:#7c7267;"><a href="{{unsubscribe_url}}" style="color:#7c7267;text-decoration:underline;">退订此类订阅提醒</a></p>`),
 		},
 	},
 	NotificationEmailEventBalanceLow: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Low balance alert",
-			HTML: notificationEmailCard("#d97706", "Low balance alert", `
-<p>Hello {{recipient_name}},</p>
-<p>Your current balance is <strong>${{current_balance}}</strong>, below the configured alert threshold of <strong>${{threshold}}</strong>.</p>
-<p>Please recharge in time to avoid service interruption.</p>
-<p><a class="button" href="{{recharge_url}}">Recharge now</a></p>
-<p class="muted"><a href="{{unsubscribe_url}}">Unsubscribe from optional balance alerts</a></p>`),
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#b45309", "Balance Alert", "B", "Low Balance Notice", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.8;color:#433d37;">Your current balance is <strong style="color:#b45309;">${{current_balance}}</strong>, which is below your alert threshold of <strong style="color:#1f1b18;">${{threshold}}</strong>. Please top up in time to avoid service interruption.</p>
+`+xuanPaperButton("#b83227", "{{recharge_url}}", "Recharge Now")+`
+<p style="margin:0;font-size:12px;color:#7c7267;"><a href="{{unsubscribe_url}}" style="color:#7c7267;text-decoration:underline;">Unsubscribe from optional balance alerts</a></p>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 余额不足提醒",
-			HTML: notificationEmailCard("#d97706", "余额不足提醒", `
-<p>{{recipient_name}}，您好：</p>
-<p>您当前余额为 <strong>${{current_balance}}</strong>，已低于提醒阈值 <strong>${{threshold}}</strong>。</p>
-<p>请及时充值以免服务中断。</p>
-<p><a class="button" href="{{recharge_url}}">立即充值</a></p>
-<p class="muted"><a href="{{unsubscribe_url}}">退订此类余额提醒</a></p>`),
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#b45309", "余额提醒", "余", "账户余额不足提醒", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.85;color:#433d37;">您的账户当前可用余额为 <strong style="color:#b45309;">${{current_balance}}</strong>，已低于提醒阈值 <strong style="color:#1f1b18;">${{threshold}}</strong>，建议及时充值以免影响调用。</p>
+`+xuanPaperButton("#b83227", "{{recharge_url}}", "前往立即充值")+`
+<p style="margin:0;font-size:12px;color:#7c7267;"><a href="{{unsubscribe_url}}" style="color:#7c7267;text-decoration:underline;">退订此类余额提醒</a></p>`),
 		},
 	},
 	NotificationEmailEventBalanceRechargeSuccess: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Balance recharge successful",
-			HTML: notificationEmailCard("#16a34a", "Recharge successful", `
-<p>Hello {{recipient_name}},</p>
-<p>Your balance recharge of <strong>${{recharge_amount}}</strong> has been completed.</p>
-<p>Current balance: <strong>${{current_balance}}</strong></p>
-<p>Order ID: {{order_id}}</p>`),
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#275457", "Billing", "B", "Recharge Completed", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#433d37;">Your balance recharge on <strong style="color:#1f1b18;">{{site_name}}</strong> has been credited to your account.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:14px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;line-height:2;">
+      <tr><td style="color:#7c7267;">Recharged Amount</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:700;font-size:16px;color:#275457;">+${{recharge_amount}}</td></tr>
+      <tr><td style="color:#7c7267;border-top:1px solid #ece3d2;padding-top:6px;">Current Balance</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:600;color:#1f1b18;border-top:1px solid #ece3d2;padding-top:6px;">${{current_balance}}</td></tr>
+      <tr><td style="color:#7c7267;">Order ID</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">{{order_id}}</td></tr>
+    </table>
+  </td></tr>
+</table>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 余额充值成功",
-			HTML: notificationEmailCard("#16a34a", "余额充值成功", `
-<p>{{recipient_name}}，您好：</p>
-<p>您的余额充值 <strong>${{recharge_amount}}</strong> 已完成。</p>
-<p>当前余额：<strong>${{current_balance}}</strong></p>
-			<p>订单号：{{order_id}}</p>`),
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#275457", "账务凭单", "账", "充值已成功入账", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 18px;font-size:14px;line-height:1.85;color:#433d37;">您的 <strong style="color:#1f1b18;">{{site_name}}</strong> 账户充值已确认入账，即可用于全部模型与 API 服务：</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:14px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;line-height:2.05;">
+      <tr><td style="color:#7c7267;">本次入账金额</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:700;font-size:16px;color:#275457;">+${{recharge_amount}}</td></tr>
+      <tr><td style="color:#7c7267;border-top:1px solid #ece3d2;padding-top:6px;">当前可用余额</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;font-weight:600;color:#1f1b18;border-top:1px solid #ece3d2;padding-top:6px;">${{current_balance}}</td></tr>
+      <tr><td style="color:#7c7267;">订单编号</td><td align="right" style="font-family:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace;color:#433d37;">{{order_id}}</td></tr>
+    </table>
+  </td></tr>
+</table>`),
 		},
 	},
 	NotificationEmailEventAccountQuotaAlert: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Account quota alert - {{account_name}}",
-			HTML: notificationEmailCard("#dc2626", "Account quota alert", `
-<p>The upstream account <strong>{{account_name}}</strong> has crossed its configured quota alert threshold.</p>
-<table style="width:100%;border-collapse:collapse;">
-  <tr><td>Account ID</td><td>{{account_id}}</td></tr>
-  <tr><td>Platform</td><td>{{platform}}</td></tr>
-  <tr><td>Dimension</td><td>{{quota_dimension}}</td></tr>
-  <tr><td>Used / Limit</td><td>{{quota_used}} / {{quota_limit}}</td></tr>
-  <tr><td>Remaining</td><td>{{quota_remaining}}</td></tr>
-  <tr><td>Threshold</td><td>{{quota_threshold}}</td></tr>
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#991b1b", "Quota Alert", "!", "Account Quota Alert", `
+<p style="margin:0 0 16px;font-size:14px;line-height:1.8;color:#433d37;">The upstream account <strong style="color:#1f1b18;">{{account_name}}</strong> has crossed its configured quota alert threshold.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;">Account ID</td><td align="right" style="color:#1f1b18;">{{account_id}}</td></tr>
+      <tr><td style="color:#7c7267;">Platform</td><td align="right" style="color:#1f1b18;">{{platform}}</td></tr>
+      <tr><td style="color:#7c7267;">Dimension</td><td align="right" style="color:#1f1b18;">{{quota_dimension}}</td></tr>
+      <tr><td style="color:#7c7267;">Used / Limit</td><td align="right" style="color:#1f1b18;">{{quota_used}} / {{quota_limit}}</td></tr>
+      <tr><td style="color:#7c7267;">Remaining</td><td align="right" style="color:#1f1b18;">{{quota_remaining}}</td></tr>
+      <tr><td style="color:#7c7267;">Threshold</td><td align="right" style="color:#991b1b;font-weight:600;">{{quota_threshold}}</td></tr>
+    </table>
+  </td></tr>
 </table>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 账号限额告警 - {{account_name}}",
-			HTML: notificationEmailCard("#dc2626", "账号限额告警", `
-<p>上游账号 <strong>{{account_name}}</strong> 已触发配置的额度告警阈值。</p>
-<table style="width:100%;border-collapse:collapse;">
-  <tr><td>账号 ID</td><td>{{account_id}}</td></tr>
-  <tr><td>平台</td><td>{{platform}}</td></tr>
-  <tr><td>维度</td><td>{{quota_dimension}}</td></tr>
-  <tr><td>已用 / 限额</td><td>{{quota_used}} / {{quota_limit}}</td></tr>
-  <tr><td>剩余额度</td><td>{{quota_remaining}}</td></tr>
-  <tr><td>告警阈值</td><td>{{quota_threshold}}</td></tr>
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#991b1b", "额度告警", "警", "上游账号限额告警", `
+<p style="margin:0 0 16px;font-size:14px;line-height:1.85;color:#433d37;">上游账号 <strong style="color:#1f1b18;">{{account_name}}</strong> 已触发配置的额度告警阈值：</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;">账号 ID</td><td align="right" style="color:#1f1b18;">{{account_id}}</td></tr>
+      <tr><td style="color:#7c7267;">平台</td><td align="right" style="color:#1f1b18;">{{platform}}</td></tr>
+      <tr><td style="color:#7c7267;">维度</td><td align="right" style="color:#1f1b18;">{{quota_dimension}}</td></tr>
+      <tr><td style="color:#7c7267;">已用 / 限额</td><td align="right" style="color:#1f1b18;">{{quota_used}} / {{quota_limit}}</td></tr>
+      <tr><td style="color:#7c7267;">剩余额度</td><td align="right" style="color:#1f1b18;">{{quota_remaining}}</td></tr>
+      <tr><td style="color:#7c7267;">告警阈值</td><td align="right" style="color:#991b1b;font-weight:600;">{{quota_threshold}}</td></tr>
+    </table>
+  </td></tr>
 </table>`),
 		},
 	},
 	NotificationEmailEventContentModerationViolation: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Risk control notice",
-			HTML: notificationEmailCard("#ef4444", "Risk control notice", `
-<p>Hello {{recipient_name}},</p>
-<p>Your API request triggered the platform content moderation/risk-control policy.</p>
-<table style="width:100%;border-collapse:collapse;">
-  <tr><td>Triggered at</td><td>{{triggered_at}}</td></tr>
-  <tr><td>Group</td><td>{{group_name}}</td></tr>
-  <tr><td>Category / Score</td><td>{{moderation_category}} / {{moderation_score}}</td></tr>
-  <tr><td>Violation count</td><td>{{violation_count}} / {{ban_threshold}}</td></tr>
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#b83227", "Risk Control", "!", "Risk Control Notice", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.8;color:#433d37;">Your API request triggered the platform content moderation and risk-control policy.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;">Triggered at</td><td align="right" style="color:#1f1b18;">{{triggered_at}}</td></tr>
+      <tr><td style="color:#7c7267;">Group</td><td align="right" style="color:#1f1b18;">{{group_name}}</td></tr>
+      <tr><td style="color:#7c7267;">Category / Score</td><td align="right" style="color:#1f1b18;">{{moderation_category}} / {{moderation_score}}</td></tr>
+      <tr><td style="color:#7c7267;">Violation count</td><td align="right" style="color:#b83227;font-weight:600;">{{violation_count}} / {{ban_threshold}}</td></tr>
+    </table>
+  </td></tr>
 </table>
-<p>Please review your request content to avoid future service interruptions.</p>`),
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">Please review your request content to avoid future service interruptions.</p>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 账户风控提醒",
-			HTML: notificationEmailCard("#ef4444", "账户风控提醒", `
-<p>{{recipient_name}}，您好：</p>
-<p>您的 API 请求触发了平台内容审核/风控策略。</p>
-<table style="width:100%;border-collapse:collapse;">
-  <tr><td>触发时间</td><td>{{triggered_at}}</td></tr>
-  <tr><td>所属分组</td><td>{{group_name}}</td></tr>
-  <tr><td>命中类别 / 分数</td><td>{{moderation_category}} / {{moderation_score}}</td></tr>
-  <tr><td>累计触发次数</td><td>{{violation_count}} / {{ban_threshold}}</td></tr>
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#b83227", "风控提醒", "警", "账户风控提醒", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.85;color:#433d37;">您的 API 请求触发了平台内容审核与风控策略：</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;">触发时间</td><td align="right" style="color:#1f1b18;">{{triggered_at}}</td></tr>
+      <tr><td style="color:#7c7267;">所属分组</td><td align="right" style="color:#1f1b18;">{{group_name}}</td></tr>
+      <tr><td style="color:#7c7267;">命中类别 / 分数</td><td align="right" style="color:#1f1b18;">{{moderation_category}} / {{moderation_score}}</td></tr>
+      <tr><td style="color:#7c7267;">累计触发次数</td><td align="right" style="color:#b83227;font-weight:600;">{{violation_count}} / {{ban_threshold}}</td></tr>
+    </table>
+  </td></tr>
 </table>
-<p>请检查请求内容，避免后续服务受到影响。</p>`),
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">请及时排查请求内容，避免后续服务受到影响。</p>`),
 		},
 	},
 	NotificationEmailEventContentModerationDisabled: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Account disabled by risk control",
-			HTML: notificationEmailCard("#b91c1c", "Account disabled", `
-<p>Hello {{recipient_name}},</p>
-<p>Your account has repeatedly triggered platform content moderation/risk-control rules and has been automatically disabled.</p>
-<table style="width:100%;border-collapse:collapse;">
-  <tr><td>Disabled at</td><td>{{triggered_at}}</td></tr>
-  <tr><td>Group</td><td>{{group_name}}</td></tr>
-  <tr><td>Category / Score</td><td>{{moderation_category}} / {{moderation_score}}</td></tr>
-  <tr><td>Violation count</td><td>{{violation_count}} / {{ban_threshold}}</td></tr>
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#991b1b", "Account Status", "!", "Account Disabled", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.8;color:#433d37;">Your account has repeatedly triggered platform risk-control rules and has been automatically disabled.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;">Disabled at</td><td align="right" style="color:#1f1b18;">{{triggered_at}}</td></tr>
+      <tr><td style="color:#7c7267;">Group</td><td align="right" style="color:#1f1b18;">{{group_name}}</td></tr>
+      <tr><td style="color:#7c7267;">Category / Score</td><td align="right" style="color:#1f1b18;">{{moderation_category}} / {{moderation_score}}</td></tr>
+      <tr><td style="color:#7c7267;">Violation count</td><td align="right" style="color:#991b1b;font-weight:600;">{{violation_count}} / {{ban_threshold}}</td></tr>
+    </table>
+  </td></tr>
 </table>
-<p>Please contact the administrator if you need to appeal or restore access.</p>`),
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">Please contact the administrator if you need to appeal or restore access.</p>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 账户已被禁用",
-			HTML: notificationEmailCard("#b91c1c", "账户已被禁用", `
-<p>{{recipient_name}}，您好：</p>
-<p>您的账户在统计周期内多次触发平台内容审核/风控规则，系统已自动禁用该账户。</p>
-<table style="width:100%;border-collapse:collapse;">
-  <tr><td>禁用时间</td><td>{{triggered_at}}</td></tr>
-  <tr><td>所属分组</td><td>{{group_name}}</td></tr>
-  <tr><td>命中类别 / 分数</td><td>{{moderation_category}} / {{moderation_score}}</td></tr>
-  <tr><td>累计触发次数</td><td>{{violation_count}} / {{ban_threshold}}</td></tr>
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#991b1b", "账户状态", "禁", "账户已被风控禁用", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.85;color:#433d37;">您的账户在统计周期内多次触发平台内容审核与风控规则，系统已自动暂停该账户：</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;">禁用时间</td><td align="right" style="color:#1f1b18;">{{triggered_at}}</td></tr>
+      <tr><td style="color:#7c7267;">所属分组</td><td align="right" style="color:#1f1b18;">{{group_name}}</td></tr>
+      <tr><td style="color:#7c7267;">命中类别 / 分数</td><td align="right" style="color:#1f1b18;">{{moderation_category}} / {{moderation_score}}</td></tr>
+      <tr><td style="color:#7c7267;">累计触发次数</td><td align="right" style="color:#991b1b;font-weight:600;">{{violation_count}} / {{ban_threshold}}</td></tr>
+    </table>
+  </td></tr>
 </table>
-<p>如需申诉或恢复账号，请联系平台管理员处理。</p>`),
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">如需申诉或申请恢复使用，请联系平台管理员处理。</p>`),
 		},
 	},
 	NotificationEmailEventCyberPolicyNotice: {
 		notificationEmailDefaultLocale: {
 			Subject: "[{{site_name}}] Cyber-security policy notice",
-			HTML: notificationEmailCard("#ef4444", "Cyber-security policy notice", `
-<p>Hello {{recipient_name}},</p>
-<p>Your request was blocked by the upstream provider's cyber-security policy.</p>
-<table style="width:100%;border-collapse:collapse;table-layout:fixed;">
-  <tr><td style="width:128px;vertical-align:top;">Triggered at</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{triggered_at}}</td></tr>
-  <tr><td style="width:128px;vertical-align:top;">Model</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{model}}</td></tr>
-  <tr><td style="width:128px;vertical-align:top;">Group</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{group_name}}</td></tr>
-  <tr><td style="width:128px;vertical-align:top;">Upstream message</td><td style="overflow-wrap:anywhere;word-break:break-all;white-space:pre-wrap;">{{upstream_message}}</td></tr>
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#b83227", "Policy Notice", "!", "Cyber-Security Policy Notice", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.8;color:#433d37;">Hello {{recipient_name}},</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.8;color:#433d37;">Your request was blocked by the upstream provider's cyber-security policy.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;line-height:1.85;">
+      <tr><td style="width:128px;vertical-align:top;color:#7c7267;">Triggered at</td><td style="overflow-wrap:anywhere;word-break:break-word;color:#1f1b18;">{{triggered_at}}</td></tr>
+      <tr><td style="width:128px;vertical-align:top;color:#7c7267;">Model</td><td style="overflow-wrap:anywhere;word-break:break-word;color:#1f1b18;">{{model}}</td></tr>
+      <tr><td style="width:128px;vertical-align:top;color:#7c7267;">Group</td><td style="overflow-wrap:anywhere;word-break:break-word;color:#1f1b18;">{{group_name}}</td></tr>
+      <tr><td style="width:128px;vertical-align:top;color:#7c7267;">Upstream message</td><td style="overflow-wrap:anywhere;word-break:break-all;white-space:pre-wrap;color:#433d37;">{{upstream_message}}</td></tr>
+    </table>
+  </td></tr>
 </table>
-<p>If you believe this is a mistake, try rephrasing your request, or apply for authorized security access.</p>`),
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">If you believe this is a mistake, try rephrasing your request, or apply for authorized security access.</p>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[{{site_name}}] 网络安全策略拦截提醒",
-			HTML: notificationEmailCard("#ef4444", "网络安全策略拦截提醒", `
-<p>{{recipient_name}}，您好：</p>
-<p>您的请求被上游服务商的网络安全策略（cyber policy）拦截。</p>
-<table style="width:100%;border-collapse:collapse;table-layout:fixed;">
-  <tr><td style="width:128px;vertical-align:top;">触发时间</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{triggered_at}}</td></tr>
-  <tr><td style="width:128px;vertical-align:top;">模型</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{model}}</td></tr>
-  <tr><td style="width:128px;vertical-align:top;">所属分组</td><td style="overflow-wrap:anywhere;word-break:break-word;">{{group_name}}</td></tr>
-  <tr><td style="width:128px;vertical-align:top;">上游说明</td><td style="overflow-wrap:anywhere;word-break:break-all;white-space:pre-wrap;">{{upstream_message}}</td></tr>
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#b83227", "策略拦截", "策", "网络安全策略拦截提醒", `
+<p style="margin:0 0 12px;font-size:14px;line-height:1.85;color:#433d37;">{{recipient_name}}，您好：</p>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.85;color:#433d37;">您的请求触发了上游服务商的网络安全策略（cyber policy）拦截：</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;line-height:1.85;">
+      <tr><td style="width:128px;vertical-align:top;color:#7c7267;">触发时间</td><td style="overflow-wrap:anywhere;word-break:break-word;color:#1f1b18;">{{triggered_at}}</td></tr>
+      <tr><td style="width:128px;vertical-align:top;color:#7c7267;">模型</td><td style="overflow-wrap:anywhere;word-break:break-word;color:#1f1b18;">{{model}}</td></tr>
+      <tr><td style="width:128px;vertical-align:top;color:#7c7267;">所属分组</td><td style="overflow-wrap:anywhere;word-break:break-word;color:#1f1b18;">{{group_name}}</td></tr>
+      <tr><td style="width:128px;vertical-align:top;color:#7c7267;">上游说明</td><td style="overflow-wrap:anywhere;word-break:break-all;white-space:pre-wrap;color:#433d37;">{{upstream_message}}</td></tr>
+    </table>
+  </td></tr>
 </table>
-<p>如认为系误判，可调整请求措辞后重试，或申请获得授权的安全访问权限。</p>`),
+<p style="margin:0;font-size:13px;line-height:1.75;color:#7c7267;">如认为系误判，可调整请求措辞后重试，或申请授权安全访问权限。</p>`),
 		},
 	},
 	NotificationEmailEventOpsAlert: {
 		notificationEmailDefaultLocale: {
 			Subject: "[Ops Alert][{{severity}}] {{rule_name}}",
-			HTML: notificationEmailCard("#ea580c", "Ops alert", `
-<p><strong>Rule</strong>: {{rule_name}}</p>
-<p><strong>Severity</strong>: {{severity}}</p>
-<p><strong>Status</strong>: {{alert_status}}</p>
-<p><strong>Metric</strong>: {{metric_type}} {{operator}} {{metric_value}} (threshold {{threshold_value}})</p>
-<p><strong>Fired at</strong>: {{triggered_at}}</p>
-<p><strong>Description</strong>: {{alert_description}}</p>`),
+			HTML: xuanPaperTemplate(notificationEmailDefaultLocale, "#b45309", "Ops Alert", "!", "Operations Alert", `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;">Rule</td><td align="right" style="font-weight:600;color:#1f1b18;">{{rule_name}}</td></tr>
+      <tr><td style="color:#7c7267;">Severity</td><td align="right" style="font-weight:600;color:#b45309;">{{severity}}</td></tr>
+      <tr><td style="color:#7c7267;">Status</td><td align="right" style="color:#1f1b18;">{{alert_status}}</td></tr>
+      <tr><td style="color:#7c7267;">Metric</td><td align="right" style="color:#1f1b18;">{{metric_type}} {{operator}} {{metric_value}} (threshold {{threshold_value}})</td></tr>
+      <tr><td style="color:#7c7267;">Fired at</td><td align="right" style="color:#1f1b18;">{{triggered_at}}</td></tr>
+      <tr><td style="color:#7c7267;">Description</td><td align="right" style="color:#433d37;">{{alert_description}}</td></tr>
+    </table>
+  </td></tr>
+</table>`),
 		},
 		notificationEmailLocaleChinese: {
 			Subject: "[运维告警][{{severity}}] {{rule_name}}",
-			HTML: notificationEmailCard("#ea580c", "运维告警", `
-<p><strong>规则</strong>：{{rule_name}}</p>
-<p><strong>严重级别</strong>：{{severity}}</p>
-<p><strong>状态</strong>：{{alert_status}}</p>
-<p><strong>指标</strong>：{{metric_type}} {{operator}} {{metric_value}}（阈值 {{threshold_value}}）</p>
-<p><strong>触发时间</strong>：{{triggered_at}}</p>
-<p><strong>说明</strong>：{{alert_description}}</p>`),
+			HTML: xuanPaperTemplate(notificationEmailLocaleChinese, "#b45309", "运维告警", "运", "运维告警通知", `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6ee;border:1px solid #e7dcc8;border-radius:8px;">
+  <tr><td style="padding:12px 16px;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;line-height:1.95;">
+      <tr><td style="color:#7c7267;">规则名称</td><td align="right" style="font-weight:600;color:#1f1b18;">{{rule_name}}</td></tr>
+      <tr><td style="color:#7c7267;">严重级别</td><td align="right" style="font-weight:600;color:#b45309;">{{severity}}</td></tr>
+      <tr><td style="color:#7c7267;">当前状态</td><td align="right" style="color:#1f1b18;">{{alert_status}}</td></tr>
+      <tr><td style="color:#7c7267;">触发指标</td><td align="right" style="color:#1f1b18;">{{metric_type}} {{operator}} {{metric_value}}（阈值 {{threshold_value}}）</td></tr>
+      <tr><td style="color:#7c7267;">触发时间</td><td align="right" style="color:#1f1b18;">{{triggered_at}}</td></tr>
+      <tr><td style="color:#7c7267;">详细说明</td><td align="right" style="color:#433d37;">{{alert_description}}</td></tr>
+    </table>
+  </td></tr>
+</table>`),
 		},
 	},
 	NotificationEmailEventOpsScheduledReport: {
@@ -1657,29 +1730,113 @@ func notificationEmailOpsScheduledReportTemplate(locale string) string {
 </html>`
 }
 
-func notificationEmailCard(accent, title, content string) string {
+type xuanPaperEmailSpec struct {
+	SiteName string
+	Locale   string
+	Accent   string
+	Badge    string
+	SealChar string
+	Title    string
+	Content  string
+}
+
+func xuanPaperCodeBox(accent, label, code, hint string) string {
+	return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background-color:#fcf7ec;background-image:radial-gradient(ellipse at center,rgba(215,194,154,0.16) 0%,rgba(252,247,236,0) 72%);border:1px dashed #cdb894;border-radius:8px;overflow:hidden;">` +
+		`<tr><td style="height:2px;background:` + accent + `;font-size:0;line-height:0;">&nbsp;</td></tr>` +
+		`<tr><td align="center" style="padding:18px 14px 20px;">` +
+		`<div style="font-family:'Songti SC','STSong','Noto Serif SC','SimSun',Georgia,serif;font-size:12px;letter-spacing:0.18em;color:#82725e;margin-bottom:8px;">` + label + `</div>` +
+		`<div style="font-family:ui-monospace,'SFMono-Regular',Menlo,Monaco,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:10px;line-height:1.25;color:#231d18;padding-left:10px;">` + code + `</div>` +
+		`<div style="margin-top:9px;font-size:12px;color:#827667;">` + hint + `</div>` +
+		`</td></tr></table>`
+}
+
+func xuanPaperButton(accent, href, label string) string {
+	return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">` +
+		`<tr><td style="border-radius:6px;background:` + accent + `;">` +
+		`<a href="` + href + `" style="display:inline-block;padding:11px 24px;font-size:14px;font-weight:600;letter-spacing:0.06em;color:#fffaf2;text-decoration:none;border-radius:6px;">` + label + `</a>` +
+		`</td></tr></table>`
+}
+
+func xuanPaperSeal(char string, filled bool) string {
+	if filled {
+		return `<span style="display:inline-block;width:22px;height:22px;line-height:20px;text-align:center;font-family:'Songti SC','STSong','Noto Serif SC','SimSun',Georgia,serif;font-size:12px;font-weight:700;background:#a62c22;color:#fffaf2;border:1.5px solid #8f231a;border-radius:3px;vertical-align:middle;">` + char + `</span>`
+	}
+	return `<span style="display:inline-block;width:22px;height:22px;line-height:20px;text-align:center;font-family:'Songti SC','STSong','Noto Serif SC','SimSun',Georgia,serif;font-size:12px;font-weight:700;background:#fff8f5;color:#a62c22;border:1.5px solid #a62c22;border-radius:3px;vertical-align:middle;">` + char + `</span>`
+}
+
+func xuanPaperTemplate(locale, accent, badge, sealChar, title, content string) string {
+	return renderXuanPaperEmail(xuanPaperEmailSpec{
+		SiteName: "{{site_name}}",
+		Locale:   locale,
+		Accent:   accent,
+		Badge:    badge,
+		SealChar: sealChar,
+		Title:    title,
+		Content:  content,
+	})
+}
+
+func renderXuanPaperEmail(spec xuanPaperEmailSpec) string {
+	isZh := normalizeNotificationLocale(spec.Locale) == notificationEmailLocaleChinese
+	lang := "en"
+	headerSeal := "S"
+	signOffRow := ""
+	footerText := `Sent automatically by <strong style="color:#463e36;font-weight:500;">` + spec.SiteName + `</strong>. Please do not reply directly.`
+	if isZh {
+		lang = "zh-CN"
+		headerSeal = "笺"
+		signOffRow = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px;padding-top:14px;border-top:1px solid #e8decb;">` +
+			`<tr>` +
+			`<td style="font-family:'Songti SC','STSong','Noto Serif SC','SimSun',Georgia,serif;font-size:12px;letter-spacing:0.10em;color:#827667;">此致 敬安 &middot; ` + spec.SiteName + ` 敬启</td>` +
+			`<td align="right" style="font-size:12px;">` + xuanPaperSeal(spec.SealChar, true) + `</td>` +
+			`</tr></table>`
+		footerText = `此函由 <strong style="color:#463e36;font-weight:500;">` + spec.SiteName + `</strong> 系统自动寄出，请勿直接回复。`
+	}
+
+	outerBgStyle := "margin:0;padding:26px 12px;background-color:#efe7d8;background-image:radial-gradient(circle at 14% 12%,rgba(166,44,34,0.05) 0%,transparent 46%),radial-gradient(circle at 86% 88%,rgba(186,154,102,0.12) 0%,transparent 50%),linear-gradient(180deg,#f4ede0 0%,#eae0ce 100%);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei UI','Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#463e36;"
+	bodyPaperStyle := "padding:24px 26px 20px;background-color:#fffcf5;background-image:radial-gradient(ellipse at top center,rgba(215,194,154,0.14) 0%,rgba(255,252,245,0) 60%),repeating-linear-gradient(180deg,transparent 0px,transparent 31px,rgba(215,200,176,0.18) 31px,rgba(215,200,176,0.18) 32px);"
+
 	return `<!DOCTYPE html>
-<html>
+<html lang="` + lang + `">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body { margin: 0; padding: 24px; background: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #18181b; }
-    .container { max-width: 640px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 30px rgba(15, 23, 42, 0.10); }
-    .header { background: ` + accent + `; color: #ffffff; padding: 28px 32px; }
-    .header h1 { margin: 0; font-size: 24px; line-height: 1.25; }
-    .content { padding: 32px; font-size: 15px; line-height: 1.7; }
-    .button { display: inline-block; margin-top: 12px; padding: 11px 18px; border-radius: 8px; background: ` + accent + `; color: #ffffff; text-decoration: none; font-weight: 600; }
-    .muted { color: #71717a; font-size: 13px; }
-    .footer { padding: 18px 32px; background: #fafafa; color: #a1a1aa; font-size: 12px; }
-  </style>
 </head>
-<body>
-  <div class="container">
-    <div class="header"><h1>` + title + `</h1></div>
-    <div class="content">` + content + `</div>
-    <div class="footer">This email was sent by {{site_name}}. Please do not reply directly.</div>
-  </div>
+<body style="` + outerBgStyle + `">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;margin:0 auto;background-color:#fffcf5;border:1px solid #d4c3a7;border-radius:10px;overflow:hidden;border-collapse:separate;">
+    <tr><td style="height:3px;background:` + spec.Accent + `;font-size:0;line-height:0;">&nbsp;</td></tr>
+    <tr><td style="height:1px;background:#d8c29d;font-size:0;line-height:0;">&nbsp;</td></tr>
+    <tr>
+      <td style="padding:7px;background-color:#fffcf5;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#fffcf5;border:1px solid #e6dac4;border-radius:6px;overflow:hidden;border-collapse:separate;">
+          <tr>
+            <td align="center" style="background-color:#fcf8ee;background-image:radial-gradient(ellipse at center,rgba(214,191,150,0.22) 0%,rgba(252,248,238,0) 72%);padding:20px 24px 16px;border-bottom:1px solid #e8decb;">
+              <div style="margin-bottom:6px;">
+                <span style="font-family:'Songti SC','STSong','Noto Serif SC','SimSun',Georgia,serif;font-size:17px;font-weight:700;letter-spacing:0.14em;color:#231d18;vertical-align:middle;">` + spec.SiteName + `</span>
+                <span style="display:inline-block;width:7px;"></span>
+                ` + xuanPaperSeal(headerSeal, false) + `
+              </div>
+              <div style="font-family:'Songti SC','STSong','Noto Serif SC','SimSun',Georgia,serif;font-size:12px;letter-spacing:0.20em;color:#82725e;">── ` + spec.Badge + ` ──</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="` + bodyPaperStyle + `">
+              <h1 style="margin:0 0 14px;font-family:'Songti SC','STSong','Noto Serif SC','SimSun',Georgia,serif;font-size:20px;font-weight:700;line-height:1.4;letter-spacing:0.06em;color:#231d18;">` + spec.Title + `</h1>
+              ` + spec.Content + `
+              ` + signOffRow + `
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8f2e6;padding:13px 26px;border-top:1px solid #e8decb;font-size:12px;line-height:1.65;color:#827667;text-align:center;">` + footerText + `</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`
+}
+
+func notificationEmailCard(accent, title, content string) string {
+	return xuanPaperTemplate(notificationEmailDefaultLocale, accent, "Notice", "N", title, content)
 }

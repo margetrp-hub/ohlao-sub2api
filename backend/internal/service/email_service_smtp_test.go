@@ -381,3 +381,17 @@ func TestSendEmailWithConfigImplicitTLS(t *testing.T) {
 		t.Fatal("expected send path to reach DATA")
 	}
 }
+
+func TestSendEmailUsesSenderDomainForEHLO(t *testing.T) {
+	srv, port := startFakeSMTPServer(t, true, false)
+	svc := &EmailService{}
+	cfg := smtpTestConfig(port, true)
+	cfg.From = "service@ohlaoai.com"
+
+	if err := svc.SendEmailWithConfig(cfg, "rcpt@example.com", "subject", "<p>body</p>"); err != nil {
+		t.Fatalf("expected send to succeed, got: %v", err)
+	}
+	if !srv.sawCommand("EHLO OHLAOAI.COM") {
+		t.Fatalf("expected EHLO ohlaoai.com instead of localhost, recorded commands: %v", srv.commands)
+	}
+}
