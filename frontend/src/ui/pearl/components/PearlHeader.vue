@@ -144,6 +144,10 @@ const breadcrumbCount = computed<string | null>(() => {
   font-size: 10.5px;
   font-weight: 550;
 }
+@container pearl-content (max-width: 740px) {
+  .pearl-header-cmd-capsule { height: 34px; min-width: 34px; justify-content: center; }
+  .pearl-header-cmd-capsule kbd, .pearl-header-cmd-label { display: none; }
+}
 @media (max-width: 900px) {
   .pearl-header-cmd-label {
     display: none;

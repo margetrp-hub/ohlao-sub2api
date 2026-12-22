@@ -447,22 +447,22 @@
                   <span class="monitor-bucket-pill tabular-nums shrink-0">{{ bucketLabel }}</span>
                 </div>
 
-                <div v-if="!card.row.buckets.length" class="monitor-pending-band">
+                <div v-if="!card.row.buckets.length && !card.row.idle_bucket_starts?.length" class="monitor-pending-band">
                   {{ t('channelMonitorV2.history.status.unknown') }}
                 </div>
                 <div
                   v-else-if="globalChartMode === 'bars'"
                   class="timeline-grid"
-                  :style="{ '--timeline-count': timelineDisplaySlots(card.row).length }"
+                  :style="{ '--timeline-count': card.slots.length }"
                   :aria-label="t('channelMonitorV2.timelineAria', { name: card.title })"
                 >
                   <span
-                    v-for="(slot, index) in timelineDisplaySlots(card.row)"
+                    v-for="(slot, index) in card.slots"
                     :key="slot.key"
                     class="timeline-cell"
                     :style="{ '--timeline-index': index }"
                     :title="slot.tooltip"
-                    :tabindex="slot.bucket ? 0 : undefined"
+                    :tabindex="slot.bucket || slot.idle ? 0 : undefined"
                   >
                     <span
                       :key="card.timelineKey"
@@ -668,6 +668,7 @@ type CardView = {
   startLabel: string
   endLabel: string
   timelineKey: string
+  slots: ReturnType<typeof timelineDisplaySlots>
   row: MonitorMatrixRow
 }
 type CardSection = { platform: string; label: string; cards: CardView[] }
@@ -724,6 +725,7 @@ const verificationDialog = ref<{
 } | null>(null)
 
 const coverage = computed(() => snapshot.value?.coverage || null)
+const timelineCoverage = computed(() => matrix.value?.coverage ?? coverage.value)
 const dataIsStale = computed(() => monitorDataIsStale(coverage.value, snapshot.value?.config?.refresh_interval_seconds, lastCheckedAt.value))
 const outcomeThresholds = computed(() => monitorOutcomeThresholds(snapshot.value?.config?.health_thresholds || matrixRows.value[0]?.health.thresholds))
 
@@ -742,6 +744,7 @@ const cards = computed<CardView[]>(() => {
       multiplier: resolveMultiplier(row),
       startLabel: formatTime(timelineSlotStart(row.buckets)),
       endLabel: formatTime(timelineSlotEnd(row.buckets)),
+      slots: timelineDisplaySlots(row),
       timelineKey: monitorTimelineKey(row.buckets, { warning_error_rate: outcomeThresholds.value.warning, critical_error_rate: outcomeThresholds.value.critical }),
       row,
     }
@@ -767,7 +770,7 @@ const cardSections = computed<CardSection[]>(() => {
 })
 
 const bucketLabel = computed(() => {
-  const seconds = coverage.value?.bucket_seconds || 0
+  const seconds = timelineCoverage.value?.bucket_seconds || 0
   if (seconds >= 86400) return t('channelMonitorV2.bucket.days', { count: Math.round(seconds / 86400) })
   if (seconds >= 3600) return t('channelMonitorV2.bucket.hours', { count: Math.round(seconds / 3600) })
   return t('channelMonitorV2.bucket.minutes', { count: Math.max(1, Math.round(seconds / 60)) })
@@ -903,11 +906,15 @@ function cardStatusTooltip(row: MonitorMatrixRow): string {
 }
 
 function timelineDisplaySlots(row: MonitorMatrixRow) {
-  return timelineSlots(row.buckets).map(slot => ({
-    ...slot,
-    displayStatus: outcomeStatus(slot.bucket?.metrics, slot.bucket?.health),
-    tooltip: slot.bucket ? bucketTooltip(slot.bucket) : t('channelMonitorV2.history.status.unknown'),
-  }))
+  const idleStarts = new Set(row.idle_bucket_starts?.map(Date.parse))
+  return timelineSlots(row.buckets).map(slot => {
+    const idle = !slot.bucket && idleStarts.has(Date.parse(slot.key))
+    const displayStatus: HealthState = idle ? 'healthy' : outcomeStatus(slot.bucket?.metrics, slot.bucket?.health)
+    const tooltip = slot.bucket ? bucketTooltip(slot.bucket) : idle
+      ? `${formatTime(slot.key)} · ${t('channelMonitorV2.history.idle')}`
+      : t('channelMonitorV2.history.status.unknown')
+    return { ...slot, idle, displayStatus, tooltip }
+  })
 }
 
 function resolveCardVerification(row: MonitorMatrixRow): PublicTelemetryVerification | null {
@@ -1034,9 +1041,9 @@ type TimelineSlot = { key: string; bucket?: MonitorMatrixBucket }
 function timelineSlots(buckets: MonitorMatrixBucket[]): TimelineSlot[] {
   const slots: TimelineSlot[] = []
   const byStart = new Map(buckets.map((bucket) => [new Date(bucket.bucket_start).getTime(), bucket]))
-  const bucketMs = Math.max(60_000, (coverage.value?.bucket_seconds || 300) * 1000)
-  const requestedStart = coverage.value?.requested_start ? new Date(coverage.value.requested_start).getTime() : NaN
-  const requestedEnd = coverage.value?.requested_end ? new Date(coverage.value.requested_end).getTime() : NaN
+  const bucketMs = Math.max(60_000, (timelineCoverage.value?.bucket_seconds || 300) * 1000)
+  const requestedStart = timelineCoverage.value?.requested_start ? new Date(timelineCoverage.value.requested_start).getTime() : NaN
+  const requestedEnd = timelineCoverage.value?.requested_end ? new Date(timelineCoverage.value.requested_end).getTime() : NaN
   const end = Number.isFinite(requestedEnd) ? requestedEnd : Math.max(...byStart.keys()) + bucketMs
   const start = Number.isFinite(requestedStart) ? requestedStart : end - 18 * bucketMs
   if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
@@ -1049,13 +1056,13 @@ function timelineSlots(buckets: MonitorMatrixBucket[]): TimelineSlot[] {
 }
 function timelineSlotStart(buckets: MonitorMatrixBucket[]) {
   const key = timelineSlots(buckets)[0]?.key
-  return key && !key.startsWith('empty-') ? key : coverage.value?.requested_start || ''
+  return key && !key.startsWith('empty-') ? key : timelineCoverage.value?.requested_start || ''
 }
 function timelineSlotEnd(buckets: MonitorMatrixBucket[]) {
-  if (coverage.value?.requested_end) return coverage.value.requested_end
+  if (timelineCoverage.value?.requested_end) return timelineCoverage.value.requested_end
   const slots = timelineSlots(buckets)
   const key = slots[slots.length - 1]?.key
-  return key && !key.startsWith('empty-') ? key : coverage.value?.data_through || ''
+  return key && !key.startsWith('empty-') ? key : timelineCoverage.value?.data_through || ''
 }
 function platformSortKey(platform: string) {
   const index = PLATFORM_ORDER.indexOf(platform.toLowerCase())

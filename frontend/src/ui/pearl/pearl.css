@@ -270,6 +270,7 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-mobile-overlay { position: fixed; inset: 0; background: rgba(20, 33, 44, 0.48); z-index: 110; }
 .pearl-mobile-navigation { position: fixed; inset: 0 auto 0 0; width: min(300px,calc(100vw - 32px)); padding: 20px 16px; background: var(--surface); z-index: 111; display: flex; flex-direction: column; }
 .pearl-mobile-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; font-size: 18px; }
+.pearl-mobile-profile .pearl-nav-item { min-width: 0; flex: 1; min-height: 44px; }
 .pearl-mobile-profile { display: flex; align-items: center; border-top: 1px solid var(--border); padding-top: 12px; }
 /* Presentation adapters keep the existing permission-aware forms and routes. */
 .pearl-main :is(.card,.stat-card) { border-radius: var(--radius-panel); border-color: var(--border); background: var(--surface); box-shadow: var(--panel-shadow); }
@@ -342,20 +343,24 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 }
 @container pearl-content (max-width: 740px) {
   .pearl-header,
-  .pearl-header.has-page-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px 8px; }
+  .pearl-header.has-page-actions { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 6px; }
   .pearl-header-context,
-  .pearl-header.has-page-actions .pearl-header-context { grid-row: 1; grid-column: 1; }
-  .pearl-header-tools,
-  .pearl-header.has-page-actions .pearl-header-tools { grid-row: 2; grid-column: 1; display: flex; width: 100%; max-width: none; justify-content: flex-end; margin-left: 0; flex-wrap: wrap; }
+  .pearl-header.has-page-actions .pearl-header-context { grid-row: 1; grid-column: 1 / 4; }
+  .pearl-header-tools { display: contents; }
+  .pearl-header-tools .pearl-account-trigger { grid-area: 1 / 4; justify-self: end; max-width: min(46vw, 220px); }
+  .pearl-header-cmd-capsule { grid-area: 2 / 1; }
+  .pearl-header-announcements { grid-area: 2 / 2; }
+  .pearl-header-appearance { grid-area: 2 / 4; justify-self: end; }
   .pearl-header.has-page-actions .pearl-header-page-actions {
     grid-row: 3;
-    grid-column: 1;
+    grid-column: 1 / -1;
     justify-content: flex-start;
     flex-wrap: wrap;
     padding: 7px 0 1px;
     border-right: 0;
     border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   }
+  .pearl-header-page-actions .pearl-finance-range { max-width: 100%; flex-wrap: wrap; }
   .pearl-header-appearance,
   .pearl-header-balance { border-left: 0; padding-left: 0; }
   .pearl-breadcrumb-title { font-size: 14px; }

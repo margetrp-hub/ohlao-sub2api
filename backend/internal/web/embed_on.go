@@ -129,12 +129,8 @@ func (s *FrontendServer) Middleware() gin.HandlerFunc {
 			cleanPath = "index.html"
 		}
 
-		// For index.html or SPA routes, serve with injected settings
-		if cleanPath == "index.html" || !s.fileExists(cleanPath) {
-			if strings.HasPrefix(cleanPath, "assets/") {
-				serveMissingEmbeddedAsset(c)
-				return
-			}
+		// For index.html, always serve with injected settings
+		if cleanPath == "index.html" {
 			s.serveIndexHTML(c)
 			return
 		}
@@ -144,7 +140,18 @@ func (s *FrontendServer) Middleware() gin.HandlerFunc {
 			return
 		}
 
-		// Serve precompressed .gz asset directly when supported and no byte-range header is requested.
+		// Missing embedded files: return 404 + no-store for /assets/* so version
+		// transitions never serve or cache index.html as a JS/CSS bundle.
+		if !s.fileExists(cleanPath) {
+			if isEmbeddedAssetPath(cleanPath) {
+				serveMissingEmbeddedAsset(c)
+				return
+			}
+			s.serveIndexHTML(c)
+			return
+		}
+
+		// Serve static files normally (hashed assets get long-lived cache headers)
 		applyStaticAssetCacheHeaders(c.Writer.Header(), cleanPath)
 		if c.GetHeader("Range") == "" && strings.Contains(strings.ToLower(c.GetHeader("Accept-Encoding")), "gzip") {
 			if s.tryServePrecompressedGzip(c, cleanPath) {
@@ -464,19 +471,21 @@ func ServeEmbeddedFrontend() gin.HandlerFunc {
 			cleanPath = "index.html"
 		}
 
-		if file, err := distFS.Open(cleanPath); err == nil {
-			_ = file.Close()
-			// Try local override first
+		if cleanPath != "index.html" {
 			if tryServeOverrideFile(c, overrideDir, cleanPath) {
 				return
 			}
+		}
+
+		if file, err := distFS.Open(cleanPath); err == nil {
+			_ = file.Close()
 			applyStaticAssetCacheHeaders(c.Writer.Header(), cleanPath)
 			fileServer.ServeHTTP(c.Writer, c.Request)
 			c.Abort()
 			return
 		}
 
-		if strings.HasPrefix(cleanPath, "assets/") {
+		if cleanPath != "index.html" && isEmbeddedAssetPath(cleanPath) {
 			serveMissingEmbeddedAsset(c)
 			return
 		}
@@ -486,7 +495,7 @@ func ServeEmbeddedFrontend() gin.HandlerFunc {
 
 // Missing assets are not SPA routes, including hashes from an earlier release.
 func serveMissingEmbeddedAsset(c *gin.Context) {
-	c.Header("Cache-Control", "no-store")
+	c.Header("Cache-Control", missingAssetCacheControl)
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.String(http.StatusNotFound, "Static asset not found")
 	c.Abort()

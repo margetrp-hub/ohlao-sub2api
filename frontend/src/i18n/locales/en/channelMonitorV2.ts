@@ -6,8 +6,9 @@ export default {
     cardView: 'Card view',
     matrixView: 'Detailed view',
     history: {
+      idle: 'No incidents recorded',
       status: { healthy: 'High success', warning: 'Some failures', critical: 'Many failures', unknown: 'Pending' },
-      explanation: 'Cards and bars use filtered success: green > {warning}, amber > {critical} and ≤ {warning}, red ≤ {critical}. The monitor configuration defines excluded error categories; gray means the rate cannot be computed. Bars animate once on new data, then settle.',
+      explanation: 'Fully covered intervals without requests are also green and do not count toward the success rate. Cards and bars use filtered success: green > {warning}, amber > {critical} and ≤ {warning}, red ≤ {critical}. The monitor configuration defines excluded error categories; gray means the rate cannot be computed. Bars animate once on new data, then settle.',
       availabilityUnverified: 'These are historical statistics, not a live availability check. Model access still depends on scheduling, permissions and upstream state.',
       window: 'Historical outcomes · Last {range}',
       timeline: 'Filtered historical outcomes',

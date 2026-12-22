@@ -413,12 +413,12 @@ onMounted(() => {
 .ecosystem-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:8px;font-size:12px;color:var(--text);transition:background-color .3s ease,color .3s ease,transform .32s cubic-bezier(.22,1,.36,1)}
 .ecosystem-link:hover{background:var(--surface-soft);color:var(--accent);transform:translateX(2px)}
 .session-grid{display:flex;flex-wrap:wrap;gap:14px;margin-top:16px}
-.session-card{display:flex;flex:1 1 190px;flex-direction:column;min-width:0;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface);transition:border-color 240ms cubic-bezier(.22,1,.36,1),box-shadow 240ms ease;box-shadow:inset 0 1px 0 var(--glass-highlight)}
+.session-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px;flex:1 1 190px;min-width:0;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);transition:border-color 240ms cubic-bezier(.22,1,.36,1),box-shadow 240ms ease;box-shadow:inset 0 1px 0 var(--glass-highlight)}
 .session-card:hover{border-color:var(--accent);box-shadow:inset 0 1px 0 var(--glass-highlight),0 10px 24px -16px color-mix(in srgb,var(--accent) 28%,transparent)}
-.session-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
+.session-top{display:contents}.session-top>svg{display:none}.session-card>*:not(.session-top):not(h3){grid-column:1/-1}
 .session-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surface-soft);color:var(--accent)}
-.session-card h3{font-size:14px;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.02em;margin:16px 0 10px}
-.session-card p{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:auto;padding-top:18px}
+.session-card h3{font-size:14px;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.02em;margin:0}
+.session-card p{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:auto;padding-top:4px}
 .workspace-empty{padding:28px;border:1px dashed var(--border);border-radius:12px;font-size:12px;color:var(--muted);margin-top:16px}
 .workspace-empty h3{font-size:15px;color:var(--text);margin-bottom:14px}
 .workspace-details{border-top:1px solid var(--border);padding-top:18px;font-size:12px;color:var(--muted)}

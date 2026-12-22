@@ -179,9 +179,8 @@ func groupBillsOpenAIFastAtStandard(apiKey *APIKey, account *Account, serviceTie
 // 或绕过门禁写入」的无价 ollama_cloud 账号；三条都期望 0 行，均为可直接执行的
 // 完整语句，在【业务主库】accounts 表跑；命中处置与存量盘点（第 0 条）见完整
 // 迁移手册（运营文档）。已定价模型集合（22 名）取自 billing_service.go
-// fallbackPrices 的 ollama 条目：18 条字面名 + 家族兜底可计费的
-// kimi-k2.7-code / deepseek-v4.1-flash；查询里 regexp_replace 剥 :tag 的二级
-// 比对与两级查价同源。
+// 中 Ollama 模型可用的字面价卡（含 kimi-k2.7-code）及家族兜底；查询里
+// regexp_replace 剥 :tag 的二级比对与两级查价同源。
 //
 //	-- 1) model_mapping 目标值必须全部有价；期望 0 行（命中先甄别家族兜底
 //	--    误报，再补价或改 mapping）
@@ -350,7 +349,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 			multiplier = s.ResolveUserGroupRateMultiplier(ctx, user.ID, *apiKey.GroupID, apiKey.Group.RateMultiplier)
 		}
 	}
-	// token 倍率叠加高峰因子（token 计费含图片 token，图片按次倍率不受影响）。
+	// token 倍率叠加高峰因子；独立生图倍率和图片按次倍率不受影响。
 	// 高峰因子按请求级 PricingAt 现算（与利润门 D 同源同刻，跨峰谷请求不中途
 	// 变价）；未装配 PricingAt 的路径回退记录时刻，保持既有行为。不并入上面的
 	// Resolve，以免污染 user:group 倍率缓存。
@@ -646,8 +645,8 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 			((result.ImageCount > 0 || tokens.ImageOutputTokens > 0) && apiKey.Group != nil && apiKey.Group.ImageRateIndependent && imageMultiplier > multiplier))
 	if appliedVideoRate {
 		usageLog.RateMultiplier = videoMultiplier
-	} else if appliedImageRate {
-		usageLog.RateMultiplier = imageMultiplier
+	} else if result.ImageCount > 0 {
+		usageLog.RateMultiplier = imageUsageRateMultiplier(apiKey, cost, multiplier, imageMultiplier)
 	} else {
 		usageLog.RateMultiplier = multiplier
 	}
@@ -840,26 +839,19 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 
 	if result != nil && result.ImageCount > 0 {
 		// 分组显式开启按张计费且来自图片端点时强制走图片计费；否则渠道 token 定价优先。
-		// 混合的 Responses/Chat/WS 请求即使产出了图片，也不能因开关丢失文本 token 费用；
-		// 但若上游无 token 返回（如命中通配 "*" token 卡），必须回退按张计费，防止免费出图。
+		// 混合的 Responses/Chat/WS 请求即使产出了图片，也不能因开关丢失文本 token 费用。
 		if imageCountBillingApplies(apiKey, result.ImageEndpoint) {
 			return s.calculateOpenAIImageCost(ctx, billingModel, apiKey, result, imageMultiplier), nil
 		}
-		resolved := s.resolveOpenAIChannelPricing(ctx, billingModel, apiKey)
-		if resolved == nil || resolved.Mode != BillingModeToken || usageTokensZero(tokens) {
+		if resolved := s.resolveOpenAIChannelPricing(ctx, billingModel, apiKey); resolved == nil || resolved.Mode != BillingModeToken {
 			return s.calculateOpenAIImageCost(ctx, billingModel, apiKey, result, imageMultiplier), nil
 		}
 	}
 
 	// Token path (optional search surcharge is additive — never replaces token cost).
-	// 若 Seedance 视频走 token 结算且分组开启了独立视频倍率，或生图请求（含混合端点/token 模式生图）
-	// 开启了更高的独立生图倍率，必须套用对应的独立媒体倍率，防止被低文本倍率绕过击穿。
 	effectiveTokenRate := multiplier
 	if isSeedanceVideoUsageResult(result, billingModels) && apiKey != nil && apiKey.Group != nil && apiKey.Group.VideoRateIndependent {
 		effectiveTokenRate = videoMultiplier
-	} else if result != nil && (result.ImageCount > 0 || tokens.ImageOutputTokens > 0) &&
-		apiKey != nil && apiKey.Group != nil && apiKey.Group.ImageRateIndependent && imageMultiplier > effectiveTokenRate {
-		effectiveTokenRate = imageMultiplier
 	}
 
 	var tokenCost *CostBreakdown
@@ -889,6 +881,9 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 			}
 			lastErr = err
 		}
+	}
+	if result != nil && result.ImageCount > 0 {
+		applyIndependentImageTokenRate(apiKey, tokenCost, multiplier, imageMultiplier)
 	}
 	// Search surcharge is additive. Never let a zero/default search cost mask a
 	// real token-pricing failure for requests that attempted token billing.
@@ -1377,7 +1372,7 @@ func groupMediaPricingLooksIncomplete(group *Group) bool {
 		group.WebSearchPricePerCall != nil {
 		return false
 	}
-	return group.ImagePrice1K == nil && group.ImagePrice2K == nil && group.ImagePrice4K == nil &&
+	return group.ImagePrice1K == nil && group.ImagePrice2K == nil && group.ImagePrice4K == nil && group.ImagePrice8K == nil &&
 		group.VideoPrice480P == nil && group.VideoPrice720P == nil && group.VideoPrice1080P == nil
 }
 

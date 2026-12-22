@@ -1,29 +1,16 @@
 <template>
   <div class="account-status">
     <div class="account-status-summary">
-      <template v-if="isRateLimited || isOverloaded">
-        <span v-if="isRateLimited" class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
-        <span v-if="isOverloaded" class="badge text-xs badge-danger">{{ t('admin.accounts.status.overloaded') }}</span>
+      <template v-if="hasError || isRateLimited || isOverloaded">
         <span
           v-if="hasError"
           class="badge text-xs badge-danger"
           data-testid="account-status-error-badge"
         >{{ t('admin.accounts.status.error') }}</span>
+        <span v-if="isRateLimited" class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
+        <span v-if="isOverloaded" class="badge text-xs badge-danger">{{ t('admin.accounts.status.overloaded') }}</span>
         <button
           v-if="isTempUnschedulable"
-          type="button"
-          class="badge text-xs badge-warning cursor-pointer"
-          data-testid="account-status-temp-unsched-badge"
-          :title="t('admin.accounts.status.viewTempUnschedDetails')"
-          @click="handleTempUnschedClick"
-        >{{ t('admin.accounts.status.tempUnschedulable') }}</button>
-      </template>
-      <template v-else-if="hasError && isTempUnschedulable">
-        <span
-          class="badge text-xs badge-danger"
-          data-testid="account-status-error-badge"
-        >{{ t('admin.accounts.status.error') }}</span>
-        <button
           type="button"
           class="badge text-xs badge-warning cursor-pointer"
           data-testid="account-status-temp-unsched-badge"
@@ -218,11 +205,13 @@ const formatScopeName = (scope: string): string => {
     'claude-opus-4-6-thinking': 'COpus46T',
     'claude-opus-4-7': 'COpus47',
     'claude-opus-4-8': 'COpus48',
+    'claude-opus-5-6': 'COpus56',
     'claude-opus-5-5': 'COpus55',
     'claude-opus-5': 'COpus5',
     'claude-sonnet-4-6': 'CSon46',
     'claude-sonnet-4-5': 'CSon45',
     'claude-sonnet-4-5-thinking': 'CSon45T',
+    'claude-sonnet-5-6': 'CSon56',
     'claude-sonnet-5-5': 'CSon55',
     'claude-sonnet-5': 'CSon5',
     // Gemini 2.5 系列

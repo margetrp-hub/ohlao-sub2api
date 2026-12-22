@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChartColumn, ChartLine, ChartNoAxesCombined, Layers, Network, Shapes, X } from '@lucide/vue'
+import { ChartColumn, ChartLine, ChartNoAxesCombined, ChevronDown, Layers, Network, Shapes, X } from '@lucide/vue'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import {
   UiCraftCard,
@@ -97,6 +97,10 @@ function distributionTitle(item: DistributionItem) {
   }
   return parts.join(' · ')
 }
+const expandedId = ref<DistributionItem['id'] | null>(null)
+watch([distributionKind, modelSource, endpointSource, () => props.startDate, () => props.endDate, () => props.filters], () => {
+  expandedId.value = null
+}, { deep: true })
 const distribution = computed<DistributionItem[]>(() => {
   const metricKey = currentMetric.value === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   const items = distributionKind.value === 'model'
@@ -302,11 +306,37 @@ const barChartHeight = computed(() => {
   return Math.max(120, Math.min(200, Math.round((targetCanvasPx.value * 520) / width)))
 })
 const canvasCssVars = computed(() => {
-  const width = canvasWidth.value
-  const trendFont = width > 560 ? `${Math.max(6.8, (10.5 * 560) / width).toFixed(2)}px` : '10.5px'
-  const barFont = width > 520 ? `${Math.max(6.8, (10.5 * 520) / width).toFixed(2)}px` : '10.5px'
-  return { '--trend-axis-font': trendFont, '--bar-axis-font': barFont }
+  const fontSize = (viewBox: number) => `${Math.min(19, Math.max(6.8, 10.5 * viewBox / (canvasWidth.value || viewBox))).toFixed(2)}px`
+  return { '--trend-axis-font': fontSize(560), '--bar-axis-font': fontSize(520) }
 })
+
+// Keep the chart's data, native SVG titles and table intact. Only thin axis text.
+watch([canvasRef, canvasWidth, trendLabels, chartMode, tokenTrend], () => {
+  const canvas = canvasRef.value
+  if (!canvas) return
+  const ticks = canvas.querySelectorAll<SVGTextElement>(
+    '.ui-mbar-vsvg > g > text.ui-viz-axis[text-anchor="middle"], .ui-trend-svg > text.ui-viz-axis[text-anchor="middle"]',
+  )
+  if (!ticks.length) return
+  // Measure in SVG units, then write once. The first and last labels face inward,
+  // so they require more room than a pair of centered labels.
+  const bounds = Array.from(ticks, (tick, index) => {
+    const x = Number(tick.getAttribute('x'))
+    const width = tick.getComputedTextLength?.() ?? 0
+    const anchor = ticks.length === 1 ? 'middle' : index === 0 ? 'start' : index === ticks.length - 1 ? 'end' : 'middle'
+    const left = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2
+    return { left, right: left + width, anchor }
+  })
+  let visible: number[] = []
+  for (let count = ticks.length; count >= 1; count--) {
+    visible = Array.from({ length: count }, (_, i) => Math.round(i * (ticks.length - 1) / Math.max(1, count - 1)))
+    if (count <= 2 || visible.every((i, j) => j === 0 || bounds[i].left >= bounds[visible[j - 1]].right + 6)) break
+  }
+  ticks.forEach((tick, index) => {
+    tick.style.visibility = visible.includes(index) ? '' : 'hidden'
+    tick.style.textAnchor = bounds[index].anchor
+  })
+}, { flush: 'post' })
 
 let disposed = false
 onBeforeUnmount(() => { disposed = true; breakdownSequence++; disconnectCanvasObserver() })
@@ -416,15 +446,23 @@ function inspectUser(id: number) { breakdownOpen.value = false; emit('userClick'
           </div>
           <div class="distribution-list" tabindex="0" aria-label="分布排行">
             <div v-for="(item, index) in distribution" :key="`${distributionKind}-${item.id}`" class="distribution-row" :style="{ '--row-color': distributionRowColor(index) }">
-              <div class="distribution-row-copy">
-                <span class="distribution-dot" aria-hidden="true" />
-                <span class="distribution-rank">{{ String(index + 1).padStart(2, '0') }}</span>
-                <button v-if="admin" type="button" class="distribution-label" :title="item.label" @click="openBreakdown(item)">{{ item.label }}</button>
-                <span v-else class="distribution-label" :title="item.label">{{ item.label }}</span>
-                <span class="distribution-amount" :title="distributionTitle(item)">{{ currentMetric === 'actual_cost' ? money(item.value) : compactNumber(item.value ?? NaN) }}</span>
-                <span class="distribution-share">{{ (item.share * 100).toFixed(1) }}%</span>
+              <button type="button" class="distribution-toggle" :aria-expanded="expandedId === item.id"
+                @click="expandedId = expandedId === item.id ? null : item.id">
+                <span class="distribution-row-copy">
+                  <span class="distribution-dot" aria-hidden="true" />
+                  <span class="distribution-rank">{{ String(index + 1).padStart(2, '0') }}</span>
+                  <span class="distribution-label" :title="item.label">{{ item.label }}</span>
+                  <span class="distribution-amount" :title="distributionTitle(item)">{{ currentMetric === 'actual_cost' ? money(item.value) : compactNumber(item.value ?? NaN) }}</span>
+                  <span class="distribution-share">{{ (item.share * 100).toFixed(1) }}%</span>
+                  <ChevronDown :size="14" aria-hidden="true" />
+                </span>
+                <span class="distribution-rail" aria-hidden="true"><span :style="{ width: `${item.share * 100}%` }" /></span>
+              </button>
+              <div v-if="expandedId === item.id" class="distribution-details">
+                <strong>{{ item.label }}</strong>
+                <span>{{ distributionTitle(item) }}</span>
+                <button v-if="admin" type="button" @click="openBreakdown(item)">查看用户明细</button>
               </div>
-              <div class="distribution-rail" aria-hidden="true"><span :style="{ width: `${item.share * 100}%` }" /></div>
             </div>
           </div>
         </div>
@@ -436,7 +474,17 @@ function inspectUser(id: number) { breakdownOpen.value = false; emit('userClick'
 
 <style scoped>
 .chart-legend .legend-rate{background:var(--usage-rate-color,#b53e65);width:12px;height:2px;border-radius:1px}.dark .chart-legend .legend-rate{background:var(--usage-rate-color,#f3a6b6)}
-.pearl-usage-charts{--token-input:#2c745c;--token-output:#7c5b9f;--token-cache:#267582;--token-creation:#ad7738;--usage-rate-color:#b53e65;--analytics-footer-height:32px;container:usage-charts / inline-size;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;padding:12px 24px 10px;min-width:0;color:var(--text)}.dark .pearl-usage-charts{--token-input:#9adabd;--token-output:#d0b8ee;--token-cache:#91dce4;--token-creation:#ecc38e;--usage-rate-color:#f3a6b6}.usage-craft-panel{min-width:0}.usage-craft-panel :deep(.analytics-carousel){padding:12px 16px 4px;border:0;border-radius:inherit;background:transparent;box-shadow:none}.chart-modes{display:flex;align-items:center;gap:2px;padding:2px;background:var(--surface-soft);border:1px solid var(--border);border-radius:8px;box-shadow:inset 0 1px 2px color-mix(in srgb,var(--accent) 4%,transparent)}.chart-modes button{display:grid;place-items:center;width:28px;height:25px;background:none;border:0;border-radius:5px;color:var(--muted);padding:0;font-size:12.5px}.chart-modes button[aria-pressed=true]{background:var(--surface);color:var(--accent);box-shadow:inset 0 1px 0 var(--glass-highlight),0 1px 4px color-mix(in srgb,var(--accent) 8%,transparent)}.metric-modes button{width:auto;padding-inline:8px}.chart-legend{display:flex;align-items:center;flex:none;flex-wrap:wrap;min-height:26px;gap:4px 12px;font-size:10.8px;color:var(--muted)}.chart-legend>span{display:flex;align-items:center;gap:5px;white-space:nowrap}.chart-legend i{height:5px;width:5px;border-radius:50%;background:var(--token-input)}.chart-legend .legend-output{background:var(--token-output)}.chart-legend .legend-creation{background:var(--token-creation)}.chart-legend .legend-cache{background:var(--token-cache)}.analytics-canvas{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-bottom:4px}.analytics-canvas :deep(.ui-trend),.analytics-canvas :deep(.ui-mbar){width:100%;max-height:100%}.analytics-canvas :deep(.ui-trend-svg),.analytics-canvas :deep(.ui-mbar-vsvg){display:block;width:100%;height:auto;max-height:100%;overflow:visible}.analytics-canvas :deep(.ui-viz-grid){vector-effect:non-scaling-stroke}.analytics-canvas :deep(.ui-trend-svg .ui-viz-axis){font-size:var(--trend-axis-font,10.5px)}.analytics-canvas :deep(.ui-mbar-vsvg .ui-viz-axis){font-size:var(--bar-axis-font,10.5px)}.analytics-canvas :deep(.ui-trend-svg>.ui-viz-axis:first-of-type:not(:last-of-type)){text-anchor:start}.analytics-canvas :deep(.ui-trend-svg>.ui-viz-axis:last-of-type:not(:first-of-type)){text-anchor:end}.analytics-empty{min-height:160px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:var(--muted);font-size:12px}.analytics-empty>svg{opacity:.65}.analytics-empty strong{font-size:12.5px;font-weight:500;color:var(--text)}.analytics-empty>span{font-size:12.5px}.analytics-empty button{padding:6px 11px;border:1px solid var(--border);border-radius:7px;color:var(--text);background:var(--surface)}.analytics-loading{display:grid;gap:19px;padding:22px 4px}.analytics-loading span{height:18px;border-radius:5px;background:var(--surface-soft);animation:usage-shimmer 1.1s ease-in-out infinite alternate}.analytics-loading span:nth-child(2){width:80%}.analytics-loading span:nth-child(3){width:90%}.distribution-source{display:flex;align-items:center;gap:4px;height:30px;margin-bottom:5px;font-size:12.5px;color:var(--muted)}.distribution-source button{padding:4px 8px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:12.5px;white-space:nowrap}.distribution-source button[aria-pressed=true]{color:var(--accent);background:var(--accent-soft)}.distribution-stage{display:flex;align-items:center;gap:14px;height:var(--analytics-content-height,224px);min-width:0}.distribution-stage.with-source{height:calc(var(--analytics-content-height,224px) - 34px)}.distribution-ring-pane{flex:none;display:flex;align-items:center;justify-content:center}.distribution-ring-pane :deep(.ui-kring){gap:0}.distribution-ring-pane :deep(.ui-kring-visual){width:136px;height:136px}.distribution-ring-pane :deep(.ui-kring-center){padding:16px 14px;gap:2px}.distribution-ring-pane :deep(.ui-kring-center>span:first-of-type){display:block;font-size:9.5px!important;line-height:1.25;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.distribution-ring-pane :deep(.ui-kring-center-val){font-size:.94rem;line-height:1.2;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:0}.distribution-ring-pane :deep(.ui-kring-center>span:last-of-type:not(:first-of-type)){display:block;font-size:10px!important;line-height:1.2;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:0!important}.distribution-ring-pane :deep(.ui-kring-legend){display:none}.distribution-list{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;gap:9px;padding:4px 2px;overflow:auto;scrollbar-width:thin}.distribution-row{min-width:0}.distribution-row-copy{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.4;min-width:0}.distribution-dot{width:6px;height:6px;border-radius:999px;flex:none;background:var(--row-color,var(--accent))}.distribution-rank{color:var(--muted);font-family:var(--font-mono,monospace);font-size:11px;min-width:16px;font-variant-numeric:tabular-nums}.distribution-label{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:left;padding:0;border:0;background:none;color:var(--text);font:inherit}.distribution-label:is(button){color:var(--accent);cursor:pointer}.distribution-amount{font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}.distribution-share{min-width:40px;text-align:right;color:var(--muted);font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums;font-size:11.5px}.distribution-rail{height:2px;margin:4px 0 0 29px;background:color-mix(in srgb,var(--border) 68%,transparent);border-radius:999px;overflow:hidden}.distribution-rail>span{display:block;height:100%;border-radius:inherit;background:var(--row-color,var(--accent));opacity:.85;transition:width .32s cubic-bezier(.22,1,.36,1)}.analytics-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.pearl-usage-charts{--token-input:#2c745c;--token-output:#7c5b9f;--token-cache:#267582;--token-creation:#ad7738;--usage-rate-color:#b53e65;--analytics-footer-height:32px;container:usage-charts / inline-size;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:12px 24px 10px;min-width:0;color:var(--text)}.dark .pearl-usage-charts{--token-input:#9adabd;--token-output:#d0b8ee;--token-cache:#91dce4;--token-creation:#ecc38e;--usage-rate-color:#f3a6b6}.usage-craft-panel{min-width:0}.usage-craft-panel :deep(.analytics-carousel){padding:12px 16px 4px;border:0;border-radius:inherit;background:transparent;box-shadow:none}.chart-modes{display:flex;align-items:center;gap:2px;padding:2px;background:var(--surface-soft);border:1px solid var(--border);border-radius:8px;box-shadow:inset 0 1px 2px color-mix(in srgb,var(--accent) 4%,transparent)}.chart-modes button{display:grid;place-items:center;width:28px;height:25px;background:none;border:0;border-radius:5px;color:var(--muted);padding:0;font-size:12.5px}.chart-modes button[aria-pressed=true]{background:var(--surface);color:var(--accent);box-shadow:inset 0 1px 0 var(--glass-highlight),0 1px 4px color-mix(in srgb,var(--accent) 8%,transparent)}.metric-modes button{width:auto;padding-inline:8px}.chart-legend{display:flex;align-items:center;flex:none;flex-wrap:wrap;min-height:26px;gap:4px 12px;font-size:10.8px;color:var(--muted)}.chart-legend>span{display:flex;align-items:center;gap:5px;white-space:nowrap}.chart-legend i{height:5px;width:5px;border-radius:50%;background:var(--token-input)}.chart-legend .legend-output{background:var(--token-output)}.chart-legend .legend-creation{background:var(--token-creation)}.chart-legend .legend-cache{background:var(--token-cache)}.analytics-canvas{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;padding-bottom:4px}.analytics-canvas :deep(.ui-trend),.analytics-canvas :deep(.ui-mbar){width:100%;max-height:100%}.analytics-canvas :deep(.ui-trend-svg),.analytics-canvas :deep(.ui-mbar-vsvg){display:block;width:100%;height:auto;max-height:100%;overflow:visible}.analytics-canvas :deep(.ui-viz-grid){vector-effect:non-scaling-stroke}.analytics-canvas :deep(.ui-trend-svg .ui-viz-axis){font-size:var(--trend-axis-font,10.5px)}.analytics-canvas :deep(.ui-mbar-vsvg .ui-viz-axis){font-size:var(--bar-axis-font,10.5px)}.analytics-canvas :deep(.ui-trend-svg>.ui-viz-axis:first-of-type:not(:last-of-type)){text-anchor:start}.analytics-canvas :deep(.ui-trend-svg>.ui-viz-axis:last-of-type:not(:first-of-type)){text-anchor:end}.analytics-empty{min-height:160px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:var(--muted);font-size:12px}.analytics-empty>svg{opacity:.65}.analytics-empty strong{font-size:12.5px;font-weight:500;color:var(--text)}.analytics-empty>span{font-size:12.5px}.analytics-empty button{padding:6px 11px;border:1px solid var(--border);border-radius:7px;color:var(--text);background:var(--surface)}.analytics-loading{display:grid;gap:19px;padding:22px 4px}.analytics-loading span{height:18px;border-radius:5px;background:var(--surface-soft);animation:usage-shimmer 1.1s ease-in-out infinite alternate}.analytics-loading span:nth-child(2){width:80%}.analytics-loading span:nth-child(3){width:90%}.distribution-source{display:flex;align-items:center;gap:4px;height:30px;margin-bottom:5px;font-size:12.5px;color:var(--muted)}.distribution-source button{padding:4px 8px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:12.5px;white-space:nowrap}.distribution-source button[aria-pressed=true]{color:var(--accent);background:var(--accent-soft)}.distribution-stage{display:flex;align-items:center;gap:14px;height:var(--analytics-content-height,224px);min-width:0}.distribution-stage.with-source{height:calc(var(--analytics-content-height,224px) - 34px)}.distribution-ring-pane{flex:none;display:flex;align-items:center;justify-content:center}.distribution-ring-pane :deep(.ui-kring){gap:0}.distribution-ring-pane :deep(.ui-kring-visual){width:136px;height:136px}.distribution-ring-pane :deep(.ui-kring-center){padding:16px 14px;gap:2px}.distribution-ring-pane :deep(.ui-kring-center>span:first-of-type){display:block;font-size:9.5px!important;line-height:1.25;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.distribution-ring-pane :deep(.ui-kring-center-val){font-size:.94rem;line-height:1.2;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:0}.distribution-ring-pane :deep(.ui-kring-center>span:last-of-type:not(:first-of-type)){display:block;font-size:10px!important;line-height:1.2;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:0!important}.distribution-ring-pane :deep(.ui-kring-legend){display:none}.distribution-list{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;gap:0;padding:4px 2px;overflow:auto;scrollbar-width:thin}.distribution-row{min-width:0}.distribution-row-copy{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.4;min-width:0}.distribution-dot{width:6px;height:6px;border-radius:999px;flex:none;background:var(--row-color,var(--accent))}.distribution-rank{color:var(--muted);font-family:var(--font-mono,monospace);font-size:11px;min-width:16px;font-variant-numeric:tabular-nums}.distribution-label{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:left;padding:0;border:0;background:none;color:var(--text);font:inherit}
+.distribution-toggle{display:block;width:100%;min-height:36px;padding:6px 4px;border:0;border-radius:6px;color:var(--text);background:none;cursor:pointer}
+.distribution-toggle:hover,.distribution-toggle[aria-expanded=true]{background:var(--surface-soft)}
+.distribution-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.distribution-toggle svg{flex:none;color:var(--muted)}
+.distribution-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.distribution-details{display:grid;gap:4px;padding:6px 10px 10px;overflow-wrap:anywhere;font-size:12px;color:var(--muted);background:var(--surface-soft)}
+.distribution-details strong{color:var(--text)}
+.distribution-details button{justify-self:start;min-height:32px;color:var(--accent)}
+@media(pointer:coarse){.distribution-toggle{min-height:44px}}
+.distribution-amount{font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}.distribution-share{min-width:40px;text-align:right;color:var(--muted);font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums;font-size:11.5px}.distribution-rail{display:block;height:2px;margin:4px 0 0 29px;background:color-mix(in srgb,var(--border) 68%,transparent);border-radius:999px;overflow:hidden}.distribution-rail>span{display:block;height:100%;border-radius:inherit;background:var(--row-color,var(--accent));opacity:.85;transition:width .32s cubic-bezier(.22,1,.36,1)}.analytics-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 @keyframes usage-shimmer{to{opacity:.4}}
 .trend-column :deep(.carousel-slide){display:flex;flex-direction:column}
 .chart-legend-series{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;min-width:0}.chart-legend-series>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.chart-legend .trend-cache-rate{margin-left:auto;gap:5px;font-size:12.5px}.trend-cache-rate b{color:var(--token-cache);font-weight:560;font-family:var(--font-mono,monospace);font-variant-numeric:tabular-nums}.cache-rate-calculation{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

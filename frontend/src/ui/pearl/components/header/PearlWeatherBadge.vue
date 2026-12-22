@@ -458,6 +458,11 @@ onBeforeUnmount(() => {
   display: none;
 }
 
+@container pearl-content (max-width: 740px) {
+  .pearl-weather-pill { padding: 0 8px; gap: 4px; }
+  .pearl-weather-label { display: none; }
+}
+
 .pearl-weather-pill.is-sunny,
 .pearl-weather-pill.is-breeze {
   border-color: color-mix(in srgb, #16a34a 30%, var(--border));

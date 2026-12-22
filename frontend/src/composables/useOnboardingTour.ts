@@ -572,6 +572,8 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
     if (!options.autoStart || hasSeen()) return
     autoStartTimer = setTimeout(() => {
+      // The automatic admin tour targets desktop navigation, not the mobile drawer.
+      if (window.matchMedia?.('(max-width: 1023px)').matches) return
       void startTour()
     }, TIMING.AUTO_START_DELAY_MS)
   })

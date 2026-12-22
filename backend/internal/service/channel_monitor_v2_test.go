@@ -147,6 +147,33 @@ func TestParseChannelMonitorV2GroupBy(t *testing.T) {
 	require.ErrorIs(t, err, ErrChannelMonitorV2InvalidGroupBy)
 }
 
+func TestChannelMonitorV2MatrixIdleExcludesHiddenSamplesAndIncompleteBuckets(t *testing.T) {
+	start := time.Date(2026, time.September, 9, 0, 0, 0, 0, time.UTC)
+	at := func(n int) time.Time { return start.Add(time.Duration(n) * time.Minute) }
+	for _, admin := range []bool{false, true} {
+		matrix := &ChannelMonitorV2Matrix{
+			Coverage: ChannelMonitorV2Coverage{RequestedStart: start, RequestedEnd: at(25), BucketSeconds: 300, CoverageStart: at(1), DataThrough: at(24)},
+			Items: []ChannelMonitorV2MatrixRow{{Buckets: []ChannelMonitorV2TrendPoint{
+				{BucketStart: at(5), Metrics: ChannelMonitorV2Metric{RequestCount: 1}, Health: ChannelMonitorV2Health{MinimumSample: 20}},
+				{BucketStart: at(10), Metrics: ChannelMonitorV2Metric{RequestCount: 25, ErrorRate: 1}, Health: ChannelMonitorV2Health{MinimumSample: 20, Overall: "critical"}},
+			}}, {}},
+		}
+		repo := &channelMonitorV2RepoStub{config: ChannelMonitorV2Config{Enabled: true}, matrix: matrix}
+		got, err := NewChannelMonitorV2Service(repo).Matrix(t.Context(), ChannelMonitorV2Filter{}, ChannelMonitorV2GroupByPlatform, admin)
+		require.NoError(t, err)
+		require.Equal(t, []time.Time{at(15)}, got.Items[0].IdleBucketStarts)
+		require.Equal(t, []time.Time{at(5), at(10), at(15)}, got.Items[1].IdleBucketStarts)
+		require.Empty(t, got.Items[1].Buckets)
+		if admin {
+			require.Len(t, got.Items[0].Buckets, 2)
+		} else {
+			require.Len(t, got.Items[0].Buckets, 1)
+			require.Zero(t, got.Items[0].Buckets[0].Metrics.RequestCount)
+			require.Equal(t, "critical", got.Items[0].Buckets[0].Health.Overall)
+		}
+	}
+}
+
 func TestChannelMonitorV2MatrixForwardsGroupingAndAdminScope(t *testing.T) {
 	want := &ChannelMonitorV2Matrix{GroupBy: ChannelMonitorV2GroupByPlatformModel}
 	repo := &channelMonitorV2RepoStub{config: ChannelMonitorV2Config{Enabled: true}, matrix: want}

@@ -168,6 +168,8 @@ export interface MonitorMatrixRow {
   metrics: MonitorMetric
   health: MonitorHealth
   buckets: MonitorMatrixBucket[]
+  /** Complete, empty intervals identified before public volume redaction. */
+  idle_bucket_starts?: string[]
 }
 
 export interface MonitorMatrixResponse {

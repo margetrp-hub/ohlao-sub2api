@@ -15,7 +15,7 @@
 
 **Production-ready AI API gateway & commercial operations platform for Claude Code, Codex CLI, Gemini CLI, Grok, and DeepSeek.**
 
-Maintained fork currently rebased through upstream **[Wei-Shaw/sub2api (`v0.2.29`)](https://github.com/Wei-Shaw/sub2api)**. This repository adds commercial multi-tenant subsites, enterprise teams, 3-party support and invoice workflows, and the **OHLao Craft UI** design system.
+Maintained fork currently merged through upstream **[Wei-Shaw/sub2api (`v0.2.32`)](https://github.com/Wei-Shaw/sub2api)**. This repository adds commercial multi-tenant subsites, enterprise teams, 3-party support and invoice workflows, and the **OHLao Craft UI** design system.
 
 English | [简体中文](README_CN.md) | [Changelog](CHANGELOG.md) | [Deploy Guide](deploy/README.md) | [Security Policy](.github/SECURITY.md)
 
@@ -85,5 +85,5 @@ CGO_ENABLED=0 go build -tags embed -trimpath -o ../sub2api ./cmd/server
 
 ## Acknowledgments & License
 
-- Built upon upstream **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** (`v0.2.29`), retaining upstream commit history prior to customization.
+- Built upon upstream **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** (`v0.2.32`), retaining upstream commit history prior to customization.
 - Distributed under the **[GNU Lesser General Public License v3.0 (LGPL-3.0)](LICENSE)**.

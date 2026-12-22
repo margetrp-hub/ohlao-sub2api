@@ -300,6 +300,31 @@ describe('channel cards show observed health without cosmetic green defaults', (
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
+  it('shows confirmed idle intervals in green without changing real failures or hidden samples', async () => {
+    const row = rows()[0]
+    row.idle_bucket_starts = ['2026-09-08T23:50:00Z', '2026-09-09T00:10:00Z']
+    api.getMatrix.mockResolvedValue({ coverage, items: [row] })
+    const wrapper = await setup()
+    const cells = wrapper.findAll('.timeline-cell')
+    expect(cells.at(-6)!.get('.timeline-bar').classes()).toContain('health-healthy')
+    expect(cells.at(-6)!.attributes('title')).toContain('channelMonitorV2.history.idle')
+    expect(cells.at(-6)!.attributes('title')).not.toContain('%')
+    expect(cells.at(-5)!.get('.timeline-bar').classes()).toContain('health-unknown')
+    expect(cells.at(-2)!.get('.timeline-bar').classes()).toContain('health-critical')
+    expect(wrapper.get('.monitor-value-healthy').text()).toBe('97.0%')
+  })
+
+  it('renders a sparse idle-only row without inventing a rate or completing a partial bucket', async () => {
+    const row = { ...rows()[0], buckets: [], metrics: { ...metrics(), success_rate: 0 }, health: health('unknown'), idle_bucket_starts: ['2026-09-09T00:10:00Z'] }
+    api.getMatrix.mockResolvedValue({ coverage: { ...coverage, requested_start: '2026-09-09T00:10:00Z', data_through: '2026-09-09T00:17:00Z' }, items: [row] })
+    const wrapper = await setup()
+    const bars = wrapper.findAll('.timeline-bar')
+    expect(bars).toHaveLength(2)
+    expect(bars[0].classes()).toContain('health-healthy')
+    expect(bars[1].classes()).toContain('health-unknown')
+    expect(wrapper.get('.monitor-value-unknown').text()).toBe('-')
+  })
+
   it('does not report 100% success for a row with no observations', async () => {
     api.getMatrix.mockResolvedValue({ coverage, items: [{ ...rows()[0], metrics: { ...metrics(), success_rate: 0 }, health: health('unknown'), buckets: [] }] })
     const wrapper = await setup()

@@ -1,13 +1,13 @@
 <template>
   <div class="pearl-pagination">
     <div class="pearl-page-layout">
-      <p class="pearl-page-summary"><strong>{{ fromItem.toLocaleString() }}–{{ toItem.toLocaleString() }}</strong><span>/ {{ total.toLocaleString() }} {{ t('pagination.results') }}</span></p>
+      <p class="pearl-page-summary"><strong>{{ fromItem.toLocaleString() }}–{{ toItem.toLocaleString() }}</strong><span>{{ t(totalIsLowerBound ? 'pagination.ofAtLeast' : 'pagination.of') }} {{ total.toLocaleString() }} {{ t('pagination.results') }}</span></p>
       <div class="pearl-page-controls">
         <label v-if="showPageSizeSelector" class="pearl-page-size"><span>{{ t('pagination.perPage') }}</span><span class="pearl-page-size-field"><select :value="pageSize" :aria-label="t('pagination.perPage')" @change="handlePageSizeChange(($event.target as HTMLSelectElement).value)"><option v-for="option in pageSizeSelectOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select><ChevronDown :size="12" aria-hidden="true" /></span></label>
         <nav class="pearl-page-navigation" aria-label="Pagination">
           <button type="button" :disabled="page <= 1" :aria-label="t('pagination.previous')" @click="goToPage(page - 1)"><ChevronLeft :size="15" /></button>
           <div class="pearl-page-numbers"><button v-for="(pageNum,index) in visiblePages" :key="`${pageNum}-${index}`" type="button" :disabled="typeof pageNum !== 'number'" :data-ellipsis="typeof pageNum !== 'number' || undefined" :aria-label="typeof pageNum === 'number' ? t('pagination.goToPage', { page:pageNum }) : undefined" :aria-current="pageNum === page ? 'page' : undefined" @click="typeof pageNum === 'number' && goToPage(pageNum)">{{ pageNum }}</button></div>
-          <span class="pearl-page-current">{{ page }} <span>/ {{ totalPages }}</span></span>
+          <span class="pearl-page-current">{{ t(totalIsLowerBound ? 'pagination.pageOfAtLeast' : 'pagination.pageOf', { page, total: totalPages }) }}</span>
           <button type="button" :disabled="page >= totalPages || total === 0" :aria-label="t('pagination.next')" @click="goToPage(page + 1)"><ChevronRight :size="15" /></button>
         </nav>
         <form v-if="showJump" class="pearl-page-jump" @submit.prevent="submitJump"><label><span>{{ t('pagination.jumpTo') }}</span><input v-model="jumpPage" type="number" min="1" :max="totalPages" :aria-label="t('pagination.jumpTo')" :placeholder="t('pagination.jumpPlaceholder')" @keyup.enter="submitJump" /></label><button type="button" :aria-label="t('pagination.jumpAction')" @click="submitJump">{{ t('pagination.jumpAction') }}</button></form>
@@ -27,6 +27,7 @@ const { t } = useI18n()
 
 interface Props {
   total: number
+  totalIsLowerBound?: boolean
   page: number
   pageSize: number
   pageSizeOptions?: number[]

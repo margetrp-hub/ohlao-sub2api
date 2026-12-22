@@ -9,7 +9,7 @@
           {{ labels[0] }} — {{ labels[labels.length - 1] }}
         </span>
       </div>
-      <div class="payment-trend-stage min-h-[248px] flex flex-col justify-center">
+      <div ref="stage" :style="{ '--payment-axis-font': axisFont }" class="payment-trend-stage min-h-[248px] flex flex-col justify-center">
         <div v-if="loading" class="flex h-60 items-center justify-center">
           <LoadingSpinner size="md" />
         </div>
@@ -17,7 +17,7 @@
           v-else-if="series.length"
           :labels="labels"
           :series="series"
-          :height="232"
+          :height="height"
           curve="smooth"
           :aria-label="t('payment.admin.dailyRevenue')"
         />
@@ -33,7 +33,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { UiCraftCard, UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -41,6 +42,11 @@ import type { DailyPaymentStats } from '@/types/payment'
 
 const { t } = useI18n()
 
+const stage = ref<HTMLElement | null>(null)
+const { width } = useElementSize(stage)
+// The chart's viewBox is 560 units wide. Match its aspect ratio to the stage.
+const height = computed(() => Math.min(300, Math.round(224 * 560 / (width.value || 560))))
+const axisFont = computed(() => `${11 * 560 / Math.max(330, width.value || 560)}px`)
 const props = defineProps<{
   data: DailyPaymentStats[]
   loading?: boolean
@@ -78,6 +84,10 @@ const series = computed<TrendSeries[]>(() => {
 
 <style scoped>
 .payment-trend-stage :deep(.ui-trend-svg) {
-  max-height: 250px;
+  width: 100%;
+  height: auto;
+}
+.payment-trend-stage :deep(.ui-viz-axis) {
+  font-size: var(--payment-axis-font);
 }
 </style>

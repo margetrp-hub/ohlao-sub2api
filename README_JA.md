@@ -13,7 +13,7 @@
 
 **Claude Code、Codex CLI、Gemini CLI、Grok、DeepSeek 向けの本番対応 AI API ゲートウェイおよび商用運用プラットフォーム。**
 
-本リポジトリはアップストリーム **[Wei-Shaw/sub2api (`v0.2.29`)](https://github.com/Wei-Shaw/sub2api)** をベースにした保守フォークです。マルチテナント分站（リセラー）機能、エンタープライズチーム、三者間サポートチケット・請求書フロー、および **OHLao Craft UI** デザインシステムを追加しています。
+本リポジトリはアップストリーム **[Wei-Shaw/sub2api (`v0.2.32`)](https://github.com/Wei-Shaw/sub2api)** をベースにした保守フォークです。マルチテナント分站（リセラー）機能、エンタープライズチーム、三者間サポートチケット・請求書フロー、および **OHLao Craft UI** デザインシステムを追加しています。
 
 [English](README.md) | [简体中文](README_CN.md) | 日本語 | [Changelog](CHANGELOG.md) | [Deploy Guide](deploy/README.md) | [Security Policy](.github/SECURITY.md)
 
@@ -70,5 +70,5 @@ CGO_ENABLED=0 go build -tags embed -trimpath -o ../sub2api ./cmd/server
 
 ## 謝辞とライセンス
 
-- アップストリーム **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** (`v0.2.29`) に基づいて構築されています。
+- アップストリーム **[`Wei-Shaw/sub2api`](https://github.com/Wei-Shaw/sub2api)** (`v0.2.32`) に基づいて構築されています。
 - **[GNU Lesser General Public License v3.0 (LGPL-3.0)](LICENSE)** の下で配布されています。

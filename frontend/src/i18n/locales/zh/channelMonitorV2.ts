@@ -6,8 +6,9 @@ export default {
     cardView: '卡片视图',
     matrixView: '详细视图',
     history: {
+      idle: '无异常记录',
       status: { healthy: '高成功率', warning: '部分失败', critical: '失败较多', unknown: '待评估' },
-      explanation: '卡片与时间条按筛选后成功率着色：绿 > {warning}，黄 > {critical} 且 ≤ {warning}，红 ≤ {critical}。筛选依据监控配置中排除的错误类别；灰色表示无法计算。时间条随新数据播放一次后固定。',
+      explanation: '已完整统计且没有请求的时段也显示绿色，不计入成功率。卡片与时间条按筛选后成功率着色：绿 > {warning}，黄 > {critical} 且 ≤ {warning}，红 ≤ {critical}。筛选依据监控配置中排除的错误类别；灰色表示无法计算。时间条随新数据播放一次后固定。',
       availabilityUnverified: '这是历史统计，当前可用性未检测；具体模型能否调用还受账号调度、权限与上游状态影响。',
       window: '历史表现 · 近 {range}',
       timeline: '筛选后的历史结果',

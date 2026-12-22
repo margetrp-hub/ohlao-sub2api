@@ -15,7 +15,7 @@
      children, collapsing inline-size chart containers to their padding width. */
   align-items: stretch;
 }
-:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account, .pearl-payment-main, .pearl-payment-checkout) > :last-child {
+:root[data-ui-theme='pearl'] :is(.workspace-primary, .pearl-payment-main, .pearl-payment-checkout) > :last-child {
   flex: 1 0 auto;
 }
 /* 个人中心左栏与模型广场比价栏保持 sticky 随视口顺滑跟随，不强制拉伸产生大片留白 */
@@ -59,6 +59,7 @@
   :root[data-ui-theme='pearl'] :is(.pearl-payment-main, .pearl-payment-checkout) > :last-child { flex: none; }
 }
 @container pearl-account-page (max-width: 660px) {
+  :root[data-ui-theme='pearl'] .pearl-profile-main-identity { position: static; }
   :root[data-ui-theme='pearl'] :is(.pearl-profile-main-identity, .pearl-profile-settings) > :last-child { flex: none; }
   :root[data-ui-theme='pearl'] .pearl-redeem-history-body > .empty-state { flex: none; }
 }

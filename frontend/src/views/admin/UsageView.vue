@@ -112,7 +112,15 @@
             @userClick="handleUserClick"
             @ipGeoBatchFailed="handleIpGeoBatchFailed"
           />
-          <Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
+          <Pagination
+            v-if="pagination.total > 0"
+            :page="pagination.page"
+            :total="pagination.total"
+            :total-is-lower-bound="pagination.totalIsLowerBound"
+            :page-size="pagination.page_size"
+            @update:page="handlePageChange"
+            @update:pageSize="handlePageSizeChange"
+          />
         </div>
         <div v-show="activeTab === 'errors'" class="overflow-hidden rounded-b-2xl">
           <OpsErrorLogTable
@@ -285,7 +293,7 @@ const startDate = ref(defaultRange.start); const endDate = ref(defaultRange.end)
 const datePreset = ref<string | null>(LAST_24_HOURS_PRESET)
 const exactWindow = ref<ExactTimeWindow | null>(defaultRange.window)
 const filters = ref<AdminUsageQueryParams>({ user_id: undefined, model: undefined, group_id: undefined, request_type: undefined, native_compaction_v2: null, billing_type: null, start_date: startDate.value, end_date: endDate.value, start_time: exactWindow.value?.start_time, end_time: exactWindow.value?.end_time })
-const pagination = reactive({ page: 1, page_size: getPersistedPageSize(), total: 0 })
+const pagination = reactive({ page: 1, page_size: getPersistedPageSize(), total: 0, totalIsLowerBound: false })
 const sortState = reactive({
   sort_by: 'created_at',
   sort_order: 'desc' as 'asc' | 'desc'
@@ -416,10 +424,11 @@ const buildUsageListParams = (
 }
 
 const hydrateLogsFromSnapshot = (scope: string): boolean => {
-  const cached = readSessionSnapshot<{ items: AdminUsageLog[]; total: number }>('admin:usage:logs', scope)
+  const cached = readSessionSnapshot<{ items: AdminUsageLog[]; total: number; totalIsLowerBound?: boolean }>('admin:usage:logs', scope)
   if (!cached) return false
   usageLogs.value = cached.items
   pagination.total = cached.total
+  pagination.totalIsLowerBound = cached.totalIsLowerBound === true
   logsReady.value = true
   logsScope = scope
   return true
@@ -434,6 +443,7 @@ const loadLogs = async () => {
   if (logsScope !== scope && !hydrateLogsFromSnapshot(scope)) {
     usageLogs.value = []
     pagination.total = 0
+    pagination.totalIsLowerBound = false
     logsReady.value = false
     logsScope = scope
   }
@@ -444,8 +454,9 @@ const loadLogs = async () => {
     if (c.signal.aborted) return
     usageLogs.value = res.items
     pagination.total = res.total
+    pagination.totalIsLowerBound = res.total_is_lower_bound === true
     logsReady.value = true
-    writeSessionSnapshot('admin:usage:logs', { items: res.items, total: res.total }, scope)
+    writeSessionSnapshot('admin:usage:logs', { items: res.items, total: res.total, totalIsLowerBound: pagination.totalIsLowerBound }, scope)
   } catch (error: any) {
     if (c.signal.aborted || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') return
     logsError.value = true

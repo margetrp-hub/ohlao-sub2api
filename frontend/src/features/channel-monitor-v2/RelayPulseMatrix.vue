@@ -87,13 +87,13 @@
                 :key="slot.start"
                 class="pulse-cell relative rounded-sm border-0 p-0 outline-offset-1"
                 :class="[
-                  slot.bucket ? cellClass(slot.bucket.health, slot.bucket.metrics) : 'health-unknown',
-                  slot.bucket ? 'has-data' : 'is-empty',
+                  slot.bucket ? cellClass(slot.bucket.health, slot.bucket.metrics) : slot.idle ? 'health-healthy' : 'health-unknown',
+                  slot.bucket ? 'has-data' : slot.idle ? 'is-idle' : 'is-empty',
                 ]"
                 tabindex="0"
                 role="img"
-                :title="slot.bucket ? bucketTooltip(slot.bucket) : t('channelMonitorV2.matrix.noTrafficAt', { time: formatBucketRange(slot.start) })"
-                :aria-label="slot.bucket ? bucketTooltip(slot.bucket) : t('channelMonitorV2.matrix.noTrafficAt', { time: formatBucketRange(slot.start) })"
+                :title="slot.bucket ? bucketTooltip(slot.bucket) : emptyTooltipLines(slot).join(' · ')"
+                :aria-label="slot.bucket ? bucketTooltip(slot.bucket) : emptyTooltipLines(slot).join(' · ')"
                 @mouseenter="showTooltip($event, slot)"
                 @mousemove="moveTooltip($event)"
                 @mouseleave="hideTooltip"
@@ -114,7 +114,7 @@
                   </template>
                   <template v-else>
                     <span class="pulse-tooltip-line pulse-tooltip-title">{{ formatBucketRange(slot.start) }}</span>
-                    <span class="pulse-tooltip-line">{{ t('channelMonitorV2.matrix.noTraffic') }}</span>
+                    <span class="pulse-tooltip-line">{{ t(slot.idle ? 'channelMonitorV2.history.idle' : 'channelMonitorV2.matrix.noTraffic') }}</span>
                   </template>
                 </span>
               </span>
@@ -212,7 +212,7 @@ const props = withDefaults(
   { showThroughput: true },
 )
 
-type AlignedSlot = { start: string; bucket?: MonitorMatrixBucket }
+type AlignedSlot = { start: string; bucket?: MonitorMatrixBucket; idle?: boolean }
 
 const floatingTooltip = reactive({
   visible: false,
@@ -300,7 +300,10 @@ const alignedRows = computed(() => {
   const starts = bucketStarts.value
   const indexByStart = bucketStartIndex.value
   return props.rows.map((row) => {
-    const slots: AlignedSlot[] = starts.map((start) => ({ start }))
+    const idleStarts = new Set(row.idle_bucket_starts?.map(Date.parse))
+    const slots: AlignedSlot[] = starts.map(start => ({
+      start, idle: (props.healthMode === 'overall' || props.healthMode === 'success') && idleStarts.has(Date.parse(start)),
+    }))
     for (const bucket of row.buckets || []) {
       const key = new Date(bucket.bucket_start).toISOString()
       const index = indexByStart.get(key)
@@ -395,12 +398,12 @@ function bucketTooltipLines(bucket: MonitorMatrixBucket): string[] {
   lines.push(t('channelMonitorV2.metrics.durationValue', { value: latencyPrivacy(metrics.duration) }))
   return lines
 }
-function emptyTooltipLines(start: string): string[] {
-  return [formatBucketRange(start), t('channelMonitorV2.matrix.noTraffic')]
+function emptyTooltipLines(slot: AlignedSlot): string[] {
+  return [formatBucketRange(slot.start), t(slot.idle ? 'channelMonitorV2.history.idle' : 'channelMonitorV2.matrix.noTraffic')]
 }
 
 function showTooltip(event: MouseEvent | FocusEvent, slot: AlignedSlot) {
-  floatingTooltip.lines = slot.bucket ? bucketTooltipLines(slot.bucket) : emptyTooltipLines(slot.start)
+  floatingTooltip.lines = slot.bucket ? bucketTooltipLines(slot.bucket) : emptyTooltipLines(slot)
   floatingTooltip.visible = true
   positionTooltip(event)
 }

@@ -442,7 +442,7 @@ async function logout() { await auth.logout(); await router.push('/login') }
         </div>
       </section>
     </nav>
-    <div class="pearl-mobile-profile"><RouterLink to="/profile" class="pearl-nav-item" @click="navigate('/profile')"><span class="pearl-avatar pearl-avatar-sm" :class="{ 'has-image': Boolean(avatarUrl && !avatarFailed) }"><img v-if="avatarUrl && !avatarFailed" :src="avatarUrl" :alt="profile" @error="avatarFailed = true" /><span v-else>{{ avatarInitial }}</span></span><span>{{ profile }}</span></RouterLink><button class="pearl-icon-button" aria-label="退出登录" @click="logout"><LogOut :size="18" /></button></div>
+    <div class="pearl-mobile-profile"><RouterLink to="/profile" class="pearl-nav-item" @click="navigate('/profile')"><span class="pearl-avatar pearl-avatar-sm" :class="{ 'has-image': Boolean(avatarUrl && !avatarFailed) }"><img v-if="avatarUrl && !avatarFailed" :src="avatarUrl" :alt="profile" @error="avatarFailed = true" /><span v-else>{{ avatarInitial }}</span></span><span class="truncate">{{ profile }}</span><span class="shrink-0 text-xs">{{ t('nav.profile') }}</span></RouterLink><button class="pearl-icon-button" aria-label="退出登录" @click="logout"><LogOut :size="18" /></button></div>
   </DialogContent></DialogPortal></DialogRoot>
 </template>
 

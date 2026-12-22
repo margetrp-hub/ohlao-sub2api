@@ -82,6 +82,24 @@ function metrics(requestCount: number): MonitorMetric {
 }
 
 describe('RelayPulseMatrix', () => {
+  it('colors confirmed idle slots without inventing TTFT or cache measurements', async () => {
+    const start = '2026-08-01T00:00:00Z'
+    const end = '2026-08-01T00:02:00Z'
+    const wrapper = mount(RelayPulseMatrix, { props: {
+      rows: [{ platform: 'openai', metrics: metrics(0), health, buckets: [], idle_bucket_starts: [start] }],
+      coverage: { requested_start: start, requested_end: end, coverage_start: start, data_through: end,
+        bucket_seconds: 60, coverage_complete: true, aggregation_lag_seconds: 0, computed_at: end },
+      healthMode: 'overall',
+    } })
+    expect(wrapper.findAll('.pulse-cell.health-healthy')).toHaveLength(1)
+    expect(wrapper.findAll('.pulse-cell.is-empty')).toHaveLength(1)
+    for (const healthMode of ['ttft', 'cache'] as const) {
+      await wrapper.setProps({ healthMode })
+      expect(wrapper.findAll('.pulse-cell.is-empty')).toHaveLength(2)
+    }
+    wrapper.unmount()
+  })
+
   it('renders no-sample TTFT as neutral while preserving other failing signals', async () => {
     const absent = { ...metrics(0), ttft: { sample_count: 0, p50_ms: null, p95_ms: null, avg_ms: null } }
     const noTtft = { ...health, overall: 'healthy' as const, error_rate: 'healthy' as const, ttft: 'critical' as const, ttft_score: 0 }

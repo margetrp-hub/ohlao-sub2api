@@ -251,6 +251,8 @@ type ChannelMonitorV2MatrixRow struct {
 	Metrics   ChannelMonitorV2Metric       `json:"metrics"`
 	Health    ChannelMonitorV2Health       `json:"health"`
 	Buckets   []ChannelMonitorV2TrendPoint `json:"buckets"`
+	// Presentation only. Do not synthesize successful observations or scores.
+	IdleBucketStarts []time.Time `json:"idle_bucket_starts,omitempty"`
 }
 
 type ChannelMonitorV2Matrix struct {
@@ -529,10 +531,14 @@ func (s *ChannelMonitorV2Service) Matrix(ctx context.Context, filter ChannelMoni
 	if err != nil {
 		return nil, err
 	}
-	if !admin && matrix != nil {
+	if matrix != nil {
 		hideTP := s.hideThroughputForViewer(ctx, admin)
 		for i := range matrix.Items {
 			row := &matrix.Items[i]
+			row.IdleBucketStarts = monitorIdleBucketStarts(matrix.Coverage, row.Buckets)
+			if admin {
+				continue
+			}
 			redactMonitorObservation(&row.Metrics, &row.Health, hideTP)
 			visible := row.Buckets[:0]
 			for _, bucket := range row.Buckets {
@@ -544,6 +550,26 @@ func (s *ChannelMonitorV2Service) Matrix(ctx context.Context, filter ChannelMoni
 		}
 	}
 	return matrix, nil
+}
+
+// The repository emits sparse observations. Check gaps before privacy redaction:
+// a suppressed sample, a backfill gap and the current partial interval are not idle.
+func monitorIdleBucketStarts(c ChannelMonitorV2Coverage, buckets []ChannelMonitorV2TrendPoint) []time.Time {
+	step := time.Duration(c.BucketSeconds) * time.Second
+	if step <= 0 || c.RequestedStart.IsZero() || c.CoverageStart.IsZero() {
+		return nil
+	}
+	seen := make(map[int64]bool, len(buckets))
+	for _, b := range buckets {
+		seen[b.BucketStart.Unix()] = true
+	}
+	var idle []time.Time
+	for start := c.RequestedStart; start.Before(c.RequestedEnd) && !start.Add(step).After(c.DataThrough); start = start.Add(step) {
+		if !start.Before(c.CoverageStart) && !start.Add(step).After(c.RequestedEnd) && !seen[start.Unix()] {
+			idle = append(idle, start)
+		}
+	}
+	return idle
 }
 
 func ParseChannelMonitorV2GroupBy(value string) (ChannelMonitorV2GroupBy, error) {
