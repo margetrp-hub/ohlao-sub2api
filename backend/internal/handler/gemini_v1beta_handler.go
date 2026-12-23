@@ -482,6 +482,10 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 	if sessionHash != "" {
 		sessionKey = "gemini:" + sessionHash
 	}
+	if cachedContentBinding == nil {
+		sessionKey = applyGatewayStickyMode(c, apiKey, sessionKey)
+	}
+	stickyDisabled := apiKey != nil && apiKey.EffectiveStickyMode() == service.StickyModeOff
 
 	// 查询粘性会话绑定的账号 ID（用于检测账号切换）
 	var sessionBoundAccountID int64
@@ -503,7 +507,7 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 	var geminiPrefixHash string
 	var geminiSessionUUID string
 	var matchedDigestChain string
-	useDigestFallback := sessionBoundAccountID == 0 && cachedContentBinding == nil
+	useDigestFallback := !stickyDisabled && sessionBoundAccountID == 0 && cachedContentBinding == nil
 
 	if useDigestFallback {
 		// 解析 Gemini 请求体

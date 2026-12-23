@@ -67,9 +67,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.pearl-toast-stack{position:fixed;z-index:100000500;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;top:max(16px,env(safe-area-inset-top));inset-inline:0;margin-inline:auto;width:min(420px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
-.pearl-toast-card{--toast-color:var(--accent,#376e97);position:relative;overflow:hidden;flex:none;width:fit-content;min-width:min(210px,100%);max-width:100%;pointer-events:auto;border:1px solid var(--border,#dce5e9);border-radius:10px;background:var(--surface,#fff);color:var(--text,#253540);box-shadow:0 4px 12px rgba(0,0,0,.08),0 10px 26px -10px color-mix(in srgb,var(--text,#102838) 22%,transparent)}
-.pearl-toast-card::before{content:'';position:absolute;inset:8px auto 8px 0;width:3px;border-radius:0 999px 999px 0;background:var(--toast-color);opacity:.85}
+.pearl-toast-stack{position:fixed;z-index:100000500;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;top:calc(58px + env(safe-area-inset-top));inset-inline:0;margin-inline:auto;width:min(440px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-height:calc(100dvh - 74px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+.pearl-toast-card{--toast-color:var(--accent,#376e97);position:relative;overflow:hidden;flex:none;width:fit-content;min-width:min(220px,100%);max-width:100%;pointer-events:auto;border:1px solid var(--border,#dce5e9);border-radius:11px;background:var(--surface,#fff);color:var(--text,#253540);box-shadow:0 6px 18px rgba(15,23,42,.1),0 14px 32px -12px color-mix(in srgb,var(--text,#102838) 26%,transparent)}
+.pearl-toast-card::before{content:'';position:absolute;inset:8px auto 10px 0;width:3px;border-radius:0 999px 999px 0;background:var(--toast-color);opacity:.85}
 .pearl-toast-card[data-kind=success]{--toast-color:var(--success,#25856a)}.pearl-toast-card[data-kind=error]{--toast-color:var(--danger,#b14848)}.pearl-toast-card[data-kind=warning]{--toast-color:var(--warning,#9a701c)}
 .pearl-toast-body{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:11px 11px 11px 15px}
 .pearl-toast-icon{display:flex;align-items:center;justify-content:center;flex:none;width:16px;height:21px;color:var(--toast-color)}.pearl-toast-icon svg{stroke-width:1.7}
@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
 .pearl-toast-action:active{transform:scale(.97)}
 .pearl-toast-action:focus-visible{outline:2px solid var(--toast-color);outline-offset:1px}
 .pearl-toast-close{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin:-2px -2px -2px 0;padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted,#65737c);transition:color 120ms,background-color 120ms}.pearl-toast-close:hover{background:var(--surface-soft,#f4f7f8);color:var(--text,#253540)}.pearl-toast-close:focus-visible{outline:2px solid var(--accent,#376e97);outline-offset:1px}
-.pearl-toast-progress-track{height:2px;margin:0 12px;overflow:hidden;border-radius:2px;background:var(--surface-soft,#f4f7f8)}.pearl-toast-progress{width:100%;height:100%;background:var(--toast-color);opacity:.55;transform-origin:left;animation-name:pearl-toast-shrink;animation-timing-function:linear;animation-fill-mode:forwards}
+.pearl-toast-progress-track{height:2.5px;margin:0;overflow:hidden;border-radius:0;background:color-mix(in srgb,var(--border,#dce5e9) 55%,transparent)}.pearl-toast-progress{width:100%;height:100%;background:var(--toast-color);opacity:.6;transform-origin:left;animation-name:pearl-toast-shrink;animation-timing-function:linear;animation-fill-mode:forwards}
 .pearl-toast-enter-active,.pearl-toast-leave-active{transition:opacity 160ms,transform 160ms cubic-bezier(.22,1,.36,1)}.pearl-toast-leave-active{pointer-events:none;transition-duration:120ms}.pearl-toast-enter-from,.pearl-toast-leave-to{opacity:0;transform:translateY(-10px) scale(.97)}
 @keyframes pearl-toast-shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media (prefers-reduced-motion: no-preference) {

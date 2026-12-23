@@ -135,6 +135,17 @@
         </div>
       </template>
     </BaseDialog>
+
+    <ConfirmDialog
+      :show="deletingEndpoint !== null"
+      :title="t('common.delete')"
+      :message="t('admin.promptAudit.pool.deleteConfirm', { name: deletingEndpoint?.name || '' })"
+      :confirm-text="t('common.delete')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      @confirm="confirmRemoveEndpoint"
+      @cancel="deletingEndpoint = null"
+    />
   </section>
 </template>
 
@@ -142,7 +153,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import { useAppStore } from '@/stores/app'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import type { PromptAuditEndpointDraft, PromptProbeResult } from '../types'
 import { cloneData, createDefaultEndpoint } from '../viewModel'
 
@@ -158,6 +169,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const editing = ref<PromptAuditEndpointDraft | null>(null)
 const editingIndex = ref(-1)
+const deletingEndpoint = ref<PromptAuditEndpointDraft | null>(null)
 
 function openCreate() {
   editingIndex.value = -1
@@ -185,23 +197,13 @@ function toggleEndpoint(id: string) {
   emit('update:endpoints', props.endpoints.map((item) => item.id === id ? { ...item, enabled: !item.enabled } : cloneData(item)))
 }
 function removeEndpoint(endpoint: PromptAuditEndpointDraft) {
-  const prevEndpoints = props.endpoints.map((item) => cloneData(item))
+  deletingEndpoint.value = endpoint
+}
+function confirmRemoveEndpoint() {
+  const endpoint = deletingEndpoint.value
+  if (!endpoint) return
+  deletingEndpoint.value = null
   emit('update:endpoints', props.endpoints.filter((item) => item.id !== endpoint.id).map((item) => cloneData(item)))
-  try {
-    const appStore = useAppStore()
-    if (typeof appStore.showUndoToast === 'function') {
-      appStore.showUndoToast({
-        type: 'warning',
-        message: t('admin.promptAudit.pool.deleteConfirm', { name: endpoint.name }),
-        duration: 5000,
-        onUndo: () => {
-          emit('update:endpoints', prevEndpoints)
-        },
-      })
-    }
-  } catch {
-    // 单元测试未安装 Pinia 时静默跳过 Toast
-  }
 }
 function hasCredential(endpoint: PromptAuditEndpointDraft): boolean {
   return Boolean(endpoint.token.trim() || (endpoint.has_token && !endpoint.clear_token))

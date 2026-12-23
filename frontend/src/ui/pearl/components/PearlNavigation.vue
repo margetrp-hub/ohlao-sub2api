@@ -29,6 +29,8 @@ const route = useRoute()
 const router = useRouter()
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const isApplePlatform = typeof navigator !== 'undefined' && /(Mac|iPhone|iPad|iPod)/i.test(navigator.platform || navigator.userAgent || '')
+const cmdShortcutLabel = isApplePlatform ? '⌘K' : 'Ctrl+K'
 const isCollapsed = computed(() => Boolean(app.sidebarCollapsed))
 const tooltipSide = computed<'left' | 'right'>(() => (pearlPalette.value === 'wasteland-industrial' ? 'left' : 'right'))
 const logoFailed = ref(false)
@@ -289,16 +291,16 @@ async function logout() { await auth.logout(); await router.push('/login') }
       <VersionBadge v-if="admin" :version="app.siteVersion" class="pearl-brand-version pearl-sidebar-label" />
     </div>
     <div v-if="auth.user" class="pearl-sidebar-quick">
-      <PearlTooltip :text="isZh ? '快捷命令与页面跳转 (Ctrl+K)' : 'Quick command palette (Ctrl+K)'" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
+      <PearlTooltip :text="isZh ? `快捷命令与页面跳转 (${cmdShortcutLabel})` : `Quick command palette (${cmdShortcutLabel})`" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
         <button
           type="button"
           class="pearl-sidebar-cmd"
-          :aria-label="isZh ? '快捷命令与页面跳转 (Ctrl+K)' : 'Quick command palette (Ctrl+K)'"
+          :aria-label="isZh ? `快捷命令与页面跳转 (${cmdShortcutLabel})` : `Quick command palette (${cmdShortcutLabel})`"
           @click="emit('openCommand')"
         >
           <Search :size="14" class="pearl-sidebar-cmd-icon" aria-hidden="true" />
           <span class="pearl-sidebar-label pearl-sidebar-cmd-text">{{ isZh ? '快捷跳转' : 'Jump to…' }}</span>
-          <kbd class="pearl-sidebar-label pearl-sidebar-cmd-kbd">⌘K</kbd>
+          <kbd class="pearl-sidebar-label pearl-sidebar-cmd-kbd">{{ cmdShortcutLabel }}</kbd>
         </button>
       </PearlTooltip>
     </div>

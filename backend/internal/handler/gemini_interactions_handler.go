@@ -147,7 +147,14 @@ func (h *GatewayHandler) GeminiV1BetaInteractions(c *gin.Context) {
 	}
 	defer inflightRelease()
 
-	sessionKey := buildGeminiInteractionSessionKey(apiKey.ID, reqModel, body)
+	rawSessionKey := buildGeminiInteractionSessionKey(apiKey.ID, reqModel, body)
+	// 若客户端显式传递了 previous_interaction_id，服务端必须路由回创建该 interaction 的账号才能续接；
+	// 其余新建 interaction 遵循 API Key 显式粘性档位（session / turn / off）。
+	hasPrevInteraction := strings.TrimSpace(gjson.GetBytes(body, "previous_interaction_id").String()) != ""
+	sessionKey := rawSessionKey
+	if !hasPrevInteraction {
+		sessionKey = applyGatewayStickyMode(c, apiKey, rawSessionKey)
+	}
 	var sessionBoundAccountID int64
 	if sessionKey != "" {
 		sessionBoundAccountID, _ = h.gatewayService.GetCachedSessionAccountID(c.Request.Context(), apiKey.GroupID, sessionKey)

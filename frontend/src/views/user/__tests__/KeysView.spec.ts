@@ -264,7 +264,11 @@ const mountView = async () => {
           emits: ['close'],
           template: '<div v-if="show" role="dialog"><button data-test="close-dialog" @click="$emit(\'close\')">Close</button><slot /><slot name="footer" /></div>',
         },
-        ConfirmDialog: true,
+        ConfirmDialog: {
+          props: ['show', 'title', 'message', 'confirmText', 'cancelText', 'danger'],
+          emits: ['confirm', 'cancel'],
+          template: '<div v-if="show" data-testid="confirm-dialog" :data-title="title"><p>{{ message }}</p><button data-testid="confirm-dialog-cancel" @click="$emit(\'cancel\')">Cancel</button><button data-testid="confirm-dialog-confirm" @click="$emit(\'confirm\')">Confirm</button></div>',
+        },
         EmptyState: true,
         Select: SelectStub,
         SearchInput: SearchInputStub,
@@ -311,6 +315,7 @@ describe('user KeysView column settings', () => {
     listKeys.mockReset()
     updateKey.mockReset()
     vi.mocked(keysAPI.create).mockReset()
+    vi.mocked(keysAPI.delete).mockReset()
     getPublicSettings.mockReset()
     getDashboardApiKeysUsage.mockReset()
     getAvailableGroups.mockReset()
@@ -450,6 +455,10 @@ describe('user KeysView column settings', () => {
         select.props('options')[0].value === 'active')!
     statusSelect.vm.$emit('update:modelValue', 'inactive')
     await wrapper.get('button[title="keys.resetQuotaUsed"]').trigger('click')
+    await nextTick()
+    expect(updateKey).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="confirm-dialog"]').attributes('data-title')).toBe('keys.resetQuotaTitle')
+    await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
     await flushPromises()
 
     expect(updateKey).toHaveBeenNthCalledWith(1, key.id, { reset_quota: true })
@@ -462,6 +471,39 @@ describe('user KeysView column settings', () => {
     await wrapper.get('#key-form').trigger('submit')
     await flushPromises()
     expect(updateKey).toHaveBeenNthCalledWith(2, key.id, expect.objectContaining({ name: 'Unsaved name', status: formStatus }))
+    wrapper.unmount()
+  })
+
+  it('requires explicit confirmation before deleting an API key', async () => {
+    const key: ApiKey = { ...createApiKey(), id: 42, name: 'Prod Key' }
+    listKeys.mockResolvedValueOnce({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
+    vi.mocked(keysAPI.delete).mockResolvedValueOnce({ message: 'deleted' } as any)
+    const wrapper = await mountView()
+
+    await wrapper.get('button[data-action="more"]').trigger('click')
+    await nextTick()
+    await wrapper.get('button[data-action="delete"]').trigger('click')
+    await nextTick()
+
+    expect(vi.mocked(keysAPI.delete)).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="confirm-dialog"]').attributes('data-title')).toBe('keys.deleteKey')
+
+    await wrapper.get('[data-testid="confirm-dialog-cancel"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="confirm-dialog"]').exists()).toBe(false)
+    expect(vi.mocked(keysAPI.delete)).not.toHaveBeenCalled()
+    expect(wrapper.findComponent({ name: 'DataTable' }).props('data')).toHaveLength(1)
+
+    await wrapper.get('button[data-action="more"]').trigger('click')
+    await nextTick()
+    await wrapper.get('button[data-action="delete"]').trigger('click')
+    await nextTick()
+    await wrapper.get('[data-testid="confirm-dialog-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(vi.mocked(keysAPI.delete)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(keysAPI.delete)).toHaveBeenCalledWith(42)
+    expect(wrapper.findComponent({ name: 'DataTable' }).props('data')).toHaveLength(0)
     wrapper.unmount()
   })
 

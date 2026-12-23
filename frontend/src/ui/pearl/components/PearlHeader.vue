@@ -22,6 +22,8 @@ const adminSettings = useAdminSettingsStore()
 const route = useRoute()
 const { t, locale } = useI18n()
 const isZh = computed(() => !locale?.value || String(locale.value).startsWith('zh'))
+const isApplePlatform = typeof navigator !== 'undefined' && /(Mac|iPhone|iPad|iPod)/i.test(navigator.platform || navigator.userAgent || '')
+const cmdShortcutLabel = isApplePlatform ? '⌘K' : 'Ctrl+K'
 
 const workspaceHeader = inject(workspaceHeaderKey, null)
 const actionsEl = ref<HTMLElement | null>(null)
@@ -92,12 +94,12 @@ const breadcrumbCount = computed<string | null>(() => {
         type="button"
         class="pearl-header-cmd-capsule"
         data-testid="pearl-header-command-trigger"
-        :aria-label="isZh ? '打开快捷命令面板 (⌘K)' : 'Open command palette (⌘K)'"
+        :aria-label="isZh ? `打开快捷命令面板 (${cmdShortcutLabel})` : `Open command palette (${cmdShortcutLabel})`"
         @click="emit('open-command')"
       >
         <Search :size="13" aria-hidden="true" />
         <span class="pearl-header-cmd-label">{{ isZh ? '快捷命令' : 'Commands' }}</span>
-        <kbd>⌘K</kbd>
+        <kbd>{{ cmdShortcutLabel }}</kbd>
       </button>
       <PearlAnnouncementCenter v-if="auth.user" class="pearl-header-announcements" />
       <PearlAppearance class="pearl-header-appearance" />

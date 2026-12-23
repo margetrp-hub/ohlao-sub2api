@@ -119,3 +119,34 @@ func TestGeminiV1BetaInteractions_OnlyIncompatibleAccountsReturns400(t *testing.
 	require.Contains(t, rec.Body.String(), "No compatible Gemini accounts available for Interactions API")
 	require.Empty(t, upstream.calledAccounts())
 }
+
+func TestGeminiV1BetaInteractions_RespectsAPIKeyStickyModeOff(t *testing.T) {
+	env := newCachedBillingEnv(t, 500, 902)
+	env.group.AllowImageGeneration = true
+	env.apiKey.StickyMode = service.StickyModeOff
+	env.accounts[902].Type = service.AccountTypeAPIKey
+	env.accounts[902].Priority = 1
+	env.accounts[902].Credentials = map[string]any{
+		"api_key":  "gemini-key-902",
+		"base_url": "https://generativelanguage.googleapis.com",
+	}
+
+	upstream := &interactionsHandlerUpstream{
+		respBody: `{"id":"v1_int_off","object":"interaction","model":"gemini-2.5-flash","status":"completed","outputs":[],"usage":{"total_input_tokens":10,"total_output_tokens":5}}`,
+	}
+	env.h.geminiCompatService = service.NewGeminiMessagesCompatService(
+		&cachedBillingAccountRepo{accounts: env.accounts},
+		nil, nil, nil, nil, nil, upstream, nil, &config.Config{},
+	)
+
+	rec := env.serve(
+		http.MethodPost,
+		"/v1beta/interactions",
+		`{"model":"gemini-2.5-flash","input":"hello"}`,
+		nil,
+		env.h.GeminiV1BetaInteractions,
+	)
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, service.StickyModeOff, rec.Header().Get("X-OHLAO-Sticky-Mode"))
+}

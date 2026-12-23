@@ -282,19 +282,12 @@
                 <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
                   t('keys.noGroup')
                 }}</span>
-                <svg
-                  class="key-group-sort h-3.5 w-3.5 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9"
-                  />
-                </svg>
+                <ChevronDown
+                  :size="13"
+                  class="key-group-chevron"
+                  :class="{ 'is-open': groupSelectorKeyId === row.id }"
+                  aria-hidden="true"
+                />
               </button>
             </KeyGroupMenu>
             <div v-if="hasRowGroupMeta(row)" class="key-group-meta-row">
@@ -580,7 +573,12 @@
               <div class="relative key-more-menu-root">
                 <button
                   type="button"
-                  class="key-action-button flex items-center justify-center rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-700 dark:hover:text-white"
+                  :class="[
+                    'key-action-button flex items-center justify-center rounded-lg p-1.5 transition-colors',
+                    openActionMenuKeyId === row.id
+                      ? 'bg-gray-100 text-gray-900 ring-1 ring-gray-200 dark:bg-dark-700 dark:text-white dark:ring-dark-600'
+                      : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-700 dark:hover:text-white'
+                  ]"
                   data-action="more"
                   :aria-expanded="openActionMenuKeyId === row.id"
                   :aria-label="isZh ? '更多操作' : 'More actions'"
@@ -593,7 +591,7 @@
                   :open="openActionMenuKeyId === row.id"
                   :anchor="openActionMenuAnchor"
                   align="right"
-                  menu-class="key-row-dropdown w-44 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  menu-class="key-row-dropdown w-44 overflow-y-auto rounded-xl border border-gray-200/95 bg-white p-1.5 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.18),0_4px_12px_-2px_rgba(15,23,42,0.08)] ring-1 ring-slate-900/5 dark:border-dark-600 dark:bg-dark-800 dark:shadow-[0_16px_36px_-4px_rgba(0,0,0,0.55)] dark:ring-white/10"
                   @close="closeRowActionMenu"
                 >
                   <button
@@ -1435,6 +1433,42 @@
       </template>
     </BaseDialog>
 
+    <!-- Delete API Key Confirmation Dialog -->
+    <ConfirmDialog
+      :show="deletingKey !== null"
+      :title="t('keys.deleteKey')"
+      :message="t('keys.deleteConfirmMessage', { name: deletingKey?.name || '' })"
+      :confirm-text="t('common.delete')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      @confirm="handleDelete"
+      @cancel="deletingKey = null"
+    />
+
+    <!-- Reset Quota Used Confirmation Dialog -->
+    <ConfirmDialog
+      :show="showResetQuotaDialog"
+      :title="t('keys.resetQuotaTitle')"
+      :message="t('keys.resetQuotaConfirmMessage', { name: selectedKey?.name || '', used: (selectedKey?.quota_used ?? 0).toFixed(4) })"
+      :confirm-text="t('keys.reset')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      @confirm="resetQuotaUsed"
+      @cancel="showResetQuotaDialog = false"
+    />
+
+    <!-- Reset Rate Limit Usage Confirmation Dialog -->
+    <ConfirmDialog
+      :show="resetRateLimitTarget !== null"
+      :title="t('keys.resetRateLimitTitle')"
+      :message="t('keys.resetRateLimitConfirmMessage', { name: resetRateLimitTarget?.name || '' })"
+      :confirm-text="t('keys.reset')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      @confirm="resetRateLimitUsage"
+      @cancel="resetRateLimitTarget = null"
+    />
+
   </AppLayout>
 </template>
 
@@ -1457,7 +1491,7 @@ import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
 import KeyGroupMenu from '@/ui/pearl/components/keys/KeyGroupMenu.vue'
 import KeyGroupFallback from '@/ui/pearl/components/keys/KeyGroupFallback.vue'
-import { AlertTriangle, BookOpen, Layers, MoreHorizontal, Sparkles } from '@lucide/vue'
+import { AlertTriangle, BookOpen, ChevronDown, Layers, MoreHorizontal, Sparkles } from '@lucide/vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { getMyIPWhitelist } from '@/api/user/ipWhitelist'
 import { findInvalidIPPatterns, isValidIPPattern, parseIPList } from '@/utils/ipPattern'
@@ -1468,6 +1502,7 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'
 	import Pagination from '@/components/common/Pagination.vue'
 	import BaseDialog from '@/components/common/BaseDialog.vue'
+	import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 	import EmptyState from '@/components/common/EmptyState.vue'
 	import Select from '@/components/common/Select.vue'
 	import SearchInput from '@/components/common/SearchInput.vue'
@@ -1880,6 +1915,9 @@ const ccsClientOptions = computed(() => {
   ] as const
 })
 const selectedKey = ref<ApiKey | null>(null)
+const deletingKey = ref<ApiKey | null>(null)
+const showResetQuotaDialog = ref(false)
+const resetRateLimitTarget = ref<ApiKey | null>(null)
 const copiedKeyId = ref<number | null>(null)
 const groupSelectorKeyId = ref<number | null>(null)
 const updatingGroupKeyId = ref<number | null>(null)
@@ -2327,8 +2365,7 @@ const closeColumnDropdown = (event: MouseEvent) => {
 }
 
 const confirmDelete = (key: ApiKey) => {
-  selectedKey.value = key
-  void handleDelete()
+  deletingKey.value = key
 }
 
 const focusBasicValidationTarget = async (selector: string) => {
@@ -2556,16 +2593,18 @@ const handleSubmit = async () => {
  * 若后端未返回消息则显示默认的国际化文本
  */
 const handleDelete = async () => {
-  if (!selectedKey.value) return
-  const target = selectedKey.value
+  const target = deletingKey.value
+  if (!target) return
+  deletingKey.value = null
   const index = apiKeys.value.findIndex(item => item.id === target.id)
   const snapshotTotal = pagination.total
-  selectedKey.value = null
 
-  // 撤销优于确认 + 乐观更新：先立即从列表移除，5 秒倒计时内可零损耗撤销，到期后静默提交删除
   if (index !== -1) {
     apiKeys.value.splice(index, 1)
     pagination.total = Math.max(0, pagination.total - 1)
+  }
+  if (inspectedKeyId.value === target.id) {
+    inspectedKeyId.value = null
   }
 
   const restoreKey = () => {
@@ -2576,36 +2615,13 @@ const handleDelete = async () => {
     }
   }
 
-  if (typeof appStore.showUndoToast === 'function') {
-    appStore.showUndoToast({
-      type: 'warning',
-      message: isZh.value
-        ? `已移除密钥「${target.name}」（5 秒内可撤销，⌘Z）`
-        : `Removed key "${target.name}" (undo within 5s, ⌘Z)`,
-      duration: 5000,
-      onUndo: () => {
-        restoreKey()
-        appStore.showInfo(isZh.value ? `已恢复密钥「${target.name}」` : `Restored key "${target.name}"`)
-      },
-      onCommit: async () => {
-        try {
-          await keysAPI.delete(target.id)
-        } catch (error: any) {
-          restoreKey()
-          const errorMsg = error?.message || t('keys.failedToDelete')
-          appStore.showError(errorMsg)
-        }
-      },
-    })
-  } else {
-    try {
-      await keysAPI.delete(target.id)
-      appStore.showSuccess(t('keys.keyDeletedSuccess'))
-    } catch (error: any) {
-      restoreKey()
-      const errorMsg = error?.message || t('keys.failedToDelete')
-      appStore.showError(errorMsg)
-    }
+  try {
+    await keysAPI.delete(target.id)
+    appStore.showSuccess(t('keys.keyDeletedSuccess'))
+  } catch (error: any) {
+    restoreKey()
+    const errorMsg = error?.message || t('keys.failedToDelete')
+    appStore.showError(errorMsg)
   }
 }
 
@@ -2644,9 +2660,10 @@ const closeModals = () => {
   }
 }
 
-// Optimistically reset quota used without blocking modal
+// Open confirmation dialog before resetting quota used
 const confirmResetQuota = () => {
-  void resetQuotaUsed()
+  if (!selectedKey.value) return
+  showResetQuotaDialog.value = true
 }
 
 // Set expiration date based on quick select days
@@ -2657,8 +2674,9 @@ const setExpirationDays = (days: number) => {
   formData.value.expiration_date = formatDateTimeLocal(expDate.toISOString())
 }
 
-// Reset quota used for an API key (0ms optimistic update with rollback on error)
+// Reset quota used for an API key after confirmation
 const resetQuotaUsed = async () => {
+  showResetQuotaDialog.value = false
   const key = selectedKey.value
   if (!key) return
   const prevQuotaUsed = key.quota_used
@@ -2703,21 +2721,22 @@ const resetQuotaUsed = async () => {
   }
 }
 
-// Optimistically reset rate limit counters without blocking danger modal
+// Open confirmation dialog before resetting rate limit counters
 const confirmResetRateLimit = () => {
-  void resetRateLimitUsage()
+  if (!selectedKey.value) return
+  resetRateLimitTarget.value = selectedKey.value
 }
 
-// Optimistically reset rate limit counters from table row
+// Open confirmation dialog before resetting rate limit counters from table row
 const confirmResetRateLimitFromTable = (row: ApiKey) => {
-  selectedKey.value = row
-  void resetRateLimitUsage()
+  resetRateLimitTarget.value = row
 }
 
-// Reset rate limit usage for an API key (0ms optimistic update + rollback on error)
+// Reset rate limit usage for an API key after confirmation
 const resetRateLimitUsage = async () => {
-  const key = selectedKey.value
+  const key = resetRateLimitTarget.value
   if (!key) return
+  resetRateLimitTarget.value = null
   const listRow = apiKeys.value.find(k => k.id === key.id)
   const snapshot = {
     usage_5h: key.usage_5h,
@@ -2735,12 +2754,20 @@ const resetRateLimitUsage = async () => {
     listRow.usage_1d = 0
     listRow.usage_7d = 0
   }
+  if (selectedKey.value && selectedKey.value.id === key.id) {
+    selectedKey.value.usage_5h = 0
+    selectedKey.value.usage_1d = 0
+    selectedKey.value.usage_7d = 0
+  }
   try {
     await keysAPI.update(key.id, { reset_rate_limit_usage: true })
     appStore.showSuccess(t('keys.rateLimitResetSuccess'))
   } catch (error: any) {
     Object.assign(key, snapshot)
     if (listRow) Object.assign(listRow, snapshot)
+    if (selectedKey.value && selectedKey.value.id === key.id) {
+      Object.assign(selectedKey.value, snapshot)
+    }
     const errorMsg = error.response?.data?.detail || t('keys.failedToResetRateLimit')
     appStore.showError(errorMsg)
   }
@@ -2948,8 +2975,8 @@ onUnmounted(() => {
 .key-form-tab[aria-selected='true']{background:var(--surface);color:var(--accent);font-weight:600;border-color:color-mix(in srgb,var(--accent) 28%,var(--border));box-shadow:0 1px 3px rgba(15,23,42,.08)}
 .key-form-tab[aria-selected='true']::after{content:'';position:absolute;inset:auto 18px 2px;border-block-end:2px solid var(--accent);border-radius:2px}
 .key-form-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-family:var(--font-mono);font-size:10.5px;font-weight:600}
-.keys-icon-btn{width:30px;min-width:30px;padding:0!important;justify-content:center}.keys-agent-guide-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}.keys-agent-connect-pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1px solid var(--border,#dfe6e8);border-radius:999px;background:var(--surface,#fff);color:var(--text,#1f2937);font-size:12px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color 160ms ease,background-color 160ms ease,transform 160ms ease}.keys-agent-connect-pill:hover{border-color:color-mix(in srgb,var(--accent,#3c7a96) 45%,var(--border,#dfe6e8));background:var(--surface-soft,#f6f8f9);transform:translateY(-0.5px)}.keys-agent-connect-label strong{font-weight:650}.keys-agent-marks{display:inline-flex;align-items:center;gap:4px;color:var(--text,#1f2937)}
-.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(.pearl-table),.keys-data-table :deep(table){width:100%;min-width:0}.keys-data-table :deep(th){padding:10px 12px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:12px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:auto}.keys-data-table :deep([data-field='current_concurrency']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='group']){width:auto}.keys-data-table :deep([data-field='last_used_at']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='usage']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:right}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-end}.key-identity{display:flex;align-items:center;gap:10px;min-width:0;max-width:340px}.key-ip-badge{display:inline-flex;align-items:center;gap:4px;padding:1px 6.5px;border-radius:6px;font-size:10.5px;font-weight:520;line-height:1.45;white-space:nowrap;box-shadow:inset 0 1px 0 var(--glass-highlight,rgba(255,255,255,.55));transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}.key-ip-badge>svg{flex:none;opacity:.88}.key-ip-badge--safe{border:1px solid color-mix(in srgb,var(--success,#0d8a64) 24%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--success,#0d8a64) 5.5%,var(--surface,#ffffff));color:color-mix(in srgb,var(--success,#0d8a64) 84%,var(--text,#1f2937))}.key-ip-badge--safe:hover{border-color:color-mix(in srgb,var(--success,#0d8a64) 44%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--success,#0d8a64) 11%,var(--surface,#ffffff))}.key-ip-badge--risk{border:1px solid color-mix(in srgb,var(--warning,#b45309) 24%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--warning,#b45309) 5.5%,var(--surface,#ffffff));color:color-mix(in srgb,var(--warning,#b45309) 84%,var(--text,#1f2937))}.key-ip-badge--risk:hover{border-color:color-mix(in srgb,var(--warning,#b45309) 46%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--warning,#b45309) 12%,var(--surface,#ffffff))}.key-conc-quota-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:max-content;font-variant-numeric:tabular-nums}.key-conc-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}.key-conc-label{font-size:11px;color:var(--muted,#8a979d);white-space:nowrap}.key-limits-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.key-limit-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap}.key-limit-chip strong{font-weight:560;color:var(--text,#3b5058)}.key-limit-name{opacity:.85}.key-limit-chip--warn{border-color:color-mix(in srgb,#d97706 38%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 10%,transparent);color:#b45309}.key-limit-chip--warn strong{color:#b45309}.key-limit-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}.key-limit-chip--danger strong{color:#dc2626}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:flex;align-items:center;gap:5px;max-width:100%;text-align:left;border-radius:6px}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-sort{flex:none}.workspace-key-usage{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:max-content;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:6px;padding:2.5px 9px 2.5px 7px;border:1px solid var(--border,#e2e8f0)!important;border-radius:999px;background:var(--surface,#ffffff)!important;color:var(--text,#1f2937)!important;box-shadow:inset 0 1px 0 var(--glass-highlight,rgba(255,255,255,.65));font-size:11.5px;font-weight:520;line-height:1.4}.key-status-indicator:before{content:'';width:6px;height:6px;border-radius:50%;flex:none;background:var(--muted,#94a3b8)}.key-status-indicator[data-status='active']:before{background:var(--success,#10b981);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--success,#10b981) 18%,transparent)}.key-status-indicator[data-status='quota_exhausted']:before{background:var(--warning,#f59e0b);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}.key-status-indicator[data-status='expired']:before{background:var(--danger,#ef4444);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--danger,#ef4444) 18%,transparent)}.key-status-indicator[data-status='inactive']{background:var(--surface-soft,#f8fafc)!important;color:var(--muted,#64748b)!important;box-shadow:none}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
+.keys-icon-btn{width:34px;min-width:34px;height:34px;padding:0!important;justify-content:center}.keys-agent-guide-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}.keys-agent-connect-pill{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--border,#dfe6e8);border-radius:999px;background:var(--surface,#fff);color:var(--text,#1f2937);font-size:12px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color 160ms ease,background-color 160ms ease,transform 160ms ease}.keys-agent-connect-pill:hover{border-color:color-mix(in srgb,var(--accent,#3c7a96) 45%,var(--border,#dfe6e8));background:var(--surface-soft,#f6f8f9);transform:translateY(-0.5px)}.keys-agent-connect-label strong{font-weight:650}.keys-agent-marks{display:inline-flex;align-items:center;gap:4px;color:var(--text,#1f2937)}
+.keys-filter-stack{gap:10px}.keys-filter-row{display:grid;grid-template-columns:minmax(140px,220px) minmax(120px,180px) minmax(110px,150px);gap:9px;align-items:center;max-width:100%}.keys-filter-row>*{width:100%;min-width:0}.keys-page-actions{display:flex;align-items:center;flex-shrink:0;gap:8px}.keys-page-actions>.btn,.keys-page-actions>div>.btn{min-height:34px;padding:7px 10px;border-radius:7px;font-size:12px}.keys-workspace{display:flex;align-items:stretch;min-width:0;max-width:100%}.keys-data-table{flex:1;min-width:0;max-width:100%}.keys-data-table :deep(.table-wrapper){max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.keys-data-table :deep(.pearl-table),.keys-data-table :deep(table){width:100%;min-width:0}.keys-data-table :deep(th){padding:10px 12px;font-size:11.5px;font-weight:560;letter-spacing:.015em;color:var(--muted,#8a969d);border-bottom:1px solid var(--border,#e6ebed);background:var(--surface-soft,#fafbfc);white-space:nowrap}.keys-data-table :deep(td){padding:12px;font-size:12.5px;border-bottom:1px solid var(--border,#edf0f2);vertical-align:middle}.keys-data-table :deep(tbody tr:last-child td){border-bottom:0}.keys-data-table :deep([data-field='name']){width:auto}.keys-data-table :deep([data-field='current_concurrency']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='group']){width:auto}.keys-data-table :deep([data-field='last_used_at']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='usage']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='status']){width:1%;white-space:nowrap}.keys-data-table :deep([data-field='actions']){width:1%;white-space:nowrap;text-align:left}.keys-data-table :deep(th[data-field='actions'] .pearl-heading-content){justify-content:flex-start}.key-identity{display:flex;align-items:center;gap:10px;min-width:0;max-width:340px}.key-ip-badge{display:inline-flex;align-items:center;gap:4px;padding:1px 6.5px;border-radius:6px;font-size:10.5px;font-weight:520;line-height:1.45;white-space:nowrap;box-shadow:inset 0 1px 0 var(--glass-highlight,rgba(255,255,255,.55));transition:background-color 140ms ease,border-color 140ms ease,color 140ms ease}.key-ip-badge>svg{flex:none;opacity:.88}.key-ip-badge--safe{border:1px solid color-mix(in srgb,var(--success,#0d8a64) 24%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--success,#0d8a64) 5.5%,var(--surface,#ffffff));color:color-mix(in srgb,var(--success,#0d8a64) 84%,var(--text,#1f2937))}.key-ip-badge--safe:hover{border-color:color-mix(in srgb,var(--success,#0d8a64) 44%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--success,#0d8a64) 11%,var(--surface,#ffffff))}.key-ip-badge--risk{border:1px solid color-mix(in srgb,var(--warning,#b45309) 24%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--warning,#b45309) 5.5%,var(--surface,#ffffff));color:color-mix(in srgb,var(--warning,#b45309) 84%,var(--text,#1f2937))}.key-ip-badge--risk:hover{border-color:color-mix(in srgb,var(--warning,#b45309) 46%,var(--border,#dfe6e8));background:color-mix(in srgb,var(--warning,#b45309) 12%,var(--surface,#ffffff))}.key-conc-quota-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:max-content;font-variant-numeric:tabular-nums}.key-conc-row{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}.key-conc-label{font-size:11px;color:var(--muted,#8a979d);white-space:nowrap}.key-limits-stack{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.key-limit-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border:1px solid var(--border,#dfe6e8);border-radius:4px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#6e7f86);font-size:10.5px;line-height:1.45;white-space:nowrap}.key-limit-chip strong{font-weight:560;color:var(--text,#3b5058)}.key-limit-name{opacity:.85}.key-limit-chip--warn{border-color:color-mix(in srgb,#d97706 38%,var(--border,#dfe6e8));background:color-mix(in srgb,#f59e0b 10%,transparent);color:#b45309}.key-limit-chip--warn strong{color:#b45309}.key-limit-chip--danger{border-color:color-mix(in srgb,#dc2626 42%,var(--border,#dfe6e8));background:color-mix(in srgb,#ef4444 10%,transparent);color:#dc2626}.key-limit-chip--danger strong{color:#dc2626}.key-identity-mark{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border,#e1e7e9);border-radius:8px;background:var(--surface-soft,#f6f8f9);color:var(--muted,#75898f)}.key-identity-copy{display:grid;gap:5px;min-width:0}.key-name-button{display:flex;align-items:center;gap:4px;max-width:100%;text-align:left;font-size:12.5px;font-weight:560;color:inherit;overflow-wrap:anywhere}.key-name-button>svg{display:none}.key-inline-secret{display:flex;align-items:center;gap:7px;width:fit-content;max-width:100%;font-size:11px;color:var(--muted,#91a0a7)}.key-inline-secret code{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.key-inline-secret:hover{color:var(--accent,#5b7b80)}.key-group-control{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 6px 2px 2px;margin:-2px -6px -2px -2px;text-align:left;border-radius:9px;transition:background-color 140ms ease}.key-group-control:hover{background:var(--surface-soft,#f4f7f8)}.key-group-control:focus-visible,.key-inline-secret:focus-visible{outline:2px solid var(--accent,#8eafa9);outline-offset:3px}.key-group-chevron{flex:none;color:var(--muted,#8a979d);opacity:.72;transition:transform 160ms ease,opacity 140ms ease,color 140ms ease}.key-group-control:hover .key-group-chevron{opacity:1;color:var(--text,#34434a)}.key-group-chevron.is-open{opacity:1;color:var(--accent,#3c7a96);transform:rotate(180deg)}.workspace-key-usage{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:max-content;font-size:11px;white-space:nowrap;color:var(--muted,#8a979d);font-variant-numeric:tabular-nums}.workspace-key-usage strong{margin-left:7px;font-size:13px;font-weight:550;color:var(--text,#3b5058)}.key-quota-caption{font-size:10.5px}.key-actions{display:flex;align-items:center;justify-content:flex-start;gap:4px;white-space:nowrap}.key-action-button{width:28px;height:29px;min-height:29px;padding:6px}.key-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.key-status-indicator{display:inline-flex;align-items:center;gap:6px;padding:2.5px 9px 2.5px 7px;border:1px solid var(--border,#e2e8f0)!important;border-radius:999px;background:var(--surface,#ffffff)!important;color:var(--text,#1f2937)!important;box-shadow:inset 0 1px 0 var(--glass-highlight,rgba(255,255,255,.65));font-size:11.5px;font-weight:520;line-height:1.4}.key-status-indicator:before{content:'';width:6px;height:6px;border-radius:50%;flex:none;background:var(--muted,#94a3b8)}.key-status-indicator[data-status='active']:before{background:var(--success,#10b981);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--success,#10b981) 18%,transparent)}.key-status-indicator[data-status='quota_exhausted']:before{background:var(--warning,#f59e0b);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}.key-status-indicator[data-status='expired']:before{background:var(--danger,#ef4444);box-shadow:0 0 0 2.5px color-mix(in srgb,var(--danger,#ef4444) 18%,transparent)}.key-status-indicator[data-status='inactive']{background:var(--surface-soft,#f8fafc)!important;color:var(--muted,#64748b)!important;box-shadow:none}.key-platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}.key-platform-mark{display:grid;place-items:center;width:28px;height:28px}.key-platform-grid label>span{padding:10px 7px;border-radius:8px}.key-platform-grid label>span>span:last-child{font-size:11px;overflow-wrap:anywhere}
 .keys-workspace :deep(.key-inspector){flex:0 0 280px;min-width:0;padding:18px;border-left:1px solid var(--border,#e3eaec);background:var(--surface-soft,#f8fafb)}.keys-workspace :deep(.key-inline-detail){padding:16px;background:var(--surface-soft,#f8fafb);max-width:100%}.keys-workspace :deep(.key-detail-head){display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.keys-workspace :deep(.key-detail-head h2){font-size:13px;font-weight:600;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-fields){display:grid;gap:12px}.keys-workspace :deep(.key-detail-fields>div){display:grid;gap:4px}.keys-workspace :deep(.key-detail-fields dt){font-size:10px;color:var(--muted,#8c999f)}.keys-workspace :deep(.key-detail-fields dd){font-size:11px;overflow-wrap:anywhere}.keys-workspace :deep(.key-detail-actions){display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}.keys-workspace :deep(.key-detail-actions .btn){font-size:11px;padding:7px 9px;min-height:32px}.workspace-detail-enter-active,.workspace-detail-leave-active{transition:opacity 140ms ease}.workspace-detail-enter-from,.workspace-detail-leave-to{opacity:0}
 @container pearl-keys (max-width:700px){.keys-filter-row{grid-template-columns:1fr 1fr}.keys-search{grid-column:1/-1}.keys-data-table :deep(th),.keys-data-table :deep(td){padding-inline:11px}.keys-workspace{display:block}.keys-workspace :deep(.key-inspector){border-left:0;border-top:1px solid var(--border,#e3eaec)}}@media(prefers-reduced-motion:reduce){.workspace-detail-enter-active,.workspace-detail-leave-active{transition:none}}
 </style>

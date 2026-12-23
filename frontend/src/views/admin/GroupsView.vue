@@ -4053,6 +4053,17 @@
       </template>
     </BaseDialog>
 
+    <ConfirmDialog
+      :show="deletingCompositeRoute !== null"
+      :title="t('common.delete')"
+      :message="t('admin.groups.compositeRoutes.deleteConfirm')"
+      :confirm-text="t('common.delete')"
+      :cancel-text="t('common.cancel')"
+      :danger="true"
+      @confirm="confirmDeleteCompositeRoute"
+      @cancel="deletingCompositeRoute = null"
+    />
+
     <!-- Group Rate Multipliers Modal -->
     <GroupRateMultipliersModal
       :show="showRateMultipliersModal"
@@ -4699,6 +4710,7 @@ type CompositeRouteFormState = {
 const showCompositeRoutesModal = ref(false);
 const compositeRoutesGroup = ref<AdminGroup | null>(null);
 const compositeRoutes = ref<CompositeModelRoute[]>([]);
+const deletingCompositeRoute = ref<CompositeModelRoute | null>(null);
 const compositeRoutesLoading = ref(false);
 const compositeRouteSaving = ref(false);
 const compositeRouteEditingId = ref<number | null>(null);
@@ -6552,8 +6564,18 @@ const saveCompositeRoute = async () => {
   }
 };
 
-const deleteCompositeRoute = async (route: CompositeModelRoute) => {
+const deleteCompositeRoute = (route: CompositeModelRoute) => {
   if (!compositeRoutesGroup.value) return;
+  deletingCompositeRoute.value = route;
+};
+
+const confirmDeleteCompositeRoute = async () => {
+  const route = deletingCompositeRoute.value;
+  if (!route || !compositeRoutesGroup.value) {
+    deletingCompositeRoute.value = null;
+    return;
+  }
+  deletingCompositeRoute.value = null;
   const targetGroupId = compositeRoutesGroup.value.id;
   const prevRoutes = [...compositeRoutes.value];
   const wasEditing = compositeRouteEditingId.value === route.id;
@@ -6562,36 +6584,18 @@ const deleteCompositeRoute = async (route: CompositeModelRoute) => {
     resetCompositeRouteForm();
   }
 
-  const commitDelete = async () => {
-    try {
-      await adminAPI.groups.deleteCompositeRoute(targetGroupId, route.id);
-      await loadCompositeRoutes();
-    } catch (error: any) {
-      compositeRoutes.value = prevRoutes;
-      appStore.showError(
-        error.response?.data?.detail ||
-          error.response?.data?.message ||
-          t("admin.groups.compositeRoutes.failedToDelete"),
-      );
-      console.error("Error deleting composite route:", error);
-    }
-  };
-
-  if (typeof appStore.showUndoToast === "function") {
-    appStore.showUndoToast({
-      type: "warning",
-      message: t("admin.groups.compositeRoutes.routeDeleted"),
-      duration: 5000,
-      onUndo: () => {
-        compositeRoutes.value = prevRoutes;
-      },
-      onCommit: () => {
-        void commitDelete();
-      },
-    });
-  } else {
-    await commitDelete();
+  try {
+    await adminAPI.groups.deleteCompositeRoute(targetGroupId, route.id);
+    await loadCompositeRoutes();
     appStore.showSuccess(t("admin.groups.compositeRoutes.routeDeleted"));
+  } catch (error: any) {
+    compositeRoutes.value = prevRoutes;
+    appStore.showError(
+      error.response?.data?.detail ||
+        error.response?.data?.message ||
+        t("admin.groups.compositeRoutes.failedToDelete"),
+    );
+    console.error("Error deleting composite route:", error);
   }
 };
 

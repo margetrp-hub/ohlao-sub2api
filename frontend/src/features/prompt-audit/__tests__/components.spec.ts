@@ -15,6 +15,11 @@ vi.mock('vue-i18n', async () => {
 })
 
 const DialogStub = defineComponent({ props: ['show', 'title'], emits: ['close'], template: '<div v-if="show" data-test="dialog"><slot /><slot name="footer" /></div>' })
+const ConfirmDialogStub = defineComponent({
+  props: ['show', 'title', 'message'],
+  emits: ['confirm', 'cancel'],
+  template: '<div v-if="show" data-test="confirm-dialog"><p>{{ message }}</p><button data-test="confirm-cancel" @click="$emit(\'cancel\')">Cancel</button><button data-test="confirm-ok" @click="$emit(\'confirm\')">Confirm</button></div>',
+})
 const PaginationStub = defineComponent({ props: ['total', 'page', 'pageSize'], emits: ['update:page', 'update:pageSize'], template: '<div data-test="pagination" />' })
 
 const endpoint = (): PromptAuditEndpointDraft => ({
@@ -48,6 +53,27 @@ describe('Prompt Audit components', () => {
     const probe = wrapper.findAll('button').find((button) => button.text().includes('admin.promptAudit.pool.probe'))
     await probe!.trigger('click')
     expect(wrapper.emitted('probe')?.[0]?.[0]).toMatchObject({ id: 'guard-1' })
+  })
+
+  it('requires confirmation before removing a saved endpoint from the pool', async () => {
+    const wrapper = mount(EndpointPool, {
+      props: { endpoints: [endpoint()], probeResults: {}, probingIds: [] },
+      global: { stubs: { BaseDialog: DialogStub, ConfirmDialog: ConfirmDialogStub } },
+    })
+    const del = wrapper.findAll('button').find((button) => button.text().includes('common.delete'))
+    expect(del).toBeTruthy()
+    await del!.trigger('click')
+
+    expect(wrapper.emitted('update:endpoints')).toBeUndefined()
+    expect(wrapper.get('[data-test="confirm-dialog"]').text()).toContain('admin.promptAudit.pool.deleteConfirm')
+
+    await wrapper.get('[data-test="confirm-cancel"]').trigger('click')
+    expect(wrapper.find('[data-test="confirm-dialog"]').exists()).toBe(false)
+    expect(wrapper.emitted('update:endpoints')).toBeUndefined()
+
+    await del!.trigger('click')
+    await wrapper.get('[data-test="confirm-ok"]').trigger('click')
+    expect(wrapper.emitted('update:endpoints')?.at(-1)?.[0]).toEqual([])
   })
 
   it('surfaces an undecryptable saved credential and prompts for re-entry', async () => {

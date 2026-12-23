@@ -590,6 +590,17 @@
         </button>
       </template>
     </BaseDialog>
+
+    <ConfirmDialog
+      :show="deletingAnnouncement !== null"
+      :title="t('subsite.common.delete')"
+      :message="t('subsite.workspace.announcements.deleteConfirm', { title: deletingAnnouncement?.title || '' })"
+      :confirm-text="t('subsite.common.delete')"
+      :cancel-text="t('subsite.common.cancel')"
+      :danger="true"
+      @confirm="confirmDeleteAnnouncement"
+      @cancel="deletingAnnouncement = null"
+    />
   </SubsiteWorkspaceLayout>
 </template>
 
@@ -599,6 +610,7 @@ import { useI18n } from 'vue-i18n'
 import { CheckCircle2, LockKeyhole, MessageSquare, Plus, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
 import SubsiteWorkspaceLayout from '@/components/subsite/SubsiteWorkspaceLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import TicketAttachmentImage from '@/components/tickets/TicketAttachmentImage.vue'
 import TicketScreenshotUploader from '@/components/tickets/TicketScreenshotUploader.vue'
@@ -638,6 +650,7 @@ const announcementsLoading = ref(false)
 
 const announcements = ref<SubsiteAnnouncementItem[]>([])
 const showAnnouncementDialog = ref(false)
+const deletingAnnouncement = ref<SubsiteAnnouncementItem | null>(null)
 const editingAnnouncementId = ref<number | null>(null)
 const announcementForm = reactive({
   title: '',
@@ -752,34 +765,22 @@ async function submitAnnouncement(): Promise<void> {
   }
 }
 
-async function removeAnnouncement(ann: SubsiteAnnouncementItem): Promise<void> {
+function removeAnnouncement(ann: SubsiteAnnouncementItem): void {
+  deletingAnnouncement.value = ann
+}
+
+async function confirmDeleteAnnouncement(): Promise<void> {
+  const ann = deletingAnnouncement.value
+  if (!ann) return
+  deletingAnnouncement.value = null
   const prevAnnouncements = [...announcements.value]
   announcements.value = announcements.value.filter((item) => item.id !== ann.id)
-
-  const commitDelete = async () => {
-    try {
-      await subsiteAdminAPI.deleteAnnouncement(ann.id)
-    } catch (err) {
-      announcements.value = prevAnnouncements
-      appStore.showError(extractApiErrorMessage(err, 'Failed to delete announcement'))
-    }
-  }
-
-  if (typeof appStore.showUndoToast === 'function') {
-    appStore.showUndoToast({
-      type: 'warning',
-      message: t('subsite.workspace.announcements.deleted'),
-      duration: 5000,
-      onUndo: () => {
-        announcements.value = prevAnnouncements
-      },
-      onCommit: () => {
-        void commitDelete()
-      },
-    })
-  } else {
-    await commitDelete()
+  try {
+    await subsiteAdminAPI.deleteAnnouncement(ann.id)
     appStore.showSuccess(t('subsite.workspace.announcements.deleted'))
+  } catch (err) {
+    announcements.value = prevAnnouncements
+    appStore.showError(extractApiErrorMessage(err, 'Failed to delete announcement'))
   }
 }
 
