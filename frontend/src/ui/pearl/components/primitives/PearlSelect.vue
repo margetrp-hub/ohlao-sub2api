@@ -216,7 +216,7 @@ function closeFocus(event: Event) {
 .pearl-select[data-invalid] .pearl-select-trigger{border-color:#d15555}
 .pearl-select-trigger:disabled{opacity:.5;cursor:not-allowed}
 .pearl-select-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pearl-select-chevron{flex:none;color:var(--muted,#718096);transition:transform 140ms}
+.pearl-select-chevron{flex:none;color:var(--muted,#718096);transition:transform 240ms var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
 .pearl-select-trigger[data-state=open] .pearl-select-chevron{transform:rotate(180deg);color:var(--accent)}
 .pearl-select:not([data-invalid]) .pearl-select-trigger[data-state=open] {
   border-color: var(--accent);
@@ -235,7 +235,7 @@ function closeFocus(event: Event) {
 :where(.pearl-select){position:relative;min-width:0;width:100%;font-size:inherit}
 /* Reka portals do not inherit the SFC root's scoped attribute. */
 .pearl-select-panel{z-index:100000030;box-sizing:border-box;width:max(220px,var(--reka-popover-trigger-width));max-width:min(calc(100vw - 24px),var(--reka-popover-content-available-width));max-height:min(400px,var(--reka-popover-content-available-height));overflow:hidden;border:1px solid var(--border,#dfe3e8);border-radius:12px;background:var(--surface,#fff);color:var(--text,#243044);box-shadow:0 14px 40px #17263d1c,0 3px 8px #17263d0a,inset 0 1px 0 var(--glass-highlight,#ffffffa6);transform-origin:var(--reka-popover-content-transform-origin);font:inherit;font-size:12px;line-height:1.5;pointer-events:auto}
-.pearl-select-panel[data-state=open]{animation:pearl-select-in 130ms cubic-bezier(.2,.7,.2,1)}
+.pearl-select-panel[data-state=open]{animation:pearl-select-in 210ms var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
 .pearl-select-panel[data-state=closed]{animation:pearl-select-out 90ms ease-in}
 .pearl-select-search{display:flex;align-items:center;gap:8px;min-width:0;margin:0 10px;padding:10px 2px;border-bottom:1px solid var(--border,#dfe3e8);color:var(--muted,#718096)}
 .pearl-select-input{flex:1;min-width:0;width:0;min-height:22px;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:var(--text,#243044);font:inherit;box-shadow:none}
@@ -255,7 +255,7 @@ function closeFocus(event: Event) {
 .pearl-select-group{padding:11px 9px 5px;color:var(--muted,#718096);font-size:12px;font-weight:550;letter-spacing:.04em}
 .pearl-select-empty{display:flex;align-items:center;justify-content:center;gap:8px;min-height:82px;padding:18px 12px;color:var(--muted,#718096);text-align:center}
 .pearl-select-spinner{flex:none;animation:pearl-select-spin 900ms linear infinite}
-@keyframes pearl-select-in{from{opacity:0;transform:translateY(var(--pearl-select-offset, -4px)) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes pearl-select-in{from{opacity:0;transform:translateY(var(--pearl-select-offset, -5px)) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes pearl-select-out{to{opacity:0;transform:scale(.99)}}
 @keyframes pearl-select-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.pearl-select-panel[data-state],.pearl-select-spinner{animation:none}.pearl-select-option{transition:none}}

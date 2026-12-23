@@ -1,6 +1,7 @@
 /* OH LAO Pearl Craft Motion — GPU-composited spotlights, tactile feedback, staggered reveals, and living status pulses. */
 :root[data-ui-theme='pearl'][data-palette] {
-  --craft-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --craft-spring: cubic-bezier(0.22, 1.24, 0.36, 1);
+  --craft-spring-soft: cubic-bezier(0.22, 1.12, 0.36, 1);
   --craft-snap: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -74,7 +75,7 @@
     .pearl-monitor-card,
     .pearl-subscription-card
   ) {
-    transition: border-color 160ms ease;
+    transition: border-color 180ms ease, box-shadow 240ms var(--craft-spring-soft), transform 260ms var(--craft-spring-soft);
   }
   :root[data-ui-theme='pearl'][data-palette] :is(
     .platform-card,
@@ -83,6 +84,7 @@
     .pearl-monitor-card,
     .pearl-subscription-card
   ):hover {
+    transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--platform-color, var(--accent)) 36%, var(--border));
   }
 }
@@ -229,7 +231,11 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color 280ms ease, background-color 280ms ease, color 280ms ease;
+  transition: border-color 220ms ease, background-color 220ms ease, color 220ms ease, transform 240ms var(--craft-spring);
+}
+.pearl-cmd-trigger:active {
+  transform: scale(0.96);
+  transition-duration: 75ms;
 }
 .pearl-cmd-trigger.is-compact {
   padding: 0 8px;
@@ -272,18 +278,18 @@
   }
 }
 @keyframes pearl-surface-fade-in {
-  from { opacity: 0; transform: translate3d(0, 5px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes pearl-route-stage-enter {
-  from { opacity: 0.02; transform: translate3d(0, 5px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0.4; transform: translate3d(0, 7px, 0); }
+  to { opacity: 1; transform: none; }
 }
 html[data-ui-theme='pearl'] :is(.pearl-route-stage, .oh-public-content) {
-  animation: pearl-route-stage-enter 180ms var(--craft-spring) both;
+  animation: pearl-route-stage-enter 190ms var(--craft-snap) backwards;
 }
 html[data-ui-theme='pearl'] :is(.modal-content, .select-dropdown) {
-  animation: pearl-surface-fade-in 200ms var(--craft-spring) both;
+  animation: pearl-surface-fade-in 210ms var(--craft-spring-soft) backwards;
 }
 
 :root[data-pearl-motion-paused='true'] .pearl-live-dot::after,

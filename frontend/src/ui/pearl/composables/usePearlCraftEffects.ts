@@ -1,6 +1,5 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 import {
-  enableAutoHideScrollbars,
   trackDualSpringIndicator,
 } from '@ai-design-system/effects'
 import { installPearlSpotlight } from '../motion/spotlight'
@@ -22,12 +21,12 @@ const SELECTED_SEGMENT = ':scope > :is([aria-pressed="true"], [aria-selected="tr
 
 /**
  * 在 PearlWorkspaceShell 全站注入 @ai-design-system/effects 的运行时动效原语：
- * 1. 自动隐身细滚动条（enableAutoHideScrollbars）
- * 2. 所有分段切换器的双弹簧拉伸指示器（trackDualSpringIndicator）
- * 3. 真实指针坐标光学聚光高光（--spot-x / --spot-y）
+ * 1. 所有分段切换器的双弹簧拉伸指示器（trackDualSpringIndicator）
+ * 2. 真实指针坐标光学聚光高光（--spot-x / --spot-y）
+ * 注：Pearl 已在 surfaces.css 中使用纯 CSS 静默常驻细滚动条，不再启用
+ * enableAutoHideScrollbars() 以避免滚动起止时改写 <html> 属性触发全树样式重算。
  */
 export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
-  let stopScrollbars = () => {}
   let observer: MutationObserver | null = null
   const attachedSegments = new Map<HTMLElement, () => void>()
   const NOISE_ANCESTOR_SELECTOR = 'svg, tbody, code, pre, .ui-rolling-num'
@@ -65,10 +64,10 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
     }
     const stop = trackDualSpringIndicator(el, {
       selector: SELECTED_SEGMENT,
-      leadingStiffness: 380,
-      leadingDamping: 29,
-      trailingStiffness: 195,
-      trailingDamping: 22,
+      leadingStiffness: 420,
+      leadingDamping: 26,
+      trailingStiffness: 220,
+      trailingDamping: 20,
     })
     attachedSegments.set(el, () => {
       stop()
@@ -115,7 +114,6 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
   }
 
   onMounted(() => {
-    stopScrollbars = enableAutoHideScrollbars()
     const root = shellRef.value
     if (!root) return
     scanSegments()
@@ -127,7 +125,6 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
   })
 
   onBeforeUnmount(() => {
-    stopScrollbars()
     observer?.disconnect()
     observer = null
     for (const stop of attachedSegments.values()) stop()

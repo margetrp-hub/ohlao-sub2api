@@ -113,16 +113,16 @@ export function installPearlPageMotion(router: Router) {
         }
       }, 360)
       animation = surface.animate([
-        { opacity: 0.88 },
+        { opacity: 0.96 },
         { opacity: 1 },
       ], {
-        duration: 130,
-        easing: 'cubic-bezier(.22,1,.36,1)',
+        duration: 110,
+        easing: 'cubic-bezier(.16,1,.3,1)',
       })
       bloomAnimation = bloom.animate([
         { transform: 'translateX(-10%) scaleX(0.97)', opacity: .016 },
         { transform: 'translateX(10%) scaleX(1.03)', opacity: 0 },
-      ], { duration: 190, easing: 'cubic-bezier(.22,1,.36,1)' })
+      ], { duration: 170, easing: 'cubic-bezier(.16,1,.3,1)' })
       const currentAnimation = animation
       void currentAnimation.finished.catch(() => {}).then(() => {
         if (animation !== currentAnimation) return

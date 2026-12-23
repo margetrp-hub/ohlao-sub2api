@@ -17,10 +17,12 @@ try {
 }
 
 const btnRef = ref<HTMLButtonElement | null>(null)
+const progressCircleRef = ref<SVGCircleElement | null>(null)
 const visible = ref(false)
-const progress = ref(0)
 let rafId = 0
 let activeScrollEl: HTMLElement | null = null
+let pendingScrollTarget: EventTarget | null = null
+let lastDashOffset = RING_CIRCUMFERENCE
 
 const isEn = computed(() => {
   if (localeRef) return String(localeRef.value || '').toLowerCase().startsWith('en')
@@ -34,7 +36,14 @@ const suppressed = computed(() => {
   return fs === '1' || fs === 'true'
 })
 
-const dashOffset = computed(() => Number((RING_CIRCUMFERENCE * (1 - progress.value)).toFixed(2)))
+function syncRingProgress(ratio: number) {
+  const nextOffset = Number((RING_CIRCUMFERENCE * (1 - ratio)).toFixed(2))
+  if (nextOffset === lastDashOffset) return
+  lastDashOffset = nextOffset
+  if (progressCircleRef.value) {
+    progressCircleRef.value.style.strokeDashoffset = String(nextOffset)
+  }
+}
 
 function resolveScrollMetrics(): { top: number; max: number; target: HTMLElement | null } {
   const winTop = window.scrollY || document.documentElement.scrollTop || 0
@@ -77,26 +86,41 @@ function preserveFocusBeforeHide() {
 function updateScrollState() {
   rafId = 0
   if (suppressed.value || typeof window === 'undefined') {
+    pendingScrollTarget = null
     if (visible.value) {
       preserveFocusBeforeHide()
       visible.value = false
     }
     return
   }
+  const candidate = pendingScrollTarget
+  pendingScrollTarget = null
+  if (
+    candidate instanceof HTMLElement &&
+    candidate.isConnected &&
+    candidate !== document.documentElement &&
+    candidate !== document.body &&
+    candidate.scrollHeight - candidate.clientHeight > 120 &&
+    candidate.clientHeight >= window.innerHeight * 0.45
+  ) {
+    activeScrollEl = candidate
+  }
   const { top, max } = resolveScrollMetrics()
   const nextVisible = top > SHOW_THRESHOLD_PX
   if (!nextVisible && visible.value) {
     preserveFocusBeforeHide()
   }
-  visible.value = nextVisible
-  progress.value = max > 0 ? Math.min(1, Math.max(0, top / max)) : 0
+  if (visible.value !== nextVisible) {
+    visible.value = nextVisible
+  }
+  if (nextVisible) {
+    syncRingProgress(max > 0 ? Math.min(1, Math.max(0, top / max)) : 0)
+  }
 }
 
 function scheduleUpdate(event?: Event) {
-  if (event && event.target instanceof HTMLElement && event.target !== document.documentElement && event.target !== document.body) {
-    if (event.target.scrollHeight - event.target.clientHeight > 120 && event.target.clientHeight >= window.innerHeight * 0.45) {
-      activeScrollEl = event.target
-    }
+  if (event && event.target) {
+    pendingScrollTarget = event.target
   }
   if (rafId) return
   rafId = window.requestAnimationFrame(updateScrollState)
@@ -151,12 +175,13 @@ onBeforeUnmount(() => {
     <svg class="pearl-btt-ring" viewBox="0 0 42 42" aria-hidden="true">
       <circle class="pearl-btt-track" cx="21" cy="21" :r="RING_RADIUS" />
       <circle
+        ref="progressCircleRef"
         class="pearl-btt-progress"
         cx="21"
         cy="21"
         :r="RING_RADIUS"
         :stroke-dasharray="RING_CIRCUMFERENCE"
-        :stroke-dashoffset="dashOffset"
+        :stroke-dashoffset="RING_CIRCUMFERENCE"
       />
     </svg>
     <ArrowUp :size="17" class="pearl-btt-icon" aria-hidden="true" />
@@ -174,12 +199,10 @@ onBeforeUnmount(() => {
   height: 42px;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--border, #222520) 72%, transparent);
-  background: color-mix(in srgb, var(--surface, #ffffff) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border, #222520) 76%, transparent);
+  background: color-mix(in srgb, var(--surface, #ffffff) 96%, transparent);
   color: var(--text, #191c19);
-  box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.26), 0 2px 6px rgba(15, 23, 42, 0.08);
   contain: layout style;
   display: inline-grid;
   place-items: center;
@@ -187,13 +210,14 @@ onBeforeUnmount(() => {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transform: translateY(12px) scale(0.94);
+  transform: translateY(14px) scale(0.9);
   transition:
-    visibility 0.22s,
-    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.24s,
+    opacity 0.22s ease-out,
+    transform 0.3s var(--craft-spring, cubic-bezier(0.22, 1.24, 0.36, 1)),
     background-color 0.16s ease,
-    border-color 0.16s ease;
+    border-color 0.16s ease,
+    box-shadow 0.22s ease;
 }
 
 .pearl-back-to-top.is-visible {
@@ -204,13 +228,15 @@ onBeforeUnmount(() => {
 }
 
 .pearl-back-to-top:hover {
-  transform: translateY(-2px) scale(1.03);
+  transform: translateY(-2.5px) scale(1.05);
   border-color: color-mix(in srgb, var(--accent, #df4936) 52%, var(--border, #222520));
   background: var(--surface, #ffffff);
+  box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.32), 0 3px 8px rgba(15, 23, 42, 0.1);
 }
 
 .pearl-back-to-top:active {
-  transform: translateY(0) scale(0.96);
+  transform: translateY(0) scale(0.92);
+  transition-duration: 0.08s;
 }
 
 .pearl-back-to-top:focus-visible {

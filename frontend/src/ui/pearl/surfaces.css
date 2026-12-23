@@ -148,7 +148,7 @@
   box-shadow: var(--pearl-edge), var(--panel-shadow);
   transition: border-color 180ms ease, box-shadow 220ms ease, background-color 180ms ease;
 }
-:root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .session-card, .workspace-metrics, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card):hover {
+:root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .workspace-metrics, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card):not([data-pearl-action='card']):hover {
   transform: none;
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog, .pearl-ui, .pearl-key-lookup) .bg-white:not(.btn, .badge, .pearl-chip, .pearl-segment-switch button, .instrument-segmented-control button, .bg-gray-900, .bg-gray-800, .bg-slate-900, .bg-slate-800, .bg-black, .pearl-code-block, .pearl-code-header) {

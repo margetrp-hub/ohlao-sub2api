@@ -174,7 +174,10 @@ describe('DataTable', () => {
     const wrapper = mount(DataTable, { props: { columns: [{ key: 'id', label: 'ID' }], data: [] } })
     const instance = () => (wrapper.vm as any).virtualizer
     expect(instance().options.enabled).toBe(false)
+    // Standard 50-row paginated tables stay in document flow without nested virtual scrolling
     await wrapper.setProps({ data: Array.from({ length: 50 }, (_, id) => ({ id })) })
+    expect(instance().options.enabled).toBe(false)
+    await wrapper.setProps({ data: Array.from({ length: 100 }, (_, id) => ({ id })) })
     expect(instance().options.enabled).toBe(true)
     await wrapper.setProps({ loading: true })
     expect(instance().options.enabled).toBe(false)

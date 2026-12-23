@@ -708,10 +708,10 @@ function onPaletteKeydown(event: KeyboardEvent) {
   color: var(--text);
   box-shadow: var(--pearl-edge), 0 24px 80px -16px rgba(0, 0, 0, 0.52);
   overflow: hidden;
-  animation: pearl-cmd-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pearl-cmd-in 220ms var(--craft-spring-soft, cubic-bezier(0.22, 1.12, 0.36, 1)) backwards;
 }
 @keyframes pearl-cmd-in {
-  from { opacity: 0; transform: translate(-50%, -8px) scale(0.985); }
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.955); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 .pearl-cmd-input-row {
@@ -792,7 +792,11 @@ function onPaletteKeydown(event: KeyboardEvent) {
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  transition: background-color 220ms ease, border-color 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 240ms var(--craft-spring, cubic-bezier(0.22, 1.24, 0.36, 1));
+}
+.pearl-cmd-item:active {
+  transform: scale(0.985);
+  transition-duration: 75ms;
 }
 .pearl-cmd-item[data-active='true'] {
   background: color-mix(in srgb, var(--accent) 12%, var(--surface-soft));

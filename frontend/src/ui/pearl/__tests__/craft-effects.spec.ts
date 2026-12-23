@@ -55,6 +55,12 @@ describe('Pearl segmented controls', () => {
     expect(existing.attributes('data-state')).toBe('foreign')
     expect(existing.attributes('data-pearl-segment')).toBeUndefined()
   })
+
+  it('does not toggle data-ui-scrolling on documentElement during scroll', () => {
+    delete document.documentElement.dataset.uiScrolling
+    window.dispatchEvent(new Event('scroll'))
+    expect(document.documentElement.dataset.uiScrolling).toBeUndefined()
+  })
 })
 
 it('tracks one hovered card per frame and ignores touch input', () => {
