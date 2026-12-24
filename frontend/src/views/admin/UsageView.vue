@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <PearlUsageSurface class="composition-page space-y-4">
-      <header v-show="!isHeaderDocked" class="composition-section composition-wide usage-command-header">
+    <PearlUsageSurface class="composition-page">
+      <header v-show="!isHeaderDocked" :hidden="isHeaderDocked" class="composition-section composition-wide usage-command-header">
         <div v-if="!isHeaderDocked" class="usage-command-copy"><span class="pearl-usage-eyebrow">OPERATIONS / USAGE</span><h1>{{ t('usage.title') }}</h1></div>
         <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
           <div class="usage-command-actions"><DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" v-model:preset="datePreset" @change="onDateRangeChange" /><div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div></div>
@@ -54,7 +54,7 @@
           </button>
         </div>
 
-        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" class="border-b border-gray-100 dark:border-dark-700/50" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
+        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" class="border-b border-[var(--pearl-divider)]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
           <template #after-reset>
             <div v-if="activeTab !== 'ranking'" class="relative" ref="columnDropdownRef">
               <button
@@ -96,7 +96,7 @@
           </template>
         </UsageFilters>
 
-        <div v-show="activeTab === 'usage'" class="overflow-hidden rounded-b-2xl">
+        <div v-show="activeTab === 'usage'" class="overflow-hidden">
           <UsageTable
             flat
             :data="usageLogs"
@@ -122,7 +122,7 @@
             @update:pageSize="handlePageSizeChange"
           />
         </div>
-        <div v-show="activeTab === 'errors'" class="overflow-hidden rounded-b-2xl">
+        <div v-show="activeTab === 'errors'" class="overflow-hidden">
           <OpsErrorLogTable
             flat
             :rows="errRows" :total="errTotal" :loading="errLoading"
@@ -137,7 +137,7 @@
             @ipGeoBatchFailed="handleIpGeoBatchFailed" />
         </div>
         <!-- 懒挂载：首次切到该 tab 才请求排行数据，之后随筛选自动刷新 -->
-        <div v-if="rankingMounted" v-show="activeTab === 'ranking'" class="overflow-hidden rounded-b-2xl">
+        <div v-if="rankingMounted" v-show="activeTab === 'ranking'" class="overflow-hidden">
           <UserTokenRanking
             ref="rankingRef"
             :start-date="startDate"

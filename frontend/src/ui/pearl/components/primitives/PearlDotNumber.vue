@@ -86,7 +86,7 @@ const dots = computed(() => {
         cx: c + 0.5,
         cy: r + 0.5,
         on: onSet.has(key),
-        delayMs: ((r * 17 + c * 31) % 7) * 28,
+        delayMs: ((r * 17 + c * 31) % 7) * 12,
       })
     }
   }
@@ -143,7 +143,7 @@ const dots = computed(() => {
   transform-box: fill-box;
   transform-origin: center;
   /* Unchanged coordinates have no property delta and never start a transition. */
-  transition: opacity 380ms ease, transform 380ms cubic-bezier(.16, 1, .3, 1);
+  transition: opacity 200ms ease, transform 200ms cubic-bezier(.16, 1, .3, 1);
   transition-delay: var(--dot-delay);
 }
 .pearl-dot-svg circle.is-on {
@@ -155,7 +155,7 @@ const dots = computed(() => {
   transform: scale(0.76);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pearl-dot-svg { animation: dot-reveal 420ms var(--craft-spring, ease-out); }
+  .pearl-dot-svg { animation: dot-reveal 240ms var(--craft-spring, ease-out); }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .pearl-dot-number:hover .is-on {

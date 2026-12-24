@@ -2,7 +2,7 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useDocumentVisibility, usePreferredReducedMotion } from '@vueuse/core'
 
-const props = withDefaults(defineProps<{ value: number; precision?: number; prefix?: string; duration?: number }>(), { precision: 0, prefix: '', duration: 1600 })
+const props = withDefaults(defineProps<{ value: number; precision?: number; prefix?: string; duration?: number }>(), { precision: 0, prefix: '', duration: 420 })
 type Glyph = { key: string; char: string; digit: number | null; from: number; to: number }
 const reduced = usePreferredReducedMotion()
 const visibility = useDocumentVisibility()
@@ -55,7 +55,7 @@ async function update(initial = false) {
   for (const glyph of glyphs.value) {
     const tape = tapes.get(glyph.key)
     if (!tape?.animate || glyph.digit === null || glyph.from === glyph.to) continue
-    const animation = tape.animate([{ transform: transform(glyph.from) }, { transform: transform(glyph.to) }], { duration: props.duration, easing: 'cubic-bezier(.4,0,.2,1)' })
+    const animation = tape.animate([{ transform: transform(glyph.from) }, { transform: transform(glyph.to) }], { duration: props.duration, easing: 'cubic-bezier(.16,1.12,.3,1)' })
     animations.set(glyph.key, animation)
     animation.onfinish = () => { if (animations.get(glyph.key) === animation) animations.delete(glyph.key) }
   }

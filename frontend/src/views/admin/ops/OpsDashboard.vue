@@ -112,7 +112,7 @@
       </div>
 
       <!-- Row: Token Stats -->
-      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide grid grid-cols-1 gap-6">
+      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide grid grid-cols-1 gap-3.5">
         <OpsOpenAITokenStatsCard
           :platform-filter="platform"
           :group-id-filter="groupId"
@@ -907,9 +907,9 @@ watch(showSettingsDialog, async (show) => {
 </script>
 
 <style scoped>
-.composition-page.pearl-ops{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.composition-page.pearl-ops{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--section-gap,14px);align-items:start}
 .composition-page.pearl-ops>.composition-section{margin-block:0;min-width:0}
-.pearl-ops-signals,.pearl-ops-analysis{gap:20px;min-width:0}
+.pearl-ops-signals,.pearl-ops-analysis{gap:var(--section-gap,14px);min-width:0}
 /* Let kinetic porcelain cards own their 1px luminous bevel & internal spacing without outer clipping. */
 .pearl-ops-signal{display:flex;min-width:0;min-height:368px;height:100%}
 .pearl-ops-signal>:deep(.ui-craft-card){flex:1;min-width:0;min-height:0;width:100%;height:100%}

@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <PearlUsageSurface class="composition-page usage-view space-y-4" :data-theme-surface="activeThemeId">
-      <header v-show="!isHeaderDocked" class="composition-section composition-wide usage-command-header">
+    <PearlUsageSurface class="composition-page usage-view" :data-theme-surface="activeThemeId">
+      <header v-show="!isHeaderDocked" :hidden="isHeaderDocked" class="composition-section composition-wide usage-command-header">
         <div v-if="!isHeaderDocked" class="usage-command-copy"><span class="pearl-usage-eyebrow">WORKSPACE / USAGE</span><h1>{{ t('usage.title') }}</h1><button type="button" class="usage-records-jump" aria-controls="usage-detail-records" @click="jumpToRecords">{{ t('usage.jumpToRecords') }} ↓</button></div>
         <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
           <div class="usage-command-actions">
@@ -37,7 +37,7 @@
       </section>
 
       <div class="composition-section card overflow-hidden">
-        <div v-if="errorViewEnabled" class="flex items-center gap-5 border-b border-[var(--border)] px-5 pt-2.5">
+        <div v-if="errorViewEnabled" class="flex items-center gap-5 border-b border-[var(--pearl-divider)] px-5 pt-2.5">
           <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
             {{ t('usage.tabs.usage') }}
           </button>
@@ -46,7 +46,7 @@
           </button>
         </div>
 
-        <div class="border-b border-[var(--border)] px-5 py-3">
+        <div class="border-b border-[var(--pearl-divider)] px-5 py-3">
           <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-center gap-2">
               <div class="w-full sm:w-44">
@@ -94,7 +94,7 @@
                   </span>
                 </button>
               </div>
-              <div v-show="showMoreFilters" class="flex flex-wrap items-end gap-2.5 border-t border-[var(--border)] pt-2.5">
+              <div v-show="showMoreFilters" class="flex flex-wrap items-end gap-2.5 border-t border-[var(--pearl-divider)] pt-2.5">
                 <div class="w-full sm:w-auto sm:min-w-[180px]">
                   <label class="input-label">{{ t('usage.type') }}</label>
                   <Select v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />
@@ -177,7 +177,7 @@
             @ipGeoBatchFailed="handleIpGeoBatchFailed"
           />
 
-          <div v-if="pagination.total > 0" class="border-t border-[var(--border)] px-4 py-3">
+          <div v-if="pagination.total > 0" class="border-t border-[var(--pearl-divider)] px-4 py-3">
             <Pagination
               :page="pagination.page"
               :total="pagination.total"

@@ -291,6 +291,9 @@ html[data-ui-theme='pearl'] :is(.pearl-route-stage, .oh-public-content) {
 html[data-ui-theme='pearl'] :is(.modal-content, .select-dropdown) {
   animation: pearl-surface-fade-in 210ms var(--craft-spring-soft) backwards;
 }
+:root[data-ui-theme='pearl'][data-palette] .ui-rolling-ribbon {
+  transition: transform 240ms var(--craft-spring-soft, cubic-bezier(0.22, 1.12, 0.36, 1));
+}
 
 :root[data-pearl-motion-paused='true'] .pearl-live-dot::after,
 :root[data-pearl-motion-paused='true'] .pearl-stagger > * {

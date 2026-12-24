@@ -539,7 +539,7 @@ function triggerRingAnimation(items: RingItem[]) {
         ringAnimated.value = true
 
         // Animate percentage numbers
-        const duration = 1000
+        const duration = 420
         const startTime = performance.now()
         const targets = items.map(item => item.isBalance ? 0 : item.pct)
 

@@ -55,10 +55,10 @@ const avgTokensPerReq = computed(() => {
             </dl>
           </UsageMetricPopover>
         </span>
-        <strong class="metric-value"><PearlAnimatedNumber :value="spend" :compact="admin" :precision="4" prefix="$" :duration="560" /></strong>
+        <strong class="metric-value"><PearlAnimatedNumber :value="spend" :compact="admin" :precision="4" prefix="$" :duration="280" /></strong>
         <dl v-if="admin" class="metric-cost">
-          <div><dt>{{ t('usage.accountCostShort') }}</dt><dd><PearlAnimatedNumber :value="accountCost" compact :precision="4" prefix="$" :duration="560" /></dd></div>
-          <div><dt>{{ t('usage.standardCostShort') }}</dt><dd><PearlAnimatedNumber :value="standardCost" compact :precision="4" prefix="$" :duration="560" /></dd></div>
+          <div><dt>{{ t('usage.accountCostShort') }}</dt><dd><PearlAnimatedNumber :value="accountCost" compact :precision="4" prefix="$" :duration="280" /></dd></div>
+          <div><dt>{{ t('usage.standardCostShort') }}</dt><dd><PearlAnimatedNumber :value="standardCost" compact :precision="4" prefix="$" :duration="280" /></dd></div>
         </dl>
         <span v-else-if="Number.isFinite(standardCost)" class="metric-sub standard-price">
           {{ t('usage.standardCostShort') }} <s v-if="standardCost > spend">{{ money(standardCost) }}</s><span v-else>{{ money(standardCost) }}</span>
@@ -67,7 +67,7 @@ const avgTokensPerReq = computed(() => {
       <div class="metric metric-requests">
         <FileText v-if="!admin" class="metric-icon" aria-hidden="true" />
         <span class="metric-label">{{ admin ? '请求次数' : (zh ? '总请求数' : 'Total requests') }}</span>
-        <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_requests')" :compact="admin" :duration="560" /></strong>
+        <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_requests')" :compact="admin" :duration="280" /></strong>
         <span v-if="!admin" class="metric-sub">{{ zh ? '所选范围内' : 'Selected period' }}</span>
         <span v-else-if="avgTokensPerReq !== null" class="metric-sub">均次 {{ compactNumber(avgTokensPerReq) }} Token</span>
       </div>
@@ -76,15 +76,15 @@ const avgTokensPerReq = computed(() => {
         <span class="metric-label">
           <span>总 Token</span>
           <UsageMetricPopover title="Token 明细"><dl><div><dt>输入</dt><dd>{{ compactNumber(metric('total_input_tokens')) }}</dd></div><div><dt>输出</dt><dd>{{ compactNumber(metric('total_output_tokens')) }}</dd></div><div><dt>缓存创建</dt><dd>{{ compactNumber(metric('total_cache_creation_tokens')) }}</dd></div><div><dt>缓存读取</dt><dd>{{ compactNumber(metric('total_cache_read_tokens')) }}</dd></div></dl></UsageMetricPopover>
-          <span class="cache-rate">缓存命中率 <b><PearlAnimatedNumber :value="rate ?? NaN" :precision="1" :suffix="rate === null ? '' : '%'" :duration="440" /></b></span>
+          <span class="cache-rate">缓存命中率 <b><PearlAnimatedNumber :value="rate ?? NaN" :precision="1" :suffix="rate === null ? '' : '%'" :duration="220" /></b></span>
         </span>
-        <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_tokens')" compact :duration="560" /></strong>
-        <div class="token-breakdown"><span class="token-input">输入 <PearlAnimatedNumber :value="metric('total_input_tokens')" compact :duration="440" /></span><span class="token-output">输出 <PearlAnimatedNumber :value="metric('total_output_tokens')" compact :duration="440" /></span><span class="token-cache">缓存 <PearlAnimatedNumber :value="metric('total_cache_tokens')" compact :duration="440" /></span></div>
+        <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_tokens')" compact :duration="280" /></strong>
+        <div class="token-breakdown"><span class="token-input">输入 <PearlAnimatedNumber :value="metric('total_input_tokens')" compact :duration="220" /></span><span class="token-output">输出 <PearlAnimatedNumber :value="metric('total_output_tokens')" compact :duration="220" /></span><span class="token-cache">缓存 <PearlAnimatedNumber :value="metric('total_cache_tokens')" compact :duration="220" /></span></div>
       </div>
       <div class="metric metric-duration">
         <Clock v-if="!admin" class="metric-icon" aria-hidden="true" />
         <span class="metric-label">平均耗时</span>
-        <strong class="metric-value"><PearlAnimatedNumber :value="durationValue" :precision="durationUnit === 'ms' ? 0 : 2" :suffix="Number.isFinite(durationValue) ? durationUnit : ''" :duration="560" /></strong>
+        <strong class="metric-value"><PearlAnimatedNumber :value="durationValue" :precision="durationUnit === 'ms' ? 0 : 2" :suffix="Number.isFinite(durationValue) ? durationUnit : ''" :duration="280" /></strong>
       </div>
     </div>
   </section>
@@ -92,11 +92,11 @@ const avgTokensPerReq = computed(() => {
 
 <style scoped>
 .pearl-usage-metrics{--token-input:#2c745c;--token-output:#7c5b9f;--token-cache:#267582;container:usage-metrics / inline-size;min-width:0;padding:16px 20px 0;color:var(--text)}
-.dark .pearl-usage-metrics{--token-input:#9adabd;--token-output:#d0b8ee;--token-cache:#91dce4}.analytics-totals{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.95fr) minmax(0,1.4fr) minmax(0,.95fr);gap:0;padding-bottom:14px;border-bottom:1px solid var(--border);align-items:stretch;transition:opacity .18s}.metrics-loading{opacity:.48;pointer-events:none}.metric{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding-inline:14px}.metric:first-child{padding-left:0}.metric:last-child{padding-right:0}.metric+.metric{border-left:1px solid var(--pearl-divider,var(--border))}.metric-label{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;min-height:22px;font-size:12px;font-weight:500;color:var(--muted);line-height:1.4}.metric-value{max-width:100%;font-family:var(--font-display);font-size:clamp(20px,2.3cqi,28px);line-height:1.15;letter-spacing:0;font-weight:540;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}.metric-primary .metric-value{font-size:clamp(24px,2.8cqi,32px);line-height:1.1;letter-spacing:0;color:var(--accent)}.metric-sub{font-size:12.5px;line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:auto}.metric-duration .metric-value :deep(.animated-number-suffix){font-size:.45em;letter-spacing:0;color:var(--muted);margin-left:4px}.token-breakdown{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12.5px;line-height:1.45;font-variant-numeric:tabular-nums}.token-breakdown>span{white-space:nowrap}.token-input{color:var(--token-input)}.token-output{color:var(--token-output)}.token-cache{color:var(--token-cache)}.cache-rate{display:inline-flex;align-items:baseline;gap:4px;margin-top:0;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--token-cache) 10%,transparent);font-size:11px;color:var(--muted);line-height:1.5;white-space:nowrap}.cache-rate b{font-size:11.5px;font-weight:600;color:var(--token-cache);font-variant-numeric:tabular-nums;margin-left:1px}.metrics-error{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 16px;font-size:12px;color:var(--danger,#b94f60)}.metrics-error button{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}
+.dark .pearl-usage-metrics{--token-input:#9adabd;--token-output:#d0b8ee;--token-cache:#91dce4}.analytics-totals{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.95fr) minmax(0,1.4fr) minmax(0,.95fr);gap:0;padding-bottom:14px;border-bottom:1px solid var(--pearl-divider,var(--border));align-items:stretch;transition:opacity .18s}.metrics-loading{opacity:.48;pointer-events:none}.metric{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding-inline:16px}.metric:first-child{padding-left:0}.metric:last-child{padding-right:0}.metric+.metric{border-left:1px solid var(--pearl-divider,var(--border))}.metric-label{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;min-height:22px;font-size:12px;font-weight:550;color:var(--muted);line-height:1.4}.metric-value{max-width:100%;font-family:var(--font-display);font-size:clamp(20px,2.3cqi,27px);line-height:1.18;letter-spacing:0;font-weight:560;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}.metric-primary .metric-value{font-size:clamp(23px,2.7cqi,30px);line-height:1.12;letter-spacing:0;color:var(--accent)}.metric-sub{font-size:11.5px;line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:auto}.metric-duration .metric-value :deep(.animated-number-suffix){font-size:.45em;letter-spacing:0;color:var(--muted);margin-left:4px}.token-breakdown{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:11.5px;line-height:1.45;font-variant-numeric:tabular-nums}.token-breakdown>span{white-space:nowrap}.token-input{color:var(--token-input)}.token-output{color:var(--token-output)}.token-cache{color:var(--token-cache)}.cache-rate{display:inline-flex;align-items:baseline;gap:4px;margin-top:0;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--token-cache) 10%,transparent);font-size:11px;color:var(--muted);line-height:1.5;white-space:nowrap}.cache-rate b{font-size:11px;font-weight:600;color:var(--token-cache);font-variant-numeric:tabular-nums;margin-left:1px}.metrics-error{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 14px;font-size:12px;color:var(--danger,#b94f60)}.metrics-error button{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}
 /* Keep the separator in the gap so it disappears when the pair wraps. */
-.metric-cost{display:flex;overflow-x:clip;align-items:baseline;flex-wrap:wrap;gap:2px 12px;margin:0;max-width:100%;font-size:12.5px;color:var(--muted);line-height:1.5}
+.metric-cost{display:flex;overflow-x:clip;align-items:baseline;flex-wrap:wrap;gap:2px 12px;margin:0;max-width:100%;font-size:11.5px;color:var(--muted);line-height:1.5}
 .metric-cost>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 4px;max-width:100%}
-.metric-cost dd{margin:0;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--text)}
+.metric-cost dd{margin:0;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--text)}
 .metric-cost>div+div{position:relative}
 .metric-cost>div+div::before{content:'·';position:absolute;inset-inline-end:100%;width:12px;text-align:center}
 .cost-rows dt{flex:none}

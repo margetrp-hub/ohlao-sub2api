@@ -1,14 +1,14 @@
 <template>
   <AppLayout>
-    <div class="composition-page pearl-governance space-y-6">
+    <div class="composition-page pearl-governance space-y-3.5">
       <div v-if="loading" class="composition-section composition-wide flex items-center justify-center py-16">
         <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>
       </div>
 
       <template v-else>
-        <div v-show="!isHeaderDocked" class="composition-section flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div v-show="!isHeaderDocked" :hidden="isHeaderDocked" class="composition-section flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div v-if="!isHeaderDocked">
-            <h1 class="text-[22px] font-semibold tracking-tight text-[var(--text)]">{{ t('admin.riskControl.title') }}</h1>
+            <h1 class="text-[21px] font-semibold tracking-tight text-[var(--text)]">{{ t('admin.riskControl.title') }}</h1>
             <p class="mt-1 text-xs text-[var(--muted)]">{{ t('admin.riskControl.description') }}</p>
           </div>
           <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
@@ -32,7 +32,7 @@
           {{ t('admin.riskControl.engineUnavailable') }}
         </p>
 
-        <div class="composition-section grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div class="composition-section grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
           <div
             v-for="item in overviewItems"
             :key="item.key"
@@ -65,20 +65,20 @@
         <div
           v-if="showPreBlockRuntimeCard"
           data-test="pre-block-runtime-cards"
-          class="composition-section grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]"
+          class="composition-section grid grid-cols-1 gap-3.5 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]"
         >
           <div data-test="pre-block-sync-card" class="card">
-            <div class="flex flex-col gap-4 border-b border-gray-100 px-6 py-4 dark:border-dark-700 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex flex-col gap-3 border-b border-[var(--pearl-divider)] px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.preBlockSyncStatus') }}</h2>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.preBlockSyncHint') }}</p>
+                <h2 class="text-[14px] font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.preBlockSyncStatus') }}</h2>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.preBlockSyncHint') }}</p>
               </div>
               <span class="inline-flex w-fit items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 dark:bg-dark-700 dark:text-gray-300">
                 {{ modeLabel(status?.mode ?? configForm.mode) }}
               </span>
             </div>
 
-            <div class="p-6">
+            <div class="p-5">
               <div data-test="pre-block-metric-grid" class="grid grid-cols-2 gap-3 md:grid-cols-3">
                 <div
                   v-for="item in preBlockMetricItems"
@@ -95,10 +95,10 @@
           </div>
 
           <div data-test="pre-block-api-key-load-card" class="card">
-            <div class="flex flex-col gap-4 border-b border-gray-100 px-6 py-4 dark:border-dark-700 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex flex-col gap-3 border-b border-[var(--pearl-divider)] px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.preBlockAPIKeyLoad') }}</h2>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                <h2 class="text-[14px] font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.preBlockAPIKeyLoad') }}</h2>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                   {{ t('admin.riskControl.preBlockAPIKeyLoadHint') }}
                 </p>
               </div>
@@ -107,7 +107,7 @@
               </span>
             </div>
 
-            <div class="p-6">
+            <div class="p-5">
               <div
                 v-if="preBlockAPIKeyLoads.length > 0"
                 data-test="pre-block-api-key-load-list"

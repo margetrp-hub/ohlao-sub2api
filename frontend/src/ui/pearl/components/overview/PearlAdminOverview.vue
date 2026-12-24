@@ -42,7 +42,7 @@
           <circle cx="315" cy="48" r="32" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 4" />
         </svg>
         <header><span class="summary-icon"><Wallet :size="18" /></span><h2>{{ period === 'today' ? t('admin.dashboard.todayCost') : t('admin.dashboard.totalCost') }}</h2><div class="period-switch" role="group" aria-label="账务范围"><button type="button" :aria-pressed="period === 'today'" @click="period = 'today'">{{ isZh ? '今日' : 'Today' }}</button><button type="button" :aria-pressed="period === 'total'" @click="period = 'total'">{{ isZh ? '累计' : 'Total' }}</button></div></header>
-        <p class="billing-label">{{ t('admin.dashboard.actual') }}</p><p class="billing-value"><PearlAnimatedNumber :value="(period === 'today' ? stats.today_actual_cost : stats.total_actual_cost) ?? NaN" prefix="$" :precision="4" :duration="560" /></p>
+        <p class="billing-label">{{ t('admin.dashboard.actual') }}</p><p class="billing-value"><PearlAnimatedNumber :value="(period === 'today' ? stats.today_actual_cost : stats.total_actual_cost) ?? NaN" prefix="$" :precision="4" :duration="280" /></p>
         <dl class="billing-detail">
           <div><dt>{{ t('admin.dashboard.accountCost') }}</dt><dd>{{ money(period === 'today' ? stats.today_account_cost : stats.total_account_cost) }}</dd></div>
           <div><dt>{{ t('admin.dashboard.standard') }}</dt><dd>{{ money(period === 'today' ? stats.today_cost : stats.total_cost) }}</dd></div>
@@ -51,7 +51,7 @@
       </section>
       <section class="traffic-summary">
         <div class="section-heading"><h2>{{ t('admin.dashboard.todayRequests') }}</h2><div class="section-heading-tools"><PearlLiveBars :bars="5" speed="normal" /><Activity :size="16" /></div></div>
-        <p class="traffic-number"><PearlAnimatedNumber :value="stats.today_requests ?? NaN" compact :duration="560" /></p>
+        <p class="traffic-number"><PearlAnimatedNumber :value="stats.today_requests ?? NaN" compact :duration="280" /></p>
         <span class="traffic-total">{{ t('common.total') }} {{ number(stats.total_requests) }}</span>
         <dl class="traffic-facts"><div><dt>{{ t('admin.dashboard.todayTokens') }}</dt><dd :title="number(stats.today_tokens)">{{ compactNumber(stats.today_tokens ?? NaN) }}</dd></div><div><dt>{{ t('admin.dashboard.totalTokens') }}</dt><dd :title="number(stats.total_tokens)">{{ compactNumber(stats.total_tokens ?? NaN) }}</dd></div></dl>
         <PearlMicroGauge class="card-micro-gauge" mode="spectrum" :values="trendSpark" label="SPECTRUM" />
@@ -130,20 +130,20 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 </script>
 
 <style scoped>
-.pearl-admin-overview{display:grid;gap:10px;min-width:0;color:var(--text)}
+.pearl-admin-overview{display:grid;gap:var(--section-gap,14px);min-width:0;color:var(--text)}
 .overview-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:0}
 .overview-title-block{min-width:0;flex:0 0 auto}
-.eyebrow{font-size:12px;font-weight:550;letter-spacing:.15em;color:var(--muted);margin-bottom:2px}
-.overview-heading h1{font-family:var(--font-display);font-size:clamp(20px,1.8vw,24px);font-weight:560;letter-spacing:-.035em;line-height:1.2}
+.eyebrow{font-size:11.5px;font-weight:550;letter-spacing:.15em;color:var(--muted);margin-bottom:2px}
+.overview-heading h1{font-family:var(--font-display);font-size:21px;font-weight:600;letter-spacing:-.03em;line-height:1.25}
 .overview-heading-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0;flex:1 1 auto}
-.snapshot-time{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.snapshot-time{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
 .snapshot-time.stale{color:var(--warning);border-color:color-mix(in srgb,var(--warning) 40%,var(--border))}
 .ops-action-strip{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex-wrap:balance;gap:6px}
-.ops-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:12.5px;transition:border-color 180ms ease,background-color 180ms ease}
+.ops-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:12px;transition:border-color 180ms ease,background-color 180ms ease}
 .ops-pill:hover{border-color:color-mix(in srgb,var(--accent) 42%,var(--border));background:var(--surface-soft)}
 .ops-pill.is-alert{border-color:var(--danger-border,color-mix(in srgb,var(--danger) 40%,var(--border)));background:var(--danger-soft,color-mix(in srgb,var(--danger) 10%,var(--surface)));color:var(--danger);font-weight:550}
-.overview-grid{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) minmax(0,.92fr);gap:12px}
-.overview-grid>section{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,12px);padding:16px 18px;background:var(--surface);transition:border-color 180ms ease}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) minmax(0,.92fr);gap:var(--section-gap,14px)}
+.overview-grid>section{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,14px);padding:16px 18px;background:var(--surface);box-shadow:var(--panel-shadow);transition:border-color 180ms ease}
 .overview-grid>.billing-summary{position:relative;overflow:hidden;background:var(--surface);border-color:color-mix(in srgb,var(--accent) 28%,var(--border))}
 .overview-grid>.traffic-summary{position:relative;overflow:hidden;background:var(--surface)}
 .overview-grid>.performance-summary{position:relative;overflow:hidden;background:var(--surface)}
@@ -151,43 +151,43 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .billing-summary>.billing-dither.ui-dither-canvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;border-radius:inherit;opacity:.16;pointer-events:none;z-index:0}
 .pearl-card-topo{position:absolute;inset:0;width:100%;height:100%;color:var(--accent);opacity:.07;pointer-events:none;z-index:0}
 .billing-summary>header,.section-heading{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.billing-summary h2,.section-heading h2{font-size:13px;font-weight:560}
+.billing-summary h2,.section-heading h2{font-size:13.5px;font-weight:600;line-height:1.35}
 .billing-summary h2{margin-right:auto}
 .summary-icon{color:var(--accent);display:flex}
 .section-heading>svg,.section-heading-tools{color:var(--muted)}
 .section-heading-tools{display:inline-flex;align-items:center;gap:8px;flex:none}
 .period-switch{display:flex;padding:2px;border:1px solid var(--border);border-radius:7px;background:var(--surface-soft)}
-.period-switch button{border-radius:5px;padding:3px 8px;font-size:12.5px;color:var(--muted);transition:background-color 260ms ease,color 260ms ease}
+.period-switch button{border-radius:5px;padding:3px 8px;font-size:12px;color:var(--muted);transition:background-color 200ms ease,color 200ms ease}
 .period-switch button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px #0000000a}
-.billing-label{color:var(--muted);font-size:12.5px;margin-top:10px}
-.billing-value{display:flex;gap:6px;align-items:baseline;font-family:var(--font-display);font-size:clamp(24px,2.5vw,33px);font-weight:520;letter-spacing:-.045em;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums lining-nums}
+.billing-label{color:var(--muted);font-size:12px;margin-top:10px}
+.billing-value{display:flex;gap:6px;align-items:baseline;font-family:var(--font-display);font-size:clamp(24px,2.5vw,32px);font-weight:540;letter-spacing:-.04em;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums lining-nums}
 .billing-value>span:not(.animated-number){font-size:16px;color:var(--muted)}
 .billing-detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
-.billing-detail dt{font-size:12.5px;color:var(--muted);margin-bottom:3px}
+.billing-detail dt{font-size:12px;color:var(--muted);margin-bottom:3px}
 .billing-detail dd{font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.billing-link{margin-top:auto;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding-top:10px;font-size:12px;color:var(--accent)}
-.traffic-number{font-family:var(--font-display);font-size:30px;font-weight:520;line-height:1.2;letter-spacing:-.04em;margin-top:10px;font-variant-numeric:tabular-nums lining-nums;overflow-wrap:anywhere}
-.traffic-total{font-size:12.5px;color:var(--muted)}
-.traffic-facts{display:grid;gap:8px;border-top:1px solid var(--border);padding-top:10px;margin-top:12px}
-.traffic-facts>div,.performance-summary dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px}
-.traffic-facts dt,.performance-summary dt{color:var(--muted)}
+.billing-link{margin-top:auto;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--pearl-divider,var(--border));padding-top:10px;font-size:12.5px;color:var(--accent)}
+.traffic-number{font-family:var(--font-display);font-size:30px;font-weight:540;line-height:1.2;letter-spacing:-.04em;margin-top:10px;font-variant-numeric:tabular-nums lining-nums;overflow-wrap:anywhere}
+.traffic-total{font-size:12px;color:var(--muted)}
+.traffic-facts{display:grid;gap:8px;border-top:1px solid var(--pearl-divider,var(--border));padding-top:10px;margin-top:12px}
+.traffic-facts>div,.performance-summary dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12.5px}
+.traffic-facts dt,.performance-summary dt{color:var(--muted);font-size:12px}
 .traffic-facts dd,.performance-summary dd{font-variant-numeric:tabular-nums;text-align:right}
 .performance-summary dl{display:grid;gap:9px;margin-top:12px}
 .performance-summary dl>.performance-main{align-items:center}
 .performance-main dd{display:flex;align-items:center;justify-content:flex-end}
-.performance-summary dl>div:nth-child(3){border-top:1px solid var(--border);padding-top:10px}
+.performance-summary dl>div:nth-child(3){border-top:1px solid var(--pearl-divider,var(--border));padding-top:10px}
 .card-micro-gauge{margin-top:auto;padding-top:10px}
-.inventory-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);overflow:hidden}
-.inventory-item{display:flex;align-items:center;gap:10px;padding:12px 15px;min-width:0;transition:background-color 280ms ease}
+.inventory-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow);overflow:hidden}
+.inventory-item{display:flex;align-items:center;gap:10px;padding:13px 16px;min-width:0;transition:background-color 200ms ease}
 .inventory-item:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
 .inventory-item.is-alert-pulse{background:radial-gradient(circle at 12% 50%,color-mix(in srgb,var(--danger) 12%,transparent),transparent 70%)}
-.inventory-item+.inventory-item{border-left:1px solid var(--border)}
+.inventory-item+.inventory-item{border-left:1px solid var(--pearl-divider,var(--border))}
 .inventory-icon{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--border);border-radius:9px;background:var(--surface-soft);color:var(--accent)}
 .inventory-item.is-alert-pulse .inventory-icon{border-color:color-mix(in srgb,var(--danger) 40%,var(--border));color:var(--danger)}
 .inventory-item>span:nth-child(2){min-width:0;flex:1}
-.inventory-item small{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+.inventory-item small{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
 .inventory-item strong{display:flex;gap:8px;align-items:center;font-family:var(--font-display);font-size:18px;font-weight:560;font-variant-numeric:tabular-nums lining-nums;flex-wrap:wrap}
-.inventory-item em{font-size:12.5px;font-weight:400;font-style:normal;color:var(--muted)}
+.inventory-item em{font-size:11.5px;font-weight:400;font-style:normal;color:var(--muted)}
 .inventory-item>svg{color:var(--muted);flex:none}
 .error-count{font-weight:500;color:var(--danger)}
 .pearl-admin-overview a:focus-visible,.period-switch button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:5px}

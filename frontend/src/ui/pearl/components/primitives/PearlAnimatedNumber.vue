@@ -7,7 +7,7 @@ const exactFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2
 
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
-const props = defineProps({ value: { type: Number, required: true }, precision: { type: Number, default: 0 }, compact: Boolean, duration: { type: Number, default: 900 }, prefix: { type: String, default: '' }, suffix: { type: String, default: '' } })
+const props = defineProps({ value: { type: Number, required: true }, precision: { type: Number, default: 0 }, compact: Boolean, duration: { type: Number, default: 320 }, prefix: { type: String, default: '' }, suffix: { type: String, default: '' } })
 const displayed = ref(0)
 const previous = ref(props.value)
 const digits = computed(() => Math.max(0, Math.min(12, Math.trunc(props.precision) || 0)))

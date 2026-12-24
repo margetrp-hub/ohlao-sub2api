@@ -102,7 +102,7 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 }
 .pearl-shell :is(button,a,input,select,textarea):focus-visible, .pearl-ui :is(button,a,input,select,textarea):focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 88%, transparent); outline-offset: 2px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 .pearl-content { min-width: 0; container: pearl-content / inline-size; }
-.pearl-main { width: 100%; max-width: 1680px; margin-inline: auto; padding: 8px var(--content-inset) 20px; }
+.pearl-main { width: 100%; max-width: 1680px; margin-inline: auto; padding: 14px var(--content-inset) 24px; }
 .pearl-main :is(h1, h2, h3) { text-wrap: balance; }
 /* The track paints the full document row; only its viewport-sized contents stick. */
 .pearl-sidebar { align-self: stretch; min-width: 0; background: var(--surface-soft); border-right: 1px solid var(--border); }
@@ -175,7 +175,7 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-shell:has(.game-frame) > .pearl-content > .pearl-main > .pearl-route-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .pearl-header-context, .pearl-header-tools, .pearl-breadcrumb, .pearl-appearance { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pearl-header-context { flex: 0 1 auto; }
-.pearl-header-page-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: 1 1 auto; min-width: 0; margin-left: auto; padding-right: 10px; border-right: 1px solid var(--border); }
+.pearl-header-page-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: 1 1 auto; min-width: 0; margin-left: auto; padding-right: 10px; border-right: 1px solid var(--pearl-divider, var(--border)); }
 .pearl-header-page-actions:empty { display: none; }
 .pearl-header-page-actions :is(.btn, button.btn, a.btn) { min-height: 30px; height: 30px; padding: 0 10px; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; border-radius: var(--radius-control, 8px); }
 .pearl-header-page-actions .btn-primary { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; box-shadow: inset 0 1px 0 #ffffff24, 0 2px 8px color-mix(in srgb, var(--accent) 22%, transparent); }
@@ -232,8 +232,8 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-breadcrumb-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: 15px; font-weight: 620; letter-spacing: -.022em; line-height: 1.3; color: var(--text); }
 .pearl-breadcrumb-count { flex: none; padding: 1px 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-soft); font-family: var(--font-mono); font-size: 11.5px; font-weight: 550; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pearl-appearance { gap: 6px; flex: none; }
-.pearl-header-appearance { border-left: 1px solid var(--border); padding-left: 8px; }
-.pearl-header-balance { border-left: 1px solid var(--border); padding-left: 8px; }
+.pearl-header-appearance { border-left: 1px solid var(--pearl-divider, var(--border)); padding-left: 8px; }
+.pearl-header-balance { border-left: 1px solid var(--pearl-divider, var(--border)); padding-left: 8px; }
 .pearl-icon-button { display: inline-flex; justify-content: center; align-items: center; height: 34px; width: 34px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); flex: none; }
 .pearl-icon-button:hover:not(:disabled),.pearl-icon-button[data-state='open']:not(:disabled) { background: var(--surface-soft); color: var(--text); }
 .pearl-icon-button:active:not(:disabled) { transform: translateY(1px); }

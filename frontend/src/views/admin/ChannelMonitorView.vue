@@ -1,12 +1,13 @@
 <template>
   <AppLayout>
-    <div class="composition-page w-full min-w-0 space-y-6 pb-8">
+    <div class="composition-page w-full min-w-0 space-y-3.5 pb-8">
       <header
         v-show="!isHeaderDocked"
+        :hidden="isHeaderDocked"
         class="pearl-account-surface page-header mb-0 p-5 sm:p-6"
       >
         <template v-if="!isHeaderDocked">
-          <h1 class="page-title flex items-center gap-2 text-[22px] font-semibold tracking-tight text-[var(--text)]">
+          <h1 class="page-title flex items-center gap-2 text-[21px] font-semibold tracking-tight text-[var(--text)]">
             <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
               <Icon name="chart" size="sm" />
             </span>
@@ -20,7 +21,7 @@
             }}
           </p>
         </template>
-        <div class="mt-4 border-t border-gray-100 pt-4 dark:border-dark-700">
+        <div class="mt-3.5 border-t border-[var(--pearl-divider)] pt-3.5">
           <Teleport :to="headerActionsTarget || 'body'" :disabled="!isHeaderDocked">
             <div
               class="pearl-header-tabs tabs inline-flex w-full max-w-2xl flex-wrap sm:w-auto"
