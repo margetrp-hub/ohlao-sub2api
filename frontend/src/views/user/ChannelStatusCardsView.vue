@@ -1166,7 +1166,7 @@ onMounted(() => { void loadGroupRates() })
 .telemetry-pool-pill{border-color:color-mix(in srgb,var(--accent) 32%,var(--border));color:var(--accent);background:var(--accent-soft,color-mix(in srgb,var(--accent) 10%,transparent))}
 .unified-provider-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media(max-width:960px){.unified-provider-grid{grid-template-columns:1fr}}
-.telemetry-sub-card{border:1px solid color-mix(in srgb,var(--border) 82%,transparent);border-radius:10px;background:var(--surface-soft);padding:8px 11px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.telemetry-sub-card{border:0;border-radius:12px;background:var(--surface-soft);padding:9px 12px;display:flex;flex-direction:column;gap:5px;min-width:0}
 .unified-provider-card.verdict-official_issue_routed{border-color:color-mix(in srgb,#22c55e 45%,var(--border))}
 .unified-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .weather-emoji{font-size:14px;line-height:1;flex-shrink:0}

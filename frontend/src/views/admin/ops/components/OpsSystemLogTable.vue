@@ -475,21 +475,21 @@ onMounted(async () => {
     </div>
 
     <div class="mb-2.5 flex flex-wrap items-end gap-2.5">
-      <label class="w-full text-xs text-[var(--muted)] sm:w-28">
+      <label class="block w-full text-xs text-[var(--muted)] sm:w-28">
         {{ t('admin.ops.systemLogs.timeRange') }}
         <Select v-model="filters.time_range" class="mt-1" :options="timeRangeOptions" />
       </label>
-      <label class="w-full text-xs text-[var(--muted)] sm:w-32">
+      <label class="block w-full text-xs text-[var(--muted)] sm:w-32">
         {{ t('admin.ops.systemLogs.level') }}
         <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" />
       </label>
-      <label class="min-w-[150px] flex-1 text-xs text-[var(--muted)]">
+      <label class="block min-w-[150px] flex-1 text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.component') }}
-        <input v-model="filters.component" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.componentPlaceholder')" @keyup.enter="applyFilters" />
+        <input v-model="filters.component" type="text" class="input mt-1 h-[34px]" :placeholder="t('admin.ops.systemLogs.componentPlaceholder')" @keyup.enter="applyFilters" />
       </label>
-      <label class="min-w-[180px] flex-[1.3] text-xs text-[var(--muted)]">
+      <label class="block min-w-[180px] flex-[1.3] text-xs text-[var(--muted)]">
         {{ t('admin.ops.systemLogs.keyword') }}
-        <input v-model="filters.q" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" @keyup.enter="applyFilters" />
+        <input v-model="filters.q" type="text" class="input mt-1 h-[34px]" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" @keyup.enter="applyFilters" />
       </label>
       <div class="flex flex-wrap items-center gap-1.5">
         <button

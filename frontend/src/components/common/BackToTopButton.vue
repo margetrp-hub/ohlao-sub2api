@@ -45,6 +45,15 @@ function syncRingProgress(ratio: number) {
   }
 }
 
+function isEligibleScrollContainer(el: EventTarget | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement) || !el.isConnected) return false
+  if (el === document.documentElement || el === document.body) return false
+  if (el.closest('aside, nav, .pearl-sidebar, .pearl-nav-scroll, [role="navigation"]')) return false
+  return el.clientWidth >= window.innerWidth * 0.45 &&
+    el.clientHeight >= window.innerHeight * 0.45 &&
+    el.scrollHeight - el.clientHeight > 120
+}
+
 function resolveScrollMetrics(): { top: number; max: number; target: HTMLElement | null } {
   const winTop = window.scrollY || document.documentElement.scrollTop || 0
   const docEl = document.documentElement
@@ -52,7 +61,7 @@ function resolveScrollMetrics(): { top: number; max: number; target: HTMLElement
   if (winTop > 0 || winMax >= 240) {
     return { top: winTop, max: winMax, target: null }
   }
-  if (activeScrollEl && activeScrollEl.isConnected) {
+  if (isEligibleScrollContainer(activeScrollEl)) {
     const max = Math.max(0, activeScrollEl.scrollHeight - activeScrollEl.clientHeight)
     if (max >= 240 && activeScrollEl.scrollTop > 0) {
       return { top: activeScrollEl.scrollTop, max, target: activeScrollEl }
@@ -88,14 +97,7 @@ function updateScrollState() {
   }
   const candidate = pendingScrollTarget
   pendingScrollTarget = null
-  if (
-    candidate instanceof HTMLElement &&
-    candidate.isConnected &&
-    candidate !== document.documentElement &&
-    candidate !== document.body &&
-    candidate.scrollHeight - candidate.clientHeight > 120 &&
-    candidate.clientHeight >= window.innerHeight * 0.45
-  ) {
+  if (isEligibleScrollContainer(candidate)) {
     activeScrollEl = candidate
   }
   const { top, max } = resolveScrollMetrics()
@@ -136,6 +138,11 @@ watch(
   () => route.fullPath,
   () => {
     activeScrollEl = null
+    pendingScrollTarget = null
+    if (visible.value) {
+      preserveFocusBeforeHide()
+      visible.value = false
+    }
     scheduleUpdate()
   }
 )
@@ -184,12 +191,12 @@ onBeforeUnmount(() => {
 <style scoped>
 .pearl-back-to-top {
   position: fixed;
-  right: 12px;
-  --return-inset: 16px;
+  right: 8px;
+  --return-inset: 14px;
   bottom: clamp(calc(var(--return-inset) + env(safe-area-inset-bottom)), var(--ai-troupe-clearance, 0px), 100dvh - 56px);
   z-index: 64;
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--border, #222520) 76%, transparent);

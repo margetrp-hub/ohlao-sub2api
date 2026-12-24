@@ -406,7 +406,10 @@ watch(sharedSelectedMemberId, (nextId) => {
   }
 })
 const isAuthPage = (path?: string) => /^\/(?:login|register|forgot-password|reset-password|email-verify)\/?$/.test(path ?? '')
-const isCompactPage = (path?: string) => /^\/(?:monitor(?:\/cards)?|profile|tickets|subsite-admin(?:\/.*)?|admin\/(?:users|orders|tickets|settings))\/?$/.test(path ?? '')
+const isCompactPage = (path?: string) =>
+  /^\/(?:admin(?:\/.*)?|subsite-admin(?:\/.*)?|dashboard|usage|keys(?:\/.*)?|purchase|orders|subscriptions|redeem|affiliate|profile|tickets|team|subsite-apply|monitor(?:\/.*)?|available-channels)\/?$/.test(
+    path ?? ''
+  )
 const isPublicReadingPage = (path?: string) =>
   isCompactPage(path) ||
   isAuthPage(path) ||
@@ -538,6 +541,12 @@ const dockStyle = computed(() => {
       return {
         right: '12px',
         bottom: 'max(12px, env(safe-area-inset-bottom))',
+      }
+    }
+    if (isCompactDock.value && collapsed.value) {
+      return {
+        right: '8px',
+        bottom: '12px',
       }
     }
     return {
@@ -1135,9 +1144,13 @@ onBeforeUnmount(() => {
 
 .ai-troupe-collapsed-pill.is-compact {
   position: relative;
-  width: 42px;
-  height: 42px;
-  padding: 5px;
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+}
+.ai-troupe-collapsed-pill.is-compact .ai-troupe-collapsed-avatar {
+  width: 28px;
+  height: 28px;
 }
 .ai-troupe-collapsed-pill.is-compact .ai-troupe-collapsed-text { display: none; }
 .ai-troupe-collapsed-pill.is-compact .ai-troupe-status-dot {

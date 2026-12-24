@@ -19,7 +19,7 @@ function accountCost(row: { total_cost?: number | null; account_stats_cost?: num
 </script>
 
 <template>
-  <div class="text-sm">
+  <div class="text-xs">
     <UsageMetricPopover :title="t('usage.costDetails')" :label="t('usage.costDetails') + ' · ' + row.model + ' · ' + money(row.actual_cost, 6)">
       <template #trigger>
         <span class="usage-charge-amount">{{ money(row.actual_cost, 6) }}</span>

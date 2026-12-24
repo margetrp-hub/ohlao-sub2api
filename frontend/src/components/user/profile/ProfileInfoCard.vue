@@ -19,7 +19,7 @@
       <div data-testid="profile-main-column" class="space-y-6">
         <section
           data-testid="profile-basics-panel"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
+          class="card border border-[var(--border)] bg-[var(--surface)] p-6"
         >
           <div class="mb-5 flex items-start justify-between gap-4">
             <div>

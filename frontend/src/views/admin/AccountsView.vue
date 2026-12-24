@@ -416,7 +416,7 @@
             />
           </template>
           <template #header-priority="{ column }">
-            <div class="flex items-center gap-1">
+            <div class="flex items-center gap-1 whitespace-nowrap">
               <span>{{ column.label }}</span>
               <span @click.stop>
                 <HelpTooltip :content="t('admin.accounts.priorityColumnHint')" width-class="w-72" />
@@ -2923,8 +2923,10 @@ onUnmounted(() => {
 .resource-account-identity .resource-account-name-link{min-width:0;max-width:100%;width:100%;margin-left:0}
 .resource-account-identity .resource-identity-name{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
 .resource-account-identity .resource-identity-subtitle{max-width:100%}
-.resource-accounts-table :deep(th[data-field='groups']),.resource-accounts-table :deep(td[data-field='groups']){width:200px;min-width:190px;max-width:210px}
-.resource-account-groups{width:180px;max-width:100%;min-width:0}
+.resource-accounts-table :deep(th[data-field='groups']),.resource-accounts-table :deep(td[data-field='groups']){width:196px;min-width:186px;max-width:204px;overflow:hidden}
+.resource-account-groups{width:100%;max-width:178px;min-width:0;overflow:hidden}
+.resource-accounts-table :deep(th[data-field='priority']),.resource-accounts-table :deep(td[data-field='priority']){min-width:96px;white-space:nowrap}
+.resource-accounts-table :deep(th[data-field='actions']),.resource-accounts-table :deep(td[data-field='actions']){min-width:164px;white-space:nowrap}
 .resource-accounts-table :deep(th[data-field='status']),.resource-accounts-table :deep(td[data-field='status']){width:126px;min-width:118px;max-width:148px}
 .resource-account-status{width:106px;max-width:100%;min-width:0}
 .resource-account-status :deep(.account-status-summary){flex-wrap:wrap;gap:4px}

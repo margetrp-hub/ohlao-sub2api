@@ -67,7 +67,7 @@
               </section>
               <aside class="pearl-checkout-cashier">
                 <PaymentMethodSelector :methods="methodOptions" :selected="selectedMethod" @select="selectedMethod = $event" />
-                <div v-if="validAmount > 0" class="pearl-checkout-recap">
+                <div class="pearl-checkout-recap">
                   <div class="pearl-checkout-total"><span>{{ t('payment.actualPay') }}</span><strong>{{ formatSelectedPaymentAmount(totalAmount) }}</strong></div>
                   <dl class="pearl-checkout-lines">
                     <div><dt>{{ t('payment.paymentAmount') }}</dt><dd :class="{ 'pearl-checkout-strike': discountAmount > 0 }">{{ formatSelectedPaymentAmount(validAmount) }}</dd></div>
