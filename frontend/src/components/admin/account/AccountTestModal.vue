@@ -322,7 +322,7 @@
       <div class="flex justify-end gap-3">
         <button
           @click="handleClose"
-          class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-ui-soft dark:text-gray-300 dark:hover:bg-dark-500"
+          class="rounded-lg bg-ui-soft px-4 py-2 text-sm font-medium text-ui-text-default transition-colors hover:bg-gray-200 dark:hover:bg-dark-500"
         >
           {{ t('common.close') }}
         </button>

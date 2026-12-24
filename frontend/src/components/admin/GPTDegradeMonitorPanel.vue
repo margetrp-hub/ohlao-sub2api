@@ -176,7 +176,7 @@
                 :class="
                   draft.model === preset
                     ? 'bg-primary-100 font-medium text-primary-700 dark:bg-primary-900/40 dark:text-primary-300'
-                    : 'bg-gray-200/70 text-gray-600 hover:bg-ui-soft dark:text-dark-300'
+                    : 'bg-ui-soft text-ui-text-default hover:bg-gray-200 dark:hover:bg-dark-600'
                 "
                 @click="draft.model = preset"
               >
@@ -268,7 +268,7 @@
               :class="
                 draft.group_ids.includes(opt.id)
                   ? 'border-primary-500 bg-primary-50 font-semibold text-primary-700 dark:border-primary-500 dark:bg-primary-900/30 dark:text-primary-300'
-                  : 'border-gray-200 bg-white text-gray-700 hover:border-ui-border dark:bg-dark-800 dark:text-dark-200'
+                  : 'border-ui-border bg-ui-surface text-ui-text-default hover:border-gray-300 dark:hover:border-dark-500'
               "
               @click="toggleGroupSelection(opt.id)"
             >

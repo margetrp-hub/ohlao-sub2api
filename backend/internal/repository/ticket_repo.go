@@ -592,7 +592,6 @@ func (r *ticketRepository) ListTickets(ctx context.Context, filter service.Ticke
 		case service.TicketListScopeHistory:
 			statWhere = append(statWhere, fmt.Sprintf("st.status = $%d", sIdx))
 			statArgs = append(statArgs, service.TicketStatusClosed)
-			sIdx++
 		case service.TicketListScopeActive, service.TicketHandlerScopeAdmin, service.TicketHandlerScopeSubsiteOwner:
 			totalExpr = "COALESCE(SUM(CASE WHEN st.status <> 'closed' THEN 1 ELSE 0 END), 0)"
 		}

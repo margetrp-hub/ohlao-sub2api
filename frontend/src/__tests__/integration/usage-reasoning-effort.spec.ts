@@ -200,6 +200,7 @@ const adminMappedLog = {
 
 const sharedPageStubs = {
   AppLayout: layoutStub,
+  FloatingMenu: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
   Pagination: true,
   Select: true,
   DateRangePicker: true,

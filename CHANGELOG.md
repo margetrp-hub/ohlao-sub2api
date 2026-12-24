@@ -2,6 +2,16 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.8] - 2026-12-24
+
+### 设计系统与全站语义 Token 升级
+- **升级 OHLao Craft UI 至 `v1.36.1`**（含离线 `.tgz` 同步与 12+ 主题包切换规格对齐），将 3,000+ 硬编码 Tailwind/CSS 颜色、动效与圆角/层级字面量迁移至 `--ui-*` 语义 Token，使 13 套主题包在浅色与深色模式下保持一致。
+- **修复暗色模式与层叠回归**：修复 20 个组件/视图中 54 处 `hover:`/`focus:` 前缀误吞基础态 `dark:*` 类的回归（覆盖 `KeysView`、`GroupsView`、账号编辑弹窗、代理与设置页等），恢复登录弹窗遮罩与液态玻璃顶栏 `z-index` 层级关系。
+
+### SEO 与工程质量收敛
+- **API / 镜像子域防索引**：对 `api`/`fast`/`cn`/`cf` 子域返回 `X-Robots-Tag: noindex, nofollow`，`robots.txt` 禁止抓取 `/v1` 与 `/logout`，规范 `sitemap.xml` 与主域 canonical。
+- **安全与 CI 收口**：升级前端 `axios` 修复 `GHSA-6746-99mh-37fc`，补齐 `check-sensitive` 规范域白名单，修复 2 组前端 Vitest 断言与后端 `golangci-lint` 全部告警。
+
 ## [v0.2.30-OL.1.11] - 2026-12-20
 
 ### API 密钥表格热修复

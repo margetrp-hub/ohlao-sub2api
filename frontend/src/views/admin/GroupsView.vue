@@ -1579,7 +1579,7 @@
                                 'admin.groups.openaiMessages.claudeModelPlaceholder',
                               )
                             "
-                            class="input bg-gray-50 focus:bg-ui-surface dark:focus:bg-dark-900"
+                            class="input bg-ui-soft focus:bg-ui-surface"
                           />
                         </div>
                         <div
@@ -1603,7 +1603,7 @@
                                 'admin.groups.openaiMessages.targetModelPlaceholder',
                               )
                             "
-                            class="input bg-gray-50 focus:bg-ui-surface dark:focus:bg-dark-900"
+                            class="input bg-ui-soft focus:bg-ui-surface"
                           />
                         </div>
                       </div>
@@ -3214,7 +3214,7 @@
                                 'admin.groups.openaiMessages.claudeModelPlaceholder',
                               )
                             "
-                            class="input bg-gray-50 focus:bg-ui-surface dark:focus:bg-dark-900"
+                            class="input bg-ui-soft focus:bg-ui-surface"
                           />
                         </div>
                         <div
@@ -3238,7 +3238,7 @@
                                 'admin.groups.openaiMessages.targetModelPlaceholder',
                               )
                             "
-                            class="input bg-gray-50 focus:bg-ui-surface dark:focus:bg-dark-900"
+                            class="input bg-ui-soft focus:bg-ui-surface"
                           />
                         </div>
                       </div>

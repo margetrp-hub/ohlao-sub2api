@@ -669,7 +669,7 @@
   :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header {
     position: sticky;
     top: 10px;
-    z-index: var(--ui-z-raised);
+    z-index: var(--ui-z-header);
     margin: 10px var(--content-inset) 4px;
     padding: 6px 12px 6px 14px;
     border-radius: 12px;

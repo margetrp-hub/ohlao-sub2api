@@ -198,7 +198,7 @@ export function useChannelMonitorFormat() {
       default:
         return active
           ? 'border-gray-400 bg-gray-50 text-gray-700 dark:border-dark-500 dark:bg-dark-700 dark:text-gray-200'
-          : 'border-gray-200 bg-white text-gray-600 hover:border-ui-border dark:bg-dark-800 dark:text-gray-400'
+          : 'border-ui-border bg-ui-surface text-ui-muted hover:border-gray-300 dark:hover:border-dark-600'
     }
   }
 

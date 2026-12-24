@@ -1747,7 +1747,7 @@
                   'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                   modelRestrictionMode === 'whitelist'
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
                 ]"
               >
                 <svg
@@ -1772,7 +1772,7 @@
                   'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                   modelRestrictionMode === 'mapping'
                     ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
                 ]"
               >
                 <svg
@@ -2067,7 +2067,7 @@
                   'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
                   selectedErrorCodes.includes(code.value)
                     ? 'bg-red-100 text-red-700 ring-1 ring-red-500 dark:bg-red-900/30 dark:text-red-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
                 ]"
               >
                 {{ code.value }} {{ code.label }}
@@ -2303,7 +2303,7 @@
                 'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'whitelist'
                   ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                  : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
               ]"
             >
               {{ t('admin.accounts.modelWhitelist') }}
@@ -2315,7 +2315,7 @@
                 'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'mapping'
                   ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                  : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
               ]"
             >
               {{ t('admin.accounts.modelMapping') }}
@@ -2645,7 +2645,7 @@
                 'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'whitelist'
                   ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                  : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
               ]"
             >
               {{ t('admin.accounts.modelWhitelist') }}
@@ -2657,7 +2657,7 @@
                 'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'mapping'
                   ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                  : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
               ]"
             >
               {{ t('admin.accounts.modelMapping') }}
@@ -2801,7 +2801,7 @@
               :key="preset.label"
               type="button"
               @click="addTempUnschedRule(preset.rule)"
-              class="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-ui-soft dark:text-gray-300 dark:hover:bg-dark-500"
+              class="rounded-lg bg-ui-soft px-3 py-1.5 text-xs font-medium text-ui-text-default transition-colors hover:bg-gray-200 dark:hover:bg-dark-500"
             >
               + {{ preset.label }}
             </button>
@@ -3159,7 +3159,7 @@
                     'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                     rpmStrategy === 'tiered'
                       ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                      : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
                   ]"
                 >
                   <div class="text-center">
@@ -3174,7 +3174,7 @@
                     'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                     rpmStrategy === 'sticky_exempt'
                       ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-500'
+                      : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
                   ]"
                 >
                   <div class="text-center">

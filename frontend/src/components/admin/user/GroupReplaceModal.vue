@@ -27,7 +27,7 @@
           class="flex cursor-pointer items-center gap-3 rounded-lg border-2 p-3 transition-[color,background-color,border-color,transform,opacity]"
           :class="selectedGroupId === group.id
             ? 'border-primary-400 bg-primary-50/50 dark:border-primary-500 dark:bg-primary-900/20'
-            : 'border-gray-200 hover:border-ui-border dark:hover:border-dark-500'"
+            : 'border-ui-border hover:border-gray-300 dark:hover:border-dark-500'"
         >
           <input
             type="radio"

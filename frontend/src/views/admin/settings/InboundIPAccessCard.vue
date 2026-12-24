@@ -437,7 +437,7 @@
                 :class="
                   entryFilter === tab.value
                     ? 'bg-primary-600 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-300'
+                    : 'bg-ui-soft text-ui-text-default hover:bg-gray-200 dark:hover:bg-dark-600'
                 "
                 @click="entryFilter = tab.value"
               >

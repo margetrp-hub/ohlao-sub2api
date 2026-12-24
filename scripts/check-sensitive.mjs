@@ -13,8 +13,11 @@ const BINARY_EXTS = new Set([
 const LEGACY_MAIN_DOMAIN_ALLOWLIST = new Set([
   'backend/internal/server/routes/agent_setup.go',
   'backend/internal/service/setting_public.go',
+  'backend/internal/web/seo.go',
+  'backend/internal/web/seo_test.go',
   'frontend/src/ui/pearl/brand.ts',
   'frontend/src/ui/public/PublicSiteLayout.vue',
+  'frontend/src/utils/seoHead.ts',
   'backend/internal/service/setting_service_public_test.go',
 ])
 

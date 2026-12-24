@@ -529,7 +529,7 @@ func resolveLegacyDocsRedirect(req *http.Request, isSubsite bool) (string, bool)
 
 func buildRobotsTxt(origin string) []byte {
 	var sb strings.Builder
-	sb.WriteString("# Block training/model-development crawlers.\n\n")
+	_, _ = sb.WriteString("# Block training/model-development crawlers.\n\n")
 	for _, bot := range []string{
 		"GPTBot",
 		"ClaudeBot",
@@ -542,12 +542,12 @@ func buildRobotsTxt(origin string) []byte {
 		"Meta-ExternalAgent",
 		"meta-externalagent",
 	} {
-		sb.WriteString("User-agent: ")
-		sb.WriteString(bot)
-		sb.WriteString("\nDisallow: /\n\n")
+		_, _ = sb.WriteString("User-agent: ")
+		_, _ = sb.WriteString(bot)
+		_, _ = sb.WriteString("\nDisallow: /\n\n")
 	}
 
-	sb.WriteString("# Allow search & answer-engine crawlers on public pages while keeping private workspace routes out of indexes.\n\n")
+	_, _ = sb.WriteString("# Allow search & answer-engine crawlers on public pages while keeping private workspace routes out of indexes.\n\n")
 	privateDisallows := []string{
 		"/admin",
 		"/api/",
@@ -596,20 +596,20 @@ func buildRobotsTxt(origin string) []byte {
 		"Baiduspider",
 		"*",
 	} {
-		sb.WriteString("User-agent: ")
-		sb.WriteString(bot)
-		sb.WriteString("\nAllow: /\n")
+		_, _ = sb.WriteString("User-agent: ")
+		_, _ = sb.WriteString(bot)
+		_, _ = sb.WriteString("\nAllow: /\n")
 		for _, dis := range privateDisallows {
-			sb.WriteString("Disallow: ")
-			sb.WriteString(dis)
-			sb.WriteString("\n")
+			_, _ = sb.WriteString("Disallow: ")
+			_, _ = sb.WriteString(dis)
+			_, _ = sb.WriteString("\n")
 		}
-		sb.WriteString("\n")
+		_, _ = sb.WriteString("\n")
 	}
 
-	sb.WriteString("Sitemap: ")
-	sb.WriteString(strings.TrimRight(origin, "/"))
-	sb.WriteString("/sitemap.xml\n")
+	_, _ = sb.WriteString("Sitemap: ")
+	_, _ = sb.WriteString(strings.TrimRight(origin, "/"))
+	_, _ = sb.WriteString("/sitemap.xml\n")
 	return []byte(sb.String())
 }
 
@@ -645,26 +645,26 @@ func buildSitemapXML(origin string, isSubsite bool) []byte {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
-	sb.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
+	_, _ = sb.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
+	_, _ = sb.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
 	for _, item := range items {
 		loc := base + item.Path
-		sb.WriteString("  <url>\n")
-		sb.WriteString("    <loc>")
-		sb.WriteString(htmlpkg.EscapeString(loc))
-		sb.WriteString("</loc>\n")
-		sb.WriteString("    <lastmod>")
-		sb.WriteString(seoLastModDate)
-		sb.WriteString("</lastmod>\n")
-		sb.WriteString("    <changefreq>")
-		sb.WriteString(item.ChangeFreq)
-		sb.WriteString("</changefreq>\n")
-		sb.WriteString("    <priority>")
-		sb.WriteString(item.Priority)
-		sb.WriteString("</priority>\n")
-		sb.WriteString("  </url>\n")
+		_, _ = sb.WriteString("  <url>\n")
+		_, _ = sb.WriteString("    <loc>")
+		_, _ = sb.WriteString(htmlpkg.EscapeString(loc))
+		_, _ = sb.WriteString("</loc>\n")
+		_, _ = sb.WriteString("    <lastmod>")
+		_, _ = sb.WriteString(seoLastModDate)
+		_, _ = sb.WriteString("</lastmod>\n")
+		_, _ = sb.WriteString("    <changefreq>")
+		_, _ = sb.WriteString(item.ChangeFreq)
+		_, _ = sb.WriteString("</changefreq>\n")
+		_, _ = sb.WriteString("    <priority>")
+		_, _ = sb.WriteString(item.Priority)
+		_, _ = sb.WriteString("</priority>\n")
+		_, _ = sb.WriteString("  </url>\n")
 	}
-	sb.WriteString("</urlset>\n")
+	_, _ = sb.WriteString("</urlset>\n")
 	return []byte(sb.String())
 }
 
@@ -835,7 +835,7 @@ func resolveRouteSEOMeta(req *http.Request, settingsJSON []byte, isSubsite bool)
 	if strings.HasPrefix(effectivePath, "/docs/") && effectivePath != "/docs/batch-image" {
 		slug := strings.TrimPrefix(effectivePath, "/docs/")
 		if !strings.Contains(slug, "/") {
-			if doc, ok := seoDocBySlug[slug]; ok && !(isSubsite && doc.MainOnly) {
+			if doc, ok := seoDocBySlug[slug]; ok && (!isSubsite || !doc.MainOnly) {
 				canonical := origin + "/docs/" + doc.Slug
 				title := doc.Title + " - 开发文档 - " + siteName
 				return seoRouteMeta{
@@ -1044,23 +1044,23 @@ func buildDocsIndexNoscript(siteName, desc string, isSubsite bool) string {
 
 func buildSimpleNoscript(heading, desc string, links []seoLink) string {
 	var sb strings.Builder
-	sb.WriteString(`<noscript><main><h1>`)
-	sb.WriteString(htmlpkg.EscapeString(heading))
-	sb.WriteString(`</h1><p>`)
-	sb.WriteString(htmlpkg.EscapeString(desc))
-	sb.WriteString(`</p>`)
+	_, _ = sb.WriteString(`<noscript><main><h1>`)
+	_, _ = sb.WriteString(htmlpkg.EscapeString(heading))
+	_, _ = sb.WriteString(`</h1><p>`)
+	_, _ = sb.WriteString(htmlpkg.EscapeString(desc))
+	_, _ = sb.WriteString(`</p>`)
 	if len(links) > 0 {
-		sb.WriteString(`<nav><ul>`)
+		_, _ = sb.WriteString(`<nav><ul>`)
 		for _, item := range links {
-			sb.WriteString(`<li><a href="`)
-			sb.WriteString(htmlpkg.EscapeString(item.Href))
-			sb.WriteString(`">`)
-			sb.WriteString(htmlpkg.EscapeString(item.Label))
-			sb.WriteString(`</a></li>`)
+			_, _ = sb.WriteString(`<li><a href="`)
+			_, _ = sb.WriteString(htmlpkg.EscapeString(item.Href))
+			_, _ = sb.WriteString(`">`)
+			_, _ = sb.WriteString(htmlpkg.EscapeString(item.Label))
+			_, _ = sb.WriteString(`</a></li>`)
 		}
-		sb.WriteString(`</ul></nav>`)
+		_, _ = sb.WriteString(`</ul></nav>`)
 	}
-	sb.WriteString(`</main></noscript>`)
+	_, _ = sb.WriteString(`</main></noscript>`)
 	return sb.String()
 }
 
@@ -1076,11 +1076,11 @@ func injectRouteSEO(html []byte, req *http.Request, settingsJSON []byte, isSubsi
 			if titleEnd := bytes.Index(result[titleStart:], []byte("</title>")); titleEnd > 0 {
 				var buf bytes.Buffer
 				buf.Grow(len(result) + len(meta.Title))
-				buf.Write(result[:titleStart])
-				buf.WriteString("<title>")
-				buf.WriteString(htmlpkg.EscapeString(meta.Title))
-				buf.WriteString("</title>")
-				buf.Write(result[titleStart+titleEnd+len("</title>"):])
+				_, _ = buf.Write(result[:titleStart])
+				_, _ = buf.WriteString("<title>")
+				_, _ = buf.WriteString(htmlpkg.EscapeString(meta.Title))
+				_, _ = buf.WriteString("</title>")
+				_, _ = buf.Write(result[titleStart+titleEnd+len("</title>"):])
 				result = buf.Bytes()
 			}
 		}
@@ -1088,69 +1088,69 @@ func injectRouteSEO(html []byte, req *http.Request, settingsJSON []byte, isSubsi
 
 	var headTags strings.Builder
 	if meta.Description != "" {
-		headTags.WriteString(`<meta name="description" content="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.Description))
-		headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<meta name="description" content="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.Description))
+		_, _ = headTags.WriteString(`" />`)
 	}
 	if meta.Keywords != "" {
-		headTags.WriteString(`<meta name="keywords" content="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.Keywords))
-		headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<meta name="keywords" content="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.Keywords))
+		_, _ = headTags.WriteString(`" />`)
 	}
 	if meta.Robots != "" {
-		headTags.WriteString(`<meta name="robots" content="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.Robots))
-		headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<meta name="robots" content="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.Robots))
+		_, _ = headTags.WriteString(`" />`)
 	}
 	if meta.CanonicalURL != "" {
-		headTags.WriteString(`<link rel="canonical" href="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.CanonicalURL))
-		headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<link rel="canonical" href="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.CanonicalURL))
+		_, _ = headTags.WriteString(`" />`)
 	}
 	if meta.Robots == "index, follow" {
 		if meta.SiteName != "" {
-			headTags.WriteString(`<meta property="og:site_name" content="`)
-			headTags.WriteString(htmlpkg.EscapeString(meta.SiteName))
-			headTags.WriteString(`" />`)
+			_, _ = headTags.WriteString(`<meta property="og:site_name" content="`)
+			_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.SiteName))
+			_, _ = headTags.WriteString(`" />`)
 		}
-		headTags.WriteString(`<meta property="og:type" content="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.OGType))
-		headTags.WriteString(`" />`)
-		headTags.WriteString(`<meta property="og:locale" content="zh_CN" />`)
-		headTags.WriteString(`<meta property="og:title" content="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.Title))
-		headTags.WriteString(`" />`)
-		headTags.WriteString(`<meta property="og:description" content="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.Description))
-		headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<meta property="og:type" content="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.OGType))
+		_, _ = headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<meta property="og:locale" content="zh_CN" />`)
+		_, _ = headTags.WriteString(`<meta property="og:title" content="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.Title))
+		_, _ = headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<meta property="og:description" content="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.Description))
+		_, _ = headTags.WriteString(`" />`)
 		if meta.CanonicalURL != "" {
-			headTags.WriteString(`<meta property="og:url" content="`)
-			headTags.WriteString(htmlpkg.EscapeString(meta.CanonicalURL))
-			headTags.WriteString(`" />`)
+			_, _ = headTags.WriteString(`<meta property="og:url" content="`)
+			_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.CanonicalURL))
+			_, _ = headTags.WriteString(`" />`)
 		}
 		if meta.OGImage != "" {
-			headTags.WriteString(`<meta property="og:image" content="`)
-			headTags.WriteString(htmlpkg.EscapeString(meta.OGImage))
-			headTags.WriteString(`" />`)
+			_, _ = headTags.WriteString(`<meta property="og:image" content="`)
+			_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.OGImage))
+			_, _ = headTags.WriteString(`" />`)
 		}
-		headTags.WriteString(`<meta name="twitter:card" content="summary" />`)
-		headTags.WriteString(`<meta name="twitter:title" content="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.Title))
-		headTags.WriteString(`" />`)
-		headTags.WriteString(`<meta name="twitter:description" content="`)
-		headTags.WriteString(htmlpkg.EscapeString(meta.Description))
-		headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<meta name="twitter:card" content="summary" />`)
+		_, _ = headTags.WriteString(`<meta name="twitter:title" content="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.Title))
+		_, _ = headTags.WriteString(`" />`)
+		_, _ = headTags.WriteString(`<meta name="twitter:description" content="`)
+		_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.Description))
+		_, _ = headTags.WriteString(`" />`)
 		if meta.OGImage != "" {
-			headTags.WriteString(`<meta name="twitter:image" content="`)
-			headTags.WriteString(htmlpkg.EscapeString(meta.OGImage))
-			headTags.WriteString(`" />`)
+			_, _ = headTags.WriteString(`<meta name="twitter:image" content="`)
+			_, _ = headTags.WriteString(htmlpkg.EscapeString(meta.OGImage))
+			_, _ = headTags.WriteString(`" />`)
 		}
 		if meta.JSONLD != "" {
-			headTags.WriteString(`<script type="application/ld+json" nonce="`)
-			headTags.WriteString(seoNoncePlaceholder)
-			headTags.WriteString(`">`)
-			headTags.WriteString(meta.JSONLD)
-			headTags.WriteString(`</script>`)
+			_, _ = headTags.WriteString(`<script type="application/ld+json" nonce="`)
+			_, _ = headTags.WriteString(seoNoncePlaceholder)
+			_, _ = headTags.WriteString(`">`)
+			_, _ = headTags.WriteString(meta.JSONLD)
+			_, _ = headTags.WriteString(`</script>`)
 		}
 	}
 
@@ -1159,9 +1159,9 @@ func injectRouteSEO(html []byte, req *http.Request, settingsJSON []byte, isSubsi
 		if idx := bytes.Index(result, headClose); idx != -1 {
 			var buf bytes.Buffer
 			buf.Grow(len(result) + headTags.Len())
-			buf.Write(result[:idx])
-			buf.WriteString(headTags.String())
-			buf.Write(result[idx:])
+			_, _ = buf.Write(result[:idx])
+			_, _ = buf.WriteString(headTags.String())
+			_, _ = buf.Write(result[idx:])
 			result = buf.Bytes()
 		}
 	}
@@ -1172,9 +1172,9 @@ func injectRouteSEO(html []byte, req *http.Request, settingsJSON []byte, isSubsi
 			insertAt := idx + len(appRoot)
 			var buf bytes.Buffer
 			buf.Grow(len(result) + len(meta.NoscriptHTML))
-			buf.Write(result[:insertAt])
-			buf.WriteString(meta.NoscriptHTML)
-			buf.Write(result[insertAt:])
+			_, _ = buf.Write(result[:insertAt])
+			_, _ = buf.WriteString(meta.NoscriptHTML)
+			_, _ = buf.Write(result[insertAt:])
 			result = buf.Bytes()
 		}
 	}
@@ -1182,6 +1182,7 @@ func injectRouteSEO(html []byte, req *http.Request, settingsJSON []byte, isSubsi
 	return result, meta.RouteKey
 }
 
+//nolint:unused // invoked by embed_on.go when built with -tags embed
 func routeScopedETag(baseETag, routeKey, origin string) string {
 	if baseETag == "" {
 		return ""

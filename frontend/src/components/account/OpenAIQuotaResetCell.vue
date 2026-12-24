@@ -118,7 +118,7 @@
           v-if="hiddenResetCreditCount > 0"
           type="button"
           data-testid="reset-credit-expiry-toggle"
-          class="inline-flex items-center rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-gray-600 transition-colors hover:bg-ui-soft dark:text-gray-300 dark:hover:bg-dark-700"
+          class="inline-flex items-center rounded-full bg-ui-soft px-1.5 py-0.5 text-[10px] font-medium leading-4 text-ui-text-default transition-colors hover:bg-gray-200 dark:hover:bg-dark-700"
           :aria-expanded="showResetCreditDetails"
           :aria-label="resetCreditDetailsToggleLabel"
           :title="resetCreditDetailsTitle"

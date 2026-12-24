@@ -1836,7 +1836,3 @@ func renderXuanPaperEmail(spec xuanPaperEmailSpec) string {
 </body>
 </html>`
 }
-
-func notificationEmailCard(accent, title, content string) string {
-	return xuanPaperTemplate(notificationEmailDefaultLocale, accent, "Notice", "N", title, content)
-}

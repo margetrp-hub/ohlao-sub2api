@@ -612,23 +612,23 @@ func defaultBunkerCoreState(nowMs int64) *BunkerCoreState {
 		Chips: map[string]*BunkerChipSave{
 			"copper_turbo": {Count: 1, Level: 1},
 		},
-		Tech:                 map[string]int{},
-		VIPsMet:              map[string]int{},
-		Gacha:                BunkerGachaSave{Tickets: 2},
-		VIPInvites:           2,
-		ClaimedMilestones:    map[string][]string{},
-		LastCollectAt:        nowMs - 2*3600*1000,
-		Era:                  1,
-		Relics:               map[string]int{},
-		Expeditions:          []BunkerExpeditionSave{},
-		Streak:               BunkerStreakSave{},
-		Season:               BunkerSeasonSave{MonthKey: bunkerShanghaiMonthKey(time.UnixMilli(nowMs)), ClaimedLevels: []int{}},
-		Stats:                BunkerStatsSave{LifetimePoints: 80},
-		ClaimedAchievements:  []string{},
-		VIPAffinity:          map[string]int{},
-		AlchemyCodex:         map[string]int{},
-		ClaimedWonderTiers:   map[string][]int{},
-		NeighborLogs:         []string{},
+		Tech:                map[string]int{},
+		VIPsMet:             map[string]int{},
+		Gacha:               BunkerGachaSave{Tickets: 2},
+		VIPInvites:          2,
+		ClaimedMilestones:   map[string][]string{},
+		LastCollectAt:       nowMs - 2*3600*1000,
+		Era:                 1,
+		Relics:              map[string]int{},
+		Expeditions:         []BunkerExpeditionSave{},
+		Streak:              BunkerStreakSave{},
+		Season:              BunkerSeasonSave{MonthKey: bunkerShanghaiMonthKey(time.UnixMilli(nowMs)), ClaimedLevels: []int{}},
+		Stats:               BunkerStatsSave{LifetimePoints: 80},
+		ClaimedAchievements: []string{},
+		VIPAffinity:         map[string]int{},
+		AlchemyCodex:        map[string]int{},
+		ClaimedWonderTiers:  map[string][]int{},
+		NeighborLogs:        []string{},
 	}
 }
 
@@ -757,10 +757,10 @@ func normalizeBunkerCoreState(raw *BunkerCoreState, nowMs int64) *BunkerCoreStat
 	}
 
 	return &BunkerCoreState{
-		Floors: floors,
-		Crew:   crew,
-		Chips:  chips,
-		Tech:   tech,
+		Floors:  floors,
+		Crew:    crew,
+		Chips:   chips,
+		Tech:    tech,
 		VIPsMet: vipsMet,
 		Gacha: BunkerGachaSave{
 			Tickets:    max(0, raw.Gacha.Tickets),
@@ -2362,7 +2362,7 @@ func (s *UsageService) BootstrapBunkerImportFromEnv(ctx context.Context) (int, e
 	if filePath == "" {
 		filePath = "/app/data/engagement-import.json"
 	}
-	raw, err := os.ReadFile(filePath)
+	raw, err := os.ReadFile(filePath) //nolint:gosec // operator-configured bootstrap file path from trusted server env OHLAO_GAME_BUNKER_IMPORT_FILE
 	if err != nil {
 		if os.IsNotExist(err) {
 			return 0, nil

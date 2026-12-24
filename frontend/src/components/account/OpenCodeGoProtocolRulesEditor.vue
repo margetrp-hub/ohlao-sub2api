@@ -53,7 +53,7 @@
             class="rounded-full border px-2 py-0.5 transition-colors"
             :class="hasExtraProtocol(row, option.value)
               ? 'border-primary-300 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-              : 'border-gray-200 text-gray-500 hover:border-ui-border dark:text-gray-400 dark:hover:border-dark-500'"
+              : 'border-ui-border text-ui-muted hover:border-gray-300 dark:hover:border-dark-500'"
             :aria-pressed="hasExtraProtocol(row, option.value)"
             :data-testid="`opencode-go-protocol-extra-${index}-${option.value}`"
             @click="toggleExtraProtocol(row, option.value)"

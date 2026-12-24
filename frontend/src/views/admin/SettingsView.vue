@@ -1666,7 +1666,7 @@
                       <span>{{ suffix }}</span>
                       <button
                         type="button"
-                        class="rounded-full text-gray-500 hover:bg-gray-200 hover:text-ui-text-default dark:hover:bg-dark-500 dark:hover:text-white"
+                        class="rounded-full text-ui-muted hover:bg-gray-200 hover:text-ui-text dark:hover:bg-dark-500"
                         @click="
                           removeRegistrationEmailSuffixWhitelistTag(suffix)
                         "
@@ -1987,7 +1987,7 @@
                       <span>{{ header }}</span>
                       <button
                         type="button"
-                        class="rounded-full text-gray-500 hover:bg-gray-200 hover:text-ui-text-default dark:hover:bg-dark-500 dark:hover:text-white"
+                        class="rounded-full text-ui-muted hover:bg-gray-200 hover:text-ui-text dark:hover:bg-dark-500"
                         :aria-label="t('admin.settings.apiKeyAcl.removeForwardedClientIpHeader', { header })"
                         @click="removeForwardedClientIpHeader(header)"
                       >

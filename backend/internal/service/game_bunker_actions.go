@@ -1342,9 +1342,10 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 					})
 				} else {
 					addShards := 1
-					if rarity == "SSR" {
+					switch rarity {
+					case "SSR":
 						addShards = 3
-					} else if rarity == "SR" {
+					case "SR":
 						addShards = 2
 					}
 					rec.Blob.Bunker.Crew[pick.ID].Shards += addShards
@@ -1363,9 +1364,10 @@ func (s *UsageService) BunkerRollGacha(ctx context.Context, actor BunkerActor, r
 			default:
 				rec.Blob.Bunker.VIPInvites++
 				pts := int64(10)
-				if rarity == "SSR" {
+				switch rarity {
+				case "SSR":
 					pts = 32
-				} else if rarity == "SR" {
+				case "SR":
 					pts = 18
 				}
 				bunkerAddPoints(rec, pts)
@@ -1764,7 +1766,7 @@ func (s *UsageService) BunkerBrewAlchemy(ctx context.Context, actor BunkerActor,
 		daily.AlchemyCount = cnt + 1
 
 		roll := randv2.Float64()
-		recipeID := "pill_rag"
+		var recipeID string
 		switch {
 		case roll < 0.14:
 			recipeID = "pill_sota"

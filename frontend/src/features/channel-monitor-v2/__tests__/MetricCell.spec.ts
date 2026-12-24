@@ -30,7 +30,7 @@ describe('MetricCell', () => {
       },
     })
     expect(wrapper.find('strong').classes().join(' ')).not.toMatch(/red/)
-    expect(wrapper.find('strong').classes().join(' ')).toMatch(/gray|dark/)
+    expect(wrapper.find('strong').classes().join(' ')).toMatch(/ui-muted|gray|dark/)
   })
 
   it('maps warning and critical health states to distinct colors', () => {

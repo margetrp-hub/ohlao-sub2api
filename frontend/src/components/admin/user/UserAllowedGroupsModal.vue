@@ -35,7 +35,7 @@
               class="group relative overflow-hidden rounded-xl border-2 p-4 transition-[color,background-color,border-color,transform,opacity] duration-200"
               :class="config.isSelected
                 ? 'border-primary-400 bg-primary-50/50 shadow-sm dark:border-primary-500 dark:bg-primary-900/20'
-                : 'border-gray-200 bg-white hover:border-ui-border dark:bg-dark-800 dark:hover:border-dark-500'"
+                : 'border-ui-border bg-ui-surface hover:border-gray-300 dark:hover:border-dark-500'"
             >
               <div class="flex items-center gap-4">
                 <!-- 复选框 -->

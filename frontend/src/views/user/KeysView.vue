@@ -1067,7 +1067,7 @@
                 'rounded-lg border px-2.5 py-2 text-left transition-colors',
                 formData.sticky_mode === mode
                   ? 'border-primary-500 bg-primary-50/70 text-primary-700 dark:bg-primary-900/25 dark:text-primary-300'
-                  : 'border-gray-200 bg-white text-gray-700 hover:border-ui-border dark:bg-dark-800 dark:text-gray-300'
+                  : 'border-ui-border bg-ui-surface text-ui-text-default hover:border-gray-300 dark:hover:border-dark-500'
               ]"
             >
               <div class="text-xs font-semibold">{{ t(`keys.stickyMode.${mode}`) }}</div>
@@ -1283,7 +1283,7 @@
                   'rounded-lg px-3 py-1.5 text-sm transition-colors',
                   formData.expiration_preset === days
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-600'
+                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-600'
                 ]"
               >
                 {{ showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days }) }}
@@ -1295,7 +1295,7 @@
                   'rounded-lg px-3 py-1.5 text-sm transition-colors',
                   formData.expiration_preset === 'custom'
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-400 dark:hover:bg-dark-600'
+                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-600'
                 ]"
               >
                 {{ t('keys.customDate') }}

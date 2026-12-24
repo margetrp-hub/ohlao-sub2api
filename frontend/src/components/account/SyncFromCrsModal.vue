@@ -109,7 +109,7 @@
             >{{ t('admin.accounts.crsSelectAll') }}</button>
             <button
               type="button"
-              class="text-xs text-gray-500 hover:text-ui-muted"
+              class="text-xs text-ui-muted hover:text-ui-text-default"
               @click="selectNone"
             >{{ t('admin.accounts.crsSelectNone') }}</button>
           </div>

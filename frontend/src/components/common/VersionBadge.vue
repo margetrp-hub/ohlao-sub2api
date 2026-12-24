@@ -10,7 +10,7 @@
           compact ? 'h-9 w-9 justify-center !p-0' : '',
           hasUpdate
             ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:hover:bg-amber-900/50'
-            : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-dark-400 dark:hover:bg-dark-700'
+            : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-700'
         ]"
         :aria-label="brand ? `${brandTitle} · ${t(isAdmin ? 'version.viewUpdate' : 'version.currentVersion')}` : compact ? t('version.viewUpdate') : undefined"
         :aria-expanded="dropdownOpen"
@@ -594,7 +594,7 @@
                                     :class="
                                       manualTab === tab.key
                                         ? 'bg-white text-gray-700 shadow-sm dark:bg-dark-800 dark:text-dark-100'
-                                        : 'text-gray-400 hover:text-ui-muted dark:hover:text-dark-200'
+                                        : 'text-ui-faint hover:text-ui-text-default'
                                     "
                                   >
                                     {{ tab.label }}
@@ -602,7 +602,7 @@
                                 </div>
                                 <button
                                   @click="copyToClipboard(activeManualCommand)"
-                                  class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-gray-400 transition-colors hover:bg-gray-200 hover:text-ui-muted dark:hover:bg-dark-600 dark:hover:text-dark-200"
+                                  class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-ui-faint transition-colors hover:bg-gray-200 hover:text-ui-text-default dark:hover:bg-dark-600"
                                 >
                                   <Icon
                                     :name="copied ? 'check' : 'copy'"

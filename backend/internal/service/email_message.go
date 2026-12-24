@@ -81,7 +81,7 @@ func generateMIMEBoundary() (string, error) {
 
 func writeQuotedPrintablePart(buf *bytes.Buffer, contentType, content string) error {
 	fmt.Fprintf(buf, "Content-Type: %s; charset=UTF-8\r\n", contentType)
-	buf.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	_, _ = buf.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
 	w := quotedprintable.NewWriter(buf)
 	if _, err := w.Write([]byte(content)); err != nil {
 		return fmt.Errorf("encode %s body: %w", contentType, err)
@@ -89,7 +89,7 @@ func writeQuotedPrintablePart(buf *bytes.Buffer, contentType, content string) er
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("close %s body encoder: %w", contentType, err)
 	}
-	buf.WriteString("\r\n")
+	_, _ = buf.WriteString("\r\n")
 	return nil
 }
 
@@ -136,9 +136,9 @@ func buildSMTPMessage(config *SMTPConfig, to, subject, body string) (smtpMessage
 	fmt.Fprintf(&message, "Date: %s\r\n", time.Now().UTC().Format(time.RFC1123Z))
 	fmt.Fprintf(&message, "Message-ID: %s\r\n", messageID)
 	fmt.Fprintf(&message, "Subject: %s\r\n", subjectHeader)
-	message.WriteString("Auto-Submitted: auto-generated\r\n")
-	message.WriteString("X-Auto-Response-Suppress: All\r\n")
-	message.WriteString("MIME-Version: 1.0\r\n")
+	_, _ = message.WriteString("Auto-Submitted: auto-generated\r\n")
+	_, _ = message.WriteString("X-Auto-Response-Suppress: All\r\n")
+	_, _ = message.WriteString("MIME-Version: 1.0\r\n")
 	fmt.Fprintf(&message, "Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", boundary)
 
 	fmt.Fprintf(&message, "--%s\r\n", boundary)
