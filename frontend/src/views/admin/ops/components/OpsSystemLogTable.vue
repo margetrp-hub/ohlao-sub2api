@@ -450,10 +450,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-sm">
+  <section class="card overflow-hidden">
+    <div class="px-5 pt-4 pb-3">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
       <div>
-        <h3 class="text-sm font-bold text-[var(--text)]">{{ t('admin.ops.systemLogs.title') }}</h3>
+        <h3 class="text-[15px] font-semibold text-[var(--text)]">{{ t('admin.ops.systemLogs.title') }}</h3>
         <p class="mt-0.5 text-xs text-[var(--muted)]">{{ t('admin.ops.systemLogs.description') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -554,12 +555,13 @@ onMounted(async () => {
         <input v-model="filters.model" type="text" class="input mt-1" @keyup.enter="applyFilters" />
       </label>
     </div>
+    </div>
 
-    <div class="overflow-hidden rounded-xl border border-[var(--border)]">
-      <div v-if="loading" class="px-4 py-8 text-center text-sm text-[var(--muted)]">{{ t('common.loading') }}</div>
-      <div v-else-if="!hasData" class="px-4 py-8 text-center text-sm text-[var(--muted)]">{{ t('admin.ops.systemLogs.empty') }}</div>
-      <div v-else-if="!isDesktopViewport" class="divide-y divide-[var(--border)]">
-        <div v-for="row in logs" :key="row.id" class="space-y-1.5 p-3">
+    <div class="border-t border-[var(--pearl-divider,var(--border))]">
+      <div v-if="loading" class="px-5 py-8 text-center text-sm text-[var(--muted)]">{{ t('common.loading') }}</div>
+      <div v-else-if="!hasData" class="px-5 py-8 text-center text-sm text-[var(--muted)]">{{ t('admin.ops.systemLogs.empty') }}</div>
+      <div v-else-if="!isDesktopViewport" class="divide-y divide-[var(--pearl-divider,var(--border))]">
+        <div v-for="row in logs" :key="row.id" class="space-y-1.5 px-5 py-3">
           <div class="flex items-center justify-between gap-2">
             <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold" :class="levelBadgeClass(row.level)">
               {{ row.level }}
@@ -575,40 +577,42 @@ onMounted(async () => {
         </div>
       </div>
       <div v-else class="overflow-auto">
-        <table class="min-w-full table-fixed divide-y divide-[var(--border)]">
+        <table class="min-w-full table-fixed divide-y divide-[var(--pearl-divider,var(--border))]">
           <thead class="bg-[var(--surface-soft)]">
             <tr>
-              <th class="w-[170px] px-3 py-2 text-left text-[11px] font-semibold text-[var(--muted)]">{{ t('admin.ops.systemLogs.time') }}</th>
-              <th class="w-[160px] px-3 py-2 text-left text-[11px] font-semibold text-[var(--muted)]">{{ t('admin.ops.systemLogs.host') }}</th>
-              <th class="w-[80px] px-3 py-2 text-left text-[11px] font-semibold text-[var(--muted)]">{{ t('admin.ops.systemLogs.level') }}</th>
-              <th class="px-3 py-2 text-left text-[11px] font-semibold text-[var(--muted)]">{{ t('admin.ops.systemLogs.logDetails') }}</th>
+              <th class="w-[180px] pl-5 pr-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.ops.systemLogs.time') }}</th>
+              <th class="w-[160px] px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.ops.systemLogs.host') }}</th>
+              <th class="w-[84px] px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.ops.systemLogs.level') }}</th>
+              <th class="pl-3 pr-5 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.ops.systemLogs.logDetails') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--border)]">
-            <tr v-for="row in logs" :key="row.id" class="align-top">
-              <td class="px-3 py-2 text-xs text-[var(--text)]">{{ formatTime(row.created_at) }}</td>
-              <td class="px-3 py-2 text-xs text-[var(--text)]">
+          <tbody class="divide-y divide-[var(--pearl-divider,var(--border))]">
+            <tr v-for="row in logs" :key="row.id" class="align-top transition-colors hover:bg-[var(--surface-soft)]/50">
+              <td class="pl-5 pr-3 py-2.5 text-xs tabular-nums text-[var(--text)]">{{ formatTime(row.created_at) }}</td>
+              <td class="px-3 py-2.5 text-xs text-[var(--text)]">
                 <span class="block truncate" :title="row.host || '-'">{{ row.host || '-' }}</span>
               </td>
-              <td class="px-3 py-2 text-xs">
+              <td class="px-3 py-2.5 text-xs">
                 <span class="inline-flex rounded-full px-2 py-0.5 font-semibold" :class="levelBadgeClass(row.level)">
                   {{ row.level }}
                 </span>
               </td>
-              <td class="px-3 py-2 text-xs text-[var(--text)] whitespace-normal break-all">
+              <td class="pl-3 pr-5 py-2.5 text-xs text-[var(--text)] whitespace-normal break-all">
                 {{ formatSystemLogDetail(row) }}
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <Pagination
-        :total="total"
-        :page="page"
-        :page-size="pageSize"
-        @update:page="onPageChange"
-        @update:page-size="onPageSizeChange"
-      />
+      <div class="border-t border-[var(--pearl-divider,var(--border))] px-5 py-2.5">
+        <Pagination
+          :total="total"
+          :page="page"
+          :page-size="pageSize"
+          @update:page="onPageChange"
+          @update:page-size="onPageSizeChange"
+        />
+      </div>
     </div>
 
     <ConfirmDialog

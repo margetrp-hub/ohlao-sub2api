@@ -303,13 +303,11 @@ onBeforeUnmount(() => {
       @mouseleave="hovered = false"
       @click.stop="toggleOpen"
     >
-      <Transition name="pearl-weather-tick" mode="out-in">
-        <span :key="currentSlide.key" class="pearl-weather-slide">
-          <span class="pearl-weather-emoji" aria-hidden="true">{{ currentSlide.emoji }}</span>
-          <span class="pearl-weather-label">{{ currentSlide.label }}</span>
-          <span v-if="currentSlide.rate !== null" class="pearl-weather-rate">{{ currentSlide.rate }}%</span>
-        </span>
-      </Transition>
+      <span :key="currentSlide.key" class="pearl-weather-slide">
+        <span class="pearl-weather-emoji" aria-hidden="true">{{ currentSlide.emoji }}</span>
+        <span class="pearl-weather-label">{{ currentSlide.label }}</span>
+        <span v-if="currentSlide.rate !== null" class="pearl-weather-rate">{{ currentSlide.rate }}%</span>
+      </span>
       <ChevronDown :size="12" class="pearl-weather-caret" :class="{ 'is-open': open }" aria-hidden="true" />
     </button>
 

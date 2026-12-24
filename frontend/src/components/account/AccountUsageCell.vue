@@ -227,7 +227,7 @@
 
     <!-- Antigravity OAuth accounts: fetch usage from API -->
     <template v-else-if="account.platform === 'antigravity' && account.type === 'oauth'">
-      <div v-if="todayStats" class="mb-1 text-[10px] text-gray-500 dark:text-gray-400">
+      <div v-if="todayStats" class="mb-1 text-[11.5px] leading-4 text-gray-500 dark:text-gray-400">
         {{ formatKeyRequests }} req · {{ formatKeyTokens }} ·
         <span class="whitespace-nowrap" :title="t('usage.accountBilled')">{{ t('usage.accountCostShort') }} ${{ formatKeyCost }}</span>
         <span v-if="todayStats.user_cost != null" class="whitespace-nowrap" :title="t('usage.userBilled')"> · {{ t('usage.userSpendShort') }} ${{ formatKeyUserCost }}</span>
@@ -600,19 +600,19 @@
           v-if="showGeminiTodayStats && todayStats"
           class="mb-0.5 flex items-center"
         >
-          <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[9px] text-gray-500 dark:text-gray-400">
-            <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
+          <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[11.5px] leading-4 text-gray-500 dark:text-gray-400">
+            <span class="rounded bg-gray-100/80 px-1.5 py-0.5 dark:bg-gray-800">
               {{ formatKeyRequests }} req
             </span>
-            <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
+            <span class="rounded bg-gray-100/80 px-1.5 py-0.5 dark:bg-gray-800">
               {{ formatKeyTokens }}
             </span>
-            <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800" :title="t('usage.accountBilled')">
+            <span class="rounded bg-gray-100/80 px-1.5 py-0.5 dark:bg-gray-800" :title="t('usage.accountBilled')">
               {{ t('usage.accountCostShort') }} ${{ formatKeyCost }}
             </span>
             <span
               v-if="todayStats.user_cost != null"
-              class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800"
+              class="rounded bg-gray-100/80 px-1.5 py-0.5 dark:bg-gray-800"
               :title="t('usage.userBilled')"
             >
               {{ t('usage.userSpendShort') }} ${{ formatKeyUserCost }}

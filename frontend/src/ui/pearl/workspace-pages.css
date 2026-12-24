@@ -48,7 +48,7 @@
 .pearl-settings form .settings-tab { display:flex; flex:1 0 auto; width:auto; min-width:max-content; align-items:center; justify-content:center; gap:8px; padding:8px 11px; border:1px solid transparent; border-radius:8px; color:var(--muted); white-space:nowrap; font-size:12px; transition:color 200ms ease, background-color 200ms ease, border-color 200ms ease; }
 .pearl-settings .settings-tab[aria-selected='true'] { color:var(--accent); background:var(--surface); border-color:var(--border); box-shadow:var(--pearl-edge), 0 1px 3px color-mix(in srgb,var(--text) 8%,transparent); }
 .pearl-settings form .settings-tabs-scroll { width:100%; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
-.pearl-settings form > div:last-child { position:sticky; bottom:12px; width:fit-content; margin-left:auto; padding:8px 10px; background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--pearl-edge), 0 10px 28px -12px color-mix(in srgb,var(--text) 22%,transparent); z-index:20; }
+.pearl-settings form > div:last-child { position:sticky; bottom:10px; display:flex; align-items:center; justify-content:flex-end; gap:10px; width:100%; margin-top:14px; padding:10px 18px; background:color-mix(in srgb,var(--surface) 95%,transparent); border:1px solid var(--border); border-radius:var(--radius-panel,14px); box-shadow:var(--pearl-edge), 0 12px 30px -14px color-mix(in srgb,var(--text) 18%,transparent); z-index:20; }
 .pearl-settings .card { border-radius:var(--radius-panel,12px); box-shadow:var(--panel-shadow); }
 .pearl-settings .card > :first-child h2 { font-family:var(--font-display); font-size:16.5px; font-weight:580; }
 .pearl-settings .card > :first-child p { font-size:12.5px; line-height:1.7; }
@@ -85,6 +85,11 @@ html[data-ui-theme='pearl'] :is(.input,.input-ring){box-shadow:inset 0 1px 1px #
 .pearl-key-lookup .public-main :is(.rounded-2xl,.rounded-xl){border-color:var(--border);background-color:var(--surface)}
 /* Shared workspace primitives used by both Admin (TablePageLayout) and User (PearlAccountPage) views */
 .pearl-account-surface{min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--glass-surface,var(--surface));box-shadow:var(--panel-shadow);overflow:visible}
+.pearl-profile-quicknav{display:inline-flex;flex-wrap:nowrap;align-items:center;width:fit-content;max-width:100%;overflow-x:auto;scrollbar-width:none;gap:3px;padding:4px;border:1px solid var(--border);border-radius:var(--radius-control,12px);background:var(--surface-soft);scroll-snap-type:inline proximity}
+.pearl-profile-quicknav::-webkit-scrollbar{display:none}
+.pearl-profile-quicknav button{position:relative;flex:none;white-space:nowrap;scroll-snap-align:start;padding:6px 13px;border:1px solid transparent;border-radius:calc(var(--radius-control,10px) - 2px);background:transparent;font-size:12.5px;font-weight:500;color:var(--muted);transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease,box-shadow 180ms ease}
+.pearl-profile-quicknav button:hover{color:var(--text);background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.pearl-profile-quicknav button[aria-selected='true']{background:var(--surface);color:var(--accent);font-weight:600;border-color:color-mix(in srgb,var(--accent) 24%,var(--border));box-shadow:var(--pearl-edge),0 1px 4px color-mix(in srgb,var(--text) 8%,transparent)}
 .pearl-workspace-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--section-gap,14px);min-width:0}
 .pearl-kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--section-gap,14px);min-width:0}
 .pearl-kpi-card{display:flex;flex-direction:column;gap:6px;padding:15px 18px;border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--glass-surface,var(--surface));box-shadow:var(--panel-shadow);min-width:0}
@@ -97,7 +102,12 @@ html[data-ui-theme='pearl'] :is(.input,.input-ring){box-shadow:inset 0 1px 1px #
 .pearl-kpi-card.is-danger>strong{color:var(--theme-danger,#dc2626)}
 .pearl-empty-cta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:42px 20px;text-align:center}
 .pearl-empty-cta-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:6px}
-.pearl-split-desk{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:16px;min-width:0;align-items:start}
-@media(max-width:960px){.pearl-workspace-kpis,.pearl-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.pearl-split-desk{grid-template-columns:minmax(0,1fr)}}
+.pearl-split-desk{display:grid;grid-template-columns:minmax(300px,360px) minmax(0,1fr);gap:16px;min-width:0;align-items:stretch}
+.pearl-split-desk.is-flush{gap:0}
+.pearl-split-desk.is-flush>:first-child{border-right:1px solid var(--pearl-divider,var(--border))}
+@media(max-width:960px){.pearl-workspace-kpis,.pearl-kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.pearl-split-desk{grid-template-columns:minmax(0,1fr)}.pearl-split-desk.is-flush>:first-child{border-right:0;border-bottom:1px solid var(--pearl-divider,var(--border))}}
+:root[data-ui-theme='pearl'] select.input{appearance:none;-webkit-appearance:none;min-height:34px;height:34px;padding-top:0;padding-bottom:0;padding-right:30px;font-size:12.5px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7c86' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:14px 14px;cursor:pointer}
+:root[data-ui-theme='pearl'] textarea.input{resize:none;border-radius:12px}
+.risk-audit-filters [role='combobox'],.risk-audit-filters .input{height:34px;min-height:34px;font-size:12.5px}
 @media(max-width:520px){.pearl-workspace-kpis,.pearl-kpi-strip{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.pearl-lookup-input{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px}.pearl-key-lookup>header{padding:12px 14px}.pearl-key-lookup>header nav{flex-wrap:wrap;gap:12px}.pearl-key-lookup .public-main{padding-inline:14px}.pearl-lookup-input>div>button{padding-inline:14px}html[data-ui-theme='pearl'] .modal-body{padding:16px}html[data-ui-theme='pearl'] .modal-header{padding:16px}html[data-ui-theme='pearl'] .modal-footer{padding:12px 16px}}

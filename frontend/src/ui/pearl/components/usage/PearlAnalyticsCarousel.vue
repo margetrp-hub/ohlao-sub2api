@@ -80,13 +80,13 @@ onBeforeUnmount(() => { cancel(); motionQuery?.removeEventListener('change', upd
 <template>
   <section class="analytics-carousel" :aria-label="label">
     <div class="carousel-toolbar">
-      <div :key="page.id" class="carousel-heading text-reveal"><component :is="page.icon" :size="15" aria-hidden="true" /><h3 :title="page.title" aria-live="polite" aria-atomic="true">{{ page.title }}</h3><span class="carousel-page-number">{{ index + 1 }}<span>/</span>{{ pages.length }}</span></div>
-      <div class="carousel-actions"><slot name="actions" /><div class="page-arrows" role="group" :aria-label="`${label}翻页`"><button class="pearl-icon-button" type="button" :aria-label="`上一张${label}`" :disabled="index === 0" @click="goTo(index - 1)"><ArrowLeft :size="14" /></button><button class="pearl-icon-button" type="button" :aria-label="`下一张${label}`" :disabled="index === pages.length - 1" @click="goTo(index + 1)"><ArrowRight :size="14" /></button></div></div>
+      <div :key="page.id" class="carousel-heading text-reveal"><component :is="page.icon" :size="15" aria-hidden="true" /><h3 :title="page.title" aria-live="polite" aria-atomic="true">{{ page.title }}</h3><span v-if="pages.length > 1" class="carousel-page-number">{{ index + 1 }}<span>/</span>{{ pages.length }}</span></div>
+      <div class="carousel-actions"><slot name="actions" /><div v-if="pages.length > 1" class="page-arrows" role="group" :aria-label="`${label}翻页`"><button class="pearl-icon-button" type="button" :aria-label="`上一张${label}`" :disabled="index === 0" @click="goTo(index - 1)"><ArrowLeft :size="14" /></button><button class="pearl-icon-button" type="button" :aria-label="`下一张${label}`" :disabled="index === pages.length - 1" @click="goTo(index + 1)"><ArrowRight :size="14" /></button></div></div>
     </div>
     <div ref="viewport" class="carousel-viewport" :class="{ 'is-dragging': dragging }" tabindex="0" role="group" aria-roledescription="轮播图" :aria-label="`${page.title}，第 ${index + 1} 张，共 ${pages.length} 张。左右方向键翻页。`" @pointerdown="pointerDown" @pointermove="pointerMove" @pointerup="pointerUp" @pointercancel="cancel" @lostpointercapture="cancel" @keydown="keydown">
       <div class="carousel-drag-surface" :style="{ transform: `translateX(${offset}px)` }"><div :key="page.id" class="carousel-slide" :class="{ 'slide-reverse': direction < 0 }"><slot :page="page" /></div></div>
     </div>
-    <div class="carousel-footer"><div class="page-indicators" role="group" :aria-label="`选择${label}页`"><button v-for="(item, itemIndex) in pages" :key="item.id" type="button" :aria-label="item.title" :aria-current="index === itemIndex ? 'true' : undefined" :title="item.title" @click="goTo(itemIndex)"><span /></button></div></div>
+    <div v-if="pages.length > 1" class="carousel-footer"><div class="page-indicators" role="group" :aria-label="`选择${label}页`"><button v-for="(item, itemIndex) in pages" :key="item.id" type="button" :aria-label="item.title" :aria-current="index === itemIndex ? 'true' : undefined" :title="item.title" @click="goTo(itemIndex)"><span /></button></div></div>
   </section>
 </template>
 

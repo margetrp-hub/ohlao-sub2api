@@ -34,22 +34,7 @@
         </div>
       </section>
 
-      <section class="pearl-account-surface available-channels-surface">
-        <div class="available-channels-searchbar">
-          <div class="relative min-w-0 flex-1 max-w-md">
-            <Icon name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
-            <input
-              v-model="searchQuery"
-              type="search"
-              :placeholder="t('availableChannels.searchPlaceholder')"
-              :aria-label="t('availableChannels.searchPlaceholder')"
-              class="input w-full pl-10"
-            />
-          </div>
-          <span class="text-xs text-[var(--muted)]">
-            {{ isZh ? `匹配 ${filteredChannels.length} / ${channels.length} 个渠道` : `${filteredChannels.length} / ${channels.length} channels` }}
-          </span>
-        </div>
+      <div class="available-channels-flow">
         <PearlAvailableChannels
           :columns="columnLabels"
           :rows="filteredChannels"
@@ -58,8 +43,26 @@
           :error="loadError"
           :filtered="!!searchQuery.trim()"
           @recover="recover"
-        />
-      </section>
+        >
+          <template #search>
+            <div class="relative min-w-[200px] flex-1 max-w-xs">
+              <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+              <input
+                v-model="searchQuery"
+                type="search"
+                :placeholder="t('availableChannels.searchPlaceholder')"
+                :aria-label="t('availableChannels.searchPlaceholder')"
+                class="input h-[34px] w-full pl-9 text-xs"
+              />
+            </div>
+          </template>
+          <template #count>
+            <span class="shrink-0 whitespace-nowrap text-xs text-[var(--muted)]">
+              {{ isZh ? `${filteredChannels.length} / ${channels.length} 个渠道` : `${filteredChannels.length} / ${channels.length}` }}
+            </span>
+          </template>
+        </PearlAvailableChannels>
+      </div>
     </PearlAccountPage>
   </AppLayout>
 </template>
@@ -170,6 +173,5 @@ onMounted(loadChannels)
 </script>
 
 <style scoped>
-.available-channels-surface{overflow:hidden}
-.available-channels-searchbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface-soft) 72%,var(--surface))}
+.available-channels-flow{min-width:0}
 </style>

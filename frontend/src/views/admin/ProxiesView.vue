@@ -23,7 +23,7 @@
             <button v-if="selectedCount" @click="openBatchDelete" class="btn btn-danger" :title="t('admin.proxies.batchDeleteAction')"><Icon name="trash" size="md" class="mr-2" />{{ t('admin.proxies.batchDeleteAction') }}</button>
           </div>
         </div>
-        <div ref="proxyTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div ref="proxyTableRef" class="min-w-0">
         <DataTable
           :columns="columns"
           :data="proxies"
@@ -2044,7 +2044,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.resource-proxy-filters{display:grid;grid-template-columns:minmax(180px,280px) minmax(130px,180px) minmax(130px,180px);gap:10px}.resource-proxy-tools{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)}.resource-proxy-selection{flex:none;font-size:11px;color:var(--muted)}.resource-proxy-tool-buttons{display:flex;gap:7px;min-width:0}.resource-proxy-tool-buttons>.btn{white-space:nowrap}
+.resource-proxy-filters{display:grid;grid-template-columns:minmax(220px,300px) minmax(130px,180px) minmax(130px,180px);gap:10px}.resource-proxy-tools{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:10px 20px;border-bottom:1px solid var(--pearl-divider,var(--border))}.resource-proxy-selection{flex:none;font-size:11px;color:var(--muted)}.resource-proxy-tool-buttons{display:flex;gap:7px;min-width:0}.resource-proxy-tool-buttons>.btn{white-space:nowrap}
 @container resources (max-width:1000px){.resource-proxy-tools{align-items:flex-start;flex-direction:column}.resource-proxy-tool-buttons{width:100%}}
 @container resources (max-width:640px){.resource-proxy-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-proxy-filters>div:first-child{grid-column:1/-1}.resource-proxy-tool-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.resource-proxy-tool-buttons>.btn{justify-content:center;min-width:0}}
 @container resources (max-width:400px){.resource-proxy-tool-buttons>.btn :deep(svg){display:none}.resource-proxy-tool-buttons>.btn{padding-inline:6px}}

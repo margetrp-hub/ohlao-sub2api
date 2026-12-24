@@ -1293,7 +1293,8 @@
   --segment-radius: 5px;
 }
 :root[data-ui-theme='pearl'] .pearl-checkout-tabs[data-pearl-segment] { --segment-inset: 4px; }
-:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-checkout-tabs[data-pearl-segment] { --segment-radius: 999px; }
+:root[data-ui-theme='pearl'] .pearl-profile-quicknav[data-pearl-segment] { --segment-inset: 4px; }
+:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(.pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods)[data-pearl-segment] { --segment-radius: 999px; }
 :root[data-ui-theme='pearl'] .distribution-source[data-pearl-segment] {
   --segment-inset: 0px;
   --segment-fill: var(--accent-soft);
@@ -1504,8 +1505,12 @@
   .card, .stat-card, .account-card, .session-card, .overview-grid > section,
   .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface,
   .resource-control-surface, .workspace-quickbar, .workspace-metrics, .po-surface,
-  .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-monitor-card,
-  .pearl-subscription-card, .studio-frame-wrap
+  .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-profile-settings > section,
+  .pearl-profile-support, .pearl-redeem-rules, .pearl-monitor-card,
+  .pearl-subscription-card, .studio-frame-wrap, .pearl-alert-events, .pearl-doctor-card,
+  .pearl-finance-support, .pearl-finance-pie-card, .pearl-checkout-entry,
+  .pearl-checkout-cashier, .pearl-purchase-active, .pearl-purchase-plan,
+  .pearl-payment-receipt, .connection-route, .connection-section
 ) {
   background: var(--ios-glass-card);
   backdrop-filter: none;
@@ -1515,13 +1520,20 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--panel-shadow);
 }
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(
+  .pearl-finance-today, .pearl-redeem-balance, .pearl-affiliate-summary, .pearl-checkout-account, .pearl-member-card
+) {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
 :root[data-ui-theme='pearl'][data-ui-design='ios'] :is(
-  .btn, .pearl-mode-segment, .pearl-checkout-tabs, .pearl-sidebar-cmd, .pearl-profile
+  .btn, .pearl-mode-segment, .pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods, .pearl-sidebar-cmd, .pearl-profile
 ) {
   border-radius: 999px;
 }
-:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-mode-segment-btn,
-:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-checkout-tab {
+:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(
+  .pearl-mode-segment-btn, .pearl-checkout-tab, .pearl-profile-quicknav button, .pearl-finance-periods button
+) {
   border-radius: 999px;
 }
 :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-popover {

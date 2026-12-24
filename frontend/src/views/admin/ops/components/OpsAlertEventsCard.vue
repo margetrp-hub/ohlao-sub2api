@@ -152,13 +152,6 @@ async function loadMore() {
   }
 }
 
-function onScroll(e: Event) {
-  const el = e.target as HTMLElement | null
-  if (!el) return
-  const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 120
-  if (nearBottom) loadMore()
-}
-
 function getDimensionString(event: AlertEvent | null | undefined, key: string): string {
   const v = event?.dimensions?.[key]
   if (v == null) return ''
@@ -409,9 +402,9 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
       {{ t('admin.ops.alertEvents.empty') }}
     </div>
 
-    <div v-else class="overflow-hidden rounded-xl border border-[var(--border)]">
-      <div class="max-h-[600px] overflow-y-auto" @scroll="onScroll">
-        <div v-if="!isDesktopViewport" class="divide-y divide-[var(--border)]">
+    <div v-else class="-mx-5 border-t border-[var(--pearl-divider,var(--border))]">
+      <div>
+        <div v-if="!isDesktopViewport" class="divide-y divide-[var(--pearl-divider,var(--border))]">
           <div
             v-for="row in events"
             :key="row.id"
@@ -454,19 +447,19 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
             <div class="text-[11px] text-[var(--muted)]">{{ formatDimensionsSummary(row) }}</div>
           </div>
         </div>
-        <table v-else class="min-w-full divide-y divide-[var(--border)]">
-          <thead class="sticky top-0 z-10 bg-[var(--surface-soft)]">
+        <table v-else class="min-w-full divide-y divide-[var(--pearl-divider,var(--border))]">
+          <thead class="bg-[var(--surface-soft)]">
             <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <th class="pl-5 pr-4 py-3 text-left text-xs font-medium text-[var(--muted)]">
                 {{ t('admin.ops.alertEvents.table.time') }}
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <th class="px-4 py-3 text-left text-xs font-medium text-[var(--muted)]">
                 {{ t('admin.ops.alertEvents.table.severity') }}
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <th class="px-4 py-3 text-left text-xs font-medium text-[var(--muted)]">
                 {{ t('admin.ops.alertEvents.table.platform') }}
               </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+              <th class="px-4 py-3 text-left text-xs font-medium text-[var(--muted)]">
                 {{ t('admin.ops.alertEvents.table.ruleId') }}
               </th>
               <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
@@ -491,7 +484,7 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
               @click="openDetail(row)"
               :title="row.title || ''"
             >
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-[var(--muted)]">
+              <td class="whitespace-nowrap pl-5 pr-4 py-3 text-xs text-[var(--muted)]">
                 {{ formatDateTime(row.fired_at || row.created_at) }}
               </td>
               <td class="whitespace-nowrap px-4 py-3">
@@ -522,7 +515,7 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
               <td class="whitespace-nowrap px-4 py-3 text-[11px] text-[var(--muted)]">
                 {{ formatDimensionsSummary(row) }}
               </td>
-              <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
+              <td class="whitespace-nowrap pl-4 pr-5 py-3 text-right text-xs">
                 <span
                   class="inline-flex items-center justify-end gap-1.5"
                   :title="row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored')"
@@ -547,15 +540,17 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
             </tr>
           </tbody>
         </table>
-        <div v-if="loadingMore" class="flex items-center justify-center gap-2 py-3 text-xs text-[var(--muted)]">
+        <div v-if="loadingMore" class="flex items-center justify-center gap-2 border-t border-[var(--pearl-divider,var(--border))] py-3 text-xs text-[var(--muted)]">
           <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
           {{ t('admin.ops.alertEvents.loading') }}
         </div>
-        <div v-else-if="!hasMore && events.length > 0" class="py-3 text-center text-xs text-[var(--muted)]">
-          -
+        <div v-else-if="hasMore && events.length > 0" class="flex justify-center border-t border-[var(--pearl-divider,var(--border))] py-2.5">
+          <button type="button" class="btn btn-ghost btn-sm text-xs text-[var(--accent)]" @click="loadMore">
+            {{ t('common.loadMore') }}
+          </button>
         </div>
       </div>
     </div>
@@ -709,8 +704,8 @@ const empty = computed(() => events.value.length === 0 && !loading.value)
 
 
 <style scoped>
-.pearl-alert-events{container:pearl-alert-events/inline-size;min-width:0;border:1px solid var(--border);border-radius:14px;padding:18px;background:var(--surface);color:var(--text)}
-.pearl-alert-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;min-width:0}.pearl-alert-heading h3{margin:0;font-size:13px;font-weight:500}.pearl-alert-actions{display:flex;align-items:center;gap:6px;flex:none}.pearl-alert-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 9px;border:1px solid var(--border);border-radius:7px;font-size:11px;color:var(--muted);background:var(--surface)}.pearl-alert-actions button:hover,.pearl-alert-actions button[aria-expanded=true]{background:var(--surface-soft);color:var(--text)}.pearl-alert-actions button:disabled{opacity:.5}.pearl-alert-filter-count{display:grid;place-items:center;min-width:17px;height:17px;border-radius:5px;background:var(--accent-soft);color:var(--accent);font-variant-numeric:tabular-nums}.pearl-alert-chevron-open{transform:rotate(180deg)}
+.pearl-alert-events{container:pearl-alert-events/inline-size;min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,14px);padding:18px 20px;background:var(--surface);box-shadow:var(--panel-shadow);color:var(--text);overflow:clip}
+.pearl-alert-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;min-width:0}.pearl-alert-heading h3{margin:0;font-size:15px;font-weight:600}.pearl-alert-actions{display:flex;align-items:center;gap:6px;flex:none}.pearl-alert-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 9px;border:1px solid var(--border);border-radius:7px;font-size:11px;color:var(--muted);background:var(--surface)}.pearl-alert-actions button:hover,.pearl-alert-actions button[aria-expanded=true]{background:var(--surface-soft);color:var(--text)}.pearl-alert-actions button:disabled{opacity:.5}.pearl-alert-filter-count{display:grid;place-items:center;min-width:17px;height:17px;border-radius:5px;background:var(--accent-soft);color:var(--accent);font-variant-numeric:tabular-nums}.pearl-alert-chevron-open{transform:rotate(180deg)}
 .pearl-alert-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px;padding:14px;background:var(--surface-soft);border:1px solid var(--border);border-radius:10px}.pearl-alert-filters label{display:grid;gap:7px;min-width:0;font-size:11px;color:var(--muted)}.pearl-alert-reset{grid-column:1/-1;justify-self:start;font-size:11px;color:var(--accent)}.pearl-alert-empty{padding:18px;text-align:center;font-size:12px;color:var(--muted);border:1px dashed var(--border);border-radius:9px}
 .pearl-alert-events button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @container pearl-alert-events (max-width:580px){.pearl-alert-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}

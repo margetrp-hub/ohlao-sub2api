@@ -363,7 +363,7 @@
             >
               <div class="monitor-card-head">
                 <div class="monitor-card-identity min-w-0 flex-1">
-                  <h2 class="text-base font-bold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
+                  <h2 class="truncate text-[15px] font-semibold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
                   <div class="monitor-card-meta-row mt-1 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                     <p class="min-w-0 truncate" :title="card.subtitle">{{ card.subtitle }}</p>
                     <span
@@ -1199,13 +1199,13 @@ a.unified-track-item:hover{text-decoration:underline}
 @media(max-width:760px){.monitor-legend-states{justify-content:flex-start}}
 .platform-section-header{display:flex;align-items:center;gap:10px;padding-inline:2px}
 .platform-icon-well{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;border:1px solid var(--border);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight)}
-.platform-section-title{margin:0;font-family:var(--font-display);font-size:14.5px;font-weight:620;letter-spacing:-.02em;color:var(--text)}
+.platform-section-title{margin:0;font-family:var(--font-display);font-size:17.5px;font-weight:650;letter-spacing:-.02em;color:var(--text)}
 .platform-count-pill{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 7px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .platform-section-rule{flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent)}
 .channel-status-cards-page .platform-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,355px),1fr));gap:16px}
 .pearl-monitor-card{position:relative;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--radius-panel,15px);background:var(--surface);box-shadow:inset 0 1px 0 var(--glass-highlight),var(--panel-shadow);overflow:hidden;min-width:0;transition:border-color .2s ease,box-shadow .2s ease}
 .monitor-card-meta-row{flex-wrap:wrap}
-.monitor-card-identity h2{overflow-wrap:anywhere;white-space:normal}
+.monitor-card-identity h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Cards in a single visual row share title, metadata, rates, telemetry and history tracks. */
 @supports (grid-template-rows:subgrid){
   .platform-card-grid>article.pearl-monitor-card{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0}
@@ -1226,7 +1226,7 @@ a.unified-track-item:hover{text-decoration:underline}
 .pearl-monitor-card[data-status='unknown']::before{background:linear-gradient(90deg,#6592c4,transparent)}
 .pearl-monitor-card:hover{border-color:color-mix(in srgb,var(--accent) 34%,var(--border));box-shadow:inset 0 1px 0 var(--glass-highlight),0 10px 26px -14px rgba(15,23,42,.18)}
 .monitor-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 13px}
-.pearl-monitor-card h2{font-family:var(--font-display);font-size:15.5px;font-weight:620;letter-spacing:-.02em}
+.pearl-monitor-card h2{font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:-.02em}
 .monitor-multiplier-pill{flex-shrink:0;padding:1px 6px;border-radius:6px;border:1px solid color-mix(in srgb,var(--accent) 26%,var(--border));background:var(--accent-soft,color-mix(in srgb,var(--accent) 10%,transparent));color:var(--accent);font-family:var(--font-mono);font-size:10.5px;font-weight:600}
 .monitor-verify-pill{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;border:1px solid transparent;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap;transition:filter .15s ease,transform .15s ease}
 .monitor-verify-pill:hover{filter:brightness(1.06);transform:translateY(-1px)}

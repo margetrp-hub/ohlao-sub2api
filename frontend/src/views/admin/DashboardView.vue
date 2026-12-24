@@ -219,6 +219,7 @@ const userTrendView = computed(() => {
   })
 
   const sortedDates = Array.from(allDates).sort()
+  const formatAxisDate = (value: string) => value.replace(/^\d{4}-/, '').replace('T', ' ').slice(0, 11)
   const unit = userTrendMetric.value === 'actual_cost' ? ' USD' : ''
 
   const series: TrendSeries[] = Array.from(userGroups.entries()).map(([userId, group], idx) => ({
@@ -231,7 +232,7 @@ const userTrendView = computed(() => {
   }))
 
   return {
-    labels: sortedDates,
+    labels: sortedDates.map(formatAxisDate),
     series,
   }
 })

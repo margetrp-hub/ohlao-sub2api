@@ -49,5 +49,6 @@ const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
   max-width:100%;
 }
 .pearl-table-pagination{border-top:1px solid var(--pearl-divider,var(--border));padding:10px 20px}
+.pearl-table-pagination:empty{display:none}
 @container pearl-table (max-width:650px){.pearl-table-heading{align-items:flex-start;flex-direction:column;gap:12px}.pearl-table-actions{width:100%;justify-content:flex-start}.pearl-table-actions :deep(.btn){padding:8px 10px;font-size:12px}.pearl-table-filters{padding:12px}.pearl-table-pagination{padding:10px 12px}}
 </style>

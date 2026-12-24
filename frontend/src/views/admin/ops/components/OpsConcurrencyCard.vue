@@ -399,7 +399,7 @@ watch(
     <div class="flex h-full min-w-0 flex-col p-5">
       <!-- 头部 -->
       <div class="mb-3 flex shrink-0 items-center justify-between gap-2.5 border-b border-[color-mix(in_srgb,var(--border)_72%,transparent)] pb-3">
-        <h3 class="flex min-w-0 items-center gap-2 text-[13px] font-medium tracking-[-0.01em] text-[var(--text)]">
+        <h3 class="flex min-w-0 items-center gap-2 text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text)]">
           <svg class="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
@@ -522,12 +522,12 @@ watch(
         <!-- 汇总视图（平台/分组） -->
         <div
           v-else-if="displayDimension === 'platform' || displayDimension === 'group'"
-          class="custom-scrollbar max-h-[268px] min-h-0 flex-1 divide-y divide-[color-mix(in_srgb,var(--border)_58%,transparent)] overflow-y-auto pr-1"
+          class="custom-scrollbar max-h-[420px] min-h-0 flex-1 divide-y divide-[color-mix(in_srgb,var(--border)_58%,transparent)] overflow-y-auto pr-1"
         >
           <div
             v-for="row in (displayRows as SummaryRow[])"
             :key="row.key"
-            class="ops-conc-row py-2 px-1.5 rounded-lg transition-colors"
+            class="ops-conc-row py-1.5 px-1.5 rounded-lg transition-colors"
           >
             <div class="mb-1 flex items-center justify-between gap-2">
               <div class="flex min-w-0 items-center gap-1.5">

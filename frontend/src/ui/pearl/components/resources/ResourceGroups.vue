@@ -38,7 +38,7 @@ const hiddenCount = computed(() => Math.max(0, (props.groups?.length || 0) - pro
 .dark .resource-groups-popover{background:var(--surface,#20282d);border-color:var(--border,#38444b);color:var(--text,#dbe5e8)}
 </style>
 <style scoped>
-.resource-groups.resource-groups-stacked{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:5px;width:max-content;max-width:180px}
+.resource-groups.resource-groups-stacked{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:5px;width:max-content;max-width:225px}
 .resource-groups-stacked>.pearl-group-badge,.resource-groups-stacked>.resource-group-action{max-width:100%;flex:none}
 .resource-groups.resource-groups-single-line{flex-wrap:nowrap;max-width:none;width:100%}
 .resource-groups-single-line>.pearl-group-badge,.resource-groups-single-line>.resource-group-action{flex:0 1 auto;min-width:0;max-width:150px}

@@ -62,7 +62,7 @@
             <input
               v-model="filters.search"
               type="text"
-              class="input w-64"
+              class="input w-72 min-w-[270px]"
               :placeholder="t('team.admin.filters.searchPlaceholder')"
               @keyup.enter="refreshCurrentTab"
             />
@@ -85,22 +85,33 @@
 
       <template #table>
         <!-- Tab 1: Teams Table -->
-        <div v-if="activeTab === 'teams'" class="card overflow-x-auto">
-          <table class="min-w-full divide-y divide-[var(--border)] text-sm">
-            <thead class="bg-black/[0.02] text-left text-xs text-[var(--muted)] dark:bg-white/[0.02]">
+        <div v-if="activeTab === 'teams'" class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[var(--pearl-divider,var(--border))] text-sm">
+            <thead class="bg-[var(--surface-soft)] text-left text-xs text-[var(--muted)]">
               <tr>
-                <th class="px-4 py-3">{{ t('team.admin.cols.team') }}</th>
-                <th class="px-4 py-3">{{ t('team.admin.cols.balance') }}</th>
-                <th class="px-4 py-3">{{ t('team.admin.cols.discount') }}</th>
-                <th class="px-4 py-3">{{ t('team.admin.cols.members') }}</th>
-                <th class="px-4 py-3">{{ t('team.admin.cols.cost') }}</th>
-                <th class="px-4 py-3">{{ t('team.admin.cols.status') }}</th>
-                <th class="px-4 py-3 text-right">{{ t('team.admin.cols.actions') }}</th>
+                <th class="pl-5 pr-4 py-3 font-medium">{{ t('team.admin.cols.team') }}</th>
+                <th class="px-4 py-3 font-medium">{{ t('team.admin.cols.balance') }}</th>
+                <th class="px-4 py-3 font-medium">{{ t('team.admin.cols.discount') }}</th>
+                <th class="px-4 py-3 font-medium">{{ t('team.admin.cols.members') }}</th>
+                <th class="px-4 py-3 font-medium">{{ t('team.admin.cols.cost') }}</th>
+                <th class="px-4 py-3 font-medium">{{ t('team.admin.cols.status') }}</th>
+                <th class="pl-4 pr-5 py-3 text-right font-medium">{{ t('team.admin.cols.actions') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[var(--border)]">
-              <tr v-for="tm in teams" :key="tm.id">
-                <td class="px-4 py-3">
+            <tbody class="divide-y divide-[var(--pearl-divider,var(--border))]">
+              <tr v-if="!teams.length">
+                <td colspan="7" class="px-5 py-14 text-center">
+                  <div class="mx-auto flex max-w-sm flex-col items-center gap-3">
+                    <p class="text-sm font-medium text-[var(--text)]">{{ loading ? t('common.loading') : t('common.noData') }}</p>
+                    <button v-if="!loading" type="button" class="btn btn-primary btn-sm" @click="openCreateModal">
+                      <Plus :size="14" />
+                      <span>{{ t('team.admin.createTeamBtn') }}</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr v-for="tm in teams" :key="tm.id" class="hover:bg-[var(--surface-soft)]/50">
+                <td class="pl-5 pr-4 py-3">
                   <p class="font-medium text-[var(--text)]">{{ tm.name }}</p>
                   <p class="text-xs text-[var(--muted)]">{{ tm.owner_email || `#${tm.owner_user_id}` }}</p>
                 </td>
@@ -118,7 +129,7 @@
                     {{ t(`team.statuses.${tm.status}`) }}
                   </span>
                 </td>
-                <td class="px-4 py-3 text-right">
+                <td class="pl-4 pr-5 py-3 text-right">
                   <button class="btn btn-secondary btn-sm" @click="openEditTeam(tm)">
                     <Edit3 :size="13" />
                   </button>
@@ -129,20 +140,25 @@
         </div>
 
         <!-- Tab 2: Applications -->
-        <div v-else-if="activeTab === 'applications'" class="card overflow-x-auto">
-          <table class="min-w-full divide-y divide-[var(--border)] text-sm">
-            <thead class="bg-black/[0.02] text-left text-xs text-[var(--muted)] dark:bg-white/[0.02]">
+        <div v-else-if="activeTab === 'applications'" class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[var(--pearl-divider,var(--border))] text-sm">
+            <thead class="bg-[var(--surface-soft)] text-left text-xs text-[var(--muted)]">
               <tr>
-                <th class="px-4 py-3">{{ t('team.admin.cols.applicant') }}</th>
-                <th class="px-4 py-3">{{ t('team.admin.cols.qualification') }}</th>
-                <th class="px-4 py-3">{{ t('team.admin.cols.reason') }}</th>
-                <th class="px-4 py-3">{{ t('team.admin.cols.appStatus') }}</th>
-                <th class="px-4 py-3 text-right">{{ t('team.admin.cols.actions') }}</th>
+                <th class="pl-5 pr-4 py-3 font-medium">{{ t('team.admin.cols.applicant') }}</th>
+                <th class="px-4 py-3 font-medium">{{ t('team.admin.cols.qualification') }}</th>
+                <th class="px-4 py-3 font-medium">{{ t('team.admin.cols.reason') }}</th>
+                <th class="px-4 py-3 font-medium">{{ t('team.admin.cols.appStatus') }}</th>
+                <th class="pl-4 pr-5 py-3 text-right font-medium">{{ t('team.admin.cols.actions') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[var(--border)]">
-              <tr v-for="app in applications" :key="app.id">
-                <td class="px-4 py-3">
+            <tbody class="divide-y divide-[var(--pearl-divider,var(--border))]">
+              <tr v-if="!applications.length">
+                <td colspan="5" class="px-5 py-14 text-center text-sm text-[var(--muted)]">
+                  {{ loading ? t('common.loading') : t('common.noData') }}
+                </td>
+              </tr>
+              <tr v-for="app in applications" :key="app.id" class="hover:bg-[var(--surface-soft)]/50">
+                <td class="pl-5 pr-4 py-3">
                   <p class="font-medium text-[var(--text)]">{{ app.team_name }}</p>
                   <p class="text-xs text-[var(--muted)]">{{ app.user_email || `#${app.user_id}` }}</p>
                 </td>
@@ -187,7 +203,7 @@
         </div>
 
         <!-- Tab 3: Config -->
-        <div v-else class="card max-w-2xl space-y-5 p-6">
+        <div v-else class="max-w-2xl space-y-5 p-5">
           <div class="flex items-center justify-between gap-4">
             <div>
               <p class="text-sm font-medium text-[var(--text)]">{{ t('team.admin.config.selfApplyEnabled') }}</p>

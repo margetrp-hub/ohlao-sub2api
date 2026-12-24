@@ -49,9 +49,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="pearl-telemetry-panel sse-oscilloscope-panel">
-    <h3>{{ zh ? '网关状态' : 'Gateway health' }}</h3>
-    <span class="live-label" :data-state="connected ? last : undefined">SSE · {{ label }}</span>
+  <section class="sse-oscilloscope-panel">
+    <div class="sse-meta">
+      <h3>{{ zh ? '网关状态' : 'Gateway health' }}</h3>
+      <span class="live-label" :data-state="connected ? last : undefined">SSE · {{ label }}</span>
+    </div>
     <div class="pulse" aria-hidden="true">
       <i v-for="index in 40" :key="index" :data-state="samples.at(index - 41)" />
     </div>
@@ -62,10 +64,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.sse-oscilloscope-panel { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:16px; border-radius:14px; border:1px solid var(--border); background:var(--surface); }
-h3 { font:600 15px var(--font-display); }
-.live-label { font:12px var(--font-mono); color:var(--muted); }
-.pulse { flex:1; display:flex; gap:3px; align-items:center; min-width:100px; height:24px; }
+.sse-oscilloscope-panel { display:flex; flex-direction:row; align-items:center; flex-wrap:wrap; gap:14px; padding:11px 18px; border-radius:var(--radius-panel,14px); border:1px solid var(--border); background:var(--surface); box-shadow:var(--panel-shadow); }
+.sse-meta { display:inline-flex; align-items:center; gap:10px; flex-shrink:0; }
+h3 { margin:0; font:600 13.5px var(--font-display); color:var(--text); }
+.live-label { font:12px var(--font-mono); color:var(--muted); white-space:nowrap; }
+.pulse { flex:1; display:flex; gap:3px; align-items:center; min-width:120px; height:22px; }
 i { flex:1; height:2px; border-radius:3px; background:var(--border); transition:height .35s ease; }
 [data-state=healthy] { color:#16a34a; }
 [data-state=degraded] { color:#d97706; }

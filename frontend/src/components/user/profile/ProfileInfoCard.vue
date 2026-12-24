@@ -23,24 +23,24 @@
         >
           <div class="mb-5 flex items-start justify-between gap-4">
             <div>
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+              <h2 class="text-base font-semibold text-[var(--text)]">
                 {{ t('profile.basicsTitle') }}
-              </h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              </h2>
+              <p class="mt-1 text-xs text-[var(--muted)]">
                 {{ t('profile.basicsDescription') }}
               </p>
             </div>
           </div>
 
-          <div class="grid gap-6 sm:grid-cols-1 md:grid-cols-2">
-            <div class="rounded-3xl border border-gray-100 bg-gray-50/80 p-5 dark:border-dark-700 dark:bg-dark-900/30">
+          <div class="grid gap-5 sm:grid-cols-1 md:grid-cols-2">
+            <div class="rounded-2xl bg-[var(--surface-soft)]/75 p-5">
               <ProfileAvatarCard
                 :user="user"
                 embedded
               />
             </div>
 
-            <div class="rounded-3xl border border-gray-100 bg-gray-50/80 p-5 dark:border-dark-700 dark:bg-dark-900/30">
+            <div class="rounded-2xl bg-[var(--surface-soft)]/75 p-5">
               <ProfileEditForm
                 :initial-username="user?.username || ''"
                 embedded
@@ -197,7 +197,7 @@ const providerLabels = computed<Record<UserAuthProvider, string>>(() => ({
 }))
 
 function formatCurrency(value: number): string {
-  return `$${value.toFixed(2)}`
+  return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 function normalizeProvider(value: string): UserAuthProvider | null {

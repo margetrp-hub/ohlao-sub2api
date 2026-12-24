@@ -223,7 +223,6 @@ onMounted(async () => {
 
 <style scoped>
 .pearl-profile-quicknav { flex-wrap: wrap; }
-.pearl-profile-quicknav button { flex: 1 0 auto; }
 .pearl-profile-bindings-card :deep(.space-y-4 > .space-y-4 > :nth-child(2)) { grid-column: 1 / -1; }
 @container pearl-profile-security (max-width: 640px) {
   .pearl-profile-bindings-card :deep(.space-y-4 > .space-y-4) { grid-template-columns: minmax(0, 1fr); }

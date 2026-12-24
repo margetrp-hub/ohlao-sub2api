@@ -107,7 +107,7 @@
           </template>
 
           <template #cell-action="{ row }">
-            <div class="min-w-0 max-w-xs">
+            <div class="min-w-0 max-w-lg">
               <div class="truncate font-mono text-sm text-gray-800 dark:text-gray-200" :title="row.action">
                 {{ row.action }}
               </div>

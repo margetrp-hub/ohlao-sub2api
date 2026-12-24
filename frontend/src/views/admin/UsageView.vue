@@ -54,7 +54,10 @@
               {{ tab.label }}
             </button>
           </div>
-          <div ref="usageToolbarTargetRef" class="usage-detail-header-actions" />
+          <div class="usage-detail-header-actions">
+            <div ref="usageIpGeoTargetRef" class="flex items-center empty:hidden" />
+            <div ref="usageToolbarTargetRef" class="flex flex-wrap items-center justify-end gap-1.5" />
+          </div>
         </div>
 
         <UsageFilters v-model="filters" ref="usageFiltersRef" flat :toolbar-target="usageToolbarTargetRef" :mode="activeTab" class="border-b border-[var(--pearl-divider)]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
@@ -102,6 +105,7 @@
         <div v-show="activeTab === 'usage'" class="overflow-hidden">
           <UsageTable
             flat
+            :ip-geo-target="usageIpGeoTargetRef"
             :data="usageLogs"
             :loading="loading && !logsReady"
             :refreshing="loading && logsReady"
@@ -209,6 +213,7 @@ const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWork
 }))
 const appStore = useAppStore()
 const usageToolbarTargetRef = ref<HTMLElement | null>(null)
+const usageIpGeoTargetRef = ref<HTMLElement | null>(null)
 const statsError = ref(false)
 const modelStatsError = ref(false)
 const chartsError = ref(false)

@@ -25,10 +25,7 @@
           </Teleport>
         </div>
 
-        <p class="composition-section composition-wide text-sm text-gray-600 dark:text-gray-300" data-test="active-audit-engine">
-          {{ t('admin.riskControl.activeEngine', { engine: engineLabel(status?.engine ?? savedEngine) }) }}
-        </p>
-        <p v-if="status?.enabled && status.risk_control_enabled && status.mode !== 'off' && status.pre_block_api_key_available_count === 0" class="composition-section composition-wide text-sm text-amber-700 dark:text-amber-300" role="status">
+        <p v-if="status?.enabled && status.risk_control_enabled && status.mode !== 'off' && status.pre_block_api_key_available_count === 0" class="composition-section composition-wide rounded-[var(--radius-panel,14px)] border border-amber-200/70 bg-amber-50/80 px-4 py-2.5 text-sm text-amber-700 dark:border-amber-800/40 dark:bg-amber-900/20 dark:text-amber-300" role="status">
           {{ t('admin.riskControl.engineUnavailable') }}
         </p>
 
@@ -44,9 +41,16 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex min-w-0 items-center justify-between gap-2">
-                  <p class="truncate text-xs font-medium text-gray-500 dark:text-gray-400">{{ item.label }}</p>
+                  <p class="truncate text-xs font-medium text-[var(--muted)]">{{ item.label }}</p>
                   <span
-                    v-if="item.badge"
+                    v-if="item.key === 'status'"
+                    data-test="active-audit-engine"
+                    class="inline-flex flex-shrink-0 items-center rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]"
+                  >
+                    {{ t('admin.riskControl.activeEngine', { engine: engineLabel(status?.engine ?? savedEngine) }) }}
+                  </span>
+                  <span
+                    v-else-if="item.badge"
                     class="inline-flex flex-shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium"
                     :class="item.badgeClass"
                   >
@@ -54,8 +58,8 @@
                   </span>
                 </div>
                 <div class="mt-1 flex min-w-0 items-baseline gap-2">
-                  <p class="truncate text-xl font-semibold leading-7 text-gray-900 dark:text-white">{{ item.value }}</p>
-                  <p v-if="item.meta" class="truncate text-xs text-gray-500 dark:text-gray-400">{{ item.meta }}</p>
+                  <p class="truncate text-xl font-semibold leading-7 text-[var(--text)]">{{ item.value }}</p>
+                  <p v-if="item.meta" class="truncate text-xs text-[var(--muted)]">{{ item.meta }}</p>
                 </div>
               </div>
             </div>
@@ -161,213 +165,205 @@
         </div>
 
         <div v-if="showWorkerRuntimeCard" class="composition-section card">
-          <div class="flex flex-col gap-4 border-b border-gray-100 px-6 py-4 dark:border-dark-700 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.workerStatus') }}</h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.workerStatusHint') }}</p>
+          <div class="flex flex-col gap-3 border-b border-[var(--pearl-divider,var(--border))] px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="text-[15px] font-semibold text-[var(--text)]">{{ t('admin.riskControl.workerStatus') }}</h2>
+              <span class="inline-flex items-center rounded-full bg-[var(--surface-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--muted)]">
+                {{ modeLabel(status?.mode ?? configForm.mode) }}
+              </span>
+              <span class="text-xs text-[var(--muted)]">{{ t('admin.riskControl.workerStatusHint') }}</span>
             </div>
-            <div class="flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
               <span>{{ t('admin.riskControl.autoRefresh') }}</span>
               <span v-if="status?.last_cleanup_at">
-                {{ t('admin.riskControl.lastCleanup', { time: formatDateTime(status.last_cleanup_at) }) }}
+                · {{ t('admin.riskControl.lastCleanup', { time: formatDateTime(status.last_cleanup_at) }) }}
               </span>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 gap-6 p-6 xl:grid-cols-[minmax(0,360px)_1fr]">
-            <div class="space-y-4">
-              <div class="rounded-lg border border-gray-100 p-4 dark:border-dark-700">
+          <div class="grid grid-cols-1 items-start gap-5 p-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <div class="space-y-3">
+              <div class="rounded-xl bg-[var(--surface-soft)] p-3.5">
                 <div class="flex items-center justify-between gap-3">
-                  <div>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.riskControl.queueUsage') }}</p>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  <div class="flex items-baseline gap-2.5">
+                    <p class="text-xs font-medium text-[var(--text)]">{{ t('admin.riskControl.queueUsage') }}</p>
+                    <p class="text-xs tabular-nums text-[var(--muted)]">
                       {{ formatNumber(status?.queue_length ?? 0) }} / {{ formatNumber(status?.queue_size ?? configForm.queue_size) }}
                     </p>
                   </div>
-                  <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ queueUsagePercent }}</span>
+                  <span class="text-xs font-semibold tabular-nums text-[var(--text)]">{{ queueUsagePercent }}</span>
                 </div>
-                <div class="mt-4 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                <div class="mt-2.5 h-1.5 overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
                   <div class="h-full rounded-full bg-primary-500 transition-[width] duration-300" :style="queueUsageStyle"></div>
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 gap-3">
-                <div class="rounded-lg bg-gray-50 p-4 dark:bg-dark-700/50">
-                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.activeWorkers') }}</p>
-                  <p class="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{{ status?.active_workers ?? 0 }}</p>
+              <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div class="rounded-xl bg-[var(--surface-soft)] px-3.5 py-3">
+                  <p class="text-xs text-[var(--muted)]">{{ t('admin.riskControl.activeWorkers') }}</p>
+                  <p class="mt-1 text-xl font-semibold tabular-nums text-[var(--text)]">{{ status?.active_workers ?? 0 }}</p>
                 </div>
-                <div class="rounded-lg bg-emerald-50 p-4 dark:bg-emerald-900/10">
-                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.idleWorkers') }}</p>
-                  <p class="mt-2 text-2xl font-semibold text-emerald-700 dark:text-emerald-300">{{ status?.idle_workers ?? configForm.worker_count }}</p>
+                <div class="rounded-xl bg-emerald-50/80 px-3.5 py-3 dark:bg-emerald-900/15">
+                  <p class="text-xs text-[var(--muted)]">{{ t('admin.riskControl.idleWorkers') }}</p>
+                  <p class="mt-1 text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{{ status?.idle_workers ?? configForm.worker_count }}</p>
                 </div>
-                <div class="rounded-lg bg-gray-50 p-4 dark:bg-dark-700/50">
-                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.processed') }}</p>
-                  <p class="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{{ formatNumber(status?.processed ?? 0) }}</p>
+                <div class="rounded-xl bg-[var(--surface-soft)] px-3.5 py-3">
+                  <p class="text-xs text-[var(--muted)]">{{ t('admin.riskControl.processed') }}</p>
+                  <p class="mt-1 text-xl font-semibold tabular-nums text-[var(--text)]">{{ formatNumber(status?.processed ?? 0) }}</p>
                 </div>
-                <div class="rounded-lg bg-gray-50 p-4 dark:bg-dark-700/50">
-                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.droppedErrors') }}</p>
-                  <p class="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{{ formatNumber((status?.dropped ?? 0) + (status?.errors ?? 0)) }}</p>
+                <div class="rounded-xl bg-[var(--surface-soft)] px-3.5 py-3">
+                  <p class="text-xs text-[var(--muted)]">{{ t('admin.riskControl.droppedErrors') }}</p>
+                  <p class="mt-1 text-xl font-semibold tabular-nums text-[var(--text)]">{{ formatNumber((status?.dropped ?? 0) + (status?.errors ?? 0)) }}</p>
                 </div>
               </div>
             </div>
 
-            <div>
-              <div class="mb-3 flex items-center justify-between gap-3">
-                <div>
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.riskControl.workerPool') }}</p>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <div class="rounded-xl bg-[var(--surface-soft)] p-3.5">
+              <div class="mb-2.5 flex items-center justify-between gap-3">
+                <div class="flex flex-wrap items-baseline gap-2">
+                  <p class="text-xs font-semibold text-[var(--text)]">{{ t('admin.riskControl.workerPool') }}</p>
+                  <p class="text-xs text-[var(--muted)]">
                     {{ t('admin.riskControl.workerPoolMeta', { active: status?.active_workers ?? 0, idle: status?.idle_workers ?? configForm.worker_count, total: status?.worker_count ?? configForm.worker_count }) }}
                   </p>
                 </div>
-                <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 dark:bg-dark-700 dark:text-gray-300">
-                  {{ modeLabel(status?.mode ?? configForm.mode) }}
-                </span>
               </div>
-              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10">
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div
                   v-for="worker in workerSlots"
                   :key="worker.id"
-                  class="flex h-12 items-center justify-between rounded-lg border px-3 transition-colors"
+                  class="flex h-10 items-center justify-between rounded-lg border border-transparent px-3 transition-colors"
                   :class="workerSlotClass(worker.state)"
                   :title="worker.label"
                 >
-                  <span class="text-sm font-semibold">#{{ worker.id }}</span>
-                  <span class="h-2.5 w-2.5 rounded-full" :class="workerDotClass(worker.state)"></span>
+                  <span class="text-xs font-semibold tabular-nums">#{{ worker.id }}</span>
+                  <span class="h-2 w-2 rounded-full" :class="workerDotClass(worker.state)"></span>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="composition-section card">
-          <div class="flex flex-col gap-2.5 border-b border-gray-100 px-4 py-3 dark:border-dark-700">
-            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('admin.riskControl.records') }}</h2>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.recordsHint') }}</p>
+        <div class="composition-section card overflow-hidden">
+          <div class="flex flex-col gap-3 border-b border-[var(--pearl-divider,var(--border))] px-5 py-3.5">
+            <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-[15px] font-semibold text-[var(--text)]">{{ t('admin.riskControl.records') }}</h2>
+                <span class="text-xs text-[var(--muted)]">{{ t('admin.riskControl.recordsHint') }}</span>
+                <template v-if="modelFilterPreviewModels.length > 0">
+                  <span
+                    v-for="model in modelFilterPreviewModels"
+                    :key="model"
+                    class="inline-flex max-w-[160px] items-center truncate rounded-md bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[11px] text-[var(--muted)]"
+                  >
+                    {{ model }}
+                  </span>
+                  <span v-if="hiddenModelFilterModelCount > 0" class="inline-flex rounded-md bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] text-[var(--muted)]">
+                    +{{ hiddenModelFilterModelCount }}
+                  </span>
+                </template>
               </div>
-              <button type="button" class="btn btn-secondary inline-flex items-center gap-2" :disabled="logsLoading" @click="loadLogs">
+              <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" :disabled="logsLoading" @click="loadLogs">
                 <Icon name="refresh" size="sm" :class="logsLoading ? 'animate-spin' : ''" />
                 {{ t('admin.riskControl.refresh') }}
               </button>
             </div>
 
-            <div class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900/30 sm:flex-row sm:items-center sm:justify-between">
-              <div class="flex min-w-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-                <Icon name="filter" size="sm" class="flex-shrink-0 text-gray-400" />
-                <span class="font-medium">{{ t('admin.riskControl.modelFilter') }}</span>
-                <span class="truncate text-gray-500 dark:text-gray-400">{{ modelFilterSummary }}</span>
-              </div>
-              <div v-if="modelFilterPreviewModels.length > 0" class="flex flex-wrap gap-1.5">
-                <span
-                  v-for="model in modelFilterPreviewModels"
-                  :key="model"
-                  class="inline-flex max-w-[180px] items-center truncate rounded-md bg-white px-2 py-1 font-mono text-xs text-gray-600 shadow-sm dark:bg-dark-800 dark:text-gray-300"
-                >
-                  {{ model }}
-                </span>
-                <span v-if="hiddenModelFilterModelCount > 0" class="inline-flex rounded-md bg-white px-2 py-1 text-xs text-gray-500 shadow-sm dark:bg-dark-800 dark:text-gray-400">
-                  +{{ hiddenModelFilterModelCount }}
-                </span>
-              </div>
-            </div>
-
             <div
               v-if="excludedAccountsCount > 0"
               data-test="excluded-accounts-overview"
-              class="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900/30 sm:flex-row sm:items-center sm:justify-between"
+              class="flex flex-col gap-2 rounded-xl bg-[var(--surface-soft)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div class="flex min-w-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-                <Icon name="shield" size="sm" class="flex-shrink-0 text-gray-400" />
+              <div class="flex min-w-0 items-center gap-2 text-xs text-[var(--text)]">
+                <Icon name="shield" size="sm" class="flex-shrink-0 text-[var(--muted)]" />
                 <span class="font-medium">{{ t('admin.riskControl.excludedAccounts.title') }}</span>
-                <span class="truncate text-gray-500 dark:text-gray-400">{{ excludedAccountsSummary }}</span>
+                <span class="truncate text-[var(--muted)]">{{ excludedAccountsSummary }}</span>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <span
                   v-for="acc in excludedAccountPreviewItems"
                   :key="acc.id"
-                  class="inline-flex max-w-[200px] items-center gap-1 truncate rounded-md bg-white px-2 py-1 text-xs text-gray-600 shadow-sm dark:bg-dark-800 dark:text-gray-300"
+                  class="inline-flex max-w-[200px] items-center gap-1 truncate rounded-md bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--muted)]"
                 >
-                  <span class="font-mono text-gray-400">#{{ acc.id }}</span>
+                  <span class="font-mono opacity-70">#{{ acc.id }}</span>
                   <span class="truncate">{{ acc.name }}</span>
                 </span>
                 <span
                   v-if="hiddenExcludedAccountCount > 0"
-                  class="inline-flex rounded-md bg-white px-2 py-1 text-xs text-gray-500 shadow-sm dark:bg-dark-800 dark:text-gray-400"
+                  class="inline-flex rounded-md bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--muted)]"
                 >
                   +{{ hiddenExcludedAccountCount }}
                 </span>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
+            <div class="risk-audit-filters grid grid-cols-1 items-center gap-2.5 md:grid-cols-2 xl:grid-cols-6">
               <Select v-model="filters.result" :options="resultOptions" @change="reloadLogsFromFirstPage" />
               <Select v-model="filters.group_id" :options="groupFilterOptions" @change="reloadLogsFromFirstPage" />
               <Select v-model="filters.endpoint" :options="endpointOptions" @change="reloadLogsFromFirstPage" />
-              <input v-model.trim="filters.search" type="search" class="input" :placeholder="t('admin.riskControl.filters.search')" @keyup.enter="reloadLogsFromFirstPage" />
-              <input v-model="filters.from" type="datetime-local" class="input" :title="t('admin.riskControl.filters.from')" @change="reloadLogsFromFirstPage" />
-              <input v-model="filters.to" type="datetime-local" class="input" :title="t('admin.riskControl.filters.to')" @change="reloadLogsFromFirstPage" />
+              <input v-model.trim="filters.search" type="search" class="input h-[34px] min-h-[34px] text-xs" :placeholder="t('admin.riskControl.filters.search')" @keyup.enter="reloadLogsFromFirstPage" />
+              <input v-model="filters.from" type="datetime-local" class="input h-[34px] min-h-[34px] text-xs" :title="t('admin.riskControl.filters.from')" @change="reloadLogsFromFirstPage" />
+              <input v-model="filters.to" type="datetime-local" class="input h-[34px] min-h-[34px] text-xs" :title="t('admin.riskControl.filters.to')" @change="reloadLogsFromFirstPage" />
             </div>
           </div>
 
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
-              <thead class="bg-gray-50 dark:bg-dark-800">
+            <table class="w-full divide-y divide-[var(--pearl-divider,var(--border))]">
+              <thead class="bg-[var(--surface-soft)]">
                 <tr>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.time') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.group') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.user') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.apiKey') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.endpoint') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.result') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.highest') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.actionMeta') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.latency') }}</th>
-                  <th class="px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.table.input') }}</th>
+                  <th class="pl-5 pr-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.time') }}</th>
+                  <th class="px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.group') }}</th>
+                  <th class="px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.user') }}</th>
+                  <th class="px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.apiKey') }}</th>
+                  <th class="px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.endpoint') }}</th>
+                  <th class="px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.result') }}</th>
+                  <th class="px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.highest') }}</th>
+                  <th class="px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.actionMeta') }}</th>
+                  <th class="px-3 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.latency') }}</th>
+                  <th class="pl-3 pr-5 py-2.5 text-left text-xs font-medium text-[var(--muted)]">{{ t('admin.riskControl.table.input') }}</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-100 bg-white dark:divide-dark-800 dark:bg-dark-800">
+              <tbody class="divide-y divide-[var(--pearl-divider,var(--border))] bg-[var(--surface)]">
                 <tr v-if="logsLoading">
-                  <td colspan="10" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</td>
+                  <td colspan="10" class="px-5 py-12 text-center text-sm text-[var(--muted)]">{{ t('common.loading') }}</td>
                 </tr>
                 <tr v-else-if="logs.length === 0">
-                  <td colspan="10" class="px-5 py-12 text-center text-sm text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.emptyLogs') }}</td>
+                  <td colspan="10" class="px-5 py-12 text-center text-sm text-[var(--muted)]">{{ t('admin.riskControl.emptyLogs') }}</td>
                 </tr>
                 <template v-else>
-                  <tr v-for="row in logs" :key="row.id" class="hover:bg-gray-50 dark:hover:bg-dark-700/60">
-                    <td class="whitespace-nowrap px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(row.created_at) }}</td>
-                    <td class="whitespace-nowrap px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">{{ row.group_name || '-' }}</td>
-                    <td class="whitespace-nowrap px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">
-                      <div>{{ row.user_email || '-' }}</div>
-                      <div v-if="row.user_id" class="text-xs text-gray-400">UID {{ row.user_id }}</div>
+                  <tr v-for="row in logs" :key="row.id" class="transition-colors hover:bg-[var(--surface-soft)]/70">
+                    <td class="whitespace-nowrap pl-5 pr-3 py-2.5 text-xs tabular-nums text-[var(--text)]">{{ formatDateTime(row.created_at) }}</td>
+                    <td class="max-w-[145px] truncate px-3 py-2.5 text-xs text-[var(--text)]" :title="row.group_name || '-'">{{ row.group_name || '-' }}</td>
+                    <td class="max-w-[155px] px-3 py-2.5 text-xs text-[var(--text)]">
+                      <div class="truncate" :title="row.user_email || '-'">{{ row.user_email || '-' }}</div>
+                      <div v-if="row.user_id" class="text-[11px] text-[var(--muted)]">UID {{ row.user_id }}</div>
                     </td>
-                    <td class="whitespace-nowrap px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">{{ row.api_key_name || '-' }}</td>
-                    <td class="whitespace-nowrap px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">
-                      <div>{{ row.endpoint || '-' }}</div>
-                      <div class="text-xs text-gray-400">{{ row.provider || '-' }} / {{ row.model || '-' }}</div>
+                    <td class="max-w-[110px] truncate px-3 py-2.5 text-xs text-[var(--text)]" :title="row.api_key_name || '-'">{{ row.api_key_name || '-' }}</td>
+                    <td class="max-w-[165px] px-3 py-2.5 text-xs text-[var(--text)]">
+                      <div class="truncate" :title="row.endpoint || '-'">{{ row.endpoint || '-' }}</div>
+                      <div class="truncate text-[11px] text-[var(--muted)]" :title="`${row.provider || '-'} / ${row.model || '-'}`">{{ row.provider || '-' }} / {{ row.model || '-' }}</div>
                     </td>
-                    <td class="whitespace-nowrap px-4 py-2.5">
-                      <span class="inline-flex rounded-md px-2 py-1 text-xs font-medium" :class="resultBadgeClass(row)">
+                    <td class="whitespace-nowrap px-3 py-2.5">
+                      <span class="inline-flex rounded-md px-2 py-0.5 text-xs font-medium" :class="resultBadgeClass(row)">
                         {{ resultLabel(row) }}
                       </span>
                     </td>
-                    <td class="whitespace-nowrap px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300">
-                      <div>{{ row.highest_category || '-' }}</div>
-                      <div class="text-xs text-gray-400">{{ percent(row.highest_score) }}</div>
-                      <div v-if="row.matched_keyword" class="mt-0.5 text-xs font-medium text-red-600 dark:text-red-300" :title="t('admin.riskControl.matchedKeyword') + ': ' + row.matched_keyword">
+                    <td class="max-w-[120px] px-3 py-2.5 text-xs text-[var(--text)]">
+                      <div class="truncate" :title="row.highest_category || '-'">{{ row.highest_category || '-' }}</div>
+                      <div class="text-[11px] tabular-nums text-[var(--muted)]">{{ percent(row.highest_score) }}</div>
+                      <div v-if="row.matched_keyword" class="mt-0.5 truncate text-[11px] font-medium text-red-600 dark:text-red-300" :title="t('admin.riskControl.matchedKeyword') + ': ' + row.matched_keyword">
                         {{ t('admin.riskControl.matchedKeyword') }}: {{ row.matched_keyword }}
                       </div>
                     </td>
-                    <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-300">
+                    <td class="whitespace-nowrap px-3 py-2.5 text-xs text-[var(--text)]">
                       <div>{{ violationCountText(row) }}</div>
-                      <div class="text-xs text-gray-400">
+                      <div class="text-[11px] text-[var(--muted)]">
                         {{ row.email_sent ? t('admin.riskControl.emailSent') : t('admin.riskControl.emailNotSent') }}
                         <span v-if="row.auto_banned"> / {{ t('admin.riskControl.autoBanned') }}</span>
                       </div>
                       <button
                         v-if="canUnbanRow(row)"
                         type="button"
-                        class="mt-2 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-900/20 dark:text-emerald-300 dark:hover:bg-emerald-900/30"
+                        class="mt-1.5 inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-900/20 dark:text-emerald-300 dark:hover:bg-emerald-900/30"
                         :disabled="unbanningUserID === row.user_id"
                         @click="unbanUser(row)"
                       >
@@ -375,21 +371,21 @@
                         {{ unbanningUserID === row.user_id ? t('common.processing') : t('admin.riskControl.unbanUser') }}
                       </button>
                     </td>
-                    <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700 dark:text-gray-300">
+                    <td class="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-[var(--text)]">
                       <div>{{ latencyText(row.upstream_latency_ms) }}</div>
-                      <div v-if="row.queue_delay_ms !== null && row.queue_delay_ms !== undefined" class="text-xs text-gray-400">
+                      <div v-if="row.queue_delay_ms !== null && row.queue_delay_ms !== undefined" class="text-[11px] text-[var(--muted)]">
                         {{ t('admin.riskControl.queueDelay', { ms: row.queue_delay_ms }) }}
                       </div>
                     </td>
-                    <td class="w-[320px] max-w-sm px-5 py-4 text-sm text-gray-700 dark:text-gray-300">
+                    <td class="w-[210px] max-w-[210px] pl-3 pr-5 py-2.5 text-xs text-[var(--text)]">
                       <button
                         type="button"
-                        class="group flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
+                        class="group flex w-full min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--surface-soft)]"
                         :title="inputSummaryText(row)"
                         @click="openInputDetail(row)"
                       >
                         <span class="min-w-0 flex-1 truncate">{{ inputSummaryText(row) }}</span>
-                        <Icon name="eye" size="xs" class="flex-shrink-0 text-gray-300 transition-colors group-hover:text-primary-500 dark:text-gray-500" />
+                        <Icon name="eye" size="xs" class="flex-shrink-0 text-[var(--muted)] transition-colors group-hover:text-primary-500" />
                       </button>
                     </td>
                   </tr>

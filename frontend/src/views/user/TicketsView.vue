@@ -67,12 +67,12 @@
         </div>
 
         <!-- Filter Bar（内置紧凑状态统计胶囊，不再单独占一行大卡片） -->
-        <div class="pearl-account-surface space-y-2.5 p-3">
+        <div class="pearl-account-surface space-y-2.5 px-5 py-3.5">
           <div class="flex flex-wrap items-center gap-2">
             <div class="flex flex-wrap items-center gap-1.5" data-testid="user-tickets-summary-pills" :aria-label="t('tickets.user.title')">
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                class="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition"
                 :class="
                   filters.status === ''
                     ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
@@ -85,7 +85,7 @@
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                class="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition"
                 :class="
                   filters.status === 'waiting_user'
                     ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-200'
@@ -98,7 +98,7 @@
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                class="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition"
                 :class="
                   filters.status === 'active'
                     ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
@@ -111,7 +111,7 @@
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                class="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition"
                 :class="
                   filters.status === 'resolved_group'
                     ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-200'
@@ -123,27 +123,17 @@
                 <strong class="font-semibold tabular-nums" style="color: var(--success, #06815b);">{{ ticketSummary.resolved }}</strong>
               </button>
             </div>
-            <div class="relative min-w-[200px] flex-1">
+            <div class="relative min-w-[220px] flex-1">
               <input
                 v-model="filters.search"
                 type="text"
-                class="input w-full"
+                class="input h-[34px] w-full text-xs"
                 :placeholder="t('tickets.common.searchPlaceholder')"
                 @keyup.enter="loadTickets(1)"
               />
             </div>
-            <select v-model="filters.status" class="input w-40" @change="loadTickets(1)">
-              <option value="">{{ t('tickets.statuses.all') }}</option>
-              <option value="active">{{ t('tickets.statuses.open') }} / {{ t('tickets.statuses.in_progress') }}</option>
-              <option value="open">{{ t('tickets.statuses.open') }}</option>
-              <option value="in_progress">{{ t('tickets.statuses.in_progress') }}</option>
-              <option value="waiting_user">{{ t('tickets.statuses.waiting_user') }}</option>
-              <option value="resolved_group">{{ t('tickets.statuses.resolved') }} / {{ t('tickets.statuses.closed') }}</option>
-              <option value="resolved">{{ t('tickets.statuses.resolved') }}</option>
-              <option value="closed">{{ t('tickets.statuses.closed') }}</option>
-            </select>
           </div>
-          <div data-testid="ticket-filter-categories" class="flex flex-wrap items-center gap-1.5">
+          <div data-testid="ticket-filter-categories" class="flex flex-wrap items-center gap-1.5 border-t border-[var(--pearl-divider,var(--border))] pt-2.5">
             <button
               type="button"
               data-category=""
@@ -151,8 +141,8 @@
               class="rounded-full border px-3 py-1 text-xs font-medium transition"
               :class="
                 filters.category === ''
-                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
               "
               @click="changeFilterCategory('')"
             >
@@ -167,8 +157,8 @@
               class="rounded-full border px-3 py-1 text-xs font-medium transition"
               :class="
                 filters.category === cat
-                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
               "
               @click="changeFilterCategory(cat)"
             >
@@ -177,10 +167,43 @@
           </div>
         </div>
 
+        <!-- Unified Empty State when no tickets exist -->
+        <div
+          v-if="!loading && tickets.length === 0 && !activeTicket"
+          class="pearl-account-surface pearl-empty-cta min-h-[320px]"
+        >
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-soft)] text-[var(--muted)]">
+            <MessageSquare :size="22" />
+          </span>
+          <p class="text-sm font-medium text-[var(--text)]">{{ t('tickets.user.empty') }}</p>
+          <p class="max-w-md text-xs text-[var(--muted)]">{{ t('tickets.user.emptyHint') }}</p>
+          <div v-if="appStore.ticketEnabled" class="pearl-empty-cta-actions">
+            <button
+              type="button"
+              class="btn btn-primary"
+              :disabled="isBelowMinBalance"
+              :class="{ 'cursor-not-allowed opacity-50': isBelowMinBalance }"
+              @click="openCreateModal('billing')"
+            >
+              <Plus :size="15" />
+              <span>{{ t('tickets.user.newTicket') }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="openCreateModal('ip_whitelist')"
+            >
+              <ShieldCheck :size="15" />
+              <span>{{ t('tickets.ipWhitelist.actionButton') }}</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Main Split View -->
-        <div class="pearl-split-desk">
+        <div v-else class="pearl-account-surface overflow-hidden">
+        <div class="pearl-split-desk is-flush">
           <!-- Ticket List -->
-          <div class="pearl-account-surface flex min-h-[460px] flex-col overflow-hidden">
+          <div class="flex min-h-[480px] flex-col overflow-hidden">
             <div v-if="loading && tickets.length === 0" class="flex flex-1 items-center justify-center py-12">
               <span class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
             </div>
@@ -196,7 +219,7 @@
                 v-for="item in tickets"
                 :key="item.id"
                 type="button"
-                class="w-full px-4 py-3 text-left transition hover:bg-[var(--surface-soft)]"
+                class="w-full px-5 py-3 text-left transition hover:bg-[var(--surface-soft)]"
                 :style="activeTicket?.id === item.id ? 'background: var(--accent-soft);' : undefined"
                 @click="selectTicket(item.id)"
               >
@@ -222,7 +245,7 @@
               </button>
             </div>
 
-            <div v-if="totalPages > 1" class="mt-auto flex items-center justify-between border-t border-[var(--border)] px-3 py-2 text-xs">
+            <div v-if="totalPages > 1" class="mt-auto flex items-center justify-between border-t border-[var(--border)] px-4 py-2.5 text-xs">
               <button class="btn btn-secondary btn-sm" :disabled="currentPage <= 1" @click="loadTickets(currentPage - 1)">
                 &lt;
               </button>
@@ -234,7 +257,7 @@
           </div>
 
           <!-- Ticket Detail -->
-          <div class="pearl-account-surface flex min-h-[460px] flex-col p-4">
+          <div class="flex min-h-[480px] flex-col p-5">
             <div v-if="detailLoading" class="flex flex-1 items-center justify-center">
               <span class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
             </div>
@@ -337,7 +360,7 @@
                 <textarea
                   v-model="replyBody"
                   rows="3"
-                  class="input w-full"
+                  class="input w-full resize-none"
                   :placeholder="t('tickets.user.replyPlaceholder')"
                   @paste="replyUploaderRef?.handlePaste($event)"
                 />
@@ -355,6 +378,7 @@
               </div>
             </template>
           </div>
+        </div>
         </div>
       </div>
     </PearlAccountPage>
@@ -379,8 +403,8 @@
               class="rounded-full border px-3 py-1.5 text-xs font-medium transition"
               :class="
                 createForm.category === cat
-                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 shadow-xs dark:text-primary-300'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-xs'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
               "
               @click="selectCreateCategory(cat)"
             >
@@ -713,7 +737,7 @@
             <textarea
               v-model="createForm.body"
               :rows="createForm.category === 'invoice' ? 3 : 5"
-              class="input w-full"
+              class="input w-full resize-none"
               :placeholder="createForm.category === 'invoice' ? t('tickets.invoice.bodyOptionalPlaceholder') : t('tickets.user.bodyPlaceholder')"
               @paste="createUploaderRef?.handlePaste($event)"
             />

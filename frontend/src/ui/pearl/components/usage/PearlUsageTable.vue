@@ -1,21 +1,25 @@
 <template>
   <div class="usage-console-table pearl-usage-table" :class="flat ? '' : 'card overflow-hidden'">
-    <div
-      v-if="showIpGeoToolbar && (pendingIpCount > 0 || ipGeoBatchLoading)"
-      class="flex items-center justify-end gap-2 border-b border-[var(--pearl-divider)] bg-[var(--surface-soft)]/35 px-5 py-1 text-xs"
-    >
-      <span v-if="pendingIpCount > 0" class="text-xs text-gray-500 dark:text-gray-400">
-        {{ t('usage.ipGeo.pending', { count: pendingIpCount }) }}
-      </span>
-      <button
-        type="button"
-        class="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-400 dark:hover:bg-primary-900/30"
-        :disabled="ipGeoBatchLoading || pendingIpCount === 0"
-        @click="handleBatchFetchIpGeo"
+    <Teleport :to="ipGeoTarget || 'body'" :disabled="!ipGeoTarget">
+      <div
+        v-if="showIpGeoToolbar && (pendingIpCount > 0 || ipGeoBatchLoading)"
+        :class="ipGeoTarget
+          ? 'inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-soft)] px-2.5 py-1 text-xs'
+          : 'flex items-center justify-end gap-2 border-b border-[var(--pearl-divider)] bg-[var(--surface-soft)]/35 px-5 py-1 text-xs'"
       >
-        {{ ipGeoBatchLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
-      </button>
-    </div>
+        <span v-if="pendingIpCount > 0" class="whitespace-nowrap text-xs text-[var(--muted)]">
+          {{ t('usage.ipGeo.pending', { count: pendingIpCount }) }}
+        </span>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-400 dark:hover:bg-primary-900/30"
+          :disabled="ipGeoBatchLoading || pendingIpCount === 0"
+          @click="handleBatchFetchIpGeo"
+        >
+          {{ ipGeoBatchLoading ? t('usage.ipGeo.batchFetching') : t('usage.ipGeo.batchFetch') }}
+        </button>
+      </div>
+    </Teleport>
     <DataTable
       :columns="columns"
       :data="data"
@@ -30,34 +34,34 @@
       @sort="(key, order) => $emit('sort', key, order)"
     >
         <template #cell-user="{ row }">
-          <div class="text-sm">
+          <div class="flex max-w-[165px] items-center gap-1 text-xs">
             <button
               v-if="row.user?.email"
-              class="font-medium text-primary-600 underline decoration-dashed underline-offset-2 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+              class="min-w-0 truncate font-medium text-primary-600 underline decoration-dashed underline-offset-2 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
               @click="$emit('userClick', row.user_id, row.user?.email)"
-              :title="t('admin.usage.clickToViewBalance')"
+              :title="`${row.user.email} #${row.user_id} · ${t('admin.usage.clickToViewBalance')}`"
             >
               {{ row.user.email }}
             </button>
             <span v-else class="font-medium text-gray-900 dark:text-white">-</span>
-            <span v-if="row.user?.deleted_at" class="ml-1 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">
+            <span v-if="row.user?.deleted_at" class="shrink-0 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">
               {{ t('admin.usage.userDeletedBadge') }}
             </span>
-            <span class="ml-1 text-gray-500 dark:text-gray-400">#{{ row.user_id }}</span>
+            <span class="shrink-0 text-gray-500 dark:text-gray-400">#{{ row.user_id }}</span>
           </div>
         </template>
 
         <template #cell-username="{ row }">
-          <span v-if="row.user?.username?.trim()" class="text-sm text-gray-900 dark:text-white">{{ row.user.username.trim() }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-if="row.user?.username?.trim()" class="block max-w-[90px] truncate text-xs text-gray-900 dark:text-white" :title="row.user.username.trim()">{{ row.user.username.trim() }}</span>
+          <span v-else class="text-xs text-gray-400 dark:text-gray-500">-</span>
         </template>
 
         <template #cell-api_key="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">{{ row.api_key?.name || '-' }}</span>
+          <span class="block max-w-[100px] truncate text-xs text-gray-900 dark:text-white" :title="row.api_key?.name || '-'">{{ row.api_key?.name || '-' }}</span>
         </template>
 
         <template #cell-account="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">{{ row.account?.name || '-' }}</span>
+          <span class="block max-w-[105px] truncate text-xs text-gray-900 dark:text-white" :title="row.account?.name || '-'">{{ row.account?.name || '-' }}</span>
         </template>
 
         <template #cell-model="{ row }">
@@ -121,14 +125,14 @@
         </template>
 
         <template #cell-endpoint="{ row }">
-          <div class="max-w-[320px] space-y-1 text-xs">
-            <div class="break-all text-gray-700 dark:text-gray-300">
+          <div class="max-w-[148px] space-y-0.5 text-xs">
+            <div class="truncate text-gray-700 dark:text-gray-300" :title="`${t('usage.inbound')}: ${row.inbound_endpoint?.trim() || '-'}`">
               <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
-              <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
+              <span class="ml-0.5">{{ row.inbound_endpoint?.trim() || '-' }}</span>
             </div>
-            <div v-if="showUpstreamEndpoint" class="break-all text-gray-700 dark:text-gray-300">
+            <div v-if="showUpstreamEndpoint" class="truncate text-gray-700 dark:text-gray-300" :title="`${t('usage.upstream')}: ${row.upstream_endpoint?.trim() || '-'}`">
               <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.upstream') }}:</span>
-              <span class="ml-1">{{ row.upstream_endpoint?.trim() || '-' }}</span>
+              <span class="ml-0.5">{{ row.upstream_endpoint?.trim() || '-' }}</span>
             </div>
           </div>
         </template>
@@ -440,6 +444,8 @@ interface Props {
   showUpstreamEndpoint?: boolean
   /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   flat?: boolean
+  /** 可选：将待获取 IP 地区工具条停靠到卡片顶栏右侧，消除独立空行 */
+  ipGeoTarget?: HTMLElement | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -449,7 +455,8 @@ const props = withDefaults(defineProps<Props>(), {
   defaultSortOrder: 'asc',
   showAccountBilling: true,
   showUpstreamEndpoint: true,
-  flat: false
+  flat: false,
+  ipGeoTarget: null
 })
 const emit = defineEmits<{
   retry: []
@@ -595,11 +602,12 @@ const hasFirstTokenMetric = (row: AdminUsageLog): boolean =>
 <style scoped>
 .pearl-usage-table{min-width:0;background:var(--surface,#fff);border-color:var(--border,#dce6eb);color:var(--text,#26363d)}
 .pearl-usage-table :deep(.usage-data-tag){border-radius:5px;font-size:12px;font-weight:450;padding:3px 6px}
-.pearl-usage-table :deep(td){font-variant-numeric:tabular-nums}.pearl-usage-table :deep(.table-header){background:var(--surface-soft,#f5f8fa)}
-.pearl-usage-table :deep(.table-header th){font-size:12.5px;font-weight:500;letter-spacing:.01em}
+.pearl-usage-table :deep(td){font-variant-numeric:tabular-nums;padding:8px 7px}.pearl-usage-table :deep(.table-header){background:var(--surface-soft,#f5f8fa)}
+.pearl-usage-table :deep(.table-header th){font-size:12px;font-weight:520;letter-spacing:.01em;padding:9px 7px}
 .pearl-usage-table :deep(.table-header th),.pearl-usage-table :deep(td){border-color:var(--border,#dce6eb)}
 .pearl-usage-table :deep(th:first-child),.pearl-usage-table :deep(td:first-child){padding-left:20px}
 .pearl-usage-table :deep(th:last-child),.pearl-usage-table :deep(td:last-child){padding-right:20px}
+.pearl-usage-table :deep(.pearl-group-badge){max-width:142px}
 .dark .usage-token-input-icon{color:#9adabd}
 .dark .usage-token-output-icon{color:#d0b8ee}
 .dark .usage-token-cache-read{color:#91dce4}

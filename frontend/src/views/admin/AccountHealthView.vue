@@ -1,42 +1,36 @@
 <template>
   <AppLayout>
-    <div class="health-workspace space-y-4">
-      <ResourceWorkspace :title="t('admin.accountHealth.title')" :total="items.length" :page-count="items.length" :loading="loading" :metrics="resourceMetrics" kind="account-health">
+    <div class="health-workspace space-y-3.5">
+      <StationmasterDoctorPanel collapsible />
+      <ResourceWorkspace :title="t('admin.accountHealth.title')" :total="filteredItems.length" :page-count="pagedItems.length" :loading="loading" :metrics="resourceMetrics" kind="account-health">
         <template #actions>
           <button type="button" class="btn btn-secondary" :disabled="loading" :title="loading ? t('common.loading') : t('common.refresh')" @click="loadAll(true)"><Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />{{ t('common.refresh') }}</button>
           <button type="button" class="btn btn-secondary" @click="showSettings = true"><Icon name="cog" size="sm" />{{ t('admin.accountHealth.settings') }}</button>
         </template>
         <template #filters>
-          <div class="space-y-3">
+          <div class="space-y-2.5">
             <div class="health-policy">
               <span class="health-policy-mode"><ShieldCheck :size="15" />{{ savedSettings.auto_isolate && savedSettings.enabled ? copy.automatic : copy.observe }}</span>
               <dl class="health-timing"><div><dt>{{ copy.window }}</dt><dd>{{ savedSettings.window_minutes }} {{ copy.minutes }}</dd></div><div><dt>{{ copy.lastUpdate }}</dt><dd><time v-if="report?.last_success_at" :datetime="report.last_success_at">{{ formatTime(report.last_success_at) }}</time><span v-else>—</span></dd></div></dl>
               <details class="health-explanation"><summary>隔离说明</summary><p>{{ copy.policyNote }}</p></details>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border)] pt-3">
+            <div class="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--pearl-divider,var(--border))] pt-2.5">
               <div class="flex flex-wrap items-center gap-2">
-                <div class="relative w-56 max-w-full">
+                <div class="relative w-60 max-w-full">
                   <Icon name="search" size="sm" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
                   <input
                     v-model="searchQuery"
                     type="search"
-                    class="input h-8 w-full pl-8 text-xs"
+                    class="input h-[34px] w-full pl-8 text-xs"
                     :placeholder="locale.startsWith('zh') ? '搜索账号名或 #ID…' : 'Search account or #ID…'"
                   />
                 </div>
-                <select v-model="stateFilter" class="input h-8 w-36 text-xs">
-                  <option value="">{{ t('common.all') }}</option>
-                  <option value="isolated">{{ copy.states.isolated }}</option>
-                  <option value="restricted">{{ copy.states.restricted }}</option>
-                  <option value="unhealthy">{{ copy.states.unhealthy }}</option>
-                  <option value="degraded">{{ copy.states.degraded }}</option>
-                  <option value="healthy">{{ copy.states.healthy }}</option>
-                  <option value="unknown">{{ copy.states.unknown }}</option>
-                </select>
-                <select v-if="platformList.length > 1" v-model="platformFilter" class="input h-8 w-36 text-xs">
-                  <option value="">{{ t('common.all') }}</option>
-                  <option v-for="pf in platformList" :key="pf" :value="pf">{{ pf }}</option>
-                </select>
+                <div class="w-36">
+                  <Select v-model="stateFilter" :options="stateOptions" :placeholder="locale.startsWith('zh') ? '全部状态' : 'All states'" />
+                </div>
+                <div v-if="platformList.length > 1" class="w-36">
+                  <Select v-model="platformFilter" :options="platformOptions" :placeholder="locale.startsWith('zh') ? '全部平台' : 'All platforms'" />
+                </div>
               </div>
               <span class="text-xs text-[var(--muted)]">
                 {{ locale.startsWith('zh') ? `匹配 ${filteredItems.length} / ${items.length} 个账号` : `${filteredItems.length} / ${items.length} accounts` }}
@@ -50,7 +44,7 @@
           <div v-if="loading && !report" class="health-empty" role="status">{{ t('common.loading') }}</div>
           <div v-else-if="!filteredItems.length" class="health-empty">{{ t('admin.accountHealth.noData') }}</div>
           <div v-else class="health-ledger">
-            <article v-for="item in filteredItems" :key="item.account_id" class="health-account" :data-state="displayState(item)">
+            <article v-for="item in pagedItems" :key="item.account_id" class="health-account" :data-state="displayState(item)">
               <header class="health-account-heading">
                 <ResourcePlatformBadge :platform="item.platform" />
                 <div class="health-account-name">
@@ -83,8 +77,17 @@
             </article>
           </div>
         </template>
+        <template #pagination>
+          <Pagination
+            v-if="filteredItems.length > 0"
+            :page="currentPage"
+            :total="filteredItems.length"
+            :page-size="pageSize"
+            @update:page="(p: number) => { currentPage = p }"
+            @update:pageSize="(s: number) => { pageSize = s; currentPage = 1 }"
+          />
+        </template>
       </ResourceWorkspace>
-      <StationmasterDoctorPanel />
       <BaseDialog :show="showSettings" :title="t('admin.accountHealth.settings')" width="normal" @close="showSettings = false">
         <div class="health-settings">
           <label class="health-setting-toggle"><Toggle v-model="form.enabled" /><span>{{ copy.observeEnabled }}</span></label>
@@ -99,12 +102,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
+import Select from '@/components/common/Select.vue'
+import Pagination from '@/components/common/Pagination.vue'
 import ResourceWorkspace, { type ResourceMetric } from '@/ui/pearl/components/resources/ResourceWorkspace.vue'
 import ResourcePlatformBadge from '@/ui/pearl/components/resources/ResourcePlatformBadge.vue'
 import StationmasterDoctorPanel from '@/components/admin/StationmasterDoctorPanel.vue'
@@ -143,7 +148,22 @@ const items = computed(() => report.value?.items ?? [])
 const searchQuery = ref('')
 const stateFilter = ref('')
 const platformFilter = ref('')
+const currentPage = ref(1)
+const pageSize = ref(20)
 const platformList = computed(() => [...new Set(items.value.map(i => i.platform).filter(Boolean))])
+const stateOptions = computed(() => [
+  { value: '', label: locale.value.startsWith('zh') ? '全部状态' : 'All states' },
+  { value: 'isolated', label: copy.value.states.isolated },
+  { value: 'restricted', label: copy.value.states.restricted },
+  { value: 'unhealthy', label: copy.value.states.unhealthy },
+  { value: 'degraded', label: copy.value.states.degraded },
+  { value: 'healthy', label: copy.value.states.healthy },
+  { value: 'unknown', label: copy.value.states.unknown },
+])
+const platformOptions = computed(() => [
+  { value: '', label: locale.value.startsWith('zh') ? '全部平台' : 'All platforms' },
+  ...platformList.value.map((pf) => ({ value: pf, label: pf })),
+])
 const filteredItems = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   return items.value.filter((item) => {
@@ -153,6 +173,13 @@ const filteredItems = computed(() => {
     return String(item.account_id).includes(q) || String(item.name || '').toLowerCase().includes(q) || String(item.platform || '').toLowerCase().includes(q)
   })
 })
+const pagedItems = computed(() => {
+  const totalPages = Math.max(1, Math.ceil(filteredItems.value.length / pageSize.value))
+  const safePage = Math.min(currentPage.value, totalPages)
+  const start = (safePage - 1) * pageSize.value
+  return filteredItems.value.slice(start, start + pageSize.value)
+})
+watch([searchQuery, stateFilter, platformFilter], () => { currentPage.value = 1 })
 const loading = ref(false), saving = ref(false), showSettings = ref(false), busyID = ref<number | null>(null)
 const loadError = ref(''), now = ref(Date.now())
 const form = reactive<AccountHealthSettings>({ enabled: true, auto_isolate: false, window_minutes: 10, min_samples: 10, isolate_err_rate: .5, recover_err_rate: .2, cooldown_minutes: 30, interval_seconds: 60 })
@@ -246,7 +273,7 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(poll); if (clock) clearInt
 </script>
 
 <style scoped>
-.health-workspace{min-width:0;color:var(--text)}.health-policy{display:flex;align-items:center;gap:20px;font-size:11px}.health-policy-mode{display:inline-flex;align-items:center;gap:7px;color:var(--accent);white-space:nowrap}.health-timing{display:flex;gap:20px;min-width:0}.health-timing>div{display:flex;gap:7px}.health-timing dt{color:var(--muted)}.health-timing dd{font-variant-numeric:tabular-nums}.health-explanation{position:relative;margin-left:auto;flex:none;font-size:11px;color:var(--muted)}.health-explanation summary{cursor:pointer;white-space:nowrap}.health-explanation[open]{flex:1}.health-explanation p{margin-top:7px;line-height:1.6}.health-notice{padding:12px 16px;border-bottom:1px solid var(--border);background:color-mix(in srgb,#b88843 7%,var(--surface));color:var(--text);font-size:11px;line-height:1.7}.health-account{display:grid;grid-template-columns:minmax(230px,1.05fr) minmax(300px,1.15fr) minmax(140px,.5fr);align-items:center;column-gap:20px;padding:13px 16px;border-bottom:1px solid var(--border);min-width:0;content-visibility:auto;contain-intrinsic-size:auto 76px}.health-account:last-child{border-bottom:0}.health-account-heading{display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-width:0}.health-account-heading>.resource-platform{font-size:10px}.health-account-name{min-width:0;flex:1}.health-account-name h3{font-size:12px;font-weight:550;overflow-wrap:anywhere}.health-account-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;font-size:10px;color:var(--muted)}.health-inline-tag{display:inline-flex;align-items:center;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 6px;border-radius:4px;background:color-mix(in srgb,#ad803f 11%,var(--surface-soft));color:#9a6e2d;font-size:10px;line-height:1.45}.health-inline-tag.is-muted{background:var(--surface-soft);color:var(--muted)}.health-state{display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:4px 7px;font-size:10px;color:var(--muted);background:var(--surface-soft);white-space:nowrap}.health-state::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}.health-state[data-state=healthy]{color:#4c9279}.health-state[data-state=degraded],.health-state[data-state=restricted]{color:#ad803f}.health-state[data-state=unhealthy],.health-state[data-state=isolated]{color:#b85d65}.health-evidence{display:flex;align-items:center;gap:22px;min-width:0}.health-score{display:grid;gap:4px;padding-right:20px;border-right:1px solid var(--border);flex:none}.health-score strong{font-size:22px;line-height:1;font-weight:550;font-variant-numeric:tabular-nums}.health-score span{font-size:9px;color:var(--muted)}.health-evidence dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;flex:1;min-width:0}.health-evidence dt{font-size:9px;color:var(--muted);margin-bottom:5px}.health-evidence dd{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.health-evidence small{display:block;margin-top:3px;font-size:9px;font-weight:400;color:var(--muted)}.health-account-footer{display:grid;gap:8px;justify-items:end}.health-account-footer>span{font-size:9px;color:var(--muted);white-space:nowrap}.health-account-footer .btn{min-width:105px;justify-content:center}.health-restrictions{grid-column:1/-1;margin-top:12px;padding:9px 11px;border-radius:6px;background:var(--surface-soft);font-size:10px;line-height:1.7;color:var(--muted);overflow-wrap:anywhere}.health-empty{padding:55px 20px;text-align:center;font-size:12px;color:var(--muted)}.health-settings{display:grid;gap:18px}.health-setting-toggle{display:flex;align-items:center;gap:12px;font-size:12px}.health-setting-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.health-caption{font-size:11px;line-height:1.7;color:var(--muted)}.health-actions{display:flex;gap:8px;justify-content:flex-end}
+.health-workspace{min-width:0;color:var(--text)}.health-policy{display:flex;align-items:center;gap:20px;font-size:12px}.health-policy-mode{display:inline-flex;align-items:center;gap:7px;color:var(--accent);font-weight:520;white-space:nowrap}.health-timing{display:flex;gap:20px;min-width:0}.health-timing>div{display:flex;gap:7px}.health-timing dt{color:var(--muted)}.health-timing dd{font-variant-numeric:tabular-nums}.health-explanation{position:relative;margin-left:auto;flex:none;font-size:12px;color:var(--muted)}.health-explanation summary{cursor:pointer;white-space:nowrap}.health-explanation[open]{flex:1}.health-explanation p{margin-top:7px;line-height:1.6}.health-notice{padding:12px 20px;border-bottom:1px solid var(--pearl-divider,var(--border));background:color-mix(in srgb,#b88843 7%,var(--surface));color:var(--text);font-size:12px;line-height:1.7}.health-account{display:grid;grid-template-columns:minmax(240px,1.05fr) minmax(300px,1.15fr) minmax(150px,.5fr);align-items:center;column-gap:20px;padding:13px 20px;border-bottom:1px solid var(--pearl-divider,var(--border));min-width:0}.health-account:last-child{border-bottom:0}.health-account-heading{display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-width:0}.health-account-heading>.resource-platform{font-size:11.5px}.health-account-name{min-width:0;flex:1}.health-account-name h3{font-size:13px;font-weight:560;overflow-wrap:anywhere}.health-account-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;font-size:11.5px;color:var(--muted)}.health-inline-tag{display:inline-flex;align-items:center;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1.5px 6px;border-radius:5px;background:color-mix(in srgb,#ad803f 11%,var(--surface-soft));color:#9a6e2d;font-size:11.5px;line-height:1.45}.health-inline-tag.is-muted{background:var(--surface-soft);color:var(--muted)}.health-state{display:inline-flex;align-items:center;gap:5px;border-radius:6px;padding:4px 8px;font-size:11.5px;font-weight:500;color:var(--muted);background:var(--surface-soft);white-space:nowrap}.health-state::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}.health-state[data-state=healthy]{color:#4c9279}.health-state[data-state=degraded],.health-state[data-state=restricted]{color:#ad803f}.health-state[data-state=unhealthy],.health-state[data-state=isolated]{color:#b85d65}.health-evidence{display:flex;align-items:center;gap:22px;min-width:0}.health-score{display:grid;gap:4px;padding-right:20px;border-right:1px solid var(--pearl-divider,var(--border));flex:none}.health-score strong{font-size:22px;line-height:1;font-weight:560;font-variant-numeric:tabular-nums}.health-score span{font-size:11.5px;color:var(--muted)}.health-evidence dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;flex:1;min-width:0}.health-evidence dt{font-size:11.5px;color:var(--muted);margin-bottom:4px}.health-evidence dd{font-size:13px;font-weight:520;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.health-evidence small{display:block;margin-top:2px;font-size:11.5px;font-weight:400;color:var(--muted)}.health-account-footer{display:grid;gap:7px;justify-items:end}.health-account-footer>span{font-size:11.5px;color:var(--muted);white-space:nowrap}.health-account-footer .btn{min-width:105px;justify-content:center}.health-restrictions{grid-column:1/-1;margin-top:12px;padding:9px 11px;border-radius:6px;background:var(--surface-soft);font-size:10px;line-height:1.7;color:var(--muted);overflow-wrap:anywhere}.health-empty{padding:55px 20px;text-align:center;font-size:12px;color:var(--muted)}.health-settings{display:grid;gap:18px}.health-setting-toggle{display:flex;align-items:center;gap:12px;font-size:12px}.health-setting-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.health-caption{font-size:11px;line-height:1.7;color:var(--muted)}.health-actions{display:flex;gap:8px;justify-content:flex-end}
 @container resources (max-width:1200px){.health-account{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.health-account-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}.health-policy{flex-wrap:wrap;gap:12px}.health-explanation{margin-left:0}}
 @container resources (max-width:640px){.health-account{grid-template-columns:minmax(0,1fr);gap:17px;padding:16px}.health-account-footer{margin-top:0}.health-evidence{gap:16px}.health-evidence dl{gap:12px}.health-score{padding-right:15px}.health-timing{width:100%;justify-content:space-between;gap:10px}.health-timing>div{flex-direction:column;gap:3px}.health-setting-fields{grid-template-columns:1fr}.health-restrictions{margin-top:0}}
 @media(max-width:640px){.health-setting-fields{grid-template-columns:1fr}}

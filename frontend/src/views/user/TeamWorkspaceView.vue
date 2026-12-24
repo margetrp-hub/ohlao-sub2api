@@ -100,17 +100,17 @@
 
         <!-- Onboarding: Join or Apply -->
         <div v-else-if="myTeams.length === 0" class="space-y-4">
-          <div class="pearl-callout pearl-callout--accent flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+          <div class="pearl-callout pearl-callout--accent flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-panel,14px)] p-4 text-sm">
             <span>{{ t('team.workspace.onboarding.banner') }}</span>
             <span class="text-xs opacity-80">{{ t('team.workspace.subtitle') }}</span>
           </div>
 
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <!-- Card A: Join via Invite Code -->
-            <div class="pearl-account-surface flex flex-col justify-between gap-5 p-6">
+            <div class="pearl-account-surface flex flex-col gap-4 p-6">
               <div class="space-y-4">
                 <div>
-                  <h3 class="text-base font-semibold text-[var(--text)]">{{ t('team.workspace.onboarding.joinTitle') }}</h3>
+                  <h3 class="text-[15.5px] font-semibold leading-snug text-[var(--text)]">{{ t('team.workspace.onboarding.joinTitle') }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-[var(--muted)]">{{ t('team.workspace.onboarding.joinDesc') }}</p>
                 </div>
                 <div class="flex gap-2">
@@ -130,7 +130,7 @@
                   </button>
                 </div>
               </div>
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 text-xs leading-relaxed text-[var(--muted)] space-y-1.5">
+              <div class="rounded-xl bg-[var(--surface-soft)] p-4 text-xs leading-relaxed text-[var(--muted)] space-y-1.5">
                 <p class="font-medium text-[var(--text)]">加入企业团队后将自动获得</p>
                 <ul class="list-disc space-y-1 pl-4">
                   <li>直接使用企业主余额池，个人余额不受团队调用影响</li>
@@ -143,7 +143,7 @@
             <!-- Card B: Apply to Open Enterprise Team -->
             <div class="pearl-account-surface space-y-4 p-6">
               <div>
-                <h3 class="text-base font-semibold text-[var(--text)]">{{ t('team.workspace.onboarding.applyTitle') }}</h3>
+                <h3 class="text-[15.5px] font-semibold leading-snug text-[var(--text)]">{{ t('team.workspace.onboarding.applyTitle') }}</h3>
                 <p class="mt-1 text-xs leading-relaxed text-[var(--muted)]">{{ t('team.workspace.onboarding.applyDesc') }}</p>
               </div>
 
@@ -233,7 +233,7 @@
                       <textarea
                         v-model="applyForm.apply_reason"
                         rows="2"
-                        class="input w-full"
+                        class="input w-full resize-none"
                         :placeholder="t('team.workspace.onboarding.reasonPlaceholder')"
                       />
                     </div>
@@ -253,17 +253,17 @@
           <!-- Enterprise Team Capabilities Overview (balances viewport cleanly during onboarding) -->
           <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
             <section class="pearl-account-surface p-5 space-y-2">
-              <span class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--accent)]">01 · QUOTA &amp; POOL</span>
+              <span class="inline-flex items-center rounded-md bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--accent)]">01 · QUOTA &amp; POOL</span>
               <h4 class="text-sm font-semibold text-[var(--text)]">共享主余额池与配额管控</h4>
               <p class="text-xs leading-relaxed text-[var(--muted)]">团队统一共享主账号余额池，管理员可按成员配置日 / 月额度上限与模型分组权限，避免单个成员异常消耗击穿预算。</p>
             </section>
             <section class="pearl-account-surface p-5 space-y-2">
-              <span class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--accent)]">02 · ISOLATED KEYS</span>
+              <span class="inline-flex items-center rounded-md bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--accent)]">02 · ISOLATED KEYS</span>
               <h4 class="text-sm font-semibold text-[var(--text)]">团队专属 API Key · 独立结算</h4>
               <p class="text-xs leading-relaxed text-[var(--muted)]">每位成员可创建与个人 Key 严格隔离的团队专属密钥，享受企业统一折扣倍率，独立结算互不叠折，离职一键回收权限。</p>
             </section>
             <section class="pearl-account-surface p-5 space-y-2">
-              <span class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--accent)]">03 · AUDIT &amp; SECURITY</span>
+              <span class="inline-flex items-center rounded-md bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-wider text-[var(--accent)]">03 · AUDIT &amp; SECURITY</span>
               <h4 class="text-sm font-semibold text-[var(--text)]">实时消耗明细与灵活开通</h4>
               <p class="text-xs leading-relaxed text-[var(--muted)]">工作台实时统计团队今日 / 本月消耗与成员占比；满足累充门槛免费开通，未达门槛预扣保证金并在审批未通过时原路退回。</p>
             </section>

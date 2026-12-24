@@ -49,20 +49,13 @@ function resolveScrollMetrics(): { top: number; max: number; target: HTMLElement
   const winTop = window.scrollY || document.documentElement.scrollTop || 0
   const docEl = document.documentElement
   const winMax = Math.max(0, docEl.scrollHeight - window.innerHeight)
-  if (winTop > 0 || winMax > 80) {
+  if (winTop > 0 || winMax >= 240) {
     return { top: winTop, max: winMax, target: null }
   }
   if (activeScrollEl && activeScrollEl.isConnected) {
     const max = Math.max(0, activeScrollEl.scrollHeight - activeScrollEl.clientHeight)
-    if (max > 80) {
+    if (max >= 240 && activeScrollEl.scrollTop > 0) {
       return { top: activeScrollEl.scrollTop, max, target: activeScrollEl }
-    }
-  }
-  const mainEl = document.querySelector<HTMLElement>('.pearl-main, #main-content, main')
-  if (mainEl) {
-    const max = Math.max(0, mainEl.scrollHeight - mainEl.clientHeight)
-    if (mainEl.scrollTop > 0 && max > 80) {
-      return { top: mainEl.scrollTop, max, target: mainEl }
     }
   }
   return { top: winTop, max: winMax, target: null }
@@ -106,7 +99,7 @@ function updateScrollState() {
     activeScrollEl = candidate
   }
   const { top, max } = resolveScrollMetrics()
-  const nextVisible = top > SHOW_THRESHOLD_PX
+  const nextVisible = max >= 240 && top > SHOW_THRESHOLD_PX
   if (!nextVisible && visible.value) {
     preserveFocusBeforeHide()
   }
@@ -191,8 +184,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .pearl-back-to-top {
   position: fixed;
-  right: 20px;
-  --return-inset: 24px;
+  right: 12px;
+  --return-inset: 16px;
   bottom: clamp(calc(var(--return-inset) + env(safe-area-inset-bottom)), var(--ai-troupe-clearance, 0px), 100dvh - 56px);
   z-index: 64;
   width: 42px;

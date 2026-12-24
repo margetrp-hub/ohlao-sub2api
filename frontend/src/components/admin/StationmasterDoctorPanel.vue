@@ -1,7 +1,7 @@
 <template>
   <section
-    class="pearl-doctor-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm"
-    :class="props.collapsible && !expanded ? 'px-4 py-2.5' : 'p-5'"
+    class="pearl-doctor-card rounded-[var(--radius-panel,14px)] border border-[var(--border)] bg-[var(--surface)] shadow-sm"
+    :class="props.collapsible && !expanded ? 'px-5 py-2.5' : 'p-5'"
     data-test="stationmaster-doctor-panel"
   >
     <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -51,29 +51,29 @@
       <div v-else-if="report" class="mt-4 space-y-3">
         <!-- 关键指标速览条 -->
         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2">
+          <div class="rounded-[var(--radius-well,10px)] bg-[var(--surface-soft)] px-3.5 py-2.5">
             <p class="text-[11px] text-[var(--muted)]">{{ isZh ? '活跃账号' : 'Active Accounts' }}</p>
             <p class="mt-0.5 text-base font-semibold text-[var(--text)]">{{ report.summary.total_active_accounts }}</p>
           </div>
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2">
+          <div class="rounded-[var(--radius-well,10px)] bg-[var(--surface-soft)] px-3.5 py-2.5">
             <p class="text-[11px] text-[var(--muted)]">{{ isZh ? 'OAuth 未绑代理' : 'OAuth No Proxy' }}</p>
             <p class="mt-0.5 text-base font-semibold" :class="report.summary.oauth_without_proxy_count > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'">
               {{ report.summary.oauth_without_proxy_count }}
             </p>
           </div>
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2">
+          <div class="rounded-[var(--radius-well,10px)] bg-[var(--surface-soft)] px-3.5 py-2.5">
             <p class="text-[11px] text-[var(--muted)]">{{ isZh ? '超密代理 (>3)' : 'Dense Proxies (>3)' }}</p>
             <p class="mt-0.5 text-base font-semibold" :class="report.summary.high_density_proxy_count > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'">
               {{ report.summary.high_density_proxy_count }}
             </p>
           </div>
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2">
+          <div class="rounded-[var(--radius-well,10px)] bg-[var(--surface-soft)] px-3.5 py-2.5">
             <p class="text-[11px] text-[var(--muted)]">{{ isZh ? '异常/连坐冷却' : 'Error / Cooling' }}</p>
             <p class="mt-0.5 text-base font-semibold" :class="(report.summary.error_accounts_count + report.summary.isolated_or_cooldown_count) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-[var(--text)]'">
               {{ report.summary.error_accounts_count }} / {{ report.summary.isolated_or_cooldown_count }}
             </p>
           </div>
-          <div class="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2">
+          <div class="rounded-[var(--radius-well,10px)] bg-[var(--surface-soft)] px-3.5 py-2.5">
             <p class="text-[11px] text-[var(--muted)]">{{ isZh ? '可用售卖分组' : 'Active Groups' }}</p>
             <p class="mt-0.5 text-base font-semibold" :class="report.summary.active_groups_count === 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'">
               {{ report.summary.active_groups_count }}
@@ -82,11 +82,11 @@
         </div>
 
         <!-- 逐项体检列表 -->
-        <div class="space-y-2">
+        <div class="divide-y divide-[var(--pearl-divider)] overflow-hidden rounded-[var(--radius-well,10px)] bg-[var(--surface-soft)]/70">
           <div
             v-for="item in report.checks"
             :key="item.id"
-            class="flex flex-col gap-2 rounded-xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+            class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
             :class="checkRowClass(item.severity)"
           >
             <div class="min-w-0 space-y-1">
@@ -195,9 +195,9 @@ function severityLabel(sev: 'critical' | 'warning' | 'pass'): string {
 }
 
 function checkRowClass(sev: 'critical' | 'warning' | 'pass'): string {
-  if (sev === 'critical') return 'border-red-200/80 bg-red-50/70 dark:border-red-900/60 dark:bg-red-950/25'
-  if (sev === 'warning') return 'border-amber-200/80 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/25'
-  return 'border-[var(--border)] bg-[var(--surface-soft)]'
+  if (sev === 'critical') return 'bg-red-50/70 dark:bg-red-950/25'
+  if (sev === 'warning') return 'bg-amber-50/70 dark:bg-amber-950/25'
+  return 'bg-transparent'
 }
 
 function severityTagClass(sev: 'critical' | 'warning' | 'pass'): string {

@@ -39,7 +39,7 @@
       <div class="metric-with-gauge"><dt><Activity :size="14" />{{ t('dashboard.todayRequests') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_requests ?? NaN" :duration="280" /></dd><small>{{ t('common.total') }} {{ stats?.total_requests.toLocaleString() ?? '—' }}</small><PearlMicroGauge class="metric-micro-gauge" mode="spectrum" :values="recentActivitySpark" /></div>
       <div><dt><Layers3 :size="14" />{{ t('dashboard.todayTokens') }}</dt><dd><PearlAnimatedNumber :value="stats?.today_tokens ?? NaN" compact :duration="280" /></dd><small :title="stats?.total_tokens.toLocaleString()">{{ t('dashboard.totalTokens') }} {{ compactNumber(stats?.total_tokens ?? NaN) }}</small></div>
       <div v-if="!authStore.isSimpleMode"><dt><Wallet :size="14" />{{ t('dashboard.todayCost') }}<PearlHint :title="isZh ? '实际扣费' : 'Actual cost'" :text="isZh ? '基准价 × 分组倍率 × 个人或会员折扣。缓存命中享折扣。' : 'List price × group rate × discount. Cache rates apply.'" :label="isZh ? '查看实际扣费说明' : 'Explain actual cost'" /></dt><dd><PearlAnimatedNumber :value="stats?.today_actual_cost ?? NaN" prefix="$" :precision="4" :duration="280" /></dd><small>{{ t('dashboard.actual') }} · USD</small></div>
-      <div class="metric-with-gauge"><dt><Gauge :size="14" />{{ t('dashboard.performance') }}<PearlHint align="right" :title="isZh ? '吞吐量' : 'Live Throughput'" :text="isZh ? '每分钟请求数（RPM）和 Token 数（TPM）。' : 'Requests (RPM) and tokens (TPM) per minute.'" :label="isZh ? '查看 RPM/TPM 说明' : 'Explain RPM and TPM'" /></dt><dd class="metric-dot-dd"><PearlDotNumber :value="userRpmText" size="md" tone="accent" :aria-label="`RPM ${userRpmText}`" /><span>RPM</span></dd><small :title="stats?.tpm.toLocaleString()">{{ compactNumber(stats?.tpm ?? NaN) }} TPM</small><PearlMicroGauge class="metric-micro-gauge" mode="ruler" :ratio="userRpmRatio" :ideal-ratio="0.7" /></div>
+      <div class="metric-with-gauge"><dt><Gauge :size="14" />{{ t('dashboard.performance') }}<PearlHint align="right" :title="isZh ? '吞吐量' : 'Live Throughput'" :text="isZh ? '每分钟请求数（RPM）和 Token 数（TPM）。' : 'Requests (RPM) and tokens (TPM) per minute.'" :label="isZh ? '查看 RPM/TPM 说明' : 'Explain RPM and TPM'" /></dt><dd class="metric-dot-dd"><PearlAnimatedNumber :value="stats?.rpm ?? NaN" :precision="1" :duration="280" /><span>RPM</span></dd><small :title="stats?.tpm.toLocaleString()">{{ compactNumber(stats?.tpm ?? NaN) }} TPM</small><PearlMicroGauge class="metric-micro-gauge" mode="ruler" :ratio="userRpmRatio" :ideal-ratio="0.7" /></div>
     </dl>
     <div class="workspace-overview">
       <div class="workspace-primary">
@@ -174,7 +174,6 @@ import { compactNumber } from '../usage/usageAnalytics'
 import { recentModelSessions, isNewWorkbenchUser, continuationRoute } from '@/components/user/dashboard/workbench'
 import PearlWorkspaceDetails from './PearlWorkspaceDetails.vue'
 import PearlAnimatedNumber from '@/ui/pearl/components/primitives/PearlAnimatedNumber.vue'
-import PearlDotNumber from '@/ui/pearl/components/primitives/PearlDotNumber.vue'
 import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
 import PearlMicroGauge from '@/ui/pearl/components/primitives/PearlMicroGauge.vue'
 import PearlHint from '@/ui/pearl/components/primitives/PearlHint.vue'
@@ -250,12 +249,6 @@ const gameEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.game) && !a
 const studioEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.studio))
 const sessions = computed(() => recentModelSessions(props.recentUsage))
 const isNew = computed(() => props.stats != null && isNewWorkbenchUser(props.stats, props.historyLoaded, props.recentUsage))
-const userRpmText = computed(() => {
-  const v = props.stats?.rpm
-  if (!Number.isFinite(v)) return '—'
-  if (Math.abs(Number(v)) >= 100) return String(Math.round(Number(v)))
-  return Number(v).toFixed(1)
-})
 const userRpmRatio = computed(() => {
   const v = props.stats?.rpm
   if (!Number.isFinite(v) || Number(v) <= 0) return 0
@@ -380,6 +373,7 @@ onMounted(() => {
 .workspace-overview{display:grid;grid-template-columns:minmax(0,1fr) 280px;align-items:start;gap:var(--section-gap,14px)}
 .workspace-primary{display:grid;align-content:start;gap:var(--section-gap,14px);min-width:0}
 .workspace-activity,.workspace-account,.workspace-models,.workspace-recent{min-width:0}
+.workspace-models{border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow);padding:16px 20px}
 .workspace-account{display:grid;gap:var(--section-gap,14px)}
 .wallet-card{position:relative;overflow:hidden;padding:16px 18px;border:1px solid var(--wallet-border);border-radius:var(--radius-panel,14px);background:var(--wallet-surface);color:var(--wallet-text);box-shadow:var(--panel-shadow)}
 .wallet-card>:not(.pearl-card-topo):not(.wallet-dither){position:relative;z-index:1}
@@ -398,7 +392,7 @@ onMounted(() => {
 .wallet-action-label{grid-column:2;grid-row:1;min-width:0;text-align:center;overflow-wrap:anywhere;font-weight:500}
 .wallet-action>svg{grid-column:3;grid-row:1}
 .account-card{border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);padding:16px 18px}
-.section-heading h2{font-size:13.5px;font-weight:600;line-height:1.35}
+.section-heading h2{font-size:15px;font-weight:600;line-height:1.35}
 .section-heading>svg{color:var(--muted)}
 .account-facts{display:grid;gap:8px;margin:12px 0}
 .account-facts>div{display:flex;justify-content:space-between;gap:10px;font-size:12.5px}
@@ -412,9 +406,9 @@ onMounted(() => {
 .ecosystem-links{display:grid;gap:3px;margin-top:10px}
 .ecosystem-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:8px;font-size:12.5px;color:var(--text);transition:background-color .2s ease,color .2s ease,transform .24s var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
 .ecosystem-link:hover{background:var(--surface-soft);color:var(--accent);transform:translateX(2px)}
-.session-grid{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}
-.session-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px;flex:1 1 190px;min-width:0;padding:15px 16px;border:1px solid var(--border);border-radius:var(--radius-panel,12px);background:var(--surface);transition:border-color 200ms ease,box-shadow 220ms ease,transform 240ms var(--craft-spring-soft,cubic-bezier(.22,1.12,.36,1));box-shadow:var(--panel-shadow)}
-.session-card:hover{border-color:var(--accent);box-shadow:inset 0 1px 0 var(--glass-highlight),0 10px 24px -16px color-mix(in srgb,var(--accent) 28%,transparent)}
+.session-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),280px));gap:12px;margin-top:12px}
+.session-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;min-width:0;padding:12px 14px;border:0;border-radius:12px;background:var(--surface-soft);transition:background-color 200ms ease,transform 240ms var(--craft-spring-soft,cubic-bezier(.22,1.12,.36,1));box-shadow:none}
+.session-card:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface-soft));box-shadow:none}
 .session-top{display:contents}.session-top>svg{display:none}.session-card>*:not(.session-top):not(h3){grid-column:1/-1}
 .session-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--surface-soft);color:var(--accent)}
 .session-card h3{font-size:13.5px;font-weight:600;overflow-wrap:anywhere;letter-spacing:-.015em;margin:0}

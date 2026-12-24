@@ -18,6 +18,7 @@ export default {
     discardChangesMessage: 'Leaving will discard your changes.',
     loading: 'Loading...',
     loadFailed: 'Failed to load',
+    loadMore: 'Load more',
     retry: 'Retry',
     submitting: 'Submitting...',
     justNow: 'just now',

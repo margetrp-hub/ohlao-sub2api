@@ -58,7 +58,7 @@
           </span>
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-sm font-semibold text-[var(--text)]">
+              <h3 class="text-[14.5px] font-semibold text-[var(--text)]">
                 {{ isZh ? 'GPT 分组降智动态监控' : 'GPT Group Quality Probe' }}
               </h3>
               <span

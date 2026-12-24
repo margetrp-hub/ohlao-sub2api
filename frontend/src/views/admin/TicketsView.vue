@@ -30,11 +30,11 @@
             <div class="flex flex-wrap items-center gap-1.5" data-testid="admin-tickets-summary-pills">
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition"
                 :class="
                   !filters.status && !filters.unread
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
-                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--surface-soft)] text-[var(--text)] ring-1 ring-[var(--border)]'
+                    : 'bg-transparent text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]'
                 "
                 @click="filterBySummaryCard('all')"
               >
@@ -43,11 +43,11 @@
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition"
                 :class="
                   filters.status === 'open'
-                    ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-200'
-                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-amber-400 hover:text-[var(--text)]'
+                    ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-300/80 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-700/60'
+                    : 'bg-transparent text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]'
                 "
                 @click="filterBySummaryCard('open')"
               >
@@ -56,11 +56,11 @@
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition"
                 :class="
                   filters.status === 'in_progress'
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]'
-                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/40'
+                    : 'bg-transparent text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]'
                 "
                 @click="filterBySummaryCard('in_progress')"
               >
@@ -70,11 +70,11 @@
               <button
                 type="button"
                 data-testid="admin-tickets-filter-unread"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition"
                 :class="
                   filters.unread
-                    ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-600 dark:bg-rose-950/40 dark:text-rose-200'
-                    : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-rose-400 hover:text-[var(--text)]'
+                    ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-300/80 dark:bg-rose-950/40 dark:text-rose-200 dark:ring-rose-700/60'
+                    : 'bg-transparent text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]'
                 "
                 @click="filterBySummaryCard('unread')"
               >
@@ -115,8 +115,8 @@
               class="rounded-full border px-3 py-1 text-xs font-medium transition"
               :class="
                 filters.category === ''
-                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-transparent bg-[var(--surface-soft)]/70 text-[var(--muted)] hover:text-[var(--text)]'
               "
               @click="changeCategory('')"
             >
@@ -131,8 +131,8 @@
               class="rounded-full border px-3 py-1 text-xs font-medium transition"
               :class="
                 filters.category === cat
-                  ? 'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-300'
-                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-primary-400 hover:text-[var(--text)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-transparent bg-[var(--surface-soft)]/70 text-[var(--muted)] hover:text-[var(--text)]'
               "
               @click="changeCategory(cat)"
             >
@@ -143,11 +143,11 @@
       </template>
 
       <template #table>
-        <div class="space-y-4 p-4">
+        <div>
           <!-- Split Workspace -->
-          <div class="pearl-split-desk">
+          <div class="pearl-split-desk is-flush">
             <!-- List Column -->
-            <div class="flex max-h-[680px] min-h-[120px] flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <div class="flex min-h-[540px] flex-col overflow-hidden bg-transparent">
               <div v-if="loading && tickets.length === 0" class="flex flex-1 items-center justify-center py-12">
                 <span class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
               </div>
@@ -157,12 +157,12 @@
                 <p class="text-sm">{{ filters.scope === 'history' ? t('tickets.admin.emptyHistory') : t('tickets.user.empty') }}</p>
               </div>
 
-              <div v-else class="divide-y divide-[var(--border)] overflow-y-auto">
+              <div v-else class="divide-y divide-[var(--pearl-divider,var(--border))] overflow-y-auto">
                 <button
                   v-for="item in tickets"
                   :key="item.id"
                   type="button"
-                  class="w-full px-4 py-3 text-left transition hover:bg-[var(--surface-soft)]"
+                  class="w-full px-5 py-3.5 text-left transition hover:bg-[var(--surface-soft)]"
                   :style="activeTicket?.id === item.id ? 'background: var(--accent-soft);' : undefined"
                   @click="selectTicket(item.id)"
                 >
@@ -213,7 +213,7 @@
             </div>
 
             <!-- Detail Column -->
-            <div class="flex min-h-[280px] flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div class="flex min-h-[540px] flex-col bg-transparent p-5">
               <div v-if="detailLoading" class="flex flex-1 items-center justify-center">
                 <span class="h-6 w-6 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
               </div>
@@ -411,7 +411,7 @@
                     ref="replyTextareaRef"
                     v-model="replyForm.body"
                     rows="3"
-                    class="input w-full"
+                    class="input w-full resize-none"
                     :placeholder="isZh ? `${t('tickets.user.replyPlaceholder')}（Ctrl+Enter 快速发送）` : `${t('tickets.user.replyPlaceholder')} (Ctrl+Enter to send)`"
                     @keydown.ctrl.enter.prevent="submitReply()"
                     @keydown.meta.enter.prevent="submitReply()"

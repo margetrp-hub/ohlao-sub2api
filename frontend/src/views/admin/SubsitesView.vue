@@ -26,22 +26,23 @@
       <template #summary>
         <!-- Summary Strip（置于筛选与数据区上方，保证主次重心正确） -->
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div class="pearl-account-surface p-4">
+          <div class="pearl-account-surface px-5 py-4">
             <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.totalSubsites') }}</p>
-            <p class="mt-1 text-xl font-semibold text-[var(--text)]">{{ subsitesTotal }}</p>
+            <p class="mt-1.5 text-2xl font-semibold tabular-nums leading-none text-[var(--text)]">{{ subsitesTotal }}</p>
           </div>
-          <div class="pearl-account-surface p-4">
+          <div class="pearl-account-surface px-5 py-4">
             <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.awaitingDomains') }}</p>
-            <p class="mt-1 text-xl font-semibold" style="color: var(--warning);">
+            <p class="mt-1.5 text-2xl font-semibold tabular-nums leading-none" style="color: var(--warning);">
               {{ adminConfig?.awaiting_domain_count ?? 0 }}
             </p>
           </div>
-          <div class="pearl-account-surface p-4">
+          <div class="pearl-account-surface px-5 py-4">
             <p class="text-xs text-[var(--muted)]">{{ t('subsite.admin.stats.edgeReady') }}</p>
             <p
-              class="mt-1 text-sm font-medium"
+              class="mt-1.5 inline-flex items-center gap-1.5 text-lg font-semibold leading-none"
               :style="{ color: adminConfig?.edge_secret_ready ? 'var(--success)' : 'var(--danger)' }"
             >
+              <span class="h-2 w-2 rounded-full bg-current" />
               {{ adminConfig?.edge_secret_ready ? t('subsite.admin.stats.edgeConfigured') : t('subsite.admin.stats.edgeMissing') }}
             </p>
           </div>
@@ -135,42 +136,42 @@
       </template>
 
       <template #table>
-        <div class="space-y-4 p-4">
+        <div>
         <!-- Tab 1: Subsites -->
-        <div v-if="activeTab === 'subsites'" class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
-            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+        <div v-if="activeTab === 'subsites'" class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[var(--pearl-divider,var(--border))] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs text-[var(--muted)]">
               <tr>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.id') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.siteName') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.owner') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.status') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.rebateMode') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.discountRate') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.maxMarkup') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.domains') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.users') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5">{{ t('subsite.admin.columns.wallet') }}</th>
-                <th class="whitespace-nowrap px-3 py-2.5 text-right">{{ t('subsite.common.actions') }}</th>
+                <th class="whitespace-nowrap pl-5 pr-3 py-2.5 font-medium">{{ t('subsite.admin.columns.id') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.siteName') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.owner') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.status') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.rebateMode') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.discountRate') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.maxMarkup') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.domains') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.users') }}</th>
+                <th class="whitespace-nowrap px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.wallet') }}</th>
+                <th class="whitespace-nowrap pl-3 pr-5 py-2.5 text-right font-medium">{{ t('subsite.common.actions') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[var(--border)]">
+            <tbody class="divide-y divide-[var(--pearl-divider,var(--border))]">
               <tr v-if="!subsites.length">
-                <td colspan="11" class="px-4 py-10 text-center text-[var(--muted)]">
+                <td colspan="11" class="px-5 py-10 text-center text-[var(--muted)]">
                   {{ loading ? t('subsite.common.loading') : t('subsite.common.empty') }}
                 </td>
               </tr>
               <tr v-for="item in subsites" :key="item.id" class="hover:bg-[var(--surface-soft)]/50">
-                <td class="px-4 py-3 font-mono text-xs">#{{ item.id }}</td>
-                <td class="px-4 py-3">
+                <td class="pl-5 pr-3 py-3 font-mono text-xs">#{{ item.id }}</td>
+                <td class="px-3 py-3">
                   <div class="font-medium text-[var(--text)]">{{ item.site_name }}</div>
                   <div v-if="primaryDomain(item)" class="text-xs text-[var(--muted)]">{{ primaryDomain(item) }}</div>
                 </td>
-                <td class="px-4 py-3">
+                <td class="px-3 py-3">
                   <div class="text-[var(--text)]">{{ item.owner_email || `User #${item.owner_user_id}` }}</div>
                   <div v-if="item.owner_username" class="text-xs text-[var(--muted)]">@{{ item.owner_username }}</div>
                 </td>
-                <td class="whitespace-nowrap px-3 py-2.5">
+                <td class="whitespace-nowrap px-3 py-3">
                   <span class="badge inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(item.status)">
                     {{ statusLabel(item.status) }}
                   </span>
@@ -183,10 +184,10 @@
                     </span>
                   </div>
                 </td>
-                <td class="whitespace-nowrap px-3 py-2.5 text-xs">
+                <td class="whitespace-nowrap px-3 py-3 text-xs">
                   {{ item.rebate_mode === 'spread_only' ? t('subsite.common.spreadOnly') : t('subsite.common.hybrid') }}
                 </td>
-                <td class="whitespace-nowrap px-3 py-2.5 font-mono text-xs">
+                <td class="whitespace-nowrap px-3 py-3 font-mono text-xs">
                   <span
                     class="inline-block rounded-full px-2 py-0.5 text-xs font-medium"
                     :class="(item.discount_rate ?? 1) < 1 ? 'badge badge-primary' : 'text-[var(--muted)]'"
@@ -194,12 +195,12 @@
                     {{ (item.discount_rate ?? 1).toFixed(2) }}x
                   </span>
                 </td>
-                <td class="px-4 py-3 font-mono text-xs">{{ item.max_markup_ratio }}x</td>
-                <td class="px-4 py-3 font-mono text-xs">
+                <td class="px-3 py-3 font-mono text-xs">{{ item.max_markup_ratio }}x</td>
+                <td class="px-3 py-3 font-mono text-xs">
                   {{ activeDomainCount(item) }} / {{ item.domains?.length ?? 0 }}
                 </td>
-                <td class="px-4 py-3 font-mono text-xs">{{ item.user_count ?? 0 }}</td>
-                <td class="px-4 py-3 font-mono text-xs">
+                <td class="px-3 py-3 font-mono text-xs">{{ item.user_count ?? 0 }}</td>
+                <td class="px-3 py-3 font-mono text-xs">
                   <div>
                     {{ formatCurrency(item.wallet?.available_commission ?? 0) }} / {{ formatCurrency(item.wallet?.frozen_commission ?? 0) }}
                   </div>
@@ -212,7 +213,7 @@
                     {{ t('subsite.admin.columns.serviceFeesShort', { amount: formatCurrency(item.wallet?.total_service_fees ?? 0) }) }}
                   </div>
                 </td>
-                <td class="px-4 py-3">
+                <td class="pl-3 pr-5 py-3">
                   <div class="flex flex-wrap justify-end gap-1.5">
                     <button class="btn btn-secondary px-2 py-1 text-xs" @click="openDomainsDialog(item)">
                       {{ t('subsite.admin.actions.manageDomains') }}
@@ -270,7 +271,7 @@
           </table>
           <div
             v-if="subsitesTotal > 0"
-            class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted)]"
+            class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--pearl-divider,var(--border))] px-5 py-3 text-xs text-[var(--muted)]"
           >
             <span>{{ t('subsite.common.pageInfo', { page: subsitesPage, pages: subsitesPages, total: subsitesTotal }) }}</span>
             <div class="flex items-center gap-1.5">
@@ -285,18 +286,18 @@
         </div>
 
         <!-- Tab 2: Applications -->
-        <div v-else-if="activeTab === 'applications'" class="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          <table class="min-w-full divide-y divide-[var(--border)] text-left text-sm">
-            <thead class="bg-[var(--surface-soft)] text-xs uppercase text-[var(--muted)]">
+        <div v-else-if="activeTab === 'applications'" class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[var(--pearl-divider,var(--border))] text-left text-sm">
+            <thead class="bg-[var(--surface-soft)] text-xs text-[var(--muted)]">
               <tr>
-                <th class="px-4 py-3">ID</th>
-                <th class="px-4 py-3">{{ t('subsite.admin.columns.owner') }}</th>
-                <th class="px-4 py-3">{{ t('subsite.admin.columns.siteName') }}</th>
-                <th class="px-4 py-3">{{ t('subsite.apply.reasonLabel') }}</th>
-                <th class="px-4 py-3">{{ t('subsite.admin.columns.status') }}</th>
-                <th class="px-4 py-3">{{ t('subsite.admin.columns.rechargeAndFee') }}</th>
-                <th class="px-4 py-3">{{ t('subsite.admin.columns.createdAt') }}</th>
-                <th class="px-4 py-3 text-right">{{ t('subsite.common.actions') }}</th>
+                <th class="pl-5 pr-3 py-2.5 font-medium">ID</th>
+                <th class="px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.owner') }}</th>
+                <th class="px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.siteName') }}</th>
+                <th class="px-3 py-2.5 font-medium">{{ t('subsite.apply.reasonLabel') }}</th>
+                <th class="px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.status') }}</th>
+                <th class="px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.rechargeAndFee') }}</th>
+                <th class="px-3 py-2.5 font-medium">{{ t('subsite.admin.columns.createdAt') }}</th>
+                <th class="pl-3 pr-5 py-2.5 text-right font-medium">{{ t('subsite.common.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border)]">

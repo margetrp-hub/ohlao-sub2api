@@ -10,7 +10,7 @@
         <div class="charts-actions"><div class="granularity"><Select :model-value="granularity" :options="[{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]" @update:model-value="$emit('update:granularity', $event)" @change="$emit('granularityChange')" /></div><button type="button" class="refresh-button" :aria-label="t('common.refresh')" :disabled="loading" @click="$emit('refresh')"><RotateCw :size="15" :class="{ spinning: loading }" /></button></div>
       </div>
     </div>
-    <PearlUsageCharts separate-panels :trend-data="trend" :model-stats="models" :group-stats="[]" :endpoint-stats="[]" :distribution-kinds="['model']" :loading="loading" :model-loading="loading" :error="error" :model-error="error" :show-costs="!authStore.isSimpleMode" :start-date="startDate" :end-date="endDate" @retry="$emit('refresh')" />
+    <PearlUsageCharts :trend-data="trend" :model-stats="models" :group-stats="[]" :endpoint-stats="[]" :distribution-kinds="['model']" :loading="loading" :model-loading="loading" :error="error" :model-error="error" :show-costs="!authStore.isSimpleMode" :start-date="startDate" :end-date="endDate" @retry="$emit('refresh')" />
   </div>
 </template>
 
@@ -32,10 +32,10 @@ const authStore = useAuthStore()
 </script>
 
 <style scoped>
-.pearl-user-charts { display:grid; gap:12px; min-width:0; padding:14px; border:1px solid var(--border); border-radius:13px; background:var(--surface); box-shadow:inset 0 1px 0 var(--glass-highlight); container:pearl-usage / inline-size; }
-.charts-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 14px; }
+.pearl-user-charts { display:grid; gap:0; min-width:0; padding:0; border:1px solid var(--border); border-radius:var(--radius-panel,14px); background:var(--surface); box-shadow:var(--panel-shadow); overflow:clip; container:pearl-usage / inline-size; }
+.charts-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 14px; padding:14px 20px; border-bottom:1px solid var(--pearl-divider,var(--border)); }
 .charts-heading { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; min-width:0; }
-.charts-heading h3 { margin:0; font-size:13.5px; font-weight:600; letter-spacing:-.015em; color:var(--text); }
+.charts-heading h3 { margin:0; font-size:15px; font-weight:600; letter-spacing:-.015em; color:var(--text); }
 .charts-period { font-size:11.5px; color:var(--muted); font-family:var(--font-mono,monospace); font-variant-numeric:tabular-nums; }
 .charts-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:9px; min-width:0; }
 .charts-controls>:first-child { width:fit-content; max-width:min(260px,100%); }

@@ -18,6 +18,7 @@ export default {
     discardChangesMessage: '离开将丢弃本次修改。',
     loading: '加载中...',
     loadFailed: '加载失败',
+    loadMore: '加载更多',
     retry: '重试',
     submitting: '提交中...',
     justNow: '刚刚',

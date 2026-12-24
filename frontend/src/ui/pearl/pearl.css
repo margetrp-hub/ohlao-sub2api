@@ -123,7 +123,7 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-brand-area .pearl-brand { padding-bottom: 2px; }
 .pearl-brand-version { display: inline-flex; align-items: center; width: fit-content; max-width: calc(100% - 50px); margin: 4px 0 0 46px; font-family: var(--font-mono); font-size: 10.5px; }
 .pearl-brand-version > button { min-height: 20px; padding: 1px 7px; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.4; white-space: nowrap; border-radius: 999px; }
-.pearl-nav-scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 2px 2px 8px; margin: 0; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.pearl-nav-scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 6px 2px 14px; margin: 0; scrollbar-width: thin; scrollbar-color: transparent transparent; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 14px), transparent 100%); }
 .pearl-nav-scroll:hover { scrollbar-color: color-mix(in srgb, var(--muted) 30%, transparent) transparent; }
 .pearl-nav-scroll::-webkit-scrollbar { width: 4px; height: 0; }
 .pearl-nav-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -378,24 +378,7 @@ html[data-ui-theme='pearl'] {
   hanging-punctuation: first last;
 }
 .pearl-main[data-workspace-page='AdminOrders'] {
-  padding-block-end: max(10px, env(safe-area-inset-bottom));
-}
-/* Use the space left by the actual header and filters, including when they wrap. */
-@media (min-width: 900px) and (min-height: 560px) {
-  .pearl-content:has(> .pearl-main[data-workspace-page='AdminOrders']) {
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
-  }
-  .pearl-main[data-workspace-page='AdminOrders'],
-  .pearl-main[data-workspace-page='AdminOrders'] :is(.pearl-route-stage, .pearl-table-page, .pearl-table-surface, .pearl-table-data) {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .pearl-main[data-workspace-page='AdminOrders'] .pearl-admin-orders-table { max-height: none; }
-  .pearl-main[data-workspace-page='AdminOrders'] .pearl-table-pagination { padding-inline-end: 68px; }
+  padding-block-end: max(24px, env(safe-area-inset-bottom));
 }
 .pearl-main {
   overflow-anchor: auto;

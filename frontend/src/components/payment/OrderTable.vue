@@ -18,7 +18,7 @@
       </div>
     </template>
     <template #cell-pay_amount="{ value, row }">
-      <div class="text-sm">
+      <div class="max-w-[230px] text-sm">
         <span class="font-medium text-gray-900 dark:text-white">{{ paymentAmountSymbol(row) }}{{ value.toFixed(2) }}</span>
         <span v-if="row.fee_rate > 0" class="ml-1 text-xs text-gray-400" :title="t('payment.orders.fee') + ': ' + row.fee_rate + '%'">
           ({{ t('payment.orders.fee') }} {{ row.fee_rate }}%)
@@ -50,7 +50,9 @@
       <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatDate(value) }}</span>
     </template>
     <template #cell-actions="{ row }">
-      <slot name="actions" :row="row" />
+      <div class="flex items-center justify-end">
+        <slot name="actions" :row="row" />
+      </div>
     </template>
   </DataTable>
 </template>
@@ -118,3 +120,11 @@ const columns = computed((): Column[] => {
   return cols
 })
 </script>
+
+<style scoped>
+:deep(th:last-child),
+:deep(td:last-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+</style>

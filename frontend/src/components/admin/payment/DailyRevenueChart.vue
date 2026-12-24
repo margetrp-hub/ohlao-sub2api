@@ -2,9 +2,9 @@
   <UiCraftCard surface="porcelain" feel="fluid">
     <div class="p-4 sm:p-5">
       <div class="mb-3 flex items-center justify-between gap-2 border-b border-[color-mix(in_srgb,var(--border)_72%,transparent)] pb-3">
-        <h3 class="text-[13px] font-medium tracking-[-0.01em] text-[var(--text)]">
+        <h2 class="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text)]">
           {{ t('payment.admin.dailyRevenue') }}
-        </h3>
+        </h2>
         <span v-if="labels.length" class="font-mono text-[11px] tabular-nums text-[var(--muted)]">
           {{ labels[0] }} — {{ labels[labels.length - 1] }}
         </span>

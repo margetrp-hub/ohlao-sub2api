@@ -35,7 +35,7 @@
                   required
                   :placeholder="t('redeem.redeemCodePlaceholder')"
                   :disabled="submitting"
-                  class="input py-3 pl-12 text-lg"
+                  class="input py-2.5 pl-11 text-sm"
                 />
               </div>
               <p class="input-hint">

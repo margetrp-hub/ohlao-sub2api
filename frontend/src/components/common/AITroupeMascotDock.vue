@@ -610,17 +610,37 @@ function persistUnlocked() {
   }
 }
 
+function sanitizeDockPosition(raw: { x: number; y: number }, width: number, height: number): { x: number; y: number } {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const desktop = vw >= 1024
+  const minY = desktop ? 76 : EDGE_MARGIN_PX
+  const maxX = Math.max(EDGE_MARGIN_PX, vw - width - EDGE_MARGIN_PX)
+  const maxY = Math.max(minY, vh - height - EDGE_MARGIN_PX)
+  let x = Math.min(Math.max(EDGE_MARGIN_PX, raw.x), maxX)
+  let y = Math.min(Math.max(minY, raw.y), maxY)
+  // Avoid covering the desktop top bar or sidebar brand/logo header zone.
+  if (desktop && raw.y < 72) {
+    if (raw.x < 260) {
+      x = maxX
+      y = maxY
+    } else {
+      y = minY
+    }
+  } else if (desktop && x < 248 && y < 140) {
+    y = Math.min(148, maxY)
+  }
+  return { x: Math.round(x), y: Math.round(y) }
+}
+
 function clampPositionToViewport() {
   if (typeof window === 'undefined' || !position.value) return
   const el = dockRef.value
   const width = el?.offsetWidth || (collapsed.value ? 136 : 230)
   const height = el?.offsetHeight || (collapsed.value ? 46 : 230)
-  const maxX = Math.max(EDGE_MARGIN_PX, window.innerWidth - width - EDGE_MARGIN_PX)
-  const maxY = Math.max(EDGE_MARGIN_PX, window.innerHeight - height - EDGE_MARGIN_PX)
-  const nextX = Math.min(Math.max(EDGE_MARGIN_PX, position.value.x), maxX)
-  const nextY = Math.min(Math.max(EDGE_MARGIN_PX, position.value.y), maxY)
-  if (nextX !== position.value.x || nextY !== position.value.y) {
-    position.value = { x: Math.round(nextX), y: Math.round(nextY) }
+  const next = sanitizeDockPosition(position.value, width, height)
+  if (next.x !== position.value.x || next.y !== position.value.y) {
+    position.value = next
     try {
       localStorage.setItem(STORAGE_POS_KEY, JSON.stringify(position.value))
     } catch {
@@ -668,6 +688,7 @@ function handleWindowPointerUp() {
   pointerActive = false
   if (dragMoved) {
     isDragging.value = false
+    clampPositionToViewport()
     if (position.value) {
       try {
         localStorage.setItem(STORAGE_POS_KEY, JSON.stringify(position.value))

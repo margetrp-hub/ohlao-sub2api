@@ -15,6 +15,7 @@ const SEGMENT_SELECTOR = [
   '.distribution-source',
   '.usage-detail-tabs',
   '.pearl-header-tabs',
+  '.pearl-profile-quicknav',
 ].join(', ')
 
 const SELECTED_SEGMENT = ':scope > :is([aria-pressed="true"], [aria-selected="true"], [data-active="true"], .tab-active)'

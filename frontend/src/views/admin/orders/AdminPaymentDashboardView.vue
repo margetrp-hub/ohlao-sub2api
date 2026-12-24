@@ -152,7 +152,9 @@ const topMethodShareLabel = computed(() => paymentRingMeta.value.topShare)
 
 function formatRingSliceValue(val: number): string {
   if (!paymentRingMeta.value.hasAmount) return String(Math.round(val))
-  return val >= 1000 ? `${(val / 1000).toFixed(1)}K` : val.toFixed(2)
+  const firstCur = sortedAmounts(stats.value?.total_amount || {})[0]?.[0] || 'CNY'
+  const sym = firstCur === 'CNY' ? '¥' : firstCur === 'USD' ? '$' : `${firstCur} `
+  return val >= 1000 ? `${sym}${(val / 1000).toFixed(1)}K` : `${sym}${val.toFixed(2)}`
 }
 
 function topUserBarWidth(users: TopUserPaymentStats[], amount: number): number {
@@ -218,19 +220,20 @@ onMounted(() => loadDashboard())
   align-items: center;
 }
 .pearl-finance-ring-stage :deep(.ui-kring-visual) {
-  width: 118px;
-  height: 118px;
+  width: 124px;
+  height: 124px;
   flex: none;
 }
 .pearl-finance-ring-stage :deep(.ui-kring-center) {
-  padding: 16px;
+  padding: 20px;
 }
 .pearl-finance-ring-stage :deep(.ui-kring-center-val) {
-  font-size: 1.05rem;
+  font-size: 0.95rem;
 }
 .pearl-finance-ring-stage :deep(.ui-kring-legend) {
   flex: 1;
   min-width: 0;
+  max-width: 240px;
 }
 .pearl-finance-ring-stage :deep(.ui-kring-row) {
   padding: 4px 6px;

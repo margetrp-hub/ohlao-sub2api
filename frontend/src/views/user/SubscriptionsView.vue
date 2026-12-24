@@ -2,6 +2,14 @@
   <AppLayout>
     <PearlAccountPage :title="t('nav.mySubscriptions')">
       <template #actions>
+        <button
+          type="button"
+          class="btn btn-primary"
+          @click="router.push({ path: '/purchase', query: { tab: 'subscription' } })"
+        >
+          {{ isZh ? '选购更多订阅' : 'Browse Plans' }}
+          <Icon name="arrowRight" size="sm" />
+        </button>
         <button type="button" class="btn btn-secondary" @click="router.push('/keys')">
           <Icon name="key" size="sm" />
           {{ isZh ? '去绑定 Key' : 'Manage Keys' }}
@@ -70,29 +78,19 @@
         </div>
       </div>
       <template v-else>
-        <section class="pearl-subscriptions-summary">
-          <div class="pearl-subscriptions-summary-stats">
-            <div class="pearl-subscriptions-stat">
-              <span>{{ isZh ? '全部订阅' : 'Total plans' }}</span>
-              <strong>{{ subscriptions.length }}</strong>
-            </div>
-            <div class="pearl-subscriptions-stat">
-              <span>{{ t('userSubscriptions.status.active') }}</span>
-              <strong class="is-active">{{ activeCount }}</strong>
-            </div>
-            <div class="pearl-subscriptions-stat">
-              <span>{{ t('userSubscriptions.unlimited') }}</span>
-              <strong>{{ unlimitedCount }}</strong>
-            </div>
+        <section class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div class="pearl-kpi-card is-accent">
+            <span>{{ isZh ? '全部订阅' : 'Total plans' }}</span>
+            <strong>{{ subscriptions.length }}</strong>
           </div>
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm"
-            @click="router.push({ path: '/purchase', query: { tab: 'subscription' } })"
-          >
-            {{ isZh ? '选购更多订阅' : 'Browse Plans' }}
-            <Icon name="arrowRight" size="sm" />
-          </button>
+          <div class="pearl-kpi-card is-success">
+            <span>{{ t('userSubscriptions.status.active') }}</span>
+            <strong>{{ activeCount }}</strong>
+          </div>
+          <div class="pearl-kpi-card">
+            <span>{{ t('userSubscriptions.unlimited') }}</span>
+            <strong>{{ unlimitedCount }}</strong>
+          </div>
         </section>
 
         <div class="pearl-subscriptions-list">

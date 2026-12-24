@@ -37,13 +37,16 @@
       </section>
 
       <div class="composition-section card overflow-hidden">
-        <div v-if="errorViewEnabled" class="flex items-center gap-5 border-b border-[var(--pearl-divider)] px-5 pt-2.5">
-          <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
-            {{ t('usage.tabs.usage') }}
-          </button>
-          <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
-            {{ t('usage.tabs.errors') }}
-          </button>
+        <div v-if="errorViewEnabled" class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--pearl-divider)] px-5 pt-2.5">
+          <div class="flex items-center gap-5">
+            <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
+              {{ t('usage.tabs.usage') }}
+            </button>
+            <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
+              {{ t('usage.tabs.errors') }}
+            </button>
+          </div>
+          <div ref="usageIpGeoTargetRef" class="mb-2 flex items-center empty:hidden" />
         </div>
 
         <div class="border-b border-[var(--pearl-divider)] px-5 py-3">
@@ -162,6 +165,7 @@
         <template v-if="activeTab === 'usage'">
           <UsageTable id="usage-detail-records" tabindex="-1"
             flat
+            :ip-geo-target="usageIpGeoTargetRef"
             :data="usageLogs"
             :loading="loading && !logsReady"
             :refreshing="loading && logsReady"
@@ -257,6 +261,7 @@ const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWork
 }))
 const appStore = useAppStore()
 const route = useRoute()
+const usageIpGeoTargetRef = ref<HTMLElement | null>(null)
 const statsError = ref(false)
 const modelStatsError = ref(false)
 const chartsError = ref(false)
