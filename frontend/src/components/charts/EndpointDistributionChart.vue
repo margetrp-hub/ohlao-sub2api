@@ -1,7 +1,7 @@
 <template>
   <div class="card p-4">
     <div class="mb-4 flex items-center justify-between gap-3">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+      <h3 class="text-sm font-semibold text-ui-text">
         {{ title || t('usage.endpointDistribution') }}
       </h3>
       <div class="flex flex-wrap items-center justify-end gap-2">
@@ -80,7 +80,7 @@
       <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
         <table class="w-full text-xs">
           <thead>
-            <tr class="text-gray-500 dark:text-gray-400">
+            <tr class="text-ui-muted">
               <th class="pb-2 text-left">{{ t('usage.endpoint') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
@@ -97,7 +97,7 @@
                 @mouseleave="hoveredEndpointIdx = null"
                 @click="enableBreakdown && toggleBreakdown(item.endpoint)"
               >
-                <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-primary-600 hover:opacity-80 dark:text-primary-400' : 'text-gray-900 dark:text-white'" :title="item.endpoint">
+                <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-primary-600 hover:opacity-80 dark:text-primary-400' : 'text-ui-text'" :title="item.endpoint">
                   <span class="inline-flex items-center gap-1.5">
                     <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ backgroundColor: chartColors[idx % chartColors.length] }" aria-hidden="true" />
                     <svg v-if="enableBreakdown && expandedKey === item.endpoint" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" d="M19 9l-7 7-7-7"/></svg>
@@ -105,16 +105,16 @@
                     {{ item.endpoint }}
                   </span>
                 </td>
-                <td class="py-1.5 text-right tabular-nums text-gray-600 dark:text-gray-400">
+                <td class="py-1.5 text-right tabular-nums text-ui-muted">
                   {{ formatNumber(item.requests) }}
                 </td>
-                <td class="py-1.5 text-right tabular-nums text-gray-600 dark:text-gray-400">
+                <td class="py-1.5 text-right tabular-nums text-ui-muted">
                   {{ formatTokens(item.total_tokens) }}
                 </td>
                 <td class="py-1.5 text-right tabular-nums text-[var(--success)]">
                   ${{ formatCost(item.actual_cost) }}
                 </td>
-                <td class="py-1.5 text-right tabular-nums text-gray-400 dark:text-gray-500">
+                <td class="py-1.5 text-right tabular-nums text-ui-faint">
                   ${{ formatCost(item.cost) }}
                 </td>
               </tr>
@@ -131,7 +131,7 @@
         </table>
       </div>
     </div>
-    <div v-else class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+    <div v-else class="flex h-48 items-center justify-center text-sm text-ui-muted">
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
   </div>

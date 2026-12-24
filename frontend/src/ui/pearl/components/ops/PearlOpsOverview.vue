@@ -616,7 +616,7 @@ const cpuPercentValue = computed<number | null>(() => {
 
 const cpuPercentClass = computed(() => {
   const v = cpuPercentValue.value
-  if (v == null) return 'text-gray-900 dark:text-white'
+  if (v == null) return 'text-ui-text'
   if (v >= 95) return 'text-rose-600 dark:text-rose-400'
   if (v >= 80) return 'text-yellow-600 dark:text-yellow-400'
   return 'text-emerald-600 dark:text-emerald-400'
@@ -629,7 +629,7 @@ const memPercentValue = computed<number | null>(() => {
 
 const memPercentClass = computed(() => {
   const v = memPercentValue.value
-  if (v == null) return 'text-gray-900 dark:text-white'
+  if (v == null) return 'text-ui-text'
   if (v >= 95) return 'text-rose-600 dark:text-rose-400'
   if (v >= 85) return 'text-yellow-600 dark:text-yellow-400'
   return 'text-emerald-600 dark:text-emerald-400'
@@ -680,7 +680,7 @@ const dbMiddleClass = computed(() => {
     return 'text-emerald-600 dark:text-emerald-400'
   }
   if (systemMetrics.value?.db_ok === true) return 'text-emerald-600 dark:text-emerald-400'
-  return 'text-gray-900 dark:text-white'
+  return 'text-ui-text'
 })
 
 const redisConnTotalValue = computed<number | null>(() => {
@@ -723,7 +723,7 @@ const redisMiddleClass = computed(() => {
     return 'text-emerald-600 dark:text-emerald-400'
   }
   if (systemMetrics.value?.redis_ok === true) return 'text-emerald-600 dark:text-emerald-400'
-  return 'text-gray-900 dark:text-white'
+  return 'text-ui-text'
 })
 
 const goroutineCountValue = computed<number | null>(() => {
@@ -752,7 +752,7 @@ const goroutineStatusClass = computed(() => {
     case 'critical':
       return 'text-rose-600 dark:text-rose-400'
     default:
-      return 'text-gray-900 dark:text-white'
+      return 'text-ui-text'
   }
 })
 
@@ -795,7 +795,7 @@ const jobsStatusClass = computed(() => {
     case 'warn':
       return 'text-yellow-600 dark:text-yellow-400'
     default:
-      return 'text-gray-900 dark:text-white'
+      return 'text-ui-text'
   }
 })
 

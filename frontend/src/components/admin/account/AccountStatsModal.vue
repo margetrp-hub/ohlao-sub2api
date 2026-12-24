@@ -18,8 +18,8 @@
             <Icon name="chartBar" size="md" class="text-white" />
           </div>
           <div>
-            <div class="font-semibold text-gray-900 dark:text-gray-100">{{ account.name }}</div>
-            <div class="text-xs text-gray-500 dark:text-gray-400">
+            <div class="font-semibold text-ui-text">{{ account.name }}</div>
+            <div class="text-xs text-ui-muted">
               {{ t('admin.accounts.last30DaysUsage') }}
             </div>
           </div>
@@ -49,19 +49,19 @@
             class="card border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 dark:border-emerald-800/30 dark:from-emerald-900/10 dark:to-dark-700"
           >
             <div class="mb-2 flex items-center justify-between">
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
+              <span class="text-xs font-medium text-ui-muted">{{
                 t('admin.accounts.stats.totalCost')
               }}</span>
               <div class="rounded-lg bg-emerald-100 p-1.5 dark:bg-emerald-900/30">
                 <Icon name="dollar" size="sm" class="text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
+            <p class="text-2xl font-bold text-ui-text">
               ${{ formatCost(stats.summary.total_cost) }}
             </p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-xs text-ui-muted">
               {{ t('admin.accounts.stats.accumulatedCost') }}
-              <span class="text-gray-400 dark:text-gray-500">
+              <span class="text-ui-faint">
                 ({{ t('usage.userBilled') }}: ${{ formatCost(stats.summary.total_user_cost) }} ·
                 {{ t('admin.accounts.stats.standardCost') }}: ${{
                   formatCost(stats.summary.total_standard_cost)
@@ -75,17 +75,17 @@
             class="card border-blue-200 bg-gradient-to-br from-blue-50 to-white p-4 dark:border-blue-800/30 dark:from-blue-900/10 dark:to-dark-700"
           >
             <div class="mb-2 flex items-center justify-between">
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
+              <span class="text-xs font-medium text-ui-muted">{{
                 t('admin.accounts.stats.totalRequests')
               }}</span>
               <div class="rounded-lg bg-blue-100 p-1.5 dark:bg-blue-900/30">
                 <Icon name="bolt" size="sm" class="text-blue-600 dark:text-blue-400" />
               </div>
             </div>
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
+            <p class="text-2xl font-bold text-ui-text">
               {{ formatNumber(stats.summary.total_requests) }}
             </p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-xs text-ui-muted">
               {{ t('admin.accounts.stats.totalCalls') }}
             </p>
           </div>
@@ -95,7 +95,7 @@
             class="card border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4 dark:border-amber-800/30 dark:from-amber-900/10 dark:to-dark-700"
           >
             <div class="mb-2 flex items-center justify-between">
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
+              <span class="text-xs font-medium text-ui-muted">{{
                 t('admin.accounts.stats.avgDailyCost')
               }}</span>
               <div class="rounded-lg bg-amber-100 p-1.5 dark:bg-amber-900/30">
@@ -106,16 +106,16 @@
                 />
               </div>
             </div>
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
+            <p class="text-2xl font-bold text-ui-text">
               ${{ formatCost(stats.summary.avg_daily_cost) }}
             </p>
-             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+             <p class="mt-1 text-xs text-ui-muted">
               {{
                 t('admin.accounts.stats.basedOnActualDays', {
                   days: stats.summary.actual_days_used
                 })
               }}
-              <span class="text-gray-400 dark:text-gray-500">
+              <span class="text-ui-faint">
                 ({{ t('usage.userBilled') }}: ${{ formatCost(stats.summary.avg_daily_user_cost) }})
               </span>
             </p>
@@ -126,7 +126,7 @@
             class="card border-purple-200 bg-gradient-to-br from-purple-50 to-white p-4 dark:border-purple-800/30 dark:from-purple-900/10 dark:to-dark-700"
           >
             <div class="mb-2 flex items-center justify-between">
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
+              <span class="text-xs font-medium text-ui-muted">{{
                 t('admin.accounts.stats.avgDailyRequests')
               }}</span>
               <div class="rounded-lg bg-purple-100 p-1.5 dark:bg-purple-900/30">
@@ -145,10 +145,10 @@
                 </svg>
               </div>
             </div>
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
+            <p class="text-2xl font-bold text-ui-text">
               {{ formatNumber(Math.round(stats.summary.avg_daily_requests)) }}
             </p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-xs text-ui-muted">
               {{ t('admin.accounts.stats.avgDailyUsage') }}
             </p>
           </div>
@@ -162,36 +162,36 @@
               <div class="rounded-lg bg-cyan-100 p-1.5 dark:bg-cyan-900/30">
                 <Icon name="clock" size="sm" class="text-cyan-600 dark:text-cyan-400" />
               </div>
-              <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+              <span class="text-sm font-semibold text-ui-text">{{
                 t('admin.accounts.stats.todayOverview')
               }}</span>
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.accountBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
+                <span class="text-xs text-ui-muted">{{ t('usage.accountBilled') }}</span>
+                <span class="text-sm font-semibold text-ui-text"
                   >${{ formatCost(stats.summary.today?.cost || 0) }}</span
                 >
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
+                <span class="text-xs text-ui-muted">{{ t('usage.userBilled') }}</span>
+                <span class="text-sm font-semibold text-ui-text"
                   >${{ formatCost(stats.summary.today?.user_cost || 0) }}</span
                 >
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.requests')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatNumber(stats.summary.today?.requests || 0)
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.tokens')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatTokens(stats.summary.today?.tokens || 0)
                 }}</span>
               </div>
@@ -200,7 +200,7 @@
                 class="flex items-center justify-between"
                 data-testid="today-upstream-errors"
               >
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.upstreamErrors')
                 }}</span>
                 <span
@@ -208,7 +208,7 @@
                     'text-sm font-semibold',
                     stats.summary.today_upstream_errors > 0
                       ? 'text-red-600 dark:text-red-400'
-                      : 'text-gray-900 dark:text-white'
+                      : 'text-ui-text'
                   ]"
                   >{{ formatNumber(stats.summary.today_upstream_errors) }}</span
                 >
@@ -222,36 +222,36 @@
               <div class="rounded-lg bg-orange-100 p-1.5 dark:bg-orange-900/30">
                 <Icon name="fire" size="sm" class="text-orange-600 dark:text-orange-400" />
               </div>
-              <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+              <span class="text-sm font-semibold text-ui-text">{{
                 t('admin.accounts.stats.highestCostDay')
               }}</span>
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.date')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   stats.summary.highest_cost_day?.label || '-'
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.accountBilled') }}</span>
+                <span class="text-xs text-ui-muted">{{ t('usage.accountBilled') }}</span>
                 <span class="text-sm font-semibold text-orange-600 dark:text-orange-400"
                   >${{ formatCost(stats.summary.highest_cost_day?.cost || 0) }}</span
                 >
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
+                <span class="text-xs text-ui-muted">{{ t('usage.userBilled') }}</span>
+                <span class="text-sm font-semibold text-ui-text"
                   >${{ formatCost(stats.summary.highest_cost_day?.user_cost || 0) }}</span
                 >
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.requests')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatNumber(stats.summary.highest_cost_day?.requests || 0)
                 }}</span>
               </div>
@@ -268,21 +268,21 @@
                   class="text-indigo-600 dark:text-indigo-400"
                 />
               </div>
-              <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+              <span class="text-sm font-semibold text-ui-text">{{
                 t('admin.accounts.stats.highestRequestDay')
               }}</span>
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.date')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   stats.summary.highest_request_day?.label || '-'
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.requests')
                 }}</span>
                 <span class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{{
@@ -290,14 +290,14 @@
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.accountBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
+                <span class="text-xs text-ui-muted">{{ t('usage.accountBilled') }}</span>
+                <span class="text-sm font-semibold text-ui-text"
                   >${{ formatCost(stats.summary.highest_request_day?.cost || 0) }}</span
                 >
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.userBilled') }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
+                <span class="text-xs text-ui-muted">{{ t('usage.userBilled') }}</span>
+                <span class="text-sm font-semibold text-ui-text"
                   >${{ formatCost(stats.summary.highest_request_day?.user_cost || 0) }}</span
                 >
               </div>
@@ -313,24 +313,24 @@
               <div class="rounded-lg bg-teal-100 p-1.5 dark:bg-teal-900/30">
                 <Icon name="cube" size="sm" class="text-teal-600 dark:text-teal-400" />
               </div>
-              <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+              <span class="text-sm font-semibold text-ui-text">{{
                 t('admin.accounts.stats.accumulatedTokens')
               }}</span>
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.totalTokens')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatTokens(stats.summary.total_tokens)
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.dailyAvgTokens')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatTokens(Math.round(stats.summary.avg_daily_tokens))
                 }}</span>
               </div>
@@ -343,24 +343,24 @@
               <div class="rounded-lg bg-rose-100 p-1.5 dark:bg-rose-900/30">
                 <Icon name="bolt" size="sm" class="text-rose-600 dark:text-rose-400" />
               </div>
-              <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+              <span class="text-sm font-semibold text-ui-text">{{
                 t('admin.accounts.stats.performance')
               }}</span>
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.avgResponseTime')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatDuration(stats.summary.avg_duration_ms)
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.daysActive')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
+                <span class="text-sm font-semibold text-ui-text"
                   >{{ stats.summary.actual_days_used }} / {{ stats.summary.days }}</span
                 >
               </div>
@@ -369,10 +369,10 @@
                 class="flex items-center justify-between"
                 data-testid="total-upstream-errors"
               >
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.totalUpstreamErrors')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatNumber(stats.summary.total_upstream_errors)
                 }}</span>
               </div>
@@ -389,32 +389,32 @@
                   class="text-lime-600 dark:text-lime-400"
                 />
               </div>
-              <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+              <span class="text-sm font-semibold text-ui-text">{{
                 t('admin.accounts.stats.recentActivity')
               }}</span>
             </div>
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.todayRequests')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatNumber(stats.summary.today?.requests || 0)
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.todayTokens')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
+                <span class="text-sm font-semibold text-ui-text">{{
                   formatTokens(stats.summary.today?.tokens || 0)
                 }}</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   t('admin.accounts.stats.todayCost')
                 }}</span>
-                <span class="text-sm font-semibold text-gray-900 dark:text-white"
+                <span class="text-sm font-semibold text-ui-text"
                   >${{ formatCost(stats.summary.today?.cost || 0) }}</span
                 >
               </div>
@@ -424,14 +424,14 @@
 
         <!-- Usage Trend Chart -->
         <div class="card p-4">
-          <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+          <h3 class="mb-4 text-sm font-semibold text-ui-text">
             {{ t('admin.accounts.stats.usageTrend') }}
           </h3>
           <div class="h-64">
             <Line v-if="trendChartData" :data="trendChartData" :options="lineChartOptions" />
             <div
               v-else
-              class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+              class="flex h-full items-center justify-center text-sm text-ui-muted"
             >
               {{ t('admin.dashboard.noDataAvailable') }}
             </div>
@@ -457,7 +457,7 @@
       <!-- No Data State -->
       <div
         v-else-if="!loading"
-        class="flex flex-col items-center justify-center py-12 text-gray-500 dark:text-gray-400"
+        class="flex flex-col items-center justify-center py-12 text-ui-muted"
       >
         <Icon name="chartBar" size="xl" class="mb-4 h-12 w-12" />
         <p class="text-sm">{{ t('admin.accounts.stats.noData') }}</p>
@@ -468,7 +468,7 @@
       <div class="flex justify-end">
         <button
           @click="handleClose"
-          class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-300 dark:hover:bg-dark-500"
+          class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-ui-soft dark:text-gray-300 dark:hover:bg-dark-500"
         >
           {{ t('common.close') }}
         </button>

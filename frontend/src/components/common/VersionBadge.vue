@@ -10,7 +10,7 @@
           compact ? 'h-9 w-9 justify-center !p-0' : '',
           hasUpdate
             ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:hover:bg-amber-900/50'
-            : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-800 dark:text-dark-400 dark:hover:bg-dark-700'
+            : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-dark-400 dark:hover:bg-dark-700'
         ]"
         :aria-label="brand ? `${brandTitle} · ${t(isAdmin ? 'version.viewUpdate' : 'version.currentVersion')}` : compact ? t('version.viewUpdate') : undefined"
         :aria-expanded="dropdownOpen"
@@ -54,15 +54,15 @@
             <Icon name="arrowRight" size="sm" />
           </RouterLink>
           <div v-if="!isAdmin" class="p-4 text-sm">
-            <p class="text-gray-500 dark:text-dark-400">{{ t('version.currentVersion') }}</p>
-            <p class="mt-2 font-semibold text-gray-900 dark:text-white">{{ displayVersion ? `v${displayVersion}` : '--' }}</p>
+            <p class="text-ui-muted">{{ t('version.currentVersion') }}</p>
+            <p class="mt-2 font-semibold text-ui-text">{{ displayVersion ? `v${displayVersion}` : '--' }}</p>
           </div>
           <template v-else>
           <!-- Header with refresh button -->
           <div
             class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-dark-700"
           >
-            <span class="text-sm font-medium text-gray-700 dark:text-dark-300">{{
+            <span class="text-sm font-medium text-ui-text-default">{{
               t('version.currentVersion')
             }}</span>
             <button
@@ -107,10 +107,10 @@
                 <div class="inline-flex items-center gap-2">
                   <span
                     v-if="currentVersion"
-                    class="text-2xl font-bold text-gray-900 dark:text-white"
+                    class="text-2xl font-bold text-ui-text"
                     >v{{ displayVersion }}</span
                   >
-                  <span v-else class="text-2xl font-bold text-gray-400 dark:text-dark-500">--</span>
+                  <span v-else class="text-2xl font-bold text-ui-faint">--</span>
                   <!-- Show check mark when up to date -->
                   <span
                     v-if="!hasUpdate && !versionWarning"
@@ -129,7 +129,7 @@
                     </svg>
                   </span>
                 </div>
-                <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+                <p class="mt-1 text-xs text-ui-muted">
                   {{
                     versionWarning
                       ? t('version.updateCheckFailed')
@@ -517,14 +517,14 @@
                       <!-- No versions available -->
                       <p
                         v-else-if="rollbackVersions.length === 0"
-                        class="py-3 text-center text-xs text-gray-400 dark:text-dark-500"
+                        class="py-3 text-center text-xs text-ui-faint"
                       >
                         {{ t('version.noRollbackVersions') }}
                       </p>
 
                       <!-- Version list -->
                       <template v-else>
-                        <p class="px-0.5 text-[11px] text-gray-400 dark:text-dark-500">
+                        <p class="px-0.5 text-[11px] text-ui-faint">
                           {{ t('version.rollbackSelectVersion') }}
                         </p>
 
@@ -559,12 +559,12 @@
                               :class="
                                 selectedRollbackVersion === item.version
                                   ? 'text-amber-700 dark:text-amber-300'
-                                  : 'text-gray-700 dark:text-dark-200'
+                                  : 'text-ui-text-default'
                               "
                               >v{{ item.version }}</span
                             >
                           </span>
-                          <span class="text-[11px] tabular-nums text-gray-400 dark:text-dark-500">
+                          <span class="text-[11px] tabular-nums text-ui-faint">
                             {{ formatPublishedAt(item.published_at) }}
                           </span>
                         </button>
@@ -572,13 +572,13 @@
                         <!-- Selected version: manual command (per deploy method) + confirm -->
                         <transition name="rollback">
                           <div v-if="selectedRollbackVersion" class="space-y-2">
-                            <p class="px-0.5 text-[11px] text-gray-400 dark:text-dark-500">
+                            <p class="px-0.5 text-[11px] text-ui-faint">
                               {{ t('version.manualRollbackCommand') }}
                             </p>
 
                             <!-- Terminal-style block with deploy-method tabs -->
                             <div
-                              class="overflow-hidden rounded-lg border border-gray-200 dark:border-dark-600"
+                              class="overflow-hidden rounded-lg border border-ui-border"
                             >
                               <div
                                 class="flex items-center justify-between border-b border-gray-200 bg-gray-100 px-2 py-1.5 dark:border-dark-600 dark:bg-dark-700"
@@ -594,7 +594,7 @@
                                     :class="
                                       manualTab === tab.key
                                         ? 'bg-white text-gray-700 shadow-sm dark:bg-dark-800 dark:text-dark-100'
-                                        : 'text-gray-400 hover:text-gray-600 dark:text-dark-400 dark:hover:text-dark-200'
+                                        : 'text-gray-400 hover:text-ui-muted dark:hover:text-dark-200'
                                     "
                                   >
                                     {{ tab.label }}
@@ -602,7 +602,7 @@
                                 </div>
                                 <button
                                   @click="copyToClipboard(activeManualCommand)"
-                                  class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600 dark:text-dark-400 dark:hover:bg-dark-600 dark:hover:text-dark-200"
+                                  class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-gray-400 transition-colors hover:bg-gray-200 hover:text-ui-muted dark:hover:bg-dark-600 dark:hover:text-dark-200"
                                 >
                                   <Icon
                                     :name="copied ? 'check' : 'copy'"
@@ -688,7 +688,7 @@
     </template>
 
     <!-- Non-admin: Simple static version text -->
-    <span v-else-if="displayVersion" class="text-xs text-gray-500 dark:text-dark-400">
+    <span v-else-if="displayVersion" class="text-xs text-ui-muted">
       v{{ displayVersion }}
     </span>
   </div>

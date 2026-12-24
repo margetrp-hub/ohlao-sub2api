@@ -25,7 +25,7 @@ html[data-ui-theme='pearl'] :is(
   /* Some page adapters declare their old rounded corners with !important. */
   border-radius: var(--pearl-action-radius) !important;
   transition: transform 280ms var(--pearl-action-ease),
-    box-shadow 220ms var(--craft-snap, cubic-bezier(0.16, 1, 0.3, 1)),
+    box-shadow 220ms var(--craft-snap, var(--ui-ease-out)),
     background-color 160ms ease, border-color 160ms ease,
     color 160ms ease, opacity 160ms ease;
 }

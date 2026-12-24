@@ -173,8 +173,8 @@ const CopyLine = defineComponent({
   props: { label: { type: String, required: true }, value: { type: String, default: '' } },
   setup(componentProps) {
     return () => h('div', { class: 'flex max-w-56 items-center gap-1 text-xs' }, [
-      h('span', { class: 'w-16 flex-none text-gray-500 dark:text-dark-400' }, componentProps.label),
-      h('span', { class: 'min-w-0 flex-1 truncate text-gray-800 dark:text-dark-100' }, componentProps.value || '—'),
+      h('span', { class: 'w-16 flex-none text-ui-muted' }, componentProps.label),
+      h('span', { class: 'min-w-0 flex-1 truncate text-ui-text' }, componentProps.value || '—'),
       componentProps.value ? h('button', {
         type: 'button', class: 'text-primary-600 hover:underline', 'aria-label': `${t('common.copy')} ${componentProps.label}`,
         onClick: () => navigator.clipboard?.writeText(componentProps.value),

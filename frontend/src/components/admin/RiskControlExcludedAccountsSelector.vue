@@ -6,10 +6,10 @@
   >
     <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
       <div>
-        <h3 class="text-base font-semibold text-gray-900 dark:text-white">
+        <h3 class="text-base font-semibold text-ui-text">
           {{ t('admin.riskControl.excludedAccounts.title') }}
         </h3>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mt-1 text-sm text-ui-muted">
           {{ t('admin.riskControl.excludedAccounts.hint') }}
         </p>
       </div>
@@ -48,7 +48,7 @@
           data-test="excluded-account-dropdown"
           class="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-500 dark:bg-dark-700"
         >
-          <div v-if="searching" class="px-3 py-3 text-sm text-gray-500 dark:text-gray-400">
+          <div v-if="searching" class="px-3 py-3 text-sm text-ui-muted">
             {{ t('common.loading') }}
           </div>
           <template v-else-if="searchResults.length > 0">
@@ -63,7 +63,7 @@
             >
               <div class="flex min-w-0 items-center gap-2">
                 <span class="shrink-0 font-mono text-xs text-gray-400">#{{ item.id }}</span>
-                <span class="min-w-0 truncate font-medium text-gray-900 dark:text-white">
+                <span class="min-w-0 truncate font-medium text-ui-text">
                   {{ item.name }}
                 </span>
                 <span
@@ -83,7 +83,7 @@
                 class="shrink-0 text-xs font-medium"
                 :class="
                   selectedIdSet.has(item.id)
-                    ? 'text-gray-400 dark:text-gray-500'
+                    ? 'text-ui-faint'
                     : 'text-primary-600 dark:text-primary-300'
                 "
               >
@@ -95,13 +95,13 @@
               </span>
             </button>
           </template>
-          <div v-else class="px-3 py-3 text-sm text-gray-500 dark:text-gray-400">
+          <div v-else class="px-3 py-3 text-sm text-ui-muted">
             {{ t('admin.riskControl.excludedAccounts.noSearchResults') }}
           </div>
         </div>
       </div>
 
-      <p class="text-xs text-gray-500 dark:text-gray-400">
+      <p class="text-xs text-ui-muted">
         {{
           allGroups
             ? t('admin.riskControl.excludedAccounts.scopeAllHint')
@@ -112,7 +112,7 @@
 
     <div v-if="modelValue.length > 0" class="space-y-2">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-medium text-gray-600 dark:text-gray-300">
+        <span class="text-xs font-medium text-ui-text-default">
           {{ t('admin.riskControl.excludedAccounts.selectedCount', { count: modelValue.length }) }}
         </span>
         <button

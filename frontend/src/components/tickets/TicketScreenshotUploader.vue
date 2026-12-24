@@ -8,7 +8,7 @@
     @paste="onPaste"
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+      <div class="flex items-center gap-2 text-xs text-ui-muted">
         <Paperclip :size="15" />
         <span>{{ t('tickets.attachment.hint', { max: maxFiles }) }}</span>
       </div>

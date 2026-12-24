@@ -82,7 +82,7 @@ const BORDER: Record<Platform, string> = {
   ollama_cloud: 'border-stone-500/20 dark:border-stone-500/20',
   composite: 'border-cyan-500/20 dark:border-cyan-500/20',
 }
-const BORDER_DEFAULT = 'border-gray-200 dark:border-dark-700'
+const BORDER_DEFAULT = 'border-ui-border'
 
 // ── Border strong (higher-contrast platform tint, e.g. plaza group cards) ──
 const BORDER_STRONG: Record<Platform, string> = {
@@ -102,7 +102,7 @@ const BORDER_STRONG: Record<Platform, string> = {
   ollama_cloud: 'border-stone-500/35 dark:border-stone-500/30',
   composite: 'border-cyan-500/35 dark:border-cyan-500/30',
 }
-const BORDER_STRONG_DEFAULT = 'border-gray-300 dark:border-dark-600'
+const BORDER_STRONG_DEFAULT = 'border-ui-border'
 
 // ── Accent (single raw color per platform; consumers derive washes/tints
 //    from it via CSS color-mix, e.g. plaza paid-price zone) ──

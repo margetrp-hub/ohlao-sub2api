@@ -12,7 +12,7 @@
             >
               <Icon name="sparkles" size="sm" />
             </span>
-            <h2 class="text-lg font-bold tracking-tight text-gray-900 dark:text-white">
+            <h2 class="text-lg font-bold tracking-tight text-ui-text">
               {{ isZh ? 'GPT 分组降智动态监控' : 'GPT Group Dynamic Degradation Probe' }}
             </h2>
             <span
@@ -22,7 +22,7 @@
               {{ isZh ? '仅管理员私有 · 不对外公开' : 'Admin Private · Never Public' }}
             </span>
           </div>
-          <p class="mt-2 max-w-3xl text-xs leading-relaxed text-gray-500 dark:text-dark-400">
+          <p class="mt-2 max-w-3xl text-xs leading-relaxed text-ui-muted">
             {{
               isZh
                 ? '每次使用加密级随机数动态生成 4 维防背题探针（多条件逻辑推理 / 多步精确算术 / 边界代码追踪 / 严格裸 JSON 协议），直连真实 OpenAI 上游号池并同步检测思考深度（reasoning_tokens）骤降与上游模型偷换。总开关关闭时后台零请求消耗。'
@@ -83,7 +83,7 @@
         >
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <strong class="text-sm font-semibold text-gray-900 dark:text-white">
+              <strong class="text-sm font-semibold text-ui-text">
                 {{ isZh ? '后台自动定时巡检' : 'Background Auto-Probe' }}
               </strong>
               <span
@@ -97,7 +97,7 @@
                 {{ draft.enabled ? (isZh ? '已开启' : 'Enabled') : (isZh ? '已关闭' : 'Off') }}
               </span>
             </div>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+            <p class="mt-0.5 text-xs text-ui-muted">
               {{
                 draft.enabled
                   ? isZh
@@ -121,7 +121,7 @@
         >
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <strong class="text-sm font-semibold text-gray-900 dark:text-white">
+              <strong class="text-sm font-semibold text-ui-text">
                 {{ isZh ? '在 OPS 运维监控看板展示' : 'Show Summary in OPS Dashboard' }}
               </strong>
               <span
@@ -135,7 +135,7 @@
                 {{ draft.show_in_ops ? (isZh ? '展示中' : 'Visible') : (isZh ? '已收起' : 'Hidden') }}
               </span>
             </div>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+            <p class="mt-0.5 text-xs text-ui-muted">
               {{
                 isZh
                   ? '同步在 /admin/ops 顶部展示精简 GPT 降智状态胶囊，支持在 OPS 直接开关与一键重测。'
@@ -158,7 +158,7 @@
       >
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-gray-700 dark:text-dark-200">
+            <label class="mb-1.5 block text-xs font-medium text-ui-text-default">
               {{ isZh ? '测试目标模型' : 'Target Model' }}
             </label>
             <input
@@ -176,7 +176,7 @@
                 :class="
                   draft.model === preset
                     ? 'bg-primary-100 font-medium text-primary-700 dark:bg-primary-900/40 dark:text-primary-300'
-                    : 'bg-gray-200/70 text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-dark-300'
+                    : 'bg-gray-200/70 text-gray-600 hover:bg-ui-soft dark:text-dark-300'
                 "
                 @click="draft.model = preset"
               >
@@ -186,7 +186,7 @@
           </div>
 
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-gray-700 dark:text-dark-200">
+            <label class="mb-1.5 block text-xs font-medium text-ui-text-default">
               {{ isZh ? '自动巡检周期' : 'Probe Interval' }}
             </label>
             <select v-model.number="draft.interval_minutes" class="input w-full text-sm">
@@ -201,7 +201,7 @@
           </div>
 
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-gray-700 dark:text-dark-200">
+            <label class="mb-1.5 block text-xs font-medium text-ui-text-default">
               {{ isZh ? '推理强度 (Reasoning Effort)' : 'Reasoning Effort' }}
             </label>
             <select v-model="draft.reasoning_effort" class="input w-full text-sm">
@@ -214,7 +214,7 @@
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="mb-1.5 block text-xs font-medium text-gray-700 dark:text-dark-200">
+              <label class="mb-1.5 block text-xs font-medium text-ui-text-default">
                 {{ isZh ? '满血线 (分)' : 'Healthy ≥' }}
               </label>
               <input
@@ -226,7 +226,7 @@
               />
             </div>
             <div>
-              <label class="mb-1.5 block text-xs font-medium text-gray-700 dark:text-dark-200">
+              <label class="mb-1.5 block text-xs font-medium text-ui-text-default">
                 {{ isZh ? '高危线 (分)' : 'Alert <' }}
               </label>
               <input
@@ -243,7 +243,7 @@
         <!-- 目标 GPT 分组选择器 -->
         <div>
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-medium text-gray-700 dark:text-dark-200">
+            <label class="text-xs font-medium text-ui-text-default">
               {{
                 isZh
                   ? '监控目标分组（不勾选任何分组 = 自动监控全部含活跃账号的 OpenAI/GPT 分组）'
@@ -268,7 +268,7 @@
               :class="
                 draft.group_ids.includes(opt.id)
                   ? 'border-primary-500 bg-primary-50 font-semibold text-primary-700 dark:border-primary-500 dark:bg-primary-900/30 dark:text-primary-300'
-                  : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-dark-600 dark:bg-dark-800 dark:text-dark-200'
+                  : 'border-gray-200 bg-white text-gray-700 hover:border-ui-border dark:bg-dark-800 dark:text-dark-200'
               "
               @click="toggleGroupSelection(opt.id)"
             >
@@ -276,7 +276,7 @@
               <span class="text-[11px] opacity-70">{{ opt.rate_multiplier }}x · {{ opt.account_count }}</span>
             </button>
           </div>
-          <p v-else class="text-xs text-gray-400 dark:text-dark-500">
+          <p v-else class="text-xs text-ui-faint">
             {{ isZh ? '暂无可选的活跃 OpenAI 分组。' : 'No active OpenAI groups found.' }}
           </p>
         </div>
@@ -305,13 +305,13 @@
       <!-- 4 格 KPI 丝带 -->
       <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-          <p class="text-xs font-medium text-gray-500 dark:text-dark-400">
+          <p class="text-xs font-medium text-ui-muted">
             {{ isZh ? '监控 GPT 分组' : 'Monitored Groups' }}
           </p>
-          <p class="mt-1.5 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+          <p class="mt-1.5 text-2xl font-bold tabular-nums text-ui-text">
             {{ overview.summary.monitored_groups }}
           </p>
-          <p class="mt-1 truncate text-[11px] text-gray-400 dark:text-dark-500">
+          <p class="mt-1 truncate text-[11px] text-ui-faint">
             {{
               overview.summary.last_run_at
                 ? `${isZh ? '最近' : 'Last'}: ${formatTime(overview.summary.last_run_at)}`
@@ -323,19 +323,19 @@
         </div>
 
         <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-          <p class="text-xs font-medium text-gray-500 dark:text-dark-400">
+          <p class="text-xs font-medium text-ui-muted">
             {{ isZh ? '满血健康分组' : 'Healthy Groups' }}
           </p>
           <p class="mt-1.5 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
             {{ overview.summary.healthy_groups }}
           </p>
-          <p class="mt-1 text-[11px] text-gray-400 dark:text-dark-500">
+          <p class="mt-1 text-[11px] text-ui-faint">
             {{ isZh ? `阈值 ≥ ${overview.config.warn_score} 分且无思考骤降` : `Score ≥ ${overview.config.warn_score}, steady CoT` }}
           </p>
         </div>
 
         <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-          <p class="text-xs font-medium text-gray-500 dark:text-dark-400">
+          <p class="text-xs font-medium text-ui-muted">
             {{ isZh ? '波动 / 疑似降智 / 异常' : 'Degraded / Alerts' }}
           </p>
           <p
@@ -343,12 +343,12 @@
             :class="
               alertTotal > 0
                 ? 'text-red-600 dark:text-red-400'
-                : 'text-gray-900 dark:text-white'
+                : 'text-ui-text'
             "
           >
             {{ alertTotal }}
           </p>
-          <p class="mt-1 text-[11px] text-gray-400 dark:text-dark-500">
+          <p class="mt-1 text-[11px] text-ui-faint">
             {{
               isZh
                 ? `波动 ${overview.summary.degraded_groups} · 降智 ${overview.summary.suspected_groups} · 异常 ${overview.summary.error_groups}`
@@ -358,14 +358,14 @@
         </div>
 
         <div class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-          <p class="text-xs font-medium text-gray-500 dark:text-dark-400">
+          <p class="text-xs font-medium text-ui-muted">
             {{ isZh ? '全站动态智商均分' : 'Avg Dynamic Score' }}
           </p>
-          <p class="mt-1.5 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+          <p class="mt-1.5 text-2xl font-bold tabular-nums text-ui-text">
             {{ hasAnyLatest ? overview.summary.avg_score.toFixed(1) : '--' }}
             <span class="text-xs font-normal text-gray-400">/ 100</span>
           </p>
-          <p class="mt-1 truncate text-[11px] text-gray-400 dark:text-dark-500">
+          <p class="mt-1 truncate text-[11px] text-ui-faint">
             {{ overview.config.model }}
             <span v-if="overview.config.reasoning_effort">· {{ overview.config.reasoning_effort }}</span>
           </p>
@@ -385,7 +385,7 @@
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="truncate text-base font-bold text-gray-900 dark:text-white">
+                  <h3 class="truncate text-base font-bold text-ui-text">
                     {{ grp.group_name }}
                   </h3>
                   <span
@@ -395,7 +395,7 @@
                     {{ statusLabel(grp.latest?.status) }}
                   </span>
                 </div>
-                <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+                <p class="mt-1 text-xs text-ui-muted">
                   ID #{{ grp.group_id }} · {{ grp.rate_multiplier }}x ·
                   {{ isZh ? `可调度账号 ${grp.account_count}` : `${grp.account_count} accounts` }}
                 </p>
@@ -442,15 +442,15 @@
                       24h {{ isZh ? '均分' : 'Avg' }} {{ grp.avg_score_24h.toFixed(1) }}
                     </span>
                   </div>
-                  <p class="mt-1 text-xs text-gray-600 dark:text-dark-300">
+                  <p class="mt-1 text-xs text-ui-text-default">
                     {{ grp.latest.summary }}
                   </p>
                 </div>
 
-                <div class="space-y-1 text-right text-[11px] text-gray-500 dark:text-dark-400">
+                <div class="space-y-1 text-right text-[11px] text-ui-muted">
                   <div v-if="grp.latest.account_name">
                     {{ isZh ? '抽样账号' : 'Account' }}:
-                    <span class="font-medium text-gray-700 dark:text-dark-200">{{ grp.latest.account_name }}</span>
+                    <span class="font-medium text-ui-text-default">{{ grp.latest.account_name }}</span>
                   </div>
                   <div>
                     {{ isZh ? '思考深度' : 'Reasoning' }}:
@@ -459,7 +459,7 @@
                       :class="
                         grp.latest.reasoning_drop_detected
                           ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-gray-700 dark:text-dark-200'
+                          : 'text-ui-text-default'
                       "
                     >
                       {{ grp.latest.total_reasoning_tokens }} tok
@@ -524,7 +524,7 @@
                   "
                   :title="chk.reason || ''"
                 >
-                  <div class="text-[11px] font-medium text-gray-600 dark:text-dark-300">
+                  <div class="text-[11px] font-medium text-ui-text-default">
                     {{ shortDimLabel(chk.key) }}
                   </div>
                   <div
@@ -544,7 +544,7 @@
 
               <!-- 近 24 次趋势柱条 -->
               <div v-if="grp.history?.length" class="mt-4">
-                <div class="mb-1.5 flex items-center justify-between text-[11px] text-gray-400 dark:text-dark-500">
+                <div class="mb-1.5 flex items-center justify-between text-[11px] text-ui-faint">
                   <span>{{ isZh ? `近 ${Math.min(grp.history.length, 24)} 次动态趋势` : `Last ${Math.min(grp.history.length, 24)} probes` }}</span>
                   <span>{{ formatTime(grp.latest.checked_at) }}</span>
                 </div>
@@ -583,7 +583,7 @@
                 class="rounded-2xl border border-gray-100 bg-gray-50/80 p-3 text-xs dark:border-dark-700 dark:bg-dark-900/50"
               >
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="font-semibold text-gray-900 dark:text-white">{{ chk.title }}</span>
+                  <span class="font-semibold text-ui-text">{{ chk.title }}</span>
                   <div class="flex items-center gap-2 text-[11px] tabular-nums">
                     <span class="text-gray-400">
                       {{ chk.reasoning_tokens }} tok · {{ chk.total_ms }}ms
@@ -600,7 +600,7 @@
                     </span>
                   </div>
                 </div>
-                <div class="mt-1.5 grid grid-cols-1 gap-1 text-[11px] text-gray-600 dark:text-dark-300 sm:grid-cols-2">
+                <div class="mt-1.5 grid grid-cols-1 gap-1 text-[11px] text-ui-text-default sm:grid-cols-2">
                   <div>
                     <span class="text-gray-400">{{ isZh ? '期望真值' : 'Expected' }}:</span>
                     <code class="ml-1 rounded bg-white px-1.5 py-0.5 font-mono text-gray-800 dark:bg-dark-800 dark:text-dark-100">
@@ -614,7 +614,7 @@
                     </code>
                   </div>
                 </div>
-                <p v-if="chk.reason" class="mt-1 text-[11px] text-gray-500 dark:text-dark-400">
+                <p v-if="chk.reason" class="mt-1 text-[11px] text-ui-muted">
                   {{ chk.reason }}
                 </p>
                 <p
@@ -882,7 +882,7 @@ function scoreTextClass(status?: GPTDegradeStatus): string {
     case 'error':
       return 'text-red-600 dark:text-red-400'
     default:
-      return 'text-gray-900 dark:text-white'
+      return 'text-ui-text'
   }
 }
 

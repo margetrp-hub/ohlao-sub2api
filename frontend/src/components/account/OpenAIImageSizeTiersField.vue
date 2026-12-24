@@ -44,7 +44,7 @@ const testId = (tier: OpenAIImageSizeTier) => `${props.testIdPrefix ?? 'openai-i
           :disabled="disabled"
           @change="toggleTier(tier, $event)"
         />
-        <span class="text-gray-700 dark:text-gray-200">{{ tier }}</span>
+        <span class="text-ui-text-default">{{ tier }}</span>
       </label>
     </div>
     <p class="input-hint">{{ t('admin.accounts.openai.imageSizeTiersDesc') }}</p>

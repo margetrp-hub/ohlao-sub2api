@@ -1,9 +1,9 @@
 /* Public header shared by the standalone home and the SPA. */
 .gateway-bar {
   --font-scale:1;font-feature-settings:normal;font-synthesis:none;letter-spacing:normal;
-  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index: var(--ui-z-header);
   min-height:74px;padding:0 clamp(22px,3.9vw,76px);border-bottom:1px solid var(--line);
-  color:var(--text);background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transform:translateZ(0);
+  color:var(--text);background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(var(--ui-blur-sm));-webkit-backdrop-filter:blur(var(--ui-blur-sm));transform:translateZ(0);
   font:500 14px/1.55 'Geist Variable','Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
 }
 .gateway-bar :is(a,button) {cursor:pointer;color:inherit;white-space:nowrap;text-decoration:none;transition:background-color .18s,color .18s}

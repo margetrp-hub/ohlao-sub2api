@@ -207,7 +207,7 @@ onMounted(loadDocument)
 }
 
 .legal-document-content :deep(p) {
-  @apply mb-4 text-gray-700 dark:text-dark-200;
+  @apply mb-4 text-ui-text-default;
 }
 
 .legal-document-content :deep(a) {
@@ -223,7 +223,7 @@ onMounted(loadDocument)
 }
 
 .legal-document-content :deep(li) {
-  @apply mb-1 text-gray-700 dark:text-dark-200;
+  @apply mb-1 text-ui-text-default;
 }
 
 .legal-document-content :deep(blockquote) {
@@ -259,6 +259,6 @@ onMounted(loadDocument)
 }
 
 .legal-document-content :deep(hr) {
-  @apply my-7 border-gray-200 dark:border-dark-700;
+  @apply my-7 border-ui-border;
 }
 </style>

@@ -23,7 +23,7 @@
 @media(max-width:640px){.home-routes h2 em{display:block}}
 .home-chapter a:is(:hover,:focus-visible) :is(h3,svg) {color:var(--site-red)}
 @media(prefers-reduced-motion:no-preference) {
-  .home-chapter a :is(img,video,svg) {transition:transform .6s cubic-bezier(.2,.7,.3,1)}
+  .home-chapter a :is(img,video,svg) {transition:transform .6s var(--ui-ease-out)}
   .home-chapter a:is(:hover,:focus-visible) :is(img,video) {transform:scale(1.035)}
   .home-chapter a:is(:hover,:focus-visible) svg {transform:translate(2px,-2px)}
 }

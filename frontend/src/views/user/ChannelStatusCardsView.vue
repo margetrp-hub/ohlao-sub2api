@@ -41,7 +41,7 @@
                   :tone="loadError || dataIsStale ? 'warning' : 'accent'"
                 />
               </h1>
-              <div class="flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs text-ui-muted">
                 <span class="pearl-live-dot" :class="loadError || dataIsStale ? 'is-danger' : ''" aria-hidden="true"></span>
                 <span v-if="refreshing" class="inline-flex items-center gap-1 text-primary-600 dark:text-primary-300">
                   <LoadingSpinner size="sm" />
@@ -167,7 +167,7 @@
               {{ option.label }}
             </button>
           </div>
-          <span class="hidden h-5 w-px shrink-0 bg-gray-200 dark:bg-dark-700 sm:block" aria-hidden="true"></span>
+          <span class="hidden h-5 w-px shrink-0 bg-ui-soft sm:block" aria-hidden="true"></span>
           <FilterMultiSelect
             v-model="filter.platforms"
             compact
@@ -267,7 +267,7 @@
             :title="`${item.official_description}\n${item.weather_summary}`"
           >
             <div class="unified-card-top">
-              <span class="truncate text-xs font-bold text-gray-900 dark:text-white">{{ item.display_name }}</span>
+              <span class="truncate text-xs font-bold text-ui-text">{{ item.display_name }}</span>
               <span class="unified-verdict-chip" :class="`verdict-${item.blame_verdict}`">
                 {{ blameVerdictShort(item.blame_verdict) }}
               </span>
@@ -303,7 +303,7 @@
         <button type="button" class="btn btn-secondary" :disabled="loading || refreshing" @click="reload(false)">{{ t('common.tryAgain') }}</button>
       </section>
 
-      <div v-if="cards.length" class="composition-section monitor-history-legend text-xs text-gray-500 dark:text-gray-400">
+      <div v-if="cards.length" class="composition-section monitor-history-legend text-xs text-ui-muted">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div class="monitor-legend-states flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <span v-for="state in healthStates" :key="state" class="inline-flex items-center gap-1.5">
@@ -328,7 +328,7 @@
           <p>{{ t('channelMonitorV2.history.explanation', { warning: formatPercent(1 - outcomeThresholds.warning), critical: formatPercent(1 - outcomeThresholds.critical) }) }}</p>
           <p>{{ t('channelMonitorV2.history.filteredExplanation') }}</p>
           <p>{{ isZh ? '缓存率按所选时段的输入 Token 加权。未达到统计门槛时显示「待评估」，不沿用历史状态。' : 'Cache rate is weighted by input tokens over the selected period. Pending intervals do not inherit previous results.' }}</p>
-          <p class="font-medium text-gray-700 dark:text-gray-200">{{ t('channelMonitorV2.history.availabilityUnverified') }}</p>
+          <p class="font-medium text-ui-text-default">{{ t('channelMonitorV2.history.availabilityUnverified') }}</p>
         </div>
       </div>
 
@@ -348,7 +348,7 @@
         <section v-for="section in cardSections" :key="section.platform" class="space-y-3">
           <header class="platform-section-header">
             <span class="platform-icon-well">
-              <ProviderIcon :provider="section.platform" :size="18" class="shrink-0 text-gray-700 dark:text-gray-200" />
+              <ProviderIcon :provider="section.platform" :size="18" class="shrink-0 text-ui-text-default" />
             </span>
             <h2 class="platform-section-title">{{ section.label }}</h2>
             <span class="platform-count-pill">{{ section.cards.length }}</span>
@@ -363,8 +363,8 @@
             >
               <div class="monitor-card-head">
                 <div class="monitor-card-identity min-w-0 flex-1">
-                  <h2 class="truncate text-[15px] font-semibold text-gray-900 dark:text-white" :title="card.title">{{ card.title }}</h2>
-                  <div class="monitor-card-meta-row mt-1 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <h2 class="truncate text-[15px] font-semibold text-ui-text" :title="card.title">{{ card.title }}</h2>
+                  <div class="monitor-card-meta-row mt-1 flex min-w-0 items-center gap-1.5 text-xs text-ui-muted">
                     <p class="min-w-0 truncate" :title="card.subtitle">{{ card.subtitle }}</p>
                     <span
                       v-if="card.multiplier != null"
@@ -413,7 +413,7 @@
                 </div>
                 <div class="monitor-rate-cell monitor-rate-cell-observed" :title="t('channelMonitorV2.history.outcomeExplanation')">
                   <p class="monitor-rate-label">{{ t('channelMonitorV2.history.allRequestSuccessRate') }}</p>
-                  <p class="monitor-observed-value mt-1 text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+                  <p class="monitor-observed-value mt-1 text-2xl font-bold tracking-tight text-ui-text">
                     {{ successRate(card.row.metrics, card.row.health) }}
                   </p>
                 </div>
@@ -442,7 +442,7 @@
               </div>
 
               <div class="monitor-timeline-box">
-                <div class="mb-2 flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+                <div class="mb-2 flex items-center justify-between gap-2 text-[11px] text-ui-muted">
                   <span class="truncate">{{ t('channelMonitorV2.history.timeline') }}</span>
                   <span class="monitor-bucket-pill tabular-nums shrink-0">{{ bucketLabel }}</span>
                 </div>
@@ -498,7 +498,7 @@
                   </span>
                 </div>
 
-                <div class="mt-2 flex items-center justify-between gap-2 font-mono text-[10.5px] text-gray-400 dark:text-gray-500">
+                <div class="mt-2 flex items-center justify-between gap-2 font-mono text-[10.5px] text-ui-faint">
                   <span>{{ card.startLabel }}</span>
                   <span>{{ card.endLabel }}</span>
                 </div>
@@ -511,7 +511,7 @@
       <section v-else-if="!loadError" class="composition-section card flex min-h-[320px] items-center justify-center text-center">
         <div class="max-w-md px-4">
           <Icon name="chart" size="lg" class="mx-auto text-gray-300 dark:text-dark-500" />
-          <h2 class="mt-3 text-base font-semibold text-gray-700 dark:text-gray-200">{{ t('channelMonitorV2.empty.title') }}</h2>
+          <h2 class="mt-3 text-base font-semibold text-ui-text-default">{{ t('channelMonitorV2.empty.title') }}</h2>
           <p class="mt-1 text-sm text-gray-400 dark:text-dark-400">{{ t('channelMonitorV2.empty.description') }}</p>
           <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button v-if="hasDimensionFilter" type="button" class="btn btn-secondary btn-sm" @click="clearDimensions">

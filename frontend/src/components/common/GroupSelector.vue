@@ -48,7 +48,7 @@
       </label>
       <div
         v-if="filteredGroups.length === 0"
-        class="col-span-2 py-2 text-center text-sm text-gray-500 dark:text-gray-400"
+        class="col-span-2 py-2 text-center text-sm text-ui-muted"
       >
         {{ t('common.noGroupsAvailable') }}
       </div>

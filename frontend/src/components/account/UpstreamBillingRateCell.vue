@@ -4,7 +4,7 @@
       <template #trigger>
         <span
           class="cursor-help border-b border-dotted border-gray-300 text-sm font-medium dark:border-dark-600"
-          :class="hasEffectiveRate ? 'font-mono text-gray-800 dark:text-gray-200' : statusClass || 'text-gray-400 dark:text-gray-500'"
+          :class="hasEffectiveRate ? 'font-mono text-ui-text-default' : statusClass || 'text-ui-faint'"
           data-testid="upstream-billing-rate"
         >
           {{ primaryValue }}
@@ -80,7 +80,7 @@
       <Icon name="refresh" size="xs" :class="{ 'animate-spin': probing }" />
     </button>
   </div>
-  <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+  <span v-else class="text-sm text-ui-faint">-</span>
 </template>
 
 <script setup lang="ts">
@@ -202,8 +202,8 @@ const statusLabel = computed(() => {
   return ''
 })
 const statusClass = computed(() => {
-  if (!snapshot.value) return 'text-gray-400 dark:text-gray-500'
-  if (snapshot.value.status === 'unsupported') return 'text-gray-500 dark:text-gray-400'
+  if (!snapshot.value) return 'text-ui-faint'
+  if (snapshot.value.status === 'unsupported') return 'text-ui-muted'
   if (stale.value) return 'text-amber-600 dark:text-amber-400'
   if (snapshot.value.status === 'failed') return 'text-red-600 dark:text-red-400'
   return ''

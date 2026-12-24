@@ -4,17 +4,17 @@
   >
     <div class="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
       <div class="min-w-0">
-        <h2 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+        <h2 class="flex items-center gap-2 text-sm font-bold text-ui-text">
           <span class="inline-flex h-4 w-4 text-emerald-500" aria-hidden="true">
             <Icon name="grid" size="sm" />
           </span>
           {{ t('channelMonitorV2.matrix.title') }}
         </h2>
-        <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+        <p class="mt-0.5 text-xs text-ui-muted">
           {{ t('channelMonitorV2.matrix.description') }}
         </p>
       </div>
-      <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto">
+      <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-ui-muted sm:w-auto">
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
         <span class="hidden text-[11px] text-gray-400 dark:text-dark-400 sm:inline">{{ t('channelMonitorV2.matrix.wheelZoomX') }}</span>
         <button
@@ -58,7 +58,7 @@
           >
             <div class="dimension-cell flex min-w-0 items-center gap-2" :title="rowLabel(entry.row)">
               <span :class="['status-dot', cellClass(entry.row.health, entry.row.metrics)]"></span>
-              <strong class="truncate text-xs font-semibold text-gray-800 dark:text-gray-100">{{ rowLabel(entry.row) }}</strong>
+              <strong class="truncate text-xs font-semibold text-ui-text">{{ rowLabel(entry.row) }}</strong>
             </div>
             <strong class="summary-value text-xs font-medium tabular-nums">
               {{ successRate(entry.row.metrics, entry.row.health) }}
@@ -130,12 +130,12 @@
       </div>
 
       <div class="mt-4 flex flex-col gap-2" :aria-label="t('channelMonitorV2.matrix.legendAria')">
-        <div v-if="healthMode !== 'overall'" class="flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+        <div v-if="healthMode !== 'overall'" class="flex items-center gap-2 text-[11px] text-ui-muted">
           <span class="shrink-0">{{ t('channelMonitorV2.matrix.bad') }}</span>
           <div class="score-legend h-2.5 flex-1 overflow-hidden rounded-full"></div>
           <span class="shrink-0">{{ t('channelMonitorV2.matrix.good') }}</span>
         </div>
-        <div class="flex flex-wrap gap-4 text-[11px] text-gray-500 dark:text-gray-400">
+        <div class="flex flex-wrap gap-4 text-[11px] text-ui-muted">
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-healthy"></i>{{ t(healthMode === 'overall' ? 'channelMonitorV2.status.healthy' : 'channelMonitorV2.matrix.healthyLegend') }}</span>
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-warning"></i>{{ t(healthMode === 'overall' ? 'channelMonitorV2.status.warning' : 'channelMonitorV2.matrix.warningLegend') }}</span>
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-critical"></i>{{ t(healthMode === 'overall' ? 'channelMonitorV2.status.critical' : 'channelMonitorV2.matrix.criticalLegend') }}</span>

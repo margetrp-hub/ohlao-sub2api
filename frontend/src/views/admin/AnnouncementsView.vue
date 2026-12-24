@@ -58,7 +58,7 @@
           <template #cell-title="{ value, row }">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <span class="truncate font-medium text-gray-900 dark:text-white">{{ value }}</span>
+                <span class="truncate font-medium text-ui-text">{{ value }}</span>
                 <span
                   :class="[
                     'badge shrink-0',
@@ -72,7 +72,7 @@
                   {{ siteScopeLabel(siteScopeOf(row.targeting)) }}
                 </span>
               </div>
-              <div class="mt-1 flex items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
+              <div class="mt-1 flex items-center gap-2 text-xs text-ui-muted">
                 <span>#{{ row.id }}</span>
                 <span class="text-gray-300 dark:text-dark-700">·</span>
                 <span>{{ formatDateTime(row.created_at) }}</span>
@@ -109,13 +109,13 @@
           </template>
 
           <template #cell-targeting="{ row }">
-            <span class="text-sm text-gray-600 dark:text-gray-300">
+            <span class="text-sm text-ui-text-default">
               {{ targetingSummary(row.targeting) }}
             </span>
           </template>
 
           <template #cell-timeRange="{ row }">
-            <div class="text-sm text-gray-600 dark:text-gray-300">
+            <div class="text-sm text-ui-text-default">
               <div>
                 <span class="font-medium">{{ t('admin.announcements.form.startsAt') }}:</span>
                 <span class="ml-1">{{ row.starts_at ? formatDateTime(row.starts_at) : t('admin.announcements.timeImmediate') }}</span>
@@ -128,7 +128,7 @@
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
+            <span class="text-sm text-ui-muted">{{ formatDateTime(value) }}</span>
           </template>
 
           <template #cell-actions="{ row }">
@@ -231,8 +231,8 @@
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-gray-50 p-3.5 dark:border-dark-700 dark:bg-dark-800/50">
-          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.announcements.form.siteScopeLabel') }}</div>
-          <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.announcements.form.siteScopeHint') }}</p>
+          <div class="text-sm font-medium text-ui-text">{{ t('admin.announcements.form.siteScopeLabel') }}</div>
+          <p class="mt-1 text-xs text-ui-muted">{{ t('admin.announcements.form.siteScopeHint') }}</p>
           <div class="mt-2.5 grid gap-2 sm:grid-cols-3">
             <label
               v-for="opt in siteScopeOptions"

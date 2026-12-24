@@ -10,15 +10,15 @@
 .home-ink,.home-lead h1 em {position:relative;display:inline-block}
 .home-ink svg {position:absolute;left:0;bottom:-.056em;width:100%;height:.16em;fill:var(--site-red);opacity:.78;pointer-events:none;transform-origin:left}
 @media(prefers-reduced-motion:no-preference){
-  .home-lead .sh-kicker,.home-lead h1>span,.home-lead .sh-lead {animation:ink-arrive .65s cubic-bezier(.18,.8,.21,1) backwards}
+  .home-lead .sh-kicker,.home-lead h1>span,.home-lead .sh-lead {animation:ink-arrive .65s var(--ui-ease) backwards}
   .home-lead h1>span:first-child {animation-delay:90ms}
   .home-lead h1>span+span {animation-delay:210ms}
   .home-lead .sh-lead {animation-delay:180ms}
-  .home-ink svg {animation:ink-stroke .65s .61s cubic-bezier(.42,0,.18,1) backwards}
+  .home-ink svg {animation:ink-stroke .65s .61s var(--ui-ease-in-out) backwards}
   .home-lead h1 em:after {content:'';position:absolute;left:.05em;bottom:.15em;width:.29em;height:.29em;border-radius:50%;border:1px solid currentColor;animation:ink-ripple 1.1s .3s both}
   .home-lead h1:hover .home-ink svg {animation:ink-retrace .56s ease-out}
 }
-@keyframes ink-arrive {from {opacity:0;transform:translateY(.42em);filter:blur(4px)}}
+@keyframes ink-arrive {from {opacity:0;transform:translateY(.42em);filter:blur(var(--ui-blur-xs))}}
 @keyframes ink-stroke {from {clip-path:inset(0 100% 0 0)}to {clip-path:inset(0)}}
 @keyframes ink-retrace {from {transform:scaleX(.05)}to {transform:scaleX(1)}}
 @keyframes ink-ripple {0% {opacity:0;transform:scale(.7)}20% {opacity:.65}100% {opacity:0;transform:scale(3.8)}}
@@ -101,7 +101,7 @@
 .main-landing :is(.home-assistant,.gateway-overview) h2 {font-size:clamp(40px,4.05vw,60px);line-height:1.38}
 .main-landing .sh-bench {box-shadow:var(--sh-shadow)}
 .home-downloads {width:min(420px,90vw);padding:0;border:1px solid var(--site-line);border-radius:16px;margin:auto;background:var(--site-paper);color:var(--site-ink)}
-.home-downloads::backdrop {background:#15130eb0;backdrop-filter:blur(5px)}
+.home-downloads::backdrop {background:#15130eb0;backdrop-filter:blur(var(--ui-blur-xs))}
 .home-downloads>div {padding:18px 24px 12px}.home-downloads header {justify-content:space-between;margin-bottom:16px;font-size:19px}
 .home-downloads button {width:34px;height:34px;justify-content:center}
 .home-downloads a {gap:12px;padding-block:18px;border-top:1px solid var(--site-line)}.home-downloads small {margin-left:auto;color:var(--site-muted)}

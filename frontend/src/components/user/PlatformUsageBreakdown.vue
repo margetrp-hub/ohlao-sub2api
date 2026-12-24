@@ -6,14 +6,14 @@
     @mouseleave="onHoverLeave"
   >
     <div class="flex flex-wrap items-center gap-1.5">
-      <span class="text-gray-500 dark:text-gray-400">{{ t('admin.users.today') }}:</span>
-      <span class="font-medium text-gray-900 dark:text-white">${{ today.toFixed(4) }}</span>
+      <span class="text-ui-muted">{{ t('admin.users.today') }}:</span>
+      <span class="font-medium text-ui-text">${{ today.toFixed(4) }}</span>
       <button
         v-if="hasBreakdown"
         type="button"
         :aria-label="t('admin.users.platformBreakdown')"
         :aria-expanded="isPopupVisible"
-        class="text-gray-400 dark:text-gray-500"
+        class="text-ui-faint"
         @click.stop="toggleBreakdown"
         @keydown.esc="closeBreakdown"
         @blur="closeBreakdown"
@@ -22,8 +22,8 @@
       </button>
     </div>
     <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
-      <span class="text-gray-500 dark:text-gray-400">{{ t('admin.users.total') }}:</span>
-      <span class="font-medium text-gray-900 dark:text-white">${{ total.toFixed(4) }}</span>
+      <span class="text-ui-muted">{{ t('admin.users.total') }}:</span>
+      <span class="font-medium text-ui-text">${{ total.toFixed(4) }}</span>
     </div>
 
     <Teleport to="body">

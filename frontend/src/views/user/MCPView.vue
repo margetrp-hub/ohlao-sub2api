@@ -84,7 +84,7 @@
     </div>
 
     <BaseDialog :show="!!revokeTarget" :title="t('mcp.revokeTitle')" width="narrow" :close-on-escape="!revoking" :show-close-button="!revoking" @close="closeRevoke">
-      <p class="text-sm text-gray-600 dark:text-gray-300">{{ t('mcp.revokeConfirm', { name: revokeTarget?.client_name || '' }) }}</p>
+      <p class="text-sm text-ui-text-default">{{ t('mcp.revokeConfirm', { name: revokeTarget?.client_name || '' }) }}</p>
       <p v-if="revokeError" role="alert" class="mt-3 text-sm text-red-600 dark:text-red-400">{{ revokeError }}</p>
       <template #footer>
         <div class="flex justify-end gap-3">

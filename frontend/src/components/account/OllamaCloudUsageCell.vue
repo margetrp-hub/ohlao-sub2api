@@ -35,7 +35,7 @@
     />
     <div
       v-if="balanceText"
-      class="truncate text-[10px] text-gray-500 dark:text-gray-400"
+      class="truncate text-[10px] text-ui-muted"
       data-testid="ollama-cloud-balance"
     >
       {{ balanceLabel }}
@@ -43,7 +43,7 @@
     <!-- credits 模式标注快照新鲜度（余额是采样值，不是实时值）。 -->
     <div
       v-if="isCredits && snapshotTimeLabel"
-      class="truncate text-[10px] text-gray-400 dark:text-dark-500"
+      class="truncate text-[10px] text-ui-faint"
       data-testid="ollama-cloud-snapshot-time"
     >
       {{ snapshotTimeLabel }}
@@ -81,7 +81,7 @@
     :title="eligibleReasonLabel"
     data-testid="ollama-cloud-usage-ineligible"
   >{{ eligibleReasonLabel }}</span>
-  <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+  <span v-else class="text-sm text-ui-faint">-</span>
 </template>
 
 <script setup lang="ts">

@@ -25,7 +25,7 @@
               </label>
               <div class="relative mt-1">
                 <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-                  <Icon name="gift" size="md" class="text-gray-400 dark:text-dark-500" />
+                  <Icon name="gift" size="md" class="text-ui-faint" />
                 </div>
                 <input
                   id="code"
@@ -188,7 +188,7 @@
     <!-- Recent Activity -->
     <section class="pearl-account-surface pearl-redeem-history">
       <div class="pearl-account-section-heading">
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 class="text-lg font-semibold text-ui-text">
           {{ t('redeem.recentActivity') }}
         </h2>
       </div>
@@ -219,7 +219,7 @@
           <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-500 dark:bg-red-900/20 dark:text-red-400">
             <Icon name="exclamationCircle" size="lg" />
           </div>
-          <p class="text-sm text-gray-700 dark:text-gray-300">
+          <p class="text-sm text-ui-text-default">
             {{ t('redeem.historyLoadFailed') }}
           </p>
           <button
@@ -282,10 +282,10 @@
                 />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-900 dark:text-white">
+                <p class="text-sm font-medium text-ui-text">
                   {{ getHistoryItemTitle(item) }}
                 </p>
-                <p class="text-xs text-gray-500 dark:text-dark-400">
+                <p class="text-xs text-ui-muted">
                   {{ formatDateTime(item.used_at) }}
                 </p>
               </div>
@@ -309,16 +309,16 @@
               </p>
               <p
                 v-if="!isAdminAdjustment(item.type)"
-                class="font-mono text-xs text-gray-400 dark:text-dark-500"
+                class="font-mono text-xs text-ui-faint"
               >
                 {{ item.code.slice(0, 8) }}...
               </p>
-              <p v-else class="text-xs text-gray-400 dark:text-dark-500">
+              <p v-else class="text-xs text-ui-faint">
                 {{ t('redeem.adminAdjustment') }}
               </p>
               <p
                 v-if="item.notes"
-                class="mt-1 text-xs text-gray-500 dark:text-dark-400 italic max-w-[200px] truncate"
+                class="mt-1 text-xs text-ui-muted italic max-w-[200px] truncate"
                 :title="item.notes"
               >
                 {{ item.notes }}
@@ -330,11 +330,11 @@
         <!-- Empty State -->
         <div v-else class="empty-state py-8">
           <div
-            class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-100 dark:bg-dark-800"
+            class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-ui-soft"
           >
-            <Icon name="clock" size="xl" class="text-gray-400 dark:text-dark-500" />
+            <Icon name="clock" size="xl" class="text-ui-faint" />
           </div>
-          <p class="text-sm text-gray-500 dark:text-dark-400">
+          <p class="text-sm text-ui-muted">
             {{ t('redeem.historyWillAppear') }}
           </p>
         </div>

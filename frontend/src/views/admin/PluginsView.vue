@@ -27,10 +27,10 @@
         class="flex min-h-56 flex-col items-center justify-center px-6 text-center"
       >
         <Icon name="cube" size="xl" class="text-gray-400" />
-        <p class="mt-3 font-medium text-gray-800 dark:text-gray-200">
+        <p class="mt-3 font-medium text-ui-text-default">
           {{ t("admin.plugins.empty") }}
         </p>
-        <p class="mt-1 max-w-lg text-sm text-gray-500 dark:text-gray-400">
+        <p class="mt-1 max-w-lg text-sm text-ui-muted">
           {{ t("admin.plugins.emptyHint") }}
         </p>
       </div>
@@ -47,7 +47,7 @@
             <div class="min-w-0">
               <div class="pearl-plugin-name"><span class="pearl-plugin-mark"><Puzzle :size="19" /></span>
                 <h3
-                  class="truncate text-base font-semibold text-gray-900 dark:text-white"
+                  class="truncate text-base font-semibold text-ui-text"
                 >
                   {{ plugin.name }}
                 </h3>
@@ -67,7 +67,7 @@
               </p>
               <p
                 v-if="plugin.description"
-                class="mt-2 text-sm text-gray-600 dark:text-gray-300"
+                class="mt-2 text-sm text-ui-text-default"
               >
                 {{ plugin.description }}
               </p>
@@ -94,7 +94,7 @@
                 >
                   {{ t(`admin.plugins.${plugin.compatibility.status}`) }}
                 </span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
+                <span class="text-xs text-ui-muted">{{
                   plugin.compatibility.message
                 }}</span>
               </div>
@@ -104,19 +104,19 @@
                 <dt class="text-gray-500">
                   {{ t("admin.plugins.currentVersion") }}
                 </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
+                <dd class="font-mono text-ui-text-default">
                   {{ plugin.compatibility.current_sub2api_version }}
                 </dd>
                 <dt class="text-gray-500">
                   {{ t("admin.plugins.requiredVersion") }}
                 </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
+                <dd class="font-mono text-ui-text-default">
                   {{ plugin.compatibility.required_sub2api_version }}
                 </dd>
                 <dt class="text-gray-500">
                   {{ t("admin.plugins.recommendedVersion") }}
                 </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
+                <dd class="font-mono text-ui-text-default">
                   {{ plugin.compatibility.recommended_sub2api_version || "-" }}
                 </dd>
               </dl>
@@ -164,7 +164,7 @@
 
             <div class="md:col-span-2">
               <label
-                class="flex items-center justify-between gap-4 text-xs font-medium text-gray-600 dark:text-gray-300"
+                class="flex items-center justify-between gap-4 text-xs font-medium text-ui-text-default"
               >
                 <span>{{ t("admin.plugins.rollout") }}</span>
                 <span class="w-11 text-right font-mono"
@@ -247,7 +247,7 @@
         @close="closeConfiguration"
       >
         <div
-          class="relative min-h-[520px] overflow-hidden bg-gray-50 dark:bg-dark-900"
+          class="relative min-h-[520px] overflow-hidden bg-ui-soft"
           :style="{ height: `${iframeHeight}px` }"
         >
           <div
@@ -261,7 +261,7 @@
             class="absolute inset-0 z-20 flex flex-col items-center justify-center p-8 text-center"
           >
             <Icon name="exclamationTriangle" size="xl" class="text-amber-500" />
-            <p class="mt-3 font-medium text-gray-800 dark:text-gray-200">
+            <p class="mt-3 font-medium text-ui-text-default">
               {{ t("admin.plugins.uiUnavailable") }}
             </p>
             <p class="mt-1 max-w-xl text-sm text-gray-500">{{ uiError }}</p>
@@ -272,7 +272,7 @@
             :src="uiSession.url"
             sandbox="allow-scripts"
             referrerpolicy="no-referrer"
-            class="h-full w-full border-0 bg-white dark:bg-dark-900"
+            class="h-full w-full border-0 bg-ui-surface"
             :title="
               t('admin.plugins.configTitle', { name: configPlugin?.name || '' })
             "

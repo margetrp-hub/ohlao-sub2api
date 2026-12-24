@@ -46,7 +46,18 @@ export default {
           800: 'color-mix(in srgb, var(--pearl-neutral-800, #1e293b) calc(<alpha-value> * 100%), transparent)',
           900: 'color-mix(in srgb, var(--pearl-neutral-900, #0f172a) calc(<alpha-value> * 100%), transparent)',
           950: 'color-mix(in srgb, var(--pearl-neutral-950, #020617) calc(<alpha-value> * 100%), transparent)'
-        }
+        },
+        // OHLao Craft UI v1.36 semantic tokens (auto-adapt across all 13 theme packs × light/dark)
+        'ui-canvas': 'color-mix(in srgb, var(--ui-canvas, #f7f8fa) calc(<alpha-value> * 100%), transparent)',
+        'ui-surface': 'color-mix(in srgb, var(--ui-surface, #ffffff) calc(<alpha-value> * 100%), transparent)',
+        'ui-raised': 'color-mix(in srgb, var(--ui-raised, #ffffff) calc(<alpha-value> * 100%), transparent)',
+        'ui-soft': 'color-mix(in srgb, var(--ui-soft, #f2f3f6) calc(<alpha-value> * 100%), transparent)',
+        'ui-text': 'color-mix(in srgb, var(--ui-text, #1c1d21) calc(<alpha-value> * 100%), transparent)',
+        'ui-text-default': 'color-mix(in srgb, var(--ui-text-default, var(--ui-text, #1c1d21)) calc(<alpha-value> * 100%), transparent)',
+        'ui-muted': 'color-mix(in srgb, var(--ui-muted, #5c5f6a) calc(<alpha-value> * 100%), transparent)',
+        'ui-faint': 'color-mix(in srgb, var(--ui-text-faint, var(--ui-muted, #5c5f6a)) calc(<alpha-value> * 100%), transparent)',
+        'ui-border': 'color-mix(in srgb, var(--ui-border, #e5e6eb) calc(<alpha-value> * 100%), transparent)',
+        'ui-accent': 'color-mix(in srgb, var(--ui-accent, #18191c) calc(<alpha-value> * 100%), transparent)'
       },
       fontFamily: {
         sans: [

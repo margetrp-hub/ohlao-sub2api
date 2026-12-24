@@ -26,7 +26,7 @@
         <tr>
           <td colspan="5" class="py-12 text-center">
             <Icon name="inbox" size="xl" class="mx-auto mb-3 h-12 w-12 text-gray-400" />
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ emptyLabel }}</p>
+            <p class="text-sm text-ui-muted">{{ emptyLabel }}</p>
           </td>
         </tr>
       </tbody>
@@ -48,7 +48,7 @@
           <td
             v-if="secIdx === 0"
             :rowspan="channel.platforms.length"
-            class="px-4 py-3 text-center align-middle font-medium text-gray-900 dark:text-white"
+            class="px-4 py-3 text-center align-middle font-medium text-ui-text"
           >
             {{ channel.name }}
           </td>
@@ -57,7 +57,7 @@
           <td
             v-if="secIdx === 0"
             :rowspan="channel.platforms.length"
-            class="px-4 py-3 align-middle text-xs text-gray-500 dark:text-gray-400"
+            class="px-4 py-3 align-middle text-xs text-ui-muted"
           >
             <template v-if="channel.description">{{ channel.description }}</template>
             <span v-else class="text-gray-400">-</span>
@@ -139,7 +139,7 @@
                 class="flex flex-wrap items-center gap-1.5"
               >
                 <span
-                  class="channel-access-label inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-gray-500 dark:text-gray-400"
+                  class="channel-access-label inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-ui-muted"
                   data-access="public"
                   :title="t('availableChannels.publicTooltip')"
                 >
@@ -218,7 +218,7 @@
       </div>
       <div v-else-if="rows.length === 0" data-testid="mobile-empty" class="py-12 text-center">
         <Icon name="inbox" size="xl" class="mx-auto mb-3 h-12 w-12 text-gray-400" />
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ emptyLabel }}</p>
+        <p class="text-sm text-ui-muted">{{ emptyLabel }}</p>
       </div>
       <section
         v-else
@@ -227,10 +227,10 @@
         class="border-b-2 border-gray-200 px-4 py-4 last:border-b-0 dark:border-dark-600"
       >
         <header class="mb-3 min-w-0">
-          <h3 class="break-words text-sm font-semibold text-gray-900 dark:text-white">
+          <h3 class="break-words text-sm font-semibold text-ui-text">
             {{ channel.name }}
           </h3>
-          <p class="mt-1 break-words text-xs leading-5 text-gray-500 dark:text-gray-400">
+          <p class="mt-1 break-words text-xs leading-5 text-ui-muted">
             {{ channel.description || '-' }}
           </p>
         </header>
@@ -255,7 +255,7 @@
 
             <dl class="mt-3 space-y-3">
               <div class="min-w-0">
-                <dt class="mb-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                <dt class="mb-1.5 text-[11px] font-medium text-ui-muted">
                   {{ columns.groups }}
                 </dt>
                 <dd class="flex min-w-0 flex-col gap-2">
@@ -318,7 +318,7 @@
                     class="flex min-w-0 flex-wrap items-center gap-1.5"
                   >
                     <span
-                      class="channel-access-label inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-gray-500 dark:text-gray-400"
+                      class="channel-access-label inline-flex items-center gap-0.5 text-[10px] font-medium uppercase text-ui-muted"
                       data-access="public"
                       :title="t('availableChannels.publicTooltip')"
                     >
@@ -372,7 +372,7 @@
               </div>
 
               <div class="min-w-0">
-                <dt class="mb-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                <dt class="mb-1.5 text-[11px] font-medium text-ui-muted">
                   {{ columns.supportedModels }}
                 </dt>
                 <dd class="channel-model-rack flex min-w-0 flex-wrap gap-1">

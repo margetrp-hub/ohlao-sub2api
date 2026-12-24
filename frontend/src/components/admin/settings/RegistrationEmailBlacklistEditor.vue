@@ -2,19 +2,19 @@
   <div class="border-t border-gray-100 pt-4 dark:border-dark-700" data-testid="email-blacklist-editor">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div class="min-w-0">
-        <label class="font-medium text-gray-900 dark:text-white">
+        <label class="font-medium text-ui-text">
           {{ t('admin.settings.registration.emailBlacklist.title') }}
         </label>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mt-1 text-sm text-ui-muted">
           {{ t('admin.settings.registration.emailBlacklist.hint') }}
         </p>
         <p class="mt-2 text-sm" data-testid="email-blacklist-summary">
-          <span v-if="loading" class="text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</span>
+          <span v-if="loading" class="text-ui-muted">{{ t('common.loading') }}</span>
           <span v-else-if="loadError" class="text-red-600 dark:text-red-400">
             {{ t('admin.settings.registration.emailBlacklist.loadFailed') }}
             <button type="button" class="ml-2 underline" @click="load">{{ t('admin.settings.registration.emailBlacklist.retry') }}</button>
           </span>
-          <span v-else class="text-gray-700 dark:text-gray-300">
+          <span v-else class="text-ui-text-default">
             {{ t('admin.settings.registration.emailBlacklist.count', { count: formatCount(savedEmails.length) }) }}
           </span>
         </p>
@@ -51,7 +51,7 @@
     >
       <div class="space-y-5">
         <section>
-          <label class="text-sm font-medium text-gray-700 dark:text-gray-300" for="email-blacklist-bulk">
+          <label class="text-sm font-medium text-ui-text-default" for="email-blacklist-bulk">
             {{ t('admin.settings.registration.emailBlacklist.bulkLabel') }}
           </label>
           <textarea
@@ -73,7 +73,7 @@
               <Icon name="plus" size="sm" class="mr-1" />
               {{ t('admin.settings.registration.emailBlacklist.bulkAdd') }}
             </button>
-            <span v-if="addResult" class="text-sm text-gray-600 dark:text-gray-400" data-testid="email-blacklist-add-result">
+            <span v-if="addResult" class="text-sm text-ui-muted" data-testid="email-blacklist-add-result">
               {{
                 t('admin.settings.registration.emailBlacklist.addResult', {
                   added: formatCount(addResult.added),
@@ -98,7 +98,7 @@
 
         <section>
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            <div class="text-sm font-medium text-ui-text-default">
               {{ t('admin.settings.registration.emailBlacklist.listLabel', { count: formatCount(draft.length) }) }}
               <span
                 v-if="pendingAdded > 0 || pendingRemoved > 0"
@@ -133,21 +133,21 @@
             </div>
           </div>
 
-          <div class="mt-2 max-h-80 overflow-y-auto rounded-lg border border-gray-200 dark:border-dark-600">
-            <p v-if="draft.length === 0" class="p-4 text-sm text-gray-500 dark:text-gray-400">
+          <div class="mt-2 max-h-80 overflow-y-auto rounded-lg border border-ui-border">
+            <p v-if="draft.length === 0" class="p-4 text-sm text-ui-muted">
               {{ t('admin.settings.registration.emailBlacklist.empty') }}
             </p>
-            <p v-else-if="filtered.length === 0" class="p-4 text-sm text-gray-500 dark:text-gray-400">
+            <p v-else-if="filtered.length === 0" class="p-4 text-sm text-ui-muted">
               {{ t('admin.settings.registration.emailBlacklist.noMatch') }}
             </p>
-            <ul v-else class="divide-y divide-gray-100 dark:divide-dark-700">
+            <ul v-else class="divide-y divide-ui-border">
               <li
                 v-for="email in visible"
                 :key="email"
                 class="flex items-center justify-between gap-3 px-3 py-1.5"
                 data-testid="email-blacklist-row"
               >
-                <span class="min-w-0 truncate font-mono text-sm text-gray-800 dark:text-gray-200" :title="email">
+                <span class="min-w-0 truncate font-mono text-sm text-ui-text-default" :title="email">
                   {{ email }}
                   <span
                     v-if="!savedSet.has(email)"
@@ -168,7 +168,7 @@
               </li>
             </ul>
           </div>
-          <p v-if="filtered.length > VISIBLE_LIMIT" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p v-if="filtered.length > VISIBLE_LIMIT" class="mt-2 text-xs text-ui-muted">
             {{ t('admin.settings.registration.emailBlacklist.truncated', { limit: VISIBLE_LIMIT, total: formatCount(filtered.length) }) }}
           </p>
           <p v-if="draft.length > maxEntries" class="mt-2 text-sm text-red-600 dark:text-red-400" data-testid="email-blacklist-too-many">
@@ -219,7 +219,7 @@
       @close="closeDisableDialog"
     >
       <div class="space-y-3">
-        <p class="text-sm text-gray-600 dark:text-gray-400">
+        <p class="text-sm text-ui-muted">
           {{ t('admin.settings.registration.emailBlacklist.disableMessage', { count: formatCount(matchedUsers.length) }) }}
         </p>
         <ul
@@ -227,8 +227,8 @@
           data-testid="email-blacklist-matched-users"
         >
           <li v-for="user in matchedUsers" :key="user.id" class="flex items-center justify-between gap-3 px-3 py-1.5 text-sm">
-            <span class="min-w-0 truncate font-mono text-gray-800 dark:text-gray-200" :title="user.email">{{ user.email }}</span>
-            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+            <span class="min-w-0 truncate font-mono text-ui-text-default" :title="user.email">{{ user.email }}</span>
+            <span class="shrink-0 text-xs text-ui-muted">
               <template v-if="user.username">{{ user.username }} · </template>#{{ user.id }}
             </span>
           </li>

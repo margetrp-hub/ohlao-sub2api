@@ -23,7 +23,7 @@
                 />
               </h1>
             </template>
-            <div class="page-description flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400" :class="{ 'mt-1.5': !isHeaderDocked }">
+            <div class="page-description flex flex-wrap items-center gap-2 text-xs text-ui-muted" :class="{ 'mt-1.5': !isHeaderDocked }">
               <span class="relative flex h-2 w-2 shrink-0">
                 <span
                   class="relative inline-flex h-2 w-2 rounded-full"
@@ -125,7 +125,7 @@
             </button>
           </div>
 
-          <span class="mx-0.5 hidden h-5 w-px shrink-0 bg-gray-200 dark:bg-dark-700 sm:block" aria-hidden="true"></span>
+          <span class="mx-0.5 hidden h-5 w-px shrink-0 bg-ui-soft sm:block" aria-hidden="true"></span>
 
           <FilterMultiSelect
             v-model="filter.platforms"
@@ -158,7 +158,7 @@
             {{ t('channelMonitorV2.clearFilters') }}
           </button>
 
-          <span class="mx-0.5 hidden h-5 w-px shrink-0 bg-gray-200 dark:bg-dark-700 md:block" aria-hidden="true"></span>
+          <span class="mx-0.5 hidden h-5 w-px shrink-0 bg-ui-soft md:block" aria-hidden="true"></span>
 
           <Select
             v-model="matrixGroupBy"
@@ -346,7 +346,7 @@
                       <span :class="statusDot(row.health, row.metrics)" aria-hidden="true"></span>
                       <div class="min-w-0">
                         <span class="pearl-platform-pill">{{ row.platform }}</span>
-                        <strong class="mt-0.5 block truncate font-semibold text-gray-900 dark:text-white">
+                        <strong class="mt-0.5 block truncate font-semibold text-ui-text">
                           {{ row.model === '__other__' ? t('channelMonitorV2.otherModels') : row.model }}
                         </strong>
                       </div>
@@ -380,11 +380,11 @@
                 class="pearl-error-summary grid w-full grid-cols-[minmax(100px,200px)_1fr_auto_auto] items-center gap-3 text-left"
                 @click="toggleError(row.category)"
               >
-                <span class="flex min-w-0 items-center gap-1.5 truncate text-gray-700 dark:text-gray-200">
+                <span class="flex min-w-0 items-center gap-1.5 truncate text-ui-text-default">
                   <span class="truncate">{{ errorLabel(row.category) }}</span>
                   <span v-if="row.ignored" class="badge badge-gray shrink-0 !px-1.5 !py-0 text-[10px]">{{ t('channelMonitorV2.ignored') }}</span>
                 </span>
-                <span class="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700">
+                <span class="h-2 overflow-hidden rounded-full bg-ui-soft">
                   <i
                     class="block h-full rounded-full"
                     :class="row.ignored ? 'bg-gray-400 dark:bg-gray-500' : 'bg-gradient-to-r from-red-400 to-red-500'"
@@ -444,7 +444,7 @@
                   <td>
                     <strong
                       class="font-semibold"
-                      :class="row.is_self ? 'text-primary-700 dark:text-primary-300' : 'text-gray-900 dark:text-white'"
+                      :class="row.is_self ? 'text-primary-700 dark:text-primary-300' : 'text-ui-text'"
                     >
                       {{ row.display_label }}
                       <span

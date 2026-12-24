@@ -217,10 +217,10 @@ onMounted(loadAll)
   <div class="card">
     <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-dark-700">
       <div>
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 class="text-lg font-semibold text-ui-text">
           {{ t('admin.settings.features.studioGame.economyTitle') }}
         </h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mt-1 text-sm text-ui-muted">
           {{ t('admin.settings.features.studioGame.economyDescription') }}
         </p>
       </div>
@@ -235,10 +235,10 @@ onMounted(loadAll)
       <div class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
         <div class="mb-3 flex items-center justify-between">
           <div>
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+            <h3 class="text-sm font-semibold text-ui-text">
               {{ t('admin.settings.features.studioGame.pointsRewardTitle') }}
             </h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
+            <p class="text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.pointsRewardHint') }}
             </p>
           </div>
@@ -255,14 +255,14 @@ onMounted(loadAll)
 
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+            <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.checkInEnabled') }}
             </span>
             <Toggle v-model="pointsPolicy.check_in_enabled" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+            <label class="mb-1 block text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.checkInPoints') }}
             </label>
             <input
@@ -275,14 +275,14 @@ onMounted(loadAll)
           </div>
 
           <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+            <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.consumptionRewardEnabled') }}
             </span>
             <Toggle v-model="pointsPolicy.consumption_reward_enabled" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+            <label class="mb-1 block text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.consumptionPointsPerUsd') }}
             </label>
             <input
@@ -300,10 +300,10 @@ onMounted(loadAll)
       <div v-if="lotteryPolicy" class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+            <h3 class="text-sm font-semibold text-ui-text">
               {{ t('admin.settings.features.studioGame.lotteryTitle') }}
             </h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
+            <p class="text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.lotteryHint') }}
             </p>
           </div>
@@ -325,63 +325,63 @@ onMounted(loadAll)
 
         <div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+            <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.lotteryEnabled') }}
             </span>
             <Toggle v-model="lotteryPolicy.enabled" />
           </div>
 
           <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+            <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.lotteryAllowSubsite') }}
             </span>
             <Toggle v-model="lotteryPolicy.allow_subsite_users" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+            <label class="mb-1 block text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.lotteryCostPoints') }}
             </label>
             <input v-model.number="lotteryPolicy.cost_points" type="number" min="1" class="input w-full" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+            <label class="mb-1 block text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.lotteryFiveCostPoints') }}
             </label>
             <input v-model.number="lotteryPolicy.five_draw_cost_points" type="number" min="1" class="input w-full" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+            <label class="mb-1 block text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.lotteryDailyLimit') }}
             </label>
             <input v-model.number="lotteryPolicy.daily_limit" type="number" min="1" max="200" class="input w-full" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+            <label class="mb-1 block text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.lotteryDailyBudget') }}
             </label>
             <input v-model.number="lotteryPolicy.daily_budget_usd" type="number" min="0" step="1" class="input w-full" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+            <label class="mb-1 block text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.lotteryPityThreshold') }}
             </label>
             <input v-model.number="lotteryPolicy.pity_threshold" type="number" min="0" max="100" class="input w-full" />
           </div>
 
           <div v-if="drawsView" class="rounded-lg bg-gray-50 px-3 py-2 text-xs dark:bg-dark-800/60">
-            <div class="flex items-center justify-between text-gray-500 dark:text-gray-400">
+            <div class="flex items-center justify-between text-ui-muted">
               <span>{{ t('admin.settings.features.studioGame.todayBudgetUsed') }}</span>
               <span>{{ (drawsView.budget_usage_percent ?? 0).toFixed(1) }}%</span>
             </div>
-            <div class="mt-0.5 font-mono font-semibold text-gray-900 dark:text-white">
+            <div class="mt-0.5 font-mono font-semibold text-ui-text">
               ${{ drawsView.today_budget_usd.toFixed(2) }} / ${{ (drawsView.daily_budget_usd ?? lotteryPolicy.daily_budget_usd).toFixed(0) }} ({{ drawsView.today_draw_count }} 抽)
             </div>
-            <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
+            <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ui-soft">
               <div
                 class="h-full rounded-full transition-[color,background-color,border-color,transform,opacity]"
                 :class="(drawsView.budget_usage_percent ?? 0) >= 85 ? 'bg-red-500' : 'bg-emerald-500'"
@@ -397,25 +397,25 @@ onMounted(loadAll)
           class="mb-4 grid gap-2.5 rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs sm:grid-cols-4 dark:border-dark-700 dark:bg-dark-800/40"
         >
           <div>
-            <div class="text-gray-500 dark:text-gray-400">{{ t('admin.settings.features.studioGame.roiDraws7d') }}</div>
-            <div class="mt-0.5 font-mono text-sm font-semibold text-gray-900 dark:text-white">
+            <div class="text-ui-muted">{{ t('admin.settings.features.studioGame.roiDraws7d') }}</div>
+            <div class="mt-0.5 font-mono text-sm font-semibold text-ui-text">
               {{ drawsView.last_7d_draw_count ?? 0 }} / {{ drawsView.last_7d_active_users ?? 0 }} 人
             </div>
           </div>
           <div>
-            <div class="text-gray-500 dark:text-gray-400">{{ t('admin.settings.features.studioGame.roiReward7d') }}</div>
+            <div class="text-ui-muted">{{ t('admin.settings.features.studioGame.roiReward7d') }}</div>
             <div class="mt-0.5 font-mono text-sm font-semibold text-amber-600 dark:text-amber-400">
               ${{ (drawsView.last_7d_reward_usd ?? 0).toFixed(2) }}
             </div>
           </div>
           <div>
-            <div class="text-gray-500 dark:text-gray-400">{{ t('admin.settings.features.studioGame.roiSpend7d') }}</div>
+            <div class="text-ui-muted">{{ t('admin.settings.features.studioGame.roiSpend7d') }}</div>
             <div class="mt-0.5 font-mono text-sm font-semibold text-emerald-600 dark:text-emerald-400">
               ${{ (drawsView.last_7d_player_spend_usd ?? 0).toFixed(2) }}
             </div>
           </div>
           <div>
-            <div class="text-gray-500 dark:text-gray-400">{{ t('admin.settings.features.studioGame.roiMultiple7d') }}</div>
+            <div class="text-ui-muted">{{ t('admin.settings.features.studioGame.roiMultiple7d') }}</div>
             <div class="mt-0.5 font-mono text-sm font-semibold text-primary-600 dark:text-primary-400">
               {{ (drawsView.last_7d_roi_multiple ?? 0).toFixed(2) }}x
             </div>
@@ -424,7 +424,7 @@ onMounted(loadAll)
 
         <!-- Prize Pool Table -->
         <div class="mb-2 flex items-center justify-between">
-          <span class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+          <span class="text-xs font-semibold text-ui-text-default">
             {{ t('admin.settings.features.studioGame.prizePoolTitle') }}
           </span>
           <button type="button" class="btn btn-secondary btn-xs" @click="addPrizeRow">
@@ -514,7 +514,7 @@ onMounted(loadAll)
 
         <!-- Recent Lottery Draws Audit -->
         <div v-if="drawsView && drawsView.items.length" class="mt-4 border-t border-gray-100 pt-3 dark:border-dark-700">
-          <div class="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
+          <div class="mb-2 text-xs font-semibold text-ui-text-default">
             {{ t('admin.settings.features.studioGame.recentDrawsTitle') }}
           </div>
           <div class="max-h-44 overflow-y-auto text-xs">
@@ -524,7 +524,7 @@ onMounted(loadAll)
               class="flex items-center justify-between border-b border-gray-100 py-1.5 dark:border-dark-800"
             >
               <div>
-                <span class="font-medium text-gray-800 dark:text-gray-200">
+                <span class="font-medium text-ui-text-default">
                   {{ item.userEmail || `#${item.userId}` }}
                 </span>
                 <span class="ml-2 text-gray-500">{{ item.drawCount }} 抽 · -{{ item.costPoints }} 分</span>
@@ -554,10 +554,10 @@ onMounted(loadAll)
       <div v-if="lotteryPolicy" class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+            <h3 class="text-sm font-semibold text-ui-text">
               {{ t('admin.settings.features.studioGame.redeemTitle') }}
             </h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
+            <p class="text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.redeemHint') }}
             </p>
           </div>
@@ -584,14 +584,14 @@ onMounted(loadAll)
 
         <div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
-            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+            <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.redeemEnabled') }}
             </span>
             <Toggle v-model="lotteryPolicy.redeem_enabled" />
           </div>
 
           <div>
-            <label class="mb-1 block text-xs text-gray-500 dark:text-gray-400">
+            <label class="mb-1 block text-xs text-ui-muted">
               {{ t('admin.settings.features.studioGame.redeemDailyLimit') }}
             </label>
             <input v-model.number="lotteryPolicy.redeem_daily_limit" type="number" min="1" max="100" class="input w-full" />

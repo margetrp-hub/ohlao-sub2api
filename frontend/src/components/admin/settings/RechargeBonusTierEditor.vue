@@ -4,10 +4,10 @@
     <div class="border-b border-gray-100 px-4 py-3 dark:border-dark-700">
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+          <h2 class="text-base font-semibold text-ui-text">
             {{ t('admin.settings.payment.rechargeBonus.label') }}
           </h2>
-          <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+          <p class="mt-0.5 text-xs text-ui-muted">
             {{ t('admin.settings.payment.rechargeBonus.hint') }}
           </p>
         </div>
@@ -27,7 +27,7 @@
     <div class="space-y-4 p-4">
       <!-- 模式：整条阶梯共用 -->
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <span class="text-sm font-medium text-ui-text-default">
           {{ t('admin.settings.payment.rechargeBonus.modeLabel') }}
         </span>
         <div
@@ -51,7 +51,7 @@
             {{ option.label }}
           </button>
         </div>
-        <span class="text-xs text-gray-400 dark:text-gray-500">
+        <span class="text-xs text-ui-faint">
           {{ currentMode === 'discount'
             ? t('admin.settings.payment.rechargeBonus.modeDiscountHint')
             : t('admin.settings.payment.rechargeBonus.modeBonusHint') }}
@@ -65,7 +65,7 @@
       >
         {{ t('admin.settings.payment.rechargeBonus.empty') }}
       </div>
-      <div v-else class="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-600">
+      <div v-else class="overflow-hidden rounded-xl border border-ui-border">
         <div
           class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-3 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500 dark:bg-dark-800 dark:text-gray-400"
         >
@@ -77,7 +77,7 @@
           </span>
           <span></span>
         </div>
-        <div class="divide-y divide-gray-100 dark:divide-dark-700">
+        <div class="divide-y divide-ui-border">
           <div
             v-for="(tier, index) in tiers"
             :key="index"
@@ -129,7 +129,7 @@
             </p>
             <p
               v-else-if="rowIncomplete(index)"
-              class="col-span-3 -mt-1 text-xs text-gray-400 dark:text-gray-500"
+              class="col-span-3 -mt-1 text-xs text-ui-faint"
               data-testid="recharge-bonus-tier-incomplete"
             >
               {{ t('admin.settings.payment.rechargeBonus.incompleteRow') }}
@@ -141,10 +141,10 @@
       <!-- 区间预览：单行内联 -->
       <p
         v-if="intervals.length > 0"
-        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400"
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ui-muted"
         data-testid="recharge-bonus-tier-preview"
       >
-        <span class="font-medium text-gray-700 dark:text-gray-300">
+        <span class="font-medium text-ui-text-default">
           {{ t('admin.settings.payment.rechargeBonus.previewTitle') }}
         </span>
         <span

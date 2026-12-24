@@ -76,7 +76,7 @@
       <span
         v-if="status.eligible && totalResets > 0 && status.available_count === 0"
         data-testid="claude-reset-not-usable"
-        class="text-[10px] text-gray-500 dark:text-gray-400"
+        class="text-[10px] text-ui-muted"
       >
         {{ t('admin.accounts.claudeResetCredits.notUsableNow') }}
       </span>

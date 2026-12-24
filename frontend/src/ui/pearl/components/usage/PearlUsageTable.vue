@@ -43,25 +43,25 @@
             >
               {{ row.user.email }}
             </button>
-            <span v-else class="font-medium text-gray-900 dark:text-white">-</span>
+            <span v-else class="font-medium text-ui-text">-</span>
             <span v-if="row.user?.deleted_at" class="shrink-0 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">
               {{ t('admin.usage.userDeletedBadge') }}
             </span>
-            <span class="shrink-0 text-gray-500 dark:text-gray-400">#{{ row.user_id }}</span>
+            <span class="shrink-0 text-ui-muted">#{{ row.user_id }}</span>
           </div>
         </template>
 
         <template #cell-username="{ row }">
-          <span v-if="row.user?.username?.trim()" class="block max-w-[56px] truncate text-xs text-gray-900 dark:text-white" :title="row.user.username.trim()">{{ row.user.username.trim() }}</span>
-          <span v-else class="text-xs text-gray-400 dark:text-gray-500">-</span>
+          <span v-if="row.user?.username?.trim()" class="block max-w-[56px] truncate text-xs text-ui-text" :title="row.user.username.trim()">{{ row.user.username.trim() }}</span>
+          <span v-else class="text-xs text-ui-faint">-</span>
         </template>
 
         <template #cell-api_key="{ row }">
-          <span class="block max-w-[66px] truncate text-xs text-gray-900 dark:text-white" :title="row.api_key?.name || '-'">{{ row.api_key?.name || '-' }}</span>
+          <span class="block max-w-[66px] truncate text-xs text-ui-text" :title="row.api_key?.name || '-'">{{ row.api_key?.name || '-' }}</span>
         </template>
 
         <template #cell-account="{ row }">
-          <span class="block max-w-[66px] truncate text-xs text-gray-900 dark:text-white" :title="row.account?.name || '-'">{{ row.account?.name || '-' }}</span>
+          <span class="block max-w-[66px] truncate text-xs text-ui-text" :title="row.account?.name || '-'">{{ row.account?.name || '-' }}</span>
         </template>
 
         <template #cell-model="{ row }">
@@ -69,28 +69,28 @@
             <div v-if="row.model_mapping_chain && row.model_mapping_chain.includes('→')" class="space-y-0.5">
               <div v-for="(step, i) in row.model_mapping_chain.split('→')" :key="i"
                    class="break-all"
-                   :class="i === 0 ? 'font-medium text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'"
+                   :class="i === 0 ? 'font-medium text-ui-text' : 'text-ui-muted'"
                    :style="i > 0 ? `padding-left: ${i * 0.75}rem` : ''">
                 <span v-if="i > 0" class="mr-0.5">↳</span>{{ step }}
               </div>
             </div>
             <div v-else-if="row.upstream_model && row.upstream_model !== row.model" class="space-y-0.5">
-              <div class="break-all font-medium text-gray-900 dark:text-white">
+              <div class="break-all font-medium text-ui-text">
                 {{ row.model }}
               </div>
-              <div class="break-all text-gray-500 dark:text-gray-400">
+              <div class="break-all text-ui-muted">
                 <span class="mr-0.5">↳</span>{{ row.upstream_model }}
               </div>
             </div>
             <div v-else-if="row.response_model && row.response_model !== row.model" class="space-y-0.5">
-              <div class="break-all font-medium text-gray-900 dark:text-white">
+              <div class="break-all font-medium text-ui-text">
                 {{ row.model }}
               </div>
-              <div class="break-all text-gray-500 dark:text-gray-400" :title="t('usage.responseModel')">
+              <div class="break-all text-ui-muted" :title="t('usage.responseModel')">
                 <span class="mr-0.5">↳</span>{{ row.response_model }}
               </div>
             </div>
-            <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.model }}</span>
+            <span v-else class="font-medium text-ui-text">{{ row.model }}</span>
             <div
               v-if="row.upstream_model_mismatch === true && row.upstream_response_model"
               class="break-all pl-3 text-[11px]"
@@ -112,26 +112,26 @@
 
         <template #cell-reasoning_effort="{ row }">
           <div v-if="showAdminRouting && hasReasoningEffortMapping(row)" data-testid="reasoning-effort-cell" class="space-y-0.5 text-xs">
-            <div class="font-medium text-gray-900 dark:text-white">
+            <div class="font-medium text-ui-text">
               {{ formatReasoningEffort(row.reasoning_effort) }}
             </div>
-            <div class="text-gray-500 dark:text-gray-400">
+            <div class="text-ui-muted">
               <span class="mr-0.5">↳</span>{{ formatReasoningEffort(row.upstream_reasoning_effort) }}
             </div>
           </div>
-          <span v-else data-testid="reasoning-effort-cell" class="text-sm text-gray-900 dark:text-white">
+          <span v-else data-testid="reasoning-effort-cell" class="text-sm text-ui-text">
             {{ formatReasoningEffort(row.reasoning_effort) }}
           </span>
         </template>
 
         <template #cell-endpoint="{ row }">
           <div class="max-w-[90px] space-y-0.5 text-xs">
-            <div class="truncate text-gray-700 dark:text-gray-300" :title="`${t('usage.inbound')}: ${row.inbound_endpoint?.trim() || '-'}`">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
+            <div class="truncate text-ui-text-default" :title="`${t('usage.inbound')}: ${row.inbound_endpoint?.trim() || '-'}`">
+              <span class="font-medium text-ui-muted">{{ t('usage.inbound') }}:</span>
               <span class="ml-0.5">{{ row.inbound_endpoint?.trim() || '-' }}</span>
             </div>
-            <div v-if="showUpstreamEndpoint" class="truncate text-gray-700 dark:text-gray-300" :title="`${t('usage.upstream')}: ${row.upstream_endpoint?.trim() || '-'}`">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.upstream') }}:</span>
+            <div v-if="showUpstreamEndpoint" class="truncate text-ui-text-default" :title="`${t('usage.upstream')}: ${row.upstream_endpoint?.trim() || '-'}`">
+              <span class="font-medium text-ui-muted">{{ t('usage.upstream') }}:</span>
               <span class="ml-0.5">{{ row.upstream_endpoint?.trim() || '-' }}</span>
             </div>
           </div>
@@ -168,7 +168,7 @@
             <svg class="h-4 w-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
-            <span class="font-medium text-gray-900 dark:text-white">{{ row.image_count }}{{ t('usage.imageUnit') }}</span>
+            <span class="font-medium text-ui-text">{{ row.image_count }}{{ t('usage.imageUnit') }}</span>
             <span class="text-gray-400">({{ formatImageBillingSize(row, t) }})</span>
           </div>
           <!-- Token 请求 -->
@@ -177,11 +177,11 @@
               <div class="flex items-center gap-1.5">
                 <div class="inline-flex items-center gap-1">
                   <Icon name="arrowDown" size="sm" class="usage-token-input-icon h-3.5 w-3.5 text-emerald-500" />
-                  <span class="font-medium text-gray-900 dark:text-white">{{ row.input_tokens?.toLocaleString() || 0 }}</span>
+                  <span class="font-medium text-ui-text">{{ row.input_tokens?.toLocaleString() || 0 }}</span>
                 </div>
                 <div class="inline-flex items-center gap-1">
                   <Icon name="arrowUp" size="sm" class="usage-token-output-icon h-3.5 w-3.5 text-violet-500" />
-                  <span class="font-medium text-gray-900 dark:text-white">{{ row.output_tokens?.toLocaleString() || 0 }}</span>
+                  <span class="font-medium text-ui-text">{{ row.output_tokens?.toLocaleString() || 0 }}</span>
                 </div>
               </div>
               <div class="usage-token-cache-line">
@@ -312,14 +312,14 @@
             ></span>
             <div class="grid grid-cols-[max-content_max-content] items-baseline gap-x-1.5 gap-y-0.5 text-[11.5px]">
               <template v-if="hasFirstTokenMetric(row)">
-                <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstToken') }}</span>
+                <span class="text-ui-faint">{{ t('usage.latencyFirstToken') }}</span>
                 <span v-if="row.first_token_ms != null" class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_token_ms)]">{{ formatDuration(row.first_token_ms) }}</span>
-                <span v-else class="text-gray-400 dark:text-gray-500">-</span>
+                <span v-else class="text-ui-faint">-</span>
               </template>
-              <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyDuration') }}</span>
+              <span class="text-ui-faint">{{ t('usage.latencyDuration') }}</span>
               <span class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[durationSeverity(row.duration_ms ?? 0)]">{{ formatDuration(row.duration_ms) }}</span>
-              <span class="text-gray-400 dark:text-gray-500">{{ t('usage.outputTps') }}</span>
-              <span data-testid="output-tps" class="font-medium tabular-nums text-gray-700 dark:text-gray-300">{{ formatUsageOutputRate(row) }}</span>
+              <span class="text-ui-faint">{{ t('usage.outputTps') }}</span>
+              <span data-testid="output-tps" class="font-medium tabular-nums text-ui-text-default">{{ formatUsageOutputRate(row) }}</span>
             </div>
             <UsageMetricPopover :title="t('usage.latencyDuration') + ' / ' + t('usage.outputTps')" :label="'查看响应表现详情 · ' + row.model">
               <dl><div v-if="hasFirstTokenMetric(row)"><dt>{{ t('usage.latencyFirstToken') }}</dt><dd>{{ exactDuration(row.first_token_ms) }}</dd></div><div><dt>{{ t('usage.latencyDuration') }}</dt><dd>{{ exactDuration(row.duration_ms) }}</dd></div><div><dt>{{ t('admin.usage.outputTokens') }}</dt><dd>{{ row.output_tokens?.toLocaleString() ?? '—' }} Token</dd></div><div><dt>{{ t('usage.outputTps') }}</dt><dd>{{ formatUsageOutputRate(row) }}</dd></div></dl>
@@ -328,12 +328,12 @@
         </template>
 
         <template #cell-created_at="{ value }">
-          <span class="text-[11.5px] text-gray-600 dark:text-gray-400">{{ formatDateTime(value) }}</span>
+          <span class="text-[11.5px] text-ui-muted">{{ formatDateTime(value) }}</span>
         </template>
 
         <template #cell-request_id="{ row }">
           <div v-if="row.request_id" class="flex max-w-[160px] items-center gap-1.5">
-            <span class="truncate font-mono text-xs text-gray-500 dark:text-gray-400" :title="row.request_id">
+            <span class="truncate font-mono text-xs text-ui-muted" :title="row.request_id">
               {{ row.request_id }}
             </span>
             <button
@@ -346,12 +346,12 @@
               <Icon :name="copiedRequestId === row.request_id ? 'check' : 'copy'" size="sm" class="h-3.5 w-3.5" />
             </button>
           </div>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="text-sm text-ui-faint">-</span>
         </template>
 
         <template #cell-upstream_request_id="{ row }">
           <div v-if="row.upstream_request_id" class="flex max-w-[160px] items-center gap-1.5">
-            <span class="truncate font-mono text-xs text-gray-500 dark:text-gray-400" :title="row.upstream_request_id">
+            <span class="truncate font-mono text-xs text-ui-muted" :title="row.upstream_request_id">
               {{ row.upstream_request_id }}
             </span>
             <button
@@ -364,20 +364,20 @@
               <Icon :name="copiedRequestId === row.upstream_request_id ? 'check' : 'copy'" size="sm" class="h-3.5 w-3.5" />
             </button>
           </div>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="text-sm text-ui-faint">-</span>
         </template>
 
         <template #cell-user_agent="{ row }">
-          <span v-if="row.user_agent" class="text-sm text-gray-600 dark:text-gray-400 block max-w-[320px] truncate" :title="row.user_agent">{{ formatUserAgent(row.user_agent) }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-if="row.user_agent" class="text-sm text-ui-muted block max-w-[320px] truncate" :title="row.user_agent">{{ formatUserAgent(row.user_agent) }}</span>
+          <span v-else class="text-sm text-ui-faint">-</span>
         </template>
 
         <template #cell-ip_address="{ row }">
           <div v-if="row.ip_address" class="whitespace-nowrap">
-            <span class="font-mono text-[11.5px] text-gray-600 dark:text-gray-400">{{ row.ip_address }}</span>
+            <span class="font-mono text-[11.5px] text-ui-muted">{{ row.ip_address }}</span>
             <IpGeoCell :ip="row.ip_address" />
           </div>
-          <span v-else class="text-xs text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="text-xs text-ui-faint">-</span>
         </template>
 
         <template #empty><EmptyState :message="t('usage.noRecords')" /></template>

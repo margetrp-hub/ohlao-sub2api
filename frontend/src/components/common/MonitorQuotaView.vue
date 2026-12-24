@@ -27,7 +27,7 @@
       <span
         v-for="b in balanceRows"
         :key="b.currency"
-        :class="['font-medium', b.balance <= 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-300']"
+        :class="['font-medium', b.balance <= 0 ? 'text-red-600 dark:text-red-400' : 'text-ui-text-default']"
       >
         {{ b.balance.toFixed(2) }} {{ b.currency }}
       </span>

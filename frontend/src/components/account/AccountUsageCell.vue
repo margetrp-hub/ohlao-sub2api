@@ -11,20 +11,20 @@
       <div v-if="loading && !usageInfo" class="space-y-1.5">
         <!-- OAuth: 3 rows, Setup Token: 1 row -->
         <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
+          <div class="h-1.5 w-8 animate-pulse rounded-full bg-ui-soft"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
         </div>
         <template v-if="account.type === 'oauth'">
           <div class="flex items-center gap-1">
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+            <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
+            <div class="h-1.5 w-8 animate-pulse rounded-full bg-ui-soft"></div>
+            <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
           </div>
           <div class="flex items-center gap-1">
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+            <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
+            <div class="h-1.5 w-8 animate-pulse rounded-full bg-ui-soft"></div>
+            <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
           </div>
         </template>
       </div>
@@ -95,7 +95,7 @@
         <template v-if="usageInfo" #pre-actions>
           <span
             v-if="usageInfo.source === 'passive'"
-            class="text-[9px] text-gray-400 dark:text-gray-500 italic"
+            class="text-[9px] text-ui-faint italic"
           >
             {{ t('admin.accounts.usageWindow.passiveSampled') }}
           </span>
@@ -158,7 +158,7 @@
           :show-now-when-idle="true"
           color="emerald"
         />
-        <div v-if="hasOpenAIQuotaObservation" class="text-[10px] text-gray-500 dark:text-gray-400">
+        <div v-if="hasOpenAIQuotaObservation" class="text-[10px] text-ui-muted">
           {{ t('admin.accounts.usageWindow.quotaObservedAt') }}
           <time v-if="usageInfo?.updated_at" :datetime="usageInfo.updated_at">
             {{ formatDateTime(usageInfo.updated_at) }}
@@ -203,14 +203,14 @@
       </div>
       <div v-else-if="loading" class="space-y-1.5">
         <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
+          <div class="h-1.5 w-8 animate-pulse rounded-full bg-ui-soft"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
         </div>
         <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
+          <div class="h-1.5 w-8 animate-pulse rounded-full bg-ui-soft"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
         </div>
       </div>
       <div v-else>
@@ -227,7 +227,7 @@
 
     <!-- Antigravity OAuth accounts: fetch usage from API -->
     <template v-else-if="account.platform === 'antigravity' && account.type === 'oauth'">
-      <div v-if="todayStats" class="mb-1 text-[11.5px] leading-4 text-gray-500 dark:text-gray-400">
+      <div v-if="todayStats" class="mb-1 text-[11.5px] leading-4 text-ui-muted">
         {{ formatKeyRequests }} req · {{ formatKeyTokens }} ·
         <span class="whitespace-nowrap" :title="t('usage.accountBilled')">{{ t('usage.accountCostShort') }} ${{ formatKeyCost }}</span>
         <span v-if="todayStats.user_cost != null" class="whitespace-nowrap" :title="t('usage.userBilled')"> · {{ t('usage.userSpendShort') }} ${{ formatKeyUserCost }}</span>
@@ -309,9 +309,9 @@
       <!-- Loading state -->
       <div v-else-if="loading" class="space-y-1.5">
         <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
+          <div class="h-1.5 w-8 animate-pulse rounded-full bg-ui-soft"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
         </div>
       </div>
 
@@ -332,7 +332,7 @@
           :color="bar.color"
         />
 
-        <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+        <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-ui-muted">
           💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
         </div>
       </div>
@@ -379,11 +379,11 @@
           color="amber"
         />
 
-        <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+        <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-ui-muted">
           💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
         </div>
       </div>
-      <div v-else-if="aiCreditsDisplay" class="text-[10px] text-gray-500 dark:text-gray-400">
+      <div v-else-if="aiCreditsDisplay" class="text-[10px] text-ui-muted">
         💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
       </div>
       <div v-else class="text-xs text-gray-400">-</div>
@@ -424,9 +424,9 @@
     <template v-else-if="account.platform === 'grok' && account.type === 'oauth'">
       <div v-if="loading" class="space-y-1.5">
         <div class="flex items-center gap-1">
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
+          <div class="h-1.5 w-8 animate-pulse rounded-full bg-ui-soft"></div>
+          <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
         </div>
       </div>
       <div v-else-if="error" class="text-xs text-red-500">
@@ -454,7 +454,7 @@
             :show-now-when-idle="true"
             color="emerald"
           />
-          <div v-else-if="grokQuotaUnknown" class="text-[10px] text-gray-500 dark:text-gray-400">
+          <div v-else-if="grokQuotaUnknown" class="text-[10px] text-ui-muted">
             {{ grokQuotaUnknownLabel }}
           </div>
         </template>
@@ -479,7 +479,7 @@
           />
           <div
             v-if="grokPrepaidMoneyLine"
-            class="flex flex-wrap items-center gap-1 text-[10px] text-gray-500 dark:text-gray-400"
+            class="flex flex-wrap items-center gap-1 text-[10px] text-ui-muted"
           >
             <span
               v-if="grokPrepaidMoneyLine.showPrepaid"
@@ -496,7 +496,7 @@
               {{ grokPrepaidMoneyLine.used }}/{{ grokPrepaidMoneyLine.limit }}
             </span>
           </div>
-          <div v-if="grokQuotaUnknown" class="text-[10px] text-gray-500 dark:text-gray-400">
+          <div v-if="grokQuotaUnknown" class="text-[10px] text-ui-muted">
             {{ grokQuotaUnknownLabel }}
           </div>
         </template>
@@ -600,7 +600,7 @@
           v-if="showGeminiTodayStats && todayStats"
           class="mb-0.5 flex items-center"
         >
-          <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[11.5px] leading-4 text-gray-500 dark:text-gray-400">
+          <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[11.5px] leading-4 text-ui-muted">
             <span class="rounded bg-gray-100/80 px-1.5 py-0.5 dark:bg-gray-800">
               {{ formatKeyRequests }} req
             </span>
@@ -623,9 +623,9 @@
           v-else-if="showGeminiTodayStats && todayStatsLoading"
           class="mb-0.5 flex items-center gap-1"
         >
-          <div class="h-3 w-10 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-8 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-          <div class="h-3 w-12 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+          <div class="h-3 w-10 animate-pulse rounded bg-ui-soft"></div>
+          <div class="h-3 w-8 animate-pulse rounded bg-ui-soft"></div>
+          <div class="h-3 w-12 animate-pulse rounded bg-ui-soft"></div>
         </div>
         <!-- Vertex 设置了配额上限：显示配额进度条 -->
         <template v-if="isGeminiVertex">
@@ -652,9 +652,9 @@
         </template>
         <div v-if="loading && !usageInfo" class="space-y-1">
           <div class="flex items-center gap-1">
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-1.5 w-8 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></div>
-            <div class="h-3 w-[32px] animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+            <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
+            <div class="h-1.5 w-8 animate-pulse rounded-full bg-ui-soft"></div>
+            <div class="h-3 w-[32px] animate-pulse rounded bg-ui-soft"></div>
           </div>
         </div>
         <div v-else-if="error" class="text-xs text-red-500">
@@ -671,7 +671,7 @@
             :window-stats="bar.windowStats"
             :color="bar.color"
           />
-          <p class="mt-1 text-[9px] leading-tight text-gray-400 dark:text-gray-500 italic">
+          <p class="mt-1 text-[9px] leading-tight text-ui-faint italic">
             * {{ t('admin.accounts.gemini.quotaPolicy.simulatedNote') || 'Simulated quota' }}
           </p>
         </div>
@@ -714,7 +714,7 @@
         v-if="todayStats"
         class="mb-0.5 flex items-center"
       >
-        <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[9px] text-gray-500 dark:text-gray-400">
+        <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[9px] text-ui-muted">
           <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
             {{ formatKeyRequests }} req
           </span>
@@ -738,9 +738,9 @@
         v-else-if="todayStatsLoading"
         class="mb-0.5 flex items-center gap-1"
       >
-        <div class="h-3 w-10 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        <div class="h-3 w-8 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-        <div class="h-3 w-12 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+        <div class="h-3 w-10 animate-pulse rounded bg-ui-soft"></div>
+        <div class="h-3 w-8 animate-pulse rounded bg-ui-soft"></div>
+        <div class="h-3 w-12 animate-pulse rounded bg-ui-soft"></div>
       </div>
 
       <!-- API Key accounts with quota limits: show progress bars -->

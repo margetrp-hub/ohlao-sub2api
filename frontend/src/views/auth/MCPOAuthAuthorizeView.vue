@@ -4,50 +4,50 @@
       <div class="mb-6 flex items-start gap-3">
         <div class="rounded-xl bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"><Icon name="mcp" size="lg" /></div>
         <div>
-          <h1 id="mcp-consent-title" class="text-xl font-semibold text-gray-900 dark:text-white">{{ t('mcp.consentTitle') }}</h1>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ t('mcp.consentDescription') }}</p>
+          <h1 id="mcp-consent-title" class="text-xl font-semibold text-ui-text">{{ t('mcp.consentTitle') }}</h1>
+          <p class="mt-1 text-sm text-ui-muted">{{ t('mcp.consentDescription') }}</p>
         </div>
       </div>
-      <p v-if="loading" role="status" class="py-8 text-center text-sm text-gray-500 dark:text-gray-400">{{ t('mcp.consentLoading') }}</p>
+      <p v-if="loading" role="status" class="py-8 text-center text-sm text-ui-muted">{{ t('mcp.consentLoading') }}</p>
       <div v-else-if="previewError" class="space-y-4">
         <p role="alert" class="text-sm text-red-600 dark:text-red-400">{{ previewError }}</p>
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('mcp.consentRetryHint') }}</p>
+        <p class="text-sm text-ui-muted">{{ t('mcp.consentRetryHint') }}</p>
         <RouterLink to="/settings/mcp" class="btn btn-secondary">{{ t('mcp.backToConnections') }}</RouterLink>
       </div>
       <form v-else-if="consent" class="space-y-6" @submit.prevent="decide(true)">
         <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-900">
           <dl class="space-y-4 text-sm">
             <div>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('mcp.applicationName') }}</dt>
-              <dd data-testid="client-name" class="mt-1 break-all text-lg font-semibold text-gray-900 dark:text-white">{{ consent.client_name }}</dd>
+              <dt class="text-ui-muted">{{ t('mcp.applicationName') }}</dt>
+              <dd data-testid="client-name" class="mt-1 break-all text-lg font-semibold text-ui-text">{{ consent.client_name }}</dd>
             </div>
             <div>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('mcp.clientId') }}</dt>
-              <dd class="mt-1 truncate font-mono text-xs text-gray-700 dark:text-gray-200" :title="consent.client_id">{{ consent.client_id }}</dd>
+              <dt class="text-ui-muted">{{ t('mcp.clientId') }}</dt>
+              <dd class="mt-1 truncate font-mono text-xs text-ui-text-default" :title="consent.client_id">{{ consent.client_id }}</dd>
             </div>
             <div>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('mcp.returnAddress') }}</dt>
-              <dd data-testid="redirect-origin" class="mt-1 break-all font-semibold text-gray-900 dark:text-white">{{ redirectOrigin }}</dd>
-              <dd data-testid="redirect-uri" class="mt-1 break-all font-mono text-xs text-gray-600 dark:text-gray-300">{{ consent.redirect_uri }}</dd>
+              <dt class="text-ui-muted">{{ t('mcp.returnAddress') }}</dt>
+              <dd data-testid="redirect-origin" class="mt-1 break-all font-semibold text-ui-text">{{ redirectOrigin }}</dd>
+              <dd data-testid="redirect-uri" class="mt-1 break-all font-mono text-xs text-ui-text-default">{{ consent.redirect_uri }}</dd>
             </div>
             <div>
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('mcp.requestedAccess') }}</dt>
-              <dd class="mt-1 text-gray-700 dark:text-gray-200">{{ t('mcp.requestedAccessDescription') }}</dd>
-              <dd class="mt-1 break-all font-mono text-xs text-gray-600 dark:text-gray-300">{{ consent.resource }}</dd>
+              <dt class="text-ui-muted">{{ t('mcp.requestedAccess') }}</dt>
+              <dd class="mt-1 text-ui-text-default">{{ t('mcp.requestedAccessDescription') }}</dd>
+              <dd class="mt-1 break-all font-mono text-xs text-ui-text-default">{{ consent.resource }}</dd>
             </div>
           </dl>
           <p class="mt-4 border-t border-gray-200 pt-4 text-sm text-amber-800 dark:border-dark-700 dark:text-amber-300">{{ t('mcp.untrustedApplicationHint') }}</p>
         </div>
-        <p v-if="authStore.user?.email" class="break-all text-sm text-gray-600 dark:text-gray-300">{{ t('mcp.signedInAs', { email: authStore.user.email }) }}</p>
+        <p v-if="authStore.user?.email" class="break-all text-sm text-ui-text-default">{{ t('mcp.signedInAs', { email: authStore.user.email }) }}</p>
         <div>
           <label for="mcp-consent-scope" class="input-label">{{ t('mcp.scope') }}</label>
           <Select id="mcp-consent-scope" :model-value="scope" :options="scopeOptions" :disabled="submitting" aria-describedby="mcp-scope-hint" @update:model-value="setScope" />
-          <p id="mcp-scope-hint" class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ scope === 'admin' ? t('mcp.adminScopeHint') : t('mcp.userScopeHint') }}</p>
+          <p id="mcp-scope-hint" class="mt-2 text-xs text-ui-muted">{{ scope === 'admin' ? t('mcp.adminScopeHint') : t('mcp.userScopeHint') }}</p>
         </div>
         <div>
           <label for="mcp-consent-permissions" class="input-label">{{ t('mcp.permissions') }}</label>
           <Select id="mcp-consent-permissions" :model-value="readOnly" :options="permissionOptions" :disabled="submitting" aria-describedby="mcp-permissions-hint" @update:model-value="setReadOnly" />
-          <p id="mcp-permissions-hint" class="mt-2 text-xs" :class="readOnly ? 'text-gray-500 dark:text-gray-400' : 'text-amber-700 dark:text-amber-400'">{{ readOnly ? t('mcp.readOnlyHint') : t('mcp.readWriteHint') }}</p>
+          <p id="mcp-permissions-hint" class="mt-2 text-xs" :class="readOnly ? 'text-ui-muted' : 'text-amber-700 dark:text-amber-400'">{{ readOnly ? t('mcp.readOnlyHint') : t('mcp.readWriteHint') }}</p>
           <p v-if="scope === 'admin' && !readOnly" data-testid="admin-write-hint" class="mt-1 text-xs text-amber-700 dark:text-amber-400">{{ t('mcp.adminWriteHint') }}</p>
         </div>
         <p v-if="submitError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ submitError }}</p>

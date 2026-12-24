@@ -6,11 +6,11 @@
       <div>
         <div class="flex items-center gap-2">
           <Icon name="shield" size="md" class="text-primary-500" />
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+          <h2 class="text-lg font-semibold text-ui-text">
             入站 IP 访问控制与白名单申请
           </h2>
         </div>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mt-1 text-sm text-ui-muted">
           全站入口统一黑白名单拦截（覆盖橙云与灰云直连域）、无效 API Key 滥用热调节、用户实充自动审批白名单与 Cloudflare 双向同步。
         </p>
       </div>
@@ -49,7 +49,7 @@
         >
           <div>
             <div class="flex items-center gap-2">
-              <span class="font-medium text-gray-900 dark:text-white">启用全站入站 IP 黑白名单控制</span>
+              <span class="font-medium text-ui-text">启用全站入站 IP 黑白名单控制</span>
               <span
                 v-if="currentClientIp"
                 class="rounded bg-gray-200/80 px-2 py-0.5 font-mono text-xs text-gray-700 dark:bg-dark-700 dark:text-gray-300"
@@ -57,7 +57,7 @@
                 当前IP: {{ currentClientIp }}
               </span>
             </div>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p class="mt-1 text-xs text-ui-muted">
               白名单优先级高于黑名单且豁免公开接口 IP 限流；无效 API Key 拦截与账号鉴权始终严格执行，禁止封禁回环/内网/Cloudflare 回源段。
             </p>
           </div>
@@ -80,10 +80,10 @@
           <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
             <div class="mb-3 flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+                <h3 class="text-sm font-semibold text-ui-text">
                   管理员可信 IP / CIDR 白名单（{{ form.trusted_ips.length }}）
                 </h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
+                <p class="text-xs text-ui-muted">
                   适合自家 VPS、拨号探针与管理出口；支持单个 IP 或 CIDR（如 203.0.113.0/24）。
                 </p>
               </div>
@@ -132,10 +132,10 @@
           <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
             <div class="mb-3 flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+                <h3 class="text-sm font-semibold text-ui-text">
                   全域名封禁 IP / CIDR 黑名单（{{ form.blocked_ips.length }}）
                 </h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
+                <p class="text-xs text-ui-muted">
                   保存后在橙云与灰云域入口均返回 403；若开启 Cloudflare 同步会自动推送边缘封禁。
                 </p>
               </div>
@@ -186,7 +186,7 @@
                       CF已同步
                     </span>
                   </div>
-                  <p v-if="item.note" class="mt-0.5 truncate text-gray-500 dark:text-gray-400">
+                  <p v-if="item.note" class="mt-0.5 truncate text-ui-muted">
                     {{ item.note }}
                   </p>
                 </div>
@@ -206,10 +206,10 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+              <h3 class="text-sm font-semibold text-ui-text">
                 无效 API Key 滥用拦截（实时热生效）
               </h3>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
+              <p class="text-xs text-ui-muted">
                 网关查库前按来源 IP 自动临时封禁 429，不接受白名单豁免。当前实时统计：已拦截
                 <strong class="font-mono">{{ abuseHealth.rejected }}</strong> 次 / 触发封禁
                 <strong class="font-mono">{{ abuseHealth.blocks }}</strong> 次 / 追踪桶
@@ -223,7 +223,7 @@
             class="mt-4 grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 dark:border-dark-700 sm:grid-cols-3"
           >
             <div>
-              <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+              <label class="mb-1 block text-xs font-medium text-ui-text-default">
                 触发阈值（次，10~10000）
               </label>
               <input
@@ -235,7 +235,7 @@
               />
             </div>
             <div>
-              <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+              <label class="mb-1 block text-xs font-medium text-ui-text-default">
                 统计窗口（秒，1~3600）
               </label>
               <input
@@ -247,7 +247,7 @@
               />
             </div>
             <div>
-              <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+              <label class="mb-1 block text-xs font-medium text-ui-text-default">
                 封禁时长（秒，1~3600）
               </label>
               <input
@@ -267,10 +267,10 @@
           <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+                <h3 class="text-sm font-semibold text-ui-text">
                   用户自助白名单申请（左侧菜单）
                 </h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
+                <p class="text-xs text-ui-muted">
                   按用户累计真实充值额度自动计算可秒批数量（如充 100 批 1 个）。
                 </p>
               </div>
@@ -279,7 +279,7 @@
             <div class="mt-4 space-y-3 border-t border-gray-100 pt-3 dark:border-dark-700">
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label class="mb-1 block text-xs font-medium text-ui-text-default">
                     每充多少批 1 个 IP（0=全人工审）
                   </label>
                   <input
@@ -292,7 +292,7 @@
                   />
                 </div>
                 <div>
-                  <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label class="mb-1 block text-xs font-medium text-ui-text-default">
                     单用户上限（1~50 个）
                   </label>
                   <input
@@ -305,13 +305,13 @@
                 </div>
               </div>
               <div class="flex items-center justify-between pt-1">
-                <span class="text-xs text-gray-700 dark:text-gray-300">
+                <span class="text-xs text-ui-text-default">
                   超出自动配额时允许提交人工审核
                 </span>
                 <Toggle v-model="form.self_service.allow_manual_review" />
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-xs text-gray-700 dark:text-gray-300">
+                <span class="text-xs text-ui-text-default">
                   将已批准白名单同步写入 Cloudflare Allowlist
                 </span>
                 <Toggle v-model="form.self_service.sync_whitelist_to_cloudflare" />
@@ -323,10 +323,10 @@
           <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+                <h3 class="text-sm font-semibold text-ui-text">
                   Cloudflare IP Access Rules 自动同步
                 </h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
+                <p class="text-xs text-ui-muted">
                   封禁/加白及审批通过后自动调用 Cloudflare API，橙云边缘即时生效。
                 </p>
               </div>
@@ -342,7 +342,7 @@
 
             <div class="mt-4 space-y-3 border-t border-gray-100 pt-3 dark:border-dark-700">
               <div>
-                <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+                <label class="mb-1 block text-xs font-medium text-ui-text-default">
                   Cloudflare Zone ID（32 位十六进制）
                 </label>
                 <input
@@ -354,7 +354,7 @@
               </div>
               <div>
                 <div class="mb-1 flex items-center justify-between">
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label class="text-xs font-medium text-ui-text-default">
                     Cloudflare API Token（需 Firewall Access Rules 读写）
                   </label>
                   <button
@@ -421,10 +421,10 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
           <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+              <h3 class="text-sm font-semibold text-ui-text">
                 用户自助白名单申请列表（{{ userEntries.length }}）
               </h3>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
+              <p class="text-xs text-ui-muted">
                 满足充值配额的申请已自动生效；超额申请可在此手动通过、拒绝或清理。
               </p>
             </div>
@@ -437,7 +437,7 @@
                 :class="
                   entryFilter === tab.value
                     ? 'bg-primary-600 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-300'
+                    : 'bg-gray-100 text-gray-600 hover:bg-ui-soft dark:text-gray-300'
                 "
                 @click="entryFilter = tab.value"
               >
@@ -462,16 +462,16 @@
                   <th class="px-3 py-2 text-right font-medium text-gray-500">操作</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
+              <tbody class="divide-y divide-ui-border">
                 <tr v-for="entry in filteredEntries" :key="entry.id">
-                  <td class="px-3 py-2 text-gray-700 dark:text-gray-200">
+                  <td class="px-3 py-2 text-ui-text-default">
                     <div>{{ entry.user_email || `User #${entry.user_id}` }}</div>
                     <div class="text-[11px] text-gray-400">ID: {{ entry.user_id }}</div>
                   </td>
-                  <td class="px-3 py-2 font-mono font-medium text-gray-900 dark:text-white">
+                  <td class="px-3 py-2 font-mono font-medium text-ui-text">
                     {{ entry.ip }}
                   </td>
-                  <td class="max-w-[200px] truncate px-3 py-2 text-gray-500 dark:text-gray-400">
+                  <td class="max-w-[200px] truncate px-3 py-2 text-ui-muted">
                     {{ entry.note || "-" }}
                   </td>
                   <td class="px-3 py-2">
@@ -482,7 +482,7 @@
                       {{ statusText(entry) }}
                     </span>
                   </td>
-                  <td class="px-3 py-2 text-gray-500 dark:text-gray-400">
+                  <td class="px-3 py-2 text-ui-muted">
                     {{ entry.cf_rule_id ? "已同步" : "-" }}
                   </td>
                   <td class="px-3 py-2 text-right">

@@ -19,8 +19,8 @@
       <section v-if="passRedeemItems.length" ref="pointsPassSectionRef" class="pearl-account-surface mb-5 p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-semibold text-gray-900 dark:text-white">{{ isZh ? '积分专属畅享通道（仅限积分兑换）' : 'Points-Only Exclusive Passes' }}</h2>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            <h2 class="text-sm font-semibold text-ui-text">{{ isZh ? '积分专属畅享通道（仅限积分兑换）' : 'Points-Only Exclusive Passes' }}</h2>
+            <p class="mt-0.5 text-xs text-ui-muted">
               {{ isZh ? `当前可用积分：${redeemCatalog?.balance ?? 0} 分 · 今日剩余兑换 ${redeemCatalog?.redeemRemainingToday ?? 0}/${redeemCatalog?.redeemDailyLimit ?? 0} 次 · 兑换后可叠加续时并在创建 API Key 时选用` : `Available: ${redeemCatalog?.balance ?? 0} pts · ${redeemCatalog?.redeemRemainingToday ?? 0} left today` }}
             </p>
           </div>
@@ -30,10 +30,10 @@
           <div v-for="item in passRedeemItems" :key="item.id" class="flex items-center justify-between gap-3 rounded-xl border border-gray-200/80 bg-white/60 p-3.5 dark:border-dark-700 dark:bg-dark-800/50">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <strong class="text-sm text-gray-900 dark:text-white">{{ item.label }}</strong>
+                <strong class="text-sm text-ui-text">{{ item.label }}</strong>
                 <span class="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">+{{ item.duration_hours || 0 }}{{ isZh ? '小时' : 'h' }} · {{ item.group_name || `#${item.group_id}` }}</span>
               </div>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ item.detail || (isZh ? '有效期内免余额畅用' : 'Zero wallet charge while active') }}</p>
+              <p class="mt-1 text-xs text-ui-muted">{{ item.detail || (isZh ? '有效期内免余额畅用' : 'Zero wallet charge while active') }}</p>
             </div>
             <button
               type="button"
@@ -302,7 +302,7 @@ function getExpirationClass(expiresAt: string): string {
   if (diff <= 0) return 'text-red-600 dark:text-red-400 font-medium'
   if (days <= 3) return 'text-red-600 dark:text-red-400'
   if (days <= 7) return 'text-orange-600 dark:text-orange-400'
-  return 'text-gray-700 dark:text-gray-300'
+  return 'text-ui-text-default'
 }
 
 function formatDurationParts(parts: RemainingDurationParts): string {

@@ -1,5 +1,5 @@
 .pearl-navigation-progress{position:fixed;inset:0 0 auto;height:2px;z-index:100000040;overflow:hidden;pointer-events:none;background:color-mix(in srgb,var(--accent,#627b92) 8%,transparent)}
-.pearl-navigation-progress-track{display:block;width:38%;height:100%;border-radius:0 2px 2px 0;background:linear-gradient(90deg,transparent,var(--accent,#627b92) 45%,var(--accent,#627b92) 80%,transparent);animation:pearl-navigation-travel 1.05s cubic-bezier(.3,.6,.4,1) infinite}
+.pearl-navigation-progress-track{display:block;width:38%;height:100%;border-radius:0 2px 2px 0;background:linear-gradient(90deg,transparent,var(--accent,#627b92) 45%,var(--accent,#627b92) 80%,transparent);animation:pearl-navigation-travel 1.05s var(--ui-ease-out-soft) infinite}
 .pearl-navigation-feedback-enter-active{transition:opacity 100ms ease-out}
 .pearl-navigation-feedback-leave-active{transition:opacity 120ms ease-out}
 .pearl-navigation-feedback-enter-from,.pearl-navigation-feedback-leave-to{opacity:0}

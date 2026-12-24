@@ -74,10 +74,10 @@
           v-if="sourceHints.length"
           class="card border border-gray-100 bg-white/90 p-5 dark:border-dark-700 dark:bg-dark-900/50"
         >
-          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+          <h3 class="text-sm font-semibold text-ui-text">
             {{ t('profile.linkedProfileSources') }}
           </h3>
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p class="mt-1 text-xs text-ui-muted">
             {{ t('profile.linkedProfileSourcesDescription') }}
           </p>
           <div class="mt-3 grid gap-2">

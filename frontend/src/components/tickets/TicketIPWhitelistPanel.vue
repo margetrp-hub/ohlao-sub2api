@@ -12,7 +12,7 @@
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <ShieldCheck :size="17" class="text-primary-500" />
-          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+          <h3 class="text-sm font-semibold text-ui-text">
             {{ t('ipWhitelist.quotaTitle') }}
           </h3>
         </div>
@@ -29,23 +29,23 @@
 
       <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div class="rounded-lg bg-gray-50 p-2.5 dark:bg-dark-900/50">
-          <div class="text-xs text-gray-500 dark:text-gray-400">
+          <div class="text-xs text-ui-muted">
             {{ t('ipWhitelist.rechargedLabel') }}
           </div>
-          <div class="mt-1 font-mono text-base font-semibold text-gray-900 dark:text-white">
+          <div class="mt-1 font-mono text-base font-semibold text-ui-text">
             {{ formatRecharged(overview.total_recharged) }}
           </div>
         </div>
         <div class="rounded-lg bg-gray-50 p-2.5 dark:bg-dark-900/50">
-          <div class="text-xs text-gray-500 dark:text-gray-400">
+          <div class="text-xs text-ui-muted">
             {{ t('ipWhitelist.autoQuotaLabel') }}
           </div>
-          <div class="mt-1 font-mono text-base font-semibold text-gray-900 dark:text-white">
+          <div class="mt-1 font-mono text-base font-semibold text-ui-text">
             {{ overview.auto_quota }} / {{ overview.max_slots_per_user }}
           </div>
         </div>
         <div class="rounded-lg bg-gray-50 p-2.5 dark:bg-dark-900/50">
-          <div class="text-xs text-gray-500 dark:text-gray-400">
+          <div class="text-xs text-ui-muted">
             {{ t('ipWhitelist.approvedLabel') }}
           </div>
           <div class="mt-1 font-mono text-base font-semibold text-emerald-600 dark:text-emerald-400">
@@ -53,7 +53,7 @@
           </div>
         </div>
         <div class="rounded-lg bg-gray-50 p-2.5 dark:bg-dark-900/50">
-          <div class="text-xs text-gray-500 dark:text-gray-400">
+          <div class="text-xs text-ui-muted">
             {{ t('ipWhitelist.remainingLabel') }}
           </div>
           <div class="mt-1 font-mono text-base font-semibold text-primary-600 dark:text-primary-400">
@@ -62,7 +62,7 @@
         </div>
       </div>
 
-      <p class="mt-2.5 text-xs text-gray-500 dark:text-gray-400">
+      <p class="mt-2.5 text-xs text-ui-muted">
         <template v-if="overview.recharge_per_slot > 0">
           {{
             t('ipWhitelist.ruleHintAuto', {
@@ -85,7 +85,7 @@
     <!-- 自助提交表单 -->
     <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+        <h3 class="text-sm font-semibold text-ui-text">
           {{ t('ipWhitelist.formTitle') }}
         </h3>
         <span
@@ -98,7 +98,7 @@
 
       <form class="grid grid-cols-1 gap-3 md:grid-cols-[1.2fr_1fr_auto]" @submit.prevent="handleSubmit">
         <div>
-          <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+          <label class="mb-1 block text-xs font-medium text-ui-text-default">
             {{ t('ipWhitelist.ipLabel') }}
           </label>
           <div class="flex gap-2">
@@ -124,7 +124,7 @@
         </div>
 
         <div>
-          <label class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+          <label class="mb-1 block text-xs font-medium text-ui-text-default">
             {{ t('ipWhitelist.noteLabel') }}
           </label>
           <input
@@ -162,7 +162,7 @@
 
     <!-- 提交记录 -->
     <div class="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-      <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">
+      <h3 class="mb-3 text-sm font-semibold text-ui-text">
         {{ t('ipWhitelist.listTitle') }}
       </h3>
 
@@ -197,12 +197,12 @@
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
+          <tbody class="divide-y divide-ui-border">
             <tr v-for="entry in overview.entries" :key="entry.id">
-              <td class="px-2.5 py-2 font-mono font-medium text-gray-900 dark:text-white">
+              <td class="px-2.5 py-2 font-mono font-medium text-ui-text">
                 {{ entry.ip }}
               </td>
-              <td class="max-w-[160px] truncate px-2.5 py-2 text-gray-600 dark:text-gray-300">
+              <td class="max-w-[160px] truncate px-2.5 py-2 text-ui-text-default">
                 {{ entry.note || '-' }}
               </td>
               <td class="px-2.5 py-2">
@@ -213,13 +213,13 @@
                   {{ statusLabel(entry.status) }}
                 </span>
               </td>
-              <td class="px-2.5 py-2 text-gray-500 dark:text-gray-400">
+              <td class="px-2.5 py-2 text-ui-muted">
                 {{ entry.auto_approved ? t('ipWhitelist.modeAuto') : t('ipWhitelist.modeManual') }}
               </td>
-              <td class="px-2.5 py-2 text-gray-500 dark:text-gray-400">
+              <td class="px-2.5 py-2 text-ui-muted">
                 {{ entry.cf_rule_id ? t('ipWhitelist.cfSynced') : t('ipWhitelist.cfLocalOnly') }}
               </td>
-              <td class="px-2.5 py-2 text-gray-500 dark:text-gray-400">
+              <td class="px-2.5 py-2 text-ui-muted">
                 {{ formatDateTime(entry.created_at) }}
               </td>
               <td class="px-2.5 py-2 text-right">

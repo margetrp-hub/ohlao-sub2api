@@ -2,10 +2,10 @@
   <div class="card">
     <div class="flex flex-col gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-white">
+        <h2 class="text-lg font-medium text-ui-text">
           {{ isZh ? '个人 / 外置门户接口密钥 (uak_)' : 'Personal / Portal API Keys (uak_)' }}
         </h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mt-1 text-sm text-ui-muted">
           {{ isZh
             ? '用于对接您自己的外置 Portal、代理展示站或自动化查账脚本；按最小权限勾选作用域，且不可修改密码/2FA/提现。'
             : 'For external portals, partner storefronts, or scripts. Scoped to least privilege; cannot mutate password, 2FA, or withdrawals.'
@@ -54,7 +54,7 @@
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label v-for="scope in scopeOptions" :key="scope" class="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs dark:border-dark-600 dark:bg-dark-800 cursor-pointer">
               <input v-model="createForm.scopes" type="checkbox" :value="scope" class="rounded border-gray-300 text-primary-600" />
-              <span class="font-medium text-gray-800 dark:text-gray-200">{{ scopeLabel(scope) }}</span>
+              <span class="font-medium text-ui-text-default">{{ scopeLabel(scope) }}</span>
             </label>
           </div>
         </div>
@@ -65,7 +65,7 @@
         </div>
 
         <div class="rounded-lg border border-gray-200 bg-white/80 p-3 dark:border-dark-600 dark:bg-dark-900/40">
-          <div class="mb-2 flex items-center gap-2 text-xs font-medium text-gray-800 dark:text-gray-200">
+          <div class="mb-2 flex items-center gap-2 text-xs font-medium text-ui-text-default">
             <span class="inline-block h-2 w-2 rounded-full bg-primary-600"></span>
             <span>{{ isZh ? '身份验证：登录密码 *' : 'Identity Verification: Login Password *' }}</span>
           </div>
@@ -77,7 +77,7 @@
             class="input"
             :placeholder="isZh ? '请输入当前账号登录密码以确认创建' : 'Enter your login password to confirm'"
           />
-          <p class="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+          <p class="mt-1.5 text-[11px] text-ui-muted">
             {{ isZh ? '密码只用于本次身份校验，不会保存在服务端。' : 'Used only for this verification and never stored.' }}
           </p>
         </div>
@@ -93,32 +93,32 @@
       </form>
 
       <!-- 列表 -->
-      <div v-if="loading" class="py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+      <div v-if="loading" class="py-4 text-center text-sm text-ui-muted">
         {{ isZh ? '加载中...' : 'Loading...' }}
       </div>
       <div v-else-if="loadError" class="flex items-center justify-between rounded-lg bg-red-50 px-4 py-3 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
         <span>{{ loadError }}</span>
         <button type="button" class="underline" @click="load">{{ isZh ? '重试' : 'Retry' }}</button>
       </div>
-      <div v-else-if="items.length === 0" class="py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+      <div v-else-if="items.length === 0" class="py-4 text-center text-sm text-ui-muted">
         {{ isZh ? '暂未创建个人接口密钥。若您无需对接外置门户或自动化脚本，可忽略此项。' : 'No personal API keys created yet.' }}
       </div>
       <div v-else class="space-y-3">
         <div v-for="item in items" :key="item.id" class="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-dark-600 sm:flex-row sm:items-center sm:justify-between">
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="font-medium text-gray-900 dark:text-white">{{ item.name }}</span>
+              <span class="font-medium text-ui-text">{{ item.name }}</span>
               <code class="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-600 dark:bg-dark-700 dark:text-gray-300">{{ item.key_prefix }}</code>
               <span class="badge" :class="item.enabled ? 'badge-success' : 'badge-gray'">
                 {{ item.enabled ? (isZh ? '已启用' : 'Active') : (isZh ? '已停用' : 'Disabled') }}
               </span>
             </div>
-            <p v-if="item.description" class="text-xs text-gray-500 dark:text-gray-400">{{ item.description }}</p>
+            <p v-if="item.description" class="text-xs text-ui-muted">{{ item.description }}</p>
             <div class="flex flex-wrap items-center gap-1.5 pt-1">
               <span v-for="sc in item.scopes" :key="sc" class="rounded bg-primary-50 px-2 py-0.5 text-[11px] text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
                 {{ scopeLabel(sc) }}
               </span>
-              <span v-if="item.allowed_ips?.length" class="text-[11px] text-gray-500 dark:text-gray-400">
+              <span v-if="item.allowed_ips?.length" class="text-[11px] text-ui-muted">
                 · IP: {{ item.allowed_ips.join(', ') }}
               </span>
               <span v-if="item.last_used_ip" class="text-[11px] text-gray-400">

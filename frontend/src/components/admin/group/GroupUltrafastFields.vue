@@ -11,7 +11,7 @@ const { t } = useI18n()
 <template>
   <section class="group-ultrafast-fields">
     <div class="group-ultrafast-row">
-      <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
+      <span class="text-sm font-medium text-ui-text-default">
         {{ t('admin.groups.openaiUltrafast.title') }}
       </span>
       <Toggle v-model="policy.enabled" :aria-label="t('admin.groups.openaiUltrafast.title')" />
@@ -27,7 +27,7 @@ const { t } = useI18n()
           <input v-model.number="policy.multiplier" type="number" min="0.0001" step="0.0001" required class="input" />
         </label>
         <div class="group-ultrafast-row">
-          <span class="text-sm text-gray-600 dark:text-gray-400">{{ t('admin.groups.openaiUltrafast.noLongContext') }}</span>
+          <span class="text-sm text-ui-muted">{{ t('admin.groups.openaiUltrafast.noLongContext') }}</span>
           <Toggle v-model="policy.no_long_context" :aria-label="t('admin.groups.openaiUltrafast.noLongContext')" />
         </div>
       </div>

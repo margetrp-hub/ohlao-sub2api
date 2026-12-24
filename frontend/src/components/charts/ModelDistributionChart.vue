@@ -1,7 +1,7 @@
 <template>
   <div class="card p-4">
     <div class="mb-4 flex items-center justify-between gap-3">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+      <h3 class="text-sm font-semibold text-ui-text">
         {{ !enableRankingView || activeView === 'model_distribution'
           ? t('admin.dashboard.modelDistribution')
           : t('admin.dashboard.spendingRankingTitle') }}
@@ -103,7 +103,7 @@
       <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
         <table class="w-full text-xs">
           <thead>
-            <tr class="text-gray-500 dark:text-gray-400">
+            <tr class="text-ui-muted">
               <th class="pb-2 text-left">{{ t('admin.dashboard.model') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
@@ -123,7 +123,7 @@
               >
                 <td
                   class="max-w-[100px] truncate py-1.5 font-medium"
-                  :class="enableBreakdown ? 'text-primary-600 hover:opacity-80 dark:text-primary-400' : 'text-gray-900 dark:text-white'"
+                  :class="enableBreakdown ? 'text-primary-600 hover:opacity-80 dark:text-primary-400' : 'text-ui-text'"
                   :title="model.model"
                 >
                   <span class="inline-flex items-center gap-1.5">
@@ -133,10 +133,10 @@
                     {{ model.model }}
                   </span>
                 </td>
-                <td class="py-1.5 text-right tabular-nums text-gray-600 dark:text-gray-400">
+                <td class="py-1.5 text-right tabular-nums text-ui-muted">
                   {{ formatNumber(model.requests) }}
                 </td>
-                <td class="py-1.5 text-right tabular-nums text-gray-600 dark:text-gray-400">
+                <td class="py-1.5 text-right tabular-nums text-ui-muted">
                   {{ formatTokens(model.total_tokens) }}
                 </td>
                 <td class="py-1.5 text-right tabular-nums text-[var(--success)]">
@@ -145,7 +145,7 @@
                 <td v-if="showAccountCost" class="py-1.5 text-right tabular-nums text-[var(--warning)]">
                   ${{ formatCost(model.account_cost) }}
                 </td>
-                <td class="py-1.5 text-right tabular-nums text-gray-400 dark:text-gray-500">
+                <td class="py-1.5 text-right tabular-nums text-ui-faint">
                   ${{ formatCost(model.cost) }}
                 </td>
               </tr>
@@ -165,7 +165,7 @@
     </div>
     <div
       v-else-if="activeView === 'model_distribution'"
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      class="flex h-48 items-center justify-center text-sm text-ui-muted"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
@@ -177,7 +177,7 @@
     </div>
     <div
       v-else-if="rankingError"
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      class="flex h-48 items-center justify-center text-sm text-ui-muted"
     >
       {{ t('admin.dashboard.failedToLoad') }}
     </div>
@@ -188,7 +188,7 @@
       <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
         <table class="w-full text-xs">
           <thead>
-            <tr class="text-gray-500 dark:text-gray-400">
+            <tr class="text-ui-muted">
               <th class="pb-2 text-left">{{ t('admin.dashboard.spendingRankingUser') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingRequests') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingTokens') }}</th>
@@ -207,21 +207,21 @@
             >
               <td class="py-1.5">
                 <div class="flex min-w-0 items-center gap-2">
-                  <span class="shrink-0 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                  <span class="shrink-0 text-[11px] font-semibold text-ui-muted">
                     {{ item.isOther ? 'Σ' : `#${index + 1}` }}
                   </span>
                   <span
-                    class="block max-w-[140px] truncate font-medium text-gray-900 dark:text-white"
+                    class="block max-w-[140px] truncate font-medium text-ui-text"
                     :title="getRankingRowLabel(item)"
                   >
                     {{ getRankingRowLabel(item) }}
                   </span>
                 </div>
               </td>
-              <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
+              <td class="py-1.5 text-right text-ui-muted">
                 {{ formatNumber(item.requests) }}
               </td>
-              <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
+              <td class="py-1.5 text-right text-ui-muted">
                 {{ formatTokens(item.tokens) }}
               </td>
               <td class="py-1.5 text-right text-green-600 dark:text-green-400">
@@ -234,7 +234,7 @@
     </div>
     <div
       v-else
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
+      class="flex h-48 items-center justify-center text-sm text-ui-muted"
     >
       {{ t('admin.dashboard.noDataAvailable') }}
     </div>
