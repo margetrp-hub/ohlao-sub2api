@@ -28,7 +28,7 @@ afterEach(() => {
 })
 
 describe('Pearl interactive appearance transitions', () => {
-  it('offers slimmed v1.22 curated 4 theme packs, 6 accent dots, zero tabs, and preserves the active form during style changes', async () => {
+  it('offers unified theme packs sole entry, zero tabs, and preserves the active form during style changes', async () => {
     initializePearlAppearance()
     wrapper = mount({
       components: { PearlAppearance },
@@ -39,26 +39,24 @@ describe('Pearl interactive appearance transitions', () => {
     const originalInput = input.element
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
-    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-swatch-dot')).toHaveLength(6))
+    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-bundle-grid .ui-ap-card').length).toBeGreaterThanOrEqual(12))
     expect(document.querySelector('.pearl-materials')).toBeNull()
     expect(document.querySelector('[role="tablist"]')).toBeNull()
-    const swatches = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-swatch-dot')]
-    expect(swatches).toHaveLength(6)
-    const skyChoice = swatches.find((option) => option.getAttribute('aria-label') === '晴空蓝')!
-    const vermilionChoice = swatches.find((option) => option.getAttribute('aria-label') === '朱砂红')!
-    await new DOMWrapper(skyChoice).trigger('click')
+    const bundles = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card')]
+    expect(bundles.length).toBeGreaterThanOrEqual(12)
+    const liquidBundle = bundles.find((item) => item.textContent?.includes('液态玻璃'))!
+    const paperBundle = bundles.find((item) => item.textContent?.includes('温润纸墨'))!
+    await new DOMWrapper(liquidBundle).trigger('click')
     expect(root.dataset.palette).toBe('ios')
     expect(wrapper.get('input').element).toBe(originalInput)
     expect((originalInput as HTMLInputElement).value).toBe('preserved group filter')
     expect(pearlFontPixels.value).toBe(15)
     initializePearlAppearance()
     expect(root.dataset.palette).toBe('ios')
-    await new DOMWrapper(vermilionChoice).trigger('click')
+    await new DOMWrapper(paperBundle).trigger('click')
     expect(root.dataset.palette).toBe('vermilion')
     expect(localStorage.getItem('ohlao:pearl:palette')).toBe('vermilion')
 
-    const bundles = [...document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card')]
-    expect(bundles).toHaveLength(4)
     const frostGoldBundle = bundles.find((item) => item.textContent?.includes('黑金奢曜'))!
     await new DOMWrapper(frostGoldBundle).trigger('click')
     expect(root.dataset.palette).toBe('black-gold')

@@ -27,29 +27,24 @@ afterEach(() => {
 })
 
 describe('unified Pearl appearance controls', () => {
-  it('keeps mode outside the picker and preserves the selected design when changing accent', async () => {
+  it('keeps mode outside the picker and switches coherent theme packs cleanly', async () => {
     const wrapper = render()
     expect(wrapper.findAll('.pearl-mode-segment-btn')).toHaveLength(3)
     await wrapper.get('[aria-label="切换配色"]').trigger('click')
     await flushPromises()
-    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-bundle-grid .ui-ap-card')).toHaveLength(4))
+    await vi.waitFor(() => expect(document.querySelectorAll('.ui-ap-bundle-grid .ui-ap-card').length).toBeGreaterThanOrEqual(12))
     const bundles = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-bundle-grid .ui-ap-card'))
-    expect(bundles).toHaveLength(4)
+    expect(bundles.length).toBeGreaterThanOrEqual(12)
     const gold = bundles.find(item => item.textContent?.includes('黑金奢曜'))!
     await new DOMWrapper(gold).trigger('click')
     expect(pearlPalette.value).toBe('black-gold')
     expect(pearlDesign.value).toBe('glass')
     expect(pearlDecoration.value).toBe('brushed')
-    const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.ui-ap-swatch-dot'))
-    expect(choices).toHaveLength(6)
-    const vermilionChoice = choices.find(item => item.getAttribute('aria-label') === '朱砂红')!
-    await new DOMWrapper(vermilionChoice).trigger('click')
-    expect(pearlDesign.value).toBe('glass')
-    expect(pearlDecoration.value).toBe('brushed')
+    const paper = bundles.find(item => item.textContent?.includes('温润纸墨'))!
+    await new DOMWrapper(paper).trigger('click')
+    expect(pearlPalette.value).toBe('vermilion')
     expect(localStorage.getItem('ohlao:pearl:palette')).toBe('vermilion')
     expect(document.documentElement.dataset.uiTheme).toBe('pearl')
-    expect(vermilionChoice.getAttribute('aria-pressed')).toBe('true')
-    expect(pearlPalette.value).toBe('vermilion')
     expect(document.documentElement.dataset.palette).toBe('vermilion')
     expect(document.querySelectorAll('[data-theme-choice]')).toHaveLength(0)
 
