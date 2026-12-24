@@ -2,7 +2,7 @@
   <div class="usage-console-table pearl-usage-table" :class="flat ? '' : 'card overflow-hidden'">
     <div
       v-if="showIpGeoToolbar && (pendingIpCount > 0 || ipGeoBatchLoading)"
-      class="flex items-center justify-end gap-2 border-b border-gray-200 bg-[var(--surface-soft)]/40 px-5 py-1.5 text-xs dark:border-dark-700"
+      class="flex items-center justify-end gap-2 border-b border-[var(--pearl-divider)] bg-[var(--surface-soft)]/35 px-5 py-1 text-xs"
     >
       <span v-if="pendingIpCount > 0" class="text-xs text-gray-500 dark:text-gray-400">
         {{ t('usage.ipGeo.pending', { count: pendingIpCount }) }}

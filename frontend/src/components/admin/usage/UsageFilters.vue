@@ -1,9 +1,9 @@
 <template>
-  <div class="pearl-usage-filters" :class="{ card: !flat }">
+  <div class="pearl-usage-filters" :class="{ card: !flat, 'is-flat': flat }">
       <div class="pearl-usage-filters-primary">
         <!-- User Search -->
         <div ref="userSearchRef" class="usage-filter-dropdown relative w-full sm:w-auto sm:min-w-[240px]">
-          <label class="input-label" :for="`${advancedFiltersId}-user`">{{ t('admin.usage.userFilter') }}</label>
+          <label class="input-label" :class="{ 'sr-only': flat }" :for="`${advancedFiltersId}-user`">{{ t('admin.usage.userFilter') }}</label>
           <input
             :id="`${advancedFiltersId}-user`"
             v-model="userKeyword"
@@ -41,7 +41,7 @@
 
         <!-- API Key Search -->
         <div ref="apiKeySearchRef" class="usage-filter-dropdown relative w-full sm:w-auto sm:min-w-[240px]">
-          <label class="input-label" :for="`${advancedFiltersId}-key`">{{ t('usage.apiKeyFilter') }}</label>
+          <label class="input-label" :class="{ 'sr-only': flat }" :for="`${advancedFiltersId}-key`">{{ t('usage.apiKeyFilter') }}</label>
           <input
             :id="`${advancedFiltersId}-key`"
             v-model="apiKeyKeyword"
@@ -79,43 +79,45 @@
 
         <!-- Model Filter -->
         <div class="w-full sm:w-auto sm:min-w-[220px]">
-          <label class="input-label" :for="`${advancedFiltersId}-model`">{{ t('usage.model') }}</label>
+          <label class="input-label" :class="{ 'sr-only': flat }" :for="`${advancedFiltersId}-model`">{{ t('usage.model') }}</label>
           <Select :id="`${advancedFiltersId}-model`" v-model="filters.model" :options="modelOptions" :placeholder="t('admin.usage.allModels')" searchable @change="emitChange" />
         </div>
 
         <div>
-          <label class="input-label" :for="`${advancedFiltersId}-group`">{{ t('admin.usage.group') }}</label>
+          <label class="input-label" :class="{ 'sr-only': flat }" :for="`${advancedFiltersId}-group`">{{ t('admin.usage.group') }}</label>
           <Select :id="`${advancedFiltersId}-group`" v-model="filters.group_id" :options="groupOptions" :placeholder="t('admin.usage.allGroups')" searchable @change="emitChange" />
         </div>
       </div>
 
-      <div class="pearl-usage-filter-toolbar">
-        <button
-          type="button"
-          class="btn btn-secondary pearl-usage-more-filters"
-          data-testid="usage-more-filters"
-          :aria-expanded="showAdvancedFilters"
-          :aria-controls="advancedFiltersId"
-          @click="toggleAdvancedFilters"
-        >
-          <SlidersHorizontal :size="15" aria-hidden="true" />
-          <span>{{ t('common.more') }} {{ t('common.filter') }}</span>
-          <span v-if="activeAdvancedFilterCount" class="pearl-usage-filter-count">{{ activeAdvancedFilterCount }}</span>
-          <ChevronDown :size="14" class="pearl-usage-filter-chevron" aria-hidden="true" />
-        </button>
+      <Teleport :to="toolbarTarget || 'body'" :disabled="!toolbarTarget">
+        <div class="pearl-usage-filter-toolbar" :class="{ 'is-docked': Boolean(toolbarTarget) }">
+          <button
+            type="button"
+            class="btn btn-secondary pearl-usage-more-filters"
+            data-testid="usage-more-filters"
+            :aria-expanded="showAdvancedFilters"
+            :aria-controls="advancedFiltersId"
+            @click="toggleAdvancedFilters"
+          >
+            <SlidersHorizontal :size="15" aria-hidden="true" />
+            <span>{{ t('common.more') }} {{ t('common.filter') }}</span>
+            <span v-if="activeAdvancedFilterCount" class="pearl-usage-filter-count">{{ activeAdvancedFilterCount }}</span>
+            <ChevronDown :size="14" class="pearl-usage-filter-chevron" aria-hidden="true" />
+          </button>
 
-        <template v-if="showActions">
-          <div class="pearl-usage-filter-commands">
-            <button type="button" @click="$emit('refresh')" class="btn btn-secondary">{{ t('common.refresh') }}</button>
-            <button type="button" @click="$emit('reset')" class="btn btn-secondary">{{ t('common.reset') }}</button>
-            <slot name="after-reset" />
-          </div>
-          <div v-if="mode === 'usage'" class="pearl-usage-filter-commands">
-            <button type="button" @click="$emit('cleanup')" class="btn btn-secondary pearl-usage-cleanup"><Trash2 :size="14" aria-hidden="true" />{{ t('admin.usage.cleanup.button') }}</button>
-            <button type="button" @click="$emit('export')" :disabled="exporting" class="btn btn-primary">{{ t('usage.exportExcel') }}</button>
-          </div>
-        </template>
-      </div>
+          <template v-if="showActions">
+            <div class="pearl-usage-filter-commands">
+              <button type="button" @click="$emit('refresh')" class="btn btn-secondary">{{ t('common.refresh') }}</button>
+              <button type="button" @click="$emit('reset')" class="btn btn-secondary">{{ t('common.reset') }}</button>
+              <slot name="after-reset" />
+            </div>
+            <div v-if="mode === 'usage'" class="pearl-usage-filter-commands pearl-usage-filter-exports">
+              <button type="button" @click="$emit('cleanup')" class="btn btn-secondary pearl-usage-cleanup"><Trash2 :size="14" aria-hidden="true" />{{ t('admin.usage.cleanup.button') }}</button>
+              <button type="button" @click="$emit('export')" :disabled="exporting" class="btn btn-primary">{{ t('usage.exportExcel') }}</button>
+            </div>
+          </template>
+        </div>
+      </Teleport>
 
       <div v-show="showAdvancedFilters" :id="advancedFiltersId" class="pearl-usage-filters-advanced" data-testid="usage-advanced-filters">
         <!-- Account Filter -->
@@ -233,12 +235,15 @@ interface Props {
   mode?: 'usage' | 'errors' | 'ranking' | 'cleanup'
   /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   flat?: boolean
+  /** 可选：将操作按钮组停靠到卡片顶栏右侧，消除多余空带 */
+  toolbarTarget?: HTMLElement | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
   showActions: true,
   mode: 'usage',
-  flat: false
+  flat: false,
+  toolbarTarget: null
 })
 const emit = defineEmits([
   'update:modelValue',
@@ -594,7 +599,8 @@ defineExpose({ getUserSearchRevision, setUserKeyword, setAccountKeyword })
 </script>
 
 <style scoped>
-.pearl-usage-filters{container:pearl-usage-filters/inline-size;min-width:0;padding:12px 16px}
+.pearl-usage-filters{container:pearl-usage-filters/inline-size;min-width:0;padding:12px 20px}
+.pearl-usage-filters.is-flat{padding:10px 20px}
 .pearl-usage-filters-primary,.pearl-usage-filters-advanced{display:grid;gap:10px;align-items:end}
 .pearl-usage-filters-primary{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pearl-usage-filters-primary>div,.pearl-usage-filters-advanced>div{width:auto;min-width:0;max-width:100%}
@@ -602,16 +608,19 @@ defineExpose({ getUserSearchRevision, setUserKeyword, setAccountKeyword })
 .pearl-usage-filters :deep(.input){min-width:0;max-width:100%;min-height:34px;padding:6px 30px 6px 10px;font-size:12px;line-height:18px}
 .usage-filter-clear{position:absolute;right:4px;bottom:3px;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--muted)}
 .usage-filter-clear:hover{background:var(--surface-soft);color:var(--text)}
-.pearl-usage-filter-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 10px;margin-top:10px}
-.pearl-usage-filter-commands{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
+.pearl-usage-filter-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 8px;margin-top:10px}
+.pearl-usage-filter-toolbar.is-docked{margin-top:0;justify-content:flex-end}
+.pearl-usage-filter-commands{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0}
 .pearl-usage-filter-toolbar :deep(.btn){min-height:32px;padding:5px 10px;font-size:12px;white-space:nowrap}
 .pearl-usage-filter-commands:last-child{margin-inline-start:auto}
+.pearl-usage-filter-toolbar.is-docked .pearl-usage-filter-commands:last-child{margin-inline-start:0}
+.pearl-usage-filter-toolbar.is-docked .pearl-usage-filter-exports{padding-inline-start:8px;border-inline-start:1px solid var(--pearl-divider,var(--border))}
 .pearl-usage-cleanup svg{color:var(--danger)}
-.pearl-usage-more-filters{gap:7px}
+.pearl-usage-more-filters{gap:6px}
 .pearl-usage-filter-count{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:5px;background:var(--surface-soft);color:var(--accent);font-size:11px;font-variant-numeric:tabular-nums}
 .pearl-usage-filter-chevron{transition:transform 160ms ease}
 .pearl-usage-more-filters[aria-expanded=true] .pearl-usage-filter-chevron{transform:rotate(180deg)}
-.pearl-usage-filters-advanced{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.pearl-usage-filters-advanced{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));margin-top:10px;padding-top:10px;border-top:1px solid var(--pearl-divider,var(--border))}
 @container pearl-usage-filters (max-width:760px){.pearl-usage-filters-primary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container pearl-usage-filters (max-width:400px){.pearl-usage-filters-primary{grid-template-columns:minmax(0,1fr)}.pearl-usage-filter-toolbar{gap:9px}.pearl-usage-filter-toolbar :deep(.btn){padding-inline:9px}.pearl-usage-filter-commands:last-child{margin-inline-start:0}.pearl-usage-filters-advanced{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.pearl-usage-filter-chevron{transition:none}}

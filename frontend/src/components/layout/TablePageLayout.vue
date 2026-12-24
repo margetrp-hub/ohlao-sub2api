@@ -41,13 +41,13 @@ const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
 .pearl-table-summary{margin-bottom:var(--section-gap,14px);min-width:0}
 .pearl-table-actions{min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-end}
 .pearl-table-surface{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-panel,14px);box-shadow:var(--panel-shadow);overflow:clip}
-.pearl-table-filters{padding:12px 16px;border-bottom:1px solid var(--pearl-divider,var(--border));background:var(--glass-surface,var(--surface))}
+.pearl-table-filters{padding:12px 20px;border-bottom:1px solid var(--pearl-divider,var(--border));background:var(--glass-surface,var(--surface))}
 .pearl-table-data{position:relative;min-width:0}
 .pearl-table-data :deep(.card){border:0;border-radius:0;box-shadow:none}
 .pearl-table-data :deep(.table-wrapper){
   @apply overflow-x-auto;
   max-width:100%;
 }
-.pearl-table-pagination{border-top:1px solid var(--pearl-divider,var(--border));padding:10px 16px}
+.pearl-table-pagination{border-top:1px solid var(--pearl-divider,var(--border));padding:10px 20px}
 @container pearl-table (max-width:650px){.pearl-table-heading{align-items:flex-start;flex-direction:column;gap:12px}.pearl-table-actions{width:100%;justify-content:flex-start}.pearl-table-actions :deep(.btn){padding:8px 10px;font-size:12px}.pearl-table-filters{padding:12px}.pearl-table-pagination{padding:10px 12px}}
 </style>

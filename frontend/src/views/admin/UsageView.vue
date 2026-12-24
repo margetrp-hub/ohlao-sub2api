@@ -38,23 +38,26 @@
         />
       </section>
 
-      <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
+      <!-- 明细区：tab 栏与工具操作合行、筛选与表格收进同一张卡片，消除大空带 -->
       <div class="composition-section card">
-        <div class="usage-detail-tabs">
-          <button
-            v-for="tab in detailTabs"
-            :key="tab.key"
-            type="button"
-            data-testid="usage-detail-tab"
-            :aria-pressed="activeTab === tab.key"
-            @click="switchTab(tab.key)"
-          >
-            <Icon :name="tab.icon" size="sm" />
-            {{ tab.label }}
-          </button>
+        <div class="usage-detail-header">
+          <div class="usage-detail-tabs">
+            <button
+              v-for="tab in detailTabs"
+              :key="tab.key"
+              type="button"
+              data-testid="usage-detail-tab"
+              :aria-pressed="activeTab === tab.key"
+              @click="switchTab(tab.key)"
+            >
+              <Icon :name="tab.icon" size="sm" />
+              {{ tab.label }}
+            </button>
+          </div>
+          <div ref="usageToolbarTargetRef" class="usage-detail-header-actions" />
         </div>
 
-        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" class="border-b border-[var(--pearl-divider)]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
+        <UsageFilters v-model="filters" ref="usageFiltersRef" flat :toolbar-target="usageToolbarTargetRef" :mode="activeTab" class="border-b border-[var(--pearl-divider)]" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
           <template #after-reset>
             <div v-if="activeTab !== 'ranking'" class="relative" ref="columnDropdownRef">
               <button
@@ -205,6 +208,7 @@ const { isDocked: isHeaderDocked, actionsTarget: headerActionsTarget } = useWork
   hasActions: true,
 }))
 const appStore = useAppStore()
+const usageToolbarTargetRef = ref<HTMLElement | null>(null)
 const statsError = ref(false)
 const modelStatsError = ref(false)
 const chartsError = ref(false)

@@ -253,10 +253,11 @@
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .pearl-usage-analytics .pearl-usage-charts:not(.separate-panels) > .analytics-carousel {
-  background: var(--lg-surface-sub);
-  border-color: var(--lg-rim-border);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   backdrop-filter: none;
-  box-shadow: inset 0 1px 0 var(--lg-rim-border);
+  box-shadow: none;
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
@@ -485,27 +486,27 @@
 
 /* Crisp segmented switches across usage detail, charts, and ops views */
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs {
-  padding: 10px 14px;
-  gap: 6px;
-  border-bottom-color: var(--lg-hairline);
+  padding: 3px;
+  gap: 2px;
+  border-color: var(--lg-hairline);
+  background: var(--lg-pill-bg);
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button {
-  padding: 6px 12px;
+  padding: 5px 12px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: calc(var(--radius-control, 10px) - 2px);
   transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button:hover {
-  background: var(--lg-pill-bg);
+  background: transparent;
   color: var(--text);
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button[aria-pressed='true'] {
   background: var(--lg-pill-active-bg);
   border-color: var(--lg-pill-active-border);
-  border-bottom-color: var(--lg-pill-active-border);
   color: var(--lg-pill-active-text);
   font-weight: 600;
   box-shadow: none;
@@ -1272,6 +1273,7 @@
   opacity: var(--ui-tab-indicator-opacity);
   border-radius: var(--segment-radius);
   background: var(--segment-fill);
+  background-origin: border-box;
   border: 1px solid var(--segment-stroke);
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
   pointer-events: none;
@@ -1298,10 +1300,16 @@
   --segment-stroke: transparent;
 }
 :root[data-ui-theme='pearl'] .usage-detail-tabs[data-pearl-segment] {
-  --segment-inset: 0px;
-  --segment-radius: 0px;
-  --segment-fill: linear-gradient(to top, var(--accent) 2px, var(--accent-soft) 2px);
-  --segment-stroke: transparent;
+  --segment-inset: 3px;
+  --segment-radius: calc(var(--radius-control, 10px) - 2px);
+  --segment-fill: var(--surface);
+  --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .usage-detail-tabs[data-pearl-segment] {
+  --segment-radius: 999px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-usage-surface .usage-detail-tabs button {
+  border-radius: 999px;
 }
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods, .pearl-payment-tabs) {
   --segment-fill: var(--lg-cta-bg);
@@ -1313,7 +1321,7 @@
   --segment-radius: 6px;
 }
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .chart-modes[data-pearl-segment] { --segment-inset: 3px; }
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .usage-detail-tabs[data-pearl-segment] { --segment-inset: 10px; }
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .usage-detail-tabs[data-pearl-segment] { --segment-inset: 3px; }
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .period-switch[data-pearl-segment] {
   --segment-fill: var(--wallet-button-bg);
   --segment-radius: 999px;
