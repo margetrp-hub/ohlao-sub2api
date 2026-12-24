@@ -19,6 +19,9 @@ func TestBuildRobotsTxt(t *testing.T) {
 	assert.Contains(t, body, "User-agent: *\nAllow: /")
 	assert.Contains(t, body, "Disallow: /admin\n")
 	assert.Contains(t, body, "Disallow: /api/\n")
+	assert.Contains(t, body, "Disallow: /v1\n")
+	assert.Contains(t, body, "Disallow: /v1/\n")
+	assert.Contains(t, body, "Disallow: /logout\n")
 	assert.Contains(t, body, "Disallow: /dashboard\n")
 	assert.Contains(t, body, "Sitemap: https://ohlaoai.com/sitemap.xml\n")
 }
@@ -150,5 +153,30 @@ func TestInjectRouteSEO(t *testing.T) {
 		out, _ := injectRouteSEO(baseHTML, req, settings, false)
 		assert.Contains(t, string(out), `<link rel="canonical" href="https://ohlaoai.com/catalog" />`)
 		assert.False(t, strings.Contains(string(out), `www.ohlaoai.com`))
+	})
+
+	t.Run("api_and_mirror_subdomains_emit_noindex_and_normalize_origin", func(t *testing.T) {
+		for _, host := range []string{
+			"api.ohlaoai.com",
+			"fast.ohlaoai.com",
+			"cn.ohlaoai.com",
+			"cf.ohlaoai.com",
+			"api.ohlao.cfd",
+			"fast.ohlao.cfd",
+			"cn.ohlao.cfd",
+			"cf.ohlao.cfd",
+		} {
+			for _, path := range []string{"/", "/docs", "/docs/codex", "/monitor", "/catalog"} {
+				req := httptest.NewRequest(http.MethodGet, "https://"+host+path, nil)
+				out, routeKey := injectRouteSEO(baseHTML, req, settings, false)
+				html := string(out)
+				assert.Equal(t, "https://ohlaoai.com", resolveSEOOrigin(req, false), "host=%s", host)
+				assert.True(t, strings.HasPrefix(routeKey, "mirror-noindex:"), "host=%s path=%s", host, path)
+				assert.Contains(t, html, `<meta name="robots" content="noindex, nofollow" />`, "host=%s path=%s", host, path)
+				assert.NotContains(t, html, `<link rel="canonical"`, "host=%s path=%s", host, path)
+				assert.NotContains(t, html, `application/ld+json`, "host=%s path=%s", host, path)
+				assert.NotContains(t, html, `<noscript>`, "host=%s path=%s", host, path)
+			}
+		}
 	})
 }

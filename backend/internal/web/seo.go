@@ -406,19 +406,39 @@ type seoRouteMeta struct {
 	NoscriptHTML string
 }
 
-func resolveSEOOrigin(req *http.Request, isSubsite bool) string {
+func requestSEOHost(req *http.Request) string {
 	if req == nil {
-		return "https://ohlaoai.com"
+		return ""
 	}
 	host := strings.TrimSpace(req.Host)
 	if host == "" && req.URL != nil {
 		host = strings.TrimSpace(req.URL.Host)
 	}
-	host = sanitizeSEOHost(host)
+	return sanitizeSEOHost(host)
+}
+
+func isNonIndexableMirrorHost(rawHost string) bool {
+	switch strings.ToLower(sanitizeSEOHost(rawHost)) {
+	case "api.ohlaoai.com", "fast.ohlaoai.com", "cn.ohlaoai.com", "cf.ohlaoai.com",
+		"api.ohlao.cfd", "fast.ohlao.cfd", "cn.ohlao.cfd", "cf.ohlao.cfd":
+		return true
+	default:
+		return false
+	}
+}
+
+func resolveSEOOrigin(req *http.Request, isSubsite bool) string {
+	if req == nil {
+		return "https://ohlaoai.com"
+	}
+	host := requestSEOHost(req)
 	lowerHost := strings.ToLower(host)
 	if !isSubsite {
 		switch lowerHost {
 		case "ohlaoai.com", "www.ohlaoai.com", "ohlao.cfd", "www.ohlao.cfd":
+			return "https://ohlaoai.com"
+		}
+		if isNonIndexableMirrorHost(lowerHost) {
 			return "https://ohlaoai.com"
 		}
 	}
@@ -531,10 +551,12 @@ func buildRobotsTxt(origin string) []byte {
 	privateDisallows := []string{
 		"/admin",
 		"/api/",
+		"/v1",
 		"/v1/",
 		"/v1beta/",
 		"/auth/",
 		"/oauth/",
+		"/logout",
 		"/dashboard",
 		"/keys",
 		"/usage",
@@ -668,6 +690,20 @@ func resolveRouteSEOMeta(req *http.Request, settingsJSON []byte, isSubsite bool)
 		effectivePath = "/"
 	case "/model-plaza":
 		effectivePath = "/catalog"
+	}
+
+	// API and regional mirror subdomains share the SPA bundle but must never compete
+	// with ohlaoai.com in search indexes.
+	if !isSubsite && isNonIndexableMirrorHost(requestSEOHost(req)) {
+		return seoRouteMeta{
+			RouteKey:    "mirror-noindex:" + effectivePath,
+			Title:       siteName + " - AI API Gateway",
+			Description: siteName + " 多模型 AI API 网关。",
+			Robots:      "noindex, nofollow",
+			OGType:      "website",
+			OGImage:     ogImage,
+			SiteName:    siteName,
+		}
 	}
 
 	switch effectivePath {

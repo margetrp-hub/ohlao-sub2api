@@ -71,4 +71,29 @@ func TestFrontendServer_SEOEndpointsAndRouteInjection(t *testing.T) {
 		assert.Contains(t, body, `<script type="application/ld+json" nonce="`)
 		assert.NotContains(t, body, NonceHTMLPlaceholder)
 	})
+
+	t.Run("mirror_host_sets_x_robots_tag_and_normalizes_seo_endpoints", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "https://api.ohlaoai.com/", nil)
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, "noindex, nofollow", w.Header().Get("X-Robots-Tag"))
+		assert.Contains(t, w.Body.String(), `<meta name="robots" content="noindex, nofollow" />`)
+		assert.NotContains(t, w.Body.String(), `<link rel="canonical"`)
+
+		wRobots := httptest.NewRecorder()
+		reqRobots := httptest.NewRequest(http.MethodGet, "https://fast.ohlaoai.com/robots.txt", nil)
+		router.ServeHTTP(wRobots, reqRobots)
+		require.Equal(t, http.StatusOK, wRobots.Code)
+		assert.Contains(t, wRobots.Body.String(), "Sitemap: https://ohlaoai.com/sitemap.xml")
+		assert.Contains(t, wRobots.Body.String(), "Disallow: /v1\n")
+		assert.Contains(t, wRobots.Body.String(), "Disallow: /logout\n")
+
+		wMap := httptest.NewRecorder()
+		reqMap := httptest.NewRequest(http.MethodGet, "https://cn.ohlaoai.com/sitemap.xml", nil)
+		router.ServeHTTP(wMap, reqMap)
+		require.Equal(t, http.StatusOK, wMap.Code)
+		assert.Contains(t, wMap.Body.String(), "<loc>https://ohlaoai.com/</loc>")
+		assert.NotContains(t, wMap.Body.String(), "cn.ohlaoai.com")
+	})
 }

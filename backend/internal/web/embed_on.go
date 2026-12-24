@@ -280,6 +280,9 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 	}
 
 	origin := resolveSEOOrigin(c.Request, false)
+	if isNonIndexableMirrorHost(requestSEOHost(c.Request)) {
+		c.Header("X-Robots-Tag", "noindex, nofollow")
+	}
 
 	// Check cache first
 	cached := s.cache.Get()
