@@ -2,10 +2,22 @@
   <AppLayout>
     <PearlAccountPage class="pearl-checkout-page" :title="tabs.length === 1 && !backupRechargeLinks.length ? tabs[0].label : t('payment.title')">
       <template #actions><a href="/orders" class="btn btn-secondary" @click.prevent="router.push('/orders')"><ReceiptText :size="15" />{{ t('nav.myOrders') }}</a></template>
-      <div v-if="(tabs.length > 1 || backupRechargeLinks.length > 0) && paymentPhase === 'select' && !selectedPlan" class="pearl-checkout-tabs">
-        <button v-for="tab in tabs" :key="tab.key" type="button" :aria-pressed="activeTab === tab.key" @click="selectTab(tab.key)">
-          <Wallet v-if="tab.key === 'recharge'" :size="16" />
-          <Layers3 v-else-if="tab.key === 'subscription'" :size="16" />
+      <div
+        v-if="(tabs.length > 1 || backupRechargeLinks.length > 0) && paymentPhase === 'select' && !selectedPlan"
+        ref="checkoutTabsEl"
+        class="pearl-checkout-tabs ui-segmented-ctrl"
+        :data-thumb-ready="tabThumbReady || undefined"
+      >
+        <span
+          class="ui-seg-thumb"
+          aria-hidden="true"
+          :data-ready="tabThumbReady || undefined"
+          :data-animated="tabThumbAnimated || undefined"
+          :style="{ width: `${tabThumbW}px`, transform: `translate3d(${tabThumbX}px, 0, 0)` }"
+        />
+        <button v-for="tab in tabs" :key="tab.key" type="button" class="ui-seg-btn" :data-active="activeTab === tab.key || undefined" :aria-pressed="activeTab === tab.key" @click="selectTab(tab.key)">
+          <UiIcon v-if="tab.key === 'recharge'" name="wallet" :size="16" />
+          <UiIcon v-else-if="tab.key === 'subscription'" name="layers" :size="16" />
           <Gift v-else :size="16" />
           {{ tab.label }}
         </button>
@@ -197,6 +209,7 @@ import PaymentStatusPanel from '@/components/payment/PaymentStatusPanel.vue'
 import RedeemPanel from '@/components/user/RedeemPanel.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { ArrowUpRight, ChevronDown, CircleAlert, CreditCard, Gift, Layers3, LoaderCircle, ReceiptText, ShoppingBag, Wallet } from '@lucide/vue'
+import { UiIcon } from '@ai-design-system/ui/core'
 import { resolveBackupRechargeLinks } from '@/theme/workspace-navigation'
 import '@/ui/pearl/components/payment/payment.css'
 import { DEFAULT_PAYMENT_CURRENCY, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
@@ -239,6 +252,38 @@ const submitting = ref(false)
 const errorMessage = ref('')
 const errorHintMessage = ref('')
 const activeTab = ref<'recharge' | 'subscription' | 'redeem'>('recharge')
+const checkoutTabsEl = ref<HTMLElement | null>(null)
+const tabThumbX = ref(0)
+const tabThumbW = ref(0)
+const tabThumbReady = ref(false)
+const tabThumbAnimated = ref(false)
+let checkoutTabsObserver: ResizeObserver | null = null
+
+function measureCheckoutTabThumb(animate: boolean) {
+  const root = checkoutTabsEl.value
+  if (!root) {
+    tabThumbReady.value = false
+    return
+  }
+  const active = root.querySelector<HTMLElement>('button[aria-pressed="true"]')
+  if (!active || active.offsetWidth <= 0) {
+    tabThumbReady.value = false
+    return
+  }
+  tabThumbX.value = active.offsetLeft
+  tabThumbW.value = active.offsetWidth
+  if (!tabThumbReady.value) {
+    tabThumbAnimated.value = false
+    tabThumbReady.value = true
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        tabThumbAnimated.value = true
+      })
+    }
+  } else {
+    tabThumbAnimated.value = animate
+  }
+}
 const redeemPanelRef = ref<{ focusCodeInput?: () => void } | null>(null)
 const redeemAutoFocus = ref(false)
 const amount = ref<number | null>(null)
@@ -471,6 +516,28 @@ const backupRechargeLinks = computed(() =>
     t('payment.tabBackupRecharge'),
   ),
 )
+
+watch(
+  [activeTab, checkoutTabsEl, () => tabs.value.length, () => backupRechargeLinks.value.length],
+  () => {
+    void nextTick(() => measureCheckoutTabThumb(true))
+  },
+  { flush: 'post' },
+)
+
+watch(checkoutTabsEl, (el, prev) => {
+  if (prev) checkoutTabsObserver?.disconnect()
+  if (el && typeof ResizeObserver !== 'undefined') {
+    checkoutTabsObserver = new ResizeObserver(() => measureCheckoutTabThumb(false))
+    checkoutTabsObserver.observe(el)
+    void nextTick(() => measureCheckoutTabThumb(false))
+  }
+})
+
+onBeforeUnmount(() => {
+  checkoutTabsObserver?.disconnect()
+  checkoutTabsObserver = null
+})
 
 function selectTab(key: 'recharge' | 'subscription' | 'redeem') {
   activeTab.value = key

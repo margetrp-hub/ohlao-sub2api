@@ -15,8 +15,18 @@
         </PearlAuthButton>
       </div>
       <form v-else @submit.prevent="handleVerify" class="pearl-auth-form" :aria-busy="isLoading">
-        <PearlAuthNotice v-if="errorMessage">{{ errorMessage }}</PearlAuthNotice>
-        <PearlAuthField id="code" v-model="verifyCode" :label="t('auth.verificationCode')" :hint="t('auth.verificationCodeHint')" :error="errors.code" type="text" required autocomplete="one-time-code" inputmode="numeric" maxlength="6" :disabled="isLoading" placeholder="000000" class="pearl-auth-code-entry" />
+        <PearlAuthNotice v-if="errorMessage" class="ui-error-enter">{{ errorMessage }}</PearlAuthNotice>
+        <div class="pearl-auth-pin-field">
+          <UiPinInput
+            v-model="verifyCodeDigits"
+            :label="t('auth.verificationCode')"
+            :length="6"
+            :disabled="isLoading"
+            :error="errors.code || undefined"
+            name="code"
+          />
+          <p v-if="!errors.code" class="pearl-auth-hint">{{ t('auth.verificationCodeHint') }}</p>
+        </div>
         <PearlAuthNotice v-if="codeSent" tone="success">{{ t('auth.codeSentSuccess') }}</PearlAuthNotice>
         <div v-if="actionCaptchaEnabled || (turnstileEnabled && showResendTurnstile)" class="pearl-auth-captcha">
           <TurnstileWidget ref="turnstileRef" :site-key="turnstileSiteKey" :turnstile-enabled="turnstileEnabled" :turnstile-site-key="turnstileSiteKey" :tencent-enabled="tencentCaptchaEnabled" :tencent-app-id="tencentCaptchaAppId" :tencent-region="tencentCaptchaRegion" :aliyun-enabled="aliyunCaptchaEnabled" :aliyun-scene-id="aliyunCaptchaSceneId" :aliyun-prefix="aliyunCaptchaPrefix" :aliyun-region="aliyunCaptchaRegion" @verify="onTurnstileVerify" @expire="onTurnstileExpire" @error="onTurnstileError" />
@@ -44,7 +54,7 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
-import PearlAuthField from '@/ui/pearl/components/auth/PearlAuthField.vue'
+import { UiPinInput } from '@ai-design-system/ui/core'
 import PearlAuthButton from '@/ui/pearl/components/auth/PearlAuthButton.vue'
 import PearlAuthNotice from '@/ui/pearl/components/auth/PearlAuthNotice.vue'
 import { ArrowLeft, ArrowRight } from '@lucide/vue'
@@ -89,6 +99,20 @@ const errorMessage = ref<string>('')
 const emailConflictCode = ref<'' | 'EMAIL_EXISTS' | 'SUBSITE_EMAIL_OCCUPIED'>('')
 const codeSent = ref<boolean>(false)
 const verifyCode = ref<string>('')
+const verifyCodeDigits = computed<string[]>({
+  get: () => {
+    const clean = verifyCode.value.replace(/\D/g, '').slice(0, 6)
+    return Array.from({ length: 6 }, (_, i) => clean[i] ?? '')
+  },
+  set: (digits) => {
+    verifyCode.value = digits
+      .map((digit) => String(digit ?? '').replace(/\D/g, '').slice(0, 1))
+      .join('')
+    if (errors.value.code) {
+      errors.value.code = ''
+    }
+  },
+})
 const countdown = ref<number>(0)
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 

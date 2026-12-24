@@ -104,6 +104,17 @@ vi.mock('@/api/client', () => ({
   },
 }))
 
+async function fillVerifyCode(wrapper: ReturnType<typeof mount>, code: string) {
+  const digits = wrapper.findAll('input.ui-pin-digit')
+  if (digits.length === 6) {
+    for (let i = 0; i < 6; i++) {
+      await digits[i].setValue(code[i] ?? '')
+    }
+    return
+  }
+  await wrapper.get('#code').setValue(code)
+}
+
 describe('EmailVerifyView', () => {
   beforeEach(() => {
     pushMock.mockReset()
@@ -415,7 +426,7 @@ describe('EmailVerifyView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('#code').setValue('123456')
+    await fillVerifyCode(wrapper, '123456')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
@@ -618,7 +629,7 @@ describe('EmailVerifyView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('#code').setValue('123456')
+    await fillVerifyCode(wrapper, '123456')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
@@ -694,7 +705,7 @@ describe('EmailVerifyView', () => {
       turnstile_token: 'send-code-token',
     })
 
-    await wrapper.get('#code').setValue('123456')
+    await fillVerifyCode(wrapper, '123456')
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
 
     await wrapper.get('[data-testid="create-turnstile"]').trigger('click')
@@ -752,7 +763,7 @@ describe('EmailVerifyView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('#code').setValue('123456')
+    await fillVerifyCode(wrapper, '123456')
     await wrapper.get('[data-testid="create-turnstile"]').trigger('click')
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
 
@@ -811,7 +822,7 @@ describe('EmailVerifyView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('#code').setValue('123456')
+    await fillVerifyCode(wrapper, '123456')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
@@ -857,7 +868,7 @@ describe('EmailVerifyView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('#code').setValue('654321')
+    await fillVerifyCode(wrapper, '654321')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
@@ -921,7 +932,7 @@ describe('EmailVerifyView', () => {
       password: 'secret-456',
     })
 
-    await wrapper.get('#code').setValue('654321')
+    await fillVerifyCode(wrapper, '654321')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 

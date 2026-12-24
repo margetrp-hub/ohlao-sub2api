@@ -7,7 +7,7 @@
           <div class="usage-command-actions">
             <button v-if="isHeaderDocked" type="button" class="usage-records-jump" aria-controls="usage-detail-records" @click="jumpToRecords">{{ t('usage.jumpToRecords') }} ↓</button>
             <DateRangePicker v-model:start-date="startDate" v-model:end-date="endDate" v-model:preset="datePreset" @change="onDateRangeChange" />
-            <div class="usage-granularity"><Select v-model="granularity" :options="granularityOptions" :aria-label="t('admin.dashboard.granularity')" @change="loadChartData" /></div>
+            <div class="usage-granularity"><UiSegmentedControl :model-value="granularity" :options="granularitySegmentedOptions" :label="t('admin.dashboard.granularity')" size="sm" @update:model-value="onGranularityChange" /></div>
           </div>
         </Teleport>
       </header>
@@ -37,16 +37,15 @@
       </section>
 
       <div class="composition-section card overflow-hidden">
-        <div v-if="errorViewEnabled" class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--pearl-divider)] px-5 pt-2.5">
-          <div class="flex items-center gap-5">
-            <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
-              {{ t('usage.tabs.usage') }}
-            </button>
-            <button class="tab !px-0.5" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
-              {{ t('usage.tabs.errors') }}
-            </button>
-          </div>
-          <div ref="usageIpGeoTargetRef" class="mb-2 flex items-center empty:hidden" />
+        <div v-if="errorViewEnabled" class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--pearl-divider)] px-5 py-2.5">
+          <UiSegmentedControl
+            :model-value="activeTab"
+            :options="usageTabOptions"
+            :label="t('usage.title')"
+            size="sm"
+            @update:model-value="onUsageTabChange"
+          />
+          <div ref="usageIpGeoTargetRef" class="flex items-center empty:hidden" />
         </div>
 
         <div class="border-b border-[var(--pearl-divider)] px-5 py-3">
@@ -218,6 +217,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
+import { UiSegmentedControl } from '@ai-design-system/ui/core'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
@@ -390,10 +390,27 @@ const sortState = reactive({
   sort_order: 'desc' as 'asc' | 'desc',
 })
 
-const granularityOptions = computed<SelectOption[]>(() => [
+const granularitySegmentedOptions = computed(() => [
   { value: 'day', label: t('admin.dashboard.day') },
   { value: 'hour', label: t('admin.dashboard.hour') },
 ])
+const usageTabOptions = computed(() => [
+  { value: 'usage', label: t('usage.tabs.usage') },
+  { value: 'errors', label: t('usage.tabs.errors') },
+])
+function onGranularityChange(value: string | number) {
+  const next = value === 'day' ? 'day' : 'hour'
+  if (granularity.value === next) return
+  granularity.value = next
+  void loadChartData()
+}
+function onUsageTabChange(value: string | number) {
+  if (value === 'errors') {
+    switchToErrors()
+    return
+  }
+  activeTab.value = 'usage'
+}
 const requestTypeOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.usage.allTypes') },
   { value: 'ws_v2', label: t('usage.ws') },

@@ -30,7 +30,38 @@
   position: relative;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-icon {
-  transition: color 180ms ease, opacity 180ms ease;
+  transition: color 180ms ease, opacity 180ms ease, transform 180ms var(--craft-spring);
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:active > .pearl-nav-icon {
+  transform: scale(0.9);
+  transition-duration: 75ms;
+}
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-flip { animation: ui-part-flip var(--ui-icon-dur, 560ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-draw { stroke-dasharray: 1; animation: ui-part-draw var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)) forwards; }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-page { transform-origin: left center; animation: ui-part-page var(--ui-icon-dur, 560ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-sparkle { animation: ui-part-sparkle var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-sparkle-2 { animation: ui-part-sparkle var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--ui-icon-stagger, 70ms); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-sparkle-3 { animation: ui-part-sparkle var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)) calc(var(--ui-icon-stagger, 70ms) * 2); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-bar { transform-origin: 50% 100%; animation: ui-part-rise var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-bar-2 { transform-origin: 50% 100%; animation: ui-part-rise var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)) var(--ui-icon-stagger, 70ms); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-bar-3 { transform-origin: 50% 100%; animation: ui-part-rise var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)) calc(var(--ui-icon-stagger, 70ms) * 2); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-bell { transform-origin: 50% 8%; animation: ui-part-swing-top var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-flap { animation: ui-part-open var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-layer-top { --ui-part-shift: -3px; animation: ui-part-separate var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-layer-bottom { --ui-part-shift: 3px; animation: ui-part-separate var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-light { animation: ui-part-light var(--ui-dur-deliberate, 420ms) ease-in-out; }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-light-2 { animation: ui-part-light var(--ui-dur-deliberate, 420ms) ease-in-out var(--ui-icon-stagger, 70ms); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-lift { animation: ui-part-lift var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item:focus-visible, .pearl-sidebar-cmd:focus-visible, .pearl-ann-trigger:focus-visible) > .ui-icon .ui-icon-part-turn { animation: ui-part-turn var(--ui-dur-deliberate, 420ms) var(--ui-icon-ease, cubic-bezier(0.22, 1, 0.36, 1)); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:is(:hover, :focus-visible) > .pearl-nav-icon[data-motion='swing'] { animation: ui-icon-swing var(--ui-dur-deliberate, 420ms) var(--ui-ease-out-soft, ease-out); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:is(:hover, :focus-visible) > .pearl-nav-icon[data-motion='rise'] { animation: ui-icon-rise var(--ui-dur-slow, 320ms) var(--ui-ease-out-soft, ease-out); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:is(:hover, :focus-visible) > .pearl-nav-icon[data-motion='twinkle'] { animation: ui-icon-twinkle var(--ui-dur-deliberate, 420ms) var(--ui-ease-out-soft, ease-out); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:is(:hover, :focus-visible) > .pearl-nav-icon[data-motion='bounce'] { animation: ui-icon-bounce var(--ui-dur-deliberate, 420ms) var(--ui-ease-spring, ease-out); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:is(:hover, :focus-visible) > .pearl-nav-icon[data-motion='wiggle'] { animation: ui-icon-wiggle var(--ui-dur-slow, 320ms) var(--ui-ease-out-soft, ease-out); }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:is(:hover, :focus-visible) > .pearl-nav-icon[data-motion='spin'] { animation: ui-icon-spin var(--ui-dur-slow, 320ms) var(--ui-ease-out-soft, ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item:active > .pearl-nav-icon { transform: none; }
+  :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item .pearl-nav-icon[data-motion] { animation: none !important; }
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page']::before {
   content: '';

@@ -30,7 +30,18 @@
     <div class="key-detail-actions">
       <button type="button" class="btn btn-primary" @click="$emit('use', apiKey)"><Icon name="terminal" size="sm" class="mr-1.5" />{{ isZh ? '接入终端' : 'Configure Terminal' }}</button>
       <button type="button" class="btn btn-secondary" @click="$emit('usage', apiKey)"><Icon name="chart" size="sm" class="mr-1.5" />{{ isZh ? '查看用量' : 'View Usage' }}</button>
-      <button type="button" class="btn btn-secondary" @click="$emit('copy', apiKey)"><Icon :name="copied ? 'check' : 'clipboard'" size="sm" class="mr-1.5" />{{ t(copied ? 'keys.copied' : 'keys.copyToClipboard') }}</button>
+      <span class="ui-copy" :data-state="copied ? 'copied' : 'idle'">
+        <button type="button" class="btn btn-secondary ui-button" @click="$emit('copy', apiKey)">
+          <svg class="ui-copy-icon mr-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline v-if="copied" points="20 6 9 17 4 12" />
+            <template v-else>
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </template>
+          </svg>
+          {{ t(copied ? 'keys.copied' : 'keys.copyToClipboard') }}
+        </button>
+      </span>
       <button type="button" class="btn btn-secondary" @click="$emit('edit', apiKey)"><Icon name="edit" size="sm" class="mr-1.5" />{{ t('common.edit') }}</button>
     </div>
   </section>

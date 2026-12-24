@@ -1,23 +1,13 @@
 <template>
   <AppLayout>
     <PearlAccountPage class="pearl-activity-center-page" :title="t('nav.activityCenter')">
-      <div class="pearl-checkout-tabs pearl-activity-tabs" role="tablist" :aria-label="t('nav.activityCenter')">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          type="button"
-          role="tab"
-          class="pearl-checkout-tab"
-          :aria-selected="activeTab === tab.key"
-          :aria-pressed="activeTab === tab.key"
-          @click="selectTab(tab.key)"
-        >
-          <CalendarCheck v-if="tab.key === 'checkin'" :size="16" />
-          <Users v-else-if="tab.key === 'affiliate'" :size="16" />
-          <ReceiptText v-else :size="16" />
-          <span>{{ tab.label }}</span>
-        </button>
-      </div>
+      <UiSegmentedControl
+        :model-value="activeTab"
+        :options="segmentedTabs"
+        :label="t('nav.activityCenter')"
+        class="pearl-activity-segmented"
+        @update:model-value="selectTab(String($event) as ActivityTab)"
+      />
 
       <section v-if="activeTab === 'checkin'" class="pearl-activity-panel" role="tabpanel">
         <PearlPointsAccount :user-id="user?.id" embedded @open-game="openGameCenter" />
@@ -38,7 +28,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { CalendarCheck, ReceiptText, Users } from '@lucide/vue'
+import { UiSegmentedControl } from '@ai-design-system/ui/core'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AffiliatePanel from '@/components/user/AffiliatePanel.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
@@ -71,6 +61,10 @@ const tabs = computed<Array<{ key: ActivityTab; label: string }>>(() => {
   }
   return list
 })
+
+const segmentedTabs = computed(() =>
+  tabs.value.map(item => ({ value: item.key, label: item.label }))
+)
 
 function resolveTabFromQuery(raw: unknown): ActivityTab {
   const candidate = String(Array.isArray(raw) ? raw[0] : raw ?? '').trim().toLowerCase()

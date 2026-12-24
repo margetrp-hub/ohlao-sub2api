@@ -34,20 +34,36 @@
             <p class="pearl-account-kicker mb-2">{{ t('affiliate.yourCode') }}</p>
             <div class="pearl-affiliate-code-field">
               <code :title="detail.aff_code">{{ detail.aff_code }}</code>
-              <button type="button" class="btn btn-secondary" @click="copyCode">
-                <Icon name="copy" size="sm" />
-                {{ t('affiliate.copyCode') }}
-              </button>
+              <span class="ui-copy" :data-state="copiedField === 'code' ? 'copied' : 'idle'">
+                <button type="button" class="btn btn-secondary ui-button" @click="copyCode">
+                  <svg class="ui-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline v-if="copiedField === 'code'" points="20 6 9 17 4 12" />
+                    <template v-else>
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </template>
+                  </svg>
+                  {{ copiedField === 'code' ? t('common.copied') : t('affiliate.copyCode') }}
+                </button>
+              </span>
             </div>
           </div>
           <div>
             <p class="pearl-account-kicker mb-2">{{ t('affiliate.inviteLink') }}</p>
             <div class="pearl-affiliate-code-field">
               <code :title="inviteLink">{{ inviteLink }}</code>
-              <button type="button" class="btn btn-secondary" @click="copyInviteLink">
-                <Icon name="copy" size="sm" />
-                {{ t('affiliate.copyLink') }}
-              </button>
+              <span class="ui-copy" :data-state="copiedField === 'link' ? 'copied' : 'idle'">
+                <button type="button" class="btn btn-secondary ui-button" @click="copyInviteLink">
+                  <svg class="ui-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline v-if="copiedField === 'link'" points="20 6 9 17 4 12" />
+                    <template v-else>
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </template>
+                  </svg>
+                  {{ copiedField === 'link' ? t('common.copied') : t('affiliate.copyLink') }}
+                </button>
+              </span>
             </div>
           </div>
         </div>
@@ -121,7 +137,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ReceiptText } from '@lucide/vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -144,6 +160,16 @@ const { copyToClipboard } = useClipboard()
 const loading = ref(true)
 const transferring = ref(false)
 const detail = ref<UserAffiliateDetail | null>(null)
+const copiedField = ref<'' | 'code' | 'link'>('')
+let copiedFieldTimer: ReturnType<typeof setTimeout> | undefined
+
+function markCopied(field: 'code' | 'link') {
+  copiedField.value = field
+  if (copiedFieldTimer) clearTimeout(copiedFieldTimer)
+  copiedFieldTimer = setTimeout(() => {
+    if (copiedField.value === field) copiedField.value = ''
+  }, 2000)
+}
 
 const inviteLink = computed(() => {
   if (!detail.value) return ''
@@ -174,12 +200,14 @@ async function loadAffiliateDetail(silent = false): Promise<void> {
 
 async function copyCode(): Promise<void> {
   if (!detail.value?.aff_code) return
-  await copyToClipboard(detail.value.aff_code, t('affiliate.codeCopied'))
+  const ok = await copyToClipboard(detail.value.aff_code, t('affiliate.codeCopied'))
+  if (ok) markCopied('code')
 }
 
 async function copyInviteLink(): Promise<void> {
   if (!inviteLink.value) return
-  await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
+  const ok = await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
+  if (ok) markCopied('link')
 }
 
 async function transferQuota(): Promise<void> {
@@ -203,6 +231,9 @@ defineExpose({ refresh: () => loadAffiliateDetail(), loading, transferring })
 
 onMounted(() => {
   void loadAffiliateDetail()
+})
+onBeforeUnmount(() => {
+  if (copiedFieldTimer) clearTimeout(copiedFieldTimer)
 })
 </script>
 

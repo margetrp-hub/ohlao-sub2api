@@ -107,22 +107,25 @@ onBeforeUnmount(() => {
           @keydown.space.prevent="copy(item.endpoint)"
         >{{ item.endpoint }}</code>
 
-        <button
-          type="button"
-          class="rounded p-0.5 transition-colors"
-          :class="copiedEndpoint === item.endpoint
-            ? 'text-emerald-500 dark:text-emerald-400'
-            : 'text-gray-400 hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400'"
-          :aria-label="tooltipHint(item.endpoint)"
-          @click="copy(item.endpoint)"
-        >
-          <svg v-if="copiedEndpoint === item.endpoint" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
-          <svg v-else class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
-        </button>
+        <span class="ui-copy" :data-state="copiedEndpoint === item.endpoint ? 'copied' : 'idle'">
+          <button
+            type="button"
+            class="rounded p-0.5 transition-colors"
+            :class="copiedEndpoint === item.endpoint
+              ? 'text-emerald-500 dark:text-emerald-400'
+              : 'text-gray-400 hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400'"
+            :aria-label="tooltipHint(item.endpoint)"
+            @click="copy(item.endpoint)"
+          >
+            <svg class="ui-copy-icon h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline v-if="copiedEndpoint === item.endpoint" points="20 6 9 17 4 12" />
+              <template v-else>
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </template>
+            </svg>
+          </button>
+        </span>
 
         <a
           :href="speedTestUrl(item.endpoint)"

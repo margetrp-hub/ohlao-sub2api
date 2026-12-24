@@ -1,3 +1,4 @@
+import type { SidebarIconMotion, UiIconName } from '@ai-design-system/ui/core'
 import { sanitizeUrl } from '@/utils/url'
 
 export interface WorkspaceNavItem {
@@ -5,9 +6,92 @@ export interface WorkspaceNavItem {
   label: string
   icon: unknown
   iconSvg?: string
+  uiIcon?: UiIconName
+  iconMotion?: SidebarIconMotion
   audience?: 'admin' | 'user'
   workspace?: string
   externalUrl?: string
+}
+
+const NAV_UI_ICON_BY_PATH: Record<string, UiIconName> = {
+  '/purchase': 'wallet',
+  '/dashboard': 'grid',
+  '/admin/dashboard': 'grid',
+  '/model-plaza': 'grid',
+  '/keys': 'key',
+  '/usage': 'chart',
+  '/admin/usage': 'chart',
+  '/admin/ops': 'chart',
+  '/admin/orders/dashboard': 'chart',
+  '/available-channels': 'layers',
+  '/subsite-admin/channels': 'layers',
+  '/admin/channels': 'layers',
+  '/monitor': 'activity',
+  '/admin/channels/monitor': 'activity',
+  '/studio': 'sparkles',
+  '/batch-image': 'image',
+  '/subscriptions': 'credit-card',
+  '/admin/subscriptions': 'credit-card',
+  '/subsite-admin/finance': 'credit-card',
+  '/admin/orders/plans': 'credit-card',
+  '/admin/affiliates/transfers': 'credit-card',
+  '/orders': 'receipt',
+  '/affiliate/rebates': 'receipt',
+  '/admin/orders': 'receipt',
+  '/admin/affiliates/rebates': 'receipt',
+  '/admin/redeem': 'receipt',
+  '/admin/channels/pricing': 'bookmark',
+  '/activities/checkin': 'calendar',
+  '/team': 'users',
+  '/affiliate': 'users',
+  '/admin/users': 'users',
+  '/subsite-admin/users': 'users',
+  '/admin/teams': 'users',
+  '/admin/affiliates': 'users',
+  '/admin/affiliates/invites': 'users',
+  '/profile': 'user',
+  '/tickets': 'message',
+  '/subsite-admin/support': 'message',
+  '/admin/tickets': 'message',
+  '/admin/settings': 'settings',
+  '/subsite-admin/site': 'settings',
+  '/admin/account-health': 'shield',
+  '/admin/security-audit': 'shield',
+  '/admin/risk-control': 'shield',
+  '/admin/prompt-audit': 'shield',
+  '/admin/audit-logs': 'shield',
+  '/admin/proxies': 'server',
+  '/subsite-apply': 'server',
+  '/admin/groups': 'folder',
+  '/admin/announcements': 'bell',
+}
+
+const NAV_ICON_MOTION_BY_PATH: Record<string, SidebarIconMotion> = {
+  '/activities': 'wiggle',
+  '/redeem': 'wiggle',
+  '/admin/promo-codes': 'wiggle',
+  '/activities/game': 'wiggle',
+  '/activities/haolema': 'wiggle',
+  '/admin/plugins': 'bounce',
+  '/admin/accounts': 'rise',
+  '/admin/subsites': 'rise',
+  '/subsite-admin/overview': 'rise',
+  '/settings/mcp': 'twinkle',
+}
+
+export function resolveNavUiIcon(item: Pick<WorkspaceNavItem, 'path' | 'uiIcon' | 'iconSvg' | 'workspace'>): UiIconName | null {
+  if (item.iconSvg) return null
+  if (item.uiIcon) return item.uiIcon
+  if (NAV_UI_ICON_BY_PATH[item.path]) return NAV_UI_ICON_BY_PATH[item.path]
+  if (item.workspace === 'purchase' && /^https?:\/\//i.test(item.path)) return 'wallet'
+  return null
+}
+
+export function resolveNavIconMotion(item: Pick<WorkspaceNavItem, 'path' | 'iconMotion' | 'iconSvg'>): SidebarIconMotion {
+  if (item.iconMotion) return item.iconMotion
+  if (NAV_ICON_MOTION_BY_PATH[item.path]) return NAV_ICON_MOTION_BY_PATH[item.path]
+  if (item.iconSvg || item.path.startsWith('/custom/')) return 'bounce'
+  return 'rise'
 }
 
 export interface BackupRechargeLink {

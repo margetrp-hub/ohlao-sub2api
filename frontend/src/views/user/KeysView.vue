@@ -192,24 +192,27 @@
               <code class="key-api-readout code text-xs">
                 {{ maskApiKey(value) }}
               </code>
-              <button
-                @click="copyToClipboard(value, row.id)"
-                class="key-copy-control rounded-lg p-1 transition-colors hover:bg-ui-soft"
-                :class="
-                  copiedKeyId === row.id
-                    ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                "
-                :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
-              >
-                <Icon
-                  v-if="copiedKeyId === row.id"
-                  name="check"
-                  size="sm"
-                  :stroke-width="2"
-                />
-                <Icon v-else name="clipboard" size="sm" />
-              </button>
+              <span class="ui-copy" :data-state="copiedKeyId === row.id ? 'copied' : 'idle'">
+                <button
+                  type="button"
+                  @click="copyToClipboard(value, row.id)"
+                  class="key-copy-control rounded-lg p-1 transition-colors hover:bg-ui-soft"
+                  :class="
+                    copiedKeyId === row.id
+                      ? 'text-green-500'
+                      : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                  "
+                  :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
+                >
+                  <svg class="ui-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline v-if="copiedKeyId === row.id" points="20 6 9 17 4 12" />
+                    <template v-else>
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </template>
+                  </svg>
+                </button>
+              </span>
             </div>
           </template>
 

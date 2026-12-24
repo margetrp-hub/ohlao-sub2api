@@ -2,6 +2,17 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.9] - 2026-12-25
+
+### 设计库 v1.36.1 微交互与硬件级触感控件全面接入
+- **侧栏与公告中心部件级图标微交互**：在 `PearlNavigation` 与 `PearlAnnouncementCenter` 接入 `@ai-design-system/ui/core` 的 `UiIcon` 部件级 SVG 微交互（覆盖钱包、网格、钥匙、柱状图、层级、星芒、卡面、小票、波形、日历、用户组、工单、齿轮、盾牌、服务器、文件夹、铃铛、书页、搜索放大镜等），未覆盖与自定义图标挂载 `data-motion` 整图标动效兜底，补齐 `:focus-visible` 触发与按压回弹，并严格遵循 `prefers-reduced-motion`。
+- **修复 `ios`（液态玻璃）主题侧栏激活胶囊左竖线瑕疵**：在 `style-layouts.css` 隐藏 `[data-ui-design='ios'] .pearl-nav-item[aria-current='page']::before`，消除左侧 2px 竖线切入圆角胶囊弧边的问题；同步为公告中心未读红点启用 `data-pop="true"` 弹跳反馈。
+- **硬件级触感控件升级（v1.35）**：
+  - **`Toggle` / `ToggleSwitch`**：升级为凹槽导轨 + `I`/`○` 刻字 + 弹性陶瓷滑块（保持 `<button role="switch">` 兼容契约）。
+  - **`UiPinInput`**：升级邮箱验证（`EmailVerifyView`）、登录 2FA（`PearlTotpDialog`）与敏感操作二次验证（`TotpStepUpDialog`）为 6 格陶瓷 OTP 输入框（`3 — 3` 分隔、剪贴板整串粘贴、输完波浪动画、错误抖动）。
+  - **`UiSegmentedControl`**：在活动中心、使用记录（日/时粒度与请求/错误 Tab）、渠道监控视图切换及充值页顶部切换条落地凹槽托盘 + 弹簧滑块分段器。
+- **日常微反馈与标签输入**：支付结果（`PearlPaymentState`）与兑换成功（`RedeemPanel`）接入 `UiSuccessCheck` 描边对勾，兑换失败触发 `ui-shake` + `ui-error-enter`；密钥表、密钥详情、接入配置代码块、API 端点与邀请返利复制统一启用 `ui-copy` 弹簧描边对勾；后台邮箱后缀白名单升级为 `UiTagsInput`（实时计数胶囊、弹性标签与 Backspace 二次删除确认）。
+
 ## [v0.2.32-OL.1.8] - 2026-12-24
 
 ### 设计系统与全站语义 Token 升级

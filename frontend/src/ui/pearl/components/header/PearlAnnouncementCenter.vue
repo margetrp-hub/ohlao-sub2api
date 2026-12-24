@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft, Bell, CheckCheck, ChevronRight, LoaderCircle, RefreshCw, X } from '@lucide/vue'
+import { ArrowLeft, CheckCheck, ChevronRight, LoaderCircle, RefreshCw, X } from '@lucide/vue'
+import { UiIcon } from '@ai-design-system/ui/core'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { useAnnouncementStore } from '@/stores/announcements'
 import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
@@ -171,7 +172,7 @@ onBeforeUnmount(() => { viewGeneration++ })
       <PopoverAnchor v-if="variant === 'card'" as-child>
         <section class="pearl-ann-card" :aria-label="copy.title">
           <header class="pearl-ann-card-heading">
-            <h2><Bell :size="15" />{{ copy.title }}<span v-if="unreadCount" class="pearl-ann-unread">{{ unreadCount > 99 ? '99+' : unreadCount }}</span></h2>
+            <h2><UiIcon name="bell" :size="15" />{{ copy.title }}<span v-if="unreadCount" :key="unreadCount" class="pearl-ann-unread" data-pop="true">{{ unreadCount > 99 ? '99+' : unreadCount }}</span></h2>
             <button type="button" class="pearl-ann-icon-button" :disabled="loading" :aria-label="copy.refresh" @click="refresh"><RefreshCw :size="14" :class="{ 'pearl-ann-spin': loading }" /></button>
           </header>
           <div v-if="loadError" class="pearl-ann-error" role="alert"><span>{{ copy.loadError }}</span><button type="button" :disabled="loading" @click="refresh">{{ copy.retry }}</button></div>
@@ -189,8 +190,8 @@ onBeforeUnmount(() => { viewGeneration++ })
       </PopoverAnchor>
       <PearlTooltip v-else :text="triggerTooltip" side="bottom" :disabled="open">
         <PopoverTrigger class="pearl-ann-trigger" :class="{ 'has-unread': unreadCount > 0 }" :aria-label="`${copy.title}，${unreadLabel}`" @click="selectedId = null; returnFocus = null">
-          <Bell :size="16" aria-hidden="true" />
-          <span v-if="unreadCount" class="pearl-ann-unread" aria-hidden="true">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
+          <UiIcon name="bell" :size="16" />
+          <span v-if="unreadCount" :key="unreadCount" class="pearl-ann-unread" data-pop="true" aria-hidden="true">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
         </PopoverTrigger>
       </PearlTooltip>
       <PopoverPortal>
@@ -248,6 +249,7 @@ onBeforeUnmount(() => { viewGeneration++ })
 .pearl-ann-trigger:hover,.pearl-ann-trigger[data-state=open]{background:var(--surface-soft,#f4f6f5);border-color:var(--border,#dfe3e7);color:var(--text,#25292b)}
 .pearl-ann-trigger.has-unread:hover,.pearl-ann-trigger.has-unread[data-state=open]{background:color-mix(in srgb,var(--accent,#527f71) 14%,var(--surface,#fff));border-color:color-mix(in srgb,var(--accent,#527f71) 42%,var(--border,#dfe3e7));color:var(--accent,#527f71)}
 .pearl-ann-unread{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:999px;font-size:10.5px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;background:var(--accent,#527f71);color:var(--on-accent,#fff)}
+.pearl-ann-unread[data-pop='true']{animation:ui-badge-pop var(--ui-dur-slow,320ms) var(--ui-ease-spring,cubic-bezier(0.34,1.56,0.64,1))}
 .pearl-ann-popover{box-sizing:border-box;width:min(410px,calc(100vw - 24px));max-height:min(540px,var(--reka-popover-content-available-height,calc(100dvh - 32px)));overflow-y:auto;overscroll-behavior:contain;background:var(--surface,#fff);color:var(--text,#25292b);border:1px solid var(--border,#dfe3e7);border-radius:min(var(--radius-overlay,16px),18px);box-shadow:0 16px 44px rgba(15,23,42,.16);padding:16px 18px;z-index:110;animation:pearl-ann-popover-in 140ms ease-out}
 .pearl-ann-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}.pearl-ann-heading>strong{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600}.pearl-ann-heading>div{display:flex;align-items:center;gap:4px}
 .pearl-ann-icon-button{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;background:none;padding:0;color:var(--muted,#667085)}.pearl-ann-icon-button:hover{background:var(--surface-soft,#f4f6f5);color:var(--text,#25292b)}
@@ -272,5 +274,5 @@ onBeforeUnmount(() => { viewGeneration++ })
 .pearl-ann-center button:focus-visible,.pearl-ann-popover button:focus-visible,.pearl-ann-popover a:focus-visible{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#527f71) 34%,transparent)}.pearl-ann-popover button:disabled{opacity:.5;cursor:default}.pearl-ann-spin{animation:pearl-ann-spin 1s linear infinite}
 @keyframes pearl-ann-popover-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 @keyframes pearl-ann-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.pearl-ann-popover,.pearl-ann-spin{animation:none}}
+@media(prefers-reduced-motion:reduce){.pearl-ann-popover,.pearl-ann-spin,.pearl-ann-unread[data-pop='true']{animation:none}}
 </style>

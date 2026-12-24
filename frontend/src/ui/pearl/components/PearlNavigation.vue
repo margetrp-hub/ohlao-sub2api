@@ -6,7 +6,8 @@ const prefetchedPaths = new Set<string>()
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Award, Layers3, ChevronDown, ChevronRight, Crown, Gem, Medal, Search, Shield, Sparkles, UserRound, KeyRound, LogOut, X, BookOpen, Languages, ShieldCheck, CreditCard, Network, Gift, Globe, Pin } from '@lucide/vue'
+import { Award, ChevronDown, ChevronRight, Crown, Gem, Medal, Shield, Sparkles, UserRound, KeyRound, LogOut, X, Languages, Gift, Globe, Pin } from '@lucide/vue'
+import { UiIcon, type UiIconName } from '@ai-design-system/ui/core'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogClose, DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from 'reka-ui'
 import { getMembership, type UserMembership } from '@/api/membership'
 import { useAppStore } from '@/stores/app'
@@ -18,7 +19,7 @@ import PearlTooltip from '@/ui/pearl/components/primitives/PearlTooltip.vue'
 import { AI_TROUPE_PERSONAS, type AITroupeMemberId } from '@/constants/aiTroupePersonas'
 import { useAITroupePreferences } from '@/composables/useAITroupePreferences'
 import { pearlPalette } from '../appearance'
-import { pearlNavigationGroups, activeWorkspaceItem, workspaceAudience, type WorkspaceNavItem, type PearlNavigationGroup } from '@/theme/workspace-navigation'
+import { pearlNavigationGroups, activeWorkspaceItem, workspaceAudience, resolveNavUiIcon, resolveNavIconMotion, type WorkspaceNavItem, type PearlNavigationGroup } from '@/theme/workspace-navigation'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 const props = defineProps<{ items: WorkspaceNavItem[]; admin: boolean; homePath: string }>()
@@ -81,13 +82,18 @@ const navigationId = useId()
 const groupKey = (section: string, group: PearlNavigationGroup) => `${section}:${group.id}`
 const isGroupOpen = (section: string, group: PearlNavigationGroup) => !group.label || Boolean(expandedGroups.value[groupKey(section, group)])
 function setGroupOpen(section: string, group: PearlNavigationGroup, open: boolean) { expandedGroups.value[groupKey(section, group)] = open }
-function groupIcon(group: PearlNavigationGroup) {
-  if (group.id === 'system-menu') return ShieldCheck
-  if (group.id === 'resources-menu' || group.id === 'models-menu') return Network
-  if (group.id === 'affiliate-menu' || group.id === 'activities-menu') return Gift
-  if (group.id === 'workspace-tools-menu') return Layers3
+function groupUiIcon(group: PearlNavigationGroup): UiIconName | null {
+  if (group.id === 'system-menu') return 'shield'
+  if (group.id === 'resources-menu' || group.id === 'models-menu' || group.id === 'workspace-tools-menu') return 'layers'
+  if (group.id === 'affiliate-menu' || group.id === 'activities-menu' || group.id === 'subsite-menu') return null
+  return 'credit-card'
+}
+function groupFallbackIcon(group: PearlNavigationGroup) {
   if (group.id === 'subsite-menu') return Globe
-  return CreditCard
+  return Gift
+}
+function groupFallbackMotion(group: PearlNavigationGroup) {
+  return group.id === 'subsite-menu' ? 'rise' : 'wiggle'
 }
 watch([activeItem, sections], ([active, currentSections]) => {
   if (!active) return
@@ -298,7 +304,7 @@ async function logout() { await auth.logout(); await router.push('/login') }
           :aria-label="isZh ? `快捷命令与页面跳转 (${cmdShortcutLabel})` : `Quick command palette (${cmdShortcutLabel})`"
           @click="emit('openCommand')"
         >
-          <Search :size="14" class="pearl-sidebar-cmd-icon" aria-hidden="true" />
+          <UiIcon name="search" :size="14" class="pearl-sidebar-cmd-icon" />
           <span class="pearl-sidebar-label pearl-sidebar-cmd-text">{{ isZh ? '快捷跳转' : 'Jump to…' }}</span>
           <kbd class="pearl-sidebar-label pearl-sidebar-cmd-kbd">{{ cmdShortcutLabel }}</kbd>
         </button>
@@ -320,16 +326,16 @@ async function logout() { await auth.logout(); await router.push('/login') }
         <div v-show="!isSectionCollapsed(section.id)" v-for="group in section.groups" :key="group.id" class="pearl-nav-group" :data-group="groupKey(section.id, group)">
           <PearlTooltip v-if="group.label" :text="group.label" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
             <button type="button" class="pearl-nav-item pearl-nav-group-trigger" :aria-label="isCollapsed ? group.label : undefined" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :aria-expanded="isGroupOpen(section.id, group)" :aria-controls="`${navigationId}-desktop-${groupKey(section.id, group)}`" :data-active="group.items.some(item => item.path === activeItem?.path) || undefined" @click="setGroupOpen(section.id, group, !isGroupOpen(section.id, group))">
-              <component :is="groupIcon(group)" class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ group.label }}</span><ChevronDown class="pearl-nav-group-chevron pearl-sidebar-label" :size="14" />
+              <UiIcon v-if="groupUiIcon(group)" :name="groupUiIcon(group)!" :size="17" class="pearl-nav-icon" /><span v-else class="pearl-nav-icon" :data-motion="groupFallbackMotion(group)"><component :is="groupFallbackIcon(group)" /></span><span class="pearl-sidebar-label">{{ group.label }}</span><ChevronDown class="pearl-nav-group-chevron pearl-sidebar-label" :size="14" />
             </button>
           </PearlTooltip>
           <div :id="`${navigationId}-desktop-${groupKey(section.id, group)}`" :class="{ 'pearl-nav-children': group.label }" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :inert="!isGroupOpen(section.id, group) || undefined"><div class="pearl-nav-links" :hidden="!isGroupOpen(section.id, group)">
             <PearlTooltip v-for="item in group.items" :key="item.path" :text="item.label" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
               <a v-if="isExternalNavPath(item.path)" :href="item.path" target="_blank" rel="noopener noreferrer" class="pearl-nav-item" :aria-label="isCollapsed ? item.label : undefined" @click="navigate(item.path)">
-                <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span>
+                <span v-if="item.iconSvg" class="pearl-nav-icon" :data-motion="resolveNavIconMotion(item)" v-html="sanitizeSvg(item.iconSvg)" /><UiIcon v-else-if="resolveNavUiIcon(item)" :name="resolveNavUiIcon(item)!" :size="17" class="pearl-nav-icon" /><span v-else-if="item.icon" class="pearl-nav-icon" :data-motion="resolveNavIconMotion(item)"><component :is="item.icon as Component" /></span><UiIcon v-else name="layers" :size="17" class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span>
               </a>
               <RouterLink v-else :to="item.path" class="pearl-nav-item" :aria-current="activeItem?.path === item.path ? 'page' : undefined" :aria-label="isCollapsed ? item.label : undefined" :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined" @mouseenter="prefetchRoute(item.path)" @focus="prefetchRoute(item.path)" @click="navigate(item.path)">
-                <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span><ChevronRight v-if="activeItem?.path === item.path" class="pearl-nav-end pearl-sidebar-label" :size="13" />
+                <span v-if="item.iconSvg" class="pearl-nav-icon" :data-motion="resolveNavIconMotion(item)" v-html="sanitizeSvg(item.iconSvg)" /><UiIcon v-else-if="resolveNavUiIcon(item)" :name="resolveNavUiIcon(item)!" :size="17" class="pearl-nav-icon" /><span v-else-if="item.icon" class="pearl-nav-icon" :data-motion="resolveNavIconMotion(item)"><component :is="item.icon as Component" /></span><UiIcon v-else name="layers" :size="17" class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ item.label }}</span><ChevronRight v-if="activeItem?.path === item.path" class="pearl-nav-end pearl-sidebar-label" :size="13" />
               </RouterLink>
             </PearlTooltip>
           </div></div>
@@ -338,7 +344,7 @@ async function logout() { await auth.logout(); await router.push('/login') }
     </nav>
     <div class="pearl-sidebar-bottom">
       <PearlTooltip v-if="docs" :text="t('nav.docs')" :side="tooltipSide" :delay="0" :disabled="!isCollapsed">
-        <a class="pearl-nav-item" :href="docs" :aria-label="isCollapsed ? t('nav.docs') : undefined" target="_blank" rel="noopener noreferrer"><BookOpen :size="17" /><span class="pearl-sidebar-label">{{ t('nav.docs') }}</span></a>
+        <a class="pearl-nav-item" :href="docs" :aria-label="isCollapsed ? t('nav.docs') : undefined" target="_blank" rel="noopener noreferrer"><UiIcon name="book" :size="17" class="pearl-nav-icon" /><span class="pearl-sidebar-label">{{ t('nav.docs') }}</span></a>
       </PearlTooltip>
       <DropdownMenuRoot v-model:open="profileOpen">
         <PearlTooltip :text="`${profile} · ${memberBadge.label}`" :side="tooltipSide" :delay="0" :disabled="!isCollapsed || profileOpen">
@@ -429,15 +435,15 @@ async function logout() { await auth.logout(); await router.push('/login') }
         <span class="pearl-nav-caption">{{ section.label }}</span>
         <div v-for="group in section.groups" :key="group.id" class="pearl-nav-group" :data-group="groupKey(section.id, group)">
           <button v-if="group.label" type="button" class="pearl-nav-item pearl-nav-group-trigger" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :aria-expanded="isGroupOpen(section.id, group)" :aria-controls="`${navigationId}-mobile-${groupKey(section.id, group)}`" :data-active="group.items.some(item => item.path === activeItem?.path) || undefined" @click="setGroupOpen(section.id, group, !isGroupOpen(section.id, group))">
-            <component :is="groupIcon(group)" class="pearl-nav-icon" /><span>{{ group.label }}</span><ChevronDown class="pearl-nav-group-chevron" :size="14" />
+            <UiIcon v-if="groupUiIcon(group)" :name="groupUiIcon(group)!" :size="17" class="pearl-nav-icon" /><span v-else class="pearl-nav-icon" :data-motion="groupFallbackMotion(group)"><component :is="groupFallbackIcon(group)" /></span><span>{{ group.label }}</span><ChevronDown class="pearl-nav-group-chevron" :size="14" />
           </button>
           <div :id="`${navigationId}-mobile-${groupKey(section.id, group)}`" :class="{ 'pearl-nav-children': group.label }" :data-state="isGroupOpen(section.id, group) ? 'open' : 'closed'" :inert="!isGroupOpen(section.id, group) || undefined"><div class="pearl-nav-links" :hidden="!isGroupOpen(section.id, group)">
             <template v-for="item in group.items" :key="item.path">
               <a v-if="isExternalNavPath(item.path)" :href="item.path" target="_blank" rel="noopener noreferrer" class="pearl-nav-item" @click="navigate(item.path)">
-                <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span>{{ item.label }}</span>
+                <span v-if="item.iconSvg" class="pearl-nav-icon" :data-motion="resolveNavIconMotion(item)" v-html="sanitizeSvg(item.iconSvg)" /><UiIcon v-else-if="resolveNavUiIcon(item)" :name="resolveNavUiIcon(item)!" :size="17" class="pearl-nav-icon" /><span v-else-if="item.icon" class="pearl-nav-icon" :data-motion="resolveNavIconMotion(item)"><component :is="item.icon as Component" /></span><UiIcon v-else name="layers" :size="17" class="pearl-nav-icon" /><span>{{ item.label }}</span>
               </a>
               <RouterLink v-else :to="item.path" class="pearl-nav-item" :aria-current="activeItem?.path === item.path ? 'page' : undefined" @click="navigate(item.path)">
-                <span v-if="item.iconSvg" class="pearl-nav-icon" v-html="sanitizeSvg(item.iconSvg)" /><component :is="item.icon as Component" v-else-if="item.icon" class="pearl-nav-icon" /><Layers3 v-else class="pearl-nav-icon" /><span>{{ item.label }}</span>
+                <span v-if="item.iconSvg" class="pearl-nav-icon" :data-motion="resolveNavIconMotion(item)" v-html="sanitizeSvg(item.iconSvg)" /><UiIcon v-else-if="resolveNavUiIcon(item)" :name="resolveNavUiIcon(item)!" :size="17" class="pearl-nav-icon" /><span v-else-if="item.icon" class="pearl-nav-icon" :data-motion="resolveNavIconMotion(item)"><component :is="item.icon as Component" /></span><UiIcon v-else name="layers" :size="17" class="pearl-nav-icon" /><span>{{ item.label }}</span>
               </RouterLink>
             </template>
           </div></div>
@@ -462,9 +468,11 @@ html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-templat
 .pearl-nav-links{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 .pearl-nav-children[data-state='open']{grid-template-rows:1fr;opacity:1}
 .pearl-nav-children .pearl-nav-item{font-size:12.5px;min-height:33px;padding:5px 10px;border-radius:8px}
-.pearl-nav-children .pearl-nav-icon{width:15px;height:15px}
+.pearl-nav-children .pearl-nav-icon,.pearl-nav-children .pearl-nav-icon svg{width:15px;height:15px}
 .pearl-nav-collapsed .pearl-nav-children{margin:0;padding-left:0;border-left:0}
-.pearl-nav-collapsed .pearl-nav-children .pearl-nav-icon{width:18px;height:18px}
+.pearl-nav-collapsed .pearl-nav-children .pearl-nav-icon,.pearl-nav-collapsed .pearl-nav-children .pearl-nav-icon svg{width:18px;height:18px}
+.pearl-nav-item .pearl-nav-icon{display:inline-grid;place-items:center}
+.pearl-nav-item .ui-icon svg{stroke-width:1.72}
 .pearl-nav-collapsed .pearl-sidebar .pearl-nav-item[aria-current='page']::after{display:none}
 .pearl-nav-collapsed .pearl-sidebar .pearl-profile{border-radius:10px}
 .pearl-sidebar .pearl-nav-item{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .24s var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}

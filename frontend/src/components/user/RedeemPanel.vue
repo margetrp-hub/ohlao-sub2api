@@ -23,7 +23,7 @@
               <label for="code" class="input-label">
                 {{ t('redeem.redeemCodeLabel') }}
               </label>
-              <div class="relative mt-1">
+              <div class="relative mt-1" :class="{ 'ui-shake': inputShaking }">
                 <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
                   <Icon name="gift" size="md" class="text-ui-faint" />
                 </div>
@@ -35,6 +35,7 @@
                   required
                   :placeholder="t('redeem.redeemCodePlaceholder')"
                   :disabled="submitting"
+                  :aria-invalid="Boolean(errorMessage) || undefined"
                   class="input py-2.5 pl-11 text-sm"
                 />
               </div>
@@ -97,9 +98,9 @@
           <div class="p-6">
             <div class="flex items-start gap-4">
               <div
-                class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/30"
+                class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-100/70 dark:bg-emerald-900/25"
               >
-                <Icon name="checkCircle" size="md" class="text-emerald-600 dark:text-emerald-400" />
+                <UiSuccessCheck :size="30" tone="success" :label="t('redeem.redeemSuccess')" />
               </div>
               <div class="flex-1">
                 <h3 class="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
@@ -158,7 +159,7 @@
       <transition name="fade">
         <div
           v-if="errorMessage"
-          class="pearl-account-surface border-red-200 bg-red-50/90 dark:border-red-800/50 dark:bg-red-900/20"
+          class="pearl-account-surface ui-error-enter border-red-200 bg-red-50/90 dark:border-red-800/50 dark:bg-red-900/20"
         >
           <div class="p-6">
             <div class="flex items-start gap-4">
@@ -381,6 +382,7 @@ import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import { listMyBonusWallets, type SubsiteBonusWalletView } from '@/api/subsiteAdmin'
+import { UiSuccessCheck } from '@ai-design-system/ui/core'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
 
@@ -518,9 +520,28 @@ const normalizeRedeemCode = (raw: string) =>
     .replace(/\s+/g, '')
     .trim()
 
+const inputShaking = ref(false)
+let shakeTimer: ReturnType<typeof setTimeout> | undefined
+function triggerInputShake() {
+  inputShaking.value = false
+  if (shakeTimer) clearTimeout(shakeTimer)
+  const start = () => {
+    inputShaking.value = true
+    shakeTimer = setTimeout(() => {
+      inputShaking.value = false
+    }, 450)
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(start)
+  } else {
+    start()
+  }
+}
+
 const handleRedeem = async () => {
   const cleanedCode = normalizeRedeemCode(redeemCode.value)
   if (!cleanedCode) {
+    triggerInputShake()
     appStore.showError(t('redeem.pleaseEnterCode'))
     return
   }
@@ -556,6 +577,7 @@ const handleRedeem = async () => {
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
   } catch (error: any) {
     errorMessage.value = error.response?.data?.detail || t('redeem.failedToRedeem')
+    triggerInputShake()
     appStore.showError(t('redeem.redeemFailed'))
   } finally {
     submitting.value = false
@@ -611,6 +633,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  if (shakeTimer) clearTimeout(shakeTimer)
   window.removeEventListener('pearl:intent', onRedeemIntent)
 })
 </script>

@@ -1,8 +1,8 @@
 .pearl-checkout-page{container:pearl-checkout/inline-size}
-.pearl-checkout-tabs{display:flex;flex-wrap:wrap;align-items:center;align-self:flex-start;gap:4px;padding:4px;max-width:100%;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft)}
-.pearl-checkout-tabs button,.pearl-checkout-tabs .pearl-checkout-tab-external{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:8px 15px;border-radius:7px;color:var(--muted);font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap;transition:background-color 280ms var(--ui-ease-out-soft),color 280ms var(--ui-ease-out-soft),box-shadow 280ms ease}
-.pearl-checkout-tabs button:hover,.pearl-checkout-tabs .pearl-checkout-tab-external:hover{color:var(--text);background:color-mix(in srgb,var(--surface) 60%,transparent)}
-.pearl-checkout-tabs button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 4px #152c4010}
+.pearl-checkout-tabs{display:inline-flex;flex-wrap:wrap;align-items:center;align-self:flex-start;gap:4px;padding:4px;max-width:100%}
+.pearl-checkout-tabs .ui-seg-btn{padding:8px 15px;font-size:13px}
+.pearl-checkout-tabs .pearl-checkout-tab-external{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:8px 14px;border-radius:7px;color:var(--muted);font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap;transition:background-color 220ms var(--ui-ease-out-soft),color 220ms var(--ui-ease-out-soft)}
+.pearl-checkout-tabs .pearl-checkout-tab-external:hover{color:var(--text);background:color-mix(in srgb,var(--surface) 60%,transparent)}
 .pearl-checkout-tab-external-arrow{opacity:.65;flex:none;margin-left:-2px}
 .pearl-checkout-tab-external:hover .pearl-checkout-tab-external-arrow{opacity:1}
 .pearl-checkout-account{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;border:1px solid var(--wallet-border,var(--border));border-radius:var(--radius-panel,14px);background:var(--wallet-surface,var(--surface-soft));color:var(--wallet-text,var(--text));box-shadow:var(--panel-shadow)}
