@@ -34,7 +34,7 @@
       @sort="(key, order) => $emit('sort', key, order)"
     >
         <template #cell-user="{ row }">
-          <div class="flex max-w-[138px] items-center gap-1 text-xs">
+          <div class="flex max-w-[118px] items-center gap-1 text-xs">
             <button
               v-if="row.user?.email"
               class="min-w-0 truncate font-medium text-primary-600 underline decoration-dashed underline-offset-2 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
@@ -52,20 +52,20 @@
         </template>
 
         <template #cell-username="{ row }">
-          <span v-if="row.user?.username?.trim()" class="block max-w-[68px] truncate text-xs text-gray-900 dark:text-white" :title="row.user.username.trim()">{{ row.user.username.trim() }}</span>
+          <span v-if="row.user?.username?.trim()" class="block max-w-[56px] truncate text-xs text-gray-900 dark:text-white" :title="row.user.username.trim()">{{ row.user.username.trim() }}</span>
           <span v-else class="text-xs text-gray-400 dark:text-gray-500">-</span>
         </template>
 
         <template #cell-api_key="{ row }">
-          <span class="block max-w-[82px] truncate text-xs text-gray-900 dark:text-white" :title="row.api_key?.name || '-'">{{ row.api_key?.name || '-' }}</span>
+          <span class="block max-w-[66px] truncate text-xs text-gray-900 dark:text-white" :title="row.api_key?.name || '-'">{{ row.api_key?.name || '-' }}</span>
         </template>
 
         <template #cell-account="{ row }">
-          <span class="block max-w-[78px] truncate text-xs text-gray-900 dark:text-white" :title="row.account?.name || '-'">{{ row.account?.name || '-' }}</span>
+          <span class="block max-w-[66px] truncate text-xs text-gray-900 dark:text-white" :title="row.account?.name || '-'">{{ row.account?.name || '-' }}</span>
         </template>
 
         <template #cell-model="{ row }">
-          <div class="space-y-0.5 text-xs">
+          <div class="max-w-[122px] space-y-0.5 text-xs">
             <div v-if="row.model_mapping_chain && row.model_mapping_chain.includes('→')" class="space-y-0.5">
               <div v-for="(step, i) in row.model_mapping_chain.split('→')" :key="i"
                    class="break-all"
@@ -125,7 +125,7 @@
         </template>
 
         <template #cell-endpoint="{ row }">
-          <div class="max-w-[114px] space-y-0.5 text-xs">
+          <div class="max-w-[90px] space-y-0.5 text-xs">
             <div class="truncate text-gray-700 dark:text-gray-300" :title="`${t('usage.inbound')}: ${row.inbound_endpoint?.trim() || '-'}`">
               <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
               <span class="ml-0.5">{{ row.inbound_endpoint?.trim() || '-' }}</span>
@@ -328,7 +328,7 @@
         </template>
 
         <template #cell-created_at="{ value }">
-          <span class="text-xs text-gray-600 dark:text-gray-400">{{ formatDateTime(value) }}</span>
+          <span class="text-[11.5px] text-gray-600 dark:text-gray-400">{{ formatDateTime(value) }}</span>
         </template>
 
         <template #cell-request_id="{ row }">
@@ -373,8 +373,8 @@
         </template>
 
         <template #cell-ip_address="{ row }">
-          <div v-if="row.ip_address" class="max-w-[118px] truncate">
-            <span class="font-mono text-xs text-gray-600 dark:text-gray-400">{{ row.ip_address }}</span>
+          <div v-if="row.ip_address" class="whitespace-nowrap">
+            <span class="font-mono text-[11.5px] text-gray-600 dark:text-gray-400">{{ row.ip_address }}</span>
             <IpGeoCell :ip="row.ip_address" />
           </div>
           <span v-else class="text-xs text-gray-400 dark:text-gray-500">-</span>
@@ -601,13 +601,13 @@ const hasFirstTokenMetric = (row: AdminUsageLog): boolean =>
 
 <style scoped>
 .pearl-usage-table{min-width:0;background:var(--surface,#fff);border-color:var(--border,#dce6eb);color:var(--text,#26363d)}
-.pearl-usage-table :deep(.usage-data-tag){border-radius:5px;font-size:11.5px;font-weight:450;padding:2px 5px}
-.pearl-usage-table :deep(td){font-variant-numeric:tabular-nums;padding:7px 5px}.pearl-usage-table :deep(.table-header){background:var(--surface-soft,#f5f8fa)}
-.pearl-usage-table :deep(.table-header th){font-size:11.5px;font-weight:520;letter-spacing:.01em;padding:8px 5px}
+.pearl-usage-table :deep(.usage-data-tag){border-radius:5px;font-size:11px;font-weight:450;padding:2px 4px}
+.pearl-usage-table :deep(td){font-variant-numeric:tabular-nums;padding:7px 4px}.pearl-usage-table :deep(.table-header){background:var(--surface-soft,#f5f8fa)}
+.pearl-usage-table :deep(.table-header th){font-size:11.5px;font-weight:520;letter-spacing:.01em;padding:8px 4px}
 .pearl-usage-table :deep(.table-header th),.pearl-usage-table :deep(td){border-color:var(--border,#dce6eb)}
-.pearl-usage-table :deep(th:first-child),.pearl-usage-table :deep(td:first-child){padding-left:16px}
-.pearl-usage-table :deep(th:last-child),.pearl-usage-table :deep(td:last-child){padding-right:16px}
-.pearl-usage-table :deep(.pearl-group-badge){max-width:118px}
+.pearl-usage-table :deep(th:first-child),.pearl-usage-table :deep(td:first-child){padding-left:14px}
+.pearl-usage-table :deep(th:last-child),.pearl-usage-table :deep(td:last-child){padding-right:14px}
+.pearl-usage-table :deep(.pearl-group-badge){max-width:96px}
 .dark .usage-token-input-icon{color:#9adabd}
 .dark .usage-token-output-icon{color:#d0b8ee}
 .dark .usage-token-cache-read{color:#91dce4}

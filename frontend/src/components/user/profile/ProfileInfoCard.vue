@@ -69,7 +69,7 @@
         </section>
       </div>
 
-      <div data-testid="profile-side-column" class="space-y-6">
+      <div data-testid="profile-side-column" class="space-y-6 empty:hidden">
         <section
           v-if="sourceHints.length"
           class="card border border-gray-100 bg-white/90 p-5 dark:border-dark-700 dark:bg-dark-900/50"

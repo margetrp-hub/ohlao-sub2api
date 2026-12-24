@@ -35,7 +35,7 @@
 :root[data-ui-theme='pearl'] .pearl-redeem-pagination { margin-top: auto; padding-top: 14px; }
 :root[data-ui-theme='pearl'] .connection-route {
   position: sticky;
-  top: 72px;
+  top: 63px;
   align-self: start;
 }
 :root[data-ui-theme='pearl'] .pearl-checkout-cashier {

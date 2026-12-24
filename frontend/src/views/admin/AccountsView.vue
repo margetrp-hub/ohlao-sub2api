@@ -2914,21 +2914,22 @@ onUnmounted(() => {
 
 <style scoped>
 .resource-accounts-table{min-width:0;max-width:100%}
-.resource-accounts-table :deep(th[data-field='recent_requests']),.resource-accounts-table :deep(td[data-field='recent_requests']){width:182px;min-width:178px;max-width:190px}
-.resource-accounts-table :deep(th),.resource-accounts-table :deep(td){padding-inline:9px}
-.resource-accounts-table :deep(th[data-field='name']),.resource-accounts-table :deep(td[data-field='name']){width:230px;min-width:210px;max-width:240px}
+.resource-accounts-table :deep(th[data-field='recent_requests']),.resource-accounts-table :deep(td[data-field='recent_requests']){width:152px;min-width:148px;max-width:158px}
+.resource-accounts-table :deep(th),.resource-accounts-table :deep(td){padding-inline:6px}
+.resource-accounts-table :deep(th[data-field='name']),.resource-accounts-table :deep(td[data-field='name']){width:222px;min-width:210px;max-width:228px}
 .resource-account-identity{width:210px;max-width:100%}
 .resource-accounts-table :deep(.data-table-mobile-value .resource-account-identity){width:100%;max-width:100%;min-width:0}
 .resource-account-identity .resource-identity-copy{flex:1;min-width:0;max-width:100%}
 .resource-account-identity .resource-account-name-link{min-width:0;max-width:100%;width:100%;margin-left:0}
 .resource-account-identity .resource-identity-name{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
 .resource-account-identity .resource-identity-subtitle{max-width:100%}
-.resource-accounts-table :deep(th[data-field='groups']),.resource-accounts-table :deep(td[data-field='groups']){width:196px;min-width:186px;max-width:204px;overflow:hidden}
-.resource-account-groups{width:100%;max-width:178px;min-width:0;overflow:hidden}
-.resource-accounts-table :deep(th[data-field='priority']),.resource-accounts-table :deep(td[data-field='priority']){min-width:96px;white-space:nowrap}
-.resource-accounts-table :deep(th[data-field='actions']),.resource-accounts-table :deep(td[data-field='actions']){min-width:164px;white-space:nowrap}
-.resource-accounts-table :deep(th[data-field='status']),.resource-accounts-table :deep(td[data-field='status']){width:126px;min-width:118px;max-width:148px}
-.resource-account-status{width:106px;max-width:100%;min-width:0}
+.resource-accounts-table :deep(th[data-field='groups']),.resource-accounts-table :deep(td[data-field='groups']){width:168px;min-width:162px;max-width:174px;overflow:hidden}
+.resource-account-groups{width:100%;max-width:156px;min-width:0;overflow:hidden}
+.resource-accounts-table :deep(th[data-field='usage']),.resource-accounts-table :deep(td[data-field='usage']){max-width:236px}
+.resource-accounts-table :deep(th[data-field='priority']),.resource-accounts-table :deep(td[data-field='priority']){min-width:88px;white-space:nowrap}
+.resource-accounts-table :deep(th[data-field='actions']),.resource-accounts-table :deep(td[data-field='actions']){min-width:152px;white-space:nowrap}
+.resource-accounts-table :deep(th[data-field='status']),.resource-accounts-table :deep(td[data-field='status']){width:110px;min-width:104px;max-width:118px}
+.resource-account-status{width:98px;max-width:100%;min-width:0}
 .resource-account-status :deep(.account-status-summary){flex-wrap:wrap;gap:4px}
 .resource-account-status :deep(.account-status-models){column-count:1}
 .resource-accounts-table :deep(.data-table-mobile-value .resource-account-status){width:100%}
