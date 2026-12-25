@@ -338,7 +338,7 @@ func (s *PaymentService) RequestRefundWithAmount(ctx context.Context, oid, uid i
 		if requestedAmt < 0.01 {
 			return infraerrors.BadRequest("INVALID_AMOUNT", "refund amount must be at least 0.01")
 		}
-		if requestedAmt-orderRemaining > paymentAmountToleranceForCurrency(PaymentOrderCurrency(o)) {
+		if paymentAmountExceedsByMoreThanTolerance(requestedAmt, orderRemaining, PaymentOrderCurrency(o)) {
 			return infraerrors.BadRequest("REFUND_AMOUNT_EXCEEDED", "refund amount exceeds remaining refundable order amount")
 		}
 	}
@@ -526,7 +526,7 @@ func (s *PaymentService) PrepareRefund(ctx context.Context, oid int64, amt float
 			amt = remaining
 		}
 	}
-	if amt-remaining > paymentAmountToleranceForCurrency(orderCurrency) {
+	if paymentAmountExceedsByMoreThanTolerance(amt, remaining, orderCurrency) {
 		return nil, nil, infraerrors.BadRequest("REFUND_AMOUNT_EXCEEDED", "refund amount exceeds remaining refundable balance")
 	}
 
