@@ -1638,7 +1638,7 @@ func (h *GatewayHandler) CodexModels(c *gin.Context) {
 		return
 	}
 	manifest := &service.OpenAIModelsResponse{Body: body, ETag: service.CodexModelsManifestETag(body)}
-	if err := manifest.PrepareCodexClientResponse(c.Query("client_version"), c.GetHeader("If-None-Match")); err != nil {
+	if err := manifest.PrepareCodexClientResponse(resolveCodexManifestClientVersion(c), c.GetHeader("If-None-Match")); err != nil {
 		h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to prepare Codex models manifest")
 		return
 	}

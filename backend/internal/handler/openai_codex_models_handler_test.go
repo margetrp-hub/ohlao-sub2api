@@ -1030,3 +1030,67 @@ func TestCodexModelsDiscoveryProjectsWildcardMappingWithoutAllowlist(t *testing.
 		})
 	}
 }
+
+func TestCodexModelsFormatCodexPreservesGPT63PersistentEffort(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	account := newPinnedCodexAccount(1, service.StatusActive, true, false)
+	account.Credentials["model_mapping"] = map[string]any{"gpt-6.3-astra": "gpt-6.3-astra"}
+	handler := newPinnedCodexTestHandler([]service.Account{account}, &codexModelsPinnedHTTPUpstream{}, 3)
+	group := &service.Group{
+		ID:       88,
+		Platform: service.PlatformOpenAI,
+	}
+
+	cases := []struct {
+		name           string
+		target         string
+		wantPersistent bool
+	}{
+		{name: "format=codex uses canonical version and preserves persistent", target: "/v1/models?format=codex", wantPersistent: true},
+		{name: "format=codex respects explicit old client_version", target: "/v1/models?format=codex&client_version=0.176.9", wantPersistent: false},
+		{name: "explicit old client_version strips persistent", target: "/v1/models?client_version=0.176.9", wantPersistent: false},
+		{name: "explicit 0.177.0+ client_version keeps persistent", target: "/v1/models?client_version=0.180.0", wantPersistent: true},
+		{name: "legacy unversioned path without format=codex strips persistent", target: "/backend-api/codex/models", wantPersistent: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodGet, tc.target, nil)
+			c.Set(string(middleware2.ContextKeyAPIKey), &service.APIKey{
+				ID:      1,
+				GroupID: &group.ID,
+				Group:   group,
+			})
+
+			handler.CodexModels(c)
+			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+
+			var payload struct {
+				Models []struct {
+					Slug                     string `json:"slug"`
+					SupportedReasoningLevels []struct {
+						Effort string `json:"effort"`
+					} `json:"supported_reasoning_levels"`
+				} `json:"models"`
+			}
+			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &payload))
+			foundAstra := false
+			hasPersistent := false
+			for _, m := range payload.Models {
+				if m.Slug != "gpt-6.3-astra" {
+					continue
+				}
+				foundAstra = true
+				for _, lvl := range m.SupportedReasoningLevels {
+					if lvl.Effort == "persistent" {
+						hasPersistent = true
+					}
+				}
+			}
+			require.True(t, foundAstra, "expected gpt-6.3-astra in manifest")
+			require.Equal(t, tc.wantPersistent, hasPersistent)
+		})
+	}
+}

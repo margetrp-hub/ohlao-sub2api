@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -204,11 +205,28 @@ func (h *OpenAIGatewayHandler) writeLocalCodexModelsFallback(c *gin.Context, gro
 	return true
 }
 
+// resolveCodexManifestClientVersion 解析 Codex 清单响应兼容性检查所用的客户端版本。
+// 显式传入 client_version 时原样遵守（旧版 Codex < 0.177.0 仍会过滤 persistent）；
+// 当网页「使用密钥」或工具通过 format=codex 下载通用清单且未指定旧版本时，沿用网关
+// 当前维护的规范 Codex 客户端版本，避免把 GPT-6.3 Astra 的 persistent 档位误裁掉。
+func resolveCodexManifestClientVersion(c *gin.Context) string {
+	if c == nil {
+		return ""
+	}
+	if version := strings.TrimSpace(c.Query("client_version")); version != "" {
+		return version
+	}
+	if strings.EqualFold(strings.TrimSpace(c.Query("format")), "codex") {
+		return service.CodexCanonicalClientVersion()
+	}
+	return ""
+}
+
 // writeCodexModelsResponse records the ETag the group's manifest is served with,
 // so codex.response.metadata events can be translated to it, and writes the
 // manifest response.
 func (h *OpenAIGatewayHandler) writeCodexModelsResponse(c *gin.Context, group *service.Group, manifest *service.OpenAIModelsResponse) {
-	if err := manifest.PrepareCodexClientResponse(c.Query("client_version"), c.GetHeader("If-None-Match")); err != nil {
+	if err := manifest.PrepareCodexClientResponse(resolveCodexManifestClientVersion(c), c.GetHeader("If-None-Match")); err != nil {
 		h.errorResponse(c, http.StatusInternalServerError, "api_error", "Failed to prepare Codex models manifest")
 		return
 	}

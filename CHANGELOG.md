@@ -2,6 +2,12 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.13] - 2026-12-25
+
+### GPT-6.3 Astra 持续模式清单修复与上游粘性保护合入
+- **修复 `format=codex` 清单误裁 GPT-6.3 Astra 持续模式（`persistent`）**：`openai_codex_models_handler.go` 与 `gateway_handler.go` 在 `format=codex` 且未显式传入 `client_version`（如网页「使用密钥」下载 `codex-models.json`）时回落到网关当前规范版本（`CodexCanonicalClientVersion()`），完整保留 `gpt-6.3-astra` 的 `persistent` 推理档位；显式传入旧版本号（`< 0.177.0`）时仍按兼容策略剥离。
+- **合入上游 PR `#9672`（`e94571549e`，`fix/openai-sticky-unsupported-side-model`）**：当 OpenAI 粘性会话中穿插辅助/侧边模型且主粘性账号不支持该模型时，本次临时溢出不清除也不覆写既有粘性绑定，避免主对话切号导致 Prompt Cache 断档。
+
 ## [v0.2.32-OL.1.12] - 2026-12-25
 
 ### 官网下载与开发文档同步至 OHLAO 助手 v3.0.0
