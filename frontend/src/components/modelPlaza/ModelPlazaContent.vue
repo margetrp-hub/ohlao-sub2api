@@ -117,7 +117,7 @@
       </template>
       <div
         v-else
-        class="rounded-2xl border border-dashed border-gray-300 px-5 py-12 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-400"
+        class="rounded-2xl border border-dashed border-ui-border px-5 py-12 text-center text-sm text-ui-muted"
       >
         <p>{{ filtersActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}</p>
         <component v-if="filtersActive" :is="journey ? OhlAction : 'button'" type="button" variant="secondary" class="mt-4" :class="journey ? '' : 'btn btn-secondary'" @click="resetFilters">

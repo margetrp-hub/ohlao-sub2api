@@ -98,7 +98,7 @@ function reviewClass(status?: string): string {
     case 'subsite_rejected': return 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'
     case 'escalated_to_admin': return 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
     case 'pending_subsite': return 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300'
-    default: return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'
+    default: return 'bg-ui-soft text-ui-muted'
   }
 }
 

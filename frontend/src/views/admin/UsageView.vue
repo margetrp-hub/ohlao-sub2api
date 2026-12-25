@@ -78,7 +78,7 @@
                 :open="showColumnDropdown"
                 :anchor="() => columnDropdownRef"
                 align="right"
-                menu-class="max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                menu-class="max-h-80 w-48 overflow-y-auto rounded-lg border border-ui-border bg-ui-surface py-1 shadow-lg"
                 @close="showColumnDropdown = false"
               >
                 <button
@@ -86,7 +86,7 @@
                   :key="col.key"
                   :data-testid="`usage-column-toggle-${col.key}`"
                   @click="toggleCurrentColumn(col.key)"
-                  class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+                  class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-ui-text-default hover:bg-ui-soft"
                 >
                   <span>{{ col.label }}</span>
                   <Icon

@@ -184,7 +184,7 @@
         <p class="mt-2 text-xs text-ui-muted">{{ t('admin.backup.schedule.ordinaryHint') }}</p>
         <BackupArchiveSettings v-model="archiveForm" />
         <p v-if="scheduleValidationError" class="mt-3 text-sm text-red-600 dark:text-red-400" role="alert">{{ scheduleValidationError }}</p>
-        <div class="mt-4 rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-dark-800 dark:text-gray-300" aria-live="polite">
+        <div class="mt-4 rounded-lg bg-ui-soft p-3 text-sm text-ui-text-default" aria-live="polite">
           <p class="font-medium">{{ t('admin.backup.schedule.preview') }}</p>
           <p>{{ retentionPreview }}</p>
         </div>
@@ -224,7 +224,7 @@
         <div class="pearl-backup-desktop-table overflow-x-auto">
           <table class="w-full min-w-[800px] text-sm">
             <thead>
-              <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-dark-700 dark:text-gray-400">
+              <tr class="border-b border-ui-border text-left text-xs uppercase tracking-wide text-ui-muted">
                 <th class="py-2 pr-4">ID</th>
                 <th class="py-2 pr-4">{{ t('admin.backup.columns.status') }}</th>
                 <th class="py-2 pr-4">{{ t('admin.backup.columns.fileName') }}</th>
@@ -237,7 +237,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="record in backups" :key="record.id" class="border-b border-gray-100 align-top dark:border-dark-800">
+              <tr v-for="record in backups" :key="record.id" class="border-b border-ui-border align-top">
                 <td class="py-3 pr-4 font-mono text-xs">{{ record.id }}</td>
                 <td class="py-3 pr-4">
                   <span
@@ -320,7 +320,7 @@
       <transition name="modal">
         <div v-if="showR2Guide" class="fixed inset-0 z-50 flex items-center justify-center p-4" @mousedown.self="showR2Guide = false">
           <div class="fixed inset-0 bg-black/50" @click="showR2Guide = false"></div>
-          <div class="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
+          <div class="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-ui-surface p-6 shadow-2xl">
             <button type="button" class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" @click="showR2Guide = false">
               <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
@@ -365,7 +365,7 @@
                 {{ t('admin.backup.r2Guide.step3.title') }}
               </h3>
               <p class="ml-8 text-sm text-ui-text-default">{{ t('admin.backup.r2Guide.step3.desc') }}</p>
-              <code class="ml-8 mt-1 block rounded bg-gray-100 px-3 py-2 text-xs text-gray-800 dark:bg-dark-700 dark:text-gray-200">https://&lt;{{ t('admin.backup.r2Guide.step3.accountId') }}&gt;.r2.cloudflarestorage.com</code>
+              <code class="ml-8 mt-1 block rounded bg-ui-soft px-3 py-2 text-xs text-ui-text">https://&lt;{{ t('admin.backup.r2Guide.step3.accountId') }}&gt;.r2.cloudflarestorage.com</code>
             </div>
 
             <!-- Step 4: Fill form -->
@@ -378,7 +378,7 @@
                 <table class="w-full text-sm">
                   <tbody>
                     <tr v-for="(row, i) in r2ConfigRows" :key="i" class="border-b border-ui-border last:border-0">
-                      <td class="whitespace-nowrap bg-gray-50 px-3 py-2 font-medium text-gray-700 dark:bg-dark-700 dark:text-gray-300">{{ row.field }}</td>
+                      <td class="whitespace-nowrap bg-ui-soft px-3 py-2 font-medium text-ui-text-default">{{ row.field }}</td>
                       <td class="px-3 py-2 text-ui-muted"><code class="text-xs">{{ row.value }}</code></td>
                     </tr>
                   </tbody>
@@ -407,7 +407,7 @@
           @mousedown.self="closeDownloadParts"
         >
           <div class="fixed inset-0 bg-black/50" @click="closeDownloadParts"></div>
-          <div class="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
+          <div class="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-ui-surface p-6 shadow-2xl">
             <button
               type="button"
               class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
@@ -422,7 +422,7 @@
               <div
                 v-for="part in downloadParts"
                 :key="part.index"
-                class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2 dark:border-dark-600"
+                class="flex items-center justify-between gap-3 rounded-lg border border-ui-border px-3 py-2"
               >
                 <span class="text-sm text-ui-text-default">
                   {{ t('admin.backup.actions.partLabel', { index: part.index }) }}
@@ -450,7 +450,7 @@
         @click.self="closeRestoreModal"
         @keydown.esc.stop="closeRestoreModal"
       >
-        <div class="w-full max-w-md overscroll-contain rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
+        <div class="w-full max-w-md overscroll-contain rounded-xl bg-ui-surface p-6 shadow-2xl">
           <h2 class="text-base font-bold text-ui-text">{{ t('admin.backup.actions.restore') }}</h2>
           <p class="mt-2 text-sm text-ui-text-default">{{ t('admin.backup.actions.restoreConfirm') }}</p>
           <div class="mt-4">
@@ -485,7 +485,7 @@
         @click.self="pendingDeleteBackup = null"
         @keydown.esc.stop="pendingDeleteBackup = null"
       >
-        <div class="w-full max-w-md overscroll-contain rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
+        <div class="w-full max-w-md overscroll-contain rounded-xl bg-ui-surface p-6 shadow-2xl">
           <h2 class="text-base font-bold text-ui-text">{{ t('common.delete') }}</h2>
           <p class="mt-2 text-sm text-ui-text-default">
             {{ t(pendingDeleteBackup.archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm') }}
@@ -1015,7 +1015,7 @@ function statusClass(status: string): string {
     case 'failed':
       return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
     default:
-      return 'bg-gray-100 text-gray-700 dark:bg-dark-800 dark:text-gray-300'
+      return 'bg-ui-soft text-ui-text-default'
   }
 }
 

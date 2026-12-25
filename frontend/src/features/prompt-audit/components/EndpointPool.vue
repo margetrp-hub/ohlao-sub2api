@@ -3,18 +3,18 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 id="prompt-pool-title" class="text-base font-semibold text-gray-950 dark:text-white">{{ t('admin.promptAudit.pool.title') }}</h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-dark-300">{{ t('admin.promptAudit.pool.description') }}</p>
+        <p class="mt-1 text-sm text-ui-muted">{{ t('admin.promptAudit.pool.description') }}</p>
       </div>
       <button type="button" class="btn btn-primary btn-sm" data-test="add-endpoint" @click="openCreate">
         {{ t('admin.promptAudit.pool.add') }}
       </button>
     </div>
 
-    <div v-if="endpoints.length === 0" class="mt-5 rounded-xl border border-dashed border-gray-300 px-5 py-10 text-center text-sm text-gray-500 dark:border-dark-600 dark:bg-dark-900/20 dark:text-dark-300">
+    <div v-if="endpoints.length === 0" class="mt-5 rounded-xl border border-dashed border-ui-border px-5 py-10 text-center text-sm text-ui-muted dark:bg-dark-900/20">
       {{ t('admin.promptAudit.pool.empty') }}
     </div>
     <div v-else class="mt-5 overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-dark-700/60 dark:bg-dark-900/20">
-      <div class="hidden grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] gap-5 border-b border-l-[3px] border-b-gray-200 border-l-transparent bg-gray-50/80 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:border-b-dark-700/60 dark:bg-dark-900/70 dark:text-dark-400 xl:grid">
+      <div class="hidden grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] gap-5 border-b border-l-[3px] border-b-gray-200 border-l-transparent bg-gray-50/80 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ui-muted dark:border-b-dark-700/60 dark:bg-dark-900/70 xl:grid">
         <span>{{ t('admin.promptAudit.pool.node') }}</span>
         <span>{{ t('admin.promptAudit.pool.model') }}</span>
         <span>{{ t('admin.promptAudit.pool.limits') }}</span>
@@ -22,7 +22,7 @@
         <span class="text-right">{{ t('admin.promptAudit.common.actions') }}</span>
       </div>
 
-      <div class="divide-y divide-gray-100 dark:divide-dark-800">
+      <div class="divide-y divide-ui-border">
         <article
           v-for="endpoint in endpoints"
           :key="endpoint.id"
@@ -61,8 +61,8 @@
           <div>
             <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400 xl:hidden">{{ t('admin.promptAudit.pool.limits') }}</p>
             <div class="flex flex-wrap gap-1.5 text-xs text-ui-text-default">
-              <span class="rounded-md bg-gray-100 px-2 py-1 tabular-nums dark:bg-dark-800">{{ endpoint.timeout_ms }} ms</span>
-              <span class="rounded-md bg-gray-100 px-2 py-1 tabular-nums dark:bg-dark-800">{{ endpoint.input_limit }} chars</span>
+              <span class="rounded-md bg-ui-soft px-2 py-1 tabular-nums">{{ endpoint.timeout_ms }} ms</span>
+              <span class="rounded-md bg-ui-soft px-2 py-1 tabular-nums">{{ endpoint.input_limit }} chars</span>
             </div>
           </div>
 
@@ -81,7 +81,7 @@
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center justify-end gap-1 border-t border-gray-100 pt-3 dark:border-dark-800 xl:flex-nowrap xl:border-0 xl:pt-0">
+          <div class="flex flex-wrap items-center justify-end gap-1 border-t border-ui-border pt-3 xl:flex-nowrap xl:border-0 xl:pt-0">
             <button type="button" class="btn btn-secondary btn-sm" :disabled="probingIds.includes(endpoint.id)" @click="$emit('probe', endpoint)">
               {{ probingIds.includes(endpoint.id) ? t('admin.promptAudit.pool.probing') : t('admin.promptAudit.pool.probe') }}
             </button>

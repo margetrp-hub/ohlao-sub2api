@@ -121,7 +121,7 @@
                   'flex items-center transition-colors',
                   copiedCode === value
                     ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                    : 'text-gray-400 hover:text-ui-muted'
                 ]"
                 :title="copiedCode === value ? t('admin.redeem.copied') : t('keys.copyToClipboard')"
               >
@@ -279,7 +279,7 @@
       <div v-if="showGenerateDialog" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-black/50" @click="showGenerateDialog = false"></div>
         <div
-          class="pearl-ui pearl-admin-redeem-dialog relative z-10 w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-dark-800"
+          class="pearl-ui pearl-admin-redeem-dialog relative z-10 w-full max-w-md rounded-xl bg-ui-surface p-6 shadow-xl"
         >
           <h2 class="mb-4 text-lg font-semibold text-ui-text">
             {{ t('admin.redeem.generateCodesTitle') }}
@@ -370,7 +370,7 @@
                     'rounded-lg border px-3 py-2 text-sm transition-colors',
                     generateForm.expiry_option === option.value
                       ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/20 dark:text-primary-300'
-                      : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-dark-600 dark:text-gray-300 dark:hover:bg-dark-700'
+                      : 'border-ui-border text-ui-text-default hover:bg-ui-soft'
                   ]"
                 >
                   {{ option.label }}
@@ -419,7 +419,7 @@
       >
         <div class="fixed inset-0 bg-black/50" @click="closeBatchUpdateDialog"></div>
         <div
-          class="pearl-ui pearl-admin-redeem-dialog relative z-10 w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-dark-800"
+          class="pearl-ui pearl-admin-redeem-dialog relative z-10 w-full max-w-lg rounded-xl bg-ui-surface p-6 shadow-xl"
         >
           <h2 class="mb-1 text-lg font-semibold text-ui-text">
             {{ t('admin.redeem.batchUpdateTitle') }}
@@ -529,10 +529,10 @@
     <Teleport to="body">
       <div v-if="showResultDialog" class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-black/50" @click="closeResultDialog"></div>
-        <div class="pearl-ui pearl-admin-redeem-dialog relative z-10 w-full max-w-lg rounded-xl bg-white shadow-xl dark:bg-dark-800">
+        <div class="pearl-ui pearl-admin-redeem-dialog relative z-10 w-full max-w-lg rounded-xl bg-ui-surface shadow-xl">
           <!-- Header -->
           <div
-            class="flex items-center justify-between border-b border-gray-200 px-5 py-4 dark:border-dark-600"
+            class="flex items-center justify-between border-b border-ui-border px-5 py-4"
           >
             <div class="flex items-center gap-3">
               <div
@@ -563,7 +563,7 @@
             </div>
             <button
               @click="closeResultDialog"
-              class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
+              class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-ui-soft hover:text-ui-muted"
             >
               <Icon name="x" size="md" :stroke-width="2" />
             </button>
@@ -575,13 +575,13 @@
                 readonly
                 :value="generatedCodesText"
                 :style="{ height: textareaHeight }"
-                class="w-full resize-none rounded-lg border border-gray-200 bg-gray-50 p-3 font-mono text-sm text-gray-800 focus:outline-none dark:border-dark-600 dark:bg-dark-700 dark:text-gray-200"
+                class="w-full resize-none rounded-lg border border-ui-border bg-ui-soft p-3 font-mono text-sm text-ui-text focus:outline-none"
               ></textarea>
             </div>
           </div>
           <!-- Footer -->
           <div
-            class="flex justify-end gap-2 rounded-b-xl border-t border-gray-200 bg-gray-50 px-5 py-4 dark:border-dark-600 dark:bg-dark-700/50"
+            class="flex justify-end gap-2 rounded-b-xl border-t border-ui-border bg-gray-50 px-5 py-4 dark:bg-dark-700/50"
           >
             <button
               @click="copyGeneratedCodes"

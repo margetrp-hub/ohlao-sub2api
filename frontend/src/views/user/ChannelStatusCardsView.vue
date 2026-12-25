@@ -512,7 +512,7 @@
         <div class="max-w-md px-4">
           <Icon name="chart" size="lg" class="mx-auto text-gray-300 dark:text-dark-500" />
           <h2 class="mt-3 text-base font-semibold text-ui-text-default">{{ t('channelMonitorV2.empty.title') }}</h2>
-          <p class="mt-1 text-sm text-gray-400 dark:text-dark-400">{{ t('channelMonitorV2.empty.description') }}</p>
+          <p class="mt-1 text-sm text-ui-faint">{{ t('channelMonitorV2.empty.description') }}</p>
           <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button v-if="hasDimensionFilter" type="button" class="btn btn-secondary btn-sm" @click="clearDimensions">
               {{ t('channelMonitorV2.clearFilters') }}

@@ -52,7 +52,7 @@
         <section
           v-if="!$slots.settings"
           data-testid="profile-auth-bindings-panel"
-          class="card border border-gray-100 bg-white/90 p-6 dark:border-dark-700 dark:bg-dark-900/50"
+          class="card border border-ui-border bg-white/90 p-6 dark:bg-dark-900/50"
         >
           <ProfileIdentityBindingsSection
             :user="user"
@@ -72,7 +72,7 @@
       <div data-testid="profile-side-column" class="space-y-6 empty:hidden">
         <section
           v-if="sourceHints.length"
-          class="card border border-gray-100 bg-white/90 p-5 dark:border-dark-700 dark:bg-dark-900/50"
+          class="card border border-ui-border bg-white/90 p-5 dark:bg-dark-900/50"
         >
           <h3 class="text-sm font-semibold text-ui-text">
             {{ t('profile.linkedProfileSources') }}

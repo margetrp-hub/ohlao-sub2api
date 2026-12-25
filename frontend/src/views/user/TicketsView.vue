@@ -321,7 +321,7 @@
                 >
                   <div
                     v-if="msg.sender_role === 'system'"
-                    class="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-500 dark:bg-dark-700 dark:text-gray-400"
+                    class="rounded-full bg-ui-soft px-3 py-1 text-xs text-ui-muted"
                   >
                     {{ msg.body }} · {{ formatDateTime(msg.created_at) }}
                   </div>
@@ -524,7 +524,7 @@
                   <div class="min-w-0">
                     <div class="flex items-center gap-2">
                       <span class="truncate font-mono font-medium text-[var(--text)]">{{ ord.order_no }}</span>
-                      <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-600 dark:bg-dark-700 dark:text-gray-300">
+                      <span class="rounded bg-ui-soft px-1.5 py-0.5 text-[10px] text-ui-muted">
                         {{ orderTypeLabel(ord.order_type) }}
                       </span>
                       <span

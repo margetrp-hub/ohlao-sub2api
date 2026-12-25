@@ -1,5 +1,5 @@
 <template>
-  <section class="mt-5 border-t border-gray-200 pt-5 dark:border-dark-600" aria-labelledby="backup-archive-title">
+  <section class="mt-5 border-t border-ui-border pt-5" aria-labelledby="backup-archive-title">
     <div class="mb-3 flex items-center justify-between gap-3">
       <h4 id="backup-archive-title" class="text-sm font-medium text-ui-text">{{ t('admin.backup.archive.title') }}</h4>
       <label class="inline-flex items-center gap-2 text-sm text-ui-text-default">
@@ -24,7 +24,7 @@
               </span>
               <Icon name="chevronDown" size="sm" class="shrink-0" />
             </button>
-            <div v-if="datesOpen" id="backup-archive-options" class="absolute left-0 top-full z-30 mt-1 w-full rounded-xl border border-gray-200 bg-white p-2 shadow-lg dark:border-dark-600 dark:bg-dark-800">
+            <div v-if="datesOpen" id="backup-archive-options" class="absolute left-0 top-full z-30 mt-1 w-full rounded-xl border border-ui-border bg-ui-surface p-2 shadow-lg">
               <div class="mb-1 flex items-center justify-between gap-2 px-1 text-xs text-ui-muted">
                 <span>{{ t('admin.backup.archive.selectedDates', { count: selectedLabels.length }) }}</span>
                 <button type="button" class="min-h-9 px-2 text-primary-600 dark:text-primary-400" @click="closeDates(true)">{{ t('admin.backup.archive.done') }}</button>

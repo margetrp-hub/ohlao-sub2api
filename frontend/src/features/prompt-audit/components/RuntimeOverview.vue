@@ -5,7 +5,7 @@
         <h2 id="prompt-runtime-title" class="text-base font-semibold text-gray-950 dark:text-white">
           {{ t('admin.promptAudit.runtime.title') }}
         </h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-dark-300">
+        <p class="mt-1 text-sm text-ui-muted">
           {{ t('admin.promptAudit.runtime.description') }}
         </p>
       </div>

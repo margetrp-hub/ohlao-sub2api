@@ -37,7 +37,7 @@
         <!-- Client One-Click Launchers (moved from row buttons for progressive disclosure) -->
         <div
           v-if="showLaunchers"
-          class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50/80 px-3.5 py-2.5 dark:border-dark-700 dark:bg-dark-800/60"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ui-border bg-gray-50/80 px-3.5 py-2.5 dark:bg-dark-800/60"
         >
           <span class="text-xs font-medium text-ui-text-default">
             {{ isZh ? '桌面客户端一键导入' : 'One-Click Client Launchers' }}
@@ -88,7 +88,7 @@
                 'whitespace-nowrap py-2.5 px-1 border-b-2 font-medium text-sm transition-colors',
                 activeClientTab === tab.id
                   ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+                  : 'border-transparent text-ui-muted hover:text-ui-text-default hover:border-gray-300'
               ]"
             >
               <span class="flex items-center gap-2">
@@ -102,7 +102,7 @@
         <!-- Codex Authentication Mode -->
         <div
           v-if="showCodexAuthMode"
-          class="rounded-lg border border-gray-200 p-3 dark:border-dark-700"
+          class="rounded-lg border border-ui-border p-3"
         >
           <div class="mb-2">
             <p class="text-sm font-medium text-ui-text">
@@ -113,7 +113,7 @@
             </p>
           </div>
           <div
-            class="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-dark-700"
+            class="grid grid-cols-2 gap-1 rounded-lg bg-ui-soft p-1"
             role="radiogroup"
             :aria-label="t('keys.useKeyModal.openai.authModeTitle')"
           >
@@ -125,8 +125,8 @@
               :class="[
                 'rounded-md px-3 py-2 text-sm font-medium transition-colors',
                 codexAuthMode === 'legacy'
-                  ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-800 dark:text-primary-300'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'
+                  ? 'bg-ui-surface text-primary-700 shadow-sm dark:text-primary-300'
+                  : 'text-ui-muted hover:text-ui-text'
               ]"
               @click="codexAuthMode = 'legacy'"
             >
@@ -140,8 +140,8 @@
               :class="[
                 'rounded-md px-3 py-2 text-sm font-medium transition-colors',
                 codexAuthMode === 'api-key'
-                  ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-800 dark:text-primary-300'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'
+                  ? 'bg-ui-surface text-primary-700 shadow-sm dark:text-primary-300'
+                  : 'text-ui-muted hover:text-ui-text'
               ]"
               @click="codexAuthMode = 'api-key'"
             >
@@ -170,7 +170,7 @@
                 'whitespace-nowrap py-2.5 px-1 border-b-2 font-medium text-sm transition-colors',
                 activeTab === tab.id
                   ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+                  : 'border-transparent text-ui-muted hover:text-ui-text-default hover:border-gray-300'
               ]"
             >
               <span class="flex items-center gap-2">
@@ -226,7 +226,7 @@
         <section
           v-if="showCodexModelCatalog"
           data-testid="codex-model-catalog"
-          class="overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-dark-700 dark:bg-dark-800/50"
+          class="overflow-hidden rounded-lg border border-ui-border bg-ui-soft"
         >
           <div class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0">
@@ -282,7 +282,7 @@
           </div>
           <p
             v-if="codexModelManifestState === 'ready'"
-            class="border-t border-gray-200 px-4 py-2 text-xs text-emerald-700 dark:border-dark-700 dark:text-emerald-300"
+            class="border-t border-ui-border px-4 py-2 text-xs text-emerald-700 dark:text-emerald-300"
           >
             {{ t('keys.useKeyModal.codexModelCatalog.modelsCount', { count: codexModelManifestModelCount }) }}
           </p>

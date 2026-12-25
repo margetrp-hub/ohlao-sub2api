@@ -17,7 +17,7 @@
         {{ t('admin.usage.cleanup.warning') }}
       </div>
 
-      <div class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
+      <div class="rounded-xl border border-ui-border p-4">
         <div class="flex items-center justify-between">
           <h4 class="text-sm font-semibold text-ui-text-default">
             {{ t('admin.usage.cleanup.recentTasks') }}
@@ -38,7 +38,7 @@
             <div
               v-for="task in tasks"
               :key="task.id"
-              class="flex flex-col gap-2 rounded-lg border border-gray-100 px-3 py-2 text-sm text-gray-600 dark:border-dark-700 dark:text-gray-300"
+              class="flex flex-col gap-2 rounded-lg border border-ui-border px-3 py-2 text-sm text-ui-muted"
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -232,9 +232,9 @@ const statusClass = (status: string) => {
     running: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-200 dark:ring-1 dark:ring-inset dark:ring-blue-400/25',
     succeeded: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-1 dark:ring-inset dark:ring-emerald-400/25',
     failed: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-1 dark:ring-inset dark:ring-rose-400/25',
-    canceled: 'bg-gray-200 text-gray-600 dark:bg-white/10 dark:text-gray-300 dark:ring-1 dark:ring-inset dark:ring-white/15'
+    canceled: 'bg-gray-200 text-ui-muted dark:bg-white/10 dark:ring-1 dark:ring-inset dark:ring-white/15'
   }
-  return map[status] || 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300 dark:ring-1 dark:ring-inset dark:ring-white/15'
+  return map[status] || 'bg-gray-100 text-ui-muted dark:bg-white/10 dark:ring-1 dark:ring-inset dark:ring-white/15'
 }
 
 const formatDateTime = (value?: string | null) => {

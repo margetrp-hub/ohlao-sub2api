@@ -1,7 +1,7 @@
 <template>
   <section
     data-testid="grok-model-diagnostics"
-    class="min-w-0 max-w-full overflow-hidden rounded-xl border border-gray-200 bg-white text-sm text-gray-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200"
+    class="min-w-0 max-w-full overflow-hidden rounded-xl border border-ui-border bg-ui-surface text-sm text-ui-text-default"
   >
     <div
       data-testid="grok-diagnostics-summary"
@@ -132,7 +132,7 @@
         v-if="detailsOpen"
         :id="detailsId"
         data-testid="grok-diagnostics-details"
-        class="border-t border-gray-200 p-4 dark:border-dark-600"
+        class="border-t border-ui-border p-4"
       >
         <dl class="space-y-3 text-xs">
           <div>

@@ -2,7 +2,7 @@
   <div :class="props.embedded ? 'space-y-4' : 'card overflow-hidden'">
     <div
       v-if="!props.embedded"
-      class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
+      class="border-b border-ui-border px-6 py-4"
     >
       <h2 class="text-lg font-medium text-ui-text">
         {{ t('profile.authBindings.title') }}
@@ -295,8 +295,8 @@ const compact = computed(() => props.compact)
 const rowClass = computed(() =>
   props.embedded
     ? compact.value
-      ? 'rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-900/40'
-      : 'rounded-2xl border border-gray-100 bg-gray-50/70 p-4 dark:border-dark-700 dark:bg-dark-900/30'
+      ? 'rounded-2xl border border-ui-border bg-white p-4 shadow-sm dark:bg-dark-900/40'
+      : 'rounded-2xl border border-ui-border bg-gray-50/70 p-4 dark:bg-dark-900/30'
     : 'px-6 py-5'
 )
 const emailBound = computed(() => getBindingStatus('email'))

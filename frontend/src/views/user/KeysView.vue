@@ -89,7 +89,7 @@
                 v-for="col in toggleableColumns"
                 :key="col.key"
                 @click="toggleColumn(col.key)"
-                class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+                class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-ui-text-default hover:bg-ui-soft"
               >
                 <span>{{ col.label }}</span>
                 <Icon
@@ -200,7 +200,7 @@
                   :class="
                     copiedKeyId === row.id
                       ? 'text-green-500'
-                      : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                      : 'text-gray-400 hover:text-ui-muted'
                   "
                   :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
                 >
@@ -448,7 +448,7 @@
               <button
                 v-if="row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0"
                 @click.stop="confirmResetRateLimitFromTable(row)"
-                class="mt-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="mt-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-gray-500 transition-colors hover:bg-ui-soft hover:text-primary-600 dark:hover:text-primary-400"
                 :title="t('keys.resetRateLimitUsage')"
               >
                 <Icon name="refresh" size="xs" />
@@ -536,7 +536,7 @@
               <button
                 type="button"
                 @click="openUseKeyModal(row)"
-                class="key-primary-action-btn inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 transition-colors hover:border-primary-400 hover:bg-primary-50 hover:text-primary-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-primary-500 dark:hover:bg-primary-900/20 dark:hover:text-primary-300"
+                class="key-primary-action-btn inline-flex items-center gap-1 rounded-lg border border-ui-border bg-ui-surface px-2.5 py-1 text-xs font-medium text-ui-text-default transition-colors hover:border-primary-400 hover:bg-primary-50 hover:text-primary-700 dark:hover:border-primary-500 dark:hover:bg-primary-900/20 dark:hover:text-primary-300"
                 data-action="use"
                 :title="t('keys.useKey')"
               >
@@ -547,7 +547,7 @@
               <button
                 type="button"
                 @click="editKey(row)"
-                class="key-inline-action-btn inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-700 transition-colors hover:border-primary-400 hover:bg-gray-50 hover:text-primary-700 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-primary-500 dark:hover:bg-dark-700 dark:hover:text-primary-300"
+                class="key-inline-action-btn inline-flex items-center gap-1 rounded-lg border border-ui-border bg-ui-surface px-2 py-1 text-xs font-medium text-ui-text-default transition-colors hover:border-primary-400 hover:bg-ui-soft hover:text-primary-700 dark:hover:border-primary-500 dark:hover:text-primary-300"
                 data-action="edit"
                 :title="t('common.edit')"
               >
@@ -561,7 +561,7 @@
                 :class="[
                   'key-inline-action-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-colors',
                   row.status === 'active'
-                    ? 'border-gray-200 bg-white text-amber-700 hover:border-amber-300 hover:bg-amber-50 dark:border-dark-600 dark:bg-dark-800 dark:text-amber-300 dark:hover:border-amber-500/60 dark:hover:bg-amber-900/20'
+                    ? 'border-ui-border bg-ui-surface text-amber-700 hover:border-amber-300 hover:bg-amber-50 dark:text-amber-300 dark:hover:border-amber-500/60 dark:hover:bg-amber-900/20'
                     : 'border-emerald-200 bg-emerald-50/60 text-emerald-700 hover:border-emerald-400 hover:bg-emerald-100/70 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-900/30'
                 ]"
                 :data-action="row.status === 'active' ? 'disable' : 'enable'"
@@ -579,8 +579,8 @@
                   :class="[
                     'key-action-button flex items-center justify-center rounded-lg p-1.5 transition-colors',
                     openActionMenuKeyId === row.id
-                      ? 'bg-gray-100 text-gray-900 ring-1 ring-gray-200 dark:bg-dark-700 dark:text-white dark:ring-dark-600'
-                      : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-dark-700 dark:hover:text-white'
+                      ? 'bg-ui-soft text-ui-text ring-1 ring-gray-200 dark:ring-dark-600'
+                      : 'text-ui-muted hover:bg-ui-soft hover:text-ui-text'
                   ]"
                   data-action="more"
                   :aria-expanded="openActionMenuKeyId === row.id"
@@ -594,14 +594,14 @@
                   :open="openActionMenuKeyId === row.id"
                   :anchor="openActionMenuAnchor"
                   align="right"
-                  menu-class="key-row-dropdown w-44 overflow-y-auto rounded-xl border border-gray-200/95 bg-white p-1.5 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.18),0_4px_12px_-2px_rgba(15,23,42,0.08)] ring-1 ring-slate-900/5 dark:border-dark-600 dark:bg-dark-800 dark:shadow-[0_16px_36px_-4px_rgba(0,0,0,0.55)] dark:ring-white/10"
+                  menu-class="key-row-dropdown w-44 overflow-y-auto rounded-xl border border-gray-200/95 bg-ui-surface p-1.5 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.18),0_4px_12px_-2px_rgba(15,23,42,0.08)] ring-1 ring-slate-900/5 dark:border-dark-600 dark:shadow-[0_16px_36px_-4px_rgba(0,0,0,0.55)] dark:ring-white/10"
                   @close="closeRowActionMenu"
                 >
                   <button
                     type="button"
                     role="menuitem"
                     data-action="usage"
-                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-ui-text-default transition-colors hover:bg-ui-soft"
                     @click="closeRowActionMenu(); openKeyUsage(row)"
                   >
                     <Icon name="chart" size="xs" />
@@ -611,7 +611,7 @@
                     type="button"
                     role="menuitem"
                     data-action="magpie-import"
-                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-indigo-50 hover:text-indigo-700 dark:text-gray-200 dark:hover:bg-indigo-900/20 dark:hover:text-indigo-300"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-ui-text-default transition-colors hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-900/20 dark:hover:text-indigo-300"
                     @click="closeRowActionMenu(); importToMagpie(row)"
                   >
                     <Icon name="link" size="xs" />
@@ -622,7 +622,7 @@
                     type="button"
                     role="menuitem"
                     data-action="import"
-                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-gray-700 transition-colors hover:bg-blue-50 hover:text-blue-700 dark:text-gray-200 dark:hover:bg-blue-900/20 dark:hover:text-blue-300"
+                    class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-ui-text-default transition-colors hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-900/20 dark:hover:text-blue-300"
                     @click="closeRowActionMenu(); importToCcswitch(row)"
                   >
                     <Icon name="upload" size="xs" />
@@ -753,7 +753,7 @@
                 @change="selectCreateProvider(provider.key)"
               />
               <span
-                class="flex h-full flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-3 text-center transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-50/60 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40 dark:border-dark-600 dark:bg-dark-800 dark:peer-checked:border-primary-500 dark:peer-checked:bg-primary-500/10"
+                class="flex h-full flex-col items-center gap-2 rounded-xl border border-ui-border bg-ui-surface px-2 py-3 text-center transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-50/60 peer-checked:ring-1 peer-checked:ring-primary-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-500 peer-disabled:opacity-40 dark:peer-checked:border-primary-500 dark:peer-checked:bg-primary-500/10"
                 :class="provider.count > 0 && 'hover:border-primary-300 dark:hover:border-primary-700'"
               >
                 <span class="key-platform-mark" :style="{ color: provider.color }" aria-hidden="true">
@@ -856,7 +856,7 @@
           @update:enabled="setFallbackEnabled" @update:selected-ids="setFallbackIds" @update:higher-rate-confirmed="setHigherRateConfirmed" />
 
         <!-- IP Whitelist Guard (default required, opt-out with explicit confirmation + amber risk warning) -->
-        <div class="key-ip-whitelist-card space-y-2.5 rounded-xl border border-gray-200 bg-gray-50/60 p-3.5 dark:border-dark-600 dark:bg-dark-800/50">
+        <div class="key-ip-whitelist-card space-y-2.5 rounded-xl border border-ui-border bg-gray-50/60 p-3.5 dark:bg-dark-800/50">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="key-form-ip-whitelist" class="input-label mb-0 inline-flex items-center gap-1.5">
               <span>{{ t('keys.ipWhitelist') }}</span>
@@ -894,7 +894,7 @@
               v-model="formData.allow_any_ip"
               type="checkbox"
               data-testid="key-form-allow-any-ip"
-              class="mt-0.5 h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500 dark:border-dark-500"
+              class="mt-0.5 h-4 w-4 rounded border-ui-border text-amber-600 focus:ring-amber-500"
               @change="ipWhitelistError = ''"
             />
             <span class="leading-relaxed">{{ t('keys.ipWhitelistSkipConfirm') }}</span>
@@ -1018,7 +1018,7 @@
             <div v-if="showEditModal && selectedKey && selectedKey.quota > 0">
               <label class="input-label">{{ t('keys.quotaUsed') }}</label>
               <div class="flex items-center gap-2">
-                <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700">
+                <div class="flex-1 rounded-lg bg-ui-soft px-3 py-2">
                   <span class="font-medium text-ui-text">
                     ${{ selectedKey.quota_used?.toFixed(4) || '0.0000' }}
                   </span>
@@ -1070,7 +1070,7 @@
                 'rounded-lg border px-2.5 py-2 text-left transition-colors',
                 formData.sticky_mode === mode
                   ? 'border-primary-500 bg-primary-50/70 text-primary-700 dark:bg-primary-900/25 dark:text-primary-300'
-                  : 'border-ui-border bg-ui-surface text-ui-text-default hover:border-gray-300 dark:hover:border-dark-500'
+                  : 'border-ui-border bg-ui-surface text-ui-text-default hover:border-ui-border'
               ]"
             >
               <div class="text-xs font-semibold">{{ t(`keys.stickyMode.${mode}`) }}</div>
@@ -1119,7 +1119,7 @@
               <!-- Usage info (edit mode only) -->
               <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_5h > 0" class="mt-2">
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
+                  <div class="flex-1 rounded-lg bg-ui-soft px-3 py-2 text-sm">
                     <span :class="[
                       'font-medium',
                       selectedKey.usage_5h >= selectedKey.rate_limit_5h ? 'text-red-500' :
@@ -1165,7 +1165,7 @@
               <!-- Usage info (edit mode only) -->
               <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_1d > 0" class="mt-2">
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
+                  <div class="flex-1 rounded-lg bg-ui-soft px-3 py-2 text-sm">
                     <span :class="[
                       'font-medium',
                       selectedKey.usage_1d >= selectedKey.rate_limit_1d ? 'text-red-500' :
@@ -1211,7 +1211,7 @@
               <!-- Usage info (edit mode only) -->
               <div v-if="showEditModal && selectedKey && selectedKey.rate_limit_7d > 0" class="mt-2">
                 <div class="flex items-center gap-2">
-                  <div class="flex-1 rounded-lg bg-gray-100 px-3 py-2 dark:bg-dark-700 text-sm">
+                  <div class="flex-1 rounded-lg bg-ui-soft px-3 py-2 text-sm">
                     <span :class="[
                       'font-medium',
                       selectedKey.usage_7d >= selectedKey.rate_limit_7d ? 'text-red-500' :
@@ -1286,7 +1286,7 @@
                   'rounded-lg px-3 py-1.5 text-sm transition-colors',
                   formData.expiration_preset === days
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-600'
+                    : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
                 ]"
               >
                 {{ showEditModal ? t('keys.extendDays', { days }) : t('keys.expiresInDays', { days }) }}
@@ -1298,7 +1298,7 @@
                   'rounded-lg px-3 py-1.5 text-sm transition-colors',
                   formData.expiration_preset === 'custom'
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-600'
+                    : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
                 ]"
               >
                 {{ t('keys.customDate') }}
@@ -1632,7 +1632,7 @@ const concurrencyBadgeClass = (current: number | undefined, max: number | undefi
   if (active > 0) {
     return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
   }
-  return 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-dark-300'
+  return 'bg-ui-soft text-ui-muted'
 }
 
 const allColumns = computed<Column[]>(() => [

@@ -2,7 +2,7 @@
   <BaseDialog :show="show" :title="t('admin.groups.rpmOverridesTitle')" width="wide" @close="handleClose">
     <div v-if="group" class="space-y-4">
       <!-- 分组信息 -->
-      <div class="flex flex-wrap items-center gap-3 rounded-lg bg-gray-50 px-4 py-2.5 text-sm dark:bg-dark-700">
+      <div class="flex flex-wrap items-center gap-3 rounded-lg bg-ui-soft px-4 py-2.5 text-sm">
         <span class="inline-flex items-center gap-1.5" :class="platformColorClass">
           <PlatformIcon :platform="group.platform" size="sm" />
           {{ t('admin.groups.platforms.' + group.platform, platformLabel(group.platform)) }}
@@ -16,7 +16,7 @@
       </div>
 
       <!-- 操作区：添加用户 -->
-      <div class="rounded-lg border border-gray-200 p-3 dark:border-dark-600">
+      <div class="rounded-lg border border-ui-border p-3">
         <h4 class="mb-2 text-sm font-medium text-ui-text-default">
           {{ t('admin.groups.addUserRpm') }}
         </h4>
@@ -105,7 +105,7 @@
             <div class="max-h-[420px] overflow-auto">
               <table class="w-full min-w-max text-sm">
                 <thead class="sticky top-0 z-[1]">
-                  <tr class="border-b border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-700">
+                  <tr class="border-b border-ui-border bg-ui-soft">
                     <th class="px-3 py-2 text-left text-xs font-medium text-ui-muted">{{ t('admin.groups.columns.userEmail') }}</th>
                     <th class="px-3 py-2 text-left text-xs font-medium text-ui-muted">ID</th>
                     <th class="px-3 py-2 text-left text-xs font-medium text-ui-muted">{{ t('admin.groups.columns.userName') }}</th>
@@ -131,7 +131,7 @@
                           'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
                           entry.user_status === 'active'
                             ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                            : 'bg-gray-100 text-gray-600 dark:bg-dark-600 dark:text-gray-400'
+                            : 'bg-ui-soft text-ui-muted'
                         ]"
                       >
                         {{ entry.user_status }}
@@ -174,7 +174,7 @@
       </div>
 
       <!-- 底部 -->
-      <div class="flex items-center gap-3 border-t border-gray-200 pt-4 dark:border-dark-600">
+      <div class="flex items-center gap-3 border-t border-ui-border pt-4">
         <template v-if="isDirty">
           <span class="text-xs text-amber-600 dark:text-amber-400">{{ t('admin.groups.unsavedChanges') }}</span>
           <button

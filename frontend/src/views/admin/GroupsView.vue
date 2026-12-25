@@ -74,14 +74,14 @@
                 :open="showColumnDropdown"
                 :anchor="() => columnDropdownRef"
                 align="right"
-                menu-class="admin-groups-column-menu max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                menu-class="admin-groups-column-menu max-h-80 w-48 overflow-y-auto rounded-lg border border-ui-border bg-ui-surface py-1 shadow-lg"
                 @close="showColumnDropdown = false"
               >
                 <button
                   v-for="col in toggleableColumns"
                   :key="col.key"
                   @click="toggleColumn(col.key)"
-                  class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+                  class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-ui-text-default hover:bg-ui-soft"
                 >
                   <span>{{ col.label }}</span>
                   <Icon
@@ -210,7 +210,7 @@
                 @click="handleEdit(row)"
                 :title="t('common.edit')"
                 :aria-label="t('common.edit')"
-                class="inline-flex h-[30px] items-center gap-1 rounded-lg px-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:text-gray-300 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="inline-flex h-[30px] items-center gap-1 rounded-lg px-2 text-xs font-medium text-ui-muted transition-colors hover:bg-ui-soft hover:text-primary-600 dark:hover:text-primary-400"
               >
                 <Icon name="edit" size="sm" />
                 <span>{{ t("common.edit") }}</span>
@@ -230,7 +230,7 @@
                 "
                 :disabled="duplicatingGroupIds.has(row.id)"
                 @click="handleDuplicate(row)"
-                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-ui-soft hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-primary-400"
               >
                 <Icon name="copy" size="sm" />
               </button>
@@ -240,7 +240,7 @@
                 :title="t('admin.groups.compositeRoutes.action')"
                 :aria-label="t('admin.groups.compositeRoutes.action')"
                 @click="handleCompositeRoutes(row)"
-                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-cyan-600 dark:hover:bg-dark-700 dark:hover:text-cyan-400"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-ui-soft hover:text-cyan-600 dark:hover:text-cyan-400"
               >
                 <Icon name="swap" size="sm" />
               </button>
@@ -250,7 +250,7 @@
                 :title="t('admin.groups.rateMultipliers')"
                 :aria-label="t('admin.groups.rateMultipliers')"
                 @click="handleRateMultipliers(row)"
-                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-purple-600 dark:hover:bg-dark-700 dark:hover:text-purple-400"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-ui-soft hover:text-purple-600 dark:hover:text-purple-400"
               >
                 <Icon name="dollar" size="sm" />
               </button>
@@ -260,7 +260,7 @@
                 :title="t('admin.groups.rpmOverrides')"
                 :aria-label="t('admin.groups.rpmOverrides')"
                 @click="handleRPMOverrides(row)"
-                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-orange-600 dark:hover:bg-dark-700 dark:hover:text-orange-400"
+                class="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-ui-soft hover:text-orange-600 dark:hover:text-orange-400"
               >
                 <Icon name="bolt" size="sm" />
               </button>
@@ -369,7 +369,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -488,7 +488,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
               <p class="mb-2 text-xs font-medium">
@@ -608,11 +608,11 @@
           </div>
           <div
             v-if="createModelAllowlistState.enabled"
-            class="overflow-hidden rounded-lg border border-gray-200 bg-gray-50/50 dark:border-dark-600 dark:bg-dark-800/40"
+            class="overflow-hidden rounded-lg border border-ui-border bg-gray-50/50 dark:bg-dark-800/40"
           >
             <div
               v-if="!createModelAllowlistLoading && createModelAllowlistState.items.length > 0"
-              class="flex items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2 text-xs dark:border-dark-600 dark:bg-dark-800"
+              class="flex items-center justify-between gap-2 border-b border-ui-border bg-ui-soft px-3 py-2 text-xs"
             >
               <span class="text-ui-muted">
                 {{
@@ -632,7 +632,7 @@
                 </button>
                 <button
                   type="button"
-                  class="rounded px-2 py-1 font-medium text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+                  class="rounded px-2 py-1 font-medium text-ui-muted transition-colors hover:bg-ui-soft"
                   @click="invertModelAllowlistSelection(createModelAllowlistState)"
                 >
                   {{ t("admin.groups.modelAllowlist.invertSelection") }}
@@ -654,7 +654,7 @@
               <div
                 v-for="(item, index) in createModelAllowlistState.items"
                 :key="item.id"
-                class="flex items-center gap-2 rounded border border-gray-200 bg-white px-3 py-2 dark:border-dark-600 dark:bg-dark-800"
+                class="flex items-center gap-2 rounded border border-ui-border bg-ui-surface px-3 py-2"
               >
                 <input
                   v-model="item.selected"
@@ -673,7 +673,7 @@
                 <button
                   type="button"
                   :disabled="index === 0"
-                  class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40 dark:hover:bg-dark-600 dark:hover:text-gray-200"
+                  class="rounded p-1 text-gray-400 hover:bg-ui-soft hover:text-ui-text-default disabled:opacity-40"
                   @click="moveCreateModelAllowlistItem(index, index - 1)"
                 >
                   <Icon name="arrowUp" size="sm" />
@@ -681,20 +681,20 @@
                 <button
                   type="button"
                   :disabled="index === createModelAllowlistState.items.length - 1"
-                  class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40 dark:hover:bg-dark-600 dark:hover:text-gray-200"
+                  class="rounded p-1 text-gray-400 hover:bg-ui-soft hover:text-ui-text-default disabled:opacity-40"
                   @click="moveCreateModelAllowlistItem(index, index + 1)"
                 >
                   <Icon name="arrowDown" size="sm" />
                 </button>
               </div>
             </div>
-            <div class="border-t border-gray-200 px-3 py-2 dark:border-dark-600">
+            <div class="border-t border-ui-border px-3 py-2">
               <div class="flex items-center gap-2">
                 <input
                   v-model="createAllowlistCustomEntry"
                   type="text"
                   :placeholder="t('admin.groups.modelAllowlist.customPlaceholder')"
-                  class="min-w-0 flex-1 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-700 focus:border-primary-500 focus:outline-none dark:border-dark-500 dark:bg-dark-700 dark:text-gray-200"
+                  class="min-w-0 flex-1 rounded border border-ui-border bg-white px-2 py-1.5 text-sm text-ui-text-default focus:border-primary-500 focus:outline-none dark:bg-dark-700"
                   @keydown.enter.prevent="submitCreateAllowlistCustomEntry"
                 />
                 <button
@@ -811,7 +811,7 @@
           <p class="mt-3 text-xs text-ui-muted">
             {{ t(imagePricingI18nKey(createForm.platform, "modeHint")) }}
           </p>
-          <div class="mt-2 rounded-lg bg-gray-50 p-3 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          <div class="mt-2 rounded-lg bg-ui-soft p-3 text-xs text-ui-text-default">
             <div class="mb-1 font-medium">
               {{ t(imagePricingI18nKey(createForm.platform, "finalPricePreview")) }}
             </div>
@@ -824,7 +824,7 @@
               </div>
             </div>
           </div>
-          <div v-if="createForm.platform === 'gemini' && createForm.allow_image_generation" class="mt-4 border-t border-dashed border-gray-200 pt-4 dark:border-dark-700">
+          <div v-if="createForm.platform === 'gemini' && createForm.allow_image_generation" class="mt-4 border-t border-dashed border-ui-border pt-4">
             <label
               class="flex items-center gap-2 text-sm font-medium text-ui-text-default"
             >
@@ -872,7 +872,7 @@
           </div>
           <p
             v-else-if="createForm.platform !== 'gemini'"
-            class="mt-4 border-t border-dashed border-gray-200 pt-4 text-xs text-gray-500 dark:border-dark-700 dark:text-gray-400"
+            class="mt-4 border-t border-dashed border-ui-border pt-4 text-xs text-ui-muted"
           >
             {{ t("admin.groups.imagePricing.batchGeminiOnlyHint") }}
           </p>
@@ -953,7 +953,7 @@
             </div>
           </div>
           <div
-            class="mt-4 border-t border-dashed border-gray-200 pt-4 dark:border-dark-700"
+            class="mt-4 border-t border-dashed border-ui-border pt-4"
             data-testid="create-grok-video-model-prices"
           >
             <p class="text-sm font-medium text-ui-text-default">
@@ -994,7 +994,7 @@
           <p class="mt-3 text-xs text-ui-muted">
             {{ t(videoPricingI18nKey("modeHint")) }}
           </p>
-          <div class="mt-2 rounded-lg bg-gray-50 p-3 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          <div class="mt-2 rounded-lg bg-ui-soft p-3 text-xs text-ui-text-default">
             <div class="mb-1 font-medium">
               {{ t(videoPricingI18nKey("finalPricePreview")) }}
             </div>
@@ -1119,7 +1119,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -1130,7 +1130,7 @@
                 type="checkbox"
                 :checked="createForm.supported_model_scopes.includes('claude')"
                 @change="toggleCreateScope('claude')"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
               />
               <span class="text-sm text-ui-text-default">{{
                 t("admin.groups.supportedScopes.claude")
@@ -1143,7 +1143,7 @@
                   createForm.supported_model_scopes.includes('gemini_text')
                 "
                 @change="toggleCreateScope('gemini_text')"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
               />
               <span class="text-sm text-ui-text-default">{{
                 t("admin.groups.supportedScopes.geminiText")
@@ -1156,7 +1156,7 @@
                   createForm.supported_model_scopes.includes('gemini_image')
                 "
                 @change="toggleCreateScope('gemini_image')"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
               />
               <span class="text-sm text-ui-text-default">{{
                 t("admin.groups.supportedScopes.geminiImage")
@@ -1180,7 +1180,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -1210,7 +1210,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -1265,7 +1265,7 @@
               {{ t("admin.groups.webSearchPricing.pricePerCallHint") }}
             </p>
             <div
-              class="mt-2 rounded-lg bg-gray-50 p-3 text-xs text-gray-600 dark:bg-dark-700 dark:text-gray-300"
+              class="mt-2 rounded-lg bg-ui-soft p-3 text-xs text-ui-muted"
             >
               {{
                 t("admin.groups.webSearchPricing.finalPricePreview", {
@@ -1450,10 +1450,10 @@
             class="mt-3"
           >
             <div
-              class="relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-600 dark:bg-dark-800"
+              class="relative overflow-hidden rounded-xl border border-ui-border bg-ui-surface shadow-sm"
             >
               <div
-                class="border-b border-gray-100 bg-gray-50/80 px-4 py-3 dark:border-dark-700 dark:bg-dark-700/50"
+                class="border-b border-ui-border bg-gray-50/80 px-4 py-3 dark:bg-dark-700/50"
               >
                 <div class="flex items-center gap-2">
                   <div class="h-2 w-2 rounded-full bg-blue-500"></div>
@@ -1514,7 +1514,7 @@
             </div>
 
             <div
-              class="mt-5 relative overflow-hidden rounded-xl border border-primary-200 bg-white shadow-sm dark:border-primary-900/50 dark:bg-dark-800"
+              class="mt-5 relative overflow-hidden rounded-xl border border-primary-200 bg-ui-surface shadow-sm dark:border-primary-900/50"
             >
               <div
                 class="border-b border-primary-100 bg-primary-50/80 px-4 py-3 dark:border-primary-900/40 dark:bg-primary-900/20"
@@ -1542,7 +1542,7 @@
               <div class="p-4 bg-gray-50/30 dark:bg-dark-800/30">
                 <div
                   v-if="createForm.exact_model_mappings.length === 0"
-                  class="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-primary-200 bg-white px-5 py-4 text-sm text-primary-700 transition-colors hover:border-primary-300 dark:border-primary-900/40 dark:bg-dark-800 dark:text-primary-300 dark:hover:border-primary-800"
+                  class="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-primary-200 bg-ui-surface px-5 py-4 text-sm text-primary-700 transition-colors hover:border-primary-300 dark:border-primary-900/40 dark:text-primary-300 dark:hover:border-primary-800"
                 >
                   <span>{{
                     t("admin.groups.openaiMessages.noExactMappings")
@@ -1561,7 +1561,7 @@
                   <div
                     v-for="row in createForm.exact_model_mappings"
                     :key="getCreateMessagesDispatchRowKey(row)"
-                    class="group relative rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-[border-color,box-shadow] hover:border-primary-300 hover:shadow-md dark:border-dark-600 dark:bg-dark-700 dark:hover:border-primary-700"
+                    class="group relative rounded-xl border border-ui-border bg-white p-4 shadow-sm transition-[border-color,box-shadow] hover:border-primary-300 hover:shadow-md dark:bg-dark-700 dark:hover:border-primary-700"
                   >
                     <div class="flex items-center gap-4">
                       <div
@@ -1623,7 +1623,7 @@
                   <button
                     type="button"
                     @click="addCreateMessagesDispatchMapping"
-                    class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 bg-white py-3 text-sm font-medium text-gray-500 transition-colors hover:border-primary-300 hover:bg-primary-50/50 hover:text-primary-600 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-400 dark:hover:border-primary-800 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
+                    class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ui-border bg-ui-surface py-3 text-sm font-medium text-ui-muted transition-colors hover:border-primary-300 hover:bg-primary-50/50 hover:text-primary-600 dark:hover:border-primary-800 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
                   >
                     <Icon name="plus" size="sm" />
                     {{ t("admin.groups.openaiMessages.addExactMapping") }}
@@ -1716,7 +1716,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -1746,7 +1746,7 @@
             <div
               v-for="rule in createModelRoutingRules"
               :key="getCreateRuleRenderKey(rule)"
-              class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
+              class="rounded-lg border border-ui-border p-3"
             >
               <div class="flex items-start gap-3">
                 <div class="flex-1 space-y-2">
@@ -1810,7 +1810,7 @@
                           accountSearchResults[getCreateRuleSearchKey(rule)]
                             ?.length > 0
                         "
-                        class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                        class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-ui-surface shadow-lg dark:border-dark-600"
                       >
                         <button
                           v-for="account in accountSearchResults[
@@ -1993,7 +1993,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -2109,7 +2109,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
               <p class="mb-2 text-xs font-medium">
@@ -2234,11 +2234,11 @@
           </div>
           <div
             v-if="editModelAllowlistState.enabled"
-            class="overflow-hidden rounded-lg border border-gray-200 bg-gray-50/50 dark:border-dark-600 dark:bg-dark-800/40"
+            class="overflow-hidden rounded-lg border border-ui-border bg-gray-50/50 dark:bg-dark-800/40"
           >
             <div
               v-if="!editModelAllowlistLoading && editModelAllowlistState.items.length > 0"
-              class="flex items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2 text-xs dark:border-dark-600 dark:bg-dark-800"
+              class="flex items-center justify-between gap-2 border-b border-ui-border bg-ui-soft px-3 py-2 text-xs"
             >
               <span class="text-ui-muted">
                 {{
@@ -2258,7 +2258,7 @@
                 </button>
                 <button
                   type="button"
-                  class="rounded px-2 py-1 font-medium text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+                  class="rounded px-2 py-1 font-medium text-ui-muted transition-colors hover:bg-ui-soft"
                   @click="invertModelAllowlistSelection(editModelAllowlistState)"
                 >
                   {{ t("admin.groups.modelAllowlist.invertSelection") }}
@@ -2280,7 +2280,7 @@
               <div
                 v-for="(item, index) in editModelAllowlistState.items"
                 :key="item.id"
-                class="flex items-center gap-2 rounded border border-gray-200 bg-white px-3 py-2 dark:border-dark-600 dark:bg-dark-800"
+                class="flex items-center gap-2 rounded border border-ui-border bg-ui-surface px-3 py-2"
               >
                 <input
                   v-model="item.selected"
@@ -2299,7 +2299,7 @@
                 <button
                   type="button"
                   :disabled="index === 0"
-                  class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40 dark:hover:bg-dark-600 dark:hover:text-gray-200"
+                  class="rounded p-1 text-gray-400 hover:bg-ui-soft hover:text-ui-text-default disabled:opacity-40"
                   @click="moveEditModelAllowlistItem(index, index - 1)"
                 >
                   <Icon name="arrowUp" size="sm" />
@@ -2307,20 +2307,20 @@
                 <button
                   type="button"
                   :disabled="index === editModelAllowlistState.items.length - 1"
-                  class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-40 dark:hover:bg-dark-600 dark:hover:text-gray-200"
+                  class="rounded p-1 text-gray-400 hover:bg-ui-soft hover:text-ui-text-default disabled:opacity-40"
                   @click="moveEditModelAllowlistItem(index, index + 1)"
                 >
                   <Icon name="arrowDown" size="sm" />
                 </button>
               </div>
             </div>
-            <div class="border-t border-gray-200 px-3 py-2 dark:border-dark-600">
+            <div class="border-t border-ui-border px-3 py-2">
               <div class="flex items-center gap-2">
                 <input
                   v-model="editAllowlistCustomEntry"
                   type="text"
                   :placeholder="t('admin.groups.modelAllowlist.customPlaceholder')"
-                  class="min-w-0 flex-1 rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-700 focus:border-primary-500 focus:outline-none dark:border-dark-500 dark:bg-dark-700 dark:text-gray-200"
+                  class="min-w-0 flex-1 rounded border border-ui-border bg-white px-2 py-1.5 text-sm text-ui-text-default focus:border-primary-500 focus:outline-none dark:bg-dark-700"
                   @keydown.enter.prevent="submitEditAllowlistCustomEntry"
                 />
                 <button
@@ -2437,7 +2437,7 @@
           <p class="mt-3 text-xs text-ui-muted">
             {{ t(imagePricingI18nKey(editForm.platform, "modeHint")) }}
           </p>
-          <div class="mt-2 rounded-lg bg-gray-50 p-3 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          <div class="mt-2 rounded-lg bg-ui-soft p-3 text-xs text-ui-text-default">
             <div class="mb-1 font-medium">
               {{ t(imagePricingI18nKey(editForm.platform, "finalPricePreview")) }}
             </div>
@@ -2450,7 +2450,7 @@
               </div>
             </div>
           </div>
-          <div v-if="editForm.platform === 'gemini' && editForm.allow_image_generation" class="mt-4 border-t border-dashed border-gray-200 pt-4 dark:border-dark-700">
+          <div v-if="editForm.platform === 'gemini' && editForm.allow_image_generation" class="mt-4 border-t border-dashed border-ui-border pt-4">
             <label
               class="flex items-center gap-2 text-sm font-medium text-ui-text-default"
             >
@@ -2498,7 +2498,7 @@
           </div>
           <p
             v-else-if="editForm.platform !== 'gemini'"
-            class="mt-4 border-t border-dashed border-gray-200 pt-4 text-xs text-gray-500 dark:border-dark-700 dark:text-gray-400"
+            class="mt-4 border-t border-dashed border-ui-border pt-4 text-xs text-ui-muted"
           >
             {{ t("admin.groups.imagePricing.batchGeminiOnlyHint") }}
           </p>
@@ -2579,7 +2579,7 @@
             </div>
           </div>
           <div
-            class="mt-4 border-t border-dashed border-gray-200 pt-4 dark:border-dark-700"
+            class="mt-4 border-t border-dashed border-ui-border pt-4"
             data-testid="edit-grok-video-model-prices"
           >
             <p class="text-sm font-medium text-ui-text-default">
@@ -2620,7 +2620,7 @@
           <p class="mt-3 text-xs text-ui-muted">
             {{ t(videoPricingI18nKey("modeHint")) }}
           </p>
-          <div class="mt-2 rounded-lg bg-gray-50 p-3 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          <div class="mt-2 rounded-lg bg-ui-soft p-3 text-xs text-ui-text-default">
             <div class="mb-1 font-medium">
               {{ t(videoPricingI18nKey("finalPricePreview")) }}
             </div>
@@ -2745,7 +2745,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -2756,7 +2756,7 @@
                 type="checkbox"
                 :checked="editForm.supported_model_scopes.includes('claude')"
                 @change="toggleEditScope('claude')"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
               />
               <span class="text-sm text-ui-text-default">{{
                 t("admin.groups.supportedScopes.claude")
@@ -2769,7 +2769,7 @@
                   editForm.supported_model_scopes.includes('gemini_text')
                 "
                 @change="toggleEditScope('gemini_text')"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
               />
               <span class="text-sm text-ui-text-default">{{
                 t("admin.groups.supportedScopes.geminiText")
@@ -2782,7 +2782,7 @@
                   editForm.supported_model_scopes.includes('gemini_image')
                 "
                 @change="toggleEditScope('gemini_image')"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
+                class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
               />
               <span class="text-sm text-ui-text-default">{{
                 t("admin.groups.supportedScopes.geminiImage")
@@ -2806,7 +2806,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -2836,7 +2836,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -2891,7 +2891,7 @@
               {{ t("admin.groups.webSearchPricing.pricePerCallHint") }}
             </p>
             <div
-              class="mt-2 rounded-lg bg-gray-50 p-3 text-xs text-gray-600 dark:bg-dark-700 dark:text-gray-300"
+              class="mt-2 rounded-lg bg-ui-soft p-3 text-xs text-ui-muted"
             >
               {{
                 t("admin.groups.webSearchPricing.finalPricePreview", {
@@ -3085,10 +3085,10 @@
             class="mt-3"
           >
             <div
-              class="relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-600 dark:bg-dark-800"
+              class="relative overflow-hidden rounded-xl border border-ui-border bg-ui-surface shadow-sm"
             >
               <div
-                class="border-b border-gray-100 bg-gray-50/80 px-4 py-3 dark:border-dark-700 dark:bg-dark-700/50"
+                class="border-b border-ui-border bg-gray-50/80 px-4 py-3 dark:bg-dark-700/50"
               >
                 <div class="flex items-center gap-2">
                   <div class="h-2 w-2 rounded-full bg-blue-500"></div>
@@ -3149,7 +3149,7 @@
             </div>
 
             <div
-              class="mt-5 relative overflow-hidden rounded-xl border border-primary-200 bg-white shadow-sm dark:border-primary-900/50 dark:bg-dark-800"
+              class="mt-5 relative overflow-hidden rounded-xl border border-primary-200 bg-ui-surface shadow-sm dark:border-primary-900/50"
             >
               <div
                 class="border-b border-primary-100 bg-primary-50/80 px-4 py-3 dark:border-primary-900/40 dark:bg-primary-900/20"
@@ -3177,7 +3177,7 @@
               <div class="p-4 bg-gray-50/30 dark:bg-dark-800/30">
                 <div
                   v-if="editForm.exact_model_mappings.length === 0"
-                  class="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-primary-200 bg-white px-5 py-4 text-sm text-primary-700 transition-colors hover:border-primary-300 dark:border-primary-900/40 dark:bg-dark-800 dark:text-primary-300 dark:hover:border-primary-800"
+                  class="flex items-center justify-between gap-3 rounded-xl border-2 border-dashed border-primary-200 bg-ui-surface px-5 py-4 text-sm text-primary-700 transition-colors hover:border-primary-300 dark:border-primary-900/40 dark:text-primary-300 dark:hover:border-primary-800"
                 >
                   <span>{{
                     t("admin.groups.openaiMessages.noExactMappings")
@@ -3196,7 +3196,7 @@
                   <div
                     v-for="row in editForm.exact_model_mappings"
                     :key="getEditMessagesDispatchRowKey(row)"
-                    class="group relative rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-[border-color,box-shadow] hover:border-primary-300 hover:shadow-md dark:border-dark-600 dark:bg-dark-700 dark:hover:border-primary-700"
+                    class="group relative rounded-xl border border-ui-border bg-white p-4 shadow-sm transition-[border-color,box-shadow] hover:border-primary-300 hover:shadow-md dark:bg-dark-700 dark:hover:border-primary-700"
                   >
                     <div class="flex items-center gap-4">
                       <div
@@ -3258,7 +3258,7 @@
                   <button
                     type="button"
                     @click="addEditMessagesDispatchMapping"
-                    class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 bg-white py-3 text-sm font-medium text-gray-500 transition-colors hover:border-primary-300 hover:bg-primary-50/50 hover:text-primary-600 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-400 dark:hover:border-primary-800 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
+                    class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ui-border bg-ui-surface py-3 text-sm font-medium text-ui-muted transition-colors hover:border-primary-300 hover:bg-primary-50/50 hover:text-primary-600 dark:hover:border-primary-800 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
                   >
                     <Icon name="plus" size="sm" />
                     {{ t("admin.groups.openaiMessages.addExactMapping") }}
@@ -3351,7 +3351,7 @@
                   name="questionCircle"
                   size="sm"
                   :stroke-width="2"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
+                  class="cursor-help text-ui-faint transition-colors hover:text-primary-500 dark:hover:text-primary-400"
                 />
               </template>
             </HelpTooltip>
@@ -3381,7 +3381,7 @@
             <div
               v-for="rule in editModelRoutingRules"
               :key="getEditRuleRenderKey(rule)"
-              class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
+              class="rounded-lg border border-ui-border p-3"
             >
               <div class="flex items-start gap-3">
                 <div class="flex-1 space-y-2">
@@ -3445,7 +3445,7 @@
                           accountSearchResults[getEditRuleSearchKey(rule)]
                             ?.length > 0
                         "
-                        class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                        class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-ui-surface shadow-lg dark:border-dark-600"
                       >
                         <button
                           v-for="account in accountSearchResults[
@@ -3598,7 +3598,7 @@
           <div
             v-for="group in sortableGroups"
             :key="group.id"
-            class="flex cursor-grab items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 transition-shadow hover:shadow-md active:cursor-grabbing dark:border-dark-600 dark:bg-dark-700"
+            class="flex cursor-grab items-center gap-3 rounded-lg border border-ui-border bg-white p-3 transition-shadow hover:shadow-md active:cursor-grabbing dark:bg-dark-700"
           >
             <div class="text-gray-400">
               <Icon name="menu" size="md" />
@@ -3733,7 +3733,7 @@
             </div>
             <div v-else class="overflow-x-auto">
               <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-dark-600">
-                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:bg-dark-800 dark:text-gray-400">
+                <thead class="bg-ui-soft text-left text-xs font-medium uppercase tracking-wide text-ui-muted">
                   <tr>
                     <th class="px-3 py-2">
                       {{ t("admin.groups.compositeRoutes.publicModel") }}
@@ -3749,7 +3749,7 @@
                     </th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100 bg-white dark:divide-dark-700 dark:bg-dark-900">
+                <tbody class="divide-y divide-ui-border bg-ui-surface">
                   <tr
                     v-for="route in compositeRoutes"
                     :key="route.id"
@@ -3793,7 +3793,7 @@
                       <div class="flex justify-end gap-1">
                         <button
                           type="button"
-                          class="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                          class="rounded p-1.5 text-gray-500 hover:bg-ui-soft hover:text-primary-600 dark:hover:text-primary-400"
                           :title="t('common.edit')"
                           @click="editCompositeRoute(route)"
                         >
@@ -3829,7 +3829,7 @@
               <button
                 v-if="compositeRouteEditingId"
                 type="button"
-                class="text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                class="text-xs font-medium text-ui-muted hover:text-ui-text-default"
                 @click="resetCompositeRouteForm"
               >
                 {{ t("common.cancel") }}
@@ -3925,7 +3925,7 @@
                 <input
                   v-model="compositeRouteForm.enabled"
                   type="checkbox"
-                  class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
+                  class="h-4 w-4 rounded border-ui-border text-primary-600 focus:ring-primary-500 dark:bg-dark-700"
                 />
                 {{ t("admin.groups.compositeRoutes.enabled") }}
               </label>
@@ -3945,7 +3945,7 @@
             </div>
           </form>
 
-          <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+          <div class="border-t border-ui-border pt-4">
             <h3 class="mb-3 text-sm font-semibold text-ui-text">
               {{ t("admin.groups.compositeRoutes.preview") }}
             </h3>
@@ -3975,7 +3975,7 @@
 
               <div
                 v-if="compositePreviewDecision"
-                class="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-dark-600 dark:bg-dark-800"
+                class="rounded-lg border border-ui-border bg-ui-soft p-3 text-sm"
               >
                 <div class="mb-2 flex items-center gap-2">
                   <span

@@ -46,7 +46,7 @@
               v-for="user in userResults"
               :key="user.id"
               type="button"
-              class="w-full px-3 py-1.5 text-left text-sm text-gray-900 hover:bg-gray-100 dark:text-white dark:hover:bg-dark-800"
+              class="w-full px-3 py-1.5 text-left text-sm text-ui-text hover:bg-ui-soft"
               data-test="withdraw-user-option"
               @click="selectUser(user)"
             >
@@ -59,7 +59,7 @@
 
       <div
         v-if="selectedUser"
-        class="rounded-lg border border-gray-100 bg-gray-50 p-3 dark:border-dark-700 dark:bg-dark-800"
+        class="rounded-lg border border-ui-border bg-ui-soft p-3"
       >
         <div class="flex items-center justify-between text-sm">
           <span class="text-ui-muted">{{ t('admin.affiliates.withdraw.availableQuota') }}</span>

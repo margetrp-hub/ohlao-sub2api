@@ -1,5 +1,5 @@
 <template>
-  <section v-if="state?.eligible" class="space-y-4 border-t border-gray-200 pt-4 dark:border-dark-600" data-testid="ollama-cloud-usage-settings">
+  <section v-if="state?.eligible" class="space-y-4 border-t border-ui-border pt-4" data-testid="ollama-cloud-usage-settings">
     <div class="flex items-start justify-between gap-4">
       <div>
         <h3 class="text-sm font-semibold text-ui-text">
@@ -13,7 +13,7 @@
         class="whitespace-nowrap rounded px-2 py-1 text-xs font-medium"
         :class="state.configured
           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-          : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'"
+          : 'bg-ui-soft text-ui-muted'"
       >
         {{ state.configured ? t('admin.accounts.ollamaCloud.configured') : t('admin.accounts.ollamaCloud.notConfigured') }}
       </span>
@@ -29,7 +29,7 @@
 
       <div
         v-if="snapshot"
-        class="border-y border-gray-100 py-3 dark:border-dark-700"
+        class="border-y border-ui-border py-3"
         data-testid="ollama-cloud-usage-details"
       >
         <div class="grid grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
@@ -50,7 +50,7 @@
           <span class="text-ui-muted">{{ t('admin.accounts.ollamaCloud.updatedAt') }}</span>
           <span class="break-words text-ui-text">{{ formatDate(snapshot.fetched_at || snapshot.last_attempt_at) }}</span>
         </div>
-        <p v-if="snapshot.last_error" class="mt-2 break-words border-t border-gray-100 pt-2 text-xs text-amber-700 dark:border-dark-700 dark:text-amber-300">
+        <p v-if="snapshot.last_error" class="mt-2 break-words border-t border-ui-border pt-2 text-xs text-amber-700 dark:text-amber-300">
           {{ t(`admin.accounts.ollamaCloud.errors.${snapshot.last_error}`, snapshot.last_error) }}
         </p>
       </div>
@@ -106,7 +106,7 @@
         </button>
       </div>
 
-      <div v-if="state.configured" class="flex items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-dark-700">
+      <div v-if="state.configured" class="flex items-center justify-between gap-4 border-t border-ui-border pt-4">
         <div>
           <label class="text-sm font-medium text-ui-text">
             {{ t('admin.accounts.ollamaCloud.autoRefresh') }}

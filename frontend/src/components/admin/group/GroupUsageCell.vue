@@ -21,7 +21,7 @@ function dailyClass() {
   <div v-if="billing" class="space-y-1">
     <span class="inline-block rounded-full px-2 py-0.5 text-xs font-medium" :class="group.subscription_type === 'subscription'
       ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400'
-      : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'">{{ t('admin.groups.subscription.' + (group.subscription_type === 'subscription' ? 'subscription' : 'standard')) }}</span>
+      : 'bg-ui-soft text-ui-muted'">{{ t('admin.groups.subscription.' + (group.subscription_type === 'subscription' ? 'subscription' : 'standard')) }}</span>
     <div v-if="group.subscription_type === 'subscription'" class="space-y-0.5 text-xs text-ui-muted">
       <div v-if="group.daily_limit_usd || group.weekly_limit_usd || group.monthly_limit_usd" class="group-limit-values">
         <span v-if="group.daily_limit_usd"><b :class="dailyClass()">{{ usd(usage?.today_cost) }}</b> / {{ usd(group.daily_limit_usd) }}/{{ t('admin.groups.limitDay') }}</span>

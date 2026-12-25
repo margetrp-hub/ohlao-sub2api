@@ -91,7 +91,7 @@
           <tbody>
             <template v-for="(item, idx) in displayEndpointStats" :key="item.endpoint">
               <tr
-                class="border-t border-gray-100 transition-colors dark:border-dark-700"
+                class="border-t border-ui-border transition-colors"
                 :class="enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
                 @mouseenter="hoveredEndpointIdx = idx"
                 @mouseleave="hoveredEndpointIdx = null"

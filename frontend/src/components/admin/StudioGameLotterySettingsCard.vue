@@ -215,7 +215,7 @@ onMounted(loadAll)
 
 <template>
   <div class="card">
-    <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+    <div class="flex items-center justify-between border-b border-ui-border px-6 py-4">
       <div>
         <h2 class="text-lg font-semibold text-ui-text">
           {{ t('admin.settings.features.studioGame.economyTitle') }}
@@ -232,7 +232,7 @@ onMounted(loadAll)
 
     <div class="space-y-6 p-6">
       <!-- 1. Points & Consumption Auto-Reward -->
-      <div class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
+      <div class="rounded-xl border border-ui-border p-4">
         <div class="mb-3 flex items-center justify-between">
           <div>
             <h3 class="text-sm font-semibold text-ui-text">
@@ -254,7 +254,7 @@ onMounted(loadAll)
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
+          <div class="flex items-center justify-between rounded-lg bg-ui-soft px-3 py-2.5">
             <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.checkInEnabled') }}
             </span>
@@ -274,7 +274,7 @@ onMounted(loadAll)
             />
           </div>
 
-          <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
+          <div class="flex items-center justify-between rounded-lg bg-ui-soft px-3 py-2.5">
             <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.consumptionRewardEnabled') }}
             </span>
@@ -297,7 +297,7 @@ onMounted(loadAll)
       </div>
 
       <!-- 2. Real Gacha / Lottery Policy -->
-      <div v-if="lotteryPolicy" class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
+      <div v-if="lotteryPolicy" class="rounded-xl border border-ui-border p-4">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-semibold text-ui-text">
@@ -324,14 +324,14 @@ onMounted(loadAll)
         </div>
 
         <div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
+          <div class="flex items-center justify-between rounded-lg bg-ui-soft px-3 py-2.5">
             <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.lotteryEnabled') }}
             </span>
             <Toggle v-model="lotteryPolicy.enabled" />
           </div>
 
-          <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
+          <div class="flex items-center justify-between rounded-lg bg-ui-soft px-3 py-2.5">
             <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.lotteryAllowSubsite') }}
             </span>
@@ -373,7 +373,7 @@ onMounted(loadAll)
             <input v-model.number="lotteryPolicy.pity_threshold" type="number" min="0" max="100" class="input w-full" />
           </div>
 
-          <div v-if="drawsView" class="rounded-lg bg-gray-50 px-3 py-2 text-xs dark:bg-dark-800/60">
+          <div v-if="drawsView" class="rounded-lg bg-ui-soft px-3 py-2 text-xs">
             <div class="flex items-center justify-between text-ui-muted">
               <span>{{ t('admin.settings.features.studioGame.todayBudgetUsed') }}</span>
               <span>{{ (drawsView.budget_usage_percent ?? 0).toFixed(1) }}%</span>
@@ -394,7 +394,7 @@ onMounted(loadAll)
         <!-- 7-Day ROI Mini Dashboard -->
         <div
           v-if="drawsView"
-          class="mb-4 grid gap-2.5 rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs sm:grid-cols-4 dark:border-dark-700 dark:bg-dark-800/40"
+          class="mb-4 grid gap-2.5 rounded-xl border border-ui-border bg-gray-50/70 p-3 text-xs sm:grid-cols-4 dark:bg-dark-800/40"
         >
           <div>
             <div class="text-ui-muted">{{ t('admin.settings.features.studioGame.roiDraws7d') }}</div>
@@ -436,7 +436,7 @@ onMounted(loadAll)
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead>
-              <tr class="border-b border-gray-200 text-gray-500 dark:border-dark-700">
+              <tr class="border-b border-ui-border text-gray-500">
                 <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.colLabel') }}</th>
                 <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.colKind') }}</th>
                 <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.colValue') }}</th>
@@ -451,7 +451,7 @@ onMounted(loadAll)
               <tr
                 v-for="(prize, idx) in lotteryPolicy.prizes"
                 :key="prize.id + '_' + idx"
-                class="border-b border-gray-100 dark:border-dark-800"
+                class="border-b border-ui-border"
               >
                 <td class="py-1.5 pr-2"><input v-model="prize.label" class="input w-28 py-1 text-xs" /></td>
                 <td class="py-1.5 pr-2">
@@ -513,7 +513,7 @@ onMounted(loadAll)
         </div>
 
         <!-- Recent Lottery Draws Audit -->
-        <div v-if="drawsView && drawsView.items.length" class="mt-4 border-t border-gray-100 pt-3 dark:border-dark-700">
+        <div v-if="drawsView && drawsView.items.length" class="mt-4 border-t border-ui-border pt-3">
           <div class="mb-2 text-xs font-semibold text-ui-text-default">
             {{ t('admin.settings.features.studioGame.recentDrawsTitle') }}
           </div>
@@ -521,7 +521,7 @@ onMounted(loadAll)
             <div
               v-for="item in drawsView.items"
               :key="item.id"
-              class="flex items-center justify-between border-b border-gray-100 py-1.5 dark:border-dark-800"
+              class="flex items-center justify-between border-b border-ui-border py-1.5"
             >
               <div>
                 <span class="font-medium text-ui-text-default">
@@ -551,7 +551,7 @@ onMounted(loadAll)
       </div>
 
       <!-- 3. Unified Points Redeem Catalog (Subscription Passes + Balance) -->
-      <div v-if="lotteryPolicy" class="rounded-xl border border-gray-200 p-4 dark:border-dark-700">
+      <div v-if="lotteryPolicy" class="rounded-xl border border-ui-border p-4">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-semibold text-ui-text">
@@ -583,7 +583,7 @@ onMounted(loadAll)
         </div>
 
         <div class="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-dark-800/60">
+          <div class="flex items-center justify-between rounded-lg bg-ui-soft px-3 py-2.5">
             <span class="text-xs font-medium text-ui-text-default">
               {{ t('admin.settings.features.studioGame.redeemEnabled') }}
             </span>
@@ -608,7 +608,7 @@ onMounted(loadAll)
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead>
-              <tr class="border-b border-gray-200 text-gray-500 dark:border-dark-700">
+              <tr class="border-b border-ui-border text-gray-500">
                 <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.colLabel') }}</th>
                 <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.redeemColType') }}</th>
                 <th class="py-2 pr-2">{{ t('admin.settings.features.studioGame.redeemColCost') }}</th>
@@ -621,7 +621,7 @@ onMounted(loadAll)
               <tr
                 v-for="(item, idx) in (lotteryPolicy.redeem_items || [])"
                 :key="item.id + '_' + idx"
-                class="border-b border-gray-100 dark:border-dark-800"
+                class="border-b border-ui-border"
               >
                 <td class="py-1.5 pr-2"><input v-model="item.label" class="input w-36 py-1 text-xs" /></td>
                 <td class="py-1.5 pr-2">

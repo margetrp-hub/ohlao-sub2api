@@ -16,10 +16,10 @@
         {{ t('admin.accounts.dataImportWarning') }}
       </div>
 
-      <div class="space-y-3 rounded-lg border border-gray-200 p-3 dark:border-dark-700">
+      <div class="space-y-3 rounded-lg border border-ui-border p-3">
         <div>
           <label class="input-label">{{ t('admin.accounts.dataImportGroup') }}</label>
-          <div class="grid max-h-28 grid-cols-1 gap-1 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2 dark:border-dark-600 dark:bg-dark-800 sm:grid-cols-2">
+          <div class="grid max-h-28 grid-cols-1 gap-1 overflow-y-auto rounded-lg border border-ui-border bg-ui-soft p-2 sm:grid-cols-2">
             <label
               v-for="group in groups"
               :key="group.id"
@@ -29,7 +29,7 @@
                 v-model="selectedGroupIDs"
                 type="checkbox"
                 :value="group.id"
-                class="h-3.5 w-3.5 rounded border-gray-300 text-primary-500 focus:ring-primary-500 dark:border-dark-500"
+                class="h-3.5 w-3.5 rounded border-ui-border text-primary-500 focus:ring-primary-500"
               />
               <span class="truncate text-ui-text-default">{{ group.name }}</span>
             </label>
@@ -48,7 +48,7 @@
           <input
             v-model="assignRandomProxy"
             type="checkbox"
-            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500 dark:border-dark-500"
+            class="mt-0.5 h-4 w-4 rounded border-ui-border text-primary-500 focus:ring-primary-500"
           />
           <span>
             <span class="block">{{ t('admin.accounts.dataImportAssignRandomProxy') }}</span>
@@ -63,7 +63,7 @@
           class="flex items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3 transition-colors"
           :class="dragActive
             ? 'border-primary-400 bg-primary-50/70 dark:border-primary-500 dark:bg-primary-900/20'
-            : 'border-gray-300 bg-gray-50 dark:border-dark-600 dark:bg-dark-800'"
+            : 'border-ui-border bg-ui-soft'"
           @dragenter.prevent="handleDragEnter"
           @dragover.prevent
           @dragleave.prevent="handleDragLeave"
@@ -94,7 +94,7 @@
 
       <div
         v-if="result"
-        class="space-y-2 rounded-xl border border-gray-200 p-4 dark:border-dark-700"
+        class="space-y-2 rounded-xl border border-ui-border p-4"
       >
         <div class="text-sm font-medium text-ui-text">
           {{ t('admin.accounts.dataImportResult') }}
@@ -108,7 +108,7 @@
             {{ t('admin.accounts.dataImportErrors') }}
           </div>
           <div
-            class="mt-2 max-h-48 overflow-auto rounded-lg bg-gray-50 p-3 font-mono text-xs dark:bg-dark-800"
+            class="mt-2 max-h-48 overflow-auto rounded-lg bg-ui-soft p-3 font-mono text-xs"
           >
             <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap">
               {{ item.kind }} {{ item.name || item.proxy_key || '-' }} — {{ item.message }}

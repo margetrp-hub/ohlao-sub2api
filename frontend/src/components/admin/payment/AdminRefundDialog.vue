@@ -48,7 +48,7 @@
       </div>
 
       <!-- Order Info -->
-      <div class="rounded-lg bg-gray-50 p-3 dark:bg-dark-700">
+      <div class="rounded-lg bg-ui-soft p-3">
         <div class="flex justify-between text-sm">
           <span class="text-ui-muted">{{ t('payment.orders.orderId') }}</span>
           <span class="font-mono text-ui-text">#{{ order?.id }}</span>
@@ -84,11 +84,11 @@
 
         <!-- User Balance Info (when deduct_balance is checked) -->
         <div v-if="form.deduct_balance && userBalance != null" class="mt-3 grid grid-cols-2 gap-3">
-          <div class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-dark-700">
+          <div class="rounded-lg bg-ui-soft p-3 text-sm">
             <div class="text-ui-muted">{{ t('payment.admin.userBalance') }}</div>
             <div class="mt-1 font-semibold text-ui-text">{{ creditedAmountSymbol }}{{ userBalance.toFixed(2) }}</div>
           </div>
-          <div class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-dark-700">
+          <div class="rounded-lg bg-ui-soft p-3 text-sm">
             <div class="text-ui-muted">{{ t('payment.admin.orderAmount') }}</div>
             <div class="mt-1 font-semibold text-ui-text">{{ creditedAmountSymbol }}{{ order?.amount?.toFixed(2) }}</div>
           </div>

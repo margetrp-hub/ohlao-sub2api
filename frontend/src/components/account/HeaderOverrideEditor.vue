@@ -61,7 +61,7 @@
         data-testid="header-override-row-preview"
       >
         <span class="flex-shrink-0">{{ t('admin.accounts.headerOverride.previewLabel') }}</span>
-        <code class="truncate rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-700 dark:bg-dark-700 dark:text-gray-200">
+        <code class="truncate rounded bg-ui-soft px-1.5 py-0.5 font-mono text-[11px] text-ui-text-default">
           <span class="text-ui-muted">{{ row.name.trim().toLowerCase() }}:</span>
           <template v-for="(part, partIndex) in rowPreviews[index]" :key="partIndex">
             <span
@@ -78,7 +78,7 @@
 
   <button
     type="button"
-    class="w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
+    class="w-full rounded-lg border-2 border-dashed border-ui-border px-4 py-2 text-ui-muted transition-colors hover:border-gray-400 hover:text-ui-text-default dark:hover:border-dark-400"
     @click="addRow"
   >
     <svg class="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -90,7 +90,7 @@
   <!-- 身份上报变量 -->
   <div
     v-if="allowVariables"
-    class="rounded-lg border border-gray-200 bg-gray-50/70 p-3 dark:border-dark-600 dark:bg-dark-700/40"
+    class="rounded-lg border border-ui-border bg-gray-50/70 p-3 dark:bg-dark-700/40"
     data-testid="header-override-variables"
   >
     <div class="flex items-center gap-1.5">
@@ -110,7 +110,7 @@
         v-for="variable in HEADER_OVERRIDE_VARIABLES"
         :key="variable"
         type="button"
-        class="group flex items-start gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-left transition-colors hover:border-primary-400 hover:bg-primary-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-dark-500 dark:bg-dark-800 dark:hover:border-primary-500 dark:hover:bg-primary-900/20"
+        class="group flex items-start gap-2 rounded-lg border border-gray-200 bg-ui-surface px-2.5 py-2 text-left transition-colors hover:border-primary-400 hover:bg-primary-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-dark-500 dark:hover:border-primary-500 dark:hover:bg-primary-900/20"
         :data-testid="`header-override-variable-${variable}`"
         @mousedown.prevent
         @click="insertVariable(variable)"
@@ -141,7 +141,7 @@
   </div>
   <p
     v-else
-    class="flex items-start gap-1.5 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-dark-700/40 dark:text-gray-400"
+    class="flex items-start gap-1.5 rounded-lg bg-gray-50 px-3 py-2 text-xs text-ui-muted dark:bg-dark-700/40"
     data-testid="header-override-variables-unavailable"
   >
     <svg class="mt-0.5 h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">

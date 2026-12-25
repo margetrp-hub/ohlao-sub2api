@@ -25,7 +25,7 @@
         <OrderTable class="pearl-admin-orders-table" :orders="orders" :loading="ordersLoading" show-user>
         <template #actions="{ row }">
           <div class="flex items-center gap-1">
-            <button @click="showOrderDetail(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-600">
+            <button @click="showOrderDetail(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-ui-muted hover:bg-ui-soft">
               <Icon name="eye" size="sm" />
               {{ t('common.view') }}
             </button>
@@ -93,7 +93,7 @@
           <div v-if="selectedOrder.user_appeal_reason" class="col-span-2"><p class="text-xs text-ui-muted">{{ t('payment.admin.userAppealReason') }}</p><p class="text-sm text-amber-700 dark:text-amber-300">{{ selectedOrder.user_appeal_reason }}</p></div>
           <div v-if="selectedOrder.refund_reason" class="col-span-2"><p class="text-xs text-ui-muted">{{ t('payment.admin.refundReason') }}</p><p class="text-sm text-ui-text-default">{{ selectedOrder.refund_reason }}</p></div>
           <!-- Refund request info -->
-          <div v-if="selectedOrder.refund_requested_at" class="col-span-2 border-t border-gray-200 pt-3 dark:border-dark-600">
+          <div v-if="selectedOrder.refund_requested_at" class="col-span-2 border-t border-ui-border pt-3">
             <p class="mb-2 text-xs font-medium text-purple-600 dark:text-purple-400">{{ t('payment.admin.refundRequestInfo') }}</p>
             <div class="grid grid-cols-2 gap-4">
               <div>
@@ -112,10 +112,10 @@
           </div>
         </div>
         <!-- Audit Logs -->
-        <div v-if="orderAuditLogs.length > 0" class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div v-if="orderAuditLogs.length > 0" class="border-t border-ui-border pt-4">
           <p class="mb-2 text-xs font-medium text-ui-muted">{{ t('payment.admin.auditLogs') }}</p>
           <div class="max-h-48 space-y-2 overflow-y-auto">
-            <div v-for="log in orderAuditLogs" :key="log.id" class="rounded-lg border border-gray-100 bg-gray-50 p-2.5 dark:border-dark-600 dark:bg-dark-800">
+            <div v-for="log in orderAuditLogs" :key="log.id" class="rounded-lg border border-gray-100 bg-ui-soft p-2.5 dark:border-dark-600">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-medium text-ui-text-default">{{ log.action }}</span>
                 <span class="text-xs text-gray-400">{{ formatDateTime(log.created_at) }}</span>

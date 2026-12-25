@@ -15,7 +15,7 @@
         <RouterLink to="/settings/mcp" class="btn btn-secondary">{{ t('mcp.backToConnections') }}</RouterLink>
       </div>
       <form v-else-if="consent" class="space-y-6" @submit.prevent="decide(true)">
-        <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-dark-700 dark:bg-dark-900">
+        <div class="rounded-xl border border-ui-border bg-ui-soft p-4">
           <dl class="space-y-4 text-sm">
             <div>
               <dt class="text-ui-muted">{{ t('mcp.applicationName') }}</dt>
@@ -36,7 +36,7 @@
               <dd class="mt-1 break-all font-mono text-xs text-ui-text-default">{{ consent.resource }}</dd>
             </div>
           </dl>
-          <p class="mt-4 border-t border-gray-200 pt-4 text-sm text-amber-800 dark:border-dark-700 dark:text-amber-300">{{ t('mcp.untrustedApplicationHint') }}</p>
+          <p class="mt-4 border-t border-ui-border pt-4 text-sm text-amber-800 dark:text-amber-300">{{ t('mcp.untrustedApplicationHint') }}</p>
         </div>
         <p v-if="authStore.user?.email" class="break-all text-sm text-ui-text-default">{{ t('mcp.signedInAs', { email: authStore.user.email }) }}</p>
         <div>
@@ -51,7 +51,7 @@
           <p v-if="scope === 'admin' && !readOnly" data-testid="admin-write-hint" class="mt-1 text-xs text-amber-700 dark:text-amber-400">{{ t('mcp.adminWriteHint') }}</p>
         </div>
         <p v-if="submitError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ submitError }}</p>
-        <div class="flex justify-end gap-3 border-t border-gray-100 pt-5 dark:border-dark-700">
+        <div class="flex justify-end gap-3 border-t border-ui-border pt-5">
           <button data-testid="deny" type="button" class="btn btn-secondary" :disabled="submitting" @click="decide(false)">{{ t('mcp.deny') }}</button>
           <button data-testid="approve" type="submit" class="btn btn-primary" :disabled="submitting">{{ submitting ? t('common.processing') : t('mcp.approve') }}</button>
         </div>

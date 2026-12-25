@@ -1,7 +1,7 @@
 <template>
   <div class="card" data-testid="inbound-ip-access-card">
     <div
-      class="flex flex-col gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700 sm:flex-row sm:items-center sm:justify-between"
+      class="flex flex-col gap-3 border-b border-ui-border px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
     >
       <div>
         <div class="flex items-center gap-2">
@@ -45,14 +45,14 @@
       <template v-else>
         <!-- 总开关与防自锁当前会话提示 -->
         <div
-          class="flex flex-col gap-3 rounded-lg border border-gray-100 bg-gray-50/70 p-4 dark:border-dark-700 dark:bg-dark-900/40 sm:flex-row sm:items-center sm:justify-between"
+          class="flex flex-col gap-3 rounded-lg border border-ui-border bg-gray-50/70 p-4 dark:bg-dark-900/40 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
             <div class="flex items-center gap-2">
               <span class="font-medium text-ui-text">启用全站入站 IP 黑白名单控制</span>
               <span
                 v-if="currentClientIp"
-                class="rounded bg-gray-200/80 px-2 py-0.5 font-mono text-xs text-gray-700 dark:bg-dark-700 dark:text-gray-300"
+                class="rounded bg-gray-200/80 px-2 py-0.5 font-mono text-xs text-ui-text-default dark:bg-dark-700"
               >
                 当前IP: {{ currentClientIp }}
               </span>
@@ -77,7 +77,7 @@
         <!-- 1. 可信白名单 + 封禁黑名单 -->
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <!-- 可信白名单 -->
-          <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
+          <div class="rounded-lg border border-ui-border p-4">
             <div class="mb-3 flex items-center justify-between">
               <div>
                 <h3 class="text-sm font-semibold text-ui-text">
@@ -129,7 +129,7 @@
           </div>
 
           <!-- 封禁黑名单 -->
-          <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
+          <div class="rounded-lg border border-ui-border p-4">
             <div class="mb-3 flex items-center justify-between">
               <div>
                 <h3 class="text-sm font-semibold text-ui-text">
@@ -172,7 +172,7 @@
               <div
                 v-for="item in form.blocked_ips"
                 :key="item.value"
-                class="flex items-center justify-between gap-2 rounded-md border border-gray-100 bg-gray-50/70 px-3 py-2 text-xs dark:border-dark-700 dark:bg-dark-900/40"
+                class="flex items-center justify-between gap-2 rounded-md border border-ui-border bg-gray-50/70 px-3 py-2 text-xs dark:bg-dark-900/40"
               >
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
@@ -203,7 +203,7 @@
         </div>
 
         <!-- 2. 无效 API Key 防滥用阈值调节 -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 class="text-sm font-semibold text-ui-text">
@@ -220,7 +220,7 @@
           </div>
           <div
             v-if="form.invalid_auth_abuse.enabled"
-            class="mt-4 grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 dark:border-dark-700 sm:grid-cols-3"
+            class="mt-4 grid grid-cols-1 gap-4 border-t border-ui-border pt-4 sm:grid-cols-3"
           >
             <div>
               <label class="mb-1 block text-xs font-medium text-ui-text-default">
@@ -264,7 +264,7 @@
         <!-- 3. 用户自助申请与实充自动审批 + Cloudflare 自动同步 -->
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <!-- 用户自助策略 -->
-          <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
+          <div class="rounded-lg border border-ui-border p-4">
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-sm font-semibold text-ui-text">
@@ -276,7 +276,7 @@
               </div>
               <Toggle v-model="form.self_service.enabled" />
             </div>
-            <div class="mt-4 space-y-3 border-t border-gray-100 pt-3 dark:border-dark-700">
+            <div class="mt-4 space-y-3 border-t border-ui-border pt-3">
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label class="mb-1 block text-xs font-medium text-ui-text-default">
@@ -320,7 +320,7 @@
           </div>
 
           <!-- Cloudflare 同步配置 -->
-          <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
+          <div class="rounded-lg border border-ui-border p-4">
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-sm font-semibold text-ui-text">
@@ -340,7 +340,7 @@
               当前未检测到固定 TOTP_ENCRYPTION_KEY，无法加密存储新 CF API Token。
             </div>
 
-            <div class="mt-4 space-y-3 border-t border-gray-100 pt-3 dark:border-dark-700">
+            <div class="mt-4 space-y-3 border-t border-ui-border pt-3">
               <div>
                 <label class="mb-1 block text-xs font-medium text-ui-text-default">
                   Cloudflare Zone ID（32 位十六进制）
@@ -377,7 +377,7 @@
               </div>
               <div
                 v-if="cfStatus.last_sync_message"
-                class="rounded bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-dark-900/50 dark:text-gray-300"
+                class="rounded bg-gray-50 px-3 py-2 text-xs text-ui-muted dark:bg-dark-900/50"
               >
                 <div>{{ cfStatus.last_sync_message }}</div>
                 <div v-if="cfStatus.last_synced_at" class="mt-0.5 text-[11px] text-gray-400">
@@ -418,7 +418,7 @@
         </div>
 
         <!-- 4. 用户提交白名单审核与管理表 -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 class="text-sm font-semibold text-ui-text">
@@ -437,7 +437,7 @@
                 :class="
                   entryFilter === tab.value
                     ? 'bg-primary-600 text-white'
-                    : 'bg-ui-soft text-ui-text-default hover:bg-gray-200 dark:hover:bg-dark-600'
+                    : 'bg-ui-soft text-ui-text-default hover:bg-ui-soft'
                 "
                 @click="entryFilter = tab.value"
               >
@@ -451,7 +451,7 @@
           </div>
 
           <div v-else class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200 text-xs dark:divide-dark-700">
+            <table class="min-w-full divide-y divide-ui-border text-xs">
               <thead class="bg-gray-50 dark:bg-dark-900/50">
                 <tr>
                   <th class="px-3 py-2 text-left font-medium text-gray-500">用户</th>

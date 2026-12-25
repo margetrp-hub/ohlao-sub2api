@@ -1,7 +1,7 @@
 <template>
   <div class="card" data-testid="recharge-bonus-tier-editor">
     <!-- Header：与服务商管理卡片同款 -->
-    <div class="border-b border-gray-100 px-4 py-3 dark:border-dark-700">
+    <div class="border-b border-ui-border px-4 py-3">
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
           <h2 class="text-base font-semibold text-ui-text">
@@ -31,7 +31,7 @@
           {{ t('admin.settings.payment.rechargeBonus.modeLabel') }}
         </span>
         <div
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-600 dark:bg-dark-800"
+          class="inline-flex rounded-lg border border-ui-border bg-ui-soft p-0.5"
           role="group"
         >
           <button
@@ -41,8 +41,8 @@
             :class="[
               'rounded-md px-3 py-1 text-sm font-medium transition-colors',
               currentMode === option.value
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200',
+                ? 'bg-white text-ui-text shadow-sm dark:bg-dark-700'
+                : 'text-ui-muted hover:text-ui-text-default',
             ]"
             :aria-pressed="currentMode === option.value"
             :data-testid="`recharge-bonus-mode-${option.value}`"
@@ -61,13 +61,13 @@
       <!-- 档位列表：紧凑表格 -->
       <div
         v-if="tiers.length === 0"
-        class="rounded-xl border border-dashed border-gray-300 px-4 py-3 text-sm text-gray-500 dark:border-dark-600 dark:text-gray-400"
+        class="rounded-xl border border-dashed border-ui-border px-4 py-3 text-sm text-ui-muted"
       >
         {{ t('admin.settings.payment.rechargeBonus.empty') }}
       </div>
       <div v-else class="overflow-hidden rounded-xl border border-ui-border">
         <div
-          class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-3 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500 dark:bg-dark-800 dark:text-gray-400"
+          class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-3 bg-ui-soft px-3 py-2 text-xs font-medium text-ui-muted"
         >
           <span>{{ t('admin.settings.payment.rechargeBonus.minAmountLabel') }}</span>
           <span>
@@ -150,12 +150,12 @@
         <span
           v-for="(interval, index) in intervals"
           :key="index"
-          class="rounded-md bg-gray-100 px-2 py-0.5 dark:bg-dark-700"
+          class="rounded-md bg-ui-soft px-2 py-0.5"
         >{{ intervalLabel(interval) }}</span>
       </p>
 
       <!-- 活动文案 -->
-      <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
+      <div class="border-t border-ui-border pt-4">
         <label class="input-label">
           {{ t('admin.settings.payment.rechargeBonus.noticeLabel') }}
         </label>

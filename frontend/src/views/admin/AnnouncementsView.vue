@@ -149,7 +149,7 @@
               </button>
               <button
                 @click="openEditDialog(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-dark-600 dark:hover:text-gray-300"
+                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-ui-soft hover:text-ui-text-default"
                 :title="t('common.edit')"
               >
                 <Icon name="edit" size="sm" />
@@ -230,7 +230,7 @@
           </div>
         </div>
 
-        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3.5 dark:border-dark-700 dark:bg-dark-800/50">
+        <div class="rounded-lg border border-ui-border bg-ui-soft p-3.5">
           <div class="text-sm font-medium text-ui-text">{{ t('admin.announcements.form.siteScopeLabel') }}</div>
           <p class="mt-1 text-xs text-ui-muted">{{ t('admin.announcements.form.siteScopeHint') }}</p>
           <div class="mt-2.5 grid gap-2 sm:grid-cols-3">
@@ -240,7 +240,7 @@
               class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition"
               :class="(form.targeting.site_scope || 'main_only') === opt.value
                 ? 'border-[var(--accent,#2563eb)] bg-white font-semibold text-gray-900 dark:bg-dark-800 dark:text-white'
-                : 'border-gray-200 text-gray-600 dark:border-dark-700 dark:text-gray-300'"
+                : 'border-ui-border text-ui-muted'"
             >
               <input
                 type="radio"

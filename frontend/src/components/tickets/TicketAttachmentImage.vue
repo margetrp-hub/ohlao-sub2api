@@ -2,7 +2,7 @@
   <div class="inline-block">
     <div
       v-if="isPdf"
-      class="flex w-64 max-w-full items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs dark:border-dark-700 dark:bg-dark-800"
+      class="flex w-64 max-w-full items-center gap-2.5 rounded-lg border border-ui-border bg-ui-soft px-2.5 py-2 text-xs"
     >
       <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-red-500/12 text-red-600 dark:text-red-400">
         <FileText :size="18" />
@@ -21,7 +21,7 @@
       <div class="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          class="rounded border border-[var(--border)] bg-white p-1.5 text-[var(--text)] transition hover:border-primary-400 hover:text-primary-600 dark:bg-dark-900"
+          class="rounded border border-[var(--border)] bg-ui-surface p-1.5 text-[var(--text)] transition hover:border-primary-400 hover:text-primary-600"
           :title="t('tickets.attachment.pdfPreview')"
           :disabled="pdfBusy"
           @click="previewPdf"
@@ -30,7 +30,7 @@
         </button>
         <button
           type="button"
-          class="rounded border border-[var(--border)] bg-white p-1.5 text-[var(--text)] transition hover:border-primary-400 hover:text-primary-600 dark:bg-dark-900"
+          class="rounded border border-[var(--border)] bg-ui-surface p-1.5 text-[var(--text)] transition hover:border-primary-400 hover:text-primary-600"
           :title="t('tickets.attachment.pdfDownload')"
           :disabled="pdfBusy"
           @click="downloadPdf"
@@ -42,7 +42,7 @@
 
     <div
       v-else-if="loading"
-      class="flex h-24 w-32 items-center justify-center rounded-lg border border-gray-200 bg-gray-100 text-xs text-gray-400 dark:border-dark-700 dark:bg-dark-800"
+      class="flex h-24 w-32 items-center justify-center rounded-lg border border-ui-border bg-ui-soft text-xs text-gray-400"
     >
       {{ t('tickets.attachment.loading') }}
     </div>
@@ -55,7 +55,7 @@
     <button
       v-else-if="objectUrl"
       type="button"
-      class="group relative block overflow-hidden rounded-lg border border-gray-200 bg-gray-50 transition hover:border-primary-400 dark:border-dark-700 dark:bg-dark-800"
+      class="group relative block overflow-hidden rounded-lg border border-ui-border bg-ui-soft transition hover:border-primary-400"
       :title="attachment.original_filename"
       @click="lightboxOpen = true"
     >

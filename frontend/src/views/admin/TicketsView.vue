@@ -228,7 +228,7 @@
                   <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                       <span class="font-mono text-[var(--muted)]">{{ activeTicket.ticket_no }}</span>
-                      <span class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700 dark:bg-dark-700 dark:text-gray-300">
+                      <span class="rounded-full bg-ui-soft px-2 py-0.5 text-ui-text-default">
                         {{
                           activeTicket.subsite_name
                             ? t('tickets.admin.fromSubsite', { name: activeTicket.subsite_name })
@@ -333,7 +333,7 @@
                   >
                     <div
                       v-if="msg.sender_role === 'system'"
-                      class="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-500 dark:bg-dark-700 dark:text-gray-400"
+                      class="rounded-full bg-ui-soft px-3 py-1 text-xs text-ui-muted"
                     >
                       {{ msg.body }} · {{ formatDateTime(msg.created_at) }}
                     </div>

@@ -10,7 +10,7 @@
           compact ? 'h-9 w-9 justify-center !p-0' : '',
           hasUpdate
             ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:hover:bg-amber-900/50'
-            : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-700'
+            : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
         ]"
         :aria-label="brand ? `${brandTitle} · ${t(isAdmin ? 'version.viewUpdate' : 'version.currentVersion')}` : compact ? t('version.viewUpdate') : undefined"
         :aria-expanded="dropdownOpen"
@@ -25,7 +25,7 @@
         <span v-else-if="currentVersion" class="font-medium">v{{ displayVersion }}</span>
         <span
           v-else
-          class="h-3 w-12 animate-pulse rounded bg-gray-200 font-medium dark:bg-dark-600"
+          class="h-3 w-12 animate-pulse rounded bg-ui-soft font-medium"
         ></span>
         <!-- Update indicator -->
         <span v-if="isAdmin && hasUpdate" class="flex h-2 w-2" :class="compact || brand ? 'absolute right-0.5 top-0.5' : 'relative'">
@@ -60,14 +60,14 @@
           <template v-else>
           <!-- Header with refresh button -->
           <div
-            class="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-dark-700"
+            class="flex items-center justify-between border-b border-ui-border px-4 py-3"
           >
             <span class="text-sm font-medium text-ui-text-default">{{
               t('version.currentVersion')
             }}</span>
             <button
               @click="refreshVersion(true)"
-              class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-dark-200"
+              class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-ui-soft hover:text-gray-600 dark:hover:text-dark-200"
               :disabled="loading"
               :title="t('version.refresh')"
             >
@@ -398,13 +398,13 @@
                   <Icon v-else name="download" size="sm" :stroke-width="2" />
                   {{ updating ? t('version.updating') : t('version.updateNow') }}
                 </button>
-                <p class="rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs text-gray-600 dark:border-dark-700 dark:bg-dark-900/40 dark:text-dark-300">{{ t('version.releaseDeployHint') }}</p>
+                <p class="rounded-lg border border-ui-border bg-gray-50 p-2 text-xs text-ui-muted dark:bg-dark-900/40">{{ t('version.releaseDeployHint') }}</p>
                 <!-- View release link -->
                 <a
                   :href="publicReleaseUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="flex items-center justify-center gap-1 text-xs text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200"
+                  class="flex items-center justify-center gap-1 text-xs text-ui-muted transition-colors hover:text-ui-text-default"
                 >
                   {{ t('version.releaseCenter') }}
                   <Icon name="externalLink" size="xs" :stroke-width="2" />
@@ -417,7 +417,7 @@
                   :href="publicReleaseUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="flex items-center justify-center gap-2 py-2 text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200"
+                  class="flex items-center justify-center gap-2 py-2 text-sm text-ui-muted transition-colors hover:text-ui-text-default"
                 >
                   <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
                     <path
@@ -430,10 +430,10 @@
                 </a>
 
                 <!-- Version rollback entry -->
-                <div v-if="!isReleaseBuild" class="border-t border-gray-100 pt-2 dark:border-dark-700">
+                <div v-if="!isReleaseBuild" class="border-t border-ui-border pt-2">
                   <button
                     @click="toggleRollbackPanel"
-                    class="group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs text-gray-400 transition-colors hover:bg-gray-50 hover:text-gray-600 dark:text-dark-500 dark:hover:bg-dark-700/50 dark:hover:text-dark-300"
+                    class="group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs text-ui-faint transition-colors hover:bg-gray-50 hover:text-ui-muted dark:hover:bg-dark-700/50"
                   >
                     <span class="flex items-center gap-1.5">
                       <Icon name="clock" size="xs" :stroke-width="2" />
@@ -508,7 +508,7 @@
                         </p>
                         <button
                           @click="loadRollbackVersions"
-                          class="w-full rounded-lg border border-gray-200 py-1.5 text-xs text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-700 dark:border-dark-700 dark:text-dark-400 dark:hover:bg-dark-700/50 dark:hover:text-dark-200"
+                          class="w-full rounded-lg border border-ui-border py-1.5 text-xs text-ui-muted transition-colors hover:bg-gray-50 hover:text-ui-text-default dark:hover:bg-dark-700/50"
                         >
                           {{ t('version.retry') }}
                         </button>
@@ -537,7 +537,7 @@
                           :class="
                             selectedRollbackVersion === item.version
                               ? 'border-amber-300 bg-amber-50 shadow-sm dark:border-amber-700 dark:bg-amber-900/20'
-                              : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 dark:border-dark-700 dark:hover:border-dark-600 dark:hover:bg-dark-700/40'
+                              : 'border-ui-border hover:border-ui-border hover:bg-gray-50 dark:hover:bg-dark-700/40'
                           "
                         >
                           <span class="flex items-center gap-2">
@@ -546,7 +546,7 @@
                               :class="
                                 selectedRollbackVersion === item.version
                                   ? 'border-amber-500'
-                                  : 'border-gray-300 dark:border-dark-500'
+                                  : 'border-ui-border'
                               "
                             >
                               <span
@@ -581,7 +581,7 @@
                               class="overflow-hidden rounded-lg border border-ui-border"
                             >
                               <div
-                                class="flex items-center justify-between border-b border-gray-200 bg-gray-100 px-2 py-1.5 dark:border-dark-600 dark:bg-dark-700"
+                                class="flex items-center justify-between border-b border-ui-border bg-ui-soft px-2 py-1.5"
                               >
                                 <div
                                   class="flex items-center gap-0.5 rounded-md bg-gray-200/70 p-0.5 dark:bg-dark-600/70"
@@ -593,7 +593,7 @@
                                     class="rounded px-2 py-0.5 text-[11px] font-medium transition-colors"
                                     :class="
                                       manualTab === tab.key
-                                        ? 'bg-white text-gray-700 shadow-sm dark:bg-dark-800 dark:text-dark-100'
+                                        ? 'bg-ui-surface text-gray-700 shadow-sm dark:text-dark-100'
                                         : 'text-ui-faint hover:text-ui-text-default'
                                     "
                                   >
@@ -602,7 +602,7 @@
                                 </div>
                                 <button
                                   @click="copyToClipboard(activeManualCommand)"
-                                  class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-ui-faint transition-colors hover:bg-gray-200 hover:text-ui-text-default dark:hover:bg-dark-600"
+                                  class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-ui-faint transition-colors hover:bg-ui-soft hover:text-ui-text-default"
                                 >
                                   <Icon
                                     :name="copied ? 'check' : 'copy'"
@@ -614,7 +614,7 @@
                                 </button>
                               </div>
                               <code
-                                class="block select-all whitespace-pre-wrap break-all bg-gray-50 p-2.5 font-mono text-[10px] leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-dark-300"
+                                class="block select-all whitespace-pre-wrap break-all bg-ui-soft p-2.5 font-mono text-[10px] leading-relaxed text-ui-muted"
                                 >{{ activeManualCommand }}</code
                               >
                             </div>

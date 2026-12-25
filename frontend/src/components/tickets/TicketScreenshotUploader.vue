@@ -1,6 +1,6 @@
 <template>
   <div
-    class="space-y-2 rounded-xl border border-dashed border-gray-300 p-3 transition dark:border-dark-600"
+    class="space-y-2 rounded-xl border border-dashed border-ui-border p-3 transition"
     :class="{ 'border-primary-500 bg-primary-50/40 dark:bg-primary-950/20': dragging }"
     @dragover.prevent="dragging = true"
     @dragleave.prevent="dragging = false"
@@ -32,7 +32,7 @@
       <div
         v-for="(att, idx) in modelValue"
         :key="att.id"
-        class="relative rounded-lg border border-gray-200 p-1 dark:border-dark-700"
+        class="relative rounded-lg border border-ui-border p-1"
       >
         <TicketAttachmentImage :attachment="att" />
         <button

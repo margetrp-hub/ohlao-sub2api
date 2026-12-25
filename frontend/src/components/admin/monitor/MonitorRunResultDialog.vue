@@ -9,7 +9,7 @@
       <div
         v-for="r in results"
         :key="r.model"
-        class="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-dark-600"
+        class="flex items-center justify-between rounded-lg border border-ui-border px-3 py-2 text-sm"
       >
         <div class="flex flex-col">
           <span class="font-medium text-ui-text">{{ formatMonitorModel(r.model) }}</span>

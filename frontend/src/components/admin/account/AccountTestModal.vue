@@ -21,7 +21,7 @@
             <div class="font-semibold text-ui-text">{{ account.name }}</div>
             <div class="flex items-center gap-1.5 text-xs text-ui-muted">
               <span
-                class="rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-medium uppercase dark:bg-dark-500"
+                class="rounded bg-ui-soft px-1.5 py-0.5 text-[10px] font-medium uppercase"
               >
                 {{ account.type }}
               </span>
@@ -34,7 +34,7 @@
             'rounded-full px-2.5 py-1 text-xs font-semibold',
             account.status === 'active'
               ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-              : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
+              : 'bg-ui-soft text-ui-muted'
           ]"
         >
           {{ account.status }}
@@ -243,7 +243,7 @@
             <div class="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover/img:bg-black/20">
               <Icon name="eye" size="lg" class="text-white opacity-0 drop-shadow-lg transition-opacity group-hover/img:opacity-100" :stroke-width="2" />
             </div>
-            <div class="border-t border-gray-100 px-3 py-1.5 text-xs text-gray-500 dark:border-dark-500 dark:text-gray-300">
+            <div class="border-t border-gray-100 px-3 py-1.5 text-xs text-ui-muted dark:border-dark-500">
               {{ image.mimeType || 'image/*' }}
             </div>
           </div>
@@ -260,7 +260,7 @@
           class="rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-500 dark:bg-dark-700"
         >
           <audio :src="audio.url" controls class="w-full" :type="audio.mimeType" />
-          <div class="mt-1 text-xs text-gray-500 dark:text-gray-300">{{ audio.mimeType || 'audio/*' }}</div>
+          <div class="mt-1 text-xs text-ui-muted">{{ audio.mimeType || 'audio/*' }}</div>
         </div>
       </div>
 
@@ -274,7 +274,7 @@
           class="overflow-hidden rounded-xl border border-gray-200 bg-black dark:border-dark-500"
         >
           <video :src="video.url" controls class="max-h-[360px] w-full" :type="video.mimeType" />
-          <div class="border-t border-gray-100 bg-white px-3 py-1.5 text-xs text-gray-500 dark:border-dark-500 dark:bg-dark-700 dark:text-gray-300">
+          <div class="border-t border-gray-100 bg-white px-3 py-1.5 text-xs text-ui-muted dark:border-dark-500 dark:bg-dark-700">
             {{ video.mimeType || 'video/*' }}
           </div>
         </div>
@@ -322,7 +322,7 @@
       <div class="flex justify-end gap-3">
         <button
           @click="handleClose"
-          class="rounded-lg bg-ui-soft px-4 py-2 text-sm font-medium text-ui-text-default transition-colors hover:bg-gray-200 dark:hover:bg-dark-500"
+          class="rounded-lg bg-ui-soft px-4 py-2 text-sm font-medium text-ui-text-default transition-colors hover:bg-ui-soft"
         >
           {{ t('common.close') }}
         </button>

@@ -29,7 +29,7 @@
             'rounded-full px-2.5 py-1 text-xs font-semibold',
             account.status === 'active'
               ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-              : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
+              : 'bg-ui-soft text-ui-muted'
           ]"
         >
           {{ account.status }}
@@ -468,7 +468,7 @@
       <div class="flex justify-end">
         <button
           @click="handleClose"
-          class="rounded-lg bg-ui-soft px-4 py-2 text-sm font-medium text-ui-text-default transition-colors hover:bg-gray-200 dark:hover:bg-dark-500"
+          class="rounded-lg bg-ui-soft px-4 py-2 text-sm font-medium text-ui-text-default transition-colors hover:bg-ui-soft"
         >
           {{ t('common.close') }}
         </button>

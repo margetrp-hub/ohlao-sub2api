@@ -90,7 +90,7 @@
         </h3>
         <span
           v-if="overview.current_client_ip"
-          class="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+          class="rounded bg-ui-soft px-2 py-0.5 font-mono text-xs text-ui-muted"
         >
           {{ t('ipWhitelist.currentIpDetected', { ip: overview.current_client_ip }) }}
         </span>
@@ -171,7 +171,7 @@
       </div>
 
       <div v-else class="max-h-56 overflow-auto">
-        <table class="min-w-full divide-y divide-gray-200 text-xs dark:divide-dark-700">
+        <table class="min-w-full divide-y divide-ui-border text-xs">
           <thead class="bg-gray-50 dark:bg-dark-900/50">
             <tr>
               <th class="px-2.5 py-2 text-left font-medium text-gray-500">

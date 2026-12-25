@@ -12,7 +12,7 @@
         <p class="mb-2 text-sm font-medium text-ui-text">
           {{ t('admin.subscriptions.bulk.confirmTargets', { count: targets.length }) }}
         </p>
-        <ul class="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 dark:divide-dark-700 dark:border-dark-600">
+        <ul class="max-h-48 divide-y divide-ui-border overflow-y-auto rounded-lg border border-ui-border">
           <li v-for="subscription in targets" :key="subscription.id" class="px-3 py-2 text-sm">
             <div class="break-all text-ui-text">
               {{ subscription.email || `#${subscription.id}` }}
@@ -83,7 +83,7 @@
       </div>
 
       <div v-if="result" aria-live="polite" class="space-y-3">
-        <p class="rounded-lg bg-gray-50 p-3 text-sm font-medium text-gray-900 dark:bg-dark-700 dark:text-gray-100">
+        <p class="rounded-lg bg-ui-soft p-3 text-sm font-medium text-ui-text">
           {{ t('admin.subscriptions.bulk.result', { success: result.success_count, failed: result.failed_count }) }}
         </p>
         <ul v-if="failedResults.length" class="max-h-48 space-y-2 overflow-y-auto">

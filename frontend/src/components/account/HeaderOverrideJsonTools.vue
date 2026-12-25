@@ -33,7 +33,7 @@
       </button>
       <button
         type="button"
-        class="rounded-lg bg-ui-soft px-3 py-1 text-xs text-ui-muted transition-colors hover:bg-gray-200 dark:hover:bg-dark-500"
+        class="rounded-lg bg-ui-soft px-3 py-1 text-xs text-ui-muted transition-colors hover:bg-ui-soft"
         @click="closeImportPanel"
       >
         {{ t('admin.accounts.headerOverride.importJsonCancel') }}

@@ -26,7 +26,7 @@
                     ? 'bg-primary-500 text-white'
                     : currentStep === index
                       ? 'bg-primary-500 text-white ring-4 ring-primary-100 dark:ring-primary-900'
-                      : 'bg-gray-200 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
+                      : 'bg-ui-soft text-ui-muted'
                 ]"
               >
                 <Icon
@@ -58,7 +58,7 @@
       </div>
 
       <!-- Step Content -->
-      <div class="rounded-2xl bg-white p-8 shadow-xl dark:bg-dark-800">
+      <div class="rounded-2xl bg-ui-surface p-8 shadow-xl">
         <!-- Step 1: Database -->
         <div v-if="currentStep === 0" class="space-y-6">
           <div class="mb-6 text-center">
@@ -234,7 +234,7 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-dark-700">
+          <div class="flex items-center justify-between rounded-xl border border-ui-border p-3">
             <div>
               <p class="text-sm font-medium text-ui-text">
                 {{ t("setup.redis.enableTls") }}
@@ -348,7 +348,7 @@
           </div>
 
           <div class="space-y-4">
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
+            <div class="rounded-xl bg-ui-soft p-4">
               <h3 class="mb-2 text-sm font-medium text-ui-muted">
                 {{ t('setup.ready.database') }}
               </h3>
@@ -359,7 +359,7 @@
               </p>
             </div>
 
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
+            <div class="rounded-xl bg-ui-soft p-4">
               <h3 class="mb-2 text-sm font-medium text-ui-muted">
                 {{ t('setup.ready.redis') }}
               </h3>
@@ -368,7 +368,7 @@
               </p>
             </div>
 
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
+            <div class="rounded-xl bg-ui-soft p-4">
               <h3 class="mb-2 text-sm font-medium text-ui-muted">
                 {{ t('setup.ready.adminEmail') }}
               </h3>

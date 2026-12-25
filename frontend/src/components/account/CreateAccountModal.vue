@@ -12,7 +12,7 @@
           <div
             :class="[
               'flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold',
-              step >= 1 ? 'bg-primary-500 text-white' : 'bg-gray-200 text-gray-500 dark:bg-dark-600'
+              step >= 1 ? 'bg-primary-500 text-white' : 'bg-ui-soft text-gray-500'
             ]"
           >
             1
@@ -26,7 +26,7 @@
           <div
             :class="[
               'flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold',
-              step >= 2 ? 'bg-primary-500 text-white' : 'bg-gray-200 text-gray-500 dark:bg-dark-600'
+              step >= 2 ? 'bg-primary-500 text-white' : 'bg-ui-soft text-gray-500'
             ]"
           >
             2
@@ -70,7 +70,7 @@
       <!-- Platform Selection - Segmented Control Style -->
       <div>
         <label class="input-label">{{ t('admin.accounts.platform') }}</label>
-        <div class="mt-2 flex flex-wrap rounded-lg bg-gray-100 p-1 dark:bg-dark-700" data-tour="account-form-platform">
+        <div class="mt-2 flex flex-wrap rounded-lg bg-ui-soft p-1" data-tour="account-form-platform">
           <button
             type="button"
             @click="form.platform = 'anthropic'"
@@ -78,7 +78,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'anthropic'
                 ? 'bg-white text-orange-600 shadow-sm dark:bg-dark-600 dark:text-orange-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <Icon name="sparkles" size="sm" />
@@ -91,7 +91,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'openai'
                 ? 'bg-white text-green-600 shadow-sm dark:bg-dark-600 dark:text-green-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <svg
@@ -116,7 +116,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'gemini'
                 ? 'bg-white text-blue-600 shadow-sm dark:bg-dark-600 dark:text-blue-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <svg
@@ -141,7 +141,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'antigravity'
                 ? 'bg-white text-purple-600 shadow-sm dark:bg-dark-600 dark:text-purple-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <Icon name="cloud" size="sm" />
@@ -154,7 +154,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'grok'
                 ? 'bg-white text-zinc-900 shadow-sm dark:bg-dark-600 dark:text-zinc-100'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon platform="grok" size="sm" />
@@ -167,7 +167,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'typesafe'
                 ? 'bg-white text-sky-700 shadow-sm dark:bg-dark-600 dark:text-sky-300'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon platform="typesafe" size="sm" />
@@ -175,7 +175,7 @@
           </button>
         </div>
         <!-- 国产厂商：Kimi / Zhipu GLM / DeepSeek / MiniMax -->
-        <div class="mt-2 flex flex-wrap rounded-lg bg-gray-100 p-1 dark:bg-dark-700" data-testid="platform-row-cn">
+        <div class="mt-2 flex flex-wrap rounded-lg bg-ui-soft p-1" data-testid="platform-row-cn">
           <button
             type="button"
             @click="selectCNPlatform('kimi')"
@@ -183,7 +183,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'kimi'
                 ? 'bg-white text-pink-600 shadow-sm dark:bg-dark-600 dark:text-pink-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon platform="kimi" size="sm" />
@@ -196,7 +196,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'zhipu'
                 ? 'bg-white text-indigo-600 shadow-sm dark:bg-dark-600 dark:text-indigo-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon platform="zhipu" size="sm" />
@@ -209,7 +209,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'deepseek'
                 ? 'bg-white text-teal-600 shadow-sm dark:bg-dark-600 dark:text-teal-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon platform="deepseek" size="sm" />
@@ -222,7 +222,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'minimax'
                 ? 'bg-white text-rose-600 shadow-sm dark:bg-dark-600 dark:text-rose-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon platform="minimax" size="sm" />
@@ -231,7 +231,7 @@
         </div>
 
         <!-- 多模型聚合平台：OpenCode 与平台清单中登记的其他多协议供应商 -->
-        <div class="mt-2 flex flex-wrap rounded-lg bg-gray-100 p-1 dark:bg-dark-700" data-testid="platform-row-aggregators">
+        <div class="mt-2 flex flex-wrap rounded-lg bg-ui-soft p-1" data-testid="platform-row-aggregators">
           <button
             type="button"
             data-testid="platform-button-opencode_go"
@@ -240,7 +240,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'opencode_go'
                 ? 'bg-white text-amber-700 shadow-sm dark:bg-dark-600 dark:text-amber-300'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon platform="opencode_go" size="sm" />
@@ -257,7 +257,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === spec.id
                 ? 'bg-white text-primary-600 shadow-sm dark:bg-dark-600 dark:text-primary-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon :platform="spec.id" size="sm" />
@@ -270,7 +270,7 @@
               'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
               form.platform === 'ollama_cloud'
                 ? 'bg-white text-stone-700 shadow-sm dark:bg-dark-600 dark:text-stone-300'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
+                : 'text-ui-muted hover:text-gray-900 dark:hover:text-gray-200'
             ]"
           >
             <PlatformIcon platform="ollama_cloud" size="sm" />
@@ -290,7 +290,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'oauth-based'
                 ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20'
-                : 'border-gray-200 hover:border-orange-300 dark:border-dark-600 dark:hover:border-orange-700'
+                : 'border-ui-border hover:border-orange-300 dark:hover:border-orange-700'
             ]"
           >
             <div
@@ -298,7 +298,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'oauth-based'
                   ? 'bg-orange-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="sparkles" size="sm" />
@@ -320,7 +320,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'apikey'
                 ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-gray-200 hover:border-purple-300 dark:border-dark-600 dark:hover:border-purple-700'
+                : 'border-ui-border hover:border-purple-300 dark:hover:border-purple-700'
             ]"
           >
             <div
@@ -328,7 +328,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'apikey'
                   ? 'bg-purple-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="key" size="sm" />
@@ -350,7 +350,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'bedrock'
                 ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                : 'border-gray-200 hover:border-amber-300 dark:border-dark-600 dark:hover:border-amber-700'
+                : 'border-ui-border hover:border-amber-300 dark:hover:border-amber-700'
             ]"
           >
             <div
@@ -358,7 +358,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'bedrock'
                   ? 'bg-amber-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="cloud" size="sm" />
@@ -380,7 +380,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'service_account'
                 ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/20'
-                : 'border-gray-200 hover:border-sky-300 dark:border-dark-600 dark:hover:border-sky-700'
+                : 'border-ui-border hover:border-sky-300 dark:hover:border-sky-700'
             ]"
           >
             <div
@@ -388,7 +388,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'service_account'
                   ? 'bg-sky-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="cloud" size="sm" />
@@ -420,7 +420,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'oauth-based'
                 ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                : 'border-gray-200 hover:border-green-300 dark:border-dark-600 dark:hover:border-green-700'
+                : 'border-ui-border hover:border-green-300 dark:hover:border-green-700'
             ]"
           >
             <div
@@ -428,7 +428,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'oauth-based'
                   ? 'bg-green-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="key" size="sm" />
@@ -446,7 +446,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'apikey'
                 ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-gray-200 hover:border-purple-300 dark:border-dark-600 dark:hover:border-purple-700'
+                : 'border-ui-border hover:border-purple-300 dark:hover:border-purple-700'
             ]"
           >
             <div
@@ -454,7 +454,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'apikey'
                   ? 'bg-purple-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="key" size="sm" />
@@ -479,7 +479,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'oauth-based'
                 ? 'border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30'
-                : 'border-gray-200 hover:border-zinc-400 dark:border-dark-600 dark:hover:border-zinc-600'
+                : 'border-ui-border hover:border-zinc-400 dark:hover:border-zinc-600'
             ]"
           >
             <div
@@ -487,7 +487,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'oauth-based'
                   ? 'bg-zinc-900 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <PlatformIcon platform="grok" size="sm" />
@@ -506,7 +506,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'apikey'
                 ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-gray-200 hover:border-purple-300 dark:border-dark-600 dark:hover:border-purple-700'
+                : 'border-ui-border hover:border-purple-300 dark:hover:border-purple-700'
             ]"
           >
             <div
@@ -514,7 +514,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'apikey'
                   ? 'bg-purple-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="key" size="sm" />
@@ -538,13 +538,13 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               openCodeAccountMode === 'zen'
                 ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
             ]"
           >
             <div
               :class="[
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                openCodeAccountMode === 'zen' ? cnAccentIconClass : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                openCodeAccountMode === 'zen' ? cnAccentIconClass : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="creditCard" size="sm" />
@@ -561,13 +561,13 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               openCodeAccountMode === 'go'
                 ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
             ]"
           >
             <div
               :class="[
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                openCodeAccountMode === 'go' ? cnAccentIconClass : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                openCodeAccountMode === 'go' ? cnAccentIconClass : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="bolt" size="sm" />
@@ -591,7 +591,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               ollamaAccountMode === 'ollama_legacy'
                 ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
             ]"
           >
             <div
@@ -599,7 +599,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 ollamaAccountMode === 'ollama_legacy'
                   ? cnAccentIconClass
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="bolt" size="sm" />
@@ -616,7 +616,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               ollamaAccountMode === 'ollama_credits'
                 ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
             ]"
           >
             <div
@@ -624,7 +624,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 ollamaAccountMode === 'ollama_credits'
                   ? cnAccentIconClass
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="creditCard" size="sm" />
@@ -650,7 +650,7 @@
           <div class="mt-2 flex gap-2">
             <button
               type="button"
-              class="rounded-md border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 transition-[color,background-color,border-color,transform,opacity] hover:border-stone-400 hover:text-stone-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-stone-500 dark:hover:text-stone-300"
+              class="rounded-md border border-ui-border px-3 py-1 text-xs font-medium text-ui-muted transition-[color,background-color,border-color,transform,opacity] hover:border-stone-400 hover:text-stone-600 dark:hover:border-stone-500 dark:hover:text-stone-300"
               data-testid="ollama-credit-preset-60"
               @click="ollamaMonthlyCreditUsdInput = '60'"
             >
@@ -658,7 +658,7 @@
             </button>
             <button
               type="button"
-              class="rounded-md border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 transition-[color,background-color,border-color,transform,opacity] hover:border-stone-400 hover:text-stone-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-stone-500 dark:hover:text-stone-300"
+              class="rounded-md border border-ui-border px-3 py-1 text-xs font-medium text-ui-muted transition-[color,background-color,border-color,transform,opacity] hover:border-stone-400 hover:text-stone-600 dark:hover:border-stone-500 dark:hover:text-stone-300"
               data-testid="ollama-credit-preset-300"
               @click="ollamaMonthlyCreditUsdInput = '300'"
             >
@@ -671,7 +671,7 @@
       <!-- 账号级自动停调阈值覆盖（可选）：留空/100 表示跟随系统平台阈值 -->
       <div
         v-if="supportsCreateSchedulingThresholdOverride"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
         data-testid="create-account-scheduling-threshold"
       >
         <div class="mb-2 flex items-center justify-between">
@@ -715,13 +715,13 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountMode === mode
                 ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
             ]"
           >
             <div
               :class="[
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                accountMode === mode ? cnAccentIconClass : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                accountMode === mode ? cnAccentIconClass : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="creditCard" size="sm" />
@@ -743,7 +743,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountMode === 'payg'
                 ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
             ]"
           >
             <div
@@ -751,7 +751,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountMode === 'payg'
                   ? cnAccentIconClass
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="creditCard" size="sm" />
@@ -770,7 +770,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountMode === 'coding'
                 ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
             ]"
           >
             <div
@@ -778,7 +778,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountMode === 'coding'
                   ? cnAccentIconClass
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="bolt" size="sm" />
@@ -804,7 +804,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               apiProtocol === opt.value
                 ? cnAccentActiveClass
-                : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
             ]"
           >
             <div
@@ -812,7 +812,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 apiProtocol === opt.value
                   ? cnAccentIconClass
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon :name="opt.value === 'adaptive' ? 'swap' : opt.value === 'anthropic' ? 'sparkles' : opt.value === 'responses' ? 'terminal' : 'chat'" size="sm" />
@@ -878,7 +878,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'oauth-based'
                 ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                : 'border-gray-200 hover:border-blue-300 dark:border-dark-600 dark:hover:border-blue-700'
+                : 'border-ui-border hover:border-blue-300 dark:hover:border-blue-700'
             ]"
           >
             <div
@@ -886,7 +886,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'oauth-based'
                   ? 'bg-blue-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="key" size="sm" />
@@ -908,7 +908,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'apikey'
                 ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-gray-200 hover:border-purple-300 dark:border-dark-600 dark:hover:border-purple-700'
+                : 'border-ui-border hover:border-purple-300 dark:hover:border-purple-700'
             ]"
           >
             <div
@@ -916,7 +916,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'apikey'
                   ? 'bg-purple-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <svg
@@ -950,7 +950,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               accountCategory === 'service_account'
                 ? 'border-sky-500 bg-sky-50 dark:bg-sky-900/20'
-                : 'border-gray-200 hover:border-sky-300 dark:border-dark-600 dark:hover:border-sky-700'
+                : 'border-ui-border hover:border-sky-300 dark:hover:border-sky-700'
             ]"
           >
             <div
@@ -958,7 +958,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 accountCategory === 'service_account'
                   ? 'bg-sky-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="cloud" size="sm" />
@@ -1011,7 +1011,7 @@
                 'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
                 geminiOAuthType === 'google_one'
                   ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                  : 'border-gray-200 hover:border-purple-300 dark:border-dark-600 dark:hover:border-purple-700'
+                  : 'border-ui-border hover:border-purple-300 dark:hover:border-purple-700'
               ]"
             >
               <div
@@ -1019,7 +1019,7 @@
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                   geminiOAuthType === 'google_one'
                     ? 'bg-purple-500 text-white'
-                    : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                    : 'bg-ui-soft text-ui-muted'
                 ]"
               >
                 <Icon name="user" size="sm" />
@@ -1054,7 +1054,7 @@
                 'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
                 geminiOAuthType === 'code_assist'
                   ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                  : 'border-gray-200 hover:border-blue-300 dark:border-dark-600 dark:hover:border-blue-700'
+                  : 'border-ui-border hover:border-blue-300 dark:hover:border-blue-700'
               ]"
             >
               <div
@@ -1062,7 +1062,7 @@
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                   geminiOAuthType === 'code_assist'
                     ? 'bg-blue-500 text-white'
-                    : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                    : 'bg-ui-soft text-ui-muted'
                 ]"
               >
                 <Icon name="cloud" size="sm" />
@@ -1106,7 +1106,7 @@
             <button
               type="button"
               @click="showAdvancedOAuth = !showAdvancedOAuth"
-              class="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
+              class="flex items-center gap-2 text-sm text-ui-muted hover:text-gray-900 dark:hover:text-gray-200"
             >
               <svg
                 :class="['h-4 w-4 transition-transform', showAdvancedOAuth ? 'rotate-90' : '']"
@@ -1138,7 +1138,7 @@
                 !geminiAIStudioOAuthEnabled ? 'cursor-not-allowed opacity-60' : '',
                 geminiOAuthType === 'ai_studio'
                   ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                  : 'border-gray-200 hover:border-amber-300 dark:border-dark-600 dark:hover:border-amber-700'
+                  : 'border-ui-border hover:border-amber-300 dark:hover:border-amber-700'
               ]"
             >
               <div
@@ -1146,7 +1146,7 @@
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                   geminiOAuthType === 'ai_studio'
                     ? 'bg-amber-500 text-white'
-                    : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                    : 'bg-ui-soft text-ui-muted'
                 ]"
               >
                 <svg
@@ -1250,7 +1250,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               antigravityAccountType === 'oauth'
                 ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-gray-200 hover:border-purple-300 dark:border-dark-600 dark:hover:border-purple-700'
+                : 'border-ui-border hover:border-purple-300 dark:hover:border-purple-700'
             ]"
           >
             <div
@@ -1258,7 +1258,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 antigravityAccountType === 'oauth'
                   ? 'bg-purple-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="key" size="sm" />
@@ -1276,7 +1276,7 @@
               'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
               antigravityAccountType === 'upstream'
                 ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                : 'border-gray-200 hover:border-purple-300 dark:border-dark-600 dark:hover:border-purple-700'
+                : 'border-ui-border hover:border-purple-300 dark:hover:border-purple-700'
             ]"
           >
             <div
@@ -1284,7 +1284,7 @@
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
                 antigravityAccountType === 'upstream'
                   ? 'bg-purple-500 text-white'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
+                  : 'bg-ui-soft text-ui-muted'
               ]"
             >
               <Icon name="cloud" size="sm" />
@@ -1334,7 +1334,7 @@
           <p class="input-hint">{{ t('admin.accounts.upstream.apiKeyHint') }}</p>
         </div>
         <!-- 上游倍率自动探测：antigravity upstream 也是 API-key 账号 -->
-        <div class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="flex items-center justify-between gap-4 border-t border-ui-border pt-4">
           <div>
             <label class="input-label mb-0">{{ t('admin.accounts.upstreamBilling.autoProbe') }}</label>
             <p class="mt-1 text-xs text-ui-muted">
@@ -1441,7 +1441,7 @@
                 'rounded-lg border-2 border-dashed px-4 py-5 transition-colors',
                 vertexServiceAccountDragActive
                   ? 'border-sky-500 bg-sky-50 dark:border-sky-500 dark:bg-sky-900/20'
-                  : 'border-gray-300 bg-gray-50 hover:border-sky-400 hover:bg-sky-50/60 dark:border-dark-500 dark:bg-dark-700/40 dark:hover:border-sky-600 dark:hover:bg-sky-900/10'
+                  : 'border-ui-border bg-gray-50 hover:border-sky-400 hover:bg-sky-50/60 dark:bg-dark-700/40 dark:hover:border-sky-600 dark:hover:bg-sky-900/10'
               ]"
               @dragenter.prevent="vertexServiceAccountDragActive = true"
               @dragover.prevent="vertexServiceAccountDragActive = true"
@@ -1469,7 +1469,7 @@
               </div>
               <div
                 v-if="vertexClientEmail"
-                class="mt-3 rounded-md border border-sky-200 bg-white px-3 py-2 text-xs text-sky-900 dark:border-sky-800/50 dark:bg-dark-800 dark:text-sky-200"
+                class="mt-3 rounded-md border border-sky-200 bg-ui-surface px-3 py-2 text-xs text-sky-900 dark:border-sky-800/50 dark:text-sky-200"
               >
                 <div class="truncate">Project ID: <span class="font-mono">{{ vertexProjectId }}</span></div>
                 <div class="truncate">Client Email: <span class="font-mono">{{ vertexClientEmail }}</span></div>
@@ -1518,7 +1518,7 @@
 
       <!-- Antigravity model restriction (applies to OAuth + Upstream) -->
       <!-- Antigravity 只支持模型映射模式，不支持白名单模式 -->
-      <div v-if="form.platform === 'antigravity'" class="border-t border-gray-200 pt-4 dark:border-dark-600">
+      <div v-if="form.platform === 'antigravity'" class="border-t border-ui-border pt-4">
         <label class="input-label">{{ t('admin.accounts.modelRestriction') }}</label>
 
         <!-- Mapping Mode Only (no toggle for Antigravity) -->
@@ -1585,7 +1585,7 @@
           <button
             type="button"
             @click="addAntigravityModelMapping"
-            class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
+            class="mb-3 w-full rounded-lg border-2 border-dashed border-ui-border px-4 py-2 text-ui-muted transition-colors hover:border-gray-400 hover:text-ui-text-default dark:hover:border-dark-400"
           >
             <svg class="mr-1 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -1699,7 +1699,7 @@
 
         <!-- 上游倍率自动探测：全部 API-key 平台可用（所在区块已限定 apikey 类型） -->
         <div
-          class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600"
+          class="flex items-center justify-between gap-4 border-t border-ui-border pt-4"
         >
           <div>
             <label class="input-label mb-0">{{ t('admin.accounts.upstreamBilling.autoProbe') }}</label>
@@ -1725,7 +1725,7 @@
         </div>
 
         <!-- Model Restriction Section (Antigravity 已在上层条件排除) -->
-        <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="border-t border-ui-border pt-4">
           <label class="input-label">{{ t('admin.accounts.modelRestriction') }}</label>
 
           <div
@@ -1747,7 +1747,7 @@
                   'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                   modelRestrictionMode === 'whitelist'
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                    : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
                 ]"
               >
                 <svg
@@ -1772,7 +1772,7 @@
                   'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                   modelRestrictionMode === 'mapping'
                     ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                    : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
                 ]"
               >
                 <svg
@@ -1882,7 +1882,7 @@
             <button
               type="button"
               @click="addModelMapping"
-              class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
+              class="mb-3 w-full rounded-lg border-2 border-dashed border-ui-border px-4 py-2 text-ui-muted transition-colors hover:border-gray-400 hover:text-ui-text-default dark:hover:border-dark-400"
             >
               <svg
                 class="mr-1 inline h-4 w-4"
@@ -1917,7 +1917,7 @@
         </div>
 
         <!-- Pool Mode Section -->
-        <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="border-t border-ui-border pt-4">
           <div class="mb-3 flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.poolMode') }}</label>
@@ -1983,7 +1983,7 @@
         <!-- Gemini 显式缓存上游开关：仅自定义地址的 Gemini API Key 账号 -->
         <div
           v-if="form.platform === 'gemini' && !isOfficialGeminiBaseUrl(apiKeyBaseUrl)"
-          class="border-t border-gray-200 pt-4 dark:border-dark-600"
+          class="border-t border-ui-border pt-4"
           data-testid="explicit-cache-upstream-section"
         >
           <div class="flex items-center justify-between gap-4">
@@ -2023,7 +2023,7 @@
         </div>
 
         <!-- Custom Error Codes Section -->
-        <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="border-t border-ui-border pt-4">
           <div class="mb-3 flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.customErrorCodes') }}</label>
@@ -2067,7 +2067,7 @@
                   'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
                   selectedErrorCodes.includes(code.value)
                     ? 'bg-red-100 text-red-700 ring-1 ring-red-500 dark:bg-red-900/30 dark:text-red-400'
-                    : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                    : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
                 ]"
               >
                 {{ code.value }} {{ code.label }}
@@ -2123,7 +2123,7 @@
         <!-- Header Override Section (eligible API-key platforms) -->
         <div
           v-if="isHeaderOverrideCapable(form.platform, 'apikey')"
-          class="border-t border-gray-200 pt-4 dark:border-dark-600"
+          class="border-t border-ui-border pt-4"
         >
           <div class="mb-3 flex items-center justify-between">
             <div>
@@ -2283,7 +2283,7 @@
             <input
               v-model="bedrockForceGlobal"
               type="checkbox"
-              class="rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500"
+              class="rounded border-ui-border text-primary-600 focus:ring-primary-500"
             />
             <span class="text-sm text-ui-text-default">{{ t('admin.accounts.bedrockForceGlobal') }}</span>
           </label>
@@ -2291,7 +2291,7 @@
         </div>
 
         <!-- Model Restriction Section for Bedrock -->
-        <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="border-t border-ui-border pt-4">
           <label class="input-label">{{ t('admin.accounts.modelRestriction') }}</label>
 
           <!-- Mode Toggle -->
@@ -2303,7 +2303,7 @@
                 'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'whitelist'
                   ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                  : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                  : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
               ]"
             >
               {{ t('admin.accounts.modelWhitelist') }}
@@ -2315,7 +2315,7 @@
                 'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'mapping'
                   ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                  : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                  : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
               ]"
             >
               {{ t('admin.accounts.modelMapping') }}
@@ -2366,7 +2366,7 @@
         </div>
 
         <!-- Pool Mode Section for Bedrock -->
-        <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+        <div class="border-t border-ui-border pt-4">
           <div class="mb-3 flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.poolMode') }}</label>
@@ -2433,7 +2433,7 @@
       <!-- 配额控制 (Anthropic apikey/bedrock: 配额限制 + 亲和) -->
       <div
         v-if="form.platform === 'anthropic' && (form.type === 'apikey' || form.type === 'bedrock')"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4"
+        class="border-t border-ui-border pt-4 space-y-4"
       >
         <div class="mb-3">
           <h3 class="input-label mb-0 text-base font-semibold">{{ t('admin.accounts.quotaControl.title') }}</h3>
@@ -2485,7 +2485,7 @@
       <!-- 配额控制 (非 Anthropic apikey/bedrock，以及 Vertex service_account) -->
       <div
         v-else-if="supportsAccountQuota(form.type)"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4"
+        class="border-t border-ui-border pt-4 space-y-4"
       >
         <div class="mb-3">
           <h3 class="input-label mb-0 text-base font-semibold">{{ t('admin.accounts.quotaControl.title') }}</h3>
@@ -2537,7 +2537,7 @@
       <!-- Grok OAuth Custom Upstream URL (仅改写转发端点，OAuth 授权/刷新不受影响) -->
       <div
         v-if="form.platform === 'grok' && isOAuthFlow"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="mb-3 flex items-center justify-between">
           <div>
@@ -2578,7 +2578,7 @@
       <!-- Grok OAuth Header Override (OAuth 类型没有 apikey 容器，需要独立区域) -->
       <div
         v-if="form.platform === 'grok' && isOAuthFlow"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="mb-3 flex items-center justify-between">
           <div>
@@ -2622,7 +2622,7 @@
       <!-- OpenAI OAuth Model Mapping (OAuth 类型没有 apikey 容器，需要独立的模型映射区域) -->
       <div
         v-if="(form.platform === 'openai' || form.platform === 'grok') && isOAuthFlow"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <label class="input-label">{{ t('admin.accounts.modelRestriction') }}</label>
 
@@ -2645,7 +2645,7 @@
                 'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'whitelist'
                   ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                  : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                  : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
               ]"
             >
               {{ t('admin.accounts.modelWhitelist') }}
@@ -2657,7 +2657,7 @@
                 'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                 modelRestrictionMode === 'mapping'
                   ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                  : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                  : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
               ]"
             >
               {{ t('admin.accounts.modelMapping') }}
@@ -2740,7 +2740,7 @@
             <button
               type="button"
               @click="addModelMapping"
-              class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
+              class="mb-3 w-full rounded-lg border-2 border-dashed border-ui-border px-4 py-2 text-ui-muted transition-colors hover:border-gray-400 hover:text-ui-text-default dark:hover:border-dark-400"
             >
               + {{ t('admin.accounts.addMapping') }}
             </button>
@@ -2762,7 +2762,7 @@
       </div>
 
       <!-- Temp Unschedulable Rules -->
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4">
+      <div class="border-t border-ui-border pt-4 space-y-4">
         <div class="mb-3 flex items-center justify-between">
           <div>
             <label class="input-label mb-0">{{ t('admin.accounts.tempUnschedulable.title') }}</label>
@@ -2801,7 +2801,7 @@
               :key="preset.label"
               type="button"
               @click="addTempUnschedRule(preset.rule)"
-              class="rounded-lg bg-ui-soft px-3 py-1.5 text-xs font-medium text-ui-text-default transition-colors hover:bg-gray-200 dark:hover:bg-dark-500"
+              class="rounded-lg bg-ui-soft px-3 py-1.5 text-xs font-medium text-ui-text-default transition-colors hover:bg-ui-soft"
             >
               + {{ preset.label }}
             </button>
@@ -2811,7 +2811,7 @@
             <div
               v-for="(rule, index) in tempUnschedRules"
               :key="getTempUnschedRuleKey(rule)"
-              class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
+              class="rounded-lg border border-ui-border p-3"
             >
               <div class="mb-2 flex items-center justify-between">
                 <span class="text-xs font-medium text-ui-muted">
@@ -2887,13 +2887,13 @@
                         'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-[color,background-color,border-color,transform,opacity]',
                         rule.scope === option.value
                           ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
+                          : 'border-ui-border hover:border-gray-400 dark:hover:border-gray-600'
                       ]"
                     >
                       <span
                         :class="[
                           'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2',
-                          rule.scope === option.value ? 'border-primary-500' : 'border-gray-300 dark:border-dark-500'
+                          rule.scope === option.value ? 'border-primary-500' : 'border-ui-border'
                         ]"
                       >
                         <span v-if="rule.scope === option.value" class="h-1.5 w-1.5 rounded-full bg-primary-500" />
@@ -2932,7 +2932,7 @@
           <button
             type="button"
             @click="addTempUnschedRule()"
-            class="w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-sm text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
+            class="w-full rounded-lg border-2 border-dashed border-ui-border px-4 py-2 text-sm text-ui-muted transition-colors hover:border-gray-400 hover:text-ui-text-default dark:hover:border-dark-400"
           >
             <svg
               class="mr-1 inline h-4 w-4"
@@ -2950,7 +2950,7 @@
       <!-- Intercept Warmup Requests (Anthropic/Antigravity) -->
       <div
         v-if="form.platform === 'anthropic' || form.platform === 'antigravity'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -2982,7 +2982,7 @@
       <!-- 配额控制 (Anthropic OAuth/SetupToken: 亲和 + 窗口费用 + 会话 + RPM 等) -->
       <div
         v-if="form.platform === 'anthropic' && accountCategory === 'oauth-based'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4"
+        class="border-t border-ui-border pt-4 space-y-4"
       >
         <div class="mb-3">
           <h3 class="input-label mb-0 text-base font-semibold">{{ t('admin.accounts.quotaControl.title') }}</h3>
@@ -2992,7 +2992,7 @@
         </div>
 
         <!-- Window Cost Limit -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="mb-3 flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.windowCost.label') }}</label>
@@ -3052,7 +3052,7 @@
         </div>
 
         <!-- Session Limit -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="mb-3 flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.sessionLimit.label') }}</label>
@@ -3109,7 +3109,7 @@
         </div>
 
         <!-- RPM Limit -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="mb-3 flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.rpmLimit.label') }}</label>
@@ -3159,7 +3159,7 @@
                     'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                     rpmStrategy === 'tiered'
                       ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                      : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
                   ]"
                 >
                   <div class="text-center">
@@ -3174,7 +3174,7 @@
                     'flex-1 rounded-lg px-3 py-2 text-sm font-medium transition-[color,background-color,border-color,transform,opacity]',
                     rpmStrategy === 'sticky_exempt'
                       ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-ui-soft text-ui-muted hover:bg-gray-200 dark:hover:bg-dark-500'
+                      : 'bg-ui-soft text-ui-muted hover:bg-ui-soft'
                   ]"
                 >
                   <div class="text-center">
@@ -3213,7 +3213,7 @@
                   'px-3 py-1.5 text-sm rounded-md border transition-colors',
                   userMsgQueueMode === opt.value
                     ? 'bg-primary-600 text-white border-primary-600'
-                    : 'bg-white dark:bg-dark-700 text-ui-text-default border-gray-300 dark:border-dark-500 hover:bg-ui-soft'
+                    : 'bg-white dark:bg-dark-700 text-ui-text-default border-ui-border hover:bg-ui-soft'
                 ]">
                 {{ opt.label }}
               </button>
@@ -3222,7 +3222,7 @@
         </div>
 
         <!-- TLS Fingerprint -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.tlsFingerprint.label') }}</label>
@@ -3257,7 +3257,7 @@
         </div>
 
         <!-- Session ID Masking -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.sessionIdMasking.label') }}</label>
@@ -3284,7 +3284,7 @@
         </div>
 
         <!-- Cache TTL Override -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.cacheTTLOverride.label') }}</label>
@@ -3312,7 +3312,7 @@
             <label class="input-label text-xs">{{ t('admin.accounts.quotaControl.cacheTTLOverride.target') }}</label>
             <select
               v-model="cacheTTLOverrideTarget"
-              class="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-dark-500 dark:bg-dark-700 dark:text-white"
+              class="mt-1 block w-full rounded-md border border-ui-border bg-white px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:bg-dark-700 dark:text-white"
             >
               <option value="5m">5m</option>
               <option value="1h">1h</option>
@@ -3324,7 +3324,7 @@
         </div>
 
         <!-- Custom Base URL Relay -->
-        <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
+        <div class="rounded-lg border border-ui-border p-4">
           <div class="flex items-center justify-between">
             <div>
               <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.customBaseUrl.label') }}</label>
@@ -3403,7 +3403,7 @@
           <p class="input-hint">{{ t('admin.accounts.billingRateMultiplierHint') }}</p>
         </div>
       </div>
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+      <div class="border-t border-ui-border pt-4">
         <label class="input-label">{{ t('admin.accounts.expiresAt') }}</label>
         <input v-model="expiresAtInput" type="datetime-local" class="input" />
         <div class="mt-2 flex gap-2">
@@ -3423,7 +3423,7 @@
       <!-- OpenAI 自动透传开关（OAuth/API Key） -->
       <div
         v-if="form.platform === 'openai'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -3468,7 +3468,7 @@
       <!-- OpenAI Codex namespace 工具摊平（兼容开关，仅 OAuth） -->
       <div
         v-if="form.platform === 'openai' && form.type === 'oauth'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -3500,7 +3500,7 @@
       <div
         v-if="form.platform === 'openai' && (accountCategory === 'oauth-based' || accountCategory === 'apikey')"
         data-testid="create-openai-ws-mode"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -3521,7 +3521,7 @@
       <!-- Anthropic API Key 自动透传开关 -->
       <div
         v-if="form.platform === 'anthropic' && accountCategory === 'apikey'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -3550,7 +3550,7 @@
 
       <div
         v-if="form.platform === 'anthropic' && accountCategory === 'apikey'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between gap-4">
           <div>
@@ -3569,7 +3569,7 @@
       <!-- Anthropic API Key: Web Search Emulation (hidden when global disabled) -->
       <div
         v-if="form.platform === 'anthropic' && accountCategory === 'apikey' && webSearchGlobalEnabled"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -3589,7 +3589,7 @@
       <!-- OpenAI API 长上下文计费开关 -->
       <div
         v-if="form.platform === 'openai' && !hideAccountLongContextBilling && (accountCategory === 'oauth-based' || accountCategory === 'apikey')"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between gap-4">
           <div>
@@ -3622,7 +3622,7 @@
       <!-- OpenAI API Key 忽略上游 default 档位降级开关 -->
       <div
         v-if="form.platform === 'openai' && accountCategory === 'apikey'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between gap-4">
           <div>
@@ -3669,7 +3669,7 @@
 
       <div
         v-if="form.platform === 'openai' && accountCategory === 'oauth-based'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -3696,7 +3696,7 @@
         </div>
         <div
           v-if="codexCLIOnlyEnabled"
-          class="mt-4 flex items-center justify-between border-l-2 border-gray-200 pl-4 dark:border-dark-600"
+          class="mt-4 flex items-center justify-between border-l-2 border-ui-border pl-4"
         >
           <div>
             <label class="input-label mb-0">{{ t('admin.accounts.openai.codexCLIOnlyAppServer') }}</label>
@@ -3724,7 +3724,7 @@
 
       <div
         v-if="form.platform === 'openai' && accountCategory === 'oauth-based'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -3757,7 +3757,7 @@
       <!-- Codex 视频读取桥接（OpenAI OAuth 三态 / API Key 显式开关） -->
       <div
         v-if="form.platform === 'openai' && (form.type === 'oauth' || form.type === 'apikey')"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0">
@@ -3783,7 +3783,7 @@
       <!-- Codex 指纹收敛模式（仅 OpenAI OAuth） -->
       <div
         v-if="form.platform === 'openai' && accountCategory === 'oauth-based'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0">
@@ -3801,7 +3801,7 @@
       <!-- OpenAI Compact 能力配置 -->
       <div
         v-if="form.platform === 'openai' && (accountCategory === 'oauth-based' || accountCategory === 'apikey')"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4"
+        class="border-t border-ui-border pt-4 space-y-4"
       >
         <div class="flex items-center justify-between">
           <div>
@@ -3840,7 +3840,7 @@
       <!-- OpenAI APIKey Responses API support mode -->
       <div
         v-if="form.platform === 'openai' && accountCategory === 'apikey'"
-        class="space-y-4 border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="space-y-4 border-t border-ui-border pt-4"
       >
         <div class="flex items-center justify-between gap-4">
           <div>
@@ -3871,11 +3871,11 @@
             <label
               v-for="option in openAIEndpointCapabilityOptions"
               :key="option.value"
-              class="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-dark-600"
+              class="flex cursor-pointer items-center gap-2 rounded-lg border border-ui-border px-3 py-2 text-sm"
             >
               <input
                 type="checkbox"
-                class="rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500"
+                class="rounded border-ui-border text-primary-600 focus:ring-primary-500"
                 :data-testid="`openai-endpoint-capability-${option.value}`"
                 :checked="openAIEndpointCapabilities.includes(option.value)"
                 @change="toggleOpenAIEndpointCapability(option.value, $event)"
@@ -3890,7 +3890,7 @@
       <!-- OpenAI APIKey images: backfill b64_json from url -->
       <div
         v-if="form.platform === 'openai' && accountCategory === 'apikey'"
-        class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="flex items-center justify-between gap-4 border-t border-ui-border pt-4"
       >
         <div>
           <label class="input-label mb-0">{{ t('admin.accounts.openai.imagesUrlToB64Json') }}</label>
@@ -3921,7 +3921,7 @@
       <!-- OpenAI images: size tier routing -->
       <div
         v-if="form.platform === 'openai'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="border-t border-ui-border pt-4"
       >
         <OpenAIImageSizeTiersField v-model="openAIImageSizeTiers" />
       </div>
@@ -3954,14 +3954,14 @@
         </div>
       </div>
 
-      <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
+      <div class="border-t border-ui-border pt-4">
         <!-- Mixed Scheduling (only for antigravity accounts) -->
         <div v-if="form.platform === 'antigravity'" class="flex items-center gap-2">
           <label class="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               v-model="mixedScheduling"
-              class="h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500 dark:border-dark-500"
+              class="h-4 w-4 rounded border-ui-border text-primary-500 focus:ring-primary-500"
             />
             <span class="text-sm font-medium text-ui-text-default">
               {{ t('admin.accounts.mixedScheduling') }}
@@ -3970,7 +3970,7 @@
           <HelpTooltip :content="t('admin.accounts.mixedSchedulingTooltip')" width-class="w-72">
             <template #trigger>
               <span
-                class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-200 text-xs text-gray-500 hover:bg-gray-300 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500"
+                class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-ui-soft text-xs text-ui-muted hover:bg-gray-300 dark:hover:bg-dark-500"
               >
                 ?
               </span>
@@ -3982,7 +3982,7 @@
             <input
               type="checkbox"
               v-model="allowOverages"
-              class="h-4 w-4 rounded border-gray-300 text-primary-500 focus:ring-primary-500 dark:border-dark-500"
+              class="h-4 w-4 rounded border-ui-border text-primary-500 focus:ring-primary-500"
             />
             <span class="text-sm font-medium text-ui-text-default">
               {{ t('admin.accounts.allowOverages') }}
@@ -3991,7 +3991,7 @@
           <HelpTooltip :content="t('admin.accounts.allowOveragesTooltip')" width-class="w-72">
             <template #trigger>
               <span
-                class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-200 text-xs text-gray-500 hover:bg-gray-300 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500"
+                class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-ui-soft text-xs text-ui-muted hover:bg-gray-300 dark:hover:bg-dark-500"
               >
                 ?
               </span>
@@ -4205,7 +4205,7 @@
       </div>
 
       <!-- Quota Policy Section -->
-      <div class="border-t border-gray-200 pt-6 dark:border-dark-600">
+      <div class="border-t border-ui-border pt-6">
         <h3 class="mb-3 text-sm font-semibold text-ui-text">
           {{ t('admin.accounts.gemini.quotaPolicy.title') }}
         </h3>
@@ -4315,7 +4315,7 @@
       </div>
 
       <!-- API Key Links Section -->
-      <div class="border-t border-gray-200 pt-6 dark:border-dark-600">
+      <div class="border-t border-ui-border pt-6">
         <h3 class="mb-3 text-sm font-semibold text-ui-text">
           {{ t('admin.accounts.gemini.helpDialog.apiKeySection') }}
         </h3>

@@ -28,7 +28,7 @@
           <tr
             v-for="m in detail.models"
             :key="m.model"
-            class="border-b border-gray-100 dark:border-dark-800"
+            class="border-b border-ui-border"
           >
             <td class="py-2 pr-3 font-medium text-ui-text">{{ formatMonitorModel(m.model) }}</td>
             <td class="py-2 pr-3">

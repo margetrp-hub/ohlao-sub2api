@@ -2,7 +2,7 @@
   <div
     ref="containerRef"
     data-test="excluded-accounts-section"
-    class="space-y-4 rounded-lg border border-gray-100 p-4 dark:border-dark-700"
+    class="space-y-4 rounded-lg border border-ui-border p-4"
   >
     <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
       <div>
@@ -14,7 +14,7 @@
         </p>
       </div>
       <span
-        class="inline-flex w-fit rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 dark:bg-dark-700 dark:text-gray-300"
+        class="inline-flex w-fit rounded-md bg-ui-soft px-2.5 py-1 text-xs font-medium text-ui-muted"
       >
         {{ summaryLabel }}
       </span>
@@ -68,7 +68,7 @@
                 </span>
                 <span
                   v-if="item.platform"
-                  class="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+                  class="shrink-0 rounded bg-ui-soft px-1.5 py-0.5 text-xs text-ui-muted"
                 >
                   {{ item.platform }}
                 </span>
@@ -130,13 +130,13 @@
           v-for="account in modelValue"
           :key="account.id"
           :data-test="`excluded-account-chip-${account.id}`"
-          class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs text-gray-800 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200"
+          class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-ui-border bg-ui-soft px-2.5 py-1.5 text-xs text-ui-text"
         >
           <span class="shrink-0 font-mono text-gray-400">#{{ account.id }}</span>
           <span class="max-w-[200px] truncate font-medium">{{ account.name }}</span>
           <span
             v-if="account.platform"
-            class="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] text-gray-500 dark:bg-dark-700 dark:text-gray-300"
+            class="shrink-0 rounded bg-white px-1.5 py-0.5 text-[11px] text-ui-muted dark:bg-dark-700"
           >
             {{ account.platform }}
           </span>
@@ -149,7 +149,7 @@
           <button
             type="button"
             :data-test="`excluded-account-remove-${account.id}`"
-            class="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-dark-600 dark:hover:text-white"
+            class="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-gray-400 hover:bg-ui-soft hover:text-ui-text-default"
             :title="t('common.delete')"
             @click="removeAccount(account.id)"
           >

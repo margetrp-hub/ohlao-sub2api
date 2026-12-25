@@ -7,7 +7,7 @@
       class="available-channels-console channel-console-table !hidden w-full table-fixed border-collapse text-sm lg:!table"
     >
       <thead>
-        <tr class="border-b border-gray-100 bg-gray-50/50 text-xs font-medium uppercase tracking-wide text-gray-500 dark:border-dark-700 dark:bg-dark-800/50 dark:text-gray-400">
+        <tr class="border-b border-ui-border bg-gray-50/50 text-xs font-medium uppercase tracking-wide text-ui-muted dark:bg-dark-800/50">
           <th class="w-[180px] px-4 py-3 text-center">{{ columns.name }}</th>
           <th class="w-[200px] px-4 py-3 text-left">{{ columns.description }}</th>
           <th class="w-[140px] px-4 py-3 text-left">{{ columns.platform }}</th>
@@ -36,7 +36,7 @@
         v-else
         v-for="(channel, chIdx) in rows"
         :key="`${channel.name}-${chIdx}`"
-        class="border-b-2 border-gray-200 last:border-b-0 dark:border-dark-600"
+        class="border-b-2 border-ui-border last:border-b-0"
       >
         <tr
           v-for="(section, secIdx) in channel.platforms"
@@ -224,7 +224,7 @@
         v-else
         v-for="(channel, chIdx) in rows"
         :key="`mobile-${channel.name}-${chIdx}`"
-        class="border-b-2 border-gray-200 px-4 py-4 last:border-b-0 dark:border-dark-600"
+        class="border-b-2 border-ui-border px-4 py-4 last:border-b-0"
       >
         <header class="mb-3 min-w-0">
           <h3 class="break-words text-sm font-semibold text-ui-text">

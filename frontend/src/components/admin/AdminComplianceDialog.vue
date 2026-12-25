@@ -21,11 +21,11 @@
       </div>
 
       <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
-        <section class="min-h-[320px] max-h-[46vh] overflow-y-auto rounded-lg border border-gray-200 bg-white p-5 dark:border-dark-700 dark:bg-dark-900">
+        <section class="min-h-[320px] max-h-[46vh] overflow-y-auto rounded-lg border border-ui-border bg-ui-surface p-5">
           <div class="legal-document-content" v-html="renderedDocument"></div>
         </section>
 
-        <aside class="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm dark:border-dark-700 dark:bg-dark-900/60">
+        <aside class="space-y-3 rounded-lg border border-ui-border bg-gray-50 p-4 text-sm dark:bg-dark-900/60">
           <div>
             <p class="text-xs font-medium uppercase tracking-wide text-ui-muted">
               {{ t('adminCompliance.version') }}
@@ -53,7 +53,7 @@
         <label for="admin-compliance-phrase" class="block text-sm font-semibold text-ui-text">
           {{ t('adminCompliance.inputLabel') }}
         </label>
-        <div class="rounded-lg bg-gray-100 px-3 py-2 font-mono text-sm text-gray-900 dark:bg-dark-800 dark:text-dark-100">
+        <div class="rounded-lg bg-ui-soft px-3 py-2 font-mono text-sm text-ui-text">
           {{ expectedPhrase }}
         </div>
         <Input

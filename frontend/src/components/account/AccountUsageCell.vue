@@ -283,7 +283,7 @@
           </a>
           <button
             type="button"
-            class="text-[10px] text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            class="text-[10px] text-ui-muted hover:text-ui-text-default"
             :title="t('admin.accounts.copyLink')"
             @click="copyValidationURL"
           >
@@ -569,7 +569,7 @@
         <HelpTooltip v-if="showGeminiQuotaPolicy" class="!ml-0" width-class="w-80">
           <template #trigger>
             <svg
-              class="h-3.5 w-3.5 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+              class="h-3.5 w-3.5 text-ui-faint hover:text-ui-muted"
               fill="currentColor"
               viewBox="0 0 20 20"
             >
@@ -715,18 +715,18 @@
         class="mb-0.5 flex items-center"
       >
         <div class="flex flex-wrap items-center gap-1.5 whitespace-nowrap text-[9px] text-ui-muted">
-          <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
+          <span class="rounded bg-ui-soft px-1.5 py-0.5">
             {{ formatKeyRequests }} req
           </span>
-          <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
+          <span class="rounded bg-ui-soft px-1.5 py-0.5">
             {{ formatKeyTokens }}
           </span>
-          <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800" :title="t('usage.accountBilled')">
+          <span class="rounded bg-ui-soft px-1.5 py-0.5" :title="t('usage.accountBilled')">
             {{ t('usage.accountCostShort') }} ${{ formatKeyCost }}
           </span>
           <span
             v-if="todayStats.user_cost != null"
-            class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800"
+            class="rounded bg-ui-soft px-1.5 py-0.5"
             :title="t('usage.userBilled')"
           >
             {{ t('usage.userSpendShort') }} ${{ formatKeyUserCost }}
@@ -1215,7 +1215,7 @@ const geminiTierClass = computed(() => {
   if (channel === 'google one') {
     if (level === 'ultra') return 'bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300'
     if (level === 'pro') return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
-    return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
+    return 'bg-ui-soft text-ui-muted'
   }
 
   if (channel === 'gcp') {
@@ -1495,7 +1495,7 @@ const antigravityTierLabel = computed(() => {
 const antigravityTierClass = computed(() => {
   switch (antigravityTier.value) {
     case 'free-tier':
-      return 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
+      return 'bg-ui-soft text-ui-muted'
     case 'g1-pro-tier':
       return 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300'
     case 'g1-ultra-tier':
