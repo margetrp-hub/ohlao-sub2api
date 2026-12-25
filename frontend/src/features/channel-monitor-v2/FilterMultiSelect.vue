@@ -136,7 +136,7 @@ const dropdownStyle = computed<CSSProperties>(() => {
     top: `${rect.bottom + 4}px`,
     minWidth: `${minWidth}px`,
     maxWidth: `${availableWidth}px`,
-    zIndex: '100000020',
+    zIndex: '100000035',
   }
 })
 

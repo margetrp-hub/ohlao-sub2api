@@ -480,7 +480,8 @@ async function logout() { await auth.logout(); await router.push('/login') }
 .pearl-nav-group-trigger[data-state='open'] .pearl-nav-group-chevron{transform:rotate(180deg)}
 .pearl-nav-children{display:grid;grid-template-rows:0fr;margin:2px 0 4px 17px;padding-left:10px;border-left:1.5px solid color-mix(in srgb,var(--border) 82%,transparent);transition:grid-template-rows .26s var(--craft-spring-soft,cubic-bezier(.22,1.12,.36,1)),opacity .22s ease;opacity:0}
 html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-template-rows,opacity!important}
-.pearl-nav-links{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+.pearl-nav-links{min-height:0;display:flex;flex-direction:column;gap:2px}
+.pearl-nav-children > .pearl-nav-links{overflow:hidden;padding:2px 4px;margin:-2px -4px}
 .pearl-nav-children[data-state='open']{grid-template-rows:1fr;opacity:1}
 .pearl-nav-children .pearl-nav-item{font-size:12.5px;min-height:33px;padding:5px 10px;border-radius:8px}
 .pearl-nav-children .pearl-nav-icon,.pearl-nav-children .pearl-nav-icon svg{width:15px;height:15px}

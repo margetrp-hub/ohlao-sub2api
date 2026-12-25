@@ -13,7 +13,7 @@
         <div v-for="key in apiKeys" :key="key.id" class="rounded-xl border border-ui-border bg-ui-surface p-4">
           <div class="flex items-start justify-between">
             <div class="min-w-0 flex-1">
-              <div class="mb-1 flex items-center gap-2"><span class="font-medium text-ui-text">{{ key.name }}</span><span :class="['badge text-xs', key.status === 'active' ? 'badge-success' : 'badge-danger']">{{ key.status }}</span></div>
+              <div class="mb-1 flex items-center gap-2"><span class="font-medium text-ui-text">{{ key.name }}</span><UiBadge variant="dot" :tone="key.status === 'active' ? 'success' : 'danger'">{{ key.status }}</UiBadge></div>
               <p class="truncate font-mono text-sm text-gray-500">{{ key.key.substring(0, 20) }}...{{ key.key.substring(key.key.length - 8) }}</p>
             </div>
           </div>
@@ -54,10 +54,10 @@
     <div
       v-if="groupSelectorKeyId !== null && dropdownPosition"
       ref="dropdownRef"
-      class="animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-64 overflow-hidden rounded-xl bg-ui-surface shadow-lg ring-1 ring-black/5 duration-200 dark:ring-white/10"
+      class="pearl-ui pearl-popover animate-in fade-in slide-in-from-top-2 fixed z-[100000035] w-[360px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-ui-border bg-ui-surface p-0 shadow-xl duration-200"
       :style="{ top: dropdownPosition.top + 'px', left: dropdownPosition.left + 'px' }"
     >
-      <div class="max-h-64 overflow-y-auto p-1.5">
+      <div class="max-h-72 overflow-y-auto overflow-x-hidden p-1.5">
         <!-- Unbind option -->
         <button
           @click="changeGroup(selectedKeyForGroup!, null)"
@@ -112,6 +112,7 @@ import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import { formatDateTime } from '@/utils/format'
 import type { AdminUser, AdminGroup, ApiKey } from '@/types'
+import { UiBadge } from '@ai-design-system/ui/core'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
@@ -180,8 +181,10 @@ const loadGroups = async () => {
   }
 }
 
-const DROPDOWN_HEIGHT = 272 // max-h-64 = 16rem = 256px + padding
-const DROPDOWN_GAP = 4
+const DROPDOWN_HEIGHT = 296 // max-h-72 (288px) + padding
+const DROPDOWN_WIDTH = 360
+const DROPDOWN_GAP = 6
+const VIEWPORT_PADDING = 12
 
 const openGroupSelector = (key: ApiKey) => {
   if (groupSelectorKeyId.value === key.id) {
@@ -190,11 +193,15 @@ const openGroupSelector = (key: ApiKey) => {
     const buttonEl = groupButtonRefs.value.get(key.id)
     if (buttonEl) {
       const rect = buttonEl.getBoundingClientRect()
-      const spaceBelow = window.innerHeight - rect.bottom
-      const openUpward = spaceBelow < DROPDOWN_HEIGHT && rect.top > spaceBelow
+      const effectiveWidth = Math.min(DROPDOWN_WIDTH, Math.max(240, window.innerWidth - VIEWPORT_PADDING * 2))
+      const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_PADDING
+      const openUpward = spaceBelow < DROPDOWN_HEIGHT && rect.top - VIEWPORT_PADDING > spaceBelow
+      const rawTop = openUpward ? rect.top - DROPDOWN_HEIGHT - DROPDOWN_GAP : rect.bottom + DROPDOWN_GAP
+      const clampedTop = Math.max(VIEWPORT_PADDING, Math.min(rawTop, window.innerHeight - DROPDOWN_HEIGHT - VIEWPORT_PADDING))
+      const clampedLeft = Math.max(VIEWPORT_PADDING, Math.min(rect.left, window.innerWidth - effectiveWidth - VIEWPORT_PADDING))
       dropdownPosition.value = {
-        top: openUpward ? rect.top - DROPDOWN_HEIGHT - DROPDOWN_GAP : rect.bottom + DROPDOWN_GAP,
-        left: rect.left
+        top: clampedTop,
+        left: clampedLeft
       }
     }
     groupSelectorKeyId.value = key.id
