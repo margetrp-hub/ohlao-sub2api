@@ -138,8 +138,8 @@
 }
 
 /* Command depth and interaction have a single owner in action-feedback.css. */
-:root[data-ui-theme='pearl'][data-palette] :is(.btn-secondary, .ohl-action-secondary) { background: var(--surface); color: var(--text); border-color: var(--border); }
-:root[data-ui-theme='pearl'][data-palette] :is(.btn-secondary, .ohl-action-secondary):hover { background: var(--surface-soft); }
+:root[data-ui-theme='pearl'][data-palette] .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+:root[data-ui-theme='pearl'][data-palette] .btn-secondary:hover { background: var(--surface-soft); }
 
 /* Shared reading planes inherit the same material across workspace page families & portaled dialogs. */
 :root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .session-card, .workspace-metrics, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
@@ -180,7 +180,7 @@
   color: var(--accent);
 }
 /* L3 inset wells: nested cards inside panels or dialogs drop outer shadows to avoid double elevation. */
-:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) :is(.card .card, .pearl-dialog-body .card, .pearl-inset-well) {
+:root[data-ui-theme='pearl'][data-palette] :is(.pearl-main, .pearl-dialog) :is(.card .card, .pearl-dialog-body .card) {
   background: var(--surface-inset);
   border-color: var(--border);
   border-radius: var(--radius-well);
@@ -206,12 +206,12 @@
   border: 1px solid transparent;
   font-variant-numeric: tabular-nums;
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.badge-primary, .pearl-chip--accent) {
+:root[data-ui-theme='pearl'][data-palette] .badge-primary {
   background: var(--accent-soft);
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.badge-success, .pearl-chip--success) {
+:root[data-ui-theme='pearl'][data-palette] .badge-success {
   background: var(--success-soft);
   color: var(--success);
   border-color: var(--success-border);
@@ -238,7 +238,7 @@
 }
 
 /* Unified segmented controls across charts, workspace toggles, governance, and billing views. */
-:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods, .pearl-payment-tabs) {
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods) {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -247,7 +247,7 @@
   border-radius: 10px;
   background: var(--surface-soft);
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods, .pearl-payment-tabs) > :is(button, .tab) {
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods) > :is(button, .tab) {
   padding: 5px 10px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -258,17 +258,17 @@
   box-shadow: none;
   transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods, .pearl-payment-tabs) > :is(button, .tab):hover {
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods) > :is(button, .tab):hover {
   color: var(--text);
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods, .pearl-payment-tabs) > :is(button[aria-pressed='true'], button[data-active='true'], .tab-active) {
+:root[data-ui-theme='pearl'][data-palette] :is(.instrument-segmented-control, .pearl-segment-switch, .pearl-governance .tabs, .pearl-finance-periods) > :is(button[aria-pressed='true'], button[data-active='true'], .tab-active) {
   background: var(--surface);
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 18%, var(--border));
   box-shadow: var(--pearl-edge), 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
 }
 
-/* Pearl KPI card hierarchy (top meta + restrained icon badge + tabular primary value). */
+/* Pearl KPI card hierarchy. */
 :root[data-ui-theme='pearl'][data-palette] .pearl-kpi-card {
   display: flex;
   flex-direction: column;
@@ -283,50 +283,6 @@
 :root[data-ui-theme='pearl'][data-palette] .pearl-kpi-card:hover {
   border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
   transform: none;
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-label {
-  font-size: 12px;
-  font-weight: 520;
-  color: var(--muted);
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-inset);
-  color: var(--muted);
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon--accent { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 26%, var(--border)); color: var(--accent); }
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon--success { background: var(--success-soft); border-color: var(--success-border); color: var(--success); }
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon--warning { background: var(--warning-soft); border-color: var(--warning-border); color: var(--warning); }
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-icon--info { background: var(--info-soft); border-color: var(--info-border); color: var(--info); }
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-value {
-  font-family: var(--font-display);
-  font-size: 23px;
-  font-weight: 580;
-  line-height: 1.24;
-  letter-spacing: -.032em;
-  font-variant-numeric: tabular-nums lining-nums;
-  color: var(--text);
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-value--accent { color: var(--accent); }
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-value--success { color: var(--success); }
-:root[data-ui-theme='pearl'][data-palette] .pearl-kpi-meta {
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Restrained empty state halo & portaled model pricing popover. */
@@ -393,30 +349,30 @@
    up with the active palette accent on thumb hover/drag. Preserve `.scrollbar-hide`. */
 @supports selector(::-webkit-scrollbar) {
   :root[data-ui-theme='pearl'][data-palette],
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
     scrollbar-width: auto !important;
     scrollbar-color: auto !important;
   }
   :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar,
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-button,
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-button {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-button {
     display: none;
     width: 0;
     height: 0;
   }
   :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-corner,
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-corner,
-  :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-track,
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-track {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-corner,
+:root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-track,
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-track {
     background: transparent;
   }
   /* State 0: gentle resident scrollbar thumb without polling DOM scroll/hover state */
   :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb,
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
     min-height: 40px;
     min-width: 40px;
     border: 2px solid transparent;
@@ -425,67 +381,67 @@
     background-color: rgba(100, 116, 139, 0.34);
   }
   :root[data-ui-theme='pearl'][data-palette][data-theme='dark']::-webkit-scrollbar-thumb,
-  :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
     background-color: rgba(148, 163, 184, 0.32);
   }
   /* State 2: thumb hover & drag highlight per palette */
   :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb:hover,
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
     background-color: rgba(11, 102, 228, 0.56);
   }
   :root[data-ui-theme='pearl'][data-palette='black-gold']::-webkit-scrollbar-thumb:hover,
-  :root[data-ui-theme='pearl'][data-palette='black-gold'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette='black-gold'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
     background-color: rgba(176, 132, 54, 0.60);
   }
   :root[data-ui-theme='pearl'][data-palette='wasteland-industrial']::-webkit-scrollbar-thumb:hover,
-  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
     background-color: rgba(186, 98, 42, 0.60);
   }
   :root[data-ui-theme='pearl'][data-palette='neutral-black']::-webkit-scrollbar-thumb:hover,
-  :root[data-ui-theme='pearl'][data-palette='neutral-black'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
     background-color: rgba(24, 24, 27, 0.48);
   }
   :root[data-ui-theme='pearl'][data-palette][data-theme='dark']::-webkit-scrollbar-thumb:hover,
-  :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
     background-color: rgba(56, 163, 255, 0.66);
   }
   :root[data-ui-theme='pearl'][data-palette='black-gold'][data-theme='dark']::-webkit-scrollbar-thumb:hover,
-  :root[data-ui-theme='pearl'][data-palette='black-gold'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette='black-gold'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
     background-color: rgba(218, 178, 92, 0.68);
   }
   :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'][data-theme='dark']::-webkit-scrollbar-thumb:hover,
-  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
     background-color: rgba(232, 134, 68, 0.68);
   }
   :root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark']::-webkit-scrollbar-thumb:hover,
-  :root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
     background-color: rgba(228, 228, 231, 0.52);
   }
   /* Active drag swell */
   :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb:active,
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
     border-width: 1.5px;
     background-color: color-mix(in srgb, var(--accent) 82%, transparent);
   }
   :root[data-ui-theme='pearl'][data-palette='neutral-black']::-webkit-scrollbar-thumb:active,
-  :root[data-ui-theme='pearl'][data-palette='neutral-black'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
     background-color: rgba(24, 24, 27, 0.66);
   }
   :root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark']::-webkit-scrollbar-thumb:active,
-  :root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:active {
     background-color: rgba(244, 244, 245, 0.72);
   }
   @media (prefers-contrast: more) {
     :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb,
-    :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
       background-color: rgba(15, 23, 42, 0.68);
     }
     :root[data-ui-theme='pearl'][data-palette][data-theme='dark']::-webkit-scrollbar-thumb,
-    :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
+:root[data-ui-theme='pearl'][data-palette][data-theme='dark'] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb {
       background-color: rgba(241, 245, 249, 0.72);
     }
     :root[data-ui-theme='pearl'][data-palette]::-webkit-scrollbar-thumb:hover,
-    :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide)::-webkit-scrollbar-thumb:hover {
       background-color: var(--accent);
     }
   }
@@ -493,13 +449,13 @@
 @supports not selector(::-webkit-scrollbar) {
   /* Never transition standard scrollbar-color (WebKit bug #311752). */
   :root[data-ui-theme='pearl'][data-palette],
-  :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--muted) 42%, transparent) transparent;
   }
   @media (prefers-contrast: more) {
     :root[data-ui-theme='pearl'][data-palette],
-    :root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
+:root[data-ui-theme='pearl'][data-palette] *:not(.scrollbar-hide) {
       scrollbar-width: auto;
       scrollbar-color: auto;
     }
@@ -576,69 +532,11 @@
 :root[data-ui-theme='pearl'][data-palette] .pearl-usage-table tbody tr:hover td { background: color-mix(in srgb, var(--surface-soft) 68%, transparent); }
 
 /* Fine orbital doughnut ring, center telemetry readout & crisp image presentation. */
-:root[data-ui-theme='pearl'][data-palette] .pearl-fine-ring-wrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-ring-orbit {
-  position: absolute;
-  inset: -6px;
-  width: calc(100% + 12px);
-  height: calc(100% + 12px);
-  color: var(--muted);
-  pointer-events: none;
-}
-:root[data-ui-theme='pearl'][data-palette][data-pearl-motion-paused='true'] .pearl-ring-orbit {
-  animation-play-state: paused;
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-ring-center {
-  position: absolute;
-  inset: 22%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  text-align: center;
-  pointer-events: none;
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-ring-center span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--muted);
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-ring-center strong {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-display);
-  font-size: 16.5px;
-  font-weight: 580;
-  letter-spacing: -.03em;
-  font-variant-numeric: tabular-nums lining-nums;
-  color: var(--text);
-}
-:root[data-ui-theme='pearl'][data-palette] .pearl-ring-center small {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
 :root[data-ui-theme='pearl'][data-palette] .pearl-main img {
   transition: opacity 260ms ease, filter 260ms ease;
 }
 @keyframes pearl-ring-orbit-spin {
   to { transform: rotate(360deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  :root[data-ui-theme='pearl'][data-palette] .pearl-ring-orbit {
-    animation: none;
-  }
 }
 
 @container (max-width: 760px) {

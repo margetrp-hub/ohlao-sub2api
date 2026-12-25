@@ -9,7 +9,6 @@ const SEGMENT_SELECTOR = [
   '.instrument-segmented-control',
   '.period-switch',
   '.pearl-finance-periods',
-  '.pearl-payment-tabs',
   '.pearl-checkout-tabs',
   '.chart-modes',
   '.distribution-source',

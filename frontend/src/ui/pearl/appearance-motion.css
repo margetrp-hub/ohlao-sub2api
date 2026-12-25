@@ -30,19 +30,13 @@ html[data-ui-theme='pearl'] .pearl-sidebar { box-shadow: inset -1px 0 0 var(--gl
   contain: strict;
   will-change: opacity;
 }
-.pearl-theme-toggle { position: relative; overflow: hidden; }
 /* 仅在切主题洗色过渡瞬间收敛 transition-property，避免破坏全站进度圆环、健康条与手风琴动画 */
 html[data-ui-theme='pearl'][data-pearl-transitioning='true'] *,
 html[data-ui-theme='pearl'][data-pearl-transitioning='true'] *::before,
 html[data-ui-theme='pearl'][data-pearl-transitioning='true'] *::after {
   transition-property: transform, opacity !important;
 }
-.pearl-theme-toggle .pearl-mode-icon { display: grid; width: 18px; height: 18px; }
-.pearl-mode-icon > svg { grid-area: 1 / 1; transition: transform 240ms ease, opacity 240ms ease; }
-.pearl-mode-icon .pearl-mode-moon, .pearl-mode-dark .pearl-mode-sun { opacity: 0; transform: translateY(7px) rotate(-35deg) scale(.75); }
-.pearl-mode-dark .pearl-mode-moon { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pearl-theme-toggle .pearl-mode-icon > svg { transition: none; }
   .pearl-appearance-veil { display: none; }
 }

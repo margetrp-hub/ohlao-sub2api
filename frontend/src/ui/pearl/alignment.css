@@ -3,13 +3,13 @@
 :root[data-ui-theme='pearl'] :is(.pearl-checkout-grid, .pearl-profile-layout, .pearl-mcp-grid, .connection-work, .pearl-ops-signals, .pearl-ops-analysis, .po-secondary) {
   align-items: stretch;
 }
-:root[data-ui-theme='pearl'] :is(.workspace-overview, .pearl-payment-layout, .connection-layout, .plaza-workspace) {
+:root[data-ui-theme='pearl'] :is(.workspace-overview, .connection-layout, .plaza-workspace) {
   align-items: start;
 }
-:root[data-ui-theme='pearl'] :is(.workspace-overview, .pearl-profile-layout, .pearl-payment-layout, .pearl-checkout-grid, .pearl-mcp-grid, .connection-layout, .connection-work, .plaza-workspace, .pearl-ops-signals, .pearl-ops-analysis, .po-secondary) > * {
+:root[data-ui-theme='pearl'] :is(.workspace-overview, .pearl-profile-layout, .pearl-checkout-grid, .pearl-mcp-grid, .connection-layout, .connection-work, .plaza-workspace, .pearl-ops-signals, .pearl-ops-analysis, .po-secondary) > * {
   min-width: 0;
 }
-:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account, .pearl-payment-main, .pearl-payment-checkout) {
+:root[data-ui-theme='pearl'] :is(.workspace-primary, .workspace-account) {
   display: flex;
   flex-direction: column;
   position: static;

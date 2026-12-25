@@ -47,11 +47,7 @@
 :root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-nav-item[aria-current='page']::before {
   background: var(--accent);
 }
-:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main :is(
-  .card, .account-card, .pearl-account-surface, .session-card, .overview-grid > section, .inventory-strip,
-  .workspace-metrics, .workspace-quickbar, .pearl-spending-ranking, .instrument-filter-panel,
-  .po-surface, .pearl-usage-analytics
-) {
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .session-card, .overview-grid > section, .inventory-strip, .workspace-metrics, .workspace-quickbar, .pearl-spending-ranking, .instrument-filter-panel, .po-surface, .pearl-usage-analytics) {
   background: var(--bg-card-sheen);
   color: var(--text);
   border-color: color-mix(in srgb, var(--glow-primary) 18%, var(--border));
@@ -211,33 +207,7 @@
 }
 
 /* L3: Sculpted translucent glass surfaces with specular top-left bevel & diagonal sheen */
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
-  .card,
-  .account-card,
-  .session-card,
-  .overview-grid > section,
-  .po-surface,
-  .pearl-usage-analytics,
-  .pearl-user-charts,
-  .pearl-recent-usage,
-  .pearl-spending-ranking,
-  .pearl-log-settings,
-  .pearl-points,
-  .pearl-ann-card,
-  .resource-control-surface,
-  .workspace-quickbar,
-  .pearl-service-shell,
-  .pearl-monitor-card,
-  .monitor-overview-ribbon,
-  .pearl-subscription-card,
-  .pearl-detail-panel,
-  .pearl-account-surface,
-  .pearl-backup-panel,
-  .pearl-backup-tabs,
-  .pearl-doctor-card,
-  .pearl-profile-cards > section,
-  .pearl-profile-quicknav
-) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.card, .account-card, .session-card, .overview-grid > section, .po-surface, .pearl-usage-analytics, .pearl-user-charts, .pearl-recent-usage, .pearl-spending-ranking, .pearl-log-settings, .pearl-points, .pearl-ann-card, .resource-control-surface, .workspace-quickbar, .pearl-service-shell, .pearl-monitor-card, .monitor-overview-ribbon, .pearl-subscription-card, .pearl-detail-panel, .pearl-account-surface, .pearl-backup-panel, .pearl-backup-tabs, .pearl-doctor-card, .pearl-profile-cards > section, .pearl-profile-quicknav) {
   background: var(--lg-surface-bg);
   border-color: var(--lg-rim-border);
   border-radius: var(--radius-panel);
@@ -260,10 +230,7 @@
   box-shadow: none;
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
-  .resource-data-surface,
-  .pearl-table-surface
-) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.resource-data-surface, .pearl-table-surface) {
   background: var(--lg-table-bg);
   border-color: var(--lg-rim-border);
   border-radius: var(--radius-panel);
@@ -407,20 +374,7 @@
 }
 
 /* Crisp unified controls, inputs, switches & compact status pills */
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(
-  .btn,
-  .input:not(textarea),
-  .pearl-select-trigger,
-  .pearl-range-trigger,
-  .quickbar-chip,
-  .quickbar-copy,
-  .connect-action,
-  .pearl-segment-switch,
-  .instrument-segmented-control,
-  .pearl-governance .tabs,
-  .pearl-finance-periods,
-  .pearl-payment-tabs
-) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.btn, .input:not(textarea), .pearl-select-trigger, .pearl-range-trigger, .quickbar-chip, .quickbar-copy, .connect-action, .pearl-segment-switch, .instrument-segmented-control, .pearl-governance .tabs, .pearl-finance-periods) {
   border-radius: var(--radius-control, 8px);
 }
 
@@ -432,23 +386,11 @@
   border-radius: var(--radius-well, 10px);
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(
-  .pearl-segment-switch,
-  .instrument-segmented-control,
-  .pearl-governance .tabs,
-  .pearl-finance-periods,
-  .pearl-payment-tabs
-) > :is(button, .tab) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-segment-switch, .instrument-segmented-control, .pearl-governance .tabs, .pearl-finance-periods) > :is(button, .tab) {
   border-radius: 6px;
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(
-  .pearl-segment-switch,
-  .instrument-segmented-control,
-  .pearl-governance .tabs,
-  .pearl-finance-periods,
-  .pearl-payment-tabs
-) > :is(button[aria-pressed='true'], button[data-active='true'], .tab-active) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-segment-switch, .instrument-segmented-control, .pearl-governance .tabs, .pearl-finance-periods) > :is(button[aria-pressed='true'], button[data-active='true'], .tab-active) {
   background: var(--lg-cta-bg);
   color: var(--lg-cta-text);
   border-color: transparent;
@@ -468,18 +410,18 @@
   box-shadow: var(--lg-cta-shadow);
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .ohl-action-secondary, .po-button, .po-icon-button, .ops-pill, .refresh-button):not(.is-alert) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .po-button, .po-icon-button, .ops-pill, .refresh-button):not(.is-alert) {
   background: var(--lg-secondary-bg);
   border-color: var(--lg-rim-border);
   color: var(--text);
   box-shadow: var(--lg-secondary-shadow);
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .ohl-action-secondary, .po-button, .po-icon-button, .refresh-button) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .po-button, .po-icon-button, .refresh-button) {
   border-radius: var(--radius-control, 8px);
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .ohl-action-secondary, .po-button, .po-icon-button, .ops-pill, .refresh-button):not(.is-alert):hover:not(:disabled) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .po-button, .po-icon-button, .ops-pill, .refresh-button):not(.is-alert):hover:not(:disabled) {
   background: var(--lg-pill-hover);
   border-color: var(--lg-rim-border);
 }
@@ -557,14 +499,14 @@
 }
 
 /* Header controls match workspace geometry cleanly */
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-cmd-trigger, .pearl-ann-trigger, .pearl-account-trigger, .pearl-icon-button) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-ann-trigger, .pearl-account-trigger, .pearl-icon-button) {
   border-radius: var(--radius-control, 8px);
   background: var(--lg-pill-bg);
   border-color: transparent;
   box-shadow: none;
 }
 
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-cmd-trigger, .pearl-ann-trigger, .pearl-account-trigger, .pearl-icon-button):hover {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-ann-trigger, .pearl-account-trigger, .pearl-icon-button):hover {
   background: var(--lg-pill-hover);
   box-shadow: none;
 }
@@ -781,34 +723,12 @@
 }
 
 /* Crisp color & border hover refinements without bouncy floating cards */
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
-  .account-card,
-  .session-card,
-  .wallet-card,
-  .workspace-metrics > div,
-  .inventory-item,
-  .pearl-monitor-card,
-  .pearl-subscription-card,
-  .btn-primary,
-  .connect-action,
-  .ops-pill,
-  .quickbar-chip,
-  .billing-link,
-  .wallet-action
-) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.account-card, .session-card, .wallet-card, .workspace-metrics > div, .inventory-item, .pearl-monitor-card, .pearl-subscription-card, .btn-primary, .connect-action, .ops-pill, .quickbar-chip, .billing-link, .wallet-action) {
   transition: border-color 160ms ease, background-color 160ms ease, opacity 160ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(
-    .account-card,
-    .session-card,
-    .wallet-card,
-    .workspace-metrics > div,
-    .inventory-item,
-    .pearl-monitor-card,
-    .pearl-subscription-card
-  ):hover {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.account-card, .session-card, .wallet-card, .workspace-metrics > div, .inventory-item, .pearl-monitor-card, .pearl-subscription-card):hover {
     border-color: color-mix(in srgb, var(--accent) 34%, var(--lg-rim-border));
   }
 }
@@ -1312,7 +1232,7 @@
 :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-usage-surface .usage-detail-tabs button {
   border-radius: 999px;
 }
-:root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods, .pearl-payment-tabs) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods) {
   --segment-fill: var(--lg-cta-bg);
   --segment-stroke: transparent;
 }
@@ -1349,10 +1269,9 @@
 }
 
 /* Lock external UiDitherCanvas backdrop layers outside document flow across cards */
-:root[data-ui-theme='pearl'][data-palette] :is(.wallet-card, .billing-summary, .subsite-switchboard) > .ui-dither-canvas,
+:root[data-ui-theme='pearl'][data-palette] :is(.wallet-card, .billing-summary) > .ui-dither-canvas,
 .wallet-card > .wallet-dither.ui-dither-canvas,
-.billing-summary > .billing-dither.ui-dither-canvas,
-.subsite-switchboard > .switchboard-dither.ui-dither-canvas {
+.billing-summary > .billing-dither.ui-dither-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1502,17 +1421,7 @@
 :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-nav-item[aria-current='page']::after {
   display: none;
 }
-:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(
-  .card, .stat-card, .account-card, .session-card, .overview-grid > section,
-  .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface,
-  .resource-control-surface, .workspace-quickbar, .workspace-metrics, .po-surface,
-  .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-profile-settings > section,
-  .pearl-profile-support, .pearl-redeem-rules, .pearl-monitor-card,
-  .pearl-subscription-card, .studio-frame-wrap, .pearl-alert-events, .pearl-doctor-card,
-  .pearl-finance-support, .pearl-finance-pie-card, .pearl-checkout-entry,
-  .pearl-checkout-cashier, .pearl-purchase-active, .pearl-purchase-plan,
-  .pearl-payment-receipt, .connection-route, .connection-section
-) {
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(.card, .stat-card, .account-card, .session-card, .overview-grid > section, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .workspace-quickbar, .workspace-metrics, .po-surface, .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-profile-settings > section, .pearl-profile-support, .pearl-redeem-rules, .pearl-monitor-card, .pearl-subscription-card, .studio-frame-wrap, .pearl-alert-events, .pearl-doctor-card, .pearl-finance-support, .pearl-finance-pie-card, .pearl-checkout-entry, .pearl-checkout-cashier, .pearl-purchase-active, .pearl-purchase-plan, .pearl-payment-receipt, .connection-route, .connection-section) {
   background: var(--ios-glass-card);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -1521,20 +1430,14 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--panel-shadow);
 }
-:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(
-  .pearl-finance-today, .pearl-redeem-balance, .pearl-affiliate-summary, .pearl-checkout-account, .pearl-member-card
-) {
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(.pearl-finance-today, .pearl-redeem-balance, .pearl-affiliate-summary, .pearl-checkout-account, .pearl-member-card) {
   border-radius: var(--radius-panel);
   box-shadow: var(--panel-shadow);
 }
-:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(
-  .btn, .pearl-mode-segment, .pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods, .pearl-sidebar-cmd, .pearl-profile
-) {
+:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(.btn, .pearl-mode-segment, .pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods, .pearl-sidebar-cmd, .pearl-profile) {
   border-radius: 999px;
 }
-:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(
-  .pearl-mode-segment-btn, .pearl-checkout-tab, .pearl-profile-quicknav button, .pearl-finance-periods button
-) {
+:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(.pearl-mode-segment-btn, .pearl-checkout-tab, .pearl-profile-quicknav button, .pearl-finance-periods button) {
   border-radius: 999px;
 }
 :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-popover {
@@ -1609,10 +1512,7 @@
   background: linear-gradient(180deg, #120f0b 0%, #0c0a07 100%);
   border-right-color: rgba(226, 190, 104, 0.26);
 }
-:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] .pearl-main :is(
-  .card, .stat-card, .account-card, .pearl-account-surface, .pearl-points, .pearl-table-surface,
-  .resource-data-surface, .resource-control-surface, .studio-frame-wrap
-) {
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] .pearl-main :is(.card, .stat-card, .account-card, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .studio-frame-wrap) {
   background: var(--bg-card-sheen);
   border-color: rgba(226, 190, 104, 0.26);
   box-shadow: var(--panel-shadow);
@@ -1659,11 +1559,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--text) 20%, var(--border));
   box-shadow: none;
 }
-:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-main :is(
-  .card, .stat-card, .account-card, .pearl-account-surface, .pearl-points,
-  .pearl-table-surface, .resource-data-surface, .resource-control-surface,
-  .studio-frame-wrap, .pearl-profile, .pearl-sidebar-cmd
-) {
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-main :is(.card, .stat-card, .account-card, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .studio-frame-wrap, .pearl-profile, .pearl-sidebar-cmd) {
   border-radius: 4px;
   border-color: color-mix(in srgb, var(--text) 20%, var(--border));
   box-shadow: none;

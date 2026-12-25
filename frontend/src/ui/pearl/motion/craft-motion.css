@@ -83,38 +83,16 @@
 }
 
 /* 3. Pointer spotlight on primary workspace cards */
-:root[data-ui-theme='pearl'][data-palette] :is(
-  [data-pearl-spotlight],
-  .platform-card,
-  .session-card,
-  .wallet-card,
-  .channel-card,
-  .pearl-monitor-card,
-  .pearl-subscription-card,
-  .monitor-overview-ribbon,
-  .stat-card
-) {
+:root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card) {
   position: relative;
   overflow: hidden;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    .platform-card,
-    .session-card,
-    .channel-card,
-    .pearl-monitor-card,
-    .pearl-subscription-card
-  ) {
+  :root[data-ui-theme='pearl'][data-palette] :is(.platform-card, .session-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card) {
     transition: border-color 180ms ease, box-shadow 240ms var(--craft-spring-soft), transform 260ms var(--craft-spring-soft);
   }
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    .platform-card,
-    .session-card,
-    .channel-card,
-    .pearl-monitor-card,
-    .pearl-subscription-card
-  ):hover {
+  :root[data-ui-theme='pearl'][data-palette] :is(.platform-card, .session-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card):hover {
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--platform-color, var(--accent)) 36%, var(--border));
   }
@@ -125,11 +103,7 @@
   :root[data-ui-theme='pearl'][data-palette] :is(.workspace-metrics > div, .overview-grid > section, .inventory-item, .account-card) {
     position: relative;
   }
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    [data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card,
-    .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card,
-    .workspace-metrics > div, .overview-grid > section, .inventory-item, .account-card
-  )::after {
+  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid > section, .inventory-item, .account-card)::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -141,25 +115,11 @@
     transition: opacity 160ms ease-out;
   }
   :root[data-ui-theme='pearl'][data-palette] .wallet-card { --spot-ink: var(--wallet-text); }
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    [data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card,
-    .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card,
-    .workspace-metrics > div, .overview-grid > section, .inventory-item, .account-card
-  ):is(:hover, :focus-within)::after { opacity: 1; }
+  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid > section, .inventory-item, .account-card):is(:hover, :focus-within)::after { opacity: 1; }
 }
 
 /* Keep card content above the spotlight layer while keeping contour textures pinned to the background. */
-:root[data-ui-theme='pearl'][data-palette] :is(
-  [data-pearl-spotlight],
-  .platform-card,
-  .session-card,
-  .wallet-card,
-  .channel-card,
-  .pearl-monitor-card,
-  .pearl-subscription-card,
-  .monitor-overview-ribbon,
-  .stat-card
-) > :not(.pearl-card-topo):not(.ui-dither-canvas) {
+:root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card) > :not(.pearl-card-topo):not(.ui-dither-canvas) {
   position: relative;
   z-index: 1;
 }
@@ -247,56 +207,6 @@
 }
 
 /* 8. Command palette & header shortcut button */
-.pearl-cmd-trigger {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 7px;
-  height: 34px;
-  padding: 0 11px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--pearl-field, var(--surface-soft));
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: border-color 220ms ease, background-color 220ms ease, color 220ms ease, transform 240ms var(--craft-spring);
-}
-.pearl-cmd-trigger:active {
-  transform: scale(0.96);
-  transition-duration: 75ms;
-}
-.pearl-cmd-trigger.is-compact {
-  padding: 0 8px;
-  gap: 5px;
-}
-.pearl-cmd-trigger > span {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.pearl-cmd-trigger:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  background: var(--surface);
-  color: var(--text);
-}
-.pearl-cmd-trigger kbd {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font: 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
-  padding: 2px 5px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  transition: transform 200ms var(--craft-spring), border-color 200ms ease, color 200ms ease;
-}
-.pearl-cmd-trigger:hover kbd {
-  transform: translateY(-0.5px);
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
-  color: var(--accent);
-}
 
 /* 9. Instant row focus-reveal actions & modal fade-in (no per-row transitions on large tables) */
 @media (hover: hover) and (pointer: fine) {
@@ -304,7 +214,7 @@
     opacity: .74;
   }
   :root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr:hover :is(.btn-ghost, .btn-icon, button[title]),
-  :root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr:focus-within :is(.btn-ghost, .btn-icon, button[title]) {
+:root[data-ui-theme='pearl'][data-palette] .pearl-main tbody tr:focus-within :is(.btn-ghost, .btn-icon, button[title]) {
     opacity: 1;
   }
 }
@@ -333,29 +243,19 @@ html[data-ui-theme='pearl'] :is(.modal-content, .select-dropdown) {
 
 @media (prefers-reduced-motion: reduce) {
   .pearl-route-ribbon,
-  .pearl-route-stage,
-  .oh-public-content,
-  .pearl-live-dot::after,
-  :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page']::before,
-  :root[data-ui-theme='pearl'][data-palette] .pearl-stagger > *,
-  .pearl-pop-check {
+.pearl-route-stage,
+.oh-public-content,
+.pearl-live-dot::after,
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page']::before,
+:root[data-ui-theme='pearl'][data-palette] .pearl-stagger > *,
+.pearl-pop-check {
     animation: none !important;
   }
-  :root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-icon, .pearl-cmd-trigger kbd) {
+  :root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-icon) {
     transition: none !important;
     transform: none !important;
   }
-  :root[data-ui-theme='pearl'][data-palette] :is(
-    [data-pearl-spotlight],
-    .platform-card,
-    .session-card,
-    .wallet-card,
-    .channel-card,
-    .pearl-monitor-card,
-    .pearl-subscription-card,
-    .monitor-overview-ribbon,
-    .stat-card
-  ):hover {
+  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card):hover {
     transform: none !important;
   }
 }
