@@ -109,7 +109,7 @@ const state = computed<ChartState>(() => {
         </div>
       </div>
 
-      <div class="ops-error-spread flex min-h-0 flex-1 flex-col justify-between pt-0.5">
+      <div class="ops-error-spread flex min-h-0 flex-1 flex-col pt-0.5">
         <UiLiveSpreadChart
           v-if="state === 'ready'"
           :points="spreadPoints"
@@ -160,7 +160,13 @@ const state = computed<ChartState>(() => {
 }
 .ops-error-spread :deep(.ui-spread-chart) {
   height: 100%;
-  justify-content: space-between;
+  justify-content: flex-start;
+}
+.ops-error-spread :deep(.ui-spread-stage) {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-height: 0;
 }
 .ops-error-spread :deep(.ui-spread-svg text) {
   font-size: 16px;

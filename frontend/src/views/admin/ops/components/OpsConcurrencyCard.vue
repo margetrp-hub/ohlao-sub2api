@@ -483,38 +483,40 @@ watch(
         <!-- 用户视图 -->
         <div
           v-else-if="displayDimension === 'user'"
-          class="custom-scrollbar max-h-[252px] min-h-0 flex-1 divide-y divide-[color-mix(in_srgb,var(--border)_58%,transparent)] overflow-y-auto pr-1"
+          class="relative min-h-[248px] flex-1"
         >
-          <div
-            v-for="row in (displayRows as UserRow[])"
-            :key="row.key"
-            class="ops-conc-row py-2.5 px-1.5 rounded-lg transition-colors"
-          >
-            <div class="mb-1.5 flex items-center justify-between gap-2">
-              <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                <span class="truncate text-[12px] font-medium text-[var(--text)]" :title="row.username || row.user_email">
-                  {{ row.username || row.user_email }}
-                </span>
-                <span v-if="row.username" class="shrink-0 truncate text-[10.5px] text-[var(--muted)]" :title="row.user_email">
-                  {{ row.user_email }}
+          <div class="custom-scrollbar absolute inset-0 divide-y divide-[color-mix(in_srgb,var(--border)_58%,transparent)] overflow-y-auto pr-1">
+            <div
+              v-for="row in (displayRows as UserRow[])"
+              :key="row.key"
+              class="ops-conc-row py-2.5 px-1.5 rounded-lg transition-colors"
+            >
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <div class="flex min-w-0 flex-1 items-center gap-1.5">
+                  <span class="truncate text-[12px] font-medium text-[var(--text)]" :title="row.username || row.user_email">
+                    {{ row.username || row.user_email }}
+                  </span>
+                  <span v-if="row.username" class="shrink-0 truncate text-[10.5px] text-[var(--muted)]" :title="row.user_email">
+                    {{ row.user_email }}
+                  </span>
+                </div>
+                <div class="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
+                  <span class="text-[var(--text)]">{{ row.current_in_use }}/{{ row.max_capacity }}</span>
+                  <span class="w-8 text-right font-medium" :style="getLoadTextStyle(row.load_percentage)">
+                    {{ Math.round(row.load_percentage) }}%
+                  </span>
+                </div>
+              </div>
+
+              <div class="h-[3px] w-full overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--border)_85%,transparent)]">
+                <div class="h-full rounded-full transition-[width,background-color] duration-300" :style="getLoadBarStyle(row.load_percentage)" />
+              </div>
+
+              <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
+                <span class="rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]">
+                  {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
                 </span>
               </div>
-              <div class="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
-                <span class="text-[var(--text)]">{{ row.current_in_use }}/{{ row.max_capacity }}</span>
-                <span class="w-8 text-right font-medium" :style="getLoadTextStyle(row.load_percentage)">
-                  {{ Math.round(row.load_percentage) }}%
-                </span>
-              </div>
-            </div>
-
-            <div class="h-[3px] w-full overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--border)_85%,transparent)]">
-              <div class="h-full rounded-full transition-[width,background-color] duration-300" :style="getLoadBarStyle(row.load_percentage)" />
-            </div>
-
-            <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
-              <span class="rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]">
-                {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-              </span>
             </div>
           </div>
         </div>
@@ -522,74 +524,76 @@ watch(
         <!-- 汇总视图（平台/分组） -->
         <div
           v-else-if="displayDimension === 'platform' || displayDimension === 'group'"
-          class="custom-scrollbar max-h-[420px] min-h-0 flex-1 divide-y divide-[color-mix(in_srgb,var(--border)_58%,transparent)] overflow-y-auto pr-1"
+          class="relative min-h-[248px] flex-1"
         >
-          <div
-            v-for="row in (displayRows as SummaryRow[])"
-            :key="row.key"
-            class="ops-conc-row py-1.5 px-1.5 rounded-lg transition-colors"
-          >
-            <div class="mb-1 flex items-center justify-between gap-2">
-              <div class="flex min-w-0 items-center gap-1.5">
-                <span class="truncate text-[12px] font-medium tracking-[0.01em] text-[var(--text)]" :title="row.name">
-                  {{ row.name }}
-                </span>
-                <span v-if="displayDimension === 'group' && row.platform" class="text-[10px] uppercase text-[var(--muted)]">
-                  {{ row.platform }}
-                </span>
-              </div>
-              <div class="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
-                <span class="text-[var(--text)]">{{ row.used_concurrency }}/{{ row.total_concurrency }}</span>
-                <span class="w-8 text-right font-medium" :style="getLoadTextStyle(row.concurrency_percentage)">
-                  {{ row.concurrency_percentage }}%
-                </span>
-              </div>
-            </div>
-
-            <!-- 发丝负载轨 -->
-            <div class="mb-1 h-[3.5px] w-full overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_10%,transparent)]">
-              <div
-                class="h-full rounded-full transition-[width,background-color] duration-300"
-                :style="getLoadBarStyle(row.concurrency_percentage)"
-              />
-            </div>
-
-            <!-- 账号与状态元数据 -->
-            <div class="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-[10.5px] text-[var(--muted)]">
-              <div class="flex items-center gap-1.5 font-mono tabular-nums">
-                <svg class="h-3 w-3 shrink-0 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="1.75"
-                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
-                </svg>
-                <span>
-                  <span class="font-medium" :style="getAvailabilityToneStyle(row.availability_percentage)">{{ row.available_accounts }}</span>/{{ row.total_accounts }}
-                </span>
-                <span class="opacity-80">{{ row.availability_percentage }}%</span>
+          <div class="custom-scrollbar absolute inset-0 divide-y divide-[color-mix(in_srgb,var(--border)_58%,transparent)] overflow-y-auto pr-1">
+            <div
+              v-for="row in (displayRows as SummaryRow[])"
+              :key="row.key"
+              class="ops-conc-row py-1.5 px-1.5 rounded-lg transition-colors"
+            >
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center gap-1.5">
+                  <span class="truncate text-[12px] font-medium tracking-[0.01em] text-[var(--text)]" :title="row.name">
+                    {{ row.name }}
+                  </span>
+                  <span v-if="displayDimension === 'group' && row.platform" class="text-[10px] uppercase text-[var(--muted)]">
+                    {{ row.platform }}
+                  </span>
+                </div>
+                <div class="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
+                  <span class="text-[var(--text)]">{{ row.used_concurrency }}/{{ row.total_concurrency }}</span>
+                  <span class="w-8 text-right font-medium" :style="getLoadTextStyle(row.concurrency_percentage)">
+                    {{ row.concurrency_percentage }}%
+                  </span>
+                </div>
               </div>
 
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span
-                  v-if="row.rate_limited_accounts > 0"
-                  class="rounded-full border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]"
-                >
-                  {{ t('admin.ops.concurrency.rateLimited', { count: row.rate_limited_accounts }) }}
-                </span>
-                <span
-                  v-if="row.error_accounts > 0"
-                  class="rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
-                >
-                  {{ t('admin.ops.concurrency.errorAccounts', { count: row.error_accounts }) }}
-                </span>
-                <span
-                  v-if="row.waiting_in_queue > 0"
-                  class="rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]"
-                >
-                  {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-                </span>
+              <!-- 发丝负载轨 -->
+              <div class="mb-1 h-[3.5px] w-full overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_10%,transparent)]">
+                <div
+                  class="h-full rounded-full transition-[width,background-color] duration-300"
+                  :style="getLoadBarStyle(row.concurrency_percentage)"
+                />
+              </div>
+
+              <!-- 账号与状态元数据 -->
+              <div class="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-[10.5px] text-[var(--muted)]">
+                <div class="flex items-center gap-1.5 font-mono tabular-nums">
+                  <svg class="h-3 w-3 shrink-0 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="1.75"
+                      d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+                    />
+                  </svg>
+                  <span>
+                    <span class="font-medium" :style="getAvailabilityToneStyle(row.availability_percentage)">{{ row.available_accounts }}</span>/{{ row.total_accounts }}
+                  </span>
+                  <span class="opacity-80">{{ row.availability_percentage }}%</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span
+                    v-if="row.rate_limited_accounts > 0"
+                    class="rounded-full border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]"
+                  >
+                    {{ t('admin.ops.concurrency.rateLimited', { count: row.rate_limited_accounts }) }}
+                  </span>
+                  <span
+                    v-if="row.error_accounts > 0"
+                    class="rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
+                  >
+                    {{ t('admin.ops.concurrency.errorAccounts', { count: row.error_accounts }) }}
+                  </span>
+                  <span
+                    v-if="row.waiting_in_queue > 0"
+                    class="rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]"
+                  >
+                    {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -598,67 +602,69 @@ watch(
         <!-- 账号详细视图 -->
         <div
           v-else
-          class="custom-scrollbar max-h-[252px] min-h-0 flex-1 divide-y divide-[color-mix(in_srgb,var(--border)_58%,transparent)] overflow-y-auto pr-1"
+          class="relative min-h-[248px] flex-1"
         >
-          <div
-            v-for="row in (displayRows as AccountRow[])"
-            :key="row.key"
-            class="ops-conc-row py-2.5 px-1.5 rounded-lg transition-colors"
-          >
-            <div class="mb-1.5 flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <div class="truncate text-[12px] font-medium text-[var(--text)]" :title="row.name">
-                  {{ row.name }}
+          <div class="custom-scrollbar absolute inset-0 divide-y divide-[color-mix(in_srgb,var(--border)_58%,transparent)] overflow-y-auto pr-1">
+            <div
+              v-for="row in (displayRows as AccountRow[])"
+              :key="row.key"
+              class="ops-conc-row py-2.5 px-1.5 rounded-lg transition-colors"
+            >
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-[12px] font-medium text-[var(--text)]" :title="row.name">
+                    {{ row.name }}
+                  </div>
+                  <div class="mt-0.5 text-[10px] text-[var(--muted)]">
+                    {{ row.group_name }}
+                  </div>
                 </div>
-                <div class="mt-0.5 text-[10px] text-[var(--muted)]">
-                  {{ row.group_name }}
+                <div class="flex shrink-0 items-center gap-2">
+                  <span class="font-mono text-[11px] font-medium tabular-nums text-[var(--text)]">
+                    {{ row.current_in_use }}/{{ row.max_capacity }}
+                  </span>
+                  <span
+                    v-if="row.is_available"
+                    class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--success)_30%,transparent)] bg-[color-mix(in_srgb,var(--success)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--success)]"
+                  >
+                    {{ t('admin.ops.accountAvailability.available') }}
+                  </span>
+                  <span
+                    v-else-if="row.is_rate_limited"
+                    class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]"
+                  >
+                    {{ formatDuration(row.rate_limit_remaining_sec || 0) }}
+                  </span>
+                  <span
+                    v-else-if="row.is_overloaded"
+                    class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
+                  >
+                    {{ formatDuration(row.overload_remaining_sec || 0) }}
+                  </span>
+                  <span
+                    v-else-if="row.has_error"
+                    class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
+                  >
+                    {{ t('admin.ops.accountAvailability.accountError') }}
+                  </span>
+                  <span
+                    v-else
+                    class="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted)]"
+                  >
+                    {{ t('admin.ops.accountAvailability.unavailable') }}
+                  </span>
                 </div>
               </div>
-              <div class="flex shrink-0 items-center gap-2">
-                <span class="font-mono text-[11px] font-medium tabular-nums text-[var(--text)]">
-                  {{ row.current_in_use }}/{{ row.max_capacity }}
-                </span>
-                <span
-                  v-if="row.is_available"
-                  class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--success)_30%,transparent)] bg-[color-mix(in_srgb,var(--success)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--success)]"
-                >
-                  {{ t('admin.ops.accountAvailability.available') }}
-                </span>
-                <span
-                  v-else-if="row.is_rate_limited"
-                  class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]"
-                >
-                  {{ formatDuration(row.rate_limit_remaining_sec || 0) }}
-                </span>
-                <span
-                  v-else-if="row.is_overloaded"
-                  class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
-                >
-                  {{ formatDuration(row.overload_remaining_sec || 0) }}
-                </span>
-                <span
-                  v-else-if="row.has_error"
-                  class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
-                >
-                  {{ t('admin.ops.accountAvailability.accountError') }}
-                </span>
-                <span
-                  v-else
-                  class="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted)]"
-                >
-                  {{ t('admin.ops.accountAvailability.unavailable') }}
+
+              <div class="h-[3px] w-full overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--border)_85%,transparent)]">
+                <div class="h-full rounded-full transition-[width,background-color] duration-300" :style="getLoadBarStyle(row.load_percentage)" />
+              </div>
+
+              <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
+                <span class="rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]">
+                  {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
                 </span>
               </div>
-            </div>
-
-            <div class="h-[3px] w-full overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--border)_85%,transparent)]">
-              <div class="h-full rounded-full transition-[width,background-color] duration-300" :style="getLoadBarStyle(row.load_percentage)" />
-            </div>
-
-            <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
-              <span class="rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]">
-                {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-              </span>
             </div>
           </div>
         </div>

@@ -2,6 +2,18 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.10] - 2026-12-25
+
+### 运维监控面板布局修复
+- **消除运维监控信号卡片中部大块空白断层**：将 `OpsConcurrencyCard` 三个标签页列表容器（用户 / 平台分组 / 账号）改为自适应剩余高度的内部滚动容器（`flex-1` + `absolute inset-0 overflow-y-auto`），避免平台数增长（如接入 MiniMax 后增至 8 项）撑高整行并拖出右侧图表空白；同步移除 `OpsSwitchRateTrendChart` 与 `OpsErrorTrendChart` 的 `justify-between` 拉伸分布，优化 `OpsThroughputTrendChart` 与图例间距，在 `1920px` 至 `390px` 全视口保持卡片齐高与零横向溢出。
+
+### 彻底移除 `chart.js` / `vue-chartjs` 与全仓冗余清理
+- **全站图表统一收口至 OHLao Craft UI（移除 `175.9 kB` `vendor-chart` chunk）**：将 `AccountStatsModal` 折线趋势图迁移至 `UiTrendChart`，将 `ModelDistributionChart` 与 `EndpointDistributionChart` 环形分布图迁移至 `UiKineticRing`；同步删除 `frontend/src/ui/pearl/lib/chartCraft.ts`（306 行）、`vite.config.ts` 中 `vendor-chart` 分包规则、死测试 mock，并卸载 `chart.js` 与 `vue-chartjs` 依赖。
+- **Pearl CSS 与内嵌应用死代码清理**：清理 9 份 Pearl CSS 样式表中约 760 行无引用死规则与 `usePearlCraftEffects.ts` 失效选择器，删除 `apps/studio` 2 份已失效残留文件（`translations.js` 与 `studioAdmin.jsx`，共 365 行），全仓净减约 1,200 行冗余代码。
+
+### 设计系统同步（已合入主干）
+- **同步 OHLao Craft UI `v1.37.0` – `v1.37.1`**：接入 6 项新版质感控件，清理剩余 CSS `cubic-bezier` 字面量，并折叠 1,844 处浅/深色灰阶 Token 对。
+
 ## [v0.2.32-OL.1.9] - 2026-12-25
 
 ### 设计库 v1.36.1 微交互与硬件级触感控件全面接入

@@ -13,13 +13,6 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
-vi.mock('vue-chartjs', () => ({
-  Line: {
-    props: ['data', 'options'],
-    template: '<div class="line-chart" />',
-  },
-}))
-
 describe('OpsThroughputTrendChart', () => {
   it('allows the header controls to wrap on narrow screens', () => {
     const wrapper = mount(OpsThroughputTrendChart, {

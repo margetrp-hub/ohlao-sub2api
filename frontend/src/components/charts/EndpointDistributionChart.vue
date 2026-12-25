@@ -63,19 +63,16 @@
         <span class="pearl-breath-rings" aria-hidden="true"><span class="pearl-breath-dot" /></span>
       </div>
     </div>
-    <div v-else-if="displayEndpointStats.length > 0 && chartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <div class="pearl-fine-ring-wrap mx-auto h-48 w-48 shrink-0">
-        <svg class="pearl-ring-orbit" viewBox="0 0 200 200" aria-hidden="true">
-          <circle cx="100" cy="100" r="95" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="2 7" />
-          <circle cx="100" cy="5" r="2.2" fill="var(--accent)" opacity="0.7" />
-          <circle cx="100" cy="100" r="64" fill="none" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" stroke-dasharray="3 4" />
-        </svg>
-        <Doughnut :data="chartData" :options="doughnutOptions" />
-        <div class="pearl-ring-center" aria-hidden="true">
-          <span>{{ hoveredEndpointStat ? hoveredEndpointStat.endpoint : (title || t('usage.endpoint')) }}</span>
-          <strong>{{ hoveredEndpointStat ? (metric === 'actual_cost' ? `$${formatCost(hoveredEndpointStat.actual_cost)}` : formatTokens(hoveredEndpointStat.total_tokens)) : formatTokens(displayEndpointStats.reduce((s, item) => s + item.total_tokens, 0)) }}</strong>
-          <small>{{ hoveredEndpointStat && endpointTotalMetric > 0 ? `${(((metric === 'actual_cost' ? hoveredEndpointStat.actual_cost : hoveredEndpointStat.total_tokens) / endpointTotalMetric) * 100).toFixed(1)}%` : `${displayEndpointStats.length}` }}</small>
-        </div>
+    <div v-else-if="displayEndpointStats.length > 0 && endpointRingSlices.length > 0" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+      <div class="dist-ring-only mx-auto h-44 w-44 shrink-0">
+        <UiKineticRing
+          :slices="endpointRingSlices"
+          :center-label="endpointCenterLabel"
+          :center-value="endpointCenterValue"
+          :center-sub="endpointCenterSub"
+          :format-value="formatEndpointMetric"
+          feel="fluid"
+        />
       </div>
       <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
         <table class="w-full text-xs">
@@ -93,13 +90,11 @@
               <tr
                 class="border-t border-ui-border transition-colors"
                 :class="enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
-                @mouseenter="hoveredEndpointIdx = idx"
-                @mouseleave="hoveredEndpointIdx = null"
                 @click="enableBreakdown && toggleBreakdown(item.endpoint)"
               >
                 <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-primary-600 hover:opacity-80 dark:text-primary-400' : 'text-ui-text'" :title="item.endpoint">
                   <span class="inline-flex items-center gap-1.5">
-                    <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ backgroundColor: chartColors[idx % chartColors.length] }" aria-hidden="true" />
+                    <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ backgroundColor: getRowSwatch(idx) }" aria-hidden="true" />
                     <svg v-if="enableBreakdown && expandedKey === item.endpoint" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" d="M9 5l7 7-7 7"/></svg>
                     {{ item.endpoint }}
@@ -140,15 +135,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
-import { Doughnut } from 'vue-chartjs'
+import { UiKineticRing } from '@ai-design-system/ui/core'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { EndpointStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
-import { createFineDoughnutDataset, createFineDoughnutOptions, getPearlChartPalette } from '@/ui/pearl/lib/chartCraft'
 
-ChartJS.register(ArcElement, Tooltip, Legend)
+const DISTRIBUTION_TONES = ['accent', 'teal', 'slate', 'amber', 'danger'] as const
+const DISTRIBUTION_SWATCH_VARS: Record<(typeof DISTRIBUTION_TONES)[number] | 'muted', string> = {
+  accent: 'var(--ui-accent, var(--accent))',
+  teal: 'var(--ui-success, var(--success))',
+  slate: 'var(--ui-info, #64748b)',
+  amber: 'var(--ui-warning, var(--warning))',
+  danger: 'var(--ui-danger, var(--danger))',
+  muted: 'var(--ui-muted, var(--muted))',
+}
 
 const { t } = useI18n()
 
@@ -219,8 +220,10 @@ const toggleBreakdown = async (endpoint: string) => {
   }
 }
 
-const chartColors = computed(() => getPearlChartPalette())
-const hoveredEndpointIdx = ref<number | null>(null)
+function getRowSwatch(index: number): string {
+  const tone = index < DISTRIBUTION_TONES.length ? DISTRIBUTION_TONES[index] : 'muted'
+  return DISTRIBUTION_SWATCH_VARS[tone]
+}
 
 const displayEndpointStats = computed(() => {
   const sourceStats = props.source === 'upstream'
@@ -238,38 +241,27 @@ const endpointTotalMetric = computed(() =>
   displayEndpointStats.value.reduce((sum, item) => sum + (props.metric === 'actual_cost' ? item.actual_cost : item.total_tokens), 0)
 )
 
-const hoveredEndpointStat = computed(() =>
-  hoveredEndpointIdx.value !== null ? displayEndpointStats.value[hoveredEndpointIdx.value] ?? null : null
+const endpointRingSlices = computed(() =>
+  displayEndpointStats.value.map((item, idx) => ({
+    id: `endpoint-${item.endpoint}`,
+    label: item.endpoint,
+    value: props.metric === 'actual_cost' ? item.actual_cost : item.total_tokens,
+    tone: idx < DISTRIBUTION_TONES.length ? DISTRIBUTION_TONES[idx] : ('muted' as const),
+  }))
 )
 
-const chartData = computed(() => {
-  if (!displayEndpointStats.value?.length) return null
-
-  return {
-    labels: displayEndpointStats.value.map((item) => item.endpoint),
-    datasets: [
-      createFineDoughnutDataset(
-        displayEndpointStats.value.map((item) => props.metric === 'actual_cost' ? item.actual_cost : item.total_tokens),
-        displayEndpointStats.value.map((_, i) => chartColors.value[i % chartColors.value.length])
-      )
-    ]
-  }
+const endpointCenterLabel = computed(() => displayEndpointStats.value[0]?.endpoint || props.title || t('usage.endpoint'))
+const endpointCenterValue = computed(() =>
+  props.metric === 'actual_cost' ? `$${formatCost(endpointTotalMetric.value)}` : formatTokens(endpointTotalMetric.value)
+)
+const endpointCenterSub = computed(() => {
+  const top = displayEndpointStats.value[0]
+  if (!top || endpointTotalMetric.value <= 0) return `${displayEndpointStats.value.length}`
+  const topVal = props.metric === 'actual_cost' ? top.actual_cost : top.total_tokens
+  return `${((topVal / endpointTotalMetric.value) * 100).toFixed(1)}%`
 })
-
-const doughnutOptions = computed(() =>
-  createFineDoughnutOptions({
-    onHoverIndex: (idx) => { hoveredEndpointIdx.value = idx },
-    formatTooltipLabel: (context: any) => {
-      const value = context.raw as number
-      const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-      const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-      const formattedValue = props.metric === 'actual_cost'
-        ? `$${formatCost(value)}`
-        : formatTokens(value)
-      return `${context.label}: ${formattedValue} (${percentage}%)`
-    }
-  })
-)
+const formatEndpointMetric = (value: number) =>
+  props.metric === 'actual_cost' ? `$${formatCost(value)}` : formatTokens(value)
 
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
@@ -297,3 +289,16 @@ const formatCost = (value: number): string => {
   return value.toFixed(4)
 }
 </script>
+
+<style scoped>
+.dist-ring-only :deep(.ui-kring) {
+  justify-content: center;
+}
+.dist-ring-only :deep(.ui-kring-visual) {
+  width: 176px;
+  height: 176px;
+}
+.dist-ring-only :deep(.ui-kring-legend) {
+  display: none;
+}
+</style>

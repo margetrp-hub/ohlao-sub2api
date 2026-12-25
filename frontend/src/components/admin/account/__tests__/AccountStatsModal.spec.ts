@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
 import AccountStatsModal from '../AccountStatsModal.vue'
 import type { Account, AccountUsageStatsResponse } from '@/types'
 
@@ -12,13 +13,6 @@ vi.mock('@/api/admin', () => ({
     accounts: {
       getStats
     }
-  }
-}))
-
-vi.mock('vue-chartjs', () => ({
-  Line: {
-    props: ['data', 'options'],
-    template: '<div class="chart-data">{{ JSON.stringify(data) }}</div>'
   }
 }))
 
@@ -91,13 +85,11 @@ describe('AccountStatsModal upstream errors', () => {
     getStats.mockResolvedValue(makeStats(true))
     const wrapper = await mountModal()
 
-    const chartData = JSON.parse(wrapper.get('.chart-data').text()) as {
-      datasets: Array<{ label: string; data: number[]; yAxisID: string }>
-    }
-    const errorDataset = chartData.datasets.find((d) => d.label === 'admin.accounts.stats.upstreamErrors')
-    expect(errorDataset).toBeDefined()
-    expect(errorDataset!.data).toEqual([0, 4, 2])
-    expect(errorDataset!.yAxisID).toBe('y1')
+    const series = wrapper.findComponent(UiTrendChart).props('series') as TrendSeries[]
+    const errorSeries = series.find((d) => d.label === 'admin.accounts.stats.upstreamErrors')
+    expect(errorSeries).toBeDefined()
+    expect(errorSeries!.data).toEqual([0, 4, 2])
+    expect(errorSeries!.yAxis).toBe('right')
 
     expect(wrapper.get('[data-testid="today-upstream-errors"]').text()).toContain('2')
     expect(wrapper.get('[data-testid="total-upstream-errors"]').text()).toContain('6')
@@ -107,10 +99,8 @@ describe('AccountStatsModal upstream errors', () => {
     getStats.mockResolvedValue(makeStats(false))
     const wrapper = await mountModal()
 
-    const chartData = JSON.parse(wrapper.get('.chart-data').text()) as {
-      datasets: Array<{ label: string }>
-    }
-    expect(chartData.datasets.map((d) => d.label)).not.toContain('admin.accounts.stats.upstreamErrors')
+    const series = wrapper.findComponent(UiTrendChart).props('series') as TrendSeries[]
+    expect(series.map((d) => d.label)).not.toContain('admin.accounts.stats.upstreamErrors')
     expect(wrapper.find('[data-testid="today-upstream-errors"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="total-upstream-errors"]').exists()).toBe(false)
   })

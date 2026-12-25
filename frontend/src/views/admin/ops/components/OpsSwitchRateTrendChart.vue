@@ -76,7 +76,7 @@ const state = computed<ChartState>(() => {
         </span>
       </div>
 
-      <div class="ops-switch-spread flex min-h-0 flex-1 flex-col justify-between pt-0.5">
+      <div class="ops-switch-spread flex min-h-0 flex-1 flex-col pt-0.5">
         <UiLiveSpreadChart
           v-if="state === 'ready'"
           :points="spreadPoints"
@@ -86,7 +86,7 @@ const state = computed<ChartState>(() => {
           :summary-tag="`${t('admin.ops.peak')} ${peakRate.toFixed(2)}`"
           :format-value="(v) => v.toFixed(3)"
           :format-axis="(v) => v.toFixed(2)"
-          :height="380"
+          :height="400"
           feel="fluid"
         />
         <div v-else class="flex h-full items-center justify-center">
@@ -126,7 +126,13 @@ const state = computed<ChartState>(() => {
 }
 .ops-switch-spread :deep(.ui-spread-chart) {
   height: 100%;
-  justify-content: space-between;
+  justify-content: flex-start;
+}
+.ops-switch-spread :deep(.ui-spread-stage) {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-height: 0;
 }
 .ops-switch-spread :deep(.ui-spread-svg text) {
   font-size: 16px;

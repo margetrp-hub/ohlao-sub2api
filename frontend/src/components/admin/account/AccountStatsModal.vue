@@ -427,11 +427,18 @@
           <h3 class="mb-4 text-sm font-semibold text-ui-text">
             {{ t('admin.accounts.stats.usageTrend') }}
           </h3>
-          <div class="h-64">
-            <Line v-if="trendChartData" :data="trendChartData" :options="lineChartOptions" />
+          <div class="account-stats-trend-stage">
+            <UiTrendChart
+              v-if="trendSeries.length > 0"
+              :labels="trendLabels"
+              :series="trendSeries"
+              :height="220"
+              curve="smooth"
+              :aria-label="t('admin.accounts.stats.usageTrend')"
+            />
             <div
               v-else
-              class="flex h-full items-center justify-center text-sm text-ui-muted"
+              class="flex h-64 items-center justify-center text-sm text-ui-muted"
             >
               {{ t('admin.dashboard.noDataAvailable') }}
             </div>
@@ -480,18 +487,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-} from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
@@ -499,17 +495,6 @@ import EndpointDistributionChart from '@/components/charts/EndpointDistributionC
 import Icon from '@/components/icons/Icon.vue'
 import { adminAPI } from '@/api/admin'
 import type { Account, AccountUsageStatsResponse } from '@/types'
-
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-)
 
 const { t } = useI18n()
 
@@ -525,169 +510,53 @@ const emit = defineEmits<{
 const loading = ref(false)
 const stats = ref<AccountUsageStatsResponse | null>(null)
 
-// Dark mode detection
-const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
-})
+const trendLabels = computed(() => stats.value?.history?.map((h) => h.label) ?? [])
 
-// Chart colors
-const chartColors = computed(() => ({
-  text: isDarkMode.value ? '#e5e7eb' : '#374151',
-  grid: isDarkMode.value ? '#374151' : '#e5e7eb'
-}))
-
-// Line chart data
-const trendChartData = computed(() => {
-  if (!stats.value?.history?.length) return null
+const trendSeries = computed<TrendSeries[]>(() => {
+  if (!stats.value?.history?.length) return []
 
   // 运维监控关闭时后端不下发 upstream_errors，此时不画这条线。
   const hasUpstreamErrors = stats.value.summary.total_upstream_errors != null
-  const upstreamErrorDatasets = hasUpstreamErrors
-    ? [
-        {
-          label: t('admin.accounts.stats.upstreamErrors'),
-          data: stats.value.history.map((h) => h.upstream_errors ?? 0),
-          borderColor: '#ef4444',
-          backgroundColor: 'rgba(239, 68, 68, 0.1)',
-          fill: false,
-          tension: 0.3,
-          yAxisID: 'y1'
-        }
-      ]
-    : []
+  const series: TrendSeries[] = [
+    {
+      id: 'account-billed',
+      label: `${t('usage.accountBilled')} (USD)`,
+      data: stats.value.history.map((h) => Number(h.actual_cost ?? 0)),
+      tone: 'accent',
+      area: true,
+      yAxis: 'left',
+      unit: 'USD',
+    },
+    {
+      id: 'user-billed',
+      label: `${t('usage.userBilled')} (USD)`,
+      data: stats.value.history.map((h) => Number(h.user_cost ?? 0)),
+      tone: 'teal',
+      dashed: true,
+      yAxis: 'left',
+      unit: 'USD',
+    },
+    {
+      id: 'requests',
+      label: t('admin.accounts.stats.requests'),
+      data: stats.value.history.map((h) => Number(h.requests ?? 0)),
+      tone: 'amber',
+      yAxis: 'right',
+    },
+  ]
 
-  return {
-    labels: stats.value.history.map((h) => h.label),
-    datasets: [
-      {
-        label: t('usage.accountBilled') + ' (USD)',
-        data: stats.value.history.map((h) => h.actual_cost),
-        borderColor: '#3b82f6',
-        backgroundColor: 'rgba(59, 130, 246, 0.1)',
-        fill: true,
-        tension: 0.3,
-        yAxisID: 'y'
-      },
-      {
-        label: t('usage.userBilled') + ' (USD)',
-        data: stats.value.history.map((h) => h.user_cost),
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.08)',
-        fill: false,
-        tension: 0.3,
-        borderDash: [5, 5],
-        yAxisID: 'y'
-      },
-      {
-        label: t('admin.accounts.stats.requests'),
-        data: stats.value.history.map((h) => h.requests),
-        borderColor: '#f97316',
-        backgroundColor: 'rgba(249, 115, 22, 0.1)',
-        fill: false,
-        tension: 0.3,
-        yAxisID: 'y1'
-      },
-      ...upstreamErrorDatasets
-    ]
+  if (hasUpstreamErrors) {
+    series.push({
+      id: 'upstream-errors',
+      label: t('admin.accounts.stats.upstreamErrors'),
+      data: stats.value.history.map((h) => Number(h.upstream_errors ?? 0)),
+      tone: 'danger',
+      yAxis: 'right',
+    })
   }
+
+  return series
 })
-
-// Line chart options with dual Y-axis
-const lineChartOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
-  plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
-    },
-    tooltip: {
-      callbacks: {
-        label: (context: any) => {
-          const label = context.dataset.label || ''
-          const value = context.raw
-          if (label.includes('USD')) {
-            return `${label}: $${formatCost(value)}`
-          }
-          return `${label}: ${formatNumber(value)}`
-        }
-      }
-    }
-  },
-  scales: {
-    x: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        },
-        maxRotation: 45,
-        minRotation: 0
-      }
-    },
-    y: {
-      type: 'linear' as const,
-      display: true,
-      position: 'left' as const,
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: '#3b82f6',
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => '$' + formatCost(Number(value))
-      },
-      title: {
-        display: true,
-        text: t('usage.accountBilled') + ' (USD)',
-        color: '#3b82f6',
-        font: {
-          size: 11
-        }
-      }
-    },
-    y1: {
-      type: 'linear' as const,
-      display: true,
-      position: 'right' as const,
-      grid: {
-        drawOnChartArea: false
-      },
-      ticks: {
-        color: '#f97316',
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatNumber(Number(value))
-      },
-      title: {
-        display: true,
-        text: t('admin.accounts.stats.requests'),
-        color: '#f97316',
-        font: {
-          size: 11
-        }
-      }
-    }
-  }
-}))
 
 // Load stats when modal opens
 watch(

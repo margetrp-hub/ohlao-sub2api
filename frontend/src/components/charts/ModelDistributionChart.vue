@@ -84,21 +84,18 @@
       </div>
     </div>
     <div
-      v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
+      v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && modelRingSlices.length > 0"
       class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6"
     >
-      <div class="pearl-fine-ring-wrap mx-auto h-48 w-48 shrink-0">
-        <svg class="pearl-ring-orbit" viewBox="0 0 200 200" aria-hidden="true">
-          <circle cx="100" cy="100" r="95" fill="none" stroke="currentColor" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="2 7" />
-          <circle cx="100" cy="5" r="2.2" fill="var(--accent)" opacity="0.7" />
-          <circle cx="100" cy="100" r="64" fill="none" stroke="currentColor" stroke-opacity="0.09" stroke-width="1" stroke-dasharray="3 4" />
-        </svg>
-        <Doughnut :data="chartData" :options="doughnutOptions" />
-        <div class="pearl-ring-center" aria-hidden="true">
-          <span>{{ hoveredModelStat ? hoveredModelStat.model : t('admin.dashboard.model') }}</span>
-          <strong>{{ hoveredModelStat ? (metric === 'actual_cost' ? `$${formatCost(hoveredModelStat.actual_cost)}` : formatTokens(hoveredModelStat.total_tokens)) : formatTokens(displayModelStats.reduce((s, m) => s + toFiniteNumber(m.total_tokens), 0)) }}</strong>
-          <small>{{ hoveredModelStat && modelTotalMetric > 0 ? `${((toFiniteNumber(metric === 'actual_cost' ? hoveredModelStat.actual_cost : hoveredModelStat.total_tokens) / modelTotalMetric) * 100).toFixed(1)}%` : `${displayModelStats.length}` }}</small>
-        </div>
+      <div class="dist-ring-only mx-auto h-44 w-44 shrink-0">
+        <UiKineticRing
+          :slices="modelRingSlices"
+          :center-label="modelCenterLabel"
+          :center-value="modelCenterValue"
+          :center-sub="modelCenterSub"
+          :format-value="formatModelMetric"
+          feel="fluid"
+        />
       </div>
       <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
         <table class="w-full text-xs">
@@ -117,8 +114,6 @@
               <tr
                 class="border-t border-ui-border transition-colors"
                 :class="enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
-                @mouseenter="hoveredModelIdx = idx"
-                @mouseleave="hoveredModelIdx = null"
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
                 <td
@@ -127,7 +122,7 @@
                   :title="model.model"
                 >
                   <span class="inline-flex items-center gap-1.5">
-                    <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ backgroundColor: chartColors[idx % chartColors.length] }" aria-hidden="true" />
+                    <span class="h-1.5 w-1.5 shrink-0 rounded-full" :style="{ backgroundColor: getRowSwatch(idx) }" aria-hidden="true" />
                     <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" d="M9 5l7 7-7 7"/></svg>
                     {{ model.model }}
@@ -181,9 +176,16 @@
     >
       {{ t('admin.dashboard.failedToLoad') }}
     </div>
-    <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <div class="h-48 w-48 shrink-0">
-        <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
+    <div v-else-if="rankingDisplayItems.length > 0 && rankingRingSlices.length > 0" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+      <div class="dist-ring-only mx-auto h-44 w-44 shrink-0">
+        <UiKineticRing
+          :slices="rankingRingSlices"
+          :center-label="rankingCenterLabel"
+          :center-value="rankingCenterValue"
+          :center-sub="rankingCenterSub"
+          :format-value="formatRankingMetric"
+          feel="fluid"
+        />
       </div>
       <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
         <table class="w-full text-xs">
@@ -244,16 +246,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
-import { Doughnut } from 'vue-chartjs'
+import { UiKineticRing } from '@ai-design-system/ui/core'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 
-import { createFineDoughnutDataset, createFineDoughnutOptions, getPearlChartPalette } from '@/ui/pearl/lib/chartCraft'
-
-ChartJS.register(ArcElement, Tooltip, Legend)
+const DISTRIBUTION_TONES = ['accent', 'teal', 'slate', 'amber', 'danger'] as const
+const DISTRIBUTION_SWATCH_VARS: Record<(typeof DISTRIBUTION_TONES)[number] | 'muted', string> = {
+  accent: 'var(--ui-accent, var(--accent))',
+  teal: 'var(--ui-success, var(--success))',
+  slate: 'var(--ui-info, #64748b)',
+  amber: 'var(--ui-warning, var(--warning))',
+  danger: 'var(--ui-danger, var(--danger))',
+  muted: 'var(--ui-muted, var(--muted))',
+}
 
 const { t } = useI18n()
 
@@ -343,8 +350,10 @@ const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
-const chartColors = computed(() => getPearlChartPalette())
-const hoveredModelIdx = ref<number | null>(null)
+function getRowSwatch(index: number, isOther = false): string {
+  const tone = isOther || index >= DISTRIBUTION_TONES.length ? 'muted' : DISTRIBUTION_TONES[index]
+  return DISTRIBUTION_SWATCH_VARS[tone]
+}
 
 const displayModelStats = computed(() => {
   const sourceStats = props.source === 'upstream'
@@ -362,42 +371,27 @@ const modelTotalMetric = computed(() =>
   displayModelStats.value.reduce((sum, m) => sum + toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens), 0)
 )
 
-const hoveredModelStat = computed(() =>
-  hoveredModelIdx.value !== null ? displayModelStats.value[hoveredModelIdx.value] ?? null : null
+const modelRingSlices = computed(() =>
+  displayModelStats.value.map((m, idx) => ({
+    id: `model-${m.model}`,
+    label: m.model,
+    value: toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens),
+    tone: idx < DISTRIBUTION_TONES.length ? DISTRIBUTION_TONES[idx] : ('muted' as const),
+  }))
 )
 
-const chartData = computed(() => {
-  if (!displayModelStats.value.length) return null
-
-  return {
-    labels: displayModelStats.value.map((m) => m.model),
-    datasets: [
-      createFineDoughnutDataset(
-        displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
-        displayModelStats.value.map((_, i) => chartColors.value[i % chartColors.value.length])
-      )
-    ]
-  }
+const modelCenterLabel = computed(() => displayModelStats.value[0]?.model || t('admin.dashboard.model'))
+const modelCenterValue = computed(() =>
+  props.metric === 'actual_cost' ? `$${formatCost(modelTotalMetric.value)}` : formatTokens(modelTotalMetric.value)
+)
+const modelCenterSub = computed(() => {
+  const top = displayModelStats.value[0]
+  if (!top || modelTotalMetric.value <= 0) return `${displayModelStats.value.length}`
+  const topVal = toFiniteNumber(props.metric === 'actual_cost' ? top.actual_cost : top.total_tokens)
+  return `${((topVal / modelTotalMetric.value) * 100).toFixed(1)}%`
 })
-
-const rankingChartData = computed(() => {
-  if (!props.rankingItems?.length) return null
-
-  const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
-  const data = props.rankingItems.map((item) => toFiniteNumber(item.actual_cost))
-  const backgroundColor = props.rankingItems.map((_, i) => chartColors.value[i % chartColors.value.length])
-
-  if (otherRankingItem.value) {
-    labels.push(t('admin.dashboard.spendingRankingOther'))
-    data.push(otherRankingItem.value.actual_cost)
-    backgroundColor.push('#94a3b8')
-  }
-
-  return {
-    labels,
-    datasets: [createFineDoughnutDataset(data, backgroundColor)]
-  }
-})
+const formatModelMetric = (value: number) =>
+  props.metric === 'actual_cost' ? `$${formatCost(value)}` : formatTokens(value)
 
 const otherRankingItem = computed<RankingDisplayItem | null>(() => {
   if (!props.rankingItems?.length) return null
@@ -430,31 +424,30 @@ const rankingDisplayItems = computed<RankingDisplayItem[]>(() => {
     : [...props.rankingItems]
 })
 
-const doughnutOptions = computed(() =>
-  createFineDoughnutOptions({
-    onHoverIndex: (idx) => { hoveredModelIdx.value = idx },
-    formatTooltipLabel: (context: any) => {
-      const value = context.raw as number
-      const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-      const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-      const formattedValue = props.metric === 'actual_cost'
-        ? `$${formatCost(value)}`
-        : formatTokens(value)
-      return `${context.label}: ${formattedValue} (${percentage}%)`
-    }
-  })
+const rankingRingSlices = computed(() =>
+  rankingDisplayItems.value.map((item, idx) => ({
+    id: item.isOther ? 'ranking-others' : `ranking-${item.user_id}-${idx}`,
+    label: item.isOther ? t('admin.dashboard.spendingRankingOther') : `#${idx + 1} ${getRankingUserLabel(item)}`,
+    value: toFiniteNumber(item.actual_cost),
+    tone: item.isOther
+      ? ('muted' as const)
+      : DISTRIBUTION_TONES[idx % DISTRIBUTION_TONES.length],
+  }))
 )
 
-const rankingDoughnutOptions = computed(() =>
-  createFineDoughnutOptions({
-    formatTooltipLabel: (context: any) => {
-      const value = context.raw as number
-      const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0)
-      const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0'
-      return `${context.label}: $${formatCost(value)} (${percentage}%)`
-    }
-  })
+const rankingTotalCost = computed(() =>
+  rankingRingSlices.value.reduce((sum, item) => sum + item.value, 0)
 )
+const rankingCenterLabel = computed(() =>
+  rankingDisplayItems.value[0] ? getRankingRowLabel(rankingDisplayItems.value[0]) : t('admin.dashboard.spendingRankingTitle')
+)
+const rankingCenterValue = computed(() => `$${formatCost(rankingTotalCost.value)}`)
+const rankingCenterSub = computed(() => {
+  const top = rankingRingSlices.value[0]
+  if (!top || rankingTotalCost.value <= 0) return ''
+  return `${((top.value / rankingTotalCost.value) * 100).toFixed(1)}%`
+})
+const formatRankingMetric = (value: number) => `$${formatCost(value)}`
 
 const formatTokens = (value: number): string => {
   if (value >= 1_000_000_000) {
@@ -499,3 +492,16 @@ const formatCost = (value: number | null | undefined): string => {
   return safeValue.toFixed(4)
 }
 </script>
+
+<style scoped>
+.dist-ring-only :deep(.ui-kring) {
+  justify-content: center;
+}
+.dist-ring-only :deep(.ui-kring-visual) {
+  width: 176px;
+  height: 176px;
+}
+.dist-ring-only :deep(.ui-kring-legend) {
+  display: none;
+}
+</style>

@@ -143,7 +143,7 @@ function downloadChart() {
             v-for="g in props.topGroups"
             :key="g.group_id"
             type="button"
-            class="ops-drill-chip inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text)] transition-all hover:border-[color-mix(in_srgb,var(--accent)_42%,var(--border))] hover:bg-[var(--surface)]"
+            class="ops-drill-chip inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_42%,var(--border))] hover:bg-[var(--surface)]"
             @click="emit('selectGroup', g.group_id)"
           >
             <span class="max-w-[130px] truncate">{{ g.group_name || `#${g.group_id}` }}</span>
@@ -156,7 +156,7 @@ function downloadChart() {
             v-for="p in props.byPlatform"
             :key="p.platform"
             type="button"
-            class="ops-drill-chip inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text)] transition-all hover:border-[color-mix(in_srgb,var(--accent)_42%,var(--border))] hover:bg-[var(--surface)]"
+            class="ops-drill-chip inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_42%,var(--border))] hover:bg-[var(--surface)]"
             @click="emit('selectPlatform', p.platform)"
           >
             <span class="uppercase tracking-[0.02em]">{{ p.platform }}</span>
@@ -180,13 +180,13 @@ function downloadChart() {
         </div>
       </div>
 
-      <div ref="chartHostRef" class="flex min-h-0 flex-1 flex-col justify-end">
+      <div ref="chartHostRef" class="flex min-h-0 flex-1 flex-col pt-1">
         <UiTrendChart
           v-if="state === 'ready'"
           :key="renderKey"
           :labels="labels"
           :series="series"
-          :height="205"
+          :height="225"
           curve="smooth"
           :aria-label="t('admin.ops.throughputTrend')"
         />
@@ -203,7 +203,13 @@ function downloadChart() {
 .ops-drill-chip:active {
   transform: scale(0.97);
 }
+:deep(.ui-trend) {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+}
 :deep(.ui-trend-svg) {
-  max-height: 235px;
+  max-height: 256px;
 }
 </style>
