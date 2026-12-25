@@ -6,7 +6,7 @@
         <RouterLink :to="plazaEnabled ? '/keys/connect' : '/keys'" class="connect-action" data-pearl-action="primary"><Code2 :size="15" />{{ t(plazaEnabled ? 'workbench.connect' : 'workbench.manageKeys') }}<ArrowUpRight :size="14" /></RouterLink>
       </Teleport>
     </header>
-    <UiGlowBorder class="workspace-quickbar-glow" :duration="8">
+    <UiGlowBorder class="workspace-quickbar-glow" intensity="vivid" dual :duration="7">
       <div class="workspace-quickbar" data-pearl-spotlight>
         <div class="quickbar-endpoint">
           <span class="pearl-live-dot" aria-hidden="true" />
@@ -60,7 +60,8 @@
         <section class="workspace-recent"><slot name="recent" /></section>
       </div>
       <aside class="workspace-account">
-        <section v-if="!authStore.isSimpleMode" class="wallet-card">
+        <UiGlowBorder v-if="!authStore.isSimpleMode" class="wallet-card-glow" frame="flush" trigger="hover" :duration="7">
+        <section class="wallet-card">
           <UiDitherCanvas v-if="canRenderCanvas" class="wallet-dither" :color="ditherColor" :intensity="0.24" paused />
           <svg class="pearl-card-topo" viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
             <path d="M-20 180 C 60 120, 140 210, 220 130 T 350 70" fill="none" stroke="currentColor" stroke-width="1" />
@@ -85,6 +86,7 @@
           </dl>
           <RouterLink :to="walletAction.to" class="wallet-action" data-pearl-action="primary" data-pearl-glint="action"><span class="wallet-action-label">{{ walletAction.label }}</span><ArrowRight :size="15" aria-hidden="true" /></RouterLink>
         </section>
+        </UiGlowBorder>
         <section v-if="!authStore.isSimpleMode && bonusWallets.length" class="account-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ isZh ? '分站赠金钱包' : 'Subsite Bonus Wallets' }}</h2><Wallet :size="15" /></div>
           <dl class="account-facts">
@@ -332,7 +334,7 @@ onMounted(() => {
 .workspace-heading h1{font-family:var(--font-display);font-size:clamp(20px,1.8vw,24px);font-weight:560;letter-spacing:-.035em;line-height:1.2;overflow-wrap:anywhere}
 .workspace-heading>div{min-width:0}
 .connect-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:500;background:var(--accent);color:var(--on-accent,#ffffff);padding:8px 13px;border-radius:var(--radius-control,10px);white-space:nowrap}
-.workspace-quickbar-glow{border-radius:var(--radius-panel,14px)}
+.workspace-quickbar-glow,.wallet-card-glow{border-radius:var(--radius-panel,14px)}
 .workspace-quickbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:9px 14px;border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow)}
 .quickbar-endpoint{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
 .quickbar-label{font-size:12px;color:var(--muted);white-space:nowrap}

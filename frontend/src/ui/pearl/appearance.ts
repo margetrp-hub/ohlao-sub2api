@@ -42,6 +42,7 @@ export type PearlDesign =
   | 'obsidian'
 
 export type PearlDensity = 'comfortable' | 'compact'
+export type PearlGlassVariant = 'clear' | 'regular' | 'tinted'
 export type PearlDecoration = 'auto' | 'none' | 'gradient' | 'paper' | 'brushed' | 'grid' | 'fluted' | 'halftone'
 export type PearlFontStyle =
   | 'geist'
@@ -262,6 +263,17 @@ export function resolvePearlDensity(value?: string | null): PearlDensity {
   return value === 'compact' ? 'compact' : 'comfortable'
 }
 
+export function resolvePearlGlassVariant(value?: string | null): PearlGlassVariant {
+  if (value === 'clear' || value === 'regular' || value === 'tinted') return value
+  return 'clear'
+}
+
+export function resolvePearlTransparency(value?: unknown): number {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return 56
+  return Math.max(20, Math.min(85, Math.round(n)))
+}
+
 export function resolvePearlDecoration(value?: string | null): PearlDecoration {
   if (
     value === 'none' ||
@@ -304,6 +316,8 @@ export type PearlModePreference = 'light' | 'dark' | 'system'
 export const pearlDark = ref(false)
 export const pearlModePreference = ref<PearlModePreference>('system')
 export const pearlDensity = ref<PearlDensity>('comfortable')
+export const pearlGlassVariant = ref<PearlGlassVariant>('clear')
+export const pearlTransparency = ref<number>(56)
 export const pearlDecoration = ref<PearlDecoration>('paper')
 export const pearlFont = ref<PearlFontStyle>('geist')
 
@@ -395,6 +409,8 @@ function applyAppearance() {
       palette: pearlPalette.value,
       density: pearlDensity.value,
       font: pearlFont.value,
+      glassVariant: pearlGlassVariant.value,
+      transparency: pearlTransparency.value,
       decoration: pearlDecoration.value === 'auto' ? undefined : pearlDecoration.value,
       pack: pearlPack.value || null,
     },
@@ -467,6 +483,14 @@ export function applyPearlBundle(bundle: AppearanceBundleOption, event?: MouseEv
   }
   if (bundle.font) {
     pearlFont.value = resolvePearlFont(bundle.font)
+  }
+  if (bundle.glassVariant) {
+    pearlGlassVariant.value = resolvePearlGlassVariant(bundle.glassVariant)
+    save('ohlao:pearl:glass-variant', pearlGlassVariant.value)
+  }
+  if (bundle.transparency !== undefined && Number.isFinite(bundle.transparency)) {
+    pearlTransparency.value = resolvePearlTransparency(bundle.transparency)
+    save('ohlao:pearl:transparency', String(pearlTransparency.value))
   }
   pearlPack.value = bundle.packId || bundle.id || ''
   save('ohlao:pearl:palette', pearlPalette.value)
@@ -545,6 +569,20 @@ export function setPearlFont(value: string) {
   applyAppearance()
 }
 
+export function setPearlGlassVariant(value: string) {
+  const next = resolvePearlGlassVariant(value)
+  pearlGlassVariant.value = next
+  save('ohlao:pearl:glass-variant', next)
+  applyAppearance()
+}
+
+export function setPearlTransparency(value: number) {
+  const next = resolvePearlTransparency(value)
+  pearlTransparency.value = next
+  save('ohlao:pearl:transparency', String(next))
+  applyAppearance()
+}
+
 export function resetPearlAppearance() {
   const defaultPalette = getSiteDefaultPalette()
   const defaultDark = getSiteDefaultDark()
@@ -555,6 +593,8 @@ export function resetPearlAppearance() {
   pearlPack.value = defaultPack
   pearlDark.value = defaultDark
   pearlDensity.value = 'comfortable'
+  pearlGlassVariant.value = 'clear'
+  pearlTransparency.value = 56
   pearlDecoration.value = defaultDecoration
   pearlFont.value = 'geist'
   save('ohlao:pearl:palette', defaultPalette)
@@ -576,6 +616,8 @@ export function resetPearlAppearance() {
   save(MODE_AUTO_DEFAULT_KEY, '1')
   save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   save('ohlao:pearl:density', 'comfortable')
+  save('ohlao:pearl:glass-variant', 'clear')
+  save('ohlao:pearl:transparency', '56')
   save('ohlao:pearl:decoration', defaultDecoration)
   save('ohlao:pearl:font', 'geist')
   setPearlFontSize(100)
@@ -655,6 +697,8 @@ export function initializePearlAppearance() {
   save('ohlao:pearl:palette', pearlPalette.value)
   save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   pearlDensity.value = resolvePearlDensity(read('ohlao:pearl:density'))
+  pearlGlassVariant.value = resolvePearlGlassVariant(read('ohlao:pearl:glass-variant'))
+  pearlTransparency.value = resolvePearlTransparency(read('ohlao:pearl:transparency') ?? 56)
   pearlFont.value = resolvePearlFont(read('ohlao:pearl:font'))
   setPearlFontSize(Number(read('ohlao:pearl:font-size') || 100))
   if (hasExplicitThemeOverride() && (savedTheme === 'light' || savedTheme === 'dark')) {

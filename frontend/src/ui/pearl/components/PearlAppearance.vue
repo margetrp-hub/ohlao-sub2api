@@ -19,6 +19,8 @@ import {
   pearlDark,
   pearlModePreference,
   pearlDensity,
+  pearlGlassVariant,
+  pearlTransparency,
   pearlDecoration,
   pearlFont,
   applyPearlBundle,
@@ -29,6 +31,8 @@ import {
   setPearlDark,
   setPearlModePreference,
   setPearlDensity,
+  setPearlGlassVariant,
+  setPearlTransparency,
   setPearlDecoration,
   setPearlFont,
 } from '../appearance'
@@ -120,6 +124,8 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
             :palette="pearlPalette"
             :design="pearlDesign"
             :pack="pearlPack || undefined"
+            :glass-variant="pearlGlassVariant"
+            :transparency="pearlTransparency"
             :decoration="pearlDecoration"
             :font="pearlFont"
             :font-size="pickerFontPx"
@@ -134,6 +140,8 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
             @select-bundle="onSelectBundle"
             @update:palette="setPearlPalette($event)"
             @update:design="setPearlDesign($event)"
+            @update:glass-variant="setPearlGlassVariant($event)"
+            @update:transparency="setPearlTransparency($event)"
             @update:decoration="setPearlDecoration($event)"
             @update:font="setPearlFont($event)"
             @update:font-size="onPickerFontSize($event)"
