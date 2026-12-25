@@ -1585,8 +1585,8 @@
 
         <!-- Mapping Mode Only (no toggle for Antigravity) -->
         <div>
-          <div class="mb-3 rounded-lg bg-purple-50 p-3 dark:bg-purple-900/20">
-            <p class="text-xs text-purple-700 dark:text-purple-400">{{ t('admin.accounts.mapRequestModels') }}</p>
+          <div class="mb-3 rounded-lg bg-primary-50 p-3 dark:bg-primary-900/20">
+            <p class="text-xs text-primary-700 dark:text-primary-400">{{ t('admin.accounts.mapRequestModels') }}</p>
           </div>
 
           <div class="mb-3 flex flex-wrap gap-2">
@@ -1594,7 +1594,7 @@
               type="button"
               @click="syncAntigravityUpstreamModels"
               :disabled="isSyncingAntigravityUpstream || !account?.id"
-              class="rounded-lg border border-emerald-200 px-3 py-1.5 text-sm text-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
+              class="rounded-lg border border-emerald-200 px-3 py-1.5 text-sm text-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:border-ui-border disabled:bg-ui-soft disabled:text-ui-muted dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
             >
               {{ isSyncingAntigravityUpstream ? t('admin.accounts.syncUpstreamModelsLoading') : t('admin.accounts.syncUpstreamModels') }}
             </button>
@@ -1688,21 +1688,11 @@
               {{ t('admin.accounts.tempUnschedulable.hint') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="tempUnschedEnabled = !tempUnschedEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              tempUnschedEnabled ? 'bg-primary-600' : 'bg-ui-soft'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                tempUnschedEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <UiSwitch
+            v-model="tempUnschedEnabled"
+            :label="t('admin.accounts.tempUnschedulable.title')"
+            hide-label
+          />
         </div>
 
         <div v-if="tempUnschedEnabled" class="space-y-3">
@@ -1740,7 +1730,7 @@
                     type="button"
                     :disabled="index === 0"
                     @click="moveTempUnschedRule(index, -1)"
-                    class="rounded p-1 text-gray-400 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200"
+                    class="rounded p-1 text-gray-400 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:text-ui-faint dark:hover:text-gray-200"
                   >
                     <Icon name="chevronUp" size="sm" :stroke-width="2" />
                   </button>
@@ -1748,7 +1738,7 @@
                     type="button"
                     :disabled="index === tempUnschedRules.length - 1"
                     @click="moveTempUnschedRule(index, 1)"
-                    class="rounded p-1 text-gray-400 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200"
+                    class="rounded p-1 text-gray-400 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:text-ui-faint dark:hover:text-gray-200"
                   >
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -1913,21 +1903,11 @@
               {{ t('admin.accounts.interceptWarmupRequestsDesc') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="interceptWarmupRequests = !interceptWarmupRequests"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              interceptWarmupRequests ? 'bg-primary-600' : 'bg-ui-soft'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                interceptWarmupRequests ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <UiSwitch
+            v-model="interceptWarmupRequests"
+            :label="t('admin.accounts.interceptWarmupRequests')"
+            hide-label
+          />
         </div>
       </div>
 
@@ -1977,7 +1957,7 @@
             type="number"
             min="0"
             step="0.001"
-            class="input disabled:cursor-not-allowed disabled:opacity-60"
+            class="input disabled:cursor-not-allowed disabled:bg-ui-soft disabled:text-ui-muted"
             data-testid="account-rate-multiplier"
             :disabled="upstreamBillingRateSyncEnabled"
           />
@@ -2685,7 +2665,7 @@
             @click="openAIIgnoreDefaultServiceTierDowngradeEnabled = !openAIIgnoreDefaultServiceTierDowngradeEnabled"
             :class="[
               'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              'disabled:cursor-not-allowed disabled:opacity-50',
+              'disabled:cursor-not-allowed disabled:bg-ui-soft',
               ignoreDefaultTierDowngrade ? 'bg-primary-600' : 'bg-ui-soft'
             ]"
           >
@@ -2897,21 +2877,11 @@
               {{ t('admin.accounts.autoPauseOnExpiredDesc') }}
             </p>
           </div>
-          <button
-            type="button"
-            @click="autoPauseOnExpired = !autoPauseOnExpired"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              autoPauseOnExpired ? 'bg-primary-600' : 'bg-ui-soft'
-            ]"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                autoPauseOnExpired ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <UiSwitch
+            v-model="autoPauseOnExpired"
+            :label="t('admin.accounts.autoPauseOnExpired')"
+            hide-label
+          />
         </div>
       </div>
 
@@ -3258,7 +3228,7 @@
                 >
                   <div class="text-center">
                     <div>{{ t('admin.accounts.quotaControl.rpmLimit.strategyTiered') }}</div>
-                    <div class="mt-0.5 text-[10px] opacity-70">{{ t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint') }}</div>
+                    <div class="mt-0.5 text-[10px] text-ui-muted">{{ t('admin.accounts.quotaControl.rpmLimit.strategyTieredHint') }}</div>
                   </div>
                 </button>
                 <button
@@ -3273,7 +3243,7 @@
                 >
                   <div class="text-center">
                     <div>{{ t('admin.accounts.quotaControl.rpmLimit.strategyStickyExempt') }}</div>
-                    <div class="mt-0.5 text-[10px] opacity-70">{{ t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint') }}</div>
+                    <div class="mt-0.5 text-[10px] text-ui-muted">{{ t('admin.accounts.quotaControl.rpmLimit.strategyStickyExemptHint') }}</div>
                   </div>
                 </button>
               </div>
@@ -3461,14 +3431,14 @@
 
         <!-- Mixed Scheduling (only for antigravity accounts, read-only in edit mode) -->
         <div v-if="account?.platform === 'antigravity'" class="flex items-center gap-2">
-          <label class="flex cursor-not-allowed items-center gap-2 opacity-60">
+          <label class="flex cursor-not-allowed items-center gap-2 text-ui-muted">
             <input
               type="checkbox"
               v-model="mixedScheduling"
               disabled
               class="h-4 w-4 cursor-not-allowed rounded border-ui-border text-primary-500 focus:ring-primary-500"
             />
-            <span class="text-sm font-medium text-ui-text-default">
+            <span class="text-sm font-medium text-ui-muted">
               {{ t('admin.accounts.mixedScheduling') }}
             </span>
           </label>
@@ -3570,6 +3540,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiSwitch } from '@ai-design-system/ui/core'
 import { useAppStore } from '@/stores/app'
 
 import { adminAPI } from '@/api/admin'
@@ -4520,8 +4491,8 @@ const codexVideoReadBridgeOptions = computed<Array<{
       value: 'inherit',
       label: t('admin.accounts.openai.codexVideoReadBridgeInherit'),
       description: t('admin.accounts.openai.codexVideoReadBridgeInheritDesc'),
-      selectedCardClass: 'border-indigo-300 bg-indigo-50 text-indigo-900 shadow-sm ring-1 ring-indigo-200 dark:border-indigo-700 dark:bg-indigo-900/25 dark:text-indigo-100 dark:ring-indigo-800',
-      selectedDotClass: 'border-indigo-500 bg-indigo-500 text-white'
+      selectedCardClass: 'border-primary-300 bg-primary-50 text-primary-900 shadow-sm ring-1 ring-primary-200 dark:border-primary-700 dark:bg-primary-900/25 dark:text-primary-100 dark:ring-primary-800',
+      selectedDotClass: 'border-primary-500 bg-primary-500 text-white'
     },
     {
       value: 'enabled',

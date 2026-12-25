@@ -107,14 +107,14 @@ export function useChannelMonitorFormat() {
         return 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
       case PROVIDER_GROK:
         return 'bg-zinc-100 text-zinc-700 dark:bg-zinc-500/15 dark:text-zinc-300'
-      // 配色与 utils/platformColors.ts 的平台色对齐：antigravity=purple /
-      // kimi=pink / zhipu=indigo / deepseek=teal / ollama_cloud=stone。
+      // 配色与 utils/platformColors.ts 的平台色对齐：antigravity=primary /
+      // kimi=pink / zhipu=blue / deepseek=teal / ollama_cloud=stone。
       case PROVIDER_ANTIGRAVITY:
-        return 'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300'
+        return 'bg-primary-100 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
       case PROVIDER_KIMI:
         return 'bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300'
       case PROVIDER_ZHIPU:
-        return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+        return 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
       case PROVIDER_DEEPSEEK:
         return 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300'
       case PROVIDER_MINIMAX:
@@ -169,16 +169,16 @@ export function useChannelMonitorFormat() {
           : 'border-ui-border bg-ui-surface text-ui-muted hover:border-zinc-400 hover:text-zinc-800 dark:hover:border-zinc-500/50'
       case PROVIDER_ANTIGRAVITY:
         return active
-          ? 'border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-400'
-          : 'border-ui-border bg-ui-surface text-ui-muted hover:border-purple-300 hover:text-purple-700 dark:hover:border-purple-500/50'
+          ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300 dark:border-primary-400'
+          : 'border-ui-border bg-ui-surface text-ui-muted hover:border-primary-300 hover:text-primary-700 dark:hover:border-primary-500/50'
       case PROVIDER_KIMI:
         return active
           ? 'border-pink-500 bg-pink-50 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300 dark:border-pink-400'
           : 'border-ui-border bg-ui-surface text-ui-muted hover:border-pink-300 hover:text-pink-700 dark:hover:border-pink-500/50'
       case PROVIDER_ZHIPU:
         return active
-          ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-400'
-          : 'border-ui-border bg-ui-surface text-ui-muted hover:border-indigo-300 hover:text-indigo-700 dark:hover:border-indigo-500/50'
+          ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-400'
+          : 'border-ui-border bg-ui-surface text-ui-muted hover:border-blue-300 hover:text-blue-700 dark:hover:border-blue-500/50'
       case PROVIDER_DEEPSEEK:
         return active
           ? 'border-teal-500 bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-400'
@@ -268,15 +268,15 @@ export function providerGradient(provider: string): string {
     case PROVIDER_ANTHROPIC:
       return 'bg-gradient-to-br from-orange-50 to-amber-100 dark:from-orange-500/10 dark:to-amber-500/20'
     case PROVIDER_GEMINI:
-      return 'bg-gradient-to-br from-sky-50 to-indigo-100 dark:from-sky-500/10 dark:to-indigo-500/20'
+      return 'bg-gradient-to-br from-sky-50 to-sky-100 dark:from-sky-500/10 dark:to-sky-500/20'
     case PROVIDER_GROK:
       return 'bg-gradient-to-br from-zinc-50 to-neutral-200 dark:from-zinc-500/10 dark:to-neutral-500/20'
     case PROVIDER_ANTIGRAVITY:
-      return 'bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-500/10 dark:to-purple-500/20'
+      return 'bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-500/10 dark:to-primary-500/20'
     case PROVIDER_KIMI:
       return 'bg-gradient-to-br from-pink-50 to-pink-100 dark:from-pink-500/10 dark:to-pink-500/20'
     case PROVIDER_ZHIPU:
-      return 'bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-500/10 dark:to-indigo-500/20'
+      return 'bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-500/10 dark:to-blue-500/20'
     case PROVIDER_DEEPSEEK:
       return 'bg-gradient-to-br from-teal-50 to-teal-100 dark:from-teal-500/10 dark:to-teal-500/20'
     case PROVIDER_MINIMAX:

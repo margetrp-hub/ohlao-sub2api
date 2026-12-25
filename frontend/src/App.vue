@@ -12,6 +12,7 @@ import { installPearlPageMotion } from '@/ui/pearl/motion/pageMotion'
 import { resolveRekaScrollBody } from '@/ui/pearl/rekaConfig'
 import { resolveRouteDocumentTitle } from '@/router/title'
 import { resolveUiThemeBrandName, useUiTheme } from '@/theme/ui-theme-registry'
+import { observeScrollPause } from '@ai-design-system/effects'
 import { pageFamilyFor } from '@/theme/page-composition'
 import { useAppStore, useAuthStore, usePaymentStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
@@ -208,7 +209,11 @@ const removeAnnouncementRouteHook = router.afterEach((to, from, failure) => {
   }
 })
 
+let stopWindowScrollPause: (() => void) | null = null
+
 onBeforeUnmount(() => {
+  stopWindowScrollPause?.()
+  stopWindowScrollPause = null
   announcementStore.setModalHostAvailable(false)
   subscriptionStore.stopPolling()
   pageMotion.dispose()
@@ -219,6 +224,7 @@ onBeforeUnmount(() => {
 })
 
 onMounted(async () => {
+  stopWindowScrollPause = observeScrollPause(window)
   void pageMotion.reveal()
   window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
 

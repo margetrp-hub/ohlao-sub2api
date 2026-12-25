@@ -263,15 +263,42 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+function cancelScrollFrame() {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
 function onViewportChange() {
   if (open.value) updatePosition()
+}
+
+function onScrollViewportChange() {
+  if (!open.value) return
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
+  updatePosition()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      if (open.value) updatePosition()
+    }
+  })
 }
 
 onMounted(() => {
   document.addEventListener('click', onDocClick)
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', onViewportChange, { passive: true })
-  window.addEventListener('scroll', onViewportChange, { passive: true, capture: true })
+  window.addEventListener('scroll', onScrollViewportChange, { passive: true, capture: true })
   rotateTimer = window.setInterval(() => {
     if (open.value || hovered.value || slides.value.length <= 1) return
     slideIndex.value = (slideIndex.value + 1) % slides.value.length
@@ -279,10 +306,11 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelScrollFrame()
   document.removeEventListener('click', onDocClick)
   document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', onViewportChange)
-  window.removeEventListener('scroll', onViewportChange, true)
+  window.removeEventListener('scroll', onScrollViewportChange, true)
   if (rotateTimer !== null) {
     window.clearInterval(rotateTimer)
     rotateTimer = null

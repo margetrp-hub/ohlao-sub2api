@@ -287,20 +287,48 @@ function handleKeydown(event: KeyboardEvent): void {
   }
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+function cancelScrollFrame(): void {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
 function handleViewportChange(): void {
   if (isOpen.value) {
     updateDropdownPosition()
   }
 }
 
+function handleScrollViewportChange(): void {
+  if (!isOpen.value) return
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
+  updateDropdownPosition()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      if (isOpen.value) updateDropdownPosition()
+    }
+  })
+}
+
 onMounted(() => {
-  window.addEventListener('resize', handleViewportChange)
-  window.addEventListener('scroll', handleViewportChange, true)
+  window.addEventListener('resize', handleViewportChange, { passive: true })
+  window.addEventListener('scroll', handleScrollViewportChange, { capture: true, passive: true })
 })
 
 onBeforeUnmount(() => {
   if (debounceTimer) clearTimeout(debounceTimer)
+  cancelScrollFrame()
   window.removeEventListener('resize', handleViewportChange)
-  window.removeEventListener('scroll', handleViewportChange, true)
+  window.removeEventListener('scroll', handleScrollViewportChange, true)
 })
 </script>

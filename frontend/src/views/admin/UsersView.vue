@@ -1943,9 +1943,31 @@ const handleWithdrawFromHistory = () => {
   }
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+const cancelScrollFrame = () => {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
 // 滚动时关闭菜单
 const handleScroll = () => {
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
   closeActionMenu()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      closeActionMenu()
+    }
+  })
 }
 
 onMounted(async () => {
@@ -1969,6 +1991,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  cancelScrollFrame()
   document.removeEventListener('click', handleClickOutside)
   window.removeEventListener('scroll', handleScroll, true)
   clearTimeout(searchTimeout)

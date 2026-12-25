@@ -202,36 +202,36 @@
 }
 
 /* Unified semantic badges & compact status chips. */
-:root[data-ui-theme='pearl'][data-palette] :is(.badge, .pearl-chip) {
+:root[data-ui-theme='pearl'][data-palette] :is(.badge, .pearl-chip):not(.ui-badge) {
   border: 1px solid transparent;
   font-variant-numeric: tabular-nums;
 }
-:root[data-ui-theme='pearl'][data-palette] .badge-primary {
+:root[data-ui-theme='pearl'][data-palette] .badge-primary:not(.ui-badge) {
   background: var(--accent-soft);
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
 }
-:root[data-ui-theme='pearl'][data-palette] .badge-success {
+:root[data-ui-theme='pearl'][data-palette] .badge-success:not(.ui-badge) {
   background: var(--success-soft);
   color: var(--success);
   border-color: var(--success-border);
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.badge-warning, .pearl-chip--warning) {
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-warning, .pearl-chip--warning):not(.ui-badge) {
   background: var(--warning-soft);
   color: var(--warning);
   border-color: var(--warning-border);
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.badge-danger, .pearl-chip--danger) {
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-danger, .pearl-chip--danger):not(.ui-badge) {
   background: var(--danger-soft);
   color: var(--danger);
   border-color: var(--danger-border);
 }
-:root[data-ui-theme='pearl'][data-palette] .badge-gray {
+:root[data-ui-theme='pearl'][data-palette] .badge-gray:not(.ui-badge) {
   background: var(--surface-soft);
   color: var(--muted);
   border-color: var(--border);
 }
-:root[data-ui-theme='pearl'][data-palette] :is(.badge-purple, .pearl-chip--info) {
+:root[data-ui-theme='pearl'][data-palette] :is(.badge-purple, .pearl-chip--info):not(.ui-badge) {
   background: var(--info-soft);
   color: var(--info);
   border-color: var(--info-border);

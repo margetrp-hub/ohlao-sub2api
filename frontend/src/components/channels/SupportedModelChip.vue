@@ -315,23 +315,51 @@ function updatePosition() {
   }
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+function cancelScrollFrame() {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
+function onScrollUpdatePosition() {
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
+  updatePosition()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      if (show.value) updatePosition()
+    }
+  })
+}
+
 function onEnter() {
   show.value = true
   nextTick(() => {
     updatePosition()
-    window.addEventListener('scroll', updatePosition, true)
-    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', onScrollUpdatePosition, { capture: true, passive: true })
+    window.addEventListener('resize', updatePosition, { passive: true })
   })
 }
 
 function onLeave() {
   show.value = false
-  window.removeEventListener('scroll', updatePosition, true)
+  cancelScrollFrame()
+  window.removeEventListener('scroll', onScrollUpdatePosition, true)
   window.removeEventListener('resize', updatePosition)
 }
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', updatePosition, true)
+  cancelScrollFrame()
+  window.removeEventListener('scroll', onScrollUpdatePosition, true)
   window.removeEventListener('resize', updatePosition)
 })
 </script>

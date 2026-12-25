@@ -280,7 +280,7 @@ export const AI_TROUPE_PERSONAS: AITroupePersona[] = [
     name: 'K 妹',
     roleTitle: '超长记忆学霸甜妹 · 越之安',
     tagline: '200 万字大胃王，嘴上嘟囔手下两秒划重点',
-    accent: '#8b5cf6',
+    accent: '#675bb2',
     secretTitle: 'K 妹 · 弯月升级进化时刻',
     secretSubtitle: '银色弯月发夹闪耀，200 万字长上下文全功率展开',
     lines: {

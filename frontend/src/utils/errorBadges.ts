@@ -7,19 +7,19 @@ import type { UsageRequestType } from '@/types'
 
 export type UsageRequestKind = UsageRequestType
 
-/** 状态码徽章:≥500 红、429 紫、≥400 琥珀、其余灰 */
+/** 状态码徽章:≥500 红、429 橙、≥400 琥珀、其余灰 */
 export function statusCodeBadgeClass(code: number): string {
   if (code >= 500) return 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300 dark:ring-1 dark:ring-inset dark:ring-red-400/25'
-  if (code === 429) return 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300 dark:ring-1 dark:ring-inset dark:ring-purple-400/25'
+  if (code === 429) return 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-1 dark:ring-inset dark:ring-orange-400/25'
   if (code >= 400) return 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-1 dark:ring-inset dark:ring-amber-400/25'
   return 'bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-gray-300 dark:ring-1 dark:ring-inset dark:ring-white/15'
 }
 
-/** 请求类型徽章配色(cyber 红、live 绿、ws 紫、stream 蓝、sync 灰、未知琥珀) */
+/** 请求类型徽章配色(cyber 红、live 绿、ws 青、stream 蓝、sync 灰、未知琥珀) */
 export function requestTypeBadgeClass(kind: UsageRequestKind): string {
   if (kind === 'cyber') return 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300 dark:ring-1 dark:ring-inset dark:ring-red-400/25'
   if (kind === 'live') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-1 dark:ring-inset dark:ring-emerald-400/25'
-  if (kind === 'ws_v2') return 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-1 dark:ring-inset dark:ring-violet-400/25'
+  if (kind === 'ws_v2') return 'bg-cyan-100 text-cyan-800 dark:bg-cyan-500/15 dark:text-cyan-300 dark:ring-1 dark:ring-inset dark:ring-cyan-400/25'
   if (kind === 'stream') return 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-1 dark:ring-inset dark:ring-blue-400/25'
   if (kind === 'sync') return 'bg-gray-100 text-gray-800 dark:bg-white/10 dark:text-gray-300 dark:ring-1 dark:ring-inset dark:ring-white/15'
   return 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-1 dark:ring-inset dark:ring-amber-400/25'

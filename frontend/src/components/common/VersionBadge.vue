@@ -1055,6 +1055,33 @@ function handleFocusOutside(event: FocusEvent) {
   if (dropdownOpen.value) handleClickOutside(event)
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+function cancelScrollFrame() {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
+function handleScrollBrandPanel() {
+  if (!dropdownOpen.value) return
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
+  positionBrandPanel()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      if (dropdownOpen.value) positionBrandPanel()
+    }
+  })
+}
+
 onMounted(() => {
   if (isAdmin.value) {
     // Use cached version if available, otherwise fetch
@@ -1062,17 +1089,18 @@ onMounted(() => {
   }
   document.addEventListener('click', handleClickOutside)
   document.addEventListener('focusin', handleFocusOutside)
-  window.addEventListener('resize', positionBrandPanel)
-  window.addEventListener('scroll', positionBrandPanel, true)
+  window.addEventListener('resize', positionBrandPanel, { passive: true })
+  window.addEventListener('scroll', handleScrollBrandPanel, { capture: true, passive: true })
 })
 
 onBeforeUnmount(() => {
   restarting.value = false
   stopRestartPolling?.()
+  cancelScrollFrame()
   document.removeEventListener('click', handleClickOutside)
   document.removeEventListener('focusin', handleFocusOutside)
   window.removeEventListener('resize', positionBrandPanel)
-  window.removeEventListener('scroll', positionBrandPanel, true)
+  window.removeEventListener('scroll', handleScrollBrandPanel, true)
 })
 </script>
 

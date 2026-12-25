@@ -15,7 +15,7 @@ export function getBillingModeLabel(mode: string | null | undefined, t: (key: st
 export function getBillingModeBadgeClass(mode: string | null | undefined): string {
   switch (mode) {
     case BILLING_MODE_PER_REQUEST:
-      return 'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300 dark:ring-1 dark:ring-inset dark:ring-purple-400/25'
+      return 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-1 dark:ring-inset dark:ring-teal-400/25'
     case BILLING_MODE_IMAGE:
       return 'bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300 dark:ring-1 dark:ring-inset dark:ring-pink-400/25'
     case BILLING_MODE_VIDEO:

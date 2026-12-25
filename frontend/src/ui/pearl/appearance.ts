@@ -224,6 +224,34 @@ export const pearlDecorations = [
 const CANONICAL_DESIGN_SET = new Set<string>(DEFAULT_DESIGNS.map((d) => d.value))
 const CANONICAL_FONT_SET = new Set<string>(ALL_FONTS.map((f) => f.value))
 
+// `astryx` (plus shared base rules) is statically imported in pearl.css;
+// load non-default visual languages lazily on demand to trim critical CSS.
+const loadedDesignStyles = new Set<PearlDesign>(['astryx', 'base'])
+const LAZY_DESIGN_STYLE_LOADERS: Readonly<
+  Partial<Record<PearlDesign, () => Promise<unknown>>>
+> = {
+  ios: () => import('@ai-design-system/styles/languages/ios.css'),
+  material: () => import('@ai-design-system/styles/languages/material.css'),
+  glass: () => import('@ai-design-system/styles/languages/glass.css'),
+  geist: () => import('@ai-design-system/styles/languages/geist.css'),
+  carbon: () => import('@ai-design-system/styles/languages/carbon.css'),
+  atelier: () => import('@ai-design-system/styles/languages/atelier.css'),
+  brutal: () => import('@ai-design-system/styles/languages/brutal.css'),
+  nexus: () => import('@ai-design-system/styles/languages/nexus.css'),
+  bento: () => import('@ai-design-system/styles/languages/bento.css'),
+  obsidian: () => import('@ai-design-system/styles/languages/obsidian.css'),
+}
+
+function ensureDesignLanguageStyles(design: PearlDesign) {
+  if (loadedDesignStyles.has(design)) return
+  const loader = LAZY_DESIGN_STYLE_LOADERS[design]
+  if (!loader) return
+  loadedDesignStyles.add(design)
+  void loader().catch(() => {
+    loadedDesignStyles.delete(design)
+  })
+}
+
 export const pearlFontFamilies: Readonly<Record<PearlFontStyle, string>> = {
   geist: "'Geist Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei UI', sans-serif",
   system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', sans-serif",
@@ -400,6 +428,7 @@ function syncDocumentColorSchemeMeta(isDark: boolean, explicit: boolean) {
 }
 
 function applyAppearance() {
+  ensureDesignLanguageStyles(pearlDesign.value)
   const root = document.documentElement
   root.classList.add('ui-theme')
   applyAppearanceToRoot(
@@ -573,14 +602,20 @@ export function setPearlGlassVariant(value: string) {
   const next = resolvePearlGlassVariant(value)
   pearlGlassVariant.value = next
   save('ohlao:pearl:glass-variant', next)
-  applyAppearance()
+  if (typeof document !== 'undefined') {
+    const root = document.documentElement
+    root.setAttribute('data-ui-glass', next)
+    root.setAttribute('data-ui-glass-variant', next)
+  }
 }
 
 export function setPearlTransparency(value: number) {
   const next = resolvePearlTransparency(value)
   pearlTransparency.value = next
   save('ohlao:pearl:transparency', String(next))
-  applyAppearance()
+  if (typeof document !== 'undefined') {
+    document.documentElement.style.setProperty('--ui-glass-tint', `${100 - next}%`)
+  }
 }
 
 export function resetPearlAppearance() {

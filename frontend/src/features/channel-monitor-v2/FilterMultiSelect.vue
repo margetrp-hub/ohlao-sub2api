@@ -202,8 +202,35 @@ function onDocumentKeyDown(event: KeyboardEvent) {
   if (event.key === 'Escape') close()
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+function cancelScrollFrame() {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
 function onWindowChange() {
   if (isOpen.value) positionDropdown()
+}
+
+function onWindowScroll() {
+  if (!isOpen.value) return
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
+  positionDropdown()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      if (isOpen.value) positionDropdown()
+    }
+  })
 }
 
 watch(isOpen, async (open) => {
@@ -212,21 +239,23 @@ watch(isOpen, async (open) => {
     positionDropdown()
     document.addEventListener('mousedown', onDocumentMouseDown)
     document.addEventListener('keydown', onDocumentKeyDown)
-    window.addEventListener('resize', onWindowChange)
-    window.addEventListener('scroll', onWindowChange, true)
+    window.addEventListener('resize', onWindowChange, { passive: true })
+    window.addEventListener('scroll', onWindowScroll, { capture: true, passive: true })
   } else {
+    cancelScrollFrame()
     document.removeEventListener('mousedown', onDocumentMouseDown)
     document.removeEventListener('keydown', onDocumentKeyDown)
     window.removeEventListener('resize', onWindowChange)
-    window.removeEventListener('scroll', onWindowChange, true)
+    window.removeEventListener('scroll', onWindowScroll, true)
   }
 })
 
 onBeforeUnmount(() => {
+  cancelScrollFrame()
   document.removeEventListener('mousedown', onDocumentMouseDown)
   document.removeEventListener('keydown', onDocumentKeyDown)
   window.removeEventListener('resize', onWindowChange)
-  window.removeEventListener('scroll', onWindowChange, true)
+  window.removeEventListener('scroll', onWindowScroll, true)
 })
 </script>
 

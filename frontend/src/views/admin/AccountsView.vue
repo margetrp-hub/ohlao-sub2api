@@ -96,7 +96,7 @@
                         <span class="flex-1 text-left">{{ t('admin.accounts.dataImport') }}</span>
                       </button>
                       <button class="account-tools-menu-item" @click="openExportDataDialogFromMenu">
-                        <span class="account-tools-menu-icon bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300">
+                        <span class="account-tools-menu-icon bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
                           <Icon name="download" size="sm" />
                         </span>
                         <span class="flex-1 text-left">
@@ -166,20 +166,26 @@
           @change="debouncedReload"
           @update:searchQuery="debouncedReload"
         />
-        <div
-          v-if="hasPendingListSync"
-          class="mt-2 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700/40 dark:bg-amber-900/20 dark:text-amber-200"
-        >
-          <span>{{ t('admin.accounts.listPendingSyncHint') }}</span>
-          <button
-            class="btn btn-secondary px-2 py-1 text-xs"
-            @click="syncPendingListChanges"
-          >
-            {{ t('admin.accounts.listPendingSyncAction') }}
-          </button>
-        </div>
       </template>
       <template #table>
+        <div
+          v-if="hasPendingListSync"
+          class="account-pending-sync-bar"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="account-pending-sync-copy">
+            <UiBadge variant="dot" tone="warning">{{ t('admin.accounts.listPendingSyncHint') }}</UiBadge>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm account-pending-sync-action"
+            @click="syncPendingListChanges"
+          >
+            <Icon name="refresh" size="xs" />
+            <span>{{ t('admin.accounts.listPendingSyncAction') }}</span>
+          </button>
+        </div>
         <AccountBulkActionsBar
           :selected-ids="selIds"
           :total-results="pagination.total"
@@ -266,7 +272,7 @@
                 <button
                   v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
                   type="button"
-                  class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                  class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-ui-faint dark:text-blue-400 dark:hover:bg-blue-900/30"
                   :title="t('admin.accounts.upstreamBilling.saveGroup')"
                   :aria-label="t('admin.accounts.upstreamBilling.saveGroup')"
                   :disabled="syncingUpstreamGroup.has(row.id)"
@@ -320,7 +326,7 @@
             <AccountRecentRequests :items="recentRequests.items.value[String(row.id)]" :loading="recentRequests.loading.value" :error="recentRequests.error.value" @retry="recentRequests.refresh" />
           </template>
           <template #cell-schedulable="{ row }">
-            <button @click="handleToggleSchedulable(row)" :disabled="togglingSchedulable === row.id" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-ui-soft hover:bg-gray-300 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
+            <button @click="handleToggleSchedulable(row)" :disabled="togglingSchedulable === row.id" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-ui-soft dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-ui-soft hover:bg-gray-300 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
               <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" :class="[row.schedulable ? 'translate-x-4' : 'translate-x-0']" />
             </button>
           </template>
@@ -369,9 +375,9 @@
                 <span :class="proxyExpiryBadge(row.proxy)">{{ proxyExpiryText(row.proxy) }}</span>
               </div>
               <div v-if="row.proxy_fallback_origin_id" class="flex items-center gap-1">
-                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300 dark:ring-1 dark:ring-inset dark:ring-yellow-400/25" :title="t('admin.accounts.fallbackActiveTip', { origin: row.proxy_fallback_origin_name })">
+                <UiBadge variant="quiet" tone="warning" :title="t('admin.accounts.fallbackActiveTip', { origin: row.proxy_fallback_origin_name })">
                   {{ t('admin.accounts.fallbackActive') }}
-                </span>
+                </UiBadge>
                 <button class="text-xs px-1.5 py-0.5 rounded border border-ui-border text-ui-text-default hover:bg-ui-soft" @click="onRevertFallback(row)">{{ t('admin.accounts.revertProxy') }}</button>
               </div>
             </div>
@@ -462,19 +468,13 @@
           <template #cell-expires_at="{ row, value }">
             <div class="flex flex-col items-start gap-1">
               <span class="text-sm text-ui-muted">{{ formatExpiresAt(value) }}</span>
-              <div v-if="isExpired(value) || (row.auto_pause_on_expired && value)" class="flex items-center gap-1">
-                <span
-                  v-if="isExpired(value)"
-                  class="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
-                >
+              <div v-if="isExpired(value) || (row.auto_pause_on_expired && value)" class="flex items-center gap-1.5">
+                <UiBadge v-if="isExpired(value)" variant="dot" tone="warning">
                   {{ t('admin.accounts.expired') }}
-                </span>
-                <span
-                  v-if="row.auto_pause_on_expired && value"
-                  class="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                >
+                </UiBadge>
+                <UiBadge v-if="row.auto_pause_on_expired && value" variant="quiet" tone="success">
                   {{ t('admin.accounts.autoPauseOnExpired') }}
-                </span>
+                </UiBadge>
               </div>
             </div>
           </template>
@@ -483,7 +483,7 @@
               <button
                 @click="handleEdit(row)"
                 :disabled="editingAccountId === row.id"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-ui-soft hover:text-primary-600 disabled:cursor-wait disabled:opacity-60 dark:hover:text-primary-400"
+                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-ui-soft hover:text-primary-600 disabled:cursor-wait disabled:text-ui-faint dark:hover:text-primary-400"
               >
                 <svg v-if="editingAccountId === row.id" class="h-4 w-4 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
@@ -583,6 +583,7 @@ const AccountTestModal = defineAsyncComponent(() => import('@/components/admin/a
 const AccountStatsModal = defineAsyncComponent(() => import('@/components/admin/account/AccountStatsModal.vue'))
 const ScheduledTestsPanel = defineAsyncComponent(() => import('@/components/admin/account/ScheduledTestsPanel.vue'))
 const AccountRecentRequests = defineAsyncComponent(() => import('@/ui/pearl/components/resources/AccountRecentRequests.vue'))
+import { UiBadge } from '@ai-design-system/ui/core'
 import type { SelectOption } from '@/components/common/Select.vue'
 import AccountStatusIndicator from '@/components/account/AccountStatusIndicator.vue'
 import AccountUsageCell from '@/components/account/AccountUsageCell.vue'
@@ -2818,11 +2819,37 @@ const proxyExpiryText = (p: AccountProxy): string => {
   return params ? t(key, params) : t(key)
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+const cancelScrollFrame = () => {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
+const flushScrollActions = () => {
+  menu.show = false
+  if (showAccountToolsDropdown.value) updateAccountToolsDropdownPosition()
+}
+
 // 表格滚动时关闭行操作菜单，并让顶部工具菜单继续贴紧触发按钮。
 const handleScroll = (event: Event) => {
   if (event.target instanceof Element && event.target.closest('.action-menu-content')) return
-  menu.show = false
-  if (showAccountToolsDropdown.value) updateAccountToolsDropdownPosition()
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
+  flushScrollActions()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      flushScrollActions()
+    }
+  })
 }
 
 const handleViewportResize = () => {
@@ -2918,6 +2945,7 @@ onUnmounted(() => {
   }
   pendingUsageBatchIds.clear()
   pendingForcedUsageBatchIds.clear()
+  cancelScrollFrame()
   window.removeEventListener('scroll', handleScroll, true)
   window.removeEventListener('resize', handleViewportResize)
   document.removeEventListener('click', handleClickOutside)
@@ -2958,6 +2986,28 @@ onUnmounted(() => {
 .resource-account-filters{width:100%;min-width:0}
 .account-tools-menu-item {
   @apply flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700;
+}
+.account-pending-sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--pearl-divider, var(--border));
+  background: color-mix(in srgb, var(--warning, #d97706) 6%, transparent);
+}
+.account-pending-sync-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.account-pending-sync-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
 }
 
 .account-tools-menu-icon {

@@ -77,9 +77,36 @@ function onDocumentKeydown(event: KeyboardEvent) {
   }
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+function cancelScrollFrame() {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
 function onViewportChange() {
   if (!show.value) return
   updatePosition()
+}
+
+function onScrollViewportChange() {
+  if (!show.value) return
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
+  updatePosition()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      if (show.value) updatePosition()
+    }
+  })
 }
 
 function updatePosition() {
@@ -113,17 +140,18 @@ function bindGlobalListeners() {
   listenersBound = true
   document.addEventListener('click', onDocumentClick, true)
   document.addEventListener('keydown', onDocumentKeydown)
-  window.addEventListener('resize', onViewportChange)
-  window.addEventListener('scroll', onViewportChange, true)
+  window.addEventListener('resize', onViewportChange, { passive: true })
+  window.addEventListener('scroll', onScrollViewportChange, { capture: true, passive: true })
 }
 
 function unbindGlobalListeners() {
   if (!listenersBound) return
   listenersBound = false
+  cancelScrollFrame()
   document.removeEventListener('click', onDocumentClick, true)
   document.removeEventListener('keydown', onDocumentKeydown)
   window.removeEventListener('resize', onViewportChange)
-  window.removeEventListener('scroll', onViewportChange, true)
+  window.removeEventListener('scroll', onScrollViewportChange, true)
 }
 
 watch(show, (visible) => {

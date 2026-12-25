@@ -261,17 +261,45 @@ export default defineComponent({
       }
     }
 
+    let scrollRafId: number | null = null
+    let scrollDirty = false
+
+    function cancelScrollFrame() {
+      if (scrollRafId !== null) {
+        cancelAnimationFrame(scrollRafId)
+        scrollRafId = null
+      }
+      scrollDirty = false
+    }
+
+    function onScrollUpdatePosition() {
+      if (!open.value) return
+      if (scrollRafId !== null) {
+        scrollDirty = true
+        return
+      }
+      updatePosition()
+      scrollRafId = requestAnimationFrame(() => {
+        scrollRafId = null
+        if (scrollDirty) {
+          scrollDirty = false
+          if (open.value) updatePosition()
+        }
+      })
+    }
+
     function detachPositionListeners() {
+      cancelScrollFrame()
       if (!positionListenersAttached) return
-      window.removeEventListener('scroll', updatePosition, true)
+      window.removeEventListener('scroll', onScrollUpdatePosition, true)
       window.removeEventListener('resize', updatePosition)
       positionListenersAttached = false
     }
 
     function attachPositionListeners() {
       if (positionListenersAttached) return
-      window.addEventListener('scroll', updatePosition, true)
-      window.addEventListener('resize', updatePosition)
+      window.addEventListener('scroll', onScrollUpdatePosition, { capture: true, passive: true })
+      window.addEventListener('resize', updatePosition, { passive: true })
       positionListenersAttached = true
     }
 

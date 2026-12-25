@@ -2672,6 +2672,34 @@ function defaultTaskName(timestamp?: number) {
   return date.toLocaleString()
 }
 
+let scrollRafId: number | null = null
+let scrollDirty = false
+
+function cancelScrollFrame() {
+  if (scrollRafId !== null) {
+    cancelAnimationFrame(scrollRafId)
+    scrollRafId = null
+  }
+  scrollDirty = false
+}
+
+function handleScrollCloseOverlays() {
+  if (scrollRafId !== null) {
+    scrollDirty = true
+    return
+  }
+  closeMoreMenu()
+  closePromptPopover()
+  scrollRafId = requestAnimationFrame(() => {
+    scrollRafId = null
+    if (scrollDirty) {
+      scrollDirty = false
+      closeMoreMenu()
+      closePromptPopover()
+    }
+  })
+}
+
 onMounted(() => {
   void appStore.fetchPublicSettings()
   void refreshPage()
@@ -2680,10 +2708,9 @@ onMounted(() => {
     void cleanupPreviewCache()
   }, 60 * 60 * 1000)
   document.addEventListener('click', closeMoreMenu)
-  window.addEventListener('resize', closeMoreMenu)
-  window.addEventListener('scroll', closeMoreMenu, { capture: true, passive: true })
-  window.addEventListener('resize', closePromptPopover)
-  window.addEventListener('scroll', closePromptPopover, { capture: true, passive: true })
+  window.addEventListener('resize', closeMoreMenu, { passive: true })
+  window.addEventListener('resize', closePromptPopover, { passive: true })
+  window.addEventListener('scroll', handleScrollCloseOverlays, { capture: true, passive: true })
 })
 
 watch(
@@ -2714,11 +2741,11 @@ onBeforeUnmount(() => {
     previewCacheCleanupTimer = null
   }
   clearItemPreviews()
+  cancelScrollFrame()
   document.removeEventListener('click', closeMoreMenu)
   window.removeEventListener('resize', closeMoreMenu)
-  window.removeEventListener('scroll', closeMoreMenu, true)
   window.removeEventListener('resize', closePromptPopover)
-  window.removeEventListener('scroll', closePromptPopover, true)
+  window.removeEventListener('scroll', handleScrollCloseOverlays, true)
 })
 </script>
 

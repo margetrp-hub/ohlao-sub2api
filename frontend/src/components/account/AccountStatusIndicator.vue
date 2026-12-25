@@ -2,30 +2,36 @@
   <div class="account-status">
     <div class="account-status-summary">
       <template v-if="hasError || isRateLimited || isOverloaded">
-        <span
+        <UiBadge
           v-if="hasError"
-          class="badge text-xs badge-danger"
+          variant="dot"
+          tone="danger"
+          class="badge-danger"
           data-testid="account-status-error-badge"
-        >{{ t('admin.accounts.status.error') }}</span>
-        <span v-if="isRateLimited" class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
-        <span v-if="isOverloaded" class="badge text-xs badge-danger">{{ t('admin.accounts.status.overloaded') }}</span>
+        >{{ t('admin.accounts.status.error') }}</UiBadge>
+        <UiBadge v-if="isRateLimited" variant="dot" tone="warning" class="badge-warning">{{ t('admin.accounts.status.rateLimited') }}</UiBadge>
+        <UiBadge v-if="isOverloaded" variant="dot" tone="danger" class="badge-danger">{{ t('admin.accounts.status.overloaded') }}</UiBadge>
         <button
           v-if="isTempUnschedulable"
           type="button"
-          class="badge text-xs badge-warning cursor-pointer"
+          class="account-status-action-btn"
           data-testid="account-status-temp-unsched-badge"
           :title="t('admin.accounts.status.viewTempUnschedDetails')"
           @click="handleTempUnschedClick"
-        >{{ t('admin.accounts.status.tempUnschedulable') }}</button>
+        >
+          <UiBadge variant="dot" tone="warning">{{ t('admin.accounts.status.tempUnschedulable') }}</UiBadge>
+        </button>
       </template>
       <button
         v-else-if="isTempUnschedulable"
         type="button"
-        :class="['badge text-xs', statusClass, 'cursor-pointer']"
+        class="account-status-action-btn"
         :title="t('admin.accounts.status.viewTempUnschedDetails')"
         @click="handleTempUnschedClick"
-      >{{ statusText }}</button>
-      <span v-else :class="['badge text-xs', statusClass]">{{ statusText }}</span>
+      >
+        <UiBadge variant="dot" :tone="statusTone" :class="statusClass">{{ statusText }}</UiBadge>
+      </button>
+      <UiBadge v-else variant="dot" :tone="statusTone" :class="statusClass">{{ statusText }}</UiBadge>
     <!-- Error Info Indicator -->
     <HelpTooltip v-if="hasError && account.error_message" class="!ml-0" width-class="w-72">
       <template #trigger>
@@ -49,12 +55,10 @@
     <!-- Rate Limit Indicator (429) -->
     <HelpTooltip v-if="isRateLimited" class="!ml-0" width-class="w-56">
       <template #trigger>
-        <span
-          class="pearl-chip pearl-chip--warning inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium"
-        >
+        <UiBadge variant="quiet" tone="warning" mono>
           <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
           429
-        </span>
+        </UiBadge>
       </template>
       {{ t('admin.accounts.status.rateLimitedUntil', { time: formatDateTime(account.rate_limit_reset_at) }) }}
     </HelpTooltip>
@@ -62,12 +66,10 @@
     <!-- Overload Indicator (529) -->
     <HelpTooltip v-if="isOverloaded" class="!ml-0" width-class="w-56">
       <template #trigger>
-        <span
-          class="pearl-chip pearl-chip--danger inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium"
-        >
+        <UiBadge variant="quiet" tone="danger" mono>
           <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
           529
-        </span>
+        </UiBadge>
       </template>
       {{ t('admin.accounts.status.overloadedUntil', { time: formatTime(account.overload_until) }) }}
     </HelpTooltip>
@@ -90,32 +92,35 @@
       <HelpTooltip v-for="item in activeModelStatuses" :key="`${item.kind}-${item.model}`" class="!ml-0 !flex mb-1 break-inside-avoid" width-class="w-80">
         <template #trigger>
         <!-- 积分已用尽 -->
-        <span
+        <UiBadge
           v-if="item.kind === 'credits_exhausted'"
-          class="pearl-chip pearl-chip--danger inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium"
+          variant="compound"
+          tone="danger"
+          :prefix="t('admin.accounts.status.creditsExhausted')"
+          mono
         >
-          <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
-          {{ t('admin.accounts.status.creditsExhausted') }}
-          <span class="text-[10px] opacity-75 tabular-nums">{{ formatCountdown(item.reset_at) }}</span>
-        </span>
+          {{ formatCountdown(item.reset_at) }}
+        </UiBadge>
         <!-- 正在走积分（模型限流但积分可用）-->
-        <span
+        <UiBadge
           v-else-if="item.kind === 'credits_active'"
-          class="pearl-chip pearl-chip--warning inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium"
+          variant="compound"
+          tone="warning"
+          :prefix="`⚡ ${formatScopeName(item.model)}`"
+          mono
         >
-          <span>⚡</span>
-          {{ formatScopeName(item.model) }}
-          <span class="text-[10px] opacity-75 tabular-nums">{{ formatCountdown(item.reset_at) }}</span>
-        </span>
+          {{ formatCountdown(item.reset_at) }}
+        </UiBadge>
         <!-- 普通模型限流 -->
-        <span
+        <UiBadge
           v-else
-          class="pearl-chip pearl-chip--info inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium"
+          variant="compound"
+          tone="info"
+          :prefix="formatScopeName(item.model)"
+          mono
         >
-          <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
-          {{ formatScopeName(item.model) }}
-          <span class="text-[10px] opacity-75 tabular-nums">{{ formatCountdown(item.reset_at) }}</span>
-        </span>
+          {{ formatCountdown(item.reset_at) }}
+        </UiBadge>
         </template>
           {{
             item.kind === 'credits_exhausted'
@@ -133,6 +138,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiBadge } from '@ai-design-system/ui/core'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { Account } from '@/types'
@@ -293,7 +299,18 @@ const tempUnschedRecoveryText = computed(() => {
   })
 })
 
-// Computed: status badge class
+const statusTone = computed<'neutral' | 'success' | 'warning' | 'danger'>(() => {
+  if (hasError.value) return 'danger'
+  if (isTempUnschedulable.value) return 'warning'
+  if (props.account.status !== 'active') {
+    return props.account.status === 'error' ? 'danger' : 'neutral'
+  }
+  if (isQuotaExceeded.value) return 'warning'
+  if (!props.account.schedulable) return 'neutral'
+  return 'success'
+})
+
+// Computed: status badge class (kept for semantic selector hooks)
 const statusClass = computed(() => {
   if (hasError.value) {
     return 'badge-danger'
@@ -342,6 +359,8 @@ const handleTempUnschedClick = () => {
 <style scoped>
 .account-status{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;max-width:100%}
 .account-status-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}
+.account-status-action-btn{display:inline-flex;align-items:center;padding:0;border:0;background:transparent;cursor:pointer;border-radius:4px}
+.account-status-action-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .account-status-summary>.badge{flex:none}
 .account-status-recovery{display:block;min-width:0;max-width:100%;font-size:11px;line-height:1.5;text-align:left;white-space:normal;overflow-wrap:anywhere;color:var(--muted,#64748b);font-variant-numeric:tabular-nums}
 .account-status-models{min-width:0;max-width:100%}

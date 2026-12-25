@@ -22,9 +22,9 @@
         </template>
 
         <template #cell-type="{ row }">
-          <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="getTypeBadge(row).className">
+          <UiBadge variant="quiet" :tone="getTypeBadge(row).tone">
             {{ getTypeBadge(row).label }}
-          </span>
+          </UiBadge>
         </template>
 
         <template #cell-endpoint="{ row }">
@@ -54,13 +54,14 @@
         </template>
 
         <template #cell-group="{ row }">
-          <span
+          <UiBadge
             v-if="row.group_id"
-            class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-1 dark:ring-inset dark:ring-indigo-400/25"
+            variant="quiet"
+            tone="accent"
             :title="t('admin.ops.errorLog.id') + ' ' + row.group_id"
           >
             {{ row.group_name || '#' + row.group_id }}
-          </span>
+          </UiBadge>
           <span v-else class="text-sm text-[var(--muted)]">-</span>
         </template>
 
@@ -81,12 +82,13 @@
         </template>
 
         <template #cell-api_key="{ row }">
-          <div v-if="row.api_key_id || row.api_key_name" class="text-sm">
+          <div v-if="row.api_key_id || row.api_key_name" class="flex items-center gap-1.5 text-sm">
             <span class="text-[var(--text)]">{{ row.api_key_name || '#' + row.api_key_id }}</span>
-            <span
+            <UiBadge
               v-if="row.api_key_deleted"
-              class="ml-1 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30"
-            >{{ t('admin.ops.errorLog.keyDeletedBadge') }}</span>
+              variant="quiet"
+              tone="danger"
+            >{{ t('admin.ops.errorLog.keyDeletedBadge') }}</UiBadge>
           </div>
           <span v-else class="text-sm text-[var(--muted)]">-</span>
         </template>
@@ -108,17 +110,29 @@
 
         <template #cell-status="{ row }">
           <div class="flex items-center gap-1.5">
-            <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="getStatusClass(row.status_code)">
-              {{ row.status_code }}
-            </span>
-            <span
+            <UiBadge
               v-if="row.severity"
-              :class="['rounded px-1.5 py-0.5 text-[10px] font-medium', getSeverityClass(row.severity)]"
-            >{{ row.severity }}</span>
-            <span
+              variant="compound"
+              :tone="getStatusTone(row.status_code)"
+              :prefix="row.status_code"
+              mono
+            >
+              {{ row.severity }}
+            </UiBadge>
+            <UiBadge
+              v-else
+              variant="quiet"
+              :tone="getStatusTone(row.status_code)"
+              mono
+            >
+              {{ row.status_code }}
+            </UiBadge>
+            <UiBadge
               v-if="row.request_type != null && row.request_type > 0"
-              class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-[var(--surface-soft)] text-[var(--text)]"
-            >{{ formatRequestType(row.request_type) }}</span>
+              variant="quiet"
+              tone="neutral"
+              mono
+            >{{ formatRequestType(row.request_type) }}</UiBadge>
           </div>
         </template>
 
@@ -181,6 +195,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiBadge } from '@ai-design-system/ui/core'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -188,9 +203,9 @@ import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import type { OpsErrorLog } from '@/api/admin/ops'
 import type { Column } from '@/components/common/types'
-import { getSeverityClass, formatDateTime } from '../utils/opsFormatters'
+import { formatDateTime } from '../utils/opsFormatters'
 import { mapErrorCategory } from '@/utils/errorCategory'
-import { mapErrorSortKey, statusCodeBadgeClass } from '@/utils/errorBadges'
+import { mapErrorSortKey } from '@/utils/errorBadges'
 
 const { t } = useI18n()
 
@@ -257,32 +272,40 @@ function formatRequestType(type: number | null | undefined): string {
   }
 }
 
-// 徽章配色对齐用量明细(UsageTable)的 bg-X-100/text-X-800 体系
-function getTypeBadge(log: OpsErrorLog): { label: string; className: string } {
+type OpsBadgeTone = 'neutral' | 'accent' | 'info' | 'success' | 'warning' | 'danger'
+
+function getStatusTone(code: number): OpsBadgeTone {
+  if (code >= 500) return 'danger'
+  if (code === 429 || code >= 400) return 'warning'
+  return 'neutral'
+}
+
+// 语义 tone 驱动 UiBadge（替代盒状紫/蓝硬编码徽章堆叠）
+function getTypeBadge(log: OpsErrorLog): { label: string; tone: OpsBadgeTone } {
   const phase = String(log.phase || '').toLowerCase()
   const owner = String(log.error_owner || '').toLowerCase()
 
   if (isUpstreamRow(log)) {
-    return { label: t('admin.ops.errorLog.typeUpstream'), className: 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300 dark:ring-1 dark:ring-inset dark:ring-red-400/25' }
+    return { label: t('admin.ops.errorLog.typeUpstream'), tone: 'danger' }
   }
   if (phase === 'request' && owner === 'client') {
-    return { label: t('admin.ops.errorLog.typeRequest'), className: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-1 dark:ring-inset dark:ring-amber-400/25' }
+    return { label: t('admin.ops.errorLog.typeRequest'), tone: 'warning' }
   }
   if (phase === 'auth' && owner === 'client') {
-    return { label: t('admin.ops.errorLog.typeAuth'), className: 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-1 dark:ring-inset dark:ring-blue-400/25' }
+    return { label: t('admin.ops.errorLog.typeAuth'), tone: 'info' }
   }
   if (phase === 'account_auth') {
-    return { label: t('admin.ops.errorLog.typeAccountAuth'), className: 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-1 dark:ring-inset dark:ring-orange-400/25' }
+    return { label: t('admin.ops.errorLog.typeAccountAuth'), tone: 'warning' }
   }
   if (phase === 'routing' && owner === 'platform') {
-    return { label: t('admin.ops.errorLog.typeRouting'), className: 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300 dark:ring-1 dark:ring-inset dark:ring-purple-400/25' }
+    return { label: t('admin.ops.errorLog.typeRouting'), tone: 'accent' }
   }
   if (phase === 'internal' && owner === 'platform') {
-    return { label: t('admin.ops.errorLog.typeInternal'), className: 'bg-[var(--surface-soft)] text-[var(--text)] dark:bg-white/10 dark:ring-1 dark:ring-inset dark:ring-white/15' }
+    return { label: t('admin.ops.errorLog.typeInternal'), tone: 'neutral' }
   }
 
   const fallback = phase || owner || t('common.unknown')
-  return { label: fallback, className: 'bg-[var(--surface-soft)] text-[var(--text)] dark:bg-white/10 dark:ring-1 dark:ring-inset dark:ring-white/15' }
+  return { label: fallback, tone: 'neutral' }
 }
 
 interface Props {
@@ -316,8 +339,6 @@ const emit = defineEmits<Emits>()
 function onSort(key: string, order: 'asc' | 'desc') {
   emit('sort', mapErrorSortKey(key), order)
 }
-
-const getStatusClass = statusCodeBadgeClass
 
 function formatSmartMessage(msg: string): string {
   if (!msg) return ''

@@ -1,6 +1,6 @@
 @import '@ai-design-system/styles/tokens.css';
 @import '@ai-design-system/styles/core.css';
-@import '@ai-design-system/styles/languages.css';
+@import '@ai-design-system/styles/languages/astryx.css';
 @import '@ai-design-system/styles/effects.css';
 @import '@ai-design-system/styles/kinetic.css';
 @import './palettes.css';

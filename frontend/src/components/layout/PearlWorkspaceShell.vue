@@ -2,10 +2,10 @@
   <div ref="shellRef" class="pearl-shell" :class="{ 'pearl-nav-collapsed': appStore.sidebarCollapsed, 'pearl-shell-fullscreen': fullscreen }" :data-pearl-surface="surfaceMode" data-ui-theme="pearl">
     <a href="#main-content" class="pearl-skip-link">{{ appStore.siteName ? `跳至 ${appStore.siteName} 正文` : '跳至主内容' }}</a>
     <AppSidebar @open-command="openCommandPalette" />
-    <div class="pearl-content">
+    <div ref="contentRef" class="pearl-content">
       <PearlHeader @open-command="openCommandPalette" />
       <PearlOfflineBanner />
-      <main id="main-content" class="pearl-main" :data-workspace-page="route.name" :data-page-family="pageFamily"><slot /></main>
+      <main ref="mainRef" id="main-content" class="pearl-main" :data-workspace-page="route.name" :data-page-family="pageFamily"><slot /></main>
     </div>
     <PearlCommandPalette v-if="commandPaletteMounted" v-model:open="commandOpen" />
     <PearlShortcutsModal v-if="shortcutsMounted" v-model:open="shortcutsOpen" />
@@ -31,6 +31,7 @@ import { pageFamilyFor } from '@/theme/page-composition'
 import AppSidebar from './AppSidebar.vue'
 import PearlHeader from '@/ui/pearl/components/PearlHeader.vue'
 import PearlOfflineBanner from '@/ui/pearl/components/feedback/PearlOfflineBanner.vue'
+import { observeScrollPause } from '@ai-design-system/effects'
 import { usePearlCraftEffects } from '@/ui/pearl/composables/usePearlCraftEffects'
 import { createWorkspaceHeaderController, workspaceHeaderKey } from '@/ui/pearl/workspaceHeader'
 import { workspaceShellKey } from './workspaceShell'
@@ -40,6 +41,9 @@ const appStore = useAppStore()
 const route = useRoute()
 const router = useRouter()
 const shellRef = ref<HTMLElement | null>(null)
+const contentRef = ref<HTMLElement | null>(null)
+const mainRef = ref<HTMLElement | null>(null)
+const scrollPauseCleanups: Array<() => void> = []
 const commandPaletteMounted = ref(false)
 const commandOpen = ref(false)
 const shortcutsMounted = ref(false)
@@ -85,8 +89,21 @@ const { pendingChord } = useGlobalShortcuts({
 })
 onMounted(() => {
   onboardingStore.setReplayCallback(replayTour)
+  const scrollTargets = [
+    contentRef.value,
+    mainRef.value,
+    shellRef.value?.querySelector<HTMLElement>('.pearl-nav-scroll') ?? null,
+  ]
+  for (const target of scrollTargets) {
+    if (target) {
+      scrollPauseCleanups.push(observeScrollPause(target))
+    }
+  }
 })
 onBeforeUnmount(() => {
+  for (const stop of scrollPauseCleanups.splice(0)) {
+    stop()
+  }
   onboardingStore.setReplayCallback(null)
 })
 defineExpose({ replayTour })

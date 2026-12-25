@@ -59,7 +59,7 @@
         </div>
         <div
           id="bulk-edit-openai-passthrough-body"
-          :class="!enableOpenAIPassthrough && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIPassthrough && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-openai-passthrough-label"
         >
@@ -110,7 +110,7 @@
         </div>
         <div
           id="bulk-edit-openai-passthrough-model-filter-body"
-          :class="!enableOpenAIPassthroughModelFilter && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIPassthroughModelFilter && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-openai-passthrough-model-filter-label"
         >
@@ -155,7 +155,7 @@
         </div>
         <div
           id="bulk-edit-openai-flatten-namespaces-body"
-          :class="!enableOpenAIFlattenNamespaces && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIFlattenNamespaces && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-openai-flatten-namespaces-label"
         >
@@ -206,7 +206,7 @@
         </div>
         <div
           id="bulk-edit-openai-long-context-billing-body"
-          :class="!enableOpenAILongContextBilling && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAILongContextBilling && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-openai-long-context-billing-label"
         >
@@ -267,7 +267,7 @@
         </div>
         <div
           id="bulk-edit-openai-ignore-default-service-tier-downgrade-body"
-          :class="!enableOpenAIIgnoreDefaultServiceTierDowngrade && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIIgnoreDefaultServiceTierDowngrade && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
         >
@@ -318,7 +318,7 @@
         </div>
         <div
           id="bulk-edit-openai-image-size-tiers-body"
-          :class="!enableOpenAIImageSizeTiers && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIImageSizeTiers && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-openai-image-size-tiers-label"
         >
@@ -355,7 +355,7 @@
           type="text"
           :disabled="!enableBaseUrl"
           class="input"
-          :class="!enableBaseUrl && 'cursor-not-allowed opacity-50'"
+          :class="!enableBaseUrl && 'cursor-not-allowed bg-ui-soft text-ui-muted'"
           :placeholder="t('admin.accounts.bulkEdit.baseUrlPlaceholder')"
           aria-labelledby="bulk-edit-base-url-label"
         />
@@ -397,7 +397,7 @@
 
         <div
           id="bulk-edit-model-restriction-body"
-          :class="!enableModelRestriction && 'pointer-events-none opacity-50'"
+          :class="!enableModelRestriction && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-model-restriction-label"
         >
@@ -730,21 +730,11 @@
           />
         </div>
         <div v-if="enableInterceptWarmup" id="bulk-edit-intercept-warmup-body" class="mt-3">
-          <button
-            type="button"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              interceptWarmupRequests ? 'bg-primary-600' : 'bg-ui-soft'
-            ]"
-            @click="interceptWarmupRequests = !interceptWarmupRequests"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                interceptWarmupRequests ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <UiSwitch
+            v-model="interceptWarmupRequests"
+            :label="t('admin.accounts.interceptWarmupRequests')"
+            hide-label
+          />
         </div>
       </div>
 
@@ -772,21 +762,11 @@
           />
         </div>
         <div v-if="enableHeaderOverride" id="bulk-edit-header-override-body" class="mt-3 space-y-3">
-          <button
-            type="button"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              headerOverrideEnabled ? 'bg-primary-600' : 'bg-ui-soft'
-            ]"
-            @click="headerOverrideEnabled = !headerOverrideEnabled"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                headerOverrideEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <UiSwitch
+            v-model="headerOverrideEnabled"
+            :label="t('admin.accounts.headerOverride.title')"
+            hide-label
+          />
 
           <div v-if="headerOverrideEnabled" class="space-y-3">
             <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
@@ -836,7 +816,7 @@
           <Icon name="exclamationTriangle" size="xs" class="mt-0.5 flex-shrink-0" />
           <span>{{ t('admin.accounts.bulkEdit.proxyOverwriteWarning') }}</span>
         </p>
-        <div id="bulk-edit-proxy-body" :class="!enableProxy && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-proxy-body" :class="!enableProxy && 'pointer-events-none text-ui-muted select-none'">
           <ProxySelector
             v-model="proxyId"
             :proxies="proxies"
@@ -871,7 +851,7 @@
             min="1"
             :disabled="!enableConcurrency"
             class="input"
-            :class="!enableConcurrency && 'cursor-not-allowed opacity-50'"
+            :class="!enableConcurrency && 'cursor-not-allowed bg-ui-soft text-ui-muted'"
             aria-labelledby="bulk-edit-concurrency-label"
             @input="concurrency = Math.max(1, concurrency || 1)"
           />
@@ -900,7 +880,7 @@
             min="1"
             :disabled="!enableLoadFactor"
             class="input"
-            :class="!enableLoadFactor && 'cursor-not-allowed opacity-50'"
+            :class="!enableLoadFactor && 'cursor-not-allowed bg-ui-soft text-ui-muted'"
             aria-labelledby="bulk-edit-load-factor-label"
             @input="loadFactor = (loadFactor &amp;&amp; loadFactor >= 1) ? loadFactor : null"
           />
@@ -930,7 +910,7 @@
             min="1"
             :disabled="!enablePriority"
             class="input"
-            :class="!enablePriority && 'cursor-not-allowed opacity-50'"
+            :class="!enablePriority && 'cursor-not-allowed bg-ui-soft text-ui-muted'"
             aria-labelledby="bulk-edit-priority-label"
           />
         </div>
@@ -959,7 +939,7 @@
             step="0.01"
             :disabled="!enableRateMultiplier"
             class="input"
-            :class="!enableRateMultiplier && 'cursor-not-allowed opacity-50'"
+            :class="!enableRateMultiplier && 'cursor-not-allowed bg-ui-soft text-ui-muted'"
             aria-labelledby="bulk-edit-rate-multiplier-label"
           />
           <p class="input-hint">{{ t('admin.accounts.billingRateMultiplierHint') }}</p>
@@ -992,7 +972,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div id="bulk-edit-status" :class="!enableStatus && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-status" :class="!enableStatus && 'pointer-events-none text-ui-muted select-none'">
           <Select
             v-model="status"
             :options="statusOptions"
@@ -1021,7 +1001,7 @@
         </div>
         <div
           id="bulk-edit-openai-ws-mode"
-          :class="!enableOpenAIWSMode && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIWSMode && 'pointer-events-none text-ui-muted select-none'"
         >
           <p class="mb-3 text-xs text-ui-muted">
             {{ t('admin.accounts.openai.wsModeDesc') }}
@@ -1058,7 +1038,7 @@
         </div>
         <div
           id="bulk-edit-openai-codex-cli-only"
-          :class="!enableCodexCLIOnly && 'pointer-events-none opacity-50'"
+          :class="!enableCodexCLIOnly && 'pointer-events-none text-ui-muted select-none'"
         >
           <p class="mb-3 text-xs text-ui-muted">
             {{ t('admin.accounts.openai.codexCLIOnlyDesc') }}
@@ -1102,7 +1082,7 @@
         </div>
         <div
           id="bulk-edit-openai-codex-app-server"
-          :class="!enableCodexCLIOnlyAppServer && 'pointer-events-none opacity-50'"
+          :class="!enableCodexCLIOnlyAppServer && 'pointer-events-none text-ui-muted select-none'"
         >
           <p class="mb-3 text-xs text-ui-muted">
             {{ t('admin.accounts.openai.codexCLIOnlyAppServerDesc') }}
@@ -1143,7 +1123,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div :class="!enableCodexVideoReadBridge && 'pointer-events-none opacity-50'">
+        <div :class="!enableCodexVideoReadBridge && 'pointer-events-none text-ui-muted select-none'">
           <p class="mb-2 text-xs text-ui-muted">
             {{
               allOpenAIAPIKey
@@ -1171,7 +1151,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div :class="!enableCodexFingerprintMode && 'pointer-events-none opacity-50'">
+        <div :class="!enableCodexFingerprintMode && 'pointer-events-none text-ui-muted select-none'">
           <p class="mb-2 text-xs text-ui-muted">
             {{ t('admin.accounts.openai.codexFingerprintModeDesc') }}
           </p>
@@ -1204,7 +1184,7 @@
         </div>
         <div
           id="bulk-edit-upstream-billing-auto-probe"
-          :class="!enableUpstreamBillingAutoProbe && 'pointer-events-none opacity-50'"
+          :class="!enableUpstreamBillingAutoProbe && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-upstream-billing-auto-probe-label"
         >
@@ -1243,7 +1223,7 @@
         </div>
         <div
           id="bulk-edit-openai-endpoint-capabilities-body"
-          :class="!enableOpenAIEndpointCapabilities && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIEndpointCapabilities && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-openai-endpoint-capabilities-label"
         >
@@ -1292,7 +1272,7 @@
         </div>
         <div
           id="bulk-edit-openai-responses-mode-body"
-          :class="!enableOpenAIResponsesMode && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIResponsesMode && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-openai-responses-mode-label"
         >
@@ -1333,7 +1313,7 @@
         </div>
         <div
           id="bulk-edit-openai-apikey-ws-mode"
-          :class="!enableOpenAIAPIKeyWSMode && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAIAPIKeyWSMode && 'pointer-events-none text-ui-muted select-none'"
         >
           <p class="mb-3 text-xs text-ui-muted">
             {{ t('admin.accounts.openai.wsModeDesc') }}
@@ -1375,7 +1355,7 @@
         </div>
         <div
           id="bulk-edit-openai-compact-mode"
-          :class="!enableOpenAICompactMode && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAICompactMode && 'pointer-events-none text-ui-muted select-none'"
         >
           <Select
             v-model="openAICompactMode"
@@ -1411,7 +1391,7 @@
         </div>
         <div
           id="bulk-edit-openai-compact-model-mapping"
-          :class="!enableOpenAICompactModelMapping && 'pointer-events-none opacity-50'"
+          :class="!enableOpenAICompactModelMapping && 'pointer-events-none text-ui-muted select-none'"
         >
           <div v-if="openAICompactModelMappings.length > 0" class="mb-3 space-y-2">
             <div
@@ -1475,27 +1455,18 @@
 
         <div
           id="bulk-edit-rpm-limit-body"
-          :class="!enableRpmLimit && 'pointer-events-none opacity-50'"
+          :class="!enableRpmLimit && 'pointer-events-none text-ui-muted select-none'"
           role="group"
           aria-labelledby="bulk-edit-rpm-limit-label"
         >
           <div class="mb-3 flex items-center justify-between">
             <span class="text-sm text-ui-text-default">{{ t('admin.accounts.quotaControl.rpmLimit.hint') }}</span>
-            <button
-              type="button"
-              @click="rpmLimitEnabled = !rpmLimitEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                rpmLimitEnabled ? 'bg-primary-600' : 'bg-ui-soft'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  rpmLimitEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <UiSwitch
+              v-model="rpmLimitEnabled"
+              :disabled="!enableRpmLimit"
+              :label="t('admin.accounts.quotaControl.rpmLimit.label')"
+              hide-label
+            />
           </div>
 
           <div v-if="rpmLimitEnabled" class="space-y-3">
@@ -1605,7 +1576,7 @@
           <Icon name="exclamationTriangle" size="xs" class="mt-0.5 flex-shrink-0" />
           <span>{{ t('admin.accounts.bulkEdit.groupsOverwriteWarning') }}</span>
         </p>
-        <div id="bulk-edit-groups" :class="!enableGroups && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-groups" :class="!enableGroups && 'pointer-events-none text-ui-muted select-none'">
           <GroupSelector
             v-model="groupIds"
             :groups="groups"
@@ -1681,6 +1652,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiSwitch } from '@ai-design-system/ui/core'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type {
