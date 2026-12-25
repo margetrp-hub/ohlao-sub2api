@@ -632,20 +632,30 @@ export function applySiteDefaultAppearanceIfUnset(isSubsite: boolean, palette?: 
   if (!paletteCustom && (!hasSavedPalette || paletteAuto)) {
     const targetPalette = getSiteDefaultPalette({ isSubsite, palette })
     const targetPack = targetPalette === 'vermilion' ? DEFAULT_SITE_PACK : ''
+    const targetDecoration: PearlDecoration = targetPack === DEFAULT_SITE_PACK ? 'paper' : 'auto'
     pearlPalette.value = targetPalette
     pearlPack.value = targetPack
+    pearlDecoration.value = targetDecoration
     save('ohlao:pearl:palette', targetPalette)
     if (targetPack) save('ohlao:pearl:pack', targetPack)
     else removeKey('ohlao:pearl:pack')
+    save('ohlao:pearl:decoration', targetDecoration)
     save(PALETTE_AUTO_DEFAULT_KEY, '1')
   }
   const hasSavedMode = read('theme') === 'dark' || read('theme') === 'light'
   const modeAuto = read(MODE_AUTO_DEFAULT_KEY) === '1'
   const modeCustom = read(MODE_CUSTOM_KEY) === '1'
   if (!modeCustom && (!hasSavedMode || modeAuto)) {
-    const targetDark = getSiteDefaultDark({ isSubsite, mode })
+    const explicitMode = mode === 'dark' || mode === 'light' ? mode : ''
+    const targetDark = getSiteDefaultDark({ isSubsite, mode: explicitMode || undefined })
     pearlDark.value = targetDark
-    save('theme', targetDark ? 'dark' : 'light')
+    if (explicitMode) {
+      pearlModePreference.value = targetDark ? 'dark' : 'light'
+      save('theme', targetDark ? 'dark' : 'light')
+    } else {
+      pearlModePreference.value = 'system'
+      removeKey('theme')
+    }
     save(MODE_AUTO_DEFAULT_KEY, '1')
   }
   applyAppearance()
@@ -729,9 +739,9 @@ export function initializePearlAppearance() {
     systemSchemeBound = true
     try {
       const mql = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
-      mql?.addEventListener?.('change', (e) => {
+      mql?.addEventListener?.('change', () => {
         if (!hasExplicitThemeOverride()) {
-          pearlDark.value = Boolean(e.matches)
+          pearlDark.value = getSiteDefaultDark()
           applyAppearance()
         }
       })

@@ -1,11 +1,26 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { getActivePinia } from 'pinia'
 import {
   getPublicTelemetryOverview,
   type PublicTelemetryOverview,
 } from '@/api/publicTelemetry'
+import { useAppStore } from '@/stores/app'
 
 const POLL_INTERVAL_MS = 60_000
 const MIN_REFRESH_GAP_MS = 12_000
+
+function isSubsiteTelemetryDisabled(): boolean {
+  if (typeof window !== 'undefined') {
+    const injected = (window as unknown as { __APP_CONFIG__?: { is_subsite?: boolean } }).__APP_CONFIG__
+    if (injected?.is_subsite) return true
+  }
+  const activePinia = getActivePinia()
+  if (activePinia) {
+    const appStore = useAppStore()
+    if (appStore.isSubsite || appStore.cachedPublicSettings?.is_subsite) return true
+  }
+  return false
+}
 
 const overview = ref<PublicTelemetryOverview | null>(null)
 const loading = ref(false)
@@ -18,6 +33,9 @@ let inFlight: Promise<PublicTelemetryOverview | null> | null = null
 let visibilityAttached = false
 
 async function fetchOverview(force = false): Promise<PublicTelemetryOverview | null> {
+  if (isSubsiteTelemetryDisabled()) {
+    return null
+  }
   const now = Date.now()
   if (!force && overview.value && now - lastFetchedAt.value < MIN_REFRESH_GAP_MS) {
     return overview.value

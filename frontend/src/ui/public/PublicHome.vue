@@ -54,7 +54,7 @@ const activePinia = getActivePinia()
 const appStore = activePinia ? useAppStore() : null
 const authStore = activePinia ? useAuthStore() : null
 
-const isSubsite = computed(() => Boolean(appStore?.isSubsite ?? readInjectedPublicConfig().is_subsite))
+const isSubsite = computed(() => Boolean(appStore?.isSubsite || readInjectedPublicConfig().is_subsite))
 const brandName = computed(() => appStore?.siteName || readInjectedPublicConfig().site_name || 'AI API Gateway')
 const brandSubtitle = computed(
   () =>

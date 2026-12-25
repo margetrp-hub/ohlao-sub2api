@@ -112,6 +112,7 @@ const flagTeamFlag = makeSidebarFlag(FeatureFlags.team)
 const flagTeam = () => flagTeamFlag() && !appStore.isSubsite && !canUseSubsiteWorkspace.value
 const flagStudio = makeSidebarFlag(FeatureFlags.studio)
 const flagGame = makeSidebarFlag(FeatureFlags.game)
+const flagPointsActivity = () => !appStore.isSubsite || flagGame()
 
 // 简易模式不显示管理员的个人区，两种布局仍使用相同的渠道入口和开关。
 function channelNavItems(): NavItem[] {
@@ -148,10 +149,10 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     })(),
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
-    { path: '/activities', label: t('nav.activityCenter'), icon: GiftIcon, hideInSimpleMode: true },
+    { path: '/activities', label: t('nav.activityCenter'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: flagPointsActivity },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/affiliate/rebates', label: t('nav.cashbackHistory'), icon: OrderIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
-    { path: '/activities/checkin', label: t('nav.dailyCheckin'), icon: CalendarCheckIcon, hideInSimpleMode: true },
+    { path: '/activities/checkin', label: t('nav.dailyCheckin'), icon: CalendarCheckIcon, hideInSimpleMode: true, featureFlag: flagPointsActivity },
     { path: '/activities/game', label: t('nav.haolema'), icon: GameIcon, hideInSimpleMode: true, featureFlag: flagGame },
     { path: '/subsite-admin/overview', label: t('nav.subsiteOverview'), icon: GlobeIcon, hideInSimpleMode: true, featureFlag: flagSubsiteWorkspace },
     { path: '/subsite-admin/site', label: t('nav.subsiteSite'), icon: CogIcon, hideInSimpleMode: true, featureFlag: flagSubsiteWorkspace },

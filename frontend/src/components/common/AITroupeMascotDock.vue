@@ -339,6 +339,7 @@ import {
   AI_TROUPE_PERSONAS,
   AI_TROUPE_SECRET_CLICKS_REQUIRED,
   AI_TROUPE_SECRET_WINDOW_MS,
+  AI_TROUPE_TOPUP_EVENT,
   buildLoginWelcomeTip,
   buildLowBalanceTip,
   buildRouteSceneTip,
@@ -351,6 +352,7 @@ import {
   type AITroupeBubbleAction,
   type AITroupeMemberId,
   type AITroupePersona,
+  type AITroupeTopUpDetail,
 } from '@/constants/aiTroupePersonas'
 
 const STORAGE_COLLAPSED_KEY = 'ohlao_ai_troupe_collapsed_v1'
@@ -453,6 +455,10 @@ const matrixMode = ref<boolean>(
 let lastRouteTipAt = 0
 let lastObservedBalance: number | null = null
 let customTipResetTimer: ReturnType<typeof setTimeout> | null = null
+let pendingExplicitTopUp: { amount: number; expiresAt: number } | null = null
+let pendingTopUpFallbackTimer: ReturnType<typeof setTimeout> | null = null
+let lastExplicitTopUpCelebration: { amount: number; at: number } | null = null
+const EXPLICIT_TOPUP_WINDOW_MS = 20_000
 
 // 隐藏彩蛋静默连击计数（零 UI 提示、按角色严格独立）
 let pokeCount = 0
@@ -784,6 +790,56 @@ function handleBubbleAction(to: string) {
   }
 }
 
+function celebrateExplicitTopUp(amount: number, balance: number) {
+  if (matrixMode.value) return
+  const now = Date.now()
+  if (
+    lastExplicitTopUpCelebration &&
+    now - lastExplicitTopUpCelebration.at < EXPLICIT_TOPUP_WINDOW_MS &&
+    Math.abs(lastExplicitTopUpCelebration.amount - amount) < 0.005
+  ) {
+    return
+  }
+  if (pendingTopUpFallbackTimer) {
+    clearTimeout(pendingTopUpFallbackTimer)
+    pendingTopUpFallbackTimer = null
+  }
+  pendingExplicitTopUp = null
+  lastExplicitTopUpCelebration = { amount, at: now }
+  if (Number.isFinite(balance)) {
+    lastObservedBalance = balance
+  }
+  const tip = buildTopUpCelebrationTip(currentPersona.value, amount, Number.isFinite(balance) ? balance : 0)
+  showContextualTip(tip.text, tip.action, 18_000)
+}
+
+function handleExplicitTopUpEvent(event: Event) {
+  const detail = (event as CustomEvent<AITroupeTopUpDetail>).detail
+  if (!detail || !Number.isFinite(detail.amount) || detail.amount < 0.01) return
+  const now = Date.now()
+  if (
+    lastExplicitTopUpCelebration &&
+    now - lastExplicitTopUpCelebration.at < EXPLICIT_TOPUP_WINDOW_MS &&
+    Math.abs(lastExplicitTopUpCelebration.amount - detail.amount) < 0.005
+  ) {
+    return
+  }
+  if (typeof detail.newBalance === 'number' && Number.isFinite(detail.newBalance)) {
+    celebrateExplicitTopUp(detail.amount, detail.newBalance)
+    return
+  }
+  // 支付/兑换结果已明确到账金额，先登记待匹配队列，等紧随其后的 authStore.refreshUser() 返回最新余额时播报准确金额；
+  // 若余额此前已同步过（refreshUser 未产生差值变化），则 600ms 后用当前账户余额兜底播报。
+  pendingExplicitTopUp = { amount: detail.amount, expiresAt: now + EXPLICIT_TOPUP_WINDOW_MS }
+  if (pendingTopUpFallbackTimer) clearTimeout(pendingTopUpFallbackTimer)
+  pendingTopUpFallbackTimer = setTimeout(() => {
+    pendingTopUpFallbackTimer = null
+    if (!pendingExplicitTopUp || pendingExplicitTopUp.expiresAt < Date.now()) return
+    const currentBal = Number(authStore?.user?.balance ?? lastObservedBalance ?? 0)
+    celebrateExplicitTopUp(pendingExplicitTopUp.amount, currentBal)
+  }, 600)
+}
+
 function evaluateUserContextualGreetings() {
   if (!authStore || !authStore.isAuthenticated || !authStore.user || matrixMode.value) return
   const user = authStore.user
@@ -791,12 +847,20 @@ function evaluateUserContextualGreetings() {
   const balance = Number(user.balance ?? 0)
   const hasSub = Boolean(subscriptionStore?.hasActiveSubscriptions)
   const displayName = (user.username || user.email?.split('@')[0] || '').trim()
+  const now = Date.now()
 
-  // 1. 实时充值到账庆祝（余额正向明显跃升）
+  // 1. 实时充值到账庆祝：优先使用支付/兑换回传的精确入账金额；
+  // 若无显式来源（例如并发 API 扣费叠加他端入账），仅播报“余额已入账更新 + 当前余额”，避免把净差值误报成充值金额（如充 $10 并发扣 $0.01 被报成 +$9.99）。
   if (lastObservedBalance !== null && Number.isFinite(balance) && balance - lastObservedBalance >= 0.01) {
-    const delta = balance - lastObservedBalance
     lastObservedBalance = balance
-    const tip = buildTopUpCelebrationTip(currentPersona.value, delta, balance)
+    if (pendingExplicitTopUp && pendingExplicitTopUp.expiresAt >= now) {
+      celebrateExplicitTopUp(pendingExplicitTopUp.amount, balance)
+      return
+    }
+    if (lastExplicitTopUpCelebration && now - lastExplicitTopUpCelebration.at < EXPLICIT_TOPUP_WINDOW_MS) {
+      return
+    }
+    const tip = buildTopUpCelebrationTip(currentPersona.value, null, balance)
     showContextualTip(tip.text, tip.action, 18_000)
     return
   }
@@ -1067,6 +1131,7 @@ onMounted(() => {
   window.addEventListener('keydown', handleWindowKeydown)
   window.addEventListener('resize', handleWindowResize)
   window.addEventListener('ohlao-matrix-mode-change', handleMatrixModeEvent)
+  window.addEventListener(AI_TROUPE_TOPUP_EVENT, handleExplicitTopUpEvent)
 
   void nextTick(() => {
     requestAnimationFrame(() => clampPositionToViewport())
@@ -1101,6 +1166,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleWindowKeydown)
   window.removeEventListener('resize', handleWindowResize)
   window.removeEventListener('ohlao-matrix-mode-change', handleMatrixModeEvent)
+  window.removeEventListener(AI_TROUPE_TOPUP_EVENT, handleExplicitTopUpEvent)
+  if (pendingTopUpFallbackTimer) clearTimeout(pendingTopUpFallbackTimer)
   if (bounceTimer) clearTimeout(bounceTimer)
   if (bubbleLineTimer) clearInterval(bubbleLineTimer)
   if (hoverLeaveTimer) clearTimeout(hoverLeaveTimer)

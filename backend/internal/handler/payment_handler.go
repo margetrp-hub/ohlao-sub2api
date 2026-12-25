@@ -34,12 +34,37 @@ func NewPaymentHandler(paymentService *service.PaymentService, configService *se
 // GetPaymentConfig returns the payment system configuration.
 // GET /api/v1/payment/config
 func (h *PaymentHandler) GetPaymentConfig(c *gin.Context) {
-	cfg, err := h.configService.GetPaymentConfig(c.Request.Context())
+	ctx := c.Request.Context()
+	cfg, err := h.configService.GetPaymentConfig(ctx)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, cfg)
+	if cfg == nil {
+		response.Success(c, cfg)
+		return
+	}
+	out := *cfg
+	_, isSubsiteTenant := service.SubsiteTenantFromContext(ctx)
+	isSubsiteDownstream := false
+	subject, hasSubject := middleware2.GetAuthSubjectFromContext(c)
+	if hasSubject && subject.UserID > 0 && h.paymentService != nil {
+		isSubsiteDownstream = h.paymentService.IsSubsiteDownstreamUser(ctx, subject.UserID)
+	}
+	if isSubsiteTenant || isSubsiteDownstream {
+		out.HelpText = ""
+		out.HelpImageURL = ""
+		out.RechargeBonusTiers = []service.RechargeBonusTier{}
+		out.RechargeBonusNotice = ""
+		out.ProductNamePrefix = ""
+		out.ProductNameSuffix = ""
+	} else if hasSubject && subject.UserID > 0 && h.paymentService != nil {
+		if !h.paymentService.IsUserEligibleForC2CRechargeBonus(ctx, subject.UserID) {
+			out.RechargeBonusTiers = []service.RechargeBonusTier{}
+			out.RechargeBonusNotice = ""
+		}
+	}
+	response.Success(c, &out)
 }
 
 // GetPlans returns subscription plans available for sale.

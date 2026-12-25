@@ -219,6 +219,7 @@ import { buildPaymentErrorToastMessage, describePaymentScenarioError } from './p
 import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } from './paymentWechatResume'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import { sanitizeUrl } from '@/utils/url'
+import { emitAITroupeTopUp } from '@/constants/aiTroupePersonas'
 
 const i18n = useI18n()
 const { t } = i18n
@@ -463,6 +464,9 @@ function onPaymentDone() {
 async function onPaymentSuccess() {
   const completedPayment = { ...paymentState.value }
   removeRecoverySnapshot()
+  if (completedPayment.orderType === 'balance' && completedPayment.amount > 0) {
+    emitAITroupeTopUp({ amount: completedPayment.amount, source: 'payment' })
+  }
   authStore.refreshUser()
   if (paymentState.value.orderType === 'subscription') {
     subscriptionStore.fetchActiveSubscriptions(true).catch(() => {})

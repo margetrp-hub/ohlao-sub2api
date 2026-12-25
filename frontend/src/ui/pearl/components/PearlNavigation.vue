@@ -147,12 +147,27 @@ const memberBadge = computed(() => {
     const tier = m.tier
     const isDedicated = (m.tiers?.length ?? 0) === 1
     if (isDedicated) {
-      const isOwner = tier.name.includes('站长')
+      if (tier.name.includes('站长')) {
+        return {
+          label: tier.name,
+          code: 'PRO',
+          tone: 'owner',
+          icon: Crown,
+        }
+      }
+      if (tier.name.includes('团队')) {
+        return {
+          label: tier.name,
+          code: 'TEAM',
+          tone: 'team',
+          icon: Gem,
+        }
+      }
       return {
-        label: tier.name,
-        code: isOwner ? 'PRO' : 'TEAM',
-        tone: isOwner ? 'owner' : 'team',
-        icon: isOwner ? Crown : Gem,
+        label: isZh.value ? tier.name : 'Standard',
+        code: 'STD',
+        tone: 'v1',
+        icon: UserRound,
       }
     }
     const idx = Math.max(0, Math.min(TIER_ICONS.length - 1, tier.level ?? 0))

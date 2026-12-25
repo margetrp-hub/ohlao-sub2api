@@ -366,6 +366,21 @@ func TestBuildPaymentSubjectAppliesAffixToSubscriptionPlanDefaultName(t *testing
 	}
 }
 
+func TestBuildPaymentSubjectForContextUsesSubsiteSiteName(t *testing.T) {
+	t.Parallel()
+
+	svc := &PaymentService{}
+	cfg := &PaymentConfig{
+		ProductNamePrefix: "OHLAO",
+		ProductNameSuffix: "Main",
+	}
+	subCtx := WithSubsiteTenant(context.Background(), &SubsiteTenant{ID: 7, SiteName: "Acme AI"})
+	got := svc.buildPaymentSubjectForContext(subCtx, nil, 10, cfg, nil)
+	if got != "Acme AI 10.00 CNY" {
+		t.Fatalf("buildPaymentSubjectForContext(subsite) = %q, want %q", got, "Acme AI 10.00 CNY")
+	}
+}
+
 func TestMaybeBuildWeChatOAuthRequiredResponse(t *testing.T) {
 	t.Setenv("PAYMENT_RESUME_SIGNING_KEY", "0123456789abcdef0123456789abcdef")
 

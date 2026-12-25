@@ -67,9 +67,26 @@ func (h *PublicTelemetryHandler) Ping(c *gin.Context) {
 	})
 }
 
+func isSubsiteTelemetryRequest(c *gin.Context) bool {
+	if _, ok := middleware2.GetSubsiteTenantFromContext(c); ok {
+		return true
+	}
+	if c != nil && c.Request != nil {
+		if _, ok := service.SubsiteTenantFromContext(c.Request.Context()); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // Overview 返回聚合可用性、AI 天气和核验指标。
+// 分站域名访问时强制返回 404，避免暴露主站全量 group_id 与主站车队遥测。
 // GET /api/v1/public/telemetry/overview
 func (h *PublicTelemetryHandler) Overview(c *gin.Context) {
+	if isSubsiteTelemetryRequest(c) {
+		c.Status(http.StatusNotFound)
+		return
+	}
 	if h == nil || h.telemetryService == nil {
 		response.InternalError(c, "Telemetry service unavailable")
 		return
@@ -86,6 +103,10 @@ func (h *PublicTelemetryHandler) Overview(c *gin.Context) {
 // Stream sends aggregate health on a fixed cadence, independent of user requests.
 // GET /api/v1/public/telemetry/stream
 func (h *PublicTelemetryHandler) Stream(c *gin.Context) {
+	if isSubsiteTelemetryRequest(c) {
+		c.Status(http.StatusNotFound)
+		return
+	}
 	if h == nil || h.telemetryService == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "telemetry stream unavailable"})
 		return

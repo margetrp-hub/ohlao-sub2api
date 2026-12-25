@@ -56,6 +56,7 @@ import type { PublicOrderVerifyResult } from '@/api/payment'
 import type { OrderStatus, PaymentOrder } from '@/types/payment'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import { normalizePaymentMethodForDisplay, paymentMethodI18nKey } from './paymentUx'
+import { emitAITroupeTopUp } from '@/constants/aiTroupePersonas'
 
 const i18n = useI18n()
 const { t } = i18n
@@ -187,6 +188,9 @@ function refreshAfterFulfillment(nextOrder: ResolvedOrder | null): void {
   }
   if ('order_type' in nextOrder && nextOrder.order_type !== 'balance') {
     return
+  }
+  if (hasAmountFields(nextOrder) && nextOrder.amount > 0) {
+    emitAITroupeTopUp({ amount: nextOrder.amount, source: 'payment' })
   }
 
   void authStore.refreshUser().catch(() => {

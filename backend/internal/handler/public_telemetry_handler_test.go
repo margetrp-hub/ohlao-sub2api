@@ -162,17 +162,39 @@ func TestPublicTelemetryHandlerServeMascotWhitelistAndSubsiteIsolation(t *testin
 		}
 	}
 
-	// 3. 分站域名请求强制返回 404（白标隔离铁律）
+	// 3. 分站域名请求强制返回 404（白标隔离铁律），但 Ping 测速保持 200
+	hub := service.NewPublicTelemetryHub(4, 4)
+	hWithSvc := NewPublicTelemetryHandlerWithService(service.NewPublicTelemetryServiceFromEnt(nil, hub), dir)
 	rSub := gin.New()
 	rSub.Use(func(c *gin.Context) {
-		c.Set(string(middleware2.ContextKeySubsiteTenant), &service.SubsiteTenant{ID: 42, SiteName: "Subsite"})
+		tenant := &service.SubsiteTenant{ID: 42, SiteName: "Subsite"}
+		c.Set(string(middleware2.ContextKeySubsiteTenant), tenant)
+		c.Request = c.Request.WithContext(service.WithSubsiteTenant(c.Request.Context(), tenant))
 		c.Next()
 	})
-	rSub.GET("/api/v1/public/mascot/:file", h.ServeMascot)
+	rSub.GET("/api/v1/public/mascot/:file", hWithSvc.ServeMascot)
+	rSub.GET("/api/v1/public/telemetry/overview", hWithSvc.Overview)
+	rSub.GET("/api/v1/public/telemetry/stream", hWithSvc.Stream)
+	rSub.GET("/api/v1/public/telemetry/ping", hWithSvc.Ping)
 
 	wSub := httptest.NewRecorder()
 	rSub.ServeHTTP(wSub, httptest.NewRequest(http.MethodGet, "/api/v1/public/mascot/hajimi_idle.mp4", nil))
 	if wSub.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for subsite tenant accessing mascot, got %d", wSub.Code)
+	}
+	wOverview := httptest.NewRecorder()
+	rSub.ServeHTTP(wOverview, httptest.NewRequest(http.MethodGet, "/api/v1/public/telemetry/overview", nil))
+	if wOverview.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for subsite tenant accessing telemetry overview, got %d", wOverview.Code)
+	}
+	wStream := httptest.NewRecorder()
+	rSub.ServeHTTP(wStream, httptest.NewRequest(http.MethodGet, "/api/v1/public/telemetry/stream", nil))
+	if wStream.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for subsite tenant accessing telemetry stream, got %d", wStream.Code)
+	}
+	wSubPing := httptest.NewRecorder()
+	rSub.ServeHTTP(wSubPing, httptest.NewRequest(http.MethodGet, "/api/v1/public/telemetry/ping", nil))
+	if wSubPing.Code != http.StatusOK {
+		t.Fatalf("expected 200 for subsite tenant accessing telemetry ping, got %d", wSubPing.Code)
 	}
 }

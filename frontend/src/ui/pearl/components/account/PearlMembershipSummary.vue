@@ -3,8 +3,11 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Award, Check, Crown, Gem, Info, Medal, RefreshCw, Sparkles } from '@lucide/vue'
 import { getMembership, type UserMembership, type MembershipTier } from '@/api/membership'
+import { useAppStore } from '@/stores/app'
+import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import PearlRollingNumber from '../primitives/PearlRollingNumber.vue'
 const props = defineProps<{ userId?: number }>()
+const appStore = useAppStore()
 const { locale } = useI18n()
 const text = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const icons = [Award, Medal, Award, Crown, Gem, Sparkles]
@@ -14,6 +17,12 @@ const loading = ref(false)
 const failed = ref(false)
 let controller: AbortController | null = null
 const isDedicatedTrack = computed(() => (member.value?.tiers?.length ?? 0) === 1)
+const isSubsiteOwnerTrack = computed(() => Boolean(member.value?.tier?.name?.includes('站长')))
+const showCheckinLink = computed(() => {
+  if (isSubsiteOwnerTrack.value) return false
+  if (appStore.isSubsite) return isFeatureFlagEnabled(FeatureFlags.game)
+  return true
+})
 const dedicatedTrackHint = computed(() => {
   const tier = member.value?.tier
   if (!tier) return ''
@@ -25,7 +34,7 @@ const dedicatedTrackHint = computed(() => {
   if (tier.name.includes('团队')) {
     return text(`企业团队专属共享折扣 ×${(tier.discount ?? 1).toFixed(2)}，已替代个人阶梯成长体系。`, `Enterprise team shared discount ×${(tier.discount ?? 1).toFixed(2)} replaces individual membership tiers.`)
   }
-  return text('当前分站账户由所在站点独立定价与结算，不适用主站个人会员阶梯。', 'Subsite account pricing and billing are managed independently by your site.')
+  return text('当前账户按所在站点定价与费率规则独立结算。', 'Your account is billed according to this site\'s pricing rules.')
 })
 async function refresh() {
   controller?.abort()
@@ -78,7 +87,7 @@ const dollars = (value: number) => '$' + value.toLocaleString('en-US', { maximum
     <template v-if="member">
       <div class="pmc-discount-row">
         <p class="pmc-label" data-testid="membership-discount">{{ text('消费折扣', 'Usage discount') }} ×{{ (member.tier.discount ?? 1).toFixed(2) }}</p>
-        <RouterLink to="/activities/checkin" class="pmc-checkin-link" data-testid="membership-checkin-link">{{ text('前往积分签到 →', 'Daily Check-in & Points →') }}</RouterLink>
+        <RouterLink v-if="showCheckinLink" to="/activities/checkin" class="pmc-checkin-link" data-testid="membership-checkin-link">{{ text('前往积分签到 →', 'Daily Check-in & Points →') }}</RouterLink>
       </div>
       <div v-if="isDedicatedTrack" class="pmc-dedicated-note" data-testid="membership-dedicated-track">
         {{ dedicatedTrackHint }}

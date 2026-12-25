@@ -411,13 +411,51 @@ export function buildLowBalanceTip(persona: AITroupePersona, balance: number): A
   }
 }
 
+export const AI_TROUPE_TOPUP_EVENT = 'ohlao-ai-troupe-topup'
+
+export interface AITroupeTopUpDetail {
+  amount: number
+  newBalance?: number
+  source?: 'payment' | 'redeem'
+}
+
+export function emitAITroupeTopUp(detail: AITroupeTopUpDetail): void {
+  if (typeof window === 'undefined') return
+  if (!Number.isFinite(detail.amount) || detail.amount < 0.01) return
+  try {
+    window.dispatchEvent(new CustomEvent<AITroupeTopUpDetail>(AI_TROUPE_TOPUP_EVENT, { detail }))
+  } catch {
+    // 忽略受限环境事件派发异常
+  }
+}
+
 export function buildTopUpCelebrationTip(
   persona: AITroupePersona,
-  delta: number,
+  delta: number | null,
   newBalance: number,
 ): AITroupeContextualTip {
+  const bal = `$${Math.max(0, newBalance).toFixed(2)}`
+  const hasExactAmount = delta !== null && Number.isFinite(delta) && delta >= 0.01
+  if (!hasExactAmount) {
+    switch (persona.id) {
+      case 'dafeiyu':
+        return {
+          text: `哇塞！新口粮已经入账啦！当前余额 ${bal}，白米饭管够随便干饭~`,
+          action: { label: '去挑活动分组 →', to: '/catalog' },
+        }
+      case 'hajimi':
+        return {
+          text: `耶喵！！余额已入账更新，当前余额 ${bal}，哈吉米动力拉满随时待命！`,
+          action: { label: '去看看活动分组 →', to: '/catalog' },
+        }
+      default:
+        return {
+          text: `账户余额已入账更新，当前余额 ${bal}！欢迎去模型广场挑个超值活动分组试试~`,
+          action: { label: '去看看 →', to: '/catalog' },
+        }
+    }
+  }
   const add = `+$${delta.toFixed(2)}`
-  const bal = `$${newBalance.toFixed(2)}`
   switch (persona.id) {
     case 'dafeiyu':
       return {

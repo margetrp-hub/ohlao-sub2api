@@ -179,7 +179,8 @@ func TestChannelMonitorV2MatrixForwardsGroupingAndAdminScope(t *testing.T) {
 	repo := &channelMonitorV2RepoStub{config: ChannelMonitorV2Config{Enabled: true}, matrix: want}
 	result, err := NewChannelMonitorV2Service(repo).Matrix(context.Background(), ChannelMonitorV2Filter{}, ChannelMonitorV2GroupByPlatformModel, true)
 	require.NoError(t, err)
-	require.Same(t, want, result)
+	require.Equal(t, want, result)
+	require.NotSame(t, want, result)
 	require.Equal(t, ChannelMonitorV2GroupByPlatformModel, repo.group)
 	require.True(t, repo.admin)
 
@@ -630,4 +631,40 @@ func TestMonitorPrivateSparseWindow(t *testing.T) {
 			require.Equal(t, 0.25, m.CacheRate)
 		}
 	}
+}
+
+func TestChannelMonitorV2CacheKeyIsolatesGroupScopeAndClonesMatrix(t *testing.T) {
+	baseFilter := ChannelMonitorV2Filter{Range: "90m"}
+	subsiteA := ChannelMonitorV2Filter{Range: "90m", RestrictGroups: true, AllowedGroupIDs: []int64{10, 20}}
+	subsiteAShuffled := ChannelMonitorV2Filter{Range: "90m", RestrictGroups: true, AllowedGroupIDs: []int64{20, 10, 10}}
+	subsiteB := ChannelMonitorV2Filter{Range: "90m", RestrictGroups: true, AllowedGroupIDs: []int64{30}}
+	subsiteEmpty := ChannelMonitorV2Filter{Range: "90m", RestrictGroups: true, AllowedGroupIDs: nil}
+
+	keyAdmin := buildChannelMonitorV2CacheKey("dims", 1, true, false, "", baseFilter)
+	keyA := buildChannelMonitorV2CacheKey("dims", 1, true, false, "", subsiteA)
+	keyAShuffled := buildChannelMonitorV2CacheKey("dims", 1, true, false, "", subsiteAShuffled)
+	keyB := buildChannelMonitorV2CacheKey("dims", 1, true, false, "", subsiteB)
+	keyEmpty := buildChannelMonitorV2CacheKey("dims", 1, true, false, "", subsiteEmpty)
+
+	require.NotEqual(t, keyAdmin, keyA, "main-site unrestricted scope must not collide with subsite scope")
+	require.Equal(t, keyA, keyAShuffled, "normalized allowed group sets should share cache key")
+	require.NotEqual(t, keyA, keyB, "distinct subsites must not share cache key")
+	require.NotEqual(t, keyAdmin, keyEmpty, "empty restricted scope must not collide with unrestricted scope")
+
+	gid := int64(10)
+	repo := &channelMonitorV2RepoStub{
+		config: ChannelMonitorV2Config{Enabled: true, Version: 1},
+		matrix: &ChannelMonitorV2Matrix{
+			Items: []ChannelMonitorV2MatrixRow{{GroupID: &gid, GroupName: "Main Group"}},
+		},
+	}
+	svc := NewChannelMonitorV2Service(repo)
+	first, err := svc.Matrix(context.Background(), subsiteA, ChannelMonitorV2GroupByPlatformGroup, false)
+	require.NoError(t, err)
+	require.Len(t, first.Items, 1)
+	first.Items[0].GroupName = "Subsite Renamed"
+
+	second, err := svc.Matrix(context.Background(), subsiteA, ChannelMonitorV2GroupByPlatformGroup, false)
+	require.NoError(t, err)
+	require.Equal(t, "Main Group", second.Items[0].GroupName, "mutating returned Matrix items must not poison cached entry")
 }

@@ -592,11 +592,13 @@ func TestUserMembership_SubsiteOwnerDiscount9Cols(t *testing.T) {
 	require.InDelta(t, 1.0, mL1.Tier.Discount, 1e-10)
 	require.Len(t, mL1.Tiers, 1)
 
-	// 分站下游用户保持 1.00 无 C 端会员折
+	// 分站下游用户保持 1.00 无 C 端会员折，且返回中性白标名称（不暴露“分站”字样）
 	mock.ExpectQuery("SELECT COALESCE").WithArgs(int64(903)).
 		WillReturnRows(sqlmock.NewRows(cols).AddRow(5000.0, true, now, now, string(tiersJSON), int64(12), false, nil, nil))
 	mDown, err := usageSvc.GetUserMembership(context.Background(), 903)
 	require.NoError(t, err)
+	require.Equal(t, "标准账户", mDown.Tier.Name)
+	require.NotContains(t, mDown.Tier.Name, "分站")
 	require.InDelta(t, 1.0, mDown.Tier.Discount, 1e-10)
 	require.Len(t, mDown.Tiers, 1)
 

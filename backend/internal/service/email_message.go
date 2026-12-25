@@ -76,7 +76,7 @@ func generateMIMEBoundary() (string, error) {
 	if _, err := rand.Read(buf); err != nil {
 		return "", err
 	}
-	return "ohlao-alt-" + hex.EncodeToString(buf), nil
+	return "mail-alt-" + hex.EncodeToString(buf), nil
 }
 
 func writeQuotedPrintablePart(buf *bytes.Buffer, contentType, content string) error {

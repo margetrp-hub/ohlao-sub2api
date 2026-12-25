@@ -112,6 +112,11 @@ describe('public site configuration', () => {
 
     const subsitePages = buildDocs('https://subsite.invalid', { isSubsite: true })
     expect(subsitePages.some(p => p.id === 'ohlao-assistant')).toBe(false)
-    expect(JSON.stringify(subsitePages)).not.toContain('OHLAO-Assistant-')
+    expect(subsitePages.some(p => p.id === 'membership')).toBe(false)
+    expect(subsitePages.some(p => p.id === 'points-guide')).toBe(false)
+    expect(subsitePages.some(p => p.id === 'affiliate-guide')).toBe(false)
+    const serializedSubsiteDocs = JSON.stringify(subsitePages)
+    expect(serializedSubsiteDocs).not.toContain('OHLAO-Assistant-')
+    expect(serializedSubsiteDocs).not.toMatch(/OH\s*LAO/i)
   })
 })

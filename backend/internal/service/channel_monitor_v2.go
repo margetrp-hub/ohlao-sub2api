@@ -480,6 +480,10 @@ func (s *ChannelMonitorV2Service) getOrLoadCached(key string, load func() (any, 
 }
 
 func buildChannelMonitorV2CacheKey(method string, cfgVersion int, admin, hideTP bool, groupBy ChannelMonitorV2GroupBy, filter ChannelMonitorV2Filter) string {
+	var allowedGroups []int64
+	if filter.RestrictGroups {
+		allowedGroups = normalizeInt64Set(filter.AllowedGroupIDs)
+	}
 	raw, err := json.Marshal(struct {
 		M   string                  `json:"m"`
 		V   int                     `json:"v"`
@@ -492,10 +496,13 @@ func buildChannelMonitorV2CacheKey(method string, cfgVersion int, admin, hideTP 
 		P   []string                `json:"p,omitempty"`
 		Mo  []string                `json:"mo,omitempty"`
 		Grp []int64                 `json:"grp,omitempty"`
+		RG  bool                    `json:"rg,omitempty"`
+		AG  []int64                 `json:"ag,omitempty"`
 	}{
 		M: method, V: cfgVersion, A: admin, H: hideTP, G: groupBy,
 		R: filter.Range, S: filter.Start.UTC().Unix(), E: filter.End.UTC().Unix(),
 		P: filter.Platforms, Mo: filter.Models, Grp: filter.GroupIDs,
+		RG: filter.RestrictGroups, AG: allowedGroups,
 	})
 	if err != nil {
 		return ""
@@ -703,7 +710,14 @@ func (s *ChannelMonitorV2Service) Matrix(ctx context.Context, filter ChannelMoni
 		return nil, err
 	}
 	matrix, _ := val.(*ChannelMonitorV2Matrix)
-	return matrix, nil
+	if matrix == nil {
+		return nil, nil
+	}
+	// Return a shallow copy with cloned Items so caller-side group name localization
+	// and subsite renaming never mutate cached entries or race across requests.
+	cp := *matrix
+	cp.Items = slices.Clone(matrix.Items)
+	return &cp, nil
 }
 
 // The repository emits sparse observations. Check gaps before privacy redaction:

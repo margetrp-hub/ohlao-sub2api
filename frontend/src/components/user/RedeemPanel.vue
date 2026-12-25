@@ -385,6 +385,7 @@ import { listMyBonusWallets, type SubsiteBonusWalletView } from '@/api/subsiteAd
 import { UiSuccessCheck } from '@ai-design-system/ui/core'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
+import { emitAITroupeTopUp } from '@/constants/aiTroupePersonas'
 
 const props = defineProps<{
   autoFocus?: boolean
@@ -554,6 +555,17 @@ const handleRedeem = async () => {
     const result = await redeemAPI.redeem(cleanedCode)
 
     redeemResult.value = result
+    if (
+      (result.type === 'balance' || result.type === 'admin_balance') &&
+      typeof result.value === 'number' &&
+      result.value > 0
+    ) {
+      emitAITroupeTopUp({
+        amount: result.value,
+        newBalance: typeof result.new_balance === 'number' ? result.new_balance : undefined,
+        source: 'redeem',
+      })
+    }
 
     try {
       await authStore.refreshUser()

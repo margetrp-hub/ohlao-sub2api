@@ -21,7 +21,7 @@ func (h *UsageHandler) PointsAccount(c *gin.Context) {
 		return
 	}
 	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite && !service.EffectiveGameEnabled(c.Request.Context(), h.settingService) {
-		response.Forbidden(c, "当前分站暂未开放积分活动")
+		response.Forbidden(c, "当前站点暂未开放积分活动")
 		return
 	}
 	action := "read"
@@ -56,7 +56,7 @@ func (h *UsageHandler) PointsRedeemCatalog(c *gin.Context) {
 		return
 	}
 	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite && !service.EffectiveGameEnabled(c.Request.Context(), h.settingService) {
-		response.Forbidden(c, "当前分站暂未开放积分兑换")
+		response.Forbidden(c, "当前站点暂未开放积分兑换")
 		return
 	}
 	c.Header("Cache-Control", "no-store")
@@ -75,7 +75,7 @@ func (h *UsageHandler) PointsRedeem(c *gin.Context) {
 		return
 	}
 	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite && !service.EffectiveGameEnabled(c.Request.Context(), h.settingService) {
-		response.Forbidden(c, "当前分站暂未开放积分兑换")
+		response.Forbidden(c, "当前站点暂未开放积分兑换")
 		return
 	}
 	var req struct {
@@ -101,7 +101,7 @@ func (h *UsageHandler) PointsBindings(c *gin.Context) {
 		return
 	}
 	if _, isSubsite := service.SubsiteTenantFromContext(c.Request.Context()); isSubsite && !service.EffectiveGameEnabled(c.Request.Context(), h.settingService) {
-		response.Forbidden(c, "当前分站暂未开放积分活动")
+		response.Forbidden(c, "当前站点暂未开放积分活动")
 		return
 	}
 	c.Header("Cache-Control", "no-store")

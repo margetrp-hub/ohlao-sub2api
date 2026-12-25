@@ -1196,6 +1196,11 @@ router.beforeEach(async (to, _from, next) => {
         return
       }
     }
+    // Subsite white-label isolation: main-site media showcases are not exposed on subsites.
+    if (appStore.isSubsite && (to.name === 'PublicImage' || to.name === 'PublicVideo')) {
+      next('/')
+      return
+    }
     // Backend mode: block public pages for unauthenticated users (except login, key-usage, setup)
     if (appStore.backendModeEnabled && !authStore.isAuthenticated) {
       const isAllowed = isBackendModePublicRouteAllowed(to.path, authStore.hasPendingAuthSession)
@@ -1242,10 +1247,13 @@ router.beforeEach(async (to, _from, next) => {
 
   const defaultHome = authStore.isAdmin ? '/admin/dashboard' : '/dashboard'
   const matchedRules = getMatchingRestrictedRouteRules(to.path)
+  const needsSubsiteActivityCheck =
+    appStore.isSubsite && (to.path === '/activities' || matchesRoutePrefix(to.path, '/activities/checkin'))
   const needsPublicSettings = Boolean(
     to.meta.requiresPayment
     || to.meta.requiresRiskControl
     || to.meta.requiresSubscription
+    || needsSubsiteActivityCheck
     || matchedRules.some((rule) => rule.flag),
   )
 
@@ -1268,6 +1276,10 @@ router.beforeEach(async (to, _from, next) => {
   // Only an explicit value from successfully loaded settings can disable a route.
   // A transient settings failure is unknown state, not a confirmed feature toggle.
   if (appStore.publicSettingsLoaded) {
+    if (needsSubsiteActivityCheck && !isFeatureFlagEnabled(FeatureFlags.game)) {
+      next(defaultHome)
+      return
+    }
     for (const rule of matchedRules) {
       if (rule.flag && !isFeatureFlagEnabled(rule.flag)) {
         next(rule.redirectTo ?? defaultHome)

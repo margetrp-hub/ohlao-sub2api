@@ -351,6 +351,7 @@ var seoDocEntries = []seoDocEntry{
 		Description: "了解基于累计美元实际消费的会员成长档位、生效倍率折扣计算以及与订阅/积分的区别。",
 		Keywords:    "会员等级折扣,大模型 API 阶梯优惠,消费成长体系",
 		Priority:    "0.6",
+		MainOnly:    true,
 	},
 	{
 		Slug:        "points-guide",
@@ -359,6 +360,7 @@ var seoDocEntries = []seoDocEntry{
 		Description: "开通积分账户、每日签到规则、一次性绑定码关联外部身份以及解绑后的积分归属说明。",
 		Keywords:    "积分签到,一次性绑定码,站内活动积分指南",
 		Priority:    "0.6",
+		MainOnly:    true,
 	},
 	{
 		Slug:        "affiliate-guide",
@@ -367,6 +369,7 @@ var seoDocEntries = []seoDocEntry{
 		Description: "获取个人邀请链接与邀请码、核对返现明细以及将返现转入站点余额的操作说明。",
 		Keywords:    "邀请返利,返现记录核对,API 推广返佣",
 		Priority:    "0.6",
+		MainOnly:    true,
 	},
 	{
 		Slug:        "errors",

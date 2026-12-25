@@ -2,6 +2,7 @@ package handler
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
@@ -185,12 +186,19 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		if len(sections) == 0 {
 			continue
 		}
+		name := ch.Name
 		desc := ch.Description
 		if isSubsiteContext {
 			desc = ""
+			idx := strconv.Itoa(len(out) + 1)
+			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(acceptLanguage)), "en") {
+				name = "Service Channel " + idx
+			} else {
+				name = "服务通道 " + idx
+			}
 		}
 		out = append(out, userAvailableChannel{
-			Name:        ch.Name,
+			Name:        name,
 			Description: desc,
 			Platforms:   sections,
 		})

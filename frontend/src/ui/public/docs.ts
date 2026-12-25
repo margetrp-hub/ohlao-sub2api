@@ -54,7 +54,7 @@ export function buildDocs(base: string, options?: { isSubsite?: boolean }): DocP
       section('billing', '价格与用量', ['同一模型在不同分组的倍率、额度和可用能力可能不同。价格以模型广场和控制台配置为准，实际扣费在使用记录中核对。', '输入、输出、缓存写入和缓存读取可能采用不同单价。不能只用总 token 乘输入价来推算整笔费用。']),
       section('fallback', '自动分组', ['启用自动分组时，只会在用户勾选的同平台分组内按倍率从低到高尝试；当前档位不可用才尝试下一档。后续请求优先再试原档，恢复后回到原档。切换前请核对可接受的倍率。'])
     ] },
-    ...workspaceDocs(),
+    ...workspaceDocs(isSubsite),
     { id: 'chat-completions', category: '文本 API', title: 'Chat Completions', description: '使用 messages 列表构建对话。', sections: [protocols,
       section('request', '请求示例', ['POST /v1/chat/completions。messages 中按顺序放入上下文。服务不会仅凭上一次 HTTP 请求自动恢复对话。'], code(curl('/v1/chat/completions', chat))),
       section('result', '读取响应', ['非流式文本通常位于 choices[0].message.content；工具调用查看 message.tool_calls。finish_reason 用于判断完成原因。具体扩展字段由所选模型决定。'], code(json({ choices: [{ message: { role: 'assistant', content: 'Hello!' }, finish_reason: 'stop' }] }), '示例响应'))

@@ -2,6 +2,19 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.16] - 2026-12-25
+
+### 主站 / 分站多租户隔离、计费安全与白标收口
+- **修复 `ChannelMonitorV2` 跨租户缓存污染与并发数据竞争（P0）**：`buildChannelMonitorV2CacheKey` 纳入 `RestrictGroups` 与归一化 `AllowedGroupIDs`，彻底隔离主站管理员、主站受限用户与各分站租户的监控缓存；`Matrix()` 返回浅拷贝与独立 `Items` 切片，防止请求侧分组名改写污染共享缓存或产生并发竞态。
+- **修复分站用户 / 站长 / 企业团队余额充值丢失 `BalanceRechargeMultiplier`（P0）**：`PaymentService.CreateOrder` 在三轨互斥跳过 C2C 阶梯赠金/折扣时，仍通过 `calculateCreditedBalance` 按站点充值倍率折算到账额度，与结账页预览和入账口径完全一致。
+- **封堵分站公开遥测与支付白标泄漏（P0/P1）**：`/api/v1/public/telemetry/overview` 与 `/stream` 在分站域名下强制返回 404（保留 `/ping` 测速），前端 `usePublicTelemetryHealth` 在分站环境下跳过轮询；`buildPaymentSubjectForContext` 在分站下单时使用分站站点名替代主站商品前后缀；`GET /api/v1/payment/config` 对分站与 B2B 账号剥离主站帮助文案、商品前后缀与阶梯赠金字段。
+- **清理分站白标文案、导航与默认主题问题（P1）**：`AvailableChannelHandler` 在分站上下文改用中性通道名称；分站下游用户会员轨道名称改为中性「标准账户」并在侧栏徽章中不再误显示 `TEAM`；`PearlMembershipSummary`、`PearlUserDashboard` 及中英 i18n 清理「分站账户 / 分站赠金」外露字样；按 `subscription` / `game` 开关门控分站订阅卡、活动/签到入口与游戏中心快捷入口；分站文档与服务端 Sitemap 剔除 `membership` / `points-guide` / `affiliate-guide` 及 Cherry Studio 硬编码 `OH LAO`，路由守卫拦截分站直达 `/image`、`/video` 及未开放活动页；修复 `appearance.ts` 分站默认主题切换时未重置 `pearlDecoration`/`pearlModePreference` 且系统深浅色切换覆盖 `subsite_default_theme_mode` 的问题。
+
+### 体验打磨、设计系统同步与流式修复
+- **修复看板娘充值播报误报 `+$9.99`**：支付成功（`PaymentView` / `PaymentResultView`）与卡密余额兑换（`RedeemPanel`）显式派发精确入账金额事件供 `AITroupeMascotDock` 播报；无显式来源的被动余额跃升不再以净差值充当充值额，避免并发 API 扣费导致充 `$10` 报 `+$9.99`。
+- **放缓并柔化侧栏导航图标微交互节奏**：在 `craft-motion.css`（并同步回 `design-assets`）调整 `--ui-icon-dur: 920ms`、`--ui-icon-part-dur: 760ms`、`--ui-icon-stagger: 115ms` 与 `cubic-bezier(0.4, 0, 0.2, 1)`，同时覆盖 `:hover` 与 `:focus-visible`，消除导航图标悬停动画过快发飘的观感。
+- **包含前置主干变更**：同步 OHLao Craft UI `v1.39.0` / `v1.40.0`（双层光晕、12 主题合并、Liquid Glass 栏、`UiBadge` dot/compound/quiet 规范）及 `740cb99795`（客户端主动取消流不再记为上游错误）。
+
 ## [v0.2.32-OL.1.15] - 2026-12-25
 
 ### 第二批上游 API-Key 与网关核心修复全量合入（35 项上游补丁）

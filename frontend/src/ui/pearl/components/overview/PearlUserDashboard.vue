@@ -88,7 +88,7 @@
         </section>
         </UiGlowBorder>
         <section v-if="!authStore.isSimpleMode && bonusWallets.length" class="account-card" data-pearl-spotlight>
-          <div class="section-heading"><h2>{{ isZh ? '分站赠金钱包' : 'Subsite Bonus Wallets' }}</h2><Wallet :size="15" /></div>
+          <div class="section-heading"><h2>{{ isZh ? '赠金钱包' : 'Bonus Wallets' }}</h2><Wallet :size="15" /></div>
           <dl class="account-facts">
             <div v-for="bw in bonusWallets" :key="bw.subsite_id">
               <dt>{{ bw.site_name || `#${bw.subsite_id}` }}</dt>
@@ -104,7 +104,7 @@
           <dl class="account-facts"><div><dt>{{ t('dashboard.apiKeys') }}</dt><dd>{{ stats?.active_api_keys ?? '—' }} / {{ stats?.total_api_keys ?? '—' }}</dd></div><div><dt class="inline-flex items-center gap-1">{{ t('workbench.concurrency') }}<PearlHint align="right" :text="isZh ? '并发超限时返回 429。' : 'Excess requests return 429.'" :label="isZh ? '查看并发说明' : 'Explain concurrency'" /></dt><dd>{{ user?.concurrency ?? '—' }}</dd></div><div><dt class="inline-flex items-center gap-1">{{ t('workbench.rpm') }}<PearlHint align="right" :text="isZh ? '不限时仍受渠道容量限制。' : 'Channel limits still apply.'" :label="isZh ? '查看 RPM 限制说明' : 'Explain RPM limit'" /></dt><dd>{{ user?.rpm_limit || t('workbench.unlimited') }}</dd></div></dl>
           <RouterLink to="/keys" class="section-link">{{ t('workbench.manageKeys') }}<ArrowUpRight :size="13" /></RouterLink>
         </section>
-        <section v-if="!authStore.isSimpleMode" class="account-card subscriptions-card" data-pearl-spotlight>
+        <section v-if="!authStore.isSimpleMode && subscriptionsEnabled" class="account-card subscriptions-card" data-pearl-spotlight>
           <div class="section-heading"><h2>{{ t('workbench.subscriptions') }}</h2><Layers3 :size="15" /></div>
           <p v-if="!subscriptions.loaded" class="muted-note" :role="subscriptions.loading ? 'status' : undefined">{{ t(subscriptions.loading ? 'common.loading' : 'common.notAvailable') }}</p>
           <p v-else-if="!subscriptions.activeSubscriptions.length" class="muted-note">{{ t('workbench.noSubscriptions') }}</p>
@@ -119,8 +119,8 @@
           <nav class="ecosystem-links">
             <RouterLink v-if="gameEnabled" to="/activities/game" class="ecosystem-link"><span>{{ isZh ? '游戏中心' : 'Game Center' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink v-if="studioEnabled" to="/studio" class="ecosystem-link"><span>{{ isZh ? 'AI 创作工坊' : 'AI Studio' }}</span><ArrowUpRight :size="13" /></RouterLink>
-            <RouterLink to="/profile" class="ecosystem-link"><span>{{ isZh ? '会员等级' : 'Membership Tier' }}</span><ArrowUpRight :size="13" /></RouterLink>
-            <RouterLink to="/activities/checkin" class="ecosystem-link"><span>{{ isZh ? '签到积分' : 'Check-In Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink to="/profile" class="ecosystem-link"><span>{{ appStore.isSubsite ? (isZh ? '个人中心' : 'Profile') : (isZh ? '会员等级' : 'Membership Tier') }}</span><ArrowUpRight :size="13" /></RouterLink>
+            <RouterLink v-if="pointsActivityEnabled" to="/activities/checkin" class="ecosystem-link"><span>{{ isZh ? '签到积分' : 'Check-In Points' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/redeem" class="ecosystem-link"><span>{{ isZh ? '兑换码 / 卡密激活' : 'Redeem Code' }}</span><ArrowUpRight :size="13" /></RouterLink>
             <RouterLink to="/docs" class="ecosystem-link"><span>{{ isZh ? '接入指南与 SDK 示例' : 'API Docs & SDKs' }}</span><ArrowUpRight :size="13" /></RouterLink>
           </nav>
@@ -128,14 +128,14 @@
       </aside>
     </div>
     <details v-if="stats" class="workspace-details"><summary>{{ t('workbench.details') }}</summary><div class="details-body"><PearlWorkspaceDetails :stats="stats" :platform-quotas="platformQuotas" :simple="authStore.isSimpleMode" /></div></details>
-    <BaseDialog :show="showBonusLedger" :title="isZh ? '分站赠金收支明细' : 'Subsite Bonus Ledger'" width="wide" @close="showBonusLedger = false">
+    <BaseDialog :show="showBonusLedger" :title="isZh ? '赠金收支明细' : 'Bonus Ledger'" width="wide" @close="showBonusLedger = false">
       <div v-if="bonusLedgerLoading" class="py-8 text-center text-xs text-[var(--muted)]" role="status">{{ t('common.loading') }}</div>
       <div v-else-if="bonusLedgerError" class="flex flex-col items-center gap-3 py-8 text-center text-xs" role="alert">
         <p class="text-[var(--danger)]">{{ bonusLedgerError }}</p>
         <button type="button" class="btn btn-secondary btn-xs" @click="openBonusLedgerModal">{{ isZh ? '重新加载' : 'Retry' }}</button>
       </div>
       <div v-else-if="!bonusLedgerItems.length" class="py-8 text-center text-xs text-[var(--muted)]">{{ isZh ? '暂无赠金流水' : 'No bonus ledger entries' }}</div>
-      <div v-else tabindex="0" role="region" :aria-label="isZh ? '分站赠金流水' : 'Bonus ledger'" class="overflow-x-auto">
+      <div v-else tabindex="0" role="region" :aria-label="isZh ? '赠金流水' : 'Bonus ledger'" class="overflow-x-auto">
         <table class="min-w-full divide-y divide-[var(--border)] text-left text-xs">
           <thead class="text-[var(--muted)]">
             <tr>
@@ -237,7 +237,9 @@ const walletAction = computed(() =>
 )
 const availableChannelsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.availableChannels))
 const channelMonitorEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.channelMonitor))
-const gameEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.game) && !appStore.isSubsite)
+const subscriptionsEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
+const gameEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.game))
+const pointsActivityEnabled = computed(() => !appStore.isSubsite || gameEnabled.value)
 const studioEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.studio))
 const sessions = computed(() => recentModelSessions(props.recentUsage))
 const isNew = computed(() => props.stats != null && isNewWorkbenchUser(props.stats, props.historyLoaded, props.recentUsage))
@@ -315,7 +317,9 @@ async function openBonusLedgerModal(): Promise<void> {
 
 onMounted(() => {
   if (!authStore.isSimpleMode) {
-    subscriptions.fetchActiveSubscriptions().catch(() => {})
+    if (subscriptionsEnabled.value) {
+      subscriptions.fetchActiveSubscriptions().catch(() => {})
+    }
     void loadBonusWallets()
   }
 })

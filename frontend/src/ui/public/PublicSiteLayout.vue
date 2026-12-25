@@ -69,7 +69,7 @@ function readInjectedConfig(): InjectedSubsiteShellConfig {
   return ((window as { __APP_CONFIG__?: InjectedSubsiteShellConfig }).__APP_CONFIG__) || {}
 }
 
-const isSubsite = computed(() => Boolean(appStore?.isSubsite ?? readInjectedConfig().is_subsite))
+const isSubsite = computed(() => Boolean(appStore?.isSubsite || readInjectedConfig().is_subsite))
 const subsiteHomeTheme = computed<'flagship' | 'classic' | 'terminal' | 'editorial'>(() => {
   const raw = appStore?.subsiteHomeTheme || readInjectedConfig().subsite_home_theme
   if (raw === 'classic' || raw === 'terminal' || raw === 'editorial') return raw

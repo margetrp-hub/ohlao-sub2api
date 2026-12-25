@@ -355,7 +355,7 @@ func (s *UsageService) queryUserMembershipFromDB(ctx context.Context, userID int
 	if (subsiteID.Valid && subsiteID.Int64 > 0) || isSubsiteOwner {
 		baseTier := MembershipTier{
 			Level:     0,
-			Name:      "分站账户",
+			Name:      "标准账户",
 			Threshold: 0,
 			Discount:  1.0,
 		}

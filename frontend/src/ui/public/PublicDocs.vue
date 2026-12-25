@@ -20,7 +20,7 @@ const isZh = computed(() => !locale?.value || String(locale.value).startsWith('z
 const activePinia = getActivePinia()
 const appStore = activePinia ? useAppStore() : null
 const injectedIsSubsite = typeof window !== 'undefined' && Boolean((window as { __APP_CONFIG__?: { is_subsite?: boolean } }).__APP_CONFIG__?.is_subsite)
-const isSubsite = computed(() => Boolean(appStore?.isSubsite ?? injectedIsSubsite))
+const isSubsite = computed(() => Boolean(appStore?.isSubsite || injectedIsSubsite))
 const { apiBase } = usePublicSite()
 const activeApiBase = computed(() => apiBase.value)
 const docsById = computed(() => new Map(buildDocs(activeApiBase.value, { isSubsite: isSubsite.value }).map(doc => [doc.id, doc])))

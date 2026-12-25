@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import AITroupeMascotDock from '../AITroupeMascotDock.vue'
-import { AI_TROUPE_SECRET_CLICKS_REQUIRED } from '@/constants/aiTroupePersonas'
+import { AI_TROUPE_SECRET_CLICKS_REQUIRED, emitAITroupeTopUp } from '@/constants/aiTroupePersonas'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
 
 vi.mock('@/composables/usePublicTelemetryHealth', () => ({
   usePublicTelemetryHealth: () => ({
@@ -98,5 +100,55 @@ describe('AITroupeMascotDock', () => {
     const widthStyle = cloudWrap.attributes('style') || ''
     expect(widthStyle).toMatch(/width:\s*(272|304|332)px/)
     wrapper.unmount()
+  })
+
+  it('announces exact top-up amount despite concurrent API spend, and avoids fabricating delta on passive balance jumps', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const authStore = useAuthStore(pinia)
+    authStore.token = 'test-token'
+    authStore.user = { id: 101, email: 'u@example.com', username: 'u', balance: 12.43 } as any
+
+    const wrapper = mount(AITroupeMascotDock, {
+      attachTo: document.body,
+      global: {
+        plugins: [pinia],
+        stubs: { Teleport: true },
+      },
+    })
+    await flushPromises()
+
+    // 显式充值 $10.00，但期间并发 API 请求扣了 $0.01，净余额只涨了 $9.99（12.43 -> 22.42）
+    emitAITroupeTopUp({ amount: 10, source: 'payment' })
+    authStore.user = { ...authStore.user!, balance: 22.42 } as any
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('+$10.00')
+    expect(wrapper.text()).toContain('$22.42')
+    expect(wrapper.text()).not.toContain('+$9.99')
+    wrapper.unmount()
+
+    // 被动余额跃升（无显式充值事件）：绝不编造 +$9.99
+    const pinia2 = createPinia()
+    setActivePinia(pinia2)
+    const authStore2 = useAuthStore(pinia2)
+    authStore2.token = 'test-token'
+    authStore2.user = { id: 102, email: 'u2@example.com', username: 'u2', balance: 12.43 } as any
+
+    const wrapper2 = mount(AITroupeMascotDock, {
+      attachTo: document.body,
+      global: {
+        plugins: [pinia2],
+        stubs: { Teleport: true },
+      },
+    })
+    await flushPromises()
+
+    authStore2.user = { ...authStore2.user!, balance: 22.42 } as any
+    await flushPromises()
+
+    expect(wrapper2.text()).toContain('$22.42')
+    expect(wrapper2.text()).not.toContain('+$9.99')
+    wrapper2.unmount()
   })
 })

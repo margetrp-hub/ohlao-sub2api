@@ -84,12 +84,15 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		orderAmount = plan.Price
 		limitAmount = plan.Price
 	} else if req.OrderType == payment.OrderTypeBalance {
-		// 严格三轨互斥：分站用户/站长/企业团队主不参与 C 端充值赠金与折扣
+		// 严格三轨互斥：分站用户/站长/企业团队主不参与 C 端充值赠金与折扣，
+		// 但仍按站点余额充值倍率（如 CNY→USD 汇率换算）计算到账额度。
 		if s.IsUserEligibleForC2CRechargeBonus(ctx, req.UserID) {
 			quote := quoteRechargeBonus(cfg, req.Amount, methodCurrency)
 			limitAmount = quote.PayBase
 			bonusAmount = quote.Bonus
 			orderAmount = quote.Credited
+		} else {
+			orderAmount = calculateCreditedBalance(req.Amount, cfg.BalanceRechargeMultiplier)
 		}
 	}
 	payAmountStr, payAmount, err := calculateCreateOrderPayAmountForOrderType(limitAmount, feeRate, methodCurrency, req.OrderType, cfg.SubscriptionUSDToCNYRate)
@@ -479,7 +482,7 @@ func (s *PaymentService) invokeProvider(ctx context.Context, order *dbent.Paymen
 		return nil, infraerrors.ServiceUnavailable("PAYMENT_PROVIDER_MISCONFIGURED", "provider_misconfigured").
 			WithMetadata(map[string]string{"provider": sel.ProviderKey, "instance_id": sel.InstanceID})
 	}
-	subject := s.buildPaymentSubject(plan, limitAmount, cfg, sel)
+	subject := s.buildPaymentSubjectForContext(ctx, plan, limitAmount, cfg, sel)
 	outTradeNo := order.OutTradeNo
 	canonicalReturnURL, err := CanonicalizeReturnURL(req.ReturnURL, req.SrcHost, req.SrcURL)
 	if err != nil {
@@ -599,6 +602,10 @@ func selectedInstanceSupportedTypes(sel *payment.InstanceSelection) string {
 }
 
 func (s *PaymentService) buildPaymentSubject(plan *dbent.SubscriptionPlan, limitAmount float64, cfg *PaymentConfig, sel *payment.InstanceSelection) string {
+	return s.buildPaymentSubjectForContext(context.Background(), plan, limitAmount, cfg, sel)
+}
+
+func (s *PaymentService) buildPaymentSubjectForContext(ctx context.Context, plan *dbent.SubscriptionPlan, limitAmount float64, cfg *PaymentConfig, sel *payment.InstanceSelection) string {
 	if plan != nil {
 		productName := plan.ProductName
 		if productName == "" {
@@ -611,6 +618,13 @@ func (s *PaymentService) buildPaymentSubject(plan *dbent.SubscriptionPlan, limit
 		currency = paymentProviderConfigCurrency(sel.ProviderKey, sel.Config)
 	}
 	amountStr := payment.FormatAmountForCurrency(limitAmount, currency)
+	if tenant, isSubsite := SubsiteTenantFromContext(ctx); isSubsite && tenant != nil {
+		siteName := strings.TrimSpace(tenant.SiteName)
+		if siteName == "" {
+			siteName = "API"
+		}
+		return strings.TrimSpace(siteName + " " + amountStr + " " + currency)
+	}
 	if hasPaymentProductNameAffix(cfg) {
 		return applyPaymentProductNameAffix(amountStr, cfg)
 	}
