@@ -51,6 +51,8 @@ describe('interruptible observed motion', () => {
     await wrapper.setProps({ value: 0 }); await flushPromises()
     expect(animate).toHaveBeenCalledTimes(3)
     expect(wrapper.get('.prn-tape').attributes('style')).toContain('translateY(-11em)')
+    expect(wrapper.attributes('data-align')).toBe('start')
+    expect(wrapper.get('.prn-reserve').text()).toBe('0')
     wrapper.unmount(); expect(pending.size).toBe(0)
     delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate
   })

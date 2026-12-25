@@ -108,4 +108,24 @@ describe('number presentation during page loading', () => {
     expect(wrapper.get('.animated-number-content').text()).toBe('42')
     expect(frames.size).toBe(0)
   })
+
+  it('keeps left alignment and releases stale wide reserve width after toggling from total back to today', async () => {
+    const wrapper = mount(PearlAnimatedNumber, {
+      props: { value: 3.8344, prefix: '$', precision: 4, duration: 280 },
+    })
+    wrappers.push(wrapper)
+    await finish(0)
+    expect(wrapper.attributes('data-align')).toBe('start')
+    expect(wrapper.get('.animated-number-content').text()).toBe('$3.8344')
+
+    await wrapper.setProps({ value: 123456.789 })
+    await finish(1000)
+    expect(wrapper.get('.animated-number-content').text()).toBe('$123,456.7890')
+
+    await wrapper.setProps({ value: 3.8344 })
+    await finish(2000)
+    expect(wrapper.get('.animated-number-content').text()).toBe('$3.8344')
+    const reserves = wrapper.findAll('.animated-number-reserve').map(el => el.text())
+    expect(reserves.every(text => text === '$3.8344')).toBe(true)
+  })
 })

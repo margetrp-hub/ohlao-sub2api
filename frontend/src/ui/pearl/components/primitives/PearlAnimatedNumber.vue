@@ -7,7 +7,7 @@ const exactFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2
 
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
-const props = defineProps({ value: { type: Number, required: true }, precision: { type: Number, default: 0 }, compact: Boolean, duration: { type: Number, default: 320 }, prefix: { type: String, default: '' }, suffix: { type: String, default: '' } })
+const props = defineProps({ value: { type: Number, required: true }, precision: { type: Number, default: 0 }, compact: Boolean, duration: { type: Number, default: 320 }, prefix: { type: String, default: '' }, suffix: { type: String, default: '' }, align: { type: String, default: 'start' } })
 const displayed = ref(0)
 const previous = ref(props.value)
 const digits = computed(() => Math.max(0, Math.min(12, Math.trunc(props.precision) || 0)))
@@ -48,16 +48,23 @@ const reserveParts = computed(() => {
 const exactText = computed(() => Number.isFinite(props.value) ? `${props.prefix}${exactFormatter.format(props.value)}${props.suffix}` : '—')
 
 function stop() { cancelAnimationFrame(frame); frame = 0 }
-function settle() { stop(); displayed.value = props.value }
+function settle() { stop(); displayed.value = props.value; previous.value = props.value }
 function animate(fromZero = false) {
   stop()
   const target = props.value
   const duration = Number.isFinite(props.duration) ? Math.max(0, props.duration) : 0
-  if (!active || disposed || document.hidden || motionQuery?.matches || !Number.isFinite(target) || duration === 0) { displayed.value = target; return }
+  if (!active || disposed || document.hidden || motionQuery?.matches || !Number.isFinite(target) || duration === 0) {
+    displayed.value = target
+    previous.value = target
+    return
+  }
   const initial = fromZero || !Number.isFinite(displayed.value) ? 0 : displayed.value
   previous.value = fromZero ? target : displayed.value
   displayed.value = initial
-  if (initial === target) return
+  if (initial === target) {
+    previous.value = target
+    return
+  }
   // Count visible frame time, not work spent mounting the table/charts. A late
   // frame must not skip most of the count or paint a negative initial value.
   let lastFrame = null
@@ -70,7 +77,10 @@ function animate(fromZero = false) {
     const eased = progress * progress * (3 - 2 * progress)
     displayed.value = initial + (target - initial) * eased
     frame = progress < 1 ? requestAnimationFrame(tick) : 0
-    if (progress === 1) displayed.value = target
+    if (progress === 1) {
+      displayed.value = target
+      previous.value = target
+    }
   }
   frame = requestAnimationFrame(tick)
 }
@@ -93,7 +103,7 @@ onBeforeUnmount(() => { disposed = true; deactivate() })
 </script>
 
 <template>
-  <span class="animated-number" :title="exactText">
+  <span class="animated-number" :data-align="align" :title="exactText" :style="{ '--animated-number-align': align }">
     <span v-for="(part, index) in reserveParts" :key="index" class="animated-number-reserve" aria-hidden="true"><span v-if="prefix && Number.isFinite(value)" class="animated-number-prefix">{{ prefix }}</span>{{ part.integer }}<span class="animated-number-fraction">{{ part.fraction }}</span>{{ part.unit }}<span v-if="suffix && Number.isFinite(value)" class="animated-number-suffix">{{ suffix }}</span></span>
     <span class="animated-number-content" aria-hidden="true"><span v-if="prefix && Number.isFinite(value)" class="animated-number-prefix">{{ prefix }}</span>{{ visibleParts.integer }}<span class="animated-number-fraction">{{ visibleParts.fraction }}</span>{{ visibleParts.unit }}<span v-if="suffix && Number.isFinite(value)" class="animated-number-suffix">{{ suffix }}</span></span>
     <span class="animated-number-accessible">{{ exactText }}</span>
@@ -102,7 +112,7 @@ onBeforeUnmount(() => { disposed = true; deactivate() })
 
 <style scoped>
 .animated-number{display:inline-grid;grid-template-columns:max-content;vertical-align:baseline;font:inherit;letter-spacing:inherit;line-height:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
-.animated-number-reserve,.animated-number-content{grid-area:1/1;justify-self:end;font:inherit;letter-spacing:inherit;line-height:inherit}.animated-number-reserve{visibility:hidden;pointer-events:none}
+.animated-number-reserve,.animated-number-content{grid-area:1/1;justify-self:var(--animated-number-align,start);font:inherit;letter-spacing:inherit;line-height:inherit}.animated-number-reserve{visibility:hidden;pointer-events:none}
 .animated-number-prefix,.animated-number-fraction,.animated-number-suffix{font:inherit;letter-spacing:inherit;line-height:inherit}
 .animated-number-accessible{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style>

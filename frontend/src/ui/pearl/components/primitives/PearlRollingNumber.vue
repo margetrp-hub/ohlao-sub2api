@@ -2,7 +2,7 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useDocumentVisibility, usePreferredReducedMotion } from '@vueuse/core'
 
-const props = withDefaults(defineProps<{ value: number; precision?: number; prefix?: string; duration?: number }>(), { precision: 0, prefix: '', duration: 420 })
+const props = withDefaults(defineProps<{ value: number; precision?: number; prefix?: string; duration?: number; align?: 'start' | 'end' | 'center' }>(), { precision: 0, prefix: '', duration: 420, align: 'start' })
 type Glyph = { key: string; char: string; digit: number | null; from: number; to: number }
 const reduced = usePreferredReducedMotion()
 const visibility = useDocumentVisibility()
@@ -18,7 +18,7 @@ let generation = 0
 let lastValue = props.value
 let lastLabel = ''
 
-function stop() { generation++; animations.forEach(animation => animation.cancel()); animations.clear() }
+function stop() { generation++; animations.forEach(animation => animation.cancel()); animations.clear(); reserve.value = label.value }
 const transform = (position: number) => `translateY(${-position * 1.1}em)`
 async function update(initial = false) {
   const text = label.value
@@ -49,16 +49,25 @@ async function update(initial = false) {
   lastValue = props.value
   lastLabel = text
   await nextTick()
-  if (current !== generation || !active.value || reduced.value === 'reduce' || visibility.value !== 'visible' || !Number.isFinite(props.value) || !Number.isFinite(props.duration) || props.duration <= 0) return
+  if (current !== generation || !active.value || reduced.value === 'reduce' || visibility.value !== 'visible' || !Number.isFinite(props.value) || !Number.isFinite(props.duration) || props.duration <= 0) {
+    reserve.value = text
+    return
+  }
   // The browser moves only the digit tapes. Vue renders once per real reading;
   // an interrupted reading resumes at the currently painted position above.
+  let started = 0
   for (const glyph of glyphs.value) {
     const tape = tapes.get(glyph.key)
     if (!tape?.animate || glyph.digit === null || glyph.from === glyph.to) continue
+    started++
     const animation = tape.animate([{ transform: transform(glyph.from) }, { transform: transform(glyph.to) }], { duration: props.duration, easing: 'cubic-bezier(.16,1.12,.3,1)' })
     animations.set(glyph.key, animation)
-    animation.onfinish = () => { if (animations.get(glyph.key) === animation) animations.delete(glyph.key) }
+    animation.onfinish = () => {
+      if (animations.get(glyph.key) === animation) animations.delete(glyph.key)
+      if (current === generation && animations.size === 0) reserve.value = text
+    }
   }
+  if (started === 0) reserve.value = text
 }
 watch([label, () => props.duration], () => update())
 watch([reduced, visibility], () => { if (reduced.value === 'reduce' || visibility.value !== 'visible') stop() })
@@ -69,7 +78,7 @@ onBeforeUnmount(stop)
 </script>
 
 <template>
-  <span class="pearl-rolling-number" :title="label" :aria-label="label" role="img">
+  <span class="pearl-rolling-number" :data-align="align" :title="label" :aria-label="label" role="img" :style="{ '--prn-align': align }">
     <span class="prn-reserve" aria-hidden="true">{{ reserve }}</span>
     <span class="prn-content" aria-hidden="true">
       <template v-for="glyph in glyphs" :key="glyph.key">
@@ -82,6 +91,6 @@ onBeforeUnmount(stop)
 
 <style scoped>
 .pearl-rolling-number{display:inline-grid;vertical-align:middle;font:inherit;line-height:1.1;letter-spacing:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
-.prn-reserve,.prn-content{grid-area:1/1;justify-self:end}.prn-reserve{visibility:hidden}.prn-content{display:inline-flex;align-items:center;line-height:1.1}
+.prn-reserve,.prn-content{grid-area:1/1;justify-self:var(--prn-align,start)}.prn-reserve{visibility:hidden}.prn-content{display:inline-flex;align-items:center;line-height:1.1}
 .prn-window{display:inline-block;width:1ch;height:1.1em;overflow:hidden}.prn-tape{display:flex;flex-direction:column}.prn-tape>span{display:block;flex:none;height:1.1em;line-height:1.1;text-align:center}
 </style>

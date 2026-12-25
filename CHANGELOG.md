@@ -2,6 +2,15 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.17] - 2026-12-26
+
+### 设计系统升级、动效底部导航与视觉交互修复
+- **同步 OHLao Craft UI `v1.41.0`（含 `v1.40.1` / `v1.40.2` / `v1.41.0`）**：
+  - 统一液态玻璃 `0%–100%`（左清透液态 → 中柔霜 → 右冰川）连续光学滑块与 rAF 零重渲染 120fps 拖拽体验。
+  - 在 `PearlWorkspaceShell` 新增移动端（`<=767px`）主题自适应动效 `UiBottomNav`（管理员/用户分角色入口 + `更多` 抽屉，按当前主题自动匹配 `frosted-lens` / `spotlight` / `notch-island` / `drawer-bookmark` / `expand-pill` / `elastic-line`）。
+- **修复数字切换后位置偏移（`PearlAnimatedNumber` / `PearlRollingNumber`）**：将默认水平对齐改为左对齐（`justify-self: start`，支持按需 `align` 覆盖），并在动画结束、`settle()` 或跳过动画时同步回收占位宽度，彻底修复管理员总览「今日 / 累计」消费切换回「今日」后数字右移悬空及伴随单位错位问题。
+- **多项页面细节精修**：使用记录双卡改为 `42:58` 左窄右宽并提升图表高度上限至 `260px`；修复账号列表待同步黄条半行截断、用户密钥弹窗分组下拉被遮罩裁剪及横向滚动条、液态玻璃侧栏选中胶囊直角外溢，并替换 `PearlWeatherBadge` 装饰 emoji 为 Lucide 矢量图标。
+
 ## [v0.2.32-OL.1.16] - 2026-12-25
 
 ### 主站 / 分站多租户隔离、计费安全与白标收口
