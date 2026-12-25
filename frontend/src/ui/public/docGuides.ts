@@ -210,9 +210,9 @@ export function workspaceDocs(): DocPage[] {
 }
 
 export const assistantDownloads = [
-  { label: '下载 Windows 64 位（v2.5.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.5.1-win-x64.zip', filename: 'OHLAO-Assistant-v2.5.1-win-x64.zip', meta: '绿色免安装 · 约 8.3 MB' },
-  { label: '下载 macOS Apple Silicon M 系列（v2.5.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.5.1-mac-arm64.zip', filename: 'OHLAO-Assistant-v2.5.1-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.7 MB' },
-  { label: '下载 macOS Intel（v2.5.1 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v2.5.1-mac-x64.zip', filename: 'OHLAO-Assistant-v2.5.1-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 8.1 MB' },
+  { label: '下载 Windows 64 位（v3.0.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v3.0.0-win-x64.zip', filename: 'OHLAO-Assistant-v3.0.0-win-x64.zip', meta: '绿色免安装 · 约 8.4 MB' },
+  { label: '下载 macOS Apple Silicon M 系列（v3.0.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v3.0.0-mac-arm64.zip', filename: 'OHLAO-Assistant-v3.0.0-mac-arm64.zip', meta: 'M1 / M2 / M3 / M4 · 含 .app 包 · 约 7.7 MB' },
+  { label: '下载 macOS Intel（v3.0.0 ZIP）', href: 'https://craft.ohlaoai.com/media/releases/assistant/OHLAO-Assistant-v3.0.0-mac-x64.zip', filename: 'OHLAO-Assistant-v3.0.0-mac-x64.zip', meta: 'Intel x86_64 · 含 .app 包 · 约 8.2 MB' },
   { label: '查看 / 下载 SHA-256 校验文件', href: 'https://craft.ohlaoai.com/media/releases/assistant/SHA256SUMS.txt', filename: 'SHA256SUMS.txt', meta: '全平台校验指纹' },
 ]
 
@@ -233,8 +233,8 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
   const assistantPage: DocPage[] = isSubsite ? [] : [{
     id: 'ohlao-assistant',
     category: '工具教程',
-    title: 'OHLAO 助手 v2.5（Win / Mac · 19 端连接配置 · 24 项软件安装 · 成套主题下发）',
-    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色 ZIP 桌面工具与命令行程序，支持 19 款桌面端与终端客户端连接配置、24 项软件直接下载安装、成套主题按模块勾选下发、手机端扫码连接指引、AI 环境无损整理与会话用量统计。',
+    title: 'OHLAO 助手 v3.0.0（7 栏工作台 · 四端官方额度看板 · 6 端 MCP 插件中心 · 上下文记忆 · 安全护栏）',
+    description: 'Windows 与 macOS（Apple Silicon / Intel）绿色免安装桌面助手与 CLI（React 19 + OHLao Craft UI 内嵌单文件，压缩包约 8.4 MB），提供多端 KEY 配置、四端官方多账号切号与实时额度同步、6 端 MCP 与 4 大实时开源订阅源、防误删安全护栏、5 端全局规则与共享本地知识图谱记忆、会话导出 Markdown 及 7 单项 DIY 改造。',
     sections: [
       section('download', '获取客户端（ZIP 绿色免安装）', [
         '统一采用 ZIP 压缩包分发，减小下载体积并降低浏览器误拦风险；解压即用，无需安装额外运行库。支持 Windows 10/11 64 位及 macOS 12+（Apple Silicon M 系列芯片与 Intel 芯片）。',
@@ -261,7 +261,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
           ['Antigravity / Cursor / VS Code / Zed', '网关模式、扩展配置或 `~/.config/zed/settings.json`', '支持节点优选、多 KEY 池与成套主题/桌面背景按需同步'],
           ['Nisoo · 阿栖 / Cherry Studio / Chatbox', '本地供应商配置或 `cherrystudio://` 协议导入', '零基础桌面对话软件一键接入与 `.bak-ohlao` 无损还原'],
           ['Claude Code / Codex / Gemini CLI', '`~/.claude/settings.json`、`~/.codex/`、`~/.gemini/`', '支持多槽位模型映射、保留注释写入与单窗口隔离启动'],
-          ['Qwen Code / Aider / OpenCode / DSH / Pi', '对应 JSON / YAML / `.aider.conf.yml` 配置文件', '支持多协议自动拆分、拉取可用模型列表与一键移除'],
+          ['Qwen Code / Aider / OpenCode / Pi', '对应 JSON / YAML / `.aider.conf.yml` 配置文件', '支持多协议自动拆分、拉取可用模型列表与一键移除'],
           ['Magpie', 'magpie://import 一键唤起 + magpie import -y CLI', '官方推荐“一键加入”或 CLI 静默写入，不破坏原配置'],
         ]),
       }),
@@ -299,7 +299,8 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
               'ohlao doctor --fix               # 一键可逆自愈 5 类环境变量冲突/死代理/BOM/乱码/旧钩子',
               'ohlao profile export --uri       # 导出零密钥环境快照（.ohlao-profile.json 或 ohlao:// 深链）',
               'ohlao quota                      # 终端查看全部已保存 KEY 余额与今日缓存率',
-              'ohlao statusline                 # 输出 <10ms 实时彩色终端状态栏（分组倍率 · 缓存率 · 余额）',
+              'ohlao guard --check "rm -rf /"   # 纯 Go 防误删安全护栏安检器（高危命令退出码 2 硬拦截）',
+              'ohlao statusline                 # 输出 <10ms 4 套配色 HUD 终端状态栏（Git 分支 · 缓存率 · 上下文水位条）',
               'ohlao banner                     # 渲染当前主题与 6 人天团专属终端 ASCII 欢迎徽章',
               'ohlao skin --list                # 同步 13 套主题与 PowerShell/Starship/Oh-My-Posh 提示符配色',
               'ohlao claude --key "极速组"       # 仅当前窗口使用指定分组 KEY，不改全局配置',
@@ -307,14 +308,14 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
           },
         ],
       }),
-      section('v21-insights-and-craft', 'v2.5 功能概览：19 端接入、24 项直接安装、成套主题按模块下发与用量统计', [
-        '24 项软件安装与 19 端连接配置：内置常用桌面对话软件、图形编程工具与命令行智能体的官方下载安装渠道（缺运行环境时可自动配置便携版 Node.js LTS 并校验 SHA-256），安装后一键写入本站连接配置并发送测试问候验证连通性；同时提供手机端聊天 App 扫码下载与连接参数复制指引。',
-        '成套主题按模块下发与创意工坊直连（`https://craft.ohlaoai.com`）：支持按颜色、背景、开机画面、终端提示符、状态栏、音效等模块自由勾选目标客户端精细下发或单端独立还原，直连 `craft.ohlaoai.com` 助手与桌宠工坊一键安装或上传配置。',
-        'AI 环境无损整理与会话用量统计：支持扫描散落的客户端目录将工作区无损归集（附 `.bak-ohlao` 原版备份）；纯本地只读汇总各端会话用量、缓存命中曲线、单会话缓存掉线回放与高消耗工具排行，支持导出脱敏会话摘要。',
-        '无密钥配置备份、`Ctrl+K` 快捷搜索与环境检查（`ohlao doctor --fix`）：按 `Ctrl+K` / `⌘K`（或 `Ctrl+Shift+O`）打开快捷搜索面板；支持导出不含任何密钥的环境配置清单（导入前预览变更并自动创建可撤销备份），提供常见环境变量冲突、失效代理与旧钩子的可逆修复。',
+      section('v21-insights-and-craft', 'v3.0.0 核心亮点：7 栏清爽架构、官方额度看板、插件中心、上下文记忆与安全护栏', [
+        '工作台与四端官方额度看板：左侧可折叠已安装端 + 右侧纯净一行一 KEY 增删改查（支持自定义 HTTPS sub2api 站点与 5 秒撤销）；独立「额度看板」支持 Antigravity / Codex / Claude Code / Gemini CLI 官方多账号加密快照、一键无损切号与实时剩余额度同步。',
+        '插件中心与防误删安全护栏：统一无损同步 6 大客户端 MCP 服务器（带启动 Token 估算与环境变量密钥脱敏），内置 OHLAO 创意工坊 + MCP 官方注册表 + Anthropic / OpenAI 官方 Skills 4 大实时订阅源；内置纯 Go 零依赖 `ohlao guard` 安全护栏，拦截 `rm -rf /`、`git push --force`、`git reset --hard`、`DROP DATABASE` 等高危命令。',
+        '上下文记忆与会话导出 Markdown：一份全局规则正本与多套预设无损标记块同步至 5 端（CLAUDE.md / AGENTS.md / GEMINI.md 等）；集成三端压缩后记忆回灌钩子、6 端共享本地 `knowledge-graph.json` 持久记忆 MCP 与防软链安全瘦身；用量页支持 16 周热力图与任意会话一键脱敏导出 Markdown。',
+        '外观与 7 单项 DIY 改造（`https://craft.ohlaoai.com`）：外观页聚焦「创意工坊 | 主题套装」，独立「DIY 改造」左可折叠收纳壁纸、配色、启动动画、字体与光标、全端看板娘、侧栏与 `.agtheme` 主题包及 4 套配色终端 HUD 状态栏；全局支持 `Ctrl+K` 快捷命令面板、`Ctrl+B` 折叠侧栏、零密钥跨机快照与一键体检自愈（`ohlao doctor --fix`）。',
       ]),
-      section('multi-protocol', '多协议分流（OpenCode / DSH / Pi）', [
-        'OpenCode、DSH 与 Pi 统一支持 5 种协议切换，满足不同模型家族对原生端点的要求：',
+      section('multi-protocol', '多协议分流（OpenCode / Pi）', [
+        'OpenCode 与 Pi 统一支持 5 种协议切换，满足不同模型家族对原生端点的要求：',
         '选择「全协议分流（默认）」时，助手会先探测当前 KEY 实际可用的模型列表，并按模型家族自动拆分配置为 Anthropic Messages、OpenAI Responses、Gemini v1beta 与 OpenAI Chat Completions 4 路提供者，使同一客户端同时原生驱动 Claude、GPT 与 Gemini。',
         '如需固定单一路线，也可手动切换为 Anthropic 原生、OpenAI Responses、OpenAI Chat 兼容或 Gemini v1beta 任一单协议模式，并支持点击「拉取模型」实时同步可用模型 ID。',
       ]),

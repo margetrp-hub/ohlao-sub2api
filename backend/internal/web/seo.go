@@ -140,8 +140,8 @@ var seoDocEntries = []seoDocEntry{
 	{
 		Slug:        "ohlao-assistant",
 		Category:    "桌面客户端",
-		Title:       "OHLAO 助手 v2.4 下载与使用教程（Win / Mac 一键配置 15 款工具）",
-		Description: "Windows 与 macOS 绿色免安装桌面助手与 CLI，支持 Claude Code、Codex、Gemini CLI、OpenCode 等一键配置、余额缓存看板与 ohlao doctor 环境体检。",
+		Title:       "OHLAO 助手 v3.0 下载与使用教程（Win / Mac 7 栏全端工作台 · MCP 与安全护栏）",
+		Description: "Windows 与 macOS 绿色免安装桌面助手与 CLI（v3.0.0），支持多端 KEY 配置、四端官方多账号额度看板、6 端 MCP 插件中心、上下文记忆同步、ohlao guard 防误删安全护栏与用量导出。",
 		Keywords:    "OHLAO 助手下载,Claude Code 一键配置工具,Codex 配置助手,ohlao doctor,AI 开发工具管理",
 		Priority:    "0.9",
 		MainOnly:    true,
