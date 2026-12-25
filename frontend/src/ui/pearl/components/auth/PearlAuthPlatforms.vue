@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useDocumentVisibility, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
@@ -43,12 +43,20 @@ function formatLiveLabel(pid: string, raw: string, fallback: string): string {
   return fallback
 }
 
+let abortController: AbortController | null = null
+
 onMounted(async () => {
   if (typeof fetch !== 'function') return
+  abortController = new AbortController()
   try {
-    const res = await fetch('/api/v1/model-plaza?timezone=Asia%2FShanghai', { headers: { Accept: 'application/json' } })
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'
+    const res = await fetch(`/api/v1/model-plaza?timezone=${encodeURIComponent(timezone)}`, {
+      headers: { Accept: 'application/json' },
+      signal: abortController.signal,
+    })
     if (!res.ok) return
     const json = await res.json()
+    if (abortController.signal.aborted) return
     const groups = json?.data?.groups || json?.groups || []
     if (!Array.isArray(groups) || !groups.length) return
     const byPid = new Map<string, string[]>()
@@ -71,6 +79,10 @@ onMounted(async () => {
       return { ...p, model: formatLiveLabel(p.id, pool[0], p.model) }
     })
   } catch { /* silent fallback to built-in defaults */ }
+})
+
+onBeforeUnmount(() => {
+  abortController?.abort()
 })
 </script>
 

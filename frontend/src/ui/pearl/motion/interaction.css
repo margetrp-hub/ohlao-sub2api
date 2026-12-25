@@ -66,7 +66,7 @@
   }
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.pearl-nav-item, .pearl-menu-item, .pearl-select-option) {
-  transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease, box-shadow 280ms ease;
+  transition: background-color 80ms ease, color 80ms ease, border-color 80ms ease, box-shadow 100ms ease;
 }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page'] .pearl-nav-end { animation: pearl-soft-enter 200ms ease-out; }
 
@@ -83,13 +83,6 @@
   left: -40%; bottom: 0; width: 40%; height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
 }
-@keyframes pearl-gold-glint {
-  0%, 10% { transform: translateX(0); opacity: 0; }
-  22% { opacity: .7; }
-  68% { opacity: .7; }
-  85%, 100% { transform: translateX(350%); opacity: 0; }
-}
-:root[data-pearl-motion-paused='true'] .pearl-nav-item[aria-current='page']::after { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-ui-theme='pearl'] .pearl-nav-item[aria-current='page']::after { animation: none; display: none; }

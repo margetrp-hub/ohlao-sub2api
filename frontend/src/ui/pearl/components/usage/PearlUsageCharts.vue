@@ -17,7 +17,6 @@ import type { EndpointStat, GroupStat, ModelStat, TrendDataPoint, UserBreakdownI
 import PearlAnalyticsCarousel from './PearlAnalyticsCarousel.vue'
 import UsageMetricPopover from './UsageMetricPopover.vue'
 import { cacheHitRate, cacheHitRateCalculation, cacheHitRateFormula, compactNumber, finiteNumber, formatCacheHitRate, money } from './usageAnalytics'
-import PearlLiveBars from '@/ui/pearl/components/primitives/PearlLiveBars.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -311,18 +310,29 @@ const canvasCssVars = computed(() => {
 })
 
 // Keep the chart's data, native SVG titles and table intact. Only thin axis text.
-watch([canvasRef, canvasWidth, trendLabels, chartMode, tokenTrend], () => {
+let axisThinFrame = 0
+function cancelAxisThinFrame() {
+  if (axisThinFrame) {
+    cancelAnimationFrame(axisThinFrame)
+    axisThinFrame = 0
+  }
+}
+function runAxisTickThinning() {
+  axisThinFrame = 0
   const canvas = canvasRef.value
-  if (!canvas) return
+  if (!canvas || disposed) return
   const ticks = canvas.querySelectorAll<SVGTextElement>(
     '.ui-mbar-vsvg > g > text.ui-viz-axis[text-anchor="middle"], .ui-trend-svg > text.ui-viz-axis[text-anchor="middle"]',
   )
   if (!ticks.length) return
-  // Measure in SVG units, then write once. The first and last labels face inward,
-  // so they require more room than a pair of centered labels.
+  // Estimate width in SVG units from font size & character count instead of calling
+  // getComputedTextLength(), avoiding forced synchronous SVG layout reads on every filter switch.
+  const viewBox = chartMode.value === 'line' ? 560 : 520
+  const fontPx = Math.min(19, Math.max(6.8, 10.5 * viewBox / (canvasWidth.value || viewBox)))
   const bounds = Array.from(ticks, (tick, index) => {
     const x = Number(tick.getAttribute('x'))
-    const width = tick.getComputedTextLength?.() ?? 0
+    const text = tick.textContent?.trim() ?? ''
+    const width = text.length * fontPx * 0.62
     const anchor = ticks.length === 1 ? 'middle' : index === 0 ? 'start' : index === ticks.length - 1 ? 'end' : 'middle'
     const left = anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2
     return { left, right: left + width, anchor }
@@ -336,10 +346,19 @@ watch([canvasRef, canvasWidth, trendLabels, chartMode, tokenTrend], () => {
     tick.style.visibility = visible.includes(index) ? '' : 'hidden'
     tick.style.textAnchor = bounds[index].anchor
   })
+}
+watch([canvasRef, canvasWidth, trendLabels, chartMode, tokenTrend], () => {
+  if (!canvasRef.value) return
+  if (typeof requestAnimationFrame === 'function') {
+    cancelAxisThinFrame()
+    axisThinFrame = requestAnimationFrame(runAxisTickThinning)
+  } else {
+    runAxisTickThinning()
+  }
 }, { flush: 'post' })
 
 let disposed = false
-onBeforeUnmount(() => { disposed = true; breakdownSequence++; disconnectCanvasObserver() })
+onBeforeUnmount(() => { disposed = true; cancelAxisThinFrame(); breakdownSequence++; disconnectCanvasObserver() })
 
 const breakdownOpen = ref(false)
 const breakdownTarget = ref<DistributionItem | null>(null)
@@ -383,7 +402,6 @@ function inspectUser(id: number) { breakdownOpen.value = false; emit('userClick'
         <div v-else-if="!trendHasValues" class="analytics-empty"><component :is="trendPage.icon" :size="25" :stroke-width="1.3" /><strong>暂无趋势数据</strong></div>
         <template v-else>
           <div class="chart-legend">
-            <PearlLiveBars :bars="5" speed="normal" />
             <template v-if="tokenTrend">
               <div class="chart-legend-series"><span><i />输入</span><span><i class="legend-output" />输出</span><span><i class="legend-creation" />缓存创建</span><span><i class="legend-cache" />缓存读取</span><span><i class="legend-rate" />缓存率</span></div>
               <span class="trend-cache-rate">缓存率 <b>{{ trendCacheRate }}</b><UsageMetricPopover title="当前范围缓存率" :description="cacheHitRateFormula"><dl><div><dt>按输入 Token 总量加权</dt><dd>{{ trendCacheRate }}</dd></div></dl><p class="cache-rate-calculation">{{ cacheHitRateCalculation(...trendCacheTotals) }}</p></UsageMetricPopover></span>

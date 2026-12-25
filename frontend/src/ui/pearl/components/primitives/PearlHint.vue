@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { HelpCircle } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 withDefaults(
   defineProps<{
@@ -11,7 +14,7 @@ withDefaults(
   }>(),
   {
     title: '',
-    label: '查看说明',
+    label: '',
     align: 'center',
   },
 )
@@ -67,15 +70,29 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-onMounted(() => {
+let listenersBound = false
+function bindListeners() {
+  if (listenersBound) return
+  listenersBound = true
   document.addEventListener('click', onDocClick)
   document.addEventListener('keydown', onKeydown)
+}
+
+function unbindListeners() {
+  if (!listenersBound) return
+  listenersBound = false
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('keydown', onKeydown)
+}
+
+watch(open, (isOpen) => {
+  if (isOpen) bindListeners()
+  else unbindListeners()
 })
 
 onBeforeUnmount(() => {
   clearCloseTimer()
-  document.removeEventListener('click', onDocClick)
-  document.removeEventListener('keydown', onKeydown)
+  unbindListeners()
 })
 </script>
 
@@ -89,7 +106,7 @@ onBeforeUnmount(() => {
     <button
       type="button"
       class="pearl-hint-trigger"
-      :aria-label="label"
+      :aria-label="label || t('common.details')"
       :aria-expanded="open"
       @focus="showOnHover"
       @blur="scheduleHide"

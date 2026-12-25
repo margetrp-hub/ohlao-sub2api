@@ -1013,7 +1013,9 @@ func (r *usageLogRepository) GetAccountUsageStats(ctx context.Context, accountID
 			COALESCE(SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens), 0) as tokens,
 			COALESCE(SUM(total_cost), 0) as cost,
 			COALESCE(SUM(COALESCE(account_stats_cost, total_cost) * COALESCE(account_rate_multiplier, 1)), 0) as actual_cost,
-			COALESCE(SUM(actual_cost), 0) as user_cost
+			COALESCE(SUM(actual_cost), 0) as user_cost,
+			COALESCE(SUM(duration_ms), 0)::bigint as duration_sum,
+			COUNT(duration_ms)::bigint as duration_count
 		FROM usage_logs
 		WHERE account_id = $1 AND created_at >= $2 AND created_at < $3
 		GROUP BY date
@@ -1034,6 +1036,7 @@ func (r *usageLogRepository) GetAccountUsageStats(ctx context.Context, accountID
 	}()
 
 	history := make([]AccountUsageHistory, 0)
+	var totalDurationSum, totalDurationCount int64
 	for rows.Next() {
 		var date string
 		var requests int64
@@ -1041,9 +1044,13 @@ func (r *usageLogRepository) GetAccountUsageStats(ctx context.Context, accountID
 		var cost float64
 		var actualCost float64
 		var userCost float64
-		if err = rows.Scan(&date, &requests, &tokens, &cost, &actualCost, &userCost); err != nil {
+		var durationSum int64
+		var durationCount int64
+		if err = rows.Scan(&date, &requests, &tokens, &cost, &actualCost, &userCost, &durationSum, &durationCount); err != nil {
 			return nil, err
 		}
+		totalDurationSum += durationSum
+		totalDurationCount += durationCount
 		t, _ := time.Parse("2006-01-02", date)
 		history = append(history, AccountUsageHistory{
 			Date:       date,
@@ -1084,10 +1091,9 @@ func (r *usageLogRepository) GetAccountUsageStats(ctx context.Context, accountID
 		actualDaysUsed = 1
 	}
 
-	avgQuery := "SELECT COALESCE(AVG(duration_ms), 0) as avg_duration_ms FROM usage_logs WHERE account_id = $1 AND created_at >= $2 AND created_at < $3"
 	var avgDuration float64
-	if err := scanSingleRow(ctx, r.sql, avgQuery, []any{accountID, startTime, endTime}, &avgDuration); err != nil {
-		return nil, err
+	if totalDurationCount > 0 {
+		avgDuration = float64(totalDurationSum) / float64(totalDurationCount)
 	}
 
 	summary := AccountUsageSummary{

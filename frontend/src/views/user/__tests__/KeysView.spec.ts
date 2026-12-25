@@ -581,7 +581,7 @@ describe('user KeysView column settings', () => {
       wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('update:modelValue', 'other')
       await nextTick()
       expect(table.props('selectedKeys')).toEqual([])
-      expect(table.props('data')).toEqual([])
+      expect(table.props('refreshing')).toBe(true)
       wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('search')
     } else if (change === 'page size') {
       await wrapper.get('[data-test="page-size-50"]').trigger('click')
@@ -622,8 +622,9 @@ describe('user KeysView column settings', () => {
     expect(table.props('data')).toHaveLength(1)
     search.vm.$emit('update:modelValue', 'new scope')
     await nextTick()
-    expect(table.props('loading')).toBe(true)
-    expect(table.props('data')).toEqual([])
+    // SWR keeps existing rows mounted while search debounce is pending
+    expect(table.props('refreshing')).toBe(true)
+    expect(table.props('data')).toHaveLength(1)
     listKeys.mockRejectedValueOnce(new Error('offline'))
     search.vm.$emit('search', 'new scope')
     await flushPromises()

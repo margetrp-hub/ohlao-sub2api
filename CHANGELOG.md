@@ -2,6 +2,26 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.11] - 2026-12-25
+
+### 全站交互卡顿与大表切换性能根治（前端）
+- **彻底清零全局 `:has()` 样式重算炸弹与 Blink 全局 `*` 桶退化**：
+  - 将 `PearlWorkspaceShell` / `PearlGameFrame` / `BackToTopButton` / `PearlAuthLayout` / `PearlDataTable` / `PearlPagination` / `PearlUsageMetrics` / `AnnouncementPopup` / `action-feedback.css` 中的高频 `:has()` 规则替换为显式状态属性或静态类，同步本地化 `styles/driver-base.css` 剔除第三方 `driver.js/dist/driver.css` 中的全树核弹规则 `:not(body):has(>.driver-active-element)`，消除全页 9,806 节点级联重算。
+  - 新增构建期 PostCSS 插件 `flatten-selector-buckets.cjs`（含单测），无损按等权重分桶展开尾部 `:is(...)` 与零权重 `:where(...)` 选择器，并清理已退役非 Pearl 主题残留的 `*:hover` / `*:focus-within` 规则。
+  - 移除静态历史趋势图头部常驻无限动画 `<PearlLiveBars>`、消除趋势图轴标签 `getComputedTextLength()` 同步 SVG 布局读取、为 `usePearlCraftEffects` 的 `MutationObserver` 增加 rAF 合并与噪声子树过滤、将 `HelpTooltip`/`PearlHint` 改为仅展开时挂载与监听、合并 `AccountUsageCell` 为模块级共享 `matchMedia` 监听、缩短下拉项 hover 过渡至 `80ms`、移除高频列表/粘性栏上的 `backdrop-blur-md`。
+- **全站表格与监控面板无清屏 SWR + 请求取消**：
+  - 为 `user/UsageView`、`admin/UsageView`、`useTableLoader`（新增 `staleWhileRevalidate` 模式并接入 `useKeyList` 与 `AccountsView`）、`GroupsView`、`UsersView`、`AuditLogView`、`AdminOrdersView`、`PearlOpsOverview` 及 10+ `<DataTable>` 调用方统一改为切筛选/翻页时保留既有数据并展示顶部刷新进度条（仅在新范围请求失败时清空防误导），补齐 `AbortController` 卸载/竞态取消、重复错误请求去重与 Tab `v-show` 保活，并将用户端 `DashboardView` 双请求合并为单次 `getDashboardSnapshotV2`。
+  - 同口径 Chromium CDP 复测（`/usage` 50 行 × 31 分组 × `ios` 液态玻璃）：空闲 2s 样式重算 `121× → 0× (0ms)`，3 次分组切换重算（含 trace 开销）`8,248ms → 2,233ms (-72.9%)`，4x CPU 降频最长单帧卡顿 `5,316ms → 2,366ms (-55.5%)`，无追踪环境打开下拉 `98.8ms`、3 次切换总重算 `910ms`，悬停与滚轮锁定 60 FPS。
+
+### 后端慢查询、复合索引与热点响应缓存
+- **无锁并发复合索引迁移（`288_ohlao_perf_composite_indexes_notx.sql`）**：新增 11 条 `CREATE INDEX CONCURRENTLY` 覆盖 `usage_logs(user_id, group_id, created_at DESC, id DESC)`、`channel_monitor_v2` 延迟直方图、`payment_orders`、`redeem_codes`、`api_keys`、`ops_error_logs` 与 `usage_analytics_hourly` 高频筛选路径，并无锁清理 4 条冗余旧索引。
+- **单飞缓存与并行聚合**：为用户端 `/api/v1/usage/*` 统计/趋势/模型/快照与公开监控 `channel_monitor_v2` 增加 20s 内存单飞缓存（带写变更失效与上限淘汰），`DashboardSnapshotV2` 内部多维查询改为 `errgroup` 并行；修复管理端 `ops_snapshot_v2` 相对时间窗缓存键 30s 对齐与 `dashboard_query_cache` 漏传 `model` 筛选问题，为批次查询接口补齐上限保护与日期键隔离。
+- **消除多余全表扫描与参数上限风险**：普通用户 `/api/v1/usage` 列表跳过无关 `loadAccounts` JSONB 回填；合并 `api_keys` 双 `COUNT(*)`、`GetAccountUsageStats` 二次扫描、`GetOpenAITokenStats` 双 CTE 扫描（改为单次 `COUNT(*) OVER()`）及 `api_key_repo` 附加列查询；将 `user_repo` 站长角色筛选与 `payment_order` 分站过滤改为 SQL 谓词下推消除 `IDIn(...)` 参数溢出风险，补齐全部 12 个平台用量排序白名单、LIKE 通配符转义与 `loadErrorDetails` 90 分钟窗口边界。
+
+### 组件封装、硬编码收敛与同步合入
+- **父子组件属性透传与重复代码收敛**：为 `Input`/`TextArea`/`SearchInput` 补齐 `inheritAttrs: false` 与原生控件 `$attrs` 透传，补齐 `ConfirmDialog`/`ToggleSwitch` 缺失属性透传与 `ExportProgressDialog` 进度条宽度过渡；统一 `AnnouncementPopup`/`PearlOrderHistoryTable`/`PearlOpsOverview` 使用公共组件包装；抽离共用 `resolveCanonicalOrigin` 与 `PALETTE_DITHER_COLOR`，清理 `PearlAuthPlatforms` 写死时区及表格/提示组件硬编码中文标签并补齐中英 i18n。
+- **同步合入主干变更**：包含 OHLao Craft UI 升级至 `v1.38.1`（`a53279a915`）与 Caddy 日志敏感 Header 脱敏规则（`a9680a320f`）。
+
 ## [v0.2.32-OL.1.10] - 2026-12-25
 
 ### 运维监控面板布局修复

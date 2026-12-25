@@ -174,7 +174,7 @@ func (r *channelMonitorRepository) List(ctx context.Context, params service.Chan
 		))
 	}
 
-	total, err := q.Count(ctx)
+	total, err := q.Clone().Count(ctx)
 	if err != nil {
 		return nil, 0, fmt.Errorf("count monitors: %w", err)
 	}

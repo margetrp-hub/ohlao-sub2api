@@ -395,7 +395,8 @@ func (h *DashboardHandler) GetModelStats(c *gin.Context) {
 		return
 	}
 
-	stats, hit, err := h.getModelStatsCached(c.Request.Context(), startTime, endTime, userID, apiKeyID, accountID, groupID, modelSource, requestType, stream, nativeCompactionV2, billingType, upstreamModelMismatch)
+	model := strings.TrimSpace(c.Query("model"))
+	stats, hit, err := h.getModelStatsCached(c.Request.Context(), startTime, endTime, userID, apiKeyID, accountID, groupID, model, modelSource, requestType, stream, nativeCompactionV2, billingType, upstreamModelMismatch)
 	if err != nil {
 		response.Error(c, 500, "Failed to get model statistics")
 		return
@@ -477,7 +478,8 @@ func (h *DashboardHandler) GetGroupStats(c *gin.Context) {
 		return
 	}
 
-	stats, hit, err := h.getGroupStatsCached(c.Request.Context(), startTime, endTime, userID, apiKeyID, accountID, groupID, requestType, stream, nativeCompactionV2, billingType, upstreamModelMismatch)
+	model := strings.TrimSpace(c.Query("model"))
+	stats, hit, err := h.getGroupStatsCached(c.Request.Context(), startTime, endTime, userID, apiKeyID, accountID, groupID, model, requestType, stream, nativeCompactionV2, billingType, upstreamModelMismatch)
 	if err != nil {
 		response.Error(c, 500, "Failed to get group statistics")
 		return
@@ -501,6 +503,9 @@ func (h *DashboardHandler) GetAPIKeyUsageTrend(c *gin.Context) {
 	limit, err := strconv.Atoi(limitStr)
 	if err != nil || limit <= 0 {
 		limit = 5
+	}
+	if limit > 50 {
+		limit = 50
 	}
 
 	trend, hit, err := h.getAPIKeyUsageTrendCached(c.Request.Context(), startTime, endTime, granularity, limit)
@@ -528,6 +533,9 @@ func (h *DashboardHandler) GetUserUsageTrend(c *gin.Context) {
 	limit, err := strconv.Atoi(limitStr)
 	if err != nil || limit <= 0 {
 		limit = 12
+	}
+	if limit > 50 {
+		limit = 50
 	}
 
 	metric := c.DefaultQuery("metric", "tokens")
@@ -585,30 +593,29 @@ func (h *DashboardHandler) GetUserSpendingRanking(c *gin.Context) {
 		Limit: limit,
 	})
 	cacheKey := string(keyRaw)
-	if cached, ok := dashboardUsersRankingCache.Get(cacheKey); ok {
-		c.Header("X-Snapshot-Cache", "hit")
-		response.Success(c, cached.Payload)
-		return
-	}
-
-	ranking, err := h.dashboardService.GetUserSpendingRanking(c.Request.Context(), startTime, endTime, limit)
+	cached, hit, err := dashboardUsersRankingCache.GetOrLoad(cacheKey, func() (any, error) {
+		ranking, err := h.dashboardService.GetUserSpendingRanking(c.Request.Context(), startTime, endTime, limit)
+		if err != nil {
+			return nil, err
+		}
+		return gin.H{
+			"ranking":           ranking.Ranking,
+			"total_actual_cost": ranking.TotalActualCost,
+			"total_requests":    ranking.TotalRequests,
+			"total_tokens":      ranking.TotalTokens,
+			"start_date":        startTime.Format("2006-01-02"),
+			"end_date":          formatInclusiveEndDate(endTime),
+		}, nil
+	})
 	if err != nil {
 		response.Error(c, 500, "Failed to get user spending ranking")
 		return
 	}
-
-	payload := gin.H{
-		"ranking":           ranking.Ranking,
-		"total_actual_cost": ranking.TotalActualCost,
-		"total_requests":    ranking.TotalRequests,
-		"total_tokens":      ranking.TotalTokens,
-		"start_date":        startTime.Format("2006-01-02"),
-		"end_date":          formatInclusiveEndDate(endTime),
-	}
-	dashboardUsersRankingCache.Set(cacheKey, payload)
-	c.Header("X-Snapshot-Cache", "miss")
-	response.Success(c, payload)
+	c.Header("X-Snapshot-Cache", cacheStatusValue(hit))
+	response.Success(c, cached.Payload)
 }
+
+const maxAdminBatchStatsIDs = 200
 
 // GetBatchUsersUsage handles getting usage stats for multiple users
 // POST /api/v1/admin/dashboard/users-usage
@@ -624,6 +631,9 @@ func (h *DashboardHandler) GetBatchUsersUsage(c *gin.Context) {
 		response.Success(c, gin.H{"stats": map[string]any{}})
 		return
 	}
+	if len(userIDs) > maxAdminBatchStatsIDs {
+		userIDs = userIDs[:maxAdminBatchStatsIDs]
+	}
 
 	// cacheKey 必须包含当日日期，否则跨午夜后 30s 内会复用昨天的 "today_*" 结果。
 	keyRaw, _ := json.Marshal(struct {
@@ -636,22 +646,19 @@ func (h *DashboardHandler) GetBatchUsersUsage(c *gin.Context) {
 		UserIDs: userIDs,
 	})
 	cacheKey := string(keyRaw)
-	if cached, ok := dashboardBatchUsersUsageCache.Get(cacheKey); ok {
-		c.Header("X-Snapshot-Cache", "hit")
-		response.Success(c, cached.Payload)
-		return
-	}
-
-	stats, err := h.dashboardService.GetBatchUserUsageStats(c.Request.Context(), userIDs, time.Time{}, time.Time{})
+	cached, hit, err := dashboardBatchUsersUsageCache.GetOrLoad(cacheKey, func() (any, error) {
+		stats, err := h.dashboardService.GetBatchUserUsageStats(c.Request.Context(), userIDs, time.Time{}, time.Time{})
+		if err != nil {
+			return nil, err
+		}
+		return gin.H{"stats": stats}, nil
+	})
 	if err != nil {
 		response.Error(c, 500, "Failed to get user usage stats")
 		return
 	}
-
-	payload := gin.H{"stats": stats}
-	dashboardBatchUsersUsageCache.Set(cacheKey, payload)
-	c.Header("X-Snapshot-Cache", "miss")
-	response.Success(c, payload)
+	c.Header("X-Snapshot-Cache", cacheStatusValue(hit))
+	response.Success(c, cached.Payload)
 }
 
 // BatchAPIKeysUsageRequest represents the request body for batch api key usage stats
@@ -673,29 +680,31 @@ func (h *DashboardHandler) GetBatchAPIKeysUsage(c *gin.Context) {
 		response.Success(c, gin.H{"stats": map[string]any{}})
 		return
 	}
+	if len(apiKeyIDs) > maxAdminBatchStatsIDs {
+		apiKeyIDs = apiKeyIDs[:maxAdminBatchStatsIDs]
+	}
 
 	keyRaw, _ := json.Marshal(struct {
+		Day       string  `json:"day"`
 		APIKeyIDs []int64 `json:"api_key_ids"`
 	}{
+		Day:       timezone.Today().Format("2006-01-02"),
 		APIKeyIDs: apiKeyIDs,
 	})
 	cacheKey := string(keyRaw)
-	if cached, ok := dashboardBatchAPIKeysUsageCache.Get(cacheKey); ok {
-		c.Header("X-Snapshot-Cache", "hit")
-		response.Success(c, cached.Payload)
-		return
-	}
-
-	stats, err := h.dashboardService.GetBatchAPIKeyUsageStats(c.Request.Context(), apiKeyIDs, time.Time{}, time.Time{})
+	cached, hit, err := dashboardBatchAPIKeysUsageCache.GetOrLoad(cacheKey, func() (any, error) {
+		stats, err := h.dashboardService.GetBatchAPIKeyUsageStats(c.Request.Context(), apiKeyIDs, time.Time{}, time.Time{})
+		if err != nil {
+			return nil, err
+		}
+		return gin.H{"stats": stats}, nil
+	})
 	if err != nil {
 		response.Error(c, 500, "Failed to get API key usage stats")
 		return
 	}
-
-	payload := gin.H{"stats": stats}
-	dashboardBatchAPIKeysUsageCache.Set(cacheKey, payload)
-	c.Header("X-Snapshot-Cache", "miss")
-	response.Success(c, payload)
+	c.Header("X-Snapshot-Cache", cacheStatusValue(hit))
+	response.Success(c, cached.Payload)
 }
 
 // GetUserBreakdown handles getting per-user usage breakdown within a dimension.

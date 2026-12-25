@@ -196,7 +196,8 @@
         <DataTable
           :columns="columns"
           :data="subscriptions"
-          :loading="loading"
+          :loading="loading && subscriptions.length === 0"
+          :refreshing="loading && subscriptions.length > 0"
           row-key="id"
           selectable
           :selected-keys="selectedIds"

@@ -383,21 +383,13 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 	stats := &UserDashboardStats{}
 	today := timezone.Today()
 
-	// API Key 统计
+	// API Key 统计（单次查询合并总数与活跃数）
 	if err := scanSingleRow(
 		ctx,
 		r.sql,
-		"SELECT COUNT(*) FROM api_keys WHERE user_id = $1 AND deleted_at IS NULL",
-		[]any{userID},
-		&stats.TotalAPIKeys,
-	); err != nil {
-		return nil, err
-	}
-	if err := scanSingleRow(
-		ctx,
-		r.sql,
-		"SELECT COUNT(*) FROM api_keys WHERE user_id = $1 AND status = $2 AND deleted_at IS NULL",
+		"SELECT COUNT(*), COUNT(*) FILTER (WHERE status = $2) FROM api_keys WHERE user_id = $1 AND deleted_at IS NULL",
 		[]any{userID, service.StatusActive},
+		&stats.TotalAPIKeys,
 		&stats.ActiveAPIKeys,
 	); err != nil {
 		return nil, err
@@ -489,22 +481,23 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 	stats.Tpm = tpm
 
 	// 按"有效平台"维度拆分（group.platform 优先，否则 account.platform）。
-	// 与 ops 路径口径一致；HAVING 过滤掉无法确定平台的行（避免出现空字符串平台）。
-	// 与上面 totalStatsQuery/todayStatsQuery 的总值可能略微差异，原因有二：
-	//   1) 无平台归属的极少数行（group/account 都没 platform）会被 HAVING 排除；
-	//   2) usageLogSuccessFilterUL 会把 actual_cost = 0 的失败 placeholder 行排除，
-	//      而 totalStatsQuery/todayStatsQuery 没有这层过滤、会把这些行的 request 计数算进去。
+	// 复用 ohlao_usage_analytics 预聚合读取，避免对重度用户全历史扫描原始 usage_logs。
+	if !userMinAt.Valid || !userMaxAt.Valid {
+		return stats, nil
+	}
+	platformRangeStart := userMinAt.Time.UTC()
+	platformRangeEnd := userMaxAt.Time.UTC().Add(time.Second)
 	platformQuery := `
 		WITH usage_pairs AS (
 			SELECT ul.group_id, ul.account_id,
-				COUNT(*) AS total_requests,
-				SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens) AS total_tokens,
+				SUM(ul.request_count)::bigint AS total_requests,
+				SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens)::bigint AS total_tokens,
 				SUM(ul.actual_cost) AS total_actual_cost,
-				COUNT(*) FILTER (WHERE ul.created_at >= $2) AS today_requests,
-				SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens) FILTER (WHERE ul.created_at >= $2) AS today_tokens,
-				SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2) AS today_actual_cost
-			FROM usage_logs ul
-			WHERE ul.user_id = $1 AND ` + usageLogSuccessFilterUL + `
+				COALESCE(SUM(ul.request_count) FILTER (WHERE ul.created_at >= $4), 0)::bigint AS today_requests,
+				COALESCE(SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens) FILTER (WHERE ul.created_at >= $4), 0)::bigint AS today_tokens,
+				COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $4), 0) AS today_actual_cost
+			FROM ohlao_usage_analytics($1, $2) ul
+			WHERE ul.user_id = $3 AND ul.actual_cost > 0
 			GROUP BY ul.group_id, ul.account_id
 		)
 		SELECT
@@ -522,7 +515,7 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 		HAVING ` + usageLogEffectivePlatformExpr + ` IS NOT NULL AND ` + usageLogEffectivePlatformExpr + ` <> ''
 		ORDER BY total_actual_cost DESC
 	`
-	rows, err := r.sql.QueryContext(ctx, platformQuery, userID, today)
+	rows, err := r.sql.QueryContext(ctx, platformQuery, platformRangeStart, platformRangeEnd, userID, today)
 	if err != nil {
 		return nil, err
 	}

@@ -155,7 +155,7 @@ func (r *usageLogRepository) ListWithFilters(ctx context.Context, params paginat
 		return nil, nil, err
 	}
 
-	if err := r.hydrateUsageLogAssociations(ctx, logs); err != nil {
+	if err := r.hydrateUsageLogAssociations(ctx, logs, filters.SkipAccountHydration); err != nil {
 		return nil, nil, err
 	}
 	return logs, page, nil
@@ -272,7 +272,7 @@ func (r *usageLogRepository) queryUsageLogs(ctx context.Context, query string, a
 	return logs, nil
 }
 
-func (r *usageLogRepository) hydrateUsageLogAssociations(ctx context.Context, logs []service.UsageLog) error {
+func (r *usageLogRepository) hydrateUsageLogAssociations(ctx context.Context, logs []service.UsageLog, skipAccounts bool) error {
 	// 关联数据使用 Ent 批量加载，避免把复杂 SQL 继续膨胀。
 	if len(logs) == 0 {
 		return nil
@@ -287,9 +287,12 @@ func (r *usageLogRepository) hydrateUsageLogAssociations(ctx context.Context, lo
 	if err != nil {
 		return err
 	}
-	accounts, err := r.loadAccounts(ctx, ids.accountIDs)
-	if err != nil {
-		return err
+	var accounts map[int64]*service.Account
+	if !skipAccounts {
+		accounts, err = r.loadAccounts(ctx, ids.accountIDs)
+		if err != nil {
+			return err
+		}
 	}
 	groups, err := r.loadGroups(ctx, ids.groupIDs)
 	if err != nil {

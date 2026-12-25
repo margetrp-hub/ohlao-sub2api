@@ -28,7 +28,7 @@ export function useKeyList() {
   }
   const initialParams = { search: '', status: '', group_id: '' as string | number, sort_by: 'created_at', sort_order: 'desc' as 'asc' | 'desc' }
   const list = useTableLoader<ApiKey, typeof initialParams>({
-    initialParams, clearOnScopeChange: true,
+    initialParams, staleWhileRevalidate: true,
     async fetchFn(page, size, query, options) {
       const signal = options?.signal
       const result = await keysAPI.list(page, size, {
@@ -52,6 +52,8 @@ export function useKeyList() {
   }, { flush: 'sync' })
   // SearchInput debounces the request, not the visible query or its allowed actions.
   watch([filterSearch, filterGroupId, filterStatus], () => {
+    selectedIds.value = []
+    inspectedKeyId.value = null
     list.pagination.page = 1
     list.invalidateScope()
   }, { flush: 'sync' })
@@ -59,9 +61,21 @@ export function useKeyList() {
     if (!ready) { usageStats.value = {}; usageLoading.value = false; usageFailed.value = false }
   }, { flush: 'sync' })
   const handleSort = (key: string, order: 'asc' | 'desc') => {
+    selectedIds.value = []
+    inspectedKeyId.value = null
     list.params.sort_by = key
     list.params.sort_order = order
     void list.reload()
+  }
+  const handlePageChange = (page: number) => {
+    selectedIds.value = []
+    inspectedKeyId.value = null
+    list.handlePageChange(page)
+  }
+  const handlePageSizeChange = (size: number) => {
+    selectedIds.value = []
+    inspectedKeyId.value = null
+    list.handlePageSizeChange(size)
   }
   const onGroupFilterChange = (value: string | number | boolean | null) => {
     filterGroupId.value = typeof value === 'number' || typeof value === 'string' ? value : ''
@@ -74,7 +88,7 @@ export function useKeyList() {
   return {
     apiKeys: list.items, loading: list.loading, listReady: list.ready, loadError: list.failed,
     pagination: list.pagination, loadApiKeys: list.load, onFilterChange: list.reload,
-    handlePageChange: list.handlePageChange, handlePageSizeChange: list.handlePageSizeChange,
+    handlePageChange, handlePageSizeChange,
     filterSearch, filterStatus, filterGroupId, hasFilters, onGroupFilterChange, onStatusFilterChange, handleSort,
     selectedIds, inspectedKeyId, handleSelectionChange, usageStats, usageLoading, usageFailed,
     retryUsage: () => {

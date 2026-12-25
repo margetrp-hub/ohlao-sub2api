@@ -822,6 +822,8 @@ func (r *channelMonitorV2Repository) loadErrorDetails(ctx context.Context, filte
 		`(NULLIF(current_error.request_id, '') IS NULL OR NOT EXISTS (
 				SELECT 1 FROM ops_error_logs newer
 				WHERE newer.request_id = current_error.request_id
+				  AND newer.created_at >= current_error.created_at
+				  AND newer.created_at < current_error.created_at + interval '90 minutes'
 				  AND NOT newer.is_count_tokens
 				  AND (COALESCE(newer.status_code, 0) >= 400 OR newer.error_type = 'cyber_policy')
 				  AND (newer.created_at, newer.id) > (current_error.created_at, current_error.id)

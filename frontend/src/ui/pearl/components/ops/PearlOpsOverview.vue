@@ -3,10 +3,10 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, 
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
-import Select from '@/ui/pearl/components/primitives/PearlSelect.vue'
+import Select from '@/components/common/Select.vue'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import BaseDialog from '@/ui/pearl/components/primitives/PearlDialog.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
 import { Activity, ArrowUpRight, Bell, Check, Clock3, Cpu, Database, Gauge, Layers3, ListFilter, Maximize2, MemoryStick, Minimize2, RefreshCw, Server, Settings2, ShieldCheck, TriangleAlert, Zap } from '@lucide/vue'
 import PearlLiveWave from '@/ui/pearl/components/primitives/PearlLiveWave.vue'
 import PearlRollingNumber from '@/ui/pearl/components/primitives/PearlRollingNumber.vue'
@@ -289,39 +289,46 @@ const realtimeTrafficLoading = ref(false)
 const realtimeFailed = ref(false)
 let realtimeSequence = 0
 let realtimeRequestScope = ''
+let realtimeCommittedScope = ''
+let realtimeAbortController: AbortController | null = null
 const realtimeActive = ref(true)
 const visibility = useDocumentVisibility()
 async function loadRealtimeTrafficSummary() {
   const scope = `${realtimeWindow.value}:${props.platform}:${props.groupId}:${adminSettingsStore.opsRealtimeMonitoringEnabled}`
   if (!realtimeActive.value || (realtimeTrafficLoading.value && realtimeRequestScope === scope)) return
   realtimeRequestScope = scope
+  realtimeAbortController?.abort()
+  const controller = new AbortController()
+  realtimeAbortController = controller
   const sequence = ++realtimeSequence
   realtimeFailed.value = false
   if (!adminSettingsStore.opsRealtimeMonitoringEnabled) {
     realtimeTrafficSummary.value = null
+    realtimeCommittedScope = scope
     realtimeTrafficLoading.value = false
     return
   }
   realtimeTrafficLoading.value = true
   try {
-    const result = await opsAPI.getRealtimeTrafficSummary(realtimeWindow.value, props.platform, props.groupId)
-    if (sequence !== realtimeSequence) return
+    const result = await opsAPI.getRealtimeTrafficSummary(realtimeWindow.value, props.platform, props.groupId, { signal: controller.signal })
+    if (sequence !== realtimeSequence || controller.signal.aborted) return
     if (result?.enabled === false) adminSettingsStore.setOpsRealtimeMonitoringEnabledLocal(false)
     realtimeTrafficSummary.value = result?.enabled === false ? null : result?.summary ?? null
-  } catch (error) {
-    if (sequence === realtimeSequence) {
+    realtimeCommittedScope = scope
+  } catch (error: any) {
+    if (sequence === realtimeSequence && !controller.signal.aborted && error?.name !== 'AbortError' && error?.code !== 'ERR_CANCELED') {
+      if (realtimeCommittedScope !== scope) realtimeTrafficSummary.value = null
       realtimeFailed.value = true
     }
   } finally {
     if (sequence === realtimeSequence) realtimeTrafficLoading.value = false
   }
 }
-onBeforeUnmount(() => { realtimeActive.value = false; realtimeSequence++; groupsSequence++ })
+onBeforeUnmount(() => { realtimeActive.value = false; realtimeSequence++; groupsSequence++; realtimeAbortController?.abort() })
 
 watch(
   () => [realtimeWindow.value, props.platform, props.groupId, adminSettingsStore.opsRealtimeMonitoringEnabled] as const,
   () => {
-    realtimeTrafficSummary.value = null
     loadRealtimeTrafficSummary()
   },
   { immediate: true }
@@ -334,11 +341,11 @@ const canPollRealtime = computed(() => realtimeActive.value && visibility.value 
 const realtimePolling = useIntervalFn(() => {
   if (canPollRealtime.value) void loadRealtimeTrafficSummary()
 }, 5000, { immediate: false })
-watch(canPollRealtime, enabled => {
-  if (enabled) { realtimePolling.resume(); void loadRealtimeTrafficSummary() }
+watch(canPollRealtime, (enabled, prev) => {
+  if (enabled) { realtimePolling.resume(); if (prev !== undefined) void loadRealtimeTrafficSummary() }
   else realtimePolling.pause()
 }, { immediate: true })
-onDeactivated(() => { realtimeActive.value = false; realtimeSequence++; realtimeTrafficLoading.value = false })
+onDeactivated(() => { realtimeActive.value = false; realtimeSequence++; realtimeAbortController?.abort(); realtimeTrafficLoading.value = false })
 onActivated(() => { realtimeActive.value = true })
 
 const displayRealTimeQps = computed(() => {

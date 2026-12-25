@@ -1,5 +1,5 @@
 <template>
-  <div ref="shellRef" class="pearl-shell" :class="{ 'pearl-nav-collapsed': appStore.sidebarCollapsed, 'pearl-shell-fullscreen': fullscreen }" data-ui-theme="pearl">
+  <div ref="shellRef" class="pearl-shell" :class="{ 'pearl-nav-collapsed': appStore.sidebarCollapsed, 'pearl-shell-fullscreen': fullscreen }" :data-pearl-surface="surfaceMode" data-ui-theme="pearl">
     <a href="#main-content" class="pearl-skip-link">{{ appStore.siteName ? `跳至 ${appStore.siteName} 正文` : '跳至主内容' }}</a>
     <AppSidebar @open-command="openCommandPalette" />
     <div class="pearl-content">
@@ -45,6 +45,9 @@ const commandOpen = ref(false)
 const shortcutsMounted = ref(false)
 const shortcutsOpen = ref(false)
 const fullscreen = computed(() => route.name === 'AdminOps' && ['1', 'true'].includes(String(route.query.fullscreen)))
+const surfaceMode = computed(() =>
+  route.name === 'Game' ? 'game' : route.name === 'CreativeStudio' ? 'studio' : undefined
+)
 const authStore = useAuthStore()
 useUiTheme()
 usePearlCraftEffects(shellRef)

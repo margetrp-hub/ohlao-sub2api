@@ -141,7 +141,7 @@ func (r *redeemCodeRepository) ListWithFilters(ctx context.Context, params pagin
 		)
 	}
 
-	total, err := q.Count(ctx)
+	total, err := q.Clone().Count(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -368,7 +368,7 @@ func (r *redeemCodeRepository) ListByUserPaginated(ctx context.Context, userID i
 		q = q.Where(redeemcode.TypeEQ(codeType))
 	}
 
-	total, err := q.Count(ctx)
+	total, err := q.Clone().Count(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

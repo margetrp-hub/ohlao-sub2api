@@ -83,7 +83,7 @@
       </template>
 
       <template #table>
-        <DataTable :columns="columns" :data="monitors" :loading="loading">
+        <DataTable :columns="columns" :data="monitors" :loading="loading && monitors.length === 0" :refreshing="loading && monitors.length > 0">
           <template #cell-name="{ row, value }">
             <div class="flex items-center gap-1.5">
               <span class="font-medium text-ui-text">{{ value }}</span>

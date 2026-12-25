@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="monitor-card group text-left p-5 rounded-2xl min-h-[280px] w-full bg-white/75 backdrop-blur-md border border-gray-200/80 shadow-card dark:bg-dark-800/65 dark:border-dark-700/70 hover:shadow-card-hover dark:hover:border-primary-500/30 hover:border-gray-300 transition-[color,background-color,border-color,box-shadow,opacity] duration-300 ease-out flex flex-col [contain:layout_style]"
+    class="monitor-card group text-left p-5 rounded-2xl min-h-[280px] w-full bg-white/95 border border-gray-200/80 shadow-card dark:bg-dark-800/95 dark:border-dark-700/70 hover:shadow-card-hover dark:hover:border-primary-500/30 hover:border-gray-300 transition-[color,background-color,border-color,box-shadow,opacity] duration-200 ease-out flex flex-col [contain:layout_style]"
     :data-provider="item.provider"
     :data-status="item.primary_status"
     @click="emit('click')"

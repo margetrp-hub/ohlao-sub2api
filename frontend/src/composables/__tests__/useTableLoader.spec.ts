@@ -106,4 +106,31 @@ describe('table request context', () => {
     expect(other.table.items.value).toEqual([])
     other.wrapper.unmount()
   })
+
+  it('keeps previous rows mounted during scope changes in staleWhileRevalidate mode and clears only on error', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(result(1))
+    let table!: ReturnType<typeof useTableLoader<{ id: number }, { search: string }>>
+    const wrapper = mount(defineComponent({
+      setup() { table = useTableLoader({ fetchFn, initialParams: { search: '' }, staleWhileRevalidate: true }); return () => null },
+    }))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await table.load()
+    expect(table.items.value).toEqual([{ id: 1 }])
+
+    let rejectNew!: (error: Error) => void
+    fetchFn.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectNew = reject }))
+    table.params.search = 'beta'
+    const pending = table.load()
+    expect(table.items.value).toEqual([{ id: 1 }])
+    expect(table.ready.value).toBe(true)
+    expect(table.loading.value).toBe(true)
+
+    rejectNew(new Error('network'))
+    await expect(pending).resolves.toBe(false)
+    expect(table.failed.value).toBe(true)
+    expect(table.items.value).toEqual([])
+    expect(table.ready.value).toBe(false)
+    wrapper.unmount()
+    logged.mockRestore()
+  })
 })

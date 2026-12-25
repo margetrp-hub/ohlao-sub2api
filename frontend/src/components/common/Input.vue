@@ -1,5 +1,5 @@
 <template>
-  <div class="w-full">
+  <div :class="['w-full', $attrs.class]" :style="$attrs.style as any">
     <label v-if="label" :for="id" class="input-label mb-1.5 block">
       {{ label }}
       <span v-if="required" class="text-red-500">*</span>
@@ -14,6 +14,7 @@
       </div>
 
       <input
+        v-bind="inputAttrs"
         :id="id"
         ref="inputRef"
         :type="type"
@@ -56,7 +57,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useAttrs } from 'vue'
+
+defineOptions({ inheritAttrs: false })
+
+const attrs = useAttrs()
+const inputAttrs = computed(() => {
+  const { class: _class, style: _style, ...rest } = attrs
+  return rest
+})
 
 interface Props {
   modelValue: string | number | null | undefined

@@ -90,7 +90,7 @@
 
       <!-- Table -->
       <template #table>
-        <DataTable :columns="columns" :data="logs" :loading="loading" row-key="id">
+        <DataTable :columns="columns" :data="logs" :loading="loading && logs.length === 0" :refreshing="loading && logs.length > 0" row-key="id">
           <template #cell-created_at="{ value }">
             <span class="whitespace-nowrap text-ui-text-default">{{ formatTime(value) }}</span>
           </template>
@@ -358,7 +358,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI, type AuditLog } from '@/api/admin'
 import { totpAPI } from '@/api'
@@ -547,18 +547,28 @@ function buildQuery() {
   }
 }
 
+let logsAbortController: AbortController | null = null
 async function fetchLogs() {
+  logsAbortController?.abort()
+  const controller = new AbortController()
+  logsAbortController = controller
   loading.value = true
   try {
-    const res = await adminAPI.audit.list(buildQuery())
+    const res = await adminAPI.audit.list(buildQuery(), { signal: controller.signal })
+    if (controller.signal.aborted) return
     logs.value = res.items
     total.value = res.total
   } catch (err: any) {
+    if (controller.signal.aborted || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') return
     appStore.showError(err?.message || t('admin.audit.loadFailed'))
   } finally {
-    loading.value = false
+    if (logsAbortController === controller) loading.value = false
   }
 }
+
+onUnmounted(() => {
+  logsAbortController?.abort()
+})
 
 function search() {
   page.value = 1

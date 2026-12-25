@@ -64,7 +64,7 @@ describe('AdminOrdersView user filter', () => {
     const wrapper = mountOrdersView()
     await flushPromises()
 
-    expect(getOrders).toHaveBeenCalledWith(expect.objectContaining({ user_id: 42 }))
+    expect(getOrders).toHaveBeenCalledWith(expect.objectContaining({ user_id: 42 }), expect.anything())
     expect(wrapper.text()).toContain('payment.admin.filteringByUser:42')
 
     const clearButton = wrapper.findAll('button').find((button) => button.text() === 'common.clear')
@@ -73,7 +73,7 @@ describe('AdminOrdersView user filter', () => {
     await flushPromises()
 
     expect(replace).toHaveBeenCalledWith({ path: '/admin/orders', query: {} })
-    expect(getOrders).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: undefined }))
+    expect(getOrders).toHaveBeenLastCalledWith(expect.objectContaining({ user_id: undefined }), expect.anything())
     expect(wrapper.text()).not.toContain('payment.admin.filteringByUser:42')
     wrapper.unmount()
   })

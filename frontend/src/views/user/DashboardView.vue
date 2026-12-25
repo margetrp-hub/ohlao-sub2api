@@ -38,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -75,6 +75,7 @@ const datePreset = ref<string | null>('7days')
 const exactWindow = ref<ExactTimeWindow | null>(null)
 const granularity = ref('day')
 let chartRequest = 0
+let chartAbortController: AbortController | null = null
 
 function onUserDateRangeChange(range: { startDate: string; endDate: string; preset: string | null }) {
   datePreset.value = range.preset
@@ -91,6 +92,9 @@ function onUserDateRangeChange(range: { startDate: string; endDate: string; pres
 }
 
 async function loadCharts() {
+  chartAbortController?.abort()
+  const controller = new AbortController()
+  chartAbortController = controller
   const request = ++chartRequest
   loadingCharts.value = true
   chartsError.value = false
@@ -106,15 +110,18 @@ async function loadCharts() {
       end_date: endDate.value,
       ...(exactWindow.value ? { start_time: exactWindow.value.start_time, end_time: exactWindow.value.end_time } : {}),
     }
-    const [trend, models] = await Promise.all([
-      usageAPI.getDashboardTrend({ ...range, granularity: granularity.value === 'hour' ? 'hour' : 'day' }),
-      usageAPI.getDashboardModels(range)
-    ])
-    if (request !== chartRequest) return
-    trendData.value = trend.trend || []
-    modelStats.value = models.models || []
-  } catch (error) {
-    if (request === chartRequest) {
+    const snapshot = await usageAPI.getDashboardSnapshotV2({
+      ...range,
+      granularity: granularity.value === 'hour' ? 'hour' : 'day',
+      include_trend: true,
+      include_model_stats: true,
+      include_group_stats: false,
+    }, { signal: controller.signal })
+    if (request !== chartRequest || controller.signal.aborted) return
+    trendData.value = snapshot.trend || []
+    modelStats.value = snapshot.models || []
+  } catch (error: any) {
+    if (request === chartRequest && !controller.signal.aborted && error?.name !== 'AbortError' && error?.code !== 'ERR_CANCELED') {
       loadError.value = true
       chartsError.value = true
       trendData.value = []
@@ -149,4 +156,5 @@ function refreshAll(refreshIdentity = true) {
   return Promise.all([dashboard.load(refreshIdentity), loadCharts(), loadRecent(), loadPlatformQuotas(), identity])
 }
 onMounted(() => refreshAll(false))
+onUnmounted(() => { chartAbortController?.abort() })
 </script>

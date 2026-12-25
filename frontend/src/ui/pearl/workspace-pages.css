@@ -66,8 +66,7 @@
 .pearl-governance .tab-active{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #00000008}
 @container pearl-ops (min-width:1080px){.pearl-ops-signals,.pearl-ops-analysis{grid-template-columns:minmax(270px,1fr) minmax(290px,1.05fr) minmax(350px,1.35fr)}.pearl-ops-signals > :last-child,.pearl-ops-analysis > :last-child{grid-column:auto}}
 @container pearl-ops (max-width:640px){.pearl-ops-signals,.pearl-ops-analysis{grid-template-columns:minmax(0,1fr)}.pearl-ops-signals > :last-child,.pearl-ops-analysis > :last-child{grid-column:auto}}
-html[data-ui-theme='pearl'] :is(.modal-content,.select-dropdown){background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 4px 12px rgba(0,0,0,.08),0 14px 36px -12px rgba(0,0,0,.24)}
-html[data-ui-theme='pearl'] .modal-content{border-radius:var(--radius-overlay,16px)}
+html[data-ui-theme='pearl'] .select-dropdown{background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 4px 12px rgba(0,0,0,.08),0 14px 36px -12px rgba(0,0,0,.24)}
 html[data-ui-theme='pearl'] .modal-header{padding:20px 24px 16px;border-color:var(--border)}
 html[data-ui-theme='pearl'] .modal-title{font-family:var(--font-display);font-size:19px;font-weight:580;letter-spacing:-.025em}
 html[data-ui-theme='pearl'] .modal-body{padding:20px 24px}

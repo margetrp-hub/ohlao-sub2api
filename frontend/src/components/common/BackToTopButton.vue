@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
   z-index: 1;
 }
 
-:global(html:has(.game-frame) .pearl-back-to-top) {
+:global(html[data-pearl-game-frame='1'] .pearl-back-to-top) {
   display: none;
 }
 

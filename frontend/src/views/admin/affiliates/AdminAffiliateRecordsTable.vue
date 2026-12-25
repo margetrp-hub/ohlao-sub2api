@@ -30,7 +30,8 @@
         <DataTable
           :columns="columns"
           :data="records"
-          :loading="loading"
+          :loading="loading && records.length === 0"
+          :refreshing="loading && records.length > 0"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"

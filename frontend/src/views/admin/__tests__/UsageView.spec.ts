@@ -212,8 +212,10 @@ describe('admin UsageView route filters', () => {
     list.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
     ;(wrapper.vm as any).onDateRangeChange({ startDate: '2026-10-01', endDate: '2026-10-02', preset: null })
     await flushPromises()
-    expect(table.props('data')).toEqual([])
-    expect(table.props('loading')).toBe(true)
+    // SWR keeps existing rows rendered with refreshing=true while switching ranges
+    expect(table.props('data')).toEqual(first.items)
+    expect(table.props('refreshing')).toBe(true)
+    expect(table.props('loading')).toBe(false)
     expect(table.props('error')).toBe(false)
     list.mockResolvedValueOnce({ items: [{ id: 2 }], total: 1 })
     ;(wrapper.vm as any).onDateRangeChange({ startDate: '2026-11-01', endDate: '2026-11-02', preset: null })
@@ -224,7 +226,7 @@ describe('admin UsageView route filters', () => {
     wrapper.unmount()
   })
 
-  it('keeps same-scope totals during refresh and retry, but rejects stale range responses', async () => {
+  it('keeps same-scope totals during refresh and retry, and rejects stale range responses', async () => {
     const first = { total_actual_cost: 25, total_requests: 10 }
     getStats.mockResolvedValueOnce(first)
     const wrapper = mountRouteFilteredUsageView()
@@ -252,7 +254,8 @@ describe('admin UsageView route filters', () => {
     getStats.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
     ;(wrapper.vm as any).onDateRangeChange({ startDate: '2026-10-01', endDate: '2026-10-02', preset: null })
     await flushPromises()
-    expect((wrapper.vm as any).usageStats).toBeNull()
+    expect((wrapper.vm as any).usageStats).toEqual(first)
+    expect((wrapper.vm as any).endpointStatsLoading).toBe(true)
     getStats.mockResolvedValueOnce({ total_actual_cost: 9, total_requests: 3 })
     ;(wrapper.vm as any).onDateRangeChange({ startDate: '2026-11-01', endDate: '2026-11-02', preset: null })
     await flushPromises()
@@ -392,9 +395,9 @@ describe('admin UsageView native compaction filter', () => {
       expect.objectContaining({ native_compaction_v2: true }),
       expect.anything()
     )
-    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
-    expect(getModelStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
-    expect(getSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
+    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), expect.anything())
+    expect(getModelStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), expect.anything())
+    expect(getSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), expect.anything())
 
     list.mockClear()
     getStats.mockClear()
@@ -410,9 +413,9 @@ describe('admin UsageView native compaction filter', () => {
       expect.objectContaining({ native_compaction_v2: null }),
       expect.anything()
     )
-    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
-    expect(getModelStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
-    expect(getSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
+    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), expect.anything())
+    expect(getModelStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), expect.anything())
+    expect(getSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), expect.anything())
   })
 })
 
@@ -515,7 +518,7 @@ describe('admin UsageView distribution metric toggles', () => {
       start_date: formatLocalDate(yesterday),
       end_date: formatLocalDate(now),
       granularity: 'hour'
-    }))
+    }), expect.anything())
 
     const modelChart = wrapper.find('[data-test="model-chart"]')
     const groupChart = wrapper.find('[data-test="group-chart"]')
@@ -799,7 +802,7 @@ describe('admin UsageView errors tab filter forwarding', () => {
       model: 'gpt-5.3-codex',
       account_id: 7,
       group_id: 3,
-    }))
+    }), expect.anything())
   })
 })
 

@@ -9,10 +9,10 @@
       <template #filters>
         <div class="pearl-admin-filters pearl-admin-filters-four">
           <div class="pearl-admin-search"><input v-model="orderSearch" type="text" :placeholder="t('payment.admin.searchOrders')" class="input" @input="debounceLoadOrders" /></div>
-          <Select v-model="orderFilters.status" :options="statusFilterOptions" class="pearl-admin-select" @change="loadOrders" />
-          <Select v-model="orderFilters.payment_type" :options="paymentTypeFilterOptions" class="pearl-admin-select" @change="loadOrders" />
-          <Select v-model="orderFilters.order_type" :options="orderTypeFilterOptions" class="pearl-admin-select" @change="loadOrders" />
-          <Select v-model="orderFilters.subsite_review_status" :options="reviewStatusFilterOptions" class="pearl-admin-select" @change="loadOrders" />
+          <Select v-model="orderFilters.status" :options="statusFilterOptions" class="pearl-admin-select" @change="onFilterChange" />
+          <Select v-model="orderFilters.payment_type" :options="paymentTypeFilterOptions" class="pearl-admin-select" @change="onFilterChange" />
+          <Select v-model="orderFilters.order_type" :options="orderTypeFilterOptions" class="pearl-admin-select" @change="onFilterChange" />
+          <Select v-model="orderFilters.subsite_review_status" :options="reviewStatusFilterOptions" class="pearl-admin-select" @change="onFilterChange" />
         </div>
         <div v-if="userIdFilter" class="mt-3 flex flex-wrap items-center gap-2 text-xs" role="status">
           <span class="rounded-md border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-1 text-[var(--muted)]">
@@ -182,7 +182,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -244,12 +244,24 @@ function paymentAmountSymbol(order: PaymentOrder | null | undefined): string {
 }
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let ordersAbortController: AbortController | null = null
 function debounceLoadOrders() {
   if (debounceTimer) clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => loadOrders(), 300)
+  debounceTimer = setTimeout(() => {
+    orderPagination.page = 1
+    void loadOrders()
+  }, 300)
+}
+
+function onFilterChange() {
+  orderPagination.page = 1
+  void loadOrders()
 }
 
 async function loadOrders() {
+  ordersAbortController?.abort()
+  const controller = new AbortController()
+  ordersAbortController = controller
   ordersLoading.value = true
   try {
     const res = await adminPaymentAPI.getOrders({
@@ -258,13 +270,22 @@ async function loadOrders() {
       payment_type: orderFilters.payment_type || undefined, order_type: orderFilters.order_type || undefined,
       subsite_review_status: orderFilters.subsite_review_status || undefined,
       user_id: userIdFilter.value || undefined,
-    })
+    }, { signal: controller.signal })
+    if (controller.signal.aborted) return
     orders.value = res.data.items || []
     orderPagination.total = res.data.total || 0
-  } catch (err: unknown) {
+  } catch (err: any) {
+    if (controller.signal.aborted || err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') return
     appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
-  } finally { ordersLoading.value = false }
+  } finally {
+    if (ordersAbortController === controller) ordersLoading.value = false
+  }
 }
+
+onUnmounted(() => {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  ordersAbortController?.abort()
+})
 
 function handleOrderPageChange(page: number) { orderPagination.page = page; loadOrders() }
 function handleOrderPageSizeChange(size: number) { orderPagination.page_size = size; orderPagination.page = 1; loadOrders() }

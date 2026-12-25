@@ -288,6 +288,9 @@ type UsageLogFilters struct {
 	EndTime               *time.Time
 	// ExactTotal requests exact COUNT(*) for pagination. Default false for fast large-table paging.
 	ExactTotal bool
+	// SkipAccountHydration skips loading full accounts rows (including JSONB credentials/extra)
+	// when the caller is a user-facing endpoint that never exposes account details.
+	SkipAccountHydration bool
 }
 
 // UsageStats represents usage statistics

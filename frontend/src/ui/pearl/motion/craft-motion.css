@@ -229,7 +229,7 @@
 html[data-ui-theme='pearl'] :is(.pearl-route-stage, .oh-public-content) {
   animation: pearl-route-stage-enter 190ms var(--craft-snap) backwards;
 }
-html[data-ui-theme='pearl'] :is(.modal-content, .select-dropdown) {
+html[data-ui-theme='pearl'] .select-dropdown {
   animation: pearl-surface-fade-in 210ms var(--craft-spring-soft) backwards;
 }
 :root[data-ui-theme='pearl'][data-palette] .ui-rolling-ribbon {

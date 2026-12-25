@@ -40,7 +40,8 @@
         <DataTable
           :columns="columns"
           :data="channels"
-          :loading="loading"
+          :loading="loading && channels.length === 0"
+          :refreshing="loading && channels.length > 0"
           :server-side-sort="true"
           default-sort-key="created_at"
           default-sort-order="desc"

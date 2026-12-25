@@ -27,7 +27,8 @@
         <DataTable
           :columns="columns"
           :data="proxies"
-          :loading="loading"
+          :loading="loading && proxies.length === 0"
+          :refreshing="loading && proxies.length > 0"
           :server-side-sort="true"
           default-sort-key="id"
           default-sort-order="desc"

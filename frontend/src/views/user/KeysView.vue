@@ -1501,6 +1501,7 @@ import { findInvalidIPPatterns, isValidIPPattern, parseIPList } from '@/utils/ip
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { ACTIVITY_PLATFORM_KEY, DOMESTIC_PLATFORM_KEY, availablePlatforms, canSelectGroup, canUseAsFallbackGroup, groupsForPlatform, resolvePlatformCategory, type KeyGroupOption as GroupOption } from '@/ui/pearl/components/keys/groupOptions'
 import { platformMeta } from '@/ui/pearl/lib/platforms'
+import { resolveCanonicalOrigin } from '@/ui/pearl/brand'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'
 	import Pagination from '@/components/common/Pagination.vue'
@@ -2126,8 +2127,7 @@ const agentPromptCopied = ref(false)
 let agentPromptTimer: ReturnType<typeof setTimeout> | null = null
 
 const buildAgentSetupPrompt = () => {
-  const rawOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://ohlaoai.com'
-  const origin = rawOrigin.replace(/^https?:\/\/(?:www\.)?ohlao\.cfd$/i, 'https://ohlaoai.com')
+  const origin = resolveCanonicalOrigin()
   const siteName = (appStore.siteName || 'OHLAO AI').trim()
   const promptUrl = `${origin}/agent-setup/prompt.md`
   return isZh.value

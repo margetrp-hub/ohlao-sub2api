@@ -101,7 +101,7 @@ const avgTokensPerReq = computed(() => {
 .metric-cost>div+div::before{content:'·';position:absolute;inset-inline-end:100%;width:12px;text-align:center}
 .cost-rows dt{flex:none}
 .cost-rows dd{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-@container usage-metrics (920px < width <= 1050px){.analytics-totals:has(.metric-cost){grid-template-columns:minmax(0,1.32fr) minmax(0,.89fr) minmax(0,1.4fr) minmax(0,.89fr)}}
+@container usage-metrics (920px < width <= 1050px){.analytics-totals:not(.is-personal){grid-template-columns:minmax(0,1.32fr) minmax(0,.89fr) minmax(0,1.4fr) minmax(0,.89fr)}}
 @container usage-metrics (max-width:920px){.analytics-totals{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}.metric{padding-inline:0}.metric+.metric{border-left:0}.metric-value{font-size:28px}.metric-primary .metric-value{font-size:36px}}
 @container usage-metrics (max-width:490px){.analytics-totals{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}.metric-primary{grid-column:1/-1}.metric-primary .metric-value{font-size:clamp(28px,8.5cqi,40px)}.metric-requests{grid-column:1;grid-row:2}.metric-duration{grid-column:2;grid-row:2}.metric-tokens{grid-column:1/-1;grid-row:3}.metric-value{font-size:26px}.metric{gap:6px}}
 @media(max-width:500px){.pearl-usage-metrics{padding:20px 16px 0}}@media(prefers-reduced-motion:reduce){.analytics-totals{transition:none}}

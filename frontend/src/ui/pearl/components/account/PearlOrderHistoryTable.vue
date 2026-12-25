@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronDown, ReceiptText } from '@lucide/vue'
 import type { PaymentOrder } from '@/types/payment'
 import type { Column } from '@/components/common/types'
-import PearlDataTable from '@/ui/pearl/components/table/PearlDataTable.vue'
+import DataTable from '@/components/common/DataTable.vue'
 import { formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 
 defineProps<{ orders: PaymentOrder[]; loading: boolean; filtered?: boolean }>()
@@ -42,7 +42,7 @@ function toggleDetails(id: number) { expandedOrder.value = expandedOrder.value =
 
 <template>
   <div class="order-history">
-    <PearlDataTable :columns="columns" :data="orders" :loading="loading" :expanded-row-key="expandedOrder">
+    <DataTable :columns="columns" :data="orders" :loading="loading && orders.length === 0" :refreshing="loading && orders.length > 0" :expanded-row-key="expandedOrder">
       <template #empty>
         <div class="order-empty-state">
           <p>{{ filtered ? (isZh ? '当前筛选条件下没有匹配的订单' : 'No orders match your current filters') : (isZh ? '暂无订单记录' : 'No orders yet') }}</p>
@@ -84,7 +84,7 @@ function toggleDetails(id: number) { expandedOrder.value = expandedOrder.value =
           </dl>
         </div>
       </template>
-    </PearlDataTable>
+    </DataTable>
   </div>
 </template>
 

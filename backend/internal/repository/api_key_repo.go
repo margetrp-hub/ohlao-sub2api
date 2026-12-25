@@ -523,7 +523,7 @@ func (r *apiKeyRepository) apiKeyListByUserIDQuery(userID int64, filters service
 func (r *apiKeyRepository) ListByUserID(ctx context.Context, userID int64, params pagination.PaginationParams, filters service.APIKeyListFilters) ([]service.APIKey, *pagination.PaginationResult, error) {
 	q := r.apiKeyListByUserIDQuery(userID, filters)
 
-	total, err := q.Count(ctx)
+	total, err := q.Clone().Count(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -548,8 +548,7 @@ func (r *apiKeyRepository) ListByUserID(ctx context.Context, userID int64, param
 	if err := r.attachLastUsedIPs(ctx, outKeys); err != nil {
 		return nil, nil, err
 	}
-	r.attachMaxConcurrencySlice(ctx, outKeys)
-	r.attachStickyModeSlice(ctx, outKeys)
+	r.attachExtraKeyColumnsSlice(ctx, outKeys)
 
 	return outKeys, paginationResultFromTotal(int64(total), params), nil
 }
@@ -570,8 +569,7 @@ func (r *apiKeyRepository) ListAllByUserID(ctx context.Context, userID int64, fi
 	if err := r.attachLastUsedIPs(ctx, outKeys); err != nil {
 		return nil, err
 	}
-	r.attachMaxConcurrencySlice(ctx, outKeys)
-	r.attachStickyModeSlice(ctx, outKeys)
+	r.attachExtraKeyColumnsSlice(ctx, outKeys)
 	return outKeys, nil
 }
 
@@ -691,7 +689,7 @@ func (r *apiKeyRepository) ExistsByKey(ctx context.Context, key string) (bool, e
 func (r *apiKeyRepository) ListByGroupID(ctx context.Context, groupID int64, params pagination.PaginationParams) ([]service.APIKey, *pagination.PaginationResult, error) {
 	q := r.activeQuery().Where(apikey.GroupIDEQ(groupID))
 
-	total, err := q.Count(ctx)
+	total, err := q.Clone().Count(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -713,8 +711,7 @@ func (r *apiKeyRepository) ListByGroupID(ctx context.Context, groupID int64, par
 	for i := range keys {
 		outKeys = append(outKeys, *apiKeyEntityToService(keys[i]))
 	}
-	r.attachMaxConcurrencySlice(ctx, outKeys)
-	r.attachStickyModeSlice(ctx, outKeys)
+	r.attachExtraKeyColumnsSlice(ctx, outKeys)
 
 	return outKeys, paginationResultFromTotal(int64(total), params), nil
 }
@@ -786,8 +783,7 @@ func (r *apiKeyRepository) SearchAPIKeys(ctx context.Context, userID int64, keyw
 	for i := range keys {
 		outKeys = append(outKeys, *apiKeyEntityToService(keys[i]))
 	}
-	r.attachMaxConcurrencySlice(ctx, outKeys)
-	r.attachStickyModeSlice(ctx, outKeys)
+	r.attachExtraKeyColumnsSlice(ctx, outKeys)
 	return outKeys, nil
 }
 
@@ -846,6 +842,65 @@ func (r *apiKeyRepository) attachMaxConcurrency(ctx context.Context, keys ...*se
 		var maxConc int
 		if err := scanSingleRow(ctx, r.sql, query, []any{k.ID}, &maxConc); err == nil {
 			k.MaxConcurrency = maxConc
+		}
+	}
+}
+
+// attachExtraKeyColumnsSlice fetches max_concurrency and sticky_mode in a single
+// SQL round-trip, falling back to individual lookups if a test schema omits one column.
+func (r *apiKeyRepository) attachExtraKeyColumnsSlice(ctx context.Context, keys []service.APIKey) {
+	if r == nil || r.sql == nil || len(keys) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(keys))
+	for i := range keys {
+		if keys[i].ID > 0 {
+			ids = append(ids, keys[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	var query string
+	var args []any
+	if r.isSQLiteDialect() {
+		placeholders := make([]string, len(ids))
+		args = make([]any, len(ids))
+		for i, id := range ids {
+			placeholders[i] = "?"
+			args[i] = id
+		}
+		query = fmt.Sprintf("SELECT id, COALESCE(max_concurrency, 0), COALESCE(sticky_mode, '') FROM api_keys WHERE id IN (%s)", strings.Join(placeholders, ","))
+	} else {
+		query = "SELECT id, COALESCE(max_concurrency, 0), COALESCE(sticky_mode, '') FROM api_keys WHERE id = ANY($1)"
+		args = []any{pq.Array(ids)}
+	}
+	rows, err := r.sql.QueryContext(ctx, query, args...)
+	if err != nil {
+		// Fall back cleanly if an older test schema lacks either column.
+		r.attachMaxConcurrencySlice(ctx, keys)
+		r.attachStickyModeSlice(ctx, keys)
+		return
+	}
+	defer func() { _ = rows.Close() }()
+	type keyExtra struct {
+		maxConc    int
+		stickyMode string
+	}
+	byID := make(map[int64]keyExtra, len(ids))
+	for rows.Next() {
+		var id int64
+		var extra keyExtra
+		if err := rows.Scan(&id, &extra.maxConc, &extra.stickyMode); err == nil {
+			byID[id] = extra
+		}
+	}
+	for i := range keys {
+		if v, ok := byID[keys[i].ID]; ok {
+			keys[i].MaxConcurrency = v.maxConc
+			if norm, ok := service.NormalizeStickyMode(v.stickyMode); ok {
+				keys[i].StickyMode = norm
+			}
 		}
 	}
 }

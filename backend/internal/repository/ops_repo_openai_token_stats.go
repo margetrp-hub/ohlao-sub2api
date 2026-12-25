@@ -54,12 +54,6 @@ WITH stats AS (
 )
 `
 
-	countSQL := baseCTE + `SELECT COUNT(*) FROM stats`
-	var total int64
-	if err := r.db.QueryRowContext(ctx, countSQL, baseArgs...).Scan(&total); err != nil {
-		return nil, err
-	}
-
 	querySQL := baseCTE + `
 SELECT
   model,
@@ -68,7 +62,8 @@ SELECT
   avg_first_token_ms,
   total_output_tokens,
   avg_duration_ms,
-  requests_with_first_token
+  requests_with_first_token,
+  COUNT(*) OVER()::bigint AS total_count
 FROM stats
 ORDER BY request_count DESC, model ASC`
 
@@ -90,6 +85,7 @@ ORDER BY request_count DESC, model ASC`
 	}
 	defer func() { _ = rows.Close() }()
 
+	var total int64
 	items := make([]*service.OpsOpenAITokenStatsItem, 0, 32)
 	for rows.Next() {
 		item := &service.OpsOpenAITokenStatsItem{}
@@ -103,6 +99,7 @@ ORDER BY request_count DESC, model ASC`
 			&item.TotalOutputTokens,
 			&item.AvgDurationMs,
 			&item.RequestsWithFirstToken,
+			&total,
 		); err != nil {
 			return nil, err
 		}
@@ -118,6 +115,11 @@ ORDER BY request_count DESC, model ASC`
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if !filter.IsTopNMode() && filter.Page > 1 && len(items) == 0 {
+		if err := r.db.QueryRowContext(ctx, baseCTE+"SELECT COUNT(*) FROM stats", baseArgs...).Scan(&total); err != nil {
+			return nil, err
+		}
 	}
 
 	resp := &service.OpsOpenAITokenStatsResponse{

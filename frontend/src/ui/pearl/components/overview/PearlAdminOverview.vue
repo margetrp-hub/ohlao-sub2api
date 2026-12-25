@@ -86,7 +86,7 @@ import { Activity, ArrowUpRight, Clock3, Gauge, KeyRound, Layers3, Server, Shiel
 import { formatDate } from '@/utils/format'
 import { compactNumber } from '../usage/usageAnalytics'
 import { UiDitherCanvas } from '@ai-design-system/ui/effects'
-import { pearlPalette } from '@/ui/pearl/appearance'
+import { PALETTE_DITHER_COLOR, pearlPalette } from '@/ui/pearl/appearance'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import type { DashboardStats } from '@/types'
 
@@ -100,16 +100,6 @@ const { isDocked, actionsTarget } = useWorkspaceHeaderSlot(() => ({
   hasActions: true,
 }))
 const canRenderCanvas = typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent || '')
-const PALETTE_DITHER_COLOR: Record<string, string> = {
-  'black-gold': '#d6b879',
-  'liquid-glass': '#38bdf8',
-  'wasteland-industrial': '#f59e0b',
-  'neutral-black': '#71717a',
-  vermilion: '#b83828',
-  mineral: '#355a66',
-  cobalt: '#355ae8',
-  iris: '#675bb2',
-}
 const ditherColor = computed(() => PALETTE_DITHER_COLOR[pearlPalette.value] ?? '#38bdf8')
 const number = (value: number) => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 1 }) : '—'
 const money = (value: number) => Number.isFinite(value) ? `$${value.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}` : '—'

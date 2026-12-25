@@ -159,6 +159,12 @@ function mountUsageView() {
         Select: true,
         DateRangePicker: true,
         Icon: true,
+        UiSegmentedControl: {
+          name: 'UiSegmentedControl',
+          props: ['modelValue', 'options', 'label', 'size'],
+          emits: ['update:modelValue'],
+          template: '<div><button v-for="opt in options" :key="opt.value" type="button" @click="$emit(\'update:modelValue\', opt.value)">{{ opt.label }}</button></div>',
+        },
         PearlUsageMetrics: { name: 'PearlUsageMetrics', props: ['stats', 'loading', 'error'], emits: ['retry'], template: '<div />' },
         UsageTable: { ...chartStub, props: ['columns', 'data', 'loading', 'refreshing', 'error'], emits: ['retry'] },
         UserErrorRequestsTable: { name: 'UserErrorRequestsTable', props: ['rows', 'total', 'loading'], template: '<div />' },
@@ -279,7 +285,9 @@ describe('user UsageView', () => {
     getStats.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
     wrapper.findComponent(DateRangePicker).vm.$emit('change', { startDate: '2026-10-01', endDate: '2026-10-02', preset: null })
     await flushPromises()
-    expect((wrapper.vm as any).usageStats).toBeNull()
+    // SWR: retains previous totals dimmed while the new range is in flight (avoids layout/DOM thrash)
+    expect((wrapper.vm as any).usageStats.total_actual_cost).toBe(2)
+    expect((wrapper.vm as any).endpointStatsLoading).toBe(true)
     getStats.mockResolvedValueOnce({ ...first, total_actual_cost: 3 })
     wrapper.findComponent(DateRangePicker).vm.$emit('change', { startDate: '2026-11-01', endDate: '2026-11-02', preset: null })
     await flushPromises()
@@ -289,7 +297,7 @@ describe('user UsageView', () => {
     wrapper.unmount()
   })
 
-  it('invalidates the summary when the key changes and recovers on refresh', async () => {
+  it('clears the summary on failure when the key changes and recovers on refresh', async () => {
     const wrapper = mountUsageView()
     await flushPromises()
     const metrics = () => wrapper.getComponent({ name: 'PearlUsageMetrics' })
@@ -303,7 +311,7 @@ describe('user UsageView', () => {
     select.vm.$emit('update:modelValue', 1)
     select.vm.$emit('change', 1)
     await flushPromises()
-    expect(metrics().props('stats')).toBeNull()
+    expect(metrics().props('stats').total_actual_cost).toBe(0.08)
     expect(metrics().props('loading')).toBe(true)
 
     rejectStats(new Error('timeout'))
@@ -357,7 +365,7 @@ describe('user UsageView', () => {
       include_trend: true,
       include_model_stats: false,
       include_group_stats: true,
-    }))
+    }), expect.anything())
     expect(list).toHaveBeenCalledTimes(1)
     expect(list).toHaveBeenCalledWith(1, 100)
     expect(getAvailable).toHaveBeenCalled()
@@ -408,7 +416,8 @@ describe('user UsageView', () => {
     await flushPromises()
 
     expect(listMyErrorRequests).toHaveBeenCalledWith(
-      expect.objectContaining({ api_key_id: laterKey.id, page: 1 })
+      expect.objectContaining({ api_key_id: laterKey.id, page: 1 }),
+      expect.anything()
     )
     expect(list).toHaveBeenCalledTimes(2)
     wrapper.unmount()
@@ -472,9 +481,9 @@ describe('user UsageView', () => {
       expect.objectContaining({ native_compaction_v2: true }),
       expect.anything()
     )
-    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
-    expect(getDashboardModels).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
-    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
+    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), expect.anything())
+    expect(getDashboardModels).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), expect.anything())
+    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), expect.anything())
 
     query.mockClear()
     getStats.mockClear()
@@ -489,9 +498,9 @@ describe('user UsageView', () => {
       expect.objectContaining({ native_compaction_v2: null }),
       expect.anything()
     )
-    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
-    expect(getDashboardModels).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
-    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
+    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), expect.anything())
+    expect(getDashboardModels).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), expect.anything())
+    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), expect.anything())
   })
 
   it('exports csv with current filters and without admin-only fields', async () => {

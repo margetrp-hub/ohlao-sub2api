@@ -1,10 +1,11 @@
 <template>
-  <PearlDialog
+  <BaseDialog
     :show="Boolean(displayedAnnouncement)"
     :title="displayedAnnouncement?.title || t('announcements.title')"
     :show-close-button="canCloseFreely"
     :close-on-escape="canCloseFreely"
     :close-on-click-outside="canCloseFreely"
+    dialog-class="pearl-announcement-dialog"
     @close="handleDismiss"
   >
     <template v-if="displayedAnnouncement">
@@ -60,7 +61,7 @@
         </div>
       </div>
     </template>
-  </PearlDialog>
+  </BaseDialog>
 </template>
 
 <script setup lang="ts">
@@ -73,7 +74,7 @@ import { useAnnouncementStore } from '@/stores/announcements'
 import { formatRelativeWithDateTime } from '@/utils/format'
 import type { Announcement, UserAnnouncement } from '@/types'
 import '@/styles/announcement-markdown.css'
-import PearlDialog from '@/ui/pearl/components/primitives/PearlDialog.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
 
 type PreviewAnnouncement = Pick<Announcement | UserAnnouncement, 'title' | 'content' | 'created_at'>
 
@@ -324,12 +325,12 @@ function handleDismiss() {
 }
 </style>
 <style>
-.pearl-dialog:has(.pearl-announcement-meta-bar) {
+.pearl-dialog.pearl-announcement-dialog {
   width: min(820px, calc(100vw - 32px));
   max-width: 820px;
   max-height: min(86dvh, 840px);
 }
-.pearl-dialog:has(.pearl-announcement-meta-bar) .pearl-dialog-header {
+.pearl-dialog.pearl-announcement-dialog .pearl-dialog-header {
   padding: 18px 28px 16px;
   background: linear-gradient(
     135deg,
@@ -338,7 +339,7 @@ function handleDismiss() {
   );
   border-bottom: 1px solid color-mix(in srgb, var(--border, #dfe3e7) 85%, color-mix(in srgb, var(--accent, #2563eb) 22%, transparent));
 }
-.pearl-dialog:has(.pearl-announcement-meta-bar) .pearl-dialog-title {
+.pearl-dialog.pearl-announcement-dialog .pearl-dialog-title {
   font-family: var(--font-display, inherit);
   font-size: 19px;
   font-weight: 640;
@@ -346,23 +347,23 @@ function handleDismiss() {
   letter-spacing: -0.02em;
   color: var(--text, #0f172a);
 }
-.pearl-dialog:has(.pearl-announcement-meta-bar) .pearl-dialog-body {
+.pearl-dialog.pearl-announcement-dialog .pearl-dialog-body {
   padding: 20px 28px 24px;
 }
-.pearl-dialog:has(.pearl-announcement-meta-bar) .pearl-dialog-footer {
+.pearl-dialog.pearl-announcement-dialog .pearl-dialog-footer {
   padding: 14px 28px;
 }
 @media (max-width: 640px) {
-  .pearl-dialog:has(.pearl-announcement-meta-bar) {
+  .pearl-dialog.pearl-announcement-dialog {
     width: calc(100vw - 20px);
     max-height: calc(100dvh - 24px);
   }
-  .pearl-dialog:has(.pearl-announcement-meta-bar) .pearl-dialog-header,
-  .pearl-dialog:has(.pearl-announcement-meta-bar) .pearl-dialog-body,
-  .pearl-dialog:has(.pearl-announcement-meta-bar) .pearl-dialog-footer {
+  .pearl-dialog.pearl-announcement-dialog .pearl-dialog-header,
+  .pearl-dialog.pearl-announcement-dialog .pearl-dialog-body,
+  .pearl-dialog.pearl-announcement-dialog .pearl-dialog-footer {
     padding-inline: 18px;
   }
-  .pearl-dialog:has(.pearl-announcement-meta-bar) .pearl-dialog-title {
+  .pearl-dialog.pearl-announcement-dialog .pearl-dialog-title {
     font-size: 17px;
   }
 }

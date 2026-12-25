@@ -84,7 +84,8 @@
         <DataTable
           :columns="columns"
           :data="codes"
-          :loading="loading"
+          :loading="loading && codes.length === 0"
+          :refreshing="loading && codes.length > 0"
           :server-side-sort="true"
           default-sort-key="id"
           default-sort-order="desc"

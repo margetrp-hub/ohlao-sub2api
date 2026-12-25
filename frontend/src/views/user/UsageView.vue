@@ -161,7 +161,7 @@
           </div>
         </div>
 
-        <template v-if="activeTab === 'usage'">
+        <div v-show="activeTab === 'usage'">
           <UsageTable id="usage-detail-records" tabindex="-1"
             flat
             :ip-geo-target="usageIpGeoTargetRef"
@@ -189,10 +189,11 @@
               @update:pageSize="handlePageSizeChange"
             />
           </div>
-        </template>
+        </div>
 
         <UserErrorRequestsTable id="usage-detail-records" tabindex="-1"
-          v-else-if="errorViewEnabled"
+          v-if="errorViewEnabled && errorsTabMounted"
+          v-show="activeTab === 'errors'"
           :rows="errorRows"
           :total="errorTotal"
           :loading="errorLoading"
@@ -290,7 +291,8 @@ const exporting = ref(false)
 const errorRows = ref<UserErrorRequest[]>([])
 const errorLoading = ref(false)
 const errorPage = ref(1)
-const errorPageSize = ref(20)
+const errorPageSize = ref(getPersistedPageSize())
+const errorsTabMounted = ref(false)
 const errorSortBy = ref('created_at')
 const errorSortOrder = ref<'asc' | 'desc'>('desc')
 const errorTotal = ref(0)
@@ -339,6 +341,12 @@ const applyErrorFilters = () => {
 }
 
 let abortController: AbortController | null = null
+let statsAbortController: AbortController | null = null
+let modelStatsAbortController: AbortController | null = null
+let chartAbortController: AbortController | null = null
+let errorAbortController: AbortController | null = null
+const isCanceledError = (error: any) =>
+  error?.name === 'AbortError' || error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED'
 let chartReqSeq = 0
 let statsReqSeq = 0
 let statsDataKey = ''
@@ -480,12 +488,7 @@ const loadLogs = async () => {
   abortController = controller
   const params = buildUsageListParams(pagination.page, pagination.page_size)
   const scope = JSON.stringify(params)
-  if (logsScope !== scope) {
-    usageLogs.value = []
-    pagination.total = 0
-    logsReady.value = false
-    logsScope = scope
-  }
+  const isNewScope = logsScope !== scope
   loading.value = true
   logsError.value = false
   try {
@@ -496,9 +499,15 @@ const loadLogs = async () => {
       usageLogs.value = res.items
       pagination.total = res.total
       logsReady.value = true
+      logsScope = scope
     }
   } catch (error: any) {
-    if (controller.signal.aborted || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') return
+    if (controller.signal.aborted || isCanceledError(error)) return
+    if (isNewScope) {
+      usageLogs.value = []
+      pagination.total = 0
+      logsReady.value = false
+    }
     logsError.value = true
   } finally {
     if (abortController === controller) loading.value = false
@@ -506,23 +515,27 @@ const loadLogs = async () => {
 }
 
 const loadStats = async () => {
+  statsAbortController?.abort()
+  const controller = new AbortController()
+  statsAbortController = controller
   const seq = ++statsReqSeq
   endpointStatsLoading.value = true
   statsError.value = false
   const params = { ...normalizedFilters.value }
   const dataKey = JSON.stringify(params)
-  if (statsDataKey !== dataKey) usageStats.value = null
+  const isNewScope = statsDataKey !== dataKey
   try {
-    const stats = await usageAPI.getStats(params)
-    if (seq !== statsReqSeq) return
+    const stats = await usageAPI.getStats(params, { signal: controller.signal })
+    if (seq !== statsReqSeq || controller.signal.aborted) return
     usageStats.value = stats
     statsDataKey = dataKey
     inboundEndpointStats.value = stats.endpoints || []
     upstreamEndpointStats.value = []
     endpointPathStats.value = []
-  } catch (error) {
-    if (seq !== statsReqSeq) return
+  } catch (error: any) {
+    if (seq !== statsReqSeq || controller.signal.aborted || isCanceledError(error)) return
     statsError.value = true
+    if (isNewScope) usageStats.value = null
     console.error('Failed to load usage stats:', error)
     inboundEndpointStats.value = []
     upstreamEndpointStats.value = []
@@ -533,6 +546,9 @@ const loadStats = async () => {
 }
 
 const loadModelStats = async () => {
+  modelStatsAbortController?.abort()
+  const controller = new AbortController()
+  modelStatsAbortController = controller
   const seq = ++modelStatsReqSeq
   modelStatsLoading.value = true
   modelStatsError.value = false
@@ -540,12 +556,12 @@ const loadModelStats = async () => {
     const response = await usageAPI.getDashboardModels({
       ...normalizedFilters.value,
       model_source: 'requested',
-    })
-    if (seq !== modelStatsReqSeq) return
+    }, { signal: controller.signal })
+    if (seq !== modelStatsReqSeq || controller.signal.aborted) return
     requestedModelStats.value = response.models || []
     refreshModelOptions(response.models || [])
-  } catch (error) {
-    if (seq !== modelStatsReqSeq) return
+  } catch (error: any) {
+    if (seq !== modelStatsReqSeq || controller.signal.aborted || isCanceledError(error)) return
     modelStatsError.value = true
     console.error('Failed to load model stats:', error)
     requestedModelStats.value = []
@@ -555,6 +571,9 @@ const loadModelStats = async () => {
 }
 
 const loadChartData = async () => {
+  chartAbortController?.abort()
+  const controller = new AbortController()
+  chartAbortController = controller
   const seq = ++chartReqSeq
   chartsLoading.value = true
   chartsError.value = false
@@ -565,12 +584,12 @@ const loadChartData = async () => {
       include_trend: true,
       include_model_stats: false,
       include_group_stats: true,
-    })
-    if (seq !== chartReqSeq) return
+    }, { signal: controller.signal })
+    if (seq !== chartReqSeq || controller.signal.aborted) return
     trendData.value = snapshot.trend || []
     groupStats.value = snapshot.groups || []
-  } catch (error) {
-    if (seq !== chartReqSeq) return
+  } catch (error: any) {
+    if (seq !== chartReqSeq || controller.signal.aborted || isCanceledError(error)) return
     chartsError.value = true
     console.error('Failed to load chart data:', error)
     trendData.value = []
@@ -639,11 +658,10 @@ const resetFilters = () => {
     billing_mode: null,
   }
   granularity.value = 'hour'
-  applyFilters()
   if (activeTab.value === 'errors') {
     errorFilter.value = { model: '', category: '', api_key_id: null, status_code: null }
-    applyErrorFilters()
   }
+  applyFilters()
 }
 
 const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
@@ -911,11 +929,6 @@ const toggleCurrentColumn = (key: string) => {
 
 const showColumnDropdown = ref(false)
 const columnDropdownRef = ref<HTMLElement | null>(null)
-const handleColumnClickOutside = (event: MouseEvent) => {
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(event.target as HTMLElement)) {
-    showColumnDropdown.value = false
-  }
-}
 
 const loadApiKeys = async () => {
   const firstPage = await keysAPI.list(1, 100)
@@ -955,6 +968,9 @@ const resetErrorRows = () => {
 
 const errorLoadFailed = ref(false)
 const loadErrors = async () => {
+  errorAbortController?.abort()
+  const controller = new AbortController()
+  errorAbortController = controller
   const seq = ++errorReqSeq
   errorLoading.value = true
   errorLoadFailed.value = false
@@ -971,12 +987,12 @@ const loadErrors = async () => {
       status_code: errorFilter.value.status_code ?? undefined,
       sort_by: errorSortBy.value,
       sort_order: errorSortOrder.value,
-    })
-    if (seq !== errorReqSeq) return
+    }, { signal: controller.signal })
+    if (seq !== errorReqSeq || controller.signal.aborted) return
     errorRows.value = resp.items
     errorTotal.value = resp.total
-  } catch (error) {
-    if (seq !== errorReqSeq) return
+  } catch (error: any) {
+    if (seq !== errorReqSeq || controller.signal.aborted || isCanceledError(error)) return
     errorRows.value = []
     errorTotal.value = 0
     errorLoadFailed.value = true
@@ -1006,6 +1022,7 @@ const onErrorPageSize = (pageSize: number) => {
 }
 
 const switchToErrors = () => {
+  errorsTabMounted.value = true
   activeTab.value = 'errors'
   if (errorRows.value.length === 0) void loadErrors()
 }
@@ -1044,6 +1061,7 @@ function hydrateFiltersFromQuery(rawQuery?: Record<string, unknown>) {
   }
   const tabRaw = getParam('tab')
   if (tabRaw === 'errors') {
+    errorsTabMounted.value = true
     activeTab.value = 'errors'
   }
 }
@@ -1052,7 +1070,6 @@ function onUsageSoftRefresh(event: Event) {
   if (event.type === 'pearl:intent' && (event as CustomEvent<{ action?: string }>).detail?.action !== 'refresh') return
   event.preventDefault()
   refreshData()
-  if (activeTab.value === 'errors') void loadErrors()
 }
 
 if (route) {
@@ -1061,7 +1078,6 @@ if (route) {
     () => {
       hydrateFiltersFromQuery(route.query as Record<string, unknown>)
       refreshData()
-      if (activeTab.value === 'errors') void loadErrors()
     },
   )
 }
@@ -1070,18 +1086,19 @@ onMounted(() => {
   loadSavedColumns()
   loadSavedErrColumns()
   hydrateFiltersFromQuery(route?.query as Record<string, unknown> | undefined)
-  document.addEventListener('click', handleColumnClickOutside)
   window.addEventListener('pearl:refresh', onUsageSoftRefresh)
   window.addEventListener('pearl:intent', onUsageSoftRefresh)
   void loadFilterOptions()
   refreshData()
-  if (activeTab.value === 'errors') void loadErrors()
 })
 
 onUnmounted(() => {
   ++errorReqSeq
   abortController?.abort()
-  document.removeEventListener('click', handleColumnClickOutside)
+  statsAbortController?.abort()
+  modelStatsAbortController?.abort()
+  chartAbortController?.abort()
+  errorAbortController?.abort()
   window.removeEventListener('pearl:refresh', onUsageSoftRefresh)
   window.removeEventListener('pearl:intent', onUsageSoftRefresh)
 })

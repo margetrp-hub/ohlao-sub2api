@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, nextTick } from 'vue'
+import { onBeforeUnmount, ref, useTemplateRef, nextTick, watch } from 'vue'
 
 const props = withDefaults(defineProps<{
   content?: string
@@ -107,19 +107,31 @@ useResizeObserver(tooltipRef, () => {
   if (show.value) updatePosition()
 })
 
-onMounted(() => {
+let listenersBound = false
+function bindGlobalListeners() {
+  if (listenersBound) return
+  listenersBound = true
   document.addEventListener('click', onDocumentClick, true)
   document.addEventListener('keydown', onDocumentKeydown)
   window.addEventListener('resize', onViewportChange)
   window.addEventListener('scroll', onViewportChange, true)
-})
+}
 
-onBeforeUnmount(() => {
+function unbindGlobalListeners() {
+  if (!listenersBound) return
+  listenersBound = false
   document.removeEventListener('click', onDocumentClick, true)
   document.removeEventListener('keydown', onDocumentKeydown)
   window.removeEventListener('resize', onViewportChange)
   window.removeEventListener('scroll', onViewportChange, true)
+}
+
+watch(show, (visible) => {
+  if (visible) bindGlobalListeners()
+  else unbindGlobalListeners()
 })
+
+onBeforeUnmount(unbindGlobalListeners)
 </script>
 
 <template>
@@ -149,12 +161,11 @@ onBeforeUnmount(() => {
       </svg>
     </slot>
 
-    <!-- Teleport to body to escape modal overflow clipping -->
-    <Teleport to="body">
+    <!-- Teleport to body to escape modal overflow clipping (lazy-mounted only when open) -->
+    <Teleport v-if="show" to="body">
       <!-- before: 伪元素朝触发图标延伸一段透明区域，盖住提示框与图标之间的空隙，让指针能连续移入提示框。 -->
       <div
         ref="tooltip"
-        v-show="show"
         role="tooltip"
         :class="[
           'fixed z-[99999] max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-1rem)] whitespace-normal break-words rounded-lg bg-gray-900 p-3 text-xs leading-relaxed text-white shadow-xl ring-1 ring-white/10 selection:bg-primary-200 selection:text-gray-900 before:absolute before:inset-x-0 before:h-3 dark:bg-gray-800 dark:selection:bg-primary-200 dark:selection:text-gray-900',

@@ -10,3 +10,8 @@ export function resolvePublicWebsiteUrl(hostname?: string): string {
   }
   return PUBLIC_WEBSITE_URL
 }
+
+export function resolveCanonicalOrigin(fallback = 'https://ohlaoai.com'): string {
+  const rawOrigin = typeof window !== 'undefined' ? window.location.origin : fallback
+  return rawOrigin.replace(/^https?:\/\/(?:www\.)?ohlao\.cfd$/i, fallback)
+}

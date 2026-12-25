@@ -284,6 +284,16 @@ export function resolvePearlFont(value?: string | null): PearlFontStyle {
 }
 
 export const pearlPalette = ref<PearlPalette>('vermilion')
+export const PALETTE_DITHER_COLOR: Readonly<Record<string, string>> = {
+  'black-gold': '#d6b879',
+  'liquid-glass': '#38bdf8',
+  'wasteland-industrial': '#f59e0b',
+  'neutral-black': '#71717a',
+  vermilion: '#b83828',
+  mineral: '#355a66',
+  cobalt: '#355ae8',
+  iris: '#675bb2',
+}
 export const pearlDesign = ref<PearlDesign>('astryx')
 export const pearlPack = ref<string>('paper')
 export const PEARL_DEFAULT_FONT_PX = 15

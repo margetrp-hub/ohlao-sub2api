@@ -66,9 +66,17 @@ func (h *OpsHandler) GetDashboardSnapshotV2(c *gin.Context) {
 	}
 	bucketSeconds := pickThroughputBucketSeconds(endTime.Sub(startTime))
 
+	// Bucket relative time_range cache keys to 30s boundaries so consecutive refreshes hit cache
+	// instead of busting every second on time.Now().
+	cacheStart := startTime.UTC()
+	cacheEnd := endTime.UTC()
+	if strings.TrimSpace(c.Query("start_time")) == "" && strings.TrimSpace(c.Query("end_time")) == "" {
+		cacheStart = cacheStart.Truncate(30 * time.Second)
+		cacheEnd = cacheEnd.Truncate(30 * time.Second)
+	}
 	keyRaw, _ := json.Marshal(opsDashboardSnapshotV2CacheKey{
-		StartTime:    startTime.UTC().Format(time.RFC3339),
-		EndTime:      endTime.UTC().Format(time.RFC3339),
+		StartTime:    cacheStart.Format(time.RFC3339),
+		EndTime:      cacheEnd.Format(time.RFC3339),
 		Platform:     filter.Platform,
 		GroupID:      filter.GroupID,
 		QueryMode:    filter.QueryMode,
@@ -76,70 +84,62 @@ func (h *OpsHandler) GetDashboardSnapshotV2(c *gin.Context) {
 	})
 	cacheKey := string(keyRaw)
 
-	if cached, ok := opsDashboardSnapshotV2Cache.Get(cacheKey); ok {
-		if cached.ETag != "" {
-			c.Header("ETag", cached.ETag)
-			c.Header("Vary", "If-None-Match")
-			if ifNoneMatchMatched(c.GetHeader("If-None-Match"), cached.ETag) {
-				c.Status(http.StatusNotModified)
-				return
+	cached, hit, err := opsDashboardSnapshotV2Cache.GetOrLoad(cacheKey, func() (any, error) {
+		var (
+			overview *service.OpsDashboardOverview
+			trend    *service.OpsThroughputTrendResponse
+			errTrend *service.OpsErrorTrendResponse
+		)
+		g, gctx := errgroup.WithContext(c.Request.Context())
+		g.Go(func() error {
+			f := *filter
+			result, err := h.opsService.GetDashboardOverview(gctx, &f)
+			if err != nil {
+				return err
 			}
+			overview = result
+			return nil
+		})
+		g.Go(func() error {
+			f := *filter
+			result, err := h.opsService.GetThroughputTrend(gctx, &f, bucketSeconds)
+			if err != nil {
+				return err
+			}
+			trend = result
+			return nil
+		})
+		g.Go(func() error {
+			f := *filter
+			result, err := h.opsService.GetErrorTrend(gctx, &f, bucketSeconds)
+			if err != nil {
+				return err
+			}
+			errTrend = result
+			return nil
+		})
+		if err := g.Wait(); err != nil {
+			return nil, err
 		}
-		c.Header("X-Snapshot-Cache", "hit")
-		response.Success(c, cached.Payload)
-		return
-	}
-
-	var (
-		overview *service.OpsDashboardOverview
-		trend    *service.OpsThroughputTrendResponse
-		errTrend *service.OpsErrorTrendResponse
-	)
-	g, gctx := errgroup.WithContext(c.Request.Context())
-	g.Go(func() error {
-		f := *filter
-		result, err := h.opsService.GetDashboardOverview(gctx, &f)
-		if err != nil {
-			return err
-		}
-		overview = result
-		return nil
+		return &opsDashboardSnapshotV2Response{
+			GeneratedAt:     time.Now().UTC().Format(time.RFC3339),
+			Overview:        overview,
+			ThroughputTrend: trend,
+			ErrorTrend:      errTrend,
+		}, nil
 	})
-	g.Go(func() error {
-		f := *filter
-		result, err := h.opsService.GetThroughputTrend(gctx, &f, bucketSeconds)
-		if err != nil {
-			return err
-		}
-		trend = result
-		return nil
-	})
-	g.Go(func() error {
-		f := *filter
-		result, err := h.opsService.GetErrorTrend(gctx, &f, bucketSeconds)
-		if err != nil {
-			return err
-		}
-		errTrend = result
-		return nil
-	})
-	if err := g.Wait(); err != nil {
+	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-
-	resp := &opsDashboardSnapshotV2Response{
-		GeneratedAt:     time.Now().UTC().Format(time.RFC3339),
-		Overview:        overview,
-		ThroughputTrend: trend,
-		ErrorTrend:      errTrend,
-	}
-
-	cached := opsDashboardSnapshotV2Cache.Set(cacheKey, resp)
 	if cached.ETag != "" {
 		c.Header("ETag", cached.ETag)
 		c.Header("Vary", "If-None-Match")
+		if ifNoneMatchMatched(c.GetHeader("If-None-Match"), cached.ETag) {
+			c.Status(http.StatusNotModified)
+			return
+		}
 	}
-	c.Header("X-Snapshot-Cache", "miss")
-	response.Success(c, resp)
+	c.Header("X-Snapshot-Cache", cacheStatusValue(hit))
+	response.Success(c, cached.Payload)
 }

@@ -125,6 +125,8 @@ export async function getStats(params: {
   request_type?: UsageRequestType
   stream?: boolean
   native_compaction_v2?: boolean | null
+  billing_type?: number | null
+  billing_mode?: string | null
   upstream_model_mismatch?: boolean
   period?: string
   start_date?: string
@@ -133,9 +135,10 @@ export async function getStats(params: {
   end_time?: string
   timezone?: string
   nocache?: number
-}): Promise<AdminUsageStatsResponse> {
+}, options?: { signal?: AbortSignal }): Promise<AdminUsageStatsResponse> {
   const { data } = await apiClient.get<AdminUsageStatsResponse>('/admin/usage/stats', {
-    params
+    params,
+    signal: options?.signal
   })
   return data
 }

@@ -17,7 +17,7 @@ type snapshotCacheEntry struct {
 	ExpiresAt time.Time
 }
 
-const defaultSnapshotCacheMaxEntries = 256
+const defaultSnapshotCacheMaxEntries = 1024
 
 type snapshotCache struct {
 	mu         sync.RWMutex

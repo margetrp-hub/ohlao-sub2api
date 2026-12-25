@@ -126,7 +126,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
     const [{ driver }] = await Promise.all([
       import('driver.js'),
-      import('driver.js/dist/driver.css')
+      import('@/styles/driver-base.css')
     ])
     if (!isCurrent(version)) return
 

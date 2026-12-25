@@ -77,6 +77,7 @@ interface TableLoaderOptions<T, P> {
   pageSize?: number
   debounceMs?: number
   clearOnScopeChange?: boolean
+  staleWhileRevalidate?: boolean
   cacheKey?: string
 }
 
@@ -97,6 +98,7 @@ export function useTableLoader<T, P extends Record<string, any>>(options: TableL
   let abortController: AbortController | null = null
   const currentScopeKey = () => JSON.stringify([pagination.page, pagination.page_size, toRaw(params)])
   let requestScope = ''
+  let committedScope = ''
 
   if (cacheKey) {
     const initScope = currentScopeKey()
@@ -107,6 +109,7 @@ export function useTableLoader<T, P extends Record<string, any>>(options: TableL
       pagination.pages = cached.pages
       ready.value = true
       requestScope = initScope
+      committedScope = initScope
     }
   }
 
@@ -114,7 +117,7 @@ export function useTableLoader<T, P extends Record<string, any>>(options: TableL
     error?.name === 'AbortError' || error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError'
 
   const invalidateScope = () => {
-    if (!options.clearOnScopeChange) return false
+    if (!options.clearOnScopeChange && !options.staleWhileRevalidate) return false
     const scope = currentScopeKey()
     if (requestScope === scope) return false
     requestScope = scope
@@ -127,10 +130,16 @@ export function useTableLoader<T, P extends Record<string, any>>(options: TableL
         pagination.total = cached.total
         pagination.pages = cached.pages
         ready.value = true
+        committedScope = scope
         failed.value = false
         loading.value = true
         return true
       }
+    }
+    if (options.staleWhileRevalidate) {
+      failed.value = false
+      loading.value = true
+      return true
     }
     items.value = []
     pagination.total = 0
@@ -161,12 +170,19 @@ export function useTableLoader<T, P extends Record<string, any>>(options: TableL
       pagination.total = nextTotal
       pagination.pages = nextPages
       ready.value = true
+      committedScope = scope
       if (cacheKey) {
         writeSessionSnapshot(cacheKey, { items: nextItems, total: nextTotal, pages: nextPages }, scope)
       }
       return true
     } catch (error) {
       if (!currentController.signal.aborted && !isAbortError(error)) {
+        if (options.staleWhileRevalidate && committedScope !== scope) {
+          items.value = []
+          pagination.total = 0
+          pagination.pages = 0
+          ready.value = false
+        }
         failed.value = true
         console.error('Table load error:', error)
       }

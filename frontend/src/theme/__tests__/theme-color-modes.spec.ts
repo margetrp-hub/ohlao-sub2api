@@ -34,8 +34,8 @@ describe('Pearl color-mode ownership', () => {
         expect(light[token]).not.toBe(dark[token])
       }
       const authSelector = `html:root[data-ui-theme=pearl]${palette === 'black-gold' ? '' : `[data-palette=${palette}]`}`
-      const authLight = declarations(authSource, `${authSelector}:has(.pearl-auth-shell)`)
-      const authDark = declarations(authSource, `${authSelector}[data-theme=dark]:has(.pearl-auth-shell)`)
+      const authLight = declarations(authSource, `${authSelector} .pearl-auth-shell`)
+      const authDark = declarations(authSource, `${authSelector}[data-theme=dark] .pearl-auth-shell`)
       expect(authLight['--auth-input-surface']).toMatch(/^#[\da-f]+$/i)
       expect(authDark['--auth-input-surface']).toMatch(/^#[\da-f]+$/i)
       expect(authLight['--auth-input-surface']).not.toBe(authDark['--auth-input-surface'])

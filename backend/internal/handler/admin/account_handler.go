@@ -2742,36 +2742,32 @@ func (h *AccountHandler) GetBatchTodayStats(c *gin.Context) {
 		response.Success(c, gin.H{"stats": map[string]any{}})
 		return
 	}
-
-	cacheKey := buildAccountTodayStatsBatchCacheKey(accountIDs)
-	if cached, ok := accountTodayStatsBatchCache.Get(cacheKey); ok {
-		if cached.ETag != "" {
-			c.Header("ETag", cached.ETag)
-			c.Header("Vary", "If-None-Match")
-			if ifNoneMatchMatched(c.GetHeader("If-None-Match"), cached.ETag) {
-				c.Status(http.StatusNotModified)
-				return
-			}
-		}
-		c.Header("X-Snapshot-Cache", "hit")
-		response.Success(c, cached.Payload)
-		return
+	if len(accountIDs) > maxAdminBatchStatsIDs {
+		accountIDs = accountIDs[:maxAdminBatchStatsIDs]
 	}
 
-	stats, err := h.accountUsageService.GetTodayStatsBatch(c.Request.Context(), accountIDs)
+	cacheKey := buildAccountTodayStatsBatchCacheKey(accountIDs)
+	cached, hit, err := accountTodayStatsBatchCache.GetOrLoad(cacheKey, func() (any, error) {
+		stats, err := h.accountUsageService.GetTodayStatsBatch(c.Request.Context(), accountIDs)
+		if err != nil {
+			return nil, err
+		}
+		return gin.H{"stats": stats}, nil
+	})
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-
-	payload := gin.H{"stats": stats}
-	cached := accountTodayStatsBatchCache.Set(cacheKey, payload)
 	if cached.ETag != "" {
 		c.Header("ETag", cached.ETag)
 		c.Header("Vary", "If-None-Match")
+		if ifNoneMatchMatched(c.GetHeader("If-None-Match"), cached.ETag) {
+			c.Status(http.StatusNotModified)
+			return
+		}
 	}
-	c.Header("X-Snapshot-Cache", "miss")
-	response.Success(c, payload)
+	c.Header("X-Snapshot-Cache", cacheStatusValue(hit))
+	response.Success(c, cached.Payload)
 }
 
 // GetBatchUsage 批量获取多个账号的 current usage。
@@ -2790,6 +2786,9 @@ func (h *AccountHandler) GetBatchUsage(c *gin.Context) {
 			"errors": map[string]string{},
 		})
 		return
+	}
+	if len(accountIDs) > maxAdminBatchStatsIDs {
+		accountIDs = accountIDs[:maxAdminBatchStatsIDs]
 	}
 
 	usageByAccount, errorsByAccount, err := h.accountUsageService.GetUsageBatch(c.Request.Context(), accountIDs, req.Force)

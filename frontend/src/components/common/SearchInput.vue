@@ -1,9 +1,10 @@
 <template>
-  <div class="pearl-search relative w-full">
+  <div :class="['pearl-search relative w-full', $attrs.class]" :style="$attrs.style as any">
     <div class="pearl-search-icon pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
       <Icon name="search" size="md" />
     </div>
     <input
+      v-bind="inputAttrs"
       ref="inputEl"
       :value="modelValue"
       data-search-input
@@ -21,7 +22,7 @@
     <button
       v-if="modelValue"
       type="button"
-      aria-label="清空搜索"
+      :aria-label="t('common.clear')"
       class="pearl-search-clear absolute inset-y-0 right-0 flex w-9 items-center justify-center"
       @click="clearSearch"
     >
@@ -36,8 +37,18 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useAttrs, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+
+defineOptions({ inheritAttrs: false })
+
+const { t } = useI18n()
+const attrs = useAttrs()
+const inputAttrs = computed(() => {
+  const { class: _class, style: _style, ...rest } = attrs
+  return rest
+})
 
 const props = withDefaults(defineProps<{
   modelValue: string

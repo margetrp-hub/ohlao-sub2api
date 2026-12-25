@@ -59,13 +59,14 @@
 
       <!-- GPT 分组降智动态监控（仅管理员可见，支持一键开关/在 OPS 收起） -->
       <OpsGPTDegradeCard
-        v-if="opsEnabled && !(loading && !hasLoadedOnce) && !isFullscreen && (opsSection === 'all' || opsSection === 'signals')"
+        v-if="opsEnabled && !(loading && !hasLoadedOnce) && !isFullscreen"
+        v-show="opsSection === 'all' || opsSection === 'signals'"
         class="composition-section composition-wide"
         :refresh-token="dashboardRefreshToken"
       />
 
       <!-- Row: Concurrency + Throughput -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide pearl-ops-signals">
+      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" v-show="opsSection === 'all' || opsSection === 'signals'" class="composition-section composition-wide pearl-ops-signals">
         <div class="pearl-ops-signal">
           <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
         </div>
@@ -93,7 +94,7 @@
       </div>
 
       <!-- Row: Visual Analysis (baseline 3-up grid) -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide pearl-ops-analysis">
+      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" v-show="opsSection === 'all' || opsSection === 'signals'" class="composition-section composition-wide pearl-ops-analysis">
         <OpsLatencyChart class="pearl-ops-analysis-card" :latency-data="latencyHistogram" :loading="loadingLatency" />
         <OpsErrorDistributionChart
           class="pearl-ops-analysis-card"
@@ -112,7 +113,7 @@
       </div>
 
       <!-- Row: Token Stats -->
-      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'signals')" class="composition-section composition-wide grid grid-cols-1 gap-3.5">
+      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce)" v-show="opsSection === 'all' || opsSection === 'signals'" class="composition-section composition-wide grid grid-cols-1 gap-3.5">
         <OpsOpenAITokenStatsCard
           :platform-filter="platform"
           :group-id-filter="groupId"
@@ -121,11 +122,12 @@
       </div>
 
       <!-- Alert Events -->
-      <OpsAlertEventsCard class="composition-section composition-wide" v-if="opsEnabled && showAlertEvents && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'logs')" />
+      <OpsAlertEventsCard class="composition-section composition-wide" v-if="opsEnabled && showAlertEvents && !(loading && !hasLoadedOnce)" v-show="opsSection === 'all' || opsSection === 'logs'" />
 
       <!-- System Logs -->
       <OpsSystemLogTable class="composition-section composition-wide"
-        v-if="opsEnabled && !(loading && !hasLoadedOnce) && (opsSection === 'all' || opsSection === 'logs')"
+        v-if="opsEnabled && !(loading && !hasLoadedOnce)"
+        v-show="opsSection === 'all' || opsSection === 'logs'"
         :platform-filter="platform"
         :refresh-token="dashboardRefreshToken"
       />

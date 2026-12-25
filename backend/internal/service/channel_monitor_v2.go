@@ -2,11 +2,16 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -377,14 +382,125 @@ func ChannelMonitorV2BootstrapProgress(now, coveredFrom time.Time, hasData bool)
 	}
 }
 
+const (
+	channelMonitorV2CacheTTL        = 20 * time.Second
+	channelMonitorV2CacheMaxEntries = 512
+)
+
+type channelMonitorV2CacheEntry struct {
+	payload   any
+	expiresAt time.Time
+}
+
 type ChannelMonitorV2Service struct {
 	repo     ChannelMonitorV2Repository
 	settings channelMonitorRuntimeReader
 	now      func() time.Time
+
+	cacheMu sync.RWMutex
+	cache   map[string]channelMonitorV2CacheEntry
+	cacheSF singleflight.Group
 }
 
 func NewChannelMonitorV2Service(repo ChannelMonitorV2Repository) *ChannelMonitorV2Service {
-	return &ChannelMonitorV2Service{repo: repo, now: func() time.Time { return time.Now().UTC() }}
+	return &ChannelMonitorV2Service{
+		repo:  repo,
+		now:   func() time.Time { return time.Now().UTC() },
+		cache: make(map[string]channelMonitorV2CacheEntry),
+	}
+}
+
+func (s *ChannelMonitorV2Service) invalidateReadCache() {
+	if s == nil {
+		return
+	}
+	s.cacheMu.Lock()
+	clear(s.cache)
+	s.cacheMu.Unlock()
+}
+
+func (s *ChannelMonitorV2Service) getOrLoadCached(key string, load func() (any, error)) (any, error) {
+	if s == nil || key == "" {
+		return load()
+	}
+	now := s.now().UTC()
+	s.cacheMu.RLock()
+	if entry, ok := s.cache[key]; ok && now.Before(entry.expiresAt) {
+		s.cacheMu.RUnlock()
+		return entry.payload, nil
+	}
+	s.cacheMu.RUnlock()
+
+	val, err, _ := s.cacheSF.Do(key, func() (any, error) {
+		nowInner := s.now().UTC()
+		s.cacheMu.RLock()
+		if entry, ok := s.cache[key]; ok && nowInner.Before(entry.expiresAt) {
+			s.cacheMu.RUnlock()
+			return entry.payload, nil
+		}
+		s.cacheMu.RUnlock()
+
+		payload, err := load()
+		if err != nil {
+			return nil, err
+		}
+		s.cacheMu.Lock()
+		if s.cache == nil {
+			s.cache = make(map[string]channelMonitorV2CacheEntry)
+		}
+		if len(s.cache) >= channelMonitorV2CacheMaxEntries {
+			for k, v := range s.cache {
+				if !nowInner.Before(v.expiresAt) {
+					delete(s.cache, k)
+				}
+			}
+			for len(s.cache) >= channelMonitorV2CacheMaxEntries {
+				var oldestKey string
+				var oldestExp time.Time
+				for k, v := range s.cache {
+					if oldestKey == "" || v.expiresAt.Before(oldestExp) {
+						oldestKey = k
+						oldestExp = v.expiresAt
+					}
+				}
+				if oldestKey == "" {
+					break
+				}
+				delete(s.cache, oldestKey)
+			}
+		}
+		s.cache[key] = channelMonitorV2CacheEntry{
+			payload:   payload,
+			expiresAt: nowInner.Add(channelMonitorV2CacheTTL),
+		}
+		s.cacheMu.Unlock()
+		return payload, nil
+	})
+	return val, err
+}
+
+func buildChannelMonitorV2CacheKey(method string, cfgVersion int, admin, hideTP bool, groupBy ChannelMonitorV2GroupBy, filter ChannelMonitorV2Filter) string {
+	raw, err := json.Marshal(struct {
+		M   string                  `json:"m"`
+		V   int                     `json:"v"`
+		A   bool                    `json:"a"`
+		H   bool                    `json:"h"`
+		G   ChannelMonitorV2GroupBy `json:"g,omitempty"`
+		R   string                  `json:"r"`
+		S   int64                   `json:"s"`
+		E   int64                   `json:"e"`
+		P   []string                `json:"p,omitempty"`
+		Mo  []string                `json:"mo,omitempty"`
+		Grp []int64                 `json:"grp,omitempty"`
+	}{
+		M: method, V: cfgVersion, A: admin, H: hideTP, G: groupBy,
+		R: filter.Range, S: filter.Start.UTC().Unix(), E: filter.End.UTC().Unix(),
+		P: filter.Platforms, Mo: filter.Models, Grp: filter.GroupIDs,
+	})
+	if err != nil {
+		return ""
+	}
+	return string(raw)
 }
 
 // SetRuntimeReader wires optional settings for privacy flags (hide throughput).
@@ -439,7 +555,11 @@ func (s *ChannelMonitorV2Service) UpdateConfig(ctx context.Context, cfg ChannelM
 		return nil, err
 	}
 	cfg.UpdatedBy = &actorID
-	return s.repo.UpdateConfig(ctx, cfg, expectedVersion)
+	updated, err := s.repo.UpdateConfig(ctx, cfg, expectedVersion)
+	if err == nil {
+		s.invalidateReadCache()
+	}
+	return updated, err
 }
 
 func (s *ChannelMonitorV2Service) ParseFilter(rangeValue string, platforms, models []string, groupIDs []int64) (ChannelMonitorV2Filter, error) {
@@ -476,14 +596,23 @@ func (s *ChannelMonitorV2Service) Dimensions(ctx context.Context, filter Channel
 	if err != nil {
 		return nil, err
 	}
-	dims, err := s.repo.GetDimensions(ctx, filter, *cfg)
+	key := buildChannelMonitorV2CacheKey("dims", cfg.Version, true, false, "", filter)
+	val, err := s.getOrLoadCached(key, func() (any, error) {
+		return s.repo.GetDimensions(ctx, filter, *cfg)
+	})
 	if err != nil {
 		return nil, err
 	}
-	// Dimension request_count is operational volume; strip for non-admin callers
-	// at the API edge. Dimensions is shared by user/admin routes — redaction is
-	// applied in the handler for user routes only, so keep raw here.
-	return dims, nil
+	dims, _ := val.(*ChannelMonitorV2Dimensions)
+	if dims == nil {
+		return nil, nil
+	}
+	// Return a shallow copy with copied slices so caller-side redaction never mutates cached entries.
+	cp := *dims
+	cp.Platforms = slices.Clone(dims.Platforms)
+	cp.Models = slices.Clone(dims.Models)
+	cp.Groups = slices.Clone(dims.Groups)
+	return &cp, nil
 }
 
 func (s *ChannelMonitorV2Service) Snapshot(ctx context.Context, filter ChannelMonitorV2Filter, admin bool) (*ChannelMonitorV2Snapshot, error) {
@@ -491,13 +620,22 @@ func (s *ChannelMonitorV2Service) Snapshot(ctx context.Context, filter ChannelMo
 	if err != nil {
 		return nil, err
 	}
-	snap, err := s.repo.GetSnapshot(ctx, filter, *cfg, admin)
+	hideTP := s.hideThroughputForViewer(ctx, admin)
+	key := buildChannelMonitorV2CacheKey("snap", cfg.Version, admin, hideTP, "", filter)
+	val, err := s.getOrLoadCached(key, func() (any, error) {
+		snap, err := s.repo.GetSnapshot(ctx, filter, *cfg, admin)
+		if err != nil {
+			return nil, err
+		}
+		if !admin && snap != nil {
+			redactChannelMonitorV2Snapshot(snap, hideTP)
+		}
+		return snap, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if !admin && snap != nil {
-		redactChannelMonitorV2Snapshot(snap, s.hideThroughputForViewer(ctx, admin))
-	}
+	snap, _ := val.(*ChannelMonitorV2Snapshot)
 	return snap, nil
 }
 
@@ -506,16 +644,24 @@ func (s *ChannelMonitorV2Service) Models(ctx context.Context, filter ChannelMoni
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.repo.GetModels(ctx, filter, *cfg, admin)
+	hideTP := s.hideThroughputForViewer(ctx, admin)
+	key := buildChannelMonitorV2CacheKey("models", cfg.Version, admin, hideTP, "", filter)
+	val, err := s.getOrLoadCached(key, func() (any, error) {
+		list, err := s.repo.GetModels(ctx, filter, *cfg, admin)
+		if err != nil {
+			return nil, err
+		}
+		if !admin && list != nil {
+			for i := range list.Items {
+				redactMonitorObservation(&list.Items[i].Metrics, &list.Items[i].Health, hideTP)
+			}
+		}
+		return list, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if !admin && list != nil {
-		hideTP := s.hideThroughputForViewer(ctx, admin)
-		for i := range list.Items {
-			redactMonitorObservation(&list.Items[i].Metrics, &list.Items[i].Health, hideTP)
-		}
-	}
+	list, _ := val.(*ChannelMonitorV2List[ChannelMonitorV2ModelRow])
 	return list, nil
 }
 
@@ -527,28 +673,36 @@ func (s *ChannelMonitorV2Service) Matrix(ctx context.Context, filter ChannelMoni
 	if err != nil {
 		return nil, err
 	}
-	matrix, err := s.repo.GetMatrix(ctx, filter, *cfg, groupBy, admin)
+	hideTP := s.hideThroughputForViewer(ctx, admin)
+	key := buildChannelMonitorV2CacheKey("matrix", cfg.Version, admin, hideTP, groupBy, filter)
+	val, err := s.getOrLoadCached(key, func() (any, error) {
+		matrix, err := s.repo.GetMatrix(ctx, filter, *cfg, groupBy, admin)
+		if err != nil {
+			return nil, err
+		}
+		if matrix != nil {
+			for i := range matrix.Items {
+				row := &matrix.Items[i]
+				row.IdleBucketStarts = monitorIdleBucketStarts(matrix.Coverage, row.Buckets)
+				if admin {
+					continue
+				}
+				redactMonitorObservation(&row.Metrics, &row.Health, hideTP)
+				visible := row.Buckets[:0]
+				for _, bucket := range row.Buckets {
+					if redactMonitorObservation(&bucket.Metrics, &bucket.Health, hideTP) {
+						visible = append(visible, bucket)
+					}
+				}
+				row.Buckets = visible
+			}
+		}
+		return matrix, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if matrix != nil {
-		hideTP := s.hideThroughputForViewer(ctx, admin)
-		for i := range matrix.Items {
-			row := &matrix.Items[i]
-			row.IdleBucketStarts = monitorIdleBucketStarts(matrix.Coverage, row.Buckets)
-			if admin {
-				continue
-			}
-			redactMonitorObservation(&row.Metrics, &row.Health, hideTP)
-			visible := row.Buckets[:0]
-			for _, bucket := range row.Buckets {
-				if redactMonitorObservation(&bucket.Metrics, &bucket.Health, hideTP) {
-					visible = append(visible, bucket)
-				}
-			}
-			row.Buckets = visible
-		}
-	}
+	matrix, _ := val.(*ChannelMonitorV2Matrix)
 	return matrix, nil
 }
 
@@ -605,16 +759,24 @@ func (s *ChannelMonitorV2Service) ErrorsForViewer(ctx context.Context, filter Ch
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.repo.GetErrors(ctx, filter, *cfg, admin)
+	key := buildChannelMonitorV2CacheKey("errors", cfg.Version, admin, false, "", filter)
+	val, err := s.getOrLoadCached(key, func() (any, error) {
+		list, err := s.repo.GetErrors(ctx, filter, *cfg, admin)
+		if err != nil {
+			return nil, err
+		}
+		if !admin && list != nil {
+			for i := range list.Items {
+				list.Items[i].Count = 0
+				list.Items[i].Details = nil
+			}
+		}
+		return list, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if !admin && list != nil {
-		for i := range list.Items {
-			list.Items[i].Count = 0
-			list.Items[i].Details = nil
-		}
-	}
+	list, _ := val.(*ChannelMonitorV2List[ChannelMonitorV2ErrorRow])
 	return list, nil
 }
 

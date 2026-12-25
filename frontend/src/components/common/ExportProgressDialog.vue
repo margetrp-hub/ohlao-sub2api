@@ -15,7 +15,7 @@
           aria-valuemin="0"
           aria-valuemax="100"
           :aria-label="`${t('usage.exportingProgress')}: ${normalizedProgress}%`"
-          class="h-2 rounded-full bg-primary-600 transition-[color,background-color,border-color,transform,opacity]"
+          class="h-2 rounded-full bg-primary-600 transition-[width] duration-200 ease-out"
           :style="{ width: `${normalizedProgress}%` }"
         ></div>
       </div>

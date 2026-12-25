@@ -5,9 +5,9 @@ import { useUserDashboardStore } from '@/stores/userDashboard'
 import DashboardView from '../DashboardView.vue'
 import PearlUserDashboard from '@/ui/pearl/components/overview/PearlUserDashboard.vue'
 
-const api = vi.hoisted(() => ({ stats: vi.fn(), trend: vi.fn(), models: vi.fn(), recent: vi.fn(), quotas: vi.fn(), identity: vi.fn() }))
+const api = vi.hoisted(() => ({ stats: vi.fn(), snapshot: vi.fn(), recent: vi.fn(), quotas: vi.fn(), identity: vi.fn() }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ refreshUser: api.identity }) }))
-vi.mock('@/api/usage', () => ({ usageAPI: { getDashboardStats: api.stats, getDashboardTrend: api.trend, getDashboardModels: api.models, query: api.recent } }))
+vi.mock('@/api/usage', () => ({ usageAPI: { getDashboardStats: api.stats, getDashboardSnapshotV2: api.snapshot, query: api.recent } }))
 vi.mock('@/api/user', () => ({ getMyPlatformQuotas: api.quotas }))
 vi.mock('vue-i18n', async original => ({ ...await original<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key }) }))
 
@@ -17,8 +17,7 @@ beforeEach(() => {
   pinia = createPinia(); setActivePinia(pinia)
   vi.clearAllMocks()
   api.stats.mockResolvedValue({ total_requests: 3 })
-  api.trend.mockResolvedValue({ trend: [] })
-  api.models.mockResolvedValue({ models: [] })
+  api.snapshot.mockResolvedValue({ trend: [], models: [] })
   api.recent.mockResolvedValue({ items: [] })
   api.quotas.mockResolvedValue({ platform_quotas: [] })
   api.identity.mockResolvedValue({})
@@ -63,7 +62,7 @@ describe('dashboard independent loading', () => {
     await open()
     expect(api.identity).not.toHaveBeenCalled()
     expect(api.stats).toHaveBeenCalledTimes(1)
-    expect(api.trend).toHaveBeenCalledTimes(1)
+    expect(api.snapshot).toHaveBeenCalledTimes(1)
     expect(api.recent).toHaveBeenCalledTimes(1)
     expect(wrapper.getComponent(PearlUserDashboard).props('stats').total_requests).toBe(3)
     expect(wrapper.find('.dashboard-skeleton').exists()).toBe(false)

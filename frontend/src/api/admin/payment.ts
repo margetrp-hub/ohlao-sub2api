@@ -98,8 +98,11 @@ export const adminPaymentAPI = {
     order_type?: string
     subsite_id?: number
     subsite_review_status?: string
-  }) {
-    return apiClient.get<BasePaginationResponse<PaymentOrder>>('/admin/payment/orders', { params })
+  }, options?: { signal?: AbortSignal }) {
+    return apiClient.get<BasePaginationResponse<PaymentOrder>>('/admin/payment/orders', {
+      params,
+      signal: options?.signal
+    })
   },
 
   /** Get a specific order by ID */

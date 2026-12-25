@@ -19,6 +19,7 @@ const props = withDefaults(defineProps<{
   showCloseButton?: boolean
   zIndex?: number
   presentation?: 'modal' | 'sheet' | 'page'
+  dialogClass?: string
 }>(), { width: 'normal', closeOnEscape: true, closeOnClickOutside: false, showCloseButton: true, zIndex: 50, presentation: 'modal' })
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
@@ -99,7 +100,7 @@ function outside(event: Event) {
   <DialogRoot :open="show" @update:open="value => { if (!value) emit('close') }">
     <DialogPortal>
       <DialogOverlay class="pearl-dialog-backdrop" :style="{ zIndex: layer }" />
-      <DialogContent :id="id" class="pearl-ui pearl-dialog" :data-width="width" :data-presentation="presentation" :style="{ zIndex: layer + 1 }" :aria-describedby="undefined" @escape-key-down="escape" @pointer-down-outside="outside" @close-auto-focus="restoreFocus">
+      <DialogContent :id="id" :class="['pearl-ui pearl-dialog', dialogClass]" :data-width="width" :data-presentation="presentation" :style="{ zIndex: layer + 1 }" :aria-describedby="undefined" @escape-key-down="escape" @pointer-down-outside="outside" @close-auto-focus="restoreFocus">
         <header class="pearl-dialog-header">
           <div class="pearl-dialog-heading">
             <DialogTitle class="pearl-dialog-title">{{ title }}</DialogTitle>

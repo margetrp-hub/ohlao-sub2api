@@ -171,18 +171,23 @@ export async function query(
  */
 export async function getStats(
   paramsOrPeriod: (UsageQueryParams & { period?: string; timezone?: string }) | string = 'today',
-  apiKeyId?: number
+  apiKeyIdOrOptions?: number | { signal?: AbortSignal },
+  options?: { signal?: AbortSignal }
 ): Promise<UsageStatsResponse> {
   const params: Record<string, unknown> = typeof paramsOrPeriod === 'string'
     ? { period: paramsOrPeriod }
     : { ...paramsOrPeriod }
 
-  if (apiKeyId !== undefined) {
-    params.api_key_id = apiKeyId
+  let signal = options?.signal
+  if (typeof apiKeyIdOrOptions === 'number') {
+    params.api_key_id = apiKeyIdOrOptions
+  } else if (apiKeyIdOrOptions && typeof apiKeyIdOrOptions === 'object') {
+    signal = apiKeyIdOrOptions.signal
   }
 
   const { data } = await apiClient.get<UsageStatsResponse>('/usage/stats', {
-    params
+    params,
+    signal
   })
   return data
 }
@@ -269,8 +274,14 @@ export async function getDashboardStats(): Promise<UserDashboardStats> {
  * @param params - Query parameters for filtering
  * @returns Usage trend data for current user
  */
-export async function getDashboardTrend(params?: TrendParams): Promise<TrendResponse> {
-  const { data } = await apiClient.get<TrendResponse>('/usage/dashboard/trend', { params })
+export async function getDashboardTrend(
+  params?: TrendParams,
+  options?: { signal?: AbortSignal }
+): Promise<TrendResponse> {
+  const { data } = await apiClient.get<TrendResponse>('/usage/dashboard/trend', {
+    params,
+    signal: options?.signal
+  })
   return data
 }
 
@@ -294,8 +305,11 @@ export async function getDashboardModels(params?: {
   billing_type?: number | null
   billing_mode?: string | null
   timezone?: string
-}): Promise<ModelStatsResponse> {
-  const { data } = await apiClient.get<ModelStatsResponse>('/usage/dashboard/models', { params })
+}, options?: { signal?: AbortSignal }): Promise<ModelStatsResponse> {
+  const { data } = await apiClient.get<ModelStatsResponse>('/usage/dashboard/models', {
+    params,
+    signal: options?.signal
+  })
   return data
 }
 
@@ -317,11 +331,12 @@ export async function getMyApiKeyDailyUsage(
 }
 
 export async function getDashboardSnapshotV2(
-  params?: UsageDashboardSnapshotV2Params
+  params?: UsageDashboardSnapshotV2Params,
+  options?: { signal?: AbortSignal }
 ): Promise<UsageDashboardSnapshotV2Response> {
   const { data } = await apiClient.get<UsageDashboardSnapshotV2Response>(
     '/usage/dashboard/snapshot-v2',
-    { params }
+    { params, signal: options?.signal }
   )
   return data
 }
@@ -361,10 +376,12 @@ export async function getDashboardApiKeysUsage(
 }
 
 export async function listMyErrorRequests(
-  params: UserErrorListParams
+  params: UserErrorListParams,
+  options?: { signal?: AbortSignal }
 ): Promise<PaginatedResponse<UserErrorRequest>> {
   const { data } = await apiClient.get<PaginatedResponse<UserErrorRequest>>('/usage/errors', {
-    params
+    params,
+    signal: options?.signal
   })
   return data
 }

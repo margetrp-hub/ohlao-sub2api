@@ -78,7 +78,7 @@
                 :open="showColumnDropdown"
                 :anchor="() => columnDropdownRef"
                 align="right"
-                menu-class="max-h-80 w-48 overflow-y-auto rounded-lg border border-ui-border bg-ui-surface py-1 shadow-lg"
+                menu-class="pearl-popover-menu max-h-80 w-48 overflow-y-auto py-1"
                 @close="showColumnDropdown = false"
               >
                 <button
@@ -238,6 +238,12 @@ const upstreamEndpointStats = ref<EndpointStat[]>([])
 const endpointPathStats = ref<EndpointStat[]>([])
 const endpointStatsLoading = ref(false)
 let abortController: AbortController | null = null; let exportAbortController: AbortController | null = null
+let statsAbortController: AbortController | null = null
+let modelStatsAbortController: AbortController | null = null
+let chartAbortController: AbortController | null = null
+let errAbortController: AbortController | null = null
+const isCanceledError = (error: any) =>
+  error?.name === 'AbortError' || error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED'
 const logsReady = ref(false)
 const logsError = ref(false)
 let logsScope = ''
@@ -260,6 +266,7 @@ const breakdownFilters = computed(() => {
   if (filters.value.request_type != null) f.request_type = filters.value.request_type
   if (filters.value.native_compaction_v2 != null) f.native_compaction_v2 = filters.value.native_compaction_v2
   if (filters.value.billing_type != null) f.billing_type = filters.value.billing_type
+  if (filters.value.billing_mode) f.billing_mode = filters.value.billing_mode
   if (exactWindow.value) {
     f.start_time = exactWindow.value.start_time
     f.end_time = exactWindow.value.end_time
@@ -449,13 +456,7 @@ const loadLogs = async () => {
   abortController = c
   const params = buildUsageListParams(pagination.page, pagination.page_size, false)
   const scope = JSON.stringify(params)
-  if (logsScope !== scope && !hydrateLogsFromSnapshot(scope)) {
-    usageLogs.value = []
-    pagination.total = 0
-    pagination.totalIsLowerBound = false
-    logsReady.value = false
-    logsScope = scope
-  }
+  const isNewScope = logsScope !== scope && !hydrateLogsFromSnapshot(scope)
   loading.value = true
   logsError.value = false
   try {
@@ -465,15 +466,25 @@ const loadLogs = async () => {
     pagination.total = res.total
     pagination.totalIsLowerBound = res.total_is_lower_bound === true
     logsReady.value = true
+    logsScope = scope
     writeSessionSnapshot('admin:usage:logs', { items: res.items, total: res.total, totalIsLowerBound: pagination.totalIsLowerBound }, scope)
   } catch (error: any) {
-    if (c.signal.aborted || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') return
+    if (c.signal.aborted || isCanceledError(error)) return
+    if (isNewScope) {
+      usageLogs.value = []
+      pagination.total = 0
+      pagination.totalIsLowerBound = false
+      logsReady.value = false
+    }
     logsError.value = true
   } finally {
     if (abortController === c) loading.value = false
   }
 }
 const loadStats = async (force = false) => {
+  statsAbortController?.abort()
+  const controller = new AbortController()
+  statsAbortController = controller
   const seq = ++statsReqSeq
   endpointStatsLoading.value = true
   statsError.value = false
@@ -481,23 +492,22 @@ const loadStats = async (force = false) => {
   const legacyStream = requestType ? requestTypeToLegacyStream(requestType) : filters.value.stream
   const params = { ...filters.value, stream: legacyStream === null ? undefined : legacyStream }
   const dataKey = JSON.stringify(params)
-  // Keep a successful snapshot while refreshing the same scope. A different
-  // date/filter must never display that previous scope as its current total.
-  if (statsDataKey !== dataKey) usageStats.value = null
+  const isNewScope = statsDataKey !== dataKey
   try {
     const s = await adminAPI.usage.getStats({
       ...params,
       ...(force ? { nocache: 1 } : {}),
-    })
-    if (seq !== statsReqSeq) return
+    }, { signal: controller.signal })
+    if (seq !== statsReqSeq || controller.signal.aborted) return
     usageStats.value = s
     statsDataKey = dataKey
     inboundEndpointStats.value = s.endpoints || []
     upstreamEndpointStats.value = s.upstream_endpoints || []
     endpointPathStats.value = s.endpoint_paths || []
-  } catch (error) {
-    if (seq !== statsReqSeq) return
+  } catch (error: any) {
+    if (seq !== statsReqSeq || controller.signal.aborted || isCanceledError(error)) return
     statsError.value = true
+    if (isNewScope) usageStats.value = null
     console.error('Failed to load usage stats:', error)
     inboundEndpointStats.value = []
     upstreamEndpointStats.value = []
@@ -520,6 +530,9 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
     return
   }
 
+  modelStatsAbortController?.abort()
+  const controller = new AbortController()
+  modelStatsAbortController = controller
   const seq = ++modelStatsReqSeq
   modelStatsLoading.value = true
   modelStatsError.value = false
@@ -539,12 +552,13 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
       stream: legacyStream === null ? undefined : legacyStream,
       native_compaction_v2: filters.value.native_compaction_v2,
       billing_type: filters.value.billing_type,
+      billing_mode: filters.value.billing_mode,
 	  upstream_model_mismatch: filters.value.upstream_model_mismatch,
     }
 
-    const response = await adminAPI.dashboard.getModelStats({ ...baseParams, model_source: source })
+    const response = await adminAPI.dashboard.getModelStats({ ...baseParams, model_source: source }, { signal: controller.signal })
 
-    if (seq !== modelStatsReqSeq) return
+    if (seq !== modelStatsReqSeq || controller.signal.aborted) return
 
     const models = response.models || []
     if (source === 'requested') {
@@ -555,8 +569,8 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
       mappingModelStats.value = models
     }
     loadedModelSources[source] = true
-  } catch (error) {
-    if (seq !== modelStatsReqSeq) return
+  } catch (error: any) {
+    if (seq !== modelStatsReqSeq || controller.signal.aborted || isCanceledError(error)) return
     modelStatsError.value = true
     console.error('Failed to load model stats:', error)
     if (source === 'requested') {
@@ -573,6 +587,9 @@ const loadModelStats = async (source: ModelDistributionSource, force = false) =>
 }
 
 const loadChartData = async () => {
+  chartAbortController?.abort()
+  const controller = new AbortController()
+  chartAbortController = controller
   const seq = ++chartReqSeq
   chartsLoading.value = true
   chartsError.value = false
@@ -593,18 +610,19 @@ const loadChartData = async () => {
       stream: legacyStream === null ? undefined : legacyStream,
       native_compaction_v2: filters.value.native_compaction_v2,
       billing_type: filters.value.billing_type,
+      billing_mode: filters.value.billing_mode,
 	  upstream_model_mismatch: filters.value.upstream_model_mismatch,
       include_stats: false,
       include_trend: true,
       include_model_stats: false,
       include_group_stats: true,
       include_users_trend: false
-    })
-    if (seq !== chartReqSeq) return
+    }, { signal: controller.signal })
+    if (seq !== chartReqSeq || controller.signal.aborted) return
     trendData.value = snapshot.trend || []
     groupStats.value = snapshot.groups || []
-  } catch (error) {
-    if (seq !== chartReqSeq) return
+  } catch (error: any) {
+    if (seq !== chartReqSeq || controller.signal.aborted || isCanceledError(error)) return
     chartsError.value = true
     trendData.value = []
     groupStats.value = []
@@ -746,7 +764,7 @@ const exportToExcel = async () => {
       saveAs(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `usage_${filters.value.start_date}_to_${filters.value.end_date}.xlsx`)
       appStore.showSuccess(t('usage.exportSuccess'))
     }
-  } catch (error) { console.error('Failed to export:', error); appStore.showError('Export Failed') }
+  } catch (error) { console.error('Failed to export:', error); appStore.showError(t('usage.exportFailed')) }
   finally { if(exportAbortController === c) { exportAbortController = null; exporting.value = false; exportProgress.show = false } }
 }
 
@@ -938,7 +956,12 @@ const selectedErrorId = ref<number | null>(null)
 const toRFC3339 = (d: string | undefined, endOfDay = false): string | undefined =>
   d ? new Date(d + (endOfDay ? 'T23:59:59.999' : 'T00:00:00')).toISOString() : undefined
 
+let errReqSeq = 0
 const loadAdminErrors = async () => {
+  errAbortController?.abort()
+  const controller = new AbortController()
+  errAbortController = controller
+  const seq = ++errReqSeq
   errLoading.value = true
   try {
     const resp = await listErrorLogs({
@@ -957,14 +980,16 @@ const loadAdminErrors = async () => {
       status_codes: filters.value.status_code != null ? String(filters.value.status_code) : undefined,
       sort_by: errSortBy.value,
       sort_order: errSortOrder.value,
-    })
+    }, { signal: controller.signal })
+    if (seq !== errReqSeq || controller.signal.aborted) return
     errRows.value = resp.items
     errTotal.value = resp.total
-  } catch (error) {
+  } catch (error: any) {
+    if (seq !== errReqSeq || controller.signal.aborted || isCanceledError(error)) return
     console.error('Failed to load admin errors:', error)
     appStore.showError(t('usage.errors.failedToLoad'))
   } finally {
-    errLoading.value = false
+    if (seq === errReqSeq) errLoading.value = false
   }
 }
 
@@ -981,12 +1006,6 @@ const openError = (id: number) => { selectedErrorId.value = id; showErrorModal.v
 const showColumnDropdown = ref(false)
 const columnDropdownRef = ref<HTMLElement | null>(null)
 
-const handleColumnClickOutside = (event: MouseEvent) => {
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(event.target as HTMLElement)) {
-    showColumnDropdown.value = false
-  }
-}
-
 onMounted(() => {
   applyRouteQueryFilters()
   void loadRouteUserFilterLabel()
@@ -999,9 +1018,15 @@ onMounted(() => {
   }, 120)
   loadSavedColumns()
   loadSavedErrColumns()
-  document.addEventListener('click', handleColumnClickOutside)
 })
-onUnmounted(() => { abortController?.abort(); exportAbortController?.abort(); document.removeEventListener('click', handleColumnClickOutside) })
+onUnmounted(() => {
+  abortController?.abort()
+  statsAbortController?.abort()
+  modelStatsAbortController?.abort()
+  chartAbortController?.abort()
+  errAbortController?.abort()
+  exportAbortController?.abort()
+})
 
 watch(modelDistributionSource, (source) => {
   void loadModelStats(source)

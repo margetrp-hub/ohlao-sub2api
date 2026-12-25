@@ -1584,13 +1584,7 @@ const loadUsers = async () => {
   const { signal } = currentAbortController
   const queryParams = buildUsersQueryParams()
   const scope = JSON.stringify([pagination.page, pagination.page_size, queryParams])
-  if (usersScope !== scope && !hydrateUsersFromSnapshot(scope)) {
-    users.value = []
-    pagination.total = 0
-    pagination.pages = 0
-    usersReady.value = false
-    usersScope = scope
-  }
+  const isNewScope = usersScope !== scope && !hydrateUsersFromSnapshot(scope)
   loading.value = true
   try {
     const response = await adminAPI.users.list(
@@ -1607,6 +1601,7 @@ const loadUsers = async () => {
     pagination.total = Number(response?.total ?? safeItems.length)
     pagination.pages = Number(response?.pages ?? 1)
     usersReady.value = true
+    usersScope = scope
     writeSessionSnapshot('admin:users:list', {
       items: safeItems,
       total: pagination.total,
@@ -1629,6 +1624,12 @@ const loadUsers = async () => {
     const errorInfo = error as { name?: string; code?: string }
     if (errorInfo?.name === 'AbortError' || errorInfo?.name === 'CanceledError' || errorInfo?.code === 'ERR_CANCELED') {
       return
+    }
+    if (isNewScope) {
+      users.value = []
+      pagination.total = 0
+      pagination.pages = 0
+      usersReady.value = false
     }
     const message = error.response?.data?.detail || error.message || t('admin.users.failedToLoad')
     appStore.showError(message)

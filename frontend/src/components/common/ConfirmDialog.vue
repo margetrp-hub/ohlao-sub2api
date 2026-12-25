@@ -1,5 +1,17 @@
 <template>
-  <BaseDialog :show="show" :title="title" width="narrow" @close="handleCancel">
+  <BaseDialog
+    v-bind="$attrs"
+    :show="show"
+    :title="title"
+    :subtitle="subtitle"
+    :width="width"
+    :close-on-escape="closeOnEscape"
+    :close-on-click-outside="closeOnClickOutside"
+    :show-close-button="showCloseButton"
+    :z-index="zIndex"
+    :presentation="presentation"
+    @close="handleCancel"
+  >
     <div class="space-y-4">
       <p class="text-sm text-ui-muted">{{ message }}</p>
       <slot></slot>
@@ -43,10 +55,17 @@ const { t } = useI18n()
 interface Props {
   show: boolean
   title: string
+  subtitle?: string
   message: string
   confirmText?: string
   cancelText?: string
   danger?: boolean
+  width?: 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full'
+  closeOnEscape?: boolean
+  closeOnClickOutside?: boolean
+  showCloseButton?: boolean
+  zIndex?: number
+  presentation?: 'modal' | 'sheet' | 'page'
 }
 
 interface Emits {
@@ -55,7 +74,13 @@ interface Emits {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  danger: false
+  danger: false,
+  width: 'narrow',
+  closeOnEscape: true,
+  closeOnClickOutside: false,
+  showCloseButton: true,
+  zIndex: 50,
+  presentation: 'modal',
 })
 
 const confirmText = computed(() => props.confirmText || t('common.confirm'))

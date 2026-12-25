@@ -6,7 +6,8 @@
       <DataTable
         :columns="columns"
         :data="rows"
-        :loading="loading"
+        :loading="loading && rows.length === 0"
+        :refreshing="loading && rows.length > 0"
         :error="error"
         clickable-rows
         server-side-sort

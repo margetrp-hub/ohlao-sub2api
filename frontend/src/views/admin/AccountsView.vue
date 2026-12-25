@@ -1194,7 +1194,7 @@ const {
   handlePageSizeChange: baseHandlePageSizeChange
 } = useTableLoader<AccountListItem, any>({
   fetchFn: adminAPI.accounts.list,
-  clearOnScopeChange: true,
+  staleWhileRevalidate: true,
   initialParams: {
     platform: '',
     type: '',

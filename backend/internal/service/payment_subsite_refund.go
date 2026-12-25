@@ -793,37 +793,3 @@ func (s *PaymentService) clearRefundHoldAmountBestEffort(ctx context.Context, cl
 		slog.Warn("clearRefundHoldAmountBestEffort failed", "orderID", orderID, "error", err)
 	}
 }
-
-func (s *PaymentService) queryOrderIDsBySubsiteFilter(ctx context.Context, subsiteID int64, reviewStatus string) []int64 {
-	if s == nil || s.entClient == nil {
-		return nil
-	}
-	where := make([]string, 0, 2)
-	args := make([]any, 0, 2)
-	idx := 1
-	if subsiteID > 0 {
-		where = append(where, fmt.Sprintf("subsite_id = $%d", idx))
-		args = append(args, subsiteID)
-		idx++
-	}
-	if st := strings.TrimSpace(reviewStatus); st != "" {
-		where = append(where, fmt.Sprintf("subsite_review_status = $%d", idx))
-		args = append(args, st)
-	}
-	if len(where) == 0 {
-		return nil
-	}
-	rows, err := s.entClient.QueryContext(ctx, "SELECT id FROM payment_orders WHERE "+strings.Join(where, " AND "), args...)
-	if err != nil {
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	ids := make([]int64, 0)
-	for rows.Next() {
-		var id int64
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	return ids
-}

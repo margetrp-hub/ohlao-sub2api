@@ -191,7 +191,7 @@ html[data-ui-theme='pearl'] [data-pearl-action='card'] {
 }
 
 html[data-ui-theme='pearl'] .public-copy:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-html[data-ui-theme='pearl'] .public-copy:has(.lucide-check) {
+html[data-ui-theme='pearl'] .public-copy[data-state='done'] {
   color: var(--success, var(--sh-accent, var(--site-red)));
   background: color-mix(in srgb, currentColor 9%, transparent);
 }

@@ -546,7 +546,7 @@ func applyUserSearch(q *dbent.UserQuery, search string) *dbent.UserQuery {
 		dbuser.EmailContainsFold(search),
 		dbuser.UsernameContainsFold(search),
 		dbuser.NotesContainsFold(search),
-		dbuser.HasAPIKeysWith(apikey.KeyContainsFold(search)),
+		dbuser.HasAPIKeysWith(apikey.KeyContainsFold(search), apikey.DeletedAtIsNil()),
 	)
 	if err != nil || id == 0 {
 		return q.Where(text)
@@ -578,14 +578,9 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 		switch filters.Role {
 		case "main_user", "subsite_owner", "subsite_user":
 			q = q.Where(dbuser.RoleEQ(service.RoleUser))
-			roleIDs, roleErr := r.filterUserIDsBySiteRole(ctx, filters.Role)
-			if roleErr != nil {
-				return nil, nil, roleErr
+			if sitePred := siteRoleUserPredicate(filters.Role); sitePred != nil {
+				q = q.Where(sitePred)
 			}
-			if len(roleIDs) == 0 {
-				return []service.User{}, paginationResultFromTotal(0, params), nil
-			}
-			q = q.Where(dbuser.IDIn(roleIDs...))
 		default:
 			q = q.Where(dbuser.RoleEQ(filters.Role))
 		}
@@ -693,50 +688,36 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 	return outUsers, paginationResultFromTotal(int64(total), params), nil
 }
 
-func (r *userRepository) filterUserIDsBySiteRole(ctx context.Context, siteRole string) ([]int64, error) {
-	if r.sql == nil {
-		return nil, nil
-	}
-	var query string
+// siteRoleUserPredicate translates virtual site roles into SQL predicates directly on users,
+// avoiding loading unbounded ID slices into memory or overflowing PostgreSQL's 65,535 bind limit.
+func siteRoleUserPredicate(siteRole string) predicate.User {
 	switch siteRole {
 	case "subsite_owner":
-		query = `
-			SELECT DISTINCT s.owner_user_id
-			FROM subsites s
-			WHERE s.status <> 'closed'
-		`
+		return predicate.User(func(s *entsql.Selector) {
+			s.Where(entsql.P(func(b *entsql.Builder) {
+				b.WriteString("EXISTS (SELECT 1 FROM subsites s WHERE s.owner_user_id = ").
+					Ident(s.C(dbuser.FieldID)).
+					WriteString(" AND s.status <> 'closed')")
+			}))
+		})
 	case "subsite_user":
-		query = `
-			SELECT id FROM users
-			WHERE deleted_at IS NULL AND role = 'user' AND subsite_id IS NOT NULL
-		`
+		return predicate.User(func(s *entsql.Selector) {
+			s.Where(entsql.P(func(b *entsql.Builder) {
+				b.Ident(s.C("subsite_id")).WriteString(" IS NOT NULL")
+			}))
+		})
 	case "main_user":
-		query = `
-			SELECT u.id FROM users u
-			WHERE u.deleted_at IS NULL
-			  AND u.role = 'user'
-			  AND u.subsite_id IS NULL
-			  AND NOT EXISTS (
-				SELECT 1 FROM subsites s
-				WHERE s.owner_user_id = u.id AND s.status <> 'closed'
-			  )
-		`
+		return predicate.User(func(s *entsql.Selector) {
+			s.Where(entsql.P(func(b *entsql.Builder) {
+				b.Ident(s.C("subsite_id")).
+					WriteString(" IS NULL AND NOT EXISTS (SELECT 1 FROM subsites s WHERE s.owner_user_id = ").
+					Ident(s.C(dbuser.FieldID)).
+					WriteString(" AND s.status <> 'closed')")
+			}))
+		})
 	default:
-		return nil, nil
+		return nil
 	}
-	rows, err := r.sql.QueryContext(ctx, query)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if scanErr := rows.Scan(&id); scanErr == nil {
-			ids = append(ids, id)
-		}
-	}
-	return ids, rows.Err()
 }
 
 func (r *userRepository) enrichUsersWithSubsiteRoles(ctx context.Context, userIDs []int64, userMap map[int64]*service.User) {
@@ -868,7 +849,9 @@ func parseUserUsageSort(key string) (platform, metric string, ok bool) {
 		switch column {
 		case "usage":
 			return "", period, true
-		case "usage_anthropic", "usage_openai", "usage_gemini", "usage_antigravity":
+		case "usage_anthropic", "usage_openai", "usage_gemini", "usage_antigravity",
+			"usage_grok", "usage_kiro", "usage_kimi", "usage_zhipu",
+			"usage_deepseek", "usage_minimax", "usage_ollama_cloud", "usage_opencode_go":
 			return strings.TrimPrefix(column, "usage_"), period, true
 		}
 	}

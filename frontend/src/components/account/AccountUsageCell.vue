@@ -774,6 +774,49 @@
   </div>
 </template>
 
+<script lang="ts">
+import { ref as moduleRef } from 'vue'
+
+const DESKTOP_VIEWPORT_QUERY = '(min-width: 768px)'
+const sharedDesktopViewport = moduleRef(
+  typeof window === 'undefined' ? true : window.matchMedia(DESKTOP_VIEWPORT_QUERY).matches
+)
+let sharedViewportSubscribers = 0
+let sharedMediaQuery: MediaQueryList | null = null
+let sharedMediaListener: ((event: MediaQueryListEvent) => void) | null = null
+
+function subscribeDesktopViewport() {
+  if (typeof window === 'undefined') return
+  sharedViewportSubscribers += 1
+  if (sharedViewportSubscribers === 1) {
+    sharedMediaQuery = window.matchMedia(DESKTOP_VIEWPORT_QUERY)
+    sharedDesktopViewport.value = sharedMediaQuery.matches
+    sharedMediaListener = (event: MediaQueryListEvent) => {
+      sharedDesktopViewport.value = event.matches
+    }
+    if (typeof sharedMediaQuery.addEventListener === 'function') {
+      sharedMediaQuery.addEventListener('change', sharedMediaListener)
+    } else {
+      sharedMediaQuery.addListener(sharedMediaListener)
+    }
+  }
+}
+
+function unsubscribeDesktopViewport() {
+  if (sharedViewportSubscribers <= 0) return
+  sharedViewportSubscribers -= 1
+  if (sharedViewportSubscribers === 0 && sharedMediaQuery && sharedMediaListener) {
+    if (typeof sharedMediaQuery.removeEventListener === 'function') {
+      sharedMediaQuery.removeEventListener('change', sharedMediaListener)
+    } else {
+      sharedMediaQuery.removeListener(sharedMediaListener)
+    }
+    sharedMediaQuery = null
+    sharedMediaListener = null
+  }
+}
+</script>
+
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, onUnmounted, watch } from 'vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
@@ -833,7 +876,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const desktopViewportQuery = '(min-width: 768px)'
 
 const unmounted = ref(false)
 onBeforeUnmount(() => { unmounted.value = true })
@@ -846,15 +888,11 @@ watch(usageInfo, (usage) => {
   if (usage) emit('usage-loaded', usage)
 })
 const rootRef = ref<HTMLElement | null>(null)
-const isDesktopViewport = ref(
-  typeof window === 'undefined' ? true : window.matchMedia(desktopViewportQuery).matches
-)
+const isDesktopViewport = sharedDesktopViewport
 const hasEnteredViewport = ref(false)
 const pendingAutoLoad = ref(false)
 const pendingAutoLoadSource = ref<'passive' | 'active' | undefined>(undefined)
 
-let desktopViewportMediaQuery: MediaQueryList | null = null
-let desktopViewportListener: ((event: MediaQueryListEvent) => void) | null = null
 let visibilityObserver: IntersectionObserver | null = null
 
 // Gemini 第三方上游 API Key：没有 AI Studio 等级与本地模拟配额
@@ -1797,18 +1835,7 @@ const formatKeyUserCost = computed(() => {
 })
 
 onMounted(() => {
-  if (typeof window !== 'undefined') {
-    desktopViewportMediaQuery = window.matchMedia(desktopViewportQuery)
-    isDesktopViewport.value = desktopViewportMediaQuery.matches
-    desktopViewportListener = (event: MediaQueryListEvent) => {
-      isDesktopViewport.value = event.matches
-    }
-    if (typeof desktopViewportMediaQuery.addEventListener === 'function') {
-      desktopViewportMediaQuery.addEventListener('change', desktopViewportListener)
-    } else {
-      desktopViewportMediaQuery.addListener(desktopViewportListener)
-    }
-  }
+  subscribeDesktopViewport()
 
   if (isBatchManaged.value) {
     syncManagedUsageState()
@@ -1826,7 +1853,7 @@ watch(
   () => {
     syncManagedUsageState()
   },
-  { immediate: true, deep: true }
+  { immediate: true }
 )
 
 watch(isBatchManaged, (managed, wasManaged) => {
@@ -1910,14 +1937,6 @@ watch(isDesktopViewport, (isDesktop) => {
 
 onUnmounted(() => {
   detachVisibilityObserver()
-  if (desktopViewportMediaQuery && desktopViewportListener) {
-    if (typeof desktopViewportMediaQuery.removeEventListener === 'function') {
-      desktopViewportMediaQuery.removeEventListener('change', desktopViewportListener)
-    } else {
-      desktopViewportMediaQuery.removeListener(desktopViewportListener)
-    }
-  }
-  desktopViewportListener = null
-  desktopViewportMediaQuery = null
+  unsubscribeDesktopViewport()
 })
 </script>

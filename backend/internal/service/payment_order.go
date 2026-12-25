@@ -13,6 +13,8 @@ import (
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
+	"github.com/Wei-Shaw/sub2api/ent/predicate"
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/payment/provider"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -1001,15 +1003,19 @@ func (s *PaymentService) AdminListOrders(ctx context.Context, userID int64, p Or
 		))
 	}
 	if (p.SubsiteID != nil && *p.SubsiteID > 0) || strings.TrimSpace(p.SubsiteReviewStatus) != "" {
-		var sid int64
+		sid := int64(0)
 		if p.SubsiteID != nil {
 			sid = *p.SubsiteID
 		}
-		ids := s.queryOrderIDsBySubsiteFilter(ctx, sid, p.SubsiteReviewStatus)
-		if len(ids) == 0 {
-			return []*dbent.PaymentOrder{}, 0, nil
-		}
-		q = q.Where(paymentorder.IDIn(ids...))
+		reviewSt := strings.TrimSpace(p.SubsiteReviewStatus)
+		q = q.Where(predicate.PaymentOrder(func(sel *entsql.Selector) {
+			if sid > 0 {
+				sel.Where(entsql.EQ(sel.C("subsite_id"), sid))
+			}
+			if reviewSt != "" {
+				sel.Where(entsql.EQ(sel.C("subsite_review_status"), reviewSt))
+			}
+		}))
 	}
 	total, err := q.Clone().Count(ctx)
 	if err != nil {

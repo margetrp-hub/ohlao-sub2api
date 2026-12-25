@@ -126,7 +126,18 @@ function onFrameMessage(event: MessageEvent) {
   }
 }
 
+function syncRootGameFrameAttr(active: boolean) {
+  if (typeof document === 'undefined') return
+  if (active) document.documentElement.dataset.pearlGameFrame = '1'
+  else delete document.documentElement.dataset.pearlGameFrame
+}
+
+watch(() => props.embedded, (embedded) => {
+  syncRootGameFrameAttr(!embedded)
+}, { immediate: true })
+
 onMounted(() => {
+  syncRootGameFrameAttr(!props.embedded)
   window.addEventListener('message', onFrameMessage)
   themeObserver = new MutationObserver(syncFrameTheme)
   themeObserver.observe(document.documentElement, {
@@ -147,6 +158,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  syncRootGameFrameAttr(false)
   window.removeEventListener('message', onFrameMessage)
   themeObserver?.disconnect()
 })

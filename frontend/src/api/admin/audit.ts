@@ -50,8 +50,14 @@ export type AuditLogListResponse = PaginatedResponse<AuditLog>
 /**
  * List audit logs (paginated, filterable).
  */
-export async function list(params: AuditLogQuery): Promise<AuditLogListResponse> {
-  const { data } = await apiClient.get('/admin/audit-logs', { params })
+export async function list(
+  params: AuditLogQuery,
+  options?: { signal?: AbortSignal }
+): Promise<AuditLogListResponse> {
+  const { data } = await apiClient.get('/admin/audit-logs', {
+    params,
+    signal: options?.signal
+  })
   return data
 }
 

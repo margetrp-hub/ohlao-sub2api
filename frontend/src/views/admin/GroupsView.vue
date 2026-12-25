@@ -5589,13 +5589,7 @@ const loadGroups = async () => {
   const { signal } = currentController;
   const params = buildGroupsListParams();
   const scope = JSON.stringify([pagination.page, pagination.page_size, params]);
-  if (groupsScope !== scope && !hydrateGroupsFromSnapshot(scope)) {
-    groups.value = [];
-    pagination.total = 0;
-    pagination.pages = 0;
-    groupsReady.value = false;
-    groupsScope = scope;
-  }
+  const isNewScope = groupsScope !== scope && !hydrateGroupsFromSnapshot(scope);
   loading.value = true;
   groupsError.value = false;
   try {
@@ -5610,6 +5604,7 @@ const loadGroups = async () => {
     pagination.total = response.total;
     pagination.pages = response.pages;
     groupsReady.value = true;
+    groupsScope = scope;
     writeSessionSnapshot("admin:groups:list", {
       items: response.items,
       total: response.total,
@@ -5628,6 +5623,12 @@ const loadGroups = async () => {
       error?.code === "ERR_CANCELED"
     ) {
       return;
+    }
+    if (isNewScope) {
+      groups.value = [];
+      pagination.total = 0;
+      pagination.pages = 0;
+      groupsReady.value = false;
     }
     groupsError.value = true;
   } finally {

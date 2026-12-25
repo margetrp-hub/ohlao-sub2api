@@ -147,6 +147,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
+import { resolveCanonicalOrigin } from '@/ui/pearl/brand'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
@@ -305,8 +306,7 @@ async function copyFile(index: number) {
   if (file && await copyToClipboard(file.content) && context === contextVersion && method === client.value) copiedFile.value = index
 }
 async function copyAgentPrompt() {
-  const rawOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://ohlaoai.com'
-  const origin = rawOrigin.replace(/^https?:\/\/(?:www\.)?ohlao\.cfd$/i, 'https://ohlaoai.com')
+  const origin = resolveCanonicalOrigin()
   const siteName = (appStore.siteName || 'OHLAO AI').trim()
   const promptUrl = `${origin}/agent-setup/prompt.md`
   const text = isZh.value

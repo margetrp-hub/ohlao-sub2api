@@ -182,7 +182,7 @@ import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { listMyBonusLedger, listMyBonusWallets, type SubsiteBonusLedgerItem, type SubsiteBonusWalletView } from '@/api/subsiteAdmin'
 import { UiDitherCanvas, UiGlowBorder } from '@ai-design-system/ui/effects'
-import { pearlPalette } from '@/ui/pearl/appearance'
+import { PALETTE_DITHER_COLOR, pearlPalette } from '@/ui/pearl/appearance'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import type { UserDashboardStats } from '@/api/usage'
 import type { GroupPlatform, PlatformQuotaItem, UsageLog } from '@/types'
@@ -194,16 +194,6 @@ const authStore = useAuthStore()
 const appStore = useAppStore()
 const subscriptions = useSubscriptionStore()
 const canRenderCanvas = typeof navigator === 'undefined' || !/jsdom/i.test(navigator.userAgent || '')
-const PALETTE_DITHER_COLOR: Record<string, string> = {
-  'black-gold': '#d6b879',
-  'liquid-glass': '#38bdf8',
-  'wasteland-industrial': '#f59e0b',
-  'neutral-black': '#71717a',
-  vermilion: '#b83828',
-  mineral: '#355a66',
-  cobalt: '#355ae8',
-  iris: '#675bb2',
-}
 const ditherColor = computed(() => PALETTE_DITHER_COLOR[pearlPalette.value] ?? '#38bdf8')
 const user = computed(() => authStore.user)
 const headline = computed(() => {

@@ -29,8 +29,11 @@ const SELECTED_SEGMENT = ':scope > :is([aria-pressed="true"], [aria-selected="tr
 export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
   let observer: MutationObserver | null = null
   const attachedSegments = new Map<HTMLElement, () => void>()
-  const NOISE_ANCESTOR_SELECTOR = 'svg, tbody, code, pre, .ui-rolling-num'
+  const NOISE_ANCESTOR_SELECTOR = 'svg, tbody, code, pre, .ui-rolling-num, .pearl-table-body, .pearl-select-panel, .pearl-usage-table, .pearl-mobile-rows, .pearl-popover, .pearl-usage-popover'
   let stopSpotlight = () => {}
+  let scanFrame = 0
+  let pendingRemovalCheck = false
+  const pendingAddedNodes = new Set<HTMLElement>()
 
   const bindSegment = (el: HTMLElement) => {
     if (attachedSegments.has(el) || el.hasAttribute('data-state')) return
@@ -79,21 +82,17 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
     })
   }
 
-  const scanSegments = (records?: MutationRecord[]) => {
+  const flushPendingScans = () => {
+    scanFrame = 0
     const root = shellRef.value
-    if (!root) return
-    if (!records) {
-      root.querySelectorAll<HTMLElement>(SEGMENT_SELECTOR).forEach(bindSegment)
+    if (!root) {
+      pendingAddedNodes.clear()
+      pendingRemovalCheck = false
       return
     }
-    let hasRemovedNodes = false
-    for (const record of records) {
-      if (record.removedNodes.length > 0) hasRemovedNodes = true
-      if (record.addedNodes.length === 0) continue
-      const target = record.target as Element | null
-      if (target?.closest?.(NOISE_ANCESTOR_SELECTOR)) continue
-      for (const node of record.addedNodes) {
-        if (!(node instanceof HTMLElement)) continue
+    if (pendingAddedNodes.size > 0) {
+      for (const node of pendingAddedNodes) {
+        if (!node.isConnected) continue
         if (node.matches(SEGMENT_SELECTOR)) {
           bindSegment(node)
           continue
@@ -102,14 +101,44 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
         if (node.closest(NOISE_ANCESTOR_SELECTOR)) continue
         node.querySelectorAll<HTMLElement>(SEGMENT_SELECTOR).forEach(bindSegment)
       }
+      pendingAddedNodes.clear()
     }
-    if (hasRemovedNodes && attachedSegments.size > 0) {
-      for (const [el, stop] of attachedSegments.entries()) {
-        if (!root.contains(el)) {
-          stop()
-          attachedSegments.delete(el)
+    if (pendingRemovalCheck) {
+      pendingRemovalCheck = false
+      if (attachedSegments.size > 0) {
+        for (const [el, stop] of attachedSegments.entries()) {
+          if (!root.contains(el)) {
+            stop()
+            attachedSegments.delete(el)
+          }
         }
       }
+    }
+  }
+
+  const scanSegments = (records?: MutationRecord[]) => {
+    const root = shellRef.value
+    if (!root) return
+    if (!records) {
+      root.querySelectorAll<HTMLElement>(SEGMENT_SELECTOR).forEach(bindSegment)
+      return
+    }
+    for (const record of records) {
+      if (record.removedNodes.length > 0) pendingRemovalCheck = true
+      if (record.addedNodes.length === 0) continue
+      const target = record.target as Element | null
+      if (target?.closest?.(NOISE_ANCESTOR_SELECTOR)) continue
+      for (const node of record.addedNodes) {
+        if (!(node instanceof HTMLElement)) continue
+        if (node.closest(NOISE_ANCESTOR_SELECTOR)) continue
+        pendingAddedNodes.add(node)
+      }
+    }
+    if (pendingAddedNodes.size === 0 && !pendingRemovalCheck) return
+    if (typeof requestAnimationFrame === 'function') {
+      if (!scanFrame) scanFrame = requestAnimationFrame(flushPendingScans)
+    } else {
+      flushPendingScans()
     }
   }
 
@@ -125,6 +154,12 @@ export function usePearlCraftEffects(shellRef: Ref<HTMLElement | null>) {
   })
 
   onBeforeUnmount(() => {
+    if (scanFrame) {
+      cancelAnimationFrame(scanFrame)
+      scanFrame = 0
+    }
+    pendingAddedNodes.clear()
+    pendingRemovalCheck = false
     observer?.disconnect()
     observer = null
     for (const stop of attachedSegments.values()) stop()
