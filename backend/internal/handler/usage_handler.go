@@ -105,7 +105,10 @@ func (c *userUsageResponseCache) getOrLoad(key string, load func() (any, error))
 	if err != nil {
 		return nil, false, err
 	}
-	r := resAny.(sfRes)
+	r, ok := resAny.(sfRes)
+	if !ok {
+		return nil, false, nil
+	}
 	return r.payload, r.hit, nil
 }
 
