@@ -298,8 +298,8 @@ export function resolvePearlGlassVariant(value?: string | null): PearlGlassVaria
 
 export function resolvePearlTransparency(value?: unknown): number {
   const n = Number(value)
-  if (!Number.isFinite(n)) return 56
-  return Math.max(20, Math.min(85, Math.round(n)))
+  if (!Number.isFinite(n)) return 86
+  return Math.max(0, Math.min(100, Math.round(n)))
 }
 
 export function resolvePearlDecoration(value?: string | null): PearlDecoration {
@@ -652,7 +652,7 @@ export function resetPearlAppearance() {
   save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   save('ohlao:pearl:density', 'comfortable')
   save('ohlao:pearl:glass-variant', 'clear')
-  save('ohlao:pearl:transparency', '56')
+  save('ohlao:pearl:transparency', '86')
   save('ohlao:pearl:decoration', defaultDecoration)
   save('ohlao:pearl:font', 'geist')
   setPearlFontSize(100)
@@ -743,7 +743,7 @@ export function initializePearlAppearance() {
   save(DEFAULT_THEME_REV_KEY, SITE_DEFAULT_THEME_REV)
   pearlDensity.value = resolvePearlDensity(read('ohlao:pearl:density'))
   pearlGlassVariant.value = resolvePearlGlassVariant(read('ohlao:pearl:glass-variant'))
-  pearlTransparency.value = resolvePearlTransparency(read('ohlao:pearl:transparency') ?? 56)
+  pearlTransparency.value = resolvePearlTransparency(read('ohlao:pearl:transparency') ?? 86)
   pearlFont.value = resolvePearlFont(read('ohlao:pearl:font'))
   setPearlFontSize(Number(read('ohlao:pearl:font-size') || 100))
   if (hasExplicitThemeOverride() && (savedTheme === 'light' || savedTheme === 'dark')) {
