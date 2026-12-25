@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ArrowUpRight, RefreshCw } from '@lucide/vue'
+import { ChevronDown, ArrowUpRight, RefreshCw, Sun, CloudSun, Cloud, CloudLightning, Sparkles } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
 import { usePublicTelemetryHealth } from '@/composables/usePublicTelemetryHealth'
 import type { PublicTelemetryProviderRadar } from '@/api/publicTelemetry'
@@ -49,18 +49,18 @@ const overallCode = computed<'sunny' | 'breeze' | 'cloudy' | 'storm' | 'calm'>((
   return 'calm'
 })
 
-function weatherEmoji(code: string): string {
+function weatherIcon(code: string): Component {
   switch (code) {
     case 'sunny':
-      return '☀️'
+      return Sun
     case 'breeze':
-      return '🌤️'
+      return CloudSun
     case 'cloudy':
-      return '⛅'
+      return Cloud
     case 'storm':
-      return '⛈️'
+      return CloudLightning
     default:
-      return '✨'
+      return Sparkles
   }
 }
 
@@ -187,11 +187,10 @@ function barPercent(rate: number | null): string {
 }
 
 const slides = computed(() => {
-  const base: Array<{ key: string; code: string; emoji: string; label: string; rate: number | null }> = [
+  const base: Array<{ key: string; code: string; label: string; rate: number | null }> = [
     {
       key: 'overall',
       code: overallCode.value,
-      emoji: weatherEmoji(overallCode.value),
       label: isZh.value ? `AI天气·${weatherLabel(overallCode.value)}` : `AI · ${weatherLabel(overallCode.value)}`,
       rate: aggregateRate.value,
     },
@@ -201,7 +200,6 @@ const slides = computed(() => {
     base.push({
       key: p.provider,
       code: p.weather_code,
-      emoji: weatherEmoji(p.weather_code),
       label: shortProviderName(p),
       rate: Number(p.local_success_rate.toFixed(1)),
     })
@@ -332,7 +330,9 @@ onBeforeUnmount(() => {
       @click.stop="toggleOpen"
     >
       <span :key="currentSlide.key" class="pearl-weather-slide">
-        <span class="pearl-weather-emoji" aria-hidden="true">{{ currentSlide.emoji }}</span>
+        <span class="pearl-weather-emoji" :class="`is-${currentSlide.code}`" aria-hidden="true">
+          <component :is="weatherIcon(currentSlide.code)" :size="13" />
+        </span>
         <span class="pearl-weather-label">{{ currentSlide.label }}</span>
         <span v-if="currentSlide.rate !== null" class="pearl-weather-rate">{{ currentSlide.rate }}%</span>
       </span>
@@ -353,7 +353,9 @@ onBeforeUnmount(() => {
           <header class="pearl-weather-pop-head">
             <div class="pearl-weather-head-top">
               <div class="pearl-weather-head-title">
-                <span class="pearl-weather-head-emoji" aria-hidden="true">{{ weatherEmoji(overallCode) }}</span>
+                <span class="pearl-weather-head-emoji" :class="`is-${overallCode}`" aria-hidden="true">
+                  <component :is="weatherIcon(overallCode)" :size="18" />
+                </span>
                 <div>
                   <div class="pearl-weather-head-row">
                     <strong>{{ isZh ? 'AI 实时天气' : 'Live AI Status' }}</strong>
@@ -528,9 +530,16 @@ onBeforeUnmount(() => {
 }
 
 .pearl-weather-emoji {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
+  color: var(--accent);
 }
+.pearl-weather-emoji.is-sunny { color: var(--warning, #d97706); }
+.pearl-weather-emoji.is-breeze { color: var(--success, #16a34a); }
+.pearl-weather-emoji.is-cloudy { color: var(--warning, #d97706); }
+.pearl-weather-emoji.is-storm { color: var(--danger, #dc2626); }
 
 .pearl-weather-label {
   font-weight: 560;
@@ -597,10 +606,17 @@ onBeforeUnmount(() => {
 }
 
 .pearl-weather-head-emoji {
-  font-size: 18px;
-  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
   flex: none;
+  color: var(--accent);
 }
+.pearl-weather-head-emoji.is-sunny { color: var(--warning, #d97706); }
+.pearl-weather-head-emoji.is-breeze { color: var(--success, #16a34a); }
+.pearl-weather-head-emoji.is-cloudy { color: var(--warning, #d97706); }
+.pearl-weather-head-emoji.is-storm { color: var(--danger, #dc2626); }
 
 .pearl-weather-head-row {
   display: flex;

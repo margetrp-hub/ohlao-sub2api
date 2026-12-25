@@ -3,8 +3,8 @@
 .pearl-checkout-tabs .ui-seg-btn{padding:8px 15px;font-size:13px}
 .pearl-checkout-tabs .pearl-checkout-tab-external{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:8px 14px;border-radius:7px;color:var(--muted);font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap;transition:background-color 220ms var(--ui-ease-out-soft),color 220ms var(--ui-ease-out-soft)}
 .pearl-checkout-tabs .pearl-checkout-tab-external:hover{color:var(--text);background:color-mix(in srgb,var(--surface) 60%,transparent)}
-.pearl-checkout-tab-external-arrow{opacity:.65;flex:none;margin-left:-2px}
-.pearl-checkout-tab-external:hover .pearl-checkout-tab-external-arrow{opacity:1}
+.pearl-checkout-tab-external-arrow{color:color-mix(in srgb,currentColor 65%,transparent);flex:none;margin-left:-2px}
+.pearl-checkout-tab-external:hover .pearl-checkout-tab-external-arrow{color:currentColor}
 .pearl-checkout-account{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;border:1px solid var(--wallet-border,var(--border));border-radius:var(--radius-panel,14px);background:var(--wallet-surface,var(--surface-soft));color:var(--wallet-text,var(--text));box-shadow:var(--panel-shadow)}
 .pearl-checkout-account-label{display:flex;align-items:center;gap:12px;min-width:0}.pearl-checkout-account-label>div{min-width:0}.pearl-checkout-account-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid var(--wallet-border,var(--border));border-radius:11px;background:color-mix(in srgb,var(--wallet-text,var(--text)) 12%,transparent);color:var(--wallet-text,var(--text))}
 .pearl-checkout-account p,.pearl-checkout-balance>span{display:block;font-size:12px;color:var(--wallet-muted,var(--muted));margin:0 0 3px}.pearl-checkout-account-label strong{font-size:14px;font-weight:500;overflow-wrap:anywhere}.pearl-checkout-balance{min-width:0;text-align:right}.pearl-checkout-balance strong{font-size:26px;font-weight:480;letter-spacing:-.04em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

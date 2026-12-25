@@ -4,6 +4,7 @@ import { defineComponent, h, onMounted, onUnmounted, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import PearlRouteOutlet from '../PearlRouteOutlet.vue'
 import AppLayout from '../AppLayout.vue'
+import { resetPearlAppearance, setPearlPalette } from '@/ui/pearl/appearance'
 
 const auth = reactive({ isAuthenticated: true, isAdmin: true, isSimpleMode: false, user: { id: 1, role: 'admin', balance: 100 } })
 const app = reactive({ sidebarCollapsed: false })
@@ -30,6 +31,7 @@ let wrapper: VueWrapper | undefined
 beforeEach(() => {
   Object.assign(auth, { isAuthenticated: true, isAdmin: true, user: { id: 1, role: 'admin', balance: 100 } })
   Object.assign(mounts, { page: 0, disposed: 0, sidebar: 0, header: 0 })
+  resetPearlAppearance()
   vi.clearAllMocks()
 })
 afterEach(() => { wrapper?.unmount(); wrapper = undefined })
@@ -39,7 +41,13 @@ async function start(path = '/a') {
     { path: '/a', component: businessPage('a'), meta: { requiresAuth: true } },
     { path: '/b', component: businessPage('b'), meta: { requiresAuth: true } },
     { path: '/dashboard', component: businessPage('dashboard'), meta: { requiresAuth: true } },
+    { path: '/keys', component: businessPage('keys'), meta: { requiresAuth: true } },
+    { path: '/usage', component: businessPage('usage'), meta: { requiresAuth: true } },
+    { path: '/admin/dashboard', component: businessPage('admin-dashboard'), meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/admin/ops', name: 'AdminOps', component: businessPage('ops'), meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/admin/accounts', component: businessPage('admin-accounts'), meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/admin/users', component: businessPage('admin-users'), meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/activities/game', name: 'Game', component: businessPage('game'), meta: { requiresAuth: true } },
     { path: '/login', component: { template: '<main>login</main>' }, meta: { requiresAuth: false } },
     { path: '/docs', component: { template: '<main>docs</main>' }, meta: { requiresAuth: false } },
     { path: '/mcp-authorize', name: 'MCPOAuthAuthorize', component: { template: '<main>authorize</main>' }, meta: { requiresAuth: true } },
@@ -168,5 +176,57 @@ describe('persistent workspace ownership', () => {
     } finally {
       warnSpy.mockRestore()
     }
+  })
+
+  it('renders theme-adaptive kinetic mobile UiBottomNav by role, opens mobile drawer on More, and hides in fullscreen or game mode', async () => {
+    const router = await start('/admin/dashboard')
+    const nav = () => wrapper!.get('.pearl-mobile-dock .ui-bottom-nav')
+    expect(nav().attributes('data-kinetic')).toBe('true')
+    expect(nav().findAll('.ui-bottom-nav-item').map(b => b.text())).toEqual(['仪表盘', '运维', '账号', '用户', '更多'])
+
+    setPearlPalette('liquid-glass'); await flushPromises()
+    expect(nav().attributes('data-variant')).toBe('frosted-lens')
+    setPearlPalette('black-gold'); await flushPromises()
+    expect(nav().attributes('data-variant')).toBe('spotlight')
+    setPearlPalette('obsidian'); await flushPromises()
+    expect(nav().attributes('data-variant')).toBe('notch-island')
+    setPearlPalette('vermilion'); await flushPromises()
+    expect(nav().attributes('data-variant')).toBe('drawer-bookmark')
+    setPearlPalette('bento'); await flushPromises()
+    expect(nav().attributes('data-variant')).toBe('expand-pill')
+    setPearlPalette('wasteland-industrial'); await flushPromises()
+    expect(nav().attributes('data-variant')).toBe('elastic-line')
+
+    // Clicking a route tab navigates; clicking More safely triggers optional setMobileOpen without navigating away
+    await nav().findAll('.ui-bottom-nav-item')[1].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/admin/ops')
+
+    // Safe even when setMobileOpen is absent on mocked app store
+    await nav().findAll('.ui-bottom-nav-item')[4].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/admin/ops')
+
+    const setMobileOpen = vi.fn()
+    ;(app as Record<string, unknown>).setMobileOpen = setMobileOpen
+    try {
+      await nav().findAll('.ui-bottom-nav-item')[4].trigger('click')
+      await flushPromises()
+      expect(setMobileOpen).toHaveBeenCalledWith(true)
+      expect(router.currentRoute.value.path).toBe('/admin/ops')
+    } finally {
+      delete (app as Record<string, unknown>).setMobileOpen
+    }
+
+    // Hidden in fullscreen and game surface modes
+    await router.replace('/admin/ops?fullscreen=1'); await flushPromises()
+    expect(wrapper!.find('.pearl-mobile-dock').exists()).toBe(false)
+    await router.push('/activities/game'); await flushPromises()
+    expect(wrapper!.find('.pearl-mobile-dock').exists()).toBe(false)
+
+    // Switches to user navigation set for non-admin role
+    auth.isAdmin = false; auth.user.role = 'user'
+    await router.push('/dashboard'); await flushPromises()
+    expect(nav().findAll('.ui-bottom-nav-item').map(b => b.text())).toEqual(['工作台', '密钥', '用量', '广场', '更多'])
   })
 })

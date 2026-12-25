@@ -115,9 +115,9 @@ onBeforeUnmount(() => {
 .pearl-auth-platforms-window:hover .pearl-auth-platforms-track{animation-play-state:paused}
 .pearl-auth-platforms-group{display:flex;flex:none;gap:14px;margin:0;padding:0 14px 0 0;list-style:none}
 .pearl-auth-platform-card{position:relative;display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:196px;min-height:74px;padding:13px 18px 13px 14px;border:1px solid #ffffff28;border-radius:10px;background:linear-gradient(135deg,color-mix(in srgb,var(--card-glow,#d6b879) 14%,#101c28b8),#0c151ec4);box-shadow:inset 0 1px 0 #ffffff24,0 10px 24px -14px #00000099;backdrop-filter:blur(10px);transition:border-color .2s ease,box-shadow .22s ease;overflow:hidden}
-.pearl-auth-platform-card::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--card-glow,#d6b879),transparent);opacity:.55;transition:opacity .2s ease}
+.pearl-auth-platform-card::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--card-glow,#d6b879) 55%,transparent),transparent);transition:background .2s ease}
 .pearl-auth-platform-card:hover{border-color:color-mix(in srgb,var(--card-glow,#d6b879) 70%,#fff);box-shadow:inset 0 1px 0 #ffffff38,0 14px 30px -12px color-mix(in srgb,var(--card-glow,#d6b879) 35%,#000)}
-.pearl-auth-platform-card:hover::before{opacity:1}
+.pearl-auth-platform-card:hover::before{background:linear-gradient(90deg,transparent,var(--card-glow,#d6b879),transparent)}
 .pearl-auth-platform-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:8px;background:color-mix(in srgb,var(--card-glow,#d6b879) 18%,#ffffff12);border:1px solid color-mix(in srgb,var(--card-glow,#d6b879) 42%,transparent);color:#fff}
 .pearl-auth-platform-text{display:grid;gap:3px;min-width:0}
 .pearl-auth-platform-text strong{font-size:13.5px;font-weight:700;line-height:1.2;letter-spacing:.01em;white-space:nowrap}

@@ -472,11 +472,12 @@ async function logout() { await auth.logout(); await router.push('/login') }
 <style>
 .pearl-nav-caption-btn{cursor:pointer;background:transparent;border:0;text-align:left;transition:color .2s ease,background-color .2s ease}
 .pearl-nav-caption-btn:hover{color:var(--text);background:color-mix(in srgb,var(--surface) 64%,transparent)}
-.pearl-nav-section-chevron{flex:none;opacity:.65;transition:transform .24s var(--craft-spring,cubic-bezier(.22,1.24,.36,1)),opacity .2s ease}
+.pearl-nav-section-chevron{flex:none;color:color-mix(in srgb,currentColor 68%,transparent);transition:transform .24s var(--craft-spring,cubic-bezier(.22,1.24,.36,1)),color .2s ease}
+.pearl-nav-caption-btn:hover .pearl-nav-section-chevron{color:currentColor}
 .pearl-nav-section-chevron.is-collapsed{transform:rotate(-90deg)}
 .pearl-nav-group-trigger[data-active='true']{color:var(--accent);font-weight:560}
-.pearl-nav-group-chevron{margin-left:auto;opacity:.65;transition:transform .26s var(--craft-spring,cubic-bezier(.22,1.24,.36,1)),opacity .2s ease}
-.pearl-nav-group-trigger:hover .pearl-nav-group-chevron,.pearl-nav-group-trigger[data-state='open'] .pearl-nav-group-chevron{opacity:.95}
+.pearl-nav-group-chevron{margin-left:auto;color:color-mix(in srgb,currentColor 68%,transparent);transition:transform .26s var(--craft-spring,cubic-bezier(.22,1.24,.36,1)),color .2s ease}
+.pearl-nav-group-trigger:hover .pearl-nav-group-chevron,.pearl-nav-group-trigger[data-state='open'] .pearl-nav-group-chevron{color:currentColor}
 .pearl-nav-group-trigger[data-state='open'] .pearl-nav-group-chevron{transform:rotate(180deg)}
 .pearl-nav-children{display:grid;grid-template-rows:0fr;margin:2px 0 4px 17px;padding-left:10px;border-left:1.5px solid color-mix(in srgb,var(--border) 82%,transparent);transition:grid-template-rows .26s var(--craft-spring-soft,cubic-bezier(.22,1.12,.36,1)),opacity .22s ease;opacity:0}
 html[data-ui-theme='pearl'] .pearl-nav-children{transition-property:grid-template-rows,opacity!important}

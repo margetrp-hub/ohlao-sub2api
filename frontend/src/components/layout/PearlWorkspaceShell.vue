@@ -15,6 +15,19 @@
         <span>D 工作台 · K 密钥 · U 用量 · M 广场 · P 充值 · O 订单</span>
       </div>
     </Transition>
+    <div
+      v-if="showMobileBottomNav"
+      class="pearl-mobile-dock"
+      @click="handleMobileDockClick"
+    >
+      <UiBottomNav
+        :model-value="mobileNavActiveId"
+        :items="mobileNavItems"
+        :variant="mobileNavVariant"
+        label="移动端快捷导航"
+        @update:model-value="handleMobileNavSelect"
+      />
+    </div>
   </div>
 </template>
 <script setup lang="ts">
@@ -32,6 +45,8 @@ import AppSidebar from './AppSidebar.vue'
 import PearlHeader from '@/ui/pearl/components/PearlHeader.vue'
 import PearlOfflineBanner from '@/ui/pearl/components/feedback/PearlOfflineBanner.vue'
 import { observeScrollPause } from '@ai-design-system/effects'
+import { UiBottomNav, type BottomNavItem, type BottomNavVariant } from '@ai-design-system/ui/core'
+import { pearlDesign, pearlPalette } from '@/ui/pearl/appearance'
 import { usePearlCraftEffects } from '@/ui/pearl/composables/usePearlCraftEffects'
 import { createWorkspaceHeaderController, workspaceHeaderKey } from '@/ui/pearl/workspaceHeader'
 import { workspaceShellKey } from './workspaceShell'
@@ -53,6 +68,87 @@ const surfaceMode = computed(() =>
   route.name === 'Game' ? 'game' : route.name === 'CreativeStudio' ? 'studio' : undefined
 )
 const authStore = useAuthStore()
+const MOBILE_NAV_MORE_ID = '__more__'
+const ADMIN_MOBILE_NAV_ITEMS: ReadonlyArray<BottomNavItem> = [
+  { id: '/admin/dashboard', label: '仪表盘', icon: 'grid' },
+  { id: '/admin/ops', label: '运维', icon: 'activity' },
+  { id: '/admin/accounts', label: '账号', icon: 'layers' },
+  { id: '/admin/users', label: '用户', icon: 'users' },
+  { id: MOBILE_NAV_MORE_ID, label: '更多', icon: 'settings' },
+]
+const USER_MOBILE_NAV_ITEMS: ReadonlyArray<BottomNavItem> = [
+  { id: '/dashboard', label: '工作台', icon: 'home' },
+  { id: '/keys', label: '密钥', icon: 'key' },
+  { id: '/usage', label: '用量', icon: 'chart' },
+  { id: '/model-plaza', label: '广场', icon: 'sparkles' },
+  { id: MOBILE_NAV_MORE_ID, label: '更多', icon: 'grid' },
+]
+const showMobileBottomNav = computed(() => !fullscreen.value && surfaceMode.value !== 'game')
+const mobileNavItems = computed<ReadonlyArray<BottomNavItem>>(() =>
+  authStore.isAdmin ? ADMIN_MOBILE_NAV_ITEMS : USER_MOBILE_NAV_ITEMS
+)
+const mobileNavVariant = computed<BottomNavVariant>(() => {
+  const palette = String(pearlPalette.value || '')
+  switch (palette) {
+    case 'liquid-glass':
+    case 'ios':
+    case 'glacier':
+      return 'frosted-lens'
+    case 'black-gold':
+      return 'spotlight'
+    case 'obsidian':
+    case 'obsidian-aurora':
+      return 'notch-island'
+    case 'vermilion':
+    case 'warm-paper':
+    case 'soft-gallery':
+    case 'mineral':
+    case 'iris':
+      return pearlDesign.value === 'base' ? 'elastic-line' : 'drawer-bookmark'
+    case 'bento':
+    case 'bento-soft':
+    case 'google':
+    case 'jade':
+    case 'dream-pink':
+    case 'powder-blue':
+      return 'expand-pill'
+    default:
+      return 'elastic-line'
+  }
+})
+const mobileNavActiveId = computed<string>(() => {
+  if (appStore.mobileOpen) return MOBILE_NAV_MORE_ID
+  const path = route.path
+  const matched = mobileNavItems.value.find(
+    (item) => item.id !== MOBILE_NAV_MORE_ID && (path === item.id || path.startsWith(`${item.id}/`))
+  )
+  return matched?.id ?? MOBILE_NAV_MORE_ID
+})
+let mobileMoreHandled = false
+function openMobileDrawer() {
+  appStore.setMobileOpen?.(true)
+}
+function handleMobileNavSelect(nextId: string) {
+  if (!nextId) return
+  if (nextId === MOBILE_NAV_MORE_ID) {
+    mobileMoreHandled = true
+    queueMicrotask(() => {
+      mobileMoreHandled = false
+    })
+    openMobileDrawer()
+    return
+  }
+  if (nextId !== route.path) {
+    void router.push(nextId)
+  }
+}
+function handleMobileDockClick(event: MouseEvent) {
+  if (mobileMoreHandled || mobileNavActiveId.value !== MOBILE_NAV_MORE_ID) return
+  const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('.ui-bottom-nav-item')
+  if (button?.getAttribute('aria-current') === 'page') {
+    openMobileDrawer()
+  }
+}
 useUiTheme()
 usePearlCraftEffects(shellRef)
 const pageFamily = computed(() => pageFamilyFor(String(route.name || '')))
@@ -147,4 +243,31 @@ defineExpose({ replayTour })
 .pearl-chord-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
 .pearl-chord-enter-from,
 .pearl-chord-leave-to { opacity: 0; transform: translateY(6px); }
+.pearl-mobile-dock {
+  display: none;
+}
+@media (max-width: 767px) {
+  .pearl-mobile-dock {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: var(--ui-z-header, 60);
+    display: flex;
+    justify-content: center;
+    padding: 0 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    pointer-events: none;
+    overflow: visible;
+  }
+  .pearl-mobile-dock > .ui-bottom-nav {
+    width: min(100%, 440px);
+    margin-top: 0;
+    pointer-events: auto;
+  }
+  .pearl-shell:not(.pearl-shell-fullscreen):not([data-pearl-surface='game']) > .pearl-content > .pearl-main {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .pearl-chord-pill {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
 </style>
