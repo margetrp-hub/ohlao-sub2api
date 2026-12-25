@@ -18,6 +18,17 @@
 	email {$SUBSITE_ACME_EMAIL:ops@example.com}
 	admin 127.0.0.1:2019
 
+	log default {
+		output stderr
+		format filter {
+			fields {
+				request>headers>X-Subsite-Edge-Secret replace REDACTED
+				request>headers>Authorization replace REDACTED
+			}
+			wrap json
+		}
+	}
+
 	http_port 10080
 	https_port 10443
 
@@ -124,7 +135,13 @@ https://:10443 {
 			roll_keep 10
 			roll_keep_for 720h
 		}
-		format json
+		format filter {
+			fields {
+				request>headers>X-Subsite-Edge-Secret replace REDACTED
+				request>headers>Authorization replace REDACTED
+			}
+			wrap json
+		}
 		level INFO
 	}
 }
