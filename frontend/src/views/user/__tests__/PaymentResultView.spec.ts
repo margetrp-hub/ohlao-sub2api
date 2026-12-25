@@ -13,6 +13,8 @@ const verifyOrder = vi.hoisted(() => vi.fn())
 const verifyOrderPublic = vi.hoisted(() => vi.fn())
 const resolveOrderPublicByResumeToken = vi.hoisted(() => vi.fn())
 const refreshUser = vi.hoisted(() => vi.fn())
+const fetchActiveSubscriptions = vi.hoisted(() => vi.fn())
+const session = vi.hoisted(() => ({ authenticated: true }))
 
 vi.mock('vue-router', async () => {
   const actual = await vi.importActual<typeof import('vue-router')>('vue-router')
@@ -42,7 +44,12 @@ vi.mock('@/stores/payment', () => ({
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
     refreshUser,
+    isAuthenticated: session.authenticated,
   }),
+}))
+
+vi.mock('@/stores/subscriptions', () => ({
+  useSubscriptionStore: () => ({ fetchActiveSubscriptions }),
 }))
 
 vi.mock('@/api/payment', () => ({
@@ -102,6 +109,8 @@ describe('PaymentResultView', () => {
     resolveOrderPublicByResumeToken.mockReset()
     refreshUser.mockReset()
     refreshUser.mockResolvedValue({})
+    session.authenticated = true
+    fetchActiveSubscriptions.mockReset().mockResolvedValue([])
     window.localStorage.clear()
   })
 
@@ -643,5 +652,19 @@ describe('PaymentResultView', () => {
     await flushPromises()
     await w2.get('[data-testid="result-connect-now"]').trigger('click')
     expect(routerPush).toHaveBeenCalledWith('/keys?action=create')
+  })
+
+  it.each([true, false])('refreshes a fulfilled subscription only when logged in (%s)', async (authenticated) => {
+    session.authenticated = authenticated
+    routeState.query = { resume_token: 'subscription' }
+    resolveOrderPublicByResumeToken.mockResolvedValueOnce({
+      data: { ...orderFactory('COMPLETED'), order_type: 'subscription' },
+    })
+    const wrapper = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
+    await flushPromises()
+    expect(fetchActiveSubscriptions).toHaveBeenCalledTimes(authenticated ? 1 : 0)
+    if (authenticated) expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('payment.result.success')
   })
 })
