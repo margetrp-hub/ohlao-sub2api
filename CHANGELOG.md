@@ -2,6 +2,21 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.15] - 2026-12-25
+
+### 第二批上游 API-Key 与网关核心修复全量合入（35 项上游补丁）
+- **定价与计费精确性（`#9644`、`#9646`、`#8951`、`#9694`）**：
+  - 支持价格目录 `alias_of` 解析并在命中后沿目标模型应用计费策略；补齐 Gemini 离线价卡（`gemini-helium`、`gemini-4-neon`、`gemini-3.5-flash-lite`）与 Antigravity 命名路由映射（完整保留本仓 `gemini-4-hydrogen` 与 `-xhigh` 思考档位支持）。
+  - 修复 OpenAI 零图片响应误按生图计费问题（含主干多轮计费签名对齐 `a6a9252fb5`）；修复 Antigravity 流式累计 usage 丢失与终态 `message_delta` 同步问题。
+- **流式保活、断流自动换号与错误脱敏（`#9506`、`#9549`、`#9673`、`#9691`、`#9674`、`#9403`）**：
+  - Chat Completions / 组合池在首字节输出前发送 SSE 保活心跳后仍允许自动换号，上游首字节前读流中断自动切号并在耗尽时输出流内错误而非静默断流；OpenAI 兼容队列等待期主动发送 SSE 注释心跳防止代理/客户端超时断连。
+  - 区分 Responses 上游传输异常为 `upstream_error`；从首字耗时（TTFT）中排除上游 `ping` 保活事件；已提交的流中失败帧同步应用错误透传规则自定义文案，不再泄露上游路由细节与请求 ID；API Key Responses 探测对官方端点省略 Codex 身份头并保留级联中转身份。
+- **协议兼容、Claude/Gemini/OpenAI 稳定性与监控运维（`#9678`、`#9707`、`#9684`、`#9649`、`#9668`、`#9170`、`#9675`、`#9688`、`#9486`、`#9100`、`#9409`/`#9659`）**：
+  - 修复 Anthropic 请求体改写时 64 位大整数经 `float64` 精度丢失问题；`count_tokens` 透传上游 400 明细；转发 Chat/旧版 Responses 到 Claude 时剔除历史 reasoning 防止触发 `reasoning_extraction` 拒答，并将 Anthropic `refusal` 规范映射为 `incomplete`/`content_filter`。
+  - 修复 Gemini 工具 schema 清理后 `ARRAY` 缺 `items` 触发 400、Claude 5.6 默认采样参数误拒、裸 Gemini 4 XHIGH 路由到 `-xhigh`、OpenAI `usage_limit_reached` 无重置时间时立即换号且 429 兜底冷却不缩短既有长冷却、Anthropic/Bedrock/Gemini 代理抖动冷却缩短为 30s、OpenAI 手动强制探针失败释放冷却、渠道监控兼容 `/api/v3` 类版本后缀端点并将余额不足归类为 `quota_or_balance`、新建分组候选模型合并可调度账号模型及 `requestmodel` 元数据键大小写与引号文件名 `name*` 误判修复。
+- **支付精度与履约追单（`#9521`、`#9609`）**：
+  - 支付与分站部分退款的 1 分钱容差比较全面改用 `shopspring/decimal` 精确十进制，避免浮点边界误判及未履约订单计入对账恢复数；公开验单在 `RECHARGING` 履约期维持已支付状态，前端支付结果页在订阅订单履约完成后自动刷新有效订阅状态。
+
 ## [v0.2.32-OL.1.14] - 2026-12-25
 
 ### 后端断连续跑、价格缓存护栏、GPT-6.3 路由隔离与 OpenAI 探针防环

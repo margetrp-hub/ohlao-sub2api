@@ -870,7 +870,6 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 				effectiveTokenRate,
 				pricingAt,
 				tokens,
-				result.ImageCount,
 				serviceTier,
 				optionalStringValue(result.ReasoningEffort),
 				longContextBillingGate,
@@ -1006,6 +1005,10 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageTokenCostForResult(
 	longContextBillingGate *bool,
 	modelLongContextExempt bool,
 ) (*CostBreakdown, error) {
+	imageCount := 0
+	if result != nil {
+		imageCount = result.ImageCount
+	}
 	if result == nil || len(result.TurnUsages) == 0 {
 		return s.calculateOpenAIRecordUsageTokenCost(
 			ctx,
@@ -1014,6 +1017,7 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageTokenCostForResult(
 			multiplier,
 			pricingAt,
 			tokens,
+			imageCount,
 			serviceTier,
 			reasoningEffort,
 			longContextBillingGate,
@@ -1032,6 +1036,7 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageTokenCostForResult(
 			multiplier,
 			pricingAt,
 			turnTokens,
+			imageCount,
 			turnTier,
 			reasoningEffort,
 			longContextBillingGate,
@@ -1049,6 +1054,7 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageTokenCostForResult(
 				multiplier,
 				pricingAt,
 				bestTokens,
+				imageCount,
 				bestTier,
 				reasoningEffort,
 				longContextBillingGate,

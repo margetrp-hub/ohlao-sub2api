@@ -516,7 +516,7 @@ func (s *PaymentService) PrepareRefund(ctx context.Context, oid int64, amt float
 	alreadyRefunded := computeAlreadyRefunded(o, meta)
 	orderCurrency := PaymentOrderCurrency(o)
 	remaining := roundRefund2(math.Max(0, o.Amount-alreadyRefunded))
-	if remaining <= paymentAmountToleranceForCurrency(orderCurrency) {
+	if !paymentAmountExceedsByMoreThanTolerance(remaining, 0, orderCurrency) {
 		return nil, nil, infraerrors.BadRequest("REFUND_AMOUNT_EXCEEDED", "order has already been fully refunded")
 	}
 	if amt <= 0 {
@@ -1320,9 +1320,8 @@ func (s *PaymentService) markRefundOkTx(ctx context.Context, client *dbent.Clien
 		}
 	}
 	newTotalRefund := roundRefund2(p.AlreadyRefunded + p.RefundAmount)
-	tol := paymentAmountToleranceForCurrency(PaymentOrderCurrency(p.Order))
 	fs := OrderStatusRefunded
-	if newTotalRefund+tol < p.Order.Amount {
+	if paymentAmountExceedsByMoreThanTolerance(p.Order.Amount, newTotalRefund, PaymentOrderCurrency(p.Order)) {
 		fs = OrderStatusPartiallyRefunded
 	}
 	now := time.Now()
