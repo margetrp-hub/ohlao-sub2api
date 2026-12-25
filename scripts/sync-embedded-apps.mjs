@@ -49,7 +49,13 @@ function syncStudio(srcDir) {
     ],
     { encoding: 'utf8' },
   )
+  const excludedFiles = new Set([
+    // Standalone admin entry (admin.html) is not shipped inside embedded Sub2API Studio.
+    'src/studioAdmin.jsx',
+    'src/styles/studio.admin.css',
+  ])
   for (const rel of filesRaw.split(/\r?\n/).filter(Boolean)) {
+    if (excludedFiles.has(rel)) continue
     const dest = path.join(targetDir, rel)
     mkdirSync(path.dirname(dest), { recursive: true })
     copyFileSync(path.join(srcDir, rel), dest)
