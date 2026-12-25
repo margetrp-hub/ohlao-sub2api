@@ -14,6 +14,7 @@ const {
   listAccounts,
   listWithEtag,
   getById,
+  getBatchUsage,
   getBatchTodayStats,
   getUpstreamBillingProbeSettings,
   getAllProxies,
@@ -25,6 +26,7 @@ const {
   listAccounts: vi.fn(),
   listWithEtag: vi.fn(),
   getById: vi.fn(),
+  getBatchUsage: vi.fn(),
   getBatchTodayStats: vi.fn(),
   getUpstreamBillingProbeSettings: vi.fn(),
   getAllProxies: vi.fn(),
@@ -40,6 +42,7 @@ vi.mock('@/api/admin', () => ({
       list: listAccounts,
       getById,
       listWithEtag,
+      getBatchUsage,
       getBatchTodayStats,
       getUpstreamBillingProbeSettings,
       delete: vi.fn(),
@@ -178,6 +181,7 @@ describe('admin AccountsView lite account list', () => {
     listAccounts.mockReset().mockResolvedValue({ items: [listRow], total: 1, page: 1, page_size: 20, pages: 1 })
     listWithEtag.mockReset().mockResolvedValue({ notModified: true, etag: 'compact-etag', data: null })
     getById.mockReset().mockResolvedValue(fullAccount)
+    getBatchUsage.mockReset().mockResolvedValue({ usage: {}, errors: {} })
     getBatchTodayStats.mockReset().mockResolvedValue({ stats: {} })
     getUpstreamBillingProbeSettings.mockReset().mockResolvedValue({ enabled: true })
     getAllProxies.mockReset().mockResolvedValue([])
@@ -413,6 +417,76 @@ describe('admin AccountsView lite account list', () => {
       expect.objectContaining({ lite: '1' }),
       expect.objectContaining({ etag: null })
     )
+    wrapper.unmount()
+  })
+
+  it('refreshes OpenAI OAuth usage on auto-refresh without force and isolates forced batch calls', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
+      matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn()
+    }) as unknown as MediaQueryList)
+    localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+
+    const acc1 = {
+      ...listRow,
+      id: 42,
+      platform: 'openai',
+      type: 'oauth',
+      extra: { codex_usage_updated_at: '2026-12-24T00:00:00Z', codex_5h_used_percent: 10 }
+    }
+    const acc2 = {
+      ...listRow,
+      id: 43,
+      name: 'second row',
+      platform: 'openai',
+      type: 'oauth',
+      extra: { codex_usage_updated_at: '2026-12-24T00:00:00Z', codex_5h_used_percent: 20 }
+    }
+    listAccounts.mockResolvedValue({ items: [acc1, acc2], total: 2, page: 1, page_size: 20, pages: 1 })
+    getBatchUsage.mockResolvedValue({
+      usage: {
+        '42': { five_hour: { utilization: 10 }, seven_day: { utilization: 15 } },
+        '43': { five_hour: { utilization: 20 }, seven_day: { utilization: 25 } }
+      },
+      errors: {}
+    })
+
+    const wrapper = mountView(true, true)
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+    expect(getBatchUsage).toHaveBeenCalledTimes(1)
+    expect(getBatchUsage).toHaveBeenCalledWith([42, 43], false)
+
+    const nextAcc1 = {
+      ...acc1,
+      updated_at: '2026-12-24T00:05:00Z',
+      extra: { codex_usage_updated_at: '2026-12-24T00:05:00Z', codex_5h_used_percent: 35 }
+    }
+    getBatchUsage.mockResolvedValue({
+      usage: { '42': { five_hour: { utilization: 35 }, seven_day: { utilization: 40 } } },
+      errors: {}
+    })
+    listWithEtag.mockResolvedValue({ notModified: false, etag: 'v2', data: { items: [nextAcc1, acc2], total: 2, pages: 1 } })
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+    expect(getBatchUsage).toHaveBeenCalledTimes(2)
+    expect(getBatchUsage).toHaveBeenLastCalledWith([42], false)
+
+    getBatchUsage.mockClear()
+    const cells = wrapper.findAllComponents({ name: 'AccountUsageCell' })
+    const queueFn = cells[0].props('requestBatchedUsage') as (account: any, options?: { force?: boolean }) => void
+    const changedAcc1 = { ...nextAcc1, last_used_at: '2026-12-24T00:06:00Z' }
+    queueFn(changedAcc1)
+    queueFn(acc2, { force: true })
+    queueFn(acc2)
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+
+    expect(getBatchUsage).toHaveBeenCalledTimes(2)
+    expect(getBatchUsage).toHaveBeenCalledWith([42], false)
+    expect(getBatchUsage).toHaveBeenCalledWith([43], true)
     wrapper.unmount()
   })
 

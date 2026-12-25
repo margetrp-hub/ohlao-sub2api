@@ -183,7 +183,8 @@ export default {
       },
       customTimeRange: {
         startTime: '开始时间',
-        endTime: '结束时间'
+        endTime: '结束时间',
+        invalidRange: '开始时间需早于结束时间'
       },
       fullscreen: {
         enter: '进入全屏'
@@ -803,6 +804,7 @@ export default {
         reconnectIn: '重连 {seconds}s'
       },
       queryMode: {
+        label: '查询模式',
         auto: 'Auto（自动）',
         raw: 'Raw（不聚合）',
         preagg: 'Preagg（聚合）'

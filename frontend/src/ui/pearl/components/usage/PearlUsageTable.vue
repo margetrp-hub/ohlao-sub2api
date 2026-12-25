@@ -196,7 +196,7 @@
                   <span v-if="(row.cache_creation_12h_tokens ?? 0) > 0" class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-orange-100 text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">12h</span>
                   <span v-if="row.cache_ttl_overridden" :title="t('usage.cacheTtlOverriddenHint')" class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30 cursor-help">R</span>
                 </div>
-                <span class="usage-token-cache-rate">缓存率 <b>{{ formatCacheHitRate(row.input_tokens, row.cache_creation_tokens, row.cache_read_tokens) }}</b></span>
+                <span class="usage-token-cache-rate">{{ t('usage.cacheRate') }} <b>{{ formatCacheHitRate(row.input_tokens, row.cache_creation_tokens, row.cache_read_tokens) }}</b></span>
               </div>
               <div v-if="hasImageInputTokens(row)" class="flex items-center gap-2">
                 <div class="inline-flex items-center gap-1">
@@ -275,7 +275,7 @@
             <div v-if="row && row.cache_ttl_overridden" class="flex items-center justify-between gap-4">
               <span class="text-gray-400 flex items-center gap-1.5">
                 {{ t('usage.cacheTtlOverriddenLabel') }}
-                <span class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-500/20 text-rose-400 ring-1 ring-inset ring-rose-500/30">R-{{ row.cache_creation_1h_tokens > 0 ? '5m' : '1H' }}</span>
+                <span class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-500/20 text-rose-400 ring-1 ring-inset ring-rose-500/30">R-{{ row.cache_creation_1h_tokens > 0 ? '1H' : '5m' }}</span>
               </span>
               <span class="font-medium text-rose-400">{{ row.cache_creation_1h_tokens > 0 ? t('usage.cacheTtlOverridden1h') : t('usage.cacheTtlOverridden5m') }}</span>
             </div>
@@ -285,8 +285,8 @@
             </div>
           </div>
           <div class="usage-token-cache-detail border-t border-gray-700 pt-1.5">
-            <div class="flex items-center justify-between gap-4"><span class="text-gray-400">缓存率</span><strong>{{ formatCacheHitRate(row.input_tokens, row.cache_creation_tokens, row.cache_read_tokens) }}</strong></div>
-            <p>{{ cacheHitRateFormula }}</p>
+            <div class="flex items-center justify-between gap-4"><span class="text-gray-400">{{ t('usage.cacheRate') }}</span><strong>{{ formatCacheHitRate(row.input_tokens, row.cache_creation_tokens, row.cache_read_tokens) }}</strong></div>
+            <p>{{ t('usage.cacheHitRateFormula') }}</p>
             <p>{{ cacheHitRateCalculation(row.input_tokens, row.cache_creation_tokens, row.cache_read_tokens) }}</p>
           </div>
           <div class="flex items-center justify-between gap-6 border-t border-gray-700 pt-1.5">
@@ -321,7 +321,7 @@
               <span class="text-ui-faint">{{ t('usage.outputTps') }}</span>
               <span data-testid="output-tps" class="font-medium tabular-nums text-ui-text-default">{{ formatUsageOutputRate(row) }}</span>
             </div>
-            <UsageMetricPopover :title="t('usage.latencyDuration') + ' / ' + t('usage.outputTps')" :label="'查看响应表现详情 · ' + row.model">
+            <UsageMetricPopover :title="t('usage.latencyDuration') + ' / ' + t('usage.outputTps')" :label="t('usage.latencyDetails') + ' · ' + row.model">
               <dl><div v-if="hasFirstTokenMetric(row)"><dt>{{ t('usage.latencyFirstToken') }}</dt><dd>{{ exactDuration(row.first_token_ms) }}</dd></div><div><dt>{{ t('usage.latencyDuration') }}</dt><dd>{{ exactDuration(row.duration_ms) }}</dd></div><div><dt>{{ t('admin.usage.outputTokens') }}</dt><dd>{{ row.output_tokens?.toLocaleString() ?? '—' }} Token</dd></div><div><dt>{{ t('usage.outputTps') }}</dt><dd>{{ formatUsageOutputRate(row) }}</dd></div></dl>
             </UsageMetricPopover>
           </div>
@@ -391,7 +391,7 @@ import { computed, ref } from 'vue'
 import PearlGroupBadge from '@/ui/pearl/components/keys/PearlGroupBadge.vue'
 import UsageMetricPopover from './UsageMetricPopover.vue'
 import UsageCostCell from './UsageCostCell.vue'
-import { cacheHitRateCalculation, cacheHitRateFormula, formatCacheHitRate } from './usageAnalytics'
+import { cacheHitRateCalculation, formatCacheHitRate } from './usageAnalytics'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'

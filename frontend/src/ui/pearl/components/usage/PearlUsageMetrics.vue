@@ -15,8 +15,7 @@ const props = withDefaults(defineProps<{
   error?: boolean
 }>(), { admin: false, loading: false, error: false })
 defineEmits<{ retry: [] }>()
-const { t, locale } = useI18n()
-const zh = computed(() => locale?.value?.startsWith('zh') ?? true)
+const { t } = useI18n()
 const metric = (key: keyof UsageStatsResponse & keyof AdminUsageStatsResponse) => finiteNumber(props.stats?.[key]) ?? NaN
 const rate = computed(() => cacheHitRate(props.stats?.total_input_tokens, props.stats?.total_cache_creation_tokens, props.stats?.total_cache_read_tokens))
 const accountCost = computed(() => props.admin && props.stats && 'total_account_cost' in props.stats ? finiteNumber(props.stats.total_account_cost) ?? NaN : NaN)
@@ -39,8 +38,8 @@ const avgTokensPerReq = computed(() => {
 </script>
 
 <template>
-  <section class="pearl-usage-metrics" :aria-busy="loading" aria-label="用量汇总">
-    <div v-if="error" class="metrics-error" role="alert"><span>{{ stats ? '用量汇总刷新失败' : '用量汇总加载失败' }}</span><button type="button" @click="$emit('retry')"><RefreshCw :size="12" />重试</button></div>
+  <section class="pearl-usage-metrics" :aria-busy="loading" :aria-label="t('usage.summaryTitle')">
+    <div v-if="error" class="metrics-error" role="alert"><span>{{ stats ? t('usage.summaryRefreshFailed') : t('usage.summaryLoadFailed') }}</span><button type="button" @click="$emit('retry')"><RefreshCw :size="12" />{{ t('workspace.retry') }}</button></div>
     <div class="analytics-totals" :class="{ 'metrics-loading': loading, 'is-personal': !admin }">
       <div class="metric metric-primary">
         <CircleDollarSign v-if="!admin" class="metric-icon" aria-hidden="true" />
@@ -66,24 +65,24 @@ const avgTokensPerReq = computed(() => {
       </div>
       <div class="metric metric-requests">
         <FileText v-if="!admin" class="metric-icon" aria-hidden="true" />
-        <span class="metric-label">{{ admin ? '请求次数' : (zh ? '总请求数' : 'Total requests') }}</span>
+        <span class="metric-label">{{ admin ? t('usage.requestCount') : t('usage.totalRequests') }}</span>
         <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_requests')" :compact="admin" :duration="280" /></strong>
-        <span v-if="!admin" class="metric-sub">{{ zh ? '所选范围内' : 'Selected period' }}</span>
-        <span v-else-if="avgTokensPerReq !== null" class="metric-sub">均次 {{ compactNumber(avgTokensPerReq) }} Token</span>
+        <span v-if="!admin" class="metric-sub">{{ t('usage.inSelectedRange') }}</span>
+        <span v-else-if="avgTokensPerReq !== null" class="metric-sub">{{ t('usage.avgTokensPerRequest', { count: compactNumber(avgTokensPerReq) }) }}</span>
       </div>
       <div class="metric metric-tokens">
         <Box v-if="!admin" class="metric-icon" aria-hidden="true" />
         <span class="metric-label">
-          <span>总 Token</span>
-          <UsageMetricPopover title="Token 明细"><dl><div><dt>输入</dt><dd>{{ compactNumber(metric('total_input_tokens')) }}</dd></div><div><dt>输出</dt><dd>{{ compactNumber(metric('total_output_tokens')) }}</dd></div><div><dt>缓存创建</dt><dd>{{ compactNumber(metric('total_cache_creation_tokens')) }}</dd></div><div><dt>缓存读取</dt><dd>{{ compactNumber(metric('total_cache_read_tokens')) }}</dd></div></dl></UsageMetricPopover>
-          <span class="cache-rate">缓存命中率 <b><PearlAnimatedNumber :value="rate ?? NaN" :precision="1" :suffix="rate === null ? '' : '%'" :duration="220" /></b></span>
+          <span>{{ t('usage.totalTokens') }}</span>
+          <UsageMetricPopover :title="t('usage.tokenDetails')"><dl><div><dt>{{ t('usage.in') }}</dt><dd>{{ compactNumber(metric('total_input_tokens')) }}</dd></div><div><dt>{{ t('usage.out') }}</dt><dd>{{ compactNumber(metric('total_output_tokens')) }}</dd></div><div><dt>{{ t('usage.cacheCreationTokensLabel') }}</dt><dd>{{ compactNumber(metric('total_cache_creation_tokens')) }}</dd></div><div><dt>{{ t('usage.cacheReadTokensLabel') }}</dt><dd>{{ compactNumber(metric('total_cache_read_tokens')) }}</dd></div></dl></UsageMetricPopover>
+          <span class="cache-rate">{{ t('usage.cacheHitRate') }} <b><PearlAnimatedNumber :value="rate ?? NaN" :precision="1" :suffix="rate === null ? '' : '%'" :duration="220" /></b></span>
         </span>
         <strong class="metric-value"><PearlAnimatedNumber :value="metric('total_tokens')" compact :duration="280" /></strong>
-        <div class="token-breakdown"><span class="token-input">输入 <PearlAnimatedNumber :value="metric('total_input_tokens')" compact :duration="220" /></span><span class="token-output">输出 <PearlAnimatedNumber :value="metric('total_output_tokens')" compact :duration="220" /></span><span class="token-cache">缓存 <PearlAnimatedNumber :value="metric('total_cache_tokens')" compact :duration="220" /></span></div>
+        <div class="token-breakdown"><span class="token-input">{{ t('usage.in') }} <PearlAnimatedNumber :value="metric('total_input_tokens')" compact :duration="220" /></span><span class="token-output">{{ t('usage.out') }} <PearlAnimatedNumber :value="metric('total_output_tokens')" compact :duration="220" /></span><span class="token-cache">{{ t('usage.cacheTotal') }} <PearlAnimatedNumber :value="metric('total_cache_tokens')" compact :duration="220" /></span></div>
       </div>
       <div class="metric metric-duration">
         <Clock v-if="!admin" class="metric-icon" aria-hidden="true" />
-        <span class="metric-label">平均耗时</span>
+        <span class="metric-label">{{ t('usage.avgDuration') }}</span>
         <strong class="metric-value"><PearlAnimatedNumber :value="durationValue" :precision="durationUnit === 'ms' ? 0 : 2" :suffix="Number.isFinite(durationValue) ? durationUnit : ''" :duration="280" /></strong>
       </div>
     </div>

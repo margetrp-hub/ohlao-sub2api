@@ -1501,3 +1501,32 @@ func TestClaude56PricingIsolatedFromOlderCatalogEntries(t *testing.T) {
 	require.Equal(t, 4e-6, s.GetModelPricing("claude-opus-5-6").InputCostPerToken)
 	require.Equal(t, 0.1e-6, s.GetModelPricing("claude-sonnet-5-6").CacheReadInputTokenCost)
 }
+
+func TestPricingServiceResolvedCacheSkipsNilAndEnforcesCap(t *testing.T) {
+	svc := NewPricingService(&config.Config{}, nil)
+	svc.mu.Lock()
+	svc.pricingData = map[string]*LiteLLMModelPricing{
+		"gpt-5.4": {InputCostPerToken: 2.5e-6, OutputCostPerToken: 15e-6},
+	}
+	svc.rebuildCatalogIndexLocked(true)
+	svc.mu.Unlock()
+
+	require.Nil(t, svc.GetModelPricing("nonexistent-random-model-1"))
+	require.Nil(t, svc.GetIdentifiedModelPricing("nonexistent-random-model-2"))
+
+	idx := svc.catalogIdx.Load()
+	require.NotNil(t, idx)
+	require.Zero(t, idx.resolvedFullCount.Load(), "nil lookup misses must not populate resolvedFull cache")
+	require.Zero(t, idx.resolvedIdentCount.Load(), "nil lookup misses must not populate resolvedIdent cache")
+
+	require.NotNil(t, svc.GetModelPricing("gpt-5.4"))
+	require.Equal(t, int64(1), idx.resolvedFullCount.Load())
+	require.NotNil(t, svc.GetIdentifiedModelPricing("gpt-5.4"))
+	require.Equal(t, int64(1), idx.resolvedIdentCount.Load())
+
+	// Simulate cache reaching cap: additional misses/hits still resolve without exceeding cap.
+	idx.resolvedFullCount.Store(pricingResolvedCacheMaxEntries)
+	require.NotNil(t, svc.GetModelPricing("openai/gpt-5.4"))
+	require.Equal(t, int64(pricingResolvedCacheMaxEntries), idx.resolvedFullCount.Load())
+	require.Equal(t, 2.0, openAIModelFastPricingRatio("gpt-6.3-sol"))
+}

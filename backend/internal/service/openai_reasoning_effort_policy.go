@@ -536,7 +536,7 @@ func applyReasoningEffortPolicy(body []byte, modelOverride, maxEffort string, ma
 	if requestModel == "" {
 		requestModel = strings.TrimSpace(gjson.GetBytes(body, "model").String())
 	}
-	if gpt63PersistentOnly && openai.GPT63ModelID(requestModel) == "" {
+	if gpt63PersistentOnly && openai.GPT63ModelID(requestModel) != "gpt-6.3-astra" {
 		return body, false, nil
 	}
 	deny := hasMax && NormalizeMaxReasoningEffortOverLimit(overLimit) == ReasoningEffortOverLimitDeny
@@ -606,7 +606,7 @@ func applyReasoningEffortPolicy(body []byte, modelOverride, maxEffort string, ma
 
 	// 公开 Responses API 用独立的持久推理配置，降档时不能同时保留该配置和固定档位。
 	const persistentPath = "reasoning.experimental.persistent"
-	if hasMax && openai.GPT63ModelID(requestModel) != "" && gjson.GetBytes(result, persistentPath).IsObject() {
+	if hasMax && openai.GPT63ModelID(requestModel) == "gpt-6.3-astra" && gjson.GetBytes(result, persistentPath).IsObject() {
 		if deny {
 			return body, false, &ReasoningEffortOverLimitError{Requested: "persistent", Max: canonicalMax}
 		}
@@ -668,7 +668,7 @@ func enforceOpenAIWSGPT63PersistentCeiling(payload []byte, model string, hooks *
 		return payload, err
 	}
 	payload = normalized
-	if hooks == nil || strings.TrimSpace(hooks.MaxReasoningEffort) == "" || openai.GPT63ModelID(model) == "" {
+	if hooks == nil || strings.TrimSpace(hooks.MaxReasoningEffort) == "" || openai.GPT63ModelID(model) != "gpt-6.3-astra" {
 		return payload, nil
 	}
 	capped, changed, err := applyReasoningEffortPolicy(payload, model, hooks.MaxReasoningEffort, nil, hooks.MaxReasoningEffortOverLimit, true)
@@ -686,7 +686,7 @@ func enforceOpenAIWSGPT63PersistentCeiling(payload []byte, model string, hooks *
 // upstreamModel is resolved (after channel/account model_mapping), without
 // re-applying ReasoningEffortMappings.
 func enforceOpenAIGPT63PersistentCeilingFromContext(ctx context.Context, account *Account, upstreamModel string, body []byte) ([]byte, bool, error) {
-	if account == nil || account.Platform != PlatformOpenAI || openai.GPT63ModelID(upstreamModel) == "" {
+	if account == nil || account.Platform != PlatformOpenAI || openai.GPT63ModelID(upstreamModel) != "gpt-6.3-astra" {
 		return body, false, nil
 	}
 	maxEffort, overLimit := "", ""
@@ -712,5 +712,5 @@ func ApplyOpenAIReasoningEffortPolicy(body []byte, maxEffort string, mappings []
 // isGPT63PersistentEffort reports Codex CLI's wire value ("disabled") for
 // GPT-6.3 Persistent mode, which runs beyond fixed reasoning ceilings.
 func isGPT63PersistentEffort(model, effort string) bool {
-	return openai.GPT63ModelID(model) != "" && strings.EqualFold(strings.TrimSpace(effort), "disabled")
+	return openai.GPT63ModelID(model) == "gpt-6.3-astra" && strings.EqualFold(strings.TrimSpace(effort), "disabled")
 }

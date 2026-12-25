@@ -165,7 +165,7 @@
               v-model.trim="draft.model"
               type="text"
               class="input w-full text-sm"
-              placeholder="gpt-5.4"
+              placeholder="gpt-6.3-astra"
             />
             <div class="mt-1.5 flex flex-wrap gap-1">
               <button
@@ -658,7 +658,7 @@ const { locale } = useI18n()
 const appStore = useAppStore()
 const isZh = computed(() => String(locale.value || '').toLowerCase().startsWith('zh'))
 
-const modelPresets = ['gpt-5.4', 'gpt-5.3-codex', 'gpt-5.2', 'gpt-5', 'o3']
+const modelPresets = ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.1-sol', 'gpt-5.6-sol', 'gpt-5.4']
 
 const loading = ref(false)
 const saving = ref(false)

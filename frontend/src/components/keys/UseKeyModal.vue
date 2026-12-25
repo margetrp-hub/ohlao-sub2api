@@ -1045,7 +1045,7 @@ function generateGrokClaudeFiles(baseUrl: string, apiKey: string): FileConfig[] 
 }
 
 function generateGeminiCliContent(baseUrl: string, apiKey: string): FileConfig {
-  const model = 'gemini-2.0-flash'
+  const model = 'gemini-2.5-pro'
   const modelComment = t('keys.useKeyModal.gemini.modelComment')
   let path: string
   let content: string

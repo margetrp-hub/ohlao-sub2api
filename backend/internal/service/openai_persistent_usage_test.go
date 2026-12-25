@@ -20,6 +20,8 @@ func TestGPT63PersistentUsageRepresentations(t *testing.T) {
 		{"gpt-6.3-astra", `"input":"persistent"`, ""},
 		{"gpt-6.3-astra", `"reasoning":{"experimental":{"persistent":null}}`, ""},
 		{"gpt-6.3-astra", `"reasoning":{"effort":"unknown"}`, ""},
+		{"gpt-6.3-sol", `"reasoning":{"effort":"disabled"}`, ""},
+		{"gpt-6.3-sol", `"reasoning":{"experimental":{"persistent":{}}}`, ""},
 		{"gpt-6.2", `"reasoning":{"effort":"disabled"}`, ""},
 		{"other", `"reasoning":{"experimental":{"persistent":{}}}`, ""},
 	} {

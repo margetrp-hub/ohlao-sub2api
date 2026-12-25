@@ -255,6 +255,21 @@ func TestDetachStreamUpstreamContext_NonStreamDrainPolicy(t *testing.T) {
 		time.Sleep(300 * time.Millisecond)
 		require.NoError(t, attemptCtx.Err(), "stream drain must use the transport default, not the non-stream timeout")
 	})
+
+	t.Run("detachUpstreamContext honors attached non-stream drain timeout", func(t *testing.T) {
+		clientCtx, cancel := context.WithCancel(context.Background())
+		drainCtx, drain := WithNonStreamDisconnectDrain(clientCtx, 200*time.Millisecond)
+		defer drain.Stop()
+		upstreamCtx, release := detachUpstreamContext(drainCtx)
+		defer release()
+		attemptCtx, releaseAttempt := pkghttputil.NewUpstreamAttemptContext(upstreamCtx, time.Hour)
+		defer releaseAttempt()
+
+		cancel()
+		require.NoError(t, upstreamCtx.Err())
+		require.NoError(t, attemptCtx.Err())
+		require.Eventually(t, func() bool { return attemptCtx.Err() != nil }, 5*time.Second, 10*time.Millisecond)
+	})
 }
 
 func TestWithNonStreamDisconnectDrain_DisabledAndDisconnectTime(t *testing.T) {

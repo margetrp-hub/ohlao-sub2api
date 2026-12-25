@@ -250,4 +250,12 @@ describe('Pearl Ops operational overview', () => {
     expect(wrapper.emitted('update:customTimeRange')).toEqual([[new Date(now.getTime() - 3600000).toISOString(), now.toISOString()]])
     expect(wrapper.emitted('update:timeRange')).toEqual([['custom']])
   })
+
+  it('wires queryMode selector to emit update:queryMode', async () => {
+    const wrapper = open({ queryMode: 'auto' })
+    await flushPromises()
+    select(wrapper, 'raw').vm.$emit('update:modelValue', 'raw')
+    await flushPromises()
+    expect(wrapper.emitted('update:queryMode')).toEqual([['raw']])
+  })
 })

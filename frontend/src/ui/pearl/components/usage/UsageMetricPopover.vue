@@ -4,10 +4,12 @@ let closeActiveMetric: (() => void) | undefined
 
 <script setup lang="ts">
 import { onBeforeUnmount, onDeactivated, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Info, X } from '@lucide/vue'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
 
 defineProps<{ title: string; label?: string; description?: string }>()
+const { t } = useI18n()
 const open = ref(false)
 const contentId = useId()
 const trigger = ref<HTMLButtonElement | null>(null)
@@ -111,7 +113,7 @@ onDeactivated(cleanup)
     <PopoverAnchor :reference="trigger || undefined" style="display:none" />
     <PopoverPortal>
       <PopoverContent :id="contentId" class="pearl-usage-popover" side="bottom" align="end" :side-offset="8" :collision-padding="12" :aria-label="title" @pointerenter="hoverContent" @pointerleave="leaveContent" @focusin="cancelClose" @focusout="scheduleClose" @open-auto-focus.prevent @close-auto-focus="restoreFocus" @escape-key-down="dismissWithEscape" @interact-outside="interactOutside">
-        <div ref="content" class="pearl-usage-popover-inner"><div class="pearl-usage-popover-heading"><strong>{{ title }}</strong><button type="button" class="pearl-icon-button pearl-usage-popover-close" aria-label="关闭详情" @click="close(ownsFocus())"><X :size="15" aria-hidden="true" /></button></div>
+        <div ref="content" class="pearl-usage-popover-inner"><div class="pearl-usage-popover-heading"><strong>{{ title }}</strong><button type="button" class="pearl-icon-button pearl-usage-popover-close" :aria-label="t('usage.closeDetails')" @click="close(ownsFocus())"><X :size="15" aria-hidden="true" /></button></div>
         <p v-if="description" class="pearl-usage-popover-description">{{ description }}</p>
         <div class="pearl-usage-popover-content"><slot /></div>
         </div>

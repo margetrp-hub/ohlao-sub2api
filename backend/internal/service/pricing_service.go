@@ -329,14 +329,18 @@ type pricingKeyEntry struct {
 	pricing  *LiteLLMModelPricing
 }
 
+const pricingResolvedCacheMaxEntries = 4096
+
 type pricingCatalogIndex struct {
-	epoch          uint64
-	immutable      bool
-	sortedEntries  []pricingKeyEntry
-	baseNameIndex  map[string]*LiteLLMModelPricing
-	resolvedFull   sync.Map // modelLower -> *LiteLLMModelPricing (nil allowed)
-	resolvedIdent  sync.Map // modelLower -> *LiteLLMModelPricing (nil allowed)
-	fallbackLogged sync.Map // logKey -> struct{}
+	epoch              uint64
+	immutable          bool
+	sortedEntries      []pricingKeyEntry
+	baseNameIndex      map[string]*LiteLLMModelPricing
+	resolvedFull       sync.Map // modelLower -> *LiteLLMModelPricing (non-nil, bounded)
+	resolvedFullCount  atomic.Int64
+	resolvedIdent      sync.Map // modelLower -> *LiteLLMModelPricing (non-nil, bounded)
+	resolvedIdentCount atomic.Int64
+	fallbackLogged     sync.Map // logKey -> struct{}
 }
 
 // PricingService 动态价格服务
@@ -1432,8 +1436,12 @@ func (s *PricingService) GetModelPricing(modelName string) *LiteLLMModelPricing 
 		// "gpt-oss-120b-medium" 不在排除内，保持进 OpenAI 链的既有行为。
 		resolved = s.matchOpenAIModelWithIndexLocked(lookupCandidates[0], idx)
 	}
-	if idx != nil && idx.immutable && s.catalogIdx.Load() == idx {
-		idx.resolvedFull.Store(modelLower, resolved)
+	if resolved != nil && idx != nil && idx.immutable && s.catalogIdx.Load() == idx {
+		if idx.resolvedFullCount.Load() < pricingResolvedCacheMaxEntries {
+			if _, loaded := idx.resolvedFull.LoadOrStore(modelLower, resolved); !loaded {
+				idx.resolvedFullCount.Add(1)
+			}
+		}
 	}
 	s.mu.RUnlock()
 	return resolved
@@ -1512,8 +1520,12 @@ func (s *PricingService) GetIdentifiedModelPricing(modelName string) *LiteLLMMod
 		}
 	}
 	resolved := s.lookupIdentifiedModelPricingWithIndexLocked(s.buildModelLookupCandidates(modelLower), idx)
-	if idx != nil && idx.immutable && s.catalogIdx.Load() == idx {
-		idx.resolvedIdent.Store(modelLower, resolved)
+	if resolved != nil && idx != nil && idx.immutable && s.catalogIdx.Load() == idx {
+		if idx.resolvedIdentCount.Load() < pricingResolvedCacheMaxEntries {
+			if _, loaded := idx.resolvedIdent.LoadOrStore(modelLower, resolved); !loaded {
+				idx.resolvedIdentCount.Add(1)
+			}
+		}
 	}
 	s.mu.RUnlock()
 	return resolved

@@ -11,7 +11,7 @@ const verify = section('verify', '验证是否真正接入', [
 export function introductionDocs(isSubsite = false): DocPage[] {
   const goalRows: string[][] = [
     ['第一次使用', '注册与找回密码 → API 密钥管理 → 第一次 API 调用'],
-    ...(isSubsite ? [] : [['一键配置 8 大开发工具（Win / Mac）', '下载 OHLAO 助手 ZIP → 粘贴 API Key → 选择工具一键写入']]),
+    ...(isSubsite ? [] : [['一键配置 19 款开发工具（Win / Mac）', '下载 OHLAO 助手 ZIP → 粘贴 API Key → 选择工具一键写入']]),
     ['在现成工具里使用', '工具索引 → 对应客户端教程 → 使用记录'],
     ['开发自己的应用', '地址与身份验证 → 对应协议 → 流式输出 / 工具调用 → 错误与安全重试'],
     ['核对余额或优惠', '钱包、订阅与冻结金额 → 使用记录与缓存 → 会员等级与折扣'],
@@ -250,7 +250,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
         steps: [
           'Windows 首次双击 `OHLAO 助手.exe` 若弹出 SmartScreen「Windows 已保护你的电脑」，点击「更多信息」→「仍要运行」即可。',
           'macOS 解压 ZIP 后，可直接双击包内附带的「首次打开-解除隔离并启动.command」，或在终端执行 `xattr -cr "OHLAO 助手.app" && open "OHLAO 助手.app"` 解除下载隔离属性；建议随后将 `OHLAO 助手.app` 拖入「应用程序」目录。',
-          '在 macOS 上使用 Antigravity 通道写入垫片后，助手会自动调用系统 `codesign` 做本机临时重签；若系统提示权限受限，其余 7 大工具仍可 100% 独立使用。',
+          '在 macOS 上使用 Antigravity 通道写入垫片后，助手会自动调用系统 `codesign` 做本机临时重签；若系统提示权限受限，其余 18 款工具仍可 100% 独立使用。',
         ],
       }),
       section('supported-clients', '支持的 19 款桌面与命令行客户端', [

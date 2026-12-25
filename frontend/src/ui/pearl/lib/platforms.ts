@@ -14,7 +14,9 @@ const PLATFORMS: Record<string, { label: string; color: string }> = {
   opencode_go: { label: 'OpenCode Go', color: '#70836a' },
   typesafe: { label: 'Typesafe', color: '#5a7e9a' },
   command_code: { label: 'Command Code', color: '#8a759b' },
-  cline: { label: 'Cline', color: '#678a86' }
+  cline: { label: 'Cline', color: '#678a86' },
+  ollama_cloud: { label: 'Ollama Cloud', color: '#5c7c8a' },
+  qwen: { label: 'Qwen', color: '#6e65b8' }
 }
 
 /** Preserve unknown configured platforms; never infer a provider from a group name. */

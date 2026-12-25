@@ -163,7 +163,8 @@ export default {
       },
       customTimeRange: {
         startTime: 'Start Time',
-        endTime: 'End Time'
+        endTime: 'End Time',
+        invalidRange: 'Start time must be earlier than end time'
       },
       openaiTokenStats: {
         title: 'Token Request Stats',
@@ -802,6 +803,7 @@ export default {
         reconnectIn: 'retry in {seconds}s'
       },
       queryMode: {
+        label: 'Query Mode',
         auto: 'Auto',
         raw: 'Raw',
         preagg: 'Preagg'

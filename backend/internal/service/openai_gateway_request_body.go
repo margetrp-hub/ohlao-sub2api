@@ -1214,7 +1214,7 @@ func hasPersistentUsageConfig(reqBody map[string]any, model string) bool {
 	reasoning, _ := reqBody["reasoning"].(map[string]any)
 	experimental, _ := reasoning["experimental"].(map[string]any)
 	_, ok := experimental["persistent"].(map[string]any)
-	return ok && openai.GPT63ModelID(model) != ""
+	return ok && openai.GPT63ModelID(model) == "gpt-6.3-astra"
 }
 
 func getOpenAIReasoningEffortFromReqBody(reqBody map[string]any, requestedModel string) (value string, present bool) {
@@ -2397,11 +2397,11 @@ func persistentUsageEffort(raw string, body []byte, models ...string) bool {
 		return false
 	}
 	for _, model := range models {
-		if openai.GPT63ModelID(model) != "" {
+		if openai.GPT63ModelID(model) == "gpt-6.3-astra" {
 			return raw != "" || gjson.GetBytes(body, "reasoning.experimental.persistent").IsObject()
 		}
 	}
-	return openai.GPT63ModelID(gjson.GetBytes(body, "model").String()) != "" &&
+	return openai.GPT63ModelID(gjson.GetBytes(body, "model").String()) == "gpt-6.3-astra" &&
 		(raw != "" || gjson.GetBytes(body, "reasoning.experimental.persistent").IsObject())
 }
 

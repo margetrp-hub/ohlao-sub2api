@@ -126,7 +126,7 @@ describe('Pearl usage records keep production accounting boundaries', () => {
     expect(detail.textContent).toContain('admin.usage.cacheCreation1hTokens')
     const total = [...detail.querySelectorAll('.border-t')].find(item => item.textContent?.includes('usage.totalTokens'))
     expect(total?.textContent?.replace(/\s/g, '')).toContain('usage.totalTokens400')
-    expect(detail.textContent).toContain('缓存读取 ÷（未缓存输入 + 缓存创建 + 缓存读取）× 100%')
+    expect(detail.textContent).toContain('usage.cacheHitRateFormula')
     expect(detail.textContent).toContain('70 ÷ (100 + 30 + 70) × 100%')
     expect(detail.querySelector('.usage-token-cache-detail strong')?.textContent).toBe('35%')
   })
@@ -148,7 +148,7 @@ describe('Pearl usage records keep production accounting boundaries', () => {
 
   it('shows exact milliseconds and uses the official full-duration output speed', async () => {
     const wrapper = renderTable()
-    const detail = await openDetail(wrapper, '响应表现')
+    const detail = await openDetail(wrapper, 'usage.latencyDetails')
     expect(detail.textContent).toContain('20,000 ms · 20.000 s')
     expect(detail.textContent).toContain('10.0 tok/s')
     expect(detail.textContent).not.toContain('20.0 tok/s')
@@ -159,7 +159,7 @@ describe('Pearl usage records keep production accounting boundaries', () => {
     expect(wrapper.find('[data-testid="output-tps"]').text()).toBe('—')
     const badge = wrapper.findComponent({ name: 'PearlGroupBadge' })
     expect(badge.props()).toMatchObject({ groupId: 71, name: 'Claude Pro', platform: 'anthropic' })
-    const detail = await openDetail(wrapper, '响应表现')
+    const detail = await openDetail(wrapper, 'usage.latencyDetails')
     expect(detail.textContent).not.toContain('0.000 s')
     expect(detail.textContent).toContain('—')
   })
@@ -178,7 +178,7 @@ describe('Pearl usage records keep production accounting boundaries', () => {
     wrappers.push(wrapper)
     expect(wrapper.text()).not.toContain('usage.latencyFirstToken')
     expect(wrapper.text()).toContain('2.52s')
-    const detail = await openDetail(wrapper, '响应表现')
+    const detail = await openDetail(wrapper, 'usage.latencyDetails')
     expect(detail.textContent).not.toContain('usage.latencyFirstToken')
     expect(detail.textContent).toContain('2,520 ms')
     expect(detail.textContent).toContain('29.8 tok/s')
@@ -192,7 +192,7 @@ describe('Pearl usage records keep production accounting boundaries', () => {
 
   it('opens Token, cost and performance details on hover with a single consistent surface', async () => {
     const wrapper = renderTable()
-    for (const [label, detailText] of [['usage.tokenDetails', '缓存率'], ['usage.costDetails', '$0.12345678'], ['响应表现', '20,000 ms']]) {
+    for (const [label, detailText] of [['usage.tokenDetails', 'usage.cacheRate'], ['usage.costDetails', '$0.12345678'], ['usage.latencyDetails', '20,000 ms']]) {
       const button = wrapper.findAll('button.pearl-usage-info').find(item => item.attributes('aria-label')?.includes(label))
       expect(button).toBeDefined()
       await button!.trigger('pointerenter', { pointerType: 'mouse' })

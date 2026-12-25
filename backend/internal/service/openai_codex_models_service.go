@@ -576,6 +576,9 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 	switch {
 	case openai.GPT63ModelID(modelID) == "gpt-6.3-astra":
 		metadata = openai.CodexGPT63AstraMetadata
+	case openai.GPT63ModelID(modelID) == "gpt-6.3-sol":
+		metadata = openai.CodexGPT62SolMetadata
+		priorityOverride = 2
 	case openai.GPT62ModelID(modelID) == "gpt-6.2-sol":
 		metadata = openai.CodexGPT62SolMetadata
 		priorityOverride = 2
@@ -2693,7 +2696,7 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			continue
 		}
 
-		astra := openai.GPT63ModelID(capabilityModel) != ""
+		astra := openai.GPT63ModelID(capabilityModel) == "gpt-6.3-astra"
 		descriptor := newConfiguredCodexModelDescriptor(capabilityModel)
 		if capabilityModel != slug {
 			descriptor.Slug = slug

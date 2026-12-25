@@ -2,6 +2,20 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.14] - 2026-12-25
+
+### 后端断连续跑、价格缓存护栏、GPT-6.3 路由隔离与 OpenAI 探针防环
+- **修复非流式断连续跑被错误截断**：`gateway_usage_billing.go` 中 `detachUpstreamContext` 未显式传入超时且上下文附带 `NonStreamDisconnectDrain` 时改为遵循其续跑上限（默认 `1800s`），保留 499 首字节前断连防白嫖计费能力，同时补齐 `nonstream_client_disconnect_test.go` 回归测试。
+- **消除价格未命中无限负缓存增长**：`pricing_service.go` 中 `GetModelPricing` / `GetIdentifiedModelPricing` 不再缓存 `nil` 查无结果条目，并为 `resolvedFull` / `resolvedIdent` 增加 4096 条目上限，防止异常/伪造模型名长期拉高内存。
+- **修复 `gpt-6.3-sol` 计费倍率与 Astra 持久模式串味**：补齐 `billing_service.go` 中 `gpt-6.3-sol` 的 `2.0×` Fast 档位倍率与 `openai_codex_models_service.go` Codex 描述符元数据；将 `openai_gateway_request_body.go`、`openai_reasoning_effort_policy.go` 及 Codex 清单中的持续模式（`persistent`）判定严格收口到 `gpt-6.3-astra`，避免 `gpt-6.3-sol` 被误判。
+- **合入上游 OpenAI 账号自动刷新防死循环修复（`5e67bc6e43`）**：后端 `account_usage_service.go` 为强制探针增加 `30s` 冷却与锁隔离，前端 `AccountUsageCell.vue` 与 `AccountsView.vue` 移除自动刷新路径上的强制 `force: true`、为 `usageBatchCache` 恢复 `buildAccountUsageRefreshKey` 校验并将普通与强制批次拆分调度。
+
+### 前端监控图表坐标修复、账务显示修正与 i18n/硬编码收口
+- **修复运维账号切换趋势图 X 轴首尾裁切与刻度碰撞**：升级同步 OHLao Craft UI（`@ai-design-system/effects` / `@ai-design-system/ui`）`computeSpreadRibbonLayout` 默认边距与末尾刻度最小间距去重，首尾 X 轴标签改用 `start` / `end` 对齐，并将 `OpsSwitchRateTrendChart` SVG 标签字号由 `16px` 调整为 `12px`，消除左侧 `14:40` 裁切、与 Y 轴 `0.00` 重叠及尾部相邻时间标签撞车。
+- **修复明细 TTL 替换徽章反转、大表 Excel 导出与 8K 图片计费展示**：合入 `80791199aa` 修复 `PearlUsageTable` 中 `R-1H` / `R-5m` 显示反置，合入 `8d3fac9b32` 将 `UsageView` Excel 导出改为 `type: 'buffer'` + `compression: true` 避免 V8 数组限制，合入 `3c76cb01b8` 补齐 `imageUsage.ts` 对 `8K` 计费尺寸的支持。
+- **补齐运维查询模式切换与管理端订单详情操作**：在 `PearlOpsOverview` 工具栏接入 `queryMode`（`auto`/`raw`/`preagg`）下拉选择；在 `AdminOrdersView` 订单详情弹窗补齐用户 ID、订单类型、充值本金/赠送额度、完成时间与底部快捷操作按钮。
+- **收敛残余中文硬编码与过期预设**：将 `PearlUsageTable`、`PearlUsageMetrics`、`UsageMetricPopover`、`PearlWorkspaceDetails`（同步切换至 `platformCatalog` 单一真源并覆盖 `ollama_cloud` / `qwen`）及 `PearlOpsOverview` 中的中文硬编码全面替换为中英 i18n 键；更新 `GPTDegradeMonitorPanel` 默认预设模型、`UseKeyModal` Gemini CLI 默认模型（`gemini-2.5-pro`）及 `docGuides.ts` 客户端数量文案。
+
 ## [v0.2.32-OL.1.13] - 2026-12-25
 
 ### GPT-6.3 Astra 持续模式清单修复与上游粘性保护合入

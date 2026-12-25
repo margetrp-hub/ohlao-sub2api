@@ -135,7 +135,7 @@ const state = computed<ChartState>(() => {
   min-height: 0;
 }
 .ops-switch-spread :deep(.ui-spread-svg text) {
-  font-size: 16px;
+  font-size: 12px;
   fill: color-mix(in srgb, var(--text) 62%, var(--muted));
 }
 </style>

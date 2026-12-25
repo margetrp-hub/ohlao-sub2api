@@ -810,6 +810,11 @@ func detachUpstreamContext(ctx context.Context, drainTimeout ...time.Duration) (
 	if ctx == nil {
 		return context.Background(), func() {}
 	}
+	if len(drainTimeout) == 0 {
+		if drain := NonStreamDisconnectDrainFromContext(ctx); drain != nil && drain.Timeout > 0 {
+			return pkghttputil.DetachUpstreamContext(ctx, drain.Timeout), func() {}
+		}
+	}
 	return pkghttputil.DetachUpstreamContext(ctx, drainTimeout...), func() {}
 }
 

@@ -74,15 +74,20 @@
       <div v-if="selectedOrder" class="pearl-admin-order-detail space-y-4">
         <div class="grid grid-cols-2 gap-4">
           <div><p class="text-xs text-ui-muted">{{ t('payment.orders.orderId') }}</p><p class="font-mono text-sm font-medium text-ui-text">#{{ selectedOrder.id }}</p></div>
+          <div><p class="text-xs text-ui-muted">{{ t('payment.orders.userId') }}</p><p class="font-mono text-sm font-medium text-ui-text">#{{ selectedOrder.user_id }}</p></div>
           <div><p class="text-xs text-ui-muted">{{ t('payment.orders.orderNo') }}</p><p class="text-sm font-medium text-ui-text">{{ selectedOrder.out_trade_no }}</p></div>
+          <div><p class="text-xs text-ui-muted">{{ t('payment.admin.orderType') }}</p><p class="text-sm text-ui-text-default">{{ selectedOrder.order_type === 'subscription' ? t('payment.admin.subscriptionOrder') : t('payment.admin.balanceOrder') }}</p></div>
           <div><p class="text-xs text-ui-muted">{{ t('payment.orders.status') }}</p><OrderStatusBadge :status="selectedOrder.status" /></div>
           <div><p class="text-xs text-ui-muted">{{ t('payment.orders.amount') }}</p><p class="text-sm font-medium text-ui-text">{{ creditedAmountSymbol }}{{ selectedOrder.amount.toFixed(2) }}</p></div>
+          <div v-if="(selectedOrder.bonus_amount ?? 0) > 0"><p class="text-xs text-ui-muted">{{ t('payment.orders.baseAmount') }}</p><p class="text-sm font-medium text-ui-text">{{ creditedAmountSymbol }}{{ Math.max(0, selectedOrder.amount - (selectedOrder.bonus_amount ?? 0)).toFixed(2) }}</p></div>
+          <div v-if="(selectedOrder.bonus_amount ?? 0) > 0"><p class="text-xs text-ui-muted">{{ t('payment.orders.bonusAmount') }}</p><p class="text-sm font-medium text-amber-600 dark:text-amber-400">+{{ creditedAmountSymbol }}{{ (selectedOrder.bonus_amount ?? 0).toFixed(2) }}</p></div>
           <div><p class="text-xs text-ui-muted">{{ t('payment.orders.payAmount') }}</p><p class="text-sm font-medium text-ui-text">{{ paymentAmountSymbol(selectedOrder) }}{{ selectedOrder.pay_amount.toFixed(2) }}</p></div>
           <div><p class="text-xs text-ui-muted">{{ t('payment.orders.paymentMethod') }}</p><p class="text-sm text-ui-text-default">{{ t('payment.methods.' + selectedOrder.payment_type, selectedOrder.payment_type) }}</p></div>
           <div><p class="text-xs text-ui-muted">{{ t('payment.admin.feeRate') }}</p><p class="text-sm text-ui-text-default">{{ selectedOrder.fee_rate }}%</p></div>
           <div><p class="text-xs text-ui-muted">{{ t('payment.orders.createdAt') }}</p><p class="text-sm text-ui-text-default">{{ formatDateTime(selectedOrder.created_at) }}</p></div>
           <div><p class="text-xs text-ui-muted">{{ t('payment.admin.expiresAt') }}</p><p class="text-sm text-ui-text-default">{{ formatDateTime(selectedOrder.expires_at) }}</p></div>
           <div v-if="selectedOrder.paid_at"><p class="text-xs text-ui-muted">{{ t('payment.admin.paidAt') }}</p><p class="text-sm text-ui-text-default">{{ formatDateTime(selectedOrder.paid_at) }}</p></div>
+          <div v-if="selectedOrder.completed_at"><p class="text-xs text-ui-muted">{{ t('payment.admin.completedAt') }}</p><p class="text-sm text-ui-text-default">{{ formatDateTime(selectedOrder.completed_at) }}</p></div>
           <div v-if="selectedOrder.refund_amount"><p class="text-xs text-ui-muted">{{ t('payment.admin.refundAmount') }}</p><p class="text-sm font-medium text-red-600 dark:text-red-400">{{ creditedAmountSymbol }}{{ selectedOrder.refund_amount.toFixed(2) }}</p></div>
           <div v-if="selectedOrder.subsite_id"><p class="text-xs text-ui-muted">{{ t('payment.admin.subsiteSource') }}</p><p class="text-sm font-medium text-indigo-600 dark:text-indigo-400">{{ selectedOrder.subsite_name || `#${selectedOrder.subsite_id}` }}</p></div>
           <div v-if="(selectedOrder.refund_requested_amount ?? 0) > 0"><p class="text-xs text-ui-muted">{{ t('payment.admin.refundRequestedAmount') }}</p><p class="text-sm font-medium text-purple-600 dark:text-purple-400">{{ creditedAmountSymbol }}{{ (selectedOrder.refund_requested_amount ?? 0).toFixed(2) }}</p></div>
@@ -126,6 +131,20 @@
           </div>
         </div>
       </div>
+      <template #footer>
+        <div v-if="selectedOrder" class="flex flex-wrap items-center justify-end gap-2">
+          <button v-if="selectedOrder.status === 'PENDING'" type="button" class="btn btn-secondary" @click="showDetailDialog = false; handleCancelOrder(selectedOrder)">{{ t('payment.orders.cancel') }}</button>
+          <button v-if="selectedOrder.status === 'FAILED'" type="button" class="btn btn-primary" @click="showDetailDialog = false; handleRetryOrder(selectedOrder)">{{ t('payment.admin.retry') }}</button>
+          <template v-if="selectedOrder.status === 'REFUND_REQUESTED'">
+            <button type="button" class="btn btn-secondary" @click="showDetailDialog = false; openRejectRefundDialog(selectedOrder)">{{ t('payment.admin.rejectRefund') }}</button>
+            <button type="button" class="btn btn-primary" @click="showDetailDialog = false; openRefundDialog(selectedOrder)">{{ t('payment.admin.approveRefund') }}</button>
+          </template>
+          <button v-else-if="selectedOrder.status === 'REFUND_FAILED'" type="button" class="btn btn-primary" @click="showDetailDialog = false; openRefundDialog(selectedOrder)">{{ t('payment.admin.retryRefund') }}</button>
+          <button v-else-if="selectedOrder.status === 'REFUND_PENDING'" type="button" class="btn btn-secondary" :disabled="refundQueryingIds.has(selectedOrder.id)" @click="handleQueryRefund(selectedOrder)">{{ t('payment.admin.queryRefundStatus') }}</button>
+          <button v-else-if="selectedOrder.status === 'COMPLETED' || selectedOrder.status === 'PARTIALLY_REFUNDED'" type="button" class="btn btn-danger" @click="showDetailDialog = false; openRefundDialog(selectedOrder)">{{ t('payment.admin.refund') }}</button>
+          <button type="button" class="btn btn-secondary" @click="showDetailDialog = false">{{ t('common.close') }}</button>
+        </div>
+      </template>
     </BaseDialog>
 
     <AdminRefundDialog :show="showRefundDialog" :order="selectedOrder" :user-balance="refundUserBalance" :submitting="refundSubmitting" :require-force="refundRequireForce" :warning="refundWarning" @confirm="handleRefund" @cancel="closeRefundDialog" />
