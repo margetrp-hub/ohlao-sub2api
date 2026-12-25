@@ -2,6 +2,12 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.12] - 2026-12-25
+
+### 官网下载与开发文档同步至 OHLAO 助手 v3.0.0
+- **官网首页下载弹窗与 `/docs/ohlao-assistant` 全量升级至 `v3.0.0`**：更新 Windows / macOS ARM64 / macOS Intel 下载包地址、实测包体积与安装指南，同步 7 栏全新架构、`ohlao guard` 高危命令拦截、跨端记忆与 MCP 插件中心及快捷键说明，并清理已退役的 DSH 文案。
+- **SEO 元信息与代码风格收口**：更新 `/docs/ohlao-assistant` 服务端 SEO 标题与描述至 `v3.0.0`，合入 `usage_handler.go` / `payment_order.go` `gofmt` 与类型断言规范修复。
+
 ## [v0.2.32-OL.1.11] - 2026-12-25
 
 ### 全站交互卡顿与大表切换性能根治（前端）
