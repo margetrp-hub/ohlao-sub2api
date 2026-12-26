@@ -229,9 +229,6 @@
 
 /* --- 6C. 黑金奢曜 (frost-gold / black-gold): Champagne satin light atelier + Obsidian 24K dark velvet --- */
 :root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) {
-  --radius-panel: 14px;
-  --radius-well: 10px;
-  --radius-control: 8px;
   --bg-backdrop:
     radial-gradient(ellipse 58% 42% at 88% 6%, rgba(196, 152, 64, 0.14), transparent 62%),
     radial-gradient(ellipse 46% 36% at 10% 92%, rgba(180, 134, 48, 0.09), transparent 62%),
@@ -267,9 +264,6 @@
   box-shadow: inset 2px 0 0 #b88928;
 }
 :root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] {
-  --radius-panel: 14px;
-  --radius-well: 10px;
-  --radius-control: 8px;
   --bg-backdrop:
     radial-gradient(ellipse 56% 42% at 88% 4%, rgba(226, 190, 104, 0.16), transparent 62%),
     radial-gradient(ellipse 46% 36% at 10% 94%, rgba(196, 148, 62, 0.10), transparent 62%),

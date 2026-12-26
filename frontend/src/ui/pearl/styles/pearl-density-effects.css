@@ -61,23 +61,6 @@
   background-image: none;
 }
 
-:root[data-ui-theme='pearl'][data-palette='cobalt'] {
-  --radius-panel: 12px;
-  --radius-well: 9px;
-  --radius-control: 8px;
-}
-:root[data-ui-theme='pearl'][data-palette='iris'] {
-  --radius-panel: 16px;
-  --radius-well: 12px;
-  --radius-control: 10px;
-}
-:root[data-ui-theme='pearl'][data-palette='vermilion'],
-:root[data-ui-theme='pearl'][data-palette='mineral'] {
-  --radius-panel: 14px;
-  --radius-well: 10px;
-  --radius-control: 9px;
-}
-
 /* 紧凑高密工作台模式 (来自 design-assets density="compact") */
 :root[data-ui-theme='pearl'][data-pearl-density='compact'] {
   --panel-inset: 14px;

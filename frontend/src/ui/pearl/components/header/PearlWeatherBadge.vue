@@ -461,7 +461,7 @@ onBeforeUnmount(() => {
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--ui-badge-radius, var(--radius-control, 999px));
   border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text);
@@ -534,7 +534,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   line-height: 1;
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 .pearl-weather-emoji.is-sunny { color: var(--warning); }
 .pearl-weather-emoji.is-breeze { color: var(--success); }

@@ -43,7 +43,7 @@
 .oh-doc-lead,.oh-doc-section p,.oh-doc-steps {color:var(--site-muted);line-height:1.95;overflow-wrap:anywhere;font-size:16px}
 .oh-doc-lead {font-size:17px}
 .oh-doc-platform {gap:29px;margin-top:18px;border-bottom:1px solid var(--rule)}
-.oh-doc-platform button {font-weight:540;color:var(--site-muted);padding-block:13px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.oh-doc-platform button {font-weight:540;color:var(--site-muted);padding-block:13px;border-bottom:2px solid transparent;border-radius:0;margin-bottom:-1px}
 .oh-doc-platform button[aria-pressed=true] {color:var(--site-red);border-color:currentColor}
 .oh-doc-base {margin-top:19px;padding:6px 14px;flex-wrap:wrap;gap:5px 12px;font-size:14px}
 .oh-doc-base code,.oh-doc-inline-code,.oh-doc-table-wrap {overflow-wrap:anywhere}

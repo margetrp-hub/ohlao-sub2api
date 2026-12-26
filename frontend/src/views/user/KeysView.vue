@@ -105,9 +105,11 @@
           <RouterLink
             to="/docs/agent-setup"
             class="btn btn-secondary keys-agent-guide-btn"
+            :title="isZh ? 'Agent 配置指南' : 'Agent Guide'"
+            :aria-label="isZh ? 'Agent 配置指南' : 'Agent Guide'"
           >
             <BookOpen :size="14" aria-hidden="true" />
-            <span class="hidden lg:inline">{{ isZh ? 'Agent 配置指南' : 'Agent Guide' }}</span>
+            <span class="hidden 2xl:inline">{{ isZh ? 'Agent 配置指南' : 'Agent Guide' }}</span>
           </RouterLink>
           <PearlTooltip
             :text="isZh ? '复制 Agent 接入指令' : 'Copy Agent setup prompt'"

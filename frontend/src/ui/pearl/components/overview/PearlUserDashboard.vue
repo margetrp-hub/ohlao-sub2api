@@ -6,7 +6,7 @@
         <RouterLink :to="plazaEnabled ? '/keys/connect' : '/keys'" class="connect-action" data-pearl-action="primary"><Code2 :size="15" />{{ t(plazaEnabled ? 'workbench.connect' : 'workbench.manageKeys') }}<ArrowUpRight :size="14" /></RouterLink>
       </Teleport>
     </header>
-    <UiGlowBorder class="workspace-quickbar-glow" frame="flush" intensity="vivid" dual :duration="7">
+    <UiGlowBorder class="workspace-quickbar-glow" frame="flush" intensity="standard" dual :duration="7">
       <div class="workspace-quickbar" data-pearl-spotlight>
         <div class="quickbar-endpoint">
           <span class="pearl-live-dot" aria-hidden="true" />
@@ -338,8 +338,9 @@ onMounted(() => {
 .workspace-heading h1{font-family:var(--font-display);font-size:clamp(20px,1.8vw,24px);font-weight:560;letter-spacing:-.035em;line-height:1.2;overflow-wrap:anywhere}
 .workspace-heading>div{min-width:0}
 .connect-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:500;background:var(--accent);color:var(--on-accent,#ffffff);padding:8px 13px;border-radius:var(--radius-control,10px);white-space:nowrap}
-.workspace-quickbar-glow,.wallet-card-glow{--ui-glow-radius:var(--radius-panel,14px);border-radius:var(--radius-panel,14px)}
-.workspace-quickbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:9px 14px;border:1px solid var(--border);border-radius:var(--radius-panel,14px);background:var(--surface);box-shadow:var(--panel-shadow)}
+.workspace-quickbar-glow{--ui-glow-radius:min(var(--radius-panel,14px),14px);border-radius:min(var(--radius-panel,14px),14px)}
+.wallet-card-glow{--ui-glow-radius:var(--radius-panel,14px);border-radius:var(--radius-panel,14px)}
+.workspace-quickbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:9px 14px;border:1px solid var(--border);border-radius:min(var(--radius-panel,14px),14px);background:var(--surface);box-shadow:var(--panel-shadow)}
 .quickbar-endpoint{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
 .quickbar-label{font-size:12px;color:var(--muted);white-space:nowrap}
 .quickbar-endpoint code{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;line-height:1.4;color:var(--text);padding:3px 10px;border-radius:var(--radius-control,7px);background:var(--pearl-field,var(--surface-soft));border:1px solid var(--border);overflow-wrap:anywhere}

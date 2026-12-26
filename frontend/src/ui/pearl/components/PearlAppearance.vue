@@ -240,7 +240,7 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
   .pearl-mode-segment { display: none; }
   .pearl-mode-cycle-btn { display: inline-flex; }
 }
-.pearl-mode-segment-btn {
+.pearl-mode-segment .pearl-mode-segment-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -248,9 +248,9 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-control-inner, 7px);
+  border-radius: max(3px, calc(var(--radius-control, 8px) - 4px));
   background: transparent;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--text) 72%, var(--muted));
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
 }

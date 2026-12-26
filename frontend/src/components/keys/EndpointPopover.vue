@@ -68,12 +68,12 @@ onBeforeUnmount(() => {
     <div
       v-for="(item, index) in allEndpoints"
       :key="index"
-      class="flex items-center gap-1.5 rounded-lg border border-ui-border bg-ui-surface px-2.5 py-1.5 text-xs transition-colors hover:border-primary-200 dark:hover:border-primary-700"
+      class="flex items-center gap-1.5 rounded-[var(--radius-control,8px)] border border-ui-border bg-ui-surface px-3 py-1.5 text-xs transition-colors hover:border-primary-200 dark:hover:border-primary-700"
     >
       <span class="font-medium text-ui-text-default">{{ item.name }}</span>
       <span
         v-if="item.isDefault"
-        class="rounded bg-primary-50 px-1 py-px text-[10px] font-medium leading-tight text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
+        class="rounded-[var(--ui-badge-radius,4px)] bg-primary-50 px-1.5 py-px text-[10px] font-medium leading-tight text-primary-600 dark:bg-primary-900/30 dark:text-primary-400"
       >{{ t('keys.endpoints.default') }}</span>
 
       <span class="text-gray-300 dark:text-dark-500">|</span>

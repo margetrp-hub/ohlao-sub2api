@@ -723,7 +723,7 @@ onMounted(async () => {
 .sh-bench h2 {font-weight:630;font-size:22px}
 .sh-bench header a,.sh-bench footer {font-size:13px;color:var(--sh-muted)}
 .sh-client-tabs {gap:12px;margin:16px 0 26px;border-bottom:1px solid var(--sh-border);overflow:auto;scrollbar-width:thin}
-.sh-client-tabs button {white-space:nowrap;flex:none;font-size:14px;cursor:pointer;font-weight:500;color:var(--sh-muted);padding:14px 0;border-bottom:2px solid transparent}
+.sh-client-tabs button {white-space:nowrap;flex:none;font-size:14px;cursor:pointer;font-weight:500;color:var(--sh-muted);padding:14px 0;border-bottom:2px solid transparent;border-radius:0}
 .sh-client-tabs button[aria-pressed=true] {color:var(--sh-accent);border-color:currentColor}
 .sh-settings h3 {font-size:18px;font-weight:590}
 .sh-settings small {padding:3px 7px;border-radius:5px;background:var(--sh-surface-soft);font:12px ui-monospace,monospace;color:var(--sh-muted)}
