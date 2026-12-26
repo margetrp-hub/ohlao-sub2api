@@ -133,9 +133,32 @@
   outline: none;
 }
 
-/* Command depth and interaction have a single owner in action-feedback.css. */
-:root[data-ui-theme='pearl'][data-palette] .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
-:root[data-ui-theme='pearl'][data-palette] .btn-secondary:hover { background: var(--surface-soft); }
+/* B2 Dual-Rim Porcelain + Hover Specular Sheen via upstream @ai-design-system tokens. */
+:root[data-ui-theme='pearl'][data-palette] .btn-secondary {
+  position: relative;
+  overflow: hidden;
+  background: var(--ui-btn-bg, var(--surface));
+  color: var(--text);
+  border-color: var(--ui-btn-border, var(--border));
+  box-shadow: var(--ui-btn-shadow, none);
+}
+:root[data-ui-theme='pearl'][data-palette] .btn-secondary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--ui-btn-sheen);
+  transform: translateX(-115%);
+  transition: transform 380ms cubic-bezier(.22, 1, .36, 1);
+}
+:root[data-ui-theme='pearl'][data-palette] .btn-secondary:hover:not(:disabled) {
+  background: var(--ui-btn-bg-hover, var(--surface-soft));
+  border-color: var(--ui-btn-border-hover, var(--border));
+  box-shadow: var(--ui-btn-shadow-hover, none);
+}
+:root[data-ui-theme='pearl'][data-palette] .btn-secondary:hover:not(:disabled)::before {
+  transform: translateX(115%);
+}
 
 /* Shared reading planes inherit the same material across workspace page families & portaled dialogs. */
 :root[data-ui-theme='pearl'][data-palette] .pearl-main :is(.card, .account-card, .session-card, .workspace-metrics, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
@@ -197,40 +220,43 @@
   border-radius: min(var(--radius-control), 14px);
 }
 
-/* Unified semantic badges & compact status chips. */
+/* Unified C2 Vision Glaze badges & compact status chips (consumes upstream tokens). */
 :root[data-ui-theme='pearl'][data-palette] :is(.badge, .pearl-chip):not(.ui-badge) {
   border: 1px solid transparent;
+  border-radius: var(--ui-badge-radius, 7px);
+  box-shadow: var(--ui-badge-shadow, none);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 :root[data-ui-theme='pearl'][data-palette] .badge-primary:not(.ui-badge) {
-  background: var(--accent-soft);
+  background: var(--ui-glaze-sheen, none), var(--ui-accent-fill, var(--accent-soft));
   color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-color: var(--ui-accent-border, color-mix(in srgb, var(--accent) 24%, transparent));
 }
 :root[data-ui-theme='pearl'][data-palette] .badge-success:not(.ui-badge) {
-  background: var(--success-soft);
-  color: var(--success);
-  border-color: var(--success-border);
+  background: var(--ui-glaze-sheen, none), var(--ui-success-fill, var(--success-soft));
+  color: var(--ui-success-ink, var(--success));
+  border-color: var(--ui-success-border, var(--success-border));
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.badge-warning, .pearl-chip--warning):not(.ui-badge) {
-  background: var(--warning-soft);
-  color: var(--warning);
-  border-color: var(--warning-border);
+  background: var(--ui-glaze-sheen, none), var(--ui-warning-fill, var(--warning-soft));
+  color: var(--ui-warning-ink, var(--warning));
+  border-color: var(--ui-warning-border, var(--warning-border));
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.badge-danger, .pearl-chip--danger):not(.ui-badge) {
-  background: var(--danger-soft);
-  color: var(--danger);
-  border-color: var(--danger-border);
+  background: var(--ui-glaze-sheen, none), var(--ui-danger-fill, var(--danger-soft));
+  color: var(--ui-danger-ink, var(--danger));
+  border-color: var(--ui-danger-border, var(--danger-border));
 }
 :root[data-ui-theme='pearl'][data-palette] .badge-gray:not(.ui-badge) {
-  background: var(--surface-soft);
+  background: var(--ui-glaze-sheen, none), var(--ui-neutral-fill, var(--surface-soft));
   color: var(--muted);
-  border-color: var(--border);
+  border-color: var(--ui-neutral-border, var(--border));
 }
 :root[data-ui-theme='pearl'][data-palette] :is(.badge-purple, .pearl-chip--info):not(.ui-badge) {
-  background: var(--info-soft);
-  color: var(--info);
-  border-color: var(--info-border);
+  background: var(--ui-glaze-sheen, none), var(--ui-info-fill, var(--info-soft));
+  color: var(--ui-info-ink, var(--info));
+  border-color: var(--ui-info-border, var(--info-border));
 }
 
 /* Unified segmented controls across charts, workspace toggles, governance, and billing views. */

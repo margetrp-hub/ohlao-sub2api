@@ -1,16 +1,16 @@
 <template>
-  <span
-    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
-    :class="statusClass"
-  >
+  <UiBadge :tone="statusTone">
     {{ statusLabel }}
-  </span>
+  </UiBadge>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiBadge } from '@ai-design-system/ui/primitives'
 import type { OrderStatus } from '@/types/payment'
+
+type BadgeTone = 'neutral' | 'accent' | 'info' | 'success' | 'warning' | 'danger'
 
 const props = defineProps<{
   status: OrderStatus
@@ -18,20 +18,20 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const statusMap: Record<OrderStatus, { key: string; class: string }> = {
-  PENDING: { key: 'payment.status.pending', class: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400' },
-  PAID: { key: 'payment.status.paid', class: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' },
-  RECHARGING: { key: 'payment.status.recharging', class: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400' },
-  COMPLETED: { key: 'payment.status.completed', class: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' },
-  EXPIRED: { key: 'payment.status.expired', class: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400' },
-  CANCELLED: { key: 'payment.status.cancelled', class: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400' },
-  FAILED: { key: 'payment.status.failed', class: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' },
-  REFUND_REQUESTED: { key: 'payment.status.refund_requested', class: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400' },
-  REFUNDING: { key: 'payment.status.refunding', class: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400' },
-  REFUND_PENDING: { key: 'payment.status.refund_pending', class: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400' },
-  REFUNDED: { key: 'payment.status.refunded', class: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400' },
-  PARTIALLY_REFUNDED: { key: 'payment.status.partially_refunded', class: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400' },
-  REFUND_FAILED: { key: 'payment.status.refund_failed', class: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400' },
+const statusMap: Record<OrderStatus, { key: string; tone: BadgeTone }> = {
+  PENDING: { key: 'payment.status.pending', tone: 'warning' },
+  PAID: { key: 'payment.status.paid', tone: 'info' },
+  RECHARGING: { key: 'payment.status.recharging', tone: 'accent' },
+  COMPLETED: { key: 'payment.status.completed', tone: 'success' },
+  EXPIRED: { key: 'payment.status.expired', tone: 'neutral' },
+  CANCELLED: { key: 'payment.status.cancelled', tone: 'neutral' },
+  FAILED: { key: 'payment.status.failed', tone: 'danger' },
+  REFUND_REQUESTED: { key: 'payment.status.refund_requested', tone: 'warning' },
+  REFUNDING: { key: 'payment.status.refunding', tone: 'warning' },
+  REFUND_PENDING: { key: 'payment.status.refund_pending', tone: 'warning' },
+  REFUNDED: { key: 'payment.status.refunded', tone: 'info' },
+  PARTIALLY_REFUNDED: { key: 'payment.status.partially_refunded', tone: 'info' },
+  REFUND_FAILED: { key: 'payment.status.refund_failed', tone: 'danger' },
 }
 
 const statusLabel = computed(() => {
@@ -39,8 +39,8 @@ const statusLabel = computed(() => {
   return entry ? t(entry.key) : props.status
 })
 
-const statusClass = computed(() => {
+const statusTone = computed<BadgeTone>(() => {
   const entry = statusMap[props.status]
-  return entry?.class ?? 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
+  return entry?.tone ?? 'neutral'
 })
 </script>

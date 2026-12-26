@@ -122,7 +122,7 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-nav-collapsed .pearl-sidebar-cmd { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 10px; }
 .pearl-brand-area .pearl-brand { padding-bottom: 2px; }
 .pearl-brand-version { display: inline-flex; align-items: center; width: fit-content; max-width: calc(100% - 50px); margin: 4px 0 0 46px; font-family: var(--font-mono); font-size: 10.5px; }
-.pearl-brand-version > button { min-height: 20px; padding: 1px 7px; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.4; white-space: nowrap; border-radius: 999px; }
+.pearl-brand-version > button { min-height: 20px; padding: 1px 7px; font-family: var(--font-mono); font-size: 10.5px; line-height: 1.4; white-space: nowrap; border-radius: var(--ui-badge-radius, 7px); }
 .pearl-nav-scroll { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 6px 2px 14px; margin: 0; scrollbar-width: thin; scrollbar-color: transparent transparent; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 14px), transparent 100%); }
 .pearl-nav-scroll:hover { scrollbar-color: color-mix(in srgb, var(--muted) 30%, transparent) transparent; }
 .pearl-nav-scroll::-webkit-scrollbar { width: 4px; height: 0; }
@@ -229,7 +229,7 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-breadcrumb { gap: 6px; color: var(--muted); font-size: 12.5px; }
 .pearl-breadcrumb-section { white-space: nowrap; flex: none; color: var(--muted); font-weight: 480; }
 .pearl-breadcrumb-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-size: 15px; font-weight: 620; letter-spacing: -.022em; line-height: 1.3; color: var(--text); }
-.pearl-breadcrumb-count { flex: none; padding: 1px 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-soft); font-family: var(--font-mono); font-size: 11.5px; font-weight: 550; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pearl-breadcrumb-count { flex: none; padding: 1px 7px; border: 1px solid var(--border); border-radius: var(--ui-badge-radius, 7px); background: var(--surface-soft); font-family: var(--font-mono); font-size: 11.5px; font-weight: 550; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pearl-appearance { gap: 6px; flex: none; }
 .pearl-header-appearance { border-left: 1px solid var(--pearl-divider, var(--border)); padding-left: 8px; }
 .pearl-header-balance { border-left: 1px solid var(--pearl-divider, var(--border)); padding-left: 8px; }

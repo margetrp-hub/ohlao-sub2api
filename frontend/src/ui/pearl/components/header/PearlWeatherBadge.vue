@@ -461,7 +461,7 @@ onBeforeUnmount(() => {
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border-radius: var(--ui-badge-radius, var(--radius-control, 999px));
+  border-radius: var(--radius-control, 10px);
   border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text);
@@ -671,7 +671,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   line-height: 1.2;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--ui-badge-radius, 7px);
   background: color-mix(in srgb, var(--muted) 14%, transparent);
   color: var(--muted);
 }
