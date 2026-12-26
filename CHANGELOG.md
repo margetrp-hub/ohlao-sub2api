@@ -2,6 +2,14 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.19] - 2026-12-26
+
+### OHLao Craft UI `v1.42.2` 同步、暗色分段与流光外溢修复及全站圆角统一
+- **上游设计系统 `v1.42.2` 全量同步**：同步 5 个 `@ai-design-system/*@1.42.2` 依赖包，接入暗色模式 `designsDark` 词元与防塑料白边发丝高光，以及 `UiGlowBorder` 透明卡片零渗入外溢光晕遮罩（`mask-composite: exclude`）。
+- **修复暗色分段刺眼白边与右侧裁切**：消除深色模式 `UiSegmentedControl` 选中态纯白顶描边；修正 `.usage-granularity` 宽度自适应，彻底解决「按天 / 按小时」切换条右侧裁切问题。
+- **修复 `API 接入地址` 流光糊雾与双层外框**：全站 4 处 `UiGlowBorder`（工作台快捷栏、钱包卡、管理员账单主卡、订阅套餐卡）统一启用 `frame="flush"` 并绑定 `--ui-glow-radius: var(--radius-panel, 14px)`，消除透明液态玻璃内部灰雾与多余 18px 双层外框。
+- **全站控件圆角统一与光学聚光去重**：统一顶栏胶囊、公告/账号入口、快捷栏按钮、钱包按钮、Ops 监控 8 张卡片与液态玻璃图例胶囊（`--radius-control` / `--ui-kc-chip-r`），告别「又圆又方」混搭；`spotlight.ts` 委托上游 `mountOpticalPointerGlow`（净减 73 行），`craft-motion.css` 对齐圆形多阶柔光与 `220ms/420ms` 缓动。
+
 ## [v0.2.32-OL.1.18] - 2026-12-26
 
 ### OHLao Craft UI `v1.42.1` 全量升级、全断点自适应顶栏与设置页异步拆包
