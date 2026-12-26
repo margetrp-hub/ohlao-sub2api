@@ -157,7 +157,7 @@ function apply() {
 </template>
 
 <style>
-.pearl-range-trigger { display:inline-flex; align-items:center; justify-content:space-between; gap:9px; max-width:100%; min-height:38px; padding:8px 11px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--text); font-size:12px; text-align:left; }
+.pearl-range-trigger { display:inline-flex; align-items:center; justify-content:space-between; gap:9px; max-width:100%; min-height:38px; padding:8px 11px; border:1px solid var(--border); border-radius:var(--radius-control,9px); background:var(--surface); color:var(--text); font-size:12px; text-align:left; }
 .pearl-range-trigger>span { min-width:0; overflow-wrap:anywhere; }.pearl-range-trigger>svg { flex:none; color:var(--muted); }
 .pearl-range-trigger[data-state='open'] { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
 .pearl-range-panel { z-index:100000200; width:400px; max-width:calc(100vw - 24px); max-height:min(660px,var(--reka-popover-content-available-height)); overflow-y:auto; overscroll-behavior:contain; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:min(var(--radius-overlay,16px),20px); box-shadow:inset 0 1px 0 var(--glass-highlight),0 18px 60px #16384726; animation:pearl-overlay-in .18s ease-out; }

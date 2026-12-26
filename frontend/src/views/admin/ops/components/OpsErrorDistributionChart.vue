@@ -100,7 +100,7 @@ const proportionItems = computed(() =>
         </h3>
         <button
           type="button"
-          class="btn btn-secondary !min-h-0 shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
+          class="btn btn-secondary !min-h-0 shrink-0 rounded-[var(--radius-control,8px)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
           :disabled="state !== 'ready'"
           :title="t('admin.ops.errorTrend')"
           @click="emit('openDetails')"

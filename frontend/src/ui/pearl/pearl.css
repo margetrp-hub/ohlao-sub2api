@@ -36,6 +36,9 @@ html[data-ui-theme='pearl'] {
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
   --panel-inset: 18px; --content-inset: 22px; --section-gap: 14px;
   --radius-panel: 14px; --radius-control: 11px;
+  --radius-control-inner: max(2px, calc(var(--radius-control, 10px) - 3px));
+  --ui-radius-control: var(--radius-control, 10px);
+  --ui-kc-chip-r: var(--radius-control, 10px);
   /* @ai-design-system/ui 通用几何与字体桥接（颜色桥接限定于 Pearl 8 组原生色板，避免与新标准色板产生 var() 环） */
   --ui-radius: min(var(--radius-control, 10px), 10px);
   --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
@@ -54,6 +57,9 @@ html[data-ui-theme='pearl'] {
   scrollbar-gutter: stable;
 }
 :root.ui-theme[data-ui-theme='pearl'][data-palette][data-theme] {
+  --radius-control-inner: max(2px, calc(var(--radius-control, 10px) - 3px));
+  --ui-radius-control: var(--radius-control, 10px);
+  --ui-kc-chip-r: var(--radius-control, 10px);
   --ui-radius: min(var(--radius-control, 10px), 10px);
   --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
   --ui-shadow: var(--panel-shadow);
@@ -179,11 +185,11 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-header-page-actions .connect-action { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: var(--radius-control, 8px); background: var(--accent); color: var(--on-accent, #fff); font-size: 12px; font-weight: 560; line-height: 1; white-space: nowrap; text-decoration: none; box-shadow: inset 0 1px 0 #ffffff24, 0 2px 8px color-mix(in srgb, var(--accent) 24%, transparent); transition: filter .16s ease, transform .16s ease; }
 .pearl-header-page-actions .connect-action:hover { filter: brightness(1.06); transform: translateY(-0.5px); }
 .pearl-header-page-actions .ops-action-strip { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
-.pearl-header-page-actions .ops-pill { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-soft); color: var(--text); font-size: 11.5px; font-weight: 500; white-space: nowrap; text-decoration: none; transition: border-color .16s ease, color .16s ease, background-color .16s ease; }
+.pearl-header-page-actions .ops-pill { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--radius-control, 8px); background: var(--surface-soft); color: var(--text); font-size: 11.5px; font-weight: 500; white-space: nowrap; text-decoration: none; transition: border-color .16s ease, color .16s ease, background-color .16s ease; }
 .pearl-header-page-actions .ops-pill:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent); background: var(--surface); }
 .pearl-header-page-actions .ops-pill.is-alert { border-color: color-mix(in srgb, var(--danger, #dc2626) 40%, var(--border)); background: color-mix(in srgb, var(--danger, #dc2626) 9%, var(--surface)); color: var(--danger, #dc2626); }
-.pearl-header-page-actions .pearl-header-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); }
-.pearl-header-page-actions .pearl-header-tabs .tab { height: 26px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--muted); background: transparent; white-space: nowrap; }
+.pearl-header-page-actions .pearl-header-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-control, 9px); background: var(--surface-soft); }
+.pearl-header-page-actions .pearl-header-tabs .tab { height: 26px; min-height: 26px; padding: 0 10px; border: 0; border-radius: var(--radius-control-inner, 7px); font-size: 12px; font-weight: 500; color: var(--muted); background: transparent; white-space: nowrap; }
 .pearl-header-page-actions .pearl-header-tabs .tab.tab-active { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
 .pearl-header-page-actions .po-actions { display: inline-flex; align-items: center; gap: 6px; }
 .pearl-header-page-actions .po-button,
@@ -194,8 +200,10 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-header-page-actions .usage-command-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .pearl-header-page-actions .usage-records-jump { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control, 8px); background: var(--surface-soft); color: var(--text); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .pearl-header-page-actions .usage-records-jump:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent); }
-.pearl-header-page-actions .usage-granularity { width: 96px; }
-.pearl-header-page-actions .usage-granularity :is(button, [role='combobox']) { min-height: 30px; height: 30px; font-size: 12px; }
+.pearl-header-page-actions .usage-granularity { width: auto; flex: none; }
+.pearl-header-page-actions .usage-granularity:has(.pearl-select-trigger) { width: 96px; }
+.pearl-header-page-actions .usage-granularity :is(button:not(.ui-tab):not(.ui-seg-btn), [role='combobox']) { min-height: 30px; height: 30px; font-size: 12px; }
+.pearl-header-page-actions .usage-granularity :is(.ui-tab, .ui-seg-btn) { min-height: 24px; height: 24px; padding-block: 0; padding-inline: 10px; font-size: 12px; white-space: nowrap; }
 .pearl-header-page-actions .connection-link { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control, 8px); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 500; white-space: nowrap; text-decoration: none; }
 .pearl-header-page-actions .connection-link:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent); }
 .pearl-header-page-actions .plaza-heading-actions { display: inline-flex; align-items: center; gap: 6px; }
@@ -205,8 +213,8 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-header-page-actions .back-button:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--accent); }
 .pearl-header-page-actions .pearl-service-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .pearl-header-page-actions .pearl-service-actions .btn-icon { width: 30px !important; height: 30px !important; min-height: 30px !important; }
-.pearl-header-page-actions .global-chart-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); }
-.pearl-header-page-actions .global-chart-btn { height: 24px; padding: 0 8px; border: 0; border-radius: 6px; font-size: 11.5px; color: var(--muted); background: transparent; white-space: nowrap; }
+.pearl-header-page-actions .global-chart-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-control, 8px); background: var(--surface-soft); }
+.pearl-header-page-actions .global-chart-btn { height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-control-inner, 6px); font-size: 11.5px; color: var(--muted); background: transparent; white-space: nowrap; }
 .pearl-header-page-actions .global-chart-btn.is-active { background: var(--surface); color: var(--accent); font-weight: 600; }
 .pearl-header-page-actions .speed-probe-btn { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control, 8px); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .pearl-header-page-actions :is(.bg-white, .dark\:bg-dark-800) { background-color: var(--surface); }
@@ -223,7 +231,7 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
 .pearl-appearance { gap: 6px; flex: none; }
 .pearl-header-appearance { border-left: 1px solid var(--pearl-divider, var(--border)); padding-left: 8px; }
 .pearl-header-balance { border-left: 1px solid var(--pearl-divider, var(--border)); padding-left: 8px; }
-.pearl-icon-button { display: inline-flex; justify-content: center; align-items: center; height: 34px; width: 34px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); flex: none; }
+.pearl-icon-button { display: inline-flex; justify-content: center; align-items: center; height: 34px; width: 34px; border-radius: var(--radius-control, 8px); border: 1px solid transparent; background: transparent; color: var(--muted); flex: none; }
 .pearl-icon-button:hover:not(:disabled), .pearl-icon-button[data-state='open']:not(:disabled) { background: var(--surface-soft); color: var(--text); }
 .pearl-icon-button:active:not(:disabled) { transform: translateY(1px); }
 .pearl-icon-button:disabled { opacity: .38; cursor: not-allowed; }

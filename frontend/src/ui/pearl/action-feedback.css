@@ -18,6 +18,8 @@ html[data-ui-theme='pearl'][data-theme='dark'] {
 html[data-ui-theme='pearl'] :is(
   .btn, .ohl-action, .po-button, .pearl-auth-button, [data-pearl-action='primary'],
   .pearl-icon-button, .po-icon-button, .pearl-dialog-close, .pearl-auth-visibility,
+  .pearl-header-cmd-capsule, .pearl-ann-trigger, .pearl-account-trigger,
+  .quickbar-copy, .quickbar-chip, .refresh-button,
   .back-button, .comparison-clear, .comparison-remove,
   .pearl-select-trigger, .pearl-range-trigger,
   .pearl-pagination button, .key-action-button

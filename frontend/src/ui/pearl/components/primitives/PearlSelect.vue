@@ -210,7 +210,7 @@ function closeFocus(event: Event) {
 </template>
 
 <style scoped>
-.pearl-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:34px;padding:6px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 var(--glass-highlight);transition:border-color 140ms,box-shadow 140ms,background 140ms}
+.pearl-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:34px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-control,9px);background:var(--surface);color:var(--text);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 var(--glass-highlight);transition:border-color 140ms,box-shadow 140ms,background 140ms}
 .pearl-select-trigger:hover:not(:disabled){border-color:color-mix(in srgb,var(--muted) 50%,var(--border));background:var(--surface-soft)}
 .pearl-select-trigger:focus-visible,.pearl-select-trigger[data-state=open]{outline:2px solid color-mix(in srgb,var(--accent) 32%,transparent);outline-offset:2px;border-color:var(--accent)}
 .pearl-select[data-invalid] .pearl-select-trigger{border-color:var(--danger)}

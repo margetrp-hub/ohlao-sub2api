@@ -26,8 +26,8 @@
 .pearl-popover-menu { background:var(--surface) !important; color:var(--text) !important; border:1px solid var(--border) !important; border-radius:12px !important; box-shadow:var(--pearl-edge), 0 14px 36px -14px #091c2838 !important; animation:pearl-surface-fade-in 240ms var(--ui-ease-out-soft) both; }
 .pearl-popover-menu button { color:var(--text); transition:background-color 220ms ease, color 220ms ease; }
 .pearl-popover-menu button:hover { background:var(--accent-soft); color:var(--accent); }
-.pearl-segment-switch { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--border); border-radius:10px; background:var(--surface-soft); }
-.pearl-segment-switch button { padding:5px 10px; border:1px solid transparent; border-radius:7px; font-size:12px; font-weight:450; color:var(--muted); transition:background-color 220ms ease, color 220ms ease, border-color 220ms ease, box-shadow 220ms ease; }
+.pearl-segment-switch { display:inline-flex; gap:3px; padding:3px; border:1px solid var(--border); border-radius:var(--radius-control,10px); background:var(--surface-soft); }
+.pearl-segment-switch button { padding:5px 10px; border:1px solid transparent; border-radius:var(--radius-control-inner,7px); font-size:12px; font-weight:450; color:var(--muted); transition:background-color 220ms ease, color 220ms ease, border-color 220ms ease, box-shadow 220ms ease; }
 .pearl-segment-switch button:hover { color:var(--text); }
 .pearl-segment-switch button[aria-pressed='true'] { background:var(--surface); color:var(--accent); border-color:color-mix(in srgb,var(--accent) 18%,var(--border)); box-shadow:var(--pearl-edge), 0 1px 3px color-mix(in srgb,var(--text) 8%,transparent); }
 .pearl-main .workspace-error { display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid color-mix(in srgb,var(--danger) 25%,var(--border)); border-radius:var(--radius-control); background:color-mix(in srgb,var(--danger) 8%,var(--surface)); color:var(--danger); font-size:12px; }
@@ -61,8 +61,8 @@
 .pearl-ops h1,.pearl-governance h1{font-family:var(--font-display);font-size:21px;font-weight:600;letter-spacing:-.03em}
 .pearl-governance > header{margin-bottom:16px;align-items:center}
 .pearl-governance > header p{font-size:12.5px;line-height:1.65}
-.pearl-governance .tabs{display:flex;gap:5px;padding:5px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft);max-width:100%;overflow-x:auto}
-.pearl-governance .tab{padding:8px 13px;white-space:nowrap;font-size:12px;border-radius:7px}
+.pearl-governance .tabs{display:flex;gap:5px;padding:5px;border:1px solid var(--border);border-radius:var(--radius-control,10px);background:var(--surface-soft);max-width:100%;overflow-x:auto}
+.pearl-governance .tab{padding:8px 13px;white-space:nowrap;font-size:12px;border-radius:var(--radius-control-inner,7px)}
 .pearl-governance .tab-active{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #00000008}
 @container pearl-ops (min-width:1080px){.pearl-ops-signals,.pearl-ops-analysis{grid-template-columns:minmax(270px,1fr) minmax(290px,1.05fr) minmax(350px,1.35fr)}.pearl-ops-signals > :last-child,.pearl-ops-analysis > :last-child{grid-column:auto}}
 @container pearl-ops (max-width:640px){.pearl-ops-signals,.pearl-ops-analysis{grid-template-columns:minmax(0,1fr)}.pearl-ops-signals > :last-child,.pearl-ops-analysis > :last-child{grid-column:auto}}
@@ -71,7 +71,7 @@ html[data-ui-theme='pearl'] .modal-header{padding:20px 24px 16px;border-color:va
 html[data-ui-theme='pearl'] .modal-title{font-family:var(--font-display);font-size:19px;font-weight:580;letter-spacing:-.025em}
 html[data-ui-theme='pearl'] .modal-body{padding:20px 24px}
 html[data-ui-theme='pearl'] .modal-footer{background:var(--surface-soft);border-color:var(--border);padding:14px 24px}
-html[data-ui-theme='pearl'] :is(.input,.input-ring){box-shadow:inset 0 1px 1px #00000003;background-color:var(--surface);border-color:var(--border);border-radius:8px}
+html[data-ui-theme='pearl'] :is(.input,.input-ring){box-shadow:inset 0 1px 1px #00000003;background-color:var(--surface);border-color:var(--border);border-radius:var(--radius-control,8px)}
 .pearl-main :is(.table-header,.table-header th){background-color:var(--surface-soft);font-weight:560;font-size:12.5px;letter-spacing:.015em}
 .pearl-main :is(.btn-secondary,.btn-ghost){box-shadow:none}
 .pearl-key-lookup{background:var(--canvas)!important;color:var(--text)}

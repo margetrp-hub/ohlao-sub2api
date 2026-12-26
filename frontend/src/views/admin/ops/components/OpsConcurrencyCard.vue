@@ -410,7 +410,7 @@ watch(
           <!-- 用户视图切换按钮 -->
           <button
             type="button"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control,8px)] border transition-colors"
             :class="showByUser
               ? 'border-[color-mix(in_srgb,var(--accent)_40%,var(--border))] bg-[var(--accent-soft)] text-[var(--accent)]'
               : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]'"
@@ -424,7 +424,7 @@ watch(
           <!-- 刷新按钮 -->
           <button
             type="button"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-45"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control,8px)] border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-45"
             :disabled="loading"
             :title="t('common.refresh')"
             @click="loadData"
@@ -464,7 +464,7 @@ watch(
               / {{ aggregateSummary.cap.toLocaleString() }}
             </span>
             <span
-              class="ml-1 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-medium tabular-nums bg-[var(--surface-soft)]"
+              class="ml-1 rounded-[var(--ui-badge-radius,var(--radius-control,6px))] px-1.5 py-0.5 font-mono text-[10.5px] font-medium tabular-nums bg-[var(--surface-soft)]"
               :style="getLoadTextStyle(aggregateSummary.loadPct)"
             >
               {{ aggregateSummary.loadPct }}%

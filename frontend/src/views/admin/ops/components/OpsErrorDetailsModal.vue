@@ -261,7 +261,7 @@ watch(
           </div>
 
           <div class="flex items-center justify-end">
-            <button type="button" class="rounded-lg bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:bg-[var(--border)]" @click="resetFilters">
+            <button type="button" class="rounded-[var(--radius-control,8px)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:bg-[var(--border)]" @click="resetFilters">
               {{ t('common.reset') }}
             </button>
           </div>

@@ -37,19 +37,19 @@
   white-space: nowrap;
   background: rgba(255, 255, 255, .18);
   border-color: rgba(255, 255, 255, .34);
-  border-radius: 9999px;
+  border-radius: var(--radius-control, 999px);
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid .billing-summary .period-switch button {
   color: var(--wallet-text);
   white-space: nowrap;
-  border-radius: 9999px;
+  border-radius: var(--radius-control-inner, 999px);
 }
 
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid .billing-summary .period-switch button[aria-pressed='true'],
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid .billing-summary .billing-link,
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .wallet-card .wallet-action {
-  border-radius: 9999px;
+  border-radius: var(--radius-control, 999px);
   background: var(--wallet-button-bg);
   border-color: transparent;
   color: var(--wallet-button-text);

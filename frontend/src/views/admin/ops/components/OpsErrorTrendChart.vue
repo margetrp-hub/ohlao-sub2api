@@ -87,7 +87,7 @@ const state = computed<ChartState>(() => {
         <div class="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--danger)_38%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
+            class="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-control,8px)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--danger)_38%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
             :disabled="!hasRequestErrors"
             @click="emit('openRequestErrors')"
           >
@@ -98,7 +98,7 @@ const state = computed<ChartState>(() => {
           </button>
           <button
             type="button"
-            class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--warning)_40%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
+            class="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-control,8px)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--warning)_40%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
             :disabled="!hasUpstreamErrors"
             @click="emit('openUpstreamErrors')"
           >

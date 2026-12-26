@@ -29,7 +29,7 @@
       <div class="flex items-center gap-2">
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
+          class="inline-flex items-center gap-1 rounded-[var(--radius-control,8px)] px-2.5 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20"
           :disabled="saving"
           @click="toggleShowInOps(true)"
         >
@@ -38,7 +38,7 @@
         </button>
         <router-link
           to="/admin/channels/monitor?tab=degrade"
-          class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
+          class="inline-flex items-center gap-1 rounded-[var(--radius-control,8px)] px-2.5 py-1 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
         >
           {{ isZh ? '前往完整面板' : 'Open Panel' }}
           <Icon name="arrowRight" size="xs" />
@@ -95,7 +95,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <label class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs text-[var(--text)]">
+          <label class="inline-flex items-center gap-1.5 rounded-[var(--radius-control,10px)] border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 py-1 text-xs text-[var(--text)]">
             <span>{{ isZh ? '巡检开关' : 'Auto' }}</span>
             <Toggle
               :model-value="overview.config.enabled"
@@ -129,7 +129,7 @@
           </router-link>
           <button
             type="button"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-control,8px)] text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
             :title="isZh ? '在 OPS 看板收起此模块' : 'Hide from OPS'"
             :disabled="saving"
             @click="toggleShowInOps(false)"

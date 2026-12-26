@@ -41,7 +41,7 @@ const authStore = useAuthStore()
 .charts-controls>:first-child { width:fit-content; max-width:min(260px,100%); }
 .charts-actions { display:flex; align-items:center; gap:9px; white-space:nowrap; }
 .granularity { width:104px; flex-shrink:0; }
-.refresh-button { width:33px; height:33px; display:grid; place-items:center; border:1px solid var(--border); border-radius:8px; color:var(--muted); background:var(--surface); }
+.refresh-button { width:33px; height:33px; display:grid; place-items:center; border:1px solid var(--border); border-radius:var(--radius-control,8px); color:var(--muted); background:var(--surface); }
 .refresh-button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 .refresh-button:disabled { opacity:.5; cursor:wait; }
 .spinning { animation:pearl-refresh 1s linear infinite; }

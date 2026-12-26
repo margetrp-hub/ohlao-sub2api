@@ -24,6 +24,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const nextFrame = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+
 describe('Pearl segmented controls', () => {
   it('tracks a dynamically mounted aria-pressed group and disconnects it on removal', async () => {
     const group = document.createElement('div')
@@ -37,15 +42,18 @@ describe('Pearl segmented controls', () => {
     })
     wrapper.element.append(group)
     await flushPromises()
+    await nextFrame()
     expect(group.dataset.indicatorReady).toBe('true')
     expect(group.style.getPropertyValue('--ui-tab-indicator-x')).toBe('2.00px')
     buttons[0].setAttribute('aria-pressed', 'false')
     buttons[1].setAttribute('aria-pressed', 'true')
     await flushPromises()
+    await nextFrame()
     expect(group.style.getPropertyValue('--ui-tab-indicator-x')).toBe('32.00px')
     expect(group.style.getPropertyValue('--ui-tab-indicator-w')).toBe('28.00px')
     group.remove()
     await flushPromises()
+    await nextFrame()
     expect(group.dataset.indicatorReady).toBeUndefined()
     expect(group.dataset.state).toBeUndefined()
   })
@@ -78,13 +86,21 @@ it('tracks one hovered card per frame and ignores touch input', () => {
   }
   move(70, 'touch')
   expect(frames).toHaveLength(0)
+  expect(card.style.getPropertyValue('--spot-x')).toBe('')
+  // First entry snaps immediately to pointer without jumping from 50%
   move(90, 'mouse')
+  expect(card.style.getPropertyValue('--spot-x')).toBe('60.0px')
+  expect(card.style.getPropertyValue('--spot-y')).toBe('20.0px')
+  // Subsequent pointer move schedules damped rAF interpolation and settles cleanly
   move(120, 'mouse')
   expect(frames).toHaveLength(1)
-  frames[0](16)
-  expect(card.style.getPropertyValue('--spot-x')).toBe('90px')
-  expect(card.style.getPropertyValue('--spot-y')).toBe('20px')
+  for (let i = 0; i < 40 && frames.length; i++) {
+    const fn = frames.shift()!
+    fn((i + 1) * 16)
+  }
+  expect(card.style.getPropertyValue('--spot-x')).toBe('90.0px')
+  expect(card.style.getPropertyValue('--spot-y')).toBe('20.0px')
   stop()
   move(80, 'mouse')
-  expect(frames).toHaveLength(1)
+  expect(frames).toHaveLength(0)
 })

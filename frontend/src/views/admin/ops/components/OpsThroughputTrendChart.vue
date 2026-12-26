@@ -105,7 +105,7 @@ function downloadChart() {
           <template v-if="!props.fullscreen">
             <button
               type="button"
-              class="inline-flex shrink-0 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
+              class="inline-flex shrink-0 items-center rounded-[var(--radius-control,8px)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
               :disabled="state !== 'ready'"
               :title="t('admin.ops.requestDetails.title')"
               @click="emit('openDetails')"
@@ -114,7 +114,7 @@ function downloadChart() {
             </button>
             <button
               type="button"
-              class="inline-flex shrink-0 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
+              class="inline-flex shrink-0 items-center rounded-[var(--radius-control,8px)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
               :disabled="state !== 'ready'"
               :title="t('admin.ops.charts.resetZoomHint')"
               @click="resetZoom"
@@ -123,7 +123,7 @@ function downloadChart() {
             </button>
             <button
               type="button"
-              class="inline-flex shrink-0 items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
+              class="inline-flex shrink-0 items-center rounded-[var(--radius-control,8px)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:bg-[var(--surface-soft)] disabled:opacity-45"
               :disabled="state !== 'ready'"
               :title="t('admin.ops.charts.downloadChartHint')"
               @click="downloadChart"

@@ -323,4 +323,42 @@ describe('Pearl interactive appearance transitions', () => {
     expect(root.dataset.theme).toBe('light')
     delete (window as { __APP_CONFIG__?: Record<string, unknown> }).__APP_CONFIG__
   })
+
+  it('prevents segmented clipping, double-tray glow banners, and mixed pill/square control radii across header, dashboard, and ops cards', () => {
+    const readPearl = (rel: string) => readFileSync(resolve(__dirname, '..', rel), 'utf8')
+    const readView = (rel: string) => readFileSync(resolve(__dirname, '../../../views', rel), 'utf8')
+
+    // 1. Segmented granularity control must expand to fit labels instead of locking to 86px/96px/108px
+    const pearlCss = readPearl('pearl.css')
+    const surfacesCss = readPearl('surfaces.css')
+    const usageSurface = readPearl('components/usage/PearlUsageSurface.vue')
+    expect(pearlCss).toContain('.pearl-header-page-actions .usage-granularity { width: auto; flex: none; }')
+    expect(surfacesCss).toContain(":root[data-ui-theme='pearl'][data-palette] .usage-granularity { width: auto; }")
+    expect(usageSurface).toContain('.pearl-usage-surface :deep(.usage-granularity){width:auto;')
+
+    // 2. User Dashboard glow banner must stay flush (no outer 18px double-nested tray)
+    const userDash = readPearl('components/overview/PearlUserDashboard.vue')
+    expect(userDash).toContain('<UiGlowBorder class="workspace-quickbar-glow" frame="flush"')
+    expect(userDash).not.toMatch(/\.quickbar-(?:copy|chip)\{[^}]*border-radius:\s*[78]px/)
+    expect(userDash).toContain('border-radius:var(--radius-control,10px)')
+
+    // 3. Header & chart interactive controls share --radius-control (zero hardcoded mixed pill/square drift)
+    expect(readPearl('components/PearlHeader.vue')).toContain('border-radius: var(--radius-control, 8px);')
+    expect(readPearl('components/header/PearlAnnouncementCenter.vue')).toContain('border-radius:var(--radius-control,9px)')
+    expect(readPearl('components/header/PearlAccountOverview.vue')).toContain('border-radius:var(--radius-control,8px)')
+    expect(readPearl('components/overview/PearlUserCharts.vue')).toContain('border-radius:var(--radius-control,8px)')
+    expect(readPearl('components/usage/PearlUsageCharts.vue')).toContain('border-radius:var(--radius-control,8px)')
+
+    // 4. Ops Dashboard card toolbar buttons follow --radius-control rather than hardcoded Tailwind rounded-lg
+    for (const file of [
+      'admin/ops/components/OpsGPTDegradeCard.vue',
+      'admin/ops/components/OpsConcurrencyCard.vue',
+      'admin/ops/components/OpsThroughputTrendChart.vue',
+      'admin/ops/components/OpsErrorDistributionChart.vue',
+      'admin/ops/components/OpsErrorTrendChart.vue',
+      'admin/ops/components/OpsAlertRulesCard.vue',
+    ]) {
+      expect(readView(file)).toContain('rounded-[var(--radius-control,')
+    }
+  })
 })

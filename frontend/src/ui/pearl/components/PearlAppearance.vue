@@ -221,7 +221,7 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
 
 <style scoped>
 .pearl-appearance { display: inline-flex; align-items: center; gap: 6px; }
-.pearl-appearance > .pearl-icon-button { width: 32px; height: 32px; min-height: 32px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+.pearl-appearance > .pearl-icon-button { width: 32px; height: 32px; min-height: 32px; border-radius: var(--radius-control, 9px); border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
 .pearl-appearance > .pearl-icon-button:hover,
 .pearl-appearance > .pearl-icon-button[data-state='open'] { color: var(--text); border-color: color-mix(in srgb, var(--accent) 32%, var(--border)); }
 .pearl-mode-cycle-btn { display: none; }
@@ -232,7 +232,7 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
   padding: 2px;
   gap: 1px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-control, 10px);
   background: var(--surface);
   box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.45));
 }
@@ -248,7 +248,7 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control-inner, 7px);
   background: transparent;
   color: var(--muted);
   cursor: pointer;

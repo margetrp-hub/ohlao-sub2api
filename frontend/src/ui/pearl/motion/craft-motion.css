@@ -115,13 +115,25 @@
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    background: radial-gradient(240px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-      color-mix(in srgb, var(--spot-ink, var(--accent)) 10%, transparent), transparent 85%);
+    background: radial-gradient(
+      12rem circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      color-mix(in srgb, var(--spot-ink, var(--accent)) 11%, rgba(255, 255, 255, 0.22)) 0%,
+      color-mix(in srgb, var(--spot-ink, var(--accent)) 4%, transparent) 36%,
+      transparent 72%
+    );
     opacity: 0;
-    transition: opacity 160ms ease-out;
+    transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  :root[data-ui-theme='pearl'][data-palette][data-theme='dark'] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid section, .inventory-item, .account-card)::after {
+    background: radial-gradient(
+      12rem circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      color-mix(in srgb, var(--spot-ink, var(--accent)) 15%, rgba(255, 255, 255, 0.04)) 0%,
+      color-mix(in srgb, var(--spot-ink, var(--accent)) 5%, transparent) 36%,
+      transparent 72%
+    );
   }
   :root[data-ui-theme='pearl'][data-palette] .wallet-card { --spot-ink: var(--wallet-text); }
-  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid section, .inventory-item, .account-card):is(:hover, :focus-within)::after { opacity: 1; }
+  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid section, .inventory-item, .account-card):is(:hover, :focus-within)::after { opacity: 1; transition-duration: 220ms; }
 }
 
 /* Keep card content above the spotlight layer while keeping contour textures pinned to the background. */

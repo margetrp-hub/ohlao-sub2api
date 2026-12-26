@@ -116,7 +116,7 @@ const breadcrumbCount = computed<string | null>(() => {
   height: 30px;
   padding: 0 9px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-control, 8px);
   background: var(--surface-soft);
   color: var(--muted);
   font-size: 12px;

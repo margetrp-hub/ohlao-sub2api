@@ -131,11 +131,11 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .snapshot-time{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
 .snapshot-time.stale{color:var(--warning);border-color:color-mix(in srgb,var(--warning) 40%,var(--border))}
 .ops-action-strip{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex-wrap:balance;gap:6px}
-.ops-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:12px;transition:border-color 180ms ease,background-color 180ms ease}
+.ops-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:var(--radius-control,8px);background:var(--surface);color:var(--text);font-size:12px;transition:border-color 180ms ease,background-color 180ms ease}
 .ops-pill:hover{border-color:color-mix(in srgb,var(--accent) 42%,var(--border));background:var(--surface-soft)}
 .ops-pill.is-alert{border-color:var(--danger-border,color-mix(in srgb,var(--danger) 40%,var(--border)));background:var(--danger-soft,color-mix(in srgb,var(--danger) 10%,var(--surface)));color:var(--danger);font-weight:550}
 .overview-grid{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) minmax(0,.92fr);gap:var(--section-gap,14px)}
-.overview-grid>.billing-summary-glow{display:flex;flex-direction:column;min-width:0;border-radius:var(--radius-panel,14px)}
+.overview-grid>.billing-summary-glow{display:flex;flex-direction:column;min-width:0;--ui-glow-radius:var(--radius-panel,14px);border-radius:var(--radius-panel,14px)}
 .overview-grid>section,.overview-grid>.billing-summary-glow>section{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,14px);padding:16px 18px;background:var(--surface);box-shadow:var(--panel-shadow);transition:border-color 180ms ease}
 .overview-grid>.billing-summary-glow>.billing-summary{flex:1;height:100%;position:relative;overflow:hidden;background:var(--surface);border-color:color-mix(in srgb,var(--accent) 28%,var(--border))}
 .overview-grid>.traffic-summary{position:relative;overflow:hidden;background:var(--surface)}
@@ -149,8 +149,8 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .summary-icon{color:var(--accent);display:flex}
 .section-heading>svg,.section-heading-tools{color:var(--muted)}
 .section-heading-tools{display:inline-flex;align-items:center;gap:8px;flex:none}
-.period-switch{display:flex;padding:2px;border:1px solid var(--border);border-radius:7px;background:var(--surface-soft)}
-.period-switch button{border-radius:5px;padding:3px 8px;font-size:12px;color:var(--muted);transition:background-color 200ms ease,color 200ms ease}
+.period-switch{display:flex;padding:2px;border:1px solid var(--border);border-radius:var(--radius-control,8px);background:var(--surface-soft)}
+.period-switch button{border-radius:var(--radius-control-inner,5px);padding:3px 8px;font-size:12px;color:var(--muted);transition:background-color 200ms ease,color 200ms ease}
 .period-switch button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px #0000000a}
 .billing-label{color:var(--muted);font-size:12px;margin-top:10px}
 .billing-value{display:flex;gap:6px;align-items:baseline;font-family:var(--font-display);font-size:clamp(24px,2.5vw,32px);font-weight:540;letter-spacing:-.04em;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums lining-nums}

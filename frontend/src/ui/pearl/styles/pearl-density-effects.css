@@ -120,7 +120,7 @@
   position: relative;
   isolation: isolate;
   --segment-inset: 3px;
-  --segment-radius: 7px;
+  --segment-radius: var(--radius-control-inner, 7px);
   --segment-fill: var(--surface);
   --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
 }
@@ -151,11 +151,11 @@
 }
 :root[data-ui-theme='pearl'] [data-pearl-segment]:is(.period-switch, .chart-modes, .pearl-header-tabs) {
   --segment-inset: 2px;
-  --segment-radius: 5px;
+  --segment-radius: var(--radius-control-inner, 5px);
 }
 :root[data-ui-theme='pearl'] .pearl-checkout-tabs[data-pearl-segment] { --segment-inset: 4px; }
 :root[data-ui-theme='pearl'] .pearl-profile-quicknav[data-pearl-segment] { --segment-inset: 4px; }
-:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(.pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods)[data-pearl-segment] { --segment-radius: 999px; }
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) :is(.pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods, .chart-modes, .period-switch, .usage-detail-tabs, .distribution-source, .pearl-header-tabs)[data-pearl-segment] { --segment-radius: 999px; }
 :root[data-ui-theme='pearl'] .distribution-source[data-pearl-segment] {
   --segment-inset: 0px;
   --segment-fill: var(--accent-soft);
@@ -163,14 +163,11 @@
 }
 :root[data-ui-theme='pearl'] .usage-detail-tabs[data-pearl-segment] {
   --segment-inset: 3px;
-  --segment-radius: calc(var(--radius-control, 10px) - 2px);
+  --segment-radius: var(--radius-control-inner, 8px);
   --segment-fill: var(--surface);
   --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
 }
-:root[data-ui-theme='pearl'][data-ui-design='ios'] .usage-detail-tabs[data-pearl-segment] {
-  --segment-radius: 999px;
-}
-:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-usage-surface .usage-detail-tabs button {
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) .pearl-usage-surface .usage-detail-tabs button {
   border-radius: 999px;
 }
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods) {
@@ -180,7 +177,7 @@
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.chart-modes, .usage-detail-tabs, .distribution-source) {
   --segment-fill: var(--lg-pill-active-bg);
   --segment-stroke: var(--lg-pill-active-border);
-  --segment-radius: 6px;
+  --segment-radius: var(--radius-control-inner, 999px);
 }
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .chart-modes[data-pearl-segment] { --segment-inset: 3px; }
 :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .usage-detail-tabs[data-pearl-segment] { --segment-inset: 3px; }
