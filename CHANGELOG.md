@@ -4,9 +4,9 @@ All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are docu
 
 ## [v0.2.32-OL.1.20] - 2026-12-26
 
-### OHLao Craft UI `v1.44.0` 全量升级、液态左侧栏去接缝与订单徽章/同心圆角统一
-- **单源令牌收口与设计系统 `v1.44.0` 升级（含 `v1.43.1` / `v1.43.2`）**：同步 5 个 `@ai-design-system/*@1.44.0` 依赖包并接入 `tailwind-bridge.css`，清零下游对 `--ui-*` 的硬编码覆写，统一委托上游 `.ui-optical-surface` 光学聚光并落地 **C2 琉璃薄釉**徽章、**B2 玉瓷双边扫光**次级按钮与液态 **20 / 14 / 10 / 8 / 7px** 全同心圆角阶梯。
-- **消除液态浅色左侧栏青色渐变接缝**：降低液态玻璃过饱和放大（`--ios-sat: 1.24`）、柔化极光背景球占比并统一 `.pearl-sidebar` 为 `--ios-glass-strong`，使左侧栏从上到下均匀通透、彻底告别青色垂直渐变带。
+### OHLao Craft UI `v1.44.1` 全量升级、液态玻璃调节修复与订单徽章/同心圆角统一
+- **单源令牌收口与设计系统 `v1.44.1` 升级（含 `v1.43.1` / `v1.43.2` / `v1.44.0`）**：同步 5 个 `@ai-design-system/*@1.44.1` 依赖包并接入 `tailwind-bridge.css`（同时修复 `tailwind.config.js` 重复 `borderRadius` 键导致的 ESLint 报错与圆角桥接被覆盖问题），清零下游对 `--ui-*` 的硬编码覆写，统一委托上游 `.ui-optical-surface` 光学聚光并落地 **C2 琉璃薄釉**徽章、**B2 玉瓷双边扫光**次级按钮与液态 **20 / 14 / 10 / 8 / 7px** 全同心圆角阶梯。
+- **液态玻璃调节与左侧栏接缝同步修复**：降低液态玻璃过饱和放大（`--ios-sat: 1.24`）、柔化极光背景球占比并统一 `.pearl-sidebar` 为 `--ios-glass-strong`，消除浅色左侧栏青色渐变接缝；同时放宽浅色模式 `0%–100%` 雾度动态范围并透传 `data-ui-force-glass` 穿透 Windows `prefers-reduced-transparency` 降级保护，确保「清透 / 柔霜 / 冰川」与雾度滑块实时生效。
 - **顶栏与订单状态徽章精细收口**：移除 `.pearl-mode-segment` 对明暗三态切换器的残留覆盖，使顶栏三态切换（`10px / 6px`）与快捷命令、通知、余额等控件严格同心齐平；将 `OrderStatusBadge.vue` 迁至 `<UiBadge>`，订单列表 `已过期 / 已完成 / 待支付 / 失败` 统一呈现 C2 琉璃薄釉与 3D 晶珠 / 空心校标环；同步修复多页实机巡检视觉缺陷（`ui audit --downstream` 1,319 文件 0 问题）。
 
 ## [v0.2.32-OL.1.19] - 2026-12-26

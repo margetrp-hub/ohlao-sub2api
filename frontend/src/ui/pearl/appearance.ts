@@ -608,6 +608,7 @@ export function setPearlGlassVariant(value: string) {
     const root = document.documentElement
     root.setAttribute('data-ui-glass', next)
     root.setAttribute('data-ui-glass-variant', next)
+    root.setAttribute('data-ui-force-glass', 'true')
   }
 }
 
@@ -617,6 +618,7 @@ export function setPearlTransparency(value: number) {
   save('ohlao:pearl:transparency', String(next))
   if (typeof document !== 'undefined') {
     document.documentElement.style.setProperty('--ui-glass-tint', `${100 - next}%`)
+    document.documentElement.setAttribute('data-ui-force-glass', 'true')
   }
 }
 

@@ -49,8 +49,8 @@
     radial-gradient(ellipse 48% 42% at 82% 70%, rgba(96, 165, 250, 0.08), transparent 60%),
     linear-gradient(155deg, #edf4fc 0%, #f4f8fe 50%, #eef4fc 100%);
   --ios-glass: color-mix(in srgb, var(--ios-base) var(--ios-gt), transparent);
-  --ios-glass-card: color-mix(in srgb, var(--ios-base) clamp(62%, calc(56% + var(--ios-gt) * 0.42), 95%), transparent);
-  --ios-glass-strong: color-mix(in srgb, var(--ios-base) clamp(74%, calc(68% + var(--ios-gt) * 0.30), 96%), transparent);
+  --ios-glass-card: color-mix(in srgb, var(--ios-base) clamp(24%, calc(14% + var(--ios-gt) * 0.86), 95%), transparent);
+  --ios-glass-strong: color-mix(in srgb, var(--ios-base) clamp(34%, calc(22% + var(--ios-gt) * 0.78), 96%), transparent);
   --ios-glass-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.04) 44%, rgba(255, 255, 255, 0.14) 100%);
   --ios-rim: rgba(255, 255, 255, 0.94);
   --ios-border: rgba(255, 255, 255, 0.76);
@@ -62,12 +62,12 @@
     0 2px 6px rgba(15, 34, 66, 0.05);
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-ui-glass='clear'] {
-  --ios-blur: 10px;
+  --ios-blur: 4px;
   --ios-sat: 1.24;
   --ios-bri: 1.02;
 }
 :root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass'])[data-ui-glass='regular'] {
-  --ios-blur: 16px;
+  --ios-blur: 14px;
   --ios-sat: 1.22;
   --ios-bri: 1.01;
 }

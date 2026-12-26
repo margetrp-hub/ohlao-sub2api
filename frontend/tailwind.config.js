@@ -65,7 +65,8 @@ export default {
         md: 'var(--ui-radius-control-capped, 0.375rem)',
         lg: 'var(--ui-radius-control-capped, 0.5rem)',
         xl: 'var(--ui-panel-radius, 0.75rem)',
-        '2xl': 'var(--ui-panel-radius, 1rem)'
+        '2xl': 'var(--ui-panel-radius, 1rem)',
+        '4xl': '2rem'
       },
       fontFamily: {
         sans: [
@@ -144,9 +145,6 @@ export default {
       },
       backdropBlur: {
         xs: '2px'
-      },
-      borderRadius: {
-        '4xl': '2rem'
       }
     }
   },
