@@ -86,11 +86,12 @@ it('tracks one hovered card per frame and ignores touch input', () => {
   }
   move(70, 'touch')
   expect(frames).toHaveLength(0)
-  expect(card.style.getPropertyValue('--spot-x')).toBe('')
-  // First entry snaps immediately to pointer without jumping from 50%
+  expect(card.style.getPropertyValue('--ui-spot-x')).toBe('')
+  // First entry snaps immediately to pointer and binds upstream soft optical surface
   move(90, 'mouse')
-  expect(card.style.getPropertyValue('--spot-x')).toBe('60.0px')
-  expect(card.style.getPropertyValue('--spot-y')).toBe('20.0px')
+  expect(card.getAttribute('data-ui-spotlight')).toBe('soft')
+  expect(card.style.getPropertyValue('--ui-spot-x')).toBe('60.0px')
+  expect(card.style.getPropertyValue('--ui-spot-y')).toBe('20.0px')
   // Subsequent pointer move schedules damped rAF interpolation and settles cleanly
   move(120, 'mouse')
   expect(frames).toHaveLength(1)
@@ -98,8 +99,8 @@ it('tracks one hovered card per frame and ignores touch input', () => {
     const fn = frames.shift()!
     fn((i + 1) * 16)
   }
-  expect(card.style.getPropertyValue('--spot-x')).toBe('90.0px')
-  expect(card.style.getPropertyValue('--spot-y')).toBe('20.0px')
+  expect(card.style.getPropertyValue('--ui-spot-x')).toBe('90.0px')
+  expect(card.style.getPropertyValue('--ui-spot-y')).toBe('20.0px')
   stop()
   move(80, 'mouse')
   expect(frames).toHaveLength(0)

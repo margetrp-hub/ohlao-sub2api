@@ -264,11 +264,16 @@ describe('Pearl interactive appearance transitions', () => {
     expect(root.dataset.theme).toBe('dark')
   })
 
-  it('keeps high-specificity dark-mode token bridging and clamps --ui-radius against pill distortion', () => {
+  it('inherits upstream @ai-design-system/tokens radii forward and bridges Tailwind utilities without reverse --ui-radius overrides', () => {
     const pearlCss = readFileSync(resolve(__dirname, '../pearl.css'), 'utf8')
+    const tailwindCfg = readFileSync(resolve(__dirname, '../../../../tailwind.config.js'), 'utf8')
+    expect(pearlCss).toContain("@import '@ai-design-system/styles/tailwind-bridge.css';")
     expect(pearlCss).toContain(":root.ui-theme[data-ui-theme='pearl'][data-palette][data-theme]")
-    expect(pearlCss).toContain('--ui-radius: min(var(--radius-control, 10px), 10px);')
-    expect(pearlCss).toContain('--ui-panel-radius: min(var(--radius-panel, 14px), 16px);')
+    expect(pearlCss).toContain('--radius-control: var(--ui-radius-control, 10px);')
+    expect(pearlCss).toContain('--radius-panel: var(--ui-panel-radius, 14px);')
+    expect(tailwindCfg).toContain("var(--ui-radius-control-capped")
+    expect(tailwindCfg).toContain("var(--ui-panel-radius")
+    expect(root.dataset.uiUnifiedControls).toBe('true')
 
     const styleLayoutsCss = readCssWithLocalImports(resolve(__dirname, '../style-layouts.css'))
     expect(styleLayoutsCss).toContain(":root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover")

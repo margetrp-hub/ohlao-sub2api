@@ -59,6 +59,14 @@ export default {
         'ui-border': 'color-mix(in srgb, var(--ui-border, #e5e6eb) calc(<alpha-value> * 100%), transparent)',
         'ui-accent': 'color-mix(in srgb, var(--ui-accent, #18191c) calc(<alpha-value> * 100%), transparent)'
       },
+      borderRadius: {
+        sm: 'var(--ui-radius-sm, 0.25rem)',
+        DEFAULT: 'var(--ui-radius-control-capped, 0.375rem)',
+        md: 'var(--ui-radius-control-capped, 0.375rem)',
+        lg: 'var(--ui-radius-control-capped, 0.5rem)',
+        xl: 'var(--ui-panel-radius, 0.75rem)',
+        '2xl': 'var(--ui-panel-radius, 1rem)'
+      },
       fontFamily: {
         sans: [
           'Geist Variable',

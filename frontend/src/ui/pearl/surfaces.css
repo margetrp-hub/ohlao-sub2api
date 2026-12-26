@@ -26,10 +26,6 @@
   --danger-border: color-mix(in srgb, var(--danger) 26%, var(--border));
   --info-soft: color-mix(in srgb, var(--info) 10%, var(--surface));
   --info-border: color-mix(in srgb, var(--info) 24%, var(--border));
-  --radius-panel: 12px;
-  --radius-well: 9px;
-  --radius-control: 8px;
-  --radius-overlay: 12px;
   --content-inset: 24px;
   --section-gap: 24px;
   /* One neutral ramp for inherited Tailwind utilities and Pearl materials. */
@@ -100,7 +96,7 @@
   background: var(--surface);
   box-shadow: none;
 }
-:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item { border-radius: 8px; }
+:root[data-ui-theme='pearl'][data-palette] .pearl-nav-item { border-radius: var(--radius-control, 8px); }
 :root[data-ui-theme='pearl'][data-palette] .pearl-nav-item[aria-current='page'] {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   border-color: color-mix(in srgb, var(--accent) 24%, var(--border));

@@ -432,6 +432,7 @@ function applyAppearance() {
   ensureDesignLanguageStyles(pearlDesign.value)
   const root = document.documentElement
   root.classList.add('ui-theme')
+  root.dataset.uiUnifiedControls = 'true'
   applyAppearanceToRoot(
     {
       mode: pearlDark.value ? 'dark' : 'light',

@@ -5,6 +5,7 @@
 @import '@ai-design-system/styles/languages/astryx.css';
 @import '@ai-design-system/styles/effects.css';
 @import '@ai-design-system/styles/kinetic.css';
+@import '@ai-design-system/styles/tailwind-bridge.css';
 @import './palettes.css';
 @import './tailwind-palette.css';
 @import './workspace-pages.css';
@@ -35,13 +36,13 @@ html[data-ui-theme='pearl'] {
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
   --panel-inset: 18px; --content-inset: 22px; --section-gap: 14px;
-  --radius-panel: 14px; --radius-control: 11px;
-  --radius-control-inner: max(2px, calc(var(--radius-control, 10px) - 3px));
-  --ui-radius-control: var(--radius-control, 10px);
-  --ui-kc-chip-r: var(--radius-control, 10px);
-  /* @ai-design-system/ui 通用几何与字体桥接（颜色桥接限定于 Pearl 8 组原生色板，避免与新标准色板产生 var() 环） */
-  --ui-radius: min(var(--radius-control, 10px), 10px);
-  --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
+  /* 正向继承 @ai-design-system/tokens 几何与圆角单一真源（禁止反向覆写 --ui-radius*） */
+  --radius-panel: var(--ui-panel-radius, 14px);
+  --radius-well: max(2px, calc(var(--ui-panel-radius, 14px) - 4px));
+  --radius-control: var(--ui-radius-control, 10px);
+  --radius-control-inner: var(--ui-radius-control-inner, max(2px, calc(var(--ui-radius-control, 10px) - 2px)));
+  --radius-overlay: var(--ui-panel-radius, 14px);
+  --ui-kc-chip-r: var(--ui-radius-control, 10px);
   --ui-shadow: var(--panel-shadow);
   --ui-inset: var(--panel-inset);
   --ui-font-sans: var(--font-sans);
@@ -57,11 +58,12 @@ html[data-ui-theme='pearl'] {
   scrollbar-gutter: stable;
 }
 :root.ui-theme[data-ui-theme='pearl'][data-palette][data-theme] {
-  --radius-control-inner: max(2px, calc(var(--radius-control, 10px) - 3px));
-  --ui-radius-control: var(--radius-control, 10px);
-  --ui-kc-chip-r: var(--radius-control, 10px);
-  --ui-radius: min(var(--radius-control, 10px), 10px);
-  --ui-panel-radius: min(var(--radius-panel, 14px), 16px);
+  --radius-panel: var(--ui-panel-radius, 14px);
+  --radius-well: max(2px, calc(var(--ui-panel-radius, 14px) - 4px));
+  --radius-control: var(--ui-radius-control, 10px);
+  --radius-control-inner: var(--ui-radius-control-inner, max(2px, calc(var(--ui-radius-control, 10px) - 2px)));
+  --radius-overlay: var(--ui-panel-radius, 14px);
+  --ui-kc-chip-r: var(--ui-radius-control, 10px);
   --ui-shadow: var(--panel-shadow);
   --ui-overlay-shadow: var(--shadow, 0 18px 48px rgba(15, 23, 42, 0.24));
   --ui-inset: var(--panel-inset);
@@ -105,13 +107,13 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 /* The track paints the full document row; only its viewport-sized contents stick. */
 .pearl-sidebar { align-self: stretch; min-width: 0; background: var(--surface-soft); border-right: 1px solid var(--border); }
 .pearl-sidebar-sticky { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; min-width: 0; padding: 14px 12px 12px; overflow: hidden; }
-.pearl-brand { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 6px; border-radius: 10px; font-family: var(--font-display); font-size: 17px; font-weight: 650; letter-spacing: -.03em; }
-.pearl-brand img, .pearl-brand-emblem { width: 34px; height: 34px; flex: none; object-fit: contain; border-radius: 9px; }
-.pearl-brand-emblem { display: grid; place-items: center; border-radius: 9px; background: var(--text); color: var(--surface); }
+.pearl-brand { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 6px; border-radius: var(--radius-control, 10px); font-family: var(--font-display); font-size: 17px; font-weight: 650; letter-spacing: -.03em; }
+.pearl-brand img, .pearl-brand-emblem { width: 34px; height: 34px; flex: none; object-fit: contain; border-radius: min(var(--radius-control, 9px), 10px); }
+.pearl-brand-emblem { display: grid; place-items: center; border-radius: min(var(--radius-control, 9px), 10px); background: var(--text); color: var(--surface); }
 .pearl-brand .pearl-sidebar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pearl-brand-area { position: relative; flex: none; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent); }
 .pearl-sidebar-quick { flex: none; margin-bottom: 8px; }
-.pearl-sidebar-cmd { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: color-mix(in srgb, var(--surface) 88%, var(--surface-soft)); color: var(--muted); font-size: 12px; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, color .18s ease; }
+.pearl-sidebar-cmd { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-control, 9px); background: color-mix(in srgb, var(--surface) 88%, var(--surface-soft)); color: var(--muted); font-size: 12px; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, color .18s ease; }
 .pearl-sidebar-cmd:hover { border-color: color-mix(in srgb, var(--accent) 34%, var(--border)); background: var(--surface); color: var(--text); }
 .pearl-sidebar-cmd-icon { flex: none; opacity: .82; }
 .pearl-sidebar-cmd-text { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -132,7 +134,7 @@ html[data-ui-theme='pearl'] body { background: var(--canvas); color: var(--text)
 .pearl-nav-caption { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; margin: 0 0 5px; padding: 4px 10px; border-radius: 7px; font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--muted) 88%, transparent); letter-spacing: .08em; text-transform: uppercase; }
 .pearl-nav-group { min-width: 0; }
 .pearl-nav-group + .pearl-nav-group { margin-top: 2px; }
-.pearl-nav-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; min-width: 0; min-height: 36px; padding: 6px 10px; margin: 1px 0; font-size: 13px; font-weight: 480; line-height: 1.4; border: 1px solid transparent; border-radius: 9px; text-align: left; color: var(--muted); transition: background .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.pearl-nav-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; min-width: 0; min-height: 36px; padding: 6px 10px; margin: 1px 0; font-size: 13px; font-weight: 480; line-height: 1.4; border: 1px solid transparent; border-radius: var(--radius-control, 9px); text-align: left; color: var(--muted); transition: background .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease; }
 .pearl-nav-item > .pearl-sidebar-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pearl-nav-item > .pearl-nav-end, .pearl-nav-item > .pearl-nav-group-chevron { flex: none; margin-left: auto; }
 .pearl-nav-item:hover { background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text); }

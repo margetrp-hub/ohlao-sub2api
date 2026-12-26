@@ -7,9 +7,6 @@
 
 /* --- 6A. 温润纸墨 (paper / astryx): Rice-paper editorial atelier + serif display + vermilion seal bookmark --- */
 :root[data-ui-theme='pearl'][data-ui-design='astryx'] {
-  --radius-panel: 16px;
-  --radius-well: 11px;
-  --radius-control: 8px;
   --panel-shadow: 0 2px 10px -4px rgba(82, 48, 30, 0.09), 0 1px 2px rgba(82, 48, 30, 0.04);
 }
 :root[data-ui-theme='pearl'][data-ui-design='astryx'][data-theme='dark'] {
@@ -31,13 +28,15 @@
 }
 
 /* --- 6B. 液态玻璃 (liquid / ios + legacy liquid-glass): Luminous aurora mesh + crystal squircle glass + floating dock sidebar --- */
-:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) {
+:root[data-ui-theme='pearl'][data-palette='liquid-glass']:not([data-ui-design='ios']) {
   --radius-panel: 20px;
   --radius-well: 14px;
   --radius-control: 999px;
   --radius-control-inner: 999px;
   --ui-kc-chip-r: 999px;
   --radius-overlay: 20px;
+}
+:root[data-ui-theme='pearl']:is([data-ui-design='ios'], [data-palette='liquid-glass']) {
   --ios-blur: 1.5px;
   --ios-sat: 2.02;
   --ios-bri: 1.07;
@@ -315,12 +314,8 @@
   color: color-mix(in srgb, var(--accent) 68%, var(--muted));
 }
 
-/* --- 6D. 极简工程 (ink / geist): Pure coordinate grid + razor 4px geometry + zero shadow + stark ink --- */
+/* --- 6D. 极简工程 (ink / geist): Pure coordinate grid + razor geometry + zero shadow + stark ink --- */
 :root[data-ui-theme='pearl'][data-ui-design='geist'] {
-  --radius-panel: 4px;
-  --radius-well: 3px;
-  --radius-control: 4px;
-  --radius-overlay: 6px;
   --panel-shadow: none;
 }
 :root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-content {
@@ -370,9 +365,6 @@
 
 /* --- 6E. 霜降冰川 (frost / glass non-gold): Arctic fluted crystal bevel + translucent frosted topbar --- */
 :root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) {
-  --radius-panel: 18px;
-  --radius-well: 12px;
-  --radius-control: 10px;
   --frost-rim: rgba(125, 211, 252, 0.52);
   --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 12px 28px -14px rgba(14, 30, 54, 0.14);
 }
@@ -402,12 +394,8 @@
   box-shadow: var(--panel-shadow);
 }
 
-/* --- 6F. 废土工业 / 格构蓝图 (wasteland / carbon): Razor 2px corners + command stripe + engineering grid --- */
+/* --- 6F. 废土工业 / 格构蓝图 (wasteland / carbon): Razor corners + command stripe + engineering grid --- */
 :root[data-ui-theme='pearl'][data-ui-design='carbon'] {
-  --radius-panel: 3px;
-  --radius-well: 2px;
-  --radius-control: 2px;
-  --radius-overlay: 4px;
   --panel-shadow: 2px 2px 0 color-mix(in srgb, var(--border) 55%, transparent);
 }
 :root[data-ui-theme='pearl'][data-ui-design='carbon'] .pearl-content {
@@ -430,12 +418,6 @@
 
 /* --- 6G. 彩阶质感 (tonal / material): Borderless M3 tonal surface layering + pill nav capsules --- */
 :root[data-ui-theme='pearl'][data-ui-design='material'] {
-  --radius-panel: 22px;
-  --radius-well: 16px;
-  --radius-control: 999px;
-  --radius-control-inner: 999px;
-  --ui-kc-chip-r: 999px;
-  --radius-overlay: 24px;
   --panel-shadow: 0 1px 3px color-mix(in srgb, var(--text) 6%, transparent);
 }
 :root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-sidebar {
@@ -468,9 +450,6 @@
 
 /* --- 6H. 织光展陈 (atelier): Editorial gallery exhibition plaques + soft diffused aura --- */
 :root[data-ui-theme='pearl'][data-ui-design='atelier'] {
-  --radius-panel: 20px;
-  --radius-well: 14px;
-  --radius-control: 10px;
   --panel-shadow: 0 1px 2px rgba(24, 20, 40, 0.04), 0 16px 36px -20px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 :root[data-ui-theme='pearl'][data-ui-design='atelier'] .pearl-content {
@@ -490,10 +469,6 @@
 
 /* --- 6I. 波普粗野 (pop / brutal): 2px solid ink outlines + 4px hard zero-blur offset shadows --- */
 :root[data-ui-theme='pearl'][data-ui-design='brutal'] {
-  --radius-panel: 10px;
-  --radius-well: 8px;
-  --radius-control: 6px;
-  --radius-overlay: 10px;
   --brutal-ink: var(--border);
   --panel-shadow: 4px 4px 0 var(--brutal-ink);
 }
@@ -528,9 +503,6 @@
 
 /* --- 6J. 玄枢商业中台 (nexus): Stone & charcoal executive cockpit + crisp top-lit architectural cards --- */
 :root[data-ui-theme='pearl'][data-ui-design='nexus'] {
-  --radius-panel: 10px;
-  --radius-well: 8px;
-  --radius-control: 6px;
   --panel-shadow: 0 1px 2px rgba(24, 26, 32, 0.05), 0 4px 14px -8px rgba(24, 26, 32, 0.07);
 }
 :root[data-ui-theme='pearl'][data-ui-design='nexus'] .pearl-sidebar {
@@ -545,12 +517,8 @@
   font-weight: 600;
 }
 
-/* --- 6K. 便当柔影 (bento): Warm alabaster plush 22px SaaS bento tiles + soft diffused depth --- */
+/* --- 6K. 便当柔影 (bento): Warm alabaster plush SaaS bento tiles + soft diffused depth --- */
 :root[data-ui-theme='pearl'][data-ui-design='bento'] {
-  --radius-panel: 22px;
-  --radius-well: 16px;
-  --radius-control: 12px;
-  --radius-overlay: 22px;
   --panel-shadow: 0 1px 2px rgba(28, 24, 18, 0.04), 0 14px 32px -14px rgba(28, 24, 18, 0.10);
 }
 :root[data-ui-theme='pearl'][data-ui-design='bento'] .pearl-sidebar {
@@ -563,9 +531,6 @@
 
 /* --- 6L. 曜石极光终端 (obsidian): OLED precision console + violet-cyan aurora hairline --- */
 :root[data-ui-theme='pearl'][data-ui-design='obsidian'] {
-  --radius-panel: 10px;
-  --radius-well: 8px;
-  --radius-control: 6px;
   --panel-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--accent) 30%, #000000);
 }
 :root[data-ui-theme='pearl'][data-ui-design='obsidian'] .pearl-content {

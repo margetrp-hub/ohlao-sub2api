@@ -22,10 +22,20 @@ const SPOTLIGHT_SELECTOR = [
 ].join(', ')
 
 export function installPearlSpotlight(root: HTMLElement | Document = document): () => void {
-  return mountOpticalPointerGlow({
+  const ensureOpticalSurface = (event: Event) => {
+    const target = event.target as Element | null
+    const card = target?.closest?.(SPOTLIGHT_SELECTOR) as HTMLElement | null
+    if (card && !card.hasAttribute('data-ui-spotlight')) {
+      card.setAttribute('data-ui-spotlight', 'soft')
+    }
+  }
+  root.addEventListener('pointermove', ensureOpticalSurface, { passive: true })
+  const stopEngine = mountOpticalPointerGlow({
     selector: SPOTLIGHT_SELECTOR,
-    xVar: '--spot-x',
-    yVar: '--spot-y',
     target: root,
   })
+  return () => {
+    root.removeEventListener('pointermove', ensureOpticalSurface)
+    stopEngine()
+  }
 }
