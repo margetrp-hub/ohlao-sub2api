@@ -1,6 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
+
+function readCssWithLocalImports(filePath: string, seen = new Set<string>()): string {
+  const absPath = resolve(filePath)
+  if (seen.has(absPath)) return ''
+  seen.add(absPath)
+  const raw = readFileSync(absPath, 'utf8')
+  const baseDir = dirname(absPath)
+  return raw.replace(
+    /^\s*@import\s+['"](\.[^'"]+)['"]\s*;\s*$/gm,
+    (_match, relTarget: string) => readCssWithLocalImports(resolve(baseDir, relTarget), seen),
+  )
+}
 vi.mock('vue-router', () => ({ useRoute: () => ({ fullPath: '/' }) }))
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import PearlAppearance from '../components/PearlAppearance.vue'
@@ -258,9 +270,31 @@ describe('Pearl interactive appearance transitions', () => {
     expect(pearlCss).toContain('--ui-radius: min(var(--radius-control, 10px), 10px);')
     expect(pearlCss).toContain('--ui-panel-radius: min(var(--radius-panel, 14px), 16px);')
 
-    const styleLayoutsCss = readFileSync(resolve(__dirname, '../style-layouts.css'), 'utf8')
+    const styleLayoutsCss = readCssWithLocalImports(resolve(__dirname, '../style-layouts.css'))
     expect(styleLayoutsCss).toContain(":root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover")
     expect(styleLayoutsCss).toContain('padding: 0;')
+  })
+
+  it('enforces thin manifest boundary on style-layouts.css and verifies all 5 modular theme stylesheets exist', () => {
+    const manifestPath = resolve(__dirname, '../style-layouts.css')
+    const manifestRaw = readFileSync(manifestPath, 'utf8')
+    const manifestLines = manifestRaw.trimEnd().split(/\r?\n/)
+    expect(manifestLines.length).toBeLessThanOrEqual(25)
+    expect(manifestRaw).not.toContain('{')
+
+    const expectedModules = [
+      './styles/pearl-theme-frost-gold.css',
+      './styles/pearl-theme-liquid.css',
+      './styles/pearl-theme-minimal.css',
+      './styles/pearl-density-effects.css',
+      './styles/pearl-theme-packs.css',
+    ]
+
+    for (const relModule of expectedModules) {
+      expect(manifestRaw).toContain(`@import '${relModule}';`)
+      const moduleContent = readFileSync(resolve(__dirname, '..', relModule), 'utf8').trim()
+      expect(moduleContent.length).toBeGreaterThan(0)
+    }
   })
 
   it('applies subsite default palette and color mode only when user has not customized them', () => {

@@ -1,0 +1,331 @@
+/* ============================================================================
+   3. INDUSTRIAL COMMAND (wasteland-industrial) — Right command rail + 24px engineering grid
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] {
+  --radius-panel: 4px;
+  --radius-well: 3px;
+  --radius-control: 4px;
+  --radius-overlay: 4px;
+  --panel-shadow: 2px 2px 0 color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 20%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 20%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main :is(.card, .stat-card, .account-card, .pearl-account-surface, .session-card, .workspace-metrics, .overview-grid > section, .inventory-strip, .wallet-card, .po-surface, .pearl-usage-analytics, .resource-control-surface, .resource-data-surface, .pearl-table-surface, .pearl-spending-ranking, .instrument-filter-panel) {
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 4px;
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main .instrument-filter-panel {
+  background: var(--surface);
+  color: var(--text);
+  border-left: 3px solid var(--accent);
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main .ops-pill:not(.is-alert) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .overview-grid > .billing-summary {
+  background: var(--featured-surface);
+  border-top: 3px solid var(--accent);
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .overview-grid > .performance-summary {
+  background: var(--surface);
+  border-top: 2px solid color-mix(in srgb, var(--glow-secondary) 55%, var(--border));
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-table-heading + .pearl-table-heading {
+  border-left: 1px solid var(--pearl-divider, var(--border));
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .wallet-card {
+  border-top: 3px solid var(--accent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] :is(.badge, .pearl-chip, .ops-pill, .btn, .input, .pearl-select-trigger, .pearl-range-trigger, .pearl-dialog, .pearl-popover, .pearl-segment-switch, .instrument-segmented-control) {
+  border-radius: 4px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-item {
+  border-radius: 3px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-item[aria-current='page'] {
+  border-radius: 3px;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] :is(.eyebrow, .pearl-nav-caption, .pearl-table-heading, .resource-data-surface th, .resource-title > span) {
+  font-family: var(--font-mono);
+  letter-spacing: .04em;
+}
+
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: minmax(0, 1fr) 232px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-content {
+    order: 1;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-sidebar {
+    order: 2;
+    border-right: 0;
+    border-left: 2px solid var(--border);
+    background: var(--surface-soft);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-item[aria-current='page']::before {
+    left: auto;
+    right: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-collapsed .pearl-nav-item[aria-current='page']::before {
+    display: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-nav-collapsed .pearl-sidebar :is(.pearl-nav-item, .pearl-nav-item[aria-current='page']) {
+    border-radius: 5px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-header {
+    border-top: 2px solid var(--accent);
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-breadcrumb {
+    font-family: var(--font-mono);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+}
+
+@media (min-width: 961px) {
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-quickbar {
+    border-radius: 4px;
+    border-left: 3px solid var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-metrics:not(.simple-mode) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-metrics:not(.simple-mode) > div:nth-child(3) {
+    border-left: 0;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-metrics:not(.simple-mode) > div:nth-child(n+3) {
+    border-top: 1px solid var(--border);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .workspace-overview {
+    grid-template-columns: minmax(0, 1fr) 316px;
+  }
+}
+
+@media (min-width: 1121px) {
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-admin-overview > .overview-heading {
+    order: -3;
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-admin-overview > .inventory-strip {
+    order: -1;
+    border-top: 2px solid var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-admin-overview > .overview-grid {
+    order: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 861px) {
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-auth-frame {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-auth-identity {
+    order: 2;
+    border-left: 2px solid var(--border);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-auth-form-region {
+    order: 1;
+    border-top: 3px solid var(--accent);
+  }
+  :root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-auth-wordmark {
+    color: var(--text);
+  }
+}
+
+/* ============================================================================
+   4. SWISS MINIMAL (neutral-black) — Centered editorial gallery & full-width wide tables
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] {
+  --radius-panel: 8px;
+  --radius-well: 6px;
+  --radius-control: 6px;
+  --radius-overlay: 10px;
+  --panel-shadow: none;
+  --content-inset: 32px;
+  --section-gap: 24px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'].pearl-shell,
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-shell,
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-ui {
+  line-height: 1.6;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main h1 {
+  font-weight: 500;
+  letter-spacing: -.045em;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main :is(.workspace-metrics dd, .wallet-value, .billing-value) {
+  font-weight: 460;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-content {
+  background-color: var(--canvas);
+  background-image: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-item {
+  border-radius: 4px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-item[aria-current='page'] {
+  background: transparent;
+  border-color: transparent;
+  border-radius: 0;
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-item[aria-current='page']::before {
+  width: 2px;
+  border-radius: 0;
+  background: var(--text);
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-collapsed .pearl-sidebar .pearl-nav-item {
+  border-radius: 8px;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-nav-collapsed .pearl-sidebar .pearl-nav-item[aria-current='page'] {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  border-radius: 8px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary {
+  background: var(--wallet-surface);
+  color: var(--wallet-text);
+  border-color: var(--wallet-border);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary :is(.billing-label, .billing-detail dt, .period-switch button) {
+  color: rgba(255, 255, 255, .74);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .billing-detail dd {
+  color: #ffffff;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary :is(.summary-icon, .billing-link, h2, .billing-value) {
+  color: #ffffff;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .period-switch {
+  --segment-fill: #ffffff;
+  background: rgba(255, 255, 255, .10);
+  border-color: rgba(255, 255, 255, .18);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .period-switch button[aria-pressed='true'] {
+  background: var(--segment-fill);
+  color: #0e0e11;
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .billing-link {
+  border-top-color: rgba(255, 255, 255, .16);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .session-card, .overview-grid > section:not(.billing-summary), .workspace-metrics, .pearl-spending-ranking, .instrument-filter-panel) {
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main .instrument-filter-panel {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 212px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-sidebar {
+    background: var(--canvas);
+    border-right: 1px solid var(--border);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-header {
+    background: var(--canvas);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  /* Keep unified 1680px full workspace width across Swiss Minimal so wide screens never have empty side gutters. */
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main {
+    max-width: 1680px;
+    padding-inline: 28px;
+  }
+}
+
+@media (min-width: 961px) {
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main .workspace-metrics {
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--text);
+    background: var(--surface);
+    box-shadow: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .workspace-overview {
+    grid-template-columns: minmax(0, 1fr) 316px;
+    gap: 28px;
+  }
+}
+
+@media (min-width: 1121px) {
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .inventory-strip {
+    border-radius: 0;
+    border-inline: 0;
+    border-top: 1px solid var(--text);
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+  }
+}
+
+@media (min-width: 861px) {
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-auth-frame {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-auth-switch {
+    max-width: 390px;
+    padding-top: 28px;
+    border-top: 2px solid var(--text);
+  }
+}
+
+/* Preserve full-screen pages across all style topologies. */
+:root[data-ui-theme='pearl'][data-palette] .pearl-shell.pearl-shell-fullscreen {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Style-tuned card edge & tactile refinements across topologies */
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main :is(.platform-card, .session-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card):hover {
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 26%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .pearl-main :is(.platform-card, .session-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card):hover {
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--text) 48%, var(--border));
+}

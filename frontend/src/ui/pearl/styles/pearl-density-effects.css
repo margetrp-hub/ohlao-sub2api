@@ -1,0 +1,217 @@
+/* ============================================================================
+   5. DESIGN-ASSETS 物理材质肌理 & 紧凑高密工作台模式 (v1.12 - v1.13)
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='vermilion'] .pearl-content,
+:root[data-ui-theme='pearl'][data-palette='mineral'] .pearl-content,
+:root[data-ui-theme='pearl'][data-pearl-decoration='paper'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 60% 42% at 88% 6%, color-mix(in srgb, var(--glow-primary) 11%, transparent), transparent 68%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Ccircle cx='12' cy='18' r='0.9' fill='%23594a3e' fill-opacity='0.10'/%3E%3Ccircle cx='44' cy='9' r='0.7' fill='%23594a3e' fill-opacity='0.08'/%3E%3Ccircle cx='28' cy='46' r='0.8' fill='%23594a3e' fill-opacity='0.10'/%3E%3Ccircle cx='54' cy='52' r='0.7' fill='%23594a3e' fill-opacity='0.08'/%3E%3Cpath d='M6 34 L14 33 M38 26 L47 28' stroke='%23594a3e' stroke-opacity='0.07' stroke-width='0.6'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 64px 64px;
+}
+
+:root[data-ui-theme='pearl'][data-theme='dark'][data-palette='vermilion'] .pearl-content,
+:root[data-ui-theme='pearl'][data-theme='dark'][data-palette='mineral'] .pearl-content,
+:root[data-ui-theme='pearl'][data-theme='dark'][data-pearl-decoration='paper'] .pearl-content {
+  background-image:
+    radial-gradient(ellipse 60% 42% at 88% 6%, color-mix(in srgb, var(--glow-primary) 14%, transparent), transparent 68%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Ccircle cx='12' cy='18' r='0.9' fill='%23f0e8da' fill-opacity='0.06'/%3E%3Ccircle cx='44' cy='9' r='0.7' fill='%23f0e8da' fill-opacity='0.05'/%3E%3Ccircle cx='28' cy='46' r='0.8' fill='%23f0e8da' fill-opacity='0.06'/%3E%3Ccircle cx='54' cy='52' r='0.7' fill='%23f0e8da' fill-opacity='0.05'/%3E%3Cpath d='M6 34 L14 33 M38 26 L47 28' stroke='%23f0e8da' stroke-opacity='0.04' stroke-width='0.6'/%3E%3C/svg%3E");
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='brushed'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--text) 3.5%, transparent) 0px, color-mix(in srgb, var(--text) 3.5%, transparent) 1px, transparent 1px, transparent 3px),
+    linear-gradient(135deg, color-mix(in srgb, var(--glow-primary) 9%, transparent), transparent 55%);
+  background-size: auto, 100% 100%;
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='grid'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='fluted'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0px, rgba(255, 255, 255, 0.14) 1px, transparent 3px, transparent 14px),
+    radial-gradient(ellipse 70% 50% at 85% 10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%);
+  background-size: auto, 100% 100%;
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='halftone'] .pearl-content {
+  background-color: var(--canvas);
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 9%, transparent) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+
+:root[data-ui-theme='pearl'][data-pearl-decoration='none'] .pearl-content {
+  background-image: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='cobalt'] {
+  --radius-panel: 12px;
+  --radius-well: 9px;
+  --radius-control: 8px;
+}
+:root[data-ui-theme='pearl'][data-palette='iris'] {
+  --radius-panel: 16px;
+  --radius-well: 12px;
+  --radius-control: 10px;
+}
+:root[data-ui-theme='pearl'][data-palette='vermilion'],
+:root[data-ui-theme='pearl'][data-palette='mineral'] {
+  --radius-panel: 14px;
+  --radius-well: 10px;
+  --radius-control: 9px;
+}
+
+/* 紧凑高密工作台模式 (来自 design-assets density="compact") */
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] {
+  --panel-inset: 14px;
+  --content-inset: 18px;
+  --section-gap: 10px;
+}
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] .pearl-nav-item {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+:root[data-ui-theme='pearl'] .pearl-nav-collapsed .pearl-sidebar :is(.pearl-nav-item, .pearl-nav-children .pearl-nav-item) {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  gap: 0;
+  margin-inline: auto;
+  justify-content: center;
+}
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] .pearl-nav-collapsed .pearl-sidebar :is(.pearl-nav-item, .pearl-nav-children .pearl-nav-item) {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  gap: 0;
+  margin-inline: auto;
+  justify-content: center;
+}
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] .pearl-main :is(.card, .account-card, .stat-card) {
+  padding: 13px 15px;
+}
+:root[data-ui-theme='pearl'][data-pearl-density='compact'] :is(.pearl-main, .pearl-dialog) table :is(th, td) {
+  padding-block: 7px;
+}
+
+/* Dimensions are supplied by @ai-design-system/effects. Keep the native
+   pressed style until the group has a non-zero measurement. */
+:root[data-ui-theme='pearl'] [data-pearl-segment] {
+  position: relative;
+  isolation: isolate;
+  --segment-inset: 3px;
+  --segment-radius: 7px;
+  --segment-fill: var(--surface);
+  --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
+}
+:root[data-ui-theme='pearl'] [data-pearl-segment][data-indicator-ready='true']:not([data-multiline])::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--segment-inset);
+  left: 0;
+  transform: translateX(var(--ui-tab-indicator-x));
+  width: var(--ui-tab-indicator-w);
+  opacity: var(--ui-tab-indicator-opacity);
+  border-radius: var(--segment-radius);
+  background: var(--segment-fill);
+  background-origin: border-box;
+  border: 1px solid var(--segment-stroke);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 1px 3px color-mix(in srgb, var(--text) 8%, transparent);
+  pointer-events: none;
+  z-index: -1;
+}
+:root[data-ui-theme='pearl'] [data-pearl-segment][data-indicator-ready='true']:not([data-multiline]) > button:is([aria-pressed='true'], [aria-selected='true'], [data-active='true'], .tab-active) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+:root[data-ui-theme='pearl'] [data-pearl-segment] > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+:root[data-ui-theme='pearl'] [data-pearl-segment]:is(.period-switch, .chart-modes, .pearl-header-tabs) {
+  --segment-inset: 2px;
+  --segment-radius: 5px;
+}
+:root[data-ui-theme='pearl'] .pearl-checkout-tabs[data-pearl-segment] { --segment-inset: 4px; }
+:root[data-ui-theme='pearl'] .pearl-profile-quicknav[data-pearl-segment] { --segment-inset: 4px; }
+:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(.pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods)[data-pearl-segment] { --segment-radius: 999px; }
+:root[data-ui-theme='pearl'] .distribution-source[data-pearl-segment] {
+  --segment-inset: 0px;
+  --segment-fill: var(--accent-soft);
+  --segment-stroke: transparent;
+}
+:root[data-ui-theme='pearl'] .usage-detail-tabs[data-pearl-segment] {
+  --segment-inset: 3px;
+  --segment-radius: calc(var(--radius-control, 10px) - 2px);
+  --segment-fill: var(--surface);
+  --segment-stroke: color-mix(in srgb, var(--accent) 20%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .usage-detail-tabs[data-pearl-segment] {
+  --segment-radius: 999px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-usage-surface .usage-detail-tabs button {
+  border-radius: 999px;
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.pearl-segment-switch, .instrument-segmented-control, .pearl-finance-periods) {
+  --segment-fill: var(--lg-cta-bg);
+  --segment-stroke: transparent;
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] [data-pearl-segment]:is(.chart-modes, .usage-detail-tabs, .distribution-source) {
+  --segment-fill: var(--lg-pill-active-bg);
+  --segment-stroke: var(--lg-pill-active-border);
+  --segment-radius: 6px;
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .chart-modes[data-pearl-segment] { --segment-inset: 3px; }
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .usage-detail-tabs[data-pearl-segment] { --segment-inset: 3px; }
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .period-switch[data-pearl-segment] {
+  --segment-fill: var(--wallet-button-bg);
+  --segment-radius: 999px;
+}
+
+/* Align design-assets UiAppearancePicker cleanly inside PearlPopover */
+:root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover {
+  width: min(392px, calc(100vw - 24px));
+  padding: 0;
+  overflow: hidden;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover .ui-ap-panel {
+  width: 100%;
+  max-width: none;
+  max-height: min(var(--reka-popper-available-height, 82dvh), 640px);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-palette] .pearl-popover.pearl-appearance-popover .ui-ap-palette-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+/* Lock external UiDitherCanvas backdrop layers outside document flow across cards */
+:root[data-ui-theme='pearl'][data-palette] :is(.wallet-card, .billing-summary) > .ui-dither-canvas,
+.wallet-card > .wallet-dither.ui-dither-canvas,
+.billing-summary > .billing-dither.ui-dither-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: 0;
+}

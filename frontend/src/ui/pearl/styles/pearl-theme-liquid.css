@@ -1,0 +1,637 @@
+/* ============================================================================
+   2. LIQUID GLASS (liquid-glass) — Glacier Liquid Glass 2.2 (Apple Tahoe / VisionOS)
+      Light: Soft eye-care glacier diffusion + airy translucent crystal rail + royal cobalt glass hero
+      Dark: Deep midnight obsidian aurora + smoked obsidian glass rail + electric ice active pills
+   ============================================================================ */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Geist Variable', 'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei UI', sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Geist Variable', 'PingFang SC', 'Hiragino Sans GB', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei UI', sans-serif;
+  --radius-panel: 14px;
+  --radius-well: 10px;
+  --radius-control: 8px;
+  --radius-overlay: 14px;
+  --lg-backdrop: linear-gradient(180deg, #f4f7fc 0%, #ecf1f8 100%);
+  --lg-glass-bg: #ffffff;
+  --lg-surface-bg: #ffffff;
+  --lg-dialog-bg: #ffffff;
+  --lg-table-bg: #ffffff;
+  --lg-surface-sub: #f5f8fd;
+  --lg-rim-border: #dce4f0;
+  --lg-hairline: rgba(15, 28, 52, .08);
+  --lg-pill-bg: rgba(15, 28, 52, .045);
+  --lg-pill-hover: #f3f7fd;
+  --lg-secondary-bg: #ffffff;
+  --lg-secondary-shadow: 0 1px 2px rgba(15, 34, 66, .05);
+  --lg-glass-shadow: 0 1px 2px rgba(15, 34, 66, .04), 0 6px 18px -12px rgba(15, 34, 66, .10);
+  --lg-pill-active-bg: color-mix(in srgb, #0b66e4 10%, #ffffff);
+  --lg-pill-active-text: #0b66e4;
+  --lg-pill-active-border: color-mix(in srgb, #0b66e4 24%, #dce4f0);
+  --lg-pill-active-shadow: none;
+  --lg-rail-bg: #fafcff;
+  --lg-rail-border: #e1e8f2;
+  --lg-rail-shadow: 0 1px 3px rgba(15, 34, 66, .04);
+  --lg-rail-text: #131b26;
+  --lg-rail-item: #435266;
+  --lg-rail-muted: #5c6b7e;
+  --lg-rail-caption: #75869b;
+  --lg-rail-hover: rgba(11, 102, 228, .06);
+  --lg-rail-badge-bg: rgba(15, 28, 52, .05);
+  --lg-rail-badge-border: rgba(15, 28, 52, .09);
+  --lg-rail-badge-hover: #edf3fc;
+  --lg-cta-bg: #0b66e4;
+  --lg-cta-text: #ffffff;
+  --lg-cta-shadow: 0 1px 2px rgba(11, 102, 228, .24);
+  --lg-hero-shadow: 0 12px 28px -14px rgba(16, 72, 180, .32), 0 2px 6px rgba(15, 34, 66, .08);
+  --panel-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'][data-theme='dark'] {
+  --lg-backdrop: linear-gradient(180deg, #0b1019 0%, #080c14 100%);
+  --lg-glass-bg: #131b2b;
+  --lg-surface-bg: #121a29;
+  --lg-dialog-bg: #131b2b;
+  --lg-table-bg: #121a29;
+  --lg-surface-sub: #172134;
+  --lg-rim-border: #27344b;
+  --lg-hairline: rgba(255, 255, 255, .09);
+  --lg-pill-bg: rgba(255, 255, 255, .06);
+  --lg-pill-hover: rgba(255, 255, 255, .10);
+  --lg-secondary-bg: #182235;
+  --lg-secondary-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+  --lg-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 2px 8px rgba(0, 0, 0, .34);
+  --lg-pill-active-bg: color-mix(in srgb, #38a3ff 14%, #141d2e);
+  --lg-pill-active-text: #eaf4ff;
+  --lg-pill-active-border: color-mix(in srgb, #38a3ff 32%, #27344b);
+  --lg-pill-active-shadow: none;
+  --lg-rail-bg: #101725;
+  --lg-rail-border: #232f45;
+  --lg-rail-shadow: none;
+  --lg-rail-text: #f2f6fc;
+  --lg-rail-item: rgba(226, 236, 248, .82);
+  --lg-rail-muted: #97a6bc;
+  --lg-rail-caption: rgba(151, 166, 188, .72);
+  --lg-rail-hover: rgba(255, 255, 255, .06);
+  --lg-rail-badge-bg: rgba(255, 255, 255, .07);
+  --lg-rail-badge-border: rgba(255, 255, 255, .12);
+  --lg-rail-badge-hover: rgba(255, 255, 255, .12);
+  --lg-cta-bg: #2684eb;
+  --lg-cta-text: #ffffff;
+  --lg-cta-shadow: 0 1px 2px rgba(0, 0, 0, .36);
+  --lg-hero-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 14px 32px -14px rgba(0, 0, 0, .62);
+  --panel-shadow: var(--lg-glass-shadow);
+}
+
+/* L0: Ambient diffused optical backdrop (dedicated composited layer avoids background-attachment:fixed scroll repaints) */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--canvas);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--canvas);
+  background-image: var(--lg-backdrop);
+  transform: translateZ(0);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-content {
+  background-color: transparent;
+  background-image: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main h1 {
+  font-weight: 620;
+  letter-spacing: -.03em;
+}
+
+/* L3: Sculpted translucent glass surfaces with specular top-left bevel & diagonal sheen */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.card, .account-card, .session-card, .overview-grid > section, .po-surface, .pearl-usage-analytics, .pearl-user-charts, .pearl-recent-usage, .pearl-spending-ranking, .pearl-log-settings, .pearl-points, .pearl-ann-card, .resource-control-surface, .workspace-quickbar, .pearl-service-shell, .pearl-monitor-card, .monitor-overview-ribbon, .pearl-subscription-card, .pearl-detail-panel, .pearl-account-surface, .pearl-backup-panel, .pearl-backup-tabs, .pearl-doctor-card, .pearl-profile-cards > section, .pearl-profile-quicknav) {
+  background: var(--lg-surface-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--lg-glass-shadow);
+  contain: style;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .pearl-usage-charts > .analytics-carousel {
+  background: var(--lg-surface-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: 20px;
+  box-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .pearl-usage-analytics .pearl-usage-charts:not(.separate-panels) > .analytics-carousel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.resource-data-surface, .pearl-table-surface) {
+  background: var(--lg-table-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  backdrop-filter: none;
+  contain: style;
+  box-shadow: var(--lg-glass-shadow);
+  overflow: hidden;
+}
+
+/* L4: 80/20 Royal Cobalt Liquid Glass Hero Anchor Cards (Admin Billing Summary, User Wallet, Highlight Metric) */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .wallet-card,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics:not(.simple-mode) > div:nth-child(3) {
+  background: var(--wallet-surface);
+  border-color: var(--wallet-border);
+  border-radius: var(--radius-panel);
+  color: var(--wallet-text);
+  box-shadow: var(--lg-hero-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.overview-grid > .billing-summary, .workspace-metrics:not(.simple-mode) > div:nth-child(3)) :is(h2, dt, .billing-label, small) {
+  color: var(--wallet-muted);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.overview-grid > .billing-summary, .workspace-metrics:not(.simple-mode) > div:nth-child(3)) :is(.billing-value, .billing-detail dd, dd, .summary-icon) {
+  color: var(--wallet-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .pearl-card-topo {
+  color: var(--wallet-text);
+  opacity: .12;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary > header {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .period-switch {
+  flex: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, .18);
+  border-color: rgba(255, 255, 255, .34);
+  border-radius: 9999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .period-switch button {
+  color: #fffaf6;
+  white-space: nowrap;
+  border-radius: 9999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .period-switch button[aria-pressed='true'] {
+  background: var(--wallet-button-bg);
+  color: var(--wallet-button-text);
+  font-weight: 600;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .billing-summary .billing-link {
+  width: fit-content;
+  margin-top: 4px;
+  padding: 9px 16px;
+  border-top: 0;
+  border-radius: 9999px;
+  background: var(--wallet-button-bg);
+  color: var(--wallet-button-text);
+  font-weight: 560;
+  box-shadow: 0 8px 20px -6px rgba(42, 12, 6, .28);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .wallet-card .wallet-action {
+  border-radius: 9999px;
+  background: var(--wallet-button-bg);
+  border-color: transparent;
+  color: var(--wallet-button-text);
+  box-shadow: 0 8px 20px -6px rgba(42, 12, 6, .28);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-table-filters {
+  background: var(--lg-surface-sub);
+  border-bottom-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-scroll,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-body td {
+  background: transparent;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-heading {
+  background: color-mix(in srgb, var(--surface) 88%, var(--canvas));
+  backdrop-filter: none;
+  border-bottom-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-body td.pearl-sticky-cell {
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-body tr[data-index]:hover > td {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.resource-data-surface, .pearl-table-surface) .pearl-table-body tr[data-index]:hover > td.pearl-sticky-cell {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+
+/* L1: Crisp structured navigation rail */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item {
+  border-radius: var(--radius-control, 8px);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item:hover {
+  background: var(--lg-pill-bg);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item[aria-current='page'] {
+  border-radius: var(--radius-control, 9px);
+  background: var(--lg-pill-active-bg);
+  border-color: var(--lg-pill-active-border);
+  color: var(--lg-pill-active-text);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 3px 10px -4px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item[aria-current='page'] .pearl-nav-icon {
+  color: var(--accent);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-item[aria-current='page']::before {
+  display: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-collapsed .pearl-sidebar :is(.pearl-nav-item, .pearl-nav-item[aria-current='page']) {
+  border-radius: var(--radius-control, 8px);
+}
+
+/* Crisp unified controls, inputs, switches & compact status pills */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.btn, .input:not(textarea), .pearl-select-trigger, .pearl-range-trigger, .quickbar-chip, .quickbar-copy, .connect-action, .pearl-segment-switch, .instrument-segmented-control, .pearl-governance .tabs, .pearl-finance-periods) {
+  border-radius: var(--radius-control, 8px);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.badge, .pearl-chip, .ops-pill) {
+  border-radius: 999px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] textarea.input {
+  border-radius: var(--radius-well, 10px);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-segment-switch, .instrument-segmented-control, .pearl-governance .tabs, .pearl-finance-periods) > :is(button, .tab) {
+  border-radius: 6px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-segment-switch, .instrument-segmented-control, .pearl-governance .tabs, .pearl-finance-periods) > :is(button[aria-pressed='true'], button[data-active='true'], .tab-active) {
+  background: var(--lg-cta-bg);
+  color: var(--lg-cta-text);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.input, .pearl-select-trigger, .pearl-range-trigger) {
+  background: var(--lg-surface-sub);
+  border-color: var(--lg-rim-border);
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-main, .pearl-header-page-actions) :is(.btn-primary, .connect-action) {
+  background: var(--lg-cta-bg);
+  border-color: var(--lg-cta-bg);
+  color: var(--lg-cta-text);
+  box-shadow: var(--lg-cta-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .po-button, .po-icon-button, .ops-pill, .refresh-button):not(.is-alert) {
+  background: var(--lg-secondary-bg);
+  border-color: var(--lg-rim-border);
+  color: var(--text);
+  box-shadow: var(--lg-secondary-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .po-button, .po-icon-button, .refresh-button) {
+  border-radius: var(--radius-control, 8px);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.btn-secondary, .po-button, .po-icon-button, .ops-pill, .refresh-button):not(.is-alert):hover:not(:disabled) {
+  background: var(--lg-pill-hover);
+  border-color: var(--lg-rim-border);
+}
+
+/* Crisp segmented switches across usage detail, charts, and ops views */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs {
+  padding: 3px;
+  gap: 2px;
+  border-color: var(--lg-hairline);
+  background: var(--lg-pill-bg);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control, 10px) - 2px);
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button:hover {
+  background: transparent;
+  color: var(--text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-usage-surface .usage-detail-tabs button[aria-pressed='true'] {
+  background: var(--lg-pill-active-bg);
+  border-color: var(--lg-pill-active-border);
+  color: var(--lg-pill-active-text);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.chart-modes, .po-window-switch) {
+  border-radius: var(--radius-control, 8px);
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-hairline);
+  padding: 3px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.chart-modes, .po-window-switch, .distribution-source, .platform-tabs) button {
+  border-radius: 6px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.chart-modes, .po-window-switch, .distribution-source, .platform-tabs) button[aria-pressed='true'] {
+  background: var(--lg-pill-active-bg);
+  border-color: var(--lg-pill-active-border);
+  color: var(--lg-pill-active-text);
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .po-updated {
+  background: var(--lg-surface-sub);
+  border-color: var(--lg-rim-border);
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .po-updated .po-status-dot {
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-popover, .pearl-select-panel, .pearl-range-panel, .pearl-ann-popover, .pearl-account-popover) {
+  background: var(--lg-glass-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: var(--radius-overlay, 14px);
+  backdrop-filter: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .08), 0 16px 40px -16px rgba(0, 0, 0, .24);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-dialog, .pearl-analytics-dialog) {
+  background: var(--lg-dialog-bg);
+  border-color: var(--lg-rim-border);
+  border-radius: var(--radius-overlay, 14px);
+  backdrop-filter: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .10), 0 24px 52px -16px rgba(0, 0, 0, .30);
+}
+
+/* Header controls match workspace geometry cleanly */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-ann-trigger, .pearl-account-trigger, .pearl-icon-button) {
+  border-radius: var(--radius-control, 8px);
+  background: var(--lg-pill-bg);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header :is(.pearl-ann-trigger, .pearl-account-trigger, .pearl-icon-button):hover {
+  background: var(--lg-pill-hover);
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header .pearl-account-subscription-count,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header .pearl-header-appearance {
+  border-left-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-mobile-navigation {
+  background: var(--lg-rail-bg);
+  border-right: 1px solid var(--lg-rail-border);
+  backdrop-filter: none;
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-brand,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile strong {
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-nav-caption {
+  color: var(--lg-rail-caption);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile small {
+  color: var(--lg-rail-muted);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-brand-version button {
+  background: var(--lg-rail-badge-bg);
+  border: 1px solid var(--lg-rail-badge-border);
+  border-radius: 9999px;
+  color: var(--lg-rail-muted);
+  padding: 3px 9px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-brand-version button:hover {
+  background: var(--lg-rail-badge-hover);
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-nav-children {
+  border-left-color: var(--lg-hairline);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-nav-item:not([aria-current='page']) {
+  color: var(--lg-rail-item);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-nav-item:not([aria-current='page']):hover {
+  background: var(--lg-rail-hover);
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile {
+  border: 1px solid var(--lg-rail-border);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile:hover,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-profile[data-state='open'] {
+  background: var(--lg-rail-hover);
+  color: var(--lg-rail-text);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] :is(.pearl-sidebar-sticky, .pearl-mobile-navigation) .pearl-avatar:not(.has-image) {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 82%, #000));
+  color: var(--accent-contrast, #fff);
+}
+
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 80px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-nav-collapsed .pearl-sidebar-sticky {
+    padding-inline: 8px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-sidebar {
+    background: transparent;
+    border-right: 0;
+    box-shadow: none;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-sidebar-sticky {
+    top: 12px;
+    height: calc(100dvh - 24px);
+    margin: 12px 0 12px 12px;
+    padding: 16px 12px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--lg-rail-border);
+    background: var(--lg-rail-bg);
+    backdrop-filter: none;
+    box-shadow: var(--lg-rail-shadow);
+    color: var(--lg-rail-text);
+    overflow: hidden;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header {
+    position: sticky;
+    top: 10px;
+    z-index: var(--ui-z-header);
+    margin: 10px var(--content-inset) 4px;
+    padding: 6px 12px 6px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--lg-rim-border);
+    background: var(--lg-glass-bg);
+    backdrop-filter: none;
+    box-shadow: var(--lg-glass-shadow);
+  }
+}
+
+@container pearl-content (max-width: 740px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-header {
+    border-radius: 12px;
+  }
+}
+
+/* All breakpoints keep KPI metrics and inventory items as separated glass islands */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics {
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics > div {
+  border: 1px solid var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  background: var(--lg-surface-bg);
+  box-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics > div + div,
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics.simple-mode > div + div {
+  border-left: 1px solid var(--lg-rim-border);
+  border-top: 1px solid var(--lg-rim-border);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-strip {
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-item {
+  border: 1px solid var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  background: var(--lg-surface-bg);
+  box-shadow: var(--lg-glass-shadow);
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-item + .inventory-item {
+  border-left: 1px solid var(--lg-rim-border);
+  border-top: 1px solid var(--lg-rim-border);
+}
+
+@media (min-width: 961px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .workspace-metrics {
+    gap: 12px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .workspace-overview {
+    grid-template-columns: 296px minmax(0, 1fr);
+    gap: 16px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .workspace-account {
+    order: -1;
+  }
+}
+
+@media (min-width: 1121px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .overview-grid {
+    gap: 14px;
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .inventory-strip {
+    gap: 12px;
+  }
+}
+
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .instrument-filter-panel {
+  background: var(--lg-surface-bg);
+  border: 1px solid var(--lg-rim-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--lg-glass-shadow);
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .traffic-summary {
+  background: var(--lg-surface-bg);
+}
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main .overview-grid > .performance-summary {
+  background: var(--lg-surface-bg);
+}
+
+@media (min-width: 861px) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-auth-form-region {
+    background-color: var(--canvas);
+    background-image: var(--lg-backdrop);
+  }
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-auth-switch {
+    max-width: 448px;
+    padding: 34px 30px;
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--lg-rim-border);
+    background: var(--lg-glass-bg);
+    backdrop-filter: none;
+    box-shadow: var(--lg-glass-shadow);
+  }
+}
+
+/* Crisp color & border hover refinements without bouncy floating cards */
+:root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.account-card, .session-card, .wallet-card, .workspace-metrics > div, .inventory-item, .pearl-monitor-card, .pearl-subscription-card, .btn-primary, .connect-action, .ops-pill, .quickbar-chip, .billing-link, .wallet-action) {
+  transition: border-color 160ms ease, background-color 160ms ease, opacity 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-ui-theme='pearl'][data-palette='liquid-glass'] .pearl-main :is(.account-card, .session-card, .wallet-card, .workspace-metrics > div, .inventory-item, .pearl-monitor-card, .pearl-subscription-card):hover {
+    border-color: color-mix(in srgb, var(--accent) 34%, var(--lg-rim-border));
+  }
+}

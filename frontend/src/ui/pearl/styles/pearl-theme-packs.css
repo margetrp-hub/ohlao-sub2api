@@ -1,0 +1,585 @@
+/* ============================================================================
+   6. TWELVE GENUINELY DISTINCT STRUCTURAL THEME WORLDS (v1.28.2)
+      Keyed on data-ui-design / data-ui-pack so EVERY theme changes geometry,
+      surface material, backdrop atmosphere, typography, shadows & nav feel,
+      while keeping zero card hover resize/jump and GPU-friendly compositing.
+   ============================================================================ */
+
+/* --- 6A. 温润纸墨 (paper / astryx): Rice-paper editorial atelier + serif display + vermilion seal bookmark --- */
+:root[data-ui-theme='pearl'][data-ui-design='astryx'] {
+  --radius-panel: 16px;
+  --radius-well: 11px;
+  --radius-control: 8px;
+  --panel-shadow: 0 2px 10px -4px rgba(82, 48, 30, 0.09), 0 1px 2px rgba(82, 48, 30, 0.04);
+}
+:root[data-ui-theme='pearl'][data-ui-design='astryx'][data-theme='dark'] {
+  --panel-shadow: inset 0 1px 0 rgba(242, 234, 220, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.54);
+}
+:root[data-ui-theme='pearl'][data-ui-design='astryx'] .pearl-main :is(h1, h2, .wallet-value, .billing-value),
+:root[data-ui-theme='pearl'][data-ui-design='astryx'] :is(.pearl-brand, .pearl-breadcrumb-title) {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+:root[data-ui-theme='pearl'][data-ui-design='astryx'] .pearl-nav-item[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  box-shadow: inset 2.5px 0 0 var(--accent), 0 1px 3px rgba(82, 48, 30, 0.06);
+}
+:root[data-ui-theme='pearl'][data-ui-design='astryx'] .pearl-main .btn-primary,
+:root[data-ui-theme='pearl'][data-ui-design='astryx'] .pearl-header-page-actions .btn-primary {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 0 color-mix(in srgb, var(--accent) 52%, #1a0c09);
+}
+
+/* --- 6B. 液态玻璃 (liquid / ios): Luminous aurora mesh + crystal squircle glass + floating dock sidebar --- */
+:root[data-ui-theme='pearl'][data-ui-design='ios'] {
+  --radius-panel: 20px;
+  --radius-well: 14px;
+  --radius-control: 999px;
+  --radius-overlay: 20px;
+  --ios-blur: 1.5px;
+  --ios-sat: 2.02;
+  --ios-bri: 1.07;
+  --ios-base: #ffffff;
+  --ios-gt: clamp(8%, calc(8% + var(--ui-glass-tint, 14%) * 0.80), 88%);
+  --ios-aurora:
+    radial-gradient(ellipse 66% 52% at 10% 8%, color-mix(in srgb, var(--accent, #007aff) 30%, transparent), transparent 60%),
+    radial-gradient(ellipse 58% 48% at 90% 10%, rgba(14, 165, 233, 0.28), transparent 58%),
+    radial-gradient(ellipse 56% 48% at 52% 94%, rgba(56, 189, 248, 0.26), transparent 62%),
+    radial-gradient(ellipse 44% 38% at 84% 72%, rgba(96, 165, 250, 0.22), transparent 58%),
+    linear-gradient(155deg, #dcebfb 0%, #edf4fe 48%, #e2eefb 100%);
+  --ios-glass: color-mix(in srgb, var(--ios-base) var(--ios-gt), transparent);
+  --ios-glass-card: color-mix(in srgb, var(--ios-base) clamp(10%, calc(var(--ios-gt) + 4%), 92%), transparent);
+  --ios-glass-strong: color-mix(in srgb, var(--ios-base) clamp(16%, calc(var(--ios-gt) + 10%), 95%), transparent);
+  --ios-glass-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0.18) 100%);
+  --ios-rim: rgba(255, 255, 255, 0.94);
+  --ios-border: rgba(255, 255, 255, 0.72);
+  --ios-hairline: rgba(15, 34, 66, 0.09);
+  --panel-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.36),
+    0 12px 32px -12px rgba(15, 34, 66, 0.16),
+    0 2px 6px rgba(15, 34, 66, 0.05);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'][data-ui-glass='clear'] {
+  --ios-blur: 1.5px;
+  --ios-sat: 2.02;
+  --ios-bri: 1.07;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'][data-ui-glass='regular'] {
+  --ios-blur: 14px;
+  --ios-sat: 1.72;
+  --ios-bri: 1.03;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'][data-ui-glass='tinted'] {
+  --ios-base: #e6f4ff;
+  --ios-blur: 20px;
+  --ios-sat: 1.32;
+  --ios-bri: 1.01;
+  --ios-border: rgba(125, 211, 252, 0.56);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'][data-theme='dark'] {
+  --ios-base: #10192b;
+  --ios-gt: clamp(16%, calc(16% + var(--ui-glass-tint, 14%) * 0.76), 92%);
+  --ios-aurora:
+    radial-gradient(ellipse 66% 52% at 12% 10%, color-mix(in srgb, var(--accent, #38a3ff) 32%, transparent), transparent 60%),
+    radial-gradient(ellipse 56% 48% at 88% 14%, rgba(14, 165, 233, 0.24), transparent 58%),
+    radial-gradient(ellipse 54% 48% at 58% 92%, rgba(20, 184, 166, 0.20), transparent 62%),
+    linear-gradient(160deg, #060c18 0%, #0a1528 52%, #070e1d 100%);
+  --ios-glass: color-mix(in srgb, var(--ios-base) var(--ios-gt), transparent);
+  --ios-glass-card: color-mix(in srgb, var(--ios-base) clamp(18%, calc(var(--ios-gt) + 4%), 94%), transparent);
+  --ios-glass-strong: color-mix(in srgb, #131e33 clamp(24%, calc(var(--ios-gt) + 10%), 96%), transparent);
+  --ios-glass-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 44%, rgba(255, 255, 255, 0.05) 100%);
+  --ios-rim: rgba(255, 255, 255, 0.20);
+  --ios-border: rgba(148, 184, 232, 0.20);
+  --ios-hairline: rgba(148, 184, 232, 0.14);
+  --panel-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.06),
+    0 16px 38px -14px rgba(0, 0, 0, 0.58);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'][data-theme='dark'][data-ui-glass='tinted'] {
+  --ios-base: #0d1f36;
+  --ios-border: rgba(125, 211, 252, 0.28);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  contain: strict;
+  background-image: var(--ios-aurora);
+  transform: translateZ(0);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-content {
+  background: transparent;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-header {
+  background: var(--ios-glass-sheen), var(--ios-glass-strong);
+  backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  border-bottom-color: var(--ios-border);
+  box-shadow: inset 0 1px 0 var(--ios-rim), 0 8px 22px -12px rgba(15, 34, 66, 0.18);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-sidebar {
+  background: var(--ios-glass-sheen), var(--ios-glass-card);
+  backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  border-right-color: var(--ios-border);
+  box-shadow: inset 0 1px 0 var(--ios-rim), 0 14px 36px -16px rgba(15, 34, 66, 0.18);
+}
+@media (min-width: 1024px) {
+  :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-shell:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 234px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-shell.pearl-nav-collapsed:not(.pearl-shell-fullscreen) {
+    grid-template-columns: 82px minmax(0, 1fr);
+  }
+  :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-sidebar {
+    margin: 10px 0 10px 10px;
+    border: 1px solid var(--ios-border);
+    border-radius: 22px;
+  }
+  :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-sidebar-sticky {
+    top: 10px;
+    height: calc(100dvh - 20px);
+  }
+  :root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-header {
+    margin: 10px var(--content-inset) 4px;
+    border: 1px solid var(--ios-border);
+    border-radius: 999px;
+    padding-inline: 16px;
+    top: 10px;
+    box-shadow: var(--panel-shadow);
+  }
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-nav-scroll {
+  padding-inline: 4px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-nav-item {
+  border-radius: 999px;
+  padding-inline: 14px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-nav-item[aria-current='page'] {
+  background: var(--ios-glass-strong);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--ios-border));
+  box-shadow: inset 0 1px 0 var(--ios-rim), 0 2px 10px -4px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-nav-item[aria-current='page']::before,
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-nav-item[aria-current='page']::after {
+  display: none;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(.card, .stat-card, .account-card, .session-card, .overview-grid > section, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .workspace-quickbar, .workspace-metrics, .po-surface, .pearl-usage-analytics, .pearl-profile-cards > section, .pearl-profile-settings > section, .pearl-profile-support, .pearl-redeem-rules, .pearl-monitor-card, .pearl-subscription-card, .studio-frame-wrap, .pearl-alert-events, .pearl-doctor-card, .pearl-finance-support, .pearl-finance-pie-card, .pearl-checkout-entry, .pearl-checkout-cashier, .pearl-purchase-active, .pearl-purchase-plan, .pearl-payment-receipt, .connection-route, .connection-section) {
+  background: var(--ios-glass-sheen), var(--ios-glass-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  contain: style;
+  border-color: var(--ios-border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(.resource-data-surface tbody, .pearl-table-surface tbody, .resource-data-surface table, .pearl-table-surface table) {
+  background: transparent;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(.resource-data-surface th, .pearl-table-surface th, .pearl-table-filters) {
+  background: color-mix(in srgb, var(--surface-soft) 44%, transparent);
+  border-color: var(--ios-hairline);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-main :is(.pearl-finance-today, .pearl-redeem-balance, .pearl-affiliate-summary, .pearl-checkout-account, .pearl-member-card) {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(.btn, .pearl-mode-segment, .pearl-checkout-tabs, .pearl-profile-quicknav, .pearl-finance-periods, .pearl-sidebar-cmd, .pearl-profile) {
+  border-radius: 999px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] :is(.pearl-mode-segment-btn, .pearl-checkout-tab, .pearl-profile-quicknav button, .pearl-finance-periods button) {
+  border-radius: 999px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-popover:not(.pearl-appearance-popover) {
+  background: var(--ios-glass-sheen), var(--ios-glass-strong);
+  backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  border-color: var(--ios-border);
+  border-radius: 20px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-popover.pearl-appearance-popover {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: 20px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='ios'] .pearl-popover.pearl-appearance-popover .ui-ap-panel {
+  border: 1px solid var(--ios-border);
+  background: var(--ios-glass-sheen), var(--ios-glass-card);
+  backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  -webkit-backdrop-filter: blur(var(--ios-blur)) saturate(var(--ios-sat)) brightness(var(--ios-bri));
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-glass-dragging='true'] :is(.pearl-header, .pearl-sidebar, .pearl-popover, .pearl-popover .ui-ap-panel, .card, .resource-control-surface, .resource-data-surface, .pearl-table-surface, .workspace-quickbar, .workspace-metrics) {
+  transition-duration: 0ms;
+}
+
+/* --- 6C. 黑金奢曜 (frost-gold / black-gold): Champagne satin light atelier + Obsidian 24K dark velvet --- */
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) {
+  --radius-panel: 14px;
+  --radius-well: 10px;
+  --radius-control: 8px;
+  --bg-backdrop:
+    radial-gradient(ellipse 58% 42% at 88% 6%, rgba(196, 152, 64, 0.14), transparent 62%),
+    radial-gradient(ellipse 46% 36% at 10% 92%, rgba(180, 134, 48, 0.09), transparent 62%),
+    repeating-linear-gradient(135deg, rgba(168, 126, 44, 0.025) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, #f8f4eb 0%, #f1eadb 100%);
+  --bg-card-sheen: linear-gradient(180deg, #fffefb 0%, #fcf8ee 100%);
+  --panel-shadow:
+    inset 0 1px 0 rgba(255, 252, 240, 0.92),
+    0 10px 26px -14px rgba(72, 52, 16, 0.14),
+    0 0 0 1px rgba(180, 136, 46, 0.12);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) .pearl-header {
+  background: rgba(255, 253, 247, 0.96);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: rgba(180, 136, 46, 0.28);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) .pearl-sidebar {
+  background: linear-gradient(180deg, #fffdf8 0%, #f7f1e3 100%);
+  border-right-color: rgba(180, 136, 46, 0.26);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) :is(.btn-primary, .pearl-header-page-actions .btn-primary) {
+  background: linear-gradient(135deg, #c69a38 0%, #996f18 100%);
+  color: #fffdf7;
+  border-color: rgba(196, 152, 64, 0.65);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 224, 0.42), 0 6px 18px -6px rgba(153, 111, 24, 0.36);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']):not([data-theme='dark']) .pearl-nav-item[aria-current='page'] {
+  background: linear-gradient(90deg, rgba(196, 152, 64, 0.16), rgba(196, 152, 64, 0.04));
+  border-color: rgba(180, 136, 46, 0.38);
+  color: #7c5611;
+  box-shadow: inset 2px 0 0 #b88928;
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] {
+  --radius-panel: 14px;
+  --radius-well: 10px;
+  --radius-control: 8px;
+  --bg-backdrop:
+    radial-gradient(ellipse 56% 42% at 88% 4%, rgba(226, 190, 104, 0.16), transparent 62%),
+    radial-gradient(ellipse 46% 36% at 10% 94%, rgba(196, 148, 62, 0.10), transparent 62%),
+    repeating-linear-gradient(135deg, rgba(226, 190, 104, 0.022) 0 1px, transparent 1px 6px),
+    linear-gradient(180deg, #0b0907 0%, #060504 100%);
+  --bg-card-sheen: linear-gradient(180deg, rgba(24, 20, 14, 0.94) 0%, rgba(15, 12, 8, 0.97) 100%);
+  --panel-shadow:
+    inset 0 1px 0 rgba(246, 224, 174, 0.22),
+    0 14px 34px -16px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(226, 190, 104, 0.08);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] .pearl-header {
+  background: rgba(14, 11, 8, 0.96);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: rgba(226, 190, 104, 0.26);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] .pearl-sidebar {
+  background: linear-gradient(180deg, #120f0b 0%, #0c0a07 100%);
+  border-right-color: rgba(226, 190, 104, 0.26);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] .pearl-main :is(.card, .stat-card, .account-card, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .studio-frame-wrap) {
+  background: var(--bg-card-sheen);
+  border-color: rgba(226, 190, 104, 0.26);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] :is(.btn-primary, .pearl-header-page-actions .btn-primary) {
+  background: linear-gradient(135deg, #efd48c 0%, #c89b3c 100%);
+  color: #141008;
+  border-color: rgba(246, 224, 174, 0.55);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 224, 0.55), 0 6px 20px -6px rgba(226, 190, 104, 0.42);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold'])[data-theme='dark'] .pearl-nav-item[aria-current='page'] {
+  background: linear-gradient(90deg, rgba(226, 190, 104, 0.16), rgba(226, 190, 104, 0.04));
+  border-color: rgba(226, 190, 104, 0.42);
+  color: #f3d78a;
+  box-shadow: inset 0 1px 0 rgba(246, 224, 174, 0.16);
+}
+:root[data-ui-theme='pearl']:is([data-ui-pack='frost-gold'], [data-palette='black-gold']) .pearl-nav-caption {
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--accent) 68%, var(--muted));
+}
+
+/* --- 6D. 极简工程 (ink / geist): Pure coordinate grid + razor 4px geometry + zero shadow + stark ink --- */
+:root[data-ui-theme='pearl'][data-ui-design='geist'] {
+  --radius-panel: 4px;
+  --radius-well: 3px;
+  --radius-control: 4px;
+  --radius-overlay: 6px;
+  --panel-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 48%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-sidebar {
+  background: var(--surface);
+  border-right: 1px solid color-mix(in srgb, var(--text) 20%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-header {
+  background: var(--surface);
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 20%, var(--border));
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-main :is(.card, .stat-card, .account-card, .pearl-account-surface, .pearl-points, .pearl-table-surface, .resource-data-surface, .resource-control-surface, .studio-frame-wrap, .pearl-profile, .pearl-sidebar-cmd) {
+  border-radius: 4px;
+  border-color: color-mix(in srgb, var(--text) 20%, var(--border));
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] :is(.btn, .input, .pearl-mode-segment, .pearl-mode-segment-btn, .pearl-checkout-tabs, .pearl-checkout-tab) {
+  border-radius: 4px;
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-nav-item {
+  border-radius: 3px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-nav-item[aria-current='page'] {
+  background: var(--text);
+  color: var(--canvas);
+  border-color: var(--text);
+  border-radius: 3px;
+  box-shadow: none;
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-nav-item[aria-current='page']::after,
+:root[data-ui-theme='pearl'][data-ui-design='geist'] .pearl-nav-item[aria-current='page']::before {
+  display: none;
+}
+:root[data-ui-theme='pearl'][data-ui-design='geist'] :is(.pearl-nav-caption, .pearl-breadcrumb-count, .eyebrow, .pearl-table-heading) {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* --- 6E. 霜降冰川 (frost / glass non-gold): Arctic fluted crystal bevel + translucent frosted topbar --- */
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) {
+  --radius-panel: 18px;
+  --radius-well: 12px;
+  --radius-control: 10px;
+  --frost-rim: rgba(125, 211, 252, 0.52);
+  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 12px 28px -14px rgba(14, 30, 54, 0.14);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold'])[data-theme='dark'] {
+  --frost-rim: rgba(125, 211, 252, 0.28);
+  --panel-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.16), 0 16px 36px -14px rgba(0, 0, 0, 0.62);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 64% 48% at 8% 6%, color-mix(in srgb, #38bdf8 18%, transparent), transparent 60%),
+    radial-gradient(ellipse 52% 42% at 92% 14%, color-mix(in srgb, #7dd3fc 14%, transparent), transparent 58%);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) .pearl-header {
+  background: color-mix(in srgb, var(--surface) 95%, var(--canvas));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: var(--frost-rim);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) .pearl-sidebar {
+  background: color-mix(in srgb, var(--surface) 86%, var(--canvas));
+  border-right-color: var(--frost-rim);
+}
+:root[data-ui-theme='pearl'][data-ui-design='glass']:not([data-palette='black-gold']):not([data-ui-pack='frost-gold']) .pearl-main :is(.card, .account-card, .pearl-account-surface, .pearl-table-surface, .resource-data-surface) {
+  border-color: var(--frost-rim);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+
+/* --- 6F. 废土工业 / 格构蓝图 (wasteland / carbon): Razor 2px corners + command stripe + engineering grid --- */
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] {
+  --radius-panel: 3px;
+  --radius-well: 2px;
+  --radius-control: 2px;
+  --radius-overlay: 4px;
+  --panel-shadow: 2px 2px 0 color-mix(in srgb, var(--border) 55%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 22%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] .pearl-header {
+  border-top: 2px solid var(--accent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] :is(.card, .btn, .input, .pearl-nav-item, .pearl-mode-segment, .pearl-mode-segment-btn) {
+  border-radius: 2px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='carbon'] :is(.eyebrow, .pearl-nav-caption, .pearl-breadcrumb, .pearl-table-heading) {
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+}
+
+/* --- 6G. 彩阶质感 (tonal / material): Borderless M3 tonal surface layering + pill nav capsules --- */
+:root[data-ui-theme='pearl'][data-ui-design='material'] {
+  --radius-panel: 22px;
+  --radius-well: 16px;
+  --radius-control: 999px;
+  --radius-overlay: 24px;
+  --panel-shadow: 0 1px 3px color-mix(in srgb, var(--text) 6%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-sidebar {
+  background: var(--canvas);
+  border-right-color: transparent;
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-header {
+  background: var(--canvas);
+  border-bottom-color: transparent;
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-nav-item {
+  border-radius: 999px;
+  padding-inline: 14px;
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-nav-item[aria-current='page'] {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
+  border-color: transparent;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-design='material'] :is(.btn, .pearl-mode-segment, .pearl-mode-segment-btn) {
+  border-radius: 999px;
+}
+
+/* --- 6H. 织光展陈 (atelier): Editorial gallery exhibition plaques + soft diffused aura --- */
+:root[data-ui-theme='pearl'][data-ui-design='atelier'] {
+  --radius-panel: 20px;
+  --radius-well: 14px;
+  --radius-control: 10px;
+  --panel-shadow: 0 1px 2px rgba(24, 20, 40, 0.04), 0 16px 36px -20px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='atelier'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 68% 44% at 86% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 64%),
+    radial-gradient(ellipse 46% 36% at 12% 96%, color-mix(in srgb, var(--glow-secondary, var(--accent)) 9%, transparent), transparent 64%);
+}
+:root[data-ui-theme='pearl'][data-ui-design='atelier'] .pearl-sidebar {
+  background: transparent;
+  border-right-color: color-mix(in srgb, var(--accent) 14%, var(--border));
+}
+:root[data-ui-theme='pearl'][data-ui-design='atelier'] .pearl-main :is(h1, h2) {
+  font-weight: 480;
+  letter-spacing: -0.03em;
+}
+
+/* --- 6I. 波普粗野 (pop / brutal): 2px solid ink outlines + 4px hard zero-blur offset shadows --- */
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] {
+  --radius-panel: 10px;
+  --radius-well: 8px;
+  --radius-control: 6px;
+  --radius-overlay: 10px;
+  --brutal-ink: var(--border);
+  --panel-shadow: 4px 4px 0 var(--brutal-ink);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'][data-theme='dark'] {
+  --brutal-ink: var(--accent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] .pearl-sidebar {
+  border-right: 2px solid var(--brutal-ink);
+  background: var(--surface);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] .pearl-header {
+  border-bottom: 2px solid var(--brutal-ink);
+  background: var(--surface);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
+  border: 2px solid var(--brutal-ink);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] .pearl-nav-item[aria-current='page'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 2px solid var(--brutal-ink);
+  box-shadow: 2px 2px 0 var(--brutal-ink);
+  font-weight: 700;
+}
+:root[data-ui-theme='pearl'][data-ui-design='brutal'] :is(.btn, .input) {
+  border-width: 2px;
+  border-color: var(--brutal-ink);
+  box-shadow: 2px 2px 0 var(--brutal-ink);
+}
+
+/* --- 6J. 玄枢商业中台 (nexus): Stone & charcoal executive cockpit + crisp top-lit architectural cards --- */
+:root[data-ui-theme='pearl'][data-ui-design='nexus'] {
+  --radius-panel: 10px;
+  --radius-well: 8px;
+  --radius-control: 6px;
+  --panel-shadow: 0 1px 2px rgba(24, 26, 32, 0.05), 0 4px 14px -8px rgba(24, 26, 32, 0.07);
+}
+:root[data-ui-theme='pearl'][data-ui-design='nexus'] .pearl-sidebar {
+  background: var(--surface-soft);
+  border-right: 1px solid var(--border);
+}
+:root[data-ui-theme='pearl'][data-ui-design='nexus'] .pearl-nav-item[aria-current='page'] {
+  background: var(--surface);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 16%, var(--border));
+  box-shadow: 0 1px 3px rgba(24, 26, 32, 0.08);
+  font-weight: 600;
+}
+
+/* --- 6K. 便当柔影 (bento): Warm alabaster plush 22px SaaS bento tiles + soft diffused depth --- */
+:root[data-ui-theme='pearl'][data-ui-design='bento'] {
+  --radius-panel: 22px;
+  --radius-well: 16px;
+  --radius-control: 12px;
+  --radius-overlay: 22px;
+  --panel-shadow: 0 1px 2px rgba(28, 24, 18, 0.04), 0 14px 32px -14px rgba(28, 24, 18, 0.10);
+}
+:root[data-ui-theme='pearl'][data-ui-design='bento'] .pearl-sidebar {
+  background: var(--surface-soft);
+  border-right-color: color-mix(in srgb, var(--border) 75%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='bento'] .pearl-nav-item {
+  border-radius: 12px;
+}
+
+/* --- 6L. 曜石极光终端 (obsidian): OLED precision console + violet-cyan aurora hairline --- */
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] {
+  --radius-panel: 10px;
+  --radius-well: 8px;
+  --radius-control: 6px;
+  --panel-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--accent) 30%, #000000);
+}
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 62% 40% at 84% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+    radial-gradient(ellipse 42% 34% at 14% 92%, rgba(56, 189, 248, 0.08), transparent 62%);
+}
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .pearl-table-surface, .resource-data-surface, .pearl-kpi-card) {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  box-shadow: var(--panel-shadow);
+}
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] .pearl-nav-item[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 32%, transparent);
+}
+:root[data-ui-theme='pearl'][data-ui-design='obsidian'] :is(.pearl-nav-caption, .eyebrow) {
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+}
