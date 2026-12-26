@@ -138,7 +138,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiBadge } from '@ai-design-system/ui/core'
+import { UiBadge } from '@ai-design-system/ui/primitives'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { Account } from '@/types'

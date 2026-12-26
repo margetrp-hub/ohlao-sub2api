@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowUpRight, Users } from '@lucide/vue'
-import { UiCraftCard, UiRollingNumber } from '@ai-design-system/ui/core'
+import { UiCraftCard, UiRollingNumber } from '@ai-design-system/ui/kinetic'
 import type { UserSpendingRankingItem } from '@/types'
 import { compactNumber, money } from '@/ui/pearl/components/usage/usageAnalytics'
 const props = defineProps<{ items: UserSpendingRankingItem[]; totalActualCost: number; totalRequests: number; totalTokens: number; loading: boolean; error: boolean }>()

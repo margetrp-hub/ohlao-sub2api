@@ -8,7 +8,7 @@ import type { AppearanceBundleOption } from '@ai-design-system/tokens/appearance
 import { useAppStore } from '@/stores/app'
 
 const UiAppearancePicker = defineAsyncComponent(() =>
-  import('@ai-design-system/ui/core').then((m) => m.UiAppearancePicker),
+  import('@ai-design-system/ui/primitives').then((m) => m.UiAppearancePicker),
 )
 import {
   pearlPalette,
@@ -101,6 +101,19 @@ function onPickerFontSize(nextPx: number) {
   setPearlFontSize(pct)
 }
 
+function cycleModePreference(event: MouseEvent) {
+  const order: Array<'light' | 'dark' | 'system'> = ['light', 'dark', 'system']
+  const idx = order.indexOf(pearlModePreference.value)
+  const next = order[(idx + 1) % order.length]
+  setPearlModePreference(next, event)
+}
+
+const cycleModeLabel = computed(() => {
+  if (pearlModePreference.value === 'light') return isEn.value ? 'Light mode (click to switch)' : '当前浅色（点击切换明暗）'
+  if (pearlModePreference.value === 'dark') return isEn.value ? 'Dark mode (click to switch)' : '当前深色（点击切换明暗）'
+  return isEn.value ? 'Follow system (click to switch)' : '当前跟随系统（点击切换明暗）'
+})
+
 watch(() => route?.fullPath, () => { paletteOpen.value = false })
 </script>
 
@@ -152,6 +165,18 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
       </PopoverPortal>
     </PopoverRoot>
 
+    <button
+      type="button"
+      class="pearl-icon-button pearl-mode-cycle-btn"
+      :aria-label="cycleModeLabel"
+      :title="cycleModeLabel"
+      @click="cycleModePreference($event)"
+    >
+      <Sun v-if="pearlModePreference === 'light'" :size="15" aria-hidden="true" />
+      <Moon v-else-if="pearlModePreference === 'dark'" :size="15" aria-hidden="true" />
+      <Monitor v-else :size="15" aria-hidden="true" />
+    </button>
+
     <div
       class="pearl-mode-segment"
       role="group"
@@ -199,6 +224,7 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
 .pearl-appearance > .pearl-icon-button { width: 32px; height: 32px; min-height: 32px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
 .pearl-appearance > .pearl-icon-button:hover,
 .pearl-appearance > .pearl-icon-button[data-state='open'] { color: var(--text); border-color: color-mix(in srgb, var(--accent) 32%, var(--border)); }
+.pearl-mode-cycle-btn { display: none; }
 .pearl-mode-segment {
   display: inline-flex;
   align-items: center;
@@ -209,6 +235,10 @@ watch(() => route?.fullPath, () => { paletteOpen.value = false })
   border-radius: 10px;
   background: var(--surface);
   box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.45));
+}
+@container pearl-content (max-width: 640px) {
+  .pearl-mode-segment { display: none; }
+  .pearl-mode-cycle-btn { display: inline-flex; }
 }
 .pearl-mode-segment-btn {
   display: inline-flex;

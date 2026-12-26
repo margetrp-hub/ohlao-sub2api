@@ -12,7 +12,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { UiSegmentedControl } from '@ai-design-system/ui/core'
+import { UiSegmentedControl } from '@ai-design-system/ui/primitives'
 
 const props = defineProps<{ current: 'cards' | 'matrix' }>()
 const route = useRoute()

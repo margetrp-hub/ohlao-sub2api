@@ -273,7 +273,7 @@
               @click="toggleGroupSelection(opt.id)"
             >
               <span>{{ opt.name }}</span>
-              <span class="text-[11px] opacity-70">{{ opt.rate_multiplier }}x · {{ opt.account_count }}</span>
+              <span class="text-[11px] text-ui-muted">{{ opt.rate_multiplier }}x · {{ opt.account_count }}</span>
             </button>
           </div>
           <p v-else class="text-xs text-ui-faint">
@@ -464,7 +464,7 @@
                     >
                       {{ grp.latest.total_reasoning_tokens }} tok
                     </span>
-                    <span v-if="grp.median_reasoning_24h > 0" class="opacity-70">
+                    <span v-if="grp.median_reasoning_24h > 0" class="text-ui-muted">
                       ({{ isZh ? '中位' : 'med' }} {{ grp.median_reasoning_24h }})
                     </span>
                   </div>

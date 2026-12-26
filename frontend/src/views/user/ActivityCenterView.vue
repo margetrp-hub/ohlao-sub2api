@@ -28,7 +28,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { UiSegmentedControl } from '@ai-design-system/ui/core'
+import { UiSegmentedControl } from '@ai-design-system/ui/primitives'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import AffiliatePanel from '@/components/user/AffiliatePanel.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'

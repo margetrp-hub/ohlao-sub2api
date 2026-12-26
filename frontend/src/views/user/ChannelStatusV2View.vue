@@ -496,7 +496,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { UiCraftCard } from '@ai-design-system/ui/core'
+import { UiCraftCard } from '@ai-design-system/ui/kinetic'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

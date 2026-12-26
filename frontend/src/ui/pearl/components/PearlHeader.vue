@@ -146,11 +146,35 @@ const breadcrumbCount = computed<string | null>(() => {
   font-size: 10.5px;
   font-weight: 550;
 }
-@container pearl-content (max-width: 740px) {
-  .pearl-header-cmd-capsule { height: 34px; min-width: 34px; justify-content: center; }
+@container pearl-content (max-width: 860px) {
+  .pearl-header-cmd-capsule { height: 32px; min-width: 32px; padding: 0 8px; justify-content: center; }
   .pearl-header-cmd-capsule kbd, .pearl-header-cmd-label { display: none; }
 }
+@container pearl-content (max-width: 640px) {
+  .pearl-header-cmd-capsule {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 0 11px;
+    gap: 7px;
+  }
+  .pearl-header-cmd-label { display: inline; overflow: hidden; text-overflow: ellipsis; }
+}
 @media (max-width: 900px) {
+  .pearl-header-cmd-label {
+    display: none;
+  }
+}
+@container pearl-content (max-width: 640px) {
+  .pearl-header-cmd-label {
+    display: inline;
+  }
+}
+@container pearl-content (max-width: 440px) {
+  .pearl-header-cmd-capsule {
+    justify-content: center;
+    padding: 0 10px;
+  }
   .pearl-header-cmd-label {
     display: none;
   }

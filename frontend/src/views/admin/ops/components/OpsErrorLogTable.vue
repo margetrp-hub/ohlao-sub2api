@@ -195,7 +195,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiBadge } from '@ai-design-system/ui/core'
+import { UiBadge } from '@ai-design-system/ui/primitives'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'

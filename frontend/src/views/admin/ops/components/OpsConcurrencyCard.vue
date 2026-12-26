@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiCraftCard, UiRollingNumber } from '@ai-design-system/ui/core'
+import { UiBadge } from '@ai-design-system/ui/primitives'
+import { UiCraftCard, UiRollingNumber } from '@ai-design-system/ui/kinetic'
 import { opsAPI, type OpsAccountAvailabilityStatsResponse, type OpsConcurrencyStatsResponse, type OpsUserConcurrencyStatsResponse } from '@/api/admin/ops'
 
 interface Props {
@@ -513,9 +514,9 @@ watch(
               </div>
 
               <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
-                <span class="rounded-full border border-[color-mix(in_srgb,var(--warning)_32%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]">
+                <UiBadge variant="quiet" tone="warning" mono>
                   {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-                </span>
+                </UiBadge>
               </div>
             </div>
           </div>
@@ -575,24 +576,15 @@ watch(
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <span
-                    v-if="row.rate_limited_accounts > 0"
-                    class="rounded-full border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]"
-                  >
+                  <UiBadge v-if="row.rate_limited_accounts > 0" variant="quiet" tone="warning" mono>
                     {{ t('admin.ops.concurrency.rateLimited', { count: row.rate_limited_accounts }) }}
-                  </span>
-                  <span
-                    v-if="row.error_accounts > 0"
-                    class="rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
-                  >
+                  </UiBadge>
+                  <UiBadge v-if="row.error_accounts > 0" variant="quiet" tone="danger" mono>
                     {{ t('admin.ops.concurrency.errorAccounts', { count: row.error_accounts }) }}
-                  </span>
-                  <span
-                    v-if="row.waiting_in_queue > 0"
-                    class="rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]"
-                  >
+                  </UiBadge>
+                  <UiBadge v-if="row.waiting_in_queue > 0" variant="quiet" tone="accent" mono>
                     {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-                  </span>
+                  </UiBadge>
                 </div>
               </div>
             </div>
@@ -623,36 +615,21 @@ watch(
                   <span class="font-mono text-[11px] font-medium tabular-nums text-[var(--text)]">
                     {{ row.current_in_use }}/{{ row.max_capacity }}
                   </span>
-                  <span
-                    v-if="row.is_available"
-                    class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--success)_30%,transparent)] bg-[color-mix(in_srgb,var(--success)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--success)]"
-                  >
+                  <UiBadge v-if="row.is_available" variant="dot" tone="success">
                     {{ t('admin.ops.accountAvailability.available') }}
-                  </span>
-                  <span
-                    v-else-if="row.is_rate_limited"
-                    class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]"
-                  >
+                  </UiBadge>
+                  <UiBadge v-else-if="row.is_rate_limited" variant="dot" tone="warning" mono>
                     {{ formatDuration(row.rate_limit_remaining_sec || 0) }}
-                  </span>
-                  <span
-                    v-else-if="row.is_overloaded"
-                    class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
-                  >
+                  </UiBadge>
+                  <UiBadge v-else-if="row.is_overloaded" variant="dot" tone="danger" mono>
                     {{ formatDuration(row.overload_remaining_sec || 0) }}
-                  </span>
-                  <span
-                    v-else-if="row.has_error"
-                    class="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--danger)]"
-                  >
+                  </UiBadge>
+                  <UiBadge v-else-if="row.has_error" variant="dot" tone="danger">
                     {{ t('admin.ops.accountAvailability.accountError') }}
-                  </span>
-                  <span
-                    v-else
-                    class="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted)]"
-                  >
+                  </UiBadge>
+                  <UiBadge v-else variant="dot" tone="neutral">
                     {{ t('admin.ops.accountAvailability.unavailable') }}
-                  </span>
+                  </UiBadge>
                 </div>
               </div>
 
@@ -661,9 +638,9 @@ watch(
               </div>
 
               <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
-                <span class="rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]">
+                <UiBadge variant="quiet" tone="accent" mono>
                   {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-                </span>
+                </UiBadge>
               </div>
             </div>
           </div>

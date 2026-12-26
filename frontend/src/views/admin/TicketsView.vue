@@ -153,7 +153,7 @@
               </div>
 
               <div v-else-if="tickets.length === 0" class="flex flex-1 flex-col items-center justify-center p-6 text-center text-[var(--muted)]">
-                <MessageSquare :size="32" class="mb-2 opacity-50" />
+                <MessageSquare :size="32" class="mb-2 text-ui-faint" />
                 <p class="text-sm">{{ filters.scope === 'history' ? t('tickets.admin.emptyHistory') : t('tickets.user.empty') }}</p>
               </div>
 
@@ -169,15 +169,12 @@
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-mono text-xs text-[var(--muted)]">{{ item.ticket_no }}</span>
                     <div class="flex items-center gap-1.5">
-                      <span
-                        v-if="item.escalated_at"
-                        class="badge badge-warning rounded-full px-2 py-0.5 text-[10px] font-medium"
-                      >
+                      <UiBadge v-if="item.escalated_at" variant="dot" tone="warning">
                         {{ t('tickets.admin.escalatedBadge') }}
-                      </span>
-                      <span class="badge rounded-full px-2 py-0.5 text-[11px] font-medium" :class="statusBadgeClass(item.status)">
+                      </UiBadge>
+                      <UiBadge variant="dot" :tone="statusBadgeTone(item.status)">
                         {{ t(`tickets.statuses.${item.status}`) }}
-                      </span>
+                      </UiBadge>
                     </div>
                   </div>
                   <div class="mt-1 flex items-center gap-1.5">
@@ -219,7 +216,7 @@
               </div>
 
               <div v-else-if="!activeTicket" class="flex flex-1 flex-col items-center justify-center text-center text-[var(--muted)]">
-                <MessageSquare :size="36" class="mb-3 opacity-40" />
+                <MessageSquare :size="36" class="mb-3 text-ui-faint" />
                 <p class="text-sm">{{ t('tickets.user.selectTicket') }}</p>
               </div>
 
@@ -228,13 +225,13 @@
                   <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                       <span class="font-mono text-[var(--muted)]">{{ activeTicket.ticket_no }}</span>
-                      <span class="rounded-full bg-ui-soft px-2 py-0.5 text-ui-text-default">
+                      <UiBadge variant="quiet">
                         {{
                           activeTicket.subsite_name
                             ? t('tickets.admin.fromSubsite', { name: activeTicket.subsite_name })
                             : t('tickets.admin.mainSiteLabel')
                         }}
-                      </span>
+                      </UiBadge>
                       <span v-if="activeTicket.user_email" class="text-[var(--muted)]">
                         {{ t('tickets.fields.user') }}: {{ activeTicket.user_email }}
                       </span>
@@ -496,6 +493,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CheckCircle2, LockKeyhole, MessageSquare, RefreshCw, RotateCcw, Send, X } from '@lucide/vue'
+import { UiBadge } from '@ai-design-system/ui/primitives'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -593,17 +591,17 @@ function applyQuickReply(tpl: TicketQuickReplyTemplate): void {
   void nextTick(() => replyTextareaRef.value?.focus())
 }
 
-function statusBadgeClass(status: TicketStatus): string {
+function statusBadgeTone(status: TicketStatus): 'warning' | 'accent' | 'success' | 'neutral' {
   switch (status) {
     case 'open':
-      return 'badge-warning'
+      return 'warning'
     case 'in_progress':
     case 'waiting_user':
-      return 'badge-primary'
+      return 'accent'
     case 'resolved':
-      return 'badge-success'
+      return 'success'
     default:
-      return ''
+      return 'neutral'
   }
 }
 

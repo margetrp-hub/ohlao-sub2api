@@ -7,6 +7,8 @@ import { useAppStore } from '@/stores/app'
 const appStore = useAppStore()
 const { t } = useI18n()
 const toasts = computed(() => appStore.toasts)
+const isApplePlatform = typeof navigator !== 'undefined' && /(Mac|iPhone|iPad|iPod)/i.test(navigator.platform || navigator.userAgent || '')
+const undoShortcutLabel = isApplePlatform ? '⌘Z' : 'Ctrl+Z'
 
 function onPointerEnter(id: string, event: PointerEvent): void {
   if (event.pointerType === 'mouse') appStore.pauseToast(id, 'hover')
@@ -52,7 +54,8 @@ onBeforeUnmount(() => {
                 class="pearl-toast-action"
                 @click="appStore.triggerToastAction(toast.id, idx)"
               >
-                {{ act.label }}
+                <span>{{ act.label }}</span>
+                <kbd v-if="toast.undoable && idx === 0" class="pearl-toast-kbd">{{ undoShortcutLabel }}</kbd>
               </button>
             </div>
             <button type="button" class="pearl-toast-close" :aria-label="t('common.close')" @click="appStore.hideToast(toast.id)"><X :size="14" aria-hidden="true" /></button>
@@ -75,7 +78,8 @@ onBeforeUnmount(() => {
 .pearl-toast-icon{display:flex;align-items:center;justify-content:center;flex:none;width:16px;height:21px;color:var(--toast-color)}.pearl-toast-icon svg{stroke-width:1.7}
 .pearl-toast-copy{flex:1;min-width:0;padding-top:1px}.pearl-toast-copy p{margin:0;font-size:13px;line-height:20px;overflow-wrap:anywhere}.pearl-toast-title{font-weight:550}.pearl-toast-title+.pearl-toast-message{margin-top:3px;color:var(--muted,#65737c)}
 .pearl-toast-actions{display:flex;align-items:center;gap:6px;flex:none;align-self:center;flex-wrap:wrap}
-.pearl-toast-action{flex:none;align-self:center;min-height:28px;padding:0 10px;border:1px solid color-mix(in srgb,var(--toast-color) 32%,var(--border,#dce5e9));border-radius:7px;background:color-mix(in srgb,var(--toast-color) 10%,var(--surface,#fff));color:var(--toast-color);font-size:12.5px;font-weight:580;white-space:nowrap;cursor:pointer;transition:background-color 120ms,border-color 120ms,transform 240ms var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
+.pearl-toast-action{display:inline-flex;align-items:center;gap:5px;flex:none;align-self:center;min-height:28px;padding:0 10px;border:1px solid color-mix(in srgb,var(--toast-color) 32%,var(--border,#dce5e9));border-radius:7px;background:color-mix(in srgb,var(--toast-color) 10%,var(--surface,#fff));color:var(--toast-color);font-size:12.5px;font-weight:580;white-space:nowrap;cursor:pointer;transition:background-color 120ms,border-color 120ms,transform 240ms var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
+.pearl-toast-kbd{display:inline-flex;align-items:center;padding:1px 4px;border:1px solid color-mix(in srgb,var(--toast-color) 28%,var(--border,#dce5e9));border-radius:4px;background:color-mix(in srgb,var(--surface,#fff) 80%,transparent);color:inherit;font-family:var(--font-mono,ui-monospace,monospace);font-size:10px;font-weight:550;line-height:1.2;opacity:.88}
 .pearl-toast-action:hover{background:color-mix(in srgb,var(--toast-color) 18%,var(--surface,#fff));border-color:color-mix(in srgb,var(--toast-color) 55%,var(--border,#dce5e9))}
 .pearl-toast-action:active{transform:scale(.93);transition-duration:75ms}
 .pearl-toast-action:focus-visible{outline:2px solid var(--toast-color);outline-offset:1px}

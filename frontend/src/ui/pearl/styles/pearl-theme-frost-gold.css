@@ -44,7 +44,7 @@
 :root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-nav-item[aria-current='page']::before {
   background: var(--accent);
 }
-:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .session-card, .overview-grid > section, .inventory-strip, .workspace-metrics, .workspace-quickbar, .pearl-spending-ranking, .instrument-filter-panel, .po-surface, .pearl-usage-analytics) {
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .session-card, .overview-grid section, .inventory-strip, .workspace-metrics, .workspace-quickbar, .pearl-spending-ranking, .instrument-filter-panel, .po-surface, .pearl-usage-analytics) {
   background: var(--bg-card-sheen);
   color: var(--text);
   border-color: color-mix(in srgb, var(--glow-primary) 18%, var(--border));
@@ -61,7 +61,7 @@
   border-color: color-mix(in srgb, var(--danger) 48%, var(--border));
   color: var(--danger);
 }
-:root[data-ui-theme='pearl'][data-palette='black-gold'] .overview-grid > .billing-summary {
+:root[data-ui-theme='pearl'][data-palette='black-gold'] .overview-grid .billing-summary {
   background: var(--featured-surface);
   border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
 }

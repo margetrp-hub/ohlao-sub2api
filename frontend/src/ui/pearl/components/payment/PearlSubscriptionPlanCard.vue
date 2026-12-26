@@ -1,4 +1,5 @@
 <template>
+  <UiGlowBorder class="pearl-purchase-plan-glow" frame="flush" trigger="hover" intensity="subtle" :duration="7">
   <article class="pearl-purchase-plan">
     <header class="pearl-purchase-plan-heading">
       <span class="pearl-purchase-platform">{{ pLabel }}</span>
@@ -20,10 +21,12 @@
     <ul v-if="plan.features.length" class="pearl-purchase-features"><li v-for="feature in plan.features" :key="feature"><Check :size="14" aria-hidden="true" /><span>{{ feature }}</span></li></ul>
     <button type="button" class="btn btn-primary pearl-purchase-select" @click="emit('select', plan)">{{ isRenewal ? t('payment.renewNow') : t('payment.subscribeNow') }}<ArrowUpRight :size="15" aria-hidden="true" /></button>
   </article>
+  </UiGlowBorder>
 </template>
 <script setup lang="ts">
 import './payment.css'
 import { ArrowUpRight, Check } from '@lucide/vue'
+import { UiGlowBorder } from '@ai-design-system/ui/effects'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SubscriptionPlan } from '@/types/payment'

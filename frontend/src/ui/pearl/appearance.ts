@@ -43,7 +43,7 @@ export type PearlDesign =
 
 export type PearlDensity = 'comfortable' | 'compact'
 export type PearlGlassVariant = 'clear' | 'regular' | 'tinted'
-export type PearlDecoration = 'auto' | 'none' | 'gradient' | 'paper' | 'brushed' | 'grid' | 'fluted' | 'halftone'
+export type PearlDecoration = 'auto' | 'none' | 'gradient' | 'aurora' | 'paper' | 'brushed' | 'grid' | 'fluted' | 'halftone'
 export type PearlFontStyle =
   | 'geist'
   | 'system'
@@ -306,6 +306,7 @@ export function resolvePearlDecoration(value?: string | null): PearlDecoration {
   if (
     value === 'none' ||
     value === 'gradient' ||
+    value === 'aurora' ||
     value === 'paper' ||
     value === 'brushed' ||
     value === 'grid' ||
@@ -345,7 +346,7 @@ export const pearlDark = ref(false)
 export const pearlModePreference = ref<PearlModePreference>('system')
 export const pearlDensity = ref<PearlDensity>('comfortable')
 export const pearlGlassVariant = ref<PearlGlassVariant>('clear')
-export const pearlTransparency = ref<number>(56)
+export const pearlTransparency = ref<number>(86)
 export const pearlDecoration = ref<PearlDecoration>('paper')
 export const pearlFont = ref<PearlFontStyle>('geist')
 

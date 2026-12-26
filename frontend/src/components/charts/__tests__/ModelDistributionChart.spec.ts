@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { UiKineticRing } from '@ai-design-system/ui/core'
+import { UiKineticRing } from '@ai-design-system/ui/charts'
 
 import ModelDistributionChart from '../ModelDistributionChart.vue'
 

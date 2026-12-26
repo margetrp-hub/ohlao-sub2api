@@ -246,7 +246,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiKineticRing } from '@ai-design-system/ui/core'
+import { UiKineticRing } from '@ai-design-system/ui/charts'
 import { useDelayedLoading } from '@/composables/useDelayedLoading'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'

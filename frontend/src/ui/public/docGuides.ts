@@ -288,7 +288,7 @@ export function toolDocs(base: string, isSubsite = false): DocPage[] {
         steps: [
           '解压下载的 ZIP 包并运行 `OHLAO 助手`（Windows 双击 `.exe`，macOS 运行 `.app`），程序会自动注册 `ohlao://` 协议并常驻托盘。',
           '在控制台「API 密钥」页点击「一键直连助手」自动导入，或在助手内点击「+ 添加 KEY」粘贴本站创建的 API Key。',
-          '在左侧边栏选择需要接入的工具（或打开顶栏「⚡ 快捷」面板 / 「🩺 体检」排除环境变量冲突），点击写入后重启对应 CLI 即可使用。',
+          '在左侧边栏选择需要接入的工具（或打开顶栏「快捷」面板 / 「体检」排除环境变量冲突），点击写入后重启对应 CLI 即可使用。',
         ],
         links: [{ label: '创建 API 密钥', to: '/keys' }, { label: '模型广场选型', to: '/catalog' }],
       }),

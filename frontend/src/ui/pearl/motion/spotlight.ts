@@ -13,7 +13,7 @@ const SPOTLIGHT_SELECTOR = [
   '.monitor-overview-ribbon',
   '.stat-card',
   '.workspace-metrics > div',
-  '.overview-grid > section',
+  '.overview-grid section',
   '.inventory-item',
   '.account-card',
 ].join(', ')

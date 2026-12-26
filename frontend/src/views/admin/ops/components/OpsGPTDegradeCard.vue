@@ -221,7 +221,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiCraftCard } from '@ai-design-system/ui/core'
+import { UiCraftCard } from '@ai-design-system/ui/kinetic'
 import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { useAppStore } from '@/stores/app'

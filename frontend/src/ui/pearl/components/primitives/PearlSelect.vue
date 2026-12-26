@@ -210,13 +210,13 @@ function closeFocus(event: Event) {
 </template>
 
 <style scoped>
-.pearl-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:34px;padding:6px 10px;border:1px solid var(--border,#dfe3e8);border-radius:9px;background:var(--surface,#fff);color:var(--text,#243044);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 var(--glass-highlight,#ffffffa6);transition:border-color 140ms,box-shadow 140ms,background 140ms}
-.pearl-select-trigger:hover:not(:disabled){border-color:color-mix(in srgb,var(--muted,#718096) 50%,var(--border,#dfe3e8));background:var(--surface-soft,#f6f8fa)}
-.pearl-select-trigger:focus-visible,.pearl-select-trigger[data-state=open]{outline:2px solid color-mix(in srgb,var(--accent,#566b95) 32%,transparent);outline-offset:2px;border-color:var(--accent,#566b95)}
-.pearl-select[data-invalid] .pearl-select-trigger{border-color:#d15555}
+.pearl-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:34px;padding:6px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 var(--glass-highlight);transition:border-color 140ms,box-shadow 140ms,background 140ms}
+.pearl-select-trigger:hover:not(:disabled){border-color:color-mix(in srgb,var(--muted) 50%,var(--border));background:var(--surface-soft)}
+.pearl-select-trigger:focus-visible,.pearl-select-trigger[data-state=open]{outline:2px solid color-mix(in srgb,var(--accent) 32%,transparent);outline-offset:2px;border-color:var(--accent)}
+.pearl-select[data-invalid] .pearl-select-trigger{border-color:var(--danger)}
 .pearl-select-trigger:disabled{opacity:.5;cursor:not-allowed}
 .pearl-select-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pearl-select-chevron{flex:none;color:var(--muted,#718096);transition:transform 240ms var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
+.pearl-select-chevron{flex:none;color:var(--muted);transition:transform 240ms var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
 .pearl-select-trigger[data-state=open] .pearl-select-chevron{transform:rotate(180deg);color:var(--accent)}
 .pearl-select:not([data-invalid]) .pearl-select-trigger[data-state=open] {
   border-color: var(--accent);
@@ -224,9 +224,9 @@ function closeFocus(event: Event) {
 }
 .pearl-select-trigger-clearable{padding-right:34px}
 .pearl-select-trigger-clearable .pearl-select-chevron{visibility:hidden}
-.pearl-select-clear{position:absolute;right:5px;top:50%;display:grid;place-items:center;width:27px;height:27px;transform:translateY(-50%);border:0;border-radius:6px;background:transparent;color:var(--muted,#718096);cursor:pointer}
-.pearl-select-clear:hover{background:var(--surface-soft,#f0f3f7);color:var(--text,#243044)}
-.pearl-select-clear:focus-visible{outline:2px solid var(--accent,#566b95);outline-offset:1px}
+.pearl-select-clear{position:absolute;right:5px;top:50%;display:grid;place-items:center;width:27px;height:27px;transform:translateY(-50%);border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.pearl-select-clear:hover{background:var(--surface-soft);color:var(--text)}
+.pearl-select-clear:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media(prefers-reduced-motion:reduce){.pearl-select-trigger,.pearl-select-chevron{transition:none}}
 </style>
 
@@ -234,26 +234,26 @@ function closeFocus(event: Event) {
 /* Zero-specificity default width so caller Tailwind classes (w-36, w-44, etc.) always win. */
 :where(.pearl-select){position:relative;min-width:0;width:100%;font-size:inherit}
 /* Reka portals do not inherit the SFC root's scoped attribute. */
-.pearl-select-panel{z-index:100000030;box-sizing:border-box;width:max(220px,var(--reka-popover-trigger-width));max-width:min(calc(100vw - 24px),var(--reka-popover-content-available-width));max-height:min(400px,var(--reka-popover-content-available-height));overflow:hidden;border:1px solid var(--border,#dfe3e8);border-radius:12px;background:var(--surface,#fff);color:var(--text,#243044);box-shadow:0 14px 40px #17263d1c,0 3px 8px #17263d0a,inset 0 1px 0 var(--glass-highlight,#ffffffa6);transform-origin:var(--reka-popover-content-transform-origin);font:inherit;font-size:12px;line-height:1.5;pointer-events:auto}
+.pearl-select-panel{z-index:100000030;box-sizing:border-box;width:max(220px,var(--reka-popover-trigger-width));max-width:min(calc(100vw - 24px),var(--reka-popover-content-available-width));max-height:min(400px,var(--reka-popover-content-available-height));overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:var(--ui-shadow-popover,0 14px 40px color-mix(in srgb,var(--text) 11%,transparent)),0 3px 8px color-mix(in srgb,var(--text) 5%,transparent),inset 0 1px 0 var(--glass-highlight);transform-origin:var(--reka-popover-content-transform-origin);font:inherit;font-size:12px;line-height:1.5;pointer-events:auto}
 .pearl-select-panel[data-state=open]{animation:pearl-select-in 210ms var(--craft-spring,cubic-bezier(.22,1.24,.36,1))}
 .pearl-select-panel[data-state=closed]{animation:pearl-select-out 90ms ease-in}
-.pearl-select-search{display:flex;align-items:center;gap:8px;min-width:0;margin:0 10px;padding:10px 2px;border-bottom:1px solid var(--border,#dfe3e8);color:var(--muted,#718096)}
-.pearl-select-input{flex:1;min-width:0;width:0;min-height:22px;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:var(--text,#243044);font:inherit;box-shadow:none}
-.pearl-select-input::placeholder{color:var(--muted,#718096)}
+.pearl-select-search{display:flex;align-items:center;gap:8px;min-width:0;margin:0 10px;padding:10px 2px;border-bottom:1px solid var(--border);color:var(--muted)}
+.pearl-select-input{flex:1;min-width:0;width:0;min-height:22px;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:var(--text);font:inherit;box-shadow:none}
+.pearl-select-input::placeholder{color:var(--muted)}
 .pearl-select-options{max-height:min(310px,calc(var(--reka-popover-content-available-height) - 52px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:5px;outline:0}
 .pearl-select-option{display:flex;align-items:center;gap:8px;min-width:0;min-height:34px;padding:7px 9px;border-radius:7px;outline:0;cursor:pointer;transition:background 100ms,color 100ms}
-.pearl-select-option[data-highlighted]{background:var(--surface-soft,#f0f3f7)}
-.pearl-select-option:is([data-state=checked],[aria-selected=true]){color:var(--accent,#526b95);background:var(--accent-soft,#edf2fa)}
+.pearl-select-option[data-highlighted]{background:var(--surface-soft)}
+.pearl-select-option:is([data-state=checked],[aria-selected=true]){color:var(--accent);background:var(--accent-soft)}
 .pearl-select-option[data-highlighted]:not([data-disabled]) { box-shadow: inset 2px 0 var(--accent); }
 .pearl-select-search:focus-within { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); }
 .pearl-select-panel[data-side=top] { --pearl-select-offset: 4px; }
 .pearl-select-panel[data-state=closed] { pointer-events: none; }
-.pearl-select-option:focus-visible{outline:2px solid var(--accent,#526b95);outline-offset:-2px}
+.pearl-select-option:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .pearl-select-option[data-disabled]{opacity:.4;cursor:not-allowed}
 .pearl-select-option svg{flex:none}
 .pearl-select-option-label{flex:1;min-width:0;overflow-wrap:anywhere}
-.pearl-select-group{padding:11px 9px 5px;color:var(--muted,#718096);font-size:12px;font-weight:550;letter-spacing:.04em}
-.pearl-select-empty{display:flex;align-items:center;justify-content:center;gap:8px;min-height:82px;padding:18px 12px;color:var(--muted,#718096);text-align:center}
+.pearl-select-group{padding:11px 9px 5px;color:var(--muted);font-size:12px;font-weight:550;letter-spacing:.04em}
+.pearl-select-empty{display:flex;align-items:center;justify-content:center;gap:8px;min-height:82px;padding:18px 12px;color:var(--muted);text-align:center}
 .pearl-select-spinner{flex:none;animation:pearl-select-spin 900ms linear infinite}
 @keyframes pearl-select-in{from{opacity:0;transform:translateY(var(--pearl-select-offset, -5px)) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes pearl-select-out{to{opacity:0;transform:scale(.99)}}

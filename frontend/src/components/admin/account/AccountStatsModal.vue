@@ -487,7 +487,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
+import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/charts'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'

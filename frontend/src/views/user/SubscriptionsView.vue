@@ -50,7 +50,7 @@
       <div v-if="loadError" class="pearl-account-error-state" role="alert"><span>{{ t('userSubscriptions.failedToLoad') }}</span><button class="btn btn-secondary" :disabled="loading" @click="loadSubscriptions">{{ t('common.tryAgain') }}</button></div>
       <div v-if="loading && !subscriptions.length" class="flex justify-center py-12" role="status"><span class="h-7 w-7 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" /><span class="sr-only">{{ t('common.loading') }}</span></div>
       <div v-else-if="!subscriptions.length && !loadError" class="pearl-account-surface pearl-empty-cta">
-        <Icon name="creditCard" size="xl" class="text-[var(--muted)] opacity-70" />
+        <Icon name="creditCard" size="xl" class="text-ui-faint" />
         <h2 class="text-base font-semibold text-[var(--text)]">{{ t('userSubscriptions.noActiveSubscriptions') }}</h2>
         <p class="max-w-md text-xs leading-relaxed text-[var(--muted)]">
           {{

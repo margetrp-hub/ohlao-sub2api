@@ -49,6 +49,14 @@
   background-size: 10px 10px;
 }
 
+:root[data-ui-theme='pearl'][data-pearl-decoration='aurora'] .pearl-content {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(ellipse 68% 48% at 14% 8%, color-mix(in srgb, var(--ui-aurora-1, var(--accent)) 18%, transparent), transparent 62%),
+    radial-gradient(ellipse 56% 44% at 88% 12%, color-mix(in srgb, var(--ui-aurora-2, var(--glow-primary)) 15%, transparent), transparent 60%),
+    radial-gradient(ellipse 52% 46% at 54% 92%, color-mix(in srgb, var(--ui-aurora-3, var(--glow-secondary)) 14%, transparent), transparent 64%);
+}
+
 :root[data-ui-theme='pearl'][data-pearl-decoration='none'] .pearl-content {
   background-image: none;
 }

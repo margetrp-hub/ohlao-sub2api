@@ -106,10 +106,10 @@
 
 /* Keep the monitor's ::before status stripe and the wallet texture intact. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :root[data-ui-theme='pearl'][data-palette] :is(.workspace-metrics > div, .overview-grid > section, .inventory-item, .account-card) {
+  :root[data-ui-theme='pearl'][data-palette] :is(.workspace-metrics > div, .overview-grid section, .inventory-item, .account-card) {
     position: relative;
   }
-  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid > section, .inventory-item, .account-card)::after {
+  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid section, .inventory-item, .account-card)::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -121,7 +121,7 @@
     transition: opacity 160ms ease-out;
   }
   :root[data-ui-theme='pearl'][data-palette] .wallet-card { --spot-ink: var(--wallet-text); }
-  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid > section, .inventory-item, .account-card):is(:hover, :focus-within)::after { opacity: 1; }
+  :root[data-ui-theme='pearl'][data-palette] :is([data-pearl-spotlight], .platform-card, .session-card, .wallet-card, .channel-card, .pearl-monitor-card, .pearl-subscription-card, .monitor-overview-ribbon, .stat-card, .workspace-metrics > div, .overview-grid section, .inventory-item, .account-card):is(:hover, :focus-within)::after { opacity: 1; }
 }
 
 /* Keep card content above the spotlight layer while keeping contour textures pinned to the background. */

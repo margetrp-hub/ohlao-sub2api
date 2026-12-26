@@ -583,7 +583,7 @@ const AccountTestModal = defineAsyncComponent(() => import('@/components/admin/a
 const AccountStatsModal = defineAsyncComponent(() => import('@/components/admin/account/AccountStatsModal.vue'))
 const ScheduledTestsPanel = defineAsyncComponent(() => import('@/components/admin/account/ScheduledTestsPanel.vue'))
 const AccountRecentRequests = defineAsyncComponent(() => import('@/ui/pearl/components/resources/AccountRecentRequests.vue'))
-import { UiBadge } from '@ai-design-system/ui/core'
+import { UiBadge } from '@ai-design-system/ui/primitives'
 import type { SelectOption } from '@/components/common/Select.vue'
 import AccountStatusIndicator from '@/components/account/AccountStatusIndicator.vue'
 import AccountUsageCell from '@/components/account/AccountUsageCell.vue'

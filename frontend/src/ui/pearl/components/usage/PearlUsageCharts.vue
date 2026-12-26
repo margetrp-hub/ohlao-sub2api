@@ -3,15 +3,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChartColumn, ChartLine, ChartNoAxesCombined, ChevronDown, Layers, Network, Shapes, X } from '@lucide/vue'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
-import {
-  UiCraftCard,
-  UiKineticRing,
-  UiMetricBarChart,
-  UiTrendChart,
-  type MetricBarItem,
-  type MetricBarSeries,
-  type TrendSeries,
-} from '@ai-design-system/ui/core'
+import { UiKineticRing, UiMetricBarChart, UiTrendChart, type MetricBarItem, type MetricBarSeries, type TrendSeries } from '@ai-design-system/ui/charts'
+import { UiCraftCard } from '@ai-design-system/ui/kinetic'
 import { getUserBreakdown, type UserBreakdownParams } from '@/api/admin/dashboard'
 import type { EndpointStat, GroupStat, ModelStat, TrendDataPoint, UserBreakdownItem } from '@/types'
 import PearlAnalyticsCarousel from './PearlAnalyticsCarousel.vue'

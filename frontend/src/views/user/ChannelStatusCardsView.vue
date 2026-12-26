@@ -97,7 +97,7 @@
                 :disabled="speedProbing"
                 @click="handleRunSpeedProbe"
               >
-                <span aria-hidden="true">⚡</span>
+                <Icon name="bolt" size="xs" class="shrink-0" aria-hidden="true" />
                 <span>
                   {{
                     speedProbing
@@ -826,9 +826,9 @@ async function handleRunSpeedProbe() {
 }
 
 function speedTierLabel(tier: SpeedProbeResult['tier']): string {
-  if (tier === 'godspeed') return isZh.value ? '🏆 光速欧皇' : '🏆 Godspeed'
-  if (tier === 'steady') return isZh.value ? '⚡ 稳健选手' : '⚡ Steady'
-  return isZh.value ? '🐢 龟速警告' : '🐢 High Latency'
+  if (tier === 'godspeed') return isZh.value ? '极速响应' : 'Godspeed'
+  if (tier === 'steady') return isZh.value ? '稳健畅通' : 'Steady'
+  return isZh.value ? '延迟偏高' : 'High Latency'
 }
 
 function officialStatusShort(status: string): string {

@@ -40,7 +40,7 @@
           v-for="item in sortedBreakdown"
           :key="item.platform"
           class="flex items-center justify-between gap-3 py-0.5"
-          :class="{ 'opacity-70 italic': item.isOther }"
+          :class="{ 'text-ui-muted italic': item.isOther }"
         >
           <span class="capitalize">
             {{ item.isOther ? t('admin.users.platformOther') : platformLabel(item.platform) }}

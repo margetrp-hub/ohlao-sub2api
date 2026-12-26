@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { UiCraftCard } from '@ai-design-system/ui/core'
+import { UiCraftCard } from '@ai-design-system/ui/kinetic'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'

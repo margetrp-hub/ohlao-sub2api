@@ -172,16 +172,12 @@
                   <div v-if="item.owner_username" class="text-xs text-[var(--muted)]">@{{ item.owner_username }}</div>
                 </td>
                 <td class="whitespace-nowrap px-3 py-3">
-                  <span class="badge inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(item.status)">
+                  <UiBadge variant="dot" :tone="statusBadgeTone(item.status)">
                     {{ statusLabel(item.status) }}
-                  </span>
+                  </UiBadge>
                   <div v-if="item.allow_studio || item.allow_game" class="mt-1 flex flex-wrap gap-1">
-                    <span v-if="item.allow_studio" class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                      Studio {{ item.studio_enabled ? 'ON' : 'OFF' }}
-                    </span>
-                    <span v-if="item.allow_game" class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-                      Game {{ item.game_enabled ? 'ON' : 'OFF' }}
-                    </span>
+                    <UiBadge v-if="item.allow_studio" variant="compound" prefix="Studio" :tone="item.studio_enabled ? 'info' : 'neutral'" :value="item.studio_enabled ? 'ON' : 'OFF'" />
+                    <UiBadge v-if="item.allow_game" variant="compound" prefix="Game" :tone="item.game_enabled ? 'warning' : 'neutral'" :value="item.game_enabled ? 'ON' : 'OFF'" />
                   </div>
                 </td>
                 <td class="whitespace-nowrap px-3 py-3 text-xs">
@@ -317,9 +313,9 @@
                   {{ appItem.apply_reason }}
                 </td>
                 <td class="px-4 py-3">
-                  <span class="badge rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(appItem.status)">
+                  <UiBadge variant="dot" :tone="statusBadgeTone(appItem.status)">
                     {{ statusLabel(appItem.status) }}
-                  </span>
+                  </UiBadge>
                 </td>
                 <td class="px-4 py-3 font-mono text-xs">
                   {{ formatCurrency(appItem.total_recharged_snapshot) }} / {{ formatCurrency(appItem.fee_amount) }}
@@ -538,9 +534,9 @@
                   <div class="text-xs text-[var(--muted)]">{{ item.owner_email }}</div>
                 </td>
                 <td class="px-4 py-3 text-xs">
-                  <span class="badge px-2 py-0.5 text-[11px] font-medium" :class="item.self_operated_enabled ? 'badge-success' : 'badge-danger'">
+                  <UiBadge variant="dot" :tone="item.self_operated_enabled ? 'success' : 'danger'">
                     {{ item.self_operated_enabled ? t('subsite.admin.selfOperated.enabled') : t('subsite.admin.selfOperated.disabled') }}
-                  </span>
+                  </UiBadge>
                 </td>
                 <td class="px-4 py-3 font-mono text-xs">
                   <div>{{ t('subsite.admin.selfOperated.accountsShort') }}: {{ item.account_count }} / {{ item.self_operated_max_accounts }}</div>
@@ -595,14 +591,20 @@
                   <span>{{ t('subsite.admin.config.selfApplyAutoApprove') }}</span>
                 </div>
                 <div class="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.config.selfApplyMinRecharge') }}</label>
-                    <input v-model.number="configForm.self_apply.min_total_recharged" type="number" min="0" step="1" class="input w-full" />
-                  </div>
-                  <div>
-                    <label class="mb-1 block text-xs text-[var(--muted)]">{{ t('subsite.admin.config.selfApplyBalanceFee') }}</label>
-                    <input v-model.number="configForm.self_apply.balance_fee" type="number" min="0" step="1" class="input w-full" />
-                  </div>
+                  <UiNumberInput
+                    v-model="configForm.self_apply.min_total_recharged"
+                    :label="t('subsite.admin.config.selfApplyMinRecharge')"
+                    :min="0"
+                    :step="1"
+                    size="sm"
+                  />
+                  <UiNumberInput
+                    v-model="configForm.self_apply.balance_fee"
+                    :label="t('subsite.admin.config.selfApplyBalanceFee')"
+                    :min="0"
+                    :step="1"
+                    size="sm"
+                  />
                 </div>
               </div>
             </div>
@@ -611,30 +613,40 @@
               <h3 class="mb-1 text-sm font-semibold text-[var(--text)]">{{ t('subsite.admin.config.selfOperatedTitle') }}</h3>
               <p class="mb-3 text-xs text-[var(--muted)]">{{ t('subsite.admin.config.selfOperatedHint') }}</p>
               <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label for="cfg-so-balance-fee" class="mb-1 block text-xs text-[var(--muted)]">
-                    {{ t('subsite.admin.config.selfOperatedBalanceFeePct') }}
-                  </label>
-                  <input id="cfg-so-balance-fee" v-model.number="configForm.self_operated_pct.balance_fee_pct" type="number" min="0" max="50" step="0.1" class="input w-full" />
-                </div>
-                <div>
-                  <label for="cfg-so-bonus-fee" class="mb-1 block text-xs text-[var(--muted)]">
-                    {{ t('subsite.admin.config.selfOperatedBonusBaseFeePct') }}
-                  </label>
-                  <input id="cfg-so-bonus-fee" v-model.number="configForm.self_operated_pct.bonus_base_fee_pct" type="number" min="0" max="50" step="0.1" class="input w-full" />
-                </div>
-                <div>
-                  <label for="cfg-so-max-acc" class="mb-1 block text-xs text-[var(--muted)]">
-                    {{ t('subsite.admin.config.selfOperatedDefaultMaxAccounts') }}
-                  </label>
-                  <input id="cfg-so-max-acc" v-model.number="configForm.self_operated_pct.default_max_accounts" type="number" min="1" max="500" class="input w-full" />
-                </div>
-                <div>
-                  <label for="cfg-so-max-grp" class="mb-1 block text-xs text-[var(--muted)]">
-                    {{ t('subsite.admin.config.selfOperatedDefaultMaxGroups') }}
-                  </label>
-                  <input id="cfg-so-max-grp" v-model.number="configForm.self_operated_pct.default_max_groups" type="number" min="1" max="200" class="input w-full" />
-                </div>
+                <UiNumberInput
+                  v-model="configForm.self_operated_pct.balance_fee_pct"
+                  :label="t('subsite.admin.config.selfOperatedBalanceFeePct')"
+                  :min="0"
+                  :max="50"
+                  :step="0.1"
+                  unit="%"
+                  size="sm"
+                />
+                <UiNumberInput
+                  v-model="configForm.self_operated_pct.bonus_base_fee_pct"
+                  :label="t('subsite.admin.config.selfOperatedBonusBaseFeePct')"
+                  :min="0"
+                  :max="50"
+                  :step="0.1"
+                  unit="%"
+                  size="sm"
+                />
+                <UiNumberInput
+                  v-model="configForm.self_operated_pct.default_max_accounts"
+                  :label="t('subsite.admin.config.selfOperatedDefaultMaxAccounts')"
+                  :min="1"
+                  :max="500"
+                  :step="1"
+                  size="sm"
+                />
+                <UiNumberInput
+                  v-model="configForm.self_operated_pct.default_max_groups"
+                  :label="t('subsite.admin.config.selfOperatedDefaultMaxGroups')"
+                  :min="1"
+                  :max="200"
+                  :step="1"
+                  size="sm"
+                />
               </div>
             </div>
 
@@ -642,18 +654,24 @@
               <h3 class="mb-1 text-sm font-semibold text-[var(--text)]">{{ t('subsite.admin.config.refundTitle') }}</h3>
               <p class="mb-3 text-xs text-[var(--muted)]">{{ t('subsite.admin.config.refundHint') }}</p>
               <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label for="cfg-refund-fee" class="mb-1 block text-xs text-[var(--muted)]">
-                    {{ t('subsite.admin.config.refundFeeRatePct') }}
-                  </label>
-                  <input id="cfg-refund-fee" v-model.number="configForm.refund_pct.refund_fee_pct" type="number" min="0" max="50" step="0.1" class="input w-full" />
-                </div>
-                <div>
-                  <label for="cfg-refund-hours" class="mb-1 block text-xs text-[var(--muted)]">
-                    {{ t('subsite.admin.config.refundReviewHours') }}
-                  </label>
-                  <input id="cfg-refund-hours" v-model.number="configForm.refund_pct.refund_review_hours" type="number" min="1" max="168" step="1" class="input w-full" />
-                </div>
+                <UiNumberInput
+                  v-model="configForm.refund_pct.refund_fee_pct"
+                  :label="t('subsite.admin.config.refundFeeRatePct')"
+                  :min="0"
+                  :max="50"
+                  :step="0.1"
+                  unit="%"
+                  size="sm"
+                />
+                <UiNumberInput
+                  v-model="configForm.refund_pct.refund_review_hours"
+                  :label="t('subsite.admin.config.refundReviewHours')"
+                  :min="1"
+                  :max="168"
+                  :step="1"
+                  unit="h"
+                  size="sm"
+                />
               </div>
             </div>
 
@@ -1070,6 +1088,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, RefreshCw } from '@lucide/vue'
+import { UiBadge, UiNumberInput } from '@ai-design-system/ui/primitives'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -1390,10 +1409,10 @@ function certStatusLabel(status: string): string {
   }
 }
 
-function statusBadgeClass(status: string): string {
-  if (status === 'active' || status === 'approved') return 'badge-success'
-  if (status === 'suspended' || status === 'pending' || status === 'pending_dns') return 'badge-warning'
-  return 'badge-danger'
+function statusBadgeTone(status: string): 'success' | 'warning' | 'danger' {
+  if (status === 'active' || status === 'approved') return 'success'
+  if (status === 'suspended' || status === 'pending' || status === 'pending_dns') return 'warning'
+  return 'danger'
 }
 
 function formatRatePct(rate?: number | null): string {

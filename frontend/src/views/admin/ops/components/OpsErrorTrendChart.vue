@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiCraftCard, UiLiveSpreadChart } from '@ai-design-system/ui/core'
+import { UiLiveSpreadChart } from '@ai-design-system/ui/charts'
+import { UiCraftCard } from '@ai-design-system/ui/kinetic'
 import type { OpsErrorTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
@@ -91,7 +92,7 @@ const state = computed<ChartState>(() => {
             @click="emit('openRequestErrors')"
           >
             {{ t('admin.ops.errorDetails.requestErrors') }}
-            <svg class="h-3 w-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="h-3 w-3 text-ui-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 17L17 7M9 7h8v8" />
             </svg>
           </button>
@@ -102,7 +103,7 @@ const state = computed<ChartState>(() => {
             @click="emit('openUpstreamErrors')"
           >
             {{ t('admin.ops.errorDetails.upstreamErrors') }}
-            <svg class="h-3 w-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="h-3 w-3 text-ui-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 17L17 7M9 7h8v8" />
             </svg>
           </button>

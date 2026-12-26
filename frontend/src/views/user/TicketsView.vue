@@ -225,9 +225,9 @@
               >
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-mono text-xs text-[var(--muted)]">{{ item.ticket_no }}</span>
-                  <span class="badge rounded-full px-2 py-0.5 text-[11px] font-medium" :class="statusBadgeClass(item.status)">
+                  <UiBadge variant="dot" :tone="statusBadgeTone(item.status)">
                     {{ t(`tickets.statuses.${item.status}`) }}
-                  </span>
+                  </UiBadge>
                 </div>
                 <div class="mt-1 flex items-center gap-1.5">
                   <span
@@ -273,15 +273,15 @@
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-mono text-xs text-[var(--muted)]">{{ activeTicket.ticket_no }}</span>
-                    <span class="badge rounded-full px-2 py-0.5 text-xs font-medium" :class="statusBadgeClass(activeTicket.status)">
+                    <UiBadge variant="dot" :tone="statusBadgeTone(activeTicket.status)">
                       {{ t(`tickets.statuses.${activeTicket.status}`) }}
-                    </span>
-                    <span class="badge rounded-full px-2 py-0.5 text-xs">
+                    </UiBadge>
+                    <UiBadge variant="quiet">
                       {{ t(`tickets.categories.${activeTicket.category}`) }}
-                    </span>
-                    <span class="badge rounded-full px-2 py-0.5 text-xs font-medium" :class="priorityBadgeClass(activeTicket.priority)">
+                    </UiBadge>
+                    <UiBadge variant="dot" :tone="priorityBadgeTone(activeTicket.priority)">
                       {{ t(`tickets.priorities.${activeTicket.priority}`) }}
-                    </span>
+                    </UiBadge>
                   </div>
                   <h3 class="mt-1.5 text-base font-semibold text-[var(--text)]">{{ activeTicket.subject }}</h3>
                   <div v-if="activeTicket.related_order_no || activeTicket.related_request_id" class="mt-1 flex flex-wrap gap-3 text-xs text-[var(--muted)]">
@@ -797,6 +797,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertCircle, CheckCircle2, MessageSquare, Plus, Receipt, RefreshCw, Send, ShieldCheck } from '@lucide/vue'
+import { UiBadge } from '@ai-design-system/ui/primitives'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -1174,30 +1175,30 @@ watch(
   },
 )
 
-function statusBadgeClass(status: TicketStatus): string {
+function statusBadgeTone(status: TicketStatus): 'warning' | 'accent' | 'success' | 'neutral' {
   switch (status) {
     case 'open':
-      return 'badge-warning'
+      return 'warning'
     case 'in_progress':
     case 'waiting_user':
-      return 'badge-primary'
+      return 'accent'
     case 'resolved':
-      return 'badge-success'
+      return 'success'
     default:
-      return ''
+      return 'neutral'
   }
 }
 
-function priorityBadgeClass(priority: TicketPriority): string {
+function priorityBadgeTone(priority: TicketPriority): 'danger' | 'warning' | 'accent' | 'neutral' {
   switch (priority) {
     case 'urgent':
-      return 'badge-danger'
+      return 'danger'
     case 'high':
-      return 'badge-warning'
+      return 'warning'
     case 'normal':
-      return 'badge-primary'
+      return 'accent'
     default:
-      return ''
+      return 'neutral'
   }
 }
 

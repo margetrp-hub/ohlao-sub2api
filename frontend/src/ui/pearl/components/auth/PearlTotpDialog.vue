@@ -29,7 +29,7 @@
 import { ref, watch, nextTick, onMounted } from 'vue'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription } from 'reka-ui'
 import { ShieldCheck, LoaderCircle } from '@lucide/vue'
-import { UiPinInput } from '@ai-design-system/ui/core'
+import { UiPinInput } from '@ai-design-system/ui/primitives'
 import PearlAuthButton from './PearlAuthButton.vue'
 import './auth.css'
 import { useI18n } from 'vue-i18n'

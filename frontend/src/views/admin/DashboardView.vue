@@ -124,7 +124,8 @@ import { LAST_24_HOURS_PRESET, getRolling24HoursRange, type ExactTimeWindow } fr
 import Select from '@/components/common/Select.vue'
 import PearlUsageCharts from '@/ui/pearl/components/usage/PearlUsageCharts.vue'
 import PearlSpendingRanking from '@/ui/pearl/components/overview/PearlSpendingRanking.vue'
-import { UiCraftCard, UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
+import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/charts'
+import { UiCraftCard } from '@ai-design-system/ui/kinetic'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 
 const appStore = useAppStore()

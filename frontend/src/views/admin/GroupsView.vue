@@ -158,17 +158,18 @@
 
           <template #cell-is_exclusive="{ value, row }">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span :class="['badge', value ? 'badge-primary' : 'badge-gray']">
+              <UiBadge :variant="value ? 'pill' : 'quiet'" :tone="value ? 'accent' : 'neutral'">
                 {{
                   value ? t("admin.groups.exclusive") : t("admin.groups.public")
                 }}
-              </span>
-              <span
+              </UiBadge>
+              <UiBadge
                 v-if="row.is_activity_group"
-                class="badge bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                variant="dot"
+                tone="warning"
               >
                 {{ t("admin.groups.activityBadge") }}
-              </span>
+              </UiBadge>
             </div>
           </template>
 
@@ -194,14 +195,12 @@
           </template>
 
           <template #cell-status="{ value }">
-            <span
-              :class="[
-                'badge',
-                value === 'active' ? 'badge-success' : 'badge-danger',
-              ]"
+            <UiBadge
+              variant="dot"
+              :tone="value === 'active' ? 'success' : 'danger'"
             >
               {{ t("admin.accounts.status." + value) }}
-            </span>
+            </UiBadge>
           </template>
 
           <template #cell-actions="{ row }">
@@ -3978,27 +3977,23 @@
                 class="rounded-lg border border-ui-border bg-ui-soft p-3 text-sm"
               >
                 <div class="mb-2 flex items-center gap-2">
-                  <span
-                    :class="[
-                      'badge',
-                      compositePreviewDecision.matched
-                        ? 'badge-success'
-                        : 'badge-danger',
-                    ]"
+                  <UiBadge
+                    variant="dot"
+                    :tone="compositePreviewDecision.matched ? 'success' : 'danger'"
                   >
                     {{
                       compositePreviewDecision.matched
                         ? t("admin.groups.compositeRoutes.matched")
                         : t("admin.groups.compositeRoutes.notMatched")
                     }}
-                  </span>
-                  <span class="badge badge-gray">
+                  </UiBadge>
+                  <UiBadge variant="quiet">
                     {{
                       compositeRouteSourceLabel(
                         compositePreviewDecision.source,
                       )
                     }}
-                  </span>
+                  </UiBadge>
                 </div>
                 <div
                   v-if="compositePreviewDecision.matched"
@@ -4086,6 +4081,7 @@
 import { ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { UiBadge } from "@ai-design-system/ui/primitives";
 import { useAppStore } from "@/stores/app";
 import { useAuthStore } from "@/stores/auth";
 import { useOnboardingStore } from "@/stores/onboarding";

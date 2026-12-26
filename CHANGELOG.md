@@ -2,6 +2,15 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.32-OL.1.18] - 2026-12-26
+
+### OHLao Craft UI `v1.42.1` 全量升级、全断点自适应顶栏与设置页异步拆包
+- **设计系统 `v1.42.1` 升级与按需切片**：同步 5 个 `@ai-design-system/*@1.42.1` 依赖包，将全部 47 处 `/core` 导入迁移至精确 L2 子路径（`primitives` / `charts` / `kinetic` / `effects`）；`pearl.css` 拆分显式 L1 CSS 切片（`tokens + primitives + domain + micro`），默认液态霜度对齐 `86` 并支持 `aurora` 装饰层；移动端底栏新增 `v1.42.1` `.ui-bottom-nav-scrim` 渐进羽化衬底。
+- **顶栏全断点自适应流式重排（零控件删减、零死空洞）**：重构 `PearlHeader` 与 `PearlAppearance` 容器查询阶梯（`1440 → 1120 → 860 → 640 → 440 → 390px`）；`<=640px` 三段明暗切换自动转为单点循环按钮，首行标题左对齐 + 天气胶囊右贴边，次行快捷命令 `flex: 1` 弹性撑满（`<=440px` 收束为居中搜索胶囊），彻底消除窄屏空洞与标题/文案截断。
+- **液态玻璃光学统一与样式瘦身**：精简 `pearl-theme-liquid.css`（637 → 90 行），移除硬编码不透明卡片覆写并与 `[data-ui-design='ios']` 共用实时 `--ui-glass-tint` 霜镜通道；清理 `PearlSelect` / `PearlAnnouncementCenter` / `PearlWeatherBadge` 共 120 处硬编码 hex 为语义 token。
+- **反拼贴治理与硬件微交互**：清理装饰性 UI Emoji 与非禁用态 `opacity` 文本弱化（`ui audit` 0 问题，`ui optimize` 223 → 127）；`GroupsView` / `SubsitesView` / `TicketsView`（用户&管理）/ `OpsConcurrencyCard` 迁移至 `UiBadge` 三层分级；`Toggle` 统一 `.ui-switch` 硬件按压行程；`PearlToast` 可撤销通知补 `⌘Z/Ctrl+Z` 提示；账务主卡与套餐卡接入 `hover` 触发 `UiGlowBorder`；`SubsitesView` 全局数值配置升级 `UiNumberInput`。
+- **`SettingsView.vue` 按标签异步拆包**：拆分 4 个懒加载模块（`SettingsGatewayResilienceCards`、`SettingsFeaturesTab`、`SettingsEmailTab`、`SettingsAgreementTab`），主文件缩减 3,423 行，`SettingsView` 主包 raw 体积由 `382.1 KB` 降至 `304.14 KB`（`-20.4%`）。
+
 ## [v0.2.32-OL.1.17] - 2026-12-26
 
 ### 设计系统升级、动效底部导航与视觉交互修复

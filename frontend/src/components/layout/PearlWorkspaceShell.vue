@@ -20,6 +20,7 @@
       class="pearl-mobile-dock"
       @click="handleMobileDockClick"
     >
+      <div class="ui-bottom-nav-scrim" aria-hidden="true" />
       <UiBottomNav
         :model-value="mobileNavActiveId"
         :items="mobileNavItems"
@@ -45,7 +46,7 @@ import AppSidebar from './AppSidebar.vue'
 import PearlHeader from '@/ui/pearl/components/PearlHeader.vue'
 import PearlOfflineBanner from '@/ui/pearl/components/feedback/PearlOfflineBanner.vue'
 import { observeScrollPause } from '@ai-design-system/effects'
-import { UiBottomNav, type BottomNavItem, type BottomNavVariant } from '@ai-design-system/ui/core'
+import { UiBottomNav, type BottomNavItem, type BottomNavVariant } from '@ai-design-system/ui/primitives'
 import { pearlDesign, pearlPalette } from '@/ui/pearl/appearance'
 import { usePearlCraftEffects } from '@/ui/pearl/composables/usePearlCraftEffects'
 import { createWorkspaceHeaderController, workspaceHeaderKey } from '@/ui/pearl/workspaceHeader'
@@ -254,11 +255,13 @@ defineExpose({ replayTour })
     z-index: var(--ui-z-header, 60);
     display: flex;
     justify-content: center;
-    padding: 0 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 22px 12px calc(10px + env(safe-area-inset-bottom, 0px));
     pointer-events: none;
     overflow: visible;
   }
   .pearl-mobile-dock > .ui-bottom-nav {
+    position: relative;
+    z-index: 1;
     width: min(100%, 440px);
     margin-top: 0;
     pointer-events: auto;

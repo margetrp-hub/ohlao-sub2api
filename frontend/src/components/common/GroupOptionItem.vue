@@ -28,7 +28,7 @@
         <!-- Rate pill (platform color) -->
         <span v-if="rateMultiplier !== undefined" :class="['inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums', ratePillClass]">
           <template v-if="hasCustomRate">
-            <span class="mr-1 line-through opacity-50">{{ rateMultiplier }}x</span>
+            <span class="mr-1 line-through text-ui-muted">{{ rateMultiplier }}x</span>
             <span class="font-semibold">{{ userRateMultiplier }}x</span>
           </template>
           <template v-else>

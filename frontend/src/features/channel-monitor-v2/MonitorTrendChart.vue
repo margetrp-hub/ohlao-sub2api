@@ -67,7 +67,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
-import { UiCraftCard, UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
+import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/charts'
+import { UiCraftCard } from '@ai-design-system/ui/kinetic'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { MonitorCoverage, MonitorMetric, MonitorHealth } from '@/api/channelMonitorV2'

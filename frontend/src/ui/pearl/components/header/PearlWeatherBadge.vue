@@ -493,18 +493,18 @@ onBeforeUnmount(() => {
 
 .pearl-weather-pill.is-sunny,
 .pearl-weather-pill.is-breeze {
-  border-color: color-mix(in srgb, #16a34a 30%, var(--border));
-  background: color-mix(in srgb, #16a34a 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--success) 30%, var(--border));
+  background: color-mix(in srgb, var(--success) 7%, var(--surface));
 }
 
 .pearl-weather-pill.is-cloudy {
-  border-color: color-mix(in srgb, #d97706 36%, var(--border));
-  background: color-mix(in srgb, #d97706 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--warning) 36%, var(--border));
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
 }
 
 .pearl-weather-pill.is-storm {
-  border-color: color-mix(in srgb, #dc2626 38%, var(--border));
-  background: color-mix(in srgb, #dc2626 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
 }
 
 .pearl-weather-slide {
@@ -536,10 +536,10 @@ onBeforeUnmount(() => {
   line-height: 1;
   color: var(--accent);
 }
-.pearl-weather-emoji.is-sunny { color: var(--warning, #d97706); }
-.pearl-weather-emoji.is-breeze { color: var(--success, #16a34a); }
-.pearl-weather-emoji.is-cloudy { color: var(--warning, #d97706); }
-.pearl-weather-emoji.is-storm { color: var(--danger, #dc2626); }
+.pearl-weather-emoji.is-sunny { color: var(--warning); }
+.pearl-weather-emoji.is-breeze { color: var(--success); }
+.pearl-weather-emoji.is-cloudy { color: var(--warning); }
+.pearl-weather-emoji.is-storm { color: var(--danger); }
 
 .pearl-weather-label {
   font-weight: 560;
@@ -577,18 +577,18 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   border-radius: 16px;
-  border: 1px solid var(--border, rgba(15, 23, 42, 0.12));
-  background: var(--surface, #ffffff);
-  color: var(--text, #18181b);
-  box-shadow: 0 20px 52px rgba(15, 23, 42, 0.18), 0 4px 14px rgba(15, 23, 42, 0.08);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--ui-shadow-popover, 0 20px 52px rgba(15, 23, 42, 0.18)), 0 4px 14px rgba(15, 23, 42, 0.08);
   overflow: hidden;
 }
 
 .pearl-weather-pop-head {
   flex: none;
   padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--border, rgba(15, 23, 42, 0.1));
-  background: var(--surface-soft, #f5f5f7);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-soft);
 }
 
 .pearl-weather-head-top {
@@ -613,10 +613,10 @@ onBeforeUnmount(() => {
   flex: none;
   color: var(--accent);
 }
-.pearl-weather-head-emoji.is-sunny { color: var(--warning, #d97706); }
-.pearl-weather-head-emoji.is-breeze { color: var(--success, #16a34a); }
-.pearl-weather-head-emoji.is-cloudy { color: var(--warning, #d97706); }
-.pearl-weather-head-emoji.is-storm { color: var(--danger, #dc2626); }
+.pearl-weather-head-emoji.is-sunny { color: var(--warning); }
+.pearl-weather-head-emoji.is-breeze { color: var(--success); }
+.pearl-weather-head-emoji.is-cloudy { color: var(--warning); }
+.pearl-weather-head-emoji.is-storm { color: var(--danger); }
 
 .pearl-weather-head-row {
   display: flex;
@@ -635,7 +635,7 @@ onBeforeUnmount(() => {
   margin: 3px 0 0;
   font-size: 12px;
   line-height: 1.35;
-  color: var(--muted, #64748b);
+  color: var(--muted);
 }
 
 .pearl-weather-head-actions {
@@ -655,15 +655,15 @@ onBeforeUnmount(() => {
 
 .pearl-weather-hero-rate.is-sunny,
 .pearl-weather-hero-rate.is-breeze {
-  color: #16a34a;
+  color: var(--success);
 }
 
 .pearl-weather-hero-rate.is-cloudy {
-  color: #d97706;
+  color: var(--warning);
 }
 
 .pearl-weather-hero-rate.is-storm {
-  color: #dc2626;
+  color: var(--danger);
 }
 
 .pearl-weather-state-chip {
@@ -672,24 +672,24 @@ onBeforeUnmount(() => {
   line-height: 1.2;
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--muted, #64748b) 14%, transparent);
-  color: var(--muted, #64748b);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  color: var(--muted);
 }
 
 .pearl-weather-state-chip.is-sunny,
 .pearl-weather-state-chip.is-breeze {
-  background: color-mix(in srgb, #16a34a 14%, transparent);
-  color: #15803d;
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
 }
 
 .pearl-weather-state-chip.is-cloudy {
-  background: color-mix(in srgb, #d97706 16%, transparent);
-  color: #b45309;
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
 }
 
 .pearl-weather-state-chip.is-storm {
-  background: color-mix(in srgb, #dc2626 15%, transparent);
-  color: #b91c1c;
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  color: var(--danger);
 }
 
 .pearl-weather-hero-bar {
@@ -697,7 +697,7 @@ onBeforeUnmount(() => {
   height: 5px;
   width: 100%;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--border, #e2e8f0) 80%, transparent);
+  background: color-mix(in srgb, var(--border) 80%, transparent);
   overflow: hidden;
 }
 
@@ -710,15 +710,15 @@ onBeforeUnmount(() => {
 
 .pearl-weather-hero-fill.is-sunny,
 .pearl-weather-hero-fill.is-breeze {
-  background: linear-gradient(90deg, #22c55e, #16a34a);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--success) 76%, var(--surface)), var(--success));
 }
 
 .pearl-weather-hero-fill.is-cloudy {
-  background: linear-gradient(90deg, #fbbf24, #d97706);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--warning) 76%, var(--surface)), var(--warning));
 }
 
 .pearl-weather-hero-fill.is-storm {
-  background: linear-gradient(90deg, #f87171, #dc2626);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 76%, var(--surface)), var(--danger));
 }
 
 .pearl-weather-refresh {
@@ -727,16 +727,16 @@ onBeforeUnmount(() => {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  border: 1px solid var(--border, rgba(15, 23, 42, 0.12));
-  background: var(--surface, #ffffff);
-  color: var(--muted, #64748b);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
   cursor: pointer;
   transition: color 140ms ease, border-color 140ms ease;
 }
 
 .pearl-weather-refresh:hover {
-  color: var(--text, #18181b);
-  border-color: color-mix(in srgb, var(--accent, #2563eb) 45%, var(--border, #e2e8f0));
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 
 .pearl-weather-list {
@@ -751,8 +751,8 @@ onBeforeUnmount(() => {
 .pearl-weather-card {
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--border, #e2e8f0) 85%, transparent);
-  background: color-mix(in srgb, var(--surface-soft, #f8fafc) 55%, var(--surface, #ffffff));
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: color-mix(in srgb, var(--surface-soft) 55%, var(--surface));
 }
 
 .pearl-weather-card-top {
@@ -774,22 +774,22 @@ onBeforeUnmount(() => {
   height: 8px;
   border-radius: 999px;
   flex: none;
-  background: #94a3b8;
+  background: var(--muted);
 }
 
 .pearl-weather-dot.is-healthy {
-  background: #22c55e;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #22c55e 18%, transparent);
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, transparent);
 }
 
 .pearl-weather-dot.is-warning {
-  background: #f59e0b;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #f59e0b 18%, transparent);
+  background: var(--warning);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 18%, transparent);
 }
 
 .pearl-weather-dot.is-critical {
-  background: #ef4444;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #ef4444 18%, transparent);
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
 }
 
 .pearl-weather-card-name strong {
@@ -805,23 +805,23 @@ onBeforeUnmount(() => {
   padding: 2px 7px;
   border-radius: 999px;
   white-space: nowrap;
-  background: color-mix(in srgb, var(--muted, #64748b) 12%, transparent);
-  color: var(--muted, #64748b);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  color: var(--muted);
 }
 
 .pearl-weather-pill-tag.is-healthy {
-  background: color-mix(in srgb, #16a34a 12%, transparent);
-  color: #15803d;
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+  color: var(--success);
 }
 
 .pearl-weather-pill-tag.is-warning {
-  background: color-mix(in srgb, #d97706 14%, transparent);
-  color: #b45309;
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
 }
 
 .pearl-weather-pill-tag.is-critical {
-  background: color-mix(in srgb, #dc2626 14%, transparent);
-  color: #b91c1c;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
 }
 
 .pearl-weather-card-rate {
@@ -833,19 +833,19 @@ onBeforeUnmount(() => {
 }
 
 .pearl-weather-card-rate.is-healthy {
-  color: #16a34a;
+  color: var(--success);
 }
 
 .pearl-weather-card-rate.is-warning {
-  color: #d97706;
+  color: var(--warning);
 }
 
 .pearl-weather-card-rate.is-critical {
-  color: #dc2626;
+  color: var(--danger);
 }
 
 .pearl-weather-card-rate.is-idle {
-  color: var(--muted, #64748b);
+  color: var(--muted);
 }
 
 .pearl-weather-meter {
@@ -853,7 +853,7 @@ onBeforeUnmount(() => {
   height: 4px;
   width: 100%;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--border, #e2e8f0) 80%, transparent);
+  background: color-mix(in srgb, var(--border) 80%, transparent);
   overflow: hidden;
 }
 
@@ -865,19 +865,19 @@ onBeforeUnmount(() => {
 }
 
 .pearl-weather-meter-fill.is-healthy {
-  background: #22c55e;
+  background: var(--success);
 }
 
 .pearl-weather-meter-fill.is-warning {
-  background: #f59e0b;
+  background: var(--warning);
 }
 
 .pearl-weather-meter-fill.is-critical {
-  background: #ef4444;
+  background: var(--danger);
 }
 
 .pearl-weather-meter-fill.is-idle {
-  background: #94a3b8;
+  background: var(--muted);
 }
 
 .pearl-weather-meta {
@@ -896,9 +896,9 @@ onBeforeUnmount(() => {
   line-height: 1.25;
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--surface, #ffffff);
-  border: 1px solid color-mix(in srgb, var(--border, #e2e8f0) 75%, transparent);
-  color: var(--muted, #64748b);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -911,35 +911,35 @@ onBeforeUnmount(() => {
 }
 
 .pearl-weather-meta-chip.is-off-ok {
-  color: #15803d;
-  border-color: color-mix(in srgb, #16a34a 24%, transparent);
-  background: color-mix(in srgb, #16a34a 7%, var(--surface, #ffffff));
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 24%, transparent);
+  background: color-mix(in srgb, var(--success) 7%, var(--surface));
 }
 
 .pearl-weather-meta-chip.is-off-warn {
-  color: #b45309;
-  border-color: color-mix(in srgb, #d97706 28%, transparent);
-  background: color-mix(in srgb, #d97706 8%, var(--surface, #ffffff));
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 28%, transparent);
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
 }
 
 .pearl-weather-meta-chip.is-off-bad {
-  color: #b91c1c;
-  border-color: color-mix(in srgb, #dc2626 28%, transparent);
-  background: color-mix(in srgb, #dc2626 8%, var(--surface, #ffffff));
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
 }
 
 .pearl-weather-empty {
   padding: 24px 16px;
   text-align: center;
   font-size: 12.5px;
-  color: var(--muted, #64748b);
+  color: var(--muted);
 }
 
 .pearl-weather-pop-foot {
   flex: none;
   padding: 10px 12px;
-  border-top: 1px solid var(--border, rgba(15, 23, 42, 0.1));
-  background: var(--surface-soft, #f5f5f7);
+  border-top: 1px solid var(--border);
+  background: var(--surface-soft);
 }
 
 .pearl-weather-link {
@@ -950,9 +950,9 @@ onBeforeUnmount(() => {
   width: 100%;
   padding: 8px 12px;
   border-radius: 10px;
-  border: 1px solid var(--border, rgba(15, 23, 42, 0.12));
-  background: var(--surface, #ffffff);
-  color: var(--text, #18181b);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -960,8 +960,8 @@ onBeforeUnmount(() => {
 }
 
 .pearl-weather-link:hover {
-  border-color: var(--accent, #2563eb);
-  color: var(--accent, #2563eb);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

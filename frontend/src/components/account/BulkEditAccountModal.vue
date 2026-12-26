@@ -1652,7 +1652,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiSwitch } from '@ai-design-system/ui/core'
+import { UiSwitch } from '@ai-design-system/ui/primitives'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type {

@@ -2,29 +2,35 @@
   <button
     type="button"
     role="switch"
+    :aria-checked="modelValue ? 'true' : 'false'"
+    :disabled="disabled"
     class="ui-switch pearl-switch"
     :data-size="size"
-    :aria-checked="modelValue"
-    :disabled="disabled"
+    :data-checked="modelValue ? 'true' : undefined"
+    v-bind="$attrs"
     @click="toggle"
   >
     <span class="ui-switch-track" aria-hidden="true">
-      <i v-if="showGlyphs" class="ui-switch-glyph ui-switch-glyph-on" />
-      <i v-if="showGlyphs" class="ui-switch-glyph ui-switch-glyph-off" />
-      <span class="ui-switch-knob" />
+      <i v-if="showGlyphs" class="ui-switch-state" data-on>{{ checkedLabel }}</i>
+      <i v-if="showGlyphs" class="ui-switch-state" data-off>{{ uncheckedLabel }}</i>
+      <span class="ui-switch-thumb" />
     </span>
   </button>
 </template>
 
 <script setup lang="ts">
+defineOptions({ inheritAttrs: false })
+
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
     size?: 'sm' | 'md' | 'lg'
     showGlyphs?: boolean
+    checkedLabel?: string
+    uncheckedLabel?: string
     disabled?: boolean
   }>(),
-  { size: 'md', showGlyphs: true, disabled: false },
+  { size: 'md', showGlyphs: false, checkedLabel: '开', uncheckedLabel: '关', disabled: false },
 )
 
 const emit = defineEmits<{
@@ -40,74 +46,53 @@ function toggle() {
 <style scoped>
 .pearl-switch {
   padding: 0;
+  margin: 0;
   border: 0;
   background: transparent;
+  gap: 0;
   min-height: auto;
   flex: none;
   vertical-align: middle;
-}
-.pearl-switch[aria-checked='true'] .ui-switch-track {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--ui-accent) 92%, var(--ui-surface)),
-    color-mix(in srgb, var(--ui-accent) 88%, var(--ui-text))
-  );
-  box-shadow:
-    inset 0 1px 2px color-mix(in srgb, var(--ui-text) 20%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 70%, var(--ui-text)),
-    0 1px 6px -1px color-mix(in srgb, var(--ui-accent) 34%, transparent);
-}
-.pearl-switch[aria-checked='true'] .ui-switch-glyph-on {
-  opacity: 1;
-  transform: translateY(-50%) scaleY(1);
-}
-.pearl-switch[aria-checked='true'] .ui-switch-glyph-off {
-  opacity: 0;
-  transform: translateY(-50%) scale(0.5);
-}
-.pearl-switch[aria-checked='true'] .ui-switch-knob {
-  transform: translateX(calc(var(--ui-sw-w) - var(--ui-sw-knob) - var(--ui-sw-pad) * 2));
-  background: var(--ui-control-thumb-on, var(--ui-on-accent));
-}
-.pearl-switch:enabled:active .ui-switch-knob {
-  width: var(--ui-sw-stretch);
-}
-.pearl-switch:enabled:active[aria-checked='true'] .ui-switch-knob {
-  transform: translateX(calc(var(--ui-sw-w) - var(--ui-sw-stretch) - var(--ui-sw-pad) * 2));
-}
-@media (hover: hover) and (pointer: fine) {
-  .pearl-switch:enabled:hover[aria-checked='false'] .ui-switch-track {
-    background: var(--ui-control-track-hover, color-mix(in srgb, var(--ui-muted) 44%, var(--ui-border)));
-  }
-  .pearl-switch:enabled:hover[aria-checked='true'] .ui-switch-track {
-    box-shadow:
-      inset 0 1px 2px color-mix(in srgb, var(--ui-text) 18%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 72%, var(--ui-text)),
-      0 0 0 3px color-mix(in srgb, var(--ui-accent) 14%, transparent);
-  }
-}
-.pearl-switch:focus-visible {
-  outline: none;
-}
-.pearl-switch:focus-visible .ui-switch-track {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 3px;
+  cursor: pointer;
 }
 .pearl-switch:disabled {
   opacity: 0.48;
   cursor: not-allowed;
 }
-@media (prefers-reduced-motion: reduce) {
-  .pearl-switch .ui-switch-track,
-  .pearl-switch .ui-switch-knob,
-  .pearl-switch .ui-switch-glyph {
-    transition: none;
+.pearl-switch[aria-checked='true'] > .ui-switch-track {
+  background: var(--ui-accent-grad);
+  box-shadow: var(--ui-switch-on-shadow);
+}
+.pearl-switch[aria-checked='true'] > .ui-switch-track > .ui-switch-thumb {
+  transform: translateX(var(--ui-switch-travel));
+  background: var(--ui-thumb-grad);
+}
+.pearl-switch[aria-checked='true'] .ui-switch-state[data-on] {
+  opacity: 0.95;
+}
+.pearl-switch[aria-checked='true'] .ui-switch-state[data-off] {
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pearl-switch:hover:not(:disabled)[aria-checked='false'] > .ui-switch-track {
+    background: var(--ui-control-track-hover);
   }
-  .pearl-switch:enabled:active .ui-switch-knob {
-    width: var(--ui-sw-knob);
+  .pearl-switch:hover:not(:disabled) .ui-switch-thumb {
+    box-shadow: var(--ui-thumb-shadow-lift);
   }
-  .pearl-switch:enabled:active[aria-checked='true'] .ui-switch-knob {
-    transform: translateX(calc(var(--ui-sw-w) - var(--ui-sw-knob) - var(--ui-sw-pad) * 2));
-  }
+}
+.pearl-switch:active:not(:disabled)[aria-checked='true'] > .ui-switch-track > .ui-switch-thumb {
+  transform: translateX(calc(var(--ui-switch-travel) - 6px));
+}
+.pearl-switch:disabled .ui-switch-thumb {
+  width: calc(var(--ui-switch-thumb-w) * var(--ui-switch-scale));
+}
+.pearl-switch:focus-visible {
+  outline: none;
+}
+.pearl-switch:focus-visible > .ui-switch-track {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+  box-shadow: var(--ui-focus-halo), var(--ui-track-inset);
 }
 </style>

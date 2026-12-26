@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CircleAlert, Clock3, LoaderCircle } from '@lucide/vue'
-import { UiSuccessCheck } from '@ai-design-system/ui/core'
+import { UiSuccessCheck } from '@ai-design-system/ui/kinetic'
 
 defineProps<{ state: 'loading' | 'pending' | 'success' | 'error'; title: string; description?: string }>()
 </script>

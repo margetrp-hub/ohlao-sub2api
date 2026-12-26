@@ -1,4 +1,5 @@
-import type { SidebarIconMotion, UiIconName } from '@ai-design-system/ui/core'
+import type { SidebarIconMotion } from '@ai-design-system/ui/primitives'
+import type { UiIconName } from '@ai-design-system/ui/kinetic'
 import { sanitizeUrl } from '@/utils/url'
 
 export interface WorkspaceNavItem {

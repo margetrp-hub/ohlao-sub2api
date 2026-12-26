@@ -36,7 +36,8 @@
 import { computed, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { UiCraftCard, UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
+import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/charts'
+import { UiCraftCard } from '@ai-design-system/ui/kinetic'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import type { DailyPaymentStats } from '@/types/payment'
 

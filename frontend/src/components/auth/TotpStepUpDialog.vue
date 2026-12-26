@@ -50,7 +50,7 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { UiPinInput } from '@ai-design-system/ui/core'
+import { UiPinInput } from '@ai-design-system/ui/primitives'
 import { useAppStore } from '@/stores'
 import { totpAPI } from '@/api'
 import type { StepUpController } from '@/composables/useStepUp'

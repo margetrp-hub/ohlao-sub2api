@@ -1,5 +1,7 @@
 @import '@ai-design-system/styles/tokens.css';
-@import '@ai-design-system/styles/core.css';
+@import '@ai-design-system/styles/primitives.css';
+@import '@ai-design-system/styles/domain.css';
+@import '@ai-design-system/styles/micro.css';
 @import '@ai-design-system/styles/languages/astryx.css';
 @import '@ai-design-system/styles/effects.css';
 @import '@ai-design-system/styles/kinetic.css';
@@ -294,26 +296,63 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
     padding: 7px 0 1px;
     border-right: 0;
     border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-    justify-content: flex-end;
+    justify-content: flex-start;
     flex-wrap: wrap;
+  }
+  .pearl-header.has-page-actions .pearl-header-page-actions :is(.pearl-admin-command-group, .keys-page-actions, .po-actions, .plaza-heading-actions) {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .pearl-header.has-page-actions .pearl-header-page-actions :is(.btn-primary, .connect-action) {
+    margin-left: auto;
   }
 }
 @container pearl-content (max-width: 1040px) {
   .pearl-breadcrumb-section { display: none; }
 }
-@container pearl-content (max-width: 740px) {
+@container pearl-content (max-width: 860px) {
+  .pearl-header-appearance,
+  .pearl-header-balance { border-left: 0; padding-left: 0; }
+  .pearl-header-tools { gap: 6px; }
+}
+@container pearl-content (max-width: 640px) {
   .pearl-header,
-.pearl-header.has-page-actions { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 6px; }
+  .pearl-header.has-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+  }
   .pearl-header-context,
-.pearl-header.has-page-actions .pearl-header-context { grid-row: 1; grid-column: 1 / 4; }
-  .pearl-header-tools { display: contents; }
-  .pearl-header-tools .pearl-account-trigger { grid-area: 1 / 4; justify-self: end; max-width: min(46vw, 220px); }
-  .pearl-header-cmd-capsule { grid-area: 2 / 1; }
-  .pearl-header-announcements { grid-area: 2 / 2; }
-  .pearl-header-appearance { grid-area: 2 / 4; justify-self: end; }
+  .pearl-header.has-page-actions .pearl-header-context {
+    order: 1;
+    flex: 1 0 100%;
+    min-width: 0;
+    justify-content: flex-start;
+  }
+  .pearl-header-context .pearl-weather-wrap {
+    margin-left: auto;
+  }
+  .pearl-header-tools,
+  .pearl-header.has-page-actions .pearl-header-tools {
+    order: 2;
+    display: flex;
+    flex: 1 0 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .pearl-header-tools .pearl-account-trigger {
+    max-width: min(44vw, 180px);
+  }
   .pearl-header.has-page-actions .pearl-header-page-actions {
-    grid-row: 3;
-    grid-column: 1 / -1;
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
     justify-content: flex-start;
     flex-wrap: wrap;
     padding: 7px 0 1px;
@@ -321,8 +360,6 @@ html[data-ui-theme='pearl'] .btn.btn-icon.h-9.w-9 { padding: 0; min-height: 36px
     border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
   }
   .pearl-header-page-actions .pearl-finance-range { max-width: 100%; flex-wrap: wrap; }
-  .pearl-header-appearance,
-.pearl-header-balance { border-left: 0; padding-left: 0; }
   .pearl-breadcrumb-title { font-size: 14px; }
 }
 @media (min-width: 1024px) {

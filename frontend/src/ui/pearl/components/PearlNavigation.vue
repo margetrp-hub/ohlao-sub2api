@@ -7,7 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Award, ChevronDown, ChevronRight, Crown, Gem, Medal, Shield, Sparkles, UserRound, KeyRound, LogOut, X, Languages, Gift, Globe, Pin } from '@lucide/vue'
-import { UiIcon, type UiIconName } from '@ai-design-system/ui/core'
+import { UiIcon, type UiIconName } from '@ai-design-system/ui/kinetic'
 import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogClose, DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from 'reka-ui'
 import { getMembership, type UserMembership } from '@/api/membership'
 import { useAppStore } from '@/stores/app'

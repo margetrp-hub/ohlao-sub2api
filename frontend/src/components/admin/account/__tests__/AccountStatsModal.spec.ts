@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/core'
+import { UiTrendChart, type TrendSeries } from '@ai-design-system/ui/charts'
 import AccountStatsModal from '../AccountStatsModal.vue'
 import type { Account, AccountUsageStatsResponse } from '@/types'
 

@@ -34,6 +34,7 @@
       </div>
     </header>
     <div class="overview-grid pearl-stagger">
+      <UiGlowBorder class="billing-summary-glow" frame="flush" trigger="hover" intensity="subtle" :duration="7">
       <section class="billing-summary">
         <UiDitherCanvas v-if="canRenderCanvas" class="billing-dither" :color="ditherColor" :intensity="0.22" paused />
         <svg class="pearl-card-topo" viewBox="0 0 360 220" preserveAspectRatio="none" aria-hidden="true">
@@ -49,6 +50,7 @@
         </dl>
         <RouterLink to="/admin/usage" class="billing-link">{{ t('nav.usage') }}<ArrowUpRight :size="14" /></RouterLink>
       </section>
+      </UiGlowBorder>
       <section class="traffic-summary">
         <div class="section-heading"><h2>{{ t('admin.dashboard.todayRequests') }}</h2><div class="section-heading-tools"><PearlLiveBars :bars="5" speed="normal" /><Activity :size="16" /></div></div>
         <p class="traffic-number"><PearlAnimatedNumber :value="stats.today_requests ?? NaN" compact :duration="280" /></p>
@@ -85,7 +87,7 @@ import { useI18n } from 'vue-i18n'
 import { Activity, ArrowUpRight, Clock3, Gauge, KeyRound, Layers3, Server, ShieldAlert, Sparkles, Users, Wallet } from '@lucide/vue'
 import { formatDate } from '@/utils/format'
 import { compactNumber } from '../usage/usageAnalytics'
-import { UiDitherCanvas } from '@ai-design-system/ui/effects'
+import { UiDitherCanvas, UiGlowBorder } from '@ai-design-system/ui/effects'
 import { PALETTE_DITHER_COLOR, pearlPalette } from '@/ui/pearl/appearance'
 import { useWorkspaceHeaderSlot } from '@/ui/pearl/workspaceHeader'
 import type { DashboardStats } from '@/types'
@@ -133,8 +135,9 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .ops-pill:hover{border-color:color-mix(in srgb,var(--accent) 42%,var(--border));background:var(--surface-soft)}
 .ops-pill.is-alert{border-color:var(--danger-border,color-mix(in srgb,var(--danger) 40%,var(--border)));background:var(--danger-soft,color-mix(in srgb,var(--danger) 10%,var(--surface)));color:var(--danger);font-weight:550}
 .overview-grid{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) minmax(0,.92fr);gap:var(--section-gap,14px)}
-.overview-grid>section{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,14px);padding:16px 18px;background:var(--surface);box-shadow:var(--panel-shadow);transition:border-color 180ms ease}
-.overview-grid>.billing-summary{position:relative;overflow:hidden;background:var(--surface);border-color:color-mix(in srgb,var(--accent) 28%,var(--border))}
+.overview-grid>.billing-summary-glow{display:flex;flex-direction:column;min-width:0;border-radius:var(--radius-panel,14px)}
+.overview-grid>section,.overview-grid>.billing-summary-glow>section{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border);border-radius:var(--radius-panel,14px);padding:16px 18px;background:var(--surface);box-shadow:var(--panel-shadow);transition:border-color 180ms ease}
+.overview-grid>.billing-summary-glow>.billing-summary{flex:1;height:100%;position:relative;overflow:hidden;background:var(--surface);border-color:color-mix(in srgb,var(--accent) 28%,var(--border))}
 .overview-grid>.traffic-summary{position:relative;overflow:hidden;background:var(--surface)}
 .overview-grid>.performance-summary{position:relative;overflow:hidden;background:var(--surface)}
 .billing-summary>:not(.pearl-card-topo):not(.billing-dither){position:relative;z-index:1}
@@ -181,7 +184,7 @@ const dotPlusInteger = (value?: number) => Number.isFinite(value) ? `+${compactN
 .inventory-item>svg{color:var(--muted);flex:none}
 .error-count{font-weight:500;color:var(--danger)}
 .pearl-admin-overview a:focus-visible,.period-switch button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:5px}
-@media(max-width:1120px){.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-grid>.billing-summary{grid-column:1/-1}.billing-value{font-size:32px}.inventory-item{padding:12px;gap:8px}.inventory-icon{display:none}}
+@media(max-width:1120px){.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-grid>.billing-summary-glow{grid-column:1/-1}.billing-value{font-size:32px}.inventory-item{padding:12px;gap:8px}.inventory-icon{display:none}}
 @media(max-width:960px){.overview-heading{align-items:flex-start;flex-direction:column;gap:8px}.overview-heading-right{align-items:flex-start;width:100%}.ops-action-strip{justify-content:flex-start}}
-@media(max-width:640px){.overview-heading h1{font-size:21px}.overview-grid{grid-template-columns:1fr}.overview-grid>section{padding:16px}.inventory-strip{grid-template-columns:1fr}.inventory-item+.inventory-item{border-left:0;border-top:1px solid var(--border)}.inventory-icon{display:grid}.billing-value{font-size:29px}}
+@media(max-width:640px){.overview-heading h1{font-size:21px}.overview-grid{grid-template-columns:1fr}.overview-grid>section,.overview-grid>.billing-summary-glow>section{padding:16px}.inventory-strip{grid-template-columns:1fr}.inventory-item+.inventory-item{border-left:0;border-top:1px solid var(--border)}.inventory-icon{display:grid}.billing-value{font-size:29px}}
 </style>

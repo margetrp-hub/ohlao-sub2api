@@ -17,7 +17,7 @@
   background-size: 24px 24px, 24px 24px;
 }
 
-:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main :is(.card, .stat-card, .account-card, .pearl-account-surface, .session-card, .workspace-metrics, .overview-grid > section, .inventory-strip, .wallet-card, .po-surface, .pearl-usage-analytics, .resource-control-surface, .resource-data-surface, .pearl-table-surface, .pearl-spending-ranking, .instrument-filter-panel) {
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .pearl-main :is(.card, .stat-card, .account-card, .pearl-account-surface, .session-card, .workspace-metrics, .overview-grid section, .inventory-strip, .wallet-card, .po-surface, .pearl-usage-analytics, .resource-control-surface, .resource-data-surface, .pearl-table-surface, .pearl-spending-ranking, .instrument-filter-panel) {
   background: var(--surface);
   color: var(--text);
   border-radius: 4px;
@@ -33,7 +33,7 @@
   color: var(--text);
   border-color: var(--border);
 }
-:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .overview-grid > .billing-summary {
+:root[data-ui-theme='pearl'][data-palette='wasteland-industrial'] .overview-grid .billing-summary {
   background: var(--featured-surface);
   border-top: 3px solid var(--accent);
 }
@@ -222,33 +222,33 @@
   border-radius: 8px;
 }
 
-:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid .billing-summary {
   background: var(--wallet-surface);
   color: var(--wallet-text);
   border-color: var(--wallet-border);
 }
-:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary :is(.billing-label, .billing-detail dt, .period-switch button) {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid .billing-summary :is(.billing-label, .billing-detail dt, .period-switch button) {
   color: rgba(255, 255, 255, .74);
 }
-:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .billing-detail dd {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid .billing-summary .billing-detail dd {
   color: #ffffff;
 }
-:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary :is(.summary-icon, .billing-link, h2, .billing-value) {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid .billing-summary :is(.summary-icon, .billing-link, h2, .billing-value) {
   color: #ffffff;
 }
-:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .period-switch {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid .billing-summary .period-switch {
   --segment-fill: #ffffff;
   background: rgba(255, 255, 255, .10);
   border-color: rgba(255, 255, 255, .18);
 }
-:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .period-switch button[aria-pressed='true'] {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid .billing-summary .period-switch button[aria-pressed='true'] {
   background: var(--segment-fill);
   color: #0e0e11;
 }
-:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid > .billing-summary .billing-link {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'] .overview-grid .billing-summary .billing-link {
   border-top-color: rgba(255, 255, 255, .16);
 }
-:root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .session-card, .overview-grid > section:not(.billing-summary), .workspace-metrics, .pearl-spending-ranking, .instrument-filter-panel) {
+:root[data-ui-theme='pearl'][data-palette='neutral-black'][data-theme='dark'] .pearl-main :is(.card, .account-card, .pearl-account-surface, .session-card, .overview-grid section:not(.billing-summary), .workspace-metrics, .pearl-spending-ranking, .instrument-filter-panel) {
   background: var(--surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
 }

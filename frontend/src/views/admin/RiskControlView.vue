@@ -284,7 +284,7 @@
                   :key="acc.id"
                   class="inline-flex max-w-[200px] items-center gap-1 truncate rounded-md bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--muted)]"
                 >
-                  <span class="font-mono opacity-70">#{{ acc.id }}</span>
+                  <span class="font-mono text-[var(--muted)]">#{{ acc.id }}</span>
                   <span class="truncate">{{ acc.name }}</span>
                 </span>
                 <span
