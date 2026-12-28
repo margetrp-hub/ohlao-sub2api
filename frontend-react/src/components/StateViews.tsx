@@ -1,11 +1,22 @@
 import type { ReactNode } from 'react'
+import {
+  UiAlert,
+  UiButton,
+  UiEmptyState,
+  UiSkeleton,
+  type EmptyIllustration,
+} from '@ai-design-system/react/primitives'
 import { t } from '@/i18n'
 
-export function LoadingView() {
+export function LoadingView({ variant = 'page' }: { variant?: 'page' | 'card' | 'table' }) {
   return (
-    <div className="glass state-view" role="status" aria-live="polite">
-      <div className="spinner" aria-hidden="true" />
-      <p>{t('common.loading')}</p>
+    <div role="status" aria-live="polite">
+      <UiSkeleton
+        variant={variant}
+        cards={variant === 'page' ? 3 : undefined}
+        panels={variant === 'page' ? 2 : undefined}
+        label={t('common.loading')}
+      />
     </div>
   )
 }
@@ -20,23 +31,36 @@ export function ErrorView({
   onRetry?: () => void
 }) {
   return (
-    <div className="glass state-view" role="alert">
-      <h2>{title}</h2>
-      {message ? <p>{message}</p> : null}
-      {onRetry ? (
-        <button type="button" className="btn" onClick={onRetry}>
-          {t('common.tryAgain')}
-        </button>
-      ) : null}
-    </div>
+    <UiAlert
+      tone="danger"
+      title={title}
+      description={message}
+      live
+      action={
+        onRetry ? (
+          <UiButton variant="outline" size="sm" onClick={onRetry}>
+            {t('common.tryAgain')}
+          </UiButton>
+        ) : undefined
+      }
+    />
   )
 }
 
-export function EmptyView({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyView({
+  title,
+  description,
+  illustration = 'empty',
+  children,
+}: {
+  title: string
+  description?: string
+  illustration?: EmptyIllustration
+  children?: ReactNode
+}) {
   return (
-    <div className="glass state-view">
-      <h2>{title}</h2>
+    <UiEmptyState title={title} description={description} illustration={illustration}>
       {children}
-    </div>
+    </UiEmptyState>
   )
 }

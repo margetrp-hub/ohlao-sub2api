@@ -13,5 +13,5 @@ export function Markdown({ source, className }: { source: string; className?: st
     if (!source.trim()) return ''
     return DOMPurify.sanitize(marked.parse(source) as string)
   }, [source])
-  return <div className={`markdown ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: html }} />
+  return <div className={`react-markdown ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: html }} />
 }

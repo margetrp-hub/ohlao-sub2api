@@ -6,6 +6,15 @@
  */
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import {
+  UiAlert,
+  UiBadge,
+  UiButton,
+  UiInput,
+  UiPageHeader,
+  UiPanel,
+  UiSegmentedControl,
+} from '@ai-design-system/react/primitives'
 import { catalogDomain } from '@/api/domains/catalog'
 import type { ModelPlazaGroup, PlazaModel } from '@/api/contracts/catalog'
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateViews'
@@ -26,19 +35,19 @@ function ModelRow({ model, group }: { model: PlazaModel; group: ModelPlazaGroup 
     <tr>
       <td>
         <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{model.name}</div>
-        <div style={{ color: 'var(--muted)', fontSize: 12 }}>{model.platform}</div>
+        <div className="react-muted-note">{model.platform}</div>
       </td>
       <td className="num">{p ? perMillion(p.input_price) : t('modelPlaza.detail.noPricing')}</td>
       <td className="num">{p ? perMillion(p.output_price) : '-'}</td>
       <td className="num">{p ? perMillion(p.cache_read_price) : '-'}</td>
       <td className="num">{p ? perMillion(p.cache_write_price) : '-'}</td>
-      <td className="num" style={{ color: 'var(--muted)' }}>
-        {official ? perMillion(official.input_price) : '-'}
-      </td>
+      <td className="num">{official ? perMillion(official.input_price) : '-'}</td>
       <td className="num">
-        ×{effectiveRate(group)}
+        <UiBadge variant="quiet" tone={group.user_rate_multiplier !== undefined ? 'accent' : 'neutral'} mono>
+          ×{effectiveRate(group)}
+        </UiBadge>
         {group.user_rate_multiplier !== undefined ? (
-          <div style={{ color: 'var(--accent)', fontSize: 12 }}>{t('modelPlaza.cards.customRate')}</div>
+          <div className="react-muted-note">{t('modelPlaza.cards.customRate')}</div>
         ) : null}
       </td>
     </tr>
@@ -63,6 +72,14 @@ export function ModelPlazaPage() {
     () => Array.from(new Set(groups.map((g) => g.platform).filter(Boolean))).sort(),
     [groups],
   )
+  const platformOptions = useMemo(
+    () => [
+      { value: '', label: t('modelPlaza.filters.all') },
+      ...platforms.map((p) => ({ value: p, label: p })),
+    ],
+    [platforms, t],
+  )
+
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()
     return groups
@@ -82,65 +99,39 @@ export function ModelPlazaPage() {
   }, [groups, platform, search])
 
   return (
-    <section>
-      <header className="page-head">
-        <div className="page-kicker">Models</div>
-        <h1 className="page-title">{t('modelPlaza.title')}</h1>
-        <p className="page-sub">{t('modelPlaza.description')}</p>
-        {!isAuthenticated ? (
-          <p className="page-sub" style={{ marginTop: 8 }}>
-            {t('modelPlaza.anonymousHint')}
-          </p>
-        ) : null}
-      </header>
+    <section className="react-stack">
+      <UiPageHeader
+        eyebrow="Models"
+        title={t('modelPlaza.title')}
+        description={t('modelPlaza.description')}
+      />
 
-      <div
-        className="glass"
-        style={{
-          display: 'flex',
-          gap: 10,
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          padding: 14,
-          marginBottom: 22,
-        }}
-      >
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('modelPlaza.filters.searchPlaceholder')}
-          aria-label={t('modelPlaza.filters.searchPlaceholder')}
-          style={{
-            flex: '1 1 240px',
-            border: '1px solid var(--glass-edge)',
-            borderRadius: 999,
-            padding: '9px 16px',
-            background: 'transparent',
-          }}
-        />
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={platform === ''}
-          onClick={() => setPlatform('')}
-        >
-          {t('modelPlaza.filters.all')}
-        </button>
-        {platforms.map((p) => (
-          <button
-            key={p}
-            type="button"
-            className="chip"
-            aria-pressed={platform === p}
-            onClick={() => setPlatform(platform === p ? '' : p)}
-          >
-            {p}
-          </button>
-        ))}
-      </div>
+      {!isAuthenticated ? (
+        <UiAlert tone="info" compact title={t('modelPlaza.anonymousHint')} />
+      ) : null}
 
-      {query.isPending ? <LoadingView /> : null}
+      <UiPanel>
+        <div className="react-toolbar">
+          <div className="react-toolbar-grow">
+            <UiInput
+              type="search"
+              value={search}
+              onValueChange={setSearch}
+              placeholder={t('modelPlaza.filters.searchPlaceholder')}
+              aria-label={t('modelPlaza.filters.searchPlaceholder')}
+            />
+          </div>
+          <UiSegmentedControl
+            size="sm"
+            label={t('modelPlaza.filters.all')}
+            options={platformOptions}
+            value={platform}
+            onValueChange={(val) => setPlatform(String(val))}
+          />
+        </div>
+      </UiPanel>
+
+      {query.isPending ? <LoadingView variant="page" /> : null}
       {query.isError ? (
         <ErrorView title={t('modelPlaza.loadFailed')} onRetry={() => void query.refetch()} />
       ) : null}
@@ -148,54 +139,56 @@ export function ModelPlazaPage() {
       {query.data ? (
         <>
           {query.data.description?.trim() ? (
-            <div className="glass" style={{ padding: '18px 24px', marginBottom: 22 }}>
+            <UiPanel>
               <Markdown source={query.data.description} />
-            </div>
+            </UiPanel>
           ) : null}
           {visible.length === 0 ? (
-            <EmptyView title={search ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty')}>
+            <EmptyView
+              title={search ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty')}
+              illustration={search ? 'search' : 'empty'}
+            >
               {search ? (
-                <button type="button" className="btn" onClick={() => setSearch('')}>
+                <UiButton variant="outline" onClick={() => setSearch('')}>
                   {t('common.reset')}
-                </button>
+                </UiButton>
               ) : null}
             </EmptyView>
           ) : (
-            <div style={{ display: 'grid', gap: 22 }}>
+            <div className="react-stack">
               {visible.map(({ group, models }) => (
-                <article key={group.id} className="glass" style={{ padding: '22px 24px' }}>
-                  <header
-                    style={{
-                      display: 'flex',
-                      gap: 12,
-                      flexWrap: 'wrap',
-                      alignItems: 'baseline',
-                      marginBottom: 6,
-                    }}
-                  >
-                    <h2 style={{ margin: 0, fontSize: 20 }}>{group.name}</h2>
-                    <span style={{ color: 'var(--muted)', fontSize: 13 }}>{group.platform}</span>
-                    <span style={{ color: 'var(--accent)', fontWeight: 650 }}>
-                      {t('modelPlaza.table.rate')} ×{effectiveRate(group)}
-                    </span>
-                    {group.is_exclusive ? (
-                      <span className="chip" aria-pressed="true">
-                        {t('modelPlaza.badges.exclusive')}
-                      </span>
-                    ) : null}
-                    {group.subscription_type === 'subscription' ? (
-                      <span className="chip" aria-pressed="true">
-                        {t('modelPlaza.badges.subscription')}
-                      </span>
-                    ) : null}
-                  </header>
-                  {group.description ? (
-                    <p style={{ color: 'var(--muted)', margin: '0 0 10px', lineHeight: 1.65 }}>
-                      {group.description}
-                    </p>
-                  ) : null}
+                <UiPanel
+                  key={group.id}
+                  title={group.name}
+                  description={group.description || undefined}
+                  actions={
+                    <div className="react-group-meta">
+                      <UiBadge variant="quiet" tone="neutral">
+                        {group.platform}
+                      </UiBadge>
+                      <UiBadge
+                        variant="compound"
+                        prefix={t('modelPlaza.table.rate')}
+                        tone="accent"
+                        mono
+                      >
+                        ×{effectiveRate(group)}
+                      </UiBadge>
+                      {group.is_exclusive ? (
+                        <UiBadge variant="dot" tone="info">
+                          {t('modelPlaza.badges.exclusive')}
+                        </UiBadge>
+                      ) : null}
+                      {group.subscription_type === 'subscription' ? (
+                        <UiBadge variant="dot" tone="success">
+                          {t('modelPlaza.badges.subscription')}
+                        </UiBadge>
+                      ) : null}
+                    </div>
+                  }
+                >
                   {group.peak_rate_enabled ? (
-                    <p style={{ color: 'var(--muted)', margin: '0 0 10px', fontSize: 13 }}>
+                    <p className="react-muted-note" style={{ marginBottom: 'var(--ui-space-3)' }}>
                       {t('modelPlaza.detail.peakNote', {
                         window: `${group.peak_start}–${group.peak_end}`,
                         multiplier: group.peak_rate_multiplier,
@@ -203,10 +196,10 @@ export function ModelPlazaPage() {
                     </p>
                   ) : null}
                   {models.length === 0 ? (
-                    <p style={{ color: 'var(--muted)' }}>{t('modelPlaza.detail.noModels')}</p>
+                    <p className="react-muted-note">{t('modelPlaza.detail.noModels')}</p>
                   ) : (
-                    <div className="table-wrap">
-                      <table className="data">
+                    <div className="react-table-wrap">
+                      <table className="react-table">
                         <thead>
                           <tr>
                             <th>{t('modelPlaza.table.model')}</th>
@@ -230,13 +223,17 @@ export function ModelPlazaPage() {
                         </thead>
                         <tbody>
                           {models.map((m) => (
-                            <ModelRow key={`${group.id}-${m.platform}-${m.name}`} model={m} group={group} />
+                            <ModelRow
+                              key={`${group.id}-${m.platform}-${m.name}`}
+                              model={m}
+                              group={group}
+                            />
                           ))}
                         </tbody>
                       </table>
                     </div>
                   )}
-                </article>
+                </UiPanel>
               ))}
             </div>
           )}

@@ -14,6 +14,9 @@ export default defineConfig({
   },
   server: {
     port: 5174,
+    fs: {
+      allow: ['.', '../docs/legal'],
+    },
     // Local dev convenience only: proxy API + gateway to a running backend.
     // Production is same-origin behind the Go FrontendServer, no proxy.
     proxy: {

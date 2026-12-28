@@ -5,14 +5,30 @@
  */
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { Eye, EyeOff } from 'lucide-react'
+import {
+  UiAlert,
+  UiButton,
+  UiInput,
+  UiPageHeader,
+  UiPanel,
+  UiSegmentedControl,
+} from '@ai-design-system/react/primitives'
+import { UiDateRangePicker, UiStatCard } from '@ai-design-system/react/domain'
 import { cleanApiKeyInput, keyUsageDomain, type KeyUsageQuery } from '@/api/domains/keyUsage'
 import type { KeyUsageResponse } from '@/api/contracts/keyUsage'
+import { LoadingView } from '@/components/StateViews'
 import { useLocale } from '@/app/useLocale'
 import { browserTimezone, fmtNum, formatDateLocalInput, usd } from '@/lib/format'
 
 type RangeKey = 'today' | '7d' | '30d' | 'custom'
 
-function buildQuery(range: RangeKey, customStart: string, customEnd: string, days: 7 | 30 | 90): KeyUsageQuery {
+function buildQuery(
+  range: RangeKey,
+  customStart: string,
+  customEnd: string,
+  days: 7 | 30 | 90,
+): KeyUsageQuery {
   const now = new Date()
   if (range === 'custom' && customStart && customEnd) {
     return { startDate: customStart, endDate: customEnd, days, timezone: browserTimezone() }
@@ -27,18 +43,9 @@ function buildQuery(range: RangeKey, customStart: string, customEnd: string, day
 
 function StatGrid({ items }: { items: Array<{ label: string; value: string }> }) {
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-        gap: 12,
-      }}
-    >
+    <div className="react-stat-grid">
       {items.map((item) => (
-        <div key={item.label} className="glass" style={{ padding: '14px 16px', borderRadius: 16 }}>
-          <div style={{ color: 'var(--muted)', fontSize: 12, marginBottom: 5 }}>{item.label}</div>
-          <div style={{ fontWeight: 650, fontVariantNumeric: 'tabular-nums' }}>{item.value}</div>
-        </div>
+        <UiStatCard key={item.label} label={item.label} value={item.value} />
       ))}
     </div>
   )
@@ -119,22 +126,21 @@ function Results({ data }: { data: KeyUsageResponse }) {
   ]
 
   return (
-    <div style={{ display: 'grid', gap: 26, marginTop: 26 }}>
+    <div className="react-stack">
       {detail.length ? (
-        <section>
-          <h2 style={{ fontSize: 16, margin: '0 0 12px' }}>{t('keyUsage.detailInfo')}</h2>
+        <UiPanel title={t('keyUsage.detailInfo')}>
           <StatGrid items={detail} />
-        </section>
+        </UiPanel>
       ) : null}
-      <section>
-        <h2 style={{ fontSize: 16, margin: '0 0 12px' }}>{t('keyUsage.tokenStats')}</h2>
+
+      <UiPanel title={t('keyUsage.tokenStats')}>
         <StatGrid items={stats} />
-      </section>
-      <section className="glass" style={{ padding: '20px 22px' }}>
-        <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>{t('keyUsage.dailyDetail')}</h2>
+      </UiPanel>
+
+      <UiPanel title={t('keyUsage.dailyDetail')}>
         {data.daily_usage?.length ? (
-          <div className="table-wrap">
-            <table className="data">
+          <div className="react-table-wrap">
+            <table className="react-table">
               <thead>
                 <tr>
                   <th>{t('keyUsage.date')}</th>
@@ -162,14 +168,14 @@ function Results({ data }: { data: KeyUsageResponse }) {
             </table>
           </div>
         ) : (
-          <p style={{ color: 'var(--muted)', margin: 0 }}>{t('keyUsage.noDailyUsage')}</p>
+          <p className="react-muted-note">{t('keyUsage.noDailyUsage')}</p>
         )}
-      </section>
+      </UiPanel>
+
       {data.model_stats?.length ? (
-        <section className="glass" style={{ padding: '20px 22px' }}>
-          <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>{t('keyUsage.modelStats')}</h2>
-          <div className="table-wrap">
-            <table className="data">
+        <UiPanel title={t('keyUsage.modelStats')}>
+          <div className="react-table-wrap">
+            <table className="react-table">
               <thead>
                 <tr>
                   <th>{t('keyUsage.model')}</th>
@@ -198,7 +204,7 @@ function Results({ data }: { data: KeyUsageResponse }) {
               </tbody>
             </table>
           </div>
-        </section>
+        </UiPanel>
       ) : null}
     </div>
   )
@@ -230,140 +236,122 @@ export function KeyUsagePage() {
     mutation.mutate({ key, query: buildQuery(nextRange, customStart, customEnd, nextDays) })
   }
 
-  const ranges: Array<{ key: RangeKey; label: string }> = [
-    { key: 'today', label: t('keyUsage.dateRangeToday') },
-    { key: '7d', label: t('keyUsage.dateRange7d') },
-    { key: '30d', label: t('keyUsage.dateRange30d') },
-    { key: 'custom', label: t('keyUsage.dateRangeCustom') },
+  const rangeOptions = [
+    { value: 'today', label: t('keyUsage.dateRangeToday') },
+    { value: '7d', label: t('keyUsage.dateRange7d') },
+    { value: '30d', label: t('keyUsage.dateRange30d') },
+    { value: 'custom', label: t('keyUsage.dateRangeCustom') },
+  ]
+
+  const dayOptions = [
+    { value: 7, label: t('keyUsage.dateRange7d') },
+    { value: 30, label: t('keyUsage.dateRange30d') },
+    { value: 90, label: t('keyUsage.dateRange90d') },
   ]
 
   return (
-    <section style={{ maxWidth: 920, margin: '0 auto' }}>
-      <header className="page-head" style={{ textAlign: 'center' }}>
-        <div className="page-kicker">Key Usage</div>
-        <h1 className="page-title">{t('keyUsage.title')}</h1>
-        <p className="page-sub" style={{ margin: '0 auto' }}>
-          {t('keyUsage.subtitle')}
-        </p>
-      </header>
+    <section className="react-stack react-key-usage-container">
+      <UiPageHeader
+        eyebrow="Key Usage"
+        title={t('keyUsage.title')}
+        description={t('keyUsage.subtitle')}
+      />
 
-      <form
-        className="glass"
-        style={{ padding: 22 }}
-        onSubmit={(e) => {
-          e.preventDefault()
-          runQuery(range, days)
-        }}
-      >
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <input
-            type={keyVisible ? 'text' : 'password'}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder={t('keyUsage.placeholder')}
-            aria-label={t('keyUsage.placeholder')}
-            autoComplete="off"
-            spellCheck={false}
-            style={{
-              flex: '1 1 320px',
-              border: '1px solid var(--glass-edge)',
-              borderRadius: 999,
-              padding: '11px 18px',
-              background: 'transparent',
-              fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
-            }}
-          />
-          <button type="button" className="btn" onClick={() => setKeyVisible((v) => !v)}>
-            {keyVisible ? '•••' : 'abc'}
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={mutation.isPending}>
-            {mutation.isPending ? t('keyUsage.querying') : t('keyUsage.query')}
-          </button>
-        </div>
-        <p style={{ color: 'var(--muted)', fontSize: 13, margin: '12px 2px 0' }}>
-          {t('keyUsage.privacyNote')}
-        </p>
-
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            marginTop: 18,
+      <UiPanel>
+        <form
+          className="react-stack"
+          onSubmit={(e) => {
+            e.preventDefault()
+            runQuery(range, days)
           }}
         >
-          <span style={{ color: 'var(--muted)', fontSize: 13 }}>{t('keyUsage.dateRange')}</span>
-          {ranges.map((r) => (
-            <button
-              key={r.key}
+          <div className="react-toolbar">
+            <div className="react-toolbar-grow">
+              <UiInput
+                type={keyVisible ? 'text' : 'password'}
+                value={apiKey}
+                onValueChange={setApiKey}
+                placeholder={t('keyUsage.placeholder')}
+                aria-label={t('keyUsage.placeholder')}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+            <UiButton
               type="button"
-              className="chip"
-              aria-pressed={range === r.key}
-              onClick={() => {
-                setRange(r.key)
-                if (r.key !== 'custom' && mutation.data) runQuery(r.key, days)
-              }}
+              variant="outline"
+              size="icon"
+              aria-label={keyVisible ? 'Hide API key' : 'Show API key'}
+              onClick={() => setKeyVisible((v) => !v)}
             >
-              {r.label}
-            </button>
-          ))}
-          {range === 'custom' ? (
-            <>
-              <input
-                type="date"
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-                aria-label={t('keyUsage.date')}
-                style={{ border: '1px solid var(--glass-edge)', borderRadius: 999, padding: '6px 12px', background: 'transparent' }}
-              />
-              <input
-                type="date"
-                value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
-                aria-label={t('keyUsage.date')}
-                style={{ border: '1px solid var(--glass-edge)', borderRadius: 999, padding: '6px 12px', background: 'transparent' }}
-              />
-              <button type="button" className="btn btn-sm" onClick={() => runQuery('custom', days)}>
-                {t('keyUsage.apply')}
-              </button>
-            </>
-          ) : null}
-          <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-            {([7, 30, 90] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                className="chip"
-                aria-pressed={days === d}
-                onClick={() => {
-                  setDays(d)
-                  if (mutation.data) runQuery(range, d)
-                }}
-              >
-                {t(d === 7 ? 'keyUsage.dateRange7d' : d === 30 ? 'keyUsage.dateRange30d' : 'keyUsage.dateRange90d')}
-              </button>
-            ))}
-          </span>
-        </div>
-      </form>
+              {keyVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+            </UiButton>
+            <UiButton type="submit" variant="primary" loading={mutation.isPending}>
+              {mutation.isPending ? t('keyUsage.querying') : t('keyUsage.query')}
+            </UiButton>
+          </div>
 
-      {notice ? (
-        <div className="glass" role="status" style={{ padding: '14px 20px', marginTop: 18 }}>
-          {notice}
-        </div>
-      ) : null}
-      {mutation.isPending ? (
-        <div className="glass state-view" style={{ marginTop: 18 }} role="status">
-          <div className="spinner" aria-hidden="true" />
-          <p>{t('keyUsage.querying')}</p>
-        </div>
-      ) : null}
+          <p className="react-muted-note">{t('keyUsage.privacyNote')}</p>
+
+          <div className="react-toolbar">
+            <UiSegmentedControl
+              size="sm"
+              label={t('keyUsage.dateRange')}
+              options={rangeOptions}
+              value={range}
+              onValueChange={(val) => {
+                const next = val as RangeKey
+                setRange(next)
+                if (next !== 'custom' && mutation.data) runQuery(next, days)
+              }}
+            />
+
+            {range === 'custom' ? (
+              <>
+                <UiDateRangePicker
+                  label={t('keyUsage.dateRange')}
+                  mode="popover"
+                  start={customStart}
+                  end={customEnd}
+                  onStartChange={setCustomStart}
+                  onEndChange={setCustomEnd}
+                />
+                <UiButton type="button" variant="outline" size="sm" onClick={() => runQuery('custom', days)}>
+                  {t('keyUsage.apply')}
+                </UiButton>
+              </>
+            ) : null}
+
+            <div style={{ marginLeft: 'auto' }}>
+              <UiSegmentedControl
+                size="sm"
+                label={t('keyUsage.dailyDetail')}
+                options={dayOptions}
+                value={days}
+                onValueChange={(val) => {
+                  const next = Number(val) as 7 | 30 | 90
+                  setDays(next)
+                  if (mutation.data) runQuery(range, next)
+                }}
+              />
+            </div>
+          </div>
+        </form>
+      </UiPanel>
+
+      {notice ? <UiAlert tone="warning" compact title={notice} live /> : null}
+      {mutation.isPending ? <LoadingView variant="card" /> : null}
       {mutation.isError ? (
-        <div className="glass state-view" style={{ marginTop: 18 }} role="alert">
-          <h2>{t('keyUsage.queryFailed')}</h2>
-          <p>{mutation.error instanceof Error || typeof mutation.error === 'object' ? ((mutation.error as { message?: string })?.message ?? t('keyUsage.queryFailedRetry')) : t('keyUsage.queryFailedRetry')}</p>
-        </div>
+        <UiAlert
+          tone="danger"
+          live
+          title={t('keyUsage.queryFailed')}
+          description={
+            mutation.error instanceof Error || typeof mutation.error === 'object'
+              ? ((mutation.error as { message?: string })?.message ?? t('keyUsage.queryFailedRetry'))
+              : t('keyUsage.queryFailedRetry')
+          }
+        />
       ) : null}
       {mutation.data && !mutation.isPending ? <Results data={mutation.data} /> : null}
     </section>

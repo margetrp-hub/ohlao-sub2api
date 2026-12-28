@@ -1,13 +1,12 @@
 /**
  * Route table (batch 0-1). Only batch-1 public routes are served by React;
  * everything else stays on Vue behind the backend route switch (plan §5).
- * Unknown paths here render NotFound — in production the backend switch
- * decides which SPA receives a path, so this only catches React-side misses.
  */
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Link, Navigate } from 'react-router'
+import { UiButton } from '@ai-design-system/react/primitives'
 import { Shell } from './Shell'
-import { LoadingView } from '@/components/StateViews'
+import { EmptyView, LoadingView } from '@/components/StateViews'
 import { useLocale } from './useLocale'
 
 const ModelPlazaPage = lazy(() =>
@@ -34,22 +33,18 @@ function Page({ children }: { children: React.ReactNode }) {
 function NotFoundPage() {
   const { t } = useLocale()
   return (
-    <div className="glass state-view" style={{ maxWidth: 640, margin: '0 auto' }}>
-      <h2>404</h2>
-      <p>{t('legal.notFoundDescription')}</p>
-      <Link className="btn" to="/model-plaza">
-        {t('nav.modelPlaza')}
+    <EmptyView title="404" description={t('legal.notFoundDescription')} illustration="search">
+      <Link to="/model-plaza">
+        <UiButton variant="outline">{t('nav.modelPlaza')}</UiButton>
       </Link>
-    </div>
+    </EmptyView>
   )
 }
 
 export const router = createBrowserRouter([
-  // Shadow/batch-1 entry: no Home yet (batch 7), land on the plaza.
   { path: '/', element: <Navigate to="/model-plaza" replace /> },
   { path: '/model-plaza', element: <Page><ModelPlazaPage /></Page> },
   { path: '/catalog', element: <Page><ModelPlazaPage /></Page> },
-  // /models belongs to the API gateway; Vue redirects it to /catalog.
   { path: '/models', element: <Navigate to="/catalog" replace /> },
   { path: '/key-usage', element: <Page><KeyUsagePage /></Page> },
   { path: '/legal/:documentId', element: <Page><LegalPage /></Page> },

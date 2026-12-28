@@ -6,7 +6,17 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import {
+  UiAlert,
+  UiButton,
+  UiCopyButton,
+  UiInput,
+  UiPageHeader,
+  UiPanel,
+  UiSegmentedControl,
+} from '@ai-design-system/react/primitives'
 import { docsDomain, docSearchText, type DocPage, type DocSection } from '@/api/domains/docs'
+import { EmptyView } from '@/components/StateViews'
 import { useLocale } from '@/app/useLocale'
 import { useAppStore } from '@/stores/app'
 
@@ -20,66 +30,37 @@ const DOC_TABS: Array<{ key: string; zh: string; en: string; ids: string[] }> = 
 ]
 
 function CodeBlock({ label, code }: { label: string; code: string }) {
-  const [copied, setCopied] = useState(false)
   return (
-    <div style={{ margin: '12px 0' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          fontSize: 12,
-          color: 'var(--muted)',
-          marginBottom: 6,
-        }}
-      >
+    <div className="react-code-block">
+      <div className="react-code-head">
         <span>{label}</span>
-        <button
-          type="button"
-          className="chip"
-          onClick={() => {
-            void navigator.clipboard?.writeText(code).then(() => {
-              setCopied(true)
-              window.setTimeout(() => setCopied(false), 1600)
-            })
-          }}
-        >
-          {copied ? '✓' : 'Copy'}
-        </button>
+        <UiCopyButton text={code} />
       </div>
-      <div className="markdown">
-        <pre>
-          <code>{code}</code>
-        </pre>
-      </div>
+      <pre>
+        <code>{code}</code>
+      </pre>
     </div>
   )
 }
 
 function Section({ section, clientMode }: { section: DocSection; clientMode: 'desktop' | 'cli' }) {
   return (
-    <section id={section.id} style={{ marginTop: 30 }}>
-      <h2 style={{ fontSize: 20, margin: '0 0 10px' }}>{section.title}</h2>
+    <section id={section.id} className="react-markdown" style={{ marginTop: 'var(--ui-space-6)' }}>
+      <h2>{section.title}</h2>
       {section.text.map((paragraph, i) => (
-        <p key={i} style={{ lineHeight: 1.78, margin: '0 0 12px' }}>
-          {paragraph}
-        </p>
+        <p key={i}>{paragraph}</p>
       ))}
-      {section.byClient ? (
-        <p style={{ lineHeight: 1.78, margin: '0 0 12px' }}>{section.byClient[clientMode]}</p>
-      ) : null}
+      {section.byClient ? <p>{section.byClient[clientMode]}</p> : null}
       {section.steps?.length ? (
-        <ol style={{ lineHeight: 1.78, paddingLeft: 22 }}>
+        <ol>
           {section.steps.map((step, i) => (
-            <li key={i} style={{ marginBottom: 6 }}>
-              {step}
-            </li>
+            <li key={i}>{step}</li>
           ))}
         </ol>
       ) : null}
       {section.table ? (
-        <div className="table-wrap" style={{ margin: '12px 0' }}>
-          <table className="data">
+        <div className="react-table-wrap" style={{ margin: 'var(--ui-space-3) 0' }}>
+          <table className="react-table">
             <thead>
               <tr>
                 {section.table.headers.map((h) => (
@@ -101,33 +82,38 @@ function Section({ section, clientMode }: { section: DocSection; clientMode: 'de
       ) : null}
       {section.code?.map((c, i) => <CodeBlock key={i} label={c.label} code={c.code} />)}
       {section.downloads?.length ? (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '12px 0' }}>
+        <div className="react-toolbar" style={{ margin: 'var(--ui-space-3) 0' }}>
           {section.downloads.map((d) => (
-            <a key={d.href} className="btn btn-sm" href={d.href} download={d.filename}>
-              {d.label}
-              {d.meta ? <span style={{ color: 'var(--muted)' }}>{d.meta}</span> : null}
+            <a key={d.href} href={d.href} download={d.filename}>
+              <UiButton type="button" variant="outline" size="sm">
+                {d.label}
+                {d.meta ? ` · ${d.meta}` : ''}
+              </UiButton>
             </a>
           ))}
         </div>
       ) : null}
       {section.links?.length ? (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '12px 0' }}>
+        <div className="react-toolbar" style={{ margin: 'var(--ui-space-3) 0' }}>
           {section.links.map((l) =>
             l.to.startsWith('/docs') ? (
-              <Link key={l.to + l.label} className="btn btn-sm" to={l.to}>
-                {l.label}
+              <Link key={l.to + l.label} to={l.to}>
+                <UiButton type="button" variant="outline" size="sm">
+                  {l.label}
+                </UiButton>
               </Link>
             ) : (
-              // Cross-boundary (still Vue) route: full-page navigation.
-              <a key={l.to + l.label} className="btn btn-sm" href={l.to}>
-                {l.label}
+              <a key={l.to + l.label} href={l.to}>
+                <UiButton type="button" variant="outline" size="sm">
+                  {l.label}
+                </UiButton>
               </a>
             ),
           )}
         </div>
       ) : null}
       {section.resources?.length ? (
-        <ul style={{ lineHeight: 1.9, paddingLeft: 20 }}>
+        <ul>
           {section.resources.map((r) => (
             <li key={r.href}>
               <a href={r.href} target="_blank" rel="noreferrer">
@@ -188,171 +174,140 @@ export function DocsPage() {
     }),
   })).filter((g) => g.pages.length > 0)
 
+  const clientModeOptions = [
+    { value: 'desktop', label: isZh ? '桌面端' : 'Desktop' },
+    { value: 'cli', label: isZh ? '命令行 CLI' : 'CLI' },
+  ]
+
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(220px, 280px) minmax(0, 1fr)',
-        gap: 26,
-        alignItems: 'start',
-      }}
-      className="docs-layout"
-    >
-      <aside className="glass" style={{ padding: 18, position: 'sticky', top: 84 }}>
-        <button
-          type="button"
-          className="btn btn-sm docs-menu-button"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((v) => !v)}
-          style={{ marginBottom: 12 }}
-        >
-          {menuOpen ? (isZh ? '收起文档目录' : 'Hide menu') : isZh ? '文档目录' : 'Contents'}
-        </button>
-        <div className={menuOpen ? 'docs-directory open' : 'docs-directory'}>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={isZh ? '搜索文档' : 'Search docs'}
-            aria-label={isZh ? '搜索文档' : 'Search docs'}
-            style={{
-              width: '100%',
-              border: '1px solid var(--glass-edge)',
-              borderRadius: 999,
-              padding: '8px 14px',
-              background: 'transparent',
-              marginBottom: 14,
-            }}
-          />
-          <nav aria-label={isZh ? '文档目录' : 'Documentation'}>
-            {groups.map((group) => (
-              <div key={group.key} style={{ marginBottom: 16 }}>
-                <div
-                  style={{
-                    fontSize: 12,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: 'var(--muted)',
-                    fontWeight: 700,
-                    marginBottom: 6,
-                  }}
-                >
-                  {isZh ? group.zh : group.en}
-                </div>
-                {group.pages.map((p) => (
-                  <Link
-                    key={p.id}
-                    to={`/docs/${p.id}`}
-                    aria-current={requested === p.id ? 'page' : undefined}
-                    onClick={() => setMenuOpen(false)}
-                    style={{
-                      display: 'block',
-                      padding: '6px 10px',
-                      borderRadius: 10,
-                      color: requested === p.id ? 'var(--text)' : 'var(--muted)',
-                      background: requested === p.id ? 'var(--accent-soft)' : 'transparent',
-                      fontWeight: requested === p.id ? 650 : 400,
-                      fontSize: 14,
-                    }}
-                  >
-                    {p.title}
-                  </Link>
-                ))}
+    <div className="react-docs-layout">
+      <aside className="react-docs-aside">
+        <UiPanel>
+          <div className="react-stack">
+            <UiButton
+              type="button"
+              variant="outline"
+              size="sm"
+              className="react-docs-menu-toggle"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              {menuOpen ? (isZh ? '收起文档目录' : 'Hide menu') : isZh ? '文档目录' : 'Contents'}
+            </UiButton>
+
+            <div className={menuOpen ? 'react-docs-directory open' : 'react-docs-directory'}>
+              <div style={{ marginBottom: 'var(--ui-space-4)' }}>
+                <UiInput
+                  type="search"
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder={isZh ? '搜索文档' : 'Search docs'}
+                  aria-label={isZh ? '搜索文档' : 'Search docs'}
+                />
               </div>
-            ))}
-            {groups.length === 0 ? (
-              <p style={{ color: 'var(--muted)', fontSize: 14 }}>
-                {isZh ? '试试工具名或协议名。' : 'Try a tool or protocol name.'}{' '}
-                <button type="button" className="chip" onClick={() => setQuery('')}>
-                  {isZh ? '清除搜索' : 'Clear'}
-                </button>
-              </p>
-            ) : null}
-          </nav>
-        </div>
+
+              <nav aria-label={isZh ? '文档目录' : 'Documentation'}>
+                {groups.map((group) => (
+                  <div key={group.key} className="react-docs-nav-group">
+                    <div className="react-docs-nav-heading">
+                      {isZh ? group.zh : group.en}
+                    </div>
+                    {group.pages.map((p) => (
+                      <Link
+                        key={p.id}
+                        to={`/docs/${p.id}`}
+                        className="react-docs-nav-item"
+                        aria-current={requested === p.id ? 'page' : undefined}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {p.title}
+                      </Link>
+                    ))}
+                  </div>
+                ))}
+
+                {groups.length === 0 ? (
+                  <EmptyView
+                    title={isZh ? '试试工具名或协议名。' : 'Try a tool or protocol name.'}
+                    illustration="search"
+                  >
+                    <UiButton variant="outline" size="sm" onClick={() => setQuery('')}>
+                      {isZh ? '清除搜索' : 'Clear'}
+                    </UiButton>
+                  </EmptyView>
+                ) : null}
+              </nav>
+            </div>
+          </div>
+        </UiPanel>
       </aside>
 
-      <article className="glass" style={{ padding: 'clamp(22px, 4vw, 40px)', minWidth: 0 }}>
+      <UiPanel>
         {page ? (
-          <>
-            <div className="page-kicker">
-              {isZh ? '开发文档' : 'Docs'} · {page.category}
-            </div>
-            <h1 style={{ fontSize: 'clamp(26px, 4vw, 36px)', margin: '8px 0 10px' }}>{page.title}</h1>
-            <p style={{ color: 'var(--muted)', lineHeight: 1.7, margin: 0 }}>{page.description}</p>
+          <article className="react-stack">
+            <UiPageHeader
+              eyebrow={`${isZh ? '开发文档' : 'Docs'} · ${page.category}`}
+              title={page.title}
+              description={page.description}
+            />
+
             {!isZh ? (
-              <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 12 }}>
-                Note: Detailed guide content is currently maintained in Chinese; endpoint URLs and
-                code examples above work universally.
-              </p>
+              <UiAlert
+                tone="info"
+                compact
+                title="Note: Detailed guide content is currently maintained in Chinese; endpoint URLs and code examples above work universally."
+              />
             ) : null}
+
             {page.sections.some((s) => s.byClient) ? (
-              <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-                <button
-                  type="button"
-                  className="chip"
-                  aria-pressed={clientMode === 'desktop'}
-                  onClick={() => setClientMode('desktop')}
-                >
-                  {isZh ? '桌面端' : 'Desktop'}
-                </button>
-                <button
-                  type="button"
-                  className="chip"
-                  aria-pressed={clientMode === 'cli'}
-                  onClick={() => setClientMode('cli')}
-                >
-                  {isZh ? '命令行 CLI' : 'CLI'}
-                </button>
+              <div>
+                <UiSegmentedControl
+                  size="sm"
+                  label={isZh ? '客户端类型' : 'Client mode'}
+                  options={clientModeOptions}
+                  value={clientMode}
+                  onValueChange={(val) => setClientMode(val as 'desktop' | 'cli')}
+                />
               </div>
             ) : null}
-            {page.sections.map((section) => (
-              <Section key={section.id} section={section} clientMode={clientMode} />
-            ))}
-            <footer
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 12,
-                flexWrap: 'wrap',
-                marginTop: 40,
-              }}
-            >
+
+            <div>
+              {page.sections.map((section) => (
+                <Section key={section.id} section={section} clientMode={clientMode} />
+              ))}
+            </div>
+
+            <footer className="react-docs-pager">
               {previous ? (
-                <Link className="btn btn-sm" to={`/docs/${previous.id}`}>
-                  ← {previous.title}
+                <Link to={`/docs/${previous.id}`}>
+                  <UiButton variant="outline" size="sm">
+                    ← {previous.title}
+                  </UiButton>
                 </Link>
               ) : (
                 <span />
               )}
               {next ? (
-                <Link className="btn btn-sm" to={`/docs/${next.id}`}>
-                  {next.title} →
+                <Link to={`/docs/${next.id}`}>
+                  <UiButton variant="outline" size="sm">
+                    {next.title} →
+                  </UiButton>
                 </Link>
               ) : null}
             </footer>
-          </>
+          </article>
         ) : (
-          <div className="state-view">
-            <h2>{isZh ? '文档不存在' : 'Document not found'}</h2>
-            <p>{requested}</p>
-            <Link className="btn" to="/docs">
-              {isZh ? '文档目录' : 'Contents'}
+          <EmptyView
+            title={isZh ? '文档不存在' : 'Document not found'}
+            description={requested}
+            illustration="search"
+          >
+            <Link to="/docs">
+              <UiButton variant="outline">{isZh ? '文档目录' : 'Contents'}</UiButton>
             </Link>
-          </div>
+          </EmptyView>
         )}
-      </article>
-      <style>{`
-        @media (max-width: 820px) {
-          .docs-layout { grid-template-columns: minmax(0, 1fr) !important; }
-          .docs-layout aside { position: static !important; }
-          .docs-directory { display: none; }
-          .docs-directory.open { display: block; }
-        }
-        @media (min-width: 821px) {
-          .docs-menu-button { display: none; }
-        }
-      `}</style>
+      </UiPanel>
     </div>
   )
 }

@@ -23,6 +23,7 @@ export function cleanApiKeyInput(raw: string): string {
     .trim()
     .replace(/^["'`]+|["'`]+$/g, '')
     .replace(/^Bearer\s+/i, '')
+    .replace(/^["'`]+|["'`]+$/g, '')
     .trim()
 }
 
