@@ -6,12 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f4efe4" />
-    <!-- Injection points (parity with Vue frontend/index.html, plan §3.3):
-         - <title> / branding: Go FrontendServer rewrites from public settings.
-         - window.__APP_CONFIG__: public settings injected by the backend
-           (site_name/site_logo/login_agreement_documents/...). Absent in
-           local preview; the app then falls back to GET /settings/public.
-         - __CSP_NONCE_VALUE__: replaced by the backend with the CSP nonce. -->
     <title>Sub2API - AI API Gateway</title>
     <script nonce="__CSP_NONCE_VALUE__">
       (() => {

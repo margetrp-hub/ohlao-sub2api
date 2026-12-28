@@ -1067,15 +1067,42 @@ func buildSimpleNoscript(heading, desc string, links []seoLink) string {
 	return sb.String()
 }
 
+// findHTMLTagOutsideComments returns the byte offset of the first occurrence of
+// tag in html that is not inside an HTML comment (<!-- ... -->), or -1 if none.
+func findHTMLTagOutsideComments(html, tag []byte) int {
+	if len(tag) == 0 {
+		return -1
+	}
+	commentOpen := []byte("<!--")
+	commentClose := []byte("-->")
+	for pos := 0; pos < len(html); {
+		tagIdx := bytes.Index(html[pos:], tag)
+		if tagIdx == -1 {
+			return -1
+		}
+		commentIdx := bytes.Index(html[pos:], commentOpen)
+		if commentIdx == -1 || tagIdx < commentIdx {
+			return pos + tagIdx
+		}
+		closeStart := pos + commentIdx + len(commentOpen)
+		closeIdx := bytes.Index(html[closeStart:], commentClose)
+		if closeIdx == -1 {
+			return -1
+		}
+		pos = closeStart + closeIdx + len(commentClose)
+	}
+	return -1
+}
+
 // injectRouteSEO injects per-route title, meta description, canonical, OpenGraph, Twitter card,
 // JSON-LD structured data, and crawler-readable <noscript> summary into HTML.
 func injectRouteSEO(html []byte, req *http.Request, settingsJSON []byte, isSubsite bool) ([]byte, string) {
 	meta := resolveRouteSEOMeta(req, settingsJSON, isSubsite)
 	result := html
 
-	// Replace <title>...</title> with the route-specific title.
+	// Replace <title>...</title> with the route-specific title (ignoring any tags in HTML comments).
 	if meta.Title != "" {
-		if titleStart := bytes.Index(result, []byte("<title>")); titleStart != -1 {
+		if titleStart := findHTMLTagOutsideComments(result, []byte("<title>")); titleStart != -1 {
 			if titleEnd := bytes.Index(result[titleStart:], []byte("</title>")); titleEnd > 0 {
 				var buf bytes.Buffer
 				buf.Grow(len(result) + len(meta.Title))
@@ -1159,7 +1186,7 @@ func injectRouteSEO(html []byte, req *http.Request, settingsJSON []byte, isSubsi
 
 	if headTags.Len() > 0 {
 		headClose := []byte("</head>")
-		if idx := bytes.Index(result, headClose); idx != -1 {
+		if idx := findHTMLTagOutsideComments(result, headClose); idx != -1 {
 			var buf bytes.Buffer
 			buf.Grow(len(result) + headTags.Len())
 			_, _ = buf.Write(result[:idx])
@@ -1170,9 +1197,17 @@ func injectRouteSEO(html []byte, req *http.Request, settingsJSON []byte, isSubsi
 	}
 
 	if meta.NoscriptHTML != "" {
-		appRoot := []byte(`<div id="app"></div>`)
-		if idx := bytes.Index(result, appRoot); idx != -1 {
-			insertAt := idx + len(appRoot)
+		var rootMarker []byte
+		idx := -1
+		for _, candidate := range [][]byte{[]byte(`<div id="app"></div>`), []byte(`<div id="root"></div>`)} {
+			if found := findHTMLTagOutsideComments(result, candidate); found != -1 {
+				rootMarker = candidate
+				idx = found
+				break
+			}
+		}
+		if idx != -1 {
+			insertAt := idx + len(rootMarker)
 			var buf bytes.Buffer
 			buf.Grow(len(result) + len(meta.NoscriptHTML))
 			_, _ = buf.Write(result[:insertAt])

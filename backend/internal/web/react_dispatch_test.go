@@ -3,9 +3,12 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -126,4 +129,68 @@ func TestFrontendServer_GracefulVueFallbackWithoutReactBundle(t *testing.T) {
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/model-plaza", nil))
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Contains(t, w.Body.String(), `<div id="app">VUE_ONLY</div>`)
+}
+
+func TestFrontendServer_ReactIndexHTMLCommentsDoNotSwallowBody(t *testing.T) {
+	adversarialReactHTML := []byte(`<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Injection notes: <title> and </head> mentioned inside comment must never corrupt markup -->
+    <title>Sub2API - AI API Gateway</title>
+    <script type="module" crossorigin src="/react/assets/index-test.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>`)
+
+	realIndexHTML, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend-react", "index.html"))
+	require.NoError(t, err)
+
+	for _, tc := range []struct {
+		name string
+		html []byte
+	}{
+		{name: "adversarial-comment-with-title-tag", html: adversarialReactHTML},
+		{name: "real-frontend-react-index-html", html: realIndexHTML},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mockFS := fstest.MapFS{
+				"index.html":       {Data: []byte(`<!doctype html><html><head><title>Vue</title></head><body><div id="app"></div></body></html>`)},
+				"react/index.html": {Data: tc.html},
+			}
+			provider := &stubPublicSettingsProvider{
+				payload: map[string]any{
+					"site_name":             "OHLAO AI",
+					"site_logo":             "https://ohlaoai.com/ohlaoo-assets/site-logo.png",
+					"frontend_react_routes": []string{"/docs"},
+				},
+			}
+			srv, srvErr := newFrontendServerFromFS(mockFS, provider)
+			require.NoError(t, srvErr)
+			srv.overrideDir = ""
+			srv.SetReactRoutesProvider(func(ctx context.Context) []string {
+				return []string{"/docs"}
+			})
+
+			router := gin.New()
+			router.Use(srv.Middleware())
+
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/docs", nil)
+			req.Host = "ohlaoai.com"
+			router.ServeHTTP(w, req)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			body := w.Body.Bytes()
+			require.Equal(t, bytes.Count(body, []byte("<!--")), bytes.Count(body, []byte("-->")), "HTML comments must stay balanced")
+			require.Contains(t, string(body), `<div id="root"></div>`)
+			require.Contains(t, string(body), `<title>开发文档与接入指南 - OHLAO AI</title>`)
+			require.Contains(t, string(body), `window.__APP_CONFIG__=`)
+			require.Contains(t, string(body), `<noscript>`)
+			require.NotEqual(t, -1, findHTMLTagOutsideComments(body, []byte(`<div id="root"></div>`)), "#root must never be swallowed inside an HTML comment")
+			require.NotEqual(t, -1, findHTMLTagOutsideComments(body, []byte(`<title>开发文档与接入指南 - OHLAO AI</title>`)))
+		})
+	}
 }

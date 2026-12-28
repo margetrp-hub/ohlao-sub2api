@@ -456,9 +456,17 @@ func injectSettingsIntoHTML(baseHTML, settingsJSON []byte) []byte {
 	// The placeholder will be replaced with actual nonce at request time
 	script := []byte(`<script nonce="` + NonceHTMLPlaceholder + `">window.__APP_CONFIG__=` + string(settingsJSON) + `;</script>`)
 
-	// Inject before </head>
+	// Inject before </head> (ignoring any tag literals inside HTML comments)
 	headClose := []byte("</head>")
-	result := bytes.Replace(baseHTML, headClose, append(script, headClose...), 1)
+	result := baseHTML
+	if idx := findHTMLTagOutsideComments(baseHTML, headClose); idx != -1 {
+		var buf bytes.Buffer
+		buf.Grow(len(baseHTML) + len(script))
+		_, _ = buf.Write(baseHTML[:idx])
+		_, _ = buf.Write(script)
+		_, _ = buf.Write(baseHTML[idx:])
+		result = buf.Bytes()
+	}
 
 	// Apply custom branding before the browser paints the static defaults.
 	result = injectSiteTitle(result, settingsJSON)
@@ -481,7 +489,7 @@ func injectSiteFavicon(html, settingsJSON []byte) []byte {
 		return html
 	}
 
-	linkStart := bytes.Index(html, []byte(`<link rel="icon"`))
+	linkStart := findHTMLTagOutsideComments(html, []byte(`<link rel="icon"`))
 	if linkStart == -1 {
 		return html
 	}
@@ -528,12 +536,16 @@ func injectSiteTitle(html, settingsJSON []byte) []byte {
 		return html
 	}
 
-	// Find and replace the existing <title>...</title>
-	titleStart := bytes.Index(html, []byte("<title>"))
-	titleEnd := bytes.Index(html, []byte("</title>"))
-	if titleStart == -1 || titleEnd == -1 || titleEnd <= titleStart {
+	// Find and replace the existing <title>...</title> outside HTML comments
+	titleStart := findHTMLTagOutsideComments(html, []byte("<title>"))
+	if titleStart == -1 {
 		return html
 	}
+	titleEndOffset := bytes.Index(html[titleStart:], []byte("</title>"))
+	if titleEndOffset <= 0 {
+		return html
+	}
+	titleEnd := titleStart + titleEndOffset
 
 	newTitle := []byte("<title>" + htmlpkg.EscapeString(cfg.SiteName) + " - AI API Gateway</title>")
 	var buf bytes.Buffer
