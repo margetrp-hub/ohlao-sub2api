@@ -1,70 +1,68 @@
-# ohlao-sub2api 前端 React 19 渐进替换方案
+# ohlao-sub2api 前端 React 19 渐进迁移方案与 `@ai-design-system/react` 缺口评估
 
-> 状态：方案稿（draft），未实施。本文只新增方案文件，不改现有 Vue 代码、不改线上文案、不部署。
-> 基线：`margetrp-hub/ohlao-sub2api` main @ `92e51a580a34e195737cb877d26ce317674a7133`（2026-12-26，Craft UI v1.44.1 / 上游 v0.2.32 线）。
-> 定版约束（用户）：另起目录渐进替换 Vue 3；薄封装上游 API；严禁直接改线上文案；统一 CI 发布；生产由用户自己部署，有真实客户在用。
-
----
-
-## 0. 结论先行
-
-1. **不重写、不原地改**：新建顶层 `frontend-react/`，与现有 `frontend/`（Vue 3.5）长期并存。Vue 继续承接全部线上流量，直到某条路由在 React 侧验收通过才逐条切换；任何时刻可按路由回滚到 Vue。
-2. **切换单位是「路由」，不是「应用」**：后端 Go 服务按路径决定吐 Vue 的 `index.html` 还是 React 的 `index.html`（见 §5）。两套 SPA 共用同一域名、同一 `/api/v1`、同一套 localStorage 登录态，客户无感、无需重新登录。
-3. **API 只经一层薄封装**：React 侧禁止页面组件直接 `fetch/axios` 拼 URL；全部经 `src/api/` 的 transport + domain 两层（见 §4）。上游 Wei-Shaw/sub2api 改字段/改路径时，只改适配层一处，并由契约测试兜底。
-4. **文案零改动原则**：React 页面复用现有 i18n 词条（zh/en）与现有线上文案原文，迁移 PR 只搬运不润色；文案变更走独立 PR、独立审批，与迁移解耦。
-5. **发布走现有统一 CI**：不另建发布通道。React 构建产物与 Vue 产物一起进同一个 Go 二进制 / 同一个 Docker 镜像 / 同一个 `v*` tag release（见 §6），用户照旧自己部署。
+> 状态：方案修订稿（Draft PR `#1`），未合并、未改动现有 Vue 生产代码、未改线上文案、未部署。
+> 基线：`margetrp-hub/ohlao-sub2api` `main` @ `v0.2.33-OL.1.0`（`acd371699f` / CI 补丁 `e015a01550`，2026-12-28，已同步上游 `Wei-Shaw/sub2api v0.2.33` 与 OHLao Craft UI `v1.44.3`）；设计系统基线：`design-assets` `v1.44.3`（`9b611c3`）。
+> 关联草稿：Draft PR `#1`（`docs/react-migration-plan`，本方案）、Draft PR `#2`（`react19-frontend-plan`，批次 0–1 脚手架与公开只读页草案，需先对齐 `@ai-design-system/react` 真包）。
+> 定版约束（用户）：先补 `@ai-design-system/react`；另起目录渐进迁移；薄封装上游 API；严禁顺手改线上文案；统一 CI 发布；生产由用户确认后蓝绿部署。
 
 ---
 
-## 1. 现状盘点（实查，2026-12-28）
+## 0. 结论先行（2026-12-28 修订要点）
+
+1. **终态策略升级为「C 端 React 19 + Admin Vue 3 长期共存（双平面路由分发）」**：
+   - 实查 `frontend/src` 体量达 **439 个 `.vue`（169,767 LOC）+ 845 个 `.ts`（146,175 LOC）= 315,942 LOC**。其中 Admin 侧（`views/admin`、`components/admin`、1 万+行 `SettingsView` 及 `AccountsView`/`GroupsView`/`UsageView`/`OpsDashboard`）与上游 `Wei-Shaw/sub2api` 演进强耦合（本次 `v0.2.33` 同步的 10 个前端冲突文件中有 **8 个集中在 Admin 侧**）。
+   - **主计划（Phase A）聚焦 C 端全量迁移**：公开页、门户首页、用户工作台、Auth、支付与分站用户面迁至 `frontend-react/`（React 19 + `@ai-design-system/react`），承接 99% 外部客户流量、SEO、品牌体验与 OHLao 差异化自研能力，彻底脱离上游 Vue 冲突面。
+   - **Admin 侧（`/admin/*`、`/subsite-admin/*`、`/setup`）默认长期保留 `frontend/`（Vue 3.5）**：继续低成本吃上游每个版本的新功能与修复红利，只做必要的 Craft UI 令牌同步；是否迁移 Admin 降级为 **Phase B 可选远期项**，不再作为主计划完成条件或删除 `frontend/` 的前提。
+2. **设计系统路线重大更正：直接采用 `@ai-design-system/react@1.44.3`，严禁手写自建或 stub 替代**：
+   - 实查 `design-assets@1.44.3`：`@ai-design-system/react` **已原生存在**，含 **290 个导出 `Ui*` 组件**（相对 Vue 292 个非 Studio 组件覆盖率 **97.3%**），共享同一套 `--ui-*` 令牌、CSS 分层切片（`primitives.css`/`domain.css`/`micro.css`/`languages/*.css`）与 L2 子路径（`./primitives`、`./domain`、`./charts`、`./kinetic`、`./ai`、`./effects`），声明支持 `react ^18.3.0 || ^19.0.0`，且自带 `npm run pack:react` / `npm run pack:all` 打包流程。
+   - 实查 `ohlao-sub2api/frontend/src` 当前实际引用的 **31 个 `@ai-design-system/*` 符号** 中，**29/31 在 React 包已就绪**；但代码级深度核验发现 **5 项 P0 级缺口与交互漂移**（见 **§3.4**）。
+   - **硬门禁（Batch -1）**：**先在 `design-assets` 补齐 §3.4 的 P0 缺口并打包真 `@ai-design-system/react` tgz**，再改造 Draft PR `#2` 接入真包（移除其临时 `make-local-vendor-stubs.mjs` 与裸色值样式），随后推进后端分发开关与灰度批次。
+3. **切换单位仍是「路由」，共享登录态与单一事实源**：后端 Go `FrontendServer` 按路径切换表分发 Vue 或 React `index.html`；同域名、同 `/api/v1`、同 localStorage 登录/语言/外观键，跨界跳转无感不掉登录。
+4. **API 只经三层薄封装 + 文案零改动 + 统一 CI/Release**：所有页面禁止直连 `fetch/axios`；沿用 `frontend/src/i18n/locales/{zh,en}` 单一词条源；构建产物统一并入单 Go 二进制 / Docker 镜像 / `v*` Release。
+
+---
+
+## 1. 现状盘点（实查，2026-12-28 `v0.2.33-OL.1.0`）
 
 ### 1.1 仓库与前端结构
 
 | 项 | 现状 |
 |---|---|
-| 仓库 | `margetrp-hub/ohlao-sub2api`，Wei-Shaw/sub2api maintained fork |
-| 后端 | Go（CI 校验 `go1.27.5`，`backend/go.mod`），Gin，前端产物 `//go:embed all:dist` 嵌入单二进制（`backend/internal/web/embed_on.go`，build tag `embed`） |
-| 前端 | `frontend/`：Vue `^3.5.43` + vue-router `^4.2.5` + Pinia `^2.1.7` + vue-i18n `^11.4.25` + Vite `^5.0.10` + Tailwind `^3.4.0` + axios `^1.23.0`，pnpm 9 / Node 24 |
-| 设计系统 | `@ai-design-system/{ui,styles,tokens,effects}` 以 `file:./vendor/*.tgz`（1.44.1）vendored 进 `frontend/vendor/`，pnpm overrides 锁定 |
-| 构建产物 | `frontend/vite.config.ts` 的 `build.outDir = ../backend/internal/web/dist`，`emptyOutDir: true`；另有 `apps/studio`、`apps/haolema` 两个独立嵌入式 SPA 构建后拷入 `dist/studio`、`dist/game` |
-| 入口 | `frontend/src/main.ts`（Pinia → 注入配置 `initFromInjectedConfig()` → i18n → router → mount）；另有 `public-entry.ts`、`auth-style.css` / `shared-style.css` 分包样式 |
-| 静态服务 | Go `FrontendServer.Middleware()`：跳过 API 路由、SEO（robots/sitemap）、`data/public` 本地 override、`/assets/*` 缺失返回 404+no-store、其余路径回退 `index.html` 并注入公开设置（site_name/logo 等）+ CSP nonce 占位 `__CSP_NONCE_VALUE__` |
+| 仓库与线上基线 | `margetrp-hub/ohlao-sub2api` `v0.2.33-OL.1.0`（已同步上游 `Wei-Shaw/sub2api v0.2.33`，`sjc01` 线上已稳跑） |
+| 后端 | Go 1.27.5、Gin、Ent、Google Wire（25 处 OHLao 运行期注入已收归原生 Provider 并受单测守护）；前端产物通过 `//go:embed all:dist` 嵌入单二进制（`backend/internal/web/embed_on.go`，build tag `embed`） |
+| 现有 Vue 前端 | `frontend/`：Vue `3.5.43` + vue-router `4.6.4` + Pinia `2.1.7` + vue-i18n `11.4.25` + Vite `5.4.21` + Tailwind `3.4.19` + axios `1.23.0` + `reka-ui 2.11.0`，pnpm 10 / Node 24 |
+| 代码规模 | `frontend/src` 共 **439 `.vue`（169,767 LOC）+ 845 `.ts`（146,175 LOC）= 315,942 LOC**；其中非 Admin Vue 文件 **325 个**（含 `ui/pearl/` **121 个文件**） |
+| 设计系统 | `frontend/vendor/` 已 vendored 5 个 `v1.44.3` 包（`tokens`、`styles`、`effects`、`stream`、`ui`）；`design-assets@1.44.3` 侧已同步维护第 6 个包 `@ai-design-system/react@1.44.3`（尚未 vendored 进本仓） |
+| 构建产物 | `frontend/vite.config.ts` 输出 `../backend/internal/web/dist`（`emptyOutDir: true`）；独立嵌入式应用 `apps/studio`、`apps/haolema` 构建后落入 `dist/studio`、`dist/game` |
+| 静态服务与注入 | Go `FrontendServer.Middleware()` 跳过 API/网关/SEO/`data/public` 本地覆写；`/assets/*` 缺失返回 404+no-store；其余路径回退 `index.html` 并按主站/分站上下文注入 `window.__APP_CONFIG__`（含 `site_name`/`logo`/`is_subsite`）与 CSP nonce 占位 `__CSP_NONCE_VALUE__` |
 
-`frontend/src/` 目录：`api/`、`components/`（account/admin/auth/channels/charts/common/connection/icons/keys/layout/modelPlaza/payment/subsite/theme/tickets/user + 验证码组件）、`composables/`、`constants/`、`features/`（channel-monitor-v2、prompt-audit）、`i18n/`（locales: zh、en）、`router/`、`stores/`、`styles/`、`theme/`、`types/`、`ui/`（pearl、public）、`utils/`、`views/`。
+### 1.2 路由 / 页面清单与双平面切分
 
-### 1.2 路由 / 页面清单
+`frontend/src/router/index.ts` 共约 **97 条 path 记录**（全懒加载），按双平面划分如下：
 
-`frontend/src/router/index.ts` 共约 **97 条 path 记录**（含 alias/redirect/守卫跳转），全部懒加载。分组如下：
+- **Phase A — React 19 承接平面（C 端与公开面）**：
+  - **公开只读**：`/`（alias `/home`）、`/docs`、`/docs/:slug`、`/image`、`/video`、`/key-usage`、`/legal/:documentId`、`/model-plaza`（alias `/catalog`；`/models` 重定向 `/catalog`）
+  - **Auth**：`/login`、`/register`、`/email-verify`、`/forgot-password`、`/reset-password`、`/auth/callback`、`/auth/linuxdo/callback`、`/auth/wechat/callback`、`/auth/wechat/payment/callback`、`/auth/dingtalk/callback`、`/auth/dingtalk/email-completion`、`/auth/oidc/callback`、`/oauth/mcp/authorize`
+  - **用户工作台**：`/dashboard`、`/keys`、`/keys/connect`、`/batch-image`、`/usage`、`/redeem`、`/affiliate`、`/affiliate/rebates`、`/studio`、`/activities`、`/activities/checkin`、`/activities/game`、`/subsite-apply`、`/tickets`、`/ip-whitelist`、`/team`、`/available-channels`、`/settings/mcp`、`/profile`、`/subscriptions`、`/orders`、`/custom/:id`、`/monitor`、`/monitor/cards`
+  - **支付**：`/purchase`、`/payment/qrcode`、`/payment/result`、`/payment/stripe`、`/payment/airwallex`、`/payment/stripe-popup`
+  - **兜底**：`/:pathMatch(.*)*` → NotFound
+- **Phase B（默认长期保留 Vue 3 平面）**：
+  - **Admin**：`/admin/*` 全部 25+ 视图（含 `dashboard`/`ops`/`accounts`/`groups`/`channels`/`users`/`usage`/`settings`/`subsites`/`orders`/`risk-control`/`prompt-audit`/`plugins` 等）、`/subsite-admin/*`、`/setup`
 
-- **Setup**：`/setup`
-- **公开**：`/`（alias `/home`）、`/docs`、`/docs/:slug`、`/image`、`/video`、`/key-usage`、`/legal/:documentId`、`/model-plaza`（alias `/catalog`；`/models` 重定向到 `/catalog`，因 `/models` 属 API 网关）
-- **Auth**：`/login`、`/register`、`/email-verify`、`/forgot-password`、`/reset-password`、`/auth/callback`、`/auth/linuxdo/callback`、`/auth/wechat/callback`、`/auth/wechat/payment/callback`、`/auth/dingtalk/callback`、`/auth/dingtalk/email-completion`、`/auth/oidc/callback`
-- **用户**：`/dashboard`、`/keys`、`/keys/connect`、`/batch-image`、`/usage`、`/redeem`、`/affiliate`、`/affiliate/rebates`、`/studio`、`/activities`、`/activities/checkin`、`/activities/game`、`/subsite-apply`、`/subsite-admin/*`（overview/site/channels/users/finance/support）、`/tickets`、`/ip-whitelist`、`/team`、`/available-channels`、`/settings/mcp`、`/oauth/mcp/authorize`、`/profile`、`/subscriptions`、`/purchase`、`/orders`、`/payment/qrcode`、`/payment/result`、`/payment/stripe`、`/payment/airwallex`、`/payment/stripe-popup`、`/custom/:id`，及渠道状态 `/monitor`、`/monitor/cards` 等
-- **Admin**：`/admin`、`/admin/dashboard`、`/admin/ops`、`/admin/audit-logs`、`/admin/users`、`/admin/groups`、`/admin/channels`、`/admin/channels/pricing`、`/admin/channels/monitor`、`/admin/subscriptions`、`/admin/accounts`、`/admin/account-health`、`/admin/plugins`、`/admin/announcements`、`/admin/proxies`、`/admin/redeem`、`/admin/promo-codes`、`/admin/settings`、`/admin/risk-control`、`/admin/prompt-audit`、`/admin/usage`、`/admin/affiliates`（+invites/rebates/transfers）、`/admin/subsites`、`/admin/tickets`、`/admin/teams`、`/admin/orders`（+dashboard/plans）
-- **兜底**：`/:pathMatch(.*)*` → NotFound
-
-路由守卫承担的横切逻辑（迁移时必须等价复刻，不能丢）：登录/管理员权限、setup 未完成重定向（`setupRedirect.ts`）、simple mode 隐藏路由、feature flags / 受限路由规则（`utils/featureFlags`，含 channel-monitor v1/v2 模式）、batch-image 与 subsite workspace 访问检查、admin compliance、页面标题（`title.ts` / `titleKey`）、导航 loading 与 link-intent 预取。
-
-视图文件规模：`views/admin/` 约 21 个 View + affiliates/ops/orders/settings 子目录；`views/user/` 约 30 个 View；`views/auth/` 约 13 个 View；另有 Home/KeyUsage/ModelPlaza/NotFound 及 `ui/public/` 公开页。
+路由守卫必须等价复刻的横切规则：登录/管理员权限、分站域名白标门控（分站屏蔽主站 `/image`/`/video`、活动与主站遥测，遵循 `is_subsite` 与开关）、`setupRedirect`、`simple mode`、`featureFlags`（含 `channel-monitor` v1/v2）、`batch-image` / `subsite` 权限、`admin compliance`、页面标题（`title.ts` / `titleKey`）与 `preloadError` 自恢复。
 
 ### 1.3 API 调用方式（现状即薄封装雏形）
 
-- 统一客户端 `frontend/src/api/client.ts`：单个 axios 实例，`baseURL = getAPIBaseURL()`（`api/url.ts`，默认 `/api/v1`，可由 `VITE_API_BASE_URL` 覆盖），`withCredentials: true`，30s 超时。
-- 请求拦截：localStorage `auth_token` → `Authorization: Bearer`；`Accept-Language` = 当前 locale；GET 自动带 `timezone` 参数；admin/user UI 请求打标记头（`adminUIRequest.ts`）。
-- 响应拦截：解包 `{code, message, data}` 信封（`code===0` 取 `data`）；错误归一化为 `{status, code, message, reason, metadata, response:{...detail}}`；401 且有 `refresh_token` 时走 `tokenRefresh.ts` 刷新并重试一次（auth 端点除外、会话变更保护）；特殊码：ops 监控禁用 404、admin compliance 423、Retry-After 解析、取消请求透传。
-- 领域模块：`api/` 下约 35 个文件（auth/keys/usage/user/payment/subscriptions/groups/channels/redeem/totp/passkey/announcements/tickets/teams/mcp/lottery/points/membership/modelPlaza/batchImage/channelMonitor(V2)/affiliateRecords/personalKeys/subsite*/setup/codex/publicTelemetry…）+ `api/admin/` 约 43 个文件（accounts/users/groups/channels/ops/settings/payment/usage/riskControl/backup/plugins/…）+ `api/user/` 子目录；`api/index.ts` 统一导出。
-- 状态：Pinia stores（auth/app/adminSettings/adminCompliance/announcements/payment/subscriptions/userDashboard/onboarding）；auth store 持久化键：`auth_token`、`auth_user`、`refresh_token`、`token_expires_at`、`pending_auth_session`（及 studio session 键），含自动刷新/轮询。
-- 类型：`src/types/`（index/payment/openaiReferrals/global.d.ts）。
-
-**关键判断**：现有 API 层已经是「单客户端 + 领域模块」的薄封装形态，React 侧应**平移这套契约**（信封、错误形状、刷新语义、存储键名），而不是重新设计一套。页面组件在 Vue 侧基本不直连 axios，迁移时保持这一纪律即可把上游变更面压到最小。
+- 单一 HTTP 出口 `frontend/src/api/client.ts`：`baseURL = getAPIBaseURL()`（默认 `/api/v1`，可由 `VITE_API_BASE_URL` 覆盖），`withCredentials: true`，30s 超时。
+- 请求拦截：`auth_token` Bearer、`Accept-Language`、GET `timezone`、admin/user UI 标记头（`adminUIRequest.ts`）。
+- 响应拦截：解包 `{code, message, data}` 信封；错误归一化 `{status, code, message, reason, metadata, response:{data:{detail}}}`；401 单飞刷新（`tokenRefresh.ts`，同文档共享 Promise + 跨标签保护 + 会话变更保护 + auth/quota 端点不刷新）；特殊码（ops 禁用 404、admin compliance 423、Retry-After、取消透传）。
+- 持久化键（双 SPA 共享前提，**必须原样保持**）：`auth_token`、`auth_user`、`refresh_token`、`token_expires_at`、`pending_auth_session`、`sub2api_locale` 及 Pearl 外观存储键（`pearl_*`）。
 
 ### 1.4 构建与 CI（现状）
 
-- `frontend/package.json` scripts：`build = pnpm run check:i18n && vue-tsc -b && vite build`；`lint:check`、`typecheck`、`test:run`（vitest）。
-- 根 `Makefile`：`build-frontend`、`test-frontend`（lint + typecheck + `test-frontend-critical` 一组约 30 个关键 vitest，含 i18n 完整性、api client、tokenRefresh、keys、payment、channel status、settings 等）。
-- `.github/workflows/backend-ci.yml`（push/PR）：shell 部署脚本检查、Go unit+integration、**frontend job**（pnpm 9 / Node 24，`pnpm install --frozen-lockfile` → `make test-frontend`）、golangci-lint、release-helpers。
-- `.github/workflows/release.yml`（`v*` tag / 手动 dispatch，支持 simple/dry-run）：prepare（解析 tag/版本/矩阵）→ **build-frontend**（构建 Vue + studio/haolema，上传 `frontend-dist` artifact）→ build-binaries（矩阵交叉编译，embed dist）→ 镜像/Release 发布。另有 `security-scan.yml`、`sensitive-check.yml`、`upstream-watch.yml`。
-- `Dockerfile` 多阶段：node:24-alpine 构建 frontend（pnpm 9，frozen lockfile；注意 `docs/legal/*.md?raw` 被 LegalDocumentView 构建期 import，镜像里需拷 `docs/legal/`）+ studio/haolema → golang:1.27.5-alpine 交叉编译 embed → alpine 运行镜像。
+- `frontend/package.json`：`build = pnpm run check:i18n && vue-tsc -b && vite build`；`lint:check`、`typecheck`、`test:run`。
+- `.github/workflows/backend-ci.yml`：Go unit/integration、`frontend` job（`make test-frontend`）、`golangci-lint`、`shell`、`release-helpers`。
+- `.github/workflows/release.yml`：`prepare` → `build-frontend`（Vue + studio/haolema，上传 `frontend-dist`）→ `build-binaries`（embed dist）→ Docker/Release。另有 `security-scan.yml`、`sensitive-check.yml`。
 
 ---
 
@@ -72,71 +70,123 @@
 
 **目标**
 
-- React 19 新前端可独立开发、独立构建、按路由灰度接管，最终全量替换 Vue 后删除 `frontend/`。
-- 上游同步成本不升反降：上游改 API 时只动适配层；上游改 Vue 页面时不再需要把 UI 改动手工合并进 fork（React 页面是 fork 自有资产）。
-- 客户体验连续：同域名、同登录态、同文案、同视觉语言（OHLao Craft UI / AI-Design-System token）。
+- 先补齐 `@ai-design-system/react` 的 P0 缺口，使 React 19 C 端开箱获得与 Vue 侧 100% 同源的 Craft UI `v1.44.3+` 视觉语言（4 套主力样式 `paper`/`liquid`/`frost-gold`/`ink`、连续 `0–100%` 液态玻璃、暗色黑曜石棱边流光、C2 琉璃薄釉徽章、零位移数字滚动）。
+- `frontend-react/` 独立开发、独立构建、按路由灰度接管 C 端全量路由；任何时刻可按路由秒级回滚至 Vue。
+- 上游同步成本显著降低：Admin 继续吃上游 Vue 改动红利，C 端彻底脱离上游 Vue 页面冲突，仅通过 API 契约测试跟踪接口变化。
 
-**非目标（本方案不做）**
+**非目标**
 
-- 不改后端 API 契约、不改 Go 路由语义（§5 的静态分发开关是唯一后端改动，且默认关、行为等价）。
-- 不改线上文案、不借迁移做信息架构重排/功能增删。
-- 不引入 SSR/Next.js：现有形态是 Go embed 的纯 SPA + 注入配置，React 侧保持纯 SPA（Vite），避免新增运行时与部署面。
-- 不动 `apps/studio`、`apps/haolema` 两个已独立的嵌入式应用。
+- 不改后端业务 API 契约（§5 的静态路由分发开关是唯一后端改动，且默认空 = 全 Vue 等价）。
+- 不借迁移改线上文案、不引入 SSR/Next.js、不动 `apps/studio` 与 `apps/haolema`。
+- 不强制重写 Admin 后台（避免在低外部流量、高上游变动区制造双倍维护债）。
 
 ---
 
-## 3. 另起目录方案：`frontend-react/`
+## 3. 另起目录方案：`frontend-react/` 与 `@ai-design-system/react`
 
 ### 3.1 目录布局
 
-```
+```text
 frontend-react/
-  package.json            # 独立依赖与 lockfile，与 frontend/ 互不影响
+  package.json              # 独立依赖与 lockfile；直接引用 vendored @ai-design-system/react 等 5 包
   pnpm-lock.yaml
-  vite.config.ts          # outDir 见 §5.2；base 与资产路径与 Vue 侧隔离
+  vite.config.ts            # outDir = ../backend/internal/web/dist/react，emptyOutDir: true（隔离目录不碰 Vue 产物）
   tsconfig.json
-  index.html              # 与 Vue 同等支持后端注入（公开设置 / CSP nonce / branding）
-  public/
+  index.html                # 与 Vue 同等支持后端注入（window.__APP_CONFIG__ / 品牌 / CSP nonce / 主题预置）
+  vendor/                   # 或与 frontend/vendor 共用同版本 tgz（CI 校验 5 个共用包版本完全一致）
+  scripts/
+    sync-i18n.mjs           # 从 ../frontend/src/i18n/locales 只读同步 + sha256 --check
+    check-boundaries.mjs    # 禁止 features/components/app 绕过 api/domains 或硬编码 /api/
   src/
-    main.tsx              # 挂载、注入配置读取、i18n、router（对应 Vue main.ts 顺序）
-    app/                  # App shell、layout、路由表、守卫（等价复刻 §1.2 横切逻辑）
+    main.tsx                # 注入配置 → 外观初始化 → i18n → QueryClient → router → mount
+    app/                    # Pearl React 壳（基于 UiAppShell/UiSidebarNav/UiTopbar/UiBottomNav/UiCommand/UiToastProvider）、路由与守卫
     api/
-      transport.ts        # 唯一 HTTP 出口：信封解包、错误归一化、401 刷新、标记头、timezone/locale
-      url.ts              # 平移 api/url.ts 语义（/api/v1 默认、VITE_API_BASE_URL）
-      tokenRefresh.ts     # 平移刷新语义与存储键
-      domains/            # 按领域拆：auth.ts keys.ts usage.ts payment.ts admin/*.ts …
-      contracts/          # 上游 DTO 类型 + zod（或手写）运行时校验 + 适配映射（见 §4）
-    stores/               # zustand（或等价轻量 store）：auth/app/settings…
-    i18n/                 # 复用现有 zh/en 词条源（见 §3.3）
-    components/           # 通用组件（对齐 Craft UI token，不复制 Vue 组件实现）
-    features/             # 按页面域组织：dashboard/ keys/ usage/ admin-accounts/ …
-    styles/               # token 引入、全局样式（与 Vue 侧同源 token，类名前缀隔离）
-    types/
+      transport.ts          # 唯一 HTTP 出口（平移 api/client.ts 全部语义）
+      url.ts
+      tokenRefresh.ts
+      adminUIRequest.ts
+      contracts/            # 上游 DTO 类型 + 宽松运行时校验
+      domains/              # 领域适配层（页面唯一允许调用的 API 出口）
+    stores/                 # zustand（auth / app / appearance / announcements）
+    i18n/                   # 复用单一词条源
+    components/             # 仅放 OHLao 业务复合物（直接组合 @ai-design-system/react，禁止重造底层原语）
+    features/               # 按 C 端业务域拆分：model-plaza / key-usage / docs / legal / dashboard / keys / usage / auth / payment / home …
+    styles/                 # 仅 L3 主题适配切片（引入 tokens.css + primitives.css + domain.css + micro.css + languages/*.css）
     __tests__/
 ```
 
-### 3.2 技术选型（建议，待用户拍板）
+### 3.2 技术选型（与 Draft PR `#2` 对齐并修正设计系统层）
 
-| 维度 | 建议 | 理由 |
+| 维度 | 推荐方案 | 说明 / 对 PR `#2` 的修正 |
 |---|---|---|
-| 框架 | React 19 + TypeScript + Vite（与 Vue 侧同为 Vite，构建心智一致） | 用户定版 React 19；Vite 与现有 CI/Docker 链路同构 |
-| 路由 | react-router（data router）或 TanStack Router | 需要守卫、懒加载、标题/meta、重定向等价复刻；二选一后全站统一 |
-| 服务端状态 | TanStack Query | 列表/详情/轮询/失效重试是本产品主体；替代手写 composables 拉取逻辑 |
-| 客户端状态 | zustand（auth/app/settings 等少量全局态） | 对应 Pinia stores，迁移映射清晰 |
-| 表单 | react-hook-form + zod | admin 侧大量复杂表单（accounts/groups/settings），需要 schema 化校验 |
-| 样式 | Tailwind（版本与 Vue 侧对齐或升 4，二选一并锁定）+ `@ai-design-system/tokens` 同源 token | 视觉连续性靠 token 同源，不靠复制 CSS；注意 Vue 侧 vendor tgz 是 Vue 包，React 侧只取 tokens/styles 中框架无关部分，组件层自建 |
-| i18n | i18next 或等价，词条源与 Vue 共用（§3.3） | 文案零改动 |
-| 测试 | vitest + Testing Library；关键流程 Playwright（可选，后置） | 与现有 vitest 习惯一致 |
-| 包管理 | pnpm 9 / Node 24，与现有 CI 完全一致 | 统一 CI 的前提 |
+| 框架 | React 19 + TypeScript 5.7 + Vite 6 | 与 PR `#2` 一致 |
+| 路由 | `react-router` v7（Data Router） | 与 PR `#2` 一致；补充全量守卫与跨平面整页跳转封装 |
+| 服务端状态 | `@tanstack/react-query` v5 | 与 PR `#2` 一致；天然提供 SWR 保留旧数据防闪屏与请求取消 |
+| 客户端状态 | `zustand` v5 | 与 PR `#2` 一致；对应 Pinia 全局态 |
+| 表单校验 | `react-hook-form` + `zod` | 批次 3–5（Keys/Profile/Auth/支付）引入 |
+| **组件库与样式** | **`@ai-design-system/{react,tokens,styles,effects,stream}`（真 vendored tgz，L2 精确子路径导入）** + Tailwind CSS（与 `@ai-design-system/styles/layered.css` 或 Tailwind 3.4 对齐） | **关键修正**：废除 PR `#2` 的 `@ai-design-system/ui` 错配引用、`make-local-vendor-stubs.mjs` 与手写裸色值 `global.css`；直接用 `@ai-design-system/react/{primitives,domain,charts,kinetic,effects}` |
+| 图标与辅助 | `lucide-react`（对应 `@lucide/vue` 95 处）、`@tanstack/react-virtual`（对应 2 处）、`driver.js`（框架无关直接复用） | 不再在业务层散装 `reka-ui` / 全套 Radix 原语，浮层与选择器统一收口到 `@ai-design-system/react` |
+| i18n | 轻量运行时 `t()` + `sync-i18n.mjs` 单源同步（零 `unsafe-eval`，满足 CSP） | 与 PR `#2` 一致；入仓后删除临时子树快照，切至完整同步词条树 |
+| 测试 | Vitest + React Testing Library + 契约测试 + Playwright 关键流 | 与现有习惯一致 |
 
-> 选型原则：每引入一个新依赖都要回答「Vue 侧对应物是什么、迁移映射是否一对一」。避免借迁移堆新范式。
+### 3.3 共享资产策略（文案 / Token / 外观状态）
 
-### 3.3 共享资产策略（文案 / token / 类型）
+- **i18n 单一事实源**：`frontend/src/i18n/locales/{zh,en}` 保持唯一真源；`frontend-react/scripts/sync-i18n.mjs` 同步只读副本并写 sha256 manifest，CI 跑 `--check` 保证零漂移。
+- **设计系统同源锁定**：`frontend/` 与 `frontend-react/` 共享完全相同版本的 `@ai-design-system/{tokens,styles,effects,stream}`（`v1.44.4+` / `v1.45.0`），CI 校验版本号一致；双平面切换时明暗模式、4 套主力主题、`0–100%` 液态玻璃参数通过同一 localStorage 键无缝继承。
+- **法律文档与嵌入式应用**：`docs/legal/*.md?raw` 在 `frontend-react/` 按同路径引入；`apps/studio` 与 `apps/haolema` 不改动。
 
-- **i18n 词条**：单一事实源。过渡期以现有 `frontend/src/i18n/locales/{zh,en}` 为源，React 构建期生成/同步一份只读副本（脚本拷贝 + CI 校验 diff 为空），禁止在 React 侧手改词条；全量切换后再把源迁入 `frontend-react/`。现有 `check:i18n`（localeKeyCompleteness）继续守 Vue 侧，React 侧加等价 key 完整性检查。
-- **设计 token**：两边引用同一版本 `@ai-design-system/tokens`（vendored tgz 同步升级，两边 lockfile 各自锁定同一版本，CI 校验版本号一致）。
-- **API 类型**：不共享 Vue 的 `src/types` 实现文件；React 侧在 `api/contracts/` 独立定义 DTO，以契约测试（§4.3）保证与后端/上游一致，避免跨目录 import 把两个前端耦合死。
-- **静态资源**：logo/favicon 等品牌资产由后端注入配置决定（site_name/site_logo），React `index.html` 必须支持与 Vue 相同的注入点（标题、icon、公开设置、CSP nonce），否则灰度切换会出现品牌闪烁/不一致。
+---
+
+### 3.4 `@ai-design-system/react@1.44.3` 实查盘点与缺口评估清单（迁移前置门禁 Batch -1）
+
+> 核验依据：2026-12-28 实查 `design-assets@1.44.3`（`9b611c3`）`packages/react/src`、`packages/ui/src`、`dist/*.d.ts`、`tests/react-components.test.mjs` 与 `ohlao-sub2api/frontend/src` 全量导入。
+
+#### A. 现状盘点总览
+
+| 维度 | 实查数据 | 结论 |
+|---|---|---|
+| 非 Studio 组件总数 | Vue `292` vs React `284`（`index.js` 总导出 `Ui*` 共 **290** 个） | 整体覆盖率 **97.3%**，基础远超旧稿预期 |
+| L2 分层子路径 | `./primitives`(63)、`./domain`(108)、`./charts`(22)、`./kinetic`(22)、`./ai`(34)、`./effects`(35) | 与 Vue 子路径结构完全对称 |
+| OHLAO 现役 31 个 `@ai-design-system/*` 导入 | **29/31 已就绪**（含 `UiCraftCard`、`UiGlowBorder` `frame="flush"`、`UiBadge` `dot/quiet/tone/mono`、`UiBottomNav`、`UiSegmentedControl`、`UiSwitch`、`UiPinInput`、`UiNumberInput`、`UiTagsInput`、`UiKineticRing`、`UiTrendChart`、`UiMetricBarChart`、`UiDitherCanvas`、`UiSlotCounter`、`UiSuccessCheck`、`UiIcon` 及全部 `effects`/`tokens` 工具） | 仅 **2 个现役符号缺失**（见 P0-1） |
+| 浮层基础设施 | `UiDialog`/`UiDrawer`/`UiPopover`/`UiDropdownMenu`/`UiCombobox`/`UiToastProvider` 已内置 `createPortal` + `useUiPortalThemeProps`（含 `data-ui-force-glass` 自动透传）+ Esc/焦点回收 + `isUndoHotkeyEvent` | 具备直接替换 OHLAO 19 处 `reka-ui` 的骨架，但表单选择器/日历与若干细节需补齐（见 P0-2~P0-5） |
+| 打包与 React 19 兼容 | `peerDependencies: "react": "^18.3.0 || ^19.0.0"`；已有 `npm run pack:react` 与 `npm run pack:all` | 打包链路现成，补完缺口即可出 tgz |
+
+#### B. 缺口清单（按优先级排序，作为先补 `@ai-design-system/react` 的执行 Backlog）
+
+##### P0 — 阻塞项（必须先在 `design-assets` 补齐并出包，再推进 `frontend-react` 接真包与批次 1–3）
+
+| 编号 | 缺口项 | 实查定位（`design-assets`） | 对 OHLAO C 端的影响 | 验收标准 |
+|---|---|---|---|---|
+| **P0-1** | **补齐 2 个 OHLAO 现役缺失导出：`UiSpotlight`、`SidebarIconMotion`** | `UiSpotlight` 仅在 Vue `packages/ui/src/effects/` 存在；`SidebarIconMotion` 未从 `packages/react/src/shell/shell.tsx` / `primitives-entry.ts` 导出 | `PearlAccountOverview.vue` 现役用 `UiSpotlight`；`theme/workspace-navigation.ts` 现役用 `SidebarIconMotion` | `@ai-design-system/react/effects` 导出 `UiSpotlight`；`./primitives` 导出 `type SidebarIconMotion` 并与 `UiSidebarNav` 对齐 |
+| **P0-2** | **升级 `UiSelect` / `UiCombobox` 支持玻璃 Portal + 自定义富选项渲染** | `forms/forms.tsx:206` `UiSelect` 为原生 `<select>`；`navigation/navigation.tsx:219` `UiCombobox` 有 Portal+IME+搜索，但缺 `renderOption`/`renderValue`/`searchable={false}` | OHLAO C 端 `PearlSelect`、`/keys` 创建密钥分组选择（`GroupOptionItem` 含倍率/平台/配额徽标）、`/usage` 筛选器强依赖浮层自定项，原生 `<select>` 无法承载且样式割裂 | `UiCombobox`（及可选 `UiSelect` 弹层模式）支持 `renderOption`/`renderValue`/`searchable`、`useUiPortalThemeProps` 玻璃弹层、弹窗内不裁剪、键盘上下+IME 安全 |
+| **P0-3** | **升级 `UiDateRangePicker` 为主题化双月/单月弹层日历** | `core/business.tsx:256` 当前仅渲染两个原生 `<input type="date">` | OHLAO `/usage`、`/key-usage`、`/orders` 使用 `PearlDateRangePicker.vue`（基于 `reka-ui` `RangeCalendar*`），原生 date 控件在 Windows/macOS 视觉与区间交互均不达标 | 基于 `UiPopover` 弹层实现主题化区间日历网格 + 快捷预设（今日/近 7 天/近 30 天）+ 键盘可访问 + 移动端 `390px` 适配 |
+| **P0-4** | **修复 3 项已定位的 Vue→React 交互/视觉漂移** | ① `UiCommand`（`navigation/navigation.tsx:1075`）`Enter` 缺 `e.nativeEvent.isComposing` 保护；② `UiRollingNumber`（`core/kinetic-cards.tsx:22`）缺 `align?: 'start'\|'center'\|'end'` 与落定后占位宽回收；③ `UiBottomNav`（`navigation/navigation.tsx:745`）缺 `.ui-bottom-nav-scrim` 渐进羽化衬底 | ① 中文输入法在 `⌘K` 命令面板选词回车会误触发跳转；② 仪表盘「累计→今日」切换数字水平跳动（`OL.1.17` 曾专门修过 Vue 侧）；③ 移动端底栏内容穿透刺眼（`OL.1.18` Vue 侧已修） | 3 项均与 Vue `v1.44.3` 行为 1:1 对齐，并补对应单测 |
+| **P0-5** | **补齐 React 19 客户端交互与 DOM 测试门禁** | `tests/react-components.test.mjs`（1,335 行）目前全为 `renderToStaticMarkup` SSR 静态检查，零真实 DOM/事件/Portal/Hook 交互测试 | React 19 严格模式、`createPortal`、IME、Esc 焦点恢复、`useToast` `⌘Z` 撤销计时器等客户端行为无回归兜底 | 在 `design-assets` 新增 Vitest + jsdom（或 Playwright）React 19 客户端交互测试集，覆盖 Core 30 + Portal 浮层 + P0-1~P0-4，纳入 CI |
+
+##### P1 — 批次 2–4（用户工作台 / Auth）补齐项
+
+| 编号 | 缺口项 | 现状与目标 |
+|---|---|---|
+| **P1-1** | `UiTabs` 补齐 `block` / `hidePanels` 与双弹簧滑块 | 现状 `overlay/overlays.tsx` 缺 `block`、`hidePanels`；对齐 Vue 侧分段条与弹簧滑块（`trackDualSpringIndicator`），用于 `/usage` 粒度切换与 `/dashboard` 视图切换 |
+| **P1-2** | 补齐 4 个布局/动效原语 | `UiLayout`、`UiResizable`、`UiTransition`、`UiMotionSurface`（当前 Vue-only），用于工作台分栏与平滑过渡 |
+| **P1-3** | `UiAppearancePicker` 显式对齐 `aurora` 与 `forceGlass` 受控项 | 补齐 `aurora` 装饰层开关、`data-ui-force-glass` 显式受控选项与重置行为对齐（对齐 `OL.1.22`/`OL.1.23` 连续 `0–100%` 液态玻璃曲线） |
+| **P1-4** | `UiDataTable` 高密大表 SWR 态 & 虚拟滚动联调 | 验证 `core/table-model.ts` `computeVirtualWindow` 与 `loading` 保留旧行防闪屏（对齐 `OL.1.11` SWR 体验），覆盖 `/usage` 与 `/orders` |
+| **P1-5** | `UiToastProvider` 显式展示 `⌘Z/Ctrl+Z` 提示 | 已接 `isUndoHotkeyEvent` 与悬停暂停计时，补齐与 Vue `PearlToast` 一致的可撤销快捷键角标渲染 |
+
+##### P2 — 批次 7（门户首页 / 展示页）按需补齐项
+
+- 其余 **7 个 Vue-only 营销/展示动效组件**：`UiMarquee`、`UiNumberTicker`、`UiTextReveal`、`UiTextScramble`、`UiWordSwitch`、`UiFoldedNote`、`UiViewportFrame`（仅首页 `/` 或活动展示页需要，不阻塞批次 0–5）。
+
+##### C. OHLAO C 端第三方依赖迁出对照（实查）
+
+| Vue 侧依赖（C 端+Pearl 实查引用数） | React 19 侧替代策略 |
+|---|---|
+| `reka-ui`（19 文件：`Dialog` 7、`Popover` 9、`DropdownMenu` 1、`Listbox` 1、`RangeCalendar` 1、`Switch` 2） | **统一由 `@ai-design-system/react` 原生组件承接**（补完 P0-2/P0-3 后清零业务侧无样式原语拼装） |
+| `@lucide/vue`（95 文件） | `lucide-react`（图标名 1:1 对齐） |
+| `@vueuse/core`（12 文件） | 轻量自定义 React hooks（`useMediaQuery` / `useDebounce` / `useLocalStorage`） |
+| `@tanstack/vue-virtual`（2 文件） | `@tanstack/react-virtual` |
+| `driver.js`（3 文件） | 框架无关，直接复用本地干净版 `driver-base.css`（继续杜绝全局 `:has()` 性能炸弹） |
+| `marked` + `dompurify` + `qrcode` + `@stripe/stripe-js` + `@airwallex/components-sdk` | 框架无关，直接复用（Stripe/Airwallex 保持懒加载分包） |
 
 ---
 
@@ -144,116 +194,78 @@ frontend-react/
 
 ### 4.1 三层结构，页面只见最上层
 
-```
+```text
 features/* 页面组件
     │  只调用 domain 函数，拿到已适配的领域模型；禁止 import transport/axios/fetch
     ▼
-api/domains/*.ts        ← 领域 API：keys.list() / usage.summary() / admin.accounts.update() …
-    │  负责：路径拼接、请求/响应 DTO ↔ 领域模型映射、字段改名/默认值/兼容旧字段
+api/domains/*.ts        ← 领域 API：路径拼接、DTO ↔ 领域模型映射、字段改名/默认值/兼容旧字段
     ▼
 api/transport.ts        ← 唯一 HTTP 出口：baseURL、Bearer、locale/timezone、UI 标记头、
-    │                      {code,message,data} 解包、错误归一化、401 刷新重试、取消、Retry-After
+    │                      {code,message,data} 解包、错误归一化、401 单飞刷新重试、取消、Retry-After
     ▼
-后端 /api/v1/*（上游 Wei-Shaw/sub2api 契约）
+后端 /api/v1/* 与网关 /v1/*（上游 Wei-Shaw/sub2api + OHLao 扩展契约）
 ```
 
-### 4.2 必须平移的现有语义（清单，逐项有测试）
+### 4.2 必须平移的现有语义（逐项配单测）
 
-1. 信封：`code===0` 取 `data`；非 0 抛归一化错误，保留 `status/code/message/reason/metadata` 及 `response.data.detail` 兼容形状。
-2. 鉴权：`auth_token`/`refresh_token`/`auth_user`/`token_expires_at` 存储键名与 Vue 完全一致（灰度期两 SPA 共享登录态的前提）；401 刷新单飞（single-flight）+ 会话变更保护 + auth 端点不刷新；刷新失败清会话并跳登录（保留 redirect）。
-3. 请求头：`Accept-Language`、GET `timezone` 参数、admin/user UI 标记头（`adminUIRequest.ts` 的判定规则平移）。
-4. 特殊码：ops 禁用 404、admin compliance 423 事件、quota 类 401 不刷新、取消请求不误报网络错误。
-5. URL：默认 `/api/v1`、`VITE_API_BASE_URL` 覆盖、`buildApiUrl/buildGatewayUrl` 语义（网关路径如 `/v1/*`、`/models` 不走 API base）。
-6. 超时 30s、`withCredentials: true`。
+1. 信封：`code===0` 取 `data`；非 0 抛归一化错误并保留 `status/code/message/reason/metadata` 及 `response.data.detail`。
+2. 鉴权：存储键（`auth_token`/`refresh_token`/`auth_user`/`token_expires_at`/`pending_auth_session`）与 Vue 完全一致；401 单飞刷新（同文档 Promise + Web Locks 跨标签）+ 会话变更保护 + auth/quota 端点不刷新；刷新失败清会话跳 `/login?redirect=`。
+3. 请求头：`Accept-Language`、GET `timezone`、admin/user UI 标记头；网关请求（如 `/v1/usage`）走 `gatewayRequest`（无信封、无会话刷新）。
+4. 特殊码：ops 禁用 404、admin compliance 423、Retry-After、取消请求不误报网络错误、30s 超时、`credentials: 'include'`。
+5. 分站感知：遵循后端注入的 `is_subsite` / `subsite_id`，分站上下文自动隐藏主站遥测轮询与主站专属入口（对齐 `OL.1.16` 隔离约束）。
 
 ### 4.3 隔离上游变更的机制
 
-- **DTO 与领域模型分离**：`contracts/` 定义上游原始 DTO（字段名照抄后端），`domains/` 映射为页面使用的模型。上游改字段名/加字段/改嵌套时，只改映射函数；页面与组件零改动。
-- **运行时校验（渐进）**：关键接口（auth、keys、usage、payment、admin accounts/groups/settings）用 zod 对响应做宽松校验（未知字段透传、缺失字段给默认值并上报），把「上游悄悄改契约」变成 CI/日志里可见的信号，而不是客户页面白屏。
-- **契约测试**：每个 domain 配 fixture（脱敏的真实响应样本）+ 单测断言映射结果；上游同步 PR 必须跑 React 契约测试，红了就说明适配层要跟改——这是上游变更的**唯一**预期落点。
-- **版本注记**：每个 domain 文件头注明「对应上游版本 / 最后核对的后端 handler 路径」，上游大版本同步时按清单逐个核对，不靠记忆。
-- **禁止事项（lint 规则固化）**：`features/`、`components/` 禁止 import `transport`、禁止裸 `fetch(`、禁止硬编码 `/api/` 字符串；CI lint 拦截。Vue 侧现有纪律靠约定，React 侧靠工具。
-
-### 4.4 与 Vue 侧 API 层的关系
-
-过渡期两套 API 层并存、各自独立（不跨目录 import）。Vue 侧继续随上游同步维护；React 侧只在路由切换时接管对应 domain。某 domain 的全部路由切换完成后，Vue 侧对应模块随页面一起删除，避免双维护无限延长。
+- **DTO 与领域模型分离**：`api/contracts/` 照抄后端 DTO，`api/domains/` 做映射与兼容兜底。
+- **宽松运行时校验 + 契约测试**：关键接口（auth/keys/usage/payment/model-plaza/subsite）配脱敏 fixture 与契约单测，上游同步 PR 必跑；`check-boundaries.mjs` + ESLint 禁止业务层绕过 `domains/`。
+- **版本注记**：每个 domain 文件头标明对应上游版本（起步 `v0.2.33-OL.1.0`）与后端 handler 路径。
 
 ---
 
-## 5. 与 Vue 并存：路由与部署切换策略
+## 5. 双平面并存：后端路由分发与零风险灰度
 
-### 5.1 核心机制：后端按路径分发两套 index.html
+### 5.1 核心机制：Go `FrontendServer` 按路径分发两套 `index.html`
 
-现状 Go `FrontendServer` 对非 API、非静态文件的路径统一回退 Vue `index.html`。并存期改为：
+- **产物隔离**：Vue 产物保留 `backend/internal/web/dist/`；React 产物独立输出 `backend/internal/web/dist/react/`（Vite `base: '/react/'` 或独立资产前缀 `/react/assets/*`），构建互不清空、浏览器缓存互不串版。
+- **分发规则（唯一后端改动，默认空 = 100% Vue 等价）**：
+  - 维护**路由切换表**（配置项/环境变量如 `FRONTEND_REACT_ROUTES=/model-plaza,/catalog,/key-usage,/legal,/docs`），命中则吐 `dist/react/index.html`（复用同一套主站/分站 `window.__APP_CONFIG__` 注入与 CSP nonce），未命中则吐 Vue `dist/index.html`。
+  - API、网关（`/v1/*`、`/models`）、`studio`、`game`、SEO（`robots.txt`/`sitemap.xml`）与 `data/public` 本地覆写逻辑零改动。
+- **跨平面跳转**：将当前生效的 `react_routes` 随 `window.__APP_CONFIG__` 下发给两端前端；同平面内走各自 SPA Router，跨平面（例如用户工作台点「管理后台」`/admin/*`，或管理后台点「返回前台」`/dashboard`）自动执行整页跳转（`window.location.assign`），凭同源 localStorage 登录态与外观键实现无缝衔接。
+- **秒级回滚**：线上任何批次发现异常，清空或缩减 `FRONTEND_REACT_ROUTES` 重载/切回即可秒退 Vue，无需回退后端版本。
 
-- 构建产物布局：Vue 产物保持 `backend/internal/web/dist/` 现状不变；React 产物进 `dist/react/`（`index.html` + `assets/`，资产路径带 `/react/` 前缀或独立 hash 目录，避免与 Vue `/assets/*` 冲突与缓存串扰）。
-- 分发规则（后端一处小改，默认全 Vue）：维护一张**路由切换表**（路径前缀 → `vue|react`），请求命中 react 前缀时吐 React `index.html`（同样做公开设置注入、CSP nonce、branding），否则吐 Vue。API/网关/studio/game/SEO/override 逻辑不变。
-- 切换表来源：优先后端配置/环境变量（如 `FRONTEND_REACT_ROUTES=/model-plaza,/key-usage`），其次可落 DB settings 做后台开关；**默认空 = 全部 Vue，与今天行为完全一致**。回滚 = 改配置重启/热加载，不需要重新发版（配置方式）或发一个只改默认值的版本。
-- SPA 内跳转跨界处理：Vue 页面点到已切换路由、React 页面点回未切换路由时，用整页跳转（`window.location`）跨界；同侧内跳转走各自 router。导航菜单链接按切换表决定是 SPA 跳转还是整页跳转——由共享的切换表常量驱动，两边各维护一份并 CI 校验一致（或由后端注入公开设置下发，优先后者，单一事实源）。
-- 登录态共享：同域名 + 相同 localStorage 键（§4.2）→ 跨界不掉登录。locale/主题偏好键名同样对齐，避免跨界变语言/变主题。
+### 5.2 明确不采用的方案
 
-### 5.2 构建产物与缓存
-
-- React `vite.config.ts`：`outDir = ../backend/internal/web/dist/react`，**禁止 `emptyOutDir` 清掉 Vue 产物**；构建顺序固定 Vue → studio/haolema → React（或 React 先行但 outDir 隔离），CI 与 Dockerfile 同步。
-- 资产缓存：沿用现有策略（hash 资产长缓存、index.html 不缓存/注入、缺失资产 404+no-store 防旧标签页串版）；React 侧同样接 `vite:preloadError` 自动刷新恢复（平移 `main.ts` 逻辑）。
-- CSP：React 产物不得引入需要 `unsafe-eval` 的运行时（i18n 用预编译/运行时安全方案，与 Vue 侧 vue-i18n runtime+JIT 的取向一致）；nonce 注入点与 Vue 对齐。
-
-### 5.3 灰度节奏（每批一个可独立回滚的开关）
-
-1. **影子期**：React 只在内部路径（如 `/react-preview/*` 或仅管理员可见开关）可达，不接任何正式路由；验收 shell、登录态、i18n、token、注入配置。
-2. **公开低风险批**：接管首批页面（§7 批次 1），观察错误率/客户反馈至少一个发布周期。
-3. **用户批 → 支付批 → Admin 批**：按 §7 顺序逐批扩大切换表；每批独立 PR、独立开关、独立回滚预案。
-4. **全量后**：切换表覆盖全部路由且稳定一个大版本周期后，删除 `frontend/`、后端分发逻辑退化为只吐 React、i18n 源迁入 `frontend-react/`。删除动作单独 PR、单独审批。
-
-### 5.4 明确不采用的方案
-
-- **微前端框架（qiankun/module-federation 等）**：本产品是同域名单团队 SPA，路由级分发已够用；微前端引入的运行时耦合与样式隔离成本大于收益，且与 Go embed 单二进制形态不合。
-- **同页混挂（Vue 页内嵌 React 组件）**：双运行时、双状态、样式串扰，灰度与回滚都变模糊；只在极少数独立小部件（如验证码）才考虑，且默认不做。
-- **子域名分流（react.xxx）**：登录态/localStorage 不共享、客户认知分裂、证书/CORS 额外面；否决。
+- 不引入微前端（qiankun / Module Federation）、不同页混挂 Vue+React 双运行时、不拆子域名（`react.ohlaoai.com` 会破坏登录态与分站白标）。
 
 ---
 
-## 6. CI / 发布流程（统一，不另建通道）
+## 6. CI / 发布流程（统一通道）
 
-### 6.1 PR CI（扩展现有 `backend-ci.yml`，不新建 workflow 文件亦可）
-
-- 新增 `frontend-react` job（与现有 frontend job 并列）：pnpm 9 / Node 24 → `pnpm install --frozen-lockfile`（`frontend-react/pnpm-lock.yaml`）→ lint（含 §4.3 禁止事项规则）→ typecheck → vitest（含契约测试、i18n key 完整性）→ build（验证产物可生成、体积预算）。
-- 路径过滤：只改 `frontend-react/**` 的 PR 可跳过 Vue frontend job，反之亦然；改后端分发/切换表时两边都跑。过渡初期可不做过滤、全跑，稳定后再优化时长。
-- 一致性校验 job（轻量脚本）：两边 design-token 版本一致、i18n 词条 diff 为空、切换表常量一致（若采用双份维护）。
-- 现有 shell/Go/golangci-lint/security/sensitive 检查不变；React 代码同样过 sensitive-check。
-
-### 6.2 Release（扩展现有 `release.yml` 的 build-frontend）
-
-- `build-frontend` job 内依次：构建 Vue（现状）→ studio/haolema（现状）→ 构建 React 并落入 `dist/react/` → 上传同一 `frontend-dist` artifact。后续 build-binaries/镜像/Release 流程**零改动**，仍是同一个 `v*` tag、同一套矩阵、同一镜像。
-- Dockerfile 同步：frontend-builder 阶段增加 React 构建（复用 pnpm store cache mount；注意 `docs/legal` 拷贝依赖只与 Vue 侧有关，React 若复用法律文案需同样处理），产物拷入 dist 后再进 backend-builder embed。
-- 版本与回滚：React 随整包版本发布，不单独打 tag；线上问题优先用切换表回滚到 Vue（不发版），其次走现有 release 回滚。dry-run/simple release 语义保持不变。
-- 部署：仍由用户自己部署生产；本方案及后续迁移 PR 均不触发部署、不改生产配置默认值（切换表默认空）。
-
-### 6.3 上游同步时的 CI 责任
-
-上游 Wei-Shaw/sub2api 同步 PR 必须同时跑：Vue frontend job（现状）、React 契约测试（§4.3）。契约红 = 适配层跟改后再合；页面层不应出现在上游同步的冲突清单里——若出现，说明薄封装被绕过，先修封装再同步。
+- **PR CI（扩展 `backend-ci.yml`）**：新增 `frontend-react` job（pnpm 10 / Node 24 → `--frozen-lockfile` → `check:i18n` → `check:boundaries` → `lint` → `typecheck` → `vitest` 含契约测试 → `build`），并新增轻量一致性校验（两端 `@ai-design-system/{tokens,styles,effects,stream}` 版本号一致、i18n diff 为空、敏感扫描通过）。
+- **Release（扩展 `release.yml` 与 `Dockerfile`）**：`build-frontend` 顺序执行 Vue → studio/haolema → `frontend-react`（落入 `dist/react/`）→ 统一打入 `frontend-dist` artifact 与 Go embed 二进制；`sjc01` 仍按现有蓝绿双槽流程发布与回滚。
+- **上游同步纪律**：每次同步上游 `Wei-Shaw/sub2api` 时，Vue 侧照常合入 Admin 改动，同时必跑 `frontend-react` 契约测试以捕捉后端 DTO 变动。
 
 ---
 
-## 7. 首批替换清单（按风险 × 流量排序）
+## 7. 分批迁移路线（Phase A 为主计划，Phase B 可选）
 
-排序原则：**先低风险验证全链路，再高流量核心页，最后高风险（支付/Auth/Admin 写操作）**。流量判断基于页面性质（公开页与用户日常页高、Admin 低但写操作风险高），无生产埋点数据支撑，上线前建议用后端访问日志校准一次。
+### Phase A：C 端全量迁入 React 19（主计划）
 
-| 批次 | 路由 | 理由 / 风险 |
+| 批次 | 范围 / 路由 | 核心目标与准出条件 |
 |---|---|---|
-| 0 影子 | （内部预览，不接正式路由）shell + 登录态 + i18n + token | 验证 §5 全链路，零客户影响 |
-| 1 公开只读 | `/model-plaza`（`/catalog`）、`/key-usage`、`/legal/:documentId`、`/docs`、`/docs/:slug` | 公开、高曝光但只读、无登录态依赖（key-usage 除外需查 key）；文案搬运校验的最佳样本。注意 `/docs` 有后端 legacy 重定向、legal 有构建期 md import 与 compliance 关联，逐个核对 |
-| 2 用户只读/轻交互 | `/available-channels`、`/monitor`、`/monitor/cards`（渠道状态）、`/usage`、`/subscriptions`（只读部分）、`/orders` | 登录态内只读为主，验证 Query/表格/图表与刷新语义；channel-monitor 有 v1/v2 feature flag，先确认模式判定平移 |
-| 3 用户核心 | `/dashboard`、`/keys`、`/keys/connect`、`/profile`、`/redeem`、`/affiliate`(+rebates)、`/tickets`、`/team`、`/activities/*`、`/batch-image`、`/settings/mcp`、`/custom/:id`、`/image`、`/video`、`/studio` 入口页 | 客户日常高频；keys 涉及密钥展示/复制/IP 白名单等敏感交互，需专项验收；studio/image/video 与嵌入式应用边界先划清 |
-| 4 Auth | `/login`、`/register`、`/email-verify`、`/forgot-password`、`/reset-password`、各 OAuth callback、`/oauth/mcp/authorize` | 流量入口、验证码（Turnstile/腾讯/阿里云）、pending_auth_session、2FA/passkey 关联；必须等登录态共享被前几批充分验证后再动。callback 页可先于 login 页（低频、独立） |
-| 5 支付 | `/purchase`、`/payment/qrcode`、`/payment/result`、`/payment/stripe`、`/payment/airwallex`、`/payment/stripe-popup`、微信支付 callback | 真金白银、第三方 SDK（Stripe/Airwallex 懒加载分包）、支付恢复快照（paymentFlow）语义；最后动，且需支付全链路回归（下单/回调/结果/恢复） |
-| 6 Admin 只读→写 | 先 `/admin/dashboard`、`/admin/usage`、`/admin/audit-logs`、`/admin/announcements`；后 `/admin/users`、`/admin/groups`、`/admin/channels`(+pricing/monitor)、`/admin/accounts`、`/admin/account-health`、`/admin/subscriptions`、`/admin/proxies`、`/admin/redeem`、`/admin/promo-codes`、`/admin/affiliates/*`、`/admin/subsites`、`/admin/teams`、`/admin/tickets`、`/admin/orders/*`、`/admin/plugins`、`/admin/risk-control`、`/admin/prompt-audit`、`/admin/ops`、`/admin/settings`、subsite-admin/*、`/setup` | Admin 流量低但写操作与配置风险最高，settings/ops/setup 放最后；simple mode、compliance、feature flags 守卫必须全等价。`/setup` 仅新装场景，可与 Admin 末批一起 |
-| 7 收尾 | `/`（Home）、`/:pathMatch(.*)*` NotFound | Home 是品牌门面且与注入配置/SEO 强相关，等全站稳定后最后切换；NotFound 随全量一起 |
+| **-1 前置门禁（先做）** | **`design-assets` 补齐 `@ai-design-system/react` P0-1 ~ P0-5 并发布真包 `v1.44.4` / `v1.45.0`** | `pack:all` 产出 6 包 tgz；Core 30 + Portal + P0 修复项客户端交互单测全绿 |
+| **0 脚手架对齐（改造 PR `#2`）** | `frontend-react/` 接入真 `@ai-design-system/react` + `tokens/styles/effects/stream`；移除 `make-local-vendor-stubs.mjs` 与裸色值样式；接入后端 `FrontendServer` 分发开关（默认空） | 内部预览开关下验证主站+分站注入、4 套主题+液态玻璃、登录态共享、跨平面跳转与零报错 |
+| **1 公开只读** | `/model-plaza`（`/catalog`）、`/key-usage`、`/legal/:documentId`、`/docs`、`/docs/:slug` | 复用并升级 PR `#2` 页面到 Craft UI 原生组件；文案 diff 为空、390px/1440px 与明暗 4 主题视觉对照通过、灰度稳定 1 个周期 |
+| **2 用户只读/轻交互** | `/available-channels`、`/monitor`、`/monitor/cards`、`/usage`、`/subscriptions`（只读）、`/orders` | 验收 P0-2/P0-3/P1-1/P1-4（`UiCombobox` 富分组筛选、`UiDateRangePicker`、`UiDataTable` SWR 零闪屏、`UiTrendChart`/`UiKineticRing`） |
+| **3 用户核心工作台** | `/dashboard`、`/keys`、`/keys/connect`、`/profile`、`/redeem`、`/affiliate`(+rebates)、`/tickets`、`/team`、`/activities/*`、`/batch-image`、`/settings/mcp`、`/subsite-apply`、`/custom/:id`、`/image`、`/video`、`/studio` 入口 | 高频日常页；重点验收密钥脱敏/复制/IP 白名单、`UiRollingNumber` 零位移、看板娘充值精准播报事件、分站白标隔离守卫 |
+| **4 Auth 与 OAuth** | `/login`、`/register`、`/email-verify`、`/forgot-password`、`/reset-password`、全量 OAuth callbacks、`/oauth/mcp/authorize` | 验证码（Turnstile/腾讯/阿里云）、2FA/Passkey、分站域名注册归属与 `frontend_url_allowlist` 密码重置回归全通 |
+| **5 支付全链路** | `/purchase`、`/payment/qrcode`、`/payment/result`、`/payment/stripe`、`/payment/airwallex`、`/payment/stripe-popup`、微信支付 callback | 真金白银最后切；Stripe/Airwallex 懒加载分包、`paymentFlow` 恢复快照、`PAID/RECHARGING → COMPLETED` 履约轮询与分站充值倍率全链路实测 |
+| **6 门户收尾** | `/`（Home）、`/:pathMatch(.*)*` NotFound | 结合 P2 展示动效组件，核对 SEO meta/注入配置/首屏 LCP 后切换，完成 Phase A |
 
-每批的准入/准出：
+### Phase B：Admin 后台（默认保留 Vue 3，远期可选）
 
-- 准入：对应 domain 契约测试绿、文案 diff 为空（词条 key 与原文逐项核对）、视觉对照（同 token、同布局断点、移动端）、守卫等价清单逐项打勾。
-- 准出（扩大切换表前）：内部/管理员开关下真实账号走通主流程、错误监控无新增、回滚演练（切回 Vue）做过一次。
+- `/admin/*`、`/subsite-admin/*`、`/setup` 继续留在 `frontend/`（Vue 3.5 + `@ai-design-system/ui`），直接承接上游 `Wei-Shaw/sub2api` 的后台迭代。
+- 仅当未来上游长期冻结或 Admin 自研差异超过 70% 时，再单独评估是否启动 Phase B 迁移与删除 `frontend/`。
 
 ---
 
@@ -261,33 +273,27 @@ api/transport.ts        ← 唯一 HTTP 出口：baseURL、Bearer、locale/timez
 
 | 风险 | 对策 |
 |---|---|
-| 灰度期双维护（上游改 Vue 页 + React 页并存） | 批次推进有明确删除点（§4.4）；上游 UI 改动只合 Vue 侧已切换路由不再跟改，冲突面随批次单调缩小 |
-| 登录态/刷新双 SPA 竞争（两边同时刷 token） | 存储键与刷新语义完全平移 + single-flight + 会话变更保护；跨界整页跳转避免双运行时同页共存 |
-| 文案被顺手改动 | 词条单一事实源 + CI diff 校验 + 迁移 PR 评审清单明示「文案零改动」 |
-| 资产缓存串版（旧标签页加载新 chunk） | 路径隔离（`dist/react/`）+ 缺失资产 404/no-store + preloadError 自动刷新，与 Vue 现有机制对齐 |
-| 支付/Auth 回归 | 排在最后批次 + 专项回归清单 + 开关秒回滚 |
-| 构建时长/镜像体积增长 | 双前端并存期必然增长；路径过滤 CI、pnpm store 缓存、体积预算；全量后删除 Vue 即回落 |
-| 设计系统 Vue 包不可直接用于 React | 只共享 token/styles 框架无关部分，组件层自建并对照 Craft UI 视觉验收；不为了复用组件而混挂双框架 |
+| 双平面并存期构建与包体积增加 | 路径过滤 CI + pnpm store 缓存；产物目录严格隔离（`dist/` vs `dist/react/`），互不影响运行时加载体积 |
+| 双 SPA 同时触发 401 刷新竞争 | 存储键 100% 对齐 + `tokenRefresh` single-flight + 跨标签 Web Locks + 会话变更保护；跨平面整页跳转绝不同页共存 |
+| PR `#2` 现有手写样式与 Craft UI 脱节 | 先过 Batch -1 补完 `@ai-design-system/react` P0 并 vendored 真包，PR `#2` 改造完成后再进入评审合并 |
+| 主站 / 分站白标与权限守卫漏平移 | 每批 PR 强制核对 `is_subsite` 隔离清单（分站遥测跳过、分站主题默认、分站路由屏蔽、主/分站 `/settings/public` 实测） |
+| 支付/Auth 回归 | 排在批次 4–5 + 专项回归清单 + `FRONTEND_REACT_ROUTES` 开关秒级回滚 Vue |
+| 文案被顺手改写 | `sync-i18n.mjs --check` CI 门禁保证词条 diff 为空 |
 
 ---
 
-## 9. 落地步骤（建议 PR 切分，全部 draft 起步、用户审批后推进）
+## 9. 落地步骤（按顺序推进，全部 Draft PR 审批后合并）
 
-1. **PR-0（本文件）**：方案评审。只加 `docs/react-migration-plan.md`。
-2. **PR-1 脚手架**：`frontend-react/` 空壳（Vite+React19+TS、shell、i18n 同步脚本、transport 平移 + 单测），CI 新增 frontend-react job；不接任何正式路由，构建产物暂不进 dist（或进 dist/react 但切换表为空）。
-3. **PR-2 后端分发开关**：`FrontendServer` 路由切换表（默认空=全 Vue）+ 单测（等价性：空表时行为与现状逐项一致）；Dockerfile/release 接入 React 构建。
-4. **PR-3 批次 1 页面**：公开只读页 + 契约测试 + 文案/视觉验收；切换表仍默认空，靠配置灰度。
-5. 后续按 §7 批次逐批 PR；每批含：页面、domain、契约 fixture、守卫等价清单、回滚说明。
-6. **收尾 PR**：删 `frontend/`、分发逻辑简化、文档更新。单独审批。
-
-每一步的硬边界：不 merge 未经用户确认的 PR；不部署生产；不改线上文案；不动现有 Vue 页面实现（PR-2 只动后端静态分发且默认等价，单独评审）。
+1. **PR-0（更新 Draft PR `#1`，本文件）**：锁定「先补 `@ai-design-system/react` + C 端 React 19 / Admin Vue 3 双平面共存」策略与 §3.4 缺口清单。
+2. **前置工作（`design-assets` 仓，Batch -1）**：按 §3.4 完成 P0-1 ~ P0-5 补齐与 React 19 客户端交互单测，发版并通过 `npm run pack:all` 生成 6 个同版本 tgz。
+3. **PR-1（改造 Draft PR `#2`）**：同步 6 个真 tgz 至仓库，移除 `make-local-vendor-stubs.mjs` 与临时词条快照，将 Batch 0–1 页面迁至 `@ai-design-system/react` 原生组件，补齐 CI `frontend-react` job（仍不接正式路由）。
+4. **PR-2（后端分发开关）**：在 Go `FrontendServer` 加入 `FRONTEND_REACT_ROUTES` 路由切换表（默认空 = 100% Vue）与单测，接入 `release.yml` / `Dockerfile` 双产物构建。
+5. **PR-3 ~ PR-7**：按 §7 Phase A 批次 1 → 6 逐批交付、灰度和验收。
 
 ---
 
-## 10. 待用户拍板
+## 10. 待用户确认（收敛为 3 项）
 
-1. 路由库（react-router vs TanStack Router）、状态（TanStack Query + zustand 是否认可）、Tailwind 版本对齐策略。
-2. 切换表载体：环境变量（简单、需重启）vs DB settings 后台开关（热切换、需后端小改 + Admin UI 入口——注意这会动 Admin 页面，排期靠后）。
-3. 批次 1 是否按 §7（model-plaza/key-usage/legal/docs）起步，还是先拿某个内部低频页练手。
-4. 是否接错误监控/埋点来校准流量排序与灰度观察（现状未见前端埋点，本文流量判断为性质推断）。
-5. React 侧组件库取向：完全自建对齐 Craft UI，还是引入 Radix 等无样式基座（Vue 侧用 reka-ui，React 侧对应 Radix 语义接近）。
+1. **终态边界确认**：是否正式锁定「**Phase A 迁 C 端全量到 React 19，Admin 长期保留 Vue 3 共存**」（不强行重写 Admin 以保上游低成本同步）？
+2. **立即启动项确认**：是否按 §3.4 的 **P0-1 ~ P0-5**（共 5 项，预计 1–2 个聚焦迭代）先在 `g:\wiki\lab\repos\design-assets` 补齐 `@ai-design-system/react` 并出包？还是同时把 **P1-1 ~ P1-3**（`UiTabs`、4 个布局/动效原语、`UiAppearancePicker`）一并补完？
+3. **切换表载体偏好**：灰度开关 `FRONTEND_REACT_ROUTES` 先用环境变量/YAML（零后端 DB 改动、最简单），还是同步在 Admin 设置加可视化开关（热切换无需重启容器）？
