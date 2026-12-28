@@ -2,7 +2,7 @@
 
 本目录包含直接整合进 `ohlao-sub2api` 单二进制的两个同源 MIT 开源子应用，而其各自的独立上游仓库仍然保持独立演进：
 
-1. **`apps/studio/`** — 源自 [`image-agent-studio`](https://github.com/margetrp-hub/image-agent-studio)（MIT）
+1. **`apps/studio/`** — 源自 [`CraftStudio`](https://github.com/margetrp-hub/CraftStudio)（MIT）
    - 纯 Go 后端（`apps/studio/server-go`）直接通过 Go module replace 编译进 `ohlao-sub2api/backend`，在进程内通过 `/studio-api/*` 提供历史记录、素材库、分镜与任务队列服务；内置请求均通过进程内 `InProcessTransport` 与 Sub2API 网关对接，保留主站与自定义分站租户路由及积分/分润结算。
    - 嵌入构建始终排除独立站后台页面（`admin.html`）与本地未跟踪大体积样例数据。
 
@@ -14,7 +14,7 @@
 
 - 更新或同步上游资源时，独立仓库保持只读上游定位：
   ```bash
-  node scripts/sync-embedded-apps.mjs --studio ../image-agent-studio --haolema ../oh-haolema
+  node scripts/sync-embedded-apps.mjs --studio ../CraftStudio --haolema ../oh-haolema
   ```
   - 注：`--haolema` 仅同步 `public/assets/*` 美术资源，不会覆盖 `apps/haolema/src/`（`apps/haolema/src/` 为模块化 SPA 正本，`oh-haolema` 为独立旧版源码与素材源）。
   - 注：`--studio` 会同步前端源码（保留 `server-go/` 与嵌入侧样式）；`OL.1.23` 的嵌入式精简顶栏/侧栏、宿主主题 token 同步与同源 `auth_token` 免跳登录交换已同步回写 `image-agent-studio` 上游 `main`。

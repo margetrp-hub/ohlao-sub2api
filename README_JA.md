@@ -27,7 +27,7 @@
 - **マルチテナント分站システム (M1–M4)** — セルフサービス申請、カスタム CNAME ドメインとオンデマンド ACME TLS（[Caddy](deploy/caddy/Caddyfile.subsite.example) / [Nginx Stream SNI](deploy/nginx/subsite-stream-sni-plan-b.conf.example)）、価格上限、コミッション台帳、分站発行コード、3 種のポータルモード（`flagship` / `classic` / カスタム HTTPS）。
 - **三者間サポートチケット & 請求書プロフィール** — エンドユーザー・分站オーナー・管理者間のエスカレーション、スクリーンショット添付、内部メモ、SMTP 通知、重複請求防止。
 - **エンタープライズチーム & 3 系統課金分離** — メンバー権限、日次/月次クォータ、共有ウォレット、チーム専用 API キー、使用量エクスポート。個人残高・サブスクリプション・チーム・紹介リベートを分離管理します。
-- **内蔵 Pure-Go AI Studio & OH! Haolema Arena** — [`image-agent-studio`](https://github.com/margetrp-hub/image-agent-studio) および [`oh-haolema`](https://github.com/margetrp-hub/oh-haolema) を単一バイナリに統合。ホストの 4 テーマと CSS トークンを自動同期し、同一オリジンの `auth_token` 交換とホスト側タブ遷移に対応します。
+- **内蔵 Pure-Go AI Studio & OH! Haolema Arena** — [`CraftStudio`](https://github.com/margetrp-hub/CraftStudio) および [`oh-haolema`](https://github.com/margetrp-hub/oh-haolema) を単一バイナリに統合。ホストの 4 テーマと CSS トークンを自動同期し、同一オリジンの `auth_token` 交換とホスト側タブ遷移に対応します。
 - **ゲートウェイセキュリティ・キャッシュ・決済** — Base URL `/v1` 許容ミドルウェア、JSON 深度 DoS ガード、Anthropic usage サニタイザ、SSRF 検証、プロンプトキャッシュおよびストリーミング修正、`sticky_mode`（`session` / `turn` / `off`）、Alipay / WeChat Pay / Stripe / Airwallex / EasyPay（`EPUSDT` 対応）を内蔵。
 
 > 詳細な変更履歴および最新仕様は [README.md](README.md) / [README_CN.md](README_CN.md) / [CHANGELOG.md](CHANGELOG.md) を参照してください。

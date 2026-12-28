@@ -6,7 +6,7 @@ OHLao Sub2API (`LGPL-3.0`) incorporates and integrates the following open-source
 
 | Component | Path | Upstream | License |
 | --- | --- | --- | --- |
-| AI Creative Studio (`image-agent-studio`) | `apps/studio/` | https://github.com/margetrp-hub/image-agent-studio | MIT |
+| AI Creative Studio (`CraftStudio`) | `apps/studio/` | https://github.com/margetrp-hub/CraftStudio | MIT |
 | OH! Haolema Arena (`oh-haolema`) | `apps/haolema/` | https://github.com/margetrp-hub/oh-haolema | MIT |
 
 Both components retain their full `LICENSE` files inside `apps/studio/LICENSE` and `apps/haolema/LICENSE`.
