@@ -20,6 +20,8 @@ const {
   getAllProxies,
   getAllGroups,
   refreshCredentials,
+  previewUpstreamGroup,
+  updateAccount,
   showError,
   showWarning
 } = vi.hoisted(() => ({
@@ -32,6 +34,8 @@ const {
   getAllProxies: vi.fn(),
   getAllGroups: vi.fn(),
   refreshCredentials: vi.fn(),
+  previewUpstreamGroup: vi.fn(),
+  updateAccount: vi.fn(),
   showError: vi.fn(),
   showWarning: vi.fn()
 }))
@@ -49,7 +53,9 @@ vi.mock('@/api/admin', () => ({
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
       toggleSchedulable: vi.fn(),
-      refreshCredentials
+      refreshCredentials,
+      previewUpstreamGroup,
+      update: updateAccount
     },
     proxies: { getAllWithCount: getAllProxies },
     groups: { getAll: getAllGroups }
@@ -187,6 +193,8 @@ describe('admin AccountsView lite account list', () => {
     getAllProxies.mockReset().mockResolvedValue([])
     getAllGroups.mockReset().mockResolvedValue([{ id: 7, name: 'codex', platform: 'openai' }])
     refreshCredentials.mockReset()
+    previewUpstreamGroup.mockReset()
+    updateAccount.mockReset()
     showError.mockReset()
     showWarning.mockReset()
   })
@@ -222,7 +230,7 @@ describe('admin AccountsView lite account list', () => {
       id: 42, status: 'error', schedulable: false, error_message: message
     })
     expect(wrapper.text()).toContain('admin.accounts.needsReauth')
-    expect(wrapper.get('.badge-danger').text()).toBe('admin.accounts.status.error')
+    expect(wrapper.get('[data-testid="account-status-error-badge"]').text()).toBe('admin.accounts.status.error')
     expect(wrapper.find('button[title="admin.accounts.schedulableDisabled"]').exists()).toBe(true)
     expect(listAccounts).toHaveBeenCalledTimes(1)
     expect(getById).not.toHaveBeenCalled()
@@ -325,6 +333,137 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
     expect(getAllProxies).toHaveBeenCalledTimes(3)
     expect(createModal.props('proxies')).toEqual(after)
+    wrapper.unmount()
+  })
+
+  it('syncs the selected row without clearing notes missing from the upstream', async () => {
+    const account = { ...listRow, type: 'apikey', notes: 'local notes' }
+    listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
+    previewUpstreamGroup.mockResolvedValueOnce({}).mockResolvedValueOnce({ name: 'New group' })
+    updateAccount.mockReset().mockResolvedValue({ ...account, name: 'New group' })
+    const wrapper = mountView()
+    await flushPromises()
+    const sync = wrapper.get('button[aria-label="admin.accounts.upstreamBilling.saveGroup"]')
+    await sync.trigger('click')
+    await flushPromises()
+    expect(updateAccount).not.toHaveBeenCalled()
+    await sync.trigger('click')
+    await flushPromises()
+    expect(previewUpstreamGroup).toHaveBeenLastCalledWith({ account_id: account.id })
+    expect(updateAccount).toHaveBeenCalledWith(account.id, { name: 'New group' })
+    expect(wrapper.find('[data-account-name="New group"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['anthropic', 'oauth'], ['anthropic', 'setup-token'], ['gemini', 'oauth']
+  ])('updates %s %s usage on auto-refresh without force or unrelated probes', async (platform, type) => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
+      matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn()
+    }) as unknown as MediaQueryList)
+    localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+    const account = { ...listRow, platform, type }
+    listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mountView(true, true)
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+    expect(getBatchUsage).toHaveBeenCalledTimes(1)
+    expect(getBatchUsage).toHaveBeenCalledWith([42], false)
+
+    const next = { ...account, extra: { session_window_utilization: 0.44, passive_usage_7d_utilization: 0.54 }, last_used_at: platform === 'gemini' ? '2026-11-16T10:00:00Z' : null }
+    getBatchUsage.mockResolvedValue({ usage: { '42': { five_hour: { utilization: 44 }, seven_day: { utilization: 54 } } }, errors: {} })
+    listWithEtag.mockResolvedValue({ notModified: false, etag: 'new', data: { items: [next], total: 1, pages: 1 } })
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+    expect(getBatchUsage).toHaveBeenCalledTimes(2)
+    expect(getBatchUsage).toHaveBeenLastCalledWith([42], false)
+    const cell = wrapper.findComponent({ name: 'AccountUsageCell' })
+    expect(cell.props('account').last_used_at).toBe(next.last_used_at)
+    expect(cell.props('batchedUsage').seven_day.utilization).toBe(54)
+    cell.props('requestBatchedUsage')(cell.props('account'))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(getBatchUsage).toHaveBeenCalledTimes(2)
+
+    listWithEtag.mockResolvedValue({ notModified: false, etag: 'unrelated', data: { items: [{ ...next, updated_at: 'new', current_concurrency: 2, extra: { ...next.extra, unrelated: true } }], total: 1, pages: 1 } })
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+    expect(getBatchUsage).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('refreshes OpenAI OAuth usage on auto-refresh without force and isolates forced batch calls', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
+      matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn()
+    }) as unknown as MediaQueryList)
+    localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+
+    const acc1 = {
+      ...listRow,
+      id: 42,
+      platform: 'openai',
+      type: 'oauth',
+      extra: { codex_usage_updated_at: '2026-12-24T00:00:00Z', codex_5h_used_percent: 10 }
+    }
+    const acc2 = {
+      ...listRow,
+      id: 43,
+      name: 'second row',
+      platform: 'openai',
+      type: 'oauth',
+      extra: { codex_usage_updated_at: '2026-12-24T00:00:00Z', codex_5h_used_percent: 20 }
+    }
+    listAccounts.mockResolvedValue({ items: [acc1, acc2], total: 2, page: 1, page_size: 20, pages: 1 })
+    getBatchUsage.mockResolvedValue({
+      usage: {
+        '42': { five_hour: { utilization: 10 }, seven_day: { utilization: 15 } },
+        '43': { five_hour: { utilization: 20 }, seven_day: { utilization: 25 } }
+      },
+      errors: {}
+    })
+
+    const wrapper = mountView(true, true)
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+    expect(getBatchUsage).toHaveBeenCalledTimes(1)
+    expect(getBatchUsage).toHaveBeenCalledWith([42, 43], false)
+
+    // Auto-refresh sees codex_usage_updated_at change on acc1 -> must refetch with force=false, not force=true
+    const nextAcc1 = {
+      ...acc1,
+      updated_at: '2026-12-24T00:05:00Z',
+      extra: { codex_usage_updated_at: '2026-12-24T00:05:00Z', codex_5h_used_percent: 35 }
+    }
+    getBatchUsage.mockResolvedValue({
+      usage: { '42': { five_hour: { utilization: 35 }, seven_day: { utilization: 40 } } },
+      errors: {}
+    })
+    listWithEtag.mockResolvedValue({ notModified: false, etag: 'v2', data: { items: [nextAcc1, acc2], total: 2, pages: 1 } })
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+    expect(getBatchUsage).toHaveBeenCalledTimes(2)
+    expect(getBatchUsage).toHaveBeenLastCalledWith([42], false)
+
+    // Mixing a normal and a forced request in the same tick must NOT promote the normal account to force=true
+    getBatchUsage.mockClear()
+    const cells = wrapper.findAllComponents({ name: 'AccountUsageCell' })
+    const queueFn = cells[0].props('requestBatchedUsage') as (account: any, options?: { force?: boolean }) => void
+    const changedAcc1 = { ...nextAcc1, last_used_at: '2026-12-24T00:06:00Z' }
+    queueFn(changedAcc1)
+    queueFn(acc2, { force: true })
+    // Queueing acc2 again without force in the same tick keeps it deduplicated in the forced batch
+    queueFn(acc2)
+    await vi.advanceTimersByTimeAsync(1)
+    await flushPromises()
+
+    expect(getBatchUsage).toHaveBeenCalledTimes(2)
+    expect(getBatchUsage).toHaveBeenCalledWith([42], false)
+    expect(getBatchUsage).toHaveBeenCalledWith([43], true)
     wrapper.unmount()
   })
 

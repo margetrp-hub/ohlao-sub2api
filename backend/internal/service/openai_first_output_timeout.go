@@ -288,7 +288,7 @@ func openAIFirstOutputRequestBodyBytes(c *gin.Context) int {
 
 func isOpenAIHighReasoningEffort(reasoningEffort string) bool {
 	switch strings.ToLower(strings.TrimSpace(reasoningEffort)) {
-	case "high", "xhigh", "max", "persistent":
+	case "high", "xhigh", "max", ReasoningEffortPersistent:
 		return true
 	default:
 		return false

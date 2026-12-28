@@ -91,6 +91,7 @@ const STATUS_REFRESH_MAX_ATTEMPTS = 15
 
 let statusRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let fulfillmentRefreshStarted = false
+let restoredOrderId: number | undefined
 const refreshAttempts = ref(0)
 let disposed = false
 let refreshOrder: (() => Promise<ResolvedOrder | null>) | null = null
@@ -295,6 +296,7 @@ async function resolveOrderFromOutTradeNo(outTradeNo: string): Promise<ResolvedO
     const result = await paymentAPI.verifyOrder(outTradeNo)
     return result.data
   } catch (_err: unknown) {
+    if (disposed) return null
     try {
       const result = await paymentAPI.verifyOrderPublic(outTradeNo)
       return result.data
@@ -312,13 +314,17 @@ function clearStatusRefreshTimer(): void {
 }
 
 function clearRecoverySnapshot(): void {
-  if (disposed || typeof window === 'undefined' || !order.value) return
+  if (disposed || typeof window === 'undefined') return
   const snapshot = readPaymentRecoverySnapshot(window.localStorage.getItem(PAYMENT_RECOVERY_STORAGE_KEY), { allowExpiredForStatusCheck: true })
   if (!snapshot) return
-  const sameOrder = hasOrderId(order.value)
-    ? snapshot.orderId === order.value.id
-    : !!order.value.out_trade_no && snapshot.outTradeNo === order.value.out_trade_no
-  if (!sameOrder) return
+  if (order.value) {
+    const sameOrder = hasOrderId(order.value)
+      ? snapshot.orderId === order.value.id
+      : !!order.value.out_trade_no && snapshot.outTradeNo === order.value.out_trade_no
+    if (!sameOrder) return
+  } else if (!restoredOrderId || snapshot.orderId !== restoredOrderId) {
+    return
+  }
   clearPaymentRecoverySnapshot(window.localStorage, PAYMENT_RECOVERY_STORAGE_KEY)
 }
 
@@ -375,6 +381,7 @@ onMounted(async () => {
   })
   if (restored?.orderId) {
     orderId = restored.orderId
+    restoredOrderId = restored.orderId
   }
   if (restored?.currency) {
     currency.value = normalizePaymentCurrency(restored.currency)
@@ -385,6 +392,7 @@ onMounted(async () => {
 
   if (resumeToken) {
     const resolvedOrder = await resolveOrderFromResumeToken(resumeToken)
+    if (disposed) return
     if (resolvedOrder) {
       setResolvedOrder(resolvedOrder)
       if (!orderId) {
@@ -405,14 +413,18 @@ onMounted(async () => {
 
   if (!order.value && orderId && (!resumeToken || routeOrderId > 0)) {
     try {
-      setResolvedOrder(await paymentStore.pollOrderStatus(orderId))
+      const result = await paymentStore.pollOrderStatus(orderId)
+      if (disposed) return
+      setResolvedOrder(result)
     } catch (_err: unknown) {
+      if (disposed) return
       // Order lookup failed, will try legacy fallback below when possible.
     }
   }
 
   if (!order.value && shouldUsePublicOutTradeNo && (!resumeToken || resumeTokenLookupFailed)) {
     const legacyOrder = await resolveOrderFromOutTradeNo(outTradeNo)
+    if (disposed) return
     if (legacyOrder) {
       setResolvedOrder(legacyOrder)
       if (!orderId) {
@@ -433,6 +445,7 @@ onMounted(async () => {
   refreshOrder = async (): Promise<ResolvedOrder | null> => {
     if (resumeToken) {
       const resolvedOrder = await resolveOrderFromResumeToken(resumeToken)
+      if (disposed) return null
       if (resolvedOrder) {
         return resolvedOrder
       }
@@ -443,6 +456,7 @@ onMounted(async () => {
         const polled = await paymentStore.pollOrderStatus(orderId)
         if (polled) return polled
       } catch (_err: unknown) {
+        if (disposed) return null
         // Fall through to legacy public verification when order polling is unavailable.
       }
     }
@@ -459,6 +473,8 @@ onMounted(async () => {
   statusUnavailable.value = !order.value
   if (order.value) {
     clearRecoverySnapshotForTerminalStatus(order.value.status)
+  } else if (returnInfo.value) {
+    clearRecoverySnapshot()
   }
   scheduleStatusRefresh()
   loading.value = false

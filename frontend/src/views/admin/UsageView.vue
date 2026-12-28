@@ -646,7 +646,11 @@ const applyFilters = () => {
   if (activeTab.value === 'errors') {
     loadAdminErrors()
   } else {
+    // A pending response must not repopulate the hidden tab under new filters.
+    errReqSeq++
+    errLoading.value = false
     errRows.value = []
+    errTotal.value = 0
   }
 }
 const syncRolling24HoursWindow = () => {
@@ -954,6 +958,7 @@ const switchTab = (tab: DetailTab) => {
 }
 
 // Error tab state
+let errReqSeq = 0
 const errRows = ref<OpsErrorLog[]>([])
 const errLoading = ref(false)
 const errPage = ref(1)
@@ -968,7 +973,6 @@ const selectedErrorId = ref<number | null>(null)
 const toRFC3339 = (d: string | undefined, endOfDay = false): string | undefined =>
   d ? new Date(d + (endOfDay ? 'T23:59:59.999' : 'T00:00:00')).toISOString() : undefined
 
-let errReqSeq = 0
 const loadAdminErrors = async () => {
   errAbortController?.abort()
   const controller = new AbortController()
@@ -1032,6 +1036,7 @@ onMounted(() => {
   loadSavedErrColumns()
 })
 onUnmounted(() => {
+  errReqSeq++
   abortController?.abort()
   statsAbortController?.abort()
   modelStatsAbortController?.abort()

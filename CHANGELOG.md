@@ -2,6 +2,12 @@
 
 All notable changes to **OHLao Sub2API** (`margetrp-hub/ohlao-sub2api`) are documented in this file.
 
+## [v0.2.33-OL.1.0] - 2026-12-28
+
+### 同步上游 `Wei-Shaw/sub2api v0.2.33`
+- **完整合入上游 `v0.2.33`**：同步网关流式心跳/首字超时/请求过滤故障转移加固、`GPT-6.3` 持久推理策略与模型解析修复、Gemini 思考档位与 8K 图片计费迁移（`254_allow_8k_image_usage.sql`）、密码重置前端 URL 白名单（`frontend_url_allowlist`）、Anthropic 思考签名自动重试与音频输入校验、支付结果页履约轮询与账单明细修复。
+- **零回退保留全部 OHLao 二开能力**：保留分站多租户域名/支付/佣金/退款余额与 Wire 原生运行期依赖注入（25 处绑定 + `TestWireGen_PreservesOHLAORuntimeWiringInvariants`）、账号熔断观测与分组兜底标记、大请求体首字超时自适应缩放、UltraFast 路由与计费合约，以及 OHLao Craft UI `v1.44.3` 全站外观与 `SettingsView` 异步拆包结构。
+
 ## [v0.2.32-OL.1.22] - 2026-12-28
 
 ### OHLao Craft UI `v1.44.2` 同步、暗色黑曜石棱边 L1 流光、全链路液态玻璃与微缩侧栏版本号
