@@ -56,10 +56,14 @@
           <div class="pearl-admin-plan-identity"><strong :class="getPlanNameClass(row.group_id)">{{ value }}</strong><small v-if="row.description">{{ row.description }}</small><small v-else-if="row.features?.length">{{ row.features.slice(0, 2).join(' · ') }}</small></div>
         </template>
         <template #cell-group_id="{ value }">
-          <span v-if="isGroupMissing(value)" class="text-sm">
-            <span class="text-gray-400">#{{ value }}</span>
-            <span class="ml-1 badge badge-danger">{{ t('payment.admin.groupMissing') }}</span>
-          </span>
+          <UiBadge
+            v-if="isGroupMissing(value)"
+            tone="danger"
+            variant="compound"
+            emphasis="body"
+            :prefix="`#${value}`"
+            :value="t('payment.admin.groupMissing')"
+          />
           <GroupBadge
             v-else-if="getGroup(value)"
             :name="getGroup(value)!.name"
@@ -111,6 +115,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { UiBadge } from '@ai-design-system/ui/primitives'
 import { useAppStore } from '@/stores/app'
 import { adminPaymentAPI } from '@/api/admin/payment'
 import type { AdminPaymentConfig } from '@/api/admin/payment'

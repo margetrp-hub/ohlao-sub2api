@@ -40,6 +40,7 @@ const DataTableStub = {
   template: `
     <div>
       <div v-for="row in data" :key="row.id">
+        <slot name="cell-group_id" :value="row.group_id" :row="row" />
         <slot name="cell-price" :value="row.price" :row="row" />
       </div>
     </div>
@@ -103,5 +104,9 @@ describe('AdminPaymentPlansView', () => {
     expect(wrapper.text()).toContain('¥499.00CNY')
     expect(wrapper.text()).toContain('¥599.00')
     expect(wrapper.text()).toContain('$10.00')
+    const missingBadge = wrapper.find('.ui-badge[data-variant="compound"][data-emphasis="body"]')
+    expect(missingBadge.exists()).toBe(true)
+    expect(missingBadge.find('.ui-badge-prefix').text()).toBe('#1')
+    expect(missingBadge.find('.ui-badge-body').text()).toBe('payment.admin.groupMissing')
   })
 })

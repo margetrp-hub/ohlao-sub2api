@@ -222,6 +222,9 @@
 
 /* Unified C2 Vision Glaze badges & compact status chips (consumes upstream tokens). */
 :root[data-ui-theme='pearl'][data-palette] :is(.badge, .pearl-chip):not(.ui-badge) {
+  min-height: 24px;
+  line-height: 1.25;
+  font-size: var(--ui-font-caption, 12px);
   border: 1px solid transparent;
   border-radius: var(--ui-badge-radius, 7px);
   box-shadow: var(--ui-badge-shadow, none);

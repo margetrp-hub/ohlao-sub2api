@@ -604,7 +604,7 @@ onMounted(async () => {
           </tbody>
         </table>
       </div>
-      <div class="border-t border-[var(--pearl-divider,var(--border))] px-5 py-2.5">
+      <div class="border-t border-[var(--pearl-divider,var(--border))]">
         <Pagination
           :total="total"
           :page="page"
