@@ -9,7 +9,7 @@
       <label v-if="selectable" class="pearl-table-selection"><input type="checkbox" :checked="allVisibleSelected" :indeterminate="someVisibleSelected" data-test="select-all-mobile" @change="toggleAllVisible(($event.target as HTMLInputElement).checked)" /><span>{{ t('common.selectAll') }}</span></label>
       <div v-if="sortableColumns.length" class="pearl-mobile-sort"><select :value="sortKey" :aria-label="t('common.sortField')" @change="handleSort(($event.target as HTMLSelectElement).value)"><option v-if="!sortKey" value="" disabled>{{ t('common.sort') }}</option><option v-for="column in sortableColumns" :key="column.key" :value="column.key">{{ column.label }}</option></select><button type="button" :disabled="!sortKey" :aria-label="sortOrder === 'asc' ? t('common.sortDesc') : t('common.sortAsc')" @click="handleSort(sortKey)"><ArrowUpWideNarrow v-if="sortOrder === 'asc'" :size="15" /><ArrowDownWideNarrow v-else :size="15" /></button></div>
     </div>
-    <template v-if="loading"><div v-for="i in 4" :key="i" class="pearl-record-skeleton data-table-mobile-card data-table-mobile-card--loading" role="status" :aria-label="t('common.loading')"><span class="pearl-loading-block pearl-skeleton pearl-skeleton-title" /><span v-for="j in 3" :key="j" class="pearl-loading-block pearl-skeleton" /></div></template>
+    <template v-if="loading"><div v-for="i in 4" :key="i" class="pearl-record-skeleton data-table-mobile-card data-table-mobile-card--loading" role="status" :aria-label="t('common.loading')"><span class="ui-skeleton pearl-loading-block pearl-skeleton pearl-skeleton-title" /><span v-for="j in 3" :key="j" class="ui-skeleton pearl-loading-block pearl-skeleton" /></div></template>
     <div v-else-if="!data?.length" class="pearl-table-empty data-table-mobile-empty">
       <template v-if="error"><p role="alert">{{ t('common.loadFailed') }}</p><button type="button" class="btn btn-secondary" @click="emit('retry')">{{ t('common.tryAgain') }}</button></template>
       <slot v-else name="empty"><span class="pearl-empty-symbol"><Inbox :size="22" /></span><p>{{ t('empty.noData') }}</p></slot>
@@ -44,7 +44,7 @@
         </th>
       </tr></thead>
       <tbody class="pearl-table-body table-body">
-        <template v-if="loading"><tr v-for="i in 5" :key="i" class="pearl-loading-row"><td v-if="selectable" class="pearl-selection-cell"><span class="pearl-loading-block pearl-skeleton pearl-skeleton-check" /></td><td v-for="(column,index) in columns" :key="column.key"><span class="pearl-loading-block pearl-skeleton" :style="{ width: index === 0 ? '72%' : '58%' }" /></td></tr></template>
+        <template v-if="loading"><tr v-for="i in 5" :key="i" class="pearl-loading-row"><td v-if="selectable" class="pearl-selection-cell"><span class="ui-skeleton pearl-loading-block pearl-skeleton pearl-skeleton-check" /></td><td v-for="(column,index) in columns" :key="column.key"><span class="ui-skeleton pearl-loading-block pearl-skeleton" :style="{ width: index === 0 ? '72%' : '58%' }" /></td></tr></template>
         <tr v-else-if="!data?.length"><td :colspan="tableColumnCount"><div class="pearl-table-empty">
           <template v-if="error"><p role="alert">{{ t('common.loadFailed') }}</p><button type="button" class="btn btn-secondary" @click="emit('retry')">{{ t('common.tryAgain') }}</button></template>
           <slot v-else name="empty"><span class="pearl-empty-symbol"><Inbox :size="22" /></span><p>{{ t('empty.noData') }}</p></slot>

@@ -13,7 +13,7 @@
       </template>
 
       <div v-if="loadError" role="alert" class="pearl-account-error-state"><span>{{ loadError }}</span><button class="btn btn-secondary" :disabled="loading" @click="loadDashboard">{{ t('common.tryAgain') }}</button></div>
-      <div v-if="loading && !stats" class="pearl-finance-skeleton" :aria-label="t('common.loading')" aria-busy="true"><LoadingSpinner /></div>
+      <UiSkeleton v-if="loading && !stats" variant="page" :cards="3" :panels="2" :label="t('common.loading')" />
       <template v-if="stats">
         <div class="pearl-finance-summary" :aria-busy="loading">
           <section class="pearl-finance-today">
@@ -81,12 +81,12 @@ import { computed, ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { UiKineticRing } from '@ai-design-system/ui/charts'
 import { UiCraftCard } from '@ai-design-system/ui/kinetic'
+import { UiSkeleton } from '@ai-design-system/ui/primitives'
 import { useAppStore } from '@/stores/app'
 import { adminPaymentAPI } from '@/api/admin/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { CurrencyAmounts, DashboardStats, TopUserPaymentStats } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PearlAccountPage from '@/ui/pearl/components/account/PearlAccountPage.vue'
 import '@/ui/pearl/components/account/admin-pages.css'

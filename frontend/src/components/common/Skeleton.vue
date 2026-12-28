@@ -15,5 +15,5 @@ const style = computed(() => ({
 </script>
 
 <template>
-  <div class="pearl-loading-block" :class="variant === 'circle' ? 'rounded-full' : 'rounded-lg'" :style="style" aria-hidden="true" />
+  <div class="ui-skeleton ui-skel-block pearl-loading-block" :class="variant === 'circle' ? 'rounded-full' : 'rounded-lg'" :style="style" aria-hidden="true" />
 </template>
