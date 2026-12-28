@@ -20,7 +20,7 @@ func TestOpenAIResponsesUsagePersistent(t *testing.T) {
 		{"changed back", `"reasoning":{"effort":"disabled"},"input":[{"role":"user","content":"hello"},{"type":"configuration_update","reasoning":{"effort":"high"}}]`, "", "input.1.reasoning.effort", "high", "high", "high"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			wire, usage := captureResponsesEffortUsage(t, model, `{"model":"gpt-6.3-astra","service_tier":"priority",`+tc.fields+`}`, tc.ceiling)
+			wire, usage := captureResponsesEffortUsage(t, model, `{"model":"gpt-6.3-astra","service_tier":"priority",`+tc.fields+`}`, tc.ceiling, nil)
 			require.Equal(t, tc.wireEffort, gjson.GetBytes(wire, tc.wirePath).String())
 			require.Equal(t, "priority", gjson.GetBytes(wire, "service_tier").String())
 			require.Equal(t, &tc.requested, usage.RequestedReasoningEffort)
