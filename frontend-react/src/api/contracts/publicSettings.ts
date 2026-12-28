@@ -29,6 +29,7 @@ export interface PublicSettings {
   login_agreement_documents?: LoginAgreementDocument[]
   login_agreement_updated_at?: string
   login_agreement_content_deferred?: boolean
+  frontend_react_routes?: string[]
   [key: string]: unknown
 }
 

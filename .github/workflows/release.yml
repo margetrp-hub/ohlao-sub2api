@@ -113,6 +113,11 @@ jobs:
           npm --prefix apps/studio ci
           npm --prefix apps/haolema ci
           node scripts/build-embedded-apps.mjs --skip-install
+      - name: Build and embed React 19 C-side frontend
+        working-directory: frontend-react
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build:embed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: frontend-dist

@@ -260,6 +260,7 @@ const (
 	SettingKeyPasswordResetEnabled                = "password_reset_enabled"           // 是否启用忘记密码功能（需要先开启邮件验证）
 	SettingKeyFrontendURL                         = "frontend_url"                     // 前端基础URL，用于生成邮件中的重置密码链接
 	SettingKeyFrontendURLAllowlist                = "frontend_url_allowlist"           // 允许生成密码重置链接的前端基础URL白名单（JSON 数组）
+	SettingKeyFrontendReactRoutes                 = "frontend_react_routes"            // 启用 React 19 C 端平面的路由前缀（JSON 数组，空=全 Vue）
 	SettingKeyInvitationCodeEnabled               = "invitation_code_enabled"          // 是否启用邀请码注册
 	SettingKeyAffiliateEnabled                    = "affiliate_enabled"                // 邀请返利功能总开关
 	SettingKeySubsiteEnabled                      = "subsite_enabled"                  // 分站系统功能总开关

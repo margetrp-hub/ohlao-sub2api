@@ -183,6 +183,11 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 		return nil, fmt.Errorf("marshal frontend url allowlist: %w", err)
 	}
 	updates[SettingKeyFrontendURLAllowlist] = string(frontendURLAllowlistJSON)
+	frontendReactRoutesJSON, err := json.Marshal(settings.FrontendReactRoutes)
+	if err != nil {
+		return nil, fmt.Errorf("marshal frontend react routes: %w", err)
+	}
+	updates[SettingKeyFrontendReactRoutes] = string(frontendReactRoutesJSON)
 	updates[SettingKeyInvitationCodeEnabled] = strconv.FormatBool(settings.InvitationCodeEnabled)
 	updates[SettingKeyTotpEnabled] = strconv.FormatBool(settings.TotpEnabled)
 	updates[SettingKeyPasskeyEnabled] = strconv.FormatBool(settings.PasskeyEnabled)

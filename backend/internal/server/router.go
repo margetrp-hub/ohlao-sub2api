@@ -101,6 +101,7 @@ func SetupRouter(
 				func(ctx context.Context) bool { return service.EffectiveStudioEnabled(ctx, settingService) },
 				func(ctx context.Context) bool { return service.EffectiveGameEnabled(ctx, settingService) },
 			)
+			frontendServer.SetReactRoutesProvider(settingService.GetFrontendReactRoutes)
 			// Register combined callback: invalidate HTML cache + refresh frame origins
 			settingService.SetOnUpdateCallback(func() {
 				frontendServer.InvalidateCache()

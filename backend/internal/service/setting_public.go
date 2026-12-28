@@ -189,6 +189,64 @@ func (s *SettingService) GetFrontendURLAllowlist(ctx context.Context) []string {
 	return []string{}
 }
 
+func parseFrontendReactRoutesSetting(raw string) ([]string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return []string{}, nil
+	}
+	var entries []string
+	if err := json.Unmarshal([]byte(trimmed), &entries); err != nil {
+		return nil, fmt.Errorf("must be a JSON string array: %w", err)
+	}
+	return config.NormalizeFrontendReactRoutes(entries)
+}
+
+// resolveFrontendReactRoutesFromMap resolves effective React routes from a
+// settings map. An explicitly stored DB value (including "[]") takes precedence
+// over the environment/config fallback so one-click rollback to Vue works
+// immediately without restarting the container.
+func (s *SettingService) resolveFrontendReactRoutesFromMap(settings map[string]string) []string {
+	if value, ok := settings[SettingKeyFrontendReactRoutes]; ok && strings.TrimSpace(value) != "" {
+		parsed, err := parseFrontendReactRoutesSetting(value)
+		if err != nil {
+			slog.Warn("invalid persisted frontend_react_routes; falling back to Vue", "error", err)
+			return []string{}
+		}
+		return parsed
+	}
+	if s != nil && s.cfg != nil && len(s.cfg.Server.FrontendReactRoutes) > 0 {
+		if parsed, err := config.NormalizeFrontendReactRoutes(s.cfg.Server.FrontendReactRoutes); err == nil {
+			return parsed
+		}
+	}
+	return []string{}
+}
+
+// GetFrontendReactRoutes returns the active C-side React 19 route prefixes
+// (DB setting takes precedence over FRONTEND_REACT_ROUTES env fallback; empty = 100% Vue).
+func (s *SettingService) GetFrontendReactRoutes(ctx context.Context) []string {
+	if s == nil {
+		return []string{}
+	}
+	if s.settingRepo != nil {
+		val, err := s.settingRepo.GetValue(ctx, SettingKeyFrontendReactRoutes)
+		if err == nil && strings.TrimSpace(val) != "" {
+			parsed, parseErr := parseFrontendReactRoutesSetting(val)
+			if parseErr != nil {
+				slog.Warn("invalid persisted frontend_react_routes; falling back to Vue", "error", parseErr)
+				return []string{}
+			}
+			return parsed
+		}
+	}
+	if s.cfg != nil && len(s.cfg.Server.FrontendReactRoutes) > 0 {
+		if parsed, err := config.NormalizeFrontendReactRoutes(s.cfg.Server.FrontendReactRoutes); err == nil {
+			return parsed
+		}
+	}
+	return []string{}
+}
+
 // ResolvePasswordResetFrontendURL resolves the password reset base URL for a request Origin.
 // Only an exact origin match against the admin-configured allowlist selects an allowlist URL;
 // all other requests silently fall back to the default frontend_url.
@@ -291,6 +349,7 @@ func (s *SettingService) GetFrontendURL(ctx context.Context) string {
 func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings, error) {
 	keys := []string{
 		SettingKeyRegistrationEnabled,
+		SettingKeyFrontendReactRoutes,
 		SettingKeyEmailVerifyEnabled,
 		SettingKeyForceEmailOnThirdPartySignup,
 		SettingKeyRegistrationEmailSuffixWhitelist,
@@ -527,6 +586,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
+
+		FrontendReactRoutes: s.resolveFrontendReactRoutesFromMap(settings),
 
 		SubsiteShowMainAnnouncements: true,
 		SubsiteSelfApplyEnabled:      settings[SettingKeySubsiteEnabled] == "true" && settings[SubsiteSettingKeySelfApplyEnabled] == "true",
@@ -867,36 +928,37 @@ type PublicSettingsInjectionPayload struct {
 	// monitors; fail-closed (absent/false = hidden). Admin UI always shows it.
 	// ChannelMonitorHideUserRanking hides the user ranking tab and /users payload
 	// from non-admin channel-monitor v2 viewers; default false (visible).
-	ChannelMonitorHideUserRanking bool    `json:"channel_monitor_hide_user_ranking"`
-	ChannelMonitorShowQuota       bool    `json:"channel_monitor_show_quota"`
-	AvailableChannelsEnabled      bool    `json:"available_channels_enabled"`
-	SubscriptionEnabled           bool    `json:"subscription_enabled"`
-	ModelPlazaEnabled             bool    `json:"model_plaza_enabled"`
-	ModelPlazaRequireAuth         bool    `json:"model_plaza_require_auth"`
-	PluginManagementEnabled       bool    `json:"plugin_management_enabled"`
-	AffiliateEnabled              bool    `json:"affiliate_enabled"`
-	SubsiteEnabled                bool    `json:"subsite_enabled"`
-	TicketEnabled                 bool    `json:"ticket_enabled"`
-	TicketMinBalance              float64 `json:"ticket_min_balance"`
-	TeamEnabled                   bool    `json:"team_enabled"`
-	TeamSelfApplyEnabled          bool    `json:"team_self_apply_enabled"`
-	StudioEnabled                 bool    `json:"studio_enabled"`
-	GameEnabled                   bool    `json:"game_enabled"`
-	RiskControlEnabled            bool    `json:"risk_control_enabled"`
-	AllowUserViewErrorRequests    bool    `json:"allow_user_view_error_requests"`
-	IsSubsite                     bool    `json:"is_subsite"`
-	SubsiteID                     int64   `json:"subsite_id"`
-	SubsiteDomain                 string  `json:"subsite_domain"`
-	SubsiteFooterText             string  `json:"subsite_footer_text"`
-	SubsiteHomeTheme              string  `json:"subsite_home_theme,omitempty"`
-	SubsiteHomeCustomURL          string  `json:"subsite_home_custom_url,omitempty"`
-	SubsiteDefaultThemePalette    string  `json:"subsite_default_theme_palette,omitempty"`
-	SubsiteDefaultThemeMode       string  `json:"subsite_default_theme_mode,omitempty"`
-	SubsiteLoginMediaURL          string  `json:"subsite_login_media_url,omitempty"`
-	SubsiteLoginMediaType         string  `json:"subsite_login_media_type,omitempty"`
-	SubsitePaymentMode            string  `json:"subsite_payment_mode,omitempty"`
-	SubsiteShowMainAnnouncements  bool    `json:"subsite_show_main_announcements"`
-	SubsiteSelfApplyEnabled       bool    `json:"subsite_self_apply_enabled"`
+	ChannelMonitorHideUserRanking bool     `json:"channel_monitor_hide_user_ranking"`
+	ChannelMonitorShowQuota       bool     `json:"channel_monitor_show_quota"`
+	AvailableChannelsEnabled      bool     `json:"available_channels_enabled"`
+	SubscriptionEnabled           bool     `json:"subscription_enabled"`
+	ModelPlazaEnabled             bool     `json:"model_plaza_enabled"`
+	ModelPlazaRequireAuth         bool     `json:"model_plaza_require_auth"`
+	PluginManagementEnabled       bool     `json:"plugin_management_enabled"`
+	AffiliateEnabled              bool     `json:"affiliate_enabled"`
+	SubsiteEnabled                bool     `json:"subsite_enabled"`
+	TicketEnabled                 bool     `json:"ticket_enabled"`
+	TicketMinBalance              float64  `json:"ticket_min_balance"`
+	TeamEnabled                   bool     `json:"team_enabled"`
+	TeamSelfApplyEnabled          bool     `json:"team_self_apply_enabled"`
+	StudioEnabled                 bool     `json:"studio_enabled"`
+	GameEnabled                   bool     `json:"game_enabled"`
+	RiskControlEnabled            bool     `json:"risk_control_enabled"`
+	AllowUserViewErrorRequests    bool     `json:"allow_user_view_error_requests"`
+	IsSubsite                     bool     `json:"is_subsite"`
+	SubsiteID                     int64    `json:"subsite_id"`
+	SubsiteDomain                 string   `json:"subsite_domain"`
+	SubsiteFooterText             string   `json:"subsite_footer_text"`
+	SubsiteHomeTheme              string   `json:"subsite_home_theme,omitempty"`
+	SubsiteHomeCustomURL          string   `json:"subsite_home_custom_url,omitempty"`
+	SubsiteDefaultThemePalette    string   `json:"subsite_default_theme_palette,omitempty"`
+	SubsiteDefaultThemeMode       string   `json:"subsite_default_theme_mode,omitempty"`
+	SubsiteLoginMediaURL          string   `json:"subsite_login_media_url,omitempty"`
+	SubsiteLoginMediaType         string   `json:"subsite_login_media_type,omitempty"`
+	SubsitePaymentMode            string   `json:"subsite_payment_mode,omitempty"`
+	SubsiteShowMainAnnouncements  bool     `json:"subsite_show_main_announcements"`
+	SubsiteSelfApplyEnabled       bool     `json:"subsite_self_apply_enabled"`
+	FrontendReactRoutes           []string `json:"frontend_react_routes"`
 }
 
 func normalizeLegacyMainSiteAssetURL(raw string) string {
@@ -1036,6 +1098,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		SubsitePaymentMode:                   settings.SubsitePaymentMode,
 		SubsiteShowMainAnnouncements:         settings.SubsiteShowMainAnnouncements,
 		SubsiteSelfApplyEnabled:              settings.SubsiteSelfApplyEnabled,
+		FrontendReactRoutes:                  settings.FrontendReactRoutes,
 	}, nil
 }
 

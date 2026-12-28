@@ -85,6 +85,10 @@ export const useAppStore = defineStore('app', () => {
   const ticketMinBalance = computed(() => Math.max(0, Number(cachedPublicSettings.value?.ticket_min_balance ?? 0) || 0))
   const teamEnabled = computed(() => cachedPublicSettings.value?.team_enabled !== false)
   const teamSelfApplyEnabled = computed(() => cachedPublicSettings.value?.team_self_apply_enabled ?? true)
+  const frontendReactRoutes = computed<string[]>(() => {
+    const routes = cachedPublicSettings.value?.frontend_react_routes
+    return Array.isArray(routes) ? routes : []
+  })
 
   const loadingCount = ref<number>(0)
 
@@ -558,6 +562,7 @@ export const useAppStore = defineStore('app', () => {
         service_quota_enabled: false,
         affiliate_enabled: false,
         allow_user_view_error_requests: false,
+        frontend_react_routes: [],
         is_subsite: false,
         subsite_id: 0,
         subsite_domain: '',
@@ -672,6 +677,7 @@ export const useAppStore = defineStore('app', () => {
     ticketMinBalance,
     teamEnabled,
     teamSelfApplyEnabled,
+    frontendReactRoutes,
 
     // Actions
     toggleSidebar,

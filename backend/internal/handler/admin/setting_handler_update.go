@@ -32,6 +32,7 @@ type UpdateSettingsRequest struct {
 	PasswordResetEnabled                bool                         `json:"password_reset_enabled"`
 	FrontendURL                         string                       `json:"frontend_url"`
 	FrontendURLAllowlist                *[]string                    `json:"frontend_url_allowlist"`
+	FrontendReactRoutes                 *[]string                    `json:"frontend_react_routes"`
 	InvitationCodeEnabled               bool                         `json:"invitation_code_enabled"`
 	TotpEnabled                         bool                         `json:"totp_enabled"`             // TOTP 双因素认证
 	PasskeyEnabled                      *bool                        `json:"passkey_enabled"`          // Passkey 登录（省略=保持现值）
@@ -1299,6 +1300,17 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	} else {
 		omitted[service.SettingKeyFrontendURLAllowlist] = struct{}{}
 	}
+	frontendReactRoutes := append([]string(nil), previousSettings.FrontendReactRoutes...)
+	if req.FrontendReactRoutes != nil {
+		normalizedReactRoutes, err := config.NormalizeFrontendReactRoutes(*req.FrontendReactRoutes)
+		if err != nil {
+			response.BadRequest(c, "Frontend React routes invalid: "+err.Error())
+			return
+		}
+		frontendReactRoutes = normalizedReactRoutes
+	} else {
+		omitted[service.SettingKeyFrontendReactRoutes] = struct{}{}
+	}
 
 	// 自定义菜单项验证
 	const (
@@ -1569,6 +1581,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		PasswordResetEnabled:                req.PasswordResetEnabled,
 		FrontendURL:                         req.FrontendURL,
 		FrontendURLAllowlist:                frontendURLAllowlist,
+		FrontendReactRoutes:                 frontendReactRoutes,
 		InvitationCodeEnabled:               req.InvitationCodeEnabled,
 		TotpEnabled:                         req.TotpEnabled,
 		PasskeyEnabled:                      passkeyEnabled,
@@ -2283,6 +2296,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		PasswordResetEnabled:                                   updatedSettings.PasswordResetEnabled,
 		FrontendURL:                                            updatedSettings.FrontendURL,
 		FrontendURLAllowlist:                                   updatedSettings.FrontendURLAllowlist,
+		FrontendReactRoutes:                                    updatedSettings.FrontendReactRoutes,
 		InvitationCodeEnabled:                                  updatedSettings.InvitationCodeEnabled,
 		TotpEnabled:                                            updatedSettings.TotpEnabled,
 		TotpEncryptionKeyConfigured:                            h.settingService.IsTotpEncryptionKeyConfigured(),

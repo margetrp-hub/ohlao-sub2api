@@ -13,6 +13,7 @@ interface AppState {
   siteLogo: string
   apiBaseUrl: string
   isSubsite: boolean
+  frontendReactRoutes: string[] | null
   fetchPublicSettings: (force?: boolean) => Promise<PublicSettings | null>
 }
 
@@ -25,6 +26,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   siteLogo: '',
   apiBaseUrl: '',
   isSubsite: false,
+  frontendReactRoutes:
+    typeof window !== 'undefined' && Array.isArray(window.__APP_CONFIG__?.frontend_react_routes)
+      ? [...window.__APP_CONFIG__.frontend_react_routes]
+      : null,
   fetchPublicSettings: (force = false) => {
     if (inflight) return inflight
     if (!force && get().publicSettingsLoaded) return Promise.resolve(get().publicSettings)
@@ -39,6 +44,9 @@ export const useAppStore = create<AppState>((set, get) => ({
             siteLogo: settings.site_logo || '',
             apiBaseUrl: settings.api_base_url || '',
             isSubsite: Boolean(settings.is_subsite),
+            frontendReactRoutes: Array.isArray(settings.frontend_react_routes)
+              ? [...settings.frontend_react_routes]
+              : get().frontendReactRoutes,
           })
         }
         return settings

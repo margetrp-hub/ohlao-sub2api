@@ -301,6 +301,8 @@ export interface PublicSettings {
   team_enabled?: boolean
   team_self_apply_enabled?: boolean
   allow_user_view_error_requests?: boolean
+  /** Active C-side React 19 route prefixes (empty = 100% Vue 3). */
+  frontend_react_routes?: string[]
   /** True when the deployment configures MCP_PUBLIC_URL; MCP is disabled otherwise. */
   mcp_enabled?: boolean
   is_subsite?: boolean

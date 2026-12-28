@@ -30,6 +30,7 @@ RUN corepack enable && corepack prepare pnpm@9 --activate
 
 # Install dependencies first (better caching)
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
+COPY frontend/vendor/ ./vendor/
 RUN --mount=type=cache,id=sub2api-pnpm-store,target=/root/.local/share/pnpm/store \
     if [ -n "${NPM_CONFIG_REGISTRY}" ]; then pnpm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
     pnpm install --frozen-lockfile --prefer-offline
@@ -63,6 +64,17 @@ COPY apps/haolema/ ./
 RUN npm run build && \
     rm -rf /app/backend/internal/web/dist/game && \
     cp -r dist /app/backend/internal/web/dist/game
+
+# Build React 19 C-side frontend into /app/backend/internal/web/dist/react
+# (shares ../frontend/vendor/* tarballs and ../frontend/src/i18n/locales + /app/docs/legal)
+WORKDIR /app/frontend-react
+COPY frontend-react/package.json frontend-react/pnpm-lock.yaml ./
+COPY frontend-react/vendor/ ./vendor/
+RUN --mount=type=cache,id=sub2api-pnpm-store,target=/root/.local/share/pnpm/store \
+    if [ -n "${NPM_CONFIG_REGISTRY}" ]; then pnpm config set registry "${NPM_CONFIG_REGISTRY}"; fi && \
+    pnpm install --frozen-lockfile --prefer-offline
+COPY frontend-react/ ./
+RUN pnpm run build:embed
 
 # -----------------------------------------------------------------------------
 # Stage 2: Backend Builder

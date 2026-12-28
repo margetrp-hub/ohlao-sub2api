@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node scripts/sync-i18n.mjs && vite",
     "build": "node scripts/sync-i18n.mjs && node scripts/sync-i18n.mjs --check && node scripts/check-boundaries.mjs && node scripts/check-versions.mjs && tsc --noEmit && vite build",
+    "build:embed": "node scripts/sync-i18n.mjs && node scripts/sync-i18n.mjs --check && node scripts/check-boundaries.mjs && node scripts/check-versions.mjs && tsc --noEmit && vite build --outDir ../backend/internal/web/dist/react --emptyOutDir",
     "preview": "vite preview",
     "sync:i18n": "node scripts/sync-i18n.mjs",
     "check:i18n": "node scripts/sync-i18n.mjs --check",
