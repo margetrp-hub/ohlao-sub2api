@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Local npm lockfile is generated against local vendor stubs (see README);
+# regenerate the real lockfile (pnpm, per plan §3.2) inside the repo.
+package-lock.json
+# Synced read-only locale copy (scripts/sync-i18n.mjs); source of truth is
+# ../frontend/src/i18n/locales — never hand-edit, never commit drift.
+src/i18n/locales-synced/

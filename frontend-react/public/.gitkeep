@@ -1,0 +1,1 @@
+# Brand assets (logo.svg, manifest) come from the Vue frontend public/ at repo integration time; site logo is normally injected via public settings.

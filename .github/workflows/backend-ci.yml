@@ -63,6 +63,34 @@ jobs:
       - name: Frontend typecheck and critical vitest
         run: make test-frontend
 
+  frontend-react:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 9
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          cache-dependency-path: frontend-react/pnpm-lock.yaml
+      - name: Install React frontend dependencies
+        working-directory: frontend-react
+        run: pnpm install --frozen-lockfile
+      - name: Verify CraftUI parity, i18n sync, API boundaries, tests, and build
+        working-directory: frontend-react
+        run: |
+          pnpm run check:versions
+          pnpm run sync:i18n
+          pnpm run check:i18n
+          pnpm run check:boundaries
+          pnpm run typecheck
+          pnpm run test
+          pnpm run build
+
   golangci-lint:
     runs-on: ubuntu-latest
     steps:
