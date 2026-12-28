@@ -70,7 +70,7 @@ export const pearlPalettes: readonly PearlPaletteDefinition[] = [
     nameEn: 'Sky Blue',
     layoutHint: '原生液态折射 · 晴空亮蓝',
     layoutHintEn: 'Liquid optics · sky blue',
-    swatch: 'linear-gradient(135deg,#e6eefb 46%,#007aff 54%)',
+    swatch: 'linear-gradient(135deg,#e6eefb 46%,#0a4ec2 54%)',
   },
   {
     id: 'google',
@@ -618,7 +618,9 @@ export function setPearlTransparency(value: number) {
   pearlTransparency.value = next
   save('ohlao:pearl:transparency', String(next))
   if (typeof document !== 'undefined') {
-    document.documentElement.style.setProperty('--ui-glass-tint', `${100 - next}%`)
+    const frost = 100 - next
+    document.documentElement.style.setProperty('--ui-glass-tint', `${frost}%`)
+    document.documentElement.style.setProperty('--ui-glass-frost', String(frost / 100))
     document.documentElement.setAttribute('data-ui-force-glass', 'true')
   }
 }

@@ -85,15 +85,15 @@
   --border: #d8e3f0;
   --text: #131b26;
   --muted: #5c6b7e;
-  --accent: #0b66e4;
+  --accent: #0a4ec2;
   --on-accent: #ffffff;
-  --accent-soft: #e6f0ff;
+  --accent-soft: #dceaff;
   --glow-primary: #38bdf8;
   --glow-secondary: #818cf8;
   --danger: #d9384a;
   --warning: #b86b08;
   --success: #0d8a64;
-  --info: #0b66e4;
+  --info: #0a4ec2;
   --overlay: rgba(15, 23, 42, .24);
   --shadow: 0 16px 38px -18px rgba(15, 34, 66, .14);
   --page-wash: none;
@@ -104,7 +104,7 @@
   --wallet-border: rgba(255, 255, 255, .42);
   --wallet-button-bg: #ffffff;
   --wallet-button-text: #0e2244;
-  --palette-pair: linear-gradient(135deg, #e8f3ff 0%, #7dd3fc 46%, #0b66e4 100%);
+  --palette-pair: linear-gradient(135deg, #e8f3ff 0%, #7dd3fc 46%, #0a4ec2 100%);
 }
 
 :root[data-ui-theme="pearl"][data-palette="liquid-glass"][data-theme="dark"] {
