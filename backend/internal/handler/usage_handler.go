@@ -428,7 +428,7 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 		}
 	}
 
-	if startPtr != nil && endPtr != nil && !startPtr.Before(*endPtr) && !(exactEndTime && startPtr.Equal(*endPtr)) {
+	if startPtr != nil && endPtr != nil && !startPtr.Before(*endPtr) && (!exactEndTime || !startPtr.Equal(*endPtr)) {
 		response.BadRequest(c, "Invalid time range: start_time must be <= end_time")
 		return nil, false
 	}
