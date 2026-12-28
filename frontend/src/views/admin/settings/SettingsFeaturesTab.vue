@@ -1,4 +1,9 @@
 <template>
+        <SettingsReactRoutesCard
+          :model-value="form.frontend_react_routes"
+          @update:model-value="handleReactRoutesUpdate"
+        />
+
         <div class="card">
           <div class="border-b border-ui-border px-6 py-4">
             <h2 class="text-lg font-semibold text-ui-text">
@@ -966,6 +971,9 @@ import { useAppStore } from "@/stores";
 const StudioGameLotterySettingsCard = defineAsyncComponent(
   () => import("@/components/admin/StudioGameLotterySettingsCard.vue"),
 );
+const SettingsReactRoutesCard = defineAsyncComponent(
+  () => import("@/views/admin/settings/SettingsReactRoutesCard.vue"),
+);
 const OpenAIFastPolicyUserSelector = defineAsyncComponent(
   () => import("@/views/admin/settings/OpenAIFastPolicyUserSelector.vue"),
 );
@@ -1002,6 +1010,7 @@ export interface FeaturesSettingsForm {
   ticket_min_balance?: number;
   ticket_email_notify_enabled: boolean;
   team_enabled: boolean;
+  frontend_react_routes: string[];
 }
 
 const props = defineProps<{
@@ -1014,6 +1023,10 @@ const emit = defineEmits<{
 }>();
 
 const form = props.form;
+
+function handleReactRoutesUpdate(routes: string[]) {
+  form.frontend_react_routes = routes;
+}
 const { t, locale } = useI18n();
 const appStore = useAppStore();
 const isZhLocale = computed(() => locale.value.startsWith("zh"));

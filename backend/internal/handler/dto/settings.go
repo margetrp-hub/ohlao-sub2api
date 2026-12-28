@@ -36,6 +36,7 @@ type SystemSettings struct {
 	PasswordResetEnabled                bool                     `json:"password_reset_enabled"`
 	FrontendURL                         string                   `json:"frontend_url"`
 	FrontendURLAllowlist                []string                 `json:"frontend_url_allowlist"`
+	FrontendReactRoutes                 []string                 `json:"frontend_react_routes"`
 	InvitationCodeEnabled               bool                     `json:"invitation_code_enabled"`
 	TotpEnabled                         bool                     `json:"totp_enabled"`                   // TOTP 双因素认证
 	TotpEncryptionKeyConfigured         bool                     `json:"totp_encryption_key_configured"` // TOTP 加密密钥是否已配置
@@ -471,6 +472,8 @@ type PublicSettings struct {
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	FrontendReactRoutes []string `json:"frontend_react_routes"`
 
 	IsSubsite                    bool   `json:"is_subsite"`
 	SubsiteID                    int64  `json:"subsite_id"`

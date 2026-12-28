@@ -59,6 +59,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if !equalStringSlice(before.FrontendURLAllowlist, after.FrontendURLAllowlist) {
 		changed = append(changed, "frontend_url_allowlist")
 	}
+	if !equalStringSlice(before.FrontendReactRoutes, after.FrontendReactRoutes) {
+		changed = append(changed, "frontend_react_routes")
+	}
 	if before.TotpEnabled != after.TotpEnabled {
 		changed = append(changed, "totp_enabled")
 	}

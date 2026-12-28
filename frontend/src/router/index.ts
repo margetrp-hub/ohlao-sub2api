@@ -24,6 +24,7 @@ import {
   isRouteHiddenInSimpleMode,
   matchesRoutePrefix,
 } from '@/utils/featureFlags'
+import { matchesFrontendReactRoute } from '@/utils/frontendPlane'
 
 /**
  * Route definitions with lazy loading
@@ -1101,6 +1102,18 @@ router.beforeEach(async (to, _from, next) => {
   if (!authInitialized) {
     authStore.checkAuth()
     authInitialized = true
+  }
+
+  // Dual-plane cross-boundary handoff: routes enabled on the React 19 C-side
+  // plane perform a full-page load so Go FrontendServer serves dist/react/index.html.
+  // Admin/subsite-admin/setup are permanently blocked inside matchesFrontendReactRoute.
+  if (
+    typeof window !== 'undefined' &&
+    appStore.frontendReactRoutes.length > 0 &&
+    matchesFrontendReactRoute(to.path, appStore.frontendReactRoutes)
+  ) {
+    window.location.assign(to.fullPath)
+    return
   }
 
   // Check if route requires authentication

@@ -8104,6 +8104,7 @@ const form = reactive<SettingsForm>({
   }>,
   frontend_url: "",
   frontend_url_allowlist: [],
+  frontend_react_routes: [],
   smtp_host: "",
   smtp_port: 587,
   smtp_username: "",
@@ -9358,6 +9359,9 @@ async function loadSettings() {
     form.frontend_url_allowlist = Array.isArray(settings.frontend_url_allowlist)
       ? [...settings.frontend_url_allowlist]
       : [];
+    form.frontend_react_routes = Array.isArray(settings.frontend_react_routes)
+      ? [...settings.frontend_react_routes]
+      : [];
     frontendUrlAllowlistInput.value = formatFrontendUrlAllowlist(
       form.frontend_url_allowlist,
     );
@@ -9755,6 +9759,7 @@ async function saveSettings() {
       custom_endpoints: form.custom_endpoints,
       frontend_url: form.frontend_url,
       frontend_url_allowlist: form.frontend_url_allowlist,
+      frontend_react_routes: form.frontend_react_routes,
       smtp_host: form.smtp_host,
       smtp_port: form.smtp_port,
       smtp_username: form.smtp_username,
@@ -10114,6 +10119,9 @@ async function saveSettings() {
     forwardedClientIpHeaderDraft.value = "";
     form.frontend_url_allowlist = Array.isArray(updated.frontend_url_allowlist)
       ? [...updated.frontend_url_allowlist]
+      : [];
+    form.frontend_react_routes = Array.isArray(updated.frontend_react_routes)
+      ? [...updated.frontend_react_routes]
       : [];
     frontendUrlAllowlistInput.value = formatFrontendUrlAllowlist(
       form.frontend_url_allowlist,

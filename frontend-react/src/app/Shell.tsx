@@ -19,9 +19,35 @@ import {
 import type { Decoration, DesignStyle, FontFamily, Palette } from '@ai-design-system/tokens'
 import { setLocale } from '@/i18n'
 import { useLocale } from './useLocale'
+import { isTargetOnReactPlane } from './plane'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useAppearanceStore } from '@/stores/appearance'
+
+function PlaneNavLink({
+  to,
+  enabledRoutes,
+  className,
+  children,
+}: {
+  to: string
+  enabledRoutes: readonly string[] | null
+  className?: string
+  children: ReactNode
+}) {
+  if (isTargetOnReactPlane(to, enabledRoutes)) {
+    return (
+      <NavLink className={className} to={to}>
+        {children}
+      </NavLink>
+    )
+  }
+  return (
+    <a className={className} href={to}>
+      {children}
+    </a>
+  )
+}
 
 const LOCALE_OPTIONS: ReadonlyArray<LocaleOption> = [
   { code: 'zh-CN', label: 'Chinese', nativeLabel: '中文', shortLabel: '中', dir: 'ltr' },
@@ -32,8 +58,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const { locale, t } = useLocale()
   const siteName = useAppStore((s) => s.siteName)
   const siteLogo = useAppStore((s) => s.siteLogo)
+  const frontendReactRoutes = useAppStore((s) => s.frontendReactRoutes)
   const fetchPublicSettings = useAppStore((s) => s.fetchPublicSettings)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const isAdmin = useAuthStore((s) => s.isAdmin)
 
   const mode = useAppearanceStore((s) => s.mode)
   const modePreference = useAppearanceStore((s) => s.modePreference)
@@ -95,17 +123,29 @@ export function Shell({ children }: { children: ReactNode }) {
             </a>
 
             <nav className="react-shell-nav" aria-label="Primary">
-              <NavLink className="react-shell-nav-link" to="/model-plaza">
+              <PlaneNavLink
+                className="react-shell-nav-link"
+                to="/model-plaza"
+                enabledRoutes={frontendReactRoutes}
+              >
                 {t('nav.modelPlaza')}
-              </NavLink>
-              <NavLink className="react-shell-nav-link" to="/key-usage">
+              </PlaneNavLink>
+              <PlaneNavLink
+                className="react-shell-nav-link"
+                to="/key-usage"
+                enabledRoutes={frontendReactRoutes}
+              >
                 {t('keyUsage.title')}
-              </NavLink>
-              <NavLink className="react-shell-nav-link" to="/docs">
+              </PlaneNavLink>
+              <PlaneNavLink
+                className="react-shell-nav-link"
+                to="/docs"
+                enabledRoutes={frontendReactRoutes}
+              >
                 {t('home.docs')}
-              </NavLink>
+              </PlaneNavLink>
               {isAuthenticated ? (
-                <a className="react-shell-nav-link" href="/dashboard">
+                <a className="react-shell-nav-link" href={isAdmin ? '/admin/dashboard' : '/dashboard'}>
                   {t('home.dashboard')}
                 </a>
               ) : (

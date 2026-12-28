@@ -32,6 +32,9 @@ func (s *FrontendServer) InvalidateCache() {}
 // SetEmbeddedAppGates is a no-op for non-embed builds
 func (s *FrontendServer) SetEmbeddedAppGates(studioEnabled, gameEnabled func(context.Context) bool) {}
 
+// SetReactRoutesProvider is a no-op for non-embed builds
+func (s *FrontendServer) SetReactRoutesProvider(provider func(context.Context) []string) {}
+
 // Middleware returns a handler that returns 404 for non-embed builds
 func (s *FrontendServer) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {

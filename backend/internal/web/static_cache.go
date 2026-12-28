@@ -16,9 +16,10 @@ const staticAssetsCacheControl = "public, max-age=31536000, immutable"
 // missing file under assets/ during a blue-green or process-level version switch.
 const missingAssetCacheControl = "no-store"
 
-// isEmbeddedAssetPath reports whether a cleaned URL path is under assets/.
+// isEmbeddedAssetPath reports whether a cleaned URL path is under assets/ or react/assets/.
 func isEmbeddedAssetPath(cleanPath string) bool {
-	return strings.HasPrefix(strings.TrimPrefix(cleanPath, "/"), "assets/")
+	trimmed := strings.TrimPrefix(cleanPath, "/")
+	return strings.HasPrefix(trimmed, "assets/") || strings.HasPrefix(trimmed, "react/assets/")
 }
 
 // isFingerprintedEmbeddedAssetPath reports whether a cleaned URL path refers to
@@ -26,7 +27,7 @@ func isEmbeddedAssetPath(cleanPath string) bool {
 // (8-char URL-safe Vite hash or 10..16-char alphanumeric/hex bundle hash).
 func isFingerprintedEmbeddedAssetPath(cleanPath string) bool {
 	cleanPath = strings.TrimPrefix(cleanPath, "/")
-	if !strings.HasPrefix(cleanPath, "assets/") {
+	if !strings.HasPrefix(cleanPath, "assets/") && !strings.HasPrefix(cleanPath, "react/assets/") {
 		return false
 	}
 

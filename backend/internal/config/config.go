@@ -785,6 +785,7 @@ type ServerConfig struct {
 	EnableServerTiming       bool      `mapstructure:"enable_server_timing"`   // Admin UI Server-Timing response header
 	FrontendURL              string    `mapstructure:"frontend_url"`           // 前端基础 URL，用于生成邮件中的外部链接
 	FrontendURLAllowlist     []string  `mapstructure:"frontend_url_allowlist"` // 允许生成密码重置链接的前端基础 URL 白名单
+	FrontendReactRoutes      []string  `mapstructure:"frontend_react_routes"`  // 启用 React 19 C 端平面的路由前缀列表（环境变量兜底，DB 优先）
 	ReadHeaderTimeout        int       `mapstructure:"read_header_timeout"`    // 读取请求头超时（秒）
 	MaxHeaderBytes           int       `mapstructure:"max_header_bytes"`       // 请求头最大字节数（HTTP/2 映射为 header-list 上限）
 	IdleTimeout              int       `mapstructure:"idle_timeout"`           // 空闲连接超时（秒）
@@ -2020,6 +2021,10 @@ func load(allowMissingJWTSecret bool) (*Config, error) {
 	}
 	trustedProxiesEnv, trustedProxiesEnvConfigured := os.LookupEnv("SERVER_TRUSTED_PROXIES")
 	frontendURLAllowlistEnv, frontendURLAllowlistEnvConfigured := os.LookupEnv("SERVER_FRONTEND_URL_ALLOWLIST")
+	frontendReactRoutesEnv, frontendReactRoutesEnvConfigured := os.LookupEnv("FRONTEND_REACT_ROUTES")
+	if !frontendReactRoutesEnvConfigured {
+		frontendReactRoutesEnv, frontendReactRoutesEnvConfigured = os.LookupEnv("SERVER_FRONTEND_REACT_ROUTES")
+	}
 	forwardedClientIPHeadersEnv, forwardedClientIPHeadersEnvConfigured := os.LookupEnv("SECURITY_FORWARDED_CLIENT_IP_HEADERS")
 	trustedProxiesConfigured := viper.InConfig("server.trusted_proxies") ||
 		viper.IsSet("server.trusted_proxies") || trustedProxiesEnvConfigured
@@ -2037,6 +2042,9 @@ func load(allowMissingJWTSecret bool) (*Config, error) {
 	}
 	if frontendURLAllowlistEnvConfigured {
 		cfg.Server.FrontendURLAllowlist = normalizeStringSlice(strings.Split(frontendURLAllowlistEnv, ","))
+	}
+	if frontendReactRoutesEnvConfigured {
+		cfg.Server.FrontendReactRoutes = normalizeStringSlice(strings.Split(frontendReactRoutesEnv, ","))
 	}
 	if forwardedClientIPHeadersEnvConfigured {
 		cfg.Security.ForwardedClientIPHeaders = normalizeStringSlice(strings.Split(forwardedClientIPHeadersEnv, ","))
@@ -3116,6 +3124,13 @@ func (c *Config) Validate() error {
 		for _, entry := range c.Server.FrontendURLAllowlist {
 			warnIfInsecureURL("server.frontend_url_allowlist", entry)
 		}
+	}
+	if len(c.Server.FrontendReactRoutes) > 0 {
+		normalizedReactRoutes, err := NormalizeFrontendReactRoutes(c.Server.FrontendReactRoutes)
+		if err != nil {
+			return fmt.Errorf("server.frontend_react_routes invalid: %w", err)
+		}
+		c.Server.FrontendReactRoutes = normalizedReactRoutes
 	}
 	if c.WebAuthn.Enabled {
 		c.WebAuthn.RPDisplayName = strings.TrimSpace(c.WebAuthn.RPDisplayName)

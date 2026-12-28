@@ -20,6 +20,7 @@ type SystemSettings struct {
 	PasswordResetEnabled                bool
 	FrontendURL                         string
 	FrontendURLAllowlist                []string
+	FrontendReactRoutes                 []string
 	InvitationCodeEnabled               bool
 	TotpEnabled                         bool // TOTP 双因素认证
 	PasskeyEnabled                      bool // Passkey 登录
@@ -447,6 +448,9 @@ type PublicSettings struct {
 
 	// 允许终端用户在用量页查看自己的失败请求
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	// 启用 React 19 C 端平面的路由前缀（供双平面 SPA 跨界跳转判断，默认空）
+	FrontendReactRoutes []string `json:"frontend_react_routes"`
 
 	// Subsite multi-tenant public branding & capability flags
 	IsSubsite                    bool   `json:"is_subsite"`

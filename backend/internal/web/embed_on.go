@@ -16,8 +16,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -38,14 +40,21 @@ type PublicSettingsProvider interface {
 
 // FrontendServer serves the embedded frontend with settings injection
 type FrontendServer struct {
-	distFS            fs.FS
-	fileServer        http.Handler
-	baseHTML          []byte
-	cache             *HTMLCache
-	settings          PublicSettingsProvider
-	overrideDir       string // local file override directory
-	studioEnabledGate func(context.Context) bool
-	gameEnabledGate   func(context.Context) bool
+	distFS              fs.FS
+	fileServer          http.Handler
+	baseHTML            []byte
+	cache               *HTMLCache
+	reactBaseHTML       []byte
+	reactCache          *HTMLCache
+	reactRoutesProvider func(context.Context) []string
+	reactRoutesMu       sync.RWMutex
+	reactRoutesCached   bool
+	reactRoutes         []string
+	reactRoutesExp      time.Time
+	settings            PublicSettingsProvider
+	overrideDir         string // local file override directory
+	studioEnabledGate   func(context.Context) bool
+	gameEnabledGate     func(context.Context) bool
 }
 
 // NewFrontendServer creates a new frontend server with settings injection
@@ -54,8 +63,11 @@ func NewFrontendServer(settingsProvider PublicSettingsProvider) (*FrontendServer
 	if err != nil {
 		return nil, err
 	}
+	return newFrontendServerFromFS(distFS, settingsProvider)
+}
 
-	// Read base HTML once
+func newFrontendServerFromFS(distFS fs.FS, settingsProvider PublicSettingsProvider) (*FrontendServer, error) {
+	// Read Vue base HTML once
 	file, err := distFS.Open("index.html")
 	if err != nil {
 		return nil, err
@@ -70,21 +82,97 @@ func NewFrontendServer(settingsProvider PublicSettingsProvider) (*FrontendServer
 	cache := NewHTMLCache()
 	cache.SetBaseHTML(baseHTML)
 
+	// Optionally load React 19 C-side entry (dist/react/index.html) when present.
+	var reactBaseHTML []byte
+	var reactCache *HTMLCache
+	if reactFile, rErr := distFS.Open("react/index.html"); rErr == nil {
+		if data, readErr := io.ReadAll(reactFile); readErr == nil && len(data) > 0 {
+			reactBaseHTML = data
+			reactCache = NewHTMLCache()
+			reactCache.SetBaseHTML(reactBaseHTML)
+		}
+		_ = reactFile.Close()
+	}
+
 	return &FrontendServer{
-		distFS:      distFS,
-		fileServer:  http.FileServer(http.FS(distFS)),
-		baseHTML:    baseHTML,
-		cache:       cache,
-		settings:    settingsProvider,
-		overrideDir: filepath.Join("data", "public"),
+		distFS:        distFS,
+		fileServer:    http.FileServer(http.FS(distFS)),
+		baseHTML:      baseHTML,
+		cache:         cache,
+		reactBaseHTML: reactBaseHTML,
+		reactCache:    reactCache,
+		settings:      settingsProvider,
+		overrideDir:   filepath.Join("data", "public"),
 	}, nil
 }
 
-// InvalidateCache invalidates the HTML cache (call when settings change)
+// InvalidateCache invalidates both Vue & React HTML caches and the cached React route list.
 func (s *FrontendServer) InvalidateCache() {
-	if s != nil && s.cache != nil {
+	if s == nil {
+		return
+	}
+	if s.cache != nil {
 		s.cache.Invalidate()
 	}
+	if s.reactCache != nil {
+		s.reactCache.Invalidate()
+	}
+	s.reactRoutesMu.Lock()
+	s.reactRoutesCached = false
+	s.reactRoutes = nil
+	s.reactRoutesExp = time.Time{}
+	s.reactRoutesMu.Unlock()
+}
+
+// SetReactRoutesProvider registers the hot-reloaded provider returning active
+// C-side React 19 route prefixes (DB priority, env fallback, default empty).
+func (s *FrontendServer) SetReactRoutesProvider(provider func(context.Context) []string) {
+	if s == nil {
+		return
+	}
+	s.reactRoutesMu.Lock()
+	s.reactRoutesProvider = provider
+	s.reactRoutesCached = false
+	s.reactRoutes = nil
+	s.reactRoutesExp = time.Time{}
+	s.reactRoutesMu.Unlock()
+}
+
+func (s *FrontendServer) getActiveReactRoutes(ctx context.Context) []string {
+	if s == nil {
+		return nil
+	}
+	now := time.Now()
+	s.reactRoutesMu.RLock()
+	provider := s.reactRoutesProvider
+	if s.reactRoutesCached && now.Before(s.reactRoutesExp) {
+		routes := s.reactRoutes
+		s.reactRoutesMu.RUnlock()
+		return routes
+	}
+	s.reactRoutesMu.RUnlock()
+
+	if provider == nil {
+		return nil
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	routes := provider(lookupCtx)
+
+	s.reactRoutesMu.Lock()
+	s.reactRoutes = append([]string(nil), routes...)
+	s.reactRoutesCached = true
+	s.reactRoutesExp = time.Now().Add(30 * time.Second)
+	s.reactRoutesMu.Unlock()
+	return routes
+}
+
+func (s *FrontendServer) shouldServeReact(ctx context.Context, reqPath string) bool {
+	if s == nil || len(s.reactBaseHTML) == 0 || s.reactCache == nil {
+		return false
+	}
+	routes := s.getActiveReactRoutes(ctx)
+	return config.MatchesFrontendReactRoute(reqPath, routes)
 }
 
 // SetEmbeddedAppGates registers optional dynamic enablement gates for /studio/* and /game/*.
@@ -129,8 +217,8 @@ func (s *FrontendServer) Middleware() gin.HandlerFunc {
 			cleanPath = "index.html"
 		}
 
-		// For index.html, always serve with injected settings
-		if cleanPath == "index.html" {
+		// For index.html (or direct /react/index.html), always serve with injected settings
+		if cleanPath == "index.html" || cleanPath == "react" || cleanPath == "react/index.html" {
 			s.serveIndexHTML(c)
 			return
 		}
@@ -238,6 +326,14 @@ func (s *FrontendServer) tryServeSEOEndpoint(c *gin.Context, path string) bool {
 }
 
 func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
+	useReact := s.shouldServeReact(c.Request.Context(), c.Request.URL.Path)
+	baseHTML := s.baseHTML
+	htmlCache := s.cache
+	if useReact && len(s.reactBaseHTML) > 0 && s.reactCache != nil {
+		baseHTML = s.reactBaseHTML
+		htmlCache = s.reactCache
+	}
+
 	ensureVaryHost(c.Writer.Header())
 	// Get nonce from context (generated by SecurityHeaders middleware)
 	nonce := middleware.GetNonceFromContext(c)
@@ -257,7 +353,7 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 		if err != nil {
 			applyHTMLNoCacheHeaders(c.Writer.Header())
 			ensureVaryHost(c.Writer.Header())
-			c.Data(http.StatusOK, "text/html; charset=utf-8", s.baseHTML)
+			c.Data(http.StatusOK, "text/html; charset=utf-8", baseHTML)
 			c.Abort()
 			return
 		}
@@ -265,11 +361,11 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 		if err != nil {
 			applyHTMLNoCacheHeaders(c.Writer.Header())
 			ensureVaryHost(c.Writer.Header())
-			c.Data(http.StatusOK, "text/html; charset=utf-8", s.baseHTML)
+			c.Data(http.StatusOK, "text/html; charset=utf-8", baseHTML)
 			c.Abort()
 			return
 		}
-		rendered, _ := injectRouteSEO(s.injectSettings(settingsJSON), c.Request, settingsJSON, true)
+		rendered, _ := injectRouteSEO(injectSettingsIntoHTML(baseHTML, settingsJSON), c.Request, settingsJSON, true)
 		content := replaceNoncePlaceholder(rendered, nonce)
 		applyHTMLNoCacheHeaders(c.Writer.Header())
 		c.Header("Cache-Control", "no-store")
@@ -285,7 +381,7 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 	}
 
 	// Check cache first
-	cached := s.cache.Get()
+	cached := htmlCache.Get()
 	if cached != nil {
 		rendered, routeKey := injectRouteSEO(cached.Content, c.Request, cached.SettingsJSON, false)
 		etag := routeScopedETag(cached.ETag, routeKey, origin)
@@ -321,7 +417,7 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 	if err != nil {
 		// Fallback: serve without injection
 		applyHTMLNoCacheHeaders(c.Writer.Header())
-		c.Data(http.StatusOK, "text/html; charset=utf-8", s.baseHTML)
+		c.Data(http.StatusOK, "text/html; charset=utf-8", baseHTML)
 		c.Abort()
 		return
 	}
@@ -330,19 +426,19 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 	if err != nil {
 		// Fallback: serve without injection
 		applyHTMLNoCacheHeaders(c.Writer.Header())
-		c.Data(http.StatusOK, "text/html; charset=utf-8", s.baseHTML)
+		c.Data(http.StatusOK, "text/html; charset=utf-8", baseHTML)
 		c.Abort()
 		return
 	}
 
-	baseRendered := s.injectSettings(settingsJSON)
-	s.cache.Set(baseRendered, settingsJSON)
+	baseRendered := injectSettingsIntoHTML(baseHTML, settingsJSON)
+	htmlCache.Set(baseRendered, settingsJSON)
 
 	rendered, routeKey := injectRouteSEO(baseRendered, c.Request, settingsJSON, false)
 	// Replace nonce placeholder with actual nonce before serving
 	content := replaceNoncePlaceholder(rendered, nonce)
 
-	cached = s.cache.Get()
+	cached = htmlCache.Get()
 	if cached != nil && nonce == "" {
 		c.Header("ETag", routeScopedETag(cached.ETag, routeKey, origin))
 	}
@@ -352,13 +448,17 @@ func (s *FrontendServer) serveIndexHTML(c *gin.Context) {
 }
 
 func (s *FrontendServer) injectSettings(settingsJSON []byte) []byte {
+	return injectSettingsIntoHTML(s.baseHTML, settingsJSON)
+}
+
+func injectSettingsIntoHTML(baseHTML, settingsJSON []byte) []byte {
 	// Create the script tag to inject with nonce placeholder
 	// The placeholder will be replaced with actual nonce at request time
 	script := []byte(`<script nonce="` + NonceHTMLPlaceholder + `">window.__APP_CONFIG__=` + string(settingsJSON) + `;</script>`)
 
 	// Inject before </head>
 	headClose := []byte("</head>")
-	result := bytes.Replace(s.baseHTML, headClose, append(script, headClose...), 1)
+	result := bytes.Replace(baseHTML, headClose, append(script, headClose...), 1)
 
 	// Apply custom branding before the browser paints the static defaults.
 	result = injectSiteTitle(result, settingsJSON)

@@ -354,6 +354,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 			frontendURLAllowlist = parsed
 		}
 	}
+	frontendReactRoutes := s.resolveFrontendReactRoutesFromMap(settings)
 	result := &SystemSettings{
 		RegistrationEnabled:                    settings[SettingKeyRegistrationEnabled] == "true",
 		EmailVerifyEnabled:                     emailVerifyEnabled,
@@ -363,6 +364,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 		PasswordResetEnabled:                   emailVerifyEnabled && settings[SettingKeyPasswordResetEnabled] == "true",
 		FrontendURL:                            settings[SettingKeyFrontendURL],
 		FrontendURLAllowlist:                   frontendURLAllowlist,
+		FrontendReactRoutes:                    frontendReactRoutes,
 		InvitationCodeEnabled:                  settings[SettingKeyInvitationCodeEnabled] == "true",
 		TotpEnabled:                            settings[SettingKeyTotpEnabled] == "true",
 		PasskeyEnabled:                         s.passkeySettingEnabled(settings),
