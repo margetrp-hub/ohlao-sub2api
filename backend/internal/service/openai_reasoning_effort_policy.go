@@ -939,5 +939,5 @@ func ApplyOpenAIReasoningEffortPolicy(body []byte, maxEffort string, mappings []
 // isGPT63PersistentEffort reports Codex CLI's wire value ("disabled") for
 // GPT-6.3 Persistent mode, which runs beyond fixed reasoning ceilings.
 func isGPT63PersistentEffort(model, effort string) bool {
-	return openai.GPT63ModelID(model) == "gpt-6.3-astra" && strings.EqualFold(strings.TrimSpace(effort), "disabled")
+	return openai.GPT63ModelID(model) != "" && strings.EqualFold(strings.TrimSpace(effort), "disabled")
 }

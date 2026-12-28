@@ -2410,32 +2410,6 @@ func isOpenAICodexModel(model string) bool {
 	return strings.Contains(strings.ToLower(strings.TrimSpace(model)), "codex")
 }
 
-// Codex encodes the GPT-6.3 Persistent workflow as disabled. Only usage
-// metadata uses the display name. Never send it as a wire effort or make it
-// a generic policy value for models that use disabled to turn reasoning off.
-func persistentUsageEffort(raw string, body []byte, models ...string) bool {
-	if raw != "" && !strings.EqualFold(strings.TrimSpace(raw), "disabled") {
-		return false
-	}
-	if raw == "" && !bytes.Contains(body, []byte("persistent")) && !JSONMayEscapePlainASCII(body) {
-		return false
-	}
-	for _, model := range models {
-		if openai.GPT63ModelID(model) == "gpt-6.3-astra" {
-			return raw != "" || gjson.GetBytes(body, "reasoning.experimental.persistent").IsObject()
-		}
-	}
-	return openai.GPT63ModelID(gjson.GetBytes(body, "model").String()) == "gpt-6.3-astra" &&
-		(raw != "" || gjson.GetBytes(body, "reasoning.experimental.persistent").IsObject())
-}
-
-func requestedUsageEffort(raw string, body []byte, models ...string) *string {
-	if persistentUsageEffort(raw, body, models...) {
-		return optionalTrimmedStringPtr("persistent")
-	}
-	return optionalTrimmedStringPtr(normalizeReasoningEffortMappingSource(raw))
-}
-
 func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidates ...string) *string {
 	model := firstNonEmpty(modelCandidates...)
 	if model == "" {
@@ -2455,9 +2429,6 @@ func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidate
 	reasoningEffort := view.ReasoningEffort
 	if reasoningEffort == "" {
 		reasoningEffort = view.ReasoningEffortTop
-	}
-	if persistentUsageEffort(reasoningEffort, view.body, modelCandidates...) {
-		return optionalTrimmedStringPtr("persistent")
 	}
 	if reasoningEffort != "" {
 		normalized := normalizeOpenAIUsageReasoningEffort(reasoningEffort, model)
@@ -2497,9 +2468,6 @@ func extractOpenAIReasoningEffortFromBody(body []byte, modelCandidates ...string
 	reasoningEffort := strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
 	if reasoningEffort == "" {
 		reasoningEffort = strings.TrimSpace(gjson.GetBytes(body, "reasoning_effort").String())
-	}
-	if persistentUsageEffort(reasoningEffort, body, modelCandidates...) {
-		return optionalTrimmedStringPtr("persistent")
 	}
 	if reasoningEffort != "" {
 		normalized := normalizeOpenAIUsageReasoningEffort(reasoningEffort, model)
