@@ -1,6 +1,6 @@
 # ohlao-sub2api 前端 React 19 渐进迁移方案与 `@ai-design-system/react` 缺口评估
 
-> 状态：方案修订稿（Draft PR `#1`），未合并、未改动现有 Vue 生产代码、未改线上文案、未部署。
+> 状态：方案已获用户拍板（2026-12-28 确认终态、先补 React P0+P1 并同步加 Admin 可视化热切换开关），待按 §9 分 PR 落地；本文档仍在 Draft PR `#1`，未改动现有 Vue 生产代码、未改线上文案、未部署。
 > 基线：`margetrp-hub/ohlao-sub2api` `main` @ `v0.2.33-OL.1.0`（`acd371699f` / CI 补丁 `e015a01550`，2026-12-28，已同步上游 `Wei-Shaw/sub2api v0.2.33` 与 OHLao Craft UI `v1.44.3`）；设计系统基线：`design-assets` `v1.44.3`（`9b611c3`）。
 > 关联草稿：Draft PR `#1`（`docs/react-migration-plan`，本方案）、Draft PR `#2`（`react19-frontend-plan`，批次 0–1 脚手架与公开只读页草案，需先对齐 `@ai-design-system/react` 真包）。
 > 定版约束（用户）：先补 `@ai-design-system/react`；另起目录渐进迁移；薄封装上游 API；严禁顺手改线上文案；统一 CI 发布；生产由用户确认后蓝绿部署。
@@ -227,11 +227,12 @@ api/transport.ts        ← 唯一 HTTP 出口：baseURL、Bearer、locale/timez
 ### 5.1 核心机制：Go `FrontendServer` 按路径分发两套 `index.html`
 
 - **产物隔离**：Vue 产物保留 `backend/internal/web/dist/`；React 产物独立输出 `backend/internal/web/dist/react/`（Vite `base: '/react/'` 或独立资产前缀 `/react/assets/*`），构建互不清空、浏览器缓存互不串版。
-- **分发规则（唯一后端改动，默认空 = 100% Vue 等价）**：
-  - 维护**路由切换表**（配置项/环境变量如 `FRONTEND_REACT_ROUTES=/model-plaza,/catalog,/key-usage,/legal,/docs`），命中则吐 `dist/react/index.html`（复用同一套主站/分站 `window.__APP_CONFIG__` 注入与 CSP nonce），未命中则吐 Vue `dist/index.html`。
-  - API、网关（`/v1/*`、`/models`）、`studio`、`game`、SEO（`robots.txt`/`sitemap.xml`）与 `data/public` 本地覆写逻辑零改动。
+- **分发规则与热切换开关（已拍板：DB 配置 + Admin 可视化热切换，环境变量兜底；默认空 = 100% Vue 等价）**：
+  - **配置来源（优先级由高到低）**：① DB `settings` 键 `frontend_react_routes`（JSON 数组，含短 TTL 内存/Redis 缓存并在保存时主动广播失效）→ ② 环境变量/YAML `FRONTEND_REACT_ROUTES`（兜底与应急回退）。
+  - **Admin 可视化热切换入口**：在 Vue Admin 设置页（功能开关 / 网关运维区）提供按批次或按路径前缀勾选的开关面板 + 「一键全退 Vue」应急按钮，保存后无需重启容器即刻生效，同时记录管理员审计日志。
+  - **分发逻辑**：`FrontendServer` 匹配到启用前缀时吐 `dist/react/index.html`（复用同一套主站/分站 `window.__APP_CONFIG__` 注入与 CSP nonce），未命中则吐 Vue `dist/index.html`。API、网关（`/v1/*`、`/models`）、`studio`、`game`、SEO（`robots.txt`/`sitemap.xml`）与 `data/public` 本地覆写逻辑零改动。
 - **跨平面跳转**：将当前生效的 `react_routes` 随 `window.__APP_CONFIG__` 下发给两端前端；同平面内走各自 SPA Router，跨平面（例如用户工作台点「管理后台」`/admin/*`，或管理后台点「返回前台」`/dashboard`）自动执行整页跳转（`window.location.assign`），凭同源 localStorage 登录态与外观键实现无缝衔接。
-- **秒级回滚**：线上任何批次发现异常，清空或缩减 `FRONTEND_REACT_ROUTES` 重载/切回即可秒退 Vue，无需回退后端版本。
+- **秒级无重启回滚**：线上任何批次发现异常，在 Admin 面板取消对应批次勾选或点「一键全退 Vue」即可 0 重启秒退 Vue。
 
 ### 5.2 明确不采用的方案
 
@@ -285,15 +286,15 @@ api/transport.ts        ← 唯一 HTTP 出口：baseURL、Bearer、locale/timez
 ## 9. 落地步骤（按顺序推进，全部 Draft PR 审批后合并）
 
 1. **PR-0（更新 Draft PR `#1`，本文件）**：锁定「先补 `@ai-design-system/react` + C 端 React 19 / Admin Vue 3 双平面共存」策略与 §3.4 缺口清单。
-2. **前置工作（`design-assets` 仓，Batch -1）**：按 §3.4 完成 P0-1 ~ P0-5 补齐与 React 19 客户端交互单测，发版并通过 `npm run pack:all` 生成 6 个同版本 tgz。
-3. **PR-1（改造 Draft PR `#2`）**：同步 6 个真 tgz 至仓库，移除 `make-local-vendor-stubs.mjs` 与临时词条快照，将 Batch 0–1 页面迁至 `@ai-design-system/react` 原生组件，补齐 CI `frontend-react` job（仍不接正式路由）。
-4. **PR-2（后端分发开关）**：在 Go `FrontendServer` 加入 `FRONTEND_REACT_ROUTES` 路由切换表（默认空 = 100% Vue）与单测，接入 `release.yml` / `Dockerfile` 双产物构建。
+2. **前置工作（Craft UI 设计库仓，Batch -1）**：按 §3.4 完成 **P0-1 ~ P0-5 + P1-1 ~ P1-3 / P1-5** 补齐与 React 19 客户端交互单测，发布 `v1.45.0` 并通过 `npm run pack:all` 生成 6 个同版本 tgz。
+3. **PR-1（改造 Draft PR `#2`）**：同步 6 个 `v1.45.0` 真 tgz 至仓库，移除 `make-local-vendor-stubs.mjs` 与临时词条快照，将 Batch 0–1 页面迁至 `@ai-design-system/react` 原生组件，补齐 CI `frontend-react` job（仍不接正式路由）。
+4. **PR-2（后端分发开关 + Admin 可视化热切换）**：在 Go `FrontendServer` 与 `SettingService` 加入 `frontend_react_routes`（DB 热加载 + 环境变量兜底，默认空 = 100% Vue）与审计日志，在 Vue Admin 设置页接入可视化分批热切换开关及一键回退 Vue 按钮，接入 `release.yml` / `Dockerfile` 双产物构建。
 5. **PR-3 ~ PR-7**：按 §7 Phase A 批次 1 → 6 逐批交付、灰度和验收。
 
 ---
 
-## 10. 待用户确认（收敛为 3 项）
+## 10. 已拍板决策记录（2026-12-28）
 
-1. **终态边界确认**：是否正式锁定「**Phase A 迁 C 端全量到 React 19，Admin 长期保留 Vue 3 共存**」（不强行重写 Admin 以保上游低成本同步）？
-2. **立即启动项确认**：是否按 §3.4 的 **P0-1 ~ P0-5**（共 5 项，预计 1–2 个聚焦迭代）先在 `design-assets` 仓库补齐 `@ai-design-system/react` 并出包？还是同时把 **P1-1 ~ P1-3**（`UiTabs`、4 个布局/动效原语、`UiAppearancePicker`）一并补完？
-3. **切换表载体偏好**：灰度开关 `FRONTEND_REACT_ROUTES` 先用环境变量/YAML（零后端 DB 改动、最简单），还是同步在 Admin 设置加可视化开关（热切换无需重启容器）？
+1. **终态边界（已锁定）**：**Phase A 全量迁 C 端（公开页 + 门户 + 用户工作台 + Auth + 支付 + 分站用户面）到 React 19，Admin 后台（`/admin/*`、`/subsite-admin/*`、`/setup`）长期保留 Vue 3 共存**，保住上游增量低成本同步优势。
+2. **立即启动项（已锁定）**：先在 Craft UI 设计库仓补齐 **§3.4 P0-1 ~ P0-5 + P1-1 ~ P1-3 / P1-5**（含 React 19 客户端交互测试门禁），打标 `v1.45.0` 并通过 `npm run pack:all` 产出 6 个同版本真包。
+3. **路由灰度载体（已锁定）**：采用 **DB `frontend_react_routes` + Admin 设置页可视化热切换开关**（免重启容器生效 + 审计日志 + 一键全退 Vue），保留环境变量 `FRONTEND_REACT_ROUTES` 兜底。
